@@ -831,11 +831,12 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::ColorPickerResult) {
-        if (event.hostId != host->context().hostId || !host->hasColorPickerCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().color.hasPickerCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callColorPickerCallback(event.callbackRef, event.colorPickerResult, event.budget);
+        const bool ok =
+            host->platform().color.callPickerCallback(event.callbackRef, event.colorPickerResult, event.budget);
         return collectResult(event, "color picker callback", ok);
       }
 
@@ -1024,7 +1025,7 @@ namespace scripting {
             }
           }
       );
-      host->setColorPickerResultHandler(
+      host->platform().color.setPickerResultHandler(
           [weak](std::uint64_t hostId, int callbackRef, std::optional<std::string> color) {
             if (auto state = weak.lock()) {
               state->enqueueColorPickerResult(hostId, callbackRef, std::move(color));

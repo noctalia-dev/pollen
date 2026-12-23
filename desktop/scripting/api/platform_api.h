@@ -1,5 +1,6 @@
 #pragma once
 
+#include "scripting/api/color_api.h"
 #include "scripting/api/compositor_api.h"
 #include "scripting/api/files_api.h"
 #include "scripting/api/http_api.h"
@@ -21,7 +22,7 @@ namespace scripting {
   struct PlatformApi {
     PlatformApi(ApiModuleContext& context, HttpClient* httpClient)
         : files(context), process(context), http(context, httpClient), state(context), systemStats(context),
-          idle(context), nightLight(context), sound(context), compositor(context) {}
+          idle(context), nightLight(context), sound(context), compositor(context), color(context) {}
 
     void bindTo(lua_State* L);
 
@@ -34,6 +35,7 @@ namespace scripting {
     NightLightApi nightLight;
     SoundApi sound;
     CompositorApi compositor;
+    ColorApi color;
   };
 
 } // namespace scripting

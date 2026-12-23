@@ -23,7 +23,6 @@
 
 struct lua_State;
 class HttpClient;
-struct Color;
 
 namespace scripting {
   class ScriptApiContext;
@@ -46,9 +45,6 @@ public:
 
   LuauHost(const LuauHost&) = delete;
   LuauHost& operator=(const LuauHost&) = delete;
-
-  using ColorPickerResultHandler =
-      std::function<void(std::uint64_t hostId, int callbackRef, std::optional<std::string> color)>;
 
   // Compile and load `source` as a chunk named `chunkName`. The chunk is left
   // on the Lua stack as a callable; call run() to execute it.
@@ -90,13 +86,6 @@ public:
   // A missing key is logged and returned verbatim (no silent fallback chain).
   std::string translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const;
   bool hasTranslation(std::string_view key) const { return m_translations.has(key); }
-  void setColorPickerResultHandler(ColorPickerResultHandler handler) {
-    m_colorPickerResultHandler = std::move(handler);
-  }
-  [[nodiscard]] bool startColorPicker(const Color& initialColor, int callbackRef);
-  bool
-  callColorPickerCallback(int callbackRef, const std::optional<std::string>& color, std::chrono::milliseconds budget);
-  bool hasColorPickerCallback(int callbackRef) const;
   void scriptLog(std::string message);
   // Request the runtime tick rate (how often update() fires). A runtime concern, so
   // it lives on platform.* and works for every entry type, including headless services.
@@ -159,7 +148,5 @@ private:
   std::vector<std::string> m_moduleStack;
   // canonical paths of successfully loaded modules
   std::unordered_set<std::string> m_modulePaths;
-  std::unordered_set<int> m_colorPickerCallbackRefs;
-  ColorPickerResultHandler m_colorPickerResultHandler;
   std::size_t m_memUsed = 0; // bytes tracked by allocate(); guarded by the worker-thread serialization
 };

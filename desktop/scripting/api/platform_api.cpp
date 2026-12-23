@@ -12,6 +12,7 @@ namespace scripting {
     nightLight.bindTo(L);
     sound.bindTo(L);
     compositor.bindTo(L);
+    color.bindTo(L);
   }
 
 } // namespace scripting

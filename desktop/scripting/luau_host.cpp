@@ -256,26 +256,6 @@ namespace {
     return 0;
   }
 
-  int luau_isDarkMode(lua_State* L) {
-    lua_pushboolean(L, boundOwner<LuauHost>(L).context().shell.isDarkMode() ? 1 : 0);
-    return 1;
-  }
-
-  // getColor(role) -> "#RRGGBB" or nil.
-  // Resolves a color role (e.g. "primary", "surface", "on_surface") against the
-  // active theme palette. Returns nil for unknown role names.
-  int luau_getColor(lua_State* L) {
-    const std::string_view role = checkString(L, 1);
-    const auto colorRole = colorRoleFromToken(role);
-    if (!colorRole.has_value()) {
-      lua_pushnil(L);
-      return 1;
-    }
-    const std::string hex = formatRgbHex(colorForRoleSnapshot(*colorRole));
-    pushString(L, hex);
-    return 1;
-  }
-
   int luau_wallpaperDirectory(lua_State* L) {
     auto& host = boundOwner<LuauHost>(L);
     const std::string directory = host.context().shell.wallpaperDirectory();
@@ -672,34 +652,6 @@ namespace {
     return 1;
   }
 
-  int luau_openColorPicker(lua_State* L) {
-    const std::string_view colorText = checkString(L, 1);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-
-    if (colorText.size() != 7 || colorText.front() != '#') {
-      luaL_argerror(L, 1, "expected a color in #RRGGBB format");
-      return 0;
-    }
-
-    Color initialColor;
-    try {
-      initialColor = hex(colorText);
-    } catch (const std::invalid_argument&) {
-      luaL_argerror(L, 1, "expected a color in #RRGGBB format");
-      return 0;
-    }
-
-    auto& host = boundOwner<LuauHost>(L);
-
-    const int callbackRef = lua_ref(L, 2);
-    const bool ok = host.startColorPicker(initialColor, callbackRef);
-    if (!ok) {
-      lua_unref(L, callbackRef);
-    }
-    lua_pushboolean(L, ok ? 1 : 0);
-    return 1;
-  }
-
   // ── Lua <-> JSON (for the shared state store; values cross runtimes as JSON) ──
 
   // platform.media.playPause() / play() / pause() / stop() / next() / previous(): transport on the
@@ -963,8 +915,6 @@ namespace {
       {"setWallpaperMask", luau_setWallpaperMask},
       {"togglePanel", luau_togglePanel},
       {"openSettings", luau_openSettings},
-      {"isDarkMode", luau_isDarkMode},
-      {"getColor", luau_getColor},
       {"wallpaperDirectory", luau_wallpaperDirectory},
       {"notify", luau_notify},
       {"notifyError", luau_notifyError},
@@ -982,7 +932,6 @@ namespace {
       {"setUpdateInterval", luau_setUpdateInterval},
       {"tr", luau_tr},
       {"trp", luau_trp},
-      {"openColorPicker", luau_openColorPicker},
       {"fuzzyScore", luau_fuzzyScore},
       {"getConfig", luau_getConfig},
       {"getSetting", luau_getSetting},
@@ -1078,58 +1027,6 @@ LuauHost::~LuauHost() {
       clearWallpaperMasks(hostId);
     });
   }
-}
-
-bool LuauHost::hasColorPickerCallback(int callbackRef) const { return m_colorPickerCallbackRefs.contains(callbackRef); }
-
-bool LuauHost::startColorPicker(const Color& initialColor, int callbackRef) {
-  if (!m_colorPickerCallbackRefs.empty()) {
-    return false;
-  }
-  auto handler = m_colorPickerResultHandler;
-  if (!handler) {
-    return false;
-  }
-
-  m_colorPickerCallbackRefs.insert(callbackRef);
-  DeferredCall::callLater([hostId = m_context.hostId, callbackRef, initialColor, handler = std::move(handler)] mutable {
-    ColorPickerDialogOptions options;
-    options.initialColor = initialColor;
-    (void)ColorPickerDialog::open(
-        std::move(options), [hostId, callbackRef, handler = std::move(handler)](std::optional<Color> result) mutable {
-          std::optional<std::string> color;
-          if (result.has_value()) {
-            color = formatRgbHex(*result);
-          }
-          handler(hostId, callbackRef, std::move(color));
-        }
-    );
-  });
-  return true;
-}
-
-bool LuauHost::callColorPickerCallback(
-    int callbackRef, const std::optional<std::string>& color, std::chrono::milliseconds budget
-) {
-  const auto it = m_colorPickerCallbackRefs.find(callbackRef);
-  if (it == m_colorPickerCallbackRefs.end()) {
-    return false;
-  }
-  m_colorPickerCallbackRefs.erase(it);
-
-  lua_getref(m_context.thread, callbackRef);
-  lua_unref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-
-  if (color.has_value()) {
-    pushString(m_context.thread, *color);
-  } else {
-    lua_pushnil(m_context.thread);
-  }
-  return m_context.calls.call(m_context.thread, "color picker callback", 1, budget);
 }
 
 std::string LuauHost::translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const {
