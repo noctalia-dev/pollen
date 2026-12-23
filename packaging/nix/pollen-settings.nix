@@ -1,6 +1,7 @@
 {
   lib,
   libxcrypt,
+  pipewire,
   stdenv,
   pollen-toolkit,
 }:
@@ -28,6 +29,7 @@ stdenv.mkDerivation {
   buildInputs = [
     pollen-toolkit
     libxcrypt
+    pipewire
   ]
   ++ pollen-toolkit.uiDependencies;
   mesonFlags = [

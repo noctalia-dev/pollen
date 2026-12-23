@@ -1,7 +1,14 @@
 #include "pipewire/audio_devices.h"
+#include "pipewire/pipewire_props.h"
 #include "pipewire/pipewire_state.h"
 #include "pollen-desktop-ipc/audio_json.h"
 #include "test_check.h"
+
+#include <array>
+#include <initializer_list>
+#include <spa/param/audio/raw.h>
+#include <spa/param/props.h>
+#include <spa/pod/builder.h>
 
 namespace {
 
@@ -99,6 +106,54 @@ namespace {
     TEST_CHECK(!matchesAudioDevice(state, volume));
   }
 
+  void testStereoLevels() {
+    const auto left = StereoLevels::fromBalance(0.8F, -0.5F);
+    TEST_NEAR(left.left, 0.8F, 0.0001F);
+    TEST_NEAR(left.right, 0.4F, 0.0001F);
+    const auto right = StereoLevels::fromBalance(1.25F, 1.F);
+    TEST_CHECK(right.left == 0.F && right.right == 1.25F);
+    TEST_NEAR(right.volume(), 1.25F, 0.0001F);
+    TEST_NEAR(right.balance(), 1.F, 0.0001F);
+    TEST_CHECK(StereoLevels::fromBalance(0.F, -1.F).balance() == 0.F);
+    for (const float balance : {-1.F, -0.75F, 0.F, 0.25F, 1.F}) {
+      const auto levels = StereoLevels::fromBalance(0.75F, balance);
+      TEST_NEAR(levels.balance(), balance, 0.0001F);
+      TEST_NEAR(levels.volume(), 0.75F, 0.0001F);
+      TEST_NEAR(StereoLevels::fromBalance(0.3F, levels.balance()).balance(), balance, 0.0001F);
+    }
+  }
+
+  void testSpeakerMap() {
+    PipeWireNodeData output{.mediaClass = "Audio/Sink"};
+    auto map = [&](std::initializer_list<std::uint32_t> positions) {
+      std::array<std::uint8_t, 256> data{};
+      spa_pod_builder builder{.data = data.data(), .size = data.size()};
+      spa_pod_frame frame;
+      spa_pod_builder_push_object(&builder, &frame, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
+      spa_pod_builder_prop(&builder, SPA_PROP_channelMap, 0);
+      spa_pod_builder_array(
+          &builder, sizeof(std::uint32_t), SPA_TYPE_Id, static_cast<std::uint32_t>(positions.size()), positions.begin()
+      );
+      const auto* props = static_cast<spa_pod*>(spa_pod_builder_pop(&builder, &frame));
+      TEST_CHECK(pipewire_props::applySpeakerMap(output, props));
+    };
+    TEST_CHECK(pipewire_props::applyMixerLevels(output, {.volume = 0.3F, .stereo = StereoLevels{0.3F, 0.6F}}));
+    map({SPA_AUDIO_CHANNEL_MONO});
+    TEST_CHECK(output.channelCount == 1 && !output.balance);
+    map({SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR});
+    TEST_NEAR(output.balance, 0.5F, 0.0001F);
+    TEST_NEAR(output.volume, 0.6F, 0.0001F);
+    TEST_CHECK(pipewire_props::applyMixerLevels(output, {.stereo = StereoLevels{0.F, 0.F}}));
+    TEST_NEAR(output.balance, 0.5F, 0.0001F);
+    TEST_CHECK(pipewire_props::applyMixerLevels(output, {.volume = 0.3F, .stereo = StereoLevels{0.3F, 0.6F}}));
+    map(
+        {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_FC, SPA_AUDIO_CHANNEL_LFE, SPA_AUDIO_CHANNEL_RL,
+         SPA_AUDIO_CHANNEL_RR}
+    );
+    TEST_CHECK(output.channelCount == 6 && !output.balance);
+    TEST_NEAR(output.volume, 0.3F, 0.0001F);
+  }
+
   void testAudioRequests() {
     namespace audio = pollen::desktop::ipc::audio;
     using nlohmann::json;
@@ -123,6 +178,22 @@ namespace {
     request.erase("select");
     request["id"] = 4294967299ULL;
     TEST_CHECK(!audio::parseRequest(request, 100));
+
+    request = encode(audio::Balance{-100});
+    TEST_CHECK(!audio::parseRequest(request, 100));
+    request["input"] = false;
+    for (int value : {-100, 0, 100}) {
+      request["balance"] = value;
+      const auto decoded = audio::parseRequest(request, 100);
+      TEST_CHECK(decoded && std::get<audio::Balance>(decoded->change).percent == value);
+    }
+    for (const auto& invalid : json::array({-101, 101, 0.5, false, "10", 18446744073709551615ULL})) {
+      request["balance"] = invalid;
+      TEST_CHECK(!audio::parseRequest(request, 150));
+    }
+    request["balance"] = 0;
+    request["volume"] = 50;
+    TEST_CHECK(!audio::parseRequest(request, 100));
   }
 
 } // namespace
@@ -130,6 +201,8 @@ namespace {
 int main() {
   testDefaultsProgramOutputsAndCaptures();
   testAudioDeviceChanges();
+  testStereoLevels();
+  testSpeakerMap();
   testAudioRequests();
   return 0;
 }

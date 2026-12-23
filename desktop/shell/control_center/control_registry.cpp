@@ -12,6 +12,7 @@
 #include "notification/notification_manager.h"
 #include "notification/notifications.h"
 #include "pipewire/pipewire_service.h"
+#include "pollen-desktop-ipc/audio.h"
 #include "recording/recorder_indicator.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
@@ -272,7 +273,7 @@ namespace {
         }
       }
     }
-    std::string_view detailTab() const override { return "audio"; }
+    std::string_view detailTab() const override { return pollen::desktop::ipc::audio::tab; }
 
   private:
     PipeWireService* m_svc;
@@ -306,7 +307,7 @@ namespace {
         }
       }
     }
-    std::string_view detailTab() const override { return "audio"; }
+    std::string_view detailTab() const override { return pollen::desktop::ipc::audio::tab; }
 
   private:
     PipeWireService* m_svc;

@@ -50,6 +50,7 @@ namespace pollen {
 
   void Pages::forget() {
     m_layouts.forget();
+    m_host.sound.forget();
     m_resetButtons.clear();
   }
 

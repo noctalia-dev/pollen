@@ -463,8 +463,8 @@ const AudioNode* PipeWireService::defaultSource() const noexcept {
   return nullptr;
 }
 
-void PipeWireService::onMixerVolumeChanged(std::uint32_t id, float volume, bool muted) {
-  m_graph.onMixerVolumeChanged(id, volume, muted);
+void PipeWireService::onMixerVolumeChanged(std::uint32_t id, const MixerLevels& levels) {
+  m_graph.onMixerVolumeChanged(id, levels);
 }
 
 void PipeWireService::setApplicationVolumeSinks(const std::vector<std::string>& names) {
@@ -520,7 +520,14 @@ bool PipeWireService::applyNodeVolume(std::uint32_t id, float volume) {
   if (isDeviceNode) {
     if (std::abs(nd.volume - volume) >= kVolumeChangeEpsilon) {
       if (m_wpMixer != nullptr) {
-        m_wpMixer->setVolume(id, volume);
+        if (nd.balance && *nd.balance != 0.F && m_wpMixer->ready()) {
+          if (!m_wpMixer->setStereoVolume(id, StereoLevels::fromBalance(volume, *nd.balance))) {
+            kLog.warn("failed to set stereo volume on node {}", id);
+            return false;
+          }
+        } else {
+          m_wpMixer->setVolume(id, volume);
+        }
       }
       nd.volume = volume;
       return true;
@@ -706,6 +713,20 @@ void PipeWireService::setNodeMuted(std::uint32_t id, bool muted) {
     }
     rebuildState();
   }
+}
+
+bool PipeWireService::setSinkBalance(std::uint32_t id, float balance) {
+  const auto it = m_graph.nodes().find(id);
+  if (!m_wpMixer || it == m_graph.nodes().end() || id != m_state.defaultSinkId) {
+    return false;
+  }
+  auto& node = *it->second;
+  if (!node.balance || !m_wpMixer->setStereoVolume(id, StereoLevels::fromBalance(node.volume, balance))) {
+    return false;
+  }
+  node.balance = balance;
+  rebuildState();
+  return true;
 }
 
 void PipeWireService::setSinkVolume(std::uint32_t id, float volume) {

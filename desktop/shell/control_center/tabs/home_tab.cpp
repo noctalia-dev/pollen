@@ -7,6 +7,7 @@
 #include "dbus/upower/upower_service.h"
 #include "i18n/i18n.h"
 #include "pipewire/pipewire_service.h"
+#include "pollen-desktop-ipc/audio.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
@@ -230,9 +231,9 @@ std::unique_ptr<Node> HomeTab::createCard(control_center::HomeCard card) {
   case Profile:
     return profileCard();
   case Volume:
-    return visible("audio") ? levelRow(Speaker) : nullptr;
+    return visible(pollen::desktop::ipc::audio::tab) ? levelRow(Speaker) : nullptr;
   case Microphone:
-    return visible("audio") ? levelRow(LevelId::Microphone) : nullptr;
+    return visible(pollen::desktop::ipc::audio::tab) ? levelRow(LevelId::Microphone) : nullptr;
   case Brightness:
     return visible("monitor") ? levelRow(LevelId::Brightness) : nullptr;
   case Spacer:
@@ -419,7 +420,7 @@ const BrightnessDisplay* HomeTab::currentDisplay() const {
 std::unique_ptr<Flex> HomeTab::levelRow(LevelId id) {
   auto& level = m_view.levels[id];
   const auto scale = contentScale();
-  const std::string_view tab = id == Brightness ? "monitor" : "audio";
+  const std::string_view tab = id == Brightness ? "monitor" : pollen::desktop::ipc::audio::tab;
   const auto openDetails = [tab] { openView(tab); };
   auto row = ui::row({.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)});
   if (id == Brightness) {

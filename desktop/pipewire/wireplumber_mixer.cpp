@@ -4,10 +4,12 @@
 #include "pipewire/pipewire_context.h"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <glib.h>
 #include <optional>
 #include <pipewire/keys.h>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 #include <wp/wp.h>
@@ -20,6 +22,45 @@ namespace {
   // wp_mixer_api_volume_scale_enum: SCALE_LINEAR = 0, SCALE_CUBIC = 1. Cubic makes the
   // "volume" value match what pavucontrol displays, so we pass our perceptual value directly.
   constexpr int kScaleCubic = 1;
+  std::optional<StereoLevels> stereoLevels(GVariant* channels) {
+    std::optional<float> left, right;
+    for (const char* index : {"0", "1"}) {
+      g_autoptr(GVariant) item = g_variant_lookup_value(channels, index, G_VARIANT_TYPE_VARDICT);
+      const char* channel = nullptr;
+      gdouble volume = 0;
+      if (!item
+          || !g_variant_lookup(item, "channel", "&s", &channel)
+          || !g_variant_lookup(item, "volume", "d", &volume)
+          || !std::isfinite(volume)
+          || volume < 0) {
+        return std::nullopt;
+      }
+      if (std::string_view(channel) == "FL") {
+        left = static_cast<float>(volume);
+      } else if (std::string_view(channel) == "FR") {
+        right = static_cast<float>(volume);
+      }
+    }
+    if (!left || !right) {
+      return std::nullopt;
+    }
+    return StereoLevels{*left, *right};
+  }
+
+  GVariant* stereoVolumes(StereoLevels levels) {
+    GVariantBuilder channels;
+    g_variant_builder_init(&channels, G_VARIANT_TYPE_VARDICT);
+    auto add = [&channels](const char* index, const char* position, float volume) {
+      GVariantBuilder values;
+      g_variant_builder_init(&values, G_VARIANT_TYPE_VARDICT);
+      g_variant_builder_add(&values, "{sv}", "channel", g_variant_new_string(position));
+      g_variant_builder_add(&values, "{sv}", "volume", g_variant_new_double(volume));
+      g_variant_builder_add(&channels, "{sv}", index, g_variant_builder_end(&values));
+    };
+    add("0", "FL", levels.left);
+    add("1", "FR", levels.right);
+    return g_variant_builder_end(&channels);
+  }
 } // namespace
 
 struct WirePlumberMixer::Impl {
@@ -49,7 +90,7 @@ struct WirePlumberMixer::Impl {
   std::vector<std::uint32_t> pendingDefaultIds;
 
   // Pushes device volume/mute changes back to the owner (source of truth for device nodes).
-  std::function<void(std::uint32_t, float, bool)> changeCb;
+  ChangeCallback changeCb;
 
   // GLib poll-loop bridge state (see reference_glib_mainloop_bridge pattern).
   mutable std::vector<GPollFD> glibPollFds;
@@ -308,37 +349,24 @@ struct WirePlumberMixer::Impl {
     static_cast<Impl*>(data)->pushVolume(static_cast<std::uint32_t>(id));
   }
 
-  bool readVolume(std::uint32_t id, float& volume, bool& muted) {
-    if (mixer == nullptr) {
-      return false;
-    }
-    GVariant* variant = nullptr;
-    g_signal_emit_by_name(mixer, "get-volume", static_cast<guint>(id), &variant);
-    if (variant == nullptr) {
-      return false;
-    }
-    gdouble vol = 0.0;
-    gboolean mute = FALSE;
-    const gboolean hasVolume = g_variant_lookup(variant, "volume", "d", &vol);
-    g_variant_lookup(variant, "mute", "b", &mute);
-    g_variant_unref(variant);
-    if (hasVolume == FALSE) {
-      return false;
-    }
-    volume = static_cast<float>(vol);
-    muted = mute != FALSE;
-    return true;
-  }
-
   void pushVolume(std::uint32_t id) {
-    if (!changeCb) {
+    if (!mixer || !changeCb) {
       return;
     }
-    float volume = 0.0F;
-    bool muted = false;
-    if (readVolume(id, volume, muted)) {
-      changeCb(id, volume, muted);
+    g_autoptr(GVariant) variant = nullptr;
+    g_signal_emit_by_name(mixer, "get-volume", static_cast<guint>(id), &variant);
+    gdouble vol = 0.0;
+    if (!variant || !g_variant_lookup(variant, "volume", "d", &vol)) {
+      return;
     }
+    gboolean mute = FALSE;
+    g_variant_lookup(variant, "mute", "b", &mute);
+    MixerLevels levels{.volume = static_cast<float>(vol), .muted = mute != FALSE};
+    g_autoptr(GVariant) channels = g_variant_lookup_value(variant, "channelVolumes", G_VARIANT_TYPE_VARDICT);
+    if (channels && g_variant_n_children(channels) == 2) {
+      levels.stereo = stereoLevels(channels);
+    }
+    changeCb(id, levels);
   }
 
   // Emit an initial value for every device node the daemon already knows, so volume is correct
@@ -483,10 +511,7 @@ struct WirePlumberMixer::Impl {
     g_main_context_wakeup(context);
   }
 
-  void emit(std::uint32_t id, const char* key, GVariant* value) {
-    if (mixer == nullptr) {
-      return;
-    }
+  bool emit(std::uint32_t id, const char* key, GVariant* value) {
     GVariantBuilder builder;
     g_variant_builder_init(&builder, G_VARIANT_TYPE_VARDICT);
     g_variant_builder_add(&builder, "{sv}", key, value);
@@ -498,6 +523,7 @@ struct WirePlumberMixer::Impl {
     // Wake the loop so the queued write flushes on the next dispatch. A synchronous drain here
     // chews through an ever-growing echo backlog under held media keys and lags the final value.
     g_main_context_wakeup(context);
+    return res != FALSE;
   }
 
   mutable bool acquireWarned = false;
@@ -561,6 +587,10 @@ WirePlumberMixer::~WirePlumberMixer() = default;
 bool WirePlumberMixer::ready() const noexcept { return m_impl->ready; }
 
 void WirePlumberMixer::setVolume(std::uint32_t id, float volume) { m_impl->requestVolume(id, volume); }
+
+bool WirePlumberMixer::setStereoVolume(std::uint32_t id, StereoLevels levels) {
+  return ready() && m_impl->emit(id, "channelVolumes", stereoVolumes(levels));
+}
 
 void WirePlumberMixer::setMuted(std::uint32_t id, bool muted) { m_impl->requestMute(id, muted); }
 

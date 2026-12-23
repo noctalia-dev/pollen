@@ -3,9 +3,11 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <pipewire/keys.h>
+#include <spa/param/audio/raw.h>
 #include <spa/param/props.h>
 #include <spa/param/route.h>
 #include <spa/pod/iter.h>
@@ -212,6 +214,43 @@ namespace pipewire_props {
     assignIfBetter(client.iconName, std::move(iconName));
 
     return changed;
+  }
+
+  bool applyMixerLevels(PipeWireNodeData& node, const MixerLevels& levels) {
+    node.mixerLevels = levels;
+    const bool stereo = node.mediaClass == "Audio/Sink" && node.channelCount == 2 && levels.stereo.has_value();
+    const float volume = stereo ? levels.stereo->volume() : levels.volume;
+    const auto clamped = std::clamp(volume, 0.F, 1.5F);
+    std::optional<float> balance;
+    if (stereo) {
+      // Retain the ratio through silence for the next volume increase (testSpeakerMap).
+      balance = volume > 0.F ? levels.stereo->balance() : node.balance.value_or(0.F);
+    }
+    const bool changed =
+        std::abs(node.volume - clamped) >= 0.0001F || node.balance != balance || node.swMute != levels.muted;
+    node.volume = clamped;
+    node.balance = balance;
+    node.swMute = levels.muted;
+    return changed;
+  }
+
+  bool applySpeakerMap(PipeWireNodeData& node, const spa_pod* props) {
+    // Mono and surround devices can both have two mixer volume controls. Only channelMap
+    // describes the actual speakers. It may arrive after mixer-api's first update (testSpeakerMap).
+    const auto* prop = spa_pod_find_prop(props, nullptr, SPA_PROP_channelMap);
+    if (!prop) {
+      return false;
+    }
+    std::array<std::uint32_t, SPA_AUDIO_MAX_CHANNELS> positions{};
+    const auto count = spa_pod_copy_array(&prop->value, SPA_TYPE_Id, positions.data(), SPA_AUDIO_MAX_CHANNELS);
+    if (count == node.channelCount) {
+      return false;
+    }
+    node.channelCount = count;
+    if (node.mixerLevels) {
+      applyMixerLevels(node, *node.mixerLevels);
+    }
+    return true;
   }
 
   void parsePropsObjectVolumeFields(const spa_pod* propsPod, ParsedPropsVolumes basis, ParsedPropsVolumes* out) {

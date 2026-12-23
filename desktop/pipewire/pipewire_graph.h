@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pipewire/mixer_levels.h"
+
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -58,6 +60,8 @@ struct PipeWireNodeData {
   bool hasReadablePropsParam = false;
   bool hasReadableRouteParam = false;
   float volume = 1.0F;
+  std::optional<float> balance;
+  std::optional<MixerLevels> mixerLevels;
   // Software / node-route mute from PipeWire props (SPA_PARAM_Props, node routes). For device nodes
   // swMute mirrors the authoritative mixer-api mute.
   bool swMute = false;
@@ -137,7 +141,7 @@ public:
   // Optimistic default while WirePlumber applies it.
   void setDefaultNodeName(bool sink, std::string name);
   void recomputeEffectiveMute(PipeWireNodeData& nd);
-  void onMixerVolumeChanged(std::uint32_t id, float volume, bool muted);
+  void onMixerVolumeChanged(std::uint32_t id, const MixerLevels& levels);
   // Records a program-stream write so stale SPA_PARAM_Props echoes can be rejected until the daemon
   // confirms it. Device nodes are authoritative through mixer-api and skip this.
   static void noteVolumeWritten(PipeWireNodeData& nd, float volume);

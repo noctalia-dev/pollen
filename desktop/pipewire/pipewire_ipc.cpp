@@ -44,6 +44,13 @@ namespace {
     if (const auto* node = endpointNode(service, endpoint)) {
       result.volume = static_cast<int>(std::lround(node->volume * 100.0F));
       result.muted = node->muted;
+      result.serial = node->serial;
+      if (!endpoint.mic && node->balance) {
+        result.speakers = audio::Speakers::Stereo;
+        result.balance = static_cast<int>(std::lround(*node->balance * 100.F));
+      } else if (!endpoint.mic && node->channelCount == 1) {
+        result.speakers = audio::Speakers::Mono;
+      }
     }
     if (effects) {
       const auto kind = endpoint.mic ? AudioEffectsProfileKind::Input : AudioEffectsProfileKind::Output;
@@ -53,16 +60,19 @@ namespace {
     return result;
   }
 
-  void applyChange(PipeWireService& service, const audio::Request& request) {
+  bool applyChange(PipeWireService& service, const audio::Request& request) {
     const auto id = request.id;
     if (const auto* volume = std::get_if<audio::Volume>(&request.change)) {
       const auto value = static_cast<float>(volume->percent) / 100.0F;
       request.input ? service.setSourceVolume(id, value) : service.setSinkVolume(id, value);
+    } else if (const auto* balance = std::get_if<audio::Balance>(&request.change)) {
+      return service.setSinkBalance(id, static_cast<float>(balance->percent) / 100.F);
     } else if (const auto* mute = std::get_if<audio::Mute>(&request.change)) {
       request.input ? service.setSourceMuted(id, mute->muted) : service.setSinkMuted(id, mute->muted);
     } else {
       request.input ? service.setDefaultSource(id) : service.setDefaultSink(id);
     }
+    return true;
   }
 
   IpcService::Result
@@ -143,8 +153,7 @@ namespace pipewire_ipc {
           if (!service.coreHandle() || !matchesAudioDevice(service.state(), *request)) {
             return std::unexpected("audio device changed");
           }
-          applyChange(service, *request);
-          return true;
+          return applyChange(service, *request);
         }
     );
 

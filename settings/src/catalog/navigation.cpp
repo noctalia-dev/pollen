@@ -203,7 +203,15 @@ namespace pollen {
             + i18n::tr("settings.users.role");
       }
       if (p.extra == PageExtra::Sound) {
-        context += " audio speakers headphones microphone mic mute volume PipeWire EasyEffects presets "
+        context += " audio speakers headphones microphone mic mute volume PipeWire EasyEffects presets app routing "
+            + i18n::tr("settings.sound.mixer")
+            + " "
+            + i18n::tr("settings.sound.balance")
+            + " "
+            + i18n::tr("settings.sound.test-mic")
+            + " "
+            + i18n::tr("settings.sound.test-mono")
+            + " "
             + i18n::tr("settings.sound.output")
             + " "
             + i18n::tr("settings.sound.input");

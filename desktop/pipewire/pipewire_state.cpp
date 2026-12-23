@@ -161,6 +161,7 @@ namespace pipewire_state {
     for (const auto& [id, nd] : g.nodes) {
       AudioNode node;
       node.id = id;
+      node.serial = nd->serial;
       node.name = nd->name;
       node.description = nd->description;
       node.applicationName = nd->applicationName;
@@ -170,6 +171,7 @@ namespace pipewire_state {
       node.iconName = nd->iconName;
       node.mediaClass = nd->mediaClass;
       node.volume = nd->volume;
+      node.balance = nd->balance;
       node.muted = nd->muted;
       node.channelCount = nd->channelCount;
 

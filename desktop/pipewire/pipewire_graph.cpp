@@ -22,7 +22,6 @@
 
 namespace {
 
-  constexpr auto kVolumeChangeEpsilon = 0.0001F;
   constexpr auto kVolumeWriteGuardDuration = std::chrono::milliseconds(400);
 
   // Registry events.
@@ -665,6 +664,9 @@ void PipeWireGraph::onNodeParam(
   // Props volume/mute is authoritative only for program streams; device nodes use mixer-api. Route-less
   // virtual sources still report their monitor-port mute here, which mixer-api does not track.
   if (isDeviceNode) {
+    if (nd.mediaClass == "Audio/Sink" && pipewire_props::applySpeakerMap(nd, param)) {
+      m_changed();
+    }
     if (nd.mediaClass == "Audio/Source" && !nd.hasRoute) {
       if (const spa_pod_prop* prop = spa_pod_find_prop(param, nullptr, SPA_PROP_monitorMute); prop != nullptr) {
         bool monitorMuted = false;
@@ -802,7 +804,7 @@ void PipeWireGraph::parseDefaultNodes(const spa_dict* props) {
   }
 }
 
-void PipeWireGraph::onMixerVolumeChanged(std::uint32_t id, float volume, bool muted) {
+void PipeWireGraph::onMixerVolumeChanged(std::uint32_t id, const MixerLevels& levels) {
   const auto it = m_nodes.find(id);
   if (it == m_nodes.end()) {
     return;
@@ -812,16 +814,7 @@ void PipeWireGraph::onMixerVolumeChanged(std::uint32_t id, float volume, bool mu
     return;
   }
 
-  const float clamped = std::clamp(volume, 0.0F, 1.5F);
-  bool changed = false;
-  if (std::abs(nd.volume - clamped) >= kVolumeChangeEpsilon) {
-    nd.volume = clamped;
-    changed = true;
-  }
-  if (nd.swMute != muted) {
-    nd.swMute = muted;
-    changed = true;
-  }
+  const bool changed = pipewire_props::applyMixerLevels(nd, levels);
   const bool before = nd.muted;
   recomputeEffectiveMute(nd);
   if (changed || before != nd.muted) {

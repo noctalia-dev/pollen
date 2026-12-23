@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pollen-desktop-ipc/audio.h"
 #include "pollen-desktop-ipc/bluetooth.h"
 #include "pollen-desktop-ipc/network.h"
 #include "render/animation/animation_manager.h"
@@ -126,7 +127,7 @@ private:
       {TabId::Home, "home", "control-center.tabs.home", "home"},
       {TabId::Wallpaper, "wallpaper", "wallpaper.panel.title", "photo"},
       {TabId::Media, "media", "control-center.tabs.media", "disc"},
-      {TabId::Audio, "audio", "control-center.tabs.audio", "volume"},
+      {TabId::Audio, pollen::desktop::ipc::audio::tab, "control-center.tabs.audio", "volume"},
       {TabId::Monitor, "monitor", "control-center.tabs.monitor", "device-desktop"},
       {TabId::System, "system", "control-center.tabs.system", "activity-heartbeat"},
       {TabId::Power, "power", "control-center.tabs.power", "battery-charging-2"},

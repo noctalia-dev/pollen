@@ -17,8 +17,9 @@ meson install -C build-release --no-rebuild --tags pollen-desktop --destdir "$PW
 
 Use the root `VERSION` for all packages. Desktop and Settings require that
 exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer.
-Settings uses libxcrypt to prepare passwords for AccountsService. Recommend
-AccountsService at runtime for local account management.
+Settings uses libpipewire for speaker and microphone tests and libxcrypt
+to prepare passwords for AccountsService. Recommend AccountsService at
+runtime for local account management.
 Include GLib’s `gio` command on the session `PATH` for launching applications
 selected in Startup & Session.
 On glibc, Desktop links jemalloc when it is found; builds with

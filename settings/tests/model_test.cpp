@@ -403,7 +403,9 @@ int main() {
   TEST_CHECK(setting("location.address").page == "general");
   TEST_CHECK(!page("sound").inlineSection());
   TEST_CHECK(page("sound").extra == PageExtra::Sound);
-  for (const auto* query : {"PipeWire", "mute microphone", "headphones volume", "EasyEffects presets"}) {
+  for (const auto* query :
+       {"PipeWire", "mute microphone", "headphones volume", "EasyEffects presets", "application mixer", "balance",
+        "test microphone", "test speaker"}) {
     const auto hits = search(query, {}, false);
     TEST_CHECK(!hits.empty() && hits.front().pageId == "sound");
   }

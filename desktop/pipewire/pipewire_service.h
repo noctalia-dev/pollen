@@ -26,6 +26,7 @@ class WirePlumberMixer;
 
 struct AudioNode {
   std::uint32_t id = 0;
+  std::uint64_t serial = 0;
   std::string name;
   std::string description;
   std::string applicationName;
@@ -40,6 +41,7 @@ struct AudioNode {
   bool routePinned = false;
   std::uint32_t routeSinkId = 0;
   float volume = 1.0F;
+  std::optional<float> balance;
   bool muted = false;
   std::uint32_t channelCount = 0;
   bool isDefault = false;
@@ -120,6 +122,7 @@ public:
   const AudioNode* defaultSource() const noexcept;
 
   // Control
+  bool setSinkBalance(std::uint32_t id, float balance);
   void setSinkVolume(std::uint32_t id, float volume);
   void setSinkMuted(std::uint32_t id, bool muted);
   void setDefaultSink(std::uint32_t id);
@@ -151,7 +154,7 @@ public:
   void onCoreError(std::uint32_t id, int sequence, int result, const char* message);
 
   // Authoritative device volume/mute from WirePlumber's mixer-api (see setWirePlumberMixer).
-  void onMixerVolumeChanged(std::uint32_t id, float volume, bool muted);
+  void onMixerVolumeChanged(std::uint32_t id, const MixerLevels& levels);
 
 private:
   [[nodiscard]] bool connectRemote();

@@ -32,6 +32,9 @@ namespace pipewire_props {
 
   bool applyClientPropsFromDict(PipeWireClientData& client, const spa_dict* props);
 
+  bool applySpeakerMap(PipeWireNodeData& node, const spa_pod* props);
+  bool applyMixerLevels(PipeWireNodeData& node, const MixerLevels& levels);
+
   struct ParsedPropsVolumes {
     float channelVol = 1.0F;
     float scalarVol = 1.0F;
