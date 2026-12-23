@@ -15,7 +15,9 @@
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -35,16 +37,12 @@ NotificationToast::NotificationToast(
       m_cards(
           config, m_icons,
           {
-              .hoverChanged =
-                  [this](uint32_t id, int durationMs, bool hovered) {
-                    if (hovered) {
-                      beginPopupHover(id);
-                    } else {
-                      endPopupHover(id, durationMs);
-                    }
-                  },
-              .replyFocusChanged =
-                  [this](uint32_t id, int durationMs, bool focused) { setReplyFocused(id, durationMs, focused); },
+              .hoverChanged = [this](
+                                  uint32_t id, int durationMs, bool hovered
+                              ) { m_timeouts.hoverChanged(id, durationMs, hovered); },
+              .replyFocusChanged = [this](
+                                       uint32_t id, int durationMs, bool focused
+                                   ) { m_timeouts.replyFocusChanged(id, durationMs, focused); },
               .dismiss = [this](uint32_t id) { requestClose(id, CloseReason::Dismissed); },
               .invokeAction = [this](
                                   uint32_t id, const std::string& action, wl_surface* source
@@ -65,12 +63,7 @@ NotificationToast::NotificationToast(
                       popup->entryRevealed = true;
                     }
                   },
-              .countdownTick =
-                  [this](uint32_t id, float remaining) {
-                    if (auto* popup = findEntry(id); popup != nullptr) {
-                      popup->remainingProgress = remaining;
-                    }
-                  },
+              .countdownTick = [this](uint32_t id, float remaining) { m_timeouts.countdownTick(id, remaining); },
               // Every surface that hosts a card runs its own countdown; closing twice is harmless. Picking one
               // to drive the close is unsafe because surfaces that can't fit the card have none.
               .countdownFinished =
@@ -78,7 +71,8 @@ NotificationToast::NotificationToast(
                     DeferredCall::callLater([this, id] { requestClose(id, CloseReason::Expired); });
                   },
           }
-      ) {
+      ),
+      m_timeouts(notifications, m_surfaces, [this] { restack(); }) {
   m_appIconColorizeConn = shellAppIconColorizationChanged().connect([this] { requestLayout(); });
 }
 
@@ -124,13 +118,10 @@ void NotificationToast::onConfigReload() {
     if (const auto placement = findPlacementY(entry); placement.has_value()) {
       entry.slot.y = *placement;
       if (!wasPlaced[i]) {
-        entry.remainingProgress = 1.0F;
-        if (entry.content.displayDurationMs > 0) {
-          m_notifications.resumeExpiry(entry.content.notificationId, entry.content.displayDurationMs);
-        }
+        m_timeouts.restart(entry.content.notificationId);
       }
-    } else if (entry.content.displayDurationMs > 0) {
-      m_notifications.pauseExpiry(entry.content.notificationId);
+    } else {
+      queueEntry(entry);
     }
   }
 
@@ -168,15 +159,8 @@ void NotificationToast::hideDndSuppressed() {
       continue;
     }
 
-    if (entry.content.displayDurationMs > 0) {
-      const float remaining = std::clamp(entry.remainingProgress, 0.0F, 1.0F);
-      const int32_t remainingMs = std::max<int32_t>(
-          0, static_cast<int32_t>(std::ceil(static_cast<float>(entry.content.displayDurationMs) * remaining))
-      );
-      m_notifications.resumeExpiry(entry.content.notificationId, remainingMs);
-    }
-
     const uint32_t notificationId = entry.content.notificationId;
+    m_timeouts.handOver(notificationId);
     finishRemoval(notificationId);
   }
 }
@@ -232,9 +216,9 @@ void NotificationToast::updatePopup(const Notification& n) {
   const float previousHeight = entry.slot.height;
   const bool previouslyPlaced = hasPlacement(entry);
   entry.dndPolicy = n.dndPolicy;
-  entry.remainingProgress = 1.0F;
+  m_timeouts.reset(n.id, entry.content.displayDurationMs);
   refreshEntryGeometry(entry);
-  const bool heightChanged = std::abs(previousHeight - entry.slot.height) > 0.5F;
+  const bool heightChanged = std::abs(previousHeight - entry.slot.height) > toast_stack::kSlack;
   const bool layoutChanged = previous.appName != n.appName
       || previous.summary != n.summary
       || previous.body != n.body
@@ -245,7 +229,7 @@ void NotificationToast::updatePopup(const Notification& n) {
       || previous.actionIcons != n.actionIcons
       || heightChanged
       || m_cards.showsProgress(previous) != m_cards.showsProgress(entry.content);
-  const bool hovered = entry.hovered;
+  const bool hovered = m_timeouts.isHovered(n.id);
 
   if (previouslyPlaced && !isNewestOnEdge() && !canKeepPlacement(entry)) {
     queueEntry(entry);
@@ -263,7 +247,8 @@ void NotificationToast::updatePopup(const Notification& n) {
       // card would otherwise be frozen at the partial reveal forever, leaving it
       // permanently clipped by the viewport's clipChildren scissor.
       const float reveal = card->revealed(style());
-      resetPopupHover(n.id, durationMs, false);
+      m_timeouts.clearHover(n.id);
+      restack();
       surface->rebuildCard(entry.content);
       surface->revealCard(n.id, reveal, hasPlacement(entry) ? cardSurfaceY(*surface, i) : 0.0F);
     }
@@ -292,9 +277,7 @@ void NotificationToast::updatePopup(const Notification& n) {
 
 void NotificationToast::queueEntry(PopupEntry& entry) {
   entry.slot.y = kQueuedY;
-  if (entry.content.displayDurationMs > 0) {
-    m_notifications.pauseExpiry(entry.content.notificationId);
-  }
+  m_notifications.pauseExpiry(entry.content.notificationId);
 }
 
 void NotificationToast::schedulePendingAdds() {
@@ -321,10 +304,8 @@ void NotificationToast::flushPendingAdds() {
 }
 
 void NotificationToast::addPopup(const Notification& n) {
-  for (const auto& entry : m_entries) {
-    if (entry.content.notificationId == n.id) {
-      return;
-    }
+  if (findEntry(n.id) != nullptr) {
+    return;
   }
 
   ensureSurfaces();
@@ -333,23 +314,15 @@ void NotificationToast::addPopup(const Notification& n) {
   entry.targetOutput = m_surfaces.focusedOutput();
   entry.dndPolicy = n.dndPolicy;
   refreshEntryGeometry(entry);
-  bool placed = false;
-  if (isNewestOnEdge()) {
-    const float placementBottom = m_surfaces.placementBottom(entry.targetOutput);
-    const float edgeY = style().fromBottom ? placementBottom - entry.slot.height : 0.0F;
-    if (edgeY >= 0.0F && edgeY + entry.slot.height <= placementBottom + 0.5F) {
-      entry.slot.y = edgeY;
-      placed = true;
-    }
-  } else if (const auto placement = findPlacementY(entry); placement.has_value()) {
+  m_timeouts.reset(n.id, entry.content.displayDurationMs);
+  const auto area = stackArea(entry.targetOutput);
+  // The newest toast takes the edge itself; the others make room.
+  const auto placement = isNewestOnEdge() ? toast_stack::findFreeY({}, entry.slot.height, area) : findPlacementY(entry);
+  if (placement >= 0.0F) {
     entry.slot.y = *placement;
-    placed = true;
-  }
-  if (!placed && entry.content.displayDurationMs > 0) {
-    // Queued off-screen: freeze the manager-side auto-dismiss timer so the notification
-    // doesn't expire silently before a slot opens up. It will be resumed with the full
-    // duration when revealQueuedEntries() places the card.
-    m_notifications.pauseExpiry(n.id);
+  } else {
+    // The expiry resumes with the full duration when revealQueuedEntries() places the card.
+    queueEntry(entry);
   }
   m_entries.push_back(std::move(entry));
   reflowNewestOnEdge();
@@ -370,26 +343,14 @@ void NotificationToast::requestClose(uint32_t notificationId, CloseReason reason
 }
 
 void NotificationToast::removePopup(uint32_t notificationId) {
-  for (std::size_t i = 0; i < m_entries.size(); ++i) {
-    if (m_entries[i].content.notificationId == notificationId && !m_entries[i].exiting) {
-      dismissPopup(i);
-      return;
-    }
-  }
-}
-
-void NotificationToast::dismissPopup(std::size_t index) {
-  if (index >= m_entries.size()) {
+  auto* found = findEntry(notificationId);
+  if (found == nullptr || found->exiting) {
     return;
   }
-  auto& entry = m_entries[index];
-  if (entry.exiting) {
-    return;
-  }
+  auto& entry = *found;
   entry.exiting = true;
   entry.exitFallbackTimer.start(
-      std::chrono::milliseconds(Style::animNormal) + kExitFallbackGrace,
-      [this, notificationId = entry.content.notificationId] {
+      std::chrono::milliseconds(Style::animNormal) + kExitFallbackGrace, [this, notificationId] {
         if (findEntry(notificationId) != nullptr) {
           finishRemoval(notificationId);
           for (const auto& surface : m_surfaces) {
@@ -399,7 +360,6 @@ void NotificationToast::dismissPopup(std::size_t index) {
       }
   );
 
-  const uint32_t notificationId = entry.content.notificationId;
   bool hadVisibleCard = false;
   for (const auto& surface : m_surfaces) {
     if (surface->findCard(notificationId) != nullptr) {
@@ -425,28 +385,33 @@ void NotificationToast::finishRemoval(uint32_t notificationId) {
     removeCard(*surface, *it);
   }
   m_entries.erase(it);
+  m_timeouts.forget(notificationId);
 
   if (m_entries.empty()) {
     m_surfaces.clear();
     kLog.debug("notification toast: all surfaces destroyed");
   } else {
     ensureSurfaces();
-    if (m_config.config().notification.collapseOnDismiss) {
-      collapseStack();
-    }
-    if (revealQueuedEntries()) {
-      reflowNewestOnEdge();
-    }
-    // A placed entry can overflow a shorter monitor and stay absent there while it fits a
-    // taller one. Now that this dismissal freed room (and any collapse repacked the stack),
-    // re-check per-instance visibility so it appears on monitors where it now fits.
-    for (std::size_t i = 0; i < m_entries.size(); ++i) {
-      syncEntryVisibility(i);
-    }
+    restack();
   }
 }
 
-// --- Per-instance card management ---
+void NotificationToast::restack() {
+  if (m_config.config().notification.collapseOnDismiss) {
+    collapseStack();
+  }
+  if (revealQueuedEntries()) {
+    reflowNewestOnEdge();
+  }
+  // A placed entry can overflow a shorter monitor and stay absent there while it fits a
+  // taller one. Now that there is room (and any collapse repacked the stack), re-check
+  // per-surface visibility so it appears on monitors where it now fits.
+  for (std::size_t i = 0; i < m_entries.size(); ++i) {
+    syncEntryVisibility(i);
+  }
+}
+
+// --- Cards ---
 
 void NotificationToast::addCard(ToastSurface& surface, std::size_t entryIndex, bool fromSceneRebuild) {
   auto& entry = m_entries[entryIndex];
@@ -455,21 +420,15 @@ void NotificationToast::addCard(ToastSurface& surface, std::size_t entryIndex, b
   // Skip entry motion on scene rebuild once the toast has already revealed.
   const bool playEntryAnimation = !fromSceneRebuild || !entry.entryRevealed;
   surface.revealCard(id, playEntryAnimation ? 0.0F : 1.0F, cardSurfaceY(surface, entryIndex));
-
-  // Persistent toasts keep a full bar.
-  const int durationMs = entry.content.displayDurationMs;
-  if (durationMs < 0 || entry.replyInputFocused || entry.hovered) {
-    surface.setProgress(id, durationMs < 0 ? 1.0F : entry.remainingProgress);
-  } else {
-    surface.startCountdown(id, entry.remainingProgress, durationMs);
-  }
+  m_timeouts.showOn(surface, id);
   surface.finishCards();
 }
 
 void NotificationToast::removeCard(ToastSurface& surface, const PopupEntry& entry) {
   const uint32_t id = entry.content.notificationId;
-  if (surface.findCard(id) != nullptr && (entry.hovered || entry.hoverOwners > 0)) {
-    resetPopupHover(id, entry.content.displayDurationMs, false);
+  if (surface.findCard(id) != nullptr && m_timeouts.isHovered(id)) {
+    m_timeouts.clearHover(id);
+    restack();
   }
   surface.removeCard(id);
 }
@@ -529,112 +488,16 @@ NotificationToast::PopupEntry* NotificationToast::findEntry(uint32_t notificatio
   const auto it = std::ranges::find_if(m_entries, [notificationId](const PopupEntry& entry) {
     return entry.content.notificationId == notificationId;
   });
-  if (it == m_entries.end()) {
-    return nullptr;
-  }
-  return &*it;
-}
-
-void NotificationToast::beginPopupHover(uint32_t notificationId) {
-  auto* popup = findEntry(notificationId);
-  if (popup == nullptr) {
-    return;
-  }
-
-  popup->hoverResetPending = false;
-  popup->hoverResetToken += 1;
-  popup->hoverOwners += 1;
-  if (popup->hoverOwners == 1 && !popup->hovered) {
-    popup->hovered = true;
-    pauseTimeout(notificationId);
-  }
-}
-
-void NotificationToast::endPopupHover(uint32_t notificationId, int totalDuration) {
-  auto* popup = findEntry(notificationId);
-  if (popup == nullptr) {
-    return;
-  }
-
-  popup->hoverOwners = std::max(0, popup->hoverOwners - 1);
-  if (popup->hoverOwners > 0) {
-    return;
-  }
-
-  popup->hoverResetPending = true;
-  const std::uint64_t resetToken = ++popup->hoverResetToken;
-  DeferredCall::callLater([this, notificationId, totalDuration, resetToken] {
-    auto* deferredPopup = findEntry(notificationId);
-    if (deferredPopup == nullptr) {
-      return;
-    }
-    if (!deferredPopup->hoverResetPending
-        || deferredPopup->hoverResetToken != resetToken
-        || deferredPopup->hoverOwners > 0) {
-      return;
-    }
-    resetPopupHover(notificationId, totalDuration, true);
-  });
-}
-
-void NotificationToast::resetPopupHover(uint32_t notificationId, int totalDuration, bool resumeTimer) {
-  auto* popup = findEntry(notificationId);
-  if (popup == nullptr) {
-    return;
-  }
-
-  popup->hoverOwners = 0;
-  popup->hoverResetPending = false;
-  popup->hoverResetToken += 1;
-  popup->hovered = false;
-  if (resumeTimer) {
-    resumeTimeout(notificationId, totalDuration);
-  }
-  if (m_config.config().notification.collapseOnDismiss) {
-    collapseStack();
-  }
-  if (revealQueuedEntries()) {
-    reflowNewestOnEdge();
-  }
-  for (std::size_t i = 0; i < m_entries.size(); ++i) {
-    syncEntryVisibility(i);
-  }
+  return it != m_entries.end() ? &*it : nullptr;
 }
 
 void NotificationToast::resetSurfaceHover(const ToastSurface& surface) {
   for (const auto& entry : m_entries) {
-    if (surface.findCard(entry.content.notificationId) != nullptr && (entry.hovered || entry.hoverOwners > 0)) {
-      resetPopupHover(entry.content.notificationId, entry.content.displayDurationMs, true);
-    }
-  }
-}
-
-void NotificationToast::pauseTimeout(uint32_t notificationId) {
-  for (const auto& surface : m_surfaces) {
-    surface->stopCountdown(notificationId);
-  }
-  m_notifications.pauseExpiry(notificationId);
-}
-
-void NotificationToast::resumeTimeout(uint32_t notificationId, int totalDuration) {
-  if (totalDuration < 0) {
-    return;
-  }
-  const auto* popup = findEntry(notificationId);
-  if (popup == nullptr || popup->hovered || popup->replyInputFocused) {
-    return;
-  }
-  const float remaining = popup->remainingProgress;
-  if (remaining <= 0.0F) {
-    m_notifications.resumeExpiry(notificationId, 0);
-    return;
-  }
-  const int32_t remainingMs =
-      std::max<int32_t>(1, static_cast<int32_t>(std::ceil(static_cast<float>(totalDuration) * remaining)));
-  m_notifications.resumeExpiry(notificationId, remainingMs);
-  if (popup->content.displayDurationMs >= 0) {
-    for (const auto& surface : m_surfaces) {
-      surface->startCountdown(notificationId, remaining, popup->content.displayDurationMs);
+    const uint32_t id = entry.content.notificationId;
+    if (surface.findCard(id) != nullptr && m_timeouts.isHovered(id)) {
+      m_timeouts.clearHover(id);
+      m_timeouts.resume(id, entry.content.displayDurationMs);
+      restack();
     }
   }
 }
@@ -670,10 +533,7 @@ bool NotificationToast::revealQueuedEntries() {
       // Restart the countdown and the manager-side expiry with the full duration now that
       // the card is actually visible, so the progress bar and manager timer still finish
       // together instead of the bar dismissing the toast early.
-      entry.remainingProgress = 1.0F;
-      if (entry.content.displayDurationMs > 0) {
-        m_notifications.resumeExpiry(entry.content.notificationId, entry.content.displayDurationMs);
-      }
+      m_timeouts.restart(entry.content.notificationId);
       syncEntryVisibility(i);
       placed = true;
     }
@@ -743,7 +603,7 @@ bool NotificationToast::canKeepPlacement(const PopupEntry& entry) const {
 
 bool NotificationToast::shouldShowOn(const PopupEntry& entry, const ToastSurface& surface) const {
   const auto surfaceHeight = static_cast<float>(surface.layer().height());
-  if (!isPlacedOn(entry, surface.output()) || surfaceHeight <= 0.5F) {
+  if (!isPlacedOn(entry, surface.output()) || surfaceHeight <= toast_stack::kSlack) {
     return false;
   }
   // Placement Y is stored in the tallest monitor's coordinate space; for a bottom stack, map from the
@@ -844,7 +704,7 @@ void NotificationToast::collapseStackOn(wl_output* targetOutput) {
     const auto& entry = m_entries[i];
     if (isPlacedOn(entry, targetOutput)) {
       placed.push_back(i);
-      toasts.push_back({.slot = entry.slot, .pinned = entry.hovered || entry.replyInputFocused});
+      toasts.push_back({.slot = entry.slot, .pinned = m_timeouts.isPaused(entry.content.notificationId)});
     }
   }
   if (placed.empty()) {
@@ -893,8 +753,6 @@ std::optional<float> NotificationToast::findPlacementY(const PopupEntry& entry) 
   return toast_stack::findFreeY(occupiedSlots(entry.targetOutput), entry.slot.height, stackArea(entry.targetOutput));
 }
 
-// --- Surface lifecycle ---
-
 void NotificationToast::ensureSurfaces() {
   const bool wasFollowingFocus = m_surfaces.followsFocus();
   m_surfaces.updateFocus();
@@ -912,17 +770,6 @@ void NotificationToast::ensureSurfaces() {
     targets.push_back(entry.targetOutput);
   }
   m_surfaces.sync(std::move(targets));
-}
-
-void NotificationToast::setReplyFocused(uint32_t notificationId, int totalDuration, bool focused) {
-  if (auto* popup = findEntry(notificationId); popup != nullptr) {
-    popup->replyInputFocused = focused;
-  }
-  if (focused) {
-    pauseTimeout(notificationId);
-  } else {
-    resumeTimeout(notificationId, totalDuration);
-  }
 }
 
 void NotificationToast::invokeAction(uint32_t notificationId, const std::string& actionKey, wl_surface* sourceSurface) {
@@ -966,5 +813,3 @@ void NotificationToast::submitInlineReply(
     kLog.warn("notification toast: failed to invoke inline-reply for #{}", notificationId);
   }
 }
-
-// --- Pointer events ---

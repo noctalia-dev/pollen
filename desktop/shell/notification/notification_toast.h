@@ -7,6 +7,7 @@
 #include "shell/notification/stack.h"
 #include "shell/notification/style.h"
 #include "shell/notification/surfaces.h"
+#include "shell/notification/timeouts.h"
 #include "ui/signal.h"
 
 #include <optional>
@@ -52,15 +53,9 @@ private:
     ToastContent content;
     NotificationDndPolicy dndPolicy = NotificationDndPolicy::Respect;
     wl_output* targetOutput = nullptr;
-    float remainingProgress = 1.0F;
     bool entryRevealed = false;            // true once an entry reveal animation finished; rebuilds then skip it
     toast_stack::Slot slot{.y = kQueuedY}; // stable position while visible; negative = queued/off-screen
     bool exiting = false;
-    bool hovered = false; // pointer is currently over the card on some surface
-    int hoverOwners = 0;
-    std::uint64_t hoverResetToken = 0;
-    bool hoverResetPending = false;
-    bool replyInputFocused = false;
     Timer exitFallbackTimer;
   };
 
@@ -69,13 +64,11 @@ private:
   void schedulePendingAdds();
   void flushPendingAdds();
   void addPopup(const Notification& n);
-  void dismissPopup(std::size_t index);
   void requestClose(uint32_t notificationId, CloseReason reason);
   void removePopup(uint32_t notificationId);
   void finishRemoval(uint32_t notificationId);
   void finishExitingEntryIfOrphaned(uint32_t notificationId);
   void invokeAction(uint32_t notificationId, const std::string& actionKey, wl_surface* sourceSurface);
-  void setReplyFocused(uint32_t notificationId, int totalDuration, bool focused);
   void submitInlineReply(uint32_t notificationId, const std::string& replyText, wl_surface* sourceSurface);
 
   void ensureSurfaces();
@@ -85,12 +78,7 @@ private:
   void syncEntryVisibility(std::size_t entryIndex);
 
   PopupEntry* findEntry(uint32_t notificationId);
-  void beginPopupHover(uint32_t notificationId);
-  void endPopupHover(uint32_t notificationId, int totalDuration);
-  void resetPopupHover(uint32_t notificationId, int totalDuration, bool resumeTimer);
   void resetSurfaceHover(const ToastSurface& surface);
-  void pauseTimeout(uint32_t notificationId);
-  void resumeTimeout(uint32_t notificationId, int totalDuration);
   // Takes the entry off screen until a slot opens, freezing its expiry so it cannot run out unseen.
   void queueEntry(PopupEntry& entry);
   bool revealQueuedEntries();
@@ -98,6 +86,8 @@ private:
   void collapseStack();
   void collapseStackOn(wl_output* targetOutput);
   void reflowNewestOnEdge();
+  // Uses the room a toast left behind.
+  void restack();
   bool hasPlacement(const PopupEntry& entry) const;
   bool canKeepPlacement(const PopupEntry& entry) const;
   bool shouldShowOn(const PopupEntry& entry, const ToastSurface& surface) const;
@@ -120,6 +110,7 @@ private:
   ToastIcons m_icons;
   ToastCardBuilder m_cards;
   ToastSurfaces m_surfaces;
+  ToastTimeouts m_timeouts;
 
   std::vector<PopupEntry> m_entries;
   std::vector<Notification> m_pendingAdds;
