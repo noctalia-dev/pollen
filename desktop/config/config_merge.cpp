@@ -277,8 +277,8 @@ namespace pollen::desktop::config {
         {"bottom",
          toml::table{
              {"position", "bottom"},
-             {"thickness", 64},
-             {"scale", 2.0},
+             {"thickness", 56},
+             {"scale", 1.75},
              {ipc::kFitContent, true},
              {"margin_edge", 8},
              {"margin_ends", 12},

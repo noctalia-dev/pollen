@@ -15,6 +15,11 @@ int main() {
   TEST_CHECK(!metrics(options, 64, 1, .75F, 1).magnified);
   const auto large = metrics(options, 64, 2, 1, 0);
   TEST_CHECK(large.magnified && large.icon == 48 && static_cast<float>(large.outset) >= large.icon * .45F);
+  // The built-in bottom bar must magnify in Auto, including with workspace groups.
+  TEST_CHECK(metrics(options, 56, 1.75F, 1, 0).magnified);
+  options.groupByWorkspace = true;
+  TEST_CHECK(metrics(options, 56, 1.75F, 1, 0).magnified);
+  options.groupByWorkspace = false;
   options.appearance = Appearance::Compact;
   TEST_CHECK(metrics(options, 64, 2, 1, 0).outset == 0);
   options.appearance = Appearance::Magnified;
