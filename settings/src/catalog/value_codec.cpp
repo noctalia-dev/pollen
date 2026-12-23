@@ -1,5 +1,6 @@
 #include "catalog/value_codec.h"
 
+#include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/plugin_id.h"
 #include "render/core/color.h"
 #include "util/string_utils.h"
@@ -78,6 +79,9 @@ namespace pollen {
       for (const auto& item : items) {
         if (item.empty()
             || (field.id == "plugins.enabled" && (!desktop::ipc::isValidPluginId(item) || !seen.insert(item).second))
+            || ((field.id == "control_center.home_left" || field.id == "control_center.home_right")
+                && item != desktop::ipc::control_center::kSpacer
+                && !seen.insert(item).second)
             || (!field.choices.empty() && (!std::ranges::contains(field.choices, item) || !seen.insert(item).second))) {
           return false;
         }

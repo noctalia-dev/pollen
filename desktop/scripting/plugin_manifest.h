@@ -71,12 +71,11 @@ namespace scripting {
     WidgetSettingValue defaultValue() const;
   };
 
-  // Entry types a plugin may declare. P0 routes only Widget to a surface; the rest
-  // are parsed and registered so the manifest format is forward-compatible.
+  enum class ControlPresentation : std::uint8_t { Tile, Card };
   enum class PluginEntryKind : std::uint8_t {
     Widget,
     Panel,
-    Shortcut,
+    Control,
     DesktopWidget,
     LauncherProvider,
     Service,
@@ -95,6 +94,7 @@ namespace scripting {
     std::string id;    // unique within the plugin
     std::string entry; // relative .luau filename
     std::vector<ManifestField> settings;
+    ControlPresentation controlPresentation = ControlPresentation::Tile;
 
     // Bar gesture defaults declared by a [[widget]] entry, as raw gesture-key/action pairs
     // ("middle" -> "exec playerctl pause"). They feed the same defaults layer built-in widget
@@ -175,7 +175,7 @@ namespace scripting {
     std::string description;
     std::vector<PluginEntry> entries;
     // Plugin-level settings, declared once at the manifest root ([[setting]]) and
-    // shared across every entry (widget, shortcut, service). Distinct from a
+    // shared across every entry (widget, control, service). Distinct from a
     // per-entry instance setting; seeded into all of the plugin's runtimes.
     std::vector<ManifestField> settings;
 

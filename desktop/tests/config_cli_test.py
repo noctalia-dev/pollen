@@ -49,6 +49,45 @@ class DesktopConfig(unittest.TestCase):
             self.assertNotIn('include', snapshot)
             self.assertEqual(path.read_text(), source)
 
+    def test_home_layout(self):
+        self.user.mkdir()
+        base = self.user / 'config.toml'
+
+        def home():
+            return tomllib.loads(self.cli('config', 'export').stdout)['control_center']
+
+        defaults = home()
+        self.assertEqual(defaults['home_left'], ['clock', 'battery', 'weather', 'calendar', 'media'])
+        self.assertEqual(defaults['home_right'], [
+            'profile', 'spacer', 'tile:wifi', 'tile:bluetooth', 'tile:notification', 'tile:nightlight',
+            'tile:caffeine', 'tile:wallpaper', 'spacer', 'volume', 'microphone', 'brightness', 'spacer', 'system'])
+        self.assertTrue(defaults['show_tile_labels'])
+        self.assertNotIn('shortcuts', defaults)
+        self.assertNotIn('show_shortcut_labels', defaults)
+
+        base.write_text('[control_center]\nhome_left = []\n')
+        self.assertEqual(home(), dict(defaults, home_left=[]))
+        base.write_text('[control_center]\nhome_left = []\nhome_right = []\n')
+        self.assertEqual(home(), dict(defaults, home_left=[], home_right=[]))
+        base.write_text('''
+[control_center]
+home_left = ["volume", "test/missing:counter", "clock"]
+home_right = ["tile:media", "media"]
+show_tile_labels = false
+''')
+        self.assertEqual(home(), dict(defaults, home_left=['volume', 'test/missing:counter', 'clock'],
+                                      home_right=['tile:media', 'media'], show_tile_labels=False))
+
+        for source, path, message in [
+            ('home_left = ["clock", "clock"]', 'home_left[1]', 'duplicate Home control: clock'),
+            ('home_right = ["profile", "media"]', 'home_right[1]', 'duplicate Home control: media'),
+            ('home_left = [""]', 'home_left[0]', 'empty Home control id'),
+        ]:
+            base.write_text('[control_center]\n' + source)
+            issues = self.cli('config', 'validate', status=1).stderr
+            self.assertIn('control_center.' + path, issues)
+            self.assertIn(message, issues)
+
     def test_diagnostics(self):
         self.user.mkdir()
         base = self.user / 'config.toml'

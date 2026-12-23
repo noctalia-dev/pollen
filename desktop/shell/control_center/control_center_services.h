@@ -1,7 +1,5 @@
 #pragma once
 
-#include "shell/control_center/shortcut_services.h"
-
 class AccountsService;
 class BluetoothAgent;
 class BluetoothService;
@@ -75,27 +73,4 @@ struct ControlCenterServices {
   AccountsService* accounts = nullptr;
   ThumbnailService* thumbnails = nullptr;
   SessionActionRunner* session = nullptr;
-
-  ShortcutServices shortcutServices() const {
-    return {
-        .network = network,
-        .bluetooth = bluetooth,
-        .nightLight = nightLight,
-        .theme = theme,
-        .notifications = notifications,
-        .idleInhibitor = idleInhibitor,
-        .audio = audio,
-        .powerProfiles = powerProfiles,
-        .mpris = mpris,
-        .weather = weather,
-        .config = config,
-        .dependencies = dependencies,
-        .platform = platform,
-        .ipc = ipc,
-        .scriptApi = scriptApi,
-        .fileWatcher = fileWatcher,
-        .httpClient = httpClient,
-        .clipboard = clipboard,
-    };
-  }
 };

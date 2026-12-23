@@ -55,12 +55,6 @@ namespace {
 
 } // namespace
 
-std::vector<ShortcutConfig> defaultControlCenterShortcuts() {
-  return {
-      {"wifi"}, {"bluetooth"}, {"notification"}, {"nightlight"}, {"caffeine"},
-  };
-}
-
 std::vector<PluginSourceConfig> defaultPluginSources() {
   return {
       {.kind = PluginSourceKind::Git, .name = "official", .location = "https://github.com/noctalia-dev/pollen-plugins"},

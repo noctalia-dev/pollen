@@ -446,7 +446,21 @@ int main() {
   TEST_CHECK(!std::get<std::optional<int>>(m.get("window_rule[].corner_radius")));
   TEST_CHECK(m.changedCount("rules") == 1);
   m.resetPage("rules");
-  TEST_CHECK(!m.set(setting("control_center.shortcuts"), StringList{"Wi-Fi", "Wi-Fi"}));
+  {
+    const auto& left = setting("control_center.home_left");
+    const auto& right = setting("control_center.home_right");
+    TEST_CHECK(!m.set(left, StringList{"tile:wifi", "tile:wifi"}));
+    TEST_CHECK(!m.setHomeLayout({"volume"}, {"volume"}));
+    TEST_CHECK(!m.setHomeLayout({"volume"}, {"clock", "clock"}));
+    TEST_CHECK(!m.setHomeLayout({"volume"}, {""}));
+    TEST_CHECK(m.get(left) == left.initial && m.get(right) == right.initial);
+    TEST_CHECK(m.setHomeLayout({"spacer", "volume", "spacer"}, {"spacer", "clock"}));
+    TEST_CHECK(std::get<StringList>(m.get(left)) == StringList{"spacer", "volume", "spacer"});
+    TEST_CHECK(m.setHomeLayout({"media"}, {"tile:media", "missing/plugin:control"}));
+    TEST_CHECK(m.setHomeLayout({}, {}));
+    TEST_CHECK(std::get<StringList>(m.get(left)).empty() && std::get<StringList>(m.get(right)).empty());
+    TEST_CHECK(m.resetPage("style") && m.get(left) == left.initial && m.get(right) == right.initial);
+  }
   TEST_CHECK(!m.set(setting("plugins.enabled"), StringList{"Unknown"}));
   TEST_CHECK(!m.set(setting("wallpaper.transition"), StringList{"Fade", "Fade"}));
   TEST_CHECK(m.set(setting("plugins.enabled"), StringList{"example/timer", "example/notes"}));
@@ -642,7 +656,9 @@ int main() {
   TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
   TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);
   TEST_CHECK(setting("lockscreen.transition").control == Control::MultiSelect);
-  TEST_CHECK(setting("control_center.shortcuts").control == Control::List);
+  const auto homeHits = search("Home layout");
+  TEST_CHECK(std::ranges::contains(homeHits, "control_center.home_left", &SearchHit::settingId));
+  TEST_CHECK(!std::ranges::contains(homeHits, "control_center.home_right", &SearchHit::settingId));
   for (const auto* id : {"input.tablet.map_to_output", "input.touch.map_to_output"}) {
     TEST_CHECK(setting(id).control == Control::Choice);
     TEST_CHECK(setting(id).choices == setting("workspace[].output").choices);

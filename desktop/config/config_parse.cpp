@@ -14,6 +14,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace pollen::desktop::config {
@@ -367,9 +368,6 @@ namespace pollen::desktop::config {
     }();
     if (!sessionActionsConfigured && config.shell.session.actions.empty()) {
       config.shell.session.actions = defaultSessionPanelActions();
-    }
-    if (!hasExplicitArray("control_center", "shortcuts") && config.controlCenter.shortcuts.empty()) {
-      config.controlCenter.shortcuts = defaultControlCenterShortcuts();
     }
     if (!hasExplicitArray("plugins", "source") && config.plugins.sources.empty()) {
       config.plugins.sources = defaultPluginSources();

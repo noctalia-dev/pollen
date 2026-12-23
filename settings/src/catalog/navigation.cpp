@@ -224,7 +224,7 @@ namespace pollen {
       }
     }
     for (const auto& s : settings()) {
-      if (!umbrielEditable && s.usesUmbriel()) {
+      if (s.id == "control_center.home_right" || (!umbrielEditable && s.usesUmbriel())) {
         continue;
       }
       const auto& p = page(s.page);

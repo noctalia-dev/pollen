@@ -23,7 +23,7 @@ To see your documents, open [Luciole](files.md). Try [placing two windows side b
 
 ## Find the quick controls
 
-Right-click an empty part of the top bar to open [Control Center](controls.md). You can also click its button on the bar. Start on **Home** for shortcuts, then pick a tab to [connect headphones](sound.md), [join a network](network.md) or [read notifications](notifications.md).
+Right-click an empty part of the top bar to open [Control Center](controls.md). You can also click its button on the bar. Start on **Home** for your favorite controls, then pick a tab to [connect headphones](sound.md), [join a network](network.md) or [read notifications](notifications.md).
 
 ## Change a setting
 

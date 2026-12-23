@@ -50,7 +50,7 @@ namespace scripting {
   void registerPluginBindings(lua_State* L, PluginBindingContext* context);
 
   // platform.getConfig(key) binding — reads the runtime's seeded settings for every
-  // entry kind (widget/shortcut/service/etc.).
+  // entry kind (widget/control/service/etc.).
   int luau_getConfig(lua_State* L);
 
   // Pushes the value at `path` (toml++ at_path syntax: dotted keys, zero-based array

@@ -273,7 +273,7 @@ namespace {
     return 0;
   }
 
-  // Shared render(tree) binding for bar widgets, desktop widgets, and panels
+  // Shared render(tree) binding for widgets, controls, panels and layers
   // (defined after readUiTreeNode below).
   int luau_ui_render(lua_State* L);
 
@@ -293,9 +293,9 @@ namespace {
       {nullptr, nullptr},
   };
 
-  // ── shortcut.*: control-center quick-toggle tile presentation ──
+  // ── control.*: Control Center tiles and cards ──
 
-  int luau_shortcut_setLabel(lua_State* L) {
+  int luau_control_setLabel(lua_State* L) {
     size_t len = 0;
     const char* label = luaL_checklstring(L, 1, &len);
     if (auto* context = getContext(L)) {
@@ -304,7 +304,7 @@ namespace {
     return 0;
   }
 
-  int luau_shortcut_setIcon(lua_State* L) {
+  int luau_control_setIcon(lua_State* L) {
     size_t onLen = 0;
     const char* on = luaL_checklstring(L, 1, &onLen);
     if (auto* context = getContext(L)) {
@@ -321,7 +321,7 @@ namespace {
     return 0;
   }
 
-  int luau_shortcut_setActive(lua_State* L) {
+  int luau_control_setActive(lua_State* L) {
     const bool active = lua_toboolean(L, 1) != 0;
     if (auto* context = getContext(L)) {
       context->patch.active = active;
@@ -329,7 +329,7 @@ namespace {
     return 0;
   }
 
-  int luau_shortcut_setEnabled(lua_State* L) {
+  int luau_control_setEnabled(lua_State* L) {
     const bool enabled = lua_toboolean(L, 1) != 0;
     if (auto* context = getContext(L)) {
       context->patch.enabled = enabled;
@@ -337,12 +337,9 @@ namespace {
     return 0;
   }
 
-  const luaL_Reg kShortcutLib[] = {
-      {"setLabel", luau_shortcut_setLabel},
-      {"setIcon", luau_shortcut_setIcon},
-      {"setActive", luau_shortcut_setActive},
-      {"setEnabled", luau_shortcut_setEnabled},
-      {nullptr, nullptr},
+  const luaL_Reg kControlLib[] = {
+      {"setLabel", luau_control_setLabel},     {"setIcon", luau_control_setIcon}, {"setActive", luau_control_setActive},
+      {"setEnabled", luau_control_setEnabled}, {"render", luau_ui_render},        {nullptr, nullptr},
   };
 
   // ── launcher.*: launcher-provider results ──
@@ -734,8 +731,7 @@ namespace {
     return true;
   }
 
-  // render(tree): replaces the entry's declarative control tree. Shared by
-  // barWidget.render, desktopWidget.render, and panel.render.
+  // render(tree): replaces the entry's declarative control tree.
   int luau_ui_render(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     auto* context = getContext(L);
@@ -1060,7 +1056,7 @@ namespace scripting {
 
     luaL_register(L, "barWidget", kWidgetLib);
     lua_pop(L, 1);
-    luaL_register(L, "shortcut", kShortcutLib);
+    luaL_register(L, "control", kControlLib);
     lua_pop(L, 1);
     luaL_register(L, "launcher", kLauncherLib);
     lua_pop(L, 1);

@@ -34,6 +34,39 @@ To add a local plugin folder, open **Settings → Plugins → Add source**. You 
 | --- | --- | --- | --- |
 | `<setting>` | string |  | A setting declared by the plugin for all its entries. |
 
+## Control Center controls
+
+A plugin can offer several controls in the [Home layout editor](../controls.md#customize-home). Give each one a unique ID in `plugin.toml`. For example, this card adds a counter with a button:
+
+```toml
+[[control]]
+id = "counter"
+entry = "counter.luau"
+presentation = "card"
+```
+
+In `counter.luau`, use `control.render` to put labels, buttons, sliders or other `ui` elements in the card. Home sets the width and the contents determine the height.
+
+```lua
+local count = 0
+
+function update()
+    control.render(ui.column({gap = 8}, {
+        ui.label({text = "Count " .. tostring(count)}),
+        ui.button({key = "inc", text = "Increment", onClick = "increment"})
+    }))
+end
+
+function increment()
+    count += 1
+    update()
+end
+```
+
+For a single action or toggle, use `presentation = "tile"` (the default). Set the name with `control.setLabel("Record")` and the icon with `control.setIcon("video")`. Handle clicks in `onClick()` and right-clicks in `onRightClick()`. Call `control.setActive(true)` or `control.setActive(false)` to show a toggle state. Use `control.setEnabled(false)` to disable the tile.
+
+If you previously offered `[[shortcut]]`, change it to `[[control]]` and replace `shortcut.` with `control.` in the script.
+
 ## `[hooks]`
 
 Each key names an event. Its value is the command to run.

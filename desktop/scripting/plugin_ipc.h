@@ -10,9 +10,8 @@ class CompositorPlatform;
 namespace scripting {
   struct ScriptSnapshot;
 
-  // A live plugin entry instance reachable by IPC. Any surface that hosts a
-  // plugin entry (bar widget today; panels/shortcuts/etc. later) implements this
-  // and registers with the router for its lifetime.
+  // Hosts of IPC-capable plugin entries implement this interface and register
+  // with the router for their lifetime.
   class PluginIpcEndpoint {
   public:
     enum class [[nodiscard]] DispatchResult {

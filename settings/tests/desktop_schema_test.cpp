@@ -246,8 +246,21 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.bars().size() == 3 && model.surfaceProfile().name == "left");
   TEST_CHECK(model.get("bar.position") == Value{"Top"} && model.changedCount("bars") == 0);
   TEST_CHECK(store.read()->overrides.at("shell") == shell);
+  const auto inheritedLeft = std::get<StringList>(model.get("control_center.home_left"));
+  const auto inheritedRight = std::get<StringList>(model.get("control_center.home_right"));
+  auto leftControls = inheritedLeft, rightControls = inheritedRight;
+  TEST_CHECK(std::erase(rightControls, "volume") == 1);
+  leftControls.push_back("volume");
+  rightControls.push_back("tile:media");
+  TEST_CHECK(model.setHomeLayout(leftControls, rightControls));
+  save();
+  TEST_CHECK(store.load(model));
+  TEST_CHECK(std::get<StringList>(model.get("control_center.home_left")) == leftControls);
+  TEST_CHECK(std::get<StringList>(model.get("control_center.home_right")) == rightControls);
   TEST_CHECK(model.resetPage("style"));
   save();
+  TEST_CHECK(std::get<StringList>(model.get("control_center.home_left")) == inheritedLeft);
+  TEST_CHECK(std::get<StringList>(model.get("control_center.home_right")) == inheritedRight);
   TEST_CHECK(model.get("shell.material.background_opacity") == Value{100});
   TEST_CHECK(model.get("shell.material.outline_width") == Value{0});
   TEST_CHECK(model.get("shell.screen_frame.thickness") == Value{0});
@@ -293,6 +306,8 @@ int main(int argc, char** argv) {
           value = pass ? model.pluginSources : StringList{};
         } else if (field.id == "plugins.enabled") {
           value = pass ? StringList{} : StringList{"author/plugin"};
+        } else if (field.id == "control_center.home_right") {
+          value = pass ? StringList{} : StringList{"volume"};
         } else {
           value = pass ? StringList{} : StringList{"sample"};
         }

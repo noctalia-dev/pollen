@@ -24,9 +24,12 @@
 #include "launcher/launcher_provider.h"
 #include "notification/notification_manager.h"
 #include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/control_center.h"
 #include "scripting/plugin_id.h"
+#include "scripting/plugin_manifest.h"
 #include "shell/bar/widgets/dock/definition.h"
 #include "shell/bar/widgets/dock/geometry.h"
+#include "shell/control_center/control_registry.h"
 #include "shell/desktop/desktop_widget_settings_registry.h"
 #include "system/distro_info.h"
 #include "system/hardware_info.h"
@@ -629,6 +632,21 @@ void ConfigService::registerIpc(IpcService& ipc) {
 }
 
 namespace {
+  nlohmann::json homeControlsJson(const Config& config) {
+    namespace home = pollen::desktop::ipc::control_center;
+    auto controls = nlohmann::json::array();
+    for (const auto& entry : ControlRegistry::catalog(config)) {
+      controls.push_back({
+          {home::kId, entry.id},
+          {home::kLabel, entry.label},
+          {home::kIcon, entry.icon},
+          {home::kPresentation, entry.presentation == scripting::ControlPresentation::Tile ? home::kTile : home::kCard},
+          {home::kAvailable, entry.available},
+      });
+    }
+    return controls;
+  }
+
   nlohmann::json pluginWidgetsJson() {
     auto result = nlohmann::json::array();
     for (auto& widget : settings::pluginWidgets()) {
@@ -697,6 +715,7 @@ nlohmann::json ConfigService::configDumpJson() const {
       {"overrides_path", m_overridesPath},
       {"wallpaper_path", m_wallpaperState.palettePath()},
       {"plugin_widgets", pluginWidgetsJson()},
+      {pollen::desktop::ipc::control_center::kControls, homeControlsJson(m_config)},
   };
 }
 

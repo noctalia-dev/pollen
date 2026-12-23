@@ -4,19 +4,17 @@
 #include "config/schema/diagnostics.h"
 #include "config/schema/engine.h"
 #include "config/schema/ranges.h"
+#include "pollen-desktop-ipc/control_center.h"
 
 #include <filesystem>
+#include <format>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 
 namespace pollen::desktop::config::schema {
 
   namespace {
-    const Schema<ShortcutConfig>& shortcutSchema() {
-      static const Schema<ShortcutConfig> s = {field(&ShortcutConfig::type, "type")};
-      return s;
-    }
-
     const Schema<ControlCenterConfig::CalendarTabConfig>& calendarTabSchema() {
       static const Schema<ControlCenterConfig::CalendarTabConfig> s = {
           field(&ControlCenterConfig::CalendarTabConfig::showEventsCard, "show_events_card"),
@@ -41,15 +39,32 @@ namespace pollen::desktop::config::schema {
 
   const Schema<ControlCenterConfig>& controlCenterSchema() {
     static const Schema<ControlCenterConfig> s = {
-        field(&ControlCenterConfig::showShortcutLabels, "show_shortcut_labels"),
+        field(&ControlCenterConfig::homeLeft, ipc::control_center::kHomeLeft),
+        field(&ControlCenterConfig::homeRight, ipc::control_center::kHomeRight),
+        field(&ControlCenterConfig::showTileLabels, ipc::control_center::kShowTileLabels),
         field(&ControlCenterConfig::showSessionButton, "show_session_button"),
         field(&ControlCenterConfig::showAvatarBorder, "show_avatar_border"),
         subTable(&ControlCenterConfig::calendarTab, "calendar", calendarTabSchema()),
         subTable(&ControlCenterConfig::mediaTab, "media", mediaTabSchema()),
-        arrayOf<ControlCenterConfig, ShortcutConfig>(
-            &ControlCenterConfig::shortcuts, "shortcuts", shortcutSchema(),
-            [](const ShortcutConfig& sc) { return !sc.type.empty(); }
-        ),
+        finalize<ControlCenterConfig>([](ControlCenterConfig& config, std::string_view path, Diagnostics& diag) {
+          std::unordered_set<std::string> seen;
+          const auto validate = [&](std::vector<std::string>& ids, std::string_view key) {
+            std::size_t index = 0;
+            std::erase_if(ids, [&](const std::string& id) {
+              const auto position = index++;
+              if (id == ipc::control_center::kSpacer || (!id.empty() && seen.insert(id).second)) {
+                return false;
+              }
+              diag.error(
+                  std::format("{}.{}[{}]", path, key, position),
+                  id.empty() ? "empty Home control id" : "duplicate Home control: " + id
+              );
+              return true;
+            });
+          };
+          validate(config.homeLeft, ipc::control_center::kHomeLeft);
+          validate(config.homeRight, ipc::control_center::kHomeRight);
+        }),
     };
     return s;
   }

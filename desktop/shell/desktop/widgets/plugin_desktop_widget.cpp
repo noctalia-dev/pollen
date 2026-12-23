@@ -7,7 +7,6 @@
 #include "ui/builders.h"
 #include "ui/controls/flex.h"
 
-#include <cstdlib>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -65,7 +64,9 @@ void PluginDesktopWidget::create() {
       );
     }
   });
-  m_reconciler.setPathResolver([this](const std::string& path) { return resolvePluginPath(path); });
+  m_reconciler.setPathResolver([this](const std::string& path) {
+    return scripting::resolvePluginPath(m_pluginDir, path);
+  });
 
   if (m_sourcePath.empty()) {
     kLog.warn("plugin desktop widget '{}': no source path", m_entryId);
@@ -204,23 +205,6 @@ scripting::ScriptSnapshot PluginDesktopWidget::makeScriptSnapshot() const {
       .barName = {},
       .focusedOutputName = {},
   };
-}
-
-std::string PluginDesktopWidget::resolvePluginPath(const std::string& path) const {
-  if (path.empty()) {
-    return {};
-  }
-  if (path[0] == '~') {
-    const char* home = std::getenv("HOME");
-    if (home != nullptr) {
-      return std::string(home) + path.substr(1);
-    }
-    return path;
-  }
-  if (path[0] == '/') {
-    return path;
-  }
-  return (m_pluginDir / path).string();
 }
 
 void PluginDesktopWidget::startUpdateTimer() {

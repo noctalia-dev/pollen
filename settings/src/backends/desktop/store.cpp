@@ -4,6 +4,7 @@
 #include "backends/desktop/bars.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/dock.h"
 
 #include <algorithm>
@@ -34,10 +35,9 @@ namespace pollen::desktop {
       if (node.is_array()) {
         StringList values;
         for (const auto& item : node) {
-          const auto& id = key == "control_center.shortcuts" ? lookup(item, "type")
-              : key == "shell.session.actions"               ? lookup(item, "action")
-              : key == "plugins.source"                      ? lookup(item, "name")
-                                                             : item;
+          const auto& id = key == "shell.session.actions" ? lookup(item, "action")
+              : key == "plugins.source"                   ? lookup(item, "name")
+                                                          : item;
           if (!id.is_string()) {
             return std::unexpected("Expected a list of names");
           }
@@ -59,10 +59,10 @@ namespace pollen::desktop {
         }
         return sources;
       }
-      if (key != "control_center.shortcuts" && key != "shell.session.actions") {
+      if (key != "shell.session.actions") {
         return encode(value);
       }
-      const auto* member = key == "control_center.shortcuts" ? "type" : "action";
+      constexpr auto member = "action";
       auto result = Json::array();
       for (const auto& name : std::get<StringList>(value)) {
         auto entry = std::ranges::find_if(effective, [&](const Json& item) { return lookup(item, member) == name; });
@@ -150,6 +150,7 @@ namespace pollen::desktop {
         .palette = themePalette(m_socket),
         .magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]),
         .pluginWidgets = std::move((*result)["plugin_widgets"]),
+        .homeControls = std::move((*result)[ipc::control_center::kControls]),
     };
   }
 
@@ -185,6 +186,27 @@ namespace pollen::desktop {
     model.pluginWidgets.clear();
     for (const auto& widget : snapshot.pluginWidgets) {
       model.pluginWidgets.push_back({widget.at("type"), widget.at("label"), widget.at("icon")});
+    }
+    namespace home = ipc::control_center;
+    model.homeControls.clear();
+    if (snapshot.homeControls.is_array()) {
+      for (const auto& item : snapshot.homeControls) {
+        const auto& id = lookup(item, home::kId);
+        const auto& label = lookup(item, home::kLabel);
+        const auto& icon = lookup(item, home::kIcon);
+        const auto& presentation = lookup(item, home::kPresentation);
+        const auto& available = lookup(item, home::kAvailable);
+        if (!id.is_string()
+            || id == ""
+            || !label.is_string()
+            || !icon.is_string()
+            || !available.is_boolean()
+            || (presentation != home::kTile && presentation != home::kCard)
+            || std::ranges::contains(model.homeControls, id.get_ref<const std::string&>(), &Model::HomeControl::id)) {
+          continue;
+        }
+        model.homeControls.push_back({id, label, icon, presentation == home::kTile, available});
+      }
     }
     model.state.discard(Storage::Desktop);
     for (const auto& field : settings()) {
@@ -230,6 +252,15 @@ namespace pollen::desktop {
           if (model.barsPending()) {
             if (auto result = appendBarEdits(model, m_snapshot, *current, pending); !result) {
               return result;
+            }
+          }
+          // A move depends on both columns even when one side did not change.
+          constexpr auto left = "control_center.home_left", right = "control_center.home_right";
+          if (pending.contains(left) != pending.contains(right)) {
+            const std::string partner = pending.contains(left) ? right : left;
+            if (atPath(current->base, partner) != atPath(m_snapshot.base, partner)
+                || atPath(current->overrides, partner) != atPath(m_snapshot.overrides, partner)) {
+              return std::unexpected("Desktop setting changed: " + partner);
             }
           }
           auto set = Json::object(), unset = Json::array();

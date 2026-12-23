@@ -130,7 +130,6 @@ struct IdleConfig {
   bool operator==(const IdleConfig&) const = default;
 };
 
-std::vector<ShortcutConfig> defaultControlCenterShortcuts();
 std::vector<SessionPanelActionConfig> defaultSessionPanelActions();
 std::vector<IdleBehaviorConfig> defaultIdleBehaviors();
 
@@ -168,9 +167,9 @@ std::vector<KeyChord> defaultKeybindSet(KeybindAction action);
 std::string primaryKeybindLabel(const std::vector<KeyChord>& configured, KeybindAction action);
 
 using ConfigOverrideValue = std::variant<
-    bool, std::int64_t, double, std::string, std::vector<std::string>, std::vector<ShortcutConfig>,
-    std::vector<SessionPanelActionConfig>, std::vector<IdleBehaviorConfig>, std::vector<NotificationFilterConfig>,
-    std::vector<KeyChord>, std::vector<BarCapsuleGroupStyle>>;
+    bool, std::int64_t, double, std::string, std::vector<std::string>, std::vector<SessionPanelActionConfig>,
+    std::vector<IdleBehaviorConfig>, std::vector<NotificationFilterConfig>, std::vector<KeyChord>,
+    std::vector<BarCapsuleGroupStyle>>;
 
 // Optional rounded “capsule” behind a bar widget (see `[widget.*] capsule_*` in CONFIG.md).
 // Corner shape and edge softness are fixed in the shell code; padding, radius, and border width are configurable.

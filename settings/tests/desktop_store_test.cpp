@@ -30,6 +30,8 @@ namespace {
     int listenFd = -1;
     std::atomic<bool> stop{false};
     std::atomic<bool> rejectWrites{false};
+    std::atomic<int> writes{0};
+    json homeControls;
     std::thread worker;
     // Intentionally differ from catalog defaults (pure_black_dark=false, enable_builtin_templates=true).
     json base{
@@ -157,6 +159,7 @@ namespace {
            {{"base", base},
             {"overrides", overrides},
             {"effective", effective()},
+            {"control_center_controls", homeControls},
             {"overrides_path", (dir / "pollen.toml").string()}}}
       };
     }
@@ -170,6 +173,7 @@ namespace {
         if (rejectWrites) {
           return {{"err", "read only"}};
         }
+        ++writes;
         if (req.contains("set") && req["set"].is_object()) {
           for (const auto& [k, v] : req["set"].items()) {
             setDotted(overrides, k, v);
@@ -469,9 +473,47 @@ int main() {
   model.resetWidget();
   TEST_CHECK(store.save(model) && model.get("widget.clock.format") == pollen::Value{"%H"});
 
-  // Reordering a shortcut or switching sources must keep fields Settings does not edit.
-  server.base["control_center"]["shortcuts"] =
-      json::parse(R"([{"type":"wifi","label":"Office"},{"type":"bluetooth"}])");
+  constexpr auto left = "control_center.home_left", right = "control_center.home_right";
+  server.base["control_center"]["home_left"] = {"media", "test/missing:control"};
+  server.base["control_center"]["home_right"] = {"volume", "tile:media"};
+  TEST_CHECK(store.load(model) && model.homeControls.empty());
+  server.homeControls = json::parse(R"([
+    {"id":"media","label":"Media","icon":"disc","presentation":"card","available":true},
+    {"id":"media","label":"Duplicate","icon":"disc","presentation":"tile","available":true},
+    {"id":"tile:media","label":"Player","icon":"disc","presentation":"tile","available":false},
+    {"id":"unknown","label":"Unknown","icon":"disc","presentation":"button","available":true},
+    {"id":"bad","label":3,"icon":"disc","presentation":"card","available":true}, null
+  ])");
+  TEST_CHECK(store.refresh(model, store.read().value()).value());
+  TEST_CHECK(model.homeControls.size() == 2);
+  TEST_CHECK(model.homeControls[0].label == "Media" && !model.homeControls[0].tile && model.homeControls[0].available);
+  TEST_CHECK(model.homeControls[1].tile && !model.homeControls[1].available);
+  const pollen::StringList moved{"test/missing:control", "volume", "media", "tile:media"};
+  TEST_CHECK(model.setHomeLayout(moved, {}));
+  const int before = server.writes;
+  server.rejectWrites = true;
+  TEST_CHECK(!store.save(model) && model.get(left) == pollen::Value{moved});
+  server.rejectWrites = false;
+  TEST_CHECK(store.save(model) && server.writes == before + 1);
+  TEST_CHECK(server.overrides["control_center"]["home_left"] == moved);
+  TEST_CHECK(server.overrides["control_center"]["home_right"] == json::array());
+  TEST_CHECK(reopenedStore.load(reopened));
+  TEST_CHECK(reopened.get(left) == model.get(left) && reopened.get(right) == model.get(right));
+  TEST_CHECK(model.setHomeLayout({"media"}, {}));
+  server.overrides["control_center"]["home_right"] = {"clock"};
+  const auto conflict = store.save(model);
+  TEST_CHECK(!conflict && conflict.error() == "Desktop setting changed: control_center.home_right");
+  TEST_CHECK(server.overrides["control_center"]["home_left"] == moved);
+  TEST_CHECK(store.load(model) && model.get(left) == pollen::Value{moved});
+  TEST_CHECK(model.setHomeLayout(moved, {}));
+  server.base["control_center"]["home_left"] = {"calendar"};
+  TEST_CHECK(!store.save(model));
+  TEST_CHECK(store.load(model) && model.resetPage("style") && store.save(model));
+  TEST_CHECK(reopenedStore.load(reopened));
+  TEST_CHECK(reopened.get(left) == pollen::Value{pollen::StringList{"calendar"}});
+  TEST_CHECK(reopened.get(right) == pollen::Value{pollen::StringList({"volume", "tile:media"})});
+
+  // Reordering session actions or switching sources must keep fields Settings does not edit.
   server.base["shell"]["session"]["actions"] =
       json::parse(R"([{"action":"lock","shortcut":"L"},{"action":"logout","countdown_seconds":7}])");
   server.base["plugins"]["source"] = json::parse(
@@ -479,18 +521,15 @@ int main() {
   );
   TEST_CHECK(store.load(model));
   TEST_CHECK(model.get("plugins.source") == pollen::Value{pollen::StringList{"official"}});
-  TEST_CHECK(model.set(setting("control_center.shortcuts"), pollen::StringList{"Bluetooth", "Wi-Fi"}));
   TEST_CHECK(model.set(setting("shell.session.actions"), pollen::StringList{"Log out", "Lock"}));
   TEST_CHECK(model.set(setting("plugins.source"), pollen::StringList{"local"}));
   TEST_CHECK(store.save(model));
-  TEST_CHECK(server.overrides["control_center"]["shortcuts"][1]["label"] == "Office");
   TEST_CHECK(server.overrides["shell"]["session"]["actions"][1]["shortcut"] == "L");
   TEST_CHECK(server.overrides["shell"]["session"]["actions"][0]["countdown_seconds"] == 7);
   TEST_CHECK(server.overrides["plugins"]["source"][0]["enabled"] == false);
   TEST_CHECK(server.overrides["plugins"]["source"][1]["location"] == "two");
   TEST_CHECK(reopenedStore.load(reopened));
   TEST_CHECK(reopened.get("plugins.source") == pollen::Value{pollen::StringList{"local"}});
-  TEST_CHECK(reopened.get("control_center.shortcuts") == model.get("control_center.shortcuts"));
   TEST_CHECK(reopened.get("shell.session.actions") == model.get("shell.session.actions"));
 
   // Every desktop token table is a bijection with its choices.
