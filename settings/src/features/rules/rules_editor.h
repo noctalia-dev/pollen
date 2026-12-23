@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/navigation.h"
 #include "app/notice.h"
 #include "backends/umbriel/store.h"
 #include "dialogs/dialogs.h"
@@ -23,6 +24,7 @@ namespace pollen {
 
   struct RulesHost {
     Model& model;
+    Navigation& navigation;
     Dialogs& dialogs;
     umbriel::Store& umbriel;
     std::function<void()> clearFocus;
@@ -31,7 +33,6 @@ namespace pollen {
     std::function<void()> requestBody;
     std::function<bool()> saveUmbriel;
     std::function<std::string&()> listPicker;
-    std::function<std::string&()> highlight;
     std::function<void(Flex&, Collection&, std::size_t)> addEntryActions;
     std::function<std::unique_ptr<Node>(const Setting&)> makeControl;
     std::function<void(Flex&, const Setting&)> addListEditor;

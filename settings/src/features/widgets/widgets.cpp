@@ -350,7 +350,7 @@ namespace pollen {
       const bool editable = m_host.canEditDesktop() && m_host.model.supported(def);
       auto section = card(Style::spaceMd, Style::spaceMd);
       section->setPadding(Style::spaceMd, lanePad);
-      if (key == m_host.highlight()) {
+      if (key == m_host.navigation.highlight()) {
         m_host.setHighlightNode(section.get());
       }
       auto title = row(Style::spaceSm);

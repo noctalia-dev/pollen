@@ -168,10 +168,9 @@ namespace pollen {
     }
     section->addChild(std::move(list));
     content.addChild(std::move(section));
-    auto& highlight = m_host.highlight();
-    if (!highlight.empty() && !m_host.dialogs.isOpen()) {
+    if (const auto& highlight = m_host.navigation.highlight(); !highlight.empty() && !m_host.dialogs.isOpen()) {
       const auto& field = setting(highlight);
-      highlight.clear();
+      m_host.navigation.clearHighlight();
       edit(page, {}, &field);
     }
   }

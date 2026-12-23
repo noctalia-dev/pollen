@@ -1,7 +1,10 @@
 #pragma once
 
 #include "app/config_sync.h"
+#include "app/navigation.h"
 #include "app/notice.h"
+#include "app/toast.h"
+#include "app/tooltip.h"
 #include "core/files/file_chooser.h"
 #include "core/timer_manager.h"
 #include "dialogs/color_dialog.h"
@@ -29,7 +32,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <unordered_set>
 #include <variant>
 #include <vector>
 
@@ -53,11 +55,6 @@ namespace pollen {
 
   inline constexpr auto kSettingsAppId = "dev.noctalia.Pollen.Settings";
 
-  struct Location {
-    std::string domain, page;
-    bool operator==(const Location&) const = default;
-  };
-
   class SettingsWindow {
   public:
     // Installs the desktop palette reply when valid, else the bundled palette in the given mode.
@@ -77,8 +74,7 @@ namespace pollen {
     void keyboard(const KeyboardEvent& event);
     bool recordingChord() const;
     void navigate(Location location, std::string highlight = {});
-    void resolveSection(Location& loc, std::string_view highlight);
-    void showVisit(std::size_t index);
+    void showLocation();
     void back();
     void forward();
     void clearSearch();
@@ -86,8 +82,6 @@ namespace pollen {
     void rebuildChrome();
     void rebuildBody();
     void updateActions();
-    void scheduleTooltip(InputArea* area);
-    void updateTooltip(Renderer& renderer);
     std::unique_ptr<Button> resetButton(const Page& p);
     void addLayoutPicker(Flex& content, float width);
     void appPicker(Flex& content);
@@ -103,7 +97,9 @@ namespace pollen {
     void change(const Setting& s, const Value& value);
     bool canRefreshConfig() const;
     void refreshServices();
-    bool timeVisible() const { return m_location.page == kRegionTimePage && m_query.empty() && !m_appPicker; }
+    bool timeVisible() const {
+      return m_navigation.location().page == kRegionTimePage && m_navigation.query().empty() && !m_appPicker;
+    }
     bool networkVisible() const;
     bool calendarVisible() const;
     void syncDiscoverability(std::optional<bool> enabled = {});
@@ -148,6 +144,7 @@ namespace pollen {
     TextInputService& m_textInput;
     ThemeCallback m_theme;
     Model m_model;
+    Navigation m_navigation;
     ConfigSync m_config;
     AnimationManager m_animations;
     DragDropController m_widgetDrag;
@@ -159,10 +156,8 @@ namespace pollen {
     SelectDropdownPopup m_dropdown;
     std::unique_ptr<Box> m_root;
     Box* m_body = nullptr;
-    Flex* m_toast = nullptr;
-    Flex* m_tooltip = nullptr;
-    Timer m_tooltipTimer;
-    bool m_tooltipReady = false;
+    Toast m_toast;
+    Tooltip m_tooltip;
     FileChooser m_fileChooser;
     Dialogs m_dialogs;
     ColorDialog m_colorDialog;
@@ -177,22 +172,11 @@ namespace pollen {
     UsersPage m_users;
     Image* m_logo = nullptr;
     bool m_logoDirty = true;
-    std::unordered_set<std::string_view> m_expandedSections;
-    const Page* m_sectionTarget = nullptr;
     Input* m_search = nullptr;
     Button* m_backButton = nullptr;
-    std::size_t m_searchBatches = 1;
     ScrollView* m_scroll = nullptr;
     std::vector<std::pair<const Page*, Button*>> m_resetButtons;
     Node* m_highlightNode = nullptr;
-    Location m_location;
-    struct Visit {
-      Location location;
-      std::unordered_set<std::string_view> expanded; // As left, for returning from another category.
-    };
-    std::vector<Visit> m_history;
-    std::size_t m_historyIndex = 0;
-    std::string m_query, m_highlight, m_message;
     std::optional<apps::Selection> m_appPicker;
     std::string m_listPicker, m_newListItem;
     std::vector<std::pair<Box*, std::string>> m_layoutPreviews;
@@ -203,8 +187,5 @@ namespace pollen {
     bool m_restoreFocus = false;
     Toggle* m_discoverable = nullptr;
     Timer m_refreshTimer;
-    Timer m_toastTimer;
-    Notice m_notice = Notice::Info;
-    std::function<void()> m_undo;
   };
 } // namespace pollen

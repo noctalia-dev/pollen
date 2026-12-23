@@ -41,7 +41,7 @@ namespace pollen {
   }
 
   void SettingsWindow::removeEntry(Collection& collection, std::string_view target) {
-    if (collectionKind(m_location.page) == CollectionKind::Scratchpads) {
+    if (collectionKind(m_navigation.location().page) == CollectionKind::Scratchpads) {
       if (!m_model.removeScratchpad(target)) {
         const auto name = collection.label(collection.selected);
         auto others = collection.names();

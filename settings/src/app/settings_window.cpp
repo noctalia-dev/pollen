@@ -60,9 +60,9 @@ namespace pollen {
             .canRefresh = [this] { return canRefreshConfig(); },
             .showsRecordingInputs =
                 [this] {
-                  return m_location.domain == page(desktop::ipc::recording::page).domain
-                      && m_location.page.empty()
-                      && m_query.empty();
+                  return m_navigation.location().domain == page(desktop::ipc::recording::page).domain
+                      && m_navigation.location().page.empty()
+                      && m_navigation.query().empty();
                 },
             .refreshReady = [this] { m_surface.requestUpdateOnly(); },
             .paletteChanged =
@@ -70,7 +70,7 @@ namespace pollen {
                   // Repaint without replacing focused controls or touching their pending edits.
                   m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
                   m_logoDirty = true;
-                  if (m_location.page.empty() && m_query.empty() && canRefreshConfig()) {
+                  if (m_navigation.location().page.empty() && m_navigation.query().empty() && canRefreshConfig()) {
                     // Category banners bake the palette into a texture when the screen is built. During an edit they
                     // wait for the next rebuild, which would discard a drag or unsaved text.
                     requestBody(true);
@@ -100,7 +100,11 @@ namespace pollen {
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
         }),
-        m_surface(wayland), m_dropdown(wayland, render),
+        m_surface(wayland), m_dropdown(wayland, render), m_toast([this] {
+          m_actionsDirty = true;
+          m_surface.requestLayout();
+        }),
+        m_tooltip([this] { m_surface.requestLayout(); }),
         m_dialogs({
             .dispatcher = m_dispatcher,
             .closeDropdown = [this] { m_dropdown.closeSelectDropdown(); },
@@ -118,6 +122,7 @@ namespace pollen {
         }),
         m_rules({
             .model = m_model,
+            .navigation = m_navigation,
             .dialogs = m_dialogs,
             .umbriel = m_config.umbriel(),
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
@@ -126,7 +131,6 @@ namespace pollen {
             .requestBody = [this] { requestBody(true); },
             .saveUmbriel = [this] { return m_config.save(ConfigSync::Backend::Umbriel); },
             .listPicker = [this] -> std::string& { return m_listPicker; },
-            .highlight = [this] -> std::string& { return m_highlight; },
             .addEntryActions = [this](
                                    Flex& line, Collection& collection, std::size_t index
                                ) { addEntryActions(line, collection, index); },
@@ -161,6 +165,7 @@ namespace pollen {
         }),
         m_widgets({
             .model = m_model,
+            .navigation = m_navigation,
             .dialogs = m_dialogs,
             .dragController = m_widgetDrag,
             .canEditDesktop = [this] { return m_config.canEditDesktop(); },
@@ -171,7 +176,6 @@ namespace pollen {
             .commitSetting = [this](const Setting& field) { commitSetting(field); },
             .listPicker = [this] -> std::string& { return m_listPicker; },
             .newListItem = [this] -> std::string& { return m_newListItem; },
-            .highlight = [this] -> std::string& { return m_highlight; },
             .setHighlightNode = [this](Node* node) { m_highlightNode = node; },
             .addSections =
                 [this](Flex& content, const std::vector<const Setting*>& fields) { addSections(content, fields); },
@@ -212,7 +216,10 @@ namespace pollen {
                   if (identity) {
                     m_chromeDirty = true;
                   }
-                  if (identity || (isProfilePage(m_location.page) && m_query.empty() && !m_dialogs.isOpen())) {
+                  if (identity
+                      || (isProfilePage(m_navigation.location().page)
+                          && m_navigation.query().empty()
+                          && !m_dialogs.isOpen())) {
                     requestBody(true);
                   }
                 },
@@ -332,10 +339,10 @@ namespace pollen {
     });
     m_surface.setPrepareFrameCallback([this](bool u, bool l) { prepare(u, l); });
     m_dispatcher.setCursorShapeCallback([this](auto serial, auto shape) { m_wayland.setCursorShape(serial, shape); });
-    m_dispatcher.setHoverChangeCallback([this](InputArea*, InputArea* area) { scheduleTooltip(area); });
+    m_dispatcher.setHoverChangeCallback([this](InputArea*, InputArea* area) { m_tooltip.schedule(area); });
     m_dispatcher.setFocusChangeCallback([this](InputArea*, InputArea* focused) {
       if (InputDispatcher::keyboardModality()) {
-        scheduleTooltip(focused);
+        m_tooltip.schedule(focused);
       }
       if (m_keybindCapture.hasSession() && !recordingChord()) {
         m_keybindCapture.stop();
@@ -395,9 +402,7 @@ namespace pollen {
   }
 
   bool SettingsWindow::open(std::uint32_t width, std::uint32_t height, Location initial) {
-    resolveSection(initial, {});
-    m_location = std::move(initial);
-    m_history = {{m_location, {}}};
+    m_navigation.start(std::move(initial));
     if (!m_surface.initialize(
             nullptr,
             {.width = width,
@@ -471,7 +476,9 @@ namespace pollen {
     }
     m_dialogs.focusSearch();
     m_dispatcher.syncPointerHover();
-    updateTooltip(renderer);
+    const bool blocked = m_dispatcher.pointerCaptured() || m_dropdown.isSelectDropdownOpen();
+    const auto* hinted = InputDispatcher::keyboardModality() ? m_dispatcher.focusedArea() : m_dispatcher.hoveredArea();
+    m_tooltip.sync(*m_root, renderer, blocked ? nullptr : hinted);
   }
 
   void SettingsWindow::requestBody(bool keepScroll) {
@@ -485,13 +492,13 @@ namespace pollen {
   }
 
   void SettingsWindow::refreshServices() {
-    if (m_discoverable && m_expandedSections.contains("bluetooth")) {
+    if (m_discoverable && m_navigation.isExpanded("bluetooth")) {
       syncDiscoverability();
     }
     if (m_calendar.pending() || calendarVisible()) {
       m_calendar.refresh();
     }
-    if (isProfilePage(m_location.page) && m_query.empty() && canRefreshConfig()) {
+    if (isProfilePage(m_navigation.location().page) && m_navigation.query().empty() && canRefreshConfig()) {
       m_users.refresh();
     }
     if (timeVisible() && canRefreshConfig()) {
@@ -503,13 +510,13 @@ namespace pollen {
   }
 
   bool SettingsWindow::networkVisible() const {
-    return m_location.page == desktop::ipc::network::page && m_query.empty() && !m_appPicker;
+    return m_navigation.location().page == desktop::ipc::network::page && m_navigation.query().empty() && !m_appPicker;
   }
 
   bool SettingsWindow::calendarVisible() const {
-    return !m_location.page.empty()
-        && page(m_location.page).extra == PageExtra::CalendarAccounts
-        && m_query.empty()
+    return !m_navigation.location().page.empty()
+        && page(m_navigation.location().page).extra == PageExtra::CalendarAccounts
+        && m_navigation.query().empty()
         && !m_appPicker;
   }
 
@@ -559,29 +566,17 @@ namespace pollen {
 
   void SettingsWindow::commitSetting(const Setting& field) {
     // Undoing an earlier reset would overwrite this edit.
-    if (m_undo && !m_model.editingRule(field)) {
+    if (m_toast.offersUndo() && !m_model.editingRule(field)) {
       clearFeedback();
     }
     m_config.commit(field);
   }
 
-  void SettingsWindow::clearFeedback() {
-    m_toastTimer.stop();
-    m_message.clear();
-    m_undo = nullptr;
-    m_actionsDirty = true;
-  }
+  void SettingsWindow::clearFeedback() { m_toast.clear(); }
 
-  void SettingsWindow::feedback(const std::string& msg, Notice kind, std::function<void()> undo) {
-    if (!msg.empty()) {
-      clearFeedback();
-      m_notice = kind;
-      m_message = msg;
-      m_undo = std::move(undo);
-      m_toastTimer.start(std::chrono::milliseconds(m_undo ? 8000 : 3200), [this] {
-        clearFeedback();
-        m_surface.requestLayout();
-      });
+  void SettingsWindow::feedback(const std::string& message, Notice kind, std::function<void()> undo) {
+    if (!message.empty()) {
+      m_toast.show(message, kind, std::move(undo));
     }
     m_actionsDirty = true;
     m_surface.requestLayout();
@@ -595,40 +590,18 @@ namespace pollen {
     m_wayland.activateSurface(m_surface.wlSurface(), activationToken);
   }
 
-  void SettingsWindow::navigate(Location loc, std::string highlight) {
+  void SettingsWindow::navigate(Location location, std::string highlight) {
     m_appPicker.reset();
     m_widgets.resetSurfaceState();
     m_listPicker.clear();
-    if (!m_query.empty()) {
-      m_query.clear();
-      if (m_search) {
-        m_search->setValue("");
-      }
+    if (m_search) {
+      m_search->setValue("");
     }
-    m_highlight = std::move(highlight);
-    if (loc.domain != m_location.domain) {
-      m_history[m_historyIndex].expanded = std::exchange(m_expandedSections, {});
-    }
-    resolveSection(loc, m_highlight);
-    if (loc != m_location) {
-      m_history.resize(m_historyIndex + 1);
-      m_history.push_back({loc, {}});
-      m_historyIndex = m_history.size() - 1;
-    }
-    m_location = std::move(loc);
-    clearFeedback();
-    m_chromeDirty = true;
-    requestBody();
+    m_navigation.open(std::move(location), std::move(highlight));
+    showLocation();
   }
 
-  void SettingsWindow::showVisit(std::size_t index) {
-    const auto& visit = m_history[index];
-    if (visit.location.domain != m_location.domain) {
-      m_history[m_historyIndex].expanded = std::exchange(m_expandedSections, visit.expanded);
-    }
-    m_historyIndex = index;
-    m_location = visit.location;
-    m_highlight.clear();
+  void SettingsWindow::showLocation() {
     clearFeedback();
     m_chromeDirty = true;
     requestBody();
@@ -643,42 +616,38 @@ namespace pollen {
       m_dialogs.close();
       return;
     }
-    if (!m_query.empty()) {
+    if (!m_navigation.query().empty()) {
       clearSearch();
       return;
     }
-    if (m_historyIndex > 0) {
-      showVisit(m_historyIndex - 1);
+    if (m_navigation.canGoBack()) {
+      m_navigation.back();
+      showLocation();
     }
   }
 
   void SettingsWindow::forward() {
-    if (m_historyIndex + 1 >= m_history.size()) {
-      return;
+    if (m_navigation.canGoForward()) {
+      m_appPicker.reset();
+      m_navigation.forward();
+      showLocation();
     }
-    m_appPicker.reset();
-    m_query.clear();
-    showVisit(m_historyIndex + 1);
   }
 
   void SettingsWindow::clearSearch() {
-    m_query.clear();
     if (m_search) {
       m_search->setValue("");
     }
-    m_highlight.clear();
+    m_navigation.clearSearch();
     m_chromeDirty = true;
     requestBody();
   }
 
-  void SettingsWindow::changeQuery(std::string q) {
-    m_searchBatches = 1;
-    m_query = std::move(q);
+  void SettingsWindow::changeQuery(std::string query) {
+    m_navigation.search(std::move(query));
     m_appPicker.reset();
-    m_highlight.clear();
     clearFeedback();
     requestBody();
-    m_actionsDirty = true;
   }
 
   void SettingsWindow::rebuildChrome() {
@@ -689,8 +658,8 @@ namespace pollen {
     m_dispatcher.setSceneRoot(nullptr);
     m_surface.setSceneRoot(nullptr);
     m_scroll = nullptr;
-    m_toast = nullptr;
-    m_tooltip = nullptr;
+    m_toast.detach();
+    m_tooltip.detach();
     m_resetButtons.clear();
     m_search = nullptr;
     m_dialogs.detach();
@@ -700,11 +669,13 @@ namespace pollen {
     auto sidebar = column(Style::spaceXs);
     sidebar->setPadding(kBodyPad, Style::spaceMd, Style::spaceMd, Style::spaceMd);
     for (const auto& d : domains()) {
-      auto b =
-          navButton(d.title(), d.icon, d.id == m_location.domain && !isProfilePage(m_location.page), [this, id = d.id] {
+      auto b = navButton(
+          d.title(), d.icon, d.id == m_navigation.location().domain && !isProfilePage(m_navigation.location().page),
+          [this, id = d.id] {
             // A category with its own page opens it directly instead of showing a single tile.
             navigate({id, findPage(id) ? id : std::string{}});
-          });
+          }
+      );
       if (compact) {
         b->setFontSize(Style::fontSizeCaption);
       }
@@ -730,7 +701,7 @@ namespace pollen {
     auto prev = button("", "chevron-left", [this] { back(); });
     m_backButton = prev.get();
     auto next = button("", "chevron-right", [this] { forward(); });
-    next->setEnabled(m_historyIndex + 1 < m_history.size());
+    next->setEnabled(m_navigation.canGoForward());
     prev->setTooltip(i18n::tr("settings.window.back"));
     next->setTooltip(i18n::tr("settings.window.forward"));
     prev->setSize(36, 38);
@@ -767,7 +738,7 @@ namespace pollen {
     searchFrame->addChild(icon("search", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
     auto input = ui::input({
         .out = &m_search,
-        .value = m_query,
+        .value = m_navigation.query(),
         .placeholder = i18n::tr("settings.window.search-placeholder"),
         .font = TextFont{.size = Style::fontSizeBody},
         .controlHeight = Style::controlHeight,
@@ -802,7 +773,7 @@ namespace pollen {
                .paddingH = Style::spaceSm,
                .fill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
                .styleRadius = Style::radiusMd,
-               .visible = m_query.empty()},
+               .visible = m_navigation.query().empty()},
               text("Ctrl + F", Style::fontSizeMini, ColorRole::OnSurfaceVariant)
           )
       );
@@ -885,11 +856,11 @@ namespace pollen {
     // The first card lines up with the navigation rail.
     float scrollTop = kBodyPad - Style::spaceXs;
     float contentTop = Style::spaceXs;
-    const bool atCategory = m_location.page.empty() || m_location.page == m_location.domain;
-    if (!m_query.empty() || !atCategory) {
+    const bool atCategory = m_navigation.atCategory();
+    if (!m_navigation.query().empty() || !atCategory) {
       auto crumb = row(Style::spaceXs);
       crumb->setSize(m_contentWidth, 0);
-      if (!m_query.empty()) {
+      if (!m_navigation.query().empty()) {
         crumb->addChild(icon("search", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
         crumb->addChild(text(i18n::tr("settings.window.search"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
         crumb->addChild(ui::spacer());
@@ -898,10 +869,10 @@ namespace pollen {
             Style::controlHeightSm
         ));
       } else {
-        const auto& category = domain(m_location.domain);
+        const auto& category = domain(m_navigation.location().domain);
         crumb->addChild(button(
-            category.title(), category.icon, [this] { navigate({m_location.domain, {}}); }, ButtonVariant::Ghost,
-            Style::controlHeightSm
+            category.title(), category.icon, [this] { navigate({m_navigation.location().domain, {}}); },
+            ButtonVariant::Ghost, Style::controlHeightSm
         ));
         crumb->addChild(icon("chevron-right", Style::fontSizeBody, ColorRole::OnSurfaceVariant));
         if (m_appPicker) {
@@ -914,7 +885,7 @@ namespace pollen {
               text(i18n::tr("settings.window.choose-app"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
           );
         } else {
-          crumb->addChild(text(page(m_location.page).title(), Style::fontSizeCaption, ColorRole::Primary));
+          crumb->addChild(text(page(m_navigation.location().page).title(), Style::fontSizeCaption, ColorRole::Primary));
         }
       }
       place(*m_body, std::move(crumb), left, 9);
@@ -922,7 +893,7 @@ namespace pollen {
     }
     if (const float height = addProblems(left, scrollTop, m_config.problems()); height > 0) {
       scrollTop += height + 10;
-    } else if (m_query.empty() && atCategory) {
+    } else if (m_navigation.query().empty() && atCategory) {
       // Keep scrolling cards below the rounded outline without moving the first card.
       scrollTop = Style::spaceXs;
       contentTop = kBodyPad - scrollTop;
@@ -950,11 +921,11 @@ namespace pollen {
     auto& content = *m_scroll->content();
     const float inset = left - m_scroll->viewportPaddingH();
     content.setPadding(contentTop, inset - m_scroll->scrollbarGutter(), kBodyPad, inset);
-    if (!m_query.empty()) {
+    if (!m_navigation.query().empty()) {
       results(content);
     } else if (m_appPicker) {
       appPicker(content);
-    } else if (m_location.page.empty()) {
+    } else if (m_navigation.location().page.empty()) {
       domainHub(content);
     } else {
       detail(content);
@@ -965,7 +936,7 @@ namespace pollen {
     } else {
       m_scroll->requestScrollToOffset(m_restoreScroll);
     }
-    m_sectionTarget = nullptr;
+    m_navigation.clearSectionTarget();
     m_restoreScroll = 0;
     m_bodyDirty = false;
     m_previewDirty = false;
@@ -1021,68 +992,16 @@ namespace pollen {
   }
 
   void SettingsWindow::updateActions() {
-    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || m_appPicker);
+    m_backButton->setEnabled(m_navigation.canGoBack() || !m_navigation.query().empty() || m_appPicker);
     for (const auto& [p, reset] : m_resetButtons) {
       const bool can = m_config.canReset(*p);
       reset->setEnabled(can);
       // In a heading the button also tells that something in the section has changed.
       reset->setVisible(can || !p->inlineSection());
     }
-    if (m_toast) {
-      m_root->removeChild(m_toast);
-      m_toast = nullptr;
-    }
-    if (!m_message.empty()) {
-      const bool editing = m_dialogs.editsDraft();
-      const float w = std::min(450.F, editing ? static_cast<float>(m_width) - 80 : m_bodyWidth - 40);
-      auto toast = row(Style::spaceSm);
-      toast->setHitTestVisible(m_undo != nullptr);
-      if (editing) {
-        toast->setZIndex(101);
-      }
-      toast->setPadding(Style::spaceMd, Style::spaceLg);
-      toast->setStyleRadius(10);
-      toast->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
-      toast->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
-      switch (m_notice) {
-      case Notice::Info:
-        toast->addChild(icon("info-circle", Style::fontSizeHeader));
-        break;
-      case Notice::Success:
-        toast->addChild(icon("toast-notice", Style::fontSizeHeader));
-        break;
-      case Notice::Warning:
-        toast->addChild(icon("toast-warning", Style::fontSizeHeader, ColorRole::Error));
-        break;
-      case Notice::Error:
-        toast->addChild(icon("toast-error", Style::fontSizeHeader, ColorRole::Error));
-        break;
-      }
-      auto label = text(m_message, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 3);
-      label->setMaxWidth(w - (m_undo ? 140 : 60));
-      toast->addChild(std::move(label));
-      if (m_undo) {
-        auto revert = button(
-            i18n::tr("settings.window.undo"), {},
-            [this] {
-              const auto undo = std::move(m_undo);
-              clearFeedback();
-              undo();
-            },
-            ButtonVariant::Outline, Style::controlHeightSm
-        );
-        revert->inputArea()->setTabFocusKey("undo");
-        toast->addChild(std::move(revert));
-      }
-      toast->layout(m_surface.renderTarget().renderer());
-      const auto windowWidth = static_cast<float>(m_width);
-      const auto x = editing ? (windowWidth - toast->width()) * .5F : windowWidth - toast->width() - 22;
-      const auto height = static_cast<float>(m_height);
-      const auto* form = editing ? m_dialogs.body() : nullptr;
-      const auto bottom = form ? (height + form->height()) * .5F - 12 : height - 22;
-      const auto y = bottom - toast->height();
-      m_toast = place(*m_root, std::move(toast), x, y);
-    }
+    m_toast.sync(
+        *m_root, m_surface.renderTarget().renderer(), m_bodyWidth, m_dialogs.editsDraft() ? m_dialogs.body() : nullptr
+    );
     m_actionsDirty = false;
   }
 

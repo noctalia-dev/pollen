@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/navigation.h"
 #include "app/notice.h"
 #include "dialogs/dialogs.h"
 #include "model/model.h"
@@ -17,6 +18,7 @@ class Node;
 namespace pollen {
   struct WidgetsHost {
     Model& model;
+    Navigation& navigation;
     Dialogs& dialogs;
     DragDropController& dragController;
     std::function<bool()> canEditDesktop;
@@ -27,7 +29,6 @@ namespace pollen {
     std::function<void(const Setting&)> commitSetting;
     std::function<std::string&()> listPicker;
     std::function<std::string&()> newListItem;
-    std::function<std::string&()> highlight;
     std::function<void(Node*)> setHighlightNode;
     std::function<void(Flex&, const std::vector<const Setting*>&)> addSections;
   };

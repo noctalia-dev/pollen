@@ -16,58 +16,6 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace pollen {
-  void SettingsWindow::scheduleTooltip(InputArea* area) {
-    m_tooltipTimer.stop();
-    m_tooltipReady = false;
-    if (m_tooltip) {
-      m_surface.requestLayout();
-    }
-    if (area && area->hasTooltip()) {
-      // The control may be rebuilt before the timer fires. Resolve it again during layout.
-      m_tooltipTimer.start(std::chrono::milliseconds(500), [this] {
-        m_tooltipReady = true;
-        m_surface.requestLayout();
-      });
-    }
-  }
-
-  void SettingsWindow::updateTooltip(Renderer& renderer) {
-    const auto* area = InputDispatcher::keyboardModality() ? m_dispatcher.focusedArea() : m_dispatcher.hoveredArea();
-    if (!m_tooltipReady || !area || m_dispatcher.pointerCaptured() || m_dropdown.isSelectDropdownOpen()) {
-      if (m_tooltip) {
-        m_root->removeChild(m_tooltip);
-        m_tooltip = nullptr;
-      }
-      return;
-    }
-    const float gap = Style::spaceSm;
-    const auto width = static_cast<float>(m_width);
-    const auto height = static_cast<float>(m_height);
-    if (!m_tooltip) {
-      const auto hint = area->tooltipContent();
-      const auto* message = std::get_if<std::string>(&hint);
-      if (!message || message->empty()) {
-        return;
-      }
-      auto tip = parts::card(gap);
-      tip->setHitTestVisible(false);
-      tip->setZIndex(102);
-      tip->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
-      tip->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
-      auto label = parts::text(*message, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Normal, 0);
-      label->setMaxWidth(std::min(width - 4 * gap, Style::fontSizeCaption * 44));
-      tip->addChild(std::move(label));
-      tip->layout(renderer);
-      m_tooltip = parts::place(*m_root, std::move(tip), 0, 0);
-    }
-    float x, y;
-    Node::mapToScene(area, 0, 0, x, y);
-    const float below = y + area->height() + gap;
-    x += (area->width() - m_tooltip->width()) / 2;
-    y = below + m_tooltip->height() + gap <= height ? below : y - m_tooltip->height() - gap;
-    m_tooltip->setPosition(std::clamp(x, gap, std::max(gap, width - gap - m_tooltip->width())), std::max(gap, y));
-  }
-
   void SettingsWindow::pointer(const PointerEvent& e) {
     if (m_dropdown.isSelectDropdownOpen()) {
       if (m_dropdown.onPointerEvent(e)) {
@@ -93,7 +41,7 @@ namespace pollen {
       m_dispatcher.pointerMotion(x, y, e.serial);
       break;
     case PointerEvent::Type::Button:
-      scheduleTooltip(nullptr);
+      m_tooltip.schedule(nullptr);
       if (e.pressed && m_keybindCapture.finishing()) {
         m_keybindCapture.stop();
       }
@@ -110,7 +58,7 @@ namespace pollen {
       m_dispatcher.pointerButton(x, y, e.button, e.pressed, e.serial, e.time, e.touch);
       break;
     case PointerEvent::Type::Axis:
-      scheduleTooltip(nullptr);
+      m_tooltip.schedule(nullptr);
       if (m_model.displayPreviewing()) {
         return;
       }
@@ -129,7 +77,7 @@ namespace pollen {
 
   void SettingsWindow::keyboard(const KeyboardEvent& e) {
     if (e.pressed) {
-      scheduleTooltip(nullptr);
+      m_tooltip.schedule(nullptr);
     }
     if (m_dropdown.isSelectDropdownOpen()) {
       m_dropdown.onKeyboardEvent(e);
@@ -181,7 +129,7 @@ namespace pollen {
         forward();
         return;
       }
-      if (KeySymbol::isEscape(e.sym) && !m_query.empty()) {
+      if (KeySymbol::isEscape(e.sym) && !m_navigation.query().empty()) {
         clearSearch();
         return;
       }

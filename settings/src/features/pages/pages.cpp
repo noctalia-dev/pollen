@@ -144,14 +144,14 @@ namespace pollen {
     auto titleLabel = text(title, Style::fontSizeHeader * 1.45F, ColorRole::OnSurface, FontWeight::SemiBold, 0);
     titleLabel->setFlexGrow(1);
     titleRow->addChild(std::move(titleLabel));
-    if (!m_location.page.empty()
-        && (page(m_location.page).extra != PageExtra::DisplayMap || !m_model.displayPreviewing())
-        && (m_config.umbriel().writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
-        && m_query.empty()
-        && page(m_location.page).extra != PageExtra::DefaultApps
-        && page(m_location.page).view != PageView::Network
+    if (!m_navigation.location().page.empty()
+        && (page(m_navigation.location().page).extra != PageExtra::DisplayMap || !m_model.displayPreviewing())
+        && (m_config.umbriel().writable() || page(m_navigation.location().page).umbrielFields() != UmbrielFields::All)
+        && m_navigation.query().empty()
+        && page(m_navigation.location().page).extra != PageExtra::DefaultApps
+        && page(m_navigation.location().page).view != PageView::Network
         && !m_appPicker) {
-      titleRow->addChild(resetButton(page(m_location.page)));
+      titleRow->addChild(resetButton(page(m_navigation.location().page)));
     }
     heading->addChild(std::move(titleRow));
     if (!subtitle.empty()) {
@@ -177,7 +177,7 @@ namespace pollen {
     edit->setEllipsize(TextEllipsize::End);
     auto chevron = icon("chevron-right", Style::fontSizeBody);
     ActionOverlayOptions options{
-        .chosen = isProfilePage(m_location.page),
+        .chosen = isProfilePage(m_navigation.location().page),
         .style = {.restFill = colorSpecFromRole(ColorRole::Surface)},
         .parts = {{name.get()}, {edit.get(), ColorRole::OnSurfaceVariant}, {chevron.get(), ColorRole::OnSurfaceVariant}}
     };
@@ -219,26 +219,8 @@ namespace pollen {
     parent.addChild(std::move(tile));
   }
 
-  void SettingsWindow::resolveSection(Location& loc, std::string_view highlight) {
-    m_sectionTarget = nullptr;
-    const auto* p = findPage(loc.page);
-    if (!p) {
-      return;
-    }
-    const auto* field = highlight.empty() ? nullptr : &setting(highlight);
-    if (p->inlineSection()) {
-      m_sectionTarget = p;
-      loc.page.clear();
-      if (!field || !field->essential) {
-        m_expandedSections.insert(p->id);
-      }
-    } else if (p->extra == PageExtra::BarManager && field && !field->essential && field->control != Control::List) {
-      m_expandedSections.insert(p->id);
-    }
-  }
-
   void SettingsWindow::domainHub(Flex& content) {
-    const auto& d = domain(m_location.domain);
+    const auto& d = domain(m_navigation.location().domain);
     content.addChild(categoryBanner(m_surface.renderTarget().renderer(), d, m_contentWidth - 2));
     if (m_config.umbriel().writable()
         && m_config.umbriel().hasRuntimeOverrides()
@@ -290,7 +272,7 @@ namespace pollen {
     const bool unavailable = !m_config.umbriel().writable() && p.umbrielFields() == UmbrielFields::All;
     std::vector<const Setting*> slots, essentials, rest;
     for (const auto* field : fields) {
-      if (field->id != m_highlight && !m_model.isVisible(*field)) {
+      if (field->id != m_navigation.highlight() && !m_model.isVisible(*field)) {
         continue;
       }
       if (bars && field->control == Control::List) {
@@ -310,7 +292,7 @@ namespace pollen {
     }
     auto heading = row(Style::spaceSm);
     heading->setMinHeight(Style::controlHeightSm);
-    if (m_sectionTarget == &p) {
+    if (m_navigation.sectionTarget() == &p) {
       m_highlightNode = heading.get();
     }
     auto title = sectionTitle(bars ? i18n::tr("settings.widgets.bar-options") : p.title());
@@ -384,23 +366,23 @@ namespace pollen {
       }
     };
     section->setBody(std::move(body));
-    if (m_expandedSections.contains(p.id)) {
+    if (m_navigation.isExpanded(p.id)) {
       populate();
       section->setExpandedImmediate(true);
     }
     section->setOnToggle([this, &p, populate = std::move(populate)](bool open) mutable {
       if (open) {
-        m_expandedSections.insert(p.id);
+        m_navigation.setExpanded(p.id, true);
         populate();
       } else {
-        m_expandedSections.erase(p.id);
+        m_navigation.setExpanded(p.id, false);
       }
     });
     content.addChild(std::move(section));
   }
 
   void SettingsWindow::addEntryActions(Flex& line, Collection& collection, std::size_t index) {
-    if (page(m_location.page).view != PageView::Rules
+    if (page(m_navigation.location().page).view != PageView::Rules
         || collection.canMove(index, -1)
         || collection.canMove(index, 1)) {
       for (int delta : {-1, 1}) {
@@ -463,8 +445,9 @@ namespace pollen {
     } else {
       line->addChild(text(
           i18n::tr(
-              collectionKind(m_location.page) == CollectionKind::Scratchpads ? "settings.scratchpads.implicit"
-                                                                             : "settings.collections.empty"
+              collectionKind(m_navigation.location().page) == CollectionKind::Scratchpads
+                  ? "settings.scratchpads.implicit"
+                  : "settings.collections.empty"
           ),
           Style::fontSizeBody, ColorRole::OnSurfaceVariant
       ));
@@ -473,7 +456,7 @@ namespace pollen {
     line->addChild(addButton(i18n::tr(collection.addKey), [this, &collection] {
       collection.add();
       m_listPicker.clear();
-      m_highlight.clear();
+      m_navigation.clearHighlight();
       requestBody(true);
     }));
     panel->addChild(std::move(line));
@@ -487,10 +470,10 @@ namespace pollen {
   }
 
   void SettingsWindow::results(Flex& content) {
-    auto hits = search(m_query, m_model.keybinds.items(), m_config.umbriel().writable());
+    auto hits = search(m_navigation.query(), m_model.keybinds.items(), m_config.umbriel().writable());
     addTitle(
         content, "", i18n::tr("settings.search.title"),
-        i18n::trp("settings.search.matches", static_cast<long>(hits.size()), "query", m_query)
+        i18n::trp("settings.search.matches", static_cast<long>(hits.size()), "query", m_navigation.query())
     );
     if (hits.empty()) {
       auto no = card(Style::spaceLg * 1.5F);
@@ -505,7 +488,7 @@ namespace pollen {
     }
     auto list = card(Style::spaceXs, 0);
     // Keep broad queries responsive while the user is still typing.
-    const std::size_t count = std::min(hits.size(), 24 * m_searchBatches);
+    const std::size_t count = std::min(hits.size(), 24 * m_navigation.searchBatches());
     const float w = std::max(0.F, m_contentWidth - 12);
     for (std::size_t i = 0; i < count; ++i) {
       const auto& hit = hits[i];
@@ -547,7 +530,7 @@ namespace pollen {
       content.addChild(button(
           i18n::tr("settings.search.more"), "chevron-down",
           [this] {
-            ++m_searchBatches;
+            m_navigation.showMoreResults();
             requestBody(true);
           },
           ButtonVariant::Outline
@@ -556,7 +539,7 @@ namespace pollen {
   }
 
   void SettingsWindow::detail(Flex& content) {
-    const auto& p = page(m_location.page);
+    const auto& p = page(m_navigation.location().page);
     const auto fields = p.umbrielFields();
     const bool unavailable = !m_config.umbriel().writable() && fields != UmbrielFields::None;
     const bool explanationOnly = unavailable && fields == UmbrielFields::All;
@@ -580,7 +563,7 @@ namespace pollen {
       optionGroup(content, i18n::tr("settings.users.desktop")).addChild(settingRow(setting("shell.circular_avatar")));
       return;
     case PageView::Rules:
-      m_rules.addList(content, m_location.page);
+      m_rules.addList(content, m_navigation.location().page);
       return;
     case PageView::Keybinds:
       m_keybinds.addList(content, m_contentWidth);
@@ -600,7 +583,7 @@ namespace pollen {
     }
     case PageExtra::WorkspaceOutput:
       content.addChild(workspaceOutputs(m_model, m_contentWidth, [this] {
-        m_highlight.clear();
+        m_navigation.clearHighlight();
         requestBody(true);
       }));
       break;
@@ -649,7 +632,7 @@ namespace pollen {
       if (workspaceOutput && m_model.monitors().empty()) {
         continue;
       }
-      if (field.id == m_highlight) {
+      if (field.id == m_navigation.highlight()) {
         fieldsToShow.push_back(&field);
         continue;
       }
@@ -709,7 +692,7 @@ namespace pollen {
           addActionOverlay(
               *tile,
               [this, mode] {
-                m_highlight.clear();
+                m_navigation.clearHighlight();
                 change(setting("layout.mode"), mode);
               },
               std::move(options)
@@ -722,7 +705,7 @@ namespace pollen {
       }
       section->addChild(std::move(band));
     }
-    if (m_highlight == def.id) {
+    if (m_navigation.highlight() == def.id) {
       m_highlightNode = section.get();
     }
     content.addChild(std::move(section));
@@ -744,14 +727,14 @@ namespace pollen {
 
   void SettingsWindow::beginAppPicker(std::string key, std::string title, Association target) {
     m_appPicker.emplace(std::move(key), std::move(title), std::move(target));
-    m_highlight.clear();
+    m_navigation.clearHighlight();
     clearFeedback();
     m_chromeDirty = true;
     requestBody();
   }
 
   void SettingsWindow::cancelAppPicker() {
-    m_highlight = m_appPicker->key;
+    m_navigation.setHighlight(m_appPicker->key);
     m_appPicker.reset();
     m_chromeDirty = true;
     requestBody();

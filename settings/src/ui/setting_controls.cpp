@@ -135,7 +135,7 @@ namespace pollen {
   void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& all, bool nested) {
     std::vector<std::vector<const Setting*>> groups;
     for (const auto* field : all) {
-      if (field->id != m_highlight && !m_model.isVisible(*field)) {
+      if (field->id != m_navigation.highlight() && !m_model.isVisible(*field)) {
         continue;
       }
       auto group = std::ranges::find_if(groups, [&](const auto& rows) { return rows.front()->group == field->group; });
@@ -180,7 +180,7 @@ namespace pollen {
 
   // Marks the row a search result opened. A neutral fill keeps its text and controls readable.
   void SettingsWindow::markHighlight(Flex& line, const Setting& s) {
-    if (m_highlight != s.id) {
+    if (m_navigation.highlight() != s.id) {
       return;
     }
     line.setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
@@ -762,7 +762,7 @@ namespace pollen {
       }
       line->addChild(std::move(name));
       line->addChild(std::move(chevron));
-      if (m_highlight == s.id) {
+      if (m_navigation.highlight() == s.id) {
         options.style.restFill = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
         m_highlightNode = line.get();
       }
