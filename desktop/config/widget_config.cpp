@@ -4,11 +4,18 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace pollen::desktop::config {
+
+  namespace {
+    constexpr std::string_view kFontPrefix = "font.";
+  }
 
   std::optional<WidgetSettingValue> readWidgetSettingValue(const toml::node& node) {
     if (const auto* stringValue = node.as_string()) {
@@ -51,6 +58,52 @@ namespace pollen::desktop::config {
 #pragma GCC diagnostic pop
     }
     return std::nullopt;
+  }
+
+  void forEachWidgetSetting(
+      const toml::table& table, const std::function<void(std::string key, const toml::node& node)>& visit
+  ) {
+    for (const auto& [key, node] : table) {
+      if (const auto* font = key == "font" ? node.as_table() : nullptr) {
+        for (const auto& [fontKey, fontNode] : *font) {
+          visit(std::string(kFontPrefix) + std::string(fontKey.str()), fontNode);
+        }
+      } else {
+        visit(std::string(key.str()), node);
+      }
+    }
+  }
+
+  void insertSettingValue(toml::table& table, std::string_view key, const WidgetSettingValue& value) {
+    std::visit(
+        [&](const auto& concrete) {
+          using T = std::decay_t<decltype(concrete)>;
+          if constexpr (std::is_same_v<T, std::vector<std::string>>) {
+            toml::array array;
+            for (const auto& item : concrete) {
+              array.push_back(item);
+            }
+            table.insert_or_assign(key, std::move(array));
+          } else if constexpr (std::is_same_v<T, WidgetSettingStringMap>) {
+            toml::table map;
+            for (const auto& [mapKey, mapValue] : concrete) {
+              map.insert_or_assign(mapKey, mapValue);
+            }
+            table.insert_or_assign(key, std::move(map));
+          } else {
+            table.insert_or_assign(key, concrete);
+          }
+        },
+        value
+    );
+  }
+
+  void insertWidgetSetting(toml::table& table, std::string_view key, const WidgetSettingValue& value) {
+    if (key.starts_with(kFontPrefix)) {
+      insertSettingValue(*ensureTable(table, "font"), key.substr(kFontPrefix.size()), value);
+    } else {
+      insertSettingValue(table, key, value);
+    }
   }
 
   void seedBuiltinWidgets(Config& config) {
@@ -149,9 +202,9 @@ namespace pollen::desktop::config {
       wc.type = name;
     }
 
-    for (const auto& [key, value] : entryTable) {
+    forEachWidgetSetting(entryTable, [&wc](std::string key, const toml::node& value) {
       if (key == "type") {
-        continue;
+        return;
       }
       if (const auto* tableValue = value.as_table()) {
         std::unordered_map<std::string, std::string> table;
@@ -160,11 +213,11 @@ namespace pollen::desktop::config {
             table.emplace(std::string(tableKey.str()), *parsed);
           }
         }
-        wc.tables[std::string(key.str())] = std::move(table);
+        wc.tables[std::move(key)] = std::move(table);
       } else if (auto parsed = readWidgetSettingValue(value); parsed.has_value()) {
-        wc.settings[std::string(key.str())] = std::move(*parsed);
+        wc.settings[std::move(key)] = std::move(*parsed);
       }
-    }
+    });
 
     return wc;
   }

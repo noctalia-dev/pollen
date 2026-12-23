@@ -1,8 +1,5 @@
 #include "config/widget_settings_registry.h"
 
-#include "config/font_family_catalog.h"
-#include "config/font_weight_catalog.h"
-#include "config/font_weight_i18n.h"
 #include "config/plugin_widget_settings.h"
 #include "config/schema/ranges.h"
 #include "i18n/i18n.h"
@@ -358,7 +355,7 @@ namespace settings {
     return widgets;
   }
 
-  std::vector<WidgetSettingSpec> commonWidgetSettingSpecs(std::string_view shellFontFamily, bool populateFontCatalogs) {
+  std::vector<WidgetSettingSpec> commonWidgetSettingSpecs() {
     const WidgetSettingVisibility capsuleOn{"capsule", {"true"}};
 
     auto enabled = boolSpec("enabled", true);
@@ -370,34 +367,24 @@ namespace settings {
     showTooltip.schema.inheritsFromBar = true;
     showTooltip.visibleWhen = WidgetSettingVisibility{"interactive", {"true"}};
     auto scale = withGroup(doubleSpec("scale", 1.0, 0.2, 2.5, 0.05), "size-text");
-    auto fontScale = withGroup(doubleSpec("font_scale", 1.0, 0.2, 2.5, 0.01), "size-text");
+    auto fontScale = withGroup(doubleSpec("font.scale", 1.0, 0.2, 2.5, 0.01), "size-text");
     auto widgetColor = withGroup(colorSpec("color", {}, true), "colors");
     auto widgetIconColor = withGroup(colorSpec("icon_color", {}, true), "colors");
-    std::vector<WidgetSettingSelectOption> fontWeightOptions;
-    if (populateFontCatalogs) {
-      fontWeightOptions =
-          buildLabelFontWeightSelectOptions(shellFontFamily, FontWeightSelectKind::WidgetInheritDefault);
-    } else {
-      fontWeightOptions.push_back({"", "settings.options.font-weight.default"});
-      for (const FontWeightI18nOption& option : kFontWeightOptions) {
-        fontWeightOptions.push_back({std::to_string(static_cast<int>(option.weight)), std::string(option.labelKey)});
-      }
-    }
-    auto fontWeight = withGroup(selectSpec("font_weight", "", std::move(fontWeightOptions), true), "size-text");
-    fontWeight.integerValue = true;
+    auto fontFamily = withGroup(baseSpec("font.family", WidgetControlKind::String, std::string{}, true), "size-text");
+    const auto& weightRange = pollen::desktop::config::schema::kFontWeightRange;
+    auto fontWeight = withGroup(
+        intSpec(
+            "font.weight", BarFontConfig{}.weight, static_cast<double>(*weightRange.min),
+            static_cast<double>(*weightRange.max), static_cast<double>(*weightRange.step), true
+        ),
+        "size-text"
+    );
+    fontWeight.schema.defaultValueCountsAsOverride = true; // unset inherits the bar's weight
+    auto fontItalic = withGroup(boolSpec("font.italic", false, true), "size-text");
+    fontItalic.schema.inheritsFromBar = true;
 
     auto customLabel = withGroup(baseSpec("custom_label", WidgetControlKind::String, std::string{}, false), "content");
     auto showGlyph = withGroup(boolSpec("show_glyph", true), "content");
-
-    // Font picker rendered as a filterable search picker but validated as a free string: a font configured
-    // elsewhere but absent here must still load. Empty value = inherit the bar/shell font.
-    auto fontFamily = baseSpec("font_family", WidgetControlKind::Select, std::string{}, true);
-    fontFamily.schema.type = schema::WidgetSettingType::String;
-    if (populateFontCatalogs) {
-      fontFamily.options = buildFontFamilySelectOptions();
-    }
-    fontFamily.literalLabels = true;
-    fontFamily = withGroup(std::move(fontFamily), "size-text");
 
     auto capsuleToggle = withGroup(boolSpec("capsule", false), "capsule");
     capsuleToggle.schema.inheritsFromBar = true;
@@ -447,13 +434,28 @@ namespace settings {
 
     // Declaration order is section order: the editor coalesces by group in first-appearance order.
     return {
-        std::move(enabled),        std::move(customLabel),        std::move(showGlyph),
-        std::move(widgetColor),    std::move(widgetIconColor),    std::move(scale),
-        std::move(fontScale),      std::move(fontFamily),         std::move(fontWeight),
-        std::move(capsuleToggle),  std::move(capsuleRadius),      std::move(capsuleFill),
-        std::move(capsuleBorder),  std::move(capsuleBorderWidth), std::move(capsuleForeground),
-        std::move(capsulePadding), std::move(capsuleOpacity),     std::move(anchor),
-        std::move(interactive),    std::move(showTooltip),        std::move(scrollRepeat),
+        std::move(enabled),
+        std::move(customLabel),
+        std::move(showGlyph),
+        std::move(widgetColor),
+        std::move(widgetIconColor),
+        std::move(scale),
+        std::move(fontScale),
+        std::move(fontFamily),
+        std::move(fontWeight),
+        std::move(fontItalic),
+        std::move(capsuleToggle),
+        std::move(capsuleRadius),
+        std::move(capsuleFill),
+        std::move(capsuleBorder),
+        std::move(capsuleBorderWidth),
+        std::move(capsuleForeground),
+        std::move(capsulePadding),
+        std::move(capsuleOpacity),
+        std::move(anchor),
+        std::move(interactive),
+        std::move(showTooltip),
+        std::move(scrollRepeat),
         std::move(actions),
     };
   }
@@ -477,12 +479,10 @@ namespace settings {
 
   namespace {
 
-    std::vector<WidgetSettingSpec> typeWidgetSettingSpecs(
-        std::string_view type, const WidgetConfig* config, std::string_view shellFontFamily, bool populateFontCatalogs
-    ) {
+    std::vector<WidgetSettingSpec> typeWidgetSettingSpecs(std::string_view type, const WidgetConfig* config) {
       std::vector<WidgetSettingSpec> specs;
       const auto* projection = findTypedWidgetDefinitionProjection(type);
-      auto commonSpecs = commonWidgetSettingSpecs(shellFontFamily, populateFontCatalogs);
+      auto commonSpecs = commonWidgetSettingSpecs();
       if (projection != nullptr) {
         applyCommonOverrides(commonSpecs, projection->commonOverrides(), type);
         const auto typedFields = projection->schemaFields();
@@ -504,23 +504,21 @@ namespace settings {
 
   } // namespace
 
-  std::vector<WidgetSettingSpec> widgetSettingSpecs(
-      std::string_view type, const WidgetConfig* config, std::string_view shellFontFamily, bool populateFontCatalogs
-  ) {
+  std::vector<WidgetSettingSpec> widgetSettingSpecs(std::string_view type, const WidgetConfig* config) {
     if (auto pw = resolvePluginWidget(type)) {
       scripting::PluginTranslationCatalog translations;
       translations.load(pw->pluginDir);
       std::vector<WidgetSettingSpec> specs = manifestSettingSpecs(pw->entry->settings, &translations);
       // Host-owned gate for pointer-axis / onScroll handlers (same key as built-in widgets).
       specs.push_back(boolSpec("enable_scroll", true));
-      auto commonSpecs = commonWidgetSettingSpecs(shellFontFamily, populateFontCatalogs);
+      auto commonSpecs = commonWidgetSettingSpecs();
       specs.insert(
           specs.end(), std::make_move_iterator(commonSpecs.begin()), std::make_move_iterator(commonSpecs.end())
       );
       applyGestureActionDefaults(specs, type, config);
       return specs;
     }
-    return typeWidgetSettingSpecs(type, config, shellFontFamily, populateFontCatalogs);
+    return typeWidgetSettingSpecs(type, config);
   }
 
   std::optional<WidgetSettingSpec> findWidgetSettingSpec(std::string_view widgetType, std::string_view settingKey) {
@@ -530,7 +528,7 @@ namespace settings {
   std::optional<WidgetSettingSpec>
   findWidgetSettingSpec(std::string_view widgetType, std::string_view settingKey, const WidgetConfig* config) {
     const std::string key(settingKey);
-    for (const auto& spec : widgetSettingSpecs(widgetType, config, "sans-serif")) {
+    for (const auto& spec : widgetSettingSpecs(widgetType, config)) {
       if (spec.schema.key == key) {
         return spec;
       }
@@ -547,7 +545,7 @@ namespace settings {
       }
 
       auto fields = projection->schemaFields();
-      auto common = commonWidgetSettingSpecs("sans-serif", false);
+      auto common = commonWidgetSettingSpecs();
       applyCommonOverrides(common, projection->commonOverrides(), type);
       std::erase_if(common, [&](const WidgetSettingSpec& spec) {
         return std::ranges::contains(fields, spec.schema.key, &schema::WidgetSettingField::key);
@@ -565,7 +563,7 @@ namespace settings {
       return std::move(*fields);
     }
     pollen::desktop::config::schema::WidgetSettingSchema out;
-    for (const auto& spec : widgetSettingSpecs(type, nullptr, "sans-serif", false)) {
+    for (const auto& spec : widgetSettingSpecs(type, nullptr)) {
       out.push_back(spec.schema);
     }
     return out;
@@ -588,7 +586,7 @@ namespace settings {
       );
       // Generic bar-widget settings (scale, color, anchor, capsule_*, gestures, ...) are applied to
       // plugin widgets at runtime too, so keep this schema in sync with widgetSettingSpecs().
-      for (const auto& spec : commonWidgetSettingSpecs("sans-serif", false)) {
+      for (const auto& spec : commonWidgetSettingSpecs()) {
         out.push_back(spec.schema);
       }
       return out;
@@ -596,7 +594,7 @@ namespace settings {
     if (auto fields = typedWidgetSettingSchema(type)) {
       return std::move(*fields);
     }
-    for (const auto& spec : widgetSettingSpecs(type, config, "sans-serif", false)) {
+    for (const auto& spec : widgetSettingSpecs(type, config)) {
       out.push_back(spec.schema);
     }
     return out;

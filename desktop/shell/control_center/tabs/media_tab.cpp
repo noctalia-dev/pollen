@@ -209,8 +209,7 @@ std::unique_ptr<Flex> MediaTab::create() {
       ui::label(
           {.out = &m_trackTitle,
            .text = i18n::tr("control-center.media.nothing-playing"),
-           .fontSize = Style::fontSizeHeader * scale,
-           .fontWeight = FontWeight::Bold,
+           .font = {.size = Style::fontSizeHeader * scale, .weight = FontWeight::Bold},
            .maxLines = 1}
       )
   );
@@ -218,14 +217,14 @@ std::unique_ptr<Flex> MediaTab::create() {
       ui::label(
           {.out = &m_trackArtist,
            .text = i18n::tr("control-center.media.start-playback"),
-           .fontSize = Style::fontSizeHeader * scale,
+           .font = {.size = Style::fontSizeHeader * scale},
            .maxLines = 1}
       )
   );
   info->addChild(
       ui::label(
           {.out = &m_trackAlbum,
-           .fontSize = Style::fontSizeTitle * scale,
+           .font = {.size = Style::fontSizeTitle * scale},
            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
            .maxLines = 1,
            .visible = false}
@@ -288,8 +287,8 @@ std::unique_ptr<Flex> MediaTab::create() {
   tab->addChild(
       ui::row(
           {.justify = FlexJustify::SpaceBetween},
-          ui::label({.out = &m_elapsed, .fontSize = Style::fontSizeCaption * scale}),
-          ui::label({.out = &m_duration, .fontSize = Style::fontSizeCaption * scale})
+          ui::label({.out = &m_elapsed, .font = {.size = Style::fontSizeCaption * scale}}),
+          ui::label({.out = &m_duration, .font = {.size = Style::fontSizeCaption * scale}})
       )
   );
   auto controls = ui::row({

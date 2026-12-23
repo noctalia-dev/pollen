@@ -167,7 +167,7 @@ namespace {
         },
         ui::label({
             .text = std::string(labelText),
-            .fontSize = Style::fontSizeCaption,
+            .font = {.size = Style::fontSizeCaption},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
             .minWidth = 0.0F,
             .textAlign = TextAlign::Start,
@@ -186,7 +186,7 @@ namespace {
     auto valueInput = ui::input({
         .out = &valueInputPtr,
         .value = settings::formatSliderValue(value, integerValue),
-        .fontSize = Style::fontSizeCaption,
+        .font = TextFont{.size = Style::fontSizeCaption},
         .controlHeight = Style::controlHeightSm,
         .horizontalPadding = Style::spaceXs,
         .textAlign = TextAlign::End,
@@ -393,7 +393,7 @@ namespace {
     row->addChild(
         ui::label({
             .text = std::string(labelText),
-            .fontSize = Style::fontSizeCaption,
+            .font = {.size = Style::fontSizeCaption},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -444,7 +444,7 @@ namespace {
       row->addChild(
           ui::label({
               .text = "->",
-              .fontSize = Style::fontSizeCaption,
+              .font = {.size = Style::fontSizeCaption},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           })
       );
@@ -496,7 +496,7 @@ namespace {
     addRow->addChild(
         ui::label({
             .text = "->",
-            .fontSize = Style::fontSizeCaption,
+            .font = {.size = Style::fontSizeCaption},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -806,8 +806,7 @@ namespace {
     content.addChild(
         ui::label({
             .text = i18n::tr(labelKey),
-            .fontSize = Style::fontSizeCaption,
-            .fontWeight = FontWeight::Bold,
+            .font = {.size = Style::fontSizeCaption, .weight = FontWeight::Bold},
             .color = colorSpecFromRole(ColorRole::Secondary),
         })
     );
@@ -1108,8 +1107,7 @@ void DesktopWidgetsEditor::buildInspector(
               }),
               ui::label({
                   .text = desktop_settings::desktopWidgetTypeLabel(selectedState.type),
-                  .fontSize = Style::fontSizeBody,
-                  .fontWeight = FontWeight::Bold,
+                  .font = {.size = Style::fontSizeBody, .weight = FontWeight::Bold},
               }),
               std::move(handleArea)
           ),

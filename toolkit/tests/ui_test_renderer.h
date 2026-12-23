@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdlib>
+#include <memory>
 #include <string_view>
 #include <vector>
 
@@ -18,56 +19,44 @@ public:
   }
 
   TextMetrics measureText(
-      std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+      std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
       TextEllipsize ellipsize, bool useMarkup
   ) override {
-    const auto m = m_text.measure(1.0F, text, fontSize, font, maxWidth, maxLines, align, ellipsize, useMarkup);
-    return TextMetrics{
-        .width = m.width,
-        .left = m.left,
-        .right = m.right,
-        .top = m.top,
-        .bottom = m.bottom,
-        .lineCount = m.lineCount,
-        .alignOffsetX = m.alignOffsetX
-    };
+    return m_text.measure({}, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
   }
 
-  TextMetrics measureFont(float fontSize, const TextFont& font) override {
-    const auto m = m_text.measureFont(1.0F, fontSize, font);
-    return TextMetrics{.top = m.top, .bottom = m.bottom};
-  }
+  TextMetrics measureFont(const TextFont& font) override { return m_text.measureFont({}, font); }
 
   void measureTextCursorStops(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, std::vector<float>& outStops,
-      const TextFont& font
+      std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+      std::vector<float>& outStops
   ) override {
-    m_text.measureCursorStops(1.0F, text, fontSize, byteOffsets, outStops, font);
+    m_text.measureCursorStops({}, text, font, byteOffsets, outStops);
   }
 
   void measureTextCursorStopsWrapped(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-      std::vector<TextCursorStop>& outStops, const TextFont& font
+      std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets, float maxWidth,
+      std::vector<TextCursorStop>& outStops
   ) override {
-    m_text.measureCursorStopsWrapped(1.0F, text, fontSize, byteOffsets, maxWidth, outStops, font);
+    m_text.measureCursorStopsWrapped({}, text, font, byteOffsets, maxWidth, outStops);
+  }
+
+  std::unique_ptr<TextSelectionLayout> makeTextSelectionLayout(
+      std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+      TextEllipsize ellipsize, bool markup
+  ) override {
+    return m_text.makeTextSelectionLayout({}, text, font, maxWidth, maxLines, align, ellipsize, markup);
   }
 
   void measureTextCharSpans(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<TextCharSpan>& outSpans, const TextFont& font
+      std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+      std::vector<TextCharSpan>& outSpans
   ) override {
-    m_text.measureCharSpans(1.0F, text, fontSize, byteOffsets, outSpans, font);
+    m_text.measureCharSpans({}, text, font, byteOffsets, outSpans);
   }
 
   TextMetrics measureGlyph(char32_t codepoint, float fontSize) override {
-    const auto metrics = m_glyph.measureGlyph(1.0F, codepoint, fontSize);
-    return {
-        .width = metrics.width,
-        .left = metrics.left,
-        .right = metrics.right,
-        .top = metrics.top,
-        .bottom = metrics.bottom
-    };
+    return m_glyph.measureGlyph(1.0F, codepoint, fontSize);
   }
   TextureManager& textureManager() override { std::abort(); }
   float renderScale() const noexcept override { return 1.0F; }

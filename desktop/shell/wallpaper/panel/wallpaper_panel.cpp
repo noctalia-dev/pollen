@@ -74,7 +74,7 @@ std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
       ui::button(
           {.text = i18n::tr("wallpaper.panel.choose-color"),
            .glyph = "color-picker",
-           .fontSize = scaled(Style::fontSizeBody),
+           .font = TextFont{.size = scaled(Style::fontSizeBody)},
            .glyphSize = scaled(Style::baseGlyphSize),
            .controlHeight = scaled(Style::controlHeightSm),
            .variant = ButtonVariant::Ghost,
@@ -147,7 +147,7 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
                  }
                }}
       ),
-      ui::label({.text = i18n::tr("wallpaper.panel.flatten"), .fontSize = scaled(Style::fontSizeBody)}),
+      ui::label({.text = i18n::tr("wallpaper.panel.flatten"), .font = {.size = scaled(Style::fontSizeBody)}}),
       ui::toggle({.checked = m_flatten, .onChange = [this](bool checked) {
                     m_flatten = checked;
                     if (m_config) {
@@ -183,7 +183,7 @@ std::unique_ptr<Flex> WallpaperPicker::create() {
           ui::button(
               {.out = &m_folder,
                .glyph = "folder",
-               .fontSize = scaled(Style::fontSizeBody),
+               .font = TextFont{.size = scaled(Style::fontSizeBody)},
                .glyphSize = scaled(control_center::kActionGlyphSize),
                .controlHeight = scaled(Style::controlHeight),
                .variant = ButtonVariant::Ghost,
@@ -194,7 +194,7 @@ std::unique_ptr<Flex> WallpaperPicker::create() {
           ui::input(
               {.out = &m_filter,
                .placeholder = i18n::tr("wallpaper.panel.filter-placeholder"),
-               .fontSize = scaled(Style::fontSizeBody),
+               .font = TextFont{.size = scaled(Style::fontSizeBody)},
                .controlHeight = scaled(Style::controlHeight),
                .clearButtonEnabled = true,
                .surfaceOpacity = panelCardOpacity(),
@@ -220,7 +220,7 @@ std::unique_ptr<Flex> WallpaperPicker::create() {
   root->addChild(
       ui::label(
           {.out = &m_status,
-           .fontSize = scaled(Style::fontSizeBody),
+           .font = {.size = scaled(Style::fontSizeBody)},
            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
            .visible = false}
       )
@@ -579,8 +579,7 @@ void WallpaperPanel::create() {
       {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
       ui::label(
           {.text = i18n::tr("wallpaper.panel.title"),
-           .fontSize = scaled(Style::fontSizeHeader),
-           .fontWeight = FontWeight::Bold,
+           .font = {.size = scaled(Style::fontSizeHeader), .weight = FontWeight::Bold},
            .flexGrow = 1.0F}
       ),
       m_picker.createHeaderActions()

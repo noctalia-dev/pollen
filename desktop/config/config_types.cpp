@@ -569,7 +569,7 @@ float resolveWidgetFontScale(float barFontScale, const WidgetConfig* widget, std
     return barFontScale;
   }
 
-  const auto it = widget->settings.find("font_scale");
+  const auto it = widget->settings.find("font.scale");
   if (it == widget->settings.end()) {
     return barFontScale;
   }
@@ -577,13 +577,13 @@ float resolveWidgetFontScale(float barFontScale, const WidgetConfig* widget, std
   double widgetFontScale = 1.0;
   if (const auto* rawDouble = std::get_if<double>(&it->second)) {
     if (!std::isfinite(*rawDouble)) {
-      throw std::runtime_error(std::string(context) + ".font_scale: expected finite number");
+      throw std::runtime_error(std::string(context) + ".font.scale: expected finite number");
     }
     widgetFontScale = *rawDouble;
   } else if (const auto* rawInt = std::get_if<std::int64_t>(&it->second)) {
     widgetFontScale = static_cast<double>(*rawInt);
   } else {
-    throw std::runtime_error(std::string(context) + ".font_scale: expected finite number");
+    throw std::runtime_error(std::string(context) + ".font.scale: expected finite number");
   }
 
   return barFontScale * std::clamp(static_cast<float>(widgetFontScale), 0.2F, 2.5F);
@@ -596,7 +596,8 @@ CommonWidgetOptions resolveCommonWidgetOptions(
   options.interactive = widgetType != "spacer";
   options.showTooltip = bar.showTooltip;
   options.contentScale = resolveWidgetContentScale(barScale, widget);
-  options.fontScale = resolveWidgetFontScale(bar.fontScale, widget);
+  options.fontScale = resolveWidgetFontScale(bar.font.scale, widget);
+  options.font = {.weight = FontWeight{bar.font.weight}, .family = bar.font.family, .italic = bar.font.italic};
   options.capsule = resolveWidgetBarCapsuleSpec(bar, widget);
   if (widget == nullptr) {
     return options;
@@ -608,11 +609,15 @@ CommonWidgetOptions resolveCommonWidgetOptions(
   options.showTooltip = widget->getBool("show_tooltip", options.showTooltip);
   options.color = widget->getOptionalColorSpec("color", "widget.color");
   options.iconColor = widget->getOptionalColorSpec("icon_color", "widget.icon_color");
-  if (const auto* fontWeight = widget->findSetting("font_weight");
-      fontWeight != nullptr && std::holds_alternative<std::int64_t>(*fontWeight)) {
-    options.labelFontWeight = std::get<std::int64_t>(*fontWeight);
+  if (std::string family = StringUtils::trim(widget->getString("font.family")); !family.empty()) {
+    options.font.family = std::move(family);
   }
-  options.labelFontFamily = widget->getString("font_family");
+  if (const auto* value = widget->findSetting("font.weight"); value != nullptr) {
+    if (const auto* weight = std::get_if<std::int64_t>(value)) {
+      options.font.weight = FontWeight{static_cast<int>(std::clamp<std::int64_t>(*weight, 100, 1000))};
+    }
+  }
+  options.font.italic = widget->getBool("font.italic", options.font.italic);
   options.customLabel = widget->getString("custom_label");
   options.showGlyph = widget->getBool("show_glyph", true);
   options.scrollRepeat = widget->getString("scroll_repeat", "auto");

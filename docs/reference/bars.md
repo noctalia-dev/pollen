@@ -78,9 +78,6 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `enabled` | bool | `true` | Show or hide this bar. |
 | `end` | string array | `["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]` | Ordered list of widgets in the end area. |
 | `fit_content` | bool | `false` | Size the bar to its widgets, keeping `margin_ends` as a minimum at each end. |
-| `font_family` | string |  | Typeface for this bar's widgets. |
-| `font_scale` | float | `1.0` | Text-only multiplier, `0.2` to `2.5`. |
-| `font_weight` | int | `500` | CSS weight `100` to `1000` (400 regular, 700 bold) for widget labels. |
 | `hover_highlight` | bool | `true` | Softly tint the widget under the mouse pointer with its own foreground color. |
 | `icon_color` | color |  | Overrides `color` for icons only on this bar or hex value. |
 | `layer` | string | `"top"` | `top`, `overlay` (above fullscreen apps) or `auto`. |
@@ -108,6 +105,17 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `click_through` | bool | `false` | Let clicks in empty bar space reach the window below. |
+
+## `[bar.<name>.font]`
+
+Applies to the text of every widget on this bar.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `family` | string | `""` | Typeface. Leave empty to use the font from `[shell.font]`. |
+| `italic` | bool | `false` | Slant the text. |
+| `scale` | float | `1.0` | Text-only multiplier, `0.2` to `2.5`. |
+| `weight` | int | `500` | CSS weight `100` to `1000` (400 regular, 700 bold). |
 
 ## `[bar.<name>.monitor.<name>]`
 
@@ -168,9 +176,6 @@ Use a widget’s name in a bar’s `start`, `center` or `end` list. For individu
 | `color` | color |  | Icon + label color role with or without capsule or hex value. |
 | `custom_label` | string | `""` | Extra text beside the widget. |
 | `enabled` | bool | `true` | Show or hide this widget on the bar. |
-| `font_family` | string |  | Typeface for this widget. |
-| `font_scale` | float | `1.0` | Additional text-only multiplier for this widget, combined with the owning bar's `font_scale` (clamped 0.2 to 2.5). |
-| `font_weight` | int |  | CSS font weight `100` to `1000`. |
 | `glyph_position` | enum | `"before"` | `"before"` places the glyph before the value (left on top/bottom bars, above on left/right bars). `"after"` swaps them. |
 | `icon_color` | color |  | Overrides `color` for icons only. |
 | `interactive` | bool | `false` | Let the widget respond to pointer actions and show hover information. |
@@ -181,6 +186,17 @@ Use a widget’s name in a bar’s `start`, `center` or `end` list. For individu
 | `show_glyph` | bool | `true` | Show the widget icon. |
 | `show_tooltip` | bool |  | Show this widget's hover tooltips. |
 | `type` | string | `"active_window"` | Built-in widget type or plugin entry to use. |
+
+## `[widget.<name>.font]`
+
+Omit a key to use the bar's value.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `family` | string |  | Typeface for this widget. |
+| `italic` | bool |  | Slant this widget's text. |
+| `scale` | float | `1.0` | Text-only multiplier, combined with the bar's `scale` in `font` (clamped 0.2 to 2.5). |
+| `weight` | int |  | CSS weight `100` to `1000`. |
 
 ## `[widget.<name>.actions]`
 

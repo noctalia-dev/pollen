@@ -36,12 +36,12 @@ namespace {
   constexpr float kBorder = Style::borderWidth;
   // Monospace so grid-mode value columns don't reflow on tiny per-tick content changes
   // (e.g. rising bitrate). Resolved via fontconfig — respects the user's `monospace` alias.
-  constexpr std::string_view kValueFontFamily = "monospace";
+  constexpr const char* kValueFontFamily = "monospace";
 
   std::unique_ptr<Label> makeTooltipTextLabel(std::string_view text, float fontSize, float maxWidth) {
     return ui::label({
         .text = std::string(text),
-        .fontSize = fontSize,
+        .font = {.size = fontSize},
         .color = colorSpecFromRole(ColorRole::OnSurface),
         .maxWidth = maxWidth,
         .maxLines = kMaxTextLines,
@@ -650,6 +650,7 @@ TooltipManager::Size TooltipManager::measureContent(Renderer& renderer, const To
   const float scale = (m_config != nullptr) ? std::max(0.1F, m_config->config().accessibility.uiScale) : 1.0F;
   const float maxContentWidth = kMaxContentWidth * scale;
   const float fontSize = Style::fontSizeCaption * scale;
+  const TextFont valueFont{.size = fontSize, .family = kValueFontFamily};
   const float padH = kPadH * scale;
   const float padV = kPadV * scale;
   const float tableColumnGap = kTableColumnGap * scale;
@@ -670,8 +671,8 @@ TooltipManager::Size TooltipManager::measureContent(Renderer& renderer, const To
     float maxValW = 0.0F;
     float rowH = 0.0F;
     for (const auto& row : *rows) {
-      auto km = renderer.measureText(row.key, fontSize);
-      const auto vm = renderer.measureText(row.value, fontSize, {FontWeight::Normal, std::string(kValueFontFamily)});
+      auto km = renderer.measureText(row.key, {.size = fontSize});
+      const auto vm = renderer.measureText(row.value, valueFont);
       maxKeyW = std::max(maxKeyW, km.width);
       maxValW = std::max(maxValW, vm.width);
       rowH = std::max({rowH, km.bottom - km.top, vm.bottom - vm.top});
@@ -719,6 +720,7 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
   const float scale = (m_config != nullptr) ? std::max(0.1F, m_config->config().accessibility.uiScale) : 1.0F;
   const float maxContentWidth = kMaxContentWidth * scale;
   const float fontSize = Style::fontSizeCaption * scale;
+  const TextFont valueFont{.size = fontSize, .family = kValueFontFamily};
   const float padH = kPadH * scale;
   const float padV = kPadV * scale;
   const float tableColumnGap = kTableColumnGap * scale;
@@ -737,8 +739,8 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
     float maxKeyW = 0.0F;
     float maxValW = 0.0F;
     for (const auto& row : *rows) {
-      auto km = renderer.measureText(row.key, fontSize);
-      const auto vm = renderer.measureText(row.value, fontSize, {FontWeight::Normal, std::string(kValueFontFamily)});
+      auto km = renderer.measureText(row.key, {.size = fontSize});
+      const auto vm = renderer.measureText(row.value, valueFont);
       maxKeyW = std::max(maxKeyW, km.width);
       maxValW = std::max(maxValW, vm.width);
     }
@@ -753,11 +755,11 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
     for (const auto& row : *rows) {
       auto keyLabel = ui::label({
           .text = row.key,
-          .fontSize = fontSize,
+          .font = {.size = fontSize},
           .color = colorSpecFromRole(ColorRole::Secondary),
           .maxLines = 1,
       });
-      const auto km = renderer.measureText(row.key, fontSize);
+      const auto km = renderer.measureText(row.key, {.size = fontSize});
       if (km.width > columns.key + 0.5F) {
         keyLabel->setMaxWidth(columns.key);
       }
@@ -765,14 +767,13 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
 
       auto valLabel = ui::label({
           .text = row.value,
-          .fontSize = fontSize,
-          .fontFamily = std::string(kValueFontFamily),
+          .font = valueFont,
           .color = colorSpecFromRole(ColorRole::OnSurface),
           .maxLines = 1,
           .textAlign = TextAlign::End,
           .ellipsize = row.valueEllipsize,
       });
-      const auto vm = renderer.measureText(row.value, fontSize, {FontWeight::Normal, std::string(kValueFontFamily)});
+      const auto vm = renderer.measureText(row.value, valueFont);
       if (vm.width > columns.value + 0.5F) {
         valLabel->setMaxWidth(columns.value);
       }

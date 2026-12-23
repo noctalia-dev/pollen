@@ -159,8 +159,9 @@ namespace screenshot::annotate {
       row->addChild(
           ui::label({
               .text = i18n::tr(key),
-              .fontSize = strong ? Style::fontSizeBody : Style::fontSizeCaption,
-              .fontWeight = strong ? FontWeight::Bold : FontWeight::Normal,
+              .font =
+                  {.size = strong ? Style::fontSizeBody : Style::fontSizeCaption,
+                   .weight = strong ? FontWeight::Bold : FontWeight::Normal},
               .color = colorSpecFromRole(ColorRole::OnSurface),
               .flexGrow = 1.0F,
           })
@@ -178,7 +179,7 @@ namespace screenshot::annotate {
       row->addChild(
           ui::label({
               .text = i18n::tr(spec.labelKey),
-              .fontSize = Style::fontSizeCaption,
+              .font = {.size = Style::fontSizeCaption},
               .color = colorSpecFromRole(ColorRole::OnSurface),
               .minWidth = kBackdropLabelWidth,
               .maxWidth = kBackdropLabelWidth,
@@ -189,7 +190,7 @@ namespace screenshot::annotate {
       auto input = ui::input({
           .out = &valueInput,
           .value = formatBackdropValue(spec, value),
-          .fontSize = Style::fontSizeCaption,
+          .font = TextFont{.size = Style::fontSizeCaption},
           .controlHeight = Style::controlHeightSm,
           .horizontalPadding = Style::spaceXs,
           .width = kBackdropValueWidth,

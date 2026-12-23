@@ -38,10 +38,9 @@ namespace control_center {
   }
 
   std::unique_ptr<Flex> levelLabels(float scale, ui::LabelProps title, ui::LabelProps subtitle) {
-    title.fontSize = Style::fontSizeTitle * scale;
-    title.fontWeight = FontWeight::SemiBold;
+    title.font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold};
     title.maxLines = 1;
-    subtitle.fontSize = Style::fontSizeCaption * scale;
+    subtitle.font = {.size = Style::fontSizeCaption * scale};
     subtitle.color = colorSpecFromRole(ColorRole::OnSurfaceVariant);
     subtitle.maxLines = 1;
     return ui::column(
@@ -54,8 +53,7 @@ namespace control_center {
     return ui::label(
         {.out = out,
          .text = "—",
-         .fontSize = Style::fontSizeBody * scale,
-         .fontWeight = FontWeight::Medium,
+         .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Medium},
          .minWidth = kLevelLabelWidth * scale,
          .maxLines = 1,
          .textAlign = TextAlign::End}
@@ -104,8 +102,7 @@ namespace control_center {
     auto label = ui::label({
         .out = &ptr,
         .text = text,
-        .fontSize = Style::fontSizeTitle * scale,
-        .fontWeight = FontWeight::Bold,
+        .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::Bold},
         .color = colorSpecFromRole(ColorRole::OnSurface),
     });
     parent.addChild(std::move(label));
@@ -117,8 +114,7 @@ namespace control_center {
         {.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .minHeight = Style::controlHeightSm * scale},
         ui::label({
             .text = title,
-            .fontSize = Style::fontSizeBody * scale,
-            .fontWeight = FontWeight::Bold,
+            .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .flexGrow = 1.0F,
         })
@@ -198,7 +194,7 @@ namespace control_center {
         {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
         ui::label({
             .text = label,
-            .fontSize = Style::fontSizeCaption * scale,
+            .font = {.size = Style::fontSizeCaption * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
             .flexGrow = 1.0F,
         })
@@ -212,7 +208,7 @@ namespace control_center {
     return ui::button({
         .out = out,
         .text = std::move(text),
-        .fontSize = Style::fontSizeBody * scale,
+        .font = TextFont{.size = Style::fontSizeBody * scale},
         .controlHeight = Style::controlHeightSm * scale,
         .variant = ButtonVariant::Ghost,
         .paddingV = 0,

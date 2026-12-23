@@ -150,7 +150,7 @@ void MonitorTab::syncRows() {
       list.addChild(
           ui::label({
               .text = i18n::tr("control-center.display.no-displays"),
-              .fontSize = Style::fontSizeBody * contentScale(),
+              .font = {.size = Style::fontSizeBody * contentScale()},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
               .textAlign = TextAlign::Center,
           })
@@ -220,7 +220,7 @@ void MonitorTab::addRow(const BrightnessDisplay& display) {
     line->addChild(
         ui::label({
             .text = i18n::tr("control-center.display.unavailable"),
-            .fontSize = Style::fontSizeBody * scale,
+            .font = {.size = Style::fontSizeBody * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );

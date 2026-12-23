@@ -2,29 +2,11 @@
 #include "render/text/font_family.h"
 #include "render/text/font_weight_catalog.h"
 #include "ui/ui_parts.h"
-#include "util/string_utils.h"
 
 #include <algorithm>
-#include <pango/pangocairo.h>
 
 namespace pollen::parts {
   namespace {
-    const StringList& fontFamilies() {
-      static const auto families = [] {
-        PangoFontFamily** fonts = nullptr;
-        int count = 0;
-        pango_font_map_list_families(pango_cairo_font_map_get_default(), &fonts, &count);
-        StringList names;
-        for (int i = 0; i < count; ++i) {
-          names.emplace_back(pango_font_family_get_name(fonts[i]));
-        }
-        g_free(fonts);
-        std::ranges::sort(names, {}, [](const auto& name) { return StringUtils::toLower(name); });
-        return names;
-      }();
-      return families;
-    }
-
     // Follows the family's fallback chain; the root resolves an empty value to sans-serif.
     std::string effectiveFamily(const Model& model, const Setting& family) {
       const auto value = selected(model, family.id);
@@ -44,11 +26,11 @@ namespace pollen::parts {
       labels.push_back(i18n::tr(field.emptyLabelKey.empty() ? "settings.controls.inherit" : field.emptyLabelKey));
       values.emplace_back(std::string{});
       const auto& family = std::get<std::string>(current);
-      if (!family.empty() && !std::ranges::contains(fontFamilies(), family)) {
+      if (!family.empty() && !std::ranges::contains(::text::installedFontFamilies(), family)) {
         labels.push_back(family);
         values.emplace_back(family);
       }
-      for (const auto& name : fontFamilies()) {
+      for (const auto& name : ::text::installedFontFamilies()) {
         labels.push_back(name);
         values.emplace_back(name);
       }

@@ -170,7 +170,6 @@ Input::Input() {
 
   // 1: text
   auto label = std::make_unique<Label>();
-  label->setFontSize(m_fontSize);
   label->setMaxLines(1);
   label->setColor(colorSpecFromRole(ColorRole::OnSurface));
   m_label = static_cast<Label*>(m_textViewport->addChild(std::move(label)));
@@ -460,17 +459,16 @@ void Input::setPlaceholder(std::string_view placeholder) {
   }
 }
 
-void Input::setFontSize(float size) {
-  const float next = std::max(1.0F, size);
-  if (m_fontSize == next) {
+void Input::setFont(TextFont font) {
+  font.size = std::max(1.0F, font.size);
+  if (m_label->font() == font) {
     return;
   }
-  m_fontSize = next;
-  if (m_label != nullptr) {
-    m_label->setFontSize(m_fontSize);
-  }
+  m_label->setFont(std::move(font));
   markTextContentChanged();
 }
+
+void Input::setFontSize(float size) { setFont(m_label->font().sized(size)); }
 
 void Input::setControlHeight(float height) {
   const float next = std::max(1.0F, height);
@@ -588,13 +586,6 @@ void Input::setEmbeddedOnSolidPrimary(bool embedded) {
   m_embeddedOnSolidPrimary = embedded;
   applyVisualState();
   markPaintDirty();
-}
-
-void Input::setFontWeight(FontWeight fontWeight) {
-  if (m_label != nullptr) {
-    m_label->setFontWeight(fontWeight);
-  }
-  markTextContentChanged();
 }
 
 void Input::setMinLayoutWidth(float width) {
@@ -983,12 +974,12 @@ void Input::rebuildCursorStopsFull(Renderer& renderer) {
 
   if (m_value.empty()) {
     if (m_multiline) {
-      m_stopRect.push_back(TextCursorStop{0.0F, 0.0F, renderer.fontRowExtent(m_fontSize, m_label->font())});
+      m_stopRect.push_back(TextCursorStop{0.0F, 0.0F, renderer.fontRowExtent(m_label->font())});
     }
     return;
   }
 
-  const float passwordCellSize = showPasswordGlyphs ? std::round(m_fontSize * kPasswordGlyphScale) : 0.0F;
+  const float passwordCellSize = showPasswordGlyphs ? std::round(m_label->font().size * kPasswordGlyphScale) : 0.0F;
   std::size_t pos = 0;
   float maskX = 0.0F;
   while (pos < m_value.size()) {
@@ -1000,11 +991,9 @@ void Input::rebuildCursorStopsFull(Renderer& renderer) {
     }
   }
   if (m_multiline) {
-    renderer.measureTextCursorStopsWrapped(
-        m_value, m_fontSize, m_stopByte, m_stopsBuiltForWidth, m_stopRect, m_label->font()
-    );
+    renderer.measureTextCursorStopsWrapped(m_value, m_label->font(), m_stopByte, m_stopsBuiltForWidth, m_stopRect);
     if (m_stopRect.size() != m_stopByte.size()) {
-      m_stopRect.assign(m_stopByte.size(), TextCursorStop{0.0F, 0.0F, m_fontSize});
+      m_stopRect.assign(m_stopByte.size(), TextCursorStop{0.0F, 0.0F, m_label->font().size});
     }
     m_stopX.resize(m_stopRect.size());
     for (std::size_t i = 0; i < m_stopRect.size(); ++i) {
@@ -1012,15 +1001,15 @@ void Input::rebuildCursorStopsFull(Renderer& renderer) {
     }
     // The stops are in layout coordinates, but the label draws from its leftmost line: when every line is
     // right-aligned (RTL paragraphs in an LTR UI) that line starts inside the viewport.
-    m_multilineLabelX = renderer.measureText(m_value, m_fontSize, m_label->font(), m_stopsBuiltForWidth).alignOffsetX;
+    m_multilineLabelX = renderer.measureText(m_value, m_label->font(), m_stopsBuiltForWidth).alignOffsetX;
   } else if (!showPasswordGlyphs) {
-    renderer.measureTextCursorStops(m_value, m_fontSize, m_stopByte, m_stopX, m_label->font());
+    renderer.measureTextCursorStops(m_value, m_label->font(), m_stopByte, m_stopX);
     if (m_stopX.size() != m_stopByte.size()) {
       m_stopX.assign(m_stopByte.size(), 0.0F);
     }
     m_stopsInLogicalOrder = std::ranges::is_sorted(m_stopX);
     if (!m_stopsInLogicalOrder) {
-      renderer.measureTextCharSpans(m_value, m_fontSize, m_stopByte, m_charSpans, m_label->font());
+      renderer.measureTextCharSpans(m_value, m_label->font(), m_stopByte, m_charSpans);
     }
   }
 }
@@ -1046,12 +1035,12 @@ void Input::recomputeContentLeadSlack(Renderer& renderer, float width, bool show
   const bool showPasswordGlyphs = passwordMasked() && !m_value.empty();
   if (showPasswordGlyphs) {
     const std::size_t charCount = !m_stopByte.empty() ? m_stopByte.size() - 1 : 0;
-    const float passwordCellSize = std::round(m_fontSize * kPasswordGlyphScale);
+    const float passwordCellSize = std::round(m_label->font().size * kPasswordGlyphScale);
     textExtent = static_cast<float>(charCount) * passwordCellSize;
   } else if (!m_value.empty() && !m_stopX.empty()) {
     textExtent = *std::ranges::max_element(m_stopX);
   } else if (m_value.empty() && !m_placeholder.empty()) {
-    textExtent = renderer.measureText(m_placeholder, m_fontSize, m_label->font()).width;
+    textExtent = renderer.measureText(m_placeholder, m_label->font()).width;
   }
   // An empty field without placeholder has zero extent but still places its caret by alignment.
   if (viewportWidth > 0.0F && (textExtent > 0.0F || m_value.empty()) && textExtent + 0.5F < viewportWidth) {
@@ -1100,7 +1089,7 @@ void Input::updateLabelVisibleSlice(Renderer& renderer) {
   std::size_t sliceEnd = m_value.size();
   if (sliced) {
     const float viewportW = textViewportWidth();
-    const float pad = std::max(viewportW, m_fontSize * 4.0F);
+    const float pad = std::max(viewportW, m_label->font().size * 4.0F);
     const float sliceContentW = std::min(kMaxLabelRasterWidth, viewportW + pad * 2.0F);
     sliceStart = visibleLabelStartByte();
     if (sliceStart > 0) {
@@ -1195,9 +1184,9 @@ void Input::doLayout(Renderer& renderer) {
     charCount = !m_stopByte.empty() ? m_stopByte.size() - 1 : 0;
   }
   float passwordGlyphSize = 0.0F;
-  const float passwordCellSize = showPasswordGlyphs ? std::round(m_fontSize * kPasswordGlyphScale) : 0.0F;
+  const float passwordCellSize = showPasswordGlyphs ? std::round(m_label->font().size * kPasswordGlyphScale) : 0.0F;
   if (showPasswordGlyphs) {
-    passwordGlyphSize = m_fontSize * kPasswordGlyphScale;
+    passwordGlyphSize = m_label->font().size * kPasswordGlyphScale;
   }
 
   if (showPasswordGlyphs) {
@@ -1236,7 +1225,7 @@ void Input::doLayout(Renderer& renderer) {
     m_clearButtonArea->setPosition(std::max(0.0F, w - buttonSize), 0.0F);
     m_clearButtonArea->setFrameSize(buttonSize, h);
 
-    const float clearGlyphSize = std::round(m_fontSize * kClearGlyphScale);
+    const float clearGlyphSize = std::round(m_label->font().size * kClearGlyphScale);
     const auto metrics = renderer.measureGlyph(m_clearButtonGlyph->codepoint(), clearGlyphSize);
     const float glyphCenterX = (metrics.left + metrics.right) * 0.5F;
     const float glyphInkCenter = (metrics.top + metrics.bottom) * 0.5F;
@@ -2136,7 +2125,7 @@ float Input::currentLineHeight() const noexcept {
   if (multilineStopsValid()) {
     return std::max(1.0F, m_stopRect[stopIndexForByte(m_cursorPos)].height);
   }
-  return std::max(1.0F, m_fontSize * 1.4F);
+  return std::max(1.0F, m_label->font().size * 1.4F);
 }
 
 void Input::ensureCursorVisibleY() {
@@ -2502,7 +2491,7 @@ float Input::clearButtonTextReserveWidth() const noexcept {
   if (!clearButtonVisible()) {
     return 0.0F;
   }
-  const float clearGlyphSize = std::round(m_fontSize * kClearGlyphScale);
+  const float clearGlyphSize = std::round(m_label->font().size * kClearGlyphScale);
   return clearButtonHitWidth() * 0.5F + clearGlyphSize * 0.5F + kTextInnerInset;
 }
 
@@ -2786,7 +2775,7 @@ void Input::updateMultilineSelection() {
   std::vector<LineSpan> lines;
   const std::size_t i0 = stopIndexForByte(selectionStart());
   const std::size_t i1 = std::min(stopIndexForByte(selectionEnd()), m_stopRect.size() - 1);
-  const float stub = m_fontSize * kSelectionLineBreakStubEm;
+  const float stub = m_label->font().size * kSelectionLineBreakStubEm;
   for (std::size_t i = i0; i < i1; ++i) {
     const TextCursorStop& a = m_stopRect[i];
     const TextCursorStop& b = m_stopRect[i + 1];

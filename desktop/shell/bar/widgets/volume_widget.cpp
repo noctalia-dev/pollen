@@ -46,9 +46,7 @@ void VolumeWidget::create() {
   area->addChild(
       ui::label({
           .out = &m_label,
-          .fontSize = Style::fontSizeBody * fontScale(),
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
           .visible = m_showLabel,
       })
   );
@@ -144,7 +142,7 @@ void VolumeWidget::syncState(Renderer& renderer) {
   m_label->setVisible(showLabel);
   if (showLabel) {
     int pct = static_cast<int>(std::round(volume * 100.0F));
-    m_label->setFontSize((m_isVertical ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+    m_label->setFontSize(labelFontSize(m_isVertical));
     m_label->setText(m_isVertical ? std::to_string(pct) : std::to_string(pct) + "%");
     m_label->setColor(muted ? m_muteColor : widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)));
     m_label->measure(renderer);

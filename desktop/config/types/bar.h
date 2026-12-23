@@ -89,6 +89,27 @@ struct BarDeadZoneOverride {
   bool operator==(const BarDeadZoneOverride&) const = default;
 };
 
+// The `font` table of a bar, shared by its widgets.
+struct BarFontConfig {
+  BarFontConfig() = default; // as an aggregate, GCC 16 reports `family` as maybe-uninitialized in release builds
+  std::string family;        // empty = inherit shell.font.family
+  float scale = 1.0F;        // text-only multiplier on top of the bar's scale
+  std::int32_t weight = 500; // CSS weight, 100 to 1000
+  bool italic = false;
+
+  bool operator==(const BarFontConfig&) const = default;
+};
+
+// The same table in a monitor override: an unset key inherits the bar's.
+struct BarFontOverride {
+  std::optional<std::string> family;
+  std::optional<float> scale;
+  std::optional<std::int32_t> weight;
+  std::optional<bool> italic;
+
+  bool operator==(const BarFontOverride&) const = default;
+};
+
 struct BarMonitorOverride {
   std::string match;
   std::optional<std::string> position;
@@ -114,10 +135,8 @@ struct BarMonitorOverride {
   std::optional<std::int32_t> padding;            // main-axis padding from bar edges to start/end sections
   std::optional<std::int32_t> widgetSpacing;      // gap between widgets within a section
   std::optional<float> capsuleThickness;          // capsule cross-size as a fraction of bar thickness
-  std::optional<std::string> fontFamily;          // unset = inherit shell.font_family
   std::optional<float> scale;
-  std::optional<float> fontScale;
-  std::optional<std::int32_t> fontWeight;
+  BarFontOverride font;
   std::optional<std::vector<std::string>> startWidgets;
   std::optional<std::vector<std::string>> centerWidgets;
   std::optional<std::vector<std::string>> endWidgets;
@@ -188,10 +207,7 @@ struct BarConfig {
   std::int32_t widgetSpacing = 6;      // gap between widgets within a section
   float capsuleThickness = 0.76F;      // capsule cross-size as a fraction of bar thickness
   float scale = 1.0F;                  // content scale multiplier for glyphs and text
-  float fontScale = 1.0F;              // font scale multiplier, independent of content scale
-  int fontWeight = 500;                // primary label weight for bar widgets
-  // Typeface for this bar's widgets; unset inherits shell.font_family. Per-widget `font_family` overrides.
-  std::optional<std::string> fontFamily;
+  BarFontConfig font;
   std::vector<std::string> startWidgets = {"launcher", "wallpaper", "workspaces"};
   std::vector<std::string> centerWidgets = {"clock"};
   std::vector<std::string> endWidgets = {"media",   "tray",           "notifications", "clipboard",

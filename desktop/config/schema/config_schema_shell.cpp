@@ -165,6 +165,15 @@ namespace pollen::desktop::config::schema {
       return s;
     }
 
+    const Schema<ShellConfig::FontConfig>& shellFontSchema() {
+      using Font = ShellConfig::FontConfig;
+      static const Schema<Font> s = {
+          trimmedStringField(&Font::family, "family"),
+          field(&Font::size, "size", kFontSizeRange),
+      };
+      return s;
+    }
+
     const Schema<ShellConfig::MaterialConfig>& shellMaterialSchema() {
       using Material = ShellConfig::MaterialConfig;
       static const Schema<Material> s = {
@@ -347,23 +356,7 @@ namespace pollen::desktop::config::schema {
         field(&ShellConfig::popupBorders, "popup_borders"),
         field(&ShellConfig::popupShadows, "popup_shadows"),
         field(&ShellConfig::cardBorders, "card_borders"),
-        // font_family is trimmed; empty means sans-serif (text::resolveFontFamily).
-        custom<ShellConfig>(
-            "font_family",
-            [](const toml::table& tbl, ShellConfig& out, std::string_view parentPath, Diagnostics& diag) {
-              if (auto v = tbl["font_family"].value<std::string>()) {
-                out.fontFamily = StringUtils::trim(*v);
-              } else {
-                warnWrongType(tbl, "font_family", parentPath, diag, "a string");
-              }
-            },
-            [](toml::table& tbl, const ShellConfig& in) {
-              if (!in.fontFamily.empty()) {
-                tbl.insert_or_assign("font_family", in.fontFamily);
-              }
-            }
-        ),
-        field(&ShellConfig::fontSize, "font_size", kFontSizeRange),
+        subTable(&ShellConfig::font, "font", shellFontSchema()),
         stringIfNonEmptyField(&ShellConfig::iconTheme, "icon_theme"),
         stringIfNonEmptyField(&ShellConfig::lang, "lang"),
         field(&ShellConfig::timeFormat, "time_format"),

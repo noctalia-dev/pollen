@@ -189,11 +189,9 @@ namespace pollen {
     if (portrait == "Initials" || (portrait == "Photo" && !path.empty())) {
       auto& renderer = m_surface.renderTarget().renderer();
       const auto letters = initials(m_model);
-      const auto fontSize = size * .35F;
-      TextFont font;
-      font.weight = FontWeight::SemiBold;
-      const auto metrics = renderer.measureText(letters, fontSize, font);
-      auto name = text(letters, fontSize, ColorRole::Primary, font.weight);
+      const TextFont font{.size = size * .35F, .weight = FontWeight::SemiBold};
+      const auto metrics = renderer.measureText(letters, font);
+      auto name = text(letters, font.size, ColorRole::Primary, font.weight);
       name->setBaselineMode(LabelBaselineMode::InkCentered);
       name->measure(renderer);
       const float x = (size - metrics.inkLeft - metrics.inkRight) * .5F;

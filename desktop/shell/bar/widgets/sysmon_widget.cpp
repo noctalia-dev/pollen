@@ -266,9 +266,7 @@ void SysmonWidget::create() {
     customLabelNode = ui::label({
         .out = &m_customLabel,
         .text = m_customLabelText,
-        .fontSize = Style::fontSizeBody * fontScale(),
-        .fontWeight = labelFontWeight(),
-        .fontFamily = labelFontFamily(),
+        .font = labelFont().sized(Style::fontSizeBody * fontScale()),
         .color = widgetIconColorOr(colorSpecFromRole(ColorRole::OnSurface)),
     });
   }
@@ -315,9 +313,7 @@ void SysmonWidget::create() {
   if (m_showValue) {
     textNode = ui::label({
         .out = &m_label,
-        .fontSize = Style::fontSizeBody * fontScale(),
-        .fontWeight = labelFontWeight(),
-        .fontFamily = labelFontFamily(),
+        .font = labelFont().sized(Style::fontSizeBody * fontScale()),
         .minWidth =
             m_labelMinWidth > 0.0F ? std::optional<float>{m_labelMinWidth * m_contentScale} : std::optional<float>{},
     });
@@ -427,7 +423,7 @@ void SysmonWidget::syncIdentity(Renderer& renderer) {
     m_glyph->measure(renderer);
   }
   if (m_customLabel != nullptr) {
-    m_customLabel->setFontSize((m_isVerticalBar ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+    m_customLabel->setFontSize(labelFontSize(m_isVerticalBar));
     m_customLabel->measure(renderer);
   }
 }
@@ -688,7 +684,7 @@ void SysmonWidget::doLayout(Renderer& renderer, float containerWidth, float cont
     if (orientationChanged || m_lastRawValue.empty()) {
       syncLabelText(m_lastRawValue.empty() ? formatValue() : m_lastRawValue);
     }
-    m_label->setFontSize((isVerticalBar ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+    m_label->setFontSize(labelFontSize(isVerticalBar));
     m_label->measure(renderer);
   }
   const float labelW = m_label != nullptr ? m_label->width() : 0.0F;
@@ -851,7 +847,7 @@ void SysmonWidget::doUpdate(Renderer& renderer) {
   const std::string value = formatValue();
   syncValueColor();
   if (m_label != nullptr) {
-    m_label->setFontSize((m_isVerticalBar ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+    m_label->setFontSize(labelFontSize(m_isVerticalBar));
     if (syncLabelText(value)) {
       m_label->measure(renderer);
     }

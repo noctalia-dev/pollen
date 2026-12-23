@@ -57,9 +57,7 @@ void BluetoothWidget::create() {
     area->addChild(
         ui::label({
             .out = &m_label,
-            .fontSize = Style::fontSizeBody * fontScale(),
-            .fontWeight = labelFontWeight(),
-            .fontFamily = labelFontFamily(),
+            .font = labelFont().sized(Style::fontSizeBody * fontScale()),
             .maxLines = 1,
         })
     );

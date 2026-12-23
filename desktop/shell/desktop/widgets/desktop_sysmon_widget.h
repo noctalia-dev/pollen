@@ -72,7 +72,7 @@ public:
 private:
   void doLayout(Renderer& renderer) override;
   void doUpdate(Renderer& renderer) override;
-  void onFontFamilyChanged(const std::string& family, Renderer& renderer) override;
+  std::vector<Label*> fontLabels() const override { return {m_label, m_label2}; }
 
   void layoutGraphMode(Renderer& renderer);
   void layoutGaugeMode(Renderer& renderer);

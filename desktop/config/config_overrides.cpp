@@ -571,8 +571,8 @@ bool ConfigService::overridePathEffectiveInTable(
     return true;
   }
 
-  if (pollen::desktop::config::isWidgetSettingOverridePath(path)) {
-    return settings::widgetSettingOverrideIsEffective(path[1], path[2], *parsedWith, *withoutOverride);
+  if (const auto key = pollen::desktop::config::widgetSettingOverrideKey(path)) {
+    return settings::widgetSettingOverrideIsEffective(path[1], *key, *parsedWith, *withoutOverride);
   }
 
   if (pollen::desktop::config::isPluginSettingOverridePath(path)) {

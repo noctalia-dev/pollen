@@ -166,6 +166,25 @@ namespace pollen::desktop::config::schema {
     );
   }
 
+  // String trimmed on read and emitted only when non-empty; empty means unset.
+  template <typename Struct> Field<Struct> trimmedStringField(std::string Struct::* member, std::string_view key) {
+    return custom<Struct>(
+        key,
+        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+          if (auto v = tbl[key].value<std::string>()) {
+            out.*member = StringUtils::trim(*v);
+          } else {
+            warnWrongType(tbl, key, parentPath, diag, "a string");
+          }
+        },
+        [member, key](toml::table& tbl, const Struct& in) {
+          if (!(in.*member).empty()) {
+            tbl.insert_or_assign(key, in.*member);
+          }
+        }
+    );
+  }
+
   // Like field(std::optional<std::string>…) but trims; a present-but-empty value stays unset so it inherits the
   // parent.
   template <typename Struct>

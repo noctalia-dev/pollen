@@ -152,10 +152,10 @@ namespace {
 
   float launcherTextStackHeight(Renderer& renderer, const LauncherListStyle& style) {
     const float bodySize = Style::fontSizeBody * style.scale;
-    float textHeight = stableLabelHeight(renderer.measureFont(bodySize, {FontWeight::SemiBold}));
+    float textHeight = stableLabelHeight(renderer.measureFont({.size = bodySize, .weight = FontWeight::SemiBold}));
     if (!style.compact) {
       const float captionSize = Style::fontSizeCaption * style.scale;
-      textHeight += stableLabelHeight(renderer.measureFont(captionSize, {FontWeight::Normal}));
+      textHeight += stableLabelHeight(renderer.measureFont({.size = captionSize}));
     }
     return textHeight;
   }
@@ -185,15 +185,14 @@ namespace {
   }
 
   float launcherAppGridLabelHeight(Renderer& renderer, const LauncherListStyle& style, float wrapWidth) {
-    const float fontSize = Style::fontSizeCaption * style.scale;
+    const TextFont font{.size = Style::fontSizeCaption * style.scale};
     if (style.wallpaper) {
-      return std::ceil(renderer.fontRowExtent(fontSize, {FontWeight::Normal}));
+      return std::ceil(renderer.fontRowExtent(font));
     }
-    const TextMetrics metrics =
-        renderer.measureText("Ag\nyg", fontSize, {FontWeight::Normal}, wrapWidth, 2, TextAlign::Center);
+    const TextMetrics metrics = renderer.measureText("Ag\nyg", font, wrapWidth, 2, TextAlign::Center);
     const float actualHeight = metrics.bottom - metrics.top;
     const float inkSpan = std::max(0.0F, metrics.inkBottom - metrics.inkTop);
-    const float rowExtent = renderer.fontRowExtent(fontSize, {FontWeight::Normal});
+    const float rowExtent = renderer.fontRowExtent(font);
     return std::ceil(std::max({actualHeight, inkSpan, rowExtent * 2.0F}));
   }
 
@@ -333,15 +332,14 @@ namespace {
               },
               ui::label({
                   .out = &m_title,
-                  .fontSize = Style::fontSizeBody * m_style.scale,
-                  .fontWeight = FontWeight::SemiBold,
+                  .font = {.size = Style::fontSizeBody * m_style.scale, .weight = FontWeight::SemiBold},
                   .color = colorSpecFromRole(ColorRole::OnSurface),
                   .maxLines = 1,
                   .baselineMode = LabelBaselineMode::TextFixedHeight,
               }),
               ui::label({
                   .out = &m_subtitle,
-                  .fontSize = Style::fontSizeCaption * m_style.scale,
+                  .font = {.size = Style::fontSizeCaption * m_style.scale},
                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                   .maxLines = 1,
                   .baselineMode = LabelBaselineMode::TextFixedHeight,
@@ -524,8 +522,7 @@ namespace {
       m_col->addChild(
           ui::label({
               .out = &m_title,
-              .fontSize = Style::fontSizeCaption * m_style.scale,
-              .fontWeight = FontWeight::Normal,
+              .font = {.size = Style::fontSizeCaption * m_style.scale, .weight = FontWeight::Normal},
               .color = colorSpecFromRole(ColorRole::OnSurface),
               .maxLines = 2,
               .configure = [](Label& label) { label.setTextAlign(TextAlign::Center); },
@@ -651,8 +648,7 @@ namespace {
       header->addChild(
           ui::label({
               .out = &m_headerLabel,
-              .fontSize = Style::fontSizeBody * m_style.scale,
-              .fontWeight = FontWeight::SemiBold,
+              .font = {.size = Style::fontSizeBody * m_style.scale, .weight = FontWeight::SemiBold},
               .color = colorSpecFromRole(ColorRole::OnSurface),
               .maxLines = 1,
               .ellipsize = TextEllipsize::End,
@@ -1277,8 +1273,9 @@ public:
       return 1.0F;
     }
     if (m_rows[index].kind == LauncherSectionRowData::Kind::Header) {
-      const float textHeight =
-          stableLabelHeight(renderer.measureFont(Style::fontSizeBody * m_style.scale, {FontWeight::SemiBold}));
+      const float textHeight = stableLabelHeight(
+          renderer.measureFont({.size = Style::fontSizeBody * m_style.scale, .weight = FontWeight::SemiBold})
+      );
       return std::ceil(std::max(Style::fontSizeTitle * m_style.scale, textHeight) + Style::spaceSm * m_style.scale);
     }
 
@@ -1376,7 +1373,7 @@ public:
     auto button = ui::button({
         .text = m_iconsOnly ? "" : item.label,
         .glyph = item.glyphName,
-        .fontSize = m_iconsOnly ? std::nullopt : std::optional{Style::fontSizeBody * m_scale},
+        .font = m_iconsOnly ? std::nullopt : std::optional{TextFont{.size = Style::fontSizeBody * m_scale}},
         .glyphSize = Style::baseGlyphSize * m_scale,
         .controlHeight = Style::controlHeightSm * m_scale,
         .contentAlign = m_sidebar && !m_iconsOnly ? ButtonContentAlign::Start : ButtonContentAlign::Center,
@@ -1433,7 +1430,7 @@ public:
     // Collapse the entire strip to glyphs before any labels get truncated.
     float labels = 0.0F;
     for (const auto& entry : m_buttons) {
-      const float size = std::ceil(renderer.measureText(entry.label, Style::fontSizeBody * m_scale, {}).width);
+      const float size = std::ceil(renderer.measureText(entry.label, {.size = Style::fontSizeBody * m_scale}).width);
       labels = m_distribute ? std::max(labels, size * count) : labels + size;
     }
     const float chrome = (count * (Style::baseGlyphSize + 3 * Style::spaceSm) + (count - 1) * Style::spaceXs) * m_scale;
@@ -1584,7 +1581,7 @@ void LauncherPanel::create() {
   auto input = ui::input({
       .out = &m_input,
       .placeholder = m_scopedPlaceholder.empty() ? i18n::tr("launcher.search-placeholder") : m_scopedPlaceholder,
-      .fontSize = Style::fontSizeBody * scale,
+      .font = TextFont{.size = Style::fontSizeBody * scale},
       .controlHeight = Style::controlHeight * scale,
       .horizontalPadding = 0.0F,
       .clearButtonEnabled = true,
@@ -1683,8 +1680,7 @@ void LauncherPanel::create() {
       navigationRow->addChild(
           ui::label({
               .out = &m_startMenuHeading,
-              .fontSize = Style::fontSizeTitle * scale,
-              .fontWeight = FontWeight::SemiBold,
+              .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
               .color = colorSpecFromRole(ColorRole::Primary),
               .maxLines = 1,
               .ellipsize = TextEllipsize::End,
@@ -1828,8 +1824,7 @@ void LauncherPanel::create() {
   detailContent->addChild(
       ui::label({
           .out = &m_detailSubtitle,
-          .fontSize = Style::fontSizeTitle * scale,
-          .fontWeight = FontWeight::SemiBold,
+          .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
           .color = colorSpecFromRole(ColorRole::Primary),
           .maxLines = 1,
           .ellipsize = TextEllipsize::End,
@@ -1840,7 +1835,7 @@ void LauncherPanel::create() {
   detailContent->addChild(
       ui::label({
           .out = &m_detailBody,
-          .fontSize = Style::fontSizeBody * scale,
+          .font = {.size = Style::fontSizeBody * scale},
           .color = colorSpecFromRole(ColorRole::OnSurface),
           .maxLines = 0,
           .flexGrow = 1.0F,
@@ -1864,8 +1859,7 @@ void LauncherPanel::create() {
           ),
           ui::label(
               {.out = &m_emptyLabel,
-               .fontSize = Style::fontSizeTitle * scale,
-               .fontWeight = FontWeight::SemiBold,
+               .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
           )
       )
@@ -1941,8 +1935,7 @@ void LauncherPanel::create() {
       toolbar->addChild(
           ui::label({
               .text = sessionDisplayName(),
-              .fontSize = Style::fontSizeBody * scale,
-              .fontWeight = FontWeight::SemiBold,
+              .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
               .color = colorSpecFromRole(ColorRole::OnSurface),
               .maxLines = 1,
               .ellipsize = TextEllipsize::End,

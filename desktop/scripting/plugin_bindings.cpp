@@ -560,6 +560,42 @@ namespace {
     }
   }
 
+  // The `font` prop: a table of optional `family`, `size`, `weight` and `italic`. Nullopt when anything in it is
+  // invalid, so a typo is reported instead of half applied.
+  std::optional<ui::UiFont> readUiFont(lua_State* L, int index) {
+    if (!lua_istable(L, index)) {
+      return std::nullopt;
+    }
+    const int table = lua_absindex(L, index);
+    ui::UiFont font;
+    bool valid = true;
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+      const std::string_view key = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : "";
+      const int type = lua_type(L, -1);
+      if (key == "family" && type == LUA_TSTRING) {
+        font.family = lua_tostring(L, -1);
+      } else if (key == "size" && type == LUA_TNUMBER) {
+        const auto size = static_cast<float>(lua_tonumber(L, -1));
+        font.size = size;
+        valid = valid && std::isfinite(size) && size > 0.0F;
+      } else if (key == "weight" && type == LUA_TNUMBER) {
+        const double weight = lua_tonumber(L, -1);
+        if (weight >= 100.0 && weight <= 1000.0 && weight == std::trunc(weight)) {
+          font.weight = FontWeight{static_cast<int>(weight)};
+        } else {
+          valid = false;
+        }
+      } else if (key == "italic" && type == LUA_TBOOLEAN) {
+        font.italic = lua_toboolean(L, -1) != 0;
+      } else {
+        valid = false;
+      }
+      lua_pop(L, 1);
+    }
+    return valid ? std::optional(std::move(font)) : std::nullopt;
+  }
+
   // The identity a node's generated handler names are derived from: the chain of
   // ancestor keys down to this node, using the position for unkeyed nodes. Keyed
   // nodes keep their handler names across renders, so an unchanged re-render
@@ -645,6 +681,16 @@ namespace {
             } else {
               kLog.warn(
                   "plugin {}: ui node '{}' prop '{}' has a malformed inline node", read.ownerId, out.type, propName
+              );
+            }
+          } else if (propName == "font") {
+            if (auto font = readUiFont(L, -1)) {
+              out.props.emplace(std::string(propName), std::move(*font));
+            } else {
+              kLog.warn(
+                  "plugin {}: ui node '{}' prop 'font' must be a table of family, size, weight (100 to 1000) and "
+                  "italic",
+                  read.ownerId, out.type
               );
             }
           } else {

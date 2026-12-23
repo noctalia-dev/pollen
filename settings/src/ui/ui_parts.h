@@ -30,8 +30,7 @@ namespace pollen::parts {
   ) {
     return ui::label(
         {.text = std::string(content),
-         .fontSize = size,
-         .fontWeight = weight,
+         .font = {.size = size, .weight = weight},
          .color = colorSpecFromRole(role),
          .maxLines = lines}
     );
@@ -198,7 +197,7 @@ namespace pollen::parts {
     };
     if (!title.empty()) {
       props.text = title;
-      props.fontSize = Style::fontSizeBody;
+      props.font = TextFont{.size = Style::fontSizeBody};
     } else {
       // Setting the font size creates a label whose gap shifts a lone glyph off center.
       props.padding = 0;

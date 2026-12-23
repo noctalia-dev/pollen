@@ -47,9 +47,7 @@ void ActiveWindowWidget::create() {
   rootNode->addChild(
       ui::label({
           .out = &m_title,
-          .fontSize = Style::fontSizeBody * fontScale(),
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
           .color = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)),
           .maxWidth = m_maxWidth * m_contentScale,
           .maxLines = 1,

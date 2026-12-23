@@ -84,8 +84,7 @@ void DesktopWeatherWidget::create() {
 
   auto temperature = ui::label({
       .out = &m_temperature,
-      .fontSize = temperatureFontSize(contentScale()),
-      .fontWeight = FontWeight::Bold,
+      .font = {.size = temperatureFontSize(contentScale()), .weight = FontWeight::Bold},
       .color = m_color,
       .maxLines = 1,
       .textAlign = TextAlign::Start,
@@ -94,7 +93,7 @@ void DesktopWeatherWidget::create() {
 
   auto condition = ui::label({
       .out = &m_condition,
-      .fontSize = conditionFontSize(contentScale()),
+      .font = {.size = conditionFontSize(contentScale())},
       .color = m_color,
       .maxLines = 1,
       .textAlign = TextAlign::Start,
@@ -104,7 +103,7 @@ void DesktopWeatherWidget::create() {
   for (auto& row : m_forecastRows) {
     auto day = ui::label({
         .out = &row.day,
-        .fontSize = forecastFontSize(contentScale()),
+        .font = {.size = forecastFontSize(contentScale())},
         .color = m_color,
         .maxLines = 1,
         .textAlign = TextAlign::Start,
@@ -123,7 +122,7 @@ void DesktopWeatherWidget::create() {
 
     auto minTemps = ui::label({
         .out = &row.minTemps,
-        .fontSize = forecastFontSize(contentScale()),
+        .font = {.size = forecastFontSize(contentScale())},
         .color = m_color,
         .maxLines = 1,
         .textAlign = TextAlign::Start,
@@ -134,7 +133,7 @@ void DesktopWeatherWidget::create() {
     auto sep = ui::label({
         .out = &row.sep,
         .text = std::string("/"),
-        .fontSize = forecastFontSize(contentScale()),
+        .font = {.size = forecastFontSize(contentScale())},
         .color = m_color,
         .textAlign = TextAlign::Start,
         .visible = false,
@@ -143,7 +142,7 @@ void DesktopWeatherWidget::create() {
 
     auto maxTemps = ui::label({
         .out = &row.maxTemps,
-        .fontSize = forecastFontSize(contentScale()),
+        .font = {.size = forecastFontSize(contentScale())},
         .color = m_color,
         .maxLines = 1,
         .textAlign = TextAlign::Start,
@@ -226,27 +225,12 @@ bool DesktopWeatherWidget::applySetting(
   return DesktopWidget::applySetting(key, value, allSettings, renderer);
 }
 
-void DesktopWeatherWidget::onFontFamilyChanged(const std::string& family, Renderer& /*renderer*/) {
-  if (m_temperature != nullptr) {
-    m_temperature->setFontFamily(family);
-  }
-  if (m_condition != nullptr) {
-    m_condition->setFontFamily(family);
-  }
+std::vector<Label*> DesktopWeatherWidget::fontLabels() const {
+  std::vector<Label*> labels{m_temperature, m_condition};
   for (const auto& row : m_forecastRows) {
-    if (row.day != nullptr) {
-      row.day->setFontFamily(family);
-    }
-    if (row.minTemps != nullptr) {
-      row.minTemps->setFontFamily(family);
-    }
-    if (row.sep != nullptr) {
-      row.sep->setFontFamily(family);
-    }
-    if (row.maxTemps != nullptr) {
-      row.maxTemps->setFontFamily(family);
-    }
+    labels.insert(labels.end(), {row.day, row.minTemps, row.sep, row.maxTemps});
   }
+  return labels;
 }
 
 void DesktopWeatherWidget::doLayout(Renderer& renderer) {

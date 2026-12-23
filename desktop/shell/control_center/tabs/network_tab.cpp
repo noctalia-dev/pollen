@@ -268,8 +268,9 @@ public:
     header->addChild(
         ui::label({
             .text = m_ap.ssid,
-            .fontSize = Style::fontSizeBody * scale,
-            .fontWeight = (m_ap.active || prompting) ? FontWeight::SemiBold : FontWeight::Normal,
+            .font =
+                {.size = Style::fontSizeBody * scale,
+                 .weight = (m_ap.active || prompting) ? FontWeight::SemiBold : FontWeight::Normal},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .maxLines = 1,
             .flexGrow = 1.0F,
@@ -288,7 +289,7 @@ public:
         ui::label({
             .out = &m_signalValue,
             .text = percentText(m_ap.strength),
-            .fontSize = Style::fontSizeCaption * scale,
+            .font = {.size = Style::fontSizeCaption * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -359,7 +360,7 @@ public:
         ui::label({
             .out = &m_title,
             .text = cellularTitleFor(m_modem),
-            .fontSize = Style::fontSizeBody * scale,
+            .font = {.size = Style::fontSizeBody * scale},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .flexGrow = 1.0F,
         })
@@ -369,7 +370,7 @@ public:
         ui::label({
             .out = &m_detail,
             .text = cellularDetailFor(m_modem),
-            .fontSize = Style::fontSizeCaption * scale,
+            .font = {.size = Style::fontSizeCaption * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -441,14 +442,13 @@ std::unique_ptr<Flex> NetworkTab::create() {
           {.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceSm * scale, .flexGrow = 1.0F},
           ui::label(
               {.out = &m_currentTitle,
-               .fontSize = Style::fontSizeBody * scale,
-               .fontWeight = FontWeight::SemiBold,
+               .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
                .color = colorSpecFromRole(ColorRole::OnSurface),
                .maxLines = 1}
           ),
           ui::label(
               {.out = &m_currentDetail,
-               .fontSize = Style::fontSizeCaption * scale,
+               .font = {.size = Style::fontSizeCaption * scale},
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1}
           )
@@ -487,8 +487,7 @@ std::unique_ptr<Flex> NetworkTab::create() {
   passwordPrompt->addChild(
       ui::label({
           .out = &m_passwordTitle,
-          .fontSize = Style::fontSizeBody * scale,
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::OnSurface),
       })
   );
@@ -496,7 +495,7 @@ std::unique_ptr<Flex> NetworkTab::create() {
   passwordPrompt->addChild(
       ui::label({
           .out = &m_credentialError,
-          .fontSize = Style::fontSizeCaption * scale,
+          .font = {.size = Style::fontSizeCaption * scale},
           .color = colorSpecFromRole(ColorRole::Error),
           .maxLines = 4,
           .visible = false,
@@ -506,7 +505,7 @@ std::unique_ptr<Flex> NetworkTab::create() {
   passwordPrompt->addChild(
       ui::label({
           .out = &m_passwordMessage,
-          .fontSize = Style::fontSizeCaption * scale,
+          .font = {.size = Style::fontSizeCaption * scale},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           .maxLines = 6,
           .visible = false,
@@ -567,7 +566,7 @@ std::unique_ptr<Flex> NetworkTab::create() {
         ui::input({
             .out = out,
             .placeholder = std::move(placeholder),
-            .fontSize = Style::fontSizeBody * scale,
+            .font = TextFont{.size = Style::fontSizeBody * scale},
             .controlHeight = Style::controlHeightSm * scale,
             .surfaceOpacity = panelCardOpacity(),
             .surfaceRole = ColorRole::SurfaceContainerHigh,
@@ -598,7 +597,7 @@ std::unique_ptr<Flex> NetworkTab::create() {
       ui::input({
           .out = &m_passwordInput,
           .placeholder = i18n::tr("control-center.network.password"),
-          .fontSize = Style::fontSizeBody * scale,
+          .font = TextFont{.size = Style::fontSizeBody * scale},
           .controlHeight = Style::controlHeightSm * scale,
           .passwordMode = true,
           .surfaceOpacity = panelCardOpacity(),
@@ -799,7 +798,7 @@ void NetworkTab::rebuildVpnFields() {
             .out = &input,
             .value = field.value,
             .placeholder = field.label,
-            .fontSize = scaled(Style::fontSizeBody),
+            .font = TextFont{.size = scaled(Style::fontSizeBody)},
             .controlHeight = scaled(Style::controlHeightSm),
             .passwordMode = field.secret && !field.echo,
             .surfaceOpacity = panelCardOpacity(),
@@ -1208,15 +1207,14 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
     m_list->addChild(
         ui::label({
             .text = i18n::tr("control-center.network.unavailable-title"),
-            .fontSize = Style::fontSizeBody * scale,
-            .fontWeight = FontWeight::SemiBold,
+            .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
             .color = colorSpecFromRole(ColorRole::OnSurface),
         })
     );
     m_list->addChild(
         ui::label({
             .text = i18n::tr("control-center.network.unavailable-detail"),
-            .fontSize = Style::fontSizeCaption * scale,
+            .font = {.size = Style::fontSizeCaption * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -1263,7 +1261,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
                .minHeight = Style::controlHeight * scale},
               ui::label({
                   .text = std::move(emptyText),
-                  .fontSize = Style::fontSizeBody * scale,
+                  .font = {.size = Style::fontSizeBody * scale},
                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                   .flexGrow = 1.0F,
               })
@@ -1380,8 +1378,9 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
                 ),
                 ui::label(
                     {.text = vpn.name,
-                     .fontSize = Style::fontSizeBody * scale,
-                     .fontWeight = vpn.active ? FontWeight::SemiBold : FontWeight::Normal,
+                     .font =
+                         {.size = Style::fontSizeBody * scale,
+                          .weight = vpn.active ? FontWeight::SemiBold : FontWeight::Normal},
                      .color = colorSpecFromRole(ColorRole::OnSurface),
                      .maxLines = 1,
                      .flexGrow = 1.0F}

@@ -29,6 +29,26 @@ namespace pollen::desktop::config::schema {
     constexpr Range<double> kBarCapsuleRadiusRangeD{0.0, 80.0};
     constexpr Range<double> kBarCapsuleOpacityRangeD{0.0, 1.0};
 
+    const Schema<BarFontConfig>& barFontSchema() {
+      static const Schema<BarFontConfig> s = {
+          trimmedStringField(&BarFontConfig::family, "family"),
+          field(&BarFontConfig::scale, "scale", kBarFontScaleRange),
+          field(&BarFontConfig::weight, "weight", kFontWeightRange),
+          field(&BarFontConfig::italic, "italic"),
+      };
+      return s;
+    }
+
+    const Schema<BarFontOverride>& barFontOverrideSchema() {
+      static const Schema<BarFontOverride> s = {
+          optionalTrimmedStringField(&BarFontOverride::family, "family"),
+          optionalFloatField(&BarFontOverride::scale, "scale", kBarFontScaleRange),
+          optionalIntField(&BarFontOverride::weight, "weight", kFontWeightRange),
+          optionalBoolField(&BarFontOverride::italic, "italic"),
+      };
+      return s;
+    }
+
     // The capsule_border pair: a bool "specified" flag plus an optional<ColorSpec>.
     // A present key (even empty) sets specified=true; an empty value means "no
     // outline" (nullopt). Emitted only when specified, as the color or empty string.
@@ -181,9 +201,7 @@ namespace pollen::desktop::config::schema {
         field(&BarConfig::widgetSpacing, "widget_spacing"),
         field(&BarConfig::capsuleThickness, "capsule_thickness", kBarCapsuleThicknessRange),
         field(&BarConfig::scale, "scale", kBarScaleRange),
-        field(&BarConfig::fontScale, "font_scale", kBarFontScaleRange),
-        field(&BarConfig::fontWeight, "font_weight"),
-        optionalTrimmedStringField(&BarConfig::fontFamily, "font_family"),
+        subTable(&BarConfig::font, "font", barFontSchema()),
         field(&BarConfig::startWidgets, "start"),
         field(&BarConfig::centerWidgets, "center"),
         field(&BarConfig::endWidgets, "end"),
@@ -254,10 +272,8 @@ namespace pollen::desktop::config::schema {
         optionalIntField(&BarMonitorOverride::padding, "padding"),
         optionalIntField(&BarMonitorOverride::widgetSpacing, "widget_spacing"),
         optionalFloatField(&BarMonitorOverride::scale, "scale", kBarScaleRange),
-        optionalFloatField(&BarMonitorOverride::fontScale, "font_scale", kBarFontScaleRange),
-        optionalIntField(&BarMonitorOverride::fontWeight, "font_weight"),
+        subTable(&BarMonitorOverride::font, "font", barFontOverrideSchema()),
         optionalFloatField(&BarMonitorOverride::capsuleThickness, "capsule_thickness", kBarCapsuleThicknessRange),
-        optionalTrimmedStringField(&BarMonitorOverride::fontFamily, "font_family"),
         optionalStringVectorField(&BarMonitorOverride::startWidgets, "start"),
         optionalStringVectorField(&BarMonitorOverride::centerWidgets, "center"),
         optionalStringVectorField(&BarMonitorOverride::endWidgets, "end"),

@@ -65,9 +65,7 @@ namespace {
     }
   }
 
-  inline std::uint32_t sizeKey(float value) { return std::bit_cast<std::uint32_t>(std::max(0.0F, value)); }
-
-  inline std::uint32_t scaleKey(float value) { return std::bit_cast<std::uint32_t>(std::max(0.0F, value)); }
+  inline std::uint32_t floatKey(float value) { return std::bit_cast<std::uint32_t>(std::max(0.0F, value)); }
 
   // Fixed salt seeded into the text cache key hash. Most keys share identical
   // text/family and differ only in the small integral fields (size, scale,
@@ -77,9 +75,22 @@ namespace {
 
   std::size_t hashFont(const TextFont& font) {
     std::size_t seed = std::hash<std::string>{}(font.family);
+    hashCombine(seed, std::hash<float>{}(font.size));
     hashCombine(seed, std::hash<int>{}(static_cast<int>(font.weight)));
+    hashCombine(seed, std::hash<bool>{}(font.italic));
     hashCombine(seed, std::hash<std::string>{}(font.features));
     return seed;
+  }
+
+  // `font` with its effective logical size, as cache keys store it.
+  TextFont keyFont(const TextFont& font, float textScale) {
+    TextFont key = font;
+    key.size = std::max(0.0F, font.size * textScale);
+    return key;
+  }
+
+  float rasterFontSize(TextRasterScale scale, const TextFont& font) {
+    return std::max(1.0F, font.size * scale.text * scale.content);
   }
 
   // Pack rgb into the top 24 bits; alpha is always forced to 0xFF so that
@@ -363,52 +374,28 @@ namespace {
 
 } // namespace
 
-// ── CacheKey equality/hash ──────────────────────────────────────────────────
+// ── Cache keys ──────────────────────────────────────────────────────────────
 
-bool CairoTextRenderer::CacheKey::operator==(const CacheKey& other) const noexcept {
-  return sizeBits == other.sizeBits
-      && scaleBits == other.scaleBits
-      && maxWidthBits == other.maxWidthBits
-      && maxLines == other.maxLines
-      && align == other.align
-      && ellipsize == other.ellipsize
-      && colorRgba == other.colorRgba
-      && useMarkup == other.useMarkup
-      && text == other.text
-      && font == other.font;
-}
-
-std::size_t CairoTextRenderer::CacheKeyHash::operator()(const CacheKey& k) const noexcept {
-  std::size_t seed = kTextHashSalt;
-  hashCombine(seed, std::hash<std::string>{}(k.text));
-  hashCombine(seed, hashFont(k.font));
-  hashCombine(seed, std::hash<std::uint32_t>{}(k.sizeBits));
-  hashCombine(seed, std::hash<std::uint32_t>{}(k.maxWidthBits));
-  hashCombine(seed, std::hash<std::uint32_t>{}(k.scaleBits));
-  hashCombine(seed, std::hash<std::uint16_t>{}(k.maxLines));
-  hashCombine(seed, std::hash<std::uint8_t>{}(static_cast<std::uint8_t>(k.align)));
-  hashCombine(seed, std::hash<std::uint8_t>{}(static_cast<std::uint8_t>(k.ellipsize)));
-  hashCombine(seed, std::hash<std::uint32_t>{}(k.colorRgba));
-  hashCombine(seed, std::hash<bool>{}(k.useMarkup));
-  return seed;
-}
-
-bool CairoTextRenderer::MetricsKey::operator==(const MetricsKey& other) const noexcept {
-  return sizeBits == other.sizeBits
-      && scaleBits == other.scaleBits
-      && maxWidthBits == other.maxWidthBits
-      && maxLines == other.maxLines
-      && align == other.align
-      && ellipsize == other.ellipsize
-      && useMarkup == other.useMarkup
-      && text == other.text
-      && font == other.font;
+CairoTextRenderer::MetricsKey CairoTextRenderer::metricsKey(
+    TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+    TextEllipsize ellipsize, bool useMarkup
+) {
+  return {
+      .text = std::string(text),
+      .font = keyFont(font, scale.text),
+      .maxWidthBits = floatKey(maxWidth),
+      .scaleBits = floatKey(scale.content),
+      .maxLines = static_cast<std::uint16_t>(std::max(0, maxLines)),
+      .align = align,
+      .ellipsize = ellipsize,
+      .useMarkup = useMarkup,
+  };
 }
 
 std::size_t CairoTextRenderer::MetricsKeyHash::operator()(const MetricsKey& k) const noexcept {
-  std::size_t seed = std::hash<std::string>{}(k.text);
+  std::size_t seed = kTextHashSalt;
+  hashCombine(seed, std::hash<std::string>{}(k.text));
   hashCombine(seed, hashFont(k.font));
-  hashCombine(seed, std::hash<std::uint32_t>{}(k.sizeBits));
   hashCombine(seed, std::hash<std::uint32_t>{}(k.maxWidthBits));
   hashCombine(seed, std::hash<std::uint32_t>{}(k.scaleBits));
   hashCombine(seed, std::hash<std::uint16_t>{}(k.maxLines));
@@ -418,13 +405,14 @@ std::size_t CairoTextRenderer::MetricsKeyHash::operator()(const MetricsKey& k) c
   return seed;
 }
 
-bool CairoTextRenderer::FontMetricsKey::operator==(const FontMetricsKey& other) const noexcept {
-  return sizeBits == other.sizeBits && scaleBits == other.scaleBits && font == other.font;
+std::size_t CairoTextRenderer::CacheKeyHash::operator()(const CacheKey& k) const noexcept {
+  std::size_t seed = MetricsKeyHash{}(k);
+  hashCombine(seed, std::hash<std::uint32_t>{}(k.colorRgba));
+  return seed;
 }
 
 std::size_t CairoTextRenderer::FontMetricsKeyHash::operator()(const FontMetricsKey& k) const noexcept {
   std::size_t seed = hashFont(k.font);
-  hashCombine(seed, std::hash<std::uint32_t>{}(k.sizeBits));
   hashCombine(seed, std::hash<std::uint32_t>{}(k.scaleBits));
   return seed;
 }
@@ -566,30 +554,32 @@ void CairoTextRenderer::maybeSyncFontConfig() {
 
 // ── Layout construction ─────────────────────────────────────────────────────
 
-PangoFontDescription* CairoTextRenderer::newFontDescription(const TextFont& font, float rasterSize) const {
+PangoFontDescription* CairoTextRenderer::newFontDescription(TextRasterScale scale, const TextFont& font) const {
   PangoFontDescription* desc = pango_font_description_new();
   pango_font_description_set_family(desc, font.family.empty() ? m_fontFamily.c_str() : font.family.c_str());
   pango_font_description_set_weight(desc, static_cast<PangoWeight>(font.weight));
-  pango_font_description_set_absolute_size(desc, static_cast<double>(rasterSize) * PANGO_SCALE);
+  pango_font_description_set_style(desc, font.italic ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL);
+  pango_font_description_set_absolute_size(desc, static_cast<double>(rasterFontSize(scale, font)) * PANGO_SCALE);
   return desc;
 }
 
 PangoLayout* CairoTextRenderer::buildLayout(
-    float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidthPxScaled,
-    int maxLines, TextAlign align, TextEllipsize ellipsize, bool useMarkup
+    TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+    TextEllipsize ellipsize, bool useMarkup
 ) const {
+  const float maxWidthPxScaled = maxWidth * scale.content;
   const PangoEllipsizeMode pangoEllipsize = ellipsize == TextEllipsize::Start ? PANGO_ELLIPSIZE_START
       : ellipsize == TextEllipsize::Middle                                    ? PANGO_ELLIPSIZE_MIDDLE
                                                                               : PANGO_ELLIPSIZE_END;
   PangoLayout* layout = pango_layout_new(m_pangoContext);
 
-  PangoFontDescription* desc = newFontDescription(font, std::max(1.0F, fontSize * contentScale));
+  PangoFontDescription* desc = newFontDescription(scale, font);
   pango_layout_set_font_description(layout, desc);
   pango_font_description_free(desc);
 
   if (useMarkup) {
     pango_layout_set_markup(layout, text.data(), static_cast<int>(text.size()));
-    padInlineCode(layout, std::max(1.0F, fontSize * contentScale) * kCodePadEm);
+    padInlineCode(layout, rasterFontSize(scale, font) * kCodePadEm);
   } else {
     pango_layout_set_text(layout, text.data(), static_cast<int>(text.size()));
   }
@@ -657,7 +647,7 @@ PangoLayout* CairoTextRenderer::buildLayout(
   return layout;
 }
 
-CairoTextRenderer::TextMetrics CairoTextRenderer::metricsFromLayout(float contentScale, PangoLayout* layout) const {
+TextMetrics CairoTextRenderer::metricsFromLayout(float contentScale, PangoLayout* layout) const {
   PangoRectangle ink;
   PangoRectangle logical;
   pango_layout_get_extents(layout, &ink, &logical);
@@ -695,34 +685,23 @@ CairoTextRenderer::TextMetrics CairoTextRenderer::metricsFromLayout(float conten
 
 // ── measure / truncate ──────────────────────────────────────────────────────
 
-CairoTextRenderer::TextMetrics CairoTextRenderer::measure(
-    float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, TextEllipsize ellipsize, bool useMarkup
+TextMetrics CairoTextRenderer::measure(
+    TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+    TextEllipsize ellipsize, bool useMarkup
 ) {
   maybeSyncFontConfig();
   if (m_pangoContext == nullptr || text.empty()) {
     return {};
   }
 
-  MetricsKey key;
-  key.text.assign(text);
-  key.font = font;
-  key.sizeBits = sizeKey(fontSize);
-  key.maxWidthBits = sizeKey(std::max(0.0F, maxWidth));
-  key.scaleBits = scaleKey(contentScale);
-  key.maxLines = static_cast<std::uint16_t>(std::max(0, maxLines));
-  key.align = align;
-  key.ellipsize = ellipsize;
-  key.useMarkup = useMarkup;
-
+  MetricsKey key = metricsKey(scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
   auto it = m_metricsCache.find(key);
   if (it != m_metricsCache.end()) {
     return it->second;
   }
 
-  PangoLayout* layout =
-      buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, maxLines, align, ellipsize, useMarkup);
-  const auto metrics = metricsFromLayout(contentScale, layout);
+  PangoLayout* layout = buildLayout(scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
+  const auto metrics = metricsFromLayout(scale.content, layout);
   g_object_unref(layout);
 
   if (m_metricsCache.size() >= kMaxMetricsEntries) {
@@ -732,21 +711,17 @@ CairoTextRenderer::TextMetrics CairoTextRenderer::measure(
   return metrics;
 }
 
-CairoTextRenderer::TextMetrics
-CairoTextRenderer::measureFont(float contentScale, float fontSize, const TextFont& font) const {
+TextMetrics CairoTextRenderer::measureFont(TextRasterScale scale, const TextFont& font) const {
   if (m_pangoContext == nullptr) {
     return {};
   }
 
-  FontMetricsKey cacheKey;
-  cacheKey.font = font;
-  cacheKey.sizeBits = sizeKey(fontSize);
-  cacheKey.scaleBits = scaleKey(contentScale);
+  FontMetricsKey cacheKey{.font = keyFont(font, scale.text), .scaleBits = floatKey(scale.content)};
   if (auto it = m_fontMetricsCache.find(cacheKey); it != m_fontMetricsCache.end()) {
     return it->second;
   }
 
-  PangoFontDescription* desc = newFontDescription(font, std::max(1.0F, fontSize * contentScale));
+  PangoFontDescription* desc = newFontDescription(scale, font);
 
   PangoFontMetrics* metrics = pango_context_get_metrics(m_pangoContext, desc, pango_language_get_default());
   if (metrics == nullptr) {
@@ -754,7 +729,7 @@ CairoTextRenderer::measureFont(float contentScale, float fontSize, const TextFon
     return {};
   }
 
-  const float invScale = 1.0F / contentScale;
+  const float invScale = 1.0F / scale.content;
   const float pscale = 1.0F / static_cast<float>(PANGO_SCALE);
   const float ascent = static_cast<float>(pango_font_metrics_get_ascent(metrics)) * pscale * invScale;
   const float descent = static_cast<float>(pango_font_metrics_get_descent(metrics)) * pscale * invScale;
@@ -791,13 +766,13 @@ CairoTextRenderer::measureFont(float contentScale, float fontSize, const TextFon
   if (m_fontMetricsCache.size() >= kMaxFontMetricsEntries) {
     m_fontMetricsCache.clear();
   }
-  m_fontMetricsCache.emplace(cacheKey, out);
+  m_fontMetricsCache.emplace(std::move(cacheKey), out);
   return out;
 }
 
 void CairoTextRenderer::measureCursorStops(
-    float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<float>& outStops, const TextFont& font
+    TextRasterScale scale, std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+    std::vector<float>& outStops
 ) {
   maybeSyncFontConfig();
   outStops.clear();
@@ -807,8 +782,8 @@ void CairoTextRenderer::measureCursorStops(
   }
 
   outStops.reserve(byteOffsets.size());
-  g_autoptr(PangoLayout) layout = buildLayout(contentScale, text, fontSize, font, 0.0F, 0, TextAlign::Start);
-  const float unit = 1.0F / (PANGO_SCALE * contentScale);
+  g_autoptr(PangoLayout) layout = buildLayout(scale, text, font, 0.0F, 0, TextAlign::Start);
+  const float unit = 1.0F / (PANGO_SCALE * scale.content);
   if (text::trySingleLineCursorStops(layout, byteOffsets, unit, outStops)) {
     return;
   }
@@ -819,11 +794,12 @@ void CairoTextRenderer::measureCursorStops(
 }
 
 void CairoTextRenderer::measureCursorStopsWrapped(
-    float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    float maxWidth, std::vector<TextCursorStop>& outStops, const TextFont& font
+    TextRasterScale scale, std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+    float maxWidth, std::vector<TextCursorStop>& outStops
 ) {
   maybeSyncFontConfig();
   outStops.clear();
+  const float fontSize = font.size * scale.text;
   const float fallbackHeight = fontSize > 0.0F ? fontSize : 1.0F;
   if (byteOffsets.empty() || m_pangoContext == nullptr || text.empty()) {
     outStops.resize(byteOffsets.size(), TextCursorStop{0.0F, 0.0F, fallbackHeight});
@@ -832,9 +808,8 @@ void CairoTextRenderer::measureCursorStopsWrapped(
 
   // Match the wrapping maxLines=0 layout used for drawing.
   outStops.reserve(byteOffsets.size());
-  g_autoptr(PangoLayout) layout =
-      buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, 0, TextAlign::Start);
-  const float unit = 1.0F / (PANGO_SCALE * contentScale);
+  g_autoptr(PangoLayout) layout = buildLayout(scale, text, font, maxWidth, 0, TextAlign::Start);
+  const float unit = 1.0F / (PANGO_SCALE * scale.content);
   for (const std::size_t offset : byteOffsets) {
     const auto strong = cursorRect(layout, offset, text.size());
     outStops.push_back(
@@ -845,21 +820,21 @@ void CairoTextRenderer::measureCursorStopsWrapped(
 }
 
 std::unique_ptr<TextSelectionLayout> CairoTextRenderer::makeTextSelectionLayout(
-    float scale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, TextEllipsize ellipsize, bool markup
+    TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+    TextEllipsize ellipsize, bool markup
 ) {
   maybeSyncFontConfig();
   if (m_pangoContext == nullptr || text.empty()) {
     return nullptr;
   }
   return std::make_unique<PangoSelectionLayout>(
-      buildLayout(scale, text, fontSize, font, maxWidth * scale, maxLines, align, ellipsize, markup), scale
+      buildLayout(scale, text, font, maxWidth, maxLines, align, ellipsize, markup), scale.content
   );
 }
 
 void CairoTextRenderer::measureCharSpans(
-    float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<TextCharSpan>& outSpans, const TextFont& font
+    TextRasterScale scale, std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+    std::vector<TextCharSpan>& outSpans
 ) {
   maybeSyncFontConfig();
   outSpans.clear();
@@ -868,8 +843,8 @@ void CairoTextRenderer::measureCharSpans(
   }
   outSpans.reserve(byteOffsets.size() - 1);
   // Same layout as measureCursorStops, so spans and caret stops share one coordinate space.
-  g_autoptr(PangoLayout) layout = buildLayout(contentScale, text, fontSize, font, 0.0F, 0, TextAlign::Start);
-  const float unit = 1.0F / (PANGO_SCALE * contentScale);
+  g_autoptr(PangoLayout) layout = buildLayout(scale, text, font, 0.0F, 0, TextAlign::Start);
+  const float unit = 1.0F / (PANGO_SCALE * scale.content);
   for (std::size_t i = 0; i + 1 < byteOffsets.size(); ++i) {
     PangoRectangle pos{};
     // Width is negative for a right-to-left character.
@@ -1186,8 +1161,8 @@ void CairoTextRenderer::evictIfNeeded() {
 }
 
 CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
-    float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, const Color& color, TextEllipsize ellipsize, bool useMarkup
+    TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+    const Color& color, TextEllipsize ellipsize, bool useMarkup
 ) {
   // Tinted (A8 coverage) entries are color-independent: the shader applies
   // u_tint at draw time, so one cache entry serves every color. RGBA entries
@@ -1195,16 +1170,7 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
   // surface, so rgb must be part of the key. Alpha is normalized to 1.0 in
   // the key AND in the rasterized source so opacity animations on mixed
   // strings still reuse one entry.
-  CacheKey key;
-  key.text.assign(text);
-  key.font = font;
-  key.sizeBits = sizeKey(fontSize);
-  key.maxWidthBits = sizeKey(std::max(0.0F, maxWidth));
-  key.scaleBits = scaleKey(contentScale);
-  key.maxLines = static_cast<std::uint16_t>(std::max(0, maxLines));
-  key.align = align;
-  key.ellipsize = ellipsize;
-  key.useMarkup = useMarkup;
+  CacheKey key{metricsKey(scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup)};
   auto it = m_cache.find(key);
   if (it != m_cache.end()) {
     touch(it);
@@ -1218,8 +1184,7 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
     return &it->second;
   }
 
-  PangoLayout* layout =
-      buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, maxLines, align, ellipsize, useMarkup);
+  PangoLayout* layout = buildLayout(scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
   const bool tinted = !(useMarkup && containsColorAttribute(layout)) && !containsColorGlyph(layout);
   if (tinted) {
     key.colorRgba = 0U;
@@ -1229,23 +1194,13 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
     rasterColor.a = 1.0F;
   }
   CacheEntry entry{};
-  rasterizeLayout(contentScale, layout, rasterColor, tinted, entry);
+  rasterizeLayout(scale.content, layout, rasterColor, tinted, entry);
   g_object_unref(layout);
 
-  MetricsKey mkey;
-  mkey.text = key.text;
-  mkey.font = key.font;
-  mkey.sizeBits = key.sizeBits;
-  mkey.maxWidthBits = key.maxWidthBits;
-  mkey.scaleBits = key.scaleBits;
-  mkey.maxLines = key.maxLines;
-  mkey.align = key.align;
-  mkey.ellipsize = key.ellipsize;
-  mkey.useMarkup = key.useMarkup;
   if (m_metricsCache.size() >= kMaxMetricsEntries) {
     m_metricsCache.clear();
   }
-  m_metricsCache.emplace(std::move(mkey), entry.metrics);
+  m_metricsCache.emplace(static_cast<const MetricsKey&>(key), entry.metrics);
 
   auto [ins, inserted] = m_cache.emplace(std::move(key), std::move(entry));
   m_lru.push_front(&ins->first);
@@ -1259,22 +1214,21 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
 // ── draw ────────────────────────────────────────────────────────────────────
 
 void CairoTextRenderer::draw(
-    float contentScale, float surfaceWidth, float surfaceHeight, float x, float baselineY, std::string_view text,
-    float fontSize, const Color& color, const Mat3& transform, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, TextEllipsize ellipsize, bool useMarkup, Vec2 bufferScale
+    TextRasterScale scale, float surfaceWidth, float surfaceHeight, float x, float baselineY, std::string_view text,
+    const TextFont& font, const Color& color, const Mat3& transform, float maxWidth, int maxLines, TextAlign align,
+    TextEllipsize ellipsize, bool useMarkup, Vec2 bufferScale
 ) {
   maybeSyncFontConfig();
   if (m_pangoContext == nullptr || m_backend == nullptr || text.empty()) {
     return;
   }
 
-  CacheEntry* entry =
-      lookupOrRasterize(contentScale, text, fontSize, font, maxWidth, maxLines, align, color, ellipsize, useMarkup);
+  CacheEntry* entry = lookupOrRasterize(scale, text, font, maxWidth, maxLines, align, color, ellipsize, useMarkup);
   if (entry == nullptr || entry->tiles.empty()) {
     return;
   }
 
-  const float invScale = 1.0F / contentScale;
+  const float invScale = 1.0F / scale.content;
   const float quadW = static_cast<float>(entry->pixelWidth) * invScale;
   const float baselineLocal = entry->baselinePx * invScale;
 
@@ -1283,14 +1237,14 @@ void CairoTextRenderer::draw(
   // is shifted up by `baselineLocal`, placing the baseline at local y=0.
   // Shift left by inkOffsetX so the logical text origin stays at `x`.
   const float inkOffX = entry->inkOffsetX * invScale;
-  const float pixelScaleX = bufferScale.x > 0.0F ? bufferScale.x : contentScale;
-  const float pixelScaleY = bufferScale.y > 0.0F ? bufferScale.y : contentScale;
+  const float pixelScaleX = bufferScale.x > 0.0F ? bufferScale.x : scale.content;
+  const float pixelScaleY = bufferScale.y > 0.0F ? bufferScale.y : scale.content;
   Mat3 textTransform = transform * Mat3::translation(x, baselineY);
   const bool unitAxisAligned = isUnitAxisAligned(textTransform);
   if (unitAxisAligned) {
     // Keep raster texels aligned with buffer pixels after the buffer extent is rounded.
-    textTransform.m[0] *= contentScale / pixelScaleX;
-    textTransform.m[4] *= contentScale / pixelScaleY;
+    textTransform.m[0] *= scale.content / pixelScaleX;
+    textTransform.m[4] *= scale.content / pixelScaleY;
   }
   Mat3 baseWorld = textTransform * Mat3::translation(-inkOffX, -baselineLocal);
   if (unitAxisAligned) {

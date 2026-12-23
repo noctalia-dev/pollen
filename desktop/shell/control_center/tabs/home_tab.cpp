@@ -51,8 +51,7 @@ namespace {
   line(Label** out, float size, FontWeight weight = FontWeight::Normal, ColorRole color = ColorRole::OnSurface) {
     return ui::label(
         {.out = out,
-         .fontSize = size,
-         .fontWeight = weight,
+         .font = {.size = size, .weight = weight},
          .color = colorSpecFromRole(color),
          .maxLines = 1,
          .flexGrow = 1.0F}
@@ -183,7 +182,9 @@ std::unique_ptr<Flex> HomeTab::glance() {
              .color = colorSpecFromRole(ColorRole::Primary)}
         ),
         ui::label(
-            {.out = &value, .fontSize = scaled(Style::fontSizeTitle), .fontWeight = FontWeight::SemiBold, .maxLines = 1}
+            {.out = &value,
+             .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::SemiBold},
+             .maxLines = 1}
         ),
         line(&detail, scaled(Style::fontSizeBody), FontWeight::Normal, ColorRole::OnSurfaceVariant),
         ui::glyph({.out = &arrow, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
@@ -222,8 +223,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
               {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
               ui::label(
                   {.out = &m_view.time,
-                   .fontSize = scaled(Style::fontSizeTitle),
-                   .fontWeight = FontWeight::SemiBold,
+                   .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::SemiBold},
                    .maxLines = 1}
               ),
               line(&m_view.date, scaled(Style::fontSizeBody), FontWeight::Normal, ColorRole::OnSurfaceVariant)
@@ -233,7 +233,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
               line(&m_view.event, scaled(Style::fontSizeBody)),
               ui::label(
                   {.out = &m_view.eventTime,
-                   .fontSize = scaled(Style::fontSizeCaption),
+                   .font = {.size = scaled(Style::fontSizeCaption)},
                    .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
               )
           )
@@ -273,11 +273,11 @@ std::unique_ptr<Flex> HomeTab::systemSummary() {
         ui::label(
             {.out = &caption,
              .text = std::move(name),
-             .fontSize = metricSize,
+             .font = {.size = metricSize},
              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
              .maxLines = 1}
         ),
-        ui::label({.out = &value, .fontSize = metricSize, .fontWeight = FontWeight::SemiBold, .maxLines = 1})
+        ui::label({.out = &value, .font = {.size = metricSize, .weight = FontWeight::SemiBold}, .maxLines = 1})
     );
     systemParts.push_back({caption, ColorRole::OnSurfaceVariant});
     systemParts.push_back({value});
@@ -449,8 +449,7 @@ std::unique_ptr<Flex> HomeTab::levelRow(LevelId id) {
   slot->addChild(
       ui::label(
           {.out = &level.value,
-           .fontSize = scaled(Style::fontSizeBody),
-           .fontWeight = FontWeight::Medium,
+           .font = {.size = scaled(Style::fontSizeBody), .weight = FontWeight::Medium},
            .maxLines = 1}
       )
   );
@@ -526,13 +525,12 @@ std::unique_ptr<Flex> HomeTab::media() {
       {.out = &m_view.track, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs), .flexGrow = 1.0F},
       ui::label(
           {.out = &m_view.title,
-           .fontSize = scaled(Style::fontSizeTitle),
-           .fontWeight = FontWeight::Bold,
+           .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::Bold},
            .maxLines = 1}
       ),
       ui::label(
           {.out = &m_view.artist,
-           .fontSize = scaled(Style::fontSizeBody),
+           .font = {.size = scaled(Style::fontSizeBody)},
            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
            .maxLines = 1}
       )
@@ -649,13 +647,12 @@ std::unique_ptr<Flex> HomeTab::controls() {
            .flexGrow = 1.0F},
           ui::label(
               {.text = sessionDisplayName(),
-               .fontSize = scaled(Style::fontSizeTitle),
-               .fontWeight = FontWeight::Bold,
+               .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::Bold},
                .maxLines = 1}
           ),
           ui::label(
               {.text = hostName(),
-               .fontSize = scaled(Style::fontSizeCaption),
+               .font = {.size = scaled(Style::fontSizeCaption)},
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1}
           )

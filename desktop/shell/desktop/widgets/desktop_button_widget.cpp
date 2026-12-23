@@ -71,7 +71,7 @@ void DesktopButtonWidget::layout(Renderer& renderer) {
   }
 
   UiPhaseScope layoutPhase(UiPhase::Layout);
-  onFontFamilyChanged(m_fontFamily, renderer);
+  applyFont();
 
   const float innerWidth = boxInnerWidth();
   const float innerHeight = boxInnerHeight();
@@ -191,10 +191,8 @@ bool DesktopButtonWidget::applySetting(
   return DesktopWidget::applySetting(key, value, {}, renderer);
 }
 
-void DesktopButtonWidget::onFontFamilyChanged(const std::string& family, Renderer& /*renderer*/) {
-  if (m_button != nullptr && m_button->label() != nullptr) {
-    m_button->label()->setFontFamily(family);
-  }
+std::vector<Label*> DesktopButtonWidget::fontLabels() const {
+  return {m_button != nullptr ? m_button->label() : nullptr};
 }
 
 void DesktopButtonWidget::doLayout(Renderer& renderer) {
@@ -208,7 +206,7 @@ void DesktopButtonWidget::doLayout(Renderer& renderer) {
   const float innerH = boxed ? boxInnerHeight() : 0.0F;
 
   const float scale = contentScale();
-  m_button->setFontSize(Style::fontSizeBody * scale);
+  m_button->setFont(m_font.sized(Style::fontSizeBody * scale));
   m_button->setGlyphSize(Style::baseGlyphSize * scale);
   m_button->setPadding(Style::spaceSm * scale, Style::spaceMd * scale);
   m_button->setStyleRadius(Style::radiusMd, scale);
@@ -221,10 +219,6 @@ void DesktopButtonWidget::doLayout(Renderer& renderer) {
     m_button->setSize(0.0F, 0.0F);
     m_button->setMinWidth(0.0F);
     m_button->setMinHeight(Style::controlHeight * scale);
-  }
-
-  if (!m_fontFamily.empty() && m_button->label() != nullptr) {
-    m_button->label()->setFontFamily(m_fontFamily);
   }
 
   syncButtonContent();

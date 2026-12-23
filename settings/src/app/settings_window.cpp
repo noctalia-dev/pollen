@@ -682,7 +682,7 @@ namespace pollen {
         .out = &m_search,
         .value = m_query,
         .placeholder = i18n::tr("settings.window.search-placeholder"),
-        .fontSize = Style::fontSizeBody,
+        .font = TextFont{.size = Style::fontSizeBody},
         .controlHeight = Style::controlHeight,
         .horizontalPadding = 0,
         .clearButtonEnabled = true,
@@ -909,8 +909,7 @@ namespace pollen {
       auto copy = ui::column({.align = FlexAlign::Stretch, .flexGrow = 1});
       auto message = ui::label({
           .text = StringUtils::inlineCodeMarkup(problem.message),
-          .fontSize = Style::fontSizeCaption,
-          .fontWeight = FontWeight::Medium,
+          .font = {.size = Style::fontSizeCaption, .weight = FontWeight::Medium},
           .color = ink,
           .maxLines = 3,
       });

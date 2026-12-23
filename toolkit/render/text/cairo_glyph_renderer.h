@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/core/renderer.h"
 #include "render/core/texture_handle.h"
 
 #include <cstdint>
@@ -25,14 +26,6 @@ struct Mat3;
 // MUST be used, never substituted.
 class CairoGlyphRenderer {
 public:
-  struct TextMetrics {
-    float width = 0.0F;
-    float left = 0.0F;
-    float right = 0.0F;
-    float top = 0.0F;    // negative — above baseline
-    float bottom = 0.0F; // positive — below baseline
-  };
-
   CairoGlyphRenderer();
   ~CairoGlyphRenderer();
 

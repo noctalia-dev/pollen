@@ -22,7 +22,7 @@ public:
 private:
   struct ShapeKey {
     TextFont font;
-    float size, width, scale;
+    float width, scale;
     int lines;
     TextAlign align;
     TextEllipsize ellipsize;

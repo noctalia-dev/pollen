@@ -86,14 +86,13 @@ std::string ClockWidget::formatTooltipText() const {
 }
 
 void ClockWidget::create() {
+  TextFont font = labelFont().sized(Style::fontSizeBody * fontScale());
+  font.features = "tnum";
   auto area = ui::inputArea({});
   area->addChild(
       ui::label({
           .out = &m_label,
-          .fontSize = Style::fontSizeBody * fontScale(),
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
-          .fontFeatures = "tnum",
+          .font = font,
           .textAlign = TextAlign::Center,
       })
   );
@@ -101,10 +100,7 @@ void ClockWidget::create() {
   area->addChild(
       ui::label({
           .out = &m_secondaryLabel,
-          .fontSize = Style::fontSizeBody * fontScale() * kStackedSecondaryScale,
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
-          .fontFeatures = "tnum",
+          .font = font.sized(font.size * kStackedSecondaryScale),
           .textAlign = TextAlign::Center,
           .visible = false,
       })
@@ -130,13 +126,10 @@ void ClockWidget::doLayout(Renderer& renderer, float containerWidth, float conta
   const float stackedSecondaryScale = noCapsule ? kStackedSecondaryScaleNoCapsule : kStackedSecondaryScale;
   float primaryFontSize = Style::fontSizeBody * fontScale() * (showSecondary ? stackedPrimaryScale : 1.0F);
   float secondaryFontSize = Style::fontSizeBody * fontScale() * stackedSecondaryScale;
-  const FontWeight fontWeight = labelFontWeight();
 
   // Horizontal clocks use single-line metrics unless the configured format
   // explicitly contains line breaks.
   m_label->setFontSize(primaryFontSize);
-  m_label->setFontWeight(fontWeight);
-  m_secondaryLabel->setFontWeight(fontWeight);
   m_secondaryLabel->setFontSize(secondaryFontSize);
   m_label->setMaxLines(m_isVertical ? 0 : 1);
   m_label->setMinWidth(0.0F);
@@ -166,11 +159,9 @@ void ClockWidget::doLayout(Renderer& renderer, float containerWidth, float conta
   }
 
   if (showSecondary) {
-    const auto primaryMetrics =
-        renderer.measureText(m_lastPrimaryText, primaryFontSize, m_label->font(), 0.0F, 1, TextAlign::Start);
-    const auto secondaryMetrics = renderer.measureText(
-        m_lastSecondaryText, secondaryFontSize, m_secondaryLabel->font(), 0.0F, 1, TextAlign::Start
-    );
+    const auto primaryMetrics = renderer.measureText(m_lastPrimaryText, m_label->font(), 0.0F, 1, TextAlign::Start);
+    const auto secondaryMetrics =
+        renderer.measureText(m_lastSecondaryText, m_secondaryLabel->font(), 0.0F, 1, TextAlign::Start);
     const float primaryInkWidth = std::max(0.0F, primaryMetrics.inkRight - primaryMetrics.inkLeft);
     const float secondaryInkWidth = std::max(0.0F, secondaryMetrics.inkRight - secondaryMetrics.inkLeft);
     width = std::max({width, primaryInkWidth, secondaryInkWidth});

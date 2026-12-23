@@ -197,10 +197,12 @@ int main(int argc, char** argv) {
   model.selectMonitorScope("DP-1");
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("On")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("24px")));
-  TEST_CHECK(model.set(setting("bar.font_weight"), 700));
+  TEST_CHECK(model.set(setting("bar.font.weight"), 700));
+  TEST_CHECK(model.set(setting("bar.font.italic"), true));
   save();
   TEST_CHECK(model.inherited(setting("bar.position")) && model.get("bar.position") == Value{"Left"});
-  TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"On"} && model.get("bar.font_weight") == Value{700});
+  TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"On"} && model.get("bar.font.weight") == Value{700});
+  TEST_CHECK(model.get("bar.font.italic") == Value{true});
   TEST_CHECK(store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("margin_ends") == 24);
   model.resetInherited(setting("bar.auto_hide_mode"));
   save();
@@ -217,13 +219,21 @@ int main(int argc, char** argv) {
   TEST_CHECK(std::get<StringList>(model.get("bar.start")).front() == "clock");
   model.selectWidget(clock);
   TEST_CHECK(model.get("widget.common.capsule") == Value{true});
+  // An unset widget italic follows the bar; an explicit false stays an override of it.
+  TEST_CHECK(model.set(setting("bar.font.italic"), true));
+  TEST_CHECK(model.get("widget.common.font.italic") == Value{true});
+  TEST_CHECK(model.set(setting("widget.common.font.italic"), false));
   TEST_CHECK(model.set(setting("widget.clock.timezone"), std::string("Europe/Berlin")));
-  TEST_CHECK(model.set(setting("widget.common.font_weight"), std::string("700")));
+  // The widget default, but not the bar's value, so it has to be stored.
+  TEST_CHECK(model.set(setting("bar.font.weight"), 700));
+  TEST_CHECK(model.set(setting("widget.common.font.weight"), std::string("500")));
   TEST_CHECK(model.set(setting("widget.common.scale"), 125));
   save();
   TEST_CHECK(store.load(model) && model.selectedWidget() == clock);
   TEST_CHECK(model.get("widget.clock.timezone") == Value{"Europe/Berlin"});
-  TEST_CHECK(model.get("widget.common.font_weight") == Value{"700"});
+  TEST_CHECK(model.get("widget.common.font.weight") == Value{"500"});
+  TEST_CHECK(model.get("bar.font.italic") == Value{true} && model.get("widget.common.font.italic") == Value{false});
+  TEST_CHECK(store.read()->overrides.at("widget").at(clock).at("font").at("italic") == false);
   TEST_CHECK(store.read()->overrides.at("widget").at(clock).at("scale") == 1.25);
   model.resetWidget();
   save();

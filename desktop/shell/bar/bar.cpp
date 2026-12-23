@@ -10,7 +10,6 @@
 #include "ipc/ipc_service.h"
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
-#include "render/text/font_family.h"
 #include "shell/bar/bar_reserved_zone.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/section_layout.h"
@@ -1597,10 +1596,6 @@ void Bar::populateWidgets(BarInstance& instance) {
   }
 
   const auto& widgetConfigs = m_config->config().widgets;
-  const auto labelFontWeight = static_cast<FontWeight>(instance.barConfig.fontWeight);
-  const std::string barFontFamily = (instance.barConfig.fontFamily && !instance.barConfig.fontFamily->empty())
-      ? *instance.barConfig.fontFamily
-      : text::resolveFontFamily(m_config->config().shell.fontFamily);
   // Creates one widget for `name`. When `groupSpec` is set the widget is a member of a capsule group and
   // takes the group's capsule style + foreground; otherwise it resolves its own per-widget/bar capsule.
   auto createWidget = [&](const std::string& name, const WidgetBarCapsuleSpec* groupSpec,
@@ -1624,7 +1619,7 @@ void Bar::populateWidgets(BarInstance& instance) {
       return;
     }
     widget->setConfigName(name);
-    widget->applyCommonOptions(options, labelFontWeight, barFontFamily, std::format("widget.{}", name));
+    widget->applyCommonOptions(options, std::format("widget.{}", name));
     widget->setActionContext(
         IpcInvocationContext{
             .widgetName = name,
@@ -1696,9 +1691,10 @@ void Bar::populateWidgets(BarInstance& instance) {
   );
   if (debugWidget != nullptr) {
     debugWidget->setConfigName("debug_indicator");
-    debugWidget->setFontScale(instance.barConfig.fontScale);
-    debugWidget->setLabelFontWeight(labelFontWeight);
-    debugWidget->setLabelFontFamily(barFontFamily);
+    debugWidget->applyCommonOptions(
+        resolveCommonWidgetOptions(instance.barConfig, nullptr, "debug_indicator", instance.barConfig.scale),
+        "widget.debug_indicator"
+    );
     debugWidget->create();
     instance.endWidgets.insert(instance.endWidgets.begin(), std::move(debugWidget));
   }

@@ -136,7 +136,7 @@ void SessionPanel::create() {
             {.align = FlexAlign::Center, .justify = FlexJustify::Center, .height = scaled(kTileHeight)},
             ui::label(
                 {.text = i18n::tr("session.empty"),
-                 .fontSize = scaled(Style::fontSizeBody),
+                 .font = {.size = scaled(Style::fontSizeBody)},
                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
             )
         )
@@ -167,7 +167,7 @@ std::unique_ptr<Button> SessionPanel::createActionButton(std::size_t index) {
   auto button = ui::button(
       {.out = &view.button,
        .text = cfg.label && !cfg.label->empty() ? *cfg.label : i18n::tr(session_action::labelKey(cfg.action)),
-       .fontSize = scaled(Style::fontSizeBody),
+       .font = TextFont{.size = scaled(Style::fontSizeBody), .weight = FontWeight::SemiBold},
        .controlHeight = scaled(kTileHeight),
        .customPalette = colors,
        .surfaceOpacity = panelCardOpacity(),
@@ -182,7 +182,6 @@ std::unique_ptr<Button> SessionPanel::createActionButton(std::size_t index) {
   button->setDirection(FlexDirection::Vertical);
   button->setAlign(FlexAlign::Center);
   button->setJustify(FlexJustify::Center);
-  button->label()->setFontWeight(FontWeight::SemiBold);
 
   // The timer replaces only the icon so the action and shortcut stay visible.
   auto icon = ui::row(
@@ -222,8 +221,7 @@ std::unique_ptr<Button> SessionPanel::createActionButton(std::size_t index) {
             ui::label(
                 {.out = &view.shortcutText,
                  .text = keyChordDisplayLabel(*cfg.shortcut),
-                 .fontSize = scaled(Style::fontSizeMini),
-                 .fontWeight = FontWeight::SemiBold,
+                 .font = {.size = scaled(Style::fontSizeMini), .weight = FontWeight::SemiBold},
                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                  .maxLines = 1,
                  .ellipsize = TextEllipsize::Middle}
@@ -398,8 +396,7 @@ void SessionPanel::doLayout(Renderer& renderer, float width, float height) {
   m_scroll->layout(renderer);
   const float inset = scaled(Style::spaceSm);
   const auto truncated = [&renderer](const Label& label) {
-    return label.maxWidth() > 0.0F
-        && renderer.measureText(label.text(), label.fontSize(), label.font()).width > label.maxWidth();
+    return label.maxWidth() > 0.0F && renderer.measureText(label.text(), label.font()).width > label.maxWidth();
   };
   for (const auto& view : m_actions) {
     const auto& label = *view.button->label();

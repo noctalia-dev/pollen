@@ -337,7 +337,7 @@ namespace pollen::desktop::config {
         }
         break;
       case WidgetSettingType::Enum: {
-        // Most selects store a string, but integer-valued ones (e.g. font_weight)
+        // Most selects store a string, but integer-valued ones
         // store an int — accept either and compare by string form.
         std::optional<std::string> value;
         if (auto v = node.value<std::string>()) {
@@ -374,19 +374,26 @@ namespace pollen::desktop::config {
         bool flagUnknown, schema::Diagnostics& diag, const std::unordered_set<std::string>& ignoreKeys = {},
         std::string_view componentOwner = {}
     ) {
-      for (const auto& [key, node] : settings) {
-        const std::string keyStr(key.str());
-        if (ignoreKeys.contains(keyStr)) {
-          continue;
+      const auto validate = [&](const std::string& key, const toml::node& node) {
+        if (ignoreKeys.contains(key)) {
+          return;
         }
-        const auto field = std::ranges::find(fields, keyStr, &schema::WidgetSettingField::key);
+        const auto field = std::ranges::find(fields, key, &schema::WidgetSettingField::key);
         if (field == fields.end()) {
           if (flagUnknown) {
-            diag.warn(std::format("{}.{}", base, keyStr), "unknown setting");
+            diag.warn(std::format("{}.{}", base, key), "unknown setting");
           }
-          continue;
+          return;
         }
-        validateWidgetValue(node, *field, std::format("{}.{}", base, keyStr), diag, componentOwner);
+        validateWidgetValue(node, *field, std::format("{}.{}", base, key), diag, componentOwner);
+      };
+      // A schema that declares its own `font` (a plugin's string map) takes the table whole.
+      if (std::ranges::contains(fields, "font", &schema::WidgetSettingField::key)) {
+        for (const auto& [key, node] : settings) {
+          validate(std::string(key.str()), node);
+        }
+      } else {
+        forEachWidgetSetting(settings, validate);
       }
     }
 

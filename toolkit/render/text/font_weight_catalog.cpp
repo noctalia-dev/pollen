@@ -1,6 +1,7 @@
 #include "render/text/font_weight_catalog.h"
 
 #include "core/log.h"
+#include "render/text/font_family.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -23,20 +24,7 @@ namespace text {
         FontWeight::Bold, FontWeight::UltraBold,  FontWeight::Heavy,  FontWeight::UltraHeavy,
     };
 
-    struct CatalogEntry {
-      std::vector<FontWeight> weights;
-      bool variable = false;
-    };
-
-    std::unordered_map<std::string, CatalogEntry> g_cache;
-
-    std::string normalizeFamilyKey(std::string_view fontFamily) {
-      std::string key = StringUtils::trim(fontFamily);
-      if (key.empty()) {
-        key = "sans-serif";
-      }
-      return StringUtils::toLower(std::move(key));
-    }
+    std::unordered_map<std::string, std::vector<FontWeight>> g_cache;
 
     std::vector<FontWeight> allPresetLabelFontWeights() {
       return {std::begin(kPresetLabelFontWeights), std::end(kPresetLabelFontWeights)};
@@ -118,34 +106,25 @@ namespace text {
       return fonts;
     }
 
-    CatalogEntry discoverCatalogEntry(std::string_view fontFamily) {
-      CatalogEntry entry{};
-      entry.weights = allPresetLabelFontWeights();
-
+    std::vector<FontWeight> discoverWeights(const std::string& family) {
       if (!ensureFontConfigReady()) {
-        entry.variable = true;
-        return entry;
+        return allPresetLabelFontWeights();
       }
-
-      const std::string family = StringUtils::trim(fontFamily);
-      const std::string queryFamily = family.empty() ? "sans-serif" : family;
 
       FcObjectSet* objectSet = FcObjectSetBuild(FC_WEIGHT, FC_VARIABLE, nullptr);
       if (objectSet == nullptr) {
-        entry.variable = true;
-        return entry;
+        return allPresetLabelFontWeights();
       }
 
-      FcFontSet* fonts = listFontsForFamilyName(queryFamily, objectSet);
+      FcFontSet* fonts = listFontsForFamilyName(family, objectSet);
       FcObjectSetDestroy(objectSet);
 
       if (fonts == nullptr || fonts->nfont == 0) {
         if (fonts != nullptr) {
           FcFontSetDestroy(fonts);
         }
-        kLog.debug("no fontconfig faces for family '{}'; exposing regular weight only", queryFamily);
-        entry.weights = {FontWeight::Normal};
-        return entry;
+        kLog.debug("no fontconfig faces for family '{}'; exposing regular weight only", family);
+        return {FontWeight::Normal};
       }
 
       std::unordered_set<int> openTypeWeights;
@@ -159,8 +138,8 @@ namespace text {
 
         FcBool isVariable = FcFalse;
         if (FcPatternGetBool(font, FC_VARIABLE, 0, &isVariable) == FcResultMatch && isVariable) {
-          entry.variable = true;
-          break;
+          FcFontSetDestroy(fonts);
+          return allPresetLabelFontWeights();
         }
 
         int fcWeight = FC_WEIGHT_REGULAR;
@@ -169,11 +148,6 @@ namespace text {
         }
       }
       FcFontSetDestroy(fonts);
-
-      if (entry.variable) {
-        entry.weights = allPresetLabelFontWeights();
-        return entry;
-      }
 
       std::unordered_set<int> seenPresetWeights;
       std::vector<FontWeight> matched;
@@ -194,32 +168,20 @@ namespace text {
         matched.push_back(FontWeight::Normal);
       }
 
-      entry.weights = std::move(matched);
-      return entry;
-    }
-
-    const CatalogEntry& catalogEntryForFamily(std::string_view fontFamily) {
-      const std::string cacheKey = normalizeFamilyKey(fontFamily);
-      const auto cached = g_cache.find(cacheKey);
-      if (cached != g_cache.end()) {
-        return cached->second;
-      }
-
-      CatalogEntry discovered = discoverCatalogEntry(fontFamily);
-      const auto [it, _] = g_cache.emplace(cacheKey, std::move(discovered));
-      return it->second;
+      return matched;
     }
 
   } // namespace
 
   void invalidateFontWeightCatalogCache() { g_cache.clear(); }
 
-  bool fontFamilySupportsVariableWeight(std::string_view fontFamily) {
-    return catalogEntryForFamily(fontFamily).variable;
-  }
-
   std::vector<FontWeight> availableLabelFontWeights(std::string_view fontFamily) {
-    return catalogEntryForFamily(fontFamily).weights;
+    const std::string family = resolveFontFamily(fontFamily);
+    const auto [it, inserted] = g_cache.try_emplace(StringUtils::toLower(family));
+    if (inserted) {
+      it->second = discoverWeights(family);
+    }
+    return it->second;
   }
 
 } // namespace text

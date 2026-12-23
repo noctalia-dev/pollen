@@ -653,8 +653,11 @@
         "display-graph": "Graph",
         "fade-when-idle": "Fade When Idle",
         "fill-color": "Fill Color",
-        "font-family": "Font",
-        "font-family-default": "System default",
+        "font": {
+          "family": "Font",
+          "family-default": "System default",
+          "italic": "Italic"
+        },
         "forecast-days": "Forecast Days",
         "format": "Format",
         "gauge-layout": "Gauge Layout",
@@ -1331,21 +1334,6 @@
         "left": "Left",
         "right": "Right",
         "top": "Top"
-      },
-      "font-weight": {
-        "bold": "Bold",
-        "book": "Book",
-        "default": "Default (bar)",
-        "heavy": "Heavy",
-        "light": "Light",
-        "medium": "Medium",
-        "regular": "Regular",
-        "semi-bold": "Semi Bold",
-        "semi-light": "Semi Light",
-        "thin": "Thin",
-        "ultra-bold": "Ultra Bold",
-        "ultra-heavy": "Ultra Heavy",
-        "ultra-light": "Ultra Light"
       },
       "hot-corners": {
         "command": "Run Command",

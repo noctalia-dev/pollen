@@ -248,16 +248,23 @@ struct ShellConfig {
     bool operator==(const PrivacyConfig&) const = default;
   };
 
+  struct FontConfig {
+    FontConfig() = default; // as an aggregate, GCC 16 reports `family` as maybe-uninitialized in release builds
+    std::string family;     // empty = fontconfig sans-serif
+    std::int32_t size = 14; // logical px of body text; Style::fontSizeBody is the 1.0 text scale
+
+    bool operator==(const FontConfig&) const = default;
+  };
+
   float cornerRadiusScale = 1.0F;
   bool buttonBorders = true;
   bool inputBorders = true;
   bool popupBorders = true;
   bool popupShadows = true;
   bool cardBorders = true;
-  std::string fontFamily;     // empty = fontconfig sans-serif
-  std::int32_t fontSize = 14; // logical px of body text; Style::fontSizeBody is the 1.0 text scale
-  std::string iconTheme;      // empty = hicolor, then Adwaita
-  std::string lang;           // empty = auto-detect from $LC_ALL/$LC_MESSAGES/$LANG
+  FontConfig font;
+  std::string iconTheme; // empty = hicolor, then Adwaita
+  std::string lang;      // empty = auto-detect from $LC_ALL/$LC_MESSAGES/$LANG
   std::string timeFormat = "%H:%M";
   std::string dateFormat = "%A, %x";
   bool offlineMode = false;

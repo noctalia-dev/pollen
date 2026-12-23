@@ -136,7 +136,7 @@ namespace {
         ui::label({
             .out = valueOut,
             .text = std::move(text),
-            .fontSize = Style::fontSizeCaption * scale,
+            .font = {.size = Style::fontSizeCaption * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -161,8 +161,9 @@ public:
     header->addChild(
         ui::label({
             .text = m_device.alias,
-            .fontSize = Style::fontSizeBody * scale,
-            .fontWeight = m_device.connected ? FontWeight::SemiBold : FontWeight::Normal,
+            .font =
+                {.size = Style::fontSizeBody * scale,
+                 .weight = m_device.connected ? FontWeight::SemiBold : FontWeight::Normal},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .maxLines = 1,
             .flexGrow = 1.0F,
@@ -263,7 +264,7 @@ public:
         i18n::tr("control-center.bluetooth.address"),
         ui::label(
             {.text = m_device.address,
-             .fontSize = Style::fontSizeCaption * scale,
+             .font = {.size = Style::fontSizeCaption * scale},
              .color = colorSpecFromRole(ColorRole::OnSurface)}
         ),
         scale
@@ -335,8 +336,7 @@ std::unique_ptr<Flex> BluetoothTab::create() {
   pairingPrompt->addChild(
       ui::label({
           .out = &m_pairingTitle,
-          .fontSize = Style::fontSizeBody * scale,
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::OnSurface),
       })
   );
@@ -344,7 +344,7 @@ std::unique_ptr<Flex> BluetoothTab::create() {
   pairingPrompt->addChild(
       ui::label({
           .out = &m_pairingDetail,
-          .fontSize = Style::fontSizeCaption * scale,
+          .font = {.size = Style::fontSizeCaption * scale},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
       })
   );
@@ -352,8 +352,7 @@ std::unique_ptr<Flex> BluetoothTab::create() {
   pairingPrompt->addChild(
       ui::label({
           .out = &m_pairingCode,
-          .fontSize = Style::fontSizeTitle * scale,
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::Primary),
       })
   );
@@ -363,7 +362,7 @@ std::unique_ptr<Flex> BluetoothTab::create() {
       ui::input({
           .out = &m_pairingInput,
           .placeholder = i18n::tr("control-center.bluetooth.enter-code"),
-          .fontSize = Style::fontSizeBody * scale,
+          .font = TextFont{.size = Style::fontSizeBody * scale},
           .controlHeight = Style::controlHeightSm * scale,
           .surfaceOpacity = panelCardOpacity(),
           .surfaceRole = ColorRole::SurfaceContainerHigh,
@@ -824,7 +823,7 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
     m_list->addChild(
         ui::label({
             .text = i18n::tr("control-center.bluetooth.unavailable"),
-            .fontSize = Style::fontSizeCaption * scale,
+            .font = {.size = Style::fontSizeCaption * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -839,7 +838,7 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
         ui::label({
             .text = s.rfkillSoftBlocked ? i18n::tr("control-center.bluetooth.rfkill-blocked")
                                         : i18n::tr("control-center.bluetooth.off"),
-            .fontSize = Style::fontSizeBody * scale,
+            .font = {.size = Style::fontSizeBody * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -851,7 +850,7 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
     m_list->addChild(
         ui::label({
             .text = i18n::tr("control-center.bluetooth.visible"),
-            .fontSize = Style::fontSizeCaption * scale,
+            .font = {.size = Style::fontSizeCaption * scale},
             .color = colorSpecFromRole(ColorRole::Primary),
         })
     );
@@ -861,7 +860,7 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
     m_list->addChild(
         ui::label({
             .text = i18n::tr("control-center.bluetooth.no-devices"),
-            .fontSize = Style::fontSizeBody * scale,
+            .font = {.size = Style::fontSizeBody * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );

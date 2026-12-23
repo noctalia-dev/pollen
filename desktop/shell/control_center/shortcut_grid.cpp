@@ -94,7 +94,7 @@ namespace control_center {
     return ui::row(
         {.align = FlexAlign::Center, .justify = FlexJustify::Center, .gap = Style::spaceSm * scale},
         iconButton(scale, "chevron-left", [changePage, pages] { changePage(pages - 1); }),
-        ui::label({.out = &m_pageLabel, .fontSize = Style::fontSizeCaption * scale}),
+        ui::label({.out = &m_pageLabel, .font = {.size = Style::fontSizeCaption * scale}}),
         iconButton(scale, "chevron-right", [changePage] { changePage(1); })
     );
   }

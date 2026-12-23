@@ -772,8 +772,7 @@ void OsdOverlay::buildScene(Instance& inst, std::uint32_t width, std::uint32_t h
   auto value = ui::label({
       .out = &inst.value,
       .text = "100%",
-      .fontSize = valueFontSize(s),
-      .fontWeight = FontWeight::Bold,
+      .font = {.size = valueFontSize(s), .weight = FontWeight::Bold},
       .color = colorSpecFromRole(ColorRole::OnSurface),
       .maxWidth = vertical ? cw - pad * 2.0F : 0.0F,
       .maxLines = 1,

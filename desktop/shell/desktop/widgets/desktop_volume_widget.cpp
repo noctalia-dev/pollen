@@ -64,8 +64,7 @@ void DesktopVolumeWidget::create() {
   area->addChild(
       ui::label({
           .out = &m_percentLabel,
-          .fontSize = percentFontSize(contentScale()),
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = percentFontSize(contentScale()), .weight = FontWeight::Bold},
           .color = m_fillColor,
           .textAlign = TextAlign::Start,
       })
@@ -73,7 +72,7 @@ void DesktopVolumeWidget::create() {
   area->addChild(
       ui::label({
           .out = &m_statusLabel,
-          .fontSize = statusFontSize(contentScale()),
+          .font = {.size = statusFontSize(contentScale())},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           .textAlign = TextAlign::Start,
       })
@@ -81,7 +80,7 @@ void DesktopVolumeWidget::create() {
   area->addChild(
       ui::label({
           .out = &m_deviceLabel,
-          .fontSize = deviceFontSize(contentScale()),
+          .font = {.size = deviceFontSize(contentScale())},
           .color = colorSpecFromRole(ColorRole::OnSurface),
           .maxLines = 2,
           .textAlign = TextAlign::Start,
@@ -146,7 +145,7 @@ void DesktopVolumeWidget::layout(Renderer& renderer) {
     ~InLayoutReset() { flag = false; }
   } inLayoutReset{m_inLayout};
 
-  onFontFamilyChanged(m_fontFamily, renderer);
+  applyFont();
   m_contentScale = m_baseScale;
   doLayout(renderer);
   applyBackground();
@@ -215,18 +214,6 @@ bool DesktopVolumeWidget::applySetting(
     return false;
   }
   return DesktopWidget::applySetting(key, value, {}, renderer);
-}
-
-void DesktopVolumeWidget::onFontFamilyChanged(const std::string& family, Renderer& /*renderer*/) {
-  if (m_percentLabel != nullptr) {
-    m_percentLabel->setFontFamily(family);
-  }
-  if (m_statusLabel != nullptr) {
-    m_statusLabel->setFontFamily(family);
-  }
-  if (m_deviceLabel != nullptr) {
-    m_deviceLabel->setFontFamily(family);
-  }
 }
 
 void DesktopVolumeWidget::doUpdate(Renderer& renderer) { syncState(renderer, false); }

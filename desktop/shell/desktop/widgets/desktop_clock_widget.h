@@ -41,7 +41,7 @@ private:
   std::string formatText() const;
   void doLayout(Renderer& renderer) override;
   void doUpdate(Renderer& renderer) override;
-  void onFontFamilyChanged(const std::string& family, Renderer& renderer) override;
+  std::vector<Label*> fontLabels() const override { return {m_label}; }
   bool contentAlignsToStart() const noexcept override { return !m_centerText; }
   void applyShadow();
   void syncStyleVisibility();
@@ -87,6 +87,5 @@ private:
   float m_stableWidth = 0.0F;
   std::string m_stableSample;
   char m_widestDigit = '0';
-  float m_metricsFontSize = -1.0F;
-  std::string m_metricsFontFamily;
+  std::optional<TextFont> m_metricsFont;
 };

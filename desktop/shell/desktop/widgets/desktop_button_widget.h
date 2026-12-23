@@ -31,7 +31,7 @@ public:
 
 private:
   void doLayout(Renderer& renderer) override;
-  void onFontFamilyChanged(const std::string& family, Renderer& renderer) override;
+  std::vector<Label*> fontLabels() const override;
   void syncButtonContent();
   void syncButtonStyle();
   void executeCommand() const;

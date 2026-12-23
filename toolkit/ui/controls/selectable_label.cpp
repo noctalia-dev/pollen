@@ -135,12 +135,12 @@ void SelectableLabel::doArrange(Renderer& renderer, const LayoutRect& rect) {
   setSize(rect.width, rect.height);
   m_label->arrange(renderer, {.width = rect.width, .height = rect.height});
   const ShapeKey key{
-      m_label->font(),         m_label->fontSize(),  m_label->textWrapWidth(), renderer.renderScale(),
-      m_label->textMaxLines(), m_label->textAlign(), m_label->ellipsize(),     renderer.textMetricsGeneration(),
+      m_label->font(),      m_label->textWrapWidth(), renderer.renderScale(),           m_label->textMaxLines(),
+      m_label->textAlign(), m_label->ellipsize(),     renderer.textMetricsGeneration(),
   };
   if (m_key != key) {
     auto layout = renderer.makeTextSelectionLayout(
-        m_label->text(), key.size, key.font, key.width, key.lines, key.align, key.ellipsize, m_label->useMarkup()
+        m_label->text(), key.font, key.width, key.lines, key.align, key.ellipsize, m_label->useMarkup()
     );
     if (!layout || !m_layout || layout->text() != m_layout->text()) {
       m_anchor = m_caret = 0;

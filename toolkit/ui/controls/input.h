@@ -37,6 +37,7 @@ public:
 
   void setValue(std::string_view value);
   void setPlaceholder(std::string_view placeholder);
+  void setFont(TextFont font);
   void setFontSize(float size);
   void setControlHeight(float height);
   void setHorizontalPadding(float padding);
@@ -57,7 +58,6 @@ public:
   void setFrameVisible(bool visible);
   /// When the frame is hidden, treat the field as sitting on a solid Primary fill (e.g. segmented control center).
   void setEmbeddedOnSolidPrimary(bool embedded);
-  void setFontWeight(FontWeight fontWeight);
   void setMinLayoutWidth(float width);
   void setTextAlign(TextAlign align);
   void setOnChange(std::function<void(const std::string&)> callback);
@@ -278,7 +278,6 @@ private:
   std::function<void()> m_onFocusGain;
   bool m_submitOnFocusLoss = false;
   bool m_submitOnEnter = false;
-  float m_fontSize = Style::fontSizeBody;
   float m_controlHeight = Style::controlHeight;
   float m_horizontalPadding = Style::spaceMd;
   float m_clearButtonWidth = 0.0F;

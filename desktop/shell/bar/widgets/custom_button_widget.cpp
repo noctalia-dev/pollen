@@ -46,9 +46,7 @@ void CustomButtonWidget::create() {
       ui::label({
           .out = &m_label,
           .text = m_labelText,
-          .fontSize = Style::fontSizeBody * fontScale(),
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
           .color = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)),
           .maxLines = 1,
           .visible = !m_labelText.empty(),
@@ -87,8 +85,7 @@ void CustomButtonWidget::doLayout(Renderer& renderer, float containerWidth, floa
   }
 
   if (showLabel) {
-    m_label->setFontSize((isVertical ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
-    m_label->setFontWeight(labelFontWeight());
+    m_label->setFontSize(labelFontSize(isVertical));
     m_label->setTextAlign(isVertical ? TextAlign::Center : TextAlign::Start);
     m_label->setMaxWidth(isVertical ? containerWidth : 0.0F);
     m_label->setColor(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)));

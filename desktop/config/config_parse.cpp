@@ -168,11 +168,11 @@ namespace pollen::desktop::config {
         widget.enabled = *enabled;
       }
       if (const auto* settingsTable = widgetTable["settings"].as_table()) {
-        for (const auto& [key, value] : *settingsTable) {
-          if (auto parsed = pollen::desktop::config::readWidgetSettingValue(value); parsed.has_value()) {
-            widget.settings.emplace(std::string(key.str()), std::move(*parsed));
+        forEachWidgetSetting(*settingsTable, [&widget](std::string key, const toml::node& value) {
+          if (auto parsed = readWidgetSettingValue(value); parsed.has_value()) {
+            widget.settings.emplace(std::move(key), std::move(*parsed));
           }
-        }
+        });
       }
       validateDesktopWidgetColorSettings(widget, colorSection);
       return widget;

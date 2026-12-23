@@ -347,7 +347,7 @@ namespace {
     }
     return ui::button({
         .text = std::string(label),
-        .fontSize = Style::fontSizeCaption * scale,
+        .font = TextFont{.size = Style::fontSizeCaption * scale},
         .variant = ButtonVariant::Default,
     });
   }
@@ -496,8 +496,7 @@ namespace {
         },
         ui::label({
             .text = StringUtils::trimLeadingBlankLines(summary),
-            .fontSize = summaryFontSize(scale),
-            .fontWeight = FontWeight::Bold,
+            .font = {.size = summaryFontSize(scale), .weight = FontWeight::Bold},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .maxWidth = topTextMaxWidth,
             .maxLines = std::max(1, summaryLines),
@@ -508,7 +507,7 @@ namespace {
       textColumn->addChild(
           ui::label({
               .text = StringUtils::trimLeadingBlankLines(body),
-              .fontSize = bodyFontSize(scale),
+              .font = {.size = bodyFontSize(scale)},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
               .maxWidth = textMaxWidth,
               .maxLines = std::max(1, bodyLines),
@@ -541,7 +540,7 @@ namespace {
               },
               ui::label({
                   .text = std::string(appName),
-                  .fontSize = metaFontSize(scale),
+                  .font = {.size = metaFontSize(scale)},
                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                   .maxWidth = textMaxWidth,
                   .maxLines = 1,
@@ -2809,8 +2808,7 @@ InputArea* NotificationToast::buildCard(
       },
       ui::label({
           .text = displaySummary,
-          .fontSize = summaryFontSize(scale),
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = summaryFontSize(scale), .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::OnSurface),
           .maxWidth = topTextMaxWidth,
           .maxLines = kMaxSummaryLines,
@@ -2886,7 +2884,7 @@ InputArea* NotificationToast::buildCard(
       inlineReplyInput = ui::input({
           .out = &inlineReplyInputPtr,
           .placeholder = inlineReplyPlaceholder(entry.actions),
-          .fontSize = Style::fontSizeCaption * scale,
+          .font = TextFont{.size = Style::fontSizeCaption * scale},
           .controlHeight = kInlineReplyInputHeight * scale,
           .horizontalPadding = Style::spaceSm * scale,
           .frameVisible = true,
@@ -2959,7 +2957,7 @@ InputArea* NotificationToast::buildCard(
 
   auto body = ui::label({
       .text = displayBody,
-      .fontSize = bodyFontSize(scale),
+      .font = {.size = bodyFontSize(scale)},
       .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
       .maxWidth = textMaxWidth,
       .maxLines = std::max(1, entry.toastBodyLines),
@@ -2998,7 +2996,7 @@ InputArea* NotificationToast::buildCard(
         },
         ui::label({
             .text = entry.appName,
-            .fontSize = metaFontSize(scale),
+            .font = {.size = metaFontSize(scale)},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
             .maxWidth = textMaxWidth,
             .maxLines = 1,

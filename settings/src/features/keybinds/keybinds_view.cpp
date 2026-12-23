@@ -371,8 +371,7 @@ namespace pollen {
     expand->inputArea()->setTabFocusKey("keybind-advanced");
     expand->setContentAlign(ButtonContentAlign::Start);
     expand->setPadding(Style::spaceXs, 0);
-    expand->setFontSize(Style::fontSizeBody);
-    expand->label()->setFontWeight(FontWeight::SemiBold);
+    expand->setFont({.size = Style::fontSizeBody, .weight = FontWeight::SemiBold});
     section->addChild(std::move(expand));
     if (m_host.pickerFocus() == "keybind-advanced") {
       body.requestScrollIntoView(section.get());

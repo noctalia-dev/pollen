@@ -12,7 +12,7 @@
 
 namespace {
 
-  bool sameMetrics(const CairoTextRenderer::TextMetrics& lhs, const CairoTextRenderer::TextMetrics& rhs) {
+  bool sameMetrics(const TextMetrics& lhs, const TextMetrics& rhs) {
     constexpr float epsilon = 0.0001F;
     return std::abs(lhs.width - rhs.width) < epsilon
         && std::abs(lhs.top - rhs.top) < epsilon
@@ -25,24 +25,23 @@ namespace {
   void wrappingBoundaryCase(CairoTextRenderer& renderer) {
     constexpr std::string_view text =
         "Error: Error while parsing table header: expected a comment or whitespace, saw 't'";
-    constexpr float fontSize = 14.0F;
-    const float naturalWidth = renderer.measure(1.0F, text, fontSize).width;
+    const TextFont font;
+    const float naturalWidth = renderer.measure({}, text, font).width;
     constexpr std::array deltas{0.0005F, 0.001F, 0.002F, 0.003F, 0.004F, 0.006F};
 
     bool boundaryFound = false;
     for (const float delta : deltas) {
       renderer.notifyFontConfigChanged();
-      const auto above = renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth + delta, 3);
+      const auto above = renderer.measure({}, text, font, naturalWidth + delta, 3);
       renderer.notifyFontConfigChanged();
-      const auto expectedBelow = renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth - delta, 3);
+      const auto expectedBelow = renderer.measure({}, text, font, naturalWidth - delta, 3);
       if (above.lineCount == expectedBelow.lineCount) {
         continue;
       }
 
       renderer.notifyFontConfigChanged();
-      [[maybe_unused]] const auto cachedAbove =
-          renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth + delta, 3);
-      const auto cachedBelow = renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth - delta, 3);
+      [[maybe_unused]] const auto cachedAbove = renderer.measure({}, text, font, naturalWidth + delta, 3);
+      const auto cachedBelow = renderer.measure({}, text, font, naturalWidth - delta, 3);
       // The cached measurement below the boundary must not reuse metrics from above it.
       TEST_CHECK(cachedBelow.lineCount == expectedBelow.lineCount);
       boundaryFound = true;
@@ -57,15 +56,31 @@ namespace {
   // an intervening call at the other scale must not corrupt the cached result.
   void scaleKeyedCacheCase(CairoTextRenderer& renderer) {
     constexpr std::string_view text = "The quick brown fox";
-    constexpr float fontSize = 16.0F;
+    const TextFont font{.size = 16.0F};
 
-    const auto oneA = renderer.measure(1.0F, text, fontSize);
-    const auto hiA = renderer.measure(1.25F, text, fontSize);
-    const auto oneB = renderer.measure(1.0F, text, fontSize); // cache hit at 1.0x
-    const auto hiB = renderer.measure(1.25F, text, fontSize); // cache hit at 1.25x
+    const auto oneA = renderer.measure({}, text, font);
+    const auto hiA = renderer.measure({1.25F}, text, font);
+    const auto oneB = renderer.measure({}, text, font);     // cache hit at 1.0x
+    const auto hiB = renderer.measure({1.25F}, text, font); // cache hit at 1.25x
 
     TEST_CHECK(sameMetrics(oneA, oneB));
     TEST_CHECK(sameMetrics(hiA, hiB));
+  }
+
+  // A slanted face must reach shaping and must not share cache entries with the upright one.
+  void italicCase(CairoTextRenderer& renderer) {
+    const TextFont font{.size = 40.0F};
+    const float upright = renderer.measure({}, "lll", font).inkLeft;
+    TEST_CHECK(renderer.measure({}, "lll", {.size = 40.0F, .italic = true}).inkLeft < upright);
+    TEST_CHECK(renderer.measure({}, "lll", font).inkLeft == upright);
+  }
+
+  // The surface's text scale multiplies the font size.
+  void textScaleCase(CairoTextRenderer& renderer) {
+    constexpr std::string_view text = "The quick brown fox";
+    TEST_CHECK(sameMetrics(
+        renderer.measure({.text = 2.0F}, text, {.size = 10.0F}), renderer.measure({}, text, {.size = 20.0F})
+    ));
   }
 
   void cursorStopsCase(CairoTextRenderer& renderer) {
@@ -74,8 +89,8 @@ namespace {
     const auto check = [&](std::string_view text, const std::vector<std::size_t>& offsets, const TextFont& font = {}) {
       std::vector<float> stops;
       std::vector<TextCursorStop> reference;
-      renderer.measureCursorStops(1.25F, text, 14.0F, offsets, stops, font);
-      renderer.measureCursorStopsWrapped(1.25F, text, 14.0F, offsets, 0.0F, reference, font);
+      renderer.measureCursorStops({1.25F}, text, font, offsets, stops);
+      renderer.measureCursorStopsWrapped({1.25F}, text, font, offsets, 0.0F, reference);
       TEST_CHECK(stops.size() == offsets.size());
       for (std::size_t i = 0; i < stops.size(); ++i) {
         TEST_NEAR(stops[i], reference[i].x, 0.01F);
@@ -96,32 +111,30 @@ namespace {
     std::vector<std::size_t> offsets(pasted.size() + 1);
     std::ranges::iota(offsets, 0U);
     std::vector<float> stops;
-    renderer.measureCursorStops(1.0F, pasted, 14.0F, offsets, stops);
+    renderer.measureCursorStops({}, pasted, {}, offsets, stops);
     TEST_CHECK(stops.size() == offsets.size());
-    TEST_CHECK(std::abs(stops.back() - renderer.measure(1.0F, pasted, 14.0F).width) < 0.1F);
+    TEST_CHECK(std::abs(stops.back() - renderer.measure({}, pasted).width) < 0.1F);
   }
 
   void middleEllipsisSpacingCase(CairoTextRenderer& renderer, const TextFont& font) {
     for (const float scale : {1.0F, 1.25F, 1.5F, 2.0F}) {
-      const auto retained = renderer.measure(scale, "MMM…MMM", 14.0F, font);
-      const auto glyph = renderer.measure(scale, "M", 14.0F, font);
+      const auto retained = renderer.measure({scale}, "MMM…MMM", font);
+      const auto glyph = renderer.measure({scale}, "M", font);
       const float budget = retained.width + glyph.width * 0.5F;
       const auto text = std::string(40, 'M');
-      const auto compact =
-          renderer.measure(scale, text, 14.0F, font, budget, 1, TextAlign::Start, TextEllipsize::Middle);
+      const auto compact = renderer.measure({scale}, text, font, budget, 1, TextAlign::Start, TextEllipsize::Middle);
       TEST_NEAR(compact.width, retained.width, 0.01F);
       TEST_CHECK(compact.lineCount == 1);
       TEST_CHECK(sameMetrics(
-          compact, renderer.measure(scale, text, 14.0F, font, budget, 1, TextAlign::Start, TextEllipsize::Middle)
+          compact, renderer.measure({scale}, text, font, budget, 1, TextAlign::Start, TextEllipsize::Middle)
       ));
       for (const auto mode : {TextEllipsize::Start, TextEllipsize::End}) {
-        const auto normal = renderer.measure(scale, text, 14.0F, font, budget, 1, TextAlign::Start, mode);
+        const auto normal = renderer.measure({scale}, text, font, budget, 1, TextAlign::Start, mode);
         TEST_CHECK(std::abs(normal.width - budget) < 0.01F);
       }
-      const auto spaces = renderer.measure(scale, "MMM MMM", 14.0F, font);
-      const auto unchanged = renderer.measure(
-          scale, "MMM MMM", 14.0F, font, spaces.width + 20.0F, 1, TextAlign::Start, TextEllipsize::Middle
-      );
+      const auto spaces = renderer.measure({scale}, "MMM MMM", font);
+      const auto unchanged =
+          renderer.measure({scale}, "MMM MMM", font, spaces.width + 20.0F, 1, TextAlign::Start, TextEllipsize::Middle);
       TEST_CHECK(sameMetrics(spaces, unchanged));
     }
   }
@@ -161,13 +174,14 @@ namespace {
   void inlineCodePaddingCase(CairoTextRenderer& renderer) {
     constexpr float fontSize = 20.0F;
     const float code =
-        renderer.measure(1.0F, "<tt>x</tt>", fontSize, {}, 0.0F, 0, TextAlign::Start, TextEllipsize::End, true).width;
-    const float mono = renderer.measure(1.0F, "x", fontSize, {FontWeight::Normal, "monospace"}).width;
+        renderer.measure({}, "<tt>x</tt>", {.size = fontSize}, 0.0F, 0, TextAlign::Start, TextEllipsize::End, true)
+            .width;
+    const float mono = renderer.measure({}, "x", {.size = fontSize, .family = "monospace"}).width;
     TEST_NEAR(code - mono, 2 * 0.3F * fontSize, 1.0F);
     // Wrapped code keeps measuring: the layout stays valid with several runs on several lines.
     const auto wrapped = renderer.measure(
-        1.0F, "a <tt>one</tt> b <tt>two three four</tt>", fontSize, {}, 80.0F, 0, TextAlign::Start, TextEllipsize::End,
-        true
+        {}, "a <tt>one</tt> b <tt>two three four</tt>", {.size = fontSize}, 80.0F, 0, TextAlign::Start,
+        TextEllipsize::End, true
     );
     TEST_CHECK(wrapped.lineCount > 1);
   }
@@ -178,6 +192,8 @@ int main() {
   renderer.initialize(nullptr, nullptr);
 
   scaleKeyedCacheCase(renderer);
+  italicCase(renderer);
+  textScaleCase(renderer);
   wrappingBoundaryCase(renderer);
   cursorStopsCase(renderer);
   middleEllipsisSpacingCase(renderer, {.family = "monospace"});

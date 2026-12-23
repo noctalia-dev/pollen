@@ -27,7 +27,7 @@ public:
 
 private:
   void doLayout(Renderer& renderer) override;
-  void onFontFamilyChanged(const std::string& family, Renderer& renderer) override;
+  std::vector<Label*> fontLabels() const override { return {m_titleLabel, m_descriptionLabel}; }
   void applyLabelColors();
   void applyShadow();
 

@@ -50,7 +50,7 @@ namespace {
   }
 
   float shortcutWidth(Renderer& renderer, const ContextMenuControlEntry& entry, float fontSize) {
-    return hasShortcut(entry) ? std::ceil(renderer.measureText(*entry.shortcut, fontSize).width) : 0.0F;
+    return hasShortcut(entry) ? std::ceil(renderer.measureText(*entry.shortcut, {.size = fontSize}).width) : 0.0F;
   }
 
   bool isInteractive(const ContextMenuControlEntry& entry) {
@@ -317,7 +317,7 @@ float ContextMenuControl::preferredWidth(
     const float glyphSlotWidth = glyphSlot(reserveGlyph, scale, bodyText);
     const float leadingVisualWidth = leadingVisualSlot(entry, scale, fontSize);
     const FontWeight weight = entry.header ? FontWeight::Bold : FontWeight::Normal;
-    const float textWidth = std::ceil(renderer.measureText(entry.label, fontSize, {weight}).width);
+    const float textWidth = std::ceil(renderer.measureText(entry.label, {.size = fontSize, .weight = weight}).width);
     const float acceleratorWidth = shortcutWidth(renderer, entry, fontSize);
     const float acceleratorGap = acceleratorWidth > 0.0F ? Style::spaceMd * scale : 0.0F;
     const float sidePadding = 16.0F * scale + submenuSlot(entry, scale);
@@ -494,9 +494,13 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       const float chevronSlot = submenuSlot(entry, scale);
       const float available =
           std::max(0.0F, rowWidth - 16.0F * scale - indent - toggleSlot - glyphSlotWidth - leadingSlot - chevronSlot);
-      const float naturalLabelWidth = std::ceil(
-          renderer.measureText(entry.label, fontSize, {entry.header ? FontWeight::Bold : FontWeight::Normal}).width
-      );
+      const float naturalLabelWidth =
+          std::ceil(renderer
+                        .measureText(
+                            entry.label,
+                            {.size = fontSize, .weight = entry.header ? FontWeight::Bold : FontWeight::Normal}
+                        )
+                        .width);
       const float naturalGap = hasShortcut(entry) ? Style::spaceMd * scale : 0.0F;
       const float acceleratorBudget = available > naturalGap
           ? std::max((available - naturalGap) * 0.45F, available - naturalLabelWidth - naturalGap)
@@ -507,8 +511,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       auto label = ui::label({
           .out = &labelPtr,
           .text = entry.label,
-          .fontSize = fontSize,
-          .fontWeight = entry.header ? FontWeight::Bold : FontWeight::Normal,
+          .font = {.size = fontSize, .weight = entry.header ? FontWeight::Bold : FontWeight::Normal},
           .color = colorSpecFromRole(entry.header ? ColorRole::OnSurfaceVariant : ink),
           .maxWidth = labelWidth,
           .maxLines = 1,
@@ -526,7 +529,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         auto shortcut = ui::label({
             .out = &shortcutPtr,
             .text = entry.shortcut,
-            .fontSize = fontSize,
+            .font = {.size = fontSize},
             .color = colorSpecFromRole(shortcutInk),
             .maxWidth = acceleratorWidth,
             .maxLines = 1,
@@ -567,7 +570,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           ui::label({
               .out = &labelPtr,
               .text = "",
-              .fontSize = fontSize,
+              .font = {.size = fontSize},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           })
       );

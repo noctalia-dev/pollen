@@ -602,7 +602,7 @@ namespace pollen {
       }
       auto input = ui::input({
           .value = std::get<std::string>(value),
-          .fontSize = Style::fontSizeCaption,
+          .font = TextFont{.size = Style::fontSizeCaption},
           .enabled = active,
           .width = width,
           .height = Style::controlHeight,

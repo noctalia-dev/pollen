@@ -168,6 +168,15 @@ void Button::setGlyph(std::string_view name) {
   m_glyph->setGlyph(name);
 }
 
+void Button::setFont(TextFont font) {
+  const float size = font.size;
+  ensureLabel();
+  m_label->setFont(std::move(font));
+  if (m_glyph != nullptr) {
+    m_glyph->setGlyphSize(size);
+  }
+}
+
 void Button::setFontSize(float size) {
   ensureLabel();
   m_label->setFontSize(size);

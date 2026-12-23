@@ -205,8 +205,14 @@ namespace pollen::desktop::config {
     //   - keybinds: an empty configured set and its built-in default set have the same runtime behavior
   } // namespace
 
-  bool isWidgetSettingOverridePath(const std::vector<std::string>& path) {
-    return path.size() == 3 && path[0] == "widget";
+  std::optional<std::string> widgetSettingOverrideKey(const std::vector<std::string>& path) {
+    if (path.size() < 3 || path[0] != "widget") {
+      return std::nullopt;
+    }
+    if (path[2] == "font") {
+      return path.size() == 4 ? std::optional("font." + path[3]) : std::nullopt;
+    }
+    return path.size() == 3 ? std::optional(path[2]) : std::nullopt;
   }
 
   bool isPluginSettingOverridePath(const std::vector<std::string>& path) {

@@ -1062,7 +1062,7 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
           },
           ui::label({
               .text = i18n::tr("control-center.audio.effects-profile") + ":",
-              .fontSize = Style::fontSizeCaption * scale,
+              .font = {.size = Style::fontSizeCaption * scale},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           }),
           ui::select({
@@ -1150,8 +1150,7 @@ std::unique_ptr<Flex> AudioTab::create() {
   tab->addChild(
       ui::label(
           {.text = i18n::tr("control-center.audio.application-volumes"),
-           .fontSize = Style::fontSizeTitle * scale,
-           .fontWeight = FontWeight::SemiBold}
+           .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold}}
       )
   );
 
@@ -1404,7 +1403,7 @@ void AudioTab::rebuildProgramVolumes(Renderer& renderer) {
             {.text = i18n::tr(
                  connected ? "control-center.audio.no-application-audio" : "control-center.audio.unavailable-title"
              ),
-             .fontSize = Style::fontSizeBody * scale,
+             .font = {.size = Style::fontSizeBody * scale},
              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
         )
     );

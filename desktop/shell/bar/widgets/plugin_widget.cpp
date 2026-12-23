@@ -243,9 +243,7 @@ void PluginWidget::create() {
   flex->addChild(
       ui::label({
           .out = &m_label,
-          .fontSize = Style::fontSizeBody * fontScale(),
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
           .visible = false,
       })
   );
@@ -379,7 +377,7 @@ void PluginWidget::doLayout(Renderer& renderer, float containerWidth, float cont
     m_uiHost->setDirection(m_isVertical ? FlexDirection::Vertical : FlexDirection::Horizontal);
     m_reconciler.setScale(contentScale());
     m_reconciler.setFontScale(fontScaleMultiplier());
-    m_reconciler.setTextDefaults(labelFontFamily(), labelFontWeight());
+    m_reconciler.setTextDefaults(labelFont());
     m_reconciler.setColorDefaults(widgetForegroundOr(fallback), widgetIconColorOr(fallback));
     m_reconciler.reconcile(*m_uiHost, *m_tree, renderer);
     m_uiHost->layout(renderer);
@@ -394,7 +392,6 @@ void PluginWidget::doLayout(Renderer& renderer, float containerWidth, float cont
   }
 
   m_label->setColor(resolveScriptColor(m_textColor, widgetForegroundOr(fallback)));
-  m_label->setFontWeight(labelFontWeight());
   m_label->setVisible(!m_label->text().empty());
   if (m_label->visible()) {
     m_label->measure(renderer);

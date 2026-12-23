@@ -78,7 +78,7 @@ void DesktopMediaPlayerWidget::create() {
 
   auto title = ui::label({
       .out = &m_title,
-      .fontWeight = FontWeight::Bold,
+      .font = {.weight = FontWeight::Bold},
       .color = m_color,
       .maxLines = 1,
   });
@@ -182,7 +182,7 @@ void DesktopMediaPlayerWidget::layout(Renderer& renderer) {
     ~InLayoutReset() { flag = false; }
   } inLayoutReset{m_inLayout};
 
-  onFontFamilyChanged(m_fontFamily, renderer);
+  applyFont();
   m_contentScale = m_baseScale;
   doLayout(renderer);
   applyBackground();
@@ -262,15 +262,6 @@ bool DesktopMediaPlayerWidget::applySetting(
     return false;
   }
   return DesktopWidget::applySetting(key, value, allSettings, renderer);
-}
-
-void DesktopMediaPlayerWidget::onFontFamilyChanged(const std::string& family, Renderer& /*renderer*/) {
-  if (m_title != nullptr) {
-    m_title->setFontFamily(family);
-  }
-  if (m_artist != nullptr) {
-    m_artist->setFontFamily(family);
-  }
 }
 
 void DesktopMediaPlayerWidget::setEditorPreview(bool enabled) noexcept {

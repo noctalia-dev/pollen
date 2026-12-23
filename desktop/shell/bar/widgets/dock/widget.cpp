@@ -279,8 +279,7 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
     const float badgeSize = std::min(m_size.icon, std::clamp(m_size.icon * .36F, 11.F, 20.F)) * peak;
     auto label = ui::label(
         {.text = std::to_string(tile.members.size()),
-         .fontSize = badgeSize * .76F,
-         .fontWeight = FontWeight::Bold,
+         .font = {.size = badgeSize * .76F, .weight = FontWeight::Bold},
          .color = colorSpecFromRole(ColorRole::OnPrimary),
          .maxWidth = m_size.icon * peak,
          .baselineMode = LabelBaselineMode::InkCentered}
@@ -305,9 +304,7 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
     area->addChild(
         ui::label(
             {.out = &item.title,
-             .fontSize = std::min(Style::fontSizeCaption * fontScale(), m_size.cross * .6F),
-             .fontWeight = labelFontWeight(),
-             .fontFamily = labelFontFamily(),
+             .font = labelFont().sized(std::min(Style::fontSizeCaption * fontScale(), m_size.cross * .6F)),
              .color = foreground,
              .maxLines = 1,
              .ellipsize = TextEllipsize::End}
@@ -411,9 +408,7 @@ void DockWidget::addGroup(std::size_t index) {
       || mode == WorkspaceGroupContent::Count) {
     auto label = ui::label(
         {.out = &view.label,
-         .fontSize = std::min(Style::fontSizeMini * fontScale(), m_size.cross * .55F),
-         .fontWeight = labelFontWeight(),
-         .fontFamily = labelFontFamily(),
+         .font = labelFont().sized(std::min(Style::fontSizeMini * fontScale(), m_size.cross * .55F)),
          .color = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)),
          .maxWidth = m_vertical ? m_size.cross - 2 : m_size.pitch * 2,
          .maxLines = 1}

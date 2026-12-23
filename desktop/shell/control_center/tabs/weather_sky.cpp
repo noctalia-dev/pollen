@@ -116,7 +116,7 @@ namespace control_center {
       return ui::row(
           {.align = FlexAlign::Center, .gap = Style::spaceXs * scale},
           ui::glyph({.glyph = std::move(icon), .glyphSize = kRowGlyphSize * scale, .color = accent}),
-          ui::label({.out = out, .fontSize = Style::fontSizeBody * scale, .fontWeight = FontWeight::SemiBold})
+          ui::label({.out = out, .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold}})
       );
     };
     return ui::column(
@@ -129,7 +129,7 @@ namespace control_center {
                 boundary("weather-sunrise", &m_sunrise),
                 ui::label(
                     {.out = &m_duration,
-                     .fontSize = Style::fontSizeCaption * scale,
+                     .font = {.size = Style::fontSizeCaption * scale},
                      .color = muted,
                      .maxLines = 1,
                      .textAlign = TextAlign::Center,
@@ -146,23 +146,26 @@ namespace control_center {
                 {.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale, .flexGrow = 1.0F},
                 ui::label(
                     {.out = &m_phase,
-                     .fontSize = Style::fontSizeTitle * scale,
-                     .fontWeight = FontWeight::SemiBold,
+                     .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
                      .maxLines = 1}
                 ),
-                ui::label({.out = &m_light, .fontSize = Style::fontSizeCaption * scale, .color = muted, .maxLines = 1})
+                ui::label(
+                    {.out = &m_light, .font = {.size = Style::fontSizeCaption * scale}, .color = muted, .maxLines = 1}
+                )
             ),
             ui::column(
                 {.align = FlexAlign::End, .gap = Style::spaceXs * scale},
                 ui::label(
                     {.out = &m_nextPhase,
-                     .fontSize = Style::fontSizeBody * scale,
-                     .fontWeight = FontWeight::SemiBold,
+                     .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
                      .color = accent,
                      .maxLines = 1}
                 ),
                 ui::label(
-                    {.out = &m_nextDate, .fontSize = Style::fontSizeCaption * scale, .color = muted, .maxLines = 1}
+                    {.out = &m_nextDate,
+                     .font = {.size = Style::fontSizeCaption * scale},
+                     .color = muted,
+                     .maxLines = 1}
                 )
             )
         )

@@ -22,6 +22,12 @@ class RenderBackend;
 class TextureManager;
 struct Color;
 
+// What a surface applies on top of a TextFont's logical size.
+struct TextRasterScale {
+  float content = 1.0F; // raster pixels per logical pixel
+  float text = 1.0F;    // the surface's text size multiplier
+};
+
 // Pango/Cairo-backed text renderer.
 //
 // Rasterizes a shaped PangoLayout into an ARGB32 Cairo surface, uploads it as
@@ -32,22 +38,6 @@ struct Color;
 // draw() needs the render backend context current (creates/binds textures).
 class CairoTextRenderer {
 public:
-  struct TextMetrics {
-    float width = 0.0F;
-    float left = 0.0F;
-    float right = 0.0F;
-    float top = 0.0F;       // negative: above baseline
-    float bottom = 0.0F;    // positive: below baseline
-    float inkTop = 0.0F;    // negative: visible ink above baseline
-    float inkBottom = 0.0F; // positive: visible ink below baseline
-    float inkLeft = 0.0F;   // visible ink left edge relative to layout origin
-    float inkRight = 0.0F;  // visible ink right edge relative to layout origin
-    float capHeight = 0.0F; // measured baseline-to-cap-top of 'H' (0 if unavailable)
-    int lineCount = 0;      // laid-out line count (0 for empty text)
-    // Left edge of the leftmost line within maxWidth; rasterizeLayout crops it.
-    float alignOffsetX = 0.0F;
-  };
-
   CairoTextRenderer();
   ~CairoTextRenderer();
 
@@ -69,74 +59,67 @@ public:
   void abandonGlyphTextures() noexcept;
 
   TextMetrics measure(
-      float contentScale, std::string_view text, float fontSize, const TextFont& font = {}, float maxWidth = 0.0F,
-      int maxLines = 0, TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End,
-      bool useMarkup = false
+      TextRasterScale scale, std::string_view text, const TextFont& font = {}, float maxWidth = 0.0F, int maxLines = 0,
+      TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
   );
   // Metrics of `font` (an empty family = the active family set by setFontFamily()).
-  TextMetrics measureFont(float contentScale, float fontSize, const TextFont& font = {}) const;
+  TextMetrics measureFont(TextRasterScale scale, const TextFont& font = {}) const;
   void measureCursorStops(
-      float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<float>& outStops, const TextFont& font = {}
+      TextRasterScale scale, std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+      std::vector<float>& outStops
   );
   void measureCursorStopsWrapped(
-      float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      float maxWidth, std::vector<TextCursorStop>& outStops, const TextFont& font = {}
+      TextRasterScale scale, std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+      float maxWidth, std::vector<TextCursorStop>& outStops
   );
   std::unique_ptr<TextSelectionLayout> makeTextSelectionLayout(
-      float scale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-      TextAlign align, TextEllipsize ellipsize, bool markup
+      TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+      TextEllipsize ellipsize, bool markup
   );
   void measureCharSpans(
-      float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<TextCharSpan>& outSpans, const TextFont& font = {}
+      TextRasterScale scale, std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+      std::vector<TextCharSpan>& outSpans
   );
 
-  // bufferScale is framebuffer pixels per logical pixel; zero uses contentScale.
+  // bufferScale is framebuffer pixels per logical pixel; zero uses scale.content.
   void draw(
-      float contentScale, float surfaceWidth, float surfaceHeight, float x, float baselineY, std::string_view text,
-      float fontSize, const Color& color, const Mat3& transform, const TextFont& font = {}, float maxWidth = 0.0F,
-      int maxLines = 0, TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End,
-      bool useMarkup = false, Vec2 bufferScale = {}
+      TextRasterScale scale, float surfaceWidth, float surfaceHeight, float x, float baselineY, std::string_view text,
+      const TextFont& font, const Color& color, const Mat3& transform, float maxWidth = 0.0F, int maxLines = 0,
+      TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false,
+      Vec2 bufferScale = {}
   );
 
 private:
-  struct CacheKey {
-    std::string text;
-    TextFont font;
-    std::uint32_t sizeBits = 0;     // exact normalized fontSize bits
-    std::uint32_t colorRgba = 0;    // packed r<<24|g<<16|b<<8|a
-    std::uint32_t maxWidthBits = 0; // exact normalized maxWidth bits; 0 = no limit
-    std::uint32_t scaleBits = 0;    // exact normalized contentScale bits
-    std::uint16_t maxLines = 0;     // 0 = no explicit limit (use '\n'-count fallback)
-    TextAlign align = TextAlign::Start;
-    TextEllipsize ellipsize = TextEllipsize::End;
-    bool useMarkup = false;
-
-    bool operator==(const CacheKey& other) const noexcept;
-  };
-  struct CacheKeyHash {
-    std::size_t operator()(const CacheKey& k) const noexcept;
-  };
-
   // Color-independent key used to cache logical TextMetrics. measure() is
   // called from layout paths that run every frame on dirty surfaces; rebuilding
   // a PangoLayout for each call was the top allocation hot-spot in heaptrack.
   struct MetricsKey {
     std::string text;
-    TextFont font;
-    std::uint32_t sizeBits = 0;
-    std::uint32_t maxWidthBits = 0;
-    std::uint32_t scaleBits = 0;
-    std::uint16_t maxLines = 0;
+    TextFont font;                  // size includes the surface's text scale
+    std::uint32_t maxWidthBits = 0; // exact normalized maxWidth bits; 0 = no limit
+    std::uint32_t scaleBits = 0;    // exact normalized content scale bits
+    std::uint16_t maxLines = 0;     // 0 = no explicit limit (use '\n'-count fallback)
     TextAlign align = TextAlign::Start;
     TextEllipsize ellipsize = TextEllipsize::End;
     bool useMarkup = false;
 
-    bool operator==(const MetricsKey& other) const noexcept;
+    bool operator==(const MetricsKey&) const = default;
   };
   struct MetricsKeyHash {
     std::size_t operator()(const MetricsKey& k) const noexcept;
+  };
+  static MetricsKey metricsKey(
+      TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+      TextEllipsize ellipsize, bool useMarkup
+  );
+
+  struct CacheKey : MetricsKey {
+    std::uint32_t colorRgba = 0; // packed r<<24|g<<16|b<<8|a; 0 for tinted entries
+
+    bool operator==(const CacheKey&) const = default;
+  };
+  struct CacheKeyHash {
+    std::size_t operator()(const CacheKey& k) const noexcept;
   };
 
   // Color- and text-independent key for measureFont(), which derives font
@@ -147,10 +130,10 @@ private:
   // Memoizing collapses ~15k calls/run down to the handful of distinct fonts.
   // An empty family means the active family; clearCaches() runs when it changes.
   struct FontMetricsKey {
-    TextFont font;
-    std::uint32_t sizeBits = 0;
+    TextFont font; // size includes the surface's text scale
     std::uint32_t scaleBits = 0;
-    bool operator==(const FontMetricsKey& other) const noexcept;
+
+    bool operator==(const FontMetricsKey&) const = default;
   };
   struct FontMetricsKeyHash {
     std::size_t operator()(const FontMetricsKey& k) const noexcept;
@@ -188,13 +171,13 @@ private:
   using MetricsMap = std::unordered_map<MetricsKey, TextMetrics, MetricsKeyHash>;
   using FontMetricsMap = std::unordered_map<FontMetricsKey, TextMetrics, FontMetricsKeyHash>;
 
-  // Font description for `font` at a raster pixel size; an empty family resolves to
+  // Font description for `font` at its raster pixel size; an empty family resolves to
   // the active family. Caller owns it (pango_font_description_free).
-  PangoFontDescription* newFontDescription(const TextFont& font, float rasterSize) const;
+  PangoFontDescription* newFontDescription(TextRasterScale scale, const TextFont& font) const;
   // Build a PangoLayout at the given scaled size. Caller owns the layout (g_object_unref).
   PangoLayout* buildLayout(
-      float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidthPxScaled,
-      int maxLines, TextAlign align, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
+      TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+      TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
   ) const;
   // Render a layout into a new GL texture; fills out fields of `entry`.
   // When `tinted` is true, rasterizes as CAIRO_FORMAT_A8 and uploads alpha
@@ -206,8 +189,8 @@ private:
   TextMetrics metricsFromLayout(float contentScale, PangoLayout* layout) const;
 
   CacheEntry* lookupOrRasterize(
-      float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-      TextAlign align, const Color& color, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
+      TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+      const Color& color, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
   );
   void touch(CacheMap::iterator it);
   void evict(CacheMap::iterator it);

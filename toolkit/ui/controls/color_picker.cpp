@@ -128,7 +128,7 @@ ColorPicker::ColorPicker() {
   const auto makeField = [](Input** out) {
     return ui::input({
         .out = out,
-        .fontSize = Style::fontSizeCaption,
+        .font = TextFont{.size = Style::fontSizeCaption},
         .controlHeight = Style::controlHeightSm,
         .horizontalPadding = Style::spaceSm,
         .flexGrow = 1.0F,
@@ -142,7 +142,7 @@ ColorPicker::ColorPicker() {
   fields->addChild(
       ui::input({
           .out = &m_alphaField,
-          .fontSize = Style::fontSizeCaption,
+          .font = TextFont{.size = Style::fontSizeCaption},
           .controlHeight = Style::controlHeightSm,
           .horizontalPadding = Style::spaceSm,
           .width = kAlphaFieldWidth,

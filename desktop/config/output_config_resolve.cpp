@@ -95,9 +95,6 @@ namespace pollen::desktop::config {
     if (ovr.capsuleThickness) {
       resolved.capsuleThickness = *ovr.capsuleThickness;
     }
-    if (ovr.fontFamily) {
-      resolved.fontFamily = *ovr.fontFamily;
-    }
     if (ovr.startWidgets) {
       resolved.startWidgets = *ovr.startWidgets;
     }
@@ -110,12 +107,10 @@ namespace pollen::desktop::config {
     if (ovr.scale) {
       resolved.scale = *ovr.scale;
     }
-    if (ovr.fontScale) {
-      resolved.fontScale = *ovr.fontScale;
-    }
-    if (ovr.fontWeight) {
-      resolved.fontWeight = *ovr.fontWeight;
-    }
+    resolved.font.family = ovr.font.family.value_or(resolved.font.family);
+    resolved.font.scale = ovr.font.scale.value_or(resolved.font.scale);
+    resolved.font.weight = ovr.font.weight.value_or(resolved.font.weight);
+    resolved.font.italic = ovr.font.italic.value_or(resolved.font.italic);
     if (ovr.widgetCapsuleDefault) {
       resolved.widgetCapsuleDefault = *ovr.widgetCapsuleDefault;
     }

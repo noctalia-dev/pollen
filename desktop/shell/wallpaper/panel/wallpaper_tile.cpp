@@ -82,7 +82,7 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
   m_layout->addChild(
       ui::label({
           .out = &m_label,
-          .fontSize = Style::fontSizeCaption * m_contentScale,
+          .font = {.size = Style::fontSizeCaption * m_contentScale},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           .maxLines = 1,
       })

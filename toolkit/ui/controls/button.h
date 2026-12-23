@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/core/color.h"
+#include "render/text/text_font.h"
 #include "ui/controls/flex.h"
 #include "ui/signal.h"
 
@@ -60,6 +61,8 @@ public:
   void clearGlyphImage();
   // Drops the font glyph so a glyph-slot image is the only content beside the label.
   void clearGlyph();
+  // Either call creates the label, which selects the taller text chrome, and resizes an existing glyph.
+  void setFont(TextFont font);
   void setFontSize(float size);
   void setGlyphSize(float size);
   // Pin the button to an exact height (e.g. Style::controlHeightSm) instead of the content-derived

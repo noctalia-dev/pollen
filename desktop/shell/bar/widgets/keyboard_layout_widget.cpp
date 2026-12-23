@@ -65,9 +65,7 @@ void KeyboardLayoutWidget::create() {
       ui::label({
           .out = &m_label,
           .text = "--",
-          .fontSize = Style::fontSizeBody * fontScale(),
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
       })
   );
 
@@ -117,12 +115,7 @@ void KeyboardLayoutWidget::doLayout(Renderer& renderer, float containerWidth, fl
   m_label->setVisible(m_showLabel);
   m_label->setTextAlign(m_isVertical ? TextAlign::Center : TextAlign::Start);
   if (m_showLabel) {
-    const float stableLabelWidth = std::round(renderer
-                                                  .measureText(
-                                                      kVerticalStableLabel, m_label->fontSize(),
-                                                      {labelFontWeight(), labelFontFamily()}, 0.0F, 0, TextAlign::Start
-                                                  )
-                                                  .width);
+    const float stableLabelWidth = std::round(renderer.measureText(kVerticalStableLabel, m_label->font()).width);
     m_label->setMinWidth(m_isVertical ? std::min(containerWidth, stableLabelWidth) : 0.0F);
     m_label->measure(renderer);
   }
@@ -215,7 +208,7 @@ void KeyboardLayoutWidget::sync(Renderer& renderer) {
   }
   m_label->setVisible(m_showLabel);
   if (m_showLabel) {
-    m_label->setFontSize((m_isVertical ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+    m_label->setFontSize(labelFontSize(m_isVertical));
     m_label->setText(layoutLabel);
     m_label->setColor(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)));
     m_label->measure(renderer);

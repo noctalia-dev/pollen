@@ -1,6 +1,6 @@
 #pragma once
 
-#include "render/core/renderer.h"
+#include "render/text/text_font.h"
 
 #include <string_view>
 #include <vector>
@@ -8,8 +8,6 @@
 namespace text {
 
   void invalidateFontWeightCatalogCache();
-
-  bool fontFamilySupportsVariableWeight(std::string_view fontFamily);
 
   std::vector<FontWeight> availableLabelFontWeights(std::string_view fontFamily);
 

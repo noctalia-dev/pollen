@@ -4,59 +4,19 @@
 #include "config/schema/config_schema.h"
 #include "config/schema/config_sections.h"
 #include "config/schema/engine.h"
+#include "config/widget_config.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace config_export {
   namespace schema = pollen::desktop::config::schema;
 
   namespace {
-
-    toml::array stringArray(const std::vector<std::string>& values) {
-      toml::array array;
-      for (const auto& value : values) {
-        array.push_back(value);
-      }
-      return array;
-    }
-
-    toml::table stringMapTable(const WidgetSettingStringMap& values) {
-      toml::table table;
-      std::vector<std::string> keys;
-      keys.reserve(values.size());
-      for (const auto& [key, value] : values) {
-        (void)value;
-        keys.push_back(key);
-      }
-      std::ranges::sort(keys);
-      for (const auto& key : keys) {
-        table.insert_or_assign(key, values.at(key));
-      }
-      return table;
-    }
-
-    void insertWidgetSettingValue(toml::table& table, std::string_view key, const WidgetSettingValue& value) {
-      std::visit(
-          [&](const auto& concrete) {
-            using T = std::decay_t<decltype(concrete)>;
-            if constexpr (std::is_same_v<T, std::vector<std::string>>) {
-              table.insert_or_assign(key, stringArray(concrete));
-            } else if constexpr (std::is_same_v<T, WidgetSettingStringMap>) {
-              table.insert_or_assign(key, stringMapTable(concrete));
-            } else {
-              table.insert_or_assign(key, concrete);
-            }
-          },
-          value
-      );
-    }
 
     toml::table widgetConfigTable(const WidgetConfig& widget) {
       toml::table table;
@@ -73,7 +33,7 @@ namespace config_export {
       std::ranges::sort(keys);
 
       for (const auto& key : keys) {
-        insertWidgetSettingValue(table, key, widget.settings.at(key));
+        pollen::desktop::config::insertWidgetSetting(table, key, widget.settings.at(key));
       }
       std::vector<std::string> tableKeys;
       tableKeys.reserve(widget.tables.size());
@@ -125,7 +85,7 @@ namespace config_export {
         }
         std::ranges::sort(keys);
         for (const auto& key : keys) {
-          insertWidgetSettingValue(perPlugin, key, settings.at(key));
+          pollen::desktop::config::insertSettingValue(perPlugin, key, settings.at(key));
         }
         table.insert_or_assign(pluginId, std::move(perPlugin));
       }
@@ -207,7 +167,7 @@ namespace config_export {
           }
           std::ranges::sort(keys);
           for (const auto& key : keys) {
-            insertWidgetSettingValue(settings, key, widget.settings.at(key));
+            pollen::desktop::config::insertWidgetSetting(settings, key, widget.settings.at(key));
           }
           item.insert_or_assign("settings", std::move(settings));
           widgetTable.insert_or_assign(widget.id, std::move(item));

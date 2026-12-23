@@ -26,9 +26,7 @@ void DebugIndicatorWidget::create() {
       ui::label({
           .out = &m_label,
           .text = "DEBUG",
-          .fontSize = Style::fontSizeBody * fontScale(),
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
           .color = colorSpecFromRole(ColorRole::Error),
           .maxLines = 1,
       })
@@ -49,7 +47,6 @@ void DebugIndicatorWidget::doLayout(Renderer& renderer, float containerWidth, fl
   m_label->setVisible(!isVertical);
   m_label->setFontSize(Style::fontSizeBody * fontScale());
   m_label->setColor(colorSpecFromRole(ColorRole::Error));
-  m_label->setFontWeight(labelFontWeight());
 
   if (isVertical) {
     m_glyph->setPosition(0.0F, 0.0F);

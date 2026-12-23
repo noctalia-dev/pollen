@@ -189,14 +189,13 @@ void PowerTab::buildStatusCard(Flex& root, float scale) {
       ui::label({
           .out = &m_percentLabel,
           .text = "--",
-          .fontSize = Style::fontSizeTitle * scale,
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::OnSurface),
       }),
       ui::label({
           .out = &m_stateLabel,
           .text = "",
-          .fontSize = Style::fontSizeBody * scale,
+          .font = {.size = Style::fontSizeBody * scale},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           .flexGrow = 1.0F,
       })
@@ -224,7 +223,7 @@ void PowerTab::buildStatusCard(Flex& root, float scale) {
       ui::label({
           .out = &m_timeLabel,
           .text = "",
-          .fontSize = Style::fontSizeCaption * scale,
+          .font = {.size = Style::fontSizeCaption * scale},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
       })
   );
@@ -240,7 +239,7 @@ void PowerTab::buildStatusCard(Flex& root, float scale) {
       ui::label({
           .out = &m_rateLabel,
           .text = "",
-          .fontSize = Style::fontSizeCaption * scale,
+          .font = {.size = Style::fontSizeCaption * scale},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
       })
   );
@@ -307,7 +306,7 @@ void PowerTab::buildProfilesCard(Flex& root, float scale) {
       ui::label({
           .out = &m_inhibitedLabel,
           .text = i18n::tr("control-center.power.performance-inhibited"),
-          .fontSize = Style::fontSizeCaption * scale,
+          .font = {.size = Style::fontSizeCaption * scale},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           .flexGrow = 1.0F,
       })
@@ -335,8 +334,7 @@ void PowerTab::buildHealthCard(Flex& root, float scale) {
       ui::label({
           .out = &m_healthLabel,
           .text = "--",
-          .fontSize = Style::fontSizeBody * scale,
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::OnSurface),
       })
   );
@@ -345,7 +343,7 @@ void PowerTab::buildHealthCard(Flex& root, float scale) {
   card->addChild(
       ui::label({
           .text = i18n::tr("control-center.power.design-capacity"),
-          .fontSize = Style::fontSizeCaption * scale,
+          .font = {.size = Style::fontSizeCaption * scale},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
       })
   );
@@ -472,8 +470,7 @@ void PowerTab::rebuildChargeLimits() {
           ui::label({
               .out = &entry.nameLabel,
               .text = deviceDisplayName(battery),
-              .fontSize = Style::fontSizeBody * scale,
-              .fontWeight = FontWeight::Bold,
+              .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
               .color = colorSpecFromRole(ColorRole::OnSurface),
               .maxLines = 1,
               .ellipsize = TextEllipsize::End,
@@ -484,7 +481,7 @@ void PowerTab::rebuildChargeLimits() {
           ui::label({
               .out = &entry.behaviorLabel,
               .text = "",
-              .fontSize = Style::fontSizeCaption * scale,
+              .font = {.size = Style::fontSizeCaption * scale},
               .color = colorSpecFromRole(ColorRole::OnSurface),
           })
       );
@@ -492,7 +489,7 @@ void PowerTab::rebuildChargeLimits() {
           ui::label({
               .out = &entry.configuredLabel,
               .text = "",
-              .fontSize = Style::fontSizeCaption * scale,
+              .font = {.size = Style::fontSizeCaption * scale},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
               .visible = false,
           })
@@ -503,7 +500,7 @@ void PowerTab::rebuildChargeLimits() {
               ui::label({
                   .out = &entry.controlLabel,
                   .text = i18n::tr("control-center.power.charging.use-thresholds"),
-                  .fontSize = Style::fontSizeCaption * scale,
+                  .font = {.size = Style::fontSizeCaption * scale},
                   .color = colorSpecFromRole(ColorRole::OnSurface),
                   .flexGrow = 1.0F,
               }),
@@ -524,7 +521,7 @@ void PowerTab::rebuildChargeLimits() {
           ui::label({
               .out = &entry.managementLabel,
               .text = "",
-              .fontSize = Style::fontSizeCaption * scale,
+              .font = {.size = Style::fontSizeCaption * scale},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
               .visible = false,
           })
@@ -533,7 +530,7 @@ void PowerTab::rebuildChargeLimits() {
           ui::label({
               .out = &entry.errorLabel,
               .text = "",
-              .fontSize = Style::fontSizeCaption * scale,
+              .font = {.size = Style::fontSizeCaption * scale},
               .color = colorSpecFromRole(ColorRole::Error),
               .visible = false,
           })
@@ -758,7 +755,7 @@ void PowerTab::rebuildPeripherals() {
           ui::label({
               .out = &entry.nameLabel,
               .text = deviceDisplayName(device),
-              .fontSize = Style::fontSizeCaption * scale,
+              .font = {.size = Style::fontSizeCaption * scale},
               .color = colorSpecFromRole(ColorRole::OnSurface),
               .maxLines = 1,
               .ellipsize = TextEllipsize::End,
@@ -767,7 +764,7 @@ void PowerTab::rebuildPeripherals() {
           ui::label({
               .out = &entry.pctLabel,
               .text = "",
-              .fontSize = Style::fontSizeCaption * scale,
+              .font = {.size = Style::fontSizeCaption * scale},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
               .minWidth = Style::controlHeightSm * scale,
           })

@@ -113,8 +113,7 @@ std::unique_ptr<Flex> CalendarTab::create() {
     monthWrap->addChild(
         ui::label({
             .out = &page.title,
-            .fontSize = (Style::fontSizeTitle + Style::spaceXs) * scale,
-            .fontWeight = FontWeight::Bold,
+            .font = {.size = (Style::fontSizeTitle + Style::spaceXs) * scale, .weight = FontWeight::Bold},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .maxLines = 1,
             .participatesInLayout = false,
@@ -168,8 +167,7 @@ std::unique_ptr<Flex> CalendarTab::create() {
       ui::label({
           .out = &m_eventsTitle,
           .text = i18n::tr("control-center.calendar.events"),
-          .fontSize = Style::fontSizeHeader * scale,
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = Style::fontSizeHeader * scale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::OnSurface),
           .maxLines = 1,
       }),

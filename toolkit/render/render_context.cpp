@@ -210,8 +210,8 @@ namespace {
       const auto* text = static_cast<const TextNode*>(node);
       if (!text->text().empty()) {
         const auto m = textRenderer.measure(
-            renderScale, text->text(), text->fontSize() * frameTextScale, text->font(), text->maxWidth(),
-            text->maxLines(), text->textAlign(), text->ellipsize(), text->useMarkup()
+            {renderScale, frameTextScale}, text->text(), text->font(), text->maxWidth(), text->maxLines(),
+            text->textAlign(), text->ellipsize(), text->useMarkup()
         );
         float l = std::min({0.0F, m.left, m.inkLeft});
         float r = std::max({m.width, m.right, m.inkRight});
@@ -389,16 +389,16 @@ namespace {
           shadowColor.a *= effectiveOpacity;
           const Mat3 shadowTransform = worldTransform * Mat3::translation(text->shadowOffsetX(), text->shadowOffsetY());
           textRenderer.draw(
-              renderScale, sw, sh, 0.0F, 0.0F, text->text(), text->fontSize() * frameTextScale, shadowColor,
-              shadowTransform, font, text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(),
-              text->useMarkup(), {renderScale, renderScale}
+              {renderScale, frameTextScale}, sw, sh, 0.0F, 0.0F, text->text(), font, shadowColor, shadowTransform,
+              text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(), text->useMarkup(),
+              {renderScale, renderScale}
           );
         }
         auto color = text->color();
         color.a *= effectiveOpacity;
         textRenderer.draw(
-            renderScale, sw, sh, 0.0F, 0.0F, text->text(), text->fontSize() * frameTextScale, color, worldTransform,
-            font, text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(), text->useMarkup(),
+            {renderScale, frameTextScale}, sw, sh, 0.0F, 0.0F, text->text(), font, color, worldTransform,
+            text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(), text->useMarkup(),
             {renderScale, renderScale}
         );
       }
@@ -867,87 +867,6 @@ RenderFrameResult RenderContext::renderScene(RenderTarget& target, Node* sceneRo
   const bool needsFollowUp =
       presented && ((m_damageVisualizerEnabled && !visEntries.empty()) || !damageState.prevVisualizerRegion().empty());
   return RenderFrameResult{.presented = presented, .needsFollowUpFrame = needsFollowUp};
-}
-
-TextMetrics RenderContext::measureTextScaled(
-    float scale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, TextEllipsize ellipsize, bool useMarkup
-) {
-  auto m = m_textRenderer.measure(scale, text, fontSize, font, maxWidth, maxLines, align, ellipsize, useMarkup);
-  return TextMetrics{
-      .width = m.width,
-      .left = m.left,
-      .right = m.right,
-      .top = m.top,
-      .bottom = m.bottom,
-      .inkTop = m.inkTop,
-      .inkBottom = m.inkBottom,
-      .inkLeft = m.inkLeft,
-      .inkRight = m.inkRight,
-      .lineCount = m.lineCount,
-      .alignOffsetX = m.alignOffsetX
-  };
-}
-
-TextMetrics RenderContext::measureFontScaled(float scale, float fontSize, const TextFont& font) {
-  auto m = m_textRenderer.measureFont(scale, fontSize, font);
-  return TextMetrics{
-      .width = m.width,
-      .left = m.left,
-      .right = m.right,
-      .top = m.top,
-      .bottom = m.bottom,
-      .inkTop = m.inkTop,
-      .inkBottom = m.inkBottom,
-      .inkLeft = m.inkLeft,
-      .inkRight = m.inkRight,
-      .capHeight = m.capHeight
-  };
-}
-
-void RenderContext::measureTextCursorStopsScaled(
-    float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<float>& outStops, const TextFont& font
-) {
-  m_textRenderer.measureCursorStops(scale, text, fontSize, byteOffsets, outStops, font);
-}
-
-void RenderContext::measureTextCursorStopsWrappedScaled(
-    float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-    std::vector<TextCursorStop>& outStops, const TextFont& font
-) {
-  m_textRenderer.measureCursorStopsWrapped(scale, text, fontSize, byteOffsets, maxWidth, outStops, font);
-}
-
-std::unique_ptr<TextSelectionLayout> RenderContext::makeTextSelectionLayoutScaled(
-    float scale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, TextEllipsize ellipsize, bool markup
-) {
-  return m_textRenderer.makeTextSelectionLayout(
-      scale, text, fontSize, font, maxWidth, maxLines, align, ellipsize, markup
-  );
-}
-
-void RenderContext::measureTextCharSpansScaled(
-    float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<TextCharSpan>& outSpans, const TextFont& font
-) {
-  m_textRenderer.measureCharSpans(scale, text, fontSize, byteOffsets, outSpans, font);
-}
-
-TextMetrics RenderContext::measureGlyphScaled(float scale, char32_t codepoint, float fontSize) {
-  auto m = m_glyphRenderer.measureGlyph(scale, codepoint, fontSize);
-  return TextMetrics{
-      .width = m.width,
-      .left = m.left,
-      .right = m.right,
-      .top = m.top,
-      .bottom = m.bottom,
-      .inkTop = m.top,
-      .inkBottom = m.bottom,
-      .inkLeft = m.left,
-      .inkRight = m.right
-  };
 }
 
 TextureManager& RenderContext::textureManager() {

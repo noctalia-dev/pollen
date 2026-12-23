@@ -46,7 +46,7 @@ public:
 private:
   void doLayout(Renderer& renderer) override;
   void doUpdate(Renderer& renderer) override;
-  void onFontFamilyChanged(const std::string& family, Renderer& renderer) override;
+  std::vector<Label*> fontLabels() const override { return {m_title, m_artist}; }
   void layoutHorizontal(Renderer& renderer, float scale);
   void layoutVertical(Renderer& renderer, float scale);
   void layoutBoxed(Renderer& renderer, float width, float height);

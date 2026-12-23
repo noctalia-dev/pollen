@@ -243,36 +243,6 @@ namespace ui {
       return std::nullopt;
     }
 
-    std::optional<FontWeight> parseFontWeight(const UiTreeNode& node) {
-      const std::string* token = strProp(node, "fontWeight");
-      if (token == nullptr) {
-        return std::nullopt;
-      }
-      if (*token == "thin") {
-        return FontWeight::Thin;
-      }
-      if (*token == "light") {
-        return FontWeight::Light;
-      }
-      if (*token == "normal") {
-        return FontWeight::Normal;
-      }
-      if (*token == "medium") {
-        return FontWeight::Medium;
-      }
-      if (*token == "semibold") {
-        return FontWeight::SemiBold;
-      }
-      if (*token == "bold") {
-        return FontWeight::Bold;
-      }
-      if (*token == "heavy") {
-        return FontWeight::Heavy;
-      }
-      kLog.warn("ui node '{}': unknown fontWeight '{}'", node.type, *token);
-      return std::nullopt;
-    }
-
     std::optional<FlexAlign> parseAlign(const UiTreeNode& node) {
       const std::string* token = strProp(node, "align");
       if (token == nullptr) {
@@ -580,15 +550,14 @@ namespace ui {
       static const std::unordered_set<std::string> kBox = {"width",   "height",  "flexGrow", "opacity",     "visible",
                                                            "fill",    "radius",  "border",   "borderWidth", "softness",
                                                            "onClick", "onHover", "tooltip"};
-      static const std::unordered_set<std::string> kLabel = {"width",      "height",   "flexGrow", "opacity",
-                                                             "visible",    "text",     "fontSize", "color",
-                                                             "fontWeight", "maxWidth", "maxLines", "textAlign",
-                                                             "fontFamily", "baseline", "shadow"};
-      static const std::unordered_set<std::string> kFillLabel = {"width",       "height",   "flexGrow",  "opacity",
-                                                                 "visible",     "text",     "fontSize",  "color",
-                                                                 "fontWeight",  "maxWidth", "textAlign", "fontFamily",
-                                                                 "baseline",    "shadow",   "fillColor", "fillRanges",
-                                                                 "fillProgress"};
+      static const std::unordered_set<std::string> kLabel = {"width",    "height",   "flexGrow",  "opacity",
+                                                             "visible",  "text",     "font",      "color",
+                                                             "maxWidth", "maxLines", "textAlign", "baseline",
+                                                             "shadow"};
+      static const std::unordered_set<std::string> kFillLabel = {"width",     "height",     "flexGrow",    "opacity",
+                                                                 "visible",   "text",       "font",        "color",
+                                                                 "maxWidth",  "textAlign",  "baseline",    "shadow",
+                                                                 "fillColor", "fillRanges", "fillProgress"};
       static const std::unordered_set<std::string> kGlyph = {"width",   "height", "flexGrow", "opacity",
                                                              "visible", "name",   "size",     "color"};
       static const std::unordered_set<std::string> kImage = {"width",   "height",      "flexGrow", "opacity",
@@ -613,7 +582,7 @@ namespace ui {
       static const std::unordered_set<std::string> kRing = {"width",    "height", "flexGrow", "opacity",  "visible",
                                                             "progress", "fill",   "track",    "thickness"};
       static const std::unordered_set<std::string> kButton = {"width",       "height",  "flexGrow",     "opacity",
-                                                              "visible",     "text",    "glyph",        "fontSize",
+                                                              "visible",     "text",    "glyph",        "font",
                                                               "glyphSize",   "variant", "contentAlign", "enabled",
                                                               "selected",    "onClick", "onRightClick", "tooltip",
                                                               "controlSize", "onHover"};
@@ -622,7 +591,7 @@ namespace ui {
           "color", "color2", "lineWidth", "fillOpacity", "onPointerMove", "onPointerLeave"
       };
       static const std::unordered_set<std::string> kInput = {"width",        "height",   "flexGrow",    "opacity",
-                                                             "visible",      "value",    "placeholder", "fontSize",
+                                                             "visible",      "value",    "placeholder", "font",
                                                              "enabled",      "password", "multiline",   "focus",
                                                              "onChange",     "onSubmit", "controlSize", "submitOnEnter",
                                                              "frameVisible", "selectAll"};
@@ -758,8 +727,7 @@ namespace ui {
     std::vector<Slot> children;
   };
 
-  UiTreeReconciler::UiTreeReconciler()
-      : m_defaultFontWeight(FontWeight::Normal), m_dragDropController(std::make_unique<DragDropController>()) {
+  UiTreeReconciler::UiTreeReconciler() : m_dragDropController(std::make_unique<DragDropController>()) {
     m_dragDropController->setDropCallback([this](std::string callback, std::string payload, std::string target) {
       if (m_sink) {
         m_sink(ControlCallback{std::move(callback), std::move(payload), std::move(target), false});
@@ -1506,12 +1474,24 @@ namespace ui {
     }
   }
 
-  void UiTreeReconciler::applyLabelProps(Label& label, const UiTreeNode& desired) {
-    if (const std::string* fontFamily = strProp(desired, "fontFamily")) {
-      label.setFontFamily(*fontFamily);
-    } else {
-      label.setFontFamily(m_defaultFontFamily);
+  TextFont UiTreeReconciler::fontProp(const UiTreeNode& desired) const {
+    TextFont font = m_defaultFont;
+    if (const auto it = desired.props.find("font"); it != desired.props.end()) {
+      if (const auto* own = std::get_if<UiFont>(&it->second)) {
+        font.size = own->size.value_or(font.size);
+        font.weight = own->weight.value_or(font.weight);
+        font.family = own->family.value_or(font.family);
+        font.italic = own->italic.value_or(font.italic);
+      } else {
+        warnMistypedOptionalProp(desired, "font", "a table");
+      }
     }
+    font.size *= m_scale * m_fontScale;
+    return font;
+  }
+
+  void UiTreeReconciler::applyLabelProps(Label& label, const UiTreeNode& desired) {
+    label.setFont(fontProp(desired));
     LabelBaselineMode baselineMode = LabelBaselineMode::Text;
     if (const std::string* baseline = strProp(desired, "baseline")) {
       if (auto mode = labelBaselineModeFromToken(*baseline)) {
@@ -1524,20 +1504,10 @@ namespace ui {
     if (const std::string* text = strProp(desired, "text")) {
       label.setText(*text);
     }
-    if (const double* fontSize = numProp(desired, "fontSize")) {
-      label.setFontSize(static_cast<float>(*fontSize) * m_scale * m_fontScale);
-    } else {
-      label.setFontSize(Style::fontSizeBody * m_scale * m_fontScale);
-    }
     if (auto color = parseColor(desired, "color")) {
       label.setColor(*color);
     } else {
       label.setColor(m_defaultLabelColor);
-    }
-    if (auto weight = parseFontWeight(desired)) {
-      label.setFontWeight(*weight);
-    } else {
-      label.setFontWeight(m_defaultFontWeight);
     }
     if (const double* maxWidth = numProp(desired, "maxWidth")) {
       label.setMaxWidth(static_cast<float>(*maxWidth) * m_scale);
@@ -1575,7 +1545,6 @@ namespace ui {
     }
 
     const auto scaled = [this](double v) { return static_cast<float>(v) * m_scale; };
-    const auto scaledFont = [this](double v) { return static_cast<float>(v) * m_scale * m_fontScale; };
 
     // Common node props.
     if (const bool* visible = boolProp(desired, "visible")) {
@@ -2145,14 +2114,12 @@ namespace ui {
       } else if (hasGlyph) {
         button->setText("");
       }
-      if (const double* fontSize = numProp(desired, "fontSize")) {
-        button->setFontSize(scaledFont(*fontSize));
-      } else if (text != nullptr && !text->empty()) {
-        // Guarded on non-empty text: setFontSize creates the label, which
-        // would flip a glyph-only button to the taller text chrome tier.
-        button->setFontSize(Style::fontSizeBody * m_scale * m_fontScale);
+      if (desired.props.contains("font") || (text != nullptr && !text->empty())) {
+        // Not for a glyph-only button: setFont creates the label, which
+        // would flip it to the taller text chrome tier.
+        button->setFont(fontProp(desired));
       }
-      // After setFontSize, which also resizes an existing font glyph.
+      // After setFont, which also resizes an existing font glyph.
       const double* glyphSizeProp = numProp(desired, "glyphSize");
       const float resolvedGlyphSize = glyphSizeProp != nullptr ? scaled(*glyphSizeProp) : Style::fontSizeBody * m_scale;
       if (glyph != nullptr) {
@@ -2508,11 +2475,7 @@ namespace ui {
       if (const std::string* placeholder = strProp(desired, "placeholder")) {
         input->setPlaceholder(*placeholder);
       }
-      if (const double* fontSize = numProp(desired, "fontSize")) {
-        input->setFontSize(scaledFont(*fontSize));
-      } else {
-        input->setFontSize(Style::fontSizeBody * m_scale * m_fontScale);
-      }
+      input->setFont(fontProp(desired));
       // Multiline before password: they are mutually exclusive and multiline wins.
       if (const bool* multiline = boolProp(desired, "multiline")) {
         input->setMultiline(*multiline);

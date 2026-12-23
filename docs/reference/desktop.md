@@ -52,8 +52,16 @@ Background options are shared. Text options depend on the widget. Add the keys f
 | `background_padding` | int | `10` | Padding between content and background edge. |
 | `background_radius` | int | `12` | Corner radius in logical pixels. |
 | `color` | color |  | Text/glyph color role or hex value. |
-| `font_family` | string | `""` | Typeface for this widget. |
 | `shadow` | bool | `true` | Draw a drop shadow behind text and glyphs for readability on wallpapers. |
+
+## `[desktop_widgets.widget.<name>.settings.font]`
+
+For `button`, `calendar`, `clock`, `label`, `media_player`, `sysmon`, `volume` and `weather`.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `family` | string | `""` | Typeface for this widget. |
+| `italic` | bool | `false` | Slant this widget's text. |
 
 ## `clock`
 
@@ -70,7 +78,6 @@ Background options are shared. Text options depend on the widget. Add the keys f
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `font_family` | string | `""` | Typeface for calendar text. |
 | `show_events` | bool | `true` | Show the selected day's event list beside the month grid. |
 | `show_events_location` | bool | `false` | Show each event's location below its time in the event list. |
 | `show_week_numbers` | bool | `false` | Show ISO week numbers beside the month grid. |

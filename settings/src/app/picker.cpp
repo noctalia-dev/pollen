@@ -611,7 +611,7 @@ namespace pollen {
             .value = std::get<std::string>(m_model.get(field)),
             .placeholder = field.path == PathKind::Directory ? i18n::tr("settings.picker.folder-path")
                                                              : i18n::tr("settings.picker.file-path"),
-            .fontSize = Style::fontSizeCaption,
+            .font = TextFont{.size = Style::fontSizeCaption},
             .enabled = active,
             .width = width - Style::controlHeight - Style::spaceSm,
             .height = Style::controlHeight,

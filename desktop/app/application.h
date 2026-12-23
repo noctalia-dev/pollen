@@ -221,7 +221,7 @@ private:
   bool setOutputPower(bool on);
   void onIconThemeChanged();
   void refreshIconConsumers();
-  // Applies the effective shell font family and [shell] font_size to the renderer; true if either changed.
+  // Applies the effective shell font family and size to the renderer; true if either changed.
   bool syncShellFont();
   void refreshFontConsumers();
   // Points SVG icons of a theme that follows the color scheme at the current palette; true when that changed

@@ -25,8 +25,7 @@ ColorPickerSheet::ColorPickerSheet(float chromeScale) : m_chromeScale(std::max(0
       ui::label({
           .out = &m_title,
           .text = i18n::tr("ui.dialogs.color-picker.title"),
-          .fontSize = Style::fontSizeTitle * m_chromeScale,
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = Style::fontSizeTitle * m_chromeScale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::Primary),
       })
   );

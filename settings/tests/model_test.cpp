@@ -633,8 +633,8 @@ int main() {
   m.resetPage("apps");
   TEST_CHECK(m.changedCount() == 0);
   TEST_CHECK(setting("audio.sound_theme").choices.front() == "freedesktop");
-  TEST_CHECK(setting("bar.font_family").control == Control::FontFamily);
-  TEST_CHECK(setting("bar.font_weight").control == Control::FontWeight);
+  TEST_CHECK(setting("bar.font.family").control == Control::FontFamily);
+  TEST_CHECK(setting("bar.font.weight").control == Control::FontWeight);
   TEST_CHECK(setting("widget.common.color").control == Control::Color);
   TEST_CHECK(setting("widget.volume.device").control == Control::Segmented);
   TEST_CHECK(setting("widget.sysmon.stat").control == Control::Choice);

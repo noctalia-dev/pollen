@@ -97,8 +97,8 @@ void Application::initUiRenderSurfacesAndSettings() {
 }
 
 bool Application::syncShellFont() {
-  std::string family = text::resolveFontFamily(m_configService.config().shell.fontFamily);
-  const float scale = static_cast<float>(m_configService.config().shell.fontSize) / Style::fontSizeBody;
+  std::string family = text::resolveFontFamily(m_configService.config().shell.font.family);
+  const float scale = static_cast<float>(m_configService.config().shell.font.size) / Style::fontSizeBody;
   if (family == m_appliedFontFamily && scale == m_appliedTextScale) {
     return false;
   }

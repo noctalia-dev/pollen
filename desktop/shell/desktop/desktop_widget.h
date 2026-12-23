@@ -2,6 +2,7 @@
 
 #include "config/config_types.h"
 #include "render/scene/node.h"
+#include "render/text/text_font.h"
 #include "ui/palette.h"
 
 #include <cmath>
@@ -9,9 +10,11 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 class AnimationManager;
 class Box;
+class Label;
 class Renderer;
 
 class DesktopWidget {
@@ -73,9 +76,9 @@ public:
     m_boxWidth = width;
     m_boxHeight = height;
   }
-  // Font family for the widget's text (empty = inherit the shell font). Stored here and applied to
-  // labels during layout() so it survives widget rebuilds, not just live setting changes.
-  void setFontFamily(const std::string& family) { m_fontFamily = family; }
+  // Family and slant for the widget's text. Stored here and applied to labels during layout() so it
+  // survives widget rebuilds, not just live setting changes. Size and weight belong to each widget.
+  void setFont(TextFont font) { m_font = std::move(font); }
   // Desktop widget editor keeps widgets visible for layout even when runtime idle-hide applies.
   virtual void setEditorPreview(bool enabled) noexcept { (void)enabled; }
   void setBackgroundStyle(const ColorSpec& color, float radius, float padding);
@@ -127,13 +130,9 @@ protected:
   // Refreshes any Renderer pointer the widget itself retains.
   virtual void doRebindRenderer(Renderer& renderer) { (void)renderer; }
 
-  // Push the widget's configured font family onto every text node it owns. Empty family means
-  // inherit the shell font. The base handles the `font_family` setting and the relayout; text
-  // widgets override this to apply it to their labels.
-  virtual void onFontFamilyChanged(const std::string& family, Renderer& renderer) {
-    (void)family;
-    (void)renderer;
-  }
+  // Long-lived labels that take the configured `font`; entries may be null.
+  virtual std::vector<Label*> fontLabels() const { return {}; }
+  void applyFont();
   // Content is centered in boxed desktop widgets by default. Widgets with text that should be
   // start-aligned can opt into the tile's leading edge without changing their intrinsic size.
   virtual bool contentAlignsToStart() const noexcept { return false; }
@@ -148,7 +147,7 @@ protected:
   float m_baseScale = 1.0F;
   float m_boxWidth = 0.0F;
   float m_boxHeight = 0.0F;
-  std::string m_fontFamily; // empty = inherit the shell font
+  TextFont m_font; // an empty family inherits the shell font
   // High-water marks of the natural content size (measured at base scale), so the box-fit factor
   // tracks the widest content ever seen rather than the live content. This keeps the font size
   // stable for dynamic text (e.g. a seconds clock in a proportional font) instead of breathing

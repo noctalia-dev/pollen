@@ -14,20 +14,19 @@ namespace {
 
   class StubRenderer final : public Renderer {
   public:
-    TextMetrics measureText(
-        std::string_view, float fontSize, const TextFont&, float, int, TextAlign, TextEllipsize, bool
-    ) override {
-      return TextMetrics{.bottom = fontSize};
+    TextMetrics
+    measureText(std::string_view, const TextFont& font, float, int, TextAlign, TextEllipsize, bool) override {
+      return TextMetrics{.bottom = font.size};
     }
 
-    TextMetrics measureFont(float fontSize, const TextFont&) override { return TextMetrics{.bottom = fontSize}; }
+    TextMetrics measureFont(const TextFont& font) override { return TextMetrics{.bottom = font.size}; }
 
     void measureTextCursorStops(
-        std::string_view, float, const std::vector<std::size_t>&, std::vector<float>&, const TextFont&
+        std::string_view, const TextFont&, const std::vector<std::size_t>&, std::vector<float>&
     ) override {}
 
     void measureTextCursorStopsWrapped(
-        std::string_view, float, const std::vector<std::size_t>&, float, std::vector<TextCursorStop>&, const TextFont&
+        std::string_view, const TextFont&, const std::vector<std::size_t>&, float, std::vector<TextCursorStop>&
     ) override {}
 
     TextMetrics measureGlyph(char32_t, float) override { return TextMetrics{.width = 18.0F}; }

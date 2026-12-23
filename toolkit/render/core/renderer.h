@@ -1,12 +1,12 @@
 #pragma once
 
 #include "render/core/mat3.h"
+#include "render/text/text_font.h"
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -18,32 +18,6 @@ enum class TextAlign : std::uint8_t { Start, Center, End };
 // Which end of an overflowing single line is replaced with the ellipsis.
 // Start keeps the tail (useful for file paths: "…/long/mount/point").
 enum class TextEllipsize : std::uint8_t { End, Start, Middle };
-
-enum class FontWeight : int {
-  Thin = 100,
-  UltraLight = 200,
-  Light = 300,
-  SemiLight = 350,
-  Book = 380,
-  Normal = 400,
-  Medium = 500,
-  SemiBold = 600,
-  Bold = 700,
-  UltraBold = 800,
-  Heavy = 900,
-  UltraHeavy = 1000,
-};
-
-// Font selection for a run of text. An empty family means the renderer-global
-// family (shell.font_family). `features` is an OpenType feature list in Pango's
-// font-features syntax (e.g. "tnum"); empty applies the font defaults.
-struct TextFont {
-  FontWeight weight = FontWeight::Normal;
-  std::string family;
-  std::string features;
-
-  bool operator==(const TextFont&) const = default;
-};
 
 // Caret geometry for one byte offset in a laid-out text: caret x, top and
 // height in logical px from the layout origin. The wrapped variant of the
@@ -102,35 +76,34 @@ public:
   virtual ~Renderer() = default;
 
   virtual TextMetrics measureText(
-      std::string_view text, float fontSize, const TextFont& font = {}, float maxWidth = 0.0F, int maxLines = 0,
+      std::string_view text, const TextFont& font = {}, float maxWidth = 0.0F, int maxLines = 0,
       TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
   ) = 0;
-  // Metrics of `font` at the given size.
-  virtual TextMetrics measureFont(float fontSize, const TextFont& font = {}) = 0;
+  virtual TextMetrics measureFont(const TextFont& font = {}) = 0;
 
   // Canonical "as tall as a line of text" row height: the rounded vertical
   // extent of the given font. Bar capsule heights and content widgets that must
   // align with text (e.g. the audio visualizer) size their cross-axis to this
   // instead of re-deriving font metrics by hand. Backed by measureFont(), which
   // is memoized, so it is safe to call from every layout pass.
-  virtual float fontRowExtent(float fontSize, const TextFont& font = {}) {
-    const TextMetrics m = measureFont(fontSize, font);
+  virtual float fontRowExtent(const TextFont& font = {}) {
+    const TextMetrics m = measureFont(font);
     return std::round(m.bottom - m.top);
   }
   virtual void measureTextCursorStops(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, std::vector<float>& outStops,
-      const TextFont& font = {}
+      std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+      std::vector<float>& outStops
   ) = 0;
   // Like measureTextCursorStops, but lays the text out wrapped at maxWidth
   // (word-char wrap, '\n' honored; the same layout the draw path uses for a
   // maxLines=0 text node) and reports full caret rects instead of x only.
   virtual void measureTextCursorStopsWrapped(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-      std::vector<TextCursorStop>& outStops, const TextFont& font = {}
+      std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets, float maxWidth,
+      std::vector<TextCursorStop>& outStops
   ) = 0;
   virtual std::unique_ptr<TextSelectionLayout> makeTextSelectionLayout(
-      std::string_view /*text*/, float /*fontSize*/, const TextFont& /*font*/, float /*maxWidth*/, int /*maxLines*/,
-      TextAlign /*align*/, TextEllipsize /*ellipsize*/, bool /*markup*/
+      std::string_view /*text*/, const TextFont& /*font*/, float /*maxWidth*/, int /*maxLines*/, TextAlign /*align*/,
+      TextEllipsize /*ellipsize*/, bool /*markup*/
   ) {
     return nullptr;
   }
@@ -138,8 +111,8 @@ public:
   // byteOffsets[i + 1], laid out on one line like measureTextCursorStops. Right-to-left runs put the
   // spans out of byte order. Leaves outSpans empty when the renderer cannot shape text.
   virtual void measureTextCharSpans(
-      std::string_view /*text*/, float /*fontSize*/, const std::vector<std::size_t>& /*byteOffsets*/,
-      std::vector<TextCharSpan>& outSpans, const TextFont& /*font*/ = {}
+      std::string_view /*text*/, const TextFont& /*font*/, const std::vector<std::size_t>& /*byteOffsets*/,
+      std::vector<TextCharSpan>& outSpans
   ) {
     outSpans.clear();
   }

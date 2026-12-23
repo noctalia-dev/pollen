@@ -46,14 +46,19 @@ namespace {
     return cairo_scaled_font_create(face, &fontMatrix, &ctm, fontOptions);
   }
 
-  CairoGlyphRenderer::TextMetrics metrics_from_extents(const cairo_text_extents_t& extents, float invScale) {
-    return CairoGlyphRenderer::TextMetrics{
+  TextMetrics metrics_from_extents(const cairo_text_extents_t& extents, float invScale) {
+    TextMetrics m{
         .width = static_cast<float>(extents.x_advance) * invScale,
         .left = static_cast<float>(extents.x_bearing) * invScale,
         .right = static_cast<float>(extents.x_bearing + extents.width) * invScale,
         .top = static_cast<float>(extents.y_bearing) * invScale,
         .bottom = static_cast<float>(extents.y_bearing + extents.height) * invScale,
     };
+    m.inkTop = m.top;
+    m.inkBottom = m.bottom;
+    m.inkLeft = m.left;
+    m.inkRight = m.right;
+    return m;
   }
 
 } // namespace
@@ -163,8 +168,7 @@ void CairoGlyphRenderer::evictIfNeeded() {
   }
 }
 
-CairoGlyphRenderer::TextMetrics
-CairoGlyphRenderer::measureGlyph(float contentScale, char32_t codepoint, float fontSize) {
+TextMetrics CairoGlyphRenderer::measureGlyph(float contentScale, char32_t codepoint, float fontSize) {
   if (m_face == nullptr || codepoint == 0 || fontSize <= 0.0F) {
     return {};
   }

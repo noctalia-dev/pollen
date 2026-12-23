@@ -174,6 +174,12 @@ namespace {
     return getBoolSetting(settings, "shadow", true) && !getBoolSetting(settings, "background", true);
   }
 
+  TextFont fontSetting(const std::unordered_map<std::string, WidgetSettingValue>& settings) {
+    return {
+        .family = getStringSetting(settings, "font.family"), .italic = getBoolSetting(settings, "font.italic", false)
+    };
+  }
+
   void applyCommonSettings(
       DesktopWidget& widget, const std::unordered_map<std::string, WidgetSettingValue>& settings,
       bool defaultBackground = true
@@ -187,7 +193,7 @@ namespace {
     }
     // Stored on the widget and pushed onto its text nodes during layout(), so the chosen font
     // survives widget rebuilds (constructor settings bake in; this does not).
-    widget.setFontFamily(getStringSetting(settings, "font_family", ""));
+    widget.setFont(fontSetting(settings));
   }
 
 } // namespace
@@ -359,7 +365,7 @@ std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
         .labelColor = getOptionalColorSpecSetting(settings, "color"),
         .hoverBackground = getOptionalColorSpecSetting(settings, "hover_background"),
     });
-    widget->setFontFamily(getStringSetting(settings, "font_family", ""));
+    widget->setFont(fontSetting(settings));
     widget->setContentScale(contentScale);
     return widget;
   }

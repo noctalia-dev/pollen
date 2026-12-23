@@ -63,7 +63,9 @@ namespace pollen {
           return value->second;
         }
       }
-      if (s.id == "widget.common.capsule" || s.id == "widget.common.show_tooltip") {
+      if (s.id == "widget.common.capsule"
+          || s.id == "widget.common.show_tooltip"
+          || s.id == "widget.common.font.italic") {
         return get("bar." + s.widgetKey);
       }
       return s.initial;

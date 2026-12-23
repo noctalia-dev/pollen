@@ -153,8 +153,7 @@ void BatteryWidget::createGraphicMode() {
     container->addChild(
         ui::label({
             .out = &m_overlayLabel,
-            .fontWeight = labelFontWeight(),
-            .fontFamily = labelFontFamily(),
+            .font = labelFont(),
             .color = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)),
             .textAlign = TextAlign::Center,
         })
@@ -191,9 +190,7 @@ void BatteryWidget::createGlyphMode() {
   container->addChild(
       ui::label({
           .out = &m_label,
-          .fontSize = Style::fontSizeBody * fontScale(),
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
           .visible = m_showLabel,
       })
   );
@@ -205,9 +202,7 @@ void BatteryWidget::createLabelOnlyMode() {
   container->addChild(
       ui::label({
           .out = &m_label,
-          .fontSize = Style::fontSizeBody * fontScale(),
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
           .visible = m_showLabel,
       })
   );
@@ -253,8 +248,7 @@ void BatteryWidget::layoutGraphicMode(Renderer& renderer) {
   float labelW = 0.0F;
   if (showLabel) {
     float fontSize = (m_isVertical ? Style::fontSizeMini : Style::fontSizeCaption) * fontScale();
-    const FontWeight fontWeight = std::max(labelFontWeight(), FontWeight::SemiBold);
-    m_overlayLabel->setFontWeight(fontWeight);
+    m_overlayLabel->setFontWeight(std::max(labelFont().weight, FontWeight::SemiBold));
     m_overlayLabel->setMinWidth(0.0F);
     m_overlayLabel->setFontSize(fontSize);
     m_overlayLabel->measure(renderer);
@@ -266,7 +260,7 @@ void BatteryWidget::layoutGraphicMode(Renderer& renderer) {
     }
     labelW = m_overlayLabel->width();
     if (m_isVertical) {
-      labelW = std::max(labelW, std::ceil(renderer.measureText("00", fontSize, m_overlayLabel->font()).width));
+      labelW = std::max(labelW, std::ceil(renderer.measureText("00", m_overlayLabel->font()).width));
     }
   }
   if (showStateGlyph) {
@@ -349,7 +343,7 @@ void BatteryWidget::layoutLabelOnlyMode(Renderer& renderer, float /*containerWid
     return;
   }
 
-  m_label->setFontSize((m_isVertical ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+  m_label->setFontSize(labelFontSize(m_isVertical));
   m_label->measure(renderer);
   rootNode->setSize(m_label->width(), m_label->height());
 }
@@ -516,7 +510,7 @@ void BatteryWidget::syncState(Renderer& renderer) {
     }
 
     if (m_label != nullptr && m_showLabel) {
-      m_label->setFontSize((m_isVertical ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+      m_label->setFontSize(labelFontSize(m_isVertical));
       m_label->setText(buildLabelText(pct, s));
       m_label->setColor(labelColor);
       m_label->measure(renderer);
@@ -526,7 +520,7 @@ void BatteryWidget::syncState(Renderer& renderer) {
     const ColorSpec fgColor = isWarning ? m_warningColor : normalFgColor;
 
     if (m_label != nullptr && m_showLabel) {
-      m_label->setFontSize((m_isVertical ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+      m_label->setFontSize(labelFontSize(m_isVertical));
       m_label->setText(buildLabelText(pct, s));
       m_label->setColor(fgColor);
       m_label->measure(renderer);

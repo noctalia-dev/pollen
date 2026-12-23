@@ -1,5 +1,7 @@
 #pragma once
 
+#include "render/text/text_font.h"
+
 #include <chrono>
 #include <functional>
 #include <string>
@@ -54,7 +56,7 @@ namespace calendar_view {
     bool showWeekNumbers = false;
     float scale = 1.0F;
     MonthLayout layout;
-    std::string fontFamily;
+    TextFont font; // family and slant for all text; each label sets its own size
     std::function<void(Date date, int monthShift)> onDateSelected;
     std::function<void(Date date)> onDateRightClicked;
   };
@@ -73,7 +75,7 @@ namespace calendar_view {
     bool showEventsLocation = false;
     std::string_view dateFormat;
     std::string_view timeFormat;
-    std::string fontFamily;
+    TextFont font; // family and slant for all text; each label sets its own size
     EventListState* state = nullptr;
     CompositorPlatform* platform = nullptr;
     bool hidePastEvents = false;              // applies only when the selected day is today

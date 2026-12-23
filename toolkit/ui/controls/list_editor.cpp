@@ -20,7 +20,7 @@ namespace {
   std::unique_ptr<Label> makeListLabel(std::string_view text, float scale) {
     return ui::label({
         .text = std::string(text),
-        .fontSize = Style::fontSizeBody * scale,
+        .font = {.size = Style::fontSizeBody * scale},
         .color = colorSpecFromRole(ColorRole::OnSurface),
     });
   }
@@ -225,7 +225,7 @@ void ListEditor::rebuildRows() {
           ui::button({
               .text = m_addLabel,
               .glyph = "add",
-              .fontSize = Style::fontSizeBody * m_scale,
+              .font = TextFont{.size = Style::fontSizeBody * m_scale},
               .glyphSize = Style::fontSizeBody * m_scale,
               .enabled = !atCapacity,
               .variant = ButtonVariant::Default,
@@ -255,7 +255,7 @@ void ListEditor::rebuildRows() {
     auto addInput = ui::input({
         .out = &addInputPtr,
         .placeholder = m_addPlaceholder,
-        .fontSize = Style::fontSizeBody * m_scale,
+        .font = TextFont{.size = Style::fontSizeBody * m_scale},
         .controlHeight = Style::controlHeight * m_scale,
         .horizontalPadding = Style::spaceSm * m_scale,
         .height = Style::controlHeight * m_scale,
@@ -297,7 +297,7 @@ void ListEditor::rebuildRows() {
         ui::button({
             .text = m_addLabel,
             .glyph = "add",
-            .fontSize = Style::fontSizeBody * m_scale,
+            .font = TextFont{.size = Style::fontSizeBody * m_scale},
             .glyphSize = Style::fontSizeBody * m_scale,
             .enabled = false,
             .variant = ButtonVariant::Default,

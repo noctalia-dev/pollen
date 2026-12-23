@@ -104,15 +104,7 @@ namespace ui {
     }
 
     void applyLabelProps(Label& label, LabelProps& props) {
-      if (props.fontSize.has_value()) {
-        label.setFontSize(*props.fontSize);
-      }
-      if (props.fontFamily.has_value()) {
-        label.setFontFamily(std::move(*props.fontFamily));
-      }
-      if (props.fontFeatures.has_value()) {
-        label.setFontFeatures(std::move(*props.fontFeatures));
-      }
+      label.setFont(std::move(props.font));
       if (props.color.has_value()) {
         label.setColor(*props.color);
       }
@@ -124,9 +116,6 @@ namespace ui {
       }
       if (props.maxLines.has_value()) {
         label.setMaxLines(*props.maxLines);
-      }
-      if (props.fontWeight.has_value()) {
-        label.setFontWeight(*props.fontWeight);
       }
       if (props.textAlign.has_value()) {
         label.setTextAlign(*props.textAlign);
@@ -275,8 +264,8 @@ namespace ui {
     if (props.placeholder.has_value()) {
       control->setPlaceholder(*props.placeholder);
     }
-    if (props.fontSize.has_value()) {
-      control->setFontSize(*props.fontSize);
+    if (props.font.has_value()) {
+      control->setFont(std::move(*props.font));
     }
     if (props.controlHeight.has_value()) {
       control->setControlHeight(*props.controlHeight);
@@ -298,9 +287,6 @@ namespace ui {
     }
     if (props.embeddedOnSolidPrimary.has_value()) {
       control->setEmbeddedOnSolidPrimary(*props.embeddedOnSolidPrimary);
-    }
-    if (props.fontWeight.has_value()) {
-      control->setFontWeight(*props.fontWeight);
     }
     if (props.minLayoutWidth.has_value()) {
       control->setMinLayoutWidth(*props.minLayoutWidth);
@@ -350,8 +336,8 @@ namespace ui {
     if (props.glyph.has_value()) {
       control->setGlyph(*props.glyph);
     }
-    if (props.fontSize.has_value()) {
-      control->setFontSize(*props.fontSize);
+    if (props.font.has_value()) {
+      control->setFont(std::move(*props.font));
     }
     if (props.glyphSize.has_value()) {
       control->setGlyphSize(*props.glyphSize);

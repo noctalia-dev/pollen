@@ -76,31 +76,6 @@ public:
 private:
   friend class ScaledRenderer;
 
-  // Scale-parameterized measurement/text ops. ScaledRenderer forwards here with
-  // an explicit scale; no call mutates any shared render scale.
-  TextMetrics measureTextScaled(
-      float scale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-      TextAlign align, TextEllipsize ellipsize, bool useMarkup
-  );
-  TextMetrics measureFontScaled(float scale, float fontSize, const TextFont& font);
-  void measureTextCursorStopsScaled(
-      float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<float>& outStops, const TextFont& font
-  );
-  void measureTextCursorStopsWrappedScaled(
-      float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-      std::vector<TextCursorStop>& outStops, const TextFont& font
-  );
-  std::unique_ptr<TextSelectionLayout> makeTextSelectionLayoutScaled(
-      float scale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-      TextAlign align, TextEllipsize ellipsize, bool markup
-  );
-  void measureTextCharSpansScaled(
-      float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<TextCharSpan>& outSpans, const TextFont& font
-  );
-  TextMetrics measureGlyphScaled(float scale, char32_t codepoint, float fontSize);
-
   bool makeCurrentNoSurface();
   void handleGraphicsReset(RenderGraphicsResetStatus status);
 

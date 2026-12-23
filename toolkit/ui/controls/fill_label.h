@@ -38,7 +38,6 @@ private:
   struct ShapeKey {
     std::string text;
     TextFont font;
-    float fontSize = 0.0F;
     float width = 0.0F;
     float height = 0.0F;
     float maxWidth = 0.0F;

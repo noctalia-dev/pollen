@@ -1,5 +1,6 @@
 #include "config/override_table.h"
 
+#include "config/widget_config.h"
 #include "core/input/key_chord.h"
 
 #include <algorithm>
@@ -8,37 +9,6 @@
 namespace pollen::desktop::config {
 
   namespace {
-
-    void insertWidgetSetting(toml::table& table, const std::string& key, const WidgetSettingValue& value) {
-      std::visit(
-          [&](const auto& concrete) {
-            using T = std::decay_t<decltype(concrete)>;
-            if constexpr (std::is_same_v<T, std::vector<std::string>>) {
-              toml::array array;
-              for (const auto& item : concrete) {
-                array.push_back(item);
-              }
-              table.insert_or_assign(key, std::move(array));
-            } else if constexpr (std::is_same_v<T, WidgetSettingStringMap>) {
-              toml::table mapTable;
-              std::vector<std::string> mapKeys;
-              mapKeys.reserve(concrete.size());
-              for (const auto& [mapKey, mapValue] : concrete) {
-                (void)mapValue;
-                mapKeys.push_back(mapKey);
-              }
-              std::ranges::sort(mapKeys);
-              for (const auto& mapKey : mapKeys) {
-                mapTable.insert_or_assign(mapKey, concrete.at(mapKey));
-              }
-              table.insert_or_assign(key, std::move(mapTable));
-            } else {
-              table.insert_or_assign(key, concrete);
-            }
-          },
-          value
-      );
-    }
 
     void pruneEmptyOverrideTables(
         toml::table& root, const std::vector<std::string>& changedPath, std::size_t preserveDepth = 0

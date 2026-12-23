@@ -16,14 +16,12 @@
 
 namespace {
 
-  void configureLabel(Label* label, const std::string& text, bool visible, float contentScale, FontWeight fontWeight) {
+  void configureLabel(Label* label, const std::string& text, bool visible) {
     if (label == nullptr) {
       return;
     }
 
     label->setVisible(visible);
-    label->setFontSize(Style::fontSizeBody * contentScale);
-    label->setFontWeight(fontWeight);
     label->setText(text);
   }
 
@@ -49,21 +47,21 @@ void LockKeysWidget::create() {
   rootNode->addChild(
       ui::label({
           .out = &m_capsLabel,
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
       })
   );
 
   rootNode->addChild(
       ui::label({
           .out = &m_numLabel,
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
       })
   );
 
   rootNode->addChild(
       ui::label({
           .out = &m_scrollLabel,
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(Style::fontSizeBody * fontScale()),
       })
   );
 
@@ -206,15 +204,14 @@ void LockKeysWidget::sync(Renderer& renderer) {
   const bool full = m_displayMode == DisplayMode::Full;
   configureLabel(
       m_capsLabel, full ? i18n::tr("bar.widgets.lock-keys.caps") : i18n::tr("bar.widgets.lock-keys.caps-short"),
-      capsVisible, fontScale(), labelFontWeight()
+      capsVisible
   );
   configureLabel(
-      m_numLabel, full ? i18n::tr("bar.widgets.lock-keys.num") : i18n::tr("bar.widgets.lock-keys.num-short"),
-      numVisible, fontScale(), labelFontWeight()
+      m_numLabel, full ? i18n::tr("bar.widgets.lock-keys.num") : i18n::tr("bar.widgets.lock-keys.num-short"), numVisible
   );
   configureLabel(
       m_scrollLabel, full ? i18n::tr("bar.widgets.lock-keys.scroll") : i18n::tr("bar.widgets.lock-keys.scroll-short"),
-      scrollVisible, fontScale(), labelFontWeight()
+      scrollVisible
   );
 
   if (m_capsLabel != nullptr) {

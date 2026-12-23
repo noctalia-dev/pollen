@@ -22,6 +22,7 @@
 #include "config/widget_setting_value.h"
 #include "core/input/key_chord.h"
 #include "core/input/keybind_action.h"
+#include "render/text/text_font.h"
 #include "system/sysmon_threshold_profile.h"
 #include "ui/style.h"
 
@@ -214,8 +215,7 @@ struct CommonWidgetOptions {
   bool showTooltip = true;
   std::optional<ColorSpec> color;
   std::optional<ColorSpec> iconColor;
-  std::optional<std::int64_t> labelFontWeight;
-  std::string labelFontFamily;
+  TextFont font; // resolved family, weight and slant; the widget picks sizes
   std::string customLabel;
   bool showGlyph = true;
   WidgetBarCapsuleSpec capsule;

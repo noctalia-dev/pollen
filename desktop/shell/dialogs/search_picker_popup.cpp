@@ -117,8 +117,7 @@ void SearchPickerPopup::populateContent(Node* contentParent, std::uint32_t /*wid
   header->addChild(
       ui::label({
           .text = m_title,
-          .fontSize = Style::fontSizeBody * m_scale,
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = Style::fontSizeBody * m_scale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::OnSurface),
       })
   );

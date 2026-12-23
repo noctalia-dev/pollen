@@ -42,23 +42,22 @@ namespace control_center {
         {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
         ui::label(
             {.out = &m_title,
-             .fontSize = Style::fontSizeTitle * scale,
-             .fontWeight = FontWeight::SemiBold,
+             .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
              .maxLines = 1,
              .flexGrow = 1.0F}
         ),
-        ui::label({.out = &m_peak, .fontSize = caption, .color = muted, .maxLines = 1})
+        ui::label({.out = &m_peak, .font = {.size = caption}, .color = muted, .maxLines = 1})
     );
     auto times = ui::row({.out = &m_times});
     auto directions = ui::row({.out = &m_directions});
-    auto values = ui::row({}, ui::label({.out = &m_value, .fontSize = caption, .color = muted}));
+    auto values = ui::row({}, ui::label({.out = &m_value, .font = {.size = caption}, .color = muted}));
     auto comparisons =
-        ui::row({.out = &m_comparisons}, ui::label({.out = &m_comparison, .fontSize = caption, .color = muted}));
+        ui::row({.out = &m_comparisons}, ui::label({.out = &m_comparison, .font = {.size = caption}, .color = muted}));
     for (auto& hour : m_hours) {
       times->addChild(
           ui::label(
               {.out = &hour.time,
-               .fontSize = caption,
+               .font = {.size = caption},
                .color = muted,
                .maxLines = 1,
                .textAlign = TextAlign::Center,
@@ -77,8 +76,7 @@ namespace control_center {
       values->addChild(
           ui::label(
               {.out = &hour.value,
-               .fontSize = Style::fontSizeTitle * scale,
-               .fontWeight = FontWeight::SemiBold,
+               .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
                .maxLines = 1,
                .textAlign = TextAlign::Center,
                .flexGrow = 1.0F}
@@ -87,7 +85,7 @@ namespace control_center {
       comparisons->addChild(
           ui::label(
               {.out = &hour.comparison,
-               .fontSize = Style::fontSizeBody * scale,
+               .font = {.size = Style::fontSizeBody * scale},
                .color = muted,
                .maxLines = 1,
                .textAlign = TextAlign::Center,
@@ -177,9 +175,7 @@ namespace control_center {
       break;
     }
 
-    const auto labelWidth = [&](Label* label) {
-      return renderer.measureText(label->text(), label->fontSize(), label->font()).width;
-    };
+    const auto labelWidth = [&](Label* label) { return renderer.measureText(label->text(), label->font()).width; };
     m_cellWidth = Style::controlHeightSm * m_scale;
     for (std::size_t i = 0; i < m_count; ++i) {
       const auto& hour = hours[i];

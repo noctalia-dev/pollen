@@ -123,7 +123,10 @@ std::unique_ptr<Flex> WeatherTab::createCurrent() {
         {.align = FlexAlign::Center},
         ui::glyph({.glyph = glyph, .glyphSize = scaled(Style::baseGlyphSize), .color = color}),
         ui::label(
-            {.out = value, .fontSize = scaled(Style::fontSizeBody), .fontWeight = weight, .color = color, .maxLines = 1}
+            {.out = value,
+             .font = {.size = scaled(Style::fontSizeBody), .weight = weight},
+             .color = color,
+             .maxLines = 1}
         )
     );
   };
@@ -139,24 +142,21 @@ std::unique_ptr<Flex> WeatherTab::createCurrent() {
               ui::glyph({.glyph = "map-pin", .glyphSize = scaled(Style::baseGlyphSize), .color = primary}),
               ui::label(
                   {.out = &m_view.location,
-                   .fontSize = scaled(Style::fontSizeBody),
-                   .fontWeight = FontWeight::SemiBold,
+                   .font = {.size = scaled(Style::fontSizeBody), .weight = FontWeight::SemiBold},
                    .maxLines = 1,
                    .flexGrow = 1.0F}
               )
           ),
           ui::label(
               {.out = &m_view.temperature,
-               .fontSize = scaled(kTemperatureSize),
-               .fontWeight = FontWeight::Bold,
+               .font = {.size = scaled(kTemperatureSize), .weight = FontWeight::Bold},
                .maxLines = 1}
           ),
           ui::row(
               {.out = &m_view.summary, .align = FlexAlign::Center, .gap = small},
               ui::label(
                   {.out = &m_view.condition,
-                   .fontSize = scaled(Style::fontSizeTitle),
-                   .fontWeight = FontWeight::SemiBold,
+                   .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::SemiBold},
                    .maxLines = 1}
               ),
               ui::row(
@@ -165,7 +165,7 @@ std::unique_ptr<Flex> WeatherTab::createCurrent() {
                   temperature(&m_view.low, kLowGlyph, ColorRole::OnSurfaceVariant, FontWeight::Normal)
               )
           ),
-          ui::label({.out = &m_view.status, .fontSize = scaled(Style::fontSizeCaption), .maxLines = 1})
+          ui::label({.out = &m_view.status, .font = {.size = scaled(Style::fontSizeCaption)}, .maxLines = 1})
       )
   );
   currentCard->addChild(std::move(conditions));
@@ -174,11 +174,11 @@ std::unique_ptr<Flex> WeatherTab::createCurrent() {
       {.out = &m_view.prompt, .align = FlexAlign::Center, .justify = FlexJustify::Center, .gap = gap, .flexGrow = 1.0F},
       ui::glyph({.glyph = "weather-cloud-sun", .glyphSize = scaled(kCurrentGlyphSize), .color = primary}),
       ui::label(
-          {.out = &m_view.promptTitle, .fontSize = scaled(Style::fontSizeHeader), .fontWeight = FontWeight::SemiBold}
+          {.out = &m_view.promptTitle, .font = {.size = scaled(Style::fontSizeHeader), .weight = FontWeight::SemiBold}}
       ),
       ui::label(
           {.out = &m_view.promptBody,
-           .fontSize = scaled(Style::fontSizeBody),
+           .font = {.size = scaled(Style::fontSizeBody)},
            .color = muted,
            .maxLines = 2,
            .textAlign = TextAlign::Center}
@@ -187,7 +187,7 @@ std::unique_ptr<Flex> WeatherTab::createCurrent() {
           {.out = &m_view.settings,
            .text = i18n::tr("control-center.weather.open-settings"),
            .glyph = "map-pin",
-           .fontSize = scaled(Style::fontSizeBody),
+           .font = TextFont{.size = scaled(Style::fontSizeBody)},
            .controlHeight = scaled(Style::controlHeight),
            .onClick = [] { PanelManager::instance().openSettingsWindow("general"); }}
       )
@@ -210,14 +210,13 @@ std::unique_ptr<Flex> WeatherTab::createCurrent() {
             ui::label(
                 {.out = &caption,
                  .text = std::move(title),
-                 .fontSize = scaled(Style::fontSizeCaption),
+                 .font = {.size = scaled(Style::fontSizeCaption)},
                  .color = muted,
                  .maxLines = 1}
             ),
             ui::label(
                 {.out = &item.value,
-                 .fontSize = scaled(Style::fontSizeTitle),
-                 .fontWeight = FontWeight::SemiBold,
+                 .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::SemiBold},
                  .maxLines = 1}
             )
         ),
@@ -334,7 +333,7 @@ std::unique_ptr<Flex> WeatherTab::createForecast() {
       ui::label(
           {.out = &m_view.emptyForecast,
            .text = i18n::tr("control-center.weather.forecast-unavailable"),
-           .fontSize = scaled(Style::fontSizeBody),
+           .font = {.size = scaled(Style::fontSizeBody)},
            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
            .maxLines = 2,
            .textAlign = TextAlign::Center}
@@ -354,8 +353,9 @@ std::unique_ptr<Flex> WeatherTab::createForecast() {
         ),
         ui::label(
             {.out = value,
-             .fontSize = scaled(leading ? Style::fontSizeTitle : Style::fontSizeBody),
-             .fontWeight = leading ? FontWeight::SemiBold : FontWeight::Normal,
+             .font =
+                 {.size = scaled(leading ? Style::fontSizeTitle : Style::fontSizeBody),
+                  .weight = leading ? FontWeight::SemiBold : FontWeight::Normal},
              .color = color,
              .maxLines = 1,
              .textAlign = TextAlign::Start}
@@ -370,12 +370,11 @@ std::unique_ptr<Flex> WeatherTab::createForecast() {
             {.align = FlexAlign::Stretch, .gap = scaled(kCompactTextGap), .flexGrow = 1.0F},
             ui::label(
                 {.out = &day.time,
-                 .fontSize = scaled(Style::fontSizeBody),
-                 .fontWeight = FontWeight::SemiBold,
+                 .font = {.size = scaled(Style::fontSizeBody), .weight = FontWeight::SemiBold},
                  .maxLines = 1}
             ),
             ui::label(
-                {.out = &day.condition, .fontSize = scaled(Style::fontSizeCaption), .color = muted, .maxLines = 1}
+                {.out = &day.condition, .font = {.size = scaled(Style::fontSizeCaption)}, .color = muted, .maxLines = 1}
             )
         ),
         reading(&day.leadIcon, &day.leadValue, true), reading(&day.endIcon, &day.endValue, false)
@@ -508,7 +507,8 @@ void WeatherTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
 
     // Measure the full value before ellipsizing so even three-digit temperatures keep their unit.
     const float size = scaled(stack && m_view.status->visible() ? Style::fontSizeHeader * 2.0F : kTemperatureSize);
-    const float natural = renderer.measureText(m_view.temperature->text(), size, {FontWeight::Bold}).width;
+    const float natural =
+        renderer.measureText(m_view.temperature->text(), {.size = size, .weight = FontWeight::Bold}).width;
     if (available > 0 && natural > 0) {
       m_view.temperature->setFontSize(size * std::min(1.0F, available / natural));
     }
@@ -688,7 +688,7 @@ void WeatherTab::syncForecast(Renderer& renderer, const WeatherSnapshot& snapsho
   float leadWidth = 0;
   float endWidth = 0;
   const auto setReading = [&](Label& label, std::string_view text, float& width) {
-    width = std::max(width, renderer.measureText(text, label.fontSize(), label.font()).width);
+    width = std::max(width, renderer.measureText(text, label.font()).width);
     label.setText(text);
   };
 

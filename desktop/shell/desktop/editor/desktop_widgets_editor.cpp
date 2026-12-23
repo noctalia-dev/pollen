@@ -1137,8 +1137,7 @@ void DesktopWidgetsEditor::rebuildScene(OverlaySurface& surface) {
                       }),
                       ui::label({
                           .text = i18n::tr(m_profile.titleKey),
-                          .fontSize = Style::fontSizeBody,
-                          .fontWeight = FontWeight::Bold,
+                          .font = {.size = Style::fontSizeBody, .weight = FontWeight::Bold},
                       }),
                       std::move(toolbarHandleArea)
                   ),

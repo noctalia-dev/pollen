@@ -1455,17 +1455,23 @@
           "description": "Widgets on the trailing side of the bar.",
           "label": "End section"
         },
-        "font-family": {
-          "description": "Choose Inherit to use the interface font for widgets on this bar.",
-          "label": "Font family"
-        },
-        "font-scale": {
-          "description": "Scale factor for text across all widgets on this bar; per-widget font_scale multiplies this.",
-          "label": "Font scale"
-        },
-        "font-weight": {
-          "description": "Default weight for widget labels on this bar.",
-          "label": "Font weight"
+        "font": {
+          "family": {
+            "description": "Choose Inherit to use the interface font for widgets on this bar.",
+            "label": "Font family"
+          },
+          "italic": {
+            "description": "Slant widget text on this bar.",
+            "label": "Italic"
+          },
+          "scale": {
+            "description": "Scale factor for text across all widgets on this bar; each widget’s own scale multiplies this.",
+            "label": "Font scale"
+          },
+          "weight": {
+            "description": "Default weight for widget labels on this bar.",
+            "label": "Font weight"
+          }
         },
         "fit-content": {
           "description": "Center the bar around its widgets instead of filling the available edge.",
@@ -2925,13 +2931,15 @@
           "description": "Default date format for shell UI without its own setting.",
           "label": "Date format"
         },
-        "font-family": {
-          "description": "Font used by desktop surfaces.",
-          "label": "Interface font"
-        },
-        "font-size": {
-          "description": "Base size of interface text, in pixels.",
-          "label": "Text size"
+        "font": {
+          "family": {
+            "description": "Font used by desktop surfaces.",
+            "label": "Interface font"
+          },
+          "size": {
+            "description": "Base size of interface text, in pixels.",
+            "label": "Text size"
+          }
         },
         "icon-theme": {
           "description": "Icon theme for the desktop and window switcher. Default uses the hicolor icons, then Adwaita.",
@@ -3945,17 +3953,23 @@
             "description": "Show this widget in its bar.",
             "label": "Enabled"
           },
-          "font-family": {
-            "description": "Choose Inherit to use the bar’s font.",
-            "label": "Font family"
-          },
-          "font-scale": {
-            "description": "Scale the widget text.",
-            "label": "Font scale"
-          },
-          "font-weight": {
-            "description": "Choose Inherit to use the bar’s font weight.",
-            "label": "Font weight"
+          "font": {
+            "family": {
+              "description": "Choose Inherit to use the bar’s font.",
+              "label": "Font family"
+            },
+            "italic": {
+              "description": "Slant the text of this widget.",
+              "label": "Italic"
+            },
+            "scale": {
+              "description": "Scale the widget text.",
+              "label": "Font scale"
+            },
+            "weight": {
+              "description": "Choose Inherit to use the bar’s font weight.",
+              "label": "Font weight"
+            }
           },
           "icon-color": {
             "description": "Choose a theme color or a custom hex color, or inherit the bar color.",

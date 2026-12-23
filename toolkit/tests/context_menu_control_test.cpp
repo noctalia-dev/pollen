@@ -173,8 +173,8 @@ int main() {
     const auto text = labels(longShortcut, 0);
     const float natural = renderer
                               .measureText(
-                                  *shortLabel.front().shortcut, Style::fontSizeCaption, {}, 0.0F, 0, TextAlign::Start,
-                                  TextEllipsize::End, false
+                                  *shortLabel.front().shortcut, {.size = Style::fontSizeCaption}, 0.0F, 0,
+                                  TextAlign::Start, TextEllipsize::End, false
                               )
                               .width;
     TEST_CHECK(text[1]->width() + 1.0F >= natural);
@@ -228,7 +228,7 @@ int main() {
     picker.setContentScale(1.5F);
     picker.layout(renderer);
     TEST_CHECK(picker.highlightedIndex() == 2);
-    TEST_CHECK(labels(picker, 2).front()->fontSize() == Style::fontSizeCaption * 1.5F);
+    TEST_CHECK(labels(picker, 2).front()->font().size == Style::fontSizeCaption * 1.5F);
     TEST_CHECK(labels(picker, 2).front()->color() == colors.onSurface);
     InputDispatcher pickerInput;
     pickerInput.setSceneRoot(&picker);
@@ -252,7 +252,7 @@ int main() {
     plainMenu.setEntries(choices);
     plainMenu.layout(renderer);
     TEST_CHECK(plainMenu.highlightedIndex() == 0);
-    TEST_CHECK(labels(plainMenu, 2).front()->fontSize() == Style::fontSizeCaption);
+    TEST_CHECK(labels(plainMenu, 2).front()->font().size == Style::fontSizeCaption);
     TEST_CHECK(labels(plainMenu, 2).front()->color() == colors.onSurface);
     std::println("context menu checks passed");
   } catch (const std::exception& error) {

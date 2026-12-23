@@ -205,8 +205,8 @@ namespace pollen {
       m_theme(selected(m_model, "theme.mode") == "Light", m_desktop.palette());
     }
     if (effects & Effect::Font) {
-      m_render.setTextFontFamily(::text::resolveFontFamily(selected(m_model, "shell.font_family")));
-      m_render.setTextScale(static_cast<float>(std::get<int>(m_model.get("shell.font_size"))) / Style::fontSizeBody);
+      m_render.setTextFontFamily(::text::resolveFontFamily(selected(m_model, "shell.font.family")));
+      m_render.setTextScale(static_cast<float>(std::get<int>(m_model.get("shell.font.size"))) / Style::fontSizeBody);
     }
     if (effects & Effect::Language) {
       i18n::Service::instance().setLanguage(selected(m_model, "shell.lang"));

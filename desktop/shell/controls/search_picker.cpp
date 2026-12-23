@@ -59,7 +59,7 @@ namespace {
       text->addChild(
           ui::label({
               .out = &m_title,
-              .fontSize = Style::fontSizeBody,
+              .font = {.size = Style::fontSizeBody},
               .maxLines = 1,
               .baselineMode = LabelBaselineMode::TextFixedHeight,
           })
@@ -67,7 +67,7 @@ namespace {
       text->addChild(
           ui::label({
               .out = &m_detail,
-              .fontSize = Style::fontSizeCaption,
+              .font = {.size = Style::fontSizeCaption},
               .maxLines = 1,
               .baselineMode = LabelBaselineMode::TextFixedHeight,
               .visible = false,
@@ -78,7 +78,7 @@ namespace {
       addChild(
           ui::label({
               .out = &m_count,
-              .fontSize = Style::fontSizeCaption,
+              .font = {.size = Style::fontSizeCaption},
               .visible = false,
               .participatesInLayout = false,
           })
@@ -243,7 +243,7 @@ SearchPicker::SearchPicker() : m_measurementRow(std::make_unique<SearchPickerRow
       ui::label({
           .out = &m_emptyLabel,
           .text = m_emptyText,
-          .fontSize = Style::fontSizeBody,
+          .font = {.size = Style::fontSizeBody},
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           .visible = false,
       })

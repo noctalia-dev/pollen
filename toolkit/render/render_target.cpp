@@ -23,64 +23,55 @@ float ScaledRenderer::currentTextScale() const noexcept {
   return own.value_or(m_context->textScale());
 }
 
-TextMetrics ScaledRenderer::measureText(
-    std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
-    TextEllipsize ellipsize, bool useMarkup
-) {
-  assert(m_context != nullptr && "ScaledRenderer measure without a bound RenderContext");
-  return m_context->measureTextScaled(
-      currentScale(), text, fontSize * currentTextScale(), font, maxWidth, maxLines, align, ellipsize, useMarkup
-  );
+TextRasterScale ScaledRenderer::rasterScale() const noexcept {
+  assert(m_context != nullptr && "ScaledRenderer text call without a bound RenderContext");
+  return {.content = currentScale(), .text = currentTextScale()};
 }
 
-TextMetrics ScaledRenderer::measureFont(float fontSize, const TextFont& font) {
-  assert(m_context != nullptr && "ScaledRenderer measureFont without a bound RenderContext");
-  return m_context->measureFontScaled(currentScale(), fontSize * currentTextScale(), font);
+TextMetrics ScaledRenderer::measureText(
+    std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align, TextEllipsize ellipsize,
+    bool useMarkup
+) {
+  return m_context->m_textRenderer.measure(rasterScale(), text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
+}
+
+TextMetrics ScaledRenderer::measureFont(const TextFont& font) {
+  return m_context->m_textRenderer.measureFont(rasterScale(), font);
 }
 
 void ScaledRenderer::measureTextCursorStops(
-    std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, std::vector<float>& outStops,
-    const TextFont& font
+    std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+    std::vector<float>& outStops
 ) {
-  assert(m_context != nullptr && "ScaledRenderer cursor stops without a bound RenderContext");
-  m_context->measureTextCursorStopsScaled(
-      currentScale(), text, fontSize * currentTextScale(), byteOffsets, outStops, font
-  );
+  m_context->m_textRenderer.measureCursorStops(rasterScale(), text, font, byteOffsets, outStops);
 }
 
 void ScaledRenderer::measureTextCursorStopsWrapped(
-    std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-    std::vector<TextCursorStop>& outStops, const TextFont& font
+    std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets, float maxWidth,
+    std::vector<TextCursorStop>& outStops
 ) {
-  assert(m_context != nullptr && "ScaledRenderer wrapped cursor stops without a bound RenderContext");
-  m_context->measureTextCursorStopsWrappedScaled(
-      currentScale(), text, fontSize * currentTextScale(), byteOffsets, maxWidth, outStops, font
-  );
+  m_context->m_textRenderer.measureCursorStopsWrapped(rasterScale(), text, font, byteOffsets, maxWidth, outStops);
 }
 
 std::unique_ptr<TextSelectionLayout> ScaledRenderer::makeTextSelectionLayout(
-    std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
-    TextEllipsize ellipsize, bool markup
+    std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align, TextEllipsize ellipsize,
+    bool markup
 ) {
-  assert(m_context != nullptr && "ScaledRenderer selection layout without a bound RenderContext");
-  return m_context->makeTextSelectionLayoutScaled(
-      currentScale(), text, fontSize * currentTextScale(), font, maxWidth, maxLines, align, ellipsize, markup
+  return m_context->m_textRenderer.makeTextSelectionLayout(
+      rasterScale(), text, font, maxWidth, maxLines, align, ellipsize, markup
   );
 }
 
 void ScaledRenderer::measureTextCharSpans(
-    std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<TextCharSpan>& outSpans, const TextFont& font
+    std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+    std::vector<TextCharSpan>& outSpans
 ) {
-  assert(m_context != nullptr && "ScaledRenderer char spans without a bound RenderContext");
-  m_context->measureTextCharSpansScaled(
-      currentScale(), text, fontSize * currentTextScale(), byteOffsets, outSpans, font
-  );
+  m_context->m_textRenderer.measureCharSpans(rasterScale(), text, font, byteOffsets, outSpans);
 }
 
 TextMetrics ScaledRenderer::measureGlyph(char32_t codepoint, float fontSize) {
   assert(m_context != nullptr && "ScaledRenderer measureGlyph without a bound RenderContext");
-  return m_context->measureGlyphScaled(currentScale(), codepoint, fontSize);
+  return m_context->m_glyphRenderer.measureGlyph(currentScale(), codepoint, fontSize);
 }
 
 TextureManager& ScaledRenderer::textureManager() {

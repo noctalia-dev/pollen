@@ -44,7 +44,7 @@ private:
 
   void doLayout(Renderer& renderer) override;
   void doUpdate(Renderer& renderer) override;
-  void onFontFamilyChanged(const std::string& family, Renderer& renderer) override;
+  std::vector<Label*> fontLabels() const override;
   bool sync();
   bool syncForecast(Renderer& renderer);
   void applyShadow();

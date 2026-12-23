@@ -41,16 +41,18 @@ public:
   Label();
 
   bool setText(std::string_view text);
+  void setFont(TextFont font);
+  // Change one attribute and keep the rest of the font.
   void setFontSize(float size);
+  void setFontWeight(FontWeight weight);
   void setFontFamily(std::string family);
-  void setFontFeatures(std::string features);
+  void setFontItalic(bool italic);
   void setColor(const ColorSpec& color);
   // Explicit fixed color.
   void setColor(const Color& color);
   void setMinWidth(float minWidth);
   void setMaxWidth(float maxWidth);
   void setMaxLines(int maxLines);
-  void setFontWeight(FontWeight fontWeight);
   void setTextAlign(TextAlign align);
   // Which end of an overflowing single line gets the ellipsis (Start keeps the tail, e.g. file paths).
   void setEllipsize(TextEllipsize ellipsize);
@@ -72,7 +74,6 @@ public:
   bool autoScrollOnlyWhenHovered() const noexcept { return m_autoScrollHoverOnly; }
 
   const std::string& text() const noexcept;
-  float fontSize() const noexcept;
   const Color& color() const noexcept;
   float maxWidth() const noexcept;
   const TextFont& font() const noexcept;
@@ -125,7 +126,6 @@ private:
   // Memoized measure() inputs: lets repeated layout passes with identical
   // text skip the Pango/fontconfig path entirely.
   std::string m_cachedText;
-  float m_cachedFontSize = 0.0F;
   float m_cachedMaxWidth = 0.0F;
   float m_cachedMinWidth = 0.0F;
   float m_cachedConstraintMinWidth = 0.0F;

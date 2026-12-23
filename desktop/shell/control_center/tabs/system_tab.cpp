@@ -44,8 +44,7 @@ namespace {
         {.out = &ptr, .align = FlexAlign::Center, .gap = Style::spaceSm * scale},
         ui::label({
             .text = title,
-            .fontSize = Style::fontSizeTitle * scale,
-            .fontWeight = FontWeight::Bold,
+            .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::Bold},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .flexGrow = 1.0F,
         })
@@ -74,7 +73,7 @@ namespace {
     parent.addChild(
         ui::label({
             .out = &ptr,
-            .fontSize = Style::fontSizeBody * scale,
+            .font = {.size = Style::fontSizeBody * scale},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -124,21 +123,20 @@ std::unique_ptr<Flex> SystemTab::create() {
           ui::glyph({.glyph = "device-desktop", .glyphSize = scaled(kActionGlyphSize)}),
           ui::label(
               {.text = std::format("{}@{}", sessionUserName(), hostName()),
-               .fontSize = scaled(Style::fontSizeTitle),
-               .fontWeight = FontWeight::Bold,
+               .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::Bold},
                .maxWidth = scaled(Style::fontSizeTitle * 16),
                .maxLines = 1}
           ),
           ui::label(
               {.text = distroLabel(),
-               .fontSize = scaled(Style::fontSizeBody),
+               .font = {.size = scaled(Style::fontSizeBody)},
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1,
                .flexGrow = 1.0F,
                .configure = [](Label& label) { label.setTooltip(kernelLabel()); }}
           ),
           ui::glyph({.glyph = "clock", .glyphSize = scaled(Style::baseGlyphSize)}),
-          ui::label({.out = &m_uptime, .fontSize = scaled(Style::fontSizeBody)})
+          ui::label({.out = &m_uptime, .font = {.size = scaled(Style::fontSizeBody)}})
       )
   );
 
@@ -210,7 +208,7 @@ std::unique_ptr<Flex> SystemTab::create() {
           ui::label(
               {.out = &m_gpuEmpty,
                .text = i18n::tr("control-center.system.gpu-unavailable"),
-               .fontSize = scaled(Style::fontSizeBody),
+               .font = {.size = scaled(Style::fontSizeBody)},
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
           )
       );
@@ -264,8 +262,7 @@ std::unique_ptr<Flex> SystemTab::create() {
             ui::glyph({.glyph = "storage", .glyphSize = scaled(Style::baseGlyphSize)}),
             ui::label(
                 {.text = path == "/" ? i18n::tr("control-center.system.storage") : path,
-                 .fontSize = scaled(Style::fontSizeBody),
-                 .fontWeight = FontWeight::SemiBold,
+                 .font = {.size = scaled(Style::fontSizeBody), .weight = FontWeight::SemiBold},
                  .minWidth = mountWidth,
                  .maxWidth = mountWidth,
                  .maxLines = 1,
@@ -283,7 +280,7 @@ std::unique_ptr<Flex> SystemTab::create() {
             ),
             ui::label(
                 {.out = &disk.usage,
-                 .fontSize = scaled(Style::fontSizeBody),
+                 .font = {.size = scaled(Style::fontSizeBody)},
                  .minWidth = scaled(Style::fontSizeBody * 11),
                  .textAlign = TextAlign::End}
             )

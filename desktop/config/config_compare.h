@@ -2,12 +2,14 @@
 
 #include "config/config_types.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace pollen::desktop::config {
 
-  bool isWidgetSettingOverridePath(const std::vector<std::string>& path);
+  // Flat settings key of a {"widget", name, key} path, or of {"widget", name, "font", key}.
+  std::optional<std::string> widgetSettingOverrideKey(const std::vector<std::string>& path);
   bool isPluginSettingOverridePath(const std::vector<std::string>& path);
 
   // Semantic equality across full Config snapshots (compares numeric widget/plugin settings

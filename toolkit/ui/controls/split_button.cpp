@@ -42,13 +42,12 @@ SplitButton::SplitButton(ui::SplitButtonProps props) {
             {.align = FlexAlign::Stretch, .justify = FlexJustify::Center, .flexGrow = 1.0F},
             ui::label(
                 {.out = &m_title,
-                 .fontSize = Style::fontSizeCaption * scale,
-                 .fontWeight = FontWeight::SemiBold,
+                 .font = {.size = Style::fontSizeCaption * scale, .weight = FontWeight::SemiBold},
                  .maxLines = 1}
             ),
             ui::label(
                 {.out = &m_status,
-                 .fontSize = Style::fontSizeMini * scale,
+                 .font = {.size = Style::fontSizeMini * scale},
                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                  .maxLines = 1}
             )

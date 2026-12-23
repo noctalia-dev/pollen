@@ -215,9 +215,7 @@ void DesktopClockWidget::create() {
   m_digitalRoot = digitalRoot.get();
   auto label = ui::label({
       .out = &m_label,
-      .fontSize = clockFontSize(contentScale()),
-      .fontWeight = FontWeight::Bold,
-      .fontFeatures = "tnum",
+      .font = {.size = clockFontSize(contentScale()), .weight = FontWeight::Bold, .features = "tnum"},
       .color = m_color,
   });
   m_digitalRoot->addChild(std::move(label));
@@ -564,12 +562,6 @@ bool DesktopClockWidget::applySetting(
   return DesktopWidget::applySetting(key, value, allSettings, renderer);
 }
 
-void DesktopClockWidget::onFontFamilyChanged(const std::string& family, Renderer& /*renderer*/) {
-  if (m_label != nullptr) {
-    m_label->setFontFamily(family);
-  }
-}
-
 void DesktopClockWidget::doLayout(Renderer& renderer) {
   if (root() == nullptr) {
     return;
@@ -591,16 +583,14 @@ void DesktopClockWidget::updateStableDigitalWidth(Renderer& renderer, const std:
     return;
   }
 
-  const float fontSize = clockFontSize(contentScale());
-
-  // Re-pick the widest digit only when the font identity (size or family) changes.
-  if (fontSize != m_metricsFontSize || m_fontFamily != m_metricsFontFamily) {
-    m_metricsFontSize = fontSize;
-    m_metricsFontFamily = m_fontFamily;
+  // Re-pick the widest digit only when the font changes.
+  const TextFont font = m_label->font().sized(clockFontSize(contentScale()));
+  if (m_metricsFont != font) {
+    m_metricsFont = font;
     float widest = -1.0F;
     for (char digit = '0'; digit <= '9'; ++digit) {
       const std::string glyph(1, digit);
-      const float advance = renderer.measureText(glyph, fontSize, {FontWeight::Bold, m_fontFamily, "tnum"}).width;
+      const float advance = renderer.measureText(glyph, font).width;
       if (advance > widest) {
         widest = advance;
         m_widestDigit = digit;
@@ -622,7 +612,7 @@ void DesktopClockWidget::updateStableDigitalWidth(Renderer& renderer, const std:
   }
   m_stableSample = sample;
 
-  const float width = renderer.measureText(sample, fontSize, {FontWeight::Bold, m_fontFamily, "tnum"}).width;
+  const float width = renderer.measureText(sample, font).width;
   if (std::abs(width - m_stableWidth) > 0.5F) {
     m_stableWidth = width;
     m_label->setMinWidth(m_stableWidth);

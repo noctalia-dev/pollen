@@ -405,7 +405,7 @@ namespace pollen {
       auto input = ui::input({
           .value = patterns[i].text,
           .placeholder = i18n::tr(placeholder),
-          .fontSize = Style::fontSizeBody,
+          .font = TextFont{.size = Style::fontSizeBody},
           .controlHeight = Style::controlHeight,
           .flexGrow = 1,
           .onChange = [this, &field, i](const auto& value) { m_patterns.at(field.id).at(i).text = value; },

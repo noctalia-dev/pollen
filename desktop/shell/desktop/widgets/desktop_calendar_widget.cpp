@@ -77,9 +77,7 @@ void DesktopCalendarWidget::create() {
       ui::label({
           .out = &m_todayLabel,
           .text = formatLocalTime(m_config != nullptr ? m_config->config().shell.dateFormat.c_str() : "%A, %x"),
-          .fontSize = Style::fontSizeTitle * contentScale(),
-          .fontWeight = FontWeight::Medium,
-          .fontFamily = m_fontFamily,
+          .font = m_font.sized(Style::fontSizeTitle * contentScale()).weighted(FontWeight::Medium),
           .color = colorSpecFromRole(ColorRole::Secondary),
           .maxLines = 1,
           .configure = [this](Label& label) {
@@ -106,9 +104,7 @@ void DesktopCalendarWidget::create() {
   header->addChild(
       ui::label({
           .out = &m_monthLabel,
-          .fontSize = (Style::fontSizeTitle + Style::spaceXs) * contentScale(),
-          .fontWeight = FontWeight::Bold,
-          .fontFamily = m_fontFamily,
+          .font = m_font.sized((Style::fontSizeTitle + Style::spaceXs) * contentScale()).weighted(FontWeight::Bold),
           .color = colorSpecFromRole(ColorRole::OnSurface),
           .maxLines = 1,
           .textAlign = TextAlign::Center,
@@ -144,9 +140,7 @@ void DesktopCalendarWidget::create() {
       ui::label({
           .out = &m_eventsTitle,
           .text = i18n::tr("control-center.calendar.events"),
-          .fontSize = Style::fontSizeTitle * contentScale(),
-          .fontWeight = FontWeight::Bold,
-          .fontFamily = m_fontFamily,
+          .font = m_font.sized(Style::fontSizeTitle * contentScale()).weighted(FontWeight::Bold),
           .color = colorSpecFromRole(ColorRole::OnSurface),
           .maxLines = 2,
       })
@@ -203,6 +197,9 @@ bool DesktopCalendarWidget::applySetting(
       return true;
     }
     return false;
+  }
+  if (key.starts_with("font.")) {
+    m_dirty = true; // the month grid and event list are rebuilt with the font
   }
   return DesktopWidget::applySetting(key, value, allSettings, renderer);
 }
@@ -285,14 +282,6 @@ void DesktopCalendarWidget::doUpdate(Renderer& /*renderer*/) {
   }
 }
 
-void DesktopCalendarWidget::onFontFamilyChanged(const std::string& family, Renderer& /*renderer*/) {
-  for (Label* label : {m_todayLabel, m_monthLabel, m_eventsTitle}) {
-    if (label != nullptr) {
-      label->setFontFamily(family);
-    }
-  }
-}
-
 void DesktopCalendarWidget::changeMonthBy(int delta) {
   if (delta == 0) {
     return;
@@ -350,7 +339,7 @@ void DesktopCalendarWidget::rebuildCalendar() {
               .weekColumnWidth = weekWidth,
               .weekDaysGap = m_showWeekNumbers ? gap : 0.0F,
           },
-      .fontFamily = m_fontFamily,
+      .font = m_font,
       .onDateSelected =
           [this](calendar_view::Date date, int monthShift) {
             m_selectedYear = date.year;
@@ -381,7 +370,7 @@ void DesktopCalendarWidget::rebuildEventList() {
       .showEventsLocation = m_showEventsLocation,
       .dateFormat = calendarConfig.eventDateFormat,
       .timeFormat = calendarConfig.eventTimeFormat,
-      .fontFamily = m_fontFamily,
+      .font = m_font,
       .state = &m_eventListState,
       .platform = m_platform,
       .hidePastEvents = tabConfig.hidePastEvents,

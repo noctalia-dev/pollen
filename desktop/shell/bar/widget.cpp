@@ -176,9 +176,7 @@ void Widget::setRoot(std::unique_ptr<Node> root) {
     auto label = ui::label({
         .out = &m_customLabel,
         .text = customLabel,
-        .fontSize = Style::fontSizeBody * fontScale(),
-        .fontWeight = m_labelFontWeight,
-        .fontFamily = m_labelFontFamily,
+        .font = labelFont().sized(labelFontSize(false)),
         .color = widgetIconColorOr(colorSpecFromRole(ColorRole::OnSurface)),
     });
     wrapper->addChild(std::move(label));
@@ -219,7 +217,7 @@ void Widget::layoutCustomLabel(Renderer& renderer, float containerWidth, float c
   }
 
   const bool isVerticalBar = containerHeight > containerWidth;
-  m_customLabel->setFontSize((isVerticalBar ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+  m_customLabel->setFontSize(labelFontSize(isVerticalBar));
   m_customLabel->setColor(widgetIconColorOr(colorSpecFromRole(ColorRole::OnSurface)));
   m_customLabel->measure(renderer);
 
@@ -368,22 +366,11 @@ void Widget::requestPanelToggle(
   }
 }
 
-void Widget::applyCommonOptions(
-    const CommonWidgetOptions& options, FontWeight barFontWeight, const std::string& barFontFamily,
-    std::string_view logContext
-) {
+void Widget::applyCommonOptions(const CommonWidgetOptions& options, std::string_view logContext) {
   setAnchor(options.anchor);
   setNonInteractive(!options.interactive);
   m_showTooltip = options.showTooltip;
-  m_labelFontWeight =
-      options.labelFontWeight.has_value() ? static_cast<FontWeight>(*options.labelFontWeight) : barFontWeight;
-  std::string labelFontFamily = StringUtils::trim(options.labelFontFamily);
-  if (labelFontFamily.empty()) {
-    m_labelFontFamily = barFontFamily;
-  } else {
-    m_labelFontFamily = std::move(labelFontFamily);
-  }
-
+  m_labelFont = options.font;
   m_fontScale = options.fontScale;
   m_customLabelText = options.customLabel;
   m_showGlyph = options.showGlyph;

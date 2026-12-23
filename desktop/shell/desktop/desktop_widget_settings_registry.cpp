@@ -1,9 +1,9 @@
 #include "shell/desktop/desktop_widget_settings_registry.h"
 
-#include "config/font_family_catalog.h"
 #include "config/plugin_widget_settings.h"
 #include "config/widget_settings_registry.h"
 #include "i18n/i18n.h"
+#include "render/text/font_family.h"
 #include "scripting/plugin_i18n.h"
 #include "scripting/plugin_registry.h"
 #include "system/format_units.h"
@@ -108,9 +108,12 @@ namespace desktop_settings {
     // a font configured on another machine but absent here must still load (no silent reset).
     // Empty value = inherit the shell font.
     WidgetSettingSpec fontFamilySpec() {
-      auto spec = baseSpec("font_family", WidgetControlKind::Select, std::string{});
+      auto spec = baseSpec("font.family", WidgetControlKind::Select, std::string{});
       spec.schema.type = pollen::desktop::config::schema::WidgetSettingType::String;
-      spec.options = settings::buildFontFamilySelectOptions();
+      spec.options.push_back({"", i18n::tr("desktop-widgets.editor.settings.font.family-default")});
+      for (const auto& family : text::installedFontFamilies()) {
+        spec.options.push_back({family, family});
+      }
       spec.literalLabels = true;
       return spec;
     }
@@ -255,6 +258,7 @@ namespace desktop_settings {
       add(boolSpec("show_week_numbers", false));
       add(boolSpec("show_events_location", false));
       add(fontFamilySpec());
+      add(boolSpec("font.italic", false));
     } else if (type == "clock") {
       const WidgetSettingVisibility digitalOnly{{"clock_style", {"digital"}}};
       const WidgetSettingVisibility analogOnly{{"clock_style", {"analog"}}};
@@ -275,6 +279,7 @@ namespace desktop_settings {
       add(std::move(timezone));
       add(colorSpec("color", "on_surface"));
       add(fontFamilySpec());
+      add(boolSpec("font.italic", false));
       // Shadow is a text shadow on the digital label; analog mode has no shadow.
       auto shadow = shadowSpec();
       shadow.visibleWhen->all.push_back({"clock_style", {"digital"}});
@@ -334,6 +339,7 @@ namespace desktop_settings {
     } else if (type == "weather") {
       add(colorSpec("color", "on_surface"));
       add(fontFamilySpec());
+      add(boolSpec("font.italic", false));
       add(shadowSpec());
       add(boolSpec("show_forecast", false));
       auto forecastDays = stepperIntSpec("forecast_days", 3, 1.0, 6.0, 1.0);
@@ -347,6 +353,7 @@ namespace desktop_settings {
       ));
       add(colorSpec("color", "on_surface"));
       add(fontFamilySpec());
+      add(boolSpec("font.italic", false));
       add(shadowSpec());
       add(boolSpec("album_art_background", false));
       auto albumArtBlur = intSpec("album_art_blur", 24, 0.0, 96.0, 4.0);
@@ -360,6 +367,7 @@ namespace desktop_settings {
       add(colorSpec("color", "on_surface"));
       add(doubleSpec("opacity", 1.0, 0.0, 1.0, 0.01));
       add(fontFamilySpec());
+      add(boolSpec("font.italic", false));
       add(shadowSpec());
     } else if (type == "button") {
       add(boolSpec("background", true));
@@ -378,6 +386,7 @@ namespace desktop_settings {
       add(colorSpec("color"));
       add(colorSpec("hover_background"));
       add(fontFamilySpec());
+      add(boolSpec("font.italic", false));
     } else if (type == "sysmon") {
       const std::vector<WidgetSettingSelectOption> sysmonDisplay = {
           {"graph", "desktop-widgets.editor.settings.display-graph"},
@@ -443,6 +452,7 @@ namespace desktop_settings {
         add(std::move(highlight));
       }
       add(fontFamilySpec());
+      add(boolSpec("font.italic", false));
       add(boolSpec("show_label", true));
       {
         auto minW = intSpec("label_min_width", 0, 0.0, 200.0, 1.0);
@@ -466,6 +476,7 @@ namespace desktop_settings {
       add(boolSpec("show_device", true));
       add(stepperIntSpec("scroll_step", 5, 1.0, 25.0, 1.0));
       add(fontFamilySpec());
+      add(boolSpec("font.italic", false));
       add(shadowSpec());
     } else if (type == "login_box") {
       add(segmentedSpec(

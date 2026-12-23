@@ -52,8 +52,9 @@ namespace {
   // Row height derives from measured font metrics so fonts with oversized
   // declared line extents still fit the title + meta stack.
   float listRowHeight(Renderer& renderer, float scale) {
-    const TextMetrics title = renderer.measureFont(Style::fontSizeBody * scale, {FontWeight::SemiBold});
-    const TextMetrics meta = renderer.measureFont(Style::fontSizeCaption * scale, {FontWeight::Normal});
+    const TextMetrics title =
+        renderer.measureFont({.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold});
+    const TextMetrics meta = renderer.measureFont({.size = Style::fontSizeCaption * scale});
     const float textHeight = std::round(title.bottom - title.top) + std::round(meta.bottom - meta.top);
     return std::ceil(std::max(kListThumbSize * scale, textHeight + kTextGap * scale) + Style::spaceSm * scale * 2.0F);
   }
@@ -202,7 +203,7 @@ namespace {
     ui::ButtonProps props{
         .out = out,
         .glyph = std::move(glyph),
-        .fontSize = Style::fontSizeBody * scale,
+        .font = TextFont{.size = Style::fontSizeBody * scale},
         .glyphSize = Style::fontSizeHeader * scale,
         .controlHeight = Style::controlHeightSm * scale,
         .variant = ButtonVariant::Ghost,
@@ -238,14 +239,13 @@ namespace {
                 {.align = FlexAlign::Stretch, .gap = kTextGap * scale, .flexGrow = 1.0F},
                 ui::label(
                     {.text = std::move(title),
-                     .fontSize = Style::fontSizeBody * scale,
-                     .fontWeight = FontWeight::SemiBold,
+                     .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
                      .color = colorSpecFromRole(ColorRole::OnSurface)}
                 ),
                 ui::label(
                     {.out = detail,
                      .text = std::move(description),
-                     .fontSize = Style::fontSizeCaption * scale,
+                     .font = {.size = Style::fontSizeCaption * scale},
                      .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                      .maxLines = 3}
                 )
@@ -329,15 +329,14 @@ namespace {
               },
               ui::label({
                   .out = &m_title,
-                  .fontSize = Style::fontSizeBody * scale,
-                  .fontWeight = FontWeight::SemiBold,
+                  .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
                   .maxLines = 1,
                   .baselineMode = LabelBaselineMode::TextFixedHeight,
                   .configure = [](Label& label) { label.setHitTestVisible(false); },
               }),
               ui::label({
                   .out = &m_meta,
-                  .fontSize = Style::fontSizeCaption * scale,
+                  .font = {.size = Style::fontSizeCaption * scale},
                   .maxLines = 1,
                   .baselineMode = LabelBaselineMode::TextFixedHeight,
                   .configure = [](Label& label) { label.setHitTestVisible(false); },
@@ -621,7 +620,7 @@ void ClipboardPanel::create() {
       ui::input({
           .out = &m_filterInput,
           .placeholder = i18n::tr("clipboard.filter-placeholder"),
-          .fontSize = Style::fontSizeBody * scale,
+          .font = TextFont{.size = Style::fontSizeBody * scale},
           .controlHeight = Style::controlHeight * scale,
           .horizontalPadding = 0,
           .clearButtonEnabled = true,
@@ -640,8 +639,7 @@ void ClipboardPanel::create() {
               {.align = FlexAlign::Center, .flexGrow = 1.0F},
               ui::label(
                   {.text = i18n::tr("clipboard.title"),
-                   .fontSize = Style::fontSizeHeader * scale,
-                   .fontWeight = FontWeight::Bold,
+                   .font = {.size = Style::fontSizeHeader * scale, .weight = FontWeight::Bold},
                    .color = colorSpecFromRole(ColorRole::OnSurface),
                    .maxLines = 1}
               )
@@ -669,7 +667,7 @@ void ClipboardPanel::create() {
         return ui::button(
             {.out = out,
              .text = std::move(text),
-             .fontSize = Style::fontSizeBody * scale,
+             .font = TextFont{.size = Style::fontSizeBody * scale},
              .controlHeight = Style::controlHeightSm * scale,
              .variant = variant,
              .paddingV = 0,
@@ -721,13 +719,12 @@ void ClipboardPanel::create() {
           ),
           ui::label(
               {.out = &m_emptyTitle,
-               .fontSize = Style::fontSizeTitle * scale,
-               .fontWeight = FontWeight::SemiBold,
+               .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
                .color = colorSpecFromRole(ColorRole::OnSurface)}
           ),
           ui::label(
               {.out = &m_emptyMessage,
-               .fontSize = Style::fontSizeBody * scale,
+               .font = {.size = Style::fontSizeBody * scale},
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
           )
       )
@@ -784,15 +781,14 @@ void ClipboardPanel::create() {
           {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
           ui::label(
               {.out = &m_previewTitle,
-               .fontSize = Style::fontSizeTitle * scale,
-               .fontWeight = FontWeight::SemiBold,
+               .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
                .color = colorSpecFromRole(ColorRole::Primary),
                .maxLines = 1}
           ),
           ui::spacer(),
           ui::label(
               {.out = &m_previewMeta,
-               .fontSize = Style::fontSizeCaption * scale,
+               .font = {.size = Style::fontSizeCaption * scale},
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1}
           )
@@ -1175,7 +1171,7 @@ void ClipboardPanel::rebuildPreview(Renderer& renderer, float width, float heigh
     m_previewContent->addChild(
         ui::label({
             .text = i18n::tr("clipboard.preview.loading"),
-            .fontSize = scaled(Style::fontSizeBody),
+            .font = {.size = scaled(Style::fontSizeBody)},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
             .maxWidth = width,
         })
@@ -1286,7 +1282,7 @@ void ClipboardPanel::rebuildPreview(Renderer& renderer, float width, float heigh
       m_previewContent->addChild(
           ui::label({
               .text = i18n::tr("clipboard.preview.empty-text-payload"),
-              .fontSize = scaled(Style::fontSizeBody),
+              .font = {.size = scaled(Style::fontSizeBody)},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           })
       );
@@ -1294,7 +1290,7 @@ void ClipboardPanel::rebuildPreview(Renderer& renderer, float width, float heigh
       m_previewContent->addChild(
           ui::label({
               .text = expanded,
-              .fontSize = scaled(Style::fontSizeBody),
+              .font = {.size = scaled(Style::fontSizeBody)},
               .color = colorSpecFromRole(ColorRole::OnSurface),
               .maxWidth = width,
               .maxLines = kMaxPreviewLines,
@@ -1304,7 +1300,7 @@ void ClipboardPanel::rebuildPreview(Renderer& renderer, float width, float heigh
         m_previewContent->addChild(
             ui::label({
                 .text = i18n::tr("clipboard.preview.truncated"),
-                .fontSize = scaled(Style::fontSizeCaption),
+                .font = {.size = scaled(Style::fontSizeCaption)},
                 .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
             })
         );

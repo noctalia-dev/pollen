@@ -220,9 +220,7 @@ namespace calendar_view {
       tile->addChild(
           ui::label({
               .text = weekdays[index],
-              .fontSize = Style::fontSizeCaption * options.scale,
-              .fontWeight = FontWeight::Medium,
-              .fontFamily = options.fontFamily,
+              .font = options.font.sized(Style::fontSizeCaption * options.scale).weighted(FontWeight::Medium),
               .color =
                   colorSpecFromRole(weekday == 0 || weekday == 6 ? ColorRole::Secondary : ColorRole::OnSurfaceVariant),
               .maxLines = 1,
@@ -297,7 +295,8 @@ namespace calendar_view {
 
       auto button = ui::button({
           .text = std::to_string(date.day),
-          .fontSize = Style::fontSizeBody * options.scale,
+          .font = options.font.sized(Style::fontSizeBody * options.scale)
+                      .weighted(inMonth && !(options.selected == date) ? FontWeight::Bold : FontWeight::Normal),
           .contentAlign = ButtonContentAlign::Center,
           .variant = ButtonVariant::Ghost,
           .minWidth = layout.dayButtonSize,
@@ -308,10 +307,6 @@ namespace calendar_view {
           .width = layout.dayButtonSize,
           .height = layout.dayButtonSize,
       });
-      if (button->label() != nullptr) {
-        button->label()->setFontFamily(options.fontFamily);
-      }
-
       if (!inMonth) {
         Button::ButtonPalette muted = Button::defaultPalette(ButtonVariant::Ghost);
         muted.normal.label = colorSpecFromRole(ColorRole::OnSurfaceVariant, 0.75F);
@@ -323,9 +318,6 @@ namespace calendar_view {
           Button::ButtonPalette today = Button::defaultPalette(ButtonVariant::Ghost);
           today.normal.label = colorSpecFromRole(ColorRole::Primary);
           button->setCustomPalette(today);
-        }
-        if (button->label() != nullptr) {
-          button->label()->setFontWeight(FontWeight::Bold);
         }
       }
 
@@ -387,8 +379,7 @@ namespace calendar_view {
         labelBox->addChild(
             ui::label({
                 .text = std::format("{:%V}", firstThursday + std::chrono::days{row * 7}),
-                .fontSize = Style::fontSizeCaption * options.scale,
-                .fontFamily = options.fontFamily,
+                .font = options.font.sized(Style::fontSizeCaption * options.scale),
                 .color = colorSpecFromRole(ColorRole::OnSurfaceVariant, 0.7F),
                 .maxLines = 1,
             })
@@ -461,8 +452,7 @@ namespace calendar_view {
           ui::label({
               .out = &label,
               .text = text,
-              .fontSize = Style::fontSizeCaption * scale,
-              .fontFamily = options.fontFamily,
+              .font = options.font.sized(Style::fontSizeCaption * scale),
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
               .maxLines = 1,
           })
@@ -565,8 +555,7 @@ namespace calendar_view {
         auto time = ui::label({
             .out = &timeLabel,
             .text = timeText,
-            .fontSize = Style::fontSizeCaption * options.scale,
-            .fontFamily = options.fontFamily,
+            .font = options.font.sized(Style::fontSizeCaption * options.scale),
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
             .maxWidth = timeMaxWidth,
             .maxLines = 1,
@@ -593,8 +582,7 @@ namespace calendar_view {
             ui::label({
                 .out = &titleLabel,
                 .text = event.title.empty() ? i18n::tr("control-center.calendar.events") : event.title,
-                .fontSize = Style::fontSizeBody * options.scale,
-                .fontFamily = options.fontFamily,
+                .font = options.font.sized(Style::fontSizeBody * options.scale),
                 .color = colorSpecFromRole(ColorRole::OnSurface),
                 .maxWidth = textMaxWidth,
                 .maxLines = 3,
@@ -606,8 +594,7 @@ namespace calendar_view {
               ui::label({
                   .out = &locationLabel,
                   .text = event.location,
-                  .fontSize = Style::fontSizeCaption * options.scale,
-                  .fontFamily = options.fontFamily,
+                  .font = options.font.sized(Style::fontSizeCaption * options.scale),
                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                   .maxWidth = textMaxWidth,
                   .maxLines = 2,
@@ -658,8 +645,7 @@ namespace calendar_view {
       content->addChild(
           ui::label({
               .text = i18n::tr("control-center.calendar.no-events"),
-              .fontSize = Style::fontSizeBody * options.scale,
-              .fontFamily = options.fontFamily,
+              .font = options.font.sized(Style::fontSizeBody * options.scale),
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
               .maxLines = 1,
           })

@@ -197,8 +197,7 @@ void ControlCenterPanel::createContent() {
         }),
         ui::label({
             .text = i18n::tr(m_activeTab == TabId::Media ? "control-center.media.now-playing" : meta->titleKey),
-            .fontSize = Style::fontSizeHeader * scale,
-            .fontWeight = FontWeight::Bold,
+            .font = {.size = Style::fontSizeHeader * scale, .weight = FontWeight::Bold},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .maxLines = 1,
             .flexGrow = 1.0F,

@@ -70,7 +70,6 @@ void FillLabel::syncGeometry(Renderer& renderer) {
   const ShapeKey key{
       .text = m_label->text(),
       .font = m_label->font(),
-      .fontSize = m_label->fontSize(),
       .width = width(),
       .height = height(),
       .maxWidth = m_label->textWrapWidth(),
@@ -107,8 +106,8 @@ void FillLabel::rebuildFills(Renderer& renderer) {
   offsets.push_back(text.size());
   std::vector<TextCharSpan> spans;
   std::vector<float> carets;
-  renderer.measureTextCharSpans(text, m_label->fontSize(), offsets, spans, m_label->font());
-  renderer.measureTextCursorStops(text, m_label->fontSize(), offsets, carets, m_label->font());
+  renderer.measureTextCharSpans(text, m_label->font(), offsets, spans);
+  renderer.measureTextCursorStops(text, m_label->font(), offsets, carets);
   if (spans.size() + 1 != offsets.size() || carets.size() != offsets.size()) {
     return;
   }
@@ -152,10 +151,7 @@ void FillLabel::rebuildFills(Renderer& renderer) {
     clip->setHitTestVisible(false);
     auto fill = std::make_unique<Label>();
     fill->setText(text);
-    fill->setFontSize(m_label->fontSize());
-    fill->setFontFamily(m_label->font().family);
-    fill->setFontFeatures(m_label->font().features);
-    fill->setFontWeight(m_label->font().weight);
+    fill->setFont(m_label->font());
     fill->setColor(m_fillColor);
     fill->setMaxWidth(m_label->textWrapWidth());
     fill->setMaxLines(1);

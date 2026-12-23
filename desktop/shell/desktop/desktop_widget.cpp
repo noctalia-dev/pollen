@@ -30,6 +30,15 @@ float DesktopWidget::boxInnerHeight() const noexcept {
   return std::max(1.0F, m_boxHeight - 2.0F * pad);
 }
 
+void DesktopWidget::applyFont() {
+  for (Label* label : fontLabels()) {
+    if (label != nullptr) {
+      label->setFontFamily(m_font.family);
+      label->setFontItalic(m_font.italic);
+    }
+  }
+}
+
 void DesktopWidget::layout(Renderer& renderer) {
   UiPhaseScope layoutPhase(UiPhase::Layout);
   m_inLayout = true;
@@ -39,8 +48,8 @@ void DesktopWidget::layout(Renderer& renderer) {
   } inLayoutReset{m_inLayout};
 
   // Apply the configured font before measuring so text metrics are correct on the first pass and
-  // the family survives widget rebuilds (the factory only stores it on the widget).
-  onFontFamilyChanged(m_fontFamily, renderer);
+  // it survives widget rebuilds (the factory only stores it on the widget).
+  applyFont();
 
   // First pass measures the content at its natural (base) scale.
   m_contentScale = m_baseScale;
@@ -170,14 +179,17 @@ bool DesktopWidget::applySetting(
     const std::string& key, const WidgetSettingValue& value,
     const std::unordered_map<std::string, WidgetSettingValue>& allSettings, Renderer& renderer
 ) {
-  if (key == "font_family") {
-    if (const auto* v = std::get_if<std::string>(&value)) {
-      m_fontFamily = *v;
-      onFontFamilyChanged(m_fontFamily, renderer);
-      requestLayout();
-      return true;
+  if (key == "font.family" || key == "font.italic") {
+    if (const auto* family = std::get_if<std::string>(&value); family != nullptr && key == "font.family") {
+      m_font.family = *family;
+    } else if (const auto* italic = std::get_if<bool>(&value); italic != nullptr && key == "font.italic") {
+      m_font.italic = *italic;
+    } else {
+      return false;
     }
-    return false;
+    applyFont();
+    requestLayout();
+    return true;
   }
   if (key != "background_color"
       && key != "background_opacity"

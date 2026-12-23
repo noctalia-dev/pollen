@@ -17,6 +17,8 @@ namespace {
 
   constexpr Logger kLog("label");
 
+  static_assert(TextFont{}.size == Style::fontSizeBody);
+
   constexpr const char kMarqueeGapChar = ' ';
   constexpr const float kMarqueeGapMaxWidth = 100.0F;
 
@@ -41,7 +43,6 @@ std::optional<LabelBaselineMode> labelBaselineModeFromToken(std::string_view tok
 Label::Label() {
   auto textNode = std::make_unique<TextNode>();
   m_textNode = static_cast<TextNode*>(addChild(std::move(textNode)));
-  m_textNode->setFontSize(Style::fontSizeBody);
   applyPalette();
   m_paletteConn = paletteChanged().connect([this] { applyPalette(); });
   // Label is an InputArea; pointer hits on glyphs would otherwise stop here and
@@ -60,28 +61,36 @@ bool Label::setText(std::string_view text) {
   return true;
 }
 
-void Label::setFontSize(float size) {
-  if (m_textNode->fontSize() == size) {
+void Label::setFont(TextFont font) {
+  if (m_textNode->font() == font) {
     return;
   }
-  m_textNode->setFontSize(size);
+  m_textNode->setFont(std::move(font));
   m_measureCached = false;
+}
+
+void Label::setFontSize(float size) {
+  if (m_textNode->setFont(&TextFont::size, size)) {
+    m_measureCached = false;
+  }
+}
+
+void Label::setFontWeight(FontWeight weight) {
+  if (m_textNode->setFont(&TextFont::weight, weight)) {
+    m_measureCached = false;
+  }
 }
 
 void Label::setFontFamily(std::string family) {
-  if (m_textNode->fontFamily() == family) {
-    return;
+  if (m_textNode->setFont(&TextFont::family, std::move(family))) {
+    m_measureCached = false;
   }
-  m_textNode->setFontFamily(std::move(family));
-  m_measureCached = false;
 }
 
-void Label::setFontFeatures(std::string features) {
-  if (m_textNode->fontFeatures() == features) {
-    return;
+void Label::setFontItalic(bool italic) {
+  if (m_textNode->setFont(&TextFont::italic, italic)) {
+    m_measureCached = false;
   }
-  m_textNode->setFontFeatures(std::move(features));
-  m_measureCached = false;
 }
 
 void Label::setColor(const ColorSpec& color) {
@@ -128,17 +137,7 @@ void Label::setMaxLines(int maxLines) {
   m_measureCached = false;
 }
 
-void Label::setFontWeight(FontWeight fontWeight) {
-  if (m_textNode->fontWeight() == fontWeight) {
-    return;
-  }
-  m_textNode->setFontWeight(fontWeight);
-  m_measureCached = false;
-}
-
 const std::string& Label::text() const noexcept { return m_plainText; }
-
-float Label::fontSize() const noexcept { return m_textNode->fontSize(); }
 
 const Color& Label::color() const noexcept { return m_textNode->color(); }
 
@@ -523,7 +522,6 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   const std::uint64_t textMetricsGeneration = renderer.textMetricsGeneration();
   if (m_measureCached
       && m_cachedText == m_plainText
-      && m_cachedFontSize == m_textNode->fontSize()
       && m_cachedFont == font
       && m_cachedMaxWidth == m_userMaxWidth
       && m_cachedMaxLines == m_userMaxLines
@@ -557,8 +555,7 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   }
 
   auto metrics = renderer.measureText(
-      m_plainText, m_textNode->fontSize(), font, measureMaxWidth, effectiveMaxLines, align, m_textNode->ellipsize(),
-      m_textNode->useMarkup()
+      m_plainText, font, measureMaxWidth, effectiveMaxLines, align, m_textNode->ellipsize(), m_textNode->useMarkup()
   );
   // Line breaking is decided once, on the measure pass. A divergent line count
   // on arrange means the wrap budget drifted between phases — the baseline mode
@@ -598,7 +595,7 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
       height = std::round(std::max(actualHeight, inkHeight));
       m_baselineOffset = -metrics.inkTop + (height - inkHeight) * 0.5F;
     } else if (m_baselineMode == LabelBaselineMode::TextFixedHeight) {
-      const auto fontMetrics = renderer.measureFont(m_textNode->fontSize(), font);
+      const auto fontMetrics = renderer.measureFont(font);
       height = std::round(fontMetrics.bottom - fontMetrics.top);
       const float capHeight = fontMetrics.capHeight;
       m_baselineOffset = capHeight > 0.0F ? height * 0.5F + capHeight * 0.5F : -fontMetrics.top;
@@ -611,7 +608,7 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
       // normal text, whose ink top coincides with the cap top. Unrounded baseline —
       // the renderer snaps the glyph quad to the pixel grid.
       height = std::round(actualHeight);
-      const float capHeight = renderer.measureFont(m_textNode->fontSize(), font).capHeight;
+      const float capHeight = renderer.measureFont(font).capHeight;
       m_baselineOffset = capHeight > 0.0F ? height * 0.5F - (metrics.inkTop + capHeight * 0.5F)
                                           : -metrics.inkTop + (height - inkHeight) * 0.5F;
     } else {
@@ -620,7 +617,7 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
       // box-centers this label sits caps/digits dead-centre. capHeight is the
       // measured cap of 'H', a stable per-font property. Unrounded: the renderer
       // snaps the glyph quad to the pixel grid, so rounding here double-rounds.
-      const float capHeight = renderer.measureFont(m_textNode->fontSize(), font).capHeight;
+      const float capHeight = renderer.measureFont(font).capHeight;
       m_baselineOffset =
           capHeight > 0.0F ? height * 0.5F + capHeight * 0.5F : -metrics.top + (height - actualHeight) * 0.5F;
     }
@@ -697,13 +694,12 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   }
 
   if (overflow && m_autoScroll) {
-    auto gapMetrics =
-        renderer.measureText(std::string(1, kMarqueeGapChar), m_textNode->fontSize(), font, 0.0F, 1, align);
+    auto gapMetrics = renderer.measureText(std::string(1, kMarqueeGapChar), font, 0.0F, 1, align);
     const auto numChars = gapMetrics.width > 0.0F
         ? static_cast<int>(std::ceil(std::min(width(), kMarqueeGapMaxWidth) / gapMetrics.width))
         : 1;
     auto textWithGap = m_plainText + std::string(static_cast<std::size_t>(numChars), kMarqueeGapChar) + m_plainText;
-    auto textWithGapMetrics = renderer.measureText(textWithGap, m_textNode->fontSize(), font, 0.0F, 1, align);
+    auto textWithGapMetrics = renderer.measureText(textWithGap, font, 0.0F, 1, align);
     m_marqueeLoopPeriod = textWithGapMetrics.width - m_fullTextWidth;
     m_textNode->setText(textWithGap);
   } else {
@@ -718,7 +714,6 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   applyScrollPosition();
 
   m_cachedText = m_plainText;
-  m_cachedFontSize = m_textNode->fontSize();
   m_cachedFont = font;
   m_cachedMaxWidth = m_userMaxWidth;
   m_cachedMaxLines = m_userMaxLines;

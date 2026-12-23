@@ -25,8 +25,7 @@ CountdownRing::CountdownRing() {
   m_ringNode = static_cast<CountdownRingNode*>(addChild(std::move(ringNode)));
 
   auto secondsLabel = std::make_unique<Label>();
-  secondsLabel->setFontWeight(FontWeight::Bold);
-  secondsLabel->setFontSize(kDefaultRingSize * 0.34F);
+  secondsLabel->setFont({.size = kDefaultRingSize * 0.34F, .weight = FontWeight::Bold});
   secondsLabel->setTextAlign(TextAlign::Center);
   secondsLabel->setBaselineMode(LabelBaselineMode::Text);
   secondsLabel->setParticipatesInLayout(false);

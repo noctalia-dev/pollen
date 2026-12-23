@@ -40,7 +40,7 @@ public:
 private:
   void doLayout(Renderer& renderer) override;
   void doUpdate(Renderer& renderer) override;
-  void onFontFamilyChanged(const std::string& family, Renderer& renderer) override;
+  std::vector<Label*> fontLabels() const override { return {m_percentLabel, m_statusLabel, m_deviceLabel}; }
 
   void syncState(Renderer& renderer, bool forceLayout);
   void applyColors();

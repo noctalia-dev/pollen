@@ -182,7 +182,7 @@ void DesktopSysmonWidget::create() {
     const ColorSpec shadow = colorSpecFromRole(ColorRole::Shadow, 0.3F);
     auto label = ui::label({
         .out = &m_label,
-        .fontWeight = FontWeight::Medium,
+        .font = {.weight = FontWeight::Medium},
         .minWidth = m_labelMinWidth > 0.0F ? std::optional<float>{m_labelMinWidth} : std::nullopt,
     });
     if (m_shadow) {
@@ -193,7 +193,7 @@ void DesktopSysmonWidget::create() {
     if (m_displayMode == DesktopSysmonDisplayMode::Graph && m_stat2.has_value()) {
       auto label2 = ui::label({
           .out = &m_label2,
-          .fontWeight = FontWeight::Medium,
+          .font = {.weight = FontWeight::Medium},
       });
       if (m_shadow) {
         label2->setShadow(shadow, Style::textShadowOffsetX, Style::textShadowOffsetY);
@@ -370,14 +370,6 @@ bool DesktopSysmonWidget::applySetting(
     return false;
   }
   return DesktopWidget::applySetting(key, value, allSettings, renderer);
-}
-
-void DesktopSysmonWidget::onFontFamilyChanged(const std::string& family, Renderer& /*renderer*/) {
-  for (Label* label : {m_label, m_label2}) {
-    if (label != nullptr) {
-      label->setFontFamily(family);
-    }
-  }
 }
 
 void DesktopSysmonWidget::doLayout(Renderer& renderer) {

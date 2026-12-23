@@ -139,8 +139,7 @@ GlyphPicker::GlyphPicker(float chromeScale) : m_chromeScale(std::max(0.1F, chrom
       ui::label({
           .out = &m_title,
           .text = i18n::tr("ui.dialogs.glyph-picker.title"),
-          .fontSize = Style::fontSizeTitle * m_chromeScale,
-          .fontWeight = FontWeight::Bold,
+          .font = {.size = Style::fontSizeTitle * m_chromeScale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::Primary),
       })
   );
@@ -183,7 +182,7 @@ GlyphPicker::GlyphPicker(float chromeScale) : m_chromeScale(std::max(0.1F, chrom
           ui::input({
               .out = &m_searchInput,
               .placeholder = i18n::tr("ui.dialogs.glyph-picker.search-placeholder"),
-              .fontSize = Style::fontSizeBody * m_chromeScale,
+              .font = TextFont{.size = Style::fontSizeBody * m_chromeScale},
               .controlHeight = Style::controlHeight * m_chromeScale,
               .horizontalPadding = Style::spaceMd * m_chromeScale,
               .clearButtonEnabled = true,

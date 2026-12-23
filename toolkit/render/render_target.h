@@ -15,6 +15,7 @@ class RenderContext;
 class RenderSurfaceTarget;
 class RenderTarget;
 class TargetDamageState;
+struct TextRasterScale;
 
 // A Renderer view whose scale is not ambient process-wide state.
 //
@@ -42,25 +43,25 @@ public:
   void setContext(RenderContext* context) noexcept { m_context = context; }
 
   TextMetrics measureText(
-      std::string_view text, float fontSize, const TextFont& font = {}, float maxWidth = 0.0F, int maxLines = 0,
+      std::string_view text, const TextFont& font = {}, float maxWidth = 0.0F, int maxLines = 0,
       TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
   ) override;
-  TextMetrics measureFont(float fontSize, const TextFont& font = {}) override;
+  TextMetrics measureFont(const TextFont& font = {}) override;
   void measureTextCursorStops(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, std::vector<float>& outStops,
-      const TextFont& font = {}
+      std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+      std::vector<float>& outStops
   ) override;
   void measureTextCursorStopsWrapped(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-      std::vector<TextCursorStop>& outStops, const TextFont& font = {}
+      std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets, float maxWidth,
+      std::vector<TextCursorStop>& outStops
   ) override;
   std::unique_ptr<TextSelectionLayout> makeTextSelectionLayout(
-      std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
+      std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
       TextEllipsize ellipsize, bool markup
   ) override;
   void measureTextCharSpans(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<TextCharSpan>& outSpans, const TextFont& font = {}
+      std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
+      std::vector<TextCharSpan>& outSpans
   ) override;
   TextMetrics measureGlyph(char32_t codepoint, float fontSize) override;
   TextureManager& textureManager() override;
@@ -73,6 +74,7 @@ private:
   float currentScale() const noexcept;
   // Text size multiplier: the target's own, else the fixed one, else the RenderContext default.
   float currentTextScale() const noexcept;
+  TextRasterScale rasterScale() const noexcept;
 
   RenderContext* m_context = nullptr;
   const RenderTarget* m_target = nullptr;

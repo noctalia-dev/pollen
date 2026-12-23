@@ -48,7 +48,7 @@ namespace pollen::parts {
     const auto widest = std::max(unit.format(field.minimum).size(), unit.format(field.maximum).size());
     auto input = ui::input({
         .value = unit.format(initial),
-        .fontSize = Style::fontSizeCaption,
+        .font = TextFont{.size = Style::fontSizeCaption},
         .controlHeight = Style::controlHeightSm,
         .horizontalPadding = Style::spaceXs,
         .enabled = active,

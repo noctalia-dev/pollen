@@ -90,7 +90,7 @@ namespace {
       buttons.push_back(
           ui::button({
               .text = historyActionLabel(actionKey, actions[i + 1]),
-              .fontSize = Style::fontSizeCaption * scale,
+              .font = TextFont{.size = Style::fontSizeCaption * scale},
               .variant = ButtonVariant::Default,
           })
       );
@@ -159,26 +159,24 @@ namespace {
     return !isToday && !isYesterday;
   }
 
-  float measuredTextHeight(
-      Renderer& renderer, std::string_view text, float fontSize, FontWeight fontWeight, float maxWidth, int maxLines
-  ) {
+  float
+  measuredTextHeight(Renderer& renderer, std::string_view text, const TextFont& font, float maxWidth, int maxLines) {
     if (text.empty()) {
       return 0.0F;
     }
-    const auto bounds = renderer.measureText(text, fontSize, {fontWeight}, maxWidth, maxLines);
+    const auto bounds = renderer.measureText(text, font, maxWidth, maxLines);
     return std::max(0.0F, bounds.bottom - bounds.top);
   }
 
   bool canExpandText(
-      Renderer& renderer, std::string_view text, float fontSize, FontWeight fontWeight, float maxWidth,
-      int collapsedMaxLines
+      Renderer& renderer, std::string_view text, const TextFont& font, float maxWidth, int collapsedMaxLines
   ) {
     if (text.empty()) {
       return false;
     }
 
-    const float collapsedHeight = measuredTextHeight(renderer, text, fontSize, fontWeight, maxWidth, collapsedMaxLines);
-    const float expandedHeight = measuredTextHeight(renderer, text, fontSize, fontWeight, maxWidth, kExpandedMaxLines);
+    const float collapsedHeight = measuredTextHeight(renderer, text, font, maxWidth, collapsedMaxLines);
+    const float expandedHeight = measuredTextHeight(renderer, text, font, maxWidth, kExpandedMaxLines);
     return expandedHeight > collapsedHeight + 0.5F;
   }
 
@@ -215,12 +213,13 @@ namespace {
       metrics.textGap = (text.site.empty() ? Style::spaceSm : kCompactTextGap) * scale;
 
       const bool summaryExpandable = canExpandText(
-          renderer, text.summary, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth, kSummaryMaxLines
+          renderer, text.summary, {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
+          metrics.cardTextWidth, kSummaryMaxLines
       );
       bool bodyLineTruncated = false;
       auto collapsedBody = StringUtils::truncateByLines(text.body, kBodyMaxLines, &bodyLineTruncated);
       const bool bodyExpandable = bodyLineTruncated
-          || canExpandText(renderer, text.body, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
+          || canExpandText(renderer, text.body, {.size = Style::fontSizeBody * scale}, metrics.cardTextWidth,
                            kBodyMaxLines);
       metrics.canExpand = isGroup || summaryExpandable || bodyExpandable;
       metrics.expanded = !isGroup && metrics.canExpand && expandedRequested;
@@ -242,7 +241,8 @@ namespace {
     float badgeWidth = 0.0F;
     if (isGroup) {
       const std::string badgeText = std::to_string(item.totalCount);
-      const float labelW = renderer.measureText(badgeText, kBadgeFontSize * scale, {FontWeight::Bold}).width;
+      const float labelW =
+          renderer.measureText(badgeText, {.size = kBadgeFontSize * scale, .weight = FontWeight::Bold}).width;
       const float paddingH = Style::spaceXs * scale * 2.0F;
       badgeWidth = paddingH + labelW + (Style::spaceSm * scale);
     }
@@ -258,9 +258,8 @@ namespace {
       metrics.metaLine = notificationDisplayAppName(entry.notification) + " • " + relativeMetaLine(entry.notification);
     }
 
-    const float metaHeight = measuredTextHeight(
-        renderer, metrics.metaLine, Style::fontSizeMini * scale, FontWeight::Normal, metrics.metaTextWidth, 0
-    );
+    const float metaHeight =
+        measuredTextHeight(renderer, metrics.metaLine, {.size = Style::fontSizeMini * scale}, metrics.metaTextWidth, 0);
     const float badgeHeight = isGroup ? ((kBadgeFontSize + (kGroupBadgePaddingV * 2.0F)) * scale) : 0.0F;
     const float headerHeight = std::max({iconPx, actionButtonSize, metaHeight, badgeHeight});
     const float paddingY = (Style::spaceSm + Style::spaceXs) * scale * 2.0F;
@@ -272,19 +271,18 @@ namespace {
 
     const auto& text = metrics.text;
     float textHeight = measuredTextHeight(
-        renderer, text.summary, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth,
-        metrics.expanded ? kExpandedMaxLines : kSummaryMaxLines
+        renderer, text.summary, {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
+        metrics.cardTextWidth, metrics.expanded ? kExpandedMaxLines : kSummaryMaxLines
     );
     if (!text.site.empty()) {
       textHeight += metrics.textGap;
-      textHeight += measuredTextHeight(
-          renderer, text.site, Style::fontSizeCaption * scale, FontWeight::Normal, metrics.cardTextWidth, 1
-      );
+      textHeight +=
+          measuredTextHeight(renderer, text.site, {.size = Style::fontSizeCaption * scale}, metrics.cardTextWidth, 1);
     }
     if (!text.body.empty()) {
       textHeight += metrics.textGap;
       textHeight += measuredTextHeight(
-          renderer, text.body, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
+          renderer, text.body, {.size = Style::fontSizeBody * scale}, metrics.cardTextWidth,
           metrics.expanded ? kExpandedMaxLines : kBodyMaxLines
       );
     }
@@ -382,7 +380,7 @@ namespace {
 
       m_meta = static_cast<Label*>(m_leftCluster->addChild(
           ui::label({
-              .fontSize = Style::fontSizeMini * scale,
+              .font = {.size = Style::fontSizeMini * scale},
           })
       ));
 
@@ -400,9 +398,9 @@ namespace {
       m_card->addChild(
           ui::column(
               {.out = &m_text, .align = FlexAlign::Stretch},
-              ui::label({.out = &m_summary, .fontSize = Style::fontSizeBody * scale, .fontWeight = FontWeight::Bold}),
-              ui::label({.out = &m_site, .fontSize = Style::fontSizeCaption * scale, .color = secondary}),
-              ui::label({.out = &m_body, .fontSize = Style::fontSizeBody * scale, .color = secondary})
+              ui::label({.out = &m_summary, .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold}}),
+              ui::label({.out = &m_site, .font = {.size = Style::fontSizeCaption * scale}, .color = secondary}),
+              ui::label({.out = &m_body, .font = {.size = Style::fontSizeBody * scale}, .color = secondary})
           )
       );
 
@@ -429,8 +427,7 @@ namespace {
 
       m_badgeLabel = static_cast<Label*>(m_badge->addChild(
           ui::label({
-              .fontSize = kBadgeFontSize * scale,
-              .fontWeight = FontWeight::Bold,
+              .font = {.size = kBadgeFontSize * scale, .weight = FontWeight::Bold},
               .color = colorSpecFromRole(ColorRole::OnTertiaryContainer),
           })
       ));
@@ -533,7 +530,7 @@ namespace {
           }
           auto button = ui::button({
               .text = historyActionLabel(actionKey, entry.notification.actions[i + 1]),
-              .fontSize = Style::fontSizeCaption * m_scale,
+              .font = TextFont{.size = Style::fontSizeCaption * m_scale},
               .variant = ButtonVariant::Default,
           });
           button->setOnClick([onAction, id = entry.notification.id, key = std::string(actionKey)] {
@@ -858,13 +855,12 @@ std::unique_ptr<Flex> NotificationsTab::create() {
           },
           ui::label({
               .out = &m_emptyTitle,
-              .fontSize = Style::fontSizeBody * scale,
-              .fontWeight = FontWeight::Bold,
+              .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
               .color = colorSpecFromRole(ColorRole::OnSurface),
           }),
           ui::label({
               .out = &m_emptyBody,
-              .fontSize = Style::fontSizeBody * scale,
+              .font = {.size = Style::fontSizeBody * scale},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           })
       )

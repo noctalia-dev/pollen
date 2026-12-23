@@ -1,5 +1,7 @@
 #pragma once
 
+#include "render/text/text_font.h"
+
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -11,13 +13,24 @@ namespace ui {
   struct UiOption;
   struct UiTreeNode;
 
+  // A node's `font` table, validated on read. Unset keys take the host's text defaults.
+  struct UiFont {
+    std::optional<std::string> family;
+    std::optional<float> size;
+    std::optional<FontWeight> weight;
+    std::optional<bool> italic;
+
+    bool operator==(const UiFont&) const = default;
+  };
+
   // A single prop value in a declarative UI tree. Numbers are always double
   // (Luau numbers); number arrays carry data series (e.g. graph values), string
   // arrays carry option lists (e.g. select options), option arrays carry
-  // ui.segmented options, and nodes carry inline sub-controls (a button's
-  // object form of `glyph`).
+  // ui.segmented options, nodes carry inline sub-controls (a button's object
+  // form of `glyph`), and UiFont carries a `font` table.
   using UiTreeValue = std::variant<
-      bool, double, std::string, std::vector<double>, std::vector<std::string>, std::vector<UiOption>, UiTreeNode>;
+      bool, double, std::string, std::vector<double>, std::vector<std::string>, std::vector<UiOption>, UiTreeNode,
+      UiFont>;
 
   // One node of a declarative control tree produced by plugin code. Pure data:
   // it crosses the script-worker → UI-thread boundary by value and is mapped to

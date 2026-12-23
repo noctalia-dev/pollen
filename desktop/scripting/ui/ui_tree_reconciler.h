@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/text/text_font.h"
 #include "ui/palette.h"
 
 #include <cstdint>
@@ -19,7 +20,6 @@ class Node;
 class PixelStreamView;
 class Renderer;
 class DragDropController;
-enum class FontWeight : int;
 
 namespace ui {
 
@@ -87,11 +87,8 @@ namespace ui {
     void setFontScale(float scale);
     // Host text defaults for label/glyph props the tree leaves unset, so
     // declarative text matches the host's imperative text (e.g. the bar's
-    // per-widget font family/weight). Empty family = renderer-global font.
-    void setTextDefaults(std::string fontFamily, FontWeight fontWeight) {
-      m_defaultFontFamily = std::move(fontFamily);
-      m_defaultFontWeight = fontWeight;
-    }
+    // per-widget font). The size is unscaled; setScale() and setFontScale() apply to it.
+    void setTextDefaults(TextFont font) { m_defaultFont = std::move(font); }
     // Host colors for labels and glyphs whose tree nodes leave color unset.
     void setColorDefaults(const ColorSpec& labelColor, const ColorSpec& glyphColor) {
       m_defaultLabelColor = labelColor;
@@ -124,6 +121,8 @@ namespace ui {
     bool
     syncChildren(Node& parent, std::vector<Slot>& slots, const std::vector<UiTreeNode>& desired, Renderer& renderer);
     void applyProps(Slot& slot, const UiTreeNode& desired, Renderer& renderer);
+    // The node's `font` over the host's text defaults, scaled for this surface.
+    TextFont fontProp(const UiTreeNode& desired) const;
     // Text props shared by ui.label and ui.fillLabel (everything but maxLines).
     void applyLabelProps(Label& label, const UiTreeNode& desired);
     // The object form of a button's (or segmented option's) `glyph`: a ui.glyph
@@ -171,8 +170,7 @@ namespace ui {
     FocusRequestSink m_focusSink;
     float m_scale = 1.0F;
     float m_fontScale = 1.0F;
-    std::string m_defaultFontFamily;
-    FontWeight m_defaultFontWeight; // initialized in the ctor (opaque enum here)
+    TextFont m_defaultFont;
     ColorSpec m_defaultLabelColor = colorSpecFromRole(ColorRole::OnSurface);
     ColorSpec m_defaultGlyphColor = colorSpecFromRole(ColorRole::OnSurface);
     bool m_compactControls = false;

@@ -115,15 +115,11 @@ namespace settings {
 
   bool isBuiltInWidgetType(std::string_view type);
   std::vector<PluginWidgetInfo> pluginWidgets();
-  std::vector<WidgetSettingSpec>
-  commonWidgetSettingSpecs(std::string_view shellFontFamily, bool populateFontCatalogs = true);
+  std::vector<WidgetSettingSpec> commonWidgetSettingSpecs();
   // `config` resolves a plugin [[widget]] type to its manifest-driven settings, and supplies the
   // discriminator for types whose gesture defaults depend on a setting (a volume widget bound to
   // the microphone). May be null when neither applies.
-  std::vector<WidgetSettingSpec> widgetSettingSpecs(
-      std::string_view type, const WidgetConfig* config, std::string_view shellFontFamily,
-      bool populateFontCatalogs = true
-  );
+  std::vector<WidgetSettingSpec> widgetSettingSpecs(std::string_view type, const WidgetConfig* config);
   // Schema projection (the validity half of the specs), consumed by the config
   // layer (e.g. `config validate`). For plugin widgets the type alone resolves the
   // manifest, so the config arg is no longer required for them.

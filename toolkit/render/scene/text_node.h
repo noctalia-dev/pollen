@@ -5,20 +5,18 @@
 #include "render/scene/node.h"
 
 #include <string>
+#include <type_traits>
+#include <utility>
 
 class TextNode : public Node {
 public:
   TextNode() : Node(NodeType::Text) {}
 
   const std::string& text() const noexcept { return m_text; }
-  float fontSize() const noexcept { return m_fontSize; }
   const Color& color() const noexcept { return m_color; }
   float maxWidth() const noexcept { return m_maxWidth; }
   int maxLines() const noexcept { return m_maxLines; }
   const TextFont& font() const noexcept { return m_font; }
-  FontWeight fontWeight() const noexcept { return m_font.weight; }
-  const std::string& fontFamily() const noexcept { return m_font.family; }
-  const std::string& fontFeatures() const noexcept { return m_font.features; }
 
   void setText(std::string text) {
     if (m_text == text) {
@@ -28,12 +26,22 @@ public:
     markLayoutDirty();
   }
 
-  void setFontSize(float size) {
-    if (m_fontSize == size) {
+  void setFont(TextFont font) {
+    if (m_font == font) {
       return;
     }
-    m_fontSize = size;
+    m_font = std::move(font);
     markLayoutDirty();
+  }
+
+  // Changes one attribute in place, e.g. setFont(&TextFont::size, 12.0F); returns whether it changed.
+  template <typename T> bool setFont(T TextFont::* member, std::type_identity_t<T> value) {
+    if (m_font.*member == value) {
+      return false;
+    }
+    m_font.*member = std::move(value);
+    markLayoutDirty();
+    return true;
   }
 
   void setColor(const Color& color) {
@@ -57,30 +65,6 @@ public:
       return;
     }
     m_maxLines = maxLines;
-    markLayoutDirty();
-  }
-
-  void setFontWeight(FontWeight fontWeight) {
-    if (m_font.weight == fontWeight) {
-      return;
-    }
-    m_font.weight = fontWeight;
-    markLayoutDirty();
-  }
-
-  void setFontFamily(std::string family) {
-    if (m_font.family == family) {
-      return;
-    }
-    m_font.family = std::move(family);
-    markLayoutDirty();
-  }
-
-  void setFontFeatures(std::string features) {
-    if (m_font.features == features) {
-      return;
-    }
-    m_font.features = std::move(features);
     markLayoutDirty();
   }
 
@@ -138,7 +122,6 @@ public:
 private:
   std::string m_text;
   TextFont m_font;
-  float m_fontSize = 14.0F;
   float m_maxWidth = 0.0F;
   int m_maxLines = 0;
   Color m_color;

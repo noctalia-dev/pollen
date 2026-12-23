@@ -51,8 +51,7 @@ namespace {
         {"desktop_widgets", {{"enabled", false}}},
         {"shell",
          {{"corner_radius_scale", 1.25},
-          {"font_family", "Inter"},
-          {"font_size", 16},
+          {"font", {{"family", "Inter"}, {"size", 16}}},
           {"panel", {{"control_center_placement", "floating"}}},
           {"launcher", {{"search_position", "top"}, {"auto_paste", "ctrl_v"}}},
           {"screenshot", {{"format", "webp"}, {"confirm_region", true}, {"region_modifier", "space"}}}}},
@@ -252,7 +251,7 @@ int main() {
       model.builtinTemplates[1].name == "gtk4" && model.builtinTemplates[1].outputs == pollen::StringList{"gtk.css"}
   );
   TEST_CHECK(std::get<int>(model.get("shell.corner_radius_scale")) == 125);
-  TEST_CHECK(std::get<int>(model.get("shell.font_size")) == 16);
+  TEST_CHECK(std::get<int>(model.get("shell.font.size")) == 16);
   TEST_CHECK(store.palette().at("colors").at("primary") == "#112233ff");
   TEST_CHECK(std::get<std::string>(model.get("wallpaper.fill_mode")) == "Fit");
   TEST_CHECK(std::get<std::string>(model.get("wallpaper.automation.order")) == "Alphabetical");

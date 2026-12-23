@@ -143,7 +143,7 @@ namespace ui {
     Input** out = nullptr;
     std::optional<std::string> value = std::nullopt;
     std::optional<std::string> placeholder = std::nullopt;
-    std::optional<float> fontSize = std::nullopt;
+    std::optional<TextFont> font = std::nullopt;
     std::optional<float> controlHeight = std::nullopt;
     std::optional<float> horizontalPadding = std::nullopt;
     std::optional<bool> clearButtonEnabled = std::nullopt;
@@ -151,7 +151,6 @@ namespace ui {
     std::optional<bool> invalid = std::nullopt;
     std::optional<bool> frameVisible = std::nullopt;
     std::optional<bool> embeddedOnSolidPrimary = std::nullopt;
-    std::optional<FontWeight> fontWeight = std::nullopt;
     std::optional<float> minLayoutWidth = std::nullopt;
     std::optional<TextAlign> textAlign = std::nullopt;
     std::optional<bool> enabled = std::nullopt;
@@ -175,7 +174,7 @@ namespace ui {
     Button** out = nullptr;
     std::optional<std::string> text = std::nullopt;
     std::optional<std::string> glyph = std::nullopt;
-    std::optional<float> fontSize = std::nullopt;
+    std::optional<TextFont> font = std::nullopt; // Setting it creates the label even without text.
     std::optional<float> glyphSize = std::nullopt;
     std::optional<float> controlHeight = std::nullopt;
     std::optional<bool> enabled = std::nullopt;
@@ -222,10 +221,7 @@ namespace ui {
   struct LabelProps {
     Label** out = nullptr;
     std::optional<std::string> text = std::nullopt;
-    std::optional<float> fontSize = std::nullopt;
-    std::optional<FontWeight> fontWeight = std::nullopt;
-    std::optional<std::string> fontFamily = std::nullopt;
-    std::optional<std::string> fontFeatures = std::nullopt;
+    TextFont font;
     std::optional<ColorSpec> color = std::nullopt;
     std::optional<float> width = std::nullopt;
     std::optional<float> height = std::nullopt;

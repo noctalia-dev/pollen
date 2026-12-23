@@ -258,24 +258,24 @@ namespace {
         TEST_CHECK(model.set(field, std::move(next)));
       });
     };
-    TEST_CHECK(model.set(setting("shell.font_family"), std::string("Inter")));
-    auto shell = select(setting("shell.font_family"));
+    TEST_CHECK(model.set(setting("shell.font.family"), std::string("Inter")));
+    auto shell = select(setting("shell.font.family"));
     TEST_CHECK(shell->selectedText() == "Inter");
     shell->setSelectedIndex(0);
-    TEST_CHECK(std::get<std::string>(model.get("shell.font_family")).empty());
-    TEST_CHECK(model.set(setting("bar.font_family"), std::string("Unavailable Family")));
-    auto family = select(setting("bar.font_family"));
+    TEST_CHECK(std::get<std::string>(model.get("shell.font.family")).empty());
+    TEST_CHECK(model.set(setting("bar.font.family"), std::string("Unavailable Family")));
+    auto family = select(setting("bar.font.family"));
     TEST_CHECK(family->selectedText() == "Unavailable Family");
     family->setSelectedIndex(0);
-    TEST_CHECK(std::get<std::string>(model.get("bar.font_family")).empty());
-    auto weight = select(setting("bar.font_weight"));
+    TEST_CHECK(std::get<std::string>(model.get("bar.font.family")).empty());
+    auto weight = select(setting("bar.font.weight"));
     TEST_CHECK(weight->selectedText() == "Medium");
-    auto widget = select(setting("widget.common.font_weight"));
+    auto widget = select(setting("widget.common.font.weight"));
     TEST_CHECK(widget->selectedText() == "Inherit");
     widget->setSelectedIndex(1);
-    TEST_CHECK(!std::get<std::string>(model.get("widget.common.font_weight")).empty());
+    TEST_CHECK(!std::get<std::string>(model.get("widget.common.font.weight")).empty());
     widget->setSelectedIndex(0);
-    TEST_CHECK(std::get<std::string>(model.get("widget.common.font_weight")).empty());
+    TEST_CHECK(std::get<std::string>(model.get("widget.common.font.weight")).empty());
   }
 } // namespace
 

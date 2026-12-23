@@ -115,10 +115,7 @@ public:
       const pollen::desktop::bar::WidgetActionBindings::ActionTable* barActions, std::string_view barContext,
       const pollen::desktop::bar::WidgetActionDispatcher* dispatcher
   );
-  void applyCommonOptions(
-      const CommonWidgetOptions& options, FontWeight barFontWeight, const std::string& barFontFamily,
-      std::string_view logContext
-  );
+  void applyCommonOptions(const CommonWidgetOptions& options, std::string_view logContext);
   void setActionContext(IpcInvocationContext context) { m_actionContext = std::move(context); }
   const pollen::desktop::bar::WidgetActionBindings& gestureBindings() const noexcept { return m_gestureBindings; }
 
@@ -135,13 +132,13 @@ public:
   }
   void setContentScale(float scale) noexcept { m_contentScale = scale; }
   float contentScale() const noexcept { return m_contentScale; }
-  void setFontScale(float scale) noexcept { m_fontScale = scale; }
   float fontScale() const noexcept { return m_contentScale * m_fontScale; }
   float fontScaleMultiplier() const noexcept { return m_fontScale; }
-  void setLabelFontWeight(FontWeight fontWeight) noexcept { m_labelFontWeight = fontWeight; }
-  FontWeight labelFontWeight() const noexcept { return m_labelFontWeight; }
-  void setLabelFontFamily(std::string family) noexcept { m_labelFontFamily = std::move(family); }
-  const std::string& labelFontFamily() const noexcept { return m_labelFontFamily; }
+  // Configured family, weight and slant for this widget's text; callers pick the size with sized().
+  const TextFont& labelFont() const noexcept { return m_labelFont; }
+  float labelFontSize(bool vertical) const noexcept {
+    return (vertical ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale();
+  }
   void setConfigName(std::string name) { m_configName = std::move(name); }
   std::string_view configName() const noexcept { return m_configName; }
   void setAnchor(bool anchor) noexcept { m_anchor = anchor; }
@@ -235,8 +232,7 @@ protected:
 
   float m_contentScale = 1.0F;
   float m_fontScale = 1.0F;
-  FontWeight m_labelFontWeight = FontWeight::Medium;
-  std::string m_labelFontFamily; // empty = inherit renderer-global family
+  TextFont m_labelFont{.weight = FontWeight::Medium};
   std::string m_customLabelText; // shared `custom_label` from the common widget options
   bool m_showGlyph = true;       // shared `show_glyph` from the common widget options
   std::string m_configName;

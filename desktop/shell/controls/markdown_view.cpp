@@ -113,8 +113,7 @@ namespace {
   ) {
     return ui::label({
         .text = text,
-        .fontSize = fontSize * textScale,
-        .fontWeight = weight,
+        .font = {.size = fontSize * textScale, .weight = weight},
         .color = colorSpecFromRole(color),
         .maxWidth = maxWidth,
         .maxLines = maxLines,
@@ -212,8 +211,7 @@ namespace {
     block->addChild(
         ui::label({
             .text = ctx.textBuf,
-            .fontSize = Style::fontSizeCaption * ctx.scale * ctx.fontScale,
-            .fontFamily = std::string("monospace"),
+            .font = {.size = Style::fontSizeCaption * ctx.scale * ctx.fontScale, .family = std::string("monospace")},
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
             .maxLines = kWrapUnlimited,
             .textAlign = TextAlign::Start,

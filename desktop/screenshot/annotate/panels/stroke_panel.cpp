@@ -93,7 +93,7 @@ namespace screenshot::annotate {
     );
     m_sizeLabel = static_cast<Label*>(stepper->addChild(
         ui::label({
-            .fontSize = Style::fontSizeCaption,
+            .font = {.size = Style::fontSizeCaption},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .minWidth = kSizeLabelWidth,
             .textAlign = TextAlign::Center,

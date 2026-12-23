@@ -73,6 +73,42 @@ class DesktopConfig(unittest.TestCase):
                 self.assertIn(issue, result.stderr)
             path.unlink()
 
+    def test_font_tables(self):
+        self.user.mkdir()
+        base = self.user / 'config.toml'
+        base.write_text('''
+[bar.default]
+font = { family = " Inter ", weight = 2000, italic = true }
+[bar.default.monitor.DP-1]
+font = { italic = false }
+[widget.clock]
+font = { scale = 1.5, italic = false }
+[desktop_widgets.widget.a]
+type = "clock"
+settings.font = { family = "Inter", italic = true }
+''')
+        snapshot = tomllib.loads(self.cli('config', 'export').stdout)
+        bar = snapshot['bar']['default']
+        self.assertEqual(bar['font'], {'family': 'Inter', 'scale': 1.0, 'weight': 1000, 'italic': True})
+        self.assertEqual(bar['monitor']['DP-1']['font'],
+                         {'family': 'Inter', 'scale': 1.0, 'weight': 1000, 'italic': False})
+        self.assertEqual(snapshot['widget']['clock']['font'], {'scale': 1.5, 'italic': False})
+        self.assertEqual(snapshot['desktop_widgets']['widget']['a']['settings']['font'],
+                         {'family': 'Inter', 'italic': True})
+        self.assertNotIn('warning:', self.cli('config', 'validate').stderr)
+
+        base.write_text('''
+[bar.default]
+font_family = "Inter"
+font = { wieght = 700 }
+[widget.clock]
+font = { wieght = 700, weight = 1100 }
+''')
+        issues = self.cli('config', 'validate').stderr
+        for path in ('bar.default.font_family', 'bar.default.font.wieght', 'widget.clock.font.wieght',
+                     'widget.clock.font.weight'):
+            self.assertIn(path, issues)
+
     def test_single_file(self):
         self.user.mkdir()
         (self.user / 'broken.toml').write_text('[broken')

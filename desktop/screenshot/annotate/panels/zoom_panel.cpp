@@ -22,7 +22,7 @@ namespace screenshot::annotate {
     addGhostButton(*panel, "zoom-out", "bar.annotate.zoom-out", std::move(actions.zoomOut));
     m_label = static_cast<Label*>(panel->addChild(
         ui::label({
-            .fontSize = Style::fontSizeCaption,
+            .font = {.size = Style::fontSizeCaption},
             .color = colorSpecFromRole(ColorRole::OnSurface),
             .minWidth = kZoomLabelWidth,
             .textAlign = TextAlign::Center,

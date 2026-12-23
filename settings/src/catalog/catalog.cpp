@@ -65,10 +65,10 @@ namespace pollen {
                   .desktopPercent()
                   .asEssential(),
               toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false).effect(Effect::Theme),
-              fontFamily("shell.font_family", "appearance", "typography", O::Shell, "")
+              fontFamily("shell.font.family", "appearance", "typography", O::Shell, "")
                   .effect(Effect::Font)
                   .emptyLabel("settings.options.sans-serif"),
-              range("shell.font_size", "appearance", "typography", O::Shell, 14, 10, 24, 1, " px")
+              range("shell.font.size", "appearance", "typography", O::Shell, 14, 10, 24, 1, " px")
                   .effect(Effect::Font)
                   .asEssential(),
               choice(
@@ -148,9 +148,10 @@ namespace pollen {
               range("bar.widget_spacing", "bars", "layout-spacing", O::Shell, 6, 0, 32, 1, " px"),
               range("bar.radius", "bars", "shape", O::Shell, 12, 0, 80, 1, " px").asEssential(),
               toggle("bar.concave_edge_corners", "bars", "shape", O::Shell, true),
-              fontFamily("bar.font_family", "bars", "widget-defaults", O::Shell, "").inherit("shell.font_family"),
-              fontWeight("bar.font_weight", "bars", "widget-defaults", O::Shell, 500).weightOf("bar.font_family"),
-              range("bar.font_scale", "bars", "widget-defaults", O::Shell, 100, 20, 250, 1, "%"),
+              fontFamily("bar.font.family", "bars", "widget-defaults", O::Shell, "").inherit("shell.font.family"),
+              fontWeight("bar.font.weight", "bars", "widget-defaults", O::Shell, 500).weightOf("bar.font.family"),
+              toggle("bar.font.italic", "bars", "widget-defaults", O::Shell, false),
+              range("bar.font.scale", "bars", "widget-defaults", O::Shell, 100, 20, 250, 1, "%"),
               colorPicker("bar.color", "bars", "widget-defaults", O::Shell, "on_surface"),
               colorPicker("bar.icon_color", "bars", "widget-defaults", O::Shell, "on_surface"),
               toggle("bar.show_tooltip", "bars", "widget-defaults", O::Shell, true),
@@ -529,10 +530,11 @@ namespace pollen {
               entry("widget.common.custom_label", "widget", "content", O::Shell, ""),
               toggle("widget.common.show_glyph", "widget", "content", O::Shell, true),
               range("widget.common.scale", "widget", "size-text", O::Shell, 100, 20, 250, 5, "%"),
-              range("widget.common.font_scale", "widget", "size-text", O::Shell, 100, 20, 250, 1, "%"),
-              fontFamily("widget.common.font_family", "widget", "size-text", O::Shell, "").inherit("bar.font_family"),
-              fontWeight("widget.common.font_weight", "widget", "size-text", O::Shell, "")
-                  .weightOf("widget.common.font_family"),
+              range("widget.common.font.scale", "widget", "size-text", O::Shell, 100, 20, 250, 1, "%"),
+              fontFamily("widget.common.font.family", "widget", "size-text", O::Shell, "").inherit("bar.font.family"),
+              fontWeight("widget.common.font.weight", "widget", "size-text", O::Shell, "")
+                  .weightOf("widget.common.font.family"),
+              toggle("widget.common.font.italic", "widget", "size-text", O::Shell, false),
               colorPicker("widget.common.color", "widget", "colors", O::Shell, ""),
               colorPicker("widget.common.icon_color", "widget", "colors", O::Shell, ""),
               toggle("widget.common.capsule", "widget", "capsule", O::Shell, false),

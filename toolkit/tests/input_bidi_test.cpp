@@ -3,8 +3,8 @@
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
 #include "render/scene/rect_node.h"
-#include "render/text/cairo_text_renderer.h"
 #include "tests/test_check.h"
+#include "tests/ui_test_renderer.h"
 #include "ui/controls/input.h"
 #include "ui/controls/label.h"
 #include "ui/style.h"
@@ -21,61 +21,6 @@
 
 namespace {
 
-  // Shapes text with the real Pango renderer so cursor stops carry real bidi reordering.
-  class PangoRenderer final : public Renderer {
-  public:
-    PangoRenderer() { m_text.initialize(nullptr, nullptr); }
-
-    TextMetrics measureText(
-        std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
-        TextEllipsize ellipsize, bool useMarkup
-    ) override {
-      const auto m = m_text.measure(1.0F, text, fontSize, font, maxWidth, maxLines, align, ellipsize, useMarkup);
-      return TextMetrics{
-          .width = m.width,
-          .left = m.left,
-          .right = m.right,
-          .top = m.top,
-          .bottom = m.bottom,
-          .lineCount = m.lineCount,
-          .alignOffsetX = m.alignOffsetX
-      };
-    }
-
-    TextMetrics measureFont(float fontSize, const TextFont& font) override {
-      const auto m = m_text.measureFont(1.0F, fontSize, font);
-      return TextMetrics{.top = m.top, .bottom = m.bottom};
-    }
-
-    void measureTextCursorStops(
-        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-        std::vector<float>& outStops, const TextFont& font
-    ) override {
-      m_text.measureCursorStops(1.0F, text, fontSize, byteOffsets, outStops, font);
-    }
-
-    void measureTextCursorStopsWrapped(
-        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-        std::vector<TextCursorStop>& outStops, const TextFont& font
-    ) override {
-      m_text.measureCursorStopsWrapped(1.0F, text, fontSize, byteOffsets, maxWidth, outStops, font);
-    }
-
-    void measureTextCharSpans(
-        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-        std::vector<TextCharSpan>& outSpans, const TextFont& font
-    ) override {
-      m_text.measureCharSpans(1.0F, text, fontSize, byteOffsets, outSpans, font);
-    }
-
-    TextMetrics measureGlyph(char32_t, float fontSize) override { return TextMetrics{.width = fontSize}; }
-    TextureManager& textureManager() override { std::abort(); }
-    float renderScale() const noexcept override { return 1.0F; }
-
-  private:
-    CairoTextRenderer m_text;
-  };
-
   constexpr std::string_view kArabic = "السلام عليكم";
 
   const Label* findLabel(const Node& node) {
@@ -90,7 +35,7 @@ namespace {
     return nullptr;
   }
 
-  const Label& layOut(PangoRenderer& renderer, Input& input, std::string_view value) {
+  const Label& layOut(UiTestRenderer& renderer, Input& input, std::string_view value) {
     input.setValue(value);
     input.setSize(400.0F, 0.0F);
     input.layout(renderer);
@@ -115,7 +60,7 @@ namespace {
     float firstLineY = 0.0F;
   };
 
-  MultilineView layOutMultiline(PangoRenderer& renderer, Input& input, std::string_view value) {
+  MultilineView layOutMultiline(UiTestRenderer& renderer, Input& input, std::string_view value) {
     input.setMultiline(true);
     input.setValue(value);
     input.setSize(400.0F, 200.0F);
@@ -168,7 +113,7 @@ namespace {
 
 int main() {
   Style::setRtl(false);
-  PangoRenderer renderer;
+  UiTestRenderer renderer;
 
   {
     Input input;

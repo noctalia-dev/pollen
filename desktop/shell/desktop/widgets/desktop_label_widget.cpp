@@ -30,8 +30,7 @@ void DesktopLabelWidget::create() {
   auto titleLabel = ui::label({
       .out = &m_titleLabel,
       .text = m_title,
-      .fontSize = titleFontSize(contentScale()),
-      .fontWeight = FontWeight::Bold,
+      .font = {.size = titleFontSize(contentScale()), .weight = FontWeight::Bold},
       .color = m_color,
       .maxLines = 3,
       .textAlign = TextAlign::Start,
@@ -41,7 +40,7 @@ void DesktopLabelWidget::create() {
   auto descriptionLabel = ui::label({
       .out = &m_descriptionLabel,
       .text = m_description,
-      .fontSize = descriptionFontSize(contentScale()),
+      .font = {.size = descriptionFontSize(contentScale())},
       .color = m_color,
       .maxLines = 0,
       .textAlign = TextAlign::Start,
@@ -113,15 +112,6 @@ bool DesktopLabelWidget::applySetting(
     return false;
   }
   return DesktopWidget::applySetting(key, value, {}, renderer);
-}
-
-void DesktopLabelWidget::onFontFamilyChanged(const std::string& family, Renderer& /*renderer*/) {
-  if (m_titleLabel != nullptr) {
-    m_titleLabel->setFontFamily(family);
-  }
-  if (m_descriptionLabel != nullptr) {
-    m_descriptionLabel->setFontFamily(family);
-  }
 }
 
 void DesktopLabelWidget::doLayout(Renderer& renderer) {

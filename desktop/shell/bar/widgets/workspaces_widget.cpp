@@ -449,7 +449,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
   const float pillHeight = std::round(kWorkspacePillDefaultHeight * m_contentScale * m_pillScale);
   // Active and inactive labels share the configured weight: a heavier weight selects a different
   // face whose digits sit at a different height.
-  const FontWeight configuredFontWeight = labelFontWeight();
+  const TextFont font = labelFont().sized(labelFontSize);
 
   // Measure text and compute per-slot widths along the bar main axis.
   // Width = max(baseSize * pill_size, textWidth + padding); pill_size comes from active/inactive settings.
@@ -466,9 +466,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
     const auto& entry = entries[i];
 
     if (entry.showLabel) {
-      const TextMetrics tm = renderer.measureText(
-          entry.label, labelFontSize, {configuredFontWeight, labelFontFamily()}, 0.0F, 0, TextAlign::Start
-      );
+      const TextMetrics tm = renderer.measureText(entry.label, font);
       slot.textWidth = std::max(tm.right - tm.left, tm.inkRight - tm.inkLeft);
       slot.textHeight = tm.bottom - tm.top;
     }
@@ -499,9 +497,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
         slot.activeWidth = slot.inactiveWidth;
       }
       if (entry.showLabel) {
-        const TextMetrics tm = renderer.measureText(
-            entry.label, labelFontSize, {configuredFontWeight, labelFontFamily()}, 0.0F, 0, TextAlign::Start
-        );
+        const TextMetrics tm = renderer.measureText(entry.label, font);
         maxLabelHeight = std::max(maxLabelHeight, tm.bottom - tm.top);
       }
       continue;
@@ -556,9 +552,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
       item.separator = static_cast<Label*>(m_container->addChild(
           ui::label({
               .text = m_separator,
-              .fontSize = labelFontSize,
-              .fontWeight = configuredFontWeight,
-              .fontFamily = labelFontFamily(),
+              .font = font,
               .color = m_separatorColor,
               .visible = false,
               .participatesInLayout = false,
@@ -607,9 +601,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
       item.text = static_cast<Label*>(area->addChild(
           ui::label({
               .text = entry.label,
-              .fontSize = labelFontSize,
-              .fontWeight = configuredFontWeight,
-              .fontFamily = labelFontFamily(),
+              .font = font,
               .color = workspaceTextColor(ws, entry.output),
               .baselineMode = LabelBaselineMode::Text,
           })
@@ -799,13 +791,10 @@ void WorkspacesWidget::ensureItemLabel(Renderer& renderer, Item& item, const Wor
     return;
   }
 
-  const float labelFontSize = workspaceLabelFontSize(isMinimal()) * fontScale();
   item.text = static_cast<Label*>(item.area->addChild(
       ui::label({
           .text = item.label,
-          .fontSize = labelFontSize,
-          .fontWeight = labelFontWeight(),
-          .fontFamily = labelFontFamily(),
+          .font = labelFont().sized(workspaceLabelFontSize(isMinimal()) * fontScale()),
           .color = workspaceTextColor(workspace, item.output),
           .baselineMode = LabelBaselineMode::Text,
       })
@@ -817,11 +806,10 @@ void WorkspacesWidget::recalculateItemMetrics(
     Renderer& renderer, Item& item, const Workspace& workspace, std::size_t displayIndex
 ) {
   const std::string label = workspaceLabel(workspace, displayIndex);
-  const float labelFontSize = workspaceLabelFontSize(isMinimal()) * fontScale();
+  const TextFont font = labelFont().sized(workspaceLabelFontSize(isMinimal()) * fontScale());
   const float pillHeight = std::round(kWorkspacePillDefaultHeight * m_contentScale * m_pillScale);
   const float baseSize = std::round(pillHeight);
   const float padding = isMinimal() ? (Style::spaceXs * m_contentScale) : (baseSize * 0.6F);
-  const FontWeight configuredFontWeight = labelFontWeight();
 
   item.label = label;
   item.showLabel = shouldShowWorkspaceLabel(workspace, label);
@@ -839,9 +827,7 @@ void WorkspacesWidget::recalculateItemMetrics(
   float textWidth = 0.0F;
   float textHeight = 0.0F;
   if (item.showLabel) {
-    const TextMetrics tm = renderer.measureText(
-        label, labelFontSize, {configuredFontWeight, labelFontFamily()}, 0.0F, 0, TextAlign::Start
-    );
+    const TextMetrics tm = renderer.measureText(label, font);
     textWidth = std::max(tm.right - tm.left, tm.inkRight - tm.inkLeft);
     textHeight = tm.bottom - tm.top;
   }
@@ -897,7 +883,6 @@ void WorkspacesWidget::recalculateItemMetrics(
     item.text->setVisible(item.showLabel);
     if (item.showLabel) {
       item.text->setText(label);
-      item.text->setFontWeight(configuredFontWeight);
       item.text->setColor(workspaceTextColor(workspace, item.output));
       item.text->measure(renderer);
     }
