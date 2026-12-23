@@ -90,6 +90,7 @@ _desktop_shell_sources = files(
   'bar/widgets/weather_widget.cpp',
   'bar/widgets/weather_widget_definition.cpp',
   'bar/widgets/workspaces/definition.cpp',
+  'bar/widgets/workspaces/model.cpp',
   'bar/widgets/workspaces/widget.cpp',
   'calendar/calendar_view.cpp',
   'clipboard/clipboard_action_button.cpp',

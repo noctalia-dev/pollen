@@ -766,6 +766,19 @@ if build_tests
     env: _desktop_env,
   )
 
+  test('desktop-workspaces',
+    executable('desktop-workspaces-test',
+      'tests/workspaces_test.cpp',
+      'shell/bar/widgets/workspaces/model.cpp',
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    suite: 'desktop',
+    env: _desktop_env,
+  )
+
   test('desktop-ipc-config',
     executable('desktop-ipc-config-test',
       files(

@@ -4,7 +4,7 @@
 #include "icons/icon_resolver.h"
 #include "render/animation/animation_manager.h"
 #include "shell/bar/widget.h"
-#include "shell/bar/widgets/workspaces/options.h"
+#include "shell/bar/widgets/workspaces/model.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 #include "umbriel/compositor_platform.h"
@@ -12,7 +12,6 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 class Box;
@@ -51,23 +50,18 @@ private:
   float workspacePillRadius(float width, float height) const noexcept;
   float workspaceMainAxisMinWidth(float baseSize, bool active) const noexcept;
 
-  static std::optional<std::size_t> numericWorkspaceId(const Workspace& workspace);
-  std::string workspaceLabel(const Workspace& workspace, std::size_t displayIndex) const;
-  // The workspace name, unless the pill already shows it in full. Empty means no tooltip.
-  static std::string workspaceTooltipText(const Workspace& workspace, const std::string& label, bool showLabel);
   std::optional<ActiveToplevel> activeWindow() const;
+  bool hasFocusedApp() const;
   float focusedPillIconSize() const noexcept;
   float focusedPillDotSize() const noexcept;
   float focusedPillActiveMainAxisSize(
       float textWidth, float textHeight, bool showLabel, bool hasIcon, float baseSize, float padding
   ) const noexcept;
   void syncActiveWindowIcon(Renderer& renderer, Item& item);
-  bool shouldShowWorkspaceLabel(const Workspace& workspace, std::string_view label) const noexcept;
   bool isMinimal() const noexcept { return m_options.style == WorkspacesStyle::Minimal; }
   bool isFocusHint() const noexcept { return m_options.style == WorkspacesStyle::FocusHint; }
   // FocusHint is the only style that draws the focused app icon.
   bool showsActiveIcon() const noexcept { return isFocusHint() && m_options.showIcons; }
-  bool isWorkspaceHidden(const Workspace& workspace) const noexcept;
   void syncWidgetVisibility(bool showWidget);
   void recalculateItemMetrics(Renderer& renderer, Item& item, const Workspace& workspace, std::size_t displayIndex);
   void ensureItemLabel(Renderer& renderer, Item& item, const Workspace& workspace);
@@ -75,15 +69,6 @@ private:
   void setWorkspaceClickHandler(InputArea& area, wl_output* output, const Workspace& workspace);
   void applyItemVisualStyle(Item& item);
   void updateHoverOverlay();
-  bool shouldHoldPreviousVisualWorkspace(
-      const Workspace& previousVisualWorkspace, const Workspace& currentWorkspace
-  ) const noexcept;
-  bool releaseHeldVisualStyles();
-
-  struct WorkspaceState {
-    Workspace workspace;
-    wl_output* output = nullptr;
-  };
 
   struct Item {
     InputArea* area = nullptr;
@@ -92,7 +77,6 @@ private:
     Image* icon = nullptr;
     Label* separator = nullptr;
     Workspace workspace;
-    Workspace visualWorkspace;
     wl_output* output = nullptr;
     std::string key;
     std::string label;
@@ -100,7 +84,6 @@ private:
     ResolvedAppIcon iconSource;
     bool showLabel = false;
     bool exiting = false;
-    bool releaseVisualAfterAnimation = false;
     float inactiveWidth = 0.0F;
     float activeWidth = 0.0F;
     float fromWidth = 0.0F;
@@ -111,16 +94,6 @@ private:
     float fromOpacity = 1.0F;
     float targetOpacity = 1.0F;
     float currentOpacity = 1.0F;
-  };
-
-  struct ItemSnapshot {
-    std::string key;
-    Workspace workspace;
-    wl_output* output = nullptr;
-    std::string label;
-    bool showLabel = false;
-    float width = 0.0F;
-    float opacity = 1.0F;
   };
 
   bool workspaceUsesFocusedStyle(const Workspace& workspace, wl_output* output) const;
@@ -139,9 +112,9 @@ private:
   ToplevelIcon m_windowIcon;
   AppIconState m_iconState;
   Node* m_container = nullptr;
-  std::vector<WorkspaceState> m_cachedState;
+  std::vector<shell::workspaces::State> m_cachedState;
   std::vector<Item> m_items;
-  std::vector<ItemSnapshot> m_rebuildSnapshot;
+  std::vector<shell::workspaces::Snapshot> m_rebuildSnapshot;
   bool m_rebuildPending = true;
   bool m_iconColorizeRefreshPending = false;
   std::uint64_t m_textMetricsGeneration = 0;
