@@ -3,6 +3,7 @@
 #include "scripting/plugin_i18n.h"
 #include "scripting/plugin_layer_config.h"
 #include "scripting/script_arg.h"
+#include "scripting/script_caller.h"
 
 #include <atomic>
 #include <chrono>
@@ -82,8 +83,6 @@ public:
   // watch these files must re-read after every call, not only after load.
   std::vector<std::filesystem::path> loadedModulePaths() const;
   std::size_t loadedModuleCount() const noexcept { return m_modulePaths.size(); }
-  // Message of the most recent failed call/compile, cleared when a call succeeds.
-  const std::string& lastError() const noexcept { return m_lastError; }
 
   bool hasGlobal(const char* name);
   bool callGlobalWithBudget(const char* name, std::chrono::milliseconds budget);
@@ -97,9 +96,9 @@ public:
   bool callAsyncFileCallback(
       int callbackRef, bool ok, const std::string& data, const std::string& error, std::chrono::milliseconds budget
   );
-  bool lastCallTimedOut() const noexcept { return m_lastCallTimedOut; }
 
   lua_State* state() { return m_thread; }
+  scripting::ScriptCaller& calls() noexcept { return m_calls; }
   scripting::ScriptApiContext& api() const noexcept { return m_api; }
   std::uint64_t hostId() const noexcept { return m_hostId; }
   const std::filesystem::path& pluginDir() const noexcept { return m_pluginDir; }
@@ -203,13 +202,6 @@ public:
   bool hasUmbrielActionCallback(int callbackRef) const;
   bool hasSoundLoadCallback(int callbackRef) const;
   bool callSoundLoadCallback(int callbackRef, bool ok, const std::string& error, std::chrono::milliseconds budget);
-  void interruptIfBudgetExceeded(lua_State* L);
-  // Diagnostics only: a binding that can block reports the window it ran in, so an
-  // overrun names the binding the CPU deadline was crossed inside. Never extends the
-  // deadline and never feeds health policy; an overrun with no recorded crossing
-  // means the Luau code itself ran long.
-  bool budgetDeadlineCrossed() const noexcept;
-  void recordBudgetCrossing(std::string_view binding, std::string_view detail);
   void scriptLog(std::string message);
   // Request the runtime tick rate (how often update() fires). A runtime concern, so
   // it lives on platform.* and works for every entry type, including headless services.
@@ -300,12 +292,6 @@ private:
   // Pushes the callback `name` resolves to and reports whether it is callable.
   // Exactly one value is left on the stack either way, so callers pop one.
   bool pushCallback(const char* name);
-  // Collapse identical repeated call failures into one line plus a suppressed count.
-  void logCallFailure(std::string_view name, std::string_view error);
-  bool callGlobalInternal(const char* name, int args, std::chrono::milliseconds budget);
-  bool callWithBudget(const char* name, int args, int results, std::chrono::milliseconds budget);
-  void beginBudget(std::string_view name, std::chrono::milliseconds budget);
-  void endBudget();
 
   std::uint64_t m_hostId = 0;
   scripting::ScriptApiContext& m_api;
@@ -314,6 +300,7 @@ private:
   SettingReadRecorder m_settingReadRecorder;
   std::string m_pluginId;
   std::string m_runtimeName;
+  scripting::ScriptCaller m_calls;
   scripting::PluginTranslationCatalog m_translations;
   std::unordered_set<int> m_stateWatchCallbackRefs;
   StateWatchHandler m_stateWatchHandler;
@@ -352,21 +339,9 @@ private:
   AsyncHttpResultHandler m_asyncHttpResultHandler;
   ColorPickerResultHandler m_colorPickerResultHandler;
   UmbrielActionResultHandler m_umbrielActionResultHandler;
-  std::size_t m_memUsed = 0; // bytes tracked by allocate(); guarded by the worker-thread serialization
-  std::chrono::nanoseconds m_callCpuDeadline{};
-  std::string m_currentCallName;
-  // Binding the CPU deadline was crossed inside, if any; cleared by beginBudget().
-  std::string m_budgetCrossedIn;
-  std::string m_lastError;
-  // Dedupe key for repeated failures: same callback and same message inside the window.
-  std::string m_lastLoggedCall;
-  std::string m_lastLoggedError;
-  std::chrono::steady_clock::time_point m_lastLoggedErrorAt;
-  std::size_t m_suppressedCallFailures = 0;
+  std::size_t m_memUsed = 0;       // bytes tracked by allocate(); guarded by the worker-thread serialization
   bool m_cpuCoresRetained = false; // this host holds a SystemMonitorService per-core reference
   bool m_systemStatsRetained = false;
   bool m_gpuStatsRetained = false;
   std::unordered_set<std::string> m_diskPathsRetained;
-  bool m_budgetActive = false;
-  bool m_lastCallTimedOut = false;
 };

@@ -48,7 +48,7 @@ namespace scripting {
     }
 
     // Per-call budgets, spent in worker-thread CPU time (see threadCpuTime() in
-    // luau_host.cpp).
+    // script_caller.cpp).
     constexpr auto kLoadBudget = std::chrono::milliseconds(100);
     // Regular plugin calls share one CPU ceiling regardless of their event source.
     constexpr auto kCallBudget = std::chrono::milliseconds(25);
@@ -1122,7 +1122,7 @@ namespace scripting {
       result.generation = event.generation;
       result.callbackName = std::string(callbackName);
       result.ok = ok;
-      result.timedOut = host != nullptr && host->lastCallTimedOut();
+      result.timedOut = host != nullptr && host->calls().lastCallTimedOut();
       result.patch = bindingContext.patch;
       result.sideEffects = bindingContext.sideEffects;
       result.contextMenuRequest = bindingContext.contextMenuRequest;
@@ -1133,8 +1133,8 @@ namespace scripting {
         result.error = "script callback failed";
         if (result.timedOut) {
           result.error = "script callback exceeded its CPU budget";
-        } else if (host != nullptr && !host->lastError().empty()) {
-          result.error = host->lastError();
+        } else if (host != nullptr && !host->calls().lastError().empty()) {
+          result.error = host->calls().lastError();
         }
       }
 

@@ -71,8 +71,6 @@ namespace {
   constexpr std::size_t kMaxAsyncFileBytes = 4 * 1024 * 1024;
   constexpr std::size_t kMaxAsyncProcessMatchesPerHost = 16;
   constexpr int kMaxGlobalAsyncProcessMatches = 64;
-  // Identical call failures inside this window collapse into one logged line.
-  constexpr auto kCallFailureLogWindow = std::chrono::seconds(60);
   constexpr int kMaxGlobalDetachedCommands = 32;
   constexpr std::size_t kMaxAsyncHttpPerHost = 8;
   constexpr std::size_t kMaxPendingSoundLoadsPerHost = 8;
@@ -213,22 +211,10 @@ namespace {
     return std::chrono::milliseconds(static_cast<int>(bounded));
   }
 
-  // CPU time consumed by the calling thread. Callback budgets meter against this, so
-  // a worker thread descheduled by a system-wide stall stays within budget. The
-  // interrupt hook runs only between VM instructions, so a callback blocked in a
-  // syscall is not interruptible at all.
-  std::chrono::nanoseconds threadCpuTime() {
-    timespec ts{};
-    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) != 0) {
-      return std::chrono::nanoseconds::zero();
-    }
-    return std::chrono::seconds(ts.tv_sec) + std::chrono::nanoseconds(ts.tv_nsec);
-  }
-
   void budgetInterrupt(lua_State* L, int /*gc*/) {
     auto* host = static_cast<LuauHost*>(lua_callbacks(L)->userdata);
     if (host != nullptr) {
-      host->interruptIfBudgetExceeded(L);
+      host->calls().interruptIfExceeded(L);
     }
   }
 
@@ -1023,32 +1009,6 @@ namespace {
     return 0;
   }
 
-  // Names the binding the CPU deadline was crossed inside, for the overrun message only.
-  // Arms only when the deadline is still ahead on entry, so a binding that merely runs
-  // after an already-blown budget is not blamed. Wrap bindings that can block.
-  class BudgetCrossingScope {
-  public:
-    BudgetCrossingScope(LuauHost& host, std::string_view binding, std::string_view detail)
-        : m_host(host), m_binding(binding), m_detail(detail), m_armed(!host.budgetDeadlineCrossed()) {}
-
-    ~BudgetCrossingScope() {
-      if (m_armed && m_host.budgetDeadlineCrossed()) {
-        m_host.recordBudgetCrossing(m_binding, m_detail);
-      }
-    }
-
-    BudgetCrossingScope(const BudgetCrossingScope&) = delete;
-    BudgetCrossingScope& operator=(const BudgetCrossingScope&) = delete;
-    BudgetCrossingScope(BudgetCrossingScope&&) = delete;
-    BudgetCrossingScope& operator=(BudgetCrossingScope&&) = delete;
-
-  private:
-    LuauHost& m_host;
-    std::string_view m_binding;
-    std::string_view m_detail;
-    bool m_armed;
-  };
-
   int luau_sound_load(lua_State* L) {
     const std::string_view name = checkString(L, 1);
     if (name.empty()) {
@@ -1129,7 +1089,7 @@ namespace {
   int luau_readFile(lua_State* L) {
     const std::string_view path = checkString(L, 1);
     auto& host = boundOwner<LuauHost>(L);
-    const BudgetCrossingScope budgetScope(host, "readFile", path);
+    const ScriptCaller::CrossingScope budgetScope(host.calls(), "readFile", path);
     std::ifstream file(resolveHostPath(host, path), std::ios::binary);
     if (!file) {
       lua_pushnil(L);
@@ -1160,7 +1120,7 @@ namespace {
   int luau_loadFont(lua_State* L) {
     const std::string_view path = checkString(L, 1);
     auto& host = boundOwner<LuauHost>(L);
-    const BudgetCrossingScope budgetScope(host, "loadFont", path);
+    const ScriptCaller::CrossingScope budgetScope(host.calls(), "loadFont", path);
     const std::string family = text::registerFontFile(resolveHostPath(host, path));
     if (family.empty()) {
       lua_pushnil(L);
@@ -1175,7 +1135,7 @@ namespace {
     const std::string_view path = checkString(L, 1);
     const std::string_view data = checkString(L, 2);
     auto& host = boundOwner<LuauHost>(L);
-    const BudgetCrossingScope budgetScope(host, "writeFile", path);
+    const ScriptCaller::CrossingScope budgetScope(host.calls(), "writeFile", path);
     // New files are owner-only from creation; replacing a file keeps its existing mode.
     const std::filesystem::path target = resolveHostPath(host, path);
     const int fd = ::open(target.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
@@ -1207,7 +1167,7 @@ namespace {
   int luau_mkdirAll(lua_State* L) {
     const std::string_view path = checkString(L, 1);
     auto& host = boundOwner<LuauHost>(L);
-    const BudgetCrossingScope budgetScope(host, "mkdirAll", path);
+    const ScriptCaller::CrossingScope budgetScope(host.calls(), "mkdirAll", path);
     const std::filesystem::path dir = resolveHostPath(host, path);
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
@@ -1228,7 +1188,7 @@ namespace {
   int luau_removeFile(lua_State* L) {
     const std::string_view path = checkString(L, 1);
     auto& host = boundOwner<LuauHost>(L);
-    const BudgetCrossingScope budgetScope(host, "removeFile", path);
+    const ScriptCaller::CrossingScope budgetScope(host.calls(), "removeFile", path);
     const std::filesystem::path file = resolveHostPath(host, path);
     std::error_code ec;
     if (std::filesystem::is_directory(file, ec)) {
@@ -1249,7 +1209,7 @@ namespace {
     const std::string_view from = checkString(L, 1);
     const std::string_view to = checkString(L, 2);
     auto& host = boundOwner<LuauHost>(L);
-    const BudgetCrossingScope budgetScope(host, "renameFile", from);
+    const ScriptCaller::CrossingScope budgetScope(host.calls(), "renameFile", from);
     std::error_code ec;
     std::filesystem::rename(resolveHostPath(host, from), resolveHostPath(host, to), ec);
     if (ec) {
@@ -1264,7 +1224,7 @@ namespace {
   int luau_fileInfo(lua_State* L) {
     const std::string_view path = checkString(L, 1);
     auto& host = boundOwner<LuauHost>(L);
-    const BudgetCrossingScope budgetScope(host, "fileInfo", path);
+    const ScriptCaller::CrossingScope budgetScope(host.calls(), "fileInfo", path);
     const std::filesystem::path target = resolveHostPath(host, path);
     std::error_code ec;
     const auto status = std::filesystem::status(target, ec);
@@ -1300,7 +1260,7 @@ namespace {
   int luau_fileExists(lua_State* L) {
     const std::string_view path = checkString(L, 1);
     auto& host = boundOwner<LuauHost>(L);
-    const BudgetCrossingScope budgetScope(host, "fileExists", path);
+    const ScriptCaller::CrossingScope budgetScope(host.calls(), "fileExists", path);
     std::error_code ec;
     lua_pushboolean(L, std::filesystem::exists(resolveHostPath(host, path), ec) ? 1 : 0);
     return 1;
@@ -1309,7 +1269,7 @@ namespace {
   int luau_listDir(lua_State* L) {
     const std::string_view path = checkString(L, 1);
     auto& host = boundOwner<LuauHost>(L);
-    const BudgetCrossingScope budgetScope(host, "listDir", path);
+    const ScriptCaller::CrossingScope budgetScope(host.calls(), "listDir", path);
     const std::filesystem::path dir = resolveHostPath(host, path);
     std::error_code ec;
     if (!std::filesystem::is_directory(dir, ec)) {
@@ -2006,7 +1966,7 @@ namespace {
 
   int luau_json_decode(lua_State* L) {
     const std::string_view str = checkString(L, 1);
-    const BudgetCrossingScope budgetScope(boundOwner<LuauHost>(L), "json.decode", {});
+    const ScriptCaller::CrossingScope budgetScope(boundOwner<LuauHost>(L).calls(), "json.decode", {});
     try {
       jsonToLua(L, nlohmann::json::parse(str));
       return 1;
@@ -2020,7 +1980,7 @@ namespace {
   int luau_json_encode(lua_State* L) {
     const nlohmann::json value = lua_gettop(L) >= 1 ? luaToJson(L, 1) : nlohmann::json(nullptr);
     const bool pretty = lua_toboolean(L, 2) != 0;
-    const BudgetCrossingScope budgetScope(boundOwner<LuauHost>(L), "json.encode", {});
+    const ScriptCaller::CrossingScope budgetScope(boundOwner<LuauHost>(L).calls(), "json.encode", {});
     try {
       const std::string out = value.dump(pretty ? 2 : -1);
       pushString(L, out);
@@ -2198,7 +2158,7 @@ LuauHost::LuauHost(
     HttpClient* httpClient
 )
     : m_api(api), m_binding(binding), m_pluginDir(std::move(pluginDir)), m_runtimeName(std::move(runtimeName)),
-      m_httpClient(httpClient) {
+      m_calls(m_runtimeName), m_httpClient(httpClient) {
   // Enforced in every build: a host with a non-canonical id would log anonymously and
   // scope its state store to a bogus plugin. Callers resolve ids from the registry, so
   // this only fires on an internal bug.
@@ -2521,7 +2481,7 @@ bool LuauHost::callSoundLoadCallback(
   } else {
     pushString(m_thread, error);
   }
-  return callWithBudget("sound load callback", 2, 0, budget);
+  return m_calls.call(m_thread, "sound load callback", 2, budget);
 }
 
 bool LuauHost::startColorPicker(const Color& initialColor, int callbackRef) {
@@ -2571,7 +2531,7 @@ bool LuauHost::callColorPickerCallback(
   } else {
     lua_pushnil(m_thread);
   }
-  return callWithBudget("color picker callback", 1, 0, budget);
+  return m_calls.call(m_thread, "color picker callback", 1, budget);
 }
 
 bool LuauHost::startUmbrielAction(std::string socketPath, std::string payload, int callbackRef) {
@@ -2648,7 +2608,7 @@ bool LuauHost::callUmbrielActionCallback(
   } else {
     lua_pushnil(m_thread);
   }
-  return callWithBudget("umbriel action callback", 2, 0, budget);
+  return m_calls.call(m_thread, "umbriel action callback", 2, budget);
 }
 
 bool LuauHost::startAsyncHttp(HttpRequest request, int callbackRef) {
@@ -2717,7 +2677,7 @@ bool LuauHost::callAsyncHttpCallback(
   setTableInteger(m_thread, "status", status);
   setTableString(m_thread, "body", body);
 
-  return callWithBudget("async http callback", 1, 0, budget);
+  return m_calls.call(m_thread, "async http callback", 1, budget);
 }
 
 bool LuauHost::callAsyncDownloadCallback(int callbackRef, bool ok, std::chrono::milliseconds budget) {
@@ -2735,7 +2695,7 @@ bool LuauHost::callAsyncDownloadCallback(int callbackRef, bool ok, std::chrono::
   }
 
   lua_pushboolean(m_thread, ok ? 1 : 0);
-  return callWithBudget("async download callback", 1, 0, budget);
+  return m_calls.call(m_thread, "async download callback", 1, budget);
 }
 
 void LuauHost::stateSet(const std::string& key, const std::string& json) {
@@ -2819,7 +2779,7 @@ bool LuauHost::callStreamCallback(int callbackRef, const std::string& line, std:
     return false;
   }
   pushString(m_thread, line);
-  return callWithBudget("stream callback", 1, 0, budget);
+  return m_calls.call(m_thread, "stream callback", 1, budget);
 }
 
 bool LuauHost::hasStreamCallback(int callbackRef) const { return m_streamCallbackRefs.contains(callbackRef); }
@@ -2923,7 +2883,7 @@ bool LuauHost::callHttpStreamLineCallback(int streamKey, const std::string& line
     return false;
   }
   pushString(m_thread, line);
-  return callWithBudget("http stream callback", 1, 0, budget);
+  return m_calls.call(m_thread, "http stream callback", 1, budget);
 }
 
 bool LuauHost::callHttpStreamCloseCallback(int streamKey, bool ok, int status, std::chrono::milliseconds budget) {
@@ -2945,7 +2905,7 @@ bool LuauHost::callHttpStreamCloseCallback(int streamKey, bool ok, int status, s
   lua_createtable(m_thread, 0, 2);
   setTableBool(m_thread, "ok", ok);
   setTableInteger(m_thread, "status", status);
-  return callWithBudget("http stream close callback", 1, 0, budget);
+  return m_calls.call(m_thread, "http stream close callback", 1, budget);
 }
 
 bool LuauHost::hasHttpStream(int streamKey) const { return m_httpStreams.contains(streamKey); }
@@ -2983,7 +2943,7 @@ bool LuauHost::callStateWatchCallback(int callbackRef, const std::string& json, 
     lua_pop(m_thread, 1);
     return false;
   }
-  return callWithBudget("state watch callback", 1, 0, budget);
+  return m_calls.call(m_thread, "state watch callback", 1, budget);
 }
 
 bool LuauHost::callAsyncCommandCallback(
@@ -3010,7 +2970,7 @@ bool LuauHost::callAsyncCommandCallback(
   setTableBool(m_thread, "stdoutTruncated", result.outTruncated);
   setTableBool(m_thread, "stderrTruncated", result.errTruncated);
 
-  return callWithBudget("async command callback", 1, 0, budget);
+  return m_calls.call(m_thread, "async command callback", 1, budget);
 }
 
 bool LuauHost::callAsyncFileCallback(
@@ -3036,7 +2996,7 @@ bool LuauHost::callAsyncFileCallback(
     lua_pushnil(m_thread);
     pushString(m_thread, error);
   }
-  return callWithBudget("async file callback", 2, 0, budget);
+  return m_calls.call(m_thread, "async file callback", 2, budget);
 }
 
 bool LuauHost::callAsyncProcessMatchCallback(int callbackRef, bool matched, std::chrono::milliseconds budget) {
@@ -3054,42 +3014,7 @@ bool LuauHost::callAsyncProcessMatchCallback(int callbackRef, bool matched, std:
   }
 
   lua_pushboolean(m_thread, matched ? 1 : 0);
-  return callWithBudget("process match callback", 1, 0, budget);
-}
-
-bool LuauHost::budgetDeadlineCrossed() const noexcept { return m_budgetActive && threadCpuTime() > m_callCpuDeadline; }
-
-void LuauHost::recordBudgetCrossing(std::string_view binding, std::string_view detail) {
-  if (!m_budgetCrossedIn.empty()) {
-    return; // first crossing wins; later bindings ran with the budget already blown
-  }
-  m_budgetCrossedIn = " (crossed during ";
-  m_budgetCrossedIn += binding;
-  if (!detail.empty()) {
-    m_budgetCrossedIn += " \"";
-    m_budgetCrossedIn += detail;
-    m_budgetCrossedIn += '"';
-  }
-  m_budgetCrossedIn += ')';
-}
-
-void LuauHost::interruptIfBudgetExceeded(lua_State* L) {
-  if (!m_budgetActive) {
-    return;
-  }
-  if (threadCpuTime() <= m_callCpuDeadline) {
-    return;
-  }
-  m_lastCallTimedOut = true;
-  m_budgetActive = false;
-  // No recorded crossing means no instrumented binding was running when the deadline
-  // passed, i.e. the Luau code itself ran long. Say nothing rather than guess.
-  // m_budgetCrossedIn already carries its own formatting: luaL_error unwinds this frame,
-  // so nothing local may own memory here.
-  luaL_error(
-      L, "script callback '%s' exceeded its CPU budget%s",
-      m_currentCallName.empty() ? "(unknown)" : m_currentCallName.c_str(), m_budgetCrossedIn.c_str()
-  );
+  return m_calls.call(m_thread, "process match callback", 1, budget);
 }
 
 std::string LuauHost::translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const {
@@ -3257,7 +3182,7 @@ bool LuauHost::callIdleWatchCallback(int callbackRef, bool idle, std::chrono::mi
     return false;
   }
   lua_pushboolean(m_thread, idle ? 1 : 0);
-  return callWithBudget("idle watch callback", 1, 0, budget);
+  return m_calls.call(m_thread, "idle watch callback", 1, budget);
 }
 
 bool LuauHost::scriptCompositorSubscribe(std::vector<std::string> events, int callbackRef) {
@@ -3307,7 +3232,7 @@ bool LuauHost::callCompositorEventCallback(
   } else {
     jsonToLua(m_thread, *data);
   }
-  return callWithBudget("compositor event callback", 2, 0, budget);
+  return m_calls.call(m_thread, "compositor event callback", 2, budget);
 }
 
 void LuauHost::scriptNightLightCommand(ScriptNightLightCommand command, bool value) {
@@ -3368,7 +3293,7 @@ bool LuauHost::callNightLightWatchCallback(
     return false;
   }
   pushNightLightState(m_thread, state);
-  return callWithBudget("night light watch callback", 1, 0, budget);
+  return m_calls.call(m_thread, "night light watch callback", 1, budget);
 }
 
 bool LuauHost::scriptCopyToClipboard(std::string text, std::string mimeType) {
@@ -3386,60 +3311,6 @@ std::optional<std::string> LuauHost::scriptFocusedOutputName() const {
     return std::nullopt;
   }
   return m_binding.snapshot.focusedOutputName;
-}
-
-void LuauHost::beginBudget(std::string_view name, std::chrono::milliseconds budget) {
-  m_currentCallName = std::string(name);
-  m_callCpuDeadline = threadCpuTime() + std::max(budget, std::chrono::milliseconds(1));
-  m_lastCallTimedOut = false;
-  m_budgetCrossedIn.clear();
-  m_budgetActive = true;
-}
-
-void LuauHost::endBudget() { m_budgetActive = false; }
-
-void LuauHost::logCallFailure(std::string_view name, std::string_view error) {
-  // A misbehaving script fails on every tick. Log the first occurrence of a failure,
-  // then collapse repeats into a count. The key is (callback, message): the same text
-  // raised from update() and from onClick() are different facts and both get logged.
-  const auto now = std::chrono::steady_clock::now();
-  if (name == m_lastLoggedCall && error == m_lastLoggedError && now - m_lastLoggedErrorAt < kCallFailureLogWindow) {
-    ++m_suppressedCallFailures;
-    return;
-  }
-  if (m_suppressedCallFailures > 0) {
-    kLog.error(
-        "plugin {}: {} more identical failures from '{}' suppressed", m_runtimeName, m_suppressedCallFailures,
-        m_lastLoggedCall.empty() ? "(unknown)" : m_lastLoggedCall
-    );
-    m_suppressedCallFailures = 0;
-  }
-  m_lastLoggedCall = name;
-  m_lastLoggedError = error;
-  m_lastLoggedErrorAt = now;
-  kLog.error(
-      "plugin {}: call to '{}' failed: {}", m_runtimeName, name.empty() ? "(unknown)" : name,
-      error.empty() ? "(no error)" : error
-  );
-}
-
-bool LuauHost::callWithBudget(const char* name, int args, int results, std::chrono::milliseconds budget) {
-  beginBudget(name != nullptr ? name : "(unknown)", budget);
-  int rc = lua_pcall(m_thread, args, results, 0);
-  endBudget();
-  if (rc != 0) {
-    const char* err = lua_tostring(m_thread, -1);
-    m_lastError = err != nullptr ? err : "";
-    logCallFailure(name != nullptr ? name : "", m_lastError);
-    lua_pop(m_thread, 1);
-    return false;
-  }
-  m_lastError.clear();
-  return true;
-}
-
-bool LuauHost::callGlobalInternal(const char* name, int args, std::chrono::milliseconds budget) {
-  return callWithBudget(name, args, 0, budget);
 }
 
 std::vector<std::filesystem::path> LuauHost::loadedModulePaths() const {
@@ -3674,7 +3545,7 @@ bool LuauHost::loadString(std::string_view chunkName, std::string_view source) {
   char* bytecode = luau_compile(source.data(), source.size(), nullptr, &bytecodeSize);
   std::string name(chunkName);
   if (!bytecode) {
-    m_lastError = "failed to compile chunk '" + name + "'";
+    m_calls.setLastError("failed to compile chunk '" + name + "'");
     kLog.error("plugin {}: luau_compile returned null for chunk '{}'", m_runtimeName, name);
     return false;
   }
@@ -3682,7 +3553,7 @@ bool LuauHost::loadString(std::string_view chunkName, std::string_view source) {
   std::free(bytecode);
   if (loadResult != 0) {
     const char* err = lua_tostring(m_thread, -1);
-    m_lastError = err != nullptr ? err : "";
+    m_calls.setLastError(err != nullptr ? err : "");
     kLog.error("plugin {}: luau_load failed for '{}': {}", m_runtimeName, name, err ? err : "(no error)");
     lua_pop(m_thread, 1);
     return false;
@@ -3690,7 +3561,7 @@ bool LuauHost::loadString(std::string_view chunkName, std::string_view source) {
   return true;
 }
 
-bool LuauHost::run() { return callWithBudget("chunk", 0, 0, std::chrono::milliseconds(100)); }
+bool LuauHost::run() { return m_calls.call(m_thread, "chunk", 0, std::chrono::milliseconds(100)); }
 
 bool LuauHost::pushCallback(const char* name) {
   if (!std::string_view(name).starts_with(kUiHandlerPrefix)) {
@@ -3719,7 +3590,7 @@ bool LuauHost::callGlobalWithBudget(const char* name, std::chrono::milliseconds 
     lua_pop(m_thread, 1);
     return false;
   }
-  return callGlobalInternal(name, 0, budget);
+  return m_calls.call(m_thread, name, 0, budget);
 }
 
 bool LuauHost::callGlobalWithArgsAndBudget(
@@ -3744,5 +3615,5 @@ bool LuauHost::callGlobalWithArgsAndBudget(
         arg
     );
   }
-  return callGlobalInternal(name, static_cast<int>(args.size()), budget);
+  return m_calls.call(m_thread, name, static_cast<int>(args.size()), budget);
 }
