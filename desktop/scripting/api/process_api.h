@@ -1,5 +1,6 @@
 #pragma once
 
+#include "scripting/api/api_module_context.h"
 #include "scripting/api/callback_refs.h"
 
 #include <atomic>
@@ -16,8 +17,6 @@ namespace process {
 
 namespace scripting {
 
-  struct ApiModuleContext;
-
   // Running commands and looking at running processes. Every runStream child is terminated with this module, so
   // reloading a script or removing its widget does not leak the subprocess.
   class ProcessApi {
@@ -26,6 +25,7 @@ namespace scripting {
     using CommandResultHandler = std::function<void(std::uint64_t hostId, int callbackRef, process::RunResult result)>;
     using MatchResultHandler = std::function<void(std::uint64_t hostId, int callbackRef, bool matched)>;
     using StreamLineHandler = std::function<void(std::uint64_t hostId, int callbackRef, std::string line)>;
+    using StreamExitHandler = std::function<void(std::uint64_t hostId, int callbackRef)>;
 
     explicit ProcessApi(ApiModuleContext& context) : m_context(context) {}
     ~ProcessApi();
@@ -37,6 +37,7 @@ namespace scripting {
     void setCommandResultHandler(CommandResultHandler handler) { m_commandResultHandler = std::move(handler); }
     void setMatchResultHandler(MatchResultHandler handler) { m_matchResultHandler = std::move(handler); }
     void setStreamLineHandler(StreamLineHandler handler) { m_streamLineHandler = std::move(handler); }
+    void setStreamExitHandler(StreamExitHandler handler) { m_streamExitHandler = std::move(handler); }
 
     [[nodiscard]] bool startCommand(std::vector<std::string> args, int callbackRef, std::chrono::milliseconds timeout);
     [[nodiscard]] bool startMatch(std::vector<std::string> needles, int callbackRef);
@@ -48,6 +49,7 @@ namespace scripting {
     bool callMatchCallback(int callbackRef, bool matched, std::chrono::milliseconds budget);
     bool hasStreamCallback(int callbackRef) const { return m_streamCallbacks.contains(callbackRef); }
     bool callStreamCallback(int callbackRef, const std::string& line, std::chrono::milliseconds budget);
+    void releaseStreamCallback(int callbackRef) { m_streamCallbacks.release(m_context.thread, callbackRef); }
 
   private:
     // An active runStream child; `alive` clears on process exit so the slot can be reused.
@@ -64,6 +66,7 @@ namespace scripting {
     CommandResultHandler m_commandResultHandler;
     MatchResultHandler m_matchResultHandler;
     StreamLineHandler m_streamLineHandler;
+    StreamExitHandler m_streamExitHandler;
   };
 
 } // namespace scripting

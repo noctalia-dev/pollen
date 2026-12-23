@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
-#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -17,8 +16,6 @@ namespace pollen::desktop::theme {
   // on that call's own thread, which keeps the shared state alive past destruction.
   class HookRunner {
   public:
-    using FailureCallback = std::function<void(std::string)>;
-
     static constexpr std::size_t kDefaultMaxConcurrent = 4;
 
     // Raising `cancel` terminates the process group of every running hook. The owner sets it
@@ -34,9 +31,7 @@ namespace pollen::desktop::theme {
     // Starts a hook, or queues it while maxConcurrent hooks are already running.
     // Hooks whose generation predates the current one are discarded so superseded
     // requests cannot leave stale state.
-    // Failures report stderr on the process completion thread, before marking the
-    // hook complete. Launch failures report on the launching thread.
-    void enqueue(std::string command, std::uint64_t generation, FailureCallback onFailure = {});
+    void enqueue(std::string command, std::uint64_t generation);
     // Discards queued hooks from older generations. Hooks that already started
     // keep running; waitIdle() waits them out.
     void invalidateBefore(std::uint64_t generation);
@@ -50,7 +45,6 @@ namespace pollen::desktop::theme {
     struct QueuedHook {
       std::string command;
       std::uint64_t generation = 0;
-      FailureCallback onFailure;
     };
 
     struct State {
@@ -66,8 +60,7 @@ namespace pollen::desktop::theme {
     };
 
     static void pump(const std::shared_ptr<State>& state);
-    [[nodiscard]] static bool
-    launch(const std::shared_ptr<State>& state, const std::string& command, const FailureCallback& onFailure);
+    [[nodiscard]] static bool launch(const std::shared_ptr<State>& state, const std::string& command);
 
     std::shared_ptr<State> m_state;
   };

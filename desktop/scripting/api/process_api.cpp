@@ -1,6 +1,5 @@
 #include "scripting/api/process_api.h"
 
-#include "scripting/api/api_module_context.h"
 #include "scripting/api/lua_marshal.h"
 #include "system/process/line_buffer.h"
 #include "system/process/process.h"
@@ -282,7 +281,7 @@ namespace scripting {
     // Drop finished streams so the per-host cap only counts live children.
     std::erase_if(m_streams, [](const Stream& stream) { return !stream.alive->load(std::memory_order_relaxed); });
 
-    if (command.empty() || m_streams.size() >= kMaxStreamsPerHost || !m_streamLineHandler) {
+    if (command.empty() || m_streams.size() >= kMaxStreamsPerHost || !m_streamLineHandler || !m_streamExitHandler) {
       return false;
     }
 
@@ -296,7 +295,11 @@ namespace scripting {
                         buffer = std::make_shared<process::LineBuffer>()](std::string_view chunk) {
       buffer->append(chunk, [&](std::string line) { handler(hostId, callbackRef, std::move(line)); });
     };
-    callbacks.onExit = [alive](const process::RunResult&) { alive->store(false, std::memory_order_relaxed); };
+    callbacks.onExit = [hostId = m_context.hostId, callbackRef, handler = m_streamExitHandler,
+                        alive](const process::RunResult&) {
+      alive->store(false, std::memory_order_relaxed);
+      handler(hostId, callbackRef);
+    };
 
     process::RunOptions options;
     options.cancel = cancel;
@@ -331,7 +334,7 @@ namespace scripting {
   }
 
   bool ProcessApi::callStreamCallback(int callbackRef, const std::string& line, std::chrono::milliseconds budget) {
-    // Fires repeatedly, so the ref lives until the VM closes.
+    // Fires repeatedly; the ref is released when the process ends.
     lua_State* L = m_context.thread;
     lua_getref(L, callbackRef);
     pushString(L, line);

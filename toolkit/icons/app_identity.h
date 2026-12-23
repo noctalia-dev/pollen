@@ -19,6 +19,9 @@ namespace app_identity {
   // Accept desktop file paths and IDs with or without the .desktop suffix.
   std::string_view desktopId(std::string_view key);
 
+  // "my-app_name" -> "My App Name", for an identifier that has to stand in for a name.
+  std::string prettifyIdentifier(std::string value);
+
   // Stream and indicator metadata can supply several possible identifiers.
   // Exact matches across the supplied fields take priority over partial names.
   std::optional<DesktopEntry>

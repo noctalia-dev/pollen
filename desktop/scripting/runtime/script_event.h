@@ -142,6 +142,11 @@ namespace scripting {
     std::string line;
   };
 
+  // The process of a stream ended, and every line it wrote is queued ahead of this.
+  struct StreamExitEvent {
+    ScriptCallbackTarget target;
+  };
+
   // For HTTP streams the callback ref is the stream key.
   struct HttpStreamLineEvent {
     ScriptCallbackTarget target;
@@ -158,7 +163,7 @@ namespace scripting {
       UpdateEvent, ReloadEvent, StopEvent, CallEvent, NotificationActionEvent, SettingsChangedEvent, CommandResultEvent,
       FileResultEvent, ProcessMatchResultEvent, HttpResultEvent, SoundLoadResultEvent, ColorPickerResultEvent,
       UmbrielActionResultEvent, StateWatchEvent, IdleWatchEvent, NightLightWatchEvent, CompositorEvent, StreamLineEvent,
-      HttpStreamLineEvent, HttpStreamClosedEvent>;
+      StreamExitEvent, HttpStreamLineEvent, HttpStreamClosedEvent>;
 
   struct ScriptEvent {
     // The load this event belongs to. Results of an older load are dropped.

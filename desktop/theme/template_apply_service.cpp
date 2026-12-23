@@ -194,7 +194,6 @@ namespace pollen::desktop::theme {
     {
       std::scoped_lock lock(m_mutex);
       m_shutdown = true;
-      m_warningGeneration->store(0);
       m_pendingRequest.reset();
     }
     m_cv.notify_one();
@@ -228,11 +227,6 @@ namespace pollen::desktop::theme {
   ) const {
     std::scoped_lock lock(m_mutex);
     m_afterApplyCallback = std::move(callback);
-  }
-
-  void TemplateApplyService::setWarningCallback(std::function<void(std::string_view)> callback) const {
-    std::scoped_lock lock(m_mutex);
-    m_warningCallback = std::move(callback);
   }
 
   void TemplateApplyService::setHeld(bool held) const {
@@ -285,7 +279,6 @@ namespace pollen::desktop::theme {
         // re-enabled template, or when this request supersedes or coalesces another one.
         request.force =
             request.force || newlyEnabled || m_inFlight || (m_pendingRequest.has_value() && m_pendingRequest->force);
-        m_warningGeneration->store(request.generation);
         m_lastAppliedRequest = request;
         m_pendingRequest = std::move(request);
         queued = true;
@@ -474,9 +467,10 @@ namespace pollen::desktop::theme {
     runOptions.timeout = std::chrono::seconds(30);
     const auto res = process::runSync(args, runOptions);
     if (!res) {
-      const std::string msg = res.err.empty() ? std::format("pollen-theme exited with code {}", res.exitCode) : res.err;
-      kLog.warn("template apply failed: {}", msg);
-      recordHookWarning(request.generation, msg);
+      kLog.warn(
+          "template apply failed: {}",
+          res.err.empty() ? std::format("pollen-theme exited with code {}", res.exitCode) : res.err
+      );
     } else if (!res.err.empty()) {
       kLog.warn("pollen-theme stderr: {}", res.err);
     }
@@ -592,13 +586,11 @@ namespace pollen::desktop::theme {
         request = std::move(*m_pendingRequest);
         m_pendingRequest.reset();
         m_inFlight = true;
-        m_pendingWarnings.clear();
       }
 
       applyRequest(request);
 
       std::function<void()> afterApplyCallback;
-      std::function<void()> warningCallback;
       {
         std::scoped_lock lock(m_mutex);
         m_inFlight = false;
@@ -611,26 +603,7 @@ namespace pollen::desktop::theme {
               callback(mode, paletteChanged);
             };
           }
-          if (m_warningCallback && !m_pendingWarnings.empty()) {
-            warningCallback = [callback = m_warningCallback, warnings = std::move(m_pendingWarnings),
-                               warningGeneration = m_warningGeneration, generation = request.generation] {
-              if (warningGeneration->load() != generation) {
-                return;
-              }
-              std::string message;
-              for (const std::string& warning : warnings) {
-                if (!message.empty()) {
-                  message += "\n\n";
-                }
-                message += warning;
-              }
-              callback(message);
-            };
-          }
         }
-      }
-      if (warningCallback) {
-        DeferredCall::callLater(std::move(warningCallback));
       }
       if (afterApplyCallback) {
         DeferredCall::callLater(std::move(afterApplyCallback));
@@ -641,13 +614,6 @@ namespace pollen::desktop::theme {
   bool TemplateApplyService::requestSuperseded(std::uint64_t generation) const {
     std::scoped_lock lock(m_mutex);
     return m_shutdown || generation != m_nextGeneration;
-  }
-
-  void TemplateApplyService::recordHookWarning(std::uint64_t generation, std::string warning) const {
-    std::scoped_lock lock(m_mutex);
-    if (!m_shutdown && generation == m_nextGeneration) {
-      m_pendingWarnings.insert(std::move(warning));
-    }
   }
 
 } // namespace pollen::desktop::theme

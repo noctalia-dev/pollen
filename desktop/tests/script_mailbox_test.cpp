@@ -72,6 +72,7 @@ namespace {
     TEST_CHECK(mailbox.post(call("evicts the hover"), kStart) == Post::Accepted);
     TEST_CHECK(mailbox.post(call("nothing left to evict"), kStart) == Post::Refused);
     TEST_CHECK(mailbox.post(SoundLoadResultEvent{}, kStart) == Post::Accepted);
+    TEST_CHECK(mailbox.post(StreamExitEvent{}, kStart) == Post::Accepted);
     TEST_CHECK(takeCall(mailbox) == "c0");
   }
 

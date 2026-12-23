@@ -11,20 +11,6 @@ namespace pollen::desktop::theme {
     constexpr Logger kLog("hook_runner");
     // Hook output is only read back for the failure warning.
     constexpr std::size_t kMaxHookOutputBytes = 8 * 1024;
-
-    void reportFailure(
-        const HookRunner::FailureCallback& onFailure, const std::shared_ptr<std::atomic<bool>>& cancel,
-        std::string diagnostic
-    ) {
-      if (!onFailure || (cancel && cancel->load())) {
-        return;
-      }
-      try {
-        onFailure(std::move(diagnostic));
-      } catch (...) {
-        kLog.warn("hook failure callback threw an exception");
-      }
-    }
   } // namespace
 
   HookRunner::HookRunner(std::size_t maxConcurrent, std::shared_ptr<std::atomic<bool>> cancel)
@@ -51,7 +37,7 @@ namespace pollen::desktop::theme {
     m_state->idleCv.notify_all();
   }
 
-  void HookRunner::enqueue(std::string command, std::uint64_t generation, FailureCallback onFailure) {
+  void HookRunner::enqueue(std::string command, std::uint64_t generation) {
     if (command.empty()) {
       return;
     }
@@ -60,7 +46,7 @@ namespace pollen::desktop::theme {
       if (m_state->shutdown || generation < m_state->currentGeneration) {
         return;
       }
-      m_state->queue.emplace_back(QueuedHook{std::move(command), generation, std::move(onFailure)});
+      m_state->queue.emplace_back(QueuedHook{std::move(command), generation});
     }
     pump(m_state);
   }
@@ -92,7 +78,6 @@ namespace pollen::desktop::theme {
   void HookRunner::pump(const std::shared_ptr<State>& state) {
     for (;;) {
       std::string command;
-      FailureCallback onFailure;
       {
         std::scoped_lock lock(state->mutex);
         while (!state->shutdown && state->running < state->maxConcurrent && !state->queue.empty()) {
@@ -102,7 +87,6 @@ namespace pollen::desktop::theme {
             continue;
           }
           command = std::move(hook.command);
-          onFailure = std::move(hook.onFailure);
           ++state->running;
           break;
         }
@@ -115,24 +99,18 @@ namespace pollen::desktop::theme {
         }
       }
 
-      if (!launch(state, command, onFailure)) {
+      if (!launch(state, command)) {
         std::scoped_lock lock(state->mutex);
         --state->running;
       }
     }
   }
 
-  bool HookRunner::launch(
-      const std::shared_ptr<State>& state, const std::string& command, const FailureCallback& onFailure
-  ) {
+  bool HookRunner::launch(const std::shared_ptr<State>& state, const std::string& command) {
     process::RunCallbacks callbacks;
-    callbacks.onExit = [state, command, onFailure](process::RunResult result) {
+    callbacks.onExit = [state, command](const process::RunResult& result) {
       if (!result) {
         kLog.warn("hook failed with exit code {}: {} (command: {})", result.exitCode, result.err, command);
-        reportFailure(
-            onFailure, state->cancel,
-            result.err.empty() ? "Hook failed with exit code " + std::to_string(result.exitCode) : std::move(result.err)
-        );
       }
       {
         std::scoped_lock lock(state->mutex);
@@ -149,7 +127,6 @@ namespace pollen::desktop::theme {
       return true;
     }
     kLog.warn("failed to start hook (command: {})", command);
-    reportFailure(onFailure, state->cancel, "Failed to start hook");
     return false;
   }
 

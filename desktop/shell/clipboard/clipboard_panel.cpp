@@ -355,6 +355,10 @@ void ClipboardPanel::updateListState() {
   m_clearHistoryButton->setVisible(hasHistory);
   m_clearHistoryButton->setParticipatesInLayout(hasHistory);
   m_clearHistoryButton->setSelected(m_confirmations.clearArmed());
+  // Without the confirmation only unpinned entries are cleared, and those come after the pinned ones.
+  m_clearHistoryButton->setEnabled(
+      m_config.config().shell.clipboardConfirmClearHistory || (hasHistory && !history.back().pinned)
+  );
 
   m_content->setVisible(!empty);
   m_emptyState->setVisible(empty);
