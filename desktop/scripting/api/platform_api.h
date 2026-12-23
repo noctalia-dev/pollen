@@ -26,9 +26,10 @@ namespace scripting {
     PlatformApi(ApiModuleContext& context, HttpClient* httpClient)
         : files(context), process(context), http(context, httpClient), state(context), systemStats(context),
           idle(context), nightLight(context), sound(context), compositor(context), color(context), wallpaper(context),
-          settings(context), text(context) {}
+          settings(context), text(context), m_context(context) {}
 
-    void bindTo(lua_State* L);
+    // Creates the `platform` global.
+    void install(lua_State* L);
 
     FilesApi files;
     ProcessApi process;
@@ -43,6 +44,9 @@ namespace scripting {
     WallpaperApi wallpaper;
     SettingsApi settings;
     TextApi text;
+
+  private:
+    ApiModuleContext& m_context;
   };
 
 } // namespace scripting

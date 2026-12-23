@@ -1,8 +1,18 @@
 #include "scripting/api/platform_api.h"
 
+#include "lua.h"
+#include "lualib.h"
+#include "scripting/api/layer_api.h"
+#include "scripting/api/media_api.h"
+#include "scripting/api/notification_api.h"
+#include "scripting/api/shell_api.h"
+#include "scripting/api/time_api.h"
+
 namespace scripting {
 
-  void PlatformApi::bindTo(lua_State* L) {
+  void PlatformApi::install(lua_State* L) {
+    constexpr luaL_Reg kNoFunctions[] = {{nullptr, nullptr}};
+    luaL_register(L, "platform", kNoFunctions);
     files.bindTo(L);
     process.bindTo(L);
     http.bindTo(L);
@@ -16,6 +26,12 @@ namespace scripting {
     wallpaper.bindTo(L);
     settings.bindTo(L);
     text.bindTo(L);
+    bindLayerApi(L, m_context);
+    bindMediaApi(L, m_context);
+    bindNotificationApi(L, m_context);
+    bindShellApi(L, m_context);
+    bindTimeApi(L, m_context);
+    lua_pop(L, 1);
   }
 
 } // namespace scripting

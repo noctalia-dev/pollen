@@ -2,17 +2,11 @@
 
 #include "scripting/api/api_module_context.h"
 #include "scripting/api/platform_api.h"
-#include "scripting/plugin_layer_config.h"
 #include "scripting/script_arg.h"
 
-#include <atomic>
 #include <chrono>
-#include <cstdint>
+#include <cstddef>
 #include <filesystem>
-#include <functional>
-#include <memory>
-#include <nlohmann/json_fwd.hpp>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -23,13 +17,8 @@
 struct lua_State;
 class HttpClient;
 
-namespace scripting {
-  class ScriptApiContext;
-  struct PluginBindingContext;
-  struct ScriptNotifyActions;
-  enum class ScriptMediaCommand : std::uint8_t;
-} // namespace scripting
-
+// One plugin entry's Luau VM: its sandbox and memory ceiling, loading scripts and modules, and calling the script's
+// globals. The `platform` global lives in PlatformApi.
 class LuauHost {
 public:
   // `runtimeName` is the canonical full entry id ("author/plugin:entry"). It identifies
@@ -69,33 +58,8 @@ public:
       const char* name, std::span<const scripting::ScriptArg> args, std::chrono::milliseconds budget
   );
 
-  scripting::ApiModuleContext& context() noexcept { return m_context; }
+  const scripting::ApiModuleContext& context() const noexcept { return m_context; }
   scripting::PlatformApi& platform() noexcept { return m_platform; }
-
-  void scriptLog(std::string message);
-  // Request the runtime tick rate (how often update() fires). A runtime concern, so
-  // it lives on platform.* and works for every entry type, including headless services.
-  void scriptSetUpdateInterval(int ms);
-  void scriptNotifyInfo(std::string title, std::string body, scripting::ScriptNotifyActions actions);
-  void scriptNotifyError(std::string title, std::string body, scripting::ScriptNotifyActions actions);
-  // `path` is already resolved. Inside a notification action callback the click's activation token is forwarded.
-  void scriptOpenPath(std::string path);
-  void scriptRevealPath(std::string path);
-  void scriptShowOsd(std::string icon, std::string value, std::optional<double> progress, bool inactive);
-  // Toggle a host panel by id ("author/plugin:panel"). Queued, applied on the main thread.
-  void scriptTogglePanel(std::string panelId);
-  // platform.media.*: queued as a side effect and applied to the active player on the main thread.
-  void scriptMediaCommand(scripting::ScriptMediaCommand command, double milliseconds);
-  // platform.layer.show()/hide()/configure() for this plugin's [[layer]] entry `localEntryId`.
-  // Queued, applied on the main thread.
-  void scriptLayerCommand(
-      scripting::PluginLayerCommand command, const std::string& localEntryId, scripting::PluginLayerConfigPatch patch
-  );
-  [[nodiscard]] bool scriptCopyToClipboard(std::string text, std::string mimeType);
-  std::optional<std::string> scriptFocusedOutputName() const;
-
-  // Bytes currently allocated by this VM (tracked by the custom allocator).
-  std::size_t memoryUsedBytes() const noexcept { return m_memUsed; }
 
 private:
   // lua_Alloc for this VM: realloc-based, but tracks total bytes and refuses any
