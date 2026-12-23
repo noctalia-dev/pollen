@@ -3,7 +3,11 @@
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
 #include "test_check.h"
+#include "ui/controls/drag_source.h"
+#include "ui/controls/drop_zone.h"
+#include "ui/drag_drop_controller.h"
 #include "ui/ui_parts.h"
+#include "ui_test_renderer.h"
 
 #include <cmath>
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -18,6 +22,66 @@ namespace {
   void submit(Input& input, std::string_view text) {
     input.setValue(text);
     input.inputArea()->dispatchFocusLoss();
+  }
+
+  void reorderChips() {
+    UiTestRenderer renderer;
+    DragDropController controller;
+    auto root = ui::box({.width = 640, .height = 360});
+    controller.setOverlayRoot(root.get());
+    const parts::ReorderLane left{controller, parts::ReorderKind::Home, "left", true};
+    const parts::ReorderLane right{controller, parts::ReorderKind::Home, "right", true};
+    const parts::ReorderLane bar{controller, parts::ReorderKind::Bar, "bar", true};
+    int clicks = 0;
+    auto chip = [&](const parts::ReorderLane& lane, std::size_t index, float x, float y, FlexDirection axis) {
+      auto chunk = parts::reorderChip(lane, index, 160, 56, axis, "clock", "Clock", "Move", [&] { ++clicks; }, {});
+      chunk->setPosition(x, y);
+      chunk->layout(renderer);
+      auto* area = child<DragSource>(*chunk, 1).inputArea();
+      root->addChild(std::move(chunk));
+      return area;
+    };
+    auto* home = chip(left, 2, 0, 0, FlexDirection::Vertical);
+    chip(right, 0, 200, 0, FlexDirection::Vertical);
+    chip(right, 0, 200, 60, FlexDirection::Horizontal);
+    chip(right, 1, 360, 60, FlexDirection::Horizontal);
+    auto empty = parts::insertionZone(right, 0, 160, 56, 4);
+    empty->setPosition(200, 120);
+    root->addChild(std::move(empty));
+    chip({controller, parts::ReorderKind::Home, "disabled", false}, 0, 200, 180, FlexDirection::Vertical);
+    auto* widget = chip(bar, 0, 0, 240, FlexDirection::Horizontal);
+    chip(bar, 1, 200, 240, FlexDirection::Horizontal);
+    std::string result;
+    controller.setDropCallback([&](const std::string& callback, const std::string& source, const std::string& target) {
+      result = callback + ":" + source + ":" + target;
+    });
+    const auto drop = [&](InputArea* area, float x, float y, bool cancel = false) {
+      result.clear();
+      float localX, localY;
+      Node::mapFromScene(area, x, y, localX, localY);
+      area->dispatchPress(8, 8, BTN_LEFT, true);
+      area->dispatchMotion(localX, localY);
+      if (cancel) {
+        controller.cancel();
+      }
+      area->dispatchPress(localX, localY, BTN_LEFT, false);
+      return result;
+    };
+    TEST_CHECK(drop(home, 280, 12) == "move-home-control:left|2:right|0");
+    TEST_CHECK(drop(home, 280, 44) == "move-home-control:left|2:right|1");
+    TEST_CHECK(drop(home, 240, 88) == "move-home-control:left|2:right|0");
+    TEST_CHECK(drop(home, 320, 88) == "move-home-control:left|2:right|1");
+    TEST_CHECK(drop(home, 400, 88) == "move-home-control:left|2:right|1");
+    TEST_CHECK(drop(home, 480, 88) == "move-home-control:left|2:right|2");
+    TEST_CHECK(drop(home, 280, 148) == "move-home-control:left|2:right|0");
+    TEST_CHECK(drop(home, 280, 208).empty());
+    TEST_CHECK(drop(home, 280, 12, true).empty());
+    TEST_CHECK(drop(home, 320, 268).empty());
+    TEST_CHECK(drop(widget, 320, 268) == "move-widget:bar|0:bar|2");
+    TEST_CHECK(clicks == 0);
+    home->dispatchPress(8, 8, BTN_LEFT, true);
+    home->dispatchPress(8, 8, BTN_LEFT, false);
+    TEST_CHECK(clicks == 1);
   }
 
   void dragDisplay() {
@@ -282,6 +346,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  reorderChips();
   dragDisplay();
   workspaceTiles();
   sliderValues();

@@ -19,37 +19,55 @@ namespace pollen {
     desktopWidgets.push_back(std::move(widget));
   }
 
+  namespace {
+    bool moveItem(StringList& from, std::size_t index, StringList& into, std::size_t insertion) {
+      if (index >= from.size() || insertion > into.size()) {
+        return false;
+      }
+      if (&from == &into) {
+        if (insertion > index) {
+          --insertion;
+        }
+        const auto [low, high] = std::minmax(index, insertion);
+        if (std::all_of(
+                from.begin() + static_cast<std::ptrdiff_t>(low), from.begin() + static_cast<std::ptrdiff_t>(high + 1),
+                [&](const auto& id) { return id == from[index]; }
+            )) {
+          return false;
+        }
+      }
+      auto item = std::move(from[index]);
+      from.erase(from.begin() + static_cast<std::ptrdiff_t>(index));
+      into.insert(into.begin() + static_cast<std::ptrdiff_t>(insertion), std::move(item));
+      return true;
+    }
+  } // namespace
+
+  bool
+  Model::moveHomeControl(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion) {
+    if (!isHomeColumn(source) || !isHomeColumn(target)) {
+      return false;
+    }
+    constexpr auto leftKey = "control_center.home_left";
+    auto left = std::get<StringList>(get(leftKey));
+    auto right = std::get<StringList>(get("control_center.home_right"));
+    return moveItem(source == leftKey ? left : right, index, target == leftKey ? left : right, insertion)
+        && setHomeLayout(std::move(left), std::move(right));
+  }
+
   bool Model::moveWidget(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion) {
     auto valid = [](std::string_view id) { return std::ranges::contains(barSlots, id, &BarSlot::id); };
     if (!valid(source) || !valid(target)) {
       return false;
     }
     auto from = std::get<StringList>(get(source));
-    if (index >= from.size()) {
-      return false;
-    }
-    auto into = source == target ? from : std::get<StringList>(get(target));
-    if (insertion > into.size()) {
-      return false;
-    }
     if (source == target) {
-      if (insertion == index || insertion == index + 1) {
-        return false;
-      }
-      auto item = std::move(from[index]);
-      from.erase(from.begin() + static_cast<std::ptrdiff_t>(index));
-      if (insertion > index) {
-        --insertion;
-      }
-      from.insert(from.begin() + static_cast<std::ptrdiff_t>(insertion), std::move(item));
-      return set(setting(source), std::move(from));
+      return moveItem(from, index, from, insertion) && set(setting(source), std::move(from));
     }
-    if (std::ranges::contains(into, from[index])) {
+    auto into = std::get<StringList>(get(target));
+    if (index >= from.size() || std::ranges::contains(into, from[index]) || !moveItem(from, index, into, insertion)) {
       return false;
     }
-    auto item = std::move(from[index]);
-    from.erase(from.begin() + static_cast<std::ptrdiff_t>(index));
-    into.insert(into.begin() + static_cast<std::ptrdiff_t>(insertion), std::move(item));
     set(setting(source), std::move(from));
     set(setting(target), std::move(into));
     return true;

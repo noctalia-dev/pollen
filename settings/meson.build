@@ -42,7 +42,8 @@ _settings_model = static_library('settings-model',
   cpp_args: pollen_cpp_args,
 )
 
-_settings_controls = files('src/ui/slider_control.cpp', 'src/ui/font_control.cpp', 'src/ui/display_map.cpp')
+_settings_controls = files('src/ui/slider_control.cpp', 'src/ui/font_control.cpp', 'src/ui/display_map.cpp',
+  'src/ui/reorder_chip.cpp')
 
 executable('pollen-settings',
   'src/main.cpp', 'src/model/profile.cpp',

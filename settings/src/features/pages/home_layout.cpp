@@ -1,6 +1,6 @@
 #include "app/settings_window.h"
 #include "pollen-desktop-ipc/control_center.h"
-#include "ui/controls/select.h"
+#include "ui/controls/drop_zone.h"
 #include "ui/ui_parts.h"
 
 #include <algorithm>
@@ -11,153 +11,136 @@ namespace pollen {
 
   void SettingsWindow::addHomeLayout(Flex& block, const Setting& field) {
     const auto& partner = setting("control_center.home_right");
-    const auto& left = std::get<StringList>(m_model.get(field));
-    const auto& right = std::get<StringList>(m_model.get(partner));
     const auto& catalog = m_model.homeControls;
-    const auto kind = [](const Model::HomeControl& control) {
-      return i18n::tr(control.tile ? "settings.control-center.tile" : "settings.control-center.card");
-    };
-    const auto available = [&](const Model::HomeControl& control) {
-      return control.available
-          && (control.id == desktop::ipc::control_center::kSpacer
-              || (!std::ranges::contains(left, control.id) && !std::ranges::contains(right, control.id)));
-    };
-    const bool canAdd = std::ranges::any_of(catalog, available);
-    const auto closePicker = [this] {
-      m_listPicker.clear();
-      m_newListItem.clear();
-      requestBody(true);
-    };
-    enum class Action { Up, Down, Across, Remove, Add };
+    const bool canAdd =
+        std::ranges::any_of(catalog, [this](const auto& entry) { return m_model.canAddHomeControl(entry); });
     const bool wide = m_contentWidth >= 650;
+    const float inner = m_contentWidth - 2 * (Style::spaceMd + 3 + Style::borderWidth);
+    const float width = wide ? (inner - Style::spaceLg) / 2 : inner;
     auto layout = wide ? ui::row({.align = FlexAlign::Start, .gap = Style::spaceLg}) : column(Style::spaceLg);
     for (bool first : {true, false}) {
       const auto& side = first ? field.id : partner.id;
-      const auto& items = first ? left : right;
-      const auto change = [this, first, &field, &partner,
-                           closePicker](Action action, const std::string& id, std::size_t index = 0) {
-        auto l = std::get<StringList>(m_model.get(field));
-        auto r = std::get<StringList>(m_model.get(partner));
-        auto& source = first ? l : r;
-        auto& other = first ? r : l;
-        if (action == Action::Add) {
-          source.push_back(id);
-        } else {
-          if (index >= source.size()
-              || source[index] != id
-              || (action == Action::Up && index == 0)
-              || (action == Action::Down && index + 1 == source.size())) {
-            closePicker();
-            return;
-          }
-          const auto it = source.begin() + index;
-          if (action == Action::Up || action == Action::Down) {
-            std::iter_swap(it, action == Action::Up ? it - 1 : it + 1);
-          } else {
-            if (action == Action::Across) {
-              other.push_back(std::move(*it));
-            }
-            source.erase(it);
-          }
-        }
-        if (m_model.setHomeLayout(std::move(l), std::move(r))) {
-          commitSetting(field);
-        } else {
-          feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
-        }
-        closePicker();
-      };
-      auto section = column();
+      const auto& items = std::get<StringList>(m_model.get(side));
+      const ReorderLane lane{m_widgetDrag, ReorderKind::Home, side, true};
+      auto section = column(0);
       if (wide) {
         section->setFlexGrow(1);
       }
-      section->addChild(text(
+      auto header = row();
+      header->addChild(text(
           i18n::tr(first ? "settings.control-center.left" : "settings.control-center.right"), Style::fontSizeBody,
           ColorRole::OnSurface, FontWeight::SemiBold
       ));
+      header->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
+      header->addChild(ui::spacer());
+      auto add = addButton(i18n::tr("settings.control-center.add"), [this, side] { m_widgets.openPicker(side); });
+      add->inputArea()->setTabFocusKey(side + ".add");
+      add->setEnabled(canAdd);
+      header->addChild(std::move(add));
+      section->addChild(std::move(header));
       if (items.empty()) {
-        section->addChild(
+        auto empty = insertionZone(lane, 0, width, Style::controlHeightLg, Style::spaceXs);
+        empty->setZoneBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
+        empty->setPadding(Style::spaceSm, Style::spaceMd);
+        empty->addChild(
             text(i18n::tr("settings.control-center.empty"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
         );
+        section->addChild(std::move(empty));
       }
-      for (std::size_t index = 0; index < items.size(); ++index) {
-        const auto& id = items[index];
-        const auto key = id == desktop::ipc::control_center::kSpacer ? side + "." + std::to_string(index) : id;
-        auto line = row(Style::spaceXs);
-        const auto entry = std::ranges::find(catalog, id, &Model::HomeControl::id);
-        const bool known = entry != catalog.end();
-        line->addChild(icon(known ? entry->icon : "puzzle", Style::fontSizeTitle));
-        auto copy = column(0);
-        copy->setFlexGrow(1);
-        auto title = text(known ? entry->label : id);
-        title->setEllipsize(TextEllipsize::End);
-        copy->addChild(std::move(title));
-        copy->addChild(text(
-            known && entry->available ? kind(*entry) : i18n::tr("settings.control-center.unavailable"),
-            Style::fontSizeCaption, ColorRole::OnSurfaceVariant
-        ));
-        line->addChild(std::move(copy));
-        const auto actionButton = [&](Action action, const char* glyph, const char* tip, bool enabled = true) {
-          auto control = button(
-              {}, glyph, [change, action, id, index] { change(action, id, index); }, ButtonVariant::Ghost,
-              Style::controlHeightSm
+      const auto entryAt = [&](std::size_t index) {
+        return std::ranges::find(catalog, items[index], &Model::HomeControl::id);
+      };
+      const auto tile = [&](std::size_t index) {
+        const auto entry = entryAt(index);
+        return entry != catalog.end() && entry->tile;
+      };
+      for (std::size_t i = 0; i < items.size();) {
+        const bool pair = i + 1 < items.size() && tile(i) && tile(i + 1);
+        auto chips = row(0);
+        auto strips = column(0);
+        const auto end = i + (pair ? 2 : 1);
+        for (; i < end; ++i) {
+          const auto& id = items[i];
+          const auto entry = entryAt(i);
+          const bool known = entry != catalog.end();
+          const bool spacer = id == desktop::ipc::control_center::kSpacer;
+          const auto key = "home." + (spacer ? side + "." + std::to_string(i) : id) + ".";
+          const auto& name = known ? entry->label : id;
+          const auto kind = i18n::tr(
+              !known || !entry->available ? "settings.control-center.unavailable"
+                  : entry->tile           ? "settings.control-center.tile"
+                                          : "settings.control-center.card"
           );
-          control->inputArea()->setTabFocusKey("home." + key + "." + (action == Action::Across ? "across" : glyph));
-          control->setTooltip(i18n::tr(tip));
-          control->setEnabled(enabled);
-          line->addChild(std::move(control));
-        };
-        actionButton(Action::Up, "arrow-up", "settings.control-center.move-up", index > 0);
-        actionButton(Action::Down, "arrow-down", "settings.control-center.move-down", index + 1 < items.size());
-        actionButton(
-            Action::Across, first ? "arrow-right" : "arrow-left",
-            first ? "settings.control-center.move-right" : "settings.control-center.move-left"
-        );
-        actionButton(Action::Remove, "x", "settings.control-center.remove");
-        section->addChild(std::move(line));
-      }
-      if (m_listPicker != side || !canAdd) {
-        auto add = addButton(i18n::tr("settings.control-center.add"), [this, side] {
-          m_listPicker = side;
-          m_newListItem.clear();
-          requestBody(true);
-        });
-        add->inputArea()->setTabFocusKey(side + ".add");
-        add->setEnabled(canAdd);
-        section->addChild(std::move(add));
-      } else {
-        StringList names, ids;
-        for (const auto& entry : catalog) {
-          if (available(entry)) {
-            names.push_back(kind(entry) + " · " + entry.label);
-            ids.push_back(entry.id);
-          }
+          auto strip = row(Style::spaceXs);
+          strip->setVisible(false);
+          auto title = text(name, Style::fontSizeCaption);
+          title->setFlexGrow(1);
+          title->setEllipsize(TextEllipsize::End);
+          strip->addChild(std::move(title));
+          enum class Action { Up, Down, Across, Remove };
+          const auto change = [this, first, &field, &partner, i, id](Action action) {
+            if (!controlEnabled(field) || !controlEnabled(partner)) {
+              return;
+            }
+            const auto& source = first ? field.id : partner.id;
+            const auto& target = first ? partner.id : field.id;
+            const auto& current = std::get<StringList>(m_model.get(source));
+            if (i >= current.size() || current[i] != id) {
+              return;
+            }
+            bool changed;
+            if (action == Action::Remove) {
+              auto left = std::get<StringList>(m_model.get(field));
+              auto right = std::get<StringList>(m_model.get(partner));
+              auto& list = first ? left : right;
+              list.erase(list.begin() + static_cast<std::ptrdiff_t>(i));
+              changed = m_model.setHomeLayout(std::move(left), std::move(right));
+            } else if (action == Action::Across) {
+              changed = m_model.moveHomeControl(source, i, target, std::get<StringList>(m_model.get(target)).size());
+            } else {
+              changed = m_model.moveHomeControl(source, i, source, action == Action::Up ? i - 1 : i + 2);
+            }
+            if (changed) {
+              commitSetting(field);
+            }
+          };
+          const auto actionButton = [&](Action action, const char* glyph, const char* tip, bool enabled = true) {
+            auto control =
+                button({}, glyph, [change, action] { change(action); }, ButtonVariant::Ghost, Style::controlHeightSm);
+            control->inputArea()->setTabFocusKey(key + (action == Action::Across ? "across" : glyph));
+            control->setTooltip(i18n::tr(tip));
+            control->setEnabled(enabled);
+            strip->addChild(std::move(control));
+          };
+          actionButton(Action::Up, "arrow-up", "settings.control-center.move-up", i > 0);
+          actionButton(Action::Down, "arrow-down", "settings.control-center.move-down", i + 1 < items.size());
+          actionButton(
+              Action::Across, first ? "arrow-right" : "arrow-left",
+              first ? "settings.control-center.move-right" : "settings.control-center.move-left"
+          );
+          actionButton(Action::Remove, "x", "settings.control-center.remove");
+          const auto toggle = [this, group = strips.get(), selected = strip.get()] {
+            const bool show = !selected->visible();
+            for (const auto& child : group->children()) {
+              child->setVisible(show && child.get() == selected);
+            }
+            m_surface.requestLayout();
+          };
+          strips->addChild(std::move(strip));
+          auto more = button({}, "dots", toggle, ButtonVariant::Ghost, Style::controlHeightSm);
+          more->inputArea()->setTabFocusKey(key + "actions");
+          more->setTooltip(i18n::tr("settings.control-center.actions") + " · " + name);
+          std::vector<std::unique_ptr<Button>> actions;
+          actions.push_back(std::move(more));
+          const float height = spacer ? Style::controlHeight : Style::controlHeightLg;
+          chips->addChild(reorderChip(
+              lane, i, pair ? width / 2 : width, pair ? height : height + 4 * Style::focusRingWidth,
+              pair ? FlexDirection::Horizontal : FlexDirection::Vertical, known ? entry->icon : "puzzle",
+              known && entry->available ? name : kind + " · " + name, name + " · " + kind, toggle, std::move(actions)
+          ));
         }
-        if (!std::ranges::contains(ids, m_newListItem)) {
-          m_newListItem = ids.front();
-        }
-        const auto selected = static_cast<std::size_t>(std::ranges::find(ids, m_newListItem) - ids.begin());
-        section->addChild(
-            ui::select(
-                {.options = std::move(names),
-                 .selectedIndex = selected,
-                 .height = Style::controlHeight,
-                 .onSelectionChanged = [this, ids = std::move(ids)](std::size_t i, std::string_view) {
-                   m_newListItem = ids.at(i);
-                 }}
-            )
-        );
-        auto actions = row();
-        auto confirm = button(
-            i18n::tr("common.add"), "plus", [this, change] { change(Action::Add, m_newListItem); },
-            ButtonVariant::Primary
-        );
-        confirm->inputArea()->setTabFocusKey(side + ".confirm");
-        actions->addChild(std::move(confirm));
-        auto cancel = button(i18n::tr("common.cancel"), "x", closePicker);
-        cancel->inputArea()->setTabFocusKey(side + ".cancel");
-        actions->addChild(std::move(cancel));
-        section->addChild(std::move(actions));
+        section->addChild(std::move(chips));
+        section->addChild(std::move(strips));
       }
       layout->addChild(std::move(section));
     }

@@ -270,7 +270,7 @@ namespace pollen {
     m_widgetDrag.setPreviewAbovePointer(true);
     m_widgetDrag.setDropCallback(
         [this](const std::string& callback, const std::string& payload, const std::string& target) {
-          if (callback != "move-widget" || !canEditDesktop()) {
+          if ((callback != "move-widget" && callback != "move-home-control") || !canEditDesktop()) {
             return;
           }
           auto position = [](std::string_view raw) -> std::pair<std::string, std::size_t> {
@@ -288,7 +288,14 @@ namespace pollen {
           };
           const auto [source, from] = position(payload);
           const auto [destination, to] = position(target);
-          if (m_model.moveWidget(source, from, destination, to)) {
+          if (callback == "move-home-control") {
+            const auto& field = setting("control_center.home_left");
+            if (controlEnabled(field)
+                && controlEnabled(setting("control_center.home_right"))
+                && m_model.moveHomeControl(source, from, destination, to)) {
+              commitSetting(field);
+            }
+          } else if (m_model.moveWidget(source, from, destination, to)) {
             syncConfig(Backend::Desktop, Operation::Save);
             requestBody(true);
           }

@@ -243,6 +243,9 @@ namespace pollen {
       bool tile, available;
     };
     std::vector<HomeControl> homeControls;
+    static bool isHomeColumn(std::string_view key);
+    bool canAddHomeControl(const HomeControl& control) const;
+    bool moveHomeControl(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion);
     Collections collections = defaultCollections();
     std::optional<RuleDraft> ruleDraft;
     void editRule(const std::string& page, std::optional<std::size_t> index);

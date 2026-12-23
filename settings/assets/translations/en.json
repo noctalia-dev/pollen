@@ -493,6 +493,7 @@
       "workspace": "Workspace"
     },
     "control-center": {
+      "actions": "Control actions",
       "add": "Add control",
       "card": "Card",
       "empty": "No controls in this column",
@@ -501,8 +502,10 @@
       "move-left": "Move to the bottom of the left column",
       "move-right": "Move to the bottom of the right column",
       "move-up": "Move up",
+      "no-results": "No matching controls",
       "remove": "Remove control",
       "right": "Right",
+      "search": "Search controls",
       "tile": "Tile",
       "unavailable": "Unavailable"
     },
@@ -1639,7 +1642,7 @@
           }
         },
         "home-left": {
-          "description": "Tiles share a row in pairs. Cards take a full row.",
+          "description": "Drag controls between columns. Tiles pair up, cards take a full row. Open a control for move and remove actions.",
           "label": "Home layout"
         },
         "home-right": {

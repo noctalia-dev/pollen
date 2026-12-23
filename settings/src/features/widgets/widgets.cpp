@@ -2,7 +2,6 @@
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
 #include "ui/action_overlay.h"
-#include "ui/controls/drag_source.h"
 #include "ui/controls/drop_zone.h"
 #include "ui/controls/input.h"
 #include "ui/controls/list_editor.h"
@@ -304,9 +303,20 @@ namespace pollen {
       return {name, name == type ? it->label : it->label + " · " + name, it->icon};
     }
 
-    std::vector<ListEditorOption> matchingWidgetTypes(const Model& model, std::string_view search) {
+    std::vector<ListEditorOption>
+    matchingPickerOptions(const Model& model, std::string_view target, std::string_view search) {
       const auto query = StringUtils::normalizeForSearch(search);
-      auto options = barWidgetTypes(model);
+      std::vector<ListEditorOption> options;
+      if (Model::isHomeColumn(target)) {
+        for (const auto& entry : model.homeControls) {
+          if (model.canAddHomeControl(entry)) {
+            const auto kind = i18n::tr(entry.tile ? "settings.control-center.tile" : "settings.control-center.card");
+            options.push_back({entry.id, entry.label + " · " + kind, entry.icon});
+          }
+        }
+      } else {
+        options = barWidgetTypes(model);
+      }
       std::erase_if(options, [&](const ListEditorOption& option) {
         return !StringUtils::normalizeForSearch(option.label).contains(query)
             && !StringUtils::normalizeForSearch(option.value).contains(query);
@@ -350,73 +360,19 @@ namespace pollen {
       auto itemsFlow = row(0);
       itemsFlow->setWrap(true);
       itemsFlow->setAlign(FlexAlign::Center);
-      auto zone = [&](std::size_t i, float w) {
-        auto z = std::make_unique<DropZone>(&m_host.dragController);
-        z->setValue(key + "|" + std::to_string(i));
-        z->setAccepts({"bar-widget"});
-        z->setOnDrop("move-widget");
-        z->setEnabled(editable);
-        z->setSize(w, Style::controlHeightLg + 2 * gap);
-        // Hit testing stays inside the parent chunk. Each half targets its nearest edge, even after wrapping.
-        z->setHitSlop(chipW / 2 + gap);
-        z->setZoneRadius(Style::radiusSm);
-        return z;
-      };
+      const ReorderLane lane{m_host.dragController, ReorderKind::Bar, key, editable};
+      const float height = Style::controlHeightLg + 2 * gap;
       for (std::size_t i = 0; i < items.size(); ++i) {
         const auto& name = items[i];
         const auto type = m_host.model.widgetType(name);
         const auto option = widgetOption(types, type, name);
-        auto chunk = row(0);
-        chunk->setAlign(FlexAlign::Center);
-        chunk->addChild(zone(i, marker));
-        auto drag = std::make_unique<DragSource>(&m_host.dragController);
-        drag->setPadding(Style::spaceXs, Style::spaceSm);
-        drag->setSize(chipW, Style::controlHeightLg);
-        drag->setDirection(FlexDirection::Horizontal);
-        drag->setAlign(FlexAlign::Center);
-        drag->setGap(Style::spaceXs);
-        drag->setStyleRadius(Style::radiusLg);
-        drag->setDragType("bar-widget");
-        drag->setPayload(key + "|" + std::to_string(i));
-        drag->setEnabled(editable);
+        std::vector<std::unique_ptr<Button>> actions;
+        std::function<void()> configure;
         if (!type.empty()) {
-          drag->setTooltip(i18n::tr("settings.widgets.drag"));
-          drag->setOnClick([this, name] { m_host.openEditor(name); });
-        } else {
-          drag->setTooltip(i18n::tr("settings.controls.reorder"));
-        }
-        auto grip = icon("grip-vertical", Style::fontSizeBody, ColorRole::OnSurfaceVariant);
-        auto mark = icon(option.icon, Style::fontSizeTitle);
-        auto label = text(option.label, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium, 0);
-        label->setFlexGrow(1);
-        const auto paint = [source = drag.get(), grip = grip.get(), mark = mark.get(), label = label.get(),
-                            editable](bool hover) {
-          const ItemPart parts[] = {{grip, ColorRole::OnSurfaceVariant}, {mark, ColorRole::Primary}, {label}};
-          applyItemState<Flex>(
-              *source, {.hovered = hover, .enabled = editable}, parts,
-              {.restFill = colorSpecFromRole(ColorRole::SurfaceContainer)}
-          );
-        };
-        paint(false);
-        drag->inputArea()->setOnEnter([paint](const auto&) { paint(true); });
-        drag->inputArea()->setOnLeave([paint] { paint(false); });
-        const auto addAction = [&](std::unique_ptr<Button> action) {
-          action->setZIndex(2);
-          action->setSize(Style::controlHeightSm, Style::controlHeightSm);
-          action->setEnabled(editable);
-          action->setOnEnter([paint] { paint(true); });
-          action->setOnLeave([paint] { paint(false); });
-          drag->addChild(std::move(action));
-        };
-        drag->addChild(std::move(grip));
-        drag->addChild(std::move(mark));
-        drag->addChild(std::move(label));
-        if (!type.empty()) {
-          auto config = button(
-              "", "settings", [this, name] { m_host.openEditor(name); }, ButtonVariant::Ghost, Style::controlHeightSm
-          );
+          configure = [this, name] { m_host.openEditor(name); };
+          auto config = button("", "settings", configure, ButtonVariant::Ghost, Style::controlHeightSm);
           config->setTooltip(i18n::tr("settings.widgets.configure", "name", option.label));
-          addAction(std::move(config));
+          actions.push_back(std::move(config));
         }
         auto remove = button(
             "", "x",
@@ -435,14 +391,16 @@ namespace pollen {
             ButtonVariant::Ghost, Style::controlHeightSm
         );
         remove->setTooltip(i18n::tr("settings.widgets.remove", "name", option.label));
-        addAction(std::move(remove));
-        chunk->addChild(std::move(drag));
-        chunk->addChild(zone(i + 1, marker));
-        itemsFlow->addChild(std::move(chunk));
+        actions.push_back(std::move(remove));
+        itemsFlow->addChild(reorderChip(
+            lane, i, chipW + 2 * marker, height, FlexDirection::Horizontal, option.icon, option.label,
+            i18n::tr(type.empty() ? "settings.controls.reorder" : "settings.widgets.drag"), std::move(configure),
+            std::move(actions)
+        ));
       }
       if (items.empty()) {
         itemsFlow->setPadding(0, marker);
-        auto emptySection = zone(0, sectionW - 2 * marker);
+        auto emptySection = insertionZone(lane, 0, sectionW - 2 * marker, height, gap);
         emptySection->setZoneBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
         emptySection->setPadding(Style::spaceSm, Style::spaceMd);
         emptySection->addChild(
@@ -451,7 +409,9 @@ namespace pollen {
         itemsFlow->addChild(std::move(emptySection));
       } else if (const auto used = items.size() % static_cast<std::size_t>(columns); used != 0) {
         // Dropping in the unused part of the last row appends to this section.
-        itemsFlow->addChild(zone(items.size(), sectionW - static_cast<float>(used) * (chipW + 2 * marker) - gap));
+        itemsFlow->addChild(insertionZone(
+            lane, items.size(), sectionW - static_cast<float>(used) * (chipW + 2 * marker) - gap, height, gap
+        ));
       }
       section->addChild(std::move(itemsFlow));
       sections->addChild(std::move(section));
@@ -469,6 +429,29 @@ namespace pollen {
     if (target.empty() || !m_host.canEditDesktop()) {
       return;
     }
+    if (Model::isHomeColumn(target)) {
+      auto& model = m_host.model;
+      const auto& left = setting("control_center.home_left");
+      const auto& right = setting("control_center.home_right");
+      const auto entry = std::ranges::find(model.homeControls, type, &Model::HomeControl::id);
+      m_host.closePicker();
+      if (model.supported(left)
+          && model.supported(right)
+          && model.isEnabled(left)
+          && model.isEnabled(right)
+          && entry != model.homeControls.end()
+          && model.canAddHomeControl(*entry)) {
+        auto l = std::get<StringList>(model.get(left));
+        auto r = std::get<StringList>(model.get(right));
+        (target == left.id ? l : r).push_back(std::move(type));
+        if (model.setHomeLayout(std::move(l), std::move(r))) {
+          m_host.commitSetting(left);
+          return;
+        }
+      }
+      m_host.feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+      return;
+    }
     const auto& field = setting(target);
     auto items = std::get<StringList>(m_host.model.get(field));
     items.push_back(m_host.model.addWidget(std::move(type)));
@@ -482,7 +465,10 @@ namespace pollen {
     const auto dw = dialog.width(), dh = dialog.height();
     auto search = ui::input({
         .value = m_host.pickerQuery(),
-        .placeholder = i18n::tr("settings.widgets.search"),
+        .placeholder = i18n::tr(
+            Model::isHomeColumn(m_host.activePickerTarget()) ? "settings.control-center.search"
+                                                             : "settings.widgets.search"
+        ),
         .clearButtonEnabled = true,
         .width = dw - 32,
         .height = Style::controlHeight,
@@ -494,7 +480,8 @@ namespace pollen {
             },
         .onSubmit =
             [this](const std::string&) {
-              const auto options = matchingWidgetTypes(m_host.model, m_host.pickerQuery());
+              const auto options =
+                  matchingPickerOptions(m_host.model, m_host.activePickerTarget(), m_host.pickerQuery());
               if (!options.empty()) {
                 selectType(options.front().value);
               }
@@ -526,7 +513,8 @@ namespace pollen {
     while (!content.children().empty()) {
       content.removeChild(content.children().back().get());
     }
-    for (const auto& opt : matchingWidgetTypes(m_host.model, m_host.pickerQuery())) {
+    const auto target = m_host.activePickerTarget();
+    for (const auto& opt : matchingPickerOptions(m_host.model, target, m_host.pickerQuery())) {
       auto tile = row(Style::spaceSm);
       tile->setPadding(Style::spaceXs, Style::spaceSm);
       tile->addChild(icon(opt.icon, Style::fontSizeHeader * 1.1F));
@@ -537,7 +525,10 @@ namespace pollen {
       content.addChild(std::move(tile));
     }
     if (content.children().empty()) {
-      content.addChild(text(i18n::tr("settings.widgets.empty"), Style::fontSizeBody, ColorRole::OnSurfaceVariant));
+      content.addChild(text(
+          i18n::tr(Model::isHomeColumn(target) ? "settings.control-center.no-results" : "settings.widgets.empty"),
+          Style::fontSizeBody, ColorRole::OnSurfaceVariant
+      ));
     }
     results->requestScrollToOffset(0);
   }

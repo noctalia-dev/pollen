@@ -192,7 +192,10 @@ namespace pollen {
       title = i18n::tr("settings.scratchpads.choose");
     } else {
       header->addChild(icon("apps", Style::fontSizeHeader * 1.15F));
-      title = i18n::tr("settings.widgets.add");
+      const auto* picker = activeWidgetPicker();
+      title = i18n::tr(
+          picker && Model::isHomeColumn(picker->target) ? "settings.control-center.add" : "settings.widgets.add"
+      );
     }
     header->addChild(text(title, Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold));
     header->addChild(ui::spacer());

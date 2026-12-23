@@ -10,7 +10,25 @@
 #include <memory>
 #include <utility>
 
+class DragDropController;
+class DropZone;
+
 namespace pollen::parts {
+  enum class ReorderKind { Bar, Home };
+  struct ReorderLane {
+    DragDropController& controller;
+    ReorderKind kind;
+    std::string key;
+    bool enabled;
+  };
+  std::unique_ptr<DropZone>
+  insertionZone(const ReorderLane& lane, std::size_t index, float width, float height, float slop);
+  std::unique_ptr<Flex> reorderChip(
+      const ReorderLane& lane, std::size_t index, float width, float height, FlexDirection axis, std::string_view glyph,
+      std::string_view label, std::string_view tooltip, std::function<void()> onClick,
+      std::vector<std::unique_ptr<Button>> actions
+  );
+
   struct DisplayDrag {
     std::function<bool()> precise;
     std::function<void(std::optional<DisplayPosition>)> onPosition;

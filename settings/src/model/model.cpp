@@ -196,6 +196,17 @@ namespace pollen {
     return state.set(s.id, value);
   }
 
+  bool Model::isHomeColumn(std::string_view key) {
+    return key == "control_center.home_left" || key == "control_center.home_right";
+  }
+
+  bool Model::canAddHomeControl(const HomeControl& control) const {
+    return control.available
+        && (control.id == desktop::ipc::control_center::kSpacer
+            || (!std::ranges::contains(std::get<StringList>(get("control_center.home_left")), control.id)
+                && !std::ranges::contains(std::get<StringList>(get("control_center.home_right")), control.id)));
+  }
+
   bool Model::setHomeLayout(StringList left, StringList right) {
     const auto& l = setting("control_center.home_left");
     const auto& r = setting("control_center.home_right");
