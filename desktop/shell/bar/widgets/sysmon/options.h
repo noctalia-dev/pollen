@@ -47,4 +47,9 @@ struct SysmonWidgetOptions {
   GlyphPosition glyphPosition = GlyphPosition::Before;
   bool peek = false;
   int peekDelayMs = kBarRevealDelayMs;
+
+  // One gauge per core instead of a single one.
+  bool splitsCores() const noexcept {
+    return showCpuCores && stat == SysmonStat::CpuUsage && visualization == SysmonVisualization::Gauge;
+  }
 };

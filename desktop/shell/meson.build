@@ -66,6 +66,7 @@ _desktop_shell_sources = files(
   'bar/widgets/spacer_widget.cpp',
   'bar/widgets/spacer_widget_definition.cpp',
   'bar/widgets/sysmon/definition.cpp',
+  'bar/widgets/sysmon/readings.cpp',
   'bar/widgets/sysmon/widget.cpp',
   'bar/section_layout.cpp',
   'bar/widgets/dock/actions.cpp',

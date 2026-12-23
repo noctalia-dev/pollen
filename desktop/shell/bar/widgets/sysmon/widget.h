@@ -2,11 +2,10 @@
 
 #include "core/frame_rate_limiter.h"
 #include "core/timer_manager.h"
-#include "render/scene/tooltip_content.h"
 #include "shell/bar/widget.h"
 #include "shell/bar/widget_custom_image.h"
 #include "shell/bar/widgets/sysmon/options.h"
-#include "system/format_units.h"
+#include "shell/bar/widgets/sysmon/readings.h"
 #include "ui/controls/flex.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
@@ -14,8 +13,6 @@
 #include <chrono>
 #include <optional>
 #include <string>
-#include <string_view>
-#include <utility>
 #include <vector>
 
 class Box;
@@ -26,15 +23,12 @@ class Image;
 class Label;
 class ProgressBar;
 class SystemMonitorService;
-struct SystemStats;
 
 class SysmonWidget : public Widget {
 public:
   SysmonWidget(SystemMonitorService* monitor, ConfigService& configService, SysmonWidgetOptions options);
-  ~SysmonWidget() override;
 
   void create() override;
-  static const char* glyphName(SysmonStat stat);
 
 private:
   void doLayout(Renderer& renderer, float containerWidth, float containerHeight) override;
@@ -43,11 +37,8 @@ private:
   bool needsFrameTick() const override;
   bool syncLabelText(const std::string& raw);
   void syncGaugeProgress(double normalized);
-  bool splitCoresActive() const;
   void syncCoreGauge();
   void rebuildCoreGauge(std::size_t coreCount);
-  std::string formatValue() const;
-  double currentNormalized();
   void scheduleNextUpdate(std::chrono::steady_clock::time_point latestSampleAt);
   void clearGraph();
   void syncVisualPalette();
@@ -60,34 +51,10 @@ private:
   void setIconPosition(float x, float y);
   float scrollProgressForSample(std::chrono::steady_clock::time_point sampledAt) const;
   Color currentValueColor(ColorSpec baseColor, std::optional<double> value = std::nullopt);
-  double currentGradientValue();
-  std::pair<double, double> currentThresholds() const;
-  std::optional<std::string> formatValueFor(SysmonStat stat, const SystemStats& stats) const;
-  bool statAvailableForTooltip(SysmonStat stat, const SystemStats& stats) const;
-  std::vector<TooltipRow> buildTooltipRows(const std::string& currentValue) const;
-  static double normalizedFromStats(
-      SysmonStat stat, const SystemStats& stats, double& tempMin, double& tempMax, std::string_view networkInterface
-  );
 
-  SystemMonitorService* m_monitor;
-  SysmonStat m_stat;
-  SysmonVisualization m_visualization;
-  bool m_showCpuCores = false;
-  ColorSpec m_highlightColor = colorSpecFromRole(ColorRole::Error);
-  ConfigService& m_configService;
-  bool m_showGlyph;
-  bool m_showValue;
-  float m_labelMinWidth = 0.0F;
-  std::string m_diskPath;
-  std::string m_networkInterface;
-  FormatUnits::DecimalByteRateUnit m_networkSpeedUnit = FormatUnits::DecimalByteRateUnit::Auto;
-  FormatUnits::ByteRateLabelStyle m_networkSpeedLabelStyle = FormatUnits::ByteRateLabelStyle::Full;
-  int m_networkSpeedDecimalPlaces = 1;
-  std::string m_glyphOverride;
-  std::string m_customLabelText;
+  const SysmonWidgetOptions m_options;
+  shell::sysmon::Readings m_readings;
   WidgetCustomImage m_customImage;
-  bool m_showUnits;
-  GlyphPosition m_glyphPosition;
   std::string m_lastRawValue;
   bool m_isVerticalBar = false;
   bool m_lastLabelVertical = false;
@@ -102,8 +69,6 @@ private:
   static constexpr int kHistorySamples = 30;
   bool m_graphInitialized = false;
   std::chrono::steady_clock::time_point m_lastSampleAt;
-  double m_tempMin = 30.0;
-  double m_tempMax = 80.0;
   Box* m_chartBg = nullptr;
   Graph* m_graph = nullptr;
   float m_scrollProgress = 1.0F;
