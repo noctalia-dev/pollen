@@ -3,6 +3,7 @@
 #include "scripting/api/files_api.h"
 #include "scripting/api/http_api.h"
 #include "scripting/api/idle_api.h"
+#include "scripting/api/night_light_api.h"
 #include "scripting/api/process_api.h"
 #include "scripting/api/state_api.h"
 #include "scripting/api/system_stats_api.h"
@@ -18,7 +19,7 @@ namespace scripting {
   struct PlatformApi {
     PlatformApi(ApiModuleContext& context, HttpClient* httpClient)
         : files(context), process(context), http(context, httpClient), state(context), systemStats(context),
-          idle(context) {}
+          idle(context), nightLight(context) {}
 
     void bindTo(lua_State* L);
 
@@ -28,6 +29,7 @@ namespace scripting {
     StateApi state;
     SystemStatsApi systemStats;
     IdleApi idle;
+    NightLightApi nightLight;
   };
 
 } // namespace scripting

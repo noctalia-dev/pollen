@@ -9,6 +9,7 @@ namespace scripting {
     state.bindTo(L);
     systemStats.bindTo(L);
     idle.bindTo(L);
+    nightLight.bindTo(L);
   }
 
 } // namespace scripting

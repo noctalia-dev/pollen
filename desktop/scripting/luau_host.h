@@ -28,9 +28,7 @@ struct Color;
 namespace scripting {
   class ScriptApiContext;
   struct PluginBindingContext;
-  struct ScriptNightLightState;
   struct ScriptNotifyActions;
-  enum class ScriptNightLightCommand : std::uint8_t;
   enum class ScriptMediaCommand : std::uint8_t;
 } // namespace scripting
 
@@ -144,17 +142,8 @@ public:
       int callbackRef, const std::string& event, const nlohmann::json* data, std::chrono::milliseconds budget
   );
   bool hasCompositorSubscriptionCallback(int callbackRef) const;
-  // platform.nightlight.*: actions and watches are queued as side effects, like idle.
-  void scriptNightLightCommand(scripting::ScriptNightLightCommand command, bool value);
   // platform.media.*: queued as a side effect and applied to the active player on the main thread.
   void scriptMediaCommand(scripting::ScriptMediaCommand command, double milliseconds);
-  void scriptNightLightTemperature(std::optional<int> kelvin);
-  [[nodiscard]] bool scriptNightLightWatch(int callbackRef);
-  [[nodiscard]] bool scriptNightLightUnwatch(int watchId);
-  bool callNightLightWatchCallback(
-      int callbackRef, const scripting::ScriptNightLightState& state, std::chrono::milliseconds budget
-  );
-  bool hasNightLightWatchCallback(int callbackRef) const;
   // platform.layer.show()/hide()/configure() for this plugin's [[layer]] entry `localEntryId`.
   // Queued, applied on the main thread.
   void scriptLayerCommand(
@@ -197,7 +186,6 @@ private:
   std::unordered_set<int> m_colorPickerCallbackRefs;
   std::unordered_set<int> m_umbrielActionCallbackRefs;
   std::unordered_map<int, std::string> m_soundLoadCallbacks;
-  std::unordered_set<int> m_nightLightWatchCallbackRefs;
   std::unordered_set<int> m_compositorSubscriptionCallbackRefs;
   ColorPickerResultHandler m_colorPickerResultHandler;
   UmbrielActionResultHandler m_umbrielActionResultHandler;

@@ -62,7 +62,6 @@ namespace {
   // Not reachable through the environment table itself, and the metatable is frozen.
   constexpr const char* kModuleDirKey = "__platform_moduledir";
   constexpr std::size_t kMaxPendingSoundLoadsPerHost = 8;
-  constexpr std::size_t kMaxNightLightWatchesPerHost = 8;
   constexpr std::size_t kMaxPendingUmbrielActionsPerHost = 16;
   // platform.notify options; the same limits as panel.openContextMenu items.
   constexpr std::size_t kNotifyMaxActionIdBytes = 128;
@@ -100,20 +99,6 @@ namespace {
     if (host != nullptr) {
       host->context().calls.interruptIfExceeded(L);
     }
-  }
-
-  void pushNightLightState(lua_State* L, const ScriptNightLightState& state) {
-    lua_createtable(L, 0, 10);
-    setTableBool(L, "enabled", state.enabled);
-    setTableBool(L, "force", state.force);
-    setTableBool(L, "active", state.active);
-    setTableBool(L, "transitioning", state.transitioning);
-    setTableString(L, "phase", state.phase);
-    setTableInteger(L, "currentTemperature", state.currentTemperature);
-    setTableInteger(L, "targetTemperature", state.targetTemperature);
-    setTableInteger(L, "dayTemperature", state.dayTemperature);
-    setTableInteger(L, "nightTemperature", state.nightTemperature);
-    setTableInteger(L, "temperatureOverride", state.temperatureOverride);
   }
 
   int luau_log(lua_State* L) {
@@ -758,79 +743,6 @@ namespace {
 
   // ── Lua <-> JSON (for the shared state store; values cross runtimes as JSON) ──
 
-  // platform.nightlight.state() -> table
-  int luau_nightlight_state(lua_State* L) {
-    pushNightLightState(L, boundOwner<LuauHost>(L).context().shell.nightLightState());
-    return 1;
-  }
-
-  // platform.nightlight.setEnabled(enabled)
-  int luau_nightlight_setEnabled(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TBOOLEAN);
-    boundOwner<LuauHost>(L).scriptNightLightCommand(ScriptNightLightCommand::SetEnabled, lua_toboolean(L, 1) != 0);
-    return 0;
-  }
-
-  int luau_nightlight_toggle(lua_State* L) {
-    boundOwner<LuauHost>(L).scriptNightLightCommand(ScriptNightLightCommand::Toggle, false);
-    return 0;
-  }
-
-  // platform.nightlight.setForce(force)
-  int luau_nightlight_setForce(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TBOOLEAN);
-    boundOwner<LuauHost>(L).scriptNightLightCommand(ScriptNightLightCommand::SetForce, lua_toboolean(L, 1) != 0);
-    return 0;
-  }
-
-  int luau_nightlight_toggleForce(lua_State* L) {
-    boundOwner<LuauHost>(L).scriptNightLightCommand(ScriptNightLightCommand::ToggleForce, false);
-    return 0;
-  }
-
-  // platform.nightlight.setTemperature(kelvin | nil)
-  int luau_nightlight_setTemperature(lua_State* L) {
-    std::optional<int> kelvin;
-    if (!lua_isnoneornil(L, 1)) {
-      const double value =
-          lua_type(L, 1) == LUA_TNUMBER ? lua_tonumber(L, 1) : std::numeric_limits<double>::quiet_NaN();
-      if (!std::isfinite(value)
-          || std::trunc(value) != value
-          || value < static_cast<double>(NightLightConfig::kTemperatureMin)
-          || value > static_cast<double>(NightLightConfig::kTemperatureMax)) {
-        luaL_error(
-            L, "platform.nightlight.setTemperature: kelvin must be an integer between %d and %d, or nil",
-            static_cast<int>(NightLightConfig::kTemperatureMin), static_cast<int>(NightLightConfig::kTemperatureMax)
-        );
-      }
-      kelvin = static_cast<int>(value);
-    }
-    boundOwner<LuauHost>(L).scriptNightLightTemperature(kelvin);
-    return 0;
-  }
-
-  // platform.nightlight.watch(callback) -> id
-  int luau_nightlight_watch(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TFUNCTION);
-    auto& host = boundOwner<LuauHost>(L);
-    const int callbackRef = lua_ref(L, 1);
-    if (!host.scriptNightLightWatch(callbackRef)) {
-      lua_unref(L, callbackRef);
-      luaL_error(
-          L, "platform.nightlight.watch: at most %d watches per entry", static_cast<int>(kMaxNightLightWatchesPerHost)
-      );
-    }
-    lua_pushinteger(L, callbackRef);
-    return 1;
-  }
-
-  // platform.nightlight.unwatch(id) -> bool (false when the id is not an active watch)
-  int luau_nightlight_unwatch(lua_State* L) {
-    const int watchId = luaL_checkinteger(L, 1);
-    lua_pushboolean(L, boundOwner<LuauHost>(L).scriptNightLightUnwatch(watchId) ? 1 : 0);
-    return 1;
-  }
-
   // platform.media.playPause() / play() / pause() / stop() / next() / previous(): transport on the
   // active player (the same player as platform.mediaPlayer() and the bar media widget).
   template <ScriptMediaCommand Command> int luau_media_transport(lua_State* L) {
@@ -857,17 +769,6 @@ namespace {
       {"previous", luau_media_transport<ScriptMediaCommand::Previous>},
       {"seek", luau_media_position<ScriptMediaCommand::Seek>},
       {"setPosition", luau_media_position<ScriptMediaCommand::SetPosition>},
-  };
-
-  constexpr luaL_Reg kPlatformNightLightLib[] = {
-      {"state", luau_nightlight_state},
-      {"setEnabled", luau_nightlight_setEnabled},
-      {"toggle", luau_nightlight_toggle},
-      {"setForce", luau_nightlight_setForce},
-      {"toggleForce", luau_nightlight_toggleForce},
-      {"setTemperature", luau_nightlight_setTemperature},
-      {"watch", luau_nightlight_watch},
-      {"unwatch", luau_nightlight_unwatch},
   };
 
   // platform.umbriel.action(request, callback?) -> bool. `request` is the typed action request from Umbriel's IPC
@@ -1253,7 +1154,6 @@ namespace {
     bindTable(L, "sound", kPlatformSoundLib, host);
     bindTable(L, "osd", kPlatformOsdLib, host);
     bindTable(L, "string", kPlatformStringLib, host);
-    bindTable(L, "nightlight", kPlatformNightLightLib, host);
     bindTable(L, "media", kPlatformMediaLib, host);
     bindTable(L, "layer", kPlatformLayerLib, host);
     bindTable(L, "umbriel", kPlatformUmbrielLib, host);
@@ -1333,8 +1233,6 @@ LuauHost::~LuauHost() {
   auto unloadPluginSounds = m_context.shell.unloadPluginSoundsHook();
   auto clearWallpaperMasks = m_context.shell.clearWallpaperMasksHook();
   auto releaseCompositorSubscriptions = m_context.shell.releaseCompositorSubscriptionsHook();
-  m_context.shell.releaseNightLightWatches(m_context.hostId);
-  auto releaseNightLightTemperature = m_context.shell.releaseNightLightTemperatureHook();
   // Frees every registry ref with it.
   lua_close(m_mainState);
   if (unloadPluginSounds) {
@@ -1350,10 +1248,6 @@ LuauHost::~LuauHost() {
   if (releaseCompositorSubscriptions) {
     DeferredCall::callLater([releaseCompositorSubscriptions = std::move(releaseCompositorSubscriptions),
                              hostId = m_context.hostId] mutable { releaseCompositorSubscriptions(hostId); });
-  }
-  if (releaseNightLightTemperature) {
-    DeferredCall::callLater([releaseNightLightTemperature = std::move(releaseNightLightTemperature),
-                             hostId = m_context.hostId] mutable { releaseNightLightTemperature(hostId); });
   }
 }
 
@@ -1701,65 +1595,10 @@ bool LuauHost::callCompositorEventCallback(
   return m_context.calls.call(m_context.thread, "compositor event callback", 2, budget);
 }
 
-void LuauHost::scriptNightLightCommand(ScriptNightLightCommand command, bool value) {
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::NightLightCommand, .flag = value, .nightLightCommand = command}
-  );
-}
-
 void LuauHost::scriptMediaCommand(ScriptMediaCommand command, double milliseconds) {
   m_context.binding.sideEffects.push_back(
       {.kind = ScriptSideEffectKind::MediaCommand, .number = milliseconds, .mediaCommand = command}
   );
-}
-
-void LuauHost::scriptNightLightTemperature(std::optional<int> kelvin) {
-  ScriptSideEffect effect{.kind = ScriptSideEffectKind::NightLightTemperature, .hostId = m_context.hostId};
-  if (kelvin.has_value()) {
-    effect.number = static_cast<double>(*kelvin);
-  }
-  m_context.binding.sideEffects.push_back(std::move(effect));
-}
-
-bool LuauHost::scriptNightLightWatch(int callbackRef) {
-  if (m_nightLightWatchCallbackRefs.size() >= kMaxNightLightWatchesPerHost) {
-    return false;
-  }
-  m_nightLightWatchCallbackRefs.insert(callbackRef);
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::NightLightWatch, .hostId = m_context.hostId, .callbackRef = callbackRef}
-  );
-  return true;
-}
-
-bool LuauHost::scriptNightLightUnwatch(int watchId) {
-  if (m_nightLightWatchCallbackRefs.erase(watchId) == 0) {
-    return false;
-  }
-  lua_unref(m_context.thread, watchId);
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::NightLightUnwatch, .hostId = m_context.hostId, .callbackRef = watchId}
-  );
-  return true;
-}
-
-bool LuauHost::hasNightLightWatchCallback(int callbackRef) const {
-  return m_nightLightWatchCallbackRefs.contains(callbackRef);
-}
-
-bool LuauHost::callNightLightWatchCallback(
-    int callbackRef, const ScriptNightLightState& state, std::chrono::milliseconds budget
-) {
-  if (!m_nightLightWatchCallbackRefs.contains(callbackRef)) {
-    return false;
-  }
-  lua_getref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-  pushNightLightState(m_context.thread, state);
-  return m_context.calls.call(m_context.thread, "night light watch callback", 1, budget);
 }
 
 bool LuauHost::scriptCopyToClipboard(std::string text, std::string mimeType) {

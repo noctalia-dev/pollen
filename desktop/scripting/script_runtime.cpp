@@ -866,11 +866,12 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::NightLightWatchResult) {
-        if (event.hostId != host->context().hostId || !host->hasNightLightWatchCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().nightLight.hasCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callNightLightWatchCallback(event.callbackRef, event.nightLightState, event.budget);
+        const bool ok =
+            host->platform().nightLight.callCallback(event.callbackRef, event.nightLightState, event.budget);
         return collectResult(event, "night light watch callback", ok);
       }
 
