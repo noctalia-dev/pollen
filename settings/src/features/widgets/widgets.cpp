@@ -42,13 +42,6 @@ namespace pollen {
       };
       const auto& edge = std::get<std::string>(value("bar.position"));
       auto summary = optionLabel(edge);
-      if (std::ranges::any_of(barSlots, [&](const BarSlot& slot) {
-            return std::ranges::any_of(std::get<StringList>(value(slot.id)), [&](const auto& name) {
-              return model.widgetType(name) == "dock";
-            });
-          })) {
-        summary += " · " + i18n::tr("settings.widgets.names.dock");
-      }
       if (!std::get<bool>(value("bar.enabled"))) {
         summary += " · " + i18n::tr("settings.options.off");
       }
