@@ -11,6 +11,7 @@
 #include "scripting/plugin_state_store.h"
 #include "scripting/runtime/script_event.h"
 #include "scripting/runtime/script_health.h"
+#include "scripting/runtime/script_mailbox.h"
 #include "scripting/runtime/script_side_effects.h"
 #include "scripting/script_api_context.h"
 #include "scripting/script_worker_pool.h"
@@ -19,7 +20,6 @@
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
-#include <deque>
 #include <mutex>
 #include <optional>
 #include <ranges>
@@ -31,7 +31,6 @@
 namespace scripting {
   namespace {
     constexpr Logger kLog("script-runtime");
-    constexpr std::size_t kMaxQueuedEvents = 64;
     std::atomic<int> g_shutdownSignal{0};
 
     // True when `path` resolves to the same value (or to nothing) in both snapshots.
@@ -164,26 +163,18 @@ namespace scripting {
     std::filesystem::path pluginDir;
     HttpClient* httpClient = nullptr;
     const std::uint64_t stateToken = nextStateToken();
-    std::deque<ScriptEvent> queue;
+    ScriptMailbox mailbox;
     std::unordered_map<SubscriberId, ScriptResultCallback> subscribers;
     std::unique_ptr<LuauHost> host;
     PluginBindingContext bindingContext;
     ClipboardService* clipboard = nullptr;
     TogglePanelCallback togglePanelCallback;
     SubscriberId nextSubscriberId = 1;
-    std::uint64_t generation = 0;
-    std::chrono::milliseconds updateInterval{250};
-    std::chrono::steady_clock::time_point lastUpdateAccepted;
     ScriptHealth health;
     // Modules already published to subscribers; a fresh host resets it to 0.
     std::size_t reportedModuleCount = 0;
     ScriptResult replayState;
     bool replayStateReady = false;
-    bool scheduled = false;
-    bool stopping = false;
-    bool stopped = false;
-    bool updateQueued = false;
-    bool updateRunning = false;
     // Set once the first load finished.
     std::optional<ScriptHandlers> handlers;
     // Shell config paths the current load read via platform.getSetting. Written on the
@@ -202,7 +193,7 @@ namespace scripting {
       ScriptEventPayload event;
       {
         std::scoped_lock lock(mutex);
-        if (stopping || stopped) {
+        if (!mailbox.accepting()) {
           return;
         }
         const bool changed = std::ranges::any_of(settingDependencies, [&](const std::string& path) {
@@ -253,7 +244,7 @@ namespace scripting {
         ScriptResultCallback subscriber;
         {
           std::scoped_lock replayLock(self->mutex);
-          if (self->stopped || replay.generation != self->generation) {
+          if (self->mailbox.closed() || replay.generation != self->mailbox.generation()) {
             return;
           }
           auto it = self->subscribers.find(id);
@@ -275,125 +266,43 @@ namespace scripting {
     }
 
     void stop(int exitSignal, ScriptExitReason exitReason) {
-      bool shouldSchedule = false;
+      ScriptMailbox::Post posted;
       {
         std::scoped_lock lock(mutex);
-        if (stopped) {
-          return;
-        }
-        if (!stopping) {
-          stopping = true;
-          queue.clear();
-          updateQueued = false;
-          subscribers.clear();
-
-          queue.push_back({.generation = generation, .payload = StopEvent{.signal = exitSignal, .reason = exitReason}});
-          if (!scheduled) {
-            scheduled = true;
-            shouldSchedule = true;
-          }
-        }
+        posted = mailbox.postStop({.signal = exitSignal, .reason = exitReason});
+        subscribers.clear();
       }
-
-      if (shouldSchedule) {
-        auto self = shared_from_this();
-        ScriptWorkerPool::instance().post([self] { self->drain(); });
+      if (posted == ScriptMailbox::Post::AcceptedNeedsDrain) {
+        scheduleDrain();
       }
 
       std::unique_lock lock(mutex);
-      stopCv.wait(lock, [this] { return stopped; });
+      stopCv.wait(lock, [this] { return mailbox.closed(); });
     }
 
     bool enqueue(ScriptEventPayload event) {
-      bool shouldSchedule = false;
+      const bool reload = std::holds_alternative<ReloadEvent>(event);
+      ScriptMailbox::Post posted;
       {
         std::scoped_lock lock(mutex);
-        if (stopped || stopping) {
+        if (health.unhealthy() && !reload && !std::holds_alternative<SoundLoadResultEvent>(event)) {
           return false;
         }
-        const bool reload = std::holds_alternative<ReloadEvent>(event);
-        const bool update = std::holds_alternative<UpdateEvent>(event);
-        const bool soundLoadResult = std::holds_alternative<SoundLoadResultEvent>(event);
-        const auto* call = std::get_if<CallEvent>(&event);
-        if (health.unhealthy() && !reload && !soundLoadResult) {
-          return false;
-        }
-
-        // Supersede an already-queued coalescing call on the same stream
-        // with the newer payload instead of appending. Bounds the queue to a
-        // single pending event per stream (e.g. onAudioSpectrum at 60Hz), so a
-        // slow script can never accumulate stale spectrum frames, and callbacks
-        // sharing a stream stay in true order: the newest state wins.
-        if (call != nullptr && call->coalesceKey.has_value()) {
-          const auto existing = std::ranges::find_if(queue, [call](const auto& queued) {
-            const auto* queuedCall = std::get_if<CallEvent>(&queued.payload);
-            return queuedCall != nullptr && queuedCall->coalesceKey == call->coalesceKey;
-          });
-          if (existing != queue.end()) {
-            existing->payload = std::move(event);
-            return true;
-          }
-        }
-
-        if (update) {
-          const auto now = std::chrono::steady_clock::now();
-          if (updateQueued || updateRunning) {
-            return true;
-          }
-          if (lastUpdateAccepted.time_since_epoch().count() != 0
-              && now - lastUpdateAccepted
-                  < std::max(updateInterval - std::chrono::milliseconds(5), std::chrono::milliseconds(1))) {
-            return true;
-          }
-          updateQueued = true;
-          lastUpdateAccepted = now;
-        }
-
-        if (queue.size() >= kMaxQueuedEvents && !soundLoadResult) {
-          if (update) {
-            updateQueued = false;
-            return false;
-          }
-          if (call != nullptr && call->droppable) {
-            return false;
-          }
-          const auto droppable = std::ranges::find_if(queue, [](const auto& queued) {
-            const auto* queuedCall = std::get_if<CallEvent>(&queued.payload);
-            return std::holds_alternative<UpdateEvent>(queued.payload)
-                || (queuedCall != nullptr && queuedCall->droppable);
-          });
-          if (droppable == queue.end()) {
-            return false;
-          }
-          if (std::holds_alternative<UpdateEvent>(droppable->payload)) {
-            updateQueued = false;
-          }
-          queue.erase(droppable);
-        }
-
-        if (reload) {
-          ++generation;
-          queue.clear();
-          updateQueued = false;
-          updateRunning = false;
-          lastUpdateAccepted = {};
+        posted = mailbox.post(std::move(event), std::chrono::steady_clock::now());
+        if (reload && posted != ScriptMailbox::Post::Refused) {
           replayState = {};
           replayStateReady = false;
           health.reset();
         }
-
-        queue.push_back({.generation = generation, .payload = std::move(event)});
-        if (!scheduled) {
-          scheduled = true;
-          shouldSchedule = true;
-        }
       }
-
-      if (shouldSchedule) {
-        auto self = shared_from_this();
-        ScriptWorkerPool::instance().post([self] { self->drain(); });
+      if (posted == ScriptMailbox::Post::AcceptedNeedsDrain) {
+        scheduleDrain();
       }
-      return true;
+      return posted != ScriptMailbox::Post::Refused;
+    }
+
+    void scheduleDrain() {
+      ScriptWorkerPool::instance().post([self = shared_from_this()] { self->drain(); });
     }
 
     // Queues events for this runtime without keeping it alive.
@@ -406,37 +315,29 @@ namespace scripting {
 
     void drain() {
       for (;;) {
-        ScriptEvent event;
+        std::optional<ScriptEvent> event;
         {
           std::scoped_lock lock(mutex);
-          if (queue.empty() || stopped) {
-            scheduled = false;
-            return;
-          }
-          event = std::move(queue.front());
-          queue.pop_front();
-          if (std::holds_alternative<UpdateEvent>(event.payload)) {
-            updateQueued = false;
-            updateRunning = true;
-          }
+          event = mailbox.take();
+        }
+        if (!event.has_value()) {
+          return;
         }
 
-        auto result = processEvent(event);
+        auto result = processEvent(*event);
 
-        if (std::holds_alternative<StopEvent>(event.payload)) {
+        if (std::holds_alternative<StopEvent>(event->payload)) {
           {
             std::scoped_lock lock(mutex);
-            queue.clear();
-            stopped = true;
-            scheduled = false;
+            mailbox.close();
           }
           stopCv.notify_all();
           return;
         }
 
-        if (std::holds_alternative<UpdateEvent>(event.payload)) {
+        if (std::holds_alternative<UpdateEvent>(event->payload)) {
           std::scoped_lock lock(mutex);
-          updateRunning = false;
+          mailbox.updateFinished();
         }
 
         if (result.has_value()) {
@@ -786,7 +687,7 @@ namespace scripting {
 
       if (result.patch.updateIntervalMs.has_value()) {
         std::scoped_lock lock(mutex);
-        updateInterval = std::chrono::milliseconds(*result.patch.updateIntervalMs);
+        mailbox.setUpdateInterval(std::chrono::milliseconds(*result.patch.updateIntervalMs));
       }
 
       updateHealth(result);
@@ -827,14 +728,11 @@ namespace scripting {
       std::vector<ScriptResultCallback> callbacks;
       {
         std::scoped_lock lock(mutex);
-        if (result.generation != generation || stopped) {
+        if (result.generation != mailbox.generation() || mailbox.closed()) {
           return;
         }
 
-        if (replayState.generation != generation) {
-          replayState = {};
-          replayState.generation = generation;
-        }
+        replayState.generation = result.generation;
 
         mergePatch(replayState.patch, result.patch);
         replayState.hasOnIpcKnown = result.hasOnIpcKnown || replayState.hasOnIpcKnown;
