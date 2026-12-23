@@ -34,16 +34,16 @@ class NotificationToast {
 public:
   enum class RevealDirection { FromLeft, FromRight, FromTop, FromBottom };
 
-  NotificationToast();
+  NotificationToast(
+      WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& config,
+      NotificationManager& notifications, RenderContext& renderContext, HttpClient& httpClient
+  );
   ~NotificationToast();
 
   NotificationToast(const NotificationToast&) = delete;
   NotificationToast& operator=(const NotificationToast&) = delete;
 
-  void initialize(
-      WaylandConnection& wayland, CompositorPlatform& platform, ConfigService* config,
-      NotificationManager* notifications, RenderContext* renderContext, HttpClient* httpClient = nullptr
-  );
+  void initialize();
   void onConfigReload();
   void onOutputChange();
   void hideDndSuppressed();
@@ -161,11 +161,11 @@ private:
 
   PopupEntry* findEntry(uint32_t notificationId);
   Instance::CardState* findCardState(Instance& inst, uint32_t notificationId);
-  void beginPopupHover(uint32_t notificationId, const ProgressBar* progressBar = nullptr);
-  void endPopupHover(uint32_t notificationId, int totalDuration, const ProgressBar* progressBar = nullptr);
+  void beginPopupHover(uint32_t notificationId);
+  void endPopupHover(uint32_t notificationId, int totalDuration);
   void resetPopupHover(uint32_t notificationId, int totalDuration, bool resumeTimer);
   void resetInstanceHover(Instance& inst, bool resumeTimers);
-  void pauseTimeout(uint32_t notificationId, const ProgressBar* progressBar = nullptr);
+  void pauseTimeout(uint32_t notificationId);
   void resumeTimeout(uint32_t notificationId, int totalDuration);
   void pauseCountdowns(uint32_t notificationId);
   void resumeCountdowns(uint32_t notificationId);
@@ -175,7 +175,7 @@ private:
   void reflowNewestOnEdge();
   void evictOverlappingEntries(std::size_t anchorIndex);
   bool hasPlacement(const PopupEntry& entry) const;
-  bool canKeepPlacement(const PopupEntry& entry, std::optional<uint32_t> ignoreNotificationId = std::nullopt) const;
+  bool canKeepPlacement(const PopupEntry& entry) const;
   bool fitsOnSurface(const PopupEntry& entry, float surfaceHeight) const;
   std::string notificationPosition() const;
   std::vector<std::string> notificationMonitors() const;
@@ -195,21 +195,19 @@ private:
   // but heights are per-monitor real values so cards never overlap or leave height-mismatch gaps.
   float cardSurfaceY(const Instance& inst, std::size_t entryIndex) const;
   void alignBottomStackToPlacementBottom(wl_output* output);
-  std::optional<float> findPlacementY(
-      float candidateHeight, wl_output* targetOutput, std::optional<uint32_t> ignoreNotificationId = std::nullopt
-  ) const;
+  std::optional<float> findPlacementY(float candidateHeight, wl_output* targetOutput) const;
   uint32_t surfaceHeightForOutput(wl_output* output) const;
   // Configured render scale of a notification output, for pre-surface sizing.
   float notificationScale() const;
   std::string resolveNotificationIconPath(const PopupEntry& entry);
 
-  WaylandConnection* m_wayland = nullptr;
-  CompositorPlatform* m_platform = nullptr;
-  ConfigService* m_config = nullptr;
+  WaylandConnection& m_wayland;
+  CompositorPlatform& m_platform;
+  ConfigService& m_config;
   Signal<>::ScopedConnection m_appIconColorizeConn;
-  NotificationManager* m_notifications = nullptr;
-  RenderContext* m_renderContext = nullptr;
-  HttpClient* m_httpClient = nullptr;
+  NotificationManager& m_notifications;
+  RenderContext& m_renderContext;
+  HttpClient& m_httpClient;
 
   std::vector<PopupEntry> m_entries;
   std::vector<Notification> m_pendingAdds;
