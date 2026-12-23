@@ -379,9 +379,8 @@ namespace ui {
       }
     }
 
-    std::unique_ptr<Node> createScroll(const ControlContext& ctx) {
+    std::unique_ptr<Node> createScroll(const ControlContext& /*ctx*/) {
       auto scroll = std::make_unique<ScrollView>();
-      scroll->setContentScale(ctx.scale);
       scroll->content()->setAlign(FlexAlign::Stretch); // match the ui.* column/row default
       return scroll;
     }
@@ -392,6 +391,7 @@ namespace ui {
         const double* width = numProp(desired, "width");
         const double* height = numProp(desired, "height");
         auto* scroll = static_cast<ScrollView*>(&node);
+        scroll->setContentScale(ctx.scale);
         // Dropped style props reset to the defaults, as in applyFlexLayout.
         if (auto fill = parseColor(desired, "fill")) {
           scroll->setFill(*fill);
