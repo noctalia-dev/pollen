@@ -78,14 +78,16 @@ private:
   // Exactly one value is left on the stack either way, so callers pop one.
   bool pushCallback(const char* name);
 
-  // The function-valued handler that closes an open hover or pointer session. A render that drops the node takes the
-  // handler out of the live table, but the plugin is still owed that last call.
+  // The function-valued handler that closes an open hover or pointer session. A later render can drop the node or give
+  // its handler name to another one, but the function that saw the session open is still owed that last call.
   struct UiSession {
     std::string closingHandler;
     int functionRef = 0; // 0 while no session is open
   };
   // Opens or closes the sessions `name` belongs to. Call before running it, with its function already on the stack.
   void trackUiSession(std::string_view name, std::span<const scripting::ScriptArg> args);
+  // Pushes the function kept for an open session that `name` closes. Pushes nothing when there is none.
+  bool pushSessionCallback(std::string_view name);
   void openUiSession(UiSession& session, std::string closingHandler);
   void closeUiSession(UiSession& session);
 

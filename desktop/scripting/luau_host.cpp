@@ -381,9 +381,16 @@ bool LuauHost::pushCallback(const char* name) {
   if (lua_isfunction(m_context.thread, -1)) {
     return true;
   }
+  if (!pushSessionCallback(name)) {
+    return false;
+  }
+  lua_remove(m_context.thread, -2);
+  return true;
+}
+
+bool LuauHost::pushSessionCallback(std::string_view name) {
   for (const UiSession* session : {&m_hoverSession, &m_pointerSession}) {
     if (session->functionRef != 0 && session->closingHandler == name) {
-      lua_pop(m_context.thread, 1);
       lua_getref(m_context.thread, session->functionRef);
       return true;
     }
@@ -448,7 +455,14 @@ bool LuauHost::callGlobalWithBudget(const char* name, std::chrono::milliseconds 
 bool LuauHost::callGlobalWithArgsAndBudget(
     const char* name, std::span<const ScriptArg> args, std::chrono::milliseconds budget
 ) {
-  if (!pushCallback(name)) {
+  // A closing event goes to the function that saw the session open, even when a later render reused the name for
+  // another node.
+  const bool closesHover =
+      std::string_view(name).ends_with("#onHover") && !args.empty() && args.front() == ScriptArg(std::string("false"));
+  const bool closesPointer =
+      std::string_view(name).ends_with("#onPointerLeave") || std::string_view(name).ends_with("#onPointerCancel");
+  const bool pinned = (closesHover || closesPointer) && pushSessionCallback(name);
+  if (!pinned && !pushCallback(name)) {
     lua_pop(m_context.thread, 1);
     return false;
   }
