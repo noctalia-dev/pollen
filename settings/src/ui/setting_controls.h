@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/page_host.h"
-#include "dialogs/color_dialog.h"
+#include "dialogs/picker_dialog.h"
 #include "features/apps/associations.h"
 #include "features/apps/startup.h"
 #include "model/model.h"
@@ -18,7 +18,7 @@ class Flex;
 
 namespace pollen {
   struct SettingControlsHost {
-    ColorDialog& colorDialog;
+    PickerDialog& pickerDialog;
     FileChooser& fileChooser;
     // Closes an open menu and drops focus before another window takes over.
     std::function<void()> releaseInput;
@@ -52,12 +52,13 @@ namespace pollen {
     void closeListPicker(std::string_view field = {});
 
   private:
-    void commit(const Setting& s);
     // Rebuilds the row or rule field that shows `field`.
     void refreshControl(const Setting& field);
     void setColor(const Setting& field, const std::string& value);
     void saveStartupCommand(const Setting& field, startup::Command command);
-    void applyPath(const Setting& field, const std::string& path);
+    void openGlyphPicker(const Setting& field);
+    // Stores a path or glyph name, typed or picked.
+    void applyPicked(const Setting& field, const std::string& value);
 
     PageHost m_page;
     SettingControlsHost m_host;

@@ -621,10 +621,12 @@ namespace pollen {
       auto pick = button(
           color.empty() ? i18n::tr("settings.controls.custom-color") : color, "",
           [this, initial] {
-            m_host.colorDialog.open(
-                {.title = i18n::tr("settings.calendar.color"), .color = initial, .apply = [this](const Color& chosen) {
-                   setColor(formatRgbHex(chosen));
-                 }}
+            m_host.pickerDialog.open(
+                ColorRequest{
+                    .title = i18n::tr("settings.calendar.color"),
+                    .color = initial,
+                    .apply = [this](const Color& chosen) { setColor(formatRgbHex(chosen)); }
+                }
             );
           },
           ButtonVariant::Outline

@@ -6,8 +6,11 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <variant>
 
 class Box;
+class Button;
+class Flex;
 class Node;
 class Renderer;
 struct KeyboardEvent;
@@ -20,18 +23,26 @@ namespace pollen {
     std::function<void(const Color&)> apply;
   };
 
-  struct ColorDialogHost {
+  struct GlyphRequest {
+    std::string title;
+    std::string glyph;
+    std::function<void(const std::string&)> apply;
+  };
+
+  struct PickerDialogHost {
     InputDispatcher& dispatcher;
     std::function<void()> closeDropdown;
     std::function<void()> requestLayout;
   };
 
-  // Picks one color. Opens above the page or above another dialog.
-  class ColorDialog {
+  // Picks one color or glyph. Opens above the page or above another dialog.
+  class PickerDialog {
   public:
-    explicit ColorDialog(ColorDialogHost host);
+    using Request = std::variant<ColorRequest, GlyphRequest>;
 
-    void open(ColorRequest request);
+    explicit PickerDialog(PickerDialogHost host);
+
+    void open(Request request);
     bool isOpen() const { return m_request.has_value(); }
 
     // Call before the scene is destroyed. The next sync() builds the dialog into the new one.
@@ -43,10 +54,14 @@ namespace pollen {
   private:
     void close();
     void apply();
+    // Each returns the area to focus first.
+    InputArea* addPicker(Flex& content, float width, ColorRequest& request);
+    InputArea* addPicker(Flex& content, GlyphRequest& request);
 
-    ColorDialogHost m_host;
-    std::optional<ColorRequest> m_request;
+    PickerDialogHost m_host;
+    std::optional<Request> m_request;
     Box* m_overlay = nullptr;
+    Button* m_apply = nullptr;
     InputDispatcher::TabFocusSnapshot m_previousFocus;
     bool m_dirty = false;
   };

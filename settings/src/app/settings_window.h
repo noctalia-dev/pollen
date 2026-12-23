@@ -9,8 +9,8 @@
 #include "app/tooltip.h"
 #include "core/files/file_chooser.h"
 #include "core/timer_manager.h"
-#include "dialogs/color_dialog.h"
 #include "dialogs/dialogs.h"
+#include "dialogs/picker_dialog.h"
 #include "features/apps/app_picker.h"
 #include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
@@ -114,7 +114,7 @@ namespace pollen {
     Tooltip m_tooltip;
     FileChooser m_fileChooser;
     Dialogs m_dialogs;
-    ColorDialog m_colorDialog;
+    PickerDialog m_pickerDialog;
 
     RulesEditor m_rules;
     DisplayController m_display;

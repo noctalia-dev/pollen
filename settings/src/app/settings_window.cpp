@@ -125,7 +125,7 @@ namespace pollen {
                   requestBody(true);
                 },
         }),
-        m_colorDialog({
+        m_pickerDialog({
             .dispatcher = m_dispatcher,
             .closeDropdown = [this] { m_dropdown.closeSelectDropdown(); },
             .requestLayout = [this] { m_surface.requestLayout(); },
@@ -187,7 +187,7 @@ namespace pollen {
         }),
         m_calendar({
             .dialogs = m_dialogs,
-            .colorDialog = m_colorDialog,
+            .pickerDialog = m_pickerDialog,
             .fileChooser = m_fileChooser,
             .canEditDesktop = [this] { return m_config.canEditDesktop(); },
             .activationToken = [this] { return m_wayland.requestActivationToken(m_surface.wlSurface()); },
@@ -249,7 +249,7 @@ namespace pollen {
         m_controls(
             pageHost(),
             {
-                .colorDialog = m_colorDialog,
+                .pickerDialog = m_pickerDialog,
                 .fileChooser = m_fileChooser,
                 .releaseInput =
                     [this] {
@@ -492,7 +492,7 @@ namespace pollen {
     }
     m_header.syncLogo(renderer, m_surface.effectiveBufferScale());
     m_dialogs.sync(*m_root, renderer);
-    m_colorDialog.sync(*m_root, renderer);
+    m_pickerDialog.sync(*m_root, renderer);
     if (m_root->layoutDirty()) {
       m_root->layout(renderer);
     }
@@ -551,7 +551,7 @@ namespace pollen {
   bool SettingsWindow::canRefreshConfig() const {
     const auto* focus = m_dispatcher.focusedArea();
     return !m_dialogs.isOpen()
-        && !m_colorDialog.isOpen()
+        && !m_pickerDialog.isOpen()
         && !m_model.displayDirty()
         && !m_dispatcher.pointerCaptured()
         && !m_dropdown.isSelectDropdownOpen()
@@ -598,7 +598,7 @@ namespace pollen {
 
   void SettingsWindow::present(const std::string& page, const std::string& activationToken) {
     // An open editor keeps its place; the window is only raised.
-    if (const auto* target = findPage(page); target && !m_dialogs.isOpen() && !m_colorDialog.isOpen()) {
+    if (const auto* target = findPage(page); target && !m_dialogs.isOpen() && !m_pickerDialog.isOpen()) {
       navigate({target->domain, target->id});
     }
     m_wayland.activateSurface(m_surface.wlSurface(), activationToken);
@@ -673,7 +673,7 @@ namespace pollen {
     m_header.detach();
     m_pages.forget();
     m_dialogs.detach();
-    m_colorDialog.detach();
+    m_pickerDialog.detach();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
     const bool compact = w < 900;
     auto sidebar = column(Style::spaceXs);
@@ -900,7 +900,7 @@ namespace pollen {
       if (const bool goBack = e.button == BTN_SIDE || e.button == BTN_BACK;
           (goBack || e.button == BTN_EXTRA || e.button == BTN_FORWARD)
           && !m_dialogs.isOpen()
-          && !m_colorDialog.isOpen()) {
+          && !m_pickerDialog.isOpen()) {
         if (e.pressed && !m_dispatcher.pointerCaptured()) {
           goBack ? back() : forward();
         }
@@ -944,8 +944,8 @@ namespace pollen {
       }
       return;
     }
-    if (m_colorDialog.isOpen()) {
-      if (!e.pressed || !m_colorDialog.keyPressed(e)) {
+    if (m_pickerDialog.isOpen()) {
+      if (!e.pressed || !m_pickerDialog.keyPressed(e)) {
         m_dispatcher.keyEvent(e.sym, e.utf32, e.modifiers, e.pressed, e.preedit);
       }
       return;

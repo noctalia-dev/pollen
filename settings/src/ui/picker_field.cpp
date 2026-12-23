@@ -1,6 +1,7 @@
-#include "ui/path_control.h"
+#include "ui/picker_field.h"
 
 #include "catalog/catalog.h"
+#include "render/text/glyph_registry.h"
 #include "ui/controls/input.h"
 #include "ui/ui_parts.h"
 #include "util/file_utils.h"
@@ -12,16 +13,18 @@
 namespace pollen::parts {
   namespace fs = std::filesystem;
 
-  std::unique_ptr<Node> pathControl(
-      const Setting& field, const std::string& path, float width, bool active,
-      std::function<void(const std::string&)> apply, std::function<void()> browse
+  std::unique_ptr<Node> pickerField(
+      const Setting& field, const std::string& value, float width, bool active,
+      std::function<void(const std::string&)> apply, std::function<void()> pick
   ) {
     auto controls = row(Style::spaceSm);
     controls->addChild(
         ui::input({
-            .value = path,
+            .value = value,
             .placeholder = i18n::tr(
-                field.path == PathKind::Directory ? "settings.picker.folder-path" : "settings.picker.file-path"
+                field.glyph                             ? "settings.picker.glyph.name"
+                    : field.path == PathKind::Directory ? "settings.picker.folder-path"
+                                                        : "settings.picker.file-path"
             ),
             .font = TextFont{.size = Style::fontSizeCaption},
             .enabled = active,
@@ -35,8 +38,10 @@ namespace pollen::parts {
             },
         })
     );
-    auto open = button("", "folder", std::move(browse), ButtonVariant::Outline);
-    open->setTooltip(i18n::tr("settings.picker.browse"));
+    const std::string mark = !field.glyph ? "folder" : GlyphRegistry::contains(value) ? value : "apps";
+    auto open = button("", mark, std::move(pick), ButtonVariant::Outline);
+    open->inputArea()->setTabFocusKey(field.id + ".pick");
+    open->setTooltip(i18n::tr(field.glyph ? "settings.picker.glyph.browse" : "settings.picker.browse"));
     open->setEnabled(active);
     controls->addChild(std::move(open));
     return controls;

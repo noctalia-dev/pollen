@@ -1389,6 +1389,56 @@
       "browse": "Browse…",
       "file-path": "File path",
       "folder-path": "Folder path",
+      "glyph": {
+        "all-categories": "All",
+        "browse": "Choose an icon",
+        "categories": {
+          "animals": "Animals",
+          "arrows": "Arrows",
+          "badges": "Badges",
+          "brand": "Brand",
+          "buildings": "Buildings",
+          "charts": "Charts",
+          "communication": "Communication",
+          "computers": "Computers",
+          "currencies": "Currencies",
+          "database": "Database",
+          "design": "Design",
+          "development": "Development",
+          "devices": "Devices",
+          "document": "Document",
+          "e-commerce": "E-commerce",
+          "electrical": "Electrical",
+          "extensions": "Extensions",
+          "food": "Food",
+          "games": "Games",
+          "gender": "Gender",
+          "gestures": "Gestures",
+          "health": "Health",
+          "laundry": "Laundry",
+          "letters": "Letters",
+          "logic": "Logic",
+          "map": "Map",
+          "math": "Math",
+          "media": "Media",
+          "mood": "Mood",
+          "nature": "Nature",
+          "numbers": "Numbers",
+          "photography": "Photography",
+          "shapes": "Shapes",
+          "sport": "Sport",
+          "symbols": "Symbols",
+          "system": "System",
+          "text": "Text",
+          "uncategorized": "Uncategorized",
+          "vehicles": "Vehicles",
+          "version-control": "Version control",
+          "weather": "Weather",
+          "zodiac": "Zodiac"
+        },
+        "name": "Icon name",
+        "search": "Search icons…"
+      },
       "open-error": "Couldn’t open the selection. Check the file chooser or enter the path manually.",
       "wallpaper": "Choose wallpaper"
     },
@@ -4211,6 +4261,10 @@
           }
         },
         "custom-button": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          },
           "label": {
             "description": "Optional static text shown on this button.",
             "label": "Label"
@@ -4678,6 +4732,54 @@
           "urgent-color": {
             "description": "Color role used for urgent workspaces; fixed hex colors are also supported.",
             "label": "Urgent color"
+          }
+        },
+        "clipboard": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "color-picker": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "control-center": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "launcher": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "screenshot": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "session": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "settings": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "wallpaper": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
           }
         }
       },

@@ -20,7 +20,7 @@
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
-#include "ui/path_control.h"
+#include "ui/picker_field.h"
 #include "ui/style.h"
 #include "ui/ui_parts.h"
 #include "util/file_utils.h"
@@ -292,7 +292,7 @@ namespace pollen {
               return;
             }
             m_page.model.resetInherited(s);
-            commit(s);
+            m_page.config.commit(s);
           },
           ButtonVariant::Ghost, 24
       );
@@ -366,7 +366,7 @@ namespace pollen {
           ptr->setCheckedImmediate(std::get<bool>(m_page.model.get(s)));
           return;
         }
-        commit(s);
+        m_page.config.commit(s);
         m_page.refreshActions();
         m_host.previewChanged();
       });
@@ -527,7 +527,7 @@ namespace pollen {
                 m_host.previewChanged();
                 m_page.refreshActions();
               },
-          .onValueCommitted = [this, &s](int) { commit(s); },
+          .onValueCommitted = [this, &s](int) { m_page.config.commit(s); },
       });
     case Control::Length: {
       auto controls = row(Style::spaceSm);
@@ -548,7 +548,7 @@ namespace pollen {
                     m_host.previewChanged();
                     m_page.refreshActions();
                   },
-              .onValueCommitted = [this, &s](int) { commit(s); },
+              .onValueCommitted = [this, &s](int) { m_page.config.commit(s); },
           })
       );
       controls->addChild(
@@ -585,7 +585,7 @@ namespace pollen {
                     m_page.dialogs.rebuild(s.id);
                     return;
                   }
-                  commit(s);
+                  m_page.config.commit(s);
                   m_page.requestBody(true);
                 },
             })
@@ -607,7 +607,7 @@ namespace pollen {
                       m_host.previewChanged();
                       m_page.refreshActions();
                     },
-                .onValueCommitted = [this, &s](int) { commit(s); },
+                .onValueCommitted = [this, &s](int) { m_page.config.commit(s); },
             })
         );
       }
@@ -616,7 +616,7 @@ namespace pollen {
     case Control::Range: {
       std::function<void()> onCommit;
       if (s.persistent()) {
-        onCommit = [this, &s] { commit(s); };
+        onCommit = [this, &s] { m_page.config.commit(s); };
       }
       return sliderControl(
           m_page.model, s, active,
@@ -673,13 +673,15 @@ namespace pollen {
             }
             // Put the saved choice back in the dropdown; only Apply changes it.
             refreshControl(s);
-            m_host.colorDialog.open(
-                {.title = s.title(), .color = start, .alpha = true, .apply = [this, &s](const Color& color) {
-                   // The backend can go away while the dialog is open.
-                   if (controlEnabled(s)) {
-                     setColor(s, color.a < 1 ? formatRgbaHex(color) : formatRgbHex(color));
-                   }
-                 }}
+            m_host.pickerDialog.open(
+                ColorRequest{
+                    .title = s.title(), .color = start, .alpha = true, .apply = [this, &s](const Color& color) {
+                      // The backend can go away while the dialog is open.
+                      if (controlEnabled(s)) {
+                        setColor(s, color.a < 1 ? formatRgbaHex(color) : formatRgbHex(color));
+                      }
+                    }
+                }
             );
           },
       });
@@ -689,15 +691,11 @@ namespace pollen {
         change(s, name);
       });
     case Control::Text: {
-      if (s.path != PathKind::None) {
-        return pathControl(
+      if (s.glyph || s.path != PathKind::None) {
+        return pickerField(
             s, std::get<std::string>(value), width, active,
-            [this, &s](const std::string& path) {
-              if (std::get<std::string>(m_page.model.get(s)) != path) {
-                applyPath(s, path);
-              }
-            },
-            [this, &s] { openFilePicker(s); }
+            [this, &s](const std::string& next) { applyPicked(s, next); },
+            [this, &s] { s.glyph ? openGlyphPicker(s) : openFilePicker(s); }
         );
       }
       auto input = ui::input({
@@ -739,7 +737,7 @@ namespace pollen {
             box->setInvalid(true);
             return;
           }
-          commit(s);
+          m_page.config.commit(s);
           m_page.refreshActions();
           m_page.requestBody(true);
         });
@@ -828,7 +826,7 @@ namespace pollen {
     editor->setDragTooltip(i18n::tr("settings.controls.reorder"));
     wireListEditor(*editor, current, [this, &s, refresh](const auto& values) {
       if (m_page.model.set(s, values)) {
-        commit(s);
+        m_page.config.commit(s);
       } else {
         m_page.toast.show(i18n::tr("settings.controls.unavailable"), Notice::Warning);
       }
@@ -872,7 +870,7 @@ namespace pollen {
             auto values = std::get<StringList>(m_page.model.get(s));
             values.push_back(m_newListItem);
             if (m_page.model.set(s, values)) {
-              commit(s);
+              m_page.config.commit(s);
             } else {
               m_page.toast.show(i18n::tr("settings.controls.unavailable"), Notice::Warning);
             }
@@ -899,8 +897,6 @@ namespace pollen {
     }
   }
 
-  void SettingControls::commit(const Setting& s) { m_page.config.commit(s); }
-
   void SettingControls::change(const Setting& s, const Value& value) {
     if ((s.usesDesktop() && !m_page.config.canEditDesktop()) || (s.persistent() && m_page.model.get(s) == value)) {
       m_page.requestBody(true);
@@ -917,7 +913,7 @@ namespace pollen {
       }
       return;
     }
-    commit(s);
+    m_page.config.commit(s);
     m_page.refreshActions();
     if (s.effects & Effect::KeybindModifier) {
       const auto count = m_page.model.keybinds.overlaps(std::get<std::string>(m_page.model.get(s))).size();
@@ -938,7 +934,7 @@ namespace pollen {
 
   void SettingControls::setColor(const Setting& field, const std::string& value) {
     if (m_page.model.set(field, value) && !m_page.model.editingRule(field)) {
-      commit(field);
+      m_page.config.commit(field);
     }
     refreshControl(field);
   }
@@ -957,14 +953,26 @@ namespace pollen {
     change(field, commands);
   }
 
-  void SettingControls::applyPath(const Setting& field, const std::string& path) {
-    if ((field.usesDesktop() && !controlEnabled(field)) || !m_page.model.set(field, path)) {
+  void SettingControls::applyPicked(const Setting& field, const std::string& value) {
+    if (std::get<std::string>(m_page.model.get(field)) == value
+        || (field.usesDesktop() && !controlEnabled(field))
+        || !m_page.model.set(field, value)) {
       return;
     }
     if (field.usesDesktop()) {
-      commit(field);
+      m_page.config.commit(field);
     }
     m_page.requestBody(true);
+  }
+
+  void SettingControls::openGlyphPicker(const Setting& field) {
+    m_host.pickerDialog.open(
+        GlyphRequest{
+            .title = field.title(),
+            .glyph = std::get<std::string>(m_page.model.get(field)),
+            .apply = [this, &field](const std::string& glyph) { applyPicked(field, glyph); },
+        }
+    );
   }
 
   void SettingControls::openFilePicker(const Setting& field, std::function<void(const std::string&)> choose) {
@@ -980,7 +988,7 @@ namespace pollen {
             if (choose) {
               choose(result.path.string());
             } else {
-              applyPath(field, result.path.string());
+              applyPicked(field, result.path.string());
             }
           } else if (result.status == FileChooser::Status::Failed) {
             m_page.toast.show(i18n::tr("settings.picker.open-error"), Notice::Error);

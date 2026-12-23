@@ -9,7 +9,6 @@ namespace {
   GlyphPickerDialogOptions s_options;
   GlyphPickerDialog::CompletionCallback s_callback;
   GlyphPickerDialogPresenter* s_presenter = nullptr;
-  std::optional<GlyphPickerResult> s_lastResult;
   bool s_hasPendingCallback = false;
 
 } // namespace
@@ -45,14 +44,13 @@ bool GlyphPickerDialog::open(GlyphPickerDialogOptions options, CompletionCallbac
   return true;
 }
 
-void GlyphPickerDialog::complete(const GlyphPickerResult& result) {
-  s_lastResult = result;
+void GlyphPickerDialog::complete(const std::string& glyph) {
   auto callback = std::move(s_callback);
   s_callback = {};
   s_hasPendingCallback = false;
   s_options = {};
   if (callback) {
-    callback(result);
+    callback(glyph);
   }
 }
 
@@ -70,5 +68,3 @@ void GlyphPickerDialog::cancelIfPending() {
 }
 
 const GlyphPickerDialogOptions& GlyphPickerDialog::currentOptions() { return s_options; }
-
-std::optional<GlyphPickerResult> GlyphPickerDialog::lastResult() noexcept { return s_lastResult; }

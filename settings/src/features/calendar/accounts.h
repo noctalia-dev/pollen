@@ -1,8 +1,8 @@
 #pragma once
 
 #include "app/notice.h"
-#include "dialogs/color_dialog.h"
 #include "dialogs/dialogs.h"
+#include "dialogs/picker_dialog.h"
 #include "render/scene/node.h"
 
 #include <functional>
@@ -21,7 +21,7 @@ class Label;
 namespace pollen {
   struct CalendarHost {
     Dialogs& dialogs;
-    ColorDialog& colorDialog;
+    PickerDialog& pickerDialog;
     FileChooser& fileChooser;
     std::function<bool()> canEditDesktop;
     std::function<std::string()> activationToken;

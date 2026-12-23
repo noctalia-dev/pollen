@@ -3,7 +3,7 @@
 #include "core/deferred_call.h"
 #include "render/render_context.h"
 #include "render/scene/node.h"
-#include "shell/controls/glyph_picker.h"
+#include "shell/controls/glyph_picker_sheet.h"
 #include "ui/controls/select_dropdown_popup.h"
 #include "wayland/wayland_seat.h"
 
@@ -20,8 +20,8 @@ void GlyphPickerDialogPopup::initialize(
 
 bool GlyphPickerDialogPopup::openGlyphPicker() {
   const float scale = uiScale();
-  const auto width = static_cast<std::uint32_t>(GlyphPicker::preferredDialogWidth(scale));
-  const auto height = static_cast<std::uint32_t>(GlyphPicker::preferredDialogHeight(scale));
+  const auto width = static_cast<std::uint32_t>(GlyphPickerSheet::preferredDialogWidth(scale));
+  const auto height = static_cast<std::uint32_t>(GlyphPickerSheet::preferredDialogHeight(scale));
   return openPopup(width, height);
 }
 
@@ -49,13 +49,10 @@ void GlyphPickerDialogPopup::onKeyboardEvent(const KeyboardEvent& event) {
 }
 
 void GlyphPickerDialogPopup::populateContent(Node* contentParent, std::uint32_t /*width*/, std::uint32_t /*height*/) {
-  auto sheet = std::make_unique<GlyphPicker>(uiScale());
-  sheet->setTitle(GlyphPickerDialog::currentOptions().title);
-  sheet->setInitialGlyph(GlyphPickerDialog::currentOptions().initialGlyph);
+  auto sheet = std::make_unique<GlyphPickerSheet>(uiScale(), GlyphPickerDialog::currentOptions().title);
+  sheet->setGlyph(GlyphPickerDialog::currentOptions().initialGlyph);
   sheet->setOnCancel([this] { DeferredCall::callLater([this] { cancel(); }); });
-  sheet->setOnApply([this](const GlyphPickerResult& result) {
-    DeferredCall::callLater([this, result] { accept(result); });
-  });
+  sheet->setOnApply([this](const std::string& glyph) { DeferredCall::callLater([this, glyph] { accept(glyph); }); });
   m_sheet = sheet.get();
   contentParent->addChild(std::move(sheet));
 
@@ -88,7 +85,7 @@ void GlyphPickerDialogPopup::onSheetClose() {
   }
 }
 
-void GlyphPickerDialogPopup::accept(const GlyphPickerResult& result) {
+void GlyphPickerDialogPopup::accept(const std::string& glyph) {
   closeAfterAccept();
-  GlyphPickerDialog::complete(result);
+  GlyphPickerDialog::complete(glyph);
 }

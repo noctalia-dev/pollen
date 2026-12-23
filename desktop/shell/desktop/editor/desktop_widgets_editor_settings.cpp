@@ -346,14 +346,12 @@ namespace {
         .paddingH = Style::spaceSm,
         .onClick = [editor, key, currentValue = value] {
           GlyphPickerDialogOptions options;
-          if (!currentValue.empty()) {
-            options.initialGlyph = currentValue;
-          }
-          (void)GlyphPickerDialog::open(std::move(options), [editor, key](std::optional<GlyphPickerResult> result) {
+          options.initialGlyph = currentValue;
+          (void)GlyphPickerDialog::open(std::move(options), [editor, key](std::optional<std::string> result) {
             if (!result.has_value()) {
               return;
             }
-            editor->applySettingChange(key, result->name);
+            editor->applySettingChange(key, *result);
           });
         },
     });

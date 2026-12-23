@@ -268,6 +268,11 @@ namespace {
           TEST_CHECK(ref->empty() || exists(*ref));
         }
         TEST_CHECK(s.path == PathKind::None || s.control == Control::Text);
+        if (s.glyph) {
+          const auto& glyph = std::get<std::string>(s.initial);
+          TEST_CHECK(s.control == Control::Text && (glyph.empty() || GlyphRegistry::contains(glyph)));
+          TEST_CHECK(!s.title().starts_with("!!"));
+        }
         TEST_CHECK((s.storage == Storage::Widget) == !s.widgetType.empty());
       }
     }
