@@ -35,6 +35,7 @@ enum class NotificationDisplayItemKind : uint8_t {
 struct NotificationDisplayItem {
   NotificationDisplayItemKind kind = NotificationDisplayItemKind::Single;
   uint32_t notificationId = 0;
+  // Set on the two group kinds only.
   std::string groupKey;
   std::string appName;
   std::size_t totalCount = 1;
@@ -42,7 +43,7 @@ struct NotificationDisplayItem {
 
 class NotificationsTab : public Tab {
 public:
-  NotificationsTab(NotificationManager* notifications, CompositorPlatform* platform, ConfigService* config);
+  NotificationsTab(NotificationManager& notifications, CompositorPlatform& platform, ConfigService& config);
   ~NotificationsTab() override;
 
   std::unique_ptr<Flex> create() override;
@@ -75,13 +76,12 @@ private:
   void beginFilterSlideOut(std::size_t nextIndex);
   void beginFilterSlideIn();
   void applyFilterSlide(float progress, bool slidingIn);
-  bool filterSlideOutActive() const;
 
-  NotificationManager* m_notifications = nullptr;
-  ConfigService* m_config = nullptr;
+  NotificationManager& m_notifications;
+  ConfigService& m_config;
   Signal<>::ScopedConnection m_appIconColorizeConn;
   std::optional<ColorSpec> m_lastIconTint;
-  CompositorPlatform* m_platform = nullptr;
+  CompositorPlatform& m_platform;
   bool m_lastGroupByApp = true;
   IconResolver m_iconResolver;
   std::unique_ptr<NotificationHistoryAdapter> m_adapter;

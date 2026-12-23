@@ -64,7 +64,7 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
   m_tabs[tabIndex(TabId::Calendar)] =
       std::make_unique<CalendarTab>(services.config, services.calendar, services.platform);
   m_tabs[tabIndex(TabId::Notifications)] =
-      std::make_unique<NotificationsTab>(services.notifications, services.platform, services.config);
+      std::make_unique<NotificationsTab>(*services.notifications, *services.platform, *services.config);
   m_tabs[tabIndex(TabId::Network)] =
       std::make_unique<NetworkTab>(services.network, services.networkSecrets, services.externalIp, services.modem);
   m_tabs[tabIndex(TabId::Bluetooth)] = std::make_unique<BluetoothTab>(services.bluetooth, services.bluetoothAgent);
