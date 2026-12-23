@@ -17,8 +17,7 @@
 #include "dbus/network/network_manager_service.h"
 #include "dbus/network/network_secret_agent.h"
 #include "dbus/network/wpa_supplicant_service.h"
-#include "dbus/notification/notification_dbus_host.h"
-#include "dbus/notification/notification_service.h"
+#include "dbus/notification/notification_daemon.h"
 #include "dbus/power/power_profiles_service.h"
 #include "dbus/secret/secret_collection_probe.h"
 #include "dbus/session_bus.h"
@@ -131,81 +130,6 @@ void Application::holdTemplatesForWallpaperChange() {
     m_templateHoldTimer.stop();
     m_templateApplyService.setHeld(false);
   });
-}
-
-void Application::syncNotificationDaemon() {
-  if (m_bus == nullptr) {
-    m_notificationPollSource.setDbusService(nullptr);
-    m_notificationDbus.reset();
-    m_notificationDaemonEnabled.reset();
-    m_notificationDaemonInitFailed = false;
-    return;
-  }
-
-  const bool enabled = m_configService.config().notification.enableDaemon;
-  const bool enabledChanged = !m_notificationDaemonEnabled.has_value() || *m_notificationDaemonEnabled != enabled;
-  m_notificationDaemonEnabled = enabled;
-
-  if (!enabled) {
-    if (m_notificationDbus != nullptr) {
-      kLog.info("notification daemon disabled by config");
-    }
-    m_notificationPollSource.setDbusService(nullptr);
-    m_notificationDbus.reset();
-    m_notificationDaemonInitFailed = false;
-    return;
-  }
-
-  if (m_notificationDbus != nullptr) {
-    if (m_notificationDbus->isHealthy()) {
-      m_notificationDaemonInitFailed = false;
-      return;
-    }
-    kLog.info("notification daemon connection lost; re-registering");
-    m_notificationPollSource.setDbusService(nullptr);
-    m_notificationDbus.reset();
-  }
-
-  if (m_notificationDaemonInitFailed && !enabledChanged) {
-    return;
-  }
-
-  try {
-    m_notificationDbus = std::make_unique<NotificationService>(*m_bus, m_notificationManager);
-    m_notificationPollSource.setDbusService(m_notificationDbus.get());
-    m_notificationDaemonInitFailed = false;
-    kLog.info("listening on org.freedesktop.Notifications");
-  } catch (const std::exception& ownerError) {
-    kLog.warn("notifications disabled: {}", ownerError.what());
-    m_notificationDbus.reset();
-    m_notificationPollSource.setDbusService(nullptr);
-    m_notificationDaemonInitFailed = true;
-    m_notificationManager.addInternal(
-        "Pollen Desktop", i18n::tr("notifications.internal.dbus-disabled"), ownerError.what(), Urgency::Low
-    );
-  }
-}
-
-void Application::installNotificationBusNameWatch() {
-  if (m_notificationBusNameWatchInstalled || m_bus == nullptr) {
-    return;
-  }
-
-  m_notificationBusNameWatchProxy = sdbus::createProxy(
-      m_bus->connection(), sdbus::ServiceName{"org.freedesktop.DBus"}, sdbus::ObjectPath{"/org/freedesktop/DBus"}
-  );
-  m_notificationBusNameWatchProxy->uponSignal("NameOwnerChanged")
-      .onInterface("org.freedesktop.DBus")
-      .call([this](const std::string& name, const std::string& /*oldOwner*/, const std::string& /*newOwner*/) {
-        if (name != notification_dbus::kFreedesktopNotificationsBusName) {
-          return;
-        }
-        DeferredCall::callLater([this] {
-          m_notificationDaemonInitFailed = false;
-          syncNotificationDaemon();
-        });
-      });
-  m_notificationBusNameWatchInstalled = true;
 }
 
 void Application::installSecretServiceNameWatch() {
@@ -1519,9 +1443,9 @@ void Application::initSessionBusServices() {
       );
     }
 
-    installNotificationBusNameWatch();
-    syncNotificationDaemon();
-    m_configService.addReloadCallback([this] { syncNotificationDaemon(); });
+    m_notificationDaemon =
+        std::make_unique<NotificationDaemon>(*m_bus, m_configService, m_notificationManager, m_notificationPollSource);
+    m_configService.addReloadCallback([this] { m_notificationDaemon->sync(); });
     installSecretServiceNameWatch();
     installSecretServiceCollectionWatch();
   }

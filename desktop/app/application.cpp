@@ -13,7 +13,7 @@
 #include "dbus/modem/modem_manager_service.h"
 #include "dbus/network/inetwork_service.h"
 #include "dbus/network/iwd_secret_agent.h"
-#include "dbus/notification/notification_service.h"
+#include "dbus/notification/notification_daemon.h"
 #include "dbus/power/power_profiles_service.h"
 #include "dbus/session_bus.h"
 #include "dbus/session_bus_poll_source.h"

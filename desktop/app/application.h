@@ -114,7 +114,7 @@ class MainLoop;
 class ModemManagerService;
 class MprisService;
 class NetworkSecretAgent;
-class NotificationDBusHost;
+class NotificationDaemon;
 class PipeWirePollSource;
 class PipeWireService;
 class WirePlumberMixer;
@@ -186,8 +186,6 @@ private:
   // When [plugins].auto_update is on, pull git sources per the configured mode. Run once at
   // startup and on a 6h repeating timer so long-lived sessions pick up new plugin versions.
   void runPluginAutoUpdate();
-  void syncNotificationDaemon();
-  void installNotificationBusNameWatch();
   // gnome-keyring / kwalletd usually claim org.freedesktop.secrets a moment after Pollen Desktop starts,
   // so the first credential lookups report "no provider". Watch the bus name and re-drive the
   // consumers that gave up once an owner appears.
@@ -287,8 +285,6 @@ private:
   std::unique_ptr<BluetoothAgent> m_bluetoothAgent;
   std::unique_ptr<ModemManagerService> m_modemManagerService;
   Timer m_bluetoothResumeTimer;
-  std::optional<bool> m_notificationDaemonEnabled;
-  bool m_notificationDaemonInitFailed = false;
   bool m_notificationShellRefreshScheduled = false;
   BatteryHookState m_batteryHookState;
   BatteryWarningMonitor m_batteryWarningMonitor;
@@ -300,9 +296,7 @@ private:
   std::unique_ptr<BrightnessService> m_brightnessService;
   std::unique_ptr<KeyboardBacklightService> m_keyboardBacklightService;
   std::unique_ptr<TrayService> m_trayService;
-  std::unique_ptr<NotificationDBusHost> m_notificationDbus;
-  std::unique_ptr<sdbus::IProxy> m_notificationBusNameWatchProxy;
-  bool m_notificationBusNameWatchInstalled = false;
+  std::unique_ptr<NotificationDaemon> m_notificationDaemon;
   std::unique_ptr<sdbus::IProxy> m_secretServiceNameWatchProxy;
   bool m_secretServiceNameWatchInstalled = false;
   std::unique_ptr<sdbus::IProxy> m_secretServiceCollectionWatchProxy;
