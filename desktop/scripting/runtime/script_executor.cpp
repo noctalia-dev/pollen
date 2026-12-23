@@ -82,9 +82,18 @@ namespace scripting {
               m_binding.beginCall(e.snapshot);
               return global("update", {});
             },
-            [&](const CallEvent& e) {
+            [&](const CallEvent& e) -> std::optional<ScriptResult> {
+              if (e.session == UiSession::None) {
+                m_binding.beginCall(e.snapshot);
+                return global(e.functionName, e.args);
+              }
+              if (m_host == nullptr) {
+                return std::nullopt;
+              }
               m_binding.beginCall(e.snapshot);
-              return global(e.functionName, e.args);
+              const auto ok = m_host->callUiSession(e.session, e.functionName, e.args, kCallBudget);
+              return ok.has_value() ? std::optional(collectResult(event.generation, e.functionName, *ok))
+                                    : std::nullopt;
             },
             [&](const NotificationActionEvent& e) {
               m_binding.beginCallback();

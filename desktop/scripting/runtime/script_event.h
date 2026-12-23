@@ -53,6 +53,7 @@ namespace scripting {
     // When true, this event may be dropped to make room once the queue is full
     // (state-echo callbacks such as onHover, where a missed edge is harmless).
     bool droppable = false;
+    UiSession session = UiSession::None;
   };
 
   // A notification button click: calls the entry's onAction global by name, so it survives a hot reload. Unlike a

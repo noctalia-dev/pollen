@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace scripting {
 
   // A `ui.*` callback prop may be given a function instead of the name of a
@@ -13,11 +15,23 @@ namespace scripting {
   // produced them, and a click on a name the current tree no longer defines
   // resolves to nothing instead of a stale closure. The one exception is the
   // callback that closes an open hover or pointer session (see
-  // LuauHost::trackUiSession).
+  // UiSession).
   //
   // Both names open with a character no Luau identifier can contain, so plugin
   // code can neither collide with a generated name nor shadow the table.
   inline constexpr const char* kUiHandlerTable = "@ui_handlers";
   inline constexpr const char* kUiHandlerPrefix = "@ui:";
+
+  // What a callback does to the plugin's hover or pointer session. The call that
+  // closes a session goes to the function that was live when it opened, whatever
+  // later renders did to the node or its handler name.
+  enum class UiSession : std::uint8_t {
+    None,
+    HoverOpen,
+    HoverClose,
+    // Calls nothing: names the callback that will close the pointer session.
+    PointerOpen,
+    PointerClose,
+  };
 
 } // namespace scripting

@@ -54,7 +54,7 @@ namespace scripting {
     // supersede one another in order; empty means the callback's own name.
     [[nodiscard]] bool enqueueCallStrings(
         std::string functionName, std::string first, std::string second, ScriptSnapshot snapshot, bool coalesce = false,
-        std::string coalesceKey = {}
+        std::string coalesceKey = {}, UiSession session = UiSession::None
     );
     // Swap the live settings snapshot and, if the script defines a global
     // onConfigChanged, invoke it without tearing down the runtime.

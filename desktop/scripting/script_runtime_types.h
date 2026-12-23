@@ -4,6 +4,7 @@
 #include "scripting/plugin_layer_config.h"
 #include "scripting/script_arg.h"
 #include "scripting/ui/ui_tree.h"
+#include "scripting/ui_handler_table.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -309,6 +310,7 @@ namespace scripting {
     // Callbacks whose relative order matters (a graph's pointer position and
     // its pointer leave) share one key so the newest event always wins.
     std::string coalesceKey;
+    UiSession session = UiSession::None;
   };
 
   struct ScriptResult {

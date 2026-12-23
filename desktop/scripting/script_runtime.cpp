@@ -356,6 +356,7 @@ namespace scripting {
             .snapshot = std::move(snapshot),
             .coalesceKey = std::move(coalesceKey),
             .droppable = options.droppable,
+            .session = options.session,
         }
     );
   }
@@ -368,11 +369,11 @@ namespace scripting {
 
   bool ScriptRuntime::enqueueCallStrings(
       std::string functionName, std::string first, std::string second, ScriptSnapshot snapshot, bool coalesce,
-      std::string coalesceKey
+      std::string coalesceKey, UiSession session
   ) {
     return enqueueCallArgs(
         std::move(functionName), {std::move(first), std::move(second)}, std::move(snapshot),
-        {.coalesce = coalesce, .coalesceKey = std::move(coalesceKey)}
+        {.coalesce = coalesce, .coalesceKey = std::move(coalesceKey), .session = session}
     );
   }
 
