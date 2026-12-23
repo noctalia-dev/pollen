@@ -440,6 +440,16 @@
         "media-stop": "Stop playback",
         "media-toggle": "Play or pause",
         "panel-toggle-launcher": "Toggle launcher",
+        "recording-pause": "Pause screen recording",
+        "recording-pause-toggle": "Pause or resume screen recording",
+        "recording-resume": "Resume screen recording",
+        "recording-start": "Start screen recording",
+        "recording-stop": "Stop screen recording",
+        "recording-toggle": "Start or stop screen recording",
+        "replay-save": "Save replay clip",
+        "replay-start": "Start Instant Replay",
+        "replay-stop": "Stop Instant Replay",
+        "replay-toggle": "Start or stop Instant Replay",
         "volume-down": "Lower volume",
         "volume-mute-toggle": "Mute or unmute audio",
         "volume-up": "Raise volume"
@@ -816,6 +826,7 @@
         "scratchpad": "Scratchpad",
         "instant-replay": "Instant Replay",
         "recording-audio": "Audio encoding",
+        "recording-files": "Saved videos",
         "recording-video": "Video encoding",
         "screen-corners": "Screen corners",
         "screen-frame": "Screen frame",
@@ -3327,6 +3338,10 @@
             "description": "Choose MKV to use VP8.",
             "label": "File format"
           },
+          "copy-to-clipboard": {
+            "description": "Copy each saved recording or replay clip so you can paste the file into another app.",
+            "label": "Copy to clipboard"
+          },
           "directory": {
             "description": "Leave blank to save in Recordings inside your Videos folder.",
             "label": "Save videos to"
@@ -3334,6 +3349,10 @@
           "encoder": {
             "description": "CPU encoding uses H.264 and keeps your GPU codec preference.",
             "label": "Video encoder"
+          },
+          "filename-pattern": {
+            "description": "Try Talk %Y-%m-%d %H-%M-%S. Pollen adds the extension.",
+            "label": "Recording filename"
           },
           "frame-rate": {
             "description": "Maximum frames per second for variable frame rates.",
@@ -3358,6 +3377,10 @@
           "replay-duration": {
             "description": "Keep recent video in RAM while replay is on. Longer clips use more memory.",
             "label": "Replay length"
+          },
+          "replay-filename-pattern": {
+            "description": "Try Clip %Y-%m-%d %H-%M-%S. Leave blank for the default.",
+            "label": "Replay filename"
           },
           "quality": {
             "description": "Higher quality generally produces larger files.",
@@ -4393,6 +4416,18 @@
           "inactive-color": {
             "description": "Color used for inactive privacy indicators; fixed hex colors are also supported.",
             "label": "Inactive color"
+          }
+        },
+        "instant-replay": {
+          "hide-inactive": {
+            "description": "Show this widget only while Instant Replay is active.",
+            "label": "Hide when inactive"
+          }
+        },
+        "screen-recorder": {
+          "hide-inactive": {
+            "description": "Show this widget only while recording or paused.",
+            "label": "Hide when inactive"
           }
         },
         "spacer": {

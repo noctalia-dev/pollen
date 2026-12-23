@@ -88,8 +88,10 @@ These settings apply when you [start a recording](../screenshots.md#record-your-
 | `audio_bitrate` | int | `0` | Audio bitrate in kbps, up to 512. Zero uses the codec default. |
 | `audio_codec` | enum | `"opus"` | Audio format, either `opus` or `aac`. |
 | `container` | enum | `"mp4"` | Output file format and extension, either `mp4` or `mkv`. |
+| `copy_to_clipboard` | bool | `false` | Copy the file to the clipboard after saving a recording or replay clip. |
 | `directory` | string | `""` | Output folder. Use an absolute path or a path starting with `~/`. Empty uses the Recordings folder inside your Videos folder. |
 | `encoder` | enum | `"gpu"` | Use `gpu` for hardware encoding or `cpu` for software H.264 encoding. |
+| `filename_pattern` | string | `""` | Recording name using local time at the start, for example `Talk %Y-%m-%d %H-%M-%S`. Omit the folder and extension. Empty keeps the automatic name. |
 | `frame_rate` | int | `60` | Frames per second, from 1 to 240. This is the upper limit for variable frame rates. |
 | `frame_rate_mode` | enum | `"vfr"` | Variable (`vfr`), constant (`cfr`) or match the source (`content`). |
 | `microphone_device` | string | `""` | PipeWire input node name for recordings. Empty follows the system default. |
@@ -97,6 +99,7 @@ These settings apply when you [start a recording](../screenshots.md#record-your-
 | `record_desktop_audio` | bool | `true` | Capture the default audio output. |
 | `record_microphone` | bool | `false` | Capture the selected input. When desktop audio is on, both sources share a track. |
 | `replay_duration` | int | `30` | [Instant Replay](../screenshots.md#save-an-instant-replay) length in seconds, from 5 to 3600. Longer clips use more RAM. |
+| `replay_filename_pattern` | string | `""` | Like `filename_pattern`, using the time each replay clip is saved. |
 | `show_cursor` | bool | `true` | Include the mouse pointer. |
 | `video_codec` | enum | `"h264"` | Choose `h264`, `hevc`, `av1`, `vp8` or `vp9`. VP8 requires MKV. With MP4, Pollen uses H.264 for a saved VP8 preference. GPU Screen Recorder may also use H.264 if the GPU lacks support for the selected codec. |
 

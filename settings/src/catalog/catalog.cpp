@@ -2,6 +2,7 @@
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/dock.h"
+#include "pollen-desktop-ipc/recording.h"
 #include "util/string_utils.h"
 
 namespace pollen {
@@ -676,6 +677,15 @@ namespace pollen {
               colorPicker("widget.privacy.inactive_color", "widget", "appearance", O::Shell, "outline_variant"),
           }
       );
+      namespace rec = desktop::ipc::recording;
+      for (const auto* type : {rec::widgetType, rec::replayWidgetType}) {
+        forWidget(
+            result, type,
+            {
+                toggle(std::string("widget.") + type + "." + rec::hideInactive, "widget", "behavior", O::Shell, false),
+            }
+        );
+      }
       forWidget(
           result, "spacer",
           {

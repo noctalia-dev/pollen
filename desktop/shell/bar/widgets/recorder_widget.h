@@ -9,7 +9,8 @@ class RecorderService;
 
 class RecorderWidget final : public Widget {
 public:
-  RecorderWidget(const RecorderService& recorder, bool vertical) : m_recorder(recorder), m_vertical(vertical) {}
+  RecorderWidget(const RecorderService& recorder, bool vertical, bool hideInactive)
+      : m_recorder(recorder), m_vertical(vertical), m_hideInactive(hideInactive) {}
 
   void create() override;
 
@@ -19,6 +20,7 @@ private:
 
   const RecorderService& m_recorder;
   bool m_vertical;
+  bool m_hideInactive;
   std::chrono::steady_clock::time_point m_nextAvailabilityCheck;
   bool m_available = false;
   Glyph* m_glyph = nullptr;

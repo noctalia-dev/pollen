@@ -51,6 +51,7 @@
 #include "shell/bar/widgets/privacy_widget.h"
 #include "shell/bar/widgets/privacy_widget_definition.h"
 #include "shell/bar/widgets/recorder_widget.h"
+#include "shell/bar/widgets/recorder_widget_definition.h"
 #include "shell/bar/widgets/replay_widget.h"
 #include "shell/bar/widgets/screenshot_widget.h"
 #include "shell/bar/widgets/screenshot_widget_definition.h"
@@ -281,10 +282,16 @@ std::unique_ptr<Widget> WidgetFactory::create(
             );
           }},
       {pollen::desktop::ipc::recording::widgetType, [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
-            return createWidget<RecorderWidget>(context.contentScale, f.m_recorder, context.verticalBar);
+            return createWidget<RecorderWidget>(
+                context.contentScale, f.m_recorder, context.verticalBar,
+                recorderWidgetDefinition().resolve(context.config, context.settingContext).hideInactive
+            );
           }},
       {pollen::desktop::ipc::recording::replayWidgetType, [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
-            return createWidget<ReplayWidget>(context.contentScale, f.m_recorder, context.verticalBar);
+            return createWidget<ReplayWidget>(
+                context.contentScale, f.m_recorder, context.verticalBar,
+                replayWidgetDefinition().resolve(context.config, context.settingContext).hideInactive
+            );
           }},
       {"screenshot", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
             if (f.m_screenshots == nullptr || f.m_renderContext == nullptr

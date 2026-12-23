@@ -21,6 +21,7 @@
 #include "launcher/session_provider.h"
 #include "launcher/wallpaper_provider.h"
 #include "launcher/window_provider.h"
+#include "net/url_open.h"
 #include "notification/notifications.h"
 #include "pipewire/pipewire_ipc.h"
 #include "pipewire/pipewire_service.h"
@@ -610,29 +611,39 @@ void Application::initIpc() {
         }
     );
   }
-  m_recorderService.setFeedback([](RecorderService::Mode mode, const RecorderService::Outcome& outcome) {
-    const bool replay = mode == RecorderService::Mode::Replay;
-    if (!outcome) {
-      notify::error(
-          "Pollen Desktop",
-          i18n::tr(replay ? "notifications.internal.replay-failed" : "notifications.internal.recording-failed"),
-          outcome.error()
-      );
-    } else if (auto* manager = notify::instance()) {
-      namespace rec = pollen::desktop::ipc::recording;
-      const std::filesystem::path path = *outcome;
-      NotificationRequest request{
-          .appName = "Pollen Desktop",
-          .summary =
-              i18n::tr(replay ? "notifications.internal.replay-saved" : "notifications.internal.recording-saved"),
-          .body = path.filename().string(),
-          .origin = NotificationOrigin::Internal,
-          .icon = std::format("pollen-glyph:{}", replay ? rec::replayIcon : rec::widgetIcon),
-      };
-      notify::addFileActions(request, path, "player-play");
-      manager->addOrReplace(std::move(request));
-    }
-  });
+  m_recorderService.setFeedback(
+      [this](RecorderService::Mode mode, const RecorderService::Outcome& outcome, bool copyToClipboard) {
+        const bool replay = mode == RecorderService::Mode::Replay;
+        if (!outcome) {
+          notify::error(
+              "Pollen Desktop",
+              i18n::tr(replay ? "notifications.internal.replay-failed" : "notifications.internal.recording-failed"),
+              outcome.error()
+          );
+          return;
+        }
+        if (copyToClipboard) {
+          const auto uri = net::fileUri(*outcome);
+          if (!uri || !m_clipboardService.copyText(*uri + "\r\n", "text/uri-list")) {
+            kLog.warn("Saved video could not be copied to the clipboard");
+          }
+        }
+        if (auto* manager = notify::instance()) {
+          namespace rec = pollen::desktop::ipc::recording;
+          const std::filesystem::path path = *outcome;
+          NotificationRequest request{
+              .appName = "Pollen Desktop",
+              .summary =
+                  i18n::tr(replay ? "notifications.internal.replay-saved" : "notifications.internal.recording-saved"),
+              .body = path.filename().string(),
+              .origin = NotificationOrigin::Internal,
+              .icon = std::format("pollen-glyph:{}", replay ? rec::replayIcon : rec::widgetIcon),
+          };
+          notify::addFileActions(request, path, "player-play");
+          manager->addOrReplace(std::move(request));
+        }
+      }
+  );
   m_recorderService.registerIpc(m_ipcService);
   m_screenshotService.bindNativeScreenshots();
   screenshot::ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);

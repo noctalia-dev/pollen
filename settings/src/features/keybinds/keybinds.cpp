@@ -2,6 +2,7 @@
 
 #include "core/input/key_chord.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/commands.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -14,6 +15,15 @@
 
 namespace pollen {
   namespace {
+    namespace cmd = desktop::ipc::cmd;
+
+    ActionInfo captureAction(std::string_view verb) {
+      return {
+          std::string(kDesktopCommand) + std::string(verb), "",
+          verb.starts_with("replay-") ? "Instant replay clip" : "Screen recorder", "Screencasting"
+      };
+    }
+
     const std::vector<ActionInfo> kActions{
         {"cheatsheet-close", "", "Hide the keybind cheatsheet", "System"},
         {"cheatsheet-open", "", "Show the keybind cheatsheet", "System"},
@@ -99,6 +109,16 @@ namespace pollen {
          "Show the previous scratchpad window, or hide the scratchpad", "Scratchpad"},
         {"scratchpad-window-show-next", "[<scratchpad>]", "Show only the next scratchpad window", "Scratchpad"},
         {"scratchpad-window-show-previous", "[<scratchpad>]", "Show only the previous scratchpad window", "Scratchpad"},
+        captureAction(cmd::recordingToggle),
+        captureAction(cmd::recordingPauseToggle),
+        captureAction(cmd::recordingStart),
+        captureAction(cmd::recordingStop),
+        captureAction(cmd::recordingPause),
+        captureAction(cmd::recordingResume),
+        captureAction(cmd::replayToggle),
+        captureAction(cmd::replaySave),
+        captureAction(cmd::replayStart),
+        captureAction(cmd::replayStop),
         {"screencast-clear", "", "Pause the screencast and stop following", "Screencasting"},
         {"screencast-follow-output", "", "Follow the focused output", "Screencasting"},
         {"screencast-follow-stop", "", "Stop following and keep the current target", "Screencasting"},
@@ -348,7 +368,9 @@ namespace pollen {
     return {};
   }
 
-  std::string ActionInfo::title() const { return i18n::tr("settings.keybinds.actions." + name); }
+  std::string ActionInfo::title() const {
+    return name.starts_with(kDesktopCommand) ? actionLabel(name) : i18n::tr("settings.keybinds.actions." + name);
+  }
 
   const std::vector<ActionInfo>& actions() { return kActions; }
 
@@ -391,6 +413,10 @@ namespace pollen {
   }
 
   std::string actionName(std::string_view action) {
+    // Keep a selected desktop action distinct from a generic spawn command when editing it.
+    if (action.starts_with(kDesktopCommand) && findAction(action)) {
+      return std::string(action);
+    }
     return std::string(action.substr(0, action.find_first_of(" \t\n\r")));
   }
 
@@ -431,9 +457,8 @@ namespace pollen {
     if (action == "spawn kitty") {
       return i18n::tr("settings.keybinds.terminal");
     }
-    constexpr std::string_view desktop = "spawn pollen-msg ";
-    if (action.starts_with(desktop)) {
-      const auto command = action.substr(desktop.size());
+    if (action.starts_with(kDesktopCommand)) {
+      const auto command = action.substr(kDesktopCommand.size());
       const auto label = i18n::Service::instance().lookup(
           "settings.keybinds.desktop-actions." + StringUtils::replaceAll(command, " ", "-")
       );

@@ -37,6 +37,13 @@ void RecorderWidget::create() {
 
 void RecorderWidget::doLayout(Renderer& renderer, float, float) {
   const auto status = m_recorder.status();
+  const bool visible =
+      !m_hideInactive || (status.state != State::Idle && status.mode == RecorderService::Mode::Recording);
+  root()->setVisible(visible);
+  root()->setParticipatesInLayout(visible);
+  if (!visible) {
+    return;
+  }
   // Avoid searching PATH on every frame of a bar animation.
   const auto now = std::chrono::steady_clock::now();
   if (status.state == State::Idle && now >= m_nextAvailabilityCheck) {

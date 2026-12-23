@@ -370,11 +370,17 @@ namespace {
         model.keybinds.save({.trigger = "Mod+Shift+O", .action = "window-close", .release = open.command(true)})
     );
     TEST_CHECK(model.keybinds.save({.trigger = "Mod+Q", .action = confirm.command(false)}));
+    const auto* saveReplay = findAction("spawn pollen-msg replay-save");
+    TEST_CHECK(saveReplay);
+    TEST_CHECK(model.keybinds.save({.trigger = "Mod+F8", .action = saveReplay->name, .repeat = false}));
     const auto edit = peer.save(store, model);
     const auto& changes = edit.at("set");
     TEST_CHECK(changes.at(R"(keybinds."Mod+O")") == "overview-toggle spread");
     TEST_CHECK(changes.at(R"(keybinds."Mod+Shift+O")").at("release") == "overview-open spread");
     TEST_CHECK(changes.at(R"(keybinds."Mod+Q")") == "session-quit skip-confirmation");
+    const auto& replay = changes.at(R"(keybinds."Mod+F8")");
+    TEST_CHECK(replay.at("action") == "spawn pollen-msg replay-save" && replay.at("repeat") == false);
+    saved["keybinds"]["Mod+F8"] = replay;
     saved["keybinds"]["Mod+O"] = changes.at(R"(keybinds."Mod+O")");
     saved["keybinds"]["Mod+Shift+O"] = changes.at(R"(keybinds."Mod+Shift+O")");
     saved["keybinds"]["Mod+Q"] = changes.at(R"(keybinds."Mod+Q")");
@@ -386,6 +392,7 @@ namespace {
       return static_cast<std::size_t>(it - items.begin());
     };
     const auto& keybind = items.at(index("Mod+O"));
+    TEST_CHECK(keybindActionLabel(items.at(index("Mod+F8"))) == "Save replay clip");
     TEST_CHECK(keybindActionLabel(keybind) == "Toggle spread overview" && keybindMatches(keybind, "spread"));
     TEST_CHECK(spread.checked(keybind.action) == true);
     TEST_CHECK(confirm.checked(items.at(index("Mod+Q")).action) == false);

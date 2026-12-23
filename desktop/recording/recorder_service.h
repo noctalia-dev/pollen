@@ -30,7 +30,7 @@ public:
 
   using Result = std::expected<void, std::string>;
   using Outcome = std::expected<std::string, std::string>;
-  using Feedback = std::function<void(Mode, const Outcome&)>;
+  using Feedback = std::function<void(Mode, const Outcome&, bool copyToClipboard)>;
 
   explicit RecorderService(const pollen::desktop::RecordingConfig& config) : m_config(config) {}
   RecorderService(pollen::desktop::RecordingConfig&&) = delete;
@@ -61,6 +61,7 @@ private:
   Clock::duration m_elapsed{};
   std::optional<bool> m_pauseRequest;
   Feedback m_feedback;
+  bool m_copyToClipboard = false;
   std::function<void()> m_onChange;
   // Destroyed first so shutdown can finalize the file before releasing the state.
   std::jthread m_worker;

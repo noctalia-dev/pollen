@@ -12,8 +12,12 @@ namespace pollen::desktop::ipc::recording {
   inline constexpr auto replayWidgetType = "instant_replay";
   inline constexpr auto replayIcon = "history";
   inline constexpr auto replayStopIcon = "player-stop-filled";
+  inline constexpr auto hideInactive = "hide_inactive";
   inline constexpr auto section = "recording";
   inline constexpr auto directory = "directory";
+  inline constexpr auto filenamePattern = "filename_pattern";
+  inline constexpr auto replayFilenamePattern = "replay_filename_pattern";
+  inline constexpr auto copyToClipboard = "copy_to_clipboard";
   inline constexpr auto container = "container";
   inline constexpr auto frameRate = "frame_rate";
   inline constexpr auto frameRateMode = "frame_rate_mode";

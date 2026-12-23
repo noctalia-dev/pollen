@@ -8,6 +8,8 @@
 #include <vector>
 
 namespace pollen {
+  inline constexpr std::string_view kDesktopCommand = "spawn pollen-msg ";
+
   struct ActionToggle {
     std::string_view name, flag, labelKey, hintKey;
     bool defaultChecked = false;

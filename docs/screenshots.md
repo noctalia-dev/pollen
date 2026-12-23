@@ -74,7 +74,11 @@ If a selected microphone shows **Unavailable**, reconnect it, choose another inp
 
 Expand **Screen Recording** for [video and audio encoding settings](reference/activity.md#shell-recording). CPU encoding uses H.264. Switching back to GPU restores your selected video codec. Choose **Constant** for video editors that require a fixed frame rate.
 
-For [keyboard shortcuts](reference/shortcuts.md#keybinds), bind `spawn pollen-msg recording-toggle` to start and stop and `spawn pollen-msg recording-pause-toggle` to pause and resume.
+Under **Saved videos**, turn on **Copy to clipboard** to paste each saved recording or replay clip as a file. **Recording filename** and **Replay filename** accept separate patterns such as `Talk %Y-%m-%d %H-%M-%S`. Leave out the folder and extension. Pollen adds a number if the name is taken. Leave either pattern blank to use the default.
+
+In **Settings → Input & Shortcuts → Keyboard shortcuts**, choose an action under **Screencasting**, such as **Start or stop screen recording** or **Pause or resume screen recording**. For [handwritten shortcuts](reference/shortcuts.md#keybinds), use `spawn pollen-msg recording-toggle` and `spawn pollen-msg recording-pause-toggle`.
+
+To keep the bar clear when idle, turn on **Hide when inactive** in either widget’s settings. Start recording or replay from Control Center or a shortcut to bring that widget back.
 
 Run `pollen-msg recording-status` to check the current state, elapsed recording time, last saved path and any error. The state stays `starting` while the picker is open.
 
@@ -89,4 +93,4 @@ Instant Replay keeps the most recent part of your screen capture so you can save
 
 In **Settings → Desktop → Screen Recording**, set **Replay length** to between 5 seconds and 1 hour. The default is 30 seconds in RAM. Longer clips use more memory. Clips use your recording folder, file format, sound and video settings. A clip can be shorter while the buffer fills or slightly longer to start on a video keyframe.
 
-For keyboard shortcuts, bind `spawn pollen-msg replay-toggle` and `spawn pollen-msg replay-save`. You can also use `pollen-msg replay-start` and `pollen-msg replay-stop` separately. These commands work without a tile or widget. While buffering, `pollen-msg recording-status` reports `replaying` and the timer stops counting at the selected length.
+Choose **Start or stop Instant Replay** and **Save replay clip** under **Screencasting** in the shortcut editor. The equivalent commands are `pollen-msg replay-toggle` and `pollen-msg replay-save`. You can also use `pollen-msg replay-start` and `pollen-msg replay-stop` separately. These commands work without a tile or widget. While buffering, `pollen-msg recording-status` reports `replaying` and the timer stops counting at the selected length.

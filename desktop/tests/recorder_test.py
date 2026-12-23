@@ -172,6 +172,50 @@ class Recorder(unittest.TestCase):
         self.assertEqual(self.events(), ['SIGUSR1', 'SIGUSR1', 'SIGINT', 'save', 'save', 'stop'])
         self.assertEqual(self.feedback, ['saved'] * 4)
 
+    def test_custom_filenames_and_copy(self):
+        self.install('ipc')
+        self.configure("""
+            filename_pattern = "Lecture %% %Y"
+            replay_filename_pattern = "My clip #1"
+            copy_to_clipboard = true
+            container = "mkv"
+        """)
+        self.folder.mkdir(parents=True)
+        name = time.strftime('Lecture %% %Y')
+        existing = self.folder / (name + '.mkv')
+        existing.write_text('keep')
+        (self.folder / (name + '-1.mkv')).symlink_to(existing)
+        self.cli('start')
+        self.state('recording')
+        self.cli('stop')
+        recording = Path(self.state('idle')['last_file'])
+        self.assertEqual(recording, self.folder / (name + '-2.mkv'))
+        self.assertEqual(recording.read_text(), 'headertrailer')
+        self.assertEqual(recording.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(existing.read_text(), 'keep')
+
+        self.cli('replay-start')
+        self.state('replaying')
+        for suffix in ('', '-1'):
+            expected = self.folder / ('My clip #1' + suffix + '.mkv')
+            self.cli('replay-save')
+            self.wait(lambda: self.status()['last_file'] == str(expected))
+            self.assertEqual(expected.read_text(), 'clip')
+        self.cli('replay-stop')
+        self.state('idle')
+        self.shutdown()
+        self.assertEqual(self.feedback, ['saved-copy'] * 3)
+
+    def test_invalid_filenames(self):
+        self.install('ipc')
+        self.configure('filename_pattern = "../elsewhere"\nreplay_filename_pattern = "clip%D"')
+        for command in ('start', 'replay-start'):
+            self.cli(command)
+            self.assertIn('filename', self.state('idle')['error'])
+        self.assertFalse((self.root / 'args').exists())
+        self.assertFalse(list(self.folder.iterdir()))
+        self.assertFalse((self.folder.parent / 'elsewhere.mp4').exists())
+
     def test_replay_picker(self):
         self.install('picker')
         self.cli('replay-toggle')

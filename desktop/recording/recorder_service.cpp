@@ -188,9 +188,8 @@ void RecorderService::updateStatusLocked(State state) {
 void RecorderService::report(Outcome outcome) {
   std::scoped_lock lock(m_mutex);
   if (m_feedback) {
-    DeferredCall::callLater([callback = m_feedback, mode = m_status.mode, outcome = std::move(outcome)] {
-      callback(mode, outcome);
-    });
+    DeferredCall::callLater([callback = m_feedback, mode = m_status.mode, outcome = std::move(outcome),
+                             copy = m_copyToClipboard] { callback(mode, outcome, copy); });
   }
 }
 
@@ -210,6 +209,7 @@ RecorderService::Result RecorderService::start(Mode mode) {
     return std::unexpected("Choose a valid microphone for screen recording");
   }
   m_status.mode = mode;
+  m_copyToClipboard = m_config.copyToClipboard;
   if (mode == Mode::Replay) {
     m_status.replayDuration = std::chrono::seconds(m_config.replayDuration);
   }
@@ -320,7 +320,7 @@ RecorderService::record(const std::stop_token& shutdown, const RecordingConfig& 
   const auto container = enumToKey(rec::containers, config.container);
   const bool replay = mode == Mode::Replay;
   recording::Output output;
-  if (auto result = output.prepare(config.directory, container, mode); !result) {
+  if (auto result = output.prepare(config, container, mode); !result) {
     return std::unexpected(result.error());
   }
   auto args = recordingArguments(config, container, output.path(), replay);

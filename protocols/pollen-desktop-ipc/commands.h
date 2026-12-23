@@ -3,6 +3,16 @@
 #include <string_view>
 
 namespace pollen::desktop::ipc::cmd {
+  inline constexpr std::string_view recordingPause = "recording-pause";
+  inline constexpr std::string_view recordingPauseToggle = "recording-pause-toggle";
+  inline constexpr std::string_view recordingResume = "recording-resume";
+  inline constexpr std::string_view recordingStart = "recording-start";
+  inline constexpr std::string_view recordingStop = "recording-stop";
+  inline constexpr std::string_view recordingToggle = "recording-toggle";
+  inline constexpr std::string_view replaySave = "replay-save";
+  inline constexpr std::string_view replayStart = "replay-start";
+  inline constexpr std::string_view replayStop = "replay-stop";
+  inline constexpr std::string_view replayToggle = "replay-toggle";
   inline constexpr std::string_view recordingInputs = "recording-inputs";
   inline constexpr std::string_view bluetoothDiscoverable = "bluetooth-discoverable";
   inline constexpr std::string_view calendarAccounts = "calendar-accounts";

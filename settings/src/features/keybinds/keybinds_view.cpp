@@ -473,7 +473,7 @@ namespace pollen {
       const auto* action = findAction(actionName(command));
       const auto* key = release ? "keybind-release" : "keybind-press";
       auto* line = optionRow(group, i18n::tr(release ? "settings.keybinds.release" : "settings.keybinds.press"));
-      const bool arguments = action && action->arguments.starts_with('<') && !command.starts_with("spawn pollen-msg ");
+      const bool arguments = action && action->arguments.starts_with('<') && !command.starts_with(kDesktopCommand);
       const auto target = scratchpadTarget(command);
       const auto option = action ? action->toggle() : std::nullopt;
       const auto title = command.empty()  ? i18n::tr(release ? "settings.keybinds.none" : "settings.keybinds.choose")
@@ -546,6 +546,9 @@ namespace pollen {
     auto& command = release ? m_draft.release : m_draft.action;
     if (action && actionName(command) != action->name) {
       command = action->name;
+      if (!release && !m_index && command.starts_with(kDesktopCommand)) {
+        m_draft.repeat = false;
+      }
       if (scratchpadTarget(command)) {
         const auto targets = m_host.model.scratchpadTargets();
         if (targets.size() == 1) {

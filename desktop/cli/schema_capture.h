@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cli/schema.h"
+#include "pollen-desktop-ipc/commands.h"
 
 #include <array>
 #include <string_view>
@@ -92,33 +93,38 @@ namespace pollen::desktop::cli {
         "color-pick", "Pick a color from the screen and copy its hex value", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command recordingPause{
-        "recording-pause", "Pause the current screen recording", {}, {}, {}, {}, {}, false
+        ipc::cmd::recordingPause, "Pause the current screen recording", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command recordingPauseToggle{
-        "recording-pause-toggle", "Pause or resume the current screen recording", {}, {}, {}, {}, {}, false
+        ipc::cmd::recordingPauseToggle, "Pause or resume the current screen recording", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command recordingResume{
-        "recording-resume", "Resume a paused screen recording", {}, {}, {}, {}, {}, false
+        ipc::cmd::recordingResume, "Resume a paused screen recording", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command recordingStart{
-        "recording-start", "Choose what to record with the desktop portal", {}, {}, {}, {}, {}, false
+        ipc::cmd::recordingStart, "Choose what to record with the desktop portal", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command recordingStatus{
         "recording-status", "Show the recording state, elapsed time and last saved file", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command recordingStop{
-        "recording-stop", "Save the screen recording or cancel source selection", {}, {}, {}, {}, {}, false
+        ipc::cmd::recordingStop, "Save the screen recording or cancel source selection", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command recordingToggle{
-        "recording-toggle", "Start or stop a screen recording", {}, {}, {}, {}, {}, false
+        ipc::cmd::recordingToggle, "Start or stop a screen recording", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command replaySave{"replay-save", "Save a clip and keep buffering", {}, {}, {}, {}, {}, false};
-    inline constexpr Command replayStart{"replay-start", "Choose a source and start Instant Replay", {}, {}, {}, {}, {},
-                                         false};
+    inline constexpr Command replaySave{
+        ipc::cmd::replaySave, "Save a clip and keep buffering", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command replayStart{
+        ipc::cmd::replayStart, "Choose a source and start Instant Replay", {}, {}, {}, {}, {}, false
+    };
     inline constexpr Command replayStop{
-        "replay-stop", "Stop Instant Replay without saving another clip", {}, {}, {}, {}, {}, false
+        ipc::cmd::replayStop, "Stop Instant Replay without saving another clip", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command replayToggle{"replay-toggle", "Start or stop Instant Replay", {}, {}, {}, {}, {}, false};
+    inline constexpr Command replayToggle{
+        ipc::cmd::replayToggle, "Start or stop Instant Replay", {}, {}, {}, {}, {}, false
+    };
     inline constexpr Command screenshotAnnotate{
         "screenshot-annotate",
         "Freeze the screen and annotate it, then copy or save",

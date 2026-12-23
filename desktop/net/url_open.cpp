@@ -63,22 +63,6 @@ namespace {
     g_object_unref(context);
   }
 
-  std::optional<std::string> fileUri(const std::filesystem::path& path) {
-    if (path.empty() || !path.is_absolute()) {
-      return std::nullopt;
-    }
-    GError* error = nullptr;
-    char* uri = g_filename_to_uri(path.c_str(), nullptr, &error);
-    if (uri == nullptr) {
-      kLog.warn("cannot build a file URI: {}", error != nullptr ? error->message : "unknown error");
-      g_clear_error(&error);
-      return std::nullopt;
-    }
-    std::string out(uri);
-    g_free(uri);
-    return out;
-  }
-
   // Blocking; callers run it on a detached thread.
   bool showItemInFileManager(const std::string& uri, const std::string& activationToken) {
     GError* error = nullptr;
@@ -111,12 +95,28 @@ namespace {
 
 namespace net {
 
+  std::optional<std::string> fileUri(const std::filesystem::path& path) {
+    if (path.empty() || !path.is_absolute()) {
+      return std::nullopt;
+    }
+    GError* error = nullptr;
+    char* uri = g_filename_to_uri(path.c_str(), nullptr, &error);
+    if (uri == nullptr) {
+      kLog.warn("cannot build a file URI: {}", error != nullptr ? error->message : "unknown error");
+      g_clear_error(&error);
+      return std::nullopt;
+    }
+    std::string out(uri);
+    g_free(uri);
+    return out;
+  }
+
   bool openInBrowser(const std::string& url, const std::string& activationToken, std::function<void()> onFailure) {
     if (url.empty()) {
       return false;
     }
 
-    std::thread([url, activationToken, onFailure = std::move(onFailure)]() mutable {
+    std::thread([url, activationToken, onFailure = std::move(onFailure)] mutable {
       launchDefaultForUri(url, activationToken, std::move(onFailure));
     }).detach();
     return true;

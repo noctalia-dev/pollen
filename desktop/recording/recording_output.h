@@ -17,7 +17,7 @@ namespace recording {
     Output& operator=(const Output&) = delete;
     ~Output();
     RecorderService::Result
-    prepare(std::filesystem::path directory, std::string_view container, RecorderService::Mode mode);
+    prepare(const pollen::desktop::RecordingConfig& config, std::string_view container, RecorderService::Mode mode);
     const std::string& path() const { return m_path; }
     bool started() const;
     bool saved() const;
@@ -26,6 +26,7 @@ namespace recording {
   private:
     std::string m_path;
     std::string m_extension;
+    std::string m_replayPattern;
     std::optional<std::filesystem::file_time_type> m_reservedAt;
     bool m_replay = false;
   };

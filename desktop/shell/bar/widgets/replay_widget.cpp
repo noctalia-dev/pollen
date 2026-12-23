@@ -64,6 +64,12 @@ void ReplayWidget::create() {
 
 void ReplayWidget::doLayout(Renderer& renderer, float, float) {
   const auto status = m_recorder.status();
+  const bool visible = !m_hideInactive || (status.state != State::Idle && status.mode == RecorderService::Mode::Replay);
+  root()->setVisible(visible);
+  root()->setParticipatesInLayout(visible);
+  if (!visible) {
+    return;
+  }
   const auto now = std::chrono::steady_clock::now();
   if (status.state == State::Idle && now >= m_nextAvailabilityCheck) {
     m_available = RecorderService::available();

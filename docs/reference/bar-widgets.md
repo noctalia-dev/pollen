@@ -262,11 +262,19 @@ Scrolling steps through running items or, in grouped mode, workspaces, without w
 
 Add `"instant_replay"` to a bar section to [save recent clips](../screenshots.md#save-an-instant-replay). Click to start buffering, then click the save icon for each clip. The square button stops buffering. The widget reserves left-click for these two actions.
 
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `hide_inactive` | bool | `false` | Show the widget only while Instant Replay is active. |
+
 ## `[widget.screen_recorder]`
 
 Add `"screen_recorder"` to a bar section to [record your screen](../screenshots.md#record-your-screen). Left-click starts or stops recording (`recording-toggle`). Right-click pauses or resumes (`recording-pause-toggle`). The timer excludes paused time.
 
 Middle-click opens **Bars**. Select the widget there to edit its [shared widget settings](bars.md#widget-name). Choose the recording folder, microphone and codecs in [screen recording settings](activity.md#shell-recording).
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `hide_inactive` | bool | `false` | Hide the widget between recordings. Pausing keeps the widget visible. |
 
 ## `[widget.screenshot]`
 

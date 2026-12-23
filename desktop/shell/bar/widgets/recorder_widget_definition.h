@@ -3,18 +3,24 @@
 #include "pollen-desktop-ipc/recording.h"
 #include "shell/bar/widget_definition.h"
 
-#include <variant>
+struct RecorderWidgetOptions {
+  bool hideInactive = false;
+};
 
-inline const pollen::desktop::bar::WidgetDefinition<std::monostate>& recorderWidgetDefinition() {
-  static const pollen::desktop::bar::WidgetDefinition<std::monostate> definition{
-      .type = pollen::desktop::ipc::recording::widgetType,
+inline const pollen::desktop::bar::WidgetDefinition<RecorderWidgetOptions>& recorderWidgetDefinition() {
+  namespace rec = pollen::desktop::ipc::recording;
+  static const pollen::desktop::bar::WidgetDefinition<RecorderWidgetOptions> definition{
+      .type = rec::widgetType,
+      .fields = {pollen::desktop::bar::field<&RecorderWidgetOptions::hideInactive>({.key = rec::hideInactive})},
   };
   return definition;
 }
 
-inline const pollen::desktop::bar::WidgetDefinition<std::monostate>& replayWidgetDefinition() {
-  static const pollen::desktop::bar::WidgetDefinition<std::monostate> definition{
-      .type = pollen::desktop::ipc::recording::replayWidgetType,
+inline const pollen::desktop::bar::WidgetDefinition<RecorderWidgetOptions>& replayWidgetDefinition() {
+  namespace rec = pollen::desktop::ipc::recording;
+  static const pollen::desktop::bar::WidgetDefinition<RecorderWidgetOptions> definition{
+      .type = rec::replayWidgetType,
+      .fields = {pollen::desktop::bar::field<&RecorderWidgetOptions::hideInactive>({.key = rec::hideInactive})},
   };
   return definition;
 }

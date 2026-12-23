@@ -2,9 +2,11 @@
 
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace net {
+  std::optional<std::string> fileUri(const std::filesystem::path& path);
 
   // False if not queued. A later launch failure calls onFailure on the main thread instead of logging GIO details.
   bool

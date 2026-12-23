@@ -560,6 +560,13 @@ int main() {
   TEST_CHECK(matchingActions("not-an-action", "All").empty());
   TEST_CHECK(matchingActions("workspace-switch", "All").at(0)->name == "workspace-switch");
   TEST_CHECK(matchingActions("spawn", "All").at(0)->name == "spawn");
+  TEST_CHECK(matchingActions("replay", "Screencasting").size() == 4);
+  TEST_CHECK(matchingActions("screen recording", "Screencasting").size() == 6);
+  TEST_CHECK(actionName("spawn pollen-msg recording-toggle") == "spawn pollen-msg recording-toggle");
+  TEST_CHECK(actionName("spawn pollen-msg recording-toggle extra") == "spawn");
+  TEST_CHECK(actionName("spawn pollen-msg recording-status") == "spawn");
+  TEST_CHECK(actionLabel("spawn pollen-msg recording-toggle") == "Start or stop screen recording");
+  TEST_CHECK(keybindGroup({.release = "spawn pollen-msg replay-save"}) == "Screencasting");
   for (const auto& action : actions()) {
     TEST_CHECK(std::ranges::contains(allActions, &action));
     TEST_CHECK(!action.title().empty() && !action.title().starts_with("!!"));
