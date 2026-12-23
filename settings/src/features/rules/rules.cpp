@@ -109,7 +109,7 @@ namespace pollen {
 
   void RulesEditor::discard() {
     m_host.model.ruleDraft.reset();
-    m_host.listPicker().clear();
+    m_host.closeListPicker({});
     m_picker.reset();
     m_fields.clear();
     m_patterns.clear();
@@ -445,7 +445,7 @@ namespace pollen {
       }
     }
     if (replace) {
-      m_host.listPicker().clear();
+      m_host.closeListPicker({});
       m_host.model.ruleDraft->entry.resetField(replace->id);
       m_patterns.erase(replace->id);
       std::ranges::replace(m_fields, replace, field);
@@ -470,10 +470,7 @@ namespace pollen {
   }
 
   void RulesEditor::removeField(const Setting& field) {
-    auto& listPicker = m_host.listPicker();
-    if (listPicker == field.id) {
-      listPicker.clear();
-    }
+    m_host.closeListPicker(field.id);
     auto& entry = m_host.model.ruleDraft->entry;
     entry.resetField(field.id);
     if (!entry.fields.contains(field.id)) {

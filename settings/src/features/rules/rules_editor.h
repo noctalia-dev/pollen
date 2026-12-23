@@ -32,7 +32,7 @@ namespace pollen {
     std::function<void()> clearFeedback;
     std::function<void()> requestBody;
     std::function<bool()> saveUmbriel;
-    std::function<std::string&()> listPicker;
+    std::function<void(std::string_view field)> closeListPicker;
     std::function<void(Flex&, Collection&, std::size_t)> addEntryActions;
     std::function<std::unique_ptr<Node>(const Setting&)> makeControl;
     std::function<void(Flex&, const Setting&)> addListEditor;

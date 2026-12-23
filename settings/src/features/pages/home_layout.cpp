@@ -1,4 +1,6 @@
-#include "app/settings_window.h"
+#include "features/pages/home_layout.h"
+
+#include "app/config_sync.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "ui/controls/drop_zone.h"
 #include "ui/ui_parts.h"
@@ -9,19 +11,21 @@ namespace pollen {
   using namespace parts;
   using parts::text;
 
-  void SettingsWindow::addHomeLayout(Flex& block, const Setting& field) {
+  HomeLayout::HomeLayout(PageHost page, HomeLayoutHost host) : m_page(std::move(page)), m_host(std::move(host)) {}
+
+  void HomeLayout::add(Flex& block, const Setting& field) {
     const auto& partner = setting("control_center.home_right");
-    const auto& catalog = m_model.homeControls;
+    const auto& catalog = m_page.model.homeControls;
     const bool canAdd =
-        std::ranges::any_of(catalog, [this](const auto& entry) { return m_model.canAddHomeControl(entry); });
-    const bool wide = m_contentWidth >= 650;
-    const float inner = m_contentWidth - 2 * (Style::spaceMd + 3 + Style::borderWidth);
+        std::ranges::any_of(catalog, [this](const auto& entry) { return m_page.model.canAddHomeControl(entry); });
+    const bool wide = m_page.layout.width >= 650;
+    const float inner = m_page.layout.width - 2 * (Style::spaceMd + 3 + Style::borderWidth);
     const float width = wide ? (inner - Style::spaceLg) / 2 : inner;
     auto layout = wide ? ui::row({.align = FlexAlign::Start, .gap = Style::spaceLg}) : column(Style::spaceLg);
     for (bool first : {true, false}) {
       const auto& side = first ? field.id : partner.id;
-      const auto& items = std::get<StringList>(m_model.get(side));
-      const ReorderLane lane{m_widgetDrag, ReorderKind::Home, side, true};
+      const auto& items = std::get<StringList>(m_page.model.get(side));
+      const ReorderLane lane{m_host.dragController, ReorderKind::Home, side, true};
       auto section = column(0);
       if (wide) {
         section->setFlexGrow(1);
@@ -33,7 +37,7 @@ namespace pollen {
       ));
       header->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
       header->addChild(ui::spacer());
-      auto add = addButton(i18n::tr("settings.control-center.add"), [this, side] { m_widgets.openPicker(side); });
+      auto add = addButton(i18n::tr("settings.control-center.add"), [this, side] { m_host.openPicker(side); });
       add->inputArea()->setTabFocusKey(side + ".add");
       add->setEnabled(canAdd);
       header->addChild(std::move(add));
@@ -79,29 +83,31 @@ namespace pollen {
           strip->addChild(std::move(title));
           enum class Action { Up, Down, Across, Remove };
           const auto change = [this, first, &field, &partner, i, id](Action action) {
-            if (!controlEnabled(field) || !controlEnabled(partner)) {
+            if (!m_host.controlEnabled(field) || !m_host.controlEnabled(partner)) {
               return;
             }
             const auto& source = first ? field.id : partner.id;
             const auto& target = first ? partner.id : field.id;
-            const auto& current = std::get<StringList>(m_model.get(source));
+            const auto& current = std::get<StringList>(m_page.model.get(source));
             if (i >= current.size() || current[i] != id) {
               return;
             }
             bool changed;
             if (action == Action::Remove) {
-              auto left = std::get<StringList>(m_model.get(field));
-              auto right = std::get<StringList>(m_model.get(partner));
+              auto left = std::get<StringList>(m_page.model.get(field));
+              auto right = std::get<StringList>(m_page.model.get(partner));
               auto& list = first ? left : right;
               list.erase(list.begin() + static_cast<std::ptrdiff_t>(i));
-              changed = m_model.setHomeLayout(std::move(left), std::move(right));
+              changed = m_page.model.setHomeLayout(std::move(left), std::move(right));
             } else if (action == Action::Across) {
-              changed = m_model.moveHomeControl(source, i, target, std::get<StringList>(m_model.get(target)).size());
+              changed = m_page.model.moveHomeControl(
+                  source, i, target, std::get<StringList>(m_page.model.get(target)).size()
+              );
             } else {
-              changed = m_model.moveHomeControl(source, i, source, action == Action::Up ? i - 1 : i + 2);
+              changed = m_page.model.moveHomeControl(source, i, source, action == Action::Up ? i - 1 : i + 2);
             }
             if (changed) {
-              commitSetting(field);
+              m_page.config.commit(field);
             }
           };
           const auto actionButton = [&](Action action, const char* glyph, const char* tip, bool enabled = true) {
@@ -124,7 +130,7 @@ namespace pollen {
             for (const auto& child : group->children()) {
               child->setVisible(show && child.get() == selected);
             }
-            m_surface.requestLayout();
+            m_page.requestLayout();
           };
           strips->addChild(std::move(strip));
           auto more = button({}, "dots", toggle, ButtonVariant::Ghost, Style::controlHeightSm);

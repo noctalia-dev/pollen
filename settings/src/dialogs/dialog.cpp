@@ -48,7 +48,7 @@ namespace pollen {
         button(i18n::tr("common.cancel"), "", std::move(cancel), ButtonVariant::Outline, Style::controlHeight)
     );
     auto apply = button(label, "check", std::move(save), ButtonVariant::Primary, Style::controlHeight);
-    apply->setTooltip(std::string(hint));
+    apply->setTooltip(hint);
     footer.addChild(std::move(apply));
   }
 

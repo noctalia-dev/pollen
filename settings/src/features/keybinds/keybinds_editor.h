@@ -20,9 +20,6 @@ namespace pollen {
   struct KeybindsHost {
     Model& model;
     Dialogs& dialogs;
-    std::function<void(std::size_t)> removeKeybind;
-    std::function<std::unique_ptr<Node>(const std::string&, float, bool, std::function<void(const std::string&)>)>
-        scratchpadSelect;
     std::function<void(const std::string&, Notice)> feedback;
     std::function<void()> clearFeedback;
     std::function<void()> requestBody;
@@ -50,6 +47,7 @@ namespace pollen {
 
     Dialog dialog();
     Dialog actionDialog();
+    void remove(std::size_t index, std::string_view target = {});
     void save();
     void returnFromPicker(const ActionInfo* action = nullptr);
     void addEditor(ScrollView& body, float width);

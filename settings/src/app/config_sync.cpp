@@ -207,6 +207,7 @@ namespace pollen {
     if (m_host.model.editingRule(field)) {
       return;
     }
+    m_host.edited();
     const auto* target = findPage(field.page);
     if (field.usesUmbriel() && target && target->extra != PageExtra::DisplayMap) {
       sync(Backend::Umbriel, Operation::Save);

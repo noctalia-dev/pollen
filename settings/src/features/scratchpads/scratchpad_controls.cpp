@@ -1,12 +1,46 @@
-#include "features/scratchpads/scratchpad_prompt.h"
+#include "features/scratchpads/scratchpad_controls.h"
 
 #include "dialogs/dialogs.h"
 #include "ui/controls/select.h"
 #include "ui/ui_parts.h"
 
+#include <algorithm>
+
 namespace pollen {
   using namespace parts;
   using parts::text;
+
+  std::unique_ptr<Node> scratchpadSelect(
+      const Model& model, std::string_view current, float width, bool optional,
+      std::function<void(const std::string&)> onChange
+  ) {
+    auto names = model.scratchpadTargets();
+    StringList labels = names;
+    if (names.front() == "default") {
+      labels.front() = i18n::tr("settings.keybinds.default");
+    }
+    if (optional) {
+      names.insert(names.begin(), "");
+      labels.insert(labels.begin(), i18n::tr("settings.keybinds.none"));
+    }
+    const auto it = std::ranges::find(names, current);
+    auto select = ui::select(
+        {.options = std::move(labels),
+         .placeholder = i18n::tr("settings.scratchpads.choose"),
+         .controlHeight = Style::controlHeight,
+         .width = width,
+         .height = Style::controlHeight,
+         .onSelectionChanged = [names, onChange = std::move(onChange)](std::size_t i, std::string_view) {
+           onChange(names.at(i));
+         }}
+    );
+    if (it == names.end()) {
+      select->clearSelection();
+    } else {
+      select->setSelectedIndexSilently(static_cast<std::size_t>(it - names.begin()));
+    }
+    return select;
+  }
 
   void openScratchpadPrompt(Dialogs& dialogs, ScratchpadPrompt request) {
     const auto prompt = std::make_shared<const ScratchpadPrompt>(std::move(request));

@@ -42,8 +42,8 @@ namespace pollen {
     // Adds the options matching `query`, at most `limit`, and returns how many match.
     std::function<std::size_t(Flex& list, std::string_view query, std::size_t limit)> fill;
     std::function<void(std::string_view query)> submit;
-    std::function<void(Flex& line)> addFilter = {}; // Adds controls beside the search field.
-    std::optional<std::size_t> batch = {};          // Shows this many at first, then more on request.
+    std::function<void(Flex& line)> addFilter; // Adds controls beside the search field.
+    std::optional<std::size_t> batch;          // Shows this many at first, then more on request.
     float gap = 0;
   };
 
@@ -51,12 +51,12 @@ namespace pollen {
     std::string glyph, title;
     float width = 620, height = 540; // Upper bounds; content that needs less shrinks the dialog.
     std::variant<FixedContent, FormContent, DraftContent, OptionContent> content;
-    std::function<void()> back = {};            // Returns to the editor this dialog belongs to.
-    std::function<void()> submit = {};          // Runs on Ctrl+Enter.
-    std::function<void()> cancel = {};          // Runs on Escape. Leaves the dialog without any other way to close it.
-    std::function<void(Flex&)> addActions = {}; // Adds buttons to the header.
-    std::function<void()> beforeRebuild = {};   // Lets go of controls, or rescues them, before they are destroyed.
-    std::function<void()> onClose = {};
+    std::function<void()> back;            // Returns to the editor this dialog belongs to.
+    std::function<void()> submit;          // Runs on Ctrl+Enter.
+    std::function<void()> cancel;          // Runs on Escape. Leaves the dialog without any other way to close it.
+    std::function<void(Flex&)> addActions; // Adds buttons to the header.
+    std::function<void()> beforeRebuild;   // Lets go of controls, or rescues them, before they are destroyed.
+    std::function<void()> onClose;
 
     bool editsDraft() const;
     bool editor() const; // Editors use the page surface and a wider inset.

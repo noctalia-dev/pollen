@@ -1,13 +1,21 @@
-#include "app/settings_window.h"
+#include "ui/setting_controls.h"
+
+#include "app/config_sync.h"
+#include "app/toast.h"
 #include "catalog/value_codec.h"
+#include "core/files/file_chooser.h"
+#include "dialogs/dialogs.h"
 #include "features/apps/app_dialogs.h"
 #include "features/apps/startup_view.h"
+#include "features/scratchpads/scratchpad_controls.h"
 #include "i18n/i18n.h"
+#include "icons/desktop_entry.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/checkbox.h"
 #include "ui/controls/input.h"
+#include "ui/controls/list_editor.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
@@ -132,10 +140,13 @@ namespace pollen {
     }
   } // namespace
 
-  void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& all, bool nested) {
+  SettingControls::SettingControls(PageHost page, SettingControlsHost host)
+      : m_page(std::move(page)), m_host(std::move(host)) {}
+
+  void SettingControls::addSections(Flex& content, const std::vector<const Setting*>& all, bool nested) {
     std::vector<std::vector<const Setting*>> groups;
     for (const auto* field : all) {
-      if (field->id != m_navigation.highlight() && !m_model.isVisible(*field)) {
+      if (field->id != m_page.navigation.highlight() && !m_page.model.isVisible(*field)) {
         continue;
       }
       auto group = std::ranges::find_if(groups, [&](const auto& rows) { return rows.front()->group == field->group; });
@@ -147,14 +158,15 @@ namespace pollen {
     }
     for (const auto& rows : groups) {
       if (std::ranges::contains(barSlots, std::string_view(rows.front()->id), &BarSlot::id)) {
-        m_widgets.addWidgetSections(content, m_contentWidth);
+        m_host.addBarSections(content);
         continue;
       }
       std::string title;
       const auto& group = rows.front()->group;
       if (group == "selected-display" || group == "per-monitor-setup") {
-        const auto index = group == "selected-display" ? m_model.selectedDisplay() : m_model.workspaceOutput();
-        title = i18n::tr("settings.displays.settings-for", "name", m_model.monitors().at(index).name);
+        const auto index =
+            group == "selected-display" ? m_page.model.selectedDisplay() : m_page.model.workspaceOutput();
+        title = i18n::tr("settings.displays.settings-for", "name", m_page.model.monitors().at(index).name);
       } else if (groups.size() > 1 || group == "workspace-behavior") {
         title = i18n::tr("settings.navigation.groups." + group);
       }
@@ -162,8 +174,8 @@ namespace pollen {
       addSettingRows(section, rows);
       if (group == "file-type-associations") {
         auto browse = linkRow(icon("search"), i18n::tr("settings.apps.browse"), [this] {
-          apps::openTypePicker(m_dialogs, [this](const std::string& type) {
-            beginAppPicker({}, type, StringList{type});
+          apps::openTypePicker(m_page.dialogs, [this](const std::string& type) {
+            m_host.chooseApp({}, type, StringList{type});
           });
         });
         browse->setTabFocusKey("browse-types");
@@ -172,25 +184,25 @@ namespace pollen {
     }
   }
 
-  void SettingsWindow::addSettingRows(Flex& rows, const std::vector<const Setting*>& fields) {
+  void SettingControls::addSettingRows(Flex& rows, const std::vector<const Setting*>& fields) {
     for (const auto* field : fields) {
       rows.addChild(settingRow(*field));
     }
   }
 
   // Marks the row a search result opened. A neutral fill keeps its text and controls readable.
-  void SettingsWindow::markHighlight(Flex& line, const Setting& s) {
-    if (m_navigation.highlight() != s.id) {
+  void SettingControls::markHighlight(Flex& line, const Setting& s) {
+    if (m_page.navigation.highlight() != s.id) {
       return;
     }
     line.setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
     // Follows the card's corners, 3 px inside them.
     line.setRadius(std::max(0.0F, Style::scaledRadiusLg() - 3));
-    m_highlightNode = &line;
+    m_page.layout.highlight = &line;
   }
 
-  std::unique_ptr<Node> SettingsWindow::settingRow(const Setting& s) {
-    if (!m_model.supported(s)) {
+  std::unique_ptr<Node> SettingControls::settingRow(const Setting& s) {
+    if (!m_page.model.supported(s)) {
       auto line = row(Style::spaceSm);
       line->setPadding(Style::spaceMd);
       line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), Style::fontSizeBody));
@@ -215,31 +227,31 @@ namespace pollen {
         }
       } else if (s.id == "theme.templates.builtin_ids") {
         templateGrid(
-            *block, m_model, s, m_contentWidth - 2 * (Style::spaceMd + Style::spaceXs),
+            *block, m_page.model, s, m_page.layout.width - 2 * (Style::spaceMd + Style::spaceXs),
             [this, &s](StringList next) { change(s, std::move(next)); }
         );
       } else if (s.id == "theme.templates.community_ids") {
         // Only built-ins have output metadata. Do not offer blind opt-in by ID.
-        for (const auto& id : std::get<StringList>(m_model.get(s))) {
+        for (const auto& id : std::get<StringList>(m_page.model.get(s))) {
           block->addChild(text(id));
         }
       } else if (home) {
-        addHomeLayout(*block, s);
+        m_host.addHomeLayout(*block, s);
       } else if (s.id == kAutostart) {
         startup::addControls(
-            *block, std::get<StringList>(m_model.get(s)),
-            {.icon = [this](const auto& app) { return appIcon(app, 24); },
+            *block, std::get<StringList>(m_page.model.get(s)),
+            {.icon = [this](const auto& app) { return m_host.appIcon(app, 24); },
              .pick =
                  [this, &s] {
                    startup::openAppPicker(
-                       m_dialogs, std::get<StringList>(m_model.get(s)),
-                       [this](const auto& app, float size) { return appIcon(app, size); },
+                       m_page.dialogs, std::get<StringList>(m_page.model.get(s)),
+                       [this](const auto& app, float size) { return m_host.appIcon(app, size); },
                        [this, &s](startup::Command command) { saveStartupCommand(s, std::move(command)); }
                    );
                  },
              .edit =
                  [this, &s](startup::Command command) {
-                   startup::openCommandEditor(m_dialogs, std::move(command), [this, &s](startup::Command edited) {
+                   startup::openCommandEditor(m_page.dialogs, std::move(command), [this, &s](startup::Command edited) {
                      saveStartupCommand(s, std::move(edited));
                    });
                  },
@@ -251,15 +263,15 @@ namespace pollen {
                  }}
         );
       } else if (s.control == Control::List) {
-        m_widgets.addListEditor(*block, s);
+        addListEditor(*block, s);
       } else {
         block->addChild(control(s));
       }
       markHighlight(*block, s);
       return block;
     }
-    const auto* form = s.storage == Storage::Widget ? m_dialogs.body() : nullptr;
-    const float rowWidth = form ? form->width() : m_contentWidth;
+    const auto* form = s.storage == Storage::Widget ? m_page.dialogs.body() : nullptr;
+    const float rowWidth = form ? form->width() : m_page.layout.width;
     auto line = rowWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
     line->setPadding(Style::spaceMd, Style::spaceMd);
     line->setMinHeight(64);
@@ -267,29 +279,29 @@ namespace pollen {
     if (rowWidth < 650) {
       copy->setFlexGrow(0);
     }
-    if (s.surface() && !m_model.monitorScope().empty() && !m_model.inherited(s)) {
+    if (s.surface() && !m_page.model.monitorScope().empty() && !m_page.model.inherited(s)) {
       auto status = row(Style::spaceXs);
       status->addChild(text(
-          i18n::tr("settings.controls.only-on-display", "name", m_model.monitorScope()), Style::fontSizeCaption,
+          i18n::tr("settings.controls.only-on-display", "name", m_page.model.monitorScope()), Style::fontSizeCaption,
           ColorRole::Primary
       ));
       auto useShared = button(
           i18n::tr("settings.controls.use-shared"), "refresh",
           [this, &s] {
-            if (!m_config.canEditDesktop()) {
+            if (!m_page.config.canEditDesktop()) {
               return;
             }
-            m_model.resetInherited(s);
-            commitSetting(s);
+            m_page.model.resetInherited(s);
+            commit(s);
           },
           ButtonVariant::Ghost, 24
       );
-      useShared->setEnabled(m_config.canEditDesktop() && m_model.canResetInherited(s));
+      useShared->setEnabled(m_page.config.canEditDesktop() && m_page.model.canResetInherited(s));
       status->addChild(std::move(useShared));
       copy->addChild(std::move(status));
     }
     if (s.effects & Effect::KeybindModifier) {
-      const auto count = m_model.keybinds.overlaps(std::get<std::string>(m_model.get(s))).size();
+      const auto count = m_page.model.keybinds.overlaps(std::get<std::string>(m_page.model.get(s))).size();
       if (count) {
         copy->addChild(text(
             i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), Style::fontSizeCaption,
@@ -310,39 +322,39 @@ namespace pollen {
     return line;
   }
 
-  bool SettingsWindow::controlEnabled(const Setting& s) const {
+  bool SettingControls::controlEnabled(const Setting& s) const {
     if (s.placeholder()
-        || !m_model.supported(s)
-        || (s.usesDesktop() && !m_config.canEditDesktop())
-        || (s.usesUmbriel() && !m_config.umbriel().writable())) {
+        || !m_page.model.supported(s)
+        || (s.usesDesktop() && !m_page.config.canEditDesktop())
+        || (s.usesUmbriel() && !m_page.config.umbriel().writable())) {
       return false;
     }
-    if (m_model.editingRule(s)) {
+    if (m_page.model.editingRule(s)) {
       return true;
     }
-    if (s.storage == Storage::Output && m_model.monitors().empty()) {
+    if (s.storage == Storage::Output && m_page.model.monitors().empty()) {
       return false;
     }
-    if (s.source == ChoiceSource::DisplayModes && m_model.displayChoices(s).empty()) {
+    if (s.source == ChoiceSource::DisplayModes && m_page.model.displayChoices(s).empty()) {
       return false;
     }
-    if (pageOf(s).extra == PageExtra::DisplayMap && m_model.displayPreviewing()) {
+    if (pageOf(s).extra == PageExtra::DisplayMap && m_page.model.displayPreviewing()) {
       return false;
     }
-    return m_model.isEnabled(s);
+    return m_page.model.isEnabled(s);
   }
 
-  std::unique_ptr<Node> SettingsWindow::control(const Setting& s) {
-    const Value& value = m_model.get(s);
+  std::unique_ptr<Node> SettingControls::control(const Setting& s) {
+    const Value& value = m_page.model.get(s);
     const bool active = controlEnabled(s);
-    const auto* form = s.storage == Storage::Widget ? m_dialogs.body() : nullptr;
-    const float rowWidth = form ? form->width() : m_contentWidth;
-    const auto width = m_model.editingRule(s) ? 310.F : std::clamp(rowWidth * .43F, 232.F, 310.F);
+    const auto* form = s.storage == Storage::Widget ? m_page.dialogs.body() : nullptr;
+    const float rowWidth = form ? form->width() : m_page.layout.width;
+    const auto width = m_page.model.editingRule(s) ? 310.F : std::clamp(rowWidth * .43F, 232.F, 310.F);
     switch (s.control) {
     case Control::List:
       return column(0);
     case Control::MultiSelect:
-      return toggleChoices(m_model, s, [this, &s](StringList next) { change(s, std::move(next)); });
+      return toggleChoices(m_page.model, s, [this, &s](StringList next) { change(s, std::move(next)); });
     case Control::Toggle: {
       auto toggle = ui::toggle({
           .checkedImmediate = std::get<bool>(value),
@@ -350,48 +362,49 @@ namespace pollen {
           .configure = [&s](Toggle& control) { control.setTabFocusKey(s.id); },
       });
       toggle->setOnChange([this, &s, ptr = toggle.get()](bool v) {
-        if (!m_model.set(s, v)) {
-          ptr->setCheckedImmediate(std::get<bool>(m_model.get(s)));
+        if (!m_page.model.set(s, v)) {
+          ptr->setCheckedImmediate(std::get<bool>(m_page.model.get(s)));
           return;
         }
-        commitSetting(s);
-        feedback();
-        m_previewDirty = true;
+        commit(s);
+        m_page.refreshActions();
+        m_host.previewChanged();
       });
       return toggle;
     }
     case Control::FontFamily:
     case Control::FontWeight: {
-      auto select = fontControl(m_model, s, width, active, [this, &s](const Value& next) { change(s, next); });
+      auto select = fontControl(m_page.model, s, width, active, [this, &s](const Value& next) { change(s, next); });
       // Fits only the current choice: there can be hundreds of fonts, and the menu grows to fit them.
       select->setSize(
-          selectWidth(m_surface.renderTarget().renderer(), {std::string(select->selectedText())}, width),
-          Style::controlHeight
+          selectWidth(m_page.renderer(), {std::string(select->selectedText())}, width), Style::controlHeight
       );
       return select;
     }
     case Control::Segmented:
     case Control::Choice: {
-      auto choices = s.source == ChoiceSource::DisplayModes ? m_model.displayChoices(s)
-          : s.source == ChoiceSource::Palettes              ? m_model.palettes
+      auto choices = s.source == ChoiceSource::DisplayModes ? m_page.model.displayChoices(s)
+          : s.source == ChoiceSource::Palettes              ? m_page.model.palettes
                                                             : s.choices;
       if (s.source == ChoiceSource::AnimationCurves) {
-        for (const auto& name : m_model.animationCurves) {
+        for (const auto& name : m_page.model.animationCurves) {
           if (!std::ranges::contains(choices, name)) {
             choices.push_back(name);
           }
         }
       }
-      if (m_model.editingRule(s) && !s.alwaysInRule && (choices.front() == "Any" || choices.front() == "Inherit")) {
+      if (m_page.model.editingRule(s)
+          && !s.alwaysInRule
+          && (choices.front() == "Any" || choices.front() == "Inherit")) {
         choices.erase(choices.begin());
       }
       if (s.source == ChoiceSource::RecordingInputs) {
-        for (const auto& name : std::views::keys(m_config.recordingInputs())) {
+        for (const auto& name : std::views::keys(m_page.config.recordingInputs())) {
           choices.push_back(name);
         }
       }
       if (s.source == ChoiceSource::Outputs) {
-        for (auto& name : m_model.outputNames()) {
+        for (auto& name : m_page.model.outputNames()) {
           choices.push_back(std::move(name));
         }
       }
@@ -399,7 +412,7 @@ namespace pollen {
       if (s.source == ChoiceSource::RecordingVideoCodecs) {
         namespace rec = desktop::ipc::recording;
         const auto& format =
-            std::get<std::string>(m_model.get(std::string("shell.") + rec::section + "." + rec::container));
+            std::get<std::string>(m_page.model.get(std::string("shell.") + rec::section + "." + rec::container));
         std::erase_if(choices, [&](const auto& codec) { return !rec::supportsVideoCodec(format, codec); });
         if (!rec::supportsVideoCodec(format, current)) {
           current = std::get<std::string>(s.initial);
@@ -422,7 +435,9 @@ namespace pollen {
         for (const auto& name : choices) {
           if (name.empty()) {
             labels.push_back(i18n::tr("settings.options.system-default"));
-          } else if (auto it = m_config.recordingInputs().find(name); it != m_config.recordingInputs().end()) {
+          } else if (
+              auto it = m_page.config.recordingInputs().find(name); it != m_page.config.recordingInputs().end()
+          ) {
             labels.push_back(it->second);
           } else {
             labels.push_back(i18n::tr("settings.options.recording-unavailable") + " · " + name);
@@ -458,7 +473,7 @@ namespace pollen {
       }
       if (s.effects & Effect::KeybindModifier) {
         for (std::size_t i = 0; i < choices.size(); ++i) {
-          const auto count = m_model.keybinds.overlaps(choices[i]).size();
+          const auto count = m_page.model.keybinds.overlaps(choices[i]).size();
           if (count) {
             labels[i] += " · " + i18n::trp("settings.keybinds.overlap-option", static_cast<long>(count));
           }
@@ -479,13 +494,12 @@ namespace pollen {
             .onChange = [this, &s, choices](std::size_t i) { change(s, choices.at(i)); },
             .configure = [&s](Segmented& control) { control.focusArea()->setTabFocusKey(s.id); },
         });
-        const auto size = segments->measure(m_surface.renderTarget().renderer(), LayoutConstraints::unconstrained());
+        const auto size = segments->measure(m_page.renderer(), LayoutConstraints::unconstrained());
         if (size.width <= (rowWidth < 650 ? rowWidth - 48 : rowWidth * .55F)) {
           return segments;
         }
       }
-      const auto fitted =
-          m_model.editingRule(s) ? width : selectWidth(m_surface.renderTarget().renderer(), labels, width);
+      const auto fitted = m_page.model.editingRule(s) ? width : selectWidth(m_page.renderer(), labels, width);
       return ui::select({
           .options = std::move(labels),
           .selectedIndex = index,
@@ -509,11 +523,11 @@ namespace pollen {
           .height = Style::controlHeight,
           .onValueChanged =
               [this, &s](int n) {
-                m_model.set(s, n);
-                m_previewDirty = true;
-                feedback();
+                m_page.model.set(s, n);
+                m_host.previewChanged();
+                m_page.refreshActions();
               },
-          .onValueCommitted = [this, &s](int) { commitSetting(s); },
+          .onValueCommitted = [this, &s](int) { commit(s); },
       });
     case Control::Length: {
       auto controls = row(Style::spaceSm);
@@ -530,11 +544,11 @@ namespace pollen {
               .height = Style::controlHeight,
               .onValueChanged =
                   [this, &s, percent](int v) {
-                    m_model.set(s, std::to_string(v) + (percent ? "%" : "px"));
-                    m_previewDirty = true;
-                    feedback();
+                    m_page.model.set(s, std::to_string(v) + (percent ? "%" : "px"));
+                    m_host.previewChanged();
+                    m_page.refreshActions();
                   },
-              .onValueCommitted = [this, &s](int) { commitSetting(s); },
+              .onValueCommitted = [this, &s](int) { commit(s); },
           })
       );
       controls->addChild(
@@ -545,7 +559,7 @@ namespace pollen {
               .width = 82,
               .height = Style::controlHeight,
               .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
-                const int v = parseLengthValue(std::get<std::string>(m_model.get(s))).value();
+                const int v = parseLengthValue(std::get<std::string>(m_page.model.get(s))).value();
                 change(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
               },
           })
@@ -555,7 +569,7 @@ namespace pollen {
     case Control::OptionalStepper: {
       auto controls = row(Style::spaceSm);
       const auto n = std::get<std::optional<int>>(value);
-      if (!m_model.ruleDraft || !n) {
+      if (!m_page.model.ruleDraft || !n) {
         controls->addChild(
             ui::select({
                 .options = StringList{i18n::tr("settings.controls.automatic"), i18n::tr("settings.controls.custom")},
@@ -564,13 +578,15 @@ namespace pollen {
                 .width = 132,
                 .height = Style::controlHeight,
                 .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
-                  m_model.set(s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{});
-                  if (m_model.ruleDraft) {
-                    m_dialogs.rebuild(s.id);
+                  m_page.model.set(
+                      s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{}
+                  );
+                  if (m_page.model.ruleDraft) {
+                    m_page.dialogs.rebuild(s.id);
                     return;
                   }
-                  commitSetting(s);
-                  requestBody(true);
+                  commit(s);
+                  m_page.requestBody(true);
                 },
             })
         );
@@ -587,11 +603,11 @@ namespace pollen {
                 .height = Style::controlHeight,
                 .onValueChanged =
                     [this, &s](int v) {
-                      m_model.set(s, std::optional<int>{v});
-                      m_previewDirty = true;
-                      feedback();
+                      m_page.model.set(s, std::optional<int>{v});
+                      m_host.previewChanged();
+                      m_page.refreshActions();
                     },
-                .onValueCommitted = [this, &s](int) { commitSetting(s); },
+                .onValueCommitted = [this, &s](int) { commit(s); },
             })
         );
       }
@@ -600,13 +616,13 @@ namespace pollen {
     case Control::Range: {
       std::function<void()> onCommit;
       if (s.persistent()) {
-        onCommit = [this, &s] { commitSetting(s); };
+        onCommit = [this, &s] { commit(s); };
       }
       return sliderControl(
-          m_model, s, active,
+          m_page.model, s, active,
           [this] {
-            m_previewDirty = true;
-            feedback();
+            m_host.previewChanged();
+            m_page.refreshActions();
           },
           onCommit
       );
@@ -639,9 +655,9 @@ namespace pollen {
       if (selected > custom) {
         start = resolveColorSpec(indicators[selected]);
       }
-      const auto fitted = m_model.editingRule(s)
+      const auto fitted = m_page.model.editingRule(s)
           ? width
-          : selectWidth(m_surface.renderTarget().renderer(), labels, width, Style::fontSizeCaption + Style::spaceSm);
+          : selectWidth(m_page.renderer(), labels, width, Style::fontSizeCaption + Style::spaceSm);
       return ui::select({
           .options = std::move(labels),
           .selectedIndex = selected,
@@ -657,7 +673,7 @@ namespace pollen {
             }
             // Put the saved choice back in the dropdown; only Apply changes it.
             refreshControl(s);
-            m_colorDialog.open(
+            m_host.colorDialog.open(
                 {.title = s.title(), .color = start, .alpha = true, .apply = [this, &s](const Color& color) {
                    // The backend can go away while the dialog is open.
                    if (controlEnabled(s)) {
@@ -669,7 +685,7 @@ namespace pollen {
       });
     }
     case Control::Scratchpad:
-      return scratchpadSelect(std::get<std::string>(value), width, true, [this, &s](const auto& name) {
+      return scratchpadSelect(m_page.model, std::get<std::string>(value), width, true, [this, &s](const auto& name) {
         change(s, name);
       });
     case Control::Text: {
@@ -677,7 +693,7 @@ namespace pollen {
         return pathControl(
             s, std::get<std::string>(value), width, active,
             [this, &s](const std::string& path) {
-              if (std::get<std::string>(m_model.get(s)) != path) {
+              if (std::get<std::string>(m_page.model.get(s)) != path) {
                 applyPath(s, path);
               }
             },
@@ -692,10 +708,10 @@ namespace pollen {
           .height = Style::controlHeight,
           .configure = [&s](Input& field) { field.inputArea()->setTabFocusKey(s.id); },
       });
-      if (m_model.editingRule(s)) {
+      if (m_page.model.editingRule(s)) {
         input->setPlaceholder(s.alwaysInRule ? i18n::tr("settings.rules.unchanged") : s.description());
         input->setClearButtonEnabled(true);
-        input->setOnChange([this, &s](const std::string& text) { m_model.set(s, text); });
+        input->setOnChange([this, &s](const std::string& text) { m_page.model.set(s, text); });
         return input;
       }
       if (s.persistent()) {
@@ -703,38 +719,39 @@ namespace pollen {
         input->setSubmitOnFocusLoss(true);
         auto* box = input.get();
         input->setOnSubmit([this, &s, box](const std::string& text) {
-          if ((s.usesDesktop() && !m_config.canEditDesktop()) || text == std::get<std::string>(m_model.get(s))) {
+          if ((s.usesDesktop() && !m_page.config.canEditDesktop())
+              || text == std::get<std::string>(m_page.model.get(s))) {
             return;
           }
           if (s.id == "calendar.reminders.all_day_digest_time" && !text.empty() && !StringUtils::clockMinutes(text)) {
             box->setInvalid(true);
-            feedback(i18n::tr("settings.calendar.invalid-time"), Notice::Warning);
+            m_page.toast.show(i18n::tr("settings.calendar.invalid-time"), Notice::Warning);
             return;
           }
           if (s.scratchpadName) {
-            if (const auto error = m_model.scratchpadNameError(text)) {
+            if (const auto error = m_page.model.scratchpadNameError(text)) {
               box->setInvalid(true);
-              feedback(*error, Notice::Warning);
+              m_page.toast.show(*error, Notice::Warning);
               return;
             }
           }
-          if (!m_model.set(s, text)) {
+          if (!m_page.model.set(s, text)) {
             box->setInvalid(true);
             return;
           }
-          commitSetting(s);
-          feedback();
-          requestBody(true);
+          commit(s);
+          m_page.refreshActions();
+          m_page.requestBody(true);
         });
         input->setOnChange([box](const auto&) { box->setInvalid(false); });
         return input;
       }
       input->setOnChange([this, &s](const std::string& v) {
-        m_model.set(s, v);
+        m_page.model.set(s, v);
         if (s.effects & Effect::Preview) {
-          m_previewDirty = true;
+          m_host.previewChanged();
         }
-        feedback();
+        m_page.refreshActions();
       });
       return input;
     }
@@ -758,16 +775,16 @@ namespace pollen {
       };
       line->addChild(std::move(label));
       if (const auto* app = std::get_if<apps::Application>(&current)) {
-        line->addChild(appIcon(*app, 24));
+        line->addChild(m_host.appIcon(*app, 24));
       }
       line->addChild(std::move(name));
       line->addChild(std::move(chevron));
-      if (m_navigation.highlight() == s.id) {
+      if (m_page.navigation.highlight() == s.id) {
         options.style.restFill = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
-        m_highlightNode = line.get();
+        m_page.layout.highlight = line.get();
       }
       auto item = ui::actionItem(
-          std::move(line), [this, &s] { beginAppPicker(s.id, s.title(), s.association); }, std::move(options)
+          std::move(line), [this, &s] { m_host.chooseApp(s.id, s.title(), s.association); }, std::move(options)
       );
       item->setEnabled(active && !std::holds_alternative<apps::DesktopUnavailable>(current));
       item->setTabFocusKey(s.id);
@@ -777,52 +794,159 @@ namespace pollen {
     return {};
   }
 
-  void SettingsWindow::change(const Setting& s, const Value& value) {
-    if ((s.usesDesktop() && !m_config.canEditDesktop()) || (s.persistent() && m_model.get(s) == value)) {
-      requestBody(true);
+  void SettingControls::addListEditor(Flex& content, const Setting& s) {
+    auto current = std::get<StringList>(m_page.model.get(s));
+    std::vector<ListEditorOption> options;
+    if (s.source == ChoiceSource::Applications) {
+      for (const auto& app : desktopEntries()) {
+        if (!app.hidden && !app.noDisplay && !app.id.empty()) {
+          options.push_back({app.id, app.name, "apps"});
+        }
+      }
+      std::ranges::sort(options, {}, &ListEditorOption::label);
+    }
+    for (const auto& option : s.choices) {
+      options.push_back({option, optionLabel(option), ""});
+    }
+    const auto refresh = [this, &s] {
+      if (m_page.model.editingRule(s)) {
+        m_page.dialogs.rebuild(s.id);
+      } else {
+        m_page.requestBody(true);
+      }
+    };
+    auto editor = std::make_unique<ListEditor>();
+    editor->setAddLabel(
+        s.source == ChoiceSource::Applications ? i18n::tr("settings.controls.add-app")
+                                               : i18n::tr("settings.controls.add-item")
+    );
+    editor->setAddPlaceholder(i18n::tr("settings.controls.add-item"));
+    if (!s.choices.empty()) {
+      editor->setMaxItems(s.choices.size());
+    }
+    editor->setSuggestedOptions(options);
+    editor->setDragTooltip(i18n::tr("settings.controls.reorder"));
+    wireListEditor(*editor, current, [this, &s, refresh](const auto& values) {
+      if (m_page.model.set(s, values)) {
+        commit(s);
+      } else {
+        m_page.toast.show(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+      }
+      refresh();
+    });
+    editor->setOnAddPickerRequested([this, refresh, id = s.id] {
+      m_listPicker = id;
+      m_newListItem.clear();
+      refresh();
+    });
+    content.addChild(std::move(editor));
+    if (m_listPicker == s.id && !options.empty()) {
+      auto picker = row(Style::spaceSm);
+      std::vector<std::string> names, ids;
+      for (const auto& opt : options) {
+        if (!std::ranges::contains(current, opt.value)) {
+          names.push_back(opt.label);
+          ids.push_back(opt.value);
+        }
+      }
+      if (ids.empty()) {
+        return;
+      }
+      if (!std::ranges::contains(ids, m_newListItem)) {
+        m_newListItem = ids.front();
+      }
+      picker->addChild(
+          ui::select({
+              .options = std::move(names),
+              .selectedIndex =
+                  static_cast<std::size_t>(std::distance(ids.begin(), std::ranges::find(ids, m_newListItem))),
+              .width = 280,
+              .height = Style::controlHeight,
+              .flexGrow = 1,
+              .onSelectionChanged = [this, ids](std::size_t i, std::string_view) { m_newListItem = ids.at(i); },
+          })
+      );
+      picker->addChild(button(
+          i18n::tr("common.add"), "plus",
+          [this, &s, refresh] {
+            auto values = std::get<StringList>(m_page.model.get(s));
+            values.push_back(m_newListItem);
+            if (m_page.model.set(s, values)) {
+              commit(s);
+            } else {
+              m_page.toast.show(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+            }
+            m_listPicker.clear();
+            refresh();
+          },
+          ButtonVariant::Primary, Style::controlHeight
+      ));
+      picker->addChild(button(
+          i18n::tr("common.cancel"), "x",
+          [this, refresh] {
+            m_listPicker.clear();
+            refresh();
+          },
+          ButtonVariant::Ghost, Style::controlHeight
+      ));
+      content.addChild(std::move(picker));
+    }
+  }
+
+  void SettingControls::closeListPicker(std::string_view field) {
+    if (field.empty() || m_listPicker == field) {
+      m_listPicker.clear();
+    }
+  }
+
+  void SettingControls::commit(const Setting& s) { m_page.config.commit(s); }
+
+  void SettingControls::change(const Setting& s, const Value& value) {
+    if ((s.usesDesktop() && !m_page.config.canEditDesktop()) || (s.persistent() && m_page.model.get(s) == value)) {
+      m_page.requestBody(true);
       return;
     }
-    if (!m_model.set(s, value)) {
-      requestBody(true);
-      feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+    if (!m_page.model.set(s, value)) {
+      m_page.requestBody(true);
+      m_page.toast.show(i18n::tr("settings.controls.unavailable"), Notice::Warning);
       return;
     }
-    if (m_model.editingRule(s)) {
-      if (m_model.get(s) != value) {
-        m_dialogs.rebuild(s.id);
+    if (m_page.model.editingRule(s)) {
+      if (m_page.model.get(s) != value) {
+        m_page.dialogs.rebuild(s.id);
       }
       return;
     }
-    commitSetting(s);
-    feedback();
+    commit(s);
+    m_page.refreshActions();
     if (s.effects & Effect::KeybindModifier) {
-      const auto count = m_model.keybinds.overlaps(std::get<std::string>(m_model.get(s))).size();
-      if (count && !m_config.umbrielFailed()) {
-        feedback(i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), Notice::Warning);
+      const auto count = m_page.model.keybinds.overlaps(std::get<std::string>(m_page.model.get(s))).size();
+      if (count && !m_page.config.umbrielFailed()) {
+        m_page.toast.show(i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), Notice::Warning);
       }
     }
-    m_previewDirty = true;
+    m_host.previewChanged();
   }
 
-  void SettingsWindow::refreshControl(const Setting& field) {
-    if (m_model.editingRule(field)) {
-      m_dialogs.rebuild(field.id);
+  void SettingControls::refreshControl(const Setting& field) {
+    if (m_page.model.editingRule(field)) {
+      m_page.dialogs.rebuild(field.id);
     } else {
-      requestBody(true);
+      m_page.requestBody(true);
     }
   }
 
-  void SettingsWindow::setColor(const Setting& field, const std::string& value) {
-    if (m_model.set(field, value) && !m_model.editingRule(field)) {
-      commitSetting(field);
+  void SettingControls::setColor(const Setting& field, const std::string& value) {
+    if (m_page.model.set(field, value) && !m_page.model.editingRule(field)) {
+      commit(field);
     }
     refreshControl(field);
   }
 
-  void SettingsWindow::saveStartupCommand(const Setting& field, startup::Command command) {
-    auto commands = std::get<StringList>(m_model.get(field));
+  void SettingControls::saveStartupCommand(const Setting& field, startup::Command command) {
+    auto commands = std::get<StringList>(m_page.model.get(field));
     if (!controlEnabled(field) || (command.index && *command.index >= commands.size())) {
-      feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+      m_page.toast.show(i18n::tr("settings.controls.unavailable"), Notice::Warning);
       return;
     }
     if (command.index) {
@@ -833,24 +957,23 @@ namespace pollen {
     change(field, commands);
   }
 
-  void SettingsWindow::applyPath(const Setting& field, const std::string& path) {
-    if ((field.usesDesktop() && !controlEnabled(field)) || !m_model.set(field, path)) {
+  void SettingControls::applyPath(const Setting& field, const std::string& path) {
+    if ((field.usesDesktop() && !controlEnabled(field)) || !m_page.model.set(field, path)) {
       return;
     }
     if (field.usesDesktop()) {
-      commitSetting(field);
+      commit(field);
     }
-    requestBody(true);
+    m_page.requestBody(true);
   }
 
-  void SettingsWindow::openFilePicker(const Setting& field, std::function<void(const std::string&)> choose) {
-    m_dropdown.closeSelectDropdown();
-    m_dispatcher.setFocus(nullptr);
-    m_fileChooser.open(
-        pathChooserOptions(field, std::get<std::string>(m_model.get(field))),
-        [this, &field, widget = m_model.selectedWidget(),
+  void SettingControls::openFilePicker(const Setting& field, std::function<void(const std::string&)> choose) {
+    m_host.releaseInput();
+    m_host.fileChooser.open(
+        pathChooserOptions(field, std::get<std::string>(m_page.model.get(field))),
+        [this, &field, widget = m_page.model.selectedWidget(),
          choose = std::move(choose)](const FileChooser::Result& result) {
-          if (field.storage == Storage::Widget && widget != m_model.selectedWidget()) {
+          if (field.storage == Storage::Widget && widget != m_page.model.selectedWidget()) {
             return;
           }
           if (result.status == FileChooser::Status::Selected) {
@@ -860,7 +983,7 @@ namespace pollen {
               applyPath(field, result.path.string());
             }
           } else if (result.status == FileChooser::Status::Failed) {
-            feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
+            m_page.toast.show(i18n::tr("settings.picker.open-error"), Notice::Error);
           }
         }
     );

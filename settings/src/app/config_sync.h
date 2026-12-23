@@ -23,6 +23,8 @@ namespace pollen {
     // A snapshot is ready for applyRefresh().
     std::function<void()> refreshReady;
     std::function<void()> paletteChanged;
+    // The user changed a setting, which commit() is about to save.
+    std::function<void()> edited;
     std::function<void()> desktopSaved;
     std::function<void()> failed;
     std::function<void()> rebuild;
@@ -57,8 +59,8 @@ namespace pollen {
     bool save(Backend backend) { return sync(backend, Operation::Save); }
     // Saves an edited setting and applies its effects.
     void commit(const Setting& field);
-    // Saves everything `page` has pending. False when a backend failed.
-    bool commitPage(const Page& page);
+    // Saves everything `current` has pending. False when a backend failed.
+    bool commitPage(const Page& current);
     bool canReset(const Page& page) const;
 
     // Reads both backends again in the background.

@@ -1,15 +1,16 @@
 #include "app/settings_window.h"
 
+#include "app/problem_panel.h"
 #include "core/input/key_modifiers.h"
+#include "core/input/key_symbols.h"
 #include "core/log.h"
-#include "features/pages/preview.h"
+#include "features/apps/app_icon.h"
+#include "features/displays/monitors.h"
 #include "i18n/i18n.h"
-#include "platform/decoration.h"
 #include "render/animation/motion_service.h"
 #include "render/core/async_texture_cache.h"
 #include "render/render_context.h"
 #include "render/text/font_family.h"
-#include "ui/controls/image.h"
 #include "ui/controls/input.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/scroll_into_view.h"
@@ -17,19 +18,17 @@
 #include "util/string_utils.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
-#include "xdg-decoration-unstable-v1-client-protocol.h"
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cmath>
-#include <format>
+#include <linux/input-event-codes.h>
 #include <utility>
+#include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace pollen {
   namespace {
     using namespace parts;
-    constexpr float kHeader = 66;
     constexpr float kBodyPad = Style::spaceLg;
     constexpr float kMaxContentWidth = 1040;
 
@@ -69,13 +68,20 @@ namespace pollen {
                 [this] {
                   // Repaint without replacing focused controls or touching their pending edits.
                   m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
-                  m_logoDirty = true;
+                  m_header.invalidateLogo();
                   if (m_navigation.location().page.empty() && m_navigation.query().empty() && canRefreshConfig()) {
                     // Category banners bake the palette into a texture when the screen is built. During an edit they
                     // wait for the next rebuild, which would discard a drag or unsaved text.
                     requestBody(true);
                   } else {
                     m_surface.requestUpdateOnly();
+                  }
+                },
+            .edited =
+                [this] {
+                  // Undoing an earlier reset would overwrite this edit.
+                  if (m_toast.offersUndo()) {
+                    clearFeedback();
                   }
                 },
             .desktopSaved =
@@ -92,6 +98,10 @@ namespace pollen {
                   }
                 },
             .applyEffects = [this](std::uint16_t effects) { applyEffects(effects); },
+        }),
+        m_decoration([this] {
+          m_chromeDirty = true;
+          m_surface.requestLayout();
         }),
         m_keybindCapture({
             .wayland = m_wayland,
@@ -130,12 +140,12 @@ namespace pollen {
             .clearFeedback = [this] { clearFeedback(); },
             .requestBody = [this] { requestBody(true); },
             .saveUmbriel = [this] { return m_config.save(ConfigSync::Backend::Umbriel); },
-            .listPicker = [this] -> std::string& { return m_listPicker; },
+            .closeListPicker = [this](std::string_view field) { m_controls.closeListPicker(field); },
             .addEntryActions = [this](
                                    Flex& line, Collection& collection, std::size_t index
-                               ) { addEntryActions(line, collection, index); },
-            .makeControl = [this](const Setting& field) { return control(field); },
-            .addListEditor = [this](Flex& block, const Setting& field) { m_widgets.addListEditor(block, field); },
+                               ) { m_collections.addEntryActions(line, collection, index); },
+            .makeControl = [this](const Setting& field) { return m_controls.control(field); },
+            .addListEditor = [this](Flex& block, const Setting& field) { m_controls.addListEditor(block, field); },
         }),
         m_display({
             .model = m_model,
@@ -151,11 +161,6 @@ namespace pollen {
         m_keybinds({
             .model = m_model,
             .dialogs = m_dialogs,
-            .removeKeybind = [this](std::size_t i) { removeKeybind(i); },
-            .scratchpadSelect =
-                [this](const std::string& target, float width, bool empty, std::function<void(const std::string&)> cb) {
-                  return scratchpadSelect(target, width, empty, std::move(cb));
-                },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
             .clearFeedback = [this] { clearFeedback(); },
             .requestBody = [this] { requestBody(true); },
@@ -166,6 +171,7 @@ namespace pollen {
         m_widgets({
             .model = m_model,
             .navigation = m_navigation,
+            .config = m_config,
             .dialogs = m_dialogs,
             .dragController = m_widgetDrag,
             .canEditDesktop = [this] { return m_config.canEditDesktop(); },
@@ -173,12 +179,11 @@ namespace pollen {
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .requestBody = [this] { requestBody(true); },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
-            .commitSetting = [this](const Setting& field) { commitSetting(field); },
-            .listPicker = [this] -> std::string& { return m_listPicker; },
-            .newListItem = [this] -> std::string& { return m_newListItem; },
-            .setHighlightNode = [this](Node* node) { m_highlightNode = node; },
-            .addSections =
-                [this](Flex& content, const std::vector<const Setting*>& fields) { addSections(content, fields); },
+            .closeListPicker = [this] { m_controls.closeListPicker(); },
+            .setHighlightNode = [this](Node* node) { m_layout.highlight = node; },
+            .addSections = [this](
+                               Flex& content, const std::vector<const Setting*>& fields
+                           ) { m_controls.addSections(content, fields); },
         }),
         m_calendar({
             .dialogs = m_dialogs,
@@ -193,7 +198,7 @@ namespace pollen {
                 [this] {
                   const auto& field = setting("calendar.enabled");
                   if (m_model.set(field, true)) {
-                    commitSetting(field);
+                    m_config.commit(field);
                   }
                 },
         }),
@@ -223,14 +228,15 @@ namespace pollen {
                     requestBody(true);
                   }
                 },
-            .choosePicture = [this](auto choose) { openFilePicker(setting("shell.avatar_path"), std::move(choose)); },
+            .choosePicture =
+                [this](auto choose) { m_controls.openFilePicker(setting("shell.avatar_path"), std::move(choose)); },
             .setOverride =
                 [this](const std::string& file) {
                   const auto& field = setting("shell.avatar_path");
-                  if (!controlEnabled(field)) {
+                  if (!m_controls.controlEnabled(field)) {
                     return false;
                   }
-                  change(field, file);
+                  m_controls.change(field, file);
                   return !m_config.desktopFailed() && selected(m_model, field.id) == file;
                 },
             .invalidatePicture =
@@ -239,28 +245,78 @@ namespace pollen {
                     cache->invalidatePath(file);
                   }
                 },
+        }),
+        m_controls(
+            pageHost(),
+            {
+                .colorDialog = m_colorDialog,
+                .fileChooser = m_fileChooser,
+                .releaseInput =
+                    [this] {
+                      m_dropdown.closeSelectDropdown();
+                      m_dispatcher.setFocus(nullptr);
+                    },
+                .addBarSections = [this](Flex& content) { m_widgets.addWidgetSections(content, m_layout.width); },
+                .addHomeLayout = [this](Flex& block, const Setting& field) { m_homeLayout.add(block, field); },
+                .appIcon = [this](const auto& app, float size) { return appIcon(app, size); },
+                .chooseApp = [this](
+                                 std::string key, std::string title, Association target
+                             ) { m_appPicker.open(std::move(key), std::move(title), std::move(target)); },
+                .previewChanged = [this] { m_previewDirty = true; },
+            }
+        ),
+        m_homeLayout(
+            pageHost(),
+            {
+                .dragController = m_widgetDrag,
+                .openPicker = [this](std::string column) { m_widgets.openPicker(std::move(column)); },
+                .controlEnabled = [this](const Setting& field) { return m_controls.controlEnabled(field); },
+            }
+        ),
+        m_collections(pageHost(), [this] { m_controls.closeListPicker(); }),
+        m_appPicker(
+            pageHost(), [this](const auto& app, float size) { return appIcon(app, size); },
+            [this] {
+              m_chromeDirty = true;
+              requestBody();
+            }
+        ),
+        m_pages(
+            pageHost(),
+            {
+                .controls = m_controls,
+                .collections = m_collections,
+                .appPicker = m_appPicker,
+                .display = m_display,
+                .widgets = m_widgets,
+                .rules = m_rules,
+                .keybinds = m_keybinds,
+                .calendar = m_calendar,
+                .network = m_network,
+                .time = m_time,
+                .users = m_users,
+            }
+        ),
+        m_header({
+            .navigation = m_navigation,
+            .surface = m_surface,
+            .back = [this] { back(); },
+            .forward = [this] { forward(); },
+            .search = [this](const std::string& query) { changeQuery(query); },
+            .submitSearch =
+                [this](const std::string& query) {
+                  const auto hits = search(query, m_model.keybinds.items(), m_config.umbriel().writable());
+                  if (!hits.empty()) {
+                    const auto& target = page(hits.front().pageId);
+                    m_keybinds.setFilter(hits.front().keybindQuery);
+                    navigate({target.domain, target.id}, hits.front().settingId);
+                  }
+                },
+            .canChooseTheme = [this] { return m_controls.controlEnabled(setting("theme.mode")); },
+            .chooseTheme =
+                [this](bool light) { m_controls.change(setting("theme.mode"), std::string(light ? "Light" : "Dark")); },
         }) {
-    std::vector<Monitor> monitors;
-    for (const auto& output : wayland.outputs()) {
-      if (output.connectorName.empty()) {
-        continue;
-      }
-      Monitor monitor{.name = output.connectorName, .width = output.logicalWidth, .height = output.logicalHeight};
-      if (output.logicalWidth > 0 && output.logicalHeight > 0) {
-        monitor.position = {output.logicalX, output.logicalY};
-      }
-      const auto& transforms = setting("output.transform").choices;
-      const auto transform = static_cast<std::size_t>(output.effectiveTransform());
-      if (transform < transforms.size()) {
-        monitor.defaults["output.transform"] = transforms[transform];
-      }
-      if (output.width > 0 && output.height > 0) {
-        monitor.defaults["output.mode"] = std::format("{} × {}", output.width, output.height);
-      }
-      monitor.defaults["output.scale"] = std::format("{:g}%", output.configuredScale() * 100);
-      monitors.push_back(std::move(monitor));
-    }
-    m_model.setMonitors(std::move(monitors));
+    m_model.setMonitors(connectedMonitors(wayland.outputs()));
     m_config.start();
     m_refreshTimer.startRepeating(std::chrono::seconds(3), [this] {
       m_config.reconnect();
@@ -271,58 +327,27 @@ namespace pollen {
     // Match the compositor's negotiated decoration mode, not a guessed desktop
     // environment name. Umbriel only advertises the manager in prefer_no_csd mode.
     m_surface.setRoleLifecycleCallbacks(
-        [this](xdg_toplevel* role) {
-          if (auto* manager = m_wayland.extension<DecorationManager>().manager()) {
-            m_decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(manager, role);
-            static const zxdg_toplevel_decoration_v1_listener listener{
-                .configure = [](void* data, zxdg_toplevel_decoration_v1*, std::uint32_t mode) {
-                  auto& self = *static_cast<SettingsWindow*>(data);
-                  self.m_serverDecorated = mode == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
-                  self.m_chromeDirty = true;
-                  self.m_surface.requestLayout();
-                }
-            };
-            zxdg_toplevel_decoration_v1_add_listener(m_decoration, &listener, this);
-            zxdg_toplevel_decoration_v1_set_mode(m_decoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
-          }
-        },
+        [this](xdg_toplevel* role) { m_decoration.attach(m_wayland.extension<DecorationManager>(), role); },
         [this] {
           m_keybindCapture.stop();
-          if (m_decoration) {
-            zxdg_toplevel_decoration_v1_destroy(m_decoration);
-          }
-          m_decoration = nullptr;
+          m_decoration.detach();
         }
     );
     m_widgetDrag.setPreviewAbovePointer(true);
     m_widgetDrag.setDropCallback(
         [this](const std::string& callback, const std::string& payload, const std::string& target) {
-          if ((callback != "move-widget" && callback != "move-home-control") || !m_config.canEditDesktop()) {
+          const auto move = reorderMove(callback, payload, target);
+          if (!move || !m_config.canEditDesktop()) {
             return;
           }
-          auto position = [](std::string_view raw) -> std::pair<std::string, std::size_t> {
-            const auto delimiter = raw.find('|');
-            if (delimiter == std::string_view::npos) {
-              return {};
-            }
-            const auto indexText = raw.substr(delimiter + 1);
-            std::size_t index = 0;
-            const auto [end, error] = std::from_chars(indexText.data(), indexText.data() + indexText.size(), index);
-            if (error != std::errc{} || end != indexText.data() + indexText.size()) {
-              return {};
-            }
-            return {std::string(raw.substr(0, delimiter)), index};
-          };
-          const auto [source, from] = position(payload);
-          const auto [destination, to] = position(target);
-          if (callback == "move-home-control") {
+          if (move->kind == ReorderKind::Home) {
             const auto& field = setting("control_center.home_left");
-            if (controlEnabled(field)
-                && controlEnabled(setting("control_center.home_right"))
-                && m_model.moveHomeControl(source, from, destination, to)) {
-              commitSetting(field);
+            if (m_controls.controlEnabled(field)
+                && m_controls.controlEnabled(setting("control_center.home_right"))
+                && m_model.moveHomeControl(move->source, move->from, move->destination, move->to)) {
+              m_config.commit(field);
             }
-          } else if (m_model.moveWidget(source, from, destination, to)) {
+          } else if (m_model.moveWidget(move->source, move->from, move->destination, move->to)) {
             m_config.save(ConfigSync::Backend::Desktop);
             requestBody(true);
           }
@@ -334,7 +359,7 @@ namespace pollen {
     m_surface.setDebugName("pollen-settings");
     m_surface.setConfigureCallback([this](auto, auto) { m_surface.requestLayout(); });
     m_surface.setScaleChangedCallback([this](auto) {
-      m_logoDirty = true;
+      m_header.invalidateLogo();
       m_surface.requestLayout();
     });
     m_surface.setPrepareFrameCallback([this](bool u, bool l) { prepare(u, l); });
@@ -455,7 +480,8 @@ namespace pollen {
         m_restoreFocus = false;
       }
       if (m_previewDirty) {
-        updatePreview();
+        m_pages.redrawPreviews();
+        m_previewDirty = false;
       }
       if (m_actionsDirty) {
         updateActions();
@@ -464,11 +490,7 @@ namespace pollen {
         m_root->layout(renderer);
       }
     }
-    if (m_logoDirty) {
-      const auto size = static_cast<int>(std::lround(m_logo->width() * m_surface.effectiveBufferScale()));
-      setIllustration(renderer, *m_logo, "pollen-mark.svg", size);
-      m_logoDirty = false;
-    }
+    m_header.syncLogo(renderer, m_surface.effectiveBufferScale());
     m_dialogs.sync(*m_root, renderer);
     m_colorDialog.sync(*m_root, renderer);
     if (m_root->layoutDirty()) {
@@ -492,9 +514,7 @@ namespace pollen {
   }
 
   void SettingsWindow::refreshServices() {
-    if (m_discoverable && m_navigation.isExpanded("bluetooth")) {
-      syncDiscoverability();
-    }
+    m_pages.refreshDiscoverability();
     if (m_calendar.pending() || calendarVisible()) {
       m_calendar.refresh();
     }
@@ -510,14 +530,16 @@ namespace pollen {
   }
 
   bool SettingsWindow::networkVisible() const {
-    return m_navigation.location().page == desktop::ipc::network::page && m_navigation.query().empty() && !m_appPicker;
+    return m_navigation.location().page == desktop::ipc::network::page
+        && m_navigation.query().empty()
+        && !m_appPicker.isOpen();
   }
 
   bool SettingsWindow::calendarVisible() const {
     return !m_navigation.location().page.empty()
         && page(m_navigation.location().page).extra == PageExtra::CalendarAccounts
         && m_navigation.query().empty()
-        && !m_appPicker;
+        && !m_appPicker.isOpen();
   }
 
   void SettingsWindow::refreshBody(bool visible) {
@@ -564,14 +586,6 @@ namespace pollen {
     }
   }
 
-  void SettingsWindow::commitSetting(const Setting& field) {
-    // Undoing an earlier reset would overwrite this edit.
-    if (m_toast.offersUndo() && !m_model.editingRule(field)) {
-      clearFeedback();
-    }
-    m_config.commit(field);
-  }
-
   void SettingsWindow::clearFeedback() { m_toast.clear(); }
 
   void SettingsWindow::feedback(const std::string& message, Notice kind, std::function<void()> undo) {
@@ -593,10 +607,8 @@ namespace pollen {
   void SettingsWindow::navigate(Location location, std::string highlight) {
     m_appPicker.reset();
     m_widgets.resetSurfaceState();
-    m_listPicker.clear();
-    if (m_search) {
-      m_search->setValue("");
-    }
+    m_controls.closeListPicker();
+    m_header.clearSearch();
     m_navigation.open(std::move(location), std::move(highlight));
     showLocation();
   }
@@ -608,8 +620,8 @@ namespace pollen {
   }
 
   void SettingsWindow::back() {
-    if (m_appPicker) {
-      cancelAppPicker();
+    if (m_appPicker.isOpen()) {
+      m_appPicker.cancel();
       return;
     }
     if (m_widgets.editing()) {
@@ -635,9 +647,7 @@ namespace pollen {
   }
 
   void SettingsWindow::clearSearch() {
-    if (m_search) {
-      m_search->setValue("");
-    }
+    m_header.clearSearch();
     m_navigation.clearSearch();
     m_chromeDirty = true;
     requestBody();
@@ -660,8 +670,8 @@ namespace pollen {
     m_scroll = nullptr;
     m_toast.detach();
     m_tooltip.detach();
-    m_resetButtons.clear();
-    m_search = nullptr;
+    m_header.detach();
+    m_pages.forget();
     m_dialogs.detach();
     m_colorDialog.detach();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
@@ -692,143 +702,22 @@ namespace pollen {
     m_dropdown.setParent(
         m_surface.xdgSurface(), m_surface.wlSurface(), m_wayland.outputForSurface(m_surface.wlSurface())
     );
-    auto header = ui::node({.width = w, .height = kHeader});
-    m_logo = place(*header, ui::image({.width = 34, .height = 34}), 18, 16);
-    m_logoDirty = true;
-    auto title =
-        text(i18n::tr("settings.window.title"), Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold);
-    auto arrows = row(Style::spaceXs);
-    auto prev = button("", "chevron-left", [this] { back(); });
-    m_backButton = prev.get();
-    auto next = button("", "chevron-right", [this] { forward(); });
-    next->setEnabled(m_navigation.canGoForward());
-    prev->setTooltip(i18n::tr("settings.window.back"));
-    next->setTooltip(i18n::tr("settings.window.forward"));
-    prev->setSize(36, 38);
-    next->setSize(36, 38);
-    arrows->addChild(std::move(prev));
-    arrows->addChild(std::move(next));
-    // Reserve equal space on both sides so search stays centered as the sidebar changes width.
-    const float titleX = m_logo->x() + m_logo->width() + Style::spaceSm;
-    const float arrowWidth = arrows->measure(renderer, LayoutConstraints{}).width;
-    const float leftControls = titleX + arrowWidth + 2 * Style::spaceMd;
-    constexpr float minSearchWidth = 240.F;
-    title->setMaxWidth((w - minSearchWidth) * .5F - leftControls);
-    title->setEllipsize(TextEllipsize::End);
-    title->measure(renderer);
-    const float modeX = w - (m_serverDecorated ? 54 : 165);
-    const float side = std::max(leftControls + title->width(), w - modeX + Style::spaceMd);
-    const float titleY = (kHeader - title->height()) * .5F;
-    place(*header, std::move(title), titleX, titleY);
-    const float searchW = std::min(460.F, w - 2 * side);
-    const float searchX = (w - searchW) * .5F;
-    const float arrowsX = std::min(rail + Style::spaceSm, searchX - arrowWidth - Style::spaceMd);
-    constexpr float controlY = (kHeader - Style::controlHeight) * .5F;
-    place(*header, std::move(arrows), arrowsX, controlY);
-
-    auto searchFrame = ui::row({
-        .align = FlexAlign::Center,
-        .gap = Style::spaceMd,
-        .paddingH = Style::spaceMd,
-        .fill = colorSpecFromRole(ColorRole::Surface),
-        .styleRadius = Style::radiusLg,
-        .width = searchW,
-        .height = Style::controlHeight,
-    });
-    searchFrame->addChild(icon("search", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
-    auto input = ui::input({
-        .out = &m_search,
-        .value = m_navigation.query(),
-        .placeholder = i18n::tr("settings.window.search-placeholder"),
-        .font = TextFont{.size = Style::fontSizeBody},
-        .controlHeight = Style::controlHeight,
-        .horizontalPadding = 0,
-        .clearButtonEnabled = true,
-        .frameVisible = false,
-        .flexGrow = 1,
-        .onSubmit =
-            [this](const std::string& value) {
-              const auto hits = search(value, m_model.keybinds.items(), m_config.umbriel().writable());
-              if (!hits.empty()) {
-                const auto& p = page(hits.front().pageId);
-                m_keybinds.setFilter(hits.front().keybindQuery);
-                navigate({p.domain, p.id}, hits.front().settingId);
-              }
-            },
-        .configure =
-            [frame = searchFrame.get()](Input& field) {
-              field.setSubmitOnEnter(true);
-              field.inputArea()->setTabFocusKey("search");
-              field.setOnFocusGain([frame] { frame->setBorder(focusRingColorSpec(), Style::focusRingWidth); });
-              field.setOnFocusLoss([frame] { frame->clearBorder(); });
-            },
-    });
-    searchFrame->addChild(std::move(input));
-    Flex* keybind = nullptr;
-    if (searchW >= 315) {
-      searchFrame->addChild(
-          ui::row(
-              {.out = &keybind,
-               .paddingV = Style::spaceXs,
-               .paddingH = Style::spaceSm,
-               .fill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
-               .styleRadius = Style::radiusMd,
-               .visible = m_navigation.query().empty()},
-              text("Ctrl + F", Style::fontSizeMini, ColorRole::OnSurfaceVariant)
-          )
-      );
-    }
-    m_search->setOnChange([this, keybind](const std::string& value) {
-      if (keybind) {
-        keybind->setVisible(value.empty());
-      }
-      changeQuery(value);
-    });
-    place(*header, std::move(searchFrame), searchX, controlY);
-    const bool light = isResolvedLightTheme();
-    auto mode = button("", light ? "moon" : "sun", [this, light] {
-      change(setting("theme.mode"), std::string(light ? "Dark" : "Light"));
-    });
-    mode->setEnabled(controlEnabled(setting("theme.mode")));
-    mode->setTooltip(light ? i18n::tr("settings.window.dark-mode") : i18n::tr("settings.window.light-mode"));
-    place(*header, std::move(mode), modeX, controlY);
-
-    if (!m_serverDecorated) {
-      auto minimize = button("", "minus", [this] { m_surface.minimize(); });
-      auto maximize = button("", "square", [this] { m_surface.toggleMaximized(); });
-      auto close = button("", "x", [this] { m_surface.close(); });
-      minimize->setTooltip(i18n::tr("settings.window.minimize"));
-      maximize->setTooltip(i18n::tr("settings.window.maximize"));
-      close->setTooltip(i18n::tr("common.close"));
-      for (auto* b : {minimize.get(), maximize.get(), close.get()}) {
-        b->setControlHeight(Style::controlHeightSm);
-        b->setSize(Style::controlHeightSm, Style::controlHeightSm);
-      }
-      place(*header, std::move(minimize), w - 116, 17);
-      place(*header, std::move(maximize), w - 80, 17);
-      place(*header, std::move(close), w - 44, 17);
-      // A free area of the header doubles as the client-side title bar.
-      auto drag = std::make_unique<InputArea>();
-      drag->setSize(std::min(rail, arrowsX), kHeader);
-      drag->setOnPress([this](const InputArea::PointerData& press) {
-        if (press.pressed && press.button == BTN_LEFT) {
-          m_surface.beginMove(press.serial);
-        }
-      });
-      place(*header, std::move(drag), 0, 0);
-    }
+    auto header = m_header.build(renderer, w, rail, m_decoration.active());
     place(*m_root, std::move(header), 0, 0);
 
     m_bodyWidth = w - rail;
-    m_bodyHeight = h - kHeader;
+    m_bodyHeight = h - Header::kHeight;
     sidebar->setSize(rail, m_bodyHeight);
     sidebar->addChild(ui::spacer());
-    addAccount(*sidebar);
-    place(*m_root, std::move(sidebar), 0, kHeader);
+    sidebar->addChild(m_users.accountTile(renderer, isProfilePage(m_navigation.location().page), [this] {
+      navigate({"system", "profile"});
+    }));
+    place(*m_root, std::move(sidebar), 0, Header::kHeight);
 
     // Let the window clip the bottom and right strokes, leaving only the shared edge with the header and sidebar.
     constexpr float stroke = Style::borderWidth;
-    m_body = place(*m_root, box(ColorRole::Surface, m_bodyWidth + stroke, m_bodyHeight + stroke), rail, kHeader);
+    m_body =
+        place(*m_root, box(ColorRole::Surface, m_bodyWidth + stroke, m_bodyHeight + stroke), rail, Header::kHeight);
     m_body->setBorder(kSubtleOutline, stroke);
     m_body->setStyleRadii({2 * Style::radiusXl, 0, 0, 0});
 
@@ -845,21 +734,19 @@ namespace pollen {
     }
     m_widgetDrag.cancel();
     m_dropdown.closeSelectDropdown();
-    m_discoverable = nullptr;
-    m_highlightNode = nullptr;
-    m_layoutPreviews.clear();
-    m_resetButtons.clear();
+    m_layout.highlight = nullptr;
+    m_pages.forget();
     m_scroll = nullptr;
     empty(*m_body);
-    m_contentWidth = std::min(m_bodyWidth - 2 * kBodyPad, kMaxContentWidth);
-    const float left = (m_bodyWidth - m_contentWidth) / 2;
+    m_layout.width = std::min(m_bodyWidth - 2 * kBodyPad, kMaxContentWidth);
+    const float left = (m_bodyWidth - m_layout.width) / 2;
     // The first card lines up with the navigation rail.
     float scrollTop = kBodyPad - Style::spaceXs;
     float contentTop = Style::spaceXs;
     const bool atCategory = m_navigation.atCategory();
     if (!m_navigation.query().empty() || !atCategory) {
       auto crumb = row(Style::spaceXs);
-      crumb->setSize(m_contentWidth, 0);
+      crumb->setSize(m_layout.width, 0);
       if (!m_navigation.query().empty()) {
         crumb->addChild(icon("search", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
         crumb->addChild(text(i18n::tr("settings.window.search"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
@@ -875,9 +762,9 @@ namespace pollen {
             ButtonVariant::Ghost, Style::controlHeightSm
         ));
         crumb->addChild(icon("chevron-right", Style::fontSizeBody, ColorRole::OnSurfaceVariant));
-        if (m_appPicker) {
+        if (m_appPicker.isOpen()) {
           crumb->addChild(button(
-              page("apps").title(), page("apps").icon, [this] { cancelAppPicker(); }, ButtonVariant::Ghost,
+              page("apps").title(), page("apps").icon, [this] { m_appPicker.cancel(); }, ButtonVariant::Ghost,
               Style::controlHeightSm
           ));
           crumb->addChild(icon("chevron-right", Style::fontSizeBody, ColorRole::OnSurfaceVariant));
@@ -891,7 +778,13 @@ namespace pollen {
       place(*m_body, std::move(crumb), left, 9);
       scrollTop = 48;
     }
-    if (const float height = addProblems(left, scrollTop, m_config.problems()); height > 0) {
+    if (const auto problems = m_config.problems(); !problems.empty()) {
+      auto panel = problemPanel(problems, m_layout.width);
+      LayoutConstraints constraints;
+      constraints.setMaxWidth(m_layout.width);
+      const float height = panel->measure(m_surface.renderTarget().renderer(), constraints).height;
+      panel->setSize(m_layout.width, height);
+      place(*m_body, std::move(panel), left, scrollTop);
       scrollTop += height + 10;
     } else if (m_navigation.query().empty() && atCategory) {
       // Keep scrolling cards below the rounded outline without moving the first card.
@@ -901,8 +794,8 @@ namespace pollen {
     float scrollBottom = m_bodyHeight;
     if (m_model.displayDirty() && !m_model.displayPreviewing()) {
       auto actions = column(0);
-      actions->setSize(m_contentWidth, 0);
-      m_display.addActions(*actions, m_contentWidth);
+      actions->setSize(m_layout.width, 0);
+      m_display.addActions(*actions, m_layout.width);
       scrollBottom -= 82;
       place(*m_body, std::move(actions), left, scrollBottom + 6);
     }
@@ -921,18 +814,10 @@ namespace pollen {
     auto& content = *m_scroll->content();
     const float inset = left - m_scroll->viewportPaddingH();
     content.setPadding(contentTop, inset - m_scroll->scrollbarGutter(), kBodyPad, inset);
-    if (!m_navigation.query().empty()) {
-      results(content);
-    } else if (m_appPicker) {
-      appPicker(content);
-    } else if (m_navigation.location().page.empty()) {
-      domainHub(content);
-    } else {
-      detail(content);
-    }
-    if (m_highlightNode && m_restoreScroll == 0) {
+    m_pages.build(content, m_restoreFocus);
+    if (m_layout.highlight && m_restoreScroll == 0) {
       // Lands around the middle, with the settings next to it in view.
-      m_scroll->requestScrollIntoView(m_highlightNode, m_scroll->height() / 3);
+      m_scroll->requestScrollIntoView(m_layout.highlight, m_scroll->height() / 3);
     } else {
       m_scroll->requestScrollToOffset(m_restoreScroll);
     }
@@ -943,74 +828,179 @@ namespace pollen {
     m_actionsDirty = true;
   }
 
-  float SettingsWindow::addProblems(float left, float top, const std::vector<ConfigSync::Problem>& problems) {
-    if (problems.empty()) {
-      return 0;
-    }
-    const auto ink = colorSpecFromRole(ColorRole::OnErrorContainer);
-    auto panel = ui::column({
-        .align = FlexAlign::Stretch,
-        .paddingV = Style::spaceXs,
-        .paddingH = Style::spaceMd,
-        .fill = colorSpecFromRole(ColorRole::ErrorContainer),
-        .radius = Style::radiusLg,
-        .width = m_contentWidth,
-    });
-    for (const auto& problem : problems) {
-      // Rows grow with wrapped text instead of truncating it; 40 px keeps one-line rows aligned with the buttons.
-      auto line =
-          ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm, .paddingV = Style::spaceXs, .minHeight = 40});
-      line->addChild(ui::glyph({.glyph = "alert-circle", .glyphSize = Style::fontSizeTitle, .color = ink}));
-      auto copy = ui::column({.align = FlexAlign::Stretch, .flexGrow = 1});
-      auto message = ui::label({
-          .text = StringUtils::inlineCodeMarkup(problem.message),
-          .font = {.size = Style::fontSizeCaption, .weight = FontWeight::Medium},
-          .color = ink,
-          .maxLines = 3,
-      });
-      message->setUseMarkup(true);
-      copy->addChild(std::move(message));
-      line->addChild(std::move(copy));
-      if (problem.discard) {
-        line->addChild(button(
-            i18n::tr("settings.window.discard"), "", problem.discard, ButtonVariant::Outline, Style::controlHeightSm
-        ));
-      }
-      if (problem.retry) {
-        line->addChild(button(
-            i18n::tr("settings.window.retry"), "refresh", problem.retry, ButtonVariant::Primary, Style::controlHeightSm
-        ));
-      }
-      panel->addChild(std::move(line));
-    }
-    LayoutConstraints width;
-    width.setMaxWidth(m_contentWidth);
-    const float height = panel->measure(m_surface.renderTarget().renderer(), width).height;
-    panel->setSize(m_contentWidth, height);
-    place(*m_body, std::move(panel), left, top);
-    return height;
-  }
-
   void SettingsWindow::updateActions() {
-    m_backButton->setEnabled(m_navigation.canGoBack() || !m_navigation.query().empty() || m_appPicker);
-    for (const auto& [p, reset] : m_resetButtons) {
-      const bool can = m_config.canReset(*p);
-      reset->setEnabled(can);
-      // In a heading the button also tells that something in the section has changed.
-      reset->setVisible(can || !p->inlineSection());
-    }
+    m_header.setCanGoBack(m_navigation.canGoBack() || !m_navigation.query().empty() || m_appPicker.isOpen());
+    m_pages.updateActions();
     m_toast.sync(
         *m_root, m_surface.renderTarget().renderer(), m_bodyWidth, m_dialogs.editsDraft() ? m_dialogs.body() : nullptr
     );
     m_actionsDirty = false;
   }
 
-  void SettingsWindow::updatePreview() {
-    for (auto& [slot, mode] : m_layoutPreviews) {
-      empty(*slot);
-      slot->addChild(layoutPreview(m_model, mode, slot->width(), slot->height()));
-    }
-    m_previewDirty = false;
+  PageHost SettingsWindow::pageHost() {
+    return {
+        .model = m_model,
+        .config = m_config,
+        .navigation = m_navigation,
+        .dialogs = m_dialogs,
+        .toast = m_toast,
+        .layout = m_layout,
+        .renderer = [this] -> Renderer& { return m_surface.renderTarget().renderer(); },
+        .requestLayout = [this] { m_surface.requestLayout(); },
+        .requestBody = [this](bool keepScroll) { requestBody(keepScroll); },
+        .refreshActions =
+            [this] {
+              m_actionsDirty = true;
+              m_surface.requestLayout();
+            },
+        .navigate =
+            [this](Location location, std::string highlight) { navigate(std::move(location), std::move(highlight)); },
+    };
   }
 
+  std::unique_ptr<Node> SettingsWindow::appIcon(const apps::Application& app, float size) {
+    return apps::appIcon(
+        app, size, m_surface.renderTarget().renderer(),
+        {.theme = selected(m_model, "shell.icon_theme"),
+         .bufferScale = m_surface.effectiveBufferScale(),
+         .loaded = [this] { m_surface.requestLayout(); }}
+    );
+  }
+
+  void SettingsWindow::pointer(const PointerEvent& e) {
+    if (m_dropdown.isSelectDropdownOpen()) {
+      if (m_dropdown.onPointerEvent(e)) {
+        return;
+      }
+      if (e.type == PointerEvent::Type::Button && e.pressed) {
+        m_dropdown.closeSelectDropdown();
+        return;
+      }
+    }
+    if (e.surface != m_surface.wlSurface() || (m_model.displayPreviewing() && !m_dialogs.visible())) {
+      return;
+    }
+    const auto x = static_cast<float>(e.sx), y = static_cast<float>(e.sy);
+    switch (e.type) {
+    case PointerEvent::Type::Enter:
+      m_dispatcher.pointerEnter(x, y, e.serial);
+      break;
+    case PointerEvent::Type::Leave:
+      m_dispatcher.pointerLeave();
+      break;
+    case PointerEvent::Type::Motion:
+      m_dispatcher.pointerMotion(x, y, e.serial);
+      break;
+    case PointerEvent::Type::Button:
+      m_tooltip.schedule(nullptr);
+      if (e.pressed && m_keybindCapture.finishing()) {
+        m_keybindCapture.stop();
+      }
+      // Mice report their thumb buttons as either pair. An open dialog or a drag in progress stays put.
+      if (const bool goBack = e.button == BTN_SIDE || e.button == BTN_BACK;
+          (goBack || e.button == BTN_EXTRA || e.button == BTN_FORWARD)
+          && !m_dialogs.isOpen()
+          && !m_colorDialog.isOpen()) {
+        if (e.pressed && !m_dispatcher.pointerCaptured()) {
+          goBack ? back() : forward();
+        }
+        return;
+      }
+      m_dispatcher.pointerButton(x, y, e.button, e.pressed, e.serial, e.time, e.touch);
+      break;
+    case PointerEvent::Type::Axis:
+      m_tooltip.schedule(nullptr);
+      if (m_model.displayPreviewing()) {
+        return;
+      }
+      m_dispatcher.pointerAxis(
+          x, y, e.axis, e.axisSource, e.axisValue, e.axisDiscrete, e.axisValue120, e.axisLines, e.axisGestureSerial
+      );
+      break;
+    }
+    m_keybindCapture.sync();
+  }
+
+  bool SettingsWindow::recordingChord() const {
+    const auto* focus = m_dispatcher.focusedArea();
+    return focus && focus->capturesAllKeys();
+  }
+
+  void SettingsWindow::keyboard(const KeyboardEvent& e) {
+    if (e.pressed) {
+      m_tooltip.schedule(nullptr);
+    }
+    if (m_dropdown.isSelectDropdownOpen()) {
+      m_dropdown.onKeyboardEvent(e);
+      return;
+    }
+    if (m_wayland.lastKeyboardSurface() != m_surface.wlSurface()) {
+      return;
+    }
+    if (m_keybindCapture.finishing()) {
+      if (!e.pressed) {
+        m_keybindCapture.keyReleased(e.key);
+        m_keybindCapture.finish();
+      }
+      return;
+    }
+    if (m_colorDialog.isOpen()) {
+      if (!e.pressed || !m_colorDialog.keyPressed(e)) {
+        m_dispatcher.keyEvent(e.sym, e.utf32, e.modifiers, e.pressed, e.preedit);
+      }
+      return;
+    }
+    const bool wasRecording = recordingChord();
+    if (e.pressed && !wasRecording && m_dialogs.keyPressed(e)) {
+      return;
+    }
+    if (wasRecording) {
+      if (e.repeat) {
+        return;
+      }
+      if (e.pressed) {
+        m_keybindCapture.keyPressed(e.key);
+      } else {
+        m_keybindCapture.keyReleased(e.key);
+      }
+    }
+    if (e.pressed && !wasRecording && !m_dialogs.isOpen()) {
+      if ((e.modifiers & KeyMod::Ctrl) && (e.sym == XKB_KEY_f || e.sym == XKB_KEY_l)) {
+        if (auto* search = m_header.search()) {
+          m_dispatcher.setFocus(search->inputArea());
+          search->selectAll();
+        }
+        return;
+      }
+      if ((e.modifiers & KeyMod::Alt) && KeySymbol::isLeft(e.sym)) {
+        back();
+        return;
+      }
+      if ((e.modifiers & KeyMod::Alt) && KeySymbol::isRight(e.sym)) {
+        forward();
+        return;
+      }
+      if (KeySymbol::isEscape(e.sym) && !m_navigation.query().empty()) {
+        clearSearch();
+        return;
+      }
+      if (KeySymbol::isEscape(e.sym) && m_appPicker.isOpen()) {
+        m_appPicker.cancel();
+        return;
+      }
+      if (KeySymbol::isTab(e.sym)) {
+        m_dispatcher.cycleTabFocus((e.modifiers & KeyMod::Shift) != 0 || e.sym == XKB_KEY_ISO_Left_Tab);
+        return;
+      }
+    }
+    m_dispatcher.keyEvent(e.sym, e.utf32, e.modifiers, e.pressed, e.preedit);
+    if (wasRecording && !recordingChord()) {
+      m_keybindCapture.finish();
+    } else {
+      m_keybindCapture.sync();
+      if (!wasRecording && recordingChord() && e.pressed) {
+        m_keybindCapture.keyPressed(e.key);
+      }
+    }
+  }
 } // namespace pollen

@@ -251,6 +251,34 @@ namespace pollen {
     }
   }
 
+  std::unique_ptr<ui::ActionItem> UsersPage::accountTile(Renderer& renderer, bool chosen, std::function<void()> open) {
+    auto tile = ui::row({
+        .align = FlexAlign::Center,
+        .gap = Style::spaceMd,
+        .padding = Style::spaceSm,
+        .styleRadius = Style::radiusMd,
+    });
+    const auto person = profile();
+    tile->addChild(avatar(renderer, person, Style::controlHeight));
+    auto copy = column(Style::spaceXs);
+    copy->setFlexGrow(1);
+    auto name = text(person.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+    name->setEllipsize(TextEllipsize::End);
+    auto edit = text(i18n::tr("settings.users.manage-accounts"), Style::fontSizeCaption);
+    edit->setEllipsize(TextEllipsize::End);
+    auto chevron = icon("chevron-right", Style::fontSizeBody);
+    ActionOverlayOptions options{
+        .chosen = chosen,
+        .style = {.restFill = colorSpecFromRole(ColorRole::Surface)},
+        .parts = {{name.get()}, {edit.get(), ColorRole::OnSurfaceVariant}, {chevron.get(), ColorRole::OnSurfaceVariant}}
+    };
+    copy->addChild(std::move(name));
+    copy->addChild(std::move(edit));
+    tile->addChild(std::move(copy));
+    tile->addChild(std::move(chevron));
+    return ui::actionItem(std::move(tile), std::move(open), std::move(options));
+  }
+
   Flex& UsersPage::addList(Flex& content, Renderer& renderer) {
     if (!m_list) {
       refresh();

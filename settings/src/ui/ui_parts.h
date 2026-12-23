@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 
 class DragDropController;
@@ -21,6 +22,16 @@ namespace pollen::parts {
     std::string key;
     bool enabled;
   };
+  // A chip dropped at another place.
+  struct ReorderMove {
+    ReorderKind kind;
+    std::string source;
+    std::size_t from;
+    std::string destination;
+    std::size_t to;
+  };
+  // Reads what the drag controller reports about a drop.
+  std::optional<ReorderMove> reorderMove(std::string_view callback, std::string_view payload, std::string_view target);
   std::unique_ptr<DropZone>
   insertionZone(const ReorderLane& lane, std::size_t index, float width, float height, float slop);
   std::unique_ptr<Flex> reorderChip(
@@ -304,6 +315,29 @@ namespace pollen::parts {
     }
     copy->setFlexGrow(1);
     return copy;
+  }
+
+  // The heading of a page, with an optional button beside its title.
+  inline std::unique_ptr<Flex> pageHeading(
+      std::string_view eyebrow, std::string_view title, std::string_view subtitle,
+      std::unique_ptr<Node> action = nullptr
+  ) {
+    auto heading = column(Style::spaceSm);
+    if (!eyebrow.empty()) {
+      heading->addChild(text(eyebrow, Style::fontSizeMini, ColorRole::Primary, FontWeight::SemiBold));
+    }
+    auto titleRow = row(Style::spaceMd);
+    auto titleLabel = text(title, Style::fontSizeHeader * 1.45F, ColorRole::OnSurface, FontWeight::SemiBold, 0);
+    titleLabel->setFlexGrow(1);
+    titleRow->addChild(std::move(titleLabel));
+    if (action) {
+      titleRow->addChild(std::move(action));
+    }
+    heading->addChild(std::move(titleRow));
+    if (!subtitle.empty()) {
+      heading->addChild(text(subtitle, Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3));
+    }
+    return heading;
   }
 
   inline auto fieldRow(std::string_view title, std::string_view hint = {}) {

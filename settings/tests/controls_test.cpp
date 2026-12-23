@@ -85,6 +85,19 @@ namespace {
     TEST_CHECK(clicks == 1);
   }
 
+  void reorderDrops() {
+    using parts::reorderMove;
+    const auto bar = reorderMove("move-widget", "bar.start|2", "bar.end|0");
+    TEST_CHECK(bar && bar->kind == parts::ReorderKind::Bar);
+    TEST_CHECK(bar->source == "bar.start" && bar->from == 2 && bar->destination == "bar.end" && bar->to == 0);
+    const auto home = reorderMove("move-home-control", "left|0", "right|11");
+    TEST_CHECK(home && home->kind == parts::ReorderKind::Home && home->to == 11);
+    TEST_CHECK(!reorderMove("other", "left|0", "right|1"));
+    TEST_CHECK(!reorderMove("move-widget", "bar.start", "bar.end|0"));
+    TEST_CHECK(!reorderMove("move-widget", "bar.start|1x", "bar.end|0"));
+    TEST_CHECK(!reorderMove("move-widget", "bar.start|", "bar.end|0"));
+  }
+
   void startupControls() {
     UiTestRenderer renderer;
     StringList commands{"one", "two", "one"};
@@ -408,6 +421,7 @@ int main() {
   });
   reorderChips();
   startupControls();
+  reorderDrops();
   dragDisplay();
   workspaceTiles();
   sliderValues();

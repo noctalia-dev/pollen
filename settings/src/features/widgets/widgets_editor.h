@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/config_sync.h"
 #include "app/navigation.h"
 #include "app/notice.h"
 #include "dialogs/dialogs.h"
@@ -19,6 +20,7 @@ namespace pollen {
   struct WidgetsHost {
     Model& model;
     Navigation& navigation;
+    ConfigSync& config;
     Dialogs& dialogs;
     DragDropController& dragController;
     std::function<bool()> canEditDesktop;
@@ -26,9 +28,7 @@ namespace pollen {
     std::function<void()> clearFocus;
     std::function<void()> requestBody;
     std::function<void(const std::string&, Notice)> feedback;
-    std::function<void(const Setting&)> commitSetting;
-    std::function<std::string&()> listPicker;
-    std::function<std::string&()> newListItem;
+    std::function<void()> closeListPicker;
     std::function<void(Node*)> setHighlightNode;
     std::function<void(Flex&, const std::vector<const Setting*>&)> addSections;
   };
@@ -40,7 +40,6 @@ namespace pollen {
     void addSurfaceManagement(Flex& content, float contentWidth);
     void addWidgetSections(Flex& content, float contentWidth);
     void openPicker(std::string target);
-    void addListEditor(Flex& content, const Setting& setting);
 
     void resetSurfaceState();
 

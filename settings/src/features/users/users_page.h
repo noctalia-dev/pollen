@@ -14,6 +14,10 @@ class Input;
 class Node;
 class Renderer;
 
+namespace ui {
+  class ActionItem;
+}
+
 namespace pollen {
   class Model;
 
@@ -45,6 +49,8 @@ namespace pollen {
     void refresh();
     users::Profile profile() const;
     std::unique_ptr<Box> avatar(Renderer& renderer, const users::Profile& person, float size);
+    // Shows who is signed in, for the sidebar.
+    std::unique_ptr<ui::ActionItem> accountTile(Renderer& renderer, bool chosen, std::function<void()> open);
     Flex& addList(Flex& content, Renderer& renderer);
 
   private:

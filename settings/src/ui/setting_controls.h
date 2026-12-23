@@ -1,0 +1,66 @@
+#pragma once
+
+#include "app/page_host.h"
+#include "dialogs/color_dialog.h"
+#include "features/apps/associations.h"
+#include "features/apps/startup.h"
+#include "model/model.h"
+#include "render/scene/node.h"
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+class FileChooser;
+class Flex;
+
+namespace pollen {
+  struct SettingControlsHost {
+    ColorDialog& colorDialog;
+    FileChooser& fileChooser;
+    // Closes an open menu and drops focus before another window takes over.
+    std::function<void()> releaseInput;
+    std::function<void(Flex&)> addBarSections;
+    std::function<void(Flex&, const Setting&)> addHomeLayout;
+    std::function<std::unique_ptr<Node>(const apps::Application&, float size)> appIcon;
+    std::function<void(std::string key, std::string title, Association target)> chooseApp;
+    // A setting that illustrations depict changed.
+    std::function<void()> previewChanged;
+  };
+
+  // Shows settings as rows of controls and stores what the user picks.
+  class SettingControls {
+  public:
+    SettingControls(PageHost page, SettingControlsHost host);
+
+    // `nested` adds the groups to the card `content` sits on instead of giving each its own.
+    void addSections(Flex& content, const std::vector<const Setting*>& all, bool nested = false);
+    void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
+    std::unique_ptr<Node> settingRow(const Setting& s);
+    std::unique_ptr<Node> control(const Setting& s);
+    void addListEditor(Flex& content, const Setting& s);
+    // Marks the row a search result opened.
+    void markHighlight(Flex& line, const Setting& s);
+
+    bool controlEnabled(const Setting& s) const;
+    void change(const Setting& s, const Value& value);
+    void openFilePicker(const Setting& field, std::function<void(const std::string&)> choose = {});
+
+    // Forgets the entry being added to the list `field`, or to any list.
+    void closeListPicker(std::string_view field = {});
+
+  private:
+    void commit(const Setting& s);
+    // Rebuilds the row or rule field that shows `field`.
+    void refreshControl(const Setting& field);
+    void setColor(const Setting& field, const std::string& value);
+    void saveStartupCommand(const Setting& field, startup::Command command);
+    void applyPath(const Setting& field, const std::string& path);
+
+    PageHost m_page;
+    SettingControlsHost m_host;
+    std::string m_listPicker, m_newListItem; // The list being added to, and the entry chosen for it.
+  };
+} // namespace pollen

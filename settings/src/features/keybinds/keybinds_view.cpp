@@ -1,5 +1,6 @@
 #include "core/input/key_chord.h"
 #include "features/keybinds/keybinds_editor.h"
+#include "features/scratchpads/scratchpad_controls.h"
 #include "i18n/i18n.h"
 #include "ui/controls/input.h"
 #include "ui/controls/keybind_recorder.h"
@@ -129,7 +130,7 @@ namespace pollen {
       line->addChild(std::move(editButton));
       const bool reset = !isDefault && m_host.model.keybinds.hasDefault(i);
       auto remove = button(
-          "", reset ? "arrow-back-up" : "trash", [this, i] { m_host.removeKeybind(i); }, ButtonVariant::Ghost,
+          "", reset ? "arrow-back-up" : "trash", [this, i] { this->remove(i); }, ButtonVariant::Ghost,
           Style::controlHeightSm
       );
       remove->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.keybinds.remove"));
@@ -151,6 +152,22 @@ namespace pollen {
     section->addChild(std::move(list));
     content.addChild(std::move(section));
     content.addChild(infoBox(i18n::tr("settings.keybinds.app-hint")));
+  }
+
+  void KeybindsEditor::remove(std::size_t index, std::string_view target) {
+    const bool reset = !m_host.model.keybinds.isDefault(index) && m_host.model.keybinds.hasDefault(index);
+    if (!m_host.model.restoreKeybind(index, target)) {
+      openScratchpadPrompt(
+          m_host.dialogs,
+          {i18n::tr("settings.scratchpads.restore"), i18n::tr("settings.window.restore-default"),
+           m_host.model.scratchpadTargets(), [this, index](std::string_view next) { remove(index, next); }}
+      );
+      return;
+    }
+    m_host.requestBody();
+    if (m_host.saveUmbriel()) {
+      m_host.feedback(i18n::tr(reset ? "settings.keybinds.restored" : "settings.keybinds.removed"), Notice::Success);
+    }
   }
 
   void KeybindsEditor::edit(std::optional<std::size_t> index) {
@@ -607,7 +624,7 @@ namespace pollen {
             );
       } else if (target) {
         optionRow(group, i18n::tr("settings.collections.scratchpad"))
-            ->addChild(m_host.scratchpadSelect(*target, width, false, [&command](const auto& name) {
+            ->addChild(scratchpadSelect(m_host.model, *target, width, false, [&command](const auto& name) {
               command = scratchpadCommand(command, name);
             }));
       } else if (arguments && action->name == "submap") {

@@ -1,53 +1,48 @@
 #pragma once
 
 #include "app/config_sync.h"
+#include "app/header.h"
 #include "app/navigation.h"
 #include "app/notice.h"
+#include "app/page_host.h"
 #include "app/toast.h"
 #include "app/tooltip.h"
 #include "core/files/file_chooser.h"
 #include "core/timer_manager.h"
 #include "dialogs/color_dialog.h"
 #include "dialogs/dialogs.h"
-#include "features/apps/associations.h"
-#include "features/apps/startup.h"
+#include "features/apps/app_picker.h"
 #include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
 #include "features/keybinds/keybinds_editor.h"
 #include "features/network/network_page.h"
+#include "features/pages/collections.h"
+#include "features/pages/home_layout.h"
+#include "features/pages/pages.h"
 #include "features/rules/rules_editor.h"
 #include "features/time/time_section.h"
 #include "features/users/users_page.h"
 #include "features/widgets/widgets_editor.h"
 #include "model/model.h"
+#include "platform/decoration.h"
 #include "platform/keybind_capture.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/select_dropdown_popup.h"
 #include "ui/drag_drop_controller.h"
+#include "ui/setting_controls.h"
 #include "wayland/toplevel_surface.h"
 
-#include <filesystem>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
-#include <variant>
-#include <vector>
 
 class Box;
-class Button;
 class Flex;
-class Image;
-class Input;
-class Label;
-class Toggle;
 class ScrollView;
-class Select;
 class RenderContext;
 class Renderer;
 class TextInputService;
-struct zxdg_toplevel_decoration_v1;
 struct KeyboardEvent;
 struct PointerEvent;
 
@@ -82,62 +77,22 @@ namespace pollen {
     void rebuildChrome();
     void rebuildBody();
     void updateActions();
-    std::unique_ptr<Button> resetButton(const Page& p);
-    void addLayoutPicker(Flex& content, float width);
-    void appPicker(Flex& content);
-    void beginAppPicker(std::string key, std::string title, Association target);
     std::unique_ptr<Node> appIcon(const apps::Application& app, float size);
-    void cancelAppPicker();
     void requestBody(bool keepScroll = false);
     // Shows new service data, unless that would disturb an edit in progress.
     void refreshBody(bool visible);
     // A message with `undo` offers it as a button and stays longer.
-    void feedback(const std::string& msg = {}, Notice kind = Notice::Info, std::function<void()> undo = {});
+    void feedback(const std::string& message = {}, Notice kind = Notice::Info, std::function<void()> undo = {});
     void clearFeedback();
-    void change(const Setting& s, const Value& value);
     bool canRefreshConfig() const;
     void refreshServices();
     bool timeVisible() const {
-      return m_navigation.location().page == kRegionTimePage && m_navigation.query().empty() && !m_appPicker;
+      return m_navigation.location().page == kRegionTimePage && m_navigation.query().empty() && !m_appPicker.isOpen();
     }
     bool networkVisible() const;
     bool calendarVisible() const;
-    void syncDiscoverability(std::optional<bool> enabled = {});
     void applyEffects(std::uint16_t effects);
-    void commitSetting(const Setting& field);
-    // Places one error panel listing `problems` and returns its height, 0 when there are none.
-    float addProblems(float left, float top, const std::vector<ConfigSync::Problem>& problems);
-    void domainHub(Flex& content);
-    void detail(Flex& content);
-    void results(Flex& content);
-    void addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle);
-    std::unique_ptr<Node> wallpaperRow();
-    void addPageCard(Flex& parent, const Page& page, float width);
-    void addOptions(Flex& content, const Page& p, const std::vector<const Setting*>& fields);
-    // `nested` adds the groups to the card `content` sits on instead of giving each its own.
-    void addSections(Flex& content, const std::vector<const Setting*>& all, bool nested = false);
-    void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
-    void markHighlight(Flex& line, const Setting& s);
-    std::unique_ptr<Node> settingRow(const Setting& s);
-    void addHomeLayout(Flex& block, const Setting& field);
-    void saveStartupCommand(const Setting& field, startup::Command command);
-    std::unique_ptr<Node> control(const Setting& s);
-    void updatePreview();
-    // Rebuilds the row or rule field that shows `field`.
-    void refreshControl(const Setting& field);
-    void setColor(const Setting& field, const std::string& value);
-    void openFilePicker(const Setting& field, std::function<void(const std::string&)> choose = {});
-    void applyPath(const Setting& field, const std::string& path);
-    void addCollection(Flex& content, Collection& collection);
-    void addEntryActions(Flex& line, Collection& collection, std::size_t index);
-    void resetPage(const Page& current, std::string_view target = {});
-    void removeKeybind(std::size_t index, std::string_view target = {});
-    void removeEntry(Collection& collection, std::string_view target = {});
-    std::unique_ptr<Node> scratchpadSelect(
-        std::string_view current, float width, bool optional, std::function<void(const std::string&)> onChange
-    );
-    void addAccount(Flex& sidebar);
-    bool controlEnabled(const Setting& s) const;
+    PageHost pageHost();
 
     WaylandConnection& m_wayland;
     RenderContext& m_render;
@@ -149,9 +104,8 @@ namespace pollen {
     AnimationManager m_animations;
     DragDropController m_widgetDrag;
     InputDispatcher m_dispatcher;
-    zxdg_toplevel_decoration_v1* m_decoration = nullptr;
+    ServerDecoration m_decoration;
     KeybindCapture m_keybindCapture;
-    bool m_serverDecorated = false;
     ToplevelSurface m_surface;
     SelectDropdownPopup m_dropdown;
     std::unique_ptr<Box> m_root;
@@ -170,22 +124,19 @@ namespace pollen {
     NetworkPage m_network;
     TimeSection m_time;
     UsersPage m_users;
-    Image* m_logo = nullptr;
-    bool m_logoDirty = true;
-    Input* m_search = nullptr;
-    Button* m_backButton = nullptr;
+    PageLayout m_layout;
+    SettingControls m_controls;
+    HomeLayout m_homeLayout;
+    CollectionEditor m_collections;
+    AppPicker m_appPicker;
+    Pages m_pages;
+    Header m_header;
     ScrollView* m_scroll = nullptr;
-    std::vector<std::pair<const Page*, Button*>> m_resetButtons;
-    Node* m_highlightNode = nullptr;
-    std::optional<apps::Selection> m_appPicker;
-    std::string m_listPicker, m_newListItem;
-    std::vector<std::pair<Box*, std::string>> m_layoutPreviews;
-    float m_contentWidth = 0, m_bodyWidth = 0, m_bodyHeight = 0;
+    float m_bodyWidth = 0, m_bodyHeight = 0;
     float m_restoreScroll = 0;
     std::uint32_t m_width = 0, m_height = 0;
     bool m_chromeDirty = true, m_bodyDirty = true, m_actionsDirty = true, m_previewDirty = false;
     bool m_restoreFocus = false;
-    Toggle* m_discoverable = nullptr;
     Timer m_refreshTimer;
   };
 } // namespace pollen
