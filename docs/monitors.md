@@ -20,6 +20,12 @@ Choose **Preview** to try the layout. Choose **Keep changes** within 15 seconds 
 
 **Reset page** restores the layout from your Umbriel configuration. You can preview this layout before saving it. Clear any temporary display overrides you set through Umbriel before starting a preview.
 
+## Fullscreen games and video
+
+Select a screen in **Settings → Devices → Displays** and look under **Display features**. **Direct scanout** lets compatible fullscreen apps send frames straight to the display, which can reduce GPU work.
+
+**Allow tearing** can reduce input lag, but you may see a horizontal split during motion. Turn it on for the display before requesting tearing in a [window rule](reference/rules.md#windowrule).
+
 ## Move a window
 
 Drag the title bar toward the other screen. If you can’t grab the title bar, hold **Super** and drag inside the window. To find a window without moving it, search for its title in the [launcher](windows.md).

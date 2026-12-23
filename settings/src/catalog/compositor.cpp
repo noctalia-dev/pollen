@@ -227,8 +227,11 @@ namespace pollen {
     }
 
     void displaySettings(std::vector<Setting>& out) {
-      Section display{out,       compositor,      "displays", "color",
+      Section display{out,       compositor,      "displays", "display-features",
                       "output.", Storage::Output, false,      {Condition::whenTrue("output.enabled")}};
+      display.flag("direct_scanout", true);
+      display.flag("tearing");
+      display.group = "color";
       display.select("color_profile", {"None", "From display (EDID)"});
       display.select("bit_depth", {"8 bit", "10 bit"}).token("8 bit", 8).token("10 bit", 10);
       display.number("sdr_white", 203, 80, 1000, " nits").scale(1);

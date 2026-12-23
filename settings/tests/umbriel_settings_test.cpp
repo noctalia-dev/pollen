@@ -635,7 +635,11 @@ namespace {
     reject(Error::Busy, {{"err", "an output preview is already active"}});
     reject(Error::Failed, {{"err", "bad mode"}});
     reject(Error::Failed, {{"ok", {{"id", 1}, {"timeout_ms", -1}}}});
-    preview(41, {{"output.DP-1.scale", 1.25}});
+    const auto& scanout = setting("output.direct_scanout");
+    const auto& tearing = setting("output.tearing");
+    TEST_CHECK(model.get(scanout) == Value{true} && model.get(tearing) == Value{false});
+    TEST_CHECK(model.set(scanout, false) && model.set(tearing, true));
+    preview(41, {{"output.DP-1.scale", 1.25}, {"output.DP-1.direct_scanout", false}, {"output.DP-1.tearing", true}});
     {
       std::jthread server([&] {
         TEST_CHECK((peer.request({{"ok", nullptr}}) == Json{{"cmd", "output-revert"}, {"id", 41}}));
@@ -645,6 +649,7 @@ namespace {
     }
     TEST_CHECK(saved.empty() && runtime.at("layout").at("gap") == 9);
     TEST_CHECK(model.get("output.scale") == Value{"100%"});
+    TEST_CHECK(model.get(scanout) == Value{true} && model.get(tearing) == Value{false});
 
     // Drag the second screen left, keep it, then immediately put it back on the right.
     model.selectDisplay(1);
@@ -695,6 +700,24 @@ namespace {
     peer.outputs[1]["logical_size"] = {{"width", 1920}, {"height", 1080}};
     confirm(46);
     TEST_CHECK(model.selectedDisplay() == 1 && model.displayLayout().size() == 2);
+
+    // Override the second screen's handwritten policy, then reset it without touching the first.
+    peer.layers["base"]["output"]["HDMI-A-1"] = {{"direct_scanout", false}, {"tearing", true}};
+    saved = Json::object();
+    TEST_CHECK(peer.load(store, model));
+    model.selectDisplay(1);
+    TEST_CHECK(model.get(scanout) == Value{false} && model.get(tearing) == Value{true});
+    TEST_CHECK(model.set(scanout, true) && model.set(scanout, false) && !model.displayDirty());
+    TEST_CHECK(model.set(scanout, true) && model.set(tearing, false));
+    preview(47, {{"output.HDMI-A-1.direct_scanout", true}, {"output.HDMI-A-1.tearing", false}});
+    saved["output"]["HDMI-A-1"] = {{"direct_scanout", true}, {"tearing", false}};
+    confirm(47);
+    TEST_CHECK(model.get(scanout) == Value{true} && model.get(tearing) == Value{false});
+    TEST_CHECK(model.resetPage("displays"));
+    TEST_CHECK(model.get(scanout) == Value{false} && model.get(tearing) == Value{true});
+    preview(48, Json::object(), {"output.HDMI-A-1.direct_scanout", "output.HDMI-A-1.tearing"});
+    saved = Json::object();
+    confirm(48);
   }
 } // namespace
 

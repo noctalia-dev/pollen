@@ -146,6 +146,10 @@ namespace pollen {
     if (field.id == "output.enabled") {
       return setDisplayEnabled(m_display, std::get<bool>(value));
     }
+    if (display && field.control == Control::Toggle) {
+      setDisplayToggle(m_display, field, std::get<bool>(value));
+      return true;
+    }
     auto& values = display ? m_draft.outputs[m_display] : m_workspaceOutputs[m_workspaceOutput];
     if (inherits(field, value)) {
       values.erase(field.id);
@@ -168,16 +172,20 @@ namespace pollen {
     return false;
   }
 
+  void Model::setDisplayToggle(std::size_t index, const Setting& field, bool enabled) {
+    auto& fields = m_draft.outputs[index];
+    // Toggling back to an inherited value should leave no new override (displayPreview).
+    fields.erase(field.id);
+    if (std::get<bool>(outputValueAt(field, index)) != enabled || m_confirmed.outputs[index].contains(field.id)) {
+      fields[field.id] = enabled;
+    }
+  }
+
   bool Model::setDisplayEnabled(std::size_t index, bool enabled) {
     if (displayPreviewing() || index >= m_monitors.size() || (!enabled && !canDisableDisplay(index))) {
       return false;
     }
-    auto& fields = m_draft.outputs[index];
-    // Toggling back to an inherited value should leave no new override.
-    fields.erase("output.enabled");
-    if (displayEnabled(index) != enabled || m_confirmed.outputs[index].contains("output.enabled")) {
-      fields["output.enabled"] = enabled;
-    }
+    setDisplayToggle(index, setting("output.enabled"), enabled);
     selectDisplay(enabled ? index : m_display);
     return true;
   }

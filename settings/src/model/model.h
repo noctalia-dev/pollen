@@ -255,6 +255,7 @@ namespace pollen {
   private:
     bool matchesConditions(const std::vector<Condition>& conditions) const;
     void applyEffects(const Setting& s);
+    void setDisplayToggle(std::size_t index, const Setting& field, bool enabled);
     bool setTemperature(const Setting& s, const Value& value);
     bool resetWithScratchpads(std::string_view page, std::string_view target);
     void retargetScratchpad(std::string_view from, std::string_view to);

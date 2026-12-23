@@ -2735,6 +2735,10 @@
           "description": "Switch from last to first workspace and vice versa.",
           "label": "Wrap workspace switching"
         },
+        "direct-scanout": {
+          "description": "Skip composition when a fullscreen app can send frames straight to the display.",
+          "label": "Direct scanout"
+        },
         "enabled": {
           "description": "Include this screen in the desktop arrangement.",
           "label": "Enable display"
@@ -2768,6 +2772,10 @@
         "sdr-white": {
           "description": "Set the brightness of white for standard content in HDR.",
           "label": "SDR white level"
+        },
+        "tearing": {
+          "description": "Reduce input lag in fullscreen apps that request it. The image may briefly split.",
+          "label": "Allow tearing"
         },
         "transform": {
           "description": "Rotate the display to match its position.",
@@ -3578,6 +3586,7 @@
           "label": "Shadow"
         },
         "tearing": {
+          "description": "To allow tearing for this window, enable it for the display too.",
           "label": "Allow tearing"
         },
         "title-bar": {
