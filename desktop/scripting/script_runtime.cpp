@@ -807,13 +807,13 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::AsyncHttpResult) {
-        if (event.hostId != host->context().hostId || !host->hasAsyncHttpCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().http.hasCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
         const bool ok = event.httpIsDownload
-            ? host->callAsyncDownloadCallback(event.callbackRef, event.httpOk, event.budget)
-            : host->callAsyncHttpCallback(
+            ? host->platform().http.callDownloadCallback(event.callbackRef, event.httpOk, event.budget)
+            : host->platform().http.callResponseCallback(
                   event.callbackRef, event.httpOk, event.httpStatus, event.httpBody, event.budget
               );
         return collectResult(event, "http callback", ok);
@@ -895,21 +895,22 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::HttpStreamLine) {
-        if (event.hostId != host->context().hostId || !host->hasHttpStream(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().http.hasStream(event.callbackRef)) {
           return std::nullopt; // stale (reloaded host) or stopped stream
         }
         bindingContext.beginCallback();
-        const bool ok = host->callHttpStreamLineCallback(event.callbackRef, event.first, event.budget);
+        const bool ok = host->platform().http.callStreamLineCallback(event.callbackRef, event.first, event.budget);
         return collectResult(event, "http stream callback", ok);
       }
 
       if (event.kind == ScriptEventKind::HttpStreamClosed) {
-        if (event.hostId != host->context().hostId || !host->hasHttpStream(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().http.hasStream(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok =
-            host->callHttpStreamCloseCallback(event.callbackRef, event.httpOk, event.httpStatus, event.budget);
+        const bool ok = host->platform().http.callStreamCloseCallback(
+            event.callbackRef, event.httpOk, event.httpStatus, event.budget
+        );
         return collectResult(event, "http stream close callback", ok);
       }
 
@@ -1011,7 +1012,7 @@ namespace scripting {
           state->enqueueAsyncProcessMatchResult(hostId, callbackRef, matched);
         }
       });
-      host->setAsyncHttpResultHandler(
+      host->platform().http.setResultHandler(
           [weak](std::uint64_t hostId, int callbackRef, bool ok, int status, std::string body, bool isDownload) {
             if (auto state = weak.lock()) {
               state->enqueueAsyncHttpResult(hostId, callbackRef, ok, status, std::move(body), isDownload);
@@ -1037,7 +1038,7 @@ namespace scripting {
           state->enqueueStreamLine(hostId, callbackRef, std::move(line));
         }
       });
-      host->setHttpStreamEventHandler(
+      host->platform().http.setStreamEventHandler(
           [weak](std::uint64_t hostId, int streamKey, bool closed, std::string line, bool ok, int status) {
             if (auto state = weak.lock()) {
               state->enqueueHttpStreamEvent(hostId, streamKey, closed, std::move(line), ok, status);

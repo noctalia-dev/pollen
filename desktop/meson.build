@@ -430,6 +430,7 @@ _desktop_scripting_lib = static_library('pollen-desktop-scripting',
   files(
     'scripting/api/api_module_context.cpp',
     'scripting/api/files_api.cpp',
+    'scripting/api/http_api.cpp',
     'scripting/api/lua_marshal.cpp',
     'scripting/api/platform_api.cpp',
     'scripting/api/process_api.cpp',

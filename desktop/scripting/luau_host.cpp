@@ -61,7 +61,6 @@ namespace {
   // Field on a module environment's metatable holding the module's own directory.
   // Not reachable through the environment table itself, and the metatable is frozen.
   constexpr const char* kModuleDirKey = "__platform_moduledir";
-  constexpr std::size_t kMaxAsyncHttpPerHost = 8;
   constexpr std::size_t kMaxPendingSoundLoadsPerHost = 8;
   constexpr std::size_t kMaxIdleWatchesPerHost = 8;
   constexpr std::size_t kMaxNightLightWatchesPerHost = 8;
@@ -74,10 +73,6 @@ namespace {
   // Matches the reply timeout of `umbriel msg`.
   constexpr auto kUmbrielActionTimeout = std::chrono::seconds(2);
   constexpr double kMaxIdleWatchSeconds = static_cast<double>(std::numeric_limits<std::uint32_t>::max()) / 1000.0;
-  constexpr std::size_t kMaxHttpStreamsPerHost = 4;
-  // A single stream line can't exceed this; protects against a process spewing one
-  // unbounded line with no newline.
-  constexpr std::size_t kMaxStreamLineBytes = 64 * 1024;
   // Per-plugin VM heap ceiling. Far above any legitimate plugin's working set, so
   // it only ever trips on a runaway allocation (an unbounded table/string loop).
   constexpr std::size_t kMemoryCeilingBytes = 128 * 1024 * 1024;
@@ -918,116 +913,6 @@ namespace {
     return 1;
   }
 
-  std::string reqStringField(lua_State* L, int tableIdx, const char* key, std::string fallback = {}) {
-    lua_getfield(L, tableIdx, key);
-    std::string out = lua_isstring(L, -1) ? std::string(lua_tostring(L, -1)) : std::move(fallback);
-    lua_pop(L, 1);
-    return out;
-  }
-
-  bool reqBoolField(lua_State* L, int tableIdx, const char* key, bool fallback) {
-    lua_getfield(L, tableIdx, key);
-    const bool out = lua_isnil(L, -1) ? fallback : (lua_toboolean(L, -1) != 0);
-    lua_pop(L, 1);
-    return out;
-  }
-
-  HttpRequest httpRequestFromTable(lua_State* L, int tableIdx) {
-    HttpRequest request;
-    request.url = reqStringField(L, tableIdx, "url");
-    request.method = reqStringField(L, tableIdx, "method", "GET");
-    request.body = reqStringField(L, tableIdx, "body");
-    request.basicUsername = reqStringField(L, tableIdx, "basic_username");
-    request.basicPassword = reqStringField(L, tableIdx, "basic_password");
-    request.followRedirects = reqBoolField(L, tableIdx, "follow_redirects", false);
-    request.allowInsecureTls = reqBoolField(L, tableIdx, "allow_insecure_tls", false);
-    lua_getfield(L, tableIdx, "headers");
-    if (lua_istable(L, -1)) {
-      const int headersIdx = lua_gettop(L);
-      const int count = lua_objlen(L, headersIdx);
-      for (int i = 1; i <= count; ++i) {
-        lua_rawgeti(L, headersIdx, i);
-        if (lua_isstring(L, -1)) {
-          request.headers.emplace_back(lua_tostring(L, -1));
-        }
-        lua_pop(L, 1);
-      }
-    }
-    lua_pop(L, 1);
-    return request;
-  }
-
-  int luau_http(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TTABLE);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-    auto& host = boundOwner<LuauHost>(L);
-
-    HttpRequest request = httpRequestFromTable(L, 1);
-    if (request.url.empty()) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
-
-    const int callbackRef = lua_ref(L, 2);
-    const bool ok = host.startAsyncHttp(std::move(request), callbackRef);
-    if (!ok) {
-      lua_unref(L, callbackRef);
-    }
-    lua_pushboolean(L, ok ? 1 : 0);
-    return 1;
-  }
-
-  int luau_httpStreamStop(lua_State* L) {
-    boundOwner<LuauHost>(L).stopHttpStream(lua_tointeger(L, lua_upvalueindex(2)));
-    return 0;
-  }
-
-  int luau_httpStream(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TTABLE);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-    luaL_checktype(L, 3, LUA_TFUNCTION);
-    auto& host = boundOwner<LuauHost>(L);
-
-    HttpRequest request = httpRequestFromTable(L, 1);
-    if (request.url.empty()) {
-      lua_pushnil(L);
-      return 1;
-    }
-
-    const int lineRef = lua_ref(L, 2);
-    const int closeRef = lua_ref(L, 3);
-    const int streamKey = host.startHttpStream(std::move(request), lineRef, closeRef);
-    if (streamKey == 0) {
-      lua_unref(L, lineRef);
-      lua_unref(L, closeRef);
-      lua_pushnil(L);
-      return 1;
-    }
-
-    lua_createtable(L, 0, 1);
-    lua_pushlightuserdata(L, &host);
-    lua_pushinteger(L, streamKey);
-    lua_pushcclosure(L, luau_httpStreamStop, "httpStreamStop", 2);
-    lua_setfield(L, -2, "stop");
-    return 1;
-  }
-
-  int luau_download(lua_State* L) {
-    const std::string_view url = checkString(L, 1);
-    const std::string_view dest = checkString(L, 2);
-    luaL_checktype(L, 3, LUA_TFUNCTION);
-    auto& host = boundOwner<LuauHost>(L);
-
-    const std::string destPath = host.context().resolvePath(dest).string();
-    const int callbackRef = lua_ref(L, 3);
-    const bool ok = host.startAsyncDownload(std::string(url), destPath, callbackRef);
-    if (!ok) {
-      lua_unref(L, callbackRef);
-    }
-    lua_pushboolean(L, ok ? 1 : 0);
-    return 1;
-  }
-
   int luau_openColorPicker(lua_State* L) {
     const std::string_view colorText = checkString(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
@@ -1622,9 +1507,6 @@ namespace {
       {"setUpdateInterval", luau_setUpdateInterval},
       {"tr", luau_tr},
       {"trp", luau_trp},
-      {"http", luau_http},
-      {"httpStream", luau_httpStream},
-      {"download", luau_download},
       {"openColorPicker", luau_openColorPicker},
       {"fuzzyScore", luau_fuzzyScore},
       {"getConfig", luau_getConfig},
@@ -1687,7 +1569,7 @@ LuauHost::LuauHost(
           .pluginDir = std::move(pluginDir),
           .calls = ScriptCaller(runtimeName),
       },
-      m_platform(m_context), m_httpClient(httpClient) {
+      m_platform(m_context, httpClient) {
   // Enforced in every build: a host with a non-canonical id would log anonymously and
   // scope its state store to a bogus plugin. Callers resolve ids from the registry, so
   // this only fires on an internal bug.
@@ -1787,9 +1669,6 @@ LuauHost::~LuauHost() {
   auto releaseCompositorSubscriptions = m_context.shell.releaseCompositorSubscriptionsHook();
   m_context.shell.releaseNightLightWatches(m_context.hostId);
   auto releaseNightLightTemperature = m_context.shell.releaseNightLightTemperatureHook();
-  // Terminate any long-lived stream subprocesses and HTTP streams before tearing
-  // down the state.
-  stopAllHttpStreams();
   if (m_systemStatsRetained) {
     if (auto* monitor = m_context.shell.systemMonitor(); monitor != nullptr) {
       monitor->releaseCpuTemp();
@@ -1839,8 +1718,6 @@ LuauHost::~LuauHost() {
                              hostId = m_context.hostId] mutable { releaseNightLightTemperature(hostId); });
   }
 }
-
-bool LuauHost::hasAsyncHttpCallback(int callbackRef) const { return m_asyncHttpCallbackRefs.contains(callbackRef); }
 
 bool LuauHost::hasColorPickerCallback(int callbackRef) const { return m_colorPickerCallbackRefs.contains(callbackRef); }
 
@@ -2002,93 +1879,6 @@ bool LuauHost::callUmbrielActionCallback(
   return m_context.calls.call(m_context.thread, "umbriel action callback", 2, budget);
 }
 
-bool LuauHost::startAsyncHttp(HttpRequest request, int callbackRef) {
-  if (m_httpClient == nullptr || m_asyncHttpCallbackRefs.size() >= kMaxAsyncHttpPerHost) {
-    return false;
-  }
-  auto handler = m_asyncHttpResultHandler;
-  if (!handler) {
-    return false;
-  }
-  m_asyncHttpCallbackRefs.insert(callbackRef);
-
-  // HttpClient must be driven from the main loop; marshal there, then deliver the
-  // response back through the handler (which enqueues onto the runtime thread).
-  DeferredCall::callLater([client = m_httpClient, request = std::move(request), handler = std::move(handler),
-                           hostId = m_context.hostId, callbackRef] mutable {
-    client->request(std::move(request), [handler, hostId, callbackRef](HttpResponse response) {
-      handler(
-          hostId, callbackRef, response.transportOk, static_cast<int>(response.status), std::move(response.body), false
-      );
-    });
-  });
-  return true;
-}
-
-bool LuauHost::startAsyncDownload(std::string url, std::string destPath, int callbackRef) {
-  if (m_httpClient == nullptr
-      || url.empty()
-      || destPath.empty()
-      || m_asyncHttpCallbackRefs.size() >= kMaxAsyncHttpPerHost) {
-    return false;
-  }
-  auto handler = m_asyncHttpResultHandler;
-  if (!handler) {
-    return false;
-  }
-  m_asyncHttpCallbackRefs.insert(callbackRef);
-
-  DeferredCall::callLater([client = m_httpClient, url = std::move(url), destPath = std::move(destPath),
-                           handler = std::move(handler), hostId = m_context.hostId, callbackRef] mutable {
-    client->download(url, std::filesystem::path(destPath), [handler, hostId, callbackRef](bool success) {
-      handler(hostId, callbackRef, success, 0, std::string(), true);
-    });
-  });
-  return true;
-}
-
-bool LuauHost::callAsyncHttpCallback(
-    int callbackRef, bool ok, int status, const std::string& body, std::chrono::milliseconds budget
-) {
-  const auto it = m_asyncHttpCallbackRefs.find(callbackRef);
-  if (it == m_asyncHttpCallbackRefs.end()) {
-    return false;
-  }
-  m_asyncHttpCallbackRefs.erase(it);
-
-  lua_getref(m_context.thread, callbackRef);
-  lua_unref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-
-  lua_createtable(m_context.thread, 0, 3);
-  setTableBool(m_context.thread, "ok", ok);
-  setTableInteger(m_context.thread, "status", status);
-  setTableString(m_context.thread, "body", body);
-
-  return m_context.calls.call(m_context.thread, "async http callback", 1, budget);
-}
-
-bool LuauHost::callAsyncDownloadCallback(int callbackRef, bool ok, std::chrono::milliseconds budget) {
-  const auto it = m_asyncHttpCallbackRefs.find(callbackRef);
-  if (it == m_asyncHttpCallbackRefs.end()) {
-    return false;
-  }
-  m_asyncHttpCallbackRefs.erase(it);
-
-  lua_getref(m_context.thread, callbackRef);
-  lua_unref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-
-  lua_pushboolean(m_context.thread, ok ? 1 : 0);
-  return m_context.calls.call(m_context.thread, "async download callback", 1, budget);
-}
-
 void LuauHost::stateSet(const std::string& key, const std::string& json) {
   PluginStateStore::instance().set(m_context.pluginId, key, json);
 }
@@ -2105,139 +1895,6 @@ void LuauHost::stateWatch(std::string key, int callbackRef) {
 }
 
 bool LuauHost::hasStateWatchCallback(int callbackRef) const { return m_stateWatchCallbackRefs.contains(callbackRef); }
-
-int LuauHost::startHttpStream(HttpRequest request, int lineRef, int closeRef) {
-  if (m_httpClient == nullptr || m_httpStreams.size() >= kMaxHttpStreamsPerHost) {
-    return 0;
-  }
-  auto handler = m_httpStreamEventHandler;
-  if (!handler) {
-    return 0;
-  }
-
-  const int streamKey = lineRef;
-  auto control = std::make_shared<HttpStreamControl>();
-  m_httpStreams.emplace(streamKey, HttpStreamRecord{lineRef, closeRef, control});
-
-  const std::uint64_t hostId = m_context.hostId;
-  auto buffer = std::make_shared<std::string>();
-
-  // HttpClient must be driven from the main loop; marshal there. The chunk/close
-  // lambdas run on the main loop and forward through the handler, which enqueues
-  // onto the runtime thread. Line splitting mirrors runStream.
-  DeferredCall::callLater([client = m_httpClient, request = std::move(request), handler = std::move(handler), hostId,
-                           streamKey, control, buffer] mutable {
-    if (control->cancelled.load(std::memory_order_relaxed)) {
-      return;
-    }
-    auto onData = [handler, hostId, streamKey, control, buffer](std::string_view chunk) {
-      if (control->cancelled.load(std::memory_order_relaxed)) {
-        return;
-      }
-      buffer->append(chunk);
-      std::size_t pos = 0;
-      while ((pos = buffer->find('\n')) != std::string::npos) {
-        std::string line = buffer->substr(0, pos);
-        buffer->erase(0, pos + 1);
-        if (!line.empty() && line.back() == '\r') {
-          line.pop_back();
-        }
-        handler(hostId, streamKey, false, std::move(line), false, 0);
-      }
-      if (buffer->size() > kMaxStreamLineBytes) {
-        buffer->clear(); // drop a pathological unbounded line
-      }
-    };
-    auto onClose = [handler, hostId, streamKey, control](HttpStreamResult result) {
-      if (control->cancelled.load(std::memory_order_relaxed)) {
-        return;
-      }
-      handler(hostId, streamKey, true, std::string(), result.transportOk, static_cast<int>(result.status));
-    };
-    const auto id = client->startStream(std::move(request), std::move(onData), std::move(onClose));
-    control->clientStreamId.store(id, std::memory_order_relaxed);
-    if (id != 0 && control->cancelled.load(std::memory_order_relaxed)) {
-      client->cancelStream(id); // a stop raced stream startup
-    }
-  });
-  return streamKey;
-}
-
-void LuauHost::stopHttpStream(int streamKey) {
-  const auto it = m_httpStreams.find(streamKey);
-  if (it == m_httpStreams.end()) {
-    return;
-  }
-  const HttpStreamRecord record = it->second;
-  m_httpStreams.erase(it);
-  lua_unref(m_context.thread, record.lineRef);
-  lua_unref(m_context.thread, record.closeRef);
-  if (record.control) {
-    record.control->cancelled.store(true, std::memory_order_relaxed);
-    DeferredCall::callLater([client = m_httpClient, control = record.control] {
-      const auto id = control->clientStreamId.load(std::memory_order_relaxed);
-      if (id != 0 && client != nullptr) {
-        client->cancelStream(id);
-      }
-    });
-  }
-}
-
-bool LuauHost::callHttpStreamLineCallback(int streamKey, const std::string& line, std::chrono::milliseconds budget) {
-  const auto it = m_httpStreams.find(streamKey);
-  if (it == m_httpStreams.end()) {
-    return false;
-  }
-  // Line callbacks fire repeatedly; the refs are released when the stream closes
-  // or is stopped.
-  lua_getref(m_context.thread, it->second.lineRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-  pushString(m_context.thread, line);
-  return m_context.calls.call(m_context.thread, "http stream callback", 1, budget);
-}
-
-bool LuauHost::callHttpStreamCloseCallback(int streamKey, bool ok, int status, std::chrono::milliseconds budget) {
-  const auto it = m_httpStreams.find(streamKey);
-  if (it == m_httpStreams.end()) {
-    return false;
-  }
-  const HttpStreamRecord record = it->second;
-  m_httpStreams.erase(it);
-
-  lua_getref(m_context.thread, record.closeRef);
-  lua_unref(m_context.thread, record.lineRef);
-  lua_unref(m_context.thread, record.closeRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-
-  lua_createtable(m_context.thread, 0, 2);
-  setTableBool(m_context.thread, "ok", ok);
-  setTableInteger(m_context.thread, "status", status);
-  return m_context.calls.call(m_context.thread, "http stream close callback", 1, budget);
-}
-
-bool LuauHost::hasHttpStream(int streamKey) const { return m_httpStreams.contains(streamKey); }
-
-void LuauHost::stopAllHttpStreams() noexcept {
-  for (const auto& [streamKey, record] : m_httpStreams) {
-    if (!record.control) {
-      continue;
-    }
-    record.control->cancelled.store(true, std::memory_order_relaxed);
-    DeferredCall::callLater([client = m_httpClient, control = record.control] {
-      const auto id = control->clientStreamId.load(std::memory_order_relaxed);
-      if (id != 0 && client != nullptr) {
-        client->cancelStream(id);
-      }
-    });
-  }
-  m_httpStreams.clear();
-}
 
 bool LuauHost::callStateWatchCallback(int callbackRef, const std::string& json, std::chrono::milliseconds budget) {
   if (!m_stateWatchCallbackRefs.contains(callbackRef)) {

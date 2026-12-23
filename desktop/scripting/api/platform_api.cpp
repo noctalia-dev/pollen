@@ -5,6 +5,7 @@ namespace scripting {
   void PlatformApi::bindTo(lua_State* L) {
     files.bindTo(L);
     process.bindTo(L);
+    http.bindTo(L);
   }
 
 } // namespace scripting
