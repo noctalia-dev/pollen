@@ -48,7 +48,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       request.maxVisible > 0 ? request.maxVisible : std::max<std::size_t>(1, request.entries.size());
   const float contentScale = std::max(0.1F, request.contentScale);
   float menuHeight = ContextMenuControl::preferredHeight(request.entries, maxVisible, contentScale);
-  const auto* output = request.parent.output ? m_wayland.findOutputByWl(request.parent.output) : nullptr;
+  const auto* output = request.parent.output ? m_wayland.outputs().find(request.parent.output) : nullptr;
   float menuWidth = request.menuWidth;
   if (menuWidth <= 0.0F) {
     ScaledRenderer measureRenderer(m_renderContext, output ? output->configuredScale() : 1.0F, request.textScale);

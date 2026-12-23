@@ -42,7 +42,7 @@ void ToastSurfaces::updateFocus() {
 }
 
 bool ToastSurfaces::isUsable(wl_output* output) const {
-  const WaylandOutput* found = output != nullptr ? m_wayland.findOutputByWl(output) : nullptr;
+  const WaylandOutput* found = output != nullptr ? m_wayland.outputs().find(output) : nullptr;
   return found != nullptr && isUsableOutput(*found);
 }
 
@@ -80,7 +80,7 @@ void ToastSurfaces::sync(std::vector<wl_output*> targets) {
     return isUsableOutput(output) && (!anyConfiguredPresent || isSelected(output));
   };
   std::erase_if(m_surfaces, [&](const auto& surface) {
-    const auto* output = m_wayland.findOutputByWl(surface->output());
+    const auto* output = m_wayland.outputs().find(surface->output());
     return output == nullptr || !showsToasts(*output);
   });
 
@@ -166,7 +166,7 @@ float ToastSurfaces::placementBottom(wl_output* target) const {
 
 float ToastSurfaces::renderScale() const {
   for (const auto& surface : m_surfaces) {
-    if (const WaylandOutput* output = m_wayland.findOutputByWl(surface->output()); output != nullptr) {
+    if (const WaylandOutput* output = m_wayland.outputs().find(surface->output()); output != nullptr) {
       return output->configuredScale();
     }
   }

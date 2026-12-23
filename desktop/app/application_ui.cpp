@@ -94,7 +94,7 @@ void Application::initUiRenderSurfacesAndSettings() {
   syncShellFont();
   Style::setRtl(i18n::Service::instance().rtl());
   m_renderContext.setTextBaseDirection(i18n::Service::instance().rtl());
-  m_wallpaper.initialize(m_wayland, &m_configService, &m_renderContext, &m_sharedTextureCache, &m_themeService);
+  m_wallpaper.initialize();
   m_screenFrame.initialize(m_wayland, &m_configService, &m_renderContext);
   m_configService.addReloadCallback([this] { m_screenFrame.onConfigReload(); }, "screen-frame");
 }
@@ -127,7 +127,7 @@ void Application::refreshFontConsumers() {
 }
 
 void Application::initLockScreenAndSession() {
-  m_wallpaper.setAutomationGate([this] {
+  m_wallpaper.rotation().setAutomationGate([this] {
     return !m_configService.config().wallpaper.automation.pauseOnFullscreen
         || !m_compositorPlatform.foreignToplevels().hasFullscreenToplevel();
   });
@@ -568,18 +568,17 @@ void Application::initBarAndLayout() {
     }
   });
   m_idleInhibitor.setAnchorSurfacesProvider([this] { return m_bar.caffeineAnchorSurfaces(); });
-  m_panelManager.setClickShieldExcludeRectsProvider([this](wl_output* output) {
-    return m_bar.surfaceRectsForOutput(output);
-  });
-  m_panelManager.setPanelHostProvider([this](wl_output* output, std::string_view barName) {
-    return m_bar.panelHostSurface(output, barName);
-  });
-  m_panelManager.setBarSlotsProvider([this](wl_output* output) { return m_bar.panelBarSlots(output); });
-  m_panelManager.setAttachedPanelStateCallback([this](wl_output* output, std::string_view barName, bool open) {
-    m_bar.setAttachedPanelOpen(output, barName, open);
-  });
-  m_panelManager.setAttachedPanelBarSettledCallback([this](wl_output* output, std::string_view barName) {
-    return m_bar.isAttachedPanelBarSettled(output, barName);
+  m_panelManager.setBarHooks({
+      .slots = [this](wl_output* output) { return m_bar.panelBarSlots(output); },
+      .surfaceRects = [this](wl_output* output) { return m_bar.surfaceRectsForOutput(output); },
+      .hostSurface =
+          [this](wl_output* output, std::string_view barName) { return m_bar.panelHostSurface(output, barName); },
+      .setPanelOpen = [this](
+                          wl_output* output, std::string_view barName, bool open
+                      ) { m_bar.setAttachedPanelOpen(output, barName, open); },
+      .settled = [this](
+                     wl_output* output, std::string_view barName
+                 ) { return m_bar.isAttachedPanelBarSettled(output, barName); },
   });
   m_configService.addReloadCallback([this] { m_panelManager.onConfigReloaded(); });
   m_configService.addReloadCallback([this] {
@@ -689,12 +688,12 @@ void Application::initWidgetControllersAndCallbacks() {
   );
 
   m_timeService.setTickCallback([this] {
-    m_wallpaper.onSecondTick();
+    m_wallpaper.rotation().onSecondTick();
     m_bar.onSecondTick();
     m_desktopWidgetsController.onSecondTick();
   });
   m_timeService.setPrecisionProvider([this] { return timePrecisionNeeded(); });
-  m_timeService.setDeadlineProvider([this] { return m_wallpaper.nextAutomationDeadline(); });
+  m_timeService.setDeadlineProvider([this] { return m_wallpaper.rotation().nextAutomationDeadline(); });
 
   if (m_pipewireService != nullptr) {
     m_pipewireService->setChangeCallback([this, shouldRefreshControlCenter] {

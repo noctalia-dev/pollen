@@ -40,8 +40,6 @@ public:
       std::function<void()> onFinished
   );
   void apply(const Frame& frame) const;
-  // The scene and its animations are gone.
-  void reset() { *this = {}; }
 
 private:
   void applyAttached(const Frame& frame) const;

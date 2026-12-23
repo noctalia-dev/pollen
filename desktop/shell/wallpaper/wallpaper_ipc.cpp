@@ -1,0 +1,93 @@
+#include "shell/wallpaper/wallpaper_ipc.h"
+
+#include "cli/schema_msg.h"
+#include "config/config_service.h"
+#include "ipc/ipc_service.h"
+#include "shell/wallpaper/wallpaper.h"
+#include "util/string_utils.h"
+#include "wayland/wayland_connection.h"
+
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+
+  std::optional<std::string> unknownOutputError(const WaylandConnection& wayland, std::string_view connector) {
+    std::vector<std::string> known;
+    for (const auto& output : wayland.outputs()) {
+      if (!output.connectorName.empty()) {
+        known.push_back(output.connectorName);
+      }
+    }
+    if (std::ranges::contains(known, connector)) {
+      return std::nullopt;
+    }
+    const std::string suffix =
+        known.empty() ? std::string() : std::string("; known: ") + StringUtils::join(known, ", ");
+    return "unknown output \"" + std::string(connector) + "\"" + suffix;
+  }
+
+} // namespace
+
+void wallpaper::registerIpc(
+    IpcService& ipc, const ConfigService& config, const WaylandConnection& wayland, Wallpaper& wallpaper
+) {
+  const auto switchHandler = [&wayland, &wallpaper](WallpaperRotation::Pick pick) {
+    return [&wayland, &wallpaper, pick](const IpcService::Args& args) -> IpcService::Result {
+      std::optional<std::string_view> connector;
+      if (!args.positionals.empty()) {
+        connector = args.positionals.front();
+        if (auto error = unknownOutputError(wayland, *connector)) {
+          return std::unexpected(std::move(*error));
+        }
+      }
+      switch (wallpaper.rotation().switchTo(pick, connector)) {
+      case WallpaperRotation::Outcome::Changed:
+        return {};
+      case WallpaperRotation::Outcome::NoChange:
+        return "no other wallpaper available to switch to";
+      case WallpaperRotation::Outcome::Unavailable:
+        return std::unexpected("no wallpapers available or wallpaper disabled");
+      }
+      return std::unexpected("failed to switch wallpaper");
+    };
+  };
+
+  ipc.bind(pollen::desktop::cli::msg::wallpaperRandom, switchHandler(WallpaperRotation::Pick::Random));
+  ipc.bind(pollen::desktop::cli::msg::wallpaperNext, switchHandler(WallpaperRotation::Pick::Next));
+  ipc.bind(pollen::desktop::cli::msg::wallpaperPrevious, switchHandler(WallpaperRotation::Pick::Previous));
+
+  ipc.bind(
+      pollen::desktop::cli::msg::wallpaperGet, [&config, &wayland](const IpcService::Args& args) -> IpcService::Result {
+        if (args.positionals.empty()) {
+          return config.wallpaper().defaultPath();
+        }
+        const auto connector = args.positionals.front();
+        if (auto error = unknownOutputError(wayland, connector)) {
+          return std::unexpected(std::move(*error));
+        }
+        return config.wallpaper().pathFor(std::string(connector));
+      }
+  );
+
+  ipc.bind(
+      pollen::desktop::cli::msg::wallpaperSet,
+      [&ipc, &wayland, &wallpaper](const IpcService::Args& args) -> IpcService::Result {
+        std::optional<std::string> connector;
+        if (args.positionals.size() == 2) {
+          connector = args.positionals.front();
+          if (auto error = unknownOutputError(wayland, *connector)) {
+            return std::unexpected(std::move(*error));
+          }
+        }
+        if (!wallpaper.applyWallpaperImage(connector, args.positionals.back(), ipc.callerCwd())) {
+          return std::unexpected("path does not exist or is not a regular file");
+        }
+        return {};
+      }
+  );
+}

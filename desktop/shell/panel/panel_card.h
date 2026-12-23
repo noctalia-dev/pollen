@@ -33,14 +33,12 @@ public:
   // onContentChanged: a view change needs the panel updated again.
   PanelCard(AnimationManager& animations, std::function<void()> onMoved, std::function<void()> onContentChanged);
 
-  void open(const Options& options);
+  void setOptions(const Options& options) { m_options = options; }
   // Takes over everything but the size of the card, which follows the content.
   void setPlacement(const panel_placement::Placement& placement);
   // Sizes the card before there is a scene.
   void setInitialSize(float width, float height) { m_rect = bounds(width, height); }
   void mount(Panel& panel, Node& root, Node& content);
-  // The scene and its animations are gone.
-  void reset();
 
   // Surface-local.
   [[nodiscard]] const LayoutRect& rect() const noexcept { return m_rect; }

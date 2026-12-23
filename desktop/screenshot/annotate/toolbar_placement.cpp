@@ -14,7 +14,7 @@ namespace screenshot::annotate {
     if (surface.toolbar.root() == nullptr) {
       return;
     }
-    const WaylandOutput* output = wayland != nullptr ? wayland->findOutputByWl(surface.output()) : nullptr;
+    const WaylandOutput* output = wayland != nullptr ? wayland->outputs().find(surface.output()) : nullptr;
     auto positionIt = m_positions.find(surface.output());
     if (positionIt == m_positions.end() && output != nullptr && !output->connectorName.empty()) {
       const auto savedIt = saved.find(output->connectorName);
@@ -38,7 +38,7 @@ namespace screenshot::annotate {
       return;
     }
     for (const auto& [outputHandle, position] : m_positions) {
-      const WaylandOutput* output = wayland->findOutputByWl(outputHandle);
+      const WaylandOutput* output = wayland->outputs().find(outputHandle);
       if (output != nullptr && !output->connectorName.empty()) {
         saved.insert_or_assign(output->connectorName, position);
       }
@@ -47,7 +47,7 @@ namespace screenshot::annotate {
 
   void ToolbarPlacement::forgetMissingOutputs(const WaylandConnection& wayland) {
     std::erase_if(m_positions, [&wayland](const auto& entry) {
-      return wayland.findOutputByWl(entry.first) == nullptr;
+      return wayland.outputs().find(entry.first) == nullptr;
     });
   }
 

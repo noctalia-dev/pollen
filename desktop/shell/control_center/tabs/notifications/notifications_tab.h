@@ -1,0 +1,72 @@
+#pragma once
+
+#include "icons/icon_resolver.h"
+#include "shell/control_center/tab.h"
+#include "shell/control_center/tabs/notifications/filter_slide.h"
+#include "shell/control_center/tabs/notifications/history_model.h"
+#include "ui/palette.h"
+#include "ui/signal.h"
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+
+class NotificationManager;
+class ConfigService;
+class CompositorPlatform;
+class Button;
+class Segmented;
+class VirtualListView;
+class Label;
+class NotificationHistoryAdapter;
+
+class NotificationsTab : public Tab {
+public:
+  NotificationsTab(NotificationManager& notifications, CompositorPlatform& platform, ConfigService& config);
+  ~NotificationsTab() override;
+
+  std::unique_ptr<Flex> create() override;
+  const ScrollView* sizingScroll() const noexcept override;
+  std::unique_ptr<Flex> createHeaderActions() override;
+  void onClose() override;
+  bool handleKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit) override;
+
+private:
+  void onPanelCardOpacityChanged(float opacity) override;
+  void doLayout(Renderer& renderer, float contentWidth, float bodyHeight) override;
+  void doUpdate(Renderer& renderer) override;
+  std::optional<ColorSpec> iconTint() const;
+  void clearAllNotifications();
+  void removeNotificationEntry(uint32_t id);
+  void removeGroupEntries(const std::string& key);
+  void toggleDoNotDisturb();
+  void toggleNotificationExpanded(uint32_t id);
+  void toggleGroupExpanded(const std::string& key);
+  // Dismisses the notification if it is still live and drops it from the history.
+  void discard(uint32_t id);
+  void invokeNotificationAction(uint32_t id, const std::string& actionKey);
+  bool refreshDataSnapshot();
+  void syncDndButton();
+  void updateEmptyState(bool hasHistory, bool hasFiltered);
+
+  // The filter slide keeps its snapshot; this only removes ids history no longer holds.
+  void dropVanishedFiltered();
+
+  NotificationManager& m_notifications;
+  ConfigService& m_config;
+  Signal<>::ScopedConnection m_appIconColorizeConn;
+  CompositorPlatform& m_platform;
+  IconResolver m_iconResolver;
+  NotificationHistoryModel m_model;
+  std::unique_ptr<NotificationHistoryAdapter> m_adapter;
+  Flex* m_root = nullptr;
+  VirtualListView* m_list = nullptr;
+  Flex* m_emptyCard = nullptr;
+  Label* m_emptyTitle = nullptr;
+  Label* m_emptyBody = nullptr;
+  Button* m_clearAllButton = nullptr;
+  Button* m_dndButton = nullptr;
+  Segmented* m_filter = nullptr;
+  NotificationFilterSlide m_filterSlide;
+};

@@ -263,6 +263,7 @@ _toolkit_sources = files(
   'wayland/text_input_service.cpp',
   'wayland/toplevel_surface.cpp',
   'wayland/wayland_connection.cpp',
+  'wayland/wayland_outputs.cpp',
   'wayland/wayland_seat.cpp',
 )
 

@@ -52,7 +52,7 @@ public:
   std::string requestActivationToken(wl_surface* surface) const;
   std::string requestActivationToken(wl_surface* surface, std::uint32_t serial) const;
   bool hasGammaControl() const noexcept;
-  const std::vector<WaylandOutput>& outputs() const noexcept;
+  const WaylandOutputs& outputs() const noexcept;
   const WaylandOutput* findOutputByWl(wl_output* output) const;
   ForeignToplevels& foreignToplevels() const noexcept { return m_toplevels; }
   LayerShell& layerShell() const noexcept { return m_layerShell; }

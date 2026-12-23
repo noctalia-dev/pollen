@@ -145,7 +145,7 @@ ScreenshotService::captureFullscreenTarget(std::string_view token, const screens
   if (!output) {
     return std::unexpected(std::move(output).error());
   }
-  const auto* out = m_wayland.findOutputByWl(*output);
+  const auto* out = m_wayland.outputs().find(*output);
   if (!out || out->connectorName.empty()) {
     return std::unexpected("no connector for the selected output");
   }

@@ -40,6 +40,7 @@
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/tray/tray_drawer_panel.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
+#include "shell/wallpaper/wallpaper_ipc.h"
 #include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"
@@ -542,7 +543,7 @@ void Application::initIpc() {
   m_gammaService.registerIpc(m_ipcService);
   m_themeService.registerIpc(m_ipcService);
   m_templateApplyService.registerIpc(m_ipcService);
-  m_wallpaper.registerIpc(m_ipcService);
+  wallpaper::registerIpc(m_ipcService, m_configService, m_wayland, m_wallpaper);
   m_calendarAccounts.registerIpc(m_ipcService);
 
   namespace ipc = pollen::desktop::ipc;

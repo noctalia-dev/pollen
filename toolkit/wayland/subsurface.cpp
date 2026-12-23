@@ -50,7 +50,7 @@ bool Subsurface::initialize(wl_surface* parentSurface, wl_output* output) {
   }
 
   std::int32_t bufferScale = 1;
-  if (const auto* wlOutput = m_connection.findOutputByWl(output); wlOutput != nullptr) {
+  if (const auto* wlOutput = m_connection.outputs().find(output); wlOutput != nullptr) {
     bufferScale = wlOutput->scale;
   }
   m_connection.registerSurfaceOutput(m_surface, output);

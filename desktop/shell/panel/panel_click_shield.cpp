@@ -37,6 +37,8 @@ namespace {
 
 } // namespace
 
+PanelClickShield::PanelClickShield(WaylandConnection& wayland) : m_wayland(wayland) {}
+
 PanelClickShield::~PanelClickShield() {
   deactivate();
   if (m_buffer != nullptr) {
@@ -45,13 +47,11 @@ PanelClickShield::~PanelClickShield() {
   }
 }
 
-void PanelClickShield::initialize(WaylandConnection& wayland) { m_wayland = &wayland; }
-
 bool PanelClickShield::ensureSharedBuffer() {
   if (m_buffer != nullptr) {
     return true;
   }
-  if (m_wayland == nullptr || m_wayland->shm() == nullptr) {
+  if (m_wayland.shm() == nullptr) {
     return false;
   }
 
@@ -68,7 +68,7 @@ bool PanelClickShield::ensureSharedBuffer() {
   }
   // ftruncate already zero-fills (transparent ARGB8888).
 
-  wl_shm_pool* pool = wl_shm_create_pool(m_wayland->shm(), fd, static_cast<std::int32_t>(kSize));
+  wl_shm_pool* pool = wl_shm_create_pool(m_wayland.shm(), fd, static_cast<std::int32_t>(kSize));
   close(fd);
   if (pool == nullptr) {
     return false;
@@ -81,22 +81,24 @@ bool PanelClickShield::ensureSharedBuffer() {
 }
 
 void PanelClickShield::activate(const std::vector<wl_output*>& outputs, const ExcludeProvider& excludeProvider) {
-  if (m_wayland == nullptr) {
-    return;
-  }
+  createShields(outputs, excludeProvider);
+  m_wayland.setPopupGrabHost(this);
+  updatePopupLayer();
+}
 
+void PanelClickShield::createShields(const std::vector<wl_output*>& outputs, const ExcludeProvider& excludeProvider) {
   // Tear down any previous shields and recreate. Cheaper to refresh than to
   // diff outputs/exclude rects, and keeps the dispatch order deterministic.
-  deactivate();
+  hide();
 
   if (!ensureSharedBuffer()) {
     kLog.warn("disabled: shared shm buffer unavailable");
     return;
   }
-  if (m_wayland->extension<LayerShell>().manager() == nullptr || m_wayland->compositor() == nullptr) {
+  if (m_wayland.extension<LayerShell>().manager() == nullptr || m_wayland.compositor() == nullptr) {
     return;
   }
-  if (m_wayland->viewporter() == nullptr) {
+  if (m_wayland.viewporter() == nullptr) {
     // Without viewporter we'd have to allocate a fullscreen-sized buffer to
     // make the surface logically fullscreen. Skip the shield rather than burn
     // tens of MB of SHM. Most modern compositors support viewporter.
@@ -140,15 +142,15 @@ PanelClickShield::createShield(wl_output* output, std::vector<InputRect> exclude
   shield->output = output;
   shield->excludeRects = std::move(excludeRects);
 
-  shield->surface = wl_compositor_create_surface(m_wayland->compositor());
+  shield->surface = wl_compositor_create_surface(m_wayland.compositor());
   if (shield->surface == nullptr) {
     return nullptr;
   }
 
-  shield->viewport = wp_viewporter_get_viewport(m_wayland->viewporter(), shield->surface);
+  shield->viewport = wp_viewporter_get_viewport(m_wayland.viewporter(), shield->surface);
 
   shield->layerSurface = zwlr_layer_shell_v1_get_layer_surface(
-      m_wayland->extension<LayerShell>().manager(), shield->surface, output,
+      m_wayland.extension<LayerShell>().manager(), shield->surface, output,
       static_cast<std::uint32_t>(LayerShellLayer::Overlay), "pollen-panel-click-shield"
   );
   if (shield->layerSurface == nullptr) {
@@ -174,7 +176,7 @@ PanelClickShield::createShield(wl_output* output, std::vector<InputRect> exclude
   // Empty input region until we receive a configure with the actual surface
   // size. Until then any click would land on the 1×1 buffer at (0,0) before
   // the viewport applies, which we don't want.
-  if (wl_region* emptyRegion = wl_compositor_create_region(m_wayland->compositor()); emptyRegion != nullptr) {
+  if (wl_region* emptyRegion = wl_compositor_create_region(m_wayland.compositor()); emptyRegion != nullptr) {
     wl_surface_set_input_region(shield->surface, emptyRegion);
     wl_region_destroy(emptyRegion);
   }
@@ -186,7 +188,23 @@ PanelClickShield::createShield(wl_output* output, std::vector<InputRect> exclude
   return shield;
 }
 
-void PanelClickShield::setPopupActive(bool active) {
+void PanelClickShield::setAttachedPopupOpen(bool open) {
+  m_attachedPopupOpen = open;
+  updatePopupLayer();
+}
+
+void PanelClickShield::registerPopupSurface(wl_surface* surface) {
+  m_grabbingPopups.insert(surface);
+  updatePopupLayer();
+}
+
+void PanelClickShield::unregisterPopupSurface(wl_surface* surface) {
+  m_grabbingPopups.erase(surface);
+  updatePopupLayer();
+}
+
+void PanelClickShield::updatePopupLayer() {
+  const bool active = m_attachedPopupOpen || !m_grabbingPopups.empty();
   if (m_popupActive == active) {
     return;
   }
@@ -203,6 +221,14 @@ void PanelClickShield::setPopupActive(bool active) {
 }
 
 void PanelClickShield::deactivate() {
+  hide();
+  if (m_wayland.popupGrabHost() == this) {
+    m_wayland.setPopupGrabHost(nullptr);
+  }
+  m_grabbingPopups.clear();
+}
+
+void PanelClickShield::hide() {
   for (auto& [output, shield] : m_shields) {
     if (shield) {
       destroyShield(*shield);
@@ -225,18 +251,6 @@ void PanelClickShield::destroyShield(Shield& shield) {
     wl_surface_destroy(shield.surface);
     shield.surface = nullptr;
   }
-}
-
-bool PanelClickShield::ownsSurface(wl_surface* surface) const noexcept {
-  if (surface == nullptr) {
-    return false;
-  }
-  for (const auto& [output, shield] : m_shields) {
-    if (shield && shield->surface == surface) {
-      return true;
-    }
-  }
-  return false;
 }
 
 void PanelClickShield::handleConfigure(
@@ -291,14 +305,14 @@ void PanelClickShield::applyConfigured(Shield& shield, std::uint32_t width, std:
 }
 
 void PanelClickShield::applyInputRegion(Shield& shield) {
-  if (m_wayland == nullptr || shield.surface == nullptr) {
+  if (shield.surface == nullptr) {
     return;
   }
   if (shield.width <= 0 || shield.height <= 0) {
     return;
   }
 
-  wl_region* region = wl_compositor_create_region(m_wayland->compositor());
+  wl_region* region = wl_compositor_create_region(m_wayland.compositor());
   if (region == nullptr) {
     return;
   }

@@ -93,7 +93,7 @@ namespace {
 
     const WaylandOutput* wlOutput = nullptr;
     if (wayland != nullptr && output != nullptr) {
-      wlOutput = wayland->findOutputByWl(output);
+      wlOutput = wayland->outputs().find(output);
     }
 
     std::optional<BarConfig> fallback;
@@ -1055,7 +1055,7 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
 
   const auto submenuWidth = popup_chrome::extent(menuWidth());
 
-  const auto* wlOutput = m_wayland->findOutputByWl(parentMenu->output);
+  const auto* wlOutput = m_wayland->outputs().find(parentMenu->output);
   const std::int32_t outputWidth = (wlOutput != nullptr && wlOutput->effectiveLogicalWidth() > 0)
       ? wlOutput->effectiveLogicalWidth()
       : static_cast<std::int32_t>(submenuWidth);

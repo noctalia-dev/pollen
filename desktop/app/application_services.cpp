@@ -350,7 +350,7 @@ void Application::reconcileOutputSurfaces() {
 }
 
 void Application::initWaylandCallbacks() {
-  m_wayland.setOutputChangeCallback([this] {
+  m_wayland.outputs().setChangeCallback([this] {
     script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
     if (m_brightnessService != nullptr) {
       m_brightnessService->onOutputsChanged();

@@ -57,7 +57,7 @@ namespace screenshot {
       std::vector<std::string> matchNames;
       matchNames.reserve(matches.size());
       for (wl_output* output : matches) {
-        if (const auto* entry = wayland.findOutputByWl(output); entry != nullptr && !entry->connectorName.empty()) {
+        if (const auto* entry = wayland.outputs().find(output); entry != nullptr && !entry->connectorName.empty()) {
           matchNames.push_back(entry->connectorName);
         }
       }
