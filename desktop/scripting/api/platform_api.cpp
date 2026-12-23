@@ -14,6 +14,7 @@ namespace scripting {
     compositor.bindTo(L);
     color.bindTo(L);
     wallpaper.bindTo(L);
+    settings.bindTo(L);
   }
 
 } // namespace scripting

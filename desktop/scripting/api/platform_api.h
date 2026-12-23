@@ -7,6 +7,7 @@
 #include "scripting/api/idle_api.h"
 #include "scripting/api/night_light_api.h"
 #include "scripting/api/process_api.h"
+#include "scripting/api/settings_api.h"
 #include "scripting/api/sound_api.h"
 #include "scripting/api/state_api.h"
 #include "scripting/api/system_stats_api.h"
@@ -23,7 +24,8 @@ namespace scripting {
   struct PlatformApi {
     PlatformApi(ApiModuleContext& context, HttpClient* httpClient)
         : files(context), process(context), http(context, httpClient), state(context), systemStats(context),
-          idle(context), nightLight(context), sound(context), compositor(context), color(context), wallpaper(context) {}
+          idle(context), nightLight(context), sound(context), compositor(context), color(context), wallpaper(context),
+          settings(context) {}
 
     void bindTo(lua_State* L);
 
@@ -38,6 +40,7 @@ namespace scripting {
     CompositorApi compositor;
     ColorApi color;
     WallpaperApi wallpaper;
+    SettingsApi settings;
   };
 
 } // namespace scripting

@@ -72,15 +72,6 @@ public:
 
   scripting::ApiModuleContext& context() noexcept { return m_context; }
   scripting::PlatformApi& platform() noexcept { return m_platform; }
-  // Called with every path platform.getSetting reads, so the owning runtime can react when
-  // that part of the shell config changes.
-  using SettingReadRecorder = std::function<void(std::string_view path)>;
-  void setSettingReadRecorder(SettingReadRecorder recorder) { m_settingReadRecorder = std::move(recorder); }
-  void recordSettingRead(std::string_view path) const {
-    if (m_settingReadRecorder) {
-      m_settingReadRecorder(path);
-    }
-  }
 
   // Resolve `key` in the plugin catalog and interpolate {name} placeholders from `subst`.
   // A missing key is logged and returned verbatim (no silent fallback chain).
@@ -98,8 +89,6 @@ public:
   void scriptShowOsd(std::string icon, std::string value, std::optional<double> progress, bool inactive);
   // Toggle a host panel by id ("author/plugin:panel"). Queued, applied on the main thread.
   void scriptTogglePanel(std::string panelId);
-  // Open the settings window at this plugin's own settings. Queued, applied on the main thread.
-  void scriptOpenSettings();
   // platform.media.*: queued as a side effect and applied to the active player on the main thread.
   void scriptMediaCommand(scripting::ScriptMediaCommand command, double milliseconds);
   // platform.layer.show()/hide()/configure() for this plugin's [[layer]] entry `localEntryId`.
@@ -132,7 +121,6 @@ private:
 
   scripting::ApiModuleContext m_context;
   scripting::PlatformApi m_platform;
-  SettingReadRecorder m_settingReadRecorder;
   scripting::PluginTranslationCatalog m_translations;
   lua_State* m_mainState = nullptr; // main state, frozen by luaL_sandbox
   // ref into the registry, keyed by canonical module path

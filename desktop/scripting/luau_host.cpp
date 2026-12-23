@@ -168,34 +168,10 @@ namespace {
     return 1;
   }
 
-  // Any effective shell config value by dotted path. Array indices in the path are zero-based.
-  int luau_getSetting(lua_State* L) {
-    const std::string_view path = checkString(L, 1);
-    auto& host = boundOwner<LuauHost>(L);
-    host.recordSettingRead(path);
-    const auto snapshot = host.context().shell.configSnapshot();
-    if (snapshot == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
-    pushConfigSetting(L, *snapshot, path);
-    if (lua_isnil(L, -1)) {
-      kLog.warn("plugin {}: getSetting('{}') matched no config key", host.context().runtimeName, path);
-    }
-    return 1;
-  }
-
   // togglePanel("author/plugin:panel"): toggle a host panel by id.
   int luau_togglePanel(lua_State* L) {
     const std::string_view panelId = checkString(L, 1);
     boundOwner<LuauHost>(L).scriptTogglePanel(std::string(panelId));
-    return 0;
-  }
-
-  // openSettings(): open the settings window at this plugin's own settings. The plugin id comes
-  // from the host, so a plugin can only ever open its own page.
-  int luau_openSettings(lua_State* L) {
-    boundOwner<LuauHost>(L).scriptOpenSettings();
     return 0;
   }
 
@@ -842,7 +818,6 @@ namespace {
       {"nowMs", luau_nowMs},
       {"appIconPath", luau_appIconPath},
       {"togglePanel", luau_togglePanel},
-      {"openSettings", luau_openSettings},
       {"notify", luau_notify},
       {"notifyError", luau_notifyError},
       {"openPath", luau_openPath},
@@ -860,8 +835,6 @@ namespace {
       {"tr", luau_tr},
       {"trp", luau_trp},
       {"fuzzyScore", luau_fuzzyScore},
-      {"getConfig", luau_getConfig},
-      {"getSetting", luau_getSetting},
   };
 
   void registerPlatformLib(lua_State* L, LuauHost& host) {
@@ -1011,12 +984,6 @@ void LuauHost::scriptShowOsd(std::string icon, std::string value, std::optional<
 void LuauHost::scriptTogglePanel(std::string panelId) {
   m_context.binding.sideEffects.push_back(
       {.kind = ScriptSideEffectKind::TogglePanel, .title = std::move(panelId), .body = {}}
-  );
-}
-
-void LuauHost::scriptOpenSettings() {
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::OpenPluginSettings, .title = m_context.pluginId, .body = {}}
   );
 }
 

@@ -983,7 +983,7 @@ namespace scripting {
       bindingContext.settings = &settings;
       bindingContext.ownerId = runtimeName;
       host = std::make_unique<LuauHost>(scriptApi, bindingContext, runtimeName, pluginDir, httpClient);
-      host->setSettingReadRecorder([this](std::string_view path) {
+      host->platform().settings.setReadRecorder([this](std::string_view path) {
         std::scoped_lock lock(mutex);
         settingDependencies.emplace(path);
       });
