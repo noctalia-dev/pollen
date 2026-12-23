@@ -14,7 +14,7 @@ Pollen is a desktop environment for Linux. It brings a compositor, shell, file m
 
 A desktop session is more than its windows. There are panels, notifications, files, settings, and the small interactions that connect them. Pollen is built around the idea that these pieces should feel related.
 
-Noctalia provides the shell, Umbriel handles Wayland window management, and Luciole provides the file manager. This blog is a place to share the work that connects them.
+Pollen Desktop provides the panels, launcher and notifications, Umbriel handles Wayland window management, and Luciole provides the file manager. This blog is a place to share the work that connects them.
 
 ## What belongs here
 

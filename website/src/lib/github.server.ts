@@ -1,6 +1,5 @@
 import { GITHUB_TOKEN } from '$app/env/private';
 
-// Same retry and timeout policy as noctalia-website's build-time GitHub client.
 export async function githubFetch(url: string): Promise<Response> {
   let lastError: unknown;
 

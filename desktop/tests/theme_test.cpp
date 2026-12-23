@@ -80,10 +80,9 @@ static void testMaterialPaletteGeneration() {
   TEST_CHECK(generated->dark.at("surface") == 0xFF000000U);
 }
 
-static void testNoctaliaTemplateSyntax() {
+static void testTemplateSyntax() {
   const auto* builtin = findBuiltinPalette("Pollen");
   TEST_CHECK(builtin != nullptr);
-  TEST_CHECK(findBuiltinPalette("Noctalia") == nullptr);
   const auto generatedPalette = expandBuiltinPalette(*builtin);
   TEST_CHECK(generatedPalette.dark.at("primary") == 0xFFFD9900U);
 
@@ -103,6 +102,6 @@ int main() {
   testBuiltinTemplatesMinimalAndHookFree();
   testPaletteFormat();
   testMaterialPaletteGeneration();
-  testNoctaliaTemplateSyntax();
+  testTemplateSyntax();
   return 0;
 }

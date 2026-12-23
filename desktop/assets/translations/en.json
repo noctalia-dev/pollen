@@ -1575,7 +1575,6 @@
         "loading": "Loading catalog…",
         "no-readme": "No description available.",
         "not-listed": "Not listed",
-        "open-page": "Open plugin page on noctalia.dev",
         "open-source": "Open plugin source repository",
         "recommend": "Recommend",
         "recommendation-error": "The change was not confirmed. Your previous recommendation is unchanged. Retry the same change to reconcile it.",
@@ -2676,10 +2675,6 @@
           "label": "Address",
           "placeholder": "City, Country"
         },
-        "location-auto-locate": {
-          "description": "Detect your location automatically from your IP address via noctalia.dev",
-          "label": "Auto-Locate (IP)"
-        },
         "longitude": {
           "description": "Manual longitude for the sunrise/sunset schedule, used when auto-locate and address are off",
           "label": "Longitude"
@@ -2934,10 +2929,6 @@
         "date-format": {
           "description": "Default date format for shell UI without its own setting",
           "label": "Date Format"
-        },
-        "external-ip": {
-          "description": "Resolve the connection's public WAN IP (via api.noctalia.dev) and show it in the Control Center network tab",
-          "label": "Show WAN IP"
         },
         "keyboard-layout-custom-labels": {
           "description": "Map keyboard layout names to labels used throughout the shell",

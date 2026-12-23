@@ -71,8 +71,8 @@ namespace {
     const double execScore = FuzzyMatch::score(pattern, entry.execLower);
 
     // Unlike localizedNamesLower above, these are translations unrelated to the
-    // active language (see noctalia-dev/noctalia#5428) - still searchable (a
-    // multilingual user may know an app's name in another language), but
+    // active language: still searchable (a multilingual
+    // user may know an app's name in another language), but
     // deliberately unweighted and without a priority bonus, so a coincidental
     // subsequence match in one of a few dozen irrelevant translations can't
     // outrank a real match here or in another provider.

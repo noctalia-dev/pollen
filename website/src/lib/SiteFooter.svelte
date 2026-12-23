@@ -6,7 +6,7 @@
 <footer class="site-footer container">
   <div class="footer-brand">
     <a class="wordmark" href="/#top" aria-label="Pollen home"><span class="brand-symbol"><PollenLogo /></span><span>pollen</span></a>
-    <p class="maker">Made by the <a href="https://noctalia.dev" target="_blank" rel="noreferrer">Noctalia</a> team</p>
+    <p class="maker">Made by the <a href="https://github.com/noctalia-dev" target="_blank" rel="noreferrer">noctalia-dev</a> team</p>
   </div>
   <div class="footer-links">
     <a href="/#desktop">Components</a>

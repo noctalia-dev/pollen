@@ -21,4 +21,4 @@ To hide the place name while keeping the forecast, see [Weather and location](we
 
 - [Clipboard history](clipboard.md) can contain both pictures and text. Check the pinned entries when clearing it.
 - [Notification history](notifications.md) can keep messages after a pop-up disappears. You can limit how long they stay.
-- [Calendar accounts](calendar.md) bring events into Control Center. Google sign-in and token refresh use Noctalia’s service at `api.noctalia.dev`. Offline mode pauses online calendar updates, not local calendars.
+- [Calendar accounts](calendar.md) bring events into Control Center. Google sign-in and token refresh use Pollen’s service at `api.noctalia.dev`. Offline mode pauses online calendar updates, not local calendars.

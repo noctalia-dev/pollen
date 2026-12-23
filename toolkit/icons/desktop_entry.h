@@ -47,7 +47,7 @@ struct DesktopEntry {
   // active language could plausibly be typing (untranslated default + active-language
   // fallback chain + English); otherLocalizedNamesLower holds every other translation,
   // kept searchable but scored far lower so an unrelated-language match can't outrank
-  // a real match via the displayed name or another provider (see noctalia-dev/noctalia#5428).
+  // a real match via the displayed name or another provider.
   std::string nameLower;
   std::vector<std::string> localizedNamesLower;
   std::vector<std::string> otherLocalizedNamesLower;

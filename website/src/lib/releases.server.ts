@@ -6,7 +6,7 @@ import { decodeReleaseSnapshot, fetchReleasePages, prepareReleases, RELEASE_PROJ
 import { renderMarkdown } from './markdown';
 import sampleRelease from './data/sample-release.json';
 
-// Like noctalia-website: a build-time GitHub fetch, an hourly memory cache,
+// A build-time GitHub fetch, an hourly memory cache,
 // and a checked-in snapshot so a failed request cannot erase the release archive.
 const CACHE_TTL = 60 * 60 * 1000;
 const cache: Partial<Record<ReleaseRepo, { releases: GithubRelease[]; timestamp: number }>> = {};

@@ -104,7 +104,7 @@ A bar can refer to a built-in widget by its type. For two clocks, give each a na
 | --- | --- | --- | --- |
 | `custom_image` | string | `""` | Path to a custom image displayed instead of the glyph. |
 | `custom_image_colorize` | bool | `false` | When `true`, tint the custom image with the widget Color setting (same as the glyph fallback). |
-| `glyph` | string | `"noctalia"` | Icon name or Unicode code point. |
+| `glyph` | string | `"adjustments-horizontal"` | Icon name or Unicode code point. |
 
 ## `[widget.custom_button]`
 

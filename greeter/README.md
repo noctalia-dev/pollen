@@ -1,3 +1,3 @@
 # Greeter
 
-The login and lock screen, based on the Noctalia greeter. See [ARCHITECTURE.md](../ARCHITECTURE.md).
+The login and lock screen. See [ARCHITECTURE.md](../ARCHITECTURE.md).

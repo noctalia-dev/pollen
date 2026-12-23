@@ -454,8 +454,8 @@ namespace {
     // remaining translation - still searchable (e.g. a multilingual user typing an
     // app's name in a language they know, unrelated to the active UI language), but
     // scored far lower by the caller so a coincidental match in an unrelated,
-    // irrelevant translation can't outrank a real match elsewhere (see
-    // noctalia-dev/noctalia#5428: a short query only needs to be a subsequence of ONE
+    // irrelevant translation can't outrank a real match elsewhere (a
+    // short query only needs to be a subsequence of ONE
     // of a few dozen translations to spuriously out-rank a genuinely relevant result).
     // Pre-lowercase for matching
     entry.nameLower = StringUtils::toLower(entry.name);
@@ -476,7 +476,7 @@ namespace {
     // Two passes so a primary-locale name always claims the high-score tier before any
     // other-locale name with an identical string can claim it instead; localizedNames is
     // an unordered_map, so iterating it in a single pass would let hash order decide which
-    // locale's name wins the dedupe in appendAlias (see noctalia-dev/noctalia#5556 review).
+    // locale's name wins the dedupe in appendAlias.
     for (const auto& [locale, name] : localizedNames) {
       if (std::ranges::contains(primaryLocales, locale)) {
         appendAlias(entry.localizedNamesLower, name);

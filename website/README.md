@@ -65,7 +65,7 @@ Tabs show alternatives, such as the commands for each distribution, without maki
 sudo zypper install umbriel
 ```
 == Leap 16.1
-Add the Noctalia repository first.
+Add the package repository first.
 :::
 ````
 
@@ -79,7 +79,7 @@ The site documents `main`. Document a change on `main` in the same commit as the
 
 Each release also keeps a frozen copy of its docs, served under `/docs/<version>/` and never rebuilt. At release time, build the tag with `DOCS_VERSION=<version>` and archive `build/docs/<version>/` together with `build/_app/immutable/`; its pages load their scripts and styles from there. At deploy time, unpack each listed version's archive into `build/`. Immutable files are named by content hash, so archives never overwrite each other or the current build. The `versions` list in `docs/README.md` front matter, newest first, decides which ones the version menu shows; remove an entry to prune it. With the list empty the menu is hidden.
 
-The initial guides draw on `noctalia-dev/noctalia-docs/src/content/docs/{umbriel,luciole,noctalia}/` and the `docs/user/` directories of `noctalia-dev/noctalia`, Umbriel and Luciole. The split-view screenshot comes from `noctalia-docs/src/assets/luciole/tabs-split-view.webp`. The two 1600 px wide banner images come from `pollen-wallpapers/2027/sculpted_drift_{dark,light}.webp`.
+The two 1600 px wide banner images come from `pollen-wallpapers/2027/sculpted_drift_{dark,light}.webp`.
 
 ## Pollen site
 

@@ -2555,7 +2555,7 @@ namespace {
       {nullptr, nullptr},
   };
 
-  void registerNoctaliaLib(lua_State* L) {
+  void registerPlatformLib(lua_State* L) {
     luaL_register(L, "platform", kPlatformBaseLib);
     // platform.state = { set, get, watch }
     lua_createtable(L, 0, 0);
@@ -2643,7 +2643,7 @@ LuauHost::LuauHost(scripting::ScriptApiContext& api, std::string runtimeName)
   lua_callbacks(m_mainState)->userdata = this;
   lua_callbacks(m_mainState)->interrupt = budgetInterrupt;
   luaL_openlibs(m_mainState);
-  registerNoctaliaLib(m_mainState);
+  registerPlatformLib(m_mainState);
   lua_pushcfunction(m_mainState, &LuauHost::luauRequire, "require");
   lua_setglobal(m_mainState, "require");
   // Freeze main state's stdlib + globals. The thread we create next inherits
