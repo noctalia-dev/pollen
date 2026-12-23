@@ -218,6 +218,7 @@ _toolkit_sources = files(
   'ui/controls/grid_view.cpp',
   'ui/controls/image.cpp',
   'ui/controls/input.cpp',
+  'ui/controls/input/edit_buffer.cpp',
   'ui/controls/keybind_recorder.cpp',
   'ui/controls/label.cpp',
   'ui/controls/list_drag.cpp',

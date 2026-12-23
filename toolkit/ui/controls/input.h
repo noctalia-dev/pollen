@@ -3,6 +3,7 @@
 #include "core/timer_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/node.h"
+#include "ui/controls/input/edit_buffer.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 #include "ui/style.h"
@@ -11,7 +12,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -90,9 +90,9 @@ public:
   /// Readline-style editing shortcuts for every Input (Ctrl+A moves to the start instead of selecting all).
   static void setReadlineShortcutsEnabled(bool enabled) noexcept;
 
-  const std::string& value() const noexcept { return m_value; }
+  const std::string& value() const noexcept { return m_buffer.text(); }
   InputArea* inputArea() const noexcept { return m_inputArea; }
-  bool composing() const noexcept { return m_preeditLen != 0; }
+  bool composing() const noexcept { return m_buffer.composing(); }
   bool invalid() const noexcept { return m_invalid; }
 
   TextInputState textInputState() const override;
@@ -102,80 +102,34 @@ public:
   void textInputDeactivated(TextInputService& service) override;
 
 private:
-  enum class EditCoalesceKind : std::uint8_t {
-    None = 0,
-    Typing = 1,
-    Discrete = 2,
-  };
-
-  struct EditSnapshot {
-    std::string value;
-    std::size_t cursorPos = 0;
-    std::size_t selectionAnchor = 0;
-
-    bool operator==(const EditSnapshot&) const = default;
-  };
-
-  struct PreeditReplacedSelection {
-    std::string text;
-    std::size_t cursorOffset = 0;
-    std::size_t anchorOffset = 0;
-  };
-
   void doLayout(Renderer& renderer) override;
   LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
   void handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool preedit = false);
   void notifyTextInputStateChanged(TextInputChangeCause cause);
   bool notifyCompositionChanged();
-  void stashSelectionForPreedit();
-  bool removePreeditText();
   // Drops an active composition. False when the composition callback destroyed this Input.
   bool cancelPreedit();
-  bool deleteSurroundingText(std::uint32_t beforeLength, std::uint32_t afterLength);
   void applyVisualState();
   void updateDisplayText();
+  // The text changed, or a preedit left it: shows it and tells the input method.
+  void refreshEditedText();
   void requestCaretUpdate();
   void updateInteractiveGeometry();
   void clearFromButton();
-  void wipePassword() {
-    if (m_passwordMode) {
-      explicit_bzero(m_value.data(), m_value.size());
-    }
-  }
   void updateCursorVisibility();
   void revealCursor();
   void startCursorBlink();
   void stopCursorBlink();
   void ensureCursorVisible();
   void clampScrollOffset();
-  void clampEditState();
-  void selectWordAtByteOffset(std::size_t offset);
   void selectLineAtByteOffset(std::size_t offset);
   void extendPointerSelectionToByteOffset(std::size_t offset);
-  std::size_t wordStartForByteOffset(std::size_t offset) const;
-  std::size_t wordEndForByteOffset(std::size_t offset) const;
-  std::size_t previousWordStartForByteOffset(std::size_t offset) const;
-  std::size_t nextWordStartForByteOffset(std::size_t offset) const;
-  std::size_t nextWordEndForByteOffset(std::size_t offset) const;
   float textViewportWidth() const noexcept;
   bool clearButtonVisible() const noexcept;
   float clearButtonHitWidth() const noexcept;
   float clearButtonTextReserveWidth() const noexcept;
-  bool hasSelection() const noexcept;
-  std::size_t selectionStart() const noexcept;
-  std::size_t selectionEnd() const noexcept;
   bool isReadOnlyVisual() const noexcept;
-  bool passwordMasked() const noexcept { return m_passwordMode && !m_passwordRevealed; }
-  EditSnapshot currentEditSnapshot() const;
-  void deleteSelection();
-  void clearEditHistory();
-  void resetUndoCoalescing();
-  void pushUndoSnapshot(EditCoalesceKind kind);
-  void noteTypingEditEnd();
-  bool undoEdit();
-  bool redoEdit();
-  bool restoreFromHistory(std::vector<EditSnapshot>& source, std::vector<EditSnapshot>& target);
-  void restoreEditSnapshot(const EditSnapshot& snapshot);
+  bool passwordMasked() const noexcept { return m_buffer.secret() && !m_passwordRevealed; }
   std::size_t xToByteOffset(float localX) const;
   float stopXForByte(std::size_t bytePos) const;
   std::size_t visuallyAdjacentByte(std::size_t bytePos, bool left, bool wordStart) const;
@@ -211,9 +165,6 @@ private:
   std::size_t visibleLabelStartByte() const;
   std::size_t visibleLabelEndByte(float contentWidth, std::size_t startByte) const;
 
-  static std::size_t nextCharPos(const std::string& s, std::size_t pos);
-  static std::size_t prevCharPos(const std::string& s, std::size_t pos);
-
   RectNode* m_background = nullptr;
   Node* m_textViewport = nullptr;
   RectNode* m_selectionRect = nullptr;
@@ -223,20 +174,9 @@ private:
   InputArea* m_clearButtonArea = nullptr;
   GlyphNode* m_clearButtonGlyph = nullptr;
 
-  std::string m_value;
+  EditBuffer m_buffer;
   std::string m_placeholder;
   std::uint64_t m_editRevision = 0;
-  std::size_t m_cursorPos = 0;
-  std::size_t m_selectionAnchor = 0;
-  std::size_t m_preeditStart = 0;
-  std::size_t m_preeditLen = 0;
-  // Selection hidden while an uncommitted preedit overlays it; restored on preedit cancel/removal.
-  std::optional<PreeditReplacedSelection> m_preeditReplaced;
-  std::vector<EditSnapshot> m_undoStack;
-  std::vector<EditSnapshot> m_redoStack;
-  EditCoalesceKind m_lastEditCoalesceKind = EditCoalesceKind::None;
-  std::chrono::steady_clock::time_point m_lastUndoRecordTime;
-  std::size_t m_typingCoalesceCursorPos = 0;
 
   std::vector<float> m_stopX;
   std::vector<std::size_t> m_stopByte;
@@ -262,8 +202,8 @@ private:
   // Multiline: the caret moved or the text changed since the last layout, so
   // the next layout scrolls it into view. Otherwise layout keeps the offset.
   bool m_revealCursorYPending = false;
-  // Sticky caret column for Up/Down runs; negative = unset.
-  float m_goalCaretX = -1.0F;
+  // Sticky caret column for Up/Down runs.
+  std::optional<float> m_goalCaretX;
   bool m_cursorBlinkVisible = true;
   Timer m_cursorBlinkTimer;
 
@@ -280,7 +220,6 @@ private:
   float m_horizontalPadding = Style::spaceMd;
   float m_clearButtonWidth = 0.0F;
   bool m_clearButtonEnabled = false;
-  bool m_passwordMode = false;
   bool m_passwordRevealed = false;
   bool m_multiline = false;
   bool m_invalid = false;
