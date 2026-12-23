@@ -1,13 +1,10 @@
 #pragma once
 
 #include "config/config_types.h"
-#include "render/core/shared_texture_cache.h"
 #include "shell/wallpaper/wallpaper_rotation.h"
-#include "shell/wallpaper/wallpaper_transition.h"
+#include "shell/wallpaper/wallpaper_surface.h"
 #include "ui/signal.h"
 
-#include <cstdint>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,13 +14,11 @@
 
 class ConfigService;
 class RenderContext;
+class SharedTextureCache;
 class WaylandConnection;
-enum class WallpaperTransitionDirection;
-struct WallpaperInstance;
 struct PointerEvent;
 struct WaylandOutput;
 struct wl_output;
-struct wl_surface;
 
 namespace pollen::desktop::theme {
   class ThemeService;
@@ -35,7 +30,6 @@ public:
       WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext, SharedTextureCache& textureCache,
       const pollen::desktop::theme::ThemeService& themeService
   );
-  ~Wallpaper();
 
   // Follows the config from here on and applies startup automation. Outputs must be enumerated; their surfaces are
   // created by the next onOutputChange(), which does nothing before this.
@@ -56,10 +50,7 @@ public:
   );
   bool onPointerEvent(const PointerEvent& event);
 
-  struct Preview {
-    TextureHandle texture;
-    Color background = rgba(0, 0, 0, 0);
-  };
+  using Preview = WallpaperSurface::Preview;
   Preview preview(wl_output* output) const;
   // True while any output decodes an incoming wallpaper or runs its transition.
   [[nodiscard]] bool changeInProgress() const;
@@ -71,21 +62,9 @@ public:
 
 private:
   void reload();
-  void syncInstances();
+  void syncSurfaces();
   WallpaperRotation::Outputs shownOutputs() const;
-  void createInstance(const WaylandOutput& output);
-  bool loadWallpaper(WallpaperInstance& instance, const std::string& path);
-  void onImageChanged(WallpaperInstance& instance);
-  TextureCoverage textureCoverage(const WallpaperInstance& instance) const;
-  // Re-targets every leased image of the instance after an output or fill mode change.
-  void refreshTextureCoverage(WallpaperInstance& instance);
-  void startTransition(WallpaperInstance& instance);
-  void startTransitionAnimation(WallpaperInstance& instance, float fromTime, WallpaperTransitionDirection direction);
-  void finishTransition(WallpaperInstance& instance);
-  void promotePendingWallpaper(WallpaperInstance& instance);
-  void discardPendingWallpaper(WallpaperInstance& instance);
-  bool runQueuedWallpaper(WallpaperInstance& instance);
-  void updateRendererState(WallpaperInstance& instance);
+  void createSurface(const WaylandOutput& output);
 
   WaylandConnection& m_wayland;
   ConfigService& m_config;
@@ -94,12 +73,12 @@ private:
   bool m_wallpaperEnabled = false;
   WallpaperConfig m_lastWallpaperConfig{};
   WallpaperEffectPicker m_effectPicker;
-  // Startup automation runs before instances exist, so onStateChange() cannot derive
+  // Startup automation runs before surfaces exist, so onStateChange() cannot derive
   // per-connector changes from them; it reports these instead.
   std::vector<WallpaperChange> m_pendingStartupChanges;
   Signal<>::ScopedConnection m_paletteConn;
   Signal<> m_changed;
-  std::vector<std::unique_ptr<WallpaperInstance>> m_instances;
+  std::vector<std::unique_ptr<WallpaperSurface>> m_surfaces;
   std::unordered_set<std::string> m_externallyManagedOutputs;
   WallpaperRotation m_rotation;
 };

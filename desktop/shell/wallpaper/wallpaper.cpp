@@ -3,24 +3,13 @@
 #include "config/config_service.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
-#include "render/animation/animation.h"
-#include "render/backend/render_backend.h"
-#include "render/core/render_styles.h"
-#include "render/core/shared_texture_cache.h"
-#include "render/render_context.h"
-#include "shell/wallpaper/wallpaper_geometry.h"
-#include "shell/wallpaper/wallpaper_instance.h"
 #include "shell/wallpaper/wallpaper_paths.h"
-#include "shell/wallpaper/wallpaper_rotation.h"
-#include "ui/builders.h"
-#include "ui/controls/box.h"
 #include "ui/palette.h"
 #include "util/file_utils.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <optional>
 #include <string_view>
@@ -29,35 +18,6 @@
 #include <vector>
 
 namespace {
-
-  constexpr Easing kWallpaperTransitionEasing = Easing::EaseInOutCubic;
-
-  Color defaultWallpaperColor() { return rgba(0.0F, 0.0F, 0.0F, 1.0F); }
-
-  float transitionProgressForTime(float time) {
-    return applyEasing(kWallpaperTransitionEasing, std::clamp(time, 0.0F, 1.0F));
-  }
-
-  void setTransitionTime(WallpaperInstance& instance, float time) {
-    instance.transitionTime = std::clamp(time, 0.0F, 1.0F);
-  }
-
-  float transitionTargetTime(WallpaperTransitionDirection direction) {
-    return direction == WallpaperTransitionDirection::Forward ? 1.0F : 0.0F;
-  }
-
-  std::optional<WallpaperTransitionDirection>
-  directionForPath(const WallpaperInstance& instance, const std::string& path) {
-    if (path == instance.currentPath) {
-      return WallpaperTransitionDirection::Reverse;
-    }
-
-    if (path == instance.pendingPath) {
-      return WallpaperTransitionDirection::Forward;
-    }
-
-    return std::nullopt;
-  }
 
   std::optional<std::string> resolveWallpaperPath(std::string_view path, std::optional<std::string_view> callerCwd) {
     if (path.empty()) {
@@ -83,28 +43,6 @@ namespace {
 
   constexpr Logger kLog("wallpaper");
 
-  Color resolveWallpaperFillColor(const WallpaperConfig& config, const WaylandOutput& output) {
-    const ColorSpec* fillColor = nullptr;
-    if (const auto* ovr = wallpaper::findWallpaperMonitorOverride(config, output); ovr != nullptr && ovr->fillColor) {
-      fillColor = &*ovr->fillColor;
-    } else if (config.fillColor) {
-      fillColor = &*config.fillColor;
-    }
-
-    if (fillColor == nullptr) {
-      return rgba(0.0F, 0.0F, 0.0F, 0.0F);
-    }
-    return resolveColorSpec(*fillColor);
-  }
-
-  bool parseColorWallpaperPath(std::string_view path, Color& out) {
-    constexpr std::string_view kPrefix = "color:";
-    if (!path.starts_with(kPrefix)) {
-      return false;
-    }
-    return tryParseHexColor(path.substr(kPrefix.size()), out);
-  }
-
 } // namespace
 
 Wallpaper::Wallpaper(
@@ -114,40 +52,17 @@ Wallpaper::Wallpaper(
     : m_wayland(wayland), m_config(config), m_renderContext(renderContext), m_textureCache(textureCache),
       m_rotation(config, themeService, [this] { return shownOutputs(); }) {}
 
-Wallpaper::~Wallpaper() = default;
-
 Wallpaper::Preview Wallpaper::preview(wl_output* output) const {
-  for (const auto& instance : m_instances) {
-    if (output && instance->output != output) {
-      continue;
+  for (const auto& surface : m_surfaces) {
+    if (output == nullptr || surface->output() == output) {
+      return surface->preview();
     }
-    const auto fill = instance->fillNode ? instance->fillNode->style().fill : rgba(0, 0, 0, 0);
-    if (instance->queued) {
-      const auto& source = instance->queued->source;
-      if (const auto* color = std::get_if<Color>(&source)) {
-        return {.texture = {}, .background = *color};
-      }
-      if (const auto texture = std::get<SharedTextureCache::Lease>(source).texture(); texture.valid()) {
-        return {.texture = texture, .background = fill};
-      }
-    }
-    // Both sources stay alive during a fade. Preview the destination, including when the fade reverses.
-    const bool incoming =
-        instance->transitioning && instance->transitionDirection == WallpaperTransitionDirection::Forward;
-    Preview result{.texture = (incoming ? instance->nextImage : instance->currentImage).texture(), .background = fill};
-    const auto kind = incoming ? instance->nextSourceKind : instance->currentSourceKind;
-    if (kind == WallpaperSourceKind::Color && (incoming || !instance->currentPath.empty())) {
-      result.background = incoming ? instance->nextColor : instance->currentColor;
-    }
-    return result;
   }
   return {};
 }
 
 bool Wallpaper::changeInProgress() const {
-  return std::ranges::any_of(m_instances, [](const auto& inst) {
-    return inst->transitioning || inst->queued.has_value();
-  });
+  return std::ranges::any_of(m_surfaces, [](const auto& surface) { return surface->changeInProgress(); });
 }
 
 bool Wallpaper::onPointerEvent(const PointerEvent& event) {
@@ -156,7 +71,7 @@ bool Wallpaper::onPointerEvent(const PointerEvent& event) {
     eventSurface = m_wayland.lastPointerSurface();
   }
   const bool onWallpaper = eventSurface != nullptr
-      && std::ranges::any_of(m_instances, [&](const auto& inst) { return inst->surface->wlSurface() == eventSurface; });
+      && std::ranges::any_of(m_surfaces, [&](const auto& surface) { return surface->ownsSurface(eventSurface); });
   if (!onWallpaper) {
     return false;
   }
@@ -172,10 +87,9 @@ bool Wallpaper::onPointerEvent(const PointerEvent& event) {
 }
 
 void Wallpaper::onGpuResourcesInvalidated() {
-  // The texture cache re-uploads leased images after a reset; onImageChanged() applies them as they land.
-  for (auto& inst : m_instances) {
-    updateRendererState(*inst);
-    inst->surface->requestRedraw();
+  // The texture cache re-uploads leased images after a reset; the surfaces apply them as they land.
+  for (auto& surface : m_surfaces) {
+    surface->refresh();
   }
 }
 
@@ -183,9 +97,8 @@ void Wallpaper::initialize() {
   // Register reload callback unconditionally so toggling enabled in config works.
   m_config.addReloadCallback([this] { reload(); }, "wallpaper");
   m_paletteConn = paletteChanged().connect([this] {
-    for (auto& inst : m_instances) {
-      updateRendererState(*inst);
-      inst->surface->requestRedraw();
+    for (auto& surface : m_surfaces) {
+      surface->refresh();
     }
   });
 
@@ -216,10 +129,10 @@ void Wallpaper::initialize() {
 
 WallpaperRotation::Outputs Wallpaper::shownOutputs() const {
   WallpaperRotation::Outputs shown;
-  shown.reserve(m_instances.size());
+  shown.reserve(m_surfaces.size());
   const auto& outputs = m_wayland.outputs();
-  for (const auto& inst : m_instances) {
-    if (const auto output = std::ranges::find(outputs, inst->outputName, &WaylandOutput::name);
+  for (const auto& surface : m_surfaces) {
+    if (const auto output = std::ranges::find(outputs, surface->outputName(), &WaylandOutput::name);
         output != outputs.end()) {
       shown.push_back(&*output);
     }
@@ -240,21 +153,20 @@ void Wallpaper::reload() {
   m_lastWallpaperConfig = wallpaperConfig;
   if (!m_wallpaperEnabled) {
     m_rotation.reset();
-    m_instances.clear();
+    m_surfaces.clear();
     return;
   }
 
-  // Wallpaper remains (or becomes) enabled, sync instances without teardown
-  // to avoid flickering. syncInstances handles monitor override changes
-  // (adds/removes instances) without disturbing existing surfaces.
-  syncInstances();
+  // Wallpaper remains (or becomes) enabled, sync surfaces without teardown
+  // to avoid flickering. syncSurfaces handles monitor override changes
+  // (adds/removes surfaces) without disturbing existing ones.
+  syncSurfaces();
 
-  // Refresh renderer state on all instances to pick up fill mode / smoothness
+  // Refresh renderer state on all surfaces to pick up fill mode / smoothness
   // changes that take effect immediately without a texture reload.
-  for (auto& inst : m_instances) {
-    refreshTextureCoverage(*inst);
-    updateRendererState(*inst);
-    inst->surface->requestRedraw();
+  for (auto& surface : m_surfaces) {
+    surface->refreshTextureCoverage();
+    surface->refresh();
   }
 }
 
@@ -262,18 +174,17 @@ void Wallpaper::onOutputChange() {
   if (!m_wallpaperEnabled) {
     return;
   }
-  syncInstances();
-  for (auto& inst : m_instances) {
-    refreshTextureCoverage(*inst);
+  syncSurfaces();
+  for (auto& surface : m_surfaces) {
+    surface->refreshTextureCoverage();
   }
 
   // Span fill mode maps a single image across the whole desktop, so a geometry
   // change on any output shifts the slice shown on every other output. Refresh
-  // all instances; the node setters no-op when the span geometry is unchanged.
+  // all surfaces; the node setters no-op when the span geometry is unchanged.
   if (m_config.config().wallpaper.fillMode == WallpaperFillMode::Span) {
-    for (auto& inst : m_instances) {
-      updateRendererState(*inst);
-      inst->surface->requestRedraw();
+    for (auto& surface : m_surfaces) {
+      surface->refresh();
     }
   }
 }
@@ -284,36 +195,10 @@ std::vector<WallpaperChange> Wallpaper::onStateChange() {
   m_effectPicker.beginChange();
 
   std::vector<WallpaperChange> changes = std::exchange(m_pendingStartupChanges, {});
-  for (auto& inst : m_instances) {
-    auto newPath = m_config.wallpaper().pathFor(inst->connectorName);
-    if (newPath.empty()) {
-      if (!inst->currentPath.empty() || !inst->pendingPath.empty() || inst->queued) {
-        changes.push_back({.path = newPath, .connector = inst->connectorName});
-        if (inst->transitionAnimId != 0) {
-          inst->animations.cancel(inst->transitionAnimId);
-          inst->transitionAnimId = 0;
-        }
-        inst->currentImage.reset();
-        inst->nextImage.reset();
-        inst->queued.reset();
-        inst->currentSourceKind = WallpaperSourceKind::Image;
-        inst->nextSourceKind = WallpaperSourceKind::Image;
-        inst->currentColor = rgba(0.0F, 0.0F, 0.0F, 1.0F);
-        inst->nextColor = rgba(0.0F, 0.0F, 0.0F, 1.0F);
-        inst->currentPath.clear();
-        inst->pendingPath.clear();
-        inst->transitionTime = 0.0F;
-        inst->transitioning = false;
-        inst->transitionDirection = WallpaperTransitionDirection::Forward;
-        updateRendererState(*inst);
-        inst->surface->requestRedraw();
-        m_changed.emit();
-      }
-      continue;
-    }
-
-    if (loadWallpaper(*inst, newPath)) {
-      changes.push_back({.path = newPath, .connector = inst->connectorName});
+  for (auto& surface : m_surfaces) {
+    std::string path = m_config.wallpaper().pathFor(surface->connectorName());
+    if (surface->show(path)) {
+      changes.push_back({.path = std::move(path), .connector = surface->connectorName()});
     }
   }
 
@@ -346,14 +231,14 @@ bool Wallpaper::applyWallpaperImage(
   return true;
 }
 
-void Wallpaper::syncInstances() {
+void Wallpaper::syncSurfaces() {
   const auto& outputs = m_wayland.outputs();
 
-  // Remove instances for outputs that no longer exist or are now disabled by monitor override
-  std::erase_if(m_instances, [&](const auto& inst) {
+  // Remove surfaces of outputs that no longer exist or are now disabled by monitor override
+  std::erase_if(m_surfaces, [&](const auto& surface) {
     const auto* output = [&] -> const WaylandOutput* {
       for (const auto& out : outputs) {
-        if (out.name == inst->outputName) {
+        if (out.name == surface->outputName()) {
           return &out;
         }
       }
@@ -361,11 +246,11 @@ void Wallpaper::syncInstances() {
     }();
 
     if (output == nullptr) {
-      kLog.info("removing instance for output {} (disconnected)", inst->outputName);
+      kLog.info("removing instance for output {} (disconnected)", surface->outputName());
       return true;
     }
     if (!output->done || !output->hasUsableGeometry()) {
-      kLog.info("removing instance for output {} (geometry unavailable)", inst->outputName);
+      kLog.info("removing instance for output {} (geometry unavailable)", surface->outputName());
       return true;
     }
 
@@ -384,14 +269,15 @@ void Wallpaper::syncInstances() {
     return false;
   });
 
-  // Create instances for new outputs
+  // Create surfaces for new outputs
   for (const auto& output : outputs) {
     if (!output.done || output.connectorName.empty() || !output.hasUsableGeometry()) {
       continue;
     }
 
-    bool exists =
-        std::ranges::any_of(m_instances, [&output](const auto& inst) { return inst->outputName == output.name; });
+    bool exists = std::ranges::any_of(m_surfaces, [&output](const auto& surface) {
+      return surface->outputName() == output.name;
+    });
     if (exists) {
       continue;
     }
@@ -405,7 +291,7 @@ void Wallpaper::syncInstances() {
       continue;
     }
 
-    createInstance(output);
+    createSurface(output);
   }
 }
 
@@ -416,303 +302,21 @@ void Wallpaper::setOutputExternallyManaged(const std::string& connector, bool ma
   const bool changed =
       managed ? m_externallyManagedOutputs.insert(connector).second : (m_externallyManagedOutputs.erase(connector) > 0);
   if (changed && m_wallpaperEnabled) {
-    syncInstances();
+    syncSurfaces();
   }
 }
 
-void Wallpaper::createInstance(const WaylandOutput& output) {
-  auto wallpaperPath = m_config.wallpaper().pathFor(output.connectorName);
-  kLog.info("creating on {} ({}), path={}", output.connectorName, output.description, wallpaperPath);
-
-  auto instance = std::make_unique<WallpaperInstance>();
-  instance->outputName = output.name;
-  instance->output = output.output;
-  instance->connectorName = output.connectorName;
-  instance->description = output.description;
-
-  auto surfaceConfig = LayerSurfaceConfig{
-      .nameSpace = "pollen-wallpaper",
-      .layer = LayerShellLayer::Background,
-      .anchor = LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
-      .width = 0,
-      .height = 0,
-      .exclusiveZone = -1,
-  };
-
-  instance->surface = std::make_unique<LayerSurface>(m_wayland, std::move(surfaceConfig));
-  instance->surface->setRenderContext(&m_renderContext);
-  instance->surface->setClickThrough(true);
-
-  instance->sceneRoot = ui::node({});
-  instance->sceneRoot->setAnimationManager(&instance->animations);
-  auto fillNode = ui::box({});
-  instance->fillNode = static_cast<Box*>(instance->sceneRoot->addChild(std::move(fillNode)));
-  auto wallpaperNode = std::make_unique<WallpaperNode>();
-  instance->wallpaperNode = static_cast<WallpaperNode*>(instance->sceneRoot->addChild(std::move(wallpaperNode)));
-  instance->surface->setSceneRoot(instance->sceneRoot.get());
-
-  auto* inst = instance.get();
-  instance->surface->setConfigureCallback([this, inst](std::uint32_t width, std::uint32_t height) {
-    const auto sw = static_cast<float>(width);
-    const auto sh = static_cast<float>(height);
-    inst->sceneRoot->setSize(sw, sh);
-    inst->fillNode->setPosition(0.0F, 0.0F);
-    inst->fillNode->setSize(sw, sh);
-    inst->wallpaperNode->setPosition(0.0F, 0.0F);
-    inst->wallpaperNode->setSize(sw, sh);
-
-    refreshTextureCoverage(*inst);
-    const std::string path = m_config.wallpaper().pathFor(inst->connectorName);
-    if (inst->currentPath.empty() && !path.empty()) {
-      loadWallpaper(*inst, path);
-    } else {
-      updateRendererState(*inst);
-    }
-  });
-
-  instance->surface->setAnimationManager(&instance->animations);
-
-  instance->surface->setUpdateCallback([this, inst] { updateRendererState(*inst); });
-
-  instance->surface->holdFirstFrameUntil([inst] { return !inst->queued; });
-
-  if (!instance->surface->initialize(output.output)) {
+void Wallpaper::createSurface(const WaylandOutput& output) {
+  kLog.info(
+      "creating on {} ({}), path={}", output.connectorName, output.description,
+      m_config.wallpaper().pathFor(output.connectorName)
+  );
+  auto surface = std::make_unique<WallpaperSurface>(
+      output, m_wayland, m_config, m_renderContext, m_textureCache, m_effectPicker, m_changed
+  );
+  if (!surface->initialize()) {
     kLog.warn("failed to initialize surface for output {}", output.name);
     return;
   }
-
-  m_instances.push_back(std::move(instance));
-}
-
-TextureCoverage Wallpaper::textureCoverage(const WallpaperInstance& instance) const {
-  return wallpaperTextureCoverage(m_wayland.outputs(), instance.outputName, m_config.config().wallpaper.fillMode);
-}
-
-void Wallpaper::refreshTextureCoverage(WallpaperInstance& instance) {
-  const TextureCoverage coverage = textureCoverage(instance);
-  instance.currentImage.setCoverage(coverage);
-  instance.nextImage.setCoverage(coverage);
-  if (instance.queued) {
-    if (auto* image = std::get_if<SharedTextureCache::Lease>(&instance.queued->source)) {
-      image->setCoverage(coverage);
-    }
-  }
-}
-
-// ── Wallpaper loading & transitions ──────────────────────────────────────────
-
-bool Wallpaper::loadWallpaper(WallpaperInstance& instance, const std::string& path) {
-  if (instance.queued && instance.queued->path == path) {
-    return false;
-  }
-  const bool hadQueue = instance.queued.has_value();
-  instance.queued.reset();
-  if (instance.transitioning) {
-    if (const auto direction = directionForPath(instance, path)) {
-      if (instance.transitionDirection == *direction) {
-        return hadQueue;
-      }
-      startTransitionAnimation(instance, instance.transitionTime, *direction);
-      return true;
-    }
-  } else if (path == instance.currentPath) {
-    return hadQueue;
-  }
-
-  kLog.info("changing {} → {}", instance.connectorName, path);
-  Color color;
-  if (parseColorWallpaperPath(path, color)) {
-    instance.queued.emplace(path, color);
-  } else {
-    SharedTextureCache::Lease image = m_textureCache.acquire(
-        SharedTextureRequest{.path = path, .coverage = textureCoverage(instance)}, &m_renderContext.backend(),
-        [this, inst = &instance] { onImageChanged(*inst); }
-    );
-    if (image.empty() || image.failed()) {
-      kLog.warn("failed to load {}", path);
-      return false;
-    }
-    instance.queued.emplace(path, std::move(image));
-  }
-
-  runQueuedWallpaper(instance);
-  return true;
-}
-
-void Wallpaper::onImageChanged(WallpaperInstance& instance) {
-  if (runQueuedWallpaper(instance)) {
-    return;
-  }
-  // A coverage change or GPU reset can also replace the texture used by the preview.
-  updateRendererState(instance);
-  instance.surface->requestRedraw();
-  m_changed.emit();
-}
-
-bool Wallpaper::runQueuedWallpaper(WallpaperInstance& instance) {
-  if (!instance.queued) {
-    return false;
-  }
-  auto& selection = *instance.queued;
-  auto* image = std::get_if<SharedTextureCache::Lease>(&selection.source);
-  if (image && image->failed()) {
-    kLog.warn("failed to load {}", selection.path);
-    instance.queued.reset();
-    return false;
-  }
-  if (instance.transitioning || (image && !image->texture().valid())) {
-    return false;
-  }
-
-  instance.pendingPath = std::move(selection.path);
-  instance.nextSourceKind = image ? WallpaperSourceKind::Image : WallpaperSourceKind::Color;
-  instance.nextImage = image ? std::move(*image) : SharedTextureCache::Lease{};
-  instance.nextColor = image ? defaultWallpaperColor() : std::get<Color>(selection.source);
-  instance.queued.reset();
-  startTransition(instance);
-  return true;
-}
-
-void Wallpaper::startTransition(WallpaperInstance& instance) {
-  const auto& wpConfig = m_config.config().wallpaper;
-
-  if (wpConfig.transitions.empty() || (instance.currentPath.empty() && !wpConfig.transitionOnStartup)) {
-    instance.transitionDirection = WallpaperTransitionDirection::Forward;
-    finishTransition(instance);
-    return;
-  }
-
-  if (instance.currentPath.empty()) {
-    instance.currentSourceKind = WallpaperSourceKind::Color;
-    instance.currentImage.reset();
-    instance.currentColor = rgba(0.0F, 0.0F, 0.0F, 0.0F);
-  }
-
-  float aspectRatio = 1.777F;
-  if (instance.surface->height() > 0) {
-    aspectRatio = static_cast<float>(instance.surface->width()) / static_cast<float>(instance.surface->height());
-  }
-
-  instance.effect = m_effectPicker.pick(wpConfig, aspectRatio);
-  startTransitionAnimation(instance, 0.0F, WallpaperTransitionDirection::Forward);
-}
-
-void Wallpaper::startTransitionAnimation(
-    WallpaperInstance& instance, float fromTime, WallpaperTransitionDirection direction
-) {
-  if (const auto animId = std::exchange(instance.transitionAnimId, 0); animId != 0) {
-    instance.animations.cancel(animId);
-  }
-
-  const auto& wpConfig = m_config.config().wallpaper;
-  fromTime = std::clamp(fromTime, 0.0F, 1.0F);
-  const float toTime = transitionTargetTime(direction);
-
-  instance.transitioning = true;
-  instance.transitionDirection = direction;
-  setTransitionTime(instance, fromTime);
-
-  const float durationMs = std::abs(toTime - fromTime) * wpConfig.transitionDurationMs;
-  if (durationMs <= 0.0F) {
-    setTransitionTime(instance, toTime);
-    finishTransition(instance);
-    return;
-  }
-
-  auto* inst = &instance;
-  // The transition runs on its own configured duration, decoupled from the global
-  // motion system: animateTimer ignores both the animation-speed multiplier and the
-  // animations-enabled toggle (disabling animations must not skip the crossfade).
-  instance.transitionAnimId = instance.animations.animateTimer(
-      fromTime, toTime, durationMs, Easing::Linear, [inst](float time) { setTransitionTime(*inst, time); },
-      [this, inst] { finishTransition(*inst); }
-  );
-
-  updateRendererState(instance);
-  instance.surface->requestRedraw();
-  m_changed.emit();
-}
-
-void Wallpaper::finishTransition(WallpaperInstance& instance) {
-  const bool displayedWallpaperChanged = instance.transitionDirection == WallpaperTransitionDirection::Forward;
-  instance.transitionAnimId = 0;
-
-  if (displayedWallpaperChanged) {
-    promotePendingWallpaper(instance);
-  } else {
-    discardPendingWallpaper(instance);
-  }
-
-  instance.transitionTime = 0.0F;
-  instance.transitioning = false;
-  instance.transitionDirection = WallpaperTransitionDirection::Forward;
-  updateRendererState(instance);
-  instance.surface->requestRedraw();
-
-  if (displayedWallpaperChanged) {
-    m_changed.emit();
-  }
-
-  runQueuedWallpaper(instance);
-}
-
-void Wallpaper::promotePendingWallpaper(WallpaperInstance& instance) {
-  instance.currentSourceKind = std::exchange(instance.nextSourceKind, WallpaperSourceKind::Image);
-  instance.currentImage = std::move(instance.nextImage);
-  instance.currentColor = std::exchange(instance.nextColor, defaultWallpaperColor());
-  instance.currentPath = std::exchange(instance.pendingPath, std::string{});
-}
-
-void Wallpaper::discardPendingWallpaper(WallpaperInstance& instance) {
-  instance.nextImage.reset();
-  instance.nextSourceKind = WallpaperSourceKind::Image;
-  instance.nextColor = defaultWallpaperColor();
-  instance.pendingPath.clear();
-}
-
-void Wallpaper::updateRendererState(WallpaperInstance& instance) {
-  auto* wallpaperNode = instance.wallpaperNode;
-  const auto& wpConfig = m_config.config().wallpaper;
-  WaylandOutput output;
-  output.connectorName = instance.connectorName;
-  output.description = instance.description;
-  const Color fillColor = resolveWallpaperFillColor(wpConfig, output);
-
-  instance.fillNode->setStyle(
-      RoundedRectStyle{
-          .fill = fillColor,
-          .fillMode = FillMode::Solid,
-      }
-  );
-  const TextureHandle currentTexture = instance.currentImage.texture();
-  const TextureHandle nextTexture = instance.nextImage.texture();
-  const auto coversOpaquely = [&wpConfig](WallpaperSourceKind kind, const Color& color, const TextureHandle& texture) {
-    if (kind == WallpaperSourceKind::Color) {
-      return color.a >= 1.0F;
-    }
-    // Center and Fit leave the surface outside the image to the fill; the other modes cover all of it.
-    const bool fillsSurface =
-        wpConfig.fillMode != WallpaperFillMode::Center && wpConfig.fillMode != WallpaperFillMode::Fit;
-    return fillsSurface && texture.opaque;
-  };
-  // The fill spans the whole surface beneath every source, so either it or every source drawn now must be opaque.
-  const bool sourcesOpaque = coversOpaquely(instance.currentSourceKind, instance.currentColor, currentTexture)
-      && (!instance.transitioning || coversOpaquely(instance.nextSourceKind, instance.nextColor, nextTexture));
-  instance.surface->setOpaque(fillColor.a >= 1.0F || sourcesOpaque);
-  wallpaperNode->setSources(
-      instance.currentSourceKind, currentTexture.id, instance.currentColor, instance.nextSourceKind, nextTexture.id,
-      instance.nextColor, static_cast<float>(currentTexture.width), static_cast<float>(currentTexture.height),
-      static_cast<float>(nextTexture.width), static_cast<float>(nextTexture.height)
-  );
-  wallpaperNode->setTransition(
-      instance.effect.type, transitionProgressForTime(instance.transitionTime), instance.effect.params
-  );
-  wallpaperNode->setFillMode(wpConfig.fillMode);
-  wallpaperNode->setFillColor(fillColor);
-
-  if (wpConfig.fillMode == WallpaperFillMode::Span) {
-    wallpaperNode->setSpan(computeWallpaperSpanParams(m_wayland.outputs(), instance.outputName));
-  } else {
-    wallpaperNode->setSpan(WallpaperSpanParams{});
-  }
+  m_surfaces.push_back(std::move(surface));
 }
