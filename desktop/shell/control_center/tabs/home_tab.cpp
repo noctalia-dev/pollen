@@ -557,12 +557,13 @@ std::unique_ptr<Flex> HomeTab::media() {
       {.out = &m_view.track, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs), .flexGrow = 1.0F},
       ui::label(
           {.out = &m_view.title,
-           .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::Bold},
-           .maxLines = 1}
+           .font = {.size = scaled(Style::fontSizeBody), .weight = FontWeight::SemiBold},
+           .maxLines = 1,
+           .baselineMode = LabelBaselineMode::TextFixedHeight}
       ),
       ui::label(
           {.out = &m_view.artist,
-           .font = {.size = scaled(Style::fontSizeBody)},
+           .font = {.size = scaled(Style::fontSizeCaption)},
            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
            .maxLines = 1}
       )
@@ -844,7 +845,7 @@ void HomeTab::Overlay::reveal(bool show) {
   }
 }
 
-void HomeTab::onFrameTick(float, Renderer&) {
+void HomeTab::onFrameTick(float, Renderer& renderer) {
   const auto& input = PanelManager::instance().inputDispatcher();
   const auto active = [&](const Node* target) {
     return isNodeInSubtree(input.hoveredArea(), target)
@@ -863,6 +864,13 @@ void HomeTab::onFrameTick(float, Renderer&) {
     const bool show = playback.controls->visible() && active(m_view.mediaCard);
     playback.controls->setHitTestVisible(show);
     playback.reveal(show);
+    if (auto& title = *m_view.title; title.autoScroll() != show) {
+      title.setAutoScroll(show);
+      // The label keeps its size, so only its text is measured again.
+      LayoutConstraints constraints;
+      constraints.setExactWidth(title.width());
+      static_cast<Node&>(title).measure(renderer, constraints);
+    }
   }
 }
 
