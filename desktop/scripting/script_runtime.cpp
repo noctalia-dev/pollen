@@ -215,6 +215,10 @@ namespace scripting {
       std::optional<ScriptHealth::Failure> failure;
       {
         std::scoped_lock lock(mutex);
+        if (result.generation != mailbox.generation()) {
+          // A reload was queued while this call ran. The new load starts with a clean record.
+          return;
+        }
         if (result.patch.updateIntervalMs.has_value()) {
           mailbox.setUpdateInterval(std::chrono::milliseconds(*result.patch.updateIntervalMs));
         }

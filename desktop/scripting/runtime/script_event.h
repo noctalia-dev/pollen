@@ -113,7 +113,7 @@ namespace scripting {
   };
 
   struct StateWatchEvent {
-    int callbackRef = 0;
+    ScriptCallbackTarget target;
     // The changed value as JSON.
     std::string json;
   };

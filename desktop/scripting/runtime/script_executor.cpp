@@ -156,8 +156,7 @@ namespace scripting {
             },
             [&](const StateWatchEvent& e) {
               return callback(
-                  {.hostId = m_host != nullptr ? m_host->context().hostId : 0, .callbackRef = e.callbackRef},
-                  "state watch callback", &PlatformApi::state, &StateApi::hasWatchCallback,
+                  e.target, "state watch callback", &PlatformApi::state, &StateApi::hasWatchCallback,
                   &StateApi::callWatchCallback, e.json
               );
             },
@@ -267,10 +266,10 @@ namespace scripting {
     PlatformApi& api = m_host->platform();
     // By value: results may outlive this runtime.
     const ScriptEventSink sink = m_sink;
-    api.state.setWatchHandler([sink, pluginId = m_host->context().pluginId,
+    api.state.setWatchHandler([sink, hostId = m_host->context().hostId, pluginId = m_host->context().pluginId,
                                token = m_stateToken](const std::string& key, int callbackRef) {
-      PluginStateStore::instance().watch(pluginId, key, token, [sink, callbackRef](const std::string& json) {
-        (void)sink(StateWatchEvent{.callbackRef = callbackRef, .json = json});
+      PluginStateStore::instance().watch(pluginId, key, token, [sink, hostId, callbackRef](const std::string& json) {
+        (void)sink(StateWatchEvent{.target = {hostId, callbackRef}, .json = json});
       });
     });
     api.process.setCommandResultHandler([sink](std::uint64_t hostId, int callbackRef, process::RunResult result) {
