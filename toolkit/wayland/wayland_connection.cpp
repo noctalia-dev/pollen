@@ -260,20 +260,12 @@ void WaylandConnection::setOutputChangeCallback(ChangeCallback callback) {
   m_outputChangeCallback = std::move(callback);
 }
 
-void WaylandConnection::setOutputLifecycleCallbacks(
-    std::function<void(wl_output*)> added, std::function<void(wl_output*)> removed
-) {
-  m_outputAddedCallback = std::move(added);
-  m_outputRemovedCallback = std::move(removed);
-}
-
 void WaylandConnection::setPointerEventCallback(WaylandSeat::PointerEventCallback callback) {
   m_pointerEventCallback = std::move(callback);
   m_seatHandler.setPointerEventCallback([this](const PointerEvent& event) {
     const auto it = m_surfaceOutputMap.find(event.surface);
     if (it != m_surfaceOutputMap.end() && it->second != nullptr) {
       m_lastPointerOutput = it->second;
-      m_lastPointerOutputAt = std::chrono::steady_clock::now();
     }
     if (m_pointerEventCallback) {
       m_pointerEventCallback(event);
@@ -329,10 +321,6 @@ void WaylandConnection::unregisterSurface(wl_surface* surface) {
     m_seatHandler.forgetSurface(surface);
     m_surfaceOutputMap.erase(surface);
     m_surfaceOutputs.erase(surface);
-    if (m_lastPointerOutput != nullptr) {
-      // Clear last pointer output only if it was from this surface
-      // (we don't track which surface set it, so just leave it — it's a hint anyway)
-    }
   }
 }
 
@@ -356,15 +344,6 @@ std::vector<std::string> WaylandConnection::keyboardLayoutNames() const { return
 WaylandSeat::LockKeysState WaylandConnection::keyboardLockKeysState() const { return m_seatHandler.lockKeysState(); }
 std::uint32_t WaylandConnection::lastInputSerial() const noexcept { return m_seatHandler.lastSerial(); }
 
-double WaylandConnection::userIdleSeconds() const noexcept { return m_seatHandler.userIdleSeconds(); }
-
-bool WaylandConnection::hasFreshPointerOutput(std::chrono::milliseconds maxAge) const noexcept {
-  if (m_lastPointerOutput == nullptr || m_lastPointerOutputAt.time_since_epoch().count() == 0) {
-    return false;
-  }
-  return std::chrono::steady_clock::now() - m_lastPointerOutputAt <= maxAge;
-}
-
 wl_output* WaylandConnection::outputForSurface(wl_surface* surface) const noexcept {
   if (surface == nullptr) {
     return nullptr;
@@ -379,10 +358,6 @@ void WaylandConnection::setKeyboardEventCallback(WaylandSeat::KeyboardEventCallb
 
 void WaylandConnection::setKeyboardModifiersCallback(WaylandSeat::KeyboardModifiersCallback callback) {
   m_seatHandler.setKeyboardModifiersCallback(std::move(callback));
-}
-
-void WaylandConnection::setLockKeysChangeCallback(WaylandSeat::LockKeysChangeCallback callback) {
-  m_seatHandler.setLockKeysChangeCallback(std::move(callback));
 }
 
 void WaylandConnection::setKeyboardLayoutChangeCallback(WaylandSeat::KeyboardLayoutChangeCallback callback) {
@@ -407,10 +382,6 @@ void WaylandConnection::stopKeyRepeat() { m_seatHandler.stopKeyRepeat(); }
 void WaylandConnection::setCursorShape(std::uint32_t serial, std::uint32_t shape) {
   m_seatHandler.setCursorShape(serial, shape);
 }
-
-void WaylandConnection::hideCursor(std::uint32_t serial) { m_seatHandler.hideCursor(serial); }
-
-bool WaylandConnection::isConnected() const noexcept { return m_display != nullptr; }
 
 bool WaylandConnection::hasSubcompositor() const noexcept { return m_subcompositor != nullptr; }
 
@@ -632,13 +603,9 @@ void WaylandConnection::handleGlobalRemove(void* data, wl_registry* /*registry*/
     return;
   }
 
-  // Detach first: the removal callback can read m_outputs and re-enter Wayland dispatch.
-  WaylandOutput output = std::move(*it);
+  const WaylandOutput output = std::move(*it);
   self->m_outputs.erase(it);
 
-  if (self->m_outputRemovedCallback && output.output != nullptr) {
-    self->m_outputRemovedCallback(output.output);
-  }
   if (output.xdgOutput != nullptr) {
     zxdg_output_v1_destroy(output.xdgOutput);
   }
@@ -753,10 +720,8 @@ void WaylandConnection::bindGlobal(
     m_outputs.push_back(
         WaylandOutput{
             .name = name,
-            .interfaceName = interfaceName,
             .connectorName = {},
             .description = {},
-            .version = version,
             .output = output,
         }
     );
@@ -765,10 +730,6 @@ void WaylandConnection::bindGlobal(
       auto* xdgOut = zxdg_output_manager_v1_get_xdg_output(m_xdgOutputManager, output);
       m_outputs.back().xdgOutput = xdgOut;
       zxdg_output_v1_add_listener(xdgOut, &kXdgOutputListener, this);
-    }
-    // Finish populating the output before notifying callers: callbacks may invalidate m_outputs.back().
-    if (m_outputAddedCallback) {
-      m_outputAddedCallback(output);
     }
   }
 }
@@ -863,9 +824,6 @@ void WaylandConnection::cleanup() {
 
   for (auto& output : m_outputs) {
     if (output.output != nullptr) {
-      if (m_outputRemovedCallback) {
-        m_outputRemovedCallback(output.output);
-      }
       wl_output_destroy(output.output);
       output.output = nullptr;
     }
@@ -884,8 +842,6 @@ void WaylandConnection::cleanup() {
   m_outputs.clear();
   m_surfaceOutputMap.clear();
   m_surfaceOutputs.clear();
-  m_outputAddedCallback = nullptr;
-  m_outputRemovedCallback = nullptr;
 }
 
 void WaylandConnection::logStartupSummary() const {

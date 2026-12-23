@@ -4,7 +4,6 @@
 #include "wayland/wayland_extension.h"
 #include "wayland/wayland_seat.h"
 
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -39,14 +38,12 @@ class TextInputService;
 
 struct WaylandOutput {
   std::uint32_t name = 0;
-  std::string interfaceName;
   std::string connectorName;
   std::string description;
   // Supplied by an output metadata extension (wl_output has no serial); empty otherwise.
   std::string make;
   std::string model;
   std::string serialNumber;
-  std::uint32_t version = 0;
   wl_output* output = nullptr;
   std::int32_t scale = 1;
   std::int32_t width = 0;
@@ -132,19 +129,15 @@ public:
 
   // Delegate setters
   void setOutputChangeCallback(ChangeCallback callback);
-  void setOutputLifecycleCallbacks(std::function<void(wl_output*)> added, std::function<void(wl_output*)> removed);
   void setPointerEventCallback(WaylandSeat::PointerEventCallback callback);
   void setKeyboardEventCallback(WaylandSeat::KeyboardEventCallback callback);
   // Application observer, independent of TextInputService registration. Seat queries and
   // serials are updated first, then text-input focus, then this callback.
   void setKeyboardFocusCallback(WaylandSeat::KeyboardFocusCallback callback);
   void setKeyboardModifiersCallback(WaylandSeat::KeyboardModifiersCallback callback);
-  void setLockKeysChangeCallback(WaylandSeat::LockKeysChangeCallback callback);
   void setKeyboardLayoutChangeCallback(WaylandSeat::KeyboardLayoutChangeCallback callback);
   void setTextInputService(TextInputService* textInputService);
   void setCursorShape(std::uint32_t serial, std::uint32_t shape);
-  // Hides the pointer over the surface it is in, until the next setCursorShape or pointer enter.
-  void hideCursor(std::uint32_t serial);
 
   // Installs an extension's live output metadata; pass {} to remove it. Entries apply to the output with the same
   // connector name when that output reports its name and on applyOutputMetadata().
@@ -175,7 +168,6 @@ public:
   void stopKeyRepeat();
 
   // Queries
-  bool isConnected() const noexcept;
   bool hasSubcompositor() const noexcept;
   bool hasXdgOutputManager() const noexcept;
   bool hasXdgShell() const noexcept;
@@ -217,8 +209,6 @@ public:
   std::vector<std::string> keyboardLayoutNames() const;
   WaylandSeat::LockKeysState keyboardLockKeysState() const;
   std::uint32_t lastInputSerial() const noexcept;
-  double userIdleSeconds() const noexcept;
-  bool hasFreshPointerOutput(std::chrono::milliseconds maxAge) const noexcept;
   wl_output* outputForSurface(wl_surface* surface) const noexcept;
 
   void registerSurfaceOutput(wl_surface* surface, wl_output* output);
@@ -268,12 +258,9 @@ private:
   TextInputService* m_textInputService = nullptr;
   std::vector<WaylandOutput> m_outputs;
   ChangeCallback m_outputChangeCallback;
-  std::function<void(wl_output*)> m_outputAddedCallback;
-  std::function<void(wl_output*)> m_outputRemovedCallback;
   std::unordered_map<wl_surface*, wl_output*> m_surfaceOutputMap;
   std::unordered_map<wl_surface*, std::vector<wl_output*>> m_surfaceOutputs;
   wl_output* m_lastPointerOutput = nullptr;
-  std::chrono::steady_clock::time_point m_lastPointerOutputAt;
   WaylandSeat::PointerEventCallback m_pointerEventCallback;
   WaylandSeat::KeyboardFocusCallback m_keyboardFocusCallback;
   std::shared_ptr<int> m_aliveToken = std::make_shared<int>(0);
