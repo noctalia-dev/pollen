@@ -943,45 +943,6 @@ namespace {
 
   // ── Lua <-> JSON (for the shared state store; values cross runtimes as JSON) ──
 
-  int luau_state_set(lua_State* L) {
-    const std::string_view key = checkString(L, 1);
-    auto& host = boundOwner<LuauHost>(L);
-    const nlohmann::json value = lua_gettop(L) >= 2 ? luaToJson(L, 2) : nlohmann::json(nullptr);
-    host.stateSet(std::string(key), value.dump());
-    return 0;
-  }
-
-  int luau_state_get(lua_State* L) {
-    const std::string_view key = checkString(L, 1);
-    auto& host = boundOwner<LuauHost>(L);
-    const auto json = host.stateGet(std::string(key));
-    if (!json.has_value()) {
-      lua_pushnil(L);
-      return 1;
-    }
-    try {
-      jsonToLua(L, nlohmann::json::parse(*json));
-    } catch (const nlohmann::json::exception&) {
-      lua_pushnil(L);
-    }
-    return 1;
-  }
-
-  int luau_state_watch(lua_State* L) {
-    const std::string_view key = checkString(L, 1);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-    auto& host = boundOwner<LuauHost>(L);
-    const int callbackRef = lua_ref(L, 2);
-    host.stateWatch(std::string(key), callbackRef);
-    return 0;
-  }
-
-  constexpr luaL_Reg kPlatformStateLib[] = {
-      {"set", luau_state_set},
-      {"get", luau_state_get},
-      {"watch", luau_state_watch},
-  };
-
   // platform.idle.watch(seconds, callback, { ignoreInhibitors = bool }?) -> id
   int luau_idle_watch(lua_State* L) {
     const double seconds = luaL_checknumber(L, 1);
@@ -1518,7 +1479,6 @@ namespace {
     luaL_register(L, "platform", kNoFunctions);
     host.platform().bindTo(L);
     bind(L, kPlatformBaseLib, host);
-    bindTable(L, "state", kPlatformStateLib, host);
     bindTable(L, "json", kPlatformJsonLib, host);
     bindTable(L, "sound", kPlatformSoundLib, host);
     bindTable(L, "osd", kPlatformOsdLib, host);
@@ -1877,43 +1837,6 @@ bool LuauHost::callUmbrielActionCallback(
     lua_pushnil(m_context.thread);
   }
   return m_context.calls.call(m_context.thread, "umbriel action callback", 2, budget);
-}
-
-void LuauHost::stateSet(const std::string& key, const std::string& json) {
-  PluginStateStore::instance().set(m_context.pluginId, key, json);
-}
-
-std::optional<std::string> LuauHost::stateGet(const std::string& key) const {
-  return PluginStateStore::instance().get(m_context.pluginId, key);
-}
-
-void LuauHost::stateWatch(std::string key, int callbackRef) {
-  m_stateWatchCallbackRefs.insert(callbackRef);
-  if (m_stateWatchHandler) {
-    m_stateWatchHandler(std::move(key), callbackRef);
-  }
-}
-
-bool LuauHost::hasStateWatchCallback(int callbackRef) const { return m_stateWatchCallbackRefs.contains(callbackRef); }
-
-bool LuauHost::callStateWatchCallback(int callbackRef, const std::string& json, std::chrono::milliseconds budget) {
-  if (!m_stateWatchCallbackRefs.contains(callbackRef)) {
-    return false;
-  }
-  // Watch callbacks fire repeatedly, so the ref is NOT released here; it lives
-  // with the lua_State and is cleaned up wholesale on reload (new host).
-  lua_getref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-  try {
-    jsonToLua(m_context.thread, nlohmann::json::parse(json));
-  } catch (const nlohmann::json::exception&) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-  return m_context.calls.call(m_context.thread, "state watch callback", 1, budget);
 }
 
 std::string LuauHost::translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const {

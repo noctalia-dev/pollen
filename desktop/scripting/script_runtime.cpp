@@ -848,11 +848,11 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::StateWatchResult) {
-        if (!host->hasStateWatchCallback(event.callbackRef)) {
+        if (!host->platform().state.hasWatchCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callStateWatchCallback(event.callbackRef, event.stateJson, event.budget);
+        const bool ok = host->platform().state.callWatchCallback(event.callbackRef, event.stateJson, event.budget);
         return collectResult(event, "state watch callback", ok);
       }
 
@@ -986,7 +986,7 @@ namespace scripting {
       std::weak_ptr<State> weak = shared_from_this();
       const std::string pluginId = runtimeName.substr(0, runtimeName.find(':'));
       const std::uint64_t token = stateToken;
-      host->setStateWatchHandler([weak, pluginId, token](const std::string& key, int callbackRef) {
+      host->platform().state.setWatchHandler([weak, pluginId, token](const std::string& key, int callbackRef) {
         PluginStateStore::instance().watch(pluginId, key, token, [weak, callbackRef](const std::string& json) {
           if (auto state = weak.lock()) {
             state->enqueueStateWatchResult(callbackRef, json);

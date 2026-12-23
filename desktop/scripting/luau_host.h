@@ -54,9 +54,6 @@ public:
   // `error` is nullopt when Umbriel accepted the action.
   using UmbrielActionResultHandler =
       std::function<void(std::uint64_t hostId, int callbackRef, std::optional<std::string> error)>;
-  // Registers a `platform.state.watch` callback with the shared store (the runtime
-  // owns the token + delivery, so registration is delegated back to it).
-  using StateWatchHandler = std::function<void(std::string key, int callbackRef)>;
 
   // Compile and load `source` as a chunk named `chunkName`. The chunk is left
   // on the Lua stack as a callable; call run() to execute it.
@@ -84,7 +81,6 @@ public:
 
   scripting::ApiModuleContext& context() noexcept { return m_context; }
   scripting::PlatformApi& platform() noexcept { return m_platform; }
-  void setStateWatchHandler(StateWatchHandler handler) { m_stateWatchHandler = std::move(handler); }
   // Called with every path platform.getSetting reads, so the owning runtime can react when
   // that part of the shell config changes.
   using SettingReadRecorder = std::function<void(std::string_view path)>;
@@ -94,13 +90,6 @@ public:
       m_settingReadRecorder(path);
     }
   }
-
-  // platform.state.*: host-mediated per-plugin shared data.
-  void stateSet(const std::string& key, const std::string& json);
-  std::optional<std::string> stateGet(const std::string& key) const;
-  void stateWatch(std::string key, int callbackRef);
-  bool callStateWatchCallback(int callbackRef, const std::string& json, std::chrono::milliseconds budget);
-  bool hasStateWatchCallback(int callbackRef) const;
 
   // System-monitor probes requested by this host are refcounted and released in ~LuauHost.
   // GPU, per-core and disk sampling are opt-in through their dedicated calls.
@@ -212,8 +201,6 @@ private:
   scripting::PlatformApi m_platform;
   SettingReadRecorder m_settingReadRecorder;
   scripting::PluginTranslationCatalog m_translations;
-  std::unordered_set<int> m_stateWatchCallbackRefs;
-  StateWatchHandler m_stateWatchHandler;
   lua_State* m_mainState = nullptr; // main state, frozen by luaL_sandbox
   // ref into the registry, keyed by canonical module path
   std::unordered_map<std::string, int> m_moduleCache;
