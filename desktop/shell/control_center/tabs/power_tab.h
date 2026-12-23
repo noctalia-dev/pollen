@@ -53,17 +53,17 @@ private:
   void doLayout(Renderer& renderer, float contentWidth, float bodyHeight) override;
   void doUpdate(Renderer& renderer) override;
 
-  void buildStatusCard(Flex& root, float scale);
-  void buildChargingCard(Flex& root, float scale);
-  void buildProfilesCard(Flex& root, float scale);
-  void buildHealthCard(Flex& root, float scale);
-  void buildPeripheralsCard(Flex& root, float scale);
+  void buildBattery(Flex& root, float scale);
+  void buildProfiles(Flex& root, float scale);
+  void buildPeripherals(Flex& root, float scale);
 
+  void sync();
   void syncBatteryStatus();
+  void syncBatteryHealth();
   void rebuildChargeLimits();
   void syncPowerProfiles();
-  void syncBatteryHealth();
   void rebuildPeripherals();
+  void syncSections();
 
   UPowerService* m_upower = nullptr;
   PowerProfilesService* m_powerProfiles = nullptr;
@@ -71,19 +71,16 @@ private:
   Flex* m_root = nullptr;
   ScrollView* m_scroll = nullptr;
 
-  // Battery status
-  Flex* m_statusCard = nullptr;
+  // Battery level, health and charging limits
+  Flex* m_batterySection = nullptr;
+  Flex* m_statusRow = nullptr;
   Glyph* m_statusGlyph = nullptr;
-  Label* m_percentLabel = nullptr;
-  Label* m_stateLabel = nullptr;
+  Label* m_statusDetails = nullptr;
   ProgressBar* m_levelBar = nullptr;
-  Flex* m_timeRow = nullptr;
-  Label* m_timeLabel = nullptr;
-  Flex* m_rateRow = nullptr;
-  Label* m_rateLabel = nullptr;
-
-  // Battery charging limits
-  Flex* m_chargingCard = nullptr;
+  Label* m_percentLabel = nullptr;
+  Flex* m_healthRow = nullptr;
+  ProgressBar* m_healthBar = nullptr;
+  Label* m_healthLabel = nullptr;
   Flex* m_chargingList = nullptr;
   struct ChargeLimitRow {
     Flex* row = nullptr;
@@ -92,34 +89,24 @@ private:
     Label* configuredLabel = nullptr;
     Label* managementLabel = nullptr;
     Label* errorLabel = nullptr;
-    Flex* controlRow = nullptr;
-    Label* controlLabel = nullptr;
     Toggle* toggle = nullptr;
   };
   std::vector<ChargeLimitRow> m_chargeLimitRows;
   std::string m_lastChargeLimitKey;
 
   // Power profiles
-  Flex* m_profilesCard = nullptr;
+  Flex* m_profilesSection = nullptr;
   Segmented* m_profiles = nullptr;
-  Flex* m_inhibitedRow = nullptr;
   Label* m_inhibitedLabel = nullptr;
   std::vector<std::string> m_profileOrder;
   bool m_syncingProfiles = false;
 
-  // Battery health
-  Flex* m_healthCard = nullptr;
-  Label* m_healthLabel = nullptr;
-  ProgressBar* m_healthBar = nullptr;
-
   // Peripheral batteries
-  Flex* m_peripheralsCard = nullptr;
+  Flex* m_peripheralsSection = nullptr;
   Flex* m_peripheralsList = nullptr;
 
   struct PeripheralRow {
-    std::string path;
     Flex* row = nullptr;
-    Label* nameLabel = nullptr;
     Label* pctLabel = nullptr;
     ProgressBar* bar = nullptr;
   };
