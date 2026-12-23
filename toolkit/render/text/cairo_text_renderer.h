@@ -2,7 +2,7 @@
 
 #include "render/core/mat3.h"
 #include "render/core/renderer.h"
-#include "render/core/texture_handle.h"
+#include "render/text/text_rasterizer.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -145,25 +145,7 @@ private:
   // (we also reserve bucket capacity upfront to avoid rehashing).
   using LruList = std::list<const CacheKey*>;
 
-  // A very tall text block can exceed the backend texture limit (typically
-  // 4096 or 8192). We slice the Pango layout into N vertically-stacked tiles,
-  // each its own texture sized within that limit. draw() emits one quad per tile;
-  // tiles abut on exact buffer-pixel boundaries so there is no visible seam.
-  struct Tile {
-    TextureHandle texture;
-    int pixelHeight = 0;  // raster pixels
-    int pixelYOffset = 0; // from top of full layout, in raster pixels
-  };
-
-  struct CacheEntry {
-    std::vector<Tile> tiles;
-    int pixelWidth = 0;   // total raster surface pixel width
-    int pixelHeight = 0;  // total raster surface pixel height (sum of tiles)
-    float baselinePx = 0; // baseline from top of full layout, in raster pixels
-    float inkOffsetX = 0; // raster px from surface left to logical text origin
-    TextMetrics metrics;  // logical metrics in logical (unscaled) pixels
-    std::size_t bytes = 0;
-    bool tinted = false; // true: alpha coverage, tint in shader; false: premul RGBA
+  struct CacheEntry : text::RasterizedText {
     LruList::iterator lruIt;
   };
 
@@ -179,12 +161,6 @@ private:
       TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
       TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
   ) const;
-  // Render a layout into a new GL texture; fills out fields of `entry`.
-  // When `tinted` is true, rasterizes as CAIRO_FORMAT_A8 and uploads alpha
-  // coverage so the color is applied via u_tint at draw time. When false,
-  // rasterizes as CAIRO_FORMAT_ARGB32 with `color` as the default ink for
-  // color markup and COLR emoji content.
-  void rasterizeLayout(float contentScale, PangoLayout* layout, const Color& color, bool tinted, CacheEntry& entry);
   // Extract logical metrics from a laid-out PangoLayout, dividing by PANGO_SCALE and by scale.
   TextMetrics metricsFromLayout(float contentScale, PangoLayout* layout) const;
 
@@ -213,7 +189,6 @@ private:
   CacheMap m_cache;
   LruList m_lru;
   std::size_t m_cacheBytes = 0;
-  int m_glMaxTextureSize = 0; // lazy-queried on first rasterize
 
   MetricsMap m_metricsCache;
   mutable FontMetricsMap m_fontMetricsCache;

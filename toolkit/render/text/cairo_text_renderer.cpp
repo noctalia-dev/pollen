@@ -6,13 +6,13 @@
 #include "render/core/texture_manager.h"
 #include "render/text/font_registry.h"
 #include "render/text/font_weight_catalog.h"
+#include "render/text/inline_code.h"
 #include "render/text/pango_cursor_stops.h"
 
 #include <algorithm>
 #include <bit>
 #include <cairo.h>
 #include <cmath>
-#include <cstring>
 #include <fontconfig/fontconfig.h>
 #include <functional>
 #include <hb-ot.h>
@@ -20,7 +20,6 @@
 #include <pango/pango-attributes.h>
 #include <pango/pangocairo.h>
 #include <pango/pangofc-fontmap.h>
-#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -105,17 +104,6 @@ namespace {
     return (clamp8(c.r) << 24) | (clamp8(c.g) << 16) | (clamp8(c.b) << 8) | 0xFFU;
   }
 
-  // Swap BGRA<->RGBA in place on a premultiplied ARGB32 Cairo surface buffer.
-  void swizzleBgraToRgba(unsigned char* data, int width, int height, int stride) {
-    for (int y = 0; y < height; ++y) {
-      unsigned char* row = data + y * stride;
-      for (int x = 0; x < width; ++x) {
-        unsigned char* p = row + x * 4;
-        std::swap(p[0], p[2]); // B <-> R; G and A unchanged
-      }
-    }
-  }
-
   bool containsColorGlyph(PangoLayout* layout) {
     for (GSList* line = pango_layout_get_lines_readonly(layout); line != nullptr; line = line->next) {
       for (GSList* run = static_cast<PangoLayoutLine*>(line->data)->runs; run != nullptr; run = run->next) {
@@ -146,94 +134,6 @@ namespace {
     } while (!found && pango_attr_iterator_next(iterator));
     pango_attr_iterator_destroy(iterator);
     return found;
-  }
-
-  // Markup `<tt>` runs render as inline code: monospace on a rounded tint of the text color, padded on both sides.
-  // The padding is a word joiner shaped to the pad width at each end, so it is part of the layout (measurement,
-  // wrapping) and never separates from the code.
-  constexpr std::string_view kCodeEdge = "\u2060";
-  constexpr float kCodePadEm = 0.3F;
-  constexpr float kCodeRadiusEm = 0.25F;
-  constexpr double kCodeTint = 0.16;
-
-  bool isCodeFamily(const PangoAttribute* attr) {
-    return attr->klass->type == PANGO_ATTR_FAMILY
-        && g_ascii_strcasecmp(reinterpret_cast<const PangoAttrString*>(attr)->value, "monospace") == 0;
-  }
-
-  void padInlineCode(PangoLayout* layout, float padPx) {
-    PangoAttrList* parsed = pango_layout_get_attributes(layout);
-    if (parsed == nullptr) {
-      return;
-    }
-    std::vector<std::pair<int, int>> runs;
-    GSList* list = pango_attr_list_get_attributes(parsed);
-    for (GSList* it = list; it != nullptr; it = it->next) {
-      const auto* attr = static_cast<PangoAttribute*>(it->data);
-      if (isCodeFamily(attr) && attr->end_index > attr->start_index) {
-        runs.emplace_back(static_cast<int>(attr->start_index), static_cast<int>(attr->end_index));
-      }
-    }
-    g_slist_free_full(list, reinterpret_cast<GDestroyNotify>(pango_attribute_destroy));
-    if (runs.empty()) {
-      return;
-    }
-    std::ranges::sort(runs);
-    PangoAttrList* attrs = pango_attr_list_copy(parsed);
-    std::string text = pango_layout_get_text(layout);
-    const int edge = static_cast<int>(kCodeEdge.size());
-    // Insert from the back so earlier offsets stay valid.
-    for (const auto& [start, end] : std::views::reverse(runs)) {
-      for (const int at : {end, start}) {
-        text.insert(static_cast<std::size_t>(at), kCodeEdge);
-        pango_attr_list_update(attrs, at, 0, edge);
-      }
-    }
-    const int pad = static_cast<int>(std::lround(padPx * PANGO_SCALE));
-    PangoRectangle box{0, 0, pad, 0};
-    for (std::size_t i = 0; i < runs.size(); ++i) {
-      const int shift = static_cast<int>(i) * 2 * edge;
-      for (const int at : {runs[i].first + shift, runs[i].second + shift + edge}) {
-        PangoAttribute* shape = pango_attr_shape_new(&box, &box);
-        shape->start_index = static_cast<guint>(at);
-        shape->end_index = static_cast<guint>(at + edge);
-        pango_attr_list_insert(attrs, shape);
-      }
-    }
-    pango_layout_set_text(layout, text.data(), static_cast<int>(text.size()));
-    pango_layout_set_attributes(layout, attrs);
-    pango_attr_list_unref(attrs);
-  }
-
-  // Byte ranges of the padded inline code runs, edges included.
-  std::vector<std::pair<int, int>> inlineCodeRanges(PangoLayout* layout) {
-    std::vector<int> edges;
-    if (PangoAttrList* attrs = pango_layout_get_attributes(layout)) {
-      GSList* list = pango_attr_list_get_attributes(attrs);
-      for (GSList* it = list; it != nullptr; it = it->next) {
-        const auto* attr = static_cast<PangoAttribute*>(it->data);
-        if (attr->klass->type == PANGO_ATTR_SHAPE) {
-          edges.push_back(static_cast<int>(attr->start_index));
-        }
-      }
-      g_slist_free_full(list, reinterpret_cast<GDestroyNotify>(pango_attribute_destroy));
-    }
-    std::ranges::sort(edges);
-    std::vector<std::pair<int, int>> ranges;
-    for (std::size_t i = 0; i + 1 < edges.size(); i += 2) {
-      ranges.emplace_back(edges[i], edges[i + 1] + static_cast<int>(kCodeEdge.size()));
-    }
-    return ranges;
-  }
-
-  void roundedRect(cairo_t* cr, double x, double y, double width, double height, double radius) {
-    constexpr double kQuarter = G_PI / 2;
-    cairo_new_sub_path(cr);
-    cairo_arc(cr, x + width - radius, y + radius, radius, -kQuarter, 0);
-    cairo_arc(cr, x + width - radius, y + height - radius, radius, 0, kQuarter);
-    cairo_arc(cr, x + radius, y + height - radius, radius, kQuarter, 2 * kQuarter);
-    cairo_arc(cr, x + radius, y + radius, radius, 2 * kQuarter, 3 * kQuarter);
-    cairo_close_path(cr);
   }
 
   int pangoIndex(std::size_t offset, std::size_t size) {
@@ -579,7 +479,7 @@ PangoLayout* CairoTextRenderer::buildLayout(
 
   if (useMarkup) {
     pango_layout_set_markup(layout, text.data(), static_cast<int>(text.size()));
-    padInlineCode(layout, rasterFontSize(scale, font) * kCodePadEm);
+    text::padInlineCode(layout, rasterFontSize(scale, font));
   } else {
     pango_layout_set_text(layout, text.data(), static_cast<int>(text.size()));
   }
@@ -855,276 +755,6 @@ void CairoTextRenderer::measureCharSpans(
   }
 }
 
-// ── Rasterization ───────────────────────────────────────────────────────────
-
-void CairoTextRenderer::rasterizeLayout(
-    float contentScale, PangoLayout* layout, const Color& color, bool tinted, CacheEntry& entry
-) {
-  entry.tinted = tinted;
-  // Pixel-sized surface: ceil the logical rect up.
-  // For aligned multi-line text, Pango's logical rect is NOT anchored at x=0:
-  // logical.x is the block's alignment offset within set_width (e.g. for
-  // center-aligned text, logical.x = (set_width - widestLine) / 2). We use
-  // logical.width as the surface width and subtract logical.x from each
-  // per-line translation below so narrower lines stay centered relative to
-  // the widest line within the tight surface.
-  PangoRectangle inkLayout;
-  PangoRectangle logicalLayout;
-  pango_layout_get_extents(layout, &inkLayout, &logicalLayout);
-  int pxWidth = (logicalLayout.width + PANGO_SCALE - 1) / PANGO_SCALE;
-  int pxHeight = (logicalLayout.height + PANGO_SCALE - 1) / PANGO_SCALE;
-  const int blockLeftPx = logicalLayout.x / PANGO_SCALE;
-
-  // Expand surface when ink extends beyond logical bounds (e.g. Nerd Font icons).
-  const int extraLeftPx = (std::max(0, logicalLayout.x - inkLayout.x) + PANGO_SCALE - 1) / PANGO_SCALE;
-  const int extraRightPx =
-      (std::max(0, (inkLayout.x + inkLayout.width) - (logicalLayout.x + logicalLayout.width)) + PANGO_SCALE - 1)
-      / PANGO_SCALE;
-  const int extraTopPx = (std::max(0, logicalLayout.y - inkLayout.y) + PANGO_SCALE - 1) / PANGO_SCALE;
-  const int extraBottomPx =
-      (std::max(0, (inkLayout.y + inkLayout.height) - (logicalLayout.y + logicalLayout.height)) + PANGO_SCALE - 1)
-      / PANGO_SCALE;
-  pxWidth += extraLeftPx + extraRightPx;
-  pxHeight += extraTopPx + extraBottomPx;
-  entry.inkOffsetX = static_cast<float>(extraLeftPx);
-
-  // Guard against zero-sized surfaces Cairo rejects.
-  pxWidth = std::max(1, pxWidth);
-  pxHeight = std::max(1, pxHeight);
-
-  // Baseline from top of layout, in raster pixels (shifted by any ink overhang
-  // above). Integer division to match the row the line is actually drawn at
-  // (the per-line translate below uses the same floored baseline), so draw()'s
-  // quad placement and the rasterized ink agree even when Pango reports a
-  // fractional baseline (hint metrics off).
-  const int baselinePango = pango_layout_get_baseline(layout);
-  entry.baselinePx = static_cast<float>(baselinePango / PANGO_SCALE + extraTopPx);
-
-  if (m_glMaxTextureSize <= 0 && m_backend != nullptr) {
-    m_glMaxTextureSize = m_backend->maxTextureSize();
-  }
-  if (m_glMaxTextureSize <= 0) {
-    m_glMaxTextureSize = 2048; // conservative fallback
-  }
-  const int maxTex = m_glMaxTextureSize;
-
-  // Width > the backend texture limit is rare (would need a single line wider
-  // than the max). We clip rather than horizontally tile; horizontal tiling
-  // would mean splitting glyphs across textures.
-  if (pxWidth > maxTex) {
-    kLog.warn("text width {}px exceeds backend texture limit {}; clipping", pxWidth, maxTex);
-    pxWidth = maxTex;
-  }
-
-  entry.pixelWidth = pxWidth;
-  entry.pixelHeight = pxHeight;
-  entry.tiles.clear();
-  entry.bytes = 0;
-
-  // For very tall layouts we can't fit everything in one texture, so we split
-  // the layout along line boundaries into tiles each ≤ maxTex tall. We walk
-  // the layout's lines once via PangoLayoutIter, assign each line to a tile,
-  // then rasterize each tile by drawing only its own lines (via
-  // pango_cairo_show_layout_line at the line's local y). Drawing per-line
-  // avoids any Pango/Cairo heuristic that might drop draws when the whole
-  // layout is translated far off-surface.
-  struct LineSlot {
-    PangoLayoutLine* line = nullptr;
-    int xLeftPx = 0;    // alignment offset of this line within the layout (pixels)
-    int yTopPx = 0;     // top of line in full-layout raster pixels
-    int baselinePx = 0; // baseline of line in full-layout raster pixels
-    int bottomPx = 0;   // bottom of line in full-layout raster pixels
-  };
-  struct TilePlan {
-    int yTopPx = 0;
-    int heightPx = 0;
-    std::vector<LineSlot> lines;
-  };
-
-  std::vector<TilePlan> plan;
-  {
-    TilePlan current;
-    current.yTopPx = 0;
-
-    PangoLayoutIter* iter = pango_layout_get_iter(layout);
-    do {
-      PangoRectangle logical;
-      pango_layout_iter_get_line_extents(iter, nullptr, &logical);
-      const int lineTopPx = logical.y / PANGO_SCALE + extraTopPx;
-      const int lineBottomPx = (logical.y + logical.height + PANGO_SCALE - 1) / PANGO_SCALE + extraTopPx;
-      const int lineBaselinePx = pango_layout_iter_get_baseline(iter) / PANGO_SCALE + extraTopPx;
-
-      // If adding this line would push the current tile past maxTex, close
-      // the current tile and start a new one at this line's top.
-      if (!current.lines.empty() && (lineBottomPx - current.yTopPx) > maxTex) {
-        plan.push_back(std::move(current));
-        current = TilePlan{};
-        current.yTopPx = lineTopPx;
-      }
-
-      LineSlot slot;
-      slot.line = pango_layout_iter_get_line_readonly(iter);
-      slot.xLeftPx = logical.x / PANGO_SCALE;
-      slot.yTopPx = lineTopPx;
-      slot.baselinePx = lineBaselinePx;
-      slot.bottomPx = lineBottomPx;
-      current.lines.push_back(slot);
-    } while (pango_layout_iter_next_line(iter));
-    pango_layout_iter_free(iter);
-
-    if (!current.lines.empty()) {
-      plan.push_back(std::move(current));
-    }
-  }
-
-  // Each tile's heightPx reaches down to either the next tile's top or to
-  // pxHeight (for the last tile), guaranteeing tiles abut on exact pixel
-  // boundaries with no seams and that the last tile includes descenders.
-  for (std::size_t i = 0; i < plan.size(); ++i) {
-    const int nextTop = (i + 1 < plan.size()) ? plan[i + 1].yTopPx : pxHeight;
-    plan[i].heightPx = std::max(1, nextTop - plan[i].yTopPx);
-  }
-
-  if (plan.empty()) {
-    // Nothing to render (empty layout). Leave entry.tiles empty.
-    entry.metrics = metricsFromLayout(contentScale, layout);
-    return;
-  }
-
-  // Rasterize each planned tile.
-  // Tinted path: CAIRO_FORMAT_A8 coverage mask, 1 byte/pixel alpha upload,
-  // color applied in shader (u_tint). Color-independent → one cache entry per
-  // string serves every color animation state.
-  // Untinted path: CAIRO_FORMAT_ARGB32 with `color` baked in, BGRA->RGBA
-  // swizzle, RGBA upload. Used for color markup and COLR color emoji.
-  const int bytesPerPixel = tinted ? 1 : 4;
-  const int tightRowBytes = pxWidth * bytesPerPixel;
-  const auto codeRanges = inlineCodeRanges(layout);
-  const double codeRadius =
-      static_cast<double>(pango_font_description_get_size(pango_layout_get_font_description(layout)))
-      / PANGO_SCALE
-      * kCodeRadiusEm;
-  std::vector<unsigned char> tight;
-
-  for (const auto& tilePlan : plan) {
-    const int tileH = tilePlan.heightPx;
-
-    const cairo_format_t fmt = tinted ? CAIRO_FORMAT_A8 : CAIRO_FORMAT_ARGB32;
-    cairo_surface_t* surface = cairo_image_surface_create(fmt, pxWidth, tileH);
-    cairo_t* cr = cairo_create(surface);
-    cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
-    cairo_paint(cr);
-    cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-    if (tinted) {
-      // A8: rgb ignored, opaque alpha so show_glyphs writes coverage = 1.
-      cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 1.0);
-    } else {
-      cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a);
-    }
-
-    if (!codeRanges.empty()) {
-      cairo_save(cr);
-      cairo_set_source_rgba(cr, tinted ? 0.0 : color.r, tinted ? 0.0 : color.g, tinted ? 0.0 : color.b, kCodeTint);
-      for (const auto& ls : tilePlan.lines) {
-        const auto x0 = static_cast<double>(extraLeftPx - blockLeftPx);
-        // One pixel off each side so code wrapped onto consecutive lines keeps separate backgrounds.
-        const double top = ls.yTopPx - tilePlan.yTopPx + 1;
-        const double height = ls.bottomPx - ls.yTopPx - 2;
-        // Pango extends a range that runs past either end of the line to the layout edge; clamp it to the line.
-        const int lineStart = pango_layout_line_get_start_index(ls.line);
-        const int lineEnd = lineStart + pango_layout_line_get_length(ls.line);
-        for (const auto& [codeStart, codeEnd] : codeRanges) {
-          const int start = std::max(codeStart, lineStart);
-          const int end = std::min(codeEnd, lineEnd);
-          if (start >= end) {
-            continue;
-          }
-          int* xs = nullptr;
-          int count = 0;
-          pango_layout_line_get_x_ranges(ls.line, start, end, &xs, &count);
-          // Pango returns one range per run (the padding edges are runs of their own); touching ranges form one box.
-          std::vector<std::pair<int, int>> boxes;
-          boxes.reserve(static_cast<std::size_t>(count));
-          for (int i = 0; i < count; ++i) {
-            boxes.emplace_back(xs[2 * i], xs[(2 * i) + 1]);
-          }
-          g_free(xs);
-          std::ranges::sort(boxes);
-          for (std::size_t i = 0; i < boxes.size(); ++i) {
-            auto [boxLeft, boxRight] = boxes[i];
-            while (i + 1 < boxes.size() && boxes[i + 1].first <= boxRight + PANGO_SCALE) {
-              boxRight = std::max(boxRight, boxes[++i].second);
-            }
-            const double left = x0 + static_cast<double>(boxLeft) / PANGO_SCALE;
-            const double width = static_cast<double>(boxRight - boxLeft) / PANGO_SCALE;
-            if (width > 0) {
-              roundedRect(cr, left, top, width, height, std::min(codeRadius, height / 2));
-              cairo_fill(cr);
-            }
-          }
-        }
-      }
-      cairo_restore(cr);
-    }
-
-    // Draw only this tile's lines. show_layout_line draws at the current
-    // device origin placing the line's BASELINE at y=0, so move the device
-    // origin to the line's baseline within the tile.
-    for (const auto& ls : tilePlan.lines) {
-      const auto baselineInTile = static_cast<double>(ls.baselinePx - tilePlan.yTopPx);
-      cairo_save(cr);
-      cairo_translate(cr, static_cast<double>(ls.xLeftPx - blockLeftPx + extraLeftPx), baselineInTile);
-      pango_cairo_show_layout_line(cr, ls.line);
-      cairo_restore(cr);
-    }
-
-    cairo_destroy(cr);
-    cairo_surface_flush(surface);
-
-    const int stride = cairo_image_surface_get_stride(surface);
-    unsigned char* data = cairo_image_surface_get_data(surface);
-    if (!tinted) {
-      swizzleBgraToRgba(data, pxWidth, tileH, stride);
-    }
-
-    // Repack tightly because the backend upload path expects contiguous rows.
-    tight.resize(static_cast<std::size_t>(tightRowBytes) * static_cast<std::size_t>(tileH));
-    for (int y = 0; y < tileH; ++y) {
-      std::memcpy(tight.data() + y * tightRowBytes, data + y * stride, static_cast<std::size_t>(tightRowBytes));
-    }
-    cairo_surface_destroy(surface);
-
-    if (m_textureManager == nullptr) {
-      entry.tiles.clear();
-      entry.bytes = 0;
-      entry.metrics = metricsFromLayout(contentScale, layout);
-      return;
-    }
-
-    TextureHandle texture = m_textureManager->loadFromPixels(
-        tight.data(), pxWidth, tileH, tinted ? TextureDataFormat::Alpha : TextureDataFormat::Rgba, TextureFilter::Linear
-    );
-    if (texture.id == 0) {
-      for (auto& tile : entry.tiles) {
-        m_textureManager->unload(tile.texture);
-      }
-      entry.tiles.clear();
-      entry.bytes = 0;
-      entry.metrics = metricsFromLayout(contentScale, layout);
-      return;
-    }
-
-    Tile tile;
-    tile.texture = texture;
-    tile.pixelHeight = tileH;
-    tile.pixelYOffset = tilePlan.yTopPx;
-    entry.tiles.push_back(tile);
-    entry.bytes += static_cast<std::size_t>(tightRowBytes) * static_cast<std::size_t>(tileH);
-  }
-
-  entry.metrics = metricsFromLayout(contentScale, layout);
-}
-
 // ── Cache management ────────────────────────────────────────────────────────
 
 void CairoTextRenderer::touch(CacheMap::iterator it) {
@@ -1193,14 +823,16 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
   if (!tinted) {
     rasterColor.a = 1.0F;
   }
-  CacheEntry entry{};
-  rasterizeLayout(scale.content, layout, rasterColor, tinted, entry);
+  CacheEntry entry{
+      text::rasterizeText(layout, rasterColor, tinted, m_backend->maxTextureSize(), *m_textureManager), {}
+  };
+  const auto metrics = metricsFromLayout(scale.content, layout);
   g_object_unref(layout);
 
   if (m_metricsCache.size() >= kMaxMetricsEntries) {
     m_metricsCache.clear();
   }
-  m_metricsCache.emplace(static_cast<const MetricsKey&>(key), entry.metrics);
+  m_metricsCache.emplace(static_cast<const MetricsKey&>(key), metrics);
 
   auto [ins, inserted] = m_cache.emplace(std::move(key), std::move(entry));
   m_lru.push_front(&ins->first);
