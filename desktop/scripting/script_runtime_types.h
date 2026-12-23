@@ -297,7 +297,6 @@ namespace scripting {
   };
 
   enum class ScriptEventKind : std::uint8_t {
-    Load,
     Reload,
     Update,
     Call,

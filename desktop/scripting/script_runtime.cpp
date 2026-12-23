@@ -20,6 +20,7 @@
 #include <deque>
 #include <mutex>
 #include <optional>
+#include <ranges>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -71,6 +72,15 @@ namespace scripting {
       const auto it = g_pluginExitReasons.find(std::string(runtimeName.substr(0, separator)));
       return it != g_pluginExitReasons.end() ? std::optional(it->second) : std::nullopt;
     }
+
+    // The optional globals a loaded script defines.
+    struct ScriptHandlers {
+      bool onActivate = false;
+      bool onConfigChanged = false;
+      bool onScroll = false;
+      bool onKey = false;
+      bool update = false;
+    };
 
     void mergePatch(ScriptPatch& dest, const ScriptPatch& src) {
       if (src.text.has_value()) {
@@ -319,18 +329,8 @@ namespace scripting {
     bool stopped = false;
     bool updateQueued = false;
     bool updateRunning = false;
-    bool hasOnIpc = false;
-    bool hasOnIpcKnown = false;
-    bool hasOnActivate = false;
-    bool hasOnActivateKnown = false;
-    bool hasOnConfigChanged = false;
-    bool hasOnConfigChangedKnown = false;
-    bool hasOnScroll = false;
-    bool hasOnScrollKnown = false;
-    bool hasOnKey = false;
-    bool hasOnKeyKnown = false;
-    bool hasUpdate = false;
-    bool hasUpdateKnown = false;
+    // Set once the first load finished.
+    std::optional<ScriptHandlers> handlers;
     bool unhealthy = false;
     int consecutiveTimeouts = 0;
     // Shell config paths the current load read via platform.getSetting. Written on the
@@ -358,7 +358,7 @@ namespace scripting {
         if (!changed) {
           return;
         }
-        if (hasOnConfigChangedKnown && hasOnConfigChanged) {
+        if (handlers.has_value() && handlers->onConfigChanged) {
           event.kind = ScriptEventKind::SettingsChanged;
           event.budget = kCallBudget;
         } else {
@@ -414,9 +414,7 @@ namespace scripting {
           subscriber = it->second;
         }
 
-        if (subscriber) {
-          subscriber(std::move(replay));
-        }
+        subscriber(std::move(replay));
       });
 
       return id;
@@ -469,11 +467,7 @@ namespace scripting {
         if (stopped || stopping) {
           return false;
         }
-        if (unhealthy
-            && event.kind != ScriptEventKind::Reload
-            && event.kind != ScriptEventKind::Load
-            && event.kind != ScriptEventKind::SoundLoadResult
-            && event.kind != ScriptEventKind::Stop) {
+        if (unhealthy && event.kind != ScriptEventKind::Reload && event.kind != ScriptEventKind::SoundLoadResult) {
           return false;
         }
 
@@ -530,7 +524,7 @@ namespace scripting {
           }
         }
 
-        if (event.kind == ScriptEventKind::Load || event.kind == ScriptEventKind::Reload) {
+        if (event.kind == ScriptEventKind::Reload) {
           ++generation;
           event.generation = generation;
           queue.clear();
@@ -763,11 +757,7 @@ namespace scripting {
     }
 
     std::optional<ScriptResult> processEvent(const ScriptEvent& event) {
-      if (event.kind == ScriptEventKind::Stop) {
-        return std::nullopt;
-      }
-
-      if (event.kind == ScriptEventKind::Load || event.kind == ScriptEventKind::Reload) {
+      if (event.kind == ScriptEventKind::Reload) {
         return processLoad(event);
       }
 
@@ -1066,32 +1056,23 @@ namespace scripting {
         }
       }
 
-      result.hasOnIpc = host != nullptr && host->hasGlobal("onIpc");
+      result.hasOnIpc = host->hasGlobal("onIpc");
       result.hasOnIpcKnown = true;
-      const bool onActivatePresent = host != nullptr && host->hasGlobal("onActivate");
-      const bool onConfigChangedPresent = host != nullptr && host->hasGlobal("onConfigChanged");
-      const bool onScrollPresent = host != nullptr && host->hasGlobal("onScroll");
-      const bool onKeyPresent = host != nullptr && host->hasGlobal("onKey");
-      const bool updatePresent = host != nullptr && host->hasGlobal("update");
+      const ScriptHandlers defined{
+          .onActivate = host->hasGlobal("onActivate"),
+          .onConfigChanged = host->hasGlobal("onConfigChanged"),
+          .onScroll = host->hasGlobal("onScroll"),
+          .onKey = host->hasGlobal("onKey"),
+          .update = host->hasGlobal("update"),
+      };
       {
         std::scoped_lock lock(mutex);
-        hasOnIpc = result.hasOnIpc;
-        hasOnIpcKnown = true;
-        hasOnActivate = onActivatePresent;
-        hasOnActivateKnown = true;
-        hasOnConfigChanged = onConfigChangedPresent;
-        hasOnConfigChangedKnown = true;
-        hasOnScroll = onScrollPresent;
-        hasOnScrollKnown = true;
-        hasOnKey = onKeyPresent;
-        hasOnKeyKnown = true;
-        hasUpdate = updatePresent;
-        hasUpdateKnown = true;
+        handlers = defined;
       }
       return result;
     }
 
-    void teardownHost(int signal, ScriptExitReason exitReason = ScriptExitReason::Reload) {
+    void teardownHost(int signal, ScriptExitReason exitReason) {
       // Prevent old or newly registered watchers from outliving this VM.
       PluginStateStore::instance().removeWatchers(stateToken);
       if (host != nullptr && host->hasGlobal("onExit")) {
@@ -1122,25 +1103,24 @@ namespace scripting {
       result.generation = event.generation;
       result.callbackName = std::string(callbackName);
       result.ok = ok;
-      result.timedOut = host != nullptr && host->context().calls.lastCallTimedOut();
+      result.timedOut = host->context().calls.lastCallTimedOut();
       result.patch = bindingContext.patch;
       result.sideEffects = bindingContext.sideEffects;
       result.contextMenuRequest = bindingContext.contextMenuRequest;
-      result.hasOnIpcKnown = false;
       if (!ok) {
         // The VM's own message names the failing chunk and line, which for a bad
         // require() is the whole diagnosis.
         result.error = "script callback failed";
         if (result.timedOut) {
           result.error = "script callback exceeded its CPU budget";
-        } else if (host != nullptr && !host->context().calls.lastError().empty()) {
+        } else if (!host->context().calls.lastError().empty()) {
           result.error = host->context().calls.lastError();
         }
       }
 
       // require() can pull in a module from any callback, not just the load chunk,
       // so the dependency set is republished whenever it grows.
-      if (host != nullptr && host->loadedModuleCount() != reportedModuleCount) {
+      if (host->loadedModuleCount() != reportedModuleCount) {
         reportedModuleCount = host->loadedModuleCount();
         result.modulePathsKnown = true;
         result.modulePaths = host->loadedModulePaths();
@@ -1243,10 +1223,7 @@ namespace scripting {
         replayStateReady = !replayState.patch.empty() || replayState.hasOnIpcKnown || replayState.modulePathsKnown;
 
         callbacks.reserve(subscribers.size());
-        for (const auto& [id, callback] : subscribers) {
-          (void)id;
-          callbacks.push_back(callback);
-        }
+        std::ranges::copy(subscribers | std::views::values, std::back_inserter(callbacks));
       }
 
       std::weak_ptr<State> weak = weak_from_this();
@@ -1304,9 +1281,7 @@ namespace scripting {
       result.sideEffects.clear();
 
       for (auto& callback : callbacks) {
-        if (callback) {
-          callback(result);
-        }
+        callback(result);
       }
     }
   };
@@ -1350,32 +1325,24 @@ namespace scripting {
   }
 
   ScriptRuntime::~ScriptRuntime() {
-    if (m_state != nullptr) {
-      m_state->scriptApi.removeConfigSnapshotListener(m_state->configListenerId);
-    }
+    m_state->scriptApi.removeConfigSnapshotListener(m_state->configListenerId);
     stop();
   }
 
   ScriptRuntime::SubscriberId ScriptRuntime::subscribe(ScriptResultCallback callback) {
-    return m_state != nullptr ? m_state->subscribe(std::move(callback)) : 0;
+    return m_state->subscribe(std::move(callback));
   }
 
-  void ScriptRuntime::unsubscribe(SubscriberId id) {
-    if (m_state != nullptr) {
-      m_state->unsubscribe(id);
-    }
-  }
+  void ScriptRuntime::unsubscribe(SubscriberId id) { m_state->unsubscribe(id); }
 
   void ScriptRuntime::stop(ScriptExitReason exitReason) {
-    if (m_state != nullptr) {
-      const int signal = g_shutdownSignal.load(std::memory_order_relaxed);
-      if (signal != 0) {
-        exitReason = ScriptExitReason::Shutdown;
-      } else if (exitReason == ScriptExitReason::Reload) {
-        exitReason = pluginExitReasonFor(m_state->runtimeName).value_or(ScriptExitReason::Reload);
-      }
-      m_state->stop(signal, exitReason);
+    const int signal = g_shutdownSignal.load(std::memory_order_relaxed);
+    if (signal != 0) {
+      exitReason = ScriptExitReason::Shutdown;
+    } else if (exitReason == ScriptExitReason::Reload) {
+      exitReason = pluginExitReasonFor(m_state->runtimeName).value_or(ScriptExitReason::Reload);
     }
+    m_state->stop(signal, exitReason);
   }
 
   void ScriptRuntime::setShutdownSignal(int signal) noexcept {
@@ -1387,9 +1354,6 @@ namespace scripting {
   }
 
   void ScriptRuntime::reload(std::string chunkName, std::string source, ScriptSnapshot snapshot) {
-    if (m_state == nullptr) {
-      return;
-    }
     {
       std::scoped_lock lock(m_state->mutex);
       m_state->lastChunkName = chunkName;
@@ -1410,7 +1374,7 @@ namespace scripting {
     event.functionName = "update";
     event.snapshot = std::move(snapshot);
     event.budget = kCallBudget;
-    return m_state != nullptr && m_state->enqueue(std::move(event));
+    return m_state->enqueue(std::move(event));
   }
 
   bool ScriptRuntime::enqueueCall(std::string functionName, ScriptSnapshot snapshot) {
@@ -1419,7 +1383,7 @@ namespace scripting {
     event.functionName = std::move(functionName);
     event.snapshot = std::move(snapshot);
     event.budget = kCallBudget;
-    return m_state != nullptr && m_state->enqueue(std::move(event));
+    return m_state->enqueue(std::move(event));
   }
 
   bool ScriptRuntime::enqueueCallArgs(
@@ -1434,7 +1398,7 @@ namespace scripting {
     event.coalesce = options.coalesce;
     event.coalesceKey = options.coalesceKey.empty() ? event.functionName : std::move(options.coalesceKey);
     event.droppable = options.droppable;
-    return m_state != nullptr && m_state->enqueue(std::move(event));
+    return m_state->enqueue(std::move(event));
   }
 
   bool ScriptRuntime::enqueueCallBool(std::string functionName, bool value, ScriptSnapshot snapshot) {
@@ -1454,67 +1418,40 @@ namespace scripting {
   }
 
   bool ScriptRuntime::enqueueSettingsChanged(ScriptSettings newSettings, ScriptSnapshot snapshot) {
-    return m_state != nullptr
-        && m_state->enqueue({
-            .kind = ScriptEventKind::SettingsChanged,
-            .newSettings = std::move(newSettings),
-            .snapshot = std::move(snapshot),
-            .budget = kCallBudget,
-        });
-  }
-
-  bool ScriptRuntime::hasOnIpc() const {
-    if (m_state == nullptr) {
-      return false;
-    }
-    std::scoped_lock lock(m_state->mutex);
-    return m_state->hasOnIpcKnown && m_state->hasOnIpc;
+    return m_state->enqueue({
+        .kind = ScriptEventKind::SettingsChanged,
+        .newSettings = std::move(newSettings),
+        .snapshot = std::move(snapshot),
+        .budget = kCallBudget,
+    });
   }
 
   bool ScriptRuntime::hasOnActivate() const {
-    if (m_state == nullptr) {
-      return false;
-    }
     std::scoped_lock lock(m_state->mutex);
-    return m_state->hasOnActivateKnown && m_state->hasOnActivate;
+    return m_state->handlers.has_value() && m_state->handlers->onActivate;
   }
 
   bool ScriptRuntime::hasOnConfigChanged() const {
-    if (m_state == nullptr) {
-      return false;
-    }
     std::scoped_lock lock(m_state->mutex);
-    return m_state->hasOnConfigChangedKnown && m_state->hasOnConfigChanged;
+    return m_state->handlers.has_value() && m_state->handlers->onConfigChanged;
   }
 
   bool ScriptRuntime::hasOnScroll() const {
-    if (m_state == nullptr) {
-      return false;
-    }
     std::scoped_lock lock(m_state->mutex);
-    return m_state->hasOnScrollKnown && m_state->hasOnScroll;
+    return m_state->handlers.has_value() && m_state->handlers->onScroll;
   }
 
   bool ScriptRuntime::hasOnKey() const {
-    if (m_state == nullptr) {
-      return false;
-    }
     std::scoped_lock lock(m_state->mutex);
-    return m_state->hasOnKeyKnown && m_state->hasOnKey;
+    return m_state->handlers.has_value() && m_state->handlers->onKey;
   }
 
   bool ScriptRuntime::loadedWithoutUpdate() const {
-    if (m_state == nullptr) {
-      return false;
-    }
     std::scoped_lock lock(m_state->mutex);
-    return m_state->hasUpdateKnown && !m_state->hasUpdate;
+    return m_state->handlers.has_value() && !m_state->handlers->update;
   }
 
   bool ScriptRuntime::unhealthy() const {
-    if (m_state == nullptr) {
-      return true;
-    }
     std::scoped_lock lock(m_state->mutex);
     return m_state->unhealthy;
   }
