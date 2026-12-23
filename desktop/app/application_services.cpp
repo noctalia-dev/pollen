@@ -14,9 +14,8 @@
 #include "dbus/network/inetwork_service.h"
 #include "dbus/network/iwd_secret_agent.h"
 #include "dbus/network/iwd_service.h"
-#include "dbus/network/network_manager_service.h"
+#include "dbus/network/network_backend.h"
 #include "dbus/network/network_secret_agent.h"
-#include "dbus/network/wpa_supplicant_service.h"
 #include "dbus/notification/notification_daemon.h"
 #include "dbus/power/power_profiles_service.h"
 #include "dbus/secret/secret_service_watch.h"
@@ -806,36 +805,7 @@ void Application::initSystemBusServices() {
       m_keyboardBacklightService.reset();
     }
 
-    // NetworkManager is preferred, and its backend follows the bus name when NetworkManager starts later
-    // or restarts. When its unit is enabled but it is not running yet at startup, the backend waits for it:
-    // a wpa_supplicant on the bus then is NetworkManager's own. Otherwise a usable standalone wpa_supplicant
-    // or iwd takes over, and without one the NetworkManager backend still waits.
-    try {
-      m_networkService = std::make_unique<NetworkManagerService>(*m_systemBus);
-    } catch (const std::exception& e) {
-      kLog.warn("NetworkManager backend disabled: {}", e.what());
-    }
-    const bool nmWaiting = m_networkService != nullptr
-        && !m_networkService->available()
-        && m_systemBus->systemdUnitEnabled("NetworkManager.service");
-    if (nmWaiting) {
-      kLog.info("network service waiting for NetworkManager");
-    } else if (m_networkService == nullptr || !m_networkService->available()) {
-      try {
-        m_networkService = std::make_unique<WpaSupplicantService>(*m_systemBus);
-        kLog.info("network service active (wpa_supplicant)");
-      } catch (const std::exception& e) {
-        kLog.warn("wpa_supplicant unavailable ({}), trying iwd", e.what());
-        try {
-          m_networkService = std::make_unique<IwdService>(*m_systemBus);
-          kLog.info("network service active (iwd)");
-        } catch (const std::exception& e2) {
-          kLog.warn("iwd unavailable ({})", e2.what());
-        }
-      }
-    } else {
-      kLog.info("network service active");
-    }
+    m_networkService = createNetworkService(*m_systemBus);
 
     if (m_networkService != nullptr) {
       m_networkService->setChangeCallback([this](const NetworkState& state, NetworkChangeOrigin origin) {
