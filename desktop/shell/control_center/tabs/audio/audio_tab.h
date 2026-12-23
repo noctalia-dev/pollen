@@ -2,34 +2,25 @@
 
 #include "core/timer_manager.h"
 #include "shell/control_center/tab.h"
+#include "shell/control_center/tabs/audio/device_card.h"
 #include "shell/control_center/tabs/audio/device_menu.h"
 #include "ui/signal.h"
 
-#include <chrono>
 #include <cstdint>
-#include <functional>
 #include <memory>
-#include <span>
 #include <string>
-#include <string_view>
 #include <vector>
 
 class ConfigService;
-class Button;
 class EasyEffectsService;
 class Flex;
-class Label;
 class MprisService;
 class Node;
 class PipeWireService;
 class RenderContext;
 class Renderer;
 class ScrollView;
-class Select;
-class Slider;
 class WaylandConnection;
-struct AudioNode;
-struct AudioState;
 
 class AudioTab : public Tab {
 public:
@@ -46,46 +37,15 @@ public:
   bool dragging() const noexcept;
 
 private:
-  struct DeviceVolumeRowState {
-    Button* menuButton = nullptr;
-    Label* deviceLabel = nullptr;
-    Slider* slider = nullptr;
-    Label* valueLabel = nullptr;
-    Button* muteButton = nullptr;
-    Flex* effectsProfileRow = nullptr;
-    Select* effectsProfileSelect = nullptr;
-    Timer volumeDebounceTimer;
-    bool syncing = false;
-  };
-
-  struct DeviceMenuModel {
-    std::function<std::span<const AudioNode>(const AudioState&)> devices;
-    std::function<std::uint32_t(const AudioState&)> defaultDeviceId;
-    std::function<void(std::uint32_t)> activate;
-  };
-
-  struct DeviceVolumeRowSpec {
-    DeviceVolumeRowState& state;
-    DeviceMenuModel deviceMenu;
-    std::string_view devicePrefixKey;
-    std::string_view muteGlyph;
-    std::function<void(float)> queueVolume;
-    std::function<void()> toggleMute;
-  };
-
   void doLayout(Renderer& renderer, float contentWidth, float bodyHeight) override;
   void doUpdate(Renderer& renderer) override;
-  std::unique_ptr<Flex> createDeviceVolumeRow(DeviceVolumeRowSpec row);
   void rebuildProgramVolumes(Renderer& renderer);
   void syncProgramVolumeRows();
   void queueProgramSinkVolume(std::uint32_t id, float value);
   void flushPendingProgramVolumes();
   float sliderMaximum() const;
-  void flushPendingVolumes(bool force = false);
 
-  void openDeviceMenu(DeviceVolumeRowState& row, const DeviceMenuModel& menu);
   void openProgramRoutingMenu(Node* anchor, std::uint32_t programStreamId);
-  void syncEffectsProfileControls();
 
   PipeWireService* m_audio = nullptr;
   EasyEffectsService* m_easyEffects = nullptr;
@@ -93,6 +53,8 @@ private:
   ConfigService* m_config = nullptr;
   Signal<>::ScopedConnection m_appIconColorizeConn;
   AudioDeviceMenu m_deviceMenu;
+  AudioDeviceCard m_output;
+  AudioDeviceCard m_input;
 
   Flex* m_rootLayout = nullptr;
   ScrollView* m_programScroll = nullptr;
@@ -100,18 +62,7 @@ private:
   std::vector<Flex*> m_programRows;
   std::string m_lastProgramListKey;
   float m_lastProgramSliderMax = -1.0F;
-  std::string m_lastEffectsProfileListKey;
-  DeviceVolumeRowState m_outputDeviceVolume;
-  DeviceVolumeRowState m_inputDeviceVolume;
 
-  std::uint32_t m_pendingSinkId = 0;
-  std::uint32_t m_pendingSourceId = 0;
-  float m_pendingSinkVolume = -1.0F;
-  float m_pendingSourceVolume = -1.0F;
-  float m_lastSentSinkVolume = -1.0F;
-  float m_lastSentSourceVolume = -1.0F;
-  std::chrono::steady_clock::time_point m_lastSinkCommitAt;
-  std::chrono::steady_clock::time_point m_lastSourceCommitAt;
   Timer m_programSinkDebounceTimer;
   std::uint32_t m_pendingProgramSinkId = 0;
   float m_pendingProgramSinkVolume = -1.0F;

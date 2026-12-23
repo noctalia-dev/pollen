@@ -13,7 +13,6 @@
 #include "shell/control_center/tab.h"
 #include "shell/control_center/tabs/audio/program_identity.h"
 #include "shell/panel/panel_manager.h"
-#include "system/easyeffects_service.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/image.h"
@@ -273,25 +272,14 @@ AudioTab::AudioTab(
     WaylandConnection* wayland, RenderContext* renderContext
 )
     : m_audio(audio), m_easyEffects(easyEffects), m_mpris(mpris), m_config(config),
-      m_deviceMenu(*wayland, *renderContext) {
+      m_deviceMenu(*wayland, *renderContext),
+      m_output(AudioEffectsProfileKind::Output, audio, easyEffects, *config, m_deviceMenu),
+      m_input(AudioEffectsProfileKind::Input, audio, easyEffects, *config, m_deviceMenu) {
   m_appIconColorizeConn =
       shellAppIconColorizationChanged().connect([] { PanelManager::instance().requestUpdateOnly(); });
 }
 
 AudioTab::~AudioTab() = default;
-
-void AudioTab::openDeviceMenu(DeviceVolumeRowState& row, const DeviceMenuModel& menu) {
-  if (m_audio == nullptr) {
-    return;
-  }
-
-  const AudioState& state = m_audio->state();
-  const std::uint32_t defaultDeviceId = menu.defaultDeviceId(state);
-  m_deviceMenu.open(
-      *row.menuButton, contentScale(), audioDeviceEntries(menu.devices(state), defaultDeviceId, defaultDeviceId),
-      menu.activate
-  );
-}
 
 void AudioTab::openProgramRoutingMenu(Node* anchor, std::uint32_t programStreamId) {
   if (m_audio == nullptr || anchor == nullptr) {
@@ -327,8 +315,7 @@ void AudioTab::openProgramRoutingMenu(Node* anchor, std::uint32_t programStreamI
 }
 
 bool AudioTab::dragging() const noexcept {
-  if ((m_outputDeviceVolume.slider != nullptr && m_outputDeviceVolume.slider->dragging())
-      || (m_inputDeviceVolume.slider != nullptr && m_inputDeviceVolume.slider->dragging())) {
+  if (m_output.dragging() || m_input.dragging()) {
     return true;
   }
   return std::ranges::any_of(m_programRows, [](Flex* row) { return static_cast<ProgramVolumeRow*>(row)->dragging(); });
@@ -336,157 +323,12 @@ bool AudioTab::dragging() const noexcept {
 
 bool AudioTab::dismissTransientUi() { return m_deviceMenu.dismiss(); }
 
-std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
-  const float scale = contentScale();
-  auto device = ui::button({
-      .out = &row.state.menuButton,
-      .controlHeight = Style::controlHeightLg * scale,
-      .enabled = false,
-      .contentAlign = ButtonContentAlign::Start,
-      .variant = ButtonVariant::Ghost,
-      .padding = 0,
-      .gap = Style::spaceSm * scale,
-      .onClick = [this, state = &row.state, menu = row.deviceMenu] {
-        if (!dismissTransientUi()) {
-          openDeviceMenu(*state, menu);
-        }
-      },
-  });
-  device->setHoverSuppressed(true);
-  device->addChild(levelLabels(
-      scale, {.text = i18n::tr(row.devicePrefixKey)},
-      {.out = &row.state.deviceLabel, .ellipsize = TextEllipsize::Middle}
-  ));
-  device->addChild(
-      ui::glyph(
-          {.glyph = "chevron-down",
-           .glyphSize = Style::baseGlyphSize * scale,
-           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
-      )
-  );
-
-  auto slider = levelSlider(
-      scale, &row.state.slider, sliderMaximum(),
-      [this, state = &row.state, queueVolume = row.queueVolume](double value) {
-        if (state->syncing || !m_audio) {
-          return;
-        }
-        state->volumeDebounceTimer.stop();
-        queueVolume(static_cast<float>(value));
-        flushPendingVolumes();
-        state->valueLabel->setText(std::format("{:.0f}%", value * 100));
-      },
-      [this, state = &row.state] {
-        state->volumeDebounceTimer.stop();
-        flushPendingVolumes();
-      }
-  );
-
-  return ui::column(
-      {.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale, .flexGrow = 1.0F}, std::move(device),
-      ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceMd * scale},
-          iconButton(
-              scale, std::string(row.muteGlyph),
-              [this, toggleMute = row.toggleMute] {
-                if (m_audio) {
-                  toggleMute();
-                }
-              },
-              &row.state.muteButton
-          ),
-          std::move(slider), levelPercent(scale, &row.state.valueLabel)
-      ),
-      ui::row(
-          {
-              .out = &row.state.effectsProfileRow,
-              .align = FlexAlign::Center,
-              .gap = Style::spaceSm * scale,
-              .visible = false,
-              .participatesInLayout = false,
-          },
-          ui::label({
-              .text = i18n::tr("control-center.audio.effects-profile") + ":",
-              .font = {.size = Style::fontSizeCaption * scale},
-              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-          }),
-          ui::select({
-              .out = &row.state.effectsProfileSelect,
-              .placeholder = i18n::tr("control-center.audio.choose-effects-profile"),
-              .fontSize = Style::fontSizeCaption * scale,
-              .controlHeight = Style::controlHeightSm * scale,
-              .horizontalPadding = Style::spaceSm * scale,
-              .glyphSize = Style::fontSizeBody * scale,
-              .notifyOnReselect = true,
-              .enabled = false,
-              .surfaceOpacity = panelCardOpacity(),
-              .height = Style::controlHeightSm * scale,
-              .flexGrow = 1.0F,
-          })
-      )
-  );
-}
-
 std::unique_ptr<Flex> AudioTab::create() {
   const float scale = contentScale();
 
   auto devices = ui::row(
-      {.align = FlexAlign::Stretch, .gap = Style::spaceLg * scale},
-      createDeviceVolumeRow({
-          .state = m_outputDeviceVolume,
-          .deviceMenu =
-              {
-                  .devices = [](const AudioState& state) -> std::span<const AudioNode> { return state.sinks; },
-                  .defaultDeviceId = [](const AudioState& state) { return state.defaultSinkId; },
-                  .activate = [this](std::uint32_t id) { m_audio->setDefaultSink(id); },
-              },
-          .devicePrefixKey = "control-center.audio.output-device-prefix",
-          .muteGlyph = "volume",
-          .queueVolume =
-              [this](float value) {
-                const AudioNode* sink = m_audio != nullptr ? m_audio->defaultSink() : nullptr;
-                m_pendingSinkId = sink != nullptr ? sink->id : 0;
-                m_pendingSinkVolume = std::clamp(value, 0.0F, sliderMaximum());
-              },
-          .toggleMute =
-              [this] {
-                const AudioNode* sink = m_audio->defaultSink();
-                if (sink == nullptr) {
-                  return;
-                }
-
-                m_audio->setSinkMuted(sink->id, !sink->muted);
-                PanelManager::instance().refresh();
-              },
-      }),
-      ui::separator({}),
-      createDeviceVolumeRow({
-          .state = m_inputDeviceVolume,
-          .deviceMenu =
-              {
-                  .devices = [](const AudioState& state) -> std::span<const AudioNode> { return state.sources; },
-                  .defaultDeviceId = [](const AudioState& state) { return state.defaultSourceId; },
-                  .activate = [this](std::uint32_t id) { m_audio->setDefaultSource(id); },
-              },
-          .devicePrefixKey = "control-center.audio.input-device-prefix",
-          .muteGlyph = "microphone",
-          .queueVolume =
-              [this](float value) {
-                const AudioNode* source = m_audio != nullptr ? m_audio->defaultSource() : nullptr;
-                m_pendingSourceId = source != nullptr ? source->id : 0;
-                m_pendingSourceVolume = std::clamp(value, 0.0F, sliderMaximum());
-              },
-          .toggleMute =
-              [this] {
-                const AudioNode* source = m_audio->defaultSource();
-                if (source == nullptr) {
-                  return;
-                }
-
-                m_audio->setSourceMuted(source->id, !source->muted);
-                PanelManager::instance().refresh();
-              },
-      })
+      {.align = FlexAlign::Stretch, .gap = Style::spaceLg * scale}, m_output.create(scale, panelCardOpacity()),
+      ui::separator({}), m_input.create(scale, panelCardOpacity())
   );
   auto tab = ui::column(
       {.out = &m_rootLayout, .align = FlexAlign::Stretch, .gap = Style::spaceMd * scale}, std::move(devices),
@@ -541,161 +383,25 @@ void AudioTab::doUpdate(Renderer& renderer) {
     return;
   }
   rebuildProgramVolumes(renderer);
-  syncEffectsProfileControls();
   syncProgramVolumeRows();
-
-  const float maximum = sliderMaximum();
-  auto syncDevice = [maximum](
-                        DeviceVolumeRowState& row, const AudioNode* device, bool canChoose, bool input,
-                        std::uint32_t pendingId, float pendingVolume
-                    ) {
-    const std::string name = device ? audioDeviceLabel(*device) : "";
-    row.menuButton->setEnabled(canChoose);
-    row.menuButton->setTooltip(name);
-    if (device) {
-      row.deviceLabel->setText(name);
-    } else if (canChoose) {
-      row.deviceLabel->setText(
-          i18n::tr(input ? "control-center.audio.no-input-selected" : "control-center.audio.no-output-selected")
-      );
-    } else {
-      row.deviceLabel->setText(
-          i18n::tr(input ? "control-center.audio.no-input-devices" : "control-center.audio.no-output-devices")
-      );
-    }
-    const bool available = device && device->available;
-    const bool muted = available && device->muted;
-    row.muteButton->setEnabled(available);
-    row.muteButton->setGlyph(input ? (muted ? "microphone-off" : "microphone") : (muted ? "volume-off" : "volume"));
-    row.slider->setEnabled(available);
-    row.slider->setOpacity(muted ? 0.45F : 1.0F);
-    if (row.slider->dragging()) {
-      return;
-    }
-
-    float volume = available ? std::max(0.0F, device->volume) : 0.0F;
-    if (available && pendingId == device->id && pendingVolume >= 0.0F) {
-      volume = pendingVolume;
-    }
-    // The label also reports levels above the configured slider range.
-    row.syncing = true;
-    row.slider->setRange(0.0F, maximum);
-    row.slider->setValue(std::min(volume, maximum));
-    row.syncing = false;
-    row.valueLabel->setText(available ? std::format("{:.0f}%", volume * 100) : "—");
-  };
-  syncDevice(
-      m_outputDeviceVolume, m_audio ? m_audio->defaultSink() : nullptr, m_audio && !m_audio->state().sinks.empty(),
-      false, m_pendingSinkId, m_pendingSinkVolume
-  );
-  syncDevice(
-      m_inputDeviceVolume, m_audio ? m_audio->defaultSource() : nullptr, m_audio && !m_audio->state().sources.empty(),
-      true, m_pendingSourceId, m_pendingSourceVolume
-  );
+  m_output.sync();
+  m_input.sync();
 }
 
 void AudioTab::onClose() {
-  flushPendingVolumes(true);
+  m_output.onClose();
+  m_input.onClose();
   flushPendingProgramVolumes();
-  m_outputDeviceVolume.volumeDebounceTimer.stop();
-  m_inputDeviceVolume.volumeDebounceTimer.stop();
   m_programSinkDebounceTimer.stop();
   m_rootLayout = nullptr;
-  m_outputDeviceVolume = {};
-  m_inputDeviceVolume = {};
-  m_lastEffectsProfileListKey.clear();
   m_programScroll = nullptr;
   m_programList = nullptr;
   m_programRows.clear();
   m_lastProgramListKey.clear();
   m_lastProgramSliderMax = -1.0F;
   m_deviceMenu.close();
-  m_pendingSinkId = 0;
-  m_pendingSourceId = 0;
-  m_pendingSinkVolume = -1.0F;
-  m_pendingSourceVolume = -1.0F;
   m_pendingProgramSinkId = 0;
   m_pendingProgramSinkVolume = -1.0F;
-  m_lastSentSinkVolume = -1.0F;
-  m_lastSentSourceVolume = -1.0F;
-  m_lastSinkCommitAt = {};
-  m_lastSourceCommitAt = {};
-}
-
-void AudioTab::syncEffectsProfileControls() {
-  const auto outputProfiles = m_easyEffects != nullptr ? m_easyEffects->effectsProfiles(AudioEffectsProfileKind::Output)
-                                                       : std::vector<std::string>{};
-  const auto inputProfiles = m_easyEffects != nullptr ? m_easyEffects->effectsProfiles(AudioEffectsProfileKind::Input)
-                                                      : std::vector<std::string>{};
-  const std::string activeOutput =
-      m_easyEffects != nullptr ? m_easyEffects->activeEffectsProfile(AudioEffectsProfileKind::Output) : std::string{};
-  const std::string activeInput =
-      m_easyEffects != nullptr ? m_easyEffects->activeEffectsProfile(AudioEffectsProfileKind::Input) : std::string{};
-
-  std::string key = activeOutput;
-  key.push_back('\n');
-  for (const auto& profile : outputProfiles) {
-    key += profile;
-    key.push_back('\n');
-  }
-  key += "---input---\n";
-  key += activeInput;
-  key.push_back('\n');
-  for (const auto& profile : inputProfiles) {
-    key += profile;
-    key.push_back('\n');
-  }
-
-  if (key == m_lastEffectsProfileListKey) {
-    return;
-  }
-
-  m_lastEffectsProfileListKey = std::move(key);
-
-  auto syncDirection = [this](
-                           const std::vector<std::string>& profiles, const std::string& active, Flex* row,
-                           Select* select, AudioEffectsProfileKind kind
-                       ) {
-    if (row == nullptr || select == nullptr) {
-      return;
-    }
-    const bool hasProfiles = !profiles.empty();
-    row->setVisible(hasProfiles);
-    row->setParticipatesInLayout(hasProfiles);
-    select->setEnabled(hasProfiles);
-    select->setOnSelectionChanged(nullptr);
-    select->setOptions(profiles);
-    if (!hasProfiles) {
-      select->clearSelection();
-      return;
-    }
-
-    const auto selected = std::ranges::find(profiles, active);
-    if (selected != profiles.end()) {
-      select->setSelectedIndex(static_cast<std::size_t>(std::distance(profiles.begin(), selected)));
-    } else {
-      select->clearSelection();
-    }
-
-    select->setOnSelectionChanged([this, kind](std::size_t /*index*/, std::string_view profile) {
-      if (m_easyEffects == nullptr || profile.empty()) {
-        return;
-      }
-      if (!m_easyEffects->loadEffectsProfile(kind, profile)) {
-        m_lastEffectsProfileListKey.clear();
-      }
-      PanelManager::instance().refresh();
-    });
-  };
-
-  syncDirection(
-      outputProfiles, activeOutput, m_outputDeviceVolume.effectsProfileRow, m_outputDeviceVolume.effectsProfileSelect,
-      AudioEffectsProfileKind::Output
-  );
-  syncDirection(
-      inputProfiles, activeInput, m_inputDeviceVolume.effectsProfileRow, m_inputDeviceVolume.effectsProfileSelect,
-      AudioEffectsProfileKind::Input
-  );
 }
 
 void AudioTab::rebuildProgramVolumes(Renderer& renderer) {
@@ -837,85 +543,3 @@ void AudioTab::flushPendingProgramVolumes() {
 }
 
 float AudioTab::sliderMaximum() const { return m_config ? maxAudioVolume(m_config->config().audio) : 1.0F; }
-
-void AudioTab::flushPendingVolumes(bool force) {
-  if (m_audio == nullptr) {
-    m_outputDeviceVolume.volumeDebounceTimer.stop();
-    m_inputDeviceVolume.volumeDebounceTimer.stop();
-    m_pendingSinkId = 0;
-    m_pendingSourceId = 0;
-    m_pendingSinkVolume = -1.0F;
-    m_pendingSourceVolume = -1.0F;
-    return;
-  }
-
-  const float sliderMax = sliderMaximum();
-  const bool outputDragging = m_outputDeviceVolume.slider != nullptr && m_outputDeviceVolume.slider->dragging();
-  const bool inputDragging = m_inputDeviceVolume.slider != nullptr && m_inputDeviceVolume.slider->dragging();
-  const auto now = std::chrono::steady_clock::now();
-
-  if (m_pendingSinkVolume >= 0.0F) {
-    m_pendingSinkVolume = std::clamp(m_pendingSinkVolume, 0.0F, sliderMax);
-  }
-  if (m_pendingSourceVolume >= 0.0F) {
-    m_pendingSourceVolume = std::clamp(m_pendingSourceVolume, 0.0F, sliderMax);
-  }
-
-  if (m_pendingSinkVolume >= 0.0F) {
-    const std::uint32_t sinkId = m_pendingSinkId;
-    bool shouldSendSink = force;
-    if (!shouldSendSink && sinkId != 0) {
-      const float delta = std::abs(m_pendingSinkVolume - m_lastSentSinkVolume);
-      shouldSendSink = delta >= 0.0001F;
-    }
-    if (shouldSendSink && !force && outputDragging) {
-      const auto nextSendAt = m_lastSinkCommitAt + kVolumeCommitInterval;
-      if (now < nextSendAt) {
-        m_outputDeviceVolume.volumeDebounceTimer.start(
-            std::chrono::duration_cast<std::chrono::milliseconds>(nextSendAt - now), [this] { flushPendingVolumes(); }
-        );
-        shouldSendSink = false;
-      }
-    }
-    if (sinkId != 0 && shouldSendSink) {
-      m_audio->setSinkVolume(sinkId, m_pendingSinkVolume);
-      m_audio->emitVolumePreview(false, sinkId, m_pendingSinkVolume);
-      m_lastSentSinkVolume = m_pendingSinkVolume;
-      m_lastSinkCommitAt = std::chrono::steady_clock::now();
-    }
-    if (force || !outputDragging) {
-      m_pendingSinkId = 0;
-      m_pendingSinkVolume = -1.0F;
-      m_outputDeviceVolume.volumeDebounceTimer.stop();
-    }
-  }
-
-  if (m_pendingSourceVolume >= 0.0F) {
-    const std::uint32_t sourceId = m_pendingSourceId;
-    bool shouldSendSource = force;
-    if (!shouldSendSource && sourceId != 0) {
-      const float delta = std::abs(m_pendingSourceVolume - m_lastSentSourceVolume);
-      shouldSendSource = delta >= 0.0001F;
-    }
-    if (shouldSendSource && !force && inputDragging) {
-      const auto nextSendAt = m_lastSourceCommitAt + kVolumeCommitInterval;
-      if (now < nextSendAt) {
-        m_inputDeviceVolume.volumeDebounceTimer.start(
-            std::chrono::duration_cast<std::chrono::milliseconds>(nextSendAt - now), [this] { flushPendingVolumes(); }
-        );
-        shouldSendSource = false;
-      }
-    }
-    if (sourceId != 0 && shouldSendSource) {
-      m_audio->setSourceVolume(sourceId, m_pendingSourceVolume);
-      m_audio->emitVolumePreview(true, sourceId, m_pendingSourceVolume);
-      m_lastSentSourceVolume = m_pendingSourceVolume;
-      m_lastSourceCommitAt = std::chrono::steady_clock::now();
-    }
-    if (force || !inputDragging) {
-      m_pendingSourceId = 0;
-      m_pendingSourceVolume = -1.0F;
-      m_inputDeviceVolume.volumeDebounceTimer.stop();
-    }
-  }
-}
