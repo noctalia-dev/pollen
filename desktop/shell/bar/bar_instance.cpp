@@ -353,16 +353,8 @@ void BarInstance::setAutoHide(bool enabled, bool smart) {
     return;
   }
 
-  m_hideOpacity = 1.0F;
-  if (m_slideRoot != nullptr) {
-    m_slideRoot->setOpacity(1.0F);
-  }
   applySurfaceSpec();
-  syncSlide();
-  syncInputRegion();
-  syncChrome();
-  finishAutoLayerTransition();
-  surface->requestRedraw();
+  setIpcVisible(true);
 }
 
 void BarInstance::setAttachedPanelOpen(bool open) {
