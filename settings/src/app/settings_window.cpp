@@ -86,7 +86,7 @@ namespace pollen {
                 },
             .desktopSaved =
                 [this] {
-                  if (calendarVisible()) {
+                  if (visibleExtra() == PageExtra::CalendarAccounts) {
                     m_calendar.refresh();
                   }
                 },
@@ -192,7 +192,7 @@ namespace pollen {
             .canEditDesktop = [this] { return m_config.canEditDesktop(); },
             .activationToken = [this] { return m_wayland.requestActivationToken(m_surface.wlSurface()); },
             .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
-            .requestBody = [this] { refreshBody(calendarVisible()); },
+            .requestBody = [this] { refreshBody(visibleExtra() == PageExtra::CalendarAccounts); },
             .refreshDesktop = [this] { m_config.desktopChanged(); },
             .enableSync =
                 [this] {
@@ -210,7 +210,7 @@ namespace pollen {
         m_time({
             .dialogs = m_dialogs,
             .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
-            .requestBody = [this] { refreshBody(timeVisible()); },
+            .requestBody = [this] { refreshBody(visibleExtra() == PageExtra::SystemClock); },
         }),
         m_users({
             .model = m_model,
@@ -265,7 +265,7 @@ namespace pollen {
                 .previewChanged = [this] { m_previewDirty = true; },
             }
         ),
-        m_bluetooth(pageHost(), m_controls),
+        m_bluetooth(pageHost(), m_controls), m_sound(pageHost()),
         m_homeLayout(
             pageHost(),
             {
@@ -295,6 +295,7 @@ namespace pollen {
                 .calendar = m_calendar,
                 .network = m_network,
                 .bluetooth = m_bluetooth,
+                .sound = m_sound,
                 .time = m_time,
                 .users = m_users,
             }
@@ -516,36 +517,31 @@ namespace pollen {
   }
 
   void SettingsWindow::refreshServices() {
-    if (m_navigation.location().page == desktop::ipc::bluetooth::page
-        && m_navigation.query().empty()
-        && canRefreshConfig()) {
+    const auto extra = visibleExtra();
+    const bool ready = canRefreshConfig();
+    if (ready && extra == PageExtra::Sound) {
+      m_sound.refresh();
+    }
+    if (ready && extra == PageExtra::Bluetooth) {
       m_bluetooth.refresh();
     }
-    if (m_calendar.pending() || calendarVisible()) {
+    if (m_calendar.pending() || extra == PageExtra::CalendarAccounts) {
       m_calendar.refresh();
     }
-    if (isProfilePage(m_navigation.location().page) && m_navigation.query().empty() && canRefreshConfig()) {
+    if (ready && isProfilePage(m_navigation.location().page) && m_navigation.query().empty()) {
       m_users.refresh();
     }
-    if (timeVisible() && canRefreshConfig()) {
+    if (ready && extra == PageExtra::SystemClock) {
       m_time.refresh();
     }
-    if (m_network.pending() || (networkVisible() && canRefreshConfig())) {
+    if (m_network.pending() || (ready && networkVisible())) {
       m_network.refresh();
     }
   }
 
-  bool SettingsWindow::networkVisible() const {
-    return m_navigation.location().page == desktop::ipc::network::page
-        && m_navigation.query().empty()
-        && !m_appPicker.isOpen();
-  }
-
-  bool SettingsWindow::calendarVisible() const {
-    return !m_navigation.location().page.empty()
-        && page(m_navigation.location().page).extra == PageExtra::CalendarAccounts
-        && m_navigation.query().empty()
-        && !m_appPicker.isOpen();
+  PageExtra SettingsWindow::visibleExtra() const {
+    const auto* current = findPage(m_navigation.location().page);
+    return current && m_navigation.query().empty() && !m_appPicker.isOpen() ? current->extra : PageExtra::None;
   }
 
   void SettingsWindow::refreshBody(bool visible) {

@@ -21,6 +21,7 @@
 #include "features/pages/home_layout.h"
 #include "features/pages/pages.h"
 #include "features/rules/rules_editor.h"
+#include "features/sound/sound_page.h"
 #include "features/time/time_section.h"
 #include "features/users/users_page.h"
 #include "features/widgets/widgets_editor.h"
@@ -87,11 +88,12 @@ namespace pollen {
     void clearFeedback();
     bool canRefreshConfig() const;
     void refreshServices();
-    bool timeVisible() const {
-      return m_navigation.location().page == kRegionTimePage && m_navigation.query().empty() && !m_appPicker.isOpen();
+    PageExtra visibleExtra() const;
+    bool networkVisible() const {
+      return m_navigation.location().page == desktop::ipc::network::page
+          && m_navigation.query().empty()
+          && !m_appPicker.isOpen();
     }
-    bool networkVisible() const;
-    bool calendarVisible() const;
     void applyEffects(std::uint16_t effects);
     PageHost pageHost();
 
@@ -128,6 +130,7 @@ namespace pollen {
     PageLayout m_layout;
     SettingControls m_controls;
     BluetoothPage m_bluetooth;
+    SoundPage m_sound;
     HomeLayout m_homeLayout;
     CollectionEditor m_collections;
     AppPicker m_appPicker;

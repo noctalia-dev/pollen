@@ -7,6 +7,24 @@
     "open": "Open"
   },
   "settings": {
+    "sound": {
+      "output": "Output",
+      "input": "Input",
+      "output-device": "Output device",
+      "input-device": "Microphone",
+      "choose": "Choose a device",
+      "no-output": "No output devices connected.",
+      "no-input": "No microphones connected.",
+      "unavailable": "Audio controls are unavailable. Check that Pollen Desktop and PipeWire are running.",
+      "mute-output": "Mute output",
+      "unmute-output": "Unmute output",
+      "mute-input": "Mute microphone",
+      "unmute-input": "Unmute microphone",
+      "preset": "EasyEffects preset",
+      "choose-preset": "Choose a preset",
+      "error": "Could not change the audio device. Check the connection and try again.",
+      "preset-error": "Could not load the preset. Check that EasyEffects is running."
+    },
     "startup": {
       "add-command": "Add command",
       "edit-command": "Edit command",
@@ -845,7 +863,7 @@
         "per-monitor-setup": "Per-monitor setup",
         "personal-details": "Personal details",
         "picture": "Picture",
-        "playback": "Playback",
+        "volume-limit": "Volume limit",
         "pointer": "Pointer",
         "preferred-applications": "Preferred apps",
         "privacy-blur": "Privacy & Blur",
@@ -1076,7 +1094,7 @@
           "title": "Screenshots"
         },
         "sound": {
-          "summary": "Choose which events play a sound.",
+          "summary": "Choose your output and microphone, adjust volume and manage desktop sounds.",
           "title": "Sound"
         },
         "startup": {
@@ -1644,7 +1662,7 @@
           "label": "Notification sounds"
         },
         "enable-overdrive": {
-          "description": "Make additional gain available when needed.",
+          "description": "Raise the output and microphone volume limit to 150%.",
           "label": "Allow volume over 100%"
         },
         "enable-power-sounds": {

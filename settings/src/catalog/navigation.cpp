@@ -80,7 +80,7 @@ namespace pollen {
          .rebuildOnChange = true,
          .extra = PageExtra::DisplayMap},
         {"nightlight", "devices", "sun-moon"},
-        {"sound", "devices", "volume"},
+        {.id = "sound", .domain = "devices", .icon = "volume", .extra = PageExtra::Sound},
         {.id = desktop::ipc::network::page, .domain = "devices", .icon = "wifi", .view = PageView::Network},
         {.id = desktop::ipc::bluetooth::page, .domain = "devices", .icon = "bluetooth", .extra = PageExtra::Bluetooth},
         {.id = "online-accounts", .domain = "online-accounts", .icon = "cloud", .extra = PageExtra::CalendarAccounts},
@@ -201,6 +201,12 @@ namespace pollen {
             + i18n::tr("settings.users.password")
             + " "
             + i18n::tr("settings.users.role");
+      }
+      if (p.extra == PageExtra::Sound) {
+        context += " audio speakers headphones microphone mic mute volume PipeWire EasyEffects presets "
+            + i18n::tr("settings.sound.output")
+            + " "
+            + i18n::tr("settings.sound.input");
       }
       if (p.extra == PageExtra::Bluetooth) {
         context += " BlueZ Bluetooth paired devices add pair rename adapter discoverable battery headset headphones "

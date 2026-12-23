@@ -463,8 +463,6 @@ const AudioNode* PipeWireService::defaultSource() const noexcept {
   return nullptr;
 }
 
-std::string audioDeviceLabel(const AudioNode& node) { return !node.description.empty() ? node.description : node.name; }
-
 void PipeWireService::onMixerVolumeChanged(std::uint32_t id, float volume, bool muted) {
   m_graph.onMixerVolumeChanged(id, volume, muted);
 }

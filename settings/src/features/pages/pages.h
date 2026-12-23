@@ -23,6 +23,7 @@ namespace pollen {
   class NetworkPage;
   class RulesEditor;
   class SettingControls;
+  class SoundPage;
   class TimeSection;
   class UsersPage;
   class WidgetsEditor;
@@ -39,6 +40,7 @@ namespace pollen {
     CalendarAccounts& calendar;
     NetworkPage& network;
     BluetoothPage& bluetooth;
+    SoundPage& sound;
     TimeSection& time;
     UsersPage& users;
   };

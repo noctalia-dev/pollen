@@ -338,11 +338,10 @@ namespace pollen {
                   .showWhen("nightlight.enabled"),
               toggle("nightlight.force", "nightlight", "night-light", O::Shell, false).showWhen("nightlight.enabled"),
               toggle("brightness.enable_ddcutil", "nightlight", "brightness", O::Shell, true),
-              toggle("audio.enable_sounds", "sound", "desktop-sounds", O::Shell, true).asEssential(),
+              toggle("audio.enable_sounds", "sound", "desktop-sounds", O::Shell, true),
               range("audio.sound_volume", "sound", "desktop-sounds", O::Shell, 50, 0, 100, 5, "%")
                   .desktopPercent()
-                  .showWhen("audio.enable_sounds")
-                  .asEssential(),
+                  .showWhen("audio.enable_sounds"),
 
               entry(desktop::ipc::bluetooth::adapterSetting, "bluetooth", "general", O::Shell, "")
                   .unlisted()

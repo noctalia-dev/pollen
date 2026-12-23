@@ -116,6 +116,7 @@ namespace pollen {
     DesktopWidgets,
     CalendarAccounts,
     SystemClock,
+    Sound,
     Bluetooth
   };
 

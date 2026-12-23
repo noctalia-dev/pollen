@@ -2,6 +2,7 @@
 
 #include "cli/schema.h"
 #include "cli/schema_capture.h"
+#include "pollen-desktop-ipc/audio.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "theme/builtin_palette_names.h"
 #include "theme/scheme.h"
@@ -54,7 +55,9 @@ namespace pollen::desktop::cli {
   inline constexpr std::array<std::string_view, 7> kMsgBarAutoHideSetStateChoices{"on",    "off", "smart", "true",
                                                                                   "false", "1",   "0"};
   inline constexpr std::array<std::string_view, 3> kMsgBarLayerSetLayerChoices{"top", "overlay", "auto"};
-  inline constexpr std::array<std::string_view, 2> kMsgEffectsProfileSetKindChoices{"output", "input"};
+  inline constexpr std::array<std::string_view, 2> kMsgEffectsProfileSetKindChoices{
+      pollen::desktop::ipc::audio::output, pollen::desktop::ipc::audio::input
+  };
   inline constexpr std::array<std::string_view, 4> kMsgLogLevelSetLevelChoices{"debug", "info", "warn", "error"};
   inline constexpr std::array<std::string_view, 6> kMsgNotificationDndSetStateChoices{"on",    "off", "true",
                                                                                       "false", "1",   "0"};
@@ -409,7 +412,7 @@ namespace pollen::desktop::cli {
     inline constexpr Command dpmsOff{"dpms-off", "Turn monitors off", {}, {}, {}, {}, {}, false};
     inline constexpr Command dpmsOn{"dpms-on", "Turn monitors on", {}, {}, {}, {}, {}, false};
     inline constexpr Command effectsProfileSet{
-        "effects-profile-set",
+        pollen::desktop::ipc::cmd::effectsProfileSet,
         "Set the EasyEffects output or input profile",
         {},
         {},

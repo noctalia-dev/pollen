@@ -1,4 +1,6 @@
+#include "pipewire/audio_devices.h"
 #include "pipewire/pipewire_state.h"
+#include "pollen-desktop-ipc/audio_json.h"
 #include "test_check.h"
 
 namespace {
@@ -65,9 +67,69 @@ namespace {
     TEST_CHECK(pipewire_state::resolveTargetSink(nodes, "missing", pipewire_state::NumericTarget::NodeId) == 0);
   }
 
+  void testAudioDeviceChanges() {
+    namespace audio = pollen::desktop::ipc::audio;
+    AudioState state{
+        .sinks =
+            {{.id = 1, .name = "speakers", .description = "Speakers"},
+             {.id = 2, .name = "headphones", .description = "Headphones"},
+             {.id = 4, .name = "hdmi", .available = false}},
+        .sources = {{.id = 3, .name = "microphone"}},
+        .defaultSinkId = 1,
+        .defaultSourceId = 3,
+    };
+    const auto devices = audioDevices(state.sinks, state.defaultSinkId);
+    TEST_CHECK(devices.size() == 2 && devices[0].label == "Headphones" && devices[1].id == 1);
+    TEST_CHECK(audioDevices(state.sources, state.defaultSourceId).front().label == "microphone");
+    const auto unplugged = audioDevices(state.sinks, 4);
+    TEST_CHECK(unplugged.size() == 3 && !unplugged.back().available);
+
+    const audio::Request volume{false, 1, "speakers", audio::Volume{75}};
+    TEST_CHECK(matchesAudioDevice(state, volume));
+    TEST_CHECK(matchesAudioDevice(state, {true, 3, "microphone", audio::Mute{true}}));
+    TEST_CHECK(!matchesAudioDevice(state, {false, 3, "microphone", audio::Select{}}));
+    TEST_CHECK(!matchesAudioDevice(state, {false, 4, "hdmi", audio::Select{}}));
+    TEST_CHECK(matchesAudioDevice(state, {false, 2, "headphones", audio::Select{}}));
+    state.defaultSinkId = 2;
+    TEST_CHECK(!matchesAudioDevice(state, volume));
+    state.defaultSinkId = 1;
+    state.sinks.front().name = "replacement";
+    TEST_CHECK(!matchesAudioDevice(state, volume));
+    state.sinks.clear();
+    TEST_CHECK(!matchesAudioDevice(state, volume));
+  }
+
+  void testAudioRequests() {
+    namespace audio = pollen::desktop::ipc::audio;
+    using nlohmann::json;
+    auto encode = [](audio::Change change) { return json::parse(json(audio::Request{true, 3, "mic", change}).dump()); };
+    auto request = encode(audio::Volume{150});
+    TEST_CHECK(!audio::parseRequest(request, 100));
+    const auto volume = audio::parseRequest(request, 150);
+    TEST_CHECK(volume && volume->input && volume->id == 3 && std::get<audio::Volume>(volume->change).percent == 150);
+    TEST_CHECK(audio::parseRequest(encode(audio::Volume{0}), 100));
+    TEST_CHECK(!audio::parseRequest(encode(audio::Volume{-1}), 100));
+    TEST_CHECK(!audio::parseRequest(encode(audio::Volume{151}), 150));
+    request["volume"] = 0.5;
+    TEST_CHECK(!audio::parseRequest(request, 100));
+    request = encode(audio::Mute{false});
+    TEST_CHECK(audio::parseRequest(request, 100));
+    request["mute"] = 1;
+    TEST_CHECK(!audio::parseRequest(request, 100));
+    request = encode(audio::Select{});
+    TEST_CHECK(audio::parseRequest(request, 100));
+    request["mute"] = true;
+    TEST_CHECK(!audio::parseRequest(request, 100));
+    request.erase("select");
+    request["id"] = 4294967299ULL;
+    TEST_CHECK(!audio::parseRequest(request, 100));
+  }
+
 } // namespace
 
 int main() {
   testDefaultsProgramOutputsAndCaptures();
+  testAudioDeviceChanges();
+  testAudioRequests();
   return 0;
 }

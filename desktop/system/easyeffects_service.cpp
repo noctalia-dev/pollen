@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "ipc/ipc_service.h"
+#include "pollen-desktop-ipc/audio.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -477,7 +478,8 @@ void EasyEffectsService::registerIpc(
       pollen::desktop::cli::msg::effectsProfileSet,
       [this, effectsProfileFeedback](const IpcService::Args& args) -> IpcService::Result {
         const auto kindName = args.positionals[0];
-        const auto kind = kindName == "input" ? AudioEffectsProfileKind::Input : AudioEffectsProfileKind::Output;
+        const auto kind = kindName == pollen::desktop::ipc::audio::input ? AudioEffectsProfileKind::Input
+                                                                         : AudioEffectsProfileKind::Output;
         const auto profile = args.positionals[1];
         refreshProfiles();
         const auto& profiles = effectsProfiles(kind);

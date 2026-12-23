@@ -603,7 +603,7 @@ void Application::initIpc() {
     mpris::registerIpc(m_ipcService, *m_mprisService);
   }
   if (m_pipewireService) {
-    pipewire_ipc::registerIpc(m_ipcService, m_configService, *m_pipewireService);
+    pipewire_ipc::registerIpc(m_ipcService, m_configService, *m_pipewireService, m_easyEffectsService.get());
   }
   if (m_easyEffectsService) {
     m_easyEffectsService->registerIpc(

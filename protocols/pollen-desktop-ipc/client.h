@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio.h"
 #include "bluetooth.h"
 #include "network.h"
 
@@ -45,6 +46,8 @@ namespace pollen::desktop::ipc {
   // PipeWire node name to display label. Numeric node IDs change on reconnect.
   using RecordingInputs = std::map<std::string, std::string>;
   std::expected<RecordingInputs, std::string> recordingInputs(std::string_view socket, Deadline deadline);
+  std::expected<audio::Status, std::string> audioStatus(std::string_view socket, Deadline deadline);
+  Reply audioAction(std::string_view socket, const audio::Request& action, Deadline deadline);
   std::expected<bluetooth::Status, std::string> bluetoothStatus(std::string_view socket, Deadline deadline);
   Reply bluetoothAction(std::string_view socket, const bluetooth::Request& action, Deadline deadline);
   std::expected<network::Status, std::string> networkStatus(std::string_view socket, Deadline deadline);

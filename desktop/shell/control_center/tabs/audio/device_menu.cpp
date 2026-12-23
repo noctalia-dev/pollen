@@ -1,5 +1,6 @@
 #include "shell/control_center/tabs/audio/device_menu.h"
 
+#include "pipewire/audio_devices.h"
 #include "pipewire/pipewire_service.h"
 #include "render/scene/node.h"
 #include "shell/panel/panel_manager.h"
@@ -10,7 +11,6 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 
 namespace {
@@ -53,12 +53,6 @@ namespace {
     return out;
   }
 
-  struct DeviceMenuItem {
-    std::uint32_t id = 0;
-    std::string label;
-    bool selected = false;
-  };
-
 } // namespace
 
 std::vector<ContextMenuControlEntry> audioDeviceEntries(
@@ -66,36 +60,25 @@ std::vector<ContextMenuControlEntry> audioDeviceEntries(
 ) {
   constexpr std::size_t kMinSharedTokens = 2;
 
-  // Hide devices whose active route is unavailable (e.g. an HDMI port with nothing plugged in), but
-  // always keep the current default so the active selection is never hidden.
-  std::vector<DeviceMenuItem> items;
-  items.reserve(devices.size());
-  for (const auto& device : devices) {
-    if (device.available || device.id == defaultId) {
-      items.push_back({.id = device.id, .label = audioDeviceLabel(device), .selected = device.id == checkedId});
-    }
-  }
-
-  std::ranges::sort(items, [](const DeviceMenuItem& a, const DeviceMenuItem& b) {
-    return std::tie(a.label, a.id) < std::tie(b.label, b.id);
-  });
+  const auto items = audioDevices(devices, defaultId);
 
   std::vector<std::vector<std::string_view>> tokens;
   tokens.reserve(items.size());
-  for (const DeviceMenuItem& item : items) {
+  for (const auto& item : items) {
     tokens.push_back(deviceLabelTokens(item.label));
   }
 
-  auto deviceEntry = [](const DeviceMenuItem& item, std::string label, std::uint8_t indentLevel = 0) {
-    return ContextMenuControlEntry{
-        .id = static_cast<std::int32_t>(item.id),
-        .label = std::move(label),
-        .checkmark = true,
-        .toggleState = item.selected ? 1 : 0,
-        .indentLevel = indentLevel,
-        .ellipsize = TextEllipsize::Middle,
-    };
-  };
+  auto deviceEntry =
+      [checkedId](const pollen::desktop::ipc::audio::Device& item, std::string label, std::uint8_t indentLevel = 0) {
+        return ContextMenuControlEntry{
+            .id = static_cast<std::int32_t>(item.id),
+            .label = std::move(label),
+            .checkmark = true,
+            .toggleState = item.id == checkedId ? 1 : 0,
+            .indentLevel = indentLevel,
+            .ellipsize = TextEllipsize::Middle,
+        };
+      };
 
   std::vector<ContextMenuControlEntry> entries;
   entries.reserve(items.size());

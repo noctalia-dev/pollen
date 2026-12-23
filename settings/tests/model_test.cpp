@@ -401,6 +401,12 @@ int main() {
   TEST_CHECK(setting("shell.date_format").page == kRegionTimePage);
   TEST_CHECK(setting("shell.lang").page == kRegionTimePage);
   TEST_CHECK(setting("location.address").page == "general");
+  TEST_CHECK(!page("sound").inlineSection());
+  TEST_CHECK(page("sound").extra == PageExtra::Sound);
+  for (const auto* query : {"PipeWire", "mute microphone", "headphones volume", "EasyEffects presets"}) {
+    const auto hits = search(query, {}, false);
+    TEST_CHECK(!hits.empty() && hits.front().pageId == "sound");
+  }
   TEST_CHECK(!page("bluetooth").inlineSection());
   for (const auto* query : {"BlueZ", "Bluetooth battery", "pair headphones", "rename adapter"}) {
     const auto hits = search(query);

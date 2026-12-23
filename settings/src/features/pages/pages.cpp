@@ -13,6 +13,7 @@
 #include "features/pages/preview.h"
 #include "features/rules/rules_editor.h"
 #include "features/scratchpads/scratchpad_controls.h"
+#include "features/sound/sound_page.h"
 #include "features/time/time_section.h"
 #include "features/users/users_page.h"
 #include "features/widgets/widgets_editor.h"
@@ -460,6 +461,9 @@ namespace pollen {
         m_page.navigation.clearHighlight();
         m_page.requestBody(true);
       }));
+      break;
+    case PageExtra::Sound:
+      m_host.sound.addControls(content);
       break;
     case PageExtra::Bluetooth:
       m_host.bluetooth.addList(content);

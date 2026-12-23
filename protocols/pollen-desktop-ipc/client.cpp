@@ -1,5 +1,6 @@
 #include "client.h"
 
+#include "audio_json.h"
 #include "bluetooth_json.h"
 #include "calendar.h"
 #include "commands.h"
@@ -61,6 +62,20 @@ namespace pollen::desktop::ipc {
       return std::move(*ok);
     }
 
+    template <class T>
+    std::expected<T, std::string>
+    queryObject(std::string_view socket, std::string_view command, Deadline deadline, const char* invalid) {
+      auto reply = query(socket, {{"cmd", command}}, deadline, json::value_t::object, true);
+      if (!reply) {
+        return std::unexpected(reply.error());
+      }
+      try {
+        return reply->get<T>();
+      } catch (const json::exception&) {
+        return std::unexpected(invalid);
+      }
+    }
+
     Reply configLayers(std::string_view socket, const json& request, Deadline deadline) {
       auto reply = query(socket, request, deadline);
       if (reply
@@ -88,27 +103,21 @@ namespace pollen::desktop::ipc {
   }
 
   std::expected<RecordingInputs, std::string> recordingInputs(std::string_view socket, Deadline deadline) {
-    auto reply = query(socket, {{"cmd", cmd::recordingInputs}}, deadline, json::value_t::object, true);
-    if (!reply) {
-      return std::unexpected(reply.error());
-    }
-    try {
-      return reply->get<RecordingInputs>();
-    } catch (const json::exception&) {
-      return std::unexpected("Invalid recording inputs");
-    }
+    return queryObject<RecordingInputs>(socket, cmd::recordingInputs, deadline, "Invalid recording inputs");
+  }
+
+  std::expected<audio::Status, std::string> audioStatus(std::string_view socket, Deadline deadline) {
+    return queryObject<audio::Status>(socket, cmd::audioStatus, deadline, "Invalid audio status");
+  }
+
+  Reply audioAction(std::string_view socket, const audio::Request& action, Deadline deadline) {
+    json request = action;
+    request["cmd"] = cmd::audioAction;
+    return query(socket, request, deadline, json::value_t::boolean, true);
   }
 
   std::expected<bluetooth::Status, std::string> bluetoothStatus(std::string_view socket, Deadline deadline) {
-    auto reply = query(socket, {{"cmd", cmd::bluetoothStatus}}, deadline, json::value_t::object, true);
-    if (!reply) {
-      return std::unexpected(reply.error());
-    }
-    try {
-      return reply->get<bluetooth::Status>();
-    } catch (const json::exception&) {
-      return std::unexpected("Invalid Bluetooth status");
-    }
+    return queryObject<bluetooth::Status>(socket, cmd::bluetoothStatus, deadline, "Invalid Bluetooth status");
   }
 
   Reply bluetoothAction(std::string_view socket, const bluetooth::Request& action, Deadline deadline) {
@@ -118,15 +127,7 @@ namespace pollen::desktop::ipc {
   }
 
   std::expected<network::Status, std::string> networkStatus(std::string_view socket, Deadline deadline) {
-    auto reply = query(socket, {{"cmd", cmd::networkStatus}}, deadline, json::value_t::object, true);
-    if (!reply) {
-      return std::unexpected(reply.error());
-    }
-    try {
-      return reply->get<network::Status>();
-    } catch (const json::exception&) {
-      return std::unexpected(network::invalidStatus);
-    }
+    return queryObject<network::Status>(socket, cmd::networkStatus, deadline, network::invalidStatus);
   }
 
   Reply networkSave(std::string_view socket, const network::Edit& edit, Deadline deadline) {

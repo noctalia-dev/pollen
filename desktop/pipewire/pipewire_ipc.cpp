@@ -4,15 +4,22 @@
 #include "config/config_service.h"
 #include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
+#include "pipewire/audio_devices.h"
 #include "pipewire/pipewire_service.h"
+#include "pollen-desktop-ipc/audio_json.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "pollen-desktop-ipc/recording.h"
+#include "system/easyeffects_service.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <optional>
 #include <string_view>
 
 namespace {
+
+  namespace audio = pollen::desktop::ipc::audio;
 
   constexpr auto kVolumeStepDefault = 0.05F;
 
@@ -26,6 +33,36 @@ namespace {
 
   const AudioNode* endpointNode(const PipeWireService& service, const Endpoint& endpoint) {
     return endpoint.mic ? service.defaultSource() : service.defaultSink();
+  }
+
+  audio::Endpoint
+  describe(const PipeWireService& service, const Endpoint& endpoint, const EasyEffectsService* effects) {
+    const auto& state = service.state();
+    audio::Endpoint result;
+    result.defaultId = endpoint.mic ? state.defaultSourceId : state.defaultSinkId;
+    result.devices = audioDevices(endpoint.mic ? state.sources : state.sinks, result.defaultId);
+    if (const auto* node = endpointNode(service, endpoint)) {
+      result.volume = static_cast<int>(std::lround(node->volume * 100.0F));
+      result.muted = node->muted;
+    }
+    if (effects) {
+      const auto kind = endpoint.mic ? AudioEffectsProfileKind::Input : AudioEffectsProfileKind::Output;
+      result.presets = effects->effectsProfiles(kind);
+      result.activePreset = effects->activeEffectsProfile(kind);
+    }
+    return result;
+  }
+
+  void applyChange(PipeWireService& service, const audio::Request& request) {
+    const auto id = request.id;
+    if (const auto* volume = std::get_if<audio::Volume>(&request.change)) {
+      const auto value = static_cast<float>(volume->percent) / 100.0F;
+      request.input ? service.setSourceVolume(id, value) : service.setSinkVolume(id, value);
+    } else if (const auto* mute = std::get_if<audio::Mute>(&request.change)) {
+      request.input ? service.setSourceMuted(id, mute->muted) : service.setSinkMuted(id, mute->muted);
+    } else {
+      request.input ? service.setDefaultSource(id) : service.setDefaultSink(id);
+    }
   }
 
   IpcService::Result
@@ -71,9 +108,45 @@ namespace {
 
 namespace pipewire_ipc {
 
-  void registerIpc(IpcService& ipc, const ConfigService& config, PipeWireService& service) {
+  void
+  registerIpc(IpcService& ipc, const ConfigService& config, PipeWireService& service, EasyEffectsService* effects) {
     namespace msg = pollen::desktop::cli::msg;
     const auto maxVolume = [&config] { return maxAudioVolume(config.config().audio); };
+
+    const auto maxPercent = [maxVolume] { return static_cast<int>(std::lround(maxVolume() * 100.0F)); };
+    ipc.bindRequest(
+        pollen::desktop::ipc::cmd::audioStatus,
+        [&service, effects, maxPercent,
+         checkAt = std::chrono::steady_clock::time_point{}](const nlohmann::json&) mutable -> IpcService::Result {
+          if (!service.coreHandle()) {
+            return std::unexpected("PipeWire unavailable");
+          }
+          // A device change can rebuild Settings immediately. Keep those reads off the EasyEffects socket.
+          const auto now = std::chrono::steady_clock::now();
+          if (effects && now >= checkAt) {
+            checkAt = now + std::chrono::seconds(1);
+            effects->refreshProfiles();
+            if (!effects->effectsProfiles(AudioEffectsProfileKind::Input).empty()
+                || !effects->effectsProfiles(AudioEffectsProfileKind::Output).empty()) {
+              effects->refreshActiveEffectsProfiles();
+            }
+          }
+          return audio::Status{describe(service, kSpeaker, effects), describe(service, kMic, effects), maxPercent()};
+        }
+    );
+    ipc.bindRequest(
+        pollen::desktop::ipc::cmd::audioAction, [&service, maxPercent](const nlohmann::json& j) -> IpcService::Result {
+          const auto request = audio::parseRequest(j, maxPercent());
+          if (!request) {
+            return std::unexpected("invalid audio action");
+          }
+          if (!service.coreHandle() || !matchesAudioDevice(service.state(), *request)) {
+            return std::unexpected("audio device changed");
+          }
+          applyChange(service, *request);
+          return true;
+        }
+    );
 
     ipc.bindRequest(
         pollen::desktop::ipc::cmd::recordingInputs, [&service](const nlohmann::json&) -> IpcService::Result {

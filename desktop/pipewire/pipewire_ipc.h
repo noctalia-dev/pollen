@@ -1,12 +1,12 @@
 #pragma once
 
 class ConfigService;
+class EasyEffectsService;
 class IpcService;
 class PipeWireService;
 
 namespace pipewire_ipc {
 
-  // Binds the speaker and microphone volume/mute commands to the default sink and source.
-  void registerIpc(IpcService& ipc, const ConfigService& config, PipeWireService& service);
+  void registerIpc(IpcService& ipc, const ConfigService& config, PipeWireService& service, EasyEffectsService* effects);
 
 } // namespace pipewire_ipc
