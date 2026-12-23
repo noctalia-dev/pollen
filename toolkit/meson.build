@@ -199,6 +199,7 @@ _toolkit_sources = files(
   'render/text/font_weight_catalog.cpp',
   'render/text/glyph_registry.cpp',
   'render/text/font_family.cpp',
+  'render/text/text_rasterizer.cpp',
   'ui/action_overlay.cpp',
   'ui/app_icon_colorization.cpp',
   'ui/builders.cpp',
