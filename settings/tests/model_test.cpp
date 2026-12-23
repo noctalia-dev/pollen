@@ -304,6 +304,11 @@ namespace {
     TEST_CHECK(!m.isVisible(setting("theme.builtin")) && m.isVisible(setting("theme.custom_palette")));
     TEST_CHECK(m.hasDependents("theme.source"));
 
+    m.selectWidget("media");
+    const auto& placeholder = setting("widget.media.show_glyph");
+    TEST_CHECK(m.isVisible(placeholder) && m.set(setting("widget.media.hide_album_art"), true));
+    TEST_CHECK(!m.isVisible(placeholder));
+
     m.selectWidget("dock");
     const auto& combine = setting("widget.dock.combine_by_app");
     const auto& groups = setting("widget.dock.group_by_workspace");

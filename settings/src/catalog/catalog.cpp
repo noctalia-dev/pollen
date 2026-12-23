@@ -652,6 +652,8 @@ namespace pollen {
               toggle("widget.media.rotate_album_art", "widget", "content", O::Shell, false),
               toggle("widget.media.circular_album_art", "widget", "content", O::Shell, false),
               toggle("widget.media.hide_album_art", "widget", "behavior", O::Shell, false),
+              toggle("widget.media.show_glyph", "widget", "behavior", O::Shell, true)
+                  .showUnless("widget.media.hide_album_art", true),
               toggle("widget.media.hide_artist", "widget", "behavior", O::Shell, false),
               toggle("widget.media.artist_first", "widget", "content", O::Shell, false),
               range("widget.media.min_length", "widget", "content", O::Shell, 80, 0, 800, 1, ""),

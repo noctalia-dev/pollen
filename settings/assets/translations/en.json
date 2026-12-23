@@ -4367,6 +4367,10 @@
             "description": "Rotate the album artwork while media is playing.",
             "label": "Rotate album art"
           },
+          "show-glyph": {
+            "description": "Show an icon when there is no album art.",
+            "label": "Show placeholder icon"
+          },
           "show-progress": {
             "description": "Fill the widget background to show playback progress.",
             "label": "Show playback progress"
