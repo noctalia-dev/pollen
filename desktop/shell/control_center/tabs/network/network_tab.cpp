@@ -32,80 +32,6 @@ using namespace control_center;
 
 namespace {
 
-  // Label and wire value in one row, so the visible dropdown order and the value
-  // sent to NetworkManager cannot drift apart.
-  struct EapOption {
-    std::string_view label;
-    network_enterprise::EapMethod method;
-  };
-
-  struct Phase2Option {
-    std::string_view label;
-    network_enterprise::Phase2Auth auth;
-  };
-
-  constexpr std::array kEapOptions{
-      EapOption{"PEAP", network_enterprise::EapMethod::Peap},
-      EapOption{"TTLS", network_enterprise::EapMethod::Ttls},
-  };
-
-  // MSCHAPv2 first: it is the only inner method PEAP accepts, and PEAP is the
-  // default EAP method.
-  constexpr std::array kPhase2Options{
-      Phase2Option{"MSCHAPv2", network_enterprise::Phase2Auth::MsChapV2},
-      Phase2Option{"PAP", network_enterprise::Phase2Auth::Pap},
-      Phase2Option{"MSCHAP", network_enterprise::Phase2Auth::MsChap},
-      Phase2Option{"CHAP", network_enterprise::Phase2Auth::Chap},
-  };
-
-  constexpr std::size_t phase2IndexOf(network_enterprise::Phase2Auth auth) {
-    for (std::size_t index = 0U; index < kPhase2Options.size(); ++index) {
-      if (kPhase2Options[index].auth == auth) {
-        return index;
-      }
-    }
-    return kPhase2Options.size();
-  }
-
-  // Both dropdowns open on their first option, and PEAP accepts MSCHAPv2 only, so
-  // choosing PEAP pins the inner dropdown to this row.
-  constexpr std::size_t kDefaultOptionIndex = 0U;
-  constexpr std::size_t kPeapPhase2Index = phase2IndexOf(network_enterprise::Phase2Auth::MsChapV2);
-  static_assert(kPeapPhase2Index < kPhase2Options.size());
-  static_assert(kEapOptions[kDefaultOptionIndex].method == network_enterprise::EapMethod::Peap);
-  static_assert(kPeapPhase2Index == kDefaultOptionIndex);
-
-  template <typename Options> std::vector<std::string> optionLabels(const Options& options) {
-    std::vector<std::string> labels;
-    labels.reserve(options.size());
-    for (const auto& option : options) {
-      labels.emplace_back(option.label);
-    }
-    return labels;
-  }
-
-  // A Select with no selection reports npos; the first option is the documented
-  // default for both dropdowns.
-  template <typename Options> const auto& optionAt(const Options& options, std::size_t index) {
-    return index < options.size() ? options[index] : options.front();
-  }
-
-  std::string validationMessage(network_enterprise::Validation problem) {
-    switch (problem) {
-    case network_enterprise::Validation::MissingIdentity:
-      return i18n::tr("control-center.network.error-missing-identity");
-    case network_enterprise::Validation::MissingPassword:
-      return i18n::tr("control-center.network.error-missing-password");
-    case network_enterprise::Validation::UnsupportedPhase2:
-      return i18n::tr("control-center.network.error-unsupported-phase2");
-    case network_enterprise::Validation::CaCertNotAbsolute:
-      return i18n::tr("control-center.network.error-ca-not-absolute");
-    case network_enterprise::Validation::Ok:
-      break;
-    }
-    return {};
-  }
-
   const char* cellularGlyphFor(const CellularModemInfo& modem) {
     return modem.enabled() ? network_display::cellularGlyphForSignal(modem.signalQuality)
                            : network_display::cellularOffGlyph();
@@ -345,26 +271,7 @@ private:
 NetworkTab::NetworkTab(
     INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp, ModemManagerService* modem
 )
-    : m_network(network), m_secrets(secrets), m_externalIpService(externalIp), m_modem(modem) {
-  if (m_secrets != nullptr) {
-    m_secrets->setRequestCallback([this](const NetworkSecretAgent::SecretRequest& request) {
-      showPasswordPrompt(request);
-      // NM may ask with the panel closed (autoconnect, a VPN's second challenge
-      // after the user moved on), and the request waits until answered, so bring
-      // the prompt up rather than leave it hidden. Closing the panel again leaves
-      // the request pending: the panel closes on any outside click, e.g. to go and
-      // look up the code being asked for, and NM gives up on its own eventually.
-      PanelManager::instance().showPanel("control-center", PanelOpenRequest{.context = "network"});
-    });
-  }
-}
-
-NetworkTab::~NetworkTab() {
-  if (m_secrets != nullptr) {
-    m_secrets->setRequestCallback(nullptr);
-    m_secrets->cancelSecret();
-  }
-}
+    : m_network(network), m_externalIpService(externalIp), m_modem(modem), m_prompt(network, secrets) {}
 
 std::unique_ptr<Flex> NetworkTab::create() {
   const float scale = contentScale();
@@ -444,151 +351,6 @@ std::unique_ptr<Flex> NetworkTab::create() {
   );
   tab->addChild(std::move(group));
 
-  auto passwordPrompt = ui::column({
-      .out = &m_passwordPrompt,
-      .align = FlexAlign::Stretch,
-      .gap = Style::spaceSm * scale,
-      .visible = false,
-  });
-
-  passwordPrompt->addChild(
-      ui::label({
-          .out = &m_passwordTitle,
-          .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
-          .color = colorSpecFromRole(ColorRole::OnSurface),
-      })
-  );
-
-  passwordPrompt->addChild(
-      ui::label({
-          .out = &m_credentialError,
-          .font = {.size = Style::fontSizeCaption * scale},
-          .color = colorSpecFromRole(ColorRole::Error),
-          .maxLines = 4,
-          .visible = false,
-      })
-  );
-
-  passwordPrompt->addChild(
-      ui::label({
-          .out = &m_passwordMessage,
-          .font = {.size = Style::fontSizeCaption * scale},
-          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-          .maxLines = 6,
-          .visible = false,
-      })
-  );
-
-  auto enterpriseFields = ui::column({
-      .out = &m_enterpriseFields,
-      .align = FlexAlign::Stretch,
-      .visible = false,
-      .configure = [scale](Flex& column) { column.setGap(Style::spaceSm * scale); },
-  });
-
-  enterpriseFields->addChild(
-      ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
-          ui::select({
-              .out = &m_eapSelect,
-              .options = optionLabels(kEapOptions),
-              .selectedIndex = std::size_t{0},
-              .placeholder = i18n::tr("control-center.network.eap-method"),
-              .fontSize = Style::fontSizeBody * scale,
-              .controlHeight = Style::controlHeightSm * scale,
-              .surfaceOpacity = panelCardOpacity(),
-              .flexGrow = 1.0F,
-              .onSelectionChanged =
-                  [this](std::size_t index, std::string_view /*text*/) {
-                    // PEAP tunnels MSCHAPv2 only. Pinning and locking the inner method
-                    // beats letting the user assemble a pair that cannot authenticate
-                    // and only fails later, at association time.
-                    if (m_phase2Select == nullptr) {
-                      return;
-                    }
-                    const bool pinsInnerMethod =
-                        optionAt(kEapOptions, index).method == network_enterprise::EapMethod::Peap;
-                    if (pinsInnerMethod) {
-                      m_phase2Select->setSelectedIndexSilently(kPeapPhase2Index);
-                    }
-                    m_phase2Select->setEnabled(!pinsInnerMethod);
-                  },
-          }),
-          ui::select({
-              .out = &m_phase2Select,
-              .options = optionLabels(kPhase2Options),
-              .selectedIndex = kPeapPhase2Index,
-              .placeholder = i18n::tr("control-center.network.phase2-auth"),
-              .fontSize = Style::fontSizeBody * scale,
-              .controlHeight = Style::controlHeightSm * scale,
-              .enabled = false,
-              .surfaceOpacity = panelCardOpacity(),
-              .flexGrow = 1.0F,
-          })
-      )
-  );
-
-  auto addCredentialField = [&](Input** out, std::string placeholder) {
-    enterpriseFields->addChild(
-        ui::input({
-            .out = out,
-            .placeholder = std::move(placeholder),
-            .font = TextFont{.size = Style::fontSizeBody * scale},
-            .controlHeight = Style::controlHeightSm * scale,
-            .surfaceOpacity = panelCardOpacity(),
-            .surfaceRole = ColorRole::SurfaceContainerHigh,
-            .onSubmit = [this](const std::string&) { submitPasswordPrompt(m_passwordInput->value()); },
-        })
-    );
-  };
-  addCredentialField(&m_identityInput, i18n::tr("control-center.network.identity"));
-  addCredentialField(&m_anonymousIdentityInput, i18n::tr("control-center.network.anonymous-identity"));
-  addCredentialField(&m_domainMatchInput, i18n::tr("control-center.network.domain-suffix-match"));
-  addCredentialField(&m_caCertInput, i18n::tr("control-center.network.ca-certificate"));
-
-  passwordPrompt->addChild(std::move(enterpriseFields));
-
-  passwordPrompt->addChild(
-      ui::column({
-          .out = &m_vpnFields,
-          .align = FlexAlign::Stretch,
-          .visible = false,
-          .configure = [scale](Flex& column) { column.setGap(Style::spaceSm * scale); },
-      })
-  );
-  // A prompt pending from before the panel was (re)opened needs its inputs back.
-  m_vpnFieldsDirty = !m_pendingVpnFields.empty();
-
-  auto inputRow = ui::row(
-      {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
-      ui::input({
-          .out = &m_passwordInput,
-          .placeholder = i18n::tr("control-center.network.password"),
-          .font = TextFont{.size = Style::fontSizeBody * scale},
-          .controlHeight = Style::controlHeightSm * scale,
-          .passwordMode = true,
-          .surfaceOpacity = panelCardOpacity(),
-          .surfaceRole = ColorRole::SurfaceContainerHigh,
-          .flexGrow = 1.0F,
-          .onSubmit = [this](const std::string& value) { submitPasswordPrompt(value); },
-      }),
-      iconButton(
-          scale, "eye",
-          [this] {
-            const bool revealed = !m_passwordInput->passwordRevealed();
-            m_passwordInput->setPasswordRevealed(revealed);
-            m_passwordRevealButton->setGlyph(revealed ? "eye-off" : "eye");
-          },
-          &m_passwordRevealButton
-      ),
-      makeRowActionButton(i18n::tr("common.actions.cancel"), scale, [this] { cancelPasswordPrompt(); }),
-      makeRowActionButton(i18n::tr("control-center.connections.connect"), scale, [this] {
-        submitPasswordPrompt(m_passwordInput->value());
-      })
-  );
-
-  passwordPrompt->addChild(std::move(inputRow));
-
   auto listScroll = ui::scrollView({
       .out = &m_listScroll,
       .contentScale = contentScale(),
@@ -606,7 +368,7 @@ std::unique_ptr<Flex> NetworkTab::create() {
   scrollContent->setDirection(FlexDirection::Vertical);
   scrollContent->setAlign(FlexAlign::Stretch);
   scrollContent->setGap(Style::spaceMd * scale);
-  scrollContent->addChild(std::move(passwordPrompt));
+  scrollContent->addChild(m_prompt.create(*m_listScroll, scale));
   scrollContent->addChild(
       ui::column({
           .out = &m_list,
@@ -627,9 +389,8 @@ void NetworkTab::setActive(bool active) {
   if (m_active && m_network != nullptr) {
     m_network->requestScan();
   }
-  // A prompt that arrived while the tab was hidden gets focus once it is shown.
-  if (m_active && m_hasPendingSecret) {
-    m_focusPasswordPrompt = true;
+  if (m_active) {
+    m_prompt.requestFocus();
   }
 }
 
@@ -639,7 +400,7 @@ void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
   }
   m_rootLayout->setSize(contentWidth, bodyHeight);
   m_rootLayout->layout(renderer);
-  syncPasswordPrompt();
+  m_prompt.sync();
   rebuildApList(renderer);
   syncApRows();
   syncCellularRows();
@@ -648,9 +409,9 @@ void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
 }
 
 void NetworkTab::doUpdate(Renderer& renderer) {
-  syncPasswordPrompt();
+  m_prompt.sync();
   rebuildApList(renderer);
-  focusPendingPasswordPrompt();
+  m_prompt.focusPending();
   // A signal percent's text changes its width, so the list has to be laid out again.
   bool listChanged = syncApRows();
   listChanged = syncCellularRows() || listChanged;
@@ -666,21 +427,7 @@ void NetworkTab::onClose() {
   m_currentSsid.clear();
   m_currentTitle = nullptr;
   m_currentDetail = nullptr;
-  m_passwordPrompt = nullptr;
-  m_passwordTitle = nullptr;
-  m_passwordInput = nullptr;
-  m_passwordRevealButton = nullptr;
-  m_enterpriseFields = nullptr;
-  m_eapSelect = nullptr;
-  m_phase2Select = nullptr;
-  m_identityInput = nullptr;
-  m_anonymousIdentityInput = nullptr;
-  m_caCertInput = nullptr;
-  m_domainMatchInput = nullptr;
-  m_credentialError = nullptr;
-  m_passwordMessage = nullptr;
-  m_vpnFields = nullptr;
-  m_vpnInputs.clear();
+  m_prompt.reset();
   m_listScroll = nullptr;
   m_list = nullptr;
   m_radio = {};
@@ -698,7 +445,6 @@ void NetworkTab::onClose() {
   m_apRows.clear();
   m_lastStructureKey.clear();
   m_lastListWidth = -1.0F;
-  m_pendingAccessPoint.reset();
   m_active = false;
   m_actionPending = false;
   m_actionPendingTimer.stop();
@@ -706,260 +452,6 @@ void NetworkTab::onClose() {
   m_wifiToggleWriteComplete = false;
   m_wifiToggleTargetObserved = false;
   ++m_wifiToggleRequestGeneration;
-}
-
-void NetworkTab::syncPasswordPrompt() {
-  if (m_hasPendingSecret
-      && !m_pendingAccessPoint.has_value()
-      && m_secrets != nullptr
-      && !m_secrets->hasPendingRequest()) {
-    clearPasswordPrompt();
-  }
-  if (m_passwordPrompt == nullptr) {
-    return;
-  }
-  if (m_vpnFieldsDirty) {
-    rebuildVpnFields();
-  }
-  m_passwordPrompt->setVisible(m_hasPendingSecret);
-  if (m_enterpriseFields != nullptr) {
-    m_enterpriseFields->setVisible(m_hasPendingSecret && m_pendingEnterprise);
-  }
-  if (m_vpnFields != nullptr) {
-    m_vpnFields->setVisible(m_hasPendingSecret && m_pendingVpn);
-  }
-  // A VPN's fields replace the shared password input; the buttons beside it stay.
-  if (m_passwordInput != nullptr) {
-    m_passwordInput->setVisible(!m_pendingVpn);
-  }
-  if (m_passwordRevealButton != nullptr) {
-    m_passwordRevealButton->setVisible(!m_pendingVpn);
-  }
-  if (m_passwordMessage != nullptr) {
-    m_passwordMessage->setText(m_pendingMessage);
-    m_passwordMessage->setVisible(m_hasPendingSecret && !m_pendingMessage.empty());
-  }
-  if (m_hasPendingSecret && m_passwordTitle != nullptr) {
-    if (m_pendingSsid.empty()) {
-      m_passwordTitle->setText(i18n::tr("control-center.network.password-prompt"));
-    } else if (m_pendingEnterprise || m_pendingVpn) {
-      m_passwordTitle->setText(i18n::tr("control-center.network.enterprise-prompt-for", "ssid", m_pendingSsid));
-    } else {
-      m_passwordTitle->setText(i18n::tr("control-center.network.password-prompt-for", "ssid", m_pendingSsid));
-    }
-  }
-}
-
-void NetworkTab::rebuildVpnFields() {
-  if (m_vpnFields == nullptr) {
-    return;
-  }
-  m_vpnFieldsDirty = false;
-  m_vpnInputs.clear();
-  while (!m_vpnFields->children().empty()) {
-    m_vpnFields->removeChild(m_vpnFields->children().front().get());
-  }
-  for (const auto& field : m_pendingVpnFields) {
-    Input* input = nullptr;
-    m_vpnFields->addChild(
-        ui::input({
-            .out = &input,
-            .value = field.value,
-            .placeholder = field.label,
-            .font = TextFont{.size = scaled(Style::fontSizeBody)},
-            .controlHeight = scaled(Style::controlHeightSm),
-            .passwordMode = field.secret && !field.echo,
-            .surfaceOpacity = panelCardOpacity(),
-            .surfaceRole = ColorRole::SurfaceContainerHigh,
-            .onSubmit = [this](const std::string& /*value*/) { submitPasswordPrompt({}); },
-        })
-    );
-    m_vpnInputs.push_back(input);
-  }
-}
-
-void NetworkTab::focusPendingPasswordPrompt() {
-  if (!std::exchange(m_focusPasswordPrompt, false) || !m_hasPendingSecret) {
-    return;
-  }
-  // The enterprise form starts with the identity; a VPN with its first field; a
-  // plain prompt only has the password.
-  Input* target = m_pendingEnterprise ? m_identityInput : m_passwordInput;
-  if (m_pendingVpn) {
-    target = m_vpnInputs.empty() ? nullptr : m_vpnInputs.front();
-  }
-  if (target != nullptr) {
-    if (m_passwordPrompt->parent() == m_listScroll->content()) {
-      m_listScroll->requestScrollIntoView(m_passwordPrompt);
-    }
-    PanelManager::instance().focusArea(target->inputArea());
-  }
-}
-
-void NetworkTab::setCredentialError(const std::string& message) {
-  if (m_credentialError == nullptr) {
-    return;
-  }
-  m_credentialError->setText(message);
-  m_credentialError->setVisible(!message.empty());
-  if (!message.empty()) {
-    m_listScroll->requestScrollIntoView(m_credentialError);
-  }
-  PanelManager::instance().requestLayout();
-}
-
-network_enterprise::EnterpriseCredentials NetworkTab::collectEnterpriseCredentials(const std::string& password) const {
-  const auto selectedIndexOf = [](const Select* select) -> std::size_t {
-    return select != nullptr ? select->selectedIndex() : kDefaultOptionIndex;
-  };
-  const auto valueOf = [](const Input* input) -> std::string {
-    return input != nullptr ? input->value() : std::string{};
-  };
-
-  network_enterprise::EnterpriseCredentials credentials;
-  credentials.eap = optionAt(kEapOptions, selectedIndexOf(m_eapSelect)).method;
-  credentials.phase2 = optionAt(kPhase2Options, selectedIndexOf(m_phase2Select)).auth;
-  credentials.identity = valueOf(m_identityInput);
-  credentials.anonymousIdentity = valueOf(m_anonymousIdentityInput);
-  credentials.password = password;
-  credentials.caCertPath = valueOf(m_caCertInput);
-  credentials.domainSuffixMatch = valueOf(m_domainMatchInput);
-  return credentials;
-}
-
-std::string NetworkTab::enterpriseBlockReason(const AccessPointInfo& ap) const {
-  if (m_network == nullptr || !m_network->supportsEnterprise()) {
-    return i18n::tr("control-center.network.error-enterprise-unsupported");
-  }
-  if (!network_enterprise::passwordAuthUsable(ap.keyManagement)) {
-    return i18n::tr("control-center.network.error-certificate-required");
-  }
-  return {};
-}
-
-void NetworkTab::showPasswordPrompt(const NetworkSecretAgent::SecretRequest& request) {
-  // A form the user is filling outranks NM's own secret request: letting it
-  // through would replace the prompt mid-typing and discard what has been entered.
-  // Decline instead, so NM stops waiting rather than blocking on a prompt that
-  // will never be answered.
-  if (m_hasPendingSecret && m_pendingAccessPoint.has_value()) {
-    if (m_secrets != nullptr) {
-      m_secrets->cancelSecret();
-    }
-    return;
-  }
-
-  clearPasswordPrompt();
-  m_hasPendingSecret = true;
-  m_pendingSsid = request.isVpn() ? request.connectionName : request.ssid;
-  // NM is asking for one secret against a profile it already holds, so only the
-  // password is missing; the rest of the 802.1X form would have nothing to fill.
-  m_pendingEnterprise = false;
-  m_pendingVpn = request.isVpn();
-  m_pendingMessage = request.message;
-  m_pendingVpnFields = request.fields;
-  m_vpnFieldsDirty = true;
-  m_focusPasswordPrompt = m_active;
-  PanelManager::instance().requestLayout();
-}
-
-void NetworkTab::showPasswordPrompt(const AccessPointInfo& ap) {
-  clearPasswordPrompt();
-  m_hasPendingSecret = true;
-  m_pendingSsid = ap.ssid;
-  m_pendingAccessPoint = ap;
-  m_pendingEnterprise = ap.isEnterprise();
-  m_focusPasswordPrompt = m_active;
-  if (m_pendingEnterprise) {
-    // Say up front when this network cannot be joined with a password, rather
-    // than after the user has filled in the whole form.
-    setCredentialError(enterpriseBlockReason(ap));
-  }
-  PanelManager::instance().requestLayout();
-}
-
-void NetworkTab::submitPasswordPrompt(const std::string& value) {
-  if (m_pendingAccessPoint.has_value() && m_pendingEnterprise) {
-    if (m_network == nullptr) {
-      return;
-    }
-    // Every rejection below leaves the form open with a reason showing, so the
-    // user can fix the field rather than watch the prompt close and nothing happen.
-    if (const auto blocked = enterpriseBlockReason(*m_pendingAccessPoint); !blocked.empty()) {
-      setCredentialError(blocked);
-      PanelManager::instance().refresh();
-      return;
-    }
-    const auto credentials = collectEnterpriseCredentials(value);
-    const auto problem = network_enterprise::validate(credentials);
-    if (problem != network_enterprise::Validation::Ok) {
-      setCredentialError(validationMessage(problem));
-      PanelManager::instance().refresh();
-      return;
-    }
-    m_network->activateEnterpriseAccessPoint(*m_pendingAccessPoint, credentials);
-  } else if (m_pendingAccessPoint.has_value()) {
-    if (value.empty()) {
-      return;
-    }
-    if (m_network != nullptr) {
-      m_network->activateAccessPoint(*m_pendingAccessPoint, value);
-    }
-  } else if (m_pendingVpn) {
-    if (m_secrets != nullptr) {
-      std::map<std::string, std::string> values;
-      for (std::size_t i = 0; i < m_pendingVpnFields.size() && i < m_vpnInputs.size(); ++i) {
-        values.emplace(m_pendingVpnFields[i].key, m_vpnInputs[i]->value());
-      }
-      m_secrets->submitSecrets(values);
-    }
-  } else if (m_secrets != nullptr) {
-    m_secrets->submitSecret(value);
-  }
-  clearPasswordPrompt();
-  PanelManager::instance().refresh();
-}
-
-void NetworkTab::cancelPasswordPrompt() {
-  if (!m_pendingAccessPoint.has_value() && m_secrets != nullptr) {
-    m_secrets->cancelSecret();
-  }
-  clearPasswordPrompt();
-  PanelManager::instance().refresh();
-}
-
-void NetworkTab::clearPasswordPrompt() {
-  m_hasPendingSecret = false;
-  m_pendingEnterprise = false;
-  m_pendingSsid.clear();
-  m_pendingAccessPoint.reset();
-  m_pendingVpn = false;
-  m_pendingMessage.clear();
-  m_pendingVpnFields.clear();
-  for (Input* input : m_vpnInputs) {
-    input->setValue("");
-  }
-  m_vpnFieldsDirty = !m_vpnInputs.empty();
-  if (m_passwordInput != nullptr) {
-    m_passwordInput->setValue("");
-    m_passwordInput->setPasswordRevealed(false);
-  }
-  if (m_passwordRevealButton != nullptr) {
-    m_passwordRevealButton->setGlyph("eye");
-  }
-  for (Input* input : {m_identityInput, m_anonymousIdentityInput, m_caCertInput, m_domainMatchInput}) {
-    if (input != nullptr) {
-      input->setValue("");
-    }
-  }
-  if (m_eapSelect != nullptr) {
-    m_eapSelect->setSelectedIndexSilently(kDefaultOptionIndex);
-  }
-  if (m_phase2Select != nullptr) {
-    m_phase2Select->setSelectedIndexSilently(kPeapPhase2Index);
-    m_phase2Select->setEnabled(false); // PEAP is the default, and it pins MSCHAPv2.
-  }
-  setCredentialError({});
 }
 
 bool NetworkTab::networkAvailable() const noexcept { return m_network != nullptr && m_network->available(); }
@@ -1101,8 +593,8 @@ NetworkTab::structureKey(const std::vector<AccessPointInfo>& aps, const std::vec
     key += m_network->state().connected ? "\nconnected" : "\noffline";
     key += "\nactive:" + currentWifiSsid(m_network->state());
   }
-  if (m_hasPendingSecret && !m_pendingVpn) {
-    key += "\nprompt:" + m_pendingSsid;
+  if (const auto ssid = m_prompt.networkSsid()) {
+    key += "\nprompt:" + *ssid;
   }
   key += "\nhotspot:";
   key += (m_network != nullptr && m_network->state().hotspotActive) ? '1' : '0';
@@ -1162,11 +654,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
 
   // Keep the same inputs and focus when a scan reorders the rows. Park the form
   // outside the rebuilt list until we find its network again.
-  auto* content = m_listScroll->content();
-  if (m_passwordPrompt->parent() != content) {
-    content->insertChildAt(0, m_passwordPrompt->parent()->removeChild(m_passwordPrompt));
-  }
-  m_passwordTitle->setVisible(true);
+  m_prompt.park();
   while (!m_list->children().empty()) {
     m_list->removeChild(m_list->children().back().get());
   }
@@ -1265,11 +753,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
       }
       auto group = makeConnectionGroup(makeCardHeaderRow(title, scale), scale);
       for (const auto& ap : bucket) {
-        const bool prompting = m_hasPendingSecret
-            && !m_pendingVpn
-            && !m_pendingSsid.empty()
-            && ap.ssid == m_pendingSsid
-            && m_passwordPrompt->parent() == content;
+        const bool prompting = m_prompt.belongsToRow(ap.ssid);
         auto row = std::make_unique<AccessPointRow>(
             scale, ap, *m_network, prompting,
             [this](const AccessPointInfo& clicked) {
@@ -1277,7 +761,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
                 return;
               }
               if (clicked.requiresCredentials() && !m_network->hasSavedConnection(clicked.ssid)) {
-                showPasswordPrompt(clicked);
+                m_prompt.show(clicked);
                 PanelManager::instance().refresh();
                 return;
               }
@@ -1295,11 +779,10 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
         row->setExpandedImmediate(expandedSsids.contains(ap.ssid));
         m_apRows.emplace(row->ssid(), row.get());
         if (prompting) {
-          m_passwordTitle->setVisible(false);
           auto form = makeExpandableRowBody(scale);
-          form->addChild(content->removeChild(m_passwordPrompt));
+          form->addChild(m_prompt.takeForRow());
           auto selected = ui::column({.align = FlexAlign::Stretch}, std::move(row), std::move(form));
-          if (m_focusPasswordPrompt) {
+          if (m_prompt.focusRequested()) {
             m_listScroll->requestScrollIntoView(selected.get());
           }
           group->addChild(std::move(selected));
@@ -1486,18 +969,4 @@ void NetworkTab::requestCellularEnabled(bool enabled) {
   });
 }
 
-void NetworkTab::onPanelCardOpacityChanged(float opacity) {
-  for (auto* input : {m_passwordInput, m_identityInput, m_anonymousIdentityInput, m_domainMatchInput, m_caCertInput}) {
-    if (input) {
-      input->setSurfaceOpacity(opacity);
-    }
-  }
-  for (auto* select : {m_eapSelect, m_phase2Select}) {
-    if (select) {
-      select->setSurfaceOpacity(opacity);
-    }
-  }
-  for (Input* input : m_vpnInputs) {
-    input->setSurfaceOpacity(opacity);
-  }
-}
+void NetworkTab::onPanelCardOpacityChanged(float opacity) { m_prompt.setSurfaceOpacity(opacity); }

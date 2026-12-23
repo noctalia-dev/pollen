@@ -1,15 +1,13 @@
 #pragma once
 
 #include "core/timer_manager.h"
-#include "dbus/network/enterprise_credentials.h"
-#include "dbus/network/network_secret_agent.h"
 #include "dbus/network/network_types.h"
 #include "shell/control_center/tab.h"
+#include "shell/control_center/tabs/network/credential_prompt.h"
 
 #include <chrono>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -20,11 +18,10 @@ class CellularRow;
 class ExternalIpService;
 class Flex;
 class Glyph;
-class Input;
 class Label;
 class ModemManagerService;
+class NetworkSecretAgent;
 class ScrollView;
-class Select;
 class Toggle;
 class INetworkService;
 
@@ -33,7 +30,6 @@ public:
   NetworkTab(
       INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp, ModemManagerService* modem
   );
-  ~NetworkTab() override;
 
   std::unique_ptr<Flex> create() override;
   const ScrollView* sizingScroll() const noexcept override { return m_listScroll; }
@@ -61,29 +57,12 @@ private:
   bool cellularToggleChecked() const;
   bool cellularToggleDisplayChecked() const;
   void requestCellularEnabled(bool enabled);
-  void syncPasswordPrompt();
-  // Recreates one input per field of the pending VPN request.
-  void rebuildVpnFields();
-  // Moves keyboard focus into the prompt once after it appears on the active tab.
-  void focusPendingPasswordPrompt();
-  void showPasswordPrompt(const NetworkSecretAgent::SecretRequest& request);
-  void showPasswordPrompt(const AccessPointInfo& ap);
-  void submitPasswordPrompt(const std::string& value);
-  void cancelPasswordPrompt();
-  void clearPasswordPrompt();
-  // Reads the enterprise form back out. Password comes from the shared field.
-  network_enterprise::EnterpriseCredentials collectEnterpriseCredentials(const std::string& password) const;
-  // Shows a message inside the credential prompt; empty hides the row. The prompt
-  // stays open so the user can correct what is wrong.
-  void setCredentialError(const std::string& message);
-  // Reason this access point cannot be joined with a password, empty when it can.
-  std::string enterpriseBlockReason(const AccessPointInfo& ap) const;
   std::string structureKey(const std::vector<AccessPointInfo>& aps, const std::vector<VpnConnectionInfo>& vpns) const;
 
   INetworkService* m_network = nullptr;
-  NetworkSecretAgent* m_secrets = nullptr;
   ExternalIpService* m_externalIpService = nullptr;
   ModemManagerService* m_modem = nullptr;
+  NetworkCredentialPrompt m_prompt;
 
   Flex* m_rootLayout = nullptr;
   Flex* m_portalRow = nullptr;
@@ -96,25 +75,6 @@ private:
   std::string m_currentSsid;
   Label* m_currentTitle = nullptr;
   Label* m_currentDetail = nullptr;
-  Flex* m_passwordPrompt = nullptr;
-  Label* m_passwordTitle = nullptr;
-  Input* m_passwordInput = nullptr;
-  Button* m_passwordRevealButton = nullptr;
-  // 802.1X form. Hidden for pre-shared-key networks, which keep the single
-  // password field below it.
-  Flex* m_enterpriseFields = nullptr;
-  Select* m_eapSelect = nullptr;
-  Select* m_phase2Select = nullptr;
-  Input* m_identityInput = nullptr;
-  Input* m_anonymousIdentityInput = nullptr;
-  Input* m_caCertInput = nullptr;
-  Input* m_domainMatchInput = nullptr;
-  Label* m_credentialError = nullptr;
-  // VPN prompts: the plugin's explanation, and one input per field it asked for,
-  // in place of the single password field.
-  Label* m_passwordMessage = nullptr;
-  Flex* m_vpnFields = nullptr;
-  std::vector<Input*> m_vpnInputs;
   ScrollView* m_listScroll = nullptr;
   Flex* m_list = nullptr;
 
@@ -130,15 +90,6 @@ private:
   std::string m_lastStructureKey;
   float m_lastListWidth = -1.0F;
 
-  bool m_hasPendingSecret = false;
-  bool m_pendingEnterprise = false;
-  bool m_focusPasswordPrompt = false;
-  std::string m_pendingSsid;
-  std::optional<AccessPointInfo> m_pendingAccessPoint;
-  bool m_pendingVpn = false;
-  std::string m_pendingMessage;
-  std::vector<NetworkSecretAgent::SecretField> m_pendingVpnFields;
-  bool m_vpnFieldsDirty = false;
   bool m_active = false;
 
   // Connect/disconnect stays disabled from click until the state flips (or a
