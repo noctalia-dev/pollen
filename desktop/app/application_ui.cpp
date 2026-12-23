@@ -545,7 +545,7 @@ void Application::initBarAndLayout() {
           .screenshots = &m_screenshotService,
           .scriptApi = &m_scriptApi,
       },
-      [this](const BarInstance& instance) {
+      m_ipcService, [this](const BarInstance& instance) {
         if (m_trayMenu.isOpen()) {
           return true;
         }

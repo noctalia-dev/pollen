@@ -1,6 +1,5 @@
 #pragma once
 
-#include "ipc/ipc_invocation_context.h"
 #include "shell/bar/bar_context.h"
 #include "shell/bar/bar_instance.h"
 #include "shell/bar/bar_services.h"
@@ -12,17 +11,13 @@
 #include "wayland/surface.h"
 
 #include <chrono>
-#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
-
-class DockWidget;
 
 class ConfigService;
 class CompositorPlatform;
@@ -38,7 +33,8 @@ public:
   ~Bar();
 
   // `autoHideSuppressed` tells whether something outside the bar, such as its open panel, keeps it shown.
-  void initialize(const BarServices& services, std::function<bool(const BarInstance&)> autoHideSuppressed);
+  void
+  initialize(const BarServices& services, IpcService& ipc, std::function<bool(const BarInstance&)> autoHideSuppressed);
   void reload();
   void closeAllInstances();
   bool isVisible() const noexcept;
@@ -90,16 +86,14 @@ public:
   void beginAttachedPopup(wl_surface* surface);
   void endAttachedPopup(wl_surface* surface);
 
-  void registerIpc(IpcService& ipc);
+  const std::vector<std::unique_ptr<BarInstance>>& instances() const noexcept { return m_instances; }
+  // Shows or hides one bar until told otherwise. A hidden bar has no edge trigger and reserves no space.
+  void setInstanceVisible(BarInstance& instance, bool visible);
 
 private:
-  void setInstanceVisible(BarInstance& instance, bool visible);
   void syncInstances();
   void createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig);
-  DockWidget* findDockWidget(const IpcInvocationContext& context) const;
   void reevaluateSmartAutoHide();
-  [[nodiscard]] std::expected<std::vector<BarInstance*>, std::string>
-  collectBarIpcInstances(std::span<const std::string_view> selectors);
   BarInstance* instanceForSurface(wl_surface* surface) const noexcept;
   BarInstance* instanceForBar(wl_output* output, std::string_view barName) const noexcept;
 

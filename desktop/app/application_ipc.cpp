@@ -28,6 +28,7 @@
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_runtime_context.h"
+#include "shell/bar/bar_ipc.h"
 #include "shell/clipboard/clipboard_panel.h"
 #include "shell/control_center/control_center_panel.h"
 #include "shell/launcher/launcher_panel.h"
@@ -481,7 +482,7 @@ void Application::initIpc() {
         return {};
       }
   );
-  m_bar.registerIpc(m_ipcService);
+  registerBarIpc(m_ipcService, m_bar, m_configService, m_compositorPlatform);
   m_desktopWidgetsController.registerIpc(m_ipcService);
   m_panelManager.registerIpc(m_ipcService);
 
