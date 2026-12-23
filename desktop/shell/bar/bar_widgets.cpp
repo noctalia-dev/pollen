@@ -221,7 +221,6 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
             .output = inst->output,
             .anchorX = anchorX,
             .anchorY = anchorY,
-            .hasExplicitAnchor = anchorSurfaceX.has_value() || anchorSurfaceY.has_value(),
             .hasAnchorPosition = true,
             .context = panelContext,
             .sourceBarName = inst->barConfig.name
