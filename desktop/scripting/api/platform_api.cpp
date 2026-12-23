@@ -10,6 +10,7 @@ namespace scripting {
     systemStats.bindTo(L);
     idle.bindTo(L);
     nightLight.bindTo(L);
+    sound.bindTo(L);
   }
 
 } // namespace scripting

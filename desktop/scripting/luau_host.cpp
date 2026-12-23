@@ -61,7 +61,6 @@ namespace {
   // Field on a module environment's metatable holding the module's own directory.
   // Not reachable through the environment table itself, and the metatable is frozen.
   constexpr const char* kModuleDirKey = "__platform_moduledir";
-  constexpr std::size_t kMaxPendingSoundLoadsPerHost = 8;
   constexpr std::size_t kMaxPendingUmbrielActionsPerHost = 16;
   // platform.notify options; the same limits as panel.openContextMenu items.
   constexpr std::size_t kNotifyMaxActionIdBytes = 128;
@@ -578,42 +577,6 @@ namespace {
     return 0;
   }
 
-  int luau_sound_load(lua_State* L) {
-    const std::string_view name = checkString(L, 1);
-    if (name.empty()) {
-      luaL_argerror(L, 1, "expected a non-empty sound name");
-      return 0;
-    }
-
-    const std::string_view path = checkString(L, 2);
-    if (path.empty()) {
-      luaL_argerror(L, 2, "expected a non-empty path");
-      return 0;
-    }
-    luaL_checktype(L, 3, LUA_TFUNCTION);
-
-    auto& host = boundOwner<LuauHost>(L);
-
-    const std::string resolvedPath = host.context().resolvePath(path).string();
-    const int callbackRef = lua_ref(L, 3);
-    const bool accepted = host.scriptLoadSound(std::string(name), resolvedPath, callbackRef);
-    if (!accepted) {
-      lua_unref(L, callbackRef);
-    }
-    lua_pushboolean(L, accepted ? 1 : 0);
-    return 1;
-  }
-
-  int luau_sound_play(lua_State* L) {
-    const std::string_view name = checkString(L, 1);
-    if (name.empty()) {
-      luaL_argerror(L, 1, "expected a non-empty sound name");
-      return 0;
-    }
-    boundOwner<LuauHost>(L).scriptPlaySound(std::string(name));
-    return 0;
-  }
-
   // platform.osd.show(icon: string, value: string?, opts: { progress: number?, inactive: boolean? }?)
   int luau_osd_show(lua_State* L) {
     const std::string_view icon = checkString(L, 1);
@@ -1054,11 +1017,6 @@ namespace {
     }
   }
 
-  constexpr luaL_Reg kPlatformSoundLib[] = {
-      {"load", luau_sound_load},
-      {"play", luau_sound_play},
-  };
-
   constexpr luaL_Reg kPlatformOsdLib[] = {
       {"show", luau_osd_show},
   };
@@ -1151,7 +1109,6 @@ namespace {
     host.platform().bindTo(L);
     bind(L, kPlatformBaseLib, host);
     bindTable(L, "json", kPlatformJsonLib, host);
-    bindTable(L, "sound", kPlatformSoundLib, host);
     bindTable(L, "osd", kPlatformOsdLib, host);
     bindTable(L, "string", kPlatformStringLib, host);
     bindTable(L, "media", kPlatformMediaLib, host);
@@ -1230,16 +1187,10 @@ LuauHost::LuauHost(
 }
 
 LuauHost::~LuauHost() {
-  auto unloadPluginSounds = m_context.shell.unloadPluginSoundsHook();
   auto clearWallpaperMasks = m_context.shell.clearWallpaperMasksHook();
   auto releaseCompositorSubscriptions = m_context.shell.releaseCompositorSubscriptionsHook();
   // Frees every registry ref with it.
   lua_close(m_mainState);
-  if (unloadPluginSounds) {
-    DeferredCall::callLater([unloadPluginSounds = std::move(unloadPluginSounds), hostId = m_context.hostId] mutable {
-      unloadPluginSounds(hostId);
-    });
-  }
   if (clearWallpaperMasks) {
     DeferredCall::callLater([clearWallpaperMasks = std::move(clearWallpaperMasks), hostId = m_context.hostId] mutable {
       clearWallpaperMasks(hostId);
@@ -1255,33 +1206,6 @@ bool LuauHost::hasColorPickerCallback(int callbackRef) const { return m_colorPic
 
 bool LuauHost::hasUmbrielActionCallback(int callbackRef) const {
   return m_umbrielActionCallbackRefs.contains(callbackRef);
-}
-
-bool LuauHost::hasSoundLoadCallback(int callbackRef) const { return m_soundLoadCallbacks.contains(callbackRef); }
-
-bool LuauHost::callSoundLoadCallback(
-    int callbackRef, bool ok, const std::string& error, std::chrono::milliseconds budget
-) {
-  const auto it = m_soundLoadCallbacks.find(callbackRef);
-  if (it == m_soundLoadCallbacks.end()) {
-    return false;
-  }
-  m_soundLoadCallbacks.erase(it);
-
-  lua_getref(m_context.thread, callbackRef);
-  lua_unref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-
-  lua_pushboolean(m_context.thread, ok ? 1 : 0);
-  if (ok) {
-    lua_pushnil(m_context.thread);
-  } else {
-    pushString(m_context.thread, error);
-  }
-  return m_context.calls.call(m_context.thread, "sound load callback", 2, budget);
 }
 
 bool LuauHost::startColorPicker(const Color& initialColor, int callbackRef) {
@@ -1456,34 +1380,6 @@ void LuauHost::scriptRevealPath(std::string path) {
       {.kind = ScriptSideEffectKind::RevealPath,
        .title = std::move(path),
        .extra = m_context.binding.snapshot.activationToken}
-  );
-}
-
-bool LuauHost::scriptLoadSound(std::string name, std::string path, int callbackRef) {
-  if (m_soundLoadCallbacks.size() >= kMaxPendingSoundLoadsPerHost) {
-    return false;
-  }
-  for (const auto& [pendingRef, pendingName] : m_soundLoadCallbacks) {
-    (void)pendingRef;
-    if (pendingName == name) {
-      return false;
-    }
-  }
-
-  m_soundLoadCallbacks.emplace(callbackRef, name);
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::LoadSound,
-       .title = std::move(name),
-       .body = std::move(path),
-       .hostId = m_context.hostId,
-       .callbackRef = callbackRef}
-  );
-  return true;
-}
-
-void LuauHost::scriptPlaySound(std::string name) {
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::PlaySound, .title = std::move(name), .hostId = m_context.hostId}
   );
 }
 

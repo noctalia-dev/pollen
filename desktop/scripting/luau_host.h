@@ -109,14 +109,10 @@ public:
   callUmbrielActionCallback(int callbackRef, const std::optional<std::string>& error, std::chrono::milliseconds budget);
   bool hasColorPickerCallback(int callbackRef) const;
   bool hasUmbrielActionCallback(int callbackRef) const;
-  bool hasSoundLoadCallback(int callbackRef) const;
-  bool callSoundLoadCallback(int callbackRef, bool ok, const std::string& error, std::chrono::milliseconds budget);
   void scriptLog(std::string message);
   // Request the runtime tick rate (how often update() fires). A runtime concern, so
   // it lives on platform.* and works for every entry type, including headless services.
   void scriptSetUpdateInterval(int ms);
-  [[nodiscard]] bool scriptLoadSound(std::string name, std::string path, int callbackRef);
-  void scriptPlaySound(std::string name);
   void scriptNotifyInfo(std::string title, std::string body, scripting::ScriptNotifyActions actions);
   void scriptNotifyError(std::string title, std::string body, scripting::ScriptNotifyActions actions);
   // `path` is already resolved. Inside a notification action callback the click's activation token is forwarded.
@@ -185,7 +181,6 @@ private:
   std::unordered_set<std::string> m_modulePaths;
   std::unordered_set<int> m_colorPickerCallbackRefs;
   std::unordered_set<int> m_umbrielActionCallbackRefs;
-  std::unordered_map<int, std::string> m_soundLoadCallbacks;
   std::unordered_set<int> m_compositorSubscriptionCallbackRefs;
   ColorPickerResultHandler m_colorPickerResultHandler;
   UmbrielActionResultHandler m_umbrielActionResultHandler;

@@ -820,12 +820,13 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::SoundLoadResult) {
-        if (event.hostId != host->context().hostId || !host->hasSoundLoadCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().sound.hasLoadCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok =
-            host->callSoundLoadCallback(event.callbackRef, event.soundLoadOk, event.soundLoadError, event.budget);
+        const bool ok = host->platform().sound.callLoadCallback(
+            event.callbackRef, event.soundLoadOk, event.soundLoadError, event.budget
+        );
         return collectResult(event, "sound load callback", ok);
       }
 
