@@ -72,6 +72,8 @@ class ToastCardBuilder {
 public:
   ToastCardBuilder(ConfigService& config, ToastIcons& icons, ToastCardCallbacks callbacks);
 
+  const ToastCardCallbacks& callbacks() const noexcept { return m_callbacks; }
+
   // `source` is the surface that hosts the card; `redraw` runs when an icon finishes loading. The card
   // root reports clicks but not hover.
   std::unique_ptr<InputArea> build(

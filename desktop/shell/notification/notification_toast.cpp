@@ -92,7 +92,27 @@ NotificationToast::NotificationToast(
                                  uint32_t id, const std::string& text, wl_surface* source
                              ) { submitInlineReply(id, text, source); },
           }
-      ) {
+      ),
+      m_surfaceCallbacks{
+          .cardsLost = [this](ToastSurface& surface) { rebuildCards(surface); },
+          .pointerLeft = [this](ToastSurface& surface) { resetSurfaceHover(surface); },
+          .cardRevealed =
+              [this](uint32_t id) {
+                if (auto* popup = findEntry(id); popup != nullptr) {
+                  popup->entryRevealed = true;
+                }
+              },
+          .countdownTick =
+              [this](uint32_t id, float remaining) {
+                if (auto* popup = findEntry(id); popup != nullptr) {
+                  popup->remainingProgress = remaining;
+                }
+              },
+          // Every surface that hosts a card runs its own countdown; closing twice is harmless. Picking one
+          // to drive the close is unsafe because surfaces that can't fit the card have none.
+          .countdownFinished =
+              [this](uint32_t id) { DeferredCall::callLater([this, id] { requestClose(id, CloseReason::Expired); }); },
+      } {
   m_appIconColorizeConn = shellAppIconColorizationChanged().connect([this] { requestLayout(); });
 }
 
@@ -110,7 +130,7 @@ void NotificationToast::initialize() {
 }
 
 void NotificationToast::onConfigReload() {
-  if (m_entries.empty() && m_instances.empty()) {
+  if (m_entries.empty() && m_surfaces.empty()) {
     return;
   }
   ensureSurfaces();
@@ -158,7 +178,7 @@ void NotificationToast::onConfigReload() {
 }
 
 void NotificationToast::onOutputChange() {
-  if (m_entries.empty() && m_instances.empty()) {
+  if (m_entries.empty() && m_surfaces.empty()) {
     return;
   }
   ensureSurfaces();
@@ -196,20 +216,14 @@ void NotificationToast::hideDndSuppressed() {
 }
 
 void NotificationToast::requestLayout() {
-
-  for (auto& inst : m_instances) {
-    if (inst->surface != nullptr) {
-      inst->rebuildRequested = true;
-      inst->surface->requestLayout();
-    }
+  for (const auto& surface : m_surfaces) {
+    surface->requestRebuild();
   }
 }
 
 void NotificationToast::requestRedraw() {
-  for (auto& inst : m_instances) {
-    if (inst->surface != nullptr) {
-      inst->surface->requestRedraw();
-    }
+  for (const auto& surface : m_surfaces) {
+    surface->layer().requestRedraw();
   }
 }
 
@@ -254,7 +268,6 @@ void NotificationToast::updatePopup(const Notification& n) {
   entry.dndPolicy = n.dndPolicy;
   entry.remainingProgress = 1.0F;
   refreshEntryGeometry(entry);
-  const bool showProgress = m_cards.showsProgress(entry.content);
   const bool heightChanged = std::abs(previousHeight - entry.slot.height) > 0.5F;
   const bool layoutChanged = previous.appName != n.appName
       || previous.summary != n.summary
@@ -265,57 +278,40 @@ void NotificationToast::updatePopup(const Notification& n) {
       || previous.preview != n.preview
       || previous.actionIcons != n.actionIcons
       || heightChanged
-      || m_cards.showsProgress(previous) != showProgress;
+      || m_cards.showsProgress(previous) != m_cards.showsProgress(entry.content);
   const bool hovered = entry.hovered;
 
   if (previouslyPlaced && !isNewestOnEdge() && !canKeepPlacement(entry)) {
     queueEntry(entry);
   }
 
-  for (auto& inst : m_instances) {
-    if (i >= inst->cards.size() || inst->cards[i].card.root == nullptr) {
+  const int durationMs = entry.content.displayDurationMs;
+  for (const auto& surface : m_surfaces) {
+    const ToastCard* card = surface->findCard(n.id);
+    if (card == nullptr) {
       continue;
     }
-    auto& cs = inst->cards[i];
     if (layoutChanged) {
       // If the entry reveal animation was still running when this update/replace
       // arrived (e.g. Thunar replacing its USB notification mid-reveal), the rebuilt
       // card would otherwise be frozen at the partial reveal forever, leaving it
       // permanently clipped by the viewport's clipChildren scissor.
-      const float reveal = cs.card.revealed(style());
-      resetPopupHover(n.id, entry.content.displayDurationMs, false);
-      inst->sceneRoot->removeChild(cs.card.root);
-      cs = {};
-      buildCard(*inst, cs, entry);
-      revealCard(*inst, cs, n.id, reveal, hasPlacement(entry) ? cardSurfaceY(*inst, i) : 0.0F);
+      const float reveal = card->revealed(style());
+      resetPopupHover(n.id, durationMs, false);
+      surface->rebuildCard(entry.content);
+      surface->revealCard(n.id, reveal, hasPlacement(entry) ? cardSurfaceY(*surface, i) : 0.0F);
     }
-
-    if (cs.card.progressBar != nullptr) {
-      cs.card.progressBar->setVisible(showProgress);
-      cs.card.progressBar->setParticipatesInLayout(showProgress);
-      if (showProgress) {
-        cs.card.progressBar->setProgress(1.0F);
-      }
+    if (durationMs < 0 || hovered) {
+      surface->stopCountdown(n.id);
+      surface->setProgress(n.id, 1.0F);
+    } else {
+      surface->startCountdown(n.id, 1.0F, durationMs);
     }
-    inst->animations.cancel(std::exchange(cs.countdownAnimId, 0));
-    if (entry.content.displayDurationMs >= 0 && !hovered) {
-      startCountdown(*inst, cs, n.id, 1.0F, entry.content.displayDurationMs);
-    }
-
-    // Flash
-    cs.card.foreground->setOpacity(0.7F);
-    inst->animations.animate(
-        0.7F, 1.0F, Style::animFast, Easing::EaseOutCubic,
-        [foreground = cs.card.foreground](float v) { foreground->setOpacity(v); }, {}, cs.card.foreground
-    );
-
+    surface->flashCard(n.id);
     if (layoutChanged) {
-      updateInputRegion(*inst);
-      if (inst->pointerInside) {
-        inst->inputDispatcher.pointerMotion(inst->lastPointerX, inst->lastPointerY, 0);
-      }
+      surface->finishCards();
     }
-    inst->surface->requestRedraw();
+    surface->layer().requestRedraw();
   }
   if (hovered) {
     m_notifications.pauseExpiry(n.id);
@@ -390,16 +386,8 @@ void NotificationToast::addPopup(const Notification& n) {
     m_notifications.pauseExpiry(n.id);
   }
   m_entries.push_back(std::move(entry));
-  std::size_t index = m_entries.size() - 1;
-
-  for (auto& inst : m_instances) {
-    if (inst->sceneRoot == nullptr) {
-      continue;
-    }
-    inst->cards.resize(m_entries.size());
-  }
   reflowNewestOnEdge();
-  syncEntryVisibility(index);
+  syncEntryVisibility(m_entries.size() - 1);
   revealQueuedEntries();
   enforceMaxVisible();
   reflowNewestOnEdge();
@@ -438,24 +426,25 @@ void NotificationToast::dismissPopup(std::size_t index) {
       [this, notificationId = entry.content.notificationId] {
         if (findEntry(notificationId) != nullptr) {
           finishRemoval(notificationId);
-          for (auto& inst : m_instances) {
-            if (inst->surface != nullptr) {
-              inst->surface->renderNow();
-            }
+          for (const auto& surface : m_surfaces) {
+            surface->layer().renderNow();
           }
         }
       }
   );
 
+  const uint32_t notificationId = entry.content.notificationId;
   bool hadVisibleCard = false;
-  for (auto& inst : m_instances) {
-    if (index < inst->cards.size() && inst->cards[index].card.root != nullptr) {
+  for (const auto& surface : m_surfaces) {
+    if (surface->findCard(notificationId) != nullptr) {
       hadVisibleCard = true;
+      surface->dismissCard(notificationId, [this, notificationId] {
+        DeferredCall::callLater([this, notificationId] { finishRemoval(notificationId); });
+      });
     }
-    dismissCardFromInstance(*inst, index);
   }
   if (!hadVisibleCard) {
-    finishRemoval(entry.content.notificationId);
+    finishRemoval(notificationId);
   }
 }
 
@@ -466,17 +455,10 @@ void NotificationToast::finishRemoval(uint32_t notificationId) {
   if (it == m_entries.end()) {
     return;
   }
-  const auto index = static_cast<std::size_t>(std::distance(m_entries.begin(), it));
-
-  // Remove card nodes from all instances
-  for (auto& inst : m_instances) {
-    if (index < inst->cards.size()) {
-      removeCardFromInstance(*inst, index);
-      inst->cards.erase(inst->cards.begin() + static_cast<std::ptrdiff_t>(index));
-    }
+  for (const auto& surface : m_surfaces) {
+    removeCard(*surface, *it);
   }
-
-  m_entries.erase(m_entries.begin() + static_cast<std::ptrdiff_t>(index));
+  m_entries.erase(it);
 
   if (m_entries.empty()) {
     destroySurfaces();
@@ -499,239 +481,81 @@ void NotificationToast::finishRemoval(uint32_t notificationId) {
 
 // --- Per-instance card management ---
 
-void NotificationToast::buildCard(Instance& inst, Instance::CardState& cs, const PopupEntry& entry) {
-  m_renderContext.makeCurrent(inst.surface->renderTarget());
-  inst.sceneRoot->addChild(m_cards.build(
-      cs.card, inst.surface->renderTarget().renderer(), entry.content, inst.surface->wlSurface(),
-      [surface = inst.surface.get()] { surface->requestRedraw(); }
-  ));
-}
-
-void NotificationToast::revealCard(
-    Instance& inst, Instance::CardState& cs, uint32_t notificationId, float from, float y
-) {
-  const ToastStyle current = style();
-  inst.animations.cancel(std::exchange(cs.entryAnimId, 0));
-  cs.card.applyReveal(current, from, y);
-  if (from >= 1.0F) {
-    if (auto* popup = findEntry(notificationId); popup != nullptr) {
-      popup->entryRevealed = true;
-    }
-    return;
-  }
-  // Card removal can shift the cards vector during an animation. Re-look up the
-  // state by notification id in completion callbacks instead of capturing it.
-  cs.entryAnimId = inst.animations.animate(
-      from, 1.0F, Style::animNormal, Easing::EaseOutCubic,
-      [card = cs.card, current, y](float v) { card.applyReveal(current, v, y); },
-      [this, &inst, notificationId] {
-        if (auto* state = findCardState(inst, notificationId); state != nullptr) {
-          state->entryAnimId = 0;
-        }
-        if (auto* popup = findEntry(notificationId); popup != nullptr) {
-          popup->entryRevealed = true;
-        }
-      },
-      cs.card.root
-  );
-}
-
-// Every instance that hosts a card runs its own countdown and requests the close when it finishes;
-// closing twice is harmless. Picking a single "driver" instance is unsafe because addCardToInstance
-// skips instances whose surface can't fit the card, so the nominal driver may never have a card at all.
-void NotificationToast::startCountdown(
-    Instance& inst, Instance::CardState& cs, uint32_t notificationId, float from, int durationMs
-) {
-  ProgressBar* const progressBar = cs.card.progressBar;
-  const void* owner =
-      progressBar != nullptr ? static_cast<const void*>(progressBar) : static_cast<const void*>(cs.card.foreground);
-  inst.animations.cancel(cs.countdownAnimId);
-  cs.countdownAnimId = inst.animations.animateTimer(
-      from, 0.0F, static_cast<float>(durationMs) * from, Easing::Linear,
-      [this, progressBar, notificationId](float v) {
-        if (progressBar != nullptr) {
-          progressBar->setProgress(v);
-        }
-        if (auto* popup = findEntry(notificationId); popup != nullptr) {
-          popup->remainingProgress = v;
-        }
-      },
-      [this, notificationId] {
-        DeferredCall::callLater([this, notificationId] { requestClose(notificationId, CloseReason::Expired); });
-      },
-      owner
-  );
-}
-
-void NotificationToast::addCardToInstance(Instance& inst, std::size_t entryIndex, bool fromSceneRebuild) {
+void NotificationToast::addCard(ToastSurface& surface, std::size_t entryIndex, bool fromSceneRebuild) {
   auto& entry = m_entries[entryIndex];
-  if (!entryTargetsOutput(entry, inst.output)
-      || !hasPlacement(entry)
-      || !fitsOnSurface(entry, static_cast<float>(inst.surface->height()))) {
-    return;
-  }
-
-  if (entryIndex >= inst.cards.size()) {
-    inst.cards.resize(entryIndex + 1);
-  }
-
-  auto& cs = inst.cards[entryIndex];
-  cs = {};
-  buildCard(inst, cs, entry);
-
+  const uint32_t id = entry.content.notificationId;
+  surface.addCard(entry.content);
   // Skip entry motion on scene rebuild once the toast has already revealed.
-  const uint32_t notificationId = entry.content.notificationId;
   const bool playEntryAnimation = !fromSceneRebuild || !entry.entryRevealed;
-  revealCard(inst, cs, notificationId, playEntryAnimation ? 0.0F : 1.0F, cardSurfaceY(inst, entryIndex));
+  surface.revealCard(id, playEntryAnimation ? 0.0F : 1.0F, cardSurfaceY(surface, entryIndex));
 
-  // A persistent toast keeps a full bar and never closes on its own.
+  // Persistent toasts keep a full bar.
   const int durationMs = entry.content.displayDurationMs;
-  const float progress = durationMs < 0 ? 1.0F : std::clamp(entry.remainingProgress, 0.0F, 1.0F);
-  if (cs.card.progressBar != nullptr) {
-    cs.card.progressBar->setProgress(progress);
+  if (durationMs < 0 || entry.replyInputFocused || entry.hovered) {
+    surface.setProgress(id, durationMs < 0 ? 1.0F : entry.remainingProgress);
+  } else {
+    surface.startCountdown(id, entry.remainingProgress, durationMs);
   }
-  if (durationMs >= 0 && !entry.replyInputFocused && !entry.hovered) {
-    startCountdown(inst, cs, notificationId, progress, durationMs);
-  }
-
-  InputArea* const root = cs.card.root;
-  const bool hasDefaultAction = entry.content.hasAction("default");
-  root->setOnEnter([this, notificationId, durationMs, root, hasDefaultAction](const InputArea::PointerData&) {
-    root->setCursorShape(
-        hasDefaultAction ? WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER : WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT
-    );
-    beginPopupHover(notificationId);
-  });
-  root->setOnLeave([this, notificationId, durationMs, root] {
-    root->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
-    endPopupHover(notificationId, durationMs);
-  });
-
-  updateInputRegion(inst);
-  if (inst.pointerInside) {
-    inst.inputDispatcher.pointerMotion(inst.lastPointerX, inst.lastPointerY, 0);
-  }
-  inst.surface->requestRedraw();
+  surface.finishCards();
 }
 
-void NotificationToast::cancelCardAnimations(Instance& inst, Instance::CardState& cs) {
-  for (auto* id : {&cs.countdownAnimId, &cs.entryAnimId, &cs.slideAnimId, &cs.exitAnimId}) {
-    inst.animations.cancel(std::exchange(*id, 0));
+void NotificationToast::removeCard(ToastSurface& surface, const PopupEntry& entry) {
+  const uint32_t id = entry.content.notificationId;
+  if (surface.findCard(id) != nullptr && (entry.hovered || entry.hoverOwners > 0)) {
+    resetPopupHover(id, entry.content.displayDurationMs, false);
   }
-}
-
-void NotificationToast::removeCardFromInstance(Instance& inst, std::size_t entryIndex) {
-  if (entryIndex >= inst.cards.size()) {
-    return;
-  }
-
-  auto& cs = inst.cards[entryIndex];
-  cancelCardAnimations(inst, cs);
-  if (cs.card.root == nullptr) {
-    return;
-  }
-
-  if (entryIndex < m_entries.size() && (m_entries[entryIndex].hovered || m_entries[entryIndex].hoverOwners > 0)) {
-    resetPopupHover(
-        m_entries[entryIndex].content.notificationId, m_entries[entryIndex].content.displayDurationMs, false
-    );
-  }
-
-  if (inputAreaBelongsToCard(cs, inst.inputDispatcher.focusedArea())) {
-    inst.inputDispatcher.setFocus(nullptr);
-  }
-
-  if (inst.sceneRoot != nullptr) {
-    inst.sceneRoot->removeChild(cs.card.root);
-  }
-  cs = {};
-
-  updateInputRegion(inst);
-  syncKeyboardInteractivity(inst);
-  if (inst.pointerInside) {
-    inst.inputDispatcher.pointerMotion(inst.lastPointerX, inst.lastPointerY, 0);
-  }
-
-  if (inst.surface != nullptr) {
-    inst.surface->requestRedraw();
-  }
+  surface.removeCard(id);
 }
 
 void NotificationToast::finishExitingEntryIfOrphaned(uint32_t notificationId) {
-  const auto it = std::ranges::find_if(m_entries, [notificationId](const PopupEntry& entry) {
-    return entry.content.notificationId == notificationId && entry.exiting;
-  });
-  if (it == m_entries.end()) {
-    return;
+  const auto* entry = findEntry(notificationId);
+  if (entry != nullptr && entry->exiting && std::ranges::none_of(m_surfaces, [notificationId](const auto& surface) {
+        return surface->findCard(notificationId) != nullptr;
+      })) {
+    finishRemoval(notificationId);
   }
+}
 
-  const auto index = static_cast<std::size_t>(std::distance(m_entries.begin(), it));
-  for (const auto& inst : m_instances) {
-    if (index < inst->cards.size() && inst->cards[index].card.root != nullptr) {
-      return;
+void NotificationToast::rebuildCards(ToastSurface& surface) {
+  alignBottomStackToPlacementBottom(m_followFocusedOutput ? surface.output() : nullptr);
+  for (std::size_t i = 0; i < m_entries.size(); ++i) {
+    if (shouldShowOn(m_entries[i], surface)) {
+      addCard(surface, i, true);
     }
   }
 
-  finishRemoval(notificationId);
+  std::vector<uint32_t> exitingIds;
+  for (const auto& entry : m_entries) {
+    if (entry.exiting) {
+      exitingIds.push_back(entry.content.notificationId);
+    }
+  }
+  if (!exitingIds.empty()) {
+    DeferredCall::callLater([this, exitingIds = std::move(exitingIds)] {
+      for (const uint32_t id : exitingIds) {
+        finishExitingEntryIfOrphaned(id);
+      }
+    });
+  }
 }
 
 void NotificationToast::syncEntryVisibility(std::size_t entryIndex) {
-  if (entryIndex >= m_entries.size()) {
+  const auto& entry = m_entries[entryIndex];
+  if (entry.exiting) {
     return;
   }
-  if (m_entries[entryIndex].exiting) {
-    return;
-  }
-
-  for (auto& inst : m_instances) {
-    if (inst->sceneRoot == nullptr || inst->surface == nullptr) {
+  for (const auto& surface : m_surfaces) {
+    if (!surface->hasScene()) {
       continue;
     }
-    if (entryIndex >= inst->cards.size()) {
-      inst->cards.resize(m_entries.size());
-    }
-
-    auto& cs = inst->cards[entryIndex];
-    const bool shouldShow = entryTargetsOutput(m_entries[entryIndex], inst->output)
-        && hasPlacement(m_entries[entryIndex])
-        && fitsOnSurface(m_entries[entryIndex], static_cast<float>(inst->surface->height()));
-    if (shouldShow) {
-      if (cs.card.root == nullptr) {
-        addCardToInstance(*inst, entryIndex);
-      }
-    } else if (cs.card.root != nullptr) {
-      removeCardFromInstance(*inst, entryIndex);
+    const bool shown = surface->findCard(entry.content.notificationId) != nullptr;
+    const bool shouldShow = shouldShowOn(entry, *surface);
+    if (shouldShow && !shown) {
+      addCard(*surface, entryIndex, false);
+    } else if (!shouldShow && shown) {
+      removeCard(*surface, entry);
     }
   }
-}
-
-void NotificationToast::dismissCardFromInstance(Instance& inst, std::size_t entryIndex) {
-  if (entryIndex >= inst.cards.size()) {
-    return;
-  }
-
-  auto& cs = inst.cards[entryIndex];
-  cancelCardAnimations(inst, cs);
-  if (cs.card.root == nullptr) {
-    return;
-  }
-
-  const ToastStyle current = style();
-  const uint32_t notificationId = m_entries[entryIndex].content.notificationId;
-  cs.exitAnimId = inst.animations.animate(
-      cs.card.revealed(current), 0.0F, Style::animNormal, Easing::EaseInOutQuad,
-      [card = cs.card, current, y = cs.card.root->y()](float v) { card.applyReveal(current, v, y); },
-      [this, &inst, notificationId] {
-        if (auto* state = findCardState(inst, notificationId); state != nullptr) {
-          state->exitAnimId = 0;
-        }
-        DeferredCall::callLater([this, notificationId] { finishRemoval(notificationId); });
-      },
-      cs.card.root
-  );
-
-  updateInputRegion(inst);
-  inst.surface->requestRedraw();
 }
 
 NotificationToast::PopupEntry* NotificationToast::findEntry(uint32_t notificationId) {
@@ -742,15 +566,6 @@ NotificationToast::PopupEntry* NotificationToast::findEntry(uint32_t notificatio
     return nullptr;
   }
   return &*it;
-}
-
-NotificationToast::Instance::CardState* NotificationToast::findCardState(Instance& inst, uint32_t notificationId) {
-  for (std::size_t i = 0; i < inst.cards.size() && i < m_entries.size(); ++i) {
-    if (m_entries[i].content.notificationId == notificationId) {
-      return &inst.cards[i];
-    }
-  }
-  return nullptr;
 }
 
 void NotificationToast::beginPopupHover(uint32_t notificationId) {
@@ -819,20 +634,18 @@ void NotificationToast::resetPopupHover(uint32_t notificationId, int totalDurati
   }
 }
 
-void NotificationToast::resetInstanceHover(Instance& inst, bool resumeTimers) {
-  for (std::size_t i = 0; i < inst.cards.size() && i < m_entries.size(); ++i) {
-    if (inst.cards[i].card.root == nullptr) {
-      continue;
+void NotificationToast::resetSurfaceHover(const ToastSurface& surface) {
+  for (const auto& entry : m_entries) {
+    if (surface.findCard(entry.content.notificationId) != nullptr && (entry.hovered || entry.hoverOwners > 0)) {
+      resetPopupHover(entry.content.notificationId, entry.content.displayDurationMs, true);
     }
-    if (!m_entries[i].hovered && m_entries[i].hoverOwners == 0) {
-      continue;
-    }
-    resetPopupHover(m_entries[i].content.notificationId, m_entries[i].content.displayDurationMs, resumeTimers);
   }
 }
 
 void NotificationToast::pauseTimeout(uint32_t notificationId) {
-  pauseCountdowns(notificationId);
+  for (const auto& surface : m_surfaces) {
+    surface->stopCountdown(notificationId);
+  }
   m_notifications.pauseExpiry(notificationId);
 }
 
@@ -844,7 +657,7 @@ void NotificationToast::resumeTimeout(uint32_t notificationId, int totalDuration
   if (popup == nullptr || popup->hovered || popup->replyInputFocused) {
     return;
   }
-  const float remaining = std::clamp(popup->remainingProgress, 0.0F, 1.0F);
+  const float remaining = popup->remainingProgress;
   if (remaining <= 0.0F) {
     m_notifications.resumeExpiry(notificationId, 0);
     return;
@@ -852,54 +665,10 @@ void NotificationToast::resumeTimeout(uint32_t notificationId, int totalDuration
   const int32_t remainingMs =
       std::max<int32_t>(1, static_cast<int32_t>(std::ceil(static_cast<float>(totalDuration) * remaining)));
   m_notifications.resumeExpiry(notificationId, remainingMs);
-  resumeCountdowns(notificationId);
-}
-
-void NotificationToast::pauseCountdowns(uint32_t notificationId) {
-  auto* entry = findEntry(notificationId);
-  float remaining = (entry != nullptr) ? std::clamp(entry->remainingProgress, 0.0F, 1.0F) : 1.0F;
-
-  for (auto& inst : m_instances) {
-    auto* state = findCardState(*inst, notificationId);
-    if (state == nullptr) {
-      continue;
+  if (popup->content.displayDurationMs >= 0) {
+    for (const auto& surface : m_surfaces) {
+      surface->startCountdown(notificationId, remaining, popup->content.displayDurationMs);
     }
-    if (state->card.progressBar != nullptr) {
-      remaining = std::clamp(state->card.progressBar->progress(), 0.0F, 1.0F);
-    }
-    if (state->countdownAnimId == 0) {
-      continue;
-    }
-    inst->animations.cancel(state->countdownAnimId);
-    state->countdownAnimId = 0;
-  }
-
-  if (entry != nullptr) {
-    entry->remainingProgress = remaining;
-  }
-}
-
-void NotificationToast::resumeCountdowns(uint32_t notificationId) {
-  auto* entry = findEntry(notificationId);
-  if (entry == nullptr || entry->content.displayDurationMs < 0 || entry->hovered || entry->replyInputFocused) {
-    return;
-  }
-
-  const float remaining = std::clamp(entry->remainingProgress, 0.0F, 1.0F);
-  if (remaining <= 0.0F) {
-    return;
-  }
-
-  for (auto& inst : m_instances) {
-    auto* state = findCardState(*inst, notificationId);
-    if (state == nullptr || state->card.root == nullptr) {
-      continue;
-    }
-    if (state->card.progressBar != nullptr) {
-      state->card.progressBar->setProgress(remaining);
-    }
-    startCountdown(*inst, *state, notificationId, remaining, entry->content.displayDurationMs);
-    inst->surface->requestRedraw();
   }
 }
 
@@ -1005,19 +774,16 @@ bool NotificationToast::canKeepPlacement(const PopupEntry& entry) const {
          });
 }
 
-bool NotificationToast::fitsOnSurface(const PopupEntry& entry, float surfaceHeight) const {
-  if (!hasPlacement(entry)) {
+bool NotificationToast::shouldShowOn(const PopupEntry& entry, const ToastSurface& surface) const {
+  const auto surfaceHeight = static_cast<float>(surface.layer().height());
+  if (!isPlacedOn(entry, surface.output()) || surfaceHeight <= 0.5F) {
     return false;
   }
-  if (surfaceHeight <= 0.5F) {
-    return false;
-  }
-  if (style().fromBottom) {
-    // Placement Y is stored in the tallest monitor's coordinate space; map from the
-    // bottom edge so shorter outputs still host the same stack.
-    return entryOffsetFromPlacementBottom(entry) <= style().layoutBottom(surfaceHeight) + 0.5F;
-  }
-  return entry.slot.bottom() <= style().layoutBottom(surfaceHeight) + 0.5F;
+  // Placement Y is stored in the tallest monitor's coordinate space; for a bottom stack, map from the
+  // bottom edge so shorter outputs still host the same stack.
+  const ToastStyle current = style();
+  const float extent = current.fromBottom ? maxPlacementBottom(entry.targetOutput) - entry.slot.y : entry.slot.bottom();
+  return extent <= current.layoutBottom(surfaceHeight) + toast_stack::kSlack;
 }
 bool NotificationToast::shouldRenderOnOutput(const WaylandOutput& output) const {
   if (m_followFocusedOutput) {
@@ -1060,11 +826,9 @@ std::vector<toast_stack::Slot> NotificationToast::occupiedSlots(wl_output* outpu
 bool NotificationToast::isNewestOnEdge() const { return m_config.config().notification.newestOnEdge; }
 
 float NotificationToast::notificationScale() const {
-  for (const auto& inst : m_instances) {
-    if (inst != nullptr && inst->output != nullptr) {
-      if (const WaylandOutput* output = m_wayland.findOutputByWl(inst->output); output != nullptr) {
-        return output->configuredScale();
-      }
+  for (const auto& surface : m_surfaces) {
+    if (const WaylandOutput* output = m_wayland.findOutputByWl(surface->output()); output != nullptr) {
+      return output->configuredScale();
     }
   }
   return 1.0F;
@@ -1075,36 +839,31 @@ void NotificationToast::refreshEntryGeometry(PopupEntry& entry) const {
   entry.slot.height = m_cards.measure(measureRenderer, entry.content);
 }
 
-float NotificationToast::entryOffsetFromPlacementBottom(const PopupEntry& entry) const {
-  return maxPlacementBottom(entry.targetOutput) - entry.slot.y;
-}
-
-float NotificationToast::cardSurfaceY(const Instance& inst, std::size_t entryIndex) const {
+float NotificationToast::cardSurfaceY(const ToastSurface& surface, std::size_t entryIndex) const {
   std::vector<toast_stack::Card> cards;
   std::size_t target = 0;
   for (std::size_t i = 0; i < m_entries.size(); ++i) {
-    if (!hasPlacement(m_entries[i]) || i >= inst.cards.size() || inst.cards[i].card.root == nullptr) {
+    const ToastCard* card = surface.findCard(m_entries[i].content.notificationId);
+    if (card == nullptr || !hasPlacement(m_entries[i])) {
       continue;
     }
     if (i == entryIndex) {
       target = cards.size();
     }
-    cards.push_back({.slot = m_entries[i].slot, .realHeight = inst.cards[i].card.height});
+    cards.push_back({.slot = m_entries[i].slot, .realHeight = card->height});
   }
-  const float surfaceBottom = style().layoutBottom(static_cast<float>(inst.surface->height()));
+  const float surfaceBottom = style().layoutBottom(static_cast<float>(surface.layer().height()));
   return toast_stack::surfaceY(cards, target, stackArea(m_entries[entryIndex].targetOutput), surfaceBottom);
 }
 
 float NotificationToast::maxPlacementBottom(wl_output* targetOutput) const {
   float maxSurfaceHeight = 0.0F;
   bool haveSurfaceHeight = false;
-  for (const auto& inst : m_instances) {
-    if (inst != nullptr
-        && inst->surface != nullptr
-        && inst->surface->height() > 0
-        && (targetOutput == nullptr || inst->output == targetOutput)) {
+  for (const auto& surface : m_surfaces) {
+    const auto height = static_cast<float>(surface->layer().height());
+    if (height > 0.0F && (targetOutput == nullptr || surface->output() == targetOutput)) {
       haveSurfaceHeight = true;
-      maxSurfaceHeight = std::max(maxSurfaceHeight, static_cast<float>(inst->surface->height()));
+      maxSurfaceHeight = std::max(maxSurfaceHeight, height);
     }
   }
   if (!haveSurfaceHeight) {
@@ -1197,31 +956,13 @@ void NotificationToast::collapseStackOn(wl_output* targetOutput) {
     if (!hasPlacement(m_entries[i]) || std::abs(m_entries[i].slot.y - toasts[k].slot.y) < toast_stack::kSlack) {
       continue;
     }
-    for (auto& inst : m_instances) {
-      if (i < inst->cards.size() && inst->cards[i].card.root != nullptr) {
-        slideCard(*inst, inst->cards[i], m_entries[i].content.notificationId, cardSurfaceY(*inst, i));
+    const uint32_t id = m_entries[i].content.notificationId;
+    for (const auto& surface : m_surfaces) {
+      if (surface->findCard(id) != nullptr) {
+        surface->slideCard(id, cardSurfaceY(*surface, i));
       }
     }
   }
-}
-
-void NotificationToast::slideCard(Instance& inst, Instance::CardState& cs, uint32_t notificationId, float y) {
-  inst.animations.cancel(std::exchange(cs.slideAnimId, 0));
-  const ToastStyle current = style();
-  if (cs.entryAnimId != 0) {
-    revealCard(inst, cs, notificationId, cs.card.revealed(current), y);
-    return;
-  }
-  cs.slideAnimId = inst.animations.animate(
-      cs.card.root->y(), y, Style::animNormal, Easing::EaseInOutQuad,
-      [root = cs.card.root, x = current.sidePadding](float v) { root->setPosition(x, v); },
-      [this, &inst, notificationId] {
-        if (auto* state = findCardState(inst, notificationId); state != nullptr) {
-          state->slideAnimId = 0;
-        }
-      },
-      cs.card.root
-  );
 }
 
 void NotificationToast::reflowNewestOnEdge() {
@@ -1285,15 +1026,8 @@ void NotificationToast::ensureSurfaces() {
   const std::uint32_t surfaceWidth = current.surfaceWidth();
   const std::uint32_t anchor = toastSurfaceAnchor(position);
   const ToastSurfaceMargins margins = toastSurfaceMargins(position, current, std::max(0, notification.offsetY));
-  if (!m_instances.empty() && (position != m_lastPosition || selectedMonitors != m_lastMonitorSelectors)) {
-    for (auto& inst : m_instances) {
-      if (inst->surface != nullptr) {
-        TooltipManager::instance().forceDestroyForParent(inst->surface->layerSurface());
-      }
-      inst->animations.cancelAll();
-      inst->inputDispatcher.setSceneRoot(nullptr);
-    }
-    m_instances.clear();
+  if (position != m_lastPosition || selectedMonitors != m_lastMonitorSelectors) {
+    clearSurfaces();
   }
   m_lastPosition = position;
   m_lastMonitorSelectors = selectedMonitors;
@@ -1308,23 +1042,13 @@ void NotificationToast::ensureSurfaces() {
            return o.done && o.output != nullptr && o.hasUsableGeometry() && shouldRenderOnOutput(o);
          });
 
-  const auto staleInstance = [this, anyConfiguredPresent](const auto& inst) {
-    if (inst == nullptr || inst->output == nullptr) {
-      return true;
-    }
-    const auto* output = m_wayland.findOutputByWl(inst->output);
+  std::erase_if(m_surfaces, [this, anyConfiguredPresent](const auto& surface) {
+    const auto* output = m_wayland.findOutputByWl(surface->output());
     if (output == nullptr || !output->done || !output->hasUsableGeometry()) {
       return true;
     }
     return anyConfiguredPresent && !shouldRenderOnOutput(*output);
-  };
-  for (const auto& inst : m_instances) {
-    if (staleInstance(inst) && inst != nullptr && inst->surface != nullptr) {
-      // A tooltip popup must go before its parent layer surface.
-      TooltipManager::instance().forceDestroyForParent(inst->surface->layerSurface());
-    }
-  }
-  std::erase_if(m_instances, staleInstance);
+  });
 
   for (const auto& output : m_wayland.outputs()) {
     if (!output.done || output.output == nullptr || !output.hasUsableGeometry()) {
@@ -1334,28 +1058,21 @@ void NotificationToast::ensureSurfaces() {
       continue;
     }
 
-    auto existingIt = std::ranges::find_if(m_instances, [&output](const auto& inst) {
-      return inst != nullptr && inst->output == output.output;
-    });
-    if (existingIt != m_instances.end()) {
-      auto& inst = *existingIt;
-      if (inst->surface != nullptr) {
-        if (inst->surface->marginTop() != margins.top
-            || inst->surface->marginRight() != margins.right
-            || inst->surface->marginBottom() != margins.bottom
-            || inst->surface->marginLeft() != margins.left) {
-          inst->surface->setMargins(margins.top, margins.right, margins.bottom, margins.left);
-        }
-        if (inst->surface->width() != surfaceWidth) {
-          // Height 0 is only valid with top+bottom anchors; preserve current height otherwise.
-          inst->surface->requestSize(surfaceWidth, 0);
-        }
+    const auto existing = std::ranges::find(m_surfaces, output.output, [](const auto& s) { return s->output(); });
+    if (existing != m_surfaces.end()) {
+      auto& layer = (*existing)->layer();
+      if (layer.marginTop() != margins.top
+          || layer.marginRight() != margins.right
+          || layer.marginBottom() != margins.bottom
+          || layer.marginLeft() != margins.left) {
+        layer.setMargins(margins.top, margins.right, margins.bottom, margins.left);
+      }
+      if (layer.width() != surfaceWidth) {
+        // Height 0 is only valid with top+bottom anchors; preserve current height otherwise.
+        layer.requestSize(surfaceWidth, 0);
       }
       continue;
     }
-
-    auto inst = std::make_unique<Instance>();
-    inst->output = output.output;
 
     auto surfaceConfig = LayerSurfaceConfig{
         .nameSpace = "pollen-notification",
@@ -1374,167 +1091,24 @@ void NotificationToast::ensureSurfaces() {
         .alphaBlur = true,
     };
 
-    inst->surface = std::make_unique<LayerSurface>(m_wayland, std::move(surfaceConfig));
-    inst->surface->setRenderContext(&m_renderContext);
-
-    auto* instPtr = inst.get();
-    inst->surface->setConfigureCallback([instPtr](uint32_t /*w*/, uint32_t /*h*/) {
-      instPtr->surface->requestLayout();
-    });
-    inst->surface->setPrepareFrameCallback([this, instPtr](bool needsUpdate, bool needsLayout) {
-      prepareFrame(*instPtr, needsUpdate, needsLayout);
-    });
-    inst->surface->setFrameTickCallback([this, instPtr](float /*deltaMs*/) {
-      // The final slide tick already reports inactive, but still needs the new input region.
-      updateInputRegion(*instPtr);
-    });
-    inst->surface->setAnimationManager(&inst->animations);
-
-    bool ok = inst->surface->initialize(output.output);
-    if (!ok) {
-      kLog.warn("notification toast: failed to initialize surface on {}", output.connectorName);
-      continue;
+    auto surface = std::make_unique<ToastSurface>(m_wayland, m_renderContext, m_config, m_cards, m_surfaceCallbacks);
+    if (surface->initialize(output, std::move(surfaceConfig))) {
+      m_surfaces.push_back(std::move(surface));
     }
-
-    kLog.debug("notification toast: surface created on {}", output.connectorName);
-    m_instances.push_back(std::move(inst));
   }
+}
+
+void NotificationToast::clearSurfaces() {
+  for (const auto& surface : m_surfaces) {
+    surface->shutDown();
+  }
+  m_surfaces.clear();
 }
 
 void NotificationToast::destroySurfaces() {
-  for (auto& inst : m_instances) {
-    if (inst->surface != nullptr) {
-      TooltipManager::instance().forceDestroyForParent(inst->surface->layerSurface());
-    }
-    inst->animations.cancelAll();
-    inst->inputDispatcher.setSceneRoot(nullptr);
-  }
-  m_instances.clear();
+  clearSurfaces();
   m_entries.clear();
   kLog.debug("notification toast: all surfaces destroyed");
-}
-
-void NotificationToast::prepareFrame(Instance& inst, bool /*needsUpdate*/, bool needsLayout) {
-  if (inst.surface == nullptr) {
-    return;
-  }
-
-  const auto width = inst.surface->width();
-  const auto height = inst.surface->height();
-  if (width == 0 || height == 0) {
-    return;
-  }
-
-  if (!m_renderContext.makeCurrent(inst.surface->renderTarget())) {
-    return;
-  }
-  Renderer& renderer = inst.surface->renderTarget().renderer();
-  const float renderScale = renderer.renderScale();
-  if (std::abs(inst.sceneRenderScale - renderScale) > 0.0001F) {
-    inst.sceneRenderScale = renderScale;
-    inst.rebuildRequested = true;
-  }
-
-  const bool needsSceneBuild = inst.sceneRoot == nullptr
-      || static_cast<uint32_t>(std::round(inst.sceneRoot->width())) != width
-      || static_cast<uint32_t>(std::round(inst.sceneRoot->height())) != height;
-  const bool needsRebuild = needsSceneBuild || inst.rebuildRequested;
-  inst.rebuildRequested = false;
-
-  // Generic scene graph layout dirt can come from paint-only toast interactions,
-  // such as reveal clipping or hover state. Rebuilding here would restart active
-  // entry/exit/countdown animations; only explicit toast rebuild requests should
-  // tear down the card scene.
-  if (needsRebuild) {
-    UiPhaseScope layoutPhase(UiPhase::Layout);
-    alignBottomStackToPlacementBottom(m_followFocusedOutput ? inst.output : nullptr);
-    buildScene(inst, width, height);
-  } else if (needsLayout && inst.sceneRoot != nullptr) {
-    // Control layout dirt (e.g. inline-reply Input caret/text metrics) must run here;
-    // redraw-only leaves placeholder styling and a stuck caret at byte 0.
-    UiPhaseScope layoutPhase(UiPhase::Layout);
-    inst.sceneRoot->layout(renderer);
-    inst.surface->requestRedraw();
-  }
-}
-
-void NotificationToast::buildScene(Instance& inst, uint32_t width, uint32_t height) {
-  uiAssertNotRendering("NotificationToast::buildScene");
-  auto w = static_cast<float>(width);
-  auto h = static_cast<float>(height);
-
-  auto sceneRoot = ui::node({
-      .width = w,
-      .height = h,
-      .configure = [&inst](Node& node) { node.setAnimationManager(&inst.animations); },
-  });
-
-  inst.inputDispatcher.setSceneRoot(sceneRoot.get());
-  inst.inputDispatcher.setTextInputContext(inst.surface->wlSurface(), m_wayland.textInputService());
-  inst.sceneRoot = std::move(sceneRoot);
-  inst.inputDispatcher.setCursorShapeCallback([this](uint32_t serial, uint32_t shape) {
-    m_wayland.setCursorShape(serial, shape);
-  });
-  inst.inputDispatcher.setHoverChangeCallback([raw = &inst](InputArea* /*old*/, InputArea* next) {
-    TooltipManager::instance().onHoverChange(next, raw->surface->layerSurface(), raw->output);
-  });
-
-  inst.surface->setSceneRoot(inst.sceneRoot.get());
-
-  // Build cards for any entries that already exist
-  inst.cards.clear();
-  inst.cards.resize(m_entries.size());
-  for (std::size_t i = 0; i < m_entries.size(); ++i) {
-    if (!m_entries[i].exiting
-        && entryTargetsOutput(m_entries[i], inst.output)
-        && hasPlacement(m_entries[i])
-        && fitsOnSurface(m_entries[i], static_cast<float>(height))) {
-      addCardToInstance(inst, i, true);
-    }
-  }
-
-  updateInputRegion(inst);
-  if (inst.pointerInside) {
-    inst.inputDispatcher.pointerMotion(inst.lastPointerX, inst.lastPointerY, 0);
-  }
-
-  std::vector<uint32_t> exitingIds;
-  for (const auto& entry : m_entries) {
-    if (entry.exiting) {
-      exitingIds.push_back(entry.content.notificationId);
-    }
-  }
-  if (!exitingIds.empty()) {
-    DeferredCall::callLater([this, exitingIds = std::move(exitingIds)] {
-      for (const uint32_t id : exitingIds) {
-        finishExitingEntryIfOrphaned(id);
-      }
-    });
-  }
-}
-
-void NotificationToast::updateInputRegion(Instance& inst) const {
-  if (inst.surface == nullptr) {
-    return;
-  }
-
-  std::vector<InputRect> rects;
-  rects.reserve(inst.cards.size());
-  for (const auto& card : inst.cards) {
-    if (card.card.root == nullptr) {
-      continue;
-    }
-    if (card.card.root->width() <= 0.5F || card.card.root->height() <= 0.5F) {
-      continue;
-    }
-    const int rx = static_cast<int>(std::floor(card.card.root->x()));
-    const int ry = static_cast<int>(std::floor(card.card.root->y()));
-    const int rw = std::max(1, static_cast<int>(std::ceil(card.card.root->width())));
-    const int rh = std::max(1, static_cast<int>(std::ceil(card.card.root->height())));
-    rects.push_back({rx, ry, rw, rh});
-  }
-
-  inst.surface->setInputRegion(rects);
 }
 
 void NotificationToast::setReplyFocused(uint32_t notificationId, int totalDuration, bool focused) {
@@ -1550,7 +1124,11 @@ void NotificationToast::setReplyFocused(uint32_t notificationId, int totalDurati
 
 void NotificationToast::invokeAction(uint32_t notificationId, const std::string& actionKey, wl_surface* sourceSurface) {
   if (actionKey == "inline-reply") {
-    enterInlineReplyMode(notificationId);
+    for (const auto& surface : m_surfaces) {
+      if (surface->hasScene()) {
+        surface->enterReplyMode(notificationId);
+      }
+    }
     return;
   }
   const std::string activationToken = m_wayland.requestActivationToken(sourceSurface);
@@ -1568,9 +1146,9 @@ void NotificationToast::submitInlineReply(
 ) {
   std::string text = replyText;
   if (StringUtils::isBlank(text)) {
-    for (auto& inst : m_instances) {
-      if (auto* state = findCardState(*inst, notificationId); state != nullptr && state->card.replyInput != nullptr) {
-        text = state->card.replyInput->value();
+    for (const auto& surface : m_surfaces) {
+      if (const auto* card = surface->findCard(notificationId); card != nullptr && card->replyInput != nullptr) {
+        text = card->replyInput->value();
         break;
       }
     }
@@ -1586,214 +1164,27 @@ void NotificationToast::submitInlineReply(
   }
 }
 
-void NotificationToast::enterInlineReplyMode(uint32_t notificationId) {
-  for (auto& inst : m_instances) {
-    if (inst->sceneRoot == nullptr) {
-      continue;
-    }
-    for (std::size_t ci = 0; ci < inst->cards.size() && ci < m_entries.size(); ++ci) {
-      if (m_entries[ci].content.notificationId != notificationId) {
-        continue;
-      }
-      auto& cs = inst->cards[ci];
-      cs.replyMode = true;
-      if (cs.card.actionsRow != nullptr) {
-        cs.card.actionsRow->setVisible(false);
-        cs.card.actionsRow->setParticipatesInLayout(false);
-      }
-      if (cs.card.replyRow != nullptr) {
-        cs.card.replyRow->setVisible(true);
-        cs.card.replyRow->setParticipatesInLayout(true);
-      }
-      if (inst->surface != nullptr) {
-        inst->surface->requestLayout();
-      }
-    }
-    syncKeyboardInteractivity(*inst);
-  }
-}
-
-bool NotificationToast::isInlineReplyInputArea(const Instance& inst, const InputArea* area) {
-  if (area == nullptr) {
-    return false;
-  }
-  return std::ranges::any_of(inst.cards, [&](const auto& cs) {
-    return cs.card.replyInput != nullptr && cs.card.replyInput->inputArea() == area;
-  });
-}
-
-void NotificationToast::clearInlineReplyFocus(Instance& inst) {
-  if (!isInlineReplyInputArea(inst, inst.inputDispatcher.focusedArea())) {
-    return;
-  }
-  inst.inputDispatcher.setFocus(nullptr);
-  if (inst.surface != nullptr) {
-    inst.surface->requestRedraw();
-  }
-}
-
-bool NotificationToast::inputAreaBelongsToCard(const Instance::CardState& card, const InputArea* area) {
-  if (area == nullptr || card.card.root == nullptr) {
-    return false;
-  }
-  for (const Node* node = area; node != nullptr; node = node->parent()) {
-    if (node == card.card.root) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool NotificationToast::pointerHitsInlineReplyInput(const Instance& inst, const Node* hit) {
-  if (hit == nullptr) {
-    return false;
-  }
-  for (const Node* node = hit; node != nullptr; node = node->parent()) {
-    for (const auto& cs : inst.cards) {
-      if (cs.card.replyInput == nullptr) {
-        continue;
-      }
-      if (node == cs.card.replyInput || node == cs.card.replyInput->inputArea()) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-void NotificationToast::syncKeyboardInteractivity(Instance& inst) const {
-  if (inst.surface == nullptr) {
-    return;
-  }
-
-  bool needsKeyboard = false;
-  for (std::size_t ci = 0; ci < inst.cards.size() && ci < m_entries.size(); ++ci) {
-    if (inst.cards[ci].replyMode) {
-      needsKeyboard = true;
-      break;
-    }
-  }
-
-  inst.surface->setKeyboardInteractivity(needsKeyboard ? LayerShellKeyboard::OnDemand : LayerShellKeyboard::None);
-}
-
 bool NotificationToast::onKeyboardEvent(const KeyboardEvent& event) {
-  wl_surface* const kbSurface = m_wayland.lastKeyboardSurface();
-  if (kbSurface == nullptr) {
-    return false;
-  }
-
-  Instance* target = nullptr;
-  for (auto& inst : m_instances) {
-    if (inst->surface != nullptr && inst->surface->wlSurface() == kbSurface) {
-      target = inst.get();
-      break;
-    }
-  }
-  if (target == nullptr) {
-    return false;
-  }
-
-  InputArea* const focused = target->inputDispatcher.focusedArea();
+  wl_surface* const focused = m_wayland.lastKeyboardSurface();
   if (focused == nullptr) {
     return false;
   }
-  bool replyInputActive = false;
-  for (std::size_t ci = 0; ci < target->cards.size() && ci < m_entries.size(); ++ci) {
-    const auto& cs = target->cards[ci];
-    if (cs.card.replyInput != nullptr && cs.card.replyInput->inputArea() == focused) {
-      replyInputActive = true;
-      break;
-    }
-  }
-  if (!replyInputActive) {
-    return false;
-  }
-
-  target->inputDispatcher.keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
-  if (target->sceneRoot != nullptr
-      && (target->sceneRoot->paintDirty() || target->sceneRoot->layoutDirty())
-      && target->surface != nullptr) {
-    target->surface->requestRedraw();
-  }
-  return true;
+  const auto it =
+      std::ranges::find(m_surfaces, focused, [](const auto& surface) { return surface->layer().wlSurface(); });
+  return it != m_surfaces.end() && (*it)->onKeyboardEvent(event);
 }
 
 // --- Pointer events ---
 
 bool NotificationToast::onPointerEvent(const PointerEvent& event) {
   if (event.type == PointerEvent::Type::Button && event.pressed) {
-    for (auto& inst : m_instances) {
-      if (inst->surface == nullptr) {
-        continue;
-      }
-      if (event.surface != inst->surface->wlSurface()) {
-        clearInlineReplyFocus(*inst);
-        continue;
-      }
-      if (inst->sceneRoot != nullptr) {
-        Node* const hit =
-            Node::hitTest(inst->sceneRoot.get(), static_cast<float>(event.sx), static_cast<float>(event.sy));
-        if (!pointerHitsInlineReplyInput(*inst, hit)) {
-          clearInlineReplyFocus(*inst);
-        }
-      }
+    for (const auto& surface : m_surfaces) {
+      surface->clearReplyFocusOnPress(event);
     }
   }
-
   bool consumed = false;
-
-  for (auto& inst : m_instances) {
-    switch (event.type) {
-    case PointerEvent::Type::Enter:
-      if (event.surface == inst->surface->wlSurface()) {
-        inst->pointerInside = true;
-        inst->lastPointerX = static_cast<float>(event.sx);
-        inst->lastPointerY = static_cast<float>(event.sy);
-        inst->inputDispatcher.pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
-      }
-      break;
-    case PointerEvent::Type::Leave:
-      if (event.surface == inst->surface->wlSurface()) {
-        inst->pointerInside = false;
-        resetInstanceHover(*inst, true);
-        clearInlineReplyFocus(*inst);
-        inst->inputDispatcher.pointerLeave();
-      }
-      break;
-    case PointerEvent::Type::Motion:
-      if (inst->pointerInside) {
-        inst->lastPointerX = static_cast<float>(event.sx);
-        inst->lastPointerY = static_cast<float>(event.sy);
-        inst->inputDispatcher.pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), 0);
-      }
-      break;
-    case PointerEvent::Type::Button:
-      if (inst->pointerInside) {
-        inst->lastPointerX = static_cast<float>(event.sx);
-        inst->lastPointerY = static_cast<float>(event.sy);
-        const bool pressed = event.pressed;
-        inst->inputDispatcher.pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
-        inst->inputDispatcher.pointerButton(
-            static_cast<float>(event.sx), static_cast<float>(event.sy), event.button, pressed, event.serial, event.time,
-            event.touch
-        );
-        consumed = true;
-      }
-      break;
-    case PointerEvent::Type::Axis:
-      break;
-    }
-
-    // Hover state changes on child controls (buttons, close icons) can mark the tree
-    // layoutDirty, but toast cards do not actually change geometry on hover, and
-    // requestLayout() here would tear down the whole scene via buildScene(), killing
-    // any in-flight entry/exit/slide/countdown animations. Treat pointer-driven dirt
-    // as a redraw.
-    if (inst->sceneRoot != nullptr && (inst->sceneRoot->paintDirty() || inst->sceneRoot->layoutDirty())) {
-      inst->surface->requestRedraw();
-    }
+  for (const auto& surface : m_surfaces) {
+    consumed = surface->onPointerEvent(event) || consumed;
   }
-
   return consumed;
 }
