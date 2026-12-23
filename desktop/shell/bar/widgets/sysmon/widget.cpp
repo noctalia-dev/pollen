@@ -2,7 +2,6 @@
 
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
-#include "shell/visuals/graph.h"
 #include "system/system_monitor_service.h"
 #include "ui/builders.h"
 #include "ui/controls/flex.h"
@@ -13,7 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
-#include <vector>
+#include <utility>
 
 using namespace shell::sysmon;
 
@@ -27,16 +26,15 @@ namespace {
     return track;
   }
 
-  constexpr float kGraphLineWidth = 0.75F;
   constexpr auto kSamplePublishSlack = std::chrono::milliseconds(20);
   constexpr auto kSampleRetryDelay = std::chrono::milliseconds(25);
   constexpr auto kInitialSampleRetryDelay = std::chrono::milliseconds(250);
-  constexpr float kCoreGaugeGap = 1.0F;
 
 } // namespace
 
 SysmonWidget::SysmonWidget(SystemMonitorService* monitor, ConfigService& configService, SysmonWidgetOptions options)
     : m_options(std::move(options)), m_readings(monitor, configService, m_options),
+      m_graph(m_readings, [this] { requestRedraw(); }),
       m_customImage(widget_custom_image::fromConfig(m_options.customImage, m_options.customImageColorize)) {
   setPeek(m_options.peek, m_options.peekDelayMs);
 }
@@ -85,19 +83,9 @@ void SysmonWidget::create() {
 
   std::unique_ptr<Node> graphOrGaugeNode;
   if (m_options.visualization == SysmonVisualization::Graph) {
-    graphOrGaugeNode = ui::box();
-    m_chartBg = static_cast<Box*>(graphOrGaugeNode.get());
-
-    auto graph = std::make_unique<Graph>();
-    graph->setLineWidth(kGraphLineWidth * m_contentScale);
-    graph->setFillOpacity(0.15F);
-    m_graph = static_cast<Graph*>(m_chartBg->addChild(std::move(graph)));
-  }
-
-  if (m_options.splitsCores()) {
-    auto coreRaw = ui::row({.gap = kCoreGaugeGap * m_contentScale});
-    m_coreGaugeRow = static_cast<Flex*>(coreRaw.get());
-    graphOrGaugeNode = std::move(coreRaw);
+    graphOrGaugeNode = m_graph.create(m_contentScale);
+  } else if (m_options.splitsCores()) {
+    graphOrGaugeNode = m_coreGauges.create(m_contentScale);
   } else if (m_options.visualization == SysmonVisualization::Gauge) {
     const ColorSpec base = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
     graphOrGaugeNode = ui::progressBar({
@@ -152,28 +140,15 @@ void SysmonWidget::create() {
 }
 
 void SysmonWidget::syncVisualPalette() {
-  if (m_chartBg != nullptr) {
-    RoundedRectStyle bgStyle;
-    bgStyle.fill = colorForRole(ColorRole::SurfaceContainer);
-    bgStyle.softness = 0.5F;
-    m_chartBg->setStyle(bgStyle);
-    m_chartBg->setStyleRadius(Style::radiusSm);
+  const ColorSpec base = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
+  const ColorSpec track = gaugeTrackColor(base);
+  if (m_options.visualization == SysmonVisualization::Graph) {
+    m_graph.syncBackground();
   }
   if (m_gauge != nullptr) {
-    const ColorSpec base = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-    m_gauge->setTrack(gaugeTrackColor(base));
+    m_gauge->setTrack(track);
   }
-  const ColorSpec coreBase = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-  const ColorSpec coreTrack = gaugeTrackColor(coreBase);
-  const std::size_t coreCount = std::min(m_coreGauges.size(), m_lastCoreUsage.size());
-  for (ProgressBar* gauge : m_coreGauges) {
-    gauge->setTrack(coreTrack);
-  }
-  // Fills read the cached per-core values so a palette change recolors immediately instead of
-  // waiting for the next 1s sample tick.
-  for (std::size_t i = 0; i < coreCount; ++i) {
-    m_coreGauges[i]->setFill(currentValueColor(coreBase, m_lastCoreUsage[i]));
-  }
+  m_coreGauges.setColors(track, [&](double usage) { return currentValueColor(base, usage); });
   syncValueColor();
 }
 
@@ -192,8 +167,8 @@ void SysmonWidget::syncValueColor() {
   if (m_label != nullptr) {
     m_label->setColor(valueColor);
   }
-  if (m_graph != nullptr) {
-    m_graph->setColor(valueColor);
+  if (m_options.visualization == SysmonVisualization::Graph) {
+    m_graph.setColor(valueColor);
   }
   if (m_gauge != nullptr) {
     m_gauge->setFill(valueColor);
@@ -310,12 +285,9 @@ void SysmonWidget::syncGaugeProgress(double normalized) {
   requestRedraw();
 }
 
-void SysmonWidget::syncCoreGauge() {
+void SysmonWidget::updateCoreGauges() {
   if (!m_readings.running()) {
-    m_lastCoreUsage.clear();
-    for (ProgressBar* gauge : m_coreGauges) {
-      gauge->setProgress(0.0F);
-    }
+    m_coreGauges.clearUsage();
     return;
   }
 
@@ -323,35 +295,12 @@ void SysmonWidget::syncCoreGauge() {
   // fixed cadence rather than the history-driven timing the graph uses.
   m_updateTimer.start(SystemMonitorService::kCpuCoreInterval, [this] { requestUpdate(); });
 
-  std::vector<double> cores = m_readings.coreUsage();
-  if (cores.empty()) {
+  auto usage = m_readings.coreUsage();
+  if (usage.empty()) {
     return;
   }
-
-  if (cores.size() != m_coreGauges.size()) {
-    rebuildCoreGauge(cores.size());
-  }
-
-  for (std::size_t i = 0; i < m_coreGauges.size(); ++i) {
-    m_coreGauges[i]->setProgress(static_cast<float>(std::clamp(cores[i] / 100.0, 0.0, 1.0)));
-  }
-  m_lastCoreUsage = std::move(cores);
+  m_coreGauges.setUsage(std::move(usage), gaugeTrackColor(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface))));
   requestRedraw();
-}
-
-void SysmonWidget::rebuildCoreGauge(std::size_t coreCount) {
-  m_coreGauges.clear();
-  while (!m_coreGaugeRow->children().empty()) {
-    m_coreGaugeRow->removeChild(m_coreGaugeRow->children().front().get());
-  }
-
-  const ColorSpec track = gaugeTrackColor(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)));
-  m_coreGauges.reserve(coreCount);
-  for (std::size_t i = 0; i < coreCount; ++i) {
-    m_coreGauges.push_back(
-        static_cast<ProgressBar*>(m_coreGaugeRow->addChild(ui::progressBar({.track = track, .progress = 0.0F})))
-    );
-  }
 }
 
 void SysmonWidget::doLayout(Renderer& renderer, float containerWidth, float containerHeight) {
@@ -385,31 +334,15 @@ void SysmonWidget::doLayout(Renderer& renderer, float containerWidth, float cont
   float visualizationW = 0.0F;
   float visualizationH = 0.0F;
   const float gaugeStem = hasIdentity ? std::round(baseSize * 0.85F) : std::round(baseSize * 1.2F);
-  if (m_options.visualization == SysmonVisualization::Gauge && m_coreGaugeRow != nullptr) {
-    const float coreThickness = std::max(2.0F, roundf(baseSize * 0.2F));
-    const float coreGap = kCoreGaugeGap * m_contentScale;
-    m_coreGaugeRow->setDirection(isVerticalBar ? FlexDirection::Vertical : FlexDirection::Horizontal);
+  if (m_options.splitsCores()) {
     if (!m_coreGauges.empty()) {
-      const auto coreCount = static_cast<float>(m_coreGauges.size());
-      const float coresExtent = coreCount * coreThickness + (coreCount - 1.0F) * coreGap;
-      if (isVerticalBar) {
-        visualizationW = std::max(identitySize.width, gaugeStem);
-        visualizationH = coresExtent;
-      } else {
-        visualizationW = coresExtent;
-        visualizationH = gaugeStem;
-      }
-      for (ProgressBar* gauge : m_coreGauges) {
-        gauge->setOrientation(isVerticalBar ? ProgressBarOrientation::Horizontal : ProgressBarOrientation::Vertical);
-        gauge->setRadius(coreThickness / 2.0F);
-        const float gaugeW = isVerticalBar ? visualizationW : coreThickness;
-        const float gaugeH = isVerticalBar ? coreThickness : visualizationH;
-        gauge->setSize(gaugeW, gaugeH);
-      }
-      m_coreGaugeRow->setSize(visualizationW, visualizationH);
-      visualizationNode = m_coreGaugeRow;
+      const float depth = isVerticalBar ? std::max(identitySize.width, gaugeStem) : gaugeStem;
+      const float extent = m_coreGauges.layout(m_contentScale, depth, isVerticalBar);
+      visualizationW = isVerticalBar ? depth : extent;
+      visualizationH = isVerticalBar ? extent : depth;
+      visualizationNode = m_coreGauges.node();
     }
-  } else if (m_options.visualization == SysmonVisualization::Gauge && m_gauge != nullptr) {
+  } else if (m_gauge != nullptr) {
     const float gaugeThickness = std::max(3.0F, roundf(baseSize * 0.3F));
     if (isVerticalBar) {
       visualizationW = std::max(identitySize.width, gaugeStem);
@@ -424,16 +357,12 @@ void SysmonWidget::doLayout(Renderer& renderer, float containerWidth, float cont
     }
     m_gauge->setSize(visualizationW, visualizationH);
     visualizationNode = m_gauge;
-  } else if (m_options.visualization == SysmonVisualization::Graph && m_chartBg != nullptr) {
+  } else if (m_options.visualization == SysmonVisualization::Graph) {
     visualizationW =
         isVerticalBar ? std::min(50.0F * m_contentScale, std::max(1.0F, containerWidth)) : 50.0F * m_contentScale;
     visualizationH = hasIdentity ? identitySize.height : std::round(baseSize * 1.2F);
-    m_chartBg->setSize(visualizationW, visualizationH);
-    if (m_graph != nullptr) {
-      m_graph->setPosition(0.0F, 0.0F);
-      m_graph->setSize(visualizationW, visualizationH);
-    }
-    visualizationNode = m_chartBg;
+    m_graph.setSize(visualizationW, visualizationH);
+    visualizationNode = m_graph.node();
   }
 
   float cursor = 0.0F;
@@ -542,16 +471,12 @@ void SysmonWidget::doUpdate(Renderer& renderer) {
 
   if (m_options.visualization == SysmonVisualization::Gauge) {
     if (m_options.splitsCores()) {
-      syncCoreGauge();
+      updateCoreGauges();
       return;
     }
     syncGaugeProgress(m_readings.fraction());
   } else if (m_options.visualization == SysmonVisualization::Graph) {
-    if (m_readings.running()) {
-      updateGraph(renderer);
-    } else {
-      clearGraph();
-    }
+    m_graph.update(renderer);
   }
 
   if (m_readings.running()) {
@@ -559,27 +484,9 @@ void SysmonWidget::doUpdate(Renderer& renderer) {
   }
 }
 
-void SysmonWidget::onFrameTick(float deltaMs) {
-  (void)deltaMs;
-  if (m_graph == nullptr || m_scrollProgress >= 1.0F) {
-    m_redrawLimiter.reset();
-    return;
-  }
-  if (!m_redrawLimiter.shouldStep([this] { requestRedraw(); })) {
-    return;
-  }
-  m_scrollProgress = scrollProgressForSample(m_lastSampleAt);
-  m_graph->setScroll(m_scrollProgress);
-  if (m_scrollProgress < 1.0F) {
-    requestRedraw();
-  } else {
-    m_redrawLimiter.reset();
-  }
-}
+void SysmonWidget::onFrameTick(float /*deltaMs*/) { m_graph.tick(); }
 
-bool SysmonWidget::needsFrameTick() const {
-  return m_options.visualization == SysmonVisualization::Graph && m_scrollProgress < 1.0F;
-}
+bool SysmonWidget::needsFrameTick() const { return m_graph.scrolling(); }
 
 void SysmonWidget::scheduleNextUpdate(std::chrono::steady_clock::time_point latestSampleAt) {
   if (latestSampleAt == std::chrono::steady_clock::time_point{}) {
@@ -592,51 +499,4 @@ void SysmonWidget::scheduleNextUpdate(std::chrono::steady_clock::time_point late
   const auto delay = now < nextExpectedAt ? std::chrono::duration_cast<std::chrono::milliseconds>(nextExpectedAt - now)
                                           : kSampleRetryDelay;
   m_updateTimer.start(delay, [this] { requestUpdate(); });
-}
-
-void SysmonWidget::clearGraph() {
-  if (m_graph == nullptr || !m_graphInitialized) {
-    return;
-  }
-
-  m_graph->setValues({});
-  m_graphInitialized = false;
-  m_lastSampleAt = {};
-  m_scrollProgress = 1.0F;
-  requestRedraw();
-}
-
-void SysmonWidget::updateGraph(Renderer& renderer) {
-  const auto latestSampleAt = m_readings.sampledAt();
-  const bool newData = latestSampleAt != m_lastSampleAt;
-  if (!newData && m_graphInitialized) {
-    return;
-  }
-
-  auto data = m_readings.history(kHistorySamples);
-  if (data.size() < 4) {
-    return;
-  }
-  m_graph->setValues(std::move(data));
-  m_graph->sync(renderer);
-  m_graphInitialized = true;
-  m_lastSampleAt = latestSampleAt;
-  m_scrollProgress = scrollProgressForSample(m_lastSampleAt);
-  m_graph->setScroll(m_scrollProgress);
-  requestRedraw();
-}
-
-float SysmonWidget::scrollProgressForSample(std::chrono::steady_clock::time_point sampledAt) const {
-  if (sampledAt == std::chrono::steady_clock::time_point{}) {
-    return 1.0F;
-  }
-
-  const auto sampleInterval = m_readings.sampleInterval();
-  if (sampleInterval.count() <= 0) {
-    return 1.0F;
-  }
-
-  const auto elapsed = std::chrono::steady_clock::now() - sampledAt;
-  const auto clamped = std::clamp(elapsed, std::chrono::steady_clock::duration::zero(), sampleInterval);
-  return std::chrono::duration<float>(clamped).count() / std::chrono::duration<float>(sampleInterval).count();
 }
