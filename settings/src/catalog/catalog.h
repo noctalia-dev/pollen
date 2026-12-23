@@ -104,7 +104,7 @@ namespace pollen {
   inline constexpr auto kAutostart = "general.autostart";
   enum class UmbrielFields { None, Some, All };
   // A page that replaces the settings list with its own view.
-  enum class PageView { Settings, Profile, Rules, Keybinds, Network };
+  enum class PageView { Settings, Profile, Rules, Keybinds };
   // A custom block a settings page shows above its settings.
   enum class PageExtra {
     None,
@@ -117,6 +117,7 @@ namespace pollen {
     CalendarAccounts,
     SystemClock,
     Sound,
+    Network,
     Bluetooth
   };
 

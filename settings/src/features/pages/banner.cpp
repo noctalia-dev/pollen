@@ -38,7 +38,8 @@ namespace pollen {
     );
   }
 
-  std::unique_ptr<Box> categoryBanner(Renderer& renderer, const Domain& domain, float width) {
+  std::unique_ptr<Box>
+  categoryBanner(Renderer& renderer, const Domain& domain, float width, std::unique_ptr<Button> reset) {
     using namespace parts;
     constexpr float height = 116;
     auto header = box(ColorRole::SurfaceContainerLow, width, height, Style::radiusXl);
@@ -47,9 +48,12 @@ namespace pollen {
     if (setIllustration(renderer, *image, "banners/" + domain.id + ".svg", 920)) {
       place(*header, std::move(image), width - w, 0);
     }
-    place(
-        *header, text(domain.title(), Style::fontSizeHeader * 1.35F, ColorRole::OnSurface, FontWeight::SemiBold), 24, 23
-    );
+    auto title = row();
+    title->addChild(text(domain.title(), Style::fontSizeHeader * 1.35F, ColorRole::OnSurface, FontWeight::SemiBold));
+    if (reset) {
+      title->addChild(std::move(reset));
+    }
+    place(*header, std::move(title), 24, 23);
     auto description = text(domain.summary(), Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     description->setMaxWidth(width - w * .87F - 36);
     place(*header, std::move(description), 24, 65);

@@ -104,8 +104,10 @@ a compositor.
 
 - Settings opens on **Look & Feel**. Choose a category in the sidebar.
   The illustrations follow light or dark mode.
-- In **Connections**, open **Network** or **Bluetooth** to try the sample
-  controls. They leave the computer’s connections unchanged.
+- In **Connections**, expand **Network** to edit saved profiles. Under
+  **Bluetooth**, choose an adapter or open **Paired devices** to rename,
+  trust or forget a device. Use **Control Center** to join a network,
+  pair a device or reconnect.
 - Open **Profile** at the bottom of the sidebar. Settings reads the display
   name and photo from AccountsService when available. Choose **Photo** to
   browse local images. **Reset page** restores the original profile.

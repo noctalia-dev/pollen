@@ -52,14 +52,8 @@ namespace pollen::desktop::ipc::network {
   inline constexpr auto failed = "failed";
   inline constexpr auto stale = "stale";
 
-  enum class SignIn { None, Manual, Browser };
-
   struct Status {
-    std::string kind, ssid, interfaceName, ipv4;
-    bool connected = false, connecting = false, wirelessEnabled = false, vpn = false, hotspot = false;
     bool managed = false;
-    SignIn signIn = SignIn::None;
-    bool checking = false;
     std::vector<Profile> profiles;
     std::string operation, result;
     bool operator==(const Status&) const = default;

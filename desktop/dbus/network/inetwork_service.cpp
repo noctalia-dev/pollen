@@ -24,50 +24,11 @@ bool INetworkService::signIn(const std::string& activationToken) const {
 void INetworkService::registerIpc(IpcService& ipc, const WirelessFeedbackCallback& wirelessFeedback) {
   namespace wire = pollen::desktop::ipc::network;
   namespace cmd = pollen::desktop::ipc::cmd;
-  ipc.bindRequest(cmd::networkSignIn, [this](const nlohmann::json&) -> IpcService::Result {
-    if (!signIn()) {
-      return std::unexpected("no network sign-in page available");
-    }
-    return {};
-  });
-  ipc.bindRequest(cmd::networkCheck, [this](const nlohmann::json&) -> IpcService::Result {
-    if (!checkConnectivity()) {
-      return std::unexpected("connectivity check unavailable");
-    }
-    return {};
-  });
   ipc.bindRequest(cmd::networkStatus, [this](const nlohmann::json&) -> IpcService::Result {
     if (!available() || !hasStateSnapshot()) {
       return std::unexpected(wire::unavailable);
     }
-    const auto& link = state();
     wire::Status status;
-    switch (link.kind) {
-    case NetworkConnectivity::Wired:
-      status.kind = wire::wired;
-      break;
-    case NetworkConnectivity::Wireless:
-      status.kind = wire::wifi;
-      break;
-    case NetworkConnectivity::Cellular:
-      status.kind = wire::cellular;
-      break;
-    case NetworkConnectivity::Unknown:
-    case NetworkConnectivity::None:
-      break;
-    }
-    status.connected = link.connected;
-    if (link.connected && link.portal) {
-      status.signIn = link.portal->uri.empty() ? wire::SignIn::Manual : wire::SignIn::Browser;
-    }
-    status.checking = checkingConnectivity();
-    status.connecting = link.resolving;
-    status.ssid = link.ssid;
-    status.interfaceName = link.interfaceName;
-    status.ipv4 = link.ipv4;
-    status.wirelessEnabled = link.wirelessEnabled;
-    status.hotspot = link.hotspotActive;
-    status.vpn = link.vpnConnected;
     addProfileStatus(status);
     return nlohmann::json(status);
   });

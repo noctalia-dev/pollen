@@ -1,10 +1,36 @@
 #include "app/navigation.h"
 
 #include "catalog/catalog.h"
+#include "ui/ui_parts.h"
 
 #include <utility>
 
 namespace pollen {
+  std::unique_ptr<ScrollView>
+  categoryList(const Navigation& navigation, bool compact, std::function<void(Location)> open) {
+    auto list = ui::scrollView({.scrollbarVisible = true, .viewportPaddingH = 0, .viewportPaddingV = 0});
+    auto& content = *list->content();
+    content.setAlign(FlexAlign::Stretch);
+    content.setGap(Style::spaceXs);
+    const auto& location = navigation.location();
+    for (const auto& d : domains()) {
+      auto button =
+          parts::button(d.title(), d.icon, [open, id = d.id] { open({id, findPage(id) ? id : std::string{}}); });
+      button->setContentAlign(ButtonContentAlign::Start);
+      button->setPadding(Style::spaceSm, Style::spaceMd);
+      button->setGlyphSize(Style::fontSizeTitle * 1.125F);
+      if (compact) {
+        button->setFontSize(Style::fontSizeCaption);
+      }
+      if (d.id == location.domain && !isProfilePage(location.page)) {
+        button->setSelected(true);
+        list->requestScrollIntoView(button.get());
+      }
+      content.addChild(std::move(button));
+    }
+    return list;
+  }
+
   void Navigation::start(Location location) {
     resolveSection(location, {});
     m_location = std::move(location);
@@ -70,7 +96,11 @@ namespace pollen {
     const auto* field = highlight.empty() ? nullptr : &setting(highlight);
     if (page->inlineSection()) {
       m_sectionTarget = page;
-      location.page.clear();
+      if (findPage(location.domain)) {
+        location.page = location.domain;
+      } else {
+        location.page.clear();
+      }
       if (!field || !field->essential) {
         m_expanded.insert(page->id);
       }

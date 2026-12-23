@@ -25,15 +25,11 @@ namespace pollen {
     explicit NetworkPage(NetworkHost host);
     void addList(Flex& content);
     void refresh();
-    bool pending() const { return m_pending.has_value() || m_radio.has_value(); }
+    bool pending() const { return m_pending.has_value(); }
 
   private:
     using Clock = std::chrono::steady_clock;
     using Status = desktop::ipc::network::Status;
-    struct Radio {
-      bool target;
-      Clock::time_point deadline;
-    };
     struct Pending {
       std::string token;
       Clock::time_point deadline;
@@ -42,16 +38,13 @@ namespace pollen {
     void showEditor();
     void buildEditor(Flex& content);
     void buildFooter(Flex& footer);
-    void addConnection(Flex& content, const Status& status);
     void addIp(Flex& content, bool ipv6);
     void updateSave();
     void submit();
-    bool command(std::string_view name);
 
     NetworkHost m_host;
     std::expected<Status, std::string> m_status;
     std::optional<desktop::ipc::network::Edit> m_draft;
-    std::optional<Radio> m_radio;
     std::optional<Pending> m_pending;
     Button* m_save = nullptr;
   };

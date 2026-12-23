@@ -1,20 +1,15 @@
 #include "features/network/network_page.h"
 
 #include "pollen-desktop-ipc/client.h"
-#include "pollen-desktop-ipc/commands.h"
-#include "pollen-desktop-ipc/control_center.h"
 #include "ui/ui_parts.h"
-#include "util/string_utils.h"
 
 #include <algorithm>
-#include <array>
 #include <glib.h>
 
 namespace pollen {
   using namespace parts;
   using namespace std::chrono_literals;
   namespace wire = desktop::ipc::network;
-  namespace cmd = desktop::ipc::cmd;
   namespace {
     std::string kindName(std::string_view kind) {
       if (kind == wire::wired) {
@@ -23,7 +18,7 @@ namespace pollen {
       if (kind == wire::cellular) {
         return i18n::tr("settings.network.cellular");
       }
-      return i18n::tr(kind == wire::wifi ? "settings.network.wifi" : "settings.network.connected");
+      return i18n::tr("settings.network.wifi");
     }
 
     std::string_view kindIcon(std::string_view kind) {
@@ -86,16 +81,6 @@ namespace pollen {
     auto next = snapshot();
     bool changed = next != m_status;
     m_status = std::move(next);
-    if (m_radio) {
-      if (m_status && m_status->wirelessEnabled == m_radio->target) {
-        m_radio.reset();
-        changed = true;
-      } else if (Clock::now() >= m_radio->deadline) {
-        m_radio.reset();
-        m_host.feedback(i18n::tr("settings.network.radio-error"), Notice::Error);
-        changed = true;
-      }
-    }
     if (m_pending
         && ((m_status && (m_status->operation != m_pending->token || m_status->result != wire::pending))
             || Clock::now() >= m_pending->deadline)) {
@@ -120,87 +105,6 @@ namespace pollen {
     }
   }
 
-  bool NetworkPage::command(std::string_view name) {
-    constexpr std::array<std::string_view, 2> networkTab{desktop::ipc::control_center::panel, wire::page};
-    auto args =
-        name == cmd::panelOpen ? std::span<const std::string_view>(networkTab) : std::span<const std::string_view>{};
-    if (!desktop::ipc::command(desktop::ipc::socketPath(), name, args, {}, Clock::now() + 2s)) {
-      m_host.feedback(i18n::tr("settings.network.action-error"), Notice::Error);
-      return false;
-    }
-    return true;
-  }
-
-  void NetworkPage::addConnection(Flex& content, const Status& status) {
-    auto& group = optionGroup(content, i18n::tr("settings.network.connection"));
-    if (status.signIn != wire::SignIn::None) {
-      auto portal = fieldRow(
-          i18n::tr("settings.network.portal"),
-          i18n::tr(
-              status.signIn == wire::SignIn::Browser ? "settings.network.portal-detail"
-                                                     : "settings.network.portal-manual"
-          )
-      );
-      auto check = button(
-          i18n::tr(status.checking ? "settings.network.checking" : "settings.network.check-again"), "",
-          [this] {
-            command(cmd::networkCheck);
-            m_host.requestBody();
-          },
-          ButtonVariant::Outline
-      );
-      check->setEnabled(!status.checking);
-      portal->addChild(std::move(check));
-      if (status.signIn == wire::SignIn::Browser) {
-        portal->addChild(button(
-            i18n::tr("settings.network.sign-in"), "", [this] { command(cmd::networkSignIn); }, ButtonVariant::Primary
-        ));
-      }
-      group.addChild(std::move(portal));
-    }
-    auto link = row(Style::spaceMd);
-    link->setPadding(Style::spaceMd);
-    link->addChild(icon(status.connected ? kindIcon(status.kind) : "wifi-off"));
-    auto name = status.ssid.empty() ? kindName(status.kind) : status.ssid;
-    if (!status.connected) {
-      name = i18n::tr(status.connecting ? "settings.network.connecting" : "settings.network.disconnected");
-    }
-    std::vector<std::string> details;
-    if (status.connected && !status.interfaceName.empty()) {
-      details.push_back(status.interfaceName);
-    }
-    if (status.connected && !status.ipv4.empty()) {
-      details.push_back(status.ipv4);
-    }
-    if (status.vpn) {
-      details.push_back(i18n::tr("settings.network.vpn"));
-    }
-    if (status.hotspot) {
-      details.push_back(i18n::tr("settings.network.hotspot"));
-    }
-    link->addChild(copyBlock(name, StringUtils::join(details, "  ·  "), Style::fontSizeBody));
-    group.addChild(std::move(link));
-    auto wifi = fieldRow(i18n::tr("settings.network.wifi"));
-    wifi->addChild(
-        ui::toggle(
-            {.checkedImmediate = m_radio ? m_radio->target : status.wirelessEnabled,
-             .enabled = !m_radio,
-             .onChange =
-                 [this](bool enabled) {
-                   if (command(enabled ? cmd::wifiEnable : cmd::wifiDisable)) {
-                     m_radio = Radio{enabled, Clock::now() + 10s};
-                   }
-                   m_host.requestBody();
-                 },
-             .configure = [](Toggle& control) { control.setTabFocusKey("network.radio"); }}
-        )
-    );
-    group.addChild(std::move(wifi));
-    group.addChild(linkRow(icon("adjustments-horizontal"), i18n::tr("settings.network.join"), [this] {
-      command(cmd::panelOpen);
-    }));
-  }
-
   void NetworkPage::addList(Flex& content) {
     m_status = snapshot();
     if (!m_status) {
@@ -212,12 +116,10 @@ namespace pollen {
       content.addChild(infoBox(i18n::tr(key)));
       return;
     }
-    addConnection(content, *m_status);
     if (!m_status->managed || m_status->profiles.empty()) {
       content.addChild(infoBox(i18n::tr(m_status->managed ? "settings.network.empty" : "settings.network.unmanaged")));
       return;
     }
-    auto& group = optionGroup(content, i18n::tr("settings.network.profiles"));
     for (const auto& profile : m_status->profiles) {
       auto line = row(Style::spaceMd);
       line->setPadding(Style::spaceMd);
@@ -259,7 +161,7 @@ namespace pollen {
           std::move(options)
       );
       item->setTabFocusKey("network.profile." + profile.uuid);
-      group.addChild(std::move(item));
+      content.addChild(std::move(item));
     }
   }
 

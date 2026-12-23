@@ -128,12 +128,25 @@ namespace {
     };
     wait([&] { return service.hasStateSnapshot(); });
     TEST_CHECK(status().adapters.size() == 2 && status().active == first.address);
-    TEST_CHECK(status().devices.size() == 1 && status().devices.front().battery == 73);
+    TEST_CHECK(status().devices.size() == 1 && status().devices.front().address == remote);
+    TEST_CHECK(service.devices().front().hasBattery && service.devices().front().batteryPercent == 73);
     TEST_CHECK(!send({Action::RenameDevice, first.address, remote, "bad\nname"}));
-    TEST_CHECK(!send({Action::Connect, first.address, "unknown"}));
+    TEST_CHECK(!send({Action::Trust, first.address, "unknown"}));
     TEST_CHECK(!ipc.dispatch({{"cmd", cmd::bluetoothAction}, {"adapter", 123}}));
-    TEST_CHECK(send({Action::Scan, first.address}));
-    TEST_CHECK(send({Action::Scan, first.address}));
+    auto reject = [&](const char* action, const char* device = "") {
+      TEST_CHECK(!ipc.dispatch(
+          {{"cmd", cmd::bluetoothAction},
+           {"action", action},
+           {"adapter", service.state().address},
+           {"device", device},
+           {"name", ""}}
+      ));
+    };
+    reject("enable");
+    reject("disable");
+    reject("scan");
+    service.startDiscovery();
+    service.startDiscovery();
     wait([&] { return first.scans == 1; });
 
     BluetoothConfig config{.preferredAdapter = usb.address};
@@ -152,11 +165,16 @@ namespace {
           && status().discoverable;
     });
     TEST_CHECK(first.name == "Built-in" && first.alias == "Headphones" && !first.trusted && !first.visible);
-    TEST_CHECK(send({Action::Disconnect, usb.address, remote}));
-    wait([&] { return !status().devices.front().connected; });
-    TEST_CHECK(status().devices.front().battery < 0);
-    TEST_CHECK(send({Action::Connect, usb.address, remote}));
-    wait([&] { return status().devices.front().connected; });
+    const auto paired = status();
+    const auto path = service.devices().front().path;
+    reject("disconnect", remote);
+    TEST_CHECK(service.disconnectDevice(path));
+    wait([&] { return !service.devices().front().connected; });
+    TEST_CHECK(!service.devices().front().hasBattery && status() == paired);
+    reject("connect", remote);
+    TEST_CHECK(service.connect(path));
+    wait([&] { return service.devices().front().connected; });
+    TEST_CHECK(status() == paired);
 
     usb.adapter->emitInterfacesRemovedSignal();
     usb.device.reset();
@@ -172,9 +190,9 @@ namespace {
     TEST_CHECK(send({Action::Forget, usb.address, remote}));
     wait([&] { return status().devices.empty(); });
     TEST_CHECK(first.device && !usb.device);
-    TEST_CHECK(send({Action::Disable, usb.address}));
+    service.setPowered(false);
     wait([&] { return !status().powered; });
-    TEST_CHECK(first.powered && !send({Action::Scan, usb.address}));
+    TEST_CHECK(first.powered && !send({Action::Show, usb.address}));
     service.applyConfig({});
     TEST_CHECK(status().active == first.address && status().devices.size() == 1);
   }

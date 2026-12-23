@@ -89,8 +89,8 @@ namespace pollen {
     bool canRefreshConfig() const;
     void refreshServices();
     PageExtra visibleExtra() const;
-    bool networkVisible() const {
-      return m_navigation.location().page == desktop::ipc::network::page
+    bool connectionsVisible() const {
+      return m_navigation.location().domain == page(desktop::ipc::network::page).domain
           && m_navigation.query().empty()
           && !m_appPicker.isOpen();
     }

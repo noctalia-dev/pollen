@@ -94,6 +94,7 @@ namespace {
 
   void editProfile() {
     auto settings = example();
+    settings["802-11-wireless-security"]["psk"] = sdbus::Variant{std::string("private-passphrase")};
     auto profile = nm_profile::read(settings, 42);
     TEST_CHECK(profile && profile->name == "Library" && profile->kind == wire::wifi);
     TEST_CHECK(profile->autoconnect && profile->priority == 0 && profile->version == 42);
@@ -123,11 +124,17 @@ namespace {
     TEST_CHECK(ipv4.at("address-data").get<std::vector<VariantMap>>().front().contains("label"));
     TEST_CHECK(nm_profile::read(settings, 42) == next);
 
-    wire::Status status;
-    status.profiles.push_back(next);
-    status.signIn = wire::SignIn::Browser;
+    const wire::Status status{.managed = true, .profiles = {next}, .operation = "operation", .result = wire::saved};
     const nlohmann::json json = status;
-    TEST_CHECK(!json.dump().contains("key-mgmt"));
+    TEST_CHECK(
+        json.size() == 4
+        && json.contains("managed")
+        && json.contains("profiles")
+        && json.contains("operation")
+        && json.contains("result")
+    );
+    const auto serialized = json.dump();
+    TEST_CHECK(!serialized.contains("key-mgmt") && !serialized.contains("private-passphrase"));
     TEST_CHECK(json.get<wire::Status>() == status);
     const nlohmann::json request = wire::Edit{change, next, "operation"};
     TEST_CHECK(request.get<wire::Edit>().updated == next);

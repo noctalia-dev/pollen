@@ -1,10 +1,14 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
+
+class ScrollView;
 
 namespace pollen {
   struct Page;
@@ -64,4 +68,7 @@ namespace pollen {
     std::unordered_set<std::string_view> m_expanded; // Views of page IDs in the catalog.
     const Page* m_sectionTarget = nullptr;
   };
+
+  std::unique_ptr<ScrollView>
+  categoryList(const Navigation& navigation, bool compact, std::function<void(Location)> open);
 } // namespace pollen

@@ -37,6 +37,9 @@ namespace {
     TEST_CHECK(model.set(scale, 113) && model.displayLayout()[0].width == 3398);
     TEST_CHECK(model.set(scale, 100) && !model.displayDirty());
     TEST_CHECK(model.set(scale, 125));
+    TEST_CHECK(model.set(setting("nightlight.enabled"), true));
+    TEST_CHECK(model.resetPage("nightlight") && !std::get<bool>(model.get("nightlight.enabled")));
+    TEST_CHECK(model.displayDirty() && model.get("output.scale") == Value{125});
     auto layout = model.displayLayout();
     TEST_CHECK(layout[0].width == 3072 && layout[0].height == 1728);
     TEST_CHECK(layout[2].position.x == 3072 && layout[1].position.x == 4992);
@@ -63,6 +66,8 @@ namespace {
     TEST_CHECK(model.moveDisplay(1, {-1200, 0}) && model.beginDisplayPreview());
     model.keepDisplays();
     TEST_CHECK(!model.displays().positions.contains(0));
+    TEST_CHECK(model.set(setting("nightlight.enabled"), true));
+    TEST_CHECK(model.resetPage("displays") && std::get<bool>(model.get("nightlight.enabled")));
   }
 
   void stateValues() {
@@ -419,15 +424,21 @@ int main() {
     const auto hits = search(query, {}, false);
     TEST_CHECK(!hits.empty() && hits.front().pageId == "sound");
   }
-  TEST_CHECK(!page("bluetooth").inlineSection());
-  for (const auto* query : {"BlueZ", "Bluetooth battery", "pair headphones", "rename adapter"}) {
+  TEST_CHECK(page("bluetooth").inlineSection() && page("bluetooth").domain == "connections");
+  for (const auto* query : {"BlueZ", "paired devices", "discoverable", "rename adapter"}) {
     const auto hits = search(query);
     TEST_CHECK(!hits.empty() && hits.front().pageId == "bluetooth");
   }
-  TEST_CHECK(page("network").view == PageView::Network);
-  for (const auto* query : {"NetworkManager", "Wi-Fi DNS", "IPv6 gateway", "captive portal", "autoconnect"}) {
+  TEST_CHECK(page("network").inlineSection() && page("network").domain == "connections");
+  for (const auto* query : {"NetworkManager", "Wi-Fi DNS", "IPv6 gateway", "saved connections", "autoconnect"}) {
     const auto hits = search(query, {}, false);
     TEST_CHECK(!hits.empty() && hits.front().pageId == "network");
+  }
+  for (const auto* query : {"Bluetooth battery", "pair headphones", "captive portal"}) {
+    const auto hits = search(query, {}, false);
+    TEST_CHECK(std::ranges::none_of(hits, [](const SearchHit& hit) {
+      return page(hit.pageId).domain == "connections";
+    }));
   }
   for (const auto* query : {"add calendar account", "online accounts", "CalDAV"}) {
     const auto hits = search(query, {}, false);

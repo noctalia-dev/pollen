@@ -16,21 +16,13 @@ namespace bluetooth {
 
     wire::Status snapshot(const BluetoothService& service) {
       const auto& state = service.state();
-      wire::Status status{
-          .active = state.address,
-          .powered = state.powered,
-          .discoverable = state.discoverable,
-          .blocked = state.rfkillSoftBlocked
-      };
+      wire::Status status{.active = state.address, .powered = state.powered, .discoverable = state.discoverable};
       for (const auto& adapter : std::views::values(service.adapters())) {
         status.adapters.push_back({adapter.address, adapter.adapterName});
       }
       for (const auto& dev : service.devices()) {
         if (dev.paired) {
-          status.devices.push_back(
-              {dev.address, dev.alias, deviceGlyph(dev.kind), dev.connected, dev.connecting, dev.trusted,
-               dev.hasBattery ? static_cast<int>(dev.batteryPercent) : -1}
-          );
+          status.devices.push_back({dev.address, dev.alias, deviceGlyph(dev.kind), dev.trusted});
         }
       }
       return status;
@@ -50,16 +42,8 @@ namespace bluetooth {
         return std::unexpected("Unexpected Bluetooth name");
       }
       if (request.device.empty()) {
-        if (action == Action::Enable || action == Action::Disable) {
-          service.setPowered(action == Action::Enable);
-          return true;
-        }
         if (action == Action::RenameAdapter) {
           return service.rename({}, request.name);
-        }
-        if (state.powered && action == Action::Scan) {
-          service.startDiscovery();
-          return true;
         }
         if (state.powered && (action == Action::Show || action == Action::Hide)) {
           service.setDiscoverable(action == Action::Show);
@@ -75,10 +59,6 @@ namespace bluetooth {
       }
       const auto path = dev->path;
       switch (action) {
-      case Action::Connect:
-        return state.powered && !dev->connecting && service.connect(path);
-      case Action::Disconnect:
-        return state.powered && service.disconnectDevice(path);
       case Action::RenameDevice:
         return service.rename(path, request.name);
       case Action::Forget:

@@ -29,7 +29,9 @@ namespace pollen {
         {"desktop", "layout-dashboard"},
         {"workflow", "app-window"},
         {"input", "keyboard"},
-        {"devices", "device-desktop"},
+        {"displays", "device-desktop"},
+        {"sound", "volume"},
+        {"connections", "wifi"},
         {"online-accounts", "cloud"},
         {"security", "shield-lock"},
         {"system", "adjustments-horizontal"},
@@ -75,14 +77,17 @@ namespace pollen {
         {"tablet", "input", "device-tablet"},
         {"input-devices", "input", "adjustments-horizontal"},
         {.id = "displays",
-         .domain = "devices",
+         .domain = "displays",
          .icon = "device-desktop",
          .rebuildOnChange = true,
          .extra = PageExtra::DisplayMap},
-        {"nightlight", "devices", "sun-moon"},
-        {.id = "sound", .domain = "devices", .icon = "volume", .extra = PageExtra::Sound},
-        {.id = desktop::ipc::network::page, .domain = "devices", .icon = "wifi", .view = PageView::Network},
-        {.id = desktop::ipc::bluetooth::page, .domain = "devices", .icon = "bluetooth", .extra = PageExtra::Bluetooth},
+        {"nightlight", "displays", "sun-moon"},
+        {.id = "sound", .domain = "sound", .icon = "volume", .extra = PageExtra::Sound},
+        {.id = desktop::ipc::network::page, .domain = "connections", .icon = "wifi", .extra = PageExtra::Network},
+        {.id = desktop::ipc::bluetooth::page,
+         .domain = "connections",
+         .icon = "bluetooth",
+         .extra = PageExtra::Bluetooth},
         {.id = "online-accounts", .domain = "online-accounts", .icon = "cloud", .extra = PageExtra::CalendarAccounts},
         {"power", "security", "battery-charging"},
         {"login", "security", "lock"},
@@ -138,6 +143,10 @@ namespace pollen {
   }
 
   bool Page::inlineSection() const {
+    // Saved profiles supply the Network rows rather than catalog settings.
+    if (extra == PageExtra::Network) {
+      return true;
+    }
     // Conditional rows may all disappear without changing the page's destination (model_test).
     return std::ranges::any_of(settings(), [this](const Setting& s) {
       return s.page == id && s.listed && s.essential && !s.surface();
@@ -225,14 +234,14 @@ namespace pollen {
             + i18n::tr("settings.sound.input");
       }
       if (p.extra == PageExtra::Bluetooth) {
-        context += " BlueZ Bluetooth paired devices add pair rename adapter discoverable battery headset headphones "
-            + i18n::tr("settings.bluetooth.add")
+        context += " BlueZ Bluetooth preferred adapter rename trusted forget discoverable "
+            + i18n::tr("settings.bluetooth.paired")
             + " "
             + i18n::tr("settings.bluetooth.visible");
       }
-      if (p.view == PageView::Network) {
-        context += " NetworkManager Wi-Fi wifi Ethernet cellular IP IPv4 IPv6 gateway DNS autoconnect priority captive "
-                   "portal sign in";
+      if (p.extra == PageExtra::Network) {
+        context += " NetworkManager Wi-Fi wifi Ethernet cellular IP IPv4 IPv6 gateway DNS autoconnect priority "
+            + i18n::tr("settings.network.profiles");
       }
       if (p.extra == PageExtra::DefaultApps) {
         context += " " + i18n::tr("settings.apps.browse") + " " + i18n::tr("settings.apps.search");

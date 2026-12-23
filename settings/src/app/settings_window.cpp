@@ -37,17 +37,6 @@ namespace pollen {
         n.removeChild(n.children().back().get());
       }
     }
-
-    std::unique_ptr<Button>
-    navButton(std::string_view title, std::string_view glyph, bool active, std::function<void()> callback) {
-      auto b = button(title, glyph, std::move(callback), ButtonVariant::Ghost, Style::controlHeight);
-      b->setContentAlign(ButtonContentAlign::Start);
-      b->setPadding(Style::spaceSm, Style::spaceMd);
-      b->setGlyphSize(Style::fontSizeTitle * 1.125F);
-      b->setSelected(active);
-      return b;
-    }
-
   } // namespace
 
   SettingsWindow::SettingsWindow(
@@ -64,7 +53,7 @@ namespace pollen {
                   // Repaint without replacing focused controls or touching their pending edits.
                   m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
                   m_header.invalidateLogo();
-                  if (m_navigation.location().page.empty() && m_navigation.query().empty() && canRefreshConfig()) {
+                  if (m_navigation.atCategory() && m_navigation.query().empty() && canRefreshConfig()) {
                     // Category banners bake the palette into a texture when the screen is built. During an edit they
                     // wait for the next rebuild, which would discard a drag or unsaved text.
                     requestBody(true);
@@ -200,7 +189,7 @@ namespace pollen {
         m_network({
             .dialogs = m_dialogs,
             .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
-            .requestBody = [this] { refreshBody(networkVisible()); },
+            .requestBody = [this] { refreshBody(connectionsVisible()); },
         }),
         m_time({
             .dialogs = m_dialogs,
@@ -431,7 +420,7 @@ namespace pollen {
             {.width = width,
              .height = height,
              .minWidth = 800,
-             .minHeight = 580, // Fits every category and the account tile in the sidebar.
+             .minHeight = 580,
              .title = i18n::tr("settings.window.title"),
              .appId = kSettingsAppId}
         )) {
@@ -517,7 +506,8 @@ namespace pollen {
     if (ready && extra == PageExtra::Sound) {
       m_sound.refresh();
     }
-    if (ready && extra == PageExtra::Bluetooth) {
+    const bool connections = ready && connectionsVisible();
+    if (connections) {
       m_bluetooth.refresh();
     }
     if (m_calendar.pending() || extra == PageExtra::CalendarAccounts) {
@@ -529,7 +519,7 @@ namespace pollen {
     if (ready && extra == PageExtra::SystemClock) {
       m_time.refresh();
     }
-    if (m_network.pending() || (ready && networkVisible())) {
+    if (m_network.pending() || (connections && m_navigation.isExpanded(desktop::ipc::network::page))) {
       m_network.refresh();
     }
   }
@@ -676,24 +666,11 @@ namespace pollen {
     m_pickerDialog.detach();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
     const bool compact = w < 900;
-    auto sidebar = column(Style::spaceXs);
-    sidebar->setPadding(kBodyPad, Style::spaceMd, Style::spaceMd, Style::spaceMd);
-    for (const auto& d : domains()) {
-      auto b = navButton(
-          d.title(), d.icon, d.id == m_navigation.location().domain && !isProfilePage(m_navigation.location().page),
-          [this, id = d.id] {
-            // A category with its own page opens it directly instead of showing a single tile.
-            navigate({id, findPage(id) ? id : std::string{}});
-          }
-      );
-      if (compact) {
-        b->setFontSize(Style::fontSizeCaption);
-      }
-      sidebar->addChild(std::move(b));
-    }
+    auto categories = categoryList(m_navigation, compact, [this](Location target) { navigate(std::move(target)); });
+
     // Fit translated labels while keeping most of a narrow window for the page.
     auto& renderer = m_surface.renderTarget().renderer();
-    const float navWidth = sidebar->measure(renderer, LayoutConstraints{}).width;
+    const float navWidth = categories->content()->measure(renderer, LayoutConstraints{}).width + 2 * Style::spaceMd;
     const float rail = std::min(w * .30F, std::max(compact ? 192.F : 228.F, navWidth));
     m_root = box(ColorRole::SurfaceContainerLow, w, h);
     m_widgetDrag.setOverlayRoot(m_root.get());
@@ -707,11 +684,20 @@ namespace pollen {
 
     m_bodyWidth = w - rail;
     m_bodyHeight = h - Header::kHeight;
+    auto sidebar = column(Style::spaceXs);
     sidebar->setSize(rail, m_bodyHeight);
-    sidebar->addChild(ui::spacer());
-    sidebar->addChild(m_users.accountTile(renderer, isProfilePage(m_navigation.location().page), [this] {
+    sidebar->setPadding(kBodyPad, Style::spaceMd, Style::spaceMd, Style::spaceMd);
+    auto account = m_users.accountTile(renderer, isProfilePage(m_navigation.location().page), [this] {
       navigate({"system", "profile"});
-    }));
+    });
+    LayoutConstraints constraints;
+    constraints.setExactWidth(rail - 2 * Style::spaceMd);
+    const float accountHeight = account->measure(renderer, constraints).height;
+    categories->setSize(
+        rail - 2 * Style::spaceMd, m_bodyHeight - kBodyPad - Style::spaceMd - Style::spaceXs - accountHeight
+    );
+    sidebar->addChild(std::move(categories));
+    sidebar->addChild(std::move(account));
     place(*m_root, std::move(sidebar), 0, Header::kHeight);
 
     // Let the window clip the bottom and right strokes, leaving only the shared edge with the header and sidebar.

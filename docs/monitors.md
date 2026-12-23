@@ -14,7 +14,7 @@ Use your second display for a call, a browser or a document you want to keep in 
 
 ## Arrange your screens
 
-Open **Settings → Devices → Displays**. Choose **Identify** to show each active screen’s number and connector name for three seconds. The numbers match the display arrangement in Settings.
+Open **Settings → Displays**. Choose **Identify** to show each active screen’s number and connector name for three seconds. The numbers match the display arrangement in Settings.
 
 Select a numbered screen to change its resolution, scale or orientation. Drag the screens to match your desk. The screens stay edge to edge so the pointer can cross between them. Their ends and centers snap into alignment. Hold **Shift** to turn off alignment snapping and move one pixel at a time.
 
@@ -24,11 +24,11 @@ Choose **Preview** to try the layout. Choose **Keep changes** within 15 seconds 
 
 If a display falls back to another mode, the preview explains why. For example, a screen can stay in SDR when you choose HDR. **Keep changes** saves your preference. Check the note under the setting to see what the screen is using.
 
-**Reset page** restores the layout from your Umbriel configuration. You can preview this layout before saving it. Clear any temporary display overrides you set through Umbriel before starting a preview.
+The reset arrow beside **Displays** restores the layout from your Umbriel configuration without changing Night Light. You can preview this layout before saving it. Clear any temporary display overrides you set through Umbriel before starting a preview.
 
 ## Fullscreen games and video
 
-Select a screen in **Settings → Devices → Displays** and look under **Display features**. **Direct scanout** lets compatible fullscreen apps send frames straight to the display, which can reduce GPU work.
+Select a screen in **Settings → Displays** and look under **Display features**. **Direct scanout** lets compatible fullscreen apps send frames straight to the display, which can reduce GPU work.
 
 **Allow tearing** can reduce input lag, but you may see a horizontal split during motion. Turn it on for the display before requesting tearing in a [window rule](reference/rules.md#windowrule).
 

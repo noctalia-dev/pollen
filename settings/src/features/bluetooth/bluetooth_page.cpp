@@ -3,15 +3,12 @@
 #include "app/toast.h"
 #include "dialogs/dialogs.h"
 #include "pollen-desktop-ipc/client.h"
-#include "pollen-desktop-ipc/commands.h"
-#include "pollen-desktop-ipc/control_center.h"
 #include "ui/controls/select.h"
 #include "ui/setting_controls.h"
 #include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <memory>
 
@@ -36,9 +33,6 @@ namespace pollen {
       auto dev = std::ranges::find(state.devices, request.device, &wire::Device::address);
       const bool found = dev != state.devices.end();
       switch (request.action) {
-      case Action::Enable:
-      case Action::Disable:
-        return state.powered == (request.action == Action::Enable);
       case Action::Show:
       case Action::Hide:
         return state.discoverable == (request.action == Action::Show);
@@ -46,15 +40,11 @@ namespace pollen {
         return std::ranges::contains(state.adapters, wire::Adapter{request.adapter, request.name});
       case Action::RenameDevice:
         return found && dev->name == request.name;
-      case Action::Connect:
-      case Action::Disconnect:
-        return found && dev->connected == (request.action == Action::Connect);
       case Action::Trust:
       case Action::Untrust:
         return found && dev->trusted == (request.action == Action::Trust);
       case Action::Forget:
         return !found;
-      case Action::Scan:
       case Action::Invalid:
         return false;
       }
@@ -66,19 +56,13 @@ namespace pollen {
       : m_page(std::move(page)), m_controls(controls) {}
 
   void BluetoothPage::refresh() {
-    auto next = snapshot();
+    // The lazy paired list must use the adapter snapshot its heading was built for.
+    const auto next = snapshot();
     bool changed = next != m_status;
-    m_status = std::move(next);
     if (m_pending) {
-      const bool current = m_status && m_status->active == m_pending->adapter;
-      const bool done = current && applied(*m_status, *m_pending);
-      const bool connectFailed = current
-          && m_pending->action == Action::Connect
-          && !done
-          && std::ranges::none_of(m_status->devices, [this](const auto& dev) {
-                                   return dev.address == m_pending->device && dev.connecting;
-                                 });
-      if (!current || done || connectFailed || Clock::now() >= m_deadline) {
+      const bool current = next && next->active == m_pending->adapter;
+      const bool done = current && applied(*next, *m_pending);
+      if (!current || done || Clock::now() >= m_deadline) {
         if (!done) {
           m_page.toast.show(i18n::tr("settings.bluetooth.error"), Notice::Error);
         }
@@ -87,7 +71,9 @@ namespace pollen {
         changed = true;
       }
     }
-    if (changed && m_page.navigation.location().page == wire::page && m_page.navigation.query().empty()) {
+    if (changed
+        && m_page.navigation.location().domain == page(wire::page).domain
+        && m_page.navigation.query().empty()) {
       m_page.requestBody(true);
     }
   }
@@ -96,49 +82,34 @@ namespace pollen {
     auto reply = desktop::ipc::bluetoothAction(desktop::ipc::socketPath(), request, Clock::now() + 2s);
     if (!reply || !reply->get<bool>()) {
       m_page.toast.show(i18n::tr("settings.bluetooth.error"), Notice::Error);
-    } else if (request.action != Action::Scan) {
+    } else {
       // BlueZ confirms writes through property and interface changes after the IPC reply.
-      m_deadline = Clock::now() + (request.action == Action::Connect ? 30s : 6s);
+      m_deadline = Clock::now() + 6s;
       m_pending = std::move(request);
       m_check.startRepeating(250ms, [this] { refresh(); });
     }
     m_page.requestBody(true);
   }
 
-  void BluetoothPage::addList(Flex& content) {
+  bool BluetoothPage::addPreferences(Flex& summary) {
     m_status = snapshot();
     if (!m_status || m_status->active.empty()) {
-      content.addChild(
+      summary.addChild(
           infoBox(i18n::tr(m_status ? "settings.bluetooth.no-adapter" : "settings.bluetooth.unavailable"))
       );
-      return;
+      return false;
     }
-    const auto& status = *m_status;
-    addAdapter(optionGroup(content, {}), status);
-    auto header = row();
-    auto title = sectionTitle(i18n::tr("settings.bluetooth.paired"));
-    title->setFlexGrow(1);
-    header->addChild(std::move(title));
-    auto add = addButton(i18n::tr("settings.bluetooth.add"), [this, adapter = status.active] {
-      constexpr std::array<std::string_view, 2> args{desktop::ipc::control_center::panel, wire::page};
-      if (!desktop::ipc::command(
-              desktop::ipc::socketPath(), desktop::ipc::cmd::panelOpen, args, {}, Clock::now() + 2s
-          )) {
-        m_page.toast.show(i18n::tr("settings.bluetooth.error"), Notice::Error);
-        return;
-      }
-      send({Action::Scan, adapter});
-    });
-    add->setEnabled(status.powered && !m_pending);
-    add->inputArea()->setTabFocusKey("bluetooth.add");
-    header->addChild(std::move(add));
-    content.addChild(std::move(header));
-    if (status.devices.empty()) {
-      content.addChild(infoBox(i18n::tr(status.powered ? "settings.bluetooth.empty" : "settings.bluetooth.off")));
-      return;
+    addAdapter(summary, *m_status);
+    if (m_status->devices.empty()) {
+      summary.addChild(infoBox(i18n::tr("settings.bluetooth.empty")));
+      return false;
     }
-    auto& devices = optionGroup(content, {});
-    for (const auto& device : status.devices) {
+    return true;
+  }
+
+  void BluetoothPage::addPaired(Flex& body) {
+    auto& devices = subgroup(body, {});
+    for (const auto& device : m_status->devices) {
       addDevice(devices, device);
     }
   }
@@ -149,19 +120,6 @@ namespace pollen {
       return;
     }
     const auto address = status.active;
-    const auto* summary = status.powered ? "settings.bluetooth.on"
-        : status.blocked                 ? "settings.bluetooth.blocked"
-                                         : "settings.bluetooth.off";
-    auto power = fieldRow(i18n::tr("settings.bluetooth.power"), i18n::tr(summary));
-    power->addChild(
-        ui::toggle(
-            {.checkedImmediate = status.powered,
-             .enabled = !m_pending,
-             .onChange = [this, address](bool enabled) { send({enabled ? Action::Enable : Action::Disable, address}); },
-             .configure = [](Toggle& control) { control.setTabFocusKey("bluetooth.power"); }}
-        )
-    );
-    group.addChild(std::move(power));
 
     const auto& field = setting(wire::adapterSetting);
     const auto preferred = selected(m_page.model, field.id);
@@ -188,6 +146,7 @@ namespace pollen {
                }}
           )
       );
+      m_controls.markHighlight(*line, field);
       group.addChild(std::move(line));
     }
     auto name = fieldRow(i18n::tr("settings.bluetooth.computer"), active->name);
@@ -218,23 +177,7 @@ namespace pollen {
     auto line = row(Style::spaceMd);
     line->setPadding(Style::spaceMd);
     line->addChild(icon(device.glyph));
-    auto detail = i18n::tr(
-        device.connecting      ? "settings.bluetooth.connecting"
-            : device.connected ? "settings.bluetooth.connected"
-                               : "settings.bluetooth.disconnected"
-    );
-    if (device.battery >= 0) {
-      detail += "  ·  " + i18n::tr("settings.bluetooth.battery", "level", std::to_string(device.battery));
-    }
-    line->addChild(copyBlock(device.name, detail, Style::fontSizeBody));
-    const auto action = device.connected ? Action::Disconnect : Action::Connect;
-    auto connect = button(
-        i18n::tr(device.connected ? "settings.bluetooth.disconnect" : "settings.bluetooth.connect"), "",
-        [this, action, adapter, address] { send({action, adapter, address}); }, ButtonVariant::Outline
-    );
-    connect->setEnabled(status.powered && !device.connecting && !m_pending);
-    connect->inputArea()->setTabFocusKey("bluetooth.connect." + key);
-    line->addChild(std::move(connect));
+    line->addChild(copyBlock(device.name, {}, Style::fontSizeBody));
     const bool expanded = m_expanded == key;
     auto more = button("", expanded ? "chevron-up" : "chevron-down", [this, key, expanded] {
       m_expanded = expanded ? "" : key;

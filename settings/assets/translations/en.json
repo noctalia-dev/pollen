@@ -62,30 +62,19 @@
       "visible": "Discoverable by nearby devices",
       "hint": "With Bluetooth on, let nearby devices find this computer to start pairing.",
       "error": "Could not complete the Bluetooth action. Check the adapter and try again.",
-      "add": "Add device",
       "address": "Device address",
-      "battery": "{level}% battery",
-      "blocked": "Bluetooth is blocked. Turn it on to try unblocking it.",
       "computer": "This computer",
       "computer-hint": "Nearby devices see this name.",
       "confirm": "Forget “{name}”? You’ll need to pair it again to reconnect.",
-      "connect": "Connect",
-      "connected": "Connected",
-      "connecting": "Connecting…",
       "details": "Device settings for {name}",
-      "disconnect": "Disconnect",
-      "disconnected": "Disconnected",
-      "empty": "No paired devices. Choose Add device to scan nearby.",
+      "empty": "No paired devices.",
       "fallback": "Your preferred adapter is unavailable. Pollen will switch back when it returns.",
       "forget": "Forget device",
       "invalid-name": "Enter a shorter, nonempty name without line breaks.",
       "name": "Name",
       "name-hint": "Only this computer uses this name.",
       "no-adapter": "No Bluetooth adapter found.",
-      "off": "Turn on Bluetooth to connect or add devices.",
-      "on": "On",
       "paired": "Paired devices",
-      "power": "Bluetooth",
       "rename": "Rename",
       "trust-hint": "Trust this device to reconnect and use services without asking.",
       "trusted": "Auto-reconnect",
@@ -125,22 +114,9 @@
       "ambiguous": "That time occurs twice when the clocks move back. Choose a different time."
     },
     "network": {
-      "connection": "Current connection",
-      "connected": "Connected",
-      "disconnected": "Not connected",
-      "connecting": "Connecting…",
       "wifi": "Wi-Fi",
       "cellular": "Mobile data",
       "ethernet": "Ethernet",
-      "vpn": "VPN connected",
-      "hotspot": "Hotspot active",
-      "join": "Join a network in Control Center",
-      "portal": "Network sign-in required",
-      "portal-detail": "Sign in with your browser, then check again.",
-      "portal-manual": "Open a web page in your browser, then check again.",
-      "sign-in": "Sign in",
-      "check-again": "Check again",
-      "checking": "Checking…",
       "profiles": "Saved connections",
       "unavailable": "Pollen Desktop is waiting for a network service. Check that NetworkManager is running.",
       "unreachable": "Could not reach Pollen Desktop. Start it to use network controls.",
@@ -172,9 +148,7 @@
       "saving": "Saving connection…",
       "saved": "Connection saved. Reconnect to use the new settings.",
       "stale": "This connection changed. Close the editor and reopen it to load the latest settings.",
-      "save-error": "Could not save this connection. Check your permissions and connection settings.",
-      "action-error": "Could not complete the network action. Check the current connection and try again.",
-      "radio-error": "Could not change the Wi-Fi state."
+      "save-error": "Could not save this connection. Check your permissions and connection settings."
     },
     "calendar": {
       "accounts": "Calendar accounts",
@@ -789,9 +763,17 @@
     },
     "navigation": {
       "categories": {
-        "devices": {
-          "summary": "Displays, night light, sound, network and Bluetooth.",
-          "title": "Devices"
+        "displays": {
+          "summary": "Monitor layout, scale, night light and brightness.",
+          "title": "Displays"
+        },
+        "sound": {
+          "summary": "Output, microphone and desktop sounds.",
+          "title": "Sound"
+        },
+        "connections": {
+          "summary": "Saved networks and Bluetooth preferences.",
+          "title": "Connections"
         },
         "extensions": {
           "summary": "Turn plugins on or off and choose where they come from.",
@@ -978,11 +960,11 @@
           "title": "Bars"
         },
         "network": {
-          "summary": "Manage Wi-Fi, saved connections, IP addresses and DNS.",
+          "summary": "Edit Wi-Fi, Ethernet and mobile profiles, IP addresses and DNS.",
           "title": "Network"
         },
         "bluetooth": {
-          "summary": "Pair devices, check batteries and manage connections.",
+          "summary": "Choose an adapter and manage paired devices.",
           "title": "Bluetooth"
         },
         "clipboard": {

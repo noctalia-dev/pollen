@@ -10,7 +10,7 @@ references:
 
 # Change the volume or microphone
 
-Open **Settings → Devices → Sound** to choose your default output and microphone. You can also switch devices in **Control Center → Audio**.
+Open **Settings → Sound** to choose your default output and microphone. You can also switch devices in **Control Center → Audio**.
 
 ## Switch to headphones
 
@@ -50,4 +50,4 @@ For playback controls, open **Control Center → Media**. If several players are
 
 ## Turn off desktop sounds
 
-Open **Settings → Devices → Sound**. You can silence individual events, such as taking a screenshot or changing the volume, or turn off desktop sounds together. Apps can still play their own sounds.
+Open **Settings → Sound**. You can silence individual events, such as taking a screenshot or changing the volume, or turn off desktop sounds together. Apps can still play their own sounds.

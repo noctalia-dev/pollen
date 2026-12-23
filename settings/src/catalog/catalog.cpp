@@ -342,8 +342,8 @@ namespace pollen {
               entry(desktop::ipc::bluetooth::adapterSetting, "bluetooth", "general", O::Shell, "")
                   .unlisted()
                   .effect(Effect::Rebuild),
-              toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false),
-              toggle("bluetooth.connection_notifications", "bluetooth", "general", O::Shell, false),
+              toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false).asEssential(),
+              toggle("bluetooth.connection_notifications", "bluetooth", "general", O::Shell, false).asEssential(),
 
               toggle("idle.behavior.lock.enabled", "power", "when-idle", O::Shell, false).asEssential(),
               stepper("idle.behavior.lock.timeout", "power", "when-idle", O::Shell, 10, 1, 60, 1, " min")

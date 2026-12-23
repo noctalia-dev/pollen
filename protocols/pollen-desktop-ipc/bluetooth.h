@@ -24,34 +24,19 @@ namespace pollen::desktop::ipc::bluetooth {
 
   struct Device {
     std::string address, name, glyph;
-    bool connected = false, connecting = false, trusted = false;
-    int battery = -1;
+    bool trusted = false;
     bool operator==(const Device&) const = default;
   };
 
   struct Status {
     std::vector<Adapter> adapters;
     std::string active;
-    bool powered = false, discoverable = false, blocked = false;
+    bool powered = false, discoverable = false;
     std::vector<Device> devices;
     bool operator==(const Status&) const = default;
   };
 
-  enum class Action {
-    Invalid,
-    Enable,
-    Disable,
-    Show,
-    Hide,
-    Scan,
-    RenameAdapter,
-    Connect,
-    Disconnect,
-    RenameDevice,
-    Trust,
-    Untrust,
-    Forget
-  };
+  enum class Action { Invalid, Show, Hide, RenameAdapter, RenameDevice, Trust, Untrust, Forget };
 
   struct Request {
     Action action = Action::Invalid;

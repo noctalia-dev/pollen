@@ -136,12 +136,25 @@ function input() {
   ];
 }
 
-function devices() {
-  const sound = [];
+function displays() {
+  return [
+    panel(104, 19, 131, 75, 8),
+    line(169, 94, 169, 102, 7),
+    line(148, 103, 190, 103, 4),
+    dot(169, 56, 23, 'ink', 0.15),
+    dot(169, 56, 14, 'glow'),
+    '<path class="stroke-ink" stroke-width="3" d="M169 29v6 M169 77v6 M142 56h6 M190 56h6 M150 37l4 4 M184 71l4 4 M150 75l4 -4 M184 41l4 -4"/>',
+    spark(78, 70, 5),
+    spark(265, 34, 6),
+  ];
+}
+
+function sound() {
+  const bars = [];
   for (let i = -21; i <= 21; i++) {
     const x = 169 + i * 6;
     const amplitude = 2 + Math.exp(-0.005 * i * i) * (11 + 14 * Math.cos(i * 0.69) ** 2);
-    sound.push(
+    bars.push(
       line(
         x,
         (56 - amplitude).toFixed(2),
@@ -153,12 +166,28 @@ function devices() {
       ),
     );
   }
+  return [...bars, spark(91, 83, 5), spark(244, 27, 7)];
+}
+
+function connections() {
   return [
-    panel(104, 19, 131, 75, 8),
-    line(169, 94, 169, 102, 7),
-    line(148, 103, 190, 103, 4),
-    ...sound,
-    spark(265, 34, 6),
+    line(75, 67, 112, 26, 3, 'muted'),
+    line(112, 26, 169, 58, 3),
+    line(169, 58, 122, 93, 3),
+    line(169, 58, 222, 24, 3),
+    line(169, 58, 239, 85, 3),
+    line(239, 85, 270, 49, 3, 'muted'),
+    dot(75, 67, 6, 'glow'),
+    dot(112, 26, 10),
+    dot(122, 93, 8, 'glow'),
+    dot(169, 58, 20, 'base'),
+    dot(169, 58, 14),
+    dot(169, 58, 7, 'glow'),
+    dot(222, 24, 8, 'glow'),
+    dot(239, 85, 11),
+    dot(270, 49, 6, 'glow'),
+    spark(80, 23, 5),
+    spark(195, 96, 6),
   ];
 }
 
@@ -252,8 +281,8 @@ const styles = Object.entries(colors).map(
   ([role, color]) => `.${role} { fill: ${color} } .stroke-${role} { stroke: ${color} }`,
 );
 for (const [id, draw] of Object.entries({
-  personal, 'bars-panels': barsPanels, desktop, workflow, input, devices, 'online-accounts': onlineAccounts, security,
-  system, extensions,
+  personal, 'bars-panels': barsPanels, desktop, workflow, input, displays, sound, connections,
+  'online-accounts': onlineAccounts, security, system, extensions,
 })) {
   // Leave vertical bleed for a center crop at narrow window sizes.
   const svg = [

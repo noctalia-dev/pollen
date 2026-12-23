@@ -1,7 +1,10 @@
+#include "app/navigation.h"
 #include "core/application_identity.h"
 #include "core/input/keybind_matcher.h"
 #include "features/apps/startup_view.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/bluetooth.h"
+#include "pollen-desktop-ipc/network.h"
 #include "render/scene/input_area.h"
 #include "test_check.h"
 #include "ui/controls/drag_source.h"
@@ -23,6 +26,54 @@ namespace {
   void submit(Input& input, std::string_view text) {
     input.setValue(text);
     input.inputArea()->dispatchFocusLoss();
+  }
+
+  void categoryNavigation() {
+    UiTestRenderer renderer;
+    Navigation nav;
+    nav.start({domains().back().id, {}});
+    const auto open = [&](Location target) { nav.open(std::move(target), {}); };
+    auto compact = categoryList(nav, true, open);
+    compact->setSize(168, 420);
+    compact->layout(renderer);
+    auto& last = child<Button>(*compact->content(), domains().size() - 1);
+    TEST_CHECK(last.selected() && compact->scrollOffset() > 0);
+    TEST_CHECK(last.y() >= compact->scrollOffset());
+    TEST_CHECK(last.y() + last.height() <= compact->scrollOffset() + compact->contentViewportHeight());
+
+    auto list = categoryList(nav, false, open);
+    list->setSize(204, 620);
+    list->layout(renderer);
+    TEST_CHECK(!list->scrollable());
+    for (const auto* id : {"displays", "sound"}) {
+      const auto it = std::ranges::find(domains(), id, &Domain::id);
+      TEST_CHECK(it != domains().end());
+      auto& button = child<Button>(*list->content(), it - domains().begin());
+      button.inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+      TEST_CHECK(nav.atCategory() && nav.location() == (Location{id, id}));
+    }
+  }
+
+  void sectionNavigation() {
+    Navigation nav;
+    const Location displays{"displays", "displays"};
+    const Location connections{"connections", {}};
+    nav.start({"displays", "nightlight"});
+    TEST_CHECK(nav.atCategory() && nav.location() == displays);
+    TEST_CHECK(nav.sectionTarget() == &page("nightlight") && nav.isExpanded("nightlight"));
+    for (const auto* id : {desktop::ipc::network::page, desktop::ipc::bluetooth::page}) {
+      nav.open({"connections", id}, {});
+      TEST_CHECK(nav.atCategory() && nav.location() == connections);
+      TEST_CHECK(nav.sectionTarget() == &page(id) && nav.isExpanded(id));
+      nav.clearSectionTarget();
+    }
+    TEST_CHECK(nav.canGoBack());
+    nav.back();
+    TEST_CHECK(nav.location() == displays && nav.isExpanded("nightlight"));
+    TEST_CHECK(!nav.canGoBack() && nav.canGoForward());
+    nav.forward();
+    TEST_CHECK(nav.location() == connections && !nav.canGoForward());
+    TEST_CHECK(nav.isExpanded(desktop::ipc::network::page) && nav.isExpanded(desktop::ipc::bluetooth::page));
   }
 
   void reorderChips() {
@@ -440,6 +491,8 @@ int main() {
   KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
     return key == XKB_KEY_space && mods == 0;
   });
+  categoryNavigation();
+  sectionNavigation();
   reorderChips();
   startupControls();
   reorderDrops();

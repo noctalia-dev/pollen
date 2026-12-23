@@ -45,6 +45,14 @@ namespace pollen {
       domainHub(content);
     } else {
       detail(content, refreshed);
+      const auto& location = m_page.navigation.location();
+      if (location.page == location.domain) {
+        for (const auto& p : pages()) {
+          if (p.domain == location.domain && p.id != location.page && p.inlineSection()) {
+            addInlineSection(content, p);
+          }
+        }
+      }
     }
   }
 
@@ -143,7 +151,7 @@ namespace pollen {
   }
 
   std::unique_ptr<Button> Pages::resetButton(const Page& p) {
-    const bool section = p.inlineSection();
+    const bool section = p.inlineSection() || p.id == p.domain;
     auto reset = button(
         section ? std::string{}
                 : i18n::tr(
@@ -229,15 +237,19 @@ namespace pollen {
         continue;
       }
       addTiles();
-      std::vector<const Setting*> fields;
-      for (const auto& s : settings()) {
-        if (s.page == p.id && s.listed) {
-          fields.push_back(&s);
-        }
-      }
-      addOptions(content, p, fields);
+      addInlineSection(content, p);
     }
     addTiles();
+  }
+
+  void Pages::addInlineSection(Flex& content, const Page& p) {
+    std::vector<const Setting*> fields;
+    for (const auto& s : settings()) {
+      if (s.page == p.id && s.listed) {
+        fields.push_back(&s);
+      }
+    }
+    addOptions(content, p, fields);
   }
 
   void Pages::addOptions(Flex& content, const Page& p, const std::vector<const Setting*>& fields) {
@@ -259,8 +271,8 @@ namespace pollen {
     if (!slots.empty()) {
       m_host.controls.addSections(content, slots);
     }
-    const bool expandable = !rest.empty();
-    if (essentials.empty() && !expandable && p.extra != PageExtra::LayoutPicker) {
+    const bool network = p.extra == PageExtra::Network;
+    if (essentials.empty() && rest.empty() && p.extra != PageExtra::LayoutPicker && !network) {
       return;
     }
     auto heading = row(Style::spaceSm);
@@ -271,12 +283,6 @@ namespace pollen {
     auto title = sectionTitle(bars ? i18n::tr("settings.widgets.bar-options") : p.title());
     title->setFlexGrow(1);
     heading->addChild(std::move(title));
-    if (!bars && !unavailable) {
-      // Keeps reset in one column and clear of the chevron, also where nothing expands.
-      const float clearance = Style::spaceMd + (expandable ? 0 : Style::controlHeightSm + Style::spaceXs);
-      heading->setPadding(0, clearance, 0, 0);
-      heading->addChild(resetButton(p));
-    }
     auto summary = column(0);
     if (p.extra == PageExtra::LayoutPicker) {
       auto picker = column(0);
@@ -286,6 +292,27 @@ namespace pollen {
       std::ranges::stable_partition(rest, [](const Setting* field) {
         return std::ranges::contains(field->visibleWhen, "layout.mode", &Condition::key);
       });
+    }
+    std::function<void(Flex&)> more;
+    if (network) {
+      summary->addChild(fieldRow(i18n::tr("settings.network.profiles"), p.summary()));
+      more = [this](Flex& body) { m_host.network.addList(body); };
+    } else if (p.extra == PageExtra::Bluetooth && m_host.bluetooth.addPreferences(*summary)) {
+      heading->addChild(
+          text(i18n::tr("settings.bluetooth.paired"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
+      );
+      more = [this](Flex& body) { m_host.bluetooth.addPaired(body); };
+    } else if (!rest.empty()) {
+      more = [this, rest = std::move(rest)](Flex& body) mutable {
+        std::ranges::stable_partition(rest, [](const Setting* field) { return !field->placeholder(); });
+        m_host.controls.addSections(body, rest, true);
+      };
+    }
+    if (!bars && !unavailable && !network) {
+      // Keeps reset in one column and clear of the chevron, also where nothing expands.
+      const float clearance = Style::spaceMd + (more ? 0 : Style::controlHeightSm + Style::spaceXs);
+      heading->setPadding(0, clearance, 0, 0);
+      heading->addChild(resetButton(p));
     }
     if (p.id == "wallpaper") {
       summary->addChild(wallpaperRow());
@@ -298,14 +325,6 @@ namespace pollen {
       summary->addChild(std::move(accounts));
     }
     m_host.controls.addSettingRows(*summary, essentials);
-
-    std::function<void(Flex&)> more;
-    if (expandable) {
-      more = [this, rest = std::move(rest)](Flex& body) mutable {
-        std::ranges::stable_partition(rest, [](const Setting* field) { return !field->placeholder(); });
-        m_host.controls.addSections(body, rest, true);
-      };
-    }
     addOptionSection(content, m_page.navigation, p, std::move(heading), std::move(summary), std::move(more));
   }
 
@@ -384,12 +403,16 @@ namespace pollen {
     const bool unavailable = !m_page.config.umbriel().writable() && fields != UmbrielFields::None;
     const bool explanationOnly = unavailable && fields == UmbrielFields::All;
     if (p.id == p.domain) {
-      content.addChild(categoryBanner(m_page.renderer(), domain(p.domain), m_page.layout.width - 2));
+      const bool resettable = p.extra == PageExtra::Sound
+          || (p.extra == PageExtra::DisplayMap
+              && !unavailable
+              && !m_page.model.displayPreviewing()
+              && !m_page.model.monitors().empty());
+      content.addChild(categoryBanner(
+          m_page.renderer(), domain(p.domain), m_page.layout.width - 2, resettable ? resetButton(p) : nullptr
+      ));
     } else {
-      const bool resettable = !explanationOnly
-          && (p.extra != PageExtra::DisplayMap || !m_page.model.displayPreviewing())
-          && p.extra != PageExtra::DefaultApps
-          && p.view != PageView::Network;
+      const bool resettable = !explanationOnly && p.extra != PageExtra::DefaultApps;
       content.addChild(pageHeading(
           {}, p.title(), explanationOnly ? std::string{} : p.summary(), resettable ? resetButton(p) : nullptr
       ));
@@ -403,9 +426,6 @@ namespace pollen {
       content.addChild(infoBox(i18n::tr("settings.window.runtime-overrides")));
     }
     switch (p.view) {
-    case PageView::Network:
-      m_host.network.addList(content);
-      return;
     case PageView::Profile:
       m_host.controls.markHighlight(m_host.users.addList(content, m_page.renderer()), setting("shell.avatar_path"));
       optionGroup(content, i18n::tr("settings.users.desktop"))
@@ -438,9 +458,6 @@ namespace pollen {
       break;
     case PageExtra::Sound:
       m_host.sound.addControls(content);
-      break;
-    case PageExtra::Bluetooth:
-      m_host.bluetooth.addList(content);
       break;
     case PageExtra::SystemClock:
       m_host.time.addControls(content);

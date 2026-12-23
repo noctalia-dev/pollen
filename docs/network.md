@@ -21,21 +21,21 @@ You can close Control Center to look up a password and return to the prompt. Wit
 
 ## Sign in on a public network
 
-If a hotel, airport or café requires web sign-in, choose **Sign in** from the notification, **Control Center → Network** or **Settings → Devices → Network**. Finish in your default browser, then choose **Check again** if the prompt is still there.
+If a hotel, airport or café requires web sign-in, choose **Sign in** from the notification or **Control Center → Network**. Finish in your default browser, then choose **Check again** in Control Center if the prompt is still there.
 
 Pollen relies on NetworkManager’s connectivity check. If checks are disabled or there’s no sign-in button, try opening an HTTP page in your browser to bring up the network’s sign-in page.
 
 ## Edit a saved connection
 
-Open **Settings → Devices → Network** and select a saved Wi-Fi, Ethernet or mobile connection. NetworkManager lists saved networks even when they’re out of range.
+Open **Settings → Connections**, expand **Network** and select a saved Wi-Fi, Ethernet or mobile connection. NetworkManager lists saved networks even when they’re out of range.
 
 Turn off **Connect automatically** to join only when you choose. To set a fixed address, choose **Manual** under IPv4 or IPv6 and include the prefix length, for example `192.0.2.10/24`. To use only your own DNS servers with automatic addressing, turn off **Use DNS from the network** and enter the server addresses.
 
-Save your changes and reconnect when you’re ready to use them.
+Save your changes, then reconnect in **Control Center → Network** when you’re ready to use them.
 
 ## Choose a preferred network
 
-If your computer keeps joining the wrong network at home, click a saved network in range and raise its **Priority** above the other one. NetworkManager uses this preference when choosing where to connect automatically.
+If your computer keeps joining the wrong network at home, open the saved connection you prefer and raise its **Priority** above the other one. NetworkManager uses this preference when choosing where to connect automatically.
 
 ## If you can’t connect
 
