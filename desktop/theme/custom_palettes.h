@@ -27,7 +27,7 @@ namespace pollen::desktop::theme {
   struct GeneratedPalette;
 
   std::filesystem::path customPaletteDir();
-  std::filesystem::path customPalettePath(std::string_view name);
+  std::filesystem::path customPalettePath(std::string_view nameOrPath);
   std::vector<AvailablePalette> availableCustomPalettes();
 
   std::string suggestCustomPaletteName(std::string_view wallpaperPath, std::string_view scheme);

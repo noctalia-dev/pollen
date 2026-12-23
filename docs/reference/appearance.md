@@ -56,7 +56,7 @@ Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colo
 | --- | --- | --- | --- |
 | `builtin` | string | `"Pollen"` | Name of a bundled palette. |
 | `community_palette` | string | `"Oxocarbon"` | Name of a downloaded community palette. |
-| `custom_palette` | string | `""` | Name of a local palette file without its extension. |
+| `custom_palette` | string | `""` | Path to a palette file, or the name of a file in `~/.config/pollen/palettes` without its extension. |
 | `mode` | enum | `"dark"` | Use `dark`, `light` or `auto` for the time of day. |
 | `pure_black_dark` | bool | `false` | Use black backgrounds in dark mode. |
 | `shell_mode` | enum | `"follow"` | Use `follow` to match apps, or set a separate mode for panels. |

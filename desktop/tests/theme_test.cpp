@@ -3,6 +3,7 @@
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/community_palettes.h"
+#include "theme/custom_palettes.h"
 #include "theme/fixed_palette_json.h"
 #include "theme/generator/palette_generator.h"
 #include "theme/generator/palette_transform.h"
@@ -72,6 +73,8 @@ static void testCommunityCatalog() {
   TEST_CHECK(parseCommunityCatalog("<html>").empty() && parseCommunityCatalog("{}").empty());
   // A name from the configuration cannot leave the palette directory.
   TEST_CHECK(communityPalettePath("../../x").parent_path() == communityPalettePath("Ayu Blue").parent_path());
+  TEST_CHECK(customPalettePath("mine") == customPaletteDir() / "mine.json");
+  TEST_CHECK(customPalettePath("/tmp/mine.json") == "/tmp/mine.json");
 }
 
 static void testMaterialPaletteGeneration() {

@@ -199,8 +199,10 @@ namespace pollen::desktop::theme {
     return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir) / "palettes";
   }
 
-  std::filesystem::path customPalettePath(std::string_view name) {
-    return customPaletteDir() / (std::string(name) + ".json");
+  std::filesystem::path customPalettePath(std::string_view nameOrPath) {
+    // Settings stores the path of the chosen file; a bare name refers to the palettes directory.
+    auto path = FileUtils::expandUserPath(std::string(nameOrPath));
+    return path.is_absolute() ? path : customPaletteDir() / (std::string(nameOrPath) + ".json");
   }
 
   std::vector<AvailablePalette> availableCustomPalettes() {
