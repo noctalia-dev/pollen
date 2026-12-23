@@ -52,7 +52,6 @@ namespace pollen::desktop::theme {
         m_hooks.fire(HookKind::ColorsChanged);
       }
     });
-    m_templates.setWarningCallback([](std::string_view /*warning*/) {});
   }
 
   void AppThemeSync::onThemeResolved(const GeneratedPalette& generated, std::string_view mode) {
