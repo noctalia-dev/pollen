@@ -26,43 +26,9 @@
 
 namespace {
 
-  constexpr float kTextGap = Style::spaceXs * 0.5F;
   // Floor for the fitted height so short or empty history still leaves room for the preview.
   constexpr float kMinContentHeight = Style::controlHeightLg * 8;
   constexpr std::size_t kListOverscanRows = 3;
-
-  std::unique_ptr<Flex> confirmation(
-      float scale, Flex** out, std::string title, std::string description, Label** detail, std::unique_ptr<Flex> actions
-  ) {
-    return ui::column(
-        {.out = out, .align = FlexAlign::Stretch, .gap = Style::spaceSm * scale, .visible = false},
-        ui::row(
-            {.align = FlexAlign::Center, .gap = Style::spaceMd * scale},
-            ui::glyph(
-                {.glyph = "alert-triangle",
-                 .glyphSize = Style::fontSizeHeader * scale,
-                 .color = colorSpecFromRole(ColorRole::Error)}
-            ),
-            ui::column(
-                {.align = FlexAlign::Stretch, .gap = kTextGap * scale, .flexGrow = 1.0F},
-                ui::label(
-                    {.text = std::move(title),
-                     .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
-                     .color = colorSpecFromRole(ColorRole::OnSurface)}
-                ),
-                ui::label(
-                    {.out = detail,
-                     .text = std::move(description),
-                     .font = {.size = Style::fontSizeCaption * scale},
-                     .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                     .maxLines = 3}
-                )
-            ),
-            std::move(actions)
-        ),
-        ui::separator({})
-    );
-  }
 
 } // namespace
 
@@ -73,7 +39,7 @@ ClipboardPanel::ClipboardPanel(
       m_filter(
           clipboard.history(),
           [this] {
-            resetDeleteConfirmation();
+            m_confirmations.resetDelete();
             showEntries(0, true);
             m_pendingScrollToSelected = true;
             PanelManager::instance().refresh();
@@ -85,6 +51,16 @@ ClipboardPanel::ClipboardPanel(
            .requestDelete = [this] { requestDeleteSelectedEntry(); },
            .copy = [this] { activateSelected(false); },
            .paste = [this] { activateSelected(); }}
+      ),
+      m_confirmations(
+          {.cancelled =
+               [this] {
+                 updateListState();
+                 updateActions();
+                 PanelManager::instance().refresh();
+               },
+           .clearHistory = [this](bool keepPinned) { clearHistory(keepPinned); },
+           .deleteSelected = [this] { deleteSelectedEntry(); }}
       ) {
   m_clipboard.history().setThumbnailReadyCallback([this] {
     if (m_listGrid != nullptr) {
@@ -182,61 +158,7 @@ void ClipboardPanel::create() {
   );
   rootLayout->addChild(ui::separator({}));
 
-  const auto cancel = [this] {
-    resetClearConfirmation();
-    resetDeleteConfirmation();
-    updateListState();
-    updateActions();
-    PanelManager::instance().refresh();
-  };
-  auto confirmButton =
-      [scale](std::string text, ButtonVariant variant, std::function<void()> action, Button** out = nullptr) {
-        return ui::button(
-            {.out = out,
-             .text = std::move(text),
-             .font = TextFont{.size = Style::fontSizeBody * scale},
-             .controlHeight = Style::controlHeightSm * scale,
-             .variant = variant,
-             .paddingV = 0,
-             .paddingH = Style::spaceSm * scale,
-             .styleRadius = Style::radiusMd,
-             .styleRadiusScale = scale,
-             .onClick = std::move(action)}
-        );
-      };
-  rootLayout->addChild(confirmation(
-      scale, &m_clearConfirmPanel, i18n::tr("clipboard.confirm.clear-title"), i18n::tr("clipboard.confirm.clear-desc"),
-      &m_clearConfirmDesc,
-      ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceXs * scale},
-          confirmButton(i18n::tr("common.actions.cancel"), ButtonVariant::Ghost, cancel),
-          confirmButton(
-              i18n::tr("clipboard.actions.keep-pinned"), ButtonVariant::Ghost,
-              [this] {
-                if (m_clearConfirm) {
-                  clearHistory(true);
-                }
-              },
-              &m_clearKeepPinnedButton
-          ),
-          confirmButton(i18n::tr("clipboard.actions.clear-all"), ButtonVariant::Destructive, [this] {
-            if (m_clearConfirm) {
-              clearHistory(false);
-            }
-          })
-      )
-  ));
-  rootLayout->addChild(confirmation(
-      scale, &m_deleteConfirmPanel, i18n::tr("clipboard.confirm.delete-title"),
-      i18n::tr("clipboard.confirm.delete-desc"), nullptr,
-      ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceXs * scale},
-          confirmButton(i18n::tr("common.actions.cancel"), ButtonVariant::Ghost, cancel),
-          confirmButton(i18n::tr("clipboard.actions.delete-item"), ButtonVariant::Destructive, [this] {
-            deleteSelectedEntry();
-          })
-      )
-  ));
+  m_confirmations.create(*rootLayout, scale);
 
   rootLayout->addChild(
       ui::column(
@@ -340,8 +262,7 @@ void ClipboardPanel::doUpdate(Renderer& renderer) {
   if (m_lastChangeSerial != m_clipboard.history().changeSerial()) {
     // The history moved underneath us (an IPC clear, another app's copy, a trim). A pending
     // confirmation was armed against contents that are no longer on screen.
-    resetClearConfirmation();
-    resetDeleteConfirmation();
+    m_confirmations.reset();
     m_lastChangeSerial = m_clipboard.history().changeSerial();
     m_filter.refresh();
     showEntries(m_selectedIndex);
@@ -366,8 +287,7 @@ void ClipboardPanel::onOpen(std::string_view /*context*/) {
 }
 
 void ClipboardPanel::onClose() {
-  resetDeleteConfirmation();
-  resetClearConfirmation();
+  m_confirmations.onClose();
   if (m_listGrid != nullptr) {
     m_listGrid->setAdapter(nullptr);
   }
@@ -376,9 +296,6 @@ void ClipboardPanel::onClose() {
   m_search = nullptr;
   m_content = nullptr;
   m_clearHistoryButton = nullptr;
-  m_clearKeepPinnedButton = nullptr;
-  m_clearConfirmPanel = nullptr;
-  m_clearConfirmDesc = nullptr;
   m_filterInput = nullptr;
   m_listGrid = nullptr;
   m_emptyState = nullptr;
@@ -386,7 +303,6 @@ void ClipboardPanel::onClose() {
   m_emptyTitle = nullptr;
   m_emptyMessage = nullptr;
   m_filter.reset();
-  m_deleteConfirmPanel = nullptr;
   m_preview.onClose();
   clearReleasedRoot();
   m_pendingScrollToSelected = false;
@@ -434,26 +350,11 @@ void ClipboardPanel::updateListState() {
   const auto& history = m_clipboard.history().entries();
   const bool empty = m_filter.indices().empty();
   const bool hasHistory = !history.empty();
-  const bool hasPinned = std::ranges::any_of(history, [](const ClipboardEntry& entry) { return entry.pinned; });
-  const bool hasUnpinned = std::ranges::any_of(history, [](const ClipboardEntry& entry) { return !entry.pinned; });
-  if (!hasHistory) {
-    resetClearConfirmation();
-  }
 
+  m_confirmations.updateClear(history);
   m_clearHistoryButton->setVisible(hasHistory);
   m_clearHistoryButton->setParticipatesInLayout(hasHistory);
-  m_clearHistoryButton->setSelected(m_clearConfirm);
-  m_clearConfirmPanel->setVisible(m_clearConfirm);
-  const bool showKeepPinned = hasPinned && hasUnpinned && m_clearConfirm;
-  m_clearKeepPinnedButton->setVisible(showKeepPinned);
-  m_clearKeepPinnedButton->setParticipatesInLayout(showKeepPinned);
-  if (!hasPinned) {
-    m_clearConfirmDesc->setText(i18n::tr("clipboard.confirm.clear-desc-no-pinned"));
-  } else if (!hasUnpinned) {
-    m_clearConfirmDesc->setText(i18n::tr("clipboard.confirm.clear-desc-all-pinned"));
-  } else {
-    m_clearConfirmDesc->setText(i18n::tr("clipboard.confirm.clear-desc"));
-  }
+  m_clearHistoryButton->setSelected(m_confirmations.clearArmed());
 
   m_content->setVisible(!empty);
   m_emptyState->setVisible(empty);
@@ -482,16 +383,15 @@ const ClipboardEntry* ClipboardPanel::selectedEntry() const {
 
 void ClipboardPanel::updateActions() {
   const ClipboardEntry* entry = selectedEntry();
-  const bool deleteArmed = entry != nullptr && m_deleteConfirmStorageId == entry->storageId;
-  m_deleteConfirmPanel->setVisible(deleteArmed);
-  m_preview.updateActions(deleteArmed);
+  m_confirmations.updateDelete(entry);
+  m_preview.updateActions(m_confirmations.deleteArmed(entry));
 }
 
 void ClipboardPanel::selectIndex(std::size_t index) {
   if (index >= m_filter.indices().size() || m_selectedIndex == index) {
     return;
   }
-  resetDeleteConfirmation();
+  m_confirmations.resetDelete();
   m_selectedIndex = index;
   m_listGrid->setSelectedIndex(index);
   m_preview.show(selectedHistoryIndex(), true);
@@ -509,20 +409,14 @@ void ClipboardPanel::requestDeleteSelectedEntry() {
     return;
   }
 
-  if (m_deleteConfirmStorageId == entry->storageId) {
-    resetDeleteConfirmation();
-  } else {
-    resetClearConfirmation();
-    m_deleteConfirmStorageId = entry->storageId;
-  }
+  m_confirmations.toggleDelete(*entry);
   updateListState();
   updateActions();
   PanelManager::instance().refresh();
 }
 
 void ClipboardPanel::performDeleteSelectedEntry() {
-  resetDeleteConfirmation();
-  resetClearConfirmation();
+  m_confirmations.reset();
   m_clipboard.history().remove(*selectedHistoryIndex());
   m_filter.refresh();
   showEntries(m_selectedIndex);
@@ -531,11 +425,9 @@ void ClipboardPanel::performDeleteSelectedEntry() {
 }
 
 void ClipboardPanel::deleteSelectedEntry() {
-  const ClipboardEntry* entry = selectedEntry();
-  if (entry == nullptr || m_deleteConfirmStorageId != entry->storageId) {
-    return;
+  if (m_confirmations.deleteArmed(selectedEntry())) {
+    performDeleteSelectedEntry();
   }
-  performDeleteSelectedEntry();
 }
 
 void ClipboardPanel::selectByStorageId(const std::string& storageId) {
@@ -565,20 +457,14 @@ void ClipboardPanel::requestClearHistory() {
     return;
   }
 
-  if (m_clearConfirm) {
-    resetClearConfirmation();
-  } else {
-    resetDeleteConfirmation();
-    m_clearConfirm = true;
-  }
+  m_confirmations.toggleClear();
   updateListState();
   updateActions();
   PanelManager::instance().refresh();
 }
 
 void ClipboardPanel::clearHistory(bool keepPinned) {
-  resetClearConfirmation();
-  resetDeleteConfirmation();
+  m_confirmations.reset();
   const auto& entries = m_clipboard.history().entries();
   if (entries.empty() || (keepPinned && entries.back().pinned)) {
     return;
@@ -597,10 +483,6 @@ void ClipboardPanel::clearHistory(bool keepPinned) {
     PanelManager::instance().refresh();
   }
 }
-
-void ClipboardPanel::resetDeleteConfirmation() { m_deleteConfirmStorageId.clear(); }
-
-void ClipboardPanel::resetClearConfirmation() { m_clearConfirm = false; }
 
 void ClipboardPanel::activateSelected(bool paste) {
   const std::optional<std::size_t> historyIndex = selectedHistoryIndex();
@@ -665,8 +547,7 @@ bool ClipboardPanel::handleKeyEvent(std::uint32_t sym, std::uint32_t modifiers) 
   }
 
   if (KeybindMatcher::matches(KeybindAction::Delete, sym, modifiers)) {
-    const ClipboardEntry* entry = selectedEntry();
-    if (entry != nullptr && m_deleteConfirmStorageId == entry->storageId) {
+    if (m_confirmations.deleteArmed(selectedEntry())) {
       performDeleteSelectedEntry();
     } else {
       requestDeleteSelectedEntry();

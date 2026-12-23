@@ -1,5 +1,6 @@
 #pragma once
 
+#include "shell/clipboard/clipboard_confirmations.h"
 #include "shell/clipboard/clipboard_filter.h"
 #include "shell/clipboard/clipboard_preview.h"
 #include "shell/panel/panel.h"
@@ -62,8 +63,6 @@ private:
   void requestDeleteSelectedEntry();
   void deleteSelectedEntry();
   void performDeleteSelectedEntry();
-  void resetDeleteConfirmation();
-  void resetClearConfirmation();
   std::optional<std::size_t> selectedHistoryIndex() const;
   // Null while nothing is selected.
   const ClipboardEntry* selectedEntry() const;
@@ -77,9 +76,6 @@ private:
   Flex* m_content = nullptr;
   Flex* m_search = nullptr;
   Button* m_clearHistoryButton = nullptr;
-  Button* m_clearKeepPinnedButton = nullptr;
-  Flex* m_clearConfirmPanel = nullptr;
-  Label* m_clearConfirmDesc = nullptr;
   Input* m_filterInput = nullptr;
   VirtualGridView* m_listGrid = nullptr;
   Flex* m_emptyState = nullptr;
@@ -89,12 +85,9 @@ private:
   ClipboardFilter m_filter;
   std::unique_ptr<ClipboardListAdapter> m_listAdapter;
   ClipboardPreview m_preview;
-
-  Flex* m_deleteConfirmPanel = nullptr;
+  ClipboardConfirmations m_confirmations;
 
   std::size_t m_selectedIndex = 0;
-  std::string m_deleteConfirmStorageId;
   std::uint64_t m_lastChangeSerial = 0;
-  bool m_clearConfirm = false;
   bool m_pendingScrollToSelected = false;
 };
