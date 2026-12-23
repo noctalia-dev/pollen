@@ -136,13 +136,6 @@ public:
   void scriptTogglePanel(std::string panelId);
   // Open the settings window at this plugin's own settings. Queued, applied on the main thread.
   void scriptOpenSettings();
-  // platform.idle.watch()/unwatch(): compositor idle notifications. The Wayland objects live on
-  // the main thread, so both are queued as side effects; watches are released with the host.
-  // The callback ref doubles as the watch id returned to the script.
-  [[nodiscard]] bool scriptIdleWatch(std::uint32_t timeoutMs, bool ignoreInhibitors, int callbackRef);
-  [[nodiscard]] bool scriptIdleUnwatch(int watchId);
-  bool callIdleWatchCallback(int callbackRef, bool idle, std::chrono::milliseconds budget);
-  bool hasIdleWatchCallback(int callbackRef) const;
   // platform.compositor.subscribe()/unsubscribe(): the session compositor's event stream over a connection the shell
   // opens per subscription. Queued as side effects like idle; `data` is null for the "reset" event.
   [[nodiscard]] bool scriptCompositorSubscribe(std::vector<std::string> events, int callbackRef);
@@ -204,7 +197,6 @@ private:
   std::unordered_set<int> m_colorPickerCallbackRefs;
   std::unordered_set<int> m_umbrielActionCallbackRefs;
   std::unordered_map<int, std::string> m_soundLoadCallbacks;
-  std::unordered_set<int> m_idleWatchCallbackRefs;
   std::unordered_set<int> m_nightLightWatchCallbackRefs;
   std::unordered_set<int> m_compositorSubscriptionCallbackRefs;
   ColorPickerResultHandler m_colorPickerResultHandler;

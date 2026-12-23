@@ -857,11 +857,11 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::IdleWatchResult) {
-        if (event.hostId != host->context().hostId || !host->hasIdleWatchCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().idle.hasCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callIdleWatchCallback(event.callbackRef, event.idle, event.budget);
+        const bool ok = host->platform().idle.callCallback(event.callbackRef, event.idle, event.budget);
         return collectResult(event, "idle watch callback", ok);
       }
 

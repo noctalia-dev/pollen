@@ -62,7 +62,6 @@ namespace {
   // Not reachable through the environment table itself, and the metatable is frozen.
   constexpr const char* kModuleDirKey = "__platform_moduledir";
   constexpr std::size_t kMaxPendingSoundLoadsPerHost = 8;
-  constexpr std::size_t kMaxIdleWatchesPerHost = 8;
   constexpr std::size_t kMaxNightLightWatchesPerHost = 8;
   constexpr std::size_t kMaxPendingUmbrielActionsPerHost = 16;
   // platform.notify options; the same limits as panel.openContextMenu items.
@@ -72,7 +71,6 @@ namespace {
   constexpr std::size_t kMaxCompositorSubscriptionsPerHost = 4;
   // Matches the reply timeout of `umbriel msg`.
   constexpr auto kUmbrielActionTimeout = std::chrono::seconds(2);
-  constexpr double kMaxIdleWatchSeconds = static_cast<double>(std::numeric_limits<std::uint32_t>::max()) / 1000.0;
   // Per-plugin VM heap ceiling. Far above any legitimate plugin's working set, so
   // it only ever trips on a runaway allocation (an unbounded table/string loop).
   constexpr std::size_t kMemoryCeilingBytes = 128 * 1024 * 1024;
@@ -760,46 +758,6 @@ namespace {
 
   // ── Lua <-> JSON (for the shared state store; values cross runtimes as JSON) ──
 
-  // platform.idle.watch(seconds, callback, { ignoreInhibitors = bool }?) -> id
-  int luau_idle_watch(lua_State* L) {
-    const double seconds = luaL_checknumber(L, 1);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-    if (!std::isfinite(seconds) || seconds <= 0.0 || seconds > kMaxIdleWatchSeconds) {
-      luaL_error(L, "platform.idle.watch: seconds must be a positive number");
-    }
-    bool ignoreInhibitors = false;
-    if (!lua_isnoneornil(L, 3)) {
-      luaL_checktype(L, 3, LUA_TTABLE);
-      lua_getfield(L, 3, "ignoreInhibitors");
-      if (!lua_isnil(L, -1)) {
-        luaL_checktype(L, -1, LUA_TBOOLEAN);
-        ignoreInhibitors = lua_toboolean(L, -1) != 0;
-      }
-      lua_pop(L, 1);
-    }
-    auto& host = boundOwner<LuauHost>(L);
-    const int callbackRef = lua_ref(L, 2);
-    const auto timeoutMs = static_cast<std::uint32_t>(std::ceil(seconds * 1000.0));
-    if (!host.scriptIdleWatch(timeoutMs, ignoreInhibitors, callbackRef)) {
-      lua_unref(L, callbackRef);
-      luaL_error(L, "platform.idle.watch: at most %d watches per entry", static_cast<int>(kMaxIdleWatchesPerHost));
-    }
-    lua_pushinteger(L, callbackRef);
-    return 1;
-  }
-
-  // platform.idle.unwatch(id) -> bool (false when the id is not an active watch)
-  int luau_idle_unwatch(lua_State* L) {
-    const int watchId = luaL_checkinteger(L, 1);
-    lua_pushboolean(L, boundOwner<LuauHost>(L).scriptIdleUnwatch(watchId) ? 1 : 0);
-    return 1;
-  }
-
-  constexpr luaL_Reg kPlatformIdleLib[] = {
-      {"watch", luau_idle_watch},
-      {"unwatch", luau_idle_unwatch},
-  };
-
   // platform.nightlight.state() -> table
   int luau_nightlight_state(lua_State* L) {
     pushNightLightState(L, boundOwner<LuauHost>(L).context().shell.nightLightState());
@@ -1295,7 +1253,6 @@ namespace {
     bindTable(L, "sound", kPlatformSoundLib, host);
     bindTable(L, "osd", kPlatformOsdLib, host);
     bindTable(L, "string", kPlatformStringLib, host);
-    bindTable(L, "idle", kPlatformIdleLib, host);
     bindTable(L, "nightlight", kPlatformNightLightLib, host);
     bindTable(L, "media", kPlatformMediaLib, host);
     bindTable(L, "layer", kPlatformLayerLib, host);
@@ -1375,7 +1332,6 @@ LuauHost::LuauHost(
 LuauHost::~LuauHost() {
   auto unloadPluginSounds = m_context.shell.unloadPluginSoundsHook();
   auto clearWallpaperMasks = m_context.shell.clearWallpaperMasksHook();
-  auto releaseIdleWatches = m_context.shell.releaseIdleWatchesHook();
   auto releaseCompositorSubscriptions = m_context.shell.releaseCompositorSubscriptionsHook();
   m_context.shell.releaseNightLightWatches(m_context.hostId);
   auto releaseNightLightTemperature = m_context.shell.releaseNightLightTemperatureHook();
@@ -1389,11 +1345,6 @@ LuauHost::~LuauHost() {
   if (clearWallpaperMasks) {
     DeferredCall::callLater([clearWallpaperMasks = std::move(clearWallpaperMasks), hostId = m_context.hostId] mutable {
       clearWallpaperMasks(hostId);
-    });
-  }
-  if (releaseIdleWatches) {
-    DeferredCall::callLater([releaseIdleWatches = std::move(releaseIdleWatches), hostId = m_context.hostId] mutable {
-      releaseIdleWatches(hostId);
     });
   }
   if (releaseCompositorSubscriptions) {
@@ -1698,48 +1649,6 @@ void LuauHost::scriptLayerCommand(
       .layerCommand = command,
       .layerPatch = std::move(patch),
   });
-}
-
-bool LuauHost::scriptIdleWatch(std::uint32_t timeoutMs, bool ignoreInhibitors, int callbackRef) {
-  if (m_idleWatchCallbackRefs.size() >= kMaxIdleWatchesPerHost) {
-    return false;
-  }
-  m_idleWatchCallbackRefs.insert(callbackRef);
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::IdleWatch,
-       .hostId = m_context.hostId,
-       .callbackRef = callbackRef,
-       .timeoutMs = timeoutMs,
-       .flag = ignoreInhibitors}
-  );
-  return true;
-}
-
-bool LuauHost::scriptIdleUnwatch(int watchId) {
-  if (m_idleWatchCallbackRefs.erase(watchId) == 0) {
-    return false;
-  }
-  lua_unref(m_context.thread, watchId);
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::IdleUnwatch, .hostId = m_context.hostId, .callbackRef = watchId}
-  );
-  return true;
-}
-
-bool LuauHost::hasIdleWatchCallback(int callbackRef) const { return m_idleWatchCallbackRefs.contains(callbackRef); }
-
-bool LuauHost::callIdleWatchCallback(int callbackRef, bool idle, std::chrono::milliseconds budget) {
-  if (!m_idleWatchCallbackRefs.contains(callbackRef)) {
-    return false;
-  }
-  // Watch callbacks fire repeatedly; the ref lives until unwatch() or host teardown.
-  lua_getref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-  lua_pushboolean(m_context.thread, idle ? 1 : 0);
-  return m_context.calls.call(m_context.thread, "idle watch callback", 1, budget);
 }
 
 bool LuauHost::scriptCompositorSubscribe(std::vector<std::string> events, int callbackRef) {

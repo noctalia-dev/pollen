@@ -8,6 +8,7 @@ namespace scripting {
     http.bindTo(L);
     state.bindTo(L);
     systemStats.bindTo(L);
+    idle.bindTo(L);
   }
 
 } // namespace scripting
