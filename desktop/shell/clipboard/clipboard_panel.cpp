@@ -14,13 +14,13 @@
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
+#include "shell/clipboard/clipboard_entry_text.h"
+#include "shell/clipboard/clipboard_list_adapter.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/wayland/clipboard_service.h"
 #include "system/process/process.h"
-#include "time/time_format.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
-#include "ui/item_state.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
@@ -37,9 +37,6 @@
 
 namespace {
 
-  constexpr float kListGlyphSize = Style::fontSizeHeader;
-  constexpr float kListThumbSize = Style::controlHeightSm;
-  constexpr float kListPinGlyphSize = Style::baseGlyphSize;
   constexpr float kPreviewPlaceholderGlyphSize = Style::controlHeightLg;
   constexpr float kTextGap = Style::spaceXs * 0.5F;
   // Floor for the fitted height so short or empty history still leaves room for the preview.
@@ -48,16 +45,6 @@ namespace {
   constexpr auto kPreviewPayloadDebounceInterval = std::chrono::milliseconds(75);
   constexpr auto kFilterDebounceInterval = std::chrono::milliseconds(120);
   constexpr Logger kLog("clipboard");
-
-  // Row height derives from measured font metrics so fonts with oversized
-  // declared line extents still fit the title + meta stack.
-  float listRowHeight(Renderer& renderer, float scale) {
-    const TextMetrics title =
-        renderer.measureFont({.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold});
-    const TextMetrics meta = renderer.measureFont({.size = Style::fontSizeCaption * scale});
-    const float textHeight = std::round(title.bottom - title.top) + std::round(meta.bottom - meta.top);
-    return std::ceil(std::max(kListThumbSize * scale, textHeight + kTextGap * scale) + Style::spaceSm * scale * 2.0F);
-  }
 
   bool isDescendantOf(const Node* node, const Node* ancestor) {
     if (node == nullptr || ancestor == nullptr) {
@@ -99,30 +86,6 @@ namespace {
       return "cat -- " + quotedPath + " | " + command;
     }
     return command;
-  }
-
-  std::string collapseWhitespace(std::string_view text) {
-    std::string out;
-    out.reserve(text.size());
-
-    bool lastWasSpace = true;
-    for (char ch : text) {
-      const bool isWhitespace = (ch == ' ' || ch == '\n' || ch == '\t' || ch == '\r');
-      if (isWhitespace) {
-        if (!lastWasSpace) {
-          out.push_back(' ');
-        }
-        lastWasSpace = true;
-        continue;
-      }
-      out.push_back(ch);
-      lastWasSpace = false;
-    }
-
-    if (!out.empty() && out.back() == ' ') {
-      out.pop_back();
-    }
-    return out;
   }
 
   std::string formatBytes(std::size_t bytes) {
@@ -169,22 +132,6 @@ namespace {
     return meta;
   }
 
-  std::string entryTitle(const ClipboardEntry& entry) {
-    if (!entry.textPreview.empty()) {
-      return collapseWhitespace(entry.textPreview);
-    }
-    if (entry.isImage()) {
-      return i18n::tr("clipboard.entry.image");
-    }
-    return entry.dataMimeType.empty() ? i18n::tr("clipboard.entry.title") : entry.dataMimeType;
-  }
-
-  bool isLink(std::string_view text) {
-    text = StringUtils::trimView(text);
-    return (text.starts_with("https://") || text.starts_with("http://"))
-        && text.find_first_of(" \t\n\r") == std::string_view::npos;
-  }
-
   std::string previewTitle(const ClipboardEntry& entry, bool isColor) {
     if (entry.isImage()) {
       return i18n::tr("clipboard.entry.image");
@@ -192,8 +139,8 @@ namespace {
     if (isColor) {
       return i18n::tr("clipboard.preview.color-title");
     }
-    return isLink(entry.textPreview) ? i18n::tr("clipboard.preview.link-title")
-                                     : i18n::tr("clipboard.preview.text-title");
+    return clipboard_entry_text::isLink(entry.textPreview) ? i18n::tr("clipboard.preview.link-title")
+                                                           : i18n::tr("clipboard.preview.text-title");
   }
 
   std::unique_ptr<Button> actionButton(
@@ -256,301 +203,7 @@ namespace {
     );
   }
 
-  class ClipboardListRow final : public InputArea {
-  public:
-    ClipboardListRow(float scale, std::optional<ColorSpec> listItemBackground)
-        : m_scale(scale), m_listItemBackground(listItemBackground) {
-      setVisible(false);
-
-      addChild(
-          ui::box({
-              .out = &m_background,
-              .styleRadius = Style::radiusMd,
-              .styleRadiusScale = scale,
-          })
-      );
-
-      auto row = ui::row(
-          {.out = &m_row,
-           .align = FlexAlign::Center,
-           .gap = Style::spaceMd * scale,
-           .paddingV = Style::spaceXs * scale,
-           .paddingH = Style::spaceSm * scale}
-      );
-      addChild(std::move(row));
-
-      m_row->addChild(
-          ui::row({
-              .out = &m_lead,
-              .align = FlexAlign::Center,
-              .justify = FlexJustify::Center,
-          })
-      );
-
-      m_lead->addChild(
-          ui::image({
-              .out = &m_image,
-              .fit = ImageFit::Cover,
-              .styleRadius = Style::radiusSm,
-              .styleRadiusScale = scale,
-              .visible = false,
-              .configure = [this](Image& image) {
-                image.setAsyncReadyCallback([this] {
-                  setThumbnailVisible(m_image->hasImage());
-                  PanelManager::instance().refresh();
-                });
-              },
-          })
-      );
-
-      m_lead->addChild(
-          ui::glyph({
-              .out = &m_glyph,
-              .glyphSize = kListGlyphSize * scale,
-          })
-      );
-
-      m_lead->addChild(
-          ui::box({
-              .out = &m_colorSwatch,
-              .styleRadius = Style::radiusSm,
-              .styleRadiusScale = scale,
-              .visible = false,
-              .participatesInLayout = false,
-          })
-      );
-
-      m_row->addChild(
-          ui::column(
-              {
-                  .align = FlexAlign::Start,
-                  .gap = kTextGap * scale,
-                  .flexGrow = 1.0F,
-              },
-              ui::label({
-                  .out = &m_title,
-                  .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
-                  .maxLines = 1,
-                  .baselineMode = LabelBaselineMode::TextFixedHeight,
-                  .configure = [](Label& label) { label.setHitTestVisible(false); },
-              }),
-              ui::label({
-                  .out = &m_meta,
-                  .font = {.size = Style::fontSizeCaption * scale},
-                  .maxLines = 1,
-                  .baselineMode = LabelBaselineMode::TextFixedHeight,
-                  .configure = [](Label& label) { label.setHitTestVisible(false); },
-              })
-          )
-      );
-
-      m_row->addChild(
-          ui::glyph({
-              .out = &m_pinGlyph,
-              .glyph = "pinned",
-              .glyphSize = kListPinGlyphSize * scale,
-              .visible = false,
-              .participatesInLayout = false,
-              .configure = [](Glyph& glyph) { glyph.setHitTestVisible(false); },
-          })
-      );
-    }
-
-    void bind(
-        Renderer& renderer, const ClipboardEntry& entry, float width, float height, ItemState state,
-        std::string imageSource, const ClipboardThumbnailer::Thumbnail* thumbnail
-    ) {
-      m_isImage = entry.isImage();
-      m_pinGlyph->setVisible(entry.pinned);
-      m_pinGlyph->setParticipatesInLayout(entry.pinned);
-      setVisible(true);
-      setEnabled(true);
-      setSize(width, height);
-
-      if (m_imageSource != imageSource || m_thumbnail != thumbnail) {
-        if (m_image != nullptr) {
-          m_image->clear(renderer);
-          m_image->setVisible(false);
-        }
-        m_imageSource = std::move(imageSource);
-        m_thumbnail = thumbnail;
-        m_thumbnailApplied = false;
-      }
-
-      m_title->setText(entryTitle(entry));
-      m_meta->setText(formatTimeAgo(entry.capturedAt));
-
-      if (m_glyph != nullptr) {
-        m_glyph->setGlyph(m_isImage ? "photo" : isLink(entry.textPreview) ? "link" : "align-left");
-      }
-
-      Color parsedColor;
-      const bool isColor = !m_isImage && tryParseCssColor(entry.textPreview, parsedColor);
-
-      if (m_colorSwatch != nullptr) {
-        if (isColor) {
-          m_colorSwatch->setFill(fixedColorSpec(parsedColor));
-        }
-        m_colorSwatch->setVisible(isColor);
-        m_colorSwatch->setParticipatesInLayout(isColor);
-      }
-      refreshThumbnail(renderer);
-      const ItemPart parts[] = {
-          {m_title},
-          {m_meta, ColorRole::OnSurfaceVariant},
-          {m_glyph, ColorRole::OnSurfaceVariant},
-          {m_pinGlyph, ColorRole::Primary}
-      };
-      applyItemState(
-          *m_background, state, parts, {.restFill = m_listItemBackground.value_or(clearColorSpec()), .scale = m_scale}
-      );
-      layout(renderer);
-    }
-
-  private:
-    void setThumbnailVisible(bool visible) {
-      m_image->setVisible(visible);
-      const bool showGlyph = !visible && !m_colorSwatch->visible();
-      m_glyph->setVisible(showGlyph);
-      m_glyph->setParticipatesInLayout(showGlyph);
-    }
-
-    void refreshThumbnail(Renderer& renderer) {
-      if (!m_isImage || (m_imageSource.empty() && m_thumbnail == nullptr)) {
-        m_image->clear(renderer);
-        setThumbnailVisible(false);
-        return;
-      }
-
-      bool ready = false;
-      if (m_thumbnail != nullptr) {
-        if (!m_thumbnailApplied) {
-          m_thumbnailApplied = m_image->setSourceRaw(
-              renderer, m_thumbnail->rgba.data(), m_thumbnail->rgba.size(), m_thumbnail->width, m_thumbnail->height,
-              m_thumbnail->width * 4, PixmapFormat::RGBA
-          );
-        }
-        ready = m_thumbnailApplied;
-      } else {
-        const int targetSize = static_cast<int>(std::ceil(kListThumbSize * m_scale));
-        ready = m_image->setSourceFile(renderer, m_imageSource, {.targetSize = targetSize});
-      }
-      setThumbnailVisible(ready);
-    }
-
-    void doLayout(Renderer& renderer) override {
-      const float thumbPx = kListThumbSize * m_scale;
-      const float rowW = width();
-      const float rowH = height();
-      if (m_background != nullptr) {
-        m_background->setPosition(0.0F, 0.0F);
-        m_background->setSize(rowW, rowH);
-      }
-      if (m_row != nullptr) {
-        m_row->setPosition(0.0F, 0.0F);
-        m_row->setSize(rowW, rowH);
-      }
-      if (m_lead != nullptr) {
-        m_lead->setSize(thumbPx, thumbPx);
-        m_lead->setMinWidth(thumbPx);
-        m_lead->setMinHeight(thumbPx);
-      }
-      if (m_image != nullptr) {
-        m_image->setSize(thumbPx, thumbPx);
-      }
-      if (m_colorSwatch != nullptr && m_colorSwatch->visible()) {
-        const float swatchPx = thumbPx - Style::spaceXs * m_scale;
-        m_colorSwatch->setSize(swatchPx, swatchPx);
-      }
-      if (m_title != nullptr && m_meta != nullptr) {
-        const float pinW = m_pinGlyph->visible() ? kListPinGlyphSize * m_scale + Style::spaceMd * m_scale : 0.0F;
-        const float textWidth =
-            std::max(0.0F, rowW - thumbPx - pinW - Style::spaceMd * m_scale - Style::spaceSm * m_scale * 2.0F);
-        m_title->setMaxWidth(textWidth);
-        m_meta->setMaxWidth(textWidth);
-      }
-
-      InputArea::doLayout(renderer);
-    }
-
-    float m_scale = 1.0F;
-    std::optional<ColorSpec> m_listItemBackground;
-    Box* m_background = nullptr;
-    Flex* m_row = nullptr;
-    Flex* m_lead = nullptr;
-    Image* m_image = nullptr;
-    Glyph* m_glyph = nullptr;
-    Box* m_colorSwatch = nullptr;
-    Glyph* m_pinGlyph = nullptr;
-    Label* m_title = nullptr;
-    Label* m_meta = nullptr;
-    bool m_isImage = false;
-    std::string m_imageSource;
-    const ClipboardThumbnailer::Thumbnail* m_thumbnail = nullptr;
-    bool m_thumbnailApplied = false;
-  };
-
 } // namespace
-
-class ClipboardListAdapter final : public VirtualGridAdapter {
-public:
-  ClipboardListAdapter(float scale, ClipboardService* clipboard, std::optional<ColorSpec> listItemBackground)
-      : m_scale(scale), m_clipboard(clipboard), m_listItemBackground(listItemBackground) {}
-
-  void setRenderer(Renderer* renderer) { m_renderer = renderer; }
-  void setFilteredIndices(const std::vector<std::size_t>* indices) { m_filteredIndices = indices; }
-  void setOnActivate(std::function<void(std::size_t)> callback) { m_onActivate = std::move(callback); }
-
-  std::size_t itemCount() const override { return m_filteredIndices == nullptr ? 0 : m_filteredIndices->size(); }
-
-  [[nodiscard]] std::unique_ptr<Node> createTile() override {
-    return std::make_unique<ClipboardListRow>(m_scale, m_listItemBackground);
-  }
-
-  void bindTile(Node& tile, std::size_t index, ItemState state) override {
-    if (m_renderer == nullptr
-        || m_clipboard == nullptr
-        || m_filteredIndices == nullptr
-        || index >= m_filteredIndices->size()) {
-      return;
-    }
-    const std::size_t historyIndex = (*m_filteredIndices)[index];
-    const auto& history = m_clipboard->history().entries();
-    if (historyIndex >= history.size()) {
-      return;
-    }
-    auto* row = static_cast<ClipboardListRow*>(&tile);
-    std::string imageSource;
-    const ClipboardThumbnailer::Thumbnail* thumbnail = nullptr;
-    if (history[historyIndex].isImage()) {
-      // Thumbnails are applied as raw pixels, so size them for the output's buffer scale.
-      const float renderScale = m_renderer->renderScale() > 0.0F ? m_renderer->renderScale() : 1.0F;
-      const int targetPx = static_cast<int>(std::ceil(kListThumbSize * m_scale * renderScale));
-      if (const auto lookup = m_clipboard->history().imageThumbnail(historyIndex, targetPx); lookup.supported) {
-        thumbnail = lookup.thumbnail;
-      } else {
-        imageSource = m_clipboard->history().imageDataUri(historyIndex).value_or("");
-      }
-    }
-    row->bind(
-        *m_renderer, history[historyIndex], row->width(), row->height(), state, std::move(imageSource), thumbnail
-    );
-  }
-
-  void onActivate(std::size_t index) override {
-    if (m_onActivate) {
-      m_onActivate(index);
-    }
-  }
-
-private:
-  float m_scale = 1.0F;
-  ClipboardService* m_clipboard = nullptr;
-  std::optional<ColorSpec> m_listItemBackground;
-  Renderer* m_renderer = nullptr;
-  const std::vector<std::size_t>* m_filteredIndices = nullptr;
-  std::function<void(std::size_t)> m_onActivate;
-};
 
 ClipboardPanel::ClipboardPanel(ClipboardService* clipboard, ConfigService* config, AsyncTextureCache* asyncTextures)
     : m_clipboard(clipboard), m_config(config), m_asyncTextures(asyncTextures) {
@@ -592,7 +245,7 @@ float ClipboardPanel::measureContentHeight(Renderer& renderer, float) {
   const float chrome = m_rootLayout->height() - (m_content->visible() ? m_content->height() : m_emptyState->height());
   return std::max(
       scaled(kMinContentHeight),
-      chrome + rows * listRowHeight(renderer, contentScale()) + (rows - 1) * scaled(Style::spaceXs)
+      chrome + rows * clipboardListRowHeight(renderer, contentScale()) + (rows - 1) * scaled(Style::spaceXs)
   );
 }
 
@@ -739,18 +392,17 @@ void ClipboardPanel::create() {
 
   const bool listItemBackground = m_config != nullptr && m_config->config().shell.panel.listItemBackground;
   m_listAdapter = std::make_unique<ClipboardListAdapter>(
-      scale, m_clipboard,
+      scale, m_clipboard->history(), m_filteredIndices,
       listItemBackground ? std::optional(colorSpecFromRole(ColorRole::SurfaceContainer, panelCardOpacity()))
-                         : std::nullopt
+                         : std::nullopt,
+      [this](std::size_t index) {
+        if (m_selectedIndex == index) {
+          activateSelected();
+          return;
+        }
+        selectIndex(index);
+      }
   );
-  m_listAdapter->setFilteredIndices(&m_filteredIndices);
-  m_listAdapter->setOnActivate([this](std::size_t index) {
-    if (m_selectedIndex == index) {
-      activateSelected();
-      return;
-    }
-    selectIndex(index);
-  });
 
   contentRow->addChild(
       ui::virtualGridView({
@@ -857,7 +509,7 @@ void ClipboardPanel::doLayout(Renderer& renderer, float width, float height) {
     m_listAdapter->setRenderer(&renderer);
   }
 
-  m_listGrid->setCellHeight(listRowHeight(renderer, contentScale()));
+  m_listGrid->setCellHeight(clipboardListRowHeight(renderer, contentScale()));
 
   m_rootLayout->setSize(width, height);
   m_rootLayout->layout(renderer);
@@ -1338,7 +990,7 @@ void ClipboardPanel::applyFilter() {
       m_filteredIndices.push_back(i);
       continue;
     }
-    std::string haystack = entryTitle(history[i]);
+    std::string haystack = clipboard_entry_text::title(history[i]);
     for (char& ch : haystack) {
       ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     }
