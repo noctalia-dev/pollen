@@ -3770,7 +3770,7 @@
             "label": "Open settings"
           },
           "settings-open-plugin": {
-            "description": "Open the settings window at a plugin's settings (e.g. pollen/screen_recorder)",
+            "description": "Open the settings window at a plugin's settings",
             "label": "Open plugin settings"
           },
           "settings-open-widget": {
