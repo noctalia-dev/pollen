@@ -10,10 +10,8 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <poll.h>
 #include <span>
 #include <string>
-#include <string_view>
 #include <type_traits>
 #include <typeindex>
 #include <unordered_map>
@@ -121,14 +119,7 @@ struct WaylandOutputMetadata {
 
 class WaylandConnection {
 public:
-  // A sibling connection reaches the primary connection's compositor through connectUntil() and binds only
-  // wl_shm and wl_output itself; its extensions bind the rest.
-  enum class Purpose : std::uint8_t {
-    Primary,
-    Sibling,
-  };
-
-  explicit WaylandConnection(Purpose purpose = Purpose::Primary);
+  WaylandConnection();
   ~WaylandConnection();
 
   WaylandConnection(const WaylandConnection&) = delete;
@@ -138,8 +129,6 @@ public:
   using OutputMetadataSource = std::function<std::span<const WaylandOutputMetadata>()>;
 
   bool connect();
-  bool
-  connectUntil(std::chrono::steady_clock::time_point deadline, WaylandConnection* eventConnection, std::string& error);
 
   // Delegate setters
   void setOutputChangeCallback(ChangeCallback callback);
@@ -258,10 +247,8 @@ private:
   void replayGlobals(WaylandExtension& extension);
   void bindTextInputService();
   void cleanup();
-  [[nodiscard]] bool setupDisplay(wl_display* display, std::string& error);
   void logStartupSummary() const;
 
-  Purpose m_purpose = Purpose::Primary;
   wl_display* m_display = nullptr;
   wl_registry* m_registry = nullptr;
   wl_compositor* m_compositor = nullptr;
@@ -295,30 +282,3 @@ private:
   std::vector<AdvertisedGlobal> m_advertisedGlobals;
   std::vector<std::pair<std::type_index, std::unique_ptr<WaylandExtension>>> m_extensions;
 };
-
-namespace wayland {
-
-  struct DispatchTarget {
-    WaylandConnection* connection = nullptr;
-    std::string_view role;
-  };
-
-  enum class DispatchStatus : std::uint8_t {
-    Completed,
-    TimedOut,
-    PollFailed,
-    ConnectionFailed,
-  };
-
-  struct [[nodiscard]] DispatchResult {
-    DispatchStatus status = DispatchStatus::Completed;
-    WaylandConnection* failedConnection = nullptr;
-    std::string error;
-  };
-
-  DispatchResult dispatchUntil(
-      std::span<const DispatchTarget> targets, std::chrono::steady_clock::time_point deadline,
-      const std::function<bool()>& completed
-  );
-
-} // namespace wayland
