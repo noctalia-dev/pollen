@@ -158,10 +158,8 @@ private:
   struct CacheEntry {
     std::vector<Tile> tiles;
     int pixelWidth = 0;   // total raster surface pixel width
-    int pixelHeight = 0;  // total raster surface pixel height (sum of tiles)
     float baselinePx = 0; // baseline from top of full layout, in raster pixels
     float inkOffsetX = 0; // raster px from surface left to logical text origin
-    TextMetrics metrics;  // logical metrics in logical (unscaled) pixels
     std::size_t bytes = 0;
     bool tinted = false; // true: alpha coverage, tint in shader; false: premul RGBA
     LruList::iterator lruIt;
@@ -184,7 +182,7 @@ private:
   // coverage so the color is applied via u_tint at draw time. When false,
   // rasterizes as CAIRO_FORMAT_ARGB32 with `color` as the default ink for
   // color markup and COLR emoji content.
-  void rasterizeLayout(float contentScale, PangoLayout* layout, const Color& color, bool tinted, CacheEntry& entry);
+  void rasterizeLayout(PangoLayout* layout, const Color& color, bool tinted, CacheEntry& entry);
   // Extract logical metrics from a laid-out PangoLayout, dividing by PANGO_SCALE and by scale.
   TextMetrics metricsFromLayout(float contentScale, PangoLayout* layout) const;
 
@@ -213,7 +211,6 @@ private:
   CacheMap m_cache;
   LruList m_lru;
   std::size_t m_cacheBytes = 0;
-  int m_glMaxTextureSize = 0; // lazy-queried on first rasterize
 
   MetricsMap m_metricsCache;
   mutable FontMetricsMap m_fontMetricsCache;

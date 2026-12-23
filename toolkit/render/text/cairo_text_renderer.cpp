@@ -857,9 +857,7 @@ void CairoTextRenderer::measureCharSpans(
 
 // ── Rasterization ───────────────────────────────────────────────────────────
 
-void CairoTextRenderer::rasterizeLayout(
-    float contentScale, PangoLayout* layout, const Color& color, bool tinted, CacheEntry& entry
-) {
+void CairoTextRenderer::rasterizeLayout(PangoLayout* layout, const Color& color, bool tinted, CacheEntry& entry) {
   entry.tinted = tinted;
   // Pixel-sized surface: ceil the logical rect up.
   // For aligned multi-line text, Pango's logical rect is NOT anchored at x=0:
@@ -900,13 +898,7 @@ void CairoTextRenderer::rasterizeLayout(
   const int baselinePango = pango_layout_get_baseline(layout);
   entry.baselinePx = static_cast<float>(baselinePango / PANGO_SCALE + extraTopPx);
 
-  if (m_glMaxTextureSize <= 0 && m_backend != nullptr) {
-    m_glMaxTextureSize = m_backend->maxTextureSize();
-  }
-  if (m_glMaxTextureSize <= 0) {
-    m_glMaxTextureSize = 2048; // conservative fallback
-  }
-  const int maxTex = m_glMaxTextureSize;
+  const int maxTex = m_backend->maxTextureSize();
 
   // Width > the backend texture limit is rare (would need a single line wider
   // than the max). We clip rather than horizontally tile; horizontal tiling
@@ -917,7 +909,6 @@ void CairoTextRenderer::rasterizeLayout(
   }
 
   entry.pixelWidth = pxWidth;
-  entry.pixelHeight = pxHeight;
   entry.tiles.clear();
   entry.bytes = 0;
 
@@ -987,7 +978,6 @@ void CairoTextRenderer::rasterizeLayout(
 
   if (plan.empty()) {
     // Nothing to render (empty layout). Leave entry.tiles empty.
-    entry.metrics = metricsFromLayout(contentScale, layout);
     return;
   }
 
@@ -1094,13 +1084,6 @@ void CairoTextRenderer::rasterizeLayout(
     }
     cairo_surface_destroy(surface);
 
-    if (m_textureManager == nullptr) {
-      entry.tiles.clear();
-      entry.bytes = 0;
-      entry.metrics = metricsFromLayout(contentScale, layout);
-      return;
-    }
-
     TextureHandle texture = m_textureManager->loadFromPixels(
         tight.data(), pxWidth, tileH, tinted ? TextureDataFormat::Alpha : TextureDataFormat::Rgba, TextureFilter::Linear
     );
@@ -1110,7 +1093,6 @@ void CairoTextRenderer::rasterizeLayout(
       }
       entry.tiles.clear();
       entry.bytes = 0;
-      entry.metrics = metricsFromLayout(contentScale, layout);
       return;
     }
 
@@ -1121,8 +1103,6 @@ void CairoTextRenderer::rasterizeLayout(
     entry.tiles.push_back(tile);
     entry.bytes += static_cast<std::size_t>(tightRowBytes) * static_cast<std::size_t>(tileH);
   }
-
-  entry.metrics = metricsFromLayout(contentScale, layout);
 }
 
 // ── Cache management ────────────────────────────────────────────────────────
@@ -1194,13 +1174,14 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
     rasterColor.a = 1.0F;
   }
   CacheEntry entry{};
-  rasterizeLayout(scale.content, layout, rasterColor, tinted, entry);
+  rasterizeLayout(layout, rasterColor, tinted, entry);
+  const auto metrics = metricsFromLayout(scale.content, layout);
   g_object_unref(layout);
 
   if (m_metricsCache.size() >= kMaxMetricsEntries) {
     m_metricsCache.clear();
   }
-  m_metricsCache.emplace(static_cast<const MetricsKey&>(key), entry.metrics);
+  m_metricsCache.emplace(static_cast<const MetricsKey&>(key), metrics);
 
   auto [ins, inserted] = m_cache.emplace(std::move(key), std::move(entry));
   m_lru.push_front(&ins->first);
