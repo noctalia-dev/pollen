@@ -123,8 +123,7 @@ namespace pollen {
     void panels(std::vector<Setting>& out) {
       Section backdrop{out, desktop, "style", "backdrop", "backdrop."};
       backdrop.flag("enabled").asEssential();
-      backdrop.percent("tint_intensity", 30).showWhen("backdrop.enabled").desktopPercent();
-      backdrop.percent("blur_intensity", 50).showWhen("backdrop.enabled").desktopPercent();
+      backdrop.percent("tint_intensity", 50).showWhen("backdrop.enabled").desktopPercent();
       for (const auto& [key, label] : std::initializer_list<std::pair<std::string, std::string>>{
                {"control_center", "control-center"},
                {"launcher", "launcher"},

@@ -1723,10 +1723,6 @@
         }
       },
       "backdrop": {
-        "blur-intensity": {
-          "description": "Blur intensity of the backdrop",
-          "label": "Blur Intensity"
-        },
         "enabled": {
           "description": "Enable the backdrop"
         },

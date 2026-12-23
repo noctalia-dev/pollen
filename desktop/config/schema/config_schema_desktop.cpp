@@ -13,7 +13,6 @@ namespace pollen::desktop::config::schema {
   const Schema<BackdropConfig>& backdropSchema() {
     static const Schema<BackdropConfig> s = {
         field(&BackdropConfig::enabled, "enabled"),
-        field(&BackdropConfig::blurIntensity, "blur_intensity", kUnitRange),
         field(&BackdropConfig::tintIntensity, "tint_intensity", kUnitRange),
     };
     return s;

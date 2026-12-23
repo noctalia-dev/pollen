@@ -347,8 +347,7 @@ struct WallpaperConfig {
 
 struct BackdropConfig {
   bool enabled = false;
-  float blurIntensity = 0.5F;
-  float tintIntensity = 0.3F;
+  float tintIntensity = 0.5F;
 
   bool operator==(const BackdropConfig&) const = default;
 };

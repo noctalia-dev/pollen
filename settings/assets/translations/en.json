@@ -1397,10 +1397,6 @@
         }
       },
       "backdrop": {
-        "blur-intensity": {
-          "description": "Soften windows behind the panel.",
-          "label": "Blur strength"
-        },
         "enabled": {
           "description": "Draw a backdrop when a panel opens.",
           "label": "Shade the desktop"

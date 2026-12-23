@@ -219,12 +219,9 @@ void PanelManager::updateBackdrop(float progress) {
   auto& surface = *it->second;
   const auto& config = m_config->config().backdrop;
   const auto* output = m_platform->findOutputByWl(m_output);
-  // Mix the blurred desktop with the original first, then darken both by the same amount.
-  const float tint = config.tintIntensity;
-  const float opacity = tint + (1.0F - tint) * config.blurIntensity;
   if (!config.enabled
       || progress <= 0
-      || opacity <= 0
+      || config.tintIntensity <= 0
       || m_externalDialogActive
       || m_afterCaptureClose
       || !output
@@ -236,10 +233,9 @@ void PanelManager::updateBackdrop(float progress) {
   LayerMaterial material{};
   material.width = static_cast<float>(output->effectiveLogicalWidth());
   material.height = static_cast<float>(output->effectiveLogicalHeight());
-  material.tint = shell::materialColor(rgba(0, 0, 0, tint / opacity));
-  material.blur = config.blurIntensity > 0;
+  material.tint = shell::materialColor(rgba(0, 0, 0, 1));
   material.detached = true;
-  material.opacity = progress * opacity;
+  material.opacity = progress * config.tintIntensity;
   surface.setMaterial(material);
 }
 
