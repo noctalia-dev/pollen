@@ -612,7 +612,6 @@ namespace ui {
     std::string dragEndCallbackName;      // last-wired slider onDragEnd target
     std::string pointerMoveCallbackName;  // last-wired graph onPointerMove target
     std::string pointerLeaveCallbackName; // last-wired graph onPointerLeave target
-    std::string pointerStreamKey; // coalescing stream shared by this graph's or pixel stream's pointer callbacks
     // Last-wired ui.pixelStream callback targets, indexed by PixelStreamCallback.
     std::array<std::string, StreamCallbackCount> pixelStreamCallbackNames;
     std::string imagePath;              // last-applied resolved image source
@@ -631,11 +630,11 @@ namespace ui {
   };
 
   UiTreeReconciler::UiTreeReconciler() : m_dragDropController(std::make_unique<DragDropController>()) {
-    m_dragDropController->setDropCallback([this](std::string callback, std::string payload, std::string target) {
-      if (m_sink) {
-        m_sink(ControlCallback{std::move(callback), std::move(payload), std::move(target), false});
-      }
-    });
+    m_dragDropController->setDropCallback(
+        [&events = m_events](std::string callback, std::string payload, std::string target) {
+          events.emit(ControlCallback{std::move(callback), std::move(payload), std::move(target), false});
+        }
+    );
   }
 
   UiTreeReconciler::~UiTreeReconciler() { reset(); }
@@ -672,8 +671,8 @@ namespace ui {
     // The host tree is gone, so any hover or graph pointer session it was
     // reporting has ended. The slots still name it; the Nodes they point at are
     // already freed.
-    closeHover();
-    closePointer();
+    m_events.closeHover();
+    m_events.closePointer();
     m_rootSlots.clear();
   }
 
@@ -868,11 +867,11 @@ namespace ui {
         if (leftover.used) {
           continue;
         }
-        if (subtreeOwnsHover(leftover.slot)) {
-          closeHover();
+        if (subtreeContains(leftover.slot, m_events.hoverOwner())) {
+          m_events.closeHover();
         }
-        if (subtreeOwnsPointer(leftover.slot)) {
-          closePointer();
+        if (subtreeContains(leftover.slot, m_events.pointerOwner())) {
+          m_events.closePointer();
         }
       }
     }
@@ -905,6 +904,16 @@ namespace ui {
       }
     }
     return structureChanged;
+  }
+
+  bool UiTreeReconciler::subtreeContains(const Slot& slot, const Node* node) {
+    if (node == nullptr) {
+      return false;
+    }
+    if (slot.node == node) {
+      return true;
+    }
+    return std::ranges::any_of(slot.children, [&](const Slot& child) { return subtreeContains(child, node); });
   }
 
   const UiTreeReconciler::Slot*
@@ -946,10 +955,8 @@ namespace ui {
       if (*onClick != slot.callbackName) {
         slot.callbackName = *onClick;
         if (inputArea != nullptr) {
-          wireWrapperActivation(inputArea, [this, name = slot.callbackName] {
-            if (m_sink) {
-              m_sink(ControlCallback{name});
-            }
+          wireWrapperActivation(inputArea, [&events = m_events, name = slot.callbackName] {
+            events.emit(ControlCallback{name});
           });
         }
       }
@@ -961,16 +968,16 @@ namespace ui {
     }
     if (const std::string* onHover = callbackProp(desired, "onHover"); onHover != nullptr) {
       if (*onHover != slot.hoverCallbackName) {
-        releaseHover(node);
+        m_events.releaseHover(node);
         slot.hoverCallbackName = *onHover;
         if (inputArea != nullptr) {
-          inputArea->setOnEnter([this, name = slot.hoverCallbackName, key = desired.key,
-                                 node](const InputArea::PointerData&) { openHover(name, key, node); });
-          inputArea->setOnLeave([this, node] { releaseHover(node); });
+          inputArea->setOnEnter([&events = m_events, name = slot.hoverCallbackName, key = desired.key,
+                                 node](const InputArea::PointerData&) { events.openHover(name, key, node); });
+          inputArea->setOnLeave([&events = m_events, node] { events.releaseHover(node); });
         }
       }
     } else if (!slot.hoverCallbackName.empty()) {
-      releaseHover(node);
+      m_events.releaseHover(node);
       slot.hoverCallbackName.clear();
       if (inputArea != nullptr) {
         clearWrapperHover(inputArea);
@@ -988,54 +995,6 @@ namespace ui {
     }
   }
 
-  // Hover is state the plugin mirrors, so every "true" owes a "false". Exactly
-  // one InputArea is hovered at a time, so tracking the one node that opened the
-  // hover is enough to close it when that node is dropped, rewired, or reset
-  // away. None of those reach the dispatcher's leave path, which only tracks
-  // areas still in the scene.
-  void UiTreeReconciler::openHover(const std::string& name, const std::string& key, const Node* owner) {
-    if (m_hoveredOwner == owner) {
-      return;
-    }
-    closeHover();
-    m_hoveredCallback = name;
-    m_hoveredKey = key;
-    m_hoveredOwner = owner;
-    if (m_sink) {
-      m_sink(ControlCallback{name, "true", key});
-    }
-  }
-
-  void UiTreeReconciler::closeHover() {
-    if (m_hoveredOwner == nullptr) {
-      return;
-    }
-    const std::string name = std::exchange(m_hoveredCallback, std::string{});
-    const std::string key = std::exchange(m_hoveredKey, std::string{});
-    m_hoveredOwner = nullptr;
-    if (m_sink) {
-      m_sink(ControlCallback{name, "false", key});
-    }
-  }
-
-  // Closes the hover only if `owner` is the node currently reporting it, so
-  // sibling nodes sharing one callback name do not close each other's hover.
-  void UiTreeReconciler::releaseHover(const Node* owner) {
-    if (owner != nullptr && owner == m_hoveredOwner) {
-      closeHover();
-    }
-  }
-
-  bool UiTreeReconciler::subtreeOwnsHover(const Slot& slot) const {
-    if (m_hoveredOwner == nullptr) {
-      return false;
-    }
-    if (slot.node == m_hoveredOwner) {
-      return true;
-    }
-    return std::ranges::any_of(slot.children, [&](const Slot& child) { return subtreeOwnsHover(child); });
-  }
-
   // Both edges of a graph's pointer session are wired together: the enter/motion
   // reporter and the leave share one coalescing stream key, so the script queue
   // holds a single pending event per graph and the newest one always wins. A
@@ -1049,7 +1008,7 @@ namespace ui {
     if (moveName == slot.pointerMoveCallbackName && leaveName == slot.pointerLeaveCallbackName) {
       return;
     }
-    releasePointer(node);
+    m_events.releasePointer(node);
     slot.pointerMoveCallbackName = moveName;
     slot.pointerLeaveCallbackName = leaveName;
 
@@ -1058,68 +1017,31 @@ namespace ui {
       return; // no wrapper: clickableWrapMismatch rebuilds instead of rewiring
     }
     if (moveName.empty() && leaveName.empty()) {
-      slot.pointerStreamKey.clear();
       inputArea->setOnEnter(nullptr);
       inputArea->setOnMotion(nullptr);
       inputArea->setOnLeave(nullptr);
       return;
     }
-    slot.pointerStreamKey = std::format("graph-pointer:{}", ++m_pointerStreamSeq);
+    const std::string streamKey = m_events.nextStreamKey("graph-pointer");
 
     // Position is normalized to [0,1] over the graph's content area, which fills
     // the whole control (Graph::setSize puts the render node at 0,0, no inset).
-    auto report = [this, name = moveName, key = slot.pointerStreamKey,
+    auto report = [&events = m_events, name = moveName, key = streamKey,
                    inputArea](const InputArea::PointerData& pointer) {
-      if (!m_sink || name.empty() || inputArea->width() <= 0.0F || inputArea->height() <= 0.0F) {
+      if (name.empty() || inputArea->width() <= 0.0F || inputArea->height() <= 0.0F) {
         return;
       }
       const float normX = std::clamp(pointer.localX / inputArea->width(), 0.0F, 1.0F);
       const float normY = std::clamp(pointer.localY / inputArea->height(), 0.0F, 1.0F);
-      m_sink(ControlCallback{name, std::format("{:.4F}", normX), std::format("{:.4F}", normY), true, key});
+      events.emit(ControlCallback{name, std::format("{:.4F}", normX), std::format("{:.4F}", normY), true, key});
     };
-    inputArea->setOnEnter([this, node, leaveName, key = slot.pointerStreamKey,
+    inputArea->setOnEnter([&events = m_events, node, leaveName, key = streamKey,
                            report](const InputArea::PointerData& pointer) {
-      openPointer(node, leaveName, key);
+      events.openPointer(node, leaveName, key);
       report(pointer);
     });
     inputArea->setOnMotion(report);
-    inputArea->setOnLeave([this, node] { releasePointer(node); });
-  }
-
-  void UiTreeReconciler::openPointer(const Node* owner, std::string leaveCallback, std::string streamKey) {
-    if (m_pointerOwner == owner) {
-      return;
-    }
-    closePointer();
-    m_pointerLeaveCallback = std::move(leaveCallback);
-    m_pointerStreamKey = std::move(streamKey);
-    m_pointerOwner = owner;
-  }
-
-  void UiTreeReconciler::closePointer() {
-    if (m_pointerOwner == nullptr) {
-      return;
-    }
-    const std::string name = std::exchange(m_pointerLeaveCallback, std::string{});
-    const std::string key = std::exchange(m_pointerStreamKey, std::string{});
-    m_pointerOwner = nullptr;
-    if (m_sink && !name.empty()) {
-      m_sink(ControlCallback{name, {}, {}, true, key});
-    }
-  }
-
-  void UiTreeReconciler::releasePointer(const Node* owner) {
-    if (owner != nullptr && owner == m_pointerOwner) {
-      closePointer();
-    }
-  }
-
-  void UiTreeReconciler::endPointer(const Node* owner) {
-    if (owner != nullptr && owner == m_pointerOwner) {
-      m_pointerOwner = nullptr;
-      m_pointerLeaveCallback.clear();
-      m_pointerStreamKey.clear();
-    }
+    inputArea->setOnLeave([&events = m_events, node] { events.releasePointer(node); });
   }
 
   void UiTreeReconciler::applyColorPickerProps(Slot& slot, const UiTreeNode& desired, ColorPicker& picker) {
@@ -1197,11 +1119,10 @@ namespace ui {
     if (changeName != slot.callbackName) {
       slot.callbackName = changeName;
       picker.setOnColorChanged(
-          changeName.empty() ? std::function<void(const Color&)>{} : [this, changeName, format](const Color& color) {
-            if (m_sink) {
-              m_sink(ControlCallback{changeName, format(color), "", true});
-            }
-          }
+          changeName.empty() ? std::function<void(const Color&)>{}
+                             : [&events = m_events, changeName, format](const Color& color) {
+                                 events.emit(ControlCallback{changeName, format(color), "", true});
+                               }
       );
     }
     const std::string* onChangeEnd = callbackProp(desired, "onChangeEnd");
@@ -1209,11 +1130,10 @@ namespace ui {
     if (endName != slot.dragEndCallbackName) {
       slot.dragEndCallbackName = endName;
       picker.setOnColorCommitted(
-          endName.empty() ? std::function<void(const Color&)>{} : [this, endName, format](const Color& color) {
-            if (m_sink) {
-              m_sink(ControlCallback{endName, format(color)});
-            }
-          }
+          endName.empty() ? std::function<void(const Color&)>{}
+                          : [&events = m_events, endName, format](const Color& color) {
+                              events.emit(ControlCallback{endName, format(color)});
+                            }
       );
     }
   }
@@ -1231,7 +1151,7 @@ namespace ui {
     // A drag that began under the old callbacks ends under them.
     view.cancelDrag();
     slot.pixelStreamCallbackNames = names;
-    slot.pointerStreamKey = std::format("pixel-stream:{}", ++m_pointerStreamSeq);
+    const std::string streamKey = m_events.nextStreamKey("pixel-stream");
 
     const auto wants = [&names](PixelStreamCallback callback) { return !names[callback].empty(); };
     std::uint32_t buttons = 0;
@@ -1246,40 +1166,39 @@ namespace ui {
     }
     if (buttons != 0 || wants(StreamMove) || wants(StreamScroll)) {
       view.setPointerHandler(
-          [this, owner = static_cast<const Node*>(&view), stream = slot.pointerStreamKey,
+          [&events = m_events, owner = static_cast<const Node*>(&view), stream = streamKey,
            names](const PixelStreamView::PointerEvent& event) {
-            if (!m_sink) {
-              return;
-            }
             const auto coordinate = [](float value) { return std::format("{:.4F}", value); };
             // One coalescing stream per segment: a newer move may replace a queued one, but
             // never one queued before the press, release, or scroll that separates them.
             const std::string segment = std::format("{}:{}", stream, event.segment);
-            const auto call = [this, &names, &event, &coordinate](PixelStreamCallback callback) {
+            const auto call = [&events, &names, &event, &coordinate](PixelStreamCallback callback) {
               if (!names[callback].empty()) {
-                m_sink(ControlCallback{names[callback], coordinate(event.x), coordinate(event.y)});
+                events.emit(ControlCallback{names[callback], coordinate(event.x), coordinate(event.y)});
               }
             };
             switch (event.kind) {
             case PixelStreamView::PointerKind::Move:
               if (!names[StreamMove].empty()) {
-                m_sink(ControlCallback{names[StreamMove], coordinate(event.x), coordinate(event.y), true, segment});
+                events.emit(
+                    ControlCallback{names[StreamMove], coordinate(event.x), coordinate(event.y), true, segment}
+                );
               }
               break;
             case PixelStreamView::PointerKind::Down:
               // The drag is a pointer session: if the view is dropped, rewired, or reset away
               // mid-drag, closing the session still delivers onPointerCancel.
               if (!names[StreamCancel].empty()) {
-                openPointer(owner, names[StreamCancel], segment);
+                events.openPointer(owner, names[StreamCancel], segment);
               }
               call(StreamDown);
               break;
             case PixelStreamView::PointerKind::Up:
-              endPointer(owner);
+              events.endPointer(owner);
               call(StreamUp);
               break;
             case PixelStreamView::PointerKind::Cancel:
-              releasePointer(owner);
+              events.releasePointer(owner);
               break;
             case PixelStreamView::PointerKind::RightClick:
               call(StreamRightClick);
@@ -1289,7 +1208,9 @@ namespace ui {
               break;
             case PixelStreamView::PointerKind::Scroll:
               if (!names[StreamScroll].empty()) {
-                m_sink(ControlCallback{names[StreamScroll], std::format("{}", event.dx), std::format("{}", event.dy)});
+                events.emit(
+                    ControlCallback{names[StreamScroll], std::format("{}", event.dx), std::format("{}", event.dy)}
+                );
               }
               break;
             }
@@ -1301,16 +1222,16 @@ namespace ui {
     }
 
     if (wants(StreamTextInput) || wants(StreamKeyEvent)) {
-      view.setKeyHandler([this, text = names[StreamTextInput],
+      view.setKeyHandler([&events = m_events, text = names[StreamTextInput],
                           keyEvent = names[StreamKeyEvent]](const InputArea::KeyData& key) {
         // Composition previews are not input yet; Super chords belong to the compositor.
-        if (!m_sink || key.preedit || (key.modifiers & KeyMod::Super) != 0) {
+        if (key.preedit || (key.modifiers & KeyMod::Super) != 0) {
           return;
         }
         if (isPlainPrintableKey(key.utf32, key.modifiers, key.preedit)) {
           if (key.pressed && !text.empty()) {
             if (std::string utf8 = StringUtils::utf32ToUtf8(key.utf32); !utf8.empty()) {
-              m_sink(ControlCallback{text, std::move(utf8)});
+              events.emit(ControlCallback{text, std::move(utf8)});
             }
           }
           return;
@@ -1320,22 +1241,12 @@ namespace ui {
         }
         if (std::string chord = keyChordToString(KeyChord{.sym = key.sym, .modifiers = key.modifiers});
             !chord.empty()) {
-          m_sink(ControlCallback{keyEvent, std::move(chord), key.pressed ? "true" : "false"});
+          events.emit(ControlCallback{keyEvent, std::move(chord), key.pressed ? "true" : "false"});
         }
       });
     } else {
       view.setKeyHandler({});
     }
-  }
-
-  bool UiTreeReconciler::subtreeOwnsPointer(const Slot& slot) const {
-    if (m_pointerOwner == nullptr) {
-      return false;
-    }
-    if (slot.node == m_pointerOwner) {
-      return true;
-    }
-    return std::ranges::any_of(slot.children, [&](const Slot& child) { return subtreeOwnsPointer(child); });
   }
 
   void UiTreeReconciler::applyButtonGlyphNode(
@@ -1553,11 +1464,7 @@ namespace ui {
       if (const std::string* onClick = callbackProp(desired, "onClick"); onClick != nullptr) {
         if (*onClick != slot.callbackName) {
           slot.callbackName = *onClick;
-          source->setOnClick([this, name = slot.callbackName] {
-            if (m_sink) {
-              m_sink(ControlCallback{name});
-            }
-          });
+          source->setOnClick([&events = m_events, name = slot.callbackName] { events.emit(ControlCallback{name}); });
         }
       } else if (!slot.callbackName.empty()) {
         slot.callbackName.clear();
@@ -2033,15 +1940,15 @@ namespace ui {
       // InputArea enabled for a callback the tree no longer declares.
       if (const std::string* onHover = callbackProp(desired, "onHover"); onHover != nullptr) {
         if (*onHover != slot.hoverCallbackName) {
-          releaseHover(node);
+          m_events.releaseHover(node);
           slot.hoverCallbackName = *onHover;
-          button->setOnEnter([this, name = slot.hoverCallbackName, key = desired.key, node] {
-            openHover(name, key, node);
+          button->setOnEnter([&events = m_events, name = slot.hoverCallbackName, key = desired.key, node] {
+            events.openHover(name, key, node);
           });
-          button->setOnLeave([this, node] { releaseHover(node); });
+          button->setOnLeave([&events = m_events, node] { events.releaseHover(node); });
         }
       } else if (!slot.hoverCallbackName.empty()) {
-        releaseHover(node);
+        m_events.releaseHover(node);
         slot.hoverCallbackName.clear();
         button->setOnEnter(nullptr);
         button->setOnLeave(nullptr);
@@ -2049,25 +1956,18 @@ namespace ui {
       if (const std::string* onClick = strProp(desired, "onClick");
           onClick != nullptr && *onClick != slot.callbackName) {
         slot.callbackName = *onClick;
-        button->setOnClick([this, name = slot.callbackName] {
-          if (m_sink) {
-            m_sink(ControlCallback{name});
-          }
-        });
+        button->setOnClick([&events = m_events, name = slot.callbackName] { events.emit(ControlCallback{name}); });
       }
       if (const std::string* onRightClick = strProp(desired, "onRightClick");
           onRightClick != nullptr && *onRightClick != slot.rightCallbackName) {
         slot.rightCallbackName = *onRightClick;
-        button->setOnRightClickWithPointer(
-            [this, name = slot.rightCallbackName](float x, float y, std::uint32_t serial, std::uint32_t time) {
-              if (m_sink) {
-                ControlCallback callback{name};
-                callback.pointerContext =
-                    ControlCallback::PointerContext{.x = x, .y = y, .serial = serial, .time = time};
-                m_sink(callback);
-              }
-            }
-        );
+        button->setOnRightClickWithPointer([&events = m_events, name = slot.rightCallbackName](
+                                               float x, float y, std::uint32_t serial, std::uint32_t time
+                                           ) {
+          ControlCallback callback{name};
+          callback.pointerContext = ControlCallback::PointerContext{.x = x, .y = y, .serial = serial, .time = time};
+          events.emit(callback);
+        });
       }
       // Compact hosts (bar widgets): drop the settings-tier control chrome
       // (min-height, wide padding) and hug the content: a bar capsule is
@@ -2145,10 +2045,8 @@ namespace ui {
       if (const std::string* onChange = strProp(desired, "onChange");
           onChange != nullptr && *onChange != slot.callbackName) {
         slot.callbackName = *onChange;
-        toggle->setOnChange([this, name = slot.callbackName](bool value) {
-          if (m_sink) {
-            m_sink(ControlCallback{name, value ? "true" : "false"});
-          }
+        toggle->setOnChange([&events = m_events, name = slot.callbackName](bool value) {
+          events.emit(ControlCallback{name, value ? "true" : "false"});
         });
       }
       return;
@@ -2177,19 +2075,15 @@ namespace ui {
       if (const std::string* onChange = strProp(desired, "onChange");
           onChange != nullptr && *onChange != slot.callbackName) {
         slot.callbackName = *onChange;
-        slider->setOnValueChanged([this, name = slot.callbackName](double value) {
-          if (m_sink) {
-            m_sink(ControlCallback{name, std::format("{}", value), "", true});
-          }
+        slider->setOnValueChanged([&events = m_events, name = slot.callbackName](double value) {
+          events.emit(ControlCallback{name, std::format("{}", value), "", true});
         });
       }
       if (const std::string* onDragEnd = strProp(desired, "onDragEnd");
           onDragEnd != nullptr && *onDragEnd != slot.dragEndCallbackName) {
         slot.dragEndCallbackName = *onDragEnd;
-        slider->setOnDragEnd([this, name = slot.dragEndCallbackName] {
-          if (m_sink) {
-            m_sink(ControlCallback{name});
-          }
+        slider->setOnDragEnd([&events = m_events, name = slot.dragEndCallbackName] {
+          events.emit(ControlCallback{name});
         });
       }
       if (auto size = parseControlSize(desired)) {
@@ -2220,10 +2114,9 @@ namespace ui {
       select->setFontSize(Style::fontSizeBody * m_scale * m_fontScale);
       if (onChangeProp != nullptr && *onChangeProp != slot.callbackName) {
         slot.callbackName = *onChangeProp;
-        select->setOnSelectionChanged([this, name = slot.callbackName](std::size_t idx, std::string_view text) {
-          if (m_sink) {
-            m_sink(ControlCallback{name, std::format("{}", idx), std::string(text)});
-          }
+        select->setOnSelectionChanged([&events = m_events,
+                                       name = slot.callbackName](std::size_t idx, std::string_view text) {
+          events.emit(ControlCallback{name, std::format("{}", idx), std::string(text)});
         });
       }
       if (width != nullptr) {
@@ -2302,12 +2195,10 @@ namespace ui {
         slot.callbackName = changeName;
         segmented->setOnChange(
             changeName.empty() ? std::function<void(std::size_t)>{}
-                               : [this, changeName, options = slot.segmentOptions](std::size_t index) {
-                                   if (m_sink) {
-                                     const std::string value =
-                                         index < options.size() ? options[index].value : std::string{};
-                                     m_sink(ControlCallback{changeName, std::format("{}", index), value});
-                                   }
+                               : [&events = m_events, changeName, options = slot.segmentOptions](std::size_t index) {
+                                   const std::string value =
+                                       index < options.size() ? options[index].value : std::string{};
+                                   events.emit(ControlCallback{changeName, std::format("{}", index), value});
                                  }
         );
       }
@@ -2371,19 +2262,15 @@ namespace ui {
       if (const std::string* onChange = strProp(desired, "onChange");
           onChange != nullptr && *onChange != slot.callbackName) {
         slot.callbackName = *onChange;
-        input->setOnChange([this, name = slot.callbackName](const std::string& value) {
-          if (m_sink) {
-            m_sink(ControlCallback{name, value, "", true});
-          }
+        input->setOnChange([&events = m_events, name = slot.callbackName](const std::string& value) {
+          events.emit(ControlCallback{name, value, "", true});
         });
       }
       if (const std::string* onSubmit = strProp(desired, "onSubmit");
           onSubmit != nullptr && *onSubmit != slot.submitCallbackName) {
         slot.submitCallbackName = *onSubmit;
-        input->setOnSubmit([this, name = slot.submitCallbackName](const std::string& value) {
-          if (m_sink) {
-            m_sink(ControlCallback{name, value});
-          }
+        input->setOnSubmit([&events = m_events, name = slot.submitCallbackName](const std::string& value) {
+          events.emit(ControlCallback{name, value});
         });
       }
       if (width != nullptr) {
@@ -2454,10 +2341,8 @@ namespace ui {
       if (const std::string* onScroll = strProp(desired, "onScroll");
           onScroll != nullptr && *onScroll != slot.callbackName) {
         slot.callbackName = *onScroll;
-        scroll->setOnScrollChanged([this, name = slot.callbackName, scroll](float offset) {
-          if (m_sink) {
-            m_sink(ControlCallback{name, std::format("{}", offset), std::format("{}", scroll->maxScrollOffset())});
-          }
+        scroll->setOnScrollChanged([&events = m_events, name = slot.callbackName, scroll](float offset) {
+          events.emit(ControlCallback{name, std::format("{}", offset), std::format("{}", scroll->maxScrollOffset())});
         });
       }
       if (const double* scrollToBottomRev = numProp(desired, "scrollToBottomRev");

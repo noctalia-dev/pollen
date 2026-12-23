@@ -189,7 +189,7 @@ void PluginPanel::create() {
   setRoot(std::move(flex));
   m_treeDirty = true;
 
-  m_reconciler.setCallbackSink([this](const ui::UiTreeReconciler::ControlCallback& callback) {
+  m_reconciler.setCallbackSink([this](const ui::ControlCallback& callback) {
     if (m_runtime != nullptr) {
       auto snapshot = makeScriptSnapshot();
       if (callback.pointerContext.has_value()) {
