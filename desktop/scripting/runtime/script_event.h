@@ -24,7 +24,8 @@ namespace scripting {
   struct ReloadEvent {
     std::string chunkName;
     std::string source;
-    ScriptSnapshot snapshot;
+    // nullopt keeps the owner's context from the latest call.
+    std::optional<ScriptSnapshot> snapshot;
   };
 
   struct StopEvent {
@@ -66,7 +67,6 @@ namespace scripting {
     // The new seeded settings snapshot to swap in, or nullopt when only a shell config
     // value read via getSetting changed.
     std::optional<ScriptSettings> newSettings;
-    ScriptSnapshot snapshot;
   };
 
   struct CommandResultEvent {

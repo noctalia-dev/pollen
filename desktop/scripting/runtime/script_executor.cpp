@@ -103,7 +103,7 @@ namespace scripting {
               if (!m_host->hasGlobal("onConfigChanged")) {
                 return std::nullopt;
               }
-              m_binding.beginCall(e.snapshot);
+              m_binding.beginCallback();
               return global("onConfigChanged", {});
             },
             [&](const CommandResultEvent& e) {
@@ -228,7 +228,14 @@ namespace scripting {
     result.generation = generation;
     result.callbackName = "load";
 
-    m_binding.beginCall(event.snapshot);
+    const auto beginCall = [&] {
+      if (event.snapshot.has_value()) {
+        m_binding.beginCall(*event.snapshot);
+      } else {
+        m_binding.beginCallback();
+      }
+    };
+    beginCall();
     if (!m_host->exec("=ui-prelude", kUiPrelude)) {
       kLog.warn("plugin {}: failed to install ui prelude", m_runtimeName);
     }
@@ -239,7 +246,7 @@ namespace scripting {
     result.modulePathsKnown = true;
 
     if (ok && m_host->hasGlobal("update")) {
-      m_binding.beginCall(event.snapshot);
+      beginCall();
       ok = m_host->callGlobalWithBudget("update", kCallBudget);
       mergeResult(result, collectResult(generation, "update", ok));
     }

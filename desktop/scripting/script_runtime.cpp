@@ -81,7 +81,7 @@ namespace scripting {
           if (lastSource.empty()) {
             return;
           }
-          event = ReloadEvent{.chunkName = lastChunkName, .source = lastSource, .snapshot = {}};
+          event = ReloadEvent{.chunkName = lastChunkName, .source = lastSource, .snapshot = std::nullopt};
         }
       }
       kLog.info(
@@ -372,10 +372,8 @@ namespace scripting {
     );
   }
 
-  bool ScriptRuntime::enqueueSettingsChanged(ScriptSettings newSettings, ScriptSnapshot snapshot) {
-    return m_state->enqueue(
-        SettingsChangedEvent{.newSettings = std::move(newSettings), .snapshot = std::move(snapshot)}
-    );
+  bool ScriptRuntime::enqueueSettingsChanged(ScriptSettings newSettings) {
+    return m_state->enqueue(SettingsChangedEvent{.newSettings = std::move(newSettings)});
   }
 
   bool ScriptRuntime::hasOnActivate() const {

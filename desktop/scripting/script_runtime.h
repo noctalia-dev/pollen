@@ -58,7 +58,7 @@ namespace scripting {
     );
     // Swap the live settings snapshot and, if the script defines a global
     // onConfigChanged, invoke it without tearing down the runtime.
-    [[nodiscard]] bool enqueueSettingsChanged(ScriptSettings newSettings, ScriptSnapshot snapshot = {});
+    [[nodiscard]] bool enqueueSettingsChanged(ScriptSettings newSettings);
     // True once the script has loaded and defines a global onConfigChanged handler.
     bool hasOnConfigChanged() const;
     // True once the script has loaded and defines a global onActivate handler. The
