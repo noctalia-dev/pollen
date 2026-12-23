@@ -15,9 +15,6 @@
 #include "ui/style.h"
 
 #include <algorithm>
-#include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -29,35 +26,8 @@ using namespace control_center;
 
 namespace {
 
-  const char* cellularGlyphFor(const CellularModemInfo& modem) {
-    return modem.enabled() ? network_display::cellularGlyphForSignal(modem.signalQuality)
-                           : network_display::cellularOffGlyph();
-  }
-
-  std::string cellularTitleFor(const CellularModemInfo& modem) {
-    if (!modem.operatorName.empty()) {
-      return modem.operatorName;
-    }
-    if (!modem.name.empty()) {
-      return modem.name;
-    }
-    return i18n::tr("control-center.network.cellular");
-  }
-
-  std::string cellularDetailFor(const CellularModemInfo& modem) {
-    std::string out = cellularStateText(modem.state);
-    if (modem.enabled()) {
-      if (const char* tech = cellularAccessTechnologyName(modem.accessTechnologies); tech[0] != '\0') {
-        out += "  •  ";
-        out += tech;
-      }
-      out += "  •  " + std::to_string(static_cast<int>(modem.signalQuality)) + "%";
-    }
-    return out;
-  }
-
-  // Active first, then by signal band, then by name. Ordering on the raw strength —
-  // as the services do — reshuffles rows on every scan update, moving the row you are
+  // Active first, then by signal band, then by name. Ordering on the raw strength,
+  // as the services do, reshuffles rows on every scan update, moving the row you are
   // aiming at out from under the pointer.
   std::vector<AccessPointInfo> sortedAccessPoints(std::vector<AccessPointInfo> aps) {
     std::ranges::sort(aps, [](const AccessPointInfo& a, const AccessPointInfo& b) {
@@ -76,74 +46,11 @@ namespace {
 
 } // namespace
 
-// Informational modem row: signal glyph, operator/modem name, and live status
-// detail. It has no actions of its own; the section header carries the enable toggle.
-class CellularRow : public Flex {
-public:
-  CellularRow(float scale, CellularModemInfo modem) : m_modem(std::move(modem)) {
-    setDirection(FlexDirection::Horizontal);
-    setAlign(FlexAlign::Center);
-    setGap(Style::spaceMd * scale);
-    setPadding(0, Style::spaceSm * scale);
-    setMinHeight(Style::controlHeight * scale);
-
-    addChild(
-        ui::glyph({
-            .out = &m_signalGlyph,
-            .glyph = cellularGlyphFor(m_modem),
-            .glyphSize = kActionGlyphSize * scale,
-            .color = colorSpecFromRole(ColorRole::OnSurface),
-        })
-    );
-
-    addChild(
-        ui::label({
-            .out = &m_title,
-            .text = cellularTitleFor(m_modem),
-            .font = {.size = Style::fontSizeBody * scale},
-            .color = colorSpecFromRole(ColorRole::OnSurface),
-            .flexGrow = 1.0F,
-        })
-    );
-
-    addChild(
-        ui::label({
-            .out = &m_detail,
-            .text = cellularDetailFor(m_modem),
-            .font = {.size = Style::fontSizeCaption * scale},
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-        })
-    );
-  }
-
-  // Push live modem values into the row. Returns true when a value actually changed.
-  bool syncLive(const CellularModemInfo& modem) {
-    bool changed = false;
-    if (m_signalGlyph != nullptr && m_signalGlyph->setGlyph(cellularGlyphFor(modem))) {
-      changed = true;
-    }
-    if (m_title != nullptr && m_title->setText(cellularTitleFor(modem))) {
-      changed = true;
-    }
-    if (m_detail != nullptr && m_detail->setText(cellularDetailFor(modem))) {
-      changed = true;
-    }
-    m_modem = modem;
-    return changed;
-  }
-
-private:
-  CellularModemInfo m_modem;
-  Glyph* m_signalGlyph = nullptr;
-  Label* m_title = nullptr;
-  Label* m_detail = nullptr;
-};
-
 NetworkTab::NetworkTab(
     INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp, ModemManagerService* modem
 )
     : m_network(network), m_modem(modem), m_current(network, *externalIp, modem), m_prompt(network, secrets),
-      m_wifiRadio(network) {}
+      m_wifiRadio(network), m_vpn(network), m_cellular(network, modem) {}
 
 std::unique_ptr<Flex> NetworkTab::create() {
   const float scale = contentScale();
@@ -204,7 +111,7 @@ void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
   m_prompt.sync();
   rebuildApList(renderer);
   syncApRows();
-  syncCellularRows();
+  m_cellular.sync();
   m_current.sync();
   m_wifiRadio.sync();
   m_rootLayout->layout(renderer);
@@ -216,7 +123,7 @@ void NetworkTab::doUpdate(Renderer& renderer) {
   m_prompt.focusPending();
   // A signal percent's text changes its width, so the list has to be laid out again.
   bool listChanged = syncApRows();
-  listChanged = syncCellularRows() || listChanged;
+  listChanged = m_cellular.sync() || listChanged;
   if (listChanged && m_list != nullptr) {
     m_list->layout(renderer);
   }
@@ -231,10 +138,7 @@ void NetworkTab::onClose() {
   m_listScroll = nullptr;
   m_list = nullptr;
   m_wifiRadio.reset();
-  m_cellularToggle = nullptr;
-  m_cellularRows.clear();
-  m_cellularTogglePending = false;
-  m_cellularTogglePendingTimer.stop();
+  m_cellular.reset();
   m_apRows.clear();
   m_lastStructureKey.clear();
   m_lastListWidth = -1.0F;
@@ -243,7 +147,7 @@ void NetworkTab::onClose() {
 bool NetworkTab::networkAvailable() const noexcept { return m_network != nullptr && m_network->available(); }
 
 // Identity of the built list: which rows exist, in which order, which controls
-// each carries, and how each activates. The signal strength is absent by design —
+// each carries, and how each activates. The signal strength is absent by design:
 // it refreshes in place through syncApRows(), so a scan update no longer tears the
 // list down. Access points arrive sorted, so a change in row order changes the key.
 std::string
@@ -278,7 +182,7 @@ NetworkTab::structureKey(const std::vector<AccessPointInfo>& aps, const std::vec
   key += "avail:";
   key += networkAvailable() ? '1' : '0';
   key += "\nvis:";
-  key += m_vpnVisible ? '1' : '0';
+  key += m_vpn.rowsVisible() ? '1' : '0';
   key += "\nwifi:";
   key += wirelessEnabled ? '1' : '0';
   if (m_network != nullptr) {
@@ -340,8 +244,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
   }
 
   m_wifiRadio.dropControls();
-  m_cellularToggle = nullptr;
-  m_cellularRows.clear();
+  m_cellular.dropNodes();
   m_apRows.clear();
 
   // Keep the same inputs and focus when a scan reorders the rows. Park the form
@@ -475,83 +378,13 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
   }
 
   if (!vpns.empty()) {
-    auto& vpnGroup = section(
-        i18n::tr("control-center.network.vpns"),
-        ui::toggle({
-            .checkedImmediate = m_vpnVisible,
-            .toggleSize = ToggleSize::Medium,
-            .scale = scale,
-            .onChange = [this, vpns](bool checked) {
-              if (!checked && m_network != nullptr) {
-                for (const auto& vpn : vpns) {
-                  if (vpn.active) {
-                    m_network->deactivateVpnConnection(vpn);
-                  }
-                }
-              }
-              m_vpnVisible = checked;
-              PanelManager::instance().refresh();
-            },
-        })
-    );
-
-    if (m_vpnVisible) {
-      for (const auto& vpn : vpns) {
-        vpnGroup.addChild(
-            ui::row(
-                {.align = FlexAlign::Center,
-                 .gap = Style::spaceMd * scale,
-                 .paddingH = Style::spaceSm * scale,
-                 .minHeight = Style::controlHeight * scale},
-                ui::glyph(
-                    {.glyph = network_display::vpnGlyph(),
-                     .glyphSize = kActionGlyphSize * scale,
-                     .color = colorSpecFromRole(vpn.active ? ColorRole::Primary : ColorRole::OnSurfaceVariant)}
-                ),
-                ui::label(
-                    {.text = vpn.name,
-                     .font =
-                         {.size = Style::fontSizeBody * scale,
-                          .weight = vpn.active ? FontWeight::SemiBold : FontWeight::Normal},
-                     .color = colorSpecFromRole(ColorRole::OnSurface),
-                     .maxLines = 1,
-                     .flexGrow = 1.0F}
-                ),
-                makeRowActionButton(
-                    vpn.active ? i18n::tr("control-center.connections.disconnect")
-                               : i18n::tr("control-center.connections.connect"),
-                    scale, [this, vpn] {
-                      if (vpn.active) {
-                        m_network->deactivateVpnConnection(vpn);
-                      } else {
-                        m_network->activateVpnConnection(vpn);
-                      }
-                      PanelManager::instance().refresh();
-                    }
-                )
-            )
-        );
-      }
-    }
+    auto& vpnGroup = section(i18n::tr("control-center.network.vpns"), m_vpn.createSwitch(vpns, scale));
+    m_vpn.addRows(vpnGroup, vpns, scale);
   }
 
   if (m_modem != nullptr && !m_modem->modems().empty()) {
-    auto& cellular = section(
-        i18n::tr("control-center.network.cellular"),
-        ui::toggle({
-            .out = &m_cellularToggle,
-            .checkedImmediate = cellularToggleDisplayChecked(),
-            .toggleSize = ToggleSize::Medium,
-            .scale = scale,
-            .onChange = [this](bool checked) { requestCellularEnabled(checked); },
-        })
-    );
-
-    for (const auto& modem : m_modem->modems()) {
-      auto row = std::make_unique<CellularRow>(scale, modem);
-      m_cellularRows.push_back(row.get());
-      cellular.addChild(std::move(row));
-    }
+    auto& cellular = section(i18n::tr("control-center.network.cellular"), m_cellular.createSwitch(scale));
+    m_cellular.addRows(cellular, scale);
   }
   m_list->layout(renderer);
 }
@@ -568,81 +401,6 @@ bool NetworkTab::syncApRows() {
     }
   }
   return changed;
-}
-
-bool NetworkTab::syncCellularRows() {
-  if (m_modem == nullptr) {
-    return false;
-  }
-  if (m_cellularTogglePending) {
-    // Bringing mobile data up walks Enabling -> Searching -> Registered ->
-    // Connecting, so the requested position is held instead of snapping back
-    // while the modem works. Give up once it lands or the request times out.
-    const bool reached = cellularToggleChecked() == m_cellularToggleTarget;
-    const bool timedOut = std::chrono::steady_clock::now() - m_cellularTogglePendingSince > kCellularPendingTimeout;
-    if (reached || timedOut) {
-      m_cellularTogglePending = false;
-      m_cellularTogglePendingTimer.stop();
-    }
-  }
-  const auto& modems = m_modem->modems();
-  bool changed = false;
-  const std::size_t count = std::min(m_cellularRows.size(), modems.size());
-  for (std::size_t i = 0; i < count; ++i) {
-    if (m_cellularRows[i] != nullptr && m_cellularRows[i]->syncLive(modems[i])) {
-      changed = true;
-    }
-  }
-  if (m_cellularToggle != nullptr) {
-    m_cellularToggle->setChecked(cellularToggleDisplayChecked());
-  }
-  return changed;
-}
-
-bool NetworkTab::cellularToggleChecked() const {
-  if (m_network != nullptr && m_network->canActivateCellularConnection()) {
-    return m_network->state().cellularActive;
-  }
-  if (m_modem != nullptr) {
-    return std::ranges::any_of(m_modem->modems(), [](const CellularModemInfo& modem) { return modem.enabled(); });
-  }
-  return false;
-}
-
-// The requested position while a toggle request is in flight, the observed one
-// otherwise.
-bool NetworkTab::cellularToggleDisplayChecked() const {
-  return m_cellularTogglePending ? m_cellularToggleTarget : cellularToggleChecked();
-}
-
-void NetworkTab::requestCellularEnabled(bool enabled) {
-  const bool nmCellular = m_network != nullptr && m_network->canActivateCellularConnection();
-  if (enabled) {
-    // GNOME parity: powering the modem is a prerequisite; the gsm connection is
-    // what actually brings up mobile data.
-    if (m_modem != nullptr) {
-      m_modem->setAllModemsEnabled(true);
-    }
-    if (nmCellular) {
-      m_network->activateCellularConnection();
-    }
-  } else {
-    // Data off while the modem stays registered, like GNOME's mobile-data
-    // switch. Without an NM gsm profile there is only modem power to cut.
-    if (nmCellular) {
-      m_network->deactivateCellularConnection();
-    } else if (m_modem != nullptr) {
-      m_modem->setAllModemsEnabled(false);
-    }
-  }
-  m_cellularTogglePending = true;
-  m_cellularToggleTarget = enabled;
-  m_cellularTogglePendingSince = std::chrono::steady_clock::now();
-  // Nothing else wakes the panel if the request never changes any state.
-  m_cellularTogglePendingTimer.start(kCellularPendingTimeout + std::chrono::milliseconds(50), [] {
-    PanelManager::instance().requestUpdateOnly();
-    PanelManager::instance().requestRedraw();
-  });
 }
 
 void NetworkTab::onPanelCardOpacityChanged(float opacity) { m_prompt.setSurfaceOpacity(opacity); }
