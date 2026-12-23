@@ -36,8 +36,6 @@ namespace compositors {
   }
 } // namespace compositors
 
-class WorkspaceAlertService;
-
 class CompositorPlatform {
 public:
   using ChangeCallback = std::function<void()>;
@@ -122,14 +120,6 @@ public:
   // True when a scratchpad holds a visible window on this output.
   bool hasOnScreenOverlay(wl_output* outputFilter = nullptr) const;
 
-  // Workspace alerts: user-requested "attention" markers overlaid onto the
-  // workspace model by reusing Workspace::id (no new per-backend identifier).
-  void setWorkspaceAlertService(WorkspaceAlertService* service) noexcept;
-  bool isKnownWorkspaceAlertKey(std::string_view workspaceId) const;
-  std::optional<std::string> workspaceAlertKeyForWindow(std::string_view windowId) const;
-  std::size_t clearActiveWorkspaceAlerts(wl_output* output);
-  std::size_t clearActiveWorkspaceAlerts();
-
   bool cycleKeyboardLayout() const;
   bool hasKeyboardLayoutBackend() const noexcept;
   std::optional<KeyboardLayoutState> keyboardLayoutState() const;
@@ -172,7 +162,6 @@ private:
   ForeignToplevels& m_toplevels;
   CompositorGlobals& m_compositorGlobals;
   LayerShell& m_layerShell;
-  WorkspaceAlertService* m_workspaceAlertService = nullptr;
   std::unique_ptr<compositors::CompositorRuntimeRegistry> m_runtimeRegistry;
   // Declared after the registry it reads socket paths from, so it is destroyed first.
   std::unique_ptr<compositors::CompositorEventSubscriptions> m_eventSubscriptions;

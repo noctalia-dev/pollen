@@ -297,52 +297,6 @@ void Application::initIpc() {
       }
   );
 
-  m_ipcService.bind(
-      pollen::desktop::cli::msg::workspaceAlertAdd, [this](const IpcService::Args& args) -> IpcService::Result {
-        const auto workspace = args.positionals[0];
-        if (!m_compositorPlatform.isKnownWorkspaceAlertKey(workspace)) {
-          return std::unexpected(std::format("unknown workspace '{}'", workspace));
-        }
-        // Store unconditionally. The overlay only marks inactive rows, so
-        // alerting the active workspace simply shows once the user leaves it and
-        // auto-clears on return; on per-output compositors this also lets an
-        // inactive duplicate alert even when the same workspace is active elsewhere.
-        m_workspaceAlertService.add(workspace);
-        m_bar.refresh();
-        return {};
-      }
-  );
-  m_ipcService.bind(
-      pollen::desktop::cli::msg::workspaceAlertAddWindow, [this](const IpcService::Args& args) -> IpcService::Result {
-        const auto window = args.positionals[0];
-        const auto workspace = m_compositorPlatform.workspaceAlertKeyForWindow(window);
-        if (!workspace.has_value()) {
-          return std::unexpected(std::format("could not resolve workspace for window id '{}'", window));
-        }
-        m_workspaceAlertService.add(*workspace);
-        m_bar.refresh();
-        return {};
-      }
-  );
-  m_ipcService.bind(
-      pollen::desktop::cli::msg::workspaceAlertClear, [this](const IpcService::Args& args) -> IpcService::Result {
-        m_workspaceAlertService.clear(args.positionals[0]);
-        m_bar.refresh();
-        return {};
-      }
-  );
-  m_ipcService.bind(
-      pollen::desktop::cli::msg::workspaceAlertClearAll, [this](const IpcService::Args&) -> IpcService::Result {
-        m_workspaceAlertService.clearAll();
-        m_bar.refresh();
-        return {};
-      }
-  );
-  m_ipcService.bind(
-      pollen::desktop::cli::msg::workspaceAlertList,
-      [this](const IpcService::Args&) -> IpcService::Result { return m_workspaceAlertService.tokens(); }
-  );
-
   registerSessionIpc(m_ipcService, m_sessionActionRunner, m_configService);
 
   if (m_powerProfilesService != nullptr) {

@@ -85,7 +85,6 @@
 #include "ui/signal.h"
 #include "umbriel/compositor_platform.h"
 #include "umbriel/keyboard_layout_poll_source.h"
-#include "umbriel/workspace_alert_service.h"
 #include "umbriel/workspace_poll_source.h"
 #include "wayland/key_repeat_poll_source.h"
 #include "wayland/text_input_service.h"
@@ -242,7 +241,6 @@ private:
   std::vector<PollSource*> buildPollSources();
 
   WaylandConnection m_wayland;
-  WorkspaceAlertService m_workspaceAlertService;
   CompositorPlatform m_compositorPlatform{m_wayland};
   security::SecretStore m_secretStore;
   security::StorageKeyProvider m_storageKeyProvider{m_secretStore};

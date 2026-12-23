@@ -15,7 +15,6 @@
 #include "umbriel/umbriel_output_backend.h"
 #include "umbriel/umbriel_runtime.h"
 #include "umbriel/umbriel_workspace_backend.h"
-#include "umbriel/workspace_alert_service.h"
 
 #include <utility>
 
@@ -374,15 +373,6 @@ bool CompositorPlatform::hasOnScreenOverlay(wl_output* outputFilter) const {
   const auto name = connectorNameForOutput(outputFilter);
   return (outputFilter == nullptr || !name.empty()) && m_workspaceMetadataBackend->hasOnScreenOverlay(name);
 }
-void CompositorPlatform::setWorkspaceAlertService(WorkspaceAlertService* service) noexcept {
-  m_workspaceAlertService = service;
-}
-bool CompositorPlatform::isKnownWorkspaceAlertKey(std::string_view) const { return false; }
-std::optional<std::string> CompositorPlatform::workspaceAlertKeyForWindow(std::string_view) const {
-  return std::nullopt;
-}
-std::size_t CompositorPlatform::clearActiveWorkspaceAlerts(wl_output*) { return 0; }
-std::size_t CompositorPlatform::clearActiveWorkspaceAlerts() { return 0; }
 
 bool CompositorPlatform::cycleKeyboardLayout() const {
   return m_keyboardLayoutBackend != nullptr && m_keyboardLayoutBackend->cycleLayout();

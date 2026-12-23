@@ -3861,26 +3861,6 @@
             "description": "Like window-switcher-cycle, but pick the window when the held modifier is released",
             "label": "Cycle windows while held"
           },
-          "workspace-alert-add": {
-            "description": "Add a workspace alert (by number, name, or id)",
-            "label": "Add workspace alert"
-          },
-          "workspace-alert-add-window": {
-            "description": "Add a workspace alert for a window",
-            "label": "Add window workspace alert"
-          },
-          "workspace-alert-clear": {
-            "description": "Clear a workspace alert",
-            "label": "Clear workspace alert"
-          },
-          "workspace-alert-clear-all": {
-            "description": "Clear all workspace alerts",
-            "label": "Clear all workspace alerts"
-          },
-          "workspace-alert-list": {
-            "description": "Print workspace alerts",
-            "label": "List workspace alerts"
-          },
           "workspace-switch": {
             "description": "Switch to the adjacent workspace on the target monitor (stops at both ends)",
             "label": "Switch workspace"

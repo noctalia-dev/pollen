@@ -257,15 +257,6 @@ namespace pollen::desktop::cli {
           false
       },
   };
-  inline constexpr std::array kMsgWorkspaceAlertAddPositionals{
-      Positional{"workspace", {}, {}, true, false, false},
-  };
-  inline constexpr std::array kMsgWorkspaceAlertAddWindowPositionals{
-      Positional{"window-id", {}, {}, true, false, false},
-  };
-  inline constexpr std::array kMsgWorkspaceAlertClearPositionals{
-      Positional{"workspace", {}, {}, true, false, false},
-  };
   inline constexpr std::array kMsgWorkspaceSwitchPositionals{
       Positional{"direction", {}, kMsgDirectionChoices, true, false, false},
   };
@@ -941,35 +932,6 @@ namespace pollen::desktop::cli {
         {},
         false
     };
-    inline constexpr Command workspaceAlertAdd{
-        "workspace-alert-add",
-        "Add a workspace alert (by number, name, or id)",
-        {},
-        {},
-        {},
-        kMsgWorkspaceAlertAddPositionals,
-        {},
-        false
-    };
-    inline constexpr Command workspaceAlertAddWindow{
-        "workspace-alert-add-window",
-        "Add a workspace alert for a window",
-        {},
-        {},
-        {},
-        kMsgWorkspaceAlertAddWindowPositionals,
-        {},
-        false
-    };
-    inline constexpr Command workspaceAlertClear{
-        "workspace-alert-clear", "Clear a workspace alert", {}, {}, {}, kMsgWorkspaceAlertClearPositionals, {}, false
-    };
-    inline constexpr Command workspaceAlertClearAll{
-        "workspace-alert-clear-all", "Clear all workspace alerts", {}, {}, {}, {}, {}, false
-    };
-    inline constexpr Command workspaceAlertList{
-        "workspace-alert-list", "Print workspace alerts", {}, {}, {}, {}, {}, false
-    };
     inline constexpr Command workspaceSwitch{
         "workspace-switch",
         "Switch to the adjacent workspace on the target monitor (stops at both ends)",
@@ -1115,11 +1077,6 @@ namespace pollen::desktop::cli {
       msg::windowSwitcherClose,
       msg::windowSwitcherCycle,
       msg::windowSwitcherHold,
-      msg::workspaceAlertAdd,
-      msg::workspaceAlertAddWindow,
-      msg::workspaceAlertClear,
-      msg::workspaceAlertClearAll,
-      msg::workspaceAlertList,
       msg::workspaceSwitch,
   };
 

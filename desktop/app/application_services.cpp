@@ -804,18 +804,9 @@ void Application::initWaylandCallbacks() {
       m_panelManager.refresh();
     }
   });
-  m_compositorPlatform.setWorkspaceAlertService(&m_workspaceAlertService);
   m_compositorPlatform.setWorkspaceChangeCallback([this] {
-    // Clear alerts for the workspace the user just switched to. Limit to the
-    // focused output so activity on one monitor doesn't dismiss alerts on
-    // another; fall back to all outputs when no focused output is known.
+    // Workspace switches follow focus moves across outputs.
     wl_output* const output = m_compositorPlatform.preferredInteractiveOutput();
-    if (output != nullptr) {
-      m_compositorPlatform.clearActiveWorkspaceAlerts(output);
-    } else {
-      m_compositorPlatform.clearActiveWorkspaceAlerts();
-    }
-    // Workspace switches follow focus moves across outputs; reuse the lookup for scripts.
     const auto* focusedInfo = m_compositorPlatform.findOutputByWl(output);
     m_scriptApi.setFocusedOutputName(focusedInfo != nullptr ? focusedInfo->connectorName : std::string{});
     m_bar.onWorkspaceChanged();
