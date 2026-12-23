@@ -32,10 +32,12 @@ public:
   void handOver(std::uint32_t id);
 
   // Reported per hovered part of a card, so entering the next part may come before leaving the last.
-  void hoverChanged(std::uint32_t id, int durationMs, bool hovered);
+  void hoverChanged(std::uint32_t id, bool hovered);
   void clearHover(std::uint32_t id);
-  void resume(std::uint32_t id, int durationMs);
-  void replyFocusChanged(std::uint32_t id, int durationMs, bool focused);
+  // Drops hover and reply focus, for cards that are replaced.
+  void clearInput(std::uint32_t id);
+  void resume(std::uint32_t id);
+  void replyFocusChanged(std::uint32_t id, bool focused);
 
 private:
   struct Timeout {

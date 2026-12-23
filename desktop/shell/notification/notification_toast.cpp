@@ -37,12 +37,8 @@ NotificationToast::NotificationToast(
       m_cards(
           config, m_icons,
           {
-              .hoverChanged = [this](
-                                  uint32_t id, int durationMs, bool hovered
-                              ) { m_timeouts.hoverChanged(id, durationMs, hovered); },
-              .replyFocusChanged = [this](
-                                       uint32_t id, int durationMs, bool focused
-                                   ) { m_timeouts.replyFocusChanged(id, durationMs, focused); },
+              .hoverChanged = [this](uint32_t id, bool hovered) { m_timeouts.hoverChanged(id, hovered); },
+              .replyFocusChanged = [this](uint32_t id, bool focused) { m_timeouts.replyFocusChanged(id, focused); },
               .dismiss = [this](uint32_t id) { requestClose(id, CloseReason::Dismissed); },
               .invokeAction = [this](
                                   uint32_t id, const std::string& action, wl_surface* source
@@ -227,44 +223,42 @@ void NotificationToast::updatePopup(const Notification& n) {
       || previous.imageData != n.imageData
       || previous.preview != n.preview
       || previous.actionIcons != n.actionIcons
+      || previous.urgency != n.urgency
       || heightChanged
       || m_cards.showsProgress(previous) != m_cards.showsProgress(entry.content);
-  const bool hovered = m_timeouts.isHovered(n.id);
 
   if (previouslyPlaced && !isNewestOnEdge() && !canKeepPlacement(entry)) {
     queueEntry(entry);
   }
 
-  const int durationMs = entry.content.displayDurationMs;
-  for (const auto& surface : m_surfaces) {
-    const ToastCard* card = surface->findCard(n.id);
-    if (card == nullptr) {
-      continue;
+  if (layoutChanged) {
+    // The new cards start without hover or reply focus, and report it again if the pointer is still on them.
+    m_timeouts.clearInput(n.id);
+    restack();
+    for (const auto& surface : m_surfaces) {
+      if (const ToastCard* card = surface->findCard(n.id); card != nullptr) {
+        // If the entry reveal animation was still running when this update/replace
+        // arrived (e.g. Thunar replacing its USB notification mid-reveal), the rebuilt
+        // card would otherwise be frozen at the partial reveal forever, leaving it
+        // permanently clipped by the viewport's clipChildren scissor.
+        const float reveal = card->revealed(style());
+        surface->rebuildCard(entry.content);
+        surface->revealCard(n.id, reveal, hasPlacement(entry) ? cardSurfaceY(*surface, i) : 0.0F);
+        surface->finishCards();
+      }
     }
-    if (layoutChanged) {
-      // If the entry reveal animation was still running when this update/replace
-      // arrived (e.g. Thunar replacing its USB notification mid-reveal), the rebuilt
-      // card would otherwise be frozen at the partial reveal forever, leaving it
-      // permanently clipped by the viewport's clipChildren scissor.
-      const float reveal = card->revealed(style());
-      m_timeouts.clearHover(n.id);
-      restack();
-      surface->rebuildCard(entry.content);
-      surface->revealCard(n.id, reveal, hasPlacement(entry) ? cardSurfaceY(*surface, i) : 0.0F);
-    }
-    if (durationMs < 0 || hovered) {
-      surface->stopCountdown(n.id);
-      surface->setProgress(n.id, 1.0F);
-    } else {
-      surface->startCountdown(n.id, 1.0F, durationMs);
-    }
-    surface->flashCard(n.id);
-    if (layoutChanged) {
-      surface->finishCards();
-    }
-    surface->layer().requestRedraw();
   }
-  if (hovered) {
+
+  for (const auto& surface : m_surfaces) {
+    if (surface->findCard(n.id) != nullptr) {
+      surface->stopCountdown(n.id);
+      m_timeouts.showOn(*surface, n.id);
+      surface->flashCard(n.id);
+      surface->layer().requestRedraw();
+    }
+  }
+  // The manager restarted the expiry with the update.
+  if (m_timeouts.isPaused(n.id)) {
     m_notifications.pauseExpiry(n.id);
   }
 
@@ -496,7 +490,7 @@ void NotificationToast::resetSurfaceHover(const ToastSurface& surface) {
     const uint32_t id = entry.content.notificationId;
     if (surface.findCard(id) != nullptr && m_timeouts.isHovered(id)) {
       m_timeouts.clearHover(id);
-      m_timeouts.resume(id, entry.content.displayDurationMs);
+      m_timeouts.resume(id);
       restack();
     }
   }

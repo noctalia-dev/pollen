@@ -101,19 +101,6 @@ void ToastSurface::buildCard(CardState& state, const ToastContent& content) {
 void ToastSurface::addCard(const ToastContent& content) {
   auto& state = m_cards.emplace_back(CardState{.id = content.notificationId});
   buildCard(state, content);
-
-  InputArea* const root = state.card.root;
-  root->setOnEnter([this, root, id = content.notificationId, durationMs = content.displayDurationMs,
-                    hasDefaultAction = content.hasAction("default")](const InputArea::PointerData&) {
-    root->setCursorShape(
-        hasDefaultAction ? WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER : WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT
-    );
-    m_builder.callbacks().hoverChanged(id, durationMs, true);
-  });
-  root->setOnLeave([this, root, id = content.notificationId, durationMs = content.displayDurationMs] {
-    root->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
-    m_builder.callbacks().hoverChanged(id, durationMs, false);
-  });
 }
 
 void ToastSurface::rebuildCard(const ToastContent& content) {

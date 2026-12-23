@@ -71,7 +71,7 @@ void ToastTimeouts::handOver(std::uint32_t id) {
   }
 }
 
-void ToastTimeouts::hoverChanged(std::uint32_t id, int durationMs, bool hovered) {
+void ToastTimeouts::hoverChanged(std::uint32_t id, bool hovered) {
   auto* timeout = find(id);
   if (timeout == nullptr) {
     return;
@@ -94,7 +94,7 @@ void ToastTimeouts::hoverChanged(std::uint32_t id, int durationMs, bool hovered)
   }
   timeout->hoverResetPending = true;
   const std::uint64_t resetToken = ++timeout->hoverResetToken;
-  DeferredCall::callLater([this, id, durationMs, resetToken] {
+  DeferredCall::callLater([this, id, resetToken] {
     const auto* deferred = find(id);
     if (deferred == nullptr
         || !deferred->hoverResetPending
@@ -103,9 +103,16 @@ void ToastTimeouts::hoverChanged(std::uint32_t id, int durationMs, bool hovered)
       return;
     }
     clearHover(id);
-    resume(id, durationMs);
+    resume(id);
     m_hoverEnded();
   });
+}
+
+void ToastTimeouts::clearInput(std::uint32_t id) {
+  clearHover(id);
+  if (auto* timeout = find(id); timeout != nullptr) {
+    timeout->replyFocused = false;
+  }
 }
 
 void ToastTimeouts::clearHover(std::uint32_t id) {
@@ -117,14 +124,14 @@ void ToastTimeouts::clearHover(std::uint32_t id) {
   }
 }
 
-void ToastTimeouts::replyFocusChanged(std::uint32_t id, int durationMs, bool focused) {
+void ToastTimeouts::replyFocusChanged(std::uint32_t id, bool focused) {
   if (auto* timeout = find(id); timeout != nullptr) {
     timeout->replyFocused = focused;
   }
   if (focused) {
     pause(id);
   } else {
-    resume(id, durationMs);
+    resume(id);
   }
 }
 
@@ -135,9 +142,9 @@ void ToastTimeouts::pause(std::uint32_t id) {
   m_notifications.pauseExpiry(id);
 }
 
-void ToastTimeouts::resume(std::uint32_t id, int durationMs) {
+void ToastTimeouts::resume(std::uint32_t id) {
   const auto* timeout = find(id);
-  if (durationMs < 0 || timeout == nullptr || timeout->hovered || timeout->replyFocused) {
+  if (timeout == nullptr || timeout->durationMs < 0 || timeout->hovered || timeout->replyFocused) {
     return;
   }
   const float remaining = timeout->remaining;
@@ -145,11 +152,8 @@ void ToastTimeouts::resume(std::uint32_t id, int durationMs) {
     m_notifications.resumeExpiry(id, 0);
     return;
   }
-  const int remainingMs = std::max(1, static_cast<int>(std::ceil(static_cast<float>(durationMs) * remaining)));
+  const int remainingMs = std::max(1, static_cast<int>(std::ceil(static_cast<float>(timeout->durationMs) * remaining)));
   m_notifications.resumeExpiry(id, remainingMs);
-  if (timeout->durationMs < 0) {
-    return;
-  }
   for (const auto& surface : m_surfaces) {
     surface->startCountdown(id, remaining, timeout->durationMs);
   }

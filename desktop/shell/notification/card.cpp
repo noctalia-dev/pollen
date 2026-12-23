@@ -450,7 +450,6 @@ std::unique_ptr<InputArea> ToastCardBuilder::build(
   const bool showActions = config.notification.showActions;
   const float width = textWidth(style, showActions);
   const std::uint32_t id = content.notificationId;
-  const int durationMs = content.displayDurationMs;
   // The builder outlives its cards, so their handlers may refer to its callbacks.
   const ToastCardCallbacks& callbacks = m_callbacks;
 
@@ -467,6 +466,17 @@ std::unique_ptr<InputArea> ToastCardBuilder::build(
     }
   });
   viewport->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
+  viewport->setOnEnter([&callbacks, id, root = card.root,
+                        hasDefaultAction = content.hasAction("default")](const InputArea::PointerData&) {
+    root->setCursorShape(
+        hasDefaultAction ? WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER : WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT
+    );
+    callbacks.hoverChanged(id, true);
+  });
+  viewport->setOnLeave([&callbacks, id, root = card.root] {
+    root->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
+    callbacks.hoverChanged(id, false);
+  });
 
   auto cardRoot = ui::node({.out = &card.content});
 
@@ -493,8 +503,8 @@ std::unique_ptr<InputArea> ToastCardBuilder::build(
   if (showActions) {
     auto actionsRow = makeActionsRow(renderer, content, style, [&](Button& button, const std::string& actionKey) {
       button.setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-      button.setOnEnter([&callbacks, id, durationMs] { callbacks.hoverChanged(id, durationMs, true); });
-      button.setOnLeave([&callbacks, id, durationMs] { callbacks.hoverChanged(id, durationMs, false); });
+      button.setOnEnter([&callbacks, id] { callbacks.hoverChanged(id, true); });
+      button.setOnLeave([&callbacks, id] { callbacks.hoverChanged(id, false); });
       button.setOnClick([&callbacks, id, actionKey, source] { callbacks.invokeAction(id, actionKey, source); });
     });
     if (actionsRow != nullptr) {
@@ -541,8 +551,8 @@ std::unique_ptr<InputArea> ToastCardBuilder::build(
           .minHeight = closeSize,
           .padding = 0.0F,
           .onClick = [&callbacks, id] { callbacks.dismiss(id); },
-          .onEnter = [&callbacks, id, durationMs] { callbacks.hoverChanged(id, durationMs, true); },
-          .onLeave = [&callbacks, id, durationMs] { callbacks.hoverChanged(id, durationMs, false); },
+          .onEnter = [&callbacks, id] { callbacks.hoverChanged(id, true); },
+          .onLeave = [&callbacks, id] { callbacks.hoverChanged(id, false); },
           .configure =
               [&style, closeSize](Button& button) {
                 const float pad = kInnerPad * style.scale;
@@ -619,7 +629,6 @@ std::unique_ptr<Node> ToastCardBuilder::buildReplyRow(
     ToastCard& card, const ToastContent& content, float width, float scale, wl_surface* source
 ) {
   const std::uint32_t id = content.notificationId;
-  const int durationMs = content.displayDurationMs;
   const ToastCardCallbacks& callbacks = m_callbacks;
 
   auto row = ui::row({
@@ -643,19 +652,13 @@ std::unique_ptr<Node> ToastCardBuilder::buildReplyRow(
           .flexGrow = 1.0F,
           .onSubmit = [&callbacks, id, source](const std::string& text) { callbacks.submitReply(id, text, source); },
           .configure =
-              [&callbacks, id, durationMs](Input& input) {
+              [&callbacks, id](Input& input) {
                 InputArea* const area = input.inputArea();
-                area->setOnFocusGain([&callbacks, id, durationMs] {
-                  callbacks.replyFocusChanged(id, durationMs, true);
-                });
-                area->setOnFocusLoss([&callbacks, id, durationMs] {
-                  callbacks.replyFocusChanged(id, durationMs, false);
-                });
+                area->setOnFocusGain([&callbacks, id] { callbacks.replyFocusChanged(id, true); });
+                area->setOnFocusLoss([&callbacks, id] { callbacks.replyFocusChanged(id, false); });
                 // Pointer hover must not restyle the field; only real focus should show the active chrome.
-                area->setOnEnter([&callbacks, id, durationMs](const InputArea::PointerData&) {
-                  callbacks.hoverChanged(id, durationMs, true);
-                });
-                area->setOnLeave([&callbacks, id, durationMs] { callbacks.hoverChanged(id, durationMs, false); });
+                area->setOnEnter([&callbacks, id](const InputArea::PointerData&) { callbacks.hoverChanged(id, true); });
+                area->setOnLeave([&callbacks, id] { callbacks.hoverChanged(id, false); });
               },
       })
   );
@@ -670,8 +673,8 @@ std::unique_ptr<Node> ToastCardBuilder::buildReplyRow(
           .styleRadius = Style::radiusMd,
           .styleRadiusScale = scale,
           .onClick = [&callbacks, id, source] { callbacks.submitReply(id, {}, source); },
-          .onEnter = [&callbacks, id, durationMs] { callbacks.hoverChanged(id, durationMs, true); },
-          .onLeave = [&callbacks, id, durationMs] { callbacks.hoverChanged(id, durationMs, false); },
+          .onEnter = [&callbacks, id] { callbacks.hoverChanged(id, true); },
+          .onLeave = [&callbacks, id] { callbacks.hoverChanged(id, false); },
           .configure = [](Button& button) { button.setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER); },
       })
   );

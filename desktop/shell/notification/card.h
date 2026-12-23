@@ -57,10 +57,10 @@ struct ToastCard {
   float revealed(const ToastStyle& style) const;
 };
 
-// What the user does with a card. `durationMs` is the display duration the card was built with.
+// What the user does with a card.
 struct ToastCardCallbacks {
-  std::function<void(std::uint32_t id, int durationMs, bool hovered)> hoverChanged;
-  std::function<void(std::uint32_t id, int durationMs, bool focused)> replyFocusChanged;
+  std::function<void(std::uint32_t id, bool hovered)> hoverChanged;
+  std::function<void(std::uint32_t id, bool focused)> replyFocusChanged;
   std::function<void(std::uint32_t id)> dismiss;
   std::function<void(std::uint32_t id, const std::string& action, wl_surface* source)> invokeAction;
   // `text` is empty when the send button was pressed.
