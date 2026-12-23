@@ -91,13 +91,6 @@ public:
     }
   }
 
-  // System-monitor probes requested by this host are refcounted and released in ~LuauHost.
-  // GPU, per-core and disk sampling are opt-in through their dedicated calls.
-  void ensureSystemStatsRetained();
-  bool setGpuMonitoring(bool enabled);
-  void ensureCpuCoresRetained();
-  [[nodiscard]] bool ensureDiskPathRetained(const std::string& path);
-
   // Resolve `key` in the plugin catalog and interpolate {name} placeholders from `subst`.
   // A missing key is logged and returned verbatim (no silent fallback chain).
   std::string translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const;
@@ -216,9 +209,5 @@ private:
   std::unordered_set<int> m_compositorSubscriptionCallbackRefs;
   ColorPickerResultHandler m_colorPickerResultHandler;
   UmbrielActionResultHandler m_umbrielActionResultHandler;
-  std::size_t m_memUsed = 0;       // bytes tracked by allocate(); guarded by the worker-thread serialization
-  bool m_cpuCoresRetained = false; // this host holds a SystemMonitorService per-core reference
-  bool m_systemStatsRetained = false;
-  bool m_gpuStatsRetained = false;
-  std::unordered_set<std::string> m_diskPathsRetained;
+  std::size_t m_memUsed = 0; // bytes tracked by allocate(); guarded by the worker-thread serialization
 };

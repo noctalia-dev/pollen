@@ -7,6 +7,7 @@ namespace scripting {
     process.bindTo(L);
     http.bindTo(L);
     state.bindTo(L);
+    systemStats.bindTo(L);
   }
 
 } // namespace scripting

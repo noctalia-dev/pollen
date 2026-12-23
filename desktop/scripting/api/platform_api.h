@@ -4,6 +4,7 @@
 #include "scripting/api/http_api.h"
 #include "scripting/api/process_api.h"
 #include "scripting/api/state_api.h"
+#include "scripting/api/system_stats_api.h"
 
 struct lua_State;
 
@@ -15,7 +16,7 @@ namespace scripting {
   // what they hold in the shell.
   struct PlatformApi {
     PlatformApi(ApiModuleContext& context, HttpClient* httpClient)
-        : files(context), process(context), http(context, httpClient), state(context) {}
+        : files(context), process(context), http(context, httpClient), state(context), systemStats(context) {}
 
     void bindTo(lua_State* L);
 
@@ -23,6 +24,7 @@ namespace scripting {
     ProcessApi process;
     HttpApi http;
     StateApi state;
+    SystemStatsApi systemStats;
   };
 
 } // namespace scripting
