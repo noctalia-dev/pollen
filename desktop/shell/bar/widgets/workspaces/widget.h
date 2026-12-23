@@ -63,10 +63,10 @@ private:
   ) const noexcept;
   void syncActiveWindowIcon(Renderer& renderer, Item& item);
   bool shouldShowWorkspaceLabel(const Workspace& workspace, std::string_view label) const noexcept;
-  bool isMinimal() const noexcept { return m_style == WorkspacesStyle::Minimal; }
-  bool isFocusHint() const noexcept { return m_style == WorkspacesStyle::FocusHint; }
+  bool isMinimal() const noexcept { return m_options.style == WorkspacesStyle::Minimal; }
+  bool isFocusHint() const noexcept { return m_options.style == WorkspacesStyle::FocusHint; }
   // FocusHint is the only style that draws the focused app icon.
-  bool showsActiveIcon() const noexcept { return isFocusHint() && m_showIcons; }
+  bool showsActiveIcon() const noexcept { return isFocusHint() && m_options.showIcons; }
   bool isWorkspaceHidden(const Workspace& workspace) const noexcept;
   void syncWidgetVisibility(bool showWidget);
   void recalculateItemMetrics(Renderer& renderer, Item& item, const Workspace& workspace, std::size_t displayIndex);
@@ -99,8 +99,6 @@ private:
     std::string tooltip;
     ResolvedAppIcon iconSource;
     bool showLabel = false;
-    bool showIcon = false;
-    bool active = false;
     bool exiting = false;
     bool releaseVisualAfterAnimation = false;
     float inactiveWidth = 0.0F;
@@ -134,21 +132,7 @@ private:
   CompositorPlatform& m_platform;
   ConfigService& m_configService;
   wl_output* m_output = nullptr;
-  WorkspacesLabelSource m_labelSource = WorkspacesLabelSource::Id;
-  bool m_showLabels = true;
-  std::size_t m_maxLabelChars = 1;
-  bool m_labelsOnlyWhenOccupied = false;
-  bool m_showIcons = true;
-  bool m_colorizeIcons = false;
-  bool m_hideWhenEmpty = false;
-  std::vector<std::string> m_monitors;
-  std::string m_separator;
-  float m_pillScale = 1.0F;
-  float m_activePillSize = 2.2F;
-  float m_inactivePillSize = 1.0F;
-  WorkspacesStyle m_style = WorkspacesStyle::Regular;
-  bool m_focusedOutputOnly = false;
-  bool m_changeColorOnHover = true;
+  const WorkspacesWidgetOptions m_options;
   wl_output* m_lastFocusedOutput = nullptr;
   std::string m_cachedActiveWindowAppId;
   IconResolver m_iconResolver;
@@ -171,9 +155,4 @@ private:
   bool m_isVertical = false;
 
   AnimationManager::Id m_animId = 0;
-  ColorSpec m_focusedColor = colorSpecFromRole(ColorRole::Primary);
-  ColorSpec m_occupiedColor = colorSpecFromRole(ColorRole::Secondary);
-  ColorSpec m_emptyColor = colorSpecFromRole(ColorRole::Secondary);
-  ColorSpec m_urgentColor = colorSpecFromRole(ColorRole::Error);
-  ColorSpec m_separatorColor = colorSpecFromRole(ColorRole::OnSurface);
 };
