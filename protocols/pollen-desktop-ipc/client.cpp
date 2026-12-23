@@ -110,8 +110,8 @@ namespace pollen::desktop::ipc {
     return queryObject<audio::Status>(socket, cmd::audioStatus, deadline, "Invalid audio status");
   }
 
-  Reply audioAction(std::string_view socket, const audio::Request& action, Deadline deadline) {
-    json request = action;
+  Reply audioAction(std::string_view socket, const audio::Action& action, Deadline deadline) {
+    json request = std::visit([](const auto& value) -> json { return value; }, action);
     request["cmd"] = cmd::audioAction;
     return query(socket, request, deadline, json::value_t::boolean, true);
   }

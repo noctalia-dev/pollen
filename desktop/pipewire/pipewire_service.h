@@ -121,6 +121,11 @@ public:
   const AudioNode* defaultSink() const noexcept;
   const AudioNode* defaultSource() const noexcept;
 
+  // Hardware choices are queried on demand by Settings, independently of mixer updates.
+  std::vector<pollen::desktop::ipc::audio::Card> audioCards() const;
+  pollen::desktop::ipc::audio::Choices portsFor(std::uint32_t nodeId) const;
+  bool changeHardware(const pollen::desktop::ipc::audio::HardwareChange& change);
+
   // Control
   bool setSinkBalance(std::uint32_t id, float balance);
   void setSinkVolume(std::uint32_t id, float volume);

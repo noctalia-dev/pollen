@@ -23,9 +23,16 @@ namespace pollen {
     using Device = desktop::ipc::audio::Device;
     using Request = desktop::ipc::audio::Request;
 
-    void addEndpoint(Flex& group, bool input, const Endpoint& endpoint);
+    Flex& addField(Flex& group, std::string_view title);
+    // Returns the selected device if it is available for testing.
+    std::optional<Device> addEndpoint(Flex& group, bool input, const Endpoint& endpoint);
+    void addHardwareChoice(
+        Flex& group, std::string_view title, desktop::ipc::audio::Selector selector, std::uint64_t serial,
+        const desktop::ipc::audio::Choices& choices
+    );
     void addVolume(Flex& group, bool input, const Endpoint& endpoint, const Device& device);
-    void addPresets(Flex& group, bool input, const Endpoint& endpoint, float width);
+    void addPresets(Flex& group, bool input, const Endpoint& endpoint);
+    void addBalance(Flex& group, const Endpoint& endpoint, const Device& device);
     void addSpeakers(Flex& group, const Endpoint& endpoint, const Device& device);
     void addMicrophoneTest(Flex& group, const Endpoint& endpoint);
     void startTest(AudioTest::Kind kind, std::uint64_t serial);
@@ -42,6 +49,7 @@ namespace pollen {
     Timer m_sliderTimer;
     std::optional<AudioTest> m_test;
     ProgressBar* m_meter = nullptr;
+    std::int32_t m_testPort = -1;
     Timer m_testTimer;
   };
 } // namespace pollen

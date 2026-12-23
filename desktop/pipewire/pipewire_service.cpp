@@ -40,6 +40,7 @@
 #include <spa/utils/type.h>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 // SPA's parse/build macros (spa_pod_parse_object, spa_pod_builder_add_object) expand to GNU
 // statement expressions in this file; Clang reports them under -Wpedantic, GCC does not.
@@ -251,7 +252,11 @@ void PipeWireService::onCoreInfo(const pw_core_info* info) {
 }
 
 void PipeWireService::onCoreDone(std::uint32_t id, int sequence) {
-  if (id == PW_ID_CORE && sequence == m_initialSyncSequence) {
+  if (id != PW_ID_CORE) {
+    return;
+  }
+  m_graph.finishCardQueries(sequence);
+  if (sequence == m_initialSyncSequence) {
     m_graph.enumDefaultAudioDeviceParams();
     announceConnection();
   }
@@ -713,6 +718,54 @@ void PipeWireService::setNodeMuted(std::uint32_t id, bool muted) {
     }
     rebuildState();
   }
+}
+
+std::vector<pollen::desktop::ipc::audio::Card> PipeWireService::audioCards() const {
+  std::vector<pollen::desktop::ipc::audio::Card> cards;
+  for (const auto& [id, device] : m_graph.devices()) {
+    if (const auto* card = device.card.profiles()) {
+      cards.push_back(*card);
+    }
+  }
+  std::ranges::sort(cards, [](const auto& a, const auto& b) {
+    return std::tie(a.label, a.serial) < std::tie(b.label, b.serial);
+  });
+  return cards;
+}
+
+pollen::desktop::ipc::audio::Choices PipeWireService::portsFor(std::uint32_t nodeId) const {
+  const auto node = m_graph.nodes().find(nodeId);
+  if (node != m_graph.nodes().end()) {
+    const auto device = m_graph.devices().find(node->second->deviceId);
+    if (device != m_graph.devices().end()) {
+      return device->second.card.ports(*node->second, device->second.routes);
+    }
+  }
+  return {};
+}
+
+bool PipeWireService::changeHardware(const pollen::desktop::ipc::audio::HardwareChange& change) {
+  if (change.selector == pollen::desktop::ipc::audio::Selector::Profile) {
+    for (const auto& [id, device] : m_graph.devices()) {
+      const auto* card = device.card.profiles();
+      if (card && card->serial == change.serial) {
+        return device.card.setProfile(device.proxy, change);
+      }
+    }
+    return false;
+  }
+  for (const auto id : {m_state.defaultSinkId, m_state.defaultSourceId}) {
+    const auto node = m_graph.nodes().find(id);
+    if (node == m_graph.nodes().end() || node->second->serial != change.serial) {
+      continue;
+    }
+    const auto device = m_graph.devices().find(node->second->deviceId);
+    if (device != m_graph.devices().end()) {
+      const auto& dev = device->second;
+      return dev.card.setPort(dev.proxy, *node->second, dev.routes, change);
+    }
+  }
+  return false;
 }
 
 bool PipeWireService::setSinkBalance(std::uint32_t id, float balance) {

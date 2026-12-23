@@ -47,7 +47,7 @@ namespace pollen::desktop::ipc {
   using RecordingInputs = std::map<std::string, std::string>;
   std::expected<RecordingInputs, std::string> recordingInputs(std::string_view socket, Deadline deadline);
   std::expected<audio::Status, std::string> audioStatus(std::string_view socket, Deadline deadline);
-  Reply audioAction(std::string_view socket, const audio::Request& action, Deadline deadline);
+  Reply audioAction(std::string_view socket, const audio::Action& action, Deadline deadline);
   std::expected<bluetooth::Status, std::string> bluetoothStatus(std::string_view socket, Deadline deadline);
   Reply bluetoothAction(std::string_view socket, const bluetooth::Request& action, Deadline deadline);
   std::expected<network::Status, std::string> networkStatus(std::string_view socket, Deadline deadline);

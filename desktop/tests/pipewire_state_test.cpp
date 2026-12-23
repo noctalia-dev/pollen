@@ -6,9 +6,14 @@
 
 #include <array>
 #include <initializer_list>
+#include <pipewire/device.h>
+#include <pipewire/keys.h>
 #include <spa/param/audio/raw.h>
+#include <spa/param/profile.h>
 #include <spa/param/props.h>
+#include <spa/param/route.h>
 #include <spa/pod/builder.h>
+#include <spa/pod/parser.h>
 
 namespace {
 
@@ -154,6 +159,162 @@ namespace {
     TEST_NEAR(output.volume, 0.3F, 0.0001F);
   }
 
+  void testCardSelection() {
+    namespace audio = pollen::desktop::ipc::audio;
+    struct Capture {
+      int generation = 0;
+      int writes = 0;
+      std::int32_t index = -1;
+      std::int32_t device = -1;
+      bool save = false;
+    } capture;
+    // Drive the same device interface as a PipeWire proxy without a daemon.
+    const pw_device_methods methods{
+        .version = PW_VERSION_DEVICE_METHODS,
+        .enum_params = [](void* data, int, std::uint32_t id, std::uint32_t, std::uint32_t,
+                          const spa_pod*) { return static_cast<Capture*>(data)->generation + static_cast<int>(id); },
+        .set_param =
+            [](void* data, std::uint32_t id, std::uint32_t, const spa_pod* param) {
+              auto& write = *static_cast<Capture*>(data);
+              ++write.writes;
+              write.save = false;
+              if (id == SPA_PARAM_Profile) {
+                return __extension__ spa_pod_parse_object(
+                    param, SPA_TYPE_OBJECT_ParamProfile, nullptr, SPA_PARAM_PROFILE_index, SPA_POD_Int(&write.index),
+                    SPA_PARAM_PROFILE_save, SPA_POD_Bool(&write.save)
+                );
+              }
+              return __extension__ spa_pod_parse_object(
+                  param, SPA_TYPE_OBJECT_ParamRoute, nullptr, SPA_PARAM_ROUTE_index, SPA_POD_Int(&write.index),
+                  SPA_PARAM_ROUTE_device, SPA_POD_Int(&write.device), SPA_PARAM_ROUTE_save, SPA_POD_Bool(&write.save)
+              );
+            },
+    };
+    spa_interface iface{PW_TYPE_INTERFACE_Device, PW_VERSION_DEVICE, {&methods, &capture}};
+    auto* proxy = reinterpret_cast<pw_device*>(&iface);
+    const spa_dict_item properties[] = {
+        {PW_KEY_MEDIA_CLASS, "Audio/Device"},
+        {PW_KEY_OBJECT_SERIAL, "87"},
+        {PW_KEY_DEVICE_NAME, "card"},
+        {PW_KEY_DEVICE_DESCRIPTION, "Built-in Audio"}
+    };
+    spa_dict props{.n_items = std::size(properties), .items = properties};
+    spa_param_info parameters[] = {
+        {SPA_PARAM_EnumProfile, SPA_PARAM_INFO_READ},
+        {SPA_PARAM_Profile, SPA_PARAM_INFO_READWRITE},
+        {SPA_PARAM_EnumRoute, SPA_PARAM_INFO_READ},
+        {SPA_PARAM_Route, SPA_PARAM_INFO_READWRITE}
+    };
+    const pw_device_info info{
+        .change_mask = PW_DEVICE_CHANGE_MASK_ALL,
+        .props = &props,
+        .params = parameters,
+        .n_params = std::size(parameters)
+    };
+    AudioCard card;
+    TEST_CHECK(card.refresh(proxy, info));
+    auto profile = [&](std::uint32_t id, int index, const char* name,
+                       unsigned availability = SPA_PARAM_AVAILABILITY_unknown) {
+      std::array<std::uint8_t, 256> data{};
+      spa_pod_builder builder{.data = data.data(), .size = data.size()};
+      spa_pod_frame frame{};
+      spa_pod_builder_push_object(&builder, &frame, SPA_TYPE_OBJECT_ParamProfile, id);
+      spa_pod_builder_add(
+          &builder, SPA_PARAM_PROFILE_index, SPA_POD_Int(index), SPA_PARAM_PROFILE_name, SPA_POD_String(name),
+          SPA_PARAM_PROFILE_available, SPA_POD_Id(availability), 0
+      );
+      card.update(static_cast<int>(id), id, static_cast<spa_pod*>(spa_pod_builder_pop(&builder, &frame)));
+    };
+    profile(SPA_PARAM_EnumProfile, 0, "off");
+    profile(SPA_PARAM_EnumProfile, 11, "hdmi", SPA_PARAM_AVAILABILITY_no);
+    TEST_CHECK(!card.profiles());
+    profile(SPA_PARAM_EnumProfile, 6, "duplex");
+    profile(SPA_PARAM_Profile, 0, "off");
+    card.publish();
+    const auto* current = card.profiles();
+    TEST_CHECK(current && current->profiles.active == 0 && current->profiles.options.size() == 2);
+    TEST_CHECK(current->label == "Built-in Audio" && current->serial == 87);
+    TEST_CHECK(!card.setProfile(proxy, {audio::Selector::Profile, 88, 6, "duplex"}));
+    TEST_CHECK(!card.setProfile(proxy, {audio::Selector::Profile, 87, 11, "hdmi"}));
+    TEST_CHECK(card.setProfile(proxy, {audio::Selector::Profile, 87, 6, "duplex"}));
+    TEST_CHECK(capture.writes == 1 && capture.index == 6 && capture.save);
+
+    auto port = [&](int index, const char* name, int device, unsigned direction, int mode,
+                    unsigned availability = SPA_PARAM_AVAILABILITY_yes) {
+      std::array<std::uint8_t, 512> data{};
+      spa_pod_builder builder{.data = data.data(), .size = data.size()};
+      spa_pod_frame frame{};
+      spa_pod_builder_push_object(&builder, &frame, SPA_TYPE_OBJECT_ParamRoute, SPA_PARAM_EnumRoute);
+      spa_pod_builder_add(
+          &builder, SPA_PARAM_ROUTE_index, SPA_POD_Int(index), SPA_PARAM_ROUTE_name, SPA_POD_String(name),
+          SPA_PARAM_ROUTE_direction, SPA_POD_Id(direction), SPA_PARAM_ROUTE_available, SPA_POD_Id(availability), 0
+      );
+      spa_pod_builder_prop(&builder, SPA_PARAM_ROUTE_devices, 0);
+      spa_pod_builder_array(&builder, sizeof(int), SPA_TYPE_Int, 1, &device);
+      spa_pod_builder_prop(&builder, SPA_PARAM_ROUTE_profiles, 0);
+      spa_pod_builder_array(&builder, sizeof(int), SPA_TYPE_Int, 1, &mode);
+      card.update(
+          SPA_PARAM_EnumRoute, SPA_PARAM_EnumRoute, static_cast<spa_pod*>(spa_pod_builder_pop(&builder, &frame))
+      );
+    };
+    auto sink = node(4, "Audio/Sink", "analog");
+    sink->profileDevice = 7;
+    const PipeWireDeviceRoute routes[] = {{.index = 4, .device = 7, .direction = SPA_DIRECTION_OUTPUT}};
+    parameters[1].flags ^= SPA_PARAM_INFO_SERIAL;
+    parameters[2].flags ^= SPA_PARAM_INFO_SERIAL;
+    TEST_CHECK(card.refresh(proxy, info));
+    port(4, "speakers", 7, SPA_DIRECTION_OUTPUT, 6);
+    port(5, "unplugged", 7, SPA_DIRECTION_OUTPUT, 6, SPA_PARAM_AVAILABILITY_no);
+    port(6, "mic", 7, SPA_DIRECTION_INPUT, 6);
+    port(7, "second", 9, SPA_DIRECTION_OUTPUT, 6);
+    port(8, "other-profile", 7, SPA_DIRECTION_OUTPUT, 11);
+    profile(SPA_PARAM_Profile, 6, "duplex");
+    port(10, "headphones", 7, SPA_DIRECTION_OUTPUT, 6, SPA_PARAM_AVAILABILITY_unknown);
+    card.publish();
+    const auto choices = card.ports(*sink, routes);
+    TEST_CHECK(choices.active == 4 && choices.options.size() == 2 && choices.options.back().name == "headphones");
+    const audio::HardwareChange change{audio::Selector::Port, sink->serial, 10, "headphones"};
+    TEST_CHECK(!card.setPort(proxy, *sink, routes, {audio::Selector::Port, sink->serial, 10, "other"}));
+    TEST_CHECK(card.setPort(proxy, *sink, routes, change));
+    TEST_CHECK(capture.writes == 2 && capture.index == 10 && capture.device == 7 && capture.save);
+    // A hotplug invalidates the old enumeration, including replies still in flight.
+    capture.generation = 100;
+    parameters[2].flags ^= SPA_PARAM_INFO_SERIAL;
+    TEST_CHECK(card.refresh(proxy, info));
+    port(4, "speakers", 7, SPA_DIRECTION_OUTPUT, 6);
+    port(10, "headphones", 7, SPA_DIRECTION_OUTPUT, 6);
+    TEST_CHECK(card.ports(*sink, routes) == choices && !card.setPort(proxy, *sink, routes, change));
+    card.publish();
+    TEST_CHECK(card.ports(*sink, routes).options.empty() && !card.setPort(proxy, *sink, routes, change));
+    TEST_CHECK(card.profiles() && card.profiles()->profiles.active == 6);
+    parameters[1].flags = SPA_PARAM_INFO_READ;
+    TEST_CHECK(card.refresh(proxy, info));
+    TEST_CHECK(!card.profiles());
+  }
+
+  void testHardwareRequests() {
+    namespace audio = pollen::desktop::ipc::audio;
+    using nlohmann::json;
+    for (auto selector : {audio::Selector::Port, audio::Selector::Profile}) {
+      const auto request = json::parse(json(audio::HardwareChange{selector, 33, 0, "name"}).dump());
+      const auto decoded = audio::parseAction(request, 100);
+      TEST_CHECK(decoded && std::get<audio::HardwareChange>(*decoded).selector == selector);
+      const auto* field = selector == audio::Selector::Port ? "port" : "profile";
+      for (const auto& invalid : json::array({-1, 0.5, true, "0", 2147483648ULL})) {
+        auto wrong = request;
+        wrong[field] = invalid;
+        TEST_CHECK(!audio::parseAction(wrong, 100));
+      }
+      for (const auto& extra : json::array(
+               {{{"serial", 0}}, {{"serial", -1}}, {{"name", ""}}, {{"mute", true}}, {{"profile", 1}, {"port", 2}}}
+           )) {
+        auto wrong = request;
+        wrong.update(extra);
+        TEST_CHECK(!audio::parseAction(wrong, 100));
+      }
+    }
+  }
+
   void testAudioRequests() {
     namespace audio = pollen::desktop::ipc::audio;
     using nlohmann::json;
@@ -204,5 +365,7 @@ int main() {
   testStereoLevels();
   testSpeakerMap();
   testAudioRequests();
+  testCardSelection();
+  testHardwareRequests();
   return 0;
 }

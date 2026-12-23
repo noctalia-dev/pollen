@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pipewire/audio_card.h"
 #include "pipewire/mixer_levels.h"
 
 #include <chrono>
@@ -101,6 +102,8 @@ struct PipeWireClientData {
 struct PipeWireDeviceData {
   PipeWireGraph* graph = nullptr;
   std::uint32_t id = 0;
+  AudioCard card;
+  int cardSync = -1;
   struct pw_device* proxy = nullptr;
   spa_hook* listener = nullptr;
   std::vector<PipeWireDeviceRoute> routes;
@@ -166,9 +169,9 @@ public:
   void onRegistryGlobal(std::uint32_t id, const char* type, std::uint32_t version, const spa_dict* props);
   void onRegistryGlobalRemove(std::uint32_t id);
   void onClientInfo(std::uint32_t id, const pw_client_info* info);
+  void finishCardQueries(int sequence);
   void onDeviceInfo(std::uint32_t id, const pw_device_info* info);
-  void
-  onDeviceParam(std::uint32_t id, std::uint32_t paramId, std::uint32_t index, std::uint32_t next, const spa_pod* param);
+  void onDeviceParam(std::uint32_t id, int sequence, std::uint32_t paramId, std::uint32_t index, const spa_pod* param);
   void onNodeInfo(std::uint32_t id, const pw_node_info* info);
   void
   onNodeParam(std::uint32_t id, std::uint32_t paramId, std::uint32_t index, std::uint32_t next, const spa_pod* param);

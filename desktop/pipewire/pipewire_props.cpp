@@ -381,8 +381,8 @@ namespace pipewire_props {
     if (__extension__ spa_pod_parse_object(
             param, SPA_TYPE_OBJECT_ParamRoute, nullptr, SPA_PARAM_ROUTE_index, SPA_POD_Int(&out.route.index),
             SPA_PARAM_ROUTE_direction, SPA_POD_Id(&out.route.direction), SPA_PARAM_ROUTE_device,
-            SPA_POD_Int(&out.route.device), SPA_PARAM_ROUTE_priority, SPA_POD_Int(&out.route.priority),
-            SPA_PARAM_ROUTE_props, SPA_POD_Pod(&out.props)
+            SPA_POD_Int(&out.route.device), SPA_PARAM_ROUTE_priority, SPA_POD_OPT_Int(&out.route.priority),
+            SPA_PARAM_ROUTE_props, SPA_POD_OPT_PodObject(&out.props)
         )
         < 0) {
       return std::nullopt;

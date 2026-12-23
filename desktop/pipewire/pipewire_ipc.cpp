@@ -45,6 +45,7 @@ namespace {
       result.volume = static_cast<int>(std::lround(node->volume * 100.0F));
       result.muted = node->muted;
       result.serial = node->serial;
+      result.ports = service.portsFor(node->id);
       if (!endpoint.mic && node->balance) {
         result.speakers = audio::Speakers::Stereo;
         result.balance = static_cast<int>(std::lround(*node->balance * 100.F));
@@ -141,19 +142,25 @@ namespace pipewire_ipc {
               effects->refreshActiveEffectsProfiles();
             }
           }
-          return audio::Status{describe(service, kSpeaker, effects), describe(service, kMic, effects), maxPercent()};
+          return audio::Status{
+              describe(service, kSpeaker, effects), describe(service, kMic, effects), maxPercent(), service.audioCards()
+          };
         }
     );
     ipc.bindRequest(
         pollen::desktop::ipc::cmd::audioAction, [&service, maxPercent](const nlohmann::json& j) -> IpcService::Result {
-          const auto request = audio::parseRequest(j, maxPercent());
-          if (!request) {
+          const auto action = audio::parseAction(j, maxPercent());
+          if (!action || !service.coreHandle()) {
             return std::unexpected("invalid audio action");
           }
-          if (!service.coreHandle() || !matchesAudioDevice(service.state(), *request)) {
+          if (const auto* hardware = std::get_if<audio::HardwareChange>(&*action)) {
+            return service.changeHardware(*hardware);
+          }
+          const auto& request = std::get<audio::Request>(*action);
+          if (!matchesAudioDevice(service.state(), request)) {
             return std::unexpected("audio device changed");
           }
-          return applyChange(service, *request);
+          return applyChange(service, request);
         }
     );
 

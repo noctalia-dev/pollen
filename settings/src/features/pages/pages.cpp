@@ -21,8 +21,8 @@
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "ui/action_overlay.h"
-#include "ui/controls/collapsible.h"
 #include "ui/controls/image.h"
+#include "ui/option_section.h"
 #include "ui/setting_controls.h"
 #include "ui/ui_parts.h"
 
@@ -277,14 +277,11 @@ namespace pollen {
       heading->setPadding(0, clearance, 0, 0);
       heading->addChild(resetButton(p));
     }
-    // The section's one card spans the common settings and the ones that unfold below them.
-    constexpr float kInset = 3;
     auto summary = column(0);
-    summary->setPadding(Style::spaceSm + kInset, kInset, kInset, kInset);
     if (p.extra == PageExtra::LayoutPicker) {
       auto picker = column(0);
       picker->setPadding(Style::spaceMd);
-      m_layouts.add(*picker, m_page.layout.width - 2 * (Style::spaceMd + kInset));
+      m_layouts.add(*picker, m_page.layout.width - 2 * (Style::spaceMd + kSectionInset));
       summary->addChild(std::move(picker));
       std::ranges::stable_partition(rest, [](const Setting* field) {
         return std::ranges::contains(field->visibleWhen, "layout.mode", &Condition::key);
@@ -302,38 +299,14 @@ namespace pollen {
     }
     m_host.controls.addSettingRows(*summary, essentials);
 
-    auto section = std::make_unique<Collapsible>();
-    section->setFlushHeader();
-    section->setHeader(std::move(heading));
-    section->setSurface(card(0, 0), Style::spaceSm);
-    section->setSummary(std::move(summary));
-    if (!expandable) {
-      content.addChild(std::move(section));
-      return;
-    }
-    section->headerInput()->setTabFocusKey("more-" + p.id);
-    auto body = column(0);
-    body->setPadding(0, kInset, kInset, kInset);
-    auto populate = [this, body = body.get(), rest = std::move(rest)] mutable {
-      if (body->children().empty()) {
+    std::function<void(Flex&)> more;
+    if (expandable) {
+      more = [this, rest = std::move(rest)](Flex& body) mutable {
         std::ranges::stable_partition(rest, [](const Setting* field) { return !field->placeholder(); });
-        m_host.controls.addSections(*body, rest, true);
-      }
-    };
-    section->setBody(std::move(body));
-    if (m_page.navigation.isExpanded(p.id)) {
-      populate();
-      section->setExpandedImmediate(true);
+        m_host.controls.addSections(body, rest, true);
+      };
     }
-    section->setOnToggle([this, &p, populate = std::move(populate)](bool open) mutable {
-      if (open) {
-        m_page.navigation.setExpanded(p.id, true);
-        populate();
-      } else {
-        m_page.navigation.setExpanded(p.id, false);
-      }
-    });
-    content.addChild(std::move(section));
+    addOptionSection(content, m_page.navigation, p, std::move(heading), std::move(summary), std::move(more));
   }
 
   void Pages::results(Flex& content) {

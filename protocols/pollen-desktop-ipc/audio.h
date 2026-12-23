@@ -23,6 +23,31 @@ namespace pollen::desktop::ipc::audio {
 
   enum class Speakers : std::uint8_t { Other, Mono, Stereo };
 
+  struct Choice {
+    std::int32_t index;
+    std::string name;
+    std::string label;
+
+    bool operator==(const Choice&) const = default;
+  };
+
+  struct Choices {
+    std::int32_t active = -1;
+    std::vector<Choice> options;
+
+    bool operator==(const Choices&) const = default;
+  };
+
+  // A card can outlive every input and output it exposes (the Off profile).
+  struct Card {
+    std::uint64_t serial = 0;
+    std::string name;
+    std::string label;
+    Choices profiles;
+
+    bool operator==(const Card&) const = default;
+  };
+
   struct Endpoint {
     std::vector<Device> devices;
     std::uint32_t defaultId = 0;
@@ -33,6 +58,7 @@ namespace pollen::desktop::ipc::audio {
     bool muted = false;
     std::vector<std::string> presets;
     std::string activePreset;
+    Choices ports;
 
     bool operator==(const Endpoint&) const = default;
   };
@@ -41,6 +67,7 @@ namespace pollen::desktop::ipc::audio {
     Endpoint output;
     Endpoint input;
     int maxVolume = 100;
+    std::vector<Card> cards;
 
     bool operator==(const Status&) const = default;
   };
@@ -63,5 +90,16 @@ namespace pollen::desktop::ipc::audio {
     std::string name;
     Change change;
   };
+
+  enum class Selector : std::uint8_t { Port, Profile };
+
+  struct HardwareChange {
+    Selector selector;
+    std::uint64_t serial; // Node for a port, card for a profile.
+    std::int32_t index;
+    std::string name;
+  };
+
+  using Action = std::variant<Request, HardwareChange>;
 
 } // namespace pollen::desktop::ipc::audio

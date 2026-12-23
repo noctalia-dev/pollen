@@ -9,13 +9,16 @@
 namespace pollen::desktop::ipc::audio {
   // NOLINTBEGIN(modernize-use-constraints)
   NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Device, id, name, label, available)
+  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Choice, index, name, label)
+  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Choices, active, options)
+  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Card, serial, name, label, profiles)
   NLOHMANN_JSON_SERIALIZE_ENUM(
       Speakers, {{Speakers::Other, "other"}, {Speakers::Mono, "mono"}, {Speakers::Stereo, "stereo"}}
   )
   NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
-      Endpoint, devices, defaultId, serial, speakers, balance, volume, muted, presets, activePreset
+      Endpoint, devices, defaultId, serial, speakers, balance, volume, muted, presets, activePreset, ports
   )
-  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Status, output, input, maxVolume)
+  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Status, output, input, maxVolume, cards)
   // NOLINTEND(modernize-use-constraints)
 
   inline void to_json(nlohmann::json& j, const Request& request) {
@@ -29,6 +32,14 @@ namespace pollen::desktop::ipc::audio {
     } else {
       j["select"] = true;
     }
+  }
+
+  inline void to_json(nlohmann::json& j, const HardwareChange& change) {
+    j = {
+        {"serial", change.serial},
+        {"name", change.name},
+        {change.selector == Selector::Port ? "port" : "profile", change.index}
+    };
   }
 
   inline std::optional<Request> parseRequest(const nlohmann::json& j, int maxVolume) {
@@ -70,6 +81,32 @@ namespace pollen::desktop::ipc::audio {
       return std::nullopt;
     }
     return result;
+  }
+
+  inline std::optional<Action> parseAction(const nlohmann::json& j, int maxVolume) {
+    if (!j.contains("port") && !j.contains("profile") && !j.contains("serial")) {
+      return parseRequest(j, maxVolume);
+    }
+    const auto serial = j.find("serial");
+    const auto name = j.find("name");
+    const bool port = j.contains("port");
+    const auto index = j.find(port ? "port" : "profile");
+    if (j.size() != 3 + j.count("cmd")
+        || serial == j.end()
+        || !serial->is_number_unsigned()
+        || *serial == 0
+        || name == j.end()
+        || !name->is_string()
+        || name->get_ref<const std::string&>().empty()
+        || index == j.end()
+        || !index->is_number_unsigned()
+        || index->get<std::uint64_t>() > std::numeric_limits<std::int32_t>::max()) {
+      return std::nullopt;
+    }
+    return HardwareChange{
+        port ? Selector::Port : Selector::Profile, serial->get<std::uint64_t>(), index->get<std::int32_t>(),
+        name->get<std::string>()
+    };
   }
 
 } // namespace pollen::desktop::ipc::audio

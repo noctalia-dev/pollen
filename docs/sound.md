@@ -15,22 +15,30 @@ Open **Settings → Devices → Sound** to choose your default output and microp
 ## Switch to headphones
 
 1. Plug in your headphones or [connect them over Bluetooth](bluetooth.md).
-2. Under **Output**, choose your headphones.
+2. In **Output device**, choose your headphones.
 3. Play something, check that the output is unmuted and adjust the volume.
 
-A headset can appear twice, once as headphones and once as a microphone. If you want to keep using your laptop’s microphone, select it under **Input**.
+A headset can appear twice, once as headphones and once as a microphone. If you want to keep using your laptop’s microphone, select it under **Microphone**.
+
+If the speakers and headphone jack share an output, use **Output port** to switch between them. **Input port** works the same way for microphones. These controls appear when there are multiple usable ports. Automatic switching still works when you plug in or unplug a device.
+
+## Change a device’s hardware profile
+
+Expand **Audio devices** and choose a profile under **Hardware profiles**. For example, a Bluetooth headset may offer high-quality playback or a call profile that also enables its microphone.
+
+Choosing **Off** removes the device’s inputs and outputs. To bring them back, choose another profile in the same list.
 
 ## Adjust volume and effects
 
 Use the speaker and microphone buttons to mute each device separately. **Allow volume over 100%** raises both volume limits to 150%.
 
-If you use EasyEffects, start it and save a preset. Output and input presets appear under their respective devices in **Sound**.
+If you use EasyEffects, start it and save a preset. Expand **Audio devices** to choose your output and input presets under **EasyEffects presets**.
 
 ## Test speakers and microphone
 
-For stereo output, click **Test left** and **Test right** to hear a short tone on each side. Move **Balance** toward the side you want to hear more clearly, or click the reset arrow to center it. Mono outputs have a single **Test speaker** button.
+Expand **Audio devices** to see **Device tests**. For stereo output, click **Test left** and **Test right** to hear a short tone on each side. Move **Balance** toward the side you want to hear more clearly, or click the reset arrow to center it. Mono outputs have a single **Test speaker** button.
 
-Click **Test microphone** and speak. The input meter shows the level without saving audio. Click **Stop**, switch devices or leave Sound to end the test.
+Click **Test microphone** and speak. The input meter shows the level without saving audio. Click **Stop**, collapse **Audio devices**, switch devices or leave Sound to end the test.
 
 ## Turn down one app
 

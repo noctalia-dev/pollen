@@ -204,6 +204,14 @@ namespace pollen {
       }
       if (p.extra == PageExtra::Sound) {
         context += " audio speakers headphones microphone mic mute volume PipeWire EasyEffects presets app routing "
+            + i18n::tr("settings.sound.devices")
+            + " "
+            + i18n::tr("settings.sound.profiles")
+            + " "
+            + i18n::tr("settings.sound.input-port")
+            + " "
+            + i18n::tr("settings.sound.output-port")
+            + " "
             + i18n::tr("settings.sound.mixer")
             + " "
             + i18n::tr("settings.sound.balance")

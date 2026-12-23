@@ -58,9 +58,10 @@ namespace {
     dev->graph->onDeviceInfo(dev->id, info);
   }
 
-  void onDeviceParam(void* data, int, std::uint32_t id, std::uint32_t index, std::uint32_t next, const spa_pod* param) {
+  void
+  onDeviceParam(void* data, int sequence, std::uint32_t id, std::uint32_t index, std::uint32_t, const spa_pod* param) {
     auto* dev = static_cast<PipeWireDeviceData*>(data);
-    dev->graph->onDeviceParam(dev->id, id, index, next, param);
+    dev->graph->onDeviceParam(dev->id, sequence, id, index, param);
   }
 
   const pw_device_events kDeviceEvents = {
@@ -273,6 +274,7 @@ void PipeWireGraph::onRegistryGlobal(std::uint32_t id, const char* type, std::ui
     PipeWireDeviceData device;
     device.graph = this;
     device.id = id;
+    device.card.identify(props);
     auto [it, inserted] = m_devices.insert_or_assign(id, std::move(device));
 
     auto& stored = it->second;
@@ -726,6 +728,15 @@ void PipeWireGraph::onClientInfo(std::uint32_t id, const pw_client_info* info) {
   m_changed();
 }
 
+void PipeWireGraph::finishCardQueries(int sequence) {
+  for (auto& [id, device] : m_devices) {
+    if (device.cardSync == sequence) {
+      device.card.publish();
+      device.cardSync = -1;
+    }
+  }
+}
+
 void PipeWireGraph::onDeviceInfo(std::uint32_t id, const pw_device_info* info) {
   if (info == nullptr) {
     return;
@@ -735,6 +746,13 @@ void PipeWireGraph::onDeviceInfo(std::uint32_t id, const pw_device_info* info) {
     return;
   }
 
+  if (it->second.card.refresh(it->second.proxy, *info)) {
+    it->second.cardSync = pw_core_sync(m_core, PW_ID_CORE, 0);
+    if (it->second.cardSync < 0) {
+      // The remote is no longer usable. Discard its choices until reconnect.
+      it->second.card = {};
+    }
+  }
   if ((info->change_mask & PW_DEVICE_CHANGE_MASK_PARAMS) != 0) {
     // A Route refresh replaces the active assignments; physical port indices can change.
     if (!it->second.routes.empty()) {
@@ -755,9 +773,9 @@ void PipeWireGraph::onDeviceInfo(std::uint32_t id, const pw_device_info* info) {
 }
 
 void PipeWireGraph::onDeviceParam(
-    std::uint32_t id, std::uint32_t paramId, std::uint32_t index, std::uint32_t, const spa_pod* param
+    std::uint32_t id, int sequence, std::uint32_t paramId, std::uint32_t index, const spa_pod* param
 ) {
-  if (paramId != SPA_PARAM_Route || param == nullptr) {
+  if (param == nullptr) {
     return;
   }
 
@@ -766,6 +784,10 @@ void PipeWireGraph::onDeviceParam(
     return;
   }
 
+  if (paramId != SPA_PARAM_Route) {
+    it->second.card.update(sequence, paramId, param);
+    return;
+  }
   auto parsed = pipewire_props::parseRouteParam(param, 0);
   if (!parsed.has_value()) {
     return;
