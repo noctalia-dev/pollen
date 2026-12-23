@@ -203,6 +203,10 @@ void AudioDeviceCard::syncDevice() {
   if (available && m_pendingVolume && m_pendingVolume->deviceId == device->id) {
     volume = m_pendingVolume->volume;
   }
+  if (!m_pendingVolume) {
+    // Something else may have changed the volume since; a step back to the value last sent from here still counts.
+    m_lastSentVolume = volume;
+  }
   // The label also reports levels above the configured slider range.
   m_syncing = true;
   m_controls.slider->setRange(0.0F, maximum);
