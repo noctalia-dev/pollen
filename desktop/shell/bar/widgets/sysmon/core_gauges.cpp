@@ -21,7 +21,7 @@ namespace shell::sysmon {
 
   Node* CoreGauges::node() const noexcept { return m_row; }
 
-  void CoreGauges::setUsage(std::vector<double> percent, ColorSpec track) {
+  void CoreGauges::setUsage(std::vector<double> percent) {
     if (percent.size() != m_gauges.size()) {
       m_gauges.clear();
       while (!m_row->children().empty()) {
@@ -29,9 +29,7 @@ namespace shell::sysmon {
       }
       m_gauges.reserve(percent.size());
       for (std::size_t i = 0; i < percent.size(); ++i) {
-        m_gauges.push_back(
-            static_cast<ProgressBar*>(m_row->addChild(ui::progressBar({.track = track, .progress = 0.0F})))
-        );
+        m_gauges.push_back(static_cast<ProgressBar*>(m_row->addChild(ui::progressBar({.progress = 0.0F}))));
       }
     }
     for (std::size_t i = 0; i < m_gauges.size(); ++i) {

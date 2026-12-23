@@ -140,16 +140,20 @@ void SysmonWidget::create() {
 }
 
 void SysmonWidget::syncVisualPalette() {
-  const ColorSpec base = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-  const ColorSpec track = gaugeTrackColor(base);
+  const ColorSpec track = gaugeTrackColor(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)));
   if (m_options.visualization == SysmonVisualization::Graph) {
     m_graph.syncBackground();
   }
   if (m_gauge != nullptr) {
     m_gauge->setTrack(track);
   }
-  m_coreGauges.setColors(track, [&](double usage) { return currentValueColor(base, usage); });
+  syncCoreGaugeColors();
   syncValueColor();
+}
+
+void SysmonWidget::syncCoreGaugeColors() {
+  const ColorSpec base = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
+  m_coreGauges.setColors(gaugeTrackColor(base), [&](double usage) { return currentValueColor(base, usage); });
 }
 
 void SysmonWidget::syncValueColor() {
@@ -299,7 +303,8 @@ void SysmonWidget::updateCoreGauges() {
   if (usage.empty()) {
     return;
   }
-  m_coreGauges.setUsage(std::move(usage), gaugeTrackColor(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface))));
+  m_coreGauges.setUsage(std::move(usage));
+  syncCoreGaugeColors();
   requestRedraw();
 }
 

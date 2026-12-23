@@ -19,7 +19,8 @@ namespace shell::sysmon {
     Node* node() const noexcept;
     bool empty() const noexcept { return m_gauges.empty(); }
 
-    void setUsage(std::vector<double> percent, ColorSpec track);
+    // New gauges stay uncolored until setColors().
+    void setUsage(std::vector<double> percent);
     void clearUsage();
     // Fills read the cached per-core values so a palette change recolors immediately instead of
     // waiting for the next 1s sample tick.

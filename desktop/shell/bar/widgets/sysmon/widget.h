@@ -39,6 +39,7 @@ private:
   void updateCoreGauges();
   void scheduleNextUpdate(std::chrono::steady_clock::time_point latestSampleAt);
   void syncVisualPalette();
+  void syncCoreGaugeColors();
   void syncValueColor();
   void syncIdentity(Renderer& renderer);
   LayoutSize layoutIdentityGroup(float gap);
