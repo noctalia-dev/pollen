@@ -12,7 +12,6 @@
 #include "render/core/render_math.h"
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
-#include "scripting/plugin_id.h"
 #include "scripting/plugin_panel_shell.h"
 #include "shell/panel/panel.h"
 #include "shell/panel/panel_resize.h"
@@ -32,7 +31,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -239,66 +237,17 @@ void PanelManager::updateBackdrop(float progress) {
   surface.setMaterial(material);
 }
 
-void PanelManager::setOpenSettingsWindowCallback(std::function<void(std::string)> callback) {
+void PanelManager::setOpenSettingsWindowCallback(std::function<void(const std::string&)> callback) {
   m_openSettingsWindow = std::move(callback);
-}
-
-void PanelManager::setOpenWidgetSettingsCallback(std::function<void(std::string, std::string)> callback) {
-  m_openWidgetSettings = std::move(callback);
-}
-
-void PanelManager::setOpenPluginSettingsCallback(std::function<bool(std::string)> callback) {
-  m_openPluginSettings = std::move(callback);
-}
-
-void PanelManager::setCloseSettingsWindowCallback(std::function<void()> callback) {
-  m_closeSettingsWindow = std::move(callback);
-}
-
-void PanelManager::setToggleSettingsWindowCallback(std::function<void(std::string)> callback) {
-  m_toggleSettingsWindow = std::move(callback);
 }
 
 void PanelManager::setCloseDesktopWidgetsEditorCallback(std::function<void()> callback) {
   m_closeDesktopWidgetsEditor = std::move(callback);
 }
 
-void PanelManager::openSettingsWindow(std::string context) {
-  if (isOpen() && !m_closing) {
-    closePanel();
-  }
-  if (m_openSettingsWindow) {
-    m_openSettingsWindow(std::move(context));
-  }
-}
-
-bool PanelManager::openPluginSettings(const std::string& pluginId) {
-  if (!m_openPluginSettings) {
-    return false;
-  }
-  if (isOpen() && !m_closing) {
-    closePanel();
-  }
-  return m_openPluginSettings(pluginId);
-}
-
-void PanelManager::closeSettingsWindow() {
-  if (m_closeSettingsWindow) {
-    m_closeSettingsWindow();
-  }
-}
-
-void PanelManager::toggleSettingsWindow(std::string context) {
-  if (isOpen() && !m_closing) {
-    closePanel();
-  }
-  if (m_toggleSettingsWindow) {
-    m_toggleSettingsWindow(std::move(context));
-    return;
-  }
-  if (m_openSettingsWindow) {
-    m_openSettingsWindow(std::move(context));
-  }
+void PanelManager::openSettingsWindow(const std::string& page) {
+  closePanel();
+  m_openSettingsWindow(page);
 }
 
 void PanelManager::setClickShieldExcludeRectsProvider(std::function<std::vector<InputRect>(wl_output*)> provider) {
@@ -1943,67 +1892,4 @@ void PanelManager::registerIpc(IpcService& ipc) {
         return {};
       }
   );
-
-  ipc.bind(pollen::desktop::cli::msg::settingsOpen, [this](const IpcService::Args& args) -> IpcService::Result {
-    openSettingsWindow(args.joinedRemaining);
-    return {};
-  });
-
-  ipc.bind(
-      pollen::desktop::cli::msg::settingsOpenWidget, [this, &ipc](const IpcService::Args& args) -> IpcService::Result {
-        const auto& parts = args.positionals;
-        std::string barName;
-        std::string widgetName;
-        if (parts.size() == 2) {
-          barName = parts[0];
-          widgetName = parts[1];
-        } else if (parts.empty()) {
-          // Invoked from a bar widget gesture: the widget is the implicit target.
-          const auto& context = ipc.invocationContext();
-          if (!context.has_value() || context->widgetName.empty()) {
-            return std::unexpected(
-                "settings-open-widget needs <bar-name> <widget-name> unless invoked from a bar widget"
-            );
-          }
-          barName = context->barName;
-          widgetName = context->widgetName;
-        } else {
-          return std::unexpected("settings-open-widget takes either no arguments or <bar-name> <widget-name>");
-        }
-
-        if (!m_openWidgetSettings) {
-          return std::unexpected("settings window unavailable");
-        }
-        if (isOpen()) {
-          closePanel();
-        }
-        m_openWidgetSettings(std::move(barName), std::move(widgetName));
-        return {};
-      }
-  );
-
-  ipc.bind(pollen::desktop::cli::msg::settingsOpenPlugin, [this](const IpcService::Args& args) -> IpcService::Result {
-    const std::string pluginId(args.positionals.front());
-    if (!scripting::isValidPluginId(pluginId)) {
-      return std::unexpected(std::format("\"{}\" is not a plugin id (expected author/plugin)", pluginId));
-    }
-
-    if (!m_openPluginSettings) {
-      return std::unexpected("settings window unavailable");
-    }
-    if (!openPluginSettings(pluginId)) {
-      return std::unexpected(std::format("plugin \"{}\" is not enabled or has no settings", pluginId));
-    }
-    return {};
-  });
-
-  ipc.bind(pollen::desktop::cli::msg::settingsClose, [this](const IpcService::Args&) -> IpcService::Result {
-    closeSettingsWindow();
-    return {};
-  });
-
-  ipc.bind(pollen::desktop::cli::msg::settingsToggle, [this](const IpcService::Args& args) -> IpcService::Result {
-    toggleSettingsWindow(args.joinedRemaining);
-    return {};
-  });
 }

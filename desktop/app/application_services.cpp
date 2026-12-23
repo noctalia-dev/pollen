@@ -618,11 +618,7 @@ void Application::initStyleThemeAndWayland() {
                                       const scripting::PluginLayerConfigPatch& patch
                                   ) { m_pluginLayerHost.command(command, entryId, patch); });
 
-  m_scriptApi.setOpenPluginSettingsHook([this](const std::string& pluginId) {
-    if (!m_panelManager.openPluginSettings(pluginId)) {
-      kLog.warn("plugin openSettings ignored: \"{}\" has no settings", pluginId);
-    }
-  });
+  m_scriptApi.setOpenPluginSettingsHook([this](const std::string&) { m_panelManager.openSettingsWindow("plugins"); });
 
   // Runs once per applied generation: the gsettings color-scheme write has to land after the
   // gtk-theme templates, and colors_changed only concerns a palette that actually changed.

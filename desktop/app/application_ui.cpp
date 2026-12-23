@@ -249,27 +249,11 @@ void Application::initPanelManagerAndPanels() {
       m_desktopWidgetsController.exitEdit();
     }
   });
-  // The token lets an already open settings window take focus.
-  const auto openSettings = [this](std::string_view page) {
+  m_panelManager.setOpenSettingsWindowCallback([this](const std::string& page) {
+    // The token lets an already open settings window take focus.
     m_settingsLauncher.open(
         page, m_compositorPlatform.requestActivationToken(m_compositorPlatform.lastPointerSurface())
     );
-  };
-  m_panelManager.setOpenSettingsWindowCallback(openSettings);
-  m_panelManager.setCloseSettingsWindowCallback([this] { m_settingsLauncher.close(); });
-  m_panelManager.setToggleSettingsWindowCallback([this, openSettings](const std::string& context) {
-    if (m_settingsLauncher.isRunning()) {
-      m_settingsLauncher.close();
-    } else {
-      openSettings(context);
-    }
-  });
-  m_panelManager.setOpenWidgetSettingsCallback([openSettings](const std::string&, const std::string&) {
-    openSettings("bars");
-  });
-  m_panelManager.setOpenPluginSettingsCallback([openSettings](const std::string&) {
-    openSettings("plugins");
-    return true;
   });
   m_calendarService.setCredentialChangeCallback([this] { retrySecretServiceConsumers(); });
   auto clipboardPanel = std::make_unique<ClipboardPanel>(&m_clipboardService, &m_configService, &m_asyncTextureCache);

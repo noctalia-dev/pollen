@@ -25,6 +25,7 @@
 #include "pipewire/pipewire_spectrum.h"
 #include "pollen-desktop-ipc/client.h"
 #include "screenshot/screenshot_ipc.h"
+#include "scripting/plugin_id.h"
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_runtime_context.h"
 #include "shell/clipboard/clipboard_panel.h"
@@ -483,6 +484,57 @@ void Application::initIpc() {
   m_bar.registerIpc(m_ipcService);
   m_desktopWidgetsController.registerIpc(m_ipcService);
   m_panelManager.registerIpc(m_ipcService);
+
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::settingsOpen, [this](const IpcService::Args& args) -> IpcService::Result {
+        m_panelManager.openSettingsWindow(args.joinedRemaining);
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::settingsOpenWidget, [this](const IpcService::Args& args) -> IpcService::Result {
+        const auto count = args.positionals.size();
+        if (count == 0) {
+          // Invoked from a bar widget gesture: the widget is the implicit target.
+          const auto& context = m_ipcService.invocationContext();
+          if (!context.has_value() || context->widgetName.empty()) {
+            return std::unexpected(
+                "settings-open-widget needs <bar-name> <widget-name> unless invoked from a bar widget"
+            );
+          }
+        } else if (count != 2) {
+          return std::unexpected("settings-open-widget takes either no arguments or <bar-name> <widget-name>");
+        }
+        m_panelManager.openSettingsWindow("bars");
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::settingsOpenPlugin, [this](const IpcService::Args& args) -> IpcService::Result {
+        const std::string pluginId(args.positionals.front());
+        if (!scripting::isValidPluginId(pluginId)) {
+          return std::unexpected(std::format("\"{}\" is not a plugin id (expected author/plugin)", pluginId));
+        }
+        m_panelManager.openSettingsWindow("plugins");
+        return {};
+      }
+  );
+  m_ipcService.bind(pollen::desktop::cli::msg::settingsClose, [this](const IpcService::Args&) -> IpcService::Result {
+    m_settingsLauncher.close();
+    return {};
+  });
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::settingsToggle, [this](const IpcService::Args& args) -> IpcService::Result {
+        if (m_settingsLauncher.isRunning()) {
+          m_panelManager.closePanel();
+          m_settingsLauncher.close();
+        } else {
+          m_panelManager.openSettingsWindow(args.joinedRemaining);
+        }
+        return {};
+      }
+  );
+
   m_idleInhibitor.registerIpc(m_ipcService);
   m_gammaService.registerIpc(m_ipcService);
   m_themeService.registerIpc(m_ipcService);
