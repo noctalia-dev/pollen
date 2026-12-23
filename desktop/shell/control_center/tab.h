@@ -29,6 +29,8 @@ namespace control_center {
 
   // Shared logical sizes. Each host applies its content scale once.
   inline constexpr float kBaseWidth = 700.0F;
+  // Side gutter of every view, on top of the panel padding.
+  inline constexpr float kViewInset = Style::spaceXs;
   inline constexpr float kCompactTextGap = Style::spaceXs * 0.5F;
   inline constexpr float kActionGlyphSize = Style::baseGlyphSize * 1.25F;
   inline constexpr float kRowGlyphSize = Style::controlHeightLg * 0.5F;

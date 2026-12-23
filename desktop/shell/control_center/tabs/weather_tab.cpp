@@ -364,7 +364,7 @@ std::unique_ptr<Flex> WeatherTab::createForecast() {
   };
   for (auto& day : m_view.forecastRows) {
     auto row = ui::row(
-        {.out = &day.row, .align = FlexAlign::Center, .gap = gap, .paddingH = scaled(Style::spaceXs), .flexGrow = 1.0F},
+        {.out = &day.row, .align = FlexAlign::Center, .gap = gap, .flexGrow = 1.0F},
         ui::glyph({.out = &day.glyph, .glyph = "weather-cloud", .glyphSize = scaled(Style::controlHeightSm)}),
         ui::column(
             {.align = FlexAlign::Stretch, .gap = scaled(kCompactTextGap), .flexGrow = 1.0F},

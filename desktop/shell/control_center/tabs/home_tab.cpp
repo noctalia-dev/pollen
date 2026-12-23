@@ -718,7 +718,8 @@ std::unique_ptr<Flex> HomeTab::create() {
   auto row = ui::row(
       {.out = &m_view.root,
        .align = FlexAlign::Stretch,
-       .gap = scaled(Style::panelPadding),
+       // Match the panel's side gutter, so each column is centered between the edge and the divider.
+       .gap = scaled(Style::panelPadding + control_center::kViewInset),
        .paddingV = scaled(kColumnInset)}
   );
   const auto addStack = [&](ScrollView*& scroll) {
@@ -726,7 +727,8 @@ std::unique_ptr<Flex> HomeTab::create() {
         ui::scrollView(
             {.out = &scroll,
              .contentScale = contentScale(),
-             .viewportPaddingH = 0,
+             // Tiles have fractional widths. Keep their snapped edges inside the clip.
+             .viewportPaddingH = scaled(Style::borderWidth),
              .viewportPaddingV = 0,
              .flexGrow = 1.0F}
         )

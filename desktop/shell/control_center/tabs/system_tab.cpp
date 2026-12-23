@@ -119,7 +119,7 @@ std::unique_ptr<Flex> SystemTab::create() {
 
   tab->addChild(
       ui::row(
-          {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd), .padding = scaled(Style::spaceSm)},
+          {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd), .paddingV = scaled(Style::spaceSm)},
           ui::glyph({.glyph = "device-desktop", .glyphSize = scaled(kActionGlyphSize)}),
           ui::label(
               {.text = std::format("{}@{}", sessionUserName(), hostName()),
@@ -258,7 +258,7 @@ std::unique_ptr<Flex> SystemTab::create() {
     auto& disk = m_disks.emplace_back(Disk{path});
     tab->addChild(
         ui::row(
-            {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd), .paddingH = scaled(Style::spaceSm)},
+            {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
             ui::glyph({.glyph = "storage", .glyphSize = scaled(Style::baseGlyphSize)}),
             ui::label(
                 {.text = path == "/" ? i18n::tr("control-center.system.storage") : path,

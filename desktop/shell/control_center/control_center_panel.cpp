@@ -238,7 +238,8 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
   m_rootLayout->setSize(width, height);
   m_rootLayout->layout(renderer);
 
-  const float bodyWidth = m_tabBodies->width();
+  const float bodyInset = scaled(control_center::kViewInset);
+  const float bodyWidth = std::max(1.0F, m_tabBodies->width() - 2 * bodyInset);
   const float bodyHeight = m_tabBodies->height();
   // Leave room for antialiasing before the tab viewport clips round corners.
   const float bodyContentHeight = std::max(1.0F, bodyHeight - scaled(Style::borderWidth));
@@ -249,6 +250,7 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
   }
 
   if (m_body) {
+    m_body->setPosition(bodyInset, 0.0F);
     m_body->setSize(bodyWidth, bodyContentHeight);
     m_tabs[tabIndex(m_activeTab)]->layout(renderer, bodyWidth, bodyContentHeight);
   }

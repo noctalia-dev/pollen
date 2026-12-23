@@ -164,12 +164,7 @@ std::unique_ptr<Flex> MediaTab::create() {
     m_showVisualizer = m_config->config().controlCenter.mediaTab.showVisualizer;
   }
 
-  auto tab = ui::column(
-      {.out = &m_rootLayout,
-       .align = FlexAlign::Stretch,
-       .gap = Style::spaceSm * scale,
-       .paddingH = Style::spaceSm * scale}
-  );
+  auto tab = ui::column({.out = &m_rootLayout, .align = FlexAlign::Stretch, .gap = Style::spaceSm * scale});
   auto top = ui::row({.align = FlexAlign::Center, .gap = Style::spaceLg * scale, .flexGrow = 1.0F});
   auto artworkRow = ui::row(
       {.out = &m_artworkRow,
