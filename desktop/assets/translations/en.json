@@ -832,7 +832,6 @@
       },
       "sections": {
         "all-apps": "All Apps",
-        "other-apps": "Other Apps",
         "pinned": "Pinned",
         "providers": "Providers",
         "recent": "Recent",

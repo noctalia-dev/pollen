@@ -18,7 +18,7 @@ void Application::reloadPluginLauncherProviders() {
   if (m_launcherPanel == nullptr) {
     return;
   }
-  m_launcherPanel->clearDynamicProviders();
+  m_launcherPanel->providers().removeDynamic();
 
   auto& registry = scripting::PluginRegistry::instance();
   const auto& pluginSettings = m_configService.config().plugins.pluginSettings;
@@ -41,7 +41,7 @@ void Application::reloadPluginLauncherProviders() {
       categories.push_back(LauncherCategory{.label = cat.label, .glyphName = cat.glyph});
     }
 
-    m_launcherPanel->addProvider(
+    m_launcherPanel->providers().add(
         std::make_unique<PluginLauncherProvider>(
             scripting::PluginRuntimeContext{
                 .entryId = resolved.fullId(),
@@ -70,7 +70,7 @@ void Application::reloadListProviders() {
   if (m_launcherPanel == nullptr) {
     return;
   }
-  m_launcherPanel->clearProvidersWithIdPrefix("list.");
+  m_launcherPanel->providers().removeWithIdPrefix("list.");
   for (const auto& list : m_configService.config().shell.launcher.lists) {
     if (list.items.empty() && !list.allowTyped) {
       kLog.warn("[{}] missing items command, skipping", list.id);
@@ -79,7 +79,7 @@ void Application::reloadListProviders() {
     if (list.trigger.value_or("").empty() && !list.showInSearch) {
       kLog.warn("[{}] no trigger and show_in_search = false; unreachable until configured", list.id);
     }
-    m_launcherPanel->addProvider(std::make_unique<ListProvider>(list, &m_clipboardService));
+    m_launcherPanel->providers().add(std::make_unique<ListProvider>(list, &m_clipboardService));
   }
 }
 

@@ -318,17 +318,15 @@ void Application::initPanelManagerAndPanels() {
   ControlCenterPanel* controlCenterPanelPtr = controlCenterPanel.get();
   m_panelManager.registerPanel(pollen::desktop::ipc::network::panel, std::move(controlCenterPanel));
   {
-    auto launcherPanel =
-        std::make_unique<LauncherPanel>(&m_configService, m_accountsService.get(), &m_asyncTextureCache);
-    launcherPanel->addProvider(std::make_unique<AppProvider>(&m_configService, &m_compositorPlatform));
-    launcherPanel->addProvider(std::make_unique<WallpaperProvider>(&m_configService, &m_wayland, &m_themeService));
-    launcherPanel->addProvider(std::make_unique<WindowProvider>(&m_compositorPlatform));
-    launcherPanel->addProvider(
-        std::make_unique<PanelProvider>(&m_panelManager, controlCenterPanelPtr, &m_configService)
-    );
-    launcherPanel->addProvider(std::make_unique<SessionProvider>(&m_configService, &m_sessionActionRunner));
-    launcherPanel->addProvider(std::make_unique<MathProvider>(&m_clipboardService, &m_configService, &m_httpClient));
-    launcherPanel->addProvider(std::make_unique<EmojiProvider>(&m_clipboardService));
+    auto launcherPanel = std::make_unique<LauncherPanel>(m_configService, m_accountsService.get(), m_asyncTextureCache);
+    LauncherProviders& providers = launcherPanel->providers();
+    providers.add(std::make_unique<AppProvider>(&m_configService, &m_compositorPlatform));
+    providers.add(std::make_unique<WallpaperProvider>(&m_configService, &m_wayland, &m_themeService));
+    providers.add(std::make_unique<WindowProvider>(&m_compositorPlatform));
+    providers.add(std::make_unique<PanelProvider>(&m_panelManager, controlCenterPanelPtr, &m_configService));
+    providers.add(std::make_unique<SessionProvider>(&m_configService, &m_sessionActionRunner));
+    providers.add(std::make_unique<MathProvider>(&m_clipboardService, &m_configService, &m_httpClient));
+    providers.add(std::make_unique<EmojiProvider>(&m_clipboardService));
     launcherPanel->setCopiedActivationCallback([this] {
       const ClipboardAutoPasteMode mode = m_configService.config().shell.launcher.autoPaste;
       if (mode == ClipboardAutoPasteMode::Off) {
@@ -354,7 +352,7 @@ void Application::initPanelManagerAndPanels() {
   m_configService.addReloadCallback(
       [this] {
         if (m_launcherPanel != nullptr) {
-          m_launcherPanel->syncUsageOrderingState();
+          m_launcherPanel->reapplyCurrentQuery();
         }
       },
       "launcher-usage"
