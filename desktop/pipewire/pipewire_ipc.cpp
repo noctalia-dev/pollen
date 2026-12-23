@@ -42,7 +42,6 @@ namespace {
     result.defaultId = endpoint.mic ? state.defaultSourceId : state.defaultSinkId;
     result.devices = audioDevices(endpoint.mic ? state.sources : state.sinks, result.defaultId);
     if (const auto* node = endpointNode(service, endpoint)) {
-      result.volume = static_cast<int>(std::lround(node->volume * 100.0F));
       result.muted = node->muted;
       result.serial = node->serial;
       result.ports = service.portsFor(node->id);
@@ -63,16 +62,10 @@ namespace {
 
   bool applyChange(PipeWireService& service, const audio::Request& request) {
     const auto id = request.id;
-    if (const auto* volume = std::get_if<audio::Volume>(&request.change)) {
-      const auto value = static_cast<float>(volume->percent) / 100.0F;
-      request.input ? service.setSourceVolume(id, value) : service.setSinkVolume(id, value);
-    } else if (const auto* balance = std::get_if<audio::Balance>(&request.change)) {
+    if (const auto* balance = std::get_if<audio::Balance>(&request.change)) {
       return service.setSinkBalance(id, static_cast<float>(balance->percent) / 100.F);
-    } else if (const auto* mute = std::get_if<audio::Mute>(&request.change)) {
-      request.input ? service.setSourceMuted(id, mute->muted) : service.setSinkMuted(id, mute->muted);
-    } else {
-      request.input ? service.setDefaultSource(id) : service.setDefaultSink(id);
     }
+    request.input ? service.setDefaultSource(id) : service.setDefaultSink(id);
     return true;
   }
 
@@ -124,10 +117,9 @@ namespace pipewire_ipc {
     namespace msg = pollen::desktop::cli::msg;
     const auto maxVolume = [&config] { return maxAudioVolume(config.config().audio); };
 
-    const auto maxPercent = [maxVolume] { return static_cast<int>(std::lround(maxVolume() * 100.0F)); };
     ipc.bindRequest(
         pollen::desktop::ipc::cmd::audioStatus,
-        [&service, effects, maxPercent,
+        [&service, effects,
          checkAt = std::chrono::steady_clock::time_point{}](const nlohmann::json&) mutable -> IpcService::Result {
           if (!service.coreHandle()) {
             return std::unexpected("PipeWire unavailable");
@@ -143,26 +135,24 @@ namespace pipewire_ipc {
             }
           }
           return audio::Status{
-              describe(service, kSpeaker, effects), describe(service, kMic, effects), maxPercent(), service.audioCards()
+              describe(service, kSpeaker, effects), describe(service, kMic, effects), service.audioCards()
           };
         }
     );
-    ipc.bindRequest(
-        pollen::desktop::ipc::cmd::audioAction, [&service, maxPercent](const nlohmann::json& j) -> IpcService::Result {
-          const auto action = audio::parseAction(j, maxPercent());
-          if (!action || !service.coreHandle()) {
-            return std::unexpected("invalid audio action");
-          }
-          if (const auto* hardware = std::get_if<audio::HardwareChange>(&*action)) {
-            return service.changeHardware(*hardware);
-          }
-          const auto& request = std::get<audio::Request>(*action);
-          if (!matchesAudioDevice(service.state(), request)) {
-            return std::unexpected("audio device changed");
-          }
-          return applyChange(service, request);
-        }
-    );
+    ipc.bindRequest(pollen::desktop::ipc::cmd::audioAction, [&service](const nlohmann::json& j) -> IpcService::Result {
+      const auto action = audio::parseAction(j);
+      if (!action || !service.coreHandle()) {
+        return std::unexpected("invalid audio action");
+      }
+      if (const auto* hardware = std::get_if<audio::HardwareChange>(&*action)) {
+        return service.changeHardware(*hardware);
+      }
+      const auto& request = std::get<audio::Request>(*action);
+      if (!matchesAudioDevice(service.state(), request)) {
+        return std::unexpected("audio device changed");
+      }
+      return applyChange(service, request);
+    });
 
     ipc.bindRequest(
         pollen::desktop::ipc::cmd::recordingInputs, [&service](const nlohmann::json&) -> IpcService::Result {

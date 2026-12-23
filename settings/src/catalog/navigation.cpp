@@ -31,7 +31,7 @@ namespace pollen {
         {"input", "keyboard"},
         {"displays", "device-desktop"},
         {"sound", "volume"},
-        {"connections", "wifi"},
+        {"connections", "access-point"},
         {"online-accounts", "cloud"},
         {"security", "shield-lock"},
         {"system", "adjustments-horizontal"},
@@ -212,7 +212,7 @@ namespace pollen {
             + i18n::tr("settings.users.role");
       }
       if (p.extra == PageExtra::Sound) {
-        context += " audio speakers headphones microphone mic mute volume PipeWire EasyEffects presets app routing "
+        context += " audio speakers headphones microphone mic PipeWire EasyEffects presets "
             + i18n::tr("settings.sound.devices")
             + " "
             + i18n::tr("settings.sound.profiles")
@@ -220,8 +220,6 @@ namespace pollen {
             + i18n::tr("settings.sound.input-port")
             + " "
             + i18n::tr("settings.sound.output-port")
-            + " "
-            + i18n::tr("settings.sound.mixer")
             + " "
             + i18n::tr("settings.sound.balance")
             + " "

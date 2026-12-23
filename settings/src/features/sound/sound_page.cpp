@@ -3,7 +3,6 @@
 #include "app/toast.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/commands.h"
-#include "pollen-desktop-ipc/control_center.h"
 #include "ui/controls/progress_bar.h"
 #include "ui/controls/select.h"
 #include "ui/controls/slider.h"
@@ -14,7 +13,6 @@
 #include <array>
 #include <chrono>
 #include <cmath>
-#include <format>
 #include <utility>
 
 namespace pollen {
@@ -42,12 +40,6 @@ namespace pollen {
       return reply && reply->get<bool>();
     }
 
-    std::string muteHint(bool input, bool muted) {
-      if (input) {
-        return i18n::tr(muted ? "settings.sound.unmute-input" : "settings.sound.mute-input");
-      }
-      return i18n::tr(muted ? "settings.sound.unmute-output" : "settings.sound.mute-output");
-    }
   } // namespace
 
   SoundPage::SoundPage(PageHost page) : m_page(std::move(page)) {}
@@ -68,13 +60,8 @@ namespace pollen {
     if (!applyAudio(request)) {
       m_page.toast.show(i18n::tr("settings.sound.error"), Notice::Error);
     } else if (m_status) {
-      auto& endpoint = request.input ? m_status->input : m_status->output;
-      if (const auto* volume = std::get_if<wire::Volume>(&request.change)) {
-        endpoint.volume = volume->percent;
-        return;
-      }
       if (const auto* balance = std::get_if<wire::Balance>(&request.change)) {
-        endpoint.balance = balance->percent;
+        m_status->output.balance = balance->percent;
         return;
       }
     }
@@ -95,13 +82,14 @@ namespace pollen {
     }
   }
 
-  void SoundPage::addControls(Flex& content) {
+  void SoundPage::addControls(Flex& content, std::unique_ptr<Node> volumeLimit) {
     if (!std::exchange(m_refreshed, false)) {
       m_status = snapshot();
     }
     if (!m_status) {
       stopTest();
       content.addChild(infoBox(i18n::tr("settings.sound.unavailable")));
+      optionGroup(content, {}).addChild(std::move(volumeLimit));
       return;
     }
     if (m_test) {
@@ -119,16 +107,7 @@ namespace pollen {
     auto summary = column(0);
     const auto output = addEndpoint(*summary, false, m_status->output);
     const auto input = addEndpoint(*summary, true, m_status->input);
-    auto mixer = linkRow(icon("adjustments-horizontal"), i18n::tr("settings.sound.mixer"), [this] {
-      constexpr std::array<std::string_view, 2> args{desktop::ipc::control_center::panel, wire::tab};
-      if (!desktop::ipc::command(
-              desktop::ipc::socketPath(), desktop::ipc::cmd::panelOpen, args, {}, Clock::now() + 2s
-          )) {
-        m_page.toast.show(i18n::tr("settings.sound.mixer-error"), Notice::Error);
-      }
-    });
-    mixer->setTabFocusKey("sound.mixer");
-    summary->addChild(std::move(mixer));
+    summary->addChild(std::move(volumeLimit));
     const bool speakers = output && m_status->output.speakers != wire::Speakers::Other;
     const bool mic = input && m_status->input.serial != 0;
     const bool presets = !m_status->output.presets.empty() || !m_status->input.presets.empty();
@@ -173,12 +152,12 @@ namespace pollen {
     }
   }
 
-  Flex& SoundPage::addField(Flex& group, std::string_view title) {
+  Flex& SoundPage::addField(Flex& group, std::string_view title, std::string_view hint) {
     const bool narrow = m_page.layout.width < 650.F;
-    auto line = narrow ? column(Style::spaceSm) : fieldRow(title);
+    auto line = narrow ? column(Style::spaceSm) : fieldRow(title, hint);
     if (narrow) {
       line->setPadding(Style::spaceMd);
-      line->addChild(text(title, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold, 0));
+      line->addChild(copyBlock(title, hint, Style::fontSizeBody));
     }
     const float width = narrow ? m_page.layout.width - 2 * (Style::spaceMd + kSectionInset)
                                : std::min(400.F, m_page.layout.width * 0.6F);
@@ -203,7 +182,10 @@ namespace pollen {
     for (const auto& device : devices) {
       labels.push_back(choiceLabel(devices, device));
     }
-    auto& controls = addField(group, i18n::tr(input ? "settings.sound.input-device" : "settings.sound.output-device"));
+    auto& controls = addField(
+        group, i18n::tr(input ? "settings.sound.input-device" : "settings.sound.output-device"),
+        i18n::tr(input ? "settings.sound.input-device-hint" : "settings.sound.output-device-hint")
+    );
     controls.addChild(
         ui::select({
             .options = std::move(labels),
@@ -225,7 +207,6 @@ namespace pollen {
             endpoint.serial, endpoint.ports
         );
       }
-      addVolume(group, input, endpoint, *active);
       if (active->available) {
         return *active;
       }
@@ -261,44 +242,6 @@ namespace pollen {
         },
     });
     controls.addChild(std::move(picker));
-  }
-
-  void SoundPage::addVolume(Flex& group, bool input, const Endpoint& endpoint, const Device& device) {
-    auto& controls = addField(group, i18n::tr(input ? "settings.sound.input-volume" : "settings.sound.output-volume"));
-    const bool muted = endpoint.muted;
-    const auto* glyph = input ? (muted ? "microphone-off" : "microphone") : (muted ? "volume-off" : "volume");
-    auto mute =
-        button("", glyph, [this, input, device, muted] { send({input, device.id, device.name, wire::Mute{!muted}}); });
-    mute->inputArea()->setTabFocusKey(input ? "sound.mute-input" : "sound.mute-output");
-    mute->setTooltip(muteHint(input, muted));
-    mute->setSelected(muted);
-    mute->setEnabled(device.available);
-    controls.addChild(std::move(mute));
-
-    auto label = text(device.available ? std::format("{}%", endpoint.volume) : "—");
-    label->setMinWidth(Style::fontSizeBody * 3);
-    label->setTextAlign(TextAlign::End);
-    controls.addChild(
-        ui::slider({
-            .minValue = 0,
-            .maxValue = m_status->maxVolume,
-            .step = 1,
-            .value = endpoint.volume,
-            .enabled = device.available,
-            .wheelAdjustEnabled = false,
-            .height = Style::controlHeight,
-            .flexGrow = 1.F,
-            .opacity = muted ? 0.45F : 1.F,
-            .onValueChanged =
-                [this, input, device, valueLabel = label.get()](double value) {
-                  const auto percent = static_cast<int>(std::lround(value));
-                  valueLabel->setText(std::format("{}%", percent));
-                  queueSlider({input, device.id, device.name, wire::Volume{percent}});
-                },
-            .onDragEnd = [this] { flushSlider(); },
-        })
-    );
-    controls.addChild(std::move(label));
   }
 
   void SoundPage::addSpeakers(Flex& group, const Endpoint& endpoint, const Device& device) {

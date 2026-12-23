@@ -144,7 +144,9 @@ namespace pollen {
   SettingControls::SettingControls(PageHost page, SettingControlsHost host)
       : m_page(std::move(page)), m_host(std::move(host)), m_palettes(m_page) {}
 
-  void SettingControls::addSections(Flex& content, const std::vector<const Setting*>& all, bool nested) {
+  void SettingControls::addSections(
+      Flex& content, const std::vector<const Setting*>& all, bool nested, std::unique_ptr<Node> reset
+  ) {
     std::vector<std::vector<const Setting*>> groups;
     for (const auto* field : all) {
       if (field->id != m_page.navigation.highlight() && !m_page.model.isVisible(*field)) {
@@ -168,10 +170,10 @@ namespace pollen {
         const auto index =
             group == "selected-display" ? m_page.model.selectedDisplay() : m_page.model.workspaceOutput();
         title = i18n::tr("settings.displays.settings-for", "name", m_page.model.monitors().at(index).name);
-      } else if (groups.size() > 1 || group == "workspace-behavior") {
+      } else if (reset || groups.size() > 1 || group == "workspace-behavior") {
         title = i18n::tr("settings.navigation.groups." + group);
       }
-      auto& section = nested ? subgroup(content, title) : optionGroup(content, title);
+      auto& section = nested ? subgroup(content, title) : optionGroup(content, title, {}, std::move(reset));
       addSettingRows(section, rows);
       if (group == "file-type-associations") {
         auto browse = linkRow(icon("search"), i18n::tr("settings.apps.browse"), [this] {

@@ -69,13 +69,13 @@ namespace pollen {
     ));
   }
 
-  Flex& DisplayController::addDisplays(Flex& content, float width) {
+  Flex& DisplayController::addDisplays(Flex& content, float width, std::unique_ptr<Button> reset) {
     auto& model = m_host.model;
     const bool editable = m_host.umbriel.writable() && !model.displayPreviewing();
     auto heading = row();
     heading->addChild(sectionTitle(i18n::tr("settings.displays.connected")));
+    heading->addChild(ui::spacer());
     if (model.monitors().size() > 1) {
-      heading->addChild(ui::spacer());
       auto identify = button(
           i18n::tr("settings.displays.identify"), "device-desktop-search",
           [this] {
@@ -90,6 +90,9 @@ namespace pollen {
       );
       identify->inputArea()->setTabFocusKey("display-identify");
       heading->addChild(std::move(identify));
+    }
+    if (reset) {
+      heading->addChild(std::move(reset));
     }
     content.addChild(std::move(heading));
     auto& rows = optionGroup(content, {});

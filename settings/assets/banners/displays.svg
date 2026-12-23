@@ -13,9 +13,6 @@
   <rect x="104" y="19" width="131" height="75" rx="8" class="base stroke-ink"/>
   <path d="M169 94 L169 102" class="stroke-ink" stroke-width="7" opacity="1"/>
   <path d="M148 103 L190 103" class="stroke-ink" stroke-width="4" opacity="1"/>
-  <circle cx="169" cy="56" r="23" class="ink" opacity="0.15"/>
-  <circle cx="169" cy="56" r="14" class="glow" opacity="1"/>
-  <path class="stroke-ink" stroke-width="3" d="M169 29v6 M169 77v6 M142 56h6 M190 56h6 M150 37l4 4 M184 71l4 4 M150 75l4 -4 M184 41l4 -4"/>
   <path transform="translate(78 70)" class="glow" d="M0 -5 Q1 -1 5 0 Q1 1 0 5 Q-1 1 -5 0 Q-1 -1 0 -5Z"/>
   <path transform="translate(265 34)" class="glow" d="M0 -6 Q1 -1 6 0 Q1 1 0 6 Q-1 1 -6 0 Q-1 -1 0 -6Z"/>
 </svg>

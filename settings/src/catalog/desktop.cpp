@@ -408,7 +408,9 @@ namespace pollen {
             toggle("audio.enable_notification_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_power_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_screenshot_sounds", "sound", "desktop-sounds", O::Shell, true),
-            toggle("audio.enable_overdrive", "sound", "volume-limit", O::Shell, false).effect(Effect::Rebuild),
+            toggle("audio.enable_overdrive", "sound", "volume-limit", O::Shell, false)
+                .effect(Effect::Rebuild)
+                .unlisted(),
             range("brightness.minimum_brightness", "nightlight", "brightness", O::Shell, 0, 0, 100, 1, "%")
                 .desktopPercent(),
             toggle("brightness.sync_all_monitors", "nightlight", "brightness", O::Shell, false),

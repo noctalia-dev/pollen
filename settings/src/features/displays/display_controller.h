@@ -8,9 +8,11 @@
 
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 
+class Button;
 class Flex;
 class Label;
 class ScrollView;
@@ -34,7 +36,7 @@ namespace pollen {
     ~DisplayController();
 
     void addActions(Flex& content, float width);
-    Flex& addDisplays(Flex& content, float width);
+    Flex& addDisplays(Flex& content, float width, std::unique_ptr<Button> reset);
 
   private:
     void preview();

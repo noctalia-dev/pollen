@@ -37,7 +37,10 @@ namespace pollen {
     SettingControls(PageHost page, SettingControlsHost host);
 
     // `nested` adds the groups to the card `content` sits on instead of giving each its own.
-    void addSections(Flex& content, const std::vector<const Setting*>& all, bool nested = false);
+    void addSections(
+        Flex& content, const std::vector<const Setting*>& all, bool nested = false,
+        std::unique_ptr<Node> reset = nullptr
+    );
     void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
     std::unique_ptr<Node> settingRow(const Setting& s);
     std::unique_ptr<Node> control(const Setting& s);

@@ -16,7 +16,7 @@ Open **Settings → Sound** to choose your default output and microphone. You ca
 
 1. Plug in your headphones or [connect them over Bluetooth](bluetooth.md).
 2. In **Output device**, choose your headphones.
-3. Play something, check that the output is unmuted and adjust the volume.
+3. Play something, then open **Control Center → Audio** to unmute the output and adjust the volume.
 
 A headset can appear twice, once as headphones and once as a microphone. If you want to keep using your laptop’s microphone, select it under **Microphone**.
 
@@ -30,7 +30,7 @@ Choosing **Off** removes the device’s inputs and outputs. To bring them back, 
 
 ## Adjust volume and effects
 
-Use the speaker and microphone buttons to mute each device separately. **Allow volume over 100%** raises both volume limits to 150%.
+In **Control Center → Audio**, adjust the volume or mute the speakers and microphone separately. In **Settings → Sound**, **Allow volume over 100%** raises both volume limits to 150%.
 
 If you use EasyEffects, start it and save a preset. Expand **Audio devices** to choose your output and input presets under **EasyEffects presets**.
 
@@ -42,7 +42,7 @@ Click **Test microphone** and speak. The input meter shows the level without sav
 
 ## Turn down one app
 
-Start playing sound in the app. In **Sound**, click **Open application mixer** to go to **Control Center → Audio** and find the app under **Applications**. Move its slider to change that app alone or click its speaker icon to mute it.
+Start playing sound in the app. Open **Control Center → Audio** and find the app under **Applications**. Move its slider to change that app alone or click its speaker icon to mute it.
 
 To send an app to a different output, click the headphones icon beside its name. Choose **Default device** to make it follow the system output again.
 

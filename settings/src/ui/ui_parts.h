@@ -198,9 +198,17 @@ namespace pollen::parts {
     return section;
   }
 
-  inline Flex& optionGroup(Flex& content, std::string_view title, std::string_view hint = {}) {
+  inline Flex& optionGroup(
+      Flex& content, std::string_view title, std::string_view hint = {}, std::unique_ptr<Node> action = nullptr
+  ) {
     auto section = column(Style::spaceSm);
-    if (!title.empty()) {
+    if (action) {
+      auto heading = row();
+      heading->addChild(sectionTitle(title));
+      heading->addChild(ui::spacer());
+      heading->addChild(std::move(action));
+      section->addChild(std::move(heading));
+    } else if (!title.empty()) {
       section->addChild(sectionTitle(title));
     }
     if (!hint.empty()) {

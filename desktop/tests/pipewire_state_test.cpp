@@ -96,19 +96,19 @@ namespace {
     const auto unplugged = audioDevices(state.sinks, 4);
     TEST_CHECK(unplugged.size() == 3 && !unplugged.back().available);
 
-    const audio::Request volume{false, 1, "speakers", audio::Volume{75}};
-    TEST_CHECK(matchesAudioDevice(state, volume));
-    TEST_CHECK(matchesAudioDevice(state, {true, 3, "microphone", audio::Mute{true}}));
+    const audio::Request balance{false, 1, "speakers", audio::Balance{25}};
+    TEST_CHECK(matchesAudioDevice(state, balance));
+    TEST_CHECK(matchesAudioDevice(state, {true, 3, "microphone", audio::Select{}}));
     TEST_CHECK(!matchesAudioDevice(state, {false, 3, "microphone", audio::Select{}}));
     TEST_CHECK(!matchesAudioDevice(state, {false, 4, "hdmi", audio::Select{}}));
     TEST_CHECK(matchesAudioDevice(state, {false, 2, "headphones", audio::Select{}}));
     state.defaultSinkId = 2;
-    TEST_CHECK(!matchesAudioDevice(state, volume));
+    TEST_CHECK(!matchesAudioDevice(state, balance));
     state.defaultSinkId = 1;
     state.sinks.front().name = "replacement";
-    TEST_CHECK(!matchesAudioDevice(state, volume));
+    TEST_CHECK(!matchesAudioDevice(state, balance));
     state.sinks.clear();
-    TEST_CHECK(!matchesAudioDevice(state, volume));
+    TEST_CHECK(!matchesAudioDevice(state, balance));
   }
 
   void testStereoLevels() {
@@ -297,20 +297,20 @@ namespace {
     using nlohmann::json;
     for (auto selector : {audio::Selector::Port, audio::Selector::Profile}) {
       const auto request = json::parse(json(audio::HardwareChange{selector, 33, 0, "name"}).dump());
-      const auto decoded = audio::parseAction(request, 100);
+      const auto decoded = audio::parseAction(request);
       TEST_CHECK(decoded && std::get<audio::HardwareChange>(*decoded).selector == selector);
       const auto* field = selector == audio::Selector::Port ? "port" : "profile";
       for (const auto& invalid : json::array({-1, 0.5, true, "0", 2147483648ULL})) {
         auto wrong = request;
         wrong[field] = invalid;
-        TEST_CHECK(!audio::parseAction(wrong, 100));
+        TEST_CHECK(!audio::parseAction(wrong));
       }
       for (const auto& extra : json::array(
                {{{"serial", 0}}, {{"serial", -1}}, {{"name", ""}}, {{"mute", true}}, {{"profile", 1}, {"port", 2}}}
            )) {
         auto wrong = request;
         wrong.update(extra);
-        TEST_CHECK(!audio::parseAction(wrong, 100));
+        TEST_CHECK(!audio::parseAction(wrong));
       }
     }
   }
@@ -319,42 +319,33 @@ namespace {
     namespace audio = pollen::desktop::ipc::audio;
     using nlohmann::json;
     auto encode = [](audio::Change change) { return json::parse(json(audio::Request{true, 3, "mic", change}).dump()); };
-    auto request = encode(audio::Volume{150});
-    TEST_CHECK(!audio::parseRequest(request, 100));
-    const auto volume = audio::parseRequest(request, 150);
-    TEST_CHECK(volume && volume->input && volume->id == 3 && std::get<audio::Volume>(volume->change).percent == 150);
-    TEST_CHECK(audio::parseRequest(encode(audio::Volume{0}), 100));
-    TEST_CHECK(!audio::parseRequest(encode(audio::Volume{-1}), 100));
-    TEST_CHECK(!audio::parseRequest(encode(audio::Volume{151}), 150));
-    request["volume"] = 0.5;
-    TEST_CHECK(!audio::parseRequest(request, 100));
-    request = encode(audio::Mute{false});
-    TEST_CHECK(audio::parseRequest(request, 100));
-    request["mute"] = 1;
-    TEST_CHECK(!audio::parseRequest(request, 100));
-    request = encode(audio::Select{});
-    TEST_CHECK(audio::parseRequest(request, 100));
+    auto request = encode(audio::Select{});
+    TEST_CHECK(audio::parseRequest(request));
     request["mute"] = true;
-    TEST_CHECK(!audio::parseRequest(request, 100));
+    TEST_CHECK(!audio::parseRequest(request));
     request.erase("select");
+    TEST_CHECK(!audio::parseRequest(request));
+    request = encode(audio::Select{});
     request["id"] = 4294967299ULL;
-    TEST_CHECK(!audio::parseRequest(request, 100));
+    TEST_CHECK(!audio::parseRequest(request));
 
     request = encode(audio::Balance{-100});
-    TEST_CHECK(!audio::parseRequest(request, 100));
+    TEST_CHECK(!audio::parseRequest(request));
     request["input"] = false;
     for (int value : {-100, 0, 100}) {
       request["balance"] = value;
-      const auto decoded = audio::parseRequest(request, 100);
+      const auto decoded = audio::parseRequest(request);
       TEST_CHECK(decoded && std::get<audio::Balance>(decoded->change).percent == value);
     }
     for (const auto& invalid : json::array({-101, 101, 0.5, false, "10", 18446744073709551615ULL})) {
       request["balance"] = invalid;
-      TEST_CHECK(!audio::parseRequest(request, 150));
+      TEST_CHECK(!audio::parseRequest(request));
     }
     request["balance"] = 0;
     request["volume"] = 50;
-    TEST_CHECK(!audio::parseRequest(request, 100));
+    TEST_CHECK(!audio::parseRequest(request));
+    request.erase("balance");
+    TEST_CHECK(!audio::parseRequest(request));
   }
 
 } // namespace

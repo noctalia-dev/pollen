@@ -141,9 +141,6 @@ function displays() {
     panel(104, 19, 131, 75, 8),
     line(169, 94, 169, 102, 7),
     line(148, 103, 190, 103, 4),
-    dot(169, 56, 23, 'ink', 0.15),
-    dot(169, 56, 14, 'glow'),
-    '<path class="stroke-ink" stroke-width="3" d="M169 29v6 M169 77v6 M142 56h6 M190 56h6 M150 37l4 4 M184 71l4 4 M150 75l4 -4 M184 41l4 -4"/>',
     spark(78, 70, 5),
     spark(265, 34, 6),
   ];

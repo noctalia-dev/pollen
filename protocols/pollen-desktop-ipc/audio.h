@@ -54,7 +54,6 @@ namespace pollen::desktop::ipc::audio {
     std::uint64_t serial = 0;
     Speakers speakers = Speakers::Other;
     int balance = 0;
-    int volume = 0;
     bool muted = false;
     std::vector<std::string> presets;
     std::string activePreset;
@@ -66,23 +65,16 @@ namespace pollen::desktop::ipc::audio {
   struct Status {
     Endpoint output;
     Endpoint input;
-    int maxVolume = 100;
     std::vector<Card> cards;
 
     bool operator==(const Status&) const = default;
   };
 
   struct Select {};
-  struct Volume {
-    int percent;
-  };
-  struct Mute {
-    bool muted;
-  };
   struct Balance {
     int percent;
   };
-  using Change = std::variant<Select, Volume, Mute, Balance>;
+  using Change = std::variant<Select, Balance>;
 
   struct Request {
     bool input;

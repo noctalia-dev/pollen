@@ -5,16 +5,18 @@
 #include "features/sound/audio_test.h"
 #include "pollen-desktop-ipc/audio.h"
 
+#include <memory>
 #include <optional>
 
 class Flex;
+class Node;
 class ProgressBar;
 
 namespace pollen {
   class SoundPage {
   public:
     explicit SoundPage(PageHost page);
-    void addControls(Flex& content);
+    void addControls(Flex& content, std::unique_ptr<Node> volumeLimit);
     void refresh();
     void forget();
 
@@ -23,14 +25,13 @@ namespace pollen {
     using Device = desktop::ipc::audio::Device;
     using Request = desktop::ipc::audio::Request;
 
-    Flex& addField(Flex& group, std::string_view title);
+    Flex& addField(Flex& group, std::string_view title, std::string_view hint = {});
     // Returns the selected device if it is available for testing.
     std::optional<Device> addEndpoint(Flex& group, bool input, const Endpoint& endpoint);
     void addHardwareChoice(
         Flex& group, std::string_view title, desktop::ipc::audio::Selector selector, std::uint64_t serial,
         const desktop::ipc::audio::Choices& choices
     );
-    void addVolume(Flex& group, bool input, const Endpoint& endpoint, const Device& device);
     void addPresets(Flex& group, bool input, const Endpoint& endpoint);
     void addBalance(Flex& group, const Endpoint& endpoint, const Device& device);
     void addSpeakers(Flex& group, const Endpoint& endpoint, const Device& device);

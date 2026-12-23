@@ -33,6 +33,10 @@
 namespace pollen {
   using namespace parts;
 
+  namespace {
+    bool iconOnlyReset(const Page& page) { return page.id == page.domain || page.inlineSection(); }
+  } // namespace
+
   Pages::Pages(PageHost page, PagesHost host)
       : m_page(std::move(page)), m_host(host), m_layouts(m_page, m_host.controls) {}
 
@@ -66,8 +70,7 @@ namespace pollen {
     for (const auto& [page, reset] : m_resetButtons) {
       const bool can = m_page.config.canReset(*page);
       reset->setEnabled(can);
-      // In a heading the button also tells that something in the section has changed.
-      reset->setVisible(can || !page->inlineSection());
+      reset->setVisible(can || !iconOnlyReset(*page));
     }
   }
 
@@ -151,7 +154,7 @@ namespace pollen {
   }
 
   std::unique_ptr<Button> Pages::resetButton(const Page& p) {
-    const bool section = p.inlineSection() || p.id == p.domain;
+    const bool section = iconOnlyReset(p);
     auto reset = button(
         section ? std::string{}
                 : i18n::tr(
@@ -403,14 +406,7 @@ namespace pollen {
     const bool unavailable = !m_page.config.umbriel().writable() && fields != UmbrielFields::None;
     const bool explanationOnly = unavailable && fields == UmbrielFields::All;
     if (p.id == p.domain) {
-      const bool resettable = p.extra == PageExtra::Sound
-          || (p.extra == PageExtra::DisplayMap
-              && !unavailable
-              && !m_page.model.displayPreviewing()
-              && !m_page.model.monitors().empty());
-      content.addChild(categoryBanner(
-          m_page.renderer(), domain(p.domain), m_page.layout.width - 2, resettable ? resetButton(p) : nullptr
-      ));
+      content.addChild(categoryBanner(m_page.renderer(), domain(p.domain), m_page.layout.width - 2));
     } else {
       const bool resettable = !explanationOnly && p.extra != PageExtra::DefaultApps;
       content.addChild(pageHeading(
@@ -446,7 +442,9 @@ namespace pollen {
         content.addChild(infoBox(i18n::tr("settings.displays.empty")));
         return;
       }
-      auto& rows = m_host.display.addDisplays(content, m_page.layout.width);
+      auto& rows = m_host.display.addDisplays(
+          content, m_page.layout.width, !unavailable && !m_page.model.displayPreviewing() ? resetButton(p) : nullptr
+      );
       m_host.controls.markHighlight(rows, setting("output.enabled"));
       break;
     }
@@ -457,7 +455,7 @@ namespace pollen {
       }));
       break;
     case PageExtra::Sound:
-      m_host.sound.addControls(content);
+      m_host.sound.addControls(content, m_host.controls.settingRow(setting("audio.enable_overdrive")));
       break;
     case PageExtra::SystemClock:
       m_host.time.addControls(content);
@@ -518,6 +516,6 @@ namespace pollen {
       return;
     }
     std::ranges::stable_partition(fieldsToShow, [](const Setting* field) { return !field->placeholder(); });
-    m_host.controls.addSections(content, fieldsToShow);
+    m_host.controls.addSections(content, fieldsToShow, false, p.extra == PageExtra::Sound ? resetButton(p) : nullptr);
   }
 } // namespace pollen

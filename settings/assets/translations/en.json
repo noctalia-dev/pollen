@@ -10,8 +10,6 @@
     "sound": {
       "output": "Output",
       "input": "Input",
-      "mixer": "Open application mixer",
-      "mixer-error": "Could not open the application mixer in Control Center.",
       "test-mic": "Test microphone",
       "test-mono": "Test speaker",
       "test-left": "Test left",
@@ -25,9 +23,9 @@
       "speakers": "Speakers",
       "center": "Center balance",
       "output-device": "Output device",
-      "output-volume": "Output volume",
-      "input-volume": "Input volume",
+      "output-device-hint": "Choose where apps play sound by default.",
       "input-device": "Microphone",
+      "input-device-hint": "Choose the default microphone for calls and recordings.",
       "input-port": "Input port",
       "output-port": "Output port",
       "choose-port": "Choose a port",
@@ -38,10 +36,6 @@
       "no-output": "No output devices connected.",
       "no-input": "No microphones connected.",
       "unavailable": "Audio controls are unavailable. Check that Pollen Desktop and PipeWire are running.",
-      "mute-output": "Mute output",
-      "unmute-output": "Unmute output",
-      "mute-input": "Mute microphone",
-      "unmute-input": "Unmute microphone",
       "presets": "EasyEffects presets",
       "tests": "Device tests",
       "choose-preset": "Choose a preset",
@@ -1108,7 +1102,7 @@
           "title": "Screenshots"
         },
         "sound": {
-          "summary": "Choose your output and microphone, adjust volume and manage desktop sounds.",
+          "summary": "Choose your output and microphone, test devices and manage desktop sounds.",
           "title": "Sound"
         },
         "startup": {
