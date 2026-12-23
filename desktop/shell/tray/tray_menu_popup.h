@@ -40,7 +40,7 @@ public:
   // The popup fills in its own size, constraints and grab; `placement` supplies the anchor and serial.
   bool
   openOnLayer(zwlr_layer_surface_v1* parent, PopupSurfaceConfig placement, ContextSubmenuDirection submenuDirection);
-  // Opens next to the row of `parent` centered at rowCenterY, on the side that has room.
+  // Opens next to the row of `parent` centered at rowCenterY, on the parent's submenu side if it has room.
   bool openBesideRow(const TrayMenuPopup& parent, float rowCenterY);
 
   void setEntries(std::vector<ContextMenuControlEntry> entries);

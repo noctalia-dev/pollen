@@ -64,30 +64,19 @@ bool TrayMenuPopup::openOnLayer(
 
 bool TrayMenuPopup::openBesideRow(const TrayMenuPopup& parent, float rowCenterY) {
   const auto parentWidth = static_cast<std::int32_t>(parent.m_surface->width());
-  const auto parentX = parent.m_surface->configuredX();
   const float scale = contentScale();
   const float rowHeight = ContextMenuControl::kCompactItemHeight * scale;
   const auto rowTop = static_cast<std::int32_t>(std::lround(rowCenterY - rowHeight * 0.5F));
   const auto rowH = std::max(1, static_cast<std::int32_t>(std::lround(rowHeight)));
   const auto subGap = std::max(1, static_cast<std::int32_t>(std::lround(4.0F * scale)));
-  const auto submenuWidth = static_cast<std::int32_t>(desiredWidth());
+  const bool isRight = parent.m_submenuDirection == ContextSubmenuDirection::Right;
 
-  const auto* wlOutput = m_wayland.outputs().find(m_output);
-  const std::int32_t outputWidth =
-      (wlOutput != nullptr && wlOutput->effectiveLogicalWidth() > 0) ? wlOutput->effectiveLogicalWidth() : submenuWidth;
-
-  bool isRight = parent.m_submenuDirection == ContextSubmenuDirection::Right;
-  const std::int32_t submenuExtent = submenuWidth + subGap;
-  if (isRight) {
-    if (parentX + parentWidth + submenuExtent > outputWidth) {
-      isRight = false;
-    }
-  } else {
-    if (parentX - submenuExtent < 0) {
-      isRight = true;
-    }
-  }
-  m_submenuDirection = isRight ? ContextSubmenuDirection::Right : ContextSubmenuDirection::Left;
+  // The compositor flips a submenu that does not fit. Its own submenus continue on the side it landed on;
+  // the configured position is relative to the parent popup.
+  m_surface->setConfigureCallback([this](std::uint32_t /*width*/, std::uint32_t /*height*/) {
+    m_submenuDirection = m_surface->configuredX() < 0 ? ContextSubmenuDirection::Left : ContextSubmenuDirection::Right;
+    m_surface->requestLayout();
+  });
 
   // Put the gap in the anchor rectangle so flip_x preserves it on either side.
   auto placement = PopupSurfaceConfig{
