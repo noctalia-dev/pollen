@@ -222,6 +222,7 @@ _desktop_shell_sources = files(
   'session/session_ipc.cpp',
   'session/session_panel.cpp',
   'tooltip/tooltip_manager.cpp',
+  'tray/tray_activation_token.cpp',
   'tray/tray_drawer_panel.cpp',
   'tray/tray_menu.cpp',
   'tray/tray_settings.cpp',
