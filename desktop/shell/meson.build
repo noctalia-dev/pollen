@@ -249,6 +249,7 @@ _desktop_shell_sources = files(
   'tray/tray_activation_token.cpp',
   'tray/tray_drawer_panel.cpp',
   'tray/tray_menu.cpp',
+  'tray/tray_menu_popup.cpp',
   'tray/tray_settings.cpp',
   'visuals/audio_visualizer.cpp',
   'visuals/fancy_audio_visualizer.cpp',
