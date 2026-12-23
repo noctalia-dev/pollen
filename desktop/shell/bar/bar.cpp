@@ -290,30 +290,9 @@ namespace {
     });
   }
 
-  // Walks up from the hovered area to the bar widget that owns it, if any.
-  Widget* widgetFromHoveredArea(BarInstance& instance, InputArea* hoveredArea) {
-    for (const Node* node = hoveredArea; node != nullptr; node = node->parent()) {
-      if (auto it = instance.widgetByRoot.find(node); it != instance.widgetByRoot.end()) {
-        return it->second;
-      }
-    }
-    return nullptr;
-  }
-
-  // An accordion run wants to be expanded while one of its widgets is hovered or, once it has started
-  // unfolding, while the pointer stays anywhere over its capsule (gaps and padding included).
-  bool accordionRunWantsExpansion(const BarInstance& instance, const BarCapsuleRun& run, const Widget* target) {
-    if (target != nullptr && std::ranges::contains(run.widgets, target)) {
-      return true;
-    }
-    return (run.accordionExpanded || run.accordionProgress > 0.0F)
-        && instance.pointerInside
-        && pointInsideNode(run.shell, instance.lastPointerSx, instance.lastPointerSy);
-  }
-
   // The area the tooltip manager may show a tooltip for: none when the owning widget disables tooltips.
   InputArea* tooltipAreaForHover(BarInstance& instance, InputArea* hoveredArea) {
-    const Widget* owner = widgetFromHoveredArea(instance, hoveredArea);
+    const Widget* owner = instance.hover.widgetFor(hoveredArea);
     return owner != nullptr && !owner->showsTooltip() ? nullptr : hoveredArea;
   }
 
@@ -586,7 +565,7 @@ void Bar::reevaluateSmartAutoHide() {
         needsRedraw = true;
       }
     } else if (
-        !instance->pointerInside
+        !instance->pointer.inside
         && instance->attachedPopupCount == 0
         && !suppressAutoHide
         && (instance->hideOpacity > 0.0F || pinnedChanged)
@@ -629,7 +608,7 @@ void Bar::applyPendingWorkspaceReveal() {
       }
 
       revealAutoHideBar(*instance);
-      if (instance->pointerInside) {
+      if (instance->pointer.inside) {
         continue;
       }
       const bool suppressAutoHide =
@@ -650,7 +629,7 @@ void Bar::applyPendingWorkspaceReveal() {
       const bool alive = std::ranges::any_of(m_instances, [instance](const std::unique_ptr<BarInstance>& up) {
         return up.get() == instance;
       });
-      if (!alive || !instance->barConfig.isAutoHideEnabled() || instance->pointerInside) {
+      if (!alive || !instance->barConfig.isAutoHideEnabled() || instance->pointer.inside) {
         continue;
       }
       if (instance->barConfig.smartAutoHide && instance->smartAutoHidePinnedVisible) {
@@ -700,7 +679,7 @@ void Bar::reevaluateAutoHide() {
   for (const auto& instance : m_instances) {
     if (instance == nullptr
         || !barPointerHideAllowed(*instance)
-        || instance->pointerInside
+        || instance->pointer.inside
         || instance->attachedPopupCount > 0) {
       continue;
     }
@@ -714,7 +693,7 @@ void Bar::reevaluateAutoHide() {
 }
 
 void Bar::rearmTooltipForHoveredWidget() {
-  if (m_hoveredInstance == nullptr || !m_hoveredInstance->pointerInside) {
+  if (m_hoveredInstance == nullptr || !m_hoveredInstance->pointer.inside) {
     return;
   }
   auto* hovered = m_hoveredInstance->inputDispatcher.hoveredArea();
@@ -735,17 +714,15 @@ void Bar::reevaluateAutoHideAfterPopup() {
       continue;
     }
     wl_surface* const surface = instance->surface->wlSurface();
-    instance->pointerInside = instanceAcceptsPointerInput(*instance)
+    instance->pointer.inside = instanceAcceptsPointerInput(*instance)
         && m_platform != nullptr
         && surface != nullptr
         && m_platform->hasPointerPosition()
         && m_platform->lastPointerSurface() == surface;
-    if (instance->pointerInside) {
-      instance->lastPointerSx = static_cast<float>(m_platform->lastPointerX());
-      instance->lastPointerSy = static_cast<float>(m_platform->lastPointerY());
-      instance->inputDispatcher.pointerEnter(
-          instance->lastPointerSx, instance->lastPointerSy, m_platform->lastInputSerial()
-      );
+    if (instance->pointer.inside) {
+      instance->pointer.x = static_cast<float>(m_platform->lastPointerX());
+      instance->pointer.y = static_cast<float>(m_platform->lastPointerY());
+      instance->inputDispatcher.pointerEnter(instance->pointer.x, instance->pointer.y, m_platform->lastInputSerial());
       m_hoveredInstance = instance.get();
     } else {
       instance->inputDispatcher.pointerLeave();
@@ -774,7 +751,7 @@ bool Bar::isVisible() const noexcept {
 }
 
 void Bar::clearInstancePointerState(BarInstance& instance) {
-  instance.pointerInside = false;
+  instance.pointer.inside = false;
   instance.inputDispatcher.pointerLeave();
   if (m_hoveredInstance == &instance) {
     m_hoveredInstance = nullptr;
@@ -1055,7 +1032,7 @@ void Bar::setAttachedPanelOpen(wl_output* output, std::string_view barName, bool
       const bool suppressAutoHide =
           m_autoHideSuppressionCallback != nullptr && m_autoHideSuppressionCallback(*instance);
       const bool shouldHide = barPointerHideAllowed(*instance)
-          && !instance->pointerInside
+          && !instance->pointer.inside
           && instance->attachedPopupCount == 0
           && !suppressAutoHide;
       if (shouldHide || instance->hideOpacity < 1.0F) {
@@ -1423,10 +1400,7 @@ void Bar::attachWidgetsToSections(BarInstance& instance) {
   const auto widgetSpacing = static_cast<float>(instance.barConfig.widgetSpacing);
   const bool hoverHighlight = instance.barConfig.hoverHighlight;
 
-  instance.widgetByRoot.clear();
-  instance.hoverHighlightWidget = nullptr;
-  instance.peekWidget = nullptr;
-  instance.widgetPeekDelayTimer.stop();
+  instance.hover.reset();
   if (instance.hoverUnderlay != nullptr) {
     while (!instance.hoverUnderlay->children().empty()) {
       instance.hoverUnderlay->removeChild(instance.hoverUnderlay->children().back().get());
@@ -1493,8 +1467,8 @@ void Bar::attachWidgetsToSections(BarInstance& instance) {
                                          std::optional<float> anchorSurfaceX, std::optional<float> anchorSurfaceY,
                                          Widget::PanelActivation activation
                                      ) {
-        float anchorX = inst->lastPointerSx;
-        float anchorY = inst->lastPointerSy;
+        float anchorX = inst->pointer.x;
+        float anchorY = inst->pointer.y;
         if (anchorSurfaceX.has_value()) {
           anchorX = *anchorSurfaceX;
         }
@@ -1531,9 +1505,7 @@ void Bar::attachWidgetsToSections(BarInstance& instance) {
       }
 
       widget->create();
-      if (widget->outerNode() != nullptr) {
-        instance.widgetByRoot[widget->outerNode()] = widget.get();
-      }
+      instance.hover.addWidget(*widget);
     }
 
     capsuleRuns.clear();
@@ -1761,145 +1733,6 @@ void Bar::attachWidgetsToSections(BarInstance& instance) {
   }
 }
 
-void Bar::updateWidgetHoverHighlight(BarInstance& instance, InputArea* hoveredArea) {
-  Widget* target = widgetFromHoveredArea(instance, hoveredArea);
-  if (target != nullptr && (target->barHoverBox() == nullptr || !target->wantsBarHoverTint())) {
-    target = nullptr;
-  }
-  if (target == instance.hoverHighlightWidget) {
-    return;
-  }
-  if (instance.hoverHighlightWidget != nullptr) {
-    auto* previous = instance.hoverHighlightWidget;
-    previous->animateHover(previous->barHoverBox(), false);
-  }
-  instance.hoverHighlightWidget = target;
-  if (target != nullptr) {
-    target->animateHover(target->barHoverBox(), true);
-  }
-}
-
-void Bar::beginAccordionAnimation(BarInstance& instance, BarCapsuleRun& run, bool expanded) {
-  run.accordionExpanded = expanded;
-  instance.animations.cancelForOwner(run.shell);
-  instance.animations.animate(
-      run.accordionProgress, expanded ? 1.0F : 0.0F, run.accordionDurationMs, Easing::EaseOutCubic,
-      [&run, surface = instance.surface.get()](float progress) {
-        run.accordionProgress = progress;
-        if (surface != nullptr) {
-          surface->requestLayout();
-        }
-      },
-      {}, run.shell
-  );
-}
-
-void Bar::updateAccordionExpansion(BarInstance& instance, InputArea* hoveredArea) {
-  Widget* target = widgetFromHoveredArea(instance, hoveredArea);
-
-  bool changed = false;
-  auto updateRuns = [&](std::vector<BarCapsuleRun>& runs) {
-    for (auto& run : runs) {
-      if (!run.accordion || run.shell == nullptr) {
-        run.accordionDelayTimer.stop();
-        continue;
-      }
-      const bool want = accordionRunWantsExpansion(instance, run, target);
-      if (want == run.accordionExpanded) {
-        run.accordionDelayTimer.stop();
-        continue;
-      }
-      if (!want) {
-        // Collapse stays immediate; a pending expand is void once the pointer leaves.
-        run.accordionDelayTimer.stop();
-        beginAccordionAnimation(instance, run, false);
-        changed = true;
-        continue;
-      }
-      // Expand honors accordion_delay_ms: arm a one-shot and re-verify hover when it fires, so a
-      // pointer that already moved on never unfolds the group.
-      if (run.accordionDelayMs <= 0.0F) {
-        beginAccordionAnimation(instance, run, true);
-        changed = true;
-        continue;
-      }
-      if (run.accordionDelayTimer.active()) {
-        continue;
-      }
-      run.accordionDelayTimer.start(
-          std::chrono::milliseconds(static_cast<int>(run.accordionDelayMs)), [this, &instance, &run] {
-            const Widget* nowTarget = widgetFromHoveredArea(instance, instance.inputDispatcher.hoveredArea());
-            if (run.accordionExpanded || !accordionRunWantsExpansion(instance, run, nowTarget)) {
-              return;
-            }
-            beginAccordionAnimation(instance, run, true);
-            if (instance.surface != nullptr) {
-              instance.surface->requestLayout();
-            }
-          }
-      );
-    }
-  };
-  for (auto& lane : instance.lanes) {
-    updateRuns(lane.runs);
-  }
-  // animate() only queues; the first tick needs a frame requested here.
-  if (changed && instance.surface != nullptr) {
-    instance.surface->requestLayout();
-  }
-}
-
-void Bar::beginWidgetPeekAnimation(BarInstance& instance, Widget& widget, bool expanded) {
-  widget.setPeekExpanded(expanded);
-  instance.animations.cancelForOwner(widget.peekAnimationOwner());
-  instance.animations.animate(
-      widget.peekProgress(), expanded ? 1.0F : 0.0F, static_cast<float>(kBarRevealDurationMs), Easing::EaseOutCubic,
-      [&widget, surface = instance.surface.get()](float progress) {
-        widget.setPeekProgress(progress);
-        if (surface != nullptr) {
-          surface->requestLayout();
-        }
-      },
-      {}, widget.peekAnimationOwner()
-  );
-  // animate() only queues; the first tick needs a frame requested here.
-  if (instance.surface != nullptr) {
-    instance.surface->requestLayout();
-  }
-}
-
-void Bar::updateWidgetPeek(BarInstance& instance, InputArea* hoveredArea) {
-  Widget* target = widgetFromHoveredArea(instance, hoveredArea);
-  if (target != nullptr && !target->peekEnabled()) {
-    target = nullptr;
-  }
-  if (target == instance.peekWidget) {
-    return;
-  }
-  instance.widgetPeekDelayTimer.stop();
-  // Collapse stays immediate; a pending reveal is void once the pointer moves on.
-  if (instance.peekWidget != nullptr && instance.peekWidget->peekExpanded()) {
-    beginWidgetPeekAnimation(instance, *instance.peekWidget, false);
-  }
-  instance.peekWidget = target;
-  if (target == nullptr) {
-    return;
-  }
-  if (target->peekDelayMs() <= 0.0F) {
-    beginWidgetPeekAnimation(instance, *target, true);
-    return;
-  }
-  instance.widgetPeekDelayTimer.start(
-      std::chrono::milliseconds(static_cast<int>(target->peekDelayMs())), [this, &instance] {
-        Widget* now = widgetFromHoveredArea(instance, instance.inputDispatcher.hoveredArea());
-        if (now == nullptr || now != instance.peekWidget || now->peekExpanded()) {
-          return;
-        }
-        beginWidgetPeekAnimation(instance, *now, true);
-      }
-  );
-}
-
 void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newConfig) {
 
   const bool restartHideDelay =
@@ -1964,7 +1797,7 @@ void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newCon
     }
   }
   if (restartHideDelay
-      && !instance.pointerInside
+      && !instance.pointer.inside
       && instance.attachedPopupCount == 0
       && barPointerHideAllowed(instance)) {
     startHideFadeOut(instance);
@@ -2019,7 +1852,7 @@ void Bar::revealAutoHideBar(BarInstance& instance) {
   const std::string barName = instance.barConfig.name;
   const auto notifyAttachedPanel = [this, inst = &instance, output, barName] {
     syncBarAutoHideInputRegion(*inst);
-    if (inst->pointerInside && inst->attachedPopupCount == 0) {
+    if (inst->pointer.inside && inst->attachedPopupCount == 0) {
       inst->inputDispatcher.syncPointerHover();
     }
     finishAutoLayerTransition(*inst);
@@ -2106,7 +1939,7 @@ void Bar::startHideFadeOut(BarInstance& instance, bool immediate) {
     if (!instance.autoHideDelayTimer.active()) {
       instance.autoHideDelayTimer.start(
           std::chrono::milliseconds(instance.barConfig.autoHideDelayMs), [this, inst = &instance] {
-            if (inst->pointerInside || inst->attachedPopupCount > 0 || !barPointerHideAllowed(*inst)) {
+            if (inst->pointer.inside || inst->attachedPopupCount > 0 || !barPointerHideAllowed(*inst)) {
               return;
             }
             const bool suppressed =
@@ -2220,9 +2053,7 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
       TooltipManager::instance().onBarHoverChange(
           tooltipAreaForHover(*inst, next), inst->surface->layerSurface(), inst->output
       );
-      updateWidgetHoverHighlight(*inst, next);
-      updateWidgetPeek(*inst, next);
-      updateAccordionExpansion(*inst, next);
+      inst->hover.update(next);
     });
 
     if (instance.barConfig.smartAutoHide && m_platform != nullptr) {
@@ -2290,7 +2121,7 @@ void Bar::prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout
   if (instance.body != previousBody) {
     syncBarSurfaceChrome(instance);
   }
-  if (instance.pointerInside && instance.attachedPopupCount == 0) {
+  if (instance.pointer.inside && instance.attachedPopupCount == 0) {
     instance.inputDispatcher.syncPointerHover();
   }
   syncBarAutoHideInputRegion(instance);
@@ -2336,10 +2167,10 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     switch (event.type) {
     case PointerEvent::Type::Enter:
       m_hoveredInstance = targetInstance;
-      targetInstance->pointerInside = true;
+      targetInstance->pointer.inside = true;
       break;
     case PointerEvent::Type::Leave:
-      targetInstance->pointerInside = false;
+      targetInstance->pointer.inside = false;
       if (m_hoveredInstance == targetInstance) {
         m_hoveredInstance = nullptr;
       }
@@ -2368,9 +2199,9 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     }
     m_hoveredInstance = it->second;
     BarInstance* const entered = m_hoveredInstance;
-    entered->lastPointerSx = static_cast<float>(event.sx);
-    entered->lastPointerSy = static_cast<float>(event.sy);
-    entered->pointerInside = true;
+    entered->pointer.x = static_cast<float>(event.sx);
+    entered->pointer.y = static_cast<float>(event.sy);
+    entered->pointer.inside = true;
     entered->inputDispatcher.pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
     // pointerEnter can re-enter the Wayland event loop (tooltip popup work),
     // which may clear or change m_hoveredInstance before we dereference it.
@@ -2384,11 +2215,10 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
   }
   case PointerEvent::Type::Leave: {
     if (m_hoveredInstance != nullptr) {
-      m_hoveredInstance->pointerInside = false;
+      m_hoveredInstance->pointer.inside = false;
       m_hoveredInstance->inputDispatcher.pointerLeave();
       syncBarAutoHideInputRegion(*m_hoveredInstance);
-      updateAccordionExpansion(*m_hoveredInstance, nullptr);
-      updateWidgetPeek(*m_hoveredInstance, nullptr);
+      m_hoveredInstance->hover.collapse();
       const bool suppressAutoHide =
           (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(*m_hoveredInstance) : false;
       if (barPointerHideAllowed(*m_hoveredInstance) && !suppressAutoHide) {
@@ -2403,23 +2233,23 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
       break;
     }
     BarInstance* const hovered = m_hoveredInstance;
-    hovered->lastPointerSx = static_cast<float>(event.sx);
-    hovered->lastPointerSy = static_cast<float>(event.sy);
+    hovered->pointer.x = static_cast<float>(event.sx);
+    hovered->pointer.y = static_cast<float>(event.sy);
     hovered->inputDispatcher.pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), 0);
     // pointerMotion can re-enter the Wayland event loop (tooltip popup work),
     // which may clear or change m_hoveredInstance before we dereference it.
     if (m_hoveredInstance != hovered) {
       break;
     }
-    updateAccordionExpansion(*hovered, hovered->inputDispatcher.hoveredArea());
+    hovered->hover.updateAccordions(hovered->inputDispatcher.hoveredArea());
     break;
   }
   case PointerEvent::Type::Button: {
     if (m_hoveredInstance == nullptr) {
       break;
     }
-    m_hoveredInstance->lastPointerSx = static_cast<float>(event.sx);
-    m_hoveredInstance->lastPointerSy = static_cast<float>(event.sy);
+    m_hoveredInstance->pointer.x = static_cast<float>(event.sx);
+    m_hoveredInstance->pointer.y = static_cast<float>(event.sy);
     const auto sx = static_cast<float>(event.sx);
     const auto sy = static_cast<float>(event.sy);
     bool pressed = event.pressed;
@@ -2438,8 +2268,8 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     if (m_hoveredInstance == nullptr) {
       break;
     }
-    m_hoveredInstance->lastPointerSx = static_cast<float>(event.sx);
-    m_hoveredInstance->lastPointerSy = static_cast<float>(event.sy);
+    m_hoveredInstance->pointer.x = static_cast<float>(event.sx);
+    m_hoveredInstance->pointer.y = static_cast<float>(event.sy);
     const auto sx = static_cast<float>(event.sx);
     const auto sy = static_cast<float>(event.sy);
     const bool axisConsumed = m_hoveredInstance->inputDispatcher.pointerAxis(
@@ -2624,7 +2454,7 @@ void Bar::applyTransientAutoHide(BarInstance& instance, bool enabled, bool smart
     }
     const bool suppressAutoHide =
         (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(instance) : false;
-    if (instance.pointerInside || instance.attachedPopupCount > 0 || suppressAutoHide) {
+    if (instance.pointer.inside || instance.attachedPopupCount > 0 || suppressAutoHide) {
       revealAutoHideBar(instance);
     } else {
       startHideFadeOut(instance, true);

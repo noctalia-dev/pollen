@@ -103,11 +103,6 @@ private:
   DockWidget* findDockWidget(const IpcInvocationContext& context) const;
   void populateWidgets(BarInstance& instance);
   void attachWidgetsToSections(BarInstance& instance);
-  void updateWidgetHoverHighlight(BarInstance& instance, InputArea* hoveredArea);
-  void updateAccordionExpansion(BarInstance& instance, InputArea* hoveredArea);
-  void beginAccordionAnimation(BarInstance& instance, BarCapsuleRun& run, bool expanded);
-  void updateWidgetPeek(BarInstance& instance, InputArea* hoveredArea);
-  void beginWidgetPeekAnimation(BarInstance& instance, Widget& widget, bool expanded);
   void rebuildInstanceContents(BarInstance& instance, const BarConfig& newConfig);
   void buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t height);
   void prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout);

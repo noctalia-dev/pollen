@@ -6,6 +6,7 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
+#include "shell/bar/bar_hover.h"
 #include "shell/bar/bar_lane.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
@@ -14,7 +15,6 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <unordered_map>
 #include <vector>
 
 struct BarInstance {
@@ -46,9 +46,7 @@ struct BarInstance {
   Timer autoHideDelayTimer;
   // smart_auto_hide: active workspace empty (or overview open) — keep the bar visible.
   bool smartAutoHidePinnedVisible = false;
-  bool pointerInside = false;
-  float lastPointerSx = 0.0F;
-  float lastPointerSy = 0.0F;
+  BarPointer pointer;
   std::size_t attachedPopupCount = 0;
   // An Auto-layer bar is promoted to Overlay for the lifetime of its attached panel.
   bool attachedPanelOpen = false;
@@ -69,12 +67,7 @@ struct BarInstance {
   Node* hoverUnderlay = nullptr;
   std::array<BarLane, 3> lanes; // start, center, end
 
-  // Maps each widget's root node to its Widget so hover-change events resolve to the owning widget.
-  std::unordered_map<const Node*, Widget*> widgetByRoot;
-  Widget* hoverHighlightWidget = nullptr;
-  // Peek-enabled widget that is revealed or waiting out its peek_delay_ms; null when none.
-  Widget* peekWidget = nullptr;
-  Timer widgetPeekDelayTimer;
+  BarHover hover{animations, inputDispatcher, pointer, lanes, [this] { surface->requestLayout(); }};
 
   Signal<>::ScopedConnection paletteConn;
 };

@@ -49,10 +49,8 @@ namespace {
   Widget* widgetAtPoint(const BarInstance& instance, float sceneX, float sceneY) {
     // Lifted items can sit outside their resting widget. Respect the slot and viewport clips.
     if (instance.inwardOutset > 0 && !pointInsideNode(instance.contentClip, sceneX, sceneY)) {
-      for (const Node* hit = Node::hitTest(instance.sceneRoot.get(), sceneX, sceneY); hit; hit = hit->parent()) {
-        if (const auto it = instance.widgetByRoot.find(hit); it != instance.widgetByRoot.end()) {
-          return it->second;
-        }
+      if (auto* widget = instance.hover.widgetFor(Node::hitTest(instance.sceneRoot.get(), sceneX, sceneY))) {
+        return widget;
       }
     }
     for (const auto& lane : std::views::reverse(instance.lanes)) {
@@ -107,7 +105,7 @@ void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& r
   const bool vertical = cfg.position == "left" || cfg.position == "right";
   const bool autoHide = cfg.isAutoHideEnabled();
   const bool triggerOnly = autoHide
-      && !instance.pointerInside
+      && !instance.pointer.inside
       && instance.attachedPopupCount == 0
       && instance.hideOpacity <= 0.5F
       && !instance.smartAutoHidePinnedVisible;
