@@ -1,13 +1,14 @@
 #include "app/settings_window.h"
 
-#include "backends/umbriel/store.h"
 #include "core/input/key_modifiers.h"
 #include "core/log.h"
 #include "features/pages/preview.h"
 #include "i18n/i18n.h"
 #include "platform/decoration.h"
+#include "render/animation/motion_service.h"
 #include "render/core/async_texture_cache.h"
 #include "render/render_context.h"
+#include "render/text/font_family.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
 #include "ui/controls/scroll_view.h"
@@ -54,6 +55,44 @@ namespace pollen {
       WaylandConnection& wayland, RenderContext& render, TextInputService& textInput, ThemeCallback theme
   )
       : m_wayland(wayland), m_render(render), m_textInput(textInput), m_theme(std::move(theme)),
+        m_config({
+            .model = m_model,
+            .canRefresh = [this] { return canRefreshConfig(); },
+            .showsRecordingInputs =
+                [this] {
+                  return m_location.domain == page(desktop::ipc::recording::page).domain
+                      && m_location.page.empty()
+                      && m_query.empty();
+                },
+            .refreshReady = [this] { m_surface.requestUpdateOnly(); },
+            .paletteChanged =
+                [this] {
+                  // Repaint without replacing focused controls or touching their pending edits.
+                  m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
+                  m_logoDirty = true;
+                  if (m_location.page.empty() && m_query.empty() && canRefreshConfig()) {
+                    // Category banners bake the palette into a texture when the screen is built. During an edit they
+                    // wait for the next rebuild, which would discard a drag or unsaved text.
+                    requestBody(true);
+                  } else {
+                    m_surface.requestUpdateOnly();
+                  }
+                },
+            .desktopSaved =
+                [this] {
+                  if (calendarVisible()) {
+                    m_calendar.refresh();
+                  }
+                },
+            .failed = [this] { clearFeedback(); },
+            .rebuild =
+                [this] {
+                  if (m_body) {
+                    requestBody(true);
+                  }
+                },
+            .applyEffects = [this](std::uint16_t effects) { applyEffects(effects); },
+        }),
         m_keybindCapture({
             .wayland = m_wayland,
             .surface = m_surface,
@@ -80,12 +119,12 @@ namespace pollen {
         m_rules({
             .model = m_model,
             .dialogs = m_dialogs,
-            .umbriel = m_umbriel,
+            .umbriel = m_config.umbriel(),
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
             .clearFeedback = [this] { clearFeedback(); },
             .requestBody = [this] { requestBody(true); },
-            .saveUmbriel = [this] { return syncConfig(Backend::Umbriel, Operation::Save); },
+            .saveUmbriel = [this] { return m_config.save(ConfigSync::Backend::Umbriel); },
             .listPicker = [this] -> std::string& { return m_listPicker; },
             .highlight = [this] -> std::string& { return m_highlight; },
             .addEntryActions = [this](
@@ -97,14 +136,9 @@ namespace pollen {
         m_display({
             .model = m_model,
             .dialogs = m_dialogs,
-            .umbriel = m_umbriel,
-            .canPreview = [this] { return !m_umbrielFailure && !m_dialogs.isOpen(); },
-            .invalidateRefresh =
-                [this] {
-                  if (m_refresh) {
-                    m_refresh->staleUmbriel = true;
-                  }
-                },
+            .umbriel = m_config.umbriel(),
+            .canPreview = [this] { return !m_config.umbrielFailed() && !m_dialogs.isOpen(); },
+            .invalidateRefresh = [this] { m_config.umbrielChanged(); },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
             .rebuildBody = [this] { requestBody(true); },
             .requestLayout = [this] { m_surface.requestLayout(); },
@@ -123,14 +157,14 @@ namespace pollen {
             .requestBody = [this] { requestBody(true); },
             .requestLayout = [this] { m_surface.requestLayout(); },
             .setFocus = [this](InputArea* area) { m_dispatcher.setFocus(area); },
-            .saveUmbriel = [this] { return syncConfig(Backend::Umbriel, Operation::Save); },
+            .saveUmbriel = [this] { return m_config.save(ConfigSync::Backend::Umbriel); },
         }),
         m_widgets({
             .model = m_model,
             .dialogs = m_dialogs,
             .dragController = m_widgetDrag,
-            .canEditDesktop = [this] { return canEditDesktop(); },
-            .saveDesktop = [this] { return syncConfig(Backend::Desktop, Operation::Save); },
+            .canEditDesktop = [this] { return m_config.canEditDesktop(); },
+            .saveDesktop = [this] { return m_config.save(ConfigSync::Backend::Desktop); },
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .requestBody = [this] { requestBody(true); },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
@@ -146,11 +180,11 @@ namespace pollen {
             .dialogs = m_dialogs,
             .colorDialog = m_colorDialog,
             .fileChooser = m_fileChooser,
-            .canEditDesktop = [this] { return canEditDesktop(); },
+            .canEditDesktop = [this] { return m_config.canEditDesktop(); },
             .activationToken = [this] { return m_wayland.requestActivationToken(m_surface.wlSurface()); },
             .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
             .requestBody = [this] { refreshBody(calendarVisible()); },
-            .refreshDesktop = [this] { desktopChanged(); },
+            .refreshDesktop = [this] { m_config.desktopChanged(); },
             .enableSync =
                 [this] {
                   const auto& field = setting("calendar.enabled");
@@ -190,7 +224,7 @@ namespace pollen {
                     return false;
                   }
                   change(field, file);
-                  return !m_desktopFailure && selected(m_model, field.id) == file;
+                  return !m_config.desktopFailed() && selected(m_model, field.id) == file;
                 },
             .invalidatePicture =
                 [this](const std::string& file) {
@@ -220,17 +254,13 @@ namespace pollen {
       monitors.push_back(std::move(monitor));
     }
     m_model.setMonitors(std::move(monitors));
-    syncConfig(Backend::Umbriel, Operation::Load);
-    syncConfig(Backend::Desktop, Operation::Load);
-    m_events.start(desktop::ipc::socketPath());
+    m_config.start();
     m_refreshTimer.startRepeating(std::chrono::seconds(3), [this] {
-      if (!m_events.connected()) {
-        m_events.start(desktop::ipc::socketPath());
-      }
+      m_config.reconnect();
       refreshServices();
-      refreshConfig();
+      m_config.refresh();
     });
-    m_wayland.outputs().setChangeCallback([this] { refreshConfig(); });
+    m_wayland.outputs().setChangeCallback([this] { m_config.refresh(); });
     // Match the compositor's negotiated decoration mode, not a guessed desktop
     // environment name. Umbriel only advertises the manager in prefer_no_csd mode.
     m_surface.setRoleLifecycleCallbacks(
@@ -260,7 +290,7 @@ namespace pollen {
     m_widgetDrag.setPreviewAbovePointer(true);
     m_widgetDrag.setDropCallback(
         [this](const std::string& callback, const std::string& payload, const std::string& target) {
-          if ((callback != "move-widget" && callback != "move-home-control") || !canEditDesktop()) {
+          if ((callback != "move-widget" && callback != "move-home-control") || !m_config.canEditDesktop()) {
             return;
           }
           auto position = [](std::string_view raw) -> std::pair<std::string, std::size_t> {
@@ -286,7 +316,7 @@ namespace pollen {
               commitSetting(field);
             }
           } else if (m_model.moveWidget(source, from, destination, to)) {
-            syncConfig(Backend::Desktop, Operation::Save);
+            m_config.save(ConfigSync::Backend::Desktop);
             requestBody(true);
           }
         }
@@ -324,7 +354,7 @@ namespace pollen {
         return;
       }
       if (entered) {
-        refreshConfig();
+        m_config.refresh();
         m_keybindCapture.sync();
       } else {
         if (recordingChord()) {
@@ -344,7 +374,6 @@ namespace pollen {
   }
 
   SettingsWindow::~SettingsWindow() {
-    m_refresh.reset();
     if (m_dialogs.editsDraft()) {
       m_dialogs.close();
     }
@@ -392,7 +421,7 @@ namespace pollen {
     if (!m_render.makeCurrent(m_surface.renderTarget())) {
       return;
     }
-    applyConfigRefresh();
+    m_config.applyRefresh();
     const bool resized = m_width != m_surface.width() || m_height != m_surface.height();
     if (resized || m_chromeDirty || !m_root) {
       const bool keepFocus = m_restoreFocus || resized;
@@ -453,6 +482,87 @@ namespace pollen {
     m_restoreFocus = keepScroll;
     m_bodyDirty = true;
     m_surface.requestLayout();
+  }
+
+  void SettingsWindow::refreshServices() {
+    if (m_discoverable && m_expandedSections.contains("bluetooth")) {
+      syncDiscoverability();
+    }
+    if (m_calendar.pending() || calendarVisible()) {
+      m_calendar.refresh();
+    }
+    if (isProfilePage(m_location.page) && m_query.empty() && canRefreshConfig()) {
+      m_users.refresh();
+    }
+    if (timeVisible() && canRefreshConfig()) {
+      m_time.refresh();
+    }
+    if (m_network.pending() || (networkVisible() && canRefreshConfig())) {
+      m_network.refresh();
+    }
+  }
+
+  bool SettingsWindow::networkVisible() const {
+    return m_location.page == desktop::ipc::network::page && m_query.empty() && !m_appPicker;
+  }
+
+  bool SettingsWindow::calendarVisible() const {
+    return !m_location.page.empty()
+        && page(m_location.page).extra == PageExtra::CalendarAccounts
+        && m_query.empty()
+        && !m_appPicker;
+  }
+
+  void SettingsWindow::refreshBody(bool visible) {
+    if (visible && !m_bodyDirty && canRefreshConfig()) {
+      requestBody(true);
+    }
+  }
+
+  bool SettingsWindow::canRefreshConfig() const {
+    const auto* focus = m_dispatcher.focusedArea();
+    return !m_dialogs.isOpen()
+        && !m_colorDialog.isOpen()
+        && !m_model.displayDirty()
+        && !m_dispatcher.pointerCaptured()
+        && !m_dropdown.isSelectDropdownOpen()
+        && !(focus && focus->textInputClient());
+  }
+
+  void SettingsWindow::applyEffects(std::uint16_t effects) {
+    MotionService::instance().setEnabled(enabled(m_model, "shell.animation.enabled"));
+    if (effects & Effect::Theme) {
+      Style::setCornerRadiusScale(static_cast<float>(std::get<int>(m_model.get("shell.corner_radius_scale"))) / 100.F);
+      const auto flag = [this](const char* id) { return std::get<bool>(m_model.get(id)); };
+      Style::setButtonBordersEnabled(flag("shell.button_borders"));
+      Style::setInputBordersEnabled(flag("shell.input_borders"));
+      Style::setPopupBordersEnabled(flag("shell.popup_borders"));
+      Style::setCardBordersEnabled(flag("shell.card_borders"));
+      Style::setPopupShadowsEnabled(flag("shell.popup_shadows"));
+      m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
+    }
+    if (effects & Effect::Font) {
+      m_render.setTextFontFamily(::text::resolveFontFamily(selected(m_model, "shell.font.family")));
+      m_render.setTextScale(static_cast<float>(std::get<int>(m_model.get("shell.font.size"))) / Style::fontSizeBody);
+    }
+    if (effects & Effect::Language) {
+      i18n::Service::instance().setLanguage(selected(m_model, "shell.lang"));
+      m_surface.setTitle(i18n::tr("settings.window.title"));
+    }
+    if (effects & (Effect::Theme | Effect::Font | Effect::Language | Effect::Chrome)) {
+      m_chromeDirty = true;
+    }
+    if (!m_bodyDirty && (m_chromeDirty || (effects & (Effect::Rebuild | Effect::KeybindModifier)))) {
+      requestBody(true);
+    }
+  }
+
+  void SettingsWindow::commitSetting(const Setting& field) {
+    // Undoing an earlier reset would overwrite this edit.
+    if (m_undo && !m_model.editingRule(field)) {
+      clearFeedback();
+    }
+    m_config.commit(field);
   }
 
   void SettingsWindow::clearFeedback() {
@@ -667,7 +777,7 @@ namespace pollen {
         .flexGrow = 1,
         .onSubmit =
             [this](const std::string& value) {
-              const auto hits = search(value, m_model.keybinds.items(), m_umbriel.writable());
+              const auto hits = search(value, m_model.keybinds.items(), m_config.umbriel().writable());
               if (!hits.empty()) {
                 const auto& p = page(hits.front().pageId);
                 m_keybinds.setFilter(hits.front().keybindQuery);
@@ -810,7 +920,7 @@ namespace pollen {
       place(*m_body, std::move(crumb), left, 9);
       scrollTop = 48;
     }
-    if (const float height = addProblems(left, scrollTop, problems()); height > 0) {
+    if (const float height = addProblems(left, scrollTop, m_config.problems()); height > 0) {
       scrollTop += height + 10;
     } else if (m_query.empty() && atCategory) {
       // Keep scrolling cards below the rounded outline without moving the first card.
@@ -862,7 +972,7 @@ namespace pollen {
     m_actionsDirty = true;
   }
 
-  float SettingsWindow::addProblems(float left, float top, const std::vector<Problem>& problems) {
+  float SettingsWindow::addProblems(float left, float top, const std::vector<ConfigSync::Problem>& problems) {
     if (problems.empty()) {
       return 0;
     }
@@ -913,7 +1023,7 @@ namespace pollen {
   void SettingsWindow::updateActions() {
     m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || m_appPicker);
     for (const auto& [p, reset] : m_resetButtons) {
-      const bool can = canResetPage(*p);
+      const bool can = m_config.canReset(*p);
       reset->setEnabled(can);
       // In a heading the button also tells that something in the section has changed.
       reset->setVisible(can || !p->inlineSection());

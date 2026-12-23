@@ -276,7 +276,7 @@ namespace pollen {
       auto useShared = button(
           i18n::tr("settings.controls.use-shared"), "refresh",
           [this, &s] {
-            if (!canEditDesktop()) {
+            if (!m_config.canEditDesktop()) {
               return;
             }
             m_model.resetInherited(s);
@@ -284,7 +284,7 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 24
       );
-      useShared->setEnabled(canEditDesktop() && m_model.canResetInherited(s));
+      useShared->setEnabled(m_config.canEditDesktop() && m_model.canResetInherited(s));
       status->addChild(std::move(useShared));
       copy->addChild(std::move(status));
     }
@@ -313,8 +313,8 @@ namespace pollen {
   bool SettingsWindow::controlEnabled(const Setting& s) const {
     if (s.placeholder()
         || !m_model.supported(s)
-        || (s.usesDesktop() && !canEditDesktop())
-        || (s.usesUmbriel() && !m_umbriel.writable())) {
+        || (s.usesDesktop() && !m_config.canEditDesktop())
+        || (s.usesUmbriel() && !m_config.umbriel().writable())) {
       return false;
     }
     if (m_model.editingRule(s)) {
@@ -386,7 +386,7 @@ namespace pollen {
         choices.erase(choices.begin());
       }
       if (s.source == ChoiceSource::RecordingInputs) {
-        for (const auto& name : std::views::keys(m_recordingInputs)) {
+        for (const auto& name : std::views::keys(m_config.recordingInputs())) {
           choices.push_back(name);
         }
       }
@@ -422,7 +422,7 @@ namespace pollen {
         for (const auto& name : choices) {
           if (name.empty()) {
             labels.push_back(i18n::tr("settings.options.system-default"));
-          } else if (auto it = m_recordingInputs.find(name); it != m_recordingInputs.end()) {
+          } else if (auto it = m_config.recordingInputs().find(name); it != m_config.recordingInputs().end()) {
             labels.push_back(it->second);
           } else {
             labels.push_back(i18n::tr("settings.options.recording-unavailable") + " · " + name);
@@ -703,7 +703,7 @@ namespace pollen {
         input->setSubmitOnFocusLoss(true);
         auto* box = input.get();
         input->setOnSubmit([this, &s, box](const std::string& text) {
-          if ((s.usesDesktop() && !canEditDesktop()) || text == std::get<std::string>(m_model.get(s))) {
+          if ((s.usesDesktop() && !m_config.canEditDesktop()) || text == std::get<std::string>(m_model.get(s))) {
             return;
           }
           if (s.id == "calendar.reminders.all_day_digest_time" && !text.empty() && !StringUtils::clockMinutes(text)) {
@@ -778,7 +778,7 @@ namespace pollen {
   }
 
   void SettingsWindow::change(const Setting& s, const Value& value) {
-    if ((s.usesDesktop() && !canEditDesktop()) || (s.persistent() && m_model.get(s) == value)) {
+    if ((s.usesDesktop() && !m_config.canEditDesktop()) || (s.persistent() && m_model.get(s) == value)) {
       requestBody(true);
       return;
     }
@@ -797,7 +797,7 @@ namespace pollen {
     feedback();
     if (s.effects & Effect::KeybindModifier) {
       const auto count = m_model.keybinds.overlaps(std::get<std::string>(m_model.get(s))).size();
-      if (count && !m_umbrielFailure) {
+      if (count && !m_config.umbrielFailed()) {
         feedback(i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), Notice::Warning);
       }
     }

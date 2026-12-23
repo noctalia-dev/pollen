@@ -1,5 +1,6 @@
 #include "app/settings_window.h"
 #include "features/pages/preview.h"
+#include "features/scratchpads/scratchpad_prompt.h"
 #include "i18n/i18n.h"
 #include "icons/icon_resolver.h"
 #include "pollen-desktop-ipc/calendar.h"
@@ -38,7 +39,7 @@ namespace pollen {
   std::unique_ptr<Node> SettingsWindow::wallpaperRow() {
     constexpr float kWidth = 96, kHeight = 54;
     auto thumbnail = box(ColorRole::SurfaceContainerHigh, kWidth, kHeight, Style::radiusMd);
-    const auto& path = m_desktop.wallpaper();
+    const auto& path = m_config.desktop().wallpaper();
     if (Color color; path.starts_with("color:") && tryParseHexColor(path.substr(6), color)) {
       thumbnail->setFill(color);
     } else {
@@ -69,11 +70,49 @@ namespace pollen {
       }
     });
     choose->setTabFocusKey("choose-wallpaper");
-    if (!canEditDesktop()) {
+    if (!m_config.canEditDesktop()) {
       choose->setEnabled(false);
       choose->setOpacity(Style::disabledAlpha);
     }
     return choose;
+  }
+
+  void SettingsWindow::resetPage(const Page& current, std::string_view target) {
+    SettingsState::Edits removed;
+    if (current.inlineSection()) {
+      removed = m_model.state.overrides();
+    }
+    if (!m_model.resetPage(current.id, target, m_config.umbriel().writable())) {
+      openScratchpadPrompt(
+          m_dialogs,
+          {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"),
+           m_model.scratchpadTargets(collectionKind(current.id) == CollectionKind::Scratchpads),
+           [this, &current](std::string_view name) { resetPage(current, name); }}
+      );
+      return;
+    }
+    if (current.extra == PageExtra::DisplayMap) {
+      requestBody(true);
+      return;
+    }
+    const bool ok = m_config.commitPage(current);
+    if (!ok) {
+      return;
+    }
+    if (!current.inlineSection()) {
+      feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
+      return;
+    }
+    std::erase_if(removed, [this](const auto& item) {
+      return m_model.state.find(item.first)->overrideValue == item.second;
+    });
+    feedback(
+        i18n::tr("settings.window.section-reset", "name", current.title()), Notice::Success,
+        [this, &current, removed = std::move(removed)] {
+          m_model.restoreOverrides(removed);
+          m_config.commitPage(current);
+        }
+    );
   }
 
   std::unique_ptr<Button> SettingsWindow::resetButton(const Page& p) {
@@ -107,7 +146,7 @@ namespace pollen {
     titleRow->addChild(std::move(titleLabel));
     if (!m_location.page.empty()
         && (page(m_location.page).extra != PageExtra::DisplayMap || !m_model.displayPreviewing())
-        && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
+        && (m_config.umbriel().writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
         && page(m_location.page).extra != PageExtra::DefaultApps
         && page(m_location.page).view != PageView::Network
@@ -201,9 +240,11 @@ namespace pollen {
   void SettingsWindow::domainHub(Flex& content) {
     const auto& d = domain(m_location.domain);
     content.addChild(categoryBanner(m_surface.renderTarget().renderer(), d, m_contentWidth - 2));
-    if (m_umbriel.writable() && m_umbriel.hasRuntimeOverrides() && std::ranges::any_of(pages(), [&](const Page& p) {
-          return p.domain == d.id && p.inlineSection() && p.umbrielFields() != UmbrielFields::None;
-        })) {
+    if (m_config.umbriel().writable()
+        && m_config.umbriel().hasRuntimeOverrides()
+        && std::ranges::any_of(pages(), [&](const Page& p) {
+             return p.domain == d.id && p.inlineSection() && p.umbrielFields() != UmbrielFields::None;
+           })) {
       content.addChild(infoBox(i18n::tr("settings.window.runtime-overrides")));
     }
     std::vector<const Page*> tiles;
@@ -246,7 +287,7 @@ namespace pollen {
 
   void SettingsWindow::addOptions(Flex& content, const Page& p, const std::vector<const Setting*>& fields) {
     const bool bars = p.extra == PageExtra::BarManager;
-    const bool unavailable = !m_umbriel.writable() && p.umbrielFields() == UmbrielFields::All;
+    const bool unavailable = !m_config.umbriel().writable() && p.umbrielFields() == UmbrielFields::All;
     std::vector<const Setting*> slots, essentials, rest;
     for (const auto* field : fields) {
       if (field->id != m_highlight && !m_model.isVisible(*field)) {
@@ -368,7 +409,7 @@ namespace pollen {
             [this, &collection, index, delta] {
               collection.selected = index;
               if (collection.move(delta)) {
-                syncConfig(Backend::Umbriel, Operation::Save);
+                m_config.save(ConfigSync::Backend::Umbriel);
                 requestBody(true);
               }
             },
@@ -446,7 +487,7 @@ namespace pollen {
   }
 
   void SettingsWindow::results(Flex& content) {
-    auto hits = search(m_query, m_model.keybinds.items(), m_umbriel.writable());
+    auto hits = search(m_query, m_model.keybinds.items(), m_config.umbriel().writable());
     addTitle(
         content, "", i18n::tr("settings.search.title"),
         i18n::trp("settings.search.matches", static_cast<long>(hits.size()), "query", m_query)
@@ -517,7 +558,7 @@ namespace pollen {
   void SettingsWindow::detail(Flex& content) {
     const auto& p = page(m_location.page);
     const auto fields = p.umbrielFields();
-    const bool unavailable = !m_umbriel.writable() && fields != UmbrielFields::None;
+    const bool unavailable = !m_config.umbriel().writable() && fields != UmbrielFields::None;
     const bool explanationOnly = unavailable && fields == UmbrielFields::All;
     if (p.id == p.domain) {
       content.addChild(categoryBanner(m_surface.renderTarget().renderer(), domain(p.domain), m_contentWidth - 2));
@@ -527,7 +568,7 @@ namespace pollen {
     if (explanationOnly) {
       return;
     }
-    if (fields != UmbrielFields::None && m_umbriel.hasRuntimeOverrides() && m_umbriel.writable()) {
+    if (fields != UmbrielFields::None && m_config.umbriel().hasRuntimeOverrides() && m_config.umbriel().writable()) {
       content.addChild(infoBox(i18n::tr("settings.window.runtime-overrides")));
     }
     switch (p.view) {

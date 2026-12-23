@@ -56,7 +56,7 @@ namespace pollen {
     } else {
       collection.remove();
     }
-    syncConfig(Backend::Umbriel, Operation::Save);
+    m_config.save(ConfigSync::Backend::Umbriel);
     requestBody(true);
   }
 
@@ -71,7 +71,7 @@ namespace pollen {
       return;
     }
     requestBody(true);
-    if (syncConfig(Backend::Umbriel, Operation::Save)) {
+    if (m_config.save(ConfigSync::Backend::Umbriel)) {
       feedback(i18n::tr(reset ? "settings.keybinds.restored" : "settings.keybinds.removed"), Notice::Success);
     }
   }
