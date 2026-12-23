@@ -26,37 +26,10 @@ class DockWidget;
 
 class ConfigService;
 class CompositorPlatform;
-class FileWatcher;
-class HttpClient;
 class IdleInhibitor;
 class IpcService;
 class LayerSurface;
-class LockKeysService;
-class ModemManagerService;
-class MprisService;
-class BluetoothService;
-class BrightnessService;
-class ClipboardService;
-class EasyEffectsService;
-class ExternalIpService;
-class ScreenshotService;
-class INetworkService;
-class NotificationManager;
-class PipeWireService;
-class PipeWireSpectrum;
-class PowerProfilesService;
 class RenderContext;
-class SystemMonitorService;
-class UPowerService;
-class TrayService;
-class GammaService;
-class WeatherService;
-namespace pollen::desktop::theme {
-  class ThemeService;
-}
-namespace scripting {
-  class ScriptApiContext;
-}
 struct PointerEvent;
 struct wl_surface;
 
@@ -65,15 +38,9 @@ public:
   Bar();
   ~Bar();
 
-  bool initialize(const BarServices& services);
+  void initialize(const BarServices& services);
   void reload();
   void closeAllInstances();
-  void show();
-  void hide();
-  void toggle();
-  /// Hides bars while a full-screen overlay editor (e.g. lockscreen widget layout) is active.
-  void suppressDisplay();
-  void unsuppressDisplay();
   bool isVisible() const noexcept;
   void onOutputChange();
   void onWorkspaceChanged();
@@ -101,7 +68,6 @@ public:
   bool onPointerEvent(const PointerEvent& event);
   // Runs the right-click action for empty space on the bar nearest a point on the output. False without a bar.
   bool rightClickNearest(wl_output* output, float x, float y);
-  bool isRunning() const noexcept;
   std::optional<LayerPopupParentContext> popupParentContextForSurface(wl_surface* surface) const noexcept;
   std::optional<LayerPopupParentContext> preferredPopupParentContext(wl_output* output) const noexcept;
   // Returns the bar surface rects on the given output in output-local logical
@@ -128,14 +94,9 @@ public:
   void registerIpc(IpcService& ipc);
 
 private:
-  void applyIpcVisibility(bool visible);
-  void syncIdleInhibitorAnchors();
   void setInstanceIpcVisible(BarInstance& instance, bool visible);
   bool instanceEffectivelyVisible(const BarInstance& instance) const noexcept;
-  static void tickWidgets(std::vector<std::unique_ptr<Widget>>& widgets, float deltaMs);
-  static bool widgetsNeedFrameTick(const std::vector<std::unique_ptr<Widget>>& widgets);
   static bool instanceNeedsFrameTick(const BarInstance& instance);
-  static bool widgetsWantSecondTicks(const std::vector<std::unique_ptr<Widget>>& widgets);
   static bool instanceWantsSecondTicks(const BarInstance& instance);
   void syncInstances();
   void createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig);
@@ -148,7 +109,6 @@ private:
   void updateWidgetPeek(BarInstance& instance, InputArea* hoveredArea);
   void beginWidgetPeekAnimation(BarInstance& instance, Widget& widget, bool expanded);
   void rebuildInstanceContents(BarInstance& instance, const BarConfig& newConfig);
-  BarServices services() const;
   void buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t height);
   void prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout);
   void applyBarMaterial(BarInstance& instance) const;
@@ -175,31 +135,8 @@ private:
 
   CompositorPlatform* m_platform = nullptr;
   ConfigService* m_config = nullptr;
-  NotificationManager* m_notifications = nullptr;
-  TrayService* m_tray = nullptr;
-  PipeWireService* m_audio = nullptr;
-  EasyEffectsService* m_easyEffects = nullptr;
-  UPowerService* m_upower = nullptr;
-  SystemMonitorService* m_sysmon = nullptr;
-  PowerProfilesService* m_powerProfiles = nullptr;
-  INetworkService* m_network = nullptr;
-  ModemManagerService* m_modem = nullptr;
-  ExternalIpService* m_externalIp = nullptr;
   IdleInhibitor* m_idleInhibitor = nullptr;
-  MprisService* m_mpris = nullptr;
-  PipeWireSpectrum* m_audioSpectrum = nullptr;
-  HttpClient* m_httpClient = nullptr;
-  WeatherService* m_weatherService = nullptr;
   RenderContext* m_renderContext = nullptr;
-  GammaService* m_nightLight = nullptr;
-  pollen::desktop::theme::ThemeService* m_themeService = nullptr;
-  BluetoothService* m_bluetooth = nullptr;
-  BrightnessService* m_brightness = nullptr;
-  LockKeysService* m_lockKeys = nullptr;
-  ClipboardService* m_clipboard = nullptr;
-  ScreenshotService* m_screenshots = nullptr;
-  FileWatcher* m_fileWatcher = nullptr;
-  scripting::ScriptApiContext* m_scriptApi = nullptr;
   std::unique_ptr<WidgetFactory> m_widgetFactory;
   std::vector<std::unique_ptr<BarInstance>> m_instances;
   // Wall-clock minute of the last full second-tick update, so minute-changing
@@ -227,7 +164,5 @@ private:
   Timer m_workspacePeekHideTimer;
   std::unordered_set<std::uint32_t> m_pendingWorkspaceRevealOutputs;
   std::unordered_map<std::uint32_t, std::string> m_lastActiveWorkspaceByOutput;
-  bool m_overlayDisplaySuppressed = false;
-  bool m_wasVisibleBeforeOverlaySuppress = false;
   bool m_smartAutoHideReevalQueued = false;
 };

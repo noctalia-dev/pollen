@@ -52,7 +52,6 @@ struct BarInstance {
 
   std::uint32_t outputName = 0;
   wl_output* output = nullptr;
-  std::int32_t scale = 1;
   std::int32_t outputLogicalX = 0;
   std::int32_t outputLogicalY = 0;
   std::int32_t outputLogicalWidth = 0;
@@ -74,8 +73,6 @@ struct BarInstance {
   float hideOpacity = 1.0F;
   // IPC hide also removes the edge trigger and releases the zone until shown again.
   bool ipcLayoutReleased = false;
-  // bar-auto-hide-set off keeps autoHide true until the reveal completes; block hover helpers from replacing it.
-  bool autoHideDisablePending = false;
   Timer autoHideDelayTimer;
   // smart_auto_hide: active workspace empty (or overview open) — keep the bar visible.
   bool smartAutoHidePinnedVisible = false;

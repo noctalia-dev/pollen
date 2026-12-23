@@ -10,6 +10,7 @@
 #include "ipc/ipc_service.h"
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
+#include "scripting/plugin_registry.h"
 #include "shell/bar/bar_reserved_zone.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/section_layout.h"
@@ -518,34 +519,11 @@ Bar::Bar() = default;
 // Remove surface mappings before widget destructors can dismiss their popups.
 Bar::~Bar() { closeAllInstances(); }
 
-bool Bar::initialize(const BarServices& services) {
+void Bar::initialize(const BarServices& services) {
   m_platform = &services.platform;
   m_config = &services.config;
-  m_notifications = services.notifications;
-  m_tray = services.tray;
-  m_audio = services.audio;
-  m_easyEffects = services.easyEffects;
-  m_upower = services.upower;
-  m_sysmon = services.sysmon;
-  m_powerProfiles = services.powerProfiles;
-  m_network = services.network;
-  m_modem = services.modem;
-  m_externalIp = services.externalIp;
   m_idleInhibitor = services.idleInhibitor;
-  m_mpris = services.mpris;
-  m_audioSpectrum = services.audioSpectrum;
-  m_httpClient = services.httpClient;
-  m_weatherService = services.weather;
   m_renderContext = services.renderContext;
-  m_nightLight = services.nightLight;
-  m_themeService = services.theme;
-  m_bluetooth = services.bluetooth;
-  m_brightness = services.brightness;
-  m_lockKeys = services.lockKeys;
-  m_clipboard = services.clipboard;
-  m_fileWatcher = services.fileWatcher;
-  m_screenshots = services.screenshots;
-  m_scriptApi = services.scriptApi;
 
   m_widgetFactory = std::make_unique<WidgetFactory>(services);
 
@@ -576,40 +554,6 @@ bool Bar::initialize(const BarServices& services) {
       },
       "bar"
   );
-
-  return true;
-}
-
-BarServices Bar::services() const {
-  return {
-      .platform = *m_platform,
-      .config = *m_config,
-      .notifications = m_notifications,
-      .tray = m_tray,
-      .audio = m_audio,
-      .easyEffects = m_easyEffects,
-      .upower = m_upower,
-      .sysmon = m_sysmon,
-      .powerProfiles = m_powerProfiles,
-      .network = m_network,
-      .modem = m_modem,
-      .externalIp = m_externalIp,
-      .idleInhibitor = m_idleInhibitor,
-      .mpris = m_mpris,
-      .audioSpectrum = m_audioSpectrum,
-      .httpClient = m_httpClient,
-      .weather = m_weatherService,
-      .renderContext = m_renderContext,
-      .nightLight = m_nightLight,
-      .theme = m_themeService,
-      .bluetooth = m_bluetooth,
-      .brightness = m_brightness,
-      .lockKeys = m_lockKeys,
-      .clipboard = m_clipboard,
-      .fileWatcher = m_fileWatcher,
-      .screenshots = m_screenshots,
-      .scriptApi = m_scriptApi,
-  };
 }
 
 void Bar::onSecondTick() {
@@ -640,7 +584,8 @@ void Bar::reload() {
   m_lastPlugins = m_config->config().plugins;
   m_lastOutlineWidth = m_config->config().shell.material.outlineWidth;
   m_lastScreenFrame = m_config->config().shell.screenFrame;
-  m_widgetFactory = std::make_unique<WidgetFactory>(services());
+  // Plugin sources and the enabled set may have changed since the last scan.
+  scripting::PluginRegistry::instance().ensureScanned();
 
   if (recreateForOrder) {
     kLog.info("bar order changed; recreating layer-shell surfaces");
@@ -757,7 +702,7 @@ void Bar::closeAllInstances() {
 void Bar::onOutputChange() { syncInstances(); }
 
 void Bar::onWorkspaceChanged() {
-  if (m_platform == nullptr || m_overlayDisplaySuppressed) {
+  if (m_platform == nullptr) {
     return;
   }
 
@@ -794,7 +739,7 @@ void Bar::scheduleSmartAutoHideReevaluation() {
 }
 
 void Bar::reevaluateSmartAutoHide() {
-  if (m_platform == nullptr || m_overlayDisplaySuppressed) {
+  if (m_platform == nullptr) {
     return;
   }
 
@@ -995,10 +940,6 @@ void Bar::reevaluateAutoHideAfterPopup() {
   reevaluateAutoHide();
 }
 
-bool Bar::isRunning() const noexcept {
-  return std::ranges::any_of(m_instances, [](const auto& inst) { return inst->surface && inst->surface->isRunning(); });
-}
-
 bool Bar::instanceEffectivelyVisible(const BarInstance& instance) const noexcept {
   if (barSupportsSlideBehavior(instance.barConfig)) {
     return instance.hideOpacity > 0.5F;
@@ -1068,23 +1009,6 @@ void Bar::setInstanceIpcVisible(BarInstance& instance, bool visible) {
   syncBarAutoHideInputRegion(instance);
   syncBarSurfaceChrome(instance);
   instance.surface->requestRedraw();
-}
-
-void Bar::applyIpcVisibility(bool visible) {
-  for (const auto& instance : m_instances) {
-    if (instance == nullptr) {
-      continue;
-    }
-    setInstanceIpcVisible(*instance, visible);
-    syncBarSurfaceChrome(*instance);
-  }
-  syncIdleInhibitorAnchors();
-}
-
-void Bar::syncIdleInhibitorAnchors() {
-  if (m_idleInhibitor != nullptr) {
-    m_idleInhibitor->resyncAnchorSurfaces();
-  }
 }
 
 bool Bar::barContentVisuallyShown(const BarInstance& instance) const noexcept {
@@ -1379,37 +1303,6 @@ void Bar::endAttachedPopup(wl_surface* surface) {
   }
 }
 
-void Bar::show() { applyIpcVisibility(true); }
-
-void Bar::hide() { applyIpcVisibility(false); }
-
-void Bar::suppressDisplay() {
-  if (m_overlayDisplaySuppressed) {
-    return;
-  }
-  m_overlayDisplaySuppressed = true;
-  m_wasVisibleBeforeOverlaySuppress = isVisible();
-  hide();
-}
-
-void Bar::unsuppressDisplay() {
-  if (!m_overlayDisplaySuppressed) {
-    return;
-  }
-  m_overlayDisplaySuppressed = false;
-  if (m_wasVisibleBeforeOverlaySuppress) {
-    show();
-  }
-}
-
-void Bar::toggle() {
-  const bool anyEffectivelyVisible = std::ranges::any_of(m_instances, [this](const auto& inst) {
-    return inst != nullptr && instanceEffectivelyVisible(*inst);
-  });
-
-  applyIpcVisibility(!anyEffectivelyVisible);
-}
-
 void Bar::syncInstances() {
   const auto& outputs = m_platform->outputs();
   const auto& bars = m_config->config().bars;
@@ -1484,7 +1377,9 @@ void Bar::syncInstances() {
     }
   }
 
-  syncIdleInhibitorAnchors();
+  if (m_idleInhibitor != nullptr) {
+    m_idleInhibitor->resyncAnchorSurfaces();
+  }
   reevaluateSmartAutoHide();
 }
 
@@ -1492,7 +1387,6 @@ void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, cons
   auto instance = std::make_unique<BarInstance>();
   instance->outputName = output.name;
   instance->output = output.output;
-  instance->scale = output.scale;
   instance->outputLogicalX = output.logicalX;
   instance->outputLogicalY = output.logicalY;
   instance->outputLogicalWidth = output.effectiveLogicalWidth();
@@ -2260,20 +2154,10 @@ void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newCon
   }
 }
 
-void Bar::tickWidgets(std::vector<std::unique_ptr<Widget>>& widgets, float deltaMs) { ::tickWidgets(widgets, deltaMs); }
-
-bool Bar::widgetsNeedFrameTick(const std::vector<std::unique_ptr<Widget>>& widgets) {
-  return ::widgetsNeedFrameTick(widgets);
-}
-
 bool Bar::instanceNeedsFrameTick(const BarInstance& instance) {
   return widgetsNeedFrameTick(instance.startWidgets)
       || widgetsNeedFrameTick(instance.centerWidgets)
       || widgetsNeedFrameTick(instance.endWidgets);
-}
-
-bool Bar::widgetsWantSecondTicks(const std::vector<std::unique_ptr<Widget>>& widgets) {
-  return ::widgetsWantSecondTicks(widgets);
 }
 
 bool Bar::instanceWantsSecondTicks(const BarInstance& instance) {
@@ -2307,7 +2191,7 @@ void Bar::syncBarAutoHideInputRegion(BarInstance& instance) const {
 }
 
 void Bar::revealAutoHideBar(BarInstance& instance) {
-  if (instance.autoHideDisablePending || instance.ipcLayoutReleased) {
+  if (instance.ipcLayoutReleased) {
     return;
   }
   if (!barSupportsSlideBehavior(instance.barConfig) || instance.surface == nullptr || instance.slideRoot == nullptr) {
@@ -2399,7 +2283,7 @@ void Bar::applyBarMaterial(BarInstance& instance) const {
 }
 
 void Bar::startHideFadeOut(BarInstance& instance, bool immediate) {
-  if (!instance.ipcLayoutReleased && (instance.autoHideDisablePending || instance.smartAutoHidePinnedVisible)) {
+  if (!instance.ipcLayoutReleased && instance.smartAutoHidePinnedVisible) {
     return;
   }
   if (!immediate
@@ -2913,7 +2797,6 @@ void Bar::applyTransientAutoHide(BarInstance& instance, bool enabled, bool smart
   };
 
   instance.ipcLayoutReleased = false;
-  instance.autoHideDisablePending = false;
   ++instance.autoLayerTransitionGeneration;
   instance.autoHideDelayTimer.stop();
   instance.animations.cancelForOwner(instance.slideRoot);
@@ -2936,38 +2819,6 @@ void Bar::applyTransientAutoHide(BarInstance& instance, bool enabled, bool smart
     return;
   }
 
-  if (instance.barConfig.autoHide && instance.hideOpacity < 0.999F) {
-    const float current = instance.hideOpacity;
-    instance.autoHideDisablePending = true;
-    instance.animations.animate(
-        current, 1.0F, Style::animNormal, Easing::EaseOutCubic,
-        [this, inst = &instance](float v) {
-          inst->hideOpacity = v;
-          syncBarSlideLayerTransform(*inst);
-          syncBarSurfaceChrome(*inst);
-        },
-        [this, inst = &instance, applySurfaceSpec] {
-          inst->autoHideDisablePending = false;
-          inst->barConfig.autoHide = false;
-          applySurfaceSpec(*inst);
-          syncBarSlideLayerTransform(*inst);
-          syncBarAutoHideInputRegion(*inst);
-          syncBarSurfaceChrome(*inst);
-          if (inst->surface != nullptr) {
-            inst->surface->requestRedraw();
-          }
-          finishAutoLayerTransition(*inst);
-        },
-        instance.slideRoot
-    );
-    if (instance.surface != nullptr) {
-      instance.surface->requestRedraw();
-    }
-    return;
-  }
-
-  instance.barConfig.autoHide = false;
-  instance.autoHideDisablePending = false;
   instance.hideOpacity = 1.0F;
   if (instance.slideRoot != nullptr) {
     instance.slideRoot->setOpacity(1.0F);
