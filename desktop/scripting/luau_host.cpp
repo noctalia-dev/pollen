@@ -401,6 +401,10 @@ bool LuauHost::callGlobalWithArgsAndBudget(
     lua_pop(m_context.thread, 1);
     return false;
   }
+  return callPushed(name, args, budget);
+}
+
+bool LuauHost::callPushed(const char* name, std::span<const ScriptArg> args, std::chrono::milliseconds budget) {
   for (const auto& arg : args) {
     std::visit(
         [this](const auto& value) {
@@ -417,4 +421,37 @@ bool LuauHost::callGlobalWithArgsAndBudget(
     );
   }
   return m_context.calls.call(m_context.thread, name, static_cast<int>(args.size()), budget);
+}
+
+std::optional<bool> LuauHost::callUiSession(
+    UiSession session, const std::string& name, std::span<const ScriptArg> args, std::chrono::milliseconds budget
+) {
+  const bool hover = session == UiSession::HoverOpen || session == UiSession::HoverClose;
+  auto& [handler, functionRef] = hover ? m_hoverSession : m_pointerSession;
+  const bool closes = session == UiSession::HoverClose || session == UiSession::PointerClose;
+
+  // One value is pushed either way.
+  bool found = false;
+  if (closes && functionRef != 0 && handler == name) {
+    lua_getref(m_context.thread, functionRef);
+    found = true;
+  } else {
+    found = pushCallback(name.c_str());
+  }
+
+  if (functionRef != 0) {
+    lua_unref(m_context.thread, functionRef);
+  }
+  handler.clear();
+  functionRef = 0;
+  if (!closes && found && name.starts_with(kUiHandlerPrefix)) {
+    handler = name;
+    functionRef = lua_ref(m_context.thread, -1);
+  }
+
+  if (!found || session == UiSession::PointerOpen) {
+    lua_pop(m_context.thread, 1);
+    return std::nullopt;
+  }
+  return callPushed(name.c_str(), args, budget);
 }

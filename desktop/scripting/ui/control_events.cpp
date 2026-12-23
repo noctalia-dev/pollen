@@ -12,7 +12,9 @@ namespace ui {
     m_hoveredCallback = name;
     m_hoveredKey = key;
     m_hoveredOwner = owner;
-    emit(ControlCallback{name, "true", key});
+    ControlCallback callback{name, "true", key};
+    callback.session = scripting::UiSession::HoverOpen;
+    emit(callback);
   }
 
   void ControlEvents::closeHover() {
@@ -22,7 +24,9 @@ namespace ui {
     const std::string name = std::exchange(m_hoveredCallback, std::string{});
     const std::string key = std::exchange(m_hoveredKey, std::string{});
     m_hoveredOwner = nullptr;
-    emit(ControlCallback{name, "false", key});
+    ControlCallback callback{name, "false", key};
+    callback.session = scripting::UiSession::HoverClose;
+    emit(callback);
   }
 
   void ControlEvents::releaseHover(const Node* owner) {
@@ -39,6 +43,11 @@ namespace ui {
     m_pointerLeaveCallback = std::move(leaveCallback);
     m_pointerStreamKey = std::move(streamKey);
     m_pointerOwner = owner;
+    if (m_pointerLeaveCallback.starts_with(scripting::kUiHandlerPrefix)) {
+      ControlCallback callback{m_pointerLeaveCallback};
+      callback.session = scripting::UiSession::PointerOpen;
+      emit(callback);
+    }
   }
 
   void ControlEvents::closePointer() {
@@ -49,7 +58,9 @@ namespace ui {
     const std::string key = std::exchange(m_pointerStreamKey, std::string{});
     m_pointerOwner = nullptr;
     if (!name.empty()) {
-      emit(ControlCallback{name, {}, {}, true, key});
+      ControlCallback callback{name, {}, {}, true, key};
+      callback.session = scripting::UiSession::PointerClose;
+      emit(callback);
     }
   }
 

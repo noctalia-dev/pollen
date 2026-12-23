@@ -728,7 +728,7 @@
           "title": "Look & Feel"
         },
         "security": {
-          "summary": "Idle behavior, lock screen and privacy.",
+          "summary": "Idle behavior, login screen and privacy.",
           "title": "Power & Security"
         },
         "online-accounts": {
@@ -806,7 +806,6 @@
         "layout-spacing": "Layout & Spacing",
         "scope": "Scope",
         "location": "Location",
-        "lock-screen": "Lock screen",
         "master-layout": "Master layout",
         "match-layers": "Match layers",
         "match-windows": "Match windows",
@@ -961,8 +960,8 @@
           "title": "Window layout"
         },
         "login": {
-          "summary": "Choose a background, lock screen widgets and unlock options.",
-          "title": "Lock & Login Screens"
+          "summary": "Choose how the login screen looks.",
+          "title": "Login Screen"
         },
         "nightlight": {
           "summary": "Warm the display in the evening and manage brightness.",
@@ -1401,6 +1400,56 @@
       "browse": "Browse…",
       "file-path": "File path",
       "folder-path": "Folder path",
+      "glyph": {
+        "all-categories": "All",
+        "browse": "Choose an icon",
+        "categories": {
+          "animals": "Animals",
+          "arrows": "Arrows",
+          "badges": "Badges",
+          "brand": "Brand",
+          "buildings": "Buildings",
+          "charts": "Charts",
+          "communication": "Communication",
+          "computers": "Computers",
+          "currencies": "Currencies",
+          "database": "Database",
+          "design": "Design",
+          "development": "Development",
+          "devices": "Devices",
+          "document": "Document",
+          "e-commerce": "E-commerce",
+          "electrical": "Electrical",
+          "extensions": "Extensions",
+          "food": "Food",
+          "games": "Games",
+          "gender": "Gender",
+          "gestures": "Gestures",
+          "health": "Health",
+          "laundry": "Laundry",
+          "letters": "Letters",
+          "logic": "Logic",
+          "map": "Map",
+          "math": "Math",
+          "media": "Media",
+          "mood": "Mood",
+          "nature": "Nature",
+          "numbers": "Numbers",
+          "photography": "Photography",
+          "shapes": "Shapes",
+          "sport": "Sport",
+          "symbols": "Symbols",
+          "system": "System",
+          "text": "Text",
+          "uncategorized": "Uncategorized",
+          "vehicles": "Vehicles",
+          "version-control": "Version control",
+          "weather": "Weather",
+          "zodiac": "Zodiac"
+        },
+        "name": "Icon name",
+        "search": "Search icons…"
+      },
       "open-error": "Couldn’t open the selection. Check the file chooser or enter the path manually.",
       "wallpaper": "Choose wallpaper"
     },
@@ -2748,43 +2797,9 @@
         }
       },
       "lockscreen": {
-        "blur-intensity": {
-          "description": "How much the lock screen background is blurred.",
-          "label": "Blur intensity"
-        },
-        "dnd": {
-          "description": "Enable Do Not Disturb while the session is locked; the previous state is restored on unlock.",
-          "label": "Do not disturb"
-        },
-        "enabled": {
-          "description": "Enable session lock, logind integration, and lock actions.",
-          "label": "Lock screen"
-        },
-        "grace-period-seconds": {
-          "description": "Allow passwordless unlock for this many seconds after locking; any keypress or mouse movement unlocks. Set to 0 to always require the password.",
-          "label": "Grace period"
-        },
         "lock-before-suspend": {
           "description": "Protect the session on sleep.",
           "label": "Lock before suspend"
-        },
-        "tint-intensity": {
-          "description": "Strength of the tint over the lock screen background.",
-          "label": "Tint intensity"
-        },
-        "transition": {
-          "description": "Choose the effects to cycle through.",
-          "label": "Transition effects"
-        },
-        "wallpaper": {
-          "description": "Custom image for the lock screen background; leave empty to use the desktop wallpaper.",
-          "label": "Wallpaper"
-        }
-      },
-      "lockscreen-widgets": {
-        "enabled": {
-          "description": "Display clocks and other widgets on the lock screen.",
-          "label": "Show lock screen widgets"
         }
       },
       "nightlight": {
@@ -4269,6 +4284,10 @@
           }
         },
         "custom-button": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          },
           "label": {
             "description": "Optional static text shown on this button.",
             "label": "Label"
@@ -4370,6 +4389,10 @@
           "rotate-album-art": {
             "description": "Rotate the album artwork while media is playing.",
             "label": "Rotate album art"
+          },
+          "show-glyph": {
+            "description": "Show an icon when there is no album art.",
+            "label": "Show placeholder icon"
           },
           "show-progress": {
             "description": "Fill the widget background to show playback progress.",
@@ -4748,6 +4771,54 @@
           "urgent-color": {
             "description": "Color role used for urgent workspaces; fixed hex colors are also supported.",
             "label": "Urgent color"
+          }
+        },
+        "clipboard": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "color-picker": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "control-center": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "launcher": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "screenshot": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "session": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "settings": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
+          }
+        },
+        "wallpaper": {
+          "glyph": {
+            "description": "Icon shown on this button.",
+            "label": "Glyph"
           }
         }
       },

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "scripting/ui_handler_table.h"
+
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -42,6 +44,7 @@ namespace ui {
     bool coalesce = false;
     std::string coalesceKey;
     std::optional<PointerContext> pointerContext;
+    scripting::UiSession session = scripting::UiSession::None;
   };
 
   // Delivers control callbacks to the plugin and tracks the open hover and pointer sessions.

@@ -20,8 +20,6 @@ namespace pollen::apps {
   };
 
   struct TypePicker {
-    static constexpr std::size_t batchSize = 32;
-    std::size_t limit = batchSize;
     std::vector<Type> types;
     TypePicker();
     std::vector<const Type*> matches(std::string_view query) const;

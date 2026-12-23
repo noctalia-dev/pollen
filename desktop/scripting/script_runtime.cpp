@@ -81,7 +81,7 @@ namespace scripting {
           if (lastSource.empty()) {
             return;
           }
-          event = ReloadEvent{.chunkName = lastChunkName, .source = lastSource, .snapshot = {}};
+          event = ReloadEvent{.chunkName = lastChunkName, .source = lastSource, .snapshot = std::nullopt};
         }
       }
       kLog.info(
@@ -215,6 +215,10 @@ namespace scripting {
       std::optional<ScriptHealth::Failure> failure;
       {
         std::scoped_lock lock(mutex);
+        if (result.generation != mailbox.generation()) {
+          // A reload was queued while this call ran. The new load starts with a clean record.
+          return;
+        }
         if (result.patch.updateIntervalMs.has_value()) {
           mailbox.setUpdateInterval(std::chrono::milliseconds(*result.patch.updateIntervalMs));
         }
@@ -352,6 +356,7 @@ namespace scripting {
             .snapshot = std::move(snapshot),
             .coalesceKey = std::move(coalesceKey),
             .droppable = options.droppable,
+            .session = options.session,
         }
     );
   }
@@ -364,18 +369,16 @@ namespace scripting {
 
   bool ScriptRuntime::enqueueCallStrings(
       std::string functionName, std::string first, std::string second, ScriptSnapshot snapshot, bool coalesce,
-      std::string coalesceKey
+      std::string coalesceKey, UiSession session
   ) {
     return enqueueCallArgs(
         std::move(functionName), {std::move(first), std::move(second)}, std::move(snapshot),
-        {.coalesce = coalesce, .coalesceKey = std::move(coalesceKey)}
+        {.coalesce = coalesce, .coalesceKey = std::move(coalesceKey), .session = session}
     );
   }
 
-  bool ScriptRuntime::enqueueSettingsChanged(ScriptSettings newSettings, ScriptSnapshot snapshot) {
-    return m_state->enqueue(
-        SettingsChangedEvent{.newSettings = std::move(newSettings), .snapshot = std::move(snapshot)}
-    );
+  bool ScriptRuntime::enqueueSettingsChanged(ScriptSettings newSettings) {
+    return m_state->enqueue(SettingsChangedEvent{.newSettings = std::move(newSettings)});
   }
 
   bool ScriptRuntime::hasOnActivate() const {

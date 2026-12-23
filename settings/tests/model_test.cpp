@@ -268,6 +268,11 @@ namespace {
           TEST_CHECK(ref->empty() || exists(*ref));
         }
         TEST_CHECK(s.path == PathKind::None || s.control == Control::Text);
+        if (s.glyph) {
+          const auto& glyph = std::get<std::string>(s.initial);
+          TEST_CHECK(s.control == Control::Text && (glyph.empty() || GlyphRegistry::contains(glyph)));
+          TEST_CHECK(!s.title().starts_with("!!"));
+        }
         TEST_CHECK((s.storage == Storage::Widget) == !s.widgetType.empty());
       }
     }
@@ -298,6 +303,11 @@ namespace {
     TEST_CHECK(m.set(setting("theme.source"), std::string("Custom")));
     TEST_CHECK(!m.isVisible(setting("theme.builtin")) && m.isVisible(setting("theme.custom_palette")));
     TEST_CHECK(m.hasDependents("theme.source"));
+
+    m.selectWidget("media");
+    const auto& placeholder = setting("widget.media.show_glyph");
+    TEST_CHECK(m.isVisible(placeholder) && m.set(setting("widget.media.hide_album_art"), true));
+    TEST_CHECK(!m.isVisible(placeholder));
 
     m.selectWidget("dock");
     const auto& combine = setting("widget.dock.combine_by_app");
@@ -698,7 +708,6 @@ int main() {
   TEST_CHECK(setting("bar.position").control == Control::Segmented);
   TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
   TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);
-  TEST_CHECK(setting("lockscreen.transition").control == Control::MultiSelect);
   const auto homeHits = search("Home layout");
   TEST_CHECK(std::ranges::contains(homeHits, "control_center.home_left", &SearchHit::settingId));
   TEST_CHECK(!std::ranges::contains(homeHits, "control_center.home_right", &SearchHit::settingId));
@@ -721,7 +730,13 @@ int main() {
     Model plugins;
     const auto widget = plugins.addWidget("a.b/recorder:tile");
     TEST_CHECK(!widget.contains('.') && plugins.widgetType(widget) == "a.b/recorder:tile");
-    TEST_CHECK(plugins.addWidget("a.b/recorder:tile") != widget);
+    TEST_CHECK(widget == "a_b/recorder:tile");
+    TEST_CHECK(plugins.addWidget("a.b/recorder:tile") == widget + "_2");
+    TEST_CHECK(barWidgetSuffix(widget, "a.b/recorder:tile") == "");
+    TEST_CHECK(barWidgetSuffix("a_b/recorder:tile_10", "a.b/recorder:tile") == "10");
+    for (auto name : {"clock_1", "clock_02", "clock_2extra", "local_2"}) {
+      TEST_CHECK(!barWidgetSuffix(name, "clock"));
+    }
   }
   TEST_CHECK(m.addBar("secondary"));
   m.selectMonitorScope("DP-1");
@@ -812,8 +827,6 @@ int main() {
   TEST_CHECK(!search("hover delay").empty());
   for (const auto* query : {"edit widgets", "widget editor"}) {
     const auto hits = search(query);
-    for (const auto* id : {"desktop_widgets.enabled", "lockscreen_widgets.enabled"}) {
-      TEST_CHECK(std::ranges::find(hits, id, &SearchHit::settingId) != hits.end());
-    }
+    TEST_CHECK(std::ranges::contains(hits, "desktop_widgets.enabled", &SearchHit::settingId));
   }
 }

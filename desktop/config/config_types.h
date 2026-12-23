@@ -351,36 +351,14 @@ struct BackdropConfig {
   bool operator==(const BackdropConfig&) const = default;
 };
 
+// How the lock screen looks belongs to pollen-greeter. The desktop only decides when to request a lock.
 struct LockscreenConfig {
-  // TODO: decide final ownership (pollen-desktop [session] vs pollen-greeter) once pollen-greeter lands;
-  // visual fields below (transitionDurationMs..monitors) are deferred with it.
-  bool enabled = true;
   // Lock on PrepareForSleep (lid close / systemctl suspend) via logind sleep-delay inhibit.
   // Distinct from idle/session lock_and_suspend actions.
   bool lockBeforeSuspend = true;
-  bool dnd = false;
-  // Opt-in convenience window: allow passwordless unlock for this many seconds
-  // after locking on any keypress or mouse movement beyond 5px. Defaults to 0
-  // (disabled) so existing configurations keep requiring authentication; grace is
-  // additionally revoked on sleep transitions (PrepareForSleep, Lock & Suspend)
-  // and on logind resume as a defense in depth.
-  int gracePeriodSeconds = 0;
-  float transitionDurationMs = 1500.0F;
-  float edgeSmoothness = 0.3F;
-  float blurIntensity = 0.5F;
-  float tintIntensity = 0.3F;
-  ColorSpec tintColor = colorSpecFromRole(ColorRole::Surface);
-  std::string wallpaper;
-  std::vector<std::string> monitors;
 
   bool operator==(const LockscreenConfig&) const = default;
 };
-
-inline bool isLockScreenEnabled(const LockscreenConfig& lockscreen) noexcept { return lockscreen.enabled; }
-
-inline bool shouldLockBeforeSuspend(const LockscreenConfig& lockscreen) noexcept {
-  return lockscreen.enabled && lockscreen.lockBeforeSuspend;
-}
 
 struct DesktopWidgetsGridState {
   bool visible = true;
@@ -419,14 +397,6 @@ struct DesktopWidgetsConfig {
   std::vector<DesktopWidgetState> widgets;
 
   bool operator==(const DesktopWidgetsConfig&) const = default;
-};
-
-struct LockscreenWidgetsConfig {
-  bool enabled = false;
-  DesktopWidgetsGridState grid;
-  std::vector<DesktopWidgetState> widgets;
-
-  bool operator==(const LockscreenWidgetsConfig&) const = default;
 };
 
 struct OsdKindsConfig {
@@ -631,7 +601,6 @@ struct Config {
   WallpaperConfig wallpaper;
   BackdropConfig backdrop;
   LockscreenConfig lockscreen;
-  LockscreenWidgetsConfig lockscreenWidgets;
   DesktopWidgetsConfig desktopWidgets;
   HotCornersConfig hotCorners;
   StorageConfig storage;
@@ -662,7 +631,6 @@ struct ConfigChangeSet {
   bool bars = true;
   bool widgets = true;
   bool desktopWidgets = true;
-  bool lockscreenWidgets = true;
   bool wallpaper = true;
   bool backdrop = true;
   bool lockscreen = true;
@@ -692,7 +660,6 @@ struct ConfigChangeSet {
     return bars
         || widgets
         || desktopWidgets
-        || lockscreenWidgets
         || wallpaper
         || backdrop
         || lockscreen

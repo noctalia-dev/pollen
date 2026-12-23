@@ -1,7 +1,9 @@
 #pragma once
 
+#include "app/navigation.h"
 #include "app/notice.h"
 #include "backends/umbriel/store.h"
+#include "dialogs/dialogs.h"
 #include "model/model.h"
 
 #include <functional>
@@ -22,24 +24,15 @@ namespace pollen {
 
   struct RulesHost {
     Model& model;
+    Navigation& navigation;
+    Dialogs& dialogs;
     umbriel::Store& umbriel;
-    std::function<void()> stashTabFocus;
     std::function<void()> clearFocus;
     std::function<void(const std::string&, Notice)> feedback;
     std::function<void()> clearFeedback;
-    std::function<void()> closePicker;
     std::function<void()> requestBody;
-    std::function<void()> requestLayout;
     std::function<bool()> saveUmbriel;
-    std::function<bool()> pickerOpen;
-    std::function<bool()> hasRulePicker;
-    std::function<void()> openRuleModal;
-    std::function<void(RuleSection)> openRulePickerModal;
-    std::function<std::string&()> pickerFocus;
-    std::function<std::string&()> pickerQuery;
-    std::function<void()> rebuildPicker;
-    std::function<std::string&()> listPicker;
-    std::function<std::string&()> highlight;
+    std::function<void(std::string_view field)> closeListPicker;
     std::function<void(Flex&, Collection&, std::size_t)> addEntryActions;
     std::function<std::unique_ptr<Node>(const Setting&)> makeControl;
     std::function<void(Flex&, const Setting&)> addListEditor;
@@ -51,23 +44,18 @@ namespace pollen {
 
     void addList(Flex& content, const std::string& page);
     void edit(const std::string& page, std::optional<std::size_t> index, const Setting* field = nullptr);
+
+  private:
+    Dialog dialog();
+    Dialog fieldDialog(RuleSection section);
     void save();
+    void discard();
+    void addCategoryFilter(Flex& line);
     void addSection(ScrollView& body, RuleSection kind);
     void openPicker(RuleSection section, const Setting* replace = nullptr);
     void returnFromPicker(const Setting* field = nullptr);
-    void refresh(std::string focus = {});
     std::vector<const Setting*>
     options(RuleSection section, std::string_view query = {}, std::string_view category = {}) const;
-
-    void clear();
-
-    bool hasFields() const { return !m_fields.empty(); }
-    float scroll() const { return m_scroll; }
-    void setScroll(float offset) { m_scroll = offset; }
-    const std::string& category() const { return m_category; }
-    void setCategory(std::string category) { m_category = std::move(category); }
-
-  private:
     void removeField(const Setting& field);
     void addPatternRows(Flex& rows, const Setting& field);
     std::unique_ptr<Select> targetSelect(const Setting& field, bool onlyCondition);
@@ -80,6 +68,6 @@ namespace pollen {
     StringList m_targets;
     bool m_manualTarget = false;
     std::string m_category;
-    float m_scroll = 0;
+    std::optional<RuleSection> m_picker; // The kind of field being chosen.
   };
 } // namespace pollen

@@ -174,14 +174,14 @@ namespace {
           return {{"err", "read only"}};
         }
         ++writes;
-        if (req.contains("set") && req["set"].is_object()) {
-          for (const auto& [k, v] : req["set"].items()) {
-            setDotted(overrides, k, v);
-          }
-        }
         if (req.contains("unset") && req["unset"].is_array()) {
           for (const auto& entry : req["unset"]) {
             eraseDotted(overrides, entry.get<std::string>());
+          }
+        }
+        if (req.contains("set") && req["set"].is_object()) {
+          for (const auto& [k, v] : req["set"].items()) {
+            setDotted(overrides, k, v);
           }
         }
         return {{"ok", {{"overrides", overrides}, {"effective", effective()}}}};
@@ -531,6 +531,48 @@ int main() {
   TEST_CHECK(reopenedStore.load(reopened));
   TEST_CHECK(reopened.get("plugins.source") == pollen::Value{pollen::StringList{"local"}});
   TEST_CHECK(reopened.get("shell.session.actions") == model.get("shell.session.actions"));
+
+  {
+    using pollen::StringList;
+    server.base["bar"] = json::parse(R"({
+      "order":["top","work"],"top":{"center":["screen_recorder","group:g"],"capsule_group":[{"id":"g","members":["screen_recorder_5"]}]},
+      "work":{}
+    })");
+    server.base["widget"]["screen_recorder_4"] = {{"type", "screen_recorder"}};
+    server.overrides =
+        json::parse(R"({"bar":{"work":{"monitor":{"desk":{"match":"DP-1","start":["screen_recorder_6"]}}}}})");
+    auto& widgets = server.overrides["widget"];
+    for (auto name :
+         {"screen_recorder_2", "screen_recorder_3", "screen_recorder_4", "screen_recorder_5", "screen_recorder_6",
+          "custom"}) {
+      widgets[name] = {{"type", "screen_recorder"}, {"show_tooltip", false}};
+    }
+    TEST_CHECK(store.load(model));
+    model.selectBar(0);
+    model.selectWidget("screen_recorder");
+    TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false) && store.save(model));
+    TEST_CHECK(widgets.contains("screen_recorder_2") && widgets.contains("screen_recorder_3"));
+    const auto reused = model.addWidget("screen_recorder");
+    TEST_CHECK(reused == "screen_recorder_2");
+    TEST_CHECK(model.set(setting("bar.end"), StringList{reused}) && store.save(model));
+    TEST_CHECK(widgets.at(reused) == json::parse(R"({"type":"screen_recorder"})"));
+    TEST_CHECK(!widgets.contains("screen_recorder_3"));
+    for (auto name : {"screen_recorder_4", "screen_recorder_5", "screen_recorder_6", "custom"}) {
+      TEST_CHECK(widgets.at(name).at("show_tooltip") == false);
+    }
+    model.selectWidget(reused);
+    TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false));
+    TEST_CHECK(model.moveWidget("bar.end", 0, "bar.start", 0) && store.save(model));
+    TEST_CHECK(widgets.at(reused).at("show_tooltip") == false);
+    TEST_CHECK(model.addBar("private"));
+    const auto extra = model.addWidget("screen_recorder");
+    TEST_CHECK(model.set(setting("bar.center"), StringList{extra}) && store.save(model));
+    TEST_CHECK(model.deleteBar() && store.save(model) && !widgets.contains(extra));
+    model.selectBar(0);
+    TEST_CHECK(model.set(setting("bar.start"), StringList{}));
+    server.overrides["bar"]["work"]["end"] = StringList{reused};
+    TEST_CHECK(!store.save(model) && widgets.contains(reused));
+  }
 
   // Every desktop token table is a bijection with its choices.
   for (const pollen::Setting& field : pollen::settings()) {

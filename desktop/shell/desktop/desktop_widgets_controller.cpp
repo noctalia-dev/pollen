@@ -89,13 +89,12 @@ DesktopWidgetsController::DesktopWidgetsController() = default;
 
 DesktopWidgetsController::~DesktopWidgetsController() = default;
 
-void DesktopWidgetsController::initialize(const DesktopWidgetsControllerServices& services) {
-  m_wayland = &services.widgets.wayland;
-  m_config = services.widgets.config;
-  m_lockscreenWidgets = services.lockscreenWidgets;
-  m_renderContext = services.widgets.renderContext;
+void DesktopWidgetsController::initialize(const DesktopWidgetServices& services) {
+  m_wayland = &services.wayland;
+  m_config = services.config;
+  m_renderContext = services.renderContext;
   m_host = std::make_unique<DesktopWidgetsHost>();
-  m_host->initialize(services.widgets);
+  m_host->initialize(services);
   loadSnapshotFromConfig();
   const bool placementChanged = m_placementMapper.remapForOutputChange(m_wayland->outputs(), m_snapshot.widgets);
   m_initialized = true;
@@ -178,7 +177,7 @@ bool DesktopWidgetsController::isEffectivelyVisible() const noexcept {
   if (!m_initialized) {
     return false;
   }
-  return runtimeWantsVisible() && !m_displaySuppressed && !isEditing();
+  return runtimeWantsVisible() && !isEditing();
 }
 
 void DesktopWidgetsController::setWallpaperMask(
@@ -363,20 +362,6 @@ void DesktopWidgetsController::setOnExitEditCallback(std::function<void()> callb
   m_onExitEdit = std::move(callback);
 }
 
-void DesktopWidgetsController::suppressDisplay() {
-  m_displaySuppressed = true;
-  if (isEditing()) {
-    exitEdit();
-  } else if (m_host != nullptr) {
-    m_host->hide();
-  }
-}
-
-void DesktopWidgetsController::unsuppressDisplay() {
-  m_displaySuppressed = false;
-  applyVisibility();
-}
-
 bool DesktopWidgetsController::isEditing() const noexcept { return false; }
 
 std::optional<LayerPopupParentContext>
@@ -432,7 +417,7 @@ void DesktopWidgetsController::applyVisibility() {
     return;
   }
 
-  if (m_displaySuppressed || isEditing()) {
+  if (isEditing()) {
     m_host->hide();
     return;
   }

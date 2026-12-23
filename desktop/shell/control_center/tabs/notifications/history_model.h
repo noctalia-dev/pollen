@@ -2,6 +2,7 @@
 
 #include "notification/notification.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -50,6 +51,7 @@ public:
   // frame.
   std::int64_t relativeTimeSlot() const noexcept { return m_relativeTimeSlot; }
 
+  const auto& counts() const noexcept { return m_counts; }
   NotificationHistoryFilter filter() const noexcept { return m_filter; }
   void setFilter(NotificationHistoryFilter filter);
 
@@ -68,6 +70,7 @@ private:
   std::unordered_set<uint32_t> m_expandedIds;
   std::unordered_set<std::string> m_expandedGroupKeys;
   NotificationHistoryFilter m_filter = NotificationHistoryFilter::All;
+  std::array<std::size_t, 4> m_counts{};
 
   bool m_stale = true;
   bool m_groupByApp = true;

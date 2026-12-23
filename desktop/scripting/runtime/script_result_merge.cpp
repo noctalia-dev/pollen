@@ -33,6 +33,9 @@ namespace scripting {
 
   void mergeResult(ScriptResult& dest, const ScriptResult& src) {
     mergePatch(dest.patch, src.patch);
+    if (src.patch.requestClose.has_value()) {
+      dest.patch.requestClose = src.patch.requestClose;
+    }
     dest.sideEffects.insert(dest.sideEffects.end(), src.sideEffects.begin(), src.sideEffects.end());
     dest.ok = dest.ok && src.ok;
     dest.timedOut = dest.timedOut || src.timedOut;

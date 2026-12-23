@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/notice.h"
+#include "dialogs/dialogs.h"
 #include "features/users/accounts.h"
 #include "platform/service_job.h"
 
@@ -12,6 +13,10 @@ class Flex;
 class Input;
 class Node;
 class Renderer;
+
+namespace ui {
+  class ActionItem;
+}
 
 namespace pollen {
   class Model;
@@ -29,10 +34,9 @@ namespace pollen {
 
   struct UsersHost {
     Model& model;
+    Dialogs& dialogs;
     std::function<void(const std::string&, Notice)> feedback;
     std::function<void(bool)> refresh;
-    std::function<void(UserEditor, std::string)> open;
-    std::function<void()> close;
     std::function<void(std::function<void(const std::string&)>)> choosePicture;
     std::function<bool(const std::string&)> setOverride;
     std::function<void(const std::string&)> invalidatePicture;
@@ -45,14 +49,16 @@ namespace pollen {
     void refresh();
     users::Profile profile() const;
     std::unique_ptr<Box> avatar(Renderer& renderer, const users::Profile& person, float size);
+    // Shows who is signed in, for the sidebar.
+    std::unique_ptr<ui::ActionItem> accountTile(Renderer& renderer, bool chosen, std::function<void()> open);
     Flex& addList(Flex& content, Renderer& renderer);
-    static std::string title(const UserEditor& editor);
+
+  private:
+    void open(UserEditor editor, std::string focus = {});
     void buildEditor(Flex& content, UserEditor& editor);
     void buildFooter(Flex& footer, const UserEditor& editor);
     void preservePasswords();
     void discard();
-
-  private:
     void start(std::optional<users::Request> request);
     void submit(const UserEditor& editor);
     void account(Flex& group, Renderer& renderer, const users::User& user);

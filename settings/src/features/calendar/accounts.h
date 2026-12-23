@@ -1,7 +1,8 @@
 #pragma once
 
 #include "app/notice.h"
-#include "render/core/color.h"
+#include "dialogs/dialogs.h"
+#include "dialogs/picker_dialog.h"
 #include "render/scene/node.h"
 
 #include <functional>
@@ -19,13 +20,12 @@ class Label;
 
 namespace pollen {
   struct CalendarHost {
+    Dialogs& dialogs;
+    PickerDialog& pickerDialog;
     FileChooser& fileChooser;
     std::function<bool()> canEditDesktop;
     std::function<std::string()> activationToken;
     std::function<void(const std::string&, Notice)> feedback;
-    std::function<void(std::string)> showEditor;
-    std::function<void()> closeEditor;
-    std::function<void(Color)> pickColor;
     std::function<void()> requestBody;
     std::function<void()> refreshDesktop;
     std::function<void()> enableSync;
@@ -37,12 +37,6 @@ namespace pollen {
     void refresh();
     void addList(Flex& content);
     bool pending() const { return m_pending.has_value(); }
-    std::string editorTitle() const;
-    void preservePasswordField();
-    void buildEditor(Flex& content);
-    void buildFooter(Flex& footer);
-    void setColor(const std::string& value);
-    void discard();
 
   private:
     using Json = nlohmann::json;
@@ -63,6 +57,12 @@ namespace pollen {
     struct Pending {
       std::string token, id;
     };
+    void showEditor(std::string focus);
+    void preservePasswordField();
+    void buildEditor(Flex& content);
+    void buildFooter(Flex& footer);
+    void setColor(const std::string& value);
+    void discard();
     bool canWrite() const;
     bool connecting() const;
     void updateActions();

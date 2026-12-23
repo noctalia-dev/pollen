@@ -608,16 +608,29 @@ namespace pollen {
       forWidget(
           result, "custom_button",
           {
+              glyphEntry("widget.custom_button.glyph", "widget", "content", O::Shell, "heart"),
               entry("widget.custom_button.label", "widget", "content", O::Shell, ""),
               entry("widget.custom_button.tooltip", "widget", "content", O::Shell, ""),
           }
       );
+      for (const auto& [type, glyph] : std::initializer_list<std::pair<std::string, std::string>>{
+               {"clipboard", "clipboard"},
+               {"color_picker", "color-picker"},
+               {"control_center", "adjustments-horizontal"},
+               {"launcher", "search"},
+               {"screenshot", "screenshot"},
+               {"session", "shutdown"},
+               {"settings", "settings"},
+               {"wallpaper", "wallpaper-selector"},
+           }) {
+        forWidget(result, type, {glyphEntry("widget." + type + ".glyph", "widget", "content", O::Shell, glyph)});
+      }
       forWidget(
           result, "keyboard_layout",
           {
               toggle("widget.keyboard_layout.hide_when_single_layout", "widget", "behavior", O::Shell, false),
               toggle("widget.keyboard_layout.show_glyph", "widget", "behavior", O::Shell, true),
-              entry("widget.keyboard_layout.glyph", "widget", "content", O::Shell, "keyboard"),
+              glyphEntry("widget.keyboard_layout.glyph", "widget", "content", O::Shell, "keyboard"),
               entry("widget.keyboard_layout.custom_image", "widget", "content", O::Shell, "").withPath(PathKind::Image),
               toggle("widget.keyboard_layout.custom_image_colorize", "widget", "appearance", O::Shell, false),
               toggle("widget.keyboard_layout.show_label", "widget", "behavior", O::Shell, true),
@@ -640,6 +653,8 @@ namespace pollen {
               toggle("widget.media.rotate_album_art", "widget", "content", O::Shell, false),
               toggle("widget.media.circular_album_art", "widget", "content", O::Shell, false),
               toggle("widget.media.hide_album_art", "widget", "behavior", O::Shell, false),
+              toggle("widget.media.show_glyph", "widget", "behavior", O::Shell, true)
+                  .showUnless("widget.media.hide_album_art", true),
               toggle("widget.media.hide_artist", "widget", "behavior", O::Shell, false),
               toggle("widget.media.artist_first", "widget", "content", O::Shell, false),
               range("widget.media.min_length", "widget", "content", O::Shell, 80, 0, 800, 1, ""),
@@ -712,7 +727,7 @@ namespace pollen {
               toggle("widget.sysmon.label_show_units", "widget", "content", O::Shell, true),
               range("widget.sysmon.label_min_width", "widget", "content", O::Shell, 0, 0, 200, 1, ""),
               toggle("widget.sysmon.show_glyph", "widget", "behavior", O::Shell, true),
-              entry("widget.sysmon.glyph", "widget", "content", O::Shell, ""),
+              glyphEntry("widget.sysmon.glyph", "widget", "content", O::Shell, ""),
               entry("widget.sysmon.custom_image", "widget", "content", O::Shell, "").withPath(PathKind::Image),
               toggle("widget.sysmon.custom_image_colorize", "widget", "appearance", O::Shell, false),
               entry("widget.sysmon.custom_label", "widget", "content", O::Shell, ""),
@@ -791,7 +806,7 @@ namespace pollen {
               toggle("widget.tray.hide_passive", "widget", "behavior", O::Shell, true),
               toggle("widget.tray.match_adjacent_spacing", "widget", "appearance", O::Shell, false),
               toggle("widget.tray.drawer", "widget", "content", O::Shell, false),
-              entry("widget.tray.glyph", "widget", "content", O::Shell, ""),
+              glyphEntry("widget.tray.glyph", "widget", "content", O::Shell, ""),
               range("widget.tray.drawer_columns", "widget", "content", O::Shell, 3, 1, 5, 1, ""),
               toggle("widget.tray.detached_panel", "widget", "content", O::Shell, false),
               optionalStepper("widget.tray.drawer_background_opacity", "widget", "appearance", O::Shell, 0, 100, "%"),
@@ -804,8 +819,8 @@ namespace pollen {
           {
               segmented("widget.volume.device", "widget", "content", O::Shell, {"Output", "Input"}, 0),
               toggle("widget.volume.show_glyph", "widget", "behavior", O::Shell, true),
-              entry("widget.volume.glyph", "widget", "content", O::Shell, ""),
-              entry("widget.volume.mute_glyph", "widget", "content", O::Shell, ""),
+              glyphEntry("widget.volume.glyph", "widget", "content", O::Shell, ""),
+              glyphEntry("widget.volume.mute_glyph", "widget", "content", O::Shell, ""),
               entry("widget.volume.custom_image", "widget", "content", O::Shell, "").withPath(PathKind::Image),
               toggle("widget.volume.custom_image_colorize", "widget", "appearance", O::Shell, false),
               toggle("widget.volume.show_label", "widget", "behavior", O::Shell, true),
@@ -946,7 +961,7 @@ namespace pollen {
             range("desktop_widget.label.opacity", "desktop-widget", "appearance", O::Shell, 100, 0, 100, 1, "%"),
             toggle("desktop_widget.label.shadow", "desktop-widget", "content", O::Shell, true),
             toggle("desktop_widget.button.background", "desktop-widget", "content", O::Shell, true),
-            entry("desktop_widget.button.glyph", "desktop-widget", "content", O::Shell, "heart"),
+            glyphEntry("desktop_widget.button.glyph", "desktop-widget", "content", O::Shell, "heart"),
             entry("desktop_widget.button.label", "desktop-widget", "content", O::Shell, ""),
             entry("desktop_widget.button.command", "desktop-widget", "content", O::Shell, ""),
             choice(
@@ -967,7 +982,7 @@ namespace pollen {
             toggle("desktop_widget.sysmon.show_label", "desktop-widget", "content", O::Shell, true),
             range("desktop_widget.sysmon.label_min_width", "desktop-widget", "content", O::Shell, 0, 0, 200, 1, ""),
             toggle("desktop_widget.sysmon.shadow", "desktop-widget", "content", O::Shell, true),
-            entry("desktop_widget.volume.glyph", "desktop-widget", "content", O::Shell, ""),
+            glyphEntry("desktop_widget.volume.glyph", "desktop-widget", "content", O::Shell, ""),
             colorPicker("desktop_widget.volume.fill_color", "desktop-widget", "appearance", O::Shell, "primary"),
             colorPicker(
                 "desktop_widget.volume.track_color", "desktop-widget", "appearance", O::Shell, "on_surface_variant"

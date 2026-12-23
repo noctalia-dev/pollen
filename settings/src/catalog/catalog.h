@@ -165,6 +165,7 @@ namespace pollen {
     bool ruleCondition = false;
     PathKind path = PathKind::None;
     std::string avoidDir; // A file picker never opens here.
+    bool glyph = false;   // Text that names an icon.
     ChoiceSource source = ChoiceSource::Fixed;
     bool acceptsCustom = false;   // Unknown config strings round-trip as raw text.
     bool workspaceTarget = false; // Text that names a workspace by index or name.

@@ -80,13 +80,7 @@ namespace pollen {
       templates.checks("community_ids", {}, {}).showWhen("theme.templates.enable_community_templates");
       const StringList transitions{"Fade",   "Wipe",  "Disc",    "Stripes", "Zoom", "Honeycomb",
                                    "Vortex", "Pixel", "Diamond", "Golden",  "Melt", "CRT"};
-      for (const bool lock : {false, true}) {
-        Section background{
-            out, lock ? Owner::Greeter : desktop, lock ? "login" : "wallpaper", lock ? "lock-screen" : "transitions",
-            lock ? "lockscreen." : "wallpaper."
-        };
-        background.checks("transition", transitions, transitions);
-      }
+      Section{out, desktop, "wallpaper", "transitions", "wallpaper."}.checks("transition", transitions, transitions);
     }
 
     void launcherSettings(std::vector<Setting>& out) {
@@ -409,14 +403,6 @@ namespace pollen {
             toggle("shell.session.grid", "power", "session-panel", O::Shell, false),
             toggle("shell.session.show_shortcuts", "power", "session-panel", O::Shell, true),
             stepper("idle.pre_action_fade_seconds", "power", "when-idle", O::Shell, 2, 0, 30, 1, "s"),
-            toggle("lockscreen.enabled", "login", "lock-screen", O::Shell, true),
-            toggle("lockscreen.dnd", "login", "lock-screen", O::Shell, false),
-            stepper("lockscreen.grace_period_seconds", "login", "lock-screen", O::Shell, 0, 0, 60, 1, "s"),
-            entry("lockscreen.wallpaper", "login", "lock-screen", O::Shell, "").withPath(PathKind::Image),
-            range("lockscreen.blur_intensity", "login", "lock-screen", O::Shell, 50, 0, 100, 1, "%").desktopPercent(),
-            range("lockscreen.tint_intensity", "login", "lock-screen", O::Shell, 30, 0, 100, 1, "%").desktopPercent(),
-            toggle("lockscreen_widgets.enabled", "login", "lock-screen", O::Shell, false, "edit widgets widget editor")
-                .showWhen("lockscreen.enabled"),
             toggle("audio.enable_volume_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_notification_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_power_sounds", "sound", "desktop-sounds", O::Shell, true),

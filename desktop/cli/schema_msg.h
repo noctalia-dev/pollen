@@ -450,15 +450,6 @@ namespace pollen::desktop::cli {
     inline constexpr Command keyboardLayoutCycle{
         "keyboard-layout-cycle", "Switch to the next keyboard layout", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command lockscreenWidgetsEditOpen{
-        "lockscreen-widgets-edit-open", "Open the lockscreen widgets editor", {}, {}, {}, {}, {}, false
-    };
-    inline constexpr Command lockscreenWidgetsEditClose{
-        "lockscreen-widgets-edit-close", "Close the lockscreen widgets editor", {}, {}, {}, {}, {}, false
-    };
-    inline constexpr Command lockscreenWidgetsEditToggle{
-        "lockscreen-widgets-edit-toggle", "Toggle the lockscreen widgets editor", {}, {}, {}, {}, {}, false
-    };
     inline constexpr Command logLevelSet{
         "log-level-set", "Set the console log level", {}, {}, {}, kMsgLogLevelSetPositionals, {}, false
     };
@@ -682,7 +673,7 @@ namespace pollen::desktop::cli {
     };
     inline constexpr Command settingsOpenPlugin{
         "settings-open-plugin",
-        "Open the settings window at a plugin's settings (e.g. pollen/screen_recorder)",
+        "Open the settings window at a plugin's settings",
         {},
         {},
         {},
@@ -873,9 +864,6 @@ namespace pollen::desktop::cli {
       msg::keyboardBacklightToggle,
       msg::keyboardBacklightUp,
       msg::keyboardLayoutCycle,
-      msg::lockscreenWidgetsEditClose,
-      msg::lockscreenWidgetsEditOpen,
-      msg::lockscreenWidgetsEditToggle,
       msg::logLevelGet,
       msg::logLevelSet,
       msg::mediaNext,

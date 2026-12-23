@@ -508,6 +508,9 @@ void OpenPanel::onKeyboardFocusLost(wl_surface* surface) {
 }
 
 void OpenPanel::onConfigReloaded() {
+  if (m_clearedForCapture) {
+    return; // The panel is about to go, and restyling it would put its material back in the capture.
+  }
   if (m_hostBar.empty()) {
     setLayer(panel_policy::floatingLayer(m_context.config.config(), m_id, m_panel));
   }

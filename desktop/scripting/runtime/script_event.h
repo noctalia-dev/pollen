@@ -24,7 +24,8 @@ namespace scripting {
   struct ReloadEvent {
     std::string chunkName;
     std::string source;
-    ScriptSnapshot snapshot;
+    // nullopt keeps the owner's context from the latest call.
+    std::optional<ScriptSnapshot> snapshot;
   };
 
   struct StopEvent {
@@ -52,6 +53,7 @@ namespace scripting {
     // When true, this event may be dropped to make room once the queue is full
     // (state-echo callbacks such as onHover, where a missed edge is harmless).
     bool droppable = false;
+    UiSession session = UiSession::None;
   };
 
   // A notification button click: calls the entry's onAction global by name, so it survives a hot reload. Unlike a
@@ -66,7 +68,6 @@ namespace scripting {
     // The new seeded settings snapshot to swap in, or nullopt when only a shell config
     // value read via getSetting changed.
     std::optional<ScriptSettings> newSettings;
-    ScriptSnapshot snapshot;
   };
 
   struct CommandResultEvent {
@@ -113,7 +114,7 @@ namespace scripting {
   };
 
   struct StateWatchEvent {
-    int callbackRef = 0;
+    ScriptCallbackTarget target;
     // The changed value as JSON.
     std::string json;
   };

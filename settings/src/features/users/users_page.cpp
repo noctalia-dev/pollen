@@ -7,7 +7,6 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
-#include <ranges>
 
 namespace pollen {
   using namespace parts;
@@ -220,8 +219,7 @@ namespace pollen {
     );
     actions->addChild(button(
         i18n::tr("settings.users.rename"), "pencil",
-        [this, user] { m_host.open(EditUser{user, Rename{user.profile.name}}, "settings.users.name"); },
-        ButtonVariant::Outline
+        [this, user] { open(EditUser{user, Rename{user.profile.name}}, "settings.users.name"); }, ButtonVariant::Outline
     ));
     actions->addChild(button(
         i18n::tr("settings.users.picture"), "photo",
@@ -232,18 +230,17 @@ namespace pollen {
     ));
     actions->addChild(button(
         passwordTitle(user), "key",
-        [this, user] { m_host.open(EditUser{user, ChangePassword{}}, "settings.users.new-password"); },
-        ButtonVariant::Outline
+        [this, user] { open(EditUser{user, ChangePassword{}}, "settings.users.new-password"); }, ButtonVariant::Outline
     ));
     const auto protectedUser = protectedAdmin(**m_list, user);
     if (!protectedUser) {
       actions->addChild(button(
-          i18n::tr("settings.users.role"), "shield", [this, user] { m_host.open(EditUser{user, user.role}, {}); },
+          i18n::tr("settings.users.role"), "shield", [this, user] { open(EditUser{user, user.role}); },
           ButtonVariant::Outline
       ));
       if (!self) {
         actions->addChild(button(
-            i18n::tr("settings.users.remove"), "trash", [this, user] { m_host.open(EditUser{user, Remove{}}, {}); },
+            i18n::tr("settings.users.remove"), "trash", [this, user] { open(EditUser{user, Remove{}}); },
             ButtonVariant::Ghost
         ));
       }
@@ -252,6 +249,34 @@ namespace pollen {
     if (protectedUser) {
       group.addChild(infoBox(message(Error::Protected)));
     }
+  }
+
+  std::unique_ptr<ui::ActionItem> UsersPage::accountTile(Renderer& renderer, bool chosen, std::function<void()> open) {
+    auto tile = ui::row({
+        .align = FlexAlign::Center,
+        .gap = Style::spaceMd,
+        .padding = Style::spaceSm,
+        .styleRadius = Style::radiusMd,
+    });
+    const auto person = profile();
+    tile->addChild(avatar(renderer, person, Style::controlHeight));
+    auto copy = column(Style::spaceXs);
+    copy->setFlexGrow(1);
+    auto name = text(person.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+    name->setEllipsize(TextEllipsize::End);
+    auto edit = text(i18n::tr("settings.users.manage-accounts"), Style::fontSizeCaption);
+    edit->setEllipsize(TextEllipsize::End);
+    auto chevron = icon("chevron-right", Style::fontSizeBody);
+    ActionOverlayOptions options{
+        .chosen = chosen,
+        .style = {.restFill = colorSpecFromRole(ColorRole::Surface)},
+        .parts = {{name.get()}, {edit.get(), ColorRole::OnSurfaceVariant}, {chevron.get(), ColorRole::OnSurfaceVariant}}
+    };
+    copy->addChild(std::move(name));
+    copy->addChild(std::move(edit));
+    tile->addChild(std::move(copy));
+    tile->addChild(std::move(chevron));
+    return ui::actionItem(std::move(tile), std::move(open), std::move(options));
   }
 
   Flex& UsersPage::addList(Flex& content, Renderer& renderer) {
@@ -302,25 +327,52 @@ namespace pollen {
     }
     auto add = row();
     add->setPadding(Style::spaceMd);
-    auto control = addButton(i18n::tr("settings.users.add"), [this] { m_host.open(AddUser{}, "settings.users.name"); });
+    auto control = addButton(i18n::tr("settings.users.add"), [this] { open(AddUser{}, "settings.users.name"); });
     control->setEnabled(!m_saving);
     add->addChild(std::move(control));
     others.addChild(std::move(add));
     return own;
   }
 
-  std::string UsersPage::title(const UserEditor& editor) {
-    const auto* edit = std::get_if<EditUser>(&editor);
-    if (!edit) {
-      return i18n::tr("settings.users.add");
+  namespace {
+    std::string title(const UserEditor& editor) {
+      const auto* edit = std::get_if<EditUser>(&editor);
+      if (!edit) {
+        return i18n::tr("settings.users.add");
+      }
+      if (std::holds_alternative<Remove>(edit->action)) {
+        return i18n::tr("settings.users.remove");
+      }
+      if (std::holds_alternative<ChangePassword>(edit->action)) {
+        return passwordTitle(edit->user);
+      }
+      return i18n::tr(std::holds_alternative<Role>(edit->action) ? "settings.users.role" : "settings.users.rename");
     }
-    if (std::holds_alternative<Remove>(edit->action)) {
-      return i18n::tr("settings.users.remove");
-    }
-    if (std::holds_alternative<ChangePassword>(edit->action)) {
-      return passwordTitle(edit->user);
-    }
-    return i18n::tr(std::holds_alternative<Role>(edit->action) ? "settings.users.role" : "settings.users.rename");
+  } // namespace
+
+  void UsersPage::open(UserEditor editor, std::string focus) {
+    const auto draft = std::make_shared<UserEditor>(std::move(editor));
+    m_host.dialogs.open(
+        [this, draft] {
+          return Dialog{
+              .glyph = "user-circle",
+              .title = title(*draft),
+              .width = kFormWidth,
+              .height = kFormHeight,
+              .content =
+                  DraftContent{
+                      .fill =
+                          [this, draft](ScrollView& body, Flex& footer) {
+                            buildEditor(*body.content(), *draft);
+                            buildFooter(footer, *draft);
+                          },
+                  },
+              .beforeRebuild = [this] { preservePasswords(); },
+              .onClose = [this] { discard(); },
+          };
+        },
+        std::move(focus)
+    );
   }
 
   void UsersPage::buildEditor(Flex& content, UserEditor& editor) {
@@ -369,7 +421,7 @@ namespace pollen {
     const auto* edit = std::get_if<EditUser>(&editor);
     const auto removing = edit && std::holds_alternative<Remove>(edit->action);
     footer.addChild(ui::spacer());
-    footer.addChild(button(i18n::tr("common.cancel"), "", m_host.close, ButtonVariant::Outline));
+    footer.addChild(button(i18n::tr("common.cancel"), "", [this] { m_host.dialogs.close(); }, ButtonVariant::Outline));
     footer.addChild(button(
         !edit || removing || std::holds_alternative<ChangePassword>(edit->action) ? title(editor)
                                                                                   : i18n::tr("common.apply"),
@@ -404,7 +456,7 @@ namespace pollen {
       m_host.feedback(message(*error), Notice::Error);
       return;
     }
-    m_host.close();
+    m_host.dialogs.close();
     start(std::move(request));
   }
 

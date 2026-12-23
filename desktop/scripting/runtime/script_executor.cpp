@@ -82,9 +82,18 @@ namespace scripting {
               m_binding.beginCall(e.snapshot);
               return global("update", {});
             },
-            [&](const CallEvent& e) {
+            [&](const CallEvent& e) -> std::optional<ScriptResult> {
+              if (e.session == UiSession::None) {
+                m_binding.beginCall(e.snapshot);
+                return global(e.functionName, e.args);
+              }
+              if (m_host == nullptr) {
+                return std::nullopt;
+              }
               m_binding.beginCall(e.snapshot);
-              return global(e.functionName, e.args);
+              const auto ok = m_host->callUiSession(e.session, e.functionName, e.args, kCallBudget);
+              return ok.has_value() ? std::optional(collectResult(event.generation, e.functionName, *ok))
+                                    : std::nullopt;
             },
             [&](const NotificationActionEvent& e) {
               m_binding.beginCallback();
@@ -103,7 +112,7 @@ namespace scripting {
               if (!m_host->hasGlobal("onConfigChanged")) {
                 return std::nullopt;
               }
-              m_binding.beginCall(e.snapshot);
+              m_binding.beginCallback();
               return global("onConfigChanged", {});
             },
             [&](const CommandResultEvent& e) {
@@ -156,8 +165,7 @@ namespace scripting {
             },
             [&](const StateWatchEvent& e) {
               return callback(
-                  {.hostId = m_host != nullptr ? m_host->context().hostId : 0, .callbackRef = e.callbackRef},
-                  "state watch callback", &PlatformApi::state, &StateApi::hasWatchCallback,
+                  e.target, "state watch callback", &PlatformApi::state, &StateApi::hasWatchCallback,
                   &StateApi::callWatchCallback, e.json
               );
             },
@@ -228,7 +236,14 @@ namespace scripting {
     result.generation = generation;
     result.callbackName = "load";
 
-    m_binding.beginCall(event.snapshot);
+    const auto beginCall = [&] {
+      if (event.snapshot.has_value()) {
+        m_binding.beginCall(*event.snapshot);
+      } else {
+        m_binding.beginCallback();
+      }
+    };
+    beginCall();
     if (!m_host->exec("=ui-prelude", kUiPrelude)) {
       kLog.warn("plugin {}: failed to install ui prelude", m_runtimeName);
     }
@@ -239,7 +254,7 @@ namespace scripting {
     result.modulePathsKnown = true;
 
     if (ok && m_host->hasGlobal("update")) {
-      m_binding.beginCall(event.snapshot);
+      beginCall();
       ok = m_host->callGlobalWithBudget("update", kCallBudget);
       mergeResult(result, collectResult(generation, "update", ok));
     }
@@ -260,10 +275,10 @@ namespace scripting {
     PlatformApi& api = m_host->platform();
     // By value: results may outlive this runtime.
     const ScriptEventSink sink = m_sink;
-    api.state.setWatchHandler([sink, pluginId = m_host->context().pluginId,
+    api.state.setWatchHandler([sink, hostId = m_host->context().hostId, pluginId = m_host->context().pluginId,
                                token = m_stateToken](const std::string& key, int callbackRef) {
-      PluginStateStore::instance().watch(pluginId, key, token, [sink, callbackRef](const std::string& json) {
-        (void)sink(StateWatchEvent{.callbackRef = callbackRef, .json = json});
+      PluginStateStore::instance().watch(pluginId, key, token, [sink, hostId, callbackRef](const std::string& json) {
+        (void)sink(StateWatchEvent{.target = {hostId, callbackRef}, .json = json});
       });
     });
     api.process.setCommandResultHandler([sink](std::uint64_t hostId, int callbackRef, process::RunResult result) {

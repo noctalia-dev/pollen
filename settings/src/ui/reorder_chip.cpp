@@ -2,20 +2,53 @@
 #include "ui/controls/drop_zone.h"
 #include "ui/ui_parts.h"
 
+#include <charconv>
+
 namespace pollen::parts {
   namespace {
     const char* dragType(const ReorderLane& lane) {
       return lane.kind == ReorderKind::Home ? "home-control" : "bar-widget";
     }
+    const char* dropCallback(ReorderKind kind) {
+      return kind == ReorderKind::Home ? "move-home-control" : "move-widget";
+    }
     std::string position(const ReorderLane& lane, std::size_t index) { return lane.key + "|" + std::to_string(index); }
+
+    std::optional<std::pair<std::string, std::size_t>> parsePosition(std::string_view raw) {
+      const auto delimiter = raw.find('|');
+      if (delimiter == std::string_view::npos) {
+        return {};
+      }
+      const auto digits = raw.substr(delimiter + 1);
+      std::size_t index = 0;
+      const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), index);
+      if (error != std::errc{} || end != digits.data() + digits.size()) {
+        return {};
+      }
+      return std::pair{std::string(raw.substr(0, delimiter)), index};
+    }
   } // namespace
+
+  std::optional<ReorderMove> reorderMove(std::string_view callback, std::string_view payload, std::string_view target) {
+    for (const auto kind : {ReorderKind::Bar, ReorderKind::Home}) {
+      if (callback != dropCallback(kind)) {
+        continue;
+      }
+      auto from = parsePosition(payload);
+      auto to = parsePosition(target);
+      if (from && to) {
+        return ReorderMove{kind, std::move(from->first), from->second, std::move(to->first), to->second};
+      }
+    }
+    return {};
+  }
 
   std::unique_ptr<DropZone>
   insertionZone(const ReorderLane& lane, std::size_t index, float width, float height, float slop) {
     auto zone = std::make_unique<DropZone>(&lane.controller);
     zone->setValue(position(lane, index));
     zone->setAccepts({dragType(lane)});
-    zone->setOnDrop(lane.kind == ReorderKind::Home ? "move-home-control" : "move-widget");
+    zone->setOnDrop(dropCallback(lane.kind));
     zone->setEnabled(lane.enabled);
     zone->setSize(width, height);
     zone->setHitSlop(slop);
@@ -55,13 +88,9 @@ namespace pollen::parts {
     drag->setOnClick(std::move(onClick));
     auto grip = icon("grip-vertical", Style::fontSizeBody, ColorRole::OnSurfaceVariant);
     auto mark = icon(glyph, Style::fontSizeTitle);
-    auto caption = text(
-        label, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium, lane.kind == ReorderKind::Home ? 1 : 0
-    );
+    auto caption = text(label, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium);
     caption->setFlexGrow(1);
-    if (lane.kind == ReorderKind::Home) {
-      caption->setEllipsize(TextEllipsize::End);
-    }
+    caption->setEllipsize(lane.kind == ReorderKind::Bar ? TextEllipsize::Middle : TextEllipsize::End);
     const auto paint = [source = drag.get(), grip = grip.get(), mark = mark.get(), caption = caption.get(),
                         enabled = lane.enabled](bool hover) {
       const ItemPart parts[] = {{grip, ColorRole::OnSurfaceVariant}, {mark, ColorRole::Primary}, {caption}};

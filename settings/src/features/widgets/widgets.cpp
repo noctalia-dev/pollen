@@ -1,6 +1,7 @@
 #include "features/widgets/widgets_editor.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
+#include "pollen-desktop-ipc/plugin_id.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/drop_zone.h"
@@ -299,13 +300,24 @@ namespace pollen {
       return types;
     }
 
-    ListEditorOption
+    struct WidgetOption {
+      std::string label, caption, icon;
+    };
+
+    WidgetOption
     widgetOption(const std::vector<ListEditorOption>& types, const std::string& type, const std::string& name) {
       const auto it = std::ranges::find(types, type, &ListEditorOption::value);
       if (it == types.end()) {
         return {name, name, "apps"};
       }
-      return {name, name == type ? it->label : it->label + " · " + name, it->icon};
+      auto label = name == type ? it->label : it->label + " · " + name;
+      const auto suffix = barWidgetSuffix(name, type);
+      auto caption = suffix ? it->label : label;
+      if (suffix && !suffix->empty()) {
+        caption += ' ';
+        caption += *suffix;
+      }
+      return {std::move(label), std::move(caption), it->icon};
     }
 
     std::vector<ListEditorOption>
@@ -349,7 +361,7 @@ namespace pollen {
       const bool editable = m_host.canEditDesktop() && m_host.model.supported(def);
       auto section = card(Style::spaceMd, Style::spaceMd);
       section->setPadding(Style::spaceMd, lanePad);
-      if (key == m_host.highlight()) {
+      if (key == m_host.navigation.highlight()) {
         m_host.setHighlightNode(section.get());
       }
       auto title = row(Style::spaceSm);
@@ -359,6 +371,7 @@ namespace pollen {
       title->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
       title->addChild(ui::spacer());
       auto add = addButton(i18n::tr("settings.widgets.add"), [this, key] { openPicker(key); });
+      add->inputArea()->setTabFocusKey(key + ".add");
       add->setEnabled(editable);
       title->addChild(std::move(add));
       section->addChild(std::move(title));
@@ -374,7 +387,7 @@ namespace pollen {
         std::vector<std::unique_ptr<Button>> actions;
         std::function<void()> configure;
         if (!type.empty()) {
-          configure = [this, name] { m_host.openEditor(name); };
+          configure = [this, name] { openEditor(name); };
           auto config = button("", "settings", configure, ButtonVariant::Ghost, Style::controlHeightSm);
           config->setTooltip(i18n::tr("settings.widgets.configure", "name", option.label));
           actions.push_back(std::move(config));
@@ -389,7 +402,7 @@ namespace pollen {
               if (i < list.size()) {
                 list.erase(list.begin() + static_cast<std::ptrdiff_t>(i));
                 if (m_host.model.set(def, std::move(list))) {
-                  m_host.commitSetting(def);
+                  m_host.config.commit(def);
                 }
               }
             },
@@ -398,7 +411,7 @@ namespace pollen {
         remove->setTooltip(i18n::tr("settings.widgets.remove", "name", option.label));
         actions.push_back(std::move(remove));
         itemsFlow->addChild(reorderChip(
-            lane, i, chipW + 2 * marker, height, FlexDirection::Horizontal, option.icon, option.label,
+            lane, i, chipW + 2 * marker, height, FlexDirection::Horizontal, option.icon, option.caption,
             i18n::tr(type.empty() ? "settings.controls.reorder" : "settings.widgets.drag"), std::move(configure),
             std::move(actions)
         ));
@@ -425,13 +438,50 @@ namespace pollen {
   }
 
   void WidgetsEditor::openPicker(std::string target) {
-    m_host.pickerQuery().clear();
-    m_host.openPickerModal(std::move(target));
+    m_host.dialogs.open([this, target = std::move(target)] { return pickerDialog(target); });
   }
 
-  void WidgetsEditor::selectType(std::string type) {
-    const auto target = m_host.activePickerTarget();
-    if (target.empty() || !m_host.canEditDesktop()) {
+  Dialog WidgetsEditor::pickerDialog(const std::string& target) {
+    const bool home = Model::isHomeColumn(target);
+    return {
+        .glyph = "apps",
+        .title = i18n::tr(home ? "settings.control-center.add" : "settings.widgets.add"),
+        .content = OptionContent{
+            .placeholder = i18n::tr(home ? "settings.control-center.search" : "settings.widgets.search"),
+            .empty = i18n::tr(home ? "settings.control-center.no-results" : "settings.widgets.empty"),
+            .fill =
+                [this, target](Flex& list, std::string_view query, std::size_t /*limit*/) {
+                  const auto options = matchingPickerOptions(m_host.model, target, query);
+                  for (const auto& option : options) {
+                    auto tile = row(Style::spaceSm);
+                    tile->setPadding(Style::spaceXs, Style::spaceSm);
+                    tile->addChild(icon(option.icon, Style::fontSizeHeader * 1.1F));
+                    auto caption = text(option.label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
+                    caption->setFlexGrow(1);
+                    tile->addChild(std::move(caption));
+                    if (desktop::ipc::isValidPluginEntryId(option.value)) {
+                      tile->addChild(icon("puzzle", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
+                    }
+                    tile->addChild(addButton(i18n::tr("common.add"), [this, target, type = option.value] {
+                      selectType(target, type);
+                    }));
+                    list.addChild(std::move(tile));
+                  }
+                  return options.size();
+                },
+            .submit =
+                [this, target](std::string_view query) {
+                  if (const auto options = matchingPickerOptions(m_host.model, target, query); !options.empty()) {
+                    selectType(target, options.front().value);
+                  }
+                },
+            .gap = Style::spaceXs,
+        },
+    };
+  }
+
+  void WidgetsEditor::selectType(const std::string& target, std::string type) {
+    if (!m_host.canEditDesktop()) {
       return;
     }
     if (Model::isHomeColumn(target)) {
@@ -439,7 +489,7 @@ namespace pollen {
       const auto& left = setting("control_center.home_left");
       const auto& right = setting("control_center.home_right");
       const auto entry = std::ranges::find(model.homeControls, type, &Model::HomeControl::id);
-      m_host.closePicker();
+      m_host.dialogs.close();
       if (model.supported(left)
           && model.supported(right)
           && model.isEnabled(left)
@@ -450,7 +500,7 @@ namespace pollen {
         auto r = std::get<StringList>(model.get(right));
         (target == left.id ? l : r).push_back(std::move(type));
         if (model.setHomeLayout(std::move(l), std::move(r))) {
-          m_host.commitSetting(left);
+          m_host.config.commit(left);
           return;
         }
       }
@@ -461,182 +511,28 @@ namespace pollen {
     auto items = std::get<StringList>(m_host.model.get(field));
     items.push_back(m_host.model.addWidget(std::move(type)));
     if (m_host.model.set(field, std::move(items))) {
-      m_host.closePicker();
-      m_host.commitSetting(field);
+      m_host.dialogs.close();
+      m_host.config.commit(field);
     }
   }
 
-  void WidgetsEditor::addPicker(Box& dialog) {
-    const auto dw = dialog.width(), dh = dialog.height();
-    auto search = ui::input({
-        .value = m_host.pickerQuery(),
-        .placeholder = i18n::tr(
-            Model::isHomeColumn(m_host.activePickerTarget()) ? "settings.control-center.search"
-                                                             : "settings.widgets.search"
-        ),
-        .clearButtonEnabled = true,
-        .width = dw - 32,
-        .height = Style::controlHeight,
-        .onChange =
-            [this](const std::string& value) {
-              m_host.pickerQuery() = value;
-              m_host.setPickerResultsDirty(true);
-              m_host.requestLayout();
-            },
-        .onSubmit =
-            [this](const std::string&) {
-              const auto options =
-                  matchingPickerOptions(m_host.model, m_host.activePickerTarget(), m_host.pickerQuery());
-              if (!options.empty()) {
-                selectType(options.front().value);
-              }
-            },
-        .configure = [](Input& field) { field.setSubmitOnEnter(true); },
+  void WidgetsEditor::openEditor(std::string name) {
+    m_host.model.selectWidget(std::move(name));
+    m_host.dialogs.open([this] {
+      return Dialog{
+          .glyph = "settings",
+          .title = editorTitle(),
+          .width = kFormWidth,
+          .height = kFormHeight,
+          .content = FormContent{.fill = [this](ScrollView& body) { buildEditor(*body.content()); }},
+          .addActions = [this](Flex& header) { addResetAction(header); },
+          .onClose =
+              [this] {
+                m_host.model.selectWidget({});
+                m_host.closeListPicker();
+              },
+      };
     });
-    m_host.setPickerSearch(place(dialog, std::move(search), 16, 65));
-    auto results = ui::scrollView({
-        .scrollbarVisible = true,
-        .width = dw - 30,
-        .height = dh - 122,
-        .configure = [](ScrollView& view) {
-          view.content()->setAlign(FlexAlign::Stretch);
-          view.content()->setGap(Style::spaceXs);
-          view.content()->setPadding(2);
-        },
-    });
-    m_host.setPickerResults(place(dialog, std::move(results), 15, 114));
-    refreshPickerResults();
-  }
-
-  void WidgetsEditor::refreshPickerResults() {
-    m_host.setPickerResultsDirty(false);
-    auto* results = m_host.pickerResults();
-    if (!results) {
-      return;
-    }
-    auto& content = *results->content();
-    while (!content.children().empty()) {
-      content.removeChild(content.children().back().get());
-    }
-    const auto target = m_host.activePickerTarget();
-    for (const auto& opt : matchingPickerOptions(m_host.model, target, m_host.pickerQuery())) {
-      auto tile = row(Style::spaceSm);
-      tile->setPadding(Style::spaceXs, Style::spaceSm);
-      tile->addChild(icon(opt.icon, Style::fontSizeHeader * 1.1F));
-      auto caption = text(opt.label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
-      caption->setFlexGrow(1);
-      tile->addChild(std::move(caption));
-      tile->addChild(addButton(i18n::tr("common.add"), [this, id = opt.value] { selectType(id); }));
-      content.addChild(std::move(tile));
-    }
-    if (content.children().empty()) {
-      content.addChild(text(
-          i18n::tr(Model::isHomeColumn(target) ? "settings.control-center.no-results" : "settings.widgets.empty"),
-          Style::fontSizeBody, ColorRole::OnSurfaceVariant
-      ));
-    }
-    results->requestScrollToOffset(0);
-  }
-
-  void WidgetsEditor::addListEditor(Flex& content, const Setting& s) {
-    auto current = std::get<StringList>(m_host.model.get(s));
-    auto& listPicker = m_host.listPicker();
-    std::vector<ListEditorOption> options;
-    if (s.source == ChoiceSource::Applications) {
-      for (const auto& app : desktopEntries()) {
-        if (!app.hidden && !app.noDisplay && !app.id.empty()) {
-          options.push_back({app.id, app.name, "apps"});
-        }
-      }
-      std::ranges::sort(options, {}, &ListEditorOption::label);
-    }
-    for (const auto& option : s.choices) {
-      options.push_back({option, optionLabel(option), ""});
-    }
-    const auto refresh = [this, &s] {
-      if (m_host.model.editingRule(s)) {
-        m_host.refreshRule(s.id);
-      } else {
-        m_host.requestBody();
-      }
-    };
-    auto editor = std::make_unique<ListEditor>();
-    editor->setAddLabel(
-        s.source == ChoiceSource::Applications ? i18n::tr("settings.controls.add-app")
-                                               : i18n::tr("settings.controls.add-item")
-    );
-    editor->setAddPlaceholder(i18n::tr("settings.controls.add-item"));
-    if (!s.choices.empty()) {
-      editor->setMaxItems(s.choices.size());
-    }
-    editor->setSuggestedOptions(options);
-    editor->setDragTooltip(i18n::tr("settings.controls.reorder"));
-    wireListEditor(*editor, current, [this, &s, refresh](const auto& values) {
-      if (m_host.model.set(s, values)) {
-        m_host.commitSetting(s);
-      } else {
-        m_host.feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
-      }
-      refresh();
-    });
-    editor->setOnAddPickerRequested([this, refresh, id = s.id] {
-      m_host.listPicker() = id;
-      m_host.newListItem().clear();
-      refresh();
-    });
-    content.addChild(std::move(editor));
-    if (listPicker == s.id && !options.empty()) {
-      auto picker = row(Style::spaceSm);
-      std::vector<std::string> names, ids;
-      for (const auto& opt : options) {
-        if (!std::ranges::contains(current, opt.value)) {
-          names.push_back(opt.label);
-          ids.push_back(opt.value);
-        }
-      }
-      if (ids.empty()) {
-        return;
-      }
-      auto& newListItem = m_host.newListItem();
-      if (!std::ranges::contains(ids, newListItem)) {
-        newListItem = ids.front();
-      }
-      picker->addChild(
-          ui::select({
-              .options = std::move(names),
-              .selectedIndex =
-                  static_cast<std::size_t>(std::distance(ids.begin(), std::ranges::find(ids, newListItem))),
-              .width = 280,
-              .height = Style::controlHeight,
-              .flexGrow = 1,
-              .onSelectionChanged = [this, ids](std::size_t i, std::string_view) { m_host.newListItem() = ids.at(i); },
-          })
-      );
-      picker->addChild(button(
-          i18n::tr("common.add"), "plus",
-          [this, &s, refresh] {
-            auto values = std::get<StringList>(m_host.model.get(s));
-            values.push_back(m_host.newListItem());
-            if (m_host.model.set(s, values)) {
-              m_host.commitSetting(s);
-            } else {
-              m_host.feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
-            }
-            m_host.listPicker().clear();
-            refresh();
-          },
-          ButtonVariant::Primary, Style::controlHeight
-      ));
-      picker->addChild(button(
-          i18n::tr("common.cancel"), "x",
-          [this, refresh] {
-            m_host.listPicker().clear();
-            refresh();
-          },
-          ButtonVariant::Ghost, Style::controlHeight
-      ));
-      content.addChild(std::move(picker));
-    }
   }
 
   std::string WidgetsEditor::editorTitle() const {

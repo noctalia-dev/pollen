@@ -3,7 +3,7 @@
 #include "shell/dialogs/dialog_popup_host.h"
 #include "shell/dialogs/glyph_picker_dialog.h"
 
-class GlyphPicker;
+class GlyphPickerSheet;
 class SelectDropdownPopup;
 struct KeyboardEvent;
 struct PointerEvent;
@@ -31,8 +31,8 @@ protected:
   void onSheetClose() override;
 
 private:
-  void accept(const GlyphPickerResult& result);
+  void accept(const std::string& glyph);
 
-  GlyphPicker* m_sheet = nullptr;
+  GlyphPickerSheet* m_sheet = nullptr;
   std::unique_ptr<SelectDropdownPopup> m_selectPopup;
 };

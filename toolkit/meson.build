@@ -214,6 +214,7 @@ _toolkit_sources = files(
   'ui/controls/fill_label.cpp',
   'ui/controls/flex.cpp',
   'ui/controls/glyph.cpp',
+  'ui/controls/glyph_picker.cpp',
   'ui/controls/grid_tile.cpp',
   'ui/controls/grid_view.cpp',
   'ui/controls/image.cpp',

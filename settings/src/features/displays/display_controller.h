@@ -3,6 +3,7 @@
 #include "app/notice.h"
 #include "backends/umbriel/store.h"
 #include "core/timer_manager.h"
+#include "dialogs/dialogs.h"
 #include "model/model.h"
 
 #include <chrono>
@@ -17,11 +18,10 @@ class Label;
 namespace pollen {
   struct DisplayHost {
     Model& model;
+    Dialogs& dialogs;
     umbriel::Store& umbriel;
     std::function<bool()> canPreview;
     std::function<void()> invalidateRefresh;
-    std::function<void()> openPreviewModal;
-    std::function<void()> closeModal;
     std::function<void(const std::string&, Notice)> feedback;
     std::function<void()> rebuildBody;
     std::function<void()> requestLayout;
@@ -34,15 +34,13 @@ namespace pollen {
     ~DisplayController();
 
     void addActions(Flex& content, float width);
-    void addConfirmation(Box& dialog);
     Flex& addDisplays(Flex& content, float width);
+
+  private:
     void preview();
     void keep();
     void revert(bool timeout = false);
-
-    void clearCountdown() { m_countdown = nullptr; }
-
-  private:
+    void addConfirmation(Box& dialog);
     void addMap(Flex& content, float width, const std::vector<DisplayRect>& layout, bool editable);
     void finishPreview(std::string_view messageKey, Notice kind);
 

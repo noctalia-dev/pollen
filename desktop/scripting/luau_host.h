@@ -3,10 +3,12 @@
 #include "scripting/api/api_module_context.h"
 #include "scripting/api/platform_api.h"
 #include "scripting/script_arg.h"
+#include "scripting/ui_handler_table.h"
 
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -58,6 +60,13 @@ public:
       const char* name, std::span<const scripting::ScriptArg> args, std::chrono::milliseconds budget
   );
 
+  // Calls a control callback that opens or closes a hover or pointer session, see scripting::UiSession. Returns nullopt
+  // when there was nothing to call.
+  std::optional<bool> callUiSession(
+      scripting::UiSession session, const std::string& name, std::span<const scripting::ScriptArg> args,
+      std::chrono::milliseconds budget
+  );
+
   const scripting::ApiModuleContext& context() const noexcept { return m_context; }
   scripting::PlatformApi& platform() noexcept { return m_platform; }
 
@@ -78,8 +87,20 @@ private:
   // Exactly one value is left on the stack either way, so callers pop one.
   bool pushCallback(const char* name);
 
+  // Calls the function on top of the stack.
+  bool callPushed(const char* name, std::span<const scripting::ScriptArg> args, std::chrono::milliseconds budget);
+
+  // The function-valued handler that will close an open session.
+  struct OpenSession {
+    std::string handler;
+    int functionRef = 0; // 0 while no session is open
+  };
+
   scripting::ApiModuleContext m_context;
   scripting::PlatformApi m_platform;
+  // At most one node is hovered and one tracks the pointer.
+  OpenSession m_hoverSession;
+  OpenSession m_pointerSession;
   lua_State* m_mainState = nullptr; // main state, frozen by luaL_sandbox
   // ref into the registry, keyed by canonical module path
   std::unordered_map<std::string, int> m_moduleCache;

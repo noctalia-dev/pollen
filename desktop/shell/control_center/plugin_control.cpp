@@ -42,7 +42,8 @@ PluginControl::PluginControl(scripting::PluginRuntimeContext context, scripting:
     m_card->reconciler.setCallbackSink([this](const ui::ControlCallback& callback) {
       if (m_runtime && !m_card->resetPending) {
         (void)m_runtime->enqueueCallStrings(
-            callback.fn, callback.arg1, callback.arg2, makeScriptSnapshot(), callback.coalesce, callback.coalesceKey
+            callback.fn, callback.arg1, callback.arg2, makeScriptSnapshot(), callback.coalesce, callback.coalesceKey,
+            callback.session
         );
       }
     });

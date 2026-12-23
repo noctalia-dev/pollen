@@ -1,13 +1,11 @@
 #pragma once
 
-#include "shell/controls/glyph_picker.h"
-
 #include <functional>
 #include <optional>
 #include <string>
 
 struct GlyphPickerDialogOptions {
-  std::optional<std::string> initialGlyph;
+  std::string initialGlyph;
   std::string title;
 };
 
@@ -21,13 +19,12 @@ public:
 
 class GlyphPickerDialog {
 public:
-  using CompletionCallback = std::function<void(std::optional<GlyphPickerResult>)>;
+  using CompletionCallback = std::function<void(std::optional<std::string>)>;
 
   static void setPresenter(GlyphPickerDialogPresenter* presenter) noexcept;
   [[nodiscard]] static bool open(GlyphPickerDialogOptions options, CompletionCallback callback);
-  static void complete(const GlyphPickerResult& result);
+  static void complete(const std::string& glyph);
   static void cancelIfPending();
 
   static const GlyphPickerDialogOptions& currentOptions();
-  static std::optional<GlyphPickerResult> lastResult() noexcept;
 };

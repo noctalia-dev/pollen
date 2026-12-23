@@ -202,7 +202,8 @@ void PluginPanel::create() {
         };
       }
       (void)m_runtime->enqueueCallStrings(
-          callback.fn, callback.arg1, callback.arg2, std::move(snapshot), callback.coalesce, callback.coalesceKey
+          callback.fn, callback.arg1, callback.arg2, std::move(snapshot), callback.coalesce, callback.coalesceKey,
+          callback.session
       );
     }
   });
@@ -392,15 +393,16 @@ void PluginPanel::handleScriptResult(scripting::ScriptResult result) {
       PanelManager::instance().requestAnimationFrameForPanel(m_entryId);
     }
   }
-  if (patch.requestClose.value_or(false)) {
-    closeContextMenu();
-    PanelManager::instance().closePanelById(m_entryId);
-    return;
-  }
   if (patch.uiTree.has_value() && (!m_tree.has_value() || *patch.uiTree != *m_tree)) {
     m_tree = *patch.uiTree;
     m_treeDirty = true;
     PanelManager::instance().refreshPanel(m_entryId);
+  }
+  // After the tree is stored, so a script that renders and closes in one call shows that tree when reopened.
+  if (patch.requestClose.value_or(false)) {
+    closeContextMenu();
+    PanelManager::instance().closePanelById(m_entryId);
+    return;
   }
   if (result.ok && result.contextMenuRequest.has_value()) {
     openContextMenu(std::move(*result.contextMenuRequest));

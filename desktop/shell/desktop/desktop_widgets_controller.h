@@ -12,7 +12,6 @@
 
 class DesktopWidgetsEditor;
 class DesktopWidgetsHost;
-class LockscreenWidgetsController;
 class IpcService;
 class RenderContext;
 class WaylandConnection;
@@ -20,11 +19,6 @@ struct KeyboardEvent;
 struct PointerEvent;
 
 using DesktopWidgetsSnapshot = DesktopWidgetsConfig;
-
-struct DesktopWidgetsControllerServices {
-  DesktopWidgetServices widgets;
-  LockscreenWidgetsController* lockscreenWidgets = nullptr;
-};
 
 class DesktopWidgetsController {
 public:
@@ -34,7 +28,7 @@ public:
   DesktopWidgetsController(const DesktopWidgetsController&) = delete;
   DesktopWidgetsController& operator=(const DesktopWidgetsController&) = delete;
 
-  void initialize(const DesktopWidgetsControllerServices& services);
+  void initialize(const DesktopWidgetServices& services);
 
   void registerIpc(IpcService& ipc);
   void onOutputChange();
@@ -52,10 +46,6 @@ public:
   void toggleEdit();
   void setOnEnterEditCallback(std::function<void()> callback);
   void setOnExitEditCallback(std::function<void()> callback);
-
-  /// Hides on-screen desktop widgets while another overlay editor (e.g. lockscreen layout) is active.
-  void suppressDisplay();
-  void unsuppressDisplay();
 
   /// Ephemeral, IPC-driven runtime visibility override layered on top of the saved
   /// `desktop_widgets.enabled` setting (in the spirit of the bar's bar-show/bar-hide/bar-toggle, but
@@ -88,14 +78,12 @@ private:
 
   WaylandConnection* m_wayland = nullptr;
   ConfigService* m_config = nullptr;
-  LockscreenWidgetsController* m_lockscreenWidgets = nullptr;
   RenderContext* m_renderContext = nullptr;
 
   DesktopWidgetsSnapshot m_snapshot;
   desktop_widgets::PlacementMapper m_placementMapper;
   OutputWallpaperMaskMap m_wallpaperMasks;
   bool m_initialized = false;
-  bool m_displaySuppressed = false;
   RuntimeVisibility m_runtimeVisibility = RuntimeVisibility::FollowConfig;
   // Last-seen saved desktop_widgets.enabled; an explicit transition clears the runtime override.
   bool m_lastEnabled = false;

@@ -21,36 +21,36 @@ namespace {
     return std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count() / 15;
   }
 
-  bool matchesFilter(const NotificationHistoryEntry& e, NotificationHistoryFilter filter, WallTimePoint now) {
-    if (filter == NotificationHistoryFilter::All) {
-      return true;
-    }
-    if (!e.notification.receivedWallClock.has_value()) {
-      return false;
-    }
-    const std::time_t entryT = WallClock::to_time_t(*e.notification.receivedWallClock);
-    const std::time_t nowT = WallClock::to_time_t(now);
-    std::tm entryL{};
-    std::tm nowL{};
-    localtime_r(&entryT, &entryL);
-    localtime_r(&nowT, &nowL);
-    const bool isToday = entryL.tm_year == nowL.tm_year && entryL.tm_yday == nowL.tm_yday;
-    std::tm yRef = nowL;
-    yRef.tm_hour = 12;
-    yRef.tm_min = 0;
-    yRef.tm_sec = 0;
-    yRef.tm_mday -= 1;
-    mktime(&yRef);
-    const bool isYesterday = entryL.tm_year == yRef.tm_year && entryL.tm_yday == yRef.tm_yday;
+  struct HistoryDays {
+    std::tm today{};
+    std::tm yesterday{};
 
-    if (filter == NotificationHistoryFilter::Today) {
-      return isToday;
+    explicit HistoryDays(WallTimePoint now) {
+      const auto time = WallClock::to_time_t(now);
+      localtime_r(&time, &today);
+      yesterday = today;
+      yesterday.tm_hour = 12;
+      yesterday.tm_isdst = -1;
+      --yesterday.tm_mday;
+      mktime(&yesterday);
     }
-    if (filter == NotificationHistoryFilter::Yesterday) {
-      return isYesterday;
+
+    NotificationHistoryFilter bucket(const NotificationHistoryEntry& entry) const {
+      if (!entry.notification.receivedWallClock) {
+        return NotificationHistoryFilter::All;
+      }
+      const auto time = WallClock::to_time_t(*entry.notification.receivedWallClock);
+      std::tm day{};
+      localtime_r(&time, &day);
+      if (day.tm_year == today.tm_year && day.tm_yday == today.tm_yday) {
+        return NotificationHistoryFilter::Today;
+      }
+      if (day.tm_year == yesterday.tm_year && day.tm_yday == yesterday.tm_yday) {
+        return NotificationHistoryFilter::Yesterday;
+      }
+      return NotificationHistoryFilter::Older;
     }
-    return !isToday && !isYesterday;
-  }
+  };
 
 } // namespace
 
@@ -62,12 +62,22 @@ bool NotificationHistoryModel::refresh(bool groupByApp, WallTimePoint now) {
   }
 
   m_items.reserve(m_notifications.history().size());
+  const HistoryDays days(now);
+  m_counts.fill(0);
+  m_counts[0] = m_notifications.history().size();
+  const auto include = [&](const NotificationHistoryEntry& entry) {
+    const auto bucket = days.bucket(entry);
+    if (bucket != NotificationHistoryFilter::All) {
+      ++m_counts[static_cast<std::size_t>(bucket)];
+    }
+    return m_filter == NotificationHistoryFilter::All || m_filter == bucket;
+  };
 
   if (!groupByApp) {
     m_expandedGroupKeys.clear();
     m_items.clear();
     for (const auto& historyEntry : std::views::reverse(m_notifications.history())) {
-      if (matchesFilter(historyEntry, m_filter, now)) {
+      if (include(historyEntry)) {
         m_items.push_back({.notificationId = historyEntry.notification.id});
       }
     }
@@ -76,7 +86,7 @@ bool NotificationHistoryModel::refresh(bool groupByApp, WallTimePoint now) {
     std::unordered_map<std::string, std::size_t> groupIndexMap;
 
     for (const auto& historyEntry : std::views::reverse(m_notifications.history())) {
-      if (!matchesFilter(historyEntry, m_filter, now)) {
+      if (!include(historyEntry)) {
         continue;
       }
       std::string key = notificationGroupKey(historyEntry.notification);
@@ -183,8 +193,10 @@ void NotificationHistoryModel::collapseGroup(const std::string& key) {
 
 std::vector<uint32_t> NotificationHistoryModel::groupIds(const std::string& key, WallTimePoint now) const {
   std::vector<uint32_t> ids;
+  const HistoryDays days(now);
   for (const auto& entry : m_notifications.history()) {
-    if (matchesFilter(entry, m_filter, now) && notificationGroupKey(entry.notification) == key) {
+    if ((m_filter == NotificationHistoryFilter::All || days.bucket(entry) == m_filter)
+        && notificationGroupKey(entry.notification) == key) {
       ids.push_back(entry.notification.id);
     }
   }

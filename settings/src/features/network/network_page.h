@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/notice.h"
+#include "dialogs/dialogs.h"
 #include "pollen-desktop-ipc/network.h"
 
 #include <chrono>
@@ -14,9 +15,8 @@ class Flex;
 
 namespace pollen {
   struct NetworkHost {
+    Dialogs& dialogs;
     std::function<void(const std::string&, Notice)> feedback;
-    std::function<void()> showEditor;
-    std::function<void()> closeEditor;
     std::function<void()> requestBody;
   };
 
@@ -26,11 +26,6 @@ namespace pollen {
     void addList(Flex& content);
     void refresh();
     bool pending() const { return m_pending.has_value() || m_radio.has_value(); }
-    std::string editorTitle() const;
-    std::string_view editorIcon() const;
-    void buildEditor(Flex& content);
-    void buildFooter(Flex& footer);
-    void discard();
 
   private:
     using Clock = std::chrono::steady_clock;
@@ -44,6 +39,9 @@ namespace pollen {
       Clock::time_point deadline;
     };
     static std::expected<Status, std::string> snapshot();
+    void showEditor();
+    void buildEditor(Flex& content);
+    void buildFooter(Flex& footer);
     void addConnection(Flex& content, const Status& status);
     void addIp(Flex& content, bool ipv6);
     void updateSave();

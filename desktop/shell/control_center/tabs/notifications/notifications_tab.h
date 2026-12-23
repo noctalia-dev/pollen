@@ -1,8 +1,8 @@
 #pragma once
 
 #include "icons/icon_resolver.h"
+#include "render/animation/animation_manager.h"
 #include "shell/control_center/tab.h"
-#include "shell/control_center/tabs/notifications/filter_slide.h"
 #include "shell/control_center/tabs/notifications/history_model.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
@@ -48,9 +48,8 @@ private:
   void invokeNotificationAction(uint32_t id, const std::string& actionKey);
   bool refreshDataSnapshot();
   void syncDndButton();
-  void updateEmptyState(bool hasHistory, bool hasFiltered);
+  void updateEmptyState(bool hasFiltered);
 
-  // The filter slide keeps its snapshot; this only removes ids history no longer holds.
   void dropVanishedFiltered();
 
   NotificationManager& m_notifications;
@@ -64,9 +63,8 @@ private:
   VirtualListView* m_list = nullptr;
   Flex* m_emptyCard = nullptr;
   Label* m_emptyTitle = nullptr;
-  Label* m_emptyBody = nullptr;
   Button* m_clearAllButton = nullptr;
   Button* m_dndButton = nullptr;
   Segmented* m_filter = nullptr;
-  NotificationFilterSlide m_filterSlide;
+  AnimationManager::Id m_fade = 0;
 };

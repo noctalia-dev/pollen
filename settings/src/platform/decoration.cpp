@@ -28,4 +28,29 @@ namespace pollen {
     m_manager = nullptr;
     m_name = 0;
   }
+
+  ServerDecoration::ServerDecoration(std::function<void()> changed) : m_changed(std::move(changed)) {}
+
+  void ServerDecoration::attach(DecorationManager& extension, xdg_toplevel* role) {
+    if (!extension.manager()) {
+      return;
+    }
+    m_decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(extension.manager(), role);
+    static const zxdg_toplevel_decoration_v1_listener listener{
+        .configure = [](void* data, zxdg_toplevel_decoration_v1*, std::uint32_t mode) {
+          auto& self = *static_cast<ServerDecoration*>(data);
+          self.m_active = mode == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
+          self.m_changed();
+        }
+    };
+    zxdg_toplevel_decoration_v1_add_listener(m_decoration, &listener, this);
+    zxdg_toplevel_decoration_v1_set_mode(m_decoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+  }
+
+  void ServerDecoration::detach() {
+    if (m_decoration) {
+      zxdg_toplevel_decoration_v1_destroy(m_decoration);
+    }
+    m_decoration = nullptr;
+  }
 } // namespace pollen

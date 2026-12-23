@@ -110,10 +110,6 @@ namespace pollen::desktop::config {
       return a.enabled == b.enabled && a.grid == b.grid && vectorEqual(a.widgets, b.widgets, desktopWidgetEqual);
     }
 
-    bool lockscreenWidgetsConfigEqual(const LockscreenWidgetsConfig& a, const LockscreenWidgetsConfig& b) {
-      return a.enabled == b.enabled && a.grid == b.grid && vectorEqual(a.widgets, b.widgets, desktopWidgetEqual);
-    }
-
     // Compares two bars ignoring their monitor-override lists (those are resolved + compared separately by
     // barConfigEqual). BarConfig's defaulted operator== covers every field, so new bar fields participate
     // automatically; no list to keep in sync here.
@@ -225,7 +221,6 @@ namespace pollen::desktop::config {
         && widgetMapEqual(a.widgets, b.widgets)
         && desktopWidgetsConfigEqual(a.desktopWidgets, b.desktopWidgets)
         && a.hotCorners == b.hotCorners
-        && lockscreenWidgetsConfigEqual(a.lockscreenWidgets, b.lockscreenWidgets)
         && a.wallpaper == b.wallpaper
         && a.backdrop == b.backdrop
         && a.lockscreen == b.lockscreen
@@ -255,7 +250,6 @@ namespace pollen::desktop::config {
         .bars = !vectorEqual(prev.bars, next.bars, barConfigEqual),
         .widgets = !widgetMapEqual(prev.widgets, next.widgets),
         .desktopWidgets = !desktopWidgetsConfigEqual(prev.desktopWidgets, next.desktopWidgets),
-        .lockscreenWidgets = !lockscreenWidgetsConfigEqual(prev.lockscreenWidgets, next.lockscreenWidgets),
         .wallpaper = !(prev.wallpaper == next.wallpaper),
         .backdrop = !(prev.backdrop == next.backdrop),
         .lockscreen = !(prev.lockscreen == next.lockscreen),

@@ -437,17 +437,6 @@ namespace pollen::desktop::config {
       parseWidgetsPlacementSection(*desktopWidgetsTbl, desktopWidgets.grid, desktopWidgets.widgets, "desktop_widgets");
     }
 
-    // Parse [lockscreen_widgets]
-    if (const auto* lockscreenWidgetsTbl = tbl["lockscreen_widgets"].as_table()) {
-      auto& lockscreenWidgets = config.lockscreenWidgets;
-      if (auto v = (*lockscreenWidgetsTbl)["enabled"].value<bool>()) {
-        lockscreenWidgets.enabled = *v;
-      }
-      parseWidgetsPlacementSection(
-          *lockscreenWidgetsTbl, lockscreenWidgets.grid, lockscreenWidgets.widgets, "lockscreen_widgets"
-      );
-    }
-
     // Parse [plugin_settings."author/plugin"]: open-ended per-plugin setting maps,
     // validated against the manifest schema (not the static pluginsSchema). Keys may
     // contain '/', so this is a top-level table rather than nested under [plugins].
