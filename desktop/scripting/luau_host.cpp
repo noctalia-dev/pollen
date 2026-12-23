@@ -4,13 +4,12 @@
 #include "core/log.h"
 #include "icons/icon_resolver.h"
 #include "launcher/fuzzy_match.h"
-#include "lua.h"
 #include "luacode.h"
-#include "lualib.h"
 #include "net/http_client.h"
 #include "notification/notifications.h"
 #include "render/core/color.h"
 #include "render/text/font_registry.h"
+#include "scripting/api/lua_marshal.h"
 #include "scripting/plugin_bindings.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_source_paths.h"
@@ -53,6 +52,8 @@
 #include <unordered_map>
 #include <variant>
 #include <vector>
+
+using namespace scripting;
 
 namespace {
   Logger kLog{"luau"};
@@ -231,36 +232,7 @@ namespace {
     }
   }
 
-  void setTableInteger(lua_State* L, const char* key, int value) {
-    lua_pushinteger(L, value);
-    lua_setfield(L, -2, key);
-  }
-
-  void setTableNumber(lua_State* L, const char* key, double value) {
-    lua_pushnumber(L, value);
-    lua_setfield(L, -2, key);
-  }
-
-  // Pushes an optional as a number, or leaves the key absent (nil) when it has no value, which is
-  // the Luau-idiomatic way to say "this machine has no such sensor".
-  template <typename T> void setTableOptionalNumber(lua_State* L, const char* key, const std::optional<T>& value) {
-    if (!value.has_value()) {
-      return;
-    }
-    setTableNumber(L, key, static_cast<double>(*value));
-  }
-
-  void setTableString(lua_State* L, const char* key, const std::string& value) {
-    lua_pushlstring(L, value.data(), value.size());
-    lua_setfield(L, -2, key);
-  }
-
-  void setTableBool(lua_State* L, const char* key, bool value) {
-    lua_pushboolean(L, value ? 1 : 0);
-    lua_setfield(L, -2, key);
-  }
-
-  void pushNightLightState(lua_State* L, const scripting::ScriptNightLightState& state) {
+  void pushNightLightState(lua_State* L, const ScriptNightLightState& state) {
     lua_createtable(L, 0, 10);
     setTableBool(L, "enabled", state.enabled);
     setTableBool(L, "force", state.force);
@@ -274,20 +246,9 @@ namespace {
     setTableInteger(L, "temperatureOverride", state.temperatureOverride);
   }
 
-  LuauHost* hostForState(lua_State* L) {
-    lua_getglobal(L, kHostKey);
-    auto* host = static_cast<LuauHost*>(lua_touserdata(L, -1));
-    lua_pop(L, 1);
-    return host;
-  }
-
   int luau_log(lua_State* L) {
     const char* msg = luaL_checkstring(L, 1);
-    if (auto* host = hostForState(L)) {
-      host->scriptLog(msg);
-    } else {
-      kLog.info("{}", msg);
-    }
+    boundOwner<LuauHost>(L).scriptLog(msg);
     return 0;
   }
 
@@ -313,15 +274,11 @@ namespace {
 
     luaL_checktype(L, 2, LUA_TFUNCTION);
 
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
     const auto timeout = commandTimeoutFromLua(L);
     const int callbackRef = lua_ref(L, 2);
-    const bool ok = host->startAsyncProcess(std::move(args), callbackRef, timeout);
+    const bool ok = host.startAsyncProcess(std::move(args), callbackRef, timeout);
     if (!ok) {
       lua_unref(L, callbackRef);
     }
@@ -330,18 +287,13 @@ namespace {
   }
 
   int luau_runStream(lua_State* L) {
-    size_t len = 0;
-    const char* cmd = luaL_checklstring(L, 1, &len);
+    const std::string_view cmd = checkString(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
 
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
     const int callbackRef = lua_ref(L, 2);
-    bool ok = host->startStream(std::string(cmd, len), callbackRef);
+    bool ok = host.startStream(std::string(cmd), callbackRef);
     if (!ok) {
       lua_unref(L, callbackRef);
     }
@@ -350,9 +302,8 @@ namespace {
   }
 
   int luau_runInTerminal(lua_State* L) {
-    size_t len = 0;
-    const char* cmd = luaL_checklstring(L, 1, &len);
-    bool ok = startDetachedCommandInTerminalAsync(std::string(cmd, len));
+    const std::string_view cmd = checkString(L, 1);
+    bool ok = startDetachedCommandInTerminalAsync(std::string(cmd));
     lua_pushboolean(L, ok ? 1 : 0);
     return 1;
   }
@@ -364,9 +315,8 @@ namespace {
   }
 
   int luau_flatpakAppInstalled(lua_State* L) {
-    size_t len = 0;
-    const char* appId = luaL_checklstring(L, 1, &len);
-    lua_pushboolean(L, process::flatpakAppInstalled(std::string_view(appId, len)) ? 1 : 0);
+    const std::string_view appId = checkString(L, 1);
+    lua_pushboolean(L, process::flatpakAppInstalled(appId) ? 1 : 0);
     return 1;
   }
 
@@ -376,35 +326,27 @@ namespace {
   }
 
   int luau_focusedOutputName(lua_State* L) {
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
-    if (auto name = host->scriptFocusedOutputName(); name.has_value() && !name->empty()) {
-      lua_pushlstring(L, name->data(), name->size());
+    if (auto name = host.scriptFocusedOutputName(); name.has_value() && !name->empty()) {
+      pushString(L, *name);
       return 1;
     }
 
     // Runs on a script worker: read the main thread's published copy, never live Wayland state.
-    const std::string name = host->api().focusedOutputName();
+    const std::string name = host.api().focusedOutputName();
     if (name.empty()) {
       lua_pushnil(L);
       return 1;
     }
 
-    lua_pushlstring(L, name.data(), name.size());
+    pushString(L, name);
     return 1;
   }
 
   int luau_outputs(lua_State* L) {
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_newtable(L);
-      return 1;
-    }
-    const auto outputs = host->api().outputs();
+    auto& host = boundOwner<LuauHost>(L);
+    const auto outputs = host.api().outputs();
     lua_createtable(L, static_cast<int>(outputs.size()), 0);
     int index = 1;
     for (const auto& out : outputs) {
@@ -429,11 +371,8 @@ namespace {
   // [system.monitor] is disabled, in which case latest() would serve zeros that a plugin could not
   // tell apart from a real idle reading.
   SystemMonitorService* runningMonitorForState(lua_State* L) {
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      return nullptr;
-    }
-    auto* monitor = host->api().systemMonitor();
+    auto& host = boundOwner<LuauHost>(L);
+    auto* monitor = host.api().systemMonitor();
     if (monitor == nullptr || !monitor->isRunning()) {
       return nullptr;
     }
@@ -459,7 +398,7 @@ namespace {
       return 1;
     }
 
-    hostForState(L)->ensureSystemStatsRetained();
+    boundOwner<LuauHost>(L).ensureSystemStatsRetained();
     const SystemStats stats = monitor->latest();
 
     lua_createtable(L, 0, 7);
@@ -526,8 +465,7 @@ namespace {
 
   int luau_setGpuMonitoring(lua_State* L) {
     luaL_checktype(L, 1, LUA_TBOOLEAN);
-    auto* host = hostForState(L);
-    lua_pushboolean(L, host != nullptr && host->setGpuMonitoring(lua_toboolean(L, 1) != 0));
+    lua_pushboolean(L, boundOwner<LuauHost>(L).setGpuMonitoring(lua_toboolean(L, 1) != 0) ? 1 : 0);
     return 1;
   }
 
@@ -541,14 +479,14 @@ namespace {
   // Cores are in /proc/stat order. Offline cores are absent from that file, so the length can
   // change across calls and an entry's position is not its core id.
   int luau_cpuCores(lua_State* L) {
-    auto* host = hostForState(L);
+    auto& host = boundOwner<LuauHost>(L);
     auto* monitor = runningMonitorForState(L);
-    if (host == nullptr || monitor == nullptr) {
+    if (monitor == nullptr) {
       lua_pushnil(L);
       return 1;
     }
 
-    host->ensureCpuCoresRetained();
+    host.ensureCpuCoresRetained();
     const std::vector<double> cores = monitor->latest().cpuCoreUsagePercent;
     if (cores.empty()) {
       lua_pushnil(L);
@@ -584,17 +522,16 @@ namespace {
   // is unavailable or the path cannot be sampled. Each distinct valid path is retained until the
   // plugin is unloaded; ~ is expanded before the path is normalized.
   int luau_diskStats(lua_State* L) {
-    size_t pathLen = 0;
-    const char* rawPath = luaL_checklstring(L, 1, &pathLen);
-    std::filesystem::path path = FileUtils::expandUserPath(std::string(rawPath, pathLen));
+    const std::string_view rawPath = checkString(L, 1);
+    std::filesystem::path path = FileUtils::expandUserPath(std::string(rawPath));
     if (path.empty() || !path.is_absolute()) {
       luaL_argerror(L, 1, "expected an absolute path or ~/...");
     }
     const std::string normalizedPath = path.lexically_normal().string();
 
-    auto* host = hostForState(L);
+    auto& host = boundOwner<LuauHost>(L);
     auto* monitor = runningMonitorForState(L);
-    if (host == nullptr || monitor == nullptr || !host->ensureDiskPathRetained(normalizedPath)) {
+    if (monitor == nullptr || !host.ensureDiskPathRetained(normalizedPath)) {
       lua_pushnil(L);
       return 1;
     }
@@ -625,27 +562,23 @@ namespace {
 
   // appIconPath(appIdOrIconName, sizePx?) -> absolute icon file path or nil.
   int luau_appIconPath(lua_State* L) {
-    size_t len = 0;
-    const char* appId = luaL_checklstring(L, 1, &len);
+    const std::string_view appId = checkString(L, 1);
     const int targetSize = luaL_optinteger(L, 2, 0);
     static thread_local IconResolver resolver;
-    const auto path = resolver.resolveAppOrIconName(std::string(appId, len), targetSize);
+    const auto path = resolver.resolveAppOrIconName(std::string(appId), targetSize);
     if (path.empty()) {
       lua_pushnil(L);
     } else {
-      lua_pushlstring(L, path.data(), path.size());
+      pushString(L, path);
     }
     return 1;
   }
 
   int luau_setWallpaperEnabled(lua_State* L) {
-    size_t len = 0;
-    const char* connector = luaL_checklstring(L, 1, &len);
+    const std::string_view connector = checkString(L, 1);
     luaL_checktype(L, 2, LUA_TBOOLEAN);
     const bool enabled = lua_toboolean(L, 2) != 0;
-    if (auto* host = hostForState(L)) {
-      host->scriptSetWallpaperEnabled(std::string(connector, len), enabled);
-    }
+    boundOwner<LuauHost>(L).scriptSetWallpaperEnabled(std::string(connector), enabled);
     return 0;
   }
 
@@ -655,105 +588,82 @@ namespace {
     std::string connector;
     std::string path;
     if (lua_gettop(L) >= 2 && !lua_isnil(L, 2)) {
-      size_t connectorLen = 0;
-      const char* connectorStr = luaL_checklstring(L, 1, &connectorLen);
-      size_t pathLen = 0;
-      const char* pathStr = luaL_checklstring(L, 2, &pathLen);
-      connector.assign(connectorStr, connectorLen);
-      path.assign(pathStr, pathLen);
+      const std::string_view connectorStr = checkString(L, 1);
+      const std::string_view pathStr = checkString(L, 2);
+      connector = connectorStr;
+      path = pathStr;
     } else {
-      size_t pathLen = 0;
-      const char* pathStr = luaL_checklstring(L, 1, &pathLen);
-      path.assign(pathStr, pathLen);
+      const std::string_view pathStr = checkString(L, 1);
+      path = pathStr;
     }
-    if (auto* host = hostForState(L)) {
-      host->scriptSetWallpaper(std::move(connector), std::move(path));
-    }
+    boundOwner<LuauHost>(L).scriptSetWallpaper(std::move(connector), std::move(path));
     return 0;
   }
 
   int luau_wallpaperPath(lua_State* L) {
-    size_t len = 0;
-    const char* outputName = luaL_checklstring(L, 1, &len);
-    auto* host = hostForState(L);
-    const auto path = host != nullptr ? host->api().wallpaperPath(std::string(outputName, len)) : std::nullopt;
+    const std::string_view outputName = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    const auto path = host.api().wallpaperPath(std::string(outputName));
     if (!path.has_value() || path->empty()) {
       lua_pushnil(L);
       return 1;
     }
-    lua_pushlstring(L, path->data(), path->size());
+    pushString(L, *path);
     return 1;
   }
 
   int luau_setWallpaperMask(lua_State* L) {
-    size_t outputLen = 0;
-    const char* outputName = luaL_checklstring(L, 1, &outputLen);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      return 0;
-    }
+    const std::string_view outputName = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
     if (lua_isnoneornil(L, 2)) {
-      host->scriptSetWallpaperMask(std::string(outputName, outputLen), {}, {});
+      host.scriptSetWallpaperMask(std::string(outputName), {}, {});
       return 0;
     }
 
     luaL_checktype(L, 2, LUA_TTABLE);
     lua_getfield(L, 2, "path");
-    size_t pathLen = 0;
-    const char* path = luaL_checklstring(L, -1, &pathLen);
+    const std::string_view path = checkString(L, -1);
     lua_pop(L, 1);
     lua_getfield(L, 2, "wallpaperPath");
-    size_t wallpaperLen = 0;
-    const char* wallpaperPath = luaL_checklstring(L, -1, &wallpaperLen);
+    const std::string_view wallpaperPath = checkString(L, -1);
     lua_pop(L, 1);
-    host->scriptSetWallpaperMask(
-        std::string(outputName, outputLen), std::string(path, pathLen), std::string(wallpaperPath, wallpaperLen)
-    );
+    host.scriptSetWallpaperMask(std::string(outputName), std::string(path), std::string(wallpaperPath));
     return 0;
   }
 
   // Any effective shell config value by dotted path. Array indices in the path are zero-based.
   int luau_getSetting(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    auto* host = hostForState(L);
-    if (host != nullptr) {
-      host->recordSettingRead(std::string_view(path, len));
-    }
-    const auto snapshot = host != nullptr ? host->api().configSnapshot() : nullptr;
+    const std::string_view path = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    host.recordSettingRead(path);
+    const auto snapshot = host.api().configSnapshot();
     if (snapshot == nullptr) {
       lua_pushnil(L);
       return 1;
     }
-    scripting::pushConfigSetting(L, *snapshot, std::string_view(path, len));
+    pushConfigSetting(L, *snapshot, path);
     if (lua_isnil(L, -1)) {
-      kLog.warn("plugin {}: getSetting('{}') matched no config key", host->runtimeName(), std::string_view(path, len));
+      kLog.warn("plugin {}: getSetting('{}') matched no config key", host.runtimeName(), path);
     }
     return 1;
   }
 
   // togglePanel("author/plugin:panel"): toggle a host panel by id.
   int luau_togglePanel(lua_State* L) {
-    size_t len = 0;
-    const char* panelId = luaL_checklstring(L, 1, &len);
-    if (auto* host = hostForState(L)) {
-      host->scriptTogglePanel(std::string(panelId, len));
-    }
+    const std::string_view panelId = checkString(L, 1);
+    boundOwner<LuauHost>(L).scriptTogglePanel(std::string(panelId));
     return 0;
   }
 
   // openSettings(): open the settings window at this plugin's own settings. The plugin id comes
   // from the host, so a plugin can only ever open its own page.
   int luau_openSettings(lua_State* L) {
-    if (auto* host = hostForState(L)) {
-      host->scriptOpenSettings();
-    }
+    boundOwner<LuauHost>(L).scriptOpenSettings();
     return 0;
   }
 
   int luau_isDarkMode(lua_State* L) {
-    auto* host = hostForState(L);
-    lua_pushboolean(L, host != nullptr && host->api().isDarkMode() ? 1 : 0);
+    lua_pushboolean(L, boundOwner<LuauHost>(L).api().isDarkMode() ? 1 : 0);
     return 1;
   }
 
@@ -761,30 +671,25 @@ namespace {
   // Resolves a color role (e.g. "primary", "surface", "on_surface") against the
   // active theme palette. Returns nil for unknown role names.
   int luau_getColor(lua_State* L) {
-    size_t len = 0;
-    const char* role = luaL_checklstring(L, 1, &len);
-    const auto colorRole = colorRoleFromToken(std::string_view(role, len));
+    const std::string_view role = checkString(L, 1);
+    const auto colorRole = colorRoleFromToken(role);
     if (!colorRole.has_value()) {
       lua_pushnil(L);
       return 1;
     }
     const std::string hex = formatRgbHex(colorForRoleSnapshot(*colorRole));
-    lua_pushlstring(L, hex.data(), hex.size());
+    pushString(L, hex);
     return 1;
   }
 
   int luau_wallpaperDirectory(lua_State* L) {
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
-    const std::string directory = host->api().wallpaperDirectory();
+    auto& host = boundOwner<LuauHost>(L);
+    const std::string directory = host.api().wallpaperDirectory();
     if (directory.empty()) {
       lua_pushnil(L);
       return 1;
     }
-    lua_pushlstring(L, directory.data(), directory.size());
+    pushString(L, directory);
     return 1;
   }
 
@@ -792,22 +697,17 @@ namespace {
     const int count = lua_gettop(L);
     luaL_checktype(L, 1, LUA_TFUNCTION);
 
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
     std::vector<std::string> needles;
     needles.reserve(static_cast<std::size_t>(std::max(0, count - 1)));
     for (int i = 2; i <= count; ++i) {
-      size_t len = 0;
-      const char* needle = luaL_checklstring(L, i, &len);
-      needles.emplace_back(needle, len);
+      const std::string_view needle = checkString(L, i);
+      needles.emplace_back(needle);
     }
 
     const int callbackRef = lua_ref(L, 1);
-    bool ok = host->startAsyncProcessMatch(std::move(needles), callbackRef);
+    bool ok = host.startAsyncProcessMatch(std::move(needles), callbackRef);
     if (!ok) {
       lua_unref(L, callbackRef);
     }
@@ -831,8 +731,8 @@ namespace {
   }
 
   // Reads the optional options table of platform.notify/notifyError at `index`.
-  scripting::ScriptNotifyActions readNotifyOptions(lua_State* L, int index, const char* api) {
-    scripting::ScriptNotifyActions out;
+  ScriptNotifyActions readNotifyOptions(lua_State* L, int index, const char* api) {
+    ScriptNotifyActions out;
     if (lua_isnoneornil(L, index)) {
       return out;
     }
@@ -901,40 +801,26 @@ namespace {
   int luau_notify(lua_State* L) {
     const char* title = luaL_checkstring(L, 1);
     const char* body = luaL_optstring(L, 2, "");
-    scripting::ScriptNotifyActions actions = readNotifyOptions(L, 3, "platform.notify");
-    if (auto* host = hostForState(L)) {
-      host->scriptNotifyInfo(title, body, std::move(actions));
-    } else {
-      notify::info("Pollen Desktop", title, body);
-    }
+    ScriptNotifyActions actions = readNotifyOptions(L, 3, "platform.notify");
+    boundOwner<LuauHost>(L).scriptNotifyInfo(title, body, std::move(actions));
     return 0;
   }
 
   int luau_notifyError(lua_State* L) {
     const char* title = luaL_checkstring(L, 1);
     const char* body = luaL_optstring(L, 2, "");
-    scripting::ScriptNotifyActions actions = readNotifyOptions(L, 3, "platform.notifyError");
-    if (auto* host = hostForState(L)) {
-      host->scriptNotifyError(title, body, std::move(actions));
-    } else {
-      notify::error("Pollen Desktop", title, body);
-    }
+    ScriptNotifyActions actions = readNotifyOptions(L, 3, "platform.notifyError");
+    boundOwner<LuauHost>(L).scriptNotifyError(title, body, std::move(actions));
     return 0;
   }
 
   int luau_copyToClipboard(lua_State* L) {
-    size_t textLen = 0;
-    const char* text = luaL_checklstring(L, 1, &textLen);
-    size_t mimeLen = 0;
-    const char* mimeType = luaL_checklstring(L, 2, &mimeLen);
+    const std::string_view text = checkString(L, 1);
+    const std::string_view mimeType = checkString(L, 2);
 
-    bool ok = textLen > 0 && mimeLen > 0;
+    bool ok = !text.empty() && !mimeType.empty();
     if (ok) {
-      if (auto* host = hostForState(L)) {
-        ok = host->scriptCopyToClipboard(std::string(text, textLen), std::string(mimeType, mimeLen));
-      } else {
-        ok = false;
-      }
+      ok = boundOwner<LuauHost>(L).scriptCopyToClipboard(std::string(text), std::string(mimeType));
     }
 
     lua_pushboolean(L, ok ? 1 : 0);
@@ -952,8 +838,8 @@ namespace {
   // scheme-filtered host-side, so a plugin can hand it to xdg-open. Read-only by design: plugins
   // observe the shell's calendar, they do not mutate it.
   int luau_calendarEvents(lua_State* L) {
-    auto* host = hostForState(L);
-    const auto snapshot = host == nullptr ? nullptr : host->api().calendarEvents();
+    auto& host = boundOwner<LuauHost>(L);
+    const auto snapshot = host.api().calendarEvents();
     if (!snapshot || !snapshot->valid) {
       lua_pushnil(L);
       return 1;
@@ -986,8 +872,8 @@ namespace {
   //
   // The service projects position at read time using the same clock as the bar.
   int luau_mediaPlayer(lua_State* L) {
-    auto* host = hostForState(L);
-    const auto player = host == nullptr ? std::nullopt : host->api().mediaPlayer();
+    auto& host = boundOwner<LuauHost>(L);
+    const auto player = host.api().mediaPlayer();
     if (!player) {
       lua_pushnil(L);
       return 1;
@@ -1002,7 +888,7 @@ namespace {
     lua_createtable(L, static_cast<int>(player->artists.size()), 0);
     int index = 1;
     for (const auto& artist : player->artists) {
-      lua_pushlstring(L, artist.data(), artist.size());
+      pushString(L, artist);
       lua_rawseti(L, -2, index);
       ++index;
     }
@@ -1017,13 +903,9 @@ namespace {
   }
 
   int luau_clipboardText(lua_State* L) {
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
-    if (const auto text = host->api().clipboardText(); text.has_value()) {
-      lua_pushlstring(L, text->data(), text->size());
+    auto& host = boundOwner<LuauHost>(L);
+    if (const auto text = host.api().clipboardText(); text.has_value()) {
+      pushString(L, *text);
     } else {
       lua_pushnil(L);
     }
@@ -1042,16 +924,14 @@ namespace {
   }
 
   int luau_expandPath(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    const std::string expanded = FileUtils::expandUserPath(std::string(path, len)).string();
-    lua_pushlstring(L, expanded.data(), expanded.size());
+    const std::string_view path = checkString(L, 1);
+    const std::string expanded = FileUtils::expandUserPath(std::string(path)).string();
+    pushString(L, expanded);
     return 1;
   }
 
   int luau_formatTime(lua_State* L) {
-    size_t patternLen = 0;
-    const char* pattern = luaL_checklstring(L, 1, &patternLen);
+    const std::string_view pattern = checkString(L, 1);
 
     std::int64_t unixSeconds = 0;
     if (lua_isnoneornil(L, 2)) {
@@ -1066,56 +946,51 @@ namespace {
 
     std::string_view timezone;
     if (!lua_isnoneornil(L, 3)) {
-      size_t timezoneLen = 0;
-      const char* timezonePtr = luaL_checklstring(L, 3, &timezoneLen);
-      timezone = std::string_view(timezonePtr, timezoneLen);
+      const std::string_view timezonePtr = checkString(L, 3);
+      timezone = timezonePtr;
     }
 
-    const std::string result = timezone.empty()
-        ? formatLocalUnixTime(unixSeconds, std::string_view(pattern, patternLen))
-        : formatTimezoneUnixTime(unixSeconds, std::string_view(pattern, patternLen), timezone);
-    lua_pushlstring(L, result.data(), result.size());
+    const std::string result = timezone.empty() ? formatLocalUnixTime(unixSeconds, pattern)
+                                                : formatTimezoneUnixTime(unixSeconds, pattern, timezone);
+    pushString(L, result);
     return 1;
   }
 
   int luau_timeFormat(lua_State* L) {
-    auto* host = hostForState(L);
-    std::string format = host != nullptr ? host->api().timeFormat() : std::string{};
+    auto& host = boundOwner<LuauHost>(L);
+    std::string format = host.api().timeFormat();
     if (format.empty()) {
       format = "%H:%M";
     }
-    lua_pushlstring(L, format.data(), format.size());
+    pushString(L, format);
     return 1;
   }
 
   int luau_dateFormat(lua_State* L) {
-    auto* host = hostForState(L);
-    std::string format = host != nullptr ? host->api().dateFormat() : std::string{};
+    auto& host = boundOwner<LuauHost>(L);
+    std::string format = host.api().dateFormat();
     if (format.empty()) {
       format = "%A, %x";
     }
-    lua_pushlstring(L, format.data(), format.size());
+    pushString(L, format);
     return 1;
   }
 
   int luau_isValidTimezone(lua_State* L) {
-    size_t len = 0;
-    const char* name = luaL_checklstring(L, 1, &len);
-    lua_pushboolean(L, isValidTimezone(std::string_view(name, len)) ? 1 : 0);
+    const std::string_view name = checkString(L, 1);
+    lua_pushboolean(L, isValidTimezone(name) ? 1 : 0);
     return 1;
   }
 
   int luau_setUpdateInterval(lua_State* L) {
     const int ms = static_cast<int>(luaL_checknumber(L, 1));
-    if (auto* host = hostForState(L)) {
-      host->scriptSetUpdateInterval(ms);
-    }
+    boundOwner<LuauHost>(L).scriptSetUpdateInterval(ms);
     return 0;
   }
 
   // Filesystem path resolution: ~ -> $HOME, absolute paths verbatim, otherwise relative
   // to the plugin's own directory. No sandbox: the trust model allows any path.
-  std::filesystem::path resolveHostPath(LuauHost* host, std::string_view path) {
+  std::filesystem::path resolveHostPath(LuauHost& host, std::string_view path) {
     if (path.empty()) {
       return {};
     }
@@ -1125,30 +1000,26 @@ namespace {
     if (path[0] == '/') {
       return std::filesystem::path(path);
     }
-    return host->pluginDir() / path;
+    return host.pluginDir() / path;
   }
 
   int luau_openPath(lua_State* L) {
-    std::size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    if (len == 0) {
+    const std::string_view path = checkString(L, 1);
+    if (path.empty()) {
       luaL_error(L, "platform.openPath: path must not be empty");
     }
-    if (auto* host = hostForState(L)) {
-      host->scriptOpenPath(resolveHostPath(host, std::string_view(path, len)).string());
-    }
+    auto& host = boundOwner<LuauHost>(L);
+    host.scriptOpenPath(resolveHostPath(host, path).string());
     return 0;
   }
 
   int luau_revealPath(lua_State* L) {
-    std::size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    if (len == 0) {
+    const std::string_view path = checkString(L, 1);
+    if (path.empty()) {
       luaL_error(L, "platform.revealPath: path must not be empty");
     }
-    if (auto* host = hostForState(L)) {
-      host->scriptRevealPath(resolveHostPath(host, std::string_view(path, len)).string());
-    }
+    auto& host = boundOwner<LuauHost>(L);
+    host.scriptRevealPath(resolveHostPath(host, path).string());
     return 0;
   }
 
@@ -1157,13 +1028,12 @@ namespace {
   // after an already-blown budget is not blamed. Wrap bindings that can block.
   class BudgetCrossingScope {
   public:
-    BudgetCrossingScope(LuauHost* host, std::string_view binding, std::string_view detail)
-        : m_host(host), m_binding(binding), m_detail(detail),
-          m_armed(host != nullptr && !host->budgetDeadlineCrossed()) {}
+    BudgetCrossingScope(LuauHost& host, std::string_view binding, std::string_view detail)
+        : m_host(host), m_binding(binding), m_detail(detail), m_armed(!host.budgetDeadlineCrossed()) {}
 
     ~BudgetCrossingScope() {
-      if (m_armed && m_host->budgetDeadlineCrossed()) {
-        m_host->recordBudgetCrossing(m_binding, m_detail);
+      if (m_armed && m_host.budgetDeadlineCrossed()) {
+        m_host.recordBudgetCrossing(m_binding, m_detail);
       }
     }
 
@@ -1173,37 +1043,31 @@ namespace {
     BudgetCrossingScope& operator=(BudgetCrossingScope&&) = delete;
 
   private:
-    LuauHost* m_host;
+    LuauHost& m_host;
     std::string_view m_binding;
     std::string_view m_detail;
     bool m_armed;
   };
 
   int luau_sound_load(lua_State* L) {
-    size_t nameLen = 0;
-    const char* name = luaL_checklstring(L, 1, &nameLen);
-    if (nameLen == 0) {
+    const std::string_view name = checkString(L, 1);
+    if (name.empty()) {
       luaL_argerror(L, 1, "expected a non-empty sound name");
       return 0;
     }
 
-    size_t pathLen = 0;
-    const char* path = luaL_checklstring(L, 2, &pathLen);
-    if (pathLen == 0) {
+    const std::string_view path = checkString(L, 2);
+    if (path.empty()) {
       luaL_argerror(L, 2, "expected a non-empty path");
       return 0;
     }
     luaL_checktype(L, 3, LUA_TFUNCTION);
 
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
-    const std::string resolvedPath = resolveHostPath(host, std::string_view(path, pathLen)).string();
+    const std::string resolvedPath = resolveHostPath(host, path).string();
     const int callbackRef = lua_ref(L, 3);
-    const bool accepted = host->scriptLoadSound(std::string(name, nameLen), resolvedPath, callbackRef);
+    const bool accepted = host.scriptLoadSound(std::string(name), resolvedPath, callbackRef);
     if (!accepted) {
       lua_unref(L, callbackRef);
     }
@@ -1212,23 +1076,19 @@ namespace {
   }
 
   int luau_sound_play(lua_State* L) {
-    size_t nameLen = 0;
-    const char* name = luaL_checklstring(L, 1, &nameLen);
-    if (nameLen == 0) {
+    const std::string_view name = checkString(L, 1);
+    if (name.empty()) {
       luaL_argerror(L, 1, "expected a non-empty sound name");
       return 0;
     }
-    if (auto* host = hostForState(L)) {
-      host->scriptPlaySound(std::string(name, nameLen));
-    }
+    boundOwner<LuauHost>(L).scriptPlaySound(std::string(name));
     return 0;
   }
 
   // platform.osd.show(icon: string, value: string?, opts: { progress: number?, inactive: boolean? }?)
   int luau_osd_show(lua_State* L) {
-    size_t iconLen = 0;
-    const char* icon = luaL_checklstring(L, 1, &iconLen);
-    if (iconLen == 0) {
+    const std::string_view icon = checkString(L, 1);
+    if (icon.empty()) {
       luaL_argerror(L, 1, "expected a non-empty glyph name");
     }
     size_t valueLen = 0;
@@ -1262,23 +1122,15 @@ namespace {
       lua_pop(L, 1);
     }
 
-    if (auto* host = hostForState(L)) {
-      host->scriptShowOsd(std::string(icon, iconLen), std::string(value, valueLen), progress, inactive);
-    }
+    boundOwner<LuauHost>(L).scriptShowOsd(std::string(icon), std::string(value, valueLen), progress, inactive);
     return 0;
   }
 
   int luau_readFile(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      lua_pushstring(L, "no host");
-      return 2;
-    }
-    const BudgetCrossingScope budgetScope(host, "readFile", std::string_view(path, len));
-    std::ifstream file(resolveHostPath(host, std::string_view(path, len)), std::ios::binary);
+    const std::string_view path = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    const BudgetCrossingScope budgetScope(host, "readFile", path);
+    std::ifstream file(resolveHostPath(host, path), std::ios::binary);
     if (!file) {
       lua_pushnil(L);
       lua_pushstring(L, "cannot open file");
@@ -1287,22 +1139,17 @@ namespace {
     std::ostringstream ss;
     ss << file.rdbuf();
     const std::string contents = ss.str();
-    lua_pushlstring(L, contents.data(), contents.size());
+    pushString(L, contents);
     return 1;
   }
 
   int luau_readFileAsync(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
+    const std::string_view path = checkString(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
     const int callbackRef = lua_ref(L, 2);
-    const bool accepted = host->startAsyncFileRead(resolveHostPath(host, std::string_view(path, len)), callbackRef);
+    const bool accepted = host.startAsyncFileRead(resolveHostPath(host, path), callbackRef);
     if (!accepted) {
       lua_unref(L, callbackRef);
     }
@@ -1311,39 +1158,26 @@ namespace {
   }
 
   int luau_loadFont(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      lua_pushstring(L, "no host");
-      return 2;
-    }
-    const BudgetCrossingScope budgetScope(host, "loadFont", std::string_view(path, len));
-    const std::string family = text::registerFontFile(resolveHostPath(host, std::string_view(path, len)));
+    const std::string_view path = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    const BudgetCrossingScope budgetScope(host, "loadFont", path);
+    const std::string family = text::registerFontFile(resolveHostPath(host, path));
     if (family.empty()) {
       lua_pushnil(L);
       lua_pushstring(L, "failed to load font");
       return 2;
     }
-    lua_pushlstring(L, family.data(), family.size());
+    pushString(L, family);
     return 1;
   }
 
   int luau_writeFile(lua_State* L) {
-    size_t pathLen = 0;
-    const char* path = luaL_checklstring(L, 1, &pathLen);
-    size_t dataLen = 0;
-    const char* data = luaL_checklstring(L, 2, &dataLen);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      lua_pushstring(L, "no host");
-      return 2;
-    }
-    const BudgetCrossingScope budgetScope(host, "writeFile", std::string_view(path, pathLen));
+    const std::string_view path = checkString(L, 1);
+    const std::string_view data = checkString(L, 2);
+    auto& host = boundOwner<LuauHost>(L);
+    const BudgetCrossingScope budgetScope(host, "writeFile", path);
     // New files are owner-only from creation; replacing a file keeps its existing mode.
-    const std::filesystem::path target = resolveHostPath(host, std::string_view(path, pathLen));
+    const std::filesystem::path target = resolveHostPath(host, path);
     const int fd = ::open(target.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     if (fd < 0) {
       lua_pushboolean(L, 0);
@@ -1352,8 +1186,8 @@ namespace {
     }
     bool ok = true;
     size_t written = 0;
-    while (written < dataLen) {
-      const ssize_t n = ::write(fd, data + written, dataLen - written);
+    while (written < data.size()) {
+      const ssize_t n = ::write(fd, data.data() + written, data.size() - written);
       if (n < 0) {
         if (errno == EINTR) {
           continue;
@@ -1371,16 +1205,10 @@ namespace {
   }
 
   int luau_mkdirAll(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      lua_pushstring(L, "no host");
-      return 2;
-    }
-    const BudgetCrossingScope budgetScope(host, "mkdirAll", std::string_view(path, len));
-    const std::filesystem::path dir = resolveHostPath(host, std::string_view(path, len));
+    const std::string_view path = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    const BudgetCrossingScope budgetScope(host, "mkdirAll", path);
+    const std::filesystem::path dir = resolveHostPath(host, path);
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     if (ec) {
@@ -1398,16 +1226,10 @@ namespace {
   }
 
   int luau_removeFile(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      lua_pushstring(L, "no host");
-      return 2;
-    }
-    const BudgetCrossingScope budgetScope(host, "removeFile", std::string_view(path, len));
-    const std::filesystem::path file = resolveHostPath(host, std::string_view(path, len));
+    const std::string_view path = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    const BudgetCrossingScope budgetScope(host, "removeFile", path);
+    const std::filesystem::path file = resolveHostPath(host, path);
     std::error_code ec;
     if (std::filesystem::is_directory(file, ec)) {
       lua_pushboolean(L, 0);
@@ -1424,21 +1246,12 @@ namespace {
   }
 
   int luau_renameFile(lua_State* L) {
-    size_t fromLen = 0;
-    const char* from = luaL_checklstring(L, 1, &fromLen);
-    size_t toLen = 0;
-    const char* to = luaL_checklstring(L, 2, &toLen);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      lua_pushstring(L, "no host");
-      return 2;
-    }
-    const BudgetCrossingScope budgetScope(host, "renameFile", std::string_view(from, fromLen));
+    const std::string_view from = checkString(L, 1);
+    const std::string_view to = checkString(L, 2);
+    auto& host = boundOwner<LuauHost>(L);
+    const BudgetCrossingScope budgetScope(host, "renameFile", from);
     std::error_code ec;
-    std::filesystem::rename(
-        resolveHostPath(host, std::string_view(from, fromLen)), resolveHostPath(host, std::string_view(to, toLen)), ec
-    );
+    std::filesystem::rename(resolveHostPath(host, from), resolveHostPath(host, to), ec);
     if (ec) {
       lua_pushboolean(L, 0);
       lua_pushstring(L, ec.message().c_str());
@@ -1449,16 +1262,10 @@ namespace {
   }
 
   int luau_fileInfo(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      lua_pushstring(L, "no host");
-      return 2;
-    }
-    const BudgetCrossingScope budgetScope(host, "fileInfo", std::string_view(path, len));
-    const std::filesystem::path target = resolveHostPath(host, std::string_view(path, len));
+    const std::string_view path = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    const BudgetCrossingScope budgetScope(host, "fileInfo", path);
+    const std::filesystem::path target = resolveHostPath(host, path);
     std::error_code ec;
     const auto status = std::filesystem::status(target, ec);
     if (ec || !std::filesystem::exists(status)) {
@@ -1491,30 +1298,19 @@ namespace {
   }
 
   int luau_fileExists(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
-    const BudgetCrossingScope budgetScope(host, "fileExists", std::string_view(path, len));
+    const std::string_view path = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    const BudgetCrossingScope budgetScope(host, "fileExists", path);
     std::error_code ec;
-    lua_pushboolean(L, std::filesystem::exists(resolveHostPath(host, std::string_view(path, len)), ec) ? 1 : 0);
+    lua_pushboolean(L, std::filesystem::exists(resolveHostPath(host, path), ec) ? 1 : 0);
     return 1;
   }
 
   int luau_listDir(lua_State* L) {
-    size_t len = 0;
-    const char* path = luaL_checklstring(L, 1, &len);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      lua_pushstring(L, "no host");
-      return 2;
-    }
-    const BudgetCrossingScope budgetScope(host, "listDir", std::string_view(path, len));
-    const std::filesystem::path dir = resolveHostPath(host, std::string_view(path, len));
+    const std::string_view path = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    const BudgetCrossingScope budgetScope(host, "listDir", path);
+    const std::filesystem::path dir = resolveHostPath(host, path);
     std::error_code ec;
     if (!std::filesystem::is_directory(dir, ec)) {
       lua_pushnil(L);
@@ -1528,31 +1324,22 @@ namespace {
         break;
       }
       const std::string name = entry.path().filename().string();
-      lua_pushlstring(L, name.data(), name.size());
+      pushString(L, name);
       lua_rawseti(L, -2, index++);
     }
     return 1;
   }
 
   int luau_pluginDir(lua_State* L) {
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
-    const std::string dir = host->pluginDir().string();
-    lua_pushlstring(L, dir.data(), dir.size());
+    auto& host = boundOwner<LuauHost>(L);
+    const std::string dir = host.pluginDir().string();
+    pushString(L, dir);
     return 1;
   }
 
   int luau_pluginDataDir(lua_State* L) {
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      lua_pushstring(L, "no host");
-      return 2;
-    }
-    const std::string dir = scripting::plugin_paths::pluginDataDir(host->pluginId());
+    auto& host = boundOwner<LuauHost>(L);
+    const std::string dir = plugin_paths::pluginDataDir(host.pluginId());
     if (dir.empty()) {
       lua_pushnil(L);
       lua_pushstring(L, "no state directory");
@@ -1569,7 +1356,7 @@ namespace {
       lua_pushstring(L, ec.message().c_str());
       return 2;
     }
-    lua_pushlstring(L, dir.data(), dir.size());
+    pushString(L, dir);
     return 1;
   }
 
@@ -1607,34 +1394,27 @@ namespace {
   }
 
   int luau_tr(lua_State* L) {
-    size_t keyLen = 0;
-    const char* key = luaL_checklstring(L, 1, &keyLen);
-    auto* host = hostForState(L);
+    const std::string_view key = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
     const auto subst = readSubstTable(L, 2);
-    const std::string result =
-        host != nullptr ? host->translate(std::string_view(key, keyLen), subst) : std::string(key, keyLen);
-    lua_pushlstring(L, result.data(), result.size());
+    const std::string result = host.translate(key, subst);
+    pushString(L, result);
     return 1;
   }
 
   int luau_trp(lua_State* L) {
-    size_t keyLen = 0;
-    const char* key = luaL_checklstring(L, 1, &keyLen);
+    const std::string_view key = checkString(L, 1);
     const double count = luaL_checknumber(L, 2);
-    auto* host = hostForState(L);
+    auto& host = boundOwner<LuauHost>(L);
     auto subst = readSubstTable(L, 3);
     subst.insert_or_assign("count", numberToString(count));
 
-    const std::string base(key, keyLen);
-    if (host == nullptr) {
-      lua_pushlstring(L, base.data(), base.size());
-      return 1;
-    }
+    const std::string base(key);
     // Plural selection: prefer `<key>.one` / `<key>.other`, else the bare key.
     const std::string variant = base + (count == 1.0 ? ".one" : ".other");
-    const std::string useKey = host->hasTranslation(variant) ? variant : base;
-    const std::string result = host->translate(useKey, subst);
-    lua_pushlstring(L, result.data(), result.size());
+    const std::string useKey = host.hasTranslation(variant) ? variant : base;
+    const std::string result = host.translate(useKey, subst);
+    pushString(L, result);
     return 1;
   }
 
@@ -1680,11 +1460,7 @@ namespace {
   int luau_http(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
     HttpRequest request = httpRequestFromTable(L, 1);
     if (request.url.empty()) {
@@ -1693,7 +1469,7 @@ namespace {
     }
 
     const int callbackRef = lua_ref(L, 2);
-    const bool ok = host->startAsyncHttp(std::move(request), callbackRef);
+    const bool ok = host.startAsyncHttp(std::move(request), callbackRef);
     if (!ok) {
       lua_unref(L, callbackRef);
     }
@@ -1702,9 +1478,7 @@ namespace {
   }
 
   int luau_httpStreamStop(lua_State* L) {
-    if (auto* host = hostForState(L)) {
-      host->stopHttpStream(lua_tointeger(L, lua_upvalueindex(1)));
-    }
+    boundOwner<LuauHost>(L).stopHttpStream(lua_tointeger(L, lua_upvalueindex(2)));
     return 0;
   }
 
@@ -1712,11 +1486,7 @@ namespace {
     luaL_checktype(L, 1, LUA_TTABLE);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     luaL_checktype(L, 3, LUA_TFUNCTION);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
     HttpRequest request = httpRequestFromTable(L, 1);
     if (request.url.empty()) {
@@ -1726,7 +1496,7 @@ namespace {
 
     const int lineRef = lua_ref(L, 2);
     const int closeRef = lua_ref(L, 3);
-    const int streamKey = host->startHttpStream(std::move(request), lineRef, closeRef);
+    const int streamKey = host.startHttpStream(std::move(request), lineRef, closeRef);
     if (streamKey == 0) {
       lua_unref(L, lineRef);
       lua_unref(L, closeRef);
@@ -1735,27 +1505,22 @@ namespace {
     }
 
     lua_createtable(L, 0, 1);
+    lua_pushlightuserdata(L, &host);
     lua_pushinteger(L, streamKey);
-    lua_pushcclosure(L, luau_httpStreamStop, "httpStreamStop", 1);
+    lua_pushcclosure(L, luau_httpStreamStop, "httpStreamStop", 2);
     lua_setfield(L, -2, "stop");
     return 1;
   }
 
   int luau_download(lua_State* L) {
-    size_t urlLen = 0;
-    const char* url = luaL_checklstring(L, 1, &urlLen);
-    size_t destLen = 0;
-    const char* dest = luaL_checklstring(L, 2, &destLen);
+    const std::string_view url = checkString(L, 1);
+    const std::string_view dest = checkString(L, 2);
     luaL_checktype(L, 3, LUA_TFUNCTION);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
-    const std::string destPath = resolveHostPath(host, std::string_view(dest, destLen)).string();
+    const std::string destPath = resolveHostPath(host, dest).string();
     const int callbackRef = lua_ref(L, 3);
-    const bool ok = host->startAsyncDownload(std::string(url, urlLen), destPath, callbackRef);
+    const bool ok = host.startAsyncDownload(std::string(url), destPath, callbackRef);
     if (!ok) {
       lua_unref(L, callbackRef);
     }
@@ -1764,32 +1529,26 @@ namespace {
   }
 
   int luau_openColorPicker(lua_State* L) {
-    size_t colorLen = 0;
-    const char* colorText = luaL_checklstring(L, 1, &colorLen);
+    const std::string_view colorText = checkString(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
 
-    const std::string_view colorValue(colorText, colorLen);
-    if (colorValue.size() != 7 || colorValue.front() != '#') {
+    if (colorText.size() != 7 || colorText.front() != '#') {
       luaL_argerror(L, 1, "expected a color in #RRGGBB format");
       return 0;
     }
 
     Color initialColor;
     try {
-      initialColor = hex(colorValue);
+      initialColor = hex(colorText);
     } catch (const std::invalid_argument&) {
       luaL_argerror(L, 1, "expected a color in #RRGGBB format");
       return 0;
     }
 
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushboolean(L, 0);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
 
     const int callbackRef = lua_ref(L, 2);
-    const bool ok = host->startColorPicker(initialColor, callbackRef);
+    const bool ok = host.startColorPicker(initialColor, callbackRef);
     if (!ok) {
       lua_unref(L, callbackRef);
     }
@@ -1799,113 +1558,18 @@ namespace {
 
   // ── Lua <-> JSON (for the shared state store; values cross runtimes as JSON) ──
 
-  nlohmann::json luaToJson(lua_State* L, int idx, int depth = 0) {
-    if (depth > 32) {
-      return nullptr;
-    }
-    const int abs = idx > 0 ? idx : lua_gettop(L) + idx + 1;
-    switch (lua_type(L, abs)) {
-    case LUA_TBOOLEAN:
-      return lua_toboolean(L, abs) != 0;
-    case LUA_TNUMBER: {
-      const double n = lua_tonumber(L, abs);
-      if (std::isfinite(n) && n == std::floor(n) && std::abs(n) < 9.007199254740992e15) {
-        return static_cast<std::int64_t>(n);
-      }
-      return n;
-    }
-    case LUA_TSTRING: {
-      size_t len = 0;
-      const char* s = lua_tolstring(L, abs, &len);
-      return std::string(s, len);
-    }
-    case LUA_TTABLE: {
-      const int len = lua_objlen(L, abs);
-      if (len > 0) {
-        nlohmann::json array = nlohmann::json::array();
-        for (int i = 1; i <= len; ++i) {
-          lua_rawgeti(L, abs, i);
-          array.push_back(luaToJson(L, -1, depth + 1));
-          lua_pop(L, 1);
-        }
-        return array;
-      }
-      nlohmann::json object = nlohmann::json::object();
-      lua_pushnil(L);
-      while (lua_next(L, abs) != 0) {
-        if (lua_type(L, -2) == LUA_TSTRING) {
-          object[lua_tostring(L, -2)] = luaToJson(L, -1, depth + 1);
-        }
-        lua_pop(L, 1);
-      }
-      return object;
-    }
-    default:
-      return nullptr;
-    }
-  }
-
-  void jsonToLua(lua_State* L, const nlohmann::json& json) {
-    switch (json.type()) {
-    case nlohmann::json::value_t::boolean:
-      lua_pushboolean(L, json.get<bool>() ? 1 : 0);
-      break;
-    case nlohmann::json::value_t::number_integer:
-    case nlohmann::json::value_t::number_unsigned:
-      lua_pushnumber(L, static_cast<double>(json.get<std::int64_t>()));
-      break;
-    case nlohmann::json::value_t::number_float:
-      lua_pushnumber(L, json.get<double>());
-      break;
-    case nlohmann::json::value_t::string: {
-      const std::string s = json.get<std::string>();
-      lua_pushlstring(L, s.data(), s.size());
-      break;
-    }
-    case nlohmann::json::value_t::array: {
-      lua_createtable(L, static_cast<int>(json.size()), 0);
-      int i = 1;
-      for (const auto& item : json) {
-        jsonToLua(L, item);
-        lua_rawseti(L, -2, i++);
-      }
-      break;
-    }
-    case nlohmann::json::value_t::object: {
-      lua_createtable(L, 0, static_cast<int>(json.size()));
-      for (const auto& [key, value] : json.items()) {
-        jsonToLua(L, value);
-        lua_setfield(L, -2, key.c_str());
-      }
-      break;
-    }
-    default:
-      lua_pushnil(L);
-      break;
-    }
-  }
-
   int luau_state_set(lua_State* L) {
-    size_t keyLen = 0;
-    const char* key = luaL_checklstring(L, 1, &keyLen);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      return 0;
-    }
+    const std::string_view key = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
     const nlohmann::json value = lua_gettop(L) >= 2 ? luaToJson(L, 2) : nlohmann::json(nullptr);
-    host->stateSet(std::string(key, keyLen), value.dump());
+    host.stateSet(std::string(key), value.dump());
     return 0;
   }
 
   int luau_state_get(lua_State* L) {
-    size_t keyLen = 0;
-    const char* key = luaL_checklstring(L, 1, &keyLen);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
-    const auto json = host->stateGet(std::string(key, keyLen));
+    const std::string_view key = checkString(L, 1);
+    auto& host = boundOwner<LuauHost>(L);
+    const auto json = host.stateGet(std::string(key));
     if (!json.has_value()) {
       lua_pushnil(L);
       return 1;
@@ -1919,23 +1583,18 @@ namespace {
   }
 
   int luau_state_watch(lua_State* L) {
-    size_t keyLen = 0;
-    const char* key = luaL_checklstring(L, 1, &keyLen);
+    const std::string_view key = checkString(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      return 0;
-    }
+    auto& host = boundOwner<LuauHost>(L);
     const int callbackRef = lua_ref(L, 2);
-    host->stateWatch(std::string(key, keyLen), callbackRef);
+    host.stateWatch(std::string(key), callbackRef);
     return 0;
   }
 
-  const luaL_Reg kPlatformStateLib[] = {
+  constexpr luaL_Reg kPlatformStateLib[] = {
       {"set", luau_state_set},
       {"get", luau_state_get},
       {"watch", luau_state_watch},
-      {nullptr, nullptr},
   };
 
   // platform.idle.watch(seconds, callback, { ignoreInhibitors = bool }?) -> id
@@ -1955,14 +1614,10 @@ namespace {
       }
       lua_pop(L, 1);
     }
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
     const int callbackRef = lua_ref(L, 2);
     const auto timeoutMs = static_cast<std::uint32_t>(std::ceil(seconds * 1000.0));
-    if (!host->scriptIdleWatch(timeoutMs, ignoreInhibitors, callbackRef)) {
+    if (!host.scriptIdleWatch(timeoutMs, ignoreInhibitors, callbackRef)) {
       lua_unref(L, callbackRef);
       luaL_error(L, "platform.idle.watch: at most %d watches per entry", static_cast<int>(kMaxIdleWatchesPerHost));
     }
@@ -1973,57 +1628,42 @@ namespace {
   // platform.idle.unwatch(id) -> bool (false when the id is not an active watch)
   int luau_idle_unwatch(lua_State* L) {
     const int watchId = luaL_checkinteger(L, 1);
-    auto* host = hostForState(L);
-    lua_pushboolean(L, host != nullptr && host->scriptIdleUnwatch(watchId) ? 1 : 0);
+    lua_pushboolean(L, boundOwner<LuauHost>(L).scriptIdleUnwatch(watchId) ? 1 : 0);
     return 1;
   }
 
-  const luaL_Reg kPlatformIdleLib[] = {
+  constexpr luaL_Reg kPlatformIdleLib[] = {
       {"watch", luau_idle_watch},
       {"unwatch", luau_idle_unwatch},
-      {nullptr, nullptr},
   };
 
   // platform.nightlight.state() -> table
   int luau_nightlight_state(lua_State* L) {
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_newtable(L);
-      return 1;
-    }
-    pushNightLightState(L, host->api().nightLightState());
+    pushNightLightState(L, boundOwner<LuauHost>(L).api().nightLightState());
     return 1;
   }
 
   // platform.nightlight.setEnabled(enabled)
   int luau_nightlight_setEnabled(lua_State* L) {
     luaL_checktype(L, 1, LUA_TBOOLEAN);
-    if (auto* host = hostForState(L)) {
-      host->scriptNightLightCommand(scripting::ScriptNightLightCommand::SetEnabled, lua_toboolean(L, 1) != 0);
-    }
+    boundOwner<LuauHost>(L).scriptNightLightCommand(ScriptNightLightCommand::SetEnabled, lua_toboolean(L, 1) != 0);
     return 0;
   }
 
   int luau_nightlight_toggle(lua_State* L) {
-    if (auto* host = hostForState(L)) {
-      host->scriptNightLightCommand(scripting::ScriptNightLightCommand::Toggle, false);
-    }
+    boundOwner<LuauHost>(L).scriptNightLightCommand(ScriptNightLightCommand::Toggle, false);
     return 0;
   }
 
   // platform.nightlight.setForce(force)
   int luau_nightlight_setForce(lua_State* L) {
     luaL_checktype(L, 1, LUA_TBOOLEAN);
-    if (auto* host = hostForState(L)) {
-      host->scriptNightLightCommand(scripting::ScriptNightLightCommand::SetForce, lua_toboolean(L, 1) != 0);
-    }
+    boundOwner<LuauHost>(L).scriptNightLightCommand(ScriptNightLightCommand::SetForce, lua_toboolean(L, 1) != 0);
     return 0;
   }
 
   int luau_nightlight_toggleForce(lua_State* L) {
-    if (auto* host = hostForState(L)) {
-      host->scriptNightLightCommand(scripting::ScriptNightLightCommand::ToggleForce, false);
-    }
+    boundOwner<LuauHost>(L).scriptNightLightCommand(ScriptNightLightCommand::ToggleForce, false);
     return 0;
   }
 
@@ -2044,22 +1684,16 @@ namespace {
       }
       kelvin = static_cast<int>(value);
     }
-    if (auto* host = hostForState(L)) {
-      host->scriptNightLightTemperature(kelvin);
-    }
+    boundOwner<LuauHost>(L).scriptNightLightTemperature(kelvin);
     return 0;
   }
 
   // platform.nightlight.watch(callback) -> id
   int luau_nightlight_watch(lua_State* L) {
     luaL_checktype(L, 1, LUA_TFUNCTION);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
     const int callbackRef = lua_ref(L, 1);
-    if (!host->scriptNightLightWatch(callbackRef)) {
+    if (!host.scriptNightLightWatch(callbackRef)) {
       lua_unref(L, callbackRef);
       luaL_error(
           L, "platform.nightlight.watch: at most %d watches per entry", static_cast<int>(kMaxNightLightWatchesPerHost)
@@ -2072,45 +1706,39 @@ namespace {
   // platform.nightlight.unwatch(id) -> bool (false when the id is not an active watch)
   int luau_nightlight_unwatch(lua_State* L) {
     const int watchId = luaL_checkinteger(L, 1);
-    auto* host = hostForState(L);
-    lua_pushboolean(L, host != nullptr && host->scriptNightLightUnwatch(watchId) ? 1 : 0);
+    lua_pushboolean(L, boundOwner<LuauHost>(L).scriptNightLightUnwatch(watchId) ? 1 : 0);
     return 1;
   }
 
   // platform.media.playPause() / play() / pause() / stop() / next() / previous(): transport on the
   // active player (the same player as platform.mediaPlayer() and the bar media widget).
-  template <scripting::ScriptMediaCommand Command> int luau_media_transport(lua_State* L) {
-    if (auto* host = hostForState(L)) {
-      host->scriptMediaCommand(Command, 0.0);
-    }
+  template <ScriptMediaCommand Command> int luau_media_transport(lua_State* L) {
+    boundOwner<LuauHost>(L).scriptMediaCommand(Command, 0.0);
     return 0;
   }
 
   // platform.media.seek(offsetMs): relative. platform.media.setPosition(positionMs): absolute.
-  template <scripting::ScriptMediaCommand Command> int luau_media_position(lua_State* L) {
+  template <ScriptMediaCommand Command> int luau_media_position(lua_State* L) {
     const double milliseconds = luaL_checknumber(L, 1);
     if (!std::isfinite(milliseconds)) {
       luaL_argerror(L, 1, "must be a finite number of milliseconds");
     }
-    if (auto* host = hostForState(L)) {
-      host->scriptMediaCommand(Command, milliseconds);
-    }
+    boundOwner<LuauHost>(L).scriptMediaCommand(Command, milliseconds);
     return 0;
   }
 
-  const luaL_Reg kPlatformMediaLib[] = {
-      {"playPause", luau_media_transport<scripting::ScriptMediaCommand::PlayPause>},
-      {"play", luau_media_transport<scripting::ScriptMediaCommand::Play>},
-      {"pause", luau_media_transport<scripting::ScriptMediaCommand::Pause>},
-      {"stop", luau_media_transport<scripting::ScriptMediaCommand::Stop>},
-      {"next", luau_media_transport<scripting::ScriptMediaCommand::Next>},
-      {"previous", luau_media_transport<scripting::ScriptMediaCommand::Previous>},
-      {"seek", luau_media_position<scripting::ScriptMediaCommand::Seek>},
-      {"setPosition", luau_media_position<scripting::ScriptMediaCommand::SetPosition>},
-      {nullptr, nullptr},
+  constexpr luaL_Reg kPlatformMediaLib[] = {
+      {"playPause", luau_media_transport<ScriptMediaCommand::PlayPause>},
+      {"play", luau_media_transport<ScriptMediaCommand::Play>},
+      {"pause", luau_media_transport<ScriptMediaCommand::Pause>},
+      {"stop", luau_media_transport<ScriptMediaCommand::Stop>},
+      {"next", luau_media_transport<ScriptMediaCommand::Next>},
+      {"previous", luau_media_transport<ScriptMediaCommand::Previous>},
+      {"seek", luau_media_position<ScriptMediaCommand::Seek>},
+      {"setPosition", luau_media_position<ScriptMediaCommand::SetPosition>},
   };
 
-  const luaL_Reg kPlatformNightLightLib[] = {
+  constexpr luaL_Reg kPlatformNightLightLib[] = {
       {"state", luau_nightlight_state},
       {"setEnabled", luau_nightlight_setEnabled},
       {"toggle", luau_nightlight_toggle},
@@ -2119,7 +1747,6 @@ namespace {
       {"setTemperature", luau_nightlight_setTemperature},
       {"watch", luau_nightlight_watch},
       {"unwatch", luau_nightlight_unwatch},
-      {nullptr, nullptr},
   };
 
   // platform.umbriel.action(request, callback?) -> bool. `request` is the typed action request from Umbriel's IPC
@@ -2143,9 +1770,9 @@ namespace {
     }
     request["cmd"] = "action";
 
-    auto* host = hostForState(L);
+    auto& host = boundOwner<LuauHost>(L);
     std::string socketPath = compositors::umbriel::findSocketPath();
-    if (host == nullptr || socketPath.empty()) {
+    if (socketPath.empty()) {
       lua_pushboolean(L, 0);
       return 1;
     }
@@ -2153,7 +1780,7 @@ namespace {
     std::string payload = request.dump();
     payload.push_back('\n');
     const int callbackRef = lua_isfunction(L, 2) ? lua_ref(L, 2) : LUA_NOREF;
-    const bool ok = host->startUmbrielAction(std::move(socketPath), std::move(payload), callbackRef);
+    const bool ok = host.startUmbrielAction(std::move(socketPath), std::move(payload), callbackRef);
     if (!ok && callbackRef != LUA_NOREF) {
       lua_unref(L, callbackRef);
     }
@@ -2161,9 +1788,8 @@ namespace {
     return 1;
   }
 
-  const luaL_Reg kPlatformUmbrielLib[] = {
+  constexpr luaL_Reg kPlatformUmbrielLib[] = {
       {"action", luau_umbriel_action},
-      {nullptr, nullptr},
   };
 
   // platform.compositor.name() -> string: always "umbriel".
@@ -2208,13 +1834,9 @@ namespace {
     }
     luaL_checktype(L, 2, LUA_TFUNCTION);
     std::vector<std::string> events = compositorSubscribeEventsFromLua(L);
-    auto* host = hostForState(L);
-    if (host == nullptr) {
-      lua_pushnil(L);
-      return 1;
-    }
+    auto& host = boundOwner<LuauHost>(L);
     const int callbackRef = lua_ref(L, 2);
-    if (!host->scriptCompositorSubscribe(std::move(events), callbackRef)) {
+    if (!host.scriptCompositorSubscribe(std::move(events), callbackRef)) {
       lua_unref(L, callbackRef);
       luaL_error(
           L, "platform.compositor.subscribe: at most %d subscriptions per entry",
@@ -2228,16 +1850,14 @@ namespace {
   // platform.compositor.unsubscribe(id) -> bool (false when the id is not an active subscription)
   int luau_compositor_unsubscribe(lua_State* L) {
     const int subscriptionId = luaL_checkinteger(L, 1);
-    auto* host = hostForState(L);
-    lua_pushboolean(L, host != nullptr && host->scriptCompositorUnsubscribe(subscriptionId) ? 1 : 0);
+    lua_pushboolean(L, boundOwner<LuauHost>(L).scriptCompositorUnsubscribe(subscriptionId) ? 1 : 0);
     return 1;
   }
 
-  const luaL_Reg kPlatformCompositorLib[] = {
+  constexpr luaL_Reg kPlatformCompositorLib[] = {
       {"name", luau_compositor_name},
       {"subscribe", luau_compositor_subscribe},
       {"unsubscribe", luau_compositor_unsubscribe},
-      {nullptr, nullptr},
   };
 
   // platform.layer.*: show, hide, and configure this plugin's [[layer]] entries.
@@ -2245,13 +1865,11 @@ namespace {
   constexpr std::int64_t kMaxLayerExtent = 1 << 16;
 
   std::string checkLayerEntryId(lua_State* L, const char* fn) {
-    size_t len = 0;
-    const char* id = luaL_checklstring(L, 1, &len);
-    const std::string_view view(id, len);
-    if (view.empty() || view.contains(':') || view.contains('/')) {
+    const std::string_view id = checkString(L, 1);
+    if (id.empty() || id.contains(':') || id.contains('/')) {
       luaL_error(L, "platform.layer.%s: expected the entry id of one of this plugin's [[layer]] entries", fn);
     }
-    return std::string(view);
+    return std::string(id);
   }
 
   std::int32_t checkLayerInteger(lua_State* L, int index, std::int64_t min, const char* what) {
@@ -2280,8 +1898,8 @@ namespace {
     return {value, len};
   }
 
-  scripting::PluginLayerConfigPatch readLayerPatch(lua_State* L, int table) {
-    scripting::PluginLayerConfigPatch patch;
+  PluginLayerConfigPatch readLayerPatch(lua_State* L, int table) {
+    PluginLayerConfigPatch patch;
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
       const int value = lua_gettop(L);
@@ -2290,7 +1908,7 @@ namespace {
       }
       const std::string_view key = lua_tostring(L, -2);
       if (key == "layer") {
-        const auto level = scripting::parsePluginLayerLevel(checkLayerString(L, value, "layer"));
+        const auto level = parsePluginLayerLevel(checkLayerString(L, value, "layer"));
         if (!level.has_value()) {
           luaL_error(L, R"(platform.layer.configure: layer must be "background", "bottom", "top", or "overlay")");
         }
@@ -2302,7 +1920,7 @@ namespace {
         for (int i = 1; i <= count; ++i) {
           lua_rawgeti(L, value, i);
           const auto anchor =
-              lua_type(L, -1) == LUA_TSTRING ? scripting::parsePluginLayerAnchor(lua_tostring(L, -1)) : std::nullopt;
+              lua_type(L, -1) == LUA_TSTRING ? parsePluginLayerAnchor(lua_tostring(L, -1)) : std::nullopt;
           if (!anchor.has_value() || (anchors & *anchor) != 0) {
             luaL_error(
                 L,
@@ -2319,7 +1937,7 @@ namespace {
         patch.height = static_cast<std::uint32_t>(checkLayerInteger(L, value, 0, "height"));
       } else if (key == "margins") {
         luaL_checktype(L, value, LUA_TTABLE);
-        scripting::PluginLayerMargins margins;
+        PluginLayerMargins margins;
         const std::pair<const char*, std::int32_t*> sides[] = {
             {"top", &margins.top}, {"right", &margins.right}, {"bottom", &margins.bottom}, {"left", &margins.left}
         };
@@ -2338,7 +1956,7 @@ namespace {
           patch.exclusiveZone = std::optional<std::int32_t>{checkLayerInteger(L, value, -1, "exclusiveZone")};
         }
       } else if (key == "keyboard") {
-        const auto keyboard = scripting::parsePluginLayerKeyboard(checkLayerString(L, value, "keyboard"));
+        const auto keyboard = parsePluginLayerKeyboard(checkLayerString(L, value, "keyboard"));
         if (!keyboard.has_value()) {
           luaL_error(L, R"(platform.layer.configure: keyboard must be "none", "on_demand", or "exclusive")");
         }
@@ -2362,17 +1980,13 @@ namespace {
 
   int luau_layer_show(lua_State* L) {
     std::string id = checkLayerEntryId(L, "show");
-    if (auto* host = hostForState(L)) {
-      host->scriptLayerCommand(scripting::PluginLayerCommand::Show, id, {});
-    }
+    boundOwner<LuauHost>(L).scriptLayerCommand(PluginLayerCommand::Show, id, {});
     return 0;
   }
 
   int luau_layer_hide(lua_State* L) {
     std::string id = checkLayerEntryId(L, "hide");
-    if (auto* host = hostForState(L)) {
-      host->scriptLayerCommand(scripting::PluginLayerCommand::Hide, id, {});
-    }
+    boundOwner<LuauHost>(L).scriptLayerCommand(PluginLayerCommand::Hide, id, {});
     return 0;
   }
 
@@ -2380,25 +1994,21 @@ namespace {
     std::string id = checkLayerEntryId(L, "configure");
     luaL_checktype(L, 2, LUA_TTABLE);
     auto patch = readLayerPatch(L, 2);
-    if (auto* host = hostForState(L)) {
-      host->scriptLayerCommand(scripting::PluginLayerCommand::Configure, id, std::move(patch));
-    }
+    boundOwner<LuauHost>(L).scriptLayerCommand(PluginLayerCommand::Configure, id, std::move(patch));
     return 0;
   }
 
-  const luaL_Reg kPlatformLayerLib[] = {
+  constexpr luaL_Reg kPlatformLayerLib[] = {
       {"show", luau_layer_show},
       {"hide", luau_layer_hide},
       {"configure", luau_layer_configure},
-      {nullptr, nullptr},
   };
 
   int luau_json_decode(lua_State* L) {
-    size_t len = 0;
-    const char* str = luaL_checklstring(L, 1, &len);
-    const BudgetCrossingScope budgetScope(hostForState(L), "json.decode", {});
+    const std::string_view str = checkString(L, 1);
+    const BudgetCrossingScope budgetScope(boundOwner<LuauHost>(L), "json.decode", {});
     try {
-      jsonToLua(L, nlohmann::json::parse(str, str + len));
+      jsonToLua(L, nlohmann::json::parse(str));
       return 1;
     } catch (const nlohmann::json::exception& e) {
       lua_pushnil(L);
@@ -2410,10 +2020,10 @@ namespace {
   int luau_json_encode(lua_State* L) {
     const nlohmann::json value = lua_gettop(L) >= 1 ? luaToJson(L, 1) : nlohmann::json(nullptr);
     const bool pretty = lua_toboolean(L, 2) != 0;
-    const BudgetCrossingScope budgetScope(hostForState(L), "json.encode", {});
+    const BudgetCrossingScope budgetScope(boundOwner<LuauHost>(L), "json.encode", {});
     try {
       const std::string out = value.dump(pretty ? 2 : -1);
-      lua_pushlstring(L, out.data(), out.size());
+      pushString(L, out);
       return 1;
     } catch (const nlohmann::json::exception& e) {
       lua_pushnil(L);
@@ -2422,61 +2032,52 @@ namespace {
     }
   }
 
-  const luaL_Reg kPlatformSoundLib[] = {
+  constexpr luaL_Reg kPlatformSoundLib[] = {
       {"load", luau_sound_load},
       {"play", luau_sound_play},
-      {nullptr, nullptr},
   };
 
-  const luaL_Reg kPlatformOsdLib[] = {
+  constexpr luaL_Reg kPlatformOsdLib[] = {
       {"show", luau_osd_show},
-      {nullptr, nullptr},
   };
 
-  const luaL_Reg kPlatformJsonLib[] = {
+  constexpr luaL_Reg kPlatformJsonLib[] = {
       {"decode", luau_json_decode},
       {"encode", luau_json_encode},
-      {nullptr, nullptr},
   };
 
   int luau_string_trim(lua_State* L) {
-    size_t len = 0;
-    const char* str = luaL_checklstring(L, 1, &len);
-    const std::string out = StringUtils::trim(std::string_view(str, len));
-    lua_pushlstring(L, out.data(), out.size());
+    const std::string_view str = checkString(L, 1);
+    const std::string out = StringUtils::trim(str);
+    pushString(L, out);
     return 1;
   }
 
   int luau_string_urlEncode(lua_State* L) {
-    size_t len = 0;
-    const char* str = luaL_checklstring(L, 1, &len);
-    const std::string out = StringUtils::urlEncode(std::string_view(str, len));
-    lua_pushlstring(L, out.data(), out.size());
+    const std::string_view str = checkString(L, 1);
+    const std::string out = StringUtils::urlEncode(str);
+    pushString(L, out);
     return 1;
   }
 
   int luau_string_urlDecode(lua_State* L) {
-    size_t len = 0;
-    const char* str = luaL_checklstring(L, 1, &len);
-    const std::string out = StringUtils::urlDecode(std::string_view(str, len));
-    lua_pushlstring(L, out.data(), out.size());
+    const std::string_view str = checkString(L, 1);
+    const std::string out = StringUtils::urlDecode(str);
+    pushString(L, out);
     return 1;
   }
 
-  const luaL_Reg kPlatformStringLib[] = {
+  constexpr luaL_Reg kPlatformStringLib[] = {
       {"trim", luau_string_trim},
       {"urlEncode", luau_string_urlEncode},
       {"urlDecode", luau_string_urlDecode},
-      {nullptr, nullptr},
   };
 
   int luau_fuzzyScore(lua_State* L) {
-    size_t patternLen = 0;
-    const char* pattern = luaL_checklstring(L, 1, &patternLen);
-    size_t textLen = 0;
-    const char* text = luaL_checklstring(L, 2, &textLen);
+    const std::string_view pattern = checkString(L, 1);
+    const std::string_view text = checkString(L, 2);
 
-    const double score = FuzzyMatch::score(std::string_view(pattern, patternLen), std::string_view(text, textLen));
+    const double score = FuzzyMatch::score(pattern, text);
     if (!FuzzyMatch::isMatch(score)) {
       lua_pushnil(L);
       return 1;
@@ -2485,7 +2086,7 @@ namespace {
     return 1;
   }
 
-  const luaL_Reg kPlatformBaseLib[] = {
+  constexpr luaL_Reg kPlatformBaseLib[] = {
       {"log", luau_log},
       {"runAsync", luau_runAsync},
       {"runStream", luau_runStream},
@@ -2546,57 +2147,25 @@ namespace {
       {"download", luau_download},
       {"openColorPicker", luau_openColorPicker},
       {"fuzzyScore", luau_fuzzyScore},
-      {"getConfig", scripting::luau_getConfig},
+      {"getConfig", luau_getConfig},
       {"getSetting", luau_getSetting},
-      {nullptr, nullptr},
   };
 
-  void registerPlatformLib(lua_State* L) {
-    luaL_register(L, "platform", kPlatformBaseLib);
-    // platform.state = { set, get, watch }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformStateLib);
-    lua_setfield(L, -2, "state");
-    // platform.json = { decode, encode }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformJsonLib);
-    lua_setfield(L, -2, "json");
-    // platform.sound = { load, play }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformSoundLib);
-    lua_setfield(L, -2, "sound");
-    // platform.osd = { show }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformOsdLib);
-    lua_setfield(L, -2, "osd");
-    // platform.string = { trim, urlEncode, urlDecode }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformStringLib);
-    lua_setfield(L, -2, "string");
-    // platform.idle = { watch, unwatch }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformIdleLib);
-    lua_setfield(L, -2, "idle");
-    // platform.nightlight = { state, setEnabled, toggle, setForce, toggleForce, setTemperature, watch, unwatch }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformNightLightLib);
-    lua_setfield(L, -2, "nightlight");
-    // platform.media = { playPause, play, pause, stop, next, previous, seek, setPosition }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformMediaLib);
-    lua_setfield(L, -2, "media");
-    // platform.layer = { show, hide, configure }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformLayerLib);
-    lua_setfield(L, -2, "layer");
-    // platform.umbriel = { action }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformUmbrielLib);
-    lua_setfield(L, -2, "umbriel");
-    // platform.compositor = { name, subscribe, unsubscribe }
-    lua_createtable(L, 0, 0);
-    luaL_register(L, nullptr, kPlatformCompositorLib);
-    lua_setfield(L, -2, "compositor");
+  void registerPlatformLib(lua_State* L, LuauHost& host) {
+    constexpr luaL_Reg kNoFunctions[] = {{nullptr, nullptr}};
+    luaL_register(L, "platform", kNoFunctions);
+    bind(L, kPlatformBaseLib, host);
+    bindTable(L, "state", kPlatformStateLib, host);
+    bindTable(L, "json", kPlatformJsonLib, host);
+    bindTable(L, "sound", kPlatformSoundLib, host);
+    bindTable(L, "osd", kPlatformOsdLib, host);
+    bindTable(L, "string", kPlatformStringLib, host);
+    bindTable(L, "idle", kPlatformIdleLib, host);
+    bindTable(L, "nightlight", kPlatformNightLightLib, host);
+    bindTable(L, "media", kPlatformMediaLib, host);
+    bindTable(L, "layer", kPlatformLayerLib, host);
+    bindTable(L, "umbriel", kPlatformUmbrielLib, host);
+    bindTable(L, "compositor", kPlatformCompositorLib, host);
     lua_pop(L, 1);
   }
 } // namespace
@@ -2625,15 +2194,15 @@ void* LuauHost::allocate(void* ud, void* ptr, std::size_t osize, std::size_t nsi
 }
 
 LuauHost::LuauHost(
-    scripting::ScriptApiContext& api, scripting::PluginBindingContext& binding, std::string runtimeName,
-    std::filesystem::path pluginDir, HttpClient* httpClient
+    ScriptApiContext& api, PluginBindingContext& binding, std::string runtimeName, std::filesystem::path pluginDir,
+    HttpClient* httpClient
 )
     : m_api(api), m_binding(binding), m_pluginDir(std::move(pluginDir)), m_runtimeName(std::move(runtimeName)),
       m_httpClient(httpClient) {
   // Enforced in every build: a host with a non-canonical id would log anonymously and
   // scope its state store to a bogus plugin. Callers resolve ids from the registry, so
   // this only fires on an internal bug.
-  if (!scripting::isValidPluginEntryId(m_runtimeName)) {
+  if (!isValidPluginEntryId(m_runtimeName)) {
     throw std::invalid_argument("LuauHost: invalid entry id '" + m_runtimeName + "' (expected author/plugin:entry)");
   }
   m_pluginId = m_runtimeName.substr(0, m_runtimeName.find(':'));
@@ -2644,7 +2213,7 @@ LuauHost::LuauHost(
   lua_callbacks(m_mainState)->userdata = this;
   lua_callbacks(m_mainState)->interrupt = budgetInterrupt;
   luaL_openlibs(m_mainState);
-  registerPlatformLib(m_mainState);
+  registerPlatformLib(m_mainState, *this);
   lua_pushcfunction(m_mainState, &LuauHost::luauRequire, "require");
   lua_setglobal(m_mainState, "require");
   // Freeze main state's stdlib + globals. The thread we create next inherits
@@ -2834,8 +2403,8 @@ bool LuauHost::startAsyncFileRead(std::filesystem::path path, int callbackRef) {
   }
 
   m_asyncFileCallbackRefs.insert(callbackRef);
-  const bool queued = scripting::ScriptIoPool::instance().post([hostId = m_hostId, callbackRef, path = std::move(path),
-                                                                handler = std::move(handler)] mutable {
+  const bool queued = ScriptIoPool::instance().post([hostId = m_hostId, callbackRef, path = std::move(path),
+                                                     handler = std::move(handler)] mutable {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
       handler(hostId, callbackRef, false, {}, "cannot open file");
@@ -2950,7 +2519,7 @@ bool LuauHost::callSoundLoadCallback(
   if (ok) {
     lua_pushnil(m_thread);
   } else {
-    lua_pushlstring(m_thread, error.data(), error.size());
+    pushString(m_thread, error);
   }
   return callWithBudget("sound load callback", 2, 0, budget);
 }
@@ -2998,7 +2567,7 @@ bool LuauHost::callColorPickerCallback(
   }
 
   if (color.has_value()) {
-    lua_pushlstring(m_thread, color->data(), color->size());
+    pushString(m_thread, *color);
   } else {
     lua_pushnil(m_thread);
   }
@@ -3019,9 +2588,8 @@ bool LuauHost::startUmbrielAction(std::string socketPath, std::string payload, i
     m_umbrielActionCallbackRefs.insert(callbackRef);
   }
   const bool queued =
-      scripting::ScriptIoPool::instance().post([hostId = m_hostId, callbackRef, wantsReply,
-                                                socketPath = std::move(socketPath), payload = std::move(payload),
-                                                handler = std::move(handler)] {
+      ScriptIoPool::instance().post([hostId = m_hostId, callbackRef, wantsReply, socketPath = std::move(socketPath),
+                                     payload = std::move(payload), handler = std::move(handler)] {
         std::optional<std::string> error;
         const auto reply = compositors::umbriel::exchange(socketPath, payload, kUmbrielActionTimeout);
         using Status = compositors::umbriel::IpcReply::Status;
@@ -3076,7 +2644,7 @@ bool LuauHost::callUmbrielActionCallback(
 
   lua_pushboolean(m_thread, error.has_value() ? 0 : 1);
   if (error.has_value()) {
-    lua_pushlstring(m_thread, error->data(), error->size());
+    pushString(m_thread, *error);
   } else {
     lua_pushnil(m_thread);
   }
@@ -3171,11 +2739,11 @@ bool LuauHost::callAsyncDownloadCallback(int callbackRef, bool ok, std::chrono::
 }
 
 void LuauHost::stateSet(const std::string& key, const std::string& json) {
-  scripting::PluginStateStore::instance().set(m_pluginId, key, json);
+  PluginStateStore::instance().set(m_pluginId, key, json);
 }
 
 std::optional<std::string> LuauHost::stateGet(const std::string& key) const {
-  return scripting::PluginStateStore::instance().get(m_pluginId, key);
+  return PluginStateStore::instance().get(m_pluginId, key);
 }
 
 void LuauHost::stateWatch(std::string key, int callbackRef) {
@@ -3250,7 +2818,7 @@ bool LuauHost::callStreamCallback(int callbackRef, const std::string& line, std:
     lua_pop(m_thread, 1);
     return false;
   }
-  lua_pushlstring(m_thread, line.data(), line.size());
+  pushString(m_thread, line);
   return callWithBudget("stream callback", 1, 0, budget);
 }
 
@@ -3354,7 +2922,7 @@ bool LuauHost::callHttpStreamLineCallback(int streamKey, const std::string& line
     lua_pop(m_thread, 1);
     return false;
   }
-  lua_pushlstring(m_thread, line.data(), line.size());
+  pushString(m_thread, line);
   return callWithBudget("http stream callback", 1, 0, budget);
 }
 
@@ -3462,11 +3030,11 @@ bool LuauHost::callAsyncFileCallback(
   }
 
   if (ok) {
-    lua_pushlstring(m_thread, data.data(), data.size());
+    pushString(m_thread, data);
     lua_pushnil(m_thread);
   } else {
     lua_pushnil(m_thread);
-    lua_pushlstring(m_thread, error.data(), error.size());
+    pushString(m_thread, error);
   }
   return callWithBudget("async file callback", 2, 0, budget);
 }
@@ -3531,14 +3099,12 @@ std::string LuauHost::translate(std::string_view key, const std::unordered_map<s
 void LuauHost::scriptSetUpdateInterval(int ms) { m_binding.patch.updateIntervalMs = std::max(16, ms); }
 
 void LuauHost::scriptLog(std::string message) {
-  m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::Log, .title = std::move(message), .body = {}}
-  );
+  m_binding.sideEffects.push_back({.kind = ScriptSideEffectKind::Log, .title = std::move(message), .body = {}});
 }
 
-void LuauHost::scriptNotifyInfo(std::string title, std::string body, scripting::ScriptNotifyActions actions) {
+void LuauHost::scriptNotifyInfo(std::string title, std::string body, ScriptNotifyActions actions) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::NotifyInfo,
+      {.kind = ScriptSideEffectKind::NotifyInfo,
        .title = std::move(title),
        .body = std::move(body),
        .extra = std::move(actions.onAction),
@@ -3547,9 +3113,9 @@ void LuauHost::scriptNotifyInfo(std::string title, std::string body, scripting::
   );
 }
 
-void LuauHost::scriptNotifyError(std::string title, std::string body, scripting::ScriptNotifyActions actions) {
+void LuauHost::scriptNotifyError(std::string title, std::string body, ScriptNotifyActions actions) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::NotifyError,
+      {.kind = ScriptSideEffectKind::NotifyError,
        .title = std::move(title),
        .body = std::move(body),
        .extra = std::move(actions.onAction),
@@ -3560,17 +3126,13 @@ void LuauHost::scriptNotifyError(std::string title, std::string body, scripting:
 
 void LuauHost::scriptOpenPath(std::string path) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::OpenPath,
-       .title = std::move(path),
-       .extra = m_binding.snapshot.activationToken}
+      {.kind = ScriptSideEffectKind::OpenPath, .title = std::move(path), .extra = m_binding.snapshot.activationToken}
   );
 }
 
 void LuauHost::scriptRevealPath(std::string path) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::RevealPath,
-       .title = std::move(path),
-       .extra = m_binding.snapshot.activationToken}
+      {.kind = ScriptSideEffectKind::RevealPath, .title = std::move(path), .extra = m_binding.snapshot.activationToken}
   );
 }
 
@@ -3587,7 +3149,7 @@ bool LuauHost::scriptLoadSound(std::string name, std::string path, int callbackR
 
   m_soundLoadCallbacks.emplace(callbackRef, name);
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::LoadSound,
+      {.kind = ScriptSideEffectKind::LoadSound,
        .title = std::move(name),
        .body = std::move(path),
        .hostId = m_hostId,
@@ -3598,13 +3160,13 @@ bool LuauHost::scriptLoadSound(std::string name, std::string path, int callbackR
 
 void LuauHost::scriptPlaySound(std::string name) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::PlaySound, .title = std::move(name), .hostId = m_hostId}
+      {.kind = ScriptSideEffectKind::PlaySound, .title = std::move(name), .hostId = m_hostId}
   );
 }
 
 void LuauHost::scriptShowOsd(std::string icon, std::string value, std::optional<double> progress, bool inactive) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::ShowOsd,
+      {.kind = ScriptSideEffectKind::ShowOsd,
        .title = std::move(icon),
        .body = std::move(value),
        .flag = inactive,
@@ -3614,25 +3176,22 @@ void LuauHost::scriptShowOsd(std::string icon, std::string value, std::optional<
 
 void LuauHost::scriptSetWallpaperEnabled(std::string connector, bool enabled) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::SetWallpaperEnabled,
-       .title = std::move(connector),
-       .body = {},
-       .flag = enabled}
+      {.kind = ScriptSideEffectKind::SetWallpaperEnabled, .title = std::move(connector), .body = {}, .flag = enabled}
   );
 }
 
 void LuauHost::scriptSetWallpaper(std::string connector, std::string path) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::SetWallpaper, .title = std::move(connector), .body = std::move(path)}
+      {.kind = ScriptSideEffectKind::SetWallpaper, .title = std::move(connector), .body = std::move(path)}
   );
 }
 
 void LuauHost::scriptSetWallpaperMask(std::string outputName, std::string path, std::string wallpaperPath) {
   if (!path.empty()) {
-    path = resolveHostPath(this, path).string();
+    path = resolveHostPath(*this, path).string();
   }
   m_binding.sideEffects.push_back({
-      .kind = scripting::ScriptSideEffectKind::SetWallpaperMask,
+      .kind = ScriptSideEffectKind::SetWallpaperMask,
       .title = std::move(outputName),
       .body = std::move(path),
       .extra = std::move(wallpaperPath),
@@ -3641,22 +3200,18 @@ void LuauHost::scriptSetWallpaperMask(std::string outputName, std::string path, 
 }
 
 void LuauHost::scriptTogglePanel(std::string panelId) {
-  m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::TogglePanel, .title = std::move(panelId), .body = {}}
-  );
+  m_binding.sideEffects.push_back({.kind = ScriptSideEffectKind::TogglePanel, .title = std::move(panelId), .body = {}});
 }
 
 void LuauHost::scriptOpenSettings() {
-  m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::OpenPluginSettings, .title = m_pluginId, .body = {}}
-  );
+  m_binding.sideEffects.push_back({.kind = ScriptSideEffectKind::OpenPluginSettings, .title = m_pluginId, .body = {}});
 }
 
 void LuauHost::scriptLayerCommand(
-    scripting::PluginLayerCommand command, const std::string& localEntryId, scripting::PluginLayerConfigPatch patch
+    PluginLayerCommand command, const std::string& localEntryId, PluginLayerConfigPatch patch
 ) {
   m_binding.sideEffects.push_back({
-      .kind = scripting::ScriptSideEffectKind::LayerCommand,
+      .kind = ScriptSideEffectKind::LayerCommand,
       .title = m_pluginId + ":" + localEntryId,
       .layerCommand = command,
       .layerPatch = std::move(patch),
@@ -3669,7 +3224,7 @@ bool LuauHost::scriptIdleWatch(std::uint32_t timeoutMs, bool ignoreInhibitors, i
   }
   m_idleWatchCallbackRefs.insert(callbackRef);
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::IdleWatch,
+      {.kind = ScriptSideEffectKind::IdleWatch,
        .hostId = m_hostId,
        .callbackRef = callbackRef,
        .timeoutMs = timeoutMs,
@@ -3684,7 +3239,7 @@ bool LuauHost::scriptIdleUnwatch(int watchId) {
   }
   lua_unref(m_thread, watchId);
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::IdleUnwatch, .hostId = m_hostId, .callbackRef = watchId}
+      {.kind = ScriptSideEffectKind::IdleUnwatch, .hostId = m_hostId, .callbackRef = watchId}
   );
   return true;
 }
@@ -3711,7 +3266,7 @@ bool LuauHost::scriptCompositorSubscribe(std::vector<std::string> events, int ca
   }
   m_compositorSubscriptionCallbackRefs.insert(callbackRef);
   m_binding.sideEffects.push_back({
-      .kind = scripting::ScriptSideEffectKind::CompositorSubscribe,
+      .kind = ScriptSideEffectKind::CompositorSubscribe,
       .hostId = m_hostId,
       .callbackRef = callbackRef,
       .compositorEvents = std::move(events),
@@ -3725,9 +3280,7 @@ bool LuauHost::scriptCompositorUnsubscribe(int subscriptionId) {
   }
   lua_unref(m_thread, subscriptionId);
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::CompositorUnsubscribe,
-       .hostId = m_hostId,
-       .callbackRef = subscriptionId}
+      {.kind = ScriptSideEffectKind::CompositorUnsubscribe, .hostId = m_hostId, .callbackRef = subscriptionId}
   );
   return true;
 }
@@ -3748,7 +3301,7 @@ bool LuauHost::callCompositorEventCallback(
     lua_pop(m_thread, 1);
     return false;
   }
-  lua_pushlstring(m_thread, event.data(), event.size());
+  pushString(m_thread, event);
   if (data == nullptr) {
     lua_pushnil(m_thread);
   } else {
@@ -3757,22 +3310,20 @@ bool LuauHost::callCompositorEventCallback(
   return callWithBudget("compositor event callback", 2, 0, budget);
 }
 
-void LuauHost::scriptNightLightCommand(scripting::ScriptNightLightCommand command, bool value) {
+void LuauHost::scriptNightLightCommand(ScriptNightLightCommand command, bool value) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::NightLightCommand, .flag = value, .nightLightCommand = command}
+      {.kind = ScriptSideEffectKind::NightLightCommand, .flag = value, .nightLightCommand = command}
   );
 }
 
-void LuauHost::scriptMediaCommand(scripting::ScriptMediaCommand command, double milliseconds) {
+void LuauHost::scriptMediaCommand(ScriptMediaCommand command, double milliseconds) {
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::MediaCommand, .number = milliseconds, .mediaCommand = command}
+      {.kind = ScriptSideEffectKind::MediaCommand, .number = milliseconds, .mediaCommand = command}
   );
 }
 
 void LuauHost::scriptNightLightTemperature(std::optional<int> kelvin) {
-  scripting::ScriptSideEffect effect{
-      .kind = scripting::ScriptSideEffectKind::NightLightTemperature, .hostId = m_hostId
-  };
+  ScriptSideEffect effect{.kind = ScriptSideEffectKind::NightLightTemperature, .hostId = m_hostId};
   if (kelvin.has_value()) {
     effect.number = static_cast<double>(*kelvin);
   }
@@ -3785,7 +3336,7 @@ bool LuauHost::scriptNightLightWatch(int callbackRef) {
   }
   m_nightLightWatchCallbackRefs.insert(callbackRef);
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::NightLightWatch, .hostId = m_hostId, .callbackRef = callbackRef}
+      {.kind = ScriptSideEffectKind::NightLightWatch, .hostId = m_hostId, .callbackRef = callbackRef}
   );
   return true;
 }
@@ -3796,7 +3347,7 @@ bool LuauHost::scriptNightLightUnwatch(int watchId) {
   }
   lua_unref(m_thread, watchId);
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::NightLightUnwatch, .hostId = m_hostId, .callbackRef = watchId}
+      {.kind = ScriptSideEffectKind::NightLightUnwatch, .hostId = m_hostId, .callbackRef = watchId}
   );
   return true;
 }
@@ -3806,7 +3357,7 @@ bool LuauHost::hasNightLightWatchCallback(int callbackRef) const {
 }
 
 bool LuauHost::callNightLightWatchCallback(
-    int callbackRef, const scripting::ScriptNightLightState& state, std::chrono::milliseconds budget
+    int callbackRef, const ScriptNightLightState& state, std::chrono::milliseconds budget
 ) {
   if (!m_nightLightWatchCallbackRefs.contains(callbackRef)) {
     return false;
@@ -3825,7 +3376,7 @@ bool LuauHost::scriptCopyToClipboard(std::string text, std::string mimeType) {
     return false;
   }
   m_binding.sideEffects.push_back(
-      {.kind = scripting::ScriptSideEffectKind::CopyToClipboard, .title = std::move(text), .body = std::move(mimeType)}
+      {.kind = ScriptSideEffectKind::CopyToClipboard, .title = std::move(text), .body = std::move(mimeType)}
   );
   return true;
 }
@@ -3926,7 +3477,9 @@ std::filesystem::path LuauHost::requireBaseDir(lua_State* L) const {
 int LuauHost::luauRequire(lua_State* L) {
   size_t requestLen = 0;
   const char* request = luaL_checklstring(L, 1, &requestLen);
-  auto* host = hostForState(L);
+  lua_getglobal(L, kHostKey);
+  auto* host = static_cast<LuauHost*>(lua_touserdata(L, -1));
+  lua_pop(L, 1);
   if (host == nullptr) {
     lua_pushliteral(L, "require: no plugin host");
     lua_error(L);
@@ -3939,7 +3492,7 @@ int LuauHost::luauRequire(lua_State* L) {
     std::string error;
     loaded = host->pushRequiredModule(L, std::string_view(request, requestLen), error);
     if (!loaded) {
-      lua_pushlstring(L, error.data(), error.size());
+      pushString(L, error);
     }
   }
   if (!loaded) {
@@ -4056,7 +3609,7 @@ bool LuauHost::pushRequiredModule(lua_State* L, std::string_view request, std::s
   lua_newtable(L);
   lua_pushvalue(L, LUA_GLOBALSINDEX);
   lua_setfield(L, -2, "__index");
-  lua_pushlstring(L, moduleDir.data(), moduleDir.size());
+  pushString(L, moduleDir);
   lua_setfield(L, -2, kModuleDirKey);
   lua_setreadonly(L, -1, true);
   lua_setmetatable(L, -2);
@@ -4140,13 +3693,13 @@ bool LuauHost::loadString(std::string_view chunkName, std::string_view source) {
 bool LuauHost::run() { return callWithBudget("chunk", 0, 0, std::chrono::milliseconds(100)); }
 
 bool LuauHost::pushCallback(const char* name) {
-  if (!std::string_view(name).starts_with(scripting::kUiHandlerPrefix)) {
+  if (!std::string_view(name).starts_with(kUiHandlerPrefix)) {
     lua_getglobal(m_thread, name);
     return lua_isfunction(m_thread, -1);
   }
   // A handler of a superseded render is simply absent from the live table, so
   // the click lands on nil and the caller drops it.
-  lua_getglobal(m_thread, scripting::kUiHandlerTable);
+  lua_getglobal(m_thread, kUiHandlerTable);
   if (!lua_istable(m_thread, -1)) {
     return false;
   }
@@ -4170,7 +3723,7 @@ bool LuauHost::callGlobalWithBudget(const char* name, std::chrono::milliseconds 
 }
 
 bool LuauHost::callGlobalWithArgsAndBudget(
-    const char* name, std::span<const scripting::ScriptArg> args, std::chrono::milliseconds budget
+    const char* name, std::span<const ScriptArg> args, std::chrono::milliseconds budget
 ) {
   if (!pushCallback(name)) {
     lua_pop(m_thread, 1);
@@ -4185,7 +3738,7 @@ bool LuauHost::callGlobalWithArgsAndBudget(
           } else if constexpr (std::is_same_v<T, double>) {
             lua_pushnumber(m_thread, value);
           } else {
-            lua_pushlstring(m_thread, value.data(), value.size());
+            pushString(m_thread, value);
           }
         },
         arg

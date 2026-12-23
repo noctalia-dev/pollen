@@ -428,6 +428,7 @@ _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle
 
 _desktop_scripting_lib = static_library('pollen-desktop-scripting',
   files(
+    'scripting/api/lua_marshal.cpp',
     'scripting/luau_host.cpp',
     'scripting/plugin_bindings.cpp',
     'scripting/plugin_catalog.cpp',
