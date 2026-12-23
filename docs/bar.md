@@ -23,6 +23,8 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 
 Changes apply immediately. **Reset widget** restores that instance’s settings without removing it from the bar.
 
+Removing the last copy of a widget created in Settings discards its settings and frees its number. Other copies keep their numbers. Editing a layout also clears unused instances left by earlier edits. Widgets defined in configuration files are preserved.
+
 ## Show two time zones
 
 Add a second **Clock**. Settings gives it a separate name so you can change it independently. Click the new clock and set its time zone to `Europe/Berlin`. Leave the first clock’s time zone empty to keep it on local time.

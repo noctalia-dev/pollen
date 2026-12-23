@@ -300,13 +300,24 @@ namespace pollen {
       return types;
     }
 
-    ListEditorOption
+    struct WidgetOption {
+      std::string label, caption, icon;
+    };
+
+    WidgetOption
     widgetOption(const std::vector<ListEditorOption>& types, const std::string& type, const std::string& name) {
       const auto it = std::ranges::find(types, type, &ListEditorOption::value);
       if (it == types.end()) {
         return {name, name, "apps"};
       }
-      return {name, name == type ? it->label : it->label + " · " + name, it->icon};
+      auto label = name == type ? it->label : it->label + " · " + name;
+      const auto suffix = barWidgetSuffix(name, type);
+      auto caption = suffix ? it->label : label;
+      if (suffix && !suffix->empty()) {
+        caption += ' ';
+        caption += *suffix;
+      }
+      return {std::move(label), std::move(caption), it->icon};
     }
 
     std::vector<ListEditorOption>
@@ -400,7 +411,7 @@ namespace pollen {
         remove->setTooltip(i18n::tr("settings.widgets.remove", "name", option.label));
         actions.push_back(std::move(remove));
         itemsFlow->addChild(reorderChip(
-            lane, i, chipW + 2 * marker, height, FlexDirection::Horizontal, option.icon, option.label,
+            lane, i, chipW + 2 * marker, height, FlexDirection::Horizontal, option.icon, option.caption,
             i18n::tr(type.empty() ? "settings.controls.reorder" : "settings.widgets.drag"), std::move(configure),
             std::move(actions)
         ));

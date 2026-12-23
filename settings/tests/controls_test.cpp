@@ -33,6 +33,27 @@ namespace {
     const parts::ReorderLane left{controller, parts::ReorderKind::Home, "left", true};
     const parts::ReorderLane right{controller, parts::ReorderKind::Home, "right", true};
     const parts::ReorderLane bar{controller, parts::ReorderKind::Bar, "bar", true};
+    const auto captionHeight = [&](std::string_view title) {
+      std::vector<std::unique_ptr<Button>> actions;
+      for (auto glyph : {"settings", "x"}) {
+        actions.push_back(parts::button("", glyph, {}, ButtonVariant::Ghost, Style::controlHeightSm));
+      }
+      auto& config = *actions.front();
+      auto& remove = *actions.back();
+      auto chunk = parts::reorderChip(
+          bar, 0, 290, 56, FlexDirection::Horizontal, "clock", title, "Move", {}, std::move(actions)
+      );
+      chunk->layout(renderer);
+      auto& source = child<DragSource>(*chunk, 1);
+      const auto caption = std::ranges::find_if(source.children(), [](const auto& node) {
+        return dynamic_cast<Label*>(node.get()) != nullptr;
+      });
+      TEST_CHECK(caption != source.children().end());
+      TEST_CHECK((*caption)->width() > 0 && (*caption)->x() + (*caption)->width() <= config.x());
+      TEST_CHECK(config.x() + config.width() <= remove.x() && remove.x() + remove.width() <= source.width());
+      return (*caption)->height();
+    };
+    TEST_CHECK(captionHeight("Clock") == captionHeight("Screen Recorder · screen_recorder_with_a_very_long_name_4"));
     int clicks = 0;
     auto chip = [&](const parts::ReorderLane& lane, std::size_t index, float x, float y, FlexDirection axis) {
       auto chunk = parts::reorderChip(lane, index, 160, 56, axis, "clock", "Clock", "Move", [&] { ++clicks; }, {});

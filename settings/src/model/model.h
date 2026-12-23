@@ -43,6 +43,9 @@ namespace pollen {
     bool operator==(const SurfaceProfile&) const = default;
   };
 
+  std::optional<std::string_view> barWidgetSuffix(std::string_view name, std::string_view type);
+  bool barReferencesWidget(const std::vector<SurfaceProfile>& bars, std::string_view name);
+
   // Sparse overrides keep unspecified fields at the page's declared defaults.
   struct Record {
     Values fields;
