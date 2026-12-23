@@ -4,6 +4,7 @@
 #include "icons/icon_resolver.h"
 #include "render/animation/animation_manager.h"
 #include "shell/bar/widget.h"
+#include "shell/bar/widgets/workspaces/options.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 #include "umbriel/compositor_platform.h"
@@ -19,53 +20,18 @@ class ConfigService;
 class Image;
 class InputArea;
 class Label;
-class WorkspacesWidgetTestAccess;
-
-enum class WorkspacesStyle : std::uint8_t {
-  Regular,
-  Minimal,
-  FocusHint,
-};
-
-enum class WorkspacesLabelSource : std::uint8_t {
-  Id,
-  Name,
-};
 
 class WorkspacesWidget : public Widget {
 public:
-  struct Options {
-    WorkspacesStyle style = WorkspacesStyle::Regular;
-    WorkspacesLabelSource labelSource = WorkspacesLabelSource::Id;
-    bool showLabels = true;
-    bool showIcons = true;
-    bool colorizeIcons = false;
-    ColorSpec focusedColor = colorSpecFromRole(ColorRole::Primary);
-    ColorSpec occupiedColor = colorSpecFromRole(ColorRole::Secondary);
-    ColorSpec emptyColor = colorSpecFromRole(ColorRole::Secondary);
-    ColorSpec urgentColor = colorSpecFromRole(ColorRole::Error);
-    ColorSpec separatorColor = colorSpecFromRole(ColorRole::OnSurface);
-    bool changeColorOnHover = true;
-    std::size_t maxLabelChars = 1;
-    bool labelsOnlyWhenOccupied = false;
-    bool hideWhenEmpty = false;
-    std::vector<std::string> monitors;
-    std::string separator;
-    float pillScale = 1.0F;
-    float activePillSize = 2.2F;
-    float inactivePillSize = 1.0F;
-    bool focusedOutputOnly = false;
-  };
-
-  WorkspacesWidget(CompositorPlatform& platform, ConfigService& config, wl_output* output, Options options);
+  WorkspacesWidget(
+      CompositorPlatform& platform, ConfigService& config, wl_output* output, WorkspacesWidgetOptions options
+  );
   ~WorkspacesWidget() override;
 
   void create() override;
   bool wantsBarHoverHighlight() const noexcept override { return false; }
 
 private:
-  friend class WorkspacesWidgetTestAccess;
-
   struct Item;
 
   void doLayout(Renderer& renderer, float containerWidth, float containerHeight) override;

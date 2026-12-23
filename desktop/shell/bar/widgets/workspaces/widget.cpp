@@ -1,4 +1,4 @@
-#include "shell/bar/widgets/workspaces_widget.h"
+#include "shell/bar/widgets/workspaces/widget.h"
 
 #include "config/config_service.h"
 #include "config/config_types.h"
@@ -65,7 +65,7 @@ namespace {
 } // namespace
 
 WorkspacesWidget::WorkspacesWidget(
-    CompositorPlatform& platform, ConfigService& config, wl_output* output, Options options
+    CompositorPlatform& platform, ConfigService& config, wl_output* output, WorkspacesWidgetOptions options
 )
     : m_platform(platform), m_configService(config), m_output(output), m_labelSource(options.labelSource),
       m_showLabels(options.showLabels), m_maxLabelChars(options.maxLabelChars),

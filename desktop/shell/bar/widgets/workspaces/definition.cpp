@@ -1,4 +1,4 @@
-#include "shell/bar/widgets/workspaces_widget_definition.h"
+#include "shell/bar/widgets/workspaces/definition.h"
 
 namespace {
 
@@ -32,9 +32,9 @@ namespace {
 
 } // namespace
 
-const pollen::desktop::bar::WidgetDefinition<WorkspacesWidget::Options>& workspacesWidgetDefinition() {
+const pollen::desktop::bar::WidgetDefinition<WorkspacesWidgetOptions>& workspacesWidgetDefinition() {
   using pollen::desktop::bar::field;
-  using Options = WorkspacesWidget::Options;
+  using Options = WorkspacesWidgetOptions;
 
   static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "workspaces",
