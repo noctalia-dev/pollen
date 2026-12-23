@@ -1,9 +1,10 @@
 #pragma once
 
+#include "scripting/api/api_module_context.h"
+#include "scripting/api/platform_api.h"
 #include "scripting/plugin_i18n.h"
 #include "scripting/plugin_layer_config.h"
 #include "scripting/script_arg.h"
-#include "scripting/script_caller.h"
 
 #include <atomic>
 #include <chrono>
@@ -44,7 +45,7 @@ public:
   // Every script call reads its snapshot from `binding` and queues its effects there. `pluginDir` is the plugin's own
   // directory: relative filesystem and translation paths resolve against it.
   LuauHost(
-      scripting::ScriptApiContext& api, scripting::PluginBindingContext& binding, std::string runtimeName,
+      scripting::ScriptApiContext& shell, scripting::PluginBindingContext& binding, const std::string& runtimeName,
       std::filesystem::path pluginDir, HttpClient* httpClient
   );
   ~LuauHost();
@@ -55,8 +56,6 @@ public:
   using AsyncCommandResultHandler =
       std::function<void(std::uint64_t hostId, int callbackRef, process::RunResult result)>;
   using AsyncProcessMatchResultHandler = std::function<void(std::uint64_t hostId, int callbackRef, bool matched)>;
-  using AsyncFileResultHandler =
-      std::function<void(std::uint64_t hostId, int callbackRef, bool ok, std::string data, std::string error)>;
   using AsyncHttpResultHandler = std::function<
       void(std::uint64_t hostId, int callbackRef, bool ok, int status, std::string body, bool isDownload)>;
   using ColorPickerResultHandler =
@@ -93,19 +92,9 @@ public:
   );
   bool callAsyncCommandCallback(int callbackRef, const process::RunResult& result, std::chrono::milliseconds budget);
   bool callAsyncProcessMatchCallback(int callbackRef, bool matched, std::chrono::milliseconds budget);
-  bool callAsyncFileCallback(
-      int callbackRef, bool ok, const std::string& data, const std::string& error, std::chrono::milliseconds budget
-  );
 
-  lua_State* state() { return m_thread; }
-  scripting::ScriptCaller& calls() noexcept { return m_calls; }
-  scripting::ScriptApiContext& api() const noexcept { return m_api; }
-  std::uint64_t hostId() const noexcept { return m_hostId; }
-  const std::filesystem::path& pluginDir() const noexcept { return m_pluginDir; }
-  // The owning plugin id ("author/plugin"), derived from the runtime name: scopes the
-  // shared state store.
-  const std::string& pluginId() const noexcept { return m_pluginId; }
-  const std::string& runtimeName() const noexcept { return m_runtimeName; }
+  scripting::ApiModuleContext& context() noexcept { return m_context; }
+  scripting::PlatformApi& platform() noexcept { return m_platform; }
   void setStateWatchHandler(StateWatchHandler handler) { m_stateWatchHandler = std::move(handler); }
   // Called with every path platform.getSetting reads, so the owning runtime can react when
   // that part of the shell config changes.
@@ -165,7 +154,6 @@ public:
   void setAsyncProcessMatchResultHandler(AsyncProcessMatchResultHandler handler) {
     m_asyncProcessMatchResultHandler = std::move(handler);
   }
-  void setAsyncFileResultHandler(AsyncFileResultHandler handler) { m_asyncFileResultHandler = std::move(handler); }
   void setAsyncHttpResultHandler(AsyncHttpResultHandler handler) { m_asyncHttpResultHandler = std::move(handler); }
   void setColorPickerResultHandler(ColorPickerResultHandler handler) {
     m_colorPickerResultHandler = std::move(handler);
@@ -176,8 +164,6 @@ public:
   [[nodiscard]] bool
   startAsyncProcess(std::vector<std::string> args, int callbackRef, std::chrono::milliseconds timeout);
   [[nodiscard]] bool startAsyncProcessMatch(std::vector<std::string> needles, int callbackRef);
-  // `path` is already resolved by resolveHostPath(). The result is delivered as cb(data, error).
-  [[nodiscard]] bool startAsyncFileRead(std::filesystem::path path, int callbackRef);
   // HTTP/download dispatch to the main-thread HttpClient; the response is delivered back as an
   // AsyncHttpResult event. `isDownload` selects the on_done(bool) vs on_response(table) callback shape.
   [[nodiscard]] bool startAsyncHttp(HttpRequest request, int callbackRef);
@@ -196,7 +182,6 @@ public:
   callUmbrielActionCallback(int callbackRef, const std::optional<std::string>& error, std::chrono::milliseconds budget);
   bool hasAsyncCommandCallback(int callbackRef) const;
   bool hasAsyncProcessMatchCallback(int callbackRef) const;
-  bool hasAsyncFileCallback(int callbackRef) const;
   bool hasAsyncHttpCallback(int callbackRef) const;
   bool hasColorPickerCallback(int callbackRef) const;
   bool hasUmbrielActionCallback(int callbackRef) const;
@@ -293,14 +278,9 @@ private:
   // Exactly one value is left on the stack either way, so callers pop one.
   bool pushCallback(const char* name);
 
-  std::uint64_t m_hostId = 0;
-  scripting::ScriptApiContext& m_api;
-  scripting::PluginBindingContext& m_binding;
-  std::filesystem::path m_pluginDir;
+  scripting::ApiModuleContext m_context;
+  scripting::PlatformApi m_platform;
   SettingReadRecorder m_settingReadRecorder;
-  std::string m_pluginId;
-  std::string m_runtimeName;
-  scripting::ScriptCaller m_calls;
   scripting::PluginTranslationCatalog m_translations;
   std::unordered_set<int> m_stateWatchCallbackRefs;
   StateWatchHandler m_stateWatchHandler;
@@ -315,7 +295,6 @@ private:
   std::unordered_map<int, HttpStreamRecord> m_httpStreams; // keyed by stream key (line ref)
   HttpStreamEventHandler m_httpStreamEventHandler;
   lua_State* m_mainState = nullptr; // main state, frozen by luaL_sandbox
-  lua_State* m_thread = nullptr;    // sandboxed thread; user code runs here
   // ref into the registry, keyed by canonical module path
   std::unordered_map<std::string, int> m_moduleCache;
   // canonical paths currently executing, for cycle detection, innermost last
@@ -323,7 +302,6 @@ private:
   // canonical paths of successfully loaded modules
   std::unordered_set<std::string> m_modulePaths;
   std::unordered_set<int> m_asyncCommandCallbackRefs;
-  std::unordered_set<int> m_asyncFileCallbackRefs;
   std::unordered_set<int> m_asyncProcessMatchCallbackRefs;
   std::unordered_set<int> m_asyncHttpCallbackRefs;
   std::unordered_set<int> m_colorPickerCallbackRefs;
@@ -334,7 +312,6 @@ private:
   std::unordered_set<int> m_compositorSubscriptionCallbackRefs;
   HttpClient* m_httpClient = nullptr;
   AsyncCommandResultHandler m_asyncCommandResultHandler;
-  AsyncFileResultHandler m_asyncFileResultHandler;
   AsyncProcessMatchResultHandler m_asyncProcessMatchResultHandler;
   AsyncHttpResultHandler m_asyncHttpResultHandler;
   ColorPickerResultHandler m_colorPickerResultHandler;

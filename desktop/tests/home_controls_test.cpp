@@ -32,8 +32,8 @@ namespace {
     using namespace std::chrono_literals;
     scripting::ScriptApiContext api;
     const auto bind = [](LuauHost& host, scripting::PluginBindingContext& ctx) {
-      ctx.ownerId = host.runtimeName();
-      scripting::registerPluginBindings(host.state(), &ctx);
+      ctx.ownerId = host.context().runtimeName;
+      scripting::registerPluginBindings(host.context().thread, &ctx);
       TEST_CHECK(host.exec("=ui-prelude", scripting::kUiPrelude));
     };
     scripting::PluginBindingContext tile;
