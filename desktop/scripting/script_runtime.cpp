@@ -10,6 +10,7 @@
 #include "scripting/plugin_exit_reason.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_state_store.h"
+#include "scripting/runtime/script_health.h"
 #include "scripting/script_api_context.h"
 #include "scripting/script_worker_pool.h"
 #include "scripting/ui_prelude.h"
@@ -54,13 +55,7 @@ namespace scripting {
     constexpr auto kLoadBudget = std::chrono::milliseconds(100);
     // Regular plugin calls share one CPU ceiling regardless of their event source.
     constexpr auto kCallBudget = std::chrono::milliseconds(25);
-    // Error/crash budget: too many timeouts or hard errors in a window marks the
-    // runtime unhealthy, which stops feeding it events until the next reload.
-    constexpr auto kTimeoutWindow = std::chrono::seconds(60);
-    constexpr int kMaxConsecutiveTimeouts = 3;
-    constexpr std::size_t kMaxTimeoutsPerWindow = 5;
-    constexpr auto kCrashWindow = std::chrono::seconds(60);
-    constexpr std::size_t kMaxHardErrorsPerWindow = 5;
+
     // The optional globals a loaded script defines.
     struct ScriptHandlers {
       bool onActivate = false;
@@ -306,8 +301,7 @@ namespace scripting {
     std::uint64_t generation = 0;
     std::chrono::milliseconds updateInterval{250};
     std::chrono::steady_clock::time_point lastUpdateAccepted;
-    std::vector<std::chrono::steady_clock::time_point> timeoutHistory;
-    std::vector<std::chrono::steady_clock::time_point> errorHistory;
+    ScriptHealth health;
     // Modules already published to subscribers; a fresh host resets it to 0.
     std::size_t reportedModuleCount = 0;
     ScriptResult replayState;
@@ -319,8 +313,6 @@ namespace scripting {
     bool updateRunning = false;
     // Set once the first load finished.
     std::optional<ScriptHandlers> handlers;
-    bool unhealthy = false;
-    int consecutiveTimeouts = 0;
     // Shell config paths the current load read via platform.getSetting. Written on the
     // worker thread, read on the main thread when the config snapshot changes.
     std::unordered_set<std::string> settingDependencies;
@@ -455,7 +447,9 @@ namespace scripting {
         if (stopped || stopping) {
           return false;
         }
-        if (unhealthy && event.kind != ScriptEventKind::Reload && event.kind != ScriptEventKind::SoundLoadResult) {
+        if (health.unhealthy()
+            && event.kind != ScriptEventKind::Reload
+            && event.kind != ScriptEventKind::SoundLoadResult) {
           return false;
         }
 
@@ -521,10 +515,7 @@ namespace scripting {
           lastUpdateAccepted = {};
           replayState = {};
           replayStateReady = false;
-          unhealthy = false;
-          consecutiveTimeouts = 0;
-          timeoutHistory.clear();
-          errorHistory.clear();
+          health.reset();
         } else {
           event.generation = generation;
         }
@@ -1123,54 +1114,27 @@ namespace scripting {
       return result;
     }
 
-    // Health verdict for a finished call. Two independent budgets feed `unhealthy`:
-    // repeated CPU-budget overruns (a script that won't yield) and repeated hard
-    // errors (a script that keeps throwing, including hitting the VM memory ceiling). When
-    // either trips, the runtime is auto-disabled (enqueue() drops further events
-    // until reload) and the user is notified once.
+    // Once the verdict trips, enqueue() drops further events until reload and the user is
+    // notified once.
     void updateHealth(ScriptResult& result) {
-      const char* reason = nullptr;
+      std::optional<ScriptHealth::Failure> failure;
       {
         std::scoped_lock lock(mutex);
-        const bool wasUnhealthy = unhealthy;
-        const auto now = std::chrono::steady_clock::now();
-
-        if (result.timedOut) {
-          ++consecutiveTimeouts;
-          timeoutHistory.push_back(now);
-          std::erase_if(timeoutHistory, [now](const auto& ts) { return now - ts > kTimeoutWindow; });
-          if (consecutiveTimeouts >= kMaxConsecutiveTimeouts || timeoutHistory.size() >= kMaxTimeoutsPerWindow) {
-            unhealthy = true;
-          }
-        } else {
-          consecutiveTimeouts = 0;
-          if (!result.ok) {
-            errorHistory.push_back(now);
-            std::erase_if(errorHistory, [now](const auto& ts) { return now - ts > kCrashWindow; });
-            if (errorHistory.size() >= kMaxHardErrorsPerWindow) {
-              unhealthy = true;
-            }
-          }
-        }
-
-        result.unhealthy = unhealthy;
-        if (unhealthy && !wasUnhealthy) {
-          reason = result.timedOut ? "timeouts" : "errors";
-        }
+        failure = health.record(result.ok, result.timedOut, std::chrono::steady_clock::now());
+        result.unhealthy = health.unhealthy();
       }
 
-      if (reason != nullptr) {
-        notifyUnhealthy(reason);
+      if (failure.has_value()) {
+        notifyUnhealthy(*failure);
       }
     }
 
     // Surface the auto-disable to the user. Runs on the main thread (notify is not
     // worker-thread safe); fired once per unhealthy episode.
-    void notifyUnhealthy(std::string reason) {
-      const std::string name = runtimeName;
-      DeferredCall::callLater([name, reason = std::move(reason)] {
-        const std::string bodyKey =
-            reason == "timeouts" ? "plugins.auto-disabled.body-timeouts" : "plugins.auto-disabled.body-errors";
+    void notifyUnhealthy(ScriptHealth::Failure failure) {
+      DeferredCall::callLater([name = runtimeName, failure] {
+        const char* bodyKey = failure == ScriptHealth::Failure::Timeouts ? "plugins.auto-disabled.body-timeouts"
+                                                                         : "plugins.auto-disabled.body-errors";
         notify::error("Pollen Desktop", i18n::tr("plugins.auto-disabled.title"), i18n::tr(bodyKey, "plugin", name));
       });
     }
@@ -1423,7 +1387,7 @@ namespace scripting {
 
   bool ScriptRuntime::unhealthy() const {
     std::scoped_lock lock(m_state->mutex);
-    return m_state->unhealthy;
+    return m_state->health.unhealthy();
   }
 
 } // namespace scripting
