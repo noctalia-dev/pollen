@@ -1,17 +1,20 @@
 #pragma once
+
 #include "config/config_types.h"
 #include "core/timer_manager.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "shell/dialogs/layer_popup_host.h"
-#include "shell/panel/attached_panel_context.h"
+#include "shell/panel/panel_backdrop.h"
+#include "shell/panel/panel_card.h"
 #include "shell/panel/panel_click_shield.h"
 #include "shell/panel/panel_placement.h"
+#include "shell/panel/panel_reveal.h"
 #include "shell/panel/persistent_panel_host.h"
+#include "shell/panel/surface_clear_wait.h"
 #include "ui/signal.h"
 #include "wayland/popup_grab_host.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -29,9 +32,6 @@ class IpcService;
 class LayerSurface;
 class Node;
 class Panel;
-namespace panel_resize {
-  class Collapse;
-}
 class RenderContext;
 class Surface;
 class WaylandConnection;
@@ -41,7 +41,6 @@ struct KeyboardEvent;
 struct PointerEvent;
 struct wl_output;
 struct wl_surface;
-struct wl_callback;
 
 struct PanelOpenRequest {
   wl_output* output = nullptr;
@@ -171,28 +170,23 @@ private:
   void prepareFrame(bool needsUpdate, bool needsLayout);
   void applyPendingPanelFocus();
   void destroyPanel();
-  static void handleCaptureCloseFrame(void* data, wl_callback* callback, std::uint32_t time);
   void activateClickShield();
   void restorePanelInput();
   void applyKeyboardRelaxation(LayerShellKeyboard mode);
   void deactivateOutsideClickHandlers();
   void animateReveal();
   void applyReveal();
-  void updateBackdrop(float progress);
-  void applyAttachedReveal();
+  void updateBackdrop();
   LayerSurface* hostSurface() const;
   void measureOutput();
-  void adoptPlacement(const panel_placement::Placement& placement);
+  void setRevealEdge(const panel_placement::Placement& placement);
   void resetPanelState();
-  void applyDetachedReveal();
   void startAttachedOpenAnimation();
   [[nodiscard]] float activeDetachedBackgroundOpacity() const noexcept;
   void updateCardOpacity();
-  void placePanelChrome();
-  void layoutActivePanel(Renderer& renderer, bool contentUpdated, std::unique_ptr<Node> previous);
-  void finishCollapse();
-  // Move the card, its input and its material together.
-  void setCardSize(float width, float height);
+  // Move the card's input and material with it.
+  void onCardMoved();
+  void requestDirtyFrame(bool deferLayout = false);
 
   CompositorPlatform* m_platform = nullptr;
   ConfigService* m_config = nullptr;
@@ -206,7 +200,7 @@ private:
   std::function<std::vector<panel_placement::BarSlot>(wl_output*)> m_barSlotsProvider;
   std::function<void(wl_output*, std::string_view, bool)> m_attachedPanelStateCallback;
   std::function<bool(wl_output*, std::string_view)> m_attachedPanelBarSettledCallback;
-  std::unordered_map<wl_output*, std::unique_ptr<LayerSurface>> m_backdrops;
+  PanelBackdrop m_backdrop;
   PanelClickShield m_clickShield;
   PersistentPanelHost m_persistentHost;
   std::unordered_set<wl_surface*> m_grabbingPopups;
@@ -220,9 +214,6 @@ private:
   AnimationManager m_animations;
   std::unique_ptr<Node> m_sceneRoot;
   Signal<>::ScopedConnection m_paletteConn;
-  Node* m_contentNode = nullptr;
-  Node* m_attachedRevealClipNode = nullptr;
-  Node* m_attachedRevealContentNode = nullptr;
   InputDispatcher m_inputDispatcher;
 
   std::unordered_map<std::string, std::unique_ptr<Panel>> m_panels;
@@ -234,49 +225,13 @@ private:
 
   wl_output* m_output = nullptr;
   wl_surface* m_wlSurface = nullptr;
-  float m_contentWidth = 0.0F;
-  float m_contentHeight = 0.0F;
-  LayoutRect m_panelVisual;
   std::optional<InputRect> m_panelOutputInputRect;
-  // Reserve one surface at the maximum size. Each axis keeps its edge or
-  // click anchor as the visible card grows and shrinks inside that surface.
-  struct CardAxis {
-    using Align = panel_placement::Align;
-    int origin = 0;
-    int extent = 0;
-    float target = 0.0F;
-    Align align = Align::Center;
-    std::optional<float> anchor;
-
-    float offset(float size) const {
-      const float slack = std::max(0.0F, static_cast<float>(extent) - size);
-      if (anchor) {
-        return std::clamp(*anchor - static_cast<float>(origin) - size * 0.5F, 0.0F, slack);
-      }
-      return align == Align::Center ? slack * 0.5F : (align == Align::End ? slack : 0.0F);
-    }
-  };
-  struct ContentFit {
-    bool enabled = false;
-    CardAxis x;
-    CardAxis y;
-    AnimationManager::Id animation = 0;
-    panel_resize::Collapse* collapse = nullptr;
-
-    LayoutRect bounds(float width, float height) const { return {x.offset(width), y.offset(height), width, height}; }
-  };
-  ContentFit m_contentFit;
+  PanelCard m_card;
+  PanelReveal m_reveal;
   bool m_externalDialogActive = false;
-  // Filled axes follow the compositor-configured size.
-  bool m_panelFillWidth = false;
-  bool m_panelFillHeight = false;
   float m_detachedBackgroundOpacity = 1.0F;
-  float m_revealProgress = 0.0F;
-  AnimationManager::Id m_revealAnimation = 0;
-  AttachedRevealDirection m_attachedRevealDirection = AttachedRevealDirection::Down;
   Timer m_keyboardRelaxTimer;
-  Timer m_captureCloseTimer;
-  wl_callback* m_captureCloseFrame = nullptr;
+  SurfaceClearWait m_captureClear;
   std::function<void()> m_afterCaptureClose;
   std::string m_sourceBarName; // name of the bar that opened the current panel
   std::string m_hostBarName;   // name of the bar it is joined to
@@ -284,7 +239,6 @@ private:
   bool m_pointerInside = false;
   bool m_inTransition = false;
   bool m_closing = false;
-  bool m_attached = false; // to a bar, the screen frame or the display edge
   bool m_attachedOpenAnimationPending = false;
   std::size_t m_attachedPopupCount = 0;
   ContextMenuPopup* m_activePopup = nullptr;

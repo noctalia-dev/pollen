@@ -9,11 +9,10 @@
 #include "core/ui_phase.h"
 #include "ipc/ipc_service.h"
 #include "render/animation/motion_service.h"
-#include "render/core/render_math.h"
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
-#include "scripting/plugin_panel_shell.h"
 #include "shell/panel/panel.h"
+#include "shell/panel/panel_policy.h"
 #include "shell/panel/panel_resize.h"
 #include "shell/panel/panel_surface_style.h"
 #include "shell/tooltip/tooltip_manager.h"
@@ -43,119 +42,15 @@ namespace {
 
   constexpr Logger kLog("panel");
   constexpr auto kKeyboardRelaxDelay = std::chrono::milliseconds(100);
-  constexpr auto kCaptureCloseTimeout = std::chrono::milliseconds(250);
-
-  // Layer-shell keyboard interactivity for a panel surface: `initial` is applied at
-  // map time, `relaxed` (when set) shortly after by m_keyboardRelaxTimer.
-  struct PanelKeyboardPlan {
-    LayerShellKeyboard initial = LayerShellKeyboard::None;
-    std::optional<LayerShellKeyboard> relaxed;
-  };
-
-  // Delay exclusive focus until the attached panel has mapped above the bar.
-  PanelKeyboardPlan resolvePanelKeyboardPlan(LayerShellKeyboard mode, bool attached) {
-    if (attached && mode != LayerShellKeyboard::None) {
-      return {.initial = LayerShellKeyboard::None, .relaxed = LayerShellKeyboard::Exclusive};
-    }
-    return {.initial = mode};
-  }
-
-  // Screen position of a built-in panel (one of kPanelPositions).
-  // "auto" follows the bar, and is the default for any non-built-in panel.
-  std::string resolvePanelPosition(const ConfigService* configService, std::string_view panelId) {
-    if (configService == nullptr) {
-      return "auto";
-    }
-    const auto& pc = configService->config().shell.panel;
-    if (panelId == "control-center") {
-      return pc.controlCenterPosition;
-    }
-    if (panelId == "launcher") {
-      return pc.launcherPosition;
-    }
-    if (panelId == "clipboard") {
-      return pc.clipboardPosition;
-    }
-    if (panelId == "wallpaper") {
-      return pc.wallpaperPosition;
-    }
-    if (panelId == "session") {
-      return pc.sessionPosition;
-    }
-    return "auto";
-  }
-
-  bool isBuiltinPanel(std::string_view panelId) {
-    return panelId == "clipboard"
-        || panelId == "control-center"
-        || panelId == "launcher"
-        || panelId == "session"
-        || panelId == "wallpaper";
-  }
-
-  LayerShellLayer resolveFloatingPanelLayer(std::string_view panelId, const Panel& panel) {
-    return isBuiltinPanel(panelId) || scripting::panelLayerFollowsFloating(panel.panelLayerToken())
-        ? LayerShellLayer::Overlay
-        : panel.layer();
-  }
-
-  LayerShellLayer attachedPanelLayerFromBarPolicy(std::string_view layer) {
-    return layer == "auto" ? LayerShellLayer::Overlay : layerShellLayerFromConfig(layer);
-  }
-
-  bool openNearClickEnabledForPanel(const ConfigService* configService, std::string_view panelId) {
-    if (panelId == "tray-drawer") {
-      return true;
-    }
-    if (configService == nullptr) {
-      return false;
-    }
-    const auto& pc = configService->config().shell.panel;
-    // A floating panel pinned to a fixed screen position ignores open-near-click.
-    const auto pinned = [](PanelPlacement placement, const std::string& position) {
-      return placement == PanelPlacement::Floating && position != "auto";
-    };
-    if (panelId == "control-center") {
-      return !pinned(pc.controlCenterPlacement, pc.controlCenterPosition) && pc.openNearClickControlCenter;
-    }
-    if (panelId == "launcher") {
-      return !pinned(pc.launcherPlacement, pc.launcherPosition) && pc.openNearClickLauncher;
-    }
-    if (panelId == "clipboard") {
-      return !pinned(pc.clipboardPlacement, pc.clipboardPosition) && pc.openNearClickClipboard;
-    }
-    if (panelId == "wallpaper") {
-      return !pinned(pc.wallpaperPlacement, pc.wallpaperPosition) && pc.openNearClickWallpaper;
-    }
-    if (panelId == "session") {
-      return !pinned(pc.sessionPlacement, pc.sessionPosition) && pc.openNearClickSession;
-    }
-    return false;
-  }
-
-  bool openNearClickEnabled(const Panel* panel, std::string_view panelId, const ConfigService* configService) {
-    if (panelId.contains(':')) {
-      if (panel == nullptr) {
-        return false;
-      }
-      const bool pinned = panel->panelPlacement() == PanelPlacement::Floating
-          && panel->panelScreenPosition() != "auto"
-          && panel->panelScreenPosition() != "center";
-      return !pinned && panel->panelOpenNearClick();
-    }
-    return openNearClickEnabledForPanel(configService, panelId);
-  }
 
 } // namespace
 
-PanelManager::PanelManager() { s_instance = this; }
+PanelManager::PanelManager() : m_card(m_animations, [this] { onCardMoved(); }, [this] { refresh(); }) {
+  s_instance = this;
+}
 
 PanelManager::~PanelManager() {
   deactivateOutsideClickHandlers();
-  m_captureCloseTimer.stop();
-  if (m_captureCloseFrame != nullptr) {
-    wl_callback_destroy(m_captureCloseFrame);
-  }
   m_persistentHost.setPanelClosedCallback(nullptr);
   if (s_instance == this) {
     s_instance = nullptr;
@@ -175,66 +70,19 @@ void PanelManager::initialize(CompositorPlatform& platform, ConfigService* confi
   m_config = config;
   m_renderContext = renderContext;
   m_clickShield.initialize(platform.wayland());
+  m_backdrop.initialize(platform, *config, *renderContext);
   m_persistentHost.initialize(platform, config, renderContext);
 }
 
 void PanelManager::onOutputChange() {
-  std::erase_if(m_backdrops, [this](const auto& entry) {
-    return !entry.second->isRunning() || !m_platform->findOutputByWl(entry.first);
-  });
-  // Establish stacking below bars before they map. Allocate a buffer only when shading is first used.
-  for (const auto& output : m_platform->outputs()) {
-    if (!output.done || !output.output || !output.hasUsableGeometry() || m_backdrops.contains(output.output)) {
-      continue;
-    }
-    auto surface = std::make_unique<LayerSurface>(
-        m_platform->wayland(),
-        LayerSurfaceConfig{
-            .nameSpace = "pollen-panel-backdrop",
-            .anchor = LayerShellAnchor::Top | LayerShellAnchor::Left,
-            .width = 1,
-            .height = 1,
-            .exclusiveZone = -1,
-            .defaultWidth = 1,
-            .defaultHeight = 1
-        }
-    );
-    surface->setClickThrough(true);
-    if (surface->initialize(output.output)) {
-      m_backdrops.emplace(output.output, std::move(surface));
-    }
-  }
+  m_backdrop.onOutputChange();
   if (isOpen()) {
-    updateBackdrop(m_revealProgress);
+    updateBackdrop();
   }
 }
 
-void PanelManager::updateBackdrop(float progress) {
-  const auto it = m_backdrops.find(m_output);
-  if (it == m_backdrops.end()) {
-    return;
-  }
-  auto& surface = *it->second;
-  const auto& config = m_config->config().backdrop;
-  const auto* output = m_platform->findOutputByWl(m_output);
-  if (!config.enabled
-      || progress <= 0
-      || config.tintIntensity <= 0
-      || m_externalDialogActive
-      || m_afterCaptureClose
-      || !output
-      || !output->hasUsableGeometry()) {
-    surface.clearMaterial();
-    return;
-  }
-  surface.setRenderContext(m_renderContext);
-  LayerMaterial material{};
-  material.width = static_cast<float>(output->effectiveLogicalWidth());
-  material.height = static_cast<float>(output->effectiveLogicalHeight());
-  material.tint = shell::materialColor(rgba(0, 0, 0, 1));
-  material.detached = true;
-  material.opacity = progress * config.tintIntensity;
-  surface.setMaterial(material);
+void PanelManager::updateBackdrop() {
+  m_backdrop.apply(m_output, m_externalDialogActive || m_afterCaptureClose ? 0.0F : m_reveal.progress());
 }
 
 void PanelManager::setOpenSettingsWindowCallback(std::function<void(const std::string&)> callback) {
@@ -302,7 +150,7 @@ void PanelManager::onAttachedBarLayerChanged(
   if (!isAttachedOpen() || m_output != output || m_layerSurface == nullptr || m_hostBarName != barName) {
     return;
   }
-  const LayerShellLayer layer = attachedPanelLayerFromBarPolicy(layerPolicy);
+  const LayerShellLayer layer = panel_policy::attachedLayer(layerPolicy);
   if (layer == m_panelLayer) {
     return;
   }
@@ -386,13 +234,13 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   std::string sourceBar =
       panel_placement::sourceBar(bars, config.widgets, panelId, config.shell.panelAnchorBar, request.sourceBarName);
   const auto sameAnchor = [&] {
-    if (!openNearClickEnabled(m_activePanel, panelId, m_config)) {
+    if (!panel_policy::opensNearClick(m_config->config(), panelId, *m_activePanel)) {
       return true;
     }
     if (!request.hasAnchorPosition) {
-      return !m_contentFit.x.anchor && !m_contentFit.y.anchor;
+      return !m_card.clickX() && !m_card.clickY();
     }
-    return m_contentFit.x.anchor == request.anchorX || m_contentFit.y.anchor == request.anchorY;
+    return m_card.clickX() == request.anchorX || m_card.clickY() == request.anchorY;
   };
   if (m_closing
       && isOpenPanel(panelId)
@@ -454,16 +302,15 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
         panelId
     );
   }
-  m_panelFillWidth = fillWidth;
-  m_panelFillHeight = fillHeight;
-  // A filled axis is sized by the compositor, so it cannot also follow the content.
-  m_contentFit = {};
-  m_contentFit.enabled =
-      !fillHeight && (m_activePanel->fitsContentHeight() || m_activePanel->fittedCardSize().has_value());
+  m_card.open({
+      // A filled axis is sized by the compositor, so it cannot also follow the content.
+      .fitContent = !fillHeight && (m_activePanel->fitsContentHeight() || m_activePanel->fittedCardSize().has_value()),
+      .fillWidth = fillWidth,
+      .fillHeight = fillHeight,
+  });
   m_placementRequest = {
       .placement = activePlacement,
-      .position = m_activePanelId.contains(':') ? m_activePanel->panelScreenPosition()
-                                                : resolvePanelPosition(m_config, m_activePanelId),
+      .position = panel_policy::position(m_config->config(), m_activePanelId, *m_activePanel),
       .sourceBar = m_sourceBarName,
       .width = static_cast<int>(m_activePanel->preferredWidth()),
       .height = static_cast<int>(m_activePanel->preferredHeight()),
@@ -472,20 +319,21 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
       .gap = m_config->config().shell.panel.floatingOffset,
       .radius = Style::scaledRadiusXl(m_activePanel->contentScale()),
   };
-  if (request.hasAnchorPosition && openNearClickEnabled(m_activePanel, m_activePanelId, m_config)) {
+  if (request.hasAnchorPosition && panel_policy::opensNearClick(m_config->config(), m_activePanelId, *m_activePanel)) {
     m_placementRequest.anchor = {request.anchorX, request.anchorY};
   }
   measureOutput();
   const auto placement = panel_placement::resolve(m_placementRequest, bars);
-  adoptPlacement(placement);
+  m_card.setPlacement(placement);
+  setRevealEdge(placement);
   m_hostBarName = placement.hostBar;
   const auto& rect = placement.rect;
-  m_panelVisual = m_contentFit.bounds(static_cast<float>(rect.width), static_cast<float>(rect.height));
+  m_card.setInitialSize(static_cast<float>(rect.width), static_cast<float>(rect.height));
 
-  m_panelLayer = resolveFloatingPanelLayer(m_activePanelId, *m_activePanel);
+  m_panelLayer = panel_policy::floatingLayer(m_config->config(), m_activePanelId, *m_activePanel);
   if (!m_hostBarName.empty()) {
     const auto host = std::ranges::find(bars, m_hostBarName, [](const auto& bar) { return bar.config->name; });
-    m_panelLayer = attachedPanelLayerFromBarPolicy(host->config->layer);
+    m_panelLayer = panel_policy::attachedLayer(host->config->layer);
     // Promote an Auto host bar before either surface commits, so the bar and its
     // attached panel enter the Overlay layer together.
     m_attachedPanelStateCallback(m_output, m_hostBarName, true);
@@ -493,14 +341,14 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
 
   const auto keyboard = m_activePanel->keyboardMode();
   const bool wantsOutsideDismiss = m_activePanel->dismissOnOutsideClick() && keyboard != LayerShellKeyboard::None;
-  const auto keyboardPlan = resolvePanelKeyboardPlan(keyboard, m_attached);
+  const auto keyboardPlan = panel_policy::keyboardPlan(keyboard, m_reveal.attached());
   // Keep the input-only shield out of the material group's stacking interval.
-  if (wantsOutsideDismiss && !m_attached) {
+  if (wantsOutsideDismiss && !m_reveal.attached()) {
     activateClickShield();
   }
 
   auto surfaceConfig = LayerSurfaceConfig{
-      .nameSpace = m_attached ? "pollen-attached-panel" : "pollen-panel",
+      .nameSpace = m_reveal.attached() ? "pollen-attached-panel" : "pollen-panel",
       .layer = m_panelLayer,
       .anchor = placement.anchor,
       // The compositor sizes a filled axis, subtracting bars and other clients.
@@ -558,14 +406,14 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   }
 
   if (wantsOutsideDismiss) {
-    if (m_attached) {
+    if (m_reveal.attached()) {
       activateClickShield();
     }
     m_panelOutputInputRect = rect;
     m_clickShield.setPanelInputRect(m_output, rect);
   }
   m_wlSurface = m_surface->wlSurface();
-  m_surface->setInputRegion({InputRect::fromLayout(m_panelVisual)});
+  m_surface->setInputRegion({InputRect::fromLayout(m_card.rect())});
   m_surface->requestRedraw();
   if (keyboardPlan.relaxed.has_value()) {
     const std::uint64_t gen = m_destroyGeneration;
@@ -590,18 +438,10 @@ void PanelManager::measureOutput() {
       pollen::desktop::config::resolveScreenFrameThickness(m_config->config().shell.screenFrame, output);
 }
 
-// Take over everything but the size of the visible card, which follows the content.
-void PanelManager::adoptPlacement(const panel_placement::Placement& placement) {
-  const auto adopt = [](CardAxis& axis, int origin, int extent, CardAxis::Align align, std::optional<float> anchor) {
-    axis.origin = origin;
-    axis.extent = extent;
-    axis.align = align;
-    axis.anchor = anchor;
-  };
-  adopt(m_contentFit.x, placement.rect.x, placement.rect.width, placement.alignX, placement.clickX);
-  adopt(m_contentFit.y, placement.rect.y, placement.rect.height, placement.alignY, placement.clickY);
-  m_attached = placement.attached();
-  m_attachedRevealDirection = attached_panel::revealDirection(placement.edge);
+void PanelManager::setRevealEdge(const panel_placement::Placement& placement) {
+  m_reveal.setEdge(
+      placement.attached() ? std::optional(attached_panel::revealDirection(placement.edge)) : std::nullopt
+  );
 }
 
 LayerSurface* PanelManager::hostSurface() const {
@@ -632,7 +472,7 @@ void PanelManager::setExternalDialogActive(bool active) {
   m_externalDialogActive = active;
   m_sceneRoot->setOpacity(active ? 0.0F : 1.0F);
   if (active) {
-    updateBackdrop(0);
+    updateBackdrop();
     m_keyboardRelaxTimer.stop();
     m_clickShield.deactivate();
     applyKeyboardRelaxation(LayerShellKeyboard::None);
@@ -645,13 +485,13 @@ void PanelManager::setExternalDialogActive(bool active) {
 }
 
 void PanelManager::restorePanelInput() {
-  const auto plan = resolvePanelKeyboardPlan(m_activePanel->keyboardMode(), m_attached);
+  const auto plan = panel_policy::keyboardPlan(m_activePanel->keyboardMode(), m_reveal.attached());
   m_keyboardRelaxTimer.stop();
   applyKeyboardRelaxation(plan.relaxed.value_or(plan.initial));
   if (m_panelOutputInputRect) {
     activateClickShield();
   }
-  setCardSize(m_panelVisual.width, m_panelVisual.height);
+  m_card.resize(m_card.rect().width, m_card.rect().height);
 }
 
 void PanelManager::applyKeyboardRelaxation(LayerShellKeyboard mode) {
@@ -725,54 +565,31 @@ void PanelManager::closePanelForCapture(std::function<void()> afterClose) {
   m_surface->setSceneRoot(nullptr);
   m_paletteConn = {};
   m_layerSurface->clearMaterial();
-  updateBackdrop(0);
+  m_backdrop.apply(m_output, 0.0F);
   m_surface->setOpaque(false);
   m_surface->setInputRegion({});
   m_surface->discardPendingFrameCallback();
 
-  static const wl_callback_listener listener = {.done = &PanelManager::handleCaptureCloseFrame};
-  m_captureCloseFrame = wl_surface_frame(m_wlSurface);
-  if (m_captureCloseFrame == nullptr || wl_callback_add_listener(m_captureCloseFrame, &listener, this) != 0) {
+  const bool waiting = m_captureClear.start(m_wlSurface, [this, generation] {
+    if (m_destroyGeneration == generation && m_closing) {
+      destroyPanel();
+    }
+  });
+  if (!waiting) {
     kLog.warn("could not wait for the panel's clear frame; closing before capture");
     destroyPanel();
     return;
   }
 
-  m_captureCloseTimer.start(kCaptureCloseTimeout, [this, generation] {
-    if (m_destroyGeneration == generation && m_closing) {
-      kLog.warn("panel clear frame timed out; closing before capture");
-      destroyPanel();
-    }
-  });
   // The caller defers this handoff out of input dispatch. Submit the clear buffer
   // now so no intervening state-only commit can claim its frame callback.
   m_surface->renderNow();
 }
 
-void PanelManager::handleCaptureCloseFrame(void* data, wl_callback* callback, std::uint32_t /*time*/) {
-  auto* self = static_cast<PanelManager*>(data);
-  if (callback != self->m_captureCloseFrame) {
-    return;
-  }
-  wl_callback_destroy(callback);
-  self->m_captureCloseFrame = nullptr;
-  self->m_captureCloseTimer.stop();
-  const std::uint64_t generation = self->m_destroyGeneration;
-  DeferredCall::callLater([self, generation] {
-    if (self->m_destroyGeneration == generation && self->m_closing) {
-      self->destroyPanel();
-    }
-  });
-}
-
 void PanelManager::destroyPanel() {
   wl_output* const attachedOutput = m_output;
   const std::string attachedBarName = m_hostBarName;
-  m_captureCloseTimer.stop();
-  if (m_captureCloseFrame != nullptr) {
-    wl_callback_destroy(m_captureCloseFrame);
-    m_captureCloseFrame = nullptr;
-  }
+  m_captureClear.cancel();
   // Defensive: closePanel deactivates first, but destroyPanel can also be
   // reached directly when openPanel preempts an open panel.
   deactivateOutsideClickHandlers();
@@ -794,10 +611,7 @@ void PanelManager::destroyPanel() {
     m_activePanel->onClose();
   }
   m_paletteConn = {};
-  m_contentNode = nullptr;
-  m_attachedRevealClipNode = nullptr;
-  m_attachedRevealContentNode = nullptr;
-  updateBackdrop(0);
+  m_backdrop.apply(m_output, 0.0F);
   m_selectPopup.reset();
   m_sceneRoot.reset();
   resetPanelState();
@@ -825,20 +639,14 @@ void PanelManager::resetPanelState() {
   m_activePanel = nullptr;
   m_activePanelId.clear();
   m_pendingOpenContext.clear();
-  m_panelVisual = {};
   m_panelOutputInputRect.reset();
-  m_panelFillWidth = false;
-  m_panelFillHeight = false;
   m_detachedBackgroundOpacity = 1.0F;
-  m_revealProgress = 0.0F;
-  m_revealAnimation = 0;
-  m_attachedRevealDirection = AttachedRevealDirection::Down;
   m_keyboardRelaxTimer.stop();
   m_sourceBarName.clear();
   m_hostBarName.clear();
   m_placementRequest = {};
-  m_contentFit = {};
-  m_attached = false;
+  m_card.reset();
+  m_reveal.reset();
   m_attachedOpenAnimationPending = false;
 }
 
@@ -856,7 +664,7 @@ void PanelManager::togglePanel(const std::string& panelId, PanelOpenRequest requ
       closePanel();
       return;
     }
-    if (!request.hasAnchorPosition || !openNearClickEnabled(m_activePanel, panelId, m_config)) {
+    if (!request.hasAnchorPosition || !panel_policy::opensNearClick(m_config->config(), panelId, *m_activePanel)) {
       m_activePanel->onOpen(request.context);
       refresh();
       return;
@@ -1001,15 +809,7 @@ bool PanelManager::onPointerEvent(const PointerEvent& event) {
   }
   }
 
-  // Pointer interactions often only affect visual state.
-  // Relayout only when the scene explicitly accumulated layout invalidation.
-  if (m_surface != nullptr && m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty())) {
-    if (m_sceneRoot->layoutDirty() && m_activePanel != nullptr && !m_activePanel->deferPointerRelayout()) {
-      m_surface->requestLayout();
-    } else {
-      m_surface->requestRedraw();
-    }
-  }
+  requestDirtyFrame(m_activePanel != nullptr && m_activePanel->deferPointerRelayout());
 
   return m_pointerInside;
 }
@@ -1030,10 +830,10 @@ bool PanelManager::isPanelTransitionActive() const noexcept {
   if (m_closing || m_attachedOpenAnimationPending) {
     return true;
   }
-  return m_revealProgress < 0.999F;
+  return m_reveal.progress() < 0.999F;
 }
 
-bool PanelManager::isAttachedOpen() const noexcept { return isOpen() && m_attached; }
+bool PanelManager::isAttachedOpen() const noexcept { return isOpen() && m_reveal.attached(); }
 
 wl_output* PanelManager::attachedPanelOutput() const noexcept { return m_output; }
 
@@ -1282,23 +1082,11 @@ bool PanelManager::onKeyboardEvent(const KeyboardEvent& event) {
   if (event.pressed && KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
     if (m_activePanel != nullptr
         && m_activePanel->handleGlobalKey(event.sym, event.modifiers, event.pressed, event.preedit, event.repeat)) {
-      if (m_surface != nullptr && m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty())) {
-        if (m_sceneRoot->layoutDirty()) {
-          m_surface->requestLayout();
-        } else {
-          m_surface->requestRedraw();
-        }
-      }
+      requestDirtyFrame();
       return true;
     }
     if (m_activePanel != nullptr && m_activePanel->dismissTransientUi()) {
-      if (m_surface != nullptr && m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty())) {
-        if (m_sceneRoot->layoutDirty()) {
-          m_surface->requestLayout();
-        } else {
-          m_surface->requestRedraw();
-        }
-      }
+      requestDirtyFrame();
       return true;
     }
     closePanel();
@@ -1315,44 +1103,31 @@ bool PanelManager::onKeyboardEvent(const KeyboardEvent& event) {
   if (!reserveForTextInput
       && m_activePanel != nullptr
       && m_activePanel->handleGlobalKey(event.sym, event.modifiers, event.pressed, event.preedit, event.repeat)) {
-    if (m_surface != nullptr && m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty())) {
-      if (m_sceneRoot->layoutDirty()) {
-        m_surface->requestLayout();
-      } else {
-        m_surface->requestRedraw();
-      }
-    }
+    requestDirtyFrame();
     return true;
   }
 
   m_inputDispatcher.keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
-  if (m_surface != nullptr && m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty())) {
-    if (m_sceneRoot->layoutDirty()) {
-      m_surface->requestLayout();
-    } else {
-      m_surface->requestRedraw();
-    }
-  }
+  requestDirtyFrame();
   return true;
 }
 
-void PanelManager::animateReveal() {
-  const float target = m_closing ? 0.0F : 1.0F;
-  if (m_revealAnimation) {
-    if (m_animations.retargetSpring(m_revealAnimation, target)) {
-      return;
-    }
-    // A finished spring may still be waiting for its completion callback this frame.
-    m_animations.cancel(m_revealAnimation);
+// Pointer and key handling often only affects visual state: relayout only when the scene asks for it.
+void PanelManager::requestDirtyFrame(bool deferLayout) {
+  if (m_surface == nullptr || m_sceneRoot == nullptr) {
+    return;
   }
-  m_revealAnimation = m_animations.animate(
-      m_revealProgress, target, Style::animNormal + Style::animFast, Easing::CriticallyDampedSpring,
-      [this](float value) {
-        m_revealProgress = std::clamp(value, 0.0F, 1.0F);
-        applyReveal();
-      },
+  if (m_sceneRoot->layoutDirty() && !deferLayout) {
+    m_surface->requestLayout();
+  } else if (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty()) {
+    m_surface->requestRedraw();
+  }
+}
+
+void PanelManager::animateReveal() {
+  m_reveal.animate(
+      m_animations, *m_sceneRoot, m_closing ? 0.0F : 1.0F, [this] { applyReveal(); },
       [this] {
-        m_revealAnimation = 0;
         if (m_closing) {
           DeferredCall::callLater([this, gen = m_destroyGeneration] {
             if (m_closing && m_destroyGeneration == gen) {
@@ -1360,8 +1135,7 @@ void PanelManager::animateReveal() {
             }
           });
         }
-      },
-      m_sceneRoot.get()
+      }
   );
 }
 
@@ -1369,115 +1143,37 @@ void PanelManager::applyReveal() {
   if (!m_sceneRoot) {
     return;
   }
-  updateBackdrop(m_revealProgress);
-  if (m_attached) {
-    applyAttachedReveal();
-  } else {
-    applyDetachedReveal();
-  }
-}
-
-void PanelManager::applyAttachedReveal() {
-  if (!m_attachedRevealClipNode) {
-    return;
-  }
-
-  const float w = m_sceneRoot->width();
-  const float h = m_sceneRoot->height();
-  const float panelW = m_panelVisual.width > 0 ? m_panelVisual.width : w;
-  const float panelH = m_panelVisual.height > 0 ? m_panelVisual.height : h;
-  const float travelX = (m_attachedRevealDirection == AttachedRevealDirection::Left
-                         || m_attachedRevealDirection == AttachedRevealDirection::Right)
-      ? panelW * (1.0F - m_revealProgress)
-      : 0.0F;
-  const float travelY = (m_attachedRevealDirection == AttachedRevealDirection::Up
-                         || m_attachedRevealDirection == AttachedRevealDirection::Down)
-      ? panelH * (1.0F - m_revealProgress)
-      : 0.0F;
-
-  float contentX = 0.0F;
-  float contentY = 0.0F;
-  switch (m_attachedRevealDirection) {
-  case AttachedRevealDirection::Down:
-    contentY = -travelY;
-    break;
-  case AttachedRevealDirection::Up:
-    contentY = travelY;
-    break;
-  case AttachedRevealDirection::Right:
-    contentX = -travelX;
-    break;
-  case AttachedRevealDirection::Left:
-    contentX = travelX;
-    break;
-  }
-
-  m_attachedRevealClipNode->setPosition(0.0F, 0.0F);
-  m_attachedRevealClipNode->setFrameSize(w, h);
-
-  if (m_attachedRevealContentNode != nullptr) {
-    // Snap travel, not the resting layout: a half-pixel origin can otherwise jump on the last frame.
-    const float scale = m_surface->effectiveBufferScale();
-    m_attachedRevealContentNode->setPosition(snapToBufferPixel(contentX, scale), snapToBufferPixel(contentY, scale));
-    m_attachedRevealContentNode->setFrameSize(w, h);
-  }
-  if (m_externalDialogActive || !m_activePanel->hasDecoration()) {
-    return;
-  }
-  const bool vertical = m_attachedRevealDirection == AttachedRevealDirection::Right
-      || m_attachedRevealDirection == AttachedRevealDirection::Left;
-  const float depth = (vertical ? panelW : panelH) * m_revealProgress;
-  const float radius = Style::scaledRadiusXl(m_activePanel->contentScale());
+  updateBackdrop();
   // Bar recreation can replace the wl_surface without changing the output or bar name.
   const auto* host = hostSurface();
-  if (host && m_attachedPanelBarSettledCallback(m_output, m_hostBarName)) {
-    m_layerSurface->setPanelMaterial(
-        host->wlSurface(), m_panelVisual.x, m_panelVisual.y, panelW, panelH, radius, depth
-    );
-  } else if (depth > 0) {
-    auto material = shell::sharedMaterial(m_config->config().shell.material);
-    // The compositor joins a body that touches the screen frame or the display edge, as it does for bars.
-    material.detached = !m_hostBarName.empty();
-    material.concave = true;
-    material.edge = static_cast<int>(m_attachedRevealDirection);
-    material.x = m_panelVisual.x + std::max(0.0F, contentX);
-    material.y = m_panelVisual.y + std::max(0.0F, contentY);
-    material.width = vertical ? depth : panelW;
-    material.height = vertical ? panelH : depth;
-    material.radii = radius;
-    m_layerSurface->setMaterial(material);
-  } else {
-    m_layerSurface->clearMaterial();
-  }
+  m_reveal.apply({
+      .root = *m_sceneRoot,
+      .surface = *m_layerSurface,
+      .panel = *m_activePanel,
+      .config = *m_config,
+      .card = m_card.rect(),
+      .backgroundOpacity = m_detachedBackgroundOpacity,
+      .settledHost = host && m_attachedPanelBarSettledCallback(m_output, m_hostBarName) ? host : nullptr,
+      .joinsBar = !m_hostBarName.empty(),
+      .hidden = m_externalDialogActive,
+  });
 }
 
-void PanelManager::applyDetachedReveal() {
-  if (m_externalDialogActive) {
-    return;
+void PanelManager::onCardMoved() {
+  if (m_surface && !m_externalDialogActive) {
+    m_surface->setInputRegion({InputRect::fromLayout(m_card.rect())});
   }
-  // The fitted card can be off-center within its surface. Scale both layers about the card center.
-  const float scale = std::lerp(0.92F, 1.0F, m_revealProgress);
-  const auto& card = m_panelVisual;
-  m_sceneRoot->setTransformOrigin(card.x + card.width * 0.5F, card.y + card.height * 0.5F);
-  m_sceneRoot->setScale(scale);
-  m_sceneRoot->setOpacity(m_revealProgress);
-  if (!m_activePanel->hasDecoration()) {
-    return;
+  if (m_panelOutputInputRect) {
+    m_panelOutputInputRect = m_card.outputRect();
+    if (m_output) {
+      m_clickShield.setPanelInputRect(m_output, *m_panelOutputInputRect);
+    }
   }
-  if (m_revealProgress == 0.0F) {
-    m_layerSurface->clearMaterial();
-    return;
-  }
-  const float inset = (1.0F - scale) * 0.5F;
-  shell::panel_surface::setMaterial(
-      *m_layerSurface, *m_config, m_detachedBackgroundOpacity, m_activePanel->contentScale() * scale,
-      {card.x + card.width * inset, card.y + card.height * inset, card.width * scale, card.height * scale},
-      m_revealProgress
-  );
+  applyReveal();
 }
 
 void PanelManager::startAttachedOpenAnimation() {
-  if (!m_attachedOpenAnimationPending || !m_attached || m_attachedRevealClipNode == nullptr || m_closing) {
+  if (!m_attachedOpenAnimationPending || !m_sceneRoot || m_closing) {
     return;
   }
   if (hostSurface() && !m_attachedPanelBarSettledCallback(m_output, m_hostBarName)) {
@@ -1498,7 +1194,8 @@ float PanelManager::activeDetachedBackgroundOpacity() const noexcept {
 }
 
 void PanelManager::updateCardOpacity() {
-  const float opacity = m_attached ? m_config->config().shell.material.backgroundOpacity : m_detachedBackgroundOpacity;
+  const float opacity =
+      m_reveal.attached() ? m_config->config().shell.material.backgroundOpacity : m_detachedBackgroundOpacity;
   m_activePanel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, opacity));
 }
 
@@ -1508,14 +1205,14 @@ void PanelManager::onConfigReloaded() {
     return;
   }
   if (m_hostBarName.empty() && m_layerSurface != nullptr) {
-    const LayerShellLayer panelLayer = resolveFloatingPanelLayer(m_activePanelId, *m_activePanel);
+    const LayerShellLayer panelLayer = panel_policy::floatingLayer(m_config->config(), m_activePanelId, *m_activePanel);
     if (panelLayer != m_panelLayer) {
       m_layerSurface->setLayer(panelLayer);
       m_panelLayer = panelLayer;
     }
   }
 
-  if (m_attached) {
+  if (m_reveal.attached()) {
     const auto bars = m_barSlotsProvider(m_output);
     const auto host = std::ranges::find(bars, m_hostBarName, [](const auto& bar) { return bar.config->name; });
     if (host != bars.end()) {
@@ -1523,15 +1220,18 @@ void PanelManager::onConfigReloaded() {
       m_attachedPanelStateCallback(m_output, m_hostBarName, true);
       onAttachedBarLayerChanged(m_output, m_hostBarName, host->config->layer);
     }
+    float cardWidth = m_card.rect().width;
+    float cardHeight = m_card.rect().height;
     if (const auto* output = m_platform->findOutputByWl(m_output); output && output->hasUsableGeometry()) {
       measureOutput();
       const auto placement = panel_placement::resolve(m_placementRequest, bars);
       // Follow the original host only. A panel does not jump to another bar while it is open.
       if (placement.attached() && placement.hostBar == m_hostBarName) {
-        adoptPlacement(placement);
+        m_card.setPlacement(placement);
+        setRevealEdge(placement);
         const auto& rect = placement.rect;
-        m_panelVisual.width = std::min(m_panelVisual.width, static_cast<float>(rect.width));
-        m_panelVisual.height = std::min(m_panelVisual.height, static_cast<float>(rect.height));
+        cardWidth = std::min(cardWidth, static_cast<float>(rect.width));
+        cardHeight = std::min(cardHeight, static_cast<float>(rect.height));
         m_layerSurface->setAnchorAndSize(
             placement.anchor, static_cast<std::uint32_t>(rect.width), static_cast<std::uint32_t>(rect.height)
         );
@@ -1540,7 +1240,7 @@ void PanelManager::onConfigReloaded() {
         );
       }
     }
-    setCardSize(m_panelVisual.width, m_panelVisual.height);
+    m_card.resize(cardWidth, cardHeight);
   } else {
     m_detachedBackgroundOpacity = activeDetachedBackgroundOpacity();
     applyReveal();
@@ -1570,16 +1270,8 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
     }
     m_sceneRoot->setSize(w, h);
 
-    Node* sceneParent = m_sceneRoot.get();
-    if (m_attached) {
-      auto revealClip = ui::node({});
-      revealClip->setClipChildren(true);
-      m_attachedRevealClipNode = m_sceneRoot->addChild(std::move(revealClip));
-
-      auto revealContent = ui::node({});
-      m_attachedRevealContentNode = m_attachedRevealClipNode->addChild(std::move(revealContent));
-      sceneParent = m_attachedRevealContentNode;
-    } else {
+    Node& sceneParent = m_reveal.mount(*m_sceneRoot);
+    if (!m_reveal.attached()) {
       m_detachedBackgroundOpacity = activeDetachedBackgroundOpacity();
     }
 
@@ -1589,7 +1281,7 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
 
     // Create panel content inside a wrapper node for staggered fade-in
     auto contentWrapper = ui::node({});
-    m_contentNode = contentWrapper.get();
+    m_card.mount(*m_activePanel, *m_sceneRoot, *contentWrapper);
     m_activePanel->setAnimationManager(&m_animations);
     updateCardOpacity();
     m_activePanel->create();
@@ -1598,7 +1290,7 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
     if (m_activePanel->root() != nullptr) {
       contentWrapper->addChild(m_activePanel->releaseRoot());
     }
-    sceneParent->addChild(std::move(contentWrapper));
+    sceneParent.addChild(std::move(contentWrapper));
 
     m_inputDispatcher.setSceneRoot(m_sceneRoot.get());
     m_inputDispatcher.setTextInputContext(m_wlSurface, m_platform->wayland().textInputService());
@@ -1616,7 +1308,7 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
       }
     });
 
-    if (m_attached) {
+    if (m_reveal.attached()) {
       m_attachedOpenAnimationPending = true;
     } else {
       animateReveal();
@@ -1633,143 +1325,27 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
   }
 
   m_sceneRoot->setSize(w, h);
-  if (m_attachedRevealContentNode != nullptr) {
-    m_attachedRevealContentNode->setFrameSize(w, h);
-  }
 
-  // Fill the configured extent or shrink a fixed card to fit a smaller surface.
-  if (!m_attached) {
-    const auto fitAxis = [this](CardAxis& slot, int available, bool fill, float& visual) {
-      const int room = std::max(1, available);
-      if (m_contentFit.enabled) {
-        slot.extent = std::min(slot.extent, room);
-      }
-      visual = fill ? static_cast<float>(room) : std::min(visual, static_cast<float>(room));
-    };
-    fitAxis(m_contentFit.x, static_cast<int>(width), m_panelFillWidth, m_panelVisual.width);
-    fitAxis(m_contentFit.y, static_cast<int>(height), m_panelFillHeight, m_panelVisual.height);
-    if (m_surface != nullptr) {
-      m_surface->setInputRegion({InputRect::fromLayout(m_panelVisual)});
-    }
+  if (!m_reveal.attached()) {
+    m_card.fitSurface(static_cast<int>(width), static_cast<int>(height));
+    m_surface->setInputRegion({InputRect::fromLayout(m_card.rect())});
   }
 
   applyReveal();
 
-  placePanelChrome();
+  m_card.placeContent();
   {
     UiPhaseScope updatePhase(UiPhase::Update);
     m_activePanel->update(renderer);
   }
   {
     UiPhaseScope layoutPhase(UiPhase::Layout);
-    layoutActivePanel(renderer, true, nullptr);
+    m_card.layout(renderer, true, nullptr);
   }
   applyPendingPanelFocus();
   if (m_pointerInside && (m_activePanel == nullptr || !m_activePanel->ignorePointerEvent())) {
     m_inputDispatcher.syncPointerHover();
   }
-}
-
-void PanelManager::placePanelChrome() {
-  if (m_activePanel == nullptr || m_sceneRoot == nullptr) {
-    return;
-  }
-  const float w = m_sceneRoot->width();
-  const float h = m_sceneRoot->height();
-  const auto panelX = m_panelVisual.x;
-  const auto panelY = m_panelVisual.y;
-  const float panelW = m_panelVisual.width > 0 ? m_panelVisual.width : w;
-  const float panelH = m_panelVisual.height > 0 ? m_panelVisual.height : h;
-  const float kPadding = m_activePanel->hasDecoration() ? m_activePanel->contentScale() * Style::panelPadding : 0.0F;
-  // Lay out at the destination size once. Only the clip and decoration move during the transition.
-  const auto inner = [kPadding](float size) { return std::max(0.0F, size - 2 * kPadding); };
-  const float innerW = inner(panelW);
-  const float innerH = inner(panelH);
-  const bool hasTarget = m_contentFit.x.target > 0.0F;
-  m_contentWidth = hasTarget ? inner(m_contentFit.x.target) : innerW;
-  m_contentHeight = hasTarget ? inner(m_contentFit.y.target) : innerH;
-  if (m_contentNode != nullptr) {
-    m_contentNode->setClipChildren(m_contentFit.enabled);
-    m_contentNode->setPosition(panelX + kPadding, panelY + kPadding);
-    m_contentNode->setFrameSize(innerW, innerH);
-    if (hasTarget && m_activePanel->root()) {
-      const auto target = m_contentFit.bounds(m_contentFit.x.target, m_contentFit.y.target);
-      m_activePanel->root()->setPosition(target.x - panelX, m_activePanel->viewTransition() ? target.y - panelY : 0.0F);
-    }
-  }
-}
-
-void PanelManager::finishCollapse() {
-  if (auto* collapse = std::exchange(m_contentFit.collapse, nullptr)) {
-    collapse->finish();
-    m_contentNode->removeChild(collapse);
-  }
-}
-
-void PanelManager::layoutActivePanel(Renderer& renderer, bool contentUpdated, std::unique_ptr<Node> previous) {
-  if (m_contentFit.enabled) {
-    auto& fit = m_contentFit;
-    const auto [w, h] = panel_resize::measure(
-        *m_activePanel, renderer, static_cast<float>(fit.x.extent), static_cast<float>(fit.y.extent)
-    );
-    auto* views = m_activePanel->viewTransition();
-    const bool switching = views && views->phase == Panel::ViewTransition::Phase::Pending;
-    if (fit.x.target != w || fit.y.target != h || switching) {
-      const float fromW = m_panelVisual.width;
-      const float fromH = m_panelVisual.height;
-      if (views) {
-        views->preservePosition(fit.bounds(fit.x.target, fit.y.target), fit.bounds(w, h));
-      }
-      // Layout-only frames follow controls that already animate their own height.
-      const bool animate = fit.y.target != 0 && (w != fromW || (h != fromH && contentUpdated));
-      fit.x.target = w;
-      fit.y.target = h;
-      placePanelChrome();
-      if (!views || switching) {
-        m_animations.cancel(fit.animation);
-        finishCollapse();
-        const auto resize = [this, fromW, fromH](float t) {
-          setCardSize(std::lerp(fromW, m_contentFit.x.target, t), std::lerp(fromH, m_contentFit.y.target, t));
-          if (m_contentFit.collapse) {
-            m_contentFit.collapse->apply(t);
-          }
-        };
-        if (views) {
-          fit.animation = panel_resize::animateViewChange(m_animations, *views, resize, [this] { refresh(); });
-        } else if (animate) {
-          if (previous && w == fromW && h < fromH) {
-            fit.collapse = panel_resize::Collapse::attach(*m_contentNode, *m_activePanel->root(), std::move(previous));
-          }
-          fit.animation = m_animations.animate(
-              0, 1, Style::animNormal + Style::animFast, Easing::EaseInOutQuad, resize, [this] { finishCollapse(); },
-              m_sceneRoot.get()
-          );
-        } else {
-          setCardSize(w, h);
-        }
-      }
-    }
-  }
-  m_activePanel->layout(renderer, m_contentWidth, m_contentHeight);
-}
-
-void PanelManager::setCardSize(float width, float height) {
-  const auto& fit = m_contentFit;
-  m_panelVisual = fit.bounds(width, height);
-  auto region = InputRect::fromLayout(m_panelVisual);
-  if (m_surface && !m_externalDialogActive) {
-    m_surface->setInputRegion({region});
-  }
-  if (m_panelOutputInputRect) {
-    region.x += fit.x.origin;
-    region.y += fit.y.origin;
-    m_panelOutputInputRect = region;
-    if (m_output) {
-      m_clickShield.setPanelInputRect(m_output, *m_panelOutputInputRect);
-    }
-  }
-  applyReveal();
-  placePanelChrome();
 }
 
 void PanelManager::applyPendingPanelFocus() {
@@ -1800,9 +1376,9 @@ void PanelManager::prepareFrame(bool needsUpdate, bool needsLayout) {
 
   std::unique_ptr<Node> previous;
   if (needsUpdate) {
-    if (needsLayout && m_contentFit.enabled && m_contentNode) {
+    if (needsLayout && m_card.fitsContent()) {
       previous =
-          panel_resize::beforeUpdate(*m_renderContext, m_surface->renderTarget(), *m_activePanel, *m_contentNode);
+          panel_resize::beforeUpdate(*m_renderContext, m_surface->renderTarget(), *m_activePanel, m_card.content());
     }
     UiPhaseScope updatePhase(UiPhase::Update);
     m_activePanel->update(renderer);
@@ -1810,7 +1386,7 @@ void PanelManager::prepareFrame(bool needsUpdate, bool needsLayout) {
   if (needsLayout) {
     UiPhaseScope layoutPhase(UiPhase::Layout);
     if (m_activePanel != nullptr) {
-      layoutActivePanel(renderer, needsUpdate, std::move(previous));
+      m_card.layout(renderer, needsUpdate, std::move(previous));
     }
     if (m_pointerInside && (m_activePanel == nullptr || !m_activePanel->ignorePointerEvent())) {
       m_inputDispatcher.syncPointerHover();
