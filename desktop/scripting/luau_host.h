@@ -40,7 +40,12 @@ class LuauHost {
 public:
   // `runtimeName` is the canonical full entry id ("author/plugin:entry"). It identifies
   // every log line and scopes the shared state store, so it is required, not settable later.
-  LuauHost(scripting::ScriptApiContext& api, std::string runtimeName);
+  // Every script call reads its snapshot from `binding` and queues its effects there. `pluginDir` is the plugin's own
+  // directory: relative filesystem and translation paths resolve against it.
+  LuauHost(
+      scripting::ScriptApiContext& api, scripting::PluginBindingContext& binding, std::string runtimeName,
+      std::filesystem::path pluginDir, HttpClient* httpClient
+  );
   ~LuauHost();
 
   LuauHost(const LuauHost&) = delete;
@@ -97,10 +102,6 @@ public:
   lua_State* state() { return m_thread; }
   scripting::ScriptApiContext& api() const noexcept { return m_api; }
   std::uint64_t hostId() const noexcept { return m_hostId; }
-  void setScriptContext(scripting::PluginBindingContext* context) { m_scriptContext = context; }
-  void setMuteErrors(bool mute) { m_muteErrors = mute; }
-  // The plugin's own directory: relative filesystem/translation paths resolve against it.
-  void setPluginDir(std::filesystem::path dir) { m_pluginDir = std::move(dir); }
   const std::filesystem::path& pluginDir() const noexcept { return m_pluginDir; }
   // The owning plugin id ("author/plugin"), derived from the runtime name: scopes the
   // shared state store.
@@ -155,9 +156,6 @@ public:
   void ensureCpuCoresRetained();
   [[nodiscard]] bool ensureDiskPathRetained(const std::string& path);
 
-  // Load the plugin's own translations/<lang>.json (over en.json) into a flat dotted-key
-  // catalog. Call after setPluginDir().
-  void loadTranslations();
   // Resolve `key` in the plugin catalog and interpolate {name} placeholders from `subst`.
   // A missing key is logged and returned verbatim (no silent fallback chain).
   std::string translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const;
@@ -169,7 +167,6 @@ public:
     m_asyncProcessMatchResultHandler = std::move(handler);
   }
   void setAsyncFileResultHandler(AsyncFileResultHandler handler) { m_asyncFileResultHandler = std::move(handler); }
-  void setHttpClient(HttpClient* client) { m_httpClient = client; }
   void setAsyncHttpResultHandler(AsyncHttpResultHandler handler) { m_asyncHttpResultHandler = std::move(handler); }
   void setColorPickerResultHandler(ColorPickerResultHandler handler) {
     m_colorPickerResultHandler = std::move(handler);
@@ -219,7 +216,6 @@ public:
   void scriptSetUpdateInterval(int ms);
   [[nodiscard]] bool scriptLoadSound(std::string name, std::string path, int callbackRef);
   void scriptPlaySound(std::string name);
-  // Actions are honored only inside a runtime call: without one there is no runtime to route a click back to.
   void scriptNotifyInfo(std::string title, std::string body, scripting::ScriptNotifyActions actions);
   void scriptNotifyError(std::string title, std::string body, scripting::ScriptNotifyActions actions);
   // `path` is already resolved. Inside a notification action callback the click's activation token is forwarded.
@@ -313,7 +309,7 @@ private:
 
   std::uint64_t m_hostId = 0;
   scripting::ScriptApiContext& m_api;
-  scripting::PluginBindingContext* m_scriptContext = nullptr;
+  scripting::PluginBindingContext& m_binding;
   std::filesystem::path m_pluginDir;
   SettingReadRecorder m_settingReadRecorder;
   std::string m_pluginId;
@@ -333,7 +329,6 @@ private:
   HttpStreamEventHandler m_httpStreamEventHandler;
   lua_State* m_mainState = nullptr; // main state, frozen by luaL_sandbox
   lua_State* m_thread = nullptr;    // sandboxed thread; user code runs here
-  int m_threadRef = -1;             // registry ref pinning m_thread against the GC
   // ref into the registry, keyed by canonical module path
   std::unordered_map<std::string, int> m_moduleCache;
   // canonical paths currently executing, for cycle detection, innermost last
@@ -374,5 +369,4 @@ private:
   std::unordered_set<std::string> m_diskPathsRetained;
   bool m_budgetActive = false;
   bool m_lastCallTimedOut = false;
-  bool m_muteErrors = false;
 };

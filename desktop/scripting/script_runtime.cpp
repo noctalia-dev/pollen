@@ -965,23 +965,18 @@ namespace scripting {
         return failed;
       }
 
-      host = std::make_unique<LuauHost>(scriptApi, runtimeName);
       reportedModuleCount = 0;
       {
         std::scoped_lock lock(mutex);
         settingDependencies.clear();
       }
       bindingContext.settings = &settings;
-      bindingContext.host = host.get();
       bindingContext.ownerId = runtimeName;
-      host->setPluginDir(pluginDir);
+      host = std::make_unique<LuauHost>(scriptApi, bindingContext, runtimeName, pluginDir, httpClient);
       host->setSettingReadRecorder([this](std::string_view path) {
         std::scoped_lock lock(mutex);
         settingDependencies.emplace(path);
       });
-      host->loadTranslations();
-      host->setHttpClient(httpClient);
-      host->setScriptContext(&bindingContext);
       registerPluginBindings(host->state(), &bindingContext);
 
       std::weak_ptr<State> weak = shared_from_this();

@@ -8,7 +8,6 @@
 #include "luacode.h"
 #include "lualib.h"
 #include "net/http_client.h"
-#include "net/url_open.h"
 #include "notification/notifications.h"
 #include "render/core/color.h"
 #include "render/text/font_registry.h"
@@ -2625,8 +2624,12 @@ void* LuauHost::allocate(void* ud, void* ptr, std::size_t osize, std::size_t nsi
   return result;
 }
 
-LuauHost::LuauHost(scripting::ScriptApiContext& api, std::string runtimeName)
-    : m_api(api), m_runtimeName(std::move(runtimeName)) {
+LuauHost::LuauHost(
+    scripting::ScriptApiContext& api, scripting::PluginBindingContext& binding, std::string runtimeName,
+    std::filesystem::path pluginDir, HttpClient* httpClient
+)
+    : m_api(api), m_binding(binding), m_pluginDir(std::move(pluginDir)), m_runtimeName(std::move(runtimeName)),
+      m_httpClient(httpClient) {
   // Enforced in every build: a host with a non-canonical id would log anonymously and
   // scope its state store to a bogus plugin. Callers resolve ids from the registry, so
   // this only fires on an internal bug.
@@ -2635,6 +2638,7 @@ LuauHost::LuauHost(scripting::ScriptApiContext& api, std::string runtimeName)
   }
   m_pluginId = m_runtimeName.substr(0, m_runtimeName.find(':'));
   m_hostId = nextHostId().fetch_add(1, std::memory_order_relaxed);
+  m_translations.load(m_pluginDir);
 
   m_mainState = lua_newstate(&LuauHost::allocate, this);
   lua_callbacks(m_mainState)->userdata = this;
@@ -2654,7 +2658,7 @@ LuauHost::LuauHost(scripting::ScriptApiContext& api, std::string runtimeName)
   lua_setglobal(m_thread, kHostKey);
   // lua_newthread leaves the thread on the main stack; pin it in the registry
   // so the GC can't collect it, then drop the stack reference.
-  m_threadRef = lua_ref(m_mainState, -1);
+  (void)lua_ref(m_mainState, -1);
   lua_pop(m_mainState, 1);
 }
 
@@ -2754,51 +2758,8 @@ LuauHost::~LuauHost() {
     }
     m_cpuCoresRetained = false;
   }
-  if (m_mainState) {
-    if (m_thread != nullptr) {
-      for (int callbackRef : m_asyncCommandCallbackRefs) {
-        lua_unref(m_thread, callbackRef);
-      }
-      m_asyncCommandCallbackRefs.clear();
-      for (int callbackRef : m_asyncProcessMatchCallbackRefs) {
-        lua_unref(m_thread, callbackRef);
-      }
-      m_asyncProcessMatchCallbackRefs.clear();
-      for (int callbackRef : m_streamCallbackRefs) {
-        lua_unref(m_thread, callbackRef);
-      }
-      m_streamCallbackRefs.clear();
-      for (int callbackRef : m_colorPickerCallbackRefs) {
-        lua_unref(m_thread, callbackRef);
-      }
-      m_colorPickerCallbackRefs.clear();
-      for (const auto& [callbackRef, soundName] : m_soundLoadCallbacks) {
-        (void)soundName;
-        lua_unref(m_thread, callbackRef);
-      }
-      m_soundLoadCallbacks.clear();
-      for (int callbackRef : m_idleWatchCallbackRefs) {
-        lua_unref(m_thread, callbackRef);
-      }
-      m_idleWatchCallbackRefs.clear();
-      for (int callbackRef : m_nightLightWatchCallbackRefs) {
-        lua_unref(m_thread, callbackRef);
-      }
-      m_nightLightWatchCallbackRefs.clear();
-      for (int callbackRef : m_umbrielActionCallbackRefs) {
-        lua_unref(m_thread, callbackRef);
-      }
-      m_umbrielActionCallbackRefs.clear();
-      for (int callbackRef : m_compositorSubscriptionCallbackRefs) {
-        lua_unref(m_thread, callbackRef);
-      }
-      m_compositorSubscriptionCallbackRefs.clear();
-    }
-    if (m_threadRef != -1) {
-      lua_unref(m_mainState, m_threadRef);
-    }
-    lua_close(m_mainState);
-  }
+  // Frees every registry ref with it.
+  lua_close(m_mainState);
   if (unloadPluginSounds) {
     DeferredCall::callLater([unloadPluginSounds = std::move(unloadPluginSounds), hostId = m_hostId] mutable {
       unloadPluginSounds(hostId);
@@ -2825,10 +2786,7 @@ LuauHost::~LuauHost() {
 }
 
 bool LuauHost::startAsyncProcess(std::vector<std::string> args, int callbackRef, std::chrono::milliseconds timeout) {
-  if (args.empty()
-      || args.front().empty()
-      || callbackRef <= LUA_REFNIL
-      || m_asyncCommandCallbackRefs.size() >= kMaxAsyncCommandsPerHost) {
+  if (args.empty() || args.front().empty() || m_asyncCommandCallbackRefs.size() >= kMaxAsyncCommandsPerHost) {
     return false;
   }
 
@@ -2867,7 +2825,7 @@ bool LuauHost::startAsyncProcess(std::vector<std::string> args, int callbackRef,
 }
 
 bool LuauHost::startAsyncFileRead(std::filesystem::path path, int callbackRef) {
-  if (callbackRef <= LUA_REFNIL || m_asyncFileCallbackRefs.size() >= kMaxAsyncFileReadsPerHost) {
+  if (m_asyncFileCallbackRefs.size() >= kMaxAsyncFileReadsPerHost) {
     return false;
   }
   auto handler = m_asyncFileResultHandler;
@@ -2906,9 +2864,7 @@ bool LuauHost::startAsyncFileRead(std::filesystem::path path, int callbackRef) {
 }
 
 bool LuauHost::startAsyncProcessMatch(std::vector<std::string> needles, int callbackRef) {
-  if (needles.empty()
-      || callbackRef <= LUA_REFNIL
-      || m_asyncProcessMatchCallbackRefs.size() >= kMaxAsyncProcessMatchesPerHost) {
+  if (needles.empty() || m_asyncProcessMatchCallbackRefs.size() >= kMaxAsyncProcessMatchesPerHost) {
     return false;
   }
 
@@ -2977,9 +2933,6 @@ bool LuauHost::hasSoundLoadCallback(int callbackRef) const { return m_soundLoadC
 bool LuauHost::callSoundLoadCallback(
     int callbackRef, bool ok, const std::string& error, std::chrono::milliseconds budget
 ) {
-  if (m_thread == nullptr) {
-    return false;
-  }
   const auto it = m_soundLoadCallbacks.find(callbackRef);
   if (it == m_soundLoadCallbacks.end()) {
     return false;
@@ -3003,7 +2956,7 @@ bool LuauHost::callSoundLoadCallback(
 }
 
 bool LuauHost::startColorPicker(const Color& initialColor, int callbackRef) {
-  if (callbackRef <= LUA_REFNIL || !m_colorPickerCallbackRefs.empty()) {
+  if (!m_colorPickerCallbackRefs.empty()) {
     return false;
   }
   auto handler = m_colorPickerResultHandler;
@@ -3031,9 +2984,6 @@ bool LuauHost::startColorPicker(const Color& initialColor, int callbackRef) {
 bool LuauHost::callColorPickerCallback(
     int callbackRef, const std::optional<std::string>& color, std::chrono::milliseconds budget
 ) {
-  if (m_thread == nullptr) {
-    return false;
-  }
   const auto it = m_colorPickerCallbackRefs.find(callbackRef);
   if (it == m_colorPickerCallbackRefs.end()) {
     return false;
@@ -3113,7 +3063,7 @@ bool LuauHost::startUmbrielAction(std::string socketPath, std::string payload, i
 bool LuauHost::callUmbrielActionCallback(
     int callbackRef, const std::optional<std::string>& error, std::chrono::milliseconds budget
 ) {
-  if (m_thread == nullptr || m_umbrielActionCallbackRefs.erase(callbackRef) == 0) {
+  if (m_umbrielActionCallbackRefs.erase(callbackRef) == 0) {
     return false;
   }
 
@@ -3134,7 +3084,7 @@ bool LuauHost::callUmbrielActionCallback(
 }
 
 bool LuauHost::startAsyncHttp(HttpRequest request, int callbackRef) {
-  if (m_httpClient == nullptr || callbackRef <= LUA_REFNIL || m_asyncHttpCallbackRefs.size() >= kMaxAsyncHttpPerHost) {
+  if (m_httpClient == nullptr || m_asyncHttpCallbackRefs.size() >= kMaxAsyncHttpPerHost) {
     return false;
   }
   auto handler = m_asyncHttpResultHandler;
@@ -3160,7 +3110,6 @@ bool LuauHost::startAsyncDownload(std::string url, std::string destPath, int cal
   if (m_httpClient == nullptr
       || url.empty()
       || destPath.empty()
-      || callbackRef <= LUA_REFNIL
       || m_asyncHttpCallbackRefs.size() >= kMaxAsyncHttpPerHost) {
     return false;
   }
@@ -3182,9 +3131,6 @@ bool LuauHost::startAsyncDownload(std::string url, std::string destPath, int cal
 bool LuauHost::callAsyncHttpCallback(
     int callbackRef, bool ok, int status, const std::string& body, std::chrono::milliseconds budget
 ) {
-  if (m_thread == nullptr) {
-    return false;
-  }
   const auto it = m_asyncHttpCallbackRefs.find(callbackRef);
   if (it == m_asyncHttpCallbackRefs.end()) {
     return false;
@@ -3207,9 +3153,6 @@ bool LuauHost::callAsyncHttpCallback(
 }
 
 bool LuauHost::callAsyncDownloadCallback(int callbackRef, bool ok, std::chrono::milliseconds budget) {
-  if (m_thread == nullptr) {
-    return false;
-  }
   const auto it = m_asyncHttpCallbackRefs.find(callbackRef);
   if (it == m_asyncHttpCallbackRefs.end()) {
     return false;
@@ -3236,9 +3179,6 @@ std::optional<std::string> LuauHost::stateGet(const std::string& key) const {
 }
 
 void LuauHost::stateWatch(std::string key, int callbackRef) {
-  if (callbackRef <= LUA_REFNIL) {
-    return;
-  }
   m_stateWatchCallbackRefs.insert(callbackRef);
   if (m_stateWatchHandler) {
     m_stateWatchHandler(std::move(key), callbackRef);
@@ -3253,7 +3193,7 @@ bool LuauHost::startStream(std::string command, int callbackRef) {
     return stream.alive == nullptr || !stream.alive->load(std::memory_order_relaxed);
   });
 
-  if (command.empty() || callbackRef <= LUA_REFNIL || m_streams.size() >= kMaxStreamsPerHost) {
+  if (command.empty() || m_streams.size() >= kMaxStreamsPerHost) {
     return false;
   }
   auto handler = m_streamLineHandler;
@@ -3300,7 +3240,7 @@ bool LuauHost::startStream(std::string command, int callbackRef) {
 }
 
 bool LuauHost::callStreamCallback(int callbackRef, const std::string& line, std::chrono::milliseconds budget) {
-  if (m_thread == nullptr || !m_streamCallbackRefs.contains(callbackRef)) {
+  if (!m_streamCallbackRefs.contains(callbackRef)) {
     return false;
   }
   // Stream callbacks fire repeatedly; the ref lives with the lua_State and is
@@ -3326,10 +3266,7 @@ void LuauHost::stopAllStreams() noexcept {
 }
 
 int LuauHost::startHttpStream(HttpRequest request, int lineRef, int closeRef) {
-  if (m_httpClient == nullptr
-      || lineRef <= LUA_REFNIL
-      || closeRef <= LUA_REFNIL
-      || m_httpStreams.size() >= kMaxHttpStreamsPerHost) {
+  if (m_httpClient == nullptr || m_httpStreams.size() >= kMaxHttpStreamsPerHost) {
     return 0;
   }
   auto handler = m_httpStreamEventHandler;
@@ -3392,10 +3329,8 @@ void LuauHost::stopHttpStream(int streamKey) {
   }
   const HttpStreamRecord record = it->second;
   m_httpStreams.erase(it);
-  if (m_thread != nullptr) {
-    lua_unref(m_thread, record.lineRef);
-    lua_unref(m_thread, record.closeRef);
-  }
+  lua_unref(m_thread, record.lineRef);
+  lua_unref(m_thread, record.closeRef);
   if (record.control) {
     record.control->cancelled.store(true, std::memory_order_relaxed);
     DeferredCall::callLater([client = m_httpClient, control = record.control] {
@@ -3409,7 +3344,7 @@ void LuauHost::stopHttpStream(int streamKey) {
 
 bool LuauHost::callHttpStreamLineCallback(int streamKey, const std::string& line, std::chrono::milliseconds budget) {
   const auto it = m_httpStreams.find(streamKey);
-  if (m_thread == nullptr || it == m_httpStreams.end()) {
+  if (it == m_httpStreams.end()) {
     return false;
   }
   // Line callbacks fire repeatedly; the refs are released when the stream closes
@@ -3425,7 +3360,7 @@ bool LuauHost::callHttpStreamLineCallback(int streamKey, const std::string& line
 
 bool LuauHost::callHttpStreamCloseCallback(int streamKey, bool ok, int status, std::chrono::milliseconds budget) {
   const auto it = m_httpStreams.find(streamKey);
-  if (m_thread == nullptr || it == m_httpStreams.end()) {
+  if (it == m_httpStreams.end()) {
     return false;
   }
   const HttpStreamRecord record = it->second;
@@ -3449,10 +3384,6 @@ bool LuauHost::hasHttpStream(int streamKey) const { return m_httpStreams.contain
 
 void LuauHost::stopAllHttpStreams() noexcept {
   for (const auto& [streamKey, record] : m_httpStreams) {
-    if (m_thread != nullptr) {
-      lua_unref(m_thread, record.lineRef);
-      lua_unref(m_thread, record.closeRef);
-    }
     if (!record.control) {
       continue;
     }
@@ -3468,7 +3399,7 @@ void LuauHost::stopAllHttpStreams() noexcept {
 }
 
 bool LuauHost::callStateWatchCallback(int callbackRef, const std::string& json, std::chrono::milliseconds budget) {
-  if (m_thread == nullptr || !m_stateWatchCallbackRefs.contains(callbackRef)) {
+  if (!m_stateWatchCallbackRefs.contains(callbackRef)) {
     return false;
   }
   // Watch callbacks fire repeatedly, so the ref is NOT released here; it lives
@@ -3490,9 +3421,6 @@ bool LuauHost::callStateWatchCallback(int callbackRef, const std::string& json, 
 bool LuauHost::callAsyncCommandCallback(
     int callbackRef, const process::RunResult& result, std::chrono::milliseconds budget
 ) {
-  if (m_thread == nullptr) {
-    return false;
-  }
   const auto it = m_asyncCommandCallbackRefs.find(callbackRef);
   if (it == m_asyncCommandCallbackRefs.end()) {
     return false;
@@ -3520,9 +3448,6 @@ bool LuauHost::callAsyncCommandCallback(
 bool LuauHost::callAsyncFileCallback(
     int callbackRef, bool ok, const std::string& data, const std::string& error, std::chrono::milliseconds budget
 ) {
-  if (m_thread == nullptr) {
-    return false;
-  }
   const auto it = m_asyncFileCallbackRefs.find(callbackRef);
   if (it == m_asyncFileCallbackRefs.end()) {
     return false;
@@ -3547,9 +3472,6 @@ bool LuauHost::callAsyncFileCallback(
 }
 
 bool LuauHost::callAsyncProcessMatchCallback(int callbackRef, bool matched, std::chrono::milliseconds budget) {
-  if (m_thread == nullptr) {
-    return false;
-  }
   const auto it = m_asyncProcessMatchCallbackRefs.find(callbackRef);
   if (it == m_asyncProcessMatchCallbackRefs.end()) {
     return false;
@@ -3602,86 +3524,58 @@ void LuauHost::interruptIfBudgetExceeded(lua_State* L) {
   );
 }
 
-void LuauHost::loadTranslations() { m_translations.load(m_pluginDir); }
-
 std::string LuauHost::translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const {
   return m_translations.translate(key, subst);
 }
 
-void LuauHost::scriptSetUpdateInterval(int ms) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->patch.updateIntervalMs = std::max(16, ms);
-  }
-}
+void LuauHost::scriptSetUpdateInterval(int ms) { m_binding.patch.updateIntervalMs = std::max(16, ms); }
 
 void LuauHost::scriptLog(std::string message) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::Log, .title = std::move(message), .body = {}}
-    );
-    return;
-  }
-  kLog.info("{}", message);
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::Log, .title = std::move(message), .body = {}}
+  );
 }
 
 void LuauHost::scriptNotifyInfo(std::string title, std::string body, scripting::ScriptNotifyActions actions) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::NotifyInfo,
-         .title = std::move(title),
-         .body = std::move(body),
-         .extra = std::move(actions.onAction),
-         .notificationActions = std::move(actions.actions),
-         .notificationContext = std::move(actions.context)}
-    );
-    return;
-  }
-  notify::info("Pollen Desktop", title, body);
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::NotifyInfo,
+       .title = std::move(title),
+       .body = std::move(body),
+       .extra = std::move(actions.onAction),
+       .notificationActions = std::move(actions.actions),
+       .notificationContext = std::move(actions.context)}
+  );
 }
 
 void LuauHost::scriptNotifyError(std::string title, std::string body, scripting::ScriptNotifyActions actions) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::NotifyError,
-         .title = std::move(title),
-         .body = std::move(body),
-         .extra = std::move(actions.onAction),
-         .notificationActions = std::move(actions.actions),
-         .notificationContext = std::move(actions.context)}
-    );
-    return;
-  }
-  notify::error("Pollen Desktop", title, body);
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::NotifyError,
+       .title = std::move(title),
+       .body = std::move(body),
+       .extra = std::move(actions.onAction),
+       .notificationActions = std::move(actions.actions),
+       .notificationContext = std::move(actions.context)}
+  );
 }
 
 void LuauHost::scriptOpenPath(std::string path) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::OpenPath,
-         .title = std::move(path),
-         .extra = m_scriptContext->snapshot.activationToken}
-    );
-    return;
-  }
-  (void)net::openFile(path);
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::OpenPath,
+       .title = std::move(path),
+       .extra = m_binding.snapshot.activationToken}
+  );
 }
 
 void LuauHost::scriptRevealPath(std::string path) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::RevealPath,
-         .title = std::move(path),
-         .extra = m_scriptContext->snapshot.activationToken}
-    );
-    return;
-  }
-  (void)net::revealFile(path);
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::RevealPath,
+       .title = std::move(path),
+       .extra = m_binding.snapshot.activationToken}
+  );
 }
 
 bool LuauHost::scriptLoadSound(std::string name, std::string path, int callbackRef) {
-  if (m_scriptContext == nullptr
-      || callbackRef <= LUA_REFNIL
-      || m_soundLoadCallbacks.size() >= kMaxPendingSoundLoadsPerHost) {
+  if (m_soundLoadCallbacks.size() >= kMaxPendingSoundLoadsPerHost) {
     return false;
   }
   for (const auto& [pendingRef, pendingName] : m_soundLoadCallbacks) {
@@ -3692,7 +3586,7 @@ bool LuauHost::scriptLoadSound(std::string name, std::string path, int callbackR
   }
 
   m_soundLoadCallbacks.emplace(callbackRef, name);
-  m_scriptContext->sideEffects.push_back(
+  m_binding.sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::LoadSound,
        .title = std::move(name),
        .body = std::move(path),
@@ -3703,52 +3597,41 @@ bool LuauHost::scriptLoadSound(std::string name, std::string path, int callbackR
 }
 
 void LuauHost::scriptPlaySound(std::string name) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::PlaySound, .title = std::move(name), .hostId = m_hostId}
-    );
-  }
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::PlaySound, .title = std::move(name), .hostId = m_hostId}
+  );
 }
 
 void LuauHost::scriptShowOsd(std::string icon, std::string value, std::optional<double> progress, bool inactive) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::ShowOsd,
-         .title = std::move(icon),
-         .body = std::move(value),
-         .flag = inactive,
-         .number = progress}
-    );
-  }
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::ShowOsd,
+       .title = std::move(icon),
+       .body = std::move(value),
+       .flag = inactive,
+       .number = progress}
+  );
 }
 
 void LuauHost::scriptSetWallpaperEnabled(std::string connector, bool enabled) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::SetWallpaperEnabled,
-         .title = std::move(connector),
-         .body = {},
-         .flag = enabled}
-    );
-  }
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::SetWallpaperEnabled,
+       .title = std::move(connector),
+       .body = {},
+       .flag = enabled}
+  );
 }
 
 void LuauHost::scriptSetWallpaper(std::string connector, std::string path) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::SetWallpaper, .title = std::move(connector), .body = std::move(path)}
-    );
-  }
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::SetWallpaper, .title = std::move(connector), .body = std::move(path)}
+  );
 }
 
 void LuauHost::scriptSetWallpaperMask(std::string outputName, std::string path, std::string wallpaperPath) {
-  if (m_scriptContext == nullptr) {
-    return;
-  }
   if (!path.empty()) {
     path = resolveHostPath(this, path).string();
   }
-  m_scriptContext->sideEffects.push_back({
+  m_binding.sideEffects.push_back({
       .kind = scripting::ScriptSideEffectKind::SetWallpaperMask,
       .title = std::move(outputName),
       .body = std::move(path),
@@ -3758,28 +3641,21 @@ void LuauHost::scriptSetWallpaperMask(std::string outputName, std::string path, 
 }
 
 void LuauHost::scriptTogglePanel(std::string panelId) {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::TogglePanel, .title = std::move(panelId), .body = {}}
-    );
-  }
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::TogglePanel, .title = std::move(panelId), .body = {}}
+  );
 }
 
 void LuauHost::scriptOpenSettings() {
-  if (m_scriptContext != nullptr) {
-    m_scriptContext->sideEffects.push_back(
-        {.kind = scripting::ScriptSideEffectKind::OpenPluginSettings, .title = m_pluginId, .body = {}}
-    );
-  }
+  m_binding.sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::OpenPluginSettings, .title = m_pluginId, .body = {}}
+  );
 }
 
 void LuauHost::scriptLayerCommand(
     scripting::PluginLayerCommand command, const std::string& localEntryId, scripting::PluginLayerConfigPatch patch
 ) {
-  if (m_scriptContext == nullptr) {
-    return;
-  }
-  m_scriptContext->sideEffects.push_back({
+  m_binding.sideEffects.push_back({
       .kind = scripting::ScriptSideEffectKind::LayerCommand,
       .title = m_pluginId + ":" + localEntryId,
       .layerCommand = command,
@@ -3788,13 +3664,11 @@ void LuauHost::scriptLayerCommand(
 }
 
 bool LuauHost::scriptIdleWatch(std::uint32_t timeoutMs, bool ignoreInhibitors, int callbackRef) {
-  if (m_scriptContext == nullptr
-      || callbackRef <= LUA_REFNIL
-      || m_idleWatchCallbackRefs.size() >= kMaxIdleWatchesPerHost) {
+  if (m_idleWatchCallbackRefs.size() >= kMaxIdleWatchesPerHost) {
     return false;
   }
   m_idleWatchCallbackRefs.insert(callbackRef);
-  m_scriptContext->sideEffects.push_back(
+  m_binding.sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::IdleWatch,
        .hostId = m_hostId,
        .callbackRef = callbackRef,
@@ -3805,11 +3679,11 @@ bool LuauHost::scriptIdleWatch(std::uint32_t timeoutMs, bool ignoreInhibitors, i
 }
 
 bool LuauHost::scriptIdleUnwatch(int watchId) {
-  if (m_scriptContext == nullptr || m_thread == nullptr || m_idleWatchCallbackRefs.erase(watchId) == 0) {
+  if (m_idleWatchCallbackRefs.erase(watchId) == 0) {
     return false;
   }
   lua_unref(m_thread, watchId);
-  m_scriptContext->sideEffects.push_back(
+  m_binding.sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::IdleUnwatch, .hostId = m_hostId, .callbackRef = watchId}
   );
   return true;
@@ -3818,7 +3692,7 @@ bool LuauHost::scriptIdleUnwatch(int watchId) {
 bool LuauHost::hasIdleWatchCallback(int callbackRef) const { return m_idleWatchCallbackRefs.contains(callbackRef); }
 
 bool LuauHost::callIdleWatchCallback(int callbackRef, bool idle, std::chrono::milliseconds budget) {
-  if (m_thread == nullptr || !m_idleWatchCallbackRefs.contains(callbackRef)) {
+  if (!m_idleWatchCallbackRefs.contains(callbackRef)) {
     return false;
   }
   // Watch callbacks fire repeatedly; the ref lives until unwatch() or host teardown.
@@ -3832,13 +3706,11 @@ bool LuauHost::callIdleWatchCallback(int callbackRef, bool idle, std::chrono::mi
 }
 
 bool LuauHost::scriptCompositorSubscribe(std::vector<std::string> events, int callbackRef) {
-  if (m_scriptContext == nullptr
-      || callbackRef <= LUA_REFNIL
-      || m_compositorSubscriptionCallbackRefs.size() >= kMaxCompositorSubscriptionsPerHost) {
+  if (m_compositorSubscriptionCallbackRefs.size() >= kMaxCompositorSubscriptionsPerHost) {
     return false;
   }
   m_compositorSubscriptionCallbackRefs.insert(callbackRef);
-  m_scriptContext->sideEffects.push_back({
+  m_binding.sideEffects.push_back({
       .kind = scripting::ScriptSideEffectKind::CompositorSubscribe,
       .hostId = m_hostId,
       .callbackRef = callbackRef,
@@ -3848,13 +3720,11 @@ bool LuauHost::scriptCompositorSubscribe(std::vector<std::string> events, int ca
 }
 
 bool LuauHost::scriptCompositorUnsubscribe(int subscriptionId) {
-  if (m_scriptContext == nullptr
-      || m_thread == nullptr
-      || m_compositorSubscriptionCallbackRefs.erase(subscriptionId) == 0) {
+  if (m_compositorSubscriptionCallbackRefs.erase(subscriptionId) == 0) {
     return false;
   }
   lua_unref(m_thread, subscriptionId);
-  m_scriptContext->sideEffects.push_back(
+  m_binding.sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::CompositorUnsubscribe,
        .hostId = m_hostId,
        .callbackRef = subscriptionId}
@@ -3869,7 +3739,7 @@ bool LuauHost::hasCompositorSubscriptionCallback(int callbackRef) const {
 bool LuauHost::callCompositorEventCallback(
     int callbackRef, const std::string& event, const nlohmann::json* data, std::chrono::milliseconds budget
 ) {
-  if (m_thread == nullptr || !m_compositorSubscriptionCallbackRefs.contains(callbackRef)) {
+  if (!m_compositorSubscriptionCallbackRefs.contains(callbackRef)) {
     return false;
   }
   // Subscription callbacks fire repeatedly; the ref lives until unsubscribe() or host teardown.
@@ -3888,55 +3758,44 @@ bool LuauHost::callCompositorEventCallback(
 }
 
 void LuauHost::scriptNightLightCommand(scripting::ScriptNightLightCommand command, bool value) {
-  if (m_scriptContext == nullptr) {
-    return;
-  }
-  m_scriptContext->sideEffects.push_back(
+  m_binding.sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::NightLightCommand, .flag = value, .nightLightCommand = command}
   );
 }
 
 void LuauHost::scriptMediaCommand(scripting::ScriptMediaCommand command, double milliseconds) {
-  if (m_scriptContext == nullptr) {
-    return;
-  }
-  m_scriptContext->sideEffects.push_back(
+  m_binding.sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::MediaCommand, .number = milliseconds, .mediaCommand = command}
   );
 }
 
 void LuauHost::scriptNightLightTemperature(std::optional<int> kelvin) {
-  if (m_scriptContext == nullptr) {
-    return;
-  }
   scripting::ScriptSideEffect effect{
       .kind = scripting::ScriptSideEffectKind::NightLightTemperature, .hostId = m_hostId
   };
   if (kelvin.has_value()) {
     effect.number = static_cast<double>(*kelvin);
   }
-  m_scriptContext->sideEffects.push_back(std::move(effect));
+  m_binding.sideEffects.push_back(std::move(effect));
 }
 
 bool LuauHost::scriptNightLightWatch(int callbackRef) {
-  if (m_scriptContext == nullptr
-      || callbackRef <= LUA_REFNIL
-      || m_nightLightWatchCallbackRefs.size() >= kMaxNightLightWatchesPerHost) {
+  if (m_nightLightWatchCallbackRefs.size() >= kMaxNightLightWatchesPerHost) {
     return false;
   }
   m_nightLightWatchCallbackRefs.insert(callbackRef);
-  m_scriptContext->sideEffects.push_back(
+  m_binding.sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::NightLightWatch, .hostId = m_hostId, .callbackRef = callbackRef}
   );
   return true;
 }
 
 bool LuauHost::scriptNightLightUnwatch(int watchId) {
-  if (m_scriptContext == nullptr || m_thread == nullptr || m_nightLightWatchCallbackRefs.erase(watchId) == 0) {
+  if (m_nightLightWatchCallbackRefs.erase(watchId) == 0) {
     return false;
   }
   lua_unref(m_thread, watchId);
-  m_scriptContext->sideEffects.push_back(
+  m_binding.sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::NightLightUnwatch, .hostId = m_hostId, .callbackRef = watchId}
   );
   return true;
@@ -3949,7 +3808,7 @@ bool LuauHost::hasNightLightWatchCallback(int callbackRef) const {
 bool LuauHost::callNightLightWatchCallback(
     int callbackRef, const scripting::ScriptNightLightState& state, std::chrono::milliseconds budget
 ) {
-  if (m_thread == nullptr || !m_nightLightWatchCallbackRefs.contains(callbackRef)) {
+  if (!m_nightLightWatchCallbackRefs.contains(callbackRef)) {
     return false;
   }
   lua_getref(m_thread, callbackRef);
@@ -3962,20 +3821,20 @@ bool LuauHost::callNightLightWatchCallback(
 }
 
 bool LuauHost::scriptCopyToClipboard(std::string text, std::string mimeType) {
-  if (m_scriptContext == nullptr || text.empty() || mimeType.empty()) {
+  if (text.empty() || mimeType.empty()) {
     return false;
   }
-  m_scriptContext->sideEffects.push_back(
+  m_binding.sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::CopyToClipboard, .title = std::move(text), .body = std::move(mimeType)}
   );
   return true;
 }
 
 std::optional<std::string> LuauHost::scriptFocusedOutputName() const {
-  if (m_scriptContext == nullptr || m_scriptContext->snapshot.focusedOutputName.empty()) {
+  if (m_binding.snapshot.focusedOutputName.empty()) {
     return std::nullopt;
   }
-  return m_scriptContext->snapshot.focusedOutputName;
+  return m_binding.snapshot.focusedOutputName;
 }
 
 void LuauHost::beginBudget(std::string_view name, std::chrono::milliseconds budget) {
@@ -3989,9 +3848,6 @@ void LuauHost::beginBudget(std::string_view name, std::chrono::milliseconds budg
 void LuauHost::endBudget() { m_budgetActive = false; }
 
 void LuauHost::logCallFailure(std::string_view name, std::string_view error) {
-  if (m_muteErrors) {
-    return;
-  }
   // A misbehaving script fails on every tick. Log the first occurrence of a failure,
   // then collapse repeats into a count. The key is (callback, message): the same text
   // raised from update() and from onClick() are different facts and both get logged.
