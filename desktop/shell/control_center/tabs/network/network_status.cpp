@@ -1,4 +1,4 @@
-#include "shell/control_center/tabs/network_status.h"
+#include "shell/control_center/tabs/network/network_status.h"
 
 #include "dbus/modem/modem_manager_service.h"
 #include "dbus/network/network_display.h"

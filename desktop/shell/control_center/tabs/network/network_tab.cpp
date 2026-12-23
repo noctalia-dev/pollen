@@ -1,4 +1,4 @@
-#include "shell/control_center/tabs/network_tab.h"
+#include "shell/control_center/tabs/network/network_tab.h"
 
 #include "core/ui_phase.h"
 #include "dbus/modem/modem_manager_service.h"
@@ -7,7 +7,7 @@
 #include "dbus/network/network_display.h"
 #include "i18n/i18n.h"
 #include "render/core/renderer.h"
-#include "shell/control_center/tabs/network_status.h"
+#include "shell/control_center/tabs/network/network_status.h"
 #include "shell/panel/panel_manager.h"
 #include "ui/builders.h"
 #include "ui/controls/collapsible.h"
@@ -618,8 +618,6 @@ std::unique_ptr<Flex> NetworkTab::create() {
   tab->addChild(std::move(listScroll));
   return tab;
 }
-
-std::unique_ptr<Flex> NetworkTab::createHeaderActions() { return nullptr; }
 
 void NetworkTab::setActive(bool active) {
   if (m_active == active) {

@@ -10,7 +10,7 @@
 #include "shell/control_center/tabs/home_tab.h"
 #include "shell/control_center/tabs/media_tab.h"
 #include "shell/control_center/tabs/monitor_tab.h"
-#include "shell/control_center/tabs/network_tab.h"
+#include "shell/control_center/tabs/network/network_tab.h"
 #include "shell/control_center/tabs/notifications_tab.h"
 #include "shell/control_center/tabs/power_tab.h"
 #include "shell/control_center/tabs/system_tab.h"
