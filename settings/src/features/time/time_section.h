@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/notice.h"
+#include "dialogs/dialogs.h"
 #include "features/time/timedate.h"
 #include "platform/service_job.h"
 
@@ -10,11 +11,9 @@ class Flex;
 
 namespace pollen {
   struct TimeHost {
+    Dialogs& dialogs;
     std::function<void(const std::string&, Notice)> feedback;
     std::function<void()> requestBody;
-    std::function<void()> chooseZone;
-    std::function<void(timedate::SetTime)> editTime;
-    std::function<void()> closeEditor;
   };
 
   class TimeSection {
@@ -22,12 +21,12 @@ namespace pollen {
     explicit TimeSection(TimeHost host);
     void addControls(Flex& content);
     void refresh();
-    const std::vector<std::string>& zones() const { return m_zones; }
-    void chooseZone(const std::string& zone);
-    void buildEditor(Flex& content, timedate::SetTime& draft);
-    void buildFooter(Flex& footer, const timedate::SetTime& draft);
 
   private:
+    Dialog zoneDialog();
+    Dialog timeDialog(timedate::SetTime& draft);
+    void chooseZone(const std::string& zone);
+    void apply(const timedate::SetTime& draft);
     void start(timedate::Request request);
     void finish(std::expected<timedate::Snapshot, timedate::Error> reply);
 

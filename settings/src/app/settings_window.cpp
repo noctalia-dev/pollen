@@ -6,6 +6,7 @@
 #include "features/pages/preview.h"
 #include "i18n/i18n.h"
 #include "platform/decoration.h"
+#include "render/core/async_texture_cache.h"
 #include "render/render_context.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
@@ -61,28 +62,30 @@ namespace pollen {
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
         }),
         m_surface(wayland), m_dropdown(wayland, render),
+        m_dialogs({
+            .dispatcher = m_dispatcher,
+            .closeDropdown = [this] { m_dropdown.closeSelectDropdown(); },
+            .requestLayout = [this] { m_surface.requestLayout(); },
+            .draftClosed =
+                [this] {
+                  clearFeedback();
+                  requestBody(true);
+                },
+        }),
+        m_colorDialog({
+            .dispatcher = m_dispatcher,
+            .closeDropdown = [this] { m_dropdown.closeSelectDropdown(); },
+            .requestLayout = [this] { m_surface.requestLayout(); },
+        }),
         m_rules({
             .model = m_model,
+            .dialogs = m_dialogs,
             .umbriel = m_umbriel,
-            .stashTabFocus = [this] { m_dispatcher.stashTabFocus(); },
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
             .clearFeedback = [this] { clearFeedback(); },
-            .closePicker = [this] { closePicker(); },
             .requestBody = [this] { requestBody(true); },
-            .requestLayout = [this] { m_surface.requestLayout(); },
             .saveUmbriel = [this] { return syncConfig(Backend::Umbriel, Operation::Save); },
-            .pickerOpen = [this] { return pickerOpen(); },
-            .hasRulePicker = [this] { return activeRulePicker().has_value(); },
-            .openRuleModal = [this] { m_modal = RuleModal{}; },
-            .openRulePickerModal = [this](RuleSection section) { m_modal = RuleModal{.picker = section}; },
-            .pickerFocus = [this] -> std::string& { return m_pickerFocus; },
-            .pickerQuery = [this] -> std::string& { return m_pickerQuery; },
-            .rebuildPicker =
-                [this] {
-                  m_pickerDirty = true;
-                  m_surface.requestLayout();
-                },
             .listPicker = [this] -> std::string& { return m_listPicker; },
             .highlight = [this] -> std::string& { return m_highlight; },
             .addEntryActions = [this](
@@ -93,23 +96,15 @@ namespace pollen {
         }),
         m_display({
             .model = m_model,
+            .dialogs = m_dialogs,
             .umbriel = m_umbriel,
-            .canPreview = [this] { return !m_umbrielFailure && !pickerOpen(); },
+            .canPreview = [this] { return !m_umbrielFailure && !m_dialogs.isOpen(); },
             .invalidateRefresh =
                 [this] {
                   if (m_refresh) {
                     m_refresh->staleUmbriel = true;
                   }
                 },
-            .openPreviewModal =
-                [this] {
-                  m_modal = DisplayPreviewModal{};
-                  m_dispatcher.stashTabFocus();
-                  m_dispatcher.setFocus(nullptr);
-                  m_pickerFocus = "display-revert";
-                  m_pickerDirty = true;
-                },
-            .closeModal = [this] { closePicker(); },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
             .rebuildBody = [this] { requestBody(true); },
             .requestLayout = [this] { m_surface.requestLayout(); },
@@ -117,6 +112,7 @@ namespace pollen {
         }),
         m_keybinds({
             .model = m_model,
+            .dialogs = m_dialogs,
             .removeKeybind = [this](std::size_t i) { removeKeybind(i); },
             .scratchpadSelect =
                 [this](const std::string& target, float width, bool empty, std::function<void(const std::string&)> cb) {
@@ -127,75 +123,18 @@ namespace pollen {
             .requestBody = [this] { requestBody(true); },
             .requestLayout = [this] { m_surface.requestLayout(); },
             .setFocus = [this](InputArea* area) { m_dispatcher.setFocus(area); },
-            .stashTabFocus = [this] { m_dispatcher.stashTabFocus(); },
-            .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
-            .closePicker = [this] { closePicker(); },
             .saveUmbriel = [this] { return syncConfig(Backend::Umbriel, Operation::Save); },
-            .openKeybindModal =
-                [this](std::string focusKey) {
-                  m_modal = KeybindModal{KeybindModal::View::Keybind};
-                  m_pickerFocus = std::move(focusKey);
-                },
-            .setEditorMode =
-                [this](bool manual) {
-                  m_modal = KeybindModal{manual ? KeybindModal::View::Text : KeybindModal::View::Keybind};
-                },
-            .openActionPicker =
-                [this](bool release) {
-                  m_modal =
-                      KeybindModal{release ? KeybindModal::View::ReleaseActions : KeybindModal::View::PressActions};
-                  m_pickerQuery.clear();
-                  m_pickerDirty = true;
-                  m_surface.requestLayout();
-                },
-            .manualMode = [this] { return activeKeybind() && activeKeybind()->view == KeybindModal::View::Text; },
-            .releasePicker =
-                [this] { return activeKeybind() && activeKeybind()->view == KeybindModal::View::ReleaseActions; },
-            .pickerFocus = [this] -> std::string& { return m_pickerFocus; },
-            .rebuildPicker =
-                [this] {
-                  m_pickerDirty = true;
-                  m_surface.requestLayout();
-                },
         }),
         m_widgets({
             .model = m_model,
+            .dialogs = m_dialogs,
             .dragController = m_widgetDrag,
             .canEditDesktop = [this] { return canEditDesktop(); },
             .saveDesktop = [this] { return syncConfig(Backend::Desktop, Operation::Save); },
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .requestBody = [this] { requestBody(true); },
-            .openEditor =
-                [this](std::string name) {
-                  m_dispatcher.stashTabFocus();
-                  m_dispatcher.setFocus(nullptr);
-                  m_model.selectWidget(std::move(name));
-                  m_pickerDirty = true;
-                  m_surface.requestLayout();
-                },
-            .requestLayout = [this] { m_surface.requestLayout(); },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
             .commitSetting = [this](const Setting& field) { commitSetting(field); },
-            .refreshRule = [this](const std::string& id) { m_rules.refresh(id); },
-            .openPickerModal =
-                [this](std::string target) {
-                  m_modal = WidgetPicker{std::move(target)};
-                  m_pickerDirty = true;
-                  m_dropdown.closeSelectDropdown();
-                  m_dispatcher.setFocus(nullptr);
-                  m_surface.requestLayout();
-                },
-            .closePicker = [this] { closePicker(); },
-            .activePickerTarget =
-                [this] {
-                  const auto* picker = activeWidgetPicker();
-                  return picker ? picker->target : std::string{};
-                },
-            .pickerQuery = [this] -> std::string& { return m_pickerQuery; },
-            .setPickerSearch = [this](Input* input) { m_pickerSearch = input; },
-            .pickerResults = [this] { return m_pickerResults; },
-            .setPickerResults = [this](ScrollView* view) { m_pickerResults = view; },
-            .setPickerResultsDirty = [this](bool dirty) { m_pickerResultsDirty = dirty; },
             .listPicker = [this] -> std::string& { return m_listPicker; },
             .newListItem = [this] -> std::string& { return m_newListItem; },
             .highlight = [this] -> std::string& { return m_highlight; },
@@ -203,7 +142,63 @@ namespace pollen {
             .addSections =
                 [this](Flex& content, const std::vector<const Setting*>& fields) { addSections(content, fields); },
         }),
-        m_calendar(calendarHost()), m_network(networkHost()) {
+        m_calendar({
+            .dialogs = m_dialogs,
+            .colorDialog = m_colorDialog,
+            .fileChooser = m_fileChooser,
+            .canEditDesktop = [this] { return canEditDesktop(); },
+            .activationToken = [this] { return m_wayland.requestActivationToken(m_surface.wlSurface()); },
+            .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
+            .requestBody = [this] { refreshBody(calendarVisible()); },
+            .refreshDesktop = [this] { desktopChanged(); },
+            .enableSync =
+                [this] {
+                  const auto& field = setting("calendar.enabled");
+                  if (m_model.set(field, true)) {
+                    commitSetting(field);
+                  }
+                },
+        }),
+        m_network({
+            .dialogs = m_dialogs,
+            .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
+            .requestBody = [this] { refreshBody(networkVisible()); },
+        }),
+        m_time({
+            .dialogs = m_dialogs,
+            .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
+            .requestBody = [this] { refreshBody(timeVisible()); },
+        }),
+        m_users({
+            .model = m_model,
+            .dialogs = m_dialogs,
+            .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
+            .refresh =
+                [this](bool identity) {
+                  if (identity) {
+                    m_chromeDirty = true;
+                  }
+                  if (identity || (isProfilePage(m_location.page) && m_query.empty() && !m_dialogs.isOpen())) {
+                    requestBody(true);
+                  }
+                },
+            .choosePicture = [this](auto choose) { openFilePicker(setting("shell.avatar_path"), std::move(choose)); },
+            .setOverride =
+                [this](const std::string& file) {
+                  const auto& field = setting("shell.avatar_path");
+                  if (!controlEnabled(field)) {
+                    return false;
+                  }
+                  change(field, file);
+                  return !m_desktopFailure && selected(m_model, field.id) == file;
+                },
+            .invalidatePicture =
+                [this](const std::string& file) {
+                  if (auto* cache = m_render.asyncTextureCache(); cache && !file.empty()) {
+                    cache->invalidatePath(file);
+                  }
+                },
+        }) {
     std::vector<Monitor> monitors;
     for (const auto& output : wayland.outputs()) {
       if (output.connectorName.empty()) {
@@ -350,8 +345,8 @@ namespace pollen {
 
   SettingsWindow::~SettingsWindow() {
     m_refresh.reset();
-    if (editingCalendar()) {
-      m_calendar.discard();
+    if (m_dialogs.editsDraft()) {
+      m_dialogs.close();
     }
     m_wayland.outputs().setChangeCallback({});
     m_keybindCapture.stop();
@@ -440,29 +435,19 @@ namespace pollen {
       setIllustration(renderer, *m_logo, "pollen-mark.svg", size);
       m_logoDirty = false;
     }
-    if (m_pickerDirty) {
-      buildPicker(renderer);
-    } else if (m_pickerResultsDirty && browsingOptions()) {
-      refreshOptionResults();
-    } else if (m_pickerResultsDirty) {
-      m_widgets.refreshPickerResults();
-    }
-    if (m_colorDirty) {
-      buildColorPicker();
-    }
+    m_dialogs.sync(*m_root, renderer);
+    m_colorDialog.sync(*m_root, renderer);
     if (m_root->layoutDirty()) {
       m_root->layout(renderer);
     }
-    if (m_pickerSearch && m_dispatcher.focusedArea() == nullptr) {
-      m_dispatcher.setFocus(m_pickerSearch->inputArea());
-    }
+    m_dialogs.focusSearch();
     m_dispatcher.syncPointerHover();
     updateTooltip(renderer);
   }
 
   void SettingsWindow::requestBody(bool keepScroll) {
     if (m_widgets.editing()) {
-      m_pickerDirty = true;
+      m_dialogs.rebuild();
     }
     m_restoreScroll = keepScroll && m_scroll ? m_scroll->scrollOffset() : 0;
     m_restoreFocus = keepScroll;
@@ -494,8 +479,7 @@ namespace pollen {
 
   void SettingsWindow::present(const std::string& page, const std::string& activationToken) {
     // An open editor keeps its place; the window is only raised.
-    if (const auto* target = findPage(page);
-        target && std::holds_alternative<std::monostate>(m_modal) && !m_colorEdit) {
+    if (const auto* target = findPage(page); target && !m_dialogs.isOpen() && !m_colorDialog.isOpen()) {
       navigate({target->domain, target->id});
     }
     m_wayland.activateSurface(m_surface.wlSurface(), activationToken);
@@ -546,7 +530,7 @@ namespace pollen {
       return;
     }
     if (m_widgets.editing()) {
-      closePicker();
+      m_dialogs.close();
       return;
     }
     if (!m_query.empty()) {
@@ -598,16 +582,9 @@ namespace pollen {
     m_toast = nullptr;
     m_tooltip = nullptr;
     m_resetButtons.clear();
-    m_display.clearCountdown();
     m_search = nullptr;
-    m_pickerOverlay = nullptr;
-    m_pickerSearch = nullptr;
-    m_pickerResults = nullptr;
-    m_pickerDirty = pickerOpen();
-    m_calendar.preservePasswordField();
-    m_users.preservePasswords();
-    m_colorOverlay = nullptr;
-    m_colorDirty = m_colorEdit.has_value();
+    m_dialogs.detach();
+    m_colorDialog.detach();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
     const bool compact = w < 900;
     auto sidebar = column(Style::spaceXs);
@@ -946,7 +923,7 @@ namespace pollen {
       m_toast = nullptr;
     }
     if (!m_message.empty()) {
-      const bool editing = editingKeybind() || m_model.ruleDraft || editingForm();
+      const bool editing = m_dialogs.editsDraft();
       const float w = std::min(450.F, editing ? static_cast<float>(m_width) - 80 : m_bodyWidth - 40);
       auto toast = row(Style::spaceSm);
       toast->setHitTestVisible(m_undo != nullptr);
@@ -991,7 +968,8 @@ namespace pollen {
       const auto windowWidth = static_cast<float>(m_width);
       const auto x = editing ? (windowWidth - toast->width()) * .5F : windowWidth - toast->width() - 22;
       const auto height = static_cast<float>(m_height);
-      const auto bottom = editing && m_pickerResults ? (height + m_pickerResults->height()) * .5F - 12 : height - 22;
+      const auto* form = editing ? m_dialogs.body() : nullptr;
+      const auto bottom = form ? (height + form->height()) * .5F - 12 : height - 22;
       const auto y = bottom - toast->height();
       m_toast = place(*m_root, std::move(toast), x, y);
     }

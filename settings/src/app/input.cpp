@@ -78,7 +78,7 @@ namespace pollen {
         return;
       }
     }
-    if (e.surface != m_surface.wlSurface() || (m_model.displayPreviewing() && !m_pickerOverlay)) {
+    if (e.surface != m_surface.wlSurface() || (m_model.displayPreviewing() && !m_dialogs.visible())) {
       return;
     }
     const auto x = static_cast<float>(e.sx), y = static_cast<float>(e.sy);
@@ -99,7 +99,9 @@ namespace pollen {
       }
       // Mice report their thumb buttons as either pair. An open dialog or a drag in progress stays put.
       if (const bool goBack = e.button == BTN_SIDE || e.button == BTN_BACK;
-          (goBack || e.button == BTN_EXTRA || e.button == BTN_FORWARD) && !pickerOpen() && !m_colorEdit) {
+          (goBack || e.button == BTN_EXTRA || e.button == BTN_FORWARD)
+          && !m_dialogs.isOpen()
+          && !m_colorDialog.isOpen()) {
         if (e.pressed && !m_dispatcher.pointerCaptured()) {
           goBack ? back() : forward();
         }
@@ -143,73 +145,15 @@ namespace pollen {
       }
       return;
     }
-    if (m_colorEdit) {
-      if (e.pressed && KeySymbol::isEscape(e.sym)) {
-        closeColorPicker();
-      } else if (e.pressed && KeySymbol::isTab(e.sym)) {
-        if (m_colorOverlay) {
-          m_dispatcher.cycleTabFocusInSubtree(
-              m_colorOverlay, (e.modifiers & KeyMod::Shift) != 0 || e.sym == XKB_KEY_ISO_Left_Tab
-          );
-        }
-      } else if (e.pressed && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
-        applyColor();
-      } else {
+    if (m_colorDialog.isOpen()) {
+      if (!e.pressed || !m_colorDialog.keyPressed(e)) {
         m_dispatcher.keyEvent(e.sym, e.utf32, e.modifiers, e.pressed, e.preedit);
       }
       return;
     }
     const bool wasRecording = recordingChord();
-    if (pickerOpen() && e.pressed && !wasRecording) {
-      if ((browsingActions() || activeRulePicker())
-          && (KeySymbol::isEscape(e.sym) || ((e.modifiers & KeyMod::Alt) && KeySymbol::isLeft(e.sym)))) {
-        if (activeRulePicker()) {
-          m_rules.returnFromPicker();
-        } else {
-          m_keybinds.returnFromPicker();
-        }
-        return;
-      }
-      if (KeySymbol::isEscape(e.sym)) {
-        if (m_model.displayPreviewing()) {
-          m_display.revert();
-          return;
-        }
-        closePicker();
-        return;
-      }
-      if (browsingOptions()
-          && m_pickerSearch
-          && m_pickerResults
-          && e.modifiers == 0
-          && (KeySymbol::isDown(e.sym) || KeySymbol::isUp(e.sym))) {
-        auto* focus = m_dispatcher.focusedArea();
-        if (focus == m_pickerSearch->inputArea() || findEnclosingScrollView(focus) == m_pickerResults) {
-          m_dispatcher.cycleTabFocusInSubtree(m_pickerResults->content(), KeySymbol::isUp(e.sym));
-          return;
-        }
-      }
-      if (KeySymbol::isTab(e.sym)) {
-        if (m_pickerOverlay) {
-          m_dispatcher.cycleTabFocusInSubtree(
-              m_pickerOverlay, (e.modifiers & KeyMod::Shift) != 0 || e.sym == XKB_KEY_ISO_Left_Tab
-          );
-        }
-        return;
-      }
-      if ((e.modifiers & KeyMod::Ctrl) && (e.sym == XKB_KEY_f || e.sym == XKB_KEY_l) && m_pickerSearch) {
-        m_dispatcher.setFocus(m_pickerSearch->inputArea());
-        m_pickerSearch->selectAll();
-        return;
-      }
-      if (m_model.ruleDraft && !activeRulePicker() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
-        m_rules.save();
-        return;
-      }
-      if (editingKeybind() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
-        m_keybinds.save();
-        return;
-      }
+    if (e.pressed && !wasRecording && m_dialogs.keyPressed(e)) {
+      return;
     }
     if (wasRecording) {
       if (e.repeat) {
@@ -221,7 +165,7 @@ namespace pollen {
         m_keybindCapture.keyReleased(e.key);
       }
     }
-    if (e.pressed && !wasRecording && !pickerOpen()) {
+    if (e.pressed && !wasRecording && !m_dialogs.isOpen()) {
       if ((e.modifiers & KeyMod::Ctrl) && (e.sym == XKB_KEY_f || e.sym == XKB_KEY_l)) {
         if (m_search) {
           m_dispatcher.setFocus(m_search->inputArea());

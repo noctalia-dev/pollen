@@ -5,6 +5,8 @@
 #include "backends/umbriel/store.h"
 #include "core/files/file_chooser.h"
 #include "core/timer_manager.h"
+#include "dialogs/color_dialog.h"
+#include "dialogs/dialogs.h"
 #include "features/apps/associations.h"
 #include "features/apps/startup.h"
 #include "features/calendar/accounts.h"
@@ -95,14 +97,10 @@ namespace pollen {
     void appPicker(Flex& content);
     void beginAppPicker(std::string key, std::string title, Association target);
     std::unique_ptr<Node> appIcon(const apps::Application& app, float size);
-    bool browsingTypes() const { return std::holds_alternative<apps::TypePicker>(m_modal); }
-    bool browsingStartupApps() const { return std::holds_alternative<startup::Picker>(m_modal); }
-    bool browsingZones() const { return std::holds_alternative<ZonePicker>(m_modal); }
-    bool browsingOptions() const {
-      return browsingTypes() || browsingStartupApps() || browsingZones() || browsingActions() || activeRulePicker();
-    }
     void cancelAppPicker();
     void requestBody(bool keepScroll = false);
+    // Shows new service data, unless that would disturb an edit in progress.
+    void refreshBody(bool visible);
     // A message with `undo` offers it as a button and stays longer.
     void feedback(const std::string& msg = {}, Notice kind = Notice::Info, std::function<void()> undo = {});
     void clearFeedback();
@@ -114,13 +112,9 @@ namespace pollen {
     void refreshConfig(bool desktopOnly = false);
     void desktopChanged();
     void refreshServices();
-    TimeHost timeHost();
-    UsersHost usersHost();
     bool timeVisible() const { return m_location.page == kRegionTimePage && m_query.empty() && !m_appPicker; }
-    NetworkHost networkHost();
     bool networkVisible() const;
     bool calendarVisible() const;
-    CalendarHost calendarHost();
     void syncDiscoverability(std::optional<bool> enabled = {});
     void applyConfigRefresh();
     bool syncConfig(Backend backend, Operation operation);
@@ -148,21 +142,14 @@ namespace pollen {
     void markHighlight(Flex& line, const Setting& s);
     std::unique_ptr<Node> settingRow(const Setting& s);
     void addHomeLayout(Flex& block, const Setting& field);
-    void saveStartupCommand(startup::Command command);
+    void saveStartupCommand(const Setting& field, startup::Command command);
     std::unique_ptr<Node> control(const Setting& s);
     void updatePreview();
-    bool pickerOpen() const;
-    void closePicker();
-    void buildPicker(Renderer& renderer);
     // Rebuilds the row or rule field that shows `field`.
     void refreshControl(const Setting& field);
     void setColor(const Setting& field, const std::string& value);
-    void buildColorPicker();
-    void closeColorPicker();
-    void applyColor();
     void openFilePicker(const Setting& field, std::function<void(const std::string&)> choose = {});
     void applyPath(const Setting& field, const std::string& path);
-    std::unique_ptr<Node> pathControl(const Setting& field, float width, bool active);
     void addCollection(Flex& content, Collection& collection);
     void addEntryActions(Flex& line, Collection& collection, std::size_t index);
     void resetPage(const Page& current, std::string_view target = {});
@@ -173,24 +160,7 @@ namespace pollen {
     std::unique_ptr<Node> scratchpadSelect(
         std::string_view current, float width, bool optional, std::function<void(const std::string&)> onChange
     );
-    struct ScratchpadPrompt {
-      std::string message, confirm;
-      StringList targets;
-      std::function<void(std::string_view)> accept;
-      std::size_t selected = 0;
-    };
-    void chooseScratchpad(ScratchpadPrompt prompt);
-    void addScratchpadPicker(Box& dialog);
     void addAccount(Flex& sidebar);
-    void addEditor(Box& dialog, Renderer& renderer);
-
-    bool browsingActions() const {
-      const auto* modal = activeKeybind();
-      return modal && modal->browsingActions();
-    }
-
-    void addOptionPicker(Box& dialog, Renderer& renderer);
-    void refreshOptionResults();
     bool controlEnabled(const Setting& s) const;
 
     WaylandConnection& m_wayland;
@@ -215,65 +185,9 @@ namespace pollen {
     Flex* m_tooltip = nullptr;
     Timer m_tooltipTimer;
     bool m_tooltipReady = false;
-    Box* m_pickerOverlay = nullptr;
-    Input* m_pickerSearch = nullptr;
-    ScrollView* m_pickerResults = nullptr;
-    // The color dialog edits either a setting or the open calendar draft.
-    struct ColorEdit {
-      const Setting* field = nullptr;
-      Color color;
-    };
-    std::optional<ColorEdit> m_colorEdit;
-    Box* m_colorOverlay = nullptr;
-    InputDispatcher::TabFocusSnapshot m_colorFocus;
-    bool m_colorDirty = false;
     FileChooser m_fileChooser;
-    struct WidgetPicker {
-      std::string target;
-    };
-    struct DisplayPreviewModal {};
-    struct CalendarAccountModal {};
-    struct NetworkProfileModal {};
-    struct ZonePicker {
-      static constexpr std::size_t batchSize = 32;
-      std::size_t limit = batchSize;
-    };
-    struct RuleModal {
-      std::optional<RuleSection> picker;
-    };
-    struct KeybindModal {
-      enum class View { Keybind, Text, PressActions, ReleaseActions };
-      View view = View::Keybind;
-      bool browsingActions() const { return view == View::PressActions || view == View::ReleaseActions; }
-      bool editing() const { return view == View::Keybind || view == View::Text; }
-    };
-    using Modal = std::variant<
-        std::monostate, WidgetPicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal,
-        CalendarAccountModal, NetworkProfileModal, apps::TypePicker, startup::Picker, startup::Command, ZonePicker,
-        timedate::SetTime, UserEditor>;
-    Modal m_modal;
-    void openForm(Modal modal, std::string focus);
-    bool editingForm() const {
-      return std::holds_alternative<UserEditor>(m_modal)
-          || std::holds_alternative<startup::Command>(m_modal)
-          || editingCalendar()
-          || editingNetwork()
-          || std::holds_alternative<timedate::SetTime>(m_modal);
-    }
-    bool editingNetwork() const { return std::holds_alternative<NetworkProfileModal>(m_modal); }
-    bool editingCalendar() const { return std::holds_alternative<CalendarAccountModal>(m_modal); }
-    ScratchpadPrompt* activeScratchpadPrompt() { return std::get_if<ScratchpadPrompt>(&m_modal); }
-    const ScratchpadPrompt* activeScratchpadPrompt() const { return std::get_if<ScratchpadPrompt>(&m_modal); }
-    WidgetPicker* activeWidgetPicker() { return std::get_if<WidgetPicker>(&m_modal); }
-    const WidgetPicker* activeWidgetPicker() const { return std::get_if<WidgetPicker>(&m_modal); }
-    RuleModal* activeRuleModal() { return std::get_if<RuleModal>(&m_modal); }
-    const RuleModal* activeRuleModal() const { return std::get_if<RuleModal>(&m_modal); }
-    std::optional<RuleSection> activeRulePicker() const {
-      const auto* modal = activeRuleModal();
-      return modal ? modal->picker : std::nullopt;
-    }
-    KeybindModal* activeKeybind() { return std::get_if<KeybindModal>(&m_modal); }
-    const KeybindModal* activeKeybind() const { return std::get_if<KeybindModal>(&m_modal); }
+    Dialogs m_dialogs;
+    ColorDialog m_colorDialog;
 
     RulesEditor m_rules;
     DisplayController m_display;
@@ -281,10 +195,8 @@ namespace pollen {
     WidgetsEditor m_widgets;
     CalendarAccounts m_calendar;
     NetworkPage m_network;
-    TimeSection m_time{timeHost()};
-    UsersPage m_users{usersHost()};
-    std::string m_pickerQuery;
-    bool m_pickerDirty = false, m_pickerResultsDirty = false;
+    TimeSection m_time;
+    UsersPage m_users;
     Image* m_logo = nullptr;
     bool m_logoDirty = true;
     std::unordered_set<std::string_view> m_expandedSections;
@@ -305,11 +217,6 @@ namespace pollen {
     std::string m_query, m_highlight, m_message;
     std::optional<apps::Selection> m_appPicker;
     std::string m_listPicker, m_newListItem;
-    std::string m_pickerFocus;
-    bool editingKeybind() const {
-      const auto* modal = activeKeybind();
-      return modal && modal->editing();
-    }
     std::vector<std::pair<Box*, std::string>> m_layoutPreviews;
     float m_contentWidth = 0, m_bodyWidth = 0, m_bodyHeight = 0;
     float m_restoreScroll = 0;

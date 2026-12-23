@@ -1,4 +1,3 @@
-#include "app/settings_window.h"
 #include "core/input/key_chord.h"
 #include "features/keybinds/keybinds_editor.h"
 #include "i18n/i18n.h"
@@ -14,9 +13,14 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <limits>
 
 namespace pollen {
   using namespace parts;
+
+  namespace {
+    constexpr float kDialogWidth = 710;
+  }
 
   KeybindsEditor::KeybindsEditor(KeybindsHost host) : m_host(std::move(host)) {}
 
@@ -153,11 +157,93 @@ namespace pollen {
     m_index = index;
     m_draft = index ? m_host.model.keybinds.items().at(*index) : Keybind{};
     m_showAdvanced = m_draft.usesAdvancedOptions();
-    m_host.openKeybindModal("keybind-trigger");
-    m_host.stashTabFocus();
-    m_host.clearFocus();
+    m_view = View::Recorder;
     m_host.clearFeedback();
-    m_host.rebuildPicker();
+    m_host.dialogs.open([this] { return dialog(); }, "keybind-trigger");
+  }
+
+  Dialog KeybindsEditor::dialog() {
+    if (m_view == View::PressActions || m_view == View::ReleaseActions) {
+      return actionDialog();
+    }
+    return {
+        .glyph = "keyboard",
+        .title = i18n::tr(m_index ? "settings.keybinds.edit" : "settings.keybinds.add"),
+        .width = kDialogWidth,
+        .height = std::numeric_limits<float>::infinity(),
+        .content =
+            DraftContent{
+                .fill =
+                    [this](ScrollView& body, Flex& footer) {
+                      body.content()->setPadding(Style::spaceSm, 0);
+                      addEditor(body, 310);
+                      addSaveActions(
+                          footer, i18n::tr("settings.keybinds.save"), i18n::tr("settings.keybinds.save-hint"),
+                          [this] { save(); }, [this] { m_host.dialogs.close(); }
+                      );
+                    },
+            },
+        .submit = [this] { save(); },
+    };
+  }
+
+  Dialog KeybindsEditor::actionDialog() {
+    return {
+        .title = i18n::tr("settings.keybinds.choose"),
+        .width = kDialogWidth,
+        .height = 850,
+        .content = OptionContent{
+            .placeholder = i18n::tr("settings.keybinds.search-actions"),
+            .empty = i18n::tr("settings.keybinds.no-actions"),
+            .fill =
+                [this](Flex& list, std::string_view query, std::size_t /*limit*/) {
+                  const auto matches = matchingActions(query, m_actionCategory);
+                  Flex* group = nullptr;
+                  std::string_view category;
+                  for (const auto* action : matches) {
+                    if (!group || category != action->group) {
+                      category = action->group;
+                      group = &optionGroup(list, m_actionCategory == "All" ? optionLabel(category) : "");
+                    }
+                    group->addChild(
+                        optionItem(action->title(), {}, [this, action] { returnFromPicker(action); }, action->name)
+                    );
+                  }
+                  return matches.size();
+                },
+            .submit =
+                [this](std::string_view query) {
+                  if (const auto matches = matchingActions(query, m_actionCategory); !matches.empty()) {
+                    returnFromPicker(matches.front());
+                  }
+                },
+            .addFilter =
+                [this](Flex& line) {
+                  StringList groups{"All"};
+                  for (const auto& action : actions()) {
+                    if (!std::ranges::contains(groups, action.group)) {
+                      groups.push_back(action.group);
+                    }
+                  }
+                  line.addChild(
+                      ui::select({
+                          .options = optionLabels(groups),
+                          .selectedIndex =
+                              static_cast<std::size_t>(std::ranges::find(groups, m_actionCategory) - groups.begin()),
+                          .controlHeight = Style::controlHeight,
+                          .width = 180,
+                          .height = Style::controlHeight,
+                          .onSelectionChanged = [this, groups](std::size_t i, std::string_view) {
+                            m_actionCategory = groups.at(i);
+                            m_host.dialogs.refreshOptions();
+                          },
+                      })
+                  );
+                },
+            .gap = 16,
+        },
+        .back = [this] { returnFromPicker(); },
+    };
   }
 
   void KeybindsEditor::save() {
@@ -173,7 +259,7 @@ namespace pollen {
       m_host.feedback(i18n::tr("settings.window.save-failed"), Notice::Error);
       return;
     }
-    m_host.closePicker();
+    m_host.dialogs.close();
     m_host.requestBody();
     if (m_host.saveUmbriel()) {
       m_host.feedback(i18n::tr("settings.keybinds.saved"), Notice::Success);
@@ -363,8 +449,7 @@ namespace pollen {
         i18n::tr("settings.keybinds.advanced"), m_showAdvanced ? "chevron-down" : "chevron-right",
         [this] {
           m_showAdvanced = !m_showAdvanced;
-          m_host.pickerFocus() = "keybind-advanced";
-          m_host.rebuildPicker();
+          m_host.dialogs.rebuild("keybind-advanced");
         },
         ButtonVariant::Ghost, Style::controlHeight
     );
@@ -373,7 +458,7 @@ namespace pollen {
     expand->setPadding(Style::spaceXs, 0);
     expand->setFont({.size = Style::fontSizeBody, .weight = FontWeight::SemiBold});
     section->addChild(std::move(expand));
-    if (m_host.pickerFocus() == "keybind-advanced") {
+    if (m_host.dialogs.focus() == "keybind-advanced") {
       body.requestScrollIntoView(section.get());
     }
     if (m_showAdvanced) {
@@ -381,11 +466,10 @@ namespace pollen {
       optionRow(*fields, i18n::tr("settings.keybinds.manual"), i18n::tr("settings.keybinds.manual-hint"))
           ->addChild(
               ui::toggle({
-                  .checkedImmediate = m_host.manualMode(),
+                  .checkedImmediate = m_view == View::Text,
                   .onChange = [this](bool manual) {
-                    m_host.setEditorMode(manual);
-                    m_host.pickerFocus() = "keybind-trigger";
-                    m_host.rebuildPicker();
+                    m_view = manual ? View::Text : View::Recorder;
+                    m_host.dialogs.rebuild("keybind-trigger");
                   },
               })
           );
@@ -405,7 +489,7 @@ namespace pollen {
   }
 
   void KeybindsEditor::addFields(ScrollView& body, float width) {
-    const bool manual = m_host.manualMode();
+    const bool manual = m_view == View::Text;
     auto& group = optionGroup(*body.content(), i18n::tr("settings.keybinds.shortcut"));
     auto* trigger = optionRow(
         group, i18n::tr("settings.keybinds.trigger"), manual ? i18n::tr("settings.keybinds.trigger-hint") : ""
@@ -483,7 +567,8 @@ namespace pollen {
           title, "list-details",
           [this, release] {
             m_actionCategory = "All";
-            m_host.openActionPicker(release);
+            m_view = release ? View::ReleaseActions : View::PressActions;
+            m_host.dialogs.rebuild();
           },
           ButtonVariant::Outline, Style::controlHeight
       );
@@ -502,8 +587,7 @@ namespace pollen {
             "", "x",
             [this, &command, key] {
               command.clear();
-              m_host.pickerFocus() = key;
-              m_host.rebuildPicker();
+              m_host.dialogs.rebuild(key);
             },
             ButtonVariant::Ghost, Style::controlHeightSm
         );
@@ -533,7 +617,7 @@ namespace pollen {
       } else if (arguments) {
         addActionArguments(group, *action, command, width, key);
       }
-      if (m_host.pickerFocus() == key) {
+      if (m_host.dialogs.focus() == key) {
         body.requestScrollIntoView(group.children().back().get());
       }
     };
@@ -542,7 +626,7 @@ namespace pollen {
   }
 
   void KeybindsEditor::returnFromPicker(const ActionInfo* action) {
-    const bool release = m_host.releasePicker();
+    const bool release = m_view == View::ReleaseActions;
     auto& command = release ? m_draft.release : m_draft.action;
     if (action && actionName(command) != action->name) {
       command = action->name;
@@ -555,8 +639,8 @@ namespace pollen {
         command += " --index 1";
       }
     }
-    m_host.openKeybindModal(release ? "keybind-release" : "keybind-press");
-    m_host.rebuildPicker();
+    m_view = View::Recorder;
+    m_host.dialogs.rebuild(release ? "keybind-release" : "keybind-press");
   }
 
 } // namespace pollen

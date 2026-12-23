@@ -203,7 +203,22 @@ namespace pollen {
       }
       return;
     }
-    m_host.openPreviewModal();
+    m_host.dialogs.open(
+        [this] {
+          const auto forgetCountdown = [this] { m_countdown = nullptr; };
+          return Dialog{
+              .glyph = "device-desktop",
+              .title = i18n::tr("settings.displays.keep-question"),
+              .width = 480,
+              .height = 174,
+              .content = FixedContent{.build = [this](Box& dialog) { addConfirmation(dialog); }},
+              .cancel = [this] { revert(); },
+              .beforeRebuild = forgetCountdown,
+              .onClose = forgetCountdown,
+          };
+        },
+        "display-revert"
+    );
     m_seconds = static_cast<int>(std::chrono::ceil<std::chrono::seconds>(*timeout).count());
     m_deadline = std::chrono::steady_clock::now() + *timeout;
     m_timer.startRepeating(std::chrono::seconds(1), [this] {
@@ -238,7 +253,7 @@ namespace pollen {
 
   void DisplayController::finishPreview(std::string_view messageKey, Notice kind) {
     m_timer.stop();
-    m_host.closeModal();
+    m_host.dialogs.close();
     if (auto result = m_host.umbriel.displays.cancel(); !result) {
       logError("Umbriel display rollback: {}", result.error());
       m_host.feedback(i18n::tr("settings.displays.rollback-failed"), Notice::Error);

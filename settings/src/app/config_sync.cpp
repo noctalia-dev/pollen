@@ -1,6 +1,7 @@
 #include "app/settings_window.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
+#include "features/scratchpads/scratchpad_prompt.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "render/animation/motion_service.h"
@@ -32,10 +33,27 @@ namespace pollen {
     }
   }
 
+  bool SettingsWindow::networkVisible() const {
+    return m_location.page == desktop::ipc::network::page && m_query.empty() && !m_appPicker;
+  }
+
+  bool SettingsWindow::calendarVisible() const {
+    return !m_location.page.empty()
+        && page(m_location.page).extra == PageExtra::CalendarAccounts
+        && m_query.empty()
+        && !m_appPicker;
+  }
+
+  void SettingsWindow::refreshBody(bool visible) {
+    if (visible && !m_bodyDirty && canRefreshConfig()) {
+      requestBody(true);
+    }
+  }
+
   bool SettingsWindow::canRefreshConfig() const {
     const auto* focus = m_dispatcher.focusedArea();
-    return !pickerOpen()
-        && !m_colorEdit
+    return !m_dialogs.isOpen()
+        && !m_colorDialog.isOpen()
         && !m_model.displayDirty()
         && !m_dispatcher.pointerCaptured()
         && !m_dropdown.isSelectDropdownOpen()
@@ -292,7 +310,8 @@ namespace pollen {
       removed = m_model.state.overrides();
     }
     if (!m_model.resetPage(current.id, target, m_umbriel.writable())) {
-      chooseScratchpad(
+      openScratchpadPrompt(
+          m_dialogs,
           {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"),
            m_model.scratchpadTargets(collectionKind(current.id) == CollectionKind::Scratchpads),
            [this, &current](std::string_view name) { resetPage(current, name); }}

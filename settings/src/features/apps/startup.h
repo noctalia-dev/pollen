@@ -15,8 +15,6 @@ namespace pollen::startup {
   };
 
   struct Picker {
-    static constexpr std::size_t batchSize = 32;
-    std::size_t limit = batchSize;
     std::vector<Choice> choices;
     explicit Picker(const StringList& exclude = {});
     std::vector<const Choice*> matches(std::string_view query) const;

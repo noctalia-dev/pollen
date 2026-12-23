@@ -1,8 +1,10 @@
 #include "features/time/time_section.h"
 
+#include "ui/controls/scroll_view.h"
 #include "ui/ui_parts.h"
 
 #include <gio/gio.h>
+#include <ranges>
 
 namespace pollen {
   using namespace parts;
@@ -113,7 +115,8 @@ namespace pollen {
           i18n::tr("settings.time.edit"), "",
           [this, zone = state->zone] {
             if (auto local = timedate::now(zone)) {
-              m_host.editTime({zone, local->date, local->time});
+              const auto draft = std::make_shared<timedate::SetTime>(zone, local->date, local->time);
+              m_host.dialogs.open([this, draft] { return timeDialog(*draft); }, "settings.time.date");
             } else {
               m_host.feedback(message(timedate::Error::Zone), Notice::Error);
             }
@@ -143,7 +146,10 @@ namespace pollen {
     group.addChild(std::move(sync));
 
     auto zone = fieldRow(i18n::tr("settings.time.zone"), timedate::zoneName(state->zone));
-    auto change = button(i18n::tr("settings.time.change"), "world", m_host.chooseZone, ButtonVariant::Outline);
+    auto change = button(
+        i18n::tr("settings.time.change"), "world", [this] { m_host.dialogs.open([this] { return zoneDialog(); }); },
+        ButtonVariant::Outline
+    );
     change->setEnabled(!m_saving && !m_zones.empty());
     change->inputArea()->setTabFocusKey("time.zone");
     zone->addChild(std::move(change));
@@ -153,36 +159,75 @@ namespace pollen {
     }
   }
 
+  Dialog TimeSection::zoneDialog() {
+    return {
+        .glyph = "world",
+        .title = i18n::tr("settings.time.choose-zone"),
+        .content = OptionContent{
+            .placeholder = i18n::tr("settings.time.search"),
+            .empty = i18n::tr("settings.search.empty"),
+            .fill =
+                [this](Flex& list, std::string_view query, std::size_t limit) {
+                  const auto matches = timedate::matches(m_zones, query);
+                  for (const auto& zone : matches | std::views::take(limit)) {
+                    const auto local = timedate::now(zone);
+                    const auto detail = local ? local->time + "  ·  " + local->offset : std::string{};
+                    list.addChild(optionItem(timedate::zoneName(zone), detail, [this, zone] { chooseZone(zone); }));
+                  }
+                  return matches.size();
+                },
+            .submit =
+                [this](std::string_view query) {
+                  if (const auto matches = timedate::matches(m_zones, query); matches.size() == 1) {
+                    chooseZone(matches.front());
+                  }
+                },
+            .batch = 32,
+        },
+    };
+  }
+
   void TimeSection::chooseZone(const std::string& zone) {
     const auto* state = std::get_if<timedate::State>(&m_state);
-    m_host.closeEditor();
+    m_host.dialogs.close();
     if (state && zone != state->zone) {
       start(timedate::SetZone{zone});
     }
   }
 
-  void TimeSection::buildEditor(Flex& content, timedate::SetTime& draft) {
-    auto& group = optionGroup(content, {}, i18n::tr("settings.time.local", "zone", timedate::zoneName(draft.zone)));
-    textField(group, "settings.time.date", draft.date, 180, i18n::tr("settings.time.date-hint"));
-    textField(group, "settings.time.time", draft.time, 180, i18n::tr("settings.time.time-hint"));
+  Dialog TimeSection::timeDialog(timedate::SetTime& draft) {
+    return {
+        .glyph = "clock",
+        .title = i18n::tr("settings.time.edit"),
+        .width = kFormWidth,
+        .height = kFormHeight,
+        .content = DraftContent{
+            .fill = [this, &draft](ScrollView& body, Flex& footer) {
+              auto& group = optionGroup(
+                  *body.content(), {}, i18n::tr("settings.time.local", "zone", timedate::zoneName(draft.zone))
+              );
+              textField(group, "settings.time.date", draft.date, 180, i18n::tr("settings.time.date-hint"));
+              textField(group, "settings.time.time", draft.time, 180, i18n::tr("settings.time.time-hint"));
+              footer.addChild(ui::spacer());
+              footer.addChild(
+                  button(i18n::tr("common.cancel"), "", [this] { m_host.dialogs.close(); }, ButtonVariant::Outline)
+              );
+              footer.addChild(
+                  button(i18n::tr("common.apply"), "check", [this, &draft] { apply(draft); }, ButtonVariant::Primary)
+              );
+            },
+        },
+    };
   }
 
-  void TimeSection::buildFooter(Flex& footer, const timedate::SetTime& draft) {
-    footer.addChild(ui::spacer());
-    footer.addChild(button(i18n::tr("common.cancel"), "", m_host.closeEditor, ButtonVariant::Outline));
-    footer.addChild(button(
-        i18n::tr("common.apply"), "check",
-        [this, &draft] {
-          if (auto parsed = timedate::timestamp(draft); !parsed) {
-            m_host.feedback(message(parsed.error()), Notice::Error);
-            return;
-          }
-          // Closing the modal destroys its draft.
-          timedate::Request input = draft;
-          m_host.closeEditor();
-          start(std::move(input));
-        },
-        ButtonVariant::Primary
-    ));
+  void TimeSection::apply(const timedate::SetTime& draft) {
+    if (auto parsed = timedate::timestamp(draft); !parsed) {
+      m_host.feedback(message(parsed.error()), Notice::Error);
+      return;
+    }
+    // Closing the dialog destroys its draft.
+    timedate::Request input = draft;
+    m_host.dialogs.close();
+    start(std::move(input));
   }
 } // namespace pollen

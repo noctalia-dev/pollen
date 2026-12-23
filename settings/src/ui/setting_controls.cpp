@@ -1,5 +1,6 @@
 #include "app/settings_window.h"
 #include "catalog/value_codec.h"
+#include "features/apps/app_dialogs.h"
 #include "features/apps/startup_view.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/recording.h"
@@ -11,6 +12,7 @@
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
+#include "ui/path_control.h"
 #include "ui/style.h"
 #include "ui/ui_parts.h"
 #include "util/file_utils.h"
@@ -160,11 +162,9 @@ namespace pollen {
       addSettingRows(section, rows);
       if (group == "file-type-associations") {
         auto browse = linkRow(icon("search"), i18n::tr("settings.apps.browse"), [this] {
-          m_dispatcher.stashTabFocus();
-          m_modal.emplace<apps::TypePicker>();
-          m_pickerQuery.clear();
-          m_pickerDirty = true;
-          m_surface.requestLayout();
+          apps::openTypePicker(m_dialogs, [this](const std::string& type) {
+            beginAppPicker({}, type, StringList{type});
+          });
         });
         browse->setTabFocusKey("browse-types");
         section.addChild(std::move(browse));
@@ -229,8 +229,20 @@ namespace pollen {
         startup::addControls(
             *block, std::get<StringList>(m_model.get(s)),
             {.icon = [this](const auto& app) { return appIcon(app, 24); },
-             .pick = [this, &s] { openForm(startup::Picker(std::get<StringList>(m_model.get(s))), {}); },
-             .edit = [this](startup::Command command) { openForm(std::move(command), kAutostart); },
+             .pick =
+                 [this, &s] {
+                   startup::openAppPicker(
+                       m_dialogs, std::get<StringList>(m_model.get(s)),
+                       [this](const auto& app, float size) { return appIcon(app, size); },
+                       [this, &s](startup::Command command) { saveStartupCommand(s, std::move(command)); }
+                   );
+                 },
+             .edit =
+                 [this, &s](startup::Command command) {
+                   startup::openCommandEditor(m_dialogs, std::move(command), [this, &s](startup::Command edited) {
+                     saveStartupCommand(s, std::move(edited));
+                   });
+                 },
              .change =
                  [this, &s](const StringList& next) {
                    if (controlEnabled(s)) {
@@ -246,7 +258,8 @@ namespace pollen {
       markHighlight(*block, s);
       return block;
     }
-    const float rowWidth = s.storage == Storage::Widget && m_pickerResults ? m_pickerResults->width() : m_contentWidth;
+    const auto* form = s.storage == Storage::Widget ? m_dialogs.body() : nullptr;
+    const float rowWidth = form ? form->width() : m_contentWidth;
     auto line = rowWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
     line->setPadding(Style::spaceMd, Style::spaceMd);
     line->setMinHeight(64);
@@ -322,7 +335,8 @@ namespace pollen {
   std::unique_ptr<Node> SettingsWindow::control(const Setting& s) {
     const Value& value = m_model.get(s);
     const bool active = controlEnabled(s);
-    const float rowWidth = s.storage == Storage::Widget && m_pickerResults ? m_pickerResults->width() : m_contentWidth;
+    const auto* form = s.storage == Storage::Widget ? m_dialogs.body() : nullptr;
+    const float rowWidth = form ? form->width() : m_contentWidth;
     const auto width = m_model.editingRule(s) ? 310.F : std::clamp(rowWidth * .43F, 232.F, 310.F);
     switch (s.control) {
     case Control::List:
@@ -552,9 +566,7 @@ namespace pollen {
                 .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
                   m_model.set(s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{});
                   if (m_model.ruleDraft) {
-                    m_pickerFocus = s.id;
-                    m_pickerDirty = true;
-                    m_surface.requestLayout();
+                    m_dialogs.rebuild(s.id);
                     return;
                   }
                   commitSetting(s);
@@ -645,8 +657,14 @@ namespace pollen {
             }
             // Put the saved choice back in the dropdown; only Apply changes it.
             refreshControl(s);
-            m_colorEdit = ColorEdit{.field = &s, .color = start};
-            m_colorDirty = true;
+            m_colorDialog.open(
+                {.title = s.title(), .color = start, .alpha = true, .apply = [this, &s](const Color& color) {
+                   // The backend can go away while the dialog is open.
+                   if (controlEnabled(s)) {
+                     setColor(s, color.a < 1 ? formatRgbaHex(color) : formatRgbHex(color));
+                   }
+                 }}
+            );
           },
       });
     }
@@ -656,7 +674,15 @@ namespace pollen {
       });
     case Control::Text: {
       if (s.path != PathKind::None) {
-        return pathControl(s, width, active);
+        return pathControl(
+            s, std::get<std::string>(value), width, active,
+            [this, &s](const std::string& path) {
+              if (std::get<std::string>(m_model.get(s)) != path) {
+                applyPath(s, path);
+              }
+            },
+            [this, &s] { openFilePicker(s); }
+        );
       }
       auto input = ui::input({
           .value = std::get<std::string>(value),
@@ -763,9 +789,7 @@ namespace pollen {
     }
     if (m_model.editingRule(s)) {
       if (m_model.get(s) != value) {
-        m_pickerFocus = s.id;
-        m_pickerDirty = true;
-        m_surface.requestLayout();
+        m_dialogs.rebuild(s.id);
       }
       return;
     }
@@ -778,6 +802,68 @@ namespace pollen {
       }
     }
     m_previewDirty = true;
+  }
+
+  void SettingsWindow::refreshControl(const Setting& field) {
+    if (m_model.editingRule(field)) {
+      m_dialogs.rebuild(field.id);
+    } else {
+      requestBody(true);
+    }
+  }
+
+  void SettingsWindow::setColor(const Setting& field, const std::string& value) {
+    if (m_model.set(field, value) && !m_model.editingRule(field)) {
+      commitSetting(field);
+    }
+    refreshControl(field);
+  }
+
+  void SettingsWindow::saveStartupCommand(const Setting& field, startup::Command command) {
+    auto commands = std::get<StringList>(m_model.get(field));
+    if (!controlEnabled(field) || (command.index && *command.index >= commands.size())) {
+      feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+      return;
+    }
+    if (command.index) {
+      commands[*command.index] = std::move(command.text);
+    } else {
+      commands.push_back(std::move(command.text));
+    }
+    change(field, commands);
+  }
+
+  void SettingsWindow::applyPath(const Setting& field, const std::string& path) {
+    if ((field.usesDesktop() && !controlEnabled(field)) || !m_model.set(field, path)) {
+      return;
+    }
+    if (field.usesDesktop()) {
+      commitSetting(field);
+    }
+    requestBody(true);
+  }
+
+  void SettingsWindow::openFilePicker(const Setting& field, std::function<void(const std::string&)> choose) {
+    m_dropdown.closeSelectDropdown();
+    m_dispatcher.setFocus(nullptr);
+    m_fileChooser.open(
+        pathChooserOptions(field, std::get<std::string>(m_model.get(field))),
+        [this, &field, widget = m_model.selectedWidget(),
+         choose = std::move(choose)](const FileChooser::Result& result) {
+          if (field.storage == Storage::Widget && widget != m_model.selectedWidget()) {
+            return;
+          }
+          if (result.status == FileChooser::Status::Selected) {
+            if (choose) {
+              choose(result.path.string());
+            } else {
+              applyPath(field, result.path.string());
+            }
+          } else if (result.status == FileChooser::Status::Failed) {
+            feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
+          }
+        }
+    );
   }
 
 } // namespace pollen

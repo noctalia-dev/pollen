@@ -107,7 +107,10 @@ namespace pollen {
 
   RulesEditor::RulesEditor(RulesHost host) : m_host(std::move(host)) {}
 
-  void RulesEditor::clear() {
+  void RulesEditor::discard() {
+    m_host.model.ruleDraft.reset();
+    m_host.listPicker().clear();
+    m_picker.reset();
     m_fields.clear();
     m_patterns.clear();
     m_targets.clear();
@@ -166,7 +169,7 @@ namespace pollen {
     section->addChild(std::move(list));
     content.addChild(std::move(section));
     auto& highlight = m_host.highlight();
-    if (!highlight.empty() && !m_host.pickerOpen()) {
+    if (!highlight.empty() && !m_host.dialogs.isOpen()) {
       const auto& field = setting(highlight);
       highlight.clear();
       edit(page, {}, &field);
@@ -174,10 +177,7 @@ namespace pollen {
   }
 
   void RulesEditor::edit(const std::string& page, std::optional<std::size_t> index, const Setting* field) {
-    m_host.stashTabFocus();
-    m_host.clearFocus();
     m_host.clearFeedback();
-    m_host.openRuleModal();
     m_host.model.editRule(page, index);
     m_targets = umbriel::ruleTargets(m_host.umbriel.writableSocket(), page);
     std::ranges::sort(m_targets, {}, StringUtils::normalizeForSearch);
@@ -215,17 +215,122 @@ namespace pollen {
       }
     }
     sortRuleFields(m_fields);
-    m_scroll = 0;
+    m_host.dialogs.open([this] { return dialog(); }, field && field->alwaysInRule ? field->id : std::string{});
     if (!index && (!field || !field->ruleCondition)) {
       returnFromPicker(&setting(m_host.model.collections.at(page).labelKey));
     }
     if (field && field->alwaysInRule) {
-      refresh(field->id);
+      m_host.dialogs.rebuild(field->id);
     } else if (field) {
       returnFromPicker(field);
-    } else if (index) {
-      refresh();
     }
+  }
+
+  Dialog RulesEditor::dialog() {
+    if (m_picker) {
+      return fieldDialog(*m_picker);
+    }
+    const auto& draft = *m_host.model.ruleDraft;
+    const bool edit = draft.index.has_value();
+    return {
+        .glyph = "list-details",
+        .title = collectionKind(draft.page) == CollectionKind::LayerRules
+            ? i18n::tr(edit ? "settings.rules.edit-layer" : "settings.rules.add-layer")
+            : i18n::tr(edit ? "settings.rules.edit-window" : "settings.rules.add-window"),
+        .width = kFormWidth,
+        .height = kFormHeight,
+        .content =
+            DraftContent{
+                .fill =
+                    [this](ScrollView& body, Flex& footer) {
+                      body.content()->setPadding(Style::spaceSm, 0, Style::spaceMd, 0);
+                      body.content()->setGap(18);
+                      addSection(body, RuleSection::Conditions);
+                      addSection(body, RuleSection::Changes);
+                      addSaveActions(
+                          footer, i18n::tr("settings.rules.save"), i18n::tr("settings.rules.save-hint"),
+                          [this] { save(); }, [this] { m_host.dialogs.close(); }
+                      );
+                    },
+            },
+        .submit = [this] { save(); },
+        .onClose = [this] { discard(); },
+    };
+  }
+
+  Dialog RulesEditor::fieldDialog(RuleSection section) {
+    return {
+        .title = i18n::tr(section == RuleSection::Conditions ? "settings.rules.condition" : "settings.rules.effect"),
+        .width = kFormWidth,
+        .height = kFormHeight,
+        .content =
+            OptionContent{
+                .placeholder = i18n::tr("settings.window.search"),
+                .empty = i18n::tr("settings.search.empty"),
+                .fill =
+                    [this, section](Flex& list, std::string_view query, std::size_t /*limit*/) {
+                      const auto fields = options(section, query, m_category);
+                      const bool grouped = !fields.empty() && fields.front()->group != fields.back()->group;
+                      std::string_view category;
+                      for (const auto* field : fields) {
+                        if (grouped && category != field->group) {
+                          auto heading = column(0);
+                          heading->setPadding(category.empty() ? 0 : 14, 10, 4, 10);
+                          heading->addChild(sectionTitle(i18n::tr("settings.navigation.groups." + field->group)));
+                          list.addChild(std::move(heading));
+                          category = field->group;
+                        }
+                        list.addChild(optionItem(field->title(), field->description(), [this, field] {
+                          returnFromPicker(field);
+                        }));
+                      }
+                      return fields.size();
+                    },
+                .submit =
+                    [this, section](std::string_view query) {
+                      const auto fields = options(section, query, m_category);
+                      if (fields.empty()) {
+                        return;
+                      }
+                      const auto exact =
+                          std::ranges::find(fields, StringUtils::normalizeForSearch(query), [](const Setting* field) {
+                            return StringUtils::normalizeForSearch(field->title());
+                          });
+                      returnFromPicker(exact == fields.end() ? fields.front() : *exact);
+                    },
+                .addFilter = section == RuleSection::Changes
+                    ? std::function<void(Flex&)>([this](Flex& line) { addCategoryFilter(line); })
+                    : nullptr,
+            },
+        .back = [this] { returnFromPicker(); },
+        .onClose = [this] { discard(); },
+    };
+  }
+
+  void RulesEditor::addCategoryFilter(Flex& line) {
+    StringList groups{""}, names{i18n::tr("settings.rules.all-groups")};
+    for (const auto* field : options(RuleSection::Changes)) {
+      if (groups.back() != field->group) {
+        groups.push_back(field->group);
+        names.push_back(i18n::tr("settings.navigation.groups." + field->group));
+      }
+    }
+    if (groups.size() <= 2) {
+      return;
+    }
+    line.addChild(
+        ui::select({
+            .options = std::move(names),
+            .selectedIndex = static_cast<std::size_t>(std::ranges::find(groups, m_category) - groups.begin()),
+            .controlHeight = Style::controlHeight,
+            .width = 210,
+            .height = Style::controlHeight,
+            .onSelectionChanged = [this, groups](std::size_t i, std::string_view) {
+              m_category = groups.at(i);
+              m_host.dialogs.refreshOptions();
+            },
+        })
+    );
   }
 
   void RulesEditor::save() {
@@ -265,7 +370,7 @@ namespace pollen {
       m_host.feedback(i18n::tr("settings.rules.missing"), Notice::Warning);
       return;
     }
-    m_host.closePicker();
+    m_host.dialogs.close();
     m_host.requestBody();
     if (m_host.saveUmbriel()) {
       m_host.feedback(i18n::tr("settings.rules.saved"), Notice::Success);
@@ -301,7 +406,7 @@ namespace pollen {
         result.push_back(&field);
       }
     }
-    if (m_host.hasRulePicker()) {
+    if (m_picker) {
       sortRuleFields(result);
       if (section == RuleSection::Changes && category.empty()) {
         std::ranges::stable_sort(result, {}, [](const Setting* field) {
@@ -313,25 +418,23 @@ namespace pollen {
     return result;
   }
 
-  void RulesEditor::refresh(std::string focus) {
-    m_host.pickerFocus() = std::move(focus);
-    m_host.rebuildPicker();
-  }
-
   void RulesEditor::openPicker(RuleSection section, const Setting* replace) {
-    m_host.openRulePickerModal(section);
+    m_picker = section;
     m_replaceField = replace;
-    m_host.pickerQuery().clear();
     m_category.clear();
-    refresh(replace ? "choose-" + replace->id : section == RuleSection::Conditions ? "add-condition" : "add-action");
+    m_host.dialogs.rebuild(
+        replace                                  ? "choose-" + replace->id
+            : section == RuleSection::Conditions ? "add-condition"
+                                                 : "add-action"
+    );
   }
 
   void RulesEditor::returnFromPicker(const Setting* field) {
-    m_host.openRuleModal();
+    m_picker.reset();
     m_category.clear();
     const auto* replace = std::exchange(m_replaceField, nullptr);
     if (!field) {
-      refresh(m_host.pickerFocus());
+      m_host.dialogs.rebuild();
       return;
     }
     // A new rule starts with an empty target. Reuse that row for a title-only or layer-only match.
@@ -364,7 +467,7 @@ namespace pollen {
     } else if (field->control == Control::OptionalStepper) {
       m_host.model.set(*field, std::optional(std::clamp(0, field->minimum, field->maximum)));
     }
-    refresh(field->id);
+    m_host.dialogs.rebuild(field->id);
   }
 
   void RulesEditor::removeField(const Setting& field) {
@@ -378,7 +481,7 @@ namespace pollen {
       std::erase(m_fields, &field);
       m_patterns.erase(field.id);
     }
-    refresh(field.ruleCondition ? "add-condition" : "add-action");
+    m_host.dialogs.rebuild(field.ruleCondition ? "add-condition" : "add-action");
   }
 
   void RulesEditor::addPatternRows(Flex& rows, const Setting& field) {
@@ -418,7 +521,7 @@ namespace pollen {
             [this, &field, i] {
               auto& values = m_patterns.at(field.id);
               values.erase(values.begin() + static_cast<std::ptrdiff_t>(i));
-              refresh(field.id);
+              m_host.dialogs.rebuild(field.id);
             },
             ButtonVariant::Ghost, Style::controlHeightSm
         );
@@ -463,7 +566,7 @@ namespace pollen {
             m_patterns.at(field.id).front().text = m_targets[index];
           } else if (index == m_targets.size()) {
             m_manualTarget = true;
-            refresh(field.id);
+            m_host.dialogs.rebuild(field.id);
           } else {
             removeField(field);
           }
@@ -501,7 +604,7 @@ namespace pollen {
         line->addChild(addButton(i18n::tr("settings.rules.alternative"), [this, &field] {
           auto& values = m_patterns.at(field.id);
           values.push_back({values.back().mode, {}});
-          refresh(field.id + "-" + std::to_string(values.size() - 1));
+          m_host.dialogs.rebuild(field.id + "-" + std::to_string(values.size() - 1));
         }));
       }
     } else if (!full) {
@@ -559,7 +662,7 @@ namespace pollen {
         continue;
       }
       auto block = fieldRow(*field, conditions && available, conditions && count == 1);
-      const auto& focus = m_host.pickerFocus();
+      const auto& focus = m_host.dialogs.focus();
       if (focus == field->id || focus.starts_with(field->id + "-")) {
         body.requestScrollIntoView(block.get());
       }

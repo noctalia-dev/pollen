@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/notice.h"
+#include "dialogs/dialogs.h"
 #include "model/model.h"
 
 #include <functional>
@@ -11,31 +12,19 @@
 class Box;
 class DragDropController;
 class Flex;
-class Input;
 class Node;
-class ScrollView;
 
 namespace pollen {
   struct WidgetsHost {
     Model& model;
+    Dialogs& dialogs;
     DragDropController& dragController;
     std::function<bool()> canEditDesktop;
     std::function<bool()> saveDesktop;
     std::function<void()> clearFocus;
     std::function<void()> requestBody;
-    std::function<void(std::string)> openEditor;
-    std::function<void()> requestLayout;
     std::function<void(const std::string&, Notice)> feedback;
     std::function<void(const Setting&)> commitSetting;
-    std::function<void(const std::string&)> refreshRule;
-    std::function<void(std::string target)> openPickerModal;
-    std::function<void()> closePicker;
-    std::function<std::string()> activePickerTarget;
-    std::function<std::string&()> pickerQuery;
-    std::function<void(Input*)> setPickerSearch;
-    std::function<ScrollView*()> pickerResults;
-    std::function<void(ScrollView*)> setPickerResults;
-    std::function<void(bool)> setPickerResultsDirty;
     std::function<std::string&()> listPicker;
     std::function<std::string&()> newListItem;
     std::function<std::string&()> highlight;
@@ -50,19 +39,19 @@ namespace pollen {
     void addSurfaceManagement(Flex& content, float contentWidth);
     void addWidgetSections(Flex& content, float contentWidth);
     void openPicker(std::string target);
-    void addPicker(Box& dialog);
-    void refreshPickerResults();
     void addListEditor(Flex& content, const Setting& setting);
-    std::string editorTitle() const;
-    void addResetAction(Flex& header);
-    void buildEditor(Flex& content);
 
     void resetSurfaceState();
 
     bool editing() const { return !m_host.model.selectedWidget().empty(); }
 
   private:
-    void selectType(std::string type);
+    Dialog pickerDialog(const std::string& target);
+    void selectType(const std::string& target, std::string type);
+    void openEditor(std::string name);
+    std::string editorTitle() const;
+    void addResetAction(Flex& header);
+    void buildEditor(Flex& content);
 
     WidgetsHost m_host;
     std::string m_surfaceNameDraft;

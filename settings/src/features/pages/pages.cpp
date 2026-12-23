@@ -567,7 +567,7 @@ namespace pollen {
       m_time.addControls(content);
       break;
     case PageExtra::CalendarAccounts:
-      if (!m_restoreFocus && !editingCalendar()) {
+      if (!m_restoreFocus && !m_dialogs.isOpen()) {
         m_calendar.refresh();
       }
       m_calendar.addList(content);
@@ -702,9 +702,6 @@ namespace pollen {
   }
 
   void SettingsWindow::beginAppPicker(std::string key, std::string title, Association target) {
-    if (browsingTypes()) {
-      closePicker();
-    }
     m_appPicker.emplace(std::move(key), std::move(title), std::move(target));
     m_highlight.clear();
     clearFeedback();

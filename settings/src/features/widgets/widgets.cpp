@@ -375,7 +375,7 @@ namespace pollen {
         std::vector<std::unique_ptr<Button>> actions;
         std::function<void()> configure;
         if (!type.empty()) {
-          configure = [this, name] { m_host.openEditor(name); };
+          configure = [this, name] { openEditor(name); };
           auto config = button("", "settings", configure, ButtonVariant::Ghost, Style::controlHeightSm);
           config->setTooltip(i18n::tr("settings.widgets.configure", "name", option.label));
           actions.push_back(std::move(config));
@@ -426,13 +426,50 @@ namespace pollen {
   }
 
   void WidgetsEditor::openPicker(std::string target) {
-    m_host.pickerQuery().clear();
-    m_host.openPickerModal(std::move(target));
+    m_host.dialogs.open([this, target = std::move(target)] { return pickerDialog(target); });
   }
 
-  void WidgetsEditor::selectType(std::string type) {
-    const auto target = m_host.activePickerTarget();
-    if (target.empty() || !m_host.canEditDesktop()) {
+  Dialog WidgetsEditor::pickerDialog(const std::string& target) {
+    const bool home = Model::isHomeColumn(target);
+    return {
+        .glyph = "apps",
+        .title = i18n::tr(home ? "settings.control-center.add" : "settings.widgets.add"),
+        .content = OptionContent{
+            .placeholder = i18n::tr(home ? "settings.control-center.search" : "settings.widgets.search"),
+            .empty = i18n::tr(home ? "settings.control-center.no-results" : "settings.widgets.empty"),
+            .fill =
+                [this, target](Flex& list, std::string_view query, std::size_t /*limit*/) {
+                  const auto options = matchingPickerOptions(m_host.model, target, query);
+                  for (const auto& option : options) {
+                    auto tile = row(Style::spaceSm);
+                    tile->setPadding(Style::spaceXs, Style::spaceSm);
+                    tile->addChild(icon(option.icon, Style::fontSizeHeader * 1.1F));
+                    auto caption = text(option.label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
+                    caption->setFlexGrow(1);
+                    tile->addChild(std::move(caption));
+                    if (desktop::ipc::isValidPluginEntryId(option.value)) {
+                      tile->addChild(icon("puzzle", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
+                    }
+                    tile->addChild(addButton(i18n::tr("common.add"), [this, target, type = option.value] {
+                      selectType(target, type);
+                    }));
+                    list.addChild(std::move(tile));
+                  }
+                  return options.size();
+                },
+            .submit =
+                [this, target](std::string_view query) {
+                  if (const auto options = matchingPickerOptions(m_host.model, target, query); !options.empty()) {
+                    selectType(target, options.front().value);
+                  }
+                },
+            .gap = Style::spaceXs,
+        },
+    };
+  }
+
+  void WidgetsEditor::selectType(const std::string& target, std::string type) {
+    if (!m_host.canEditDesktop()) {
       return;
     }
     if (Model::isHomeColumn(target)) {
@@ -440,7 +477,7 @@ namespace pollen {
       const auto& left = setting("control_center.home_left");
       const auto& right = setting("control_center.home_right");
       const auto entry = std::ranges::find(model.homeControls, type, &Model::HomeControl::id);
-      m_host.closePicker();
+      m_host.dialogs.close();
       if (model.supported(left)
           && model.supported(right)
           && model.isEnabled(left)
@@ -462,84 +499,9 @@ namespace pollen {
     auto items = std::get<StringList>(m_host.model.get(field));
     items.push_back(m_host.model.addWidget(std::move(type)));
     if (m_host.model.set(field, std::move(items))) {
-      m_host.closePicker();
+      m_host.dialogs.close();
       m_host.commitSetting(field);
     }
-  }
-
-  void WidgetsEditor::addPicker(Box& dialog) {
-    const auto dw = dialog.width(), dh = dialog.height();
-    auto search = ui::input({
-        .value = m_host.pickerQuery(),
-        .placeholder = i18n::tr(
-            Model::isHomeColumn(m_host.activePickerTarget()) ? "settings.control-center.search"
-                                                             : "settings.widgets.search"
-        ),
-        .clearButtonEnabled = true,
-        .width = dw - 32,
-        .height = Style::controlHeight,
-        .onChange =
-            [this](const std::string& value) {
-              m_host.pickerQuery() = value;
-              m_host.setPickerResultsDirty(true);
-              m_host.requestLayout();
-            },
-        .onSubmit =
-            [this](const std::string&) {
-              const auto options =
-                  matchingPickerOptions(m_host.model, m_host.activePickerTarget(), m_host.pickerQuery());
-              if (!options.empty()) {
-                selectType(options.front().value);
-              }
-            },
-        .configure = [](Input& field) { field.setSubmitOnEnter(true); },
-    });
-    m_host.setPickerSearch(place(dialog, std::move(search), 16, 65));
-    auto results = ui::scrollView({
-        .scrollbarVisible = true,
-        .width = dw - 30,
-        .height = dh - 122,
-        .configure = [](ScrollView& view) {
-          view.content()->setAlign(FlexAlign::Stretch);
-          view.content()->setGap(Style::spaceXs);
-          view.content()->setPadding(2);
-        },
-    });
-    m_host.setPickerResults(place(dialog, std::move(results), 15, 114));
-    refreshPickerResults();
-  }
-
-  void WidgetsEditor::refreshPickerResults() {
-    m_host.setPickerResultsDirty(false);
-    auto* results = m_host.pickerResults();
-    if (!results) {
-      return;
-    }
-    auto& content = *results->content();
-    while (!content.children().empty()) {
-      content.removeChild(content.children().back().get());
-    }
-    const auto target = m_host.activePickerTarget();
-    for (const auto& opt : matchingPickerOptions(m_host.model, target, m_host.pickerQuery())) {
-      auto tile = row(Style::spaceSm);
-      tile->setPadding(Style::spaceXs, Style::spaceSm);
-      tile->addChild(icon(opt.icon, Style::fontSizeHeader * 1.1F));
-      auto caption = text(opt.label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
-      caption->setFlexGrow(1);
-      tile->addChild(std::move(caption));
-      if (desktop::ipc::isValidPluginEntryId(opt.value)) {
-        tile->addChild(icon("puzzle", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
-      }
-      tile->addChild(addButton(i18n::tr("common.add"), [this, id = opt.value] { selectType(id); }));
-      content.addChild(std::move(tile));
-    }
-    if (content.children().empty()) {
-      content.addChild(text(
-          i18n::tr(Model::isHomeColumn(target) ? "settings.control-center.no-results" : "settings.widgets.empty"),
-          Style::fontSizeBody, ColorRole::OnSurfaceVariant
-      ));
-    }
-    results->requestScrollToOffset(0);
   }
 
   void WidgetsEditor::addListEditor(Flex& content, const Setting& s) {
@@ -559,7 +521,7 @@ namespace pollen {
     }
     const auto refresh = [this, &s] {
       if (m_host.model.editingRule(s)) {
-        m_host.refreshRule(s.id);
+        m_host.dialogs.rebuild(s.id);
       } else {
         m_host.requestBody();
       }
@@ -641,6 +603,25 @@ namespace pollen {
       ));
       content.addChild(std::move(picker));
     }
+  }
+
+  void WidgetsEditor::openEditor(std::string name) {
+    m_host.model.selectWidget(std::move(name));
+    m_host.dialogs.open([this] {
+      return Dialog{
+          .glyph = "settings",
+          .title = editorTitle(),
+          .width = kFormWidth,
+          .height = kFormHeight,
+          .content = FormContent{.fill = [this](ScrollView& body) { buildEditor(*body.content()); }},
+          .addActions = [this](Flex& header) { addResetAction(header); },
+          .onClose =
+              [this] {
+                m_host.model.selectWidget({});
+                m_host.listPicker().clear();
+              },
+      };
+    });
   }
 
   std::string WidgetsEditor::editorTitle() const {

@@ -354,7 +354,7 @@ namespace pollen {
     draft.account = *it;
     draft.id = id;
     draft.provider = static_cast<std::size_t>(providerOf(*it) - providers.begin());
-    m_host.showEditor("calendar.name");
+    showEditor("calendar.name");
   }
 
   void CalendarAccounts::chooseProvider(std::size_t index) {
@@ -375,7 +375,7 @@ namespace pollen {
         draft.id = std::format("{}_{}", base, suffix++);
       }
     }
-    m_host.showEditor("calendar.provider");
+    showEditor("calendar.provider");
   }
 
   void CalendarAccounts::chooseFolder() {
@@ -389,7 +389,7 @@ namespace pollen {
         [this](FileChooser::Result result) {
           if (result.status == FileChooser::Status::Selected) {
             m_draft->change(wire::path, result.path.string());
-            m_host.showEditor("calendar.path");
+            showEditor("calendar.path");
           } else if (result.status == FileChooser::Status::Failed) {
             m_host.feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
           }
@@ -399,7 +399,7 @@ namespace pollen {
 
   void CalendarAccounts::setColor(const std::string& value) {
     m_draft->change(wire::color, value);
-    m_host.showEditor("calendar.color");
+    showEditor("calendar.color");
   }
 
   void CalendarAccounts::preservePasswordField() {
@@ -427,8 +427,28 @@ namespace pollen {
     m_draft.reset();
   }
 
-  std::string CalendarAccounts::editorTitle() const {
-    return i18n::tr(m_draft->create() ? "settings.calendar.add" : "settings.calendar.edit-account");
+  void CalendarAccounts::showEditor(std::string focus) {
+    m_host.dialogs.open(
+        [this] {
+          return Dialog{
+              .glyph = "calendar-event",
+              .title = i18n::tr(m_draft->create() ? "settings.calendar.add" : "settings.calendar.edit-account"),
+              .width = kFormWidth,
+              .height = kFormHeight,
+              .content =
+                  DraftContent{
+                      .fill =
+                          [this](ScrollView& body, Flex& footer) {
+                            buildEditor(*body.content());
+                            buildFooter(footer);
+                          },
+                  },
+              .beforeRebuild = [this] { preservePasswordField(); },
+              .onClose = [this] { discard(); },
+          };
+        },
+        std::move(focus)
+    );
   }
 
   void CalendarAccounts::addSources(Flex& content) {
@@ -443,7 +463,7 @@ namespace pollen {
             source[wire::selected] = source.at(wire::defaultSelected);
           }
           m_draft->selection = Selection::Defaults;
-          m_host.showEditor("calendar.defaults");
+          showEditor("calendar.defaults");
         },
         ButtonVariant::Outline, Style::controlHeightSm
     );
@@ -600,7 +620,14 @@ namespace pollen {
       }
       auto pick = button(
           color.empty() ? i18n::tr("settings.controls.custom-color") : color, "",
-          [this, initial] { m_host.pickColor(initial); }, ButtonVariant::Outline
+          [this, initial] {
+            m_host.colorDialog.open(
+                {.title = i18n::tr("settings.calendar.color"), .color = initial, .apply = [this](const Color& chosen) {
+                   setColor(formatRgbHex(chosen));
+                 }}
+            );
+          },
+          ButtonVariant::Outline
       );
       pick->inputArea()->setTabFocusKey("calendar.color");
       line->addChild(std::move(pick));
@@ -628,11 +655,12 @@ namespace pollen {
 
   void CalendarAccounts::buildFooter(Flex& footer) {
     const auto& draft = *m_draft;
+    const auto close = [this] { m_host.dialogs.close(); };
     if (pending() || !draft.blocked.empty()) {
       footer.addChild(ui::spacer());
-      auto close = button(i18n::tr("common.close"), "", m_host.closeEditor, ButtonVariant::Outline);
-      close->inputArea()->setTabFocusKey("calendar.close");
-      footer.addChild(std::move(close));
+      auto exit = button(i18n::tr("common.close"), "", close, ButtonVariant::Outline);
+      exit->inputArea()->setTabFocusKey("calendar.close");
+      footer.addChild(std::move(exit));
       return;
     }
     if (draft.confirming) {
@@ -641,7 +669,7 @@ namespace pollen {
           i18n::tr("settings.calendar.keep"), "",
           [this] {
             m_draft->confirming = false;
-            m_host.showEditor("calendar.remove");
+            showEditor("calendar.remove");
           },
           ButtonVariant::Outline
       );
@@ -659,14 +687,14 @@ namespace pollen {
         m_host.fileChooser.cancel();
         clearPassword();
         m_draft->confirming = true;
-        m_host.showEditor("calendar.keep");
+        showEditor("calendar.keep");
       });
       remove->inputArea()->setTabFocusKey("calendar.remove");
       m_remove = remove.get();
       footer.addChild(std::move(remove));
     }
     footer.addChild(ui::spacer());
-    footer.addChild(button(i18n::tr("common.cancel"), "", m_host.closeEditor, ButtonVariant::Outline));
+    footer.addChild(button(i18n::tr("common.cancel"), "", close, ButtonVariant::Outline));
     const bool google = providers[draft.provider].type == wire::google;
     if (!google || !draft.create()) {
       auto save = button(
@@ -740,7 +768,7 @@ namespace pollen {
       if (result == wire::pending) {
         m_pending = Pending{str(*reply, wire::token), draft.id};
         clearPassword();
-        m_host.showEditor("calendar.close");
+        showEditor("calendar.close");
       } else {
         finish(result);
       }
@@ -758,7 +786,7 @@ namespace pollen {
     m_pending.reset();
     if (result == wire::success) {
       if (m_draft) {
-        m_host.closeEditor();
+        m_host.dialogs.close();
       }
       m_host.refreshDesktop();
       return;
@@ -769,12 +797,12 @@ namespace pollen {
       if (m_draft) {
         clearPassword();
         m_draft->blocked = error;
-        m_host.showEditor("calendar.close");
+        showEditor("calendar.close");
         return;
       }
     }
     if (async && m_draft) {
-      m_host.showEditor(m_draft->confirming ? "calendar.keep" : "calendar.name");
+      showEditor(m_draft->confirming ? "calendar.keep" : "calendar.name");
     }
     m_host.feedback(error, Notice::Error);
   }

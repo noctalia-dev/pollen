@@ -102,12 +102,12 @@ namespace pollen {
       m_pending.reset();
       if (matched && m_status->result == wire::saved) {
         if (m_draft) {
-          m_host.closeEditor();
+          m_host.dialogs.close();
         }
         m_host.feedback(i18n::tr("settings.network.saved"), Notice::Success);
       } else {
         if (m_draft) {
-          m_host.showEditor();
+          showEditor();
         }
         const bool stale = matched && m_status->result == wire::stale;
         m_host.feedback(i18n::tr(stale ? "settings.network.stale" : "settings.network.save-error"), Notice::Error);
@@ -253,7 +253,7 @@ namespace pollen {
               return;
             }
             m_draft = wire::Edit{profile, profile, {}};
-            m_host.showEditor();
+            showEditor();
           },
           std::move(options)
       );
@@ -262,12 +262,27 @@ namespace pollen {
     }
   }
 
-  std::string NetworkPage::editorTitle() const { return m_draft->original.name; }
-  std::string_view NetworkPage::editorIcon() const { return kindIcon(m_draft->original.kind); }
-
-  void NetworkPage::discard() {
-    m_save = nullptr;
-    m_draft.reset();
+  void NetworkPage::showEditor() {
+    m_host.dialogs.open([this] {
+      return Dialog{
+          .glyph = std::string(kindIcon(m_draft->original.kind)),
+          .title = m_draft->original.name,
+          .width = kFormWidth,
+          .height = kFormHeight,
+          .content =
+              DraftContent{
+                  .fill =
+                      [this](ScrollView& body, Flex& footer) {
+                        buildEditor(*body.content());
+                        buildFooter(footer);
+                      },
+              },
+          .onClose = [this] {
+            m_save = nullptr;
+            m_draft.reset();
+          },
+      };
+    });
   }
 
   void NetworkPage::addIp(Flex& content, bool ipv6) {
@@ -297,7 +312,7 @@ namespace pollen {
             .flexGrow = 1,
             .onChange = [this, &ip](std::size_t index) {
               ip.method = index == 0 ? wire::automatic : index == 1 ? wire::manual : wire::disabled;
-              m_host.showEditor();
+              showEditor();
             },
         })
     );
@@ -375,12 +390,13 @@ namespace pollen {
   }
 
   void NetworkPage::buildFooter(Flex& footer) {
+    const auto close = [this] { m_host.dialogs.close(); };
     footer.addChild(ui::spacer());
     if (m_pending) {
-      footer.addChild(button(i18n::tr("common.close"), "", m_host.closeEditor, ButtonVariant::Outline));
+      footer.addChild(button(i18n::tr("common.close"), "", close, ButtonVariant::Outline));
       return;
     }
-    footer.addChild(button(i18n::tr("common.cancel"), "", m_host.closeEditor, ButtonVariant::Outline));
+    footer.addChild(button(i18n::tr("common.cancel"), "", close, ButtonVariant::Outline));
     auto save = button(i18n::tr("settings.network.save"), "check", [this] { submit(); }, ButtonVariant::Primary);
     m_save = save.get();
     footer.addChild(std::move(save));
@@ -419,6 +435,6 @@ namespace pollen {
       return;
     }
     m_pending = Pending{edit.token, Clock::now() + 90s};
-    m_host.showEditor();
+    showEditor();
   }
 } // namespace pollen
