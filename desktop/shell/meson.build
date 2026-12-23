@@ -151,6 +151,7 @@ _desktop_shell_sources = files(
   'notification/card.cpp',
   'notification/icons.cpp',
   'notification/notification_toast.cpp',
+  'notification/stack.cpp',
   'notification/style.cpp',
   'osd/audio_osd.cpp',
   'osd/brightness_osd.cpp',

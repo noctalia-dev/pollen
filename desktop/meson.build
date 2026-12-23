@@ -722,6 +722,16 @@ if build_tests
     env: _desktop_env,
   )
 
+  test('desktop-toast-stack',
+    executable('desktop-toast-stack-test',
+      'tests/toast_stack_test.cpp',
+      'shell/notification/stack.cpp',
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+  )
+
   test('desktop-dock-geometry',
     executable('desktop-dock-geometry-test',
       'tests/dock_geometry_test.cpp',

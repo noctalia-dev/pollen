@@ -6,6 +6,7 @@
 #include "render/scene/input_dispatcher.h"
 #include "shell/notification/card.h"
 #include "shell/notification/icons.h"
+#include "shell/notification/stack.h"
 #include "shell/notification/style.h"
 #include "ui/signal.h"
 
@@ -51,15 +52,16 @@ public:
   bool onKeyboardEvent(const KeyboardEvent& event);
 
 private:
+  static constexpr float kQueuedY = -1.0F;
+
   // Per-notification visual state (shared across all instances)
   struct PopupEntry {
     ToastContent content;
     NotificationDndPolicy dndPolicy = NotificationDndPolicy::Respect;
     wl_output* targetOutput = nullptr;
     float remainingProgress = 1.0F;
-    bool entryRevealed = false; // true once an entry reveal animation finished; rebuilds then skip it
-    float y = -1.0F;            // stable top position while visible; negative = queued/off-screen
-    float height = 0.0F;
+    bool entryRevealed = false;            // true once an entry reveal animation finished; rebuilds then skip it
+    toast_stack::Slot slot{.y = kQueuedY}; // stable position while visible; negative = queued/off-screen
     bool exiting = false;
     bool hovered = false; // pointer is currently over the card on some instance
     int hoverOwners = 0;
@@ -147,25 +149,25 @@ private:
   bool revealQueuedEntries();
   void enforceMaxVisible();
   void collapseStack();
+  void collapseStackOn(wl_output* targetOutput);
+  void slideCard(Instance& inst, Instance::CardState& cs, uint32_t notificationId, float y);
   void reflowNewestOnEdge();
   bool hasPlacement(const PopupEntry& entry) const;
   bool canKeepPlacement(const PopupEntry& entry) const;
   bool fitsOnSurface(const PopupEntry& entry, float surfaceHeight) const;
   bool shouldRenderOnOutput(const WaylandOutput& output) const;
   bool entryTargetsOutput(const PopupEntry& entry, wl_output* output) const;
-  bool entriesShareStack(const PopupEntry& lhs, const PopupEntry& rhs) const;
+  bool isPlacedOn(const PopupEntry& entry, wl_output* output) const;
+  toast_stack::Area stackArea(wl_output* output) const;
+  std::vector<toast_stack::Slot> occupiedSlots(wl_output* output) const;
   bool isNewestOnEdge() const;
   ToastStyle style() const;
   void refreshEntryGeometry(PopupEntry& entry) const;
   float maxPlacementBottom(wl_output* output) const;
   float entryOffsetFromPlacementBottom(const PopupEntry& entry) const;
-  // Resting surface Y for one instance's card, packed from the stacking edge using this
-  // instance's real per-card heights (CardState::clipHeight). Inter-card gaps are taken
-  // from the shared placement skeleton, so hover spacing and dismiss gaps are preserved,
-  // but heights are per-monitor real values so cards never overlap or leave height-mismatch gaps.
   float cardSurfaceY(const Instance& inst, std::size_t entryIndex) const;
   void alignBottomStackToPlacementBottom(wl_output* output);
-  std::optional<float> findPlacementY(float candidateHeight, wl_output* targetOutput) const;
+  std::optional<float> findPlacementY(const PopupEntry& entry) const;
   uint32_t surfaceHeightForOutput(wl_output* output) const;
   // Configured render scale of a notification output, for pre-surface sizing.
   float notificationScale() const;

@@ -29,7 +29,6 @@ namespace {
 
   constexpr Logger kLog("notification");
 
-  constexpr float kQueuedY = -1.0F;
   constexpr auto kExitFallbackGrace = std::chrono::milliseconds(50);
 
   std::uint32_t toastSurfaceAnchor(std::string_view position) {
@@ -125,7 +124,7 @@ void NotificationToast::onConfigReload() {
 
   for (std::size_t i = 0; i < m_entries.size(); ++i) {
     if (wasPlaced[i]) {
-      m_entries[i].y = kQueuedY;
+      m_entries[i].slot.y = kQueuedY;
     }
   }
 
@@ -136,8 +135,8 @@ void NotificationToast::onConfigReload() {
     if (entry.exiting || (!newestOnEdge && !wasPlaced[i])) {
       continue;
     }
-    if (const auto placement = findPlacementY(entry.height, entry.targetOutput); placement.has_value()) {
-      entry.y = *placement;
+    if (const auto placement = findPlacementY(entry); placement.has_value()) {
+      entry.slot.y = *placement;
       if (!wasPlaced[i]) {
         entry.remainingProgress = 1.0F;
         if (entry.content.displayDurationMs > 0) {
@@ -250,13 +249,13 @@ void NotificationToast::updatePopup(const Notification& n) {
   const auto i = static_cast<std::size_t>(std::distance(m_entries.begin(), it));
 
   const ToastContent previous = std::exchange(entry.content, ToastContent(n));
-  const float previousHeight = entry.height;
+  const float previousHeight = entry.slot.height;
   const bool previouslyPlaced = hasPlacement(entry);
   entry.dndPolicy = n.dndPolicy;
   entry.remainingProgress = 1.0F;
   refreshEntryGeometry(entry);
   const bool showProgress = m_cards.showsProgress(entry.content);
-  const bool heightChanged = std::abs(previousHeight - entry.height) > 0.5F;
+  const bool heightChanged = std::abs(previousHeight - entry.slot.height) > 0.5F;
   const bool layoutChanged = previous.appName != n.appName
       || previous.summary != n.summary
       || previous.body != n.body
@@ -330,7 +329,7 @@ void NotificationToast::updatePopup(const Notification& n) {
 }
 
 void NotificationToast::queueEntry(PopupEntry& entry) {
-  entry.y = kQueuedY;
+  entry.slot.y = kQueuedY;
   if (entry.content.displayDurationMs > 0) {
     m_notifications.pauseExpiry(entry.content.notificationId);
   }
@@ -375,13 +374,13 @@ void NotificationToast::addPopup(const Notification& n) {
   bool placed = false;
   if (isNewestOnEdge()) {
     const float placementBottom = maxPlacementBottom(entry.targetOutput);
-    const float edgeY = style().fromBottom ? placementBottom - entry.height : 0.0F;
-    if (edgeY >= 0.0F && edgeY + entry.height <= placementBottom + 0.5F) {
-      entry.y = edgeY;
+    const float edgeY = style().fromBottom ? placementBottom - entry.slot.height : 0.0F;
+    if (edgeY >= 0.0F && edgeY + entry.slot.height <= placementBottom + 0.5F) {
+      entry.slot.y = edgeY;
       placed = true;
     }
-  } else if (const auto placement = findPlacementY(entry.height, entry.targetOutput); placement.has_value()) {
-    entry.y = *placement;
+  } else if (const auto placement = findPlacementY(entry); placement.has_value()) {
+    entry.slot.y = *placement;
     placed = true;
   }
   if (!placed && entry.content.displayDurationMs > 0) {
@@ -913,7 +912,7 @@ bool NotificationToast::revealQueuedEntries() {
       return false;
     }
     const auto placedInStack = std::ranges::count_if(m_entries, [this, &entry](const PopupEntry& other) {
-      return hasPlacement(other) && entriesShareStack(entry, other);
+      return isPlacedOn(other, entry.targetOutput);
     });
     return placedInStack >= max;
   };
@@ -926,11 +925,11 @@ bool NotificationToast::revealQueuedEntries() {
       if (entry.exiting || hasPlacement(entry) || stackIsFull(entry)) {
         continue;
       }
-      const auto placement = findPlacementY(entry.height, entry.targetOutput);
+      const auto placement = findPlacementY(entry);
       if (!placement.has_value()) {
         continue;
       }
-      entry.y = *placement;
+      entry.slot.y = *placement;
       revealed = true;
       // Restart the countdown and the manager-side expiry with the full duration now that
       // the card is actually visible, so the progress bar and manager timer still finish
@@ -958,7 +957,7 @@ void NotificationToast::enforceMaxVisible() {
       continue;
     }
     auto group = std::ranges::find_if(placedGroups, [this, i](const auto& indices) {
-      return !indices.empty() && entriesShareStack(m_entries[indices.front()], m_entries[i]);
+      return !indices.empty() && entryTargetsOutput(m_entries[i], m_entries[indices.front()].targetOutput);
     });
     if (group == placedGroups.end()) {
       placedGroups.push_back({i});
@@ -993,33 +992,17 @@ void NotificationToast::enforceMaxVisible() {
 
 ToastStyle NotificationToast::style() const { return ToastStyle(m_config.config()); }
 
-bool NotificationToast::hasPlacement(const PopupEntry& entry) const { return !entry.exiting && entry.y >= 0.0F; }
+bool NotificationToast::hasPlacement(const PopupEntry& entry) const { return !entry.exiting && entry.slot.y >= 0.0F; }
 
 bool NotificationToast::canKeepPlacement(const PopupEntry& entry) const {
-  if (!hasPlacement(entry) || entry.y + entry.height > maxPlacementBottom(entry.targetOutput) + 0.5F) {
-    return false;
-  }
-
-  const float top = entry.y;
-  const float bottom = entry.y + entry.height;
-  const float layoutGap = style().gap;
-  for (const auto& other : m_entries) {
-    if (!hasPlacement(other) || !entriesShareStack(entry, other)) {
-      continue;
-    }
-    if (other.content.notificationId == entry.content.notificationId) {
-      continue;
-    }
-
-    const float otherTop = other.y;
-    const float otherBottom = other.y + other.height;
-    const bool separated = (bottom + layoutGap <= otherTop + 0.5F) || (otherBottom + layoutGap <= top + 0.5F);
-    if (!separated) {
-      return false;
-    }
-  }
-
-  return true;
+  const auto area = stackArea(entry.targetOutput);
+  return hasPlacement(entry)
+      && entry.slot.bottom() <= area.bottom + toast_stack::kSlack
+      && std::ranges::none_of(m_entries, [&](const PopupEntry& other) {
+           return &other != &entry
+               && isPlacedOn(other, entry.targetOutput)
+               && toast_stack::overlaps(entry.slot, other.slot, area.gap);
+         });
 }
 
 bool NotificationToast::fitsOnSurface(const PopupEntry& entry, float surfaceHeight) const {
@@ -1034,7 +1017,7 @@ bool NotificationToast::fitsOnSurface(const PopupEntry& entry, float surfaceHeig
     // bottom edge so shorter outputs still host the same stack.
     return entryOffsetFromPlacementBottom(entry) <= style().layoutBottom(surfaceHeight) + 0.5F;
   }
-  return entry.y + entry.height <= style().layoutBottom(surfaceHeight) + 0.5F;
+  return entry.slot.bottom() <= style().layoutBottom(surfaceHeight) + 0.5F;
 }
 bool NotificationToast::shouldRenderOnOutput(const WaylandOutput& output) const {
   if (m_followFocusedOutput) {
@@ -1055,8 +1038,23 @@ bool NotificationToast::entryTargetsOutput(const PopupEntry& entry, wl_output* o
   return !m_followFocusedOutput || entry.targetOutput == output;
 }
 
-bool NotificationToast::entriesShareStack(const PopupEntry& lhs, const PopupEntry& rhs) const {
-  return !m_followFocusedOutput || lhs.targetOutput == rhs.targetOutput;
+bool NotificationToast::isPlacedOn(const PopupEntry& entry, wl_output* output) const {
+  return hasPlacement(entry) && entryTargetsOutput(entry, output);
+}
+
+toast_stack::Area NotificationToast::stackArea(wl_output* output) const {
+  const ToastStyle current = style();
+  return {.bottom = maxPlacementBottom(output), .gap = current.gap, .fromBottom = current.fromBottom};
+}
+
+std::vector<toast_stack::Slot> NotificationToast::occupiedSlots(wl_output* output) const {
+  std::vector<toast_stack::Slot> slots;
+  for (const auto& entry : m_entries) {
+    if (isPlacedOn(entry, output)) {
+      slots.push_back(entry.slot);
+    }
+  }
+  return slots;
 }
 
 bool NotificationToast::isNewestOnEdge() const { return m_config.config().notification.newestOnEdge; }
@@ -1074,65 +1072,27 @@ float NotificationToast::notificationScale() const {
 
 void NotificationToast::refreshEntryGeometry(PopupEntry& entry) const {
   ScaledRenderer measureRenderer(m_renderContext, notificationScale());
-  entry.height = m_cards.measure(measureRenderer, entry.content);
+  entry.slot.height = m_cards.measure(measureRenderer, entry.content);
 }
 
 float NotificationToast::entryOffsetFromPlacementBottom(const PopupEntry& entry) const {
-  return maxPlacementBottom(entry.targetOutput) - entry.y;
+  return maxPlacementBottom(entry.targetOutput) - entry.slot.y;
 }
 
 float NotificationToast::cardSurfaceY(const Instance& inst, std::size_t entryIndex) const {
-  if (entryIndex >= m_entries.size() || inst.surface == nullptr) {
-    return 0.0F;
-  }
-  const float layoutGap = style().gap;
-  const bool bottom = style().fromBottom;
-  const auto surfaceHeight = static_cast<float>(inst.surface->height());
-  const float layoutBottom = style().layoutBottom(surfaceHeight);
-  const float placementBottom = maxPlacementBottom(m_entries[entryIndex].targetOutput);
-
-  // Collect this instance's present cards in from-the-edge stacking order. The "primary"
-  // coordinate is the distance along the stacking direction from the anchored edge,
-  // matching collapseStack(): for bottom stacking it is measured from the placement bottom.
-  struct Item {
-    std::size_t index;
-    float primary;
-    float sharedHeight;
-  };
-  std::vector<Item> items;
-  items.reserve(m_entries.size());
+  std::vector<toast_stack::Card> cards;
+  std::size_t target = 0;
   for (std::size_t i = 0; i < m_entries.size(); ++i) {
-    const auto& entry = m_entries[i];
-    if (!hasPlacement(entry)) {
+    if (!hasPlacement(m_entries[i]) || i >= inst.cards.size() || inst.cards[i].card.root == nullptr) {
       continue;
     }
-    if (i >= inst.cards.size() || inst.cards[i].card.root == nullptr) {
-      continue;
+    if (i == entryIndex) {
+      target = cards.size();
     }
-    const float primary = bottom ? (placementBottom - (entry.y + entry.height)) : entry.y;
-    items.push_back({i, primary, entry.height});
+    cards.push_back({.slot = m_entries[i].slot, .realHeight = inst.cards[i].card.height});
   }
-  if (items.empty()) {
-    return bottom ? layoutBottom : 0.0F;
-  }
-  std::ranges::sort(items, {}, &Item::primary);
-
-  float cursor = items.front().primary;
-  for (std::size_t k = 0; k < items.size(); ++k) {
-    const float realHeight = inst.cards[items[k].index].card.height;
-    if (items[k].index == entryIndex) {
-      return bottom ? (layoutBottom - cursor - realHeight) : cursor;
-    }
-    // Preserve the gap the shared skeleton placed after this card (kGap normally, larger
-    // when hover or a dismissed-but-not-collapsed slot left extra space), but advance by
-    // the real height so the next card sits exactly below/above the previous one.
-    float gapAfter = layoutGap;
-    if (k + 1 < items.size()) {
-      gapAfter = std::max(layoutGap, items[k + 1].primary - (items[k].primary + items[k].sharedHeight));
-    }
-    cursor += realHeight + gapAfter;
-  }
-  return bottom ? (layoutBottom - cursor) : cursor;
+  const float surfaceBottom = style().layoutBottom(static_cast<float>(inst.surface->height()));
+  return toast_stack::surfaceY(cards, target, stackArea(m_entries[entryIndex].targetOutput), surfaceBottom);
 }
 
 float NotificationToast::maxPlacementBottom(wl_output* targetOutput) const {
@@ -1172,197 +1132,96 @@ void NotificationToast::alignBottomStackToPlacementBottom(wl_output* targetOutpu
   if (!style().fromBottom) {
     return;
   }
-
-  bool havePlacedEntry = false;
-  float stackBottom = 0.0F;
-  for (const auto& entry : m_entries) {
-    if (!hasPlacement(entry) || (m_followFocusedOutput && entry.targetOutput != targetOutput)) {
-      continue;
-    }
-    const float entryBottom = entry.y + entry.height;
-    if (!havePlacedEntry || entryBottom > stackBottom) {
-      havePlacedEntry = true;
-      stackBottom = entryBottom;
-    }
-  }
-  if (!havePlacedEntry) {
+  const float shift = toast_stack::shiftToBottom(occupiedSlots(targetOutput), stackArea(targetOutput));
+  if (shift == 0.0F) {
     return;
   }
-
-  const float delta = maxPlacementBottom(targetOutput) - stackBottom;
-  if (std::abs(delta) <= 0.5F) {
-    return;
-  }
-
   for (auto& entry : m_entries) {
-    if (!hasPlacement(entry) || (m_followFocusedOutput && entry.targetOutput != targetOutput)) {
+    if (!isPlacedOn(entry, targetOutput)) {
       continue;
     }
-    entry.y += delta;
-    if (entry.y < -0.5F) {
+    entry.slot.y += shift;
+    if (entry.slot.y < -toast_stack::kSlack) {
       queueEntry(entry);
     }
   }
 }
 
 void NotificationToast::collapseStack() {
-  const float layoutGap = style().gap;
-  const auto collapseOutput = [this, layoutGap](wl_output* targetOutput) {
-    const float placementBottom = maxPlacementBottom(targetOutput);
-
-    struct PlacedEntry {
-      std::size_t index;
-      float oldPrimary;
-      float newPrimary;
-      bool pinned;
-    };
-    std::vector<PlacedEntry> placed;
-    for (std::size_t i = 0; i < m_entries.size(); ++i) {
-      if (hasPlacement(m_entries[i])
-          && !m_entries[i].exiting
-          && (!m_followFocusedOutput || m_entries[i].targetOutput == targetOutput)) {
-        const float oldPrimary =
-            style().fromBottom ? placementBottom - (m_entries[i].y + m_entries[i].height) : m_entries[i].y;
-        placed.push_back({i, oldPrimary, oldPrimary, m_entries[i].hovered || m_entries[i].replyInputFocused});
-      }
-    }
-    if (placed.empty()) {
-      return;
-    }
-
-    float cursor = 0.0F;
-    if (isNewestOnEdge()) {
-      std::ranges::sort(placed, std::ranges::greater{}, &PlacedEntry::index);
-
-      struct ReservedSlot {
-        float start;
-        float end;
-      };
-      std::vector<ReservedSlot> reserved;
-      for (const auto& p : placed) {
-        if (p.pinned) {
-          reserved.push_back({p.oldPrimary, p.oldPrimary + m_entries[p.index].height});
-        }
-      }
-      for (auto& p : placed) {
-        const float height = m_entries[p.index].height;
-        if (p.pinned) {
-          p.newPrimary = p.oldPrimary;
-          continue;
-        }
-
-        bool shifted = true;
-        while (shifted) {
-          shifted = false;
-          for (const auto& slot : reserved) {
-            if (cursor < slot.end + layoutGap && cursor + height + layoutGap > slot.start) {
-              cursor = slot.end + layoutGap;
-              shifted = true;
-            }
-          }
-        }
-
-        p.newPrimary = cursor;
-        cursor = cursor + height + layoutGap;
-      }
-    } else {
-      std::ranges::sort(placed, {}, &PlacedEntry::oldPrimary);
-      for (auto& p : placed) {
-        if (p.pinned) {
-          cursor = std::max(cursor, p.oldPrimary + m_entries[p.index].height + layoutGap);
-          continue;
-        }
-
-        p.newPrimary = cursor;
-        cursor = cursor + m_entries[p.index].height + layoutGap;
-      }
-    }
-
-    for (auto& p : placed) {
-      if (style().fromBottom) {
-        m_entries[p.index].y = placementBottom - p.newPrimary - m_entries[p.index].height;
-      } else {
-        m_entries[p.index].y = p.newPrimary;
-      }
-    }
-
-    if (isNewestOnEdge()) {
-      for (auto& p : placed) {
-        const float height = m_entries[p.index].height;
-        if (p.pinned || p.newPrimary + height <= placementBottom + 0.5F) {
-          continue;
-        }
-        queueEntry(m_entries[p.index]);
-        syncEntryVisibility(p.index);
-      }
-    }
-
-    for (auto& p : placed) {
-      if (!hasPlacement(m_entries[p.index])) {
-        continue;
-      }
-      const float newY = m_entries[p.index].y;
-      const float oldY = style().fromBottom ? placementBottom - p.oldPrimary - m_entries[p.index].height : p.oldPrimary;
-      if (std::abs(newY - oldY) < 0.5F) {
-        continue;
-      }
-
-      for (auto& inst : m_instances) {
-        if (p.index >= inst->cards.size()) {
-          continue;
-        }
-        auto& cs = inst->cards[p.index];
-        if (cs.card.root == nullptr) {
-          continue;
-        }
-
-        if (cs.slideAnimId != 0) {
-          inst->animations.cancel(cs.slideAnimId);
-          cs.slideAnimId = 0;
-        }
-
-        const float newSurfY = cardSurfaceY(*inst, p.index);
-
-        Instance* instPtr = inst.get();
-        const uint32_t entryId = m_entries[p.index].content.notificationId;
-
-        if (cs.entryAnimId != 0) {
-          revealCard(*inst, cs, entryId, cs.card.revealed(style()), newSurfY);
-          continue;
-        }
-
-        const float px = style().sidePadding;
-        const float oldSurfY = cs.card.root->y();
-        Node* cardNode = cs.card.root;
-
-        cs.slideAnimId = inst->animations.animate(
-            oldSurfY, newSurfY, Style::animNormal, Easing::EaseInOutQuad,
-            [cardNode, px](float v) { cardNode->setPosition(px, v); },
-            [this, instPtr, entryId] {
-              if (auto* state = findCardState(*instPtr, entryId); state != nullptr) {
-                state->slideAnimId = 0;
-              }
-            },
-            cardNode
-        );
-      }
-    }
-  };
-
   if (!m_followFocusedOutput) {
-    collapseOutput(nullptr);
+    collapseStackOn(nullptr);
     return;
   }
 
   std::vector<wl_output*> targetOutputs;
   for (const auto& entry : m_entries) {
-    if (std::ranges::find(targetOutputs, entry.targetOutput) == targetOutputs.end()) {
+    if (!std::ranges::contains(targetOutputs, entry.targetOutput)) {
       targetOutputs.push_back(entry.targetOutput);
     }
   }
   for (wl_output* targetOutput : targetOutputs) {
-    collapseOutput(targetOutput);
+    collapseStackOn(targetOutput);
   }
+}
+
+void NotificationToast::collapseStackOn(wl_output* targetOutput) {
+  std::vector<std::size_t> placed;
+  std::vector<toast_stack::Toast> toasts;
+  for (std::size_t i = 0; i < m_entries.size(); ++i) {
+    const auto& entry = m_entries[i];
+    if (isPlacedOn(entry, targetOutput)) {
+      placed.push_back(i);
+      toasts.push_back({.slot = entry.slot, .pinned = entry.hovered || entry.replyInputFocused});
+    }
+  }
+  if (placed.empty()) {
+    return;
+  }
+
+  const auto positions = toast_stack::collapse(toasts, stackArea(targetOutput), isNewestOnEdge());
+  for (std::size_t k = 0; k < placed.size(); ++k) {
+    if (positions[k].has_value()) {
+      m_entries[placed[k]].slot.y = *positions[k];
+    } else {
+      queueEntry(m_entries[placed[k]]);
+    }
+  }
+  for (std::size_t k = 0; k < placed.size(); ++k) {
+    if (!positions[k].has_value()) {
+      syncEntryVisibility(placed[k]);
+    }
+  }
+
+  for (std::size_t k = 0; k < placed.size(); ++k) {
+    const std::size_t i = placed[k];
+    if (!hasPlacement(m_entries[i]) || std::abs(m_entries[i].slot.y - toasts[k].slot.y) < toast_stack::kSlack) {
+      continue;
+    }
+    for (auto& inst : m_instances) {
+      if (i < inst->cards.size() && inst->cards[i].card.root != nullptr) {
+        slideCard(*inst, inst->cards[i], m_entries[i].content.notificationId, cardSurfaceY(*inst, i));
+      }
+    }
+  }
+}
+
+void NotificationToast::slideCard(Instance& inst, Instance::CardState& cs, uint32_t notificationId, float y) {
+  inst.animations.cancel(std::exchange(cs.slideAnimId, 0));
+  const ToastStyle current = style();
+  if (cs.entryAnimId != 0) {
+    revealCard(inst, cs, notificationId, cs.card.revealed(current), y);
+    return;
+  }
+  cs.slideAnimId = inst.animations.animate(
+      cs.card.root->y(), y, Style::animNormal, Easing::EaseInOutQuad,
+      [root = cs.card.root, x = current.sidePadding](float v) { root->setPosition(x, v); },
+      [this, &inst, notificationId] {
+        if (auto* state = findCardState(inst, notificationId); state != nullptr) {
+          state->slideAnimId = 0;
+        }
+      },
+      cs.card.root
+  );
 }
 
 void NotificationToast::reflowNewestOnEdge() {
@@ -1375,52 +1234,8 @@ void NotificationToast::reflowNewestOnEdge() {
   }
 }
 
-std::optional<float> NotificationToast::findPlacementY(float candidateHeight, wl_output* targetOutput) const {
-  struct Interval {
-    float top = 0.0F;
-    float bottom = 0.0F;
-  };
-
-  std::vector<Interval> occupied;
-  occupied.reserve(m_entries.size());
-  for (const auto& entry : m_entries) {
-    if (!hasPlacement(entry) || (m_followFocusedOutput && entry.targetOutput != targetOutput)) {
-      continue;
-    }
-    occupied.push_back({entry.y, entry.y + entry.height});
-  }
-  const float bottom = maxPlacementBottom(targetOutput);
-  const float layoutGap = style().gap;
-  if (style().fromBottom) {
-    std::ranges::sort(occupied, std::ranges::greater{}, &Interval::bottom);
-    float cursorBottom = bottom;
-    for (const auto& interval : occupied) {
-      const float candidateTop = cursorBottom - candidateHeight;
-      if (candidateTop >= interval.bottom + layoutGap - 0.5F) {
-        return candidateTop;
-      }
-      cursorBottom = std::min(cursorBottom, interval.top - layoutGap);
-    }
-    const float candidateTop = cursorBottom - candidateHeight;
-    if (candidateTop >= -0.5F) {
-      return candidateTop;
-    }
-    return std::nullopt;
-  }
-
-  std::ranges::sort(occupied, {}, &Interval::top);
-  float cursor = 0.0F;
-  for (const auto& interval : occupied) {
-    if (cursor + candidateHeight <= interval.top - layoutGap + 0.5F) {
-      return cursor;
-    }
-    cursor = std::max(cursor, interval.bottom + layoutGap);
-  }
-
-  if (cursor + candidateHeight <= bottom + 0.5F) {
-    return cursor;
-  }
-  return std::nullopt;
+std::optional<float> NotificationToast::findPlacementY(const PopupEntry& entry) const {
+  return toast_stack::findFreeY(occupiedSlots(entry.targetOutput), entry.slot.height, stackArea(entry.targetOutput));
 }
 
 uint32_t NotificationToast::surfaceHeightForOutput(wl_output* output) const {
