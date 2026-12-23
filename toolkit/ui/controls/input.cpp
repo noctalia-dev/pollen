@@ -27,6 +27,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <linux/input-event-codes.h>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -53,8 +54,6 @@ namespace {
   constexpr float kPlaceholderAlpha = 0.68F;
   constexpr float kPrimaryPlaceholderAlpha = 0.50F;
   constexpr float kPasswordGlyphScale = 0.82F;
-  constexpr auto kDoubleClickThreshold = std::chrono::milliseconds(400);
-  constexpr float kDoubleClickDistance = 6.0F;
   // Keep in sync with cairo_text_renderer single-texture width clip (GL_MAX_TEXTURE_SIZE).
   constexpr float kMaxLabelRasterWidth = 8192.0F - 64.0F;
   // Multiline mode: vertical text inset, wheel step in lines, and the stub
@@ -219,40 +218,7 @@ Input::Input() {
       std::size_t offset = m_multiline
           ? m_stops.byteAtPoint(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY)
           : m_stops.byteAtX(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
-      const auto now = std::chrono::steady_clock::now();
-      const bool inMultiClickWindow = data.button == BTN_LEFT
-          && m_hasLastPrimaryPress
-          && now - m_lastPrimaryPressTime <= kDoubleClickThreshold
-          && std::abs(data.localX - m_lastPrimaryPressX) <= kDoubleClickDistance
-          && std::abs(data.localY - m_lastPrimaryPressY) <= kDoubleClickDistance;
-
-      if (data.button == BTN_LEFT) {
-        m_primaryClickCount = inMultiClickWindow ? (m_primaryClickCount >= 3 ? 1 : m_primaryClickCount + 1) : 1;
-        m_lastPrimaryPressTime = now;
-        m_lastPrimaryPressX = data.localX;
-        m_lastPrimaryPressY = data.localY;
-        m_hasLastPrimaryPress = true;
-      } else {
-        m_hasLastPrimaryPress = false;
-        m_primaryClickCount = 0;
-      }
-
-      if (data.button == BTN_LEFT && m_primaryClickCount == 2) {
-        m_pointerSelectGranularity = PointerSelectGranularity::Word;
-        m_buffer.select(m_buffer.wordStart(offset), m_buffer.wordEnd(offset));
-        m_pointerSelectPivotStart = m_buffer.selectionStart();
-        m_pointerSelectPivotEnd = m_buffer.selectionEnd();
-      } else if (data.button == BTN_LEFT && m_primaryClickCount == 3) {
-        m_pointerSelectGranularity = PointerSelectGranularity::Line;
-        selectLineAtByteOffset(offset);
-        m_pointerSelectPivotStart = m_buffer.selectionStart();
-        m_pointerSelectPivotEnd = m_buffer.selectionEnd();
-      } else {
-        m_pointerSelectGranularity = PointerSelectGranularity::Character;
-        m_pointerSelectPivotStart = offset;
-        m_pointerSelectPivotEnd = offset;
-        m_buffer.moveCaret(offset, false);
-      }
+      m_pointerSelection.press(m_stops, offset, data.localX, data.localY, data.button);
       requestCaretUpdate();
       revealCursor();
       notifyTextInputStateChanged(TextInputChangeCause::Other);
@@ -275,7 +241,7 @@ Input::Input() {
         clampScrollOffsetY();
         const std::size_t offset =
             m_stops.byteAtPoint(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY);
-        extendPointerSelectionToByteOffset(offset);
+        m_pointerSelection.drag(m_stops, offset);
         updateInteractiveGeometry();
         updateCursorVisibility();
         markPaintDirty();
@@ -301,7 +267,7 @@ Input::Input() {
       if (!handledByEdgeScroll) {
         offset = m_stops.byteAtX(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
       }
-      extendPointerSelectionToByteOffset(offset);
+      m_pointerSelection.drag(m_stops, offset);
       requestCaretUpdate();
       revealCursor();
       notifyTextInputStateChanged(TextInputChangeCause::Other);
@@ -1403,22 +1369,6 @@ void Input::clearFromButton() {
   if (cleared && m_onChange) {
     m_onChange(m_buffer.text());
   }
-}
-
-void Input::selectLineAtByteOffset(std::size_t offset) {
-  m_buffer.select(m_stops.lineStart(offset), m_stops.lineEnd(offset));
-}
-
-void Input::extendPointerSelectionToByteOffset(std::size_t offset) {
-  if (m_pointerSelectGranularity == PointerSelectGranularity::Character) {
-    m_buffer.moveCaret(offset, true);
-    return;
-  }
-
-  const bool word = m_pointerSelectGranularity == PointerSelectGranularity::Word;
-  const std::size_t unitStart = word ? m_buffer.wordStart(offset) : m_stops.lineStart(offset);
-  const std::size_t unitEnd = word ? m_buffer.wordEnd(offset) : m_stops.lineEnd(offset);
-  m_buffer.select(std::min(m_pointerSelectPivotStart, unitStart), std::max(m_pointerSelectPivotEnd, unitEnd));
 }
 
 void Input::updateInteractiveGeometry() {

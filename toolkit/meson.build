@@ -220,6 +220,7 @@ _toolkit_sources = files(
   'ui/controls/input.cpp',
   'ui/controls/input/caret_stops.cpp',
   'ui/controls/input/edit_buffer.cpp',
+  'ui/controls/input/pointer_selection.cpp',
   'ui/controls/keybind_recorder.cpp',
   'ui/controls/label.cpp',
   'ui/controls/list_drag.cpp',

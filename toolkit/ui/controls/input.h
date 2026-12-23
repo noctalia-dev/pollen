@@ -5,12 +5,12 @@
 #include "render/scene/node.h"
 #include "ui/controls/input/caret_stops.h"
 #include "ui/controls/input/edit_buffer.h"
+#include "ui/controls/input/pointer_selection.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 #include "ui/style.h"
 #include "ui/text_input_client.h"
 
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -123,8 +123,6 @@ private:
   void stopCursorBlink();
   void ensureCursorVisible();
   void clampScrollOffset();
-  void selectLineAtByteOffset(std::size_t offset);
-  void extendPointerSelectionToByteOffset(std::size_t offset);
   float textViewportWidth() const noexcept;
   bool clearButtonVisible() const noexcept;
   float clearButtonHitWidth() const noexcept;
@@ -208,18 +206,7 @@ private:
   float m_minLayoutWidth = 0.0F;
   float m_contentLeadSlack = 0.0F;
   TextAlign m_textAlign = TextAlign::Start;
-  std::chrono::steady_clock::time_point m_lastPrimaryPressTime;
-  float m_lastPrimaryPressX = 0.0F;
-  float m_lastPrimaryPressY = 0.0F;
-  bool m_hasLastPrimaryPress = false;
-  // 1 = caret/char drag, 2 = word, 3 = line (resets outside the multi-click window).
-  int m_primaryClickCount = 0;
-  enum class PointerSelectGranularity : std::uint8_t { Character, Word, Line };
-  PointerSelectGranularity m_pointerSelectGranularity = PointerSelectGranularity::Character;
-  // Bounds of the unit selected on the multi-click that started the drag; motion
-  // expands the selection to include the unit under the pointer.
-  std::size_t m_pointerSelectPivotStart = 0;
-  std::size_t m_pointerSelectPivotEnd = 0;
+  PointerSelection m_pointerSelection{m_buffer};
   Signal<>::ScopedConnection m_paletteConn;
   Signal<>::ScopedConnection m_inputBordersConn;
   Signal<>::ScopedConnection m_radiusConn;
