@@ -6,11 +6,11 @@
 #include "shell/notification/icons.h"
 #include "shell/notification/stack.h"
 #include "shell/notification/style.h"
-#include "shell/notification/surface.h"
+#include "shell/notification/surfaces.h"
 #include "ui/signal.h"
 
-#include <memory>
-#include <string_view>
+#include <optional>
+#include <string>
 #include <vector>
 
 class ConfigService;
@@ -20,9 +20,6 @@ class NotificationManager;
 class RenderContext;
 class WaylandConnection;
 enum class NotificationEvent;
-struct KeyboardEvent;
-struct PointerEvent;
-struct WaylandOutput;
 struct wl_output;
 struct wl_surface;
 
@@ -44,8 +41,8 @@ public:
   void requestLayout();
   void requestRedraw();
 
-  bool onPointerEvent(const PointerEvent& event);
-  bool onKeyboardEvent(const KeyboardEvent& event);
+  // Input goes to the surfaces directly.
+  ToastSurfaces& surfaces() noexcept { return m_surfaces; }
 
 private:
   static constexpr float kQueuedY = -1.0F;
@@ -82,8 +79,6 @@ private:
   void submitInlineReply(uint32_t notificationId, const std::string& replyText, wl_surface* sourceSurface);
 
   void ensureSurfaces();
-  void clearSurfaces();
-  void destroySurfaces();
   void rebuildCards(ToastSurface& surface);
   void addCard(ToastSurface& surface, std::size_t entryIndex, bool fromSceneRebuild);
   void removeCard(ToastSurface& surface, const PopupEntry& entry);
@@ -107,7 +102,6 @@ private:
   bool canKeepPlacement(const PopupEntry& entry) const;
   bool shouldShowOn(const PopupEntry& entry, const ToastSurface& surface) const;
   float cardSurfaceY(const ToastSurface& surface, std::size_t entryIndex) const;
-  bool shouldRenderOnOutput(const WaylandOutput& output) const;
   bool entryTargetsOutput(const PopupEntry& entry, wl_output* output) const;
   bool isPlacedOn(const PopupEntry& entry, wl_output* output) const;
   toast_stack::Area stackArea(wl_output* output) const;
@@ -115,30 +109,20 @@ private:
   bool isNewestOnEdge() const;
   ToastStyle style() const;
   void refreshEntryGeometry(PopupEntry& entry) const;
-  float maxPlacementBottom(wl_output* output) const;
   void alignBottomStackToPlacementBottom(wl_output* output);
   std::optional<float> findPlacementY(const PopupEntry& entry) const;
-  uint32_t surfaceHeightForOutput(wl_output* output) const;
-  // Configured render scale of a notification output, for pre-surface sizing.
-  float notificationScale() const;
 
   WaylandConnection& m_wayland;
-  CompositorPlatform& m_platform;
   ConfigService& m_config;
   Signal<>::ScopedConnection m_appIconColorizeConn;
   NotificationManager& m_notifications;
   RenderContext& m_renderContext;
   ToastIcons m_icons;
   ToastCardBuilder m_cards;
-  ToastSurface::Callbacks m_surfaceCallbacks;
+  ToastSurfaces m_surfaces;
 
   std::vector<PopupEntry> m_entries;
   std::vector<Notification> m_pendingAdds;
   bool m_pendingAddsScheduled = false;
-  std::vector<std::unique_ptr<ToastSurface>> m_surfaces;
   int m_callbackToken = -1;
-  std::string m_lastPosition;
-  std::vector<std::string> m_lastMonitorSelectors;
-  bool m_followFocusedOutput = false;
-  wl_output* m_focusedOutput = nullptr;
 };

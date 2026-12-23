@@ -4,22 +4,15 @@
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
-#include "core/ui_phase.h"
-#include "cursor-shape-v1-client-protocol.h"
 #include "notification/notification_manager.h"
 #include "render/render_context.h"
 #include "render/render_target.h"
-#include "render/scene/input_area.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "shell/tooltip/tooltip_manager.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/builders.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
-#include "wayland/surface.h"
 #include "wayland/wayland_connection.h"
-#include "wayland/wayland_seat.h"
 
 #include <algorithm>
 #include <cmath>
@@ -31,46 +24,14 @@ namespace {
 
   constexpr auto kExitFallbackGrace = std::chrono::milliseconds(50);
 
-  std::uint32_t toastSurfaceAnchor(std::string_view position) {
-    if (position.ends_with("_left")) {
-      return LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left;
-    }
-    if (position.ends_with("_center")) {
-      return LayerShellAnchor::Top | LayerShellAnchor::Bottom;
-    }
-    return LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Right;
-  }
-
-  struct ToastSurfaceMargins {
-    std::int32_t top = 0;
-    std::int32_t right = 0;
-    std::int32_t bottom = 0;
-    std::int32_t left = 0;
-  };
-
-  ToastSurfaceMargins
-  toastSurfaceMargins(std::string_view position, const ToastStyle& style, std::int32_t verticalMargin) {
-    ToastSurfaceMargins margins{
-        .top = verticalMargin,
-        .right = style.sideMargin,
-        .bottom = verticalMargin,
-        .left = style.sideMargin,
-    };
-    if (position.ends_with("_center")) {
-      margins.right = 0;
-      margins.left = 0;
-    }
-    return margins;
-  }
-
 } // namespace
 
 NotificationToast::NotificationToast(
     WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& config, NotificationManager& notifications,
     RenderContext& renderContext, HttpClient& httpClient
 )
-    : m_wayland(wayland), m_platform(platform), m_config(config), m_notifications(notifications),
-      m_renderContext(renderContext), m_icons(httpClient, [this] { requestLayout(); }),
+    : m_wayland(wayland), m_config(config), m_notifications(notifications), m_renderContext(renderContext),
+      m_icons(httpClient, [this] { requestLayout(); }),
       m_cards(
           config, m_icons,
           {
@@ -93,26 +54,31 @@ NotificationToast::NotificationToast(
                              ) { submitInlineReply(id, text, source); },
           }
       ),
-      m_surfaceCallbacks{
-          .cardsLost = [this](ToastSurface& surface) { rebuildCards(surface); },
-          .pointerLeft = [this](ToastSurface& surface) { resetSurfaceHover(surface); },
-          .cardRevealed =
-              [this](uint32_t id) {
-                if (auto* popup = findEntry(id); popup != nullptr) {
-                  popup->entryRevealed = true;
-                }
-              },
-          .countdownTick =
-              [this](uint32_t id, float remaining) {
-                if (auto* popup = findEntry(id); popup != nullptr) {
-                  popup->remainingProgress = remaining;
-                }
-              },
-          // Every surface that hosts a card runs its own countdown; closing twice is harmless. Picking one
-          // to drive the close is unsafe because surfaces that can't fit the card have none.
-          .countdownFinished =
-              [this](uint32_t id) { DeferredCall::callLater([this, id] { requestClose(id, CloseReason::Expired); }); },
-      } {
+      m_surfaces(
+          wayland, platform, config, renderContext, m_cards,
+          {
+              .cardsLost = [this](ToastSurface& surface) { rebuildCards(surface); },
+              .pointerLeft = [this](ToastSurface& surface) { resetSurfaceHover(surface); },
+              .cardRevealed =
+                  [this](uint32_t id) {
+                    if (auto* popup = findEntry(id); popup != nullptr) {
+                      popup->entryRevealed = true;
+                    }
+                  },
+              .countdownTick =
+                  [this](uint32_t id, float remaining) {
+                    if (auto* popup = findEntry(id); popup != nullptr) {
+                      popup->remainingProgress = remaining;
+                    }
+                  },
+              // Every surface that hosts a card runs its own countdown; closing twice is harmless. Picking one
+              // to drive the close is unsafe because surfaces that can't fit the card have none.
+              .countdownFinished =
+                  [this](uint32_t id) {
+                    DeferredCall::callLater([this, id] { requestClose(id, CloseReason::Expired); });
+                  },
+          }
+      ) {
   m_appIconColorizeConn = shellAppIconColorizationChanged().connect([this] { requestLayout(); });
 }
 
@@ -120,7 +86,7 @@ NotificationToast::~NotificationToast() {
   if (m_callbackToken >= 0) {
     m_notifications.removeEventCallback(m_callbackToken);
   }
-  destroySurfaces();
+  m_surfaces.clear();
 }
 
 void NotificationToast::initialize() {
@@ -364,12 +330,12 @@ void NotificationToast::addPopup(const Notification& n) {
   ensureSurfaces();
 
   PopupEntry entry{.content = ToastContent(n)};
-  entry.targetOutput = m_followFocusedOutput ? m_focusedOutput : nullptr;
+  entry.targetOutput = m_surfaces.focusedOutput();
   entry.dndPolicy = n.dndPolicy;
   refreshEntryGeometry(entry);
   bool placed = false;
   if (isNewestOnEdge()) {
-    const float placementBottom = maxPlacementBottom(entry.targetOutput);
+    const float placementBottom = m_surfaces.placementBottom(entry.targetOutput);
     const float edgeY = style().fromBottom ? placementBottom - entry.slot.height : 0.0F;
     if (edgeY >= 0.0F && edgeY + entry.slot.height <= placementBottom + 0.5F) {
       entry.slot.y = edgeY;
@@ -461,7 +427,8 @@ void NotificationToast::finishRemoval(uint32_t notificationId) {
   m_entries.erase(it);
 
   if (m_entries.empty()) {
-    destroySurfaces();
+    m_surfaces.clear();
+    kLog.debug("notification toast: all surfaces destroyed");
   } else {
     ensureSurfaces();
     if (m_config.config().notification.collapseOnDismiss) {
@@ -517,7 +484,7 @@ void NotificationToast::finishExitingEntryIfOrphaned(uint32_t notificationId) {
 }
 
 void NotificationToast::rebuildCards(ToastSurface& surface) {
-  alignBottomStackToPlacementBottom(m_followFocusedOutput ? surface.output() : nullptr);
+  alignBottomStackToPlacementBottom(m_surfaces.followsFocus() ? surface.output() : nullptr);
   for (std::size_t i = 0; i < m_entries.size(); ++i) {
     if (shouldShowOn(m_entries[i], surface)) {
       addCard(surface, i, true);
@@ -782,26 +749,13 @@ bool NotificationToast::shouldShowOn(const PopupEntry& entry, const ToastSurface
   // Placement Y is stored in the tallest monitor's coordinate space; for a bottom stack, map from the
   // bottom edge so shorter outputs still host the same stack.
   const ToastStyle current = style();
-  const float extent = current.fromBottom ? maxPlacementBottom(entry.targetOutput) - entry.slot.y : entry.slot.bottom();
+  const float extent =
+      current.fromBottom ? m_surfaces.placementBottom(entry.targetOutput) - entry.slot.y : entry.slot.bottom();
   return extent <= current.layoutBottom(surfaceHeight) + toast_stack::kSlack;
-}
-bool NotificationToast::shouldRenderOnOutput(const WaylandOutput& output) const {
-  if (m_followFocusedOutput) {
-    return output.output == m_focusedOutput || std::ranges::any_of(m_entries, [&output](const PopupEntry& entry) {
-             return entry.targetOutput == output.output;
-           });
-  }
-  const auto& selectedMonitors = m_config.config().notification.monitors;
-  if (selectedMonitors.empty()) {
-    return true;
-  }
-  return std::ranges::any_of(selectedMonitors, [&output](const std::string& match) {
-    return outputMatchesSelector(match, output);
-  });
 }
 
 bool NotificationToast::entryTargetsOutput(const PopupEntry& entry, wl_output* output) const {
-  return !m_followFocusedOutput || entry.targetOutput == output;
+  return !m_surfaces.followsFocus() || entry.targetOutput == output;
 }
 
 bool NotificationToast::isPlacedOn(const PopupEntry& entry, wl_output* output) const {
@@ -810,7 +764,7 @@ bool NotificationToast::isPlacedOn(const PopupEntry& entry, wl_output* output) c
 
 toast_stack::Area NotificationToast::stackArea(wl_output* output) const {
   const ToastStyle current = style();
-  return {.bottom = maxPlacementBottom(output), .gap = current.gap, .fromBottom = current.fromBottom};
+  return {.bottom = m_surfaces.placementBottom(output), .gap = current.gap, .fromBottom = current.fromBottom};
 }
 
 std::vector<toast_stack::Slot> NotificationToast::occupiedSlots(wl_output* output) const {
@@ -825,17 +779,8 @@ std::vector<toast_stack::Slot> NotificationToast::occupiedSlots(wl_output* outpu
 
 bool NotificationToast::isNewestOnEdge() const { return m_config.config().notification.newestOnEdge; }
 
-float NotificationToast::notificationScale() const {
-  for (const auto& surface : m_surfaces) {
-    if (const WaylandOutput* output = m_wayland.findOutputByWl(surface->output()); output != nullptr) {
-      return output->configuredScale();
-    }
-  }
-  return 1.0F;
-}
-
 void NotificationToast::refreshEntryGeometry(PopupEntry& entry) const {
-  ScaledRenderer measureRenderer(m_renderContext, notificationScale());
+  ScaledRenderer measureRenderer(m_renderContext, m_surfaces.renderScale());
   entry.slot.height = m_cards.measure(measureRenderer, entry.content);
 }
 
@@ -854,37 +799,6 @@ float NotificationToast::cardSurfaceY(const ToastSurface& surface, std::size_t e
   }
   const float surfaceBottom = style().layoutBottom(static_cast<float>(surface.layer().height()));
   return toast_stack::surfaceY(cards, target, stackArea(m_entries[entryIndex].targetOutput), surfaceBottom);
-}
-
-float NotificationToast::maxPlacementBottom(wl_output* targetOutput) const {
-  float maxSurfaceHeight = 0.0F;
-  bool haveSurfaceHeight = false;
-  for (const auto& surface : m_surfaces) {
-    const auto height = static_cast<float>(surface->layer().height());
-    if (height > 0.0F && (targetOutput == nullptr || surface->output() == targetOutput)) {
-      haveSurfaceHeight = true;
-      maxSurfaceHeight = std::max(maxSurfaceHeight, height);
-    }
-  }
-  if (!haveSurfaceHeight) {
-    for (const auto& output : m_wayland.outputs()) {
-      if (!output.done || output.output == nullptr || !output.hasUsableGeometry()) {
-        continue;
-      }
-      if (!shouldRenderOnOutput(output)) {
-        continue;
-      }
-      if (targetOutput != nullptr && output.output != targetOutput) {
-        continue;
-      }
-      haveSurfaceHeight = true;
-      maxSurfaceHeight = std::max(maxSurfaceHeight, static_cast<float>(surfaceHeightForOutput(output.output)));
-    }
-  }
-  if (!haveSurfaceHeight) {
-    maxSurfaceHeight = static_cast<float>(style().fallbackSurfaceHeight());
-  }
-  return style().layoutBottom(maxSurfaceHeight);
 }
 
 void NotificationToast::alignBottomStackToPlacementBottom(wl_output* targetOutput) {
@@ -907,7 +821,7 @@ void NotificationToast::alignBottomStackToPlacementBottom(wl_output* targetOutpu
 }
 
 void NotificationToast::collapseStack() {
-  if (!m_followFocusedOutput) {
+  if (!m_surfaces.followsFocus()) {
     collapseStackOn(nullptr);
     return;
   }
@@ -979,136 +893,25 @@ std::optional<float> NotificationToast::findPlacementY(const PopupEntry& entry) 
   return toast_stack::findFreeY(occupiedSlots(entry.targetOutput), entry.slot.height, stackArea(entry.targetOutput));
 }
 
-uint32_t NotificationToast::surfaceHeightForOutput(wl_output* output) const {
-  if (output != nullptr) {
-    if (const auto* wlOutput = m_wayland.findOutputByWl(output); wlOutput != nullptr) {
-      const std::int32_t logicalHeight = wlOutput->effectiveLogicalHeight();
-      if (logicalHeight > 0) {
-        const auto offsetY = static_cast<std::int32_t>(std::max(0, m_config.config().notification.offsetY));
-        const std::int32_t available = logicalHeight - (offsetY * 2);
-        return static_cast<uint32_t>(std::max(1, available));
-      }
-    }
-  }
-
-  return style().fallbackSurfaceHeight();
-}
-
 // --- Surface lifecycle ---
 
 void NotificationToast::ensureSurfaces() {
-  const auto& notification = m_config.config().notification;
-  const ToastStyle current = style();
-  const std::string position(toastPosition(notification));
-  const bool wasFollowingFocusedOutput = m_followFocusedOutput;
-  m_followFocusedOutput = m_config.config().notification.followFocusedOutput;
-  m_focusedOutput = m_followFocusedOutput ? m_platform.preferredInteractiveOutput() : nullptr;
-  const auto outputIsUsable = [this](wl_output* output) {
-    const WaylandOutput* waylandOutput = output != nullptr ? m_wayland.findOutputByWl(output) : nullptr;
-    return waylandOutput != nullptr && waylandOutput->done && waylandOutput->hasUsableGeometry();
-  };
-  if (m_followFocusedOutput != wasFollowingFocusedOutput) {
-    for (auto& entry : m_entries) {
-      entry.targetOutput = m_followFocusedOutput ? m_focusedOutput : nullptr;
-    }
-  } else if (m_followFocusedOutput) {
-    for (auto& entry : m_entries) {
-      if (outputIsUsable(entry.targetOutput)) {
-        continue;
-      }
-      entry.targetOutput = m_focusedOutput;
+  const bool wasFollowingFocus = m_surfaces.followsFocus();
+  m_surfaces.updateFocus();
+  const bool followsFocus = m_surfaces.followsFocus();
+  std::vector<wl_output*> targets;
+  for (auto& entry : m_entries) {
+    if (followsFocus != wasFollowingFocus) {
+      entry.targetOutput = m_surfaces.focusedOutput();
+    } else if (followsFocus && !m_surfaces.isUsable(entry.targetOutput)) {
+      entry.targetOutput = m_surfaces.focusedOutput();
       if (hasPlacement(entry)) {
         queueEntry(entry);
       }
     }
+    targets.push_back(entry.targetOutput);
   }
-  const auto selectedMonitors = m_followFocusedOutput ? std::vector<std::string>{} : notification.monitors;
-  const std::uint32_t surfaceWidth = current.surfaceWidth();
-  const std::uint32_t anchor = toastSurfaceAnchor(position);
-  const ToastSurfaceMargins margins = toastSurfaceMargins(position, current, std::max(0, notification.offsetY));
-  if (position != m_lastPosition || selectedMonitors != m_lastMonitorSelectors) {
-    clearSurfaces();
-  }
-  m_lastPosition = position;
-  m_lastMonitorSelectors = selectedMonitors;
-
-  // Monitor selection is a filter, not a binding: if none of the configured monitors are
-  // currently connected (e.g. an external display was undocked), fall back to every available
-  // output so notifications never silently disappear. Targeting is restored automatically when a
-  // configured monitor reconnects via onOutputChange().
-  const bool anyConfiguredPresent =
-      selectedMonitors.empty()
-      || std::any_of(m_wayland.outputs().begin(), m_wayland.outputs().end(), [this](const WaylandOutput& o) {
-           return o.done && o.output != nullptr && o.hasUsableGeometry() && shouldRenderOnOutput(o);
-         });
-
-  std::erase_if(m_surfaces, [this, anyConfiguredPresent](const auto& surface) {
-    const auto* output = m_wayland.findOutputByWl(surface->output());
-    if (output == nullptr || !output->done || !output->hasUsableGeometry()) {
-      return true;
-    }
-    return anyConfiguredPresent && !shouldRenderOnOutput(*output);
-  });
-
-  for (const auto& output : m_wayland.outputs()) {
-    if (!output.done || output.output == nullptr || !output.hasUsableGeometry()) {
-      continue;
-    }
-    if (anyConfiguredPresent && !shouldRenderOnOutput(output)) {
-      continue;
-    }
-
-    const auto existing = std::ranges::find(m_surfaces, output.output, [](const auto& s) { return s->output(); });
-    if (existing != m_surfaces.end()) {
-      auto& layer = (*existing)->layer();
-      if (layer.marginTop() != margins.top
-          || layer.marginRight() != margins.right
-          || layer.marginBottom() != margins.bottom
-          || layer.marginLeft() != margins.left) {
-        layer.setMargins(margins.top, margins.right, margins.bottom, margins.left);
-      }
-      if (layer.width() != surfaceWidth) {
-        // Height 0 is only valid with top+bottom anchors; preserve current height otherwise.
-        layer.requestSize(surfaceWidth, 0);
-      }
-      continue;
-    }
-
-    auto surfaceConfig = LayerSurfaceConfig{
-        .nameSpace = "pollen-notification",
-        .layer = LayerShellLayer::Overlay,
-        .anchor = anchor,
-        .width = surfaceWidth,
-        .height = 0,
-        .exclusiveZone = 0,
-        .marginTop = margins.top,
-        .marginRight = margins.right,
-        .marginBottom = margins.bottom,
-        .marginLeft = margins.left,
-        .keyboard = LayerShellKeyboard::None,
-        .defaultWidth = surfaceWidth,
-        .defaultHeight = surfaceHeightForOutput(output.output),
-        .alphaBlur = true,
-    };
-
-    auto surface = std::make_unique<ToastSurface>(m_wayland, m_renderContext, m_config, m_cards, m_surfaceCallbacks);
-    if (surface->initialize(output, std::move(surfaceConfig))) {
-      m_surfaces.push_back(std::move(surface));
-    }
-  }
-}
-
-void NotificationToast::clearSurfaces() {
-  for (const auto& surface : m_surfaces) {
-    surface->shutDown();
-  }
-  m_surfaces.clear();
-}
-
-void NotificationToast::destroySurfaces() {
-  clearSurfaces();
-  m_entries.clear();
-  kLog.debug("notification toast: all surfaces destroyed");
+  m_surfaces.sync(std::move(targets));
 }
 
 void NotificationToast::setReplyFocused(uint32_t notificationId, int totalDuration, bool focused) {
@@ -1164,27 +967,4 @@ void NotificationToast::submitInlineReply(
   }
 }
 
-bool NotificationToast::onKeyboardEvent(const KeyboardEvent& event) {
-  wl_surface* const focused = m_wayland.lastKeyboardSurface();
-  if (focused == nullptr) {
-    return false;
-  }
-  const auto it =
-      std::ranges::find(m_surfaces, focused, [](const auto& surface) { return surface->layer().wlSurface(); });
-  return it != m_surfaces.end() && (*it)->onKeyboardEvent(event);
-}
-
 // --- Pointer events ---
-
-bool NotificationToast::onPointerEvent(const PointerEvent& event) {
-  if (event.type == PointerEvent::Type::Button && event.pressed) {
-    for (const auto& surface : m_surfaces) {
-      surface->clearReplyFocusOnPress(event);
-    }
-  }
-  bool consumed = false;
-  for (const auto& surface : m_surfaces) {
-    consumed = surface->onPointerEvent(event) || consumed;
-  }
-  return consumed;
-}

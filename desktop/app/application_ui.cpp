@@ -184,7 +184,7 @@ void Application::initInputDispatch() {
     if (m_screenFrame.onPointerEvent(event)) {
       return;
     }
-    m_notificationToast.onPointerEvent(event);
+    m_notificationToast.surfaces().onPointerEvent(event);
   });
 
   m_wayland.setKeyboardModifiersCallback([this](std::uint32_t modifiers) {
@@ -220,7 +220,7 @@ void Application::initInputDispatch() {
     if (m_pluginLayerHost.onKeyboardEvent(event)) {
       return;
     }
-    if (m_notificationToast.onKeyboardEvent(event)) {
+    if (m_notificationToast.surfaces().onKeyboardEvent(event)) {
       return;
     }
     m_panelManager.onKeyboardEvent(event);
