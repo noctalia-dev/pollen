@@ -98,9 +98,7 @@ void PanelManager::openSettingsWindow(const std::string& page) {
   m_openSettingsWindow(page);
 }
 
-void PanelManager::setClickShieldExcludeRectsProvider(std::function<std::vector<InputRect>(wl_output*)> provider) {
-  m_clickShieldExcludeRectsProvider = std::move(provider);
-}
+void PanelManager::setBarHooks(PanelBarHooks hooks) { m_bars = std::move(hooks); }
 
 void PanelManager::setPanelClosedCallback(std::function<void()> callback) {
   m_panelClosedCallback = std::move(callback);
@@ -113,22 +111,6 @@ void PanelManager::setPanelClosedCallback(std::function<void()> callback) {
 
 void PanelManager::setPanelOpenedCallback(std::function<void()> callback) {
   m_panelOpenedCallback = std::move(callback);
-}
-
-void PanelManager::setPanelHostProvider(std::function<LayerSurface*(wl_output*, std::string_view)> callback) {
-  m_panelHostProvider = std::move(callback);
-}
-
-void PanelManager::setBarSlotsProvider(std::function<std::vector<panel_placement::BarSlot>(wl_output*)> provider) {
-  m_barSlotsProvider = std::move(provider);
-}
-
-void PanelManager::setAttachedPanelStateCallback(std::function<void(wl_output*, std::string_view, bool)> callback) {
-  m_attachedPanelStateCallback = std::move(callback);
-}
-
-void PanelManager::setAttachedPanelBarSettledCallback(std::function<bool(wl_output*, std::string_view)> callback) {
-  m_attachedPanelBarSettledCallback = std::move(callback);
 }
 
 void PanelManager::onAttachedBarRevealSettled(wl_output* output, std::string_view barName) {
@@ -213,7 +195,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   // Persistent panels live in their own host: opening one must leave the active
   // panel (and any other persistent panel) alone.
   if (m_persistentHost.hasPanel(panelId)) {
-    m_persistentHost.open(panelId, request.output, request.context, m_barSlotsProvider(request.output));
+    m_persistentHost.open(panelId, request.output, request.context, m_bars.slots(request.output));
     return;
   }
 
@@ -229,7 +211,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     m_closeDesktopWidgetsEditor();
   }
 
-  const auto bars = m_barSlotsProvider(request.output);
+  const auto bars = m_bars.slots(request.output);
   const auto& config = m_config->config();
   std::string sourceBar =
       panel_placement::sourceBar(bars, config.widgets, panelId, config.shell.panelAnchorBar, request.sourceBarName);
@@ -336,7 +318,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     m_panelLayer = panel_policy::attachedLayer(host->config->layer);
     // Promote an Auto host bar before either surface commits, so the bar and its
     // attached panel enter the Overlay layer together.
-    m_attachedPanelStateCallback(m_output, m_hostBarName, true);
+    m_bars.setPanelOpen(m_output, m_hostBarName, true);
   }
 
   const auto keyboard = m_activePanel->keyboardMode();
@@ -399,7 +381,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     kLog.warn("panel manager: failed to initialize surface for panel \"{}\"", panelId);
     m_clickShield.deactivate();
     if (!m_hostBarName.empty()) {
-      m_attachedPanelStateCallback(m_output, m_hostBarName, false);
+      m_bars.setPanelOpen(m_output, m_hostBarName, false);
     }
     resetPanelState();
     return;
@@ -445,7 +427,7 @@ void PanelManager::setRevealEdge(const panel_placement::Placement& placement) {
 }
 
 LayerSurface* PanelManager::hostSurface() const {
-  return m_hostBarName.empty() ? nullptr : m_panelHostProvider(m_output, m_hostBarName);
+  return m_hostBarName.empty() ? nullptr : m_bars.hostSurface(m_output, m_hostBarName);
 }
 
 void PanelManager::activateClickShield() {
@@ -459,7 +441,7 @@ void PanelManager::activateClickShield() {
       outputs.push_back(wlOutput.output);
     }
   }
-  m_clickShield.activate(outputs, m_clickShieldExcludeRectsProvider);
+  m_clickShield.activate(outputs, m_bars.surfaceRects);
 }
 
 // Let a portal window receive input without tearing down the panel or its view.
@@ -610,7 +592,7 @@ void PanelManager::destroyPanel() {
     m_platform->stopKeyRepeat();
   }
   if (!attachedBarName.empty()) {
-    m_attachedPanelStateCallback(attachedOutput, attachedBarName, false);
+    m_bars.setPanelOpen(attachedOutput, attachedBarName, false);
   }
   if (m_panelClosedCallback) {
     m_panelClosedCallback();
@@ -1128,7 +1110,7 @@ void PanelManager::applyReveal() {
       .config = *m_config,
       .card = m_card.rect(),
       .backgroundOpacity = m_detachedBackgroundOpacity,
-      .settledHost = host && m_attachedPanelBarSettledCallback(m_output, m_hostBarName) ? host : nullptr,
+      .settledHost = host && m_bars.settled(m_output, m_hostBarName) ? host : nullptr,
       .joinsBar = !m_hostBarName.empty(),
       .hidden = m_externalDialogActive,
   });
@@ -1151,7 +1133,7 @@ void PanelManager::startAttachedOpenAnimation() {
   if (!m_attachedOpenAnimationPending || !m_sceneRoot || m_closing) {
     return;
   }
-  if (hostSurface() && !m_attachedPanelBarSettledCallback(m_output, m_hostBarName)) {
+  if (hostSurface() && !m_bars.settled(m_output, m_hostBarName)) {
     return;
   }
 
@@ -1188,11 +1170,11 @@ void PanelManager::onConfigReloaded() {
   }
 
   if (m_reveal.attached()) {
-    const auto bars = m_barSlotsProvider(m_output);
+    const auto bars = m_bars.slots(m_output);
     const auto host = std::ranges::find(bars, m_hostBarName, [](const auto& bar) { return bar.config->name; });
     if (host != bars.end()) {
       // The reload may have replaced the bar's surface.
-      m_attachedPanelStateCallback(m_output, m_hostBarName, true);
+      m_bars.setPanelOpen(m_output, m_hostBarName, true);
       onAttachedBarLayerChanged(m_output, m_hostBarName, host->config->layer);
     }
     float cardWidth = m_card.rect().width;

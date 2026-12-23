@@ -6,6 +6,7 @@
 #include "render/scene/input_dispatcher.h"
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/panel/panel_backdrop.h"
+#include "shell/panel/panel_bar_hooks.h"
 #include "shell/panel/panel_card.h"
 #include "shell/panel/panel_click_shield.h"
 #include "shell/panel/panel_placement.h"
@@ -69,16 +70,9 @@ public:
   void setCloseDesktopWidgetsEditorCallback(std::function<void()> callback);
   // Closes any open panel first.
   void openSettingsWindow(const std::string& page = "");
-  // Callback to query the bar surface rects on a given output, in output-local
-  // coordinates. The click shield's input region excludes these rects so
-  // clicks on bar widgets keep flowing to the bar while a panel is open.
-  void setClickShieldExcludeRectsProvider(std::function<std::vector<InputRect>(wl_output*)> provider);
+  void setBarHooks(PanelBarHooks hooks);
   void setPanelClosedCallback(std::function<void()> callback);
   void setPanelOpenedCallback(std::function<void()> callback);
-  void setPanelHostProvider(std::function<LayerSurface*(wl_output*, std::string_view)> callback);
-  void setBarSlotsProvider(std::function<std::vector<panel_placement::BarSlot>(wl_output*)> provider);
-  void setAttachedPanelStateCallback(std::function<void(wl_output*, std::string_view, bool)> callback);
-  void setAttachedPanelBarSettledCallback(std::function<bool(wl_output*, std::string_view)> callback);
   // Called when an auto-hide bar finishes revealing for an attached panel open.
   void onAttachedBarRevealSettled(wl_output* output, std::string_view barName);
   // Keeps an open attached panel in sync with a runtime bar-layer-set change.
@@ -185,13 +179,9 @@ private:
   RenderContext* m_renderContext = nullptr;
   std::function<void(const std::string&)> m_openSettingsWindow;
   std::function<void()> m_closeDesktopWidgetsEditor;
-  std::function<std::vector<InputRect>(wl_output*)> m_clickShieldExcludeRectsProvider;
+  PanelBarHooks m_bars;
   std::function<void()> m_panelClosedCallback;
   std::function<void()> m_panelOpenedCallback;
-  std::function<LayerSurface*(wl_output*, std::string_view)> m_panelHostProvider;
-  std::function<std::vector<panel_placement::BarSlot>(wl_output*)> m_barSlotsProvider;
-  std::function<void(wl_output*, std::string_view, bool)> m_attachedPanelStateCallback;
-  std::function<bool(wl_output*, std::string_view)> m_attachedPanelBarSettledCallback;
   PanelBackdrop m_backdrop;
   PanelClickShield m_clickShield;
   PersistentPanelHost m_persistentHost;
