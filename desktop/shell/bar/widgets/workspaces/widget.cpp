@@ -10,6 +10,7 @@
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "shell/app_icon_colorization_settings.h"
+#include "shell/bar/widgets/workspaces/colors.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/style.h"
@@ -85,11 +86,11 @@ void WorkspacesWidget::setWorkspaceClickHandler(InputArea& area, wl_output* outp
 
 void WorkspacesWidget::applyItemVisualStyle(Item& item) {
   if (item.indicator != nullptr) {
-    item.indicator->setFill(workspaceFillColor(item.workspace, item.output));
+    item.indicator->setFill(fillColor(item.workspace, usesFocusedColor(item.workspace, item.output), m_options));
     item.indicator->clearBorder();
   }
   if (item.text != nullptr && item.showLabel) {
-    item.text->setColor(workspaceTextColor(item.workspace, item.output));
+    item.text->setColor(textColor(item.workspace, usesFocusedColor(item.workspace, item.output), m_options));
   }
 }
 
@@ -361,7 +362,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
       const float indicatorH = m_isVertical ? w : m_indicatorHeight;
       item.indicator = static_cast<Box*>(area->addChild(
           ui::box({
-              .fill = workspaceFillColor(ws, entry.output),
+              .fill = fillColor(ws, usesFocusedColor(ws, entry.output), m_options),
               .radius = workspacePillRadius(indicatorW, indicatorH),
               .width = w,
               .height = m_indicatorHeight,
@@ -375,7 +376,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
           ui::label({
               .text = entry.label,
               .font = font,
-              .color = workspaceTextColor(ws, entry.output),
+              .color = textColor(ws, usesFocusedColor(ws, entry.output), m_options),
               .baselineMode = LabelBaselineMode::Text,
           })
       ));
@@ -566,7 +567,7 @@ void WorkspacesWidget::ensureItemLabel(Renderer& renderer, Item& item, const Wor
       ui::label({
           .text = item.label,
           .font = labelFont().sized(workspaceLabelFontSize(isMinimal()) * fontScale()),
-          .color = workspaceTextColor(workspace, item.output),
+          .color = textColor(workspace, usesFocusedColor(workspace, item.output), m_options),
           .baselineMode = LabelBaselineMode::Text,
       })
   ));
@@ -650,7 +651,7 @@ void WorkspacesWidget::recalculateItemMetrics(
     item.text->setVisible(item.showLabel);
     if (item.showLabel) {
       item.text->setText(text);
-      item.text->setColor(workspaceTextColor(workspace, item.output));
+      item.text->setColor(textColor(workspace, usesFocusedColor(workspace, item.output), m_options));
       item.text->measure(renderer);
     }
   }
@@ -925,7 +926,7 @@ void WorkspacesWidget::updateHoverOverlay() {
   for (auto& item : m_items) {
     applyItemVisualStyle(item);
     if (&item == &hoveredItem && item.indicator && !isMinimal()) {
-      const auto fill = workspaceFillColor(item.workspace, item.output);
+      const auto fill = fillColor(item.workspace, usesFocusedColor(item.workspace, item.output), m_options);
       const auto ink = readableColorForFill(fill).role.value_or(ColorRole::OnSurface);
       item.indicator->setFill(interactionFill(fill, Interaction::Hover, ink));
     }
@@ -1057,87 +1058,6 @@ void WorkspacesWidget::syncItemTooltip(Item& item, const Workspace& workspace) {
   }
 }
 
-bool WorkspacesWidget::workspaceUsesFocusedStyle(const Workspace& workspace, wl_output* output) const {
+bool WorkspacesWidget::usesFocusedColor(const Workspace& workspace, wl_output* output) const {
   return workspace.active && (!m_options.focusedOutputOnly || m_platform.preferredInteractiveOutput() == output);
-}
-
-ColorSpec WorkspacesWidget::workspaceFillColor(const Workspace& workspace, wl_output* output) const {
-  if (workspace.active) {
-    return workspaceUsesFocusedStyle(workspace, output) ? m_options.focusedColor : m_options.occupiedColor;
-  }
-  if (workspace.urgent) {
-    return m_options.urgentColor;
-  }
-  if (workspace.occupied) {
-    return m_options.occupiedColor;
-  }
-  ColorSpec color = m_options.emptyColor;
-  color.alpha *= 0.55F;
-  return color;
-}
-
-ColorSpec WorkspacesWidget::workspaceTextColor(const Workspace& workspace, wl_output* output) const {
-  if (workspace.urgent) {
-    return isMinimal() ? m_options.urgentColor : readableColorForFill(m_options.urgentColor);
-  }
-  if (!isMinimal()) {
-    return readableColorForFill(workspaceFillColor(workspace, output));
-  }
-  if (workspace.active) {
-    return workspaceUsesFocusedStyle(workspace, output) ? m_options.focusedColor : m_options.occupiedColor;
-  }
-  if (workspace.occupied) {
-    return m_options.occupiedColor;
-  }
-  ColorSpec color = m_options.emptyColor;
-  color.alpha *= 0.55F;
-  return color;
-}
-
-ColorRole WorkspacesWidget::onRoleForFill(ColorRole fill) {
-  switch (fill) {
-  case ColorRole::Primary:
-    return ColorRole::OnPrimary;
-  case ColorRole::Secondary:
-    return ColorRole::OnSecondary;
-  case ColorRole::Tertiary:
-    return ColorRole::OnTertiary;
-  case ColorRole::Error:
-    return ColorRole::OnError;
-  case ColorRole::PrimaryContainer:
-    return ColorRole::OnPrimaryContainer;
-  case ColorRole::SecondaryContainer:
-    return ColorRole::OnSecondaryContainer;
-  case ColorRole::TertiaryContainer:
-    return ColorRole::OnTertiaryContainer;
-  case ColorRole::ErrorContainer:
-    return ColorRole::OnErrorContainer;
-  case ColorRole::Surface:
-  case ColorRole::SurfaceContainerLow:
-  case ColorRole::SurfaceContainer:
-  case ColorRole::SurfaceContainerHigh:
-  case ColorRole::SurfaceContainerHighest:
-  case ColorRole::OutlineVariant:
-  case ColorRole::Shadow:
-  case ColorRole::Scrim:
-  case ColorRole::OnPrimary:
-  case ColorRole::OnPrimaryContainer:
-  case ColorRole::OnSecondary:
-  case ColorRole::OnSecondaryContainer:
-  case ColorRole::OnTertiary:
-  case ColorRole::OnTertiaryContainer:
-  case ColorRole::OnError:
-  case ColorRole::OnErrorContainer:
-  case ColorRole::OnSurface:
-  case ColorRole::OnSurfaceVariant:
-    return ColorRole::OnSurface;
-  }
-  return ColorRole::OnSurface;
-}
-
-ColorSpec WorkspacesWidget::readableColorForFill(const ColorSpec& fill) {
-  if (fill.role.has_value()) {
-    return colorSpecFromRole(onRoleForFill(*fill.role));
-  }
-  return fixedColorSpec(readableTextColorForBackground(resolveColorSpec(fill)));
 }

@@ -96,11 +96,7 @@ private:
     float currentOpacity = 1.0F;
   };
 
-  bool workspaceUsesFocusedStyle(const Workspace& workspace, wl_output* output) const;
-  ColorSpec workspaceFillColor(const Workspace& workspace, wl_output* output) const;
-  ColorSpec workspaceTextColor(const Workspace& workspace, wl_output* output) const;
-  static ColorRole onRoleForFill(ColorRole fill);
-  static ColorSpec readableColorForFill(const ColorSpec& fill);
+  bool usesFocusedColor(const Workspace& workspace, wl_output* output) const;
 
   CompositorPlatform& m_platform;
   ConfigService& m_configService;
