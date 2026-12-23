@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/deferred_call_poll_source.h"
+#include "app/service_state_events.h"
 #include "app/settings_launcher.h"
 #include "app/timer_poll_source.h"
 #include "calendar/account_manager.h"
@@ -14,7 +15,6 @@
 #include "core/timer_manager.h"
 #include "dbus/network/external_ip_service.h"
 #include "dbus/notification/notification_poll_source.h"
-#include "hooks/battery_hook_state.h"
 #include "hooks/hook_manager.h"
 #include "icons/desktop_entry_poll_source.h"
 #include "icons/icon_theme_poll_source.h"
@@ -131,12 +131,6 @@ class SystemBusPollSource;
 class SystemMonitorService;
 class TrayService;
 class UPowerService;
-enum class BluetoothStateChangeOrigin : std::uint8_t;
-enum class NetworkChangeOrigin : std::uint8_t;
-enum class PowerProfilesChangeOrigin : std::uint8_t;
-struct BluetoothState;
-struct NetworkState;
-struct PowerProfilesState;
 
 class Application {
 public:
@@ -203,10 +197,6 @@ private:
   void onGraphicsReset(RenderGraphicsResetStatus status);
   void recoverGraphicsAfterReset();
   void requestAllSurfacesRedraw();
-  void onUpowerStateChangedForHooks();
-  void onNetworkStateChangedForEvents(const NetworkState& state, NetworkChangeOrigin origin);
-  void onBluetoothStateChangedForEvents(const BluetoothState& state, BluetoothStateChangeOrigin origin);
-  void onPowerProfileChangedForEvents(const PowerProfilesState& state, PowerProfilesChangeOrigin origin);
   std::vector<PollSource*> currentPollSources();
   std::vector<PollSource*> buildPollSources();
 
@@ -270,13 +260,8 @@ private:
   std::unique_ptr<ModemManagerService> m_modemManagerService;
   Timer m_bluetoothResumeTimer;
   bool m_notificationShellRefreshScheduled = false;
-  BatteryHookState m_batteryHookState;
+  ServiceStateEvents m_serviceStateEvents{m_hookManager, m_osdOverlay};
   BatteryWarningMonitor m_batteryWarningMonitor;
-  std::optional<bool> m_prevBatteryPluggedForEvents;
-  std::string m_prevBatteryPeripheralPathForEvents;
-  std::optional<bool> m_prevWirelessEnabledForEvents;
-  std::optional<bool> m_prevBluetoothPoweredForEvents;
-  std::optional<std::string> m_prevPowerProfileActiveForEvents;
   std::unique_ptr<BrightnessService> m_brightnessService;
   std::unique_ptr<KeyboardBacklightService> m_keyboardBacklightService;
   std::unique_ptr<TrayService> m_trayService;

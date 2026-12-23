@@ -744,16 +744,13 @@ void Application::initSystemBusServices() {
           [this](const PowerProfilesState& state, PowerProfilesChangeOrigin origin) {
             m_bar.refresh();
             m_panelManager.refreshPanel("control-center");
-
-            const std::string& active = state.activeProfile;
-            if (active.empty()) {
-              return;
-            }
-            onPowerProfileChangedForEvents(state, origin);
+            m_serviceStateEvents.onPowerProfileChanged(state, origin);
           }
       );
       if (m_powerProfilesService->hasStateSnapshot() && !m_powerProfilesService->activeProfile().empty()) {
-        m_prevPowerProfileActiveForEvents = m_powerProfilesService->activeProfile();
+        m_serviceStateEvents.onPowerProfileChanged(
+            m_powerProfilesService->state(), PowerProfilesChangeOrigin::External
+        );
         kLog.info("power profiles active profile: {}", m_powerProfilesService->activeProfile());
       } else if (!m_powerProfilesService->hasStateSnapshot()) {
         kLog.info("power profiles service active (state loading asynchronously)");
@@ -767,17 +764,14 @@ void Application::initSystemBusServices() {
 
     try {
       m_upowerService = std::make_unique<UPowerService>(*m_systemBus);
-      const auto& initialPower = m_upowerService->state();
-      m_batteryHookState.reset(initialPower);
-      m_prevBatteryPluggedForEvents = m_upowerService->externalPowerConnected();
-      m_prevBatteryPeripheralPathForEvents = m_upowerService->statePeripheralPath();
+      m_serviceStateEvents.setBatteryBaseline(*m_upowerService);
       m_batteryWarningMonitor.evaluate(m_configService.config().battery, *m_upowerService, m_notificationManager);
       m_upowerService->setChangeCallback([this](const UPowerChange& change) {
         if (change.origin != UPowerService::ChangeOrigin::DeviceState) {
           m_panelManager.refreshPanel("control-center");
           return;
         }
-        onUpowerStateChangedForHooks();
+        m_serviceStateEvents.onBatteryChanged(*m_upowerService, m_soundPlayer.get());
         m_batteryWarningMonitor.evaluate(m_configService.config().battery, *m_upowerService, m_notificationManager);
         if (m_bluetoothService != nullptr) {
           m_bluetoothService->refreshBatteryFromUPower();
@@ -846,7 +840,7 @@ void Application::initSystemBusServices() {
       m_networkService->setChangeCallback([this](const NetworkState& state, NetworkChangeOrigin origin) {
         // NetworkManager leaving or returning is not a radio toggle.
         if (m_networkService->available()) {
-          onNetworkStateChangedForEvents(state, origin);
+          m_serviceStateEvents.onNetworkChanged(state, origin);
         }
         m_externalIpService.onNetworkChanged();
         m_locationService.onNetworkChanged(state);
@@ -854,7 +848,7 @@ void Application::initSystemBusServices() {
         m_panelManager.refreshPanel("control-center");
       });
       if (m_networkService->hasStateSnapshot()) {
-        m_prevWirelessEnabledForEvents = m_networkService->state().wirelessEnabled;
+        m_serviceStateEvents.onNetworkChanged(m_networkService->state(), NetworkChangeOrigin::External);
       }
       m_externalIpService.setNetworkService(m_networkService.get());
       m_externalIpService.setChangeCallback([this] {
@@ -893,7 +887,7 @@ void Application::initSystemBusServices() {
       };
       m_bluetoothService->setStateCallback(
           [this, refreshBluetoothUi](const BluetoothState& state, BluetoothStateChangeOrigin origin) {
-            onBluetoothStateChangedForEvents(state, origin);
+            m_serviceStateEvents.onBluetoothChanged(state, origin);
             refreshBluetoothUi();
           }
       );
@@ -901,7 +895,7 @@ void Application::initSystemBusServices() {
         refreshBluetoothUi();
       });
       if (m_bluetoothService->hasStateSnapshot()) {
-        m_prevBluetoothPoweredForEvents = m_bluetoothService->state().powered;
+        m_serviceStateEvents.onBluetoothChanged(m_bluetoothService->state(), BluetoothStateChangeOrigin::External);
       }
       kLog.info("bluetooth service active");
     } catch (const std::exception& e) {

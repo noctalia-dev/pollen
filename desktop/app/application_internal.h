@@ -1,8 +1,7 @@
 #pragma once
 
-// Private helpers shared across the Application translation units
-// (application.cpp, application_services.cpp, application_ui.cpp, ...).
-// Not part of any public API — include only from src/app/application_*.cpp.
+// Private helpers shared across the Application translation units and
+// service_state_events.cpp. Include only from desktop/app/.
 
 #include "config/config_types.h"
 #include "dbus/power/power_profiles_service.h"
