@@ -15,6 +15,7 @@
 #include "dbus/network/iwd_secret_agent.h"
 #include "dbus/notification/notification_daemon.h"
 #include "dbus/power/power_profiles_service.h"
+#include "dbus/secret/secret_service_watch.h"
 #include "dbus/session_bus.h"
 #include "dbus/session_bus_poll_source.h"
 #include "dbus/system_bus.h"

@@ -8,6 +8,7 @@
 #include "dbus/idle/screensaver_service.h"
 #include "dbus/logind/logind_service.h"
 #include "dbus/notification/notification_service.h"
+#include "dbus/secret/secret_service_watch.h"
 #include "i18n/i18n.h"
 #include "i18n/i18n_service.h"
 #include "icons/icon_resolver.h"
@@ -255,7 +256,11 @@ void Application::initPanelManagerAndPanels() {
         page, m_compositorPlatform.requestActivationToken(m_compositorPlatform.lastPointerSurface())
     );
   });
-  m_calendarService.setCredentialChangeCallback([this] { retrySecretServiceConsumers(); });
+  m_calendarService.setCredentialChangeCallback([this] {
+    if (m_secretServiceWatch != nullptr) {
+      m_secretServiceWatch->retryConsumers();
+    }
+  });
   auto clipboardPanel = std::make_unique<ClipboardPanel>(&m_clipboardService, &m_configService, &m_asyncTextureCache);
   clipboardPanel->setActivateCallback([this](const ClipboardEntry& entry) {
     const ClipboardAutoPasteMode mode = m_configService.config().shell.clipboardAutoPaste;

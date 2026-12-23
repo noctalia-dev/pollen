@@ -14,7 +14,6 @@
 #include "core/timer_manager.h"
 #include "dbus/network/external_ip_service.h"
 #include "dbus/notification/notification_poll_source.h"
-#include "dbus/secret/secret_collection_probe.h"
 #include "hooks/battery_hook_state.h"
 #include "hooks/hook_manager.h"
 #include "icons/desktop_entry_poll_source.h"
@@ -95,10 +94,6 @@
 #include <optional>
 #include <vector>
 
-namespace sdbus {
-  class IProxy;
-}
-
 class LauncherPanel;
 class AccountsService;
 class BluetoothAgent;
@@ -126,6 +121,7 @@ class PipeWireSpectrumPollSource;
 class PowerProfilesService;
 class ScreenSaverPollSource;
 class ScreenSaverService;
+class SecretServiceWatch;
 class SessionBus;
 class SessionBusPollSource;
 class SoundPlayer;
@@ -186,17 +182,6 @@ private:
   // When [plugins].auto_update is on, pull git sources per the configured mode. Run once at
   // startup and on a 6h repeating timer so long-lived sessions pick up new plugin versions.
   void runPluginAutoUpdate();
-  // gnome-keyring / kwalletd usually claim org.freedesktop.secrets a moment after Pollen Desktop starts,
-  // so the first credential lookups report "no provider". Watch the bus name and re-drive the
-  // consumers that gave up once an owner appears.
-  void installSecretServiceNameWatch();
-  // The provider may be present but its collection still locked at startup (PAM holds the password
-  // but only opens the store on first request; or a fingerprint/autologin session unlocks it a few
-  // seconds later). Watch the collection set and re-drive consumers once the default collection is
-  // actually unlocked, so a lookup that lost the startup race recovers without restarting Pollen Desktop.
-  void installSecretServiceCollectionWatch();
-  void onSecretServiceCollectionChanged();
-  void retrySecretServiceConsumers(bool defaultCollectionUnlocked = false);
   void scheduleNotificationShellRefresh();
   // Holds template application while a wallpaper change is decoding or transitioning.
   void holdTemplatesForWallpaperChange();
@@ -297,14 +282,7 @@ private:
   std::unique_ptr<KeyboardBacklightService> m_keyboardBacklightService;
   std::unique_ptr<TrayService> m_trayService;
   std::unique_ptr<NotificationDaemon> m_notificationDaemon;
-  std::unique_ptr<sdbus::IProxy> m_secretServiceNameWatchProxy;
-  bool m_secretServiceNameWatchInstalled = false;
-  std::unique_ptr<sdbus::IProxy> m_secretServiceCollectionWatchProxy;
-  std::unique_ptr<SecretCollectionProbe> m_secretServiceCollectionProbe;
-  bool m_secretServiceCollectionWatchInstalled = false;
-  bool m_secretServiceOwned = false;
-  bool m_storageKeyAutoRetried = false;
-  bool m_calendarCredentialAutoRetried = false;
+  std::unique_ptr<SecretServiceWatch> m_secretServiceWatch;
   std::unique_ptr<PipeWireService> m_pipewireService;
   std::unique_ptr<WirePlumberMixer> m_wirePlumberMixer;
   std::unique_ptr<EasyEffectsService> m_easyEffectsService;

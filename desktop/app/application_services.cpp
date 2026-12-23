@@ -19,7 +19,7 @@
 #include "dbus/network/wpa_supplicant_service.h"
 #include "dbus/notification/notification_daemon.h"
 #include "dbus/power/power_profiles_service.h"
-#include "dbus/secret/secret_collection_probe.h"
+#include "dbus/secret/secret_service_watch.h"
 #include "dbus/session_bus.h"
 #include "dbus/system_bus.h"
 #include "dbus/tray/tray_service.h"
@@ -69,9 +69,6 @@
 
 namespace {
   constexpr Logger kLog("app");
-  constexpr std::string_view kSecretServiceBusName = "org.freedesktop.secrets";
-  constexpr auto kSecretServiceObjectPath = "/org/freedesktop/secrets";
-  constexpr auto kSecretServiceInterface = "org.freedesktop.Secret.Service";
   constexpr auto kTemplateHoldPoll = std::chrono::milliseconds(100);
   // Bounds the hold so a stream of redirected transitions cannot starve template application.
   constexpr auto kTemplateHoldLimit = std::chrono::seconds(10);
@@ -132,132 +129,6 @@ void Application::holdTemplatesForWallpaperChange() {
   });
 }
 
-void Application::installSecretServiceNameWatch() {
-  if (m_secretServiceNameWatchInstalled || m_bus == nullptr) {
-    return;
-  }
-
-  m_secretServiceNameWatchProxy = sdbus::createProxy(
-      m_bus->connection(), sdbus::ServiceName{"org.freedesktop.DBus"}, sdbus::ObjectPath{"/org/freedesktop/DBus"}
-  );
-  m_secretServiceNameWatchProxy->uponSignal("NameOwnerChanged")
-      .onInterface("org.freedesktop.DBus")
-      .call([this](const std::string& name, const std::string& /*oldOwner*/, const std::string& newOwner) {
-        if (name != kSecretServiceBusName) {
-          return;
-        }
-        if (m_secretServiceCollectionProbe != nullptr) {
-          m_secretServiceCollectionProbe->invalidate();
-        }
-        m_secretServiceOwned = !newOwner.empty();
-        if (!m_secretServiceOwned) {
-          return;
-        }
-        // A provider that just showed up is a fresh chance for every consumer that gave up.
-        m_storageKeyAutoRetried = false;
-        m_calendarCredentialAutoRetried = false;
-        kLog.info("secret service provider appeared on {}", kSecretServiceBusName);
-        DeferredCall::callLater([this] {
-          const bool retryWillProbeCollection =
-              m_storageKeyProvider.state() == security::StorageKeyState::DeniedOrLocked;
-          retrySecretServiceConsumers();
-          if (!retryWillProbeCollection) {
-            onSecretServiceCollectionChanged();
-          }
-        });
-      });
-  m_secretServiceNameWatchInstalled = true;
-
-  // The provider may have claimed the name between our first lookup and this watch. Consumers are
-  // still opening at this point, so their change callbacks drive the actual retry.
-  try {
-    bool hasOwner = false;
-    m_secretServiceNameWatchProxy->callMethod("NameHasOwner")
-        .onInterface("org.freedesktop.DBus")
-        .withArguments(std::string{kSecretServiceBusName})
-        .storeResultsTo(hasOwner);
-    m_secretServiceOwned = hasOwner;
-  } catch (const sdbus::Error& e) {
-    kLog.debug("secret service NameHasOwner failed: {}", e.what());
-  }
-}
-
-void Application::installSecretServiceCollectionWatch() {
-  if (m_secretServiceCollectionWatchInstalled || m_bus == nullptr) {
-    return;
-  }
-  try {
-    m_secretServiceCollectionWatchProxy = sdbus::createProxy(
-        m_bus->connection(), sdbus::ServiceName{std::string{kSecretServiceBusName}},
-        sdbus::ObjectPath{kSecretServiceObjectPath}
-    );
-    m_secretServiceCollectionProbe = std::make_unique<SecretCollectionProbe>(*m_bus, [this](bool unlocked) {
-      if (!unlocked || !m_secretServiceOwned) {
-        return;
-      }
-      // Reachable and unlocked now: give every consumer that gave up at startup a fresh attempt. The
-      // follow-up lookup reads the unlocked collection without raising a prompt.
-      m_storageKeyAutoRetried = false;
-      m_calendarCredentialAutoRetried = false;
-      kLog.info("secret service default collection unlocked; reopening consumers");
-      retrySecretServiceConsumers(true);
-    });
-    // A collection appearing or changing is our cue that the default one may have just unlocked.
-    const auto onCollectionEvent = [this](const sdbus::ObjectPath& /*collection*/) {
-      DeferredCall::callLater([this] { onSecretServiceCollectionChanged(); });
-    };
-    m_secretServiceCollectionWatchProxy->uponSignal("CollectionChanged")
-        .onInterface(kSecretServiceInterface)
-        .call(onCollectionEvent);
-    m_secretServiceCollectionWatchProxy->uponSignal("CollectionCreated")
-        .onInterface(kSecretServiceInterface)
-        .call(onCollectionEvent);
-    m_secretServiceCollectionWatchInstalled = true;
-    // The collection can unlock during startup before this watch exists (the first lookup then
-    // loses that race), and that transition emits no further signal. Check the current state once
-    // so a consumer that already gave up is re-driven immediately.
-    DeferredCall::callLater([this] { onSecretServiceCollectionChanged(); });
-  } catch (const sdbus::Error& e) {
-    kLog.debug("secret service collection watch setup failed: {}", e.what());
-    m_secretServiceCollectionProbe.reset();
-    m_secretServiceCollectionWatchProxy.reset();
-  }
-}
-
-void Application::onSecretServiceCollectionChanged() {
-  if (!m_secretServiceOwned || m_secretServiceCollectionProbe == nullptr) {
-    return;
-  }
-  m_secretServiceCollectionProbe->request();
-}
-
-void Application::retrySecretServiceConsumers(bool defaultCollectionUnlocked) {
-  if (!m_secretServiceOwned) {
-    return;
-  }
-  // A locked storage key is only worth reopening once the collection is actually unlocked: a lookup
-  // then reads silently, whereas retrying while still locked would raise a second keyring prompt.
-  const security::StorageKeyState storageKeyState = m_storageKeyProvider.state();
-  if (!m_storageKeyAutoRetried
-      && (storageKeyState == security::StorageKeyState::Unavailable
-          || (storageKeyState == security::StorageKeyState::DeniedOrLocked && defaultCollectionUnlocked))) {
-    m_storageKeyAutoRetried = true;
-    kLog.info("secret service is running; reopening encrypted storage");
-    DeferredCall::callLater([this] { m_storageKeyProvider.retry(); });
-  } else if (!m_storageKeyAutoRetried && storageKeyState == security::StorageKeyState::DeniedOrLocked) {
-    onSecretServiceCollectionChanged();
-  }
-  const calendar::CredentialState calendarCredentialState = m_calendarService.credentialState();
-  const bool calendarRetryNeeded = calendarCredentialState == calendar::CredentialState::Unavailable
-      || calendarCredentialState == calendar::CredentialState::DeniedOrLocked
-      || m_calendarService.hasMissingRefreshTokens();
-  if (!m_calendarCredentialAutoRetried && calendarRetryNeeded) {
-    m_calendarCredentialAutoRetried = true;
-    kLog.info("secret service is running; reopening calendar credentials");
-    DeferredCall::callLater([this] { m_calendarService.reopenCredentials(); });
-  }
-}
-
 void Application::syncClipboardService() {
   const bool enabled = m_configService.config().shell.clipboardEnabled;
   // The live clipboard transport (read current selection + set selection)
@@ -301,7 +172,9 @@ void Application::initServices() {
     m_clipboardService.history().syncPersistence();
     m_calendarService.syncCachePersistence();
     m_notificationManager.syncHistoryPersistence(m_storageKeyProvider);
-    retrySecretServiceConsumers();
+    if (m_secretServiceWatch != nullptr) {
+      m_secretServiceWatch->retryConsumers();
+    }
   });
   syncStorageKeyProvider();
   m_configService.addReloadCallback(
@@ -1446,8 +1319,7 @@ void Application::initSessionBusServices() {
     m_notificationDaemon =
         std::make_unique<NotificationDaemon>(*m_bus, m_configService, m_notificationManager, m_notificationPollSource);
     m_configService.addReloadCallback([this] { m_notificationDaemon->sync(); });
-    installSecretServiceNameWatch();
-    installSecretServiceCollectionWatch();
+    m_secretServiceWatch = std::make_unique<SecretServiceWatch>(*m_bus, m_storageKeyProvider, m_calendarService);
   }
 
   m_locationService.initialize();
