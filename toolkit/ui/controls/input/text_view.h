@@ -72,6 +72,7 @@ public:
 
 private:
   void doLayout(Renderer& renderer) override;
+  void doRebindRenderer(Renderer& renderer) override { m_renderer = &renderer; }
 
   void invalidateStops();
   void updateLabelText();
