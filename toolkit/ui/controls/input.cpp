@@ -245,14 +245,8 @@ Input::Input() {
   });
   area->setOnPress([this](const InputArea::PointerData& data) {
     if (data.pressed) {
-      const std::weak_ptr<int> alive = m_aliveToken;
-      const bool removedPreedit = removePreeditText();
-      if (removedPreedit) {
-        updateDisplayText();
-        markTextContentChanged();
-        if (!notifyCompositionChanged() || alive.expired()) {
-          return;
-        }
+      if (!cancelPreedit()) {
+        return;
       }
       resetUndoCoalescing();
       m_goalCaretX = -1.0F;
@@ -261,9 +255,6 @@ Input::Input() {
       std::size_t offset = m_multiline
           ? pointToByteOffset(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY)
           : xToByteOffset(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
-      if (removedPreedit) {
-        offset = clampToUtf8End(m_value, std::min(offset, m_value.size()));
-      }
       const auto now = std::chrono::steady_clock::now();
       const bool inMultiClickWindow = data.button == BTN_LEFT
           && m_hasLastPrimaryPress
@@ -643,15 +634,6 @@ void Input::setSurfaceRole(ColorRole role) {
   applyVisualState();
 }
 
-void Input::setFrameRadius(float radius) {
-  const float clamped = std::max(0.0F, radius);
-  if (m_frameRadius == clamped) {
-    return;
-  }
-  m_frameRadius = clamped;
-  applyVisualState();
-}
-
 void Input::setEnabled(bool enabled) {
   if (m_enabled == enabled) {
     return;
@@ -684,23 +666,14 @@ void Input::setPasswordMaskStyle(PasswordMaskStyle style) noexcept { g_passwordM
 void Input::setReadlineShortcutsEnabled(bool enabled) noexcept { g_readlineShortcuts = enabled; }
 
 void Input::selectAll() {
-  if (removePreeditText()) {
-    updateDisplayText();
-    markTextContentChanged();
-    if (!notifyCompositionChanged()) {
-      return;
-    }
+  if (cancelPreedit()) {
+    selectRange(0, m_value.size());
   }
-  selectRange(0, m_value.size());
 }
 
 void Input::selectRange(std::size_t start, std::size_t end) {
-  if (removePreeditText()) {
-    updateDisplayText();
-    markTextContentChanged();
-    if (!notifyCompositionChanged()) {
-      return;
-    }
+  if (!cancelPreedit()) {
+    return;
   }
   resetUndoCoalescing();
   m_selectionAnchor = clampToUtf8End(m_value, start);
@@ -711,65 +684,13 @@ void Input::selectRange(std::size_t start, std::size_t end) {
   markPaintDirty();
 }
 
-void Input::moveCaretLeft(bool shift) {
-  if (removePreeditText()) {
-    updateDisplayText();
-    markTextContentChanged();
-    if (!notifyCompositionChanged()) {
-      return;
-    }
+bool Input::cancelPreedit() {
+  if (!removePreeditText()) {
+    return true;
   }
-  resetUndoCoalescing();
-  if (!shift && hasSelection()) {
-    m_cursorPos = selectionStart();
-    m_selectionAnchor = m_cursorPos;
-  } else {
-    m_cursorPos = prevCharPos(m_value, m_cursorPos);
-    if (!shift) {
-      m_selectionAnchor = m_cursorPos;
-    }
-  }
-  requestCaretUpdate();
-  revealCursor();
-  notifyTextInputStateChanged(TextInputChangeCause::Other);
-}
-
-void Input::moveCaretRight(bool shift) {
-  if (removePreeditText()) {
-    updateDisplayText();
-    markTextContentChanged();
-    if (!notifyCompositionChanged()) {
-      return;
-    }
-  }
-  resetUndoCoalescing();
-  if (!shift && hasSelection()) {
-    m_cursorPos = selectionEnd();
-    m_selectionAnchor = m_cursorPos;
-  } else {
-    m_cursorPos = nextCharPos(m_value, m_cursorPos);
-    if (!shift) {
-      m_selectionAnchor = m_cursorPos;
-    }
-  }
-  requestCaretUpdate();
-  revealCursor();
-  notifyTextInputStateChanged(TextInputChangeCause::Other);
-}
-
-void Input::clearSelection() {
-  if (removePreeditText()) {
-    updateDisplayText();
-    markTextContentChanged();
-    if (!notifyCompositionChanged()) {
-      return;
-    }
-  }
-  resetUndoCoalescing();
-  m_selectionAnchor = m_cursorPos;
-  updateInteractiveGeometry();
-  notifyTextInputStateChanged(TextInputChangeCause::Other);
-  markPaintDirty();
+  updateDisplayText();
+  markTextContentChanged();
+  return notifyCompositionChanged();
 }
 
 TextInputState Input::textInputState() const {
@@ -1813,7 +1734,7 @@ void Input::applyVisualState() {
             .fill = fill,
             .border = border,
             .fillMode = FillMode::Solid,
-            .radius = Style::scaledRadius(m_frameRadius, chromeScale),
+            .radius = Style::scaledRadius(Style::radiusMd, chromeScale),
             .softness = 1.0F,
             .borderWidth = resolvedBorderWidth,
         }
@@ -2645,7 +2566,6 @@ std::size_t Input::pointToByteOffset(float localX, float localY) const {
   // Find the visual line containing localY (clamped to first/last line).
   std::size_t lineFirst = 0;
   std::size_t lineLast = 0;
-  bool found = false;
   for (std::size_t i = 0; i < m_stopRect.size();) {
     std::size_t j = i;
     while (j + 1 < m_stopRect.size() && sameLineY(m_stopRect[j + 1].y, m_stopRect[i].y)) {
@@ -2653,15 +2573,12 @@ std::size_t Input::pointToByteOffset(float localX, float localY) const {
     }
     lineFirst = i;
     lineLast = j;
-    const float top = m_stopRect[i].y;
-    const float bottom = top + m_stopRect[i].height;
+    const float bottom = m_stopRect[i].y + m_stopRect[i].height;
     if (localY < bottom || j + 1 >= m_stopRect.size()) {
-      found = localY >= top || i == 0;
       break;
     }
     i = j + 1;
   }
-  (void)found;
 
   // Nearest caret boundary by x within the line.
   std::size_t best = lineFirst;

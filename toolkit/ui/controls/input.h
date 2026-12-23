@@ -75,14 +75,11 @@ public:
   /// Unfocused frame fill. Fields on a SurfaceContainer card use Surface so they stand out; focus always fills with
   /// Surface.
   void setSurfaceRole(ColorRole role);
-  void setFrameRadius(float radius);
   bool enabled() const noexcept { return m_enabled; }
   bool passwordRevealed() const noexcept { return m_passwordRevealed; }
   void selectAll();
   // UTF-8 byte offsets advance to the next character boundary, preserving selection direction.
   void selectRange(std::size_t start, std::size_t end);
-  void moveCaretLeft(bool shift = false);
-  void moveCaretRight(bool shift = false);
 
   // Set once at application startup; all Input instances use this for Ctrl+C/X/V.
   static void setTextClipboard(TextClipboard* clipboard) noexcept;
@@ -92,7 +89,6 @@ public:
   static void setPasswordMaskStyle(PasswordMaskStyle style) noexcept;
   /// Readline-style editing shortcuts for every Input (Ctrl+A moves to the start instead of selecting all).
   static void setReadlineShortcutsEnabled(bool enabled) noexcept;
-  void clearSelection();
 
   const std::string& value() const noexcept { return m_value; }
   InputArea* inputArea() const noexcept { return m_inputArea; }
@@ -133,6 +129,8 @@ private:
   bool notifyCompositionChanged();
   void stashSelectionForPreedit();
   bool removePreeditText();
+  // Drops an active composition. False when the composition callback destroyed this Input.
+  bool cancelPreedit();
   bool deleteSurroundingText(std::uint32_t beforeLength, std::uint32_t afterLength);
   void applyVisualState();
   void updateDisplayText();
@@ -290,7 +288,6 @@ private:
   bool m_embeddedOnSolidPrimary = false;
   ColorRole m_surfaceRole = ColorRole::SurfaceContainer;
   float m_surfaceOpacity = 1.0F;
-  float m_frameRadius = Style::radiusMd;
   bool m_enabled = true;
   // Retained from doLayout() (same surface-stable lifetime contract as Image::m_renderer) so pointer
   // hit-testing and navigation can refresh cursor stops immediately after preedit removal.

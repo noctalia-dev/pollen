@@ -78,7 +78,7 @@ int main() {
   }
   staleReply([](Input& input) { key(input, 'x', 'x', 0); });
   staleReply([](Input& input) { input.setValue("replaced"); });
-  staleReply([](Input& input) { input.moveCaretLeft(); });
+  staleReply([](Input& input) { key(input, XKB_KEY_Left, 0, 0); });
   staleReply([](Input& input) { input.selectAll(); });
   staleReply([](Input& input) { input.inputArea()->dispatchFocusLoss(); });
   staleReply([](Input& input) {
