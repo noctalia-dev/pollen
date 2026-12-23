@@ -7,7 +7,6 @@
 #include "ui/palette.h"
 #include "ui/signal.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -35,10 +34,9 @@ public:
 
 private:
   void onPanelCardOpacityChanged(float opacity) override;
-  friend class NotificationHistoryAdapter;
-
   void doLayout(Renderer& renderer, float contentWidth, float bodyHeight) override;
   void doUpdate(Renderer& renderer) override;
+  std::optional<ColorSpec> iconTint() const;
   void clearAllNotifications();
   void removeNotificationEntry(uint32_t id);
   void removeGroupEntries(const std::string& key);
@@ -58,7 +56,6 @@ private:
   NotificationManager& m_notifications;
   ConfigService& m_config;
   Signal<>::ScopedConnection m_appIconColorizeConn;
-  std::optional<ColorSpec> m_lastIconTint;
   CompositorPlatform& m_platform;
   IconResolver m_iconResolver;
   NotificationHistoryModel m_model;
