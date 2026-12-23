@@ -432,7 +432,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
       run.hasPaintedCapsuleBackground = hasCapsuleContent && (hasPaintedFill || hasPaintedBorder);
 
       shell->setVisible(hasVisibleContent);
-      // The slot remains clipped on both axes. A lifting run must pass its ink through the decorative shell.
+      // A lifting run must pass its ink through the decorative shell.
       shell->setClipChildren(runOutset <= 0.0F);
       const float scale = run.contentScale;
       const float iw = content->width();
@@ -608,6 +608,8 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
       lane.slot->setSize(length, slotCross + lane.outset);
       lane.section->setPosition(offset, at);
     }
+    // Lifting widgets may also spread past the ends of a lane that fits.
+    lane.slot->setClipChildren(lane.outset <= 0.0F || lane.natural > length);
     applyBarWidgetHitTargets(lane.section, &body, isVertical);
     extendCapsuleHitTargets(lane.runs, isVertical, cfg.widgetCapsulePadding);
   };

@@ -10,13 +10,23 @@ namespace shell::dock {
     float cross;
     float icon;
     float pitch;
-    float pad;
+    float pad; // how far the lens may push icons past the ends of their run
     int outset;
     bool magnified;
     bool operator==(const Metrics&) const = default;
   };
 
   Metrics metrics(const DockWidgetOptions& options, float thickness, float scale, float capsuleFraction, float border);
+
+  constexpr float kActiveGroupBorder = 2;
+
+  struct Mark {
+    float thickness;
+    float inset; // from the edge of the dock
+  };
+
+  // Places activity marks between the icon and the edge, clear of a workspace group's border.
+  Mark mark(const Metrics& size, bool grouped);
 
   struct LensItem {
     float center = 0;

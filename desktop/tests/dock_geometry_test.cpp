@@ -19,6 +19,13 @@ int main() {
   TEST_CHECK(metrics(options, 56, 1.75F, 1, 0).magnified);
   options.groupByWorkspace = true;
   TEST_CHECK(metrics(options, 56, 1.75F, 1, 0).magnified);
+  // Activity marks fit between the icon and the border of an active group.
+  for (const auto& size :
+       {metrics(options, 24, 1, 1, 0), metrics(options, 34, 1, 1, 0), metrics(options, 34, 1.25F, 1, 0),
+        metrics(options, 56, 1.75F, 1, 0)}) {
+    const auto dot = mark(size, true);
+    TEST_CHECK(dot.inset >= kActiveGroupBorder && dot.inset + dot.thickness <= (size.cross - size.icon) * .5F);
+  }
   options.groupByWorkspace = false;
   options.appearance = Appearance::Compact;
   TEST_CHECK(metrics(options, 64, 2, 1, 0).outset == 0);
@@ -33,6 +40,18 @@ int main() {
   TEST_CHECK(run[0].shift < 0 && run[0].zoom < run[1].zoom);
   TEST_CHECK(!animateRun(run, large, std::nullopt, 1.45F, 1));
   TEST_CHECK(run[1].zoom == 1 && run[0].shift == 0);
+  // Wherever the pointer is, icons stay within pad of the run's ends.
+  options.magnificationScale = 2;
+  const auto strong = metrics(options, 56, 1.75F, 1, 0);
+  std::array<LensItem, 2> pair{{{strong.pitch * .5F}, {strong.pitch * 1.5F}}};
+  for (float at = 0; at <= 2 * strong.pitch; at += 4) {
+    animateRun(pair, strong, at, 2, 1);
+    for (const auto& item : pair) {
+      const float extent = strong.icon * item.zoom * .5F;
+      TEST_CHECK(item.center + item.shift - extent >= -strong.pad - .01F);
+      TEST_CHECK(item.center + item.shift + extent <= 2 * strong.pitch + strong.pad + .01F);
+    }
+  }
   TEST_CHECK(viewport(500, 75, 60).collapsed);
   auto clipped = viewport(500, 160, 60);
   TEST_CHECK(!clipped.collapsed && clipped.width + clipped.button * 2 == 160 && clipped.limit + clipped.width == 500);

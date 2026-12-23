@@ -450,7 +450,7 @@ namespace {
         widget->appendOverflowInput(rects);
         auto write = first;
         for (auto i = first; i < rects.size(); ++i) {
-          const auto visible = intersectInput(rects[i], exposed);
+          const auto visible = intersectInput(rects[i], slot->clipChildren() ? exposed : surface);
           if (visible.width > 0 && visible.height > 0) {
             rects[write++] = visible;
           }

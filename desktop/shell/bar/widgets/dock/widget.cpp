@@ -408,7 +408,13 @@ void DockWidget::addGroup(std::size_t index) {
       || mode == WorkspaceGroupContent::Count) {
     auto label = ui::label(
         {.out = &view.label,
-         .font = labelFont().sized(std::min(Style::fontSizeMini * fontScale(), m_size.cross * .55F)),
+         // A thick bar's content scale suits icons. Cap the label so workspace names stay secondary to them.
+         .font = labelFont().sized(
+             std::min(
+                 {Style::fontSizeMini * fontScale(), Style::fontSizeCaption * fontScaleMultiplier(),
+                  m_size.cross * .55F}
+             )
+         ),
          .color = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)),
          .maxWidth = m_vertical ? m_size.cross - 2 : m_size.pitch * 2,
          .maxLines = 1}
@@ -448,7 +454,7 @@ void DockWidget::updateState() {
         }
         view.label->setText(text);
       }
-      box->setBorder(workspaceColor(ws), ws.active ? 2.F : 1.F);
+      box->setBorder(workspaceColor(ws), ws.active ? shell::dock::kActiveGroupBorder : 1.F);
     }
   }
   for (std::size_t i = 0; i < m_items.size(); ++i) {
@@ -459,8 +465,7 @@ void DockWidget::updateState() {
     const auto& tile = m_model.tiles[i];
     if (item.mark) {
       const float length = tile.allMinimized ? 9.F : tile.active ? 5.F : 3.F;
-      const float thickness = std::clamp(centered(m_size.cross, m_size.icon), 1.F, 3.F);
-      const float inset = std::max(0.F, centered(centered(m_size.cross, m_size.icon), thickness));
+      const auto [thickness, inset] = shell::dock::mark(m_size, m_options.grouped());
       size(item.mark, length, thickness);
       place(item.mark, centered(m_size.pitch, length), m_reverse ? m_size.cross - thickness - inset : inset);
       item.mark->setFill(colorSpecFromRole(tile.active ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
@@ -484,10 +489,9 @@ void DockWidget::arrange(Renderer& renderer, float available) {
     if (first == end) {
       return;
     }
-    cursor += m_size.pad;
     float title = 0;
     if (m_items[first].title) {
-      const float fixed = 2 * m_size.pad + (m_separator ? gap * 2 + 1 : 0);
+      const float fixed = m_separator ? gap * 2 + 1 : 0;
       title = std::min(100 * contentScale(), (available - fixed) / static_cast<float>(m_items.size()) - pitch);
       if (title < 24) {
         title = 0;
@@ -509,7 +513,6 @@ void DockWidget::arrange(Renderer& renderer, float available) {
       }
       cursor += pitch + title;
     }
-    cursor += m_size.pad;
   };
   const auto pins = m_model.favorites;
   if (m_separator || m_options.grouped()) {
@@ -533,7 +536,8 @@ void DockWidget::arrange(Renderer& renderer, float available) {
       if (view.label) {
         view.label->measure(renderer);
         const float extent = m_vertical ? view.label->height() : view.label->width();
-        const float header = std::max(extent + 8, cross * .7F);
+        // Keep long names clear of the rounded end.
+        const float header = std::max(extent + cross * .4F, cross * .7F);
         place(
             view.label, centered(header, extent),
             centered(cross, m_vertical ? view.label->width() : view.label->height())
@@ -552,7 +556,11 @@ void DockWidget::arrange(Renderer& renderer, float available) {
       }
       const auto& group = m_model.groups[i];
       if (m_options.workspaceGroupContent == WorkspaceGroupContent::Icons) {
+        // Magnified icons may cover part of the label, but stay inside the group's end.
+        const float inset = m_size.magnified && group.first != group.end ? std::max(gap, m_size.pad) : 0;
+        cursor += view.label ? 0 : inset;
         run(group.first, group.end);
+        cursor += inset;
       }
       cursor = std::max(cursor, start + cross);
       const float width = cursor - start;
@@ -574,6 +582,7 @@ void DockWidget::arrange(Renderer& renderer, float available) {
   const auto extra = static_cast<float>(m_size.outset);
   place(m_view, button, m_reverse ? -extra : 0);
   size(m_view, width, cross + extra);
+  m_view->setClipChildren(limit > 0);
   m_view->setVisible(!collapsed);
   size(m_strip, cursor, cross);
   const auto control = [&](InputArea* area, float at, float extent) {
@@ -793,10 +802,12 @@ void DockWidget::appendOverflowInput(std::vector<InputRect>& rects) const {
     }
     float x, y, x2, y2;
     Node::transformedBounds(item.icon, x, y, x2, y2);
-    x = std::max(x, left);
-    y = std::max(y, top);
-    x2 = std::min(x2, right);
-    y2 = std::min(y2, bottom);
+    if (m_view->clipChildren()) {
+      x = std::max(x, left);
+      y = std::max(y, top);
+      x2 = std::min(x2, right);
+      y2 = std::min(y2, bottom);
+    }
     if (x2 > x && y2 > y) {
       rects.push_back(InputRect::fromLayout({x, y, x2 - x, y2 - y}));
     }
