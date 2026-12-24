@@ -61,7 +61,7 @@ namespace pollen {
     std::function<void()> onClose;
 
     bool editsDraft() const;
-    bool editor() const; // Editors use the page surface and a wider inset.
+    bool editor() const; // Editors use the page surface.
   };
 
   std::unique_ptr<Box> dialogFrame(bool editor, float width, float height);

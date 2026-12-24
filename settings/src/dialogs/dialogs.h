@@ -59,7 +59,6 @@ namespace pollen {
     void fillOptions(const OptionContent& options);
     void rememberScroll();
     void forgetNodes();
-    float inset() const;
 
     DialogsHost m_host;
     Describe m_describe;

@@ -23,6 +23,7 @@ namespace pollen {
     constexpr float kBodyTop = Style::spaceMd + Style::controlHeightLg + Style::spaceSm;
     constexpr float kFooterHeight = 72;
     constexpr float kSearchTop = 62, kOptionsTop = 110;
+    constexpr float kInset = Style::spaceLg; // Matches the page, so scrollbars sit equally far from the border.
   } // namespace
 
   Dialogs::Dialogs(DialogsHost host) : m_host(std::move(host)) {}
@@ -126,8 +127,6 @@ namespace pollen {
     }
   }
 
-  float Dialogs::inset() const { return m_dialog->editor() ? 22 : 16; }
-
   void Dialogs::build(Node& root, Renderer& renderer) {
     m_host.closeDropdown();
     rememberScroll();
@@ -149,7 +148,7 @@ namespace pollen {
     auto frame = dialogFrame(
         m_dialog->editor(), std::min(root.width() - 48, m_dialog->width), std::min(root.height() - 48, m_dialog->height)
     );
-    place(*frame, header(frame->width() - 2 * inset()), inset(), kHeaderTop);
+    place(*frame, header(frame->width() - 2 * kInset), kInset, kHeaderTop);
     if (const auto* options = std::get_if<OptionContent>(&m_dialog->content)) {
       addOptions(*frame, *options, renderer);
     } else {
@@ -209,13 +208,13 @@ namespace pollen {
     auto scroll = ui::scrollView(
         {.scrollbarVisible = true,
          .viewportPaddingV = 0,
-         .width = dialog.width() - 2 * inset(),
+         .width = dialog.width() - 2 * kInset,
          .height = dialog.height() - kBodyTop - bottom}
     );
     scroll->content()->setAlign(FlexAlign::Stretch);
     scroll->content()->setGap(Style::spaceMd);
     scroll->requestScrollToOffset(m_scroll);
-    m_body = place(dialog, std::move(scroll), inset(), kBodyTop);
+    m_body = place(dialog, std::move(scroll), kInset, kBodyTop);
   }
 
   void Dialogs::addDraft(Box& dialog, const DraftContent& draft, Renderer& renderer) {
@@ -229,13 +228,13 @@ namespace pollen {
     m_body->setSize(width, height);
     dialog.setSize(dialog.width(), kBodyTop + height + kFooterHeight);
     footer->setSize(width, Style::controlHeightLg);
-    place(dialog, dividerLine(width), inset(), dialog.height() - 64);
-    place(dialog, std::move(footer), inset(), dialog.height() - 54);
+    place(dialog, dividerLine(width), kInset, dialog.height() - 64);
+    place(dialog, std::move(footer), kInset, dialog.height() - 54);
   }
 
   void Dialogs::addOptions(Box& dialog, const OptionContent& options, Renderer& renderer) {
-    const float width = dialog.width() - 2 * inset();
-    const float bottom = inset() - Style::spaceXs;
+    const float width = dialog.width() - 2 * kInset;
+    const float bottom = kInset - Style::spaceXs;
     auto line = row(Style::spaceSm);
     line->setSize(width, Style::controlHeight);
     line->addChild(
@@ -259,7 +258,7 @@ namespace pollen {
     if (options.addFilter) {
       options.addFilter(*line);
     }
-    place(dialog, std::move(line), inset(), kSearchTop);
+    place(dialog, std::move(line), kInset, kSearchTop);
     auto list = ui::scrollView({
         .scrollbarVisible = true,
         .width = width,
@@ -267,7 +266,7 @@ namespace pollen {
     });
     list->content()->setAlign(FlexAlign::Stretch);
     list->content()->setGap(options.gap);
-    m_body = place(dialog, std::move(list), inset(), kOptionsTop);
+    m_body = place(dialog, std::move(list), kInset, kOptionsTop);
     m_limit = options.batch.value_or(std::numeric_limits<std::size_t>::max());
     fillOptions(options);
     m_body->requestScrollToOffset(m_optionsScroll);
