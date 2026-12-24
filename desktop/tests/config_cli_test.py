@@ -113,6 +113,17 @@ show_tile_labels = false
             self.assertIn('control_center.' + path, issues)
             self.assertIn(message, issues)
 
+    def test_widget_override_warnings(self):
+        self.overrides.parent.mkdir()
+        self.overrides.write_text('[widget.tray]\ncapsule = true\n')
+        for args in [(), (str(self.overrides),)]:
+            result = self.cli('config', 'validate', *args)
+            self.assertIn('1 warning.', result.stdout)
+            self.assertIn(f'{self.overrides}:2:', result.stderr)
+            self.assertIn('widget.tray.capsule: unknown setting', result.stderr)
+        self.overrides.write_text('[widget.tray]\ncapsule = true\nunknown_key = false\n')
+        self.assertIn('2 warnings.', self.cli('config', 'validate').stdout)
+
     def test_diagnostics(self):
         self.user.mkdir()
         base = self.user / 'config.toml'

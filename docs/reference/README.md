@@ -29,6 +29,8 @@ Run `pollen-desktop --version` (or `-v` or `-V`) to see the installed version an
 
 Run `pollen-desktop config validate` to check the desktop configuration, including saved Settings changes. To check one file on its own without loading its includes or other files, run `pollen-desktop config validate path/to/file.toml`.
 
+Warnings do not stop the desktop from loading. The summary counts them, and each warning on standard error identifies the setting and its location when available.
+
 To see what the desktop would load from disk, including defaults, run:
 
 ```sh

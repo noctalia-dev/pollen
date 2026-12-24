@@ -18,46 +18,51 @@
 
 namespace pollen::desktop::cli {
   namespace {
-    bool reportErrors(const config::schema::Diagnostics& diagnostics) {
+    bool reportDiagnostics(const config::schema::Diagnostics& diagnostics, bool validate) {
       for (const auto& entry : diagnostics.entries) {
         const bool error = entry.severity == config::schema::Diagnostics::Severity::Error;
         std::println(stderr, "{}: {}", error ? "error" : "warning", entry.describe());
       }
-      return diagnostics.hasErrors();
+      if (diagnostics.hasErrors()) {
+        return false;
+      }
+      if (validate) {
+        const auto count = diagnostics.entries.size();
+        if (count == 0) {
+          std::println("Configuration is valid.");
+        } else {
+          std::println("Configuration is valid with {} warning{}.", count, count == 1 ? "" : "s");
+        }
+      }
+      return true;
     }
 
     int runConfig(const Command& command, const ParsedArgs& args) {
       if (!args.positionals.empty()) {
-        if (reportErrors(config::validateConfigFile(args.positionals.front()))) {
+        return reportDiagnostics(config::validateConfigFile(args.positionals.front()), true) ? 0 : 1;
+      }
+      auto overrides = FileUtils::stateDir();
+      if (!overrides.empty()) {
+        overrides += config::kOverridesSuffix;
+      }
+      const auto sources = config::validateConfigSources(FileUtils::configDir(), config::systemConfigDirs(), overrides);
+      if (!reportDiagnostics(sources.diagnostics, command.name == "validate")) {
+        return 1;
+      }
+      Config effective{};
+      config::seedBuiltinWidgets(effective);
+      config::parseConfigTable(sources.merged, effective, false, false);
+      if (command.name == "export") {
+        const auto table = config_export::serialize(effective);
+        std::cout
+            << toml::
+                   toml_formatter{table, toml::toml_formatter::default_flags & ~toml::format_flags::allow_literal_strings}
+            << std::endl;
+        if (!std::cout) {
+          std::println(stderr, "error: failed to write configuration");
           return 1;
-        }
-      } else {
-        auto overrides = FileUtils::stateDir();
-        if (!overrides.empty()) {
-          overrides += config::kOverridesSuffix;
-        }
-        const auto sources =
-            config::validateConfigSources(FileUtils::configDir(), config::systemConfigDirs(), overrides);
-        if (reportErrors(sources.diagnostics)) {
-          return 1;
-        }
-        Config effective{};
-        config::seedBuiltinWidgets(effective);
-        config::parseConfigTable(sources.merged, effective, false, false);
-        if (command.name == "export") {
-          const auto table = config_export::serialize(effective);
-          std::cout
-              << toml::
-                     toml_formatter{table, toml::toml_formatter::default_flags & ~toml::format_flags::allow_literal_strings}
-              << std::endl;
-          if (!std::cout) {
-            std::println(stderr, "error: failed to write configuration");
-            return 1;
-          }
-          return 0;
         }
       }
-      std::println("Configuration is valid.");
       return 0;
     }
   } // namespace
