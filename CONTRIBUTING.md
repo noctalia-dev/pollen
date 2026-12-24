@@ -94,6 +94,8 @@ Let the toolkit paint interaction states. Use `ui::button` for one action and `u
 
 For new controls, use `interactionFill` on the resting fill or `interactionOverlay` over existing content. The toolkit mixes in the foreground at 10% for hover and 16% for press. `selectionFill` mixes `Primary` into `Surface` at 20%, 28% and 35% for rest, hover and press. Buttons with a surface container use their resting container as the base for this mix. These values live in `toolkit/ui/palette.cpp`. Keep them out of palettes and per-view styling.
 
+Use alpha only when what is behind should show through: a transparent panel, a fade, or the `interactionOverlay` layer. Do not use it to get a weaker color. Mix two palette roles instead, so the result stays opaque over any content. For disabled text, icons, fills and outlines, use `disabledColor`, which mixes toward `Surface`.
+
 ## Decisions
 
 - One repository for everything Pollen ships. The toolkit, the docs and every component exist once, and a change across components lands in one commit.
