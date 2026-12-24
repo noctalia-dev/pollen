@@ -1,6 +1,7 @@
 #include "app/settings_window.h"
 
 #include "app/problem_panel.h"
+#include "core/input/key_chord.h"
 #include "core/input/key_modifiers.h"
 #include "core/input/key_symbols.h"
 #include "core/log.h"
@@ -1001,6 +1002,15 @@ namespace pollen {
       if (KeySymbol::isTab(e.sym)) {
         m_dispatcher.cycleTabFocus((e.modifiers & KeyMod::Shift) != 0 || e.sym == XKB_KEY_ISO_Left_Tab);
         return;
+      }
+      // Typing with nothing focused starts a search; the key itself is delivered to the field below.
+      if (m_dispatcher.focusedArea() == nullptr
+          && !m_appPicker.isOpen()
+          && e.utf32 != U' '
+          && isPlainPrintableKey(e.utf32, e.modifiers, e.preedit)) {
+        if (auto* search = m_header.search()) {
+          m_dispatcher.setFocus(search->inputArea());
+        }
       }
     }
     m_dispatcher.keyEvent(e.sym, e.utf32, e.modifiers, e.pressed, e.preedit);
