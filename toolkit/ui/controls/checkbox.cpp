@@ -150,6 +150,10 @@ void Checkbox::applyState() {
       border = focusRingColorSpec();
       borderWidth = Style::focusRingWidth * m_scale;
     }
+  } else {
+    fill = disabledColor(fill, Style::disabledAlpha);
+    border = disabledColor(border, Style::disabledAlpha);
+    glyph = disabledColor(glyph, Style::disabledAlpha);
   }
 
   m_box->setFill(fill);
@@ -157,6 +161,4 @@ void Checkbox::applyState() {
 
   m_checkGlyph->setColor(glyph);
   m_checkGlyph->setVisible(m_checked);
-
-  setOpacity(m_enabled ? 1.0F : 0.55F);
 }

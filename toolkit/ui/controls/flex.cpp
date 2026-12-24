@@ -302,13 +302,6 @@ void Flex::applyPalette() {
   m_background->setStyle(style);
 }
 
-void Flex::setSoftness(float softness) {
-  ensureBackground();
-  auto style = m_background->style();
-  style.softness = softness;
-  m_background->setStyle(style);
-}
-
 void Flex::setCardStyle(float scale, float fillOpacity, bool showBorder) {
   setFill(colorSpecFromRole(ColorRole::SurfaceContainer, fillOpacity));
   if (showBorder) {
@@ -416,7 +409,6 @@ void Flex::ensureBackground() {
           .border = rgba(0, 0, 0, 0),
           .fillMode = FillMode::Solid,
           .radius = 0.0F,
-          .softness = 0.0F,
           .borderWidth = 0.0F,
       }
   );

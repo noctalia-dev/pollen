@@ -42,11 +42,7 @@ private:
   GLint m_gradientColor1Location = -1;
   GLint m_gradientColor2Location = -1;
   GLint m_gradientColor3Location = -1;
-  GLint m_cornerShapesLocation = -1;
-  GLint m_logicalInsetLocation = -1;
   GLint m_radiiLocation = -1;
-  GLint m_noAaLocation = -1;
-  GLint m_invertFillLocation = -1;
   GLint m_borderWidthLocation = -1;
   GLint m_axisAlignedLocation = -1;
   GLint m_transformLocation = -1;

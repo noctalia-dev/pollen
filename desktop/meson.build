@@ -149,10 +149,11 @@ meson.add_devenv(_desktop_env)
 _desktop_config_lib = static_library('pollen-desktop-config',
   files(
     'config/atomic_file.cpp',
+    'config/file_lock.cpp',
     'ipc/server.cpp',
   ),
   include_directories: _desktop_include,
-  dependencies: [pollen_desktop_ipc_dep, _desktop_toml_dep, _desktop_json_dep],
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_toml_dep, _desktop_json_dep],
   cpp_args: pollen_cpp_args,
 )
 
@@ -664,7 +665,6 @@ pollen_desktop_exe = executable('pollen-desktop',
     'app/service_state_events.cpp',
     'app/settings_launcher.cpp',
     'app/shell_library.cpp',
-    'app/single_instance_lock.cpp',
     'app/xdg_paths.cpp',
     'cli/desktop.cpp',
     'main.cpp',

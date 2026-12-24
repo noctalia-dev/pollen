@@ -87,6 +87,8 @@ namespace {
       TEST_CHECK(hitsBar(x));
       host->setClipChildren(true);
       TEST_CHECK(!hitsBar(x));
+      host->setClipChildren(true, 0, 12);
+      TEST_CHECK(!hitsBar(x));
       host->setClipChildren(true, 12);
       TEST_CHECK(hitsBar(x));
       // A hovered bar widens toward the content without taking its presses.

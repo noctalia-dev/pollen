@@ -26,7 +26,7 @@
 namespace {
 
   constexpr float kMaxVisibleOptions = 6;
-  constexpr float kPlaceholderAlpha = 0.68F;
+  constexpr float kPlaceholderStrength = 0.68F;
 
   Color resolved(ColorRole role, float alpha = 1.0F) { return colorForRole(role, alpha); }
 
@@ -350,13 +350,16 @@ void Select::applyVisualState() {
 
   Color triggerBg = resolved(ColorRole::SurfaceContainer, m_surfaceOpacity);
   Color triggerBorder = resolved(ColorRole::OutlineVariant);
-  ColorSpec triggerText = selectedText().empty() ? colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha)
-                                                 : colorSpecFromRole(ColorRole::OnSurface);
+  ColorSpec triggerText = selectedText().empty()
+      ? disabledColor(colorSpecFromRole(ColorRole::OnSurfaceVariant), kPlaceholderStrength)
+      : colorSpecFromRole(ColorRole::OnSurface);
 
   if (!m_enabled) {
-    triggerBg = resolved(ColorRole::SurfaceContainer, m_surfaceOpacity * 0.75F);
-    triggerBorder = resolved(ColorRole::OutlineVariant, Style::disabledOutlineAlpha);
-    triggerText = colorSpecFromRole(ColorRole::OnSurface, 0.55F);
+    triggerBg =
+        resolveColorSpec(disabledColor(colorSpecFromRole(ColorRole::SurfaceContainer, m_surfaceOpacity), 0.75F));
+    triggerBorder =
+        resolveColorSpec(disabledColor(colorSpecFromRole(ColorRole::OutlineVariant), Style::disabledOutlineAlpha));
+    triggerText = disabledColor(colorSpecFromRole(ColorRole::OnSurface), Style::disabledAlpha);
   } else {
     triggerBg = resolveColorSpec(interactionFill(
         colorSpecFromRole(ColorRole::SurfaceContainer, m_surfaceOpacity),
@@ -384,7 +387,6 @@ void Select::applyVisualState() {
           .border = triggerBorder,
           .fillMode = FillMode::Solid,
           .radius = Style::scaledRadiusMd(),
-          .softness = 1.0F,
           .borderWidth = resolvedBorderWidth,
       }
   );

@@ -14,6 +14,21 @@
 #include <memory>
 #include <utility>
 
+namespace {
+  // Stands out on both a panel and a card.
+  constexpr ColorRole kTrackRole = ColorRole::SurfaceContainerHigh;
+
+  ColorSpec trackColor(bool enabled, float opacity) {
+    const ColorSpec color = colorSpecFromRole(kTrackRole, opacity);
+    return enabled ? color : disabledColor(color, Style::disabledAlpha);
+  }
+
+  ColorSpec separatorColor(bool enabled) {
+    const ColorSpec color = colorSpecFromRole(ColorRole::OutlineVariant);
+    return enabled ? color : disabledColor(color, Style::disabledOutlineAlpha);
+  }
+} // namespace
+
 Segmented::Segmented() {
   setDirection(FlexDirection::Horizontal);
   setAlign(FlexAlign::Stretch);
@@ -185,14 +200,17 @@ void Segmented::setEnabled(bool enabled) {
       btn->setEnabled(enabled);
     }
   }
-  setOpacity(enabled ? 1.0F : Style::disabledAlpha);
+  for (Separator* sep : m_separators) {
+    sep->setColor(separatorColor(enabled));
+  }
+  setFill(trackColor(enabled, m_surfaceOpacity));
 }
 
 std::unique_ptr<Separator> Segmented::makeSegmentSeparator() {
   auto sep = std::make_unique<Separator>();
   sep->setOrientation(SeparatorOrientation::VerticalRule);
   sep->setThickness(std::max(1.0F, Style::borderWidth * m_scale));
-  sep->setColor(colorSpecFromRole(ColorRole::OutlineVariant));
+  sep->setColor(separatorColor(m_enabled));
   sep->setFlexGrow(0.0F);
   return sep;
 }
@@ -200,6 +218,8 @@ std::unique_ptr<Separator> Segmented::makeSegmentSeparator() {
 std::unique_ptr<Button>
 Segmented::makeSegmentButton(std::string_view label, std::string_view glyph, std::size_t index) {
   auto colors = Button::defaultPalette(ButtonVariant::Tab);
+  // Clear at rest so the track shows, but the role makes the button tint its selection from the track.
+  colors.normal.bg = colorSpecFromRole(kTrackRole, 0.0F);
   colors.normal.label = colorSpecFromRole(ColorRole::OnSurfaceVariant);
   auto btn = ui::button({
       .enabled = m_enabled,
@@ -272,8 +292,7 @@ void Segmented::refreshVariants() {
 
 void Segmented::applyOuterStyle() {
   Flex::setPadding(m_outerPadding);
-  // Segments can sit directly on a panel or inside a card. Tint the actual backdrop in both cases.
-  setFill(colorSpecFromRole(ColorRole::OnSurface, 0.08F * m_surfaceOpacity));
+  setFill(trackColor(m_enabled, m_surfaceOpacity));
   clearBorder();
   setStyleRadius(Style::radiusMd, m_scale);
 }
@@ -283,6 +302,9 @@ void Segmented::doLayout(Renderer& renderer) {
     refreshVariants();
   }
   Flex::doLayout(renderer);
+  for (std::size_t i = 0; i < m_separators.size(); ++i) {
+    m_separators[i]->closeGap(renderer, *m_buttons[m_radiiMirrored ? i + 1 : i]);
+  }
   m_rovingNav.layoutOverlay(width(), height());
 }
 

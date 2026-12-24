@@ -87,6 +87,7 @@ VirtualGridView::VirtualGridView() {
   inputArea->setOnCancel([this] { cancelPointerGesture(); });
   m_inputArea = static_cast<InputArea*>(m_canvas->addChild(std::move(inputArea)));
   auto selectionBox = std::make_unique<Box>();
+  // Drawn above the tiles, which must stay visible through it.
   selectionBox->setFill(colorSpecFromRole(ColorRole::Primary, 0.14F));
   selectionBox->setBorder(colorSpecFromRole(ColorRole::Primary), Style::borderWidth);
   selectionBox->setZIndex(60);

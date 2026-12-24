@@ -80,7 +80,7 @@ SplitButton::SplitButton(ui::SplitButtonProps props) : m_scale(props.scale) {
   const float margin = Style::spaceSm * scale;
   auto divider = ui::separator({
       .out = &m_divider,
-      .color = colorSpecFromRole(ColorRole::OnSurface, 0.15F),
+      .color = colorSpecFromRole(ColorRole::OutlineVariant),
       .thickness = thickness,
       .orientation = SeparatorOrientation::VerticalRule,
       .gradientEdges = false,
@@ -103,6 +103,9 @@ void SplitButton::doLayout(Renderer& renderer) {
     m_action->arrange(renderer, {.x = start, .y = m_action->y(), .width = end - start, .height = m_action->height()});
     // The inset rule overlays the join so it takes no space away from either hit target.
     m_divider->layout(renderer);
+    if (detailsFirst) {
+      m_divider->setPosition(m_details->width() - m_divider->width(), m_divider->y());
+    }
   }
 }
 
@@ -135,7 +138,10 @@ void SplitButton::setLabels(std::string_view title, std::string_view status) {
 void SplitButton::setState(bool enabled, bool selected, float surfaceOpacity) {
   selected = enabled && selected;
   if (m_title && (m_action->enabled() != enabled || m_action->selected() != selected)) {
-    const auto ink = colorSpecFromRole(ColorRole::OnSurface, enabled ? 1.0F : Style::disabledAlpha);
+    auto ink = colorSpecFromRole(ColorRole::OnSurface);
+    if (!enabled) {
+      ink = disabledColor(ink, Style::disabledAlpha);
+    }
     m_title->setColor(ink);
     m_status->setColor(enabled && !selected ? colorSpecFromRole(ColorRole::OnSurfaceVariant) : ink);
   }

@@ -45,7 +45,6 @@ InputTextView::InputTextView(const EditBuffer& buffer, const InputArea& area)
           .radius = 2.0F,
       }
   );
-  selection->setOpacity(0.3F);
   selection->setVisible(false);
   m_selectionRect = static_cast<RectNode*>(addChild(std::move(selection)));
 
@@ -396,7 +395,6 @@ void InputTextView::resizeSelectionRects(std::size_t count) {
   while (m_selectionRects.size() < count) {
     auto rect = std::make_unique<RectNode>();
     rect->setStyle(m_selectionRect->style());
-    rect->setOpacity(0.3F);
     rect->setVisible(false);
     m_selectionRects.push_back(static_cast<RectNode*>(insertChildAt(0, std::move(rect))));
   }

@@ -150,7 +150,6 @@ namespace ui {
     std::optional<bool> passwordMode = std::nullopt;
     std::optional<bool> invalid = std::nullopt;
     std::optional<bool> frameVisible = std::nullopt;
-    std::optional<bool> embeddedOnSolidPrimary = std::nullopt;
     std::optional<float> minLayoutWidth = std::nullopt;
     std::optional<TextAlign> textAlign = std::nullopt;
     std::optional<bool> enabled = std::nullopt;
@@ -255,7 +254,6 @@ namespace ui {
     std::optional<float> radius = std::nullopt;
     std::optional<float> styleRadius = std::nullopt;
     std::optional<float> styleRadiusScale = std::nullopt;
-    std::optional<float> softness = std::nullopt;
     std::optional<float> cardStyleScale = std::nullopt;
     std::optional<float> cardStyleFillOpacity = std::nullopt;
     std::optional<float> width = std::nullopt;
@@ -406,7 +404,6 @@ namespace ui {
     std::optional<float> radius = std::nullopt;
     std::optional<float> styleRadius = std::nullopt;
     std::optional<float> styleRadiusScale = std::nullopt;
-    std::optional<float> softness = std::nullopt;
     std::optional<float> minWidth = std::nullopt;
     std::optional<float> minHeight = std::nullopt;
     std::optional<bool> fillWidth = std::nullopt;
@@ -574,7 +571,6 @@ namespace ui {
     std::optional<float> radius = std::nullopt;
     std::optional<float> styleRadius = std::nullopt;
     std::optional<float> styleRadiusScale = std::nullopt;
-    std::optional<float> softness = std::nullopt;
     std::optional<ProgressBarOrientation> orientation = std::nullopt;
     std::optional<float> progress = std::nullopt;
     std::optional<float> width = std::nullopt;

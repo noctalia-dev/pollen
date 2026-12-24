@@ -97,6 +97,8 @@ constexpr Interaction interaction(bool highlighted, bool pressed) noexcept {
 ColorSpec interactionOverlay(ColorSpec ink, Interaction state) noexcept;
 ColorSpec interactionFill(ColorSpec rest, Interaction state, ColorRole ink = ColorRole::OnSurface) noexcept;
 ColorSpec selectionFill(Interaction state = Interaction::Rest) noexcept;
+// Fades toward Surface by mixing, so content behind a disabled control does not show through. Clear stays clear.
+ColorSpec disabledColor(ColorSpec rest, float strength) noexcept;
 
 constexpr ColorSpec clearColorSpec() noexcept {
   return ColorSpec{.role = std::nullopt, .fixed = clearColor(), .alpha = 1.0F};
@@ -165,9 +167,11 @@ void setPalette(const Palette& p);
 Color colorForRoleSnapshot(ColorRole role);
 
 inline ColorSpec scrollbarTrackColor() noexcept {
-  return colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha);
+  return disabledColor(colorSpecFromRole(ColorRole::OutlineVariant), Style::disabledOutlineAlpha);
 }
-inline ColorSpec scrollbarThumbColor() noexcept { return colorSpecFromRole(ColorRole::OnSurfaceVariant, 0.5F); }
+inline ColorSpec scrollbarThumbColor() noexcept {
+  return disabledColor(colorSpecFromRole(ColorRole::OnSurfaceVariant), 0.5F);
+}
 inline ColorSpec focusRingColorSpec() noexcept { return colorSpecFromRole(ColorRole::Secondary); }
 
 // Fired after setPalette() writes. Controls subscribe in their constructor

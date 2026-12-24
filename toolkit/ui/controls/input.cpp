@@ -39,17 +39,14 @@ namespace {
   constexpr float kMinWidth = 48.0F;
   constexpr float kClearGlyphScale = 0.85F;
   constexpr float kTextInnerInset = 3.0F;
-  constexpr float kPlaceholderAlpha = 0.68F;
-  constexpr float kPrimaryPlaceholderAlpha = 0.50F;
-  constexpr float kPrimaryReadOnlyAlpha = 0.65F;
+  constexpr float kPlaceholderStrength = 0.68F;
+  constexpr float kSelectionStrength = 0.3F;
   constexpr float kWheelScrollLines = 3.0F;
   constexpr float kDragScrollEdge = 12.0F;
 
   float chromeScaleForControlHeight(float controlHeight) noexcept {
     return std::max(0.1F, controlHeight / Style::controlHeight);
   }
-
-  Color resolved(ColorRole role, float alpha = 1.0F) { return colorForRole(role, alpha); }
 
   std::int32_t byteOffsetToProtocolInt(std::size_t value) {
     return static_cast<std::int32_t>(
@@ -314,15 +311,6 @@ void Input::setFrameVisible(bool visible) {
   markPaintDirty();
 }
 
-void Input::setEmbeddedOnSolidPrimary(bool embedded) {
-  if (m_embeddedOnSolidPrimary == embedded) {
-    return;
-  }
-  m_embeddedOnSolidPrimary = embedded;
-  applyVisualState();
-  markPaintDirty();
-}
-
 void Input::setMinLayoutWidth(float width) {
   const float next = std::max(0.0F, width);
   if (m_minLayoutWidth == next) {
@@ -382,7 +370,6 @@ void Input::setEnabled(bool enabled) {
   if (m_clearButtonArea != nullptr) {
     m_clearButtonArea->setEnabled(enabled);
   }
-  setOpacity(enabled ? 1.0F : 0.55F);
   applyVisualState();
   if (!enabled) {
     textInputResetPreedit();
@@ -839,19 +826,23 @@ void Input::refreshCaret() {
 }
 
 void Input::applyVisualState() {
-  const bool focused = m_inputArea->focused();
+  const bool focused = m_enabled && m_inputArea->focused();
   const bool clearButtonHovered = m_clearButtonArea->hovered();
+  const auto paint = [this](ColorRole role, float strength = 1.0F) {
+    return disabledColor(colorSpecFromRole(role), m_enabled ? strength : strength * Style::disabledAlpha);
+  };
 
   m_background->setVisible(m_frameVisible);
   if (m_frameVisible) {
     const bool hovered = m_enabled && (m_inputArea->hovered() || clearButtonHovered);
     const auto phase = interaction(hovered, m_enabled && m_inputArea->pressed());
-    const auto rest = colorSpecFromRole(m_surfaceRole, m_surfaceOpacity);
-    const Color fill =
-        focused ? resolved(ColorRole::Surface, m_surfaceOpacity) : resolveColorSpec(interactionFill(rest, phase));
-    const Color border = m_invalid ? resolved(ColorRole::Error)
-        : focused                  ? resolveColorSpec(focusRingColorSpec())
-                                   : resolved(ColorRole::OutlineVariant);
+    const ColorSpec rest = scaleAlpha(paint(focused ? ColorRole::Surface : m_surfaceRole), m_surfaceOpacity);
+    const Color fill = resolveColorSpec(focused ? rest : interactionFill(rest, phase));
+    const Color border = resolveColorSpec(
+        m_invalid     ? paint(ColorRole::Error)
+            : focused ? focusRingColorSpec()
+                      : paint(ColorRole::OutlineVariant)
+    );
     const float resolvedBorderWidth = focused ? Style::focusRingWidth
         : Style::inputBordersEnabled()        ? Style::borderWidth
                                               : 0.0F;
@@ -862,32 +853,27 @@ void Input::applyVisualState() {
             .border = border,
             .fillMode = FillMode::Solid,
             .radius = Style::scaledRadius(Style::radiusMd, chromeScaleForControlHeight(m_controlHeight)),
-            .softness = 1.0F,
             .borderWidth = resolvedBorderWidth,
         }
     );
   }
 
   const bool readOnly = !m_inputArea->focusable() || !m_inputArea->enabled();
-  const bool onPrimary = m_embeddedOnSolidPrimary && !m_frameVisible;
-  ColorSpec text = colorSpecFromRole(onPrimary ? ColorRole::OnPrimary : ColorRole::OnSurface);
+  ColorSpec text = paint(ColorRole::OnSurface);
   if (m_invalid) {
-    text = colorSpecFromRole(ColorRole::Error);
+    text = paint(ColorRole::Error);
   } else if (m_text->showsPlaceholder()) {
-    text = onPrimary ? colorSpecFromRole(ColorRole::OnPrimary, kPrimaryPlaceholderAlpha)
-                     : colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha);
+    text = paint(ColorRole::OnSurfaceVariant, kPlaceholderStrength);
   } else if (readOnly) {
-    text = onPrimary ? colorSpecFromRole(ColorRole::OnPrimary, kPrimaryReadOnlyAlpha)
-                     : colorSpecFromRole(ColorRole::OnSurfaceVariant);
+    text = paint(ColorRole::OnSurfaceVariant);
   }
   m_text->setColors({
       .text = text,
-      .caret = resolved(onPrimary ? ColorRole::Surface : ColorRole::Primary),
-      .selection = onPrimary ? resolved(ColorRole::Surface, 0.4F) : resolved(ColorRole::Primary),
+      .caret = resolveColorSpec(paint(ColorRole::Primary)),
+      .selection = resolveColorSpec(paint(ColorRole::Primary, kSelectionStrength)),
   });
   m_clearButtonGlyph->setColor(
-      onPrimary ? resolved(ColorRole::OnPrimary, clearButtonHovered ? 1.0F : 0.72F)
-                : resolved(clearButtonHovered ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant)
+      resolveColorSpec(paint(clearButtonHovered ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant))
   );
 }
 

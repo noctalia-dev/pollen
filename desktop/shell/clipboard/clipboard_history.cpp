@@ -505,6 +505,14 @@ void ClipboardHistory::syncPersistence() {
   if (m_storageKeyProvider.state() != security::StorageKeyState::Ready) {
     return;
   }
+  std::error_code ec;
+  if (!FileUtils::createPrivateDirectories(stateDirectory(), ec)) {
+    kLog.warn("failed to create clipboard storage {}: {}", stateDirectory(), ec.message());
+  }
+  if (!m_storageLock.acquire(stateDirectory() + "/lock")) {
+    kLog.warn("clipboard storage is in use by another pollen-desktop; keeping this session's history in memory");
+    return;
+  }
   m_dataKey = m_storageKeyProvider.deriveKey(security::StorageKeyPurpose::ClipboardHistory);
   if (m_dataKey.has_value()) {
     loadPersisted();

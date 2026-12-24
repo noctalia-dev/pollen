@@ -508,7 +508,14 @@ void ClipboardService::finishRead(bool discard) {
 
   // The backup takes the buffer, which can be large; the history copy is
   // bounded by the per-kind entry limit.
-  const auto payload = std::make_shared<const std::vector<std::uint8_t>>(std::move(data));
+  auto payload = std::make_shared<const std::vector<std::uint8_t>>(std::move(data));
+  // The compositor sends our own copies back to us; share those bytes instead of holding a large image twice.
+  const auto own = std::ranges::find_if(m_outgoingSources, [&payload](const OutgoingSource& source) {
+    return *source.data == *payload;
+  });
+  if (own != m_outgoingSources.end()) {
+    payload = own->data;
+  }
   m_selectionBackup = SelectionBackup{
       .mimeTypes = clipboard_mime::offeredFor(mimeType),
       .dataMimeType = mimeType,

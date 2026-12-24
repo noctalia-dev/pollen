@@ -32,10 +32,6 @@ public:
   // setRadius/setRadii/setStyle takes over.
   void setStyleRadius(float baseRadius, float localScale = 1.0F);
   void setStyleRadii(const Radii& baseRadii, float localScale = 1.0F);
-  void setCornerShapes(const CornerShapes& corners);
-  void setLogicalInset(const RectInsets& inset);
-  void setSoftness(float softness);
-  void setNoAa(bool noAa);
 
   // Presets
   void setFlatStyle();

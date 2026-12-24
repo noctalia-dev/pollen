@@ -299,12 +299,13 @@ void Node::setParticipatesInLayout(bool participatesInLayout) {
   markLayoutDirty();
 }
 
-void Node::setClipChildren(bool clipChildren, float outsetH) {
-  if (m_clipChildren == clipChildren && m_clipOutsetH == outsetH) {
+void Node::setClipChildren(bool clipChildren, float outsetH, float outsetV) {
+  if (m_clipChildren == clipChildren && m_clipOutsetH == outsetH && m_clipOutsetV == outsetV) {
     return;
   }
   m_clipChildren = clipChildren;
   m_clipOutsetH = outsetH;
+  m_clipOutsetV = outsetV;
   markPaintDirty();
 }
 
@@ -474,8 +475,8 @@ Node* Node::hitTestImpl(Node* node, float px, float py, bool allowOverflow, cons
   const bool insideClip = inside
       || (local.x >= -node->m_clipOutsetH
           && local.x < node->width() + node->m_clipOutsetH
-          && local.y >= 0.0F
-          && local.y < node->height());
+          && local.y >= -node->m_clipOutsetV
+          && local.y < node->height() + node->m_clipOutsetV);
   if ((!allowOverflow && !inside) || (node->m_clipChildren && !insideClip)) {
     return nullptr;
   }
@@ -543,14 +544,16 @@ bool Node::mapFromScene(const Node* node, float sceneX, float sceneY, float& out
 }
 
 void Node::transformedBounds(
-    const Node* node, const Mat3& world, float& outLeft, float& outTop, float& outRight, float& outBottom, float outsetH
+    const Node* node, const Mat3& world, float& outLeft, float& outTop, float& outRight, float& outBottom,
+    float outsetH, float outsetV
 ) {
   const float right = node->width() + outsetH;
+  const float bottom = node->height() + outsetV;
   const Vec2 corners[] = {
-      world.transformPoint(-outsetH, 0.0F),
-      world.transformPoint(right, 0.0F),
-      world.transformPoint(right, node->height()),
-      world.transformPoint(-outsetH, node->height()),
+      world.transformPoint(-outsetH, -outsetV),
+      world.transformPoint(right, -outsetV),
+      world.transformPoint(right, bottom),
+      world.transformPoint(-outsetH, bottom),
   };
 
   outLeft = corners[0].x;

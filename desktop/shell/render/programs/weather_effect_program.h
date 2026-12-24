@@ -13,15 +13,15 @@ class TextureId;
 
 class WeatherEffectProgram final : public RenderExtension {
 public:
-  void ensureInitialized();
   void destroy() override;
   void abandon() noexcept override;
 
+  // Compiles the effect's program on its first draw.
   // `particles` is WeatherEffectNode's particle texture; only the Rain and Snow programs sample it.
   void draw(
       TextureId particles, float surfaceWidth, float surfaceHeight, float width, float height,
       const WeatherEffectStyle& style, const Mat3& transform = Mat3::identity()
-  ) const;
+  );
 
 private:
   static constexpr std::size_t kEffectCount = 5;
@@ -45,7 +45,7 @@ private:
     GLint particleCountLoc = -1;
   };
 
-  void initProgram(WeatherEffectType type, const char* fragSource);
+  void initProgram(std::size_t index, const char* fragSource);
 
   std::array<ProgramData, kEffectCount> m_programs;
 };

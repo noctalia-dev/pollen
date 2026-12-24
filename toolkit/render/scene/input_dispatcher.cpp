@@ -601,6 +601,12 @@ void InputDispatcher::setFocus(InputArea* area, bool preserveTextInput) {
   if (area == m_focusedArea) {
     return;
   }
+  if (area != nullptr && !area->enabled()) {
+    area = nullptr;
+    if (m_focusedArea == nullptr) {
+      return;
+    }
+  }
   InputArea* const old = m_focusedArea;
   const bool transferred = preserveTextInput
       && m_textInputService != nullptr

@@ -1,19 +1,15 @@
 #pragma once
 
 #include "shell/desktop/desktop_widget.h"
+#include "shell/media/media_player.h"
 #include "ui/palette.h"
 
-#include <cstdint>
-#include <memory>
 #include <string>
-#include <unordered_set>
+#include <unordered_map>
+#include <vector>
 
-class Button;
-class AudioVisualizer;
-class Flex;
 class HttpClient;
 class Image;
-class Label;
 class MprisService;
 class PipeWireSpectrum;
 
@@ -30,12 +26,10 @@ public:
   };
 
   DesktopMediaPlayerWidget(MprisService* mpris, HttpClient* httpClient, PipeWireSpectrum* spectrum, Options options);
-  ~DesktopMediaPlayerWidget() override;
 
   void create() override;
   void layout(Renderer& renderer) override;
-  bool wantsSecondTicks() const override { return true; }
-  bool needsFrameTick() const override;
+  bool needsFrameTick() const override { return m_player.needsFrameTick(); }
   void onFrameTick(float deltaMs, Renderer& renderer) override;
   void setEditorPreview(bool enabled) noexcept override;
   bool applySetting(
@@ -46,60 +40,13 @@ public:
 private:
   void doLayout(Renderer& renderer) override;
   void doUpdate(Renderer& renderer) override;
-  std::vector<Label*> fontLabels() const override { return {m_title, m_artist}; }
-  void layoutHorizontal(Renderer& renderer, float scale);
-  void layoutVertical(Renderer& renderer, float scale);
-  void layoutBoxed(Renderer& renderer, float width, float height);
-  void layoutButtons(Renderer& renderer, float scale, bool vertical);
-  void layoutDecorations();
-  void refreshArtworkTextures(Renderer& renderer);
-  void sync(Renderer& renderer);
-  void syncSpectrum();
-  void updateSpectrumSubscription();
-  void updateVisualizerColor();
-  void applyShadow();
-  bool hasActiveMedia() const;
-  bool shouldBeVisible() const;
-  bool applyVisibility();
-  void setVisibilityCollapsed(bool collapsed);
+  std::vector<Label*> fontLabels() const override { return m_player.labels(); }
+  void layoutBackdrop(Renderer& renderer);
+  void syncVisibility();
 
   MprisService* m_mpris;
-  HttpClient* m_httpClient;
-  PipeWireSpectrum* m_spectrum;
-  bool m_vertical;
-  ColorSpec m_color;
-  bool m_shadow;
-  bool m_hideWhenNoMedia = false;
-  bool m_albumArtBackground = false;
-  int m_albumArtBlur = 24;
-  bool m_audioVisualizerEnabled = false;
+  MediaPlayer m_player;
+  Options m_options;
   bool m_editorPreview = false;
-  bool m_visible = true;
-  bool m_visibilityInitialized = false;
-
-  Image* m_artwork = nullptr;
-  Image* m_backgroundArtwork = nullptr;
-  AudioVisualizer* m_audioVisualizer = nullptr;
-  Label* m_title = nullptr;
-  Label* m_artist = nullptr;
-  Flex* m_controls = nullptr;
-  Button* m_prev = nullptr;
-  Button* m_playPause = nullptr;
-  Button* m_next = nullptr;
-
-  std::string m_lastTitle;
-  std::string m_lastArtist;
-  std::string m_lastArtUrl;
-  std::string m_artPath;
-  std::string m_lastPlaybackStatus;
-  bool m_lastCanGoPrevious = false;
-  bool m_lastCanGoNext = false;
-  std::uint64_t m_spectrumListenerId = 0;
-  bool m_pendingSpectrumUpdate = false;
-  float m_visualizerX = 0.0F;
-  float m_visualizerY = 0.0F;
-  float m_visualizerWidth = 0.0F;
-  float m_visualizerHeight = 0.0F;
-  std::unordered_set<std::string> m_pendingArtDownloads;
-  std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);
+  Image* m_backdrop = nullptr;
 };

@@ -484,26 +484,37 @@ void main() {
 }
 )";
 
-} // namespace
-
-void WallpaperProgram::ensureInitialized() {
-  if (m_programs[0].program.isValid()) {
-    return;
+  const char* fragmentSource(WallpaperTransition transition) {
+    switch (transition) {
+    case WallpaperTransition::Fade:
+      return kFadeFragment;
+    case WallpaperTransition::Wipe:
+      return kWipeFragment;
+    case WallpaperTransition::Disc:
+      return kDiscFragment;
+    case WallpaperTransition::Stripes:
+      return kStripesFragment;
+    case WallpaperTransition::Zoom:
+      return kZoomFragment;
+    case WallpaperTransition::Honeycomb:
+      return kHoneycombFragment;
+    case WallpaperTransition::Vortex:
+      return kVortexFragment;
+    case WallpaperTransition::Pixel:
+      return kPixelFragment;
+    case WallpaperTransition::Diamond:
+      return kDiamondFragment;
+    case WallpaperTransition::Golden:
+      return kGoldenFragment;
+    case WallpaperTransition::Melt:
+      return kMeltFragment;
+    case WallpaperTransition::Crt:
+      return kCrtFragment;
+    }
+    return nullptr;
   }
 
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Fade), kFadeFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Wipe), kWipeFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Disc), kDiscFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Stripes), kStripesFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Zoom), kZoomFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Honeycomb), kHoneycombFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Vortex), kVortexFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Pixel), kPixelFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Diamond), kDiamondFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Golden), kGoldenFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Melt), kMeltFragment);
-  initProgram(static_cast<std::size_t>(WallpaperTransition::Crt), kCrtFragment);
-}
+} // namespace
 
 void WallpaperProgram::destroy() {
   for (auto& pd : m_programs) {
@@ -569,15 +580,19 @@ void WallpaperProgram::initProgram(std::size_t index, const char* fragSource) {
   }
 }
 
-void WallpaperProgram::draw(const WallpaperDrawParams& p) const {
-  auto idx = static_cast<std::size_t>(p.transition);
-  if (idx >= kTransitionCount || !m_programs[idx].program.isValid() || p.quadWidth <= 0.0F || p.quadHeight <= 0.0F) {
+void WallpaperProgram::draw(const WallpaperDrawParams& p) {
+  const auto idx = static_cast<std::size_t>(p.transition);
+  const char* const fragment = fragmentSource(p.transition);
+  if (fragment == nullptr || p.quadWidth <= 0.0F || p.quadHeight <= 0.0F) {
     return;
   }
   if (p.from.kind == WallpaperSourceKind::Image && p.from.texture == 0) {
     return;
   }
 
+  if (!m_programs[idx].program.isValid()) {
+    initProgram(idx, fragment);
+  }
   const auto& pd = m_programs[idx];
   const TransitionParams& tp = p.params;
 
@@ -707,7 +722,5 @@ void WallpaperProgram::draw(const WallpaperDrawParams& p) const {
 }
 
 void drawWallpaper(RenderBackend& backend, const WallpaperDrawParams& params) {
-  auto& program = backend.extension<WallpaperProgram>();
-  program.ensureInitialized();
-  program.draw(params);
+  backend.extension<WallpaperProgram>().draw(params);
 }

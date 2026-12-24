@@ -90,7 +90,7 @@ private:
   int m_analysisBandCount = 32;
   int m_lowerCutoff = 20;
   int m_upperCutoff = 20000;
-  float m_noiseReduction = 0.77F;
+  float m_noiseReduction = 0.5F;
   bool m_smoothing = true;
   int m_frameRateHz = 60;
   std::vector<float> m_analysisBands;

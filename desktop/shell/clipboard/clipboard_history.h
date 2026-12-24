@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/config_limits.h"
+#include "config/file_lock.h"
 #include "security/storage_key_provider.h"
 #include "shell/clipboard/clipboard_thumbnailer.h"
 
@@ -101,6 +102,8 @@ private:
   bool m_retention = true;
   std::size_t m_maxEntries = static_cast<std::size_t>(pollen::desktop::config::kClipboardHistoryDefaultEntries);
   security::StorageKeyProvider& m_storageKeyProvider;
+  // Held by the one process that may use the stored history; saving deletes payloads it does not know about.
+  FileLock m_storageLock;
   std::optional<security::SecureKey> m_dataKey;
   // The stored history was read, or there is none, so saving cannot lose it.
   bool m_writable = false;

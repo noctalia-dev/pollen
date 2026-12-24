@@ -16,33 +16,6 @@ enum class GradientDirection {
   Vertical,
 };
 
-enum class CornerShape {
-  Convex,
-  Concave,
-};
-
-struct CornerShapes {
-  CornerShape tl = CornerShape::Convex;
-  CornerShape tr = CornerShape::Convex;
-  CornerShape br = CornerShape::Convex;
-  CornerShape bl = CornerShape::Convex;
-};
-
-constexpr bool operator==(const CornerShapes& lhs, const CornerShapes& rhs) noexcept {
-  return lhs.tl == rhs.tl && lhs.tr == rhs.tr && lhs.br == rhs.br && lhs.bl == rhs.bl;
-}
-
-struct RectInsets {
-  float left = 0.0F;
-  float top = 0.0F;
-  float right = 0.0F;
-  float bottom = 0.0F;
-};
-
-constexpr bool operator==(const RectInsets& lhs, const RectInsets& rhs) noexcept {
-  return lhs.left == rhs.left && lhs.top == rhs.top && lhs.right == rhs.right && lhs.bottom == rhs.bottom;
-}
-
 // Per-corner radii: top-left, top-right, bottom-right, bottom-left.
 // Implicit construction from a single float sets all four corners uniformly,
 // so existing `.radius = value` assignments continue to compile unchanged.
@@ -89,12 +62,7 @@ struct RoundedRectStyle {
   FillMode fillMode = FillMode::Solid;
   GradientDirection gradientDirection = GradientDirection::Horizontal;
   std::array<GradientStop, 4> gradientStops{};
-  CornerShapes corners{};
-  RectInsets logicalInset{};
   Radii radius;
-  float softness = 1.0F;
-  bool noAa = false;
-  bool invertFill = false;
   float borderWidth = 0.0F;
 };
 
@@ -103,13 +71,8 @@ constexpr bool operator==(const RoundedRectStyle& lhs, const RoundedRectStyle& r
       && lhs.border == rhs.border
       && lhs.fillMode == rhs.fillMode
       && lhs.gradientDirection == rhs.gradientDirection
-      && lhs.corners == rhs.corners
       && lhs.gradientStops == rhs.gradientStops
-      && lhs.logicalInset == rhs.logicalInset
       && lhs.radius == rhs.radius
-      && lhs.softness == rhs.softness
-      && lhs.noAa == rhs.noAa
-      && lhs.invertFill == rhs.invertFill
       && lhs.borderWidth == rhs.borderWidth;
 }
 

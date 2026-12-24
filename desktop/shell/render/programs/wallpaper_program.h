@@ -16,11 +16,11 @@ class RenderBackend;
 
 class WallpaperProgram final : public RenderExtension {
 public:
-  void ensureInitialized();
   void destroy() override;
   void abandon() noexcept override;
 
-  void draw(const WallpaperDrawParams& params) const;
+  // Compiles the transition's program on its first draw; each one holds a few hundred KB of driver memory.
+  void draw(const WallpaperDrawParams& params);
 
 private:
   static constexpr std::size_t kTransitionCount = 12;

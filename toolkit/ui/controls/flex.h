@@ -67,7 +67,6 @@ public:
   // Explicit fixed color.
   void setBorder(const Color& color, float width);
   void clearBorder();
-  void setSoftness(float softness);
 
   // Default app card chrome: filled surface variant with a soft outline.
   // Section card background. The outline follows the [shell].card_borders

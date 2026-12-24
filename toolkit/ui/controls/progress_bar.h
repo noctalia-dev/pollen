@@ -31,7 +31,6 @@ public:
   // Bind the track/fill radius to the live corner-radius scale until an
   // explicit setRadius takes over.
   void setStyleRadius(float baseRadius, float localScale = 1.0F);
-  void setSoftness(float softness);
   void setOrientation(ProgressBarOrientation orientation);
 
   // Reference line drawn above the fill at a 0-1 position along the track axis (0 = left, or bottom when vertical),

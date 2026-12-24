@@ -58,9 +58,7 @@ void WeatherEffectNode::setParticles(TextureManager& textures, std::span<const W
 void WeatherEffectNode::draw(RenderBackend& backend, const CustomDrawContext& context) const {
   auto style = m_style;
   style.bgColor.a *= context.opacity;
-  auto& program = backend.extension<WeatherEffectProgram>();
-  program.ensureInitialized();
-  program.draw(
+  backend.extension<WeatherEffectProgram>().draw(
       m_particleTexture.id, context.surfaceWidth, context.surfaceHeight, context.width, context.height, style,
       context.transform
   );

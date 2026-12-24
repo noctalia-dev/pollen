@@ -6,8 +6,10 @@
 #include "ui/action_overlay.h"
 #include "ui/builders.h"
 
+#include <algorithm>
 #include <linux/input-event-codes.h>
 #include <utility>
+#include <vector>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace {
@@ -240,13 +242,13 @@ namespace {
     const auto& track = dynamic_cast<const RectNode&>(*group->children().front()).style();
     const auto& left = dynamic_cast<const RectNode&>(*first.children().front()).style();
     const auto& right = dynamic_cast<const RectNode&>(*second.children().front()).style();
-    const auto rest = resolveColorSpec(selectionFill());
-    TEST_CHECK(track.fill.a > 0 && track.fill.a < 1);
-    TEST_CHECK(right.fill == clearColor() && left.fill == rest);
+    const auto rest = lerpColor(palette.surfaceContainerHigh, palette.primary, 0.20F);
+    const auto restHover = lerpColor(palette.surfaceContainerHigh, palette.primary, 0.28F);
+    TEST_CHECK(track.fill == palette.surfaceContainerHigh);
+    TEST_CHECK(right.fill.a == 0 && left.fill == rest);
     TEST_CHECK(first.label()->color() == palette.onSurface && second.label()->color() == palette.onSurfaceVariant);
-    const auto fullAlpha = track.fill.a;
     group->setSurfaceOpacity(0.75F);
-    TEST_NEAR(track.fill.a, fullAlpha * 0.75F, 0.001F);
+    TEST_NEAR(track.fill.a, 0.75F, 0.001F);
     InputDispatcher input;
     input.setSceneRoot(group.get());
     const float x = second.x() + second.width() / 2;
@@ -255,12 +257,49 @@ namespace {
     TEST_CHECK(right.fill == lerpColor(clearColor(), palette.onSurface, 0.1F));
     TEST_CHECK(left.fill == rest && second.label()->color() == palette.onSurface);
     click(input, x, y);
-    TEST_CHECK(group->selectedIndex() == 1 && right.fill == resolveColorSpec(selectionFill(Interaction::Hover)));
+    TEST_CHECK(group->selectedIndex() == 1 && right.fill == restHover);
     input.pointerLeave();
-    TEST_CHECK(left.fill == clearColor() && right.fill == rest);
+    TEST_CHECK(left.fill.a == 0 && right.fill == rest);
     TEST_CHECK(first.label()->color() == palette.onSurfaceVariant && second.label()->color() == palette.onSurface);
     key(input, XKB_KEY_Tab);
     TEST_CHECK(right.border == palette.secondary && left.borderWidth == 0);
+  }
+
+  void segmentsTouchAtFractionalScale(bool rtl) {
+    class FractionalRenderer final : public UiTestRenderer {
+    public:
+      float renderScale() const noexcept override { return 1.25F; }
+    } renderer;
+    Style::setRtl(rtl);
+    auto group = ui::segmented({
+        .options = std::vector<ui::SegmentedOption>{
+            {.label = "Built-in"}, {.label = "From wallpaper"}, {.label = "Community"}, {.label = "Custom"}
+        },
+    });
+    group->layout(renderer);
+    std::vector<const Node*> row;
+    for (const auto& child : group->children()) {
+      if (dynamic_cast<const Button*>(child.get()) || dynamic_cast<const Separator*>(child.get())) {
+        row.push_back(child.get());
+      }
+    }
+    std::ranges::sort(row, {}, [](const Node* node) { return node->x(); });
+    TEST_CHECK(row.size() == 7);
+    for (std::size_t i = 1; i < row.size(); ++i) {
+      TEST_NEAR(row[i - 1]->x() + row[i - 1]->width(), row[i]->x(), 0.001F);
+    }
+    TEST_NEAR(row[1]->width() * 1.25F, 1.0F, 0.001F);
+    Style::setRtl(false);
+  }
+
+  void shortSeparatorsStaySolid(Renderer& renderer) {
+    const auto edgeAlpha = [&](float height) {
+      auto rule = ui::separator({.orientation = SeparatorOrientation::VerticalRule, .height = height});
+      rule->layout(renderer);
+      return dynamic_cast<const RectNode&>(*rule->children().front()).style().gradientStops.front().color.a;
+    };
+    TEST_CHECK(edgeAlpha(Style::controlHeight) == 1.0F);
+    TEST_CHECK(edgeAlpha(200.0F) == 0.0F);
   }
 
   void radioFocus(Renderer& renderer) {
@@ -321,5 +360,8 @@ int main() {
   splitActions(renderer, false);
   splitActions(renderer, true);
   radioFocus(renderer);
+  shortSeparatorsStaySolid(renderer);
+  segmentsTouchAtFractionalScale(false);
+  segmentsTouchAtFractionalScale(true);
   segmentStates(renderer);
 }

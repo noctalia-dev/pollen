@@ -86,15 +86,6 @@ void ProgressBar::applyStyleRadius() {
   applyRadius(Style::scaledRadius(*m_styleRadiusBase, m_styleRadiusScale));
 }
 
-void ProgressBar::setSoftness(float softness) {
-  auto style = m_track->style();
-  style.softness = softness;
-  m_track->setStyle(style);
-  auto fillStyle = m_fill->style();
-  fillStyle.softness = softness;
-  m_fill->setStyle(fillStyle);
-}
-
 void ProgressBar::setProgress(float progress) {
   m_progress = std::clamp(progress, 0.0F, 1.0F);
   updateGeometry();

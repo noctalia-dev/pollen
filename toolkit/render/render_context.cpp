@@ -199,7 +199,7 @@ namespace {
         const float aaSlack = minDevScale < 1.0F ? std::min(2.0F / minDevScale, 32.0F) : 2.0F;
         const float borderW = std::max(0.0F, style.borderWidth);
         const float maxBorderW = borderW > 0.0F ? borderW + 1.0F / minDevScale : 0.0F;
-        const float pad = std::max(maxBorderW + std::max(0.0F, style.softness) + aaSlack, aaSlack);
+        const float pad = maxBorderW + aaSlack;
         emitEntry(transformLocalRectToBuffer(
             worldTransform, -pad, -pad, node->width() + pad, node->height() + pad, scaleX, scaleY, bw, bh
         ));
@@ -330,9 +330,10 @@ namespace {
     bool childHasClip = hasClip;
 
     if (node->clipChildren()) {
-      if (node->clipOutsetH() > 0.0F) {
+      if (node->clipOutsetH() > 0.0F || node->clipOutsetV() > 0.0F) {
         Node::transformedBounds(
-            node, worldTransform, boundsLeft, boundsTop, boundsRight, boundsBottom, node->clipOutsetH()
+            node, worldTransform, boundsLeft, boundsTop, boundsRight, boundsBottom, node->clipOutsetH(),
+            node->clipOutsetV()
         );
       }
       childClipLeft = hasClip ? std::max(childClipLeft, boundsLeft) : boundsLeft;

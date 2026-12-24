@@ -151,6 +151,14 @@ ColorSpec interactionFill(ColorSpec rest, Interaction state, ColorRole ink) noex
   return rest;
 }
 
+ColorSpec disabledColor(ColorSpec rest, float strength) noexcept {
+  if (rest.role || rest.fixed.a > 0.0F) {
+    rest.tint = ColorRole::Surface;
+    rest.tintAmount = 1.0F - strength;
+  }
+  return rest;
+}
+
 ColorSpec selectionFill(Interaction state) noexcept {
   auto fill = colorSpecFromRole(ColorRole::Surface);
   fill.tint = ColorRole::Primary;

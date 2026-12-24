@@ -260,6 +260,9 @@ LayoutSize Stepper::doMeasure(Renderer& renderer, const LayoutConstraints& const
 void Stepper::doLayout(Renderer& renderer) {
   syncValueFieldMinWidth(renderer);
   Flex::doLayout(renderer);
+  const bool mirrored = m_increment->x() < m_decrement->x();
+  (mirrored ? m_separatorAfterValue : m_separatorBeforeValue)
+      ->closeGap(renderer, mirrored ? *m_increment : *m_decrement);
   if (m_decrement != nullptr) {
     m_decrement->updateInputArea();
   }

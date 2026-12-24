@@ -400,7 +400,10 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
     const float rowHeight = separator ? separatorHeight : itemHeight;
     const auto ink = entry.destructive ? ColorRole::Error : ColorRole::OnSurface;
     const auto shortcutInk = entry.destructive ? ColorRole::Error : ColorRole::OnSurfaceVariant;
-    const float contentOpacity = entry.enabled || entry.header ? 1.0F : Style::disabledAlpha;
+    const auto paint = [dimmed = !entry.enabled && !entry.header](ColorRole role) {
+      const ColorSpec color = colorSpecFromRole(role);
+      return dimmed ? disabledColor(color, Style::disabledAlpha) : color;
+    };
 
     auto row = std::make_unique<InputArea>();
     row->setFrameSize(rowWidth, rowHeight);
@@ -450,8 +453,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             .out = &togglePtr,
             .glyph = std::string(toggleGlyph),
             .glyphSize = glyphSize,
-            .color = colorSpecFromRole(ink),
-            .opacity = contentOpacity,
+            .color = paint(ink),
         });
         glyph->measure(renderer);
         glyph->setPosition(8.0F * scale + indent, (rowHeight - glyph->height()) * 0.5F);
@@ -463,8 +465,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             .out = &iconPtr,
             .glyph = entry.glyph,
             .glyphSize = glyphSize,
-            .color = colorSpecFromRole(ink),
-            .opacity = contentOpacity,
+            .color = paint(ink),
         });
         icon->measure(renderer);
         icon->setPosition(leadingIconStart(entry, scale, toggleSlot), (rowHeight - icon->height()) * 0.5F);
@@ -513,11 +514,10 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           .out = &labelPtr,
           .text = entry.label,
           .font = {.size = fontSize, .weight = entry.header ? FontWeight::Bold : FontWeight::Normal},
-          .color = colorSpecFromRole(entry.header ? ColorRole::OnSurfaceVariant : ink),
+          .color = paint(entry.header ? ColorRole::OnSurfaceVariant : ink),
           .maxWidth = labelWidth,
           .maxLines = 1,
           .ellipsize = entry.ellipsize,
-          .opacity = contentOpacity,
       });
       label->setVisible(labelWidth > 0.0F);
       label->measure(renderer);
@@ -531,11 +531,10 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             .out = &shortcutPtr,
             .text = entry.shortcut,
             .font = {.size = fontSize},
-            .color = colorSpecFromRole(shortcutInk),
+            .color = paint(shortcutInk),
             .maxWidth = acceleratorWidth,
             .maxLines = 1,
             .textAlign = TextAlign::End,
-            .opacity = contentOpacity,
         });
         shortcut->measure(renderer);
         shortcut->setPosition(
@@ -549,8 +548,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             .out = &chevronPtr,
             .glyph = m_submenuDirection == ContextSubmenuDirection::Right ? "chevron-right" : "chevron-left",
             .glyphSize = glyphSize,
-            .color = colorSpecFromRole(ink),
-            .opacity = contentOpacity,
+            .color = paint(ink),
         });
         chevron->measure(renderer);
         chevron->setPosition(rowWidth - 8.0F * scale - chevron->width(), (rowHeight - chevron->height()) * 0.5F);
@@ -600,7 +598,8 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       const bool chosen = m_variant == ContextMenuVariant::Picker && isChecked(entry);
       if (m_variant == ContextMenuVariant::Picker) {
         // Separate adjacent selection and hover fills without gaps in the hit targets.
-        rowBgPtr->setLogicalInset({.top = scale, .bottom = scale});
+        rowBgPtr->setPosition(0.0F, scale);
+        rowBgPtr->setSize(rowWidth, rowHeight - 2.0F * scale);
       }
       const ItemPart parts[] = {
           {labelPtr, ink}, {togglePtr, ink}, {iconPtr, ink}, {shortcutPtr, shortcutInk}, {chevronPtr, ink}

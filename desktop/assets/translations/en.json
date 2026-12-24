@@ -808,9 +808,6 @@
         "weather": "Weather"
       }
     },
-    "media": {
-      "nothing-playing": "Nothing Playing"
-    },
     "volume": {
       "mic": "Mic",
       "muted": "Muted",

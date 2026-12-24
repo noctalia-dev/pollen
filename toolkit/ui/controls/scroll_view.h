@@ -68,7 +68,6 @@ public:
   // explicit setRadius/setCardStyle takes over. The default radiusMd binding
   // subscribes only once a fill or border makes the background visible.
   void setStyleRadius(float baseRadius, float localScale = 1.0F);
-  void setSoftness(float softness);
   // Section card background. The outline follows the [shell].card_borders
   // toggle unless a caller passes an explicit showBorder.
   void setCardStyle(float scale = 1.0F, float fillOpacity = 1.0F, bool showBorder = Style::cardBordersEnabled());
@@ -147,7 +146,6 @@ private:
   float m_viewportWidth = 0.0F;
   float m_backgroundBorderWidth = 0.0F;
   float m_backgroundRadius = Style::scaledRadiusMd();
-  float m_backgroundSoftness = 1.0F;
   bool m_scrollbarShown = false;
   bool m_showScrollbar = true;
   bool m_scrollbarInside = false;

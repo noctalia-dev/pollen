@@ -190,7 +190,7 @@ void AudioSpectrumProgram::draw(
         sum += bandValues[static_cast<std::size_t>(j)];
       }
       wavePoints[static_cast<std::size_t>(i)] =
-          kWaveBaseline + (1.0F - kWaveBaseline) * std::pow(sum / static_cast<float>(s1 - s0), 0.4F);
+          kWaveBaseline + (1.0F - kWaveBaseline) * std::pow(sum / static_cast<float>(s1 - s0), 0.7F);
     }
     bandValues = std::move(wavePoints);
 
@@ -262,6 +262,9 @@ void AudioSpectrumProgram::draw(
         const float topY0 = crossAxisLen - waveCross(pos0, offset, scale);
         const float topY1 = crossAxisLen - waveCross(pos1, offset, scale);
         const float bottomY = crossAxisLen;
+        // The skirt must not push a flat wave's fill past the baseline.
+        const float fillY0 = std::min(topY0 + aa, bottomY);
+        const float fillY1 = std::min(topY1 + aa, bottomY);
 
         const float t0 = pointCount <= 1 ? 0.0F : std::clamp(pos0 / static_cast<float>(pointCount - 1), 0.0F, 1.0F);
         const float t1 = pointCount <= 1 ? 0.0F : std::clamp(pos1 / static_cast<float>(pointCount - 1), 0.0F, 1.0F);
@@ -275,29 +278,29 @@ void AudioSpectrumProgram::draw(
         if (horizontal) {
           pushVertex(m_vertices, x0, topY0 - aa, fade0);
           pushVertex(m_vertices, x1, topY1 - aa, fade1);
-          pushVertex(m_vertices, x0, topY0 + aa, color0);
-          pushVertex(m_vertices, x0, topY0 + aa, color0);
+          pushVertex(m_vertices, x0, fillY0, color0);
+          pushVertex(m_vertices, x0, fillY0, color0);
           pushVertex(m_vertices, x1, topY1 - aa, fade1);
-          pushVertex(m_vertices, x1, topY1 + aa, color1);
-          pushVertex(m_vertices, x0, topY0 + aa, color0);
+          pushVertex(m_vertices, x1, fillY1, color1);
+          pushVertex(m_vertices, x0, fillY0, color0);
           pushVertex(m_vertices, x0, bottomY, color0);
-          pushVertex(m_vertices, x1, topY1 + aa, color1);
+          pushVertex(m_vertices, x1, fillY1, color1);
           pushVertex(m_vertices, x0, bottomY, color0);
           pushVertex(m_vertices, x1, bottomY, color1);
-          pushVertex(m_vertices, x1, topY1 + aa, color1);
+          pushVertex(m_vertices, x1, fillY1, color1);
         } else {
           pushVertex(m_vertices, topY0 - aa, x0, fade0);
           pushVertex(m_vertices, topY1 - aa, x1, fade1);
-          pushVertex(m_vertices, topY0 + aa, x0, color0);
-          pushVertex(m_vertices, topY0 + aa, x0, color0);
+          pushVertex(m_vertices, fillY0, x0, color0);
+          pushVertex(m_vertices, fillY0, x0, color0);
           pushVertex(m_vertices, topY1 - aa, x1, fade1);
-          pushVertex(m_vertices, topY1 + aa, x1, color1);
-          pushVertex(m_vertices, topY0 + aa, x0, color0);
+          pushVertex(m_vertices, fillY1, x1, color1);
+          pushVertex(m_vertices, fillY0, x0, color0);
           pushVertex(m_vertices, bottomY, x0, color0);
-          pushVertex(m_vertices, topY1 + aa, x1, color1);
+          pushVertex(m_vertices, fillY1, x1, color1);
           pushVertex(m_vertices, bottomY, x0, color0);
           pushVertex(m_vertices, bottomY, x1, color1);
-          pushVertex(m_vertices, topY1 + aa, x1, color1);
+          pushVertex(m_vertices, fillY1, x1, color1);
         }
       }
     };
@@ -361,7 +364,9 @@ void AudioSpectrumProgram::draw(
   glUseProgram(m_program.id());
   glUniform2f(m_surfaceSizeLocation, surfaceWidth, surfaceHeight);
   glUniform2f(m_pixelScaleLocation, safePixelScaleX, safePixelScaleY);
-  const bool canSnapToDevice = !compactBars && std::abs(transform.m[1]) < 0.0001F && std::abs(transform.m[3]) < 0.0001F;
+  // Snapping would stair-step the wave's antialiased edge.
+  const bool canSnapToDevice =
+      !style.wave && !compactBars && std::abs(transform.m[1]) < 0.0001F && std::abs(transform.m[3]) < 0.0001F;
   glUniform1f(m_snapToDeviceLocation, canSnapToDevice ? 1.0F : 0.0F);
   glUniformMatrix3fv(m_transformLocation, 1, GL_FALSE, transform.m.data());
 

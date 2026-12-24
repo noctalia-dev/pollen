@@ -164,7 +164,7 @@ If you used `[[control_center.shortcuts]]`, add those tiles to the columns yours
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `show_visualizer` | bool | `true` | Show the PipeWire audio visualizer beside the playback controls. |
+| `show_visualizer` | bool | `true` | Show the audio visualizer wave along the bottom of the media view. |
 
 ## `[osd]`
 

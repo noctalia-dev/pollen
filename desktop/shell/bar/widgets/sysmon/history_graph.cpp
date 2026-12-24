@@ -70,7 +70,6 @@ namespace shell::sysmon {
   void HistoryGraph::syncBackground() {
     RoundedRectStyle style;
     style.fill = colorForRole(ColorRole::SurfaceContainer);
-    style.softness = 0.5F;
     m_background->setStyle(style);
     m_background->setStyleRadius(Style::radiusSm);
   }

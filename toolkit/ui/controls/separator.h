@@ -26,6 +26,8 @@ public:
   // Empty space added on both sides of the rule, along the rule's cross axis
   // (top+bottom for a horizontal rule, left+right for a vertical one).
   void setSpacing(float spacing);
+  // Flex snaps positions but not widths to buffer pixels. Stretches the control left of a vertical rule up to it.
+  void closeGap(Renderer& renderer, Node& left) const;
 
 protected:
   LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
@@ -33,6 +35,7 @@ protected:
 
 private:
   bool ruleIsHorizontal() const;
+  float snappedThickness(const Renderer& renderer) const;
   void applyPalette();
 
   RectNode* m_rectStart = nullptr;

@@ -43,6 +43,19 @@ namespace {
 
 int main() {
   {
+    auto root = std::make_unique<Node>();
+    auto* area = addArea(*root);
+    auto* disabled = addArea(*root);
+    disabled->setEnabled(false);
+    InputDispatcher dispatcher;
+    dispatcher.setSceneRoot(root.get());
+    dispatcher.setFocus(disabled);
+    TEST_CHECK(dispatcher.focusedArea() == nullptr && !disabled->focused());
+    dispatcher.setFocus(area);
+    dispatcher.setFocus(disabled);
+    TEST_CHECK(dispatcher.focusedArea() == nullptr && !area->focused() && !disabled->focused());
+  }
+  {
     Node root;
     root.setSize(100.0F, 100.0F);
     auto* area = addArea(root);

@@ -89,26 +89,6 @@ void Box::applyStyleRadius() {
   syncStyle();
 }
 
-void Box::setCornerShapes(const CornerShapes& corners) {
-  m_style.corners = corners;
-  syncStyle();
-}
-
-void Box::setLogicalInset(const RectInsets& inset) {
-  m_style.logicalInset = inset;
-  syncStyle();
-}
-
-void Box::setSoftness(float softness) {
-  m_style.softness = softness;
-  syncStyle();
-}
-
-void Box::setNoAa(bool noAa) {
-  m_style.noAa = noAa;
-  syncStyle();
-}
-
 void Box::setSize(float w, float h) {
   Node::setSize(w, h);
   m_rect->setFrameSize(w, h);
@@ -143,10 +123,7 @@ void Box::setFlatStyle() {
   m_style.border = resolveColorSpec(m_border);
   m_style.borderWidth = m_borderWidth;
   m_style.fillMode = FillMode::Solid;
-  m_style.corners = {};
-  m_style.logicalInset = {};
   m_style.radius = 0;
-  m_style.softness = 0;
   syncStyle();
 }
 
@@ -165,9 +142,6 @@ void Box::setPanelStyle(bool showBorder) {
   m_style.border = resolveColorSpec(m_border);
   m_style.borderWidth = m_borderWidth;
   m_style.fillMode = FillMode::Solid;
-  m_style.corners = {};
-  m_style.logicalInset = {};
-  m_style.softness = 1.0F;
   setStyleRadius(Style::radiusXl);
 }
 

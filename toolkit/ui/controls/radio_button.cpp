@@ -109,12 +109,12 @@ void RadioButton::applyState() {
     return;
   }
 
-  ColorSpec fill = colorSpecFromRole(ColorRole::Surface);
-  ColorSpec border = colorSpecFromRole(ColorRole::OutlineVariant);
-  if (m_checked) {
-    fill = colorSpecFromRole(ColorRole::Primary);
-    border = colorSpecFromRole(ColorRole::Primary);
-  }
+  const auto paint = [this](ColorRole role) {
+    const ColorSpec color = colorSpecFromRole(role);
+    return m_enabled ? color : disabledColor(color, Style::disabledAlpha);
+  };
+  ColorSpec fill = paint(m_checked ? ColorRole::Primary : ColorRole::Surface);
+  const ColorSpec border = paint(m_checked ? ColorRole::Primary : ColorRole::OutlineVariant);
   const bool focused = m_enabled && m_inputArea->focused() && InputDispatcher::keyboardModality();
   if (m_enabled) {
     fill = interactionFill(
@@ -127,11 +127,8 @@ void RadioButton::applyState() {
       focused ? focusRingColorSpec() : border, (focused ? Style::focusRingWidth : Style::borderWidth) * m_scale
   );
 
-  const ColorSpec innerFill =
-      m_checked ? colorSpecFromRole(ColorRole::OnPrimary) : colorSpecFromRole(ColorRole::Surface);
+  const ColorSpec innerFill = paint(m_checked ? ColorRole::OnPrimary : ColorRole::Surface);
   m_inner->setFill(innerFill);
   m_inner->setBorder(innerFill, 0.0F);
   m_inner->setVisible(m_checked);
-
-  setOpacity(m_enabled ? 1.0F : Style::disabledAlpha);
 }
