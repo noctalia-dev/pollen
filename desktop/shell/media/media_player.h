@@ -62,10 +62,10 @@ public:
 
   void layout(Renderer& renderer, float width, float height);
   // Place the wave in the coordinates of the created root, after layout(). It rises from `bottom`, which can lie
-  // outside the root when the host lets it bleed through its padding, to the top of the controls.
+  // outside the root when the host lets it bleed through its padding, to the middle of the controls.
   void placeVisualizer(float x, float bottom, float width);
   void update(Renderer& renderer);
-  // Whether the wave is still moving or waiting to be hidden.
+  // Whether the wave is still moving or waiting to fade out.
   bool needsFrameTick() const;
   // Returns whether the wave changed and needs a repaint.
   bool onFrameTick(float deltaMs);
@@ -84,6 +84,7 @@ private:
     Glyph* artworkGlyph = nullptr;
     Image* artwork = nullptr;
     Flex* track = nullptr;
+    Flex* names = nullptr;
     Label* title = nullptr;
     Label* artist = nullptr;
     Label* album = nullptr;
@@ -118,6 +119,7 @@ private:
   std::unique_ptr<Flex> createControls();
   std::unique_ptr<Button>
   controlButton(Button** out, std::string_view glyph, std::function<void(MprisService&)> action);
+  void scrollOnHover(Label& label);
   void applyScale();
   std::optional<MprisPlayerInfo> currentPlayer(Clock::time_point now);
   void showPlayer(Renderer& renderer, const MprisPlayerInfo& player, Clock::time_point now);
@@ -139,6 +141,8 @@ private:
   bool m_vertical = false;
   bool m_active = false;
   bool m_visualizerEnabled = true;
+  // Faded in, or on the way there.
+  bool m_visualizerShown = false;
   std::uint64_t m_spectrumListenerId = 0;
 
   View m_view;
