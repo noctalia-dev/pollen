@@ -15,39 +15,31 @@
 
 namespace {
 
-  // Slot in m_programs. Fog has no slot of its own; draw() renders it with the Cloud program.
-  std::optional<std::size_t> programIndex(WeatherEffectType type) {
+  struct EffectShader {
+    std::size_t index; // slot in m_programs
+    const char* fragment;
+  };
+
+  std::optional<EffectShader> effectShader(WeatherEffectType type) {
     switch (type) {
     case WeatherEffectType::Sun:
-      return 0;
+      return EffectShader{0, weather_effect_shader::kSunFragment};
     case WeatherEffectType::Snow:
-      return 1;
+      return EffectShader{1, weather_effect_shader::kSnowFragment};
     case WeatherEffectType::Rain:
-      return 2;
+      return EffectShader{2, weather_effect_shader::kRainFragment};
     case WeatherEffectType::Cloud:
-      return 3;
+    case WeatherEffectType::Fog: // Cloud with alternative=1
+      return EffectShader{3, weather_effect_shader::kCloudFragment};
     case WeatherEffectType::Stars:
-      return 4;
+      return EffectShader{4, weather_effect_shader::kStarsFragment};
     case WeatherEffectType::None:
-    case WeatherEffectType::Fog:
       return std::nullopt;
     }
     return std::nullopt;
   }
 
 } // namespace
-
-void WeatherEffectProgram::ensureInitialized() {
-  if (m_programs[0].program.isValid()) {
-    return;
-  }
-
-  initProgram(WeatherEffectType::Sun, weather_effect_shader::kSunFragment);
-  initProgram(WeatherEffectType::Snow, weather_effect_shader::kSnowFragment);
-  initProgram(WeatherEffectType::Rain, weather_effect_shader::kRainFragment);
-  initProgram(WeatherEffectType::Cloud, weather_effect_shader::kCloudFragment);
-  initProgram(WeatherEffectType::Stars, weather_effect_shader::kStarsFragment);
-}
 
 void WeatherEffectProgram::destroy() {
   for (auto& pd : m_programs) {
@@ -61,10 +53,10 @@ void WeatherEffectProgram::abandon() noexcept {
   }
 }
 
-void WeatherEffectProgram::initProgram(WeatherEffectType type, const char* fragSource) {
+void WeatherEffectProgram::initProgram(std::size_t index, const char* fragSource) {
   std::string fullFrag = std::string(weather_effect_shader::kCommonFragment) + fragSource;
 
-  auto& pd = m_programs[programIndex(type).value()];
+  auto& pd = m_programs[index];
   pd.program.create(weather_effect_shader::kVertexShader, fullFrag.c_str());
 
   auto id = pd.program.id();
@@ -90,20 +82,16 @@ void WeatherEffectProgram::initProgram(WeatherEffectType type, const char* fragS
 void WeatherEffectProgram::draw(
     TextureId particles, float surfaceWidth, float surfaceHeight, float width, float height,
     const WeatherEffectStyle& style, const Mat3& transform
-) const {
-  if (style.type == WeatherEffectType::None || width <= 0.0F || height <= 0.0F) {
+) {
+  const auto shader = effectShader(style.type);
+  if (!shader.has_value() || width <= 0.0F || height <= 0.0F) {
     return;
   }
 
-  // Fog reuses the Cloud shader with alternative=1
-  const bool isFog = style.type == WeatherEffectType::Fog;
-  const auto effectType = isFog ? WeatherEffectType::Cloud : style.type;
-  const auto idx = programIndex(effectType);
-  if (!idx.has_value() || !m_programs[*idx].program.isValid()) {
-    return;
+  if (!m_programs[shader->index].program.isValid()) {
+    initProgram(shader->index, shader->fragment);
   }
-
-  const auto& pd = m_programs[*idx];
+  const auto& pd = m_programs[shader->index];
 
   static constexpr float kQuad[] = {
       0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
@@ -134,7 +122,7 @@ void WeatherEffectProgram::draw(
     glUniform1f(pd.radiusLoc, style.radius);
   }
   if (pd.alternativeLoc >= 0) {
-    glUniform1f(pd.alternativeLoc, isFog ? 1.0F : 0.0F);
+    glUniform1f(pd.alternativeLoc, style.type == WeatherEffectType::Fog ? 1.0F : 0.0F);
   }
   if (pd.particlesLoc >= 0) {
     glActiveTexture(GL_TEXTURE0);
