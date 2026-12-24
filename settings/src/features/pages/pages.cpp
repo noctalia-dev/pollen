@@ -115,6 +115,14 @@ namespace pollen {
     return choose;
   }
 
+  std::unique_ptr<Node> Pages::sharedAppearanceRow() {
+    auto shared = linkRow({}, i18n::tr("settings.navigation.edit-shared-appearance"), [this] {
+      m_page.navigate({"bars-panels", "shared-appearance"}, {});
+    });
+    shared->setTabFocusKey("edit-shared-appearance");
+    return shared;
+  }
+
   void Pages::resetPage(const Page& current, std::string_view target) {
     SettingsState::Edits removed;
     if (current.inlineSection()) {
@@ -328,6 +336,9 @@ namespace pollen {
       summary->addChild(std::move(accounts));
     }
     m_host.controls.addSettingRows(*summary, essentials);
+    if (bars) {
+      summary->addChild(sharedAppearanceRow());
+    }
     addOptionSection(content, m_page.navigation, p, std::move(heading), std::move(summary), std::move(more));
   }
 
@@ -486,12 +497,8 @@ namespace pollen {
       }
     }
     const bool surface = p.extra == PageExtra::BarManager;
-    if (surface || p.id == "panels") {
-      auto shared = linkRow({}, i18n::tr("settings.navigation.edit-shared-appearance"), [this] {
-        m_page.navigate({"bars-panels", "shared-appearance"}, {});
-      });
-      shared->setTabFocusKey("edit-shared-appearance");
-      content.addChild(std::move(shared));
+    if (p.id == "panels") {
+      content.addChild(sharedAppearanceRow());
     }
     std::vector<const Setting*> fieldsToShow;
     for (const auto& field : settings()) {

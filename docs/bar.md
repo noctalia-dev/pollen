@@ -18,12 +18,12 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 ## Add or move a widget
 
 1. Open **Settings → Bars & Panels → Bars** and select a bar. The check mark shows which bar you’re editing. Look for **Dock** to find the bar that holds it.
-2. Open **Widget sections**. On a horizontal bar, **Start**, **Center** and **End** run from left to right.
+2. Find **Widgets**. On a horizontal bar, **Start**, **Center** and **End** run from left to right.
 3. Choose **Add widget** or drag a widget into place. The line shows where it will go. Click a widget to open its settings, then press **Esc** to return to the bar layout.
 
 You can also middle-click a widget on the bar to open its settings directly. On a Dock icon, middle-click closes a window instead.
 
-Changes apply immediately. Turn off **Enabled** to hide a widget without losing its place or settings. To turn it back on, click it in **Widget sections**. **Reset widget** restores that instance’s settings without removing it from the bar.
+Changes apply immediately. Turn off **Enabled** to hide a widget without losing its place or settings. To turn it back on, click it under **Widgets**. **Reset widget** restores that instance’s settings without removing it from the bar.
 
 Removing the last copy of a widget created in Settings discards its settings. Widgets defined in configuration files are preserved.
 
@@ -31,7 +31,7 @@ Removing the last copy of a widget created in Settings discards its settings. Wi
 
 Open the widget’s **Mouse actions** and select a click or scroll direction. Search for a desktop action or enter a command to run. Choose **No action** to disable that gesture. Reset it to follow the bar or widget default again.
 
-If you change middle-click, you can still open the widget from **Widget sections**. Some gestures belong to individual items, such as clicking a workspace to switch to it, and cannot be reassigned.
+If you change middle-click, you can still open the widget from **Widgets**. Some gestures belong to individual items, such as clicking a workspace to switch to it, and cannot be reassigned.
 
 ## Show two time zones
 
@@ -39,23 +39,23 @@ Add a second **Clock** and set its time zone to `Europe/Berlin`. Leave the first
 
 ## Change one display
 
-Under **Editing**, choose **Shared settings** to change the bar or widget for every display that follows the shared value. A note under a customized option shows which display has its own value, or how many do.
+Under **Apply changes to**, choose **All displays** to change the bar or widget for every display that follows the shared value. A note under a customized option shows which display has its own value, or how many do.
 
 Choose a display to change just that screen. For example, choose your external monitor, open **Workspaces** and turn off **Enabled** to hide it only on that monitor.
 
-Set the clock to show seconds on one display and it still follows shared changes to its time zone. **Reset widget** only resets the scope shown under **Editing**.
+Set the clock to show seconds on one display and it still follows shared changes to its time zone. **Reset widget** only resets the scope shown under **Apply changes to**.
 
 Displays with their own settings are marked **Custom**, and each option you changed says which display it applies to. Choose **Use shared value** to undo one change or **Reset display** to use the shared bar again. For a display defined in a file, **Reset page** restores its file settings.
 
 ## Manage bars
 
-Choose **Add bar** to create a bar. Choose **Manage** to rename, remove or reorder a bar. **Move earlier** and **Move later** change the order on all displays. When two bars reserve space on the same edge and layer, the earlier one sits closer to the edge. Swapping the top bar and bottom dock won’t move them to different edges.
+Choose **Manage bars** to add, rename, remove or reorder a bar. **Move earlier** and **Move later** change the order on all displays. When two bars reserve space on the same edge and layer, the earlier one sits closer to the edge. Swapping the top bar and bottom dock won’t move them to different edges.
 
 You can reorder bars and edit their settings even if you defined them in a configuration file. To rename or remove a bar or monitor entry defined in a file, edit that file.
 
 ## Keep related items together
 
-In **Widget sections**, choose **Group widgets**. Select one or more widgets and click **Group**. They keep their order and take the place of the first selected widget in the section. Drag the group by its handle to move them together.
+Under **Widgets**, choose the **Group widgets** icon beside **Add widget**. Select one or more widgets and click **Group**. They keep their order and take the place of the first selected widget in the section. Drag the group by its handle to move them together.
 
 Open the group to add widgets or reorder them. Turn on **Accordion** to show only the first widget until you move the pointer over it. Turn off the group’s **Background** to keep the widgets together without drawing a box around them.
 
@@ -79,4 +79,4 @@ Select the **Bar options** heading to change spacing, shape, fonts and widget co
 
 In **Settings → Bars & Panels**, find **Screen frame** below **Shared appearance**. Set **Frame thickness** to match the bottom bar’s **Edge margin** (8 px in the built-in layout). The dock joins the frame without a border or shadow between them. Increase the margin by 1 px to leave a gap. Hiding the dock leaves the frame in place.
 
-Change the opacity, blur, shadow or outline for all bars, the frame and attached panels under **Shared appearance**. Resetting a bar leaves these settings alone.
+Change the opacity, blur, shadow or outline for all bars, the frame and attached panels under **Shared appearance**. **Bar options** links there too. Resetting a bar leaves these settings alone.

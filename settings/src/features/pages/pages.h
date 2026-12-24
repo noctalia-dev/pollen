@@ -66,6 +66,7 @@ namespace pollen {
     void addInlineSection(Flex& content, const Page& p);
     void addOptions(Flex& content, const Page& p, const std::vector<const Setting*>& fields);
     std::unique_ptr<Node> wallpaperRow();
+    std::unique_ptr<Node> sharedAppearanceRow();
     std::unique_ptr<Button> resetButton(const Page& p);
     void resetPage(const Page& current, std::string_view target = {});
 

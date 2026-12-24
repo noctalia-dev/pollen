@@ -101,9 +101,6 @@ namespace pollen {
         },
         ButtonVariant::Ghost, Style::controlHeightSm
     ));
-    auto add = addButton(i18n::tr("settings.widgets.add-bar"), begin(BarAction::Add));
-    add->setEnabled(editable);
-    header->addChild(std::move(add));
     manager->addChild(std::move(header));
     if (m_manageBars && bars.size() > 1) {
       manager->addChild(text(
@@ -129,6 +126,9 @@ namespace pollen {
     if (m_manageBars && m_barAction == BarAction::None) {
       auto commands = row(Style::spaceXs);
       commands->setWrap(true);
+      auto add = addButton(i18n::tr("settings.widgets.add-bar"), begin(BarAction::Add));
+      add->setEnabled(editable);
+      commands->addChild(std::move(add));
       if (bars.size() > 1) {
         for (int delta : {-1, 1}) {
           auto move = button(
@@ -199,8 +199,8 @@ namespace pollen {
       manager->addChild(std::move(confirm));
     }
 
-    addDisplayScope(*manager, contentWidth, false);
     content.addChild(std::move(manager));
+    addDisplayScope(content, contentWidth, false);
   }
 
   void WidgetsEditor::addDisplayScope(Flex& content, float contentWidth, bool widget) {
@@ -336,15 +336,14 @@ namespace pollen {
       title->setPadding(0, marker);
       title->addChild(icon(slot.icon, Style::fontSizeTitle));
       title->addChild(text(i18n::tr(slot.titleKey), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold));
-      title->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
       title->addChild(ui::spacer());
       if (std::ranges::any_of(items, [](const auto& item) {
             return !item.starts_with(desktop::ipc::kGroupTokenPrefix);
           })) {
         auto group = button(
-            i18n::tr("settings.widgets.select"), "", [this, key] { chooseMembers(key); }, ButtonVariant::Ghost,
-            Style::controlHeightSm
+            "", "layers-subtract", [this, key] { chooseMembers(key); }, ButtonVariant::Ghost, Style::controlHeightSm
         );
+        group->setTooltip(i18n::tr("settings.widgets.select"));
         group->setEnabled(editable && m_host.model.groups().edit != BarEdit::Unsupported);
         title->addChild(std::move(group));
       }
