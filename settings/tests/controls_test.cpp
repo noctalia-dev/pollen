@@ -528,20 +528,20 @@ namespace {
     for (const auto* key : {"shell.font.family", "shell.font.monospace", "bar.font.family"}) {
       const auto& field = setting(key);
       TEST_CHECK(model.set(field, std::string("Unlisted Family")));
-      auto control = parts::fontFamilyControl(dialogs, model, field, 240, true, apply(field));
-      auto& line = field.inheritsFrom.empty() ? child<Flex>(*control, 0) : *control;
-      auto& trigger = child<Button>(line, 0);
-      TEST_CHECK(trigger.label()->text() == "Unlisted Family");
-      child<Button>(line, 1).inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
-      TEST_CHECK(model.get(field) == Value{""});
+      const auto label = [&] {
+        return std::string(parts::fontFamilyControl(dialogs, model, field, 240, true, apply(field))->label()->text());
+      };
+      TEST_CHECK(label() == "Unlisted Family");
+      TEST_CHECK(model.set(field, std::string{}));
       TEST_CHECK(!field.scalar() || !model.changed(field));
+      TEST_CHECK(label() == (field.inheritsFrom.empty() ? model.fontFamily(field) : "Inherit"));
     }
     const auto& mono = setting("shell.font.monospace");
     TEST_CHECK(mono.essential && setting("shell.font.family").essential);
     UiTestRenderer renderer;
     auto root = ui::box({.width = 740, .height = 640});
     auto control = parts::fontFamilyControl(dialogs, model, mono, 240, true, apply(mono));
-    child<Button>(child<Flex>(*control, 0), 0).inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+    control->inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
     dialogs.sync(*root, renderer);
     TEST_CHECK(dialogs.visible() && input.focusedArea());
     if (const auto& families = ::text::installedFontFamilies(::text::FontRole::Monospace); !families.empty()) {
@@ -561,7 +561,7 @@ namespace {
     dialogs.sync(*root, renderer);
     const auto& local = setting("widget.clock.font.family");
     auto widgetFamily = parts::fontFamilyControl(dialogs, model, local, 240, true, apply(local));
-    child<Button>(*widgetFamily, 0).inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+    widgetFamily->inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
     dialogs.sync(*root, renderer);
     TEST_CHECK(dialogs.visible() && input.focusedArea());
     for (int i = 0; i < 12; ++i) {

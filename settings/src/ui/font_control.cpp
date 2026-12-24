@@ -76,16 +76,14 @@ namespace pollen::parts {
     }
   } // namespace
 
-  std::unique_ptr<Flex> fontFamilyControl(
+  std::unique_ptr<Button> fontFamilyControl(
       Dialogs& dialogs, const Model& model, const Setting& field, float width, bool active,
       const std::function<void(Value)>& onChange
   ) {
-    const auto value = selected(model, field.id);
     const auto current = model.fontFamily(field);
-    const bool local = !field.inheritsFrom.empty();
-    const auto resetText = i18n::tr(local ? "settings.controls.inherit" : "settings.options.system-default");
+    const bool inherited = !field.inheritsFrom.empty() && selected(model, field.id).empty();
     auto trigger = button(
-        local && value.empty() ? resetText : current, "search",
+        inherited ? i18n::tr("settings.controls.inherit") : current, "search",
         [&dialogs, &field, current, onChange] {
           dialogs.openPicker(
               [&field, current, onChange](const std::function<void()>& finish) {
@@ -99,25 +97,12 @@ namespace pollen::parts {
         },
         ButtonVariant::Outline
     );
-    trigger->setMaxWidth(width - Style::controlHeightSm - Style::spaceXs);
+    trigger->label()->setFontFamily(current);
+    trigger->setMaxWidth(width);
     trigger->setEnabled(active);
     trigger->setTooltip(current);
     trigger->inputArea()->setTabFocusKey(field.id);
-    auto reset =
-        button("", "refresh", [onChange] { onChange(std::string{}); }, ButtonVariant::Ghost, Style::controlHeightSm);
-    const bool widget = field.storage == Storage::Widget;
-    reset->setEnabled(active && (local && !widget ? !value.empty() : model.changed(field)));
-    reset->setTooltip(widget && !model.monitorScope().empty() ? i18n::tr("settings.controls.use-shared") : resetText);
-    auto line = row(Style::spaceXs);
-    line->addChild(std::move(trigger));
-    line->addChild(std::move(reset));
-    if (!local) {
-      auto choice = ui::column({.align = FlexAlign::Center, .gap = Style::spaceSm});
-      choice->addChild(std::move(line));
-      choice->addChild(sample(role(field) == FontRole::Monospace ? "monospace" : "", width));
-      return choice;
-    }
-    return line;
+    return trigger;
   }
 
   std::unique_ptr<Select> fontWeightControl(

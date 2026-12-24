@@ -126,62 +126,75 @@ namespace pollen {
       }
     }
 
-    std::unique_ptr<Flex> settingCopy(const Setting& s, const PageHost& page) {
-      auto hint = umbriel::displayHint(page.config.umbriel().feedback(), page.model, s);
-      auto copy = copyBlock(s.title(), hint.empty() ? s.description() : i18n::tr(hint), Style::fontSizeBody);
-      if (s.source == ChoiceSource::GtkThemes) {
-        const auto& catalog = page.config.gtkThemes();
-        const auto& selected = std::get<std::string>(page.model.get(s));
-        const auto* const notice = !catalog.writable                  ? "settings.templates.gtk-unavailable"
-            : catalog.failed                                          ? "settings.templates.gtk-failed"
-            : catalog.changedExternally                               ? "settings.templates.gtk-external"
-            : !selected.empty() && !catalog.themes.contains(selected) ? "settings.templates.gtk-missing"
-            : catalog.themes.empty()                                  ? "settings.templates.gtk-empty"
-                                                                      : nullptr;
-        if (notice) {
-          copy->addChild(
-              text(i18n::tr(notice), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
-          );
-        }
-      }
-      if (s.placeholder()) {
-        copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
-      }
-      if (auto hintText = displayException(page.model, s); !hintText.empty()) {
-        copy->addChild(text(hintText, Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
-      }
-      const bool display = !page.model.monitorScope().empty();
-      if (s.storage != Storage::Widget
-          || (!display && s.inheritsFrom.empty())
-          || !page.model.changed(s)
-          || s.control == Control::FontFamily
-          || s.control == Control::Color) {
-        return copy;
-      }
-      auto reset = button(
-          "", "refresh",
-          [&page, &s] {
-            if (page.config.canEditDesktop()) {
-              page.model.resetWidgetField(s);
-              page.config.commit(s);
-            }
-          },
-          ButtonVariant::Ghost, Style::controlHeightSm
-      );
-      reset->setTooltip(i18n::tr(display ? "settings.controls.use-shared" : "settings.widgets.inherit"));
-      reset->setEnabled(page.config.canEditDesktop());
-      reset->inputArea()->setTabFocusKey(s.id + ".reset");
-      auto line = row(Style::spaceXs);
-      line->setFlexGrow(1);
-      line->addChild(std::move(copy));
-      line->addChild(std::move(reset));
-      return line;
-    }
-
   } // namespace
 
   SettingControls::SettingControls(PageHost page, SettingControlsHost host)
       : m_page(std::move(page)), m_host(std::move(host)), m_palettes(m_page), m_templates(m_page) {}
+
+  std::unique_ptr<Flex> SettingControls::settingCopy(const Setting& s) {
+    const auto& model = m_page.model;
+    auto hint = umbriel::displayHint(m_page.config.umbriel().feedback(), model, s);
+    auto copy = copyBlock(s.title(), hint.empty() ? s.description() : i18n::tr(hint), Style::fontSizeBody);
+    if (s.source == ChoiceSource::GtkThemes) {
+      const auto& catalog = m_page.config.gtkThemes();
+      const auto& selected = std::get<std::string>(model.get(s));
+      const auto* const notice = !catalog.writable                  ? "settings.templates.gtk-unavailable"
+          : catalog.failed                                          ? "settings.templates.gtk-failed"
+          : catalog.changedExternally                               ? "settings.templates.gtk-external"
+          : !selected.empty() && !catalog.themes.contains(selected) ? "settings.templates.gtk-missing"
+          : catalog.themes.empty()                                  ? "settings.templates.gtk-empty"
+                                                                    : nullptr;
+      if (notice) {
+        copy->addChild(
+            text(i18n::tr(notice), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+        );
+      }
+    }
+    if (s.placeholder()) {
+      copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
+    }
+    if (auto hintText = displayException(model, s); !hintText.empty()) {
+      copy->addChild(text(hintText, Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+    }
+    const bool widget = s.storage == Storage::Widget;
+    const bool display = !model.monitorScope().empty();
+    // Dropdowns outside widgets list their default as an option. The font picker has no such entry.
+    // A bar field changed for one display offers "Use shared value" in its row instead.
+    const bool resettable = widget ? (display || !s.inheritsFrom.empty()) && s.control != Control::Color
+                                   : s.control == Control::FontFamily && !(display && s.surface());
+    if (!resettable || !model.changed(s)) {
+      return copy;
+    }
+    auto reset = button(
+        "", "refresh",
+        [this, &s, widget] {
+          if (!m_page.config.canEditDesktop()) {
+            return;
+          }
+          if (widget) {
+            m_page.model.resetWidgetField(s);
+            m_page.config.commit(s);
+          } else {
+            change(s, std::string{});
+          }
+        },
+        ButtonVariant::Ghost, Style::controlHeightSm
+    );
+    reset->setTooltip(
+        i18n::tr(
+            widget                       ? (display ? "settings.controls.use-shared" : "settings.widgets.inherit")
+                : s.inheritsFrom.empty() ? "settings.options.system-default"
+                                         : "settings.controls.inherit"
+        )
+    );
+    reset->setEnabled(m_page.config.canEditDesktop());
+    reset->inputArea()->setTabFocusKey(s.id + ".reset");
+    auto line = row(Style::spaceXs);
+    line->setFlexGrow(1);
+    line->addChild(std::move(copy));
+    line->addChild(std::move(reset));
+    return line;
+  }
 
   void SettingControls::addSections(
       Flex& content, const std::vector<const Setting*>& all, bool nested, std::unique_ptr<Node> reset
@@ -259,7 +272,7 @@ namespace pollen {
       block->setPadding(Style::spaceMd);
       const bool community = s.id == "theme.templates.community_ids";
       if (s.id != "theme.templates.builtin_ids" && !community) {
-        block->addChild(settingCopy(s, m_page));
+        block->addChild(settingCopy(s));
       }
       const bool home = s.id == "control_center.home_left";
       if (community) {
@@ -319,7 +332,7 @@ namespace pollen {
     auto line = rowWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
     line->setPadding(Style::spaceMd, Style::spaceMd);
     line->setMinHeight(64);
-    auto copy = settingCopy(s, m_page);
+    auto copy = settingCopy(s);
     if (rowWidth < 650) {
       copy->setFlexGrow(0);
     }
@@ -439,16 +452,16 @@ namespace pollen {
             themes.emplace(name, name);
           }
           const auto& current = id.empty() ? catalog.current : id;
-          return themeField(m_page.renderer(), std::move(themes), current, id.empty(), width, active, apply);
+          return themeField(m_page.renderer(), themes, current, id.empty(), width, active, apply);
         }
         const auto& desktop = m_page.config.desktop();
         const auto current = desktop.iconTheme(m_page.model);
-        auto block = ui::column({.align = FlexAlign::Center, .gap = Style::spaceSm});
-        block->addChild(themeField(
+        auto line = row(Style::spaceMd);
+        line->addChild(apps::iconThemePreview(m_page.renderer(), current, m_page.requestLayout));
+        line->addChild(themeField(
             m_page.renderer(), iconThemes(id, desktop.systemIconTheme()), current, id.empty(), width, active, apply
         ));
-        block->addChild(apps::iconThemePreview(m_page.renderer(), current, m_page.requestLayout));
-        return block;
+        return line;
       }
       auto choices = s.source == ChoiceSource::DisplayModes ? m_page.model.displayChoices(s)
           : s.source == ChoiceSource::Palettes              ? m_page.model.palettes

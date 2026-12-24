@@ -1808,7 +1808,7 @@
         },
         "font": {
           "family": {
-            "description": "Choose Inherit to use the interface font for widgets on this bar.",
+            "description": "Widgets on this bar use the interface font until you choose one.",
             "label": "Font family"
           },
           "italic": {

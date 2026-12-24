@@ -66,7 +66,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `umbriel_overview_close_on_launch_enabled` | bool | `false` | Close the overview when you start an app from the launcher. |
 | `umbriel_overview_type_to_launch_enabled` | bool | `false` | On Umbriel, type a letter or number in the overview to start a launcher search. |
 
-Choosing an icon theme in **Appearance** also sets the account preference for compatible apps on other desktops. The reset button restores the previous preference unless another app has changed it. The picker shows each theme name once. If several folders share a name, Pollen keeps the selected folder or uses the one set for your account.
+Choosing an icon theme in **Appearance** also sets the account preference for compatible apps on other desktops. **System default** restores the previous preference unless another app has changed it. The picker shows each theme name once. If several folders share a name, Pollen keeps the selected folder or uses the one set for your account.
 
 ## `[shell.animation]`
 

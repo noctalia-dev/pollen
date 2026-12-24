@@ -30,43 +30,40 @@ namespace pollen::parts {
   }
 
   std::unique_ptr<Node> themeField(
-      Renderer& renderer, std::map<std::string, std::string> themes, const std::string& current, bool inherited,
-      float width, bool active, std::function<void(const std::string&)> apply
+      Renderer& renderer, const std::map<std::string, std::string>& themes, const std::string& current, bool inherited,
+      float width, bool active, std::function<void(const std::string&)> apply, std::function<void()> custom
   ) {
-    StringList names, ids;
-    std::optional<std::size_t> selected;
-    for (auto& [name, id] : themes) {
-      if (id == current) {
-        selected = names.size();
-      }
+    StringList names{i18n::tr("settings.options.system-default")}, ids{""};
+    for (const auto& [name, id] : themes) {
       names.push_back(name);
-      ids.push_back(std::move(id));
+      ids.push_back(id);
     }
-    const auto system = i18n::tr("settings.options.system-default");
+    if (custom) {
+      names.push_back(i18n::tr("settings.controls.custom"));
+    }
+    // An unlisted theme lands on Custom, or past the end without it.
+    const auto selected = static_cast<std::size_t>(std::ranges::find(ids, current) - ids.begin());
+    const bool listed = selected < names.size();
     const auto fitted = selectWidth(renderer, names, width);
-    auto controls = row(Style::spaceXs);
-    controls->addChild(
-        ui::select({
-            .options = std::move(names),
-            .selectedIndex = selected,
-            .clearSelection = !selected,
-            .placeholder = current.empty() ? system : current,
-            .fontSize = Style::fontSizeCaption,
-            .notifyOnReselect = inherited,
-            .enabled = active && !themes.empty(),
-            .width = fitted,
-            .height = Style::controlHeight,
-            .onSelectionChanged = [apply, ids = std::move(ids)](std::size_t index, std::string_view) {
-              apply(ids.at(index));
-            },
-        })
-    );
-    auto reset =
-        button("", "refresh", [apply = std::move(apply)] { apply(""); }, ButtonVariant::Ghost, Style::controlHeightSm);
-    reset->setEnabled(active && !inherited);
-    reset->setTooltip(system);
-    controls->addChild(std::move(reset));
-    return controls;
+    return ui::select({
+        .options = std::move(names),
+        .selectedIndex = listed ? std::optional(selected) : std::nullopt,
+        .clearSelection = !listed,
+        .placeholder = current,
+        .fontSize = Style::fontSizeCaption,
+        .notifyOnReselect = inherited,
+        .enabled = active,
+        .width = fitted,
+        .height = Style::controlHeight,
+        .onSelectionChanged = [apply = std::move(apply), custom = std::move(custom),
+                               ids = std::move(ids)](std::size_t index, std::string_view) {
+          if (index < ids.size()) {
+            apply(ids[index]);
+          } else {
+            custom();
+          }
+        },
+    });
   }
 
   std::unique_ptr<Node> colorField(

@@ -95,6 +95,9 @@ namespace pollen::cursors {
             break;
           }
         }
+        if (images.size() == 4) {
+          break;
+        }
       }
       return images;
     }

@@ -672,13 +672,15 @@ namespace pollen {
     }
     const auto add = [&](const Setting& def, auto field, std::unique_ptr<Node> control) {
       auto line = fieldRow(def.title());
-      auto reset = button(
-          "", "refresh", [change, field] { change(field, std::nullopt); }, ButtonVariant::Ghost, Style::controlHeightSm
-      );
-      reset->setTooltip(i18n::tr("settings.widgets.inherit"));
-      reset->setEnabled((group.*field).has_value());
-      reset->inputArea()->setTabFocusKey(def.id + ".reset");
-      line->addChild(std::move(reset));
+      if ((group.*field).has_value()) {
+        auto reset = button(
+            "", "refresh", [change, field] { change(field, std::nullopt); }, ButtonVariant::Ghost,
+            Style::controlHeightSm
+        );
+        reset->setTooltip(i18n::tr("settings.widgets.inherit"));
+        reset->inputArea()->setTabFocusKey(def.id + ".reset");
+        line->addChild(std::move(reset));
+      }
       line->addChild(std::move(control));
       style.addChild(std::move(line));
     };

@@ -133,9 +133,8 @@ a compositor.
   Add another Dock to a thin top bar for a compact window list with its own pins.
   Use **Fit to contents** to center a bar around its widgets. Reserving
   space still covers the entire screen edge. Use a monitor override to
-  change the layout on one display. Choose **Inherit** for
-  a widget’s font to follow the bar, or for the bar’s font to follow the
-  interface font.
+  change the layout on one display. Reset a widget’s font to follow the bar,
+  or the bar’s font to follow the interface font.
 - In **Keyboard shortcuts**, edit an inherited shortcut to change its
   keys or action. The recorder keeps your previous choice if the keys
   are taken in the current submap. Changing the **Mod** key keeps all

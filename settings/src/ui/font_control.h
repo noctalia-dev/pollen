@@ -5,7 +5,7 @@
 #include <functional>
 #include <memory>
 
-class Flex;
+class Button;
 class Select;
 
 namespace pollen {
@@ -13,7 +13,8 @@ namespace pollen {
   class Model;
 
   namespace parts {
-    std::unique_ptr<Flex> fontFamilyControl(
+    // Opens the font picker. The button names the font in its own typeface.
+    std::unique_ptr<Button> fontFamilyControl(
         Dialogs& dialogs, const Model& model, const Setting& field, float width, bool active,
         const std::function<void(Value)>& onChange
     );

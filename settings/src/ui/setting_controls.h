@@ -57,6 +57,8 @@ namespace pollen {
     void closeListPicker(std::string_view field = {});
 
   private:
+    // The title and description of a setting, with a reset button when its own value can be dropped.
+    std::unique_ptr<Flex> settingCopy(const Setting& s);
     // Rebuilds the row or rule field that shows `field`.
     void refreshControl(const Setting& field);
     void setColor(const Setting& field, const std::string& value);

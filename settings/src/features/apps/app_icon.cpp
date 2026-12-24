@@ -35,14 +35,13 @@ namespace pollen::apps {
   std::unique_ptr<Node> iconThemePreview(Renderer& renderer, std::string theme, std::function<void()> loaded) {
     const IconContext context{std::move(theme), renderer.bufferScale().x, std::move(loaded)};
     auto strip = parts::row(Style::spaceSm);
-    strip->setJustify(FlexJustify::Center);
     // Themes such as Adwaita supply file type icons even when applications ship their own artwork.
     for (const char* name :
          {"folder", "user-home", "web-browser", "utilities-terminal", "accessories-text-editor", "preferences-system",
           "text-x-generic", "image-x-generic", "audio-x-generic", "video-x-generic"}) {
       if (auto image = iconImage({.desktopIcon = name, .fallbackIcon = {}}, 24, renderer, context)) {
         strip->addChild(std::move(image));
-        if (strip->children().size() == 6) {
+        if (strip->children().size() == 4) {
           break;
         }
       }
