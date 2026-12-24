@@ -5,6 +5,7 @@
 #include "ui/style.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace bar_interaction {
   struct Span {
@@ -68,21 +69,38 @@ namespace bar_interaction {
     box.setRadius(std::min(Style::radiusMd * scale, cross * 0.25F));
   }
 
+  // Turn the anchor's outer padding into half the gap before the next icon appears.
+  inline Span anchorSegment(Span slice, Span content, Span shell, float revealed, bool opensBefore) {
+    if (revealed <= 0.F) {
+      return shell;
+    }
+    const float gap = 2.F * (opensBefore ? content.start - slice.start : slice.end - content.end);
+    if (revealed < gap) {
+      const float closed = shell.size() - revealed;
+      if (opensBefore) {
+        slice.start = std::lerp(shell.end - closed, slice.start, revealed / gap);
+      } else {
+        slice.end = std::lerp(shell.start + closed, slice.end, revealed / gap);
+      }
+    }
+    return slice;
+  }
+
   // Slice and parent origin are in shell coordinates, even for nested tray icons.
   inline void highlightSegment(
       Box& box, bool vertical, Span slice, float length, float cross, float radius, float border, float scale,
       float parentMain = 0.F, float parentCross = 0.F
   ) {
-    const bool leading = slice.start <= 0.001F;
-    const bool trailing = slice.end >= length - 0.001F;
     const float inset = std::min(border, cross * 0.5F);
-    const float start = slice.start + (leading ? inset : 0.F);
-    const float extent = std::max(0.F, slice.end - (trailing ? inset : 0.F) - start);
+    const float start = std::max(slice.start, inset);
+    const float end = std::min(slice.end, length - inset);
+    const float extent = std::max(0.F, end - start);
     const float thickness = cross - 2.F * inset;
     const float outer = std::max(0.F, radius - inset);
     const float inner = std::min({outer, Style::radiusSm * scale, extent * 0.5F});
-    const float a = leading ? outer : inner;
-    const float b = trailing ? outer : inner;
+    // Ease the exposed corners into segment corners as the capsule edge moves away.
+    const float a = std::max(inner, radius - start);
+    const float b = std::max(inner, radius - (length - end));
     const float main = start - parentMain;
     const float edge = inset - parentCross;
     box.setPosition(vertical ? edge : main, vertical ? main : edge);

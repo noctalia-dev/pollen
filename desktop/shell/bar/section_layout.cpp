@@ -160,14 +160,10 @@ namespace {
             + (run.accordionClip ? bounds(*run.accordionClip, vertical).start : 0.F)
                                        : 0.F;
     const float border = run.spec.border ? run.spec.borderWidth * run.contentScale : 0.F;
-    for (auto* w : run.widgets) {
-      if (w->barPointerSuppressed() && w->barHoverBox()) {
-        w->barHoverBox()->setSize(0, 0);
-      }
-    }
+    const Span shell{-origin, length - origin};
+    // A partially revealed neighbor reserves its segment even while its input is suppressed.
     partition(
-        run.widgets, vertical, {-origin, length - origin},
-        [](Widget* w) { return w->barPointerSuppressed() ? nullptr : w->outerNode(); },
+        run.widgets, vertical, shell, [](Widget* w) { return w->outerNode(); },
         [&](Widget* widget, Span slice) {
           auto* node = widget->outerNode();
           auto* box = widget->barHoverBox();
@@ -176,6 +172,12 @@ namespace {
               box->setSize(0, 0);
             }
             return;
+          }
+          if (widget == run.accordionAnchor) {
+            const auto content = bounds(*node, vertical);
+            const float revealed = bounds(*run.accordionClip, vertical).size() - std::ceil(content.size());
+            slice =
+                anchorSegment(slice, content, shell, revealed, run.accordionDirection == BarAccordionDirection::Start);
           }
           extend(*node, vertical, slice);
           if (!box) {

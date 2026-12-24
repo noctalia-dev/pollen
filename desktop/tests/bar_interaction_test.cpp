@@ -4,10 +4,62 @@
 
 #include <array>
 
+namespace {
+  void accordionHover(bool vertical, bool opensBefore) {
+    using namespace bar_interaction;
+    Node clock, caffeine;
+    auto place = [vertical](Node& node, float pos, float size) {
+      node.setPosition(vertical ? 0 : pos, vertical ? pos : 0);
+      node.setSize(vertical ? 16 : size, vertical ? size : 16);
+    };
+    place(clock, opensBefore ? 22 : 0, 44);
+    place(caffeine, opensBefore ? 0 : 50, 16);
+    const auto members = opensBefore ? std::array{&caffeine, &clock} : std::array{&clock, &caffeine};
+
+    // The clock owns the closed pill, then only its segment once the 6 px gap is revealed.
+    Box box;
+    for (float revealed : {0.F, 3.F, 6.F, 12.F, 21.F, 22.F, 12.F, 0.F}) {
+      caffeine.setHitTestVisible(revealed == 22.F);
+      const Span shell = opensBefore ? Span{16.F - revealed, 72.F} : Span{-6.F, 50.F + revealed};
+      partition(
+          members, vertical, shell, [](Node* node) { return node; },
+          [&](Node* node, Span slice) {
+            if (node != &clock) {
+              return;
+            }
+            slice = anchorSegment(slice, bounds(clock, vertical), shell, revealed, opensBefore);
+            extend(clock, vertical, slice);
+            highlightSegment(
+                box, vertical, {slice.start - shell.start, slice.end - shell.start}, shell.size(), 26.F, 13.F, 0.F, 1.F
+            );
+          }
+      );
+      const auto paint = bounds(box, vertical);
+      const auto hit = clock.hitTestOutset();
+      const float extra = vertical ? hit.top + hit.bottom : hit.left + hit.right;
+      TEST_NEAR(paint.size(), 44.F + extra, 0.001F);
+      if (revealed == 0.F) {
+        TEST_NEAR(paint.size(), shell.size(), 0.001F);
+      } else if (revealed < 6.F) {
+        TEST_CHECK(paint.size() > 53.F && paint.size() < 56.F);
+      } else {
+        TEST_NEAR(paint.size(), 53.F, 0.001F);
+      }
+      TEST_NEAR(opensBefore ? shell.size() - paint.end : paint.start, 0.F, 0.001F);
+      if (revealed > 6.F) {
+        const auto icon = bounds(caffeine, vertical);
+        TEST_CHECK(opensBefore ? paint.start + shell.start >= icon.end : paint.end + shell.start <= icon.start);
+      }
+    }
+  }
+} // namespace
+
 int main() {
   using namespace bar_interaction;
   UiPhaseScope layout(UiPhase::Layout);
   for (bool vertical : {false, true}) {
+    accordionHover(vertical, false);
+    accordionHover(vertical, true);
     for (float gap : {0.F, 2.F, 4.F, 5.F, 6.F, 8.F, 12.F, 4.5F}) {
       Node first, hidden, last;
       first.setSize(16, 16);
