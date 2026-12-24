@@ -35,6 +35,33 @@ namespace {
     input.inputArea()->dispatchFocusLoss();
   }
 
+  void displayExceptions() {
+    Model model;
+    auto bar = Model::defaultSurface("main");
+    bar.base["bar.center"] = StringList{"media", "clock"};
+    Setting enabled("widget.media.enabled", "widget", "header", Owner::Shell, Control::Toggle, true);
+    enabled.storage = Storage::Widget;
+    enabled.widget = std::make_shared<WidgetField>();
+    bar.overrides["HDMI-A-1"]["bar.thickness"] = 42;
+    bar.widgets["HDMI-A-1"]["media"].values[enabled.id] = false;
+    bar.overrides["DP-1"] = {};
+    bar.widgets["DP-1"]["media"].fileActions["right"] = "none";
+    TEST_CHECK(customizedDisplay(bar, "HDMI-A-1"));
+    TEST_CHECK(customizedDisplay(bar, "HDMI-A-1", "media"));
+    TEST_CHECK(!customizedDisplay(bar, "HDMI-A-1", "clock"));
+    TEST_CHECK(customizedDisplay(bar, "DP-1", "media"));
+    model.loadBars({bar}, {});
+    model.selectWidget("media");
+    TEST_CHECK(displayException(model, enabled) == "Customized on HDMI-A-1");
+    TEST_CHECK(displayException(model, nullptr, "right") == "Customized on DP-1");
+    TEST_CHECK(displayException(model, setting("bar.thickness")) == "Customized on HDMI-A-1");
+    bar.widgets["DP-1"]["media"].values[enabled.id] = true;
+    model.loadBars({bar}, {});
+    TEST_CHECK(displayException(model, enabled) == "Customized on 2 displays");
+    model.selectMonitorScope("HDMI-A-1");
+    TEST_CHECK(displayException(model, enabled).empty());
+  }
+
   void widgetNames() {
     Model model;
     model.widgetTypes = {{"clock", "Clock", "clock"}, {"a.b/tools:weather", "Weather", "sun"}};
@@ -585,6 +612,7 @@ int main() {
     return !mods && KeySymbol::isEnterOrSpace(key);
   });
   widgetNames();
+  displayExceptions();
   categoryNavigation();
   sectionNavigation();
   reorderChips();

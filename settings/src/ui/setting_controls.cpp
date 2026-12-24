@@ -10,6 +10,7 @@
 #include "features/apps/startup_view.h"
 #include "features/cursors/picker.h"
 #include "features/scratchpads/scratchpad_controls.h"
+#include "features/widgets/widget_labels.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
 #include "pollen-desktop-ipc/recording.h"
@@ -145,6 +146,9 @@ namespace pollen {
       }
       if (s.placeholder()) {
         copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
+      }
+      if (auto hintText = displayException(page.model, s); !hintText.empty()) {
+        copy->addChild(text(hintText, Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
       }
       const bool display = !page.model.monitorScope().empty();
       if (s.storage != Storage::Widget

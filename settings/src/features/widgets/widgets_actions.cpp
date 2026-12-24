@@ -1,3 +1,4 @@
+#include "features/widgets/widget_labels.h"
 #include "features/widgets/widgets_editor.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/bar.h"
@@ -213,9 +214,11 @@ namespace pollen {
         return;
       }
       auto line = row(Style::spaceSm);
-      auto item = linkRow(text(title), label, [this, gesture] {
-        ActionPicker{m_host, gesture, [this] { showEditor(); }}.open();
-      });
+      auto hint = displayException(model, nullptr, gesture);
+      auto item = linkRow(
+          hint.empty() ? std::unique_ptr<Node>(text(title)) : copyBlock(title, hint, Style::fontSizeBody), label,
+          [this, gesture] { ActionPicker{m_host, gesture, [this] { showEditor(); }}.open(); }
+      );
       item->setTooltip(label);
       item->setFlexGrow(1);
       line->addChild(std::move(item));

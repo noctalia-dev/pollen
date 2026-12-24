@@ -225,24 +225,18 @@ namespace pollen {
       StringList labels;
       for (const auto& name : scopes) {
         if (name.empty()) {
-          labels.push_back(i18n::tr("settings.widgets.all-displays"));
+          labels.push_back(i18n::tr("settings.widgets.shared-settings"));
           continue;
         }
-        const auto it = profile.overrides.find(name);
-        const bool custom = !widget
-            && ((it != profile.overrides.end() && !it->second.empty())
-                || profile.groups.contains(name)
-                || profile.widgets.contains(name));
+        const bool custom = customizedDisplay(
+            profile, name, widget ? std::string_view(m_host.model.selectedWidget()) : std::string_view{}
+        );
         labels.push_back(custom ? i18n::tr("settings.widgets.custom-display", "name", name) : name);
       }
       auto scope = contentWidth < 620 ? column() : row(Style::spaceMd);
       scope->addChild(copyBlock(
-          i18n::tr("settings.widgets.edit-for"),
-          i18n::tr(
-              !current.empty() ? "settings.widgets.display-hint"
-                  : widget     ? "settings.widgets.widget-hint"
-                               : "settings.widgets.shared-hint"
-          ),
+          i18n::tr("settings.widgets.editing"),
+          i18n::tr(current.empty() ? "settings.widgets.shared-hint" : "settings.widgets.display-hint"),
           Style::fontSizeBody
       ));
       auto controls = row();
@@ -361,6 +355,9 @@ namespace pollen {
       add->setEnabled(editable);
       title->addChild(std::move(add));
       section->addChild(std::move(title));
+      if (auto hint = displayException(m_host.model, def); !hint.empty()) {
+        section->addChild(text(hint, Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
+      }
       auto itemsFlow = row(0);
       itemsFlow->setWrap(true);
       itemsFlow->setAlign(FlexAlign::Center);

@@ -39,9 +39,11 @@ Add a second **Clock** and set its time zone to `Europe/Berlin`. Leave the first
 
 ## Change one display
 
-Choose a display under **Edit for** in the bar or widget editor. Only the options you change there differ from **All displays**. For example, choose your external monitor, open **Workspaces** and turn off **Enabled** to hide it only on that monitor.
+Under **Editing**, choose **Shared settings** to change the bar or widget for every display that follows the shared value. A note under a customized option shows which display has its own value, or how many do.
 
-You don’t need to add another widget to change its appearance on one screen. Set the clock to show seconds on one display and it still follows shared changes to its time zone. **Reset widget** only resets the scope shown under **Edit for**.
+Choose a display to change just that screen. For example, choose your external monitor, open **Workspaces** and turn off **Enabled** to hide it only on that monitor.
+
+Set the clock to show seconds on one display and it still follows shared changes to its time zone. **Reset widget** only resets the scope shown under **Editing**.
 
 Displays with their own settings are marked **Custom**, and each option you changed says which display it applies to. Choose **Use shared value** to undo one change or **Reset display** to use the shared bar again. For a display defined in a file, **Reset page** restores its file settings.
 
