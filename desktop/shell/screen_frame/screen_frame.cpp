@@ -15,7 +15,8 @@ namespace {
   }
 } // namespace
 
-// The surfaces are empty and only take the pointer. The top one owns the material the compositor draws.
+// The surfaces are empty and only take the pointer. The last one owns the material the compositor draws: a frame
+// surface stacked between the material and the bars would keep them from sharing one backing.
 ScreenFrame::Frame::Frame(WaylandConnection& wayland)
     : edges{
           Edge(wayland, LayerShellAnchor::Top | LayerShellAnchor::Left | LayerShellAnchor::Right),
@@ -96,11 +97,11 @@ void ScreenFrame::onOutputChange() {
       }
     }
     if (thickness == 0) {
-      edges.front().surface.clearMaterial();
+      edges.back().surface.clearMaterial();
       continue;
     }
     material.frame = static_cast<float>(thickness);
-    edges.front().surface.setMaterial(material);
+    edges.back().surface.setMaterial(material);
   }
 }
 
