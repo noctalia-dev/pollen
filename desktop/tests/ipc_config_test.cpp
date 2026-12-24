@@ -252,12 +252,25 @@ presentation = "card"
       gtk.apply();
     };
     gtk.apply();
-    TEST_CHECK(!current());
+    g_autofree char* defaultTheme = g_settings_get_string(prefs, "gtk-theme");
+    TEST_CHECK(gtk.catalog().current == defaultTheme && !current());
+    TEST_CHECK(g_settings_set_string(prefs, "gtk-theme", "adw-gtk3-dark"));
+    auto reply = json(gtk.catalog());
+    const auto inherited = reply.get<ipc::gtk::Catalog>();
+    TEST_CHECK(inherited.current == "adw-gtk3-dark" && config.config().theme.gtkTheme.empty());
+    reply.erase("current");
+    const auto previous = reply.get<ipc::gtk::Catalog>();
+    TEST_CHECK(previous.current.empty() && previous.writable && previous.themes == inherited.themes);
+    select("adw-gtk3");
+    TEST_CHECK(gtk.catalog().current == "adw-gtk3");
+    select("");
+    TEST_CHECK(gtk.catalog().current == "adw-gtk3-dark" && config.config().theme.gtkTheme.empty());
+    g_settings_reset(prefs, "gtk-theme");
     select("Test Theme");
     gtk.apply();
     TEST_CHECK(current() == "Test Theme");
     select("");
-    TEST_CHECK(!current());
+    TEST_CHECK(gtk.catalog().current == defaultTheme && !current());
     TEST_CHECK(g_settings_set_string(prefs, "gtk-theme", "Before"));
     select("Missing CSS");
     TEST_CHECK(current() == "Before");
@@ -273,7 +286,7 @@ presentation = "card"
     restarted.apply();
     TEST_CHECK(restarted.catalog().changedExternally && current() == "External");
     select("");
-    TEST_CHECK(current() == "External");
+    TEST_CHECK(gtk.catalog().current == "External" && current() == "External");
     TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
     g_settings_reset(prefs, "gtk-theme");
   }

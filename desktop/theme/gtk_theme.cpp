@@ -225,7 +225,12 @@ namespace pollen::desktop::theme {
     auto result = installed();
     const auto saved = backup(m_config, kStyle);
     g_autoptr(GSettings) settings = config::interfaceSettings(kStyle.key);
-    result.writable = settings && g_settings_is_writable(settings, kStyle.key);
+    if (settings) {
+      // The picker follows the account default too. Ownership checks use only the user value.
+      g_autofree char* current = g_settings_get_string(settings, kStyle.key);
+      result.current = current;
+      result.writable = g_settings_is_writable(settings, kStyle.key);
+    }
     result.failed = m_failed || !saved;
     result.changedExternally = settings && saved && !saved->empty() && saved->front() != userValue(settings, kStyle);
     return result;

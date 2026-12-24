@@ -388,11 +388,13 @@ namespace pollen {
         const auto& id = std::get<std::string>(value);
         auto apply = [this, &s](const std::string& next) { change(s, next); };
         if (s.source == ChoiceSource::GtkThemes) {
+          const auto& catalog = m_page.config.gtkThemes();
           std::map<std::string, std::string> themes;
-          for (const auto& name : std::views::keys(m_page.config.gtkThemes().themes)) {
+          for (const auto& name : std::views::keys(catalog.themes)) {
             themes.emplace(name, name);
           }
-          return themeField(m_page.renderer(), std::move(themes), id, id.empty(), width, active, apply);
+          const auto& current = id.empty() ? catalog.current : id;
+          return themeField(m_page.renderer(), std::move(themes), current, id.empty(), width, active, apply);
         }
         const auto& desktop = m_page.config.desktop();
         const auto current = desktop.iconTheme(m_page.model);

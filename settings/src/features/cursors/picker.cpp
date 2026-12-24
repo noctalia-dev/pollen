@@ -5,6 +5,7 @@
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
+#include "ui/picker_field.h"
 #include "ui/ui_parts.h"
 
 namespace pollen::cursors {
@@ -24,7 +25,8 @@ namespace pollen::cursors {
     custom->setVisible(index == ids.size());
     custom->setPlaceholder(i18n::tr("settings.controls.cursor-name"));
 
-    auto block = ui::column({.align = FlexAlign::Stretch, .gap = Style::spaceSm, .width = width});
+    const float fitted = parts::selectWidth(renderer, labels, width);
+    auto block = ui::column({.align = FlexAlign::Stretch, .gap = Style::spaceSm, .width = fitted});
     block->addChild(
         ui::select({
             .options = std::move(labels),
@@ -32,7 +34,7 @@ namespace pollen::cursors {
             .fontSize = Style::fontSizeCaption,
             .notifyOnReselect = current.empty(),
             .enabled = custom->enabled(),
-            .width = width,
+            .width = fitted,
             .height = Style::controlHeight,
             .onSelectionChanged = [field = custom.get(), ids = std::move(ids), layout = std::move(layout),
                                    apply = std::move(apply)](std::size_t i, std::string_view) {

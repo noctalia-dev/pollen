@@ -20,6 +20,7 @@ namespace pollen::desktop::ipc::gtk {
 
   struct Catalog {
     std::map<std::string, Support, std::less<>> themes;
+    std::string current;
     bool writable = false;
     bool changedExternally = false;
     bool failed = false;
