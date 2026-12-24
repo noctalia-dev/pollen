@@ -235,6 +235,7 @@ _toolkit_sources = files(
   'ui/controls/spinner.cpp',
   'ui/controls/stepper.cpp',
   'ui/controls/toggle.cpp',
+  'ui/controls/virtual_grid/tile_pool.cpp',
   'ui/controls/virtual_grid_view.cpp',
   'ui/controls/virtual_list_view.cpp',
   'ui/drag_drop_controller.cpp',

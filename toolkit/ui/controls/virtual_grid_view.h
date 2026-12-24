@@ -19,6 +19,7 @@
 class InputArea;
 class ScrollView;
 class Box;
+class VirtualGridTilePool;
 struct ScrollViewState;
 
 struct VirtualGridDecorationLayout {
@@ -232,14 +233,12 @@ private:
   void onPointerLeave();
   void onPointerPress(float localX, float localY);
   void onPointerRelease(float localX, float localY);
-  void onPoolTooltipMotion(std::size_t slot, float localX, float localY);
-  void onPoolTooltipLeave(std::size_t slot);
+  // Pointer position within the cell of item `index`.
+  void onTileMotion(std::size_t index, float localX, float localY);
   void onSecondaryPointerPress(float localX, float localY);
   std::optional<std::size_t> indexAt(float localX, float localY, bool contentOnly = true) const noexcept;
   void cellLocalAt(float localX, float localY, std::size_t index, float& cellLocalX, float& cellLocalY) const noexcept;
   std::size_t visualCol(std::size_t col) const noexcept { return Style::rtl() ? m_layoutColumns - 1 - col : col; }
-  void setOverlayHoveredForIndex(std::size_t index, bool hovered);
-  void updateTooltipAnchor(std::size_t slot, std::size_t index, bool overlayHovered);
   void updateAreaSelection(float localX, float localY);
   void updateAreaScroll();
   void stopAreaScroll();
@@ -252,11 +251,7 @@ private:
   Node* m_decoration = nullptr;
 
   VirtualGridAdapter* m_adapter = nullptr;
-  std::vector<Node*> m_pool;
-  std::vector<InputArea*> m_poolTooltipAreas;
-  std::vector<std::optional<std::size_t>> m_slotBoundIndex;
-  std::vector<ItemState> m_slotBoundState;
-  std::vector<bool> m_slotBoundOverlayHovered;
+  std::unique_ptr<VirtualGridTilePool> m_tiles;
 
   std::size_t m_columns = 0;
   float m_minCellWidth = 96.0F;
@@ -268,7 +263,6 @@ private:
   float m_contentInsetH = 0.0F;
   float m_rowGap = 4.0F;
   std::size_t m_overscanRows = 2;
-  std::uint32_t m_itemCursorShape = 0;
   float m_scale = 1.0F;
 
   std::optional<std::size_t> m_selectedIndex;
@@ -313,7 +307,4 @@ private:
   float m_pressLocalX = 0.0F;
   float m_pressLocalY = 0.0F;
   bool m_dragThresholdPassed = false;
-  // Hides the hovered item's tooltip after an adapter-consumed press, until the
-  // hover target changes.
-  bool m_tooltipSuppressed = false;
 };

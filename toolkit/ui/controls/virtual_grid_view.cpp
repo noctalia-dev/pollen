@@ -3,6 +3,7 @@
 #include "render/scene/input_area.h"
 #include "ui/controls/box.h"
 #include "ui/controls/scroll_view.h"
+#include "ui/controls/virtual_grid/tile_pool.h"
 #include "ui/style.h"
 
 #include <algorithm>
@@ -93,6 +94,19 @@ VirtualGridView::VirtualGridView() {
   selectionBox->setParticipatesInLayout(false);
   selectionBox->setVisible(false);
   m_selectionBox = static_cast<Box*>(m_canvas->addChild(std::move(selectionBox)));
+
+  m_tiles = std::make_unique<VirtualGridTilePool>(
+      *m_canvas, *m_inputArea,
+      VirtualGridTilePool::Callbacks{
+          .onMotion = [this](std::size_t index, float x, float y) { onTileMotion(index, x, y); },
+          .onLeave =
+              [this](std::optional<std::size_t> index) {
+                if (m_hoveredIndex.has_value() && index == m_hoveredIndex) {
+                  onPointerLeave();
+                }
+              },
+      }
+  );
 }
 
 VirtualGridView::~VirtualGridView() { stopAreaScroll(); }
@@ -104,7 +118,6 @@ void VirtualGridView::setAdapter(VirtualGridAdapter* adapter) {
     return;
   }
   cancelPointerGesture();
-  VirtualGridAdapter* previousAdapter = m_adapter;
   if (m_decoration != nullptr) {
     m_canvas->removeChild(m_decoration);
     m_decoration = nullptr;
@@ -131,27 +144,7 @@ void VirtualGridView::setAdapter(VirtualGridAdapter* adapter) {
     }
   }
   m_adapterPointerCapture = false;
-  // Drop the existing pool, tiles were built by the previous adapter's
-  // createTile().
-  for (Node* tile : m_pool) {
-    if (tile != nullptr) {
-      if (previousAdapter != nullptr) {
-        previousAdapter->setTileVisible(*tile, false);
-        previousAdapter->destroyTile(*tile);
-      }
-      m_canvas->removeChild(tile);
-    }
-  }
-  for (InputArea* area : m_poolTooltipAreas) {
-    if (area != nullptr) {
-      m_inputArea->removeChild(area);
-    }
-  }
-  m_poolTooltipAreas.clear();
-  m_pool.clear();
-  m_slotBoundIndex.clear();
-  m_slotBoundState.clear();
-  m_slotBoundOverlayHovered.clear();
+  m_tiles->setAdapter(adapter);
   m_pendingScrollToIndex = false;
   m_selectedIndex.reset();
   m_hoveredIndex.reset();
@@ -160,18 +153,13 @@ void VirtualGridView::setAdapter(VirtualGridAdapter* adapter) {
 }
 
 void VirtualGridView::notifyDataChanged() {
-  // Force every visible slot to rebind on the next layout.
-  std::ranges::fill(m_slotBoundIndex, std::nullopt);
+  m_tiles->invalidate();
   markLayoutDirty();
 }
 
 void VirtualGridView::notifyItemChanged(std::size_t index) {
-  for (auto& boundIndex : m_slotBoundIndex) {
-    if (boundIndex.has_value() && *boundIndex == index) {
-      boundIndex.reset();
-      markLayoutDirty();
-      return;
-    }
+  if (m_tiles->invalidateItem(index)) {
+    markLayoutDirty();
   }
 }
 
@@ -245,17 +233,7 @@ void VirtualGridView::setScale(float scale) {
   }
 }
 
-void VirtualGridView::setItemCursorShape(std::uint32_t shape) {
-  if (m_itemCursorShape == shape) {
-    return;
-  }
-  m_itemCursorShape = shape;
-  for (InputArea* area : m_poolTooltipAreas) {
-    if (area != nullptr) {
-      area->setCursorShape(shape);
-    }
-  }
-}
+void VirtualGridView::setItemCursorShape(std::uint32_t shape) { m_tiles->setCursorShape(shape); }
 
 float VirtualGridView::firstVisibleOffset() const {
   return m_geometry.rowCount() > 0
@@ -486,129 +464,41 @@ void VirtualGridView::doLayout(Renderer& renderer) {
   if (previousLayoutColumns != columns) {
     // Column count changed (resize): existing slot→logicalIndex mapping is
     // stale.
-    std::ranges::fill(m_slotBoundIndex, std::nullopt);
+    m_tiles->invalidate();
   }
-  while (m_pool.size() < desiredPoolSize) {
-    const std::size_t slot = m_pool.size();
-    auto tile = m_adapter->createTile();
-    if (tile == nullptr) {
-      break;
-    }
-    tile->setVisible(false);
-    tile->setParticipatesInLayout(false);
-    Node* raw = m_canvas->addChild(std::move(tile));
-    m_pool.push_back(raw);
-    m_slotBoundIndex.emplace_back();
-    m_slotBoundState.emplace_back();
-    m_slotBoundOverlayHovered.push_back(false);
-
-    // Per-cell overlay: carries the item tooltip and the item cursor shape.
-    auto tooltipArea = std::make_unique<InputArea>();
-    tooltipArea->setVisible(false);
-    tooltipArea->setAcceptedButtons(0);
-    tooltipArea->setCursorShape(m_itemCursorShape);
-    tooltipArea->setOnEnter([this, slot](const InputArea::PointerData& data) {
-      onPoolTooltipMotion(slot, data.localX, data.localY);
-    });
-    tooltipArea->setOnMotion([this, slot](const InputArea::PointerData& data) {
-      onPoolTooltipMotion(slot, data.localX, data.localY);
-    });
-    tooltipArea->setOnLeave([this, slot] { onPoolTooltipLeave(slot); });
-    tooltipArea->setTooltipProvider([this, slot] -> TooltipContent {
-      if (m_tooltipSuppressed
-          || m_adapter == nullptr
-          || slot >= m_slotBoundIndex.size()
-          || !m_slotBoundIndex[slot].has_value()) {
-        return {};
-      }
-      const std::size_t index = *m_slotBoundIndex[slot];
-      std::string tooltip = m_slotBoundOverlayHovered[slot] ? m_adapter->overlayTooltip(index) : std::string{};
-      if (tooltip.empty()) {
-        tooltip = m_adapter->itemTooltip(index);
-      }
-      return tooltip.empty() ? TooltipContent{} : TooltipContent{std::move(tooltip)};
-    });
-    m_poolTooltipAreas.push_back(static_cast<InputArea*>(m_inputArea->addChild(std::move(tooltipArea))));
-  }
+  m_tiles->grow(desiredPoolSize);
 
   // Step 4: bind / position pool slots, addressing by `row % poolRows`.
-  const std::size_t poolRows = columns == 0 ? 0 : m_pool.size() / columns;
+  const std::size_t poolRows = m_tiles->size() / columns;
   m_visibleStartIndex = rowCount > 0 ? *m_geometry.indexAt(firstRow, 0) : 0;
-  std::vector<bool> slotActive(m_pool.size(), false);
-
   const bool pressing = m_adapterPointerCapture && !m_areaPointerCapture && !m_dragThresholdPassed;
   if (poolRows > 0 && visibleRowCount > 0) {
     for (std::size_t row = firstRow; row <= lastRow; ++row) {
       const std::size_t poolRow = row % poolRows;
       for (std::size_t col = 0; col < columns; ++col) {
-        const std::size_t slot = poolRow * columns + col;
-        if (slot >= m_pool.size()) {
-          continue;
-        }
         const auto itemIndex = m_geometry.indexAt(row, col);
         if (!itemIndex) {
           continue;
         }
         const std::size_t logicalIndex = *itemIndex;
-        Node* tile = m_pool[slot];
-        if (tile == nullptr) {
-          continue;
-        }
-
-        slotActive[slot] = true;
-
         const float x = m_contentInsetH + static_cast<float>(visualCol(col)) * (cellW + m_columnGap);
         const float y = m_geometry.rowTop(row);
-        tile->setPosition(x, y);
-        tile->setSize(cellW, cellH);
-        m_adapter->setTileVisible(*tile, y + cellH > scrollY && y < scrollY + viewportH);
-
-        InputArea* tooltipArea = m_poolTooltipAreas[slot];
-        tooltipArea->setPosition(x, y);
-        tooltipArea->setFrameSize(cellW, cellH);
-        tooltipArea->setVisible(true);
-        const ItemState state{
-            .target = m_selectedIndex == logicalIndex,
-            .hovered = m_hoveredIndex == logicalIndex,
-            .pressed = pressing && m_selectedIndex == logicalIndex
-        };
-        const bool overlayHovered = m_hoveredOverlayIndex == logicalIndex;
-        updateTooltipAnchor(slot, logicalIndex, overlayHovered);
-        const bool rebound = previousLayoutColumns != columns || m_slotBoundIndex[slot] != itemIndex;
-        if (rebound || m_slotBoundState[slot] != state) {
-          m_adapter->bindTile(*tile, logicalIndex, state);
-          m_slotBoundIndex[slot] = logicalIndex;
-          m_slotBoundState[slot] = state;
-        }
-        if (m_slotBoundOverlayHovered[slot] != overlayHovered) {
-          m_adapter->applyOverlayHover(*tile, overlayHovered);
-          m_slotBoundOverlayHovered[slot] = overlayHovered;
-        }
-        tile->setVisible(true);
-        // Canvas's doLayout is a no-op, so we lay out each pool tile explicitly
-        // here, otherwise the inner glyph/label children never get measured.
-        tile->layout(renderer);
+        m_tiles->place(
+            poolRow * columns + col,
+            {.index = logicalIndex,
+             .rect = {x, y, cellW, cellH},
+             .visible = y + cellH > scrollY && y < scrollY + viewportH,
+             .state =
+                 {.target = m_selectedIndex == logicalIndex,
+                  .hovered = m_hoveredIndex == logicalIndex,
+                  .pressed = pressing && m_selectedIndex == logicalIndex},
+             .overlayHovered = m_hoveredOverlayIndex == logicalIndex},
+            renderer
+        );
       }
     }
   }
-
-  for (std::size_t slot = 0; slot < m_pool.size(); ++slot) {
-    if (!slotActive[slot] && m_pool[slot] != nullptr) {
-      if (m_pool[slot]->visible()) {
-        m_adapter->setTileVisible(*m_pool[slot], false);
-        if (m_slotBoundOverlayHovered[slot]) {
-          m_adapter->applyOverlayHover(*m_pool[slot], false);
-        }
-        m_adapter->releaseTile(*m_pool[slot], renderer);
-      }
-      m_pool[slot]->setVisible(false);
-      m_slotBoundIndex[slot].reset();
-      if (slot < m_poolTooltipAreas.size() && m_poolTooltipAreas[slot] != nullptr) {
-        m_poolTooltipAreas[slot]->setVisible(false);
-      }
-      m_slotBoundOverlayHovered[slot] = false;
-    }
-  }
+  m_tiles->retireUnplaced(renderer);
 
   if (m_decoration != nullptr) {
     m_decoration->setVisible(visibleRowCount > 0 && !m_geometry.grouped());
@@ -720,7 +610,7 @@ void VirtualGridView::onScrollChanged(float offset) {
     cancelPointerGesture();
   }
   if (m_hoveredOverlayIndex.has_value()) {
-    setOverlayHoveredForIndex(*m_hoveredOverlayIndex, false);
+    m_tiles->setOverlayHovered(*m_hoveredOverlayIndex, false);
   }
   m_hoveredIndex.reset();
   m_hoveredOverlayIndex.reset();
@@ -772,12 +662,12 @@ void VirtualGridView::onPointerMotion(float localX, float localY) {
     return;
   }
 
-  m_tooltipSuppressed = false;
+  m_tiles->setTooltipsSuppressed(false);
   if (m_hoveredOverlayIndex.has_value() && m_hoveredOverlayIndex != overlayIdx) {
-    setOverlayHoveredForIndex(*m_hoveredOverlayIndex, false);
+    m_tiles->setOverlayHovered(*m_hoveredOverlayIndex, false);
   }
   if (overlayIdx.has_value() && overlayIdx != m_hoveredOverlayIndex) {
-    setOverlayHoveredForIndex(*overlayIdx, true);
+    m_tiles->setOverlayHovered(*overlayIdx, true);
   }
 
   m_hoveredIndex = idx;
@@ -789,32 +679,22 @@ void VirtualGridView::onPointerLeave() {
   if (!m_hoveredIndex.has_value() && !m_hoveredOverlayIndex.has_value()) {
     return;
   }
-  m_tooltipSuppressed = false;
+  m_tiles->setTooltipsSuppressed(false);
   if (m_hoveredOverlayIndex.has_value()) {
-    setOverlayHoveredForIndex(*m_hoveredOverlayIndex, false);
+    m_tiles->setOverlayHovered(*m_hoveredOverlayIndex, false);
   }
   m_hoveredIndex.reset();
   m_hoveredOverlayIndex.reset();
   markLayoutDirty();
 }
 
-void VirtualGridView::onPoolTooltipMotion(std::size_t slot, float localX, float localY) {
-  if (slot >= m_slotBoundIndex.size() || !m_slotBoundIndex[slot].has_value() || m_layoutColumns == 0) {
-    return;
-  }
-  const std::size_t index = *m_slotBoundIndex[slot];
+void VirtualGridView::onTileMotion(std::size_t index, float localX, float localY) {
   const auto column = m_geometry.columnForIndex(index);
   const auto row = m_geometry.rowForIndex(index);
   onPointerMotion(
       m_contentInsetH + static_cast<float>(visualCol(column)) * (m_cellWidth + m_columnGap) + localX,
       m_geometry.rowTop(row) + localY
   );
-}
-
-void VirtualGridView::onPoolTooltipLeave(std::size_t slot) {
-  if (slot >= m_slotBoundIndex.size() || (m_hoveredIndex.has_value() && m_slotBoundIndex[slot] == m_hoveredIndex)) {
-    onPointerLeave();
-  }
 }
 
 void VirtualGridView::onPointerPress(float localX, float localY) {
@@ -828,7 +708,7 @@ void VirtualGridView::onPointerPress(float localX, float localY) {
       m_pressLocalX = localX;
       m_pressLocalY = localY;
       m_dragThresholdPassed = false;
-      m_tooltipSuppressed = true;
+      m_tiles->setTooltipsSuppressed(true);
       notifyDataChanged();
     }
     return;
@@ -847,12 +727,8 @@ void VirtualGridView::onPointerPress(float localX, float localY) {
     m_pressLocalX = localX;
     m_pressLocalY = localY;
     m_dragThresholdPassed = false;
-    m_tooltipSuppressed = true;
-    for (std::size_t slot = 0; slot < m_pool.size(); ++slot) {
-      if (m_slotBoundIndex[slot] == idx) {
-        m_poolTooltipAreas[slot]->requestTooltipRefresh();
-      }
-    }
+    m_tiles->setTooltipsSuppressed(true);
+    m_tiles->refreshTooltip(*idx);
     return;
   }
   m_adapter->onActivate(*idx);
@@ -1111,34 +987,4 @@ void VirtualGridView::cellLocalAt(
   const auto row = m_geometry.rowForIndex(index);
   cellLocalX = localX - m_contentInsetH - static_cast<float>(col) * colStride;
   cellLocalY = localY - m_geometry.rowTop(row);
-}
-
-void VirtualGridView::setOverlayHoveredForIndex(std::size_t index, bool hovered) {
-  if (m_adapter == nullptr) {
-    return;
-  }
-  for (std::size_t slot = 0; slot < m_pool.size(); ++slot) {
-    if (!m_slotBoundIndex[slot].has_value() || *m_slotBoundIndex[slot] != index) {
-      continue;
-    }
-    if (m_slotBoundOverlayHovered[slot] == hovered) {
-      return;
-    }
-    m_adapter->applyOverlayHover(*m_pool[slot], hovered);
-    m_slotBoundOverlayHovered[slot] = hovered;
-    updateTooltipAnchor(slot, index, hovered);
-    m_poolTooltipAreas[slot]->requestTooltipRefresh();
-    markPaintDirty();
-    return;
-  }
-}
-
-void VirtualGridView::updateTooltipAnchor(std::size_t slot, std::size_t index, bool overlayHovered) {
-  InputArea* area = m_poolTooltipAreas[slot];
-  const auto insets = m_adapter->itemTooltipAnchorInsets(index, area->width(), area->height(), overlayHovered);
-  if (insets.has_value()) {
-    area->setTooltipAnchorInsets(*insets);
-  } else {
-    area->clearTooltipAnchorInsets();
-  }
 }
