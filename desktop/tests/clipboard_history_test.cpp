@@ -91,9 +91,23 @@ int main() {
     TEST_CHECK(previews(history) == (Texts{"newer"}));
   }
 
-  ClipboardHistory stored(keys);
-  stored.syncPersistence();
-  TEST_CHECK(previews(stored) == (Texts{"a", "last"}));
+  {
+    ClipboardHistory stored(keys);
+    stored.syncPersistence();
+    TEST_CHECK(previews(stored) == (Texts{"a", "last"}));
+
+    // A second desktop sharing the storage stays in memory and leaves the owner's entries readable.
+    {
+      ClipboardHistory second(keys);
+      second.syncPersistence();
+      addText(second, "nested");
+      TEST_CHECK(previews(second) == (Texts{"nested"}));
+      TEST_CHECK(second.ensureLoaded(0));
+      second.clear();
+    }
+    TEST_CHECK(stored.ensureLoaded(0));
+    TEST_CHECK(stored.ensureLoaded(1));
+  }
 
   // A history stored under another key survives this session's copies until the user clears everything.
   std::ofstream(keyFile) << std::string(64, 'b');
@@ -104,11 +118,16 @@ int main() {
     locked.syncPersistence();
     addText(locked, "session");
     TEST_CHECK(previews(locked) == (Texts{"session"}));
-
+  }
+  {
     ClipboardHistory intact(keys);
     intact.syncPersistence();
     TEST_CHECK(previews(intact) == (Texts{"a", "last"}));
-
+  }
+  {
+    ClipboardHistory locked(otherKeys);
+    locked.syncPersistence();
+    addText(locked, "session");
     locked.clear();
     addText(locked, "fresh");
   }
