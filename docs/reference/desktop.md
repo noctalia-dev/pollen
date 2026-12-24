@@ -123,7 +123,7 @@ For `button`, `calendar`, `clock`, `label`, `media_player`, `sysmon`, `volume` a
 | --- | --- | --- | --- |
 | `album_art_background` | bool | `false` | Fill the player card with a blurred, palette-scrimmed copy of the current album art. |
 | `album_art_blur` | int | `24` | Album-art background blur radius from `0` (sharp) to `96` pixels. |
-| `audio_visualizer` | bool | `false` | Show a subtle PipeWire spectrum behind the metadata and playback controls. |
+| `audio_visualizer` | bool | `false` | Show the audio visualizer wave along the bottom of the card. |
 | `hide_when_no_media` | bool | `false` | Hide the widget when no MPRIS player is active. |
 | `layout` | enum | `"horizontal"` | Place cover art on the left (`horizontal`) or at the top (`vertical`). |
 
