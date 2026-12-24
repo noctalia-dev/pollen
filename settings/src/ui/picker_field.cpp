@@ -11,6 +11,7 @@
 #include <cmath>
 #include <filesystem>
 #include <glib.h>
+#include <ranges>
 #include <unistd.h>
 
 namespace pollen::parts {
@@ -26,6 +27,42 @@ namespace pollen::parts {
       widest = std::max(widest, probe->width());
     }
     return std::clamp(std::ceil(widest) + chrome + leading, 160.F, maximum);
+  }
+
+  std::unique_ptr<Node> gtkThemeField(
+      Renderer& renderer, const desktop::ipc::gtk::Catalog& catalog, const std::string& current, float width,
+      bool active, std::function<void(const std::string&)> apply
+  ) {
+    StringList names;
+    std::optional<std::size_t> selected;
+    for (const auto& name : std::views::keys(catalog.themes)) {
+      if (name == current) {
+        selected = names.size();
+      }
+      names.push_back(name);
+    }
+    const auto system = i18n::tr("settings.options.system-default");
+    const auto fitted = selectWidth(renderer, names, width);
+    auto controls = row(Style::spaceXs);
+    controls->addChild(
+        ui::select({
+            .options = std::move(names),
+            .selectedIndex = selected,
+            .clearSelection = !selected,
+            .placeholder = current.empty() ? system : current,
+            .fontSize = Style::fontSizeCaption,
+            .enabled = active && !catalog.themes.empty(),
+            .width = fitted,
+            .height = Style::controlHeight,
+            .onSelectionChanged = [apply](std::size_t, std::string_view name) { apply(std::string(name)); },
+        })
+    );
+    auto reset =
+        button("", "refresh", [apply = std::move(apply)] { apply(""); }, ButtonVariant::Ghost, Style::controlHeightSm);
+    reset->setEnabled(active && !current.empty());
+    reset->setTooltip(system);
+    controls->addChild(std::move(reset));
+    return controls;
   }
 
   std::unique_ptr<Node> colorField(

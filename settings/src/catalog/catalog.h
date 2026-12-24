@@ -51,6 +51,7 @@ namespace pollen {
     SoundThemes,
     IconThemes,
     CursorThemes,
+    GtkThemes,
     AnimationCurves,
     Outputs,
     DisplayModes,

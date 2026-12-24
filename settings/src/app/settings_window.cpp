@@ -605,7 +605,7 @@ namespace pollen {
 
   void SettingsWindow::showLocation() {
     clearFeedback();
-    if (visibleExtra() == PageExtra::DisplayMap) {
+    if (visibleExtra() == PageExtra::DisplayMap || m_navigation.location().page == "templates") {
       m_config.refresh();
     }
     m_chromeDirty = true;

@@ -2,6 +2,8 @@
   lib,
   stdenv,
   pollen-toolkit,
+  wrapGAppsNoGuiHook,
+  gsettings-desktop-schemas,
   tomlplusplus,
   nlohmann_json,
   sdbus-cpp_2,
@@ -20,7 +22,8 @@
 }:
 stdenv.mkDerivation {
   pname = "pollen-desktop";
-  inherit (pollen-toolkit) version nativeBuildInputs;
+  inherit (pollen-toolkit) version;
+  nativeBuildInputs = pollen-toolkit.nativeBuildInputs ++ [ wrapGAppsNoGuiHook ];
   src = lib.fileset.toSource {
     root = ../..;
     fileset = lib.fileset.unions [
@@ -39,6 +42,7 @@ stdenv.mkDerivation {
   };
   buildInputs = [
     pollen-toolkit
+    gsettings-desktop-schemas
     tomlplusplus
     nlohmann_json
     sdbus-cpp_2
@@ -64,6 +68,10 @@ stdenv.mkDerivation {
     "-Dtests=disabled"
   ];
   mesonInstallTags = [ "pollen-desktop" ];
+  dontWrapGApps = true;
+  preFixup = ''
+    wrapGApp "$out/bin/pollen-desktop"
+  '';
   meta = {
     description = "Pollen Desktop";
     mainProgram = "pollen-desktop";

@@ -114,6 +114,21 @@ namespace pollen {
     std::unique_ptr<Flex> settingCopy(const Setting& s, const PageHost& page) {
       auto hint = umbriel::displayHint(page.config.umbriel().feedback(), page.model, s);
       auto copy = copyBlock(s.title(), hint.empty() ? s.description() : i18n::tr(hint), Style::fontSizeBody);
+      if (s.source == ChoiceSource::GtkThemes) {
+        const auto& catalog = page.config.gtkThemes();
+        const auto& selected = std::get<std::string>(page.model.get(s));
+        const auto* const notice = !catalog.writable                  ? "settings.templates.gtk-unavailable"
+            : catalog.failed                                          ? "settings.templates.gtk-failed"
+            : catalog.changedExternally                               ? "settings.templates.gtk-external"
+            : !selected.empty() && !catalog.themes.contains(selected) ? "settings.templates.gtk-missing"
+            : catalog.themes.empty()                                  ? "settings.templates.gtk-empty"
+                                                                      : nullptr;
+        if (notice) {
+          copy->addChild(
+              text(i18n::tr(notice), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+          );
+        }
+      }
       if (s.placeholder()) {
         copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
       }
@@ -311,6 +326,7 @@ namespace pollen {
   bool SettingControls::controlEnabled(const Setting& s) const {
     if (s.placeholder()
         || !m_page.model.supported(s)
+        || (s.source == ChoiceSource::GtkThemes && !m_page.config.gtkThemes().writable)
         || (s.usesDesktop() && !m_page.config.canEditDesktop())
         || (s.usesUmbriel() && !m_page.config.umbriel().writable())) {
       return false;
@@ -367,6 +383,12 @@ namespace pollen {
     }
     case Control::Segmented:
     case Control::Choice: {
+      if (s.source == ChoiceSource::GtkThemes) {
+        return gtkThemeField(
+            m_page.renderer(), m_page.config.gtkThemes(), std::get<std::string>(value), width, active,
+            [this, &s](const std::string& id) { change(s, id); }
+        );
+      }
       auto choices = s.source == ChoiceSource::DisplayModes ? m_page.model.displayChoices(s)
           : s.source == ChoiceSource::Palettes              ? m_page.model.palettes
                                                             : s.choices;

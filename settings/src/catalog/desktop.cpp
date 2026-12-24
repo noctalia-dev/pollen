@@ -2,6 +2,7 @@
 #include "catalog/theme_index.h"
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/control_center.h"
+#include "pollen-desktop-ipc/gtk.h"
 #include "pollen-desktop-ipc/launcher.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "pollen-desktop-ipc/scheme.h"
@@ -65,6 +66,11 @@ namespace pollen {
           .desktopToken("Dark", "dark")
           .desktopToken("Light", "light")
           .desktopToken("Automatic", "auto");
+      Section{out, desktop, "templates", "app-styles", "theme."}
+          .select(pollen::desktop::ipc::gtk::key, {""})
+          .labels(ChoiceSource::GtkThemes)
+          .effect(Effect::Rebuild)
+          .keywords = "adwaita adw-gtk3 widget style";
       Section templates{out, desktop, "templates", "builtin-templates", "theme.templates."};
       templates.flag("enable_builtin_templates", true);
       templates.checks("builtin_ids", {}, {}).showWhen("theme.templates.enable_builtin_templates");

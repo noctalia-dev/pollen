@@ -36,9 +36,15 @@ Custom palettes use `"version": 3`. Pollen derives these highlights from `surfac
 
 Turn on **Sync app color scheme** so apps that follow the system preference can switch between light and dark.
 
-Open **Settings → Look & Feel → App theming** and select the apps that should follow your palette. Hover over an app to see which files Pollen writes. Some apps need you to select the new theme in their own settings.
+In **Settings → Look & Feel → App theming**, choose an installed **GTK theme**. Light and dark themes appear separately. Changing the desktop color mode keeps your selection.
 
-**GTK 3** and **GTK 4** add one import line to your `gtk.css` and remove it when you turn them off. If the adw-gtk3 theme is installed, Pollen selects it so GTK 3 apps can use your colors. Restart open GTK apps to see the change. Some community templates, such as Thunar, extend a GTK template and only apply while it’s on.
+This choice affects compatible apps on other desktops using the same account. The reset button beside the picker returns to **System default**. It restores your previous preference unless another app changed it. Some apps need a restart. Libadwaita apps use their own style.
+
+If the picker is disabled, run `gsettings writable org.gnome.desktop.interface gtk-theme` in the same environment you use to launch Pollen Desktop. A missing schema means Desktop needs access to `gsettings-desktop-schemas`. A result of `false` means the preference is locked.
+
+Under **Built-in templates**, select the apps that should follow your palette. Hover over an app to see which files Pollen writes. Some apps need you to select the new theme in their own settings.
+
+**GTK 3** and **GTK 4** add one import line to your `gtk.css` and remove it when you turn them off. These templates leave the GTK theme selection alone. To see the palette in GTK 3 apps, choose a theme that reads these colors, such as `adw-gtk3`. Some community templates, such as Thunar, extend a GTK template and only apply while it’s on.
 
 For more apps, choose **Add template** under **Community templates**. Search by app or category, then check the files and commands before you add it. Open **Setup instructions** to see what the app needs.
 

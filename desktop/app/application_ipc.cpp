@@ -28,6 +28,7 @@
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/gtk_json.h"
 #include "screenshot/screenshot_ipc.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_ipc.h"
@@ -564,6 +565,9 @@ void Application::initIpc() {
       }
     }
     return terminal_launch::preferred();
+  });
+  m_ipcService.bindRequest(ipc::cmd::gtkThemes, [this](const nlohmann::json&) -> IpcService::Result {
+    return nlohmann::json(m_appThemeSync.gtkThemes().catalog());
   });
   m_ipcService.bindRequest(ipc::cmd::palettes, [](const nlohmann::json&) -> IpcService::Result {
     nlohmann::json out = nlohmann::json::array();

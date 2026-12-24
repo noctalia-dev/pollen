@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "theme/gtk_theme.h"
 #include "theme/palette.h"
 
 #include <functional>
@@ -21,7 +22,7 @@ namespace pollen::desktop::theme {
   class AppThemeSync {
   public:
     AppThemeSync(
-        const ConfigService& config, const ThemeService& theme, const TemplateApplyService& templates,
+        ConfigService& config, const ThemeService& theme, const TemplateApplyService& templates,
         const HookManager& hooks, std::function<bool()> wallpaperChangeInProgress
     );
 
@@ -30,11 +31,13 @@ namespace pollen::desktop::theme {
 
     void onThemeResolved(const GeneratedPalette& generated, std::string_view mode);
     void onConfigReload();
+    const GtkThemeSync& gtkThemes() const { return m_gtk; }
     // Holds template application while a wallpaper change is decoding or transitioning.
     void onWallpaperChange();
 
   private:
     const ConfigService& m_config;
+    GtkThemeSync m_gtk;
     const ThemeService& m_theme;
     const TemplateApplyService& m_templates;
     const HookManager& m_hooks;

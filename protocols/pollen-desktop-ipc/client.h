@@ -4,6 +4,7 @@
 #include "bluetooth.h"
 #include "community_palettes.h"
 #include "community_templates.h"
+#include "gtk.h"
 #include "network.h"
 
 #include <chrono>
@@ -72,6 +73,7 @@ namespace pollen::desktop::ipc {
   std::expected<community::TemplateCatalog, std::string> communityTemplates(std::string_view socket, Deadline deadline);
   std::expected<community::TemplateReview, std::string>
   communityTemplate(std::string_view socket, std::string_view id, Deadline deadline);
+  std::expected<gtk::Catalog, std::string> gtkThemes(std::string_view socket, Deadline deadline);
   Reply palettes(std::string_view socket, Deadline deadline);
   Reply templates(std::string_view socket, Deadline deadline);
   Reply themePalette(std::string_view socket, Deadline deadline);

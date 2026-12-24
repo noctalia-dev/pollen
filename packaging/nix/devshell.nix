@@ -6,6 +6,11 @@ let
     pkgs.mkShell {
       inherit inputsFrom;
       POLLEN_COMPONENT = component;
+      # `just run` starts the build-tree binary without the installed GIO wrapper.
+      shellHook = pkgs.lib.optionalString (pkgs.lib.elem pollen-desktop inputsFrom) ''
+        export XDG_DATA_DIRS="$GSETTINGS_SCHEMAS_PATH:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+        export GIO_EXTRA_MODULES="${pkgs.dconf.lib}/${pkgs.glib.gioModuleDir}''${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
+      '';
       # Meson's debug and sanitizer builds use -O0, which glibc fortify rejects.
       hardeningDisable = [
         "fortify"

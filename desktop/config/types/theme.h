@@ -129,6 +129,7 @@ struct ThemeConfig {
   bool pureBlackDark = false;
   TerminalColors terminalColors = TerminalColors::Palette;
   bool syncColorScheme = true;
+  std::string gtkTheme;
   TemplatesConfig templates;
 
   bool operator==(const ThemeConfig&) const = default;

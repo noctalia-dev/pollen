@@ -36,14 +36,13 @@ namespace pollen::desktop::theme {
   } // namespace
 
   AppThemeSync::AppThemeSync(
-      const ConfigService& config, const ThemeService& theme, const TemplateApplyService& templates,
-      const HookManager& hooks, std::function<bool()> wallpaperChangeInProgress
+      ConfigService& config, const ThemeService& theme, const TemplateApplyService& templates, const HookManager& hooks,
+      std::function<bool()> wallpaperChangeInProgress
   )
-      : m_config(config), m_theme(theme), m_templates(templates), m_hooks(hooks),
+      : m_config(config), m_gtk(config), m_theme(theme), m_templates(templates), m_hooks(hooks),
         m_wallpaperChangeInProgress(std::move(wallpaperChangeInProgress)),
         m_lastSyncColorScheme(config.config().theme.syncColorScheme) {
-    // Runs once per applied generation: the gsettings color-scheme write has to land after the
-    // gtk-theme templates, and colors_changed only concerns a palette that actually changed.
+    // Fire colors_changed only for an applied palette that actually changed.
     m_templates.setAfterApplyCallback([this](std::string_view appliedMode, bool paletteChanged) {
       if (m_config.config().theme.syncColorScheme) {
         syncGSettingsColorScheme(appliedMode);
@@ -55,6 +54,9 @@ namespace pollen::desktop::theme {
   }
 
   void AppThemeSync::onThemeResolved(const GeneratedPalette& generated, std::string_view mode) {
+    if (!m_lastMode) {
+      m_gtk.apply();
+    }
     const std::string resolvedMode(mode);
     const std::string configuredMode(enumToKey(kThemeModes, m_theme.configuredMode()));
     const std::optional<std::string> previousMode = std::exchange(m_lastMode, resolvedMode);
@@ -72,6 +74,7 @@ namespace pollen::desktop::theme {
   }
 
   void AppThemeSync::onConfigReload() {
+    m_gtk.apply();
     // Enabling the key alone leaves the template inputs unchanged, so no application would
     // carry the write; sync the current mode directly.
     const bool current = m_config.config().theme.syncColorScheme;

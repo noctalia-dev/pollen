@@ -810,6 +810,7 @@
       },
       "groups": {
         "alerts": "Alerts",
+        "app-styles": "Application styles",
         "builtin-templates": "Built-in templates",
         "community-templates": "Community templates",
         "appearance": "Appearance",
@@ -944,7 +945,7 @@
           "title": "Appearance"
         },
         "templates": {
-          "summary": "Use your desktop colors in other apps.",
+          "summary": "Choose how apps look and which ones use your desktop colors.",
           "title": "App theming"
         },
         "apps": {
@@ -3592,6 +3593,10 @@
           "description": "Change the look of the desktop and compatible apps.",
           "label": "Color mode"
         },
+        "gtk-theme": {
+          "description": "Affects other desktops on this account. Libadwaita apps use their own style.",
+          "label": "GTK theme"
+        },
         "pure-black-dark": {
           "description": "Anchor dark colors to black on OLED displays.",
           "label": "Pure black surfaces"
@@ -4081,6 +4086,11 @@
       "firefox": "Requires the Firefox native messaging host",
       "input-command": "Command to find the input file",
       "link-failed": "Couldn’t open the link in your browser.",
+      "gtk-empty": "No installed GTK themes found.",
+      "gtk-unavailable": "The GTK theme preference is unavailable or read-only.",
+      "gtk-failed": "Pollen couldn’t save or restore the GTK theme.",
+      "gtk-external": "Another app changed the GTK theme. Choose a different option to take control again.",
+      "gtk-missing": "The selected theme is no longer available.",
       "loading": "Loading community templates…",
       "no-matches": "No templates match.",
       "offline": "Turn off Offline mode to browse community templates.",

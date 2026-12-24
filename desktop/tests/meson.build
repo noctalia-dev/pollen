@@ -19,6 +19,12 @@ test('desktop-config-cli', find_program('python3'),
   suite: 'desktop',
 )
 
+test('desktop-gtk-templates', find_program('python3'),
+  args: [files('gtk_templates_test.py'), pollen_theme_exe],
+  suite: 'desktop',
+  env: _desktop_env,
+)
+
 test('desktop-theme',
   executable('desktop-theme-test', 'theme_test.cpp', 'community_template_cache_test.cpp',
     include_directories: _desktop_test_include,
@@ -249,7 +255,7 @@ test('desktop-ipc-config',
   ),
   args: [pollen_msg_exe] + (build_settings ? [_settings_schema_client] : []),
   suite: build_settings ? ['desktop', 'integration'] : ['desktop'],
-  env: _desktop_env,
+  env: toolkit_env + _desktop_env,
 )
 
 test('desktop-moon-phase',

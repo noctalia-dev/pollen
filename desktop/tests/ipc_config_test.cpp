@@ -7,6 +7,7 @@
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/control_center.h"
+#include "pollen-desktop-ipc/gtk_json.h"
 #include "pollen-desktop-ipc/request.h"
 #include "screenshot/screenshot_ipc.h"
 #include "scripting/plugin_manifest.h"
@@ -15,6 +16,7 @@
 #include "shell/bar/widget_action_dispatcher.h"
 #include "system/process/process.h"
 #include "test_check.h"
+#include "theme/gtk_theme.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -24,6 +26,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <gio/gio.h>
 #include <nlohmann/json.hpp>
 #include <poll.h>
 #include <spawn.h>
@@ -214,6 +217,66 @@ presentation = "card"
     registry.setEnabledFilter(std::nullopt);
   }
 
+  void checkGtkThemes(ConfigService& config, const std::filesystem::path& data) {
+    using pollen::desktop::theme::GtkThemeSync;
+    GtkThemeSync gtk(config);
+    const auto theme = data / "themes" / "Test Theme";
+    writeFile(theme / "gtk-3.24/gtk.css", "");
+    writeFile(theme / "gtk-4.0/gtk.css", "");
+    writeFile(data / "themes/Missing CSS/gtk-3.0/index.theme", "");
+    auto catalog = gtk.catalog();
+    TEST_CHECK(catalog.themes.at("Test Theme").gtk3 && catalog.themes.at("Test Theme").gtk4);
+    TEST_CHECK(!catalog.themes.contains("Missing CSS"));
+    const bool alreadyInstalled = catalog.themes.contains("follow");
+    writeFile(data / "themes/adw-gtk3/gtk-3.0/gtk.css", "");
+    writeFile(data / "themes/adw-gtk3-dark/gtk-3.0/gtk.css", "");
+    catalog = gtk.catalog();
+    TEST_CHECK(catalog.themes.at("adw-gtk3").gtk3 && catalog.themes.at("adw-gtk3-dark").gtk3);
+    TEST_CHECK(catalog.themes.contains("follow") == alreadyInstalled);
+    writeFile(data / "themes/follow/gtk-3.0/gtk.css", "");
+    TEST_CHECK(gtk.catalog().themes.at("follow").gtk3);
+    if (!catalog.writable) {
+      return; // The GNOME schema is optional.
+    }
+    g_autoptr(GSettings) prefs = g_settings_new("org.gnome.desktop.interface");
+    const auto current = [&] -> std::optional<std::string> {
+      g_autoptr(GVariant) value = g_settings_get_user_value(prefs, "gtk-theme");
+      if (value) {
+        return g_variant_get_string(value, nullptr);
+      }
+      return {};
+    };
+    const auto select = [&](const char* id) {
+      TEST_CHECK(config.applyOverridesJson(json{{"theme.gtk_theme", id}}, nullptr, false));
+      gtk.apply();
+    };
+    gtk.apply();
+    TEST_CHECK(!current());
+    select("Test Theme");
+    gtk.apply();
+    TEST_CHECK(current() == "Test Theme");
+    select("");
+    TEST_CHECK(!current());
+    TEST_CHECK(g_settings_set_string(prefs, "gtk-theme", "Before"));
+    select("Missing CSS");
+    TEST_CHECK(current() == "Before");
+    select("adw-gtk3-dark");
+    TEST_CHECK(current() == "adw-gtk3-dark");
+    select("follow");
+    TEST_CHECK(current() == "follow");
+    select("");
+    TEST_CHECK(current() == "Before");
+    select("Test Theme");
+    TEST_CHECK(g_settings_set_string(prefs, "gtk-theme", "External"));
+    GtkThemeSync restarted(config);
+    restarted.apply();
+    TEST_CHECK(restarted.catalog().changedExternally && current() == "External");
+    select("");
+    TEST_CHECK(current() == "External");
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+    g_settings_reset(prefs, "gtk-theme");
+  }
+
   void checkImplicitBars(ConfigService& config) {
     const auto initial = config.configDumpJson();
     TEST_CHECK(!initial.at("base").contains("bar"));
@@ -312,6 +375,8 @@ int main(int argc, char** argv) {
   const auto overridesPath = stateHome / "pollen" / "pollen.toml";
   const auto socketPath = (tmp.path / "pollen-desktop.sock").string();
 
+  ::setenv("GSETTINGS_BACKEND", "memory", 1);
+  ::setenv("HOME", tmp.path.c_str(), 1);
   ::setenv("XDG_RUNTIME_DIR", tmp.path.c_str(), 1);
   ::setenv("XDG_CONFIG_HOME", configHome.c_str(), 1);
   ::setenv("XDG_STATE_HOME", stateHome.c_str(), 1);
@@ -323,6 +388,7 @@ int main(int argc, char** argv) {
   checkHomeControls();
 
   ConfigService config;
+  checkGtkThemes(config, dataHome);
   checkImplicitBars(config);
   checkPluginWidgets(config, tmp.path / "plugins");
 
@@ -468,6 +534,8 @@ int main(int argc, char** argv) {
          {{"id", 1}, {"enabled", false}}}
     );
   });
+  pollen::desktop::theme::GtkThemeSync gtk(config);
+  commands.bindRequest(ipc::cmd::gtkThemes, [&gtk](const json&) -> IpcService::Result { return json(gtk.catalog()); });
   commands.bindRequest(ipc::cmd::palettes, [](const json&) -> IpcService::Result {
     return json::array({{{"id", "Pollen"}, {"name", "Pollen"}, {"source", "builtin"}}});
   });

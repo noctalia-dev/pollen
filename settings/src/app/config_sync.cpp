@@ -57,15 +57,16 @@ namespace pollen {
     const bool readInputs = location.domain == page(desktop::ipc::recording::page).domain
         && location.page.empty()
         && m_host.navigation.query().empty();
+    const bool readGtk = location.page == "templates" && m_host.navigation.query().empty();
     const bool readFeedback = location.page == "displays" && m_host.navigation.query().empty();
-    if (m_refresh || (!readUmbriel && !readDesktop && !readInputs) || !m_host.canRefresh()) {
+    if (m_refresh || (!readUmbriel && !readDesktop && !readInputs && !readGtk) || !m_host.canRefresh()) {
       return;
     }
     if (readDesktop) {
       m_desktopDirty = true;
     }
     m_refresh = std::make_shared<Refresh>();
-    m_worker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop, readInputs,
+    m_worker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop, readInputs, readGtk,
                              readFeedback] {
       auto read =
           []<class Store>(const Store& store, bool enabled, auto... args) -> std::optional<typename Store::Snapshot> {
@@ -83,27 +84,35 @@ namespace pollen {
           inputs = std::move(*result);
         }
       }
-      DeferredCall::callLater([this, pending, inputs = std::move(inputs),
+      std::optional<desktop::ipc::gtk::Catalog> gtkThemes;
+      if (readGtk) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
+        if (auto result = desktop::ipc::gtkThemes(desktop::ipc::socketPath(), deadline)) {
+          gtkThemes = std::move(*result);
+        }
+      }
+      DeferredCall::callLater([this, pending, inputs = std::move(inputs), gtkThemes = std::move(gtkThemes),
                                umbriel = read(m_umbriel, readUmbriel, readFeedback),
                                desktop = read(m_desktop, readDesktop)] mutable {
         auto refresh = pending.lock();
         if (!refresh) {
           return;
         }
-        if ((!umbriel && !desktop && !inputs) || !m_host.canRefresh()) {
+        if ((!umbriel && !desktop && !inputs && !gtkThemes) || !m_host.canRefresh()) {
           m_refresh.reset();
           return;
         }
         refresh->umbriel = std::move(umbriel);
         refresh->desktop = std::move(desktop);
         refresh->inputs = std::move(inputs);
+        refresh->gtkThemes = std::move(gtkThemes);
         m_host.refreshReady();
       });
     });
   }
 
   void ConfigSync::applyRefresh() {
-    if (!m_refresh || (!m_refresh->umbriel && !m_refresh->desktop && !m_refresh->inputs)) {
+    if (!m_refresh || (!m_refresh->umbriel && !m_refresh->desktop && !m_refresh->inputs && !m_refresh->gtkThemes)) {
       return;
     }
     // Replace controls and the model entries they reference in the same frame.
@@ -131,13 +140,17 @@ namespace pollen {
         && !m_host.model.barsPending()) {
       m_desktopDirty = false;
     }
+    const bool gtkChanged = refresh->gtkThemes && !refresh->staleDesktop && *refresh->gtkThemes != m_gtkThemes;
+    if (gtkChanged) {
+      m_gtkThemes = std::move(*refresh->gtkThemes);
+    }
     const bool inputsChanged = refresh->inputs && *refresh->inputs != m_recordingInputs;
     if (inputsChanged) {
       m_recordingInputs = std::move(*refresh->inputs);
     }
     if (desktop) {
       m_host.applyEffects(Effect::Theme | Effect::Font | Effect::Language);
-    } else if (umbriel || inputsChanged) {
+    } else if (umbriel || inputsChanged || gtkChanged) {
       m_host.rebuild();
     }
     if (refresh->staleDesktop && m_desktopDirty) {

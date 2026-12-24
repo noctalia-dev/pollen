@@ -6,6 +6,7 @@
 #include "commands.h"
 #include "community_palettes_json.h"
 #include "community_templates_json.h"
+#include "gtk_json.h"
 #include "ipc/exchange.h"
 #include "network_json.h"
 #include "request.h"
@@ -239,6 +240,10 @@ namespace pollen::desktop::ipc {
     return queryObject<community::TemplateReview>(
         socket, {{"cmd", cmd::communityTemplate}, {community::kTemplateId, id}}, deadline, "Invalid community template"
     );
+  }
+
+  std::expected<gtk::Catalog, std::string> gtkThemes(std::string_view socket, Deadline deadline) {
+    return queryObject<gtk::Catalog>(socket, {{"cmd", cmd::gtkThemes}}, deadline, "Invalid GTK theme catalog");
   }
 
   Reply palettes(std::string_view socket, Deadline deadline) {

@@ -51,6 +51,7 @@ namespace pollen {
     const umbriel::Store& umbriel() const { return m_umbriel; }
     const desktop::Store& desktop() const { return m_desktop; }
     const desktop::ipc::RecordingInputs& recordingInputs() const { return m_recordingInputs; }
+    const desktop::ipc::gtk::Catalog& gtkThemes() const { return m_gtkThemes; }
     bool canEditDesktop() const { return !m_desktopFailure && m_desktop.writable(); }
     bool desktopFailed() const { return m_desktopFailure.has_value(); }
     bool umbrielFailed() const { return m_umbrielFailure.has_value(); }
@@ -83,6 +84,7 @@ namespace pollen {
       std::optional<umbriel::Store::Snapshot> umbriel;
       std::optional<desktop::Store::Snapshot> desktop;
       std::optional<desktop::ipc::RecordingInputs> inputs;
+      std::optional<desktop::ipc::gtk::Catalog> gtkThemes;
     };
 
     bool sync(Backend backend, Operation operation);
@@ -94,6 +96,7 @@ namespace pollen {
     std::optional<Operation> m_desktopFailure, m_umbrielFailure;
     desktop::ipc::Subscription m_events;
     desktop::ipc::RecordingInputs m_recordingInputs;
+    desktop::ipc::gtk::Catalog m_gtkThemes;
     bool m_desktopDirty = false;
     std::shared_ptr<Refresh> m_refresh;
     std::jthread m_worker; // Reads the stores, so it has to stop before they go away.
