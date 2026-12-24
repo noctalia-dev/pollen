@@ -9,6 +9,7 @@
 #include "render/scene/node.h"
 #include "util/sys_utils.h"
 #include "viewporter-client-protocol.h"
+#include "wayland/surface_idle_profile.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -19,8 +20,6 @@
 #include <ranges>
 #include <string>
 #include <string_view>
-#include <typeinfo>
-#include <unordered_map>
 #include <utility>
 
 namespace {
@@ -93,11 +92,6 @@ namespace {
     queue.erase(queue.begin(), queue.begin() + static_cast<std::ptrdiff_t>(count));
   }
 
-  bool idleProfileEnabled() {
-    static const bool enabled = SysUtils::isEnvFlagOn(applicationEnvVar("IDLE_PROFILE").c_str());
-    return enabled;
-  }
-
   bool blurTraceEnabled() {
     static const bool enabled = SysUtils::isEnvFlagOn(applicationEnvVar("BLUR_TRACE").c_str());
     return enabled;
@@ -123,99 +117,6 @@ namespace {
         surface.bufferWidthFor(surface.width()), surface.bufferHeightFor(surface.height()),
         surface.effectiveBufferScale()
     );
-  }
-
-  struct SurfaceProfileState {
-    SurfaceIdleProfileEntry total;
-    std::unordered_map<const Surface*, SurfaceIdleProfileEntry> surfaces;
-  };
-
-  SurfaceProfileState& surfaceProfileState() {
-    static SurfaceProfileState state;
-    return state;
-  }
-
-  enum class SurfaceProfileEvent : std::uint8_t {
-    RequestUpdate,
-    RequestUpdateOnly,
-    RequestLayout,
-    RequestRedraw,
-    QueueFrameWork,
-    ProcessFrameWork,
-    QueueRender,
-    ProcessQueuedRender,
-    PrepareCallback,
-    FrameTick,
-    AnimationTick,
-    UpdateCallback,
-    Render,
-  };
-
-  void addSurfaceProfileEvent(SurfaceIdleProfileEntry& entry, SurfaceProfileEvent event, double ms) {
-    switch (event) {
-    case SurfaceProfileEvent::RequestUpdate:
-      ++entry.requestUpdate;
-      break;
-    case SurfaceProfileEvent::RequestUpdateOnly:
-      ++entry.requestUpdateOnly;
-      break;
-    case SurfaceProfileEvent::RequestLayout:
-      ++entry.requestLayout;
-      break;
-    case SurfaceProfileEvent::RequestRedraw:
-      ++entry.requestRedraw;
-      break;
-    case SurfaceProfileEvent::QueueFrameWork:
-      ++entry.queuedFrameWork;
-      break;
-    case SurfaceProfileEvent::ProcessFrameWork:
-      ++entry.processedFrameWork;
-      break;
-    case SurfaceProfileEvent::QueueRender:
-      ++entry.queuedRenders;
-      break;
-    case SurfaceProfileEvent::ProcessQueuedRender:
-      ++entry.processedQueuedRenders;
-      break;
-    case SurfaceProfileEvent::PrepareCallback:
-      ++entry.prepareCallbacks;
-      entry.prepareMs += ms;
-      break;
-    case SurfaceProfileEvent::FrameTick:
-      ++entry.frameTicks;
-      entry.frameTickMs += ms;
-      break;
-    case SurfaceProfileEvent::AnimationTick:
-      ++entry.animationTicks;
-      entry.animationMs += ms;
-      break;
-    case SurfaceProfileEvent::UpdateCallback:
-      ++entry.updateCallbacks;
-      entry.updateMs += ms;
-      break;
-    case SurfaceProfileEvent::Render:
-      ++entry.renders;
-      entry.renderMs += ms;
-      break;
-    }
-  }
-
-  void recordSurfaceProfileEvent(const Surface& surface, SurfaceProfileEvent event, double ms = 0.0) {
-    if (!idleProfileEnabled()) {
-      return;
-    }
-
-    auto& state = surfaceProfileState();
-    addSurfaceProfileEvent(state.total, event, ms);
-
-    auto& entry = state.surfaces[&surface];
-    if (entry.label.empty()) {
-      entry.label = std::format(
-          "{}@{:x} {}x{}", typeid(surface).name(), reinterpret_cast<std::uintptr_t>(&surface), surface.width(),
-          surface.height()
-      );
-    }
-    addSurfaceProfileEvent(entry, event, ms);
   }
 
   template <typename Fn> float elapsedMs(Fn&& fn) {
@@ -1089,26 +990,6 @@ bool Surface::ensureRenderTargetReady() {
 bool Surface::hasPendingRenders() { return !pendingRenderQueue().empty(); }
 
 bool Surface::hasPendingFrameWork() { return !pendingFrameWorkQueue().empty(); }
-
-SurfaceIdleProfileSnapshot Surface::takeIdleProfileSnapshot(bool reset) {
-  SurfaceIdleProfileSnapshot snapshot;
-  if (!idleProfileEnabled()) {
-    return snapshot;
-  }
-
-  auto& state = surfaceProfileState();
-  snapshot.total = state.total;
-  snapshot.surfaces.reserve(state.surfaces.size());
-  for (const auto& [surface, entry] : state.surfaces) {
-    (void)surface;
-    snapshot.surfaces.push_back(entry);
-  }
-
-  if (reset) {
-    state = SurfaceProfileState{};
-  }
-  return snapshot;
-}
 
 void Surface::drainPendingFrameWork() { drainQueue(pendingFrameWorkQueue(), &Surface::processQueuedFrameWork); }
 

@@ -250,6 +250,7 @@ _toolkit_sources = files(
   'wayland/popup_surface.cpp',
   'wayland/subsurface.cpp',
   'wayland/surface.cpp',
+  'wayland/surface_idle_profile.cpp',
   'wayland/text_input_service.cpp',
   'wayland/toplevel_surface.cpp',
   'wayland/wayland_connection.cpp',

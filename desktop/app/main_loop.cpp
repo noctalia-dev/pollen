@@ -7,6 +7,7 @@
 #include "core/scoped_timer.h"
 #include "shell/bar/bar.h"
 #include "wayland/surface.h"
+#include "wayland/surface_idle_profile.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -150,7 +151,7 @@ namespace {
     const double mainThreadCpuMs = std::max(0.0, cpuClockMs(CLOCK_THREAD_CPUTIME_ID) - profile.mainThreadCpuStartMs);
     const double backgroundCpuMs = std::max(0.0, processCpuMs - mainThreadCpuMs);
     const double pctDenom = std::max(0.001, seconds * 10.0);
-    const auto surfaceSnapshot = Surface::takeIdleProfileSnapshot(true);
+    const auto surfaceSnapshot = takeSurfaceIdleProfile();
     kLog.info(
         "idle profile {:.1F}s: loops={} cpu(process/thread/bg)={:.1F}/{:.1F}/{:.1F}ms "
         "{:.2F}/{:.2F}/{:.2F}% poll(fd/timeout/immediate)={}/{}/{} wlFd(total/in/out/err)={}/{}/{}/{} "
