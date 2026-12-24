@@ -25,6 +25,20 @@ test('desktop-gtk-templates', find_program('python3'),
   env: _desktop_env,
 )
 
+test('desktop-template-refresh',
+  executable('desktop-template-refresh-test', 'template_refresh_test.cpp',
+    '../app/xdg_paths.cpp', _desktop_protocol_sources,
+    include_directories: _desktop_test_include,
+    link_with: _desktop_libraries + [_theme_generator_lib],
+    dependencies: _desktop_dependencies,
+    cpp_args: _desktop_cpp_args,
+    build_by_default: false,
+  ),
+  args: [pollen_theme_exe],
+  suite: 'desktop',
+  env: toolkit_env + _desktop_env,
+)
+
 test('desktop-theme',
   executable('desktop-theme-test', 'theme_test.cpp', 'community_template_cache_test.cpp',
     include_directories: _desktop_test_include,

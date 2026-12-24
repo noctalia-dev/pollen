@@ -600,6 +600,7 @@ void Application::initIpc() {
     if (!layers) {
       return std::unexpected(layers.error());
     }
+    m_templateApplyService.refreshAppearance();
     if (layers->at("overrides_path").is_null()
         || !m_appThemeSync.gtkThemes().applyPointer(layers->at("overrides"), changes)) {
       return std::unexpected("Unable to synchronize the pointer preferences");

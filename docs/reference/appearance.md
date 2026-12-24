@@ -88,3 +88,30 @@ Use a separate name for each template. Check `output_path` before enabling it. A
 | `input_path` | string |  | File containing the template. |
 | `output_path` | string or string array |  | Where to write the result. |
 | `post_hook` | string |  | Command to run after writing the file. |
+
+For the [Kitty example](../colors.md#use-the-desktop-font-and-colors-in-kitty), save `kitty.in` next to Pollen’s `config.toml` and add this entry to `config.toml`.
+
+```toml
+[theme.templates.user.kitty]
+input_path = "kitty.in"
+output_path = "$XDG_CONFIG_HOME/kitty/pollen.conf"
+```
+
+### Template variables
+
+Use these variables for the active desktop preferences, including inherited choices. The `config.*` paths read the saved configuration. When Pollen inherits the interface font, it omits `config.shell.font.family`. Use `{{ font.family }}` to get the family in use.
+
+| Variable | Value |
+| --- | --- |
+| `{{ font.family }}` | Interface font family |
+| `{{ font.monospace }}` | Monospace font family |
+| `{{ font.size }}` | Shared text size in logical pixels |
+| `{{ font.size_pt }}` | Shared text size in points at 96 dpi, such as 10.5 for 14 px |
+| `{{ icon_theme }}` | Desktop icon theme name |
+| `{{ cursor.theme }}` | Umbriel’s pointer theme or the session default |
+| `{{ cursor.size }}` | Pointer size in logical pixels |
+| `{{ gtk.theme }}` | GTK theme name |
+
+When a preference changes, Pollen refreshes the templates that read it, even if the palette stays the same. Pointer changes made in Settings take effect immediately. Changes made directly in Umbriel can take up to a minute to reach templates.
+
+After editing a template file, run `pollen-msg templates-apply` to reapply all enabled templates, including their hooks.

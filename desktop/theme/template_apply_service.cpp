@@ -1,6 +1,5 @@
 #include "theme/template_apply_service.h"
 
-#include "config/config_export.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -259,16 +258,14 @@ namespace pollen::desktop::theme {
       std::scoped_lock lock(m_mutex);
       m_paletteChangedOwed = m_paletteChangedOwed || paletteChanged;
 
-      // Skip rendering and hooks when palette and template inputs are unchanged. Config values
-      // are captured only when an application is queued; forced IPC re-application bypasses
-      // this deduplication.
       const bool busy = m_inFlight || m_pendingRequest.has_value();
       const bool retryUndo = !busy && (!m_communityIds.owed.empty() || !m_builtinIds.owed.empty());
-      if (!force && !retryUndo && m_lastAppliedRequest.has_value() && sameInputs(request, *m_lastAppliedRequest)) {
+      if (!force && !retryUndo && m_lastAppliedRequest && sameRenderPlan(request, *m_lastAppliedRequest)) {
+        queued = queueRefresh(std::move(request.inputs), false);
         // The applied mode already matches, so only an owed palette change is still worth
         // reporting. It rides on the application queued or in flight; with neither, no worker
         // pass is left to carry it.
-        if (m_paletteChangedOwed && !busy) {
+        if (m_paletteChangedOwed && !busy && !queued) {
           m_paletteChangedOwed = false;
           if (m_afterApplyCallback) {
             undeliverable = [callback = m_afterApplyCallback, mode = request.defaultMode] {
@@ -334,7 +331,40 @@ namespace pollen::desktop::theme {
     return true;
   }
 
-  bool TemplateApplyService::sameInputs(const ApplyRequest& a, const ApplyRequest& b) {
+  void TemplateApplyService::refreshAppearance() const {
+    auto inputs = TemplateInputs::capture(m_config);
+    std::scoped_lock lock(m_mutex);
+    if (m_lastAppliedRequest && queueRefresh(std::move(inputs), true)) {
+      m_cv.notify_one();
+    }
+  }
+
+  bool TemplateApplyService::queueRefresh(TemplateInputs inputs, bool checkCursor) const {
+    const auto& last = m_lastAppliedRequest->inputs;
+    if (inputs.appearance == last.appearance
+        && inputs.iconTheme == last.iconTheme
+        && !inputs.changed("config", last)
+        && !(checkCursor && (m_usesCursor || m_inFlight))) {
+      return false;
+    }
+
+    // Merge into any pending full pass so its forced hooks and outstanding undo work survive a burst of edits.
+    m_lastAppliedRequest->inputs = std::move(inputs);
+    if (m_pendingRequest) {
+      m_pendingRequest->inputs = m_lastAppliedRequest->inputs;
+    } else {
+      m_pendingRequest = *m_lastAppliedRequest;
+      m_pendingRequest->selective = true;
+      m_pendingRequest->force = false;
+      m_pendingRequest->forceCommunity.clear();
+      m_pendingRequest->undoBuiltinIds.clear();
+      m_pendingRequest->undoCommunity.clear();
+    }
+    m_pendingRequest->generation = ++m_nextGeneration;
+    return true;
+  }
+
+  bool TemplateApplyService::sameRenderPlan(const ApplyRequest& a, const ApplyRequest& b) {
     return a.palette == b.palette
         && a.templates == b.templates
         && a.defaultMode == b.defaultMode
@@ -382,7 +412,7 @@ namespace pollen::desktop::theme {
     return ApplyRequest{
         .palette = palette,
         .templates = theme.templates,
-        .configTable = std::make_shared<const toml::table>(config_export::serialize(config)),
+        .inputs = TemplateInputs::capture(m_config),
         .defaultMode = std::string(defaultMode),
         .imagePath = m_config.wallpaper().palettePath(),
         .schemeType = schemeTypeFromConfig(theme),
@@ -390,15 +420,33 @@ namespace pollen::desktop::theme {
     };
   }
 
-  void TemplateApplyService::applyRequest(const ApplyRequest& request) const {
+  void TemplateApplyService::applyRequest(ApplyRequest& request, TemplateHistory& history) const {
     const bool wantBuiltin = request.templates.enableBuiltinTemplates && !request.templates.builtinIds.empty();
     const bool wantUser = !request.templates.userTemplates.empty() || !request.templates.customColors.empty();
     const bool wantApply = wantBuiltin || wantUser || !request.community.empty();
+    if (!request.selective) {
+      history = {};
+    }
     if ((!wantApply && request.undoBuiltinIds.empty() && request.undoCommunity.empty())
         || requestSuperseded(request.generation)) {
       return;
     }
 
+    const bool checkCursor = request.selective && history.usesCursor();
+    if (checkCursor) {
+      request.inputs.resolveCursor();
+    }
+    TemplateHistory::Selection selected;
+    if (request.selective) {
+      selected = history.affected(request.inputs);
+      if (selected.empty()) {
+        return;
+      }
+    }
+    // A changed conditional can start reading the cursor for the first time.
+    if (!checkCursor) {
+      request.inputs.resolveCursor();
+    }
     ScopedTempDir tmp;
     if (tmp.path.empty()) {
       kLog.warn("failed to create temp directory for pollen-theme");
@@ -435,10 +483,20 @@ namespace pollen::desktop::theme {
       args.emplace_back("--image-path");
       args.push_back(request.imagePath);
     }
-    if (request.configTable != nullptr) {
+    if (!request.inputs.iconTheme.empty()) {
+      args.emplace_back("--icon-theme");
+      args.push_back(request.inputs.iconTheme);
+    }
+    const auto contextPath = tmp.path / "context.toml";
+    args.emplace_back("--desktop-context");
+    args.push_back(contextPath.string());
+    if (!request.selective && !request.inputs.writeContext(contextPath)) {
+      return;
+    }
+    if (request.inputs.config) {
       const auto configTablePath = tmp.path / "config-table.toml";
       std::ostringstream cfgBuf;
-      cfgBuf << *request.configTable;
+      cfgBuf << *request.inputs.config;
       std::ofstream out(configTablePath);
       out << cfgBuf.str();
       args.emplace_back("--config-table");
@@ -517,13 +575,23 @@ namespace pollen::desktop::theme {
     }
 
     runOptions.timeout = std::chrono::seconds(30);
-    auto render = [&](std::string_view source, bool force) {
+    auto render = [&](const std::string& source, bool force) {
+      if (request.selective) {
+        const auto entries = selected.find(source);
+        if (entries == selected.end() || !request.inputs.writeContext(contextPath, entries->second)) {
+          args.resize(commonArgs);
+          return;
+        }
+      }
       if (!force) {
         args.emplace_back("--skip-hooks-when-unchanged");
       }
       const auto result = process::runSync(args, runOptions);
       if (!result || !result.err.empty()) {
         kLog.warn("template apply for '{}' exited with code {}: {}", source, result.exitCode, result.err);
+      }
+      if (!result.out.empty()) {
+        history.record(source, result.out);
       }
       args.resize(commonArgs);
     };
@@ -545,7 +613,7 @@ namespace pollen::desktop::theme {
       args.push_back(path.native());
       render(id, request.force || request.forceCommunity.contains(id));
     }
-    if (gtkTemplates.empty() || requestSuperseded(request.generation)) {
+    if (request.selective || gtkTemplates.empty() || requestSuperseded(request.generation)) {
       return;
     }
     std::vector<toml::table> manifests;
@@ -643,6 +711,7 @@ namespace pollen::desktop::theme {
   }
 
   void TemplateApplyService::workerLoop() {
+    TemplateHistory history;
     while (true) {
       ApplyRequest request;
       {
@@ -687,16 +756,19 @@ namespace pollen::desktop::theme {
         m_inFlight = true;
       }
 
-      applyRequest(request);
+      applyRequest(request, history);
+      history.previous = std::move(request.inputs);
+      const bool usesCursor = history.usesCursor();
 
       std::function<void()> afterApplyCallback;
       {
         std::scoped_lock lock(m_mutex);
         m_inFlight = false;
+        m_usesCursor = usesCursor;
         // A superseded generation reports nothing and leaves an owed palette change to the
         // generation that replaced it.
         if (!m_shutdown && request.generation == m_nextGeneration) {
-          if (m_afterApplyCallback) {
+          if (m_afterApplyCallback && (!request.selective || m_paletteChangedOwed)) {
             const bool paletteChanged = std::exchange(m_paletteChangedOwed, false);
             afterApplyCallback = [callback = m_afterApplyCallback, mode = request.defaultMode, paletteChanged] {
               callback(mode, paletteChanged);
@@ -712,7 +784,8 @@ namespace pollen::desktop::theme {
 
   bool TemplateApplyService::requestSuperseded(std::uint64_t generation) const {
     std::scoped_lock lock(m_mutex);
-    return m_shutdown || generation != m_nextGeneration;
+    // A selective refresh needs the completed render's read set, including entries still waiting to run.
+    return m_shutdown || (generation != m_nextGeneration && (!m_pendingRequest || !m_pendingRequest->selective));
   }
 
 } // namespace pollen::desktop::theme

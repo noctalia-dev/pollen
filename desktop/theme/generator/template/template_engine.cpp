@@ -223,12 +223,17 @@ namespace pollen::desktop::theme {
         size_t pos = 0;
         const auto nodes = parseNodes(tokens, pos, {});
         VariableScope scope;
+        ScopeMap rootVars;
         if (m_options.configTable) {
-          ScopeMap rootVars;
           rootVars["config"] = tomlToScopeValue(*m_options.configTable);
-          rootVars["icon_theme"] = ScopeValue(m_options.iconTheme);
-          scope.push(std::move(rootVars));
         }
+        rootVars["icon_theme"] = ScopeValue(m_options.iconTheme);
+        if (m_options.appearance) {
+          for (const auto& [key, value] : *m_options.appearance) {
+            rootVars.emplace(key.str(), tomlToScopeValue(value));
+          }
+        }
+        scope.push(std::move(rootVars));
 
         return {evaluateNodes(nodes, scope), m_errorCount};
       }
@@ -480,6 +485,18 @@ namespace pollen::desktop::theme {
         return entries;
       }
 
+      void recordRead(const std::string& path) const {
+        if (!m_options.reads) {
+          return;
+        }
+        const auto root = std::string_view(path).substr(0, path.find('.'));
+        if (root == "config"
+            || root == "icon_theme"
+            || (m_options.appearance && m_options.appearance->contains(root))) {
+          m_options.reads->insert(path);
+        }
+      }
+
       ScopeValue resolveFromScope(const std::string& base, const VariableScope& scope) {
         std::stringstream ss(base);
         std::string segment;
@@ -490,6 +507,7 @@ namespace pollen::desktop::theme {
         if (parts.empty()) {
           return {};
         }
+        recordRead(base);
         const ScopeValue* current = scope.get(parts.front());
         if (!current) {
           return {};
@@ -798,6 +816,7 @@ namespace pollen::desktop::theme {
         if (expr.starts_with("palettes.")) {
           return getPaletteEntries(expr.substr(std::string("palettes.").size()));
         }
+        recordRead(expr);
         if (const auto* value = scope.get(expr)) {
           if (const auto* arr = std::get_if<ScopeArray>(&value->value)) {
             return *arr;

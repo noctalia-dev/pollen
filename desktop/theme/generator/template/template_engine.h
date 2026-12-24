@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -45,6 +46,8 @@ namespace pollen::desktop::theme {
       std::function<bool()> cancelRequested;
       std::string schemeType = "content";
       std::string iconTheme;
+      std::shared_ptr<const toml::table> appearance;
+      std::set<std::string>* reads = nullptr;
       bool verbose = true;
       std::shared_ptr<const toml::table> configTable;
       HookRunner* hookRunner = nullptr;

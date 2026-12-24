@@ -22,9 +22,10 @@ _desktop_theme_service_lib = static_library('pollen-desktop-theme-service',
   'community_template_service.cpp',
   'theme_service.cpp',
   'template_apply_service.cpp',
+  'template_inputs.cpp',
   include_directories: _desktop_include,
   link_with: [_theme_data_lib, _desktop_process_lib],
-  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep, _desktop_curl_dep],
+  dependencies: [toolkit_dep, umbriel_ipc_dep, pollen_desktop_ipc_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep, _desktop_curl_dep],
   cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"'],
 )
 

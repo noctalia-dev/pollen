@@ -4,6 +4,7 @@
 #include "config/toml.h" // IWYU pragma: keep
 #include "theme/community_template_service.h"
 #include "theme/palette.h"
+#include "theme/template_inputs.h"
 
 #include <atomic>
 #include <chrono>
@@ -40,13 +41,15 @@ namespace pollen::desktop::theme {
     TemplateApplyService(const TemplateApplyService&) = delete;
     TemplateApplyService& operator=(const TemplateApplyService&) = delete;
 
-    // Every completed application notifies, carrying the mode it applied. `paletteChanged`
+    // Full applications notify with the applied mode. Input-only refreshes do not fire color hooks. `paletteChanged`
     // marks this apply as one whose palette differs from the last; the flag is owed until a
     // non-superseded application reports it, so a later apply() that coalesces with,
     // supersedes, or deduplicates against this one still passes it on.
     void apply(
         const GeneratedPalette& palette, std::string_view defaultMode, bool force = false, bool paletteChanged = false
     ) const;
+    // Check inherited preferences even when no palette or desktop config changed.
+    void refreshAppearance() const;
     // The notification handler. Sticky: set once.
     void setAfterApplyCallback(std::function<void(std::string_view appliedMode, bool paletteChanged)> callback) const;
     // While held, no new application starts: requests keep coalescing into the pending one,
@@ -77,7 +80,8 @@ namespace pollen::desktop::theme {
     struct ApplyRequest {
       GeneratedPalette palette;
       ThemeConfig::TemplatesConfig templates;
-      std::shared_ptr<const toml::table> configTable;
+      TemplateInputs inputs;
+      bool selective = false;
       std::string defaultMode;
       std::string imagePath;
       std::string schemeType;
@@ -95,7 +99,8 @@ namespace pollen::desktop::theme {
 
     bool reapplyLast() const;
     ApplyRequest makeRequest(const GeneratedPalette& palette, std::string_view defaultMode) const;
-    static bool sameInputs(const ApplyRequest& a, const ApplyRequest& b);
+    bool queueRefresh(TemplateInputs inputs, bool checkCursor) const;
+    static bool sameRenderPlan(const ApplyRequest& a, const ApplyRequest& b);
     // Diffs `enabled` against the ids Pollen Desktop has applied and returns the ids that still
     // owe an undo; ids newly owed are stamped with `generation`. Reports ids not applied before or still owed.
     [[nodiscard]] std::vector<std::string> syncAppliedIds(
@@ -107,7 +112,7 @@ namespace pollen::desktop::theme {
     void
     forgetAppliedIds(AppliedTemplateIds& ids, const std::vector<std::string>& resolved, std::uint64_t generation) const;
     void persistAppliedIds(const AppliedTemplateIds& ids) const;
-    void applyRequest(const ApplyRequest& request) const;
+    void applyRequest(ApplyRequest& request, TemplateHistory& history) const;
     void workerLoop();
     bool requestSuperseded(std::uint64_t generation) const;
 
@@ -123,6 +128,7 @@ namespace pollen::desktop::theme {
     mutable std::uint64_t m_nextGeneration = 0;
     mutable bool m_shutdown = false;
     mutable bool m_inFlight = false;
+    bool m_usesCursor = false;
     mutable bool m_held = false;
     mutable std::function<void(std::string_view appliedMode, bool paletteChanged)> m_afterApplyCallback;
     // A palette change has been reported to apply() and not yet passed on to the handler.

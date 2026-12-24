@@ -49,3 +49,16 @@ Under **Built-in templates**, select the apps that should follow your palette. H
 For more apps, choose **Add template** under **Community templates**. Search by app or category, then check the files and commands before you add it. Open **Setup instructions** to see what the app needs.
 
 Community templates can replace files and run scripts as you. Pollen downloads updates automatically, including changes to scripts. Added templates work offline. Removing a template stops future updates and runs its cleanup command if it has one. It doesn’t restore overwritten files.
+
+## Use the desktop font and colors in Kitty
+
+Save this template as `~/.config/pollen/kitty.in`. It follows your monospace font, text size and palette.
+
+```ini
+font_family {{ font.monospace }}
+font_size {{ font.size_pt }}
+foreground {{ colors.on_surface.default.hex }}
+background {{ colors.surface.default.hex }}
+```
+
+Add the [Kitty template entry](reference/appearance.md#theme-templates-user-name) to Pollen’s configuration. Add `include pollen.conf` at the end of `kitty.conf` and reload Kitty to use the generated file. Keep your own edits in `kitty.conf` so they survive the next update.

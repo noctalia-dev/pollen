@@ -638,6 +638,7 @@ void Application::initWidgetControllersAndCallbacks() {
         m_desktopIpcServer->configChanged();
       }
     }
+    m_templateApplyService.refreshAppearance();
     return m_configService.iconTheme();
   });
   m_configService.addReloadCallback(

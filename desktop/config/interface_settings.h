@@ -26,4 +26,5 @@ namespace pollen::desktop::config {
   std::vector<std::filesystem::path> interfacePreferenceFiles();
   bool iconThemeInstalled(const std::string& name);
   std::string systemIconTheme();
+  std::string systemGtkTheme();
 } // namespace pollen::desktop::config

@@ -286,8 +286,10 @@ namespace pollen::desktop::theme {
   TemplateConfigRunner::TemplateConfigRunner(TemplateEngine::ThemeData themeData)
       : TemplateConfigRunner(std::move(themeData), TemplateEngine::Options{}) {}
 
-  TemplateConfigRunner::TemplateConfigRunner(TemplateEngine::ThemeData themeData, TemplateEngine::Options options)
-      : m_themeData(std::move(themeData)), m_options(std::move(options)) {}
+  TemplateConfigRunner::TemplateConfigRunner(
+      TemplateEngine::ThemeData themeData, TemplateEngine::Options options, TemplateTrace* trace
+  )
+      : m_themeData(std::move(themeData)), m_options(std::move(options)), m_trace(trace) {}
 
   bool TemplateConfigRunner::processConfigFile(const std::filesystem::path& configPath) {
     auto cancelRequested = [this] { return m_options.cancelRequested && m_options.cancelRequested(); };
@@ -439,22 +441,24 @@ namespace pollen::desktop::theme {
         continue;
       }
 
-      std::string closestColor;
-      if (!entry.compareTo.empty() && !entry.colorsToCompare.empty()) {
-        TemplateEngine::Options compareOptions = m_options;
-        compareOptions.closestColor.clear();
-        compareOptions.configDir = configPath.has_parent_path() ? configPath.parent_path().string() : "";
-        compareOptions.configFile = configPath.string();
-        const auto compareRendered = TemplateEngine(m_themeData, compareOptions).render(entry.compareTo);
-        if (compareRendered.errorCount == 0) {
-          closestColor = filters::findClosestColor(compareRendered.text, entry.colorsToCompare);
-        }
-      }
-
       TemplateEngine::Options renderOptions = m_options;
-      renderOptions.closestColor = closestColor;
+      if (m_trace) {
+        const auto key = m_trace->prefix + entry.name;
+        // Filter after multi-client gating, but before any dynamic paths or pre-hooks (testAppearanceRefresh).
+        if (m_trace->refresh && !m_trace->refresh->contains(key)) {
+          continue;
+        }
+        renderOptions.reads = &m_trace->reads[key];
+      }
       renderOptions.configDir = configPath.has_parent_path() ? configPath.parent_path().string() : "";
       renderOptions.configFile = configPath.string();
+      renderOptions.closestColor.clear();
+      if (!entry.compareTo.empty() && !entry.colorsToCompare.empty()) {
+        const auto compareRendered = TemplateEngine(m_themeData, renderOptions).render(entry.compareTo);
+        if (compareRendered.errorCount == 0) {
+          renderOptions.closestColor = filters::findClosestColor(compareRendered.text, entry.colorsToCompare);
+        }
+      }
 
       // Dynamic path commands are user commands too, so the shutdown flag bounds them like hooks.
       process::RunOptions commandOptions;

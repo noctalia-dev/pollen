@@ -27,6 +27,17 @@ namespace pollen::desktop::cli {
       Flag{"--terminal-colors", {}, "<mode>", "Terminal colors", kTerminalModes, "palette"},
       Flag{"--icon-theme", {}, "<name>", "Icon theme name for templates"},
       Flag{
+          "--desktop-context",
+          {},
+          "<path>",
+          "Read desktop template inputs and report variable usage instead of the palette",
+          {},
+          {},
+          false,
+          false,
+          Completion::Path
+      },
+      Flag{
           "--palette-json",
           {},
           "<path>",

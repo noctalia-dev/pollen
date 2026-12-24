@@ -222,6 +222,15 @@ int main(int argc, char* argv[]) {
     return 1;
   }
   const auto iconTheme = args->value("--icon-theme");
+  const auto contextPath = option("--desktop-context");
+  TemplateTrace trace;
+  // A bad input must not discard the read sets of the other entries (testAppearanceRefresh).
+  const auto finish = [&](int status) {
+    if (contextPath) {
+      std::println("{}", json(trace.reads).dump());
+    }
+    return status;
+  };
   const std::optional<std::filesystem::path> baseDir = option("--base-dir");
   const std::optional<std::filesystem::path> configTablePath = option("--config-table");
   const std::optional<std::filesystem::path> configPath = option("--config");
@@ -330,6 +339,31 @@ int main(int argc, char* argv[]) {
       options.configTable = std::make_shared<const toml::table>();
     }
 
+    if (contextPath) {
+      try {
+        auto context = toml::parse_file(*contextPath);
+        if (const auto* refresh = context["refresh"].as_array()) {
+          trace.refresh.emplace();
+          for (const auto& entry : *refresh) {
+            const auto* id = entry.as_string();
+            if (!id) {
+              std::println(stderr, "pollen-theme: expected a template name in refresh");
+              return 1;
+            }
+            trace.refresh->insert(id->get());
+          }
+        } else if (context.contains("refresh")) {
+          std::println(stderr, "pollen-theme: expected an array of template names for refresh");
+          return 1;
+        }
+        context.erase("refresh");
+        options.appearance = std::make_shared<const toml::table>(std::move(context));
+      } catch (const toml::parse_error& err) {
+        std::println(stderr, "pollen-theme: failed to parse '{}': {}", *contextPath, err.what());
+        return 1;
+      }
+    }
+
     if (undoBuiltinId || undoConfig) {
       const auto path = undoConfig ? *undoConfig : paths::assetPath("templates/builtin.toml");
       return undoTemplates(path, undoBuiltinId, outPalette, std::move(options));
@@ -349,36 +383,42 @@ int main(int argc, char* argv[]) {
       for (auto id : args->values("--builtin-id")) {
         builtinOptions.enabledTemplates.emplace(id);
       }
-      TemplateConfigRunner builtinRunner(TemplateEngine::makeThemeData(outPalette), std::move(builtinOptions));
+      trace.prefix = "builtin/";
+      TemplateConfigRunner builtinRunner(
+          TemplateEngine::makeThemeData(outPalette), std::move(builtinOptions), contextPath ? &trace : nullptr
+      );
       const auto builtinPath = paths::assetPath("templates/builtin.toml");
       if (!builtinRunner.processConfigFile(builtinPath)) {
         std::println(stderr, "pollen-theme: failed to apply built-in templates from '{}'", builtinPath.string());
-        return 1;
+        return finish(1);
       }
     }
     if (configPath) {
       for (auto id : args->values("--gtk-extension")) {
         options.gtkExtensions.emplace(id);
       }
-      TemplateConfigRunner runner(TemplateEngine::makeThemeData(outPalette), options);
+      trace.prefix = "config/";
+      TemplateConfigRunner runner(TemplateEngine::makeThemeData(outPalette), options, contextPath ? &trace : nullptr);
       if (baseDir) {
         try {
           const toml::table parsed = toml::parse_file(configPath->string());
           if (!runner.processConfigTable(parsed, *baseDir / "config.toml")) {
             std::println(stderr, "pollen-theme: failed to process template config '{}'", configPath->string());
-            return 1;
+            return finish(1);
           }
         } catch (const toml::parse_error& err) {
           std::println(stderr, "pollen-theme: failed to parse '{}': {}", configPath->string(), err.what());
-          return 1;
+          return finish(1);
         }
       } else if (!runner.processConfigFile(*configPath)) {
         std::println(stderr, "pollen-theme: failed to process template config '{}'", configPath->string());
-        return 1;
+        return finish(1);
       }
     }
   }
 
-  std::println("{}", toJson(outPalette, *scheme, variant));
-  return 0;
+  if (!contextPath) {
+    std::println("{}", toJson(outPalette, *scheme, variant));
+  }
+  return finish(0);
 }

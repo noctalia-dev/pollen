@@ -94,6 +94,14 @@ namespace pollen::desktop::config {
     });
   }
 
+  std::string systemGtkTheme() {
+    if (g_autoptr(GSettings) settings = interfaceSettings("gtk-theme")) {
+      g_autofree char* current = g_settings_get_string(settings, "gtk-theme");
+      return current;
+    }
+    return gtkPreference("gtk-theme-name", [](const std::string& value) { return value; });
+  }
+
   std::string systemIconTheme() {
     const auto installed = [](const std::string& name) { return iconThemeInstalled(name) ? name : std::string{}; };
     constexpr char iconKey[] = "icon-theme";
