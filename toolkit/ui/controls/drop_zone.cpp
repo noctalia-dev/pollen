@@ -227,7 +227,7 @@ void DropZone::applyVisualState() {
   if (m_dragOver) {
     m_radiusApplied = true;
     Flex::setRadius(m_zoneRadius);
-    Flex::setFill(colorSpecFromRole(ColorRole::Primary, 0.12F));
+    Flex::setFill(selectionFill());
     Flex::setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth);
     return;
   }

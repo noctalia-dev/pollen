@@ -181,12 +181,13 @@ void Toggle::applyAnimatedState(float t) {
   const bool focused = m_enabled && m_inputArea->focused() && InputDispatcher::keyboardModality();
   const auto phase = m_enabled ? interaction(hovered() || focused, pressed()) : Interaction::Rest;
   const auto track = [&](ColorRole role, ColorRole ink) {
-    return resolveColorSpec(interactionFill(colorSpecFromRole(role), phase, ink));
+    const ColorSpec rest = colorSpecFromRole(role);
+    return resolveColorSpec(m_enabled ? interactionFill(rest, phase, ink) : disabledColor(rest, Style::disabledAlpha));
   };
   const Color trackColor = lerpColor(
       track(ColorRole::OutlineVariant, ColorRole::OnSurface), track(ColorRole::Primary, ColorRole::OnPrimary), t
   );
-  const Color thumbColor = colorForRole(ColorRole::OnPrimary);
+  const Color thumbColor = track(ColorRole::OnPrimary, ColorRole::OnPrimary);
   const float thumbX = m_inset + m_travel * (Style::rtl() ? 1.0F - t : t);
   setFill(trackColor);
   setBorder(
@@ -205,10 +206,4 @@ void Toggle::applyAnimatedState(float t) {
   // Padding keeps Flex size consistent regardless of thumb position
   const float rightPad = m_inset + m_travel - (thumbX - m_inset);
   setPadding(m_inset, rightPad, m_inset, thumbX);
-
-  if (m_enabled) {
-    setOpacity(1.0F);
-  } else {
-    setOpacity(0.55F);
-  }
 }

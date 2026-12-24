@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-class UiTestRenderer final : public Renderer {
+class UiTestRenderer : public Renderer {
 public:
   UiTestRenderer() {
     m_text.initialize(nullptr, nullptr);

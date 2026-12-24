@@ -52,8 +52,6 @@ public:
   void setMultiline(bool enabled);
   void setInvalid(bool invalid);
   void setFrameVisible(bool visible);
-  /// When the frame is hidden, treat the field as sitting on a solid Primary fill (e.g. segmented control center).
-  void setEmbeddedOnSolidPrimary(bool embedded);
   void setMinLayoutWidth(float width);
   void setTextAlign(TextAlign align);
   void setOnChange(std::function<void(const std::string&)> callback);
@@ -150,7 +148,6 @@ private:
   bool m_passwordRevealed = false;
   bool m_invalid = false;
   bool m_frameVisible = true;
-  bool m_embeddedOnSolidPrimary = false;
   ColorRole m_surfaceRole = ColorRole::SurfaceContainer;
   float m_surfaceOpacity = 1.0F;
   bool m_enabled = true;

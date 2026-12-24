@@ -427,7 +427,12 @@ void ColorPicker::setEnabled(bool enabled) {
     field->setEnabled(enabled);
   }
   m_copyButton->setEnabled(enabled);
-  setOpacity(enabled ? 1.0F : 0.55F);
+  // The fields and the button paint their own disabled colors. Textures and samples can only fade.
+  for (Node* sample : std::initializer_list<Node*>{
+           m_svImage, m_hueImage, m_alphaImage, m_svThumb, m_hueThumb, m_alphaThumb, m_swatchRow
+       }) {
+    sample->setOpacity(enabled ? 1.0F : Style::disabledAlpha);
+  }
 }
 
 void ColorPicker::setFormat(Format format) {

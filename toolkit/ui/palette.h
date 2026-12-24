@@ -167,9 +167,11 @@ void setPalette(const Palette& p);
 Color colorForRoleSnapshot(ColorRole role);
 
 inline ColorSpec scrollbarTrackColor() noexcept {
-  return colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha);
+  return disabledColor(colorSpecFromRole(ColorRole::OutlineVariant), Style::disabledOutlineAlpha);
 }
-inline ColorSpec scrollbarThumbColor() noexcept { return colorSpecFromRole(ColorRole::OnSurfaceVariant, 0.5F); }
+inline ColorSpec scrollbarThumbColor() noexcept {
+  return disabledColor(colorSpecFromRole(ColorRole::OnSurfaceVariant), 0.5F);
+}
 inline ColorSpec focusRingColorSpec() noexcept { return colorSpecFromRole(ColorRole::Secondary); }
 
 // Fired after setPalette() writes. Controls subscribe in their constructor

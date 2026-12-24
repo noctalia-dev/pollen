@@ -285,9 +285,6 @@ namespace ui {
     if (props.frameVisible.has_value()) {
       control->setFrameVisible(*props.frameVisible);
     }
-    if (props.embeddedOnSolidPrimary.has_value()) {
-      control->setEmbeddedOnSolidPrimary(*props.embeddedOnSolidPrimary);
-    }
     if (props.minLayoutWidth.has_value()) {
       control->setMinLayoutWidth(*props.minLayoutWidth);
     }

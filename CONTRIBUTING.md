@@ -86,7 +86,7 @@ Reviews hold every change to these rules. New code follows them, and a change ne
 
 Let the toolkit paint interaction states. Use `ui::button` for one action and `ui::splitButton` for a main action with a separate details button. Each half responds independently and shares the selected state. Use `setSelected` for a choice. Reserve `ButtonVariant::Primary` for the main action in a view. In Settings, use `addButton` from `settings/src/ui/ui_parts.h` for buttons that add an entry to a list or section.
 
-- Use `ui::segmented` for a row of mutually exclusive choices. The toolkit tints the backdrop behind the options and keeps the selected option visible when another option is hovered.
+- Use `ui::segmented` for a row of mutually exclusive choices. The toolkit paints the track behind the options and keeps the selected option visible when another option is hovered.
 - Use `addActionOverlay` for fixed cards and `ui::actionItem` for content-sized rows. Call `setChosen` when the choice changes. For custom input or recycled rows, pass the complete `ItemState` to `applyItemState` on every bind, including idle rows.
 - `hovered` follows the pointer. The Enter target gets the same feedback plus a `Secondary` focus ring. Moving the pointer can highlight another row while the target keeps its ring.
 - `chosen` persists through hover and press. When a checkmark alone identifies the choice, leave `chosen` out of the paint state. Use `ChoiceSurface::Decoration` when a grid paints a continuous selection behind several items.

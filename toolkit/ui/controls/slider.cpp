@@ -30,7 +30,7 @@ namespace {
     };
   }
 
-  Color resolved(ColorRole role, float alpha = 1.0F) { return colorForRole(role, alpha); }
+  Color resolved(ColorRole role) { return colorForRole(role); }
 
 } // namespace
 
@@ -310,8 +310,9 @@ void Slider::applyVisualState() {
   m_thumb->setVisible(m_enabled);
 
   if (!m_enabled) {
-    trackColor = resolved(ColorRole::OutlineVariant, Style::disabledOutlineAlpha);
-    fillColor = resolved(ColorRole::Primary, 0.5F);
+    trackColor =
+        resolveColorSpec(disabledColor(colorSpecFromRole(ColorRole::OutlineVariant), Style::disabledOutlineAlpha));
+    fillColor = resolveColorSpec(disabledColor(colorSpecFromRole(ColorRole::Primary), 0.5F));
   } else {
     thumbColor = resolveColorSpec(interactionFill(
         colorSpecFromRole(ColorRole::OnPrimary), interaction(hovering || focused, pressing), ColorRole::Primary

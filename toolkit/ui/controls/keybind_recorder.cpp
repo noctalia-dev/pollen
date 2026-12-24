@@ -304,13 +304,16 @@ void KeybindRecorder::refreshLabel() {
 void KeybindRecorder::applyVisualState(VisualState state) {
   m_visualState = state;
   if (!m_enabled) {
-    setFill(colorSpecFromRole(ColorRole::SurfaceContainer, 0.4F));
-    setBorder(colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha), Style::borderWidth);
+    const ColorSpec content = disabledColor(colorSpecFromRole(ColorRole::OnSurfaceVariant), Style::disabledAlpha);
+    setFill(disabledColor(colorSpecFromRole(ColorRole::SurfaceContainer), 0.4F));
+    setBorder(
+        disabledColor(colorSpecFromRole(ColorRole::OutlineVariant), Style::disabledOutlineAlpha), Style::borderWidth
+    );
     if (m_label != nullptr) {
-      m_label->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant, 0.55F));
+      m_label->setColor(content);
     }
     if (m_glyph != nullptr) {
-      m_glyph->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant, 0.55F));
+      m_glyph->setColor(content);
     }
     return;
   }

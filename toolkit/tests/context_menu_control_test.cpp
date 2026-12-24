@@ -92,8 +92,10 @@ int main() {
     TEST_CHECK(labels(menu, 1).at(1)->color() == colors.onSurfaceVariant);
     TEST_CHECK(background(menu, 1).borderWidth == 0.0F);
     const auto disabled = labels(menu, 3);
-    TEST_CHECK(disabled.at(0)->color() == colors.onSurface && disabled.at(1)->color() == colors.onSurfaceVariant);
-    TEST_CHECK(disabled[0]->opacity() == Style::disabledAlpha && disabled[1]->opacity() == Style::disabledAlpha);
+    const float fade = 1.0F - Style::disabledAlpha;
+    TEST_CHECK(disabled.at(0)->color() == lerpColor(colors.onSurface, colors.surface, fade));
+    TEST_CHECK(disabled.at(1)->color() == lerpColor(colors.onSurfaceVariant, colors.surface, fade));
+    TEST_CHECK(disabled[0]->opacity() == 1.0F && disabled[1]->opacity() == 1.0F);
     TEST_CHECK(row(menu, 3).opacity() == 1.0F);
     InputDispatcher::noteKeyPress(XKB_KEY_Down);
     menu.setHighlightedIndex(1);

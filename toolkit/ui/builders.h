@@ -150,7 +150,6 @@ namespace ui {
     std::optional<bool> passwordMode = std::nullopt;
     std::optional<bool> invalid = std::nullopt;
     std::optional<bool> frameVisible = std::nullopt;
-    std::optional<bool> embeddedOnSolidPrimary = std::nullopt;
     std::optional<float> minLayoutWidth = std::nullopt;
     std::optional<TextAlign> textAlign = std::nullopt;
     std::optional<bool> enabled = std::nullopt;

@@ -1,8 +1,10 @@
 #include "render/scene/glyph_node.h"
 #include "render/scene/image_node.h"
 #include "render/scene/rect_node.h"
+#include "render/scene/text_node.h"
 #include "tests/test_check.h"
 #include "ui/builders.h"
+#include "ui/controls/keybind_recorder.h"
 #include "ui/item_state.h"
 
 #include <memory>
@@ -20,6 +22,49 @@ namespace {
     TEST_CHECK(fill(*ghost).a == 0.0F);
     ghost->setSelected(true);
     TEST_CHECK(fill(*ghost).a == 1.0F && ghost->label()->color().a == 1.0F);
+  }
+
+  void checkOpaque(const Node& node) {
+    const auto solid = [](const Color& color) { return color.a == 0.0F || color.a == 1.0F; };
+    TEST_CHECK(node.opacity() == 1.0F);
+    if (const auto* rect = dynamic_cast<const RectNode*>(&node)) {
+      TEST_CHECK(solid(rect->style().fill) && solid(rect->style().border));
+    } else if (const auto* text = dynamic_cast<const TextNode*>(&node)) {
+      TEST_CHECK(solid(text->color()));
+    } else if (const auto* glyph = dynamic_cast<const GlyphNode*>(&node)) {
+      TEST_CHECK(solid(glyph->color()));
+    }
+    for (const auto& child : node.children()) {
+      checkOpaque(*child);
+    }
+  }
+
+  void disabledControlsStayOpaque(const Palette& colors) {
+    const auto faded = [&](const Color& color) {
+      return lerpColor(color, colors.surface, 1.0F - Style::disabledAlpha);
+    };
+    auto checkbox = ui::checkbox({.checked = true, .enabled = false});
+    auto radio = ui::radioButton({.checked = true, .enabled = false});
+    auto toggle = ui::toggle({.checked = true, .enabled = false});
+    TEST_CHECK(dynamic_cast<const Box&>(*checkbox->children().front()).style().fill == faded(colors.primary));
+    TEST_CHECK(dynamic_cast<const Box&>(*radio->children().front()).style().fill == faded(colors.primary));
+    checkOpaque(*checkbox);
+    checkOpaque(*radio);
+    checkOpaque(*toggle);
+    checkOpaque(*ui::slider({.enabled = false}));
+    checkOpaque(*ui::rangeSlider({.enabled = false}));
+    checkOpaque(*ui::select({.placeholder = "Pick", .enabled = false}));
+    checkOpaque(*ui::input({.placeholder = "Name"}));
+    checkOpaque(*ui::input({.value = "Name", .enabled = false}));
+    KeybindRecorder recorder;
+    recorder.setEnabled(false);
+    checkOpaque(recorder);
+
+    auto group = ui::segmented({.options = std::vector<ui::SegmentedOption>{{.label = "A"}, {.label = "B"}}});
+    group->setEnabled(false);
+    checkOpaque(*group);
+    const auto& track = dynamic_cast<const RectNode&>(*group->children().front()).style();
+    TEST_CHECK(track.fill == faded(colors.surfaceContainerHigh));
   }
 
   void mixedRow(Palette colors) {
@@ -158,12 +203,14 @@ int main() {
   colors.onSurface = rgbHex(0xEEEEEE);
   colors.onSurfaceVariant = rgbHex(0xAAAAAA);
   colors.surfaceContainerLow = rgbHex(0x222222);
+  colors.surfaceContainerHigh = rgbHex(0x383838);
   colors.outlineVariant = rgbHex(0x555555);
   colors.error = rgbHex(0xFF5555);
   colors.errorContainer = rgbHex(0x660000);
   colors.onErrorContainer = rgbHex(0xFFAAAA);
   setPalette(colors);
   disabledButtonsStayOpaque(colors);
+  disabledControlsStayOpaque(colors);
   mixedRow(colors);
   cardStates();
   TEST_CHECK(!colorRoleFromToken("hover") && !colorRoleFromToken("on_hover"));
