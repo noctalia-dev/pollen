@@ -66,13 +66,14 @@ namespace pollen::desktop::ipc {
       std::string_view socket, const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll, Deadline deadline
   );
   Reply configReload(std::string_view socket, Deadline deadline);
-  // The configured icon theme name. Empty selects only hicolor.
+  // The resolved desktop icon theme. Empty uses the toolkit fallback themes.
   Reply iconTheme(std::string_view socket, Deadline deadline);
   // The first request starts loading the catalog. Ask again while its state is Loading.
   std::expected<community::Catalog, std::string> communityPalettes(std::string_view socket, Deadline deadline);
   std::expected<community::TemplateCatalog, std::string> communityTemplates(std::string_view socket, Deadline deadline);
   std::expected<community::TemplateReview, std::string>
   communityTemplate(std::string_view socket, std::string_view id, Deadline deadline);
+  Reply syncPointer(std::string_view socket, gtk::PointerChanges changes, Deadline deadline);
   std::expected<gtk::Catalog, std::string> gtkThemes(std::string_view socket, Deadline deadline);
   Reply palettes(std::string_view socket, Deadline deadline);
   Reply templates(std::string_view socket, Deadline deadline);

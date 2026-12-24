@@ -1,6 +1,7 @@
 #include "theme/gtk_theme.h"
 
 #include "config/config_service.h"
+#include "config/interface_settings.h"
 #include "core/log.h"
 
 #include <charconv>
@@ -14,7 +15,16 @@ namespace pollen::desktop::theme {
     namespace fs = std::filesystem;
     namespace gtk = ipc::gtk;
     constexpr Logger kLog("gtk-theme");
-    constexpr char kKey[] = "gtk-theme";
+    struct Preference {
+      const char* key;
+      const char* owner;
+      const GVariantType* type = G_VARIANT_TYPE_STRING;
+    };
+
+    const Preference kStyle{"gtk-theme", gtk::key};
+    const Preference kIcons{"icon-theme", "icon_theme"};
+    const Preference kCursor{"cursor-theme", "cursor_theme"};
+    const Preference kSize{"cursor-size", "cursor_size", G_VARIANT_TYPE_INT32};
     constexpr char kBackup[] = "selection";
 
     // GTK looks for stable minor versions in descending order, then gtk-MAJOR.0.
@@ -73,75 +83,70 @@ namespace pollen::desktop::theme {
       return catalog;
     }
 
-    GSettings* interfaceSettings() {
-      auto* source = g_settings_schema_source_get_default();
-      g_autoptr(GSettingsSchema) schema =
-          source ? g_settings_schema_source_lookup(source, "org.gnome.desktop.interface", true) : nullptr;
-      if (!schema || !g_settings_schema_has_key(schema, kKey) || !g_settings_schema_get_path(schema)) {
-        return nullptr;
-      }
-      g_autoptr(GSettingsSchemaKey) key = g_settings_schema_get_key(schema, kKey);
-      if (!g_variant_type_equal(g_settings_schema_key_get_value_type(key), G_VARIANT_TYPE_STRING)) {
-        return nullptr;
-      }
-      return g_settings_new_full(schema, nullptr, nullptr);
-    }
-
-    std::optional<std::string> userValue(GSettings* settings) {
-      g_autoptr(GVariant) value = g_settings_get_user_value(settings, kKey);
+    std::optional<std::string> userValue(GSettings* settings, Preference pref) {
+      g_autoptr(GVariant) value = g_settings_get_user_value(settings, pref.key);
       if (value) {
+        if (g_variant_is_of_type(value, G_VARIANT_TYPE_INT32)) {
+          return std::to_string(g_variant_get_int32(value));
+        }
         return g_variant_get_string(value, nullptr);
       }
       return std::nullopt;
     }
 
-    // Save the applied name and optional previous user value together. An absent value means reset the key.
+    bool writeValue(GSettings* settings, Preference pref, const std::string& value) {
+      if (g_variant_type_equal(pref.type, G_VARIANT_TYPE_INT32)) {
+        int n = 0;
+        const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), n);
+        return error == std::errc() && end == value.data() + value.size() && g_settings_set_int(settings, pref.key, n);
+      }
+      return g_settings_set_string(settings, pref.key, value.c_str());
+    }
+
+    // Save the applied value and optional previous user value together. An absent value means reset the key.
     using Backup = std::vector<std::string>;
-    std::optional<Backup> backup(const ConfigService& config) {
-      if (!config.stateParseError().empty() || !config.stateOwnerValid(gtk::key)) {
+    std::optional<Backup> backup(const ConfigService& config, Preference pref) {
+      if (!config.stateParseError().empty() || !config.stateOwnerValid(pref.owner)) {
         return std::nullopt;
       }
-      if (!config.stateContains(gtk::key, kBackup)) {
+      if (!config.stateContains(pref.owner, kBackup)) {
         return Backup{};
       }
-      auto saved = config.stateStringArray(gtk::key, kBackup);
+      auto saved = config.stateStringArray(pref.owner, kBackup);
       if (!saved || (saved->size() != 1 && saved->size() != 2)) {
         return std::nullopt;
       }
       return saved;
     }
 
-    bool sync(ConfigService& config, const std::string& choice) {
-      const auto saved = backup(config);
+    bool sync(ConfigService& config, Preference pref, const std::string& choice) {
+      const auto saved = backup(config, pref);
       if (!saved) {
         return false;
       }
       if (choice.empty() && saved->empty()) {
         return true;
       }
-      g_autoptr(GSettings) settings = interfaceSettings();
-      if (!settings || !g_settings_is_writable(settings, kKey)) {
+      g_autoptr(GSettings) settings = config::interfaceSettings(pref.key, pref.type);
+      if (!settings || !g_settings_is_writable(settings, pref.key)) {
         return false;
       }
-      const auto current = userValue(settings);
+      const auto current = userValue(settings, pref);
       const bool owns = !saved->empty() && current == saved->front();
       if (choice.empty()) {
         if (owns) {
           if (saved->size() == 2) {
-            if (!g_settings_set_string(settings, kKey, saved->back().c_str())) {
+            if (!writeValue(settings, pref, saved->back())) {
               return false;
             }
           } else {
-            g_settings_reset(settings, kKey);
+            g_settings_reset(settings, pref.key);
           }
         }
-        return config.clearStateOwner(gtk::key);
+        return config.clearStateOwner(pref.owner);
       }
       // A different desktop took over. Only a new selection may opt back in, even after restart.
       if (!owns && !saved->empty() && choice == saved->front()) {
-        return true;
-      }
-      if (!installed().themes.contains(choice)) {
         return true;
       }
       Backup next{choice};
@@ -150,15 +155,15 @@ namespace pollen::desktop::theme {
       } else if (!owns && current) {
         next.push_back(*current);
       }
-      if (*saved != next && !config.setStateStringArray(gtk::key, kBackup, next)) {
+      if (*saved != next && !config.setStateStringArray(pref.owner, kBackup, next)) {
         return false;
       }
-      if (current == choice || g_settings_set_string(settings, kKey, choice.c_str())) {
+      if (current == choice || writeValue(settings, pref, choice)) {
         return true;
       }
-      if (!(saved->empty() ? config.clearStateOwner(gtk::key)
-                           : config.setStateStringArray(gtk::key, kBackup, *saved))) {
-        kLog.warn("Could not restore GTK theme state after a failed write");
+      if (!(saved->empty() ? config.clearStateOwner(pref.owner)
+                           : config.setStateStringArray(pref.owner, kBackup, *saved))) {
+        kLog.warn("Could not restore {} state after a failed write", pref.key);
       }
       return false;
     }
@@ -166,23 +171,63 @@ namespace pollen::desktop::theme {
 
   void GtkThemeSync::apply() {
     const auto& choice = m_config.config().theme.gtkTheme;
-    if (m_choice == choice) {
+    if (m_choice != choice) {
+      m_choice = choice;
+      m_failed = (choice.empty() || installed().themes.contains(choice)) && !sync(m_config, kStyle, choice);
+      if (m_failed) {
+        kLog.warn("Could not synchronize the GTK theme");
+      }
+    }
+
+    // Only an explicit desktop override can publish an icon choice. Never feed an inherited theme back to GSettings.
+    const std::string icons = m_config.hasOverride({"shell", "icon_theme"}) ? m_config.config().shell.iconTheme : "";
+    if (m_icons == icons) {
       return;
     }
-    m_choice = choice;
-    m_failed = !sync(m_config, choice);
-    if (m_failed) {
-      kLog.warn("Could not synchronize the GTK theme");
+    const bool publish = m_icons.has_value() || m_config.stateContains(kIcons.owner, kBackup);
+    m_icons = icons;
+    if (!publish) {
+      return;
     }
+    if (!icons.empty() && !config::iconThemeInstalled(icons)) {
+      return;
+    }
+    if (!sync(m_config, kIcons, icons)) {
+      kLog.warn("Could not synchronize the icon theme");
+    }
+    m_config.refreshSystemIconTheme();
+  }
+
+  bool GtkThemeSync::applyPointer(const nlohmann::json& overrides, ipc::gtk::PointerChanges changes) const {
+    // The base and runtime layers belong to Umbriel. Removing a persisted choice releases that key (ipc_config_test).
+    using Json = nlohmann::json;
+    const Json::json_pointer themePath("/input/cursor/theme"), sizePath("/input/cursor/size");
+    std::string theme, size;
+    if (changes.theme && overrides.contains(themePath)) {
+      const auto& name = overrides.at(themePath);
+      if (!name.is_string()) {
+        return false;
+      }
+      theme = name.get<std::string>();
+    }
+    if (changes.size && overrides.contains(sizePath)) {
+      const auto& px = overrides.at(sizePath);
+      if (!px.is_number_integer() || px < 1 || px > 512) {
+        return false;
+      }
+      size = std::to_string(px.get<int>());
+    }
+    const bool themeSynced = !changes.theme || sync(m_config, kCursor, theme);
+    return (!changes.size || sync(m_config, kSize, size)) && themeSynced;
   }
 
   ipc::gtk::Catalog GtkThemeSync::catalog() const {
     auto result = installed();
-    const auto saved = backup(m_config);
-    g_autoptr(GSettings) settings = interfaceSettings();
-    result.writable = settings && g_settings_is_writable(settings, kKey);
+    const auto saved = backup(m_config, kStyle);
+    g_autoptr(GSettings) settings = config::interfaceSettings(kStyle.key);
+    result.writable = settings && g_settings_is_writable(settings, kStyle.key);
     result.failed = m_failed || !saved;
-    result.changedExternally = settings && saved && !saved->empty() && saved->front() != userValue(settings);
+    result.changedExternally = settings && saved && !saved->empty() && saved->front() != userValue(settings, kStyle);
     return result;
   }
 } // namespace pollen::desktop::theme

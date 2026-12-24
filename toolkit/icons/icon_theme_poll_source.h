@@ -2,8 +2,11 @@
 
 #include "core/poll_source.h"
 
+#include <filesystem>
 #include <functional>
 #include <memory>
+#include <string>
+#include <vector>
 
 class IconThemePollSource final : public PollSource {
 public:
@@ -13,6 +16,8 @@ public:
   IconThemePollSource(const IconThemePollSource&) = delete;
   IconThemePollSource& operator=(const IconThemePollSource&) = delete;
 
+  void watchPreferences(std::vector<std::filesystem::path> files, std::function<std::string()> readTheme);
+  void setThemeName(std::string name);
   void setChangeCallback(std::function<void()> callback);
   int pollTimeoutMs() const override;
   void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) override;

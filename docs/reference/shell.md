@@ -48,7 +48,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `date_format` | string | `"%A, %x"` | Date format for the calendar, Home tab and lock screen. |
 | `disable_mipmaps` | bool | `false` | Skip smaller image copies when scaling icons and wallpapers. |
 | `external_ip_enabled` | bool | `false` | Look up your public IP address and show it in Control Center and the network widget tooltip. |
-| `icon_theme` | string | `""` | Icon theme directory name, such as `Papirus`, for the desktop and the window switcher. Icons it lacks come from `hicolor`, then `Adwaita`. Leave empty to use only those two. |
+| `icon_theme` | string | `""` | Icon theme directory name, such as `Papirus`, for the desktop and the window switcher. Choose or preview a theme in **Settings → Look & Feel → Appearance**. Leave empty to use the first installed theme from GSettings (`org.gnome.desktop.interface icon-theme`), GTK 3 or GTK 4 (`gtk-icon-theme-name` in `settings.ini`), in that order. Missing icons come from inherited themes, then `hicolor` and `Adwaita`. |
 | `input_borders` | bool | `true` | Resting outline on text fields and select triggers. |
 | `lang` | string | `""` | Language tag such as `pt-BR`. Leave empty to follow the system. |
 | `launch_apps_as_systemd_services` | bool | `false` | Start applications in separate systemd user services. |
@@ -65,6 +65,8 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `umbriel_audio_provider_enabled` | bool | `false` | Share the audio spectrum with Umbriel effects, even without a visualizer widget. |
 | `umbriel_overview_close_on_launch_enabled` | bool | `false` | Close the overview when you start an app from the launcher. |
 | `umbriel_overview_type_to_launch_enabled` | bool | `false` | On Umbriel, type a letter or number in the overview to start a launcher search. |
+
+Choosing an icon theme in **Appearance** also sets the account preference for compatible apps on other desktops. The reset button restores the previous preference unless another app has changed it. The picker shows each theme name once. If several folders share a name, Pollen keeps the selected folder or uses the one set for your account.
 
 ## `[shell.animation]`
 

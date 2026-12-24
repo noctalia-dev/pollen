@@ -57,6 +57,10 @@ public:
   ConfigService& operator=(const ConfigService&) = delete;
 
   const Config& config() const noexcept { return m_config; }
+  const std::string& iconTheme() const noexcept {
+    return m_config.shell.iconTheme.empty() ? m_systemIconTheme : m_config.shell.iconTheme;
+  }
+  bool refreshSystemIconTheme();
   std::shared_ptr<const toml::table> configTable() const noexcept { return m_configTable; }
   bool shouldLockBeforeSuspend() const noexcept { return m_config.lockscreen.lockBeforeSuspend; }
   // Which sections changed in the reload currently being dispatched. Valid while
@@ -182,6 +186,7 @@ private:
   void notifyWallpaperChange();
 
   Config m_config;
+  std::string m_systemIconTheme;
   ConfigChangeSet m_lastChange;
 
   std::shared_ptr<const toml::table> m_configTable;

@@ -1,10 +1,12 @@
 #include "icons/icon_theme_config.h"
 
+#include "core/files/xdg_data_dirs.h"
 #include "core/log.h"
 #include "icons/freedesktop_key_file.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <unordered_map>
 
@@ -17,6 +19,20 @@ namespace {
 } // namespace
 
 namespace icon_theme {
+
+  std::vector<std::string> baseDirs() {
+    auto roots = xdg_paths::dataDirs();
+    for (auto& dir : roots) {
+      dir += "/icons";
+    }
+    if (const char* home = std::getenv("HOME"); home && *home) {
+      const auto legacy = std::string(home) + "/.icons";
+      if (!std::ranges::contains(roots, legacy)) {
+        roots.insert(roots.begin() + 1, legacy);
+      }
+    }
+    return roots;
+  }
 
   bool themeFollowsColorScheme(const std::vector<std::string>& baseDirs, const std::string& themeName) {
     for (const auto& base : baseDirs) {

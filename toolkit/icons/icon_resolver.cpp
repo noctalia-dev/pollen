@@ -152,20 +152,6 @@ namespace {
     return isDirectory;
   }
 
-  std::vector<std::string> iconBaseDirs(const std::vector<std::string>& dataDirs) {
-    std::vector<std::string> roots;
-    if (!dataDirs.empty()) {
-      pushUnique(roots, dataDirs.front() + "/icons");
-    }
-    if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
-      pushUnique(roots, std::string(home) + "/.icons");
-    }
-    for (std::size_t i = dataDirs.empty() ? 0 : 1; i < dataDirs.size(); ++i) {
-      pushUnique(roots, dataDirs[i] + "/icons");
-    }
-    return roots;
-  }
-
   std::vector<std::string> pixmapDirs(const std::vector<std::string>& dataDirs) {
     std::vector<std::string> roots;
     for (const auto& dataDir : dataDirs) {
@@ -313,9 +299,8 @@ namespace {
 
   IconThemePlan buildThemePlan(const std::string& themeName) {
     IconThemePlan plan;
-    const auto dataDirs = xdg_paths::dataDirs();
-    plan.baseDirs = iconBaseDirs(dataDirs);
-    plan.pixmapDirs = pixmapDirs(dataDirs);
+    plan.baseDirs = icon_theme::baseDirs();
+    plan.pixmapDirs = pixmapDirs(xdg_paths::dataDirs());
 
     std::set<std::string> visited;
 

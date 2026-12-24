@@ -34,7 +34,11 @@ The mouse and [touchpad](input.md#input-touchpad) have separate scrolling prefer
 
 ## `[input.cursor]`
 
-In **Settings → Look & Feel → Appearance**, choose a pointer theme and size. The preview shows cursors from the selected theme. Choose **System default** to follow the environment or **Custom** to enter an unlisted theme name. Umbriel applies changes immediately. Apps that draw their own pointers may need a new session to pick up the change.
+In **Settings → Look & Feel → Appearance**, choose a pointer theme and size. Umbriel applies changes immediately. Choose **System default** to follow the environment. The picker shows the inherited theme and its preview when available.
+
+Themes with the same display name appear once. The preview uses the exact folder selected in Umbriel. Choose **Custom** to enter a different folder name or an unlisted theme.
+
+Changing the theme or size in Settings also updates that preference for compatible apps on this account, including on other desktops. Resetting a choice restores its previous value unless another app has changed it. Apps that draw their own pointers may need a restart.
 
 To hide the pointer while typing, expand **Input & Shortcuts → Mouse & Pointer**.
 

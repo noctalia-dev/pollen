@@ -1,10 +1,10 @@
 #pragma once
 
 #include "core/files/file_chooser.h"
-#include "pollen-desktop-ipc/gtk.h"
 #include "render/scene/node.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -17,9 +17,9 @@ namespace pollen {
 
   namespace parts {
     float selectWidth(Renderer& renderer, const std::vector<std::string>& labels, float maximum, float leading = 0);
-    std::unique_ptr<Node> gtkThemeField(
-        Renderer& renderer, const desktop::ipc::gtk::Catalog& catalog, const std::string& current, float width,
-        bool active, std::function<void(const std::string&)> apply
+    std::unique_ptr<Node> themeField(
+        Renderer& renderer, std::map<std::string, std::string> themes, const std::string& current, bool inherited,
+        float width, bool active, std::function<void(const std::string&)> apply
     );
     std::unique_ptr<Node> colorField(
         PickerDialog& picker, std::string title, const std::string& current, float width, bool active,

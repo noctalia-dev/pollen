@@ -242,6 +242,12 @@ namespace pollen::desktop::ipc {
     );
   }
 
+  Reply syncPointer(std::string_view socket, gtk::PointerChanges changes, Deadline deadline) {
+    json request = changes;
+    request["cmd"] = cmd::syncPointer;
+    return query(socket, request, deadline, json::value_t::null);
+  }
+
   std::expected<gtk::Catalog, std::string> gtkThemes(std::string_view socket, Deadline deadline) {
     return queryObject<gtk::Catalog>(socket, {{"cmd", cmd::gtkThemes}}, deadline, "Invalid GTK theme catalog");
   }

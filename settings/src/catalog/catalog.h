@@ -382,7 +382,7 @@ namespace pollen {
   const std::vector<Setting>& settings();
   void addCompositorSettings(std::vector<Setting>& out);
   const std::map<std::string, std::string>& soundThemes();
-  const std::map<std::string, std::string>& iconThemes();
+  std::map<std::string, std::string> iconThemes(std::string_view selected, std::string_view system);
   void addPaletteSettings(std::vector<Setting>& out);
   void addDesktopSettings(std::vector<Setting>& out);
   const std::vector<Setting>& widgetSettings();

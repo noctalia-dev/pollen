@@ -2,6 +2,7 @@
 #include "application.h"
 #include "application_internal.h"
 #include "config/config_types.h"
+#include "config/interface_settings.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "dbus/accounts/accounts_service.h"
@@ -11,7 +12,6 @@
 #include "dbus/secret/secret_service_watch.h"
 #include "i18n/i18n.h"
 #include "i18n/i18n_service.h"
-#include "icons/icon_resolver.h"
 #include "launcher/app_provider.h"
 #include "launcher/emoji_provider.h"
 #include "launcher/list_provider.h"
@@ -621,14 +621,14 @@ void Application::initWidgetControllersAndCallbacks() {
   };
   m_desktopWidgetsController.initialize(desktopWidgetServices);
   m_iconThemePollSource.setChangeCallback([this] { onIconThemeChanged(); });
-
+  m_iconThemePollSource.watchPreferences(pollen::desktop::config::iconPreferenceFiles(), [this] {
+    if (m_configService.refreshSystemIconTheme() && m_desktopIpcServer) {
+      m_desktopIpcServer->configChanged();
+    }
+    return m_configService.iconTheme();
+  });
   m_configService.addReloadCallback(
-      [this] {
-        if (IconResolver::setThemeName(m_configService.config().shell.iconTheme)) {
-          onIconThemeChanged();
-        }
-      },
-      "shell-icon-theme"
+      [this] { m_iconThemePollSource.setThemeName(m_configService.iconTheme()); }, "shell-icon-theme"
   );
 
   m_configService.addReloadCallback(

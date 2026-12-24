@@ -7,6 +7,7 @@
 #include "config/config_merge.h"
 #include "config/config_parse.h"
 #include "config/config_validate.h"
+#include "config/interface_settings.h"
 #include "config/output_config_resolve.h"
 #include "config/override_table.h"
 #include "config/schema/config_schema.h"
@@ -25,6 +26,7 @@
 #include "notification/notification_manager.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "pollen-desktop-ipc/control_center.h"
+#include "pollen-desktop-ipc/gtk.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_manifest.h"
 #include "shell/bar/widgets/dock/definition.h"
@@ -420,7 +422,17 @@ void ConfigService::setConfigParseError(ConfigProblem problem) {
       m_notificationManager->addInternal("Pollen Desktop", std::move(title), std::move(body), Urgency::Critical, 0);
 }
 
+bool ConfigService::refreshSystemIconTheme() {
+  auto theme = pollen::desktop::config::systemIconTheme();
+  if (theme == m_systemIconTheme) {
+    return false;
+  }
+  m_systemIconTheme = std::move(theme);
+  return m_config.shell.iconTheme.empty();
+}
+
 void ConfigService::loadAll() {
+  refreshSystemIconTheme();
   m_effectiveOverrideCache.clear();
 
   Config nextConfig;
@@ -584,7 +596,7 @@ void ConfigService::registerIpc(IpcService& ipc) {
   });
 
   ipc.bindRequest(pollen::desktop::ipc::cmd::iconTheme, [this](const nlohmann::json&) -> IpcService::Result {
-    return m_config.shell.iconTheme;
+    return iconTheme();
   });
 
   ipc.bindRequest(
@@ -712,6 +724,7 @@ nlohmann::json ConfigService::configDumpJson() const {
       {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
       {"overrides_path", m_overridesPath},
       {"wallpaper_path", m_wallpaperState.palettePath()},
+      {pollen::desktop::ipc::gtk::systemIconTheme, m_systemIconTheme},
       {"plugin_widgets", pluginWidgetsJson()},
       {pollen::desktop::ipc::control_center::kControls, homeControlsJson(m_config)},
   };

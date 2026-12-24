@@ -49,18 +49,40 @@ int main() {
   fs::create_directories(system / "Empty/cursors");
   std::ofstream(user / "my-theme/cursors/wait") << "invalid";
 
-  const auto themes = installed();
-  TEST_CHECK(themes.size() == 2);
-  TEST_CHECK(themes[0].id == "my-theme" && themes[0].label == "First choice");
-  TEST_CHECK(themes[1].id == "NoIndex" && themes[1].label == "NoIndex");
-  const auto images = samples(themes, "my-theme");
+  const auto themes = installed("");
+  TEST_CHECK(themes.choices.size() == 2);
+  TEST_CHECK(themes.choices.at("First choice") == "my-theme");
+  TEST_CHECK(themes.choices.at("NoIndex") == "NoIndex");
+  TEST_CHECK(themes.current == "my-theme");
+  const auto& images = themes.samples;
   TEST_CHECK(images.size() == 1 && images.front().width == 2 && images.front().height == 1);
   const std::vector<std::uint8_t> expected{16, 32, 48, 255, 255, 128, 0, 128};
   TEST_CHECK(images.front().rgba == expected);
-  TEST_CHECK(samples(themes, "").size() == 1);
-  TEST_CHECK(samples(themes, "NoIndex").size() == 1);
-  TEST_CHECK(samples(themes, "Missing").empty());
+  TEST_CHECK(installed("my-theme").samples.size() == 1);
+  TEST_CHECK(installed("NoIndex").samples.size() == 1);
+  const auto missing = installed("Missing");
+  TEST_CHECK(missing.current == "Missing" && missing.samples.empty());
+  // Two generated color variants and a stable symlink have one display name.
+  for (const auto* variant : {"a-variant", "z-variant"}) {
+    sample(user / variant / "cursors/left_ptr");
+    std::ofstream(user / variant / "index.theme") << "[Icon Theme]\nName=First choice\n";
+  }
+  sample(user / "z-variant/cursors/text");
+  fs::create_directory_symlink("a-variant", user / "First choice");
+  const auto inherited = installed("");
+  TEST_CHECK(inherited.choices.size() == 2 && inherited.choices.at("First choice") == "my-theme");
+  const auto selected = installed("z-variant");
+  TEST_CHECK(selected.choices.size() == 2 && selected.choices.at("First choice") == "z-variant");
+  TEST_CHECK(selected.current == "z-variant" && selected.samples.size() == 2);
+  TEST_CHECK(installed("a-variant").samples.size() == 1);
+  TEST_CHECK(g_setenv("XCURSOR_THEME", "z-variant", true));
+  TEST_CHECK(installed("my-theme").choices.at("First choice") == "my-theme");
+  TEST_CHECK(installed("").choices.at("First choice") == "z-variant");
+  TEST_CHECK(installed("").samples.size() == 2);
+  g_unsetenv("XCURSOR_THEME");
+  TEST_CHECK(installed("Unknown").choices.at("First choice") == "First choice");
   fs::remove_all(root);
-  TEST_CHECK(samples(themes, "my-theme").empty());
-  TEST_CHECK(installed().empty());
+  TEST_CHECK(installed("my-theme").samples.empty());
+  const auto empty = installed("");
+  TEST_CHECK(empty.choices.empty() && empty.current.empty());
 }

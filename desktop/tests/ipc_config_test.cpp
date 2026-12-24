@@ -1,6 +1,7 @@
 #include "app/shell_identity.h"
 #include "calendar_accounts_test.h"
 #include "config/config_service.h"
+#include "config/interface_settings.h"
 #include "config/output_config_resolve.h"
 #include "core/application_identity.h"
 #include "ipc/ipc_service.h"
@@ -277,6 +278,88 @@ presentation = "card"
     g_settings_reset(prefs, "gtk-theme");
   }
 
+  void checkIconTheme(ConfigService& config, const std::filesystem::path& home, const std::filesystem::path& data) {
+    for (const char* id : {"Test-interface", "Test-gtk3", "Test-gtk4"}) {
+      writeFile(data / "icons" / id / "index.theme", "[Icon Theme]\nName=Sample\nDirectories=scalable/apps\n");
+    }
+    const auto gtk3 = home / "gtk-3.0/settings.ini";
+    writeFile(home / "gtk-4.0/settings.ini", "[Settings]\ngtk-icon-theme-name=Test-gtk4\n");
+    writeFile(gtk3, "[Settings]\ngtk-icon-theme-name=\"Test-gtk3\"\n");
+
+    if (g_autoptr(GSettings) prefs = pollen::desktop::config::interfaceSettings("icon-theme")) {
+      TEST_CHECK(g_settings_set_string(prefs, "icon-theme", "Test-interface"));
+      config.forceReload();
+      TEST_CHECK(config.iconTheme() == "Test-interface");
+      TEST_CHECK(g_settings_set_string(prefs, "icon-theme", "Test-uninstalled"));
+    }
+    config.forceReload();
+    TEST_CHECK(config.iconTheme() == "Test-gtk3");
+    writeFile(gtk3, "[Settings]\ngtk-icon-theme-name=../icons\n");
+    TEST_CHECK(config.refreshSystemIconTheme() && config.iconTheme() == "Test-gtk4");
+    TEST_CHECK(!config.refreshSystemIconTheme());
+    TEST_CHECK(config.config().shell.iconTheme.empty());
+    TEST_CHECK(config.configDumpJson().at(ipc::gtk::systemIconTheme) == "Test-gtk4");
+  }
+
+  void checkInterfaceSync(ConfigService& config) {
+    using pollen::desktop::config::interfaceSettings;
+    using pollen::desktop::theme::GtkThemeSync;
+    g_autoptr(GSettings) prefs = interfaceSettings("icon-theme");
+    g_autoptr(GSettings) cursor = interfaceSettings("cursor-theme");
+    g_autoptr(GSettings) size = interfaceSettings("cursor-size", G_VARIANT_TYPE_INT32);
+    if (!prefs || !cursor || !size) {
+      return; // GSettings is optional.
+    }
+    const auto value = [&](const char* key) -> std::string {
+      g_autofree char* current = g_settings_get_string(prefs, key);
+      return current;
+    };
+    GtkThemeSync sync(config);
+    sync.apply();
+    TEST_CHECK(value("icon-theme") == "Test-uninstalled");
+    const auto icons = [&](const char* name) {
+      TEST_CHECK(config.applyOverridesJson(json{{"shell.icon_theme", name}}, nullptr, false));
+      sync.apply();
+    };
+    icons("Test-gtk3");
+    TEST_CHECK(value("icon-theme") == "Test-gtk3");
+    icons("Test-interface");
+    TEST_CHECK(value("icon-theme") == "Test-interface");
+    icons("");
+    TEST_CHECK(value("icon-theme") == "Test-uninstalled" && config.iconTheme() == "Test-gtk4");
+    icons("Test-interface");
+    TEST_CHECK(g_settings_set_string(prefs, "icon-theme", "Test-gtk3"));
+    GtkThemeSync restarted(config);
+    restarted.apply();
+    TEST_CHECK(value("icon-theme") == "Test-gtk3");
+    icons("");
+    TEST_CHECK(value("icon-theme") == "Test-gtk3" && config.iconTheme() == "Test-gtk3");
+    TEST_CHECK(g_settings_set_string(prefs, "icon-theme", "Test-uninstalled"));
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+
+    constexpr ipc::gtk::PointerChanges both{.theme = true, .size = true};
+    json overrides = {{"input", {{"cursor", {{"theme", "Custom"}, {"size", 38}}}}}};
+    TEST_CHECK(g_settings_set_int(size, "cursor-size", 16));
+    TEST_CHECK(sync.applyPointer(overrides, {.theme = true}));
+    TEST_CHECK(value("cursor-theme") == "Custom" && g_settings_get_int(size, "cursor-size") == 16);
+    TEST_CHECK(sync.applyPointer(overrides, {.size = true}));
+    TEST_CHECK(g_settings_get_int(size, "cursor-size") == 38);
+    TEST_CHECK(g_settings_set_string(cursor, "cursor-theme", "External"));
+    overrides["input"]["cursor"]["size"] = 39;
+    TEST_CHECK(restarted.applyPointer(overrides, {.size = true}));
+    TEST_CHECK(value("cursor-theme") == "External" && g_settings_get_int(size, "cursor-size") == 39);
+    TEST_CHECK(restarted.applyPointer(json::object(), both));
+    TEST_CHECK(value("cursor-theme") == "External" && g_settings_get_int(size, "cursor-size") == 16);
+    g_settings_reset(cursor, "cursor-theme");
+    g_settings_reset(size, "cursor-size");
+    TEST_CHECK(sync.applyPointer(overrides, both));
+    TEST_CHECK(sync.applyPointer(json::object(), both));
+    TEST_CHECK(!g_settings_get_user_value(cursor, "cursor-theme") && !g_settings_get_user_value(size, "cursor-size"));
+    overrides["input"]["cursor"]["size"] = -1;
+    TEST_CHECK(!sync.applyPointer(overrides, both));
+    TEST_CHECK(!g_settings_get_user_value(cursor, "cursor-theme"));
+  }
+
   void checkImplicitBars(ConfigService& config) {
     const auto initial = config.configDumpJson();
     TEST_CHECK(!initial.at("base").contains("bar"));
@@ -389,6 +472,8 @@ int main(int argc, char** argv) {
 
   ConfigService config;
   checkGtkThemes(config, dataHome);
+  checkIconTheme(config, configHome, dataHome);
+  checkInterfaceSync(config);
   checkImplicitBars(config);
   checkPluginWidgets(config, tmp.path / "plugins");
 
@@ -738,10 +823,12 @@ static void checkClients(
 
   TEST_CHECK(argc >= 2);
   checkCompletions(argv[1], socketPath, pluginQueries);
-  TEST_CHECK(ipc::iconTheme(socketPath, soon()) == json(""));
+  TEST_CHECK(ipc::iconTheme(socketPath, soon()) == json("Test-gtk4"));
   TEST_CHECK(run("config-set", {"shell.icon_theme", "'Papirus'"}));
   TEST_CHECK(ipc::iconTheme(socketPath, soon()) == json("Papirus"));
   TEST_CHECK(ipc::configOverrides(socketPath, nullptr, json::array({"shell.icon_theme"}), false, soon()));
+
+  TEST_CHECK(ipc::iconTheme(socketPath, soon()) == json("Test-gtk4"));
 
   if (argc == 3) {
     auto dir = tmp.path.string();

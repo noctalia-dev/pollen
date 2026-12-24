@@ -5,6 +5,12 @@
 
 namespace pollen::desktop::ipc::gtk {
   inline constexpr char key[] = "gtk_theme";
+  inline constexpr char systemIconTheme[] = "system_icon_theme";
+
+  struct PointerChanges {
+    bool theme = false;
+    bool size = false;
+  };
 
   struct Support {
     bool gtk3 = false;

@@ -6,6 +6,7 @@
 #include "core/files/file_chooser.h"
 #include "dialogs/dialogs.h"
 #include "features/apps/app_dialogs.h"
+#include "features/apps/app_icon.h"
 #include "features/apps/startup_view.h"
 #include "features/cursors/picker.h"
 #include "features/scratchpads/scratchpad_controls.h"
@@ -383,11 +384,24 @@ namespace pollen {
     }
     case Control::Segmented:
     case Control::Choice: {
-      if (s.source == ChoiceSource::GtkThemes) {
-        return gtkThemeField(
-            m_page.renderer(), m_page.config.gtkThemes(), std::get<std::string>(value), width, active,
-            [this, &s](const std::string& id) { change(s, id); }
-        );
+      if (s.source == ChoiceSource::GtkThemes || s.source == ChoiceSource::IconThemes) {
+        const auto& id = std::get<std::string>(value);
+        auto apply = [this, &s](const std::string& next) { change(s, next); };
+        if (s.source == ChoiceSource::GtkThemes) {
+          std::map<std::string, std::string> themes;
+          for (const auto& name : std::views::keys(m_page.config.gtkThemes().themes)) {
+            themes.emplace(name, name);
+          }
+          return themeField(m_page.renderer(), std::move(themes), id, id.empty(), width, active, apply);
+        }
+        const auto& desktop = m_page.config.desktop();
+        const auto current = desktop.iconTheme(m_page.model);
+        auto block = ui::column({.align = FlexAlign::Center, .gap = Style::spaceSm});
+        block->addChild(themeField(
+            m_page.renderer(), iconThemes(id, desktop.systemIconTheme()), current, id.empty(), width, active, apply
+        ));
+        block->addChild(apps::iconThemePreview(m_page.renderer(), current, m_page.requestLayout));
+        return block;
       }
       auto choices = s.source == ChoiceSource::DisplayModes ? m_page.model.displayChoices(s)
           : s.source == ChoiceSource::Palettes              ? m_page.model.palettes
@@ -453,11 +467,6 @@ namespace pollen {
       case ChoiceSource::SoundThemes:
         for (const auto& id : s.choices) {
           labels.push_back(soundThemes().at(id));
-        }
-        break;
-      case ChoiceSource::IconThemes:
-        for (const auto& id : s.choices) {
-          labels.push_back(id.empty() ? i18n::tr("settings.options.default") : iconThemes().at(id));
         }
         break;
       case ChoiceSource::Palettes:

@@ -1,5 +1,6 @@
 #include "catalog/setting_fields.h"
 #include "catalog/theme_index.h"
+#include "icons/icon_theme_config.h"
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/gtk.h"
@@ -19,8 +20,7 @@ namespace pollen {
     std::map<std::string, std::string>
     installedThemes(const char* subdir, const char* group, const char* requiredKey = nullptr) {
       std::map<std::string, std::string> names;
-      auto scan = [&](const std::filesystem::path& data) {
-        const auto root = data / subdir;
+      auto scan = [&](const std::filesystem::path& root) {
         auto* dir = g_dir_open(root.c_str(), 0, nullptr);
         if (!dir) {
           return;
@@ -32,9 +32,15 @@ namespace pollen {
         }
         g_dir_close(dir);
       };
-      scan(g_get_user_data_dir());
-      for (const auto* dir = g_get_system_data_dirs(); *dir; ++dir) {
-        scan(*dir);
+      if (std::string_view(subdir) == "icons") {
+        for (const auto& root : icon_theme::baseDirs()) {
+          scan(root);
+        }
+      } else {
+        scan(std::filesystem::path(g_get_user_data_dir()) / subdir);
+        for (const auto* dir = g_get_system_data_dirs(); *dir; ++dir) {
+          scan(std::filesystem::path(*dir) / subdir);
+        }
       }
       return names;
     }
@@ -49,9 +55,12 @@ namespace pollen {
     return themes;
   }
 
-  const std::map<std::string, std::string>& iconThemes() {
-    static const auto themes = installedThemes("icons", "Icon Theme", "Directories");
-    return themes;
+  std::map<std::string, std::string> iconThemes(std::string_view selected, std::string_view system) {
+    std::map<std::string, std::string> choices;
+    for (const auto& [id, name] : installedThemes("icons", "Icon Theme", "Directories")) {
+      addThemeChoice(choices, name, id, selected, system);
+    }
+    return choices;
   }
 
   namespace {
@@ -307,17 +316,9 @@ namespace pollen {
         std::vector<Setting>{
             toggle("theme.sync_color_scheme", "appearance", "color-style", O::Shell, true),
             colorPicker("shell.app_icon_color", "appearance", "interface", O::Shell, ""),
-            choice(
-                "shell.icon_theme", "appearance", "interface", O::Shell,
-                [] {
-                  StringList ids{""};
-                  for (const auto& [id, name] : iconThemes()) {
-                    ids.push_back(id);
-                  }
-                  return ids;
-                }()
-            )
+            choice("shell.icon_theme", "appearance", "interface", O::Shell, {""})
                 .labels(ChoiceSource::IconThemes)
+                .effect(Effect::Rebuild)
                 .asEssential(),
             toggle("shell.button_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme),
             toggle("shell.input_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme),

@@ -681,7 +681,7 @@
       },
       "custom": "Custom",
       "cursor-name": "Cursor theme name",
-      "cursor-preview-unavailable": "Preview unavailable",
+      "preview-unavailable": "Preview unavailable",
       "custom-color": "Custom color…",
       "default-color": "Default / inherit",
       "font-weights": {
@@ -2449,11 +2449,11 @@
             "label": "Hide while typing"
           },
           "size": {
-            "description": "Set the cursor size in logical pixels.",
+            "description": "Pointer size in logical pixels for the desktop and compatible apps.",
             "label": "Pointer size"
           },
           "theme": {
-            "description": "Choose Custom to enter an unlisted theme name.",
+            "description": "Shared with compatible apps on this account. Choose Custom for an unlisted theme.",
             "label": "Pointer theme"
           }
         },
@@ -3248,7 +3248,7 @@
           }
         },
         "icon-theme": {
-          "description": "Icon theme for the desktop and window switcher. Default uses the hicolor icons, then Adwaita.",
+          "description": "Applies to the desktop, window switcher and compatible apps on this account.",
           "label": "Icon theme"
         },
         "input-borders": {

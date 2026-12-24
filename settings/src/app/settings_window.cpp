@@ -850,7 +850,7 @@ namespace pollen {
   std::unique_ptr<Node> SettingsWindow::appIcon(const apps::Application& app, float size) {
     return apps::appIcon(
         app, size, m_surface.renderTarget().renderer(),
-        {.theme = selected(m_model, "shell.icon_theme"),
+        {.theme = m_config.desktop().iconTheme(m_model),
          .bufferScale = m_surface.effectiveBufferScale(),
          .loaded = [this] { m_surface.requestLayout(); }}
     );

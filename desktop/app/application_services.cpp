@@ -160,7 +160,7 @@ void Application::initStyleThemeAndWayland() {
   std::signal(SIGTERM, signal_handler);
   std::signal(SIGINT, signal_handler);
   // Before any surface resolves an icon; config reloads switch it later (initUi).
-  IconResolver::setThemeName(m_configService.config().shell.iconTheme);
+  IconResolver::setThemeName(m_configService.iconTheme());
 
   auto applyMotionConfig = [this] {
     auto& motion = MotionService::instance();

@@ -9,6 +9,9 @@
 // Icon theme discovery and index.theme parsing (shared by IconResolver).
 namespace icon_theme {
 
+  // User data, legacy ~/.icons and system icon directories, in resolver order.
+  std::vector<std::string> baseDirs();
+
   // True when the first index.theme for `themeName` sets FollowsColorScheme=true.
   bool themeFollowsColorScheme(const std::vector<std::string>& baseDirs, const std::string& themeName);
 

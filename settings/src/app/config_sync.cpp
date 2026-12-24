@@ -167,7 +167,21 @@ namespace pollen {
     auto sync = [&](auto& store) {
       return operation == Operation::Load ? store.load(m_host.model) : store.save(m_host.model);
     };
+    const auto pending = [this](const char* id) {
+      const auto* field = m_host.model.state.find(id);
+      return field && field->pending();
+    };
+    desktop::ipc::gtk::PointerChanges pointer;
+    if (!desktop && operation == Operation::Save) {
+      pointer = {.theme = pending("input.cursor.theme"), .size = pending("input.cursor.size")};
+    }
     const auto result = desktop ? sync(m_desktop) : sync(m_umbriel);
+    if (result && (pointer.theme || pointer.size)) {
+      const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+      if (auto synced = desktop::ipc::syncPointer(desktop::ipc::socketPath(), pointer, deadline); !synced) {
+        logWarn("Umbriel saved the pointer settings but application synchronization failed: {}", synced.error());
+      }
+    }
     const bool retry = failure.has_value();
     if (!result) {
       logError("{} settings: {}", desktop ? "Desktop" : "Umbriel", result.error());

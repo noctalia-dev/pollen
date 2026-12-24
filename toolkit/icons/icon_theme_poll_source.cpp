@@ -34,12 +34,9 @@ namespace {
     WatchIconDir = 1U << 2U,
   };
 
-  struct DesiredWatch {
+  struct Watch {
     std::uint8_t roles = 0;
-  };
-
-  struct ActiveWatch {
-    std::uint8_t roles = 0;
+    std::unordered_set<std::string> files;
   };
 
   bool hasRole(std::uint8_t roles, WatchRole role) { return (roles & static_cast<std::uint8_t>(role)) != 0; }
@@ -57,7 +54,9 @@ namespace {
 struct IconThemePollSource::Impl {
   Inotify inotify;
   std::function<void()> changeCallback;
-  std::unordered_map<int, ActiveWatch> watches;
+  std::vector<fs::path> preferences;
+  std::function<std::string()> readTheme;
+  std::unordered_map<int, Watch> watches;
   Clock::time_point nextCheck = Clock::now() + kCheckInterval;
   Clock::time_point debounceUntil;
   Clock::time_point firstPendingAt;
@@ -72,7 +71,7 @@ struct IconThemePollSource::Impl {
     }
     watches.clear();
 
-    std::unordered_map<std::string, DesiredWatch> desired;
+    std::unordered_map<std::string, Watch> desired;
     const auto paths = IconResolver::themeWatchPaths();
     for (const auto& path : paths.baseDirs) {
       desired[path].roles |= WatchBaseDir;
@@ -82,6 +81,16 @@ struct IconThemePollSource::Impl {
     }
     for (const auto& path : paths.iconDirs) {
       desired[path].roles |= WatchIconDir;
+    }
+
+    for (const auto& file : preferences) {
+      auto target = file;
+      std::error_code ec;
+      while (
+          target.has_parent_path() && target != target.parent_path() && !fs::is_directory(target.parent_path(), ec)) {
+        target = target.parent_path();
+      }
+      desired[target.parent_path().string()].files.insert(target.filename().string());
     }
 
     constexpr std::uint32_t mask =
@@ -95,6 +104,7 @@ struct IconThemePollSource::Impl {
       if (wd.has_value()) {
         auto& active = watches[*wd];
         active.roles |= watch.roles;
+        active.files.merge(watch.files);
       }
     }
   }
@@ -137,31 +147,50 @@ struct IconThemePollSource::Impl {
           || (completedFileChange && isIconFile(name))
           || (hasRole(watch.roles, WatchThemeRoot) && directoryChange);
     }
+    if (!watch.files.empty() && (completedFileChange || directoryChange) && watch.files.contains(std::string(name))) {
+      metadata = true;
+    }
     if (content || metadata) {
       queueChange(content, metadata);
+    }
+  }
+
+  void updateWatches(bool changed) {
+    resetWatches();
+    if (changed && changeCallback) {
+      changeCallback();
     }
   }
 
   void applyPendingChange() {
     const bool hadContent = std::exchange(contentPending, false);
     const bool hadMetadata = std::exchange(metadataPending, false);
-    bool changed = false;
+    bool changed = hadMetadata && readTheme && IconResolver::setThemeName(readTheme());
     if (hadContent) {
       IconResolver::invalidateThemeContent();
       changed = true;
-    } else if (hadMetadata) {
+    } else if (hadMetadata && !changed) {
       changed = IconResolver::checkThemePlanChanged();
     }
-    resetWatches();
-    if (changed && changeCallback) {
-      changeCallback();
-    }
+    updateWatches(changed);
   }
 };
 
 IconThemePollSource::IconThemePollSource() : m_impl(std::make_unique<Impl>()) {}
 
 IconThemePollSource::~IconThemePollSource() = default;
+
+void IconThemePollSource::watchPreferences(std::vector<fs::path> files, std::function<std::string()> readTheme) {
+  m_impl->preferences = std::move(files);
+  m_impl->readTheme = std::move(readTheme);
+  m_impl->resetWatches();
+}
+
+void IconThemePollSource::setThemeName(std::string name) {
+  if (IconResolver::setThemeName(std::move(name))) {
+    m_impl->updateWatches(true);
+  }
+}
 
 void IconThemePollSource::setChangeCallback(std::function<void()> callback) {
   m_impl->changeCallback = std::move(callback);
@@ -188,12 +217,10 @@ void IconThemePollSource::dispatch(const std::vector<pollfd>& fds, std::size_t s
   }
   if (now >= m_impl->nextCheck) {
     m_impl->nextCheck = now + kCheckInterval;
-    const bool changed = IconResolver::checkThemeChanged();
+    const bool changed =
+        (m_impl->readTheme && IconResolver::setThemeName(m_impl->readTheme())) || IconResolver::checkThemeChanged();
     if (changed) {
-      m_impl->resetWatches();
-      if (m_impl->changeCallback) {
-        m_impl->changeCallback();
-      }
+      m_impl->updateWatches(true);
     }
   }
 }

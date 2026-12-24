@@ -7,8 +7,9 @@
 #include <X11/Xcursor/Xcursor.h>
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <memory>
-#include <tuple>
+#include <set>
 
 namespace pollen::cursors {
   namespace {
@@ -74,10 +75,38 @@ namespace pollen::cursors {
       }
       return result;
     }
+
+    std::vector<RgbaImage> samples(const fs::path& directory, const char* system) {
+      std::vector<RgbaImage> images;
+      for (const auto& names : shapes) {
+        for (const char* name : names) {
+          // Only the system default may fall back to another theme.
+          constexpr int size = 32;
+          if (!directory.empty() && !g_file_test((directory / name).c_str(), G_FILE_TEST_IS_REGULAR)) {
+            continue;
+          }
+          std::unique_ptr<XcursorImage, decltype(&XcursorImageDestroy)> image(
+              directory.empty() ? XcursorLibraryLoadImage(name, system, size)
+                                : XcursorFilenameLoadImage((directory / name).c_str(), size),
+              XcursorImageDestroy
+          );
+          if (image && image->width && image->height && image->width <= 512 && image->height <= 512) {
+            images.push_back(decode(*image));
+            break;
+          }
+        }
+      }
+      return images;
+    }
   } // namespace
 
-  std::vector<Theme> installed() {
-    std::vector<Theme> result;
+  Themes installed(std::string_view selected) {
+    Themes result;
+    const char* inherited = g_getenv("XCURSOR_THEME");
+    const char* system = inherited && *inherited ? inherited : "default";
+    result.current = selected.empty() ? system : selected;
+    std::set<std::string> seen;
+    fs::path preview;
     for (const auto& root : searchPath()) {
       auto* dir = g_dir_open(root.c_str(), 0, nullptr);
       if (!dir) {
@@ -86,49 +115,27 @@ namespace pollen::cursors {
       while (const char* id = g_dir_read_name(dir)) {
         const auto directory = root / id / "cursors";
         if (!g_utf8_validate(id, -1, nullptr)
-            || std::ranges::contains(result, id, &Theme::id)
+            || seen.contains(id)
             || !g_file_test(directory.c_str(), G_FILE_TEST_IS_DIR)
             || !hasCursors(directory)) {
           continue;
         }
         if (auto label = themeLabel(root / id, "Icon Theme", nullptr, true)) {
-          result.push_back({id, std::move(*label), directory});
+          seen.emplace(id);
+          if (result.current == id) {
+            preview = directory;
+          }
+          addThemeChoice(result.choices, *label, id, selected, system);
         }
       }
       g_dir_close(dir);
     }
-    std::ranges::sort(result, [](const Theme& a, const Theme& b) {
-      return std::tie(a.label, a.id) < std::tie(b.label, b.id);
-    });
+    if (selected.empty() && preview.empty()) {
+      result.current.clear();
+    }
+    if (selected.empty() || !preview.empty()) {
+      result.samples = samples(preview, system);
+    }
     return result;
-  }
-
-  std::vector<RgbaImage> samples(const std::vector<Theme>& themes, const std::string& selected) {
-    const char* inherited = g_getenv("XCURSOR_THEME");
-    const char* id = selected.empty() ? (inherited && *inherited ? inherited : "default") : selected.c_str();
-    const auto found = std::ranges::find(themes, id, &Theme::id);
-    if (found == themes.end() && !selected.empty()) {
-      return {};
-    }
-    std::vector<RgbaImage> images;
-    for (const auto& names : shapes) {
-      for (const char* name : names) {
-        // Only the system default may fall back to another theme.
-        constexpr int size = 32;
-        if (found != themes.end() && !g_file_test((found->directory / name).c_str(), G_FILE_TEST_IS_REGULAR)) {
-          continue;
-        }
-        std::unique_ptr<XcursorImage, decltype(&XcursorImageDestroy)> image(
-            found == themes.end() ? XcursorLibraryLoadImage(name, id, size)
-                                  : XcursorFilenameLoadImage((found->directory / name).c_str(), size),
-            XcursorImageDestroy
-        );
-        if (image && image->width && image->height && image->width <= 512 && image->height <= 512) {
-          images.push_back(decode(*image));
-          break;
-        }
-      }
-    }
-    return images;
   }
 } // namespace pollen::cursors

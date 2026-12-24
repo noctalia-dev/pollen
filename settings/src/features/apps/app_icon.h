@@ -15,5 +15,6 @@ namespace pollen::apps {
     float bufferScale = 1;
     std::function<void()> loaded; // The image arrived and needs a frame.
   };
-  std::unique_ptr<Node> appIcon(const Application& app, float size, Renderer& renderer, IconContext context);
+  std::unique_ptr<Node> appIcon(const Application& app, float size, Renderer& renderer, const IconContext& context);
+  std::unique_ptr<Node> iconThemePreview(Renderer& renderer, std::string theme, std::function<void()> loaded);
 } // namespace pollen::apps

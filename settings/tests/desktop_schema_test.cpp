@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <print>
 
 using namespace pollen;
@@ -19,6 +20,10 @@ int main(int argc, char** argv) {
   ::setenv("POLLEN_DESKTOP_SOCKET", socket.c_str(), 1);
   desktop::Store store(socket);
   TEST_CHECK(store.read().value().path == (dir / "state/pollen/pollen.toml").string());
+  for (const auto& theme : {dir / ".icons/pollen-one", dir / "data/icons/pollen-two"}) {
+    std::filesystem::create_directories(theme);
+    std::ofstream(theme / "index.theme") << "[Icon Theme]\nName=Pollen variant\nDirectories=scalable/apps\n";
+  }
   Model model;
   TEST_CHECK(store.load(model));
   TEST_CHECK(model.builtinTemplates.size() == 1 && model.builtinTemplates.front().id == "gtk3");
@@ -30,6 +35,19 @@ int main(int argc, char** argv) {
     }
     TEST_CHECK(result && !model.barsPending());
   };
+  const auto& icons = setting("shell.icon_theme");
+  TEST_CHECK(store.iconTheme(model) == "Test-gtk4" && model.get(icons) == Value{""});
+  TEST_CHECK(model.set(icons, std::string("Removed icon theme")));
+  TEST_CHECK(store.iconTheme(model) == "Removed icon theme");
+  save();
+  TEST_CHECK(store.load(model) && model.get(icons) == Value{"Removed icon theme"});
+  TEST_CHECK(model.resetPage("appearance"));
+  save();
+  TEST_CHECK(store.load(model) && model.get(icons) == Value{""} && store.iconTheme(model) == "Test-gtk4");
+  TEST_CHECK(iconThemes("", "pollen-two").at("Pollen variant") == "pollen-two");
+  TEST_CHECK(iconThemes("pollen-one", "pollen-two").at("Pollen variant") == "pollen-one");
+  TEST_CHECK(iconThemes("pollen-two", "pollen-one").at("Pollen variant") == "pollen-two");
+
   const auto gtk = desktop::ipc::gtkThemes(socket, std::chrono::steady_clock::now() + std::chrono::seconds(2));
   TEST_CHECK(gtk && gtk->themes.at("Test Theme").gtk3 && gtk->themes.at("Test Theme").gtk4);
   const auto& theme = setting("theme.gtk_theme");

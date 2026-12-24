@@ -6,6 +6,7 @@
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/dock.h"
+#include "pollen-desktop-ipc/gtk.h"
 
 #include <algorithm>
 #include <limits>
@@ -133,6 +134,11 @@ namespace pollen::desktop {
 
   Store::Store(std::string socket) : m_socket(socket.empty() ? ipc::socketPath() : std::move(socket)) {}
 
+  std::string Store::iconTheme(const Model& model) const {
+    const auto& id = std::get<std::string>(model.get("shell.icon_theme"));
+    return id.empty() ? systemIconTheme() : id;
+  }
+
   Store::ReadResult Store::read() const {
     if (m_socket.empty()) {
       return std::unexpected("pollen-desktop is not running");
@@ -144,6 +150,7 @@ namespace pollen::desktop {
     return Snapshot{
         .path = result->at("overrides_path").get<std::string>(),
         .wallpaper = result->value("wallpaper_path", ""),
+        .systemIconTheme = result->value(ipc::gtk::systemIconTheme, ""),
         .base = std::move(result->at("base")),
         .overrides = std::move(result->at("overrides")),
         .effective = std::move(result->at("effective")),

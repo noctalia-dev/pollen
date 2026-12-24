@@ -29,17 +29,18 @@ namespace pollen::parts {
     return std::clamp(std::ceil(widest) + chrome + leading, 160.F, maximum);
   }
 
-  std::unique_ptr<Node> gtkThemeField(
-      Renderer& renderer, const desktop::ipc::gtk::Catalog& catalog, const std::string& current, float width,
-      bool active, std::function<void(const std::string&)> apply
+  std::unique_ptr<Node> themeField(
+      Renderer& renderer, std::map<std::string, std::string> themes, const std::string& current, bool inherited,
+      float width, bool active, std::function<void(const std::string&)> apply
   ) {
-    StringList names;
+    StringList names, ids;
     std::optional<std::size_t> selected;
-    for (const auto& name : std::views::keys(catalog.themes)) {
-      if (name == current) {
+    for (auto& [name, id] : themes) {
+      if (id == current) {
         selected = names.size();
       }
       names.push_back(name);
+      ids.push_back(std::move(id));
     }
     const auto system = i18n::tr("settings.options.system-default");
     const auto fitted = selectWidth(renderer, names, width);
@@ -51,15 +52,18 @@ namespace pollen::parts {
             .clearSelection = !selected,
             .placeholder = current.empty() ? system : current,
             .fontSize = Style::fontSizeCaption,
-            .enabled = active && !catalog.themes.empty(),
+            .notifyOnReselect = inherited,
+            .enabled = active && !themes.empty(),
             .width = fitted,
             .height = Style::controlHeight,
-            .onSelectionChanged = [apply](std::size_t, std::string_view name) { apply(std::string(name)); },
+            .onSelectionChanged = [apply, ids = std::move(ids)](std::size_t index, std::string_view) {
+              apply(ids.at(index));
+            },
         })
     );
     auto reset =
         button("", "refresh", [apply = std::move(apply)] { apply(""); }, ButtonVariant::Ghost, Style::controlHeightSm);
-    reset->setEnabled(active && !current.empty());
+    reset->setEnabled(active && !inherited);
     reset->setTooltip(system);
     controls->addChild(std::move(reset));
     return controls;

@@ -566,6 +566,25 @@ void Application::initIpc() {
     }
     return terminal_launch::preferred();
   });
+  m_ipcService.bindRequest(ipc::cmd::syncPointer, [this](const nlohmann::json& request) -> IpcService::Result {
+    ipc::gtk::PointerChanges changes;
+    try {
+      request.get_to(changes);
+    } catch (const nlohmann::json::exception&) {
+      return std::unexpected("Expected the changed pointer fields");
+    }
+    namespace compositor = pollen::umbriel::ipc;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
+    const auto layers = compositor::configDump(compositor::socketPath(), deadline);
+    if (!layers) {
+      return std::unexpected(layers.error());
+    }
+    if (layers->at("overrides_path").is_null()
+        || !m_appThemeSync.gtkThemes().applyPointer(layers->at("overrides"), changes)) {
+      return std::unexpected("Unable to synchronize the pointer preferences");
+    }
+    return nlohmann::json(nullptr);
+  });
   m_ipcService.bindRequest(ipc::cmd::gtkThemes, [this](const nlohmann::json&) -> IpcService::Result {
     return nlohmann::json(m_appThemeSync.gtkThemes().catalog());
   });

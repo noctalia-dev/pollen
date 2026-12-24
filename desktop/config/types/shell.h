@@ -264,7 +264,7 @@ struct ShellConfig {
   bool popupShadows = true;
   bool cardBorders = true;
   FontConfig font;
-  std::string iconTheme; // empty = hicolor, then Adwaita
+  std::string iconTheme; // Empty follows the account icon theme.
   std::string lang;      // empty = auto-detect from $LC_ALL/$LC_MESSAGES/$LANG
   std::string timeFormat = "%H:%M";
   std::string dateFormat = "%A, %x";

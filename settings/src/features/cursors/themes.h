@@ -2,16 +2,17 @@
 
 #include "render/core/rgba_image.h"
 
-#include <filesystem>
+#include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace pollen::cursors {
-  struct Theme {
-    std::string id, label;
-    std::filesystem::path directory;
+  struct Themes {
+    std::map<std::string, std::string> choices;
+    std::string current;
+    std::vector<RgbaImage> samples;
   };
 
-  std::vector<Theme> installed();
-  std::vector<RgbaImage> samples(const std::vector<Theme>& themes, const std::string& selected);
+  Themes installed(std::string_view selected);
 } // namespace pollen::cursors

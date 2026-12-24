@@ -12,15 +12,14 @@ namespace pollen::cursors {
       Renderer& renderer, std::unique_ptr<Input> custom, float width, std::function<void()> layout,
       std::function<void(const std::string&)> apply
   ) {
-    const auto themes = installed();
     const auto& current = custom->value();
+    const auto themes = installed(current);
     StringList labels{i18n::tr("settings.options.system-default")}, ids{""};
-    for (const auto& theme : themes) {
-      ids.push_back(theme.id);
-      const bool duplicate = std::ranges::count(themes, theme.label, &Theme::label) > 1;
-      labels.push_back(duplicate ? theme.label + " (" + theme.id + ")" : theme.label);
+    for (const auto& [label, id] : themes.choices) {
+      ids.push_back(id);
+      labels.push_back(label);
     }
-    const auto index = static_cast<std::size_t>(std::ranges::find(ids, current) - ids.begin());
+    const auto index = static_cast<std::size_t>(std::ranges::find(ids, themes.current) - ids.begin());
     labels.push_back(i18n::tr("settings.controls.custom"));
     custom->setVisible(index == ids.size());
     custom->setPlaceholder(i18n::tr("settings.controls.cursor-name"));
@@ -31,6 +30,7 @@ namespace pollen::cursors {
             .options = std::move(labels),
             .selectedIndex = index,
             .fontSize = Style::fontSizeCaption,
+            .notifyOnReselect = current.empty(),
             .enabled = custom->enabled(),
             .width = width,
             .height = Style::controlHeight,
@@ -47,7 +47,7 @@ namespace pollen::cursors {
     );
     auto strip = parts::row(Style::spaceSm);
     strip->setJustify(FlexJustify::Center);
-    for (const auto& art : samples(themes, current)) {
+    for (const auto& art : themes.samples) {
       auto image = ui::image({.fit = ImageFit::Contain, .width = 24, .height = 24});
       if (image->setSourceRaw(
               renderer, art.rgba.data(), art.rgba.size(), art.width, art.height, art.width * 4, PixmapFormat::RGBA
@@ -58,8 +58,7 @@ namespace pollen::cursors {
     if (strip->children().empty()) {
       strip->addChild(
           parts::text(
-              i18n::tr("settings.controls.cursor-preview-unavailable"), Style::fontSizeCaption,
-              ColorRole::OnSurfaceVariant
+              i18n::tr("settings.controls.preview-unavailable"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant
           )
       );
     }

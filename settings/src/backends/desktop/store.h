@@ -13,6 +13,7 @@ namespace pollen::desktop {
     struct Snapshot {
       std::string path;
       std::string wallpaper; // A file, or "color:#rrggbb". The one chosen last when displays differ.
+      std::string systemIconTheme;
       Json base, overrides, effective, palette, magnifiedDocks, pluginWidgets, homeControls;
       bool operator==(const Snapshot&) const = default;
     };
@@ -26,6 +27,8 @@ namespace pollen::desktop {
     bool writable() const { return !m_snapshot.path.empty(); }
     const Json& palette() const { return m_snapshot.palette; }
     const std::string& wallpaper() const { return m_snapshot.wallpaper; }
+    const std::string& systemIconTheme() const { return m_snapshot.systemIconTheme; }
+    std::string iconTheme(const Model& model) const;
     void setPalette(Json colors) { m_snapshot.palette = std::move(colors); }
 
   private:
