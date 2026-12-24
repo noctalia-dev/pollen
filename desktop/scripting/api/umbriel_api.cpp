@@ -1,11 +1,11 @@
-#include "scripting/api/compositor_api.h"
+#include "scripting/api/umbriel_api.h"
 
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "scripting/api/api_module_context.h"
 #include "scripting/api/lua_marshal.h"
 #include "scripting/script_io_pool.h"
-#include "umbriel/umbriel_runtime.h"
+#include "umbriel-ipc/client.h"
 
 #include <nlohmann/json.hpp>
 
@@ -14,7 +14,7 @@ namespace scripting {
   namespace {
     constexpr Logger kLog("luau");
     constexpr std::size_t kMaxPendingUmbrielActionsPerHost = 16;
-    constexpr std::size_t kMaxCompositorSubscriptionsPerHost = 4;
+    constexpr std::size_t kMaxUmbrielSubscriptionsPerHost = 4;
     // Matches the reply timeout of `umbriel msg`.
     constexpr auto kUmbrielActionTimeout = std::chrono::seconds(2);
 
@@ -37,19 +37,16 @@ namespace scripting {
       if (request.contains("cmd")) {
         luaL_argerror(L, 1, "`cmd` is set by the host");
       }
-      request["cmd"] = "action";
 
-      auto& api = boundOwner<CompositorApi>(L);
-      std::string socketPath = compositors::umbriel::findSocketPath();
+      auto& api = boundOwner<UmbrielApi>(L);
+      std::string socketPath = pollen::umbriel::ipc::socketPath();
       if (socketPath.empty()) {
         lua_pushboolean(L, 0);
         return 1;
       }
 
-      std::string payload = request.dump();
-      payload.push_back('\n');
       const int callbackRef = lua_isfunction(L, 2) ? lua_ref(L, 2) : LUA_NOREF;
-      const bool ok = api.startAction(std::move(socketPath), std::move(payload), callbackRef);
+      const bool ok = api.startAction(std::move(socketPath), std::move(request), callbackRef);
       if (!ok && callbackRef != LUA_NOREF) {
         lua_unref(L, callbackRef);
       }
@@ -57,14 +54,8 @@ namespace scripting {
       return 1;
     }
 
-    // platform.compositor.name() -> string: always "umbriel".
-    int luau_compositor_name(lua_State* L) {
-      lua_pushliteral(L, "umbriel");
-      return 1;
-    }
-
     // Umbriel streams only the families it is asked for, so options.events must be a non-empty array of names.
-    std::vector<std::string> compositorSubscribeEventsFromLua(lua_State* L) {
+    std::vector<std::string> umbrielSubscribeEventsFromLua(lua_State* L) {
       if (lua_isnoneornil(L, 1)) {
         luaL_argerror(L, 1, "options.events is required on Umbriel");
       }
@@ -79,7 +70,7 @@ namespace scripting {
       for (int i = 1; i <= count; ++i) {
         lua_rawgeti(L, eventsIdx, i);
         if (lua_type(L, -1) != LUA_TSTRING) {
-          luaL_error(L, "platform.compositor.subscribe: options.events[%d] must be a string", i);
+          luaL_error(L, "platform.umbriel.subscribe: options.events[%d] must be a string", i);
         }
         size_t len = 0;
         const char* value = lua_tolstring(L, -1, &len);
@@ -90,55 +81,51 @@ namespace scripting {
       return events;
     }
 
-    // platform.compositor.subscribe(options, callback) -> id. `callback(event, data)` receives every message on an
+    // platform.umbriel.subscribe(options, callback) -> id. `callback(event, data)` receives every message on an
     // Umbriel event-stream connection the shell opens for this subscription, ("error", message) when Umbriel rejects
     // it, and ("reset", nil) whenever the connection drops before it reconnects.
-    int luau_compositor_subscribe(lua_State* L) {
+    int luau_umbriel_subscribe(lua_State* L) {
       if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
       }
       luaL_checktype(L, 2, LUA_TFUNCTION);
-      std::vector<std::string> events = compositorSubscribeEventsFromLua(L);
-      auto& api = boundOwner<CompositorApi>(L);
+      std::vector<std::string> events = umbrielSubscribeEventsFromLua(L);
+      auto& api = boundOwner<UmbrielApi>(L);
       const int callbackRef = lua_ref(L, 2);
       if (!api.subscribe(std::move(events), callbackRef)) {
         lua_unref(L, callbackRef);
         luaL_error(
-            L, "platform.compositor.subscribe: at most %d subscriptions per entry",
-            static_cast<int>(kMaxCompositorSubscriptionsPerHost)
+            L, "platform.umbriel.subscribe: at most %d subscriptions per entry",
+            static_cast<int>(kMaxUmbrielSubscriptionsPerHost)
         );
       }
       lua_pushinteger(L, callbackRef);
       return 1;
     }
 
-    // platform.compositor.unsubscribe(id) -> bool (false when the id is not an active subscription)
-    int luau_compositor_unsubscribe(lua_State* L) {
+    // platform.umbriel.unsubscribe(id) -> bool (false when the id is not an active subscription)
+    int luau_umbriel_unsubscribe(lua_State* L) {
       const int subscriptionId = luaL_checkinteger(L, 1);
-      lua_pushboolean(L, boundOwner<CompositorApi>(L).unsubscribe(subscriptionId) ? 1 : 0);
+      lua_pushboolean(L, boundOwner<UmbrielApi>(L).unsubscribe(subscriptionId) ? 1 : 0);
       return 1;
     }
 
-    constexpr luaL_Reg kUmbrielFunctions[] = {{"action", luau_umbriel_action}};
-    constexpr luaL_Reg kCompositorFunctions[] = {
-        {"name", luau_compositor_name},
-        {"subscribe", luau_compositor_subscribe},
-        {"unsubscribe", luau_compositor_unsubscribe},
+    constexpr luaL_Reg kUmbrielFunctions[] = {
+        {"action", luau_umbriel_action},
+        {"subscribe", luau_umbriel_subscribe},
+        {"unsubscribe", luau_umbriel_unsubscribe},
     };
   } // namespace
 
-  CompositorApi::~CompositorApi() {
-    if (auto release = m_context.shell.releaseCompositorSubscriptionsHook()) {
+  UmbrielApi::~UmbrielApi() {
+    if (auto release = m_context.shell.releaseUmbrielSubscriptionsHook()) {
       DeferredCall::callLater([release = std::move(release), hostId = m_context.hostId] { release(hostId); });
     }
   }
 
-  void CompositorApi::bindTo(lua_State* L) {
-    bindTable(L, "umbriel", kUmbrielFunctions, *this);
-    bindTable(L, "compositor", kCompositorFunctions, *this);
-  }
+  void UmbrielApi::bindTo(lua_State* L) { bindTable(L, "umbriel", kUmbrielFunctions, *this); }
 
-  bool CompositorApi::startAction(std::string socketPath, std::string payload, int callbackRef) {
+  bool UmbrielApi::startAction(std::string socketPath, nlohmann::json request, int callbackRef) {
     const bool wantsReply = callbackRef > LUA_REFNIL;
     if (wantsReply && m_actions.size() >= kMaxPendingUmbrielActionsPerHost) {
       return false;
@@ -152,34 +139,14 @@ namespace scripting {
       m_actions.add(callbackRef);
     }
     const bool queued = ScriptIoPool::instance().post([hostId = m_context.hostId, callbackRef, wantsReply,
-                                                       socketPath = std::move(socketPath), payload = std::move(payload),
-                                                       handler = std::move(handler)] {
+                                                       socketPath = std::move(socketPath), request = std::move(request),
+                                                       handler = std::move(handler)]() mutable {
+      auto reply = pollen::umbriel::ipc::action(
+          socketPath, std::move(request), std::chrono::steady_clock::now() + kUmbrielActionTimeout
+      );
       std::optional<std::string> error;
-      const auto reply = compositors::umbriel::exchange(socketPath, payload, kUmbrielActionTimeout);
-      using Status = compositors::umbriel::IpcReply::Status;
-      switch (reply.status) {
-      case Status::Replied:
-        if (!reply.json->is_object()) {
-          error = "invalid reply from umbriel";
-        } else if (const auto err = reply.json->find("err"); err != reply.json->end()) {
-          error = err->is_string() ? err->get<std::string>() : err->dump();
-        } else if (!reply.json->contains("ok")) {
-          error = "invalid reply from umbriel";
-        }
-        break;
-      case Status::Unavailable:
-        error = "cannot connect to umbriel";
-        break;
-      case Status::WriteFailed:
-      case Status::ReadFailed:
-      case Status::NoResponse:
-        error = "no reply from umbriel";
-        break;
-      case Status::InvalidJson:
-        error = "invalid reply from umbriel";
-        break;
-      }
-      if (error.has_value()) {
+      if (!reply) {
+        error = std::move(reply.error());
         kLog.debug("umbriel action failed: {}", *error);
       }
       if (wantsReply) {
@@ -192,7 +159,7 @@ namespace scripting {
     return queued;
   }
 
-  bool CompositorApi::callActionCallback(
+  bool UmbrielApi::callActionCallback(
       int callbackRef, const std::optional<std::string>& error, std::chrono::milliseconds budget
   ) {
     lua_State* L = m_context.thread;
@@ -206,31 +173,31 @@ namespace scripting {
     return m_context.calls.call(L, "umbriel action callback", 2, budget);
   }
 
-  bool CompositorApi::subscribe(std::vector<std::string> events, int callbackRef) {
-    if (m_subscriptions.size() >= kMaxCompositorSubscriptionsPerHost) {
+  bool UmbrielApi::subscribe(std::vector<std::string> events, int callbackRef) {
+    if (m_subscriptions.size() >= kMaxUmbrielSubscriptionsPerHost) {
       return false;
     }
     m_subscriptions.add(callbackRef);
     m_context.queue({
-        .kind = ScriptSideEffectKind::CompositorSubscribe,
+        .kind = ScriptSideEffectKind::UmbrielSubscribe,
         .hostId = m_context.hostId,
         .callbackRef = callbackRef,
-        .compositorEvents = std::move(events),
+        .umbrielEvents = std::move(events),
     });
     return true;
   }
 
-  bool CompositorApi::unsubscribe(int subscriptionId) {
+  bool UmbrielApi::unsubscribe(int subscriptionId) {
     if (!m_subscriptions.release(m_context.thread, subscriptionId)) {
       return false;
     }
     m_context.queue(
-        {.kind = ScriptSideEffectKind::CompositorUnsubscribe, .hostId = m_context.hostId, .callbackRef = subscriptionId}
+        {.kind = ScriptSideEffectKind::UmbrielUnsubscribe, .hostId = m_context.hostId, .callbackRef = subscriptionId}
     );
     return true;
   }
 
-  bool CompositorApi::callEventCallback(
+  bool UmbrielApi::callEventCallback(
       int callbackRef, const std::string& event, const nlohmann::json* data, std::chrono::milliseconds budget
   ) {
     // Subscription callbacks fire repeatedly; the ref lives until unsubscribe() or the VM closes.
@@ -242,7 +209,7 @@ namespace scripting {
     } else {
       jsonToLua(L, *data);
     }
-    return m_context.calls.call(L, "compositor event callback", 2, budget);
+    return m_context.calls.call(L, "umbriel event callback", 2, budget);
   }
 
 } // namespace scripting

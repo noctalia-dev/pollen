@@ -3,7 +3,9 @@
 class BluetoothService;
 class BrightnessService;
 class ClipboardService;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class ConfigService;
 class EasyEffectsService;
 class ExternalIpService;
@@ -35,7 +37,7 @@ namespace scripting {
 }
 
 struct BarServices {
-  CompositorPlatform& platform;
+  umbriel::DesktopState& platform;
   ConfigService& config;
   RecorderService& recorder;
   NotificationManager* notifications = nullptr;

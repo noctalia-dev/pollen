@@ -41,6 +41,7 @@
 #include "scripting/plugin_recommendations.h"
 #include "scripting/plugin_service_host.h"
 #include "scripting/script_api_context.h"
+#include "scripting/umbriel_subscriptions.h"
 #include "security/secret_store.h"
 #include "security/storage_key_provider.h"
 #include "shell/bar/bar.h"
@@ -83,7 +84,8 @@
 #include "time/time_poll_source.h"
 #include "time/time_service.h"
 #include "ui/signal.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
+#include "umbriel/event_stream.h"
 #include "wayland/key_repeat_poll_source.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
@@ -114,8 +116,8 @@ class NotificationDaemon;
 class PipeWirePollSource;
 class PipeWireService;
 class WirePlumberMixer;
-namespace compositors::umbriel {
-  class UmbrielAudioProvider;
+namespace umbriel {
+  class EffectAudio;
 }
 class PipeWireSpectrum;
 class PipeWireSpectrumPollSource;
@@ -201,7 +203,9 @@ private:
   std::vector<PollSource*> buildPollSources();
 
   WaylandConnection m_wayland;
-  CompositorPlatform m_compositorPlatform{m_wayland};
+  umbriel::DesktopState m_desktopState{m_wayland};
+  umbriel::EventStream m_umbrielEvents{m_desktopState};
+  scripting::UmbrielSubscriptions m_umbrielSubscriptions;
   security::SecretStore m_secretStore;
   security::StorageKeyProvider m_storageKeyProvider{m_secretStore};
   ClipboardService m_clipboardService{m_storageKeyProvider};
@@ -245,7 +249,7 @@ private:
   GammaService m_gammaService;
   RecorderService m_recorderService{m_configService.config().shell.recording};
   ScreenshotService m_screenshotService{
-      m_wayland, m_compositorPlatform, m_configService, m_notificationManager, &m_clipboardService
+      m_wayland, m_desktopState, m_configService, m_notificationManager, &m_clipboardService
   };
   std::unique_ptr<MprisService> m_mprisService;
   std::unique_ptr<PowerProfilesService> m_powerProfilesService;
@@ -271,7 +275,7 @@ private:
   std::unique_ptr<WirePlumberMixer> m_wirePlumberMixer;
   std::unique_ptr<EasyEffectsService> m_easyEffectsService;
   std::unique_ptr<PipeWireSpectrum> m_pipewireSpectrum;
-  std::unique_ptr<compositors::umbriel::UmbrielAudioProvider> m_umbrielAudioProvider;
+  std::unique_ptr<umbriel::EffectAudio> m_effectAudio;
   std::shared_ptr<SoundPlayer> m_soundPlayer;
 
   GlSharedContext m_glShared;
@@ -291,7 +295,7 @@ private:
   ScreenFrame m_screenFrame;
   Bar m_bar;
   DesktopWidgetsController m_desktopWidgetsController;
-  SessionActionRunner m_sessionActionRunner{m_compositorPlatform};
+  SessionActionRunner m_sessionActionRunner{m_desktopState};
   PanelManager m_panelManager;
   // Owned by m_panelManager; kept raw so plugin launcher providers can be re-applied.
   LauncherPanel* m_launcherPanel = nullptr;
@@ -299,12 +303,10 @@ private:
   // reload can retire the previous set before registering the new one.
   std::vector<std::string> m_pluginPanelIds;
   PluginLayerHost m_pluginLayerHost{
-      PluginLayerServices{
-          .platform = m_compositorPlatform, .renderContext = &m_renderContext, .config = &m_configService
-      },
+      PluginLayerServices{.platform = m_desktopState, .renderContext = &m_renderContext, .config = &m_configService},
       m_scriptApi, &m_fileWatcher, &m_httpClient, &m_clipboardService
   };
-  NotificationToast m_notificationToast{m_wayland,       m_compositorPlatform, m_configService, m_notificationManager,
+  NotificationToast m_notificationToast{m_wayland,       m_desktopState, m_configService, m_notificationManager,
                                         m_renderContext, m_httpClient};
   AudioOsd m_audioOsd;
   BrightnessOsd m_brightnessOsd;

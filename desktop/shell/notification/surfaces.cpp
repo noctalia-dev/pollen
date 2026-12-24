@@ -3,7 +3,7 @@
 #include "config/config_service.h"
 #include "config/config_types.h"
 #include "shell/wayland/layer_surface.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
@@ -30,7 +30,7 @@ namespace {
 } // namespace
 
 ToastSurfaces::ToastSurfaces(
-    WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& config, RenderContext& renderContext,
+    WaylandConnection& wayland, umbriel::DesktopState& platform, ConfigService& config, RenderContext& renderContext,
     ToastCardBuilder& cards, ToastSurface::Callbacks callbacks
 )
     : m_wayland(wayland), m_platform(platform), m_config(config), m_renderContext(renderContext), m_cards(cards),

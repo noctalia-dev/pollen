@@ -6,6 +6,7 @@
 #include "idle/plugin_idle_watches.h"
 #include "pipewire/sound_player.h"
 #include "scripting/script_api_context.h"
+#include "scripting/umbriel_subscriptions.h"
 #include "shell/desktop/desktop_widgets_controller.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/plugin_layer/plugin_layer_host.h"
@@ -13,8 +14,7 @@
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "system/gamma_service.h"
 #include "theme/theme_service.h"
-#include "umbriel/compositor_event_subscriptions.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -74,17 +74,17 @@ namespace script_api_wiring {
     api.setReleaseIdleWatchesHook([&idleWatches = shell.idleWatches](std::uint64_t hostId) {
       idleWatches.release(hostId);
     });
-    api.setCompositorSubscribeHook([&platform = shell.platform](
-                                       std::uint64_t hostId, int subscriptionId, std::vector<std::string> events,
-                                       scripting::ScriptApiContext::CompositorEventDelivery delivery
-                                   ) {
-      platform.eventSubscriptions().subscribe(hostId, subscriptionId, std::move(events), std::move(delivery));
+    api.setUmbrielSubscribeHook([&subscriptions = shell.subscriptions](
+                                    std::uint64_t hostId, int subscriptionId, std::vector<std::string> events,
+                                    scripting::ScriptApiContext::UmbrielEventDelivery delivery
+                                ) {
+      subscriptions.subscribe(hostId, subscriptionId, std::move(events), std::move(delivery));
     });
-    api.setCompositorUnsubscribeHook([&platform = shell.platform](std::uint64_t hostId, int subscriptionId) {
-      platform.eventSubscriptions().unsubscribe(hostId, subscriptionId);
+    api.setUmbrielUnsubscribeHook([&subscriptions = shell.subscriptions](std::uint64_t hostId, int subscriptionId) {
+      subscriptions.unsubscribe(hostId, subscriptionId);
     });
-    api.setReleaseCompositorSubscriptionsHook([&platform = shell.platform](std::uint64_t hostId) {
-      platform.eventSubscriptions().release(hostId);
+    api.setReleaseUmbrielSubscriptionsHook([&subscriptions = shell.subscriptions](std::uint64_t hostId) {
+      subscriptions.release(hostId);
     });
     api.setLayerCommandHook([&layers = shell.layers](
                                 scripting::PluginLayerCommand command, const std::string& entryId,
@@ -197,7 +197,7 @@ namespace script_api_wiring {
   }
 
   void
-  publishOutputs(scripting::ScriptApiContext& api, const CompositorPlatform& platform, const ConfigService& config) {
+  publishOutputs(scripting::ScriptApiContext& api, const umbriel::DesktopState& platform, const ConfigService& config) {
     std::vector<scripting::ScriptOutputInfo> infos;
     std::unordered_map<std::string, std::string> wallpaperPaths;
     wl_output* const focused = platform.preferredInteractiveOutput();
@@ -225,8 +225,8 @@ namespace script_api_wiring {
     api.setWallpaperPaths(std::move(wallpaperPaths));
   }
 
-  void publishFocusedOutput(scripting::ScriptApiContext& api, const CompositorPlatform& platform) {
-    const auto* focused = platform.findOutputByWl(platform.preferredInteractiveOutput());
+  void publishFocusedOutput(scripting::ScriptApiContext& api, const umbriel::DesktopState& platform) {
+    const auto* focused = platform.wayland().outputs().find(platform.preferredInteractiveOutput());
     api.setFocusedOutputName(focused != nullptr ? focused->connectorName : std::string{});
   }
 

@@ -2,14 +2,16 @@
 
 #include "launcher/launcher_provider.h"
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 
 // Lists currently open windows reported by the compositor and lets the user
 // fuzzy-search them by title (or app id) and focus one. Activating a result
 // asks the compositor to focus the window, switching workspace if needed.
 class WindowProvider : public LauncherProvider {
 public:
-  explicit WindowProvider(CompositorPlatform* platform);
+  explicit WindowProvider(umbriel::DesktopState* platform);
 
   std::string_view defaultPrefix() const override { return "win"; }
   std::string_view id() const override { return "Windows"; }
@@ -22,5 +24,5 @@ public:
   bool activate(const LauncherResult& result) override;
 
 private:
-  CompositorPlatform* m_platform = nullptr;
+  umbriel::DesktopState* m_platform = nullptr;
 };

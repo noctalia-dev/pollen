@@ -9,7 +9,9 @@
 struct Config;
 class ConfigService;
 class FileWatcher;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class NotificationManager;
 class HttpClient;
 class IdleInhibitor;
@@ -51,7 +53,7 @@ public:
   ) const;
 
 private:
-  CompositorPlatform& m_platform;
+  umbriel::DesktopState& m_platform;
   ConfigService& m_configService;
   const Config& m_config;
   RecorderService& m_recorder;

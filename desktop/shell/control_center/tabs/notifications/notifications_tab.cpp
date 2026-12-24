@@ -16,7 +16,7 @@
 #include "ui/controls/segmented.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 #include <cstddef>
 #include <memory>
@@ -33,7 +33,7 @@ namespace {
 } // namespace
 
 NotificationsTab::NotificationsTab(
-    NotificationManager& notifications, CompositorPlatform& platform, ConfigService& config
+    NotificationManager& notifications, umbriel::DesktopState& platform, ConfigService& config
 )
     : m_notifications(notifications), m_config(config), m_platform(platform), m_model(notifications) {
   m_appIconColorizeConn =
@@ -309,7 +309,8 @@ void NotificationsTab::invokeNotificationAction(uint32_t id, const std::string& 
   if (!m_notifications.hasPendingDBusClose(id)) {
     return;
   }
-  const std::string activationToken = m_platform.requestActivationToken(m_platform.lastPointerSurface());
+  const std::string activationToken =
+      m_platform.wayland().requestActivationToken(m_platform.wayland().lastPointerSurface());
   if (!m_notifications.invokeAction(id, actionKey, activationToken, true)) {
     kLog.warn("notification history: failed to invoke action '{}' for #{}", actionKey, id);
     return;

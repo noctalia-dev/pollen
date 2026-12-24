@@ -2,7 +2,9 @@
 
 #include <memory>
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class ConfigService;
 class DesktopWidgetsController;
 class GammaService;
@@ -19,7 +21,8 @@ namespace pollen::desktop::theme {
 
 namespace scripting {
   class ScriptApiContext;
-}
+  class UmbrielSubscriptions;
+} // namespace scripting
 
 // Connects the plugin script API to the services behind it. The connect functions install the hooks that run plugin
 // requests, so every service passed by reference must outlive the main loop. The publish functions copy shell state
@@ -27,7 +30,7 @@ namespace scripting {
 namespace script_api_wiring {
 
   struct ShellServices {
-    CompositorPlatform& platform;
+    scripting::UmbrielSubscriptions& subscriptions;
     Wallpaper& wallpaper;
     DesktopWidgetsController& desktopWidgets;
     PanelManager& panels;
@@ -42,11 +45,11 @@ namespace script_api_wiring {
   // The player is null when audio is unavailable.
   void connectSounds(scripting::ScriptApiContext& api, const std::shared_ptr<SoundPlayer>& player);
 
-  // The connected outputs (platform.outputs()), their wallpapers and the focused output. Publish on every output
-  // change.
+  // The connected outputs (platform.wayland().outputs()), their wallpapers and the focused output. Publish on every
+  // output change.
   void
-  publishOutputs(scripting::ScriptApiContext& api, const CompositorPlatform& platform, const ConfigService& config);
-  void publishFocusedOutput(scripting::ScriptApiContext& api, const CompositorPlatform& platform);
+  publishOutputs(scripting::ScriptApiContext& api, const umbriel::DesktopState& platform, const ConfigService& config);
+  void publishFocusedOutput(scripting::ScriptApiContext& api, const umbriel::DesktopState& platform);
   void publishWallpaperDirectory(
       scripting::ScriptApiContext& api, const ConfigService& config, const pollen::desktop::theme::ThemeService& theme
   );

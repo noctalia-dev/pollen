@@ -19,11 +19,12 @@
 #include "shell/control_center/control_center_services.h"
 #include "shell/keyboard_layout_label.h"
 #include "shell/panel/panel_manager.h"
+#include "shell/wayland/shell_globals.h"
 #include "system/gamma_service.h"
 #include "system/weather_service.h"
 #include "theme/theme_service.h"
 #include "time/time_format.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 #include <algorithm>
 #include <array>
@@ -115,9 +116,13 @@ namespace {
 
   class NightlightTile final : public ControlTile {
   public:
-    NightlightTile(GammaService* svc, CompositorPlatform* platform) : m_svc(svc), m_platform(platform) {}
+    NightlightTile(GammaService* svc, umbriel::DesktopState* platform) : m_svc(svc), m_platform(platform) {}
     std::string defaultLabel() const override { return i18n::tr("control-center.tiles.nightlight"); }
-    bool enabled() const override { return m_svc != nullptr && m_platform != nullptr && m_platform->hasGammaControl(); }
+    bool enabled() const override {
+      return m_svc != nullptr
+          && m_platform != nullptr
+          && m_platform->wayland().extension<ShellGlobals>().gammaControlManager();
+    }
     std::string status() const override {
       if (m_svc == nullptr) {
         return {};
@@ -159,7 +164,7 @@ namespace {
 
   private:
     GammaService* m_svc;
-    CompositorPlatform* m_platform;
+    umbriel::DesktopState* m_platform;
   };
 
   class NotificationTile final : public ControlTile {
@@ -392,7 +397,8 @@ namespace {
 
   class KeyboardLayoutTile final : public ControlTile {
   public:
-    KeyboardLayoutTile(CompositorPlatform* platform, ConfigService* config) : m_platform(platform), m_config(config) {}
+    KeyboardLayoutTile(umbriel::DesktopState* platform, ConfigService* config)
+        : m_platform(platform), m_config(config) {}
     std::string defaultLabel() const override { return i18n::tr("control-center.tiles.keyboard"); }
     std::string status() const override {
       const std::string layoutName = resolvedLayoutName();
@@ -415,21 +421,13 @@ namespace {
 
   private:
     std::string resolvedLayoutName() const {
-      const auto state = m_platform != nullptr ? m_platform->keyboardLayoutState() : std::nullopt;
-      if (state.has_value()
-          && state->currentIndex >= 0
-          && state->currentIndex < static_cast<int>(state->names.size())) {
-        return state->names[static_cast<std::size_t>(state->currentIndex)];
+      if (m_platform && m_platform->keyboardLayout()) {
+        return m_platform->keyboardLayout()->currentName();
       }
-
-      if (m_platform != nullptr) {
-        return m_platform->currentKeyboardLayoutName();
-      }
-
       return {};
     }
 
-    CompositorPlatform* m_platform = nullptr;
+    umbriel::DesktopState* m_platform = nullptr;
     ConfigService* m_config = nullptr;
   };
 

@@ -53,7 +53,7 @@
 #include "system/keyboard_backlight_service.h"
 #include "system/system_monitor_service.h"
 #include "ui/controls/select_dropdown_popup.h"
-#include "umbriel/umbriel_audio_provider.h"
+#include "umbriel/effect_audio.h"
 
 #include <chrono>
 #include <cstring>
@@ -169,7 +169,7 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
   runStartupPhase("initPluginServices", [this] {
     // Outputs are enumerated by now (wallpaper created its surfaces in initUi); refresh
     // the script-visible output snapshot before any service/panel reads platform.outputs().
-    script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
+    script_api_wiring::publishOutputs(m_scriptApi, m_desktopState, m_configService);
     m_pluginServiceHost.start(m_configService.config().plugins.pluginSettings);
     // Reconcile services when plugin settings change (start new, stop removed, re-seed
     // changed). Guarded by the plugins change flag so unrelated reloads don't churn.

@@ -3,15 +3,13 @@
 #include "shell/bar/bar.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/tray/tray_menu.h"
-#include "umbriel/compositor_platform.h"
+#include "wayland/wayland_connection.h"
 
 namespace tray {
 
-  std::string requestActivationToken(
-      CompositorPlatform& platform, const PanelManager& panels, const TrayMenu& menu, const Bar& bar,
-      std::uint32_t serial
-  ) {
-    if (!platform.hasXdgActivation()) {
+  std::string
+  requestActivationToken(WaylandConnection& wayland, const PanelManager& panels, const TrayMenu& menu, const Bar& bar) {
+    if (!wayland.hasXdgActivation()) {
       return std::string{};
     }
     wl_surface* drawerSurface = nullptr;
@@ -23,7 +21,7 @@ namespace tray {
     // Track the surface the click actually originated from. A click on a tray
     // menu popup counts as a click on the bar or drawer surface the menu was
     // anchored to, not on the transient popup itself.
-    wl_surface* sourceSurface = platform.lastPointerSurface();
+    wl_surface* sourceSurface = wayland.lastPointerSurface();
     if (menu.ownsSurface(sourceSurface)) {
       sourceSurface = menu.parentSurface();
     }
@@ -31,7 +29,7 @@ namespace tray {
 
     // A drawer popup (menu/submenu) can own the keyboard instead of the drawer
     // surface itself; both count as the drawer owning focus.
-    wl_surface* keyboardSurface = platform.lastKeyboardSurface();
+    wl_surface* keyboardSurface = wayland.lastKeyboardSurface();
     const bool drawerOwnsFocus = drawerSurface != nullptr
         && (keyboardSurface == drawerSurface
             || (menu.ownsSurface(keyboardSurface) && menu.parentSurface() == drawerSurface));
@@ -45,14 +43,14 @@ namespace tray {
       // so prefer the surviving bar surface on that output.
       wl_output* output = menu.output();
       if (output == nullptr) {
-        output = platform.wayland().lastPointerOutput();
+        output = wayland.lastPointerOutput();
       }
       if (const auto context = bar.preferredPopupParentContext(output);
           context.has_value() && context->surface != nullptr) {
         sourceSurface = context->surface;
       }
     }
-    return platform.requestActivationToken(sourceSurface, serial);
+    return wayland.requestActivationToken(sourceSurface);
   }
 
 } // namespace tray

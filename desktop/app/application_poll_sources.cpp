@@ -8,9 +8,7 @@
 #include "pipewire/pipewire_spectrum_poll_source.h"
 #include "pipewire/wireplumber_mixer.h"
 #include "system/brightness/brightness_poll_source.h"
-#include "umbriel/compositor_event_subscriptions.h"
-#include "umbriel/umbriel_audio_provider.h"
-#include "umbriel/umbriel_runtime.h"
+#include "umbriel/effect_audio.h"
 
 std::vector<PollSource*> Application::currentPollSources() {
   std::vector<PollSource*> sources;
@@ -35,8 +33,8 @@ std::vector<PollSource*> Application::currentPollSources() {
   sources.push_back(&m_clipboardPollSource);
   sources.push_back(&m_timerPollSource);
   sources.push_back(&m_keyRepeatPollSource);
-  sources.push_back(&m_compositorPlatform.umbrielRuntime());
-  sources.push_back(&m_compositorPlatform.eventSubscriptions());
+  sources.push_back(&m_umbrielEvents);
+  sources.push_back(&m_umbrielSubscriptions);
   if constexpr (kLockKeysEnabled) {
     if (lockKeysConsumersEnabled(m_configService.config())) {
       sources.push_back(&m_lockKeysPollSource);
@@ -48,8 +46,8 @@ std::vector<PollSource*> Application::currentPollSources() {
   if (m_pipewireSpectrumPollSource != nullptr) {
     sources.push_back(m_pipewireSpectrumPollSource.get());
   }
-  if (m_umbrielAudioProvider != nullptr) {
-    sources.push_back(m_umbrielAudioProvider.get());
+  if (m_effectAudio != nullptr) {
+    sources.push_back(m_effectAudio.get());
   }
   if (m_wirePlumberMixer != nullptr) {
     sources.push_back(m_wirePlumberMixer.get());

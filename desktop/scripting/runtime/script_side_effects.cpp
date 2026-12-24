@@ -132,16 +132,16 @@ namespace scripting {
       case ScriptSideEffectKind::NightLightUnwatch:
         api.unwatchNightLight(effect.hostId, effect.callbackRef);
         break;
-      case ScriptSideEffectKind::CompositorSubscribe:
-        api.invokeCompositorSubscribe(
-            effect.hostId, effect.callbackRef, effect.compositorEvents,
+      case ScriptSideEffectKind::UmbrielSubscribe:
+        api.invokeUmbrielSubscribe(
+            effect.hostId, effect.callbackRef, effect.umbrielEvents,
             [sink, target](std::string_view name, std::shared_ptr<const nlohmann::json> data) {
-              return sink(CompositorEvent{.target = target, .name = std::string(name), .data = std::move(data)});
+              return sink(UmbrielEvent{.target = target, .name = std::string(name), .data = std::move(data)});
             }
         );
         break;
-      case ScriptSideEffectKind::CompositorUnsubscribe:
-        api.invokeCompositorUnsubscribe(effect.hostId, effect.callbackRef);
+      case ScriptSideEffectKind::UmbrielUnsubscribe:
+        api.invokeUmbrielUnsubscribe(effect.hostId, effect.callbackRef);
         break;
       case ScriptSideEffectKind::NightLightTemperature:
         api.invokeNightLightTemperature(

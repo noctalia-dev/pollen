@@ -12,7 +12,9 @@
 
 class IpcService;
 class SystemBus;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 struct BrightnessConfig;
 struct LocationConfig;
 struct wl_output;
@@ -58,7 +60,7 @@ public:
   };
 
   BrightnessService(
-      SystemBus* bus, CompositorPlatform& platform, const BrightnessConfig& config, const LocationConfig& location,
+      SystemBus* bus, umbriel::DesktopState& platform, const BrightnessConfig& config, const LocationConfig& location,
       BrightnessDdcRetryDelays retryDelays = {}, BrightnessScheduleTiming timing = {}, BrightnessClockFn clockFn = {}
   );
   ~BrightnessService();

@@ -8,7 +8,7 @@
 #include "shell/panel/panel.h"
 #include "shell/panel/panel_policy.h"
 #include "ui/controls/context_menu_popup.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
@@ -43,7 +43,7 @@ WaylandConnection* PanelManager::wayland() const noexcept {
   return m_platform != nullptr ? &m_platform->wayland() : nullptr;
 }
 
-void PanelManager::initialize(CompositorPlatform& platform, ConfigService* config, RenderContext* renderContext) {
+void PanelManager::initialize(umbriel::DesktopState& platform, ConfigService* config, RenderContext* renderContext) {
   m_platform = &platform;
   m_config = config;
   m_renderContext = renderContext;
@@ -189,7 +189,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     kLog.warn("panel manager: unknown panel \"{}\"", panelId);
     return;
   }
-  const auto* output = m_platform->findOutputByWl(request.output);
+  const auto* output = m_platform->wayland().outputs().find(request.output);
   if (output == nullptr || !output->hasUsableGeometry()) {
     kLog.warn("panel manager: no usable output for panel \"{}\"", panelId);
     return;
@@ -261,7 +261,7 @@ void PanelManager::destroyPanel() {
   // m_open stays in place meanwhile: the panel's onClose() calls back into this class.
   m_open->close();
   retireOpenPanel();
-  m_platform->stopKeyRepeat();
+  m_platform->wayland().stopKeyRepeat();
   if (!hostBar.empty()) {
     m_bars.setPanelOpen(output, hostBar, false);
   }

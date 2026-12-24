@@ -2,7 +2,9 @@
 
 #include <functional>
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class ConfigService;
 class RenderContext;
 class WidgetFactory;
@@ -14,7 +16,7 @@ namespace pollen::desktop::bar {
 
 // What Bar lends to each of its instances.
 struct BarContext {
-  CompositorPlatform& platform;
+  umbriel::DesktopState& platform;
   const ConfigService& config;
   RenderContext& renderContext;
   const WidgetFactory& widgetFactory;

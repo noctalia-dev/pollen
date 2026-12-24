@@ -7,7 +7,9 @@
 #include <string>
 #include <vector>
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 
 // The outputs that show toasts, with one ToastSurface each: every configured monitor, or the focused output
 // when toasts follow it.
@@ -15,7 +17,7 @@ class ToastSurfaces {
 public:
   // `cards` must outlive the surfaces.
   ToastSurfaces(
-      WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& config, RenderContext& renderContext,
+      WaylandConnection& wayland, umbriel::DesktopState& platform, ConfigService& config, RenderContext& renderContext,
       ToastCardBuilder& cards, ToastSurface::Callbacks callbacks
   );
 
@@ -48,7 +50,7 @@ private:
   std::uint32_t expectedHeight(const WaylandOutput& output) const;
 
   WaylandConnection& m_wayland;
-  CompositorPlatform& m_platform;
+  umbriel::DesktopState& m_platform;
   ConfigService& m_config;
   RenderContext& m_renderContext;
   ToastCardBuilder& m_cards;

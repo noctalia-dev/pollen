@@ -13,7 +13,7 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 #include <algorithm>
 #include <atomic>
@@ -807,7 +807,7 @@ std::string PluginWidget::focusedOutputName() const {
     return {};
   }
   wl_output* output = m_platform->preferredInteractiveOutput();
-  const auto* info = m_platform->findOutputByWl(output);
+  const auto* info = m_platform->wayland().outputs().find(output);
   return info != nullptr ? info->connectorName : std::string{};
 }
 

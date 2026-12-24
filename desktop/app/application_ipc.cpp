@@ -51,7 +51,7 @@
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/custom_palettes.h"
-#include "umbriel/umbriel_runtime.h"
+#include "umbriel-ipc/client.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -242,14 +242,14 @@ void Application::initIpc() {
   });
 
   m_ipcService.bind(pollen::desktop::cli::msg::dpmsOn, [this](const IpcService::Args&) -> IpcService::Result {
-    if (!m_compositorPlatform.setOutputPower(true)) {
+    if (!m_desktopState.setOutputPower(true)) {
       return std::unexpected("failed to execute dpms-on command");
     }
     return {};
   });
 
   m_ipcService.bind(pollen::desktop::cli::msg::dpmsOff, [this](const IpcService::Args&) -> IpcService::Result {
-    if (!m_compositorPlatform.setOutputPower(false)) {
+    if (!m_desktopState.setOutputPower(false)) {
       return std::unexpected("failed to execute dpms-off command");
     }
     return {};
@@ -263,9 +263,9 @@ void Application::initIpc() {
           output = context->output;
         }
         if (output == nullptr) {
-          output = m_compositorPlatform.preferredInteractiveOutput();
+          output = m_desktopState.preferredInteractiveOutput();
         }
-        const auto workspaces = m_compositorPlatform.workspaces(output);
+        const auto& workspaces = m_desktopState.workspaces(output);
         if (workspaces.empty()) {
           return std::unexpected("no workspaces on the target monitor");
         }
@@ -289,14 +289,16 @@ void Application::initIpc() {
             target = current - 1;
           }
         }
-        m_compositorPlatform.activateWorkspace(output, workspaces[target]);
+        if (!m_desktopState.activateWorkspace(output, workspaces[target])) {
+          return std::unexpected("workspace activation failed");
+        }
         return {};
       }
   );
 
   m_ipcService.bindCycle(
       pollen::desktop::cli::msg::keyboardLayoutCycle, [this](const IpcService::Args&) -> IpcService::Result {
-        if (!m_compositorPlatform.cycleKeyboardLayout()) {
+        if (!m_desktopState.cycleKeyboardLayout()) {
           return std::unexpected("failed to cycle the keyboard layout");
         }
         return {};
@@ -400,7 +402,7 @@ void Application::initIpc() {
       }
   );
   m_configService.registerIpc(m_ipcService);
-  scripting::PluginIpcRouter::instance().setPlatform(&m_compositorPlatform);
+  scripting::PluginIpcRouter::instance().setPlatform(&m_desktopState);
   m_ipcService.bind(pollen::desktop::cli::msg::pluginDispatch, [](const IpcService::Args& args) -> IpcService::Result {
     const auto& parts = args.positionals;
     return scripting::PluginIpcRouter::instance().dispatch(
@@ -488,7 +490,7 @@ void Application::initIpc() {
         return {};
       }
   );
-  registerBarIpc(m_ipcService, m_bar, m_configService, m_compositorPlatform);
+  registerBarIpc(m_ipcService, m_bar, m_configService, m_desktopState);
   m_desktopWidgetsController.registerIpc(m_ipcService);
   m_panelManager.registerIpc(m_ipcService);
 
@@ -650,7 +652,7 @@ void Application::initIpc() {
   screenshot::ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);
   namespace msg = pollen::desktop::cli::msg;
   for (const auto* command : {&msg::windowSwitcherCycle, &msg::windowSwitcherHold, &msg::windowSwitcherClose}) {
-    m_ipcService.bind(*command, [this, command](const IpcService::Args& args) -> IpcService::Result {
+    m_ipcService.bind(*command, [command](const IpcService::Args& args) -> IpcService::Result {
       auto fields = nlohmann::json::object();
       for (auto word : args.positionals) {
         if (word == "reverse") {
@@ -665,7 +667,11 @@ void Application::initIpc() {
           fields["scope"] = word;
         }
       }
-      if (!m_compositorPlatform.umbrielRuntime().requestAction(command->name, std::move(fields))) {
+      fields["action"] = command->name;
+      namespace ipc = pollen::umbriel::ipc;
+      if (!ipc::action(
+              ipc::socketPath(), std::move(fields), std::chrono::steady_clock::now() + std::chrono::milliseconds(500)
+          )) {
         return std::unexpected("Umbriel rejected the window switcher request");
       }
       return {};
@@ -705,9 +711,9 @@ bool Application::runIdleAction(const IdleActionRequest& action) {
   case IdleActionKind::Lock:
     return m_sessionActionRunner.lock();
   case IdleActionKind::ScreenOff:
-    return m_compositorPlatform.setOutputPower(false);
+    return m_desktopState.setOutputPower(false);
   case IdleActionKind::ScreenOn:
-    return m_compositorPlatform.setOutputPower(true);
+    return m_desktopState.setOutputPower(true);
   case IdleActionKind::Suspend:
     return m_sessionActionRunner.requestSuspendDetached();
   case IdleActionKind::LockAndSuspend:

@@ -1,8 +1,7 @@
-#include "umbriel/umbriel_audio_provider.h"
+#include "umbriel/effect_audio.h"
 
 #include "pipewire/pipewire_spectrum.h"
-#include "umbriel/umbriel_runtime.h"
-#include "umbriel/unix_socket.h"
+#include "umbriel-ipc/client.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -11,7 +10,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-namespace compositors::umbriel {
+namespace umbriel {
   namespace {
     constexpr auto kHeartbeat = std::chrono::milliseconds(100);
     constexpr auto kMinInterval = std::chrono::nanoseconds(16666667);
@@ -19,14 +18,13 @@ namespace compositors::umbriel {
     constexpr std::size_t kMaxPacket = 4096;
   } // namespace
 
-  UmbrielAudioProvider::UmbrielAudioProvider(UmbrielRuntime& runtime, PipeWireSpectrum& spectrum)
-      : m_runtime(runtime), m_spectrum(spectrum) {}
-  UmbrielAudioProvider::~UmbrielAudioProvider() {
+  EffectAudio::EffectAudio(PipeWireSpectrum& spectrum) : m_spectrum(spectrum) {}
+  EffectAudio::~EffectAudio() {
     m_spectrum.removeChangeListener(m_spectrumListener);
     disconnect();
   }
 
-  void UmbrielAudioProvider::setEnabled(bool enabled) {
+  void EffectAudio::setEnabled(bool enabled) {
     if (m_enabled == enabled) {
       return;
     }
@@ -43,7 +41,7 @@ namespace compositors::umbriel {
     }
   }
 
-  UmbrielAudioProvider::Bands UmbrielAudioProvider::snapshot() const {
+  EffectAudio::Bands EffectAudio::snapshot() const {
     Bands bands{};
     const auto& values = m_spectrum.values(m_spectrumListener);
     if (values.size() == bands.size()) {
@@ -52,14 +50,14 @@ namespace compositors::umbriel {
     return bands;
   }
 
-  void UmbrielAudioProvider::onSpectrumChanged() {
+  void EffectAudio::onSpectrumChanged() {
     m_dirty = true;
     if (m_fd >= 0 && !m_awaitingReply && m_output.empty()) {
       m_due = std::min(m_due, m_lastSentAt + kMinInterval);
     }
   }
 
-  void UmbrielAudioProvider::disconnect() {
+  void EffectAudio::disconnect() {
     if (m_fd >= 0) {
       close(m_fd);
     }
@@ -72,19 +70,14 @@ namespace compositors::umbriel {
     m_backoff = std::min(m_backoff * 2, std::chrono::milliseconds(2000));
   }
 
-  bool UmbrielAudioProvider::connectSocket() {
-    m_fd = connectUnixSocket(m_runtime.socketPath(), SOCK_NONBLOCK);
-    return m_fd >= 0;
-  }
-
-  void UmbrielAudioProvider::doAddPollFds(std::vector<pollfd>& fds) {
+  void EffectAudio::doAddPollFds(std::vector<pollfd>& fds) {
     if (m_fd >= 0) {
       const short events = m_output.empty() ? POLLIN : POLLIN | POLLOUT;
       fds.push_back({m_fd, events, 0});
     }
   }
 
-  int UmbrielAudioProvider::pollTimeoutMs() const {
+  int EffectAudio::pollTimeoutMs() const {
     if (!m_enabled) {
       return -1;
     }
@@ -94,7 +87,7 @@ namespace compositors::umbriel {
     );
   }
 
-  bool UmbrielAudioProvider::readReply() {
+  bool EffectAudio::readReply() {
     std::array<char, kMaxPacket> buffer{};
     const auto size = recv(m_fd, buffer.data(), buffer.size(), 0);
     if (size < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
@@ -119,7 +112,7 @@ namespace compositors::umbriel {
     return true;
   }
 
-  bool UmbrielAudioProvider::writeSnapshot() {
+  bool EffectAudio::writeSnapshot() {
     const auto size = send(m_fd, m_output.data() + m_written, m_output.size() - m_written, MSG_NOSIGNAL);
     if (size < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
       return true;
@@ -137,7 +130,7 @@ namespace compositors::umbriel {
     return true;
   }
 
-  void UmbrielAudioProvider::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
+  void EffectAudio::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
     if (!m_enabled) {
       return;
     }
@@ -165,9 +158,12 @@ namespace compositors::umbriel {
     } else if (now < m_due) {
       return;
     }
-    if (m_fd < 0 && !connectSocket()) {
-      disconnect();
-      return;
+    if (m_fd < 0) {
+      m_fd = pollen::umbriel::ipc::connectSocket();
+      if (m_fd < 0) {
+        disconnect();
+        return;
+      }
     }
     const auto bands = snapshot();
     if (!std::ranges::all_of(bands, [](float value) { return std::isfinite(value) && value >= 0 && value <= 1; })) {
@@ -183,4 +179,4 @@ namespace compositors::umbriel {
       disconnect();
     }
   }
-} // namespace compositors::umbriel
+} // namespace umbriel

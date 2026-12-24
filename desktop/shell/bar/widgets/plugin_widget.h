@@ -26,7 +26,9 @@ class Glyph;
 class Image;
 class InputArea;
 class Label;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class ClipboardService;
 class HttpClient;
 class PipeWireSpectrum;
@@ -128,7 +130,7 @@ private:
   std::shared_ptr<scripting::ScriptRuntime> m_runtime;
   scripting::ScriptRuntime::SubscriberId m_runtimeSubscription = 0;
   FileWatcher* m_fileWatcher = nullptr;
-  CompositorPlatform* m_platform = nullptr;
+  umbriel::DesktopState* m_platform = nullptr;
   ClipboardService* m_clipboard = nullptr;
   HttpClient* m_httpClient = nullptr;
   PipeWireSpectrum* m_audioSpectrum = nullptr;

@@ -8,7 +8,7 @@
 #include "shell/panel/panel_manager.h"
 #include "ui/builders.h"
 #include "ui/controls/flex.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 #include <algorithm>
 #include <chrono>
@@ -272,7 +272,7 @@ std::function<void()> PluginControl::rightClickAction() {
 scripting::ScriptSnapshot PluginControl::makeScriptSnapshot() const {
   scripting::ScriptSnapshot snapshot;
   if (auto* platform = m_context.platform) {
-    const auto* info = platform->findOutputByWl(platform->preferredInteractiveOutput());
+    const auto* info = platform->wayland().outputs().find(platform->preferredInteractiveOutput());
     if (info) {
       snapshot.focusedOutputName = info->connectorName;
     }

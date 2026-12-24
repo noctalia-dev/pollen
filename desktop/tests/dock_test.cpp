@@ -16,11 +16,11 @@ namespace {
       DesktopEntry{.id = "term", .name = "Terminal"}
   };
 
-  WorkspaceWindowAssignment window(std::string id, std::string app = "Edit", std::string workspace = "a", int x = 0) {
-    WorkspaceWindowAssignment w;
+  umbriel::Window window(std::string id, std::string app = "Edit", std::string workspace = "a", int x = 0) {
+    umbriel::Window w;
     w.windowId = std::move(id);
     w.appId = std::move(app);
-    w.workspaceKey = std::move(workspace);
+    w.workspaceId = std::move(workspace);
     w.title = "Untitled";
     w.x = x;
     return w;
@@ -86,7 +86,7 @@ namespace {
     TEST_CHECK(model.adjacent(-1, options, right) == 2 && !model.adjacent(1, options, right));
 
     auto moved = monitors();
-    moved[0].windows[1].workspaceKey = "b";
+    moved[0].windows[1].workspaceId = "b";
     const auto beforeMove = model.generation;
     options.workspaceLabel = WorkspaceLabel::Id;
     options.workspaceGroupContent = WorkspaceGroupContent::Dots;

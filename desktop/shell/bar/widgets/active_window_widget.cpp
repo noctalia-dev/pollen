@@ -5,18 +5,19 @@
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "shell/app_icon_colorization_settings.h"
+#include "shell/wayland/foreign_toplevels.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
 #include <cmath>
 #include <string_view>
 
-ActiveWindowWidget::ActiveWindowWidget(ConfigService& config, CompositorPlatform& platform, const Options& options)
+ActiveWindowWidget::ActiveWindowWidget(ConfigService& config, umbriel::DesktopState& platform, const Options& options)
     : m_config(config), m_platform(platform), m_maxWidth(static_cast<float>(options.maxWidth)),
       m_minWidth(static_cast<float>(options.minWidth)), m_iconSize(static_cast<float>(options.iconSize)),
       m_titleScrollMode(options.titleScrollMode), m_displayMode(options.displayMode),
@@ -151,7 +152,7 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
   }
 
   const bool iconsChanged = m_iconState.update(m_config.config().shell.appIconSource);
-  const auto current = m_platform.activeToplevel();
+  const auto current = m_platform.wayland().extension<ForeignToplevels>().activeToplevel();
 
   std::string identifier;
   std::string title;

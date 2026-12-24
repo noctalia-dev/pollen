@@ -16,7 +16,9 @@
 #include <string_view>
 
 class ClipboardService;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class ConfigService;
 class NotificationManager;
 class RenderContext;
@@ -29,7 +31,7 @@ struct wl_output;
 class ScreenshotService {
 public:
   ScreenshotService(
-      WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& configService,
+      WaylandConnection& wayland, umbriel::DesktopState& platform, ConfigService& configService,
       NotificationManager& notifications, ClipboardService* clipboard = nullptr
   );
   ~ScreenshotService();
@@ -93,7 +95,7 @@ private:
   void playCaptureSound();
 
   WaylandConnection& m_wayland;
-  CompositorPlatform& m_platform;
+  umbriel::DesktopState& m_platform;
   ConfigService& m_configService;
   NotificationManager& m_notifications;
   ClipboardService* m_clipboard = nullptr;

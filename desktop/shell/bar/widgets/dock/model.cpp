@@ -11,9 +11,7 @@
 namespace shell::dock {
   namespace {
 
-    std::string workspaceGroupLabel(
-        const Workspace& workspace, std::size_t index, pollen::desktop::ipc::dock::WorkspaceLabel source
-    ) {
+    std::string workspaceGroupLabel(const Workspace& workspace, pollen::desktop::ipc::dock::WorkspaceLabel source) {
       using pollen::desktop::ipc::dock::WorkspaceLabel;
       if (source == WorkspaceLabel::None) {
         return {};
@@ -21,10 +19,7 @@ namespace shell::dock {
       if (source == WorkspaceLabel::Name && !workspace.name.empty()) {
         return workspace.name;
       }
-      if (!workspace.id.empty()) {
-        return workspace.id;
-      }
-      return std::to_string(workspace.coordinates.empty() ? index + 1 : workspace.coordinates.front() + 1U);
+      return workspace.id;
     }
 
     void collectWindows(
@@ -45,15 +40,15 @@ namespace shell::dock {
         for (std::size_t i = 0; i < workspaces.size(); ++i) {
           byId.emplace(workspaces[i].id, i);
         }
-        // During an ext-workspace transition, only the unfiltered strip can show unattached windows.
+        // During a workspace transition, only the unfiltered strip can show unattached windows.
         const bool includeUnknown =
             !options.grouped() && !options.onlyActiveWorkspace && options.hiddenWorkspaces.empty();
-        std::vector<std::vector<WorkspaceWindowAssignment*>> buckets(workspaces.size() + includeUnknown);
+        std::vector<std::vector<umbriel::Window*>> buckets(workspaces.size() + includeUnknown);
         for (auto& window : snapshot.windows) {
           if (window.windowId.empty()) {
             continue;
           }
-          if (const auto it = byId.find(window.workspaceKey); it != byId.end()) {
+          if (const auto it = byId.find(window.workspaceId); it != byId.end()) {
             buckets[it->second].push_back(&window);
           } else if (includeUnknown) {
             buckets.back().push_back(&window);
@@ -75,7 +70,7 @@ namespace shell::dock {
           }
           if (options.grouped()) {
             auto& workspace = workspaces[i];
-            auto label = workspaceGroupLabel(workspace, i, options.workspaceLabel);
+            auto label = workspaceGroupLabel(workspace, options.workspaceLabel);
             if (!label.empty() && options.showAllOutputs && outputs.size() > 1) {
               label += "\u00B7" + std::to_string(ordinal + 1);
             }
@@ -107,7 +102,7 @@ namespace shell::dock {
           )
           || old.windowOutputs != next.windowOutputs
           || !std::ranges::equal(old.windows, next.windows, [](const auto& a, const auto& b) {
-               return a.workspaceKey == b.workspaceKey && a.title == b.title && a.minimizeState == b.minimizeState;
+               return a.workspaceId == b.workspaceId && a.title == b.title && a.minimizeState == b.minimizeState;
              })) {
         return false;
       }
@@ -282,7 +277,7 @@ namespace shell::dock {
     *this = std::move(next);
   }
 
-  const WorkspaceWindowAssignment* DockModel::target(const Tile& tile, bool cycle) const {
+  const umbriel::Window* DockModel::target(const Tile& tile, bool cycle) const {
     if (tile.members.empty()) {
       return nullptr;
     }

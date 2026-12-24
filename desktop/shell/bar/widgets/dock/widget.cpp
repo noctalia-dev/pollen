@@ -9,7 +9,7 @@
 #include "shell/tooltip/tooltip_placement.h"
 #include "ui/builders.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "wayland/surface.h"
 
 #include <algorithm>
@@ -68,7 +68,7 @@ namespace {
 } // namespace
 
 DockWidget::DockWidget(
-    CompositorPlatform& platform, ConfigService& config, wl_output* output, DockWidgetOptions options,
+    umbriel::DesktopState& platform, ConfigService& config, wl_output* output, DockWidgetOptions options,
     std::string position
 )
     : m_platform(platform), m_config(config), m_output(output), m_options(std::move(options)),
@@ -651,7 +651,7 @@ void DockWidget::revealActive() {
 
 void DockWidget::activateWorkspace(std::size_t index) {
   const auto& group = m_model.groups[index];
-  if (m_platform.findOutputByWl(group.output)) {
+  if (m_platform.wayland().outputs().find(group.output)) {
     m_reveal = true;
     m_platform.activateWorkspace(group.output, group.workspace);
   }

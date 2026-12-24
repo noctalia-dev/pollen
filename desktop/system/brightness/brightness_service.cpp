@@ -13,7 +13,7 @@
 #include "system/brightness/logind_backlight.h"
 #include "system/day_night_schedule.h"
 #include "system/process/process.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
@@ -77,7 +77,7 @@ namespace {
 struct BrightnessService::Impl {
   SystemBus* bus = nullptr;
   WaylandConnection& wayland;
-  CompositorPlatform& platform;
+  umbriel::DesktopState& platform;
   BrightnessConfig activeConfig;
   LocationConfig locationConfig;
   ChangeCallback changeCallback;
@@ -104,12 +104,12 @@ struct BrightnessService::Impl {
   brightness::DdcWorker ddcWorker;
 
   Impl(
-      SystemBus* systemBus, CompositorPlatform& compositorPlatform, BrightnessConfig config, LocationConfig location,
+      SystemBus* systemBus, umbriel::DesktopState& desktopState, BrightnessConfig config, LocationConfig location,
       BrightnessDdcRetryDelays ddcRetryDelays, BrightnessScheduleTiming scheduleTiming, BrightnessClockFn clockFn
   )
-      : bus(systemBus), wayland(compositorPlatform.wayland()), platform(compositorPlatform),
-        activeConfig(std::move(config)), locationConfig(std::move(location)),
-        scheduler(scheduleTiming, std::move(clockFn)), retryDelays(ddcRetryDelays) {
+      : bus(systemBus), wayland(desktopState.wayland()), platform(desktopState), activeConfig(std::move(config)),
+        locationConfig(std::move(location)), scheduler(scheduleTiming, std::move(clockFn)),
+        retryDelays(ddcRetryDelays) {
     setupPollFds();
   }
 
@@ -922,7 +922,7 @@ struct BrightnessService::Impl {
 };
 
 BrightnessService::BrightnessService(
-    SystemBus* bus, CompositorPlatform& platform, const BrightnessConfig& config, const LocationConfig& location,
+    SystemBus* bus, umbriel::DesktopState& platform, const BrightnessConfig& config, const LocationConfig& location,
     BrightnessDdcRetryDelays retryDelays, BrightnessScheduleTiming timing, BrightnessClockFn clockFn
 )
     : m_impl(new Impl(bus, platform, config, location, retryDelays, timing, std::move(clockFn))) {

@@ -21,7 +21,7 @@ namespace scripting {
     idle.bindTo(L);
     nightLight.bindTo(L);
     sound.bindTo(L);
-    compositor.bindTo(L);
+    umbriel.bindTo(L);
     color.bindTo(L);
     wallpaper.bindTo(L);
     settings.bindTo(L);

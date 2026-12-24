@@ -11,7 +11,9 @@
 #include <vector>
 
 class ConfigService;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class IpcService;
 class Box;
 class Flex;
@@ -66,7 +68,7 @@ public:
   OsdOverlay& operator=(const OsdOverlay&) = delete;
 
   void initialize(
-      WaylandConnection& wayland, CompositorPlatform& platform, ConfigService* config, RenderContext* renderContext
+      WaylandConnection& wayland, umbriel::DesktopState& platform, ConfigService* config, RenderContext* renderContext
   );
   void registerIpc(IpcService& ipc);
   void onOutputChange();
@@ -130,7 +132,7 @@ private:
   void animateInstance(Instance& inst);
 
   WaylandConnection* m_wayland = nullptr;
-  CompositorPlatform* m_platform = nullptr;
+  umbriel::DesktopState* m_platform = nullptr;
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
   OsdContent m_content;

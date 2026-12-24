@@ -4,7 +4,7 @@
 #include "dbus/tray/tray_service.h"
 #include "shell/keyboard_layout_label.h"
 #include "shell/osd/osd_overlay.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 #include <string>
 #include <utility>
@@ -36,23 +36,17 @@ namespace {
 
 void KeyboardLayoutOsd::bindOverlay(OsdOverlay& overlay) { m_overlay = &overlay; }
 
-void KeyboardLayoutOsd::prime(const CompositorPlatform& platform) {
-  m_lastLayoutName = platform.currentKeyboardLayoutName();
-  m_hasLayout = true;
-}
-
-void KeyboardLayoutOsd::onLayoutChanged(const CompositorPlatform& platform, const Config& config) {
-  const std::string layoutName = platform.currentKeyboardLayoutName();
-  if (layoutName.empty()) {
+void KeyboardLayoutOsd::onLayoutChanged(const umbriel::DesktopState& platform, const Config& config) {
+  const auto& layout = platform.keyboardLayout();
+  if (!layout) {
+    m_lastLayoutName.clear();
     return;
   }
-
-  if (!m_hasLayout) {
+  const auto& layoutName = layout->currentName();
+  if (m_lastLayoutName.empty()) {
     m_lastLayoutName = layoutName;
-    m_hasLayout = true;
     return;
   }
-
   if (layoutName == m_lastLayoutName) {
     return;
   }

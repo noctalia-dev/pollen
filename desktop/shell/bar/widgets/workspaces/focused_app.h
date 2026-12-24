@@ -2,7 +2,8 @@
 
 #include "icons/app_icon_state.h"
 #include "icons/icon_resolver.h"
-#include "umbriel/compositor_platform.h"
+#include "shell/wayland/wayland_toplevels.h"
+#include "umbriel/desktop_state.h"
 
 #include <functional>
 #include <optional>
@@ -18,7 +19,7 @@ namespace shell::workspaces {
   public:
     // `iconReady` runs once an icon that loads in the background has its texture.
     FocusedApp(
-        const CompositorPlatform& platform, const ConfigService& config, wl_output* output, bool colorize,
+        const umbriel::DesktopState& platform, const ConfigService& config, wl_output* output, bool colorize,
         std::function<void()> iconReady
     );
 
@@ -31,7 +32,7 @@ namespace shell::workspaces {
   private:
     std::optional<ActiveToplevel> window() const;
 
-    const CompositorPlatform& m_platform;
+    const umbriel::DesktopState& m_platform;
     const ConfigService& m_config;
     wl_output* m_output;
     bool m_colorize;

@@ -15,7 +15,9 @@
 #include <vector>
 
 class ConfigService;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class HttpClient;
 class NotificationManager;
 class RenderContext;
@@ -27,7 +29,7 @@ struct wl_surface;
 class NotificationToast {
 public:
   NotificationToast(
-      WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& config,
+      WaylandConnection& wayland, umbriel::DesktopState& platform, ConfigService& config,
       NotificationManager& notifications, RenderContext& renderContext, HttpClient& httpClient
   );
   ~NotificationToast();

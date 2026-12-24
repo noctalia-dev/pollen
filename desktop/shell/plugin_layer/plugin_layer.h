@@ -18,7 +18,9 @@
 #include <string_view>
 
 class ClipboardService;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class ConfigService;
 class FileWatcher;
 class Flex;
@@ -39,7 +41,7 @@ namespace scripting {
 } // namespace scripting
 
 struct PluginLayerServices {
-  CompositorPlatform& platform;
+  umbriel::DesktopState& platform;
   RenderContext* renderContext = nullptr;
   ConfigService* config = nullptr;
 };

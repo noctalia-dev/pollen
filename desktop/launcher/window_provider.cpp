@@ -2,7 +2,7 @@
 
 #include "i18n/i18n.h"
 #include "launcher/fuzzy_match.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -17,19 +17,19 @@ namespace {
   constexpr std::size_t kMaxResults = 50;
 
   struct WindowCandidate {
-    WorkspaceWindowAssignment window;
+    umbriel::Window window;
     std::string title;
     std::string searchable;
   };
 
-  std::vector<WindowCandidate> collectWindows(const CompositorPlatform* platform) {
+  std::vector<WindowCandidate> collectWindows(const umbriel::DesktopState* platform) {
     std::vector<WindowCandidate> candidates;
     if (platform == nullptr) {
       return candidates;
     }
 
     // No output filter: surface windows from every monitor/workspace.
-    auto assignments = platform->workspaceWindowAssignments();
+    auto assignments = platform->windows();
     candidates.reserve(assignments.size());
     for (auto& assignment : assignments) {
       if (assignment.windowId.empty()) {
@@ -50,7 +50,7 @@ namespace {
 
 } // namespace
 
-WindowProvider::WindowProvider(CompositorPlatform* platform) : m_platform(platform) {}
+WindowProvider::WindowProvider(umbriel::DesktopState* platform) : m_platform(platform) {}
 
 std::string WindowProvider::displayName() const { return i18n::tr("launcher.providers.window.title"); }
 
@@ -122,5 +122,5 @@ bool WindowProvider::activate(const LauncherResult& result) {
     return false;
   }
 
-  return m_platform->focusCompositorWindow(result.id);
+  return m_platform->focusWindow(result.id);
 }

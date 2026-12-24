@@ -22,7 +22,7 @@
 #include "shell/bar/widgets/control_center_widget_definition.h"
 #include "shell/bar/widgets/custom_button_widget.h"
 #include "shell/bar/widgets/custom_button_widget_definition.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #ifndef NDEBUG
 #include "shell/bar/widgets/debug_indicator_widget.h"
 #endif
@@ -404,7 +404,7 @@ std::unique_ptr<Widget> WidgetFactory::create(
     if (m_scriptApi == nullptr) {
       return nullptr;
     }
-    const auto* outputInfo = m_platform.findOutputByWl(output);
+    const auto* outputInfo = m_platform.wayland().outputs().find(output);
     const std::string outputName = outputInfo != nullptr ? outputInfo->connectorName : std::string{};
     std::unordered_map<std::string, WidgetSettingValue> overrides;
     if (wc != nullptr) {

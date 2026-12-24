@@ -2,12 +2,16 @@
 
 #include "icons/desktop_entry.h"
 #include "shell/bar/widgets/dock/options.h"
+#include "umbriel/window.h"
 #include "umbriel/workspace.h"
 
 #include <span>
 #include <unordered_map>
+#include <vector>
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 struct wl_output;
 
 namespace shell::dock {
@@ -38,11 +42,11 @@ namespace shell::dock {
   struct OutputSnapshot {
     wl_output* output;
     std::vector<Workspace> workspaces;
-    std::vector<WorkspaceWindowAssignment> windows;
+    std::vector<umbriel::Window> windows;
   };
 
   struct DockModel {
-    std::vector<WorkspaceWindowAssignment> windows;
+    std::vector<umbriel::Window> windows;
     std::vector<wl_output*> windowOutputs;
     std::vector<Tile> tiles;
     std::vector<Group> groups;
@@ -52,13 +56,13 @@ namespace shell::dock {
     // Menu text and actions can change without invalidating the current gesture.
     std::uint64_t revision = 0;
 
-    void update(CompositorPlatform& platform, wl_output* output, const DockWidgetOptions& options);
+    void update(umbriel::DesktopState& platform, wl_output* output, const DockWidgetOptions& options);
     void project(
         std::vector<OutputSnapshot> outputs, std::optional<std::string> focus, std::span<const DesktopEntry> entries,
         const DockWidgetOptions& options
     );
     const std::string& title(const Tile& tile) const;
-    const WorkspaceWindowAssignment* target(const Tile& tile, bool cycle) const;
+    const umbriel::Window* target(const Tile& tile, bool cycle) const;
     std::optional<std::size_t> adjacent(int direction, const DockWidgetOptions& options, wl_output* host) const;
 
   private:

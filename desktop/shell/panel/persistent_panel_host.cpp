@@ -14,7 +14,7 @@
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 #include <algorithm>
 #include <cmath>
@@ -34,7 +34,7 @@ PersistentPanelHost::~PersistentPanelHost() {
 }
 
 void PersistentPanelHost::initialize(
-    CompositorPlatform& platform, ConfigService* config, RenderContext* renderContext
+    umbriel::DesktopState& platform, ConfigService* config, RenderContext* renderContext
 ) {
   m_platform = &platform;
   m_config = config;
@@ -130,7 +130,7 @@ void PersistentPanelHost::open(
   if (isOpen(id)) {
     return;
   }
-  const auto* wlOutput = m_platform->findOutputByWl(output);
+  const auto* wlOutput = m_platform->wayland().outputs().find(output);
   if (wlOutput == nullptr || !wlOutput->hasUsableGeometry()) {
     kLog.warn("no output for \"{}\"", id);
     return;
@@ -251,7 +251,7 @@ void PersistentPanelHost::destroyInstance(std::vector<std::unique_ptr<Instance>>
   instance->sceneRoot.reset();
   instance->surface.reset();
   if (m_platform != nullptr) {
-    m_platform->stopKeyRepeat();
+    m_platform->wayland().stopKeyRepeat();
   }
   kLog.debug("closed \"{}\"", instance->id);
   if (m_panelClosedCallback) {
@@ -290,7 +290,7 @@ void PersistentPanelHost::buildScene(Instance& instance, std::uint32_t width, st
   instance.inputDispatcher.setSceneRoot(instance.sceneRoot.get());
   instance.inputDispatcher.setTextInputContext(instance.surface->wlSurface(), m_platform->wayland().textInputService());
   instance.inputDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
-    m_platform->setCursorShape(serial, shape);
+    m_platform->wayland().setCursorShape(serial, shape);
   });
   instance.inputDispatcher.setHoverChangeCallback([raw](InputArea* /*old*/, InputArea* next) {
     if (raw->surface != nullptr) {
@@ -471,7 +471,7 @@ bool PersistentPanelHost::onKeyboardEvent(const KeyboardEvent& event) {
   }
   // Route only to the surface the compositor reports as keyboard-focused. A panel
   // with keyboard_interactivity None never matches, so its keys stay with the app.
-  Instance* instance = findInstanceForSurface(m_platform->lastKeyboardSurface());
+  Instance* instance = findInstanceForSurface(m_platform->wayland().lastKeyboardSurface());
   if (instance == nullptr || instance->panel == nullptr) {
     return false;
   }

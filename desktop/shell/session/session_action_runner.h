@@ -6,7 +6,9 @@
 #include <mutex>
 #include <string_view>
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 
 struct SessionActionHooks {
   std::function<bool()> onLock;
@@ -20,7 +22,7 @@ struct SessionActionHooks {
 
 class SessionActionRunner {
 public:
-  explicit SessionActionRunner(CompositorPlatform& platform, SessionActionHooks hooks = {});
+  explicit SessionActionRunner(umbriel::DesktopState& platform, SessionActionHooks hooks = {});
 
   void setHooks(SessionActionHooks hooks);
   void setPowerConfig(const ShellSessionConfig::ShellSessionPowerConfig& power);
@@ -35,7 +37,7 @@ public:
 private:
   std::function<bool()> hookFor(std::string_view action) const;
 
-  CompositorPlatform& m_platform;
+  umbriel::DesktopState& m_platform;
   SessionActionHooks m_hooks;
 
   // Session power command resolution is used from UI threads and worker threads

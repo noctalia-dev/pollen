@@ -7,7 +7,7 @@
 #include "shell/bar/bar.h"
 #include "shell/bar/widgets/dock/widget.h"
 #include "shell/panel/panel_manager.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -20,7 +20,7 @@
 
 namespace {
   std::expected<std::vector<BarInstance*>, std::string> matchInstances(
-      const Bar& bar, const Config& config, const CompositorPlatform& platform,
+      const Bar& bar, const Config& config, const umbriel::DesktopState& platform,
       std::span<const std::string_view> selectors
   ) {
     std::vector<BarInstance*> instances;
@@ -67,7 +67,7 @@ namespace {
     const std::string selector(monitorSelector);
     std::vector<std::string> outputMatches;
     std::vector<std::string> knownOutputs;
-    for (const auto& output : platform.outputs()) {
+    for (const auto& output : platform.wayland().outputs()) {
       if (output.connectorName.empty()) {
         continue;
       }
@@ -99,11 +99,11 @@ namespace {
       if (!matchesBar(*instance)) {
         continue;
       }
-      const auto it =
-          std::find_if(platform.outputs().begin(), platform.outputs().end(), [&instance](const WaylandOutput& output) {
-            return output.output == instance->output;
-          });
-      if (it != platform.outputs().end() && it->connectorName == outputMatches.front()) {
+      const auto it = std::find_if(
+          platform.wayland().outputs().begin(), platform.wayland().outputs().end(),
+          [&instance](const WaylandOutput& output) { return output.output == instance->output; }
+      );
+      if (it != platform.wayland().outputs().end() && it->connectorName == outputMatches.front()) {
         instances.push_back(instance.get());
       }
     }
@@ -146,7 +146,7 @@ namespace {
   }
 } // namespace
 
-void registerBarIpc(IpcService& ipc, Bar& bar, const ConfigService& config, const CompositorPlatform& platform) {
+void registerBarIpc(IpcService& ipc, Bar& bar, const ConfigService& config, const umbriel::DesktopState& platform) {
   const auto collect = [&bar, &config, &platform](std::span<const std::string_view> selectors) {
     return matchInstances(bar, config.config(), platform, selectors);
   };

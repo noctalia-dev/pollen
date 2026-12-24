@@ -1,20 +1,18 @@
 #include "shell/bar/widgets/dock/model.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 namespace shell::dock {
 
-  void DockModel::update(CompositorPlatform& platform, wl_output* output, const DockWidgetOptions& options) {
+  void DockModel::update(umbriel::DesktopState& platform, wl_output* output, const DockWidgetOptions& options) {
     std::vector<OutputSnapshot> snapshots;
-    if (output && platform.findOutputByWl(output)) {
-      for (const auto& monitor : platform.outputs()) {
+    if (output && platform.wayland().outputs().find(output)) {
+      for (const auto& monitor : platform.wayland().outputs()) {
         if (monitor.output && (options.showAllOutputs || monitor.output == output)) {
-          snapshots.push_back(
-              {monitor.output, platform.workspaces(monitor.output), platform.workspaceWindowAssignments(monitor.output)}
-          );
+          snapshots.push_back({monitor.output, platform.workspaces(monitor.output), platform.windows(monitor.output)});
         }
       }
     }
-    project(std::move(snapshots), platform.focusedCompositorWindowId(), desktopEntries(), options);
+    project(std::move(snapshots), platform.focusedWindowId(), desktopEntries(), options);
   }
 
 } // namespace shell::dock

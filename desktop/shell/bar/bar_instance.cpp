@@ -19,7 +19,7 @@
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "wayland/wayland_seat.h"
 
 #include <algorithm>
@@ -196,7 +196,8 @@ std::pair<float, float> BarInstance::originOnOutput(const WaylandOutput& outputI
 }
 
 std::pair<float, float> BarInstance::toOutputLocal(float surfaceX, float surfaceY) const {
-  if (const auto* info = m_context.platform.findOutputByWl(output); info != nullptr && info->hasUsableGeometry()) {
+  if (const auto* info = m_context.platform.wayland().outputs().find(output);
+      info != nullptr && info->hasUsableGeometry()) {
     const auto [x, y] = originOnOutput(*info);
     return {surfaceX + x, surfaceY + y};
   }
@@ -717,7 +718,7 @@ void BarInstance::createScene(float width, float height) {
   // Wire up InputDispatcher for this instance
   inputDispatcher.setSceneRoot(sceneRoot.get());
   inputDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
-    m_context.platform.setCursorShape(serial, shape);
+    m_context.platform.wayland().setCursorShape(serial, shape);
   });
   inputDispatcher.setHoverChangeCallback([this](InputArea* /*old*/, InputArea* next) {
     if (next != nullptr) {
@@ -822,12 +823,12 @@ void BarInstance::resyncPointer() {
   wl_surface* const wlSurface = surface->wlSurface();
   pointer.inside = acceptsPointerInput()
       && wlSurface != nullptr
-      && platform.hasPointerPosition()
-      && platform.lastPointerSurface() == wlSurface;
+      && platform.wayland().hasPointerPosition()
+      && platform.wayland().lastPointerSurface() == wlSurface;
   if (pointer.inside) {
-    pointer.x = static_cast<float>(platform.lastPointerX());
-    pointer.y = static_cast<float>(platform.lastPointerY());
-    inputDispatcher.pointerEnter(pointer.x, pointer.y, platform.lastInputSerial());
+    pointer.x = static_cast<float>(platform.wayland().lastPointerX());
+    pointer.y = static_cast<float>(platform.wayland().lastPointerY());
+    inputDispatcher.pointerEnter(pointer.x, pointer.y, platform.wayland().lastInputSerial());
   } else {
     inputDispatcher.pointerLeave();
   }

@@ -5,7 +5,7 @@
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/palette.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 #include <utility>
 
@@ -13,7 +13,7 @@ PanelBackdrop::PanelBackdrop() = default;
 PanelBackdrop::~PanelBackdrop() = default;
 
 void PanelBackdrop::initialize(
-    CompositorPlatform& platform, const ConfigService& config, RenderContext& renderContext
+    umbriel::DesktopState& platform, const ConfigService& config, RenderContext& renderContext
 ) {
   m_platform = &platform;
   m_config = &config;
@@ -22,10 +22,10 @@ void PanelBackdrop::initialize(
 
 void PanelBackdrop::onOutputChange() {
   std::erase_if(m_surfaces, [this](const auto& entry) {
-    return !entry.second->isRunning() || !m_platform->findOutputByWl(entry.first);
+    return !entry.second->isRunning() || !m_platform->wayland().outputs().find(entry.first);
   });
   // Establish stacking below bars before they map. Allocate a buffer only when shading is first used.
-  for (const auto& output : m_platform->outputs()) {
+  for (const auto& output : m_platform->wayland().outputs()) {
     if (!output.done || !output.output || !output.hasUsableGeometry() || m_surfaces.contains(output.output)) {
       continue;
     }
@@ -55,7 +55,7 @@ void PanelBackdrop::apply(wl_output* output, float progress) {
   }
   auto& surface = *it->second;
   const auto& config = m_config->config().backdrop;
-  const auto* info = m_platform->findOutputByWl(output);
+  const auto* info = m_platform->wayland().outputs().find(output);
   if (!config.enabled || progress <= 0 || config.tintIntensity <= 0 || !info || !info->hasUsableGeometry()) {
     surface.clearMaterial();
     return;

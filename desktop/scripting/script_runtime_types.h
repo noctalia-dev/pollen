@@ -226,8 +226,8 @@ namespace scripting {
     NightLightCommand,
     NightLightWatch,
     NightLightUnwatch,
-    CompositorSubscribe,
-    CompositorUnsubscribe,
+    UmbrielSubscribe,
+    UmbrielUnsubscribe,
     OpenPath,
     RevealPath,
     NightLightTemperature,
@@ -256,7 +256,7 @@ namespace scripting {
     // night-light temperature owner.
     std::uint64_t hostId = 0;
     // LoadSound: the completion callback. IdleWatch/IdleUnwatch, NightLightWatch/NightLightUnwatch,
-    // CompositorSubscribe/CompositorUnsubscribe: the callback, which also serves as the watch or subscription id.
+    // UmbrielSubscribe/UmbrielUnsubscribe: the callback, which also serves as the watch or subscription id.
     int callbackRef = 0;
     // IdleWatch: the idle timeout.
     std::uint32_t timeoutMs = 0;
@@ -274,8 +274,8 @@ namespace scripting {
     ScriptNightLightCommand nightLightCommand = ScriptNightLightCommand::SetEnabled;
     // MediaCommand: the action.
     ScriptMediaCommand mediaCommand = ScriptMediaCommand::PlayPause;
-    // CompositorSubscribe: the plugin's options.events, the event families to request from Umbriel.
-    std::vector<std::string> compositorEvents;
+    // UmbrielSubscribe: the plugin's options.events, the event families to request from Umbriel.
+    std::vector<std::string> umbrielEvents;
     // NotifyInfo/NotifyError: action pairs [id, label, ...]; empty for a plain notification.
     std::vector<std::string> notificationActions;
     // NotifyInfo/NotifyError: the second argument passed to the onAction callback.

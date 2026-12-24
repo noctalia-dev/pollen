@@ -41,7 +41,7 @@ namespace {
 
 } // namespace
 
-CalendarTab::CalendarTab(ConfigService* config, CalendarService* calendar, CompositorPlatform* platform)
+CalendarTab::CalendarTab(ConfigService* config, CalendarService* calendar, umbriel::DesktopState* platform)
     : m_config(config), m_calendar(calendar), m_platform(platform) {}
 
 std::unique_ptr<Flex> CalendarTab::create() {

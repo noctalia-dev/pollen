@@ -8,11 +8,14 @@
 #include <unordered_map>
 
 class ClipboardService;
-class CompositorPlatform;
 class FileWatcher;
 class HttpClient;
 class MprisService;
 class PipeWireSpectrum;
+
+namespace umbriel {
+  class DesktopState;
+}
 
 namespace scripting {
 
@@ -40,7 +43,7 @@ namespace scripting {
     FileWatcher* fileWatcher = nullptr;
     HttpClient* httpClient = nullptr;
     ClipboardService* clipboard = nullptr;
-    CompositorPlatform* platform = nullptr;
+    umbriel::DesktopState* platform = nullptr;
     PipeWireSpectrum* audioSpectrum = nullptr;
     MprisService* mpris = nullptr;
   };

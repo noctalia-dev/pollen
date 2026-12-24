@@ -7,7 +7,7 @@
 #include "shell/bar/widgets/workspaces/model.h"
 #include "shell/bar/widgets/workspaces/pill.h"
 #include "ui/signal.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 
 #include <cstdint>
 #include <vector>
@@ -19,7 +19,7 @@ class InputArea;
 class WorkspacesWidget : public Widget {
 public:
   WorkspacesWidget(
-      CompositorPlatform& platform, ConfigService& config, wl_output* output, WorkspacesWidgetOptions options
+      umbriel::DesktopState& platform, ConfigService& config, wl_output* output, WorkspacesWidgetOptions options
   );
   ~WorkspacesWidget() override;
 
@@ -52,7 +52,7 @@ private:
   void cancelAnimation();
   void finishAnimation();
 
-  CompositorPlatform& m_platform;
+  umbriel::DesktopState& m_platform;
   wl_output* m_output = nullptr;
   const WorkspacesWidgetOptions m_options;
   wl_output* m_lastFocusedOutput = nullptr;

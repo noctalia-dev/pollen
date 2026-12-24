@@ -14,7 +14,9 @@ class Image;
 class Label;
 class Renderer;
 class InputArea;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 
 enum class ActiveWindowTitleScrollMode : std::uint8_t {
   None,
@@ -43,7 +45,7 @@ public:
     bool colorizeIcons = false;
   };
 
-  ActiveWindowWidget(ConfigService& config, CompositorPlatform& platform, const Options& options);
+  ActiveWindowWidget(ConfigService& config, umbriel::DesktopState& platform, const Options& options);
 
   void create() override;
 
@@ -56,7 +58,7 @@ private:
   int iconTargetSize() const noexcept;
 
   ConfigService& m_config;
-  CompositorPlatform& m_platform;
+  umbriel::DesktopState& m_platform;
   float m_maxWidth = 260.0F;
   float m_minWidth = 80.0F;
   float m_iconSize = 16.0F;

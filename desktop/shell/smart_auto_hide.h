@@ -1,6 +1,6 @@
 #pragma once
 
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "umbriel/workspace.h"
 
 #include <algorithm>
@@ -12,7 +12,7 @@ namespace shell::smart_auto_hide {
 
   struct OutputContent {
     std::vector<Workspace> workspaces;
-    std::vector<WorkspaceWindowAssignment> assignments;
+    std::vector<umbriel::Window> assignments;
     // The compositor presents an overlay holding at least one window on this output.
     bool overlayPresented = false;
   };
@@ -32,7 +32,7 @@ namespace shell::smart_auto_hide {
       if (assignment.minimizeState.has_value() && assignment.minimizeState->minimized) {
         continue;
       }
-      if (!assignment.workspaceKey.empty() && assignment.workspaceKey == active->id) {
+      if (!assignment.workspaceId.empty() && assignment.workspaceId == active->id) {
         return true;
       }
     }
@@ -40,15 +40,15 @@ namespace shell::smart_auto_hide {
     return content.assignments.empty() && active->occupied;
   }
 
-  [[nodiscard]] inline OutputContent outputContent(const CompositorPlatform& platform, wl_output* output) {
+  [[nodiscard]] inline OutputContent outputContent(const umbriel::DesktopState& platform, wl_output* output) {
     return OutputContent{
         .workspaces = platform.workspaces(output),
-        .assignments = platform.workspaceWindowAssignments(output),
-        .overlayPresented = platform.hasOnScreenOverlay(output),
+        .assignments = platform.windows(output),
+        .overlayPresented = platform.hasVisibleScratchpad(output),
     };
   }
 
-  [[nodiscard]] inline bool smartWantsPinnedVisible(const CompositorPlatform& platform, wl_output* output) {
+  [[nodiscard]] inline bool smartWantsPinnedVisible(const umbriel::DesktopState& platform, wl_output* output) {
     return platform.isOverviewOpen() || !outputHasContent(outputContent(platform, output));
   }
 

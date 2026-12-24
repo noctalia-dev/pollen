@@ -4,7 +4,7 @@
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
 #include "system/process/process.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 
 #include <chrono>
@@ -220,7 +220,7 @@ namespace {
 
 } // namespace
 
-SessionActionRunner::SessionActionRunner(CompositorPlatform& platform, SessionActionHooks hooks)
+SessionActionRunner::SessionActionRunner(umbriel::DesktopState& platform, SessionActionHooks hooks)
     : m_platform(platform), m_hooks(std::move(hooks)) {}
 
 void SessionActionRunner::setHooks(SessionActionHooks hooks) { m_hooks = std::move(hooks); }

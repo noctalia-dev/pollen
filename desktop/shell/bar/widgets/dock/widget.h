@@ -12,7 +12,7 @@ class Glyph;
 class DockWidget final : public Widget {
 public:
   DockWidget(
-      CompositorPlatform& platform, ConfigService& config, wl_output* output, DockWidgetOptions options,
+      umbriel::DesktopState& platform, ConfigService& config, wl_output* output, DockWidgetOptions options,
       std::string position
   );
   ~DockWidget() override;
@@ -60,7 +60,7 @@ private:
   std::string tooltip(std::size_t index) const;
   shell::dock::Metrics measureDock(float thickness, float fraction) const;
 
-  CompositorPlatform& m_platform;
+  umbriel::DesktopState& m_platform;
   ConfigService& m_config;
   wl_output* m_output;
   DockWidgetOptions m_options;

@@ -2,7 +2,8 @@
 
 #include "config/config_types.h"
 #include "scripting/script_runtime_types.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <format>
@@ -35,7 +36,7 @@ namespace scripting {
 
     ScriptSnapshot snapshot;
     if (m_platform != nullptr) {
-      if (const auto* info = m_platform->findOutputByWl(m_platform->preferredInteractiveOutput())) {
+      if (const auto* info = m_platform->wayland().outputs().find(m_platform->preferredInteractiveOutput())) {
         snapshot.focusedOutputName = info->connectorName;
       }
     }
@@ -46,7 +47,7 @@ namespace scripting {
       connector = snapshot.focusedOutputName;
     } else if (!allOutputs && m_platform != nullptr) {
       const std::string selector(outputSelector);
-      for (const auto& output : m_platform->outputs()) {
+      for (const auto& output : m_platform->wayland().outputs()) {
         if (outputMatchesSelector(selector, output)) {
           if (!connector.empty()) {
             return std::unexpected(

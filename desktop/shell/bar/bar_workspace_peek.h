@@ -9,14 +9,16 @@
 #include <unordered_set>
 #include <vector>
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 struct BarInstance;
 
 // Briefly shows auto-hidden bars with show_on_workspace_switch when their output changes workspace.
 class BarWorkspacePeek {
 public:
   // Both references must outlive this object.
-  BarWorkspacePeek(const CompositorPlatform& platform, const std::vector<std::unique_ptr<BarInstance>>& instances);
+  BarWorkspacePeek(const umbriel::DesktopState& platform, const std::vector<std::unique_ptr<BarInstance>>& instances);
 
   void onWorkspaceChanged();
   // Records the workspace of a new output, so its first change is recognised as one.
@@ -26,7 +28,7 @@ public:
 private:
   void revealPending();
 
-  const CompositorPlatform& m_platform;
+  const umbriel::DesktopState& m_platform;
   const std::vector<std::unique_ptr<BarInstance>>& m_instances;
   Timer m_revealDebounce;
   Timer m_hideTimer;

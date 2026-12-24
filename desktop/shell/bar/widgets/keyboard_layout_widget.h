@@ -1,6 +1,5 @@
 #pragma once
 
-#include "core/timer_manager.h"
 #include "dbus/tray/fcitx_status.h"
 #include "shell/bar/widget.h"
 #include "shell/bar/widget_custom_image.h"
@@ -14,7 +13,9 @@ class Glyph;
 class Image;
 class Label;
 class Renderer;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class TrayService;
 
 class KeyboardLayoutWidget : public Widget {
@@ -33,24 +34,19 @@ public:
   };
 
   KeyboardLayoutWidget(
-      CompositorPlatform& platform, const TrayService* tray, Options options,
+      umbriel::DesktopState& platform, const TrayService* tray, Options options,
       std::unordered_map<std::string, std::string> customLabels
   );
 
   void create() override;
 
 private:
-  void
-  onGestureDispatch(pollen::desktop::bar::Gesture gesture, const pollen::desktop::bar::WidgetAction& action) override;
   void doLayout(Renderer& renderer, float containerWidth, float containerHeight) override;
   void doUpdate(Renderer& renderer) override;
   void sync(Renderer& renderer);
   std::optional<FcitxInputMethodState> inputMethodState() const;
-  std::string resolvedLayoutName() const;
-  void armRefreshTick();
-  void scheduleRefreshBurst();
 
-  CompositorPlatform& m_platform;
+  umbriel::DesktopState& m_platform;
   const TrayService* m_tray = nullptr;
   KeyboardLayoutDisplayMode m_displayMode = KeyboardLayoutDisplayMode::Short;
   bool m_showGlyph = true;
@@ -67,9 +63,6 @@ private:
 
   std::string m_lastLayoutName;
   std::string m_lastLabel;
-  std::string m_pendingLayoutName;
-  int m_refreshAttemptsRemaining = 0;
-  Timer m_refreshTimer;
   bool m_isVertical = false;
   bool m_lastVertical = false;
 };

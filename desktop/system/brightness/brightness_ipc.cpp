@@ -3,8 +3,9 @@
 #include "config/config_types.h"
 #include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
+#include "shell/wayland/foreign_toplevels.h"
 #include "system/brightness/backlight_sysfs.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -38,7 +39,7 @@ namespace brightness {
 
   void registerIpc(IpcService& ipc, IpcContext context) {
     BrightnessService& service = context.service;
-    CompositorPlatform& platform = context.platform;
+    umbriel::DesktopState& platform = context.platform;
     const WaylandConnection& wayland = context.wayland;
     auto rescanForMissingControl = std::move(context.rescanForMissingControl);
     auto onBatchChange = std::move(context.onBatchChange);
@@ -67,7 +68,7 @@ namespace brightness {
           output = inv->output;
         }
         if (output == nullptr) {
-          output = platform.activeToplevelOutput();
+          output = platform.wayland().extension<ForeignToplevels>().activeToplevelOutput();
         }
         if (output == nullptr) {
           output = platform.preferredInteractiveOutput();

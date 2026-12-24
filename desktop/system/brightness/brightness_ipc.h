@@ -4,7 +4,9 @@
 
 #include <functional>
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class IpcService;
 class WaylandConnection;
 
@@ -12,7 +14,7 @@ namespace brightness {
 
   struct IpcContext {
     BrightnessService& service;
-    CompositorPlatform& platform;
+    umbriel::DesktopState& platform;
     const WaylandConnection& wayland;
     std::function<void(const BrightnessDisplay*)> rescanForMissingControl;
     std::function<void(BrightnessService::BatchChangePhase)> onBatchChange;

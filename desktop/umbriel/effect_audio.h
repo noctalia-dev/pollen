@@ -9,17 +9,15 @@
 
 class PipeWireSpectrum;
 
-namespace compositors::umbriel {
-
-  class UmbrielRuntime;
+namespace umbriel {
 
   // Streams the audio spectrum to Umbriel's effects, and listens to the spectrum only while enabled.
-  class UmbrielAudioProvider final : public PollSource {
+  class EffectAudio final : public PollSource {
   public:
-    UmbrielAudioProvider(UmbrielRuntime& runtime, PipeWireSpectrum& spectrum);
-    ~UmbrielAudioProvider() override;
-    UmbrielAudioProvider(const UmbrielAudioProvider&) = delete;
-    UmbrielAudioProvider& operator=(const UmbrielAudioProvider&) = delete;
+    explicit EffectAudio(PipeWireSpectrum& spectrum);
+    ~EffectAudio() override;
+    EffectAudio(const EffectAudio&) = delete;
+    EffectAudio& operator=(const EffectAudio&) = delete;
 
     void setEnabled(bool enabled);
     int pollTimeoutMs() const override;
@@ -34,11 +32,9 @@ namespace compositors::umbriel {
     void onSpectrumChanged();
     Bands snapshot() const;
     void disconnect();
-    bool connectSocket();
     bool readReply();
     bool writeSnapshot();
 
-    UmbrielRuntime& m_runtime;
     PipeWireSpectrum& m_spectrum;
     std::uint64_t m_spectrumListener = 0;
     bool m_enabled = false;
@@ -53,4 +49,4 @@ namespace compositors::umbriel {
     std::chrono::milliseconds m_backoff{100};
   };
 
-} // namespace compositors::umbriel
+} // namespace umbriel

@@ -3,8 +3,12 @@
 #include "ipc/exchange.h"
 
 #include <cstdlib>
+#include <cstring>
 #include <limits>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 namespace pollen::umbriel::ipc {
   namespace {
@@ -51,6 +55,34 @@ namespace pollen::umbriel::ipc {
     const auto path = std::string(runtime) + "/umbriel-" + display + ".sock";
     struct stat info{};
     return stat(path.c_str(), &info) == 0 && S_ISSOCK(info.st_mode) ? path : std::string{};
+  }
+
+  int connectSocket() {
+    const auto path = socketPath();
+    sockaddr_un address{.sun_family = AF_UNIX};
+    if (path.empty() || path.size() >= sizeof(address.sun_path)) {
+      return -1;
+    }
+    std::memcpy(address.sun_path, path.data(), path.size());
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (fd >= 0 && ::connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) < 0) {
+      ::close(fd);
+      return -1;
+    }
+    return fd;
+  }
+
+  Reply action(std::string_view socket, json fields, Deadline deadline) {
+    fields["cmd"] = "action";
+    return query(socket, fields, deadline, json::value_t::null);
+  }
+
+  Reply lock(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", "lock"}}, deadline, json::value_t::null);
+  }
+
+  Reply activateWorkspace(std::string_view socket, std::string_view id, std::string_view output, Deadline deadline) {
+    return query(socket, {{"cmd", "workspace-activate"}, {"args", {id, output}}}, deadline, json::value_t::null);
   }
 
   Reply windows(std::string_view socket, Deadline deadline) {

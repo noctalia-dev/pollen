@@ -266,7 +266,6 @@ _desktop_shell_sources = files(
   'wayland/capture_globals.cpp',
   'wayland/clipboard_globals.cpp',
   'wayland/clipboard_service.cpp',
-  'wayland/compositor_globals.cpp',
   'wayland/ext_foreign_toplevels.cpp',
   'wayland/foreign_toplevels.cpp',
   'wayland/layer_shell.cpp',

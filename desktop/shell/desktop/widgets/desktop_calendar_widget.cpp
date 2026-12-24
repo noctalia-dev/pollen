@@ -38,7 +38,7 @@ namespace {
 } // namespace
 
 DesktopCalendarWidget::DesktopCalendarWidget(
-    ConfigService* config, CalendarService* calendar, CompositorPlatform* platform, Options options
+    ConfigService* config, CalendarService* calendar, umbriel::DesktopState* platform, Options options
 )
     : m_config(config), m_calendar(calendar), m_platform(platform), m_showEvents(options.showEvents),
       m_showWeekNumbers(options.showWeekNumbers), m_showEventsLocation(options.showEventsLocation) {}

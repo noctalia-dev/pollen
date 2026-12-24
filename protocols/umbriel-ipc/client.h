@@ -9,10 +9,15 @@
 
 namespace pollen::umbriel::ipc {
   std::string socketPath();
+  // Opens a nonblocking stream for persistent IPC. Caller owns the fd; -1 on failure.
+  [[nodiscard]] int connectSocket();
 
   using Reply = std::expected<nlohmann::json, std::string>;
   using Deadline = std::chrono::steady_clock::time_point;
 
+  Reply action(std::string_view socket, nlohmann::json fields, Deadline deadline);
+  Reply lock(std::string_view socket, Deadline deadline);
+  Reply activateWorkspace(std::string_view socket, std::string_view id, std::string_view output, Deadline deadline);
   Reply windows(std::string_view socket, Deadline deadline);
   Reply layers(std::string_view socket, Deadline deadline);
   Reply outputs(std::string_view socket, Deadline deadline);

@@ -12,7 +12,7 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "wayland/wayland_seat.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -84,7 +84,7 @@ namespace {
 } // namespace
 
 ScreenshotWidget::ScreenshotWidget(
-    wl_output* output, ScreenshotService& screenshots, ConfigService& configService, CompositorPlatform& platform,
+    wl_output* output, ScreenshotService& screenshots, ConfigService& configService, umbriel::DesktopState& platform,
     RenderContext& renderContext, std::string barPosition, Options options
 )
     : m_barGlyphId(std::move(options.glyph)), m_output(output), m_screenshots(screenshots),
@@ -180,8 +180,8 @@ void ScreenshotWidget::openCaptureMenu() {
       }
   );
 
-  wl_surface* pointerSurface = m_platform.lastPointerSurface();
-  auto* layerSurface = m_platform.layerSurfaceFor(pointerSurface);
+  wl_surface* pointerSurface = m_platform.wayland().lastPointerSurface();
+  auto* layerSurface = m_platform.wayland().extension<LayerShell>().layerSurfaceFor(pointerSurface);
   if (layerSurface == nullptr || m_hitArea == nullptr) {
     return;
   }
@@ -220,7 +220,7 @@ void ScreenshotWidget::openCaptureMenu() {
               PopupSurfaceParent{
                   .attach = LayerShell::popupAttach(layerSurface),
                   .output = m_output,
-                  .keyboardGrab = m_platform.layerShell().popupKeyboardGrab(pointerSurface),
+                  .keyboardGrab = m_platform.wayland().extension<LayerShell>().popupKeyboardGrab(pointerSurface),
               },
           .pointerParentSurface = pointerSurface,
           .placement = menuAnchor.placement,

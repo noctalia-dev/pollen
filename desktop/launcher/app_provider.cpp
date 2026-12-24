@@ -7,7 +7,7 @@
 #include "launcher/launcher_provider.h"
 #include "shell/panel/panel_manager.h"
 #include "system/desktop_entry_launch.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -202,7 +202,7 @@ namespace {
 
 } // namespace
 
-AppProvider::AppProvider(ConfigService* config, CompositorPlatform* platform)
+AppProvider::AppProvider(ConfigService* config, umbriel::DesktopState* platform)
     : m_config(config), m_platform(platform) {}
 
 std::string AppProvider::actionResultId(std::string_view desktopEntryPath, std::string_view desktopActionId) {
@@ -354,9 +354,9 @@ bool AppProvider::activate(const LauncherResult& result) {
     }
 
     std::string token;
-    if (m_platform != nullptr && m_platform->hasXdgActivation()) {
+    if (m_platform != nullptr && m_platform->wayland().hasXdgActivation()) {
       const auto context = PanelManager::instance().popupParentContextForPanel("launcher");
-      token = m_platform->requestActivationToken(context ? context->surface : nullptr);
+      token = m_platform->wayland().requestActivationToken(context ? context->surface : nullptr);
     }
     desktop_entry_launch::LaunchOptions launchOptions{
         .activationToken = std::move(token),

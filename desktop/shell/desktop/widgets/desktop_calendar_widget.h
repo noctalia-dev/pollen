@@ -12,7 +12,9 @@ class CalendarService;
 class ConfigService;
 class Flex;
 class InputArea;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class Label;
 class Renderer;
 class ScrollView;
@@ -26,7 +28,7 @@ public:
   };
 
   DesktopCalendarWidget(
-      ConfigService* config, CalendarService* calendar, CompositorPlatform* platform, Options options
+      ConfigService* config, CalendarService* calendar, umbriel::DesktopState* platform, Options options
   );
   ~DesktopCalendarWidget() override;
 
@@ -48,7 +50,7 @@ private:
 
   ConfigService* m_config = nullptr;
   CalendarService* m_calendar = nullptr;
-  CompositorPlatform* m_platform = nullptr;
+  umbriel::DesktopState* m_platform = nullptr;
   bool m_showEvents = true;
   bool m_showWeekNumbers = false;
   bool m_showEventsLocation = false;

@@ -16,7 +16,9 @@
 #include <vector>
 
 class ConfigService;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class ContextMenuPopup;
 class InputArea;
 class IpcService;
@@ -42,7 +44,7 @@ public:
   static PanelManager& instance();
   static PanelManager* current() noexcept;
 
-  void initialize(CompositorPlatform& platform, ConfigService* config, RenderContext* renderContext);
+  void initialize(umbriel::DesktopState& platform, ConfigService* config, RenderContext* renderContext);
   void onOutputChange();
 
   // Receives the page to open the Settings app on.
@@ -139,7 +141,7 @@ private:
   void destroyPanel();
   void retireOpenPanel();
 
-  CompositorPlatform* m_platform = nullptr;
+  umbriel::DesktopState* m_platform = nullptr;
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
   std::function<void(const std::string&)> m_openSettingsWindow;

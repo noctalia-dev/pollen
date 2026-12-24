@@ -14,7 +14,7 @@
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 #include "wayland/surface.h"
 #include "wayland/wayland_connection.h"
@@ -233,7 +233,7 @@ OsdOverlay::OsdOverlay() = default;
 OsdOverlay::~OsdOverlay() = default;
 
 void OsdOverlay::initialize(
-    WaylandConnection& wayland, CompositorPlatform& platform, ConfigService* config, RenderContext* renderContext
+    WaylandConnection& wayland, umbriel::DesktopState& platform, ConfigService* config, RenderContext* renderContext
 ) {
   m_wayland = &wayland;
   m_platform = &platform;

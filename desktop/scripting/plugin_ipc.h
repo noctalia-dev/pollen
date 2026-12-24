@@ -5,7 +5,9 @@
 #include <string_view>
 #include <vector>
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 
 namespace scripting {
   struct ScriptSnapshot;
@@ -36,7 +38,7 @@ namespace scripting {
   public:
     static PluginIpcRouter& instance();
 
-    void setPlatform(CompositorPlatform* platform) { m_platform = platform; }
+    void setPlatform(umbriel::DesktopState* platform) { m_platform = platform; }
 
     void registerEndpoint(PluginIpcEndpoint* endpoint);
     void unregisterEndpoint(PluginIpcEndpoint* endpoint);
@@ -47,7 +49,7 @@ namespace scripting {
 
   private:
     std::vector<PluginIpcEndpoint*> m_endpoints;
-    CompositorPlatform* m_platform = nullptr;
+    umbriel::DesktopState* m_platform = nullptr;
   };
 
 } // namespace scripting

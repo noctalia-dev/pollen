@@ -6,7 +6,9 @@ class BluetoothService;
 class BrightnessService;
 class CalendarService;
 class ClipboardService;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class ConfigService;
 class DependencyService;
 class EasyEffectsService;
@@ -64,7 +66,7 @@ struct ControlCenterServices {
   pollen::desktop::theme::ThemeService* theme = nullptr;
   IdleInhibitor* idleInhibitor = nullptr;
   DependencyService* dependencies = nullptr;
-  CompositorPlatform* platform = nullptr;
+  umbriel::DesktopState* platform = nullptr;
   IpcService* ipc = nullptr;
   Wallpaper* wallpaper = nullptr;
   WallpaperScanner* wallpaperScanner = nullptr;

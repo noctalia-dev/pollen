@@ -42,22 +42,8 @@ namespace {
 
 namespace shell::workspaces {
   std::string identityKey(const State& state) {
-    const auto& workspace = state.workspace;
-    const std::string outputKey = std::to_string(reinterpret_cast<std::uintptr_t>(state.output)) + ":";
-    if (!workspace.id.empty()) {
-      return outputKey + "id:" + workspace.id;
-    }
-    if (!workspace.name.empty()) {
-      return outputKey + "name:" + workspace.name;
-    }
-    if (!workspace.coordinates.empty()) {
-      std::string key = "coords:";
-      for (const auto coord : workspace.coordinates) {
-        key += "/" + std::to_string(coord);
-      }
-      return outputKey + key;
-    }
-    return {};
+    // A pill moving to another output starts a new animation there.
+    return std::to_string(reinterpret_cast<std::uintptr_t>(state.output)) + ":" + state.workspace.id;
   }
 
   bool isHidden(const Workspace& workspace, const WorkspacesWidgetOptions& options) {
@@ -122,7 +108,7 @@ namespace shell::workspaces {
     for (std::size_t i = 0; i < after.size(); ++i) {
       const auto& a = after[i].workspace;
       const auto& b = before[i].workspace;
-      if (after[i].output != before[i].output || a.id != b.id || a.name != b.name || a.coordinates != b.coordinates) {
+      if (after[i].output != before[i].output || a.id != b.id || a.name != b.name || a.index != b.index) {
         return Change::Structure;
       }
       if (isHidden(a, options) != isHidden(b, options)) {
@@ -145,7 +131,9 @@ namespace shell::workspaces {
     const auto appendExitingBefore = [&](std::size_t limit) {
       while (cursor < limit) {
         const auto& snapshot = snapshots[cursor++];
-        if (std::ranges::contains(current, snapshot.key, identityKey)) {
+        if (std::ranges::any_of(current, [&](const State& item) {
+              return item.output == snapshot.output && item.workspace.id == snapshot.workspace.id;
+            })) {
           continue;
         }
         entries.push_back({
@@ -162,7 +150,7 @@ namespace shell::workspaces {
 
     for (std::size_t i = 0; i < current.size(); ++i) {
       const auto& [workspace, output] = current[i];
-      std::string key = identityKey(current[i]);
+      auto key = identityKey(current[i]);
       const auto found = std::ranges::find(snapshots, key, &Snapshot::key);
       const bool known = found != snapshots.end();
       const auto index = static_cast<std::size_t>(found - snapshots.begin());

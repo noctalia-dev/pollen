@@ -9,7 +9,8 @@
 #include "screenshot/output_selector.h"
 #include "screenshot/remembered_state.h"
 #include "shell/panel/panel_manager.h"
-#include "umbriel/compositor_platform.h"
+#include "shell/wayland/foreign_toplevels.h"
+#include "umbriel/desktop_state.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
@@ -39,7 +40,7 @@ namespace {
 } // namespace
 
 ScreenshotService::ScreenshotService(
-    WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& configService,
+    WaylandConnection& wayland, umbriel::DesktopState& platform, ConfigService& configService,
     NotificationManager& notifications, ClipboardService* clipboard
 )
     : m_wayland(wayland), m_platform(platform), m_configService(configService), m_notifications(notifications),
@@ -237,9 +238,7 @@ void ScreenshotService::finishCapturedFrame(
   deliverCaptureResult(std::move(image), request, path);
 }
 
-void ScreenshotService::rememberAnnotationCaptureTarget() {
-  m_annotationWindowId = m_platform.focusedCompositorWindowId();
-}
+void ScreenshotService::rememberAnnotationCaptureTarget() { m_annotationWindowId = m_platform.focusedWindowId(); }
 
 wl_output* ScreenshotService::preferredCaptureOutput() const {
   if (wl_output* output = m_platform.preferredInteractiveOutput(); output != nullptr) {
@@ -358,7 +357,7 @@ void ScreenshotService::captureWindowFromAnnotation(const screenshot::Screenshot
     m_delivery.notifyError("No window was focused when the editor opened");
     return;
   }
-  auto* target = m_platform.extHandleForCompositorWindowId(*m_annotationWindowId);
+  auto* target = m_wayland.extension<ForeignToplevels>().extHandleForIdentifier(*m_annotationWindowId);
   if (!target) {
     m_delivery.notifyError("The window that was focused when the editor opened is no longer available");
     return;

@@ -20,7 +20,7 @@
 using namespace shell::workspaces;
 
 WorkspacesWidget::WorkspacesWidget(
-    CompositorPlatform& platform, ConfigService& config, wl_output* output, WorkspacesWidgetOptions options
+    umbriel::DesktopState& platform, ConfigService& config, wl_output* output, WorkspacesWidgetOptions options
 )
     : m_platform(platform), m_output(output), m_options(std::move(options)),
       m_focusedApp(platform, config, output, m_options.colorizeIcons, [this] {
@@ -135,8 +135,8 @@ std::vector<State> WorkspacesWidget::shownWorkspaces() const {
     if (output == nullptr) {
       return;
     }
-    for (auto& workspace : m_platform.workspaces(output)) {
-      current.push_back({.workspace = std::move(workspace), .output = output});
+    for (const auto& workspace : m_platform.workspaces(output)) {
+      current.push_back({.workspace = workspace, .output = output});
     }
   };
 
@@ -155,7 +155,7 @@ std::vector<State> WorkspacesWidget::shownWorkspaces() const {
       if (all) {
         addOutput(m_output);
       }
-      for (const auto& output : m_platform.outputs()) {
+      for (const auto& output : m_platform.wayland().outputs()) {
         if (all || outputMatchesSelector(monitor, output)) {
           addOutput(output.output);
         }

@@ -56,13 +56,12 @@ namespace scripting {
     using IdleUnwatchHook = std::function<void(std::uint64_t hostId, int watchId)>;
     using ReleaseIdleWatchesHook = std::function<void(std::uint64_t hostId)>;
     // `data` is null for the "reset" event. Returns false when the runtime's event queue refused the message.
-    using CompositorEventDelivery =
+    using UmbrielEventDelivery =
         std::function<bool(std::string_view event, std::shared_ptr<const nlohmann::json> data)>;
-    using CompositorSubscribeHook = std::function<void(
-        std::uint64_t hostId, int subscriptionId, std::vector<std::string> events, CompositorEventDelivery delivery
-    )>;
-    using CompositorUnsubscribeHook = std::function<void(std::uint64_t hostId, int subscriptionId)>;
-    using ReleaseCompositorSubscriptionsHook = std::function<void(std::uint64_t hostId)>;
+    using UmbrielSubscribeHook = std::function<
+        void(std::uint64_t hostId, int subscriptionId, std::vector<std::string> events, UmbrielEventDelivery delivery)>;
+    using UmbrielUnsubscribeHook = std::function<void(std::uint64_t hostId, int subscriptionId)>;
+    using ReleaseUmbrielSubscriptionsHook = std::function<void(std::uint64_t hostId)>;
     using NightLightWatchDelivery = std::function<void(ScriptNightLightState state)>;
     using NightLightCommandHook = std::function<void(ScriptNightLightCommand command, bool value)>;
     using MediaCommandHook = std::function<void(ScriptMediaCommand command, double milliseconds)>;
@@ -325,32 +324,32 @@ namespace scripting {
 
     ReleaseIdleWatchesHook releaseIdleWatchesHook() const { return m_releaseIdleWatchesHook; }
 
-    // platform.compositor.subscribe()/unsubscribe(). Wired to CompositorEventSubscriptions in Application; invoked
+    // platform.umbriel.subscribe()/unsubscribe(). Wired to UmbrielSubscriptions in Application; invoked
     // only on the main thread (from dispatchSideEffects). The release hook runs when a Luau host dies.
-    void setCompositorSubscribeHook(CompositorSubscribeHook hook) { m_compositorSubscribeHook = std::move(hook); }
+    void setUmbrielSubscribeHook(UmbrielSubscribeHook hook) { m_umbrielSubscribeHook = std::move(hook); }
 
-    void invokeCompositorSubscribe(
-        std::uint64_t hostId, int subscriptionId, std::vector<std::string> events, CompositorEventDelivery delivery
+    void invokeUmbrielSubscribe(
+        std::uint64_t hostId, int subscriptionId, std::vector<std::string> events, UmbrielEventDelivery delivery
     ) const {
-      if (m_compositorSubscribeHook) {
-        m_compositorSubscribeHook(hostId, subscriptionId, std::move(events), std::move(delivery));
+      if (m_umbrielSubscribeHook) {
+        m_umbrielSubscribeHook(hostId, subscriptionId, std::move(events), std::move(delivery));
       }
     }
 
-    void setCompositorUnsubscribeHook(CompositorUnsubscribeHook hook) { m_compositorUnsubscribeHook = std::move(hook); }
+    void setUmbrielUnsubscribeHook(UmbrielUnsubscribeHook hook) { m_umbrielUnsubscribeHook = std::move(hook); }
 
-    void invokeCompositorUnsubscribe(std::uint64_t hostId, int subscriptionId) const {
-      if (m_compositorUnsubscribeHook) {
-        m_compositorUnsubscribeHook(hostId, subscriptionId);
+    void invokeUmbrielUnsubscribe(std::uint64_t hostId, int subscriptionId) const {
+      if (m_umbrielUnsubscribeHook) {
+        m_umbrielUnsubscribeHook(hostId, subscriptionId);
       }
     }
 
-    void setReleaseCompositorSubscriptionsHook(ReleaseCompositorSubscriptionsHook hook) {
-      m_releaseCompositorSubscriptionsHook = std::move(hook);
+    void setReleaseUmbrielSubscriptionsHook(ReleaseUmbrielSubscriptionsHook hook) {
+      m_releaseUmbrielSubscriptionsHook = std::move(hook);
     }
 
-    ReleaseCompositorSubscriptionsHook releaseCompositorSubscriptionsHook() const {
-      return m_releaseCompositorSubscriptionsHook;
+    ReleaseUmbrielSubscriptionsHook releaseUmbrielSubscriptionsHook() const {
+      return m_releaseUmbrielSubscriptionsHook;
     }
 
     // platform.nightlight.state()/setEnabled()/toggle()/setForce()/toggleForce()/setTemperature()/watch().
@@ -505,9 +504,9 @@ namespace scripting {
     IdleWatchHook m_idleWatchHook;
     IdleUnwatchHook m_idleUnwatchHook;
     ReleaseIdleWatchesHook m_releaseIdleWatchesHook;
-    CompositorSubscribeHook m_compositorSubscribeHook;
-    CompositorUnsubscribeHook m_compositorUnsubscribeHook;
-    ReleaseCompositorSubscriptionsHook m_releaseCompositorSubscriptionsHook;
+    UmbrielSubscribeHook m_umbrielSubscribeHook;
+    UmbrielUnsubscribeHook m_umbrielUnsubscribeHook;
+    ReleaseUmbrielSubscriptionsHook m_releaseUmbrielSubscriptionsHook;
     ScriptNightLightState m_nightLightState;
     std::unordered_map<std::uint64_t, std::unordered_map<int, NightLightWatchDelivery>> m_nightLightWatches;
     NightLightCommandHook m_nightLightCommandHook;

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "scripting/api/color_api.h"
-#include "scripting/api/compositor_api.h"
 #include "scripting/api/files_api.h"
 #include "scripting/api/http_api.h"
 #include "scripting/api/idle_api.h"
@@ -12,6 +11,7 @@
 #include "scripting/api/state_api.h"
 #include "scripting/api/system_stats_api.h"
 #include "scripting/api/text_api.h"
+#include "scripting/api/umbriel_api.h"
 #include "scripting/api/wallpaper_api.h"
 
 struct lua_State;
@@ -25,7 +25,7 @@ namespace scripting {
   struct PlatformApi {
     PlatformApi(ApiModuleContext& context, HttpClient* httpClient)
         : files(context), process(context), http(context, httpClient), state(context), systemStats(context),
-          idle(context), nightLight(context), sound(context), compositor(context), color(context), wallpaper(context),
+          idle(context), nightLight(context), sound(context), umbriel(context), color(context), wallpaper(context),
           settings(context), text(context), m_context(context) {}
 
     // Creates the `platform` global.
@@ -39,7 +39,7 @@ namespace scripting {
     IdleApi idle;
     NightLightApi nightLight;
     SoundApi sound;
-    CompositorApi compositor;
+    UmbrielApi umbriel;
     ColorApi color;
     WallpaperApi wallpaper;
     SettingsApi settings;

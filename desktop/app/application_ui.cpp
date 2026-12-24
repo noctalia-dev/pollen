@@ -53,7 +53,7 @@
 #include "ui/app_icon_colorization.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
-#include "umbriel/umbriel_runtime.h"
+#include "umbriel-ipc/client.h"
 #include "util/string_utils.h"
 
 #include <chrono>
@@ -128,12 +128,13 @@ void Application::refreshFontConsumers() {
 void Application::initLockScreenAndSession() {
   m_wallpaper.rotation().setAutomationGate([this] {
     return !m_configService.config().wallpaper.automation.pauseOnFullscreen
-        || !m_compositorPlatform.foreignToplevels().hasFullscreenToplevel();
+        || !m_wayland.extension<ForeignToplevels>().hasFullscreenToplevel();
   });
 
   SessionActionHooks sessionActionHooks;
-  sessionActionHooks.onLock = [this] {
-    return m_compositorPlatform.umbrielRuntime().requestCommand("lock").has_value();
+  sessionActionHooks.onLock = [] {
+    namespace ipc = pollen::umbriel::ipc;
+    return ipc::lock(ipc::socketPath(), std::chrono::steady_clock::now() + std::chrono::milliseconds(500)).has_value();
   };
   sessionActionHooks.onLogout = [this] { return m_hookManager.fireBlocking(HookKind::LoggingOut); };
   sessionActionHooks.onReboot = [this] { return m_hookManager.fireBlocking(HookKind::Rebooting); };
@@ -227,7 +228,7 @@ void Application::initInputDispatch() {
 
 void Application::initPanelManagerAndPanels() {
   // Panel manager must be before bar so widgets can access PanelManager::instance()
-  m_panelManager.initialize(m_compositorPlatform, &m_configService, &m_renderContext);
+  m_panelManager.initialize(m_desktopState, &m_configService, &m_renderContext);
   if (m_accountsService) {
     m_accountsService->setChangeCallback([this] {
       const auto& file = m_accountsService->iconFile();
@@ -244,9 +245,7 @@ void Application::initPanelManagerAndPanels() {
   });
   m_panelManager.setOpenSettingsWindowCallback([this](const std::string& page) {
     // The token lets an already open settings window take focus.
-    m_settingsLauncher.open(
-        page, m_compositorPlatform.requestActivationToken(m_compositorPlatform.lastPointerSurface())
-    );
+    m_settingsLauncher.open(page, m_wayland.requestActivationToken(m_wayland.lastPointerSurface()));
   });
   m_calendarService.setCredentialChangeCallback([this] {
     if (m_secretServiceWatch != nullptr) {
@@ -301,7 +300,7 @@ void Application::initPanelManagerAndPanels() {
       .theme = &m_themeService,
       .idleInhibitor = &m_idleInhibitor,
       .dependencies = &m_dependencyService,
-      .platform = &m_compositorPlatform,
+      .platform = &m_desktopState,
       .ipc = &m_ipcService,
       .wallpaper = &m_wallpaper,
       .wallpaperScanner = &m_wallpaperScanner,
@@ -318,9 +317,9 @@ void Application::initPanelManagerAndPanels() {
   {
     auto launcherPanel = std::make_unique<LauncherPanel>(m_configService, m_accountsService.get(), m_asyncTextureCache);
     LauncherProviders& providers = launcherPanel->providers();
-    providers.add(std::make_unique<AppProvider>(&m_configService, &m_compositorPlatform));
+    providers.add(std::make_unique<AppProvider>(&m_configService, &m_desktopState));
     providers.add(std::make_unique<WallpaperProvider>(&m_configService, &m_wayland, &m_themeService));
-    providers.add(std::make_unique<WindowProvider>(&m_compositorPlatform));
+    providers.add(std::make_unique<WindowProvider>(&m_desktopState));
     providers.add(std::make_unique<PanelProvider>(&m_panelManager, controlCenterPanelPtr, &m_configService));
     providers.add(std::make_unique<SessionProvider>(&m_configService, &m_sessionActionRunner));
     providers.add(std::make_unique<MathProvider>(&m_clipboardService, &m_configService, &m_httpClient));
@@ -342,7 +341,7 @@ void Application::initPanelManagerAndPanels() {
       if (!overviewCloseOnLaunchEnabled(m_configService)) {
         return;
       }
-      m_compositorPlatform.closeOverview();
+      m_desktopState.closeOverview();
     });
     m_launcherPanel = launcherPanel.get();
     m_panelManager.registerPanel("launcher", std::move(launcherPanel));
@@ -360,7 +359,7 @@ void Application::initPanelManagerAndPanels() {
   reloadPluginPanels();
   reloadPluginLayers();
   m_configService.addReloadCallback([this] { m_pluginLayerHost.onConfigReload(); });
-  m_compositorPlatform.setOverviewChangeCallback([this] { m_bar.scheduleSmartAutoHideReevaluation(); });
+  m_desktopState.setOverviewChangeCallback([this] { m_bar.scheduleSmartAutoHideReevaluation(); });
   m_panelManager.setPanelOpenedCallback([this] {
     if (!m_panelManager.hostBarName().empty()) {
       m_bar.revealAutoHideForAttachedPanel(m_panelManager.attachedPanelOutput(), m_panelManager.hostBarName());
@@ -403,7 +402,7 @@ void Application::initNotificationAndOsd() {
   m_notificationManager.setSoundPlayer(m_soundPlayer.get());
 
   TooltipManager::instance().initialize(m_wayland, &m_configService, &m_renderContext);
-  m_osdOverlay.initialize(m_wayland, m_compositorPlatform, &m_configService, &m_renderContext);
+  m_osdOverlay.initialize(m_wayland, m_desktopState, &m_configService, &m_renderContext);
   m_configService.addReloadCallback([this] { m_osdOverlay.onConfigReload(); });
   m_scriptApi.setShowOsdHook(
       [this](const std::string& icon, const std::string& value, std::optional<double> progress, bool inactive) {
@@ -477,7 +476,7 @@ void Application::initNotificationAndOsd() {
     m_lockKeysOsd.primeFromService(m_lockKeysService);
   }
   m_keyboardLayoutOsd.bindOverlay(m_osdOverlay);
-  m_keyboardLayoutOsd.prime(m_compositorPlatform);
+
   m_mediaOsd.bindOverlay(m_osdOverlay);
   m_privacyOsd.bindOverlay(m_osdOverlay);
   m_privacyOsd.configure(m_configService.config());
@@ -502,7 +501,7 @@ void Application::initBarAndLayout() {
   });
   m_bar.initialize(
       {
-          .platform = m_compositorPlatform,
+          .platform = m_desktopState,
           .config = m_configService,
           .recorder = m_recorderService,
           .notifications = &m_notificationManager,
@@ -580,7 +579,7 @@ void Application::initBarAndLayout() {
       [this](wl_surface* surface) { return m_bar.popupParentContextForSurface(surface); },
       [this](wl_surface* surface) { m_bar.beginAttachedPopup(surface); },
       [this](wl_surface* surface) { m_bar.endAttachedPopup(surface); },
-      [this] { return m_bar.preferredPopupParentContext(m_compositorPlatform.preferredInteractiveOutput()); }
+      [this] { return m_bar.preferredPopupParentContext(m_desktopState.preferredInteractiveOutput()); }
   );
 
   const auto dialogSettings = dialogPopupSettings(m_configService);
@@ -602,7 +601,7 @@ void Application::initWidgetControllersAndCallbacks() {
   };
   const DesktopWidgetRuntimeServices desktopWidgetRuntime{
       .calendar = &m_calendarService,
-      .platform = &m_compositorPlatform,
+      .platform = &m_desktopState,
       .pipewire = m_pipewireService.get(),
       .pipewireSpectrum = m_pipewireSpectrum.get(),
       .weather = &m_weatherService,

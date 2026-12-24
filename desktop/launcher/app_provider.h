@@ -8,11 +8,13 @@
 #include <vector>
 
 class ConfigService;
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 
 class AppProvider : public LauncherProvider {
 public:
-  explicit AppProvider(ConfigService* config, CompositorPlatform* platform = nullptr);
+  explicit AppProvider(ConfigService* config, umbriel::DesktopState* platform = nullptr);
   static std::string actionResultId(std::string_view desktopEntryPath, std::string_view desktopActionId);
 
   std::string_view defaultPrefix() const override { return ""; }
@@ -34,7 +36,7 @@ private:
   void refreshEntriesIfNeeded() const;
 
   ConfigService* m_config = nullptr;
-  CompositorPlatform* m_platform = nullptr;
+  umbriel::DesktopState* m_platform = nullptr;
   // Shares the desktop-entry cache's snapshot instead of copying every entry.
   mutable std::shared_ptr<const std::vector<DesktopEntry>> m_entries =
       std::make_shared<const std::vector<DesktopEntry>>();

@@ -47,7 +47,6 @@ namespace shell::workspaces {
     Structure,
   };
 
-  // Identifies a workspace across updates. Empty when it has no id, name or coordinates.
   std::string identityKey(const State& state);
   bool isHidden(const Workspace& workspace, const WorkspacesWidgetOptions& options);
   std::string label(const Workspace& workspace, std::size_t displayIndex, const WorkspacesWidgetOptions& options);

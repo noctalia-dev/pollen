@@ -9,11 +9,10 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <memory>
 #include <optional>
@@ -24,14 +23,12 @@
 
 namespace {
 
-  constexpr auto kRefreshTickInterval = std::chrono::milliseconds(40);
-  constexpr int kRefreshBurstAttempts = 8;
   constexpr std::string_view kVerticalStableLabel = "WWW";
 
 } // namespace
 
 KeyboardLayoutWidget::KeyboardLayoutWidget(
-    CompositorPlatform& platform, const TrayService* tray, Options options,
+    umbriel::DesktopState& platform, const TrayService* tray, Options options,
     std::unordered_map<std::string, std::string> customLabels
 )
     : m_platform(platform), m_tray(tray), m_displayMode(options.display), m_showGlyph(options.showGlyph),
@@ -70,9 +67,6 @@ void KeyboardLayoutWidget::create() {
   );
 
   setRoot(std::move(area));
-
-  // The bar's normal second tick refreshes passive compositor-side layout changes.
-  // Click-initiated switches still use the short burst timer below for responsive feedback.
 }
 
 void KeyboardLayoutWidget::doLayout(Renderer& renderer, float containerWidth, float containerHeight) {
@@ -139,39 +133,17 @@ std::optional<FcitxInputMethodState> KeyboardLayoutWidget::inputMethodState() co
   return resolveFcitxInputMethodState(m_tray->items());
 }
 
-std::string KeyboardLayoutWidget::resolvedLayoutName() const {
-  const auto state = m_platform.keyboardLayoutState();
-  if (state.has_value() && state->currentIndex >= 0 && state->currentIndex < static_cast<int>(state->names.size())) {
-    std::string actual = state->names[static_cast<std::size_t>(state->currentIndex)];
-    if (!m_pendingLayoutName.empty() && (actual.empty() || actual == m_lastLayoutName)) {
-      return m_pendingLayoutName;
-    }
-    return actual;
-  }
-
-  std::string layoutName = m_platform.currentKeyboardLayoutName();
-  if (!m_pendingLayoutName.empty() && (layoutName.empty() || layoutName == m_lastLayoutName)) {
-    return m_pendingLayoutName;
-  }
-  if (!layoutName.empty()) {
-    return layoutName;
-  }
-
-  return m_pendingLayoutName;
-}
-
 void KeyboardLayoutWidget::sync(Renderer& renderer) {
   if (m_label == nullptr) {
     return;
   }
 
   const auto inputMethod = inputMethodState();
+  const auto& layout = m_platform.keyboardLayout();
 
   if (auto* node = root(); node != nullptr) {
     // An active fcitx input method is its own source of layouts, so the compositor's count does not apply.
-    const auto layoutNames = m_platform.keyboardLayoutNames();
-    const bool shouldHide =
-        m_hideWhenSingleLayout && !inputMethod.has_value() && !layoutNames.empty() && layoutNames.size() <= 1;
+    const bool shouldHide = m_hideWhenSingleLayout && !inputMethod.has_value() && layout && layout->names.size() == 1;
     node->setVisible(!shouldHide);
     if (shouldHide) {
       node->setSize(0.0F, 0.0F);
@@ -180,12 +152,8 @@ void KeyboardLayoutWidget::sync(Renderer& renderer) {
     }
   }
 
-  std::string layoutName = inputMethod.has_value() ? inputMethod->label : resolvedLayoutName();
-  if (!m_pendingLayoutName.empty() && layoutName == m_pendingLayoutName) {
-    m_pendingLayoutName.clear();
-    m_refreshAttemptsRemaining = 0;
-    m_refreshTimer.stop();
-  }
+  static const std::string empty;
+  const auto& layoutName = inputMethod ? inputMethod->label : layout ? layout->currentName() : empty;
   std::string layoutLabel = inputMethod.has_value()
       ? resolveInputMethodLabel(layoutName, m_displayMode, m_customLabels)
       : resolveKeyboardLayoutLabel(layoutName, m_displayMode, m_customLabels);
@@ -218,62 +186,10 @@ void KeyboardLayoutWidget::sync(Renderer& renderer) {
     if (m_showLabel) {
       area->clearTooltip();
     } else {
-      const std::string tooltipText = layoutName.empty() ? layoutLabel : layoutName;
+      const std::string& tooltipText = layoutName.empty() ? layoutLabel : m_lastLayoutName;
       area->setTooltip(tooltipText);
     }
   }
 
   requestRedraw();
-}
-
-// The compositor reports the new layout on its own schedule, so show the layout the cycle is
-// about to land on and poll hard until reality catches up.
-void KeyboardLayoutWidget::onGestureDispatch(
-    pollen::desktop::bar::Gesture gesture, const pollen::desktop::bar::WidgetAction& action
-) {
-  (void)gesture;
-  if (action.kind != pollen::desktop::bar::WidgetAction::Kind::Ipc || action.verb != "keyboard-layout-cycle") {
-    return;
-  }
-
-  const auto stateBefore = m_platform.keyboardLayoutState();
-  if (stateBefore.has_value()
-      && stateBefore->currentIndex >= 0
-      && stateBefore->currentIndex < static_cast<int>(stateBefore->names.size())
-      && stateBefore->names.size() > 1) {
-    auto nextIndex = static_cast<std::size_t>(stateBefore->currentIndex + 1);
-    if (nextIndex >= stateBefore->names.size()) {
-      nextIndex = 0;
-    }
-    m_pendingLayoutName = stateBefore->names[nextIndex];
-  }
-
-  scheduleRefreshBurst();
-  requestUpdate();
-}
-
-void KeyboardLayoutWidget::scheduleRefreshBurst() {
-  m_refreshAttemptsRemaining = kRefreshBurstAttempts;
-  armRefreshTick();
-}
-
-void KeyboardLayoutWidget::armRefreshTick() {
-  m_refreshTimer.start(kRefreshTickInterval, [this] {
-    if (m_refreshAttemptsRemaining <= 0) {
-      m_pendingLayoutName.clear();
-      m_refreshTimer.stop();
-      requestUpdate();
-      return;
-    }
-
-    --m_refreshAttemptsRemaining;
-    if (m_refreshAttemptsRemaining > 0) {
-      armRefreshTick();
-    } else {
-      m_pendingLayoutName.clear();
-      m_refreshTimer.stop();
-    }
-
-    requestUpdate();
-  });
 }

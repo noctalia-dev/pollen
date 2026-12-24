@@ -3,7 +3,7 @@
 #include "core/log.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_runtime_context.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
@@ -85,7 +85,7 @@ void PluginLayerHost::command(
     if (entry->config.output != previousOutput) {
       entry->focusedOutput = m_services.platform.preferredInteractiveOutput();
       std::erase_if(entry->instances, [&](const auto& instance) {
-        const WaylandOutput* output = m_services.platform.findOutputByWl(instance->output());
+        const WaylandOutput* output = m_services.platform.wayland().outputs().find(instance->output());
         return output == nullptr || !targetsOutput(*entry, *output);
       });
     }
@@ -136,7 +136,7 @@ bool PluginLayerHost::onPointerEvent(const PointerEvent& event) {
 bool PluginLayerHost::onKeyboardEvent(const KeyboardEvent& event) {
   // Only the surface the compositor reports as keyboard-focused receives keys; a layer with
   // keyboard = "none" never matches.
-  PluginLayer* instance = findInstance(m_services.platform.lastKeyboardSurface());
+  PluginLayer* instance = findInstance(m_services.platform.wayland().lastKeyboardSurface());
   if (instance == nullptr) {
     return false;
   }
@@ -180,7 +180,7 @@ bool PluginLayerHost::targetsOutput(const Entry& entry, const WaylandOutput& out
 }
 
 void PluginLayerHost::syncInstances(Entry& entry) {
-  const auto& outputs = m_services.platform.outputs();
+  const auto& outputs = m_services.platform.wayland().outputs();
   std::erase_if(entry.instances, [&](const auto& instance) {
     return std::ranges::none_of(outputs, [&](const WaylandOutput& output) {
       return output.output == instance->output() && targetsOutput(entry, output);

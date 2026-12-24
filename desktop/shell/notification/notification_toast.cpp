@@ -29,8 +29,8 @@ namespace {
 } // namespace
 
 NotificationToast::NotificationToast(
-    WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& config, NotificationManager& notifications,
-    RenderContext& renderContext, HttpClient& httpClient
+    WaylandConnection& wayland, umbriel::DesktopState& platform, ConfigService& config,
+    NotificationManager& notifications, RenderContext& renderContext, HttpClient& httpClient
 )
     : m_wayland(wayland), m_config(config), m_notifications(notifications), m_renderContext(renderContext),
       m_icons(httpClient, [this] { requestLayout(); }),

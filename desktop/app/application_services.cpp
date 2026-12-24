@@ -37,7 +37,6 @@
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/tray/tray_activation_token.h"
 #include "shell/wayland/clipboard_globals.h"
-#include "shell/wayland/compositor_globals.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/output_management_globals.h"
 #include "shell/wayland/shell_globals.h"
@@ -50,8 +49,7 @@
 #include "ui/controls/input.h"
 #include "ui/style.h"
 #include "umbriel-shell-material-v1-client-protocol.h"
-#include "umbriel/umbriel_audio_provider.h"
-#include "umbriel/umbriel_runtime.h"
+#include "umbriel/effect_audio.h"
 
 #include <chrono>
 #include <csignal>
@@ -221,10 +219,10 @@ void Application::initStyleThemeAndWayland() {
     setDesktopEntryLanguage(i18n::Service::instance().requestedLanguage());
   });
 
-  script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
+  script_api_wiring::publishOutputs(m_scriptApi, m_desktopState, m_configService);
   script_api_wiring::connectShell(
       m_scriptApi,
-      {.platform = m_compositorPlatform,
+      {.subscriptions = m_umbrielSubscriptions,
        .wallpaper = m_wallpaper,
        .desktopWidgets = m_desktopWidgetsController,
        .panels = m_panelManager,
@@ -274,6 +272,7 @@ void Application::initStyleThemeAndWayland() {
   // Bound during the initial registry roundtrip: layer surfaces, their blur capability, and the clipboard and paste
   // services attach after connect, and head metadata must reach the outputs before the first surfaces read their
   // configured scale.
+  m_wayland.extension<ShellGlobals>();
   m_wayland.extension<LayerShell>();
   m_wayland.extension<ClipboardGlobals>();
   m_wayland.extension<OutputManagementGlobals>();
@@ -286,13 +285,11 @@ void Application::initStyleThemeAndWayland() {
     throw std::runtime_error("Pollen requires Umbriel with umbriel_shell_material_manager_v1 version 3");
   }
   {
-    const auto& compositorGlobals = m_wayland.extension<CompositorGlobals>();
     const auto& shellGlobals = m_wayland.extension<ShellGlobals>();
     kLog.info(
-        "shell globals layer-shell={} ext-workspace={} session-lock={} gamma-control={} "
+        "shell globals layer-shell={} session-lock={} gamma-control={} "
         "output-management={}",
         m_wayland.extension<LayerShell>().manager() != nullptr ? "yes" : "no",
-        compositorGlobals.hasExtWorkspaceManager() ? "yes" : "no",
         shellGlobals.sessionLockManager() != nullptr ? "yes" : "no",
         shellGlobals.gammaControlManager() != nullptr ? "yes" : "no",
         m_wayland.extension<OutputManagementGlobals>().available() ? "yes" : "no"
@@ -351,7 +348,7 @@ void Application::reconcileOutputSurfaces() {
 
 void Application::initWaylandCallbacks() {
   m_wayland.outputs().setChangeCallback([this] {
-    script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
+    script_api_wiring::publishOutputs(m_scriptApi, m_desktopState, m_configService);
     if (m_brightnessService != nullptr) {
       m_brightnessService->onOutputsChanged();
     }
@@ -360,19 +357,20 @@ void Application::initWaylandCallbacks() {
     reconcileOutputSurfaces();
   });
   m_clipboardService.history().setChangeCallback([this] { m_panelManager.refreshPanel("clipboard"); });
-  m_compositorPlatform.setWorkspaceChangeCallback([this] {
+  m_desktopState.setWorkspaceChangeCallback([this] {
     // Workspace switches follow focus moves across outputs.
-    script_api_wiring::publishFocusedOutput(m_scriptApi, m_compositorPlatform);
+    script_api_wiring::publishFocusedOutput(m_scriptApi, m_desktopState);
     m_bar.onWorkspaceChanged();
     m_bar.refresh();
   });
-  m_compositorPlatform.setKeyboardLayoutChangeCallback([this] {
+  m_desktopState.setKeyboardLayoutChangeCallback([this] {
+    m_panelManager.refreshPanel("control-center");
     m_bar.refresh();
     if (m_configService.config().osd.kinds.keyboardLayout) {
-      m_keyboardLayoutOsd.onLayoutChanged(m_compositorPlatform, m_configService.config());
+      m_keyboardLayoutOsd.onLayoutChanged(m_desktopState, m_configService.config());
     }
   });
-  m_compositorPlatform.setToplevelChangeCallback([this] {
+  m_desktopState.setToplevelChangeCallback([this] {
     m_bar.scheduleSmartAutoHideReevaluation();
     m_bar.refresh();
   });
@@ -439,7 +437,7 @@ void Application::initAuxServicesAndHooks() {
   m_configService.setWallpaperChangeCallback([this] {
     const auto wallpaperChanges = m_wallpaper.onStateChange();
     m_appThemeSync.onWallpaperChange();
-    script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
+    script_api_wiring::publishOutputs(m_scriptApi, m_desktopState, m_configService);
     m_themeService.onWallpaperChange();
     // The config watcher skips our own writes, so Settings would keep showing the old wallpaper.
     if (m_desktopIpcServer) {
@@ -774,7 +772,7 @@ void Application::initSystemBusServices() {
 void Application::initBrightnessAndPipewire() {
   try {
     m_brightnessService = std::make_unique<BrightnessService>(
-        m_systemBus.get(), m_compositorPlatform, m_configService.config().brightness, m_configService.config().location
+        m_systemBus.get(), m_desktopState, m_configService.config().brightness, m_configService.config().location
     );
     m_brightnessService->setChangeCallback([this] {
       if (!m_brightnessService->lastChangeWasScheduled()) {
@@ -814,14 +812,12 @@ void Application::initBrightnessAndPipewire() {
     m_easyEffectsService->refreshProfiles();
     m_easyEffectsService->refreshActiveEffectsProfiles();
     m_pipewireSpectrum = std::make_unique<PipeWireSpectrum>(*m_pipewireService);
-    m_umbrielAudioProvider = std::make_unique<compositors::umbriel::UmbrielAudioProvider>(
-        m_compositorPlatform.umbrielRuntime(), *m_pipewireSpectrum
-    );
-    m_umbrielAudioProvider->setEnabled(m_configService.config().shell.umbrielAudioProviderEnabled);
+    m_effectAudio = std::make_unique<umbriel::EffectAudio>(*m_pipewireSpectrum);
+    m_effectAudio->setEnabled(m_configService.config().shell.umbrielAudioProviderEnabled);
     m_configService.addReloadCallback(
         [this] {
-          if (m_umbrielAudioProvider != nullptr) {
-            m_umbrielAudioProvider->setEnabled(m_configService.config().shell.umbrielAudioProviderEnabled);
+          if (m_effectAudio != nullptr) {
+            m_effectAudio->setEnabled(m_configService.config().shell.umbrielAudioProviderEnabled);
           }
         },
         "umbriel-audio"
@@ -873,7 +869,7 @@ void Application::initBrightnessAndPipewire() {
   } catch (const std::exception& e) {
     kLog.warn("pipewire disabled: {}", e.what());
     m_soundPlayer.reset();
-    m_umbrielAudioProvider.reset();
+    m_effectAudio.reset();
     m_pipewireSpectrum.reset();
     m_easyEffectsService.reset();
     m_pipewireService.reset();
@@ -905,8 +901,8 @@ void Application::initEarlySessionBusAndTray() {
     );
   });
   m_trayService->setMenuToggleCallback([this](const std::string& itemId) { m_trayMenu.toggleForItem(itemId); });
-  m_trayService->setActivationTokenProvider([this](std::uint32_t serial) {
-    return tray::requestActivationToken(m_compositorPlatform, m_panelManager, m_trayMenu, m_bar, serial);
+  m_trayService->setActivationTokenProvider([this](std::uint32_t) {
+    return tray::requestActivationToken(m_wayland, m_panelManager, m_trayMenu, m_bar);
   });
   try {
     m_trayService->start();

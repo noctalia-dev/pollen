@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "render/core/renderer.h"
 #include "shell/app_icon_colorization_settings.h"
+#include "shell/wayland/foreign_toplevels.h"
 #include "ui/controls/image.h"
 
 #include <algorithm>
@@ -11,7 +12,7 @@
 
 namespace shell::workspaces {
   FocusedApp::FocusedApp(
-      const CompositorPlatform& platform, const ConfigService& config, wl_output* output, bool colorize,
+      const umbriel::DesktopState& platform, const ConfigService& config, wl_output* output, bool colorize,
       std::function<void()> iconReady
   )
       : m_platform(platform), m_config(config), m_output(output), m_colorize(colorize),
@@ -56,11 +57,11 @@ namespace shell::workspaces {
   }
 
   std::optional<ActiveToplevel> FocusedApp::window() const {
-    auto active = m_platform.activeToplevel();
+    auto active = m_platform.wayland().extension<ForeignToplevels>().activeToplevel();
     if (!active.has_value() || active->appId.empty()) {
       return {};
     }
-    wl_output* const toplevelOutput = m_platform.activeToplevelOutput();
+    wl_output* const toplevelOutput = m_platform.wayland().extension<ForeignToplevels>().activeToplevelOutput();
     if (toplevelOutput != nullptr && m_output != nullptr && toplevelOutput != m_output) {
       return {};
     }

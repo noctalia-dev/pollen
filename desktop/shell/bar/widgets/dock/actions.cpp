@@ -12,7 +12,7 @@
 #include "system/desktop_entry_launch.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
-#include "umbriel/compositor_platform.h"
+#include "umbriel/desktop_state.h"
 #include "wayland/wayland_seat.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -61,7 +61,7 @@ namespace shell::dock {
   } // namespace
 
   Actions::Actions(
-      CompositorPlatform& platform, ConfigService& config, const DockModel& model, const DockWidgetOptions& options,
+      umbriel::DesktopState& platform, ConfigService& config, const DockModel& model, const DockWidgetOptions& options,
       const Widget& widget, wl_output* host
   )
       : m_platform(platform), m_config(config), m_model(model), m_options(options), m_widget(widget), m_host(host) {}
@@ -90,7 +90,7 @@ namespace shell::dock {
   }
 
   void Actions::act(const Tile& tile, WindowAction action, std::optional<std::size_t> member) {
-    if (!m_platform.findOutputByWl(m_host)) {
+    if (!m_platform.wayland().outputs().find(m_host)) {
       return;
     }
     // A compositor event may have arrived since the bar's last deferred refresh. Never substitute another window.
@@ -98,23 +98,23 @@ namespace shell::dock {
     const bool checkWorkspace =
         m_options.grouped() || m_options.onlyActiveWorkspace || !m_options.hiddenWorkspaces.empty();
     wl_output* output = nullptr;
-    std::vector<WorkspaceWindowAssignment> live;
+    std::vector<umbriel::Window> live;
     std::vector<Workspace> workspaces;
     for (const auto index : indices) {
       if (output != m_model.windowOutputs[index]) {
         output = m_model.windowOutputs[index];
-        live = m_platform.workspaceWindowAssignments(output);
+        live = m_platform.windows(output);
         if (checkWorkspace) {
           workspaces = m_platform.workspaces(output);
         }
       }
       const auto& expected = m_model.windows[index];
-      const auto it = std::ranges::find(live, expected.windowId, &WorkspaceWindowAssignment::windowId);
-      if (it == live.end() || it->workspaceKey != expected.workspaceKey || it->appId != expected.appId) {
+      const auto it = std::ranges::find(live, expected.windowId, &umbriel::Window::windowId);
+      if (it == live.end() || it->workspaceId != expected.workspaceId || it->appId != expected.appId) {
         return;
       }
       if (checkWorkspace) {
-        const auto ws = std::ranges::find(workspaces, it->workspaceKey, &Workspace::id);
+        const auto ws = std::ranges::find(workspaces, it->workspaceId, &Workspace::id);
         if (ws == workspaces.end() || !includesWorkspace(*ws, m_options)) {
           return;
         }
@@ -129,16 +129,16 @@ namespace shell::dock {
       const auto& windowId = m_model.windows[index].windowId;
       switch (action) {
       case WindowAction::Focus:
-        m_platform.focusCompositorWindow(windowId);
+        m_platform.focusWindow(windowId);
         break;
       case WindowAction::Toggle:
-        m_platform.focusOrMinimizeCompositorWindow(windowId);
+        m_platform.focusOrMinimizeWindow(windowId);
         break;
       case WindowAction::Minimize:
-        m_platform.minimizeCompositorWindow(windowId);
+        m_platform.minimizeWindow(windowId);
         break;
       case WindowAction::Close:
-        m_platform.closeCompositorWindow(windowId);
+        m_platform.closeWindow(windowId);
         break;
       }
     }
@@ -152,14 +152,14 @@ namespace shell::dock {
         return !weak.expired()
             && m_model.generation == generation
             && m_model.tiles[index].key == key
-            && m_platform.findOutputByWl(m_host);
+            && m_platform.wayland().outputs().find(m_host);
       };
       if (!current()) {
         return;
       }
       std::string token;
-      if (m_platform.hasXdgActivation()) {
-        token = m_platform.requestActivationToken(nullptr);
+      if (m_platform.wayland().hasXdgActivation()) {
+        token = m_platform.wayland().requestActivationToken(nullptr);
       }
       if (!current()) {
         return;
@@ -221,7 +221,7 @@ namespace shell::dock {
       }
       if (m_model.generation == generation
           && m_widget.configName() == name
-          && m_platform.findOutputByWl(m_host)
+          && m_platform.wayland().outputs().find(m_host)
           && pinsUnchanged(m_config.config(), name, original)) {
         auto& config = m_config;
         if (config.setOverride({"widget", name, kPinned}, std::move(pins))) {
@@ -262,13 +262,13 @@ namespace shell::dock {
   void Actions::overflowMenu(InputArea& area) { show(area, std::nullopt); }
 
   void Actions::show(InputArea& area, std::optional<std::size_t> tile) {
-    auto* surface = m_platform.lastPointerSurface();
-    const auto* parent = m_platform.layerShell().layerSurfaceOwnerFor(surface);
+    auto* surface = m_platform.wayland().lastPointerSurface();
+    const auto* parent = m_platform.wayland().extension<LayerShell>().layerSurfaceOwnerFor(surface);
     if (open()
         || !parent
         || !parent->renderContext()
         || !parent->layerSurface()
-        || !m_platform.findOutputByWl(m_host)) {
+        || !m_platform.wayland().outputs().find(m_host)) {
       return;
     }
     if (!m_popup) {
@@ -294,7 +294,7 @@ namespace shell::dock {
         .parent =
             {.attach = LayerShell::popupAttach(parent->layerSurface()),
              .output = m_host,
-             .keyboardGrab = m_platform.layerShell().popupKeyboardGrab(surface)},
+             .keyboardGrab = m_platform.wayland().extension<LayerShell>().popupKeyboardGrab(surface)},
         .pointerParentSurface = surface,
         .placement = placement(parent->anchor()),
     });
@@ -316,7 +316,7 @@ namespace shell::dock {
     if (!open()) {
       return;
     }
-    if (m_model.generation != m_menuGeneration || !m_platform.findOutputByWl(m_host)) {
+    if (m_model.generation != m_menuGeneration || !m_platform.wayland().outputs().find(m_host)) {
       dismiss();
     } else if (m_model.revision != m_menuRevision) {
       m_popup->setEntries(entries());
@@ -422,7 +422,7 @@ namespace shell::dock {
         add(
             group.label.empty() ? group.workspace.id : group.label,
             [this, output = group.output, workspace = group.workspace] {
-              if (m_platform.findOutputByWl(output)) {
+              if (m_platform.wayland().outputs().find(output)) {
                 m_platform.activateWorkspace(output, workspace);
               }
             }
@@ -439,7 +439,7 @@ namespace shell::dock {
       if (!weak.expired()
           && generation == m_model.generation
           && (!tile || m_model.tiles[*tile].key == key)
-          && m_platform.findOutputByWl(m_host)
+          && m_platform.wayland().outputs().find(m_host)
           && command < commands->size()) {
         (*commands)[command]();
       }

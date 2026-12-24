@@ -9,7 +9,9 @@
 #include <memory>
 #include <string>
 
-class CompositorPlatform;
+namespace umbriel {
+  class DesktopState;
+}
 class ConfigService;
 class ContextMenuPopup;
 class Glyph;
@@ -32,7 +34,7 @@ public:
   };
 
   ScreenshotWidget(
-      wl_output* output, ScreenshotService& screenshots, ConfigService& configService, CompositorPlatform& platform,
+      wl_output* output, ScreenshotService& screenshots, ConfigService& configService, umbriel::DesktopState& platform,
       RenderContext& renderContext, std::string barPosition, Options options
   );
   ~ScreenshotWidget() override;
@@ -49,7 +51,7 @@ private:
   wl_output* m_output = nullptr;
   ScreenshotService& m_screenshots;
   ConfigService& m_configService;
-  CompositorPlatform& m_platform;
+  umbriel::DesktopState& m_platform;
   RenderContext& m_renderContext;
   std::string m_barPosition;
   WidgetCustomImage m_customImage;

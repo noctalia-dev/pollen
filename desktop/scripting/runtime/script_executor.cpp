@@ -159,8 +159,8 @@ namespace scripting {
             },
             [&](const UmbrielActionResultEvent& e) {
               return callback(
-                  e.target, "umbriel action callback", &PlatformApi::compositor, &CompositorApi::hasActionCallback,
-                  &CompositorApi::callActionCallback, e.error
+                  e.target, "umbriel action callback", &PlatformApi::umbriel, &UmbrielApi::hasActionCallback,
+                  &UmbrielApi::callActionCallback, e.error
               );
             },
             [&](const StateWatchEvent& e) {
@@ -181,10 +181,10 @@ namespace scripting {
                   &NightLightApi::callCallback, e.state
               );
             },
-            [&](const CompositorEvent& e) {
+            [&](const UmbrielEvent& e) {
               return callback(
-                  e.target, "compositor event callback", &PlatformApi::compositor, &CompositorApi::hasEventCallback,
-                  &CompositorApi::callEventCallback, e.name, e.data.get()
+                  e.target, "umbriel event callback", &PlatformApi::umbriel, &UmbrielApi::hasEventCallback,
+                  &UmbrielApi::callEventCallback, e.name, e.data.get()
               );
             },
             [&](const StreamLineEvent& e) {
@@ -317,11 +317,9 @@ namespace scripting {
     api.color.setPickerResultHandler([sink](std::uint64_t hostId, int callbackRef, std::optional<std::string> color) {
       (void)sink(ColorPickerResultEvent{.target = {hostId, callbackRef}, .color = std::move(color)});
     });
-    api.compositor.setActionResultHandler(
-        [sink](std::uint64_t hostId, int callbackRef, std::optional<std::string> error) {
-          (void)sink(UmbrielActionResultEvent{.target = {hostId, callbackRef}, .error = std::move(error)});
-        }
-    );
+    api.umbriel.setActionResultHandler([sink](std::uint64_t hostId, int callbackRef, std::optional<std::string> error) {
+      (void)sink(UmbrielActionResultEvent{.target = {hostId, callbackRef}, .error = std::move(error)});
+    });
     api.process.setStreamLineHandler([sink](std::uint64_t hostId, int callbackRef, std::string line) {
       (void)sink(StreamLineEvent{.target = {hostId, callbackRef}, .line = std::move(line)});
     });

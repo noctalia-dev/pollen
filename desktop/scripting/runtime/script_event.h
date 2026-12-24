@@ -130,7 +130,7 @@ namespace scripting {
     ScriptNightLightState state;
   };
 
-  struct CompositorEvent {
+  struct UmbrielEvent {
     ScriptCallbackTarget target;
     std::string name;
     // Null for "reset".
@@ -162,7 +162,7 @@ namespace scripting {
   using ScriptEventPayload = std::variant<
       UpdateEvent, ReloadEvent, StopEvent, CallEvent, NotificationActionEvent, SettingsChangedEvent, CommandResultEvent,
       FileResultEvent, ProcessMatchResultEvent, HttpResultEvent, SoundLoadResultEvent, ColorPickerResultEvent,
-      UmbrielActionResultEvent, StateWatchEvent, IdleWatchEvent, NightLightWatchEvent, CompositorEvent, StreamLineEvent,
+      UmbrielActionResultEvent, StateWatchEvent, IdleWatchEvent, NightLightWatchEvent, UmbrielEvent, StreamLineEvent,
       StreamExitEvent, HttpStreamLineEvent, HttpStreamClosedEvent>;
 
   struct ScriptEvent {
