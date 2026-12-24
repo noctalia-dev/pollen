@@ -14,7 +14,7 @@
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/desktop_state.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <cmath>
@@ -33,10 +33,8 @@ PersistentPanelHost::~PersistentPanelHost() {
   closeAll();
 }
 
-void PersistentPanelHost::initialize(
-    umbriel::DesktopState& platform, ConfigService* config, RenderContext* renderContext
-) {
-  m_platform = &platform;
+void PersistentPanelHost::initialize(WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext) {
+  m_wayland = &wayland;
   m_config = config;
   m_renderContext = renderContext;
 }
@@ -120,7 +118,7 @@ PersistentPanelHost::Instance* PersistentPanelHost::findInstanceForSurface(wl_su
 void PersistentPanelHost::open(
     const std::string& id, wl_output* output, std::string_view context, std::span<const panel_placement::BarSlot> bars
 ) {
-  if (m_platform == nullptr || m_renderContext == nullptr || m_config == nullptr) {
+  if (m_wayland == nullptr || m_renderContext == nullptr || m_config == nullptr) {
     return;
   }
   auto panelIt = m_panels.find(id);
@@ -130,7 +128,7 @@ void PersistentPanelHost::open(
   if (isOpen(id)) {
     return;
   }
-  const auto* wlOutput = m_platform->wayland().outputs().find(output);
+  const auto* wlOutput = m_wayland->outputs().find(output);
   if (wlOutput == nullptr || !wlOutput->hasUsableGeometry()) {
     kLog.warn("no output for \"{}\"", id);
     return;
@@ -188,7 +186,7 @@ void PersistentPanelHost::open(
       .defaultHeight = panelHeight,
   };
 
-  instance->surface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(surfaceConfig));
+  instance->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(surfaceConfig));
   auto* raw = instance.get();
   instance->surface->setRenderContext(m_renderContext);
   instance->surface->setAnimationManager(&instance->animations);
@@ -250,8 +248,8 @@ void PersistentPanelHost::destroyInstance(std::vector<std::unique_ptr<Instance>>
   instance->paletteConn = {};
   instance->sceneRoot.reset();
   instance->surface.reset();
-  if (m_platform != nullptr) {
-    m_platform->wayland().stopKeyRepeat();
+  if (m_wayland != nullptr) {
+    m_wayland->stopKeyRepeat();
   }
   kLog.debug("closed \"{}\"", instance->id);
   if (m_panelClosedCallback) {
@@ -288,9 +286,9 @@ void PersistentPanelHost::buildScene(Instance& instance, std::uint32_t width, st
 
   auto* raw = &instance;
   instance.inputDispatcher.setSceneRoot(instance.sceneRoot.get());
-  instance.inputDispatcher.setTextInputContext(instance.surface->wlSurface(), m_platform->wayland().textInputService());
+  instance.inputDispatcher.setTextInputContext(instance.surface->wlSurface(), m_wayland->textInputService());
   instance.inputDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
-    m_platform->wayland().setCursorShape(serial, shape);
+    m_wayland->setCursorShape(serial, shape);
   });
   instance.inputDispatcher.setHoverChangeCallback([raw](InputArea* /*old*/, InputArea* next) {
     if (raw->surface != nullptr) {
@@ -466,12 +464,12 @@ void PersistentPanelHost::onKeyboardFocusLost(wl_surface* surface) {
 }
 
 bool PersistentPanelHost::onKeyboardEvent(const KeyboardEvent& event) {
-  if (m_instances.empty() || m_platform == nullptr) {
+  if (m_instances.empty() || m_wayland == nullptr) {
     return false;
   }
   // Route only to the surface the compositor reports as keyboard-focused. A panel
   // with keyboard_interactivity None never matches, so its keys stay with the app.
-  Instance* instance = findInstanceForSurface(m_platform->wayland().lastKeyboardSurface());
+  Instance* instance = findInstanceForSurface(m_wayland->lastKeyboardSurface());
   if (instance == nullptr || instance->panel == nullptr) {
     return false;
   }

@@ -14,6 +14,7 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "umbriel/desktop_state.h"
+#include "wayland/wayland_outputs.h"
 
 #include <algorithm>
 #include <atomic>
@@ -803,11 +804,7 @@ scripting::ScriptSnapshot PluginWidget::makeScriptSnapshot() const {
 }
 
 std::string PluginWidget::focusedOutputName() const {
-  if (m_platform == nullptr) {
-    return {};
-  }
-  wl_output* output = m_platform->preferredInteractiveOutput();
-  const auto* info = m_platform->wayland().outputs().find(output);
+  const auto* info = m_platform != nullptr ? m_platform->preferredInteractiveOutputInfo() : nullptr;
   return info != nullptr ? info->connectorName : std::string{};
 }
 

@@ -27,8 +27,6 @@ namespace umbriel {
     DesktopState(const DesktopState&) = delete;
     DesktopState& operator=(const DesktopState&) = delete;
 
-    WaylandConnection& wayland() noexcept { return m_wayland; }
-    WaylandConnection& wayland() const noexcept { return m_wayland; }
     void handleEvent(std::string_view event, const nlohmann::json& data);
     void reset();
 
@@ -37,6 +35,7 @@ namespace umbriel {
     void setOverviewChangeCallback(ChangeCallback callback) { m_overviewChangeCallback = std::move(callback); }
     void setKeyboardLayoutChangeCallback(ChangeCallback callback) { m_keyboardChangeCallback = std::move(callback); }
 
+    const WaylandOutput* preferredInteractiveOutputInfo() const;
     wl_output* preferredInteractiveOutput() const;
     const std::vector<Workspace>& workspaces(wl_output* output) const;
     bool activateWorkspace(wl_output* output, const Workspace& workspace) const;

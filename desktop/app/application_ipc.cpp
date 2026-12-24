@@ -324,7 +324,7 @@ void Application::initIpc() {
   m_osdOverlay.registerIpc(m_ipcService);
 
   if (m_brightnessService != nullptr) {
-    m_brightnessService->registerIpc(m_ipcService, [this](BrightnessService::BatchChangePhase phase) {
+    m_brightnessService->registerIpc(m_ipcService, m_desktopState, [this](BrightnessService::BatchChangePhase phase) {
       if (phase == BrightnessService::BatchChangePhase::Begin) {
         m_brightnessOsd.beginBatch();
       } else {
@@ -402,13 +402,15 @@ void Application::initIpc() {
       }
   );
   m_configService.registerIpc(m_ipcService);
-  scripting::PluginIpcRouter::instance().setPlatform(&m_desktopState);
-  m_ipcService.bind(pollen::desktop::cli::msg::pluginDispatch, [](const IpcService::Args& args) -> IpcService::Result {
-    const auto& parts = args.positionals;
-    return scripting::PluginIpcRouter::instance().dispatch(
-        parts[0], parts[1], parts[2], parts.size() == 4 ? parts[3] : std::string_view{}
-    );
-  });
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::pluginDispatch, [this](const IpcService::Args& args) -> IpcService::Result {
+        const auto& parts = args.positionals;
+        return scripting::PluginIpcRouter::instance().dispatch(
+            m_wayland.outputs(), m_desktopState.preferredInteractiveOutputInfo(), parts[0], parts[1], parts[2],
+            parts.size() == 4 ? parts[3] : std::string_view{}
+        );
+      }
+  );
   m_ipcService.bind(pollen::desktop::cli::msg::pluginList, [this](const IpcService::Args&) -> IpcService::Result {
     auto plugins = nlohmann::json::array();
     // IPC runs on the main loop, so do not clone or lazy-fetch catalog entries.
@@ -490,7 +492,7 @@ void Application::initIpc() {
         return {};
       }
   );
-  registerBarIpc(m_ipcService, m_bar, m_configService, m_desktopState);
+  registerBarIpc(m_ipcService, m_bar, m_configService, m_wayland);
   m_desktopWidgetsController.registerIpc(m_ipcService);
   m_panelManager.registerIpc(m_ipcService);
 

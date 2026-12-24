@@ -7,9 +7,7 @@
 #include <string>
 #include <string_view>
 
-namespace umbriel {
-  class DesktopState;
-}
+class WaylandConnection;
 class Flex;
 class Label;
 class ScrollView;
@@ -79,7 +77,7 @@ namespace calendar_view {
     std::string_view timeFormat;
     TextFont font; // family and slant for all text; each label sets its own size
     EventListState* state = nullptr;
-    umbriel::DesktopState* platform = nullptr;
+    WaylandConnection* wayland = nullptr;
     bool hidePastEvents = false;              // applies only when the selected day is today
     int pastEventsThresholdMinutes = 0;       // with hidePastEvents: 0 = hide as soon as an event ends
     std::function<void()> onToggleHiddenPast; // the host must rebuild the list after state->showHiddenPast flips

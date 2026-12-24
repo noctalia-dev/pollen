@@ -10,15 +10,14 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
 #include <cmath>
 #include <string_view>
 
-ActiveWindowWidget::ActiveWindowWidget(ConfigService& config, umbriel::DesktopState& platform, const Options& options)
-    : m_config(config), m_platform(platform), m_maxWidth(static_cast<float>(options.maxWidth)),
+ActiveWindowWidget::ActiveWindowWidget(ConfigService& config, const ForeignToplevels& toplevels, const Options& options)
+    : m_config(config), m_toplevels(toplevels), m_maxWidth(static_cast<float>(options.maxWidth)),
       m_minWidth(static_cast<float>(options.minWidth)), m_iconSize(static_cast<float>(options.iconSize)),
       m_titleScrollMode(options.titleScrollMode), m_displayMode(options.displayMode),
       m_showEmptyLabel(options.showEmptyLabel), m_emptyLabel(StringUtils::trim(options.emptyLabel)),
@@ -152,7 +151,7 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
   }
 
   const bool iconsChanged = m_iconState.update(m_config.config().shell.appIconSource);
-  const auto current = m_platform.wayland().extension<ForeignToplevels>().activeToplevel();
+  const auto current = m_toplevels.activeToplevel();
 
   std::string identifier;
   std::string title;

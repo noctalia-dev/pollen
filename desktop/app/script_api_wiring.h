@@ -2,9 +2,8 @@
 
 #include <memory>
 
-namespace umbriel {
-  class DesktopState;
-}
+class WaylandOutputs;
+struct WaylandOutput;
 class ConfigService;
 class DesktopWidgetsController;
 class GammaService;
@@ -45,11 +44,13 @@ namespace script_api_wiring {
   // The player is null when audio is unavailable.
   void connectSounds(scripting::ScriptApiContext& api, const std::shared_ptr<SoundPlayer>& player);
 
-  // The connected outputs (platform.wayland().outputs()), their wallpapers and the focused output. Publish on every
+  // The connected outputs, their wallpapers and the focused output. Publish on every
   // output change.
-  void
-  publishOutputs(scripting::ScriptApiContext& api, const umbriel::DesktopState& platform, const ConfigService& config);
-  void publishFocusedOutput(scripting::ScriptApiContext& api, const umbriel::DesktopState& platform);
+  void publishOutputs(
+      scripting::ScriptApiContext& api, const WaylandOutputs& outputs, const WaylandOutput* focused,
+      const ConfigService& config
+  );
+  void publishFocusedOutput(scripting::ScriptApiContext& api, const WaylandOutput* focused);
   void publishWallpaperDirectory(
       scripting::ScriptApiContext& api, const ConfigService& config, const pollen::desktop::theme::ThemeService& theme
   );

@@ -14,9 +14,7 @@
 
 class NotificationManager;
 class ConfigService;
-namespace umbriel {
-  class DesktopState;
-}
+class WaylandConnection;
 class Button;
 class Segmented;
 class VirtualListView;
@@ -25,7 +23,7 @@ class NotificationHistoryAdapter;
 
 class NotificationsTab : public Tab {
 public:
-  NotificationsTab(NotificationManager& notifications, umbriel::DesktopState& platform, ConfigService& config);
+  NotificationsTab(NotificationManager& notifications, WaylandConnection& wayland, ConfigService& config);
   ~NotificationsTab() override;
 
   std::unique_ptr<Flex> create() override;
@@ -57,7 +55,7 @@ private:
   NotificationManager& m_notifications;
   ConfigService& m_config;
   Signal<>::ScopedConnection m_appIconColorizeConn;
-  umbriel::DesktopState& m_platform;
+  WaylandConnection& m_wayland;
   IconResolver m_iconResolver;
   NotificationHistoryModel m_model;
   std::unique_ptr<NotificationHistoryAdapter> m_adapter;

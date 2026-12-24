@@ -303,7 +303,12 @@ private:
   // reload can retire the previous set before registering the new one.
   std::vector<std::string> m_pluginPanelIds;
   PluginLayerHost m_pluginLayerHost{
-      PluginLayerServices{.platform = m_desktopState, .renderContext = &m_renderContext, .config = &m_configService},
+      PluginLayerServices{
+          .platform = m_desktopState,
+          .wayland = m_wayland,
+          .renderContext = &m_renderContext,
+          .config = &m_configService
+      },
       m_scriptApi, &m_fileWatcher, &m_httpClient, &m_clipboardService
   };
   NotificationToast m_notificationToast{m_wayland,       m_desktopState, m_configService, m_notificationManager,

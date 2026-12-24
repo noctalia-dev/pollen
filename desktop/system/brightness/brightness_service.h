@@ -12,6 +12,7 @@
 
 class IpcService;
 class SystemBus;
+class WaylandConnection;
 namespace umbriel {
   class DesktopState;
 }
@@ -60,7 +61,7 @@ public:
   };
 
   BrightnessService(
-      SystemBus* bus, umbriel::DesktopState& platform, const BrightnessConfig& config, const LocationConfig& location,
+      SystemBus* bus, WaylandConnection& wayland, const BrightnessConfig& config, const LocationConfig& location,
       BrightnessDdcRetryDelays retryDelays = {}, BrightnessScheduleTiming timing = {}, BrightnessClockFn clockFn = {}
   );
   ~BrightnessService();
@@ -80,7 +81,10 @@ public:
   void reload(const BrightnessConfig& config, const LocationConfig& location);
   void setResolvedCoordinates(std::optional<double> latitude, std::optional<double> longitude);
   void onOutputsChanged();
-  void registerIpc(IpcService& ipc, const std::function<void(BatchChangePhase)>& onBatchChange = {});
+  void registerIpc(
+      IpcService& ipc, const umbriel::DesktopState& desktop,
+      const std::function<void(BatchChangePhase)>& onBatchChange = {}
+  );
 
   void setChangeCallback(ChangeCallback callback);
 

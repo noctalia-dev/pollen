@@ -7,7 +7,6 @@
 #include "idle/idle_inhibitor.h"
 #include "scripting/plugin_registry.h"
 #include "shell/bar/bar_reserved_zone.h"
-#include "umbriel/desktop_state.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -73,7 +72,7 @@ Bar::~Bar() { closeAllInstances(); }
 void Bar::initialize(
     const BarServices& services, IpcService& ipc, std::function<bool(const BarInstance&)> autoHideSuppressed
 ) {
-  m_platform = &services.platform;
+  m_wayland = &services.wayland;
   m_config = &services.config;
   m_idleInhibitor = services.idleInhibitor;
   // Widget gesture actions dispatch through the same registry as IPC commands.
@@ -82,6 +81,7 @@ void Bar::initialize(
   m_context.emplace(
       BarContext{
           .platform = services.platform,
+          .wayland = services.wayland,
           .config = services.config,
           .renderContext = *services.renderContext,
           .widgetFactory = *m_widgetFactory,
@@ -97,7 +97,7 @@ void Bar::initialize(
       }
   );
 
-  m_workspacePeek.emplace(services.platform, m_instances);
+  m_workspacePeek.emplace(services.platform, services.wayland, m_instances);
 
   m_lastBars = m_config->config().bars;
   m_lastWidgets = m_config->config().widgets;
@@ -159,11 +159,11 @@ void Bar::reload() {
   if (recreateForOrder) {
     kLog.info("bar order changed; recreating layer-shell surfaces");
     closeAllInstances();
-    if (wl_display_roundtrip(m_platform->wayland().display()) < 0) {
+    if (wl_display_roundtrip(m_wayland->display()) < 0) {
       const int roundtripErrno = errno;
       kLog.error(
           "Wayland roundtrip failed after destroying bar surfaces for order change: {}",
-          m_platform->wayland().describeDisplayError(roundtripErrno)
+          m_wayland->describeDisplayError(roundtripErrno)
       );
     }
     syncInstances();
@@ -189,7 +189,7 @@ void Bar::reload() {
     if (it == newBarsByName.end()) {
       return true;
     }
-    const auto& outputs = m_platform->wayland().outputs();
+    const auto& outputs = m_wayland->outputs();
     auto outIt = std::ranges::find(outputs, inst.outputName, &WaylandOutput::name);
     if (outIt == outputs.end()) {
       return true;
@@ -230,7 +230,7 @@ void Bar::reload() {
       return destroy();
     }
 
-    const auto& outputs = m_platform->wayland().outputs();
+    const auto& outputs = m_wayland->outputs();
     auto outIt = std::ranges::find(outputs, inst.outputName, &WaylandOutput::name);
     if (outIt == outputs.end()) {
       return destroy();
@@ -249,11 +249,11 @@ void Bar::reload() {
   // Drain pending Wayland events for the just-destroyed surfaces before
   // creating new ones. Without this, the roundtrip inside LayerSurface::initialize
   // reads stale closures for dead proxies, which libwayland drops without freeing.
-  if (destroyedAny && wl_display_roundtrip(m_platform->wayland().display()) < 0) {
+  if (destroyedAny && wl_display_roundtrip(m_wayland->display()) < 0) {
     const int roundtripErrno = errno;
     kLog.error(
         "Wayland roundtrip failed after destroying stale bar surfaces: {}",
-        m_platform->wayland().describeDisplayError(roundtripErrno)
+        m_wayland->describeDisplayError(roundtripErrno)
     );
   }
 
@@ -367,7 +367,7 @@ std::optional<LayerPopupParentContext> Bar::preferredPopupParentContext(wl_outpu
 }
 
 bool Bar::rightClickNearest(wl_output* output, float x, float y) {
-  const auto* info = m_platform != nullptr ? m_platform->wayland().outputs().find(output) : nullptr;
+  const auto* info = m_wayland != nullptr ? m_wayland->outputs().find(output) : nullptr;
   if (info == nullptr) {
     return false;
   }
@@ -402,11 +402,11 @@ bool Bar::rightClickNearest(wl_output* output, float x, float y) {
 
 std::vector<InputRect> Bar::surfaceRectsForOutput(wl_output* output) const {
   std::vector<InputRect> rects;
-  if (m_platform == nullptr || output == nullptr) {
+  if (m_wayland == nullptr || output == nullptr) {
     return rects;
   }
 
-  const WaylandOutput* wlOutput = m_platform->wayland().outputs().find(output);
+  const WaylandOutput* wlOutput = m_wayland->outputs().find(output);
   if (wlOutput == nullptr) {
     return rects;
   }
@@ -522,7 +522,7 @@ void Bar::endAttachedPopup(wl_surface* surface) {
 }
 
 void Bar::syncInstances() {
-  const auto& outputs = m_platform->wayland().outputs();
+  const auto& outputs = m_wayland->outputs();
   const auto& bars = m_config->config().bars;
 
   m_workspacePeek->onOutputChange();

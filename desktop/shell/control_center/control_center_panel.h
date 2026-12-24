@@ -29,9 +29,6 @@
 class BluetoothAgent;
 class BluetoothService;
 class BrightnessService;
-namespace umbriel {
-  class DesktopState;
-}
 class ConfigService;
 class DependencyService;
 class EasyEffectsService;

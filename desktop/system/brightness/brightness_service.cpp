@@ -13,7 +13,6 @@
 #include "system/brightness/logind_backlight.h"
 #include "system/day_night_schedule.h"
 #include "system/process/process.h"
-#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
@@ -77,7 +76,6 @@ namespace {
 struct BrightnessService::Impl {
   SystemBus* bus = nullptr;
   WaylandConnection& wayland;
-  umbriel::DesktopState& platform;
   BrightnessConfig activeConfig;
   LocationConfig locationConfig;
   ChangeCallback changeCallback;
@@ -104,12 +102,11 @@ struct BrightnessService::Impl {
   brightness::DdcWorker ddcWorker;
 
   Impl(
-      SystemBus* systemBus, umbriel::DesktopState& desktopState, BrightnessConfig config, LocationConfig location,
+      SystemBus* systemBus, WaylandConnection& connection, BrightnessConfig config, LocationConfig location,
       BrightnessDdcRetryDelays ddcRetryDelays, BrightnessScheduleTiming scheduleTiming, BrightnessClockFn clockFn
   )
-      : bus(systemBus), wayland(desktopState.wayland()), platform(desktopState), activeConfig(std::move(config)),
-        locationConfig(std::move(location)), scheduler(scheduleTiming, std::move(clockFn)),
-        retryDelays(ddcRetryDelays) {
+      : bus(systemBus), wayland(connection), activeConfig(std::move(config)), locationConfig(std::move(location)),
+        scheduler(scheduleTiming, std::move(clockFn)), retryDelays(ddcRetryDelays) {
     setupPollFds();
   }
 
@@ -922,10 +919,10 @@ struct BrightnessService::Impl {
 };
 
 BrightnessService::BrightnessService(
-    SystemBus* bus, umbriel::DesktopState& platform, const BrightnessConfig& config, const LocationConfig& location,
+    SystemBus* bus, WaylandConnection& wayland, const BrightnessConfig& config, const LocationConfig& location,
     BrightnessDdcRetryDelays retryDelays, BrightnessScheduleTiming timing, BrightnessClockFn clockFn
 )
-    : m_impl(new Impl(bus, platform, config, location, retryDelays, timing, std::move(clockFn))) {
+    : m_impl(new Impl(bus, wayland, config, location, retryDelays, timing, std::move(clockFn))) {
   m_impl->rebuildState(false);
   m_impl->runSchedule();
 }
@@ -973,12 +970,14 @@ void BrightnessService::setResolvedCoordinates(std::optional<double> latitude, s
   m_impl->setResolvedCoordinates(latitude, longitude);
 }
 
-void BrightnessService::registerIpc(IpcService& ipc, const std::function<void(BatchChangePhase)>& onBatchChange) {
+void BrightnessService::registerIpc(
+    IpcService& ipc, const umbriel::DesktopState& desktop, const std::function<void(BatchChangePhase)>& onBatchChange
+) {
   brightness::registerIpc(
       ipc,
       brightness::IpcContext{
           .service = *this,
-          .platform = m_impl->platform,
+          .platform = desktop,
           .wayland = m_impl->wayland,
           .rescanForMissingControl =
               [this](const BrightnessDisplay* display) { m_impl->rescanForMissingControl(display); },

@@ -21,6 +21,7 @@ class ClipboardService;
 namespace umbriel {
   class DesktopState;
 }
+class WaylandConnection;
 class ConfigService;
 class FileWatcher;
 class Flex;
@@ -42,6 +43,7 @@ namespace scripting {
 
 struct PluginLayerServices {
   umbriel::DesktopState& platform;
+  WaylandConnection& wayland;
   RenderContext* renderContext = nullptr;
   ConfigService* config = nullptr;
 };

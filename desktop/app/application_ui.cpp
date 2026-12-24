@@ -228,7 +228,7 @@ void Application::initInputDispatch() {
 
 void Application::initPanelManagerAndPanels() {
   // Panel manager must be before bar so widgets can access PanelManager::instance()
-  m_panelManager.initialize(m_desktopState, &m_configService, &m_renderContext);
+  m_panelManager.initialize(m_desktopState, m_wayland, &m_configService, &m_renderContext);
   if (m_accountsService) {
     m_accountsService->setChangeCallback([this] {
       const auto& file = m_accountsService->iconFile();
@@ -301,6 +301,7 @@ void Application::initPanelManagerAndPanels() {
       .idleInhibitor = &m_idleInhibitor,
       .dependencies = &m_dependencyService,
       .platform = &m_desktopState,
+      .wayland = &m_wayland,
       .ipc = &m_ipcService,
       .wallpaper = &m_wallpaper,
       .wallpaperScanner = &m_wallpaperScanner,
@@ -317,7 +318,7 @@ void Application::initPanelManagerAndPanels() {
   {
     auto launcherPanel = std::make_unique<LauncherPanel>(m_configService, m_accountsService.get(), m_asyncTextureCache);
     LauncherProviders& providers = launcherPanel->providers();
-    providers.add(std::make_unique<AppProvider>(&m_configService, &m_desktopState));
+    providers.add(std::make_unique<AppProvider>(&m_configService, &m_wayland));
     providers.add(std::make_unique<WallpaperProvider>(&m_configService, &m_wayland, &m_themeService));
     providers.add(std::make_unique<WindowProvider>(&m_desktopState));
     providers.add(std::make_unique<PanelProvider>(&m_panelManager, controlCenterPanelPtr, &m_configService));
@@ -502,6 +503,7 @@ void Application::initBarAndLayout() {
   m_bar.initialize(
       {
           .platform = m_desktopState,
+          .wayland = m_wayland,
           .config = m_configService,
           .recorder = m_recorderService,
           .notifications = &m_notificationManager,
@@ -601,7 +603,7 @@ void Application::initWidgetControllersAndCallbacks() {
   };
   const DesktopWidgetRuntimeServices desktopWidgetRuntime{
       .calendar = &m_calendarService,
-      .platform = &m_desktopState,
+      .wayland = &m_wayland,
       .pipewire = m_pipewireService.get(),
       .pipewireSpectrum = m_pipewireSpectrum.get(),
       .weather = &m_weatherService,

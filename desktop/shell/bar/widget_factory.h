@@ -12,6 +12,7 @@ class FileWatcher;
 namespace umbriel {
   class DesktopState;
 }
+class WaylandConnection;
 class NotificationManager;
 class HttpClient;
 class IdleInhibitor;
@@ -54,6 +55,7 @@ public:
 
 private:
   umbriel::DesktopState& m_platform;
+  WaylandConnection& m_wayland;
   ConfigService& m_configService;
   const Config& m_config;
   RecorderService& m_recorder;

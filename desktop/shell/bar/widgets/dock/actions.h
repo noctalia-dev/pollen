@@ -11,6 +11,7 @@
 namespace umbriel {
   class DesktopState;
 }
+class WaylandConnection;
 class ConfigService;
 class ContextMenuPopup;
 class InputArea;
@@ -27,7 +28,7 @@ namespace shell::dock {
   class Actions {
   public:
     Actions(
-        umbriel::DesktopState& platform, ConfigService& config, const DockModel& model,
+        umbriel::DesktopState& platform, WaylandConnection& wayland, ConfigService& config, const DockModel& model,
         const DockWidgetOptions& options, const Widget& widget, wl_output* host
     );
     ~Actions();
@@ -56,6 +57,7 @@ namespace shell::dock {
     std::vector<ContextMenuControlEntry> entries();
 
     umbriel::DesktopState& m_platform;
+    WaylandConnection& m_wayland;
     ConfigService& m_config;
     const DockModel& m_model;
     const DockWidgetOptions& m_options;

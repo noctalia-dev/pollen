@@ -5,9 +5,8 @@
 #include <string_view>
 #include <vector>
 
-namespace umbriel {
-  class DesktopState;
-}
+class WaylandOutputs;
+struct WaylandOutput;
 
 namespace scripting {
   struct ScriptSnapshot;
@@ -38,18 +37,17 @@ namespace scripting {
   public:
     static PluginIpcRouter& instance();
 
-    void setPlatform(umbriel::DesktopState* platform) { m_platform = platform; }
-
     void registerEndpoint(PluginIpcEndpoint* endpoint);
     void unregisterEndpoint(PluginIpcEndpoint* endpoint);
 
     // Returns the number of instances that handled the event.
-    std::expected<int, std::string>
-    dispatch(std::string_view entryId, std::string_view target, std::string_view event, std::string_view payload) const;
+    std::expected<int, std::string> dispatch(
+        const WaylandOutputs& outputs, const WaylandOutput* focused, std::string_view entryId, std::string_view target,
+        std::string_view event, std::string_view payload
+    ) const;
 
   private:
     std::vector<PluginIpcEndpoint*> m_endpoints;
-    umbriel::DesktopState* m_platform = nullptr;
   };
 
 } // namespace scripting

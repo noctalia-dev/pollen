@@ -11,7 +11,6 @@
 #include "scripting/plugin_runtime_context.h"
 #include "ui/builders.h"
 #include "ui/controls/flex.h"
-#include "umbriel/desktop_state.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
@@ -117,7 +116,7 @@ PluginLayer::~PluginLayer() {
     m_runtime->stop();
   }
   const bool hadKeyboardFocus =
-      m_surface != nullptr && m_services.platform.wayland().lastKeyboardSurface() == m_surface->wlSurface();
+      m_surface != nullptr && m_services.wayland.lastKeyboardSurface() == m_surface->wlSurface();
   m_animations.cancelAll();
   m_inputDispatcher.setSceneRoot(nullptr);
   m_reconciler.reset();
@@ -125,13 +124,13 @@ PluginLayer::~PluginLayer() {
   m_sceneRoot.reset();
   m_surface.reset();
   if (hadKeyboardFocus) {
-    m_services.platform.wayland().stopKeyRepeat();
+    m_services.wayland.stopKeyRepeat();
   }
 }
 
 bool PluginLayer::initialize(const scripting::PluginLayerConfig& config) {
   m_config = config;
-  const WaylandOutput* output = m_services.platform.wayland().outputs().find(m_output);
+  const WaylandOutput* output = m_services.wayland.outputs().find(m_output);
   const auto outputWidth = output != nullptr ? static_cast<std::uint32_t>(std::max(1, output->logicalWidth)) : 1U;
   const auto outputHeight = output != nullptr ? static_cast<std::uint32_t>(std::max(1, output->logicalHeight)) : 1U;
 
@@ -153,7 +152,7 @@ bool PluginLayer::initialize(const scripting::PluginLayerConfig& config) {
       .defaultHeight = height != 0 ? height : outputHeight,
   };
 
-  m_surface = std::make_unique<LayerSurface>(m_services.platform.wayland(), std::move(surfaceConfig));
+  m_surface = std::make_unique<LayerSurface>(m_services.wayland, std::move(surfaceConfig));
   m_surface->setRenderContext(m_services.renderContext);
   m_surface->setAnimationManager(&m_animations);
   m_surface->setConfigureCallback([this](std::uint32_t /*width*/, std::uint32_t /*height*/) {
@@ -252,9 +251,9 @@ void PluginLayer::buildScene() {
   m_reconciler.setFocusRequestSink([this](InputArea* area) { m_pendingFocusArea = area; });
 
   m_inputDispatcher.setSceneRoot(m_sceneRoot.get());
-  m_inputDispatcher.setTextInputContext(m_surface->wlSurface(), m_services.platform.wayland().textInputService());
+  m_inputDispatcher.setTextInputContext(m_surface->wlSurface(), m_services.wayland.textInputService());
   m_inputDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
-    m_services.platform.wayland().setCursorShape(serial, shape);
+    m_services.wayland.setCursorShape(serial, shape);
   });
   m_surface->setSceneRoot(m_sceneRoot.get());
 }

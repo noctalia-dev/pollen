@@ -272,7 +272,7 @@ std::function<void()> PluginControl::rightClickAction() {
 scripting::ScriptSnapshot PluginControl::makeScriptSnapshot() const {
   scripting::ScriptSnapshot snapshot;
   if (auto* platform = m_context.platform) {
-    const auto* info = platform->wayland().outputs().find(platform->preferredInteractiveOutput());
+    const auto* info = platform->preferredInteractiveOutputInfo();
     if (info) {
       snapshot.focusedOutputName = info->connectorName;
     }

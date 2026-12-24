@@ -10,9 +10,7 @@
 
 class Button;
 class CalendarService;
-namespace umbriel {
-  class DesktopState;
-}
+class WaylandConnection;
 class ConfigService;
 class InputArea;
 class Label;
@@ -21,7 +19,7 @@ class ScrollView;
 class CalendarTab : public Tab {
 public:
   explicit CalendarTab(
-      ConfigService* config = nullptr, CalendarService* calendar = nullptr, umbriel::DesktopState* platform = nullptr
+      ConfigService* config = nullptr, CalendarService* calendar = nullptr, WaylandConnection* wayland = nullptr
   );
 
   std::unique_ptr<Flex> create() override;
@@ -46,7 +44,7 @@ private:
 
   ConfigService* m_config = nullptr;
   CalendarService* m_calendar = nullptr;
-  umbriel::DesktopState* m_platform = nullptr;
+  WaylandConnection* m_wayland = nullptr;
   std::uint64_t m_changeCallback = 0;
   bool m_eventsDirty = false;
   Flex* m_rootLayout = nullptr;

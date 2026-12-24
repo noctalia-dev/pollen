@@ -12,10 +12,10 @@
 
 namespace shell::workspaces {
   FocusedApp::FocusedApp(
-      const umbriel::DesktopState& platform, const ConfigService& config, wl_output* output, bool colorize,
+      const ForeignToplevels& toplevels, const ConfigService& config, wl_output* output, bool colorize,
       std::function<void()> iconReady
   )
-      : m_platform(platform), m_config(config), m_output(output), m_colorize(colorize),
+      : m_toplevels(toplevels), m_config(config), m_output(output), m_colorize(colorize),
         m_iconReady(std::move(iconReady)) {}
 
   bool FocusedApp::update() {
@@ -57,11 +57,11 @@ namespace shell::workspaces {
   }
 
   std::optional<ActiveToplevel> FocusedApp::window() const {
-    auto active = m_platform.wayland().extension<ForeignToplevels>().activeToplevel();
+    auto active = m_toplevels.activeToplevel();
     if (!active.has_value() || active->appId.empty()) {
       return {};
     }
-    wl_output* const toplevelOutput = m_platform.wayland().extension<ForeignToplevels>().activeToplevelOutput();
+    wl_output* const toplevelOutput = m_toplevels.activeToplevelOutput();
     if (toplevelOutput != nullptr && m_output != nullptr && toplevelOutput != m_output) {
       return {};
     }

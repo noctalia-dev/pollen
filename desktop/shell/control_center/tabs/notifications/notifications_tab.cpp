@@ -16,7 +16,7 @@
 #include "ui/controls/segmented.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/desktop_state.h"
+#include "wayland/wayland_connection.h"
 
 #include <cstddef>
 #include <memory>
@@ -33,9 +33,9 @@ namespace {
 } // namespace
 
 NotificationsTab::NotificationsTab(
-    NotificationManager& notifications, umbriel::DesktopState& platform, ConfigService& config
+    NotificationManager& notifications, WaylandConnection& wayland, ConfigService& config
 )
-    : m_notifications(notifications), m_config(config), m_platform(platform), m_model(notifications) {
+    : m_notifications(notifications), m_config(config), m_wayland(wayland), m_model(notifications) {
   m_appIconColorizeConn =
       shellAppIconColorizationChanged().connect([] { PanelManager::instance().requestUpdateOnly(); });
 }
@@ -309,8 +309,7 @@ void NotificationsTab::invokeNotificationAction(uint32_t id, const std::string& 
   if (!m_notifications.hasPendingDBusClose(id)) {
     return;
   }
-  const std::string activationToken =
-      m_platform.wayland().requestActivationToken(m_platform.wayland().lastPointerSurface());
+  const std::string activationToken = m_wayland.requestActivationToken(m_wayland.lastPointerSurface());
   if (!m_notifications.invokeAction(id, actionKey, activationToken, true)) {
     kLog.warn("notification history: failed to invoke action '{}' for #{}", actionKey, id);
     return;

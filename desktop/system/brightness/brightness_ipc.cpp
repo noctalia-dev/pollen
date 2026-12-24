@@ -39,8 +39,8 @@ namespace brightness {
 
   void registerIpc(IpcService& ipc, IpcContext context) {
     BrightnessService& service = context.service;
-    umbriel::DesktopState& platform = context.platform;
-    const WaylandConnection& wayland = context.wayland;
+    const umbriel::DesktopState& platform = context.platform;
+    WaylandConnection& wayland = context.wayland;
     auto rescanForMissingControl = std::move(context.rescanForMissingControl);
     auto onBatchChange = std::move(context.onBatchChange);
 
@@ -68,7 +68,7 @@ namespace brightness {
           output = inv->output;
         }
         if (output == nullptr) {
-          output = platform.wayland().extension<ForeignToplevels>().activeToplevelOutput();
+          output = wayland.extension<ForeignToplevels>().activeToplevelOutput();
         }
         if (output == nullptr) {
           output = platform.preferredInteractiveOutput();

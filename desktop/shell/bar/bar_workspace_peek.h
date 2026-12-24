@@ -12,13 +12,17 @@
 namespace umbriel {
   class DesktopState;
 }
+class WaylandConnection;
 struct BarInstance;
 
 // Briefly shows auto-hidden bars with show_on_workspace_switch when their output changes workspace.
 class BarWorkspacePeek {
 public:
-  // Both references must outlive this object.
-  BarWorkspacePeek(const umbriel::DesktopState& platform, const std::vector<std::unique_ptr<BarInstance>>& instances);
+  // All references must outlive this object.
+  BarWorkspacePeek(
+      const umbriel::DesktopState& platform, const WaylandConnection& wayland,
+      const std::vector<std::unique_ptr<BarInstance>>& instances
+  );
 
   void onWorkspaceChanged();
   // Records the workspace of a new output, so its first change is recognised as one.
@@ -29,6 +33,7 @@ private:
   void revealPending();
 
   const umbriel::DesktopState& m_platform;
+  const WaylandConnection& m_wayland;
   const std::vector<std::unique_ptr<BarInstance>>& m_instances;
   Timer m_revealDebounce;
   Timer m_hideTimer;

@@ -7,8 +7,10 @@
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "shell/app_icon_colorization_settings.h"
+#include "shell/wayland/foreign_toplevels.h"
 #include "ui/builders.h"
 #include "ui/style.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,10 +22,11 @@
 using namespace shell::workspaces;
 
 WorkspacesWidget::WorkspacesWidget(
-    umbriel::DesktopState& platform, ConfigService& config, wl_output* output, WorkspacesWidgetOptions options
+    umbriel::DesktopState& platform, WaylandConnection& wayland, ConfigService& config, wl_output* output,
+    WorkspacesWidgetOptions options
 )
-    : m_platform(platform), m_output(output), m_options(std::move(options)),
-      m_focusedApp(platform, config, output, m_options.colorizeIcons, [this] {
+    : m_platform(platform), m_wayland(wayland), m_output(output), m_options(std::move(options)),
+      m_focusedApp(wayland.extension<ForeignToplevels>(), config, output, m_options.colorizeIcons, [this] {
         // The layout shows the icon only once it has a texture.
         layoutPills();
         requestRedraw();
@@ -155,7 +158,7 @@ std::vector<State> WorkspacesWidget::shownWorkspaces() const {
       if (all) {
         addOutput(m_output);
       }
-      for (const auto& output : m_platform.wayland().outputs()) {
+      for (const auto& output : m_wayland.outputs()) {
         if (all || outputMatchesSelector(monitor, output)) {
           addOutput(output.output);
         }

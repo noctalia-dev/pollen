@@ -219,7 +219,9 @@ void Application::initStyleThemeAndWayland() {
     setDesktopEntryLanguage(i18n::Service::instance().requestedLanguage());
   });
 
-  script_api_wiring::publishOutputs(m_scriptApi, m_desktopState, m_configService);
+  script_api_wiring::publishOutputs(
+      m_scriptApi, m_wayland.outputs(), m_desktopState.preferredInteractiveOutputInfo(), m_configService
+  );
   script_api_wiring::connectShell(
       m_scriptApi,
       {.subscriptions = m_umbrielSubscriptions,
@@ -348,7 +350,9 @@ void Application::reconcileOutputSurfaces() {
 
 void Application::initWaylandCallbacks() {
   m_wayland.outputs().setChangeCallback([this] {
-    script_api_wiring::publishOutputs(m_scriptApi, m_desktopState, m_configService);
+    script_api_wiring::publishOutputs(
+        m_scriptApi, m_wayland.outputs(), m_desktopState.preferredInteractiveOutputInfo(), m_configService
+    );
     if (m_brightnessService != nullptr) {
       m_brightnessService->onOutputsChanged();
     }
@@ -359,7 +363,7 @@ void Application::initWaylandCallbacks() {
   m_clipboardService.history().setChangeCallback([this] { m_panelManager.refreshPanel("clipboard"); });
   m_desktopState.setWorkspaceChangeCallback([this] {
     // Workspace switches follow focus moves across outputs.
-    script_api_wiring::publishFocusedOutput(m_scriptApi, m_desktopState);
+    script_api_wiring::publishFocusedOutput(m_scriptApi, m_desktopState.preferredInteractiveOutputInfo());
     m_bar.onWorkspaceChanged();
     m_bar.refresh();
   });
@@ -437,7 +441,9 @@ void Application::initAuxServicesAndHooks() {
   m_configService.setWallpaperChangeCallback([this] {
     const auto wallpaperChanges = m_wallpaper.onStateChange();
     m_appThemeSync.onWallpaperChange();
-    script_api_wiring::publishOutputs(m_scriptApi, m_desktopState, m_configService);
+    script_api_wiring::publishOutputs(
+        m_scriptApi, m_wayland.outputs(), m_desktopState.preferredInteractiveOutputInfo(), m_configService
+    );
     m_themeService.onWallpaperChange();
     // The config watcher skips our own writes, so Settings would keep showing the old wallpaper.
     if (m_desktopIpcServer) {
@@ -772,7 +778,7 @@ void Application::initSystemBusServices() {
 void Application::initBrightnessAndPipewire() {
   try {
     m_brightnessService = std::make_unique<BrightnessService>(
-        m_systemBus.get(), m_desktopState, m_configService.config().brightness, m_configService.config().location
+        m_systemBus.get(), m_wayland, m_configService.config().brightness, m_configService.config().location
     );
     m_brightnessService->setChangeCallback([this] {
       if (!m_brightnessService->lastChangeWasScheduled()) {

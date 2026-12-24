@@ -23,7 +23,6 @@
 #include "ui/controls/select_dropdown_popup.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/desktop_state.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
@@ -44,8 +43,7 @@ OpenPanel::OpenPanel(
     std::span<const panel_placement::BarSlot> bars
 )
     : m_context(std::move(context)), m_id(std::move(id)), m_panel(panel), m_output(request.output),
-      m_sourceBar(std::move(sourceBar)), m_pendingOpenContext(request.context),
-      m_clickShield(m_context.platform.wayland()),
+      m_sourceBar(std::move(sourceBar)), m_pendingOpenContext(request.context), m_clickShield(m_context.wayland),
       m_card(m_animations, [this] { onCardMoved(); }, [this] { refresh(); }) {
   const auto& config = m_context.config.config();
   m_panel.setContentScale(shell::panel_surface::contentScale(&m_context.config));
@@ -100,7 +98,7 @@ OpenPanel::OpenPanel(
   m_dismissOutside = m_panel.dismissOnOutsideClick() && keyboard != LayerShellKeyboard::None;
 
   m_surface = std::make_unique<LayerSurface>(
-      m_context.platform.wayland(),
+      m_context.wayland,
       LayerSurfaceConfig{
           .nameSpace = m_reveal.attached() ? "pollen-attached-panel" : "pollen-panel",
           .layer = m_layer,
@@ -174,7 +172,7 @@ bool OpenPanel::show() {
 }
 
 void OpenPanel::measureOutput() {
-  const auto& output = *m_context.platform.wayland().outputs().find(m_output);
+  const auto& output = *m_context.wayland.outputs().find(m_output);
   m_placementRequest.outputWidth = output.effectiveLogicalWidth();
   m_placementRequest.outputHeight = output.effectiveLogicalHeight();
   m_placementRequest.frame =
@@ -201,8 +199,8 @@ LayerSurface* OpenPanel::hostSurface() const {
 
 void OpenPanel::activateClickShield() {
   std::vector<wl_output*> outputs;
-  outputs.reserve(m_context.platform.wayland().outputs().size());
-  for (const auto& wlOutput : m_context.platform.wayland().outputs()) {
+  outputs.reserve(m_context.wayland.outputs().size());
+  for (const auto& wlOutput : m_context.wayland.outputs()) {
     if (wlOutput.output != nullptr) {
       outputs.push_back(wlOutput.output);
     }
@@ -458,7 +456,7 @@ bool OpenPanel::onKeyboardEvent(const KeyboardEvent& event) {
 
   // Gate on compositor focus: route keys only when the surface owning this panel
   // input is the one the compositor reports as keyboard-focused.
-  wl_surface* const kbSurface = m_context.platform.wayland().lastKeyboardSurface();
+  wl_surface* const kbSurface = m_context.wayland.lastKeyboardSurface();
   const bool onPanel = kbSurface == m_surface->wlSurface();
   const bool onSelectPopup = selectDropdownOpen() && kbSurface == m_selectPopup->wlSurface();
   if (!onPanel && !onSelectPopup) {
@@ -525,8 +523,7 @@ void OpenPanel::onConfigReloaded() {
     }
     float cardWidth = m_card.rect().width;
     float cardHeight = m_card.rect().height;
-    if (const auto* output = m_context.platform.wayland().outputs().find(m_output);
-        output && output->hasUsableGeometry()) {
+    if (const auto* output = m_context.wayland.outputs().find(m_output); output && output->hasUsableGeometry()) {
       measureOutput();
       const auto placement = panel_placement::resolve(m_placementRequest, bars);
       // Follow the original host only. A panel does not jump to another bar while it is open.
@@ -607,15 +604,14 @@ void OpenPanel::endAttachedPopup() {
     return;
   }
   m_clickShield.setAttachedPopupOpen(false);
-  m_pointerInside = m_context.platform.wayland().hasPointerPosition()
-      && m_context.platform.wayland().lastPointerSurface() == m_surface->wlSurface();
+  m_pointerInside =
+      m_context.wayland.hasPointerPosition() && m_context.wayland.lastPointerSurface() == m_surface->wlSurface();
   const bool ignorePointer = m_panel.ignorePointerEvent();
   if (m_pointerInside) {
     if (!ignorePointer) {
       m_input.pointerEnter(
-          static_cast<float>(m_context.platform.wayland().lastPointerX()),
-          static_cast<float>(m_context.platform.wayland().lastPointerY()),
-          m_context.platform.wayland().lastInputSerial()
+          static_cast<float>(m_context.wayland.lastPointerX()), static_cast<float>(m_context.wayland.lastPointerY()),
+          m_context.wayland.lastInputSerial()
       );
     }
   } else {
@@ -691,7 +687,7 @@ void OpenPanel::buildScene(std::uint32_t width, std::uint32_t height) {
   if (m_sceneRoot == nullptr) {
     m_sceneRoot = ui::node({});
     m_sceneRoot->setAnimationManager(&m_animations);
-    m_selectPopup = std::make_unique<SelectDropdownPopup>(m_context.platform.wayland(), m_context.renderContext);
+    m_selectPopup = std::make_unique<SelectDropdownPopup>(m_context.wayland, m_context.renderContext);
     m_selectPopup->setParent(LayerShell::popupAttach(m_surface->layerSurface()), m_surface->wlSurface(), m_output);
     m_sceneRoot->setPopupContext(m_selectPopup.get());
     m_sceneRoot->setSize(w, h);
@@ -719,9 +715,9 @@ void OpenPanel::buildScene(std::uint32_t width, std::uint32_t height) {
     sceneParent.addChild(std::move(contentWrapper));
 
     m_input.setSceneRoot(m_sceneRoot.get());
-    m_input.setTextInputContext(m_surface->wlSurface(), m_context.platform.wayland().textInputService());
+    m_input.setTextInputContext(m_surface->wlSurface(), m_context.wayland.textInputService());
     m_input.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
-      m_context.platform.wayland().setCursorShape(serial, shape);
+      m_context.wayland.setCursorShape(serial, shape);
     });
     m_input.setHoverChangeCallback([this](InputArea* /*old*/, InputArea* next) {
       if (m_surface != nullptr) {

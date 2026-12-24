@@ -7,8 +7,8 @@
 #include "shell/bar/bar.h"
 #include "shell/bar/widgets/dock/widget.h"
 #include "shell/panel/panel_manager.h"
-#include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <expected>
@@ -20,7 +20,7 @@
 
 namespace {
   std::expected<std::vector<BarInstance*>, std::string> matchInstances(
-      const Bar& bar, const Config& config, const umbriel::DesktopState& platform,
+      const Bar& bar, const Config& config, const WaylandConnection& wayland,
       std::span<const std::string_view> selectors
   ) {
     std::vector<BarInstance*> instances;
@@ -67,7 +67,7 @@ namespace {
     const std::string selector(monitorSelector);
     std::vector<std::string> outputMatches;
     std::vector<std::string> knownOutputs;
-    for (const auto& output : platform.wayland().outputs()) {
+    for (const auto& output : wayland.outputs()) {
       if (output.connectorName.empty()) {
         continue;
       }
@@ -99,11 +99,11 @@ namespace {
       if (!matchesBar(*instance)) {
         continue;
       }
-      const auto it = std::find_if(
-          platform.wayland().outputs().begin(), platform.wayland().outputs().end(),
-          [&instance](const WaylandOutput& output) { return output.output == instance->output; }
-      );
-      if (it != platform.wayland().outputs().end() && it->connectorName == outputMatches.front()) {
+      const auto it =
+          std::find_if(wayland.outputs().begin(), wayland.outputs().end(), [&instance](const WaylandOutput& output) {
+            return output.output == instance->output;
+          });
+      if (it != wayland.outputs().end() && it->connectorName == outputMatches.front()) {
         instances.push_back(instance.get());
       }
     }
@@ -146,9 +146,9 @@ namespace {
   }
 } // namespace
 
-void registerBarIpc(IpcService& ipc, Bar& bar, const ConfigService& config, const umbriel::DesktopState& platform) {
-  const auto collect = [&bar, &config, &platform](std::span<const std::string_view> selectors) {
-    return matchInstances(bar, config.config(), platform, selectors);
+void registerBarIpc(IpcService& ipc, Bar& bar, const ConfigService& config, const WaylandConnection& wayland) {
+  const auto collect = [&bar, &config, &wayland](std::span<const std::string_view> selectors) {
+    return matchInstances(bar, config.config(), wayland, selectors);
   };
 
   ipc.bindCycle(pollen::desktop::cli::msg::dockCycle, [&bar, &ipc](const IpcService::Args& args) -> IpcService::Result {

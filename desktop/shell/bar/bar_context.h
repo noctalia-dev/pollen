@@ -5,6 +5,7 @@
 namespace umbriel {
   class DesktopState;
 }
+class WaylandConnection;
 class ConfigService;
 class RenderContext;
 class WidgetFactory;
@@ -17,6 +18,7 @@ namespace pollen::desktop::bar {
 // What Bar lends to each of its instances.
 struct BarContext {
   umbriel::DesktopState& platform;
+  WaylandConnection& wayland;
   const ConfigService& config;
   RenderContext& renderContext;
   const WidgetFactory& widgetFactory;

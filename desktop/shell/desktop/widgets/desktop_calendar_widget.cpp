@@ -38,9 +38,9 @@ namespace {
 } // namespace
 
 DesktopCalendarWidget::DesktopCalendarWidget(
-    ConfigService* config, CalendarService* calendar, umbriel::DesktopState* platform, Options options
+    ConfigService* config, CalendarService* calendar, WaylandConnection* wayland, Options options
 )
-    : m_config(config), m_calendar(calendar), m_platform(platform), m_showEvents(options.showEvents),
+    : m_config(config), m_calendar(calendar), m_wayland(wayland), m_showEvents(options.showEvents),
       m_showWeekNumbers(options.showWeekNumbers), m_showEventsLocation(options.showEventsLocation) {}
 
 DesktopCalendarWidget::~DesktopCalendarWidget() {
@@ -372,7 +372,7 @@ void DesktopCalendarWidget::rebuildEventList() {
       .timeFormat = calendarConfig.eventTimeFormat,
       .font = m_font,
       .state = &m_eventListState,
-      .platform = m_platform,
+      .wayland = m_wayland,
       .hidePastEvents = tabConfig.hidePastEvents,
       .pastEventsThresholdMinutes = tabConfig.pastEventsThresholdMinutes,
       .onToggleHiddenPast =

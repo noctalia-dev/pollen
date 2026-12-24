@@ -13,6 +13,7 @@
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
 #include "umbriel/desktop_state.h"
+#include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -61,10 +62,11 @@ namespace shell::dock {
   } // namespace
 
   Actions::Actions(
-      umbriel::DesktopState& platform, ConfigService& config, const DockModel& model, const DockWidgetOptions& options,
-      const Widget& widget, wl_output* host
+      umbriel::DesktopState& platform, WaylandConnection& wayland, ConfigService& config, const DockModel& model,
+      const DockWidgetOptions& options, const Widget& widget, wl_output* host
   )
-      : m_platform(platform), m_config(config), m_model(model), m_options(options), m_widget(widget), m_host(host) {}
+      : m_platform(platform), m_wayland(wayland), m_config(config), m_model(model), m_options(options),
+        m_widget(widget), m_host(host) {}
 
   Actions::~Actions() {
     if (m_popup) {
@@ -90,7 +92,7 @@ namespace shell::dock {
   }
 
   void Actions::act(const Tile& tile, WindowAction action, std::optional<std::size_t> member) {
-    if (!m_platform.wayland().outputs().find(m_host)) {
+    if (!m_wayland.outputs().find(m_host)) {
       return;
     }
     // A compositor event may have arrived since the bar's last deferred refresh. Never substitute another window.
@@ -152,14 +154,14 @@ namespace shell::dock {
         return !weak.expired()
             && m_model.generation == generation
             && m_model.tiles[index].key == key
-            && m_platform.wayland().outputs().find(m_host);
+            && m_wayland.outputs().find(m_host);
       };
       if (!current()) {
         return;
       }
       std::string token;
-      if (m_platform.wayland().hasXdgActivation()) {
-        token = m_platform.wayland().requestActivationToken(nullptr);
+      if (m_wayland.hasXdgActivation()) {
+        token = m_wayland.requestActivationToken(nullptr);
       }
       if (!current()) {
         return;
@@ -221,7 +223,7 @@ namespace shell::dock {
       }
       if (m_model.generation == generation
           && m_widget.configName() == name
-          && m_platform.wayland().outputs().find(m_host)
+          && m_wayland.outputs().find(m_host)
           && pinsUnchanged(m_config.config(), name, original)) {
         auto& config = m_config;
         if (config.setOverride({"widget", name, kPinned}, std::move(pins))) {
@@ -262,17 +264,13 @@ namespace shell::dock {
   void Actions::overflowMenu(InputArea& area) { show(area, std::nullopt); }
 
   void Actions::show(InputArea& area, std::optional<std::size_t> tile) {
-    auto* surface = m_platform.wayland().lastPointerSurface();
-    const auto* parent = m_platform.wayland().extension<LayerShell>().layerSurfaceOwnerFor(surface);
-    if (open()
-        || !parent
-        || !parent->renderContext()
-        || !parent->layerSurface()
-        || !m_platform.wayland().outputs().find(m_host)) {
+    auto* surface = m_wayland.lastPointerSurface();
+    const auto* parent = m_wayland.extension<LayerShell>().layerSurfaceOwnerFor(surface);
+    if (open() || !parent || !parent->renderContext() || !parent->layerSurface() || !m_wayland.outputs().find(m_host)) {
       return;
     }
     if (!m_popup) {
-      m_popup = std::make_unique<ContextMenuPopup>(m_platform.wayland(), *parent->renderContext());
+      m_popup = std::make_unique<ContextMenuPopup>(m_wayland, *parent->renderContext());
     }
     m_menuTile = tile;
     m_menuGeneration = m_model.generation;
@@ -294,7 +292,7 @@ namespace shell::dock {
         .parent =
             {.attach = LayerShell::popupAttach(parent->layerSurface()),
              .output = m_host,
-             .keyboardGrab = m_platform.wayland().extension<LayerShell>().popupKeyboardGrab(surface)},
+             .keyboardGrab = m_wayland.extension<LayerShell>().popupKeyboardGrab(surface)},
         .pointerParentSurface = surface,
         .placement = placement(parent->anchor()),
     });
@@ -316,7 +314,7 @@ namespace shell::dock {
     if (!open()) {
       return;
     }
-    if (m_model.generation != m_menuGeneration || !m_platform.wayland().outputs().find(m_host)) {
+    if (m_model.generation != m_menuGeneration || !m_wayland.outputs().find(m_host)) {
       dismiss();
     } else if (m_model.revision != m_menuRevision) {
       m_popup->setEntries(entries());
@@ -422,7 +420,7 @@ namespace shell::dock {
         add(
             group.label.empty() ? group.workspace.id : group.label,
             [this, output = group.output, workspace = group.workspace] {
-              if (m_platform.wayland().outputs().find(output)) {
+              if (m_wayland.outputs().find(output)) {
                 m_platform.activateWorkspace(output, workspace);
               }
             }
@@ -439,7 +437,7 @@ namespace shell::dock {
       if (!weak.expired()
           && generation == m_model.generation
           && (!tile || m_model.tiles[*tile].key == key)
-          && m_platform.wayland().outputs().find(m_host)
+          && m_wayland.outputs().find(m_host)
           && command < commands->size()) {
         (*commands)[command]();
       }

@@ -14,8 +14,8 @@ namespace brightness {
 
   struct IpcContext {
     BrightnessService& service;
-    umbriel::DesktopState& platform;
-    const WaylandConnection& wayland;
+    const umbriel::DesktopState& platform;
+    WaylandConnection& wayland;
     std::function<void(const BrightnessDisplay*)> rescanForMissingControl;
     std::function<void(BrightnessService::BatchChangePhase)> onBatchChange;
   };

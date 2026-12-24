@@ -19,7 +19,7 @@
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/desktop_state.h"
+#include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
 #include <algorithm>
@@ -92,7 +92,7 @@ bool BarInstance::createSurface(const WaylandOutput& onOutput) {
       .defaultHeight = surfaceSpec.surfaceHeight,
   };
 
-  surface = std::make_unique<LayerSurface>(m_context.platform.wayland(), std::move(surfaceConfig));
+  surface = std::make_unique<LayerSurface>(m_context.wayland, std::move(surfaceConfig));
   surface->setRenderContext(&m_context.renderContext);
   surface->setConfigureCallback([this](std::uint32_t width, std::uint32_t height) { buildScene(width, height); });
   surface->setPrepareFrameCallback([this](bool needsUpdate, bool needsLayout) {
@@ -196,8 +196,7 @@ std::pair<float, float> BarInstance::originOnOutput(const WaylandOutput& outputI
 }
 
 std::pair<float, float> BarInstance::toOutputLocal(float surfaceX, float surfaceY) const {
-  if (const auto* info = m_context.platform.wayland().outputs().find(output);
-      info != nullptr && info->hasUsableGeometry()) {
+  if (const auto* info = m_context.wayland.outputs().find(output); info != nullptr && info->hasUsableGeometry()) {
     const auto [x, y] = originOnOutput(*info);
     return {surfaceX + x, surfaceY + y};
   }
@@ -718,7 +717,7 @@ void BarInstance::createScene(float width, float height) {
   // Wire up InputDispatcher for this instance
   inputDispatcher.setSceneRoot(sceneRoot.get());
   inputDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
-    m_context.platform.wayland().setCursorShape(serial, shape);
+    m_context.wayland.setCursorShape(serial, shape);
   });
   inputDispatcher.setHoverChangeCallback([this](InputArea* /*old*/, InputArea* next) {
     if (next != nullptr) {
@@ -819,16 +818,16 @@ void BarInstance::clearPointerState() {
 }
 
 void BarInstance::resyncPointer() {
-  const auto& platform = m_context.platform;
+  const auto& wayland = m_context.wayland;
   wl_surface* const wlSurface = surface->wlSurface();
   pointer.inside = acceptsPointerInput()
       && wlSurface != nullptr
-      && platform.wayland().hasPointerPosition()
-      && platform.wayland().lastPointerSurface() == wlSurface;
+      && wayland.hasPointerPosition()
+      && wayland.lastPointerSurface() == wlSurface;
   if (pointer.inside) {
-    pointer.x = static_cast<float>(platform.wayland().lastPointerX());
-    pointer.y = static_cast<float>(platform.wayland().lastPointerY());
-    inputDispatcher.pointerEnter(pointer.x, pointer.y, platform.wayland().lastInputSerial());
+    pointer.x = static_cast<float>(wayland.lastPointerX());
+    pointer.y = static_cast<float>(wayland.lastPointerY());
+    inputDispatcher.pointerEnter(pointer.x, pointer.y, wayland.lastInputSerial());
   } else {
     inputDispatcher.pointerLeave();
   }

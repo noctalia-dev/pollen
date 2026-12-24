@@ -39,16 +39,17 @@ PanelManager& PanelManager::instance() { return *s_instance; }
 
 PanelManager* PanelManager::current() noexcept { return s_instance; }
 
-WaylandConnection* PanelManager::wayland() const noexcept {
-  return m_platform != nullptr ? &m_platform->wayland() : nullptr;
-}
+WaylandConnection* PanelManager::wayland() const noexcept { return m_wayland; }
 
-void PanelManager::initialize(umbriel::DesktopState& platform, ConfigService* config, RenderContext* renderContext) {
+void PanelManager::initialize(
+    umbriel::DesktopState& platform, WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext
+) {
   m_platform = &platform;
+  m_wayland = &wayland;
   m_config = config;
   m_renderContext = renderContext;
-  m_backdrop.initialize(platform, *config, *renderContext);
-  m_persistentHost.initialize(platform, config, renderContext);
+  m_backdrop.initialize(wayland, *config, *renderContext);
+  m_persistentHost.initialize(wayland, config, renderContext);
 }
 
 void PanelManager::onOutputChange() {
@@ -189,7 +190,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     kLog.warn("panel manager: unknown panel \"{}\"", panelId);
     return;
   }
-  const auto* output = m_platform->wayland().outputs().find(request.output);
+  const auto* output = m_wayland->outputs().find(request.output);
   if (output == nullptr || !output->hasUsableGeometry()) {
     kLog.warn("panel manager: no usable output for panel \"{}\"", panelId);
     return;
@@ -197,7 +198,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
 
   m_open = std::make_unique<OpenPanel>(
       OpenPanel::Context{
-          .platform = *m_platform,
+          .wayland = *m_wayland,
           .config = *m_config,
           .renderContext = *m_renderContext,
           .backdrop = m_backdrop,
@@ -261,7 +262,7 @@ void PanelManager::destroyPanel() {
   // m_open stays in place meanwhile: the panel's onClose() calls back into this class.
   m_open->close();
   retireOpenPanel();
-  m_platform->wayland().stopKeyRepeat();
+  m_wayland->stopKeyRepeat();
   if (!hostBar.empty()) {
     m_bars.setPanelOpen(output, hostBar, false);
   }

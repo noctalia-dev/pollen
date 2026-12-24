@@ -14,7 +14,7 @@
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "system/gamma_service.h"
 #include "theme/theme_service.h"
-#include "umbriel/desktop_state.h"
+#include "wayland/wayland_outputs.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -196,12 +196,13 @@ namespace script_api_wiring {
     });
   }
 
-  void
-  publishOutputs(scripting::ScriptApiContext& api, const umbriel::DesktopState& platform, const ConfigService& config) {
+  void publishOutputs(
+      scripting::ScriptApiContext& api, const WaylandOutputs& outputs, const WaylandOutput* focused,
+      const ConfigService& config
+  ) {
     std::vector<scripting::ScriptOutputInfo> infos;
     std::unordered_map<std::string, std::string> wallpaperPaths;
-    wl_output* const focused = platform.preferredInteractiveOutput();
-    for (const auto& out : platform.wayland().outputs()) {
+    for (const auto& out : outputs) {
       if (!out.done || out.connectorName.empty()) {
         continue;
       }
@@ -216,17 +217,16 @@ namespace script_api_wiring {
           .pixelWidth = out.effectivePixelWidth(),
           .pixelHeight = out.effectivePixelHeight(),
           .scaleFactor = out.configuredScale(),
-          .focused = out.output == focused,
+          .focused = &out == focused,
       });
       wallpaperPaths.insert_or_assign(out.connectorName, config.wallpaper().pathFor(out.connectorName));
     }
-    publishFocusedOutput(api, platform);
+    publishFocusedOutput(api, focused);
     api.setOutputs(std::move(infos));
     api.setWallpaperPaths(std::move(wallpaperPaths));
   }
 
-  void publishFocusedOutput(scripting::ScriptApiContext& api, const umbriel::DesktopState& platform) {
-    const auto* focused = platform.wayland().outputs().find(platform.preferredInteractiveOutput());
+  void publishFocusedOutput(scripting::ScriptApiContext& api, const WaylandOutput* focused) {
     api.setFocusedOutputName(focused != nullptr ? focused->connectorName : std::string{});
   }
 

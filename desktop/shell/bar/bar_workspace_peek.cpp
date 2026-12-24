@@ -2,6 +2,7 @@
 
 #include "shell/bar/bar_instance.h"
 #include "umbriel/desktop_state.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <chrono>
@@ -25,13 +26,14 @@ namespace {
 } // namespace
 
 BarWorkspacePeek::BarWorkspacePeek(
-    const umbriel::DesktopState& platform, const std::vector<std::unique_ptr<BarInstance>>& instances
+    const umbriel::DesktopState& platform, const WaylandConnection& wayland,
+    const std::vector<std::unique_ptr<BarInstance>>& instances
 )
-    : m_platform(platform), m_instances(instances) {}
+    : m_platform(platform), m_wayland(wayland), m_instances(instances) {}
 
 void BarWorkspacePeek::onWorkspaceChanged() {
   bool anyChanged = false;
-  for (const auto& output : m_platform.wayland().outputs()) {
+  for (const auto& output : m_wayland.outputs()) {
     const std::string activeId = activeWorkspaceId(m_platform.workspaces(output.output));
     if (activeId.empty()) {
       continue;
@@ -51,7 +53,7 @@ void BarWorkspacePeek::onWorkspaceChanged() {
 }
 
 void BarWorkspacePeek::onOutputChange() {
-  const auto& outputs = m_platform.wayland().outputs();
+  const auto& outputs = m_wayland.outputs();
   std::erase_if(m_lastActiveByOutput, [&outputs](const auto& pair) {
     return std::ranges::find(outputs, pair.first, &WaylandOutput::name) == outputs.end();
   });

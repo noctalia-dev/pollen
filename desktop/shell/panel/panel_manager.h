@@ -44,7 +44,9 @@ public:
   static PanelManager& instance();
   static PanelManager* current() noexcept;
 
-  void initialize(umbriel::DesktopState& platform, ConfigService* config, RenderContext* renderContext);
+  void initialize(
+      umbriel::DesktopState& platform, WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext
+  );
   void onOutputChange();
 
   // Receives the page to open the Settings app on.
@@ -142,6 +144,7 @@ private:
   void retireOpenPanel();
 
   umbriel::DesktopState* m_platform = nullptr;
+  WaylandConnection* m_wayland = nullptr;
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
   std::function<void(const std::string&)> m_openSettingsWindow;

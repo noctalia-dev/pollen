@@ -6,6 +6,7 @@ class ClipboardService;
 namespace umbriel {
   class DesktopState;
 }
+class WaylandConnection;
 class ConfigService;
 class EasyEffectsService;
 class ExternalIpService;
@@ -38,6 +39,7 @@ namespace scripting {
 
 struct BarServices {
   umbriel::DesktopState& platform;
+  WaylandConnection& wayland;
   ConfigService& config;
   RecorderService& recorder;
   NotificationManager* notifications = nullptr;

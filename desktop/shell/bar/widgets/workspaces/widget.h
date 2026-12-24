@@ -16,10 +16,13 @@ class Box;
 class ConfigService;
 class InputArea;
 
+class WaylandConnection;
+
 class WorkspacesWidget : public Widget {
 public:
   WorkspacesWidget(
-      umbriel::DesktopState& platform, ConfigService& config, wl_output* output, WorkspacesWidgetOptions options
+      umbriel::DesktopState& platform, WaylandConnection& wayland, ConfigService& config, wl_output* output,
+      WorkspacesWidgetOptions options
   );
   ~WorkspacesWidget() override;
 
@@ -53,6 +56,7 @@ private:
   void finishAnimation();
 
   umbriel::DesktopState& m_platform;
+  WaylandConnection& m_wayland;
   wl_output* m_output = nullptr;
   const WorkspacesWidgetOptions m_options;
   wl_output* m_lastFocusedOutput = nullptr;

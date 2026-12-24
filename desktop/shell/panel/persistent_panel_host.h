@@ -16,9 +16,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace umbriel {
-  class DesktopState;
-}
+class WaylandConnection;
 class ConfigService;
 class Node;
 class Panel;
@@ -45,7 +43,7 @@ public:
   PersistentPanelHost(const PersistentPanelHost&) = delete;
   PersistentPanelHost& operator=(const PersistentPanelHost&) = delete;
 
-  void initialize(umbriel::DesktopState& platform, ConfigService* config, RenderContext* renderContext);
+  void initialize(WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext);
 
   void registerPanel(const std::string& id, std::unique_ptr<Panel> content);
   void unregisterPanel(const std::string& id);
@@ -100,7 +98,7 @@ private:
   Instance* findInstanceForSurface(wl_surface* surface) noexcept;
   void destroyInstance(std::vector<std::unique_ptr<Instance>>::iterator it);
 
-  umbriel::DesktopState* m_platform = nullptr;
+  WaylandConnection* m_wayland = nullptr;
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
   std::unordered_map<std::string, std::unique_ptr<Panel>> m_panels;

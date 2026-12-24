@@ -20,9 +20,7 @@
 #include <vector>
 
 class ConfigService;
-namespace umbriel {
-  class DesktopState;
-}
+class WaylandConnection;
 class IdleInhibitor;
 class IpcService;
 class LayerSurface;
@@ -96,7 +94,7 @@ private:
   BarInstance* instanceForSurface(wl_surface* surface) const noexcept;
   BarInstance* instanceForBar(wl_output* output, std::string_view barName) const noexcept;
 
-  umbriel::DesktopState* m_platform = nullptr;
+  WaylandConnection* m_wayland = nullptr;
   ConfigService* m_config = nullptr;
   IdleInhibitor* m_idleInhibitor = nullptr;
   std::optional<WidgetFactory> m_widgetFactory;

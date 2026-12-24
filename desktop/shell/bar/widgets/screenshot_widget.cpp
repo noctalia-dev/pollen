@@ -12,7 +12,7 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/desktop_state.h"
+#include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -84,11 +84,11 @@ namespace {
 } // namespace
 
 ScreenshotWidget::ScreenshotWidget(
-    wl_output* output, ScreenshotService& screenshots, ConfigService& configService, umbriel::DesktopState& platform,
+    wl_output* output, ScreenshotService& screenshots, ConfigService& configService, WaylandConnection& wayland,
     RenderContext& renderContext, std::string barPosition, Options options
 )
     : m_barGlyphId(std::move(options.glyph)), m_output(output), m_screenshots(screenshots),
-      m_configService(configService), m_platform(platform), m_renderContext(renderContext),
+      m_configService(configService), m_wayland(wayland), m_renderContext(renderContext),
       m_barPosition(std::move(barPosition)),
       m_customImage(widget_custom_image::fromConfig(options.customImage, options.customImageColorize)) {}
 
@@ -180,14 +180,14 @@ void ScreenshotWidget::openCaptureMenu() {
       }
   );
 
-  wl_surface* pointerSurface = m_platform.wayland().lastPointerSurface();
-  auto* layerSurface = m_platform.wayland().extension<LayerShell>().layerSurfaceFor(pointerSurface);
+  wl_surface* pointerSurface = m_wayland.lastPointerSurface();
+  auto* layerSurface = m_wayland.extension<LayerShell>().layerSurfaceFor(pointerSurface);
   if (layerSurface == nullptr || m_hitArea == nullptr) {
     return;
   }
 
   if (m_menuPopup == nullptr) {
-    m_menuPopup = std::make_unique<ContextMenuPopup>(m_platform.wayland(), m_renderContext);
+    m_menuPopup = std::make_unique<ContextMenuPopup>(m_wayland, m_renderContext);
   }
   const auto options = outputOptions();
   m_menuPopup->setOnActivate([this, options](const ContextMenuControlEntry& entry) {
@@ -220,7 +220,7 @@ void ScreenshotWidget::openCaptureMenu() {
               PopupSurfaceParent{
                   .attach = LayerShell::popupAttach(layerSurface),
                   .output = m_output,
-                  .keyboardGrab = m_platform.wayland().extension<LayerShell>().popupKeyboardGrab(pointerSurface),
+                  .keyboardGrab = m_wayland.extension<LayerShell>().popupKeyboardGrab(pointerSurface),
               },
           .pointerParentSurface = pointerSurface,
           .placement = menuAnchor.placement,

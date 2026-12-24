@@ -21,9 +21,7 @@
 #include <string>
 #include <string_view>
 
-namespace umbriel {
-  class DesktopState;
-}
+class WaylandConnection;
 class ConfigService;
 class Panel;
 class PanelBackdrop;
@@ -42,7 +40,7 @@ struct wl_output;
 class OpenPanel {
 public:
   struct Context {
-    umbriel::DesktopState& platform;
+    WaylandConnection& wayland;
     const ConfigService& config;
     RenderContext& renderContext;
     PanelBackdrop& backdrop;

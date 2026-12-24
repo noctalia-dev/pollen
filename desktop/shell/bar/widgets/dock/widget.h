@@ -12,8 +12,8 @@ class Glyph;
 class DockWidget final : public Widget {
 public:
   DockWidget(
-      umbriel::DesktopState& platform, ConfigService& config, wl_output* output, DockWidgetOptions options,
-      std::string position
+      umbriel::DesktopState& platform, WaylandConnection& wayland, ConfigService& config, wl_output* output,
+      DockWidgetOptions options, std::string position
   );
   ~DockWidget() override;
   void create() override;
@@ -61,6 +61,7 @@ private:
   shell::dock::Metrics measureDock(float thickness, float fraction) const;
 
   umbriel::DesktopState& m_platform;
+  WaylandConnection& m_wayland;
   ConfigService& m_config;
   wl_output* m_output;
   DockWidgetOptions m_options;

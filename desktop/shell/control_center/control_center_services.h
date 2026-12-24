@@ -9,6 +9,7 @@ class ClipboardService;
 namespace umbriel {
   class DesktopState;
 }
+class WaylandConnection;
 class ConfigService;
 class DependencyService;
 class EasyEffectsService;
@@ -67,6 +68,7 @@ struct ControlCenterServices {
   IdleInhibitor* idleInhibitor = nullptr;
   DependencyService* dependencies = nullptr;
   umbriel::DesktopState* platform = nullptr;
+  WaylandConnection* wayland = nullptr;
   IpcService* ipc = nullptr;
   Wallpaper* wallpaper = nullptr;
   WallpaperScanner* wallpaperScanner = nullptr;

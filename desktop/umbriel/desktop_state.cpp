@@ -262,20 +262,25 @@ namespace umbriel {
   }
 
   wl_output* DesktopState::preferredInteractiveOutput() const {
+    const auto* info = preferredInteractiveOutputInfo();
+    return info ? info->output : nullptr;
+  }
+
+  const WaylandOutput* DesktopState::preferredInteractiveOutputInfo() const {
     const auto& outputs = m_wayland.outputs();
     if (!m_focusedOutput.empty()) {
       for (const auto& output : outputs) {
         if (output.connectorName == m_focusedOutput && output.output != nullptr) {
-          return output.output;
+          return &output;
         }
       }
     }
     if (auto* surface = m_wayland.lastKeyboardSurface()) {
-      if (auto* output = m_wayland.outputForSurface(surface)) {
+      if (const auto* output = outputs.find(m_wayland.outputForSurface(surface))) {
         return output;
       }
     }
-    return outputs.empty() ? nullptr : outputs.front().output;
+    return outputs.empty() ? nullptr : &outputs.front();
   }
 
   const std::vector<Workspace>& DesktopState::workspaces(wl_output* output) const {

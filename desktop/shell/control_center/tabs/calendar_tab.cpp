@@ -41,8 +41,8 @@ namespace {
 
 } // namespace
 
-CalendarTab::CalendarTab(ConfigService* config, CalendarService* calendar, umbriel::DesktopState* platform)
-    : m_config(config), m_calendar(calendar), m_platform(platform) {}
+CalendarTab::CalendarTab(ConfigService* config, CalendarService* calendar, WaylandConnection* wayland)
+    : m_config(config), m_calendar(calendar), m_wayland(wayland) {}
 
 std::unique_ptr<Flex> CalendarTab::create() {
   const float scale = contentScale();
@@ -483,7 +483,7 @@ void CalendarTab::rebuildEventList(float scale) {
       .dateFormat = calendarConfig.eventDateFormat,
       .timeFormat = calendarConfig.eventTimeFormat,
       .state = &m_eventListState,
-      .platform = m_platform,
+      .wayland = m_wayland,
       .hidePastEvents = tabConfig.hidePastEvents,
       .pastEventsThresholdMinutes = tabConfig.pastEventsThresholdMinutes,
       .onToggleHiddenPast =

@@ -9,9 +9,6 @@
 
 class HttpClient;
 class CalendarService;
-namespace umbriel {
-  class DesktopState;
-}
 class MprisService;
 class SystemMonitorService;
 class PipeWireService;
@@ -29,7 +26,7 @@ public:
 
 private:
   CalendarService* m_calendar = nullptr;
-  umbriel::DesktopState* m_platform = nullptr;
+  WaylandConnection* m_wayland = nullptr;
   PipeWireService* m_pipewire = nullptr;
   PipeWireSpectrum* m_pipewireSpectrum = nullptr;
   const WeatherService* m_weather = nullptr;

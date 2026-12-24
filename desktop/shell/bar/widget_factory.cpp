@@ -22,7 +22,7 @@
 #include "shell/bar/widgets/control_center_widget_definition.h"
 #include "shell/bar/widgets/custom_button_widget.h"
 #include "shell/bar/widgets/custom_button_widget_definition.h"
-#include "umbriel/desktop_state.h"
+#include "shell/wayland/foreign_toplevels.h"
 #ifndef NDEBUG
 #include "shell/bar/widgets/debug_indicator_widget.h"
 #endif
@@ -99,9 +99,9 @@ namespace {
 } // namespace
 
 WidgetFactory::WidgetFactory(const BarServices& services)
-    : m_platform(services.platform), m_configService(services.config), m_config(services.config.config()),
-      m_recorder(services.recorder), m_notifications(services.notifications), m_tray(services.tray),
-      m_audio(services.audio), m_easyEffects(services.easyEffects), m_upower(services.upower),
+    : m_platform(services.platform), m_wayland(services.wayland), m_configService(services.config),
+      m_config(services.config.config()), m_recorder(services.recorder), m_notifications(services.notifications),
+      m_tray(services.tray), m_audio(services.audio), m_easyEffects(services.easyEffects), m_upower(services.upower),
       m_sysmon(services.sysmon), m_powerProfiles(services.powerProfiles), m_network(services.network),
       m_modem(services.modem), m_externalIp(services.externalIp), m_idleInhibitor(services.idleInhibitor),
       m_mpris(services.mpris), m_audioSpectrum(services.audioSpectrum), m_httpClient(services.httpClient),
@@ -152,7 +152,7 @@ std::unique_ptr<Widget> WidgetFactory::create(
   static constexpr auto kBuiltinWidgets = std::to_array<BuiltinWidget>({
       {"active_window", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
             return createWidget<ActiveWindowWidget>(
-                context.contentScale, f.m_configService, f.m_platform,
+                context.contentScale, f.m_configService, f.m_wayland.extension<ForeignToplevels>(),
                 activeWindowWidgetDefinition().resolve(context.config, context.settingContext)
             );
           }},
@@ -300,7 +300,7 @@ std::unique_ptr<Widget> WidgetFactory::create(
             }
             return createWidget<ScreenshotWidget>(
                 context.contentScale, context.output, *f.m_screenshots, f.m_configService,
-                f.m_platform, *f.m_renderContext, context.barPosition,
+                f.m_wayland, *f.m_renderContext, context.barPosition,
                 screenshotWidgetDefinition().resolve(context.config, context.settingContext)
             );
           }},
@@ -333,7 +333,7 @@ std::unique_ptr<Widget> WidgetFactory::create(
           }},
       {"dock", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
             return createWidget<DockWidget>(
-                context.contentScale, f.m_platform, f.m_configService, context.output,
+                context.contentScale, f.m_platform, f.m_wayland, f.m_configService, context.output,
                 dockWidgetDefinition().resolve(context.config, context.settingContext), context.barPosition
             );
           }},
@@ -377,7 +377,7 @@ std::unique_ptr<Widget> WidgetFactory::create(
           }},
       {"workspaces", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
             return createWidget<WorkspacesWidget>(
-                context.contentScale, f.m_platform, f.m_configService, context.output,
+                context.contentScale, f.m_platform, f.m_wayland, f.m_configService, context.output,
                 workspacesWidgetDefinition().resolve(context.config, context.settingContext)
             );
           }},
@@ -404,7 +404,7 @@ std::unique_ptr<Widget> WidgetFactory::create(
     if (m_scriptApi == nullptr) {
       return nullptr;
     }
-    const auto* outputInfo = m_platform.wayland().outputs().find(output);
+    const auto* outputInfo = m_wayland.outputs().find(output);
     const std::string outputName = outputInfo != nullptr ? outputInfo->connectorName : std::string{};
     std::unordered_map<std::string, WidgetSettingValue> overrides;
     if (wc != nullptr) {

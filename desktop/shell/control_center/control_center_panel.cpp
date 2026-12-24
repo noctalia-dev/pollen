@@ -20,7 +20,6 @@
 #include "ui/scroll_into_view.h"
 #include "ui/split_pane_focus.h"
 #include "ui/style.h"
-#include "umbriel/desktop_state.h"
 
 #include <algorithm>
 #include <chrono>
@@ -40,7 +39,6 @@ namespace {
 
 ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
   m_hasPowerServices = services.upower != nullptr || services.powerProfiles != nullptr;
-  WaylandConnection* wayland = services.platform != nullptr ? &services.platform->wayland() : nullptr;
   m_config = services.config;
   m_mpris = services.mpris;
   m_notificationManager = services.notifications;
@@ -50,21 +48,21 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
     return tab != kTabs.end() && isTabFeatureAvailable(tab->id) ? tab->titleKey : "";
   });
   m_tabs[tabIndex(TabId::Wallpaper)] = std::make_unique<WallpaperPicker>(
-      wayland, services.config, services.thumbnails, services.wallpaperScanner, services.theme
+      services.wayland, services.config, services.thumbnails, services.wallpaperScanner, services.theme
   );
   m_tabs[tabIndex(TabId::Media)] = std::make_unique<MediaTab>(
-      services.mpris, services.httpClient, services.spectrum, services.config, wayland,
+      services.mpris, services.httpClient, services.spectrum, services.config, services.wayland,
       PanelManager::instance().renderContext()
   );
   m_tabs[tabIndex(TabId::Audio)] = std::make_unique<AudioTab>(
-      services.audio, services.easyEffects, services.mpris, services.config, wayland,
+      services.audio, services.easyEffects, services.mpris, services.config, services.wayland,
       PanelManager::instance().renderContext()
   );
   m_tabs[tabIndex(TabId::Weather)] = std::make_unique<WeatherTab>(services.weather, services.config);
   m_tabs[tabIndex(TabId::Calendar)] =
-      std::make_unique<CalendarTab>(services.config, services.calendar, services.platform);
+      std::make_unique<CalendarTab>(services.config, services.calendar, services.wayland);
   m_tabs[tabIndex(TabId::Notifications)] =
-      std::make_unique<NotificationsTab>(*services.notifications, *services.platform, *services.config);
+      std::make_unique<NotificationsTab>(*services.notifications, *services.wayland, *services.config);
   m_tabs[tabIndex(TabId::Network)] =
       std::make_unique<NetworkTab>(services.network, services.networkSecrets, services.externalIp, services.modem);
   m_tabs[tabIndex(TabId::Bluetooth)] = std::make_unique<BluetoothTab>(services.bluetooth, services.bluetoothAgent);

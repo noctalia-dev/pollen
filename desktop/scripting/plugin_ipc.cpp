@@ -2,8 +2,7 @@
 
 #include "config/config_types.h"
 #include "scripting/script_runtime_types.h"
-#include "umbriel/desktop_state.h"
-#include "wayland/wayland_connection.h"
+#include "wayland/wayland_outputs.h"
 
 #include <algorithm>
 #include <format>
@@ -25,7 +24,8 @@ namespace scripting {
   void PluginIpcRouter::unregisterEndpoint(PluginIpcEndpoint* endpoint) { std::erase(m_endpoints, endpoint); }
 
   std::expected<int, std::string> PluginIpcRouter::dispatch(
-      std::string_view entryId, std::string_view target, std::string_view event, std::string_view payload
+      const WaylandOutputs& outputs, const WaylandOutput* focused, std::string_view entryId, std::string_view target,
+      std::string_view event, std::string_view payload
   ) const {
     const auto sep = target.find(':');
     const auto outputSelector = target.substr(0, sep);
@@ -35,19 +35,17 @@ namespace scripting {
     }
 
     ScriptSnapshot snapshot;
-    if (m_platform != nullptr) {
-      if (const auto* info = m_platform->wayland().outputs().find(m_platform->preferredInteractiveOutput())) {
-        snapshot.focusedOutputName = info->connectorName;
-      }
+    if (focused) {
+      snapshot.focusedOutputName = focused->connectorName;
     }
 
     const bool allOutputs = outputSelector == "all";
     std::string_view connector;
     if (outputSelector == "focused") {
       connector = snapshot.focusedOutputName;
-    } else if (!allOutputs && m_platform != nullptr) {
+    } else if (!allOutputs) {
       const std::string selector(outputSelector);
-      for (const auto& output : m_platform->wayland().outputs()) {
+      for (const auto& output : outputs) {
         if (outputMatchesSelector(selector, output)) {
           if (!connector.empty()) {
             return std::unexpected(

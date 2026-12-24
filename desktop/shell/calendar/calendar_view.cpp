@@ -21,7 +21,7 @@
 #include "ui/controls/separator.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/desktop_state.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <array>
@@ -619,12 +619,11 @@ namespace calendar_view {
         eventRow->setStyleRadius(Style::radiusSm, options.scale);
         auto area = ui::actionItem(
             std::move(eventRow),
-            [platform = options.platform, url = link] {
+            [wayland = options.wayland, url = link] {
               // Requesting the token dispatches Wayland events and can destroy the input dispatcher.
-              DeferredCall::callLater([platform, url] {
-                const std::string token = platform != nullptr
-                    ? platform->wayland().requestActivationToken(platform->wayland().lastPointerSurface())
-                    : std::string{};
+              DeferredCall::callLater([wayland, url] {
+                const std::string token =
+                    wayland != nullptr ? wayland->requestActivationToken(wayland->lastPointerSurface()) : std::string{};
                 (void)net::openInBrowser(url, token);
               });
             },

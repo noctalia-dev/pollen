@@ -2,9 +2,6 @@
 
 class ClipboardService;
 class CalendarService;
-namespace umbriel {
-  class DesktopState;
-}
 class ConfigService;
 class FileWatcher;
 class HttpClient;
@@ -32,7 +29,7 @@ struct DesktopWidgetScriptDeps {
 
 struct DesktopWidgetRuntimeServices {
   CalendarService* calendar = nullptr;
-  umbriel::DesktopState* platform = nullptr;
+  WaylandConnection* wayland = nullptr;
   PipeWireService* pipewire = nullptr;
   PipeWireSpectrum* pipewireSpectrum = nullptr;
   const WeatherService* weather = nullptr;

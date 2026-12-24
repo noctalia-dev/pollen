@@ -12,6 +12,7 @@
 namespace umbriel {
   class DesktopState;
 }
+class WaylandConnection;
 struct wl_output;
 
 namespace shell::dock {
@@ -56,7 +57,9 @@ namespace shell::dock {
     // Menu text and actions can change without invalidating the current gesture.
     std::uint64_t revision = 0;
 
-    void update(umbriel::DesktopState& platform, wl_output* output, const DockWidgetOptions& options);
+    void update(
+        umbriel::DesktopState& platform, WaylandConnection& wayland, wl_output* output, const DockWidgetOptions& options
+    );
     void project(
         std::vector<OutputSnapshot> outputs, std::optional<std::string> focus, std::span<const DesktopEntry> entries,
         const DockWidgetOptions& options

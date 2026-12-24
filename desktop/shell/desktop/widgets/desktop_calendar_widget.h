@@ -12,9 +12,7 @@ class CalendarService;
 class ConfigService;
 class Flex;
 class InputArea;
-namespace umbriel {
-  class DesktopState;
-}
+class WaylandConnection;
 class Label;
 class Renderer;
 class ScrollView;
@@ -27,9 +25,7 @@ public:
     bool showEventsLocation = false;
   };
 
-  DesktopCalendarWidget(
-      ConfigService* config, CalendarService* calendar, umbriel::DesktopState* platform, Options options
-  );
+  DesktopCalendarWidget(ConfigService* config, CalendarService* calendar, WaylandConnection* wayland, Options options);
   ~DesktopCalendarWidget() override;
 
   void create() override;
@@ -50,7 +46,7 @@ private:
 
   ConfigService* m_config = nullptr;
   CalendarService* m_calendar = nullptr;
-  umbriel::DesktopState* m_platform = nullptr;
+  WaylandConnection* m_wayland = nullptr;
   bool m_showEvents = true;
   bool m_showWeekNumbers = false;
   bool m_showEventsLocation = false;

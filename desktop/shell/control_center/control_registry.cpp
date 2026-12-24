@@ -25,6 +25,7 @@
 #include "theme/theme_service.h"
 #include "time/time_format.h"
 #include "umbriel/desktop_state.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <array>
@@ -116,12 +117,10 @@ namespace {
 
   class NightlightTile final : public ControlTile {
   public:
-    NightlightTile(GammaService* svc, umbriel::DesktopState* platform) : m_svc(svc), m_platform(platform) {}
+    NightlightTile(GammaService* svc, WaylandConnection* wayland) : m_svc(svc), m_wayland(wayland) {}
     std::string defaultLabel() const override { return i18n::tr("control-center.tiles.nightlight"); }
     bool enabled() const override {
-      return m_svc != nullptr
-          && m_platform != nullptr
-          && m_platform->wayland().extension<ShellGlobals>().gammaControlManager();
+      return m_svc != nullptr && m_wayland != nullptr && m_wayland->extension<ShellGlobals>().gammaControlManager();
     }
     std::string status() const override {
       if (m_svc == nullptr) {
@@ -164,7 +163,7 @@ namespace {
 
   private:
     GammaService* m_svc;
-    umbriel::DesktopState* m_platform;
+    WaylandConnection* m_wayland;
   };
 
   class NotificationTile final : public ControlTile {
@@ -683,7 +682,7 @@ namespace {
           .labelKey = "control-center.tiles.bluetooth",
           .icon = BluetoothTile::kIconOn,
       }),
-      tile<NightlightTile, &ControlCenterServices::nightLight, &ControlCenterServices::platform>({
+      tile<NightlightTile, &ControlCenterServices::nightLight, &ControlCenterServices::wayland>({
           .id = "tile:nightlight",
           .labelKey = "control-center.tiles.nightlight",
           .icon = NightlightTile::kIconOff,

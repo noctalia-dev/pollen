@@ -11,6 +11,7 @@
 #include "ui/style.h"
 #include "umbriel/desktop_state.h"
 #include "wayland/surface.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <cmath>
@@ -68,13 +69,13 @@ namespace {
 } // namespace
 
 DockWidget::DockWidget(
-    umbriel::DesktopState& platform, ConfigService& config, wl_output* output, DockWidgetOptions options,
-    std::string position
+    umbriel::DesktopState& platform, WaylandConnection& wayland, ConfigService& config, wl_output* output,
+    DockWidgetOptions options, std::string position
 )
-    : m_platform(platform), m_config(config), m_output(output), m_options(std::move(options)),
+    : m_platform(platform), m_wayland(wayland), m_config(config), m_output(output), m_options(std::move(options)),
       m_position(std::move(position)), m_vertical(m_position == "left" || m_position == "right"),
       m_reverse(m_position == "bottom" || m_position == "right"),
-      m_actions(platform, config, m_model, m_options, *this, output) {
+      m_actions(platform, wayland, config, m_model, m_options, *this, output) {
   m_actions.onOpen = [this] {
     cancelTooltip();
     resetLens();
@@ -113,7 +114,7 @@ void DockWidget::doUpdate(Renderer&) {
   const auto generation = m_model.generation;
   const auto revision = m_model.revision;
   const auto focus = m_model.focused;
-  m_model.update(m_platform, m_output, m_options);
+  m_model.update(m_platform, m_wayland, m_output, m_options);
   m_reveal |= focus != m_model.focused;
   if (generation != m_model.generation) {
     m_rebuild = true;
@@ -651,7 +652,7 @@ void DockWidget::revealActive() {
 
 void DockWidget::activateWorkspace(std::size_t index) {
   const auto& group = m_model.groups[index];
-  if (m_platform.wayland().outputs().find(group.output)) {
+  if (m_wayland.outputs().find(group.output)) {
     m_reveal = true;
     m_platform.activateWorkspace(group.output, group.workspace);
   }
