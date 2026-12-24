@@ -310,48 +310,48 @@ std::optional<ColorSpec> WidgetConfig::getOptionalColorSpec(const std::string& k
 
 bool WidgetConfig::hasSetting(const std::string& key) const { return findSetting(key) != nullptr; }
 
-WidgetBarCapsuleSpec resolveWidgetBarCapsuleSpec(const BarConfig& bar, const WidgetConfig* widget) {
-  WidgetBarCapsuleSpec spec{};
-  const bool widgetHasCapsuleKey = widget != nullptr && widget->hasSetting("capsule");
-  const bool widgetHasFillKey = widget != nullptr && widget->hasSetting("capsule_fill");
-  const bool widgetHasBorderKey = widget != nullptr && widget->hasSetting("capsule_border");
+WidgetBackgroundSpec resolveWidgetBackgroundSpec(const BarConfig& bar, const WidgetConfig* widget) {
+  WidgetBackgroundSpec spec{};
+  const bool widgetHasBackgroundKey = widget != nullptr && widget->hasSetting("background.enabled");
+  const bool widgetHasFillKey = widget != nullptr && widget->hasSetting("background.color");
+  const bool widgetHasBorderKey = widget != nullptr && widget->hasSetting("background.border_color");
 
-  if (widgetHasCapsuleKey) {
-    spec.enabled = widget->getBool("capsule", false);
+  if (widgetHasBackgroundKey) {
+    spec.enabled = widget->getBool("background.enabled", false);
   } else {
-    spec.enabled = bar.widgetCapsuleDefault;
+    spec.enabled = bar.widgetBackgroundEnabled;
   }
 
-  spec.padding = bar.widgetCapsulePadding;
-  if (widget != nullptr && widget->hasSetting("capsule_padding")) {
+  spec.padding = bar.widgetBackgroundPadding;
+  if (widget != nullptr && widget->hasSetting("background.padding")) {
     spec.padding = std::clamp(
-        static_cast<float>(widget->getDouble("capsule_padding", static_cast<double>(spec.padding))), 0.0F, 48.0F
+        static_cast<float>(widget->getDouble("background.padding", static_cast<double>(spec.padding))), 0.0F, 48.0F
     );
   }
-  if (bar.widgetCapsuleRadius.has_value()) {
-    spec.radius = std::clamp(static_cast<float>(*bar.widgetCapsuleRadius), 0.0F, 80.0F);
+  if (bar.widgetBackgroundRadius.has_value()) {
+    spec.radius = std::clamp(static_cast<float>(*bar.widgetBackgroundRadius), 0.0F, 80.0F);
   }
   if (widget != nullptr) {
-    const auto radius = widget->settings.find("capsule_radius");
+    const auto radius = widget->settings.find("background.radius");
     if (radius != widget->settings.end()
         && (std::holds_alternative<double>(radius->second) || std::holds_alternative<std::int64_t>(radius->second))) {
       spec.radius = std::clamp(
-          static_cast<float>(widget->getDouble("capsule_radius", static_cast<double>(spec.radius.value_or(0.0F)))),
+          static_cast<float>(widget->getDouble("background.radius", static_cast<double>(spec.radius.value_or(0.0F)))),
           0.0F, 80.0F
       );
     }
   }
-  spec.borderWidth = bar.widgetCapsuleBorderWidth;
-  if (widget != nullptr && widget->hasSetting("capsule_border_width")) {
+  spec.borderWidth = bar.widgetBackgroundBorderWidth;
+  if (widget != nullptr && widget->hasSetting("background.border_width")) {
     spec.borderWidth = pollen::desktop::config::schema::applyRange(
-        static_cast<float>(widget->getDouble("capsule_border_width", static_cast<double>(spec.borderWidth))),
-        pollen::desktop::config::schema::kBarCapsuleBorderWidthRange
+        static_cast<float>(widget->getDouble("background.border_width", static_cast<double>(spec.borderWidth))),
+        pollen::desktop::config::schema::kBarWidgetBackgroundBorderWidthRange
     );
   }
-  spec.opacity = bar.widgetCapsuleOpacity;
-  if (widget != nullptr && widget->hasSetting("capsule_opacity")) {
+  spec.opacity = bar.widgetBackgroundOpacity;
+  if (widget != nullptr && widget->hasSetting("background.opacity")) {
     spec.opacity = std::clamp(
-        static_cast<float>(widget->getDouble("capsule_opacity", static_cast<double>(spec.opacity))), 0.0F, 1.0F
+        static_cast<float>(widget->getDouble("background.opacity", static_cast<double>(spec.opacity))), 0.0F, 1.0F
     );
   }
   spec.hoverHighlight = bar.hoverHighlight;
@@ -361,34 +361,34 @@ WidgetBarCapsuleSpec resolveWidgetBarCapsuleSpec(const BarConfig& bar, const Wid
   }
 
   if (widgetHasFillKey) {
-    spec.fill = widget->getColorSpec("capsule_fill", bar.widgetCapsuleFill, "widget.capsule_fill");
+    spec.fill = widget->getColorSpec("background.color", bar.widgetBackgroundColor, "widget.background.color");
   } else {
-    spec.fill = bar.widgetCapsuleFill;
+    spec.fill = bar.widgetBackgroundColor;
   }
 
   if (widgetHasBorderKey) {
-    spec.border = widget->getOptionalColorSpec("capsule_border", "widget.capsule_border");
-  } else if (bar.widgetCapsuleBorderSpecified) {
-    spec.border = bar.widgetCapsuleBorder;
+    spec.border = widget->getOptionalColorSpec("background.border_color", "widget.background.border_color");
+  } else if (bar.widgetBackgroundBorderSpecified) {
+    spec.border = bar.widgetBackgroundBorderColor;
   } else {
     spec.border = std::nullopt;
   }
 
-  if (widget != nullptr && widget->hasSetting("capsule_foreground")) {
-    spec.foreground = widget->getOptionalColorSpec("capsule_foreground", "widget.capsule_foreground");
-  } else if (bar.widgetCapsuleForeground.has_value()) {
-    spec.foreground = bar.widgetCapsuleForeground;
+  if (widget != nullptr && widget->hasSetting("background.foreground")) {
+    spec.foreground = widget->getOptionalColorSpec("background.foreground", "widget.background.foreground");
+  } else if (bar.widgetBackgroundForeground.has_value()) {
+    spec.foreground = bar.widgetBackgroundForeground;
   } else {
     spec.foreground = std::nullopt;
   }
   return spec;
 }
 
-const BarCapsuleGroupStyle* findBarCapsuleGroupStyle(const BarConfig& bar, const std::string& id) {
+const BarGroup* findBarGroup(const BarConfig& bar, const std::string& id) {
   if (id.empty()) {
     return nullptr;
   }
-  for (const auto& group : bar.widgetCapsuleGroups) {
+  for (const auto& group : bar.groups) {
     if (group.id == id) {
       return &group;
     }
@@ -397,10 +397,10 @@ const BarCapsuleGroupStyle* findBarCapsuleGroupStyle(const BarConfig& bar, const
 }
 
 namespace {
-  void collectCapsuleGroupRefs(const std::vector<std::string>& lane, std::set<std::string>& out) {
+  void collectGroupRefs(const std::vector<std::string>& lane, std::set<std::string>& out) {
     for (const auto& entry : lane) {
-      if (isCapsuleGroupToken(entry)) {
-        out.insert(capsuleGroupTokenId(entry));
+      if (isGroupToken(entry)) {
+        out.insert(groupTokenId(entry));
       }
     }
   }
@@ -411,35 +411,34 @@ namespace {
   }
 } // namespace
 
-std::set<std::string> capsuleGroupRefsForBarScope(const BarConfig& bar) {
+std::set<std::string> groupRefsForBarScope(const BarConfig& bar) {
   std::set<std::string> refs;
-  collectCapsuleGroupRefs(bar.startWidgets, refs);
-  collectCapsuleGroupRefs(bar.centerWidgets, refs);
-  collectCapsuleGroupRefs(bar.endWidgets, refs);
+  collectGroupRefs(bar.startWidgets, refs);
+  collectGroupRefs(bar.centerWidgets, refs);
+  collectGroupRefs(bar.endWidgets, refs);
   for (const auto& ovr : bar.monitorOverrides) {
-    if (ovr.widgetCapsuleGroups.has_value()) {
+    if (ovr.groups.has_value()) {
       continue;
     }
-    collectCapsuleGroupRefs(effectiveLane(ovr.startWidgets, bar.startWidgets), refs);
-    collectCapsuleGroupRefs(effectiveLane(ovr.centerWidgets, bar.centerWidgets), refs);
-    collectCapsuleGroupRefs(effectiveLane(ovr.endWidgets, bar.endWidgets), refs);
+    collectGroupRefs(effectiveLane(ovr.startWidgets, bar.startWidgets), refs);
+    collectGroupRefs(effectiveLane(ovr.centerWidgets, bar.centerWidgets), refs);
+    collectGroupRefs(effectiveLane(ovr.endWidgets, bar.endWidgets), refs);
   }
   return refs;
 }
 
-std::set<std::string> capsuleGroupRefsForMonitorScope(const BarConfig& bar, const BarMonitorOverride& monitorOverride) {
+std::set<std::string> groupRefsForMonitorScope(const BarConfig& bar, const BarMonitorOverride& monitorOverride) {
   std::set<std::string> refs;
-  collectCapsuleGroupRefs(effectiveLane(monitorOverride.startWidgets, bar.startWidgets), refs);
-  collectCapsuleGroupRefs(effectiveLane(monitorOverride.centerWidgets, bar.centerWidgets), refs);
-  collectCapsuleGroupRefs(effectiveLane(monitorOverride.endWidgets, bar.endWidgets), refs);
+  collectGroupRefs(effectiveLane(monitorOverride.startWidgets, bar.startWidgets), refs);
+  collectGroupRefs(effectiveLane(monitorOverride.centerWidgets, bar.centerWidgets), refs);
+  collectGroupRefs(effectiveLane(monitorOverride.endWidgets, bar.endWidgets), refs);
   return refs;
 }
 
-std::vector<BarCapsuleGroupStyle> reconcileCapsuleGroups(
-    const std::vector<BarCapsuleGroupStyle>& current, const std::vector<BarCapsuleGroupStyle>& base,
-    const std::set<std::string>& referenced
+std::vector<BarGroup> reconcileGroups(
+    const std::vector<BarGroup>& current, const std::vector<BarGroup>& base, const std::set<std::string>& referenced
 ) {
-  std::vector<BarCapsuleGroupStyle> out;
+  std::vector<BarGroup> out;
   out.reserve(current.size() + base.size());
   std::vector<bool> consumed(current.size(), false);
   for (const auto& baseGroup : base) {
@@ -464,20 +463,20 @@ std::vector<BarCapsuleGroupStyle> reconcileCapsuleGroups(
   return out;
 }
 
-WidgetBarCapsuleSpec capsuleSpecFromGroup(const BarConfig& bar, const BarCapsuleGroupStyle& group) {
-  WidgetBarCapsuleSpec spec;
-  spec.enabled = true;
+WidgetBackgroundSpec backgroundSpecFromGroup(const BarConfig& bar, const BarGroup& group) {
+  WidgetBackgroundSpec spec;
+  spec.enabled = group.backgroundEnabled;
   spec.group = group.id;
   spec.fill = group.fill;
   spec.border = group.borderSpecified ? group.border : std::nullopt;
   spec.borderWidth = group.borderWidth;
   spec.foreground = group.foreground;
   spec.padding = group.padding;
-  // "Auto" radius (no explicit group radius) inherits the bar's capsule radius; unset at both levels = pill.
+  // "Auto" radius (no explicit group radius) inherits the bar's background radius; unset at both levels = pill.
   if (group.radius.has_value()) {
     spec.radius = group.radius;
-  } else if (bar.widgetCapsuleRadius.has_value()) {
-    spec.radius = std::clamp(static_cast<float>(*bar.widgetCapsuleRadius), 0.0F, 80.0F);
+  } else if (bar.widgetBackgroundRadius.has_value()) {
+    spec.radius = std::clamp(static_cast<float>(*bar.widgetBackgroundRadius), 0.0F, 80.0F);
   } else {
     spec.radius = std::nullopt;
   }
@@ -496,20 +495,18 @@ WidgetBarCapsuleSpec capsuleSpecFromGroup(const BarConfig& bar, const BarCapsule
   return spec;
 }
 
-using pollen::desktop::ipc::kCapsuleGroupTokenPrefix;
+using pollen::desktop::ipc::kGroupTokenPrefix;
 
-bool isCapsuleGroupToken(std::string_view laneEntry) { return laneEntry.starts_with(kCapsuleGroupTokenPrefix); }
+bool isGroupToken(std::string_view laneEntry) { return laneEntry.starts_with(kGroupTokenPrefix); }
 
-std::string capsuleGroupTokenId(std::string_view laneEntry) {
-  if (!isCapsuleGroupToken(laneEntry)) {
+std::string groupTokenId(std::string_view laneEntry) {
+  if (!isGroupToken(laneEntry)) {
     return {};
   }
-  return std::string(laneEntry.substr(kCapsuleGroupTokenPrefix.size()));
+  return std::string(laneEntry.substr(kGroupTokenPrefix.size()));
 }
 
-std::string makeCapsuleGroupToken(std::string_view groupId) {
-  return std::string(kCapsuleGroupTokenPrefix) + std::string(groupId);
-}
+std::string makeGroupToken(std::string_view groupId) { return std::string(kGroupTokenPrefix) + std::string(groupId); }
 
 std::optional<LengthSpec> parsePercentLength(std::string_view text) {
   const std::string trimmed = StringUtils::trim(text);
@@ -592,7 +589,7 @@ CommonWidgetOptions resolveCommonWidgetOptions(
   options.contentScale = resolveWidgetContentScale(barScale, widget);
   options.fontScale = resolveWidgetFontScale(bar.font.scale, widget);
   options.font = {.weight = FontWeight{bar.font.weight}, .family = bar.font.family, .italic = bar.font.italic};
-  options.capsule = resolveWidgetBarCapsuleSpec(bar, widget);
+  options.background = resolveWidgetBackgroundSpec(bar, widget);
   if (widget == nullptr) {
     return options;
   }

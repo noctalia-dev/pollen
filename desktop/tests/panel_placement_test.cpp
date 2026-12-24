@@ -181,8 +181,8 @@ namespace {
     bottomBar.centerWidgets = {"launcher", "dock"};
     auto top = bar("top", "top");
     top.startWidgets = {"my-wallpaper"};
-    top.endWidgets = {makeCapsuleGroupToken("g")};
-    top.widgetCapsuleGroups = {{.id = "g", .members = {"session"}}};
+    top.endWidgets = {makeGroupToken("g")};
+    top.groups = {{.id = "g", .members = {"session"}}};
     std::unordered_map<std::string, WidgetConfig> widgets;
     widgets["my-wallpaper"].type = "wallpaper";
     std::array bars{slot(bottomBar), slot(top)};
@@ -195,8 +195,10 @@ namespace {
     // An opening bar beats the widget, and the anchor bar beats both.
     TEST_CHECK(source("wallpaper", "", "bottom") == "bottom");
     TEST_CHECK(source("wallpaper", "bottom", "top") == "bottom");
-    // A disabled group shows nothing, and a hidden bar can't host a panel.
-    top.widgetCapsuleGroups[0].enabled = false;
+    // Removing the background keeps the group active, but disabling the group hides its widgets.
+    top.groups[0].backgroundEnabled = false;
+    TEST_CHECK(source("session") == "top");
+    top.groups[0].enabled = false;
     TEST_CHECK(source("session") == "bottom");
     bars[1].joinable = false;
     TEST_CHECK(source("wallpaper") == "bottom");

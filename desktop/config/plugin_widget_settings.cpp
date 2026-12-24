@@ -37,7 +37,19 @@ namespace settings {
       spec.schema.key = field.key;
       spec.literalLabel = translate(field.labelKey);
       spec.literalDescription = translate(field.descriptionKey);
-      spec.advanced = field.advanced;
+      spec.secret = field.secret;
+      const auto& section = field.section;
+      if (section == "essential"
+          || section == "content"
+          || section == "appearance"
+          || section == "behavior"
+          || section == "background"
+          || section == "actions") {
+        spec.group = section;
+      } else if (!section.empty()) {
+        spec.group = "plugin:" + section;
+        spec.literalGroup = translate(section);
+      }
       spec.schema.minValue = field.minValue;
       spec.schema.maxValue = field.maxValue;
       spec.schema.step = field.step;

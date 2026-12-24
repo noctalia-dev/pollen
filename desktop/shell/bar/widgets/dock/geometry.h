@@ -16,7 +16,8 @@ namespace shell::dock {
     bool operator==(const Metrics&) const = default;
   };
 
-  Metrics metrics(const DockWidgetOptions& options, float thickness, float scale, float capsuleFraction, float border);
+  Metrics
+  metrics(const DockWidgetOptions& options, float thickness, float scale, float backgroundFraction, float border);
 
   constexpr float kActiveGroupBorder = 2;
 

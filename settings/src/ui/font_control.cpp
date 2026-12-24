@@ -125,18 +125,13 @@ namespace pollen::parts {
     const auto& current = model.get(field);
     StringList labels;
     std::vector<Value> values;
-    const bool widget = field.storage == Storage::Widget;
-    if (widget) {
-      labels.push_back(i18n::tr("settings.controls.inherit"));
-      values.emplace_back(std::string{});
-    }
     auto weights = ::text::availableLabelFontWeights(model.fontFamily(setting(field.fontFamilyFrom)));
-    const auto currentWeight = widget ? std::get<std::string>(current) : std::to_string(std::get<int>(current));
+    const auto currentWeight = std::to_string(std::get<int>(current));
     for (const auto weight : weights) {
       const auto n = static_cast<int>(weight);
       const auto key = std::to_string(n);
       labels.push_back(i18n::tr("settings.controls.font-weights." + key));
-      values.push_back(widget ? Value(key) : Value(n));
+      values.emplace_back(n);
     }
     if (!std::ranges::contains(values, current)) {
       labels.push_back(i18n::tr("settings.controls.font-weights." + currentWeight));

@@ -21,13 +21,13 @@ namespace pollen::desktop::config::schema {
     // optional BarMonitorOverride fields, declared once so the two schemas can't
     // drift apart.
     constexpr Range<std::int64_t> kBarThicknessRange{10, 300};
-    constexpr Range<float> kBarCapsuleThicknessRange{0.1F, 1.0F};
+    constexpr Range<float> kBarWidgetBackgroundThicknessRange{0.1F, 1.0F};
     constexpr Range<float> kBarScaleRange{0.5F, 4.0F};
-    constexpr Range<float> kBarCapsulePaddingRange{0.0F, 48.0F};
-    constexpr Range<float> kBarCapsuleRadiusRangeF{0.0F, 80.0F};
-    constexpr Range<double> kBarCapsulePaddingRangeD{0.0, 48.0};
-    constexpr Range<double> kBarCapsuleRadiusRangeD{0.0, 80.0};
-    constexpr Range<double> kBarCapsuleOpacityRangeD{0.0, 1.0};
+    constexpr Range<float> kBarWidgetBackgroundPaddingRange{0.0F, 48.0F};
+    constexpr Range<float> kBarWidgetBackgroundRadiusRangeF{0.0F, 80.0F};
+    constexpr Range<double> kBarWidgetBackgroundPaddingRangeD{0.0, 48.0};
+    constexpr Range<double> kBarWidgetBackgroundRadiusRangeD{0.0, 80.0};
+    constexpr Range<double> kBarWidgetBackgroundOpacityRangeD{0.0, 1.0};
 
     const Schema<BarFontConfig>& barFontSchema() {
       static const Schema<BarFontConfig> s = {
@@ -49,11 +49,11 @@ namespace pollen::desktop::config::schema {
       return s;
     }
 
-    // The capsule_border pair: a bool "specified" flag plus an optional<ColorSpec>.
+    // The border_color pair: a bool "specified" flag plus an optional<ColorSpec>.
     // A present key (even empty) sets specified=true; an empty value means "no
     // outline" (nullopt). Emitted only when specified, as the color or empty string.
     template <typename Struct>
-    Field<Struct> capsuleBorderField(
+    Field<Struct> backgroundBorderField(
         std::optional<ColorSpec> Struct::* colorMember, bool Struct::* specifiedMember, std::string_view key
     ) {
       return custom<Struct>(
@@ -84,41 +84,43 @@ namespace pollen::desktop::config::schema {
       );
     }
 
-    const Schema<BarCapsuleGroupStyle>& barCapsuleGroupSchema() {
-      static const Schema<BarCapsuleGroupStyle> s = {
-          // id is trimmed; empty-id rows are dropped by the consuming keep predicate.
-          custom<BarCapsuleGroupStyle>(
-              ipc::capsule::id,
-              [](const toml::table& tbl, BarCapsuleGroupStyle& out, std::string_view parentPath, Diagnostics& diag) {
-                if (auto v = tbl[ipc::capsule::id].value<std::string>()) {
-                  out.id = StringUtils::trim(*v);
-                } else {
-                  warnWrongType(tbl, ipc::capsule::id, parentPath, diag, "a string");
-                }
-              },
-              [](toml::table& tbl, const BarCapsuleGroupStyle& in) { tbl.insert_or_assign(ipc::capsule::id, in.id); }
-          ),
-          field(&BarCapsuleGroupStyle::enabled, ipc::capsule::enabled),
-          field(&BarCapsuleGroupStyle::members, ipc::capsule::members),
-          colorField(&BarCapsuleGroupStyle::fill, ipc::capsule::fill),
-          capsuleBorderField(
-              &BarCapsuleGroupStyle::border, &BarCapsuleGroupStyle::borderSpecified, ipc::capsule::border
-          ),
-          field(&BarCapsuleGroupStyle::borderWidth, ipc::capsule::borderWidth, kBarCapsuleBorderWidthRange),
-          optionalColorField(&BarCapsuleGroupStyle::foreground, ipc::capsule::foreground),
-          field(&BarCapsuleGroupStyle::padding, ipc::capsule::padding, kBarCapsulePaddingRange),
-          optionalFloatField(&BarCapsuleGroupStyle::radius, ipc::capsule::radius, kBarCapsuleRadiusRangeF),
-          field(&BarCapsuleGroupStyle::opacity, ipc::capsule::opacity, kUnitRange),
-          field(&BarCapsuleGroupStyle::accordion, ipc::capsule::accordion),
-          enumField(&BarCapsuleGroupStyle::accordionDirection, ipc::capsule::direction, kBarAccordionDirections),
-          optionalIntField(
-              &BarCapsuleGroupStyle::accordionDurationMs, ipc::capsule::duration, kBarCapsuleAccordionMsRange
-          ),
-          optionalIntField(&BarCapsuleGroupStyle::accordionDelayMs, ipc::capsule::delay, kBarCapsuleAccordionMsRange),
-          optionalIntField(&BarCapsuleGroupStyle::widgetSpacing, ipc::capsule::spacing),
-      };
-      return s;
-    }
+  } // namespace
+  const Schema<BarGroup>& barGroupSchema() {
+    static const Schema<BarGroup> background = {
+        field(&BarGroup::backgroundEnabled, ipc::group::enabled),
+        colorField(&BarGroup::fill, ipc::group::color),
+        backgroundBorderField(&BarGroup::border, &BarGroup::borderSpecified, ipc::group::borderColor),
+        field(&BarGroup::borderWidth, ipc::group::borderWidth, kBarWidgetBackgroundBorderWidthRange),
+        optionalColorField(&BarGroup::foreground, ipc::group::foreground),
+        field(&BarGroup::padding, ipc::group::padding, kBarWidgetBackgroundPaddingRange),
+        optionalFloatField(&BarGroup::radius, ipc::group::radius, kBarWidgetBackgroundRadiusRangeF),
+        field(&BarGroup::opacity, ipc::group::opacity, kUnitRange),
+    };
+    static const Schema<BarGroup> s = {
+        // id is trimmed; empty-id rows are dropped by the consuming keep predicate.
+        custom<BarGroup>(
+            ipc::group::id,
+            [](const toml::table& tbl, BarGroup& out, std::string_view parentPath, Diagnostics& diag) {
+              if (auto v = tbl[ipc::group::id].value<std::string>()) {
+                out.id = StringUtils::trim(*v);
+              } else {
+                warnWrongType(tbl, ipc::group::id, parentPath, diag, "a string");
+              }
+            },
+            [](toml::table& tbl, const BarGroup& in) { tbl.insert_or_assign(ipc::group::id, in.id); }
+        ),
+        field(&BarGroup::enabled, ipc::group::enabled),
+        field(&BarGroup::members, ipc::group::members),
+        subTable(ipc::group::background, background),
+        field(&BarGroup::accordion, ipc::group::accordion),
+        enumField(&BarGroup::accordionDirection, ipc::group::direction, kBarAccordionDirections),
+        optionalIntField(&BarGroup::accordionDurationMs, ipc::group::duration, kBarGroupAccordionMsRange),
+        optionalIntField(&BarGroup::accordionDelayMs, ipc::group::delay, kBarGroupAccordionMsRange),
+        optionalIntField(&BarGroup::widgetSpacing, ipc::group::spacing),
+    };
+    return s;
+  }
+  namespace {
 
     // Bar layer accepts top|overlay|auto (concrete string member); anything else warns.
     Field<BarConfig> barLayerField() {
@@ -179,6 +181,20 @@ namespace pollen::desktop::config::schema {
   } // namespace
 
   const Schema<BarConfig>& barFieldsSchema() {
+    static const Schema<BarConfig> background = {
+        field(&BarConfig::widgetBackgroundThickness, "thickness", kBarWidgetBackgroundThicknessRange),
+        field(&BarConfig::widgetBackgroundEnabled, ipc::group::enabled),
+        colorField(&BarConfig::widgetBackgroundColor, ipc::group::color),
+        optionalColorField(&BarConfig::widgetBackgroundForeground, ipc::group::foreground),
+        field(&BarConfig::widgetBackgroundPadding, ipc::group::padding, kBarWidgetBackgroundPaddingRange),
+        optionalDoubleField(&BarConfig::widgetBackgroundRadius, ipc::group::radius, kBarWidgetBackgroundRadiusRangeD),
+        field(&BarConfig::widgetBackgroundOpacity, ipc::group::opacity, kUnitRange),
+        backgroundBorderField(
+            &BarConfig::widgetBackgroundBorderColor, &BarConfig::widgetBackgroundBorderSpecified,
+            ipc::group::borderColor
+        ),
+        field(&BarConfig::widgetBackgroundBorderWidth, ipc::group::borderWidth, kBarWidgetBackgroundBorderWidthRange),
+    };
     static const Schema<BarConfig> s = {
         field(&BarConfig::enabled, "enabled"),
         field(&BarConfig::autoHide, ipc::kAutoHide),
@@ -201,26 +217,17 @@ namespace pollen::desktop::config::schema {
         field(&BarConfig::marginOppositeEdge, "margin_opposite_edge"),
         field(&BarConfig::padding, "padding"),
         field(&BarConfig::widgetSpacing, "widget_spacing"),
-        field(&BarConfig::capsuleThickness, "capsule_thickness", kBarCapsuleThicknessRange),
         field(&BarConfig::scale, "scale", kBarScaleRange),
         subTable(&BarConfig::font, "font", barFontSchema()),
         field(&BarConfig::startWidgets, "start"),
         field(&BarConfig::centerWidgets, "center"),
         field(&BarConfig::endWidgets, "end"),
-        field(&BarConfig::widgetCapsuleDefault, "capsule"),
-        colorField(&BarConfig::widgetCapsuleFill, "capsule_fill"),
-        optionalColorField(&BarConfig::widgetCapsuleForeground, "capsule_foreground"),
+        subTable("widget_background", background),
         optionalColorField(&BarConfig::widgetColor, "color"),
         optionalColorField(&BarConfig::widgetIconColor, "icon_color"),
-        arrayOf<BarConfig, BarCapsuleGroupStyle>(
-            &BarConfig::widgetCapsuleGroups, ipc::capsule::groups, barCapsuleGroupSchema(),
-            [](const BarCapsuleGroupStyle& g) { return !g.id.empty(); }
+        arrayOf<BarConfig, BarGroup>(
+            &BarConfig::groups, ipc::group::groups, barGroupSchema(), [](const BarGroup& g) { return !g.id.empty(); }
         ),
-        field(&BarConfig::widgetCapsulePadding, "capsule_padding", kBarCapsulePaddingRange),
-        optionalDoubleField(&BarConfig::widgetCapsuleRadius, "capsule_radius", kBarCapsuleRadiusRangeD),
-        field(&BarConfig::widgetCapsuleOpacity, "capsule_opacity", kUnitRange),
-        capsuleBorderField(&BarConfig::widgetCapsuleBorder, &BarConfig::widgetCapsuleBorderSpecified, "capsule_border"),
-        field(&BarConfig::widgetCapsuleBorderWidth, "capsule_border_width", kBarCapsuleBorderWidthRange),
         field(&BarConfig::hoverHighlight, "hover_highlight"),
         field(&BarConfig::showTooltip, "show_tooltip"),
         subTable(&BarConfig::deadZone, "dead_zone", barDeadZoneSchema()),
@@ -230,6 +237,31 @@ namespace pollen::desktop::config::schema {
   }
 
   const Schema<BarMonitorOverride>& barMonitorOverrideSchema() {
+    static const Schema<BarMonitorOverride> background = {
+        optionalFloatField(
+            &BarMonitorOverride::widgetBackgroundThickness, "thickness", kBarWidgetBackgroundThicknessRange
+        ),
+        optionalBoolField(&BarMonitorOverride::widgetBackgroundEnabled, ipc::group::enabled),
+        optionalColorField(&BarMonitorOverride::widgetBackgroundColor, ipc::group::color),
+        optionalColorField(&BarMonitorOverride::widgetBackgroundForeground, ipc::group::foreground),
+        optionalDoubleField(
+            &BarMonitorOverride::widgetBackgroundPadding, ipc::group::padding, kBarWidgetBackgroundPaddingRangeD
+        ),
+        optionalDoubleField(
+            &BarMonitorOverride::widgetBackgroundRadius, ipc::group::radius, kBarWidgetBackgroundRadiusRangeD
+        ),
+        optionalDoubleField(
+            &BarMonitorOverride::widgetBackgroundOpacity, ipc::group::opacity, kBarWidgetBackgroundOpacityRangeD
+        ),
+        backgroundBorderField(
+            &BarMonitorOverride::widgetBackgroundBorderColor, &BarMonitorOverride::widgetBackgroundBorderSpecified,
+            ipc::group::borderColor
+        ),
+        optionalFloatField(
+            &BarMonitorOverride::widgetBackgroundBorderWidth, ipc::group::borderWidth,
+            kBarWidgetBackgroundBorderWidthRange
+        ),
+    };
     static const Schema<BarMonitorOverride> s = {
         field(&BarMonitorOverride::match, "match"),
         field(&BarMonitorOverride::position, "position"),
@@ -275,56 +307,17 @@ namespace pollen::desktop::config::schema {
         optionalIntField(&BarMonitorOverride::widgetSpacing, "widget_spacing"),
         optionalFloatField(&BarMonitorOverride::scale, "scale", kBarScaleRange),
         subTable(&BarMonitorOverride::font, "font", barFontOverrideSchema()),
-        optionalFloatField(&BarMonitorOverride::capsuleThickness, "capsule_thickness", kBarCapsuleThicknessRange),
         optionalStringVectorField(&BarMonitorOverride::startWidgets, "start"),
         optionalStringVectorField(&BarMonitorOverride::centerWidgets, "center"),
         optionalStringVectorField(&BarMonitorOverride::endWidgets, "end"),
-        optionalBoolField(&BarMonitorOverride::widgetCapsuleDefault, "capsule"),
-        optionalColorField(&BarMonitorOverride::widgetCapsuleFill, "capsule_fill"),
-        optionalColorField(&BarMonitorOverride::widgetCapsuleForeground, "capsule_foreground"),
+        subTable("widget_background", background),
         optionalColorField(&BarMonitorOverride::widgetColor, "color"),
         optionalColorField(&BarMonitorOverride::widgetIconColor, "icon_color"),
-        optionalDoubleField(&BarMonitorOverride::widgetCapsulePadding, "capsule_padding", kBarCapsulePaddingRangeD),
-        optionalDoubleField(&BarMonitorOverride::widgetCapsuleRadius, "capsule_radius", kBarCapsuleRadiusRangeD),
-        optionalDoubleField(&BarMonitorOverride::widgetCapsuleOpacity, "capsule_opacity", kBarCapsuleOpacityRangeD),
-        capsuleBorderField(
-            &BarMonitorOverride::widgetCapsuleBorder, &BarMonitorOverride::widgetCapsuleBorderSpecified,
-            "capsule_border"
-        ),
-        optionalFloatField(
-            &BarMonitorOverride::widgetCapsuleBorderWidth, "capsule_border_width", kBarCapsuleBorderWidthRange
-        ),
         optionalBoolField(&BarMonitorOverride::hoverHighlight, "hover_highlight"),
         optionalBoolField(&BarMonitorOverride::showTooltip, "show_tooltip"),
-        // capsule_group: read-only here (overrides serialize via the resolved bar).
-        custom<BarMonitorOverride>(
-            ipc::capsule::groups,
-            [](const toml::table& tbl, BarMonitorOverride& out, std::string_view parentPath, Diagnostics& diag) {
-              const auto* arr = tbl[ipc::capsule::groups].as_array();
-              if (arr == nullptr) {
-                warnWrongType(tbl, ipc::capsule::groups, parentPath, diag, "an array of tables");
-                return;
-              }
-              std::vector<BarCapsuleGroupStyle> groups;
-              for (std::size_t index = 0; index < arr->size(); ++index) {
-                const auto& node = (*arr)[index];
-                const auto* sub = node.as_table();
-                if (sub == nullptr) {
-                  warnWrongType(
-                      diag, joinPath(parentPath, ipc::capsule::groups) + '[' + std::to_string(index) + ']', node,
-                      "a table"
-                  );
-                  continue;
-                }
-                BarCapsuleGroupStyle g{};
-                readInto(*sub, g, barCapsuleGroupSchema(), joinPath(parentPath, ipc::capsule::groups), diag);
-                if (!g.id.empty()) {
-                  groups.push_back(std::move(g));
-                }
-              }
-              out.widgetCapsuleGroups = std::move(groups);
-            },
-            [](toml::table&, const BarMonitorOverride&) {}
+        arrayOf<BarMonitorOverride, BarGroup>(
+            &BarMonitorOverride::groups, ipc::group::groups, barGroupSchema(),
+            [](const BarGroup& g) { return !g.id.empty(); }
         ),
         subTable(&BarMonitorOverride::deadZone, "dead_zone", barDeadZoneOverrideSchema()),
     };

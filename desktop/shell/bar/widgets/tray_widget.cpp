@@ -78,8 +78,8 @@ float TrayWidget::resolvedInlineEntryGap() const {
   if (!m_matchAdjacentSpacing) {
     return m_inlineEntryGap;
   }
-  const auto& cap = barCapsuleSpec();
-  const float pad = cap.enabled ? cap.padding * m_contentScale : 0.0F;
+  const auto& spec = barBackgroundSpec();
+  const float pad = spec.enabled ? spec.padding * m_contentScale : 0.0F;
   return m_inlineEntryGap + 2.0F * pad;
 }
 
@@ -262,7 +262,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
 
   auto attachHover = [this](InputArea& area) {
     Box* box = nullptr;
-    if (barCapsuleSpec().hoverHighlight) {
+    if (barBackgroundSpec().hoverHighlight) {
       area.addChild(
           ui::box({
               .out = &box,
@@ -714,7 +714,7 @@ void TrayWidget::layoutBarItems(float cross) {
   const float after = m_isVertical ? margins.bottom : margins.right;
   const float size = m_hoverOverlays.front().area->width();
   float padding = (cross - size) * 0.5F;
-  const auto* shell = barCapsuleShell();
+  const auto* shell = barShell();
   float mainOrigin = 0.F;
   float crossOrigin = 0.F;
   if (shell) {
@@ -732,13 +732,13 @@ void TrayWidget::layoutBarItems(float cross) {
         extend(area, m_isVertical, slice);
         const auto content = bounds(area, m_isVertical);
         if (shell && entry.box) {
-          const auto& spec = barCapsuleSpec();
+          const auto& spec = barBackgroundSpec();
           highlightSegment(
               *entry.box, m_isVertical, {mainOrigin + slice.start, mainOrigin + slice.end},
               bounds(*shell, m_isVertical).size(), bounds(*shell, !m_isVertical).size(),
-              resolvedBarCapsuleRadius(shell->width(), shell->height()),
-              spec.border ? spec.borderWidth * m_contentScale : 0.F, m_contentScale, mainOrigin + content.start,
-              crossOrigin + bounds(area, !m_isVertical).start
+              resolvedBarBackgroundRadius(shell->width(), shell->height()),
+              spec.enabled && spec.border ? spec.borderWidth * m_contentScale : 0.F, m_contentScale,
+              mainOrigin + content.start, crossOrigin + bounds(area, !m_isVertical).start
           );
         } else {
           padding = std::min({padding, content.start - slice.start, slice.end - content.end});

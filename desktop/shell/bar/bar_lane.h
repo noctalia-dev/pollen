@@ -10,12 +10,12 @@ class Box;
 class Flex;
 class Node;
 
-struct BarCapsuleRun {
+struct BarWidgetRun {
   Node* shell = nullptr;
   Box* bg = nullptr;
   Flex* container = nullptr;
   Node* content = nullptr;
-  WidgetBarCapsuleSpec spec{};
+  WidgetBackgroundSpec spec{};
   float contentScale = 1.0F;
   std::vector<Widget*> widgets;
   Widget* accordionAnchor = nullptr;
@@ -27,7 +27,7 @@ struct BarCapsuleRun {
   float accordionDelayMs = static_cast<float>(kBarRevealDelayMs);
   // Pending delayed expand; cancelled when the pointer leaves, the state resolves, or the run dies.
   Timer accordionDelayTimer;
-  // Clips accordion members to the reveal window (inside the capsule padding).
+  // Clips accordion members to the reveal window inside any background padding.
   Node* accordionClip = nullptr;
   BarAccordionDirection accordionDirection = BarAccordionDirection::End;
   bool accordionExpanded = false;
@@ -39,5 +39,5 @@ struct BarLane {
   Node* slot = nullptr;
   Flex* section = nullptr;
   std::vector<std::unique_ptr<Widget>> widgets;
-  std::vector<BarCapsuleRun> runs;
+  std::vector<BarWidgetRun> runs;
 };

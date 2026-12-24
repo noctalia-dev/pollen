@@ -3,8 +3,8 @@
 #include "icons/desktop_entry.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/plugin_id.h"
-#include "pollen-desktop-ipc/recording.h"
 #include "ui/action_overlay.h"
+#include "ui/controls/collapsible.h"
 #include "ui/controls/drop_zone.h"
 #include "ui/controls/input.h"
 #include "ui/controls/list_editor.h"
@@ -216,7 +216,7 @@ namespace pollen {
       for (std::size_t i = 1; i < scopes.size(); ++i) {
         const auto it = profile.overrides.find(scopes[i]);
         labels.push_back(
-            it != profile.overrides.end() && (!it->second.empty() || profile.capsules.contains(scopes[i]))
+            it != profile.overrides.end() && (!it->second.empty() || profile.groups.contains(scopes[i]))
                 ? i18n::tr("settings.widgets.custom-display", "name", scopes[i])
                 : scopes[i]
         );
@@ -258,59 +258,13 @@ namespace pollen {
   }
 
   namespace {
-    std::vector<ListEditorOption> barWidgetTypes(const Model& model) {
-      std::vector<ListEditorOption> types{
-          {"launcher", i18n::tr("settings.widgets.names.launcher"), "apps"},
-          {"wallpaper", i18n::tr("settings.widgets.names.wallpaper"), "photo"},
-          {"workspaces", i18n::tr("settings.widgets.names.workspaces"), "layers-subtract"},
-          {"clock", i18n::tr("settings.widgets.names.clock"), "clock"},
-          {"media", i18n::tr("settings.widgets.names.media"), "music"},
-          {"tray", i18n::tr("settings.widgets.names.tray"), "dots"},
-          {"notifications", i18n::tr("settings.widgets.names.notifications"), "bell"},
-          {"clipboard", i18n::tr("settings.widgets.names.clipboard"), "clipboard"},
-          {"network", i18n::tr("settings.widgets.names.network"), "wifi"},
-          {"bluetooth", i18n::tr("settings.widgets.names.bluetooth"), "bluetooth"},
-          {"volume", i18n::tr("settings.widgets.names.volume"), "volume"},
-          {"brightness", i18n::tr("settings.widgets.names.brightness"), "sun"},
-          {"battery", i18n::tr("settings.widgets.names.battery"), "battery"},
-          {"control-center", i18n::tr("settings.widgets.names.control-center"), "adjustments-horizontal"},
-          {"session", i18n::tr("settings.widgets.names.session"), "power"},
-          {"active_window", i18n::tr("settings.widgets.names.active-window"), "app-window"},
-          {"dock", i18n::tr("settings.widgets.names.dock"), "layout-bottombar"},
-          {"keyboard_layout", i18n::tr("settings.widgets.names.keyboard-layout"), "keyboard"},
-          {"lock_keys", i18n::tr("settings.widgets.names.lock-keys"), "lock"},
-          {"nightlight", i18n::tr("settings.widgets.names.nightlight"), "moon"},
-          {"power_profile", i18n::tr("settings.widgets.names.power-profile"), "bolt"},
-          {"privacy", i18n::tr("settings.widgets.names.privacy"), "shield-lock"},
-          {desktop::ipc::recording::widgetType, i18n::tr("settings.widgets.names.screen-recorder"),
-           desktop::ipc::recording::widgetIcon},
-          {desktop::ipc::recording::replayWidgetType, i18n::tr("settings.widgets.names.instant-replay"),
-           desktop::ipc::recording::replayIcon},
-          {"screenshot", i18n::tr("settings.widgets.names.screenshot"), "camera"},
-          {"settings", i18n::tr("settings.window.title"), "settings"},
-          {"spacer", i18n::tr("settings.widgets.names.spacer"), "space"},
-          {"sysmon", i18n::tr("settings.widgets.names.sysmon"), "chart-line"},
-          {"text", i18n::tr("settings.widgets.names.text"), "typography"},
-          {"theme_mode", i18n::tr("settings.widgets.names.theme-mode"), "sun-moon"},
-          {"weather", i18n::tr("settings.widgets.names.weather"), "cloud"},
-          {"caffeine", i18n::tr("settings.widgets.names.caffeine"), "coffee"},
-          {"custom_button", i18n::tr("settings.widgets.names.custom-button"), "click"},
-          {"audio_visualizer", i18n::tr("settings.widgets.names.audio-visualizer"), "wave-sine"},
-          {"color_picker", i18n::tr("settings.widgets.names.color-picker"), "color-picker"}
-      };
-      for (const auto& widget : model.pluginWidgets) {
-        types.push_back({widget.type, widget.label, widget.icon});
-      }
-      return types;
-    }
-
     struct WidgetOption {
       std::string label, caption, icon;
     };
 
     WidgetOption
-    widgetOption(const std::vector<ListEditorOption>& types, const std::string& type, const std::string& name) {
-      const auto it = std::ranges::find(types, type, &ListEditorOption::value);
+    widgetOption(const std::vector<Model::WidgetType>& types, const std::string& type, const std::string& name) {
+      const auto it = std::ranges::find(types, type, &Model::WidgetType::type);
       if (it == types.end()) {
         return {name, name, "apps"};
       }
@@ -322,6 +276,22 @@ namespace pollen {
         caption += *suffix;
       }
       return {std::move(label), std::move(caption), it->icon};
+    }
+
+    std::string layoutCaption(const Model& model, const std::string& name, std::string caption) {
+      bool enabled = true;
+      if (const auto* group = model.group(name)) {
+        enabled = group->enabled;
+      } else if (const auto widget = model.barWidgets().find(name); widget != model.barWidgets().end()) {
+        const auto& values = widget->second.values;
+        if (const auto it = values.find("widget." + widget->second.type + ".enabled"); it != values.end()) {
+          enabled = std::get<bool>(it->second);
+        }
+      }
+      if (!enabled) {
+        return i18n::tr("settings.widgets.disabled-caption", "name", caption);
+      }
+      return caption;
     }
 
     std::vector<ListEditorOption>
@@ -336,7 +306,10 @@ namespace pollen {
           }
         }
       } else {
-        options = barWidgetTypes(model);
+        options.reserve(model.widgetTypes.size());
+        for (const auto& widget : model.widgetTypes) {
+          options.push_back({widget.type, widget.label, widget.icon});
+        }
       }
       std::erase_if(options, [&](const ListEditorOption& option) {
         return !StringUtils::normalizeForSearch(option.label).contains(query)
@@ -348,7 +321,7 @@ namespace pollen {
   } // namespace
 
   void WidgetsEditor::addWidgetSections(Flex& content, float contentWidth) {
-    const auto types = barWidgetTypes(m_host.model);
+    const auto& types = m_host.model.widgetTypes;
     auto sections = column(Style::spaceSm);
     sections->addChild(sectionTitle(i18n::tr("settings.navigation.groups.widget-sections")));
     const float marker = 2 * Style::focusRingWidth;
@@ -375,14 +348,14 @@ namespace pollen {
       title->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
       title->addChild(ui::spacer());
       if (std::ranges::count_if(
-              items, [](const auto& item) { return !item.starts_with(desktop::ipc::kCapsuleGroupTokenPrefix); }
+              items, [](const auto& item) { return !item.starts_with(desktop::ipc::kGroupTokenPrefix); }
           )
           >= 2) {
         auto group = button(
             i18n::tr("settings.widgets.select"), "", [this, key] { chooseMembers(key); }, ButtonVariant::Ghost,
             Style::controlHeightSm
         );
-        group->setEnabled(editable && m_host.model.capsules().edit != BarEdit::Unsupported);
+        group->setEnabled(editable && m_host.model.groups().edit != BarEdit::Unsupported);
         title->addChild(std::move(group));
       }
       auto add = addButton(i18n::tr("settings.widgets.add"), [this, key] { openPicker(key); });
@@ -398,7 +371,7 @@ namespace pollen {
       for (std::size_t i = 0; i < items.size(); ++i) {
         const auto& name = items[i];
         const auto type = m_host.model.widgetType(name);
-        const auto* group = m_host.model.capsule(name);
+        const auto* group = m_host.model.group(name);
         auto option = widgetOption(types, type, name);
         if (group) {
           auto caption = i18n::tr("settings.widgets.group-size", "count", std::to_string(group->members.size()));
@@ -407,7 +380,9 @@ namespace pollen {
             if (!summary.empty()) {
               summary += ", ";
             }
-            summary += widgetOption(types, m_host.model.widgetType(member), member).caption;
+            summary += layoutCaption(
+                m_host.model, member, widgetOption(types, m_host.model.widgetType(member), member).caption
+            );
           }
           option = {summary.empty() ? caption : std::move(summary), std::move(caption), "layers-subtract"};
         }
@@ -447,7 +422,8 @@ namespace pollen {
           actions.push_back(std::move(remove));
         }
         itemsFlow->addChild(reorderChip(
-            lane, i, chipW + 2 * marker, height, FlexDirection::Horizontal, option.icon, option.caption,
+            lane, i, chipW + 2 * marker, height, FlexDirection::Horizontal, option.icon,
+            layoutCaption(m_host.model, name, std::move(option.caption)),
             group ? option.label : i18n::tr(type.empty() ? "settings.controls.reorder" : "settings.widgets.drag"),
             std::move(configure), std::move(actions)
         ));
@@ -520,23 +496,25 @@ namespace pollen {
                             footer, i18n::tr(adding ? "common.add" : "settings.widgets.group"), "", apply, cancel
                         );
                         auto& content = *body.content();
-                        const auto types = barWidgetTypes(m_host.model);
+                        const auto& types = m_host.model.widgetTypes;
                         if (!adding) {
                           content.addChild(infoBox(i18n::tr("settings.widgets.group-hint")));
                         }
                         for (std::size_t i = 0; i < items->size(); ++i) {
                           const auto& name = (*items)[i];
-                          if (name.starts_with(desktop::ipc::kCapsuleGroupTokenPrefix)) {
+                          if (name.starts_with(desktop::ipc::kGroupTokenPrefix)) {
                             continue;
                           }
                           const auto option = widgetOption(types, m_host.model.widgetType(name), name);
-                          auto item =
-                              choiceCard(option.icon, option.caption, "", selected->contains(i), [this, selected, i] {
+                          auto item = choiceCard(
+                              option.icon, layoutCaption(m_host.model, name, option.caption), "", selected->contains(i),
+                              [this, selected, i] {
                                 if (!selected->erase(i)) {
                                   selected->insert(i);
                                 }
                                 m_host.dialogs.rebuild("group-member-" + std::to_string(i));
-                              });
+                              }
+                          );
                           item->setTabFocusKey("group-member-" + std::to_string(i));
                           content.addChild(std::move(item));
                         }
@@ -587,7 +565,7 @@ namespace pollen {
   void WidgetsEditor::buildGroup(Flex& content) {
     const auto& model = m_host.model;
     const auto& items = std::get<StringList>(model.get(m_group->lane));
-    const auto* group = model.capsule(m_group->token);
+    const auto* group = model.group(m_group->token);
     if (!group
         || m_group->index >= items.size()
         || items[m_group->index] != m_group->token
@@ -596,7 +574,8 @@ namespace pollen {
       content.addChild(infoBox(i18n::tr("settings.controls.unavailable")));
       return;
     }
-    const auto types = barWidgetTypes(model);
+    addGroupStyle(content, *group);
+    const auto& types = model.widgetTypes;
     auto& members = optionGroup(
         content, i18n::tr("settings.widgets.members"), {},
         button(
@@ -608,7 +587,7 @@ namespace pollen {
       const auto& member = group->members[i];
       const auto type = model.widgetType(member);
       const auto option = widgetOption(types, type, member);
-      auto line = fieldRow(option.caption);
+      auto line = fieldRow(layoutCaption(model, member, option.caption));
       auto action = [&](std::string_view glyph, const std::string& hint, auto run, bool enabled = true) {
         auto control = button("", glyph, std::move(run), ButtonVariant::Ghost, Style::controlHeightSm);
         control->setTooltip(hint);
@@ -622,7 +601,7 @@ namespace pollen {
             i18n::tr(up ? "settings.collections.move-up" : "settings.collections.move-down"),
             [this, i, up] {
               if (m_host.canEditDesktop()) {
-                if (auto* target = m_host.model.editCapsule(m_group->token)) {
+                if (auto* target = m_host.model.editGroup(m_group->token)) {
                   auto& list = target->members;
                   if (i < list.size() && (up ? i > 0 : i + 1 < list.size())) {
                     std::swap(list[i], list[up ? i - 1 : i + 1]);
@@ -646,35 +625,34 @@ namespace pollen {
     commands->setPadding(Style::spaceMd);
     commands->addChild(addButton(i18n::tr("settings.widgets.add"), [this] { openPicker(m_group->token); }));
     if (std::ranges::any_of(items, [](const auto& item) {
-          return !item.starts_with(desktop::ipc::kCapsuleGroupTokenPrefix);
+          return !item.starts_with(desktop::ipc::kGroupTokenPrefix);
         })) {
       commands->addChild(addButton(i18n::tr("settings.widgets.add-existing"), [this] {
         chooseMembers(m_group->lane);
       }));
     }
     members.addChild(std::move(commands));
-    addGroupStyle(content, *group);
   }
 
-  void WidgetsEditor::addGroupStyle(Flex& content, const Capsule& group) {
+  void WidgetsEditor::addGroupStyle(Flex& content, const BarGroup& group) {
     auto& style = optionGroup(content, i18n::tr("settings.widgets.group-style"));
     const auto change = [this, token = group.token](auto field, auto next) {
       if (m_host.canEditDesktop()) {
-        if (auto* target = m_host.model.editCapsule(token)) {
+        if (auto* target = m_host.model.editGroup(token)) {
           target->*field = std::move(next);
           saveGroup();
         }
       }
     };
-    const auto toggle = [&](const char* key, bool Capsule::* field) {
+    const auto toggle = [&](const char* key, bool BarGroup::* field) {
       auto line = fieldRow(i18n::tr(key));
       line->addChild(ui::toggle({.checkedImmediate = group.*field, .onChange = [change, field](bool on) {
                                    change(field, on);
                                  }}));
       style.addChild(std::move(line));
     };
-    toggle("settings.widgets.group-enabled", &Capsule::enabled);
-    toggle("settings.widgets.accordion", &Capsule::accordion);
+    toggle("settings.widgets.group-enabled", &BarGroup::enabled);
+    toggle("settings.widgets.accordion", &BarGroup::accordion);
     if (group.accordion) {
       auto direction = fieldRow(i18n::tr("settings.widgets.direction"));
       direction->addChild(
@@ -684,45 +662,11 @@ namespace pollen {
               .width = 180,
               .height = Style::controlHeight,
               .onSelectionChanged = [change](std::size_t i, std::string_view) {
-                change(&Capsule::towardStart, i == 0);
+                change(&BarGroup::towardStart, i == 0);
               },
           })
       );
       style.addChild(std::move(direction));
-    }
-    auto color = [&](const char* key, const std::string& value, auto apply) {
-      const auto label = i18n::tr(key);
-      auto line = fieldRow(label);
-      line->addChild(colorField(m_host.picker, label, value, 232, true, std::move(apply)));
-      style.addChild(std::move(line));
-    };
-    color("settings.widgets.fill", group.fill, [change](const std::string& value) {
-      change(&Capsule::fill, value.empty() ? Capsule{}.fill : value);
-    });
-    color("settings.widgets.foreground", group.foreground.value_or(""), [change](const std::string& value) {
-      change(&Capsule::foreground, value.empty() ? std::nullopt : std::optional(value));
-    });
-    color("settings.widgets.border", group.border.value_or(""), [change](const std::string& value) {
-      change(&Capsule::border, value.empty() ? std::nullopt : std::optional(value));
-    });
-    if (group.border && !group.border->empty()) {
-      auto width = fieldRow(i18n::tr("settings.widgets.border-width"));
-      StringList choices;
-      for (int i = 0; i <= 16; ++i) {
-        choices.push_back(std::format("{} px", i / 2.0));
-      }
-      width->addChild(
-          ui::select({
-              .options = std::move(choices),
-              .selectedIndex = static_cast<std::size_t>(std::round(group.borderWidth * 2)),
-              .width = 140,
-              .height = Style::controlHeight,
-              .onSelectionChanged = [change](std::size_t i, std::string_view) {
-                change(&Capsule::borderWidth, static_cast<double>(i) / 2);
-              },
-          })
-      );
-      style.addChild(std::move(width));
     }
     const auto stepper = [](int value, int maximum, auto commit, std::string suffix = " px") {
       return ui::stepper({
@@ -735,17 +679,6 @@ namespace pollen {
           .onValueCommitted = std::move(commit),
       });
     };
-    auto opacity = fieldRow(i18n::tr("settings.widgets.opacity"));
-    opacity->addChild(stepper(
-        static_cast<int>(std::round(group.opacity * 100)), 100,
-        [change](int n) { change(&Capsule::opacity, n / 100.0); }, "%"
-    ));
-    style.addChild(std::move(opacity));
-    auto padding = fieldRow(i18n::tr("settings.widgets.padding"));
-    padding->addChild(stepper(static_cast<int>(std::round(group.padding)), 48, [change](int n) {
-      change(&Capsule::padding, n);
-    }));
-    style.addChild(std::move(padding));
     const auto optional = [&](const char* key, auto field, int maximum, int initial) {
       auto line = fieldRow(i18n::tr(key));
       const auto value = group.*field;
@@ -771,8 +704,57 @@ namespace pollen {
       }
       style.addChild(std::move(line));
     };
-    optional("settings.widgets.radius", &Capsule::radius, 80, 12);
-    optional("settings.widgets.spacing", &Capsule::spacing, 32, std::get<int>(m_host.model.get("bar.widget_spacing")));
+    optional("settings.widgets.spacing", &BarGroup::spacing, 32, std::get<int>(m_host.model.get("bar.widget_spacing")));
+    toggle("settings.widgets.group-background", &BarGroup::backgroundEnabled);
+    if (!group.backgroundEnabled) {
+      return;
+    }
+    auto color = [&](const char* key, const std::string& value, auto apply) {
+      const auto label = i18n::tr(key);
+      auto line = fieldRow(label);
+      line->addChild(colorField(m_host.picker, label, value, 232, true, std::move(apply)));
+      style.addChild(std::move(line));
+    };
+    color("settings.widgets.fill", group.fill, [change](const std::string& value) {
+      change(&BarGroup::fill, value.empty() ? BarGroup{}.fill : value);
+    });
+    color("settings.widgets.foreground", group.foreground.value_or(""), [change](const std::string& value) {
+      change(&BarGroup::foreground, value.empty() ? std::nullopt : std::optional(value));
+    });
+    color("settings.widgets.border", group.border.value_or(""), [change](const std::string& value) {
+      change(&BarGroup::border, value.empty() ? std::nullopt : std::optional(value));
+    });
+    if (group.border && !group.border->empty()) {
+      auto width = fieldRow(i18n::tr("settings.widgets.border-width"));
+      StringList choices;
+      for (int i = 0; i <= 16; ++i) {
+        choices.push_back(std::format("{} px", i / 2.0));
+      }
+      width->addChild(
+          ui::select({
+              .options = std::move(choices),
+              .selectedIndex = static_cast<std::size_t>(std::round(group.borderWidth * 2)),
+              .width = 140,
+              .height = Style::controlHeight,
+              .onSelectionChanged = [change](std::size_t i, std::string_view) {
+                change(&BarGroup::borderWidth, static_cast<double>(i) / 2);
+              },
+          })
+      );
+      style.addChild(std::move(width));
+    }
+    auto opacity = fieldRow(i18n::tr("settings.widgets.opacity"));
+    opacity->addChild(stepper(
+        static_cast<int>(std::round(group.opacity * 100)), 100,
+        [change](int n) { change(&BarGroup::opacity, n / 100.0); }, "%"
+    ));
+    style.addChild(std::move(opacity));
+    auto padding = fieldRow(i18n::tr("settings.widgets.padding"));
+    padding->addChild(stepper(static_cast<int>(std::round(group.padding)), 48, [change](int n) {
+      change(&BarGroup::padding, n);
+    }));
+    style.addChild(std::move(padding));
+    optional("settings.widgets.radius", &BarGroup::radius, 80, 12);
   }
 
   void WidgetsEditor::openPicker(std::string target) {
@@ -847,8 +829,8 @@ namespace pollen {
       m_host.feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
       return;
     }
-    if (target.starts_with(desktop::ipc::kCapsuleGroupTokenPrefix)) {
-      if (auto* group = m_host.model.editCapsule(target)) {
+    if (target.starts_with(desktop::ipc::kGroupTokenPrefix)) {
+      if (auto* group = m_host.model.editGroup(target)) {
         group->members.push_back(m_host.model.addWidget(std::move(type)));
         saveGroup();
         openGroup();
@@ -866,6 +848,12 @@ namespace pollen {
 
   void WidgetsEditor::openEditor(std::string name) {
     m_host.model.selectWidget(std::move(name));
+    m_expandedSections.clear();
+    m_moreMouseActions = false;
+    showEditor();
+  }
+
+  void WidgetsEditor::showEditor() {
     m_host.dialogs.open([this] {
       return Dialog{
           .glyph = "settings",
@@ -887,7 +875,7 @@ namespace pollen {
 
   std::string WidgetsEditor::editorTitle() const {
     const auto& name = m_host.model.selectedWidget();
-    const auto option = widgetOption(barWidgetTypes(m_host.model), m_host.model.widgetType(name), name);
+    const auto option = widgetOption(m_host.model.widgetTypes, m_host.model.widgetType(name), name);
     return i18n::tr("settings.widgets.configure", "name", option.label);
   }
 
@@ -917,22 +905,84 @@ namespace pollen {
           FontWeight::Normal, 0
       ));
     }
-    const auto type = m_host.model.widgetType(m_host.model.selectedWidget());
-    std::vector<const Setting*> defs;
-    std::set<std::string_view> keys;
-    for (const auto& s : widgetSettings()) {
-      if (s.widgetType == type) {
-        defs.push_back(&s);
-        keys.insert(s.widgetKey);
+    const auto& model = m_host.model;
+    const auto type = model.widgetType(model.selectedWidget());
+    const auto widget = std::ranges::find(model.widgetTypes, type, &Model::WidgetType::type);
+    const bool actions = widget != model.widgetTypes.end() && widget->actions;
+    using Fields = std::vector<const Setting*>;
+    Fields header, essentials;
+    std::vector<Fields> domain;
+    constexpr std::array<std::string_view, 4> order{"behavior", "appearance", "background", "actions"};
+    std::array<Fields, order.size()> shared;
+    // Rows retain references while the desktop can publish a new catalog.
+    m_widgetCatalog = widgetCatalog();
+    for (const auto& field : *m_widgetCatalog) {
+      if (field.widgetType != type || !model.isVisible(field)) {
+        continue;
+      }
+      if (field.group == "header") {
+        header.push_back(&field);
+      } else if (field.group == "essential") {
+        essentials.push_back(&field);
+      } else if (auto it = std::ranges::find(order, field.group); it != order.end()) {
+        shared[it - order.begin()].push_back(&field);
+      } else {
+        auto section =
+            std::ranges::find_if(domain, [&](const Fields& fields) { return fields.front()->group == field.group; });
+        (section == domain.end() ? domain.emplace_back() : *section).push_back(&field);
       }
     }
-    // Shared settings fill in what the type does not define itself.
-    for (const auto& s : widgetSettings()) {
-      if (s.widgetType == "common" && !keys.contains(s.widgetKey)) {
-        defs.push_back(&s);
-      }
+
+    auto& main = optionGroup(content, {});
+    m_host.addSettingRows(main, header);
+    m_host.addSettingRows(main, essentials);
+    if (actions && type == "custom_button") {
+      addMouseActions(main, true);
     }
-    m_host.addSections(content, defs);
+
+    auto addSection = [this, &content](Fields fields, bool mouse = false) {
+      if (fields.empty() && !mouse) {
+        return;
+      }
+      const auto id = mouse ? "actions" : fields.front()->group;
+      auto section = std::make_unique<Collapsible>();
+      section->setFlushHeader();
+      section->setHeader(
+          sectionTitle(mouse ? i18n::tr("settings.widgets.mouse-actions") : fields.front()->sectionLabel)
+      );
+      section->headerInput()->setTabFocusKey("widget-section-" + id);
+      auto body = column(Style::spaceSm);
+      auto populate = [this, rows = body.get(), fields = std::move(fields), mouse] {
+        if (rows->children().empty()) {
+          auto& group = optionGroup(*rows, {});
+          m_host.addSettingRows(group, fields);
+          if (mouse) {
+            addMouseActions(group);
+          }
+        }
+      };
+      section->setBody(std::move(body));
+      if (m_expandedSections.contains(id)) {
+        populate();
+        section->setExpandedImmediate(true);
+      }
+      section->setOnToggle([this, id, populate = std::move(populate)](bool open) {
+        if (open) {
+          m_expandedSections.insert(id);
+          populate();
+        } else {
+          m_expandedSections.erase(id);
+          m_host.closeListPicker();
+        }
+      });
+      content.addChild(std::move(section));
+    };
+    for (auto& fields : domain) {
+      addSection(std::move(fields));
+    }
+    for (std::size_t i = 0; i < shared.size(); ++i) {
+      addSection(std::move(shared[i]), actions && order[i] == "actions");
+    }
   }
 
 } // namespace pollen

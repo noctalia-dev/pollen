@@ -117,7 +117,7 @@ namespace bar_interaction {
     const float thickness = cross - 2.F * inset;
     const float outer = std::max(0.F, radius - inset);
     const float inner = std::min({outer, Style::radiusSm * scale, extent * 0.5F});
-    // Ease the exposed corners into segment corners as the capsule edge moves away.
+    // Ease the exposed corners into segment corners as the shell edge moves away.
     const float a = std::max(inner, radius - start);
     const float b = std::max(inner, radius - (length - end));
     const float main = start - parentMain;

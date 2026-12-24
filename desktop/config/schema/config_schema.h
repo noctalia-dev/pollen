@@ -61,6 +61,7 @@ namespace pollen::desktop::config::schema {
   //  - barMonitorOverrideSchema: the parallel optional fields of a monitor
   //    override, used for READ only (overrides serialize via barFieldsSchema on
   //    the resolved bar).
+  const Schema<BarGroup>& barGroupSchema();
   const Schema<BarConfig>& barFieldsSchema();
   const Schema<BarMonitorOverride>& barMonitorOverrideSchema();
 

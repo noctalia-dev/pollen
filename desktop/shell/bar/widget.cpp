@@ -19,7 +19,7 @@
 
 namespace {
 
-  constexpr float kCapsuleInkEpsilon = 0.5F;
+  constexpr float kInkEpsilon = 0.5F;
   constexpr Logger kLog("bar.actions");
 
 } // namespace
@@ -32,12 +32,11 @@ Widget::~Widget() {
 }
 
 ColorSpec Widget::widgetForegroundOr(const ColorSpec& fallback) const noexcept {
-  // Per-widget `color` must win over bar/widget `capsule_foreground`, otherwise a bar-level
-  // capsule_foreground (e.g. on_primary) overrides explicit `color = primary` after layout.
+  // An explicit widget color wins over the background foreground.
   if (m_widgetForeground.has_value()) {
     return *m_widgetForeground;
   }
-  const auto& spec = m_barCapsuleSpec;
+  const auto& spec = m_barBackgroundSpec;
   if (spec.enabled && spec.foreground.has_value()) {
     return *spec.foreground;
   }
@@ -46,7 +45,7 @@ ColorSpec Widget::widgetForegroundOr(const ColorSpec& fallback) const noexcept {
 
 ColorSpec Widget::widgetIconColorOr(const ColorSpec& fallback) const noexcept {
   // `icon_color` overrides; otherwise the icon inherits the full foreground chain
-  // (`color` → `capsule_foreground` → fallback), so a bare `color` still tints icons.
+  // (`color` → `background.foreground` → fallback), so a bare `color` still tints icons.
   if (m_widgetIconColor.has_value()) {
     return *m_widgetIconColor;
   }
@@ -85,17 +84,14 @@ void Widget::bindItemHover(InputArea& area, Box& box) {
   area.setOnLeave([this, &box] { animateHover(&box, false); });
 }
 
-bool Widget::shouldShowBarCapsule() const {
-  if (!m_barCapsuleSpec.enabled) {
-    return false;
-  }
+bool Widget::hasBarContent() const {
   // The custom-label wrapper, when active, is the widget's visible footprint: with `show_glyph`
-  // off an icon-only widget's root collapses to zero while its label still needs the capsule.
+  // off an icon-only widget's root collapses to zero while its label still needs space.
   const Node* r = m_customLabelWrapper != nullptr ? m_customLabelWrapper : root();
   if (r == nullptr || !r->visible()) {
     return false;
   }
-  if (r->width() <= kCapsuleInkEpsilon || r->height() <= kCapsuleInkEpsilon) {
+  if (r->width() <= kInkEpsilon || r->height() <= kInkEpsilon) {
     return false;
   }
   // No scene children ⇒ nothing to frame (spacer bare node, empty tray flex, etc.).
@@ -105,17 +101,12 @@ bool Widget::shouldShowBarCapsule() const {
   return true;
 }
 
-float Widget::resolvedBarCapsuleRadius(float width, float height) const noexcept {
+float Widget::resolvedBarBackgroundRadius(float width, float height) const noexcept {
   const float maxRadius = std::max(0.0F, std::min(width, height) * 0.5F);
-  if (!m_barCapsuleSpec.radius.has_value()) {
+  if (!m_barBackgroundSpec.radius.has_value()) {
     return maxRadius;
   }
-  return std::clamp(*m_barCapsuleSpec.radius * m_contentScale, 0.0F, maxRadius);
-}
-
-void Widget::setBarCapsuleScene(Node* shell, Box* box) noexcept {
-  m_capsuleShell = shell;
-  m_capsuleBox = box;
+  return std::clamp(*m_barBackgroundSpec.radius * m_contentScale, 0.0F, maxRadius);
 }
 
 void Widget::setNonInteractive(bool nonInteractive) noexcept {
@@ -415,7 +406,7 @@ void Widget::installGestureHandlers() {
     return;
   }
 
-  const auto bound = m_gestureBindings.boundGestures();
+  const auto bound = m_gestureBindings.claimedGestures();
 
   std::uint32_t mask = 0;
   std::uint32_t scrollMask = 0;
@@ -431,6 +422,7 @@ void Widget::installGestureHandlers() {
     }
   }
   m_gestureArea->setAcceptedButtons(mask);
+  m_gestureArea->setAcceptedScrollDirections(scrollMask);
   updateGestureAreaEnabled();
 
   if (m_innerArea != nullptr) {
@@ -470,11 +462,9 @@ void Widget::installGestureHandlers() {
 
   m_gestureArea->setOnAxisHandler([this](const InputArea::PointerData& data) {
     const auto gesture = pollen::desktop::bar::gestureForScroll(data.axis, data.scrollSteps());
-    if (!gesture.has_value()) {
-      // Report a scroll gesture we own as consumed even between detents, so a partly accumulated
-      // flick does not leak to an ancestor mid-gesture.
-      return m_gestureBindings.find(pollen::desktop::bar::Gesture::ScrollUp) != nullptr
-          || m_gestureBindings.find(pollen::desktop::bar::Gesture::ScrollDown) != nullptr;
+    // InputArea already filtered directions. Consume partial detents and explicit "none".
+    if (!gesture || !m_gestureBindings.find(*gesture)) {
+      return true;
     }
     if (!data.scrollStepStartsGesture() && !bindingRepeatsEveryScrollStep(*gesture)) {
       return true;

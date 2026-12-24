@@ -46,10 +46,10 @@ namespace pollen::desktop {
       }
     }
 
-    namespace wire = ipc::capsule;
+    namespace wire = ipc::group;
 
-    CapsuleScope readCapsules(const Json& effective, const Json& saved) {
-      CapsuleScope result;
+    BarGroupScope readGroups(const Json& effective, const Json& saved) {
+      BarGroupScope result;
       if (saved.contains(wire::groups)) {
         result.edit = BarEdit::Saved;
       }
@@ -58,7 +58,7 @@ namespace pollen::desktop {
         return {.edit = BarEdit::Unsupported};
       }
       for (const auto& row : rows) {
-        Capsule group;
+        BarGroup group;
         const auto& id = lookup(row, wire::id);
         const auto& members = lookup(row, wire::members);
         if (!id.is_string()
@@ -66,36 +66,40 @@ namespace pollen::desktop {
             || (!members.is_null() && (!members.is_array() || !std::ranges::all_of(members, &Json::is_string)))) {
           return {.edit = BarEdit::Unsupported};
         }
-        group.token = std::string(ipc::kCapsuleGroupTokenPrefix) + id.get_ref<const std::string&>();
-        if (std::ranges::contains(result.groups, group.token, &Capsule::token)) {
+        group.token = std::string(ipc::kGroupTokenPrefix) + id.get_ref<const std::string&>();
+        if (std::ranges::contains(result.groups, group.token, &BarGroup::token)) {
           return {.edit = BarEdit::Unsupported};
         }
         if (members.is_array()) {
           group.members = members.get<StringList>();
         }
-        const auto optional = [&]<class T>(const char* key, std::optional<T>& value) {
-          if (row.contains(key)) {
-            value = row.at(key).get<T>();
+        const auto optional = []<class T>(const Json& table, const char* key, std::optional<T>& value) {
+          if (table.contains(key)) {
+            value = table.at(key).get<T>();
           }
         };
         try {
           group.enabled = row.value(wire::enabled, group.enabled);
-          group.fill = row.value(wire::fill, group.fill);
-          group.borderWidth = row.value(wire::borderWidth, group.borderWidth);
-          group.padding = row.value(wire::padding, group.padding);
-          group.opacity = row.value(wire::opacity, group.opacity);
+          if (row.contains(wire::background)) {
+            const auto& background = row.at(wire::background);
+            group.backgroundEnabled = background.value(wire::enabled, group.backgroundEnabled);
+            group.fill = background.value(wire::color, group.fill);
+            group.borderWidth = background.value(wire::borderWidth, group.borderWidth);
+            group.padding = background.value(wire::padding, group.padding);
+            group.opacity = background.value(wire::opacity, group.opacity);
+            optional(background, wire::foreground, group.foreground);
+            optional(background, wire::borderColor, group.border);
+            optional(background, wire::radius, group.radius);
+          }
           group.accordion = row.value(wire::accordion, group.accordion);
           const auto direction = row.value(wire::direction, std::string(wire::end));
           if (direction != wire::start && direction != wire::end) {
             return {.edit = BarEdit::Unsupported};
           }
           group.towardStart = direction == wire::start;
-          optional(wire::foreground, group.foreground);
-          optional(wire::border, group.border);
-          optional(wire::radius, group.radius);
-          optional(wire::spacing, group.spacing);
-          optional(wire::duration, group.duration);
-          optional(wire::delay, group.delay);
+          optional(row, wire::spacing, group.spacing);
+          optional(row, wire::duration, group.duration);
+          optional(row, wire::delay, group.delay);
         } catch (const Json::type_error&) {
           return {.edit = BarEdit::Unsupported};
         }
@@ -104,42 +108,85 @@ namespace pollen::desktop {
       return result;
     }
 
-    Json encodeCapsules(const std::vector<Capsule>& groups) {
+    Json encodeGroups(const std::vector<BarGroup>& groups) {
       auto rows = Json::array();
       for (const auto& group : groups) {
         Json row = {
-            {wire::id, group.token.substr(ipc::kCapsuleGroupTokenPrefix.size())},
+            {wire::id, group.token.substr(ipc::kGroupTokenPrefix.size())},
             {wire::members, group.members},
             {wire::enabled, group.enabled},
-            {wire::fill, group.fill},
-            {wire::borderWidth, group.borderWidth},
-            {wire::padding, group.padding},
-            {wire::opacity, group.opacity},
+            {wire::background,
+             {
+                 {wire::enabled, group.backgroundEnabled},
+                 {wire::color, group.fill},
+                 {wire::borderWidth, group.borderWidth},
+                 {wire::padding, group.padding},
+                 {wire::opacity, group.opacity},
+             }},
             {wire::accordion, group.accordion},
             {wire::direction, group.towardStart ? wire::start : wire::end}
         };
-        const auto optional = [&](const char* key, const auto& value) {
+        const auto optional = [](Json& table, const char* key, const auto& value) {
           if (value) {
-            row[key] = *value;
+            table[key] = *value;
           }
         };
-        optional(wire::foreground, group.foreground);
-        optional(wire::border, group.border);
-        optional(wire::radius, group.radius);
-        optional(wire::spacing, group.spacing);
-        optional(wire::duration, group.duration);
-        optional(wire::delay, group.delay);
+        auto& background = row[wire::background];
+        optional(background, wire::foreground, group.foreground);
+        optional(background, wire::borderColor, group.border);
+        optional(background, wire::radius, group.radius);
+        optional(row, wire::spacing, group.spacing);
+        optional(row, wire::duration, group.duration);
+        optional(row, wire::delay, group.delay);
         rows.push_back(std::move(row));
       }
       return rows;
+    }
+
+    MouseActions readActions(const Json& table) {
+      MouseActions actions;
+      for (const auto& [key, value] : table.items()) {
+        if (value.is_string()) {
+          actions.emplace(key, value.get<std::string>());
+        }
+      }
+      return actions;
+    }
+
+    WidgetActions readWidgetActions(const Json& root) {
+      namespace keys = ipc::widget_actions;
+      WidgetActions actions;
+      const auto strings = [](const Json& list) {
+        return list.is_array() && std::ranges::all_of(list, &Json::is_string) ? list.get<StringList>() : StringList{};
+      };
+      actions.gestures = strings(lookup(root, keys::gestures));
+      for (const auto& command : lookup(root, keys::commands)) {
+        const auto& verb = lookup(command, keys::verb);
+        const auto& label = lookup(command, keys::label);
+        const auto& description = lookup(command, keys::description);
+        const auto& arguments = lookup(command, keys::arguments);
+        if (verb.is_string() && label.is_string() && description.is_string() && arguments.is_string()) {
+          actions.commands[verb.get<std::string>()] = {
+              label, description, arguments, lookup(command, keys::required) == true
+          };
+        }
+      }
+      for (const auto& [type, info] : lookup(root, keys::types).items()) {
+        actions.types[type] = {readActions(lookup(info, keys::defaults)), strings(lookup(info, keys::reserved))};
+      }
+      for (const auto& [name, defaults] : lookup(root, keys::instances).items()) {
+        actions.instances.emplace(name, readActions(defaults));
+      }
+      return actions;
     }
 
     SurfaceProfile readSurface(const std::string& name, const Json& effective, const Json& base, const Json& saved) {
       auto bar = Model::defaultSurface(name);
       bar.sourceName = name;
       bar.fromFile = base.is_object();
+      bar.actions = readActions(lookup(effective, "actions"));
       if (effective.contains(wire::groups) || saved.contains(wire::groups)) {
-        bar.capsules[""] = readCapsules(effective, saved);
+        bar.groups[""] = readGroups(effective, saved);
       }
       for (const auto& field : settings()) {
         if (field.surface()) {
@@ -170,7 +217,7 @@ namespace pollen::desktop {
           auto& values = bar.overrides[scope];
           const auto& resolved = lookup(lookup(effective, "monitor"), scope);
           if (file.contains(wire::groups) || overrides.contains(wire::groups)) {
-            bar.capsules[scope] = readCapsules(resolved, overrides);
+            bar.groups[scope] = readGroups(resolved, overrides);
           }
           for (const auto& field : settings()) {
             if (field.surface() && (present(file, field) || present(overrides, field))) {
@@ -250,14 +297,14 @@ namespace pollen::desktop {
           layoutChanged = true;
         }
       }
-      for (const auto& [scope, capsules] : profile.capsules) {
-        if (capsules.edit != BarEdit::Set && capsules.edit != BarEdit::Reset) {
+      for (const auto& [scope, groupScope] : profile.groups) {
+        if (groupScope.edit != BarEdit::Set && groupScope.edit != BarEdit::Reset) {
           continue;
         }
         const auto& key = profile.monitorKeys.contains(scope) ? profile.monitorKeys.at(scope) : scope;
         const auto prefix = scope.empty() ? path + "." : std::format("{}.monitor.{}.", path, key);
         edits[prefix + wire::groups] =
-            capsules.edit == BarEdit::Reset ? Json(nullptr) : encodeCapsules(capsules.groups);
+            groupScope.edit == BarEdit::Reset ? Json(nullptr) : encodeGroups(groupScope.groups);
       }
       for (const auto& [scope, fields] : profile.fields) {
         const auto& key = profile.monitorKeys.contains(scope) ? profile.monitorKeys.at(scope) : scope;
@@ -305,6 +352,7 @@ namespace pollen::desktop {
       bars.push_back(Model::defaultSurface("default"));
       bars.back().sourceName = bars.back().name;
     }
+    model.widgetActions = readWidgetActions(snapshot.widgetActions);
     BarWidgets widgets;
     for (const auto& [name, table] : lookup(snapshot.effective, "widget").items()) {
       if (!table.is_object() || name.empty() || (removableWidget(snapshot, name) && !barReferencesWidget(bars, name))) {
@@ -314,8 +362,10 @@ namespace pollen::desktop {
       const auto& type = lookup(table, "type");
       widget.type = type.is_string() ? type.get<std::string>() : name;
       const auto& saved = lookup(lookup(snapshot.overrides, "widget"), name);
+      widget.fileActions = readActions(lookup(lookup(lookup(snapshot.base, "widget"), name), "actions"));
+      widget.actions = readActions(lookup(saved, "actions"));
       for (const auto& field : widgetSettings()) {
-        if (field.widgetType == widget.type || field.widgetType == "common") {
+        if (field.widgetType == widget.type) {
           loadField(field, table, saved, widget.values, widget.fields);
         }
       }
@@ -352,7 +402,7 @@ namespace pollen::desktop {
         return std::unexpected("Desktop bar removed: " + source);
       }
       if (std::ranges::any_of(
-              bar.capsules,
+              bar.groups,
               [](const auto& scope) { return scope.second.edit == BarEdit::Set || scope.second.edit == BarEdit::Reset; }
           )
           && lookup(oldBars, source) != lookup(liveBars, source)) {
@@ -388,7 +438,7 @@ namespace pollen::desktop {
     }
     for (const auto& [name, widget] : model.barWidgets()) {
       const auto path = "widget." + name;
-      if (!widget.added && (widget.fields.empty() || edits.contains(path))) {
+      if (!widget.added && ((widget.fields.empty() && widget.actionEdits.empty()) || edits.contains(path))) {
         continue;
       }
       const auto prefix = path + ".";
@@ -403,6 +453,10 @@ namespace pollen::desktop {
         edits[prefix + "type"] = widget.type;
       }
       writeFields(edits, prefix, widget.fields, widget.values);
+      for (const auto& gesture : widget.actionEdits) {
+        auto action = widget.actions.find(gesture);
+        edits[prefix + "actions." + gesture] = action == widget.actions.end() ? Json(nullptr) : Json(action->second);
+      }
     }
     return {};
   }

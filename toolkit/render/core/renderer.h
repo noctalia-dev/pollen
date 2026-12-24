@@ -82,7 +82,7 @@ public:
   virtual TextMetrics measureFont(const TextFont& font = {}) = 0;
 
   // Canonical "as tall as a line of text" row height: the rounded vertical
-  // extent of the given font. Bar capsule heights and content widgets that must
+  // extent of the given font. Bar widget backgrounds and content widgets that must
   // align with text (e.g. the audio visualizer) size their cross-axis to this
   // instead of re-deriving font metrics by hand. Backed by measureFont(), which
   // is memoized, so it is safe to call from every layout pass.

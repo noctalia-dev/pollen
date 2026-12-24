@@ -19,7 +19,7 @@ namespace {
     Flex* section;
     Node* slot;
     Widgets& widgets;
-    std::vector<BarCapsuleRun>& runs;
+    std::vector<BarWidgetRun>& runs;
     float outset = 0.0F;
     float natural = 0.0F;
     float fixed = 0.0F;
@@ -27,7 +27,7 @@ namespace {
 
   bool participates(const Node* node) { return node && node->visible() && node->participatesInLayout(); }
 
-  Widget* accordionAnchor(const BarCapsuleRun& run) {
+  Widget* accordionAnchor(const BarWidgetRun& run) {
     Widget* anchor = nullptr;
     for (auto* widget : run.widgets) {
       if (participates(widget->outerNode())) {
@@ -54,7 +54,7 @@ namespace {
       float weight = 1.0F;
       if (!widget->barOverflowAllowed()) {
         for (const auto& run : lane.runs) {
-          if (run.shell == widget->barCapsuleShell() && run.accordion && widget.get() != run.accordionAnchor) {
+          if (run.shell == widget->barShell() && run.accordion && widget.get() != run.accordionAnchor) {
             weight = std::clamp(run.accordionProgress, 0.0F, 1.0F);
             break;
           }
@@ -140,7 +140,7 @@ namespace {
     }
   }
 
-  void placeCapsuleTargets(BarCapsuleRun& run, bool vertical) {
+  void placeRunTargets(BarWidgetRun& run, bool vertical) {
     using namespace bar_interaction;
     if (!participates(run.shell)) {
       return;
@@ -155,11 +155,11 @@ namespace {
     }
     const float length = bounds(*run.shell, vertical).size();
     const float cross = bounds(*run.shell, !vertical).size();
-    const float radius = run.widgets.front()->resolvedBarCapsuleRadius(run.shell->width(), run.shell->height());
+    const float radius = run.widgets.front()->resolvedBarBackgroundRadius(run.shell->width(), run.shell->height());
     const float origin = run.container ? bounds(*run.container, vertical).start
             + (run.accordionClip ? bounds(*run.accordionClip, vertical).start : 0.F)
                                        : 0.F;
-    const float border = run.spec.border ? run.spec.borderWidth * run.contentScale : 0.F;
+    const float border = run.bg && run.spec.border ? run.spec.borderWidth * run.contentScale : 0.F;
     const Span shell{-origin, length - origin};
     // A partially revealed neighbor reserves its segment even while its input is suppressed.
     partition(
@@ -191,8 +191,9 @@ namespace {
     );
   }
 
-  void
-  placePlainTargets(Lane& lane, bool vertical, float capsuleCross, const Node& underlay, bar_interaction::Span limits) {
+  void placePlainTargets(
+      Lane& lane, bool vertical, float backgroundCross, const Node& underlay, bar_interaction::Span limits
+  ) {
     using namespace bar_interaction;
     float x, y, ux, uy;
     Node::absolutePosition(lane.section, x, y);
@@ -212,12 +213,12 @@ namespace {
         lane.widgets, vertical, {limits.start - main, limits.end - main},
         [](const auto& w) { return w->layoutBoundsNode(); },
         [&](const auto& widget, Span slice) {
-          if (widget->barCapsuleShell() || widget->isBarClickThrough() || widget->noGapAroundMe()) {
+          if (widget->barShell() || widget->isBarClickThrough() || widget->noGapAroundMe()) {
             return;
           }
           auto& node = *widget->outerNode();
           const auto content = bounds(node, vertical);
-          const float pad = widget->barCapsuleSpec().padding * widget->contentScale();
+          const float pad = widget->barBackgroundSpec().padding * widget->contentScale();
           const Span target{std::max(slice.start, content.start - pad), std::min(slice.end, content.end + pad)};
           extend(node, vertical, target);
           if (lane.natural <= slot.size()) {
@@ -229,7 +230,7 @@ namespace {
             const auto paint = target.centeredOn(content);
             highlight(
                 *box, vertical, {offset + paint.start, offset + paint.end}, cross + band.start + band.size() * 0.5F,
-                capsuleCross, widget->contentScale()
+                backgroundCross, widget->contentScale()
             );
           }
         }
@@ -253,7 +254,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
   const auto granted =
       static_cast<float>(std::max(0, (isVertical ? width : height) - barAutoHideEdgeGutter(cfg) - cfg.bodyThickness()));
   const auto outlineBefore = static_cast<float>(inwardBefore ? cfg.outlineInner : cfg.outlineOuter);
-  const float capsuleCross = std::max(1.0F, std::round(slotCross * cfg.capsuleThickness));
+  const float backgroundCross = std::max(1.0F, std::round(slotCross * cfg.widgetBackgroundThickness));
   // Ends flush with the screen edge have no outline.
   const bool outlinedEnds = cfg.fitContent || cfg.marginEnds.px() > 0;
   const auto padding = static_cast<float>(cfg.padding + (outlinedEnds ? cfg.outlineInner : 0));
@@ -281,12 +282,12 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     end.section->setPadding(0.0F, paddingInsideSection, 0.0F, 0.0F);
   }
 
-  auto finalizeCapsules = [&](std::vector<BarCapsuleRun>& runs) {
+  auto finalizeRuns = [&](std::vector<BarWidgetRun>& runs) {
     for (auto& run : runs) {
       Node* shell = run.shell;
       Box* bg = run.bg;
       Node* content = run.content;
-      if (shell == nullptr || bg == nullptr || content == nullptr) {
+      if (shell == nullptr || content == nullptr) {
         continue;
       }
       if (run.container != nullptr) {
@@ -295,7 +296,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
 
       float runOutset = 0.0F;
       bool hasVisibleContent = false;
-      bool hasCapsuleContent = false;
+      bool hasInk = false;
       for (Widget* widget : run.widgets) {
         if (widget == nullptr || widget->root() == nullptr) {
           continue;
@@ -304,7 +305,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
         if (widget->barOverflowAllowed() && participates(widget->outerNode())) {
           runOutset = std::max(runOutset, static_cast<float>(widget->inwardOutset(cfg)));
         }
-        hasCapsuleContent = hasCapsuleContent || widget->shouldShowBarCapsule();
+        hasInk = hasInk || widget->hasBarContent();
       }
       if (run.accordion) {
         run.accordionAnchor = accordionAnchor(run);
@@ -325,24 +326,23 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
           }
         }
       };
-      if (!hasCapsuleContent) {
+      if (!hasInk) {
         shell->setSize(iw, ih);
         if (run.accordionClip != nullptr) {
           run.accordionClip->setPosition(0.0F, 0.0F);
           run.accordionClip->setSize(iw, ih);
         }
         content->setPosition(0.0F, 0.0F);
-        bg->setVisible(false);
-        bg->setPosition(0.0F, 0.0F);
-        bg->setSize(iw, ih);
+        if (bg) {
+          bg->setVisible(false);
+        }
         // No pill to hover: the group renders full-size, so nothing may stay input-suppressed.
         if (run.accordion) {
           clearAccordionSuppression();
         }
         continue;
       }
-      const float pad = run.spec.padding * scale;
-      const float padMain = pad;
+      const float padMain = bg ? run.spec.padding * scale : 0.F;
       const float fullMain = isVertical ? ih : iw;
       // Collapsed accordion: the shell only spans its always-visible member; the rest are clipped
       // out and revealed as the hover progress lerps the main extent up to the full content size.
@@ -357,13 +357,9 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
         // Match Flex's logical-pixel positions so right-anchored siblings keep a stable rounding phase.
         revealMain = std::ceil(revealMain);
       }
-      // Cross-size is the fixed capsuleCross, independent of per-widget content scale: scaling a widget
-      // enlarges its glyph/text inside the fixed-height pill rather than resizing the capsule (so a
-      // differently scaled member can't grow or split its capsule group). The main axis is content plus
-      // per-widget padding, so an icon-only widget reads as a near-circular pill at the default padding
-      // and widens as padding increases.
+      // Undecorated groups use the whole slot, just like plain widgets.
       const float shellMain = revealMain + 2.0F * padMain;
-      const float shellCross = capsuleCross;
+      const float shellCross = bg ? backgroundCross : slotCross;
       const float shellW = isVertical ? shellCross : shellMain;
       const float shellH = isVertical ? shellMain : shellCross;
       // Start-direction accordions pin the content's end edge, so the always-visible last member
@@ -372,9 +368,11 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
       const float contentX = isVertical ? (shellW - iw) * 0.5F : contentMain;
       const float contentY = isVertical ? contentMain : (shellH - ih) * 0.5F;
       shell->setSize(shellW, shellH);
-      bg->setVisible(true);
-      bg->setPosition(0.0F, 0.0F);
-      bg->setSize(shellW, shellH);
+      if (bg) {
+        bg->setVisible(true);
+        bg->setSize(shellW, shellH);
+        bg->setRadius(run.widgets.front()->resolvedBarBackgroundRadius(shellW, shellH));
+      }
       if (run.accordionClip != nullptr) {
         // Reveal window: [padMain, padMain + revealMain] in shell coordinates, for both directions.
         const float bleed = runOutset > 0.0F ? runOutset + std::max(0.0F, slotCross - shellCross) * 0.5F : 0.0F;
@@ -390,10 +388,6 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
       } else {
         content->setPosition(contentX, contentY);
       }
-      const Widget* radiusSource = !run.widgets.empty() ? run.widgets.front() : nullptr;
-      const float capsuleRadius = radiusSource != nullptr ? radiusSource->resolvedBarCapsuleRadius(shellW, shellH)
-                                                          : std::max(0.0F, std::min(shellW, shellH) * 0.5F);
-      bg->setRadius(capsuleRadius);
       if (run.accordion) {
         for (Widget* widget : run.widgets) {
           const Node* node = widget != nullptr ? widget->outerNode() : nullptr;
@@ -413,7 +407,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
   };
 
   auto measure = [&](Lane& lane) {
-    finalizeCapsules(lane.runs);
+    finalizeRuns(lane.runs);
     lane.section->layout(renderer);
     lane.natural = mainSize(*lane.section);
   };
@@ -475,7 +469,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     lane.slot->setClipChildren(lane.outset <= 0.0F || lane.natural > length);
     applyBarWidgetHitTargets(lane.section, &body, isVertical);
     for (auto& run : lane.runs) {
-      placeCapsuleTargets(run, isVertical);
+      placeRunTargets(run, isVertical);
     }
   };
 
@@ -611,7 +605,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     }
     if (previous) {
       const float split = std::max(boundary, origin + (previousEnd + content.start) * 0.5F);
-      placePlainTargets(*previous, isVertical, capsuleCross, *instance.hoverUnderlay, {boundary, split});
+      placePlainTargets(*previous, isVertical, backgroundCross, *instance.hoverUnderlay, {boundary, split});
       boundary = split;
     }
     previous = lane;
@@ -619,7 +613,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
   }
   if (previous) {
     placePlainTargets(
-        *previous, isVertical, capsuleCross, *instance.hoverUnderlay,
+        *previous, isVertical, backgroundCross, *instance.hoverUnderlay,
         {boundary, std::max(boundary, origin + mainSize(body))}
     );
   }
@@ -627,7 +621,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
   for (auto* lane : lanes) {
     for (const auto& widget : lane->widgets) {
       if (auto* tray = dynamic_cast<TrayWidget*>(widget.get())) {
-        tray->layoutBarItems(capsuleCross);
+        tray->layoutBarItems(backgroundCross);
       }
     }
   }

@@ -57,8 +57,8 @@ float TrayDrawerPanel::resolvedItemGap() const {
   if (!resolved.options.matchAdjacentSpacing || m_config->config().bars.empty()) {
     return gap;
   }
-  const auto capsule = tray::resolvedTrayCapsuleSpec(*m_config, m_config->config().bars.front(), widgetName());
-  const float padding = capsule.enabled ? capsule.padding * contentScale() : 0.0F;
+  const auto background = tray::resolvedTrayBackgroundSpec(*m_config, m_config->config().bars.front(), widgetName());
+  const float padding = background.enabled ? background.padding * contentScale() : 0.0F;
   return gap + 2.0F * padding;
 }
 
@@ -113,7 +113,7 @@ void TrayDrawerPanel::create() {
   m_drawerWidget->setContentScale(contentScale());
   if (!m_config->config().bars.empty()) {
     const auto& barConfig = m_config->config().bars.front();
-    m_drawerWidget->setBarCapsuleSpec(tray::resolvedTrayCapsuleSpec(*m_config, barConfig, widgetName()));
+    m_drawerWidget->setBarBackgroundSpec(tray::resolvedTrayBackgroundSpec(*m_config, barConfig, widgetName()));
   }
   m_drawerWidget->setAnimationManager(m_animations);
   // Replacing the icon grid is structural. An update-only frame ignores the layout

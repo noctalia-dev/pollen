@@ -19,7 +19,7 @@ using namespace shell::sysmon;
 namespace {
 
   // The gauge track is a dimmed version of the gauge fill so it inherits the
-  // fill's readability against whatever sits behind it (e.g. a custom capsule).
+  // fill's readability against whatever sits behind it (e.g. a custom background).
   ColorSpec gaugeTrackColor(const ColorSpec& fill) {
     ColorSpec track = fill;
     track.alpha *= 0.3F;

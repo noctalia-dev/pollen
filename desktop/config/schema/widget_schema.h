@@ -7,6 +7,12 @@
 #include <string>
 #include <vector>
 
+struct WidgetCapabilities {
+  bool text = true;
+  bool icon = true;
+  bool actions = true;
+};
+
 // Schema (validity authority) for widget settings. Unlike a section Schema<T>,
 // whose fields bind to struct members, a widget's settings are a dynamic map
 // keyed by widget type — so the schema is a per-type list of WidgetSettingField.

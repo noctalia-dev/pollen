@@ -3,6 +3,10 @@
 const pollen::desktop::bar::WidgetDefinition<ActiveWindowWidget::Options>& activeWindowWidgetDefinition() {
   using pollen::desktop::bar::field;
   using Options = ActiveWindowWidget::Options;
+  static const settings::WidgetSettingPresentation title{
+      .visibleWhen = settings::WidgetSettingVisibility{"display", {"icon_and_text", "text_only"}},
+      .horizontalBarOnly = true,
+  };
 
   static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "active_window",
@@ -15,12 +19,14 @@ const pollen::desktop::bar::WidgetDefinition<ActiveWindowWidget::Options>& activ
               .minValue = 0.0,
               .maxValue = 800.0,
               .step = 1.0,
+              .presentation = title,
           }),
           field<&Options::maxWidth>({
               .key = "max_length",
               .minValue = 40.0,
               .maxValue = 800.0,
               .step = 1.0,
+              .presentation = title,
           }),
           field<&Options::iconSize>({
               .key = "icon_size",
@@ -48,6 +54,7 @@ const pollen::desktop::bar::WidgetDefinition<ActiveWindowWidget::Options>& activ
                           .labelKey = "settings.widgets.options.on-hover",
                       },
                   },
+              .presentation = title,
           }),
           field<&Options::displayMode>({
               .key = "display",
@@ -72,15 +79,23 @@ const pollen::desktop::bar::WidgetDefinition<ActiveWindowWidget::Options>& activ
               .presentation =
                   settings::WidgetSettingPresentation{
                       .descriptionKey = "settings.widgets.settings.display.active-window-description",
+                      .horizontalBarOnly = true,
                   },
           }),
           field<&Options::showEmptyLabel>({
               .key = "show_empty_label",
+              .presentation = title,
           }),
           field<&Options::emptyLabel>({
               .key = "empty_label",
               .presentation = settings::WidgetSettingPresentation{
-                  .visibleWhen = settings::WidgetSettingVisibility{"show_empty_label", {"true"}},
+                  .visibleWhen =
+                      [] {
+                        auto visible = *title.visibleWhen;
+                        visible.all.push_back({"show_empty_label", {"true"}});
+                        return visible;
+                      }(),
+                  .horizontalBarOnly = true,
               },
           }),
       },

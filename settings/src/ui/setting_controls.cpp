@@ -134,6 +134,31 @@ namespace pollen {
       if (s.placeholder()) {
         copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
       }
+      if (s.storage == Storage::Widget) {
+        const auto edit = page.model.barEdit(s);
+        const bool fromBar = !s.inheritsFrom.empty();
+        if (edit == BarEdit::Set || edit == BarEdit::Saved) {
+          auto reset = button(
+              i18n::tr(fromBar ? "settings.widgets.inherit" : "settings.widgets.reset-field"), "refresh",
+              [&page, &s] {
+                if (page.config.canEditDesktop()) {
+                  page.model.resetWidgetField(s);
+                  page.config.commit(s);
+                }
+              },
+              ButtonVariant::Ghost, Style::controlHeightSm
+          );
+          reset->setEnabled(page.config.canEditDesktop());
+          reset->inputArea()->setTabFocusKey(s.id + ".reset");
+          auto actions = row();
+          actions->addChild(std::move(reset));
+          copy->addChild(std::move(actions));
+        } else if (fromBar) {
+          copy->addChild(
+              text(i18n::tr("settings.widgets.from-bar"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
+          );
+        }
+      }
       return copy;
     }
 
@@ -431,7 +456,9 @@ namespace pollen {
       }
       if (s.source == ChoiceSource::Outputs) {
         for (auto& name : m_page.model.outputNames()) {
-          choices.push_back(std::move(name));
+          if (!std::ranges::contains(choices, name)) {
+            choices.push_back(std::move(name));
+          }
         }
       }
       std::string_view current = std::get<std::string>(value);
@@ -480,7 +507,10 @@ namespace pollen {
         labels = choices;
         break;
       default:
-        if (s.choiceLabelKeys.empty()) {
+        if (s.widget) {
+          labels = s.widget->labels;
+          labels.insert(labels.end(), choices.begin() + labels.size(), choices.end());
+        } else if (s.choiceLabelKeys.empty()) {
           labels = optionLabels(choices);
         } else {
           for (const auto& choice : choices) {
@@ -651,12 +681,15 @@ namespace pollen {
     case Control::Color:
       return colorField(
           m_host.pickerDialog, s.title(), std::get<std::string>(value), width, active,
-          [this, &s](const std::string& next) {
-            if (controlEnabled(s)) {
+          [this, &s, catalog = s.widget ? widgetCatalog() : nullptr,
+           widget = m_page.model.selectedWidget()](const std::string& next) {
+            if ((!catalog || (catalog == widgetCatalog() && widget == m_page.model.selectedWidget()))
+                && controlEnabled(s)) {
               setColor(s, next);
             }
           },
-          m_page.model.editingRule(s) ? nullptr : &m_page.renderer(), s.owner == Owner::Compositor
+          m_page.model.editingRule(s) ? nullptr : &m_page.renderer(), s.owner == Owner::Compositor,
+          !s.widget || s.widget->customColor
       );
     case Control::Scratchpad:
       return scratchpadSelect(m_page.model, std::get<std::string>(value), width, true, [this, &s](const auto& name) {
@@ -678,6 +711,7 @@ namespace pollen {
       auto input = ui::input({
           .value = std::get<std::string>(value),
           .font = TextFont{.size = Style::fontSizeCaption},
+          .passwordMode = s.widget && s.widget->secret,
           .enabled = active,
           .width = width,
           .height = Style::controlHeight,
@@ -786,8 +820,16 @@ namespace pollen {
       }
       std::ranges::sort(options, {}, &ListEditorOption::label);
     }
-    for (const auto& option : s.choices) {
-      options.push_back({option, optionLabel(option), ""});
+    for (std::size_t i = 0; i < s.choices.size(); ++i) {
+      const auto& option = s.choices[i];
+      options.push_back({option, s.widget ? s.widget->labels[i] : optionLabel(option), ""});
+    }
+    if (s.source == ChoiceSource::Outputs) {
+      for (const auto& name : m_page.model.outputNames()) {
+        if (!std::ranges::contains(s.choices, name)) {
+          options.push_back({name, name, ""});
+        }
+      }
     }
     const auto refresh = [this, &s] {
       if (m_page.model.editingRule(s)) {
@@ -802,7 +844,7 @@ namespace pollen {
                                                : i18n::tr("settings.controls.add-item")
     );
     editor->setAddPlaceholder(i18n::tr("settings.controls.add-item"));
-    if (!s.choices.empty()) {
+    if (!s.choices.empty() && s.source != ChoiceSource::Outputs) {
       editor->setMaxItems(s.choices.size());
     }
     editor->setSuggestedOptions(options);
@@ -953,7 +995,12 @@ namespace pollen {
         GlyphRequest{
             .title = field.title(),
             .glyph = std::get<std::string>(m_page.model.get(field)),
-            .apply = [this, &field](const std::string& glyph) { applyPicked(field, glyph); },
+            .apply = [this, &field, catalog = field.widget ? widgetCatalog() : nullptr,
+                      widget = m_page.model.selectedWidget()](const std::string& glyph) {
+              if (!catalog || (catalog == widgetCatalog() && widget == m_page.model.selectedWidget())) {
+                applyPicked(field, glyph);
+              }
+            },
         }
     );
   }
@@ -962,9 +1009,9 @@ namespace pollen {
     m_host.releaseInput();
     m_host.fileChooser.open(
         pathChooserOptions(field, std::get<std::string>(m_page.model.get(field))),
-        [this, &field, widget = m_page.model.selectedWidget(),
+        [this, &field, widget = m_page.model.selectedWidget(), catalog = field.widget ? widgetCatalog() : nullptr,
          choose = std::move(choose)](const FileChooser::Result& result) {
-          if (field.storage == Storage::Widget && widget != m_page.model.selectedWidget()) {
+          if (catalog && (catalog != widgetCatalog() || widget != m_page.model.selectedWidget())) {
             return;
           }
           if (result.status == FileChooser::Status::Selected) {

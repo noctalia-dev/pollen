@@ -6,7 +6,6 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <nlohmann/json.hpp>
 
@@ -14,25 +13,14 @@ namespace pollen::desktop {
   namespace {
     using Json = nlohmann::json;
 
-    std::string barToken(std::string_view label) {
-      static constexpr std::pair<std::string_view, std::string_view> exceptions[]{
-          {"CPU Temperature", "cpu_temp"}, {"GPU Temperature", "gpu_temp"},  {"RAM %", "ram_pct"},
-          {"Swap %", "swap_pct"},          {"Disk Used %", "disk_used_pct"}, {"Disk Free %", "disk_free_pct"},
-          {"Network RX", "net_rx"},        {"Network TX", "net_tx"},         {"Inside Pill", "inside"},
-      };
-      for (auto [name, token] : exceptions) {
-        if (label == name) {
-          return std::string(token);
-        }
-      }
-      return choiceToken(label);
-    }
-
     int divisor(const Setting& field) {
+      if (field.widget) {
+        return field.widget->divisor;
+      }
       if (fields::percentUnit(field.unit)) {
         return 100;
       }
-      return field.id == "bar.capsule_padding" ? 1 : 0;
+      return field.id == "bar.widget_background.padding" || field.id == "bar.widget_background.radius" ? 1 : 0;
     }
   } // namespace
 
@@ -58,12 +46,11 @@ namespace pollen::desktop {
       break;
     case Control::FontWeight:
       if (node.is_number_integer() && node >= 100 && node <= 1000) {
-        const auto weight = node.get<int>();
-        return field.storage == Storage::Widget ? Value(std::to_string(weight)) : Value(weight);
+        return node.get<int>();
       }
       break;
     case Control::OptionalStepper:
-      if (node.is_null()) {
+      if (node.is_null() || (field.widget && node == "auto")) {
         return Value(std::optional<int>{});
       }
       [[fallthrough]];
@@ -84,8 +71,21 @@ namespace pollen::desktop {
       break;
     case Control::Choice:
     case Control::Segmented:
+      if (field.widget && field.widget->integerChoice && node.is_number_integer()) {
+        auto token = node.dump();
+        if (std::ranges::contains(field.choices, token)) {
+          return token;
+        }
+      }
       if (node.is_string()) {
-        const auto it = std::ranges::find(field.choices, node.get_ref<const std::string&>(), barToken);
+        const auto& token = node.get_ref<const std::string&>();
+        if (field.widget) {
+          if (field.widget->dynamicChoices || std::ranges::contains(field.choices, token)) {
+            return token;
+          }
+          return {};
+        }
+        const auto it = std::ranges::find(field.choices, token, [](const auto& choice) { return choiceToken(choice); });
         if (it != field.choices.end()) {
           return *it;
         }
@@ -94,6 +94,12 @@ namespace pollen::desktop {
     case Control::Color:
       if (node.is_string()) {
         const auto text = StringUtils::trimView(node.get_ref<const std::string&>());
+        if (field.widget && text.empty()) {
+          return std::string{};
+        }
+        if (text.empty() && field.id == "bar.widget_background.border_color") {
+          return std::string{};
+        }
         if (auto role = colorRoleFromToken(text)) {
           return std::string(colorRoleToken(*role));
         }
@@ -105,6 +111,13 @@ namespace pollen::desktop {
       break;
     case Control::FontFamily:
     case Control::Text:
+      if (field.widget && field.widget->input != WidgetField::Input::Plain) {
+        auto text = node.dump();
+        if (field.widget->accepts(text)) {
+          return text;
+        }
+        return {};
+      }
       if (node.is_string()) {
         return node.get<std::string>();
       }
@@ -127,18 +140,16 @@ namespace pollen::desktop {
         return text->ends_with('%') ? Json(*text) : Json(parseLengthValue(*text).value());
       }
       if (field.control == Control::Choice || field.control == Control::Segmented) {
-        return barToken(*text);
+        if (field.widget) {
+          return field.widget->integerChoice ? Json::parse(*text) : Json(*text);
+        }
+        return choiceToken(*text);
       }
-      if (text->empty() && field.control != Control::Text) {
+      if (text->empty() && field.control != Control::Text && field.widgetKey != "background.border_color") {
         return nullptr;
       }
-      if (field.control == Control::FontWeight) {
-        int weight;
-        const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), weight);
-        if (error != std::errc{} || end != text->data() + text->size()) {
-          return nullptr;
-        }
-        return weight;
+      if (field.widget && field.widget->input != WidgetField::Input::Plain) {
+        return Json::parse(*text);
       }
       return *text;
     }

@@ -3,6 +3,7 @@
 #include "backends/config_document.h"
 #include "backends/desktop/bars.h"
 #include "core/log.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/dock.h"
@@ -162,8 +163,9 @@ namespace pollen::desktop {
         .effective = std::move(result->at("effective")),
         .palette = themePalette(m_socket),
         .magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]),
-        .pluginWidgets = std::move((*result)["plugin_widgets"]),
+        .widgetTypes = std::move((*result)["widget_types"]),
         .homeControls = std::move((*result)[ipc::control_center::kControls]),
+        .widgetActions = std::move((*result)[ipc::widget_actions::root]),
     };
   }
 
@@ -197,9 +199,8 @@ namespace pollen::desktop {
         model.pluginSources.push_back(name.get<std::string>());
       }
     }
-    model.pluginWidgets.clear();
-    for (const auto& widget : snapshot.pluginWidgets) {
-      model.pluginWidgets.push_back({widget.at("type"), widget.at("label"), widget.at("icon")});
+    if (snapshot.widgetTypes != m_snapshot.widgetTypes || model.widgetTypes.empty()) {
+      loadWidgetCatalog(model, snapshot.widgetTypes);
     }
     namespace home = ipc::control_center;
     model.homeControls.clear();
@@ -311,6 +312,10 @@ namespace pollen::desktop {
             current->overrides = std::move(result->at("overrides"));
             current->effective = std::move(result->at("effective"));
             current->magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]);
+            auto& instances = (*result)[ipc::widget_actions::root][ipc::widget_actions::instances];
+            if (instances.is_object()) {
+              current->widgetActions[ipc::widget_actions::instances] = std::move(instances);
+            }
             // Theme edits resolve synchronously in the daemon; show them without waiting for a refresh.
             if (!edits.empty()) {
               if (auto palette = ipc::themePalette(m_socket, deadline())) {
@@ -321,6 +326,7 @@ namespace pollen::desktop {
           if (model.barsPending()) {
             loadBars(model, *current);
             m_snapshot.magnifiedDocks = std::move(current->magnifiedDocks);
+            m_snapshot.widgetActions = std::move(current->widgetActions);
             for (auto [before, after] :
                  {std::pair{&m_snapshot.base, &current->base}, std::pair{&m_snapshot.overrides, &current->overrides},
                   std::pair{&m_snapshot.effective, &current->effective}}) {

@@ -1,6 +1,7 @@
 #include "config/config_service.h"
 
 #include "app/build_info.h"
+#include "cli/help.h"
 #include "config/atomic_file.h"
 #include "config/config_compare.h"
 #include "config/config_export.h"
@@ -20,16 +21,19 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/scoped_timer.h"
+#include "dbus/upower/upower_service.h"
 #include "i18n/i18n.h"
 #include "ipc/ipc_service.h"
 #include "launcher/launcher_provider.h"
 #include "notification/notification_manager.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/gtk.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_manifest.h"
+#include "shell/bar/widget_gesture_defaults.h"
 #include "shell/bar/widgets/dock/definition.h"
 #include "shell/bar/widgets/dock/geometry.h"
 #include "shell/control_center/control_registry.h"
@@ -58,6 +62,8 @@
 #include <tuple>
 #include <unistd.h>
 #include <unordered_map>
+#include <utility>
+#include <variant>
 #include <vector>
 
 namespace schema = pollen::desktop::config::schema;
@@ -599,9 +605,9 @@ bool ConfigService::matchesKeybind(KeybindAction action, std::uint32_t sym, std:
   });
 }
 
-void ConfigService::registerIpc(IpcService& ipc) {
-  ipc.bindRequest(pollen::desktop::ipc::cmd::configDump, [this](const nlohmann::json&) -> IpcService::Result {
-    return configDumpJson();
+void ConfigService::registerIpc(IpcService& ipc, const UPowerService* upower) {
+  ipc.bindRequest(pollen::desktop::ipc::cmd::configDump, [this, upower](const nlohmann::json&) -> IpcService::Result {
+    return configDumpJson(upower);
   });
 
   ipc.bindRequest(pollen::desktop::ipc::cmd::iconTheme, [this](const nlohmann::json&) -> IpcService::Result {
@@ -666,32 +672,262 @@ namespace {
     return controls;
   }
 
-  nlohmann::json pluginWidgetsJson() {
-    auto result = nlohmann::json::array();
-    for (auto& widget : settings::pluginWidgets()) {
-      result.push_back({
-          {"type", std::move(widget.type)},
-          {"label", std::move(widget.label)},
-          {"icon", std::move(widget.icon)},
-      });
+  using nlohmann::json;
+
+  std::string_view widgetControl(settings::WidgetControlKind control) {
+    using enum settings::WidgetControlKind;
+    switch (control) {
+    case Bool:
+      return "bool";
+    case Int:
+      return "int";
+    case Double:
+      return "double";
+    case OptionalDouble:
+      return "optional_double";
+    case String:
+      return "string";
+    case File:
+      return "file";
+    case Folder:
+      return "folder";
+    case Glyph:
+      return "glyph";
+    case StringList:
+      return "string_list";
+    case StringMap:
+      return "string_map";
+    case Select:
+      return "select";
+    case ColorSpec:
+      return "color";
+    }
+    std::unreachable();
+  }
+
+  json widgetConditions(const std::vector<settings::WidgetSettingVisibilityCondition>& conditions) {
+    auto rows = json::array();
+    for (const auto& condition : conditions) {
+      rows.push_back({{"key", condition.key}, {"values", condition.values}, {"non_empty", condition.nonEmpty}});
+    }
+    return rows;
+  }
+
+  json widgetFieldJson(const settings::WidgetSettingSpec& spec, const Config& config, const UPowerService* upower) {
+    const auto& field = spec.schema;
+    json row{
+        {"key", field.key},
+        {"control", widgetControl(spec.control)},
+        {"label", spec.literalLabel.empty() ? i18n::tr(spec.labelKey) : spec.literalLabel},
+        {"description", spec.literalDescription.empty() ? i18n::tr(spec.descriptionKey) : spec.literalDescription},
+        {"section", spec.group},
+        {"section_label",
+         spec.literalGroup.empty() ? i18n::tr("settings.entities.widget.settings.groups." + spec.group)
+                                   : spec.literalGroup},
+    };
+    const auto toJson = [](const auto& value) -> json { return value; };
+    row["default"] = spec.defaultFromConfig ? std::visit(toJson, spec.defaultFromConfig(config))
+                                            : std::visit(toJson, field.defaultValue);
+    if (field.minValue) {
+      row["min"] = *field.minValue;
+    }
+    if (field.maxValue) {
+      row["max"] = *field.maxValue;
+    }
+    if (field.step) {
+      row["step"] = *field.step;
+    }
+    if (field.inheritsFromBar
+        || field.key.starts_with("background.")
+        || field.key == "font.family"
+        || field.key == "font.weight"
+        || field.key == "color"
+        || field.key == "icon_color") {
+      row["inherits_from_bar"] = true;
+    }
+    if (field.defaultValueCountsAsOverride) {
+      row["default_value_counts_as_override"] = true;
+    }
+    if (spec.secret) {
+      row["secret"] = true;
+    }
+    if (spec.integerValue) {
+      row["integer_value"] = true;
+    }
+    if (spec.segmented) {
+      row["segmented"] = true;
+    }
+    if (spec.stepper) {
+      row["stepper"] = true;
+    }
+    if (spec.horizontalBarOnly) {
+      row["horizontal_bar_only"] = true;
+    }
+    if (!spec.valueSuffix.empty()) {
+      row["suffix"] = spec.valueSuffix;
+    }
+    if (!spec.extensions.empty()) {
+      row["extensions"] = spec.extensions;
+    }
+    if (spec.control == settings::WidgetControlKind::ColorSpec) {
+      row["allow_custom_color"] = spec.allowCustomColor;
+    }
+    if (spec.visibleWhen) {
+      row["visible_when"] = {
+          {"any", widgetConditions(spec.visibleWhen->any)}, {"all", widgetConditions(spec.visibleWhen->all)}
+      };
+    }
+    for (const auto& option : spec.options) {
+      row["options"].push_back(
+          {{"value", option.value}, {"label", spec.literalLabels ? option.labelKey : i18n::tr(option.labelKey)}}
+      );
+    }
+    if (spec.optionSource == settings::WidgetSettingOptionSource::Outputs) {
+      row["option_source"] = "outputs";
+    } else if (spec.optionSource == settings::WidgetSettingOptionSource::BatteryDevices) {
+      row["option_source"] = "battery_devices";
+      if (upower) {
+        for (const auto& device : upower->batteryDevices()) {
+          const auto& label = device.model.empty() ? device.nativePath : device.model;
+          row["options"].push_back({{"value", device.path}, {"label", label.empty() ? device.path : label}});
+        }
+      }
+    }
+    return row;
+  }
+
+  json widgetTypesJson(
+      const std::vector<settings::WidgetTypeInfo>& types, const Config& config, const UPowerService* upower
+  ) {
+    // Only plugins, config-derived defaults and live device lists vary between dumps in a given locale.
+    static thread_local std::string language;
+    static thread_local json cached = json::object();
+    if (const auto current = i18n::Service::instance().language(); current != language) {
+      cached.clear();
+      language = current;
+    }
+    auto result = json::array();
+    for (const auto& widget : types) {
+      const auto& type = widget.type;
+      if (const auto it = cached.find(type); it != cached.end()) {
+        result.push_back(*it);
+        continue;
+      }
+      const auto& caps = widget.capabilities;
+      auto fields = json::array();
+      bool cacheable = !widget.plugin;
+      for (const auto& spec : settings::widgetSettingSpecs(type, nullptr)) {
+        const auto& key = spec.schema.key;
+        if ((!caps.text && (key.starts_with("font.") || key == "custom_label"))
+            || (!caps.icon && (key == "show_glyph" || key == "icon_color"))
+            || (key == "show_glyph"
+                && (type == "active_window" || type == "battery" || type == "workspaces" || type == "dock"))
+            || (!caps.actions && (key == "actions" || key == "scroll_repeat" || key == "enable_scroll"))
+            || (type == "spacer"
+                && (key == "color" || key == "background.foreground" || key == "show_tooltip" || key == "interactive"))
+            || ((type == "text" || type == "custom_button") && key == "custom_label")) {
+          continue;
+        }
+        if (spec.defaultFromConfig || spec.optionSource != settings::WidgetSettingOptionSource::Static) {
+          cacheable = false;
+        }
+        fields.push_back(widgetFieldJson(spec, config, upower));
+      }
+      json row{
+          {"type", type},
+          {"label", widget.label},
+          {"icon", widget.icon},
+          {"plugin", widget.plugin},
+          {"capabilities", {{"text", caps.text}, {"icon", caps.icon}, {"actions", caps.actions}}},
+      };
+      row["fields"] = std::move(fields);
+      if (cacheable) {
+        cached[type] = row;
+      }
+      result.push_back(std::move(row));
     }
     return result;
+  }
+
+  namespace actions = pollen::desktop::ipc::widget_actions;
+
+  nlohmann::json instanceActionsJson(const Config& config) {
+    auto instances = nlohmann::json::object();
+    for (const auto& [name, widget] : config.widgets) {
+      const auto& type = widget.type.empty() ? name : widget.type;
+      // Only microphone and speaker controls have different defaults within one type.
+      if (type == "volume") {
+        instances[name] = pollen::desktop::bar::defaultActionsForType(type, &widget);
+      }
+    }
+    return instances;
+  }
+
+  nlohmann::json widgetActionsJson(const Config& config, const std::vector<settings::WidgetTypeInfo>& widgets) {
+    using namespace pollen::desktop::bar;
+    auto gestures = nlohmann::json::array();
+    for (auto gesture : allGestures()) {
+      gestures.push_back(gestureConfigKey(gesture));
+    }
+    namespace cli = pollen::desktop::cli;
+    auto commands = nlohmann::json::array();
+    for (const auto& command : cli::kMsgSubcommands) {
+      // dmenu reads stdin in pollen-msg and never goes through desktop IPC.
+      if (command.hidden || command.name == cli::msg::dmenu.name) {
+        continue;
+      }
+      const auto key = std::format("settings.widgets.actions.commands.{}.", command.name);
+      const auto label = i18n::Service::instance().lookup(key + "label");
+      const auto description = i18n::Service::instance().lookup(key + "description");
+      const bool required = !command.subcommands.empty()
+          || std::ranges::any_of(command.positionals, &cli::Positional::required)
+          || std::ranges::any_of(command.flags, &cli::Flag::required);
+      commands.push_back({
+          {actions::verb, command.name},
+          {actions::label, label.empty() ? command.name : label},
+          {actions::description, description.empty() ? command.summary : description},
+          {actions::arguments, cli::renderArgsSpec(command)},
+          {actions::required, required},
+      });
+    }
+    auto types = nlohmann::json::object();
+    for (const auto& widget : widgets) {
+      if (!widget.capabilities.actions) {
+        continue;
+      }
+      auto reserved = nlohmann::json::array();
+      const auto mask = reservedGesturesForType(widget.type);
+      for (auto gesture : allGestures()) {
+        if (mask.contains(gesture)) {
+          reserved.push_back(gestureConfigKey(gesture));
+        }
+      }
+      types[widget.type] = {
+          {actions::defaults, defaultActionsForType(widget.type)}, {actions::reserved, std::move(reserved)}
+      };
+    }
+    return {
+        {actions::gestures, std::move(gestures)},
+        {actions::commands, std::move(commands)},
+        {actions::types, std::move(types)},
+        {actions::instances, instanceActionsJson(config)},
+    };
   }
 
   nlohmann::json magnifiedDocks(const Config& config) {
     auto result = nlohmann::json::object();
     const auto collect = [&](const BarConfig& bar, const std::string& scope) {
-      const auto add = [&](const std::string& name, const BarCapsuleGroupStyle* group) {
+      const auto add = [&](const std::string& name, const BarGroup* group) {
         const auto it = config.widgets.find(name);
         const auto* widget = it == config.widgets.end() ? nullptr : &it->second;
         if ((widget && !widget->type.empty() ? widget->type : name) != "dock") {
           return;
         }
-        const auto cap = group ? capsuleSpecFromGroup(bar, *group) : resolveWidgetBarCapsuleSpec(bar, widget);
+        const auto background = group ? backgroundSpecFromGroup(bar, *group) : resolveWidgetBackgroundSpec(bar, widget);
         const auto size = shell::dock::metrics(
             dockWidgetDefinition().resolve(widget, name), static_cast<float>(bar.thickness),
-            resolveWidgetContentScale(bar.scale, widget), cap.enabled ? bar.capsuleThickness : 1.F,
-            cap.enabled && cap.border ? cap.borderWidth : 0.F
+            resolveWidgetContentScale(bar.scale, widget), background.enabled ? bar.widgetBackgroundThickness : 1.F,
+            background.enabled && background.border ? background.borderWidth : 0.F
         );
         if (size.magnified) {
           result[bar.name][scope].push_back(name);
@@ -699,11 +935,9 @@ namespace {
       };
       for (const auto* lane : {&bar.startWidgets, &bar.centerWidgets, &bar.endWidgets}) {
         for (const auto& name : *lane) {
-          if (!isCapsuleGroupToken(name)) {
+          if (!isGroupToken(name)) {
             add(name, nullptr);
-          } else if (
-              const auto* group = findBarCapsuleGroupStyle(bar, capsuleGroupTokenId(name)); group && group->enabled
-          ) {
+          } else if (const auto* group = findBarGroup(bar, groupTokenId(name)); group && group->enabled) {
             for (const auto& member : group->members) {
               add(member, group);
             }
@@ -723,22 +957,25 @@ namespace {
   }
 } // namespace
 
-nlohmann::json ConfigService::configDumpJson() const {
+nlohmann::json ConfigService::configDumpJson(const UPowerService* upower) const {
   namespace fonts = pollen::desktop::ipc::fonts;
+  const auto widgetTypes = settings::widgetTypes();
   auto mergeResult =
       pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
-  return nlohmann::json{
+  nlohmann::json dump{
       {"base", pollen::desktop::config::tomlTableToJson(mergeResult.merged)},
       {"overrides", pollen::desktop::config::tomlTableToJson(m_overridesTable)},
       {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
       {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
+      {actions::root, widgetActionsJson(m_config, widgetTypes)},
       {"overrides_path", m_overridesPath},
       {"wallpaper_path", m_wallpaperState.palettePath()},
       {pollen::desktop::ipc::gtk::systemIconTheme, m_systemIconTheme},
       {fonts::system, {{fonts::family, m_systemFonts.regular}, {fonts::monospace, m_systemFonts.monospace}}},
-      {"plugin_widgets", pluginWidgetsJson()},
       {pollen::desktop::ipc::control_center::kControls, homeControlsJson(m_config)},
   };
+  dump["widget_types"] = widgetTypesJson(widgetTypes, m_config, upower);
+  return dump;
 }
 
 std::expected<nlohmann::json, std::string>
@@ -778,6 +1015,7 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
       {"overrides", pollen::desktop::config::tomlTableToJson(m_overridesTable)},
       {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
       {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
+      {actions::root, {{actions::instances, instanceActionsJson(m_config)}}},
   };
 }
 

@@ -2,6 +2,7 @@
 
 #include "config/config_types.h"
 #include "core/log.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "util/string_utils.h"
 
 #include <format>
@@ -34,16 +35,16 @@ namespace pollen::desktop::bar {
     const std::string_view tail =
         space == std::string_view::npos ? std::string_view{} : StringUtils::trimLeftView(trimmed.substr(space + 1));
 
-    if (verb == kNoneVerb) {
+    if (verb == ipc::widget_actions::none) {
       if (!tail.empty()) {
-        return std::unexpected(std::format("\"{}\" takes no arguments", kNoneVerb));
+        return std::unexpected(std::format("\"{}\" takes no arguments", ipc::widget_actions::none));
       }
       return WidgetAction{.kind = WidgetAction::Kind::None};
     }
 
-    if (verb == kExecVerb) {
+    if (verb == ipc::widget_actions::exec) {
       if (tail.empty()) {
-        return std::unexpected(std::format("\"{}\" needs a command line", kExecVerb));
+        return std::unexpected(std::format("\"{}\" needs a command line", ipc::widget_actions::exec));
       }
       return WidgetAction{.kind = WidgetAction::Kind::Exec, .verb = std::string(verb), .args = {std::string(tail)}};
     }
@@ -138,12 +139,12 @@ namespace pollen::desktop::bar {
     return &*action;
   }
 
-  bool WidgetActionBindings::empty() const noexcept { return boundGestures().empty(); }
+  bool WidgetActionBindings::empty() const noexcept { return claimedGestures().empty(); }
 
-  GestureMask WidgetActionBindings::boundGestures() const noexcept {
+  GestureMask WidgetActionBindings::claimedGestures() const noexcept {
     GestureMask mask;
     for (const auto gesture : allGestures()) {
-      if (find(gesture) != nullptr) {
+      if (m_actions[static_cast<std::size_t>(gesture)].has_value()) {
         mask.set(gesture);
       }
     }

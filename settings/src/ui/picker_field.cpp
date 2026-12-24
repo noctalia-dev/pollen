@@ -71,7 +71,7 @@ namespace pollen::parts {
 
   std::unique_ptr<Node> colorField(
       PickerDialog& picker, std::string title, const std::string& current, float width, bool active,
-      std::function<void(const std::string&)> apply, Renderer* fit, bool hexOnly
+      std::function<void(const std::string&)> apply, Renderer* fit, bool hexOnly, bool allowCustom
   ) {
     StringList labels{i18n::tr("settings.controls.default-color")}, tokens{""};
     std::vector<ColorSpec> indicators{clearColorSpec()};
@@ -82,9 +82,11 @@ namespace pollen::parts {
       indicators.push_back(fixedColorSpec(start));
     }
     const auto custom = tokens.size();
-    labels.push_back(i18n::tr("settings.controls.custom-color"));
-    tokens.emplace_back("custom");
-    indicators.push_back(clearColorSpec());
+    if (allowCustom) {
+      labels.push_back(i18n::tr("settings.controls.custom-color"));
+      tokens.emplace_back("custom");
+      indicators.push_back(clearColorSpec());
+    }
     for (const auto& role : kColorRoleTokens) {
       labels.push_back(i18n::tr("settings.controls.colors." + i18n::keySegment(role.token)));
       tokens.emplace_back(
@@ -110,8 +112,9 @@ namespace pollen::parts {
         .height = Style::controlHeight,
     });
     select->setOnSelectionChanged([&picker, title = std::move(title), ptr = select.get(), tokens = std::move(tokens),
-                                   selected, custom, start, apply = std::move(apply)](std::size_t i, std::string_view) {
-      if (i != custom) {
+                                   selected, custom, allowCustom, start,
+                                   apply = std::move(apply)](std::size_t i, std::string_view) {
+      if (!allowCustom || i != custom) {
         apply(tokens[i]);
         return;
       }
@@ -175,6 +178,8 @@ namespace pollen::parts {
     };
     if (field.path == PathKind::Image) {
       options.extensions = {".png", ".jpg", ".jpeg", ".webp", ".jxl", ".bmp", ".gif", ".svg", ".tga"};
+    } else if (field.path == PathKind::File) {
+      options.extensions = field.widget->extensions;
     } else if (field.path == PathKind::Palette) {
       options.extensions = {".json"};
     }

@@ -166,9 +166,9 @@ namespace pollen {
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
             .closeListPicker = [this] { m_controls.closeListPicker(); },
             .setHighlightNode = [this](Node* node) { m_layout.highlight = node; },
-            .addSections = [this](
-                               Flex& content, const std::vector<const Setting*>& fields
-                           ) { m_controls.addSections(content, fields); },
+            .addSettingRows = [this](
+                                  Flex& content, const std::vector<const Setting*>& fields
+                              ) { m_controls.addSettingRows(content, fields); },
         }),
         m_calendar({
             .dialogs = m_dialogs,
@@ -592,10 +592,27 @@ namespace pollen {
     m_surface.requestLayout();
   }
 
+  void SettingsWindow::openWidget(desktop::ipc::WidgetLink link) {
+    if (!m_config.desktopFailed()) {
+      const auto lane = m_model.selectWidgetLayout(link.bar, link.widget, link.monitor);
+      if (!lane.empty()) {
+        m_navigation.setHighlight(std::string(lane));
+        m_widgets.openEditor(std::move(link.widget));
+      }
+    }
+  }
+
   void SettingsWindow::present(const std::string& page, const std::string& activationToken) {
-    // An open editor keeps its place; the window is only raised.
-    if (const auto* target = findPage(page); target && !m_dialogs.isOpen() && !m_pickerDialog.isOpen()) {
+    auto widget = desktop::ipc::WidgetLink::parse(page);
+    if (widget && m_widgets.editing() && !m_pickerDialog.isOpen() && !m_dialogs.editsDraft()) {
+      m_dialogs.close();
+    }
+    if (const auto* target = findPage(widget ? "bars" : std::string_view(page));
+        target && !m_dialogs.isOpen() && !m_pickerDialog.isOpen()) {
       navigate({target->domain, target->id});
+      if (widget) {
+        openWidget(std::move(*widget));
+      }
     }
     m_wayland.activateSurface(m_surface.wlSurface(), activationToken);
   }

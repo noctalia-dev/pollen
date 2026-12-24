@@ -10,6 +10,7 @@ namespace pollen::desktop::config {
   resolveScreenFrameThickness(const ShellConfig::ScreenFrameConfig& frame, const WaylandOutput& output);
 
   void applyBarMonitorOverride(BarConfig& resolved, const BarMonitorOverride& ovr);
+  [[nodiscard]] const BarMonitorOverride* matchingBarOverride(const BarConfig& base, const WaylandOutput& output);
 
   // Applies the first `[bar.<name>.monitor.*]` override matching `output` and makes room for the shell outline.
   [[nodiscard]] BarConfig

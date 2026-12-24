@@ -75,8 +75,8 @@ private:
   bool isHiddenItem(const TrayItemInfo& item) const;
   bool isIconOverrideBlacklisted(const TrayItemInfo& item) const;
   std::string_view resolvedGlyph() const;
-  // Bar section gap is between capsule shells; inline tray icons share one shell, so add the
-  // lateral inset that adjacent single-icon capsules would contribute between their icons.
+  // Inline tray icons share one shell. Add the lateral inset that separate widget
+  // backgrounds would contribute between their icons.
   float resolvedInlineEntryGap() const;
   void refreshAppIconColorization(Renderer& renderer);
   std::optional<ColorSpec> currentAppIconColorizeTint() const;

@@ -78,7 +78,7 @@ void BarHover::updateHighlight(Widget* target) {
   }
 }
 
-void BarHover::animateAccordion(BarCapsuleRun& run, bool expanded) {
+void BarHover::animateAccordion(BarWidgetRun& run, bool expanded) {
   run.accordionExpanded = expanded;
   m_animations.cancelForOwner(run.shell);
   m_animations.animate(
@@ -99,9 +99,9 @@ void BarHover::animateAccordion(BarCapsuleRun& run, bool expanded) {
 }
 
 // Once triggered, keep the accordion open across gaps and padding, even during its delay.
-bool BarHover::wantsExpansion(const BarCapsuleRun& run, const Widget* target) const {
+bool BarHover::wantsExpansion(const BarWidgetRun& run, const Widget* target) const {
   if (target != nullptr) {
-    return target->barCapsuleShell() == run.shell;
+    return target->barShell() == run.shell;
   }
   return (run.accordionExpanded || run.accordionProgress > 0.0F || run.accordionDelayTimer.active())
       && m_pointer.inside

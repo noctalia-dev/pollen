@@ -28,6 +28,55 @@ int main(int argc, char** argv) {
   TEST_CHECK(store.load(model));
   TEST_CHECK(model.builtinTemplates.size() == 1 && model.builtinTemplates.front().id == "gtk3");
   TEST_CHECK(model.builtinTemplates.front().name == "GTK 3");
+  {
+    Model m;
+    for (const auto& field : widgetSettings()) {
+      TEST_CHECK(field.storage == Storage::Widget && !field.widgetType.empty() && !field.title().empty());
+      TEST_CHECK(field.inheritsFrom.empty() || setting(field.inheritsFrom).surface());
+      TEST_CHECK(field.fontFamilyFrom.empty() || setting(field.fontFamilyFrom).control == Control::FontFamily);
+      for (const auto* conditions : {&field.widget->any, &field.widget->all}) {
+        for (const auto& condition : *conditions) {
+          TEST_CHECK(setting(condition.id).widgetType == field.widgetType);
+        }
+      }
+    }
+    TEST_CHECK(setting("widget.clock.color").control == Control::Color);
+    TEST_CHECK(setting("widget.volume.device").control == Control::Segmented);
+    TEST_CHECK(setting("widget.sysmon.stat").control == Control::Choice);
+    m.selectWidget("workspaces");
+    const auto& monitors = setting("widget.workspaces.monitors");
+    TEST_CHECK(m.set(monitors, StringList{"HDMI-A-1", "*"}));
+    TEST_CHECK(!m.set(monitors, StringList{"HDMI-A-1", "HDMI-A-1"}));
+    m.selectWidget("media");
+    const auto& placeholder = setting("widget.media.show_glyph");
+    TEST_CHECK(m.isVisible(placeholder) && m.set(setting("widget.media.hide_album_art"), true));
+    TEST_CHECK(!m.isVisible(placeholder));
+
+    m.selectWidget("dock");
+    const auto& combine = setting("widget.dock.combine_by_app");
+    const auto& groups = setting("widget.dock.group_by_workspace");
+    const auto& content = setting("widget.dock.workspace_group_content");
+    const auto& title = setting("widget.dock.show_window_title");
+    TEST_CHECK(m.isVisible(combine) && m.isVisible(title) && !m.isVisible(content));
+    TEST_CHECK(m.set(groups, true) && m.isVisible(content) && !m.isVisible(title));
+    TEST_CHECK(!m.set(content, std::string("invalid")));
+    TEST_CHECK(m.set(content, std::string("dots")) && !m.isVisible(combine));
+    TEST_CHECK(m.set(groups, false) && m.isVisible(combine));
+    TEST_CHECK(m.set(groups, true) && m.set(setting("widget.dock.show_running"), false));
+    TEST_CHECK(!m.isVisible(groups) && !m.isVisible(content) && !m.isVisible(combine));
+    TEST_CHECK(m.isVisible(setting("widget.dock.show_all_outputs")) && m.isVisible(title));
+    TEST_CHECK(m.set(setting("bar.position"), std::string("Right")) && !m.isVisible(title));
+    const auto& appearance = setting("widget.dock.appearance");
+    const auto checkEffects = [&](bool visible) {
+      TEST_CHECK(m.isVisible(setting("widget.dock.magnification_scale")) == visible);
+      TEST_CHECK(m.isVisible(setting("widget.dock.icon_shadow")) == visible);
+    };
+    checkEffects(false);
+    TEST_CHECK(m.set(appearance, std::string("magnified")));
+    checkEffects(true);
+    TEST_CHECK(m.set(appearance, std::string("compact")));
+    checkEffects(false);
+  }
   const auto save = [&] {
     const auto result = store.save(model);
     if (!result) {
@@ -218,7 +267,7 @@ int main(int argc, char** argv) {
   const auto replay = model.addWidget(ipc::recording::replayWidgetType);
   TEST_CHECK(model.set(setting("bar.end"), StringList{recorder, replay}));
   model.selectWidget(recorder);
-  TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false));
+  TEST_CHECK(model.set(setting("widget.screen_recorder.show_tooltip"), false));
   TEST_CHECK(model.get("widget.screen_recorder.hide_inactive") == Value{false});
   TEST_CHECK(model.set(setting("widget.screen_recorder.hide_inactive"), true));
   model.selectWidget(replay);
@@ -231,16 +280,17 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("widget.instant_replay.hide_inactive") == Value{true});
   model.selectWidget(recorder);
   TEST_CHECK(model.get("widget.screen_recorder.hide_inactive") == Value{true});
-  TEST_CHECK(model.get("widget.common.show_tooltip") == Value{false});
+  TEST_CHECK(model.get("widget.screen_recorder.show_tooltip") == Value{false});
   {
     TEST_CHECK(model.groupWidgets("bar.end", {0, 1}));
     save();
     const auto token = std::get<StringList>(model.get("bar.end")).at(0);
-    TEST_CHECK(model.capsule(token) && model.capsule(token)->towardStart);
-    TEST_CHECK(model.selectedWidget() == recorder && !std::get<bool>(model.get("widget.common.show_tooltip")));
-    auto* group = model.editCapsule(token);
+    TEST_CHECK(model.group(token) && model.group(token)->towardStart);
+    TEST_CHECK(model.selectedWidget() == recorder && !std::get<bool>(model.get("widget.screen_recorder.show_tooltip")));
+    auto* group = model.editGroup(token);
     TEST_CHECK(group && !group->spacing);
     group->accordion = true;
+    group->backgroundEnabled = false;
     group->fill = "primary";
     group->foreground = "on_primary";
     group->border = "outline_variant";
@@ -251,21 +301,21 @@ int main(int argc, char** argv) {
     group->spacing = 0;
     const auto expected = *group;
     save();
-    TEST_CHECK(store.load(model) && model.capsule(token) && *model.capsule(token) == expected);
+    TEST_CHECK(store.load(model) && model.group(token) && *model.group(token) == expected);
     model.selectMonitorScope("DP-2");
-    auto* local = model.editCapsule(token);
+    auto* local = model.editGroup(token);
     TEST_CHECK(local);
     local->spacing.reset();
     local->towardStart = false;
     save();
-    TEST_CHECK(model.capsule(token) && !model.capsule(token)->spacing && !model.capsule(token)->towardStart);
+    TEST_CHECK(model.group(token) && !model.group(token)->spacing && !model.group(token)->towardStart);
     TEST_CHECK(model.resetPage("bars"));
     save();
-    TEST_CHECK(model.capsule(token) && *model.capsule(token) == expected);
+    TEST_CHECK(model.group(token) && *model.group(token) == expected);
     model.removeMonitorOverride();
     TEST_CHECK(model.ungroup("bar.end", 0));
     save();
-    TEST_CHECK(!model.capsule(token) && model.get("bar.end") == (Value{StringList{recorder, replay}}));
+    TEST_CHECK(!model.group(token) && model.get("bar.end") == (Value{StringList{recorder, replay}}));
   }
   {
     const auto* const type = ipc::recording::widgetType;
@@ -274,7 +324,7 @@ int main(int argc, char** argv) {
     const auto& end = setting("bar.end");
     TEST_CHECK(model.set(end, StringList{recorder, replay, lower, higher}));
     model.selectWidget(lower);
-    TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false));
+    TEST_CHECK(model.set(setting("widget.screen_recorder.show_tooltip"), false));
     save();
     for (int i = 0; i < 2; ++i) {
       TEST_CHECK(model.set(end, StringList{recorder, replay, higher}));
@@ -324,7 +374,10 @@ int main(int argc, char** argv) {
   checkEffects(false);
   model.selectMonitorScope("");
   checkEffects(true);
-  TEST_CHECK(model.set(setting("widget.common.capsule"), true) && model.set(setting("bar.capsule_thickness"), 75));
+  TEST_CHECK(
+      model.set(setting("widget.dock.background.enabled"), true)
+      && model.set(setting("bar.widget_background.thickness"), 75)
+  );
   checkEffects(true);
   TEST_CHECK(model.resetPage("bars"));
   save();
@@ -361,8 +414,11 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.set(setting("shell.material.background_opacity"), 61));
   TEST_CHECK(model.set(setting("shell.material.outline_width"), 15));
   TEST_CHECK(model.set(setting("shell.screen_frame.thickness"), 8));
-  TEST_CHECK(model.set(setting("bar.capsule"), true));
-  TEST_CHECK(model.set(setting("bar.capsule_fill"), std::string("primary")));
+  TEST_CHECK(model.set(setting("bar.widget_background.enabled"), true));
+  TEST_CHECK(model.set(setting("bar.widget_background.color"), std::string("primary")));
+  TEST_CHECK(model.set(setting("bar.widget_background.border_color"), std::string("outline_variant")));
+  TEST_CHECK(model.set(setting("bar.widget_background.border_width"), 150));
+  TEST_CHECK(model.set(setting("bar.widget_background.radius"), std::optional<int>{8}));
   TEST_CHECK(model.set(setting("bar.radius"), 18));
   save();
   TEST_CHECK(store.load(model) && model.bars().size() == 3 && model.selectedBar() == 2);
@@ -381,7 +437,9 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("shell.material.outline_width") == Value{15});
   TEST_CHECK(model.get("shell.screen_frame.thickness") == Value{8});
   TEST_CHECK(model.get("bar.radius") == Value{18});
-  TEST_CHECK(model.get("bar.capsule_fill") == Value{"primary"});
+  TEST_CHECK(model.get("bar.widget_background.color") == Value{"primary"});
+  TEST_CHECK(side.at("widget_background").at("border_width") == 1.5);
+  TEST_CHECK(model.get("bar.widget_background.radius") == Value{std::optional<int>{8}});
   model.selectMonitorScope("DP-1");
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("On")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("24px")));
@@ -406,21 +464,21 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.center") == Value{StringList{clock}} && model.widgetType(clock) == "clock");
   TEST_CHECK(std::get<StringList>(model.get("bar.start")).front() == "clock");
   model.selectWidget(clock);
-  TEST_CHECK(model.get("widget.common.capsule") == Value{true});
+  TEST_CHECK(model.get("widget.clock.background.enabled") == Value{true});
   // An unset widget italic follows the bar; an explicit false stays an override of it.
   TEST_CHECK(model.set(setting("bar.font.italic"), true));
-  TEST_CHECK(model.get("widget.common.font.italic") == Value{true});
-  TEST_CHECK(model.set(setting("widget.common.font.italic"), false));
+  TEST_CHECK(model.get("widget.clock.font.italic") == Value{true});
+  TEST_CHECK(model.set(setting("widget.clock.font.italic"), false));
   TEST_CHECK(model.set(setting("widget.clock.timezone"), std::string("Europe/Berlin")));
   // The widget default, but not the bar's value, so it has to be stored.
   TEST_CHECK(model.set(setting("bar.font.weight"), 700));
-  TEST_CHECK(model.set(setting("widget.common.font.weight"), std::string("500")));
-  TEST_CHECK(model.set(setting("widget.common.scale"), 125));
+  TEST_CHECK(model.set(setting("widget.clock.font.weight"), 500));
+  TEST_CHECK(model.set(setting("widget.clock.scale"), 125));
   save();
   TEST_CHECK(store.load(model) && model.selectedWidget() == clock);
   TEST_CHECK(model.get("widget.clock.timezone") == Value{"Europe/Berlin"});
-  TEST_CHECK(model.get("widget.common.font.weight") == Value{"500"});
-  TEST_CHECK(model.get("bar.font.italic") == Value{true} && model.get("widget.common.font.italic") == Value{false});
+  TEST_CHECK(model.get("widget.clock.font.weight") == Value{500});
+  TEST_CHECK(model.get("bar.font.italic") == Value{true} && model.get("widget.clock.font.italic") == Value{false});
   TEST_CHECK(store.read()->overrides.at("widget").at(clock).at("font").at("italic") == false);
   TEST_CHECK(store.read()->overrides.at("widget").at(clock).at("scale") == 1.25);
   model.resetWidget();

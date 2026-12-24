@@ -37,6 +37,6 @@ namespace pollen::desktop::bar {
 
   // Gestures a widget type handles on its individual items (workspace pills, Dock tiles, tray
   // icons) rather than as a whole. They are never bindable and the settings editor omits them.
-  GestureMask reservedGesturesForType(std::string_view type) noexcept;
+  GestureMask reservedGesturesForType(std::string_view type);
 
 } // namespace pollen::desktop::bar

@@ -3,6 +3,7 @@
 #include "application_internal.h"
 #include "cli/schema_msg.h"
 #include "config/config_types.h"
+#include "config/output_config_resolve.h"
 #include "core/log.h"
 #include "dbus/bluetooth/bluetooth_ipc.h"
 #include "dbus/bluetooth/bluetooth_service.h"
@@ -29,6 +30,7 @@
 #include "pipewire/pipewire_spectrum.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/gtk_json.h"
+#include "pollen-desktop-ipc/widget_link.h"
 #include "screenshot/screenshot_ipc.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_ipc.h"
@@ -54,6 +56,7 @@
 #include "theme/custom_palettes.h"
 #include "umbriel-ipc/client.h"
 #include "util/string_utils.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <charconv>
@@ -402,7 +405,7 @@ void Application::initIpc() {
         return {};
       }
   );
-  m_configService.registerIpc(m_ipcService);
+  m_configService.registerIpc(m_ipcService, m_upowerService.get());
   m_ipcService.bind(
       pollen::desktop::cli::msg::pluginDispatch, [this](const IpcService::Args& args) -> IpcService::Result {
         const auto& parts = args.positionals;
@@ -505,19 +508,35 @@ void Application::initIpc() {
   );
   m_ipcService.bind(
       pollen::desktop::cli::msg::settingsOpenWidget, [this](const IpcService::Args& args) -> IpcService::Result {
-        const auto count = args.positionals.size();
-        if (count == 0) {
-          // Invoked from a bar widget gesture: the widget is the implicit target.
+        pollen::desktop::ipc::WidgetLink link;
+        const WaylandOutput* output = nullptr;
+        if (args.positionals.empty()) {
           const auto& context = m_ipcService.invocationContext();
           if (!context.has_value() || context->widgetName.empty()) {
             return std::unexpected(
                 "settings-open-widget needs <bar-name> <widget-name> unless invoked from a bar widget"
             );
           }
-        } else if (count != 2) {
+          link.bar = context->barName;
+          link.widget = context->widgetName;
+          output = m_wayland.outputs().find(context->output);
+        } else if (args.positionals.size() == 2 && !args.positionals[1].empty()) {
+          link.bar = args.positionals[0];
+          link.widget = args.positionals[1];
+        } else {
           return std::unexpected("settings-open-widget takes either no arguments or <bar-name> <widget-name>");
         }
-        m_panelManager.openSettingsWindow("bars");
+        const auto& bars = m_configService.config().bars;
+        const auto bar = std::ranges::find(bars, link.bar, &BarConfig::name);
+        if (bar == bars.end()) {
+          return std::unexpected(std::format("unknown bar \"{}\"", link.bar));
+        }
+        if (output) {
+          if (const auto* match = pollen::desktop::config::matchingBarOverride(*bar, *output)) {
+            link.monitor = match->match;
+          }
+        }
+        m_panelManager.openSettingsWindow(link.page());
         return {};
       }
   );

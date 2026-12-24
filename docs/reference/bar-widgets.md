@@ -219,7 +219,7 @@ Scrolling steps through running items or, in grouped mode, workspaces, without w
 | `album_art_only` | bool | `false` | Only show the cover art on horizontal bars. |
 | `art_size` | float | `16.0` | Artwork size in pixels before scale. |
 | `artist_first` | bool | `false` | Place the artist before the title on horizontal bars. |
-| `circular_album_art` | bool | `false` | Draw the album artwork as a full circle instead of using the bar capsule radius (hidden when `hide_album_art` is enabled). |
+| `circular_album_art` | bool | `false` | Draw the album artwork as a full circle instead of using the widget background radius (hidden when `hide_album_art` is enabled). |
 | `glyph_position` | enum | `"before"` | Place artwork or the media glyph `"before"` or `"after"` the track text. |
 | `hide_album_art` | bool | `false` | Hide the album artwork (horizontal bars). |
 | `hide_artist` | bool | `false` | Only show the track title on horizontal bars. |
@@ -270,7 +270,7 @@ Add `"instant_replay"` to a bar section to [save recent clips](../screenshots.md
 
 Add `"screen_recorder"` to a bar section to [record your screen](../screenshots.md#record-your-screen). Left-click starts or stops recording (`recording-toggle`). Right-click pauses or resumes (`recording-pause-toggle`). The timer excludes paused time.
 
-Middle-click opens **Bars**. Select the widget there to edit its [shared widget settings](bars.md#widget-name). Choose the recording folder, microphone and codecs in [screen recording settings](activity.md#shell-recording).
+Middle-click to edit the recorder’s [widget settings](bars.md#widget-name). Choose the recording folder, microphone and codecs in [screen recording settings](activity.md#shell-recording).
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -355,7 +355,7 @@ Middle-click opens **Bars**. Select the widget there to edit its [shared widget 
 | `hide_passive` | bool | `true` | Hide items whose StatusNotifierItem status is `Passive`. Set to `false` for applications that always report Passive. |
 | `icon_override_blacklist` | string array | `[]` | Tray items whose original icons and attention indicators should be kept. |
 | `icon_type` | enum | `"default"` | Keep the app's status icon (`default`) or prefer its desktop entry icon (`desktop`) or symbolic variant (`symbolic`). If the preferred icon is missing, the tray uses the app's status icon. |
-| `match_adjacent_spacing` | bool | `false` | Widen inline tray icon gaps to match the visual spacing of neighboring bar widgets (adds capsule padding on top of `widget_spacing`). |
+| `match_adjacent_spacing` | bool | `false` | Widen inline tray icon gaps to match neighboring widgets by adding background padding to `widget_spacing`. |
 | `peek` | bool | `false` | Show a tray glyph and reveal inline icons on hover. |
 | `peek_delay_ms` | int | `100` | Delay in milliseconds before revealing hidden items. |
 | `pinned` | string array | `[]` | Tray items that always stay visible in the bar when `drawer = true`. |

@@ -2,9 +2,7 @@
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/bluetooth.h"
-#include "pollen-desktop-ipc/dock.h"
 #include "pollen-desktop-ipc/fonts.h"
-#include "pollen-desktop-ipc/recording.h"
 #include "util/string_utils.h"
 
 namespace pollen {
@@ -18,14 +16,17 @@ namespace pollen {
     } else if (owner == Owner::Compositor) {
       storage = Storage::Compositor;
     }
-    const auto segment = i18n::keySegment(StringUtils::replaceAll(id, "[]", ""));
-    m_translationKey = segment.starts_with("widget.") ? "settings.widgets.settings." + segment.substr(7)
-                                                      : "settings.schema." + segment;
+    if (page != "widget") {
+      m_translationKey = "settings.schema." + i18n::keySegment(StringUtils::replaceAll(id, "[]", ""));
+    }
   }
 
-  std::string Setting::title() const { return i18n::tr(m_translationKey + ".label"); }
+  std::string Setting::title() const { return widget ? widget->label : i18n::tr(m_translationKey + ".label"); }
 
   std::string Setting::description() const {
+    if (widget) {
+      return widget->description;
+    }
     // Some fields, such as a match condition, have no help text.
     return std::string(i18n::Service::instance().lookup(m_translationKey + ".description"));
   }
@@ -170,15 +171,26 @@ namespace pollen {
               colorPicker("bar.color", "bars", "widget-defaults", O::Shell, "on_surface"),
               colorPicker("bar.icon_color", "bars", "widget-defaults", O::Shell, "on_surface"),
               toggle("bar.show_tooltip", "bars", "widget-defaults", O::Shell, true),
-              toggle("bar.capsule", "bars", "widget-defaults", O::Shell, false).asEssential(),
-              range("bar.capsule_thickness", "bars", "widget-defaults", O::Shell, 76, 10, 100, 1, "%")
-                  .showWhen("bar.capsule"),
-              colorPicker("bar.capsule_fill", "bars", "widget-defaults", O::Shell, "surface_container")
-                  .showWhen("bar.capsule"),
-              range("bar.capsule_padding", "bars", "widget-defaults", O::Shell, 6, 0, 48, 1, " px")
-                  .showWhen("bar.capsule"),
-              range("bar.capsule_opacity", "bars", "widget-defaults", O::Shell, 100, 0, 100, 1, "%")
-                  .showWhen("bar.capsule"),
+              toggle("bar.widget_background.enabled", "bars", "widget-defaults", O::Shell, false).asEssential(),
+              range("bar.widget_background.thickness", "bars", "widget-defaults", O::Shell, 76, 10, 100, 1, "%")
+                  .showWhen("bar.widget_background.enabled"),
+              colorPicker("bar.widget_background.color", "bars", "widget-defaults", O::Shell, "surface_container")
+                  .showWhen("bar.widget_background.enabled"),
+              colorPicker("bar.widget_background.foreground", "bars", "widget-defaults", O::Shell, "")
+                  .showWhen("bar.widget_background.enabled"),
+              colorPicker("bar.widget_background.border_color", "bars", "widget-defaults", O::Shell, "")
+                  .showWhen("bar.widget_background.enabled"),
+              range(
+                  "bar.widget_background.border_width", "bars", "widget-defaults", O::Shell, 100, 0, 800, 50,
+                  " × 0.01 px"
+              )
+                  .showWhen("bar.widget_background.enabled"),
+              optionalStepper("bar.widget_background.radius", "bars", "widget-defaults", O::Shell, 0, 80, " px")
+                  .showWhen("bar.widget_background.enabled"),
+              range("bar.widget_background.padding", "bars", "widget-defaults", O::Shell, 6, 0, 48, 1, " px")
+                  .showWhen("bar.widget_background.enabled"),
+              range("bar.widget_background.opacity", "bars", "widget-defaults", O::Shell, 100, 0, 100, 1, "%")
+                  .showWhen("bar.widget_background.enabled"),
           }
       ));
       result.append_range(
@@ -508,373 +520,6 @@ namespace pollen {
       );
       addCompositorSettings(result);
       addDesktopSettings(result);
-      return result;
-    }();
-    return all;
-  }
-
-  const std::vector<Setting>& widgetSettings() {
-    static const std::vector<Setting> all = [] {
-      std::vector<Setting> result;
-      forWidget(
-          result, "common",
-          {
-              toggle("widget.common.enabled", "widget", "behavior", O::Shell, true),
-              toggle("widget.common.interactive", "widget", "behavior", O::Shell, true),
-              toggle("widget.common.anchor", "widget", "behavior", O::Shell, false),
-              toggle("widget.common.show_tooltip", "widget", "behavior", O::Shell, true),
-              entry("widget.common.custom_label", "widget", "content", O::Shell, ""),
-              toggle("widget.common.show_glyph", "widget", "content", O::Shell, true),
-              range("widget.common.scale", "widget", "size-text", O::Shell, 100, 20, 250, 5, "%"),
-              range("widget.common.font.scale", "widget", "size-text", O::Shell, 100, 20, 250, 1, "%"),
-              fontFamily("widget.common.font.family", "widget", "size-text", O::Shell, "").inherit("bar.font.family"),
-              fontWeight("widget.common.font.weight", "widget", "size-text", O::Shell, "")
-                  .weightOf("widget.common.font.family"),
-              toggle("widget.common.font.italic", "widget", "size-text", O::Shell, false),
-              colorPicker("widget.common.color", "widget", "colors", O::Shell, ""),
-              colorPicker("widget.common.icon_color", "widget", "colors", O::Shell, ""),
-              toggle("widget.common.capsule", "widget", "capsule", O::Shell, false),
-              colorPicker("widget.common.capsule_fill", "widget", "capsule", O::Shell, "")
-                  .showWhen("widget.common.capsule"),
-              colorPicker("widget.common.capsule_border", "widget", "capsule", O::Shell, "")
-                  .showWhen("widget.common.capsule"),
-              colorPicker("widget.common.capsule_foreground", "widget", "capsule", O::Shell, "")
-                  .showWhen("widget.common.capsule"),
-              range("widget.common.capsule_padding", "widget", "capsule", O::Shell, 6, 0, 48, 1, " px")
-                  .showWhen("widget.common.capsule"),
-              range("widget.common.capsule_opacity", "widget", "capsule", O::Shell, 100, 0, 100, 1, "%")
-                  .showWhen("widget.common.capsule"),
-              choice("widget.common.scroll_repeat", "widget", "behavior", O::Shell, {"Auto", "Gesture", "Steps"}),
-          }
-      );
-      forWidget(
-          result, "active_window",
-          {
-              toggle("widget.active_window.colorize_icons", "widget", "appearance", O::Shell, false),
-              range("widget.active_window.min_length", "widget", "content", O::Shell, 80, 0, 800, 1, ""),
-              range("widget.active_window.max_length", "widget", "content", O::Shell, 260, 40, 800, 1, ""),
-              choice(
-                  "widget.active_window.title_scroll", "widget", "content", O::Shell, {"None", "Always", "On Hover"}, 0
-              ),
-              choice(
-                  "widget.active_window.display", "widget", "content", O::Shell,
-                  {"Icon and Text", "Icon Only", "Text Only"}, 0
-              ),
-              toggle("widget.active_window.show_empty_label", "widget", "behavior", O::Shell, false),
-              entry("widget.active_window.empty_label", "widget", "content", O::Shell, ""),
-          }
-      );
-      forWidget(
-          result, "audio_visualizer",
-          {
-              range("widget.audio_visualizer.width", "widget", "content", O::Shell, 56, 8, 2048, 1, ""),
-              range("widget.audio_visualizer.bands", "widget", "content", O::Shell, 16, 2, 128, 1, ""),
-              toggle("widget.audio_visualizer.mirrored", "widget", "content", O::Shell, true),
-              toggle("widget.audio_visualizer.reversed", "widget", "content", O::Shell, false),
-              toggle("widget.audio_visualizer.centered", "widget", "content", O::Shell, true),
-              toggle("widget.audio_visualizer.show_wave", "widget", "behavior", O::Shell, false),
-              toggle("widget.audio_visualizer.show_when_idle", "widget", "behavior", O::Shell, false),
-              colorPicker("widget.audio_visualizer.color_1", "widget", "appearance", O::Shell, "primary"),
-              colorPicker("widget.audio_visualizer.color_2", "widget", "appearance", O::Shell, "primary"),
-          }
-      );
-      forWidget(
-          result, "battery",
-          {
-              choice("widget.battery.display_mode", "widget", "content", O::Shell, {"None", "Glyph", "Graphic"}, 1),
-              toggle("widget.battery.show_label", "widget", "behavior", O::Shell, true),
-              choice("widget.battery.label_content", "widget", "content", O::Shell, {"Percent", "Time", "Rate"}, 0),
-              toggle("widget.battery.hide_when_plugged", "widget", "behavior", O::Shell, false),
-              toggle("widget.battery.hide_when_full", "widget", "behavior", O::Shell, false),
-              entry("widget.battery.device", "widget", "content", O::Shell, "auto"),
-              colorPicker("widget.battery.warning_color", "widget", "appearance", O::Shell, "error"),
-          }
-      );
-      forWidget(
-          result, "bluetooth",
-          {
-              toggle("widget.bluetooth.show_label", "widget", "behavior", O::Shell, false),
-              toggle("widget.bluetooth.hide_when_adapter_off", "widget", "behavior", O::Shell, false),
-              toggle("widget.bluetooth.hide_when_no_connected_device", "widget", "behavior", O::Shell, false),
-          }
-      );
-      forWidget(
-          result, "brightness",
-          {
-              toggle("widget.brightness.show_glyph", "widget", "behavior", O::Shell, true),
-              toggle("widget.brightness.show_label", "widget", "behavior", O::Shell, true),
-              toggle("widget.brightness.show_when_unavailable", "widget", "behavior", O::Shell, false),
-          }
-      );
-      forWidget(
-          result, "clock",
-          {
-              entry("widget.clock.format", "widget", "content", O::Shell, "%H:%M"),
-              entry("widget.clock.vertical_format", "widget", "content", O::Shell, ""),
-              entry("widget.clock.tooltip_format", "widget", "content", O::Shell, ""),
-              entry("widget.clock.timezone", "widget", "content", O::Shell, ""),
-          }
-      );
-      forWidget(
-          result, "custom_button",
-          {
-              glyphEntry("widget.custom_button.glyph", "widget", "content", O::Shell, "heart"),
-              entry("widget.custom_button.label", "widget", "content", O::Shell, ""),
-              entry("widget.custom_button.tooltip", "widget", "content", O::Shell, ""),
-          }
-      );
-      for (const auto& [type, glyph] : std::initializer_list<std::pair<std::string, std::string>>{
-               {"clipboard", "clipboard"},
-               {"color_picker", "color-picker"},
-               {"control_center", "adjustments-horizontal"},
-               {"launcher", "search"},
-               {"screenshot", "screenshot"},
-               {"session", "shutdown"},
-               {"settings", "settings"},
-               {"wallpaper", "wallpaper-selector"},
-           }) {
-        forWidget(result, type, {glyphEntry("widget." + type + ".glyph", "widget", "content", O::Shell, glyph)});
-      }
-      forWidget(
-          result, "keyboard_layout",
-          {
-              toggle("widget.keyboard_layout.hide_when_single_layout", "widget", "behavior", O::Shell, false),
-              toggle("widget.keyboard_layout.show_glyph", "widget", "behavior", O::Shell, true),
-              glyphEntry("widget.keyboard_layout.glyph", "widget", "content", O::Shell, "keyboard"),
-              entry("widget.keyboard_layout.custom_image", "widget", "content", O::Shell, "").withPath(PathKind::Image),
-              toggle("widget.keyboard_layout.custom_image_colorize", "widget", "appearance", O::Shell, false),
-              toggle("widget.keyboard_layout.show_label", "widget", "behavior", O::Shell, true),
-              segmented("widget.keyboard_layout.display", "widget", "content", O::Shell, {"Short", "Full"}, 0),
-          }
-      );
-      forWidget(
-          result, "lock_keys",
-          {
-              toggle("widget.lock_keys.show_caps_lock", "widget", "behavior", O::Shell, true),
-              toggle("widget.lock_keys.show_num_lock", "widget", "behavior", O::Shell, true),
-              toggle("widget.lock_keys.show_scroll_lock", "widget", "behavior", O::Shell, false),
-              toggle("widget.lock_keys.hide_when_off", "widget", "behavior", O::Shell, false),
-          }
-      );
-      forWidget(
-          result, "media",
-          {
-              toggle("widget.media.album_art_only", "widget", "content", O::Shell, false),
-              toggle("widget.media.rotate_album_art", "widget", "content", O::Shell, false),
-              toggle("widget.media.circular_album_art", "widget", "content", O::Shell, false),
-              toggle("widget.media.hide_album_art", "widget", "behavior", O::Shell, false),
-              toggle("widget.media.show_glyph", "widget", "behavior", O::Shell, true)
-                  .showUnless("widget.media.hide_album_art", true),
-              toggle("widget.media.hide_artist", "widget", "behavior", O::Shell, false),
-              toggle("widget.media.artist_first", "widget", "content", O::Shell, false),
-              range("widget.media.min_length", "widget", "content", O::Shell, 80, 0, 800, 1, ""),
-              range("widget.media.max_length", "widget", "content", O::Shell, 220, 40, 800, 1, ""),
-              range("widget.media.art_size", "widget", "appearance", O::Shell, 16, 8, 96, 1, ""),
-              choice(
-                  "widget.media.title_scroll", "widget", "content", O::Shell,
-                  {"None", "Always", "On Hover", "While Playing"}, 0
-              ),
-              toggle("widget.media.show_progress", "widget", "behavior", O::Shell, false),
-              toggle("widget.media.hide_when_no_media", "widget", "behavior", O::Shell, false),
-              toggle("widget.media.hide_when_idle", "widget", "behavior", O::Shell, false),
-          }
-      );
-      forWidget(
-          result, "network",
-          {
-              choice("widget.network.vpn_status", "widget", "content", O::Shell, {"Replace", "Both", "Hidden"}, 0),
-              toggle("widget.network.show_label", "widget", "behavior", O::Shell, true),
-              toggle("widget.network.show_vpn_label", "widget", "behavior", O::Shell, false),
-          }
-      );
-      forWidget(
-          result, "notifications",
-          {
-              toggle("widget.notifications.hide_when_no_unread", "widget", "behavior", O::Shell, false),
-          }
-      );
-      forWidget(
-          result, "privacy",
-          {
-              toggle("widget.privacy.hide_inactive", "widget", "behavior", O::Shell, false),
-              range("widget.privacy.icon_spacing", "widget", "appearance", O::Shell, 4, 0, 48, 1, ""),
-              colorPicker("widget.privacy.active_color", "widget", "appearance", O::Shell, "primary"),
-              colorPicker("widget.privacy.inactive_color", "widget", "appearance", O::Shell, "outline_variant"),
-          }
-      );
-      namespace rec = desktop::ipc::recording;
-      for (const auto* type : {rec::widgetType, rec::replayWidgetType}) {
-        forWidget(
-            result, type,
-            {
-                toggle(std::string("widget.") + type + "." + rec::hideInactive, "widget", "behavior", O::Shell, false),
-            }
-        );
-      }
-      forWidget(
-          result, "spacer",
-          {
-              range("widget.spacer.length", "widget", "content", O::Shell, 20, 0, 400, 1, ""),
-              toggle("widget.spacer.expand", "widget", "content", O::Shell, false),
-          }
-      );
-      forWidget(
-          result, "sysmon",
-          {
-              choice(
-                  "widget.sysmon.stat", "widget", "content", O::Shell,
-                  {"CPU Usage", "CPU Temperature", "CPU Freq", "GPU Temperature", "GPU Usage", "GPU VRAM",
-                   "GPU VRAM Used", "RAM Used", "RAM %", "Swap %", "Disk Used %", "Disk Used", "Disk Free %",
-                   "Disk Free", "Network RX", "Network TX"},
-                  0
-              ),
-              entry("widget.sysmon.path", "widget", "content", O::Shell, "/").withPath(PathKind::Directory),
-              entry("widget.sysmon.interface", "widget", "content", O::Shell, ""),
-              toggle("widget.sysmon.network_speed_compact", "widget", "content", O::Shell, false),
-              segmented("widget.sysmon.visualization", "widget", "content", O::Shell, {"Gauge", "Graph", "None"}, 0),
-              toggle("widget.sysmon.show_cpu_cores", "widget", "behavior", O::Shell, false),
-              toggle("widget.sysmon.show_value", "widget", "behavior", O::Shell, true),
-              toggle("widget.sysmon.label_show_units", "widget", "content", O::Shell, true),
-              range("widget.sysmon.label_min_width", "widget", "content", O::Shell, 0, 0, 200, 1, ""),
-              toggle("widget.sysmon.show_glyph", "widget", "behavior", O::Shell, true),
-              glyphEntry("widget.sysmon.glyph", "widget", "content", O::Shell, ""),
-              entry("widget.sysmon.custom_image", "widget", "content", O::Shell, "").withPath(PathKind::Image),
-              toggle("widget.sysmon.custom_image_colorize", "widget", "appearance", O::Shell, false),
-              entry("widget.sysmon.custom_label", "widget", "content", O::Shell, ""),
-              colorPicker("widget.sysmon.highlight_color", "widget", "appearance", O::Shell, "error"),
-          }
-      );
-      {
-        using namespace desktop::ipc::dock;
-        const auto id = [](const char* key) { return std::string("widget.dock.") + key; };
-        const auto token = [](const auto& choices, auto value) {
-          return std::string(std::ranges::find(choices, value, &desktop::ipc::EnumOption<decltype(value)>::value)->key);
-        };
-        const auto options = [&](const char* key, const char* group, const auto& choices, auto initial) {
-          auto field = segmented(id(key), "widget", group, O::Shell, enumChoices(choices));
-          field.initial = token(choices, initial);
-          for (const auto& choice : choices) {
-            field.choiceLabelKeys.push_back(choice.labelKey);
-          }
-          return field;
-        };
-        const auto running = id(kShowRunning);
-        const auto grouped = id(kGroupByWorkspace);
-        const auto appearance = id(kAppearance);
-        const auto compact = token(kAppearances, Appearance::Compact);
-        auto combine = toggle(id(kCombineByApp), "widget", "apps", O::Shell, true).showWhen(running);
-        combine.hiddenWhen = {
-            Condition::whenTrue(grouped),
-            Condition::notEqual(
-                id(kWorkspaceGroupContent), token(kWorkspaceGroupContents, WorkspaceGroupContent::Icons)
-            )
-        };
-        auto title = toggle(id(kShowWindowTitle), "widget", "apps", O::Shell, false)
-                         .showUnless("bar.position", std::string("Left"))
-                         .showUnless("bar.position", std::string("Right"));
-        title.hiddenWhen = {Condition::whenTrue(running), Condition::whenTrue(grouped)};
-        forWidget(
-            result, "dock",
-            {
-                list(id(kPinned), "widget", "apps", O::Shell, {}).labels(ChoiceSource::Applications),
-                toggle(running, "widget", "apps", O::Shell, true),
-                std::move(combine),
-                toggle(id(kShowInstanceCount), "widget", "apps", O::Shell, true),
-                std::move(title),
-                toggle(id(kShowAllOutputs), "widget", "scope", O::Shell, false),
-                toggle(id(kOnlyActiveWorkspace), "widget", "scope", O::Shell, false),
-                list(id(kHiddenWorkspaces), "widget", "scope", O::Shell, {}).showUnless(id(kOnlyActiveWorkspace), true),
-                toggle(grouped, "widget", "workspaces", O::Shell, false).showWhen(running),
-                toggle(id(kHideEmptyWorkspaces), "widget", "workspaces", O::Shell, true)
-                    .showWhen(running)
-                    .showWhen(grouped)
-                    .showUnless(id(kOnlyActiveWorkspace), true),
-                options(kWorkspaceGroupContent, "workspaces", kWorkspaceGroupContents, WorkspaceGroupContent::Icons)
-                    .showWhen(running)
-                    .showWhen(grouped),
-                options(kWorkspaceLabel, "workspaces", kWorkspaceLabels, WorkspaceLabel::Name)
-                    .showWhen(running)
-                    .showWhen(grouped),
-                options(kAppearance, "appearance", kAppearances, Appearance::Auto),
-                range(id(kMagnificationScale), "widget", "appearance", O::Shell, 145, 100, 200, 5, "%")
-                    .showUnless(appearance, compact),
-                toggle(id(kIconShadow), "widget", "appearance", O::Shell, true).showUnless(appearance, compact),
-                toggle(id(kPreferSymbolicIcons), "widget", "appearance", O::Shell, false),
-                toggle(id(kColorizeIcons), "widget", "appearance", O::Shell, false),
-            }
-        );
-      }
-      forWidget(
-          result, "text",
-          {
-              entry("widget.text.text", "widget", "content", O::Shell, ""),
-          }
-      );
-      forWidget(
-          result, "tray",
-          {
-              toggle("widget.tray.hide_passive", "widget", "behavior", O::Shell, true),
-              toggle("widget.tray.match_adjacent_spacing", "widget", "appearance", O::Shell, false),
-              toggle("widget.tray.drawer", "widget", "content", O::Shell, false),
-              glyphEntry("widget.tray.glyph", "widget", "content", O::Shell, ""),
-              range("widget.tray.drawer_columns", "widget", "content", O::Shell, 3, 1, 5, 1, ""),
-              toggle("widget.tray.detached_panel", "widget", "content", O::Shell, false),
-              optionalStepper("widget.tray.drawer_background_opacity", "widget", "appearance", O::Shell, 0, 100, "%"),
-              toggle("widget.tray.colorize_icons", "widget", "appearance", O::Shell, false),
-              segmented("widget.tray.icon_type", "widget", "content", O::Shell, {"Default", "Desktop", "Symbolic"}, 0),
-          }
-      );
-      forWidget(
-          result, "volume",
-          {
-              segmented("widget.volume.device", "widget", "content", O::Shell, {"Output", "Input"}, 0),
-              toggle("widget.volume.show_glyph", "widget", "behavior", O::Shell, true),
-              glyphEntry("widget.volume.glyph", "widget", "content", O::Shell, ""),
-              glyphEntry("widget.volume.mute_glyph", "widget", "content", O::Shell, ""),
-              entry("widget.volume.custom_image", "widget", "content", O::Shell, "").withPath(PathKind::Image),
-              toggle("widget.volume.custom_image_colorize", "widget", "appearance", O::Shell, false),
-              toggle("widget.volume.show_label", "widget", "behavior", O::Shell, true),
-              toggle("widget.volume.hide_label_when_muted", "widget", "behavior", O::Shell, false),
-              colorPicker("widget.volume.mute_color", "widget", "appearance", O::Shell, "error"),
-              toggle("widget.volume.hide_when_inactive", "widget", "behavior", O::Shell, false),
-          }
-      );
-      forWidget(
-          result, "weather",
-          {
-              range("widget.weather.max_length", "widget", "content", O::Shell, 160, 40, 800, 1, ""),
-              toggle("widget.weather.show_condition", "widget", "behavior", O::Shell, true),
-              toggle("widget.weather.show_temperature", "widget", "behavior", O::Shell, true),
-          }
-      );
-      forWidget(
-          result, "workspaces",
-          {
-              toggle("widget.workspaces.hide_when_empty", "widget", "behavior", O::Shell, false),
-              toggle("widget.workspaces.show_labels", "widget", "behavior", O::Shell, true),
-              entry("widget.workspaces.separator", "widget", "content", O::Shell, ""),
-              segmented("widget.workspaces.label_source", "widget", "content", O::Shell, {"ID", "Name"}, 0),
-              toggle("widget.workspaces.labels_only_when_occupied", "widget", "content", O::Shell, false),
-              range("widget.workspaces.max_label_chars", "widget", "content", O::Shell, 1, 1, 20, 1, ""),
-              toggle("widget.workspaces.show_icons", "widget", "behavior", O::Shell, true),
-              segmented(
-                  "widget.workspaces.style", "widget", "content", O::Shell, {"Regular", "Minimal", "Focus Hint"}, 0
-              ),
-              range("widget.workspaces.pill_scale", "widget", "appearance", O::Shell, 100, 10, 100, 5, "%"),
-              range("widget.workspaces.active_pill_size", "widget", "appearance", O::Shell, 220, 25, 800, 5, " × 0.01"),
-              range(
-                  "widget.workspaces.inactive_pill_size", "widget", "appearance", O::Shell, 100, 25, 800, 5, " × 0.01"
-              ),
-              toggle("widget.workspaces.focused_output_only", "widget", "content", O::Shell, false),
-              toggle("widget.workspaces.change_color_on_hover", "widget", "appearance", O::Shell, true),
-              colorPicker("widget.workspaces.focused_color", "widget", "appearance", O::Shell, "primary"),
-              toggle("widget.workspaces.colorize_icons", "widget", "appearance", O::Shell, false),
-              colorPicker("widget.workspaces.occupied_color", "widget", "appearance", O::Shell, "secondary"),
-              colorPicker("widget.workspaces.empty_color", "widget", "appearance", O::Shell, "secondary"),
-              colorPicker("widget.workspaces.urgent_color", "widget", "appearance", O::Shell, "error"),
-              colorPicker("widget.workspaces.separator_color", "widget", "appearance", O::Shell, "on_surface"),
-          }
-      );
       return result;
     }();
     return all;

@@ -1,8 +1,9 @@
 #include "config/override_table.h"
 
+#include "config/schema/config_schema.h"
+#include "config/schema/engine.h"
 #include "config/widget_config.h"
 #include "core/input/key_chord.h"
-#include "pollen-desktop-ipc/bar.h"
 
 #include <algorithm>
 #include <type_traits>
@@ -119,50 +120,13 @@ namespace pollen::desktop::config {
               array.push_back(std::move(row));
             }
             table.insert_or_assign(key, std::move(array));
-          } else if constexpr (std::is_same_v<T, std::vector<BarCapsuleGroupStyle>>) {
+          } else if constexpr (std::is_same_v<T, std::vector<BarGroup>>) {
             toml::array array;
             for (const auto& item : concrete) {
               if (item.id.empty()) {
                 continue;
               }
-              toml::table row;
-              row.insert_or_assign(ipc::capsule::id, item.id);
-              row.insert_or_assign("enabled", item.enabled);
-              toml::array members;
-              for (const auto& member : item.members) {
-                members.push_back(member);
-              }
-              row.insert_or_assign(ipc::capsule::members, std::move(members));
-              row.insert_or_assign(ipc::capsule::fill, colorSpecToConfigString(item.fill));
-              if (item.borderSpecified) {
-                row.insert_or_assign(
-                    ipc::capsule::border,
-                    item.border.has_value() ? colorSpecToConfigString(*item.border) : std::string{}
-                );
-              }
-              row.insert_or_assign(ipc::capsule::borderWidth, static_cast<double>(item.borderWidth));
-              if (item.foreground.has_value()) {
-                row.insert_or_assign(ipc::capsule::foreground, colorSpecToConfigString(*item.foreground));
-              }
-              row.insert_or_assign(ipc::capsule::padding, static_cast<double>(item.padding));
-              if (item.radius.has_value()) {
-                row.insert_or_assign(ipc::capsule::radius, static_cast<double>(*item.radius));
-              }
-              row.insert_or_assign(ipc::capsule::opacity, static_cast<double>(item.opacity));
-              row.insert_or_assign(ipc::capsule::accordion, item.accordion);
-              row.insert_or_assign(
-                  ipc::capsule::direction, std::string(enumToKey(kBarAccordionDirections, item.accordionDirection))
-              );
-              if (item.accordionDurationMs.has_value()) {
-                row.insert_or_assign(ipc::capsule::duration, static_cast<std::int64_t>(*item.accordionDurationMs));
-              }
-              if (item.accordionDelayMs.has_value()) {
-                row.insert_or_assign(ipc::capsule::delay, static_cast<std::int64_t>(*item.accordionDelayMs));
-              }
-              if (item.widgetSpacing.has_value()) {
-                row.insert_or_assign(ipc::capsule::spacing, static_cast<std::int64_t>(*item.widgetSpacing));
-              }
-              array.push_back(std::move(row));
+              array.push_back(schema::writeTable(item, schema::barGroupSchema()));
             }
             table.insert_or_assign(key, std::move(array));
           } else if constexpr (std::is_same_v<T, std::vector<IdleBehaviorConfig>>) {

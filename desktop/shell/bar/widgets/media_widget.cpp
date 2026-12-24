@@ -139,7 +139,7 @@ void MediaWidget::doLayout(Renderer& renderer, float containerWidth, float conta
   const bool showArtSlot = !hideAlbumArt && m_art->hasImage();
 
   // Clamp art to the label's single-line height so oversized art_size cannot
-  // distort the bar capsule. The bar uses a uniform cross-axis extent derived
+  // distort the widget background. The bar uses a uniform cross-axis extent derived
   // from the same reference metrics.
   float artSize = 0.0F;
   if (showArtSlot) {
@@ -208,7 +208,7 @@ void MediaWidget::doLayout(Renderer& renderer, float containerWidth, float conta
     const float fillHeight = rootNode->height();
     m_progressBar->setPosition(0.0F, 0.0F);
     m_progressBar->setSize(fillWidth, fillHeight);
-    m_progressBar->setRadius(resolvedBarCapsuleRadius(fillWidth, fillHeight));
+    m_progressBar->setRadius(resolvedBarBackgroundRadius(fillWidth, fillHeight));
   }
   // The update phase owns the fill value and the timer, and it runs before layout. Re-enter it when
   // a layout-only pass changes an input it cannot observe, so the fill never shows a stale value and
@@ -220,7 +220,7 @@ void MediaWidget::doLayout(Renderer& renderer, float containerWidth, float conta
 }
 
 float MediaWidget::albumArtRadius(float size) const noexcept {
-  return m_circularAlbumArt ? size * 0.5F : resolvedBarCapsuleRadius(size, size);
+  return m_circularAlbumArt ? size * 0.5F : resolvedBarBackgroundRadius(size, size);
 }
 
 void MediaWidget::doUpdate(Renderer& renderer) {

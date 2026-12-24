@@ -10,6 +10,7 @@
 #include "i18n/i18n.h"
 #include "platform/clipboard.h"
 #include "platform/single_instance.h"
+#include "pollen-desktop-ipc/widget_link.h"
 #include "render/codecs/codecs.h"
 #include "render/core/async_texture_cache.h"
 #include "render/gl_shared_context.h"
@@ -30,6 +31,7 @@
 #include <nlohmann/json.hpp>
 #include <poll.h>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 #include <wayland-client.h>
 
@@ -228,8 +230,9 @@ int main(int argc, char** argv) {
         .copyColor = [] { return i18n::tr("ui.controls.color-picker.copy"); },
     });
     pollen::Location initial{"personal", {}};
+    auto widget = pollen::desktop::ipc::WidgetLink::parse(initialPage);
     if (!initialPage.empty()) {
-      if (const auto* page = pollen::findPage(initialPage)) {
+      if (const auto* page = pollen::findPage(widget ? "bars" : initialPage)) {
         initial = {page->domain, page->id};
       } else {
         logWarn("settings", "Unknown --page '{}'; opening default page", initialPage);
@@ -289,6 +292,9 @@ int main(int argc, char** argv) {
       pollen::SettingsWindow window(connection, render, textInput, theme);
       if (!window.open(1120, 780, initial)) {
         throw std::runtime_error("Could not open settings window");
+      }
+      if (widget) {
+        window.openWidget(std::move(*widget));
       }
       instance.onActivate = [&window](const std::string& page, const std::string& activationToken) {
         window.present(page, activationToken);

@@ -17,10 +17,6 @@ struct WidgetConfig;
 
 namespace pollen::desktop::bar {
 
-  // Reserved first tokens in the action grammar.
-  inline constexpr std::string_view kExecVerb = "exec";
-  inline constexpr std::string_view kNoneVerb = "none";
-
   // A resolved gesture action.
   //
   //   <verb> [args...]     an IpcService command line
@@ -80,7 +76,8 @@ namespace pollen::desktop::bar {
     // nullptr when the gesture is unbound.
     const WidgetAction* find(Gesture gesture) const noexcept;
     bool empty() const noexcept;
-    GestureMask boundGestures() const noexcept;
+    // Explicit "none" still claims input from the widget's own callbacks.
+    GestureMask claimedGestures() const noexcept;
 
   private:
     std::array<std::optional<WidgetAction>, kGestureCount> m_actions;

@@ -14,8 +14,8 @@
 namespace {
   constexpr float kStackedPrimaryScale = 0.72F;
   constexpr float kStackedSecondaryScale = 0.62F;
-  constexpr float kStackedPrimaryScaleNoCapsule = 0.80F;
-  constexpr float kStackedSecondaryScaleNoCapsule = 0.72F;
+  constexpr float kStackedPrimaryScaleNoBackground = 0.80F;
+  constexpr float kStackedSecondaryScaleNoBackground = 0.72F;
 
   std::pair<std::string_view, std::string_view> splitFirstLine(std::string_view text) {
     const std::size_t newline = text.find('\n');
@@ -121,9 +121,9 @@ void ClockWidget::doLayout(Renderer& renderer, float containerWidth, float conta
   m_secondaryLabel->setColor(foreground);
 
   const bool showSecondary = !m_isVertical && !m_lastSecondaryText.empty();
-  const bool noCapsule = !barCapsuleSpec().enabled;
-  const float stackedPrimaryScale = noCapsule ? kStackedPrimaryScaleNoCapsule : kStackedPrimaryScale;
-  const float stackedSecondaryScale = noCapsule ? kStackedSecondaryScaleNoCapsule : kStackedSecondaryScale;
+  const bool noBackground = !barBackgroundSpec().enabled;
+  const float stackedPrimaryScale = noBackground ? kStackedPrimaryScaleNoBackground : kStackedPrimaryScale;
+  const float stackedSecondaryScale = noBackground ? kStackedSecondaryScaleNoBackground : kStackedSecondaryScale;
   float primaryFontSize = Style::fontSizeBody * fontScale() * (showSecondary ? stackedPrimaryScale : 1.0F);
   float secondaryFontSize = Style::fontSizeBody * fontScale() * stackedSecondaryScale;
 

@@ -95,7 +95,7 @@ namespace pollen::desktop::config {
         if (findColorField(fields, key) == nullptr) {
           continue;
         }
-        const bool allowEmpty = key == "capsule_border";
+        const bool allowEmpty = key == "background.border_color";
         validateWidgetColorSettingValue(value, "widget." + std::string(widgetName) + "." + key, allowEmpty);
       }
     }

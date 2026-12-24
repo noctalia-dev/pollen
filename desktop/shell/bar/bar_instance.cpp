@@ -1,5 +1,6 @@
 #include "shell/bar/bar_instance.h"
 
+#include "cli/schema_msg.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -846,8 +847,12 @@ void BarInstance::rearmTooltip() {
 void BarInstance::showTooltipFor(InputArea* hoveredArea) {
   // None when the owning widget disables tooltips.
   const Widget* owner = hover.widgetFor(hoveredArea);
+  const auto* middle = owner && !owner->isBarClickThrough()
+      ? owner->gestureBindings().find(pollen::desktop::bar::Gesture::Middle)
+      : nullptr;
   TooltipManager::instance().onBarHoverChange(
-      owner != nullptr && !owner->showsTooltip() ? nullptr : hoveredArea, surface->layerSurface(), output
+      owner != nullptr && !owner->showsTooltip() ? nullptr : hoveredArea, surface->layerSurface(), output,
+      middle && middle->verb == pollen::desktop::cli::msg::settingsOpenWidget.name && middle->args.empty()
   );
 }
 

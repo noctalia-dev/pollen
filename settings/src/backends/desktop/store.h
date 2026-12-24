@@ -15,7 +15,8 @@ namespace pollen::desktop {
       std::string wallpaper; // A file, or "color:#rrggbb". The one chosen last when displays differ.
       std::string systemIconTheme;
       text::FontFamilies systemFonts;
-      Json base, overrides, effective, palette, magnifiedDocks, pluginWidgets, homeControls;
+      Json base, overrides, effective, palette, magnifiedDocks, widgetTypes, homeControls;
+      Json widgetActions;
       bool operator==(const Snapshot&) const = default;
     };
     using ReadResult = std::expected<Snapshot, std::string>;

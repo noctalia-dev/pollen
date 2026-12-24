@@ -15,17 +15,18 @@
 // bar lane's main axis.
 enum class BarAccordionDirection : std::uint8_t { End = 0, Start = 1 };
 
-// Shared defaults for hover reveals in the bar (capsule group accordion and widget peek).
+// Shared defaults for hover reveals in the bar (group accordion and widget peek).
 inline constexpr std::int32_t kBarRevealDelayMs = 100;
 inline constexpr std::int32_t kBarRevealDurationMs = static_cast<std::int32_t>(Style::animNormal);
 
-// A capsule group: an ordered set of member widgets sharing one capsule + style. `id` is opaque and
-// auto-generated. A group appears in a bar lane as a single token (see makeCapsuleGroupToken); its
+// A group: an ordered set of member widgets sharing one background and style. `id` is opaque and
+// auto-generated. A group appears in a bar lane as a single token (see makeGroupToken); its
 // members live inside the group, not loose in the lane.
-struct BarCapsuleGroupStyle {
+struct BarGroup {
   std::string id;
   std::vector<std::string> members; // ordered member widget references
   bool enabled = true;
+  bool backgroundEnabled = true;
   ColorSpec fill = colorSpecFromRole(ColorRole::SurfaceContainer);
   // True when `border` is explicitly present (empty value = no outline).
   bool borderSpecified = false;
@@ -33,25 +34,25 @@ struct BarCapsuleGroupStyle {
   // Outline thickness in logical pixels before content-scale; only drawn when `border` is set.
   float borderWidth = Style::borderWidth;
   std::optional<ColorSpec> foreground;
-  float padding = Style::barCapsulePadding;
+  float padding = Style::barWidgetBackgroundPadding;
   std::optional<float> radius;
   float opacity = 1.0F;
-  // Collapse the group to its first member; hovering the capsule reveals the rest inline.
+  // Collapse the group to its first member; hovering the background reveals the rest inline.
   bool accordion = false;
   BarAccordionDirection accordionDirection = BarAccordionDirection::End;
   // Unfold animation time in milliseconds; unset means kBarRevealDurationMs.
   std::optional<std::int32_t> accordionDurationMs;
   // Hover time in milliseconds before unfolding starts; unset means kBarRevealDelayMs, 0 reacts at once.
   std::optional<std::int32_t> accordionDelayMs;
-  // Gap between members inside the capsule, in logical pixels; unset inherits the bar's widget_spacing.
+  // Gap between members inside the background, in logical pixels; unset inherits the bar's widget_spacing.
   std::optional<std::int32_t> widgetSpacing;
 
-  bool operator==(const BarCapsuleGroupStyle&) const = default;
+  bool operator==(const BarGroup&) const = default;
 };
 
-bool isCapsuleGroupToken(std::string_view laneEntry);
-std::string capsuleGroupTokenId(std::string_view laneEntry);
-std::string makeCapsuleGroupToken(std::string_view groupId);
+bool isGroupToken(std::string_view laneEntry);
+std::string groupTokenId(std::string_view laneEntry);
+std::string makeGroupToken(std::string_view groupId);
 
 // A length along one axis: logical pixels, or a whole percentage of the axis length. TOML spells
 // pixels as an integer (`100`) and a percentage as a string (`"10%"`).
@@ -135,24 +136,24 @@ struct BarMonitorOverride {
   std::optional<std::int32_t> marginOppositeEdge; // extra reserved space on the inward side of the bar
   std::optional<std::int32_t> padding;            // main-axis padding from bar edges to start/end sections
   std::optional<std::int32_t> widgetSpacing;      // gap between widgets within a section
-  std::optional<float> capsuleThickness;          // capsule cross-size as a fraction of bar thickness
+  std::optional<float> widgetBackgroundThickness; // background cross-size as a fraction of bar thickness
   std::optional<float> scale;
   BarFontOverride font;
   std::optional<std::vector<std::string>> startWidgets;
   std::optional<std::vector<std::string>> centerWidgets;
   std::optional<std::vector<std::string>> endWidgets;
-  std::optional<bool> widgetCapsuleDefault;
-  std::optional<ColorSpec> widgetCapsuleFill;
-  bool widgetCapsuleBorderSpecified = false;
-  std::optional<ColorSpec> widgetCapsuleBorder;
-  std::optional<ColorSpec> widgetCapsuleForeground;
+  std::optional<bool> widgetBackgroundEnabled;
+  std::optional<ColorSpec> widgetBackgroundColor;
+  bool widgetBackgroundBorderSpecified = false;
+  std::optional<ColorSpec> widgetBackgroundBorderColor;
+  std::optional<ColorSpec> widgetBackgroundForeground;
   std::optional<ColorSpec> widgetColor;
   std::optional<ColorSpec> widgetIconColor;
-  std::optional<std::vector<BarCapsuleGroupStyle>> widgetCapsuleGroups;
-  std::optional<double> widgetCapsulePadding;
-  std::optional<double> widgetCapsuleRadius;
-  std::optional<double> widgetCapsuleOpacity;
-  std::optional<float> widgetCapsuleBorderWidth;
+  std::optional<std::vector<BarGroup>> groups;
+  std::optional<double> widgetBackgroundPadding;
+  std::optional<double> widgetBackgroundRadius;
+  std::optional<double> widgetBackgroundOpacity;
+  std::optional<float> widgetBackgroundBorderWidth;
   std::optional<bool> hoverHighlight;
   std::optional<bool> showTooltip;
   BarDeadZoneOverride deadZone;
@@ -207,42 +208,44 @@ struct BarConfig {
   // Inset from each end of the bar along its main axis. ConfigService::resolveForOutput turns a percentage
   // into pixels of the output's main axis, so per-output configs always hold pixels.
   LengthSpec marginEnds = LengthSpec::fromPixels(100);
-  std::int32_t marginEdge = 0;         // distance from the nearest screen edge (floats the bar when > 0)
-  std::int32_t marginOppositeEdge = 0; // extra reserved space on the inward side of the bar
-  std::int32_t padding = 14;           // main-axis padding from bar edges to start/end sections
-  std::int32_t widgetSpacing = 6;      // gap between widgets within a section
-  float capsuleThickness = 0.76F;      // capsule cross-size as a fraction of bar thickness
-  float scale = 1.0F;                  // content scale multiplier for glyphs and text
+  std::int32_t marginEdge = 0;             // distance from the nearest screen edge (floats the bar when > 0)
+  std::int32_t marginOppositeEdge = 0;     // extra reserved space on the inward side of the bar
+  std::int32_t padding = 14;               // main-axis padding from bar edges to start/end sections
+  std::int32_t widgetSpacing = 6;          // gap between widgets within a section
+  float widgetBackgroundThickness = 0.76F; // background cross-size as a fraction of bar thickness
+  float scale = 1.0F;                      // content scale multiplier for glyphs and text
   BarFontConfig font;
   std::vector<std::string> startWidgets = {"launcher", "wallpaper", "workspaces"};
   std::vector<std::string> centerWidgets = {"clock"};
   std::vector<std::string> endWidgets = {"media",   "tray",           "notifications", "clipboard",
                                          "network", "bluetooth",      "volume",        "brightness",
                                          "battery", "control-center", "session"};
-  // When true, widgets on this bar use a capsule unless `[widget.*] capsule = false`.
-  bool widgetCapsuleDefault = false;
-  ColorSpec widgetCapsuleFill = colorSpecFromRole(ColorRole::SurfaceContainer);
-  // When set, bar widgets with capsules use this for icon + primary label color unless overridden per widget.
-  std::optional<ColorSpec> widgetCapsuleForeground;
+  // When true, widgets on this bar use a background unless `[widget.*.background] enabled = false`.
+  bool widgetBackgroundEnabled = false;
+  ColorSpec widgetBackgroundColor = colorSpecFromRole(ColorRole::SurfaceContainer);
+  // When set, bar widgets with backgrounds use this for icon + primary label color unless overridden per widget.
+  std::optional<ColorSpec> widgetBackgroundForeground;
   // Default primary label color for all widgets on this bar (same as per-widget `color`); per-widget `color`
   // overrides.
   std::optional<ColorSpec> widgetColor;
   // Default icon color for all widgets on this bar (same as per-widget `color`); per-widget `color`
   // overrides.
   std::optional<ColorSpec> widgetIconColor;
-  std::vector<BarCapsuleGroupStyle> widgetCapsuleGroups;
-  // Inner padding between capsule edge and widget content (logical px), multiplied by widget content scale on the bar.
-  float widgetCapsulePadding = Style::barCapsulePadding;
-  // Capsule corner radius in logical pixels before content-scale; unset means automatic pill radius.
-  std::optional<double> widgetCapsuleRadius;
-  // Capsule background opacity multiplier (0.0–1.0).
-  float widgetCapsuleOpacity = 1.0F;
-  // True when `capsule_border` appears under `[bar.*]` (empty value = no outline for widgets that inherit border).
-  bool widgetCapsuleBorderSpecified = false;
-  std::optional<ColorSpec> widgetCapsuleBorder;
-  // Capsule outline thickness in logical pixels before content-scale; only drawn when a border color is set.
-  float widgetCapsuleBorderWidth = Style::borderWidth;
-  // Soft tint of a widget's foreground color over the widget under the pointer (per member in capsule groups).
+  std::vector<BarGroup> groups;
+  // Inner padding between background edge and widget content (logical px), multiplied by widget content scale on the
+  // bar.
+  float widgetBackgroundPadding = Style::barWidgetBackgroundPadding;
+  // Background corner radius in logical pixels before content-scale; unset means automatic pill radius.
+  std::optional<double> widgetBackgroundRadius;
+  // Background opacity multiplier (0.0–1.0).
+  float widgetBackgroundOpacity = 1.0F;
+  // True when `border_color` appears under `[bar.*.widget_background]` (empty value = no outline for widgets that
+  // inherit border).
+  bool widgetBackgroundBorderSpecified = false;
+  std::optional<ColorSpec> widgetBackgroundBorderColor;
+  // Background outline thickness in logical pixels before content-scale; only drawn when a border color is set.
+  float widgetBackgroundBorderWidth = Style::borderWidth;
+  // Soft tint of a widget's foreground color over the widget under the pointer (per member in groups).
   bool hoverHighlight = true;
   // Default for the per-widget `show_tooltip`; widgets on this bar show hover tooltips unless overridden.
   bool showTooltip = true;
@@ -253,6 +256,6 @@ struct BarConfig {
 };
 
 constexpr EnumOption<BarAccordionDirection> kBarAccordionDirections[] = {
-    {BarAccordionDirection::End, pollen::desktop::ipc::capsule::end, "settings.options.accordion-direction.end"},
-    {BarAccordionDirection::Start, pollen::desktop::ipc::capsule::start, "settings.options.accordion-direction.start"},
+    {BarAccordionDirection::End, pollen::desktop::ipc::group::end, "settings.options.accordion-direction.end"},
+    {BarAccordionDirection::Start, pollen::desktop::ipc::group::start, "settings.options.accordion-direction.start"},
 };

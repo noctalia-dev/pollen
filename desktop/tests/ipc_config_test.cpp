@@ -4,8 +4,10 @@
 #include "config/interface_settings.h"
 #include "config/output_config_resolve.h"
 #include "core/application_identity.h"
+#include "i18n/i18n_service.h"
 #include "ipc/ipc_service.h"
 #include "ipc/server.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/gtk_json.h"
@@ -13,8 +15,10 @@
 #include "screenshot/screenshot_ipc.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
+#include "scripting/script_api_context.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widget_action_dispatcher.h"
+#include "shell/bar/widgets/plugin_widget.h"
 #include "system/process/process.h"
 #include "test_check.h"
 #include "theme/gtk_theme.h"
@@ -38,6 +42,7 @@
 #include <unistd.h>
 #include <unordered_set>
 #include <vector>
+#include <wayland-client-protocol.h>
 
 using nlohmann::json;
 using pollen::desktop::DesktopIpcServer;
@@ -133,7 +138,10 @@ namespace {
 
   void checkPluginWidgets(ConfigService& config, const std::filesystem::path& root) {
     auto& registry = scripting::PluginRegistry::instance();
-    std::filesystem::create_directories(root / "recorder");
+    std::filesystem::create_directories(root / "recorder/translations");
+    writeFile(root / "recorder/translations/en.json", R"({
+      "mode": "Mode", "remote": "Remote", "credentials": "Credentials", "token": "Access token"
+    })");
     writeFile(root / "recorder/tile.luau", "");
     const auto path = root / "recorder/plugin.toml";
     const std::string base = R"(
@@ -147,6 +155,21 @@ icon = "video"
 [[widget]]
 id = "tile"
 entry = "tile.luau"
+capabilities = { text = false, actions = false }
+[[widget.setting]]
+key = "mode"
+type = "select"
+label_key = "mode"
+section = "essential"
+default = "remote"
+options = [{value = "remote", label_key = "remote"}]
+[[widget.setting]]
+key = "token"
+type = "string"
+label_key = "token"
+secret = true
+section = "credentials"
+visible_when = { key = "mode", values = ["remote"] }
 [[service]]
 id = "service"
 entry = "tile.luau"
@@ -166,6 +189,16 @@ entry = "tile.luau"
                  return entry.kind == scripting::PluginEntryKind::Control;
                }));
     TEST_CHECK(!parse(control + control) && error.contains("duplicate entry id"));
+    const std::string extraSetting = "[[widget.setting]]\nlabel_key = 'token'\n";
+    for (const auto* key : {"type", "enabled", "background", "font.scale", "actions", "enable_scroll"}) {
+      TEST_CHECK(!parse(extraSetting + "key = '" + key + "'") && error.contains("reserved"));
+    }
+    TEST_CHECK(!parse(extraSetting + "key = 'extra'\nadvanced = true") && error.contains("section"));
+    TEST_CHECK(!parse(extraSetting + "key = 'mode'") && error.contains("duplicate"));
+    TEST_CHECK(
+        !parse("[[widget]]\nid = 'other'\nentry = 'tile.luau'\ncapabilities = { icon = 1 }")
+        && error.contains("capabilities")
+    );
     for (const auto* value : {"42", "'wide'"}) {
       TEST_CHECK(!parse(control + "presentation = " + value));
       TEST_CHECK(error == R"(control entry 'record': presentation must be "tile" or "card")");
@@ -185,10 +218,39 @@ presentation = "card"
 )"));
     registry.setSources({root});
     const auto dump = config.configDumpJson();
-    TEST_CHECK(
-        dump.at("plugin_widgets")
-        == json::array({{{"type", "test/recorder:tile"}, {"label", "Recorder"}, {"icon", "video"}}})
-    );
+    const auto& types = dump.at("widget_types");
+    const auto isTile = [](const json& type) { return type.at("type") == "test/recorder:tile"; };
+    const auto tile = std::ranges::find_if(types, isTile);
+    TEST_CHECK(tile != types.end() && tile->at("label") == "Recorder" && tile->at("icon") == "video");
+    TEST_CHECK(!tile->at("capabilities").at("text").get<bool>() && tile->at("capabilities").at("icon") == true);
+    const auto& fields = tile->at("fields");
+    const auto field = [&](std::string_view key) {
+      return std::ranges::find_if(fields, [&](const json& row) { return row.at("key") == key; });
+    };
+    TEST_CHECK(field("actions") == fields.end() && field("font.weight") == fields.end());
+    TEST_CHECK(field("mode") != fields.end() && field("mode")->at("section") == "essential");
+    TEST_CHECK(field("mode")->at("options").at(0).at("label") == "Remote");
+    const auto token = field("token");
+    TEST_CHECK(token != fields.end() && token->at("secret") == true && token->at("label") == "Access token");
+    TEST_CHECK(token->at("section_label") == "Credentials");
+    TEST_CHECK(token->at("visible_when").at("any").at(0).at("key") == "mode");
+    for (const auto& type : types) {
+      if (type.at("plugin") == true) {
+        continue;
+      }
+      const auto& settings = type.at("fields");
+      const auto essentials =
+          std::ranges::count_if(settings, [](const json& row) { return row.at("section") == "essential"; });
+      TEST_CHECK(essentials >= 2 && essentials <= 5);
+      TEST_CHECK(std::ranges::any_of(settings, [](const json& row) {
+        return row.at("key") == "enabled" && row.at("section") == "header";
+      }));
+      TEST_CHECK(!type.at("label").get_ref<const std::string&>().starts_with("!!"));
+      for (const auto& row : settings) {
+        TEST_CHECK(!row.at("label").get_ref<const std::string&>().starts_with("!!"));
+        TEST_CHECK(!row.at("section_label").get_ref<const std::string&>().starts_with("!!"));
+      }
+    }
     const auto pluginControls = [](const json& snapshot) {
       auto controls = json::array();
       for (const auto& row : snapshot.at(ipc::control_center::kControls)) {
@@ -212,7 +274,7 @@ presentation = "card"
     }
     registry.setEnabledFilter(std::unordered_set<std::string>{});
     const auto disabled = config.configDumpJson();
-    TEST_CHECK(disabled.at("plugin_widgets").empty());
+    TEST_CHECK(std::ranges::none_of(disabled.at("widget_types"), isTile));
     TEST_CHECK(pluginControls(disabled).empty());
     registry.setSources({});
     registry.setEnabledFilter(std::nullopt);
@@ -437,6 +499,67 @@ presentation = "card"
     g_settings_reset(prefs, "font-name");
   }
 
+  void checkWidgetActions(ConfigService& config) {
+    using namespace pollen::desktop::bar;
+    namespace actions = ipc::widget_actions;
+    const auto metadata = config.configDumpJson().at(actions::root);
+    const auto& dock = metadata.at(actions::types).at("dock");
+    TEST_CHECK(!dock.at(actions::defaults).contains("middle"));
+    TEST_CHECK(std::ranges::any_of(dock.at(actions::reserved), [](const json& key) { return key == "middle"; }));
+    TEST_CHECK(std::ranges::any_of(metadata.at(actions::commands), [](const json& command) {
+      return command.at(actions::verb) == cli::msg::settingsOpenWidget.name && command.at(actions::required) == false;
+    }));
+
+    const auto changed = config.applyOverridesJson(
+        json{{"widget.mic.type", "volume"}, {"widget.mic.device", "input"}, {"widget.mic.actions.scroll_up", "none"}},
+        nullptr, false
+    );
+    TEST_CHECK(changed);
+    TEST_CHECK(changed->at(actions::root).at(actions::instances).at("mic").at("scroll_up") == "mic-volume-up");
+    TEST_CHECK(changed->at("effective").at("widget").at("mic").at("actions").at("scroll_up") == "none");
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+
+    scripting::ScriptApiContext api;
+    WidgetConfig widget{.type = "test/gestures:tile"};
+    PluginWidget plugin({.entryId = widget.type, .scriptApi = api}, "default", "", false);
+    WidgetActionBindings::ActionTable bar{{"middle", "none"}};
+    auto& overrides = widget.tables["actions"];
+    overrides = {{"left", "none"}, {"scroll_left", "none"}, {"middle", "panel-toggle launcher"}};
+    const auto resolve = [&] { plugin.resolveGestureBindings(widget.type, &widget, &bar, "bar.default", nullptr); };
+    resolve();
+    plugin.create();
+    const auto& bindings = plugin.gestureBindings();
+    auto* inner = static_cast<InputArea*>(plugin.root());
+    auto* outer = static_cast<InputArea*>(plugin.outerNode());
+    const auto left = InputArea::scrollDirectionMask(InputArea::ScrollDirection::Left);
+    const auto right = InputArea::scrollDirectionMask(InputArea::ScrollDirection::Right);
+    TEST_CHECK(!inner->acceptsButton(BTN_LEFT) && !bindings.find(Gesture::Left));
+    TEST_CHECK(!inner->acceptsButton(BTN_MIDDLE) && bindings.find(Gesture::Middle));
+    TEST_CHECK((inner->acceptedScrollDirections() & (left | right)) == right);
+    const auto scroll = [&](int notches) {
+      return outer->dispatchAxis(
+          0, 0, WL_POINTER_AXIS_HORIZONTAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, 0, notches, 120 * notches,
+          static_cast<float>(notches)
+      );
+    };
+    TEST_CHECK(scroll(-1) && !scroll(1));
+    std::string panel;
+    plugin.setPanelToggleCallback([&](std::string_view id, auto...) { panel = id; });
+    overrides["scroll_left"] = "panel-toggle launcher";
+    resolve();
+    TEST_CHECK(scroll(-1) && panel == "launcher");
+    overrides.clear();
+    resolve();
+    TEST_CHECK(inner->acceptsButton(BTN_LEFT) && (inner->acceptedScrollDirections() & left));
+    TEST_CHECK(!scroll(-1));
+    TEST_CHECK(!inner->acceptsButton(BTN_MIDDLE) && !bindings.find(Gesture::Middle));
+    bar.clear();
+    resolve();
+    TEST_CHECK(
+        bindings.find(Gesture::Middle) && bindings.find(Gesture::Middle)->verb == cli::msg::settingsOpenWidget.name
+    );
+  }
+
   void checkImplicitBars(ConfigService& config) {
     const auto initial = config.configDumpJson();
     TEST_CHECK(!initial.at("base").contains("bar"));
@@ -545,6 +668,7 @@ int main(int argc, char** argv) {
   ::setenv("XDG_CONFIG_DIRS", sysConfigDir.c_str(), 1);
 
   setApplicationIdentity(shellApplicationIdentity());
+  i18n::Service::instance().init("en");
   checkHomeControls();
 
   ConfigService config;
@@ -553,6 +677,7 @@ int main(int argc, char** argv) {
   checkInterfaceSync(config);
   checkFontSync(config);
   checkImplicitBars(config);
+  checkWidgetActions(config);
   checkPluginWidgets(config, tmp.path / "plugins");
 
   writeFile(

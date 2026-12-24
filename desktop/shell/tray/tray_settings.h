@@ -22,7 +22,7 @@ namespace tray {
       const ConfigService& config, const TrayWidgetDefinitionContext& context = {},
       std::string_view widgetName = kCanonicalTrayWidgetName
   );
-  WidgetBarCapsuleSpec resolvedTrayCapsuleSpec(
+  WidgetBackgroundSpec resolvedTrayBackgroundSpec(
       const ConfigService& config, const BarConfig& bar, std::string_view widgetName = kCanonicalTrayWidgetName
   );
 

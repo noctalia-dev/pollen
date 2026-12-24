@@ -102,7 +102,7 @@ int main() {
       TEST_CHECK(icon.width() == icon.height());
       TEST_CHECK(icon.width() <= 16.F + gap);
 
-      // A tray icon paints in its own local space, not in the capsule's.
+      // A tray icon paints in its own local space, not in the shell's.
       highlightSegment(icon, vertical, {0.F, 28.F}, 28.F, 26.F, 13.F, 1.F, 1.F, 6.F, 5.F);
       TEST_NEAR(bounds(icon, vertical).start, -5.F, 0.001F);
       TEST_NEAR(bounds(icon, vertical).size(), 26.F, 0.001F);

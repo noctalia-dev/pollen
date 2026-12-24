@@ -33,9 +33,12 @@ public:
   // Destroy the live or pending tooltip only when it belongs to this parent layer surface.
   void forceDestroyForParent(zwlr_layer_surface_v1* parentLayerSurface);
 
-  void onHoverChange(InputArea* area, zwlr_layer_surface_v1* parentLayerSurface, wl_output* output);
+  void onHoverChange(
+      InputArea* area, zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, bool settingsHint = false
+  );
   void onHoverChange(InputArea* area, xdg_surface* parentXdgSurface, wl_output* output);
-  void onBarHoverChange(InputArea* area, zwlr_layer_surface_v1* parentLayerSurface, wl_output* output);
+  void
+  onBarHoverChange(InputArea* area, zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, bool settingsHint);
   void syncAnchor(InputArea* area);
 
   void suppressBarTooltipsForPanel(std::string_view panelId);
@@ -83,6 +86,8 @@ private:
 
   std::unordered_set<std::string> m_suppressedBarTooltipPanels;
 
+  void readContent(InputArea* area);
+  bool m_settingsHint = false;
   TooltipContent m_pendingContent;
   zwlr_layer_surface_v1* m_pendingLayerParent = nullptr;
   xdg_surface* m_pendingXdgParent = nullptr;

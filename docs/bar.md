@@ -21,9 +21,17 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 2. Open **Widget sections**. On a horizontal bar, **Start**, **Center** and **End** run from left to right.
 3. Choose **Add widget** or drag a widget into place. The line shows where it will go. Click a widget to open its settings, then press **Esc** to return to the bar layout.
 
-Changes apply immediately. **Reset widget** restores that instance’s settings without removing it from the bar.
+You can also middle-click a widget on the bar to open its settings directly. On a Dock icon, middle-click closes a window instead.
+
+Changes apply immediately. Turn off **Enabled** to hide a widget without losing its place or settings. To turn it back on, click it in **Widget sections**. **Reset widget** restores that instance’s settings without removing it from the bar.
 
 Removing the last copy of a widget created in Settings discards its settings and frees its number. Other copies keep their numbers. Editing a layout also clears unused instances left by earlier edits. Widgets defined in configuration files are preserved.
+
+## Change what a click does
+
+Open the widget’s **Mouse actions** and select a click or scroll direction. Search for a desktop action or enter a command to run. Choose **No action** to disable that gesture. Reset it to follow the bar or widget default again.
+
+If you change middle-click, you can still open the widget from **Widget sections**. Some gestures belong to individual items, such as clicking a workspace to switch to it, and cannot be reassigned.
 
 ## Show two time zones
 
@@ -45,7 +53,9 @@ You can reorder bars and edit their settings even if you defined them in a confi
 
 In **Widget sections**, choose **Group widgets**. Select two or more widgets and click **Group**. They keep their order and take the place of the first selected widget in the section. Drag the group by its handle to move them together.
 
-Open the group to change its appearance, add widgets or reorder them. Turn on **Accordion** to show only the first widget until you move the pointer over it. Choose **Ungroup** to return the widgets to the section.
+Open the group to add widgets or reorder them. Turn on **Accordion** to show only the first widget until you move the pointer over it. Turn off the group’s **Background** to keep the widgets together without drawing a box around them.
+
+The group replaces individual widget backgrounds while the widgets are together. Choose **Ungroup** to return the widgets to the section with their own backgrounds.
 
 ## Move or hide the bar
 

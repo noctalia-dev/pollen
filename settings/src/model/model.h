@@ -23,31 +23,54 @@ namespace pollen {
   enum class BarEdit { Saved, Set, Reset, Unsupported };
   using BarFields = std::map<std::string, BarEdit, std::less<>>;
 
+  using MouseActions = std::map<std::string, std::string, std::less<>>;
+  struct MouseBinding {
+    std::string_view inherited, custom;
+    bool reserved = false;
+  };
+  struct WidgetActions {
+    StringList gestures;
+    struct Command {
+      std::string label, description, arguments;
+      bool required = false;
+    };
+    std::map<std::string, Command, std::less<>> commands;
+    struct Type {
+      MouseActions defaults;
+      StringList reserved;
+    };
+    std::map<std::string, Type> types;
+    std::map<std::string, MouseActions> instances;
+  };
+
   struct BarWidget {
     std::string type;
     Values values;
     BarFields fields;
+    MouseActions fileActions, actions;
+    std::set<std::string> actionEdits;
     bool added = false;
   };
   using BarWidgets = std::map<std::string, BarWidget, std::less<>>;
 
-  struct Capsule {
+  struct BarGroup {
     std::string token;
     StringList members;
     bool enabled = true;
+    bool backgroundEnabled = true;
     std::string fill = "surface_container";
     std::optional<std::string> foreground, border;
     double borderWidth = 1, padding = 6, opacity = 1;
     std::optional<double> radius;
     std::optional<int> spacing, duration, delay;
     bool accordion = false, towardStart = false;
-    bool operator==(const Capsule&) const = default;
+    bool operator==(const BarGroup&) const = default;
   };
 
-  struct CapsuleScope {
-    std::vector<Capsule> groups;
+  struct BarGroupScope {
+    std::vector<BarGroup> groups;
     std::optional<BarEdit> edit;
-    bool operator==(const CapsuleScope&) const = default;
+    bool operator==(const BarGroupScope&) const = default;
   };
 
   struct SurfaceProfile {
@@ -59,8 +82,9 @@ namespace pollen {
     std::set<std::string> fileMonitors;
     std::map<std::string, std::string> monitorKeys;
     std::map<std::string, StringList, std::less<>> magnifiedDocks;
+    MouseActions actions;
     std::map<std::string, BarFields> fields;
-    std::map<std::string, CapsuleScope> capsules;
+    std::map<std::string, BarGroupScope> groups;
     bool operator==(const SurfaceProfile&) const = default;
   };
 
@@ -210,16 +234,22 @@ namespace pollen {
     void resetInherited(const Setting& setting);
 
     bool moveWidget(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion);
-    const CapsuleScope& capsules() const;
-    const Capsule* capsule(std::string_view token) const;
+    const BarGroupScope& groups() const;
+    const BarGroup* group(std::string_view token) const;
     bool groupWidgets(std::string_view lane, const std::set<std::size_t>& indices, std::string_view token = {});
     bool ungroup(std::string_view lane, std::size_t index, std::optional<std::size_t> member = {});
-    Capsule* editCapsule(std::string_view token);
+    BarGroup* editGroup(std::string_view token);
+    std::string_view selectWidgetLayout(std::string_view bar, std::string_view name, const std::string& monitor);
     std::string widgetType(std::string_view name) const;
     std::string addWidget(std::string type);
     void selectWidget(std::string name) { m_selectedWidget = std::move(name); }
     const std::string& selectedWidget() const { return m_selectedWidget; }
     void resetWidget();
+    void resetWidgetField(const Setting& field);
+    std::optional<BarEdit> barEdit(const Setting& field) const;
+    WidgetActions widgetActions;
+    MouseBinding mouseBinding(std::string_view gesture) const;
+    bool setMouseAction(const std::string& gesture, std::string action);
     void setMonitors(std::vector<Monitor> monitors);
     const std::vector<Monitor>& monitors() const { return m_monitors; }
     StringList outputNames() const;
@@ -265,10 +295,11 @@ namespace pollen {
     text::FontFamilies systemFonts;
     StringList palettes{"Pollen"};
     StringList pluginSources;
-    struct PluginWidget {
+    struct WidgetType {
       std::string type, label, icon;
+      bool text, iconCapable, actions;
     };
-    std::vector<PluginWidget> pluginWidgets;
+    std::vector<WidgetType> widgetTypes;
     struct HomeControl {
       std::string id, label, icon;
       bool tile, available;
@@ -301,8 +332,8 @@ namespace pollen {
     std::size_t m_selectedDesktopWidget = 0;
     std::size_t m_bar = 0;
     std::string m_barScope;
-    std::optional<BarEdit> barEdit(const Setting& field) const;
-    std::vector<Capsule>& editableCapsules();
+    std::string_view widgetLane(std::string_view name) const;
+    std::vector<BarGroup>& editableGroups();
     Displays m_defaultOutputs;
     Displays m_confirmed;
     Displays m_draft;

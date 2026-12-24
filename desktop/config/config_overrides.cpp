@@ -364,13 +364,13 @@ std::size_t ConfigService::overridePreserveDepthForPath(const std::vector<std::s
   return 0;
 }
 
-void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const {
+void ConfigService::reconcileGroupOverrides(toml::table& candidate) const {
   const auto* barRoot = candidate.get_as<toml::table>("bar");
   if (barRoot == nullptr) {
     return;
   }
 
-  // Scope = the table owning a capsule_group array: a bar, or one of its monitor overrides.
+  // Scope = the table owning a group array: a bar, or one of its monitor overrides.
   std::vector<std::vector<std::string>> scopePaths;
   for (const auto& [barName, barNode] : *barRoot) {
     const auto* barTable = barNode.as_table();
@@ -378,8 +378,8 @@ void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const
       continue;
     }
     const std::string name(barName.str());
-    if (barTable->contains(pollen::desktop::ipc::capsule::groups)) {
-      scopePaths.push_back({"bar", name, pollen::desktop::ipc::capsule::groups});
+    if (barTable->contains(pollen::desktop::ipc::group::groups)) {
+      scopePaths.push_back({"bar", name, pollen::desktop::ipc::group::groups});
     }
     const auto* monitorRoot = barTable->get_as<toml::table>("monitor");
     if (monitorRoot == nullptr) {
@@ -387,8 +387,8 @@ void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const
     }
     for (const auto& [match, monitorNode] : *monitorRoot) {
       const auto* monitorTable = monitorNode.as_table();
-      if (monitorTable != nullptr && monitorTable->contains(pollen::desktop::ipc::capsule::groups)) {
-        scopePaths.push_back({"bar", name, "monitor", std::string(match.str()), pollen::desktop::ipc::capsule::groups});
+      if (monitorTable != nullptr && monitorTable->contains(pollen::desktop::ipc::group::groups)) {
+        scopePaths.push_back({"bar", name, "monitor", std::string(match.str()), pollen::desktop::ipc::group::groups});
       }
     }
   }
@@ -411,20 +411,18 @@ void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const
 
     const bool monitorScope = path.size() == 5;
     const BarMonitorOverride* ovr = monitorScope ? findBarMonitorOverride(*bar, path[3]) : nullptr;
-    if (monitorScope && (ovr == nullptr || !ovr->widgetCapsuleGroups.has_value())) {
+    if (monitorScope && (ovr == nullptr || !ovr->groups.has_value())) {
       continue;
     }
     const BarMonitorOverride* fileOvr = monitorScope ? findBarMonitorOverride(*fileBar, path[3]) : nullptr;
 
-    const std::vector<BarCapsuleGroupStyle>& current =
-        monitorScope ? *ovr->widgetCapsuleGroups : bar->widgetCapsuleGroups;
-    const std::vector<BarCapsuleGroupStyle>& base = fileOvr != nullptr && fileOvr->widgetCapsuleGroups.has_value()
-        ? *fileOvr->widgetCapsuleGroups
-        : fileBar->widgetCapsuleGroups;
+    const std::vector<BarGroup>& current = monitorScope ? *ovr->groups : bar->groups;
+    const std::vector<BarGroup>& base =
+        fileOvr != nullptr && fileOvr->groups.has_value() ? *fileOvr->groups : fileBar->groups;
     const std::set<std::string> referenced =
-        monitorScope ? capsuleGroupRefsForMonitorScope(*bar, *ovr) : capsuleGroupRefsForBarScope(*bar);
+        monitorScope ? groupRefsForMonitorScope(*bar, *ovr) : groupRefsForBarScope(*bar);
 
-    const std::vector<BarCapsuleGroupStyle> reconciled = reconcileCapsuleGroups(current, base, referenced);
+    const std::vector<BarGroup> reconciled = reconcileGroups(current, base, referenced);
     if (reconciled == current) {
       continue;
     }
@@ -437,7 +435,7 @@ void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const
       scopeTable = scopeTable->get_as<toml::table>(path[i]);
     }
     if (scopeTable != nullptr) {
-      pollen::desktop::config::insertOverrideValue(*scopeTable, pollen::desktop::ipc::capsule::groups, reconciled);
+      pollen::desktop::config::insertOverrideValue(*scopeTable, pollen::desktop::ipc::group::groups, reconciled);
     }
   }
 }
@@ -722,7 +720,7 @@ bool ConfigService::mutateOverrides(
   }
 
   if (anyCleared) {
-    reconcileCapsuleGroupOverrides(next);
+    reconcileGroupOverrides(next);
   }
 
   return commitOverrideTable(std::move(next), changed);

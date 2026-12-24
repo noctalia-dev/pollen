@@ -5,8 +5,12 @@
 #include "config/toml.h"
 
 #include <algorithm>
+#include <functional>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_set>
 #include <vector>
 
@@ -133,10 +137,10 @@ namespace pollen::desktop::config::schema {
   // Array-of-tables read into a vector<Elem>.
   // On read the vector is cleared then filled with
   // elements that pass `keep`; on write only `keep` elements are emitted. The
-  // array key is always written (possibly empty), matching the legacy emitters.
-  template <typename Parent, typename Elem>
+  // array key is written even when empty, unless the optional member is unset.
+  template <typename Parent, typename Elem, typename Storage>
   Field<Parent> arrayOf(
-      std::vector<Elem> Parent::* member, std::string_view key, const Schema<Elem>& subSchema,
+      Storage Parent::* member, std::string_view key, const Schema<Elem>& subSchema,
       const std::function<bool(const Elem&)>& keep
   ) {
     return Field<Parent>{
@@ -148,7 +152,8 @@ namespace pollen::desktop::config::schema {
             warnWrongType(tbl, key, parentPath, diag, "an array of tables");
             return;
           }
-          (out.*member).clear();
+          std::vector<Elem> elements;
+          elements.reserve(arr->size());
           std::size_t index = 0;
           for (const auto& node : *arr) {
             const auto* sub = node.as_table();
@@ -160,13 +165,23 @@ namespace pollen::desktop::config::schema {
             Elem elem{};
             readInto(*sub, elem, subSchema, joinPath(parentPath, key), diag);
             if (keep(elem)) {
-              (out.*member).push_back(std::move(elem));
+              elements.push_back(std::move(elem));
             }
           }
+          out.*member = std::move(elements);
         },
         [member, key, &subSchema, keep](toml::table& tbl, const Parent& in) {
+          std::span<const Elem> elements;
+          if constexpr (std::is_same_v<Storage, std::optional<std::vector<Elem>>>) {
+            if (!(in.*member)) {
+              return;
+            }
+            elements = *(in.*member);
+          } else {
+            elements = in.*member;
+          }
           toml::array arr;
-          for (const auto& elem : in.*member) {
+          for (const auto& elem : elements) {
             if (!keep(elem)) {
               continue;
             }
@@ -188,19 +203,19 @@ namespace pollen::desktop::config::schema {
 
   // Nested struct under a fixed key (e.g. shell.panel). Reads/writes via the
   // sub-schema and recurses for unknown-key detection.
-  template <typename Struct, typename Sub>
-  Field<Struct> subTable(Sub Struct::* member, std::string_view key, const Schema<Sub>& subSchema) {
+  template <typename Struct, typename Sub, typename Projection>
+  Field<Struct> projectedTable(Projection member, std::string_view key, const Schema<Sub>& subSchema) {
     return Field<Struct>{
         key,
         [member, key, &subSchema](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           if (const auto* sub = tbl[key].as_table()) {
-            readInto(*sub, out.*member, subSchema, joinPath(parentPath, key), diag);
+            readInto(*sub, std::invoke(member, out), subSchema, joinPath(parentPath, key), diag);
           } else {
             warnWrongType(tbl, key, parentPath, diag, "a table");
           }
         },
         [member, key, &subSchema](toml::table& tbl, const Struct& in) {
-          tbl.insert_or_assign(key, writeTable(in.*member, subSchema));
+          tbl.insert_or_assign(key, writeTable(std::invoke(member, in), subSchema));
         },
         [key, &subSchema](const toml::table& tbl, std::string_view parentPath, std::vector<std::string>& unknown) {
           if (const auto* sub = tbl[key].as_table()) {
@@ -208,6 +223,16 @@ namespace pollen::desktop::config::schema {
           }
         },
     };
+  }
+
+  template <typename Struct, typename Sub>
+  Field<Struct> subTable(Sub Struct::* member, std::string_view key, const Schema<Sub>& subSchema) {
+    return projectedTable<Struct>(member, key, subSchema);
+  }
+
+  // A nested table whose fields live directly on the parent struct.
+  template <typename Struct> Field<Struct> subTable(std::string_view key, const Schema<Struct>& subSchema) {
+    return projectedTable<Struct>(std::identity{}, key, subSchema);
   }
 
 } // namespace pollen::desktop::config::schema

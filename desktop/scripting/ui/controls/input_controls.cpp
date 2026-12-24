@@ -234,7 +234,7 @@ namespace ui {
           });
         }
         // Compact hosts (bar widgets): drop the settings-tier control chrome
-        // (min-height, wide padding) and hug the content: a bar capsule is
+        // (min-height, wide padding) and hug the content: a bar widget is
         // barely one control height tall. Applied after setText/setGlyph, whose
         // label creation re-applies the text-tier chrome. Explicit width/height
         // below still override.

@@ -28,6 +28,7 @@
 #include "model/model.h"
 #include "platform/decoration.h"
 #include "platform/keybind_capture.h"
+#include "pollen-desktop-ipc/widget_link.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/select_dropdown_popup.h"
@@ -59,6 +60,7 @@ namespace pollen {
     SettingsWindow(WaylandConnection& wayland, RenderContext& render, TextInputService& textInput, ThemeCallback theme);
     ~SettingsWindow();
     bool open(std::uint32_t width, std::uint32_t height, Location initial);
+    void openWidget(desktop::ipc::WidgetLink link);
     bool running() const { return m_surface.isRunning(); }
     int desktopEventFd() const { return m_config.eventFd(); }
     void processDesktopEvents() { m_config.processEvents(); }

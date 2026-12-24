@@ -122,12 +122,12 @@ namespace panel_placement {
       };
       for (const auto* lane : {&bar.startWidgets, &bar.centerWidgets, &bar.endWidgets}) {
         for (const auto& entry : *lane) {
-          if (!isCapsuleGroupToken(entry)) {
+          if (!isGroupToken(entry)) {
             if (matches(entry)) {
               return true;
             }
           } else if (
-              const auto* group = findBarCapsuleGroupStyle(bar, capsuleGroupTokenId(entry));
+              const auto* group = findBarGroup(bar, groupTokenId(entry));
               group && group->enabled && std::ranges::any_of(group->members, matches)
           ) {
             return true;

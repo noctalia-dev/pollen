@@ -15,38 +15,84 @@ const pollen::desktop::bar::WidgetDefinition<DockWidgetOptions>& dockWidgetDefin
   using namespace pollen::desktop::ipc::dock;
   using pollen::desktop::bar::field;
   using Options = DockWidgetOptions;
-  static const pollen::desktop::bar::WidgetDefinition<Options> definition{
-      .type = "dock",
-      .fields = {
-          field<&Options::pinned>(
-              {.key = kPinned,
-               .presentation =
-                   settings::WidgetSettingPresentation{
-                       .labelKey = "settings.widgets.settings.pinned.dock-label",
-                       .descriptionKey = "settings.widgets.settings.pinned.dock-description"
-                   }}
-          ),
-          field<&Options::showRunning>({.key = kShowRunning}),
-          field<&Options::combineByApp>({.key = kCombineByApp}),
-          field<&Options::showInstanceCount>({.key = kShowInstanceCount}),
-          field<&Options::showWindowTitle>({.key = kShowWindowTitle}),
-          field<&Options::showAllOutputs>({.key = kShowAllOutputs}),
-          field<&Options::onlyActiveWorkspace>({.key = kOnlyActiveWorkspace}),
-          field<&Options::hiddenWorkspaces>({.key = kHiddenWorkspaces}),
-          field<&Options::groupByWorkspace>({.key = kGroupByWorkspace}),
-          field<&Options::hideEmptyWorkspaces>({.key = kHideEmptyWorkspaces}),
-          field<&Options::workspaceGroupContent>(
-              {.key = kWorkspaceGroupContent, .choices = choices(kWorkspaceGroupContents)}
-          ),
-          field<&Options::workspaceLabel>({.key = kWorkspaceLabel, .choices = choices(kWorkspaceLabels)}),
-          field<&Options::appearance>({.key = kAppearance, .choices = choices(kAppearances)}),
-          field<&Options::magnificationScale>(
-              {.key = kMagnificationScale, .minValue = 1., .maxValue = 2., .step = .05}
-          ),
-          field<&Options::iconShadow>({.key = kIconShadow}),
-          field<&Options::preferSymbolicIcons>({.key = kPreferSymbolicIcons}),
-          field<&Options::colorizeIcons>({.key = kColorizeIcons}),
-      },
-  };
+  using Presentation = settings::WidgetSettingPresentation;
+  using Visibility = settings::WidgetSettingVisibility;
+  static const auto definition = [] {
+    Visibility combine{{kGroupByWorkspace, {"false"}}, {kWorkspaceGroupContent, {"icons"}}};
+    combine.all.push_back({kShowRunning, {"true"}});
+    const Visibility titles{{kShowRunning, {"false"}}, {kGroupByWorkspace, {"false"}}};
+    Visibility grouped;
+    grouped.all = {{kShowRunning, {"true"}}, {kGroupByWorkspace, {"true"}}};
+    auto hideEmpty = grouped;
+    hideEmpty.all.push_back({kOnlyActiveWorkspace, {"false"}});
+    const Visibility magnified{kAppearance, {"auto", "magnified"}};
+    return pollen::desktop::bar::WidgetDefinition<Options>{
+        .type = "dock",
+        .fields = {
+            field<&Options::pinned>(
+                {.key = kPinned,
+                 .presentation =
+                     settings::WidgetSettingPresentation{
+                         .labelKey = "settings.widgets.settings.pinned.dock-label",
+                         .descriptionKey = "settings.widgets.settings.pinned.dock-description"
+                     }}
+            ),
+            field<&Options::showRunning>({.key = kShowRunning}),
+            field<&Options::combineByApp>({.key = kCombineByApp, .presentation = Presentation{.visibleWhen = combine}}),
+            field<&Options::showInstanceCount>(
+                {.key = kShowInstanceCount, .presentation = Presentation{.group = "dock.apps"}}
+            ),
+            field<&Options::showWindowTitle>(
+                {.key = kShowWindowTitle,
+                 .presentation = Presentation{.group = "dock.apps", .visibleWhen = titles, .horizontalBarOnly = true}}
+            ),
+            field<&Options::showAllOutputs>(
+                {.key = kShowAllOutputs, .presentation = Presentation{.group = "dock.scope"}}
+            ),
+            field<&Options::onlyActiveWorkspace>(
+                {.key = kOnlyActiveWorkspace, .presentation = Presentation{.group = "dock.scope"}}
+            ),
+            field<&Options::hiddenWorkspaces>(
+                {.key = kHiddenWorkspaces,
+                 .presentation =
+                     Presentation{.group = "dock.scope", .visibleWhen = Visibility{kOnlyActiveWorkspace, {"false"}}}}
+            ),
+            field<&Options::groupByWorkspace>(
+                {.key = kGroupByWorkspace,
+                 .presentation =
+                     Presentation{.group = "dock.workspaces", .visibleWhen = Visibility{kShowRunning, {"true"}}}}
+            ),
+            field<&Options::hideEmptyWorkspaces>(
+                {.key = kHideEmptyWorkspaces,
+                 .presentation = Presentation{.group = "dock.workspaces", .visibleWhen = hideEmpty}}
+            ),
+            field<&Options::workspaceGroupContent>(
+                {.key = kWorkspaceGroupContent,
+                 .choices = choices(kWorkspaceGroupContents),
+                 .presentation = Presentation{.group = "dock.workspaces", .visibleWhen = grouped}}
+            ),
+            field<&Options::workspaceLabel>(
+                {.key = kWorkspaceLabel,
+                 .choices = choices(kWorkspaceLabels),
+                 .presentation = Presentation{.group = "dock.workspaces", .visibleWhen = grouped}}
+            ),
+            field<&Options::appearance>({.key = kAppearance, .choices = choices(kAppearances)}),
+            field<&Options::magnificationScale>(
+                {.key = kMagnificationScale,
+                 .minValue = 1.,
+                 .maxValue = 2.,
+                 .step = .05,
+                 .presentation = Presentation{.group = "appearance", .visibleWhen = magnified}}
+            ),
+            field<&Options::iconShadow>(
+                {.key = kIconShadow, .presentation = Presentation{.group = "appearance", .visibleWhen = magnified}}
+            ),
+            field<&Options::preferSymbolicIcons>(
+                {.key = kPreferSymbolicIcons, .presentation = Presentation{.group = "appearance"}}
+            ),
+            field<&Options::colorizeIcons>({.key = kColorizeIcons}),
+        },
+    };
+  }();
   return definition;
 }

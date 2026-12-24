@@ -7,6 +7,8 @@
 #include "model/model.h"
 
 #include <functional>
+#include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,7 +34,7 @@ namespace pollen {
     std::function<void(const std::string&, Notice)> feedback;
     std::function<void()> closeListPicker;
     std::function<void(Node*)> setHighlightNode;
-    std::function<void(Flex&, const std::vector<const Setting*>&)> addSections;
+    std::function<void(Flex&, const std::vector<const Setting*>&)> addSettingRows;
   };
 
   class WidgetsEditor {
@@ -42,6 +44,7 @@ namespace pollen {
     void addSurfaceManagement(Flex& content, float contentWidth);
     void addWidgetSections(Flex& content, float contentWidth);
     void openPicker(std::string target);
+    void openEditor(std::string name);
 
     void resetSurfaceState();
 
@@ -50,7 +53,8 @@ namespace pollen {
   private:
     Dialog pickerDialog(const std::string& target);
     void selectType(const std::string& target, std::string type);
-    void openEditor(std::string name);
+    void showEditor();
+    void addMouseActions(Flex& content, bool primaryOnly = false);
     std::string editorTitle() const;
     void addResetAction(Flex& header);
     void buildEditor(Flex& content);
@@ -59,7 +63,7 @@ namespace pollen {
     void buildGroup(Flex& content);
     void saveGroup();
     void eject(std::optional<std::size_t> member);
-    void addGroupStyle(Flex& content, const Capsule& group);
+    void addGroupStyle(Flex& content, const BarGroup& group);
 
     struct GroupPlacement {
       std::string lane, token;
@@ -68,6 +72,9 @@ namespace pollen {
     std::optional<GroupPlacement> m_group;
 
     WidgetsHost m_host;
+    std::shared_ptr<const std::vector<Setting>> m_widgetCatalog;
+    std::set<std::string> m_expandedSections;
+    bool m_moreMouseActions = false;
     std::string m_surfaceNameDraft;
     enum class BarAction { None, Add, Rename, Remove };
     BarAction m_barAction = BarAction::None;

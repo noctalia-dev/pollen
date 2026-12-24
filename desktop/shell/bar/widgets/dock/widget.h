@@ -35,7 +35,7 @@ private:
     Label* title = nullptr;
     Box* mark = nullptr;
   };
-  struct Capsule {
+  struct WorkspaceGroup {
     InputArea* area = nullptr;
     Box* box = nullptr;
     Label* label = nullptr;
@@ -81,7 +81,7 @@ private:
   InputArea* m_next = nullptr;
   InputArea* m_more = nullptr;
   std::vector<Item> m_items;
-  std::vector<Capsule> m_groups;
+  std::vector<WorkspaceGroup> m_groups;
   std::vector<shell::dock::LensItem> m_lens;
   shell::dock::Metrics m_size{};
   shell::dock::Viewport m_viewport{};

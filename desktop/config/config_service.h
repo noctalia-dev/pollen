@@ -23,6 +23,7 @@
 #include <vector>
 
 class IpcService;
+class UPowerService;
 class NotificationManager;
 
 // Diagnostics a caller already computed for an override mutation, so validation does not merge
@@ -85,8 +86,8 @@ public:
   void checkReload();
   void forceReload();
 
-  void registerIpc(IpcService& ipc);
-  nlohmann::json configDumpJson() const;
+  void registerIpc(IpcService& ipc, const UPowerService* upower = nullptr);
+  nlohmann::json configDumpJson(const UPowerService* upower = nullptr) const;
   std::expected<nlohmann::json, std::string>
   applyOverridesJson(const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll);
 
@@ -157,10 +158,10 @@ private:
       const std::vector<std::string>& path, const toml::table& overrides, const Config* parsedWith = nullptr
   ) const;
   std::size_t overridePreserveDepthForPath(const std::vector<std::string>& path) const;
-  // A capsule_group override replaces the whole array, so clearing a lane override can restore a
+  // A group override replaces the whole array, so clearing a lane override can restore a
   // config-file lane whose group token the override no longer defines. Rewrites the affected
   // arrays in `candidate` so every referenced group resolves again.
-  void reconcileCapsuleGroupOverrides(toml::table& candidate) const;
+  void reconcileGroupOverrides(toml::table& candidate) const;
   // Validates `next`, persists it, and reloads. `changed` reports whether anything moved.
   bool commitOverrideTable(toml::table next, bool* changed, const OverrideDiagnostics& known = {});
   std::expected<void, std::string> applyIpcOverrides(toml::table candidateOverrides);

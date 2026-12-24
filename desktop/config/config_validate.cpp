@@ -354,6 +354,9 @@ namespace pollen::desktop::config {
       }
       case WidgetSettingType::Color:
         if (auto v = node.value<std::string>()) {
+          if (f.key == "background.border_color" && StringUtils::trim(*v).empty()) {
+            break;
+          }
           try {
             colorSpecFromConfigString(*v); // empty context: diag already carries the path
           } catch (const std::exception& e) {
@@ -387,8 +390,8 @@ namespace pollen::desktop::config {
         }
         validateWidgetValue(node, *field, std::format("{}.{}", base, key), diag, componentOwner);
       };
-      // A schema that declares its own `font` (a plugin's string map) takes the table whole.
-      if (std::ranges::contains(fields, "font", &schema::WidgetSettingField::key)) {
+      // Plugin settings are flat; even `font` and `background` can be string maps.
+      if (base.starts_with("plugin_settings.")) {
         for (const auto& [key, node] : settings) {
           validate(std::string(key.str()), node);
         }

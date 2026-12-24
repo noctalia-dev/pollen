@@ -116,7 +116,7 @@ struct BarInstance {
 
   Node* contentClip = nullptr;
   // Unclipped layer between the bar background and contentClip; hosts the hover pills of
-  // capsule-less widgets so they neither affect layout nor get clipped at section boundaries.
+  // plain widgets so they neither affect layout nor get clipped at section boundaries.
   Node* hoverUnderlay = nullptr;
   std::array<BarLane, 3> lanes; // start, center, end
   BarHover hover{animations, inputDispatcher, pointer, lanes, [this] { surface->requestLayout(); }};

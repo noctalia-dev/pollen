@@ -35,9 +35,9 @@ namespace tray {
     return resolved;
   }
 
-  WidgetBarCapsuleSpec
-  resolvedTrayCapsuleSpec(const ConfigService& config, const BarConfig& bar, std::string_view widgetName) {
-    return resolveWidgetBarCapsuleSpec(bar, trayWidgetConfig(config, widgetName));
+  WidgetBackgroundSpec
+  resolvedTrayBackgroundSpec(const ConfigService& config, const BarConfig& bar, std::string_view widgetName) {
+    return resolveWidgetBackgroundSpec(bar, trayWidgetConfig(config, widgetName));
   }
 
 } // namespace tray

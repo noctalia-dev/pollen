@@ -143,7 +143,7 @@ namespace pollen::desktop::config::schema {
 
   // optional<ColorSpec>, emitted only when set, read when present. Unlike
   // colorSpecField it does NOT treat an empty string as nullopt; it matches the
-  // legacy bar/capsule_group reads (which parse whatever string is present).
+  // legacy bar/group reads (which parse whatever string is present).
   template <typename Struct>
   Field<Struct> optionalColorField(std::optional<ColorSpec> Struct::* member, std::string_view key) {
     return custom<Struct>(

@@ -21,11 +21,12 @@ namespace scripting {
 
 namespace settings {
 
-  // A plugin [[widget]] entry that Settings offers for bars.
-  struct PluginWidgetInfo {
-    std::string type; // "author/plugin:entry"
+  struct WidgetTypeInfo {
+    std::string type;
     std::string label;
     std::string icon;
+    WidgetCapabilities capabilities;
+    bool plugin = false;
   };
 
   // How a setting is rendered in the settings UI. Distinct from the schema's
@@ -83,17 +84,13 @@ namespace settings {
     std::string literalLabel;       // when non-empty, used verbatim instead of tr(labelKey)
     std::string literalDescription; // when non-empty, used verbatim instead of tr(descriptionKey)
     bool literalLabels = false;     // when true, option.labelKey holds a literal label (not an i18n key)
-    // Section this setting renders under. Doubles as the i18n key suffix, resolved against
-    // settings.entities.widget.settings.groups.<group>. Shared across widgets: "widget", "content",
-    // "colors", "size-text", "capsule", "behavior", "actions". Anything meaningful to a single widget is
-    // prefixed with its type.
-    std::string group = "widget";
+    std::string group = "content";
+    std::string literalGroup;
     // Statically declared select options. A non-static option source appends
     // runtime options, with these values taking precedence on duplicates.
     std::vector<WidgetSettingSelectOption> options;
     WidgetSettingOptionSource optionSource = WidgetSettingOptionSource::Static;
-    bool visibleInInspector = true;
-    bool advanced = false;
+    bool secret = false;
     bool segmented = false;              // applies when control == Select
     bool integerValue = false;           // applies when control == Select
     bool stepper = false;                // applies when control == Int
@@ -114,7 +111,7 @@ namespace settings {
   pollen::desktop::config::schema::WidgetSettingType schemaTypeForControl(WidgetControlKind control);
 
   bool isBuiltInWidgetType(std::string_view type);
-  std::vector<PluginWidgetInfo> pluginWidgets();
+  std::vector<WidgetTypeInfo> widgetTypes();
   std::vector<WidgetSettingSpec> commonWidgetSettingSpecs();
   // `config` resolves a plugin [[widget]] type to its manifest-driven settings, and supplies the
   // discriminator for types whose gesture defaults depend on a setting (a volume widget bound to

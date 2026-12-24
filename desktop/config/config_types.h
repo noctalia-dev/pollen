@@ -169,30 +169,30 @@ std::string primaryKeybindLabel(const std::vector<KeyChord>& configured, Keybind
 using ConfigOverrideValue = std::variant<
     bool, std::int64_t, double, std::string, std::vector<std::string>, std::vector<SessionPanelActionConfig>,
     std::vector<IdleBehaviorConfig>, std::vector<NotificationFilterConfig>, std::vector<KeyChord>,
-    std::vector<BarCapsuleGroupStyle>>;
+    std::vector<BarGroup>>;
 
-// Optional rounded “capsule” behind a bar widget (see `[widget.*] capsule_*` in CONFIG.md).
+// Optional rounded background behind a bar widget.
 // Corner shape and edge softness are fixed in the shell code; padding, radius, and border width are configurable.
-struct WidgetBarCapsuleSpec {
+struct WidgetBackgroundSpec {
   bool enabled = false;
   ColorSpec fill = colorSpecFromRole(ColorRole::SurfaceContainer);
   // Opaque group ID (auto-generated). Adjacent widgets in the same section with the same non-empty ID share one
-  // shell and inherit the group's `BarCapsuleGroupStyle`.
+  // shell and inherit the group's `BarGroup`.
   std::string group;
-  // Set only when `capsule_border` is present and non-empty in config; otherwise no outline.
+  // Set only when `background.border_color` is present and non-empty in config; otherwise no outline.
   std::optional<ColorSpec> border;
-  // Outline thickness in logical pixels before content-scale (see `capsule_border_width` / bar default).
+  // Outline thickness in logical pixels before content-scale (see `background.border_width` / bar default).
   float borderWidth = Style::borderWidth;
-  // Icon + primary label color when the capsule is visible; unset = widget defaults.
+  // Icon + primary label color when the background is visible; unset = widget defaults.
   std::optional<ColorSpec> foreground;
-  // Inner padding in logical pixels before content-scale (see `capsule_padding` / bar default).
-  float padding = Style::barCapsulePadding;
+  // Inner padding in logical pixels before content-scale (see `background.padding` / bar default).
+  float padding = Style::barWidgetBackgroundPadding;
   // Corner radius in logical pixels before content-scale; unset means automatic pill radius.
   std::optional<float> radius;
-  // Capsule background opacity multiplier (0.0–1.0).
+  // Background opacity multiplier (0.0–1.0).
   float opacity = 1.0F;
   bool hoverHighlight = true;
-  // Accordion mode (capsule groups only): collapse to the first member; hover expands.
+  // Accordion mode (groups only): collapse to the first member; hover expands.
   bool accordion = false;
   BarAccordionDirection accordionDirection = BarAccordionDirection::End;
   // Accordion unfold animation time in milliseconds; unset means kBarRevealDurationMs.
@@ -202,7 +202,7 @@ struct WidgetBarCapsuleSpec {
   // Gap between group members; unset inherits the bar's widget_spacing. Meaningless for single widgets.
   std::optional<float> widgetSpacing;
 
-  bool operator==(const WidgetBarCapsuleSpec&) const = default;
+  bool operator==(const WidgetBackgroundSpec&) const = default;
 };
 
 struct CommonWidgetOptions {
@@ -217,7 +217,7 @@ struct CommonWidgetOptions {
   TextFont font; // resolved family, weight and slant; the widget picks sizes
   std::string customLabel;
   bool showGlyph = true;
-  WidgetBarCapsuleSpec capsule;
+  WidgetBackgroundSpec background;
   std::string scrollRepeat = "auto";
   bool enableScroll = true;
 };
@@ -238,30 +238,29 @@ struct WidgetConfig {
   bool operator==(const WidgetConfig&) const = default;
 };
 
-// Merges `[bar.*]` capsule defaults with `[widget.*]` overrides (see CONFIG.md). Size/style fields such as
-// `radius` are populated even when `enabled` is false so widgets can reuse capsule styling internally.
-WidgetBarCapsuleSpec resolveWidgetBarCapsuleSpec(const BarConfig& bar, const WidgetConfig* widget);
+// Merges `[bar.*]` background defaults with `[widget.*]` overrides (see CONFIG.md). Size/style fields such as
+// `radius` are populated even when `enabled` is false so widgets can reuse background styling internally.
+WidgetBackgroundSpec resolveWidgetBackgroundSpec(const BarConfig& bar, const WidgetConfig* widget);
 CommonWidgetOptions resolveCommonWidgetOptions(
     const BarConfig& bar, const WidgetConfig* widget, std::string_view widgetType, float barScale
 );
 
 // Returns the group for `id` on this bar, or nullptr if `id` is empty or unregistered.
-const BarCapsuleGroupStyle* findBarCapsuleGroupStyle(const BarConfig& bar, const std::string& id);
+const BarGroup* findBarGroup(const BarConfig& bar, const std::string& id);
 
-// Builds the capsule spec a group's member widgets render with (style taken from the group).
-WidgetBarCapsuleSpec capsuleSpecFromGroup(const BarConfig& bar, const BarCapsuleGroupStyle& group);
+// Builds the background spec a group's member widgets render with (style taken from the group).
+WidgetBackgroundSpec backgroundSpecFromGroup(const BarConfig& bar, const BarGroup& group);
 
-// Group ids the scope's lanes reference. A monitor override with no capsule_group of its own reads
+// Group ids the scope's lanes reference. A monitor override with no group of its own reads
 // the bar's array, so its lanes belong to the bar scope's reference set.
-std::set<std::string> capsuleGroupRefsForBarScope(const BarConfig& bar);
-std::set<std::string> capsuleGroupRefsForMonitorScope(const BarConfig& bar, const BarMonitorOverride& monitorOverride);
+std::set<std::string> groupRefsForBarScope(const BarConfig& bar);
+std::set<std::string> groupRefsForMonitorScope(const BarConfig& bar, const BarMonitorOverride& monitorOverride);
 
-// Rebuilds an overriding capsule_group array against the config-file array, in file order: an
+// Rebuilds an overriding group array against the config-file array, in file order: an
 // overridden group keeps its edited style, a file group the lanes reference again comes back, and a
 // GUI-created group survives only while a lane still references it (nothing can reach it otherwise).
-std::vector<BarCapsuleGroupStyle> reconcileCapsuleGroups(
-    const std::vector<BarCapsuleGroupStyle>& current, const std::vector<BarCapsuleGroupStyle>& base,
-    const std::set<std::string>& referenced
+std::vector<BarGroup> reconcileGroups(
+    const std::vector<BarGroup>& current, const std::vector<BarGroup>& base, const std::set<std::string>& referenced
 );
 float resolveWidgetContentScale(float barScale, const WidgetConfig* widget, std::string_view context = "widget.scale");
 float resolveWidgetFontScale(float barFontScale, const WidgetConfig* widget, std::string_view context = "widget");

@@ -34,6 +34,37 @@ To add a local plugin folder, open **Settings → Plugins → Add source**. You 
 | --- | --- | --- | --- |
 | `<setting>` | string |  | A setting declared by the plugin for all its entries. |
 
+## Bar widget settings
+
+In `plugin.toml`, use `[[widget.setting]]` for a choice each copy of a widget can make independently. Use a top-level `[[setting]]` instead for a choice shared by the whole plugin.
+
+```toml
+[[widget]]
+id = "exchange"
+entry = "exchange.luau"
+capabilities = { icon = false }
+
+[[widget.setting]]
+key = "currency"
+type = "string"
+default = "EUR"
+label_key = "settings.currency"
+section = "essential"
+
+[[widget.setting]]
+key = "decimals"
+type = "int"
+default = 2
+min = 0
+max = 6
+label_key = "settings.decimals"
+section = "settings.formatting"
+```
+
+Use `essential` for the few choices people need first. Use `content` (the default), `behavior`, `appearance`, `background` or `actions` for the other controls, or give a translation key for a section of your own. Add the labels and custom section titles to the plugin’s translations. Controls follow declaration order within each section.
+
+The `text`, `icon` and `actions` capabilities default to `true`. Turn off controls your widget does not support. Leave shared settings such as `enabled`, `font`, `background` and `actions` to the bar.
+
 ## Control Center controls
 
 A plugin can offer several controls in the [Home layout editor](../controls.md#customize-home). Give each one a unique ID in `plugin.toml`. For example, this card adds a counter with a button:

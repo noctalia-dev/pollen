@@ -3,14 +3,15 @@
 #include <string_view>
 
 namespace pollen::desktop::ipc {
-  inline constexpr std::string_view kCapsuleGroupTokenPrefix = "group:";
-  namespace capsule {
-    inline constexpr char groups[] = "capsule_group";
+  inline constexpr std::string_view kGroupTokenPrefix = "group:";
+  namespace group {
+    inline constexpr char groups[] = "group";
     inline constexpr char id[] = "id";
     inline constexpr char members[] = "members";
     inline constexpr char enabled[] = "enabled";
-    inline constexpr char fill[] = "fill";
-    inline constexpr char border[] = "border";
+    inline constexpr char background[] = "background";
+    inline constexpr char color[] = "color";
+    inline constexpr char borderColor[] = "border_color";
     inline constexpr char borderWidth[] = "border_width";
     inline constexpr char foreground[] = "foreground";
     inline constexpr char padding[] = "padding";
@@ -23,7 +24,23 @@ namespace pollen::desktop::ipc {
     inline constexpr char spacing[] = "widget_spacing";
     inline constexpr char start[] = "start";
     inline constexpr char end[] = "end";
-  } // namespace capsule
+  } // namespace group
+  namespace widget_actions {
+    inline constexpr char root[] = "widget_actions";
+    inline constexpr char gestures[] = "gestures";
+    inline constexpr char commands[] = "commands";
+    inline constexpr char verb[] = "verb";
+    inline constexpr char label[] = "label";
+    inline constexpr char description[] = "description";
+    inline constexpr char arguments[] = "arguments";
+    inline constexpr char required[] = "required";
+    inline constexpr char types[] = "types";
+    inline constexpr char defaults[] = "defaults";
+    inline constexpr char reserved[] = "reserved";
+    inline constexpr char instances[] = "instances";
+    inline constexpr char none[] = "none";
+    inline constexpr char exec[] = "exec";
+  } // namespace widget_actions
   inline constexpr std::string_view kAutoHide = "auto_hide";
   inline constexpr std::string_view kSmartAutoHide = "smart_auto_hide";
   inline constexpr std::string_view kFitContent = "fit_content";

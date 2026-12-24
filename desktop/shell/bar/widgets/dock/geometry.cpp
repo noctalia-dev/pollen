@@ -8,10 +8,11 @@
 #include <numbers>
 
 namespace shell::dock {
-  Metrics metrics(const DockWidgetOptions& options, float thickness, float scale, float capsuleFraction, float border) {
+  Metrics
+  metrics(const DockWidgetOptions& options, float thickness, float scale, float backgroundFraction, float border) {
     using pollen::desktop::ipc::dock::Appearance;
     const float nest = options.grouped() ? std::max(1.F, std::round(2 * scale)) : 0.F;
-    const float cross = std::max(1.F, std::round(thickness * capsuleFraction) - 2 * (border * scale + nest));
+    const float cross = std::max(1.F, std::round(thickness * backgroundFraction) - 2 * (border * scale + nest));
     const bool magnified =
         options.appearance == Appearance::Magnified || (options.appearance == Appearance::Auto && cross >= 48.F);
     if (!magnified) {

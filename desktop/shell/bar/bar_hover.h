@@ -43,8 +43,8 @@ private:
   void updatePeek(Widget* target);
   void animatePeek(Widget& widget, bool expanded);
   Widget* hoverTarget(InputArea* hoveredArea);
-  bool wantsExpansion(const BarCapsuleRun& run, const Widget* target) const;
-  void animateAccordion(BarCapsuleRun& run, bool expanded);
+  bool wantsExpansion(const BarWidgetRun& run, const Widget* target) const;
+  void animateAccordion(BarWidgetRun& run, bool expanded);
 
   AnimationManager& m_animations;
   const InputDispatcher& m_input;
@@ -55,7 +55,7 @@ private:
   std::unordered_map<const Node*, Widget*> m_widgetByRoot;
   Widget* m_highlighted = nullptr;
   // Layout can move another member under a stationary pointer during a reveal.
-  BarCapsuleRun* m_pinnedRun = nullptr;
+  BarWidgetRun* m_pinnedRun = nullptr;
   Widget* m_pinnedTarget = nullptr; // null over a gap
   BarPointer m_pinPosition;
   // Peek-enabled widget that is revealed or waiting out its peek_delay_ms; null when none.

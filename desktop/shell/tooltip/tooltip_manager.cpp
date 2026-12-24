@@ -4,6 +4,7 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
+#include "i18n/i18n.h"
 #include "render/render_context.h"
 #include "render/render_target.h"
 #include "render/scene/input_area.h"
@@ -234,9 +235,24 @@ void TooltipManager::shutdown() {
   m_renderContext = nullptr;
 }
 
-void TooltipManager::onHoverChange(InputArea* area, zwlr_layer_surface_v1* parentLayerSurface, wl_output* output) {
+void TooltipManager::readContent(InputArea* area) {
+  m_pendingContent = area->tooltipContent();
+  if (!m_settingsHint) {
+    return;
+  }
+  if (auto* text = std::get_if<std::string>(&m_pendingContent); text && !text->empty()) {
+    text->append("\n").append(i18n::tr("bar.widgets.middle-settings"));
+  } else if (auto* rows = std::get_if<std::vector<TooltipRow>>(&m_pendingContent); rows && !rows->empty()) {
+    rows->push_back({i18n::tr("bar.widgets.middle-click"), i18n::tr("bar.widgets.widget-settings")});
+  }
+}
+
+void TooltipManager::onHoverChange(
+    InputArea* area, zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, bool settingsHint
+) {
   if (area != nullptr && area->hasTooltip() && parentLayerSurface != nullptr && output != nullptr) {
-    m_pendingContent = area->tooltipContent();
+    m_settingsHint = settingsHint;
+    readContent(area);
     m_pendingLayerParent = parentLayerSurface;
     m_pendingXdgParent = nullptr;
     m_pendingOutput = output;
@@ -249,7 +265,8 @@ void TooltipManager::onHoverChange(InputArea* area, zwlr_layer_surface_v1* paren
 
 void TooltipManager::onHoverChange(InputArea* area, xdg_surface* parentXdgSurface, wl_output* output) {
   if (area != nullptr && area->hasTooltip() && parentXdgSurface != nullptr && output != nullptr) {
-    m_pendingContent = area->tooltipContent();
+    m_settingsHint = false;
+    readContent(area);
     m_pendingLayerParent = nullptr;
     m_pendingXdgParent = parentXdgSurface;
     m_pendingOutput = output;
@@ -260,12 +277,14 @@ void TooltipManager::onHoverChange(InputArea* area, xdg_surface* parentXdgSurfac
   dismissPopup();
 }
 
-void TooltipManager::onBarHoverChange(InputArea* area, zwlr_layer_surface_v1* parentLayerSurface, wl_output* output) {
+void TooltipManager::onBarHoverChange(
+    InputArea* area, zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, bool settingsHint
+) {
   if (!m_suppressedBarTooltipPanels.empty()) {
     dismissPopup();
     return;
   }
-  onHoverChange(area, parentLayerSurface, output);
+  onHoverChange(area, parentLayerSurface, output, settingsHint);
 }
 
 void TooltipManager::suppressBarTooltipsForPanel(std::string_view panelId) {
@@ -399,7 +418,7 @@ void TooltipManager::showPopup() {
     return;
   }
 
-  m_pendingContent = m_pendingArea->tooltipContent();
+  readContent(m_pendingArea);
   ScaledRenderer measureRenderer(*m_renderContext, pendingOutputScale());
   const auto [contentW, contentH] = measureContent(measureRenderer, m_pendingContent);
   if (contentW == 0 || contentH == 0) {
@@ -557,7 +576,7 @@ void TooltipManager::refreshFromArea(InputArea* area) {
     return;
   }
 
-  m_pendingContent = area->tooltipContent();
+  readContent(area);
   switch (m_state) {
   case State::Pending:
     break;

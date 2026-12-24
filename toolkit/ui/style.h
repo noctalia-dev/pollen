@@ -32,8 +32,8 @@ namespace Style {
   inline constexpr float cardPadding = 14.0F;
   inline constexpr float panelPadding = 14.0F;
 
-  // Default inner inset for capsules (logical px, before content scaling).
-  inline constexpr float barCapsulePadding = 6.0F;
+  // Default inner inset for bar widget backgrounds (logical px, before content scaling).
+  inline constexpr float barWidgetBackgroundPadding = 6.0F;
   inline constexpr float baseGlyphSize = 16.0F;
 
   // Reference text sizes at a 14 px body. The renderer multiplies all text by the surface's text scale

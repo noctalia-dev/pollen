@@ -104,6 +104,9 @@
         "nothing-playing": "Nothing Playing",
         "playing": "Playing"
       },
+      "middle-click": "Middle click",
+      "middle-settings": "Middle-click for widget settings",
+      "widget-settings": "Widget settings",
       "network": {
         "active": "Active",
         "band": "Band",
@@ -1194,16 +1197,16 @@
           "accordion": "Accordion",
           "accordion-delay": "Unfold Delay",
           "accordion-delay-description": "Milliseconds to hover before the group starts unfolding (0 reacts at once)",
-          "accordion-description": "Show only the first widget; hovering the capsule reveals the rest",
+          "accordion-description": "Show only the first widget; hover over the group to reveal the rest",
           "accordion-direction": "Reveal Direction",
           "accordion-direction-description": "Side of the first widget where the hidden widgets unfold",
           "accordion-duration": "Unfold Time",
           "accordion-duration-description": "Milliseconds the group takes to unfold on hover (0 is instant)",
           "action": "Group",
           "border": "Border",
-          "border-description": "Capsule outline color role; leave on Default for no outline",
+          "border-description": "Outline color; leave on Default for no outline",
           "border-width": "Border Width",
-          "border-width-description": "Thickness of the capsule outline in pixels; only drawn when a border color is set",
+          "border-width-description": "Thickness of the group outline in pixels",
           "clear": "Clear",
           "deselect": "Deselect",
           "drag": "Reorder",
@@ -1219,20 +1222,20 @@
           "drawer-glyph-opened-description": "Glyph shown on the drawer toggle button when the panel is open",
           "edit": "Edit style",
           "fill": "Background",
-          "fill-description": "Capsule background color role; fixed hex colors are also supported",
+          "fill-description": "Background color role or fixed hex color",
           "foreground": "Foreground",
           "foreground-description": "Icon and label color role for widgets in this group",
           "hide": "Hide this group",
           "hide-widget": "Hide this widget",
-          "hint": "Part of a capsule group",
+          "hint": "Part of a group",
           "members": "{count} widgets",
           "opacity": "Opacity",
-          "opacity-description": "Capsule background opacity",
+          "opacity-description": "Group background opacity",
           "orphan": "Unknown group",
           "padding": "Padding",
-          "padding-description": "Inner padding between the capsule edge and its widgets, in pixels",
+          "padding-description": "Space between the group edge and its widgets in pixels",
           "radius": "Radius",
-          "radius-description": "Capsule corner radius in pixels; Auto inherits the bar's capsule radius",
+          "radius-description": "Group corner radius in pixels; Auto uses the bar’s widget background radius",
           "remove-from-group": "Remove from group",
           "remove-orphan": "Remove unknown group",
           "remove-widget": "Remove from bar",
@@ -1242,7 +1245,7 @@
           "show": "Show this group",
           "show-widget": "Show this widget",
           "style": "Style",
-          "title": "Capsule group",
+          "title": "Group",
           "ungroup": "Ungroup",
           "widget-spacing": "Spacing",
           "widget-spacing-description": "Gap between widgets in this group, in pixels; Auto inherits the bar's widget spacing"
@@ -1285,16 +1288,28 @@
           "empty": "No settings match the current filters.",
           "groups": {
             "actions": "Actions",
+            "appearance": "Appearance",
+            "background": "Background",
             "behavior": "Behavior",
-            "capsule": "Capsule",
-            "colors": "Colors",
             "content": "Content",
-            "size-text": "Size and Text",
+            "dock": {
+              "apps": "Applications",
+              "scope": "Window filters",
+              "workspaces": "Workspaces"
+            },
+            "essential": "Essentials",
+            "header": "Widget",
+            "icons": "Icons",
+            "media": {
+              "artwork": "Album art"
+            },
+            "sysmon": {
+              "network": "Network"
+            },
             "tray": {
               "drawer": "Drawer",
               "icon-overrides": "Icon Overrides"
             },
-            "widget": "Widget",
             "workspaces": {
               "colors": "Colors",
               "list": "Workspaces",
@@ -1761,37 +1776,43 @@
           "description": "With auto-hide or smart auto-hide, reserve layout only while the bar is visible so hidden windows use the full screen",
           "label": "Reserve Space While Visible"
         },
-        "capsule-border": {
-          "description": "Default capsule outline color role; fixed hex colors are also supported",
-          "label": "Capsule Border"
-        },
-        "capsule-border-width": {
-          "description": "Thickness of the capsule outline in pixels; only drawn when a capsule border color is set",
-          "label": "Capsule Border Width"
-        },
-        "capsule-fill": {
-          "description": "Default capsule background color role; fixed hex colors are also supported",
-          "label": "Capsule Fill"
-        },
-        "capsule-foreground": {
-          "description": "Default icon and label color role inside capsules; fixed hex colors are also supported",
-          "label": "Capsule Foreground"
-        },
-        "capsule-opacity": {
-          "description": "Opacity of widget capsule backgrounds",
-          "label": "Capsule Opacity"
-        },
-        "capsule-padding": {
-          "description": "Padding inside widget capsules",
-          "label": "Capsule Padding"
-        },
-        "capsule-radius": {
-          "description": "Default corner radius for widget capsules and workspace pills; leave blank for automatic pill shape, or set 0 for square corners",
-          "label": "Capsule Radius"
-        },
-        "capsule-thickness": {
-          "description": "Capsule size across the bar as a fraction of the bar thickness (1.0 fills the bar)",
-          "label": "Capsule Thickness"
+        "widget-background": {
+          "enabled": {
+            "description": "Draw backgrounds behind bar widgets",
+            "label": "Widget Background"
+          },
+          "color": {
+            "description": "Background color role or fixed hex color",
+            "label": "Color"
+          },
+          "opacity": {
+            "description": "Opacity of the background",
+            "label": "Opacity"
+          },
+          "border-color": {
+            "description": "Color of the outline; leave empty for no border",
+            "label": "Border Color"
+          },
+          "border-width": {
+            "description": "Thickness of the outline in pixels",
+            "label": "Border Width"
+          },
+          "foreground": {
+            "description": "Icon and label color when the background is visible",
+            "label": "Foreground"
+          },
+          "padding": {
+            "description": "Space inside the background in pixels",
+            "label": "Padding"
+          },
+          "radius": {
+            "description": "Default rounding for widget backgrounds and workspace pills",
+            "label": "Corner Radius"
+          },
+          "thickness": {
+            "description": "Fraction of bar thickness covered by widget backgrounds",
+            "label": "Thickness"
+          }
         },
         "center-widgets": {
           "description": "Widgets in the center of the bar",
@@ -1888,10 +1909,6 @@
         "thickness": {
           "description": "Bar thickness in pixels",
           "label": "Thickness"
-        },
-        "widget-capsules": {
-          "description": "Wrap widgets in capsule backgrounds",
-          "label": "Widget Capsules"
         },
         "widget-color": {
           "description": "Default icon and label color role for widgets on this bar; fixed hex colors are also supported",
@@ -3263,6 +3280,43 @@
       "variant-label": "Button style"
     },
     "widgets": {
+      "names": {
+        "active-window": "Active window",
+        "audio-visualizer": "Audio visualizer",
+        "battery": "Battery",
+        "bluetooth": "Bluetooth",
+        "brightness": "Brightness",
+        "caffeine": "Caffeine",
+        "clipboard": "Clipboard",
+        "clock": "Clock",
+        "color-picker": "Color picker",
+        "control-center": "Control center",
+        "custom-button": "Custom button",
+        "dock": "Dock",
+        "instant-replay": "Instant Replay",
+        "keyboard-layout": "Keyboard layout",
+        "launcher": "Launcher",
+        "lock-keys": "Lock keys",
+        "media": "Media",
+        "network": "Network",
+        "nightlight": "Night light",
+        "notifications": "Notifications",
+        "power-profile": "Power profile",
+        "privacy": "Privacy",
+        "screen-recorder": "Screen Recorder",
+        "screenshot": "Screenshot",
+        "session": "Session",
+        "settings": "Settings",
+        "spacer": "Spacer",
+        "sysmon": "System monitor",
+        "text": "Text",
+        "theme-mode": "Theme mode",
+        "tray": "System tray",
+        "volume": "Volume",
+        "wallpaper": "Wallpaper",
+        "weather": "Weather",
+        "workspaces": "Workspaces"
+      },
       "actions": {
         "command-placeholder": "Shell command",
         "commands": {
@@ -3961,38 +4015,44 @@
           "description": "Regular expression for camera process names to ignore",
           "label": "Camera Filter Regex"
         },
-        "capsule": {
-          "description": "Draw a capsule behind this widget",
-          "label": "Capsule"
+        "background": {
+          "enabled": {
+            "description": "Draw a background behind this widget",
+            "label": "Show Background"
+          },
+          "color": {
+            "description": "Background color role or fixed hex color",
+            "label": "Color"
+          },
+          "opacity": {
+            "description": "Opacity of the background",
+            "label": "Opacity"
+          },
+          "border-color": {
+            "description": "Color of the outline; leave empty for no border",
+            "label": "Border Color"
+          },
+          "border-width": {
+            "description": "Thickness of the outline in pixels",
+            "label": "Border Width"
+          },
+          "foreground": {
+            "description": "Icon and label color when the background is visible",
+            "label": "Foreground"
+          },
+          "padding": {
+            "description": "Space inside the background in pixels",
+            "label": "Padding"
+          },
+          "radius": {
+            "description": "Leave blank for automatic rounding, or set 0 for square corners",
+            "label": "Corner Radius",
+            "workspaces-description": "Corner radius for this background and workspace pills; set 0 for square corners"
+          }
         },
-        "capsule-border": {
-          "description": "Color role for the capsule outline; fixed hex colors are also supported",
-          "label": "Capsule Border"
-        },
-        "capsule-border-width": {
-          "description": "Thickness of the capsule outline in pixels; only drawn when a capsule border color is set",
-          "label": "Capsule Border Width"
-        },
-        "capsule-fill": {
-          "description": "Color role for the capsule background; fixed hex colors are also supported",
-          "label": "Capsule Fill"
-        },
-        "capsule-foreground": {
-          "description": "Color role for content inside the capsule; fixed hex colors are also supported",
-          "label": "Capsule Foreground"
-        },
-        "capsule-opacity": {
-          "description": "Opacity of the capsule background",
-          "label": "Capsule Opacity"
-        },
-        "capsule-padding": {
-          "description": "Inner padding inside the capsule",
-          "label": "Capsule Padding"
-        },
-        "capsule-radius": {
-          "description": "Corner radius for this widget capsule; leave blank for automatic pill shape, or set 0 for square corners",
-          "label": "Capsule Radius",
-          "workspaces-description": "Corner radius for this widget capsule and workspace pills; leave blank for automatic pill shape, or set 0 for square corners"
+        "enabled": {
+          "description": "Show this widget on the bar",
+          "label": "Enabled"
         },
         "centered": {
           "description": "Center visualizer bars instead of aligning them to the edge",
@@ -4003,7 +4063,7 @@
           "label": "Change Color on Hover"
         },
         "circular-album-art": {
-          "description": "Draw the album artwork as a full circle instead of using the bar capsule radius",
+          "description": "Draw album artwork as a circle instead of using the widget background radius",
           "label": "Circular Album Art"
         },
         "color": {
@@ -4097,17 +4157,23 @@
           "label": "Highlight Focused Monitor Only",
           "workspaces-description": "Only highlight the active workspace on the monitor that has keyboard or pointer focus; other monitors show their active workspace as occupied instead"
         },
-        "font-family": {
-          "description": "Typeface for this widget; leave empty to inherit the bar font",
-          "label": "Font Family"
-        },
-        "font-scale": {
-          "description": "Scale multiplier for text in this widget, independent of the widget's overall scale",
-          "label": "Font Scale"
-        },
-        "font-weight": {
-          "description": "Default inherits the bar font weight",
-          "label": "Font Weight"
+        "font": {
+          "family": {
+            "description": "Typeface for this widget; leave empty to inherit the bar font",
+            "label": "Font Family"
+          },
+          "scale": {
+            "description": "Scale multiplier for text in this widget, independent of the widget's overall scale",
+            "label": "Font Scale"
+          },
+          "weight": {
+            "description": "Default inherits the bar font weight",
+            "label": "Font Weight"
+          },
+          "italic": {
+            "description": "Use italic text on this widget",
+            "label": "Italic"
+          }
         },
         "format": {
           "description": "Time format string",
@@ -4126,7 +4192,7 @@
           "sysmon-description": "Place the glyph or custom image and custom label relative to the value or visualization"
         },
         "group-by-workspace": {
-          "description": "Show running windows in separate workspace capsules after favorites",
+          "description": "Group running windows by workspace after favorites",
           "label": "Group by Workspace"
         },
         "combine-by-app": {
@@ -4159,7 +4225,8 @@
         },
         "hide-inactive": {
           "description": "Hide inactive privacy icons and hide the widget when nothing is active",
-          "label": "Hide Inactive"
+          "label": "Hide Inactive",
+          "recording-description": "Hide this widget when not recording or buffering a replay"
         },
         "hide-label-when-muted": {
           "description": "Hide the volume percentage while the device is muted, leaving only the mute icon",
@@ -4301,7 +4368,7 @@
           "label": "Length"
         },
         "match-adjacent-spacing": {
-          "description": "Widen gaps between inline tray icons to match the visual spacing of neighboring bar widgets (includes capsule padding)",
+          "description": "Widen gaps between tray icons to match neighboring widgets, including background padding",
           "label": "Match Adjacent Widget Spacing"
         },
         "max-label-chars": {
@@ -4580,10 +4647,6 @@
         "workspace-group-active-border-color": {
           "description": "Border color for the active workspace",
           "label": "Active Border Color"
-        },
-        "workspace-group-capsule": {
-          "description": "Draw the background and border around each grouped workspace. Turn off to keep icon grouping and workspace disc labels only.",
-          "label": "Workspace Group Capsule"
         },
         "workspace-group-content": {
           "description": "Show app icons, a window count or one dot per window",

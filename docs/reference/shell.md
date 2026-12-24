@@ -99,7 +99,7 @@ Pollen sends the current interface font, size and icon theme to Umbriel. With XS
 
 ## `[shell.material]`
 
-Open **Settings → Bars & Panels** and look under **Shared appearance** to adjust **Background opacity** and other appearance settings for all bars, the screen frame and attached panels. Floating panels have [separate controls](panels.md#shell-panel) under **Panels**. Widget and capsule colors stay separate.
+Open **Settings → Bars & Panels** and look under **Shared appearance** to adjust **Background opacity** and other appearance settings for all bars, the screen frame and attached panels. Floating panels have [separate controls](panels.md#shell-panel) under **Panels**. Widget colors and backgrounds stay separate.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

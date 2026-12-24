@@ -61,10 +61,8 @@ namespace pollen {
           return value->second;
         }
       }
-      if (s.id == "widget.common.capsule"
-          || s.id == "widget.common.show_tooltip"
-          || s.id == "widget.common.font.italic") {
-        return get("bar." + s.widgetKey);
+      if (!s.inheritsFrom.empty()) {
+        return get(s.inheritsFrom);
       }
       return s.initial;
     }
@@ -115,12 +113,42 @@ namespace pollen {
     if (editingRule(s)) {
       return true;
     }
+    if (s.widget && s.widget->horizontalOnly) {
+      const auto& position = std::get<std::string>(get("bar.position"));
+      if (position == "Left" || position == "Right") {
+        return false;
+      }
+    }
     if ((s.id == "widget.dock.magnification_scale" || s.id == "widget.dock.icon_shadow")
-        && std::get<std::string>(get("widget.dock.appearance")) == "auto") {
+        && std::ranges::contains(widgetSettings(), "widget.dock.appearance", &Setting::id)
+        && get("widget.dock.appearance") == Value{"auto"}) {
       const auto& bar = surfaceProfile();
       const auto& docks = bar.magnifiedDocks;
       const auto it = docks.find(bar.overrides.contains(m_barScope) ? m_barScope : "");
       return it != docks.end() && std::ranges::contains(it->second, m_selectedWidget);
+    }
+    if (s.widget) {
+      const auto matches = [this](const WidgetCondition& c) {
+        const auto& fields = widgetSettings();
+        const auto field = std::ranges::find(fields, c.id, &Setting::id);
+        if (field == fields.end()) {
+          return false;
+        }
+        const auto& value = get(*field);
+        if (const auto* list = std::get_if<StringList>(&value)) {
+          return c.nonEmpty && !list->empty();
+        }
+        if (const auto* text = std::get_if<std::string>(&value)) {
+          return c.nonEmpty ? !text->empty() : std::ranges::contains(c.values, *text);
+        }
+        if (const auto* flag = std::get_if<bool>(&value)) {
+          return std::ranges::contains(c.values, *flag ? "true" : "false");
+        }
+        const auto number = std::get_if<int>(&value);
+        return number && std::ranges::contains(c.values, std::to_string(*number));
+      };
+      return (s.widget->any.empty() || std::ranges::any_of(s.widget->any, matches))
+          && std::ranges::all_of(s.widget->all, matches);
     }
     return matchesConditions(s.visibleWhen) && (s.hiddenWhen.empty() || !matchesConditions(s.hiddenWhen));
   }
@@ -135,20 +163,13 @@ namespace pollen {
   bool Model::hasDependents(std::string_view id) const {
     static const auto controllers = [] {
       std::unordered_set<std::string_view> keys;
-      auto collect = [&](const std::vector<Setting>& list) {
-        for (const auto& s : list) {
-          for (const auto* conditions : {&s.visibleWhen, &s.hiddenWhen, &s.enabledWhen}) {
-            for (const auto& c : *conditions) {
-              keys.insert(c.key);
-            }
+      for (const auto& s : settings()) {
+        for (const auto* conditions : {&s.visibleWhen, &s.hiddenWhen, &s.enabledWhen}) {
+          for (const auto& c : *conditions) {
+            keys.insert(c.key);
           }
         }
-      };
-      collect(settings());
-      collect(widgetSettings());
-      // Scale and outline affect the usable thickness of an auto-styled Dock.
-      keys.insert("widget.common.scale");
-      keys.insert("widget.common.capsule_border");
+      }
       return keys;
     }();
     return controllers.contains(id);
@@ -270,7 +291,8 @@ namespace pollen {
     if (std::holds_alternative<StringList>(value) && !s.choices.empty()) {
       std::set<std::string> seen;
       for (const auto& item : std::get<StringList>(value)) {
-        if (!std::ranges::contains(s.choices, item) || !seen.insert(item).second) {
+        if ((s.source != ChoiceSource::Outputs && !std::ranges::contains(s.choices, item))
+            || !seen.insert(item).second) {
           return false;
         }
       }
@@ -325,8 +347,17 @@ namespace pollen {
       return true;
     }
     if (s.storage == Storage::Widget) {
-      if (m_selectedWidget.empty() || !supported(s)) {
+      if (m_selectedWidget.empty() || s.widgetType != widgetType(m_selectedWidget) || !supported(s)) {
         return false;
+      }
+      if (s.widget->input != WidgetField::Input::Plain && !s.widget->accepts(std::get<std::string>(value))) {
+        return false;
+      }
+      if ((s.control == Control::FontFamily
+           || (s.control == Control::Color && s.widgetKey != "background.border_color"))
+          && std::get<std::string>(value).empty()) {
+        resetWidgetField(s);
+        return true;
       }
       auto& widget = m_barWidgets[m_selectedWidget];
       widget.values[s.id] = std::move(value);
@@ -348,15 +379,15 @@ namespace pollen {
       if (scope.empty()) {
         profile.base[s.id] = std::move(value);
         // Displays can inherit a lane but own a replacement group array (desktop_store_test).
-        if (profile.capsules.size() > 1 && std::ranges::contains(barSlots, s.id, &BarSlot::id)) {
+        if (profile.groups.size() > 1 && std::ranges::contains(barSlots, s.id, &BarSlot::id)) {
           for (const auto& token : std::get<StringList>(profile.base.at(s.id))) {
-            if (const auto* group = capsule(token)) {
-              for (auto& [monitor, local] : profile.capsules) {
+            if (const auto* group = this->group(token)) {
+              for (auto& [monitor, local] : profile.groups) {
                 if (!monitor.empty()
                     && !profile.overrides.at(monitor).contains(s.id)
                     && local.edit != BarEdit::Unsupported
                     && local.edit != BarEdit::Reset
-                    && !std::ranges::contains(local.groups, token, &Capsule::token)) {
+                    && !std::ranges::contains(local.groups, token, &BarGroup::token)) {
                   local.groups.push_back(*group);
                   local.edit = BarEdit::Set;
                 }
@@ -387,7 +418,8 @@ namespace pollen {
     }
     if (s.surface() || s.storage == Storage::Widget) {
       const auto edit = barEdit(s);
-      return edit == BarEdit::Saved || (edit == BarEdit::Set && (get(s) != s.initial || !m_barScope.empty()));
+      return edit == BarEdit::Saved
+          || (edit == BarEdit::Set && (s.widget || get(s) != s.initial || !m_barScope.empty()));
     }
     if (s.storage == Storage::Output) {
       if (page(s.page).extra == PageExtra::DisplayMap) {
@@ -421,8 +453,8 @@ namespace pollen {
     if (target.extra == PageExtra::BarManager) {
       auto& profile = m_bars.at(m_bar);
       const auto& scope = m_barScope;
-      if (auto it = profile.capsules.find(scope);
-          it != profile.capsules.end() && (it->second.edit == BarEdit::Saved || it->second.edit == BarEdit::Set)) {
+      if (auto it = profile.groups.find(scope);
+          it != profile.groups.end() && (it->second.edit == BarEdit::Saved || it->second.edit == BarEdit::Set)) {
         it->second = {.edit = BarEdit::Reset};
         m_barsPending = true;
       }
@@ -506,7 +538,7 @@ namespace pollen {
       ++count;
     }
     if (all([](const Page& p) { return p.extra == PageExtra::BarManager; })) {
-      const auto& scopes = surfaceProfile().capsules;
+      const auto& scopes = surfaceProfile().groups;
       if (auto it = scopes.find(m_barScope);
           it != scopes.end() && (it->second.edit == BarEdit::Saved || it->second.edit == BarEdit::Set)) {
         ++count;

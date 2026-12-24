@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/config_types.h"
+#include "config/schema/widget_schema.h"
 #include "scripting/plugin_layer_config.h"
 
 #include <cstdint>
@@ -61,7 +62,7 @@ namespace scripting {
     double step = 1.0;
     std::vector<ManifestSelectOption> options;
     std::vector<std::string> extensions;
-    bool advanced = false;
+    std::string section;
     // The value is a credential (API key, token, password). Only valid on string, string_list, and
     // string_map settings.
     bool secret = false;
@@ -101,6 +102,7 @@ namespace scripting {
     // types use, so `[widget.<name>.actions]` still overrides them. Kept as strings here: the
     // gesture vocabulary and action grammar belong to the bar, not to the manifest parser.
     std::vector<std::pair<std::string, std::string>> widgetActions;
+    WidgetCapabilities widgetCapabilities;
 
     // Whether the bar draws its whole-widget hover highlight over this [[widget]] entry
     // (`hover_highlight`). False when the widget draws its own per-item hover.

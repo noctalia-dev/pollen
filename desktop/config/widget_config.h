@@ -14,11 +14,11 @@ namespace pollen::desktop::config {
 
   std::optional<WidgetSettingValue> readWidgetSettingValue(const toml::node& node);
 
-  // Settings maps are flat: the entries of a `font` table are stored as "font.<key>".
+  // Settings maps store font and background entries as dotted keys.
   void forEachWidgetSetting(
       const toml::table& table, const std::function<void(std::string key, const toml::node& node)>& visit
   );
-  // Writes one flat setting back; "font.<key>" lands in the `font` table.
+  // Writes one setting back, restoring its nested table where applicable.
   void insertWidgetSetting(toml::table& table, std::string_view key, const WidgetSettingValue& value);
   // Writes a value under `key` as is.
   void insertSettingValue(toml::table& table, std::string_view key, const WidgetSettingValue& value);

@@ -41,6 +41,7 @@
 #include "shell/bar/widgets/wallpaper_widget_definition.h"
 #include "shell/bar/widgets/weather_widget_definition.h"
 #include "shell/bar/widgets/workspaces/definition.h"
+#include "system/directory_scanner.h"
 #include "ui/style.h"
 
 #include <algorithm>
@@ -91,6 +92,9 @@ namespace settings {
     resolvePluginWidget(std::string_view type, scripting::PluginRegistry* pluginRegistry = nullptr);
 
     struct TypedWidgetDefinitionProjection {
+      std::string_view icon;
+      std::array<std::string_view, 5> essential;
+      WidgetCapabilities capabilities;
       std::string_view (*type)();
       schema::WidgetSettingSchema (*schemaFields)();
       std::vector<WidgetSettingSpec> (*presentedSettingSpecs)();
@@ -108,8 +112,14 @@ namespace settings {
       }
     }
 
-    template <auto DefinitionAccessor> constexpr TypedWidgetDefinitionProjection projectWidgetDefinition() {
+    template <auto DefinitionAccessor>
+    constexpr TypedWidgetDefinitionProjection projectWidgetDefinition(
+        std::string_view icon, std::array<std::string_view, 5> essential, WidgetCapabilities capabilities = {}
+    ) {
       return TypedWidgetDefinitionProjection{
+          .icon = icon,
+          .essential = essential,
+          .capabilities = capabilities,
           .type = [] { return DefinitionAccessor().type; },
           .schemaFields = [] { return DefinitionAccessor().schemaFields(); },
           .presentedSettingSpecs = [] { return DefinitionAccessor().presentedSettingSpecs(); },
@@ -125,42 +135,74 @@ namespace settings {
       };
     }
 
+    constexpr std::array<std::string_view, 5> buttonFields{"glyph", "custom_image", "custom_label"};
+    constexpr std::array<std::string_view, 5> indicatorFields{"custom_label", "show_glyph"};
     constexpr std::array kTypedWidgetDefinitions{
-        projectWidgetDefinition<activeWindowWidgetDefinition>(),
-        projectWidgetDefinition<audioVisualizerWidgetDefinition>(),
-        projectWidgetDefinition<batteryWidgetDefinition>(),
-        projectWidgetDefinition<bluetoothWidgetDefinition>(),
-        projectWidgetDefinition<brightnessWidgetDefinition>(),
-        projectWidgetDefinition<caffeineWidgetDefinition>(),
-        projectWidgetDefinition<clipboardWidgetDefinition>(),
-        projectWidgetDefinition<clockWidgetDefinition>(),
-        projectWidgetDefinition<colorPickerWidgetDefinition>(),
-        projectWidgetDefinition<controlCenterWidgetDefinition>(),
-        projectWidgetDefinition<customButtonWidgetDefinition>(),
-        projectWidgetDefinition<keyboardLayoutWidgetDefinition>(),
-        projectWidgetDefinition<launcherWidgetDefinition>(),
-        projectWidgetDefinition<lockKeysWidgetDefinition>(),
-        projectWidgetDefinition<mediaWidgetDefinition>(),
-        projectWidgetDefinition<networkWidgetDefinition>(),
-        projectWidgetDefinition<nightlightWidgetDefinition>(),
-        projectWidgetDefinition<notificationWidgetDefinition>(),
-        projectWidgetDefinition<powerProfileWidgetDefinition>(),
-        projectWidgetDefinition<privacyWidgetDefinition>(),
-        projectWidgetDefinition<recorderWidgetDefinition>(),
-        projectWidgetDefinition<replayWidgetDefinition>(),
-        projectWidgetDefinition<screenshotWidgetDefinition>(),
-        projectWidgetDefinition<sessionWidgetDefinition>(),
-        projectWidgetDefinition<settingsWidgetDefinition>(),
-        projectWidgetDefinition<spacerWidgetDefinition>(),
-        projectWidgetDefinition<sysmonWidgetDefinition>(),
-        projectWidgetDefinition<dockWidgetDefinition>(),
-        projectWidgetDefinition<textWidgetDefinition>(),
-        projectWidgetDefinition<themeModeWidgetDefinition>(),
-        projectWidgetDefinition<trayWidgetDefinition>(),
-        projectWidgetDefinition<volumeWidgetDefinition>(),
-        projectWidgetDefinition<wallpaperWidgetDefinition>(),
-        projectWidgetDefinition<weatherWidgetDefinition>(),
-        projectWidgetDefinition<workspacesWidgetDefinition>(),
+        projectWidgetDefinition<activeWindowWidgetDefinition>(
+            "app-window", {"display", "max_length", "title_scroll", "icon_size"}
+        ),
+        projectWidgetDefinition<audioVisualizerWidgetDefinition>(
+            "wave-sine", {"width", "bands", "show_wave"}, {.text = false, .icon = false}
+        ),
+        projectWidgetDefinition<batteryWidgetDefinition>(
+            "battery", {"device", "display_mode", "show_label", "label_content"}
+        ),
+        projectWidgetDefinition<bluetoothWidgetDefinition>(
+            "bluetooth", {"show_label", "hide_when_no_connected_device"}
+        ),
+        projectWidgetDefinition<brightnessWidgetDefinition>(
+            "sun", {"show_glyph", "show_label", "show_when_unavailable"}
+        ),
+        projectWidgetDefinition<caffeineWidgetDefinition>("coffee", indicatorFields),
+        projectWidgetDefinition<clipboardWidgetDefinition>("clipboard", buttonFields),
+        projectWidgetDefinition<clockWidgetDefinition>(
+            "clock", {"format", "timezone", "vertical_format"}, {.icon = false}
+        ),
+        projectWidgetDefinition<colorPickerWidgetDefinition>("color-picker", buttonFields),
+        projectWidgetDefinition<controlCenterWidgetDefinition>("adjustments-horizontal", buttonFields),
+        projectWidgetDefinition<customButtonWidgetDefinition>("click", {"label", "glyph", "custom_image", "tooltip"}),
+        projectWidgetDefinition<keyboardLayoutWidgetDefinition>(
+            "keyboard", {"display", "show_label", "show_glyph", "hide_when_single_layout"}
+        ),
+        projectWidgetDefinition<launcherWidgetDefinition>("apps", buttonFields),
+        projectWidgetDefinition<lockKeysWidgetDefinition>(
+            "lock", {"show_caps_lock", "show_num_lock", "show_scroll_lock", "display"}
+        ),
+        projectWidgetDefinition<mediaWidgetDefinition>(
+            "music", {"hide_artist", "hide_album_art", "show_progress", "hide_when_no_media"}
+        ),
+        projectWidgetDefinition<networkWidgetDefinition>("wifi", {"show_label", "vpn_status", "show_vpn_label"}),
+        projectWidgetDefinition<nightlightWidgetDefinition>("moon", indicatorFields),
+        projectWidgetDefinition<notificationWidgetDefinition>("bell", {"hide_when_no_unread", "custom_label"}),
+        projectWidgetDefinition<powerProfileWidgetDefinition>("bolt", indicatorFields),
+        projectWidgetDefinition<privacyWidgetDefinition>(
+            "shield-lock", {"hide_inactive", "icon_spacing"}, {.text = false}
+        ),
+        projectWidgetDefinition<recorderWidgetDefinition>("video", {"hide_inactive", "show_glyph"}),
+        projectWidgetDefinition<replayWidgetDefinition>("history", {"hide_inactive", "show_glyph"}),
+        projectWidgetDefinition<screenshotWidgetDefinition>("camera", buttonFields),
+        projectWidgetDefinition<sessionWidgetDefinition>("power", buttonFields),
+        projectWidgetDefinition<settingsWidgetDefinition>("settings", buttonFields),
+        projectWidgetDefinition<spacerWidgetDefinition>(
+            "space", {"length", "expand"}, {.text = false, .icon = false, .actions = false}
+        ),
+        projectWidgetDefinition<sysmonWidgetDefinition>(
+            "chart-line", {"stat", "visualization", "show_value", "show_glyph"}
+        ),
+        projectWidgetDefinition<dockWidgetDefinition>(
+            "layout-bottombar", {"pinned", "show_running", "combine_by_app", "appearance"}
+        ),
+        projectWidgetDefinition<textWidgetDefinition>("typography", {"text", "font.scale", "color"}, {.icon = false}),
+        projectWidgetDefinition<themeModeWidgetDefinition>("sun-moon", indicatorFields),
+        projectWidgetDefinition<trayWidgetDefinition>(
+            "dots", {"drawer", "pinned", "hidden", "hide_passive"}, {.text = false}
+        ),
+        projectWidgetDefinition<volumeWidgetDefinition>("volume", {"device", "show_glyph", "show_label"}),
+        projectWidgetDefinition<wallpaperWidgetDefinition>("photo", buttonFields),
+        projectWidgetDefinition<weatherWidgetDefinition>("cloud", {"show_condition", "show_temperature", "max_length"}),
+        projectWidgetDefinition<workspacesWidgetDefinition>(
+            "layers-subtract", {"style", "show_labels", "show_icons", "hide_when_empty"}
+        ),
     };
 
     const TypedWidgetDefinitionProjection* findTypedWidgetDefinitionProjection(std::string_view type) {
@@ -245,8 +287,7 @@ namespace settings {
       return entry.manifest->name;
     }
 
-    WidgetSettingSpec
-    baseSpec(std::string_view key, WidgetControlKind control, WidgetSettingValue defaultValue, bool advanced) {
+    WidgetSettingSpec baseSpec(std::string_view key, WidgetControlKind control, WidgetSettingValue defaultValue) {
       WidgetSettingSpec spec;
       spec.schema.key = std::string(key);
       spec.schema.type = schemaTypeForControl(control);
@@ -254,7 +295,7 @@ namespace settings {
       spec.control = control;
       spec.labelKey = std::string("settings.widgets.settings.") + i18n::keySegment(key) + ".label";
       spec.descriptionKey = std::string("settings.widgets.settings.") + i18n::keySegment(key) + ".description";
-      spec.advanced = advanced;
+      spec.schema.defaultValueCountsAsOverride = key.starts_with("background.") && key != "background.enabled";
       return spec;
     }
 
@@ -263,26 +304,13 @@ namespace settings {
       return spec;
     }
 
-    WidgetSettingSpec boolSpec(std::string_view key, bool defaultValue, bool advanced = false) {
-      return baseSpec(key, WidgetControlKind::Bool, defaultValue, advanced);
+    WidgetSettingSpec boolSpec(std::string_view key, bool defaultValue) {
+      return baseSpec(key, WidgetControlKind::Bool, defaultValue);
     }
 
-    WidgetSettingSpec intSpec(
-        std::string_view key, std::int64_t defaultValue, double minValue, double maxValue, double step = 1.0,
-        bool advanced = false
-    ) {
-      auto spec = baseSpec(key, WidgetControlKind::Int, defaultValue, advanced);
-      spec.schema.minValue = minValue;
-      spec.schema.maxValue = maxValue;
-      spec.schema.step = step;
-      return spec;
-    }
-
-    WidgetSettingSpec doubleSpec(
-        std::string_view key, double defaultValue, double minValue, double maxValue, double step = 1.0,
-        bool advanced = false
-    ) {
-      auto spec = baseSpec(key, WidgetControlKind::Double, defaultValue, advanced);
+    WidgetSettingSpec
+    intSpec(std::string_view key, std::int64_t defaultValue, double minValue, double maxValue, double step = 1.0) {
+      auto spec = baseSpec(key, WidgetControlKind::Int, defaultValue);
       spec.schema.minValue = minValue;
       spec.schema.maxValue = maxValue;
       spec.schema.step = step;
@@ -290,26 +318,32 @@ namespace settings {
     }
 
     WidgetSettingSpec
-    optionalDoubleSpec(std::string_view key, double minValue, double maxValue, bool advanced = false) {
-      auto spec = baseSpec(key, WidgetControlKind::OptionalDouble, 0.0, advanced);
+    doubleSpec(std::string_view key, double defaultValue, double minValue, double maxValue, double step = 1.0) {
+      auto spec = baseSpec(key, WidgetControlKind::Double, defaultValue);
+      spec.schema.minValue = minValue;
+      spec.schema.maxValue = maxValue;
+      spec.schema.step = step;
+      return spec;
+    }
+
+    WidgetSettingSpec optionalDoubleSpec(std::string_view key, double minValue, double maxValue) {
+      auto spec = baseSpec(key, WidgetControlKind::OptionalDouble, 0.0);
       spec.schema.minValue = minValue;
       spec.schema.maxValue = maxValue;
       return spec;
     }
 
-    WidgetSettingSpec colorSpec(std::string_view key, std::string defaultValue = {}, bool advanced = false) {
-      return baseSpec(key, WidgetControlKind::ColorSpec, std::move(defaultValue), advanced);
+    WidgetSettingSpec colorSpec(std::string_view key) {
+      return baseSpec(key, WidgetControlKind::ColorSpec, std::string{});
     }
 
-    WidgetSettingSpec stringMapSpec(std::string_view key, bool advanced = false) {
-      return baseSpec(key, WidgetControlKind::StringMap, WidgetSettingStringMap{}, advanced);
+    WidgetSettingSpec stringMapSpec(std::string_view key) {
+      return baseSpec(key, WidgetControlKind::StringMap, WidgetSettingStringMap{});
     }
 
-    WidgetSettingSpec selectSpec(
-        std::string_view key, std::string defaultValue, std::vector<WidgetSettingSelectOption> options,
-        bool advanced = false
-    ) {
-      auto spec = baseSpec(key, WidgetControlKind::Select, std::move(defaultValue), advanced);
+    WidgetSettingSpec
+    selectSpec(std::string_view key, std::string defaultValue, std::vector<WidgetSettingSelectOption> options) {
+      auto spec = baseSpec(key, WidgetControlKind::Select, std::move(defaultValue));
       for (const auto& option : options) {
         spec.schema.enumValues.push_back(option.value);
       }
@@ -326,80 +360,93 @@ namespace settings {
     return projection != nullptr ? projection->validateConfig(config) : std::nullopt;
   }
 
-  std::vector<PluginWidgetInfo> pluginWidgets() {
+  std::vector<WidgetTypeInfo> widgetTypes() {
     auto& registry = scripting::PluginRegistry::instance();
     registry.ensureScanned();
-    std::vector<PluginWidgetInfo> widgets;
+    std::vector<WidgetTypeInfo> widgets;
+    widgets.reserve(kTypedWidgetDefinitions.size());
+    for (const auto& widget : kTypedWidgetDefinitions) {
+      const auto type = widget.type();
+      widgets.push_back({
+          .type = std::string(type),
+          .label = tr("settings.widgets.names." + i18n::keySegment(type)),
+          .icon = std::string(widget.icon),
+          .capabilities = widget.capabilities,
+      });
+    }
     for (const auto& entry : registry.entriesOfKind(scripting::PluginEntryKind::Widget)) {
       widgets.push_back({
           .type = entry.fullId(),
           .label = pluginWidgetDisplayLabel(entry),
           .icon = entry.manifest->icon.empty() ? "apps" : entry.manifest->icon,
+          .capabilities = entry.entry->widgetCapabilities,
+          .plugin = true,
       });
     }
     return widgets;
   }
 
   std::vector<WidgetSettingSpec> commonWidgetSettingSpecs() {
-    const WidgetSettingVisibility capsuleOn{"capsule", {"true"}};
+    const WidgetSettingVisibility backgroundOn{"background.enabled", {"true"}};
 
-    auto enabled = boolSpec("enabled", true);
-    enabled.visibleInInspector = false;
-    auto anchor = withGroup(boolSpec("anchor", false, true), "behavior");
+    auto enabled = withGroup(boolSpec("enabled", true), "header");
+    auto anchor = withGroup(boolSpec("anchor", false), "behavior");
     auto interactive = withGroup(boolSpec("interactive", true), "behavior");
     // Non-interactive widgets never show tooltips.
     auto showTooltip = withGroup(boolSpec("show_tooltip", true), "behavior");
     showTooltip.schema.inheritsFromBar = true;
     showTooltip.visibleWhen = WidgetSettingVisibility{"interactive", {"true"}};
-    auto scale = withGroup(doubleSpec("scale", 1.0, 0.2, 2.5, 0.05), "size-text");
-    auto fontScale = withGroup(doubleSpec("font.scale", 1.0, 0.2, 2.5, 0.01), "size-text");
-    auto widgetColor = withGroup(colorSpec("color", {}, true), "colors");
-    auto widgetIconColor = withGroup(colorSpec("icon_color", {}, true), "colors");
-    auto fontFamily = withGroup(baseSpec("font.family", WidgetControlKind::String, std::string{}, true), "size-text");
+    auto scale = withGroup(doubleSpec("scale", 1.0, 0.2, 2.5, 0.05), "appearance");
+    auto fontScale = withGroup(doubleSpec("font.scale", 1.0, 0.2, 2.5, 0.01), "appearance");
+    auto widgetColor = withGroup(colorSpec("color"), "appearance");
+    auto widgetIconColor = withGroup(colorSpec("icon_color"), "appearance");
+    auto fontFamily = withGroup(baseSpec("font.family", WidgetControlKind::String, std::string{}), "appearance");
     const auto& weightRange = pollen::desktop::config::schema::kFontWeightRange;
     auto fontWeight = withGroup(
         intSpec(
             "font.weight", BarFontConfig{}.weight, static_cast<double>(*weightRange.min),
-            static_cast<double>(*weightRange.max), static_cast<double>(*weightRange.step), true
+            static_cast<double>(*weightRange.max), static_cast<double>(*weightRange.step)
         ),
-        "size-text"
+        "appearance"
     );
     fontWeight.schema.defaultValueCountsAsOverride = true; // unset inherits the bar's weight
-    auto fontItalic = withGroup(boolSpec("font.italic", false, true), "size-text");
+    auto fontItalic = withGroup(boolSpec("font.italic", false), "appearance");
     fontItalic.schema.inheritsFromBar = true;
 
-    auto customLabel = withGroup(baseSpec("custom_label", WidgetControlKind::String, std::string{}, false), "content");
-    auto showGlyph = withGroup(boolSpec("show_glyph", true), "content");
+    auto customLabel = withGroup(baseSpec("custom_label", WidgetControlKind::String, std::string{}), "appearance");
+    auto showGlyph = withGroup(boolSpec("show_glyph", true), "appearance");
 
-    auto capsuleToggle = withGroup(boolSpec("capsule", false), "capsule");
-    capsuleToggle.schema.inheritsFromBar = true;
-    auto capsuleFill = withGroup(colorSpec("capsule_fill", "", true), "capsule");
-    capsuleFill.visibleWhen = capsuleOn;
+    auto backgroundToggle = withGroup(boolSpec("background.enabled", false), "background");
+    backgroundToggle.schema.inheritsFromBar = true;
+    auto backgroundFill = withGroup(colorSpec("background.color"), "background");
+    backgroundFill.visibleWhen = backgroundOn;
 
-    auto capsuleBorder = withGroup(colorSpec("capsule_border", {}, true), "capsule");
-    capsuleBorder.visibleWhen = capsuleOn;
+    auto backgroundBorder = withGroup(colorSpec("background.border_color"), "background");
+    backgroundBorder.visibleWhen = backgroundOn;
 
-    const auto& borderWidthRange = pollen::desktop::config::schema::kBarCapsuleBorderWidthRange;
-    auto capsuleBorderWidth = withGroup(
+    const auto& borderWidthRange = pollen::desktop::config::schema::kBarWidgetBackgroundBorderWidthRange;
+    auto backgroundBorderWidth = withGroup(
         doubleSpec(
-            "capsule_border_width", static_cast<double>(Style::borderWidth), static_cast<double>(*borderWidthRange.min),
-            static_cast<double>(*borderWidthRange.max), static_cast<double>(*borderWidthRange.step)
+            "background.border_width", static_cast<double>(Style::borderWidth),
+            static_cast<double>(*borderWidthRange.min), static_cast<double>(*borderWidthRange.max),
+            static_cast<double>(*borderWidthRange.step)
         ),
-        "capsule"
+        "background"
     );
-    capsuleBorderWidth.visibleWhen = capsuleOn;
+    backgroundBorderWidth.visibleWhen = backgroundOn;
 
-    auto capsuleForeground = withGroup(colorSpec("capsule_foreground", {}, true), "capsule");
-    capsuleForeground.visibleWhen = capsuleOn;
+    auto backgroundForeground = withGroup(colorSpec("background.foreground"), "background");
+    backgroundForeground.visibleWhen = backgroundOn;
 
-    auto capsulePadding = withGroup(
-        intSpec("capsule_padding", static_cast<std::int64_t>(Style::barCapsulePadding), 0.0, 48.0, 1.0), "capsule"
+    auto backgroundPadding = withGroup(
+        intSpec("background.padding", static_cast<std::int64_t>(Style::barWidgetBackgroundPadding), 0.0, 48.0, 1.0),
+        "background"
     );
-    capsulePadding.visibleWhen = capsuleOn;
-    auto capsuleRadius = withGroup(optionalDoubleSpec("capsule_radius", 0.0, 80.0), "capsule");
-    capsuleRadius.visibleWhen = capsuleOn;
-    auto capsuleOpacity = withGroup(doubleSpec("capsule_opacity", 1.0, 0.0, 1.0, 0.01), "capsule");
-    capsuleOpacity.visibleWhen = capsuleOn;
+    backgroundPadding.visibleWhen = backgroundOn;
+    auto backgroundRadius = withGroup(optionalDoubleSpec("background.radius", 0.0, 80.0), "background");
+    backgroundRadius.visibleWhen = backgroundOn;
+    auto backgroundOpacity = withGroup(doubleSpec("background.opacity", 1.0, 0.0, 1.0, 0.01), "background");
+    backgroundOpacity.visibleWhen = backgroundOn;
 
     // Gesture -> action bindings. Reaches every widget type, including those without a typed
     // definition and plugin widgets, because this list is merged into all of them.
@@ -417,7 +464,6 @@ namespace settings {
     scrollRepeat.visibleWhen = WidgetSettingVisibility{"interactive", {"true"}};
     actions.visibleWhen = WidgetSettingVisibility{"interactive", {"true"}};
 
-    // Declaration order is section order: the editor coalesces by group in first-appearance order.
     return {
         std::move(enabled),
         std::move(customLabel),
@@ -429,14 +475,14 @@ namespace settings {
         std::move(fontFamily),
         std::move(fontWeight),
         std::move(fontItalic),
-        std::move(capsuleToggle),
-        std::move(capsuleRadius),
-        std::move(capsuleFill),
-        std::move(capsuleBorder),
-        std::move(capsuleBorderWidth),
-        std::move(capsuleForeground),
-        std::move(capsulePadding),
-        std::move(capsuleOpacity),
+        std::move(backgroundToggle),
+        std::move(backgroundRadius),
+        std::move(backgroundFill),
+        std::move(backgroundBorder),
+        std::move(backgroundBorderWidth),
+        std::move(backgroundForeground),
+        std::move(backgroundPadding),
+        std::move(backgroundOpacity),
         std::move(anchor),
         std::move(interactive),
         std::move(showTooltip),
@@ -474,15 +520,63 @@ namespace settings {
         std::erase_if(commonSpecs, [&](const WidgetSettingSpec& spec) {
           return std::ranges::contains(typedFields, spec.schema.key, &schema::WidgetSettingField::key);
         });
-      }
-
-      if (projection != nullptr) {
         specs = projection->presentedSettingSpecs();
+        for (auto& spec : specs) {
+          const auto& key = spec.schema.key;
+          if (key == "custom_image") {
+            spec.control = WidgetControlKind::File;
+            spec.extensions = DirectoryScanner::imageExtensionFilter(true);
+          } else if (key == "custom_image_colorize") {
+            if (!spec.visibleWhen) {
+              spec.visibleWhen.emplace();
+            }
+            spec.visibleWhen->all.push_back({.key = "custom_image", .nonEmpty = true});
+          }
+          if (key.starts_with("hide_when_") || key == "peek" || key == "peek_delay_ms" || key == "show_when_idle") {
+            spec.group = "behavior";
+          } else if (type == "media" && (key.ends_with("album_art") || key == "art_size" || key == "album_art_only")) {
+            spec.group = "media.artwork";
+          } else if (type == "sysmon" && (key.starts_with("network_") || key == "interface")) {
+            spec.group = "sysmon.network";
+          } else if (
+              key == "glyph"
+              || key.ends_with("_glyph")
+              || key.ends_with("_glyphs")
+              || key.starts_with("custom_image")
+              || key == "glyph_position"
+          ) {
+            spec.group = "icons";
+          } else if (
+              spec.group == "colors"
+              || (spec.group == "content"
+                  && (key.ends_with("_color")
+                      || key == "colorize_icons"
+                      || key.ends_with("_size")
+                      || key == "icon_spacing"))
+          ) {
+            spec.group = "appearance";
+          }
+        }
       }
 
       specs.insert(
           specs.end(), std::make_move_iterator(commonSpecs.begin()), std::make_move_iterator(commonSpecs.end())
       );
+      if (projection) {
+        auto next = specs.begin();
+        for (const auto key : projection->essential) {
+          if (key.empty()) {
+            break;
+          }
+          const auto it = std::find_if(next, specs.end(), [key](const auto& spec) { return spec.schema.key == key; });
+          if (it == specs.end()) {
+            throw std::logic_error(std::format("widget '{}' has unknown essential setting '{}'", type, key));
+          }
+          it->group = "essential";
+          std::rotate(next, it, it + 1);
+          ++next;
+        }
+      }
       applyGestureActionDefaults(specs, type, config);
       return specs;
     }
@@ -495,7 +589,9 @@ namespace settings {
       translations.load(pw->pluginDir);
       std::vector<WidgetSettingSpec> specs = manifestSettingSpecs(pw->entry->settings, &translations);
       // Host-owned gate for pointer-axis / onScroll handlers (same key as built-in widgets).
-      specs.push_back(boolSpec("enable_scroll", true));
+      auto scroll = withGroup(boolSpec("enable_scroll", true), "behavior");
+      scroll.visibleWhen = WidgetSettingVisibility{"interactive", {"true"}};
+      specs.push_back(std::move(scroll));
       auto commonSpecs = commonWidgetSettingSpecs();
       specs.insert(
           specs.end(), std::make_move_iterator(commonSpecs.begin()), std::make_move_iterator(commonSpecs.end())
@@ -569,7 +665,7 @@ namespace settings {
               .defaultValue = true,
           }
       );
-      // Generic bar-widget settings (scale, color, anchor, capsule_*, gestures, ...) are applied to
+      // Generic bar-widget settings (scale, color, anchor, background.*, gestures, ...) are applied to
       // plugin widgets at runtime too, so keep this schema in sync with widgetSettingSpecs().
       for (const auto& spec : commonWidgetSettingSpecs()) {
         out.push_back(spec.schema);

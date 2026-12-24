@@ -74,7 +74,7 @@ public:
   // Takes a share of its lane's free space (start and end lanes only; the center lane sizes to its content).
   virtual bool expandsInLane() const noexcept { return false; }
   virtual bool canShrinkInLane() const noexcept { return false; }
-  // The budget is for root() alone. Capsule padding, labels and gaps are already accounted for.
+  // The budget is for root() alone. Background padding, labels and gaps are already accounted for.
   virtual bool constrainMain(Renderer&, float) { return false; }
   bool constrainInLane(Renderer& renderer, float available, float containerWidth, float containerHeight) {
     if (!constrainMain(renderer, available)) {
@@ -90,8 +90,8 @@ public:
   virtual void appendOverflowInput(std::vector<InputRect>&) const {}
   void setBarOverflowAllowed(bool allowed) noexcept { m_barOverflowAllowed = allowed; }
   bool barOverflowAllowed() const noexcept { return m_barOverflowAllowed; }
-  void setBarCapsuleThickness(float fraction) noexcept { m_barCapsuleThickness = fraction; }
-  float barCapsuleThickness() const noexcept { return m_barCapsuleThickness; }
+  void setBarBackgroundThickness(float fraction) noexcept { m_barBackgroundThickness = fraction; }
+  float barBackgroundThickness() const noexcept { return m_barBackgroundThickness; }
   // Layout-only or non-interactive bar widgets: clicks pass through to bar dead-zone handlers.
   virtual bool isBarClickThrough() const noexcept { return m_nonInteractive; }
   // Widgets with interactive sub-items (workspaces, dock, tray) manage hover per item and
@@ -146,7 +146,7 @@ public:
   // Bar-owned gate: when false the bar never shows this widget's tooltips; widgets keep setting their content.
   bool showsTooltip() const noexcept { return m_showTooltip; }
 
-  void setBarCapsuleSpec(WidgetBarCapsuleSpec spec) noexcept { m_barCapsuleSpec = std::move(spec); }
+  void setBarBackgroundSpec(WidgetBackgroundSpec spec) noexcept { m_barBackgroundSpec = std::move(spec); }
   void setWidgetForeground(std::optional<ColorSpec> color) noexcept { m_widgetForeground = color; }
   void setWidgetIconColor(std::optional<ColorSpec> color) noexcept { m_widgetIconColor = color; }
   void setNonInteractive(bool nonInteractive) noexcept;
@@ -154,10 +154,9 @@ public:
   // Bar-owned: blocks all pointer input while the member is clipped out of a collapsed accordion.
   void setBarPointerSuppressed(bool suppressed) noexcept;
   bool barPointerSuppressed() const noexcept { return m_barPointerSuppressed; }
-  const WidgetBarCapsuleSpec& barCapsuleSpec() const noexcept { return m_barCapsuleSpec; }
-  void setBarCapsuleScene(Node* shell, Box* box) noexcept;
-  Node* barCapsuleShell() const noexcept { return m_capsuleShell; }
-  Box* barCapsuleBox() const noexcept { return m_capsuleBox; }
+  const WidgetBackgroundSpec& barBackgroundSpec() const noexcept { return m_barBackgroundSpec; }
+  void setBarShell(Node* shell) noexcept { m_barShell = shell; }
+  Node* barShell() const noexcept { return m_barShell; }
   void setBarHoverBox(Box* box) noexcept { m_hoverBox = box; }
   Box* barHoverBox() const noexcept { return m_hoverBox; }
   void animateHover(Box* box, bool hovered);
@@ -170,18 +169,17 @@ public:
   void setPeekProgress(float progress) noexcept { m_peekProgress = progress; }
   // Owner token for the bar's peek animation; ~Widget cancels it.
   const void* peekAnimationOwner() const noexcept { return &m_peekProgress; }
-  // Outermost node for flex layout / anchor alignment (capsule shell when enabled).
-  Node* layoutBoundsNode() const noexcept { return m_capsuleShell != nullptr ? m_capsuleShell : outerNode(); }
-  float resolvedBarCapsuleRadius(float width, float height) const noexcept;
+  // Outermost node for flex layout and anchor alignment.
+  Node* layoutBoundsNode() const noexcept { return m_barShell != nullptr ? m_barShell : outerNode(); }
+  float resolvedBarBackgroundRadius(float width, float height) const noexcept;
 
-  // Whether the bar should paint the decorative capsule for this frame (spec enabled + visible ink).
-  virtual bool shouldShowBarCapsule() const;
+  bool hasBarContent() const;
 
-  // Resolved primary label color: `[widget.*] color` when set, else `capsule_foreground` when capsule styling is
+  // Resolved primary label color: `[widget.*] color` when set, else `background.foreground` when the background is
   // enabled, else `fallback` (e.g. colorSpecFromRole(OnSurface)).
   ColorSpec widgetForegroundOr(const ColorSpec& fallback) const noexcept;
   // Resolved icon color: `[widget.*] icon_color` when set, else the foreground chain
-  // (`color` → `capsule_foreground` → `fallback`), so a bare `color` still tints icons.
+  // (`color` → `background.foreground` → `fallback`), so a bare `color` still tints icons.
   ColorSpec widgetIconColorOr(const ColorSpec& fallback) const noexcept;
 
 protected:
@@ -244,15 +242,14 @@ protected:
   RedrawCallback m_redrawCallback;
   FrameTickRequestCallback m_frameTickRequestCallback;
   PanelToggleCallback m_panelToggleCallback;
-  WidgetBarCapsuleSpec m_barCapsuleSpec{};
+  WidgetBackgroundSpec m_barBackgroundSpec{};
   std::optional<ColorSpec> m_widgetForeground;
   std::optional<ColorSpec> m_widgetIconColor;
   bool m_nonInteractive = false;
   bool m_barPointerSuppressed = false;
   bool m_barOverflowAllowed = true;
-  float m_barCapsuleThickness = 1.0F;
-  Node* m_capsuleShell = nullptr;
-  Box* m_capsuleBox = nullptr;
+  float m_barBackgroundThickness = 1.0F;
+  Node* m_barShell = nullptr;
   Box* m_hoverBox = nullptr;
 
 private:

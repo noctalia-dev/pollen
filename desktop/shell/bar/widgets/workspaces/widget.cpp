@@ -239,7 +239,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
   );
 
   // Only minimal style draws the translucent per-item hover overlay.
-  if (m_options.changeColorOnHover && isMinimal() && barCapsuleSpec().hoverHighlight) {
+  if (m_options.changeColorOnHover && isMinimal() && barBackgroundSpec().hoverHighlight) {
     m_hoverOverlay = static_cast<Box*>(m_container->addChild(
         ui::box({
             .visible = false,
@@ -422,7 +422,7 @@ void WorkspacesWidget::layoutPills() {
   const auto sizes = metrics();
   for (std::size_t i = 0; i < m_pills.size(); ++i) {
     const auto& slot = m_flow[i];
-    m_pills[i].layout(m_frame, sizes, slot, m_flow.gap(), resolvedBarCapsuleRadius(slot.width, m_frame.thickness));
+    m_pills[i].layout(m_frame, sizes, slot, m_flow.gap(), resolvedBarBackgroundRadius(slot.width, m_frame.thickness));
   }
   layoutHoverOverlay();
 }
@@ -432,7 +432,7 @@ void WorkspacesWidget::layoutHoverOverlay() {
     return;
   }
   // A pill's area has the same bounds as the overlay.
-  m_hoverOverlay->setRadius(resolvedBarCapsuleRadius(m_hoveredArea->width(), m_hoveredArea->height()));
+  m_hoverOverlay->setRadius(resolvedBarBackgroundRadius(m_hoveredArea->width(), m_hoveredArea->height()));
   m_hoverOverlay->setPosition(m_hoveredArea->x(), m_hoveredArea->y());
   m_hoverOverlay->setFrameSize(m_hoveredArea->width(), m_hoveredArea->height());
 }

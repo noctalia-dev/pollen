@@ -1,6 +1,7 @@
 #include "scripting/plugin_manifest.h"
 
 #include "config/toml.h" // IWYU pragma: keep
+#include "config/widget_settings_registry.h"
 #include "core/input/key_chord.h"
 #include "core/log.h"
 #include "scripting/plugin_id.h"
@@ -330,7 +331,6 @@ namespace scripting {
         return std::nullopt;
       }
       out.descriptionKey = tableString(field, "description_key");
-      out.advanced = tableBool(field, "advanced", false);
       if (field.contains("secret")) {
         out.secret = tableBool(field, "secret", false);
         if (out.secret
@@ -356,7 +356,8 @@ namespace scripting {
     }
 
     // Parses the [[setting]] array of the manifest root or of an entry into `out`.
-    bool parseSettings(const toml::table& owner, std::vector<ManifestField>& out, std::string& error) {
+    bool
+    parseSettings(const toml::table& owner, std::vector<ManifestField>& out, std::string& error, bool widget = false) {
       const auto* settings = owner["setting"].as_array();
       if (settings == nullptr) {
         return true;
@@ -372,6 +373,33 @@ namespace scripting {
         }
         if (field->key.empty()) {
           continue;
+        }
+        if (widget) {
+          static const auto shared = ::settings::commonWidgetSettingSpecs();
+          const auto root = std::string_view(field->key).substr(0, field->key.find('.'));
+          if (root == "type" || root == "enable_scroll" || std::ranges::any_of(shared, [&](const auto& spec) {
+                return std::string_view(spec.schema.key).substr(0, spec.schema.key.find('.')) == root;
+              })) {
+            error = "widget setting '" + field->key + "' is reserved by the host";
+            return false;
+          }
+          if (field->key.contains('.')) {
+            error = "widget setting '" + field->key + "' cannot contain dots";
+            return false;
+          }
+          if (std::ranges::contains(out, field->key, &ManifestField::key)) {
+            error = "duplicate widget setting '" + field->key + "'";
+            return false;
+          }
+          if (setting->contains("advanced")) {
+            error = "widget setting '" + field->key + "' uses 'advanced'; use 'section' instead";
+            return false;
+          }
+          field->section = setting->contains("section") ? tableString(*setting, "section") : "content";
+          if (field->section.empty()) {
+            error = "widget setting '" + field->key + "' section must be a non-empty string";
+            return false;
+          }
         }
         out.push_back(std::move(*field));
       }
@@ -425,7 +453,7 @@ namespace scripting {
                 "entries; move it to a plugin-level [[setting]]";
           return false;
         }
-        if (!parseSettings(entryTable, entry.settings, error)) {
+        if (!parseSettings(entryTable, entry.settings, error, kind == PluginEntryKind::Widget)) {
           return false;
         }
         if (kind == PluginEntryKind::Control && entryTable["presentation"]) {
@@ -603,6 +631,24 @@ namespace scripting {
           injectStandardPanelShellSettings(entry);
         }
         if (kind == PluginEntryKind::Widget) {
+          if (entryTable.contains("capabilities")) {
+            const auto* capabilities = entryTable["capabilities"].as_table();
+            if (!capabilities) {
+              error = "widget entry '" + entry.id + "': capabilities must be a table";
+              return false;
+            }
+            for (const auto& [key, value] : *capabilities) {
+              if (!value.is_boolean() || (key != "text" && key != "icon" && key != "actions")) {
+                error = "widget entry '" + entry.id + "': capabilities must be text, icon or actions booleans";
+                return false;
+              }
+            }
+            entry.widgetCapabilities = {
+                .text = tableBool(*capabilities, "text", true),
+                .icon = tableBool(*capabilities, "icon", true),
+                .actions = tableBool(*capabilities, "actions", true),
+            };
+          }
           if (entryTable["actions"]) {
             if (entryTable["actions"].as_table() == nullptr) {
               error = "widget entry '" + entry.id + "': actions must be a table of gesture bindings";

@@ -152,6 +152,7 @@ const pollen::desktop::bar::WidgetDefinition<MediaWidget::Options>& mediaWidgetD
                               .key = "hide_when_idle",
                           }),
                       },
+                  .commonOverrides = {{.key = "show_glyph", .replaceVisibleWhen = notHideAlbumArt}},
   };
   return definition;
 }

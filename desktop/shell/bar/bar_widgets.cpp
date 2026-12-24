@@ -23,21 +23,24 @@
 namespace {
   constexpr Logger kLog("bar");
 
-  struct CapsuleShell {
+  struct WidgetShell {
     std::unique_ptr<Node> node;
     Box* bg = nullptr;
   };
 
-  CapsuleShell makeCapsuleShell(const WidgetBarCapsuleSpec& cap, float scale) {
-    CapsuleShell shell{.node = ui::node({})};
+  WidgetShell makeWidgetShell(const WidgetBackgroundSpec& spec, float scale) {
+    WidgetShell shell{.node = ui::node({})};
     shell.node->setClipChildren(true);
+    if (!spec.enabled) {
+      return shell;
+    }
     shell.node->addChild(
         ui::box({
             .out = &shell.bg,
-            .fill = scaleAlpha(cap.fill, cap.opacity),
-            .configure = [&cap, scale](Box& bg) {
-              if (cap.border.has_value()) {
-                bg.setBorder(*cap.border, cap.borderWidth * scale);
+            .fill = scaleAlpha(spec.fill, spec.opacity),
+            .configure = [&spec, scale](Box& bg) {
+              if (spec.border.has_value()) {
+                bg.setBorder(*spec.border, spec.borderWidth * scale);
               } else {
                 bg.clearBorder();
               }
@@ -53,9 +56,8 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
   instance.deadZone.resolve(instance.barConfig);
 
   const auto& widgetConfigs = context.config.config().widgets;
-  // Creates one widget for `name`. When `groupSpec` is set the widget is a member of a capsule group and
-  // takes the group's capsule style + foreground; otherwise it resolves its own per-widget/bar capsule.
-  auto createWidget = [&](const std::string& name, const WidgetBarCapsuleSpec* groupSpec,
+  // A shared background replaces member backgrounds only while the group is mounted.
+  auto createWidget = [&](const std::string& name, const WidgetBackgroundSpec* groupSpec,
                           const std::optional<ColorSpec>* groupForeground, std::vector<std::unique_ptr<Widget>>& dest) {
     const WidgetConfig* wcPtr = nullptr;
     if (auto it = widgetConfigs.find(name); it != widgetConfigs.end()) {
@@ -80,17 +82,16 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
     widget->setActionContext(
         IpcInvocationContext{
             .widgetName = name,
-            .widgetType = wcPtr != nullptr ? wcPtr->type : name,
+            .widgetType = std::string(widgetType),
             .barName = instance.barConfig.name,
             .output = instance.output,
         }
     );
     widget->resolveGestureBindings(
-        wcPtr != nullptr ? wcPtr->type : name, wcPtr, &instance.barConfig.actions,
-        std::format("bar.{}", instance.barConfig.name), &context.actions
+        widgetType, wcPtr, &instance.barConfig.actions, std::format("bar.{}", instance.barConfig.name), &context.actions
     );
-    widget->setBarCapsuleSpec(groupSpec != nullptr ? *groupSpec : options.capsule);
-    widget->setBarCapsuleThickness(instance.barConfig.capsuleThickness);
+    widget->setBarBackgroundSpec(groupSpec != nullptr ? *groupSpec : options.background);
+    widget->setBarBackgroundThickness(instance.barConfig.widgetBackgroundThickness);
     instance.inwardOutset = std::max(instance.inwardOutset, widget->inwardOutset(instance.barConfig));
     if (options.color.has_value()) {
       widget->setWidgetForeground(options.color);
@@ -109,21 +110,21 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
     dest.push_back(std::move(widget));
   };
 
-  // Expands a lane's entries: group tokens become contiguous member widgets sharing the group's capsule.
+  // Expand group tokens into contiguous member widgets.
   auto createWidgets = [&](const std::vector<std::string>& names, std::vector<std::unique_ptr<Widget>>& dest) {
     for (const auto& name : names) {
-      if (isCapsuleGroupToken(name)) {
-        const BarCapsuleGroupStyle* group = findBarCapsuleGroupStyle(instance.barConfig, capsuleGroupTokenId(name));
+      if (isGroupToken(name)) {
+        const BarGroup* group = findBarGroup(instance.barConfig, groupTokenId(name));
         if (group == nullptr) {
-          kLog.warn("bar.{}: lane entry \"{}\" has no matching capsule_group", instance.barConfig.name, name);
+          kLog.warn("bar.{}: lane entry \"{}\" has no matching group", instance.barConfig.name, name);
           continue;
         }
         if (!group->enabled) {
           continue;
         }
-        const WidgetBarCapsuleSpec groupSpec = capsuleSpecFromGroup(instance.barConfig, *group);
+        const WidgetBackgroundSpec groupSpec = backgroundSpecFromGroup(instance.barConfig, *group);
         for (const auto& member : group->members) {
-          createWidget(member, &groupSpec, &group->foreground, dest);
+          createWidget(member, &groupSpec, groupSpec.enabled ? &group->foreground : nullptr, dest);
         }
         continue;
       }
@@ -171,7 +172,7 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
     }
   }
 
-  // Hover overlay: sits above the capsule fill (same zIndex, later sibling) and below the
+  // Hover overlay: sits above the background (same zIndex, later sibling) and below the
   // content; fill/visibility are driven by the hover animation.
   auto addHoverBox = [hoverHighlight](Widget& widget, Node& shell) {
     if (!hoverHighlight || !widget.wantsBarHoverHighlight()) {
@@ -188,8 +189,7 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
     widget.setBarHoverBox(boxPtr);
   };
 
-  auto attach = [&](std::vector<std::unique_ptr<Widget>>& widgets, std::vector<BarCapsuleRun>& capsuleRuns,
-                    Flex* section) {
+  auto attach = [&](std::vector<std::unique_ptr<Widget>>& widgets, std::vector<BarWidgetRun>& runs, Flex* section) {
     if (section == nullptr) {
       return;
     }
@@ -238,11 +238,11 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
       instance.hover.addWidget(*widget);
     }
 
-    capsuleRuns.clear();
+    runs.clear();
 
     auto addPlainWidget = [&](Widget& widget) {
-      widget.setBarCapsuleScene(nullptr, nullptr);
-      // No capsule: the hover pill lives on the bar-level underlay (unclipped, no layout
+      widget.setBarShell(nullptr);
+      // No shell: the hover pill lives on the bar-level underlay (unclipped, no layout
       // footprint) and is positioned after sections are laid out.
       if (hoverHighlight
           && instance.hoverUnderlay != nullptr
@@ -259,23 +259,23 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
       }
     };
 
-    auto addSingleCapsule = [&](Widget& widget) {
-      const auto& cap = widget.barCapsuleSpec();
-      auto [shell, bgPtr] = makeCapsuleShell(cap, widget.contentScale());
+    auto addSingleWidget = [&](Widget& widget) {
+      const auto& spec = widget.barBackgroundSpec();
+      auto [shell, bgPtr] = makeWidgetShell(spec, widget.contentScale());
       Node* shellPtr = shell.get();
       addHoverBox(widget, *shellPtr);
       shellPtr->addChild(widget.releaseRoot());
-      widget.setBarCapsuleScene(shellPtr, bgPtr);
+      widget.setBarShell(shellPtr);
       if (auto* area = dynamic_cast<InputArea*>(widget.root())) {
         area->setTooltipAnchorNode(shellPtr);
       }
-      capsuleRuns.push_back(
-          BarCapsuleRun{
+      runs.push_back(
+          BarWidgetRun{
               .shell = shellPtr,
               .bg = bgPtr,
               .container = nullptr,
               .content = widget.outerNode(),
-              .spec = cap,
+              .spec = spec,
               .contentScale = widget.contentScale(),
               .widgets = {&widget},
           }
@@ -290,19 +290,7 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
       }
     };
 
-    // Members of the same group share one resolved style by construction (see resolveWidgetBarCapsuleSpec),
-    // so adjacency + matching group ID is sufficient to merge. Per-widget scale does not split the group:
-    // the run is sized from its largest member's scale below so a differently scaled member still fits.
-    auto canJoinCapsuleGroup = [](const Widget& first, const Widget& next) {
-      const auto& firstSpec = first.barCapsuleSpec();
-      const auto& nextSpec = next.barCapsuleSpec();
-      return firstSpec.enabled
-          && nextSpec.enabled
-          && !first.isAnchor()
-          && !next.isAnchor()
-          && !firstSpec.group.empty()
-          && firstSpec.group == nextSpec.group;
-    };
+    // A group's shell owns spacing, hover and accordion clipping even without a background.
 
     std::size_t index = 0;
     while (index < widgets.size()) {
@@ -312,15 +300,13 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
         continue;
       }
 
-      const auto& cap = widget->barCapsuleSpec();
-      if (!cap.enabled) {
-        addPlainWidget(*widget);
-        ++index;
-        continue;
-      }
-
-      if (widget->isAnchor() || cap.group.empty()) {
-        addSingleCapsule(*widget);
+      const auto& spec = widget->barBackgroundSpec();
+      if (widget->isAnchor() || spec.group.empty()) {
+        if (spec.enabled) {
+          addSingleWidget(*widget);
+        } else {
+          addPlainWidget(*widget);
+        }
         ++index;
         continue;
       }
@@ -329,24 +315,25 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
       while (runEnd < widgets.size()
              && widgets[runEnd] != nullptr
              && widgets[runEnd]->root() != nullptr
-             && canJoinCapsuleGroup(*widget, *widgets[runEnd])) {
+             && !widgets[runEnd]->isAnchor()
+             && widgets[runEnd]->barBackgroundSpec().group == spec.group) {
         ++runEnd;
       }
 
       if (runEnd - index < 2) {
-        addSingleCapsule(*widget);
+        addSingleWidget(*widget);
         ++index;
         continue;
       }
 
-      auto [shell, bgPtr] = makeCapsuleShell(cap, widget->contentScale());
+      auto [shell, bgPtr] = makeWidgetShell(spec, widget->contentScale());
       Node* shellPtr = shell.get();
 
       // Visual order: with accordion + Start direction the always-visible first member sits last,
       // so the hidden members unfold before it along the lane's main axis. Flex children,
       // and run.widgets must follow this same order.
-      const bool accordion = cap.accordion && (runEnd - index >= 2);
-      const bool accordionStart = accordion && cap.accordionDirection == BarAccordionDirection::Start;
+      const bool accordion = spec.accordion;
+      const bool accordionStart = accordion && spec.accordionDirection == BarAccordionDirection::Start;
       std::vector<std::size_t> memberOrder;
       memberOrder.reserve(runEnd - index);
       if (accordionStart) {
@@ -368,12 +355,12 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
           isVertical ? FlexDirection::Vertical : FlexDirection::Horizontal,
           {
               .align = FlexAlign::Center,
-              .gap = cap.widgetSpacing.value_or(widgetSpacing),
+              .gap = spec.widgetSpacing.value_or(widgetSpacing),
           }
       );
       Flex* innerPtr = inner.get();
       innerPtr->setMirrorInRtl(false);
-      // Accordion members are clipped to the reveal window, not the padded shell: the capsule
+      // Accordion members are clipped to the reveal window, not the padded shell: the background
       // padding is wider than the member gap at larger padding values, which would otherwise leave
       // the next member's leading edge showing inside the collapsed pill.
       Node* clipPtr = nullptr;
@@ -387,22 +374,22 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
         shellPtr->addChild(std::move(inner));
       }
 
-      BarCapsuleRun run;
+      BarWidgetRun run;
       run.shell = shellPtr;
       run.bg = bgPtr;
       run.container = innerPtr;
       run.content = innerPtr;
-      run.spec = cap;
+      run.spec = spec;
       run.contentScale = widget->contentScale();
       run.accordion = accordion;
-      run.accordionDurationMs = cap.accordionDurationMs.value_or(static_cast<float>(kBarRevealDurationMs));
-      run.accordionDelayMs = cap.accordionDelayMs.value_or(static_cast<float>(kBarRevealDelayMs));
+      run.accordionDurationMs = spec.accordionDurationMs.value_or(static_cast<float>(kBarRevealDurationMs));
+      run.accordionDelayMs = spec.accordionDelayMs.value_or(static_cast<float>(kBarRevealDelayMs));
       run.accordionClip = clipPtr;
-      run.accordionDirection = cap.accordionDirection;
+      run.accordionDirection = spec.accordionDirection;
 
       for (const std::size_t memberIndex : memberOrder) {
         auto& member = widgets[memberIndex];
-        member->setBarCapsuleScene(shellPtr, bgPtr);
+        member->setBarShell(shellPtr);
         run.widgets.push_back(member.get());
         auto* added = innerPtr->addChild(member->releaseRoot());
         if (auto* area = dynamic_cast<InputArea*>(member->root())) {
@@ -413,7 +400,7 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
         }
       }
 
-      capsuleRuns.push_back(std::move(run));
+      runs.push_back(std::move(run));
       section->addChild(std::move(shell));
       index = runEnd;
     }

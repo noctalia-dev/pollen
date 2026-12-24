@@ -40,6 +40,14 @@ namespace {
     std::atomic<int> writes{0};
     std::atomic<TemplateReply> templateReply{TemplateReply::Ready};
     json homeControls;
+    json widgetTypes = json::parse(R"([
+      {"type":"screen_recorder","fields":[{"key":"show_tooltip","control":"bool","default":true,"inherits_from_bar":true}]},
+      {"type":"clock","fields":[{"key":"format","control":"string","default":"%H:%M"}]},
+      {"type":"dock","fields":[
+        {"key":"pinned","control":"string_list","default":[]},
+        {"key":"magnification_scale","control":"double","default":1.45,"min":1,"max":2,"step":0.05},
+        {"key":"appearance","control":"select","default":"auto","options":[{"value":"auto"}]}]}
+    ])");
     std::thread worker;
     // Intentionally differ from catalog defaults (pure_black_dark=false, enable_builtin_templates=true).
     json base{
@@ -167,7 +175,21 @@ namespace {
            {{"base", base},
             {"overrides", overrides},
             {"effective", effective()},
+            {"widget_actions",
+             {{"gestures", {"left", "right", "middle", "scroll_up"}},
+              {"commands",
+               {{{"verb", "panel-toggle"},
+                 {"label", "Toggle panel"},
+                 {"description", "Toggle a panel"},
+                 {"arguments", "<panel>"},
+                 {"required", true}}}},
+              {"types",
+               {{"clock",
+                 {{"defaults", {{"left", "panel-toggle calendar"}, {"middle", "settings-open-widget"}}},
+                  {"reserved", {"right"}}}}}},
+              {"instances", {{"local", {{"scroll_up", "volume-up"}}}}}}},
             {"control_center_controls", homeControls},
+            {"widget_types", widgetTypes},
             {"overrides_path", (dir / "pollen.toml").string()}}}
       };
     }
@@ -508,6 +530,62 @@ int main() {
       store.save(model) && model.get("widget.dock.pinned") == pollen::Value{pollen::StringList{"org.example.File"}}
   );
 
+  {
+    server.widgetTypes.push_back(json::parse(R"({
+      "type":"local.tools/power:status","label":"Power","icon":"bolt","fields":[
+        {"key":"mode","control":"select","default":"watts","options":[
+          {"value":"watts","label":"Watts"},{"value":"rate","label":"Change"}]},
+        {"key":"precision","label":"Decimals","control":"int","min":0,"max":3,"default":1,
+         "visible_when":{"any":[{"key":"mode","values":["rate"]}]}},
+        {"key":"background.enabled","control":"bool","default":false,"inherits_from_bar":true},
+        {"key":"background.border_color","control":"color","default":"","inherits_from_bar":true},
+        {"key":"aliases","control":"string_map","default":{}},
+        {"key":"keys","control":"string_list","secret":true,"default":[]}
+      ]})"));
+    TEST_CHECK(store.load(model));
+    const auto& type = model.widgetTypes.back().type;
+    const auto a = model.addWidget(type);
+    const auto b = model.addWidget(type);
+    TEST_CHECK(model.set(setting("bar.center"), pollen::StringList{a, b}));
+    model.selectWidget(a);
+    const auto& precision = setting("widget.local.tools/power:status.precision");
+    TEST_CHECK(!model.isVisible(precision));
+    TEST_CHECK(model.set(setting("widget.local.tools/power:status.mode"), std::string("rate")));
+    TEST_CHECK(model.isVisible(precision) && !model.set(precision, 4) && model.set(precision, 3));
+    const auto& background = setting("widget.local.tools/power:status.background.enabled");
+    TEST_CHECK(
+        model.set(setting("bar.widget_background.enabled"), true) && model.get(background) == pollen::Value{true}
+    );
+    const auto& aliases = setting("widget.local.tools/power:status.aliases");
+    TEST_CHECK(!model.set(aliases, std::string(R"({"oops":42})")));
+    TEST_CHECK(model.set(aliases, std::string(R"({"red":"bad"})")));
+    const auto& keys = setting("widget.local.tools/power:status.keys");
+    TEST_CHECK(
+        keys.control == pollen::Control::Text && keys.widget->secret && model.set(keys, std::string(R"(["one"])"))
+    );
+    TEST_CHECK(model.set(setting("widget.local.tools/power:status.background.border_color"), std::string{}));
+    TEST_CHECK(model.set(background, false) && store.save(model) && store.load(model));
+    TEST_CHECK(model.get(precision) == pollen::Value{3} && model.get(background) == pollen::Value{false});
+    TEST_CHECK(server.overrides.at("widget").at(a).at("background").at("enabled") == false);
+    TEST_CHECK(server.overrides.at("widget").at(a).at("background").at("border_color") == "");
+    TEST_CHECK(server.overrides.at("widget").at(a).at("aliases").at("red") == "bad");
+    TEST_CHECK(server.overrides.at("widget").at(a).at("keys") == json::array({"one"}));
+    model.selectWidget(b);
+    TEST_CHECK(!model.isVisible(precision) && model.get(precision) == pollen::Value{1});
+    TEST_CHECK(model.get(background) == pollen::Value{true});
+    model.selectWidget(a);
+    model.resetWidgetField(background);
+    TEST_CHECK(
+        store.save(model) && model.get(background) == pollen::Value{true} && model.get(precision) == pollen::Value{3}
+    );
+    auto generation = pollen::widgetCatalog();
+    server.widgetTypes.erase(server.widgetTypes.end() - 1);
+    server.overrides.erase("bar");
+    server.overrides.erase("widget");
+    TEST_CHECK(store.load(model));
+    TEST_CHECK(precision.title() == "Decimals" && generation != pollen::widgetCatalog());
+  }
+
   // A named monitor can use a different match. Never materialize the daemon's inherited fields.
   server.base["bar"] = json::parse(R"({
     "order":["top","work"],"top":{},"work":{"thickness":42,"monitor":{"desk":{"match":"DP-1","enabled":false}}}
@@ -555,6 +633,27 @@ int main() {
   TEST_CHECK(model.set(setting("widget.clock.format"), std::string("%M")) && store.save(model));
   model.resetWidget();
   TEST_CHECK(store.save(model) && model.get("widget.clock.format") == pollen::Value{"%H"});
+
+  // A gesture reset removes only its override, revealing the next layer without copying defaults.
+  server.base["bar"]["work"]["actions"]["left"] = "panel-toggle launcher";
+  server.base["widget"]["local"]["actions"]["middle"] = "panel-toggle clipboard";
+  TEST_CHECK(store.load(model));
+  model.selectWidget("local");
+  TEST_CHECK(model.widgetActions.commands.at("panel-toggle").required);
+  TEST_CHECK(model.mouseBinding("left").inherited == "panel-toggle launcher");
+  TEST_CHECK(model.mouseBinding("middle").inherited == "panel-toggle clipboard");
+  TEST_CHECK(model.mouseBinding("scroll_up").inherited == "volume-up");
+  TEST_CHECK(model.mouseBinding("right").reserved && !model.setMouseAction("right", "none"));
+  TEST_CHECK(model.setMouseAction("left", "none") && model.setMouseAction("middle", "exec echo 'a b'"));
+  TEST_CHECK(store.save(model) && model.mouseBinding("left").custom == "none");
+  TEST_CHECK(model.setMouseAction("left", {}) && store.save(model));
+  TEST_CHECK(server.overrides.at("widget").at("local").at("actions") == json::parse(R"({"middle":"exec echo 'a b'"})"));
+  TEST_CHECK(
+      model.mouseBinding("left").custom.empty() && model.mouseBinding("left").inherited == "panel-toggle launcher"
+  );
+  model.resetWidget();
+  TEST_CHECK(store.save(model) && model.mouseBinding("middle").custom.empty());
+  TEST_CHECK(model.mouseBinding("middle").inherited == "panel-toggle clipboard");
 
   constexpr auto left = "control_center.home_left", right = "control_center.home_right";
   server.base["control_center"]["home_left"] = {"media", "test/missing:control"};
@@ -618,7 +717,7 @@ int main() {
   {
     using pollen::StringList;
     server.base["bar"] = json::parse(R"({
-      "order":["top","work"],"top":{"center":["screen_recorder","group:g"],"capsule_group":[{"id":"g","members":["screen_recorder_5"]}]},
+      "order":["top","work"],"top":{"center":["screen_recorder","group:g"],"group":[{"id":"g","members":["screen_recorder_5"]}]},
       "work":{}
     })");
     server.base["widget"]["screen_recorder_4"] = {{"type", "screen_recorder"}};
@@ -633,7 +732,7 @@ int main() {
     TEST_CHECK(store.load(model));
     model.selectBar(0);
     model.selectWidget("screen_recorder");
-    TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false) && store.save(model));
+    TEST_CHECK(model.set(setting("widget.screen_recorder.show_tooltip"), false) && store.save(model));
     TEST_CHECK(widgets.contains("screen_recorder_2") && widgets.contains("screen_recorder_3"));
     const auto reused = model.addWidget("screen_recorder");
     TEST_CHECK(reused == "screen_recorder_2");
@@ -644,7 +743,7 @@ int main() {
       TEST_CHECK(widgets.at(name).at("show_tooltip") == false);
     }
     model.selectWidget(reused);
-    TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false));
+    TEST_CHECK(model.set(setting("widget.screen_recorder.show_tooltip"), false));
     TEST_CHECK(model.moveWidget("bar.end", 0, "bar.start", 0) && store.save(model));
     TEST_CHECK(widgets.at(reused).at("show_tooltip") == false);
     TEST_CHECK(model.addBar("private"));
@@ -661,7 +760,7 @@ int main() {
     using pollen::StringList;
     server.base["bar"] = json::parse(R"({"order":["top"],"top":{
       "start":["clock","volume","battery","group:g"],
-      "capsule_group":[{"id":"g","members":["tray","network"],"accordion_duration":0,"accordion_delay_ms":375}],
+      "group":[{"id":"g","members":["tray","network"],"accordion_duration":0,"accordion_delay_ms":375}],
       "monitor":{"desk":{"match":"DP-1","end":["clock","battery"]}}
     }})");
     server.overrides = json::object();
@@ -674,28 +773,28 @@ int main() {
     TEST_CHECK(model.groupWidgets("bar.start", {0, 2}) && store.save(model));
     TEST_CHECK(server.writes == previousWrites + 1);
     const auto token = std::get<StringList>(model.get("bar.start")).at(0);
-    TEST_CHECK(model.capsule(token) && !model.capsule(token)->towardStart);
-    TEST_CHECK(model.capsule(token)->members == (StringList{"clock", "battery"}));
+    TEST_CHECK(model.group(token) && !model.group(token)->towardStart);
+    TEST_CHECK(model.group(token)->members == (StringList{"clock", "battery"}));
     TEST_CHECK(model.groupWidgets("bar.start", {1}, token) && store.save(model));
     TEST_CHECK(model.moveWidget("bar.start", 0, "bar.center", 0) && store.save(model));
-    TEST_CHECK(model.capsule(token)->members == (StringList{"clock", "battery", "volume"}));
+    TEST_CHECK(model.group(token)->members == (StringList{"clock", "battery", "volume"}));
     TEST_CHECK(model.ungroup("bar.center", 0, 1) && store.save(model));
     TEST_CHECK(std::get<StringList>(model.get("bar.center")).at(1) == "battery");
-    const auto* original = model.capsule("group:g");
+    const auto* original = model.group("group:g");
     TEST_CHECK(original && original->duration == 0 && original->delay == 375);
     model.selectMonitorScope("DP-1");
     TEST_CHECK(model.groupWidgets("bar.end", {0, 1}) && store.save(model));
     const auto& desk = server.overrides.at("bar").at("top").at("monitor").at("desk");
-    TEST_CHECK(desk.at("capsule_group").at(2).at("accordion_direction") == "start");
-    TEST_CHECK(desk.at("capsule_group").at(0).at("accordion_delay_ms") == 375);
+    TEST_CHECK(desk.at("group").at(2).at("accordion_direction") == "start");
+    TEST_CHECK(desk.at("group").at(0).at("accordion_delay_ms") == 375);
     TEST_CHECK(model.resetPage("bars") && store.save(model));
     TEST_CHECK(model.get("bar.end") == (pollen::Value{StringList{"clock", "battery"}}));
     TEST_CHECK(model.ungroup("bar.center", 0) && store.save(model));
     TEST_CHECK(std::get<StringList>(model.get("bar.center")).at(0) == "clock");
     model.selectMonitorScope("");
-    TEST_CHECK(model.capsule(token) && model.capsule(token)->members == (StringList{"clock", "volume"}));
+    TEST_CHECK(model.group(token) && model.group(token)->members == (StringList{"clock", "volume"}));
     model.selectMonitorScope("DP-1");
-    auto* localGroup = model.editCapsule("group:g");
+    auto* localGroup = model.editGroup("group:g");
     TEST_CHECK(localGroup);
     localGroup->spacing = 3;
     TEST_CHECK(store.save(model));
@@ -704,14 +803,14 @@ int main() {
     TEST_CHECK(model.groupWidgets("bar.start", {0, 1}) && store.save(model));
     const auto shared = std::get<StringList>(model.get("bar.start")).front();
     model.selectMonitorScope("DP-1");
-    TEST_CHECK(model.capsule(shared) && model.capsule(shared)->members == (StringList{"network", "volume"}));
-    TEST_CHECK(model.capsule("group:g")->spacing == 3);
+    TEST_CHECK(model.group(shared) && model.group(shared)->members == (StringList{"network", "volume"}));
+    TEST_CHECK(model.group("group:g")->spacing == 3);
     model.selectMonitorScope("");
     TEST_CHECK(model.set(setting("bar.center"), StringList{"clock", "network", "tray", "volume"}));
     TEST_CHECK(model.groupWidgets("bar.center", {0, 1}));
-    TEST_CHECK(model.capsule(std::get<StringList>(model.get("bar.center")).front())->towardStart);
+    TEST_CHECK(model.group(std::get<StringList>(model.get("bar.center")).front())->towardStart);
     TEST_CHECK(model.groupWidgets("bar.center", {1, 2}));
-    TEST_CHECK(!model.capsule(std::get<StringList>(model.get("bar.center")).back())->towardStart);
+    TEST_CHECK(!model.group(std::get<StringList>(model.get("bar.center")).back())->towardStart);
   }
 
   // Every desktop token table is a bijection with its choices.

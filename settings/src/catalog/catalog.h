@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -57,7 +58,7 @@ namespace pollen {
     DisplayModes,
     Applications
   };
-  enum class PathKind { None, Image, Directory, Palette };
+  enum class PathKind { None, Image, Directory, Palette, File };
   // How a value is laid out in Umbriel's config when it is not a plain scalar.
   enum class WireShape { Scalar, ExtentPresets, StringOrList };
 
@@ -152,6 +153,24 @@ namespace pollen {
     }
   };
 
+  struct WidgetCondition {
+    std::string id;
+    StringList values;
+    bool nonEmpty;
+  };
+
+  struct WidgetField {
+    std::string label, description;
+    StringList labels, extensions;
+    std::vector<WidgetCondition> any, all;
+    int divisor = 0;
+    bool horizontalOnly = false, secret = false, integerChoice = false, customColor = true, dynamicChoices = false;
+    enum class Input { Plain, StringMap, SecretList, Integer, Decimal };
+    Input input = Input::Plain;
+    std::optional<double> minimum, maximum;
+    bool accepts(std::string_view text) const;
+  };
+
   struct Setting {
     Setting(std::string key, std::string pageId, std::string groupId, Owner ownedBy, Control kind, Value value);
     std::string id, page, group, keywords;
@@ -183,7 +202,8 @@ namespace pollen {
     std::string pairedWith, pairLabelKey; // Shown as one row or summary with this setting.
     std::string inheritsFrom;             // Falls back to this setting while unset.
     std::string fontFamilyFrom;           // Font weight: the family setting it applies to.
-    std::string widgetType, widgetKey;
+    std::string widgetType, widgetKey, sectionLabel;
+    std::shared_ptr<const WidgetField> widget;
     UmbrielCodec umbriel;
     DesktopCodec desktop;
     std::uint16_t effects = 0;
@@ -379,6 +399,7 @@ namespace pollen {
   std::map<std::string, std::string> iconThemes(std::string_view selected, std::string_view system);
   void addPaletteSettings(std::vector<Setting>& out);
   void addDesktopSettings(std::vector<Setting>& out);
+  std::shared_ptr<const std::vector<Setting>> widgetCatalog();
   const std::vector<Setting>& widgetSettings();
   const std::vector<Setting>& desktopWidgetSettings();
   const Page& page(std::string_view id);

@@ -99,15 +99,15 @@ void DockWidget::create() {
 }
 
 shell::dock::Metrics DockWidget::measureDock(float thickness, float fraction) const {
-  const auto& cap = barCapsuleSpec();
+  const auto& spec = barBackgroundSpec();
   return shell::dock::metrics(
-      m_options, thickness, contentScale(), cap.enabled ? fraction : 1.F,
-      cap.enabled && cap.border ? cap.borderWidth : 0.F
+      m_options, thickness, contentScale(), spec.enabled ? fraction : 1.F,
+      spec.enabled && spec.border ? spec.borderWidth : 0.F
   );
 }
 
 int DockWidget::inwardOutset(const BarConfig& bar) const noexcept {
-  return measureDock(static_cast<float>(bar.thickness), bar.capsuleThickness).outset;
+  return measureDock(static_cast<float>(bar.thickness), bar.widgetBackgroundThickness).outset;
 }
 
 void DockWidget::doUpdate(Renderer&) {
@@ -139,7 +139,7 @@ void DockWidget::doUpdate(Renderer&) {
 }
 
 void DockWidget::doLayout(Renderer& renderer, float width, float height) {
-  const auto resolved = measureDock(m_vertical ? width : height, barCapsuleThickness());
+  const auto resolved = measureDock(m_vertical ? width : height, barBackgroundThickness());
   if (m_density != renderer.renderScale() || m_size != resolved) {
     m_density = renderer.renderScale();
     m_size = resolved;

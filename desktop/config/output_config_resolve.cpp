@@ -93,8 +93,8 @@ namespace pollen::desktop::config {
     if (ovr.widgetSpacing) {
       resolved.widgetSpacing = *ovr.widgetSpacing;
     }
-    if (ovr.capsuleThickness) {
-      resolved.capsuleThickness = *ovr.capsuleThickness;
+    if (ovr.widgetBackgroundThickness) {
+      resolved.widgetBackgroundThickness = *ovr.widgetBackgroundThickness;
     }
     if (ovr.startWidgets) {
       resolved.startWidgets = *ovr.startWidgets;
@@ -112,18 +112,18 @@ namespace pollen::desktop::config {
     resolved.font.scale = ovr.font.scale.value_or(resolved.font.scale);
     resolved.font.weight = ovr.font.weight.value_or(resolved.font.weight);
     resolved.font.italic = ovr.font.italic.value_or(resolved.font.italic);
-    if (ovr.widgetCapsuleDefault) {
-      resolved.widgetCapsuleDefault = *ovr.widgetCapsuleDefault;
+    if (ovr.widgetBackgroundEnabled) {
+      resolved.widgetBackgroundEnabled = *ovr.widgetBackgroundEnabled;
     }
-    if (ovr.widgetCapsuleFill) {
-      resolved.widgetCapsuleFill = *ovr.widgetCapsuleFill;
+    if (ovr.widgetBackgroundColor) {
+      resolved.widgetBackgroundColor = *ovr.widgetBackgroundColor;
     }
-    if (ovr.widgetCapsuleBorderSpecified) {
-      resolved.widgetCapsuleBorderSpecified = true;
-      resolved.widgetCapsuleBorder = ovr.widgetCapsuleBorder;
+    if (ovr.widgetBackgroundBorderSpecified) {
+      resolved.widgetBackgroundBorderSpecified = true;
+      resolved.widgetBackgroundBorderColor = ovr.widgetBackgroundBorderColor;
     }
-    if (ovr.widgetCapsuleForeground) {
-      resolved.widgetCapsuleForeground = *ovr.widgetCapsuleForeground;
+    if (ovr.widgetBackgroundForeground) {
+      resolved.widgetBackgroundForeground = *ovr.widgetBackgroundForeground;
     }
     if (ovr.widgetColor) {
       resolved.widgetColor = *ovr.widgetColor;
@@ -131,21 +131,21 @@ namespace pollen::desktop::config {
     if (ovr.widgetIconColor) {
       resolved.widgetIconColor = *ovr.widgetIconColor;
     }
-    if (ovr.widgetCapsuleGroups) {
-      resolved.widgetCapsuleGroups = *ovr.widgetCapsuleGroups;
+    if (ovr.groups) {
+      resolved.groups = *ovr.groups;
     }
-    if (ovr.widgetCapsulePadding) {
-      resolved.widgetCapsulePadding = std::clamp(static_cast<float>(*ovr.widgetCapsulePadding), 0.0F, 48.0F);
+    if (ovr.widgetBackgroundPadding) {
+      resolved.widgetBackgroundPadding = std::clamp(static_cast<float>(*ovr.widgetBackgroundPadding), 0.0F, 48.0F);
     }
-    if (ovr.widgetCapsuleRadius.has_value()) {
-      resolved.widgetCapsuleRadius = std::clamp(*ovr.widgetCapsuleRadius, 0.0, 80.0);
+    if (ovr.widgetBackgroundRadius.has_value()) {
+      resolved.widgetBackgroundRadius = std::clamp(*ovr.widgetBackgroundRadius, 0.0, 80.0);
     }
-    if (ovr.widgetCapsuleOpacity) {
-      resolved.widgetCapsuleOpacity = std::clamp(static_cast<float>(*ovr.widgetCapsuleOpacity), 0.0F, 1.0F);
+    if (ovr.widgetBackgroundOpacity) {
+      resolved.widgetBackgroundOpacity = std::clamp(static_cast<float>(*ovr.widgetBackgroundOpacity), 0.0F, 1.0F);
     }
-    if (ovr.widgetCapsuleBorderWidth) {
-      resolved.widgetCapsuleBorderWidth = pollen::desktop::config::schema::applyRange(
-          *ovr.widgetCapsuleBorderWidth, pollen::desktop::config::schema::kBarCapsuleBorderWidthRange
+    if (ovr.widgetBackgroundBorderWidth) {
+      resolved.widgetBackgroundBorderWidth = pollen::desktop::config::schema::applyRange(
+          *ovr.widgetBackgroundBorderWidth, pollen::desktop::config::schema::kBarWidgetBackgroundBorderWidthRange
       );
     }
     if (ovr.hoverHighlight) {
@@ -162,16 +162,23 @@ namespace pollen::desktop::config {
     }
   }
 
+  const BarMonitorOverride* matchingBarOverride(const BarConfig& base, const WaylandOutput& output) {
+    for (const auto& ovr : base.monitorOverrides) {
+      if (outputMatchesSelector(ovr.match, output)) {
+        return &ovr;
+      }
+    }
+    return nullptr;
+  }
+
   BarConfig resolveForOutput(const BarConfig& base, const ShellConfig& shell, const WaylandOutput& output) {
     BarConfig resolved = base;
 
-    for (const auto& ovr : base.monitorOverrides) {
-      if (!outputMatchesSelector(ovr.match, output)) {
-        continue;
-      }
-      kLog.debug("monitor override \"{}\" matched output {} ({})", ovr.match, output.connectorName, output.description);
-      applyBarMonitorOverride(resolved, ovr);
-      break; // first match wins
+    if (const auto* ovr = matchingBarOverride(base, output)) {
+      kLog.debug(
+          "monitor override \"{}\" matched output {} ({})", ovr->match, output.connectorName, output.description
+      );
+      applyBarMonitorOverride(resolved, *ovr);
     }
 
     const bool vertical = resolved.position == "left" || resolved.position == "right";

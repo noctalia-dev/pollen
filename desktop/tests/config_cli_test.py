@@ -112,6 +112,62 @@ show_tile_labels = false
                 self.assertIn(issue, result.stderr)
             path.unlink()
 
+    def test_bar_group_backgrounds(self):
+        self.user.mkdir()
+        (self.user / 'config.toml').write_text('''
+[bar.default]
+start = ["group:time"]
+[bar.default.widget_background]
+enabled = true
+color = "#123456"
+thickness = 0.75
+border_width = 2
+[[bar.default.group]]
+id = "time"
+members = ["clock", "date"]
+accordion = true
+[bar.default.group.background]
+enabled = false
+padding = 6
+[widget.clock.background]
+enabled = false
+radius = 0
+''')
+        self.overrides.parent.mkdir(parents=True)
+        self.overrides.write_text('''
+[bar.default.monitor.DP-1.widget_background]
+enabled = false
+border_color = ""
+[[bar.default.monitor.DP-1.group]]
+id = "time"
+members = ["date", "clock"]
+[bar.default.monitor.DP-1.group.background]
+opacity = 0.5
+[widget.clock.background]
+padding = 3
+border_color = ""
+''')
+        snapshot = tomllib.loads(self.cli('config', 'export').stdout)
+        bar = snapshot['bar']['default']
+        monitor = bar['monitor']['DP-1']
+        self.assertTrue(bar['widget_background']['enabled'])
+        self.assertEqual(monitor['widget_background'],
+                         dict(bar['widget_background'], enabled=False, border_color=''))
+        self.assertEqual(monitor['widget_background']['thickness'], 0.75)
+        self.assertEqual(monitor['widget_background']['border_width'], 2)
+        group = bar['group'][0]
+        self.assertTrue(group['enabled'])
+        self.assertTrue(group['accordion'])
+        self.assertFalse(group['background']['enabled'])
+        self.assertEqual(group['background']['padding'], 6)
+        replacement = monitor['group'][0]
+        self.assertEqual(replacement['members'], ['date', 'clock'])
+        self.assertTrue(replacement['background']['enabled'])
+        self.assertEqual(replacement['background']['opacity'], 0.5)
+        self.assertEqual(snapshot['widget']['clock']['background'],
+                         {'enabled': False, 'radius': 0, 'padding': 3, 'border_color': ''})
+        self.assertNotIn('warning:', self.cli('config', 'validate').stderr)
+
     def test_font_tables(self):
         self.user.mkdir()
         base = self.user / 'config.toml'

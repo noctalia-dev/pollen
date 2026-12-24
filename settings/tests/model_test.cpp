@@ -2,6 +2,7 @@
 #include "core/files/resource_paths.h"
 #include "i18n/i18n.h"
 #include "model/model.h"
+#include "pollen-desktop-ipc/widget_link.h"
 #include "render/text/glyph_registry.h"
 #include "test_check.h"
 #include "util/string_utils.h"
@@ -18,6 +19,36 @@
 using namespace pollen;
 
 namespace {
+  void widgetNavigation() {
+    using desktop::ipc::WidgetLink;
+    Model model;
+    auto bar = Model::defaultSurface("secondary");
+    const std::string scope = "desc:Desk \"left\"";
+    const std::string plugin = "a_b/recorder:tile_2";
+    bar.base["bar.center"] = StringList{"clock"};
+    bar.overrides[scope]["bar.center"] = StringList{"group:tools"};
+    bar.groups[scope].groups.push_back({.token = "group:tools", .members = {"clock_2", plugin}});
+    model.loadBars(
+        {Model::defaultSurface("primary"), bar},
+        {{"clock_2", {.type = "clock"}}, {plugin, {.type = "a.b/recorder:tile"}}}
+    );
+
+    const auto link = WidgetLink::parse(WidgetLink{"secondary", plugin, scope}.page());
+    TEST_CHECK(link && link->widget == plugin);
+    TEST_CHECK(model.selectWidgetLayout(link->bar, link->widget, link->monitor) == "bar.center");
+    TEST_CHECK(model.selectedBar() == 1 && model.monitorScope() == scope);
+    TEST_CHECK(model.widgetType(link->widget) == "a.b/recorder:tile");
+    TEST_CHECK(model.selectWidgetLayout("secondary", "clock", scope).empty());
+    TEST_CHECK(model.selectWidgetLayout("secondary", "clock_2", {}) == "bar.center");
+    TEST_CHECK(model.monitorScope() == scope);
+    TEST_CHECK(model.selectWidgetLayout("secondary", "clock", {}) == "bar.center");
+    TEST_CHECK(model.monitorScope().empty());
+    TEST_CHECK(model.selectWidgetLayout("primary", plugin, {}).empty());
+    TEST_CHECK(model.selectWidgetLayout("secondary", "group:tools", scope).empty());
+    TEST_CHECK(!WidgetLink::parse("bars:[1,2,3]"));
+    TEST_CHECK(!WidgetLink::parse("bars:["));
+  }
+
   void displayLayout() {
     Model model;
     model.setMonitors({
@@ -274,9 +305,6 @@ namespace {
       }
       TEST_CHECK(s.storage == expected && s.ruleCondition == s.id.contains("[].match."));
     }
-    for (const auto& s : widgetSettings()) {
-      TEST_CHECK(s.storage == Storage::Widget);
-    }
     for (const auto& s : desktopWidgetSettings()) {
       TEST_CHECK(s.storage == Storage::DesktopWidget);
     }
@@ -289,27 +317,21 @@ namespace {
 
   // Every reference a declaration makes must point at a real setting.
   void declarationInvariants() {
-    const auto exists = [](std::string_view id) {
-      return std::ranges::contains(settings(), id, &Setting::id)
-          || std::ranges::contains(widgetSettings(), id, &Setting::id);
-    };
-    for (const auto* catalog : {&settings(), &widgetSettings()}) {
-      for (const auto& s : *catalog) {
-        for (const auto* conditions : {&s.visibleWhen, &s.hiddenWhen, &s.enabledWhen}) {
-          for (const auto& c : *conditions) {
-            TEST_CHECK(exists(c.key));
-          }
+    const auto exists = [](std::string_view id) { return std::ranges::contains(settings(), id, &Setting::id); };
+    for (const auto& s : settings()) {
+      for (const auto* conditions : {&s.visibleWhen, &s.hiddenWhen, &s.enabledWhen}) {
+        for (const auto& c : *conditions) {
+          TEST_CHECK(exists(c.key));
         }
-        for (const auto* ref : {&s.inheritsFrom, &s.pairedWith, &s.fontFamilyFrom}) {
-          TEST_CHECK(ref->empty() || exists(*ref));
-        }
-        TEST_CHECK(s.path == PathKind::None || s.control == Control::Text);
-        if (s.glyph) {
-          const auto& glyph = std::get<std::string>(s.initial);
-          TEST_CHECK(s.control == Control::Text && (glyph.empty() || GlyphRegistry::contains(glyph)));
-          TEST_CHECK(!s.title().starts_with("!!"));
-        }
-        TEST_CHECK((s.storage == Storage::Widget) == !s.widgetType.empty());
+      }
+      for (const auto* ref : {&s.inheritsFrom, &s.pairedWith, &s.fontFamilyFrom}) {
+        TEST_CHECK(ref->empty() || exists(*ref));
+      }
+      TEST_CHECK(s.path == PathKind::None || s.control == Control::Text);
+      if (s.glyph) {
+        const auto& glyph = std::get<std::string>(s.initial);
+        TEST_CHECK(s.control == Control::Text && (glyph.empty() || GlyphRegistry::contains(glyph)));
+        TEST_CHECK(!s.title().starts_with("!!"));
       }
     }
     for (const auto& p : pages()) {
@@ -352,36 +374,6 @@ namespace {
     TEST_CHECK(m.set(setting("theme.source"), std::string("Custom")));
     TEST_CHECK(!m.isVisible(setting("theme.builtin")) && m.isVisible(setting("theme.custom_palette")));
     TEST_CHECK(m.hasDependents("theme.source"));
-
-    m.selectWidget("media");
-    const auto& placeholder = setting("widget.media.show_glyph");
-    TEST_CHECK(m.isVisible(placeholder) && m.set(setting("widget.media.hide_album_art"), true));
-    TEST_CHECK(!m.isVisible(placeholder));
-
-    m.selectWidget("dock");
-    const auto& combine = setting("widget.dock.combine_by_app");
-    const auto& groups = setting("widget.dock.group_by_workspace");
-    const auto& content = setting("widget.dock.workspace_group_content");
-    const auto& title = setting("widget.dock.show_window_title");
-    TEST_CHECK(m.isVisible(combine) && m.isVisible(title) && !m.isVisible(content));
-    TEST_CHECK(m.set(groups, true) && m.isVisible(content) && !m.isVisible(title));
-    TEST_CHECK(!m.set(content, std::string("invalid")));
-    TEST_CHECK(m.set(content, std::string("dots")) && !m.isVisible(combine));
-    TEST_CHECK(m.set(groups, false) && m.isVisible(combine));
-    TEST_CHECK(m.set(groups, true) && m.set(setting("widget.dock.show_running"), false));
-    TEST_CHECK(!m.isVisible(groups) && !m.isVisible(content) && !m.isVisible(combine));
-    TEST_CHECK(m.isVisible(setting("widget.dock.show_all_outputs")) && m.isVisible(title));
-    TEST_CHECK(m.set(setting("bar.position"), std::string("Right")) && !m.isVisible(title));
-    const auto& appearance = setting("widget.dock.appearance");
-    const auto checkEffects = [&](bool visible) {
-      TEST_CHECK(m.isVisible(setting("widget.dock.magnification_scale")) == visible);
-      TEST_CHECK(m.isVisible(setting("widget.dock.icon_shadow")) == visible);
-    };
-    checkEffects(false);
-    TEST_CHECK(m.set(appearance, std::string("magnified")));
-    checkEffects(true);
-    TEST_CHECK(m.set(appearance, std::string("compact")));
-    checkEffects(false);
   }
 } // namespace
 
@@ -390,6 +382,7 @@ int main() {
   i18n::Service::instance().init("en");
   stateValues();
   displayLayout();
+  widgetNavigation();
   stateEdits();
   undoReset();
   storageDeclarations();
@@ -403,7 +396,7 @@ int main() {
       TEST_CHECK(!i18n::Service::instance().lookup("settings.languages." + language).empty());
     }
   }
-  for (const auto* catalog : {&settings(), &widgetSettings(), &desktopWidgetSettings()}) {
+  for (const auto* catalog : {&settings(), &desktopWidgetSettings()}) {
     for (const auto& field : *catalog) {
       TEST_CHECK(!field.title().empty() && !field.title().starts_with("!!"));
       TEST_CHECK(endsSentence(field.description()));
@@ -776,9 +769,6 @@ int main() {
   TEST_CHECK(setting("audio.sound_theme").choices.front() == "freedesktop");
   TEST_CHECK(setting("bar.font.family").control == Control::FontFamily);
   TEST_CHECK(setting("bar.font.weight").control == Control::FontWeight);
-  TEST_CHECK(setting("widget.common.color").control == Control::Color);
-  TEST_CHECK(setting("widget.volume.device").control == Control::Segmented);
-  TEST_CHECK(setting("widget.sysmon.stat").control == Control::Choice);
   TEST_CHECK(setting("bar.position").control == Control::Segmented);
   TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
   TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);

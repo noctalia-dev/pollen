@@ -63,15 +63,6 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `auto_hide` | bool | `false` | Slide the bar out of view when the pointer leaves. |
 | `auto_hide_delay_ms` | int | `0` | Wait this many milliseconds before hiding. |
 | `auto_hide_reserve_space` | bool | `false` | Apply `reserve_space` only while the auto-hiding bar is visible. |
-| `capsule` | bool | `false` | `true` gives every widget a capsule unless `[widget.*]` sets `capsule = false`. |
-| `capsule_border` | color |  | Color role for the capsule border or hex value. |
-| `capsule_border_width` | float | `1.0` | Capsule outline thickness in logical pixels before `scale` is applied (clamped 0 to 8). |
-| `capsule_fill` | color | `"surface_container"` | Default capsule background color role or hex value. |
-| `capsule_foreground` | color |  | Default icon + label color role for capped widgets or hex value. |
-| `capsule_opacity` | float | `1.0` | Capsule background opacity (0.0 to 1.0). |
-| `capsule_padding` | float | `6.0` | Inner padding in logical pixels before `scale` is applied (clamped 0 to 48). |
-| `capsule_radius` | float |  | Default capsule corner radius in logical pixels before `scale` is applied (clamped 0 to 80). |
-| `capsule_thickness` | float | `0.76` | Widget capsule size across the bar, as a fraction of bar thickness. |
 | `center` | string array | `["clock"]` | Ordered list of widgets in the center area. |
 | `color` | color |  | Default icon + label color role for every widget on this bar or hex value. |
 | `concave_edge_corners` | bool | `true` | Curve joins inward where the bar meets the screen edge, frame or another bar, including with `fit_content`. Set to `false` or use a zero radius for square joins. |
@@ -99,6 +90,22 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `start` | string array | `["launcher", "wallpaper", "workspaces"]` | Ordered list of widgets in the start area. |
 | `thickness` | int | `34` | Bar size across its axis (height for horizontal, width for vertical), not counting the [outline](shell.md#shell-material). |
 | `widget_spacing` | int | `6` | Gap between widgets within a section. |
+
+## `[bar.<name>.widget_background]`
+
+These defaults apply to widgets on this bar, not to the bar itself.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `enabled` | bool | `false` | Draw a background behind each widget. |
+| `color` | color | `"surface_container"` | Background color role or hex value. |
+| `opacity` | float | `1.0` | Background opacity from 0 to 1. |
+| `foreground` | color |  | Icon and text color on the background. |
+| `border_color` | color |  | Outline color. |
+| `border_width` | float | `1.0` | Outline thickness in logical pixels, 0 to 8. |
+| `padding` | float | `6.0` | Inner spacing in logical pixels, 0 to 48. |
+| `radius` | float |  | Corner radius in logical pixels, 0 to 80. |
+| `thickness` | float | `0.76` | Background size across the bar as a fraction of bar thickness. |
 
 ## `[bar.<name>.dead_zone]`
 
@@ -138,7 +145,21 @@ Reusing `dock` would share its settings and pins. The name `dock_2` keeps them s
 | --- | --- | --- | --- |
 | `match` | string |  | Display to override. |
 
-## `[[bar.<name>.capsule_group]]`
+## `[[bar.<name>.group]]`
+
+Put `group:` followed by the group ID in a bar section. List the widgets inside the group instead of adding them separately to the section.
+
+```toml
+[bar.main]
+end = ["group:system", "clock"]
+
+[[bar.main.group]]
+id = "system"
+members = ["network", "volume", "battery"]
+
+[bar.main.group.background]
+enabled = false
+```
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -146,17 +167,14 @@ Reusing `dock` would share its settings and pins. The name `dock_2` keeps them s
 | `accordion_delay_ms` | int |  | How long to hover before the group expands, in milliseconds. |
 | `accordion_direction` | enum | `"end"` | Side where extra widgets appear when the group expands. |
 | `accordion_duration` | int |  | Duration of the unfold and collapse animations in milliseconds (0 to 2000, 0 is instant). |
-| `border` | color |  | Color role for the capsule border or hex value. |
-| `border_width` | float | `1.0` | Capsule outline thickness in logical pixels (clamped 0 to 8). |
 | `enabled` | bool | `true` | Show or hide the entire group on the bar. |
-| `fill` | color | `"surface_container"` | Background color role for the shared capsule or hex value. |
-| `foreground` | color |  | Icon + label color role for all widgets inside this group or hex value. |
 | `id` | string |  | Group identifier. |
 | `members` | string array | `[]` | Ordered list of widget names belonging to this group. |
-| `opacity` | float | `1.0` | Capsule background opacity (0.0 to 1.0). |
-| `padding` | float | `6.0` | Inner padding between the capsule edge and its widgets, in logical pixels (clamped 0 to 48). |
-| `radius` | float |  | Capsule corner radius in logical pixels (0 to 80). |
 | `widget_spacing` | int |  | Gap between members in logical pixels. Omit to follow the bar’s widget spacing. |
+
+## `[bar.<name>.group.background]`
+
+A group draws one shared background by default. It accepts the same keys as `[bar.<name>.widget_background]` except `thickness`. Set `enabled = false` here to remove the background without hiding the group or disabling its accordion.
 
 ## `[widget.<name>]`
 
@@ -165,15 +183,7 @@ Use a widget’s name in a bar’s `start`, `center` or `end` list. For individu
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `anchor` | bool | `false` | Pin this widget as the center lane's alignment anchor. |
-| `capsule` | bool |  | Draw a background around this widget. Omit to inherit the bar setting. |
-| `capsule_border` | color |  | Color role for the capsule border or hex value. |
-| `capsule_border_width` | float |  | Per-widget capsule outline thickness (0 to 8). |
-| `capsule_fill` | color |  | Capsule background color role or hex value. |
-| `capsule_foreground` | color |  | Icon + label color role when capsule is visible or hex value. |
-| `capsule_opacity` | float |  | Per-widget capsule background opacity. |
-| `capsule_padding` | float |  | Per-widget inner padding (0 to 48). |
-| `capsule_radius` | float |  | Per-widget corner radius (0 to 80). |
-| `color` | color |  | Icon + label color role with or without capsule or hex value. |
+| `color` | color |  | Icon and text color with or without a background. |
 | `custom_label` | string | `""` | Extra text beside the widget. |
 | `enabled` | bool | `true` | Show or hide this widget on the bar. |
 | `glyph_position` | enum | `"before"` | `"before"` places the glyph before the value (left on top/bottom bars, above on left/right bars). `"after"` swaps them. |
@@ -186,6 +196,17 @@ Use a widget’s name in a bar’s `start`, `center` or `end` list. For individu
 | `show_glyph` | bool | `true` | Show the widget icon. |
 | `show_tooltip` | bool |  | Show this widget's hover tooltips. |
 | `type` | string | `"active_window"` | Built-in widget type or plugin entry to use. |
+
+## `[widget.<name>.background]`
+
+Override individual values from `[bar.<name>.widget_background]` using the same keys except `thickness`. Omit a key to follow the bar. Grouped widgets use the group background instead.
+
+```toml
+[widget.clock.background]
+enabled = true
+color = "primary"
+foreground = "on_primary"
+```
 
 ## `[widget.<name>.font]`
 
@@ -201,6 +222,15 @@ Omit a key to use the bar's value.
 ## `[widget.<name>.actions]`
 
 Use a desktop command without the `pollen-msg` prefix, or `none` to disable a gesture. Quote arguments containing spaces, for example `left = 'notification-show "Hello there"'`. Only `exec` runs a shell command.
+
+A widget binding takes precedence over the bar’s binding, then the widget type’s defaults. Remove the binding to follow those defaults again. Middle-click normally opens the clicked widget’s settings. Clicks reserved for individual items, such as Dock icons, cannot be reassigned.
+
+```toml
+[widget.clock.actions]
+left = "panel-toggle control-center calendar"
+right = "none"
+middle = "settings-open-widget"
+```
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

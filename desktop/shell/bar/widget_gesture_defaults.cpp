@@ -1,7 +1,8 @@
 #include "shell/bar/widget_gesture_defaults.h"
 
-#include "cli/schema_capture.h"
+#include "cli/schema_msg.h"
 #include "core/log.h"
+#include "pollen-desktop-ipc/plugin_id.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "scripting/plugin_registry.h"
 #include "shell/bar/widgets/volume_widget_definition.h"
@@ -16,7 +17,7 @@ namespace pollen::desktop::bar {
     constexpr std::array<GestureBinding, 1> kBuiltinDefaults{
         // Middle click opens the widget's own settings; `settings-open-widget` resolves the target
         // from the invoking widget.
-        GestureBinding{Gesture::Middle, "settings-open-widget"},
+        GestureBinding{Gesture::Middle, cli::msg::settingsOpenWidget.name},
     };
 
     constexpr std::array<GestureBinding, 1> kDeadZoneDefaults{
@@ -151,17 +152,24 @@ namespace pollen::desktop::bar {
 
     // A plugin [[widget]] entry declares its defaults in plugin.toml, where the settings GUI can
     // read them too. The manifest parser keeps them as strings, so the vocabulary is checked here.
-    std::vector<GestureBinding> pluginGestureDefaults(std::string_view type) {
+    const scripting::PluginEntry* pluginWidget(std::string_view type) {
+      if (!ipc::isValidPluginEntryId(type)) {
+        return nullptr;
+      }
       auto& registry = scripting::PluginRegistry::instance();
       registry.ensureScanned();
       const auto resolved = registry.resolve(type);
-      if (!resolved.has_value() || resolved->entry->kind != scripting::PluginEntryKind::Widget) {
+      return resolved && resolved->entry->kind == scripting::PluginEntryKind::Widget ? resolved->entry : nullptr;
+    }
+
+    std::vector<GestureBinding> pluginGestureDefaults(std::string_view type) {
+      const auto* entry = pluginWidget(type);
+      if (!entry || !entry->widgetCapabilities.actions) {
         return {};
       }
-
       std::vector<GestureBinding> bindings;
-      bindings.reserve(resolved->entry->widgetActions.size());
-      for (const auto& [gestureKey, action] : resolved->entry->widgetActions) {
+      bindings.reserve(entry->widgetActions.size());
+      for (const auto& [gestureKey, action] : entry->widgetActions) {
         const auto gesture = parseGestureKey(gestureKey);
         if (!gesture.has_value()) {
           kLog.error("{}: [widget.actions] '{}' is not a gesture", type, gestureKey);
@@ -198,21 +206,32 @@ namespace pollen::desktop::bar {
     return pluginGestureDefaults(type);
   }
 
-  GestureMask reservedGesturesForType(std::string_view type) noexcept {
+  GestureMask reservedGesturesForType(std::string_view type) {
     for (const auto& entry : kTypeReserved) {
       if (entry.type == type) {
         return entry.gestures;
       }
     }
-    return {};
+    GestureMask mask;
+    const auto* plugin = pluginWidget(type);
+    if (type == "spacer" || (plugin && !plugin->widgetCapabilities.actions)) {
+      for (auto gesture : allGestures()) {
+        mask.set(gesture);
+      }
+    }
+    return mask;
   }
 
   std::unordered_map<std::string, std::string>
   defaultActionsForType(std::string_view type, const WidgetConfig* config) {
     std::unordered_map<std::string, std::string> actions;
-    const auto apply = [&actions](std::span<const GestureBinding> bindings) {
+    const auto reserved = reservedGesturesForType(type);
+    const bool plugin = ipc::isValidPluginEntryId(type);
+    const auto apply = [&](std::span<const GestureBinding> bindings) {
       for (const auto& binding : bindings) {
-        actions[std::string(gestureConfigKey(binding.gesture))] = std::string(binding.action);
+        if (!reserved.contains(binding.gesture) && (!plugin || parseWidgetAction(binding.action))) {
+          actions[std::string(gestureConfigKey(binding.gesture))] = binding.action;
+        }
       }
     };
     apply(builtinGestureDefaults());

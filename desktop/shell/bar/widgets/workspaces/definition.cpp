@@ -250,8 +250,8 @@ const pollen::desktop::bar::WidgetDefinition<WorkspacesWidgetOptions>& workspace
       .commonOverrides =
           {
               {
-                  .key = "capsule_radius",
-                  .descriptionKey = "settings.widgets.settings.capsule-radius.workspaces-description",
+                  .key = "background.radius",
+                  .descriptionKey = "settings.widgets.settings.background.radius.workspaces-description",
                   .visibleWhen = regularStyleOnly(),
               },
           },

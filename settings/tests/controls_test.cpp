@@ -1,4 +1,5 @@
 #include "app/navigation.h"
+#include "backends/desktop/bars.h"
 #include "core/application_identity.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
@@ -504,7 +505,7 @@ namespace {
                     }};
     });
     dialogs.sync(*root, renderer);
-    const auto& local = setting("widget.common.font.family");
+    const auto& local = setting("widget.clock.font.family");
     auto widgetFamily = parts::fontFamilyControl(dialogs, model, local, 240, true, apply(local));
     child<Button>(*widgetFamily, 0).inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
     dialogs.sync(*root, renderer);
@@ -532,18 +533,27 @@ namespace {
     };
     auto weight = select(setting("bar.font.weight"));
     TEST_CHECK(weight->selectedText() == "Medium");
-    auto widget = select(setting("widget.common.font.weight"));
-    TEST_CHECK(widget->selectedText() == "Inherit");
-    widget->setSelectedIndex(1);
-    TEST_CHECK(!std::get<std::string>(model.get("widget.common.font.weight")).empty());
+    const auto& widgetWeight = setting("widget.clock.font.weight");
+    auto widget = select(widgetWeight);
+    TEST_CHECK(widget->selectedText() == weight->selectedText());
     widget->setSelectedIndex(0);
-    TEST_CHECK(std::get<std::string>(model.get("widget.common.font.weight")).empty());
+    TEST_CHECK(model.get(widgetWeight) != model.get("bar.font.weight"));
+    model.resetWidgetField(widgetWeight);
+    TEST_CHECK(model.get(widgetWeight) == model.get("bar.font.weight"));
   }
 } // namespace
 
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  Model schema;
+  desktop::loadWidgetCatalog(schema, desktop::Json::parse(R"([
+    {"type":"dock","fields":[
+      {"key":"magnification_scale","control":"double","default":1.45,"min":1,"max":2,"step":0.05}]},
+    {"type":"clock","fields":[
+      {"key":"font.family","control":"string","default":"","inherits_from_bar":true},
+      {"key":"font.weight","control":"int","default":500,"inherits_from_bar":true}]}
+  ])"));
   KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
     return !mods && KeySymbol::isEnterOrSpace(key);
   });
