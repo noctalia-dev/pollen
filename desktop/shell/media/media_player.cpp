@@ -6,6 +6,7 @@
 #include "i18n/i18n.h"
 #include "net/http_client.h"
 #include "pipewire/pipewire_spectrum.h"
+#include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
 #include "shell/visuals/audio_visualizer.h"
 #include "time/time_format.h"
@@ -32,10 +33,15 @@ namespace {
   constexpr float kSliderTrackHeight = Style::sliderTrackHeight * 2.0F / 3.0F;
   constexpr float kSeekBarHeight = kSliderThumbSize + 2 * Style::spaceXs;
   constexpr float kVisualizerAlpha = 0.6F;
+  // Keeps the controls clear of the wave's base.
+  constexpr float kControlsLift = Style::spaceLg;
   // Height of everything under the artwork and track.
-  constexpr float kTransportHeight = kPlaySize + kSeekBarHeight + Style::fontSizeCaption + 3 * Style::spaceSm;
-  // Room for title, artist and album under the artwork, so the size does not change between tracks.
-  constexpr float kVerticalTrackHeight = (2 * Style::fontSizeHeader + Style::fontSizeTitle) * 1.5F + 2 * Style::spaceSm;
+  constexpr float kTransportHeight = Style::spaceMd + kPlaySize + kControlsLift;
+  // Room for title, artist, album and timeline under the artwork, so the size does not change between tracks.
+  constexpr float kVerticalTrackHeight =
+      (2 * Style::fontSizeHeader + Style::fontSizeTitle + Style::fontSizeCaption) * 1.5F
+      + 3 * Style::spaceSm
+      + kSeekBarHeight;
   constexpr float kControlsWidth = 4 * kControlSize + kPlaySize + 4 * Style::spaceMd;
 
   // Steps keep a widget that is being resized from decoding the artwork again for every pixel.
@@ -75,7 +81,8 @@ std::unique_ptr<Flex> MediaPlayer::create(float scale) {
   visualizer->setWave(true);
   visualizer->setValues(std::vector<float>(kAudioSpectrumWaveBands, 0.0F));
   visualizer->tick(0.0F);
-  visualizer->setOpacity(kVisualizerAlpha);
+  visualizer->setOpacity(0.0F);
+  visualizer->setVisible(false);
   visualizer->setParticipatesInLayout(false);
   visualizer->setHitTestVisible(false);
   visualizer->setZIndex(-1);
@@ -110,52 +117,69 @@ std::unique_ptr<Flex> MediaPlayer::create(float scale) {
               })
           ),
           ui::column(
-              {.out = &m_view.track, .align = FlexAlign::Stretch, .justify = FlexJustify::Center, .flexGrow = 1.0F},
-              ui::label(
-                  {.out = &m_view.title,
-                   .text = i18n::tr("control-center.media.nothing-playing"),
-                   .font = {.weight = FontWeight::Bold},
-                   .maxLines = 1}
+              {.out = &m_view.track, .align = FlexAlign::Stretch, .flexGrow = 1.0F},
+              ui::column(
+                  {.out = &m_view.names, .align = FlexAlign::Stretch, .justify = FlexJustify::Center, .flexGrow = 1.0F},
+                  ui::label(
+                      {.out = &m_view.title,
+                       .text = i18n::tr("control-center.media.nothing-playing"),
+                       .font = {.weight = FontWeight::Bold},
+                       .maxLines = 1}
+                  ),
+                  ui::label(
+                      {.out = &m_view.artist, .text = i18n::tr("control-center.media.start-playback"), .maxLines = 1}
+                  ),
+                  ui::label(
+                      {.out = &m_view.album,
+                       .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+                       .maxLines = 1,
+                       .visible = false}
+                  )
               ),
-              ui::label(
-                  {.out = &m_view.artist, .text = i18n::tr("control-center.media.start-playback"), .maxLines = 1}
-              ),
-              ui::label(
-                  {.out = &m_view.album,
-                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                   .maxLines = 1,
-                   .visible = false}
+              ui::column(
+                  {.align = FlexAlign::Stretch},
+                  ui::slider({
+                      .out = &m_view.progress,
+                      .minValue = 0.0F,
+                      .maxValue = 100.0F,
+                      .step = 1.0F,
+                      .wheelAdjustEnabled = false,
+                      .onValueChanged =
+                          [this](double seconds) {
+                            if (!m_syncingProgress) {
+                              holdSeek(seconds);
+                            }
+                          },
+                      .onDragEnd = [this] { commitSeek(); },
+                  }),
+                  ui::row(
+                      {.justify = FlexJustify::SpaceBetween}, ui::label({.out = &m_view.elapsed}),
+                      ui::label({.out = &m_view.duration})
+                  )
               )
           )
       )
   );
-  root->addChild(
-      ui::slider({
-          .out = &m_view.progress,
-          .minValue = 0.0F,
-          .maxValue = 100.0F,
-          .step = 1.0F,
-          .wheelAdjustEnabled = false,
-          .onValueChanged =
-              [this](double seconds) {
-                if (!m_syncingProgress) {
-                  holdSeek(seconds);
-                }
-              },
-          .onDragEnd = [this] { commitSeek(); },
-      })
-  );
-  root->addChild(
-      ui::row(
-          {.justify = FlexJustify::SpaceBetween}, ui::label({.out = &m_view.elapsed}),
-          ui::label({.out = &m_view.duration})
-      )
-  );
   root->addChild(createControls());
+  for (auto* label : {m_view.title, m_view.artist, m_view.album}) {
+    scrollOnHover(*label);
+  }
   applyScale();
   setVertical(m_vertical);
   syncVisualizer();
   return root;
+}
+
+// Cut-off text ends in an ellipsis at rest, which the label's own hover-only scrolling does not draw.
+void MediaPlayer::scrollOnHover(Label& label) {
+  const auto scroll = [this, &label](bool enabled) {
+    label.setAutoScroll(enabled);
+    label.setHitTestVisible(true);
+    m_host.requestLayout();
+  };
+  label.setHitTestVisible(true);
+  label.setOnEnter([scroll](const InputArea::PointerData&) { scroll(true); });
+  label.setOnLeave([scroll] { scroll(false); });
 }
 
 std::unique_ptr<Flex> MediaPlayer::createControls() {
@@ -208,12 +232,14 @@ void MediaPlayer::setScale(float scale) {
 }
 
 void MediaPlayer::applyScale() {
-  m_view.root->setGap(Style::spaceSm * m_scale);
+  m_view.root->setGap(Style::spaceMd * m_scale);
+  m_view.root->setPadding(0.0F, 0.0F, kControlsLift * m_scale, 0.0F);
   m_view.header->setGap(Style::spaceLg * m_scale);
   m_view.artworkFrame->setStyleRadius(Style::radiusXl, m_scale);
   m_view.artworkGlyph->setGlyphSize(Style::baseGlyphSize * 3 * m_scale);
   m_view.artwork->setStyleRadius(Style::radiusXl, m_scale);
   m_view.track->setGap(Style::spaceSm * m_scale);
+  m_view.names->setGap(Style::spaceSm * m_scale);
   m_view.title->setFontSize(Style::fontSizeHeader * m_scale);
   m_view.artist->setFontSize(Style::fontSizeHeader * m_scale);
   m_view.album->setFontSize(Style::fontSizeTitle * m_scale);
@@ -268,6 +294,7 @@ void MediaPlayer::setTextShadow(bool shadow) {
 void MediaPlayer::reset() {
   setActive(false);
   m_view = {};
+  m_visualizerShown = false;
   m_displayed = {};
   m_seek.reset();
   m_artUrl.clear();
@@ -399,7 +426,7 @@ void MediaPlayer::showProgress(const MprisPlayerInfo& player, Clock::time_point 
     liveUs = std::min(liveUs, player.lengthUs);
   }
 
-  const bool samePlayer = m_displayed.busName == player.busName || (m_seek && m_seek->busName == player.busName);
+  const bool sameTrack = m_displayed.busName == player.busName && m_displayed.trackSignature == signature;
   // A new track ends a seek still waiting on the previous one, and the hold after it, so the bar starts at 0:00.
   if (m_displayed.busName == player.busName
       && !m_displayed.trackSignature.empty()
@@ -420,8 +447,7 @@ void MediaPlayer::showProgress(const MprisPlayerInfo& player, Clock::time_point 
 
   const bool settling = now < m_settleUntil;
   // Some players briefly report the start of the track while they keep playing.
-  const bool regressed = m_displayed.busName == player.busName
-      && m_displayed.trackSignature == signature
+  const bool regressed = sameTrack
       && m_displayed.playbackStatus == "Playing"
       && isPlaying(player)
       && m_displayed.positionUs >= kRegressionFloorUs
@@ -434,7 +460,7 @@ void MediaPlayer::showProgress(const MprisPlayerInfo& player, Clock::time_point 
     shownUs = m_displayed.positionUs;
   }
 
-  const std::int64_t lengthUs = player.lengthUs > 0 ? player.lengthUs : samePlayer ? m_displayed.lengthUs : 0;
+  const std::int64_t lengthUs = player.lengthUs > 0 ? player.lengthUs : sameTrack ? m_displayed.lengthUs : 0;
   m_displayed = {
       .busName = player.busName,
       .trackSignature = signature,
@@ -446,15 +472,17 @@ void MediaPlayer::showProgress(const MprisPlayerInfo& player, Clock::time_point 
 
   auto& slider = *m_view.progress;
   m_syncingProgress = true;
-  slider.setEnabled(player.canSeek && (lengthUs > 0 || slider.dragging() || m_seek || settling));
-  if (lengthUs > 0) {
-    slider.setRange(0.0, static_cast<double>(lengthUs) / 1'000'000.0);
-  }
+  // Streams have no length: the bar stays empty while the elapsed time keeps counting.
+  const double length = static_cast<double>(lengthUs) / 1'000'000.0;
+  slider.setEnabled(player.canSeek && lengthUs > 0);
+  slider.setRange(0.0, lengthUs > 0 ? length : 100.0);
   if (!slider.dragging()) {
-    slider.setValue(std::clamp(static_cast<double>(shownUs) / 1'000'000.0, 0.0, std::max(0.0, slider.maxValue())));
+    slider.setValue(std::min(static_cast<double>(shownUs) / 1'000'000.0, length));
   }
   m_syncingProgress = false;
-  m_view.elapsed->setText(formatClockTime(static_cast<std::int64_t>(slider.value())));
+  m_view.elapsed->setText(
+      formatClockTime(slider.dragging() ? static_cast<std::int64_t>(slider.value()) : shownUs / 1'000'000)
+  );
   m_view.duration->setText(lengthUs > 0 ? formatClockTime(lengthUs / 1'000'000) : "—");
 }
 
@@ -523,17 +551,17 @@ void MediaPlayer::commitSeek() {
 bool MediaPlayer::needsFrameTick() const {
   return m_view.visualizer != nullptr
       && m_spectrumListenerId != 0
-      && (!m_spectrum->idle() || !m_view.visualizer->converged() || m_view.visualizer->visible());
+      && (!m_spectrum->idle() || !m_view.visualizer->converged() || m_visualizerShown);
 }
 
 bool MediaPlayer::onFrameTick(float deltaMs) {
   if (m_view.visualizer == nullptr || m_spectrumListenerId == 0) {
     return false;
   }
-  const bool wasVisible = m_view.visualizer->visible();
+  const bool wasShown = m_visualizerShown;
   syncVisualizer();
   pullSpectrum();
-  return m_view.visualizer->advance(deltaMs, !m_spectrum->idle()) || m_view.visualizer->visible() != wasVisible;
+  return m_view.visualizer->advance(deltaMs, !m_spectrum->idle()) || m_visualizerShown != wasShown;
 }
 
 void MediaPlayer::pullSpectrum() {
@@ -562,14 +590,33 @@ void MediaPlayer::syncVisualizer() {
   if (m_spectrum != nullptr) {
     const bool listen = m_active && m_visualizerEnabled;
     if (listen && m_spectrumListenerId == 0) {
-      // Going idle also needs a tick, to hide the wave.
+      // Going idle also needs a tick, to fade the wave out.
       m_spectrumListenerId =
           m_spectrum->addChangeListener(kAudioSpectrumWaveBands, [this] { m_host.requestFrameTick(); });
     } else if (!listen && m_spectrumListenerId != 0) {
       m_spectrum->removeChangeListener(std::exchange(m_spectrumListenerId, 0));
     }
   }
-  if (m_view.visualizer != nullptr) {
-    m_view.visualizer->setVisible(m_visualizerEnabled && m_spectrum != nullptr && !m_spectrum->idle());
+  const bool show = m_visualizerEnabled && m_spectrum != nullptr && !m_spectrum->idle();
+  auto* wave = m_view.visualizer;
+  if (wave == nullptr || show == m_visualizerShown) {
+    return;
   }
+  m_visualizerShown = show;
+  const float opacity = show ? kVisualizerAlpha : 0.0F;
+  if (show) {
+    wave->setVisible(true);
+  }
+  auto* animations = wave->animationManager();
+  if (animations == nullptr) {
+    wave->setOpacity(opacity);
+    wave->setVisible(show);
+    return;
+  }
+  animations->cancelForOwner(wave);
+  animations->animate(
+      wave->opacity(), opacity, Style::animSlow, Easing::EaseOutCubic, [wave](float value) { wave->setOpacity(value); },
+      [wave, show] { wave->setVisible(show); }, wave
+  );
+  m_host.requestFrameTick();
 }
