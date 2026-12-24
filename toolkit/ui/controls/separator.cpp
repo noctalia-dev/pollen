@@ -136,7 +136,6 @@ void Separator::applyPalette() {
               {GradientStop{0.0F, startEdge}, GradientStop{0.0F, startEdge}, GradientStop{fade, opaque},
                GradientStop{1.0F, opaque}},
           .radius = 0.0F,
-          .softness = 0.0F,
           .borderWidth = 0.0F,
       }
   );
@@ -151,7 +150,6 @@ void Separator::applyPalette() {
               {GradientStop{0.0F, opaque}, GradientStop{1.0F - fade, opaque}, GradientStop{1.0F, endEdge},
                GradientStop{1.0F, endEdge}},
           .radius = 0.0F,
-          .softness = 0.0F,
           .borderWidth = 0.0F,
       }
   );

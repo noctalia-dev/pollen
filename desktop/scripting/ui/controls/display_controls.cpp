@@ -149,11 +149,6 @@ namespace ui {
         } else {
           box->clearBorder();
         }
-        if (const double* softness = numProp(desired, "softness")) {
-          box->setSoftness(static_cast<float>(*softness));
-        } else {
-          box->setSoftness(1.0F);
-        }
         const float boxWidth = width != nullptr ? ctx.scaled(*width) : node.width();
         const float boxHeight = height != nullptr ? ctx.scaled(*height) : node.height();
         box->setSize(boxWidth, boxHeight);
@@ -492,7 +487,7 @@ namespace ui {
     static const std::array kTypes = {
         ControlType{
             .name = "box",
-            .props = {"height", "fill", "radius", "border", "borderWidth", "softness", "onClick", "onHover", "tooltip"},
+            .props = {"height", "fill", "radius", "border", "borderWidth", "onClick", "onHover", "tooltip"},
             .create = createDefault<Box>,
             .binding = BoxBinding{},
             .wrapper = InputWrapper::Activation,

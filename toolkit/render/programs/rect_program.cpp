@@ -51,121 +51,32 @@ uniform vec4 u_gradient_color0;
 uniform vec4 u_gradient_color1;
 uniform vec4 u_gradient_color2;
 uniform vec4 u_gradient_color3;
-uniform vec4 u_corner_shapes; // tl, tr, br, bl: 0 = convex, 1 = concave
-uniform vec4 u_logical_inset; // left, top, right, bottom
 uniform vec4 u_radii;  // tl, tr, br, bl
-uniform int u_no_aa;
-uniform int u_invert_fill;
 uniform float u_border_width;
 uniform int u_axis_aligned;
 varying vec2 v_pixel;
 
-// Exact Euclidean signed distance and canonical gradient (d, dd/duf, dd/dva) for
-// a single concave flare occupying uf in [-rad, 0], va in [0, rad] outside the
-// quarter circle centered at (-rad, rad), joined seamlessly to body {uf>=0, va>=0}.
-vec3 sd_flare(float uf, float va, float rad) {
-    if (va < 0.0) {
-        float dx = min(uf + rad, 0.0);
-        float l = length(vec2(dx, va));
-        return l > 1e-5 ? vec3(l, dx / l, va / l) : vec3(-va, 0.0, -1.0);
-    }
-    if (uf < -rad) {
-        vec2 da = vec2(uf + rad, va);
-        float la = length(da);
-        vec2 db = vec2(uf, min(va - rad, 0.0));
-        float lb = length(db);
-        if (la < lb) {
-            return vec3(la, da / max(la, 1e-5));
-        }
-        if (va < rad) {
-            return vec3(lb, db / max(lb, 1e-5));
-        }
-        return vec3(-uf, -1.0, 0.0);
-    }
-    if (va <= rad) {
-        vec2 dc = vec2(uf + rad, va - rad);
-        float lc = length(dc);
-        float d_arc = rad - lc;
-        float d_top = -va;
-        if (d_top > d_arc) {
-            return vec3(d_top, 0.0, -1.0);
-        }
-        return lc > 1e-5 ? vec3(d_arc, -dc / lc) : vec3(d_arc, -1.0, 0.0);
-    }
-    return -uf > -va ? vec3(-uf, -1.0, 0.0) : vec3(-va, 0.0, -1.0);
-}
-
-// Exact 4-quadrant Euclidean SDF + unit outward screen-space normal (distance, nx, ny)
-// for any combination of convex and concave corners with optional visual inset clipping.
-vec3 shape_sdf(vec2 point, vec2 size, vec4 radii, vec4 corner_shapes, vec4 logical_inset) {
-    vec4 safe_inset = max(logical_inset, vec4(0.0));
-    vec2 body_min = min(safe_inset.xy, size);
-    vec2 body_max = max(body_min, size - safe_inset.zw);
-    vec2 body_size = max(body_max - body_min, vec2(0.0));
-    float max_radius = max(min(body_size.x, body_size.y) * 0.5, 0.0);
-    vec4 r = clamp(radii, vec4(0.0), vec4(max_radius));
-
-    vec2 body_center = 0.5 * (body_min + body_max);
-    vec2 half_body = 0.5 * body_size;
-    bool left_half = point.x < body_center.x;
-    bool top_half = point.y < body_center.y;
-    float sx = left_half ? -1.0 : 1.0;
-    float sy = top_half ? -1.0 : 1.0;
+// Exact Euclidean rounded-rect SDF + unit outward screen-space normal (distance, nx, ny).
+vec3 shape_sdf(vec2 point, vec2 size, vec4 radii) {
+    vec2 half_size = 0.5 * size;
+    vec4 r = clamp(radii, vec4(0.0), vec4(min(half_size.x, half_size.y)));
+    vec2 p = point - half_size;
+    bool left_half = p.x < 0.0;
+    bool top_half = p.y < 0.0;
+    vec2 side = vec2(left_half ? -1.0 : 1.0, top_half ? -1.0 : 1.0);
     float radius = left_half ? (top_half ? r.x : r.w) : (top_half ? r.y : r.z);
-    float shape_flag = left_half
-        ? (top_half ? corner_shapes.x : corner_shapes.w)
-        : (top_half ? corner_shapes.y : corner_shapes.z);
-    bool concave = shape_flag > 0.5;
-    float ix = left_half ? body_min.x : (size.x - body_max.x);
-    float iy = top_half ? body_min.y : (size.y - body_max.y);
 
-    float u = half_body.x - abs(point.x - body_center.x);
-    float v = half_body.y - abs(point.y - body_center.y);
-    vec3 duv;
-    if (!concave || radius <= 0.0 || (ix <= 0.0 && iy <= 0.0)) {
-        float rc = concave ? 0.0 : radius;
-        vec2 q = vec2(rc - u, rc - v);
-        if (q.x > 0.0 && q.y > 0.0) {
-            float l = length(q);
-            duv = vec3(l - rc, -q / l);
-        } else if (q.x > q.y) {
-            duv = vec3(q.x - rc, -1.0, 0.0);
-        } else {
-            duv = vec3(q.y - rc, 0.0, -1.0);
-        }
-    } else if (ix > 0.0 && iy <= 0.0) {
-        duv = sd_flare(u, v, radius);
-    } else if (iy > 0.0 && ix <= 0.0) {
-        vec3 fv = sd_flare(v, u, radius);
-        duv = vec3(fv.x, fv.z, fv.y);
-    } else {
-        vec3 fa = sd_flare(u, v, radius);
-        vec3 fb_raw = sd_flare(v, u, radius);
-        vec3 fb = vec3(fb_raw.x, fb_raw.z, fb_raw.y);
-        duv = fa.x < fb.x ? fa : fb;
+    vec2 q = abs(p) - half_size + vec2(radius);
+    if (q.x > 0.0 && q.y > 0.0) {
+        float l = length(q);
+        return vec3(l - radius, side * (q / l));
     }
-
-    vec3 sh = vec3(duv.x, -sx * duv.y, -sy * duv.z);
-    vec2 sv = vec2(point.x < 0.5 * size.x ? -1.0 : 1.0, point.y < 0.5 * size.y ? -1.0 : 1.0);
-    vec2 vc = abs(point - 0.5 * size) - 0.5 * size;
-    vec3 vclip;
-    if (vc.x > 0.0 && vc.y > 0.0) {
-        float l = length(vc);
-        vclip = vec3(l, sv * (vc / l));
-    } else if (vc.x > vc.y) {
-        vclip = vec3(vc.x, sv.x, 0.0);
-    } else {
-        vclip = vec3(vc.y, 0.0, sv.y);
-    }
-    return vclip.x > sh.x ? vclip : sh;
+    return q.x > q.y ? vec3(q.x - radius, side.x, 0.0) : vec3(q.y - radius, 0.0, side.y);
 }
 )";
 
   constexpr std::string_view kFragmentShaderSuffix = R"(
 float coverage_for(vec3 sdf) {
-    if (u_no_aa == 1) {
-        return 1.0 - step(0.0, sdf.x);
-    }
     if (u_axis_aligned == 1) {
         return square_coverage(sdf.x, sdf.yz);
     }
@@ -200,54 +111,12 @@ void main() {
     float dev_scale = min(u_pixel_scale.x, u_pixel_scale.y);
     vec2 local_point = v_pixel * u_pixel_scale;
     vec2 rect_size = u_rect_size * u_pixel_scale;
-    vec4 rect_inset = vec4(
-        u_logical_inset.x * u_pixel_scale.x,
-        u_logical_inset.y * u_pixel_scale.y,
-        u_logical_inset.z * u_pixel_scale.x,
-        u_logical_inset.w * u_pixel_scale.y
-    );
     vec4 rect_radii = u_radii * dev_scale;
     float border_width = u_border_width * dev_scale;
     vec2 uv = clamp(v_pixel / max(u_rect_size, vec2(1e-5)), vec2(0.0), vec2(1.0));
 
-    bool any_concave = u_corner_shapes.x > 0.5 || u_corner_shapes.y > 0.5 || u_corner_shapes.z > 0.5 || u_corner_shapes.w > 0.5;
-    bool border = border_width > 0.0 && u_border_color.a > 0.0;
-    int shape_count = border && !any_concave ? 2 : 1;
-
-    // shape_sdf is large, and the compiler inlines every call site. One call in
-    // a loop whose trip count comes from uniforms cannot be unrolled, so the compiled
-    // shader holds a single copy. Shape 0 is the rect, shape 1 the border's inner edge.
-    vec3 outer_sdf = vec3(0.0);
-    vec3 inner_sdf = vec3(0.0);
-    float eff_border_width = border_width;
-    for (int i = 0; i < shape_count; ++i) {
-        vec2 point = local_point;
-        vec2 size = rect_size;
-        vec4 radii = rect_radii;
-        vec4 inset = rect_inset;
-        if (i == 1) {
-            point = local_point - vec2(eff_border_width);
-            size = max(rect_size - vec2(eff_border_width * 2.0), vec2(0.0));
-            radii = max(rect_radii - vec4(eff_border_width), vec4(0.0));
-            inset = max(rect_inset - vec4(eff_border_width), vec4(0.0));
-        }
-        vec3 sdf = shape_sdf(point, size, radii, u_corner_shapes, inset);
-        if (i == 0) {
-            outer_sdf = sdf;
-            // Snap axis-aligned border segments to whole device pixels while keeping curved
-            // segments at least their unrounded device width so 45-degree arcs do not thin.
-            if (border && u_axis_aligned == 1) {
-                float snapped_w = max(1.0, floor(border_width + 0.5));
-                float curve_t = smoothstep(0.0, 0.18, min(abs(outer_sdf.y), abs(outer_sdf.z)));
-                eff_border_width = mix(snapped_w, max(snapped_w, border_width), curve_t);
-            }
-        } else {
-            inner_sdf = sdf;
-        }
-    }
-
+    vec3 outer_sdf = shape_sdf(local_point, rect_size, rect_radii);
     float outer_coverage = coverage_for(outer_sdf);
-    if (u_invert_fill == 1) outer_coverage = 1.0 - outer_coverage;
 
     float gradient_pos = clamp(dot(uv, u_gradient_direction), 0.0, 1.0);
     vec4 fill_base;
@@ -259,7 +128,7 @@ void main() {
         fill_base = gradient_fill(gradient_pos);
     }
 
-    if (!border) {
+    if (border_width <= 0.0 || u_border_color.a <= 0.0) {
         float out_alpha = fill_base.a * outer_coverage;
         if (out_alpha <= 0.0) {
             discard;
@@ -268,11 +137,19 @@ void main() {
         return;
     }
 
-    if (any_concave) {
-        inner_sdf = vec3(outer_sdf.x + eff_border_width, outer_sdf.yz);
+    // Snap axis-aligned border segments to whole device pixels while keeping curved
+    // segments at least their unrounded device width so 45-degree arcs do not thin.
+    if (u_axis_aligned == 1) {
+        float snapped_w = max(1.0, floor(border_width + 0.5));
+        float curve_t = smoothstep(0.0, 0.18, min(abs(outer_sdf.y), abs(outer_sdf.z)));
+        border_width = mix(snapped_w, max(snapped_w, border_width), curve_t);
     }
-    bool inner_collapsed = rect_size.x <= eff_border_width * 2.0 || rect_size.y <= eff_border_width * 2.0;
-    float inner_coverage = inner_collapsed ? 0.0 : coverage_for(inner_sdf);
+    vec2 inner_size = rect_size - vec2(border_width * 2.0);
+    float inner_coverage = 0.0;
+    if (inner_size.x > 0.0 && inner_size.y > 0.0) {
+        vec4 inner_radii = max(rect_radii - vec4(border_width), vec4(0.0));
+        inner_coverage = coverage_for(shape_sdf(local_point - vec2(border_width), inner_size, inner_radii));
+    }
     float fill_cov = min(inner_coverage, outer_coverage);
     float ring_cov = max(outer_coverage - fill_cov, 0.0);
 
@@ -339,11 +216,7 @@ void RectProgram::ensureInitialized() {
   m_gradientColor1Location = glGetUniformLocation(m_program.id(), "u_gradient_color1");
   m_gradientColor2Location = glGetUniformLocation(m_program.id(), "u_gradient_color2");
   m_gradientColor3Location = glGetUniformLocation(m_program.id(), "u_gradient_color3");
-  m_cornerShapesLocation = glGetUniformLocation(m_program.id(), "u_corner_shapes");
-  m_logicalInsetLocation = glGetUniformLocation(m_program.id(), "u_logical_inset");
   m_radiiLocation = glGetUniformLocation(m_program.id(), "u_radii");
-  m_noAaLocation = glGetUniformLocation(m_program.id(), "u_no_aa");
-  m_invertFillLocation = glGetUniformLocation(m_program.id(), "u_invert_fill");
   m_borderWidthLocation = glGetUniformLocation(m_program.id(), "u_border_width");
   m_axisAlignedLocation = glGetUniformLocation(m_program.id(), "u_axis_aligned");
   m_transformLocation = glGetUniformLocation(m_program.id(), "u_transform");
@@ -364,10 +237,6 @@ void RectProgram::ensureInitialized() {
       || m_gradientColor1Location < 0
       || m_gradientColor2Location < 0
       || m_gradientColor3Location < 0
-      || m_invertFillLocation < 0
-      || m_noAaLocation < 0
-      || m_cornerShapesLocation < 0
-      || m_logicalInsetLocation < 0
       || m_borderWidthLocation < 0
       || m_axisAlignedLocation < 0
       || m_transformLocation < 0) {
@@ -392,11 +261,7 @@ void RectProgram::destroy() {
   m_gradientColor1Location = -1;
   m_gradientColor2Location = -1;
   m_gradientColor3Location = -1;
-  m_cornerShapesLocation = -1;
-  m_logicalInsetLocation = -1;
   m_radiiLocation = -1;
-  m_noAaLocation = -1;
-  m_invertFillLocation = -1;
   m_borderWidthLocation = -1;
   m_axisAlignedLocation = -1;
   m_transformLocation = -1;
@@ -427,10 +292,9 @@ void RectProgram::draw(
   Mat3 drawTransform = transform;
   float drawWidth = width;
   float drawHeight = height;
-  RectInsets drawInset = style.logicalInset;
   const float drawBorderWidth = std::max(0.0F, style.borderWidth);
 
-  const bool snapUnitAligned = !style.noAa && isUnitAxisAligned(transform);
+  const bool snapUnitAligned = isUnitAxisAligned(transform);
   if (snapUnitAligned) {
     const float origTx = transform.m[6];
     const float origTy = transform.m[7];
@@ -440,22 +304,12 @@ void RectProgram::draw(
     drawTransform.m[7] = std::round(origTy * sy) / sy;
     drawWidth = snapSpanToBufferPixels(origTx, width, signX, sx);
     drawHeight = snapSpanToBufferPixels(origTy, height, signY, sy);
-    const auto snapInset = [](float v, float s) {
-      if (v <= 0.0F) {
-        return 0.0F;
-      }
-      return std::round(v * s) / s;
-    };
-    drawInset.left = snapInset(drawInset.left, sx);
-    drawInset.right = snapInset(drawInset.right, sx);
-    drawInset.top = snapInset(drawInset.top, sy);
-    drawInset.bottom = snapInset(drawInset.bottom, sy);
   }
 
   const float maxBorderWidth = snapUnitAligned && drawBorderWidth > 0.0F
       ? std::max(drawBorderWidth, std::max(1.0F, std::round(drawBorderWidth * minDevScale)) / minDevScale)
       : drawBorderWidth;
-  const float padding = std::max(maxBorderWidth + style.softness + aaSlack, aaSlack);
+  const float padding = maxBorderWidth + aaSlack;
   const float quadWidth = drawWidth + padding * 2.0F;
   const float quadHeight = drawHeight + padding * 2.0F;
   const float rectOrigin = padding;
@@ -489,15 +343,7 @@ void RectProgram::draw(
   glUniform4f(m_gradientColor1Location, stop1.color.r, stop1.color.g, stop1.color.b, stop1.color.a);
   glUniform4f(m_gradientColor2Location, stop2.color.r, stop2.color.g, stop2.color.b, stop2.color.a);
   glUniform4f(m_gradientColor3Location, stop3.color.r, stop3.color.g, stop3.color.b, stop3.color.a);
-  const auto cornerShapeValue = [](CornerShape shape) { return shape == CornerShape::Concave ? 1.0F : 0.0F; };
-  glUniform4f(
-      m_cornerShapesLocation, cornerShapeValue(style.corners.tl), cornerShapeValue(style.corners.tr),
-      cornerShapeValue(style.corners.br), cornerShapeValue(style.corners.bl)
-  );
-  glUniform4f(m_logicalInsetLocation, drawInset.left, drawInset.top, drawInset.right, drawInset.bottom);
   glUniform4f(m_radiiLocation, style.radius.tl, style.radius.tr, style.radius.br, style.radius.bl);
-  glUniform1i(m_noAaLocation, style.noAa ? 1 : 0);
-  glUniform1i(m_invertFillLocation, style.invertFill ? 1 : 0);
   glUniform1f(m_borderWidthLocation, drawBorderWidth);
   glUniform1i(m_axisAlignedLocation, snapUnitAligned ? 1 : 0);
   glUniformMatrix3fv(m_transformLocation, 1, GL_FALSE, quadTransform.m.data());

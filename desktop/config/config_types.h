@@ -172,7 +172,7 @@ using ConfigOverrideValue = std::variant<
     std::vector<BarGroup>>;
 
 // Optional rounded background behind a bar widget.
-// Corner shape and edge softness are fixed in the shell code; padding, radius, and border width are configurable.
+// Padding, radius, and border width are configurable.
 struct WidgetBackgroundSpec {
   bool enabled = false;
   ColorSpec fill = colorSpecFromRole(ColorRole::SurfaceContainer);

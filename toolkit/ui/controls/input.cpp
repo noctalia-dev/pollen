@@ -862,7 +862,6 @@ void Input::applyVisualState() {
             .border = border,
             .fillMode = FillMode::Solid,
             .radius = Style::scaledRadius(Style::radiusMd, chromeScaleForControlHeight(m_controlHeight)),
-            .softness = 1.0F,
             .borderWidth = resolvedBorderWidth,
         }
     );

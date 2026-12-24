@@ -600,7 +600,8 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       const bool chosen = m_variant == ContextMenuVariant::Picker && isChecked(entry);
       if (m_variant == ContextMenuVariant::Picker) {
         // Separate adjacent selection and hover fills without gaps in the hit targets.
-        rowBgPtr->setLogicalInset({.top = scale, .bottom = scale});
+        rowBgPtr->setPosition(0.0F, scale);
+        rowBgPtr->setSize(rowWidth, rowHeight - 2.0F * scale);
       }
       const ItemPart parts[] = {
           {labelPtr, ink}, {togglePtr, ink}, {iconPtr, ink}, {shortcutPtr, shortcutInk}, {chevronPtr, ink}

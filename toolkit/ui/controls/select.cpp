@@ -384,7 +384,6 @@ void Select::applyVisualState() {
           .border = triggerBorder,
           .fillMode = FillMode::Solid,
           .radius = Style::scaledRadiusMd(),
-          .softness = 1.0F,
           .borderWidth = resolvedBorderWidth,
       }
   );

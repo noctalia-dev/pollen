@@ -59,7 +59,6 @@ ScrollView::ScrollView() {
           .border = clearColor(),
           .fillMode = FillMode::Solid,
           .radius = Style::scaledRadiusMd(),
-          .softness = 1.0F,
           .borderWidth = 0,
       }
   );
@@ -340,11 +339,6 @@ void ScrollView::applyStyleRadius() {
   applyPalette();
 }
 
-void ScrollView::setSoftness(float softness) {
-  m_backgroundSoftness = softness;
-  applyPalette();
-}
-
 void ScrollView::setCardStyle(float scale, float fillOpacity, bool showBorder) {
   setFill(colorSpecFromRole(ColorRole::SurfaceContainer, fillOpacity));
   if (showBorder) {
@@ -465,7 +459,6 @@ void ScrollView::applyPalette() {
             .border = resolveColorSpec(m_backgroundBorder),
             .fillMode = FillMode::Solid,
             .radius = m_backgroundRadius,
-            .softness = m_backgroundSoftness,
             .borderWidth = m_backgroundBorderWidth,
         }
     );

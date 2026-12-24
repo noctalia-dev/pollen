@@ -27,7 +27,6 @@ namespace {
         .border = fill,
         .fillMode = FillMode::Solid,
         .radius = radius,
-        .softness = 1.0F,
         .borderWidth = 0.0F,
     };
   }

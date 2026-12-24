@@ -198,7 +198,6 @@ void Toggle::applyAnimatedState(float t) {
   auto thumbStyle = m_thumb->style();
   thumbStyle.fillMode = FillMode::Solid;
   thumbStyle.radius = m_thumbSize * 0.5F;
-  thumbStyle.softness = 1.0F;
   thumbStyle.borderWidth = 0.0F;
   thumbStyle.fill = thumbColor;
   m_thumb->setStyle(thumbStyle);

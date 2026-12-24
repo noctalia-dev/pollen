@@ -493,9 +493,6 @@ namespace ui {
     } else if (props.radius.has_value()) {
       control->setRadius(*props.radius);
     }
-    if (props.softness.has_value()) {
-      control->setSoftness(*props.softness);
-    }
     applyNodeProps(*control, props);
     if (props.configure) {
       props.configure(*control);
@@ -768,9 +765,6 @@ namespace ui {
       control->setStyleRadius(*props.styleRadius, props.styleRadiusScale.value_or(1.0F));
     } else if (props.radius.has_value()) {
       control->setRadius(*props.radius);
-    }
-    if (props.softness.has_value()) {
-      control->setSoftness(*props.softness);
     }
     if (props.minWidth.has_value()) {
       control->setMinWidth(*props.minWidth);
@@ -1073,9 +1067,6 @@ namespace ui {
       control->setStyleRadius(*props.styleRadius, props.styleRadiusScale.value_or(1.0F));
     } else if (props.radius.has_value()) {
       control->setRadius(*props.radius);
-    }
-    if (props.softness.has_value()) {
-      control->setSoftness(*props.softness);
     }
     if (props.orientation.has_value()) {
       control->setOrientation(*props.orientation);
