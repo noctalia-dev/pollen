@@ -34,6 +34,10 @@ The mouse and [touchpad](input.md#input-touchpad) have separate scrolling prefer
 
 ## `[input.cursor]`
 
+In **Settings → Look & Feel → Appearance**, choose a pointer theme and size. The preview shows cursors from the selected theme. Choose **System default** to follow the environment or **Custom** to enter an unlisted theme name. Umbriel applies changes immediately. Apps that draw their own pointers may need a new session to pick up the change.
+
+To hide the pointer while typing, expand **Input & Shortcuts → Mouse & Pointer**.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `follows_focus` | bool | `false` | Move the cursor to the window focused from the keyboard. |

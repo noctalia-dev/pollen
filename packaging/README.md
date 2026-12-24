@@ -17,7 +17,8 @@ meson install -C build-release --no-rebuild --tags pollen-desktop --destdir "$PW
 
 Use the root `VERSION` for all packages. Desktop and Settings require that
 exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer.
-Settings uses libpipewire for speaker and microphone tests and libxcrypt
+Settings uses libXcursor to preview pointer themes without connecting to an
+X server, libpipewire for speaker and microphone tests and libxcrypt
 to prepare passwords for AccountsService. Recommend AccountsService at
 runtime for local account management.
 Include GLib’s `gio` command on the session `PATH` for launching applications

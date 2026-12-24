@@ -1,6 +1,7 @@
 {
   lib,
   libxcrypt,
+  libxcursor,
   pipewire,
   stdenv,
   pollen-toolkit,
@@ -29,6 +30,7 @@ stdenv.mkDerivation {
   buildInputs = [
     pollen-toolkit
     libxcrypt
+    libxcursor
     pipewire
   ]
   ++ pollen-toolkit.uiDependencies;

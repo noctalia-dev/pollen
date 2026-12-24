@@ -7,6 +7,7 @@
 #include "dialogs/dialogs.h"
 #include "features/apps/app_dialogs.h"
 #include "features/apps/startup_view.h"
+#include "features/cursors/picker.h"
 #include "features/scratchpads/scratchpad_controls.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
@@ -681,6 +682,12 @@ namespace pollen {
           m_page.requestBody(true);
         });
         input->setOnChange([box](const auto&) { box->setInvalid(false); });
+        if (s.source == ChoiceSource::CursorThemes) {
+          return cursors::picker(
+              m_page.renderer(), std::move(input), width, m_page.requestLayout,
+              [this, &s](const std::string& id) { change(s, id); }
+          );
+        }
         return input;
       }
       input->setOnChange([this, &s](const std::string& v) {

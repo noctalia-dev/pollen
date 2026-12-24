@@ -1,4 +1,5 @@
 #include "catalog/setting_fields.h"
+#include "catalog/theme_index.h"
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/launcher.h"
@@ -24,17 +25,9 @@ namespace pollen {
           return;
         }
         while (const char* id = g_dir_read_name(dir)) {
-          const auto index = root / id / "index.theme";
-          auto* file = g_key_file_new();
-          if (g_key_file_load_from_file(file, index.c_str(), G_KEY_FILE_NONE, nullptr)
-              && g_key_file_has_group(file, group)
-              && !g_key_file_get_boolean(file, group, "Hidden", nullptr)
-              && (!requiredKey || g_key_file_has_key(file, group, requiredKey, nullptr))) {
-            auto* name = g_key_file_get_locale_string(file, group, "Name", nullptr, nullptr);
-            names.try_emplace(id, name ? name : id);
-            g_free(name);
+          if (auto name = themeLabel(root / id, group, requiredKey)) {
+            names.try_emplace(id, std::move(*name));
           }
-          g_key_file_free(file);
         }
         g_dir_close(dir);
       };

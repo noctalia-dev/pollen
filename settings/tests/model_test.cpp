@@ -10,7 +10,9 @@
 #include <cstdio>
 #include <filesystem>
 #include <limits>
+#include <map>
 #include <print>
+#include <ranges>
 #include <set>
 
 using namespace pollen;
@@ -114,7 +116,26 @@ namespace {
     TEST_CHECK(!state.load(scroll.id, 0, {}));
     TEST_CHECK(model.set(scroll, false) && model.changed(scroll));
     TEST_CHECK(state.find(scroll.id)->overrideValue == ConfigValue{false});
+    const auto& cursor = setting("input.cursor.theme");
+    TEST_CHECK(state.load(cursor.id, std::string("Handwritten"), std::string("Unlisted")));
+    TEST_CHECK(model.get(cursor) == Value{"Unlisted"});
+    TEST_CHECK(model.set(cursor, std::string("My-Theme")));
+    TEST_CHECK(state.find(cursor.id)->overrideValue == ConfigValue{"My-Theme"});
+    TEST_CHECK(model.set(cursor, std::string{}));
+    TEST_CHECK(state.find(cursor.id)->overrideValue == ConfigValue{""});
+    const auto& cursorSize = setting("input.cursor.size");
+    TEST_CHECK(cursorSize.control == Control::Stepper && cursorSize.step == 1);
+    TEST_CHECK(state.load(cursorSize.id, 24, 512));
+    TEST_CHECK(model.get(cursorSize) == Value{512} && !model.set(cursorSize, 513));
+    TEST_CHECK(model.set(cursorSize, 1) && !model.set(cursorSize, 0));
+    TEST_CHECK(model.set(cursorSize, 32) && state.find(cursorSize.id)->overrideValue == ConfigValue{32});
     TEST_CHECK(model.resetPage("pointer"));
+    TEST_CHECK(model.get(cursor) == Value{""} && model.get(cursorSize) == Value{32});
+    TEST_CHECK(model.resetPage("appearance", {}, false));
+    TEST_CHECK(model.get(cursor) == Value{""} && model.get(cursorSize) == Value{32});
+    TEST_CHECK(model.resetPage("appearance"));
+    TEST_CHECK(model.get(cursor) == Value{"Handwritten"} && !state.find(cursor.id)->overrideValue);
+    TEST_CHECK(model.get(cursorSize) == Value{24} && !state.find(cursorSize.id)->overrideValue);
     TEST_CHECK(model.get(sensitivity) == Value{-50});
     TEST_CHECK(!state.find(scroll.id)->overrideValue && !state.find(scroll.id)->inherited);
     TEST_CHECK(model.changedCount("pointer") == 0);
@@ -297,10 +318,23 @@ namespace {
     }
     for (const auto& d : domains()) {
       TEST_CHECK(!d.summary().empty() && endsSentence(d.summary()));
-      // Limit the controls visible before expanding a section.
-      const auto essentials = std::ranges::count_if(settings(), [&](const Setting& s) {
-        return s.essential && !s.surface() && page(s.page).domain == d.id;
-      });
+      // Count only the largest mutually exclusive group for each selector (e.g. palette source).
+      int essentials = 0;
+      std::map<std::string, std::map<Value, int>> alternatives;
+      for (const auto& s : settings()) {
+        if (!s.essential || s.surface() || page(s.page).domain != d.id) {
+          continue;
+        }
+        if (s.visibleWhen.size() == 1 && s.visibleWhen.front().op == Condition::Op::Equal) {
+          const auto& condition = s.visibleWhen.front();
+          ++alternatives[condition.key][condition.value];
+        } else {
+          ++essentials;
+        }
+      }
+      for (const auto& [key, counts] : alternatives) {
+        essentials += std::ranges::max(counts | std::views::values);
+      }
       TEST_CHECK(essentials <= 16);
     }
     // Per-monitor and per-item settings need the selector on their own page. Bar essentials stay on theirs.
@@ -416,6 +450,12 @@ int main() {
   TEST_CHECK(setting("shell.date_format").page == kRegionTimePage);
   TEST_CHECK(setting("shell.lang").page == kRegionTimePage);
   TEST_CHECK(setting("location.address").page == "general");
+  for (const auto* query : {"cursor theme", "cursor size"}) {
+    const auto hits = search(query);
+    TEST_CHECK(!hits.empty() && hits.front().pageId == "appearance");
+    TEST_CHECK(setting(hits.front().settingId).essential);
+  }
+  TEST_CHECK(setting("input.cursor.hide_when_typing").page == "pointer");
   TEST_CHECK(!page("sound").inlineSection());
   TEST_CHECK(page("sound").extra == PageExtra::Sound);
   for (const auto* query :

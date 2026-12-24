@@ -73,6 +73,11 @@ namespace pollen {
               range("shell.font.size", "appearance", "typography", O::Shell, 14, 10, 24, 1, " px")
                   .effect(Effect::Font)
                   .asEssential(),
+              entry("input.cursor.theme", "appearance", "cursor", O::Compositor, "")
+                  .labels(ChoiceSource::CursorThemes)
+                  .effect(Effect::Rebuild)
+                  .asEssential(),
+              stepper("input.cursor.size", "appearance", "cursor", O::Compositor, 24, 1, 512, 1, " px").asEssential(),
               choice(
                   "appearance.title_bar.mode", "decorations", "title-bar", O::Compositor,
                   {"On", "Negotiated", "Forced", "Off"}, 1
@@ -428,8 +433,6 @@ namespace pollen {
               toggle("general.show_cheatsheet", "startup", "when-you-sign-in", O::Compositor, true),
               toggle("general.xwayland", "startup", "compatibility", O::Compositor, true),
               toggle("input.cursor.hide_when_typing", "pointer", "cursor", O::Compositor, false),
-              range("input.cursor.size", "pointer", "cursor", O::Compositor, 24, 1, 512, 1, " px"),
-              entry("input.cursor.theme", "pointer", "cursor", O::Compositor, ""),
               choice("input.keyboard.track_layout", "keyboard", "layout", O::Compositor, {"Global", "Window"}, 0),
               toggle("input.middle_click_paste", "pointer", "mouse", O::Compositor, true),
               toggle("input.tablet.enabled", "tablet", "tablet", O::Compositor, true),

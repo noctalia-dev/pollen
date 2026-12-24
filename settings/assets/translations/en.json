@@ -680,6 +680,8 @@
         "tertiary-container": "Tertiary container"
       },
       "custom": "Custom",
+      "cursor-name": "Cursor theme name",
+      "cursor-preview-unavailable": "Preview unavailable",
       "custom-color": "Custom color…",
       "default-color": "Default / inherit",
       "font-weights": {
@@ -938,7 +940,7 @@
           "title": "Accessibility"
         },
         "appearance": {
-          "summary": "Choose colors, fonts and the shape of desktop controls.",
+          "summary": "Choose colors, fonts, icons and the pointer theme.",
           "title": "Appearance"
         },
         "templates": {
@@ -2450,7 +2452,7 @@
             "label": "Pointer size"
           },
           "theme": {
-            "description": "Leave this blank to follow the system cursor theme.",
+            "description": "Choose Custom to enter an unlisted theme name.",
             "label": "Pointer theme"
           }
         },

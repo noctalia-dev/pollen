@@ -41,7 +41,7 @@ jobs:
             google-noto-sans-fonts
           )
           if [[ $COMPONENT == settings || -z $POLLEN_COMPONENT ]]; then
-            packages+=(libxcrypt-devel)
+            packages+=(libxcrypt-devel libXcursor-devel pipewire-devel)
           fi
           if [[ $COMPONENT == desktop ]]; then
             packages+=(

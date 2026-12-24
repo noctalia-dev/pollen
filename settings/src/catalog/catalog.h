@@ -50,6 +50,7 @@ namespace pollen {
     Languages,
     SoundThemes,
     IconThemes,
+    CursorThemes,
     AnimationCurves,
     Outputs,
     DisplayModes,

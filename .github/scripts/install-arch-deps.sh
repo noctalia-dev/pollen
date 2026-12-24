@@ -7,7 +7,7 @@ packages=(
     librsvg libwebp libjxl nlohmann-json stb
 )
 if [[ $1 == settings || $1 == all ]]; then
-    packages+=(libxcrypt)
+    packages+=(libxcrypt libxcursor libpipewire)
 fi
 if [[ $1 == desktop || $1 == all ]]; then
     packages+=(

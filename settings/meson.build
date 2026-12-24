@@ -22,6 +22,7 @@ _settings_dependencies = [
   toolkit_dep,
   dependency('gio-unix-2.0', include_type: 'system'),
   dependency('libxcrypt', version: '>=4.4.0'),
+  dependency('xcursor', include_type: 'system'),
   dependency('glib-2.0', version: '>=2.76', include_type: 'system'),
   umbriel_ipc_dep,
   pollen_desktop_ipc_dep,
@@ -32,6 +33,7 @@ _settings_model = static_library('settings-model',
   'src/model/model.cpp', 'src/model/settings_state.cpp', 'src/model/collections.cpp',
   'src/model/outputs.cpp', 'src/model/surfaces.cpp', 'src/model/scratchpads.cpp',
   'src/features/keybinds/keybinds.cpp',
+  'src/features/cursors/themes.cpp',
   'src/features/apps/associations.cpp',
   'src/features/apps/startup.cpp',
   'src/features/time/timedate.cpp',
@@ -60,6 +62,7 @@ executable('pollen-settings',
   'src/app/header.cpp', 'src/app/problem_panel.cpp',
   'src/dialogs/dialog.cpp', 'src/dialogs/dialogs.cpp', 'src/dialogs/picker_dialog.cpp',
   'src/ui/setting_controls.cpp', 'src/ui/picker_field.cpp',
+  'src/features/cursors/picker.cpp',
   'src/features/apps/app_dialogs.cpp', 'src/features/apps/app_icon.cpp', 'src/features/apps/app_picker.cpp',
   'src/features/palettes/palette_picker.cpp',
   'src/features/templates/template_picker.cpp',
@@ -123,7 +126,7 @@ if build_tests
     )
   endif
   # umbriel-schema needs `umbriel` on PATH (or UMBRIEL=<binary>) and is skipped without it.
-  foreach name, file : {'associations': 'associations', 'desktop': 'desktop_store', 'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
+  foreach name, file : {'associations': 'associations', 'cursors': 'cursors', 'desktop': 'desktop_store', 'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
     test('settings-' + name,
       executable('settings-' + name + '-test', 'tests/' + file + '_test.cpp',
         include_directories: include_directories('src', '../toolkit/tests'),
