@@ -145,6 +145,21 @@ Reusing `dock` would share its settings and pins. The name `dock_2` keeps them s
 | --- | --- | --- | --- |
 | `match` | string |  | Display to override. |
 
+## `[bar.<name>.monitor.<name>.widget.<name>]`
+
+Override individual settings of a widget on one display without changing its type. Omitted settings follow the shared widget, including when you change it later. Use the same [widget keys](bar-widgets.md) and nested `font`, `background` and `actions` tables as for the shared widget.
+
+```toml
+[bar.default.monitor.external]
+match = "HDMI-A-1"
+
+[bar.default.monitor.external.widget.workspaces]
+enabled = false
+
+[bar.default.monitor.external.widget.clock]
+format = "%H:%M:%S"
+```
+
 ## `[[bar.<name>.group]]`
 
 Put `group:` followed by the group ID in a bar section. List the widgets inside the group instead of adding them separately to the section.

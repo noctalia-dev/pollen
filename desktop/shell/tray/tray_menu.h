@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+struct BarConfig;
 class ConfigService;
 class RenderContext;
 class WaylandConnection;
@@ -27,7 +28,7 @@ public:
   void initialize(WaylandConnection& wayland, ConfigService* config, TrayService* tray, RenderContext* renderContext);
   void onTrayChanged();
 
-  void toggleForItem(const std::string& itemId);
+  void toggleForItem(const TrayService::MenuRequest& request);
   void close();
   void onFontChanged();
   void onThemeChanged();
@@ -47,7 +48,7 @@ public:
 private:
   void refreshEntries();
   void scheduleEntryRetry(int attempt);
-  void ensureSurface();
+  void ensureSurface(const BarConfig* bar);
   void resizeMainSurfaceToEntries();
   void destroySurface();
   void restoreBarKeyboardInteractivity();
@@ -66,6 +67,8 @@ private:
   RenderContext* m_renderContext = nullptr;
 
   std::string m_activeItemId;
+  std::vector<std::string> m_pinPath;
+  std::vector<std::string> m_pinnedItems;
   std::vector<TrayMenuEntry> m_entries;
   std::unique_ptr<TrayMenuPopup> m_popup;
 

@@ -3,9 +3,8 @@
 #include "shell/bar/widgets/tray_widget_definition.h"
 
 #include <optional>
+#include <string>
 #include <string_view>
-
-class ConfigService;
 
 namespace tray {
 
@@ -14,16 +13,11 @@ namespace tray {
 
   struct ResolvedTrayOptions {
     TrayWidget::Options options;
+    WidgetBackgroundSpec background;
     std::optional<float> drawerItemSize;
     std::optional<float> drawerBackgroundOpacity;
   };
 
-  ResolvedTrayOptions resolvedTrayOptions(
-      const ConfigService& config, const TrayWidgetDefinitionContext& context = {},
-      std::string_view widgetName = kCanonicalTrayWidgetName
-  );
-  WidgetBackgroundSpec resolvedTrayBackgroundSpec(
-      const ConfigService& config, const BarConfig& bar, std::string_view widgetName = kCanonicalTrayWidgetName
-  );
+  ResolvedTrayOptions resolvedTrayOptions(const Config& config, const BarConfig& bar, const std::string& widgetName);
 
 } // namespace tray

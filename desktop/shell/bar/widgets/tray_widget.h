@@ -55,7 +55,6 @@ public:
   ~TrayWidget() override;
 
   void layoutBarItems(float cross);
-  void setColorizeIcons(bool enabled);
   void create() override;
   bool wantsBarHoverHighlight() const noexcept override { return false; }
 

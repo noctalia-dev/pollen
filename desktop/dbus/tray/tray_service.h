@@ -13,6 +13,7 @@
 #include <vector>
 
 class SessionBus;
+struct wl_output;
 
 struct TrayItemInfo {
   std::string id;
@@ -46,7 +47,13 @@ struct TrayItemInfo {
 class TrayService {
 public:
   using ChangeCallback = std::function<void()>;
-  using MenuToggleCallback = std::function<void(const std::string&)>;
+  struct MenuRequest {
+    std::string itemId;
+    std::string widget;
+    std::string bar;
+    wl_output* output;
+  };
+  using MenuToggleCallback = std::function<void(const MenuRequest&)>;
   // Called after activation; true when Activate is unavailable and the menu can be shown.
   using ActivateReplyCallback = std::function<void(bool unknownMethod)>;
   // Mints an xdg-activation token bound to the input event that triggered the
@@ -62,7 +69,7 @@ public:
   void setChangeCallback(ChangeCallback callback);
   void setMenuToggleCallback(MenuToggleCallback callback);
   void setActivationTokenProvider(ActivationTokenProvider provider);
-  void requestMenuToggle(const std::string& itemId) const;
+  void requestMenuToggle(const MenuRequest& request) const;
   std::size_t itemCount() const noexcept;
   std::vector<TrayItemInfo> items() const;
   bool itemUsesDBusMenu(const std::string& itemId) const;

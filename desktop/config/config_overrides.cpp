@@ -35,12 +35,19 @@ namespace {
   }
 
   const BarMonitorOverride* findBarMonitorOverride(const BarConfig& bar, std::string_view match) {
-    const auto it = std::ranges::find(bar.monitorOverrides, match, &BarMonitorOverride::match);
+    const auto it = std::ranges::find(bar.monitorOverrides, match, &BarMonitorOverride::name);
     return it != bar.monitorOverrides.end() ? &*it : nullptr;
   }
 
   bool overridePresenceIsSemantic(const std::vector<std::string>& path) {
     if (path.size() == 3 && path[0] == "widget" && path[2] == "type") {
+      return true;
+    }
+
+    if (path.size() >= 6
+        && path[0] == "bar"
+        && path[2] == "monitor"
+        && path[4] == pollen::desktop::ipc::kMonitorWidget) {
       return true;
     }
 

@@ -2,6 +2,7 @@
 #include "catalog/catalog.h"
 #include "catalog/value_codec.h"
 #include "model/model.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/community_templates_json.h"
 #include "test_check.h"
@@ -175,6 +176,7 @@ namespace {
            {{"base", base},
             {"overrides", overrides},
             {"effective", effective()},
+            {ipc::kBarBaseline, base},
             {"widget_actions",
              {{"gestures", {"left", "right", "middle", "scroll_up"}},
               {"commands",
@@ -187,7 +189,8 @@ namespace {
                {{"clock",
                  {{"defaults", {{"left", "panel-toggle calendar"}, {"middle", "settings-open-widget"}}},
                   {"reserved", {"right"}}}}}},
-              {"instances", {{"local", {{"scroll_up", "volume-up"}}}}}}},
+              {"instances", {{"local", {{"scroll_up", "volume-up"}}}}},
+              {"monitors", json::parse(R"({"work":{"DP-1":{"local":{"scroll_up":"volume-down"}}}})")}}},
             {"control_center_controls", homeControls},
             {"widget_types", widgetTypes},
             {"overrides_path", (dir / "pollen.toml").string()}}}
@@ -516,8 +519,8 @@ int main() {
   TEST_CHECK(model.get("bar.position") == pollen::Value{"Top"} && model.get("bar.fit_content") == pollen::Value{false});
   model.selectWidget("dock");
   TEST_CHECK(!model.supported(setting("widget.dock.appearance")));
-  TEST_CHECK(model.set(setting("widget.dock.magnification_scale"), 145) && store.save(model));
-  TEST_CHECK(server.overrides.at("widget").at("dock") == json::parse(R"({"magnification_scale":1.45})"));
+  TEST_CHECK(model.set(setting("widget.dock.magnification_scale"), 155) && store.save(model));
+  TEST_CHECK(server.overrides.at("widget").at("dock") == json::parse(R"({"magnification_scale":1.55})"));
   TEST_CHECK(!server.overrides.contains("bar"));
   TEST_CHECK(model.set(setting("widget.dock.pinned"), pollen::StringList{"org.example.Editor"}));
   server.overrides["widget"]["dock"]["pinned"] = {"org.example.New"};
@@ -563,6 +566,7 @@ int main() {
     TEST_CHECK(
         keys.control == pollen::Control::Text && keys.widget->secret && model.set(keys, std::string(R"(["one"])"))
     );
+    TEST_CHECK(model.set(setting("bar.widget_background.border_color"), std::string("primary")));
     TEST_CHECK(model.set(setting("widget.local.tools/power:status.background.border_color"), std::string{}));
     TEST_CHECK(model.set(background, false) && store.save(model) && store.load(model));
     TEST_CHECK(model.get(precision) == pollen::Value{3} && model.get(background) == pollen::Value{false});
@@ -578,6 +582,16 @@ int main() {
     TEST_CHECK(
         store.save(model) && model.get(background) == pollen::Value{true} && model.get(precision) == pollen::Value{3}
     );
+    model.setMonitors({{.name = "HDMI-A-1"}});
+    model.selectMonitorScope("HDMI-A-1");
+    TEST_CHECK(model.set(precision, 2) && model.set(background, false) && store.save(model));
+    const auto& scoped = server.overrides.at("bar").at("bottom").at("monitor").at("HDMI-A-1");
+    TEST_CHECK(scoped.at("widget").at(a) == json::parse(R"({"precision":2,"background":{"enabled":false}})"));
+    TEST_CHECK(model.get(precision) == pollen::Value{2} && model.get(background) == pollen::Value{false});
+    model.resetWidget();
+    TEST_CHECK(store.save(model) && !server.overrides.at("bar").at("bottom").contains("monitor"));
+    model.selectMonitorScope("");
+    TEST_CHECK(model.get(precision) == pollen::Value{3} && model.get(background) == pollen::Value{true});
     auto generation = pollen::widgetCatalog();
     server.widgetTypes.erase(server.widgetTypes.end() - 1);
     server.overrides.erase("bar");
@@ -602,9 +616,13 @@ int main() {
   TEST_CHECK(model.resetPage("bars") && !model.barsPending());
   model.selectWidget("local");
   TEST_CHECK(model.set(setting("widget.clock.format"), std::string("%M")) && store.save(model));
-  TEST_CHECK(model.monitorScope() == "DP-2" && !server.overrides.contains("bar"));
-  model.resetWidget();
-  TEST_CHECK(store.save(model));
+  TEST_CHECK(model.monitorScope() == "DP-2" && !server.overrides.contains("widget"));
+  TEST_CHECK(
+      server.overrides.at("bar").at("work").at("monitor")
+      == json::parse(R"({"DP-2":{"match":"DP-2","widget":{"local":{"format":"%M"}}}})")
+  );
+  model.removeMonitorOverride();
+  TEST_CHECK(store.save(model) && !server.overrides.contains("bar"));
   model.selectMonitorScope("DP-1");
   TEST_CHECK(model.inherited(setting("bar.thickness")) && model.set(setting("bar.thickness"), 51));
   server.rejectWrites = true;
@@ -654,6 +672,35 @@ int main() {
   model.resetWidget();
   TEST_CHECK(store.save(model) && model.mouseBinding("middle").custom.empty());
   TEST_CHECK(model.mouseBinding("middle").inherited == "panel-toggle clipboard");
+
+  // File and GUI layers use the table key. Selection and dynamic actions use the connector.
+  server.base["bar"]["work"]["monitor"]["desk"]["widget"]["local"] =
+      json::parse(R"({"format":"%S","actions":{"middle":"panel-toggle launcher"}})");
+  TEST_CHECK(store.load(model));
+  model.selectWidget("local");
+  TEST_CHECK(model.setMouseAction("left", "none") && store.save(model));
+  model.selectMonitorScope("DP-1");
+  const auto& format = setting("widget.clock.format");
+  TEST_CHECK(model.get(format) == pollen::Value{"%S"} && !model.changed(format));
+  TEST_CHECK(model.mouseBinding("left").inherited == "none");
+  TEST_CHECK(model.mouseBinding("middle").inherited == "panel-toggle launcher");
+  TEST_CHECK(model.mouseBinding("scroll_up").inherited == "volume-down");
+  TEST_CHECK(model.set(format, std::string("%M")) && model.setMouseAction("middle", "none") && store.save(model));
+  TEST_CHECK(
+      server.overrides.at("bar").at("work").at("monitor")
+      == json::parse(R"({"desk":{"widget":{"local":{"format":"%M","actions":{"middle":"none"}}}}})")
+  );
+  TEST_CHECK(model.get(format) == pollen::Value{"%M"} && model.mouseBinding("middle").custom == "none");
+  auto& deskActions = server.overrides["bar"]["work"]["monitor"]["desk"]["widget"]["local"]["actions"];
+  deskActions["right"] = "reserved";
+  deskActions["unknown"] = "custom";
+  TEST_CHECK(store.load(model));
+  model.resetWidget();
+  TEST_CHECK(model.get(format) == pollen::Value{"%S"} && store.save(model));
+  TEST_CHECK(deskActions == json::parse(R"({"right":"reserved","unknown":"custom"})"));
+  TEST_CHECK(model.mouseBinding("middle").inherited == "panel-toggle launcher");
+  model.selectMonitorScope("");
+  TEST_CHECK(model.get(format) == pollen::Value{"%H"} && model.mouseBinding("left").custom == "none");
 
   constexpr auto left = "control_center.home_left", right = "control_center.home_right";
   server.base["control_center"]["home_left"] = {"media", "test/missing:control"};
@@ -749,7 +796,13 @@ int main() {
     TEST_CHECK(model.addBar("private"));
     const auto extra = model.addWidget("screen_recorder");
     TEST_CHECK(model.set(setting("bar.center"), StringList{extra}) && store.save(model));
+    model.selectBar(1);
+    model.selectMonitorScope("DP-1");
+    model.selectWidget(extra);
+    TEST_CHECK(model.set(setting("widget.screen_recorder.show_tooltip"), false) && store.save(model));
+    model.selectBar(2);
     TEST_CHECK(model.deleteBar() && store.save(model) && !widgets.contains(extra));
+    TEST_CHECK(!server.overrides.at("bar").at("work").at("monitor").at("desk").contains("widget"));
     model.selectBar(0);
     TEST_CHECK(model.set(setting("bar.start"), StringList{}));
     server.overrides["bar"]["work"]["end"] = StringList{reused};

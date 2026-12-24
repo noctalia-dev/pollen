@@ -49,8 +49,8 @@ public:
   ~WidgetFactory() = default;
 
   [[nodiscard]] std::unique_ptr<Widget> create(
-      const std::string& name, wl_output* output, float contentScale = 1.0F, const std::string& barPosition = "top",
-      const std::string& barName = "default", float widgetSpacing = 6.0F, bool enableScroll = true
+      const std::string& name, const WidgetConfig* config, wl_output* output, float contentScale, const BarConfig& bar,
+      bool enableScroll = true
   ) const;
 
 private:

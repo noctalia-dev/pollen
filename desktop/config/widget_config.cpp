@@ -186,23 +186,34 @@ namespace pollen::desktop::config {
     seed("spacer", std::move(spacer));
   }
 
-  WidgetConfig
-  readBarWidgetConfig(std::string_view widgetName, const toml::table& entryTable, const Config& baseConfig) {
-    const std::string name(widgetName);
-    WidgetConfig wc;
-
-    if (auto type = entryTable["type"].value<std::string>()) {
-      wc.type = *type;
-      if (auto it = baseConfig.widgets.find(name); it != baseConfig.widgets.end() && it->second.type == wc.type) {
-        wc.settings = it->second.settings;
-        wc.tables = it->second.tables;
-      }
-    } else if (auto it = baseConfig.widgets.find(name); it != baseConfig.widgets.end()) {
-      wc = it->second;
+  WidgetConfig resolveBarWidget(const Config& config, const std::string& name, const WidgetConfig* fields) {
+    WidgetConfig result;
+    if (const auto it = config.widgets.find(name); it != config.widgets.end()) {
+      result = it->second;
     } else {
-      wc.type = name;
+      result.type = name;
     }
+    if (fields) {
+      for (const auto& [key, value] : fields->settings) {
+        result.settings.insert_or_assign(key, value);
+      }
+      for (const auto& [key, table] : fields->tables) {
+        auto& target = result.tables[key];
+        for (const auto& [entry, value] : table) {
+          target.insert_or_assign(entry, value);
+        }
+      }
+    }
+    return result;
+  }
 
+  WidgetConfig resolveBarWidget(const Config& config, const BarConfig& bar, const std::string& name) {
+    const auto it = bar.widgetOverrides.find(name);
+    return resolveBarWidget(config, name, it == bar.widgetOverrides.end() ? nullptr : &it->second);
+  }
+
+  WidgetConfig readWidgetFields(const toml::table& entryTable) {
+    WidgetConfig wc;
     forEachWidgetSetting(entryTable, [&wc](std::string key, const toml::node& value) {
       if (key == "type") {
         return;
@@ -220,6 +231,19 @@ namespace pollen::desktop::config {
       }
     });
 
+    return wc;
+  }
+
+  WidgetConfig
+  readBarWidgetConfig(std::string_view widgetName, const toml::table& entryTable, const Config& baseConfig) {
+    const std::string name(widgetName);
+    auto wc = readWidgetFields(entryTable);
+    const auto it = baseConfig.widgets.find(name);
+    wc.type = entryTable["type"].value<std::string>().value_or(it == baseConfig.widgets.end() ? name : it->second.type);
+    if (it != baseConfig.widgets.end() && wc.type == it->second.type) {
+      wc.settings.insert(it->second.settings.begin(), it->second.settings.end());
+      wc.tables.insert(it->second.tables.begin(), it->second.tables.end());
+    }
     return wc;
   }
 

@@ -110,6 +110,13 @@ namespace config_export {
           pollen::desktop::config::applyBarMonitorOverride(resolved, ovr);
           toml::table monitor = schema::writeTable(resolved, schema::barFieldsSchema());
           monitor.insert_or_assign("match", ovr.match);
+          if (!ovr.widgets.empty()) {
+            toml::table widgets;
+            for (const auto& [name, widget] : ovr.widgets) {
+              widgets.insert_or_assign(name, widgetConfigTable(widget));
+            }
+            monitor.insert_or_assign(pollen::desktop::ipc::kMonitorWidget, std::move(widgets));
+          }
           if (ovr.position) {
             monitor.insert_or_assign("position", *ovr.position);
           }
@@ -184,15 +191,8 @@ namespace config_export {
 
   } // namespace
 
-  toml::table serialize(const Config& config) {
+  toml::table serializeBars(const Config& config) {
     toml::table root;
-
-    for (const schema::SectionSpec& spec : schema::sections()) {
-      root.insert_or_assign(spec.name, spec.write(config));
-    }
-
-    // Root keys whose shape is not a plain section schema.
-    root.insert_or_assign("desktop_widgets", desktopWidgetsTable(config.desktopWidgets));
 
     toml::table barRoot;
     toml::array barOrder;
@@ -218,6 +218,15 @@ namespace config_export {
       widgetRoot.insert_or_assign(name, widgetConfigTable(config.widgets.at(name)));
     }
     root.insert_or_assign("widget", std::move(widgetRoot));
+    return root;
+  }
+
+  toml::table serialize(const Config& config) {
+    auto root = serializeBars(config);
+    for (const schema::SectionSpec& spec : schema::sections()) {
+      root.insert_or_assign(spec.name, spec.write(config));
+    }
+    root.insert_or_assign("desktop_widgets", desktopWidgetsTable(config.desktopWidgets));
     root.insert_or_assign("plugin_settings", pluginSettingsTable(config.plugins));
 
     return root;

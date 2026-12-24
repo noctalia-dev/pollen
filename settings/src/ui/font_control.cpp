@@ -105,8 +105,9 @@ namespace pollen::parts {
     trigger->inputArea()->setTabFocusKey(field.id);
     auto reset =
         button("", "refresh", [onChange] { onChange(std::string{}); }, ButtonVariant::Ghost, Style::controlHeightSm);
-    reset->setEnabled(active && (local ? !value.empty() : model.changed(field)));
-    reset->setTooltip(resetText);
+    const bool widget = field.storage == Storage::Widget;
+    reset->setEnabled(active && (local && !widget ? !value.empty() : model.changed(field)));
+    reset->setTooltip(widget && !model.monitorScope().empty() ? i18n::tr("settings.controls.use-shared") : resetText);
     auto line = row(Style::spaceXs);
     line->addChild(std::move(trigger));
     line->addChild(std::move(reset));

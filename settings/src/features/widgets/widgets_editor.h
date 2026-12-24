@@ -55,7 +55,7 @@ namespace pollen {
     void selectType(const std::string& target, std::string type);
     void showEditor();
     void addMouseActions(Flex& content, bool primaryOnly = false);
-    std::string editorTitle() const;
+    void addDisplayScope(Flex& content, float contentWidth, bool widget);
     void addResetAction(Flex& header);
     void buildEditor(Flex& content);
     void chooseMembers(std::string lane);

@@ -3,6 +3,7 @@
 #include "config/config_types.h"
 #include "shell/bar/widget_action.h"
 
+#include <nlohmann/json_fwd.hpp>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,6 +35,8 @@ namespace pollen::desktop::bar {
   // Layers 1 and 2 merged, as config-shaped strings. Used to show defaults in the settings editor.
   std::unordered_map<std::string, std::string>
   defaultActionsForType(std::string_view type, const WidgetConfig* config = nullptr);
+
+  nlohmann::json instanceActionsJson(const Config& config);
 
   // Gestures a widget type handles on its individual items (workspace pills, Dock tiles, tray
   // icons) rather than as a whole. They are never bindable and the settings editor omits them.

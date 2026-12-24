@@ -475,29 +475,41 @@ namespace pollen::desktop::config {
       }
     }
 
-    void
-    validateBarWidgets(const toml::table& root, schema::Diagnostics& diag, scripting::PluginRegistry& pluginRegistry) {
-      const auto* widgets = root["widget"].as_table();
+    void validateBarWidgets(
+        const toml::table& root, schema::Diagnostics& diag, scripting::PluginRegistry& pluginRegistry,
+        Config& resolvedConfig, const std::string& monitor = {}
+    ) {
+      const auto* widgets = root[ipc::kMonitorWidget].as_table();
       if (widgets == nullptr) {
         return;
       }
-      Config resolvedConfig;
-      seedBuiltinWidgets(resolvedConfig);
       for (const auto& [name, node] : *widgets) {
         const auto* tbl = node.as_table();
+        const std::string nameStr(name.str());
+        const std::string base = monitor + "widget." + nameStr;
         if (tbl == nullptr) {
+          schema::warnWrongType(diag, base, node, "a table");
           continue;
         }
-        const std::string nameStr(name.str());
-        const std::string base = "widget." + nameStr;
-        WidgetConfig wc = readBarWidgetConfig(nameStr, *tbl, resolvedConfig);
+        WidgetConfig wc;
+        if (monitor.empty()) {
+          wc = readBarWidgetConfig(nameStr, *tbl, resolvedConfig);
+        } else {
+          if (tbl->contains("type")) {
+            diag.componentError(base + ".type", base, "widget type is shared across monitors");
+          }
+          const auto fields = readWidgetFields(*tbl);
+          wc = resolveBarWidget(resolvedConfig, nameStr, &fields);
+        }
         const std::string type = wc.type;
         const auto pluginEntry = pluginRegistry.resolve(type);
         const bool isPluginWidget =
             pluginEntry.has_value() && pluginEntry->entry->kind == scripting::PluginEntryKind::Widget;
         if (!settings::isBuiltInWidgetType(type) && !isPluginWidget) {
           diag.warn(base, "unrecognized widget type \"" + type + "\"");
-          resolvedConfig.widgets[nameStr] = std::move(wc);
+          if (monitor.empty()) {
+            resolvedConfig.widgets[nameStr] = std::move(wc);
+          }
           continue;
         }
         const auto fields = settings::widgetSettingSchema(type, &wc, &pluginRegistry);
@@ -515,7 +527,9 @@ namespace pollen::desktop::config {
             );
           }
         }
-        resolvedConfig.widgets[nameStr] = std::move(wc);
+        if (monitor.empty()) {
+          resolvedConfig.widgets[nameStr] = std::move(wc);
+        }
       }
     }
 
@@ -673,7 +687,10 @@ namespace pollen::desktop::config {
       }
     }
 
-    void validateBars(const toml::table& root, schema::Diagnostics& diag) {
+    void validateBars(const toml::table& root, schema::Diagnostics& diag, scripting::PluginRegistry& pluginRegistry) {
+      Config resolvedConfig;
+      seedBuiltinWidgets(resolvedConfig);
+      validateBarWidgets(root, diag, pluginRegistry, resolvedConfig);
       const auto* bars = root["bar"].as_table();
       if (bars == nullptr) {
         return;
@@ -721,7 +738,16 @@ namespace pollen::desktop::config {
             std::vector<std::string> monUnknown;
             schema::collectUnknownKeys(*monTbl, schema::barMonitorOverrideSchema(), monBase, monUnknown);
             for (const auto& path : monUnknown) {
-              diag.warn(path, "unknown setting");
+              if (path != monBase + "." + ipc::kMonitorWidget) {
+                diag.warn(path, "unknown setting");
+              }
+            }
+            if (const auto* widgets = monTbl->get(ipc::kMonitorWidget)) {
+              if (!widgets->is_table()) {
+                schema::warnWrongType(diag, monBase + "." + ipc::kMonitorWidget, *widgets, "a table");
+              } else {
+                validateBarWidgets(*monTbl, diag, pluginRegistry, resolvedConfig, monBase + ".");
+              }
             }
             BarMonitorOverride tmpOvr{};
             try {
@@ -746,8 +772,7 @@ namespace pollen::desktop::config {
       scripting::applyPluginSourcesToRegistry(pluginRegistry, schema::readPluginsSection(merged));
 
       validateLocation(merged, diag);
-      validateBars(merged, diag);
-      validateBarWidgets(merged, diag, pluginRegistry);
+      validateBars(merged, diag, pluginRegistry);
       validatePluginSettings(merged, diag, pluginRegistry);
       validateDesktopWidgets(merged, diag, pluginRegistry);
       validateIncludeShape(merged, diag);
@@ -762,6 +787,32 @@ namespace pollen::desktop::config {
     }
 
   } // namespace
+
+  void restoreMonitorWidget(Config& candidate, const Config& active, std::string_view ownerPath) {
+    for (auto& bar : candidate.bars) {
+      for (auto& monitor : bar.monitorOverrides) {
+        const auto prefix = std::format("bar.{}.monitor.{}.widget.", bar.name, monitor.name);
+        if (!ownerPath.starts_with(prefix)) {
+          continue;
+        }
+        const std::string name(ownerPath.substr(prefix.size()));
+        monitor.widgets.erase(name);
+        const auto previous = std::ranges::find(active.bars, bar.name, &BarConfig::name);
+        if (previous == active.bars.end()) {
+          return;
+        }
+        const auto& overrides = previous->monitorOverrides;
+        const auto old = std::ranges::find(overrides, monitor.name, &BarMonitorOverride::name);
+        if (old == overrides.end()) {
+          return;
+        }
+        if (const auto it = old->widgets.find(name); it != old->widgets.end()) {
+          monitor.widgets.emplace(*it);
+        }
+        return;
+      }
+    }
+  }
 
   ValidatedSources validateConfigSources(
       std::string_view configDir, const std::span<const std::string> systemConfigDirs, std::string_view overridesPath

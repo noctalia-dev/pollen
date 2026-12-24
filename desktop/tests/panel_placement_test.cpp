@@ -191,6 +191,11 @@ namespace {
     };
     // Opened without a bar: the one with the panel's widget, renamed or grouped, else the first.
     TEST_CHECK(source("wallpaper") == "top" && source("session") == "top");
+    top.widgetOverrides["my-wallpaper"].settings["enabled"] = false;
+    TEST_CHECK(source("wallpaper") == "bottom");
+    widgets["my-wallpaper"].settings["enabled"] = false;
+    top.widgetOverrides["my-wallpaper"].settings["enabled"] = true;
+    TEST_CHECK(source("wallpaper") == "top");
     TEST_CHECK(source("launcher") == "bottom" && source("clipboard") == "bottom");
     // An opening bar beats the widget, and the anchor bar beats both.
     TEST_CHECK(source("wallpaper", "", "bottom") == "bottom");

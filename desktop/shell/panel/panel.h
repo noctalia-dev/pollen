@@ -34,6 +34,7 @@ public:
     (void)deltaMs;
     (void)renderer;
   }
+  virtual void prepareForBar(const BarConfig*, wl_output*) {}
   virtual void onOpen(std::string_view context) { (void)context; }
   virtual void onClose() {}
   virtual void onKeyboardFocusLost() {}

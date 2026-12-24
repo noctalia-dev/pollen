@@ -18,7 +18,9 @@
 #include "scripting/script_api_context.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widget_action_dispatcher.h"
+#include "shell/bar/widget_scope.h"
 #include "shell/bar/widgets/plugin_widget.h"
+#include "shell/tray/tray_settings.h"
 #include "system/process/process.h"
 #include "test_check.h"
 #include "theme/gtk_theme.h"
@@ -51,6 +53,7 @@ namespace ipc = pollen::desktop::ipc;
 namespace cli = pollen::desktop::cli;
 
 void checkHomeControls();
+void checkBarConfig(ConfigService& config);
 
 namespace {
 
@@ -502,6 +505,27 @@ presentation = "card"
   void checkWidgetActions(ConfigService& config) {
     using namespace pollen::desktop::bar;
     namespace actions = ipc::widget_actions;
+    BarConfig base;
+    base.startWidgets = {makeGroupToken("sound")};
+    base.groups = {BarGroup{.id = "sound", .members = {"speaker", "mic"}}};
+    BarMonitorOverride monitor;
+    monitor.widgets["mic"].settings["device"] = std::string("output");
+    monitor.endWidgets = std::vector<std::string>{"local"};
+    TEST_CHECK(opensMonitorSettings(base, monitor, "mic"));
+    TEST_CHECK(!opensMonitorSettings(base, monitor, "speaker"));
+    TEST_CHECK(opensMonitorSettings(base, monitor, "local"));
+    monitor.name = "desk";
+    monitor.match = "HDMI-A-1";
+    monitor.widgets["tray"].settings["drawer_columns"] = std::int64_t{5};
+    monitor.widgets["tray"].settings["pinned"] = std::vector<std::string>{"local"};
+    monitor.widgets["dock"].settings["enabled"] = true;
+    pollen::desktop::config::applyBarMonitorOverride(base, monitor);
+    TEST_CHECK(tray::resolvedTrayOptions(config.config(), base, "tray").options.panelGridColumns == 5);
+    TEST_CHECK(
+        widgetSettingPath(base, "tray", "pinned")
+        == std::vector<std::string>({"bar", "default", "monitor", "desk", "widget", "tray", "pinned"})
+    );
+    TEST_CHECK(widgetSettingPath(base, "dock", "pinned") == std::vector<std::string>({"widget", "dock", "pinned"}));
     const auto metadata = config.configDumpJson().at(actions::root);
     const auto& dock = metadata.at(actions::types).at("dock");
     TEST_CHECK(!dock.at(actions::defaults).contains("middle"));
@@ -511,11 +535,24 @@ presentation = "card"
     }));
 
     const auto changed = config.applyOverridesJson(
-        json{{"widget.mic.type", "volume"}, {"widget.mic.device", "input"}, {"widget.mic.actions.scroll_up", "none"}},
+        json{
+            {"widget.mic.type", "volume"},
+            {"widget.mic.device", "input"},
+            {"widget.mic.actions.scroll_up", "none"},
+            {"bar.default.monitor.desk.widget.mic.device", "output"}
+        },
         nullptr, false
     );
     TEST_CHECK(changed);
     TEST_CHECK(changed->at(actions::root).at(actions::instances).at("mic").at("scroll_up") == "mic-volume-up");
+    TEST_CHECK(
+        changed->at(actions::root).at(actions::monitors).at("default").at("desk").at("mic").at("scroll_up")
+        == "volume-up"
+    );
+    TEST_CHECK(
+        config.configDumpJson().at(actions::root).at(actions::monitors)
+        == changed->at(actions::root).at(actions::monitors)
+    );
     TEST_CHECK(changed->at("effective").at("widget").at("mic").at("actions").at("scroll_up") == "none");
     TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
 
@@ -560,87 +597,6 @@ presentation = "card"
     );
   }
 
-  void checkImplicitBars(ConfigService& config) {
-    const auto initial = config.configDumpJson();
-    TEST_CHECK(!initial.at("base").contains("bar"));
-    TEST_CHECK(initial.at("overrides").empty());
-    const auto& bars = initial.at("effective").at("bar");
-    TEST_CHECK(bars.at("order") == json::array({"default", "bottom"}));
-    TEST_CHECK(bars.at("default").at("start") == json::array({"wallpaper", "workspaces"}));
-    const auto& bottom = bars.at("bottom");
-    TEST_CHECK(bottom.at("position") == "bottom" && bottom.at("fit_content") == true);
-    TEST_CHECK(bottom.at("thickness") == 56 && bottom.at("scale") == 1.75);
-    TEST_CHECK(bottom.at("margin_edge") == 8 && bottom.at("margin_ends") == 12);
-    TEST_CHECK(bottom.at("reserve_space") == true && bottom.at("auto_hide") == false);
-    TEST_CHECK(bottom.at("center") == json::array({"launcher", "dock"}));
-    TEST_CHECK(bottom.at("start").empty() && bottom.at("end").empty());
-
-    // The no-op comparison and the first real edit must use the same implicit base.
-    bool changed = false;
-    TEST_CHECK(config.setOverride({"bar", "bottom", "fit_content"}, true, &changed) && !changed);
-    TEST_CHECK(config.setOverride({"bar", "bottom", "fit_content"}, false, &changed) && changed);
-    config.forceReload();
-    const auto edited = config.configDumpJson();
-    TEST_CHECK(!edited.at("base").contains("bar"));
-    TEST_CHECK(edited.at("overrides").at("bar").size() == 1);
-    auto expected = bars;
-    expected["bottom"]["fit_content"] = false;
-    TEST_CHECK(edited.at("effective").at("bar") == expected);
-    TEST_CHECK(config.clearOverride({"bar", "bottom", "fit_content"}));
-    TEST_CHECK(config.configDumpJson().at("overrides").empty());
-
-    const auto added = config.applyOverridesJson(
-        json{
-            {"bar.order", json::array({"bottom", "extra", "default"})},
-            {"bar.extra.position", "left"},
-            {"bar.bottom.monitor.desk.fit_content", false}
-        },
-        nullptr, false
-    );
-    TEST_CHECK(added && added->at("effective")["bar"]["order"] == json::array({"bottom", "extra", "default"}));
-    TEST_CHECK(added->at("effective")["bar"]["extra"]["start"].front() == "launcher");
-    TEST_CHECK(added->at("effective")["bar"]["bottom"]["monitor"]["desk"]["fit_content"] == false);
-    auto resolved = config.config().bars.front();
-    TEST_CHECK(resolved.fitContent && resolved.monitorOverrides.size() == 1);
-    pollen::desktop::config::applyBarMonitorOverride(resolved, resolved.monitorOverrides.front());
-    TEST_CHECK(!resolved.fitContent);
-
-    TEST_CHECK(
-        config.applyOverridesJson(json{{"bar.order", json::array({"bottom"})}}, json::array({"bar.extra"}), false)
-    );
-    config.forceReload();
-    TEST_CHECK(config.config().bars.size() == 1 && config.config().bars.front().position == "bottom");
-    TEST_CHECK(config.applyOverridesJson(json{{"bar.order", json::array()}}, json::array({"bar.bottom"}), false));
-    TEST_CHECK(config.config().bars.empty());
-    const auto reset = config.applyOverridesJson(nullptr, nullptr, true);
-    TEST_CHECK(reset && reset->at("effective").at("bar") == bars);
-
-    const auto pins = config.applyOverridesJson(
-        json{
-            {"widget.dock.pinned", json::array({"a.desktop"})},
-            {"widget.dock_2.type", "dock"},
-            {"widget.dock_2.pinned", json::array({"b.desktop"})}
-        },
-        nullptr, false
-    );
-    TEST_CHECK(pins);
-    TEST_CHECK(config.setOverride({"widget", "dock", "pinned"}, std::vector<std::string>{"c.desktop"}));
-    const auto widgets = config.configDumpJson().at("effective").at("widget");
-    TEST_CHECK(widgets.at("dock").at("pinned") == json::array({"c.desktop"}));
-    TEST_CHECK(widgets.at("dock_2").at("pinned") == json::array({"b.desktop"}));
-    // Turning a built-in idle timer on keeps its delay and action, and leaves the other timers in place.
-    const auto idle = config.applyOverridesJson(json{{"idle.behavior.lock.enabled", true}}, nullptr, false);
-    TEST_CHECK(idle);
-    const auto& timers = idle->at("effective").at("idle").at("behavior");
-    TEST_CHECK(timers.at("lock").at("enabled") == true && timers.at("lock").at("timeout") == 600);
-    TEST_CHECK(timers.at("lock").at("action") == "lock");
-    TEST_CHECK(timers.at("screen-off").at("enabled") == false && timers.at("screen-off").at("timeout") == 660);
-    TEST_CHECK(timers.at("lock-and-suspend").at("timeout") == 900);
-    TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock.appearance", "invalid"}}, nullptr, false));
-    TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock_2.workspace_label", "invalid"}}, nullptr, false));
-    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
-  }
-
 } // namespace
 
 static void checkClients(
@@ -676,7 +632,7 @@ int main(int argc, char** argv) {
   checkIconTheme(config, configHome, dataHome);
   checkInterfaceSync(config);
   checkFontSync(config);
-  checkImplicitBars(config);
+  checkBarConfig(config);
   checkWidgetActions(config);
   checkPluginWidgets(config, tmp.path / "plugins");
 

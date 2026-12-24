@@ -55,24 +55,18 @@ namespace {
 void createBarWidgets(BarInstance& instance, const BarContext& context) {
   instance.deadZone.resolve(instance.barConfig);
 
-  const auto& widgetConfigs = context.config.config().widgets;
   // A shared background replaces member backgrounds only while the group is mounted.
   auto createWidget = [&](const std::string& name, const WidgetBackgroundSpec* groupSpec,
                           const std::optional<ColorSpec>* groupForeground, std::vector<std::unique_ptr<Widget>>& dest) {
-    const WidgetConfig* wcPtr = nullptr;
-    if (auto it = widgetConfigs.find(name); it != widgetConfigs.end()) {
-      wcPtr = &it->second;
-    }
-    const std::string_view widgetType =
-        wcPtr != nullptr && !wcPtr->type.empty() ? std::string_view(wcPtr->type) : std::string_view(name);
+    const auto config = pollen::desktop::config::resolveBarWidget(context.config.config(), instance.barConfig, name);
+    const auto& widgetType = config.type.empty() ? name : config.type;
     const CommonWidgetOptions options =
-        resolveCommonWidgetOptions(instance.barConfig, wcPtr, widgetType, instance.barConfig.scale);
+        resolveCommonWidgetOptions(instance.barConfig, &config, widgetType, instance.barConfig.scale);
     if (!options.enabled) {
       return;
     }
     auto widget = context.widgetFactory.create(
-        name, instance.output, options.contentScale, instance.barConfig.position, instance.barConfig.name,
-        static_cast<float>(instance.barConfig.widgetSpacing), options.enableScroll
+        name, &config, instance.output, options.contentScale, instance.barConfig, options.enableScroll
     );
     if (widget == nullptr) {
       return;
@@ -82,13 +76,14 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
     widget->setActionContext(
         IpcInvocationContext{
             .widgetName = name,
-            .widgetType = std::string(widgetType),
+            .widgetType = widgetType,
             .barName = instance.barConfig.name,
             .output = instance.output,
         }
     );
     widget->resolveGestureBindings(
-        widgetType, wcPtr, &instance.barConfig.actions, std::format("bar.{}", instance.barConfig.name), &context.actions
+        widgetType, &config, &instance.barConfig.actions, std::format("bar.{}", instance.barConfig.name),
+        &context.actions
     );
     widget->setBarBackgroundSpec(groupSpec != nullptr ? *groupSpec : options.background);
     widget->setBarBackgroundThickness(instance.barConfig.widgetBackgroundThickness);
@@ -145,8 +140,7 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
   }
   // Prepend a red "debug" pill to the end section if running a debug build
   auto debugWidget = context.widgetFactory.create(
-      "debug_indicator", instance.output, instance.barConfig.scale, instance.barConfig.position,
-      instance.barConfig.name, static_cast<float>(instance.barConfig.widgetSpacing)
+      "debug_indicator", nullptr, instance.output, instance.barConfig.scale, instance.barConfig
   );
   if (debugWidget != nullptr) {
     debugWidget->setConfigName("debug_indicator");

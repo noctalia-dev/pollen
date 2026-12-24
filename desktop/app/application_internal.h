@@ -4,8 +4,10 @@
 // service_state_events.cpp. Include only from desktop/app/.
 
 #include "config/config_types.h"
+#include "config/output_config_resolve.h"
 #include "dbus/power/power_profiles_service.h"
 #include "i18n/i18n.h"
+#include "shell/bar/widget_scope.h"
 #include "shell/osd/osd_overlay.h"
 #include "system/easyeffects_service.h"
 #include "system/gamma_service.h"
@@ -25,25 +27,23 @@ inline bool widgetIsLockKeys(std::string_view widgetName, const Config& config) 
   return it->second.type == "lock_keys";
 }
 
-inline bool widgetListHasLockKeys(const std::vector<std::string>& widgets, const Config& config) {
-  return std::ranges::any_of(widgets, [&config](const std::string& name) { return widgetIsLockKeys(name, config); });
-}
-
-inline bool barMayRender(const BarConfig& bar) {
-  if (bar.enabled) {
-    return true;
-  }
-  return std::ranges::any_of(bar.monitorOverrides, [](const BarMonitorOverride& ovr) {
-    return ovr.enabled.value_or(false);
-  });
-}
-
 inline bool configHasLockKeysWidget(const Config& config) {
-  return std::ranges::any_of(config.bars, [&config](const BarConfig& bar) {
-    return barMayRender(bar)
-        && (widgetListHasLockKeys(bar.startWidgets, config)
-            || widgetListHasLockKeys(bar.centerWidgets, config)
-            || widgetListHasLockKeys(bar.endWidgets, config));
+  const auto isLockKeys = [&](const std::string& name) { return widgetIsLockKeys(name, config); };
+  return std::ranges::any_of(config.bars, [&](const BarConfig& bar) {
+    if (bar.enabled && pollen::desktop::bar::anyWidget(bar, isLockKeys)) {
+      return true;
+    }
+    return std::ranges::any_of(bar.monitorOverrides, [&](const BarMonitorOverride& monitor) {
+      if (!monitor.enabled.value_or(bar.enabled)) {
+        return false;
+      }
+      if (!monitor.startWidgets && !monitor.centerWidgets && !monitor.endWidgets && !monitor.groups) {
+        return !bar.enabled && pollen::desktop::bar::anyWidget(bar, isLockKeys);
+      }
+      auto resolved = bar;
+      pollen::desktop::config::applyBarMonitorOverride(resolved, monitor);
+      return pollen::desktop::bar::anyWidget(resolved, isLockKeys);
+    });
   });
 }
 

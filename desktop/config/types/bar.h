@@ -3,9 +3,11 @@
 #include "config/color_spec.h"
 #include "config/config_limits.h"
 #include "config/types/enum_option.h"
+#include "config/widget_setting_value.h"
 #include "pollen-desktop-ipc/bar.h"
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -112,8 +114,26 @@ struct BarFontOverride {
   bool operator==(const BarFontOverride&) const = default;
 };
 
+struct WidgetConfig {
+  std::string type; // widget type (e.g. "clock", "spacer"); defaults to the entry name
+  std::unordered_map<std::string, WidgetSettingValue> settings;
+  std::unordered_map<std::string, WidgetSettingStringMap> tables;
+
+  const WidgetSettingValue* findSetting(const std::string& key) const;
+  std::string getString(const std::string& key, const std::string& fallback = {}) const;
+  double getDouble(const std::string& key, double fallback = 0.0) const;
+  bool getBool(const std::string& key, bool fallback = false) const;
+  ColorSpec getColorSpec(const std::string& key, const ColorSpec& fallback, std::string_view context = {}) const;
+  std::optional<ColorSpec> getOptionalColorSpec(const std::string& key, std::string_view context = {}) const;
+  bool hasSetting(const std::string& key) const;
+
+  bool operator==(const WidgetConfig&) const = default;
+};
+
 struct BarMonitorOverride {
   std::string match;
+  std::string name; // TOML table key, independent of the output selector
+  std::map<std::string, WidgetConfig> widgets;
   std::optional<std::string> position;
   std::optional<bool> enabled;
   std::optional<bool> autoHide;
@@ -251,6 +271,9 @@ struct BarConfig {
   bool showTooltip = true;
   BarDeadZoneConfig deadZone;
   std::vector<BarMonitorOverride> monitorOverrides;
+  // Only populated on a resolved bar. Widget types and unset fields stay shared.
+  std::string monitorName;
+  std::map<std::string, WidgetConfig> widgetOverrides;
 
   bool operator==(const BarConfig&) const = default;
 };

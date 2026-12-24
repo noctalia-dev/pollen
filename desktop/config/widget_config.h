@@ -12,6 +12,9 @@ namespace pollen::desktop::config {
 
   void seedBuiltinWidgets(Config& config);
 
+  WidgetConfig readWidgetFields(const toml::table& entryTable);
+  WidgetConfig resolveBarWidget(const Config& config, const std::string& name, const WidgetConfig* fields);
+
   std::optional<WidgetSettingValue> readWidgetSettingValue(const toml::node& node);
 
   // Settings maps store font and background entries as dotted keys.

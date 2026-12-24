@@ -38,6 +38,8 @@ namespace {
     TEST_CHECK(model.selectWidgetLayout(link->bar, link->widget, link->monitor) == "bar.center");
     TEST_CHECK(model.selectedBar() == 1 && model.monitorScope() == scope);
     TEST_CHECK(model.widgetType(link->widget) == "a.b/recorder:tile");
+    model.selectWidget(plugin);
+    TEST_CHECK(model.canSelectWidgetScope(scope) && !model.canSelectWidgetScope(""));
     TEST_CHECK(model.selectWidgetLayout("secondary", "clock", scope).empty());
     TEST_CHECK(model.selectWidgetLayout("secondary", "clock_2", {}) == "bar.center");
     TEST_CHECK(model.monitorScope() == scope);
@@ -47,6 +49,59 @@ namespace {
     TEST_CHECK(model.selectWidgetLayout("secondary", "group:tools", scope).empty());
     TEST_CHECK(!WidgetLink::parse("bars:[1,2,3]"));
     TEST_CHECK(!WidgetLink::parse("bars:["));
+  }
+
+  void widgetOverrides() {
+    Model model;
+    model.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});
+    Setting enabled("widget.clock.enabled", "widget", "essential", Owner::Shell, Control::Toggle, true);
+    enabled.storage = Storage::Widget;
+    enabled.widgetType = "clock";
+    enabled.widgetKey = "enabled";
+    enabled.widget = std::make_shared<WidgetField>();
+    auto background = enabled;
+    background.widgetKey = "background.enabled";
+    background.id = "widget.clock.background.enabled";
+    background.inheritsFrom = "bar.widget_background.enabled";
+    background.initial = false;
+
+    auto bar = Model::defaultSurface("work");
+    bar.base["bar.center"] = StringList{"local"};
+    bar.overrides["DP-1"][background.inheritsFrom] = true;
+    auto& file = bar.widgets["DP-1"]["local"];
+    file.values[enabled.id] = file.fileValues[enabled.id] = false;
+    file.fileActions["left"] = "panel-toggle launcher";
+    model.loadBars({bar}, {{"local", {.type = "clock"}}});
+    model.widgetActions.gestures = {"left", "middle"};
+    model.selectWidget("local");
+    TEST_CHECK(model.setMouseAction("middle", "none"));
+    TEST_CHECK(model.get(background) == Value{false});
+    TEST_CHECK(model.canSelectWidgetScope("DP-2"));
+    model.selectMonitorScope("DP-1");
+    TEST_CHECK(model.inherited(background) && model.get(background) == Value{true});
+    TEST_CHECK(!model.widgetEnabled("local") && !model.canResetWidget());
+    TEST_CHECK(model.set(enabled, true) && model.widgetEnabled("local"));
+    TEST_CHECK(model.set(background, false) && model.changed(background));
+    TEST_CHECK(model.mouseBinding("middle").inherited == "none");
+    TEST_CHECK(model.setMouseAction("left", "none"));
+    TEST_CHECK(model.setMouseAction("left", "panel-toggle launcher") && model.mouseBinding("left").custom.empty());
+    TEST_CHECK(model.set(enabled, false) && !model.changed(enabled));
+    TEST_CHECK(model.changed(background) && model.canResetWidget());
+    TEST_CHECK(model.set(background, true) && model.inherited(background) && !model.canResetWidget());
+    model.selectMonitorScope("");
+    TEST_CHECK(model.set(background, true) && model.changed(background));
+    model.selectMonitorScope("DP-2");
+    TEST_CHECK(model.get(background) == Value{true} && model.widgetEnabled("local"));
+    TEST_CHECK(model.set(enabled, false) && !model.widgetEnabled("local"));
+    TEST_CHECK(model.changedCount("bars") == 1 && model.resetPage("bars"));
+    TEST_CHECK(model.widgetEnabled("local") && !model.canResetWidget());
+    TEST_CHECK(model.setMouseAction("middle", "volume-up"));
+    model.resetWidget();
+    TEST_CHECK(model.mouseBinding("middle").inherited == "none" && model.mouseBinding("middle").custom.empty());
+    model.removeMonitorOverride();
+    TEST_CHECK(!model.surfaceProfile().widgets.contains("DP-2") && model.changed(background));
+    TEST_CHECK(model.set(background, false) && !model.changed(background));
+    TEST_CHECK(model.mouseBinding("middle").custom == "none");
   }
 
   void displayLayout() {
@@ -383,6 +438,7 @@ int main() {
   stateValues();
   displayLayout();
   widgetNavigation();
+  widgetOverrides();
   stateEdits();
   undoReset();
   storageDeclarations();

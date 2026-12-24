@@ -83,15 +83,6 @@ float TrayWidget::resolvedInlineEntryGap() const {
   return m_inlineEntryGap + 2.0F * pad;
 }
 
-void TrayWidget::setColorizeIcons(bool enabled) {
-  if (m_colorizeIcons == enabled) {
-    return;
-  }
-  m_colorizeIcons = enabled;
-  m_appIconColorizeDirty = true;
-  requestUpdate();
-}
-
 std::optional<ColorSpec> TrayWidget::currentAppIconColorizeTint() const {
   return effectiveShellAppIconColorizationTint(m_config.config().shell, m_colorizeIcons);
 }
@@ -559,15 +550,21 @@ void TrayWidget::rebuild(Renderer& renderer) {
         return;
       }
       const auto [x, y] = trayPointerCoords(*areaPtr, data);
+      const auto menuRequest = [&] {
+        return TrayService::MenuRequest{
+            itemId, std::string(configName()), actionContext().barName, actionContext().output
+        };
+      };
       if (data.button == BTN_LEFT) {
         // Items without Activate (e.g. libayatana-appindicator) answer UnknownMethod and only
         // offer a menu, so open it. Close the drawer only after the reply, because the menu
         // anchors to the surface under the pointer and the deferred activation token minting
         // still needs the drawer surface alive.
         const bool usesMenu = m_tray->itemUsesDBusMenu(itemId);
-        auto onReply = [tray = m_tray, itemId, usesMenu, itemActivated = m_itemActivated](bool unknownMethod) {
+        auto onReply = [tray = m_tray, request = menuRequest(), usesMenu,
+                        itemActivated = m_itemActivated](bool unknownMethod) {
           if (unknownMethod && usesMenu) {
-            tray->requestMenuToggle(itemId);
+            tray->requestMenuToggle(request);
           } else if (itemActivated) {
             itemActivated();
           }
@@ -580,7 +577,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
         }
       } else if (data.button == BTN_RIGHT) {
         if (m_tray->itemUsesDBusMenu(itemId)) {
-          m_tray->requestMenuToggle(itemId);
+          m_tray->requestMenuToggle(menuRequest());
         } else {
           (void)m_tray->openContextMenu(itemId, x, y);
         }

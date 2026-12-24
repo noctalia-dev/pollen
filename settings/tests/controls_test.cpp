@@ -5,6 +5,7 @@
 #include "core/input/keybind_matcher.h"
 #include "dialogs/dialogs.h"
 #include "features/apps/startup_view.h"
+#include "features/widgets/widget_labels.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/bluetooth.h"
 #include "pollen-desktop-ipc/network.h"
@@ -32,6 +33,32 @@ namespace {
   void submit(Input& input, std::string_view text) {
     input.setValue(text);
     input.inputArea()->dispatchFocusLoss();
+  }
+
+  void widgetNames() {
+    Model model;
+    model.widgetTypes = {{"clock", "Clock", "clock"}, {"a.b/tools:weather", "Weather", "sun"}};
+    auto bar = Model::defaultSurface("main");
+    bar.base["bar.start"] = StringList{"personal_clock", "group:one"};
+    bar.base["bar.center"] = StringList{"clock_9", "missing_plugin"};
+    bar.base["bar.end"] = StringList{};
+    bar.groups[""].groups.push_back({.token = "group:one", .members = {"clock", "a_b/tools:weather_7"}});
+    bar.overrides["DP-1"]["bar.start"] = StringList{};
+    model.loadBars(
+        {bar},
+        {{"personal_clock", {.type = "clock"}},
+         {"clock_9", {.type = "clock"}},
+         {"a_b/tools:weather_7", {.type = "a.b/tools:weather"}}}
+    );
+    const auto shared = widgetOptions(model);
+    TEST_CHECK(shared.at("personal_clock").label == "Clock 1");
+    TEST_CHECK(shared.at("clock").label == "Clock 2");
+    TEST_CHECK(shared.at("clock_9").label == "Clock 3");
+    TEST_CHECK(shared.at("a_b/tools:weather_7").label == "Weather");
+    TEST_CHECK(shared.at("a_b/tools:weather_7").icon == "sun");
+    TEST_CHECK(shared.at("missing_plugin").label == "Unknown widget");
+    model.selectMonitorScope("DP-1");
+    TEST_CHECK(widgetOptions(model).at("clock_9").label == "Clock");
   }
 
   void categoryNavigation() {
@@ -557,6 +584,7 @@ int main() {
   KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
     return !mods && KeySymbol::isEnterOrSpace(key);
   });
+  widgetNames();
   categoryNavigation();
   sectionNavigation();
   reorderChips();

@@ -41,6 +41,7 @@ namespace pollen {
     };
     std::map<std::string, Type> types;
     std::map<std::string, MouseActions> instances;
+    std::map<std::string, std::map<std::string, decltype(instances)>> monitors;
   };
 
   struct BarWidget {
@@ -50,6 +51,11 @@ namespace pollen {
     MouseActions fileActions, actions;
     std::set<std::string> actionEdits;
     bool added = false;
+    Values fileValues;
+    bool canReset() const;
+    void resetField(const std::string& id);
+    void reset();
+    bool operator==(const BarWidget&) const = default;
   };
   using BarWidgets = std::map<std::string, BarWidget, std::less<>>;
 
@@ -85,6 +91,11 @@ namespace pollen {
     MouseActions actions;
     std::map<std::string, BarFields> fields;
     std::map<std::string, BarGroupScope> groups;
+    std::map<std::string, BarWidgets> widgets;
+    std::map<std::string, Values> fileValues;
+    const Value& value(const std::string& scope, const std::string& id) const;
+    const Value* fileValue(const std::string& scope, const std::string& id) const;
+    const BarGroupScope& groupsAt(const std::string& scope) const;
     bool operator==(const SurfaceProfile&) const = default;
   };
 
@@ -244,6 +255,9 @@ namespace pollen {
     std::string addWidget(std::string type);
     void selectWidget(std::string name) { m_selectedWidget = std::move(name); }
     const std::string& selectedWidget() const { return m_selectedWidget; }
+    bool canSelectWidgetScope(const std::string& scope) const;
+    bool widgetEnabled(std::string_view name) const;
+    bool canResetWidget() const;
     void resetWidget();
     void resetWidgetField(const Setting& field);
     std::optional<BarEdit> barEdit(const Setting& field) const;
@@ -332,7 +346,13 @@ namespace pollen {
     std::size_t m_selectedDesktopWidget = 0;
     std::size_t m_bar = 0;
     std::string m_barScope;
-    std::string_view widgetLane(std::string_view name) const;
+    std::string_view widgetLane(std::string_view name, const std::string& scope) const;
+    const BarWidget* scopedWidget(std::string_view name) const;
+    BarWidget& editWidget();
+    const Value* widgetOverride(std::string_view name, const std::string& id, bool underlying) const;
+    const Value& widgetValue(const Setting& field, bool underlying) const;
+    void resetSurfaceField(const Setting& field);
+    bool editableScope() const;
     std::vector<BarGroup>& editableGroups();
     Displays m_defaultOutputs;
     Displays m_confirmed;

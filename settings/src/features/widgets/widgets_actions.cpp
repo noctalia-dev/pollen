@@ -60,7 +60,9 @@ namespace pollen {
     std::vector<ActionChoice> choices(const Model& model, const std::string& gesture) {
       const auto binding = model.mouseBinding(gesture);
       std::vector<ActionChoice> result{
-          {{}, i18n::tr("settings.keybinds.default"), actionTitle(model, binding.inherited)},
+          {{},
+           i18n::tr(model.monitorScope().empty() ? "settings.keybinds.default" : "settings.controls.inherit"),
+           actionTitle(model, binding.inherited)},
           {wire::none, actionTitle(model, wire::none), {}},
           {wire::exec, actionTitle(model, wire::exec), {}},
       };
@@ -91,6 +93,7 @@ namespace pollen {
       void apply(std::string action) const {
         if (host.canEditDesktop() && host.model.setMouseAction(gesture, std::move(action))) {
           host.saveDesktop();
+          host.requestBody();
         }
         back();
       }
@@ -220,7 +223,7 @@ namespace pollen {
         auto reset = button({}, "refresh", [this, gesture] {
           if (m_host.canEditDesktop() && m_host.model.setMouseAction(gesture, {})) {
             m_host.saveDesktop();
-            m_host.dialogs.rebuild();
+            m_host.requestBody();
           }
         });
         reset->setTooltip(i18n::tr("settings.widgets.reset-action", "action", actionTitle(model, binding.inherited)));

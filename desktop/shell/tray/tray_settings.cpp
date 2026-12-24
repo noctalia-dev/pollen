@@ -1,43 +1,29 @@
 #include "shell/tray/tray_settings.h"
 
-#include "config/config_service.h"
-
-#include <string>
-namespace {
-
-  const WidgetConfig* trayWidgetConfig(const ConfigService& config, std::string_view widgetName) {
-    const auto& widgets = config.config().widgets;
-    const auto configEntry = widgets.find(std::string(widgetName));
-    return configEntry != widgets.end() ? &configEntry->second : nullptr;
-  }
-
-} // namespace
+#include <algorithm>
 
 namespace tray {
 
-  ResolvedTrayOptions resolvedTrayOptions(
-      const ConfigService& config, const TrayWidgetDefinitionContext& context, std::string_view widgetName
-  ) {
-    const WidgetConfig* widgetConfig = trayWidgetConfig(config, widgetName);
+  ResolvedTrayOptions resolvedTrayOptions(const Config& config, const BarConfig& bar, const std::string& widgetName) {
+    const auto widgetConfig = pollen::desktop::config::resolveBarWidget(config, bar, widgetName);
+    const TrayWidgetDefinitionContext context{
+        .barPosition = bar.position, .inlineEntryGap = static_cast<float>(bar.widgetSpacing)
+    };
 
     ResolvedTrayOptions resolved{
-        .options = trayWidgetDefinition().resolve(widgetConfig, widgetName, context),
+        .options = trayWidgetDefinition().resolve(&widgetConfig, widgetName, context),
+        .background = resolveWidgetBackgroundSpec(bar, &widgetConfig),
     };
     // The drawer distinguishes an omitted item size from the schema default. Keep
     // that single presence check beside the definition-owned resolution.
-    if (widgetConfig != nullptr && widgetConfig->hasSetting("drawer_item_size")) {
+    if (widgetConfig.hasSetting("drawer_item_size")) {
       resolved.drawerItemSize = static_cast<float>(resolved.options.drawerItemSize);
     }
-    if (widgetConfig != nullptr && widgetConfig->hasSetting("drawer_background_opacity")) {
+    if (widgetConfig.hasSetting("drawer_background_opacity")) {
       resolved.drawerBackgroundOpacity =
           std::clamp(static_cast<float>(resolved.options.drawerBackgroundOpacity), 0.0F, 1.0F);
     }
     return resolved;
-  }
-
-  WidgetBackgroundSpec
-  resolvedTrayBackgroundSpec(const ConfigService& config, const BarConfig& bar, std::string_view widgetName) {
-    return resolveWidgetBackgroundSpec(bar, trayWidgetConfig(config, widgetName));
   }
 
 } // namespace tray

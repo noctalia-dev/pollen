@@ -48,6 +48,9 @@ OpenPanel::OpenPanel(
   const auto& config = m_context.config.config();
   m_panel.setContentScale(shell::panel_surface::contentScale(&m_context.config));
   m_panel.setPendingOpenContext(request.context);
+  const std::string_view opener = request.sourceBarName.empty() ? std::string_view(m_sourceBar) : request.sourceBarName;
+  const auto origin = std::ranges::find(bars, opener, [](const auto& slot) { return slot.config->name; });
+  m_panel.prepareForBar(origin == bars.end() ? nullptr : origin->config, m_output);
 
   const PanelPlacement panelPlacement = m_panel.panelPlacement();
   // Fill sizing is floating-only (see Panel::fillsWidth): every other placement sizes the

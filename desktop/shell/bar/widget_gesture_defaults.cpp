@@ -1,13 +1,16 @@
 #include "shell/bar/widget_gesture_defaults.h"
 
 #include "cli/schema_msg.h"
+#include "config/widget_config.h"
 #include "core/log.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/plugin_id.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "scripting/plugin_registry.h"
 #include "shell/bar/widgets/volume_widget_definition.h"
 
 #include <array>
+#include <nlohmann/json.hpp>
 #include <vector>
 
 namespace pollen::desktop::bar {
@@ -238,6 +241,31 @@ namespace pollen::desktop::bar {
     const auto typeDefaults = gestureDefaultsForType(type, config);
     apply(typeDefaults);
     return actions;
+  }
+
+  nlohmann::json instanceActionsJson(const Config& config) {
+    namespace keys = ipc::widget_actions;
+    auto instances = nlohmann::json::object();
+    auto monitors = nlohmann::json::object();
+    // Only microphone and speaker controls have different defaults within one type.
+    for (const auto& [name, widget] : config.widgets) {
+      if ((widget.type.empty() ? name : widget.type) == "volume") {
+        instances[name] = defaultActionsForType("volume", &widget);
+      }
+    }
+    for (const auto& bar : config.bars) {
+      for (const auto& monitor : bar.monitorOverrides) {
+        for (const auto& [name, widget] : monitor.widgets) {
+          if (widget.hasSetting("device")) {
+            const auto resolved = pollen::desktop::config::resolveBarWidget(config, name, &widget);
+            if (resolved.type == "volume") {
+              monitors[bar.name][monitor.match][name] = defaultActionsForType(resolved.type, &resolved);
+            }
+          }
+        }
+      }
+    }
+    return {{keys::instances, std::move(instances)}, {keys::monitors, std::move(monitors)}};
   }
 
 } // namespace pollen::desktop::bar

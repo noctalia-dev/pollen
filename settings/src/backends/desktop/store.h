@@ -16,7 +16,7 @@ namespace pollen::desktop {
       std::string systemIconTheme;
       text::FontFamilies systemFonts;
       Json base, overrides, effective, palette, magnifiedDocks, widgetTypes, homeControls;
-      Json widgetActions;
+      Json widgetActions, barBaseline;
       bool operator==(const Snapshot&) const = default;
     };
     using ReadResult = std::expected<Snapshot, std::string>;

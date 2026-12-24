@@ -326,12 +326,25 @@ int main(int argc, char** argv) {
     model.selectWidget(lower);
     TEST_CHECK(model.set(setting("widget.screen_recorder.show_tooltip"), false));
     save();
+    model.selectMonitorScope("DP-1");
+    const auto& enabled = setting("widget.screen_recorder.enabled");
+    TEST_CHECK(model.set(enabled, false));
+    save();
+    TEST_CHECK(store.load(model) && model.get(enabled) == Value{false});
+    TEST_CHECK(model.get("widget.screen_recorder.show_tooltip") == Value{false});
+    TEST_CHECK(
+        store.read()->overrides.at("bar").at("bottom").at("monitor").at("DP-1").at("widget").at(lower)
+        == Json({{"enabled", false}})
+    );
+    model.selectMonitorScope("");
+    TEST_CHECK(model.get(enabled) == Value{true});
     for (int i = 0; i < 2; ++i) {
       TEST_CHECK(model.set(end, StringList{recorder, replay, higher}));
       save();
       TEST_CHECK(store.load(model));
       const auto state = store.read();
       TEST_CHECK(state && !state->overrides.at("widget").contains(lower));
+      TEST_CHECK(!state->overrides.contains(Json::json_pointer("/bar/bottom/monitor/DP-1")));
       TEST_CHECK(model.widgetType(higher) == type);
       if (i == 1) {
         TEST_CHECK(
@@ -386,12 +399,12 @@ int main(int argc, char** argv) {
   const auto& pins = setting("widget.dock.pinned");
   TEST_CHECK(model.set(pins, StringList{"org.example.Editor"}));
   TEST_CHECK(model.set(setting("widget.dock.appearance"), std::string("magnified")));
-  TEST_CHECK(model.set(setting("widget.dock.magnification_scale"), 145));
+  TEST_CHECK(model.set(setting("widget.dock.magnification_scale"), 155));
   TEST_CHECK(model.set(setting("widget.dock.workspace_label"), std::string("id")));
   TEST_CHECK(model.set(setting("widget.dock.workspace_group_content"), std::string("count")));
   save();
-  TEST_CHECK(store.read()->overrides.at("widget").at("dock").at("magnification_scale") == 1.45);
-  TEST_CHECK(store.load(model) && model.get("widget.dock.magnification_scale") == Value{145});
+  TEST_CHECK(store.read()->overrides.at("widget").at("dock").at("magnification_scale") == 1.55);
+  TEST_CHECK(store.load(model) && model.get("widget.dock.magnification_scale") == Value{155});
   TEST_CHECK(model.get("widget.dock.workspace_label") == Value{"id"});
   TEST_CHECK(model.get("widget.dock.workspace_group_content") == Value{"count"});
   const auto other = model.addWidget("dock");
@@ -481,6 +494,22 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.font.italic") == Value{true} && model.get("widget.clock.font.italic") == Value{false});
   TEST_CHECK(store.read()->overrides.at("widget").at(clock).at("font").at("italic") == false);
   TEST_CHECK(store.read()->overrides.at("widget").at(clock).at("scale") == 1.25);
+  model.selectMonitorScope("DP-1");
+  TEST_CHECK(model.set(setting("widget.clock.font.weight"), 600));
+  TEST_CHECK(model.set(setting("widget.clock.background.enabled"), false));
+  TEST_CHECK(model.setMouseAction("left", "none"));
+  save();
+  TEST_CHECK(store.load(model) && model.get("widget.clock.font.weight") == Value{600});
+  TEST_CHECK(model.get("widget.clock.scale") == Value{125} && model.mouseBinding("left").custom == "none");
+  TEST_CHECK(
+      store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("widget").at(clock)
+      == Json::parse(R"({"font":{"weight":600},"background":{"enabled":false},"actions":{"left":"none"}})")
+  );
+  model.resetWidget();
+  save();
+  TEST_CHECK(model.get("widget.clock.font.weight") == Value{500} && model.mouseBinding("left").custom.empty());
+  TEST_CHECK(!store.read()->overrides.contains(Json::json_pointer("/bar/side/monitor/DP-1")));
+  model.selectMonitorScope("");
   model.resetWidget();
   save();
   TEST_CHECK(model.widgetType(clock) == "clock" && model.get("widget.clock.timezone") == Value{""});

@@ -45,6 +45,18 @@ namespace pollen {
       return found ? *found : none;
     }
 
+    // A picker can outlive the widget editor or a switch to another display.
+    auto pickerTarget(const Model& model, const Setting& field) {
+      return [&model, catalog = field.widget ? widgetCatalog() : nullptr, widget = model.selectedWidget(),
+              bar = model.selectedBar(), scope = model.monitorScope()] {
+        return !catalog
+            || (catalog == widgetCatalog()
+                && widget == model.selectedWidget()
+                && bar == model.selectedBar()
+                && scope == model.monitorScope());
+      };
+    }
+
     void templateGrid(
         Flex& block, const Model& model, const Setting& field, float width,
         const std::function<void(StringList)>& change
@@ -134,32 +146,32 @@ namespace pollen {
       if (s.placeholder()) {
         copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
       }
-      if (s.storage == Storage::Widget) {
-        const auto edit = page.model.barEdit(s);
-        const bool fromBar = !s.inheritsFrom.empty();
-        if (edit == BarEdit::Set || edit == BarEdit::Saved) {
-          auto reset = button(
-              i18n::tr(fromBar ? "settings.widgets.inherit" : "settings.widgets.reset-field"), "refresh",
-              [&page, &s] {
-                if (page.config.canEditDesktop()) {
-                  page.model.resetWidgetField(s);
-                  page.config.commit(s);
-                }
-              },
-              ButtonVariant::Ghost, Style::controlHeightSm
-          );
-          reset->setEnabled(page.config.canEditDesktop());
-          reset->inputArea()->setTabFocusKey(s.id + ".reset");
-          auto actions = row();
-          actions->addChild(std::move(reset));
-          copy->addChild(std::move(actions));
-        } else if (fromBar) {
-          copy->addChild(
-              text(i18n::tr("settings.widgets.from-bar"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
-          );
-        }
+      const bool display = !page.model.monitorScope().empty();
+      if (s.storage != Storage::Widget
+          || (!display && s.inheritsFrom.empty())
+          || !page.model.changed(s)
+          || s.control == Control::FontFamily
+          || (s.control == Control::Color && s.widgetKey != "background.border_color")) {
+        return copy;
       }
-      return copy;
+      auto reset = button(
+          "", "refresh",
+          [&page, &s] {
+            if (page.config.canEditDesktop()) {
+              page.model.resetWidgetField(s);
+              page.config.commit(s);
+            }
+          },
+          ButtonVariant::Ghost, Style::controlHeightSm
+      );
+      reset->setTooltip(i18n::tr(display ? "settings.controls.use-shared" : "settings.widgets.inherit"));
+      reset->setEnabled(page.config.canEditDesktop());
+      reset->inputArea()->setTabFocusKey(s.id + ".reset");
+      auto line = row(Style::spaceXs);
+      line->setFlexGrow(1);
+      line->addChild(std::move(copy));
+      line->addChild(std::move(reset));
+      return line;
     }
 
   } // namespace
@@ -681,10 +693,8 @@ namespace pollen {
     case Control::Color:
       return colorField(
           m_host.pickerDialog, s.title(), std::get<std::string>(value), width, active,
-          [this, &s, catalog = s.widget ? widgetCatalog() : nullptr,
-           widget = m_page.model.selectedWidget()](const std::string& next) {
-            if ((!catalog || (catalog == widgetCatalog() && widget == m_page.model.selectedWidget()))
-                && controlEnabled(s)) {
+          [this, &s, current = pickerTarget(m_page.model, s)](const std::string& next) {
+            if (current() && controlEnabled(s)) {
               setColor(s, next);
             }
           },
@@ -995,9 +1005,8 @@ namespace pollen {
         GlyphRequest{
             .title = field.title(),
             .glyph = std::get<std::string>(m_page.model.get(field)),
-            .apply = [this, &field, catalog = field.widget ? widgetCatalog() : nullptr,
-                      widget = m_page.model.selectedWidget()](const std::string& glyph) {
-              if (!catalog || (catalog == widgetCatalog() && widget == m_page.model.selectedWidget())) {
+            .apply = [this, &field, current = pickerTarget(m_page.model, field)](const std::string& glyph) {
+              if (current()) {
                 applyPicked(field, glyph);
               }
             },
@@ -1009,9 +1018,9 @@ namespace pollen {
     m_host.releaseInput();
     m_host.fileChooser.open(
         pathChooserOptions(field, std::get<std::string>(m_page.model.get(field))),
-        [this, &field, widget = m_page.model.selectedWidget(), catalog = field.widget ? widgetCatalog() : nullptr,
+        [this, &field, current = pickerTarget(m_page.model, field),
          choose = std::move(choose)](const FileChooser::Result& result) {
-          if (catalog && (catalog != widgetCatalog() || widget != m_page.model.selectedWidget())) {
+          if (!current()) {
             return;
           }
           if (result.status == FileChooser::Status::Selected) {

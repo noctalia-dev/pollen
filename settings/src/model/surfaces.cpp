@@ -73,9 +73,29 @@ namespace pollen {
     return true;
   }
 
-  const BarGroupScope& Model::groups() const {
-    const auto& scopes = surfaceProfile().groups;
-    if (auto it = scopes.find(m_barScope); it != scopes.end() && it->second.edit != BarEdit::Reset) {
+  const Value* SurfaceProfile::fileValue(const std::string& scope, const std::string& id) const {
+    if (auto it = fileValues.find(scope); it != fileValues.end()) {
+      if (auto entry = it->second.find(id); entry != it->second.end()) {
+        return &entry->second;
+      }
+    }
+    return nullptr;
+  }
+
+  const Value& SurfaceProfile::value(const std::string& scope, const std::string& id) const {
+    if (auto it = overrides.find(scope); it != overrides.end()) {
+      if (auto entry = it->second.find(id); entry != it->second.end()) {
+        return entry->second;
+      }
+    }
+    return base.at(id);
+  }
+
+  const BarGroupScope& Model::groups() const { return surfaceProfile().groupsAt(m_barScope); }
+
+  const BarGroupScope& SurfaceProfile::groupsAt(const std::string& scope) const {
+    const auto& scopes = groups;
+    if (auto it = scopes.find(scope); it != scopes.end() && it->second.edit != BarEdit::Reset) {
       return it->second;
     }
     static const BarGroupScope empty;
@@ -287,6 +307,60 @@ namespace pollen {
     return name;
   }
 
+  const BarWidget* Model::scopedWidget(std::string_view name) const {
+    const auto* widgets = &m_barWidgets;
+    if (!m_barScope.empty()) {
+      const auto& scopes = surfaceProfile().widgets;
+      auto it = scopes.find(m_barScope);
+      if (it == scopes.end()) {
+        return nullptr;
+      }
+      widgets = &it->second;
+    }
+    auto it = widgets->find(name);
+    return it == widgets->end() ? nullptr : &it->second;
+  }
+
+  BarWidget& Model::editWidget() {
+    m_barsPending = true;
+    if (m_barScope.empty()) {
+      return m_barWidgets[m_selectedWidget];
+    }
+    auto& bar = m_bars[m_bar];
+    bar.overrides.try_emplace(m_barScope);
+    return bar.widgets[m_barScope][m_selectedWidget];
+  }
+
+  const Value* Model::widgetOverride(std::string_view name, const std::string& id, bool underlying) const {
+    if (auto* widget = scopedWidget(name)) {
+      const auto& values = underlying ? widget->fileValues : widget->values;
+      if (auto it = values.find(id); it != values.end()) {
+        return &it->second;
+      }
+    }
+    if (!m_barScope.empty()) {
+      if (auto shared = m_barWidgets.find(name); shared != m_barWidgets.end()) {
+        const auto& values = shared->second.values;
+        if (auto it = values.find(id); it != values.end()) {
+          return &it->second;
+        }
+      }
+    }
+    return nullptr;
+  }
+
+  const Value& Model::widgetValue(const Setting& field, bool underlying) const {
+    if (auto* value = widgetOverride(m_selectedWidget, field.id, underlying)) {
+      return *value;
+    }
+    return field.inheritsFrom.empty() ? field.initial : get(field.inheritsFrom);
+  }
+
+  bool Model::widgetEnabled(std::string_view name) const {
+    auto* enabled = widgetOverride(name, "widget." + widgetType(name) + ".enabled", false);
+    return !enabled || *enabled != Value{false};
+  }
+
   MouseBinding Model::mouseBinding(std::string_view gesture) const {
     MouseBinding binding;
     const auto apply = [&](const MouseActions& actions) {
@@ -300,13 +374,28 @@ namespace pollen {
       }
       apply(it->second.defaults);
     }
-    if (auto it = widgetActions.instances.find(m_selectedWidget); it != widgetActions.instances.end()) {
+    const auto& bar = surfaceProfile();
+    const auto* defaults = &widgetActions.instances;
+    if (auto scopes = widgetActions.monitors.find(bar.sourceName.empty() ? bar.name : bar.sourceName);
+        scopes != widgetActions.monitors.end()) {
+      if (auto it = scopes->second.find(m_barScope);
+          it != scopes->second.end() && it->second.contains(m_selectedWidget)) {
+        defaults = &it->second;
+      }
+    }
+    if (auto it = defaults->find(m_selectedWidget); it != defaults->end()) {
       apply(it->second);
     }
-    apply(surfaceProfile().actions);
-    if (auto it = m_barWidgets.find(m_selectedWidget); it != m_barWidgets.end()) {
-      apply(it->second.fileActions);
-      if (auto custom = it->second.actions.find(gesture); custom != it->second.actions.end()) {
+    apply(bar.actions);
+    if (!m_barScope.empty()) {
+      if (auto it = m_barWidgets.find(m_selectedWidget); it != m_barWidgets.end()) {
+        apply(it->second.fileActions);
+        apply(it->second.actions);
+      }
+    }
+    if (auto* widget = scopedWidget(m_selectedWidget)) {
+      apply(widget->fileActions);
+      if (auto custom = widget->actions.find(gesture); custom != widget->actions.end()) {
         binding.custom = custom->second;
       }
     }
@@ -318,52 +407,76 @@ namespace pollen {
       return false;
     }
     const auto binding = mouseBinding(gesture);
-    if (binding.reserved || binding.custom == action) {
+    if (binding.inherited == action) {
+      action.clear();
+    }
+    if (binding.reserved || binding.custom == action || (!m_barScope.empty() && !editableScope())) {
       return false;
     }
-    auto& widget = m_barWidgets[m_selectedWidget];
+    auto& widget = editWidget();
     if (action.empty()) {
       widget.actions.erase(gesture);
     } else {
       widget.actions.insert_or_assign(gesture, std::move(action));
     }
     widget.actionEdits.insert(gesture);
-    m_barsPending = true;
     return true;
   }
 
-  void Model::resetWidgetField(const Setting& field) {
-    if (auto it = m_barWidgets.find(m_selectedWidget); it != m_barWidgets.end() && supported(field)) {
-      it->second.fields[field.id] = BarEdit::Reset;
-      it->second.values.erase(field.id);
-      m_barsPending = true;
+  bool BarWidget::canReset() const {
+    return !actions.empty() || std::ranges::any_of(fields | std::views::values, [](auto edit) {
+      return edit == BarEdit::Saved || edit == BarEdit::Set;
+    });
+  }
+
+  void BarWidget::resetField(const std::string& id) {
+    fields.at(id) = BarEdit::Reset;
+    if (auto it = fileValues.find(id); it != fileValues.end()) {
+      values[id] = it->second;
+    } else {
+      values.erase(id);
     }
+  }
+
+  void BarWidget::reset() {
+    for (const auto& [id, edit] : fields) {
+      if (edit == BarEdit::Saved || edit == BarEdit::Set) {
+        resetField(id);
+      }
+    }
+    actionEdits.insert_range(actions | std::views::keys);
+    actions.clear();
+  }
+
+  void Model::resetWidgetField(const Setting& field) {
+    if (field.storage == Storage::Widget && supported(field) && changed(field)) {
+      editWidget().resetField(field.id);
+    }
+  }
+
+  bool Model::canResetWidget() const {
+    auto* widget = scopedWidget(m_selectedWidget);
+    return widget && (m_barScope.empty() || editableScope()) && widget->canReset();
   }
 
   void Model::resetWidget() {
-    auto it = m_barWidgets.find(m_selectedWidget);
-    if (it == m_barWidgets.end()) {
-      return;
-    }
-    for (const auto& gesture : widgetActions.gestures) {
-      if (it->second.actions.contains(gesture)) {
-        setMouseAction(gesture, {});
-      }
-    }
-    for (auto& [id, edit] : it->second.fields) {
-      if (edit != BarEdit::Unsupported) {
-        edit = BarEdit::Reset;
-        it->second.values.erase(id);
-        m_barsPending = true;
-      }
+    if (canResetWidget()) {
+      editWidget().reset();
     }
   }
 
-  std::string_view Model::widgetLane(std::string_view name) const {
+  bool Model::canSelectWidgetScope(const std::string& scope) const {
+    return canSelectMonitorScope(scope) && !widgetLane(m_selectedWidget, scope).empty();
+  }
+
+  std::string_view Model::widgetLane(std::string_view name, const std::string& scope) const {
+    const auto& bar = surfaceProfile();
+    const auto& groups = bar.groupsAt(scope).groups;
     for (const auto& slot : barSlots) {
-      for (const auto& item : std::get<StringList>(get(slot.id))) {
-        const auto* container = group(item);
-        if (item == name || (container && std::ranges::contains(container->members, name))) {
+      for (const auto& item : std::get<StringList>(bar.value(scope, setting(slot.id).id))) {
+        if (item == name || std::ranges::any_of(groups, [&](const BarGroup& group) {
+              return group.token == item && std::ranges::contains(group.members, name);
+            })) {
           return slot.id;
         }
       }
@@ -378,19 +491,19 @@ namespace pollen {
     }
     selectBar(static_cast<std::size_t>(target - m_bars.begin()));
     if (!monitor.empty()) {
-      if (!target->overrides.contains(monitor)) {
+      if (!canSelectMonitorScope(monitor)) {
         return {};
       }
       selectMonitorScope(monitor);
-      return widgetLane(name);
+      return widgetLane(name, monitor);
     }
     // Explicit IPC requests have no output. Prefer the base layout, then monitor-only placements.
-    if (auto lane = widgetLane(name); !lane.empty()) {
+    if (auto lane = widgetLane(name, {}); !lane.empty()) {
       return lane;
     }
     for (const auto& [scope, _] : target->overrides) {
-      selectMonitorScope(scope);
-      if (auto lane = widgetLane(name); !lane.empty()) {
+      if (auto lane = widgetLane(name, scope); !lane.empty()) {
+        selectMonitorScope(scope);
         return lane;
       }
     }
@@ -408,7 +521,7 @@ namespace pollen {
     if (missing || !canSelectMonitorScope(m_barScope)) {
       m_barScope.clear();
     }
-    if (!m_selectedWidget.empty() && widgetLane(m_selectedWidget).empty()) {
+    if (!m_selectedWidget.empty() && widgetLane(m_selectedWidget, m_barScope).empty()) {
       m_selectedWidget.clear();
     }
   }
@@ -419,8 +532,8 @@ namespace pollen {
       return it == fields.end() ? std::nullopt : std::optional(it->second);
     };
     if (field.storage == Storage::Widget) {
-      auto it = m_barWidgets.find(m_selectedWidget);
-      return it == m_barWidgets.end() ? std::nullopt : find(it->second.fields);
+      auto* widget = scopedWidget(m_selectedWidget);
+      return widget ? find(widget->fields) : std::nullopt;
     }
     const auto& bar = surfaceProfile();
     const auto it = bar.fields.find(m_barScope);
@@ -435,6 +548,12 @@ namespace pollen {
       }
     }
     return p;
+  }
+
+  bool Model::editableScope() const {
+    const auto& bar = surfaceProfile();
+    const auto key = bar.monitorKeys.find(m_barScope);
+    return !bar.name.contains('.') && (key == bar.monitorKeys.end() || !key->second.contains('.'));
   }
 
   bool Model::canSelectMonitorScope(const std::string& scope) const {
@@ -466,11 +585,16 @@ namespace pollen {
     }
     profile.fields.erase(scope);
     profile.groups.erase(scope);
+    profile.widgets.erase(scope);
     m_barsPending = true;
     m_barScope.clear();
   }
 
   bool Model::inherited(const Setting& s) const {
+    if (s.storage == Storage::Widget && !m_barScope.empty()) {
+      auto* widget = scopedWidget(m_selectedWidget);
+      return !widget || !widget->values.contains(s.id);
+    }
     const auto& overrides = surfaceProfile().overrides;
     const auto it = overrides.find(m_barScope);
     return s.surface() && !m_barScope.empty() && (it == overrides.end() || !it->second.contains(s.id));
@@ -479,13 +603,30 @@ namespace pollen {
   bool Model::canResetInherited(const Setting& s) const { return supported(s) && changed(s); }
 
   void Model::resetInherited(const Setting& s) {
-    const auto& scope = m_barScope;
-    if (!scope.empty() && canResetInherited(s)) {
-      auto& profile = m_bars.at(m_bar);
-      profile.overrides.at(scope).erase(s.id);
-      profile.fields[scope][s.id] = BarEdit::Reset;
-      m_barsPending = true;
+    if (!m_barScope.empty()) {
+      if (s.storage == Storage::Widget) {
+        resetWidgetField(s);
+      } else if (s.surface()) {
+        resetSurfaceField(s);
+      }
     }
+  }
+
+  void Model::resetSurfaceField(const Setting& s) {
+    if (!canResetInherited(s)) {
+      return;
+    }
+    auto& bar = m_bars[m_bar];
+    auto& values = m_barScope.empty() ? bar.base : bar.overrides.at(m_barScope);
+    if (auto* file = bar.fileValue(m_barScope, s.id)) {
+      values[s.id] = *file;
+    } else if (m_barScope.empty()) {
+      values[s.id] = s.initial;
+    } else {
+      values.erase(s.id);
+    }
+    bar.fields.at(m_barScope).at(s.id) = BarEdit::Reset;
+    m_barsPending = true;
   }
 
   void Model::selectBar(std::size_t index) {

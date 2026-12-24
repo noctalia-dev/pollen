@@ -23,6 +23,8 @@ namespace pollen::desktop::config {
   }
 
   void applyBarMonitorOverride(BarConfig& resolved, const BarMonitorOverride& ovr) {
+    resolved.monitorName = ovr.name;
+    resolved.widgetOverrides = ovr.widgets;
     if (ovr.position) {
       resolved.position = *ovr.position;
     }

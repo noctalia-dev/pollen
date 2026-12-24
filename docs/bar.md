@@ -25,7 +25,7 @@ You can also middle-click a widget on the bar to open its settings directly. On 
 
 Changes apply immediately. Turn off **Enabled** to hide a widget without losing its place or settings. To turn it back on, click it in **Widget sections**. **Reset widget** restores that instance’s settings without removing it from the bar.
 
-Removing the last copy of a widget created in Settings discards its settings and frees its number. Other copies keep their numbers. Editing a layout also clears unused instances left by earlier edits. Widgets defined in configuration files are preserved.
+Removing the last copy of a widget created in Settings discards its settings. Widgets defined in configuration files are preserved.
 
 ## Change what a click does
 
@@ -35,11 +35,13 @@ If you change middle-click, you can still open the widget from **Widget sections
 
 ## Show two time zones
 
-Add a second **Clock**. Settings gives it a separate name so you can change it independently. Click the new clock and set its time zone to `Europe/Berlin`. Leave the first clock’s time zone empty to keep it on local time.
+Add a second **Clock** and set its time zone to `Europe/Berlin`. Leave the first clock’s time zone empty to keep it on local time.
 
 ## Change one display
 
-With more than one display connected, choose a display under **Edit for**. Selecting it doesn’t change anything. Only the bar options and widget sections you change there differ from **All displays**. The settings of a widget are shared wherever you use that widget.
+Choose a display under **Edit for** in the bar or widget editor. Only the options you change there differ from **All displays**. For example, choose your external monitor, open **Workspaces** and turn off **Enabled** to hide it only on that monitor.
+
+You don’t need to add another widget to change its appearance on one screen. Set the clock to show seconds on one display and it still follows shared changes to its time zone. **Reset widget** only resets the scope shown under **Edit for**.
 
 Displays with their own settings are marked **Custom**, and each option you changed says which display it applies to. Choose **Use shared value** to undo one change or **Reset display** to use the shared bar again. For a display defined in a file, **Reset page** restores its file settings.
 

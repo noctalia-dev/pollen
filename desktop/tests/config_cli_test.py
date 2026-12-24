@@ -49,6 +49,31 @@ class DesktopConfig(unittest.TestCase):
             self.assertNotIn('include', snapshot)
             self.assertEqual(path.read_text(), source)
 
+    def test_monitor_widget_layers(self):
+        self.user.mkdir()
+        (self.user / 'config.toml').write_text('''
+[widget.desk_clock]
+type = "clock"
+font.weight = 600
+[bar.default.monitor.external]
+match = "HDMI-A-1"
+[bar.default.monitor.external.widget.desk_clock]
+background.enabled = true
+font.italic = false
+''')
+        self.overrides.parent.mkdir()
+        section = 'bar.default.monitor.external.widget.desk_clock'
+        self.overrides.write_text(f'[{section}]\nbackground.opacity = 0.5\n')
+        result = self.cli('config', 'export')
+        self.assertNotIn('unknown setting', result.stderr)
+        snapshot = tomllib.loads(result.stdout)
+        monitor = snapshot['bar']['default']['monitor']['HDMI-A-1']
+        self.assertEqual(monitor['widget']['desk_clock'],
+                         {'background': {'enabled': True, 'opacity': 0.5}, 'font': {'italic': False}})
+        self.assertEqual(snapshot['widget']['desk_clock']['font'], {'weight': 600})
+        self.overrides.write_text(f'[{section}]\ntype = "volume"\n')
+        self.assertIn(section + '.type', self.cli('config', 'validate', status=1).stderr)
+
     def test_home_layout(self):
         self.user.mkdir()
         base = self.user / 'config.toml'

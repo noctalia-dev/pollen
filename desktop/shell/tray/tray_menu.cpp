@@ -8,6 +8,7 @@
 #include "core/ui_phase.h"
 #include "dbus/tray/tray_service.h"
 #include "i18n/i18n.h"
+#include "shell/bar/widget_scope.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/panel/panel_surface_style.h"
 #include "shell/tray/tray_identifier.h"
@@ -31,19 +32,11 @@ namespace {
 
   constexpr std::int32_t kPinToggleEntryId = -2147000000;
 
-  bool containsTrayWidget(const std::vector<std::string>& widgets) {
-    return std::ranges::contains(widgets, tray::kCanonicalTrayWidgetName);
-  }
-
   void closeTrayDrawerPanelIfOpen() {
     auto& panelManager = PanelManager::instance();
     if (panelManager.isOpenPanel("tray-drawer")) {
       panelManager.close();
     }
-  }
-
-  bool trayDrawerEnabled(ConfigService* config) {
-    return config != nullptr && tray::resolvedTrayOptions(*config).options.drawerMode;
   }
 
   // Convert an icon name like "audio-input-microphone-symbolic" to a readable label like "Audio Input Microphone".
@@ -99,37 +92,6 @@ namespace {
       }
     }
     return rows;
-  }
-
-  std::optional<BarConfig> resolveTrayBarConfig(ConfigService* config, WaylandConnection* wayland, wl_output* output) {
-    if (config == nullptr) {
-      return std::nullopt;
-    }
-
-    const WaylandOutput* wlOutput = nullptr;
-    if (wayland != nullptr && output != nullptr) {
-      wlOutput = wayland->outputs().find(output);
-    }
-
-    std::optional<BarConfig> fallback;
-    for (const auto& base : config->config().bars) {
-      BarConfig resolved = base;
-      if (wlOutput != nullptr) {
-        resolved = pollen::desktop::config::resolveForOutput(base, config->config().shell, *wlOutput);
-      }
-      if (!resolved.enabled) {
-        continue;
-      }
-      if (!fallback.has_value()) {
-        fallback = resolved;
-      }
-      if (containsTrayWidget(resolved.startWidgets)
-          || containsTrayWidget(resolved.centerWidgets)
-          || containsTrayWidget(resolved.endWidgets)) {
-        return resolved;
-      }
-    }
-    return fallback;
   }
 
   struct PopupPlacement {
@@ -255,7 +217,8 @@ void TrayMenu::onTrayChanged() {
   }
 }
 
-void TrayMenu::toggleForItem(const std::string& itemId) {
+void TrayMenu::toggleForItem(const TrayService::MenuRequest& request) {
+  const auto& itemId = request.itemId;
   if (itemId.empty()) {
     close();
     return;
@@ -277,6 +240,22 @@ void TrayMenu::toggleForItem(const std::string& itemId) {
     }
   }
 
+  m_pinPath.clear();
+  m_pinnedItems.clear();
+  std::optional<BarConfig> bar;
+  if (m_config && m_wayland) {
+    const auto& config = m_config->config();
+    const auto base = std::ranges::find(config.bars, request.bar, &BarConfig::name);
+    const auto* output = m_wayland->outputs().find(request.output);
+    if (base != config.bars.end() && output) {
+      bar = pollen::desktop::config::resolveForOutput(*base, config.shell, *output);
+      auto resolved = tray::resolvedTrayOptions(config, *bar, request.widget);
+      if (resolved.options.drawerMode) {
+        m_pinPath = pollen::desktop::bar::widgetSettingPath(*bar, request.widget, "pinned");
+        m_pinnedItems = std::move(resolved.options.pinnedItems);
+      }
+    }
+  }
   m_activeItemId = itemId;
   m_lastButtonSerial = 0;
 
@@ -289,7 +268,7 @@ void TrayMenu::toggleForItem(const std::string& itemId) {
   refreshEntries();
 
   m_visible = true;
-  ensureSurface();
+  ensureSurface(bar ? &*bar : nullptr);
   if (m_popup == nullptr) {
     close();
     return;
@@ -387,7 +366,7 @@ void TrayMenu::refreshEntries() {
     return;
   }
   m_entries = m_tray->menuEntries(m_activeItemId);
-  if (!m_entries.empty() && trayDrawerEnabled(m_config)) {
+  if (!m_entries.empty() && !m_pinPath.empty()) {
     const bool pinned = activeItemPinned();
     m_entries.insert(
         m_entries.begin(),
@@ -447,7 +426,7 @@ void TrayMenu::scheduleEntryRetry(int attempt) {
     }
     kLog.debug("tray menu recovered (attempt {}) for id={}", attempt + 1, capturedItemId);
     m_entries = std::move(fresh);
-    if (!m_entries.empty() && trayDrawerEnabled(m_config)) {
+    if (!m_entries.empty() && !m_pinPath.empty()) {
       const bool pinned = activeItemPinned();
       m_entries.insert(
           m_entries.begin(),
@@ -480,7 +459,7 @@ bool TrayMenu::ownsSurface(wl_surface* surface) const noexcept {
   });
 }
 
-void TrayMenu::ensureSurface() {
+void TrayMenu::ensureSurface(const BarConfig* bar) {
   if (m_popup != nullptr) {
     return;
   }
@@ -531,7 +510,7 @@ void TrayMenu::ensureSurface() {
   );
 
   PopupPlacement placement{};
-  if (const auto bar = resolveTrayBarConfig(m_config, m_wayland, output); bar.has_value()) {
+  if (bar) {
     placement = popupPlacementForBar(*bar, anchorX, anchorY, shell::panel_surface::contentScale(m_config));
     anchorX = placement.anchorX;
     anchorY = placement.anchorY;
@@ -643,14 +622,13 @@ bool TrayMenu::activeItemPinned() const {
   if (!item.has_value()) {
     return false;
   }
-  const auto resolved = tray::resolvedTrayOptions(*m_config);
-  return std::ranges::any_of(resolved.options.pinnedItems, [&](const auto& token) {
+  return std::ranges::any_of(m_pinnedItems, [&](const auto& token) {
     return tray::pinnedTokenMatchesItem(token, *item);
   });
 }
 
 bool TrayMenu::toggleActiveItemPinned() {
-  if (m_config == nullptr) {
+  if (!m_visible || m_config == nullptr || m_pinPath.empty()) {
     return false;
   }
   const auto item = activeTrayItem();
@@ -658,7 +636,7 @@ bool TrayMenu::toggleActiveItemPinned() {
     return false;
   }
 
-  std::vector<std::string> pinned = tray::resolvedTrayOptions(*m_config).options.pinnedItems;
+  auto pinned = std::move(m_pinnedItems);
   std::erase_if(pinned, [](const std::string& token) {
     return status_icons::looksGenericStatusItemName(token) || tray::isTransientUniqueIdentifier(token);
   });
@@ -693,7 +671,7 @@ bool TrayMenu::toggleActiveItemPinned() {
     pinned.push_back(token);
   }
 
-  return m_config->setOverride({"widget", std::string(tray::kCanonicalTrayWidgetName), "pinned"}, pinned);
+  return m_config->setOverride(m_pinPath, std::move(pinned));
 }
 
 void TrayMenu::closeSubmenu() { closeSubmenusFrom(0); }

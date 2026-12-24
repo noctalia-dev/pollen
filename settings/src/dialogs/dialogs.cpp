@@ -183,11 +183,17 @@ namespace pollen {
       auto back = button("", "arrow-left", m_dialog->back, ButtonVariant::Ghost, Style::controlHeight);
       back->setTooltip(i18n::tr("settings.window.back"));
       line->addChild(std::move(back));
-    } else {
+    }
+    if (!m_dialog->glyph.empty()) {
       line->addChild(icon(m_dialog->glyph, Style::fontSizeHeader));
     }
-    line->addChild(text(m_dialog->title, Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold));
-    line->addChild(ui::spacer());
+    auto title = text(m_dialog->title, Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold);
+    title->setFlexGrow(1);
+    title->setEllipsize(TextEllipsize::End);
+    if (m_dialog->addActions) {
+      title->setTooltip(m_dialog->title);
+    }
+    line->addChild(std::move(title));
     if (m_dialog->addActions) {
       m_dialog->addActions(*line);
     }

@@ -113,31 +113,20 @@ WidgetFactory::WidgetFactory(const BarServices& services)
 }
 
 std::unique_ptr<Widget> WidgetFactory::create(
-    const std::string& name, wl_output* output, float contentScale, const std::string& barPosition,
-    const std::string& barName, float widgetSpacing, bool enableScroll
+    const std::string& name, const WidgetConfig* wc, wl_output* output, float contentScale, const BarConfig& bar,
+    bool enableScroll
 ) const {
-  // Resolve: if name matches a [widget.<name>] entry, use its type + settings.
-  // Otherwise treat the name itself as the widget type with default settings.
-  const WidgetConfig* wc = nullptr;
-  std::string type = name;
-
-  auto it = m_config.widgets.find(name);
-  if (it != m_config.widgets.end()) {
-    wc = &it->second;
-    type = it->second.type;
-  }
+  const auto& type = wc && !wc->type.empty() ? wc->type : name;
 
   // Config path prefix used when a widget definition reports a bad setting value.
   const std::string settingContext = std::format("widget.{}", name);
 
   struct BuiltinWidgetContext {
-    const std::string& name;
     const WidgetConfig* config;
     wl_output* output;
     float contentScale;
     const std::string& settingContext;
     const std::string& barPosition;
-    const std::string& barName;
     float widgetSpacing;
     bool verticalBar;
   };
@@ -384,15 +373,13 @@ std::unique_ptr<Widget> WidgetFactory::create(
   });
 
   const BuiltinWidgetContext context{
-      .name = name,
       .config = wc,
       .output = output,
       .contentScale = contentScale,
       .settingContext = settingContext,
-      .barPosition = barPosition,
-      .barName = barName,
-      .widgetSpacing = widgetSpacing,
-      .verticalBar = barPosition == "left" || barPosition == "right",
+      .barPosition = bar.position,
+      .widgetSpacing = static_cast<float>(bar.widgetSpacing),
+      .verticalBar = bar.position == "left" || bar.position == "right",
   };
   if (const auto* builtin = std::ranges::find(kBuiltinWidgets, type, &BuiltinWidget::type);
       builtin != kBuiltinWidgets.end()) {
@@ -439,7 +426,7 @@ std::unique_ptr<Widget> WidgetFactory::create(
             .audioSpectrum = m_audioSpectrum,
             .mpris = m_mpris,
         },
-        barName, outputName, context.verticalBar, enableScroll
+        bar.name, outputName, context.verticalBar, enableScroll
     );
     widget->setContentScale(contentScale);
     widget->setBarHoverTint(pluginEntry->entry->widgetHoverHighlight);

@@ -117,6 +117,7 @@ public:
   );
   void applyCommonOptions(const CommonWidgetOptions& options, std::string_view logContext);
   void setActionContext(IpcInvocationContext context) { m_actionContext = std::move(context); }
+  const IpcInvocationContext& actionContext() const noexcept { return m_actionContext; }
   const pollen::desktop::bar::WidgetActionBindings& gestureBindings() const noexcept { return m_gestureBindings; }
 
   void setAnimationManager(AnimationManager* mgr) noexcept;

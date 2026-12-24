@@ -249,6 +249,26 @@ namespace pollen::desktop::config {
     // Flushed to the log below, preserving the legacy warn-and-continue behavior.
     schema::Diagnostics schemaDiag;
 
+    // Monitor fields are validated against the shared instance, including its type.
+    if (const auto* widgetTbl = tbl["widget"].as_table()) {
+      for (const auto& [name, node] : *widgetTbl) {
+        const auto* entryTbl = node.as_table();
+        if (entryTbl == nullptr) {
+          continue;
+        }
+
+        const std::string widgetName(name.str());
+        WidgetConfig wc = readBarWidgetConfig(widgetName, *entryTbl, config);
+        try {
+          validateWidgetSettings(widgetName, wc);
+          config.widgets[widgetName] = std::move(wc);
+        } catch (const std::exception& e) {
+          config.widgets.erase(widgetName);
+          kLog.warn("widget.{}: {}", widgetName, e.what());
+        }
+      }
+    }
+
     // Parse [bar.*] named subtables
     {
       const auto* barTblMap = tbl["bar"].as_table();
@@ -279,11 +299,28 @@ namespace pollen::desktop::config {
               continue;
             }
             BarMonitorOverride ovr;
-            ovr.match = std::string(monName.str()); // key is the match unless an explicit `match` overrides it
+            ovr.name = std::string(monName.str());
+            ovr.match = ovr.name;
             readConfigSection(
                 *monTbl, ovr, schema::barMonitorOverrideSchema(),
                 "bar." + bar.name + ".monitor." + std::string(monName.str()), schemaDiag
             );
+            if (const auto* widgets = (*monTbl)[ipc::kMonitorWidget].as_table()) {
+              for (const auto& [key, widget] : *widgets) {
+                const auto* entry = widget.as_table();
+                if (!entry) {
+                  continue;
+                }
+                const std::string name(key.str());
+                auto fields = readWidgetFields(*entry);
+                try {
+                  validateWidgetSettings(name, resolveBarWidget(config, name, &fields));
+                  ovr.widgets.emplace(name, std::move(fields));
+                } catch (const std::exception& e) {
+                  kLog.warn("bar.{}.monitor.{}.widget.{}: {}", bar.name, ovr.name, name, e.what());
+                }
+              }
+            }
             bar.monitorOverrides.push_back(std::move(ovr));
           }
         }
@@ -310,27 +347,6 @@ namespace pollen::desktop::config {
       for (std::size_t i = 0; i < parsedBars.size(); ++i) {
         if (!used[i]) {
           config.bars.push_back(std::move(parsedBars[i]));
-        }
-      }
-    }
-
-    // Parse [widget.*]: named widget instances with per-widget settings
-    if (const auto* widgetTbl = tbl["widget"].as_table()) {
-      for (const auto& [name, node] : *widgetTbl) {
-        const auto* entryTbl = node.as_table();
-        if (entryTbl == nullptr) {
-          continue;
-        }
-
-        const std::string widgetName(name.str());
-        WidgetConfig wc = pollen::desktop::config::readBarWidgetConfig(widgetName, *entryTbl, config);
-
-        try {
-          validateWidgetSettings(widgetName, wc);
-          config.widgets[widgetName] = std::move(wc);
-        } catch (const std::exception& e) {
-          config.widgets.erase(widgetName);
-          kLog.warn("widget.{}: {}", widgetName, e.what());
         }
       }
     }

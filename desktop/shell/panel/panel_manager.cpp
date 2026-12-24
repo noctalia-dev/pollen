@@ -295,6 +295,10 @@ void PanelManager::togglePanel(const std::string& panelId, PanelOpenRequest requ
     return;
   }
   if (isShowing(panelId)) {
+    if (panelId == "tray-drawer" && request.output && request.output != m_open->output()) {
+      openPanel(panelId, request);
+      return;
+    }
     if (request.context.empty() || m_open->panel().isContextActive(request.context)) {
       closePanel();
       return;

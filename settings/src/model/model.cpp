@@ -55,27 +55,10 @@ namespace pollen {
       return it == values.end() ? s.initial : it->second;
     }
     if (s.storage == Storage::Widget) {
-      if (auto it = m_barWidgets.find(m_selectedWidget); it != m_barWidgets.end()) {
-        const auto& values = it->second.values;
-        if (auto value = values.find(s.id); value != values.end()) {
-          return value->second;
-        }
-      }
-      if (!s.inheritsFrom.empty()) {
-        return get(s.inheritsFrom);
-      }
-      return s.initial;
+      return widgetValue(s, false);
     }
     if (s.surface()) {
-      const auto& profile = surfaceProfile();
-      auto it = profile.overrides.find(m_barScope);
-      if (it != profile.overrides.end()) {
-        auto value = it->second.find(s.id);
-        if (value != it->second.end()) {
-          return value->second;
-        }
-      }
-      return profile.base.at(s.id);
+      return surfaceProfile().value(m_barScope, s.id);
     }
     return m_values.at(s.id);
   }
@@ -182,12 +165,8 @@ namespace pollen {
   }
 
   bool Model::supported(const Setting& s) const {
-    if (s.surface()) {
-      const auto& bar = surfaceProfile();
-      const auto key = bar.monitorKeys.find(m_barScope);
-      if (bar.name.contains('.') || (key != bar.monitorKeys.end() && key->second.contains('.'))) {
-        return false;
-      }
+    if ((s.surface() || (s.storage == Storage::Widget && !m_barScope.empty())) && !editableScope()) {
+      return false;
     }
     if (s.surface() || s.storage == Storage::Widget) {
       return barEdit(s) != BarEdit::Unsupported;
@@ -353,16 +332,16 @@ namespace pollen {
       if (s.widget->input != WidgetField::Input::Plain && !s.widget->accepts(std::get<std::string>(value))) {
         return false;
       }
-      if ((s.control == Control::FontFamily
-           || (s.control == Control::Color && s.widgetKey != "background.border_color"))
-          && std::get<std::string>(value).empty()) {
+      if (value == widgetValue(s, true)
+          || ((s.control == Control::FontFamily
+               || (s.control == Control::Color && s.widgetKey != "background.border_color"))
+              && std::get<std::string>(value).empty())) {
         resetWidgetField(s);
         return true;
       }
-      auto& widget = m_barWidgets[m_selectedWidget];
+      auto& widget = editWidget();
       widget.values[s.id] = std::move(value);
       widget.fields[s.id] = BarEdit::Set;
-      m_barsPending = true;
       return true;
     }
     if (s.surface()) {
@@ -371,7 +350,10 @@ namespace pollen {
       if (!supported(s)) {
         return false;
       }
-      if (!scope.empty() && !profile.overrides.contains(scope) && value == profile.base.at(s.id)) {
+      const auto* file = profile.fileValue(scope, s.id);
+      const auto& baseline = file ? *file : scope.empty() ? s.initial : profile.base.at(s.id);
+      if (value == baseline) {
+        resetSurfaceField(s);
         return true;
       }
       profile.fields[scope][s.id] = BarEdit::Set;
@@ -418,8 +400,7 @@ namespace pollen {
     }
     if (s.surface() || s.storage == Storage::Widget) {
       const auto edit = barEdit(s);
-      return edit == BarEdit::Saved
-          || (edit == BarEdit::Set && (s.widget || get(s) != s.initial || !m_barScope.empty()));
+      return edit == BarEdit::Saved || edit == BarEdit::Set;
     }
     if (s.storage == Storage::Output) {
       if (page(s.page).extra == PageExtra::DisplayMap) {
@@ -458,20 +439,17 @@ namespace pollen {
         it->second = {.edit = BarEdit::Reset};
         m_barsPending = true;
       }
-      const auto fields = profile.fields.find(scope);
-      if (fields == profile.fields.end()) {
-        return true;
-      }
-      for (auto& [key, edit] : fields->second) {
-        if (edit == BarEdit::Unsupported) {
-          continue;
+      if (auto widgets = profile.widgets.find(scope); widgets != profile.widgets.end() && editableScope()) {
+        for (auto& widget : widgets->second | std::views::values) {
+          if (widget.canReset()) {
+            widget.reset();
+            m_barsPending = true;
+          }
         }
-        edit = BarEdit::Reset;
-        m_barsPending = true;
-        if (scope.empty()) {
-          profile.base.at(key) = setting(key).initial;
-        } else {
-          profile.overrides.at(scope).erase(key);
+      }
+      if (auto fields = profile.fields.find(scope); fields != profile.fields.end()) {
+        for (const auto& [key, edit] : fields->second) {
+          resetSurfaceField(setting(key));
         }
       }
       return true;
@@ -538,6 +516,11 @@ namespace pollen {
       ++count;
     }
     if (all([](const Page& p) { return p.extra == PageExtra::BarManager; })) {
+      if (auto widgets = surfaceProfile().widgets.find(m_barScope);
+          widgets != surfaceProfile().widgets.end() && editableScope()) {
+        count +=
+            static_cast<std::size_t>(std::ranges::count_if(widgets->second | std::views::values, &BarWidget::canReset));
+      }
       const auto& scopes = surfaceProfile().groups;
       if (auto it = scopes.find(m_barScope);
           it != scopes.end() && (it->second.edit == BarEdit::Saved || it->second.edit == BarEdit::Set)) {

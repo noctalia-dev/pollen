@@ -33,7 +33,15 @@ namespace pollen::desktop {
       return decodeBarValue(field, atPath(table, keyOf(field)));
     }
 
-    void loadField(const Setting& field, const Json& effective, const Json& saved, Values& values, BarFields& fields) {
+    void loadField(
+        const Setting& field, const Json& effective, const Json& base, const Json& saved, Values& values,
+        Values& fileValues, BarFields& fields
+    ) {
+      if (present(base, field)) {
+        if (auto value = readField(field, base)) {
+          fileValues.emplace(field.id, std::move(*value));
+        }
+      }
       if (present(saved, field)) {
         fields[field.id] = BarEdit::Saved;
       }
@@ -177,10 +185,39 @@ namespace pollen::desktop {
       for (const auto& [name, defaults] : lookup(root, keys::instances).items()) {
         actions.instances.emplace(name, readActions(defaults));
       }
+      for (const auto& [bar, monitors] : lookup(root, keys::monitors).items()) {
+        for (const auto& [scope, widgets] : monitors.items()) {
+          for (const auto& [name, defaults] : widgets.items()) {
+            actions.monitors[bar][scope].emplace(name, readActions(defaults));
+          }
+        }
+      }
       return actions;
     }
 
-    SurfaceProfile readSurface(const std::string& name, const Json& effective, const Json& base, const Json& saved) {
+    void readWidget(
+        BarWidget& widget, const std::string& type, const Json& table, const Json& file, const Json& saved,
+        const WidgetActions& catalog
+    ) {
+      widget.fileActions = readActions(lookup(file, "actions"));
+      const auto info = catalog.types.find(type);
+      for (const auto& gesture : catalog.gestures) {
+        const auto& action = lookup(lookup(saved, "actions"), gesture);
+        if (action.is_string()
+            && (info == catalog.types.end() || !std::ranges::contains(info->second.reserved, gesture))) {
+          widget.actions.emplace(gesture, action.get<std::string>());
+        }
+      }
+      for (const auto& field : widgetSettings()) {
+        if (field.widgetType == type) {
+          loadField(field, table, file, saved, widget.values, widget.fileValues, widget.fields);
+        }
+      }
+    }
+
+    SurfaceProfile readSurface(
+        const std::string& name, const Json& effective, const Json& base, const Json& saved, const Json& baseline
+    ) {
       auto bar = Model::defaultSurface(name);
       bar.sourceName = name;
       bar.fromFile = base.is_object();
@@ -190,7 +227,7 @@ namespace pollen::desktop {
       }
       for (const auto& field : settings()) {
         if (field.surface()) {
-          loadField(field, effective, saved, bar.base, bar.fields[""]);
+          loadField(field, effective, baseline, saved, bar.base, bar.fileValues[""], bar.fields[""]);
         }
       }
       // The daemon exports fully resolved monitor values keyed by match. Only keys in the two
@@ -221,7 +258,7 @@ namespace pollen::desktop {
           }
           for (const auto& field : settings()) {
             if (field.surface() && (present(file, field) || present(overrides, field))) {
-              loadField(field, resolved, overrides, values, bar.fields[scope]);
+              loadField(field, resolved, file, overrides, values, bar.fileValues[scope], bar.fields[scope]);
             }
           }
         }
@@ -283,6 +320,61 @@ namespace pollen::desktop {
         edits[prefix + std::string(keyOf(field))] = value ? encodeBarValue(field, *value) : Json(nullptr);
       }
     }
+
+    void writeWidget(Json& edits, const std::string& prefix, const BarWidget& widget) {
+      writeFields(edits, prefix, widget.fields, widget.values);
+      for (const auto& gesture : widget.actionEdits) {
+        auto action = widget.actions.find(gesture);
+        edits[prefix + "actions." + gesture] = action == widget.actions.end() ? Json(nullptr) : Json(action->second);
+      }
+    }
+
+    bool clearedBy(const Json& edits, const std::string& path, const Json& value) {
+      if (edits.contains(path)) {
+        return edits.at(path).is_null();
+      }
+      if (!value.is_object() || value.empty()) {
+        return false;
+      }
+      for (const auto& [name, child] : value.items()) {
+        if (!clearedBy(edits, path + "." + name, child)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    void pruneMonitor(Json& edits, const std::string& path, const Json& original, const std::string& scope) {
+      // Only Settings-created tables can disappear with their last field (desktop_store_test).
+      if (!original.is_null() && lookup(original, "match") != scope) {
+        return;
+      }
+      const auto prefix = path + ".";
+      auto& pending = edits.get_ref<Json::object_t&>();
+      const auto first = pending.lower_bound(prefix);
+      auto it = first;
+      bool reset = false;
+      for (; it != pending.end() && it->first.starts_with(prefix); ++it) {
+        if (it->second.is_null()) {
+          reset = true;
+        } else if (std::string_view(it->first).substr(prefix.size()) != "match") {
+          return;
+        }
+      }
+      if (!reset) {
+        return;
+      }
+      for (const auto& [name, value] : original.items()) {
+        if (name != "match" && !clearedBy(edits, prefix + name, value)) {
+          return;
+        }
+      }
+      pending.erase(first, it);
+      if (original.is_object()) {
+        edits[path] = nullptr;
+      }
+    }
+
     bool writeSurface(Json& edits, const std::string& path, const SurfaceProfile& profile) {
       bool layoutChanged = false;
       for (const auto& [scope, key] : profile.monitorKeys) {
@@ -332,7 +424,7 @@ namespace pollen::desktop {
       }
       bars.push_back(readSurface(
           name, root.at(name), lookup(lookup(snapshot.base, "bar"), name),
-          lookup(lookup(snapshot.overrides, "bar"), name)
+          lookup(lookup(snapshot.overrides, "bar"), name), lookup(lookup(snapshot.barBaseline, "bar"), name)
       ));
       for (const auto& [scope, names] : lookup(snapshot.magnifiedDocks, name).items()) {
         if (names.is_array() && std::ranges::all_of(names, &Json::is_string)) {
@@ -362,11 +454,27 @@ namespace pollen::desktop {
       const auto& type = lookup(table, "type");
       widget.type = type.is_string() ? type.get<std::string>() : name;
       const auto& saved = lookup(lookup(snapshot.overrides, "widget"), name);
-      widget.fileActions = readActions(lookup(lookup(lookup(snapshot.base, "widget"), name), "actions"));
-      widget.actions = readActions(lookup(saved, "actions"));
-      for (const auto& field : widgetSettings()) {
-        if (field.widgetType == widget.type) {
-          loadField(field, table, saved, widget.values, widget.fields);
+      readWidget(
+          widget, widget.type, table, lookup(lookup(snapshot.barBaseline, "widget"), name), saved, model.widgetActions
+      );
+    }
+    for (auto& bar : bars) {
+      const auto& monitors = lookup(lookup(root, bar.name), "monitor");
+      for (const auto& [scope, key] : bar.monitorKeys) {
+        const auto layer = [&](const Json& document) -> const Json& {
+          const auto& profile = lookup(lookup(document, "bar"), bar.name);
+          return lookup(lookup(lookup(profile, "monitor"), key), ipc::kMonitorWidget);
+        };
+        for (const auto& [name, table] : lookup(lookup(monitors, scope), ipc::kMonitorWidget).items()) {
+          const auto shared = widgets.find(name);
+          if (!table.is_object() || name.empty() || (shared == widgets.end() && removableWidget(snapshot, name))) {
+            continue;
+          }
+          const auto& type = shared == widgets.end() ? name : shared->second.type;
+          readWidget(
+              bar.widgets[scope][name], type, table, lookup(layer(snapshot.base), name),
+              lookup(layer(snapshot.overrides), name), model.widgetActions
+          );
         }
       }
     }
@@ -452,10 +560,51 @@ namespace pollen::desktop {
       if (widget.added) {
         edits[prefix + "type"] = widget.type;
       }
-      writeFields(edits, prefix, widget.fields, widget.values);
-      for (const auto& gesture : widget.actionEdits) {
-        auto action = widget.actions.find(gesture);
-        edits[prefix + "actions." + gesture] = action == widget.actions.end() ? Json(nullptr) : Json(action->second);
+      writeWidget(edits, prefix, widget);
+    }
+    for (const auto& bar : model.bars()) {
+      const auto& monitors = lookup(lookup(stored, bar.sourceName), "monitor");
+      for (const auto& [scope, _] : bar.overrides) {
+        const auto local = bar.widgets.find(scope);
+        if (!layoutChanged && local == bar.widgets.end()) {
+          continue;
+        }
+        const auto& key = bar.monitorKeys.contains(scope) ? bar.monitorKeys.at(scope) : scope;
+        const auto path = std::format("bar.{}.monitor.{}", bar.name, key);
+        const auto prefix = std::format("{}.{}.", path, ipc::kMonitorWidget);
+        if (layoutChanged) {
+          for (const auto& [name, table] : lookup(lookup(monitors, key), ipc::kMonitorWidget).items()) {
+            if (edits.contains("widget." + name)) {
+              edits[prefix + name] = nullptr;
+            }
+          }
+        }
+        if (local != bar.widgets.end()) {
+          for (const auto& [name, widget] : local->second) {
+            if (widget.actionEdits.empty() && !std::ranges::any_of(widget.fields, [](const auto& entry) {
+                  return entry.second == BarEdit::Set || entry.second == BarEdit::Reset;
+                })) {
+              continue;
+            }
+            const auto shared = model.barWidgets().find(name);
+            if (edits.contains("widget." + name) && (shared == model.barWidgets().end() || !shared->second.added)) {
+              continue;
+            }
+            const auto match = std::format("bar.{}.monitor.{}.match", bar.sourceName, key);
+            if (atPath(saved.base, match) != atPath(current.base, match)
+                || atPath(saved.overrides, match) != atPath(current.overrides, match)) {
+              return std::unexpected("Desktop bar display changed: " + scope);
+            }
+            const auto& oldType = lookup(lookup(lookup(saved.effective, "widget"), name), "type");
+            if (oldType != lookup(lookup(lookup(current.effective, "widget"), name), "type")) {
+              return std::unexpected("Desktop widget type changed: " + name);
+            }
+            writeWidget(edits, prefix + name + ".", widget);
+          }
+        }
+        if (!bar.fileMonitors.contains(scope) && bar.name == bar.sourceName) {
+          pruneMonitor(edits, path, lookup(monitors, key), scope);
+        }
       }
     }
     return {};

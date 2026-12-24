@@ -163,9 +163,9 @@ void TrayService::setActivationTokenProvider(ActivationTokenProvider provider) {
   m_activationTokenProvider = std::move(provider);
 }
 
-void TrayService::requestMenuToggle(const std::string& itemId) const {
+void TrayService::requestMenuToggle(const MenuRequest& request) const {
   if (m_menuToggleCallback) {
-    m_menuToggleCallback(itemId);
+    m_menuToggleCallback(request);
   }
 }
 

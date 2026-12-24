@@ -1,6 +1,7 @@
 #include "shell/panel/panel_placement.h"
 
 #include "shell/bar/bar_reserved_zone.h"
+#include "shell/bar/widget_scope.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/style.h"
 
@@ -116,25 +117,17 @@ namespace panel_placement {
     bool showsWidget(
         const BarConfig& bar, const std::unordered_map<std::string, WidgetConfig>& widgets, std::string_view type
     ) {
-      const auto matches = [&](const std::string& name) {
+      return pollen::desktop::bar::anyWidget(bar, [&](const std::string& name) {
         const auto it = widgets.find(name);
-        return (it != widgets.end() && !it->second.type.empty() ? it->second.type : name) == type;
-      };
-      for (const auto* lane : {&bar.startWidgets, &bar.centerWidgets, &bar.endWidgets}) {
-        for (const auto& entry : *lane) {
-          if (!isGroupToken(entry)) {
-            if (matches(entry)) {
-              return true;
-            }
-          } else if (
-              const auto* group = findBarGroup(bar, groupTokenId(entry));
-              group && group->enabled && std::ranges::any_of(group->members, matches)
-          ) {
-            return true;
-          }
+        const auto* widget = it == widgets.end() ? nullptr : &it->second;
+        if ((widget && !widget->type.empty() ? widget->type : name) != type) {
+          return false;
         }
-      }
-      return false;
+        const auto local = bar.widgetOverrides.find(name);
+        return local != bar.widgetOverrides.end() && local->second.hasSetting("enabled")
+            ? local->second.getBool("enabled", true)
+            : !widget || widget->getBool("enabled", true);
+      });
     }
 
     class Resolver {

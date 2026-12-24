@@ -1,3 +1,4 @@
+#include "features/widgets/widget_labels.h"
 #include "features/widgets/widgets_editor.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
@@ -199,6 +200,12 @@ namespace pollen {
       manager->addChild(std::move(confirm));
     }
 
+    addDisplayScope(*manager, contentWidth, false);
+    content.addChild(std::move(manager));
+  }
+
+  void WidgetsEditor::addDisplayScope(Flex& content, float contentWidth, bool widget) {
+    const auto& profile = m_host.model.surfaceProfile();
     const auto& current = m_host.model.monitorScope();
     if (m_host.model.monitors().size() > 1 || !profile.overrides.empty() || !current.empty()) {
       StringList scopes{""};
@@ -212,19 +219,30 @@ namespace pollen {
           scopes.push_back(name);
         }
       }
-      StringList labels{i18n::tr("settings.widgets.all-displays")};
-      for (std::size_t i = 1; i < scopes.size(); ++i) {
-        const auto it = profile.overrides.find(scopes[i]);
-        labels.push_back(
-            it != profile.overrides.end() && (!it->second.empty() || profile.groups.contains(scopes[i]))
-                ? i18n::tr("settings.widgets.custom-display", "name", scopes[i])
-                : scopes[i]
-        );
+      if (widget) {
+        std::erase_if(scopes, [this](const auto& name) { return !m_host.model.canSelectWidgetScope(name); });
+      }
+      StringList labels;
+      for (const auto& name : scopes) {
+        if (name.empty()) {
+          labels.push_back(i18n::tr("settings.widgets.all-displays"));
+          continue;
+        }
+        const auto it = profile.overrides.find(name);
+        const bool custom = !widget
+            && ((it != profile.overrides.end() && !it->second.empty())
+                || profile.groups.contains(name)
+                || profile.widgets.contains(name));
+        labels.push_back(custom ? i18n::tr("settings.widgets.custom-display", "name", name) : name);
       }
       auto scope = contentWidth < 620 ? column() : row(Style::spaceMd);
       scope->addChild(copyBlock(
           i18n::tr("settings.widgets.edit-for"),
-          i18n::tr(current.empty() ? "settings.widgets.shared-hint" : "settings.widgets.display-hint"),
+          i18n::tr(
+              !current.empty() ? "settings.widgets.display-hint"
+                  : widget     ? "settings.widgets.widget-hint"
+                               : "settings.widgets.shared-hint"
+          ),
           Style::fontSizeBody
       ));
       auto controls = row();
@@ -235,60 +253,40 @@ namespace pollen {
               .width = std::min(240.F, contentWidth * .4F),
               .height = Style::controlHeight,
               .onSelectionChanged = [this, scopes = std::move(scopes)](std::size_t i, std::string_view) {
+                if (scopes[i] == m_host.model.monitorScope()) {
+                  return;
+                }
+                m_host.closeListPicker();
+                m_group.reset();
                 m_host.model.selectMonitorScope(scopes[i]);
                 m_host.requestBody();
               },
           })
       );
-      if (profile.overrides.contains(current) && !profile.fileMonitors.contains(current)) {
+      if (!widget && profile.overrides.contains(current) && !profile.fileMonitors.contains(current)) {
         auto reset = button(
-            i18n::tr("settings.widgets.reset-display"), "refresh", edit([this] {
-              m_host.model.removeMonitorOverride();
-              return true;
-            }),
+            i18n::tr("settings.widgets.reset-display"), "refresh",
+            [this] {
+              if (m_host.canEditDesktop()) {
+                m_host.model.removeMonitorOverride();
+                m_host.saveDesktop();
+                m_host.requestBody();
+              }
+            },
             ButtonVariant::Ghost, Style::controlHeightSm
         );
-        reset->setEnabled(editable);
+        reset->setEnabled(m_host.canEditDesktop());
         controls->addChild(std::move(reset));
       }
       scope->addChild(std::move(controls));
-      manager->addChild(std::move(scope));
+      content.addChild(std::move(scope));
     }
-    content.addChild(std::move(manager));
   }
 
   namespace {
-    struct WidgetOption {
-      std::string label, caption, icon;
-    };
-
-    WidgetOption
-    widgetOption(const std::vector<Model::WidgetType>& types, const std::string& type, const std::string& name) {
-      const auto it = std::ranges::find(types, type, &Model::WidgetType::type);
-      if (it == types.end()) {
-        return {name, name, "apps"};
-      }
-      auto label = name == type ? it->label : it->label + " · " + name;
-      const auto suffix = barWidgetSuffix(name, type);
-      auto caption = suffix ? it->label : label;
-      if (suffix && !suffix->empty()) {
-        caption += ' ';
-        caption += *suffix;
-      }
-      return {std::move(label), std::move(caption), it->icon};
-    }
-
     std::string layoutCaption(const Model& model, const std::string& name, std::string caption) {
-      bool enabled = true;
-      if (const auto* group = model.group(name)) {
-        enabled = group->enabled;
-      } else if (const auto widget = model.barWidgets().find(name); widget != model.barWidgets().end()) {
-        const auto& values = widget->second.values;
-        if (const auto it = values.find("widget." + widget->second.type + ".enabled"); it != values.end()) {
-          enabled = std::get<bool>(it->second);
-        }
-      }
-      if (!enabled) {
+      const auto* group = model.group(name);
+      if (!(group ? group->enabled : model.widgetEnabled(name))) {
         return i18n::tr("settings.widgets.disabled-caption", "name", caption);
       }
       return caption;
@@ -308,7 +306,7 @@ namespace pollen {
       } else {
         options.reserve(model.widgetTypes.size());
         for (const auto& widget : model.widgetTypes) {
-          options.push_back({widget.type, widget.label, widget.icon});
+          options.push_back({widget.type, widgetLabel(widget), widget.icon});
         }
       }
       std::erase_if(options, [&](const ListEditorOption& option) {
@@ -321,7 +319,7 @@ namespace pollen {
   } // namespace
 
   void WidgetsEditor::addWidgetSections(Flex& content, float contentWidth) {
-    const auto& types = m_host.model.widgetTypes;
+    auto options = widgetOptions(m_host.model);
     auto sections = column(Style::spaceSm);
     sections->addChild(sectionTitle(i18n::tr("settings.navigation.groups.widget-sections")));
     const float marker = 2 * Style::focusRingWidth;
@@ -372,19 +370,22 @@ namespace pollen {
         const auto& name = items[i];
         const auto type = m_host.model.widgetType(name);
         const auto* group = m_host.model.group(name);
-        auto option = widgetOption(types, type, name);
+        auto& option = options[name];
+        std::string caption;
         if (group) {
-          auto caption = i18n::tr("settings.widgets.group-size", "count", std::to_string(group->members.size()));
-          std::string summary;
+          caption = i18n::tr("settings.widgets.group-size", "count", std::to_string(group->members.size()));
+          option = {{}, "layers-subtract"};
           for (const auto& member : group->members) {
-            if (!summary.empty()) {
-              summary += ", ";
+            if (!option.label.empty()) {
+              option.label += ", ";
             }
-            summary += layoutCaption(
-                m_host.model, member, widgetOption(types, m_host.model.widgetType(member), member).caption
-            );
+            option.label += layoutCaption(m_host.model, member, options.at(member).label);
           }
-          option = {summary.empty() ? caption : std::move(summary), std::move(caption), "layers-subtract"};
+          if (option.label.empty()) {
+            option.label = caption;
+          }
+        } else {
+          caption = option.label;
         }
         std::vector<std::unique_ptr<Button>> actions;
         std::function<void()> configure;
@@ -423,8 +424,10 @@ namespace pollen {
         }
         itemsFlow->addChild(reorderChip(
             lane, i, chipW + 2 * marker, height, FlexDirection::Horizontal, option.icon,
-            layoutCaption(m_host.model, name, std::move(option.caption)),
-            group ? option.label : i18n::tr(type.empty() ? "settings.controls.reorder" : "settings.widgets.drag"),
+            layoutCaption(m_host.model, name, std::move(caption)),
+            group
+                ? option.label
+                : option.label + "\n" + i18n::tr(type.empty() ? "settings.controls.reorder" : "settings.widgets.drag"),
             std::move(configure), std::move(actions)
         ));
       }
@@ -496,7 +499,7 @@ namespace pollen {
                             footer, i18n::tr(adding ? "common.add" : "settings.widgets.group"), "", apply, cancel
                         );
                         auto& content = *body.content();
-                        const auto& types = m_host.model.widgetTypes;
+                        const auto options = widgetOptions(m_host.model);
                         if (!adding) {
                           content.addChild(infoBox(i18n::tr("settings.widgets.group-hint")));
                         }
@@ -505,9 +508,13 @@ namespace pollen {
                           if (name.starts_with(desktop::ipc::kGroupTokenPrefix)) {
                             continue;
                           }
-                          const auto option = widgetOption(types, m_host.model.widgetType(name), name);
+                          const auto it = options.find(name);
+                          if (it == options.end()) {
+                            continue;
+                          }
+                          const auto& option = it->second;
                           auto item = choiceCard(
-                              option.icon, layoutCaption(m_host.model, name, option.caption), "", selected->contains(i),
+                              option.icon, layoutCaption(m_host.model, name, option.label), "", selected->contains(i),
                               [this, selected, i] {
                                 if (!selected->erase(i)) {
                                   selected->insert(i);
@@ -575,7 +582,7 @@ namespace pollen {
       return;
     }
     addGroupStyle(content, *group);
-    const auto& types = model.widgetTypes;
+    const auto options = widgetOptions(model);
     auto& members = optionGroup(
         content, i18n::tr("settings.widgets.members"), {},
         button(
@@ -586,8 +593,8 @@ namespace pollen {
     for (std::size_t i = 0; i < group->members.size(); ++i) {
       const auto& member = group->members[i];
       const auto type = model.widgetType(member);
-      const auto option = widgetOption(types, type, member);
-      auto line = fieldRow(layoutCaption(model, member, option.caption));
+      const auto& option = options.at(member);
+      auto line = fieldRow(layoutCaption(model, member, option.label));
       auto action = [&](std::string_view glyph, const std::string& hint, auto run, bool enabled = true) {
         auto control = button("", glyph, std::move(run), ButtonVariant::Ghost, Style::controlHeightSm);
         control->setTooltip(hint);
@@ -855,9 +862,24 @@ namespace pollen {
 
   void WidgetsEditor::showEditor() {
     m_host.dialogs.open([this] {
+      auto options = widgetOptions(m_host.model);
+      auto option = options.find(m_host.model.selectedWidget());
+      if (option == options.end()) {
+        return Dialog{
+            .glyph = "apps",
+            .title = i18n::tr("settings.widgets.unknown"),
+            .content =
+                FormContent{
+                    .fill = [](
+                                ScrollView& body
+                            ) { body.content()->addChild(infoBox(i18n::tr("settings.controls.unavailable"))); }
+                },
+            .onClose = [this] { resetSurfaceState(); }
+        };
+      }
       return Dialog{
-          .glyph = "settings",
-          .title = editorTitle(),
+          .glyph = std::move(option->second.icon),
+          .title = std::move(option->second.label),
           .width = kFormWidth,
           .height = kFormHeight,
           .content = FormContent{.fill = [this](ScrollView& body) { buildEditor(*body.content()); }},
@@ -871,12 +893,6 @@ namespace pollen {
               },
       };
     });
-  }
-
-  std::string WidgetsEditor::editorTitle() const {
-    const auto& name = m_host.model.selectedWidget();
-    const auto option = widgetOption(m_host.model.widgetTypes, m_host.model.widgetType(name), name);
-    return i18n::tr("settings.widgets.configure", "name", option.label);
   }
 
   void WidgetsEditor::addResetAction(Flex& header) {
@@ -894,17 +910,12 @@ namespace pollen {
         },
         ButtonVariant::Ghost, Style::controlHeight
     );
-    reset->setEnabled(m_host.canEditDesktop());
+    reset->setEnabled(m_host.canEditDesktop() && m_host.model.canResetWidget());
     header.addChild(std::move(reset));
   }
 
   void WidgetsEditor::buildEditor(Flex& content) {
-    if (!m_host.model.monitorScope().empty()) {
-      content.addChild(text(
-          i18n::tr("settings.widgets.shared-widget-hint"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant,
-          FontWeight::Normal, 0
-      ));
-    }
+    addDisplayScope(content, kFormWidth, true);
     const auto& model = m_host.model;
     const auto type = model.widgetType(model.selectedWidget());
     const auto widget = std::ranges::find(model.widgetTypes, type, &Model::WidgetType::type);

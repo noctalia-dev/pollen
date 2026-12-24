@@ -166,6 +166,7 @@ namespace pollen::desktop {
         .widgetTypes = std::move((*result)["widget_types"]),
         .homeControls = std::move((*result)[ipc::control_center::kControls]),
         .widgetActions = std::move((*result)[ipc::widget_actions::root]),
+        .barBaseline = std::move((*result)[ipc::kBarBaseline]),
     };
   }
 
@@ -312,9 +313,11 @@ namespace pollen::desktop {
             current->overrides = std::move(result->at("overrides"));
             current->effective = std::move(result->at("effective"));
             current->magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]);
-            auto& instances = (*result)[ipc::widget_actions::root][ipc::widget_actions::instances];
-            if (instances.is_object()) {
-              current->widgetActions[ipc::widget_actions::instances] = std::move(instances);
+            for (const auto* key : {ipc::widget_actions::instances, ipc::widget_actions::monitors}) {
+              auto& defaults = (*result)[ipc::widget_actions::root][key];
+              if (defaults.is_object()) {
+                current->widgetActions[key] = std::move(defaults);
+              }
             }
             // Theme edits resolve synchronously in the daemon; show them without waiting for a refresh.
             if (!edits.empty()) {
@@ -327,6 +330,7 @@ namespace pollen::desktop {
             loadBars(model, *current);
             m_snapshot.magnifiedDocks = std::move(current->magnifiedDocks);
             m_snapshot.widgetActions = std::move(current->widgetActions);
+            m_snapshot.barBaseline = std::move(current->barBaseline);
             for (auto [before, after] :
                  {std::pair{&m_snapshot.base, &current->base}, std::pair{&m_snapshot.overrides, &current->overrides},
                   std::pair{&m_snapshot.effective, &current->effective}}) {

@@ -222,22 +222,6 @@ struct CommonWidgetOptions {
   bool enableScroll = true;
 };
 
-struct WidgetConfig {
-  std::string type; // widget type (e.g. "clock", "spacer"); defaults to the entry name
-  std::unordered_map<std::string, WidgetSettingValue> settings;
-  std::unordered_map<std::string, std::unordered_map<std::string, std::string>> tables;
-
-  const WidgetSettingValue* findSetting(const std::string& key) const;
-  std::string getString(const std::string& key, const std::string& fallback = {}) const;
-  double getDouble(const std::string& key, double fallback = 0.0) const;
-  bool getBool(const std::string& key, bool fallback = false) const;
-  ColorSpec getColorSpec(const std::string& key, const ColorSpec& fallback, std::string_view context = {}) const;
-  std::optional<ColorSpec> getOptionalColorSpec(const std::string& key, std::string_view context = {}) const;
-  bool hasSetting(const std::string& key) const;
-
-  bool operator==(const WidgetConfig&) const = default;
-};
-
 // Merges `[bar.*]` background defaults with `[widget.*]` overrides (see CONFIG.md). Size/style fields such as
 // `radius` are populated even when `enabled` is false so widgets can reuse background styling internally.
 WidgetBackgroundSpec resolveWidgetBackgroundSpec(const BarConfig& bar, const WidgetConfig* widget);
@@ -603,6 +587,11 @@ struct Config {
   PluginsConfig plugins;
   AccessibilityConfig accessibility;
 };
+
+namespace pollen::desktop::config {
+  WidgetConfig resolveBarWidget(const Config& config, const BarConfig& bar, const std::string& name);
+}
+
 // Which top-level config sections changed across a reload. Default-constructed
 // to all-true (conservative: "assume everything changed") so any path that does
 // not compute a precise diff still fans the reload out to every subscriber.

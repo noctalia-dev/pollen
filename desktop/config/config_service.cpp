@@ -132,6 +132,8 @@ namespace {
         if (const auto activeWidget = active.widgets.find(*barId); activeWidget != active.widgets.end()) {
           candidate.widgets.emplace(*barId, activeWidget->second);
         }
+      } else if (entry.ownerPath.starts_with("bar.")) {
+        pollen::desktop::config::restoreMonitorWidget(candidate, active, entry.ownerPath);
       } else if (const auto desktopId = componentOwnerId(entry.ownerPath, "desktop_widgets.widget.")) {
         restorePlacementWidget(candidate.desktopWidgets.widgets, active.desktopWidgets.widgets, *desktopId);
       }
@@ -488,14 +490,8 @@ void ConfigService::loadAll() {
       if (auto* monTblMap = (*barTbl)["monitor"].as_table()) {
         auto& monitorNames = configFileMonitorOverrideNames[barNameStr];
         for (const auto& [monName, monNode] : *monTblMap) {
-          auto* monTbl = monNode.as_table();
-          if (monTbl == nullptr) {
-            continue;
-          }
-          if (auto match = (*monTbl)["match"].value<std::string>()) {
-            monitorNames.insert(*match);
-          } else {
-            monitorNames.insert(std::string(monName.str()));
+          if (monNode.is_table()) {
+            monitorNames.emplace(monName.str());
           }
         }
       }
@@ -851,18 +847,6 @@ namespace {
 
   namespace actions = pollen::desktop::ipc::widget_actions;
 
-  nlohmann::json instanceActionsJson(const Config& config) {
-    auto instances = nlohmann::json::object();
-    for (const auto& [name, widget] : config.widgets) {
-      const auto& type = widget.type.empty() ? name : widget.type;
-      // Only microphone and speaker controls have different defaults within one type.
-      if (type == "volume") {
-        instances[name] = pollen::desktop::bar::defaultActionsForType(type, &widget);
-      }
-    }
-    return instances;
-  }
-
   nlohmann::json widgetActionsJson(const Config& config, const std::vector<settings::WidgetTypeInfo>& widgets) {
     using namespace pollen::desktop::bar;
     auto gestures = nlohmann::json::array();
@@ -906,12 +890,11 @@ namespace {
           {actions::defaults, defaultActionsForType(widget.type)}, {actions::reserved, std::move(reserved)}
       };
     }
-    return {
-        {actions::gestures, std::move(gestures)},
-        {actions::commands, std::move(commands)},
-        {actions::types, std::move(types)},
-        {actions::instances, instanceActionsJson(config)},
-    };
+    auto result = instanceActionsJson(config);
+    result[actions::gestures] = std::move(gestures);
+    result[actions::commands] = std::move(commands);
+    result[actions::types] = std::move(types);
+    return result;
   }
 
   nlohmann::json magnifiedDocks(const Config& config) {
@@ -919,10 +902,11 @@ namespace {
     const auto collect = [&](const BarConfig& bar, const std::string& scope) {
       const auto add = [&](const std::string& name, const BarGroup* group) {
         const auto it = config.widgets.find(name);
-        const auto* widget = it == config.widgets.end() ? nullptr : &it->second;
-        if ((widget && !widget->type.empty() ? widget->type : name) != "dock") {
+        if ((it != config.widgets.end() && !it->second.type.empty() ? it->second.type : name) != "dock") {
           return;
         }
+        const auto resolved = pollen::desktop::config::resolveBarWidget(config, bar, name);
+        const auto* widget = &resolved;
         const auto background = group ? backgroundSpecFromGroup(bar, *group) : resolveWidgetBackgroundSpec(bar, widget);
         const auto size = shell::dock::metrics(
             dockWidgetDefinition().resolve(widget, name), static_cast<float>(bar.thickness),
@@ -974,6 +958,15 @@ nlohmann::json ConfigService::configDumpJson(const UPowerService* upower) const 
       {fonts::system, {{fonts::family, m_systemFonts.regular}, {fonts::monospace, m_systemFonts.monospace}}},
       {pollen::desktop::ipc::control_center::kControls, homeControlsJson(m_config)},
   };
+  Config baseline;
+  pollen::desktop::config::seedBuiltinWidgets(baseline);
+  try {
+    pollen::desktop::config::parseConfigTable(mergeResult.merged, baseline, false, false);
+    dump[pollen::desktop::ipc::kBarBaseline] =
+        pollen::desktop::config::tomlTableToJson(config_export::serializeBars(baseline));
+  } catch (const std::exception& e) {
+    kLog.warn("cannot resolve bar settings before overrides: {}", e.what());
+  }
   dump["widget_types"] = widgetTypesJson(widgetTypes, m_config, upower);
   return dump;
 }
@@ -1015,7 +1008,7 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
       {"overrides", pollen::desktop::config::tomlTableToJson(m_overridesTable)},
       {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
       {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
-      {actions::root, {{actions::instances, instanceActionsJson(m_config)}}},
+      {actions::root, pollen::desktop::bar::instanceActionsJson(m_config)},
   };
 }
 

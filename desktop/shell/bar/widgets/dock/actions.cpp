@@ -1,11 +1,13 @@
 #include "shell/bar/widgets/dock/actions.h"
 
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
 #include "shell/bar/widget.h"
+#include "shell/bar/widget_scope.h"
 #include "shell/bar/widgets/dock/model.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/layer_surface.h"
@@ -27,15 +29,11 @@ namespace shell::dock {
     constexpr Logger kLog("dock");
     using pollen::desktop::ipc::dock::kPinned;
 
-    bool pinsUnchanged(const Config& config, const std::string& name, const std::vector<std::string>& original) {
-      const auto it = config.widgets.find(name);
-      if (it == config.widgets.end()) {
-        return name == "dock" && original.empty();
-      }
-      if (it->second.type != "dock") {
+    bool pinsUnchanged(const WidgetConfig& widget, const std::vector<std::string>& original) {
+      if (widget.type != "dock") {
         return false;
       }
-      const auto* setting = it->second.findSetting(kPinned);
+      const auto* setting = widget.findSetting(kPinned);
       if (!setting) {
         return original.empty();
       }
@@ -221,15 +219,18 @@ namespace shell::dock {
       if (weak.expired()) {
         return;
       }
-      if (m_model.generation == generation
-          && m_widget.configName() == name
-          && m_wayland.outputs().find(m_host)
-          && pinsUnchanged(m_config.config(), name, original)) {
-        auto& config = m_config;
-        if (config.setOverride({"widget", name, kPinned}, std::move(pins))) {
-          return;
+      const auto& cfg = m_config.config();
+      const auto base = std::ranges::find(cfg.bars, m_widget.actionContext().barName, &BarConfig::name);
+      const auto* output = m_wayland.outputs().find(m_host);
+      if (m_model.generation == generation && m_widget.configName() == name && output && base != cfg.bars.end()) {
+        const auto bar = pollen::desktop::config::resolveForOutput(*base, cfg.shell, *output);
+        if (pinsUnchanged(pollen::desktop::config::resolveBarWidget(cfg, bar, name), original)) {
+          auto& config = m_config;
+          if (config.setOverride(pollen::desktop::bar::widgetSettingPath(bar, name, kPinned), std::move(pins))) {
+            return;
+          }
+          kLog.warn("Could not update widget.{}.{}: {}", name, kPinned, config.lastMutationError());
         }
-        kLog.warn("Could not update widget.{}.{}: {}", name, kPinned, config.lastMutationError());
       }
       if (reordered && !weak.expired() && onReorderFailed) {
         onReorderFailed();

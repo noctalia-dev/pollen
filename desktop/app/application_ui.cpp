@@ -561,7 +561,14 @@ void Application::initBarAndLayout() {
                      wl_output* output, std::string_view barName
                  ) { return m_bar.isAttachedPanelBarSettled(output, barName); },
   });
-  m_configService.addReloadCallback([this] { m_panelManager.onConfigReloaded(); });
+  m_configService.addReloadCallback([this] {
+    const auto& change = m_configService.lastChange();
+    if (change.bars || change.widgets) {
+      m_trayMenu.close();
+      m_panelManager.closePanelById("tray-drawer");
+    }
+    m_panelManager.onConfigReloaded();
+  });
   m_configService.addReloadCallback([this] {
     if (m_configService.lastChange().shell) {
       reloadListProviders();

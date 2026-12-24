@@ -36,6 +36,7 @@
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_runtime_context.h"
 #include "shell/bar/bar_ipc.h"
+#include "shell/bar/widget_scope.h"
 #include "shell/clipboard/clipboard_panel.h"
 #include "shell/control_center/control_center_panel.h"
 #include "shell/launcher/launcher_panel.h"
@@ -532,7 +533,8 @@ void Application::initIpc() {
           return std::unexpected(std::format("unknown bar \"{}\"", link.bar));
         }
         if (output) {
-          if (const auto* match = pollen::desktop::config::matchingBarOverride(*bar, *output)) {
+          if (const auto* match = pollen::desktop::config::matchingBarOverride(*bar, *output);
+              match && pollen::desktop::bar::opensMonitorSettings(*bar, *match, link.widget)) {
             link.monitor = match->match;
           }
         }
