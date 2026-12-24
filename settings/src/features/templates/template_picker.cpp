@@ -168,7 +168,7 @@ namespace pollen {
                       for (const auto& app : matches(query)) {
                         if (count++ < limit) {
                           auto line = row(Style::spaceSm);
-                          line->setPadding(Style::spaceSm);
+                          line->setPadding(Style::spaceSm, kOptionInset);
                           line->setStyleRadius(Style::radiusMd);
                           auto name = text(app.label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium);
                           auto category = text(app.category, Style::fontSizeCaption);

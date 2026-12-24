@@ -21,7 +21,7 @@ namespace pollen {
   namespace {
     std::unique_ptr<Flex> paletteRow(std::unique_ptr<Node> preview, std::unique_ptr<Label> label) {
       auto tile = row(Style::spaceMd);
-      tile->setPadding(Style::spaceXs, Style::spaceSm);
+      tile->setPadding(Style::spaceXs, kOptionInset);
       tile->setMinHeight(Style::controlHeight);
       tile->setStyleRadius(Style::radiusMd);
       label->setFlexGrow(1);

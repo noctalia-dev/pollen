@@ -58,9 +58,8 @@ namespace pollen {
       std::string_view title, std::string_view subtitle, std::function<void()> choose, std::string_view tooltip,
       std::unique_ptr<Node> leading
   ) {
-    auto content = ui::column(
-        {.align = FlexAlign::Stretch, .gap = Style::spaceXs, .padding = Style::spaceSm, .styleRadius = Style::radiusMd}
-    );
+    auto content = ui::column({.align = FlexAlign::Stretch, .gap = Style::spaceXs, .styleRadius = Style::radiusMd});
+    content->setPadding(Style::spaceSm, leading ? 0 : kOptionInset);
     auto label = text(
         title, Style::fontSizeBody, ColorRole::OnSurface, subtitle.empty() ? FontWeight::Medium : FontWeight::SemiBold,
         0
@@ -74,8 +73,8 @@ namespace pollen {
       content->addChild(std::move(sub));
     }
     if (leading) {
-      auto line = row(Style::spaceSm);
-      line->setPadding(0, Style::spaceSm);
+      auto line = row(Style::spaceMd);
+      line->setPadding(0, kOptionInset);
       line->setStyleRadius(Style::radiusMd);
       line->addChild(std::move(leading));
       content->setFlexGrow(1);

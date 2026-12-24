@@ -274,7 +274,7 @@ namespace pollen {
                       for (const auto* field : fields) {
                         if (grouped && category != field->group) {
                           auto heading = column(0);
-                          heading->setPadding(category.empty() ? 0 : 14, 10, 4, 10);
+                          heading->setPadding(category.empty() ? 0 : 14, kOptionInset, 4, kOptionInset);
                           heading->addChild(sectionTitle(i18n::tr("settings.navigation.groups." + field->group)));
                           list.addChild(std::move(heading));
                           category = field->group;

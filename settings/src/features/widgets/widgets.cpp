@@ -778,18 +778,28 @@ namespace pollen {
                   const auto options = matchingPickerOptions(m_host.model, target, query);
                   for (const auto& option : options) {
                     auto tile = row(Style::spaceSm);
-                    tile->setPadding(Style::spaceXs, Style::spaceSm);
-                    tile->addChild(icon(option.icon, Style::fontSizeHeader * 1.1F));
+                    tile->setPadding(Style::spaceXs, kOptionInset);
+                    tile->setMinHeight(Style::controlHeight);
+                    tile->setStyleRadius(Style::radiusMd);
+                    auto glyph = icon(option.icon, Style::fontSizeHeader * 1.1F);
                     auto caption = text(option.label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
                     caption->setFlexGrow(1);
+                    ActionOverlayOptions actions{
+                        .style = {}, .parts = {{glyph.get(), ColorRole::Primary}, {caption.get()}}
+                    };
+                    tile->addChild(std::move(glyph));
                     tile->addChild(std::move(caption));
                     if (desktop::ipc::isValidPluginEntryId(option.value)) {
-                      tile->addChild(icon("puzzle", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
+                      auto plugin = icon("puzzle", Style::fontSizeTitle, ColorRole::OnSurfaceVariant);
+                      actions.parts.push_back({plugin.get(), ColorRole::OnSurfaceVariant});
+                      tile->addChild(std::move(plugin));
                     }
-                    tile->addChild(addButton(i18n::tr("common.add"), [this, target, type = option.value] {
-                      selectType(target, type);
-                    }));
-                    list.addChild(std::move(tile));
+                    list.addChild(
+                        ui::actionItem(
+                            std::move(tile), [this, target, type = option.value] { selectType(target, type); },
+                            std::move(actions)
+                        )
+                    );
                   }
                   return options.size();
                 },

@@ -262,22 +262,19 @@ namespace pollen {
       options.addFilter(*line);
     }
     place(dialog, std::move(line), inset(), kSearchTop);
-    m_body = place(
-        dialog,
-        ui::scrollView({
-            .scrollbarVisible = true,
-            .width = width,
-            .height = dialog.height() - kOptionsTop - bottom,
-            .configure =
-                [&options](ScrollView& view) {
-                  view.setReserveScrollbarGutter(true);
-                  view.content()->setAlign(FlexAlign::Stretch);
-                  view.content()->setPadding(2);
-                  view.content()->setGap(options.gap);
-                },
-        }),
-        inset(), kOptionsTop
-    );
+    auto list = ui::scrollView({
+        .scrollbarVisible = true,
+        .viewportPaddingH = 0,
+        .height = dialog.height() - kOptionsTop - bottom,
+    });
+    list->setReserveScrollbarGutter(true);
+    list->content()->setAlign(FlexAlign::Stretch);
+    list->content()->setGap(options.gap);
+    // The scrollbar sits in the dialog's margin, so the rows are as wide as the search field.
+    const float gutter = list->scrollbarGutter();
+    const float listWidth = width + gutter;
+    list->setSize(listWidth, list->height());
+    m_body = place(dialog, std::move(list), inset() - (Style::rtl() ? gutter : 0), kOptionsTop);
     m_limit = options.batch.value_or(std::numeric_limits<std::size_t>::max());
     fillOptions(options);
     m_body->requestScrollToOffset(m_optionsScroll);
@@ -285,7 +282,7 @@ namespace pollen {
     constraints.setExactWidth(m_body->contentViewportWidth(true));
     const float content = m_body->content()->measure(renderer, constraints).height + 2 * m_body->viewportPaddingV();
     const float height = std::min(m_body->height(), content);
-    m_body->setSize(width, height);
+    m_body->setSize(listWidth, height);
     dialog.setSize(dialog.width(), kOptionsTop + height + bottom);
   }
 
@@ -297,7 +294,10 @@ namespace pollen {
     }
     const auto matches = options.fill(list, m_query, m_limit);
     if (matches == 0) {
-      list.addChild(text(options.empty, Style::fontSizeBody, ColorRole::OnSurfaceVariant));
+      auto message = column(0);
+      message->setPadding(0, kOptionInset);
+      message->addChild(text(options.empty, Style::fontSizeBody, ColorRole::OnSurfaceVariant));
+      list.addChild(std::move(message));
     } else if (options.batch && matches > m_limit) {
       list.addChild(button(
           i18n::tr("settings.search.more"), "chevron-down",

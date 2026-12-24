@@ -20,6 +20,8 @@ namespace ui {
 
 namespace pollen {
   inline constexpr float kFormWidth = 704, kFormHeight = 660;
+  // Horizontal padding of an option row. Lines its content up with the text in the search field.
+  inline constexpr float kOptionInset = 15;
 
   // Content with a fixed layout, placed below the header by the caller.
   struct FixedContent {
