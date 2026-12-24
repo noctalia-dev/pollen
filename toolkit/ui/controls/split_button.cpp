@@ -135,7 +135,10 @@ void SplitButton::setLabels(std::string_view title, std::string_view status) {
 void SplitButton::setState(bool enabled, bool selected, float surfaceOpacity) {
   selected = enabled && selected;
   if (m_title && (m_action->enabled() != enabled || m_action->selected() != selected)) {
-    const auto ink = colorSpecFromRole(ColorRole::OnSurface, enabled ? 1.0F : Style::disabledAlpha);
+    auto ink = colorSpecFromRole(ColorRole::OnSurface);
+    if (!enabled) {
+      ink = disabledColor(ink, Style::disabledAlpha);
+    }
     m_title->setColor(ink);
     m_status->setColor(enabled && !selected ? colorSpecFromRole(ColorRole::OnSurfaceVariant) : ink);
   }

@@ -8,6 +8,20 @@
 #include <memory>
 
 namespace {
+  // Content behind a disabled button must not show through it.
+  void disabledButtonsStayOpaque(const Palette& colors) {
+    auto primary = ui::button({.text = "Play", .enabled = false, .variant = ButtonVariant::Primary});
+    auto ghost = ui::button({.text = "Next", .enabled = false, .variant = ButtonVariant::Ghost});
+    const auto fill = [](const Button& button) {
+      return dynamic_cast<const RectNode&>(*button.children().front()).style().fill;
+    };
+    TEST_CHECK(fill(*primary) == lerpColor(colors.primary, colors.surface, 1.0F - Style::disabledAlpha));
+    TEST_CHECK(ghost->label()->color() == lerpColor(colors.onSurface, colors.surface, 1.0F - Style::disabledAlpha));
+    TEST_CHECK(fill(*ghost).a == 0.0F);
+    ghost->setSelected(true);
+    TEST_CHECK(fill(*ghost).a == 1.0F && ghost->label()->color().a == 1.0F);
+  }
+
   void mixedRow(Palette colors) {
     Label* title = nullptr;
     Label* detail = nullptr;
@@ -149,6 +163,7 @@ int main() {
   colors.errorContainer = rgbHex(0x660000);
   colors.onErrorContainer = rgbHex(0xFFAAAA);
   setPalette(colors);
+  disabledButtonsStayOpaque(colors);
   mixedRow(colors);
   cardStates();
   TEST_CHECK(!colorRoleFromToken("hover") && !colorRoleFromToken("on_hover"));

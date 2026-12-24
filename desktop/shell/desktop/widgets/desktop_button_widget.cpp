@@ -270,7 +270,7 @@ void DesktopButtonWidget::syncButtonStyle() {
     buttonPalette.normal.label = *m_labelColor;
     buttonPalette.hover.label = *m_labelColor;
     buttonPalette.pressed.label = *m_labelColor;
-    buttonPalette.disabled.label = scaleAlpha(*m_labelColor, Style::disabledAlpha);
+    buttonPalette.disabled.label = disabledColor(*m_labelColor, Style::disabledAlpha);
   }
   if (m_hoverBackground) {
     buttonPalette.hover.bg = *m_hoverBackground;

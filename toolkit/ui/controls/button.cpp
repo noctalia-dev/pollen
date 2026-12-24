@@ -59,8 +59,8 @@ Button::ButtonPalette Button::surfacePalette(ColorSpec fill, ColorRole ink, bool
       .hover = {interactionFill(fill, Interaction::Hover, ink), border, label},
       .pressed = {interactionFill(fill, Interaction::Press, ink), border, label},
       .disabled =
-          {scaleAlpha(fill, Style::disabledAlpha), scaleAlpha(border, Style::disabledOutlineAlpha),
-           scaleAlpha(label, Style::disabledAlpha)},
+          {disabledColor(fill, Style::disabledAlpha), disabledColor(border, Style::disabledOutlineAlpha),
+           disabledColor(label, Style::disabledAlpha)},
       .selected = std::nullopt,
   };
 }
@@ -622,13 +622,17 @@ void Button::resolveVisualStateColors(Color& targetBg, Color& targetBorder, Colo
       bg.role = m_palette.normal.bg.role;
     }
     if (!m_enabled) {
-      bg = scaleAlpha(bg, Style::disabledAlpha);
+      bg.tintAmount *= Style::disabledAlpha;
     }
   }
   targetBg = resolveColorSpec(bg);
   targetBorder = resolveColorSpec(keyboardFocused ? focusRingColorSpec() : colors.border);
-  targetLabel = chosen ? colorForRole(ColorRole::OnSurface, m_enabled ? 1.0F : Style::disabledAlpha)
-                       : resolveColorSpec(colors.label);
+  const auto chosenLabel = colorSpecFromRole(ColorRole::OnSurface);
+  targetLabel = resolveColorSpec(
+      !chosen         ? colors.label
+          : m_enabled ? chosenLabel
+                      : disabledColor(chosenLabel, Style::disabledAlpha)
+  );
 }
 
 void Button::applyVisualState() {
