@@ -58,7 +58,6 @@ VirtualGridView::VirtualGridView() {
 
   auto scroll = std::make_unique<ScrollView>();
   scroll->setFlexGrow(1.0F);
-  scroll->setViewportPaddingH(0.0F);
   scroll->setViewportPaddingV(0.0F);
   scroll->setOnScrollChanged([this](float offset) { onScrollChanged(offset); });
   m_scroll = static_cast<ScrollView*>(addChild(std::move(scroll)));
@@ -350,14 +349,13 @@ void VirtualGridView::doLayout(Renderer& renderer) {
   }
 
   // Step 1: estimate the canvas's virtual size so ScrollView can measure
-  // content height correctly. Match ScrollView's configured gutter behavior.
+  // content height correctly.
   const float ourW = std::max(0.0F, width());
   const float ourH = std::max(0.0F, height());
   const float padH = m_scroll->viewportPaddingH();
   const float padV = m_scroll->viewportPaddingV();
   const float innerW = std::max(0.0F, ourW - 2.0F * padH);
   const float viewportH = std::max(0.0F, ourH - 2.0F * padV);
-  const float scrollbarGutter = m_scroll->scrollbarGutter();
 
   m_itemCount = m_adapter->itemCount();
 
@@ -393,17 +391,10 @@ void VirtualGridView::doLayout(Renderer& renderer) {
     return metrics;
   };
 
-  float viewportW = innerW;
-  GridMetrics metrics = resolveMetrics(viewportW);
-  if (m_scroll->reservesScrollbarGutter() || metrics.virtualHeight > viewportH + 0.5F) {
-    viewportW = std::max(0.0F, innerW - scrollbarGutter);
-    metrics = resolveMetrics(viewportW);
-  }
-
   // The horizontal extent changes cell geometry, not the vertical viewport or
   // its scrollbar. Input coordinates remain relative to the translated canvas.
-  viewportW = std::max(viewportW, m_horizontalWidth);
-  metrics = resolveMetrics(viewportW);
+  const float viewportW = std::max(innerW, m_horizontalWidth);
+  GridMetrics metrics = resolveMetrics(viewportW);
   const std::size_t previousLayoutColumns = m_layoutColumns;
   const std::size_t columns = metrics.columns;
   const float cellW = metrics.cellW;

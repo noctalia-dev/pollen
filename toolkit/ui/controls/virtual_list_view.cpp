@@ -84,7 +84,6 @@ VirtualListView::VirtualListView() {
 
   auto scroll = std::make_unique<ScrollView>();
   scroll->setFlexGrow(1.0F);
-  scroll->setViewportPaddingH(0.0F);
   scroll->setViewportPaddingV(0.0F);
   scroll->setOnScrollChanged([this](float offset) { onScrollChanged(offset); });
   m_scroll = static_cast<ScrollView*>(addChild(std::move(scroll)));
@@ -179,15 +178,8 @@ void VirtualListView::doLayout(Renderer& renderer) {
   const float padV = m_scroll->viewportPaddingV();
   const float innerW = std::max(0.0F, ourW - 2.0F * padH);
   const float viewportH = std::max(0.0F, ourH - 2.0F * padV);
-  const float scrollbarGutter = m_scroll->scrollbarGutter();
 
-  // Match ScrollView's configured gutter behavior.
-  if (!m_scroll->reservesScrollbarGutter()) {
-    recomputeMetrics(renderer, innerW, false);
-  }
-  if (m_scroll->reservesScrollbarGutter() || m_virtualHeight > viewportH + 0.5F) {
-    recomputeMetrics(renderer, std::max(0.0F, innerW - scrollbarGutter), true);
-  }
+  recomputeMetrics(renderer, innerW);
   const float viewportW = m_virtualWidth;
   m_canvas->setVirtualSize(m_virtualWidth, m_virtualHeight);
 
@@ -330,7 +322,7 @@ void VirtualListView::activateSlot(const Slot& slot) {
   m_adapter->onActivate(*slot.boundIndex());
 }
 
-void VirtualListView::recomputeMetrics(Renderer& renderer, float width, bool withGutter) {
+void VirtualListView::recomputeMetrics(Renderer& renderer, float width) {
   m_itemCount = m_adapter != nullptr ? m_adapter->itemCount() : 0;
   m_virtualWidth = std::max(0.0F, width);
   m_heightCache.resize(m_itemCount);
@@ -346,16 +338,14 @@ void VirtualListView::recomputeMetrics(Renderer& renderer, float width, bool wit
     if (cache.key != key || cache.revision != revision) {
       cache = HeightCache{.key = key, .revision = revision};
     }
-    int& cachedWidth = withGutter ? cache.gutterWidthKey : cache.fullWidthKey;
-    float& height = withGutter ? cache.gutterHeight : cache.fullHeight;
-    if (cachedWidth != widthKey) {
-      height = saneHeight(m_adapter->measureItem(renderer, index, width));
-      cachedWidth = widthKey;
+    if (cache.widthKey != widthKey) {
+      cache.height = saneHeight(m_adapter->measureItem(renderer, index, width));
+      cache.widthKey = widthKey;
     }
 
     m_itemOffsets[index] = cursor;
-    m_itemHeights[index] = height;
-    cursor += height;
+    m_itemHeights[index] = cache.height;
+    cursor += cache.height;
     if (index + 1 < m_itemCount) {
       cursor += m_itemGap;
     }

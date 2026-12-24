@@ -84,15 +84,19 @@ namespace panel_resize {
   class Collapse final : public Node {
   public:
     static Collapse* attach(Node& parent, Node& live, std::unique_ptr<Node> previous) {
-      return static_cast<Collapse*>(parent.addChild(std::make_unique<Collapse>(live, std::move(previous))));
+      return static_cast<Collapse*>(
+          parent.addChild(std::make_unique<Collapse>(live, std::move(previous), parent.clipOutsetH()))
+      );
     }
 
-    Collapse(Node& live, std::unique_ptr<Node> previous) : m_live(live), m_opacity(live.opacity()) {
+    Collapse(Node& live, std::unique_ptr<Node> previous, float clipOutsetH) : m_live(live), m_opacity(live.opacity()) {
       setHitTestVisible(false);
       setParticipatesInLayout(false);
-      m_newClip = addChild(ui::node({.opacity = m_opacity, .clipChildren = true}));
+      m_newClip = addChild(ui::node({.opacity = m_opacity}));
+      m_newClip->setClipChildren(true, clipOutsetH);
       m_newClip->addChild(std::make_unique<RenderProxyNode>(&live));
-      m_oldClip = addChild(ui::node({.clipChildren = true}));
+      m_oldClip = addChild(ui::node({}));
+      m_oldClip->setClipChildren(true, clipOutsetH);
       m_previous = m_oldClip->addChild(std::move(previous));
       m_live.setOpacity(0.0F);
       apply(0.0F);

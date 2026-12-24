@@ -47,7 +47,6 @@ std::unique_ptr<Flex> MonitorTab::create() {
       .out = &m_scroll,
       .contentScale = scale,
       .scrollbarVisible = true,
-      .viewportPaddingH = 0.0F,
       .viewportPaddingV = 0.0F,
       .flexGrow = 1.0F,
       .configure = [scale](ScrollView& view) {

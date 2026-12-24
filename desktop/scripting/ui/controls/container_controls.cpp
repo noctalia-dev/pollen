@@ -381,6 +381,9 @@ namespace ui {
 
     std::unique_ptr<Node> createScroll(const ControlContext& /*ctx*/) {
       auto scroll = std::make_unique<ScrollView>();
+      // A plugin layout has no known margin for the scrollbar.
+      scroll->setScrollbarInside(true);
+      scroll->setViewportPaddingH(Style::spaceXs);
       scroll->content()->setAlign(FlexAlign::Stretch); // match the ui.* column/row default
       return scroll;
     }

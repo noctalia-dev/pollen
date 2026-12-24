@@ -56,7 +56,8 @@ namespace Style {
   // hovering never reflows the scroll view.
   inline constexpr float scrollbarWidth = 3.0F;
   inline constexpr float scrollbarHoverWidth = 8.0F;
-  inline constexpr float scrollbarGap = spaceSm;
+  // The bar and its gap fit in a 12px margin, and the hovered bar stays clear of the content.
+  inline constexpr float scrollbarGap = 6.0F;
   // Shortest the thumb gets on a long document; it must stay a usable drag target and read as a
   // bar rather than a lozenge next to the hovered thickness.
   inline constexpr float scrollbarMinThumbHeight = 32.0F;

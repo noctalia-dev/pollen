@@ -59,6 +59,53 @@ namespace {
     TEST_NEAR(content->height(), 220, 0.01F);
   }
 
+  void scrollbarSitsInTheMargin(Renderer& renderer) {
+    ScrollView* scroll = nullptr;
+    auto host = ui::node({});
+    host->setSize(200, 100);
+    host->addChild(ui::scrollView({.out = &scroll, .viewportPaddingV = 0, .width = 200, .height = 100}));
+    scroll->content()->addChild(ui::column({.height = 400}));
+    const auto hitsBar = [&](float x) {
+      for (const Node* node = Node::hitTest(host.get(), x, 50); node; node = node->parent()) {
+        if (dynamic_cast<const Scrollbar*>(node)) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const float bar = scroll->scrollbarGutter() - 1;
+    for (const bool rtl : {false, true}) {
+      Style::setRtl(rtl);
+      scroll->setScrollbarInside(false);
+      scroll->markLayoutDirty();
+      scroll->layout(renderer);
+      TEST_CHECK(scroll->scrollable());
+      TEST_NEAR(scroll->content()->width(), 200, 0.01F);
+      TEST_NEAR(scroll->contentViewportWidth(), 200, 0.01F);
+      const float x = rtl ? -bar : 200 + bar;
+      host->setClipChildren(false);
+      TEST_CHECK(hitsBar(x));
+      host->setClipChildren(true);
+      TEST_CHECK(!hitsBar(x));
+      host->setClipChildren(true, 12);
+      TEST_CHECK(hitsBar(x));
+      // A hovered bar widens toward the content without taking its presses.
+      auto* area = dynamic_cast<InputArea*>(Node::hitTest(host.get(), x, 50));
+      TEST_CHECK(area != nullptr);
+      area->dispatchEnter(0, 0);
+      TEST_CHECK(hitsBar(x));
+      TEST_CHECK(!hitsBar(rtl ? 1 : 199));
+      area->dispatchLeave();
+
+      scroll->setScrollbarInside(true);
+      scroll->layout(renderer);
+      TEST_NEAR(scroll->content()->width(), 200 - scroll->scrollbarGutter(), 0.01F);
+      TEST_CHECK(!hitsBar(x));
+      TEST_CHECK(hitsBar(rtl ? 1 : 199));
+    }
+    Style::setRtl(false);
+  }
+
   void sizedSpacerKeepsItsNaturalSize(Renderer& renderer) {
     auto spacer = ui::spacer();
     auto* gap = spacer.get();
@@ -74,5 +121,6 @@ int main() {
   UiTestRenderer renderer;
   minimumsComeOutOfTheSharedSpace(renderer);
   spacersDoNotGrowScrollingContent(renderer);
+  scrollbarSitsInTheMargin(renderer);
   sizedSpacerKeepsItsNaturalSize(renderer);
 }

@@ -167,9 +167,10 @@ void ControlCenterPanel::createContent() {
       .out = &m_content,
       .align = FlexAlign::Stretch,
       .gap = Style::spaceMd * scale,
-      .clipChildren = true,
       .flexGrow = 4.0F,
   });
+  // The scrollbars of the views sit in the panel's padding.
+  content->setClipChildren(true, Style::panelPadding * scale);
 
   auto dismissArea = ui::inputArea({});
   dismissArea->setParticipatesInLayout(false);
@@ -214,9 +215,9 @@ void ControlCenterPanel::createContent() {
       .out = &m_tabBodies,
       .align = FlexAlign::Stretch,
       .gap = 0.0F,
-      .clipChildren = true,
       .flexGrow = 1.0F,
   });
+  bodies->setClipChildren(true, Style::panelPadding * scale);
 
   content->addChild(std::move(bodies));
   m_rootLayout->addChild(std::move(content));

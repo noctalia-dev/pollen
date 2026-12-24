@@ -46,7 +46,10 @@ public:
   // Lower bound for the distance one wheel detent scrolls, in logical px. Defaults to Style::scrollWheelStep.
   void setMinScrollWheelStep(float step) noexcept { m_minScrollWheelStep = step; }
   void setScrollbarVisible(bool visible);
-  void setReserveScrollbarGutter(bool reserve);
+  // Content always spans the full viewport width. A vertical scrollbar sits just past it: in the viewport padding,
+  // or in the host's margin when the padding is narrower than scrollbarGutter(). A host without a margin, such as
+  // a menu, keeps the bar inside instead, where it narrows the content while it shows.
+  void setScrollbarInside(bool inside);
   // Vertical clearance at both track ends (e.g. the host card's corner radius).
   void setScrollbarInsetV(float inset);
   // Layout scale of the surface hosting this view (1.0 = base logical px). Scales the
@@ -77,14 +80,13 @@ public:
   bool scrollable() const noexcept { return m_maxScrollOffset > 0.0F; }
   ScrollOrientation orientation() const noexcept { return m_orientation; }
 
-  float contentViewportWidth(bool reserveScrollbarGutter = false) const noexcept;
+  float contentViewportWidth() const noexcept;
   float contentViewportHeight() const noexcept;
   // Visible content rectangle in scene coordinates, excluding padding, borders and scrollbar lanes.
   LayoutRect contentViewportRect() const noexcept;
   float viewportPaddingH() const noexcept { return m_viewportPaddingH; }
   float viewportPaddingV() const noexcept { return m_viewportPaddingV; }
-  bool reservesScrollbarGutter() const noexcept { return m_reserveScrollbarGutter; }
-  // Width reserved for the vertical scrollbar plus its gap, at the current content scale.
+  // Width of the vertical scrollbar plus its gap, at the current content scale.
   float scrollbarGutter() const noexcept;
   float contentScale() const noexcept { return m_contentScale; }
 
@@ -102,6 +104,8 @@ private:
   void startFling();
   void updateTouchScrollAxis();
   float clampOffset(float offset) const noexcept;
+  // Width a vertical scrollbar currently takes from the content.
+  float insideGutter() const noexcept;
 
   RectNode* m_background = nullptr;
   InputArea* m_viewportArea = nullptr;
@@ -124,7 +128,7 @@ private:
   std::optional<Signal<>::ScopedConnection> m_radiusConn;
   float m_backgroundRadiusScale = 1.0F;
 
-  float m_viewportPaddingH = Style::spaceXs;
+  float m_viewportPaddingH = 0.0F;
   float m_viewportPaddingV = Style::spaceSm;
   float m_scrollOffset = 0.0F;
   float m_horizontalWidth = 0.0F;
@@ -146,7 +150,7 @@ private:
   float m_backgroundSoftness = 1.0F;
   bool m_scrollbarShown = false;
   bool m_showScrollbar = true;
-  bool m_reserveScrollbarGutter = false;
+  bool m_scrollbarInside = false;
   bool m_dragging = false;
   ScrollOrientation m_orientation = ScrollOrientation::Vertical;
 };

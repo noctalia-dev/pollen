@@ -208,12 +208,10 @@ namespace pollen {
   void Dialogs::addBody(Box& dialog, float bottom) {
     auto scroll = ui::scrollView(
         {.scrollbarVisible = true,
-         .viewportPaddingH = 0,
          .viewportPaddingV = 0,
          .width = dialog.width() - 2 * inset(),
          .height = dialog.height() - kBodyTop - bottom}
     );
-    scroll->setReserveScrollbarGutter(true);
     scroll->content()->setAlign(FlexAlign::Stretch);
     scroll->content()->setGap(Style::spaceMd);
     scroll->requestScrollToOffset(m_scroll);
@@ -226,7 +224,7 @@ namespace pollen {
     draft.fill(*m_body, *footer);
     const float width = m_body->width();
     LayoutConstraints constraints;
-    constraints.setExactWidth(m_body->contentViewportWidth(true));
+    constraints.setExactWidth(m_body->contentViewportWidth());
     const float height = std::min(m_body->height(), m_body->content()->measure(renderer, constraints).height);
     m_body->setSize(width, height);
     dialog.setSize(dialog.width(), kBodyTop + height + kFooterHeight);
@@ -264,25 +262,20 @@ namespace pollen {
     place(dialog, std::move(line), inset(), kSearchTop);
     auto list = ui::scrollView({
         .scrollbarVisible = true,
-        .viewportPaddingH = 0,
+        .width = width,
         .height = dialog.height() - kOptionsTop - bottom,
     });
-    list->setReserveScrollbarGutter(true);
     list->content()->setAlign(FlexAlign::Stretch);
     list->content()->setGap(options.gap);
-    // The scrollbar sits in the dialog's margin, so the rows are as wide as the search field.
-    const float gutter = list->scrollbarGutter();
-    const float listWidth = width + gutter;
-    list->setSize(listWidth, list->height());
-    m_body = place(dialog, std::move(list), inset() - (Style::rtl() ? gutter : 0), kOptionsTop);
+    m_body = place(dialog, std::move(list), inset(), kOptionsTop);
     m_limit = options.batch.value_or(std::numeric_limits<std::size_t>::max());
     fillOptions(options);
     m_body->requestScrollToOffset(m_optionsScroll);
     LayoutConstraints constraints;
-    constraints.setExactWidth(m_body->contentViewportWidth(true));
+    constraints.setExactWidth(m_body->contentViewportWidth());
     const float content = m_body->content()->measure(renderer, constraints).height + 2 * m_body->viewportPaddingV();
     const float height = std::min(m_body->height(), content);
-    m_body->setSize(listWidth, height);
+    m_body->setSize(width, height);
     dialog.setSize(dialog.width(), kOptionsTop + height + bottom);
   }
 

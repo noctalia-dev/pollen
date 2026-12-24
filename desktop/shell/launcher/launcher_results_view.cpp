@@ -96,7 +96,6 @@ std::unique_ptr<Flex> LauncherResultsView::create(const Presentation& presentati
       .out = &m_detailScroll,
       .contentScale = scale,
       .scrollbarVisible = true,
-      .viewportPaddingH = Style::spaceSm * scale,
       .viewportPaddingV = Style::spaceSm * scale,
       .flexGrow = 1.0F,
       .visible = false,
@@ -106,6 +105,7 @@ std::unique_ptr<Flex> LauncherResultsView::create(const Presentation& presentati
   detailContent->setDirection(FlexDirection::Vertical);
   detailContent->setAlign(FlexAlign::Stretch);
   detailContent->setGap(Style::spaceSm * scale);
+  detailContent->setPadding(0.0F, Style::spaceSm * scale);
   detailContent->addChild(
       ui::label({
           .out = &m_detailSubtitle,

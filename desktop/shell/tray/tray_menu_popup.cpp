@@ -220,7 +220,6 @@ void TrayMenuPopup::buildScene(std::uint32_t width, std::uint32_t height) {
       .state = &m_scrollState,
       .contentScale = scale,
       .scrollbarVisible = true,
-      .viewportPaddingH = 0.0F,
       .viewportPaddingV = 0.0F,
       .radius = 0.0F,
       .width = w,
@@ -228,6 +227,7 @@ void TrayMenuPopup::buildScene(std::uint32_t width, std::uint32_t height) {
       .configure = [scale](ScrollView& view) {
         view.clearFill();
         view.clearBorder();
+        view.setScrollbarInside(true);
         view.setScrollbarInsetV(Style::scaledRadiusLg(scale));
       },
   });

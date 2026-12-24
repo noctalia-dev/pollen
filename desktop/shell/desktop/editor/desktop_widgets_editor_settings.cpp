@@ -1001,6 +1001,7 @@ void DesktopWidgetsEditor::buildInspector(
   auto* handleAreaPtr = handleArea.get();
 
   auto scrollView = ui::scrollView({
+      .viewportPaddingH = Style::spaceMd,
       .width = kInspectorWidth,
       .height = 0.0F,
   });
@@ -1008,7 +1009,7 @@ void DesktopWidgetsEditor::buildInspector(
   auto* content = scrollView->content();
   content->setDirection(FlexDirection::Vertical);
   content->setGap(Style::spaceXs);
-  content->setPadding(Style::spaceSm, Style::spaceMd);
+  content->setPadding(Style::spaceSm, 0.0F);
 
   const auto typeSpecs = desktop_settings::desktopWidgetSettingSpecs(selectedState.type);
   const auto backgroundSpecs = desktop_settings::commonDesktopWidgetSettingSpecs(selectedState.type);

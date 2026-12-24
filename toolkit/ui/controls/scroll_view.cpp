@@ -50,7 +50,6 @@ namespace {
 
 ScrollView::ScrollView() {
   m_paletteConn = paletteChanged().connect([this] { applyPalette(); });
-  setClipChildren(true);
 
   auto background = std::make_unique<RectNode>();
   m_background = static_cast<RectNode*>(addChild(std::move(background)));
@@ -127,7 +126,8 @@ ScrollView::ScrollView() {
     return true;
   });
   m_viewportArea = static_cast<InputArea*>(addChild(std::move(viewportArea)));
-  // Keep scrolled content from painting over the border stroke.
+  // Keep scrolled content from painting over the border stroke. The scroll view itself does not clip, because the
+  // scrollbar can sit outside it.
   m_viewportArea->setClipChildren(true);
 
   auto content = std::make_unique<Flex>();
@@ -260,11 +260,11 @@ void ScrollView::setScrollbarVisible(bool visible) {
   markLayoutDirty();
 }
 
-void ScrollView::setReserveScrollbarGutter(bool reserve) {
-  if (m_reserveScrollbarGutter == reserve) {
+void ScrollView::setScrollbarInside(bool inside) {
+  if (m_scrollbarInside == inside) {
     return;
   }
-  m_reserveScrollbarGutter = reserve;
+  m_scrollbarInside = inside;
   markLayoutDirty();
 }
 
@@ -416,12 +416,13 @@ float ScrollView::scrollbarGutter() const noexcept {
   return (Style::scrollbarWidth + Style::scrollbarGap) * m_contentScale;
 }
 
-float ScrollView::contentViewportWidth(bool reserveScrollbarGutter) const noexcept {
-  const float gutter = m_orientation == ScrollOrientation::Vertical
-          && (m_scrollbarShown || m_reserveScrollbarGutter || reserveScrollbarGutter)
-      ? scrollbarGutter()
-      : 0.0F;
-  return std::max(0.0F, width() - (m_viewportPaddingH + m_backgroundBorderWidth) * 2.0F - gutter);
+float ScrollView::insideGutter() const noexcept {
+  return m_orientation == ScrollOrientation::Vertical && m_scrollbarInside && m_scrollbarShown ? scrollbarGutter()
+                                                                                               : 0.0F;
+}
+
+float ScrollView::contentViewportWidth() const noexcept {
+  return std::max(0.0F, width() - (m_viewportPaddingH + m_backgroundBorderWidth) * 2.0F - insideGutter());
 }
 
 float ScrollView::contentViewportHeight() const noexcept {
@@ -433,12 +434,7 @@ LayoutRect ScrollView::contentViewportRect() const noexcept {
   if (m_viewportArea == nullptr) {
     return {};
   }
-  const float gutter = m_orientation == ScrollOrientation::Vertical
-          && m_horizontalWidth <= 0.0F
-          && Style::rtl()
-          && (m_scrollbarShown || m_reserveScrollbarGutter)
-      ? scrollbarGutter()
-      : 0.0F;
+  const float gutter = m_horizontalWidth <= 0.0F && Style::rtl() ? insideGutter() : 0.0F;
   const float left = m_viewportPaddingH + gutter;
   const float top = m_viewportPaddingV;
   const float right = left + contentViewportWidth();
@@ -558,7 +554,7 @@ void ScrollView::doLayout(Renderer& renderer) {
     m_viewportArea->setFrameSize(clipW, clipH);
 
     m_scrollbarShown = m_showScrollbar && m_content->height() > viewportH + 0.5F;
-    const float gutter = m_scrollbarShown || m_reserveScrollbarGutter ? scrollbarGutter() : 0.0F;
+    const float gutter = insideGutter();
     const float contentWidth = std::max({m_horizontalWidth, 0.0F, availableW - gutter});
     if (std::abs(m_content->width() - contentWidth) >= 0.5F) {
       contentConstraints = {};
@@ -577,7 +573,9 @@ void ScrollView::doLayout(Renderer& renderer) {
     m_maxScrollOffset = std::max(0.0F, contentHeight - viewportH);
     updateTouchScrollAxis();
     if (!m_measuring) {
-      const float scrollbarX = Style::rtl() ? insetH : insetH + m_viewportWidth - m_scrollbar->reservedThickness();
+      const float outside = m_scrollbarInside ? 0.0F : scrollbarGutter();
+      const float scrollbarX =
+          Style::rtl() ? insetH - outside : insetH + m_viewportWidth + outside - m_scrollbar->reservedThickness();
       m_scrollbar->setPosition(scrollbarX, insetV);
       m_scrollbar->setVisible(m_showScrollbar);
       m_scrollbar->update(viewportH, contentHeight, m_scrollOffset);
@@ -668,7 +666,7 @@ void ScrollView::applyScrollOffset() {
     if (m_orientation == ScrollOrientation::Horizontal) {
       m_content->setPosition(m_viewportPaddingH - m_scrollOffset, m_viewportPaddingV);
     } else {
-      const float gutter = Style::rtl() && (m_scrollbarShown || m_reserveScrollbarGutter) ? scrollbarGutter() : 0.0F;
+      const float gutter = Style::rtl() ? insideGutter() : 0.0F;
       const float horizontalOffset =
           std::min(m_horizontalOffset, std::max(0.0F, m_horizontalWidth - contentViewportWidth()));
       m_content->setPosition(

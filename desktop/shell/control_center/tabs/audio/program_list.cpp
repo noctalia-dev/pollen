@@ -57,7 +57,6 @@ std::unique_ptr<ScrollView> ProgramVolumeList::create(float scale) {
       .out = &m_scroll,
       .contentScale = scale,
       .scrollbarVisible = true,
-      .viewportPaddingH = 0.0F,
       .viewportPaddingV = 0.0F,
       .flexGrow = 1.0F,
       .configure = [](ScrollView& view) {

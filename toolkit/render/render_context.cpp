@@ -330,6 +330,11 @@ namespace {
     bool childHasClip = hasClip;
 
     if (node->clipChildren()) {
+      if (node->clipOutsetH() > 0.0F) {
+        Node::transformedBounds(
+            node, worldTransform, boundsLeft, boundsTop, boundsRight, boundsBottom, node->clipOutsetH()
+        );
+      }
       childClipLeft = hasClip ? std::max(childClipLeft, boundsLeft) : boundsLeft;
       childClipTop = hasClip ? std::max(childClipTop, boundsTop) : boundsTop;
       childClipRight = hasClip ? std::min(childClipRight, boundsRight) : boundsRight;

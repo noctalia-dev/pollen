@@ -72,7 +72,8 @@ void PanelCard::placeContent() {
   const bool hasTarget = m_x.target > 0.0F;
   m_contentWidth = hasTarget ? inner(m_x.target) : innerW;
   m_contentHeight = hasTarget ? inner(m_y.target) : innerH;
-  m_content->setClipChildren(m_options.fitContent);
+  // Scrollbars sit in the padding.
+  m_content->setClipChildren(m_options.fitContent, kPadding);
   m_content->setPosition(panelX + kPadding, panelY + kPadding);
   m_content->setFrameSize(innerW, innerH);
   if (hasTarget && m_panel->root()) {

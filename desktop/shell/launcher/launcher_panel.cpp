@@ -233,7 +233,8 @@ void LauncherPanel::create() {
     body->setGap(Style::spaceMd * scale);
     // Tab switches slide the results viewport sideways. Clip so that travel
     // stays inside the panel instead of painting outside the panel.
-    body->setClipChildren(true);
+    // The scrollbar sits in the panel's padding.
+    body->setClipChildren(true, Style::panelPadding * scale);
     auto navigationRow = ui::row({
         .align = FlexAlign::Center,
         .justify = FlexJustify::SpaceBetween,
@@ -352,7 +353,6 @@ void LauncherPanel::create() {
       const float sidebarWidth = (iconsOnly ? Style::controlHeightLg : kStartMenuSidebarWidth) * scale;
       auto sidebar = ui::scrollView({
           .contentScale = scale,
-          .viewportPaddingH = 0.0F,
           .viewportPaddingV = 0.0F,
           .minWidth = sidebarWidth,
           .fillHeight = true,

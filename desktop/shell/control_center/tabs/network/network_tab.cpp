@@ -66,7 +66,6 @@ std::unique_ptr<Flex> NetworkTab::create() {
       .out = &m_listScroll,
       .contentScale = contentScale(),
       .scrollbarVisible = true,
-      .viewportPaddingH = 0.0F,
       .viewportPaddingV = 0.0F,
       .flexGrow = 1.0F,
       .configure = [](ScrollView& scrollView) {

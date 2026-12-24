@@ -162,7 +162,8 @@ void Scrollbar::applyGeometry() {
   const float thick = thickness();
   const float overlay = thick - Style::scrollbarWidth * m_contentScale;
   m_crossOffset = Style::rtl() && m_orientation == ScrollOrientation::Vertical ? 0.0F : -overlay;
-  const float slop = Style::scrollbarHitSlop * m_contentScale;
+  // The expansion uses up the slop, so a hovered bar does not take presses from the content beside it.
+  const float slop = std::max(0.0F, Style::scrollbarHitSlop * m_contentScale - overlay);
   const HitTestOutset outset = m_orientation == ScrollOrientation::Horizontal
       ? HitTestOutset{.top = slop}
       : (Style::rtl() ? HitTestOutset{.right = slop} : HitTestOutset{.left = slop});

@@ -149,13 +149,13 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     auto scrollView = std::make_unique<ScrollView>();
     scrollView->setSize(fw, fh);
     scrollView->setContentScale(contentScale);
-    scrollView->setViewportPaddingH(0.0F);
     scrollView->setViewportPaddingV(0.0F);
     scrollView->clearFill();
     scrollView->clearBorder();
     scrollView->setRadius(0.0F);
     scrollView->bindState(&self->m_scrollState);
     scrollView->setScrollbarVisible(true);
+    scrollView->setScrollbarInside(true);
     scrollView->setScrollbarInsetV(Style::scaledRadiusLg(contentScale));
 
     auto ctrl = std::make_unique<ContextMenuControl>(variant);

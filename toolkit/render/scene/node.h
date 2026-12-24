@@ -98,6 +98,7 @@ public:
   bool paintDirty() const noexcept { return m_paintDirty; }
   bool layoutDirty() const noexcept { return m_layoutDirty; }
   bool clipChildren() const noexcept { return m_clipChildren; }
+  float clipOutsetH() const noexcept { return m_clipOutsetH; }
   bool paintContained() const noexcept { return m_paintContained; }
   bool hitTestVisible() const noexcept { return m_hitTestVisible; }
   HitTestOutset hitTestOutset() const noexcept { return m_hitTestOutset; }
@@ -126,7 +127,8 @@ public:
   void setFlexGrow(float grow);
   void setVisible(bool visible);
   void setParticipatesInLayout(bool participatesInLayout);
-  void setClipChildren(bool clipChildren);
+  // `outsetH` widens the clip on both sides, for children such as scrollbars that sit in the host's margin.
+  void setClipChildren(bool clipChildren, float outsetH = 0.0F);
   // Promises that every node in this subtree paints within its own bounds (plus a small slack).
   // Lets the renderer skip subtrees entirely outside the active clip.
   void setPaintContained(bool paintContained);
@@ -171,7 +173,8 @@ public:
   static bool mapFromScene(const Node* node, float sceneX, float sceneY, float& outLocalX, float& outLocalY);
   static void transformedBounds(const Node* node, float& outLeft, float& outTop, float& outRight, float& outBottom);
   static void transformedBounds(
-      const Node* node, const Mat3& world, float& outLeft, float& outTop, float& outRight, float& outBottom
+      const Node* node, const Mat3& world, float& outLeft, float& outTop, float& outRight, float& outBottom,
+      float outsetH = 0.0F
   );
 
   void markPaintDirty();
@@ -214,6 +217,7 @@ private:
   bool m_paintDirty = true;
   bool m_layoutDirty = true;
   bool m_clipChildren = false;
+  float m_clipOutsetH = 0.0F;
   bool m_paintContained = false;
   bool m_excludeSubtreeFromTabOrder = false;
   bool m_hitTestVisible = true;

@@ -813,19 +813,20 @@ namespace pollen {
     }
     auto scroll = ui::scrollView({
         .scrollbarVisible = true,
+        .viewportPaddingH = kBodyPad,
         .viewportPaddingV = 0,
         .width = m_bodyWidth,
         .height = scrollBottom - scrollTop,
         .configure = [](ScrollView& view) {
-          view.setReserveScrollbarGutter(true);
+          // Only the track is inset, level with the first card. The content still scrolls edge to edge.
+          view.setScrollbarInsetV(kBodyPad - Style::spaceXs);
           view.content()->setAlign(FlexAlign::Stretch);
           view.content()->setGap(Style::spaceLg);
         },
     });
     m_scroll = place(*m_body, std::move(scroll), 0, scrollTop);
     auto& content = *m_scroll->content();
-    const float inset = left - m_scroll->viewportPaddingH();
-    content.setPadding(contentTop, inset - m_scroll->scrollbarGutter(), kBodyPad, inset);
+    content.setPadding(contentTop, left - kBodyPad, kBodyPad, left - kBodyPad);
     m_pages.build(content, m_restoreFocus);
     if (m_layout.highlight && m_restoreScroll == 0) {
       // Lands around the middle, with the settings next to it in view.

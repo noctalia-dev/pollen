@@ -67,16 +67,14 @@ private:
   struct HeightCache {
     std::uint64_t key = 0;
     std::uint64_t revision = 0;
-    int fullWidthKey = -1;
-    int gutterWidthKey = -1;
-    float fullHeight = 0.0F;
-    float gutterHeight = 0.0F;
+    int widthKey = -1;
+    float height = 0.0F;
   };
 
   void onScrollChanged(float offset);
   void setHoveredIndex(std::optional<std::size_t> index);
   void activateSlot(const Slot& slot);
-  void recomputeMetrics(Renderer& renderer, float width, bool withGutter);
+  void recomputeMetrics(Renderer& renderer, float width);
   void clearSlotBindings();
   void clearHeightCache(std::size_t index);
   std::size_t firstVisibleIndex(float scrollY) const noexcept;

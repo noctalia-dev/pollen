@@ -211,9 +211,10 @@ void DesktopCalendarWidget::doLayout(Renderer& renderer) {
 
   const float scale = contentScale();
   const float calendarWidth = (kCalendarWidth + (m_showWeekNumbers ? kWeekColumnWidth + kGridGap : 0.0F)) * scale;
-  const float eventsWidth = kEventsWidth * scale;
+  // The events end at the widget's edge, so leave a margin there for their scrollbar.
+  const float eventsWidth = kEventsWidth * scale - (m_eventsScroll != nullptr ? m_eventsScroll->scrollbarGutter() : 0);
   const float height = kWidgetHeight * scale;
-  const float totalWidth = calendarWidth + (m_showEvents ? (kSectionGap * scale + eventsWidth) : 0.0F);
+  const float totalWidth = calendarWidth + (m_showEvents ? ((kSectionGap + kEventsWidth) * scale) : 0.0F);
 
   m_rootLayout->setGap(kSectionGap * scale);
   m_rootLayout->setSize(totalWidth, height);
@@ -253,7 +254,6 @@ void DesktopCalendarWidget::doLayout(Renderer& renderer) {
   }
   if (m_eventsScroll != nullptr) {
     m_eventsScroll->setSize(eventsWidth, std::max(1.0F, height - 40.0F * scale));
-    m_eventsScroll->setViewportPaddingH(Style::spaceXs * scale);
     m_eventsScroll->setViewportPaddingV(Style::spaceXs * scale);
   }
 
@@ -362,7 +362,6 @@ void DesktopCalendarWidget::rebuildEventList() {
   const auto& tabConfig = m_config->config().controlCenter.calendarTab;
   calendar_view::rebuildEventList({
       .scroll = *m_eventsScroll,
-      .reserveScrollbarGutter = true,
       .title = m_eventsTitle,
       .snapshot = m_calendar != nullptr ? &m_calendar->snapshot() : nullptr,
       .selected = {.year = m_selectedYear, .month = m_selectedMonth, .day = m_selectedDay},

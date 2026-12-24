@@ -141,7 +141,6 @@ std::unique_ptr<Flex> ClipboardPreview::create(float scale) {
       .out = &m_scroll,
       .contentScale = scale,
       .scrollbarVisible = true,
-      .viewportPaddingH = 0,
       .viewportPaddingV = 0,
       .flexGrow = 1.0F,
       .configure = [](ScrollView& view) {

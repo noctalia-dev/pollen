@@ -8,7 +8,7 @@
 namespace pollen {
   std::unique_ptr<ScrollView>
   categoryList(const Navigation& navigation, bool compact, std::function<void(Location)> open) {
-    auto list = ui::scrollView({.scrollbarVisible = true, .viewportPaddingH = 0, .viewportPaddingV = 0});
+    auto list = ui::scrollView({.scrollbarVisible = true, .viewportPaddingV = 0});
     auto& content = *list->content();
     content.setAlign(FlexAlign::Stretch);
     content.setGap(Style::spaceXs);
