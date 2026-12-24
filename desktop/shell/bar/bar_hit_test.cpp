@@ -133,6 +133,14 @@ void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& r
       return;
     }
   }
+  auto inputBand = [&](const Node& node) {
+    const auto rect = sceneBounds(node);
+    const auto outset = node.hitTestOutset();
+    const int before = static_cast<int>(std::ceil(vertical ? outset.top : outset.left));
+    const int after = static_cast<int>(std::ceil(vertical ? outset.bottom : outset.right));
+    return vertical ? InputRect{body.x, rect.y - before, body.width, rect.height + before + after}
+                    : InputRect{rect.x - before, body.y, rect.width + before + after, body.height};
+  };
   for (const auto& [slot, section, widgets, runs] : instance.lanes) {
     if (widgets.empty() || !slot) {
       continue;
@@ -142,8 +150,7 @@ void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& r
       continue;
     }
     // Keep the route from the trigger to the resting widget available throughout a slide.
-    const InputRect lane = vertical ? InputRect{body.x, exposed.y, body.width, exposed.height}
-                                    : InputRect{exposed.x, body.y, exposed.width, body.height};
+    const auto lane = intersectInput(inputBand(*slot), body);
     for (const auto& widget : widgets) {
       const Node* node = widget->outerNode();
       if (!node
@@ -156,16 +163,7 @@ void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& r
         continue;
       }
       if (cfg.deadZone.clickThrough) {
-        auto rect = sceneBounds(*node);
-        const auto outset = node->hitTestOutset();
-        const int before = static_cast<int>(std::ceil(vertical ? outset.top : outset.left));
-        const int after = static_cast<int>(std::ceil(vertical ? outset.bottom : outset.right));
-        if (vertical) {
-          rect = {body.x, rect.y - before, body.width, rect.height + before + after};
-        } else {
-          rect = {rect.x - before, body.y, rect.width + before + after, body.height};
-        }
-        rect = intersectInput(rect, lane);
+        const auto rect = intersectInput(inputBand(*node), lane);
         if (rect.width > 0 && rect.height > 0) {
           rects.push_back(rect);
         }

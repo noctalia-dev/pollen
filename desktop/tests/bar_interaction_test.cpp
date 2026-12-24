@@ -60,6 +60,20 @@ int main() {
   for (bool vertical : {false, true}) {
     accordionHover(vertical, false);
     accordionHover(vertical, true);
+    Node slot, section;
+    slot.setPosition(100, 100);
+    slot.setSize(200, 200);
+    auto* widget = section.addChild(std::make_unique<Node>());
+    widget->setSize(40, 40);
+    auto* inactive = section.addChild(std::make_unique<Node>());
+    inactive->setSize(200, 200);
+    inactive->setVisible(false);
+    TEST_NEAR(occupied(slot, section, vertical).end, 140.F, 0.001F);
+    section.setPosition(160, 160);
+    TEST_NEAR(occupied(slot, section, vertical).start, 260.F, 0.001F);
+    section.setPosition(-10, -10);
+    TEST_NEAR(occupied(slot, section, vertical).start, 100.F, 0.001F);
+    TEST_NEAR(occupied(slot, section, vertical).end, 130.F, 0.001F);
     for (float gap : {0.F, 2.F, 4.F, 5.F, 6.F, 8.F, 12.F, 4.5F}) {
       Node first, hidden, last;
       first.setSize(16, 16);

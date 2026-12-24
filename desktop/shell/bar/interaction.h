@@ -25,6 +25,25 @@ namespace bar_interaction {
     return vertical ? Span{node.y(), node.y() + node.height()} : Span{node.x(), node.x() + node.width()};
   }
 
+  // Slots can touch even when their widgets are far apart. Only visible content divides the gap.
+  inline Span occupied(const Node& slot, const Node& section, bool vertical) {
+    const auto clip = bounds(slot, vertical);
+    const float origin = clip.start + bounds(section, vertical).start;
+    Span result{clip.end, clip.start};
+    for (const auto& child : section.children()) {
+      if (!child->visible() || !child->participatesInLayout()) {
+        continue;
+      }
+      const auto item = bounds(*child, vertical);
+      if (item.size() <= 0.F) {
+        continue;
+      }
+      result.start = std::min(result.start, origin + item.start);
+      result.end = std::max(result.end, origin + item.end);
+    }
+    return {std::max(clip.start, result.start), std::min(clip.end, result.end)};
+  }
+
   // Split the actual snapped gap once, including when one neighbor cannot receive input.
   template <class Items, class GetNode, class Visit>
   void partition(const Items& items, bool vertical, Span limits, GetNode nodeFor, Visit visit) {

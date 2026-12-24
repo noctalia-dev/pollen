@@ -200,6 +200,9 @@ namespace {
     const float main = vertical ? y : x;
     const float offset = main - (vertical ? uy : ux);
     const float cross = vertical ? x - ux : y - uy;
+    const auto slot = bounds(*lane.slot, vertical);
+    const float sectionStart = slot.start + bounds(*lane.section, vertical).start;
+    Span hit = slot;
     for (const auto& widget : lane.widgets) {
       if (auto* box = widget->barHoverBox(); box && !participates(widget->outerNode())) {
         box->setSize(0, 0);
@@ -217,6 +220,10 @@ namespace {
           const float pad = widget->barCapsuleSpec().padding * widget->contentScale();
           const Span target{std::max(slice.start, content.start - pad), std::min(slice.end, content.end + pad)};
           extend(node, vertical, target);
+          if (lane.natural <= slot.size()) {
+            hit.start = std::min(hit.start, sectionStart + target.start);
+            hit.end = std::max(hit.end, sectionStart + target.end);
+          }
           if (auto* box = widget->barHoverBox()) {
             const auto band = bounds(node, !vertical);
             const auto paint = target.centeredOn(content);
@@ -227,6 +234,7 @@ namespace {
           }
         }
     );
+    extend(*lane.slot, vertical, hit);
   }
 } // namespace
 
@@ -595,18 +603,19 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
   const float origin = isVertical ? by : bx;
   float boundary = origin;
   Lane* previous = nullptr;
+  float previousEnd = 0.F;
   for (auto* lane : lanes) {
-    if (lane->natural <= 0.F) {
+    const auto content = bar_interaction::occupied(*lane->slot, *lane->section, isVertical);
+    if (content.size() <= 0.F) {
       continue;
     }
     if (previous) {
-      const auto left = bar_interaction::bounds(*previous->slot, isVertical);
-      const auto right = bar_interaction::bounds(*lane->slot, isVertical);
-      const float split = std::max(boundary, origin + (left.end + right.start) * 0.5F);
+      const float split = std::max(boundary, origin + (previousEnd + content.start) * 0.5F);
       placePlainTargets(*previous, isVertical, capsuleCross, *instance.hoverUnderlay, {boundary, split});
       boundary = split;
     }
     previous = lane;
+    previousEnd = content.end;
   }
   if (previous) {
     placePlainTargets(
