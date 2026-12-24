@@ -6,11 +6,20 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
+
+class Renderer;
 
 namespace pollen {
   struct Setting;
+  class PickerDialog;
 
   namespace parts {
+    float selectWidth(Renderer& renderer, const std::vector<std::string>& labels, float maximum, float leading = 0);
+    std::unique_ptr<Node> colorField(
+        PickerDialog& picker, std::string title, const std::string& current, float width, bool active,
+        std::function<void(const std::string&)> apply, Renderer* fit = nullptr, bool hexOnly = false
+    );
     // A text field for a path or a glyph name, with a button that opens the picker for it.
     std::unique_ptr<Node> pickerField(
         const Setting& field, const std::string& value, float width, bool active,

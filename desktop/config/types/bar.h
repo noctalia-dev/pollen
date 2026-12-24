@@ -3,6 +3,7 @@
 #include "config/color_spec.h"
 #include "config/config_limits.h"
 #include "config/types/enum_option.h"
+#include "pollen-desktop-ipc/bar.h"
 
 #include <cstdint>
 #include <optional>
@@ -252,6 +253,6 @@ struct BarConfig {
 };
 
 constexpr EnumOption<BarAccordionDirection> kBarAccordionDirections[] = {
-    {BarAccordionDirection::End, "end", "settings.options.accordion-direction.end"},
-    {BarAccordionDirection::Start, "start", "settings.options.accordion-direction.start"},
+    {BarAccordionDirection::End, pollen::desktop::ipc::capsule::end, "settings.options.accordion-direction.end"},
+    {BarAccordionDirection::Start, pollen::desktop::ipc::capsule::start, "settings.options.accordion-direction.start"},
 };

@@ -88,32 +88,34 @@ namespace pollen::desktop::config::schema {
       static const Schema<BarCapsuleGroupStyle> s = {
           // id is trimmed; empty-id rows are dropped by the consuming keep predicate.
           custom<BarCapsuleGroupStyle>(
-              "id",
+              ipc::capsule::id,
               [](const toml::table& tbl, BarCapsuleGroupStyle& out, std::string_view parentPath, Diagnostics& diag) {
-                if (auto v = tbl["id"].value<std::string>()) {
+                if (auto v = tbl[ipc::capsule::id].value<std::string>()) {
                   out.id = StringUtils::trim(*v);
                 } else {
-                  warnWrongType(tbl, "id", parentPath, diag, "a string");
+                  warnWrongType(tbl, ipc::capsule::id, parentPath, diag, "a string");
                 }
               },
-              [](toml::table& tbl, const BarCapsuleGroupStyle& in) { tbl.insert_or_assign("id", in.id); }
+              [](toml::table& tbl, const BarCapsuleGroupStyle& in) { tbl.insert_or_assign(ipc::capsule::id, in.id); }
           ),
-          field(&BarCapsuleGroupStyle::enabled, "enabled"),
-          field(&BarCapsuleGroupStyle::members, "members"),
-          colorField(&BarCapsuleGroupStyle::fill, "fill"),
-          capsuleBorderField(&BarCapsuleGroupStyle::border, &BarCapsuleGroupStyle::borderSpecified, "border"),
-          field(&BarCapsuleGroupStyle::borderWidth, "border_width", kBarCapsuleBorderWidthRange),
-          optionalColorField(&BarCapsuleGroupStyle::foreground, "foreground"),
-          field(&BarCapsuleGroupStyle::padding, "padding", kBarCapsulePaddingRange),
-          optionalFloatField(&BarCapsuleGroupStyle::radius, "radius", kBarCapsuleRadiusRangeF),
-          field(&BarCapsuleGroupStyle::opacity, "opacity", kUnitRange),
-          field(&BarCapsuleGroupStyle::accordion, "accordion"),
-          enumField(&BarCapsuleGroupStyle::accordionDirection, "accordion_direction", kBarAccordionDirections),
+          field(&BarCapsuleGroupStyle::enabled, ipc::capsule::enabled),
+          field(&BarCapsuleGroupStyle::members, ipc::capsule::members),
+          colorField(&BarCapsuleGroupStyle::fill, ipc::capsule::fill),
+          capsuleBorderField(
+              &BarCapsuleGroupStyle::border, &BarCapsuleGroupStyle::borderSpecified, ipc::capsule::border
+          ),
+          field(&BarCapsuleGroupStyle::borderWidth, ipc::capsule::borderWidth, kBarCapsuleBorderWidthRange),
+          optionalColorField(&BarCapsuleGroupStyle::foreground, ipc::capsule::foreground),
+          field(&BarCapsuleGroupStyle::padding, ipc::capsule::padding, kBarCapsulePaddingRange),
+          optionalFloatField(&BarCapsuleGroupStyle::radius, ipc::capsule::radius, kBarCapsuleRadiusRangeF),
+          field(&BarCapsuleGroupStyle::opacity, ipc::capsule::opacity, kUnitRange),
+          field(&BarCapsuleGroupStyle::accordion, ipc::capsule::accordion),
+          enumField(&BarCapsuleGroupStyle::accordionDirection, ipc::capsule::direction, kBarAccordionDirections),
           optionalIntField(
-              &BarCapsuleGroupStyle::accordionDurationMs, "accordion_duration", kBarCapsuleAccordionMsRange
+              &BarCapsuleGroupStyle::accordionDurationMs, ipc::capsule::duration, kBarCapsuleAccordionMsRange
           ),
-          optionalIntField(&BarCapsuleGroupStyle::accordionDelayMs, "accordion_delay_ms", kBarCapsuleAccordionMsRange),
-          optionalIntField(&BarCapsuleGroupStyle::widgetSpacing, "widget_spacing"),
+          optionalIntField(&BarCapsuleGroupStyle::accordionDelayMs, ipc::capsule::delay, kBarCapsuleAccordionMsRange),
+          optionalIntField(&BarCapsuleGroupStyle::widgetSpacing, ipc::capsule::spacing),
       };
       return s;
     }
@@ -211,7 +213,7 @@ namespace pollen::desktop::config::schema {
         optionalColorField(&BarConfig::widgetColor, "color"),
         optionalColorField(&BarConfig::widgetIconColor, "icon_color"),
         arrayOf<BarConfig, BarCapsuleGroupStyle>(
-            &BarConfig::widgetCapsuleGroups, "capsule_group", barCapsuleGroupSchema(),
+            &BarConfig::widgetCapsuleGroups, ipc::capsule::groups, barCapsuleGroupSchema(),
             [](const BarCapsuleGroupStyle& g) { return !g.id.empty(); }
         ),
         field(&BarConfig::widgetCapsulePadding, "capsule_padding", kBarCapsulePaddingRange),
@@ -296,11 +298,11 @@ namespace pollen::desktop::config::schema {
         optionalBoolField(&BarMonitorOverride::showTooltip, "show_tooltip"),
         // capsule_group: read-only here (overrides serialize via the resolved bar).
         custom<BarMonitorOverride>(
-            "capsule_group",
+            ipc::capsule::groups,
             [](const toml::table& tbl, BarMonitorOverride& out, std::string_view parentPath, Diagnostics& diag) {
-              const auto* arr = tbl["capsule_group"].as_array();
+              const auto* arr = tbl[ipc::capsule::groups].as_array();
               if (arr == nullptr) {
-                warnWrongType(tbl, "capsule_group", parentPath, diag, "an array of tables");
+                warnWrongType(tbl, ipc::capsule::groups, parentPath, diag, "an array of tables");
                 return;
               }
               std::vector<BarCapsuleGroupStyle> groups;
@@ -309,12 +311,13 @@ namespace pollen::desktop::config::schema {
                 const auto* sub = node.as_table();
                 if (sub == nullptr) {
                   warnWrongType(
-                      diag, joinPath(parentPath, "capsule_group") + '[' + std::to_string(index) + ']', node, "a table"
+                      diag, joinPath(parentPath, ipc::capsule::groups) + '[' + std::to_string(index) + ']', node,
+                      "a table"
                   );
                   continue;
                 }
                 BarCapsuleGroupStyle g{};
-                readInto(*sub, g, barCapsuleGroupSchema(), joinPath(parentPath, "capsule_group"), diag);
+                readInto(*sub, g, barCapsuleGroupSchema(), joinPath(parentPath, ipc::capsule::groups), diag);
                 if (!g.id.empty()) {
                   groups.push_back(std::move(g));
                 }

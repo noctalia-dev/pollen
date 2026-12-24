@@ -54,8 +54,7 @@ public:
   TrayWidget(ConfigService& config, TrayService* tray, Options options);
   ~TrayWidget() override;
 
-  void setHoverOverlayParent(Node* node) noexcept { m_hoverOverlayParent = node; }
-  void setCapsuleCross(float cross) noexcept { m_capsuleCross = cross; }
+  void layoutBarItems(float cross);
   void setColorizeIcons(bool enabled);
   void create() override;
   bool wantsBarHoverHighlight() const noexcept override { return false; }
@@ -64,7 +63,6 @@ private:
   struct HoverOverlayEntry {
     InputArea* area = nullptr;
     Box* box = nullptr;
-    float padding = 0.0F;
   };
 
   void doLayout(Renderer& renderer, float containerWidth, float containerHeight) override;
@@ -81,8 +79,6 @@ private:
   // lateral inset that adjacent single-icon capsules would contribute between their icons.
   float resolvedInlineEntryGap() const;
   void refreshAppIconColorization(Renderer& renderer);
-  void layoutHoverOverlays();
-  void clearHoverOverlays();
   std::optional<ColorSpec> currentAppIconColorizeTint() const;
 
   ConfigService& m_config;
@@ -118,9 +114,7 @@ private:
   InputArea* m_drawerTrigger = nullptr;
   Signal<>::ScopedConnection m_paletteConn;
   Signal<>::ScopedConnection m_appIconColorizeConn;
-  Node* m_hoverOverlayParent = nullptr;
   std::vector<HoverOverlayEntry> m_hoverOverlays;
-  float m_capsuleCross = 0.0F;
   std::vector<std::string> m_iconOverrideBlacklist;
   TrayIconType m_iconType = TrayIconType::Default;
 };

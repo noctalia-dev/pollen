@@ -668,7 +668,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     if (hovered != nullptr) {
       hovered->pointerMotion(event);
       if (m_hoveredInstance == hovered) {
-        hovered->hover.updateAccordions(hovered->inputDispatcher.hoveredArea());
+        hovered->hover.update(hovered->inputDispatcher.hoveredArea());
       }
     }
     break;

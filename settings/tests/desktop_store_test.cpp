@@ -657,6 +657,63 @@ int main() {
     TEST_CHECK(!store.save(model) && widgets.contains(reused));
   }
 
+  {
+    using pollen::StringList;
+    server.base["bar"] = json::parse(R"({"order":["top"],"top":{
+      "start":["clock","volume","battery","group:g"],
+      "capsule_group":[{"id":"g","members":["tray","network"],"accordion_duration":0,"accordion_delay_ms":375}],
+      "monitor":{"desk":{"match":"DP-1","end":["clock","battery"]}}
+    }})");
+    server.overrides = json::object();
+    TEST_CHECK(store.load(model));
+    model.selectBar(0);
+    TEST_CHECK(!model.groupWidgets("bar.start", {0}));
+    TEST_CHECK(!model.groupWidgets("bar.start", {0, 3}));
+    TEST_CHECK(!model.groupWidgets("bar.start", {0, 4}));
+    const int previousWrites = server.writes;
+    TEST_CHECK(model.groupWidgets("bar.start", {0, 2}) && store.save(model));
+    TEST_CHECK(server.writes == previousWrites + 1);
+    const auto token = std::get<StringList>(model.get("bar.start")).at(0);
+    TEST_CHECK(model.capsule(token) && !model.capsule(token)->towardStart);
+    TEST_CHECK(model.capsule(token)->members == (StringList{"clock", "battery"}));
+    TEST_CHECK(model.groupWidgets("bar.start", {1}, token) && store.save(model));
+    TEST_CHECK(model.moveWidget("bar.start", 0, "bar.center", 0) && store.save(model));
+    TEST_CHECK(model.capsule(token)->members == (StringList{"clock", "battery", "volume"}));
+    TEST_CHECK(model.ungroup("bar.center", 0, 1) && store.save(model));
+    TEST_CHECK(std::get<StringList>(model.get("bar.center")).at(1) == "battery");
+    const auto* original = model.capsule("group:g");
+    TEST_CHECK(original && original->duration == 0 && original->delay == 375);
+    model.selectMonitorScope("DP-1");
+    TEST_CHECK(model.groupWidgets("bar.end", {0, 1}) && store.save(model));
+    const auto& desk = server.overrides.at("bar").at("top").at("monitor").at("desk");
+    TEST_CHECK(desk.at("capsule_group").at(2).at("accordion_direction") == "start");
+    TEST_CHECK(desk.at("capsule_group").at(0).at("accordion_delay_ms") == 375);
+    TEST_CHECK(model.resetPage("bars") && store.save(model));
+    TEST_CHECK(model.get("bar.end") == (pollen::Value{StringList{"clock", "battery"}}));
+    TEST_CHECK(model.ungroup("bar.center", 0) && store.save(model));
+    TEST_CHECK(std::get<StringList>(model.get("bar.center")).at(0) == "clock");
+    model.selectMonitorScope("");
+    TEST_CHECK(model.capsule(token) && model.capsule(token)->members == (StringList{"clock", "volume"}));
+    model.selectMonitorScope("DP-1");
+    auto* localGroup = model.editCapsule("group:g");
+    TEST_CHECK(localGroup);
+    localGroup->spacing = 3;
+    TEST_CHECK(store.save(model));
+    model.selectMonitorScope("");
+    TEST_CHECK(model.set(setting("bar.start"), StringList{"network", "volume", "tray", "group:g"}));
+    TEST_CHECK(model.groupWidgets("bar.start", {0, 1}) && store.save(model));
+    const auto shared = std::get<StringList>(model.get("bar.start")).front();
+    model.selectMonitorScope("DP-1");
+    TEST_CHECK(model.capsule(shared) && model.capsule(shared)->members == (StringList{"network", "volume"}));
+    TEST_CHECK(model.capsule("group:g")->spacing == 3);
+    model.selectMonitorScope("");
+    TEST_CHECK(model.set(setting("bar.center"), StringList{"clock", "network", "tray", "volume"}));
+    TEST_CHECK(model.groupWidgets("bar.center", {0, 1}));
+    TEST_CHECK(model.capsule(std::get<StringList>(model.get("bar.center")).front())->towardStart);
+    TEST_CHECK(model.groupWidgets("bar.center", {1, 2}));
+    TEST_CHECK(!model.capsule(std::get<StringList>(model.get("bar.center")).back())->towardStart);
+  }
+
   // Every desktop token table is a bijection with its choices.
   for (const pollen::Setting& field : pollen::settings()) {
     if (field.storage != pollen::Storage::Desktop) {

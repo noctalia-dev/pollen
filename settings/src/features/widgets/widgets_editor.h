@@ -17,11 +17,13 @@ class Flex;
 class Node;
 
 namespace pollen {
+  class PickerDialog;
   struct WidgetsHost {
     Model& model;
     Navigation& navigation;
     ConfigSync& config;
     Dialogs& dialogs;
+    PickerDialog& picker;
     DragDropController& dragController;
     std::function<bool()> canEditDesktop;
     std::function<bool()> saveDesktop;
@@ -43,7 +45,7 @@ namespace pollen {
 
     void resetSurfaceState();
 
-    bool editing() const { return !m_host.model.selectedWidget().empty(); }
+    bool editing() const { return m_group.has_value() || !m_host.model.selectedWidget().empty(); }
 
   private:
     Dialog pickerDialog(const std::string& target);
@@ -52,6 +54,18 @@ namespace pollen {
     std::string editorTitle() const;
     void addResetAction(Flex& header);
     void buildEditor(Flex& content);
+    void chooseMembers(std::string lane);
+    void openGroup();
+    void buildGroup(Flex& content);
+    void saveGroup();
+    void eject(std::optional<std::size_t> member);
+    void addGroupStyle(Flex& content, const Capsule& group);
+
+    struct GroupPlacement {
+      std::string lane, token;
+      std::size_t index;
+    };
+    std::optional<GroupPlacement> m_group;
 
     WidgetsHost m_host;
     std::string m_surfaceNameDraft;

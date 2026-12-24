@@ -157,6 +157,7 @@ namespace pollen {
             .navigation = m_navigation,
             .config = m_config,
             .dialogs = m_dialogs,
+            .picker = m_pickerDialog,
             .dragController = m_widgetDrag,
             .canEditDesktop = [this] { return m_config.canEditDesktop(); },
             .saveDesktop = [this] { return m_config.save(ConfigSync::Backend::Desktop); },

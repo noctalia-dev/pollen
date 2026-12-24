@@ -73,6 +73,152 @@ namespace pollen {
     return true;
   }
 
+  const CapsuleScope& Model::capsules() const {
+    const auto& scopes = surfaceProfile().capsules;
+    if (auto it = scopes.find(m_barScope); it != scopes.end() && it->second.edit != BarEdit::Reset) {
+      return it->second;
+    }
+    static const CapsuleScope empty;
+    return scopes.contains("") ? scopes.at("") : empty;
+  }
+
+  const Capsule* Model::capsule(std::string_view token) const {
+    if (!token.starts_with(desktop::ipc::kCapsuleGroupTokenPrefix)) {
+      return nullptr;
+    }
+    const auto& groups = capsules().groups;
+    const auto it = std::ranges::find(groups, token, &Capsule::token);
+    return it == groups.end() ? nullptr : &*it;
+  }
+
+  std::vector<Capsule>& Model::editableCapsules() {
+    auto& bar = m_bars[m_bar];
+    if (!m_barScope.empty()) {
+      bar.overrides.try_emplace(m_barScope);
+    }
+    // The wire format replaces the whole array, including inherited groups.
+    const auto& inherited = capsules();
+    auto& local = bar.capsules[m_barScope];
+    if (&local != &inherited) {
+      local.groups = inherited.groups;
+    }
+    local.edit = BarEdit::Set;
+    m_barsPending = true;
+    return local.groups;
+  }
+
+  Capsule* Model::editCapsule(std::string_view token) {
+    if (!capsule(token) || !supported(setting(barSlots.front().id))) {
+      return nullptr;
+    }
+    auto& groups = editableCapsules();
+    return &*std::ranges::find(groups, token, &Capsule::token);
+  }
+
+  bool Model::groupWidgets(std::string_view lane, const std::set<std::size_t>& indices, std::string_view token) {
+    if (!std::ranges::contains(barSlots, lane, &BarSlot::id)
+        || !supported(setting(lane))
+        || capsules().edit == BarEdit::Unsupported
+        || indices.size() < (token.empty() ? 2U : 1U)) {
+      return false;
+    }
+    const auto& items = std::get<StringList>(get(lane));
+    if (*indices.rbegin() >= items.size()
+        || (!token.empty() && (!capsule(token) || !std::ranges::contains(items, token)))) {
+      return false;
+    }
+    Capsule group;
+    for (auto i : indices) {
+      if (items[i].starts_with(desktop::ipc::kCapsuleGroupTokenPrefix)) {
+        return false;
+      }
+      group.members.push_back(items[i]);
+    }
+    if (token.empty()) {
+      const auto& bar = surfaceProfile();
+      for (unsigned n = 1;; ++n) {
+        group.token = std::string(desktop::ipc::kCapsuleGroupTokenPrefix) + std::to_string(n);
+        if (!barReferencesWidget(m_bars, group.token) && std::ranges::none_of(bar.capsules, [&](const auto& scope) {
+              return std::ranges::contains(scope.second.groups, group.token, &Capsule::token);
+            })) {
+          break;
+        }
+      }
+      group.towardStart = lane == "bar.end"
+          || (lane == "bar.center" && *indices.begin() < items.size() - indices.size() - *indices.begin());
+    }
+    StringList next;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+      if (!indices.contains(i)) {
+        next.push_back(items[i]);
+      } else if (token.empty() && i == *indices.begin()) {
+        next.push_back(group.token);
+      }
+    }
+    if (!token.empty()) {
+      auto* target = editCapsule(token);
+      if (!target) {
+        return false;
+      }
+      target->members.append_range(group.members | std::views::as_rvalue);
+    } else {
+      editableCapsules().push_back(std::move(group));
+    }
+    return set(setting(lane), std::move(next));
+  }
+
+  bool Model::ungroup(std::string_view lane, std::size_t index, std::optional<std::size_t> member) {
+    if (!std::ranges::contains(barSlots, lane, &BarSlot::id) || !supported(setting(lane))) {
+      return false;
+    }
+    auto items = std::get<StringList>(get(lane));
+    const auto* group = index < items.size() ? capsule(items[index]) : nullptr;
+    if (!group || (member && *member >= group->members.size())) {
+      return false;
+    }
+    auto pos = items.begin() + static_cast<std::ptrdiff_t>(index);
+    if (member && group->members.size() > 1) {
+      auto* target = editCapsule(items[index]);
+      if (!target) {
+        return false;
+      }
+      items.insert(pos + 1, std::move(target->members[*member]));
+      target->members.erase(target->members.begin() + static_cast<std::ptrdiff_t>(*member));
+    } else {
+      const auto token = items[index];
+      items.insert_range(items.erase(pos), group->members);
+      if (!set(setting(lane), std::move(items))) {
+        return false;
+      }
+      auto& bar = m_bars[m_bar];
+      // A second placement or a display inheriting the group may still need it.
+      const auto references = [&](const Values& values) {
+        return std::ranges::any_of(barSlots, [&](const auto& slot) {
+          auto it = values.find(slot.id);
+          return it != values.end() && std::ranges::contains(std::get<StringList>(it->second), token);
+        });
+      };
+      if (m_barScope.empty()) {
+        if (references(bar.base) || std::ranges::any_of(bar.overrides, [&](const auto& scope) {
+              return !bar.capsules.contains(scope.first) && references(scope.second);
+            })) {
+          return true;
+        }
+      } else if (!bar.capsules.contains(m_barScope) || std::ranges::any_of(barSlots, [&](const auto& slot) {
+                   return std::ranges::contains(std::get<StringList>(get(slot.id)), token);
+                 })) {
+        return true;
+      }
+      auto& groups = editableCapsules();
+      std::erase_if(groups, [&](const Capsule& entry) { return entry.token == token; });
+      if (groups.empty()) {
+        bar.capsules.at(m_barScope).edit = BarEdit::Reset;
+      }
+      return true;
+    }
+    return set(setting(lane), std::move(items));
+  }
+
   std::string Model::widgetType(std::string_view name) const {
     if (name.starts_with(desktop::ipc::kCapsuleGroupTokenPrefix) || name.contains('.')) {
       return {};
@@ -110,6 +256,13 @@ namespace pollen {
 
   bool barReferencesWidget(const std::vector<SurfaceProfile>& bars, std::string_view name) {
     for (const auto& bar : bars) {
+      for (const auto& [_, scope] : bar.capsules) {
+        if (std::ranges::any_of(scope.groups, [&](const auto& group) {
+              return std::ranges::contains(group.members, name);
+            })) {
+          return true;
+        }
+      }
       for (const auto& slot : barSlots) {
         const auto contains = [&](const Values& values) {
           auto it = values.find(slot.id);
@@ -159,7 +312,10 @@ namespace pollen {
       m_barScope.clear();
     }
     if (!m_selectedWidget.empty() && std::ranges::none_of(barSlots, [this](const BarSlot& slot) {
-          return std::ranges::contains(std::get<StringList>(get(slot.id)), m_selectedWidget);
+          return std::ranges::any_of(std::get<StringList>(get(slot.id)), [this](const auto& item) {
+            const auto* group = capsule(item);
+            return item == m_selectedWidget || (group && std::ranges::contains(group->members, m_selectedWidget));
+          });
         })) {
       m_selectedWidget.clear();
     }
@@ -217,6 +373,7 @@ namespace pollen {
       return;
     }
     profile.fields.erase(scope);
+    profile.capsules.erase(scope);
     m_barsPending = true;
     m_barScope.clear();
   }

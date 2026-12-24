@@ -78,7 +78,7 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `enabled` | bool | `true` | Show or hide this bar. |
 | `end` | string array | `["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]` | Ordered list of widgets in the end area. |
 | `fit_content` | bool | `false` | Size the bar to its widgets, keeping `margin_ends` as a minimum at each end. |
-| `hover_highlight` | bool | `true` | Softly tint the widget under the mouse pointer with its own foreground color. |
+| `hover_highlight` | bool | `true` | Highlight the widget under the pointer. Turning this off leaves click targets and accordion behavior unchanged. |
 | `icon_color` | color |  | Overrides `color` for icons only on this bar or hex value. |
 | `layer` | string | `"top"` | `top`, `overlay` (above fullscreen apps) or `auto`. |
 | `margin_edge` | int | `0` | Distance from the nearest screen edge. |
@@ -156,7 +156,7 @@ Reusing `dock` would share its settings and pins. The name `dock_2` keeps them s
 | `opacity` | float | `1.0` | Capsule background opacity (0.0 to 1.0). |
 | `padding` | float | `6.0` | Inner padding between the capsule edge and its widgets, in logical pixels (clamped 0 to 48). |
 | `radius` | float |  | Capsule corner radius in logical pixels (0 to 80). |
-| `widget_spacing` | int |  | Gap between the group's widgets, in logical pixels. |
+| `widget_spacing` | int |  | Gap between members in logical pixels. Omit to follow the bar’s widget spacing. |
 
 ## `[widget.<name>]`
 

@@ -7,7 +7,6 @@
 #include "shell/bar/bar_instance.h"
 #include "shell/bar/widget_factory.h"
 #include "shell/bar/widgets/plugin_widget.h"
-#include "shell/bar/widgets/tray_widget.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "ui/builders.h"
@@ -174,9 +173,9 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
 
   // Hover overlay: sits above the capsule fill (same zIndex, later sibling) and below the
   // content; fill/visibility are driven by the hover animation.
-  auto addHoverBox = [hoverHighlight](Widget& widget, Node& shell) -> Box* {
+  auto addHoverBox = [hoverHighlight](Widget& widget, Node& shell) {
     if (!hoverHighlight || !widget.wantsBarHoverHighlight()) {
-      return nullptr;
+      return;
     }
     Box* boxPtr = nullptr;
     shell.addChild(
@@ -187,7 +186,6 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
         })
     );
     widget.setBarHoverBox(boxPtr);
-    return boxPtr;
   };
 
   auto attach = [&](std::vector<std::unique_ptr<Widget>>& widgets, std::vector<BarCapsuleRun>& capsuleRuns,
@@ -235,9 +233,6 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
           TooltipManager::instance().suppressBarTooltipsForPanel(panelId);
         }
       });
-      if (auto* tray = dynamic_cast<TrayWidget*>(widget.get())) {
-        tray->setHoverOverlayParent(instance.hoverUnderlay);
-      }
 
       widget->create();
       instance.hover.addWidget(*widget);
@@ -268,7 +263,7 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
       const auto& cap = widget.barCapsuleSpec();
       auto [shell, bgPtr] = makeCapsuleShell(cap, widget.contentScale());
       Node* shellPtr = shell.get();
-      Box* hoverPtr = addHoverBox(widget, *shellPtr);
+      addHoverBox(widget, *shellPtr);
       shellPtr->addChild(widget.releaseRoot());
       widget.setBarCapsuleScene(shellPtr, bgPtr);
       if (auto* area = dynamic_cast<InputArea*>(widget.root())) {
@@ -283,7 +278,6 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
               .spec = cap,
               .contentScale = widget.contentScale(),
               .widgets = {&widget},
-              .hoverBoxes = hoverPtr != nullptr ? std::vector<Box*>{hoverPtr} : std::vector<Box*>{},
           }
       );
       auto* added = section->addChild(std::move(shell));
@@ -350,7 +344,7 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
 
       // Visual order: with accordion + Start direction the always-visible first member sits last,
       // so the hidden members unfold before it along the lane's main axis. Flex children,
-      // run.widgets and run.hoverBoxes must all follow this same order.
+      // and run.widgets must follow this same order.
       const bool accordion = cap.accordion && (runEnd - index >= 2);
       const bool accordionStart = accordion && cap.accordionDirection == BarAccordionDirection::Start;
       std::vector<std::size_t> memberOrder;
@@ -366,14 +360,8 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
         }
       }
 
-      std::vector<Box*> hoverBoxes;
-      if (hoverHighlight) {
-        hoverBoxes.reserve(memberOrder.size());
-        for (const std::size_t memberIndex : memberOrder) {
-          hoverBoxes.push_back(
-              instance.hoverUnderlay != nullptr ? addHoverBox(*widgets[memberIndex], *instance.hoverUnderlay) : nullptr
-          );
-        }
+      for (const auto memberIndex : memberOrder) {
+        addHoverBox(*widgets[memberIndex], *shellPtr);
       }
 
       auto inner = ui::flex(
@@ -384,6 +372,7 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
           }
       );
       Flex* innerPtr = inner.get();
+      innerPtr->setMirrorInRtl(false);
       // Accordion members are clipped to the reveal window, not the padded shell: the capsule
       // padding is wider than the member gap at larger padding values, which would otherwise leave
       // the next member's leading edge showing inside the collapsed pill.
@@ -405,7 +394,6 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
       run.content = innerPtr;
       run.spec = cap;
       run.contentScale = widget->contentScale();
-      run.hoverBoxes = std::move(hoverBoxes);
       run.accordion = accordion;
       run.accordionDurationMs = cap.accordionDurationMs.value_or(static_cast<float>(kBarRevealDurationMs));
       run.accordionDelayMs = cap.accordionDelayMs.value_or(static_cast<float>(kBarRevealDelayMs));

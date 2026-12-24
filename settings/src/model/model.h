@@ -30,6 +30,25 @@ namespace pollen {
   };
   using BarWidgets = std::map<std::string, BarWidget, std::less<>>;
 
+  struct Capsule {
+    std::string token;
+    StringList members;
+    bool enabled = true;
+    std::string fill = "surface_container";
+    std::optional<std::string> foreground, border;
+    double borderWidth = 1, padding = 6, opacity = 1;
+    std::optional<double> radius;
+    std::optional<int> spacing, duration, delay;
+    bool accordion = false, towardStart = false;
+    bool operator==(const Capsule&) const = default;
+  };
+
+  struct CapsuleScope {
+    std::vector<Capsule> groups;
+    std::optional<BarEdit> edit;
+    bool operator==(const CapsuleScope&) const = default;
+  };
+
   struct SurfaceProfile {
     std::string name;
     Values base;
@@ -40,6 +59,7 @@ namespace pollen {
     std::map<std::string, std::string> monitorKeys;
     std::map<std::string, StringList, std::less<>> magnifiedDocks;
     std::map<std::string, BarFields> fields;
+    std::map<std::string, CapsuleScope> capsules;
     bool operator==(const SurfaceProfile&) const = default;
   };
 
@@ -188,6 +208,11 @@ namespace pollen {
     void resetInherited(const Setting& setting);
 
     bool moveWidget(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion);
+    const CapsuleScope& capsules() const;
+    const Capsule* capsule(std::string_view token) const;
+    bool groupWidgets(std::string_view lane, const std::set<std::size_t>& indices, std::string_view token = {});
+    bool ungroup(std::string_view lane, std::size_t index, std::optional<std::size_t> member = {});
+    Capsule* editCapsule(std::string_view token);
     std::string widgetType(std::string_view name) const;
     std::string addWidget(std::string type);
     void selectWidget(std::string name) { m_selectedWidget = std::move(name); }
@@ -274,6 +299,7 @@ namespace pollen {
     std::size_t m_bar = 0;
     std::string m_barScope;
     std::optional<BarEdit> barEdit(const Setting& field) const;
+    std::vector<Capsule>& editableCapsules();
     Displays m_defaultOutputs;
     Displays m_confirmed;
     Displays m_draft;

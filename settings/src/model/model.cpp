@@ -334,6 +334,23 @@ namespace pollen {
       m_barsPending = true;
       if (scope.empty()) {
         profile.base[s.id] = std::move(value);
+        // Displays can inherit a lane but own a replacement group array (desktop_store_test).
+        if (profile.capsules.size() > 1 && std::ranges::contains(barSlots, s.id, &BarSlot::id)) {
+          for (const auto& token : std::get<StringList>(profile.base.at(s.id))) {
+            if (const auto* group = capsule(token)) {
+              for (auto& [monitor, local] : profile.capsules) {
+                if (!monitor.empty()
+                    && !profile.overrides.at(monitor).contains(s.id)
+                    && local.edit != BarEdit::Unsupported
+                    && local.edit != BarEdit::Reset
+                    && !std::ranges::contains(local.groups, token, &Capsule::token)) {
+                  local.groups.push_back(*group);
+                  local.edit = BarEdit::Set;
+                }
+              }
+            }
+          }
+        }
       } else {
         profile.overrides[scope][s.id] = std::move(value);
       }
@@ -391,6 +408,11 @@ namespace pollen {
     if (target.extra == PageExtra::BarManager) {
       auto& profile = m_bars.at(m_bar);
       const auto& scope = m_barScope;
+      if (auto it = profile.capsules.find(scope);
+          it != profile.capsules.end() && (it->second.edit == BarEdit::Saved || it->second.edit == BarEdit::Set)) {
+        it->second = {.edit = BarEdit::Reset};
+        m_barsPending = true;
+      }
       const auto fields = profile.fields.find(scope);
       if (fields == profile.fields.end()) {
         return true;
@@ -469,6 +491,13 @@ namespace pollen {
     }
     if (all([](const Page& p) { return p.view == PageView::Keybinds; }) && keybinds.changed()) {
       ++count;
+    }
+    if (all([](const Page& p) { return p.extra == PageExtra::BarManager; })) {
+      const auto& scopes = surfaceProfile().capsules;
+      if (auto it = scopes.find(m_barScope);
+          it != scopes.end() && (it->second.edit == BarEdit::Saved || it->second.edit == BarEdit::Set)) {
+        ++count;
+      }
     }
     if (all([](const Page& p) { return p.extra == PageExtra::DesktopWidgets; }) && !desktopWidgets.empty()) {
       ++count;

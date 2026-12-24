@@ -157,11 +157,13 @@ void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& r
       }
       if (cfg.deadZone.clickThrough) {
         auto rect = sceneBounds(*node);
-        const int pad = static_cast<int>(std::ceil(cfg.widgetCapsulePadding));
+        const auto outset = node->hitTestOutset();
+        const int before = static_cast<int>(std::ceil(vertical ? outset.top : outset.left));
+        const int after = static_cast<int>(std::ceil(vertical ? outset.bottom : outset.right));
         if (vertical) {
-          rect = {body.x, rect.y - pad, body.width, rect.height + 2 * pad};
+          rect = {body.x, rect.y - before, body.width, rect.height + before + after};
         } else {
-          rect = {rect.x - pad, body.y, rect.width + 2 * pad, body.height};
+          rect = {rect.x - before, body.y, rect.width + before + after, body.height};
         }
         rect = intersectInput(rect, lane);
         if (rect.width > 0 && rect.height > 0) {

@@ -46,10 +46,101 @@ namespace pollen::desktop {
       }
     }
 
+    namespace wire = ipc::capsule;
+
+    CapsuleScope readCapsules(const Json& effective, const Json& saved) {
+      CapsuleScope result;
+      if (saved.contains(wire::groups)) {
+        result.edit = BarEdit::Saved;
+      }
+      const auto& rows = lookup(effective, wire::groups);
+      if (!rows.is_array()) {
+        return {.edit = BarEdit::Unsupported};
+      }
+      for (const auto& row : rows) {
+        Capsule group;
+        const auto& id = lookup(row, wire::id);
+        const auto& members = lookup(row, wire::members);
+        if (!id.is_string()
+            || id.get_ref<const std::string&>().empty()
+            || (!members.is_null() && (!members.is_array() || !std::ranges::all_of(members, &Json::is_string)))) {
+          return {.edit = BarEdit::Unsupported};
+        }
+        group.token = std::string(ipc::kCapsuleGroupTokenPrefix) + id.get_ref<const std::string&>();
+        if (std::ranges::contains(result.groups, group.token, &Capsule::token)) {
+          return {.edit = BarEdit::Unsupported};
+        }
+        if (members.is_array()) {
+          group.members = members.get<StringList>();
+        }
+        const auto optional = [&]<class T>(const char* key, std::optional<T>& value) {
+          if (row.contains(key)) {
+            value = row.at(key).get<T>();
+          }
+        };
+        try {
+          group.enabled = row.value(wire::enabled, group.enabled);
+          group.fill = row.value(wire::fill, group.fill);
+          group.borderWidth = row.value(wire::borderWidth, group.borderWidth);
+          group.padding = row.value(wire::padding, group.padding);
+          group.opacity = row.value(wire::opacity, group.opacity);
+          group.accordion = row.value(wire::accordion, group.accordion);
+          const auto direction = row.value(wire::direction, std::string(wire::end));
+          if (direction != wire::start && direction != wire::end) {
+            return {.edit = BarEdit::Unsupported};
+          }
+          group.towardStart = direction == wire::start;
+          optional(wire::foreground, group.foreground);
+          optional(wire::border, group.border);
+          optional(wire::radius, group.radius);
+          optional(wire::spacing, group.spacing);
+          optional(wire::duration, group.duration);
+          optional(wire::delay, group.delay);
+        } catch (const Json::type_error&) {
+          return {.edit = BarEdit::Unsupported};
+        }
+        result.groups.push_back(std::move(group));
+      }
+      return result;
+    }
+
+    Json encodeCapsules(const std::vector<Capsule>& groups) {
+      auto rows = Json::array();
+      for (const auto& group : groups) {
+        Json row = {
+            {wire::id, group.token.substr(ipc::kCapsuleGroupTokenPrefix.size())},
+            {wire::members, group.members},
+            {wire::enabled, group.enabled},
+            {wire::fill, group.fill},
+            {wire::borderWidth, group.borderWidth},
+            {wire::padding, group.padding},
+            {wire::opacity, group.opacity},
+            {wire::accordion, group.accordion},
+            {wire::direction, group.towardStart ? wire::start : wire::end}
+        };
+        const auto optional = [&](const char* key, const auto& value) {
+          if (value) {
+            row[key] = *value;
+          }
+        };
+        optional(wire::foreground, group.foreground);
+        optional(wire::border, group.border);
+        optional(wire::radius, group.radius);
+        optional(wire::spacing, group.spacing);
+        optional(wire::duration, group.duration);
+        optional(wire::delay, group.delay);
+        rows.push_back(std::move(row));
+      }
+      return rows;
+    }
+
     SurfaceProfile readSurface(const std::string& name, const Json& effective, const Json& base, const Json& saved) {
       auto bar = Model::defaultSurface(name);
       bar.sourceName = name;
       bar.fromFile = base.is_object();
+      if (effective.contains(wire::groups) || saved.contains(wire::groups)) {
+        bar.capsules[""] = readCapsules(effective, saved);
+      }
       for (const auto& field : settings()) {
         if (field.surface()) {
           loadField(field, effective, saved, bar.base, bar.fields[""]);
@@ -78,6 +169,9 @@ namespace pollen::desktop {
           }
           auto& values = bar.overrides[scope];
           const auto& resolved = lookup(lookup(effective, "monitor"), scope);
+          if (file.contains(wire::groups) || overrides.contains(wire::groups)) {
+            bar.capsules[scope] = readCapsules(resolved, overrides);
+          }
           for (const auto& field : settings()) {
             if (field.surface() && (present(file, field) || present(overrides, field))) {
               loadField(field, resolved, overrides, values, bar.fields[scope]);
@@ -110,8 +204,8 @@ namespace pollen::desktop {
               return true;
             }
           }
-          for (const auto& group : lookup(scope, "capsule_group")) {
-            if (std::ranges::any_of(lookup(group, "members"), matches)) {
+          for (const auto& group : lookup(scope, wire::groups)) {
+            if (std::ranges::any_of(lookup(group, wire::members), matches)) {
               return true;
             }
           }
@@ -155,6 +249,15 @@ namespace pollen::desktop {
           edits[std::format("{}.monitor.{}.match", path, scope)] = scope;
           layoutChanged = true;
         }
+      }
+      for (const auto& [scope, capsules] : profile.capsules) {
+        if (capsules.edit != BarEdit::Set && capsules.edit != BarEdit::Reset) {
+          continue;
+        }
+        const auto& key = profile.monitorKeys.contains(scope) ? profile.monitorKeys.at(scope) : scope;
+        const auto prefix = scope.empty() ? path + "." : std::format("{}.monitor.{}.", path, key);
+        edits[prefix + wire::groups] =
+            capsules.edit == BarEdit::Reset ? Json(nullptr) : encodeCapsules(capsules.groups);
       }
       for (const auto& [scope, fields] : profile.fields) {
         const auto& key = profile.monitorKeys.contains(scope) ? profile.monitorKeys.at(scope) : scope;
@@ -247,6 +350,13 @@ namespace pollen::desktop {
       }
       if (oldBars.contains(source) && !liveBars.contains(source)) {
         return std::unexpected("Desktop bar removed: " + source);
+      }
+      if (std::ranges::any_of(
+              bar.capsules,
+              [](const auto& scope) { return scope.second.edit == BarEdit::Set || scope.second.edit == BarEdit::Reset; }
+          )
+          && lookup(oldBars, source) != lookup(liveBars, source)) {
+        return std::unexpected("Desktop bar layout changed");
       }
       layoutChanged |= writeSurface(edits, path, bar);
     }

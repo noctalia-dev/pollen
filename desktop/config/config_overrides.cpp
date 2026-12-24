@@ -8,6 +8,7 @@
 #include "config/widget_config.h"
 #include "config/widget_setting_overrides.h"
 #include "core/log.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "scripting/plugin_id.h"
 #include "theme/builtin_palettes.h"
 #include "theme/custom_palettes.h"
@@ -377,8 +378,8 @@ void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const
       continue;
     }
     const std::string name(barName.str());
-    if (barTable->contains("capsule_group")) {
-      scopePaths.push_back({"bar", name, "capsule_group"});
+    if (barTable->contains(pollen::desktop::ipc::capsule::groups)) {
+      scopePaths.push_back({"bar", name, pollen::desktop::ipc::capsule::groups});
     }
     const auto* monitorRoot = barTable->get_as<toml::table>("monitor");
     if (monitorRoot == nullptr) {
@@ -386,8 +387,8 @@ void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const
     }
     for (const auto& [match, monitorNode] : *monitorRoot) {
       const auto* monitorTable = monitorNode.as_table();
-      if (monitorTable != nullptr && monitorTable->contains("capsule_group")) {
-        scopePaths.push_back({"bar", name, "monitor", std::string(match.str()), "capsule_group"});
+      if (monitorTable != nullptr && monitorTable->contains(pollen::desktop::ipc::capsule::groups)) {
+        scopePaths.push_back({"bar", name, "monitor", std::string(match.str()), pollen::desktop::ipc::capsule::groups});
       }
     }
   }
@@ -436,7 +437,7 @@ void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const
       scopeTable = scopeTable->get_as<toml::table>(path[i]);
     }
     if (scopeTable != nullptr) {
-      pollen::desktop::config::insertOverrideValue(*scopeTable, "capsule_group", reconciled);
+      pollen::desktop::config::insertOverrideValue(*scopeTable, pollen::desktop::ipc::capsule::groups, reconciled);
     }
   }
 }

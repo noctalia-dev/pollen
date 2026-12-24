@@ -17,11 +17,8 @@ struct BarCapsuleRun {
   Node* content = nullptr;
   WidgetBarCapsuleSpec spec{};
   float contentScale = 1.0F;
-  // Capsule geometry can exist without a painted fill or border.
-  bool hasPaintedCapsuleBackground = false;
   std::vector<Widget*> widgets;
-  // Hover highlight overlays, parallel to `widgets` for group runs; one shared box for single runs.
-  std::vector<Box*> hoverBoxes;
+  Widget* accordionAnchor = nullptr;
   bool accordion = false;
   // Unfold animation time in milliseconds. Always overwritten from the group's accordion_duration
   // setting (default kBarRevealDurationMs) when the run is built.

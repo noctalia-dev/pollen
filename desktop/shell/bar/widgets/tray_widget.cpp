@@ -10,6 +10,7 @@
 #include "render/scene/node.h"
 #include "render/text/glyph_registry.h"
 #include "shell/app_icon_colorization_settings.h"
+#include "shell/bar/interaction.h"
 #include "shell/tray/tray_identifier.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
@@ -125,6 +126,9 @@ void TrayWidget::create() {
       }
   );
 
+  if (!m_panelGridMode) {
+    m_container->setMirrorInRtl(false);
+  }
   if (peekEnabled()) {
     auto area = ui::inputArea({});
     area->setAcceptedButtons(0);
@@ -155,7 +159,6 @@ void TrayWidget::doLayout(Renderer& renderer, float containerWidth, float contai
     }
     m_container->setGap(resolvedInlineEntryGap());
     m_container->layout(renderer);
-    layoutHoverOverlays();
     return;
   }
   const bool vertical = containerHeight > containerWidth;
@@ -195,7 +198,6 @@ void TrayWidget::doLayout(Renderer& renderer, float containerWidth, float contai
         .verticalGap = resolvedInlineEntryGap(),
     });
   }
-  layoutHoverOverlays();
 }
 
 void TrayWidget::doUpdate(Renderer& renderer) {
@@ -238,7 +240,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
   m_loadedImages.clear();
   m_colorizedAppIcons.clear();
 
-  clearHoverOverlays();
+  m_hoverOverlays.clear();
 
   // Keep each item's InputArea across rebuilds: animated icons rebuild faster than a click, and fresh
   // areas would drop hover and press capture.
@@ -258,36 +260,29 @@ void TrayWidget::rebuild(Renderer& renderer) {
     m_container->removeChild(m_container->children().back().get());
   }
 
-  auto attachHover = [this](InputArea& area, float size) {
-    if (!barCapsuleSpec().hoverHighlight) {
-      return;
+  auto attachHover = [this](InputArea& area) {
+    Box* box = nullptr;
+    if (barCapsuleSpec().hoverHighlight) {
+      area.addChild(
+          ui::box({
+              .out = &box,
+              .configure = [](Box& overlay) {
+                overlay.setZIndex(-1);
+                overlay.setHitTestVisible(false);
+              },
+          })
+      );
+      bindItemHover(area, *box);
     }
-
-    Box* hoverBoxPtr = nullptr;
-    const float padding = barCapsuleSpec().padding * m_contentScale;
-    const float boxSize = size + padding * 2.0F;
-
-    auto hoverBox = ui::box({
-        .out = &hoverBoxPtr,
-        .radius = resolvedBarCapsuleRadius(boxSize, boxSize),
-        .width = boxSize,
-        .height = boxSize,
-        .configure = [](Box& box) {
-          box.setZIndex(-1);
-          box.setHitTestVisible(false);
-        },
-    });
-
-    // Peek clips item highlights together with the icons.
-    if (m_hoverOverlayParent != nullptr && !peekEnabled()) {
-      m_hoverOverlayParent->addChild(std::move(hoverBox));
-      m_hoverOverlays.push_back({.area = &area, .box = hoverBoxPtr, .padding = padding});
+    if (m_panelGridMode) {
+      const float pad = resolvedInlineEntryGap() * 0.5F;
+      area.setHitTestOutset({pad, pad, pad, pad});
+      if (box) {
+        bar_interaction::highlightIcon(*box, area.width(), pad, m_contentScale);
+      }
     } else {
-      hoverBoxPtr->setPosition(-padding, -padding);
-      area.addChild(std::move(hoverBox));
+      m_hoverOverlays.push_back({&area, box});
     }
-
-    bindItemHover(area, *hoverBoxPtr);
   };
 
   std::unique_ptr<Node> triggerArea;
@@ -350,8 +345,8 @@ void TrayWidget::rebuild(Renderer& renderer) {
           std::round((itemSize - glyph->width()) * 0.5F), std::round((itemSize - glyph->height()) * 0.5F)
       );
       triggerArea->addChild(std::move(glyph));
-      attachHover(*triggerPtr, itemSize);
       if (m_glyphPosition == GlyphPosition::Before) {
+        attachHover(*triggerPtr);
         m_container->addChild(std::move(triggerArea));
       }
     }
@@ -593,7 +588,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
     });
     areaPtr->addChild(std::move(iconNode));
 
-    attachHover(*areaPtr, itemSize);
+    attachHover(*areaPtr);
 
     if (m_panelGridMode) {
       if (gridRow == nullptr || gridCol >= m_panelGridColumns) {
@@ -626,6 +621,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
   }
 
   if (triggerArea != nullptr) {
+    attachHover(*m_drawerTrigger);
     m_container->addChild(std::move(triggerArea));
   }
 
@@ -707,62 +703,56 @@ std::string TrayWidget::iconForItem(const TrayItemInfo& item) const {
   }
   return "menu-2";
 }
-void TrayWidget::layoutHoverOverlays() {
-  if (m_hoverOverlayParent == nullptr || m_hoverOverlays.empty()) {
+
+void TrayWidget::layoutBarItems(float cross) {
+  using namespace bar_interaction;
+  if (m_hoverOverlays.empty()) {
     return;
   }
-  float underlayX = 0.0F;
-  float underlayY = 0.0F;
-  Node::absolutePosition(m_hoverOverlayParent, underlayX, underlayY);
-
-  for (auto& entry : m_hoverOverlays) {
-    if (entry.area == nullptr || entry.box == nullptr) {
-      continue;
+  const auto margins = outerNode()->hitTestOutset();
+  const float before = m_isVertical ? margins.top : margins.left;
+  const float after = m_isVertical ? margins.bottom : margins.right;
+  const float size = m_hoverOverlays.front().area->width();
+  float padding = (cross - size) * 0.5F;
+  const auto* shell = barCapsuleShell();
+  float mainOrigin = 0.F;
+  float crossOrigin = 0.F;
+  if (shell) {
+    for (const Node* node = m_container; node != shell; node = node->parent()) {
+      mainOrigin += bounds(*node, m_isVertical).start;
+      crossOrigin += bounds(*node, !m_isVertical).start;
     }
-    float areaX = 0.0F;
-    float areaY = 0.0F;
-    Node::absolutePosition(entry.area, areaX, areaY);
-
-    const float mainExtent = m_isVertical ? entry.area->height() : entry.area->width();
-
-    const float hoverW = m_isVertical ? m_capsuleCross : mainExtent + 2.0F * entry.padding;
-    const float hoverH = m_isVertical ? mainExtent + 2.0F * entry.padding : m_capsuleCross;
-
-    entry.box->setSize(hoverW, hoverH);
-    entry.box->setRadius(resolvedBarCapsuleRadius(hoverW, hoverH));
-
-    float boxX = areaX - underlayX;
-    float boxY = areaY - underlayY;
-
-    if (m_isVertical) {
-      boxX += (entry.area->width() - m_capsuleCross) * 0.5F;
-      boxY -= entry.padding;
-    } else {
-      boxX -= entry.padding;
-      boxY += (entry.area->height() - m_capsuleCross) * 0.5F;
+  }
+  // Hit regions fill the gaps. Paint every icon with the same padding on all four sides.
+  partition(
+      m_hoverOverlays, m_isVertical, {-before, bounds(*m_container, m_isVertical).size() + after},
+      [](const HoverOverlayEntry& entry) { return entry.area; },
+      [&](const HoverOverlayEntry& entry, Span slice) {
+        auto& area = *entry.area;
+        extend(area, m_isVertical, slice);
+        const auto content = bounds(area, m_isVertical);
+        if (shell && entry.box) {
+          const auto& spec = barCapsuleSpec();
+          highlightSegment(
+              *entry.box, m_isVertical, {mainOrigin + slice.start, mainOrigin + slice.end},
+              bounds(*shell, m_isVertical).size(), bounds(*shell, !m_isVertical).size(),
+              resolvedBarCapsuleRadius(shell->width(), shell->height()),
+              spec.border ? spec.borderWidth * m_contentScale : 0.F, m_contentScale, mainOrigin + content.start,
+              crossOrigin + bounds(area, !m_isVertical).start
+          );
+        } else {
+          padding = std::min({padding, content.start - slice.start, slice.end - content.end});
+        }
+      }
+  );
+  if (shell) {
+    return;
+  }
+  for (const auto& entry : m_hoverOverlays) {
+    if (entry.box) {
+      highlightIcon(*entry.box, size, padding, m_contentScale);
     }
-
-    entry.box->setPosition(boxX, boxY);
   }
 }
 
-// The hover overlay boxes live in `m_hoverOverlayParent` (an external node that outlives us or is
-// wiped by `attachWidgetsToSections` before the next widget batch), and the entries' `area`
-// pointers are inside our own scene subtree, which the bar destroys *before* clearing the widget
-// vector. Touching either from the destructor is redundant at best and a use-after-free at worst.
 TrayWidget::~TrayWidget() { status_icons::ThemePathIconStore::instance().removeListener(m_themePathIndexListener); }
-
-void TrayWidget::clearHoverOverlays() {
-  if (m_hoverOverlayParent != nullptr) {
-    for (auto& entry : m_hoverOverlays) {
-      if (entry.area != nullptr) {
-        entry.area->setOnEnter(nullptr);
-        entry.area->setOnLeave(nullptr);
-      }
-      if (entry.box != nullptr) {
-        m_hoverOverlayParent->removeChild(entry.box);
-      }
-    }
-  }
-  m_hoverOverlays.clear();
-}

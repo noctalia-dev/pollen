@@ -27,7 +27,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <filesystem>
 #include <ranges>
 
@@ -120,17 +119,6 @@ namespace pollen {
       return copy;
     }
 
-    // Fits the widest option so the trigger keeps its size when the selection changes.
-    float selectWidth(Renderer& renderer, const StringList& labels, float maximum, float leading = 0) {
-      constexpr float chrome = 2 * Style::spaceMd + Style::controlHeight / 2; // Padding, chevron and its gap.
-      float widest = 0;
-      for (const auto& label : labels) {
-        const auto probe = text(label, Style::fontSizeCaption);
-        probe->measure(renderer);
-        widest = std::max(widest, probe->width());
-      }
-      return std::clamp(std::ceil(widest) + chrome + leading, 160.F, maximum);
-    }
   } // namespace
 
   SettingControls::SettingControls(PageHost page, SettingControlsHost host)
@@ -622,65 +610,16 @@ namespace pollen {
           onCommit
       );
     }
-    case Control::Color: {
-      const auto& current = std::get<std::string>(value);
-      std::vector<std::string> labels{i18n::tr("settings.controls.default-color")}, tokens{""};
-      std::vector<ColorSpec> indicators{clearColorSpec()};
-      Color start = palette.primary; // Where the custom color dialog opens.
-      if (current.starts_with('#') && tryParseHexColor(current, start)) {
-        labels.push_back(current);
-        tokens.push_back(current);
-        indicators.push_back(fixedColorSpec(start));
-      }
-      // Ahead of the palette colors, so it shows without scrolling.
-      const auto custom = tokens.size();
-      labels.push_back(i18n::tr("settings.controls.custom-color"));
-      tokens.emplace_back("custom");
-      indicators.push_back(clearColorSpec());
-      for (const auto& role : kColorRoleTokens) {
-        labels.push_back(i18n::tr("settings.controls.colors." + i18n::keySegment(role.token)));
-        tokens.emplace_back(
-            s.owner == Owner::Compositor ? formatRgbaHex(resolveColorSpec(colorSpecFromRole(role.role)))
-                                         : std::string(role.token)
-        );
-        indicators.push_back(colorSpecFromRole(role.role));
-      }
-      const auto it = std::ranges::find(tokens, current);
-      const auto selected = it == tokens.end() ? 0 : static_cast<std::size_t>(it - tokens.begin());
-      if (selected > custom) {
-        start = resolveColorSpec(indicators[selected]);
-      }
-      const auto fitted = m_page.model.editingRule(s)
-          ? width
-          : selectWidth(m_page.renderer(), labels, width, Style::fontSizeCaption + Style::spaceSm);
-      return ui::select({
-          .options = std::move(labels),
-          .selectedIndex = selected,
-          .fontSize = Style::fontSizeCaption,
-          .optionIndicators = std::move(indicators),
-          .enabled = active,
-          .width = fitted,
-          .height = Style::controlHeight,
-          .onSelectionChanged = [this, &s, tokens, custom, start](std::size_t i, std::string_view) {
-            if (i != custom) {
-              setColor(s, tokens[i]);
-              return;
+    case Control::Color:
+      return colorField(
+          m_host.pickerDialog, s.title(), std::get<std::string>(value), width, active,
+          [this, &s](const std::string& next) {
+            if (controlEnabled(s)) {
+              setColor(s, next);
             }
-            // Put the saved choice back in the dropdown; only Apply changes it.
-            refreshControl(s);
-            m_host.pickerDialog.open(
-                ColorRequest{
-                    .title = s.title(), .color = start, .alpha = true, .apply = [this, &s](const Color& color) {
-                      // The backend can go away while the dialog is open.
-                      if (controlEnabled(s)) {
-                        setColor(s, color.a < 1 ? formatRgbaHex(color) : formatRgbHex(color));
-                      }
-                    }
-                }
-            );
           },
-      });
-    }
+          m_page.model.editingRule(s) ? nullptr : &m_page.renderer(), s.owner == Owner::Compositor
+      );
     case Control::Scratchpad:
       return scratchpadSelect(m_page.model, std::get<std::string>(value), width, true, [this, &s](const auto& name) {
         change(s, name);

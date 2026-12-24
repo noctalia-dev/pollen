@@ -4,6 +4,7 @@
 #include "render/core/render_math.h"
 #include "shell/bar/bar_instance.h"
 #include "shell/bar/bar_surface_geometry.h"
+#include "shell/bar/interaction.h"
 #include "shell/bar/widgets/tray_widget.h"
 #include "ui/controls/box.h"
 #include "ui/controls/flex.h"
@@ -26,12 +27,11 @@ namespace {
 
   bool participates(const Node* node) { return node && node->visible() && node->participatesInLayout(); }
 
-  const Node* accordionAnchor(const BarCapsuleRun& run) {
-    // Fall back to the first visible member at the fixed edge if the configured one disappeared.
-    const Node* anchor = nullptr;
-    for (const auto* widget : run.widgets) {
+  Widget* accordionAnchor(const BarCapsuleRun& run) {
+    Widget* anchor = nullptr;
+    for (auto* widget : run.widgets) {
       if (participates(widget->outerNode())) {
-        anchor = widget->outerNode();
+        anchor = widget;
         if (run.accordionDirection != BarAccordionDirection::Start) {
           break;
         }
@@ -54,7 +54,7 @@ namespace {
       float weight = 1.0F;
       if (!widget->barOverflowAllowed()) {
         for (const auto& run : lane.runs) {
-          if (run.shell == widget->barCapsuleShell() && run.accordion && widget->outerNode() != accordionAnchor(run)) {
+          if (run.shell == widget->barCapsuleShell() && run.accordion && widget.get() != run.accordionAnchor) {
             weight = std::clamp(run.accordionProgress, 0.0F, 1.0F);
             break;
           }
@@ -140,223 +140,92 @@ namespace {
     }
   }
 
-  // Cross-axis inset of per-member pills inside capsule groups.
-  constexpr float kGroupHoverCrossInset = 2.0F;
-
-  // Sizes a run's hover overlays after the capsule geometry is final. Single runs (and plain
-  // widgets) get one overlay covering the whole shell; group runs get one pill per member so
-  // only the hovered member lights up.
-  void placeCapsuleHoverBoxes(
-      BarCapsuleRun& run, bool isVertical, float shellW, float shellH, float contentX, float contentY,
-      float capsuleRadius, float widgetHoverPadding
-  ) {
-    if (run.hoverBoxes.empty()) {
+  void placeCapsuleTargets(BarCapsuleRun& run, bool vertical) {
+    using namespace bar_interaction;
+    if (!participates(run.shell)) {
       return;
     }
-    if (run.container == nullptr) {
-      Box* box = run.hoverBoxes.front();
-      if (box == nullptr) {
-        return;
-      }
-      box->setPosition(0.0F, 0.0F);
-      box->setSize(shellW, shellH);
-      box->setRadius(capsuleRadius);
-      return;
+    // Keep the reveal clip tight for paint, but let the outer members own the shell padding.
+    if (run.accordionClip) {
+      const float padding = bounds(*run.accordionClip, vertical).start;
+      auto outset = run.accordionClip->hitTestOutset();
+      (vertical ? outset.top : outset.left) = padding;
+      (vertical ? outset.bottom : outset.right) = padding;
+      run.accordionClip->setHitTestOutset(outset);
     }
-    const float scale = run.contentScale;
-    const float crossInset = kGroupHoverCrossInset * scale;
-    // Use the normal per-widget inset, independent of the shared capsule's configurable
-    // padding, so grouped and standalone widgets receive the same hover treatment.
-    const float mainInset = widgetHoverPadding * scale;
-    const float shellMain = isVertical ? shellH : shellW;
-    const float shellCross = isVertical ? shellW : shellH;
-    const float contentMain = isVertical ? contentY : contentX;
-    const float crossExtent = std::max(0.0F, shellCross - 2.0F * crossInset);
-    for (std::size_t i = 0; i < run.widgets.size() && i < run.hoverBoxes.size(); ++i) {
-      // outerNode(), not root(): the outer gesture area is what the run container lays out, so it
-      // carries the member's position; root() sits at (0,0) inside it.
-      Node* member = run.widgets[i] != nullptr ? run.widgets[i]->outerNode() : nullptr;
-      Box* box = run.hoverBoxes[i];
-      if (member == nullptr || box == nullptr) {
-        continue;
+    const float length = bounds(*run.shell, vertical).size();
+    const float cross = bounds(*run.shell, !vertical).size();
+    const float radius = run.widgets.front()->resolvedBarCapsuleRadius(run.shell->width(), run.shell->height());
+    const float origin = run.container ? bounds(*run.container, vertical).start
+            + (run.accordionClip ? bounds(*run.accordionClip, vertical).start : 0.F)
+                                       : 0.F;
+    const float border = run.spec.border ? run.spec.borderWidth * run.contentScale : 0.F;
+    for (auto* w : run.widgets) {
+      if (w->barPointerSuppressed() && w->barHoverBox()) {
+        w->barHoverBox()->setSize(0, 0);
       }
-      // Skip hidden members: Flex leaves them at stale (0,0) geometry.
-      if (!member->visible() || !member->participatesInLayout()) {
-        box->setSize(0.0F, 0.0F);
-        continue;
-      }
-      const float rootStart = contentMain + (isVertical ? member->y() : member->x());
-      const float rootExtent = isVertical ? member->height() : member->width();
-      const float mainStart = std::max(0.0F, rootStart - mainInset);
-      const float mainExtent = std::max(0.0F, std::min(shellMain, rootStart + rootExtent + mainInset) - mainStart);
-      if (isVertical) {
-        box->setPosition(crossInset, mainStart);
-        box->setSize(crossExtent, mainExtent);
-      } else {
-        box->setPosition(mainStart, crossInset);
-        box->setSize(mainExtent, crossExtent);
-      }
-      const float pillRadius = std::max(0.0F, std::min(box->width(), box->height()) * 0.5F);
-      box->setRadius(std::min(pillRadius, std::max(0.0F, capsuleRadius - crossInset)));
     }
-  }
-
-  struct CapsuleMemberGeometry {
-    std::size_t widgetIndex = 0;
-    float x = 0.0F;
-    float y = 0.0F;
-    float width = 0.0F;
-    float height = 0.0F;
-    float sliceStart = 0.0F;
-    float sliceEnd = 0.0F;
-
-    float mainStart(bool isVertical) const noexcept { return isVertical ? y : x; }
-    float mainEnd(bool isVertical) const noexcept { return mainStart(isVertical) + (isVertical ? height : width); }
-  };
-
-  std::vector<CapsuleMemberGeometry>
-  capsuleMemberSlices(const BarCapsuleRun& run, bool isVertical, float widgetHoverPadding) {
-    std::vector<CapsuleMemberGeometry> members;
-    if (run.shell == nullptr) {
-      return members;
-    }
-    members.reserve(run.widgets.size());
-
-    float shellX = 0.0F;
-    float shellY = 0.0F;
-    Node::absolutePosition(run.shell, shellX, shellY);
-    for (std::size_t i = 0; i < run.widgets.size(); ++i) {
-      Widget* widget = run.widgets[i];
-      Node* root = widget != nullptr ? widget->outerNode() : nullptr;
-      if (root == nullptr || !root->visible() || !root->participatesInLayout() || !root->hitTestVisible()) {
-        continue;
-      }
-
-      float rootX = 0.0F;
-      float rootY = 0.0F;
-      Node::absolutePosition(root, rootX, rootY);
-      members.push_back(
-          CapsuleMemberGeometry{
-              .widgetIndex = i,
-              .x = rootX - shellX,
-              .y = rootY - shellY,
-              .width = root->width(),
-              .height = root->height(),
+    partition(
+        run.widgets, vertical, {-origin, length - origin},
+        [](Widget* w) { return w->barPointerSuppressed() ? nullptr : w->outerNode(); },
+        [&](Widget* widget, Span slice) {
+          auto* node = widget->outerNode();
+          auto* box = widget->barHoverBox();
+          if (!node->hitTestVisible() || slice.size() <= 0.F) {
+            if (box) {
+              box->setSize(0, 0);
+            }
+            return;
           }
-      );
-    }
-
-    const float shellMain = isVertical ? run.shell->height() : run.shell->width();
-    for (std::size_t i = 0; i < members.size(); ++i) {
-      auto& member = members[i];
-      const float memberStart = member.mainStart(isVertical);
-      const float memberEnd = member.mainEnd(isVertical);
-      const float pad = widgetHoverPadding * run.widgets[member.widgetIndex]->contentScale();
-      float before = pad;
-      float after = pad;
-
-      if (i > 0) {
-        before = std::min(before, std::max(0.0F, (memberStart - members[i - 1].mainEnd(isVertical)) * 0.5F));
-      }
-      if (i + 1 < members.size()) {
-        after = std::min(after, std::max(0.0F, (members[i + 1].mainStart(isVertical) - memberEnd) * 0.5F));
-      }
-
-      if (members.size() > 1) {
-        if (i == 0) {
-          before = after;
+          extend(*node, vertical, slice);
+          if (!box) {
+            return;
+          }
+          highlightSegment(
+              *box, vertical, {slice.start + origin, slice.end + origin}, length, cross, radius, border,
+              run.contentScale
+          );
         }
-        if (i + 1 == members.size()) {
-          after = before;
-        }
-      }
-      if (run.hasPaintedCapsuleBackground) {
-        if (i == 0) {
-          before = std::min(before, std::max(0.0F, memberStart));
-        }
-        if (i + 1 == members.size()) {
-          after = std::min(after, std::max(0.0F, shellMain - memberEnd));
-        }
-      }
-      member.sliceStart = memberStart - before;
-      member.sliceEnd = memberEnd + after;
-    }
-    return members;
+    );
   }
 
-  // Extends each member's hit target across the capsule padding and half the gap to its
-  // neighbors, so hover/click coverage matches the capsule ink instead of stopping at the
-  // content edge. Runs after applyBarWidgetHitTargets (which replaces outsets each layout).
-  void extendCapsuleHitTargets(std::vector<BarCapsuleRun>& runs, bool isVertical, float widgetHoverPadding) {
-    for (auto& run : runs) {
-      if (run.shell == nullptr || run.hoverBoxes.empty()) {
-        continue;
+  void
+  placePlainTargets(Lane& lane, bool vertical, float capsuleCross, const Node& underlay, bar_interaction::Span limits) {
+    using namespace bar_interaction;
+    float x, y, ux, uy;
+    Node::absolutePosition(lane.section, x, y);
+    Node::absolutePosition(&underlay, ux, uy);
+    const float main = vertical ? y : x;
+    const float offset = main - (vertical ? uy : ux);
+    const float cross = vertical ? x - ux : y - uy;
+    for (const auto& widget : lane.widgets) {
+      if (auto* box = widget->barHoverBox(); box && !participates(widget->outerNode())) {
+        box->setSize(0, 0);
       }
-
-      // Single runs (capsule or ghost pill): the hover overlay rect is the hit region.
-      if (run.container == nullptr) {
-        Widget* widget = !run.widgets.empty() ? run.widgets.front() : nullptr;
-        Box* box = run.hoverBoxes.front();
-        auto* area = widget != nullptr ? widget->outerNode() : nullptr;
-        if (area == nullptr || box == nullptr || !area->visible() || !area->participatesInLayout()) {
-          continue;
-        }
-        const float areaStart = isVertical ? area->y() : area->x();
-        const float areaEnd = areaStart + (isVertical ? area->height() : area->width());
-        const float boxStart = isVertical ? box->y() : box->x();
-        const float boxEnd = boxStart + (isVertical ? box->height() : box->width());
-        auto outset = area->hitTestOutset();
-        if (isVertical) {
-          outset.top += std::max(0.0F, areaStart - boxStart);
-          outset.bottom += std::max(0.0F, boxEnd - areaEnd);
-        } else {
-          outset.left += std::max(0.0F, areaStart - boxStart);
-          outset.right += std::max(0.0F, boxEnd - areaEnd);
-        }
-        area->setHitTestOutset(outset);
-        continue;
-      }
-
-      // Tile only laid-out members; hidden ones keep stale geometry, and members clipped out of a
-      // collapsed accordion are input-suppressed so their slice belongs to the visible member.
-      const auto laidOut = capsuleMemberSlices(run, isVertical, widgetHoverPadding);
-      const float shellMain = isVertical ? run.shell->height() : run.shell->width();
-      float minSliceStart = 0.0F;
-      float maxSliceEnd = shellMain;
-      for (const auto& member : laidOut) {
-        const std::size_t i = member.widgetIndex;
-        Node* area = run.widgets[i]->outerNode();
-        const float memberStart = member.mainStart(isVertical);
-        const float memberEnd = member.mainEnd(isVertical);
-        const float sliceStart = member.sliceStart;
-        const float sliceEnd = member.sliceEnd;
-        minSliceStart = std::min(minSliceStart, sliceStart);
-        maxSliceEnd = std::max(maxSliceEnd, sliceEnd);
-
-        auto outset = area->hitTestOutset();
-        const float before = std::max(0.0F, memberStart - sliceStart);
-        const float after = std::max(0.0F, sliceEnd - memberEnd);
-        if (isVertical) {
-          outset.top += before;
-          outset.bottom += after;
-        } else {
-          outset.left += before;
-          outset.right += after;
-        }
-        area->setHitTestOutset(outset);
-      }
-      auto shellOutset = run.shell->hitTestOutset();
-      if (isVertical) {
-        shellOutset.top += std::max(0.0F, -minSliceStart);
-        shellOutset.bottom += std::max(0.0F, maxSliceEnd - shellMain);
-      } else {
-        shellOutset.left += std::max(0.0F, -minSliceStart);
-        shellOutset.right += std::max(0.0F, maxSliceEnd - shellMain);
-      }
-      run.shell->setHitTestOutset(shellOutset);
     }
+    partition(
+        lane.widgets, vertical, {limits.start - main, limits.end - main},
+        [](const auto& w) { return w->layoutBoundsNode(); },
+        [&](const auto& widget, Span slice) {
+          if (widget->barCapsuleShell() || widget->isBarClickThrough() || widget->noGapAroundMe()) {
+            return;
+          }
+          auto& node = *widget->outerNode();
+          const auto content = bounds(node, vertical);
+          const float pad = widget->barCapsuleSpec().padding * widget->contentScale();
+          const Span target{std::max(slice.start, content.start - pad), std::min(slice.end, content.end + pad)};
+          extend(node, vertical, target);
+          if (auto* box = widget->barHoverBox()) {
+            const auto band = bounds(node, !vertical);
+            const auto paint = target.centeredOn(content);
+            highlight(
+                *box, vertical, {offset + paint.start, offset + paint.end}, cross + band.start + band.size() * 0.5F,
+                capsuleCross, widget->contentScale()
+            );
+          }
+        }
+    );
   }
-
 } // namespace
 
 void layoutBarSections(BarInstance& instance, Renderer& renderer) {
@@ -402,7 +271,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     end.section->setPadding(0.0F, paddingInsideSection, 0.0F, 0.0F);
   }
 
-  auto finalizeCapsules = [&, widgetHoverPadding = cfg.widgetCapsulePadding](std::vector<BarCapsuleRun>& runs) {
+  auto finalizeCapsules = [&](std::vector<BarCapsuleRun>& runs) {
     for (auto& run : runs) {
       Node* shell = run.shell;
       Box* bg = run.bg;
@@ -427,10 +296,9 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
         }
         hasCapsuleContent = hasCapsuleContent || widget->shouldShowBarCapsule();
       }
-      const bool hasPaintedFill = resolveColorSpec(scaleAlpha(run.spec.fill, run.spec.opacity)).a > 0.0F;
-      const bool hasPaintedBorder =
-          run.spec.border.has_value() && run.spec.borderWidth > 0.0F && resolveColorSpec(*run.spec.border).a > 0.0F;
-      run.hasPaintedCapsuleBackground = hasCapsuleContent && (hasPaintedFill || hasPaintedBorder);
+      if (run.accordion) {
+        run.accordionAnchor = accordionAnchor(run);
+      }
 
       shell->setVisible(hasVisibleContent);
       // A lifting run must pass its ink through the decorative shell.
@@ -457,7 +325,6 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
         bg->setVisible(false);
         bg->setPosition(0.0F, 0.0F);
         bg->setSize(iw, ih);
-        placeCapsuleHoverBoxes(run, isVertical, iw, ih, 0.0F, 0.0F, std::min(iw, ih) * 0.5F, widgetHoverPadding);
         // No pill to hover: the group renders full-size, so nothing may stay input-suppressed.
         if (run.accordion) {
           clearAccordionSuppression();
@@ -472,9 +339,8 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
       const bool accordionStartDir = run.accordion && run.accordionDirection == BarAccordionDirection::Start;
       float revealMain = fullMain;
       if (run.accordion) {
-        const Node* visibleMember = accordionAnchor(run);
-        if (visibleMember != nullptr) {
-          const float visMain = memberMainExtent(visibleMember);
+        if (run.accordionAnchor != nullptr) {
+          const float visMain = memberMainExtent(run.accordionAnchor->outerNode());
           const float progress = std::clamp(run.accordionProgress, 0.0F, 1.0F);
           revealMain = visMain + (fullMain - visMain) * progress;
         }
@@ -518,13 +384,6 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
       const float capsuleRadius = radiusSource != nullptr ? radiusSource->resolvedBarCapsuleRadius(shellW, shellH)
                                                           : std::max(0.0F, std::min(shellW, shellH) * 0.5F);
       bg->setRadius(capsuleRadius);
-      if (run.container == nullptr) {
-        placeCapsuleHoverBoxes(run, isVertical, shellW, shellH, contentX, contentY, capsuleRadius, widgetHoverPadding);
-      }
-      // Members outside the reveal window are clipped out; while collapsed (or collapsing) the
-      // non-primary members are pointer-suppressed by reveal window so their hidden slots don't
-      // capture clicks. While expanded, every valid layout member stays unsuppressed so hover
-      // tracking and member interactions remain active across the reveal animation.
       if (run.accordion) {
         for (Widget* widget : run.widgets) {
           const Node* node = widget != nullptr ? widget->outerNode() : nullptr;
@@ -534,14 +393,10 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
             }
             continue;
           }
-          if (run.accordionExpanded) {
-            widget->setBarPointerSuppressed(false);
-          } else {
-            const float memberStart = contentMain + memberMainPos(node);
-            const float memberEnd = memberStart + memberMainExtent(node);
-            const bool memberFullyVisible = memberStart >= padMain - 0.5F && memberEnd <= padMain + revealMain + 0.5F;
-            widget->setBarPointerSuppressed(!memberFullyVisible);
-          }
+          const float memberStart = contentMain + memberMainPos(node);
+          const float memberEnd = memberStart + memberMainExtent(node);
+          const bool memberFullyVisible = memberStart >= padMain - 0.5F && memberEnd <= padMain + revealMain + 0.5F;
+          widget->setBarPointerSuppressed(!memberFullyVisible);
         }
       }
     }
@@ -564,9 +419,6 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     for (auto& widget : lane->widgets) {
       if (!widget->root()) {
         continue;
-      }
-      if (auto* tray = dynamic_cast<TrayWidget*>(widget.get())) {
-        tray->setCapsuleCross(capsuleCross);
       }
       widget->layout(renderer, barAreaW, barAreaH);
       if (widget->barOverflowAllowed() && participates(widget->outerNode())) {
@@ -612,7 +464,9 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     // Lifting widgets may also spread past the ends of a lane that fits.
     lane.slot->setClipChildren(lane.outset <= 0.0F || lane.natural > length);
     applyBarWidgetHitTargets(lane.section, &body, isVertical);
-    extendCapsuleHitTargets(lane.runs, isVertical, cfg.widgetCapsulePadding);
+    for (auto& run : lane.runs) {
+      placeCapsuleTargets(run, isVertical);
+    }
   };
 
   if (pack) {
@@ -734,107 +588,36 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     );
   }
 
-  // Ghost pills for capsule-less widgets: positioned on the bar-level underlay with the
-  // metrics an enabled capsule would have (capsuleCross across the bar, capsule padding
-  // along it). Runs after sections are positioned so absolute coordinates are final; the
-  // widget's hit target is widened to match the pill.
-  if (instance.hoverUnderlay != nullptr) {
-    float underlayX = 0.0F;
-    float underlayY = 0.0F;
-    Node::absolutePosition(instance.hoverUnderlay, underlayX, underlayY);
-    auto placeGhostPills = [&](std::vector<std::unique_ptr<Widget>>& widgets) {
-      for (auto& widget : widgets) {
-        Box* box = widget->barHoverBox();
-        Node* root = widget->outerNode();
-        if (box == nullptr || root == nullptr || widget->barCapsuleShell() != nullptr) {
-          continue;
-        }
-        if (!root->visible() || !root->participatesInLayout()) {
-          box->setSize(0.0F, 0.0F);
-          continue;
-        }
-        float rootX = 0.0F;
-        float rootY = 0.0F;
-        Node::absolutePosition(root, rootX, rootY);
-        rootX -= underlayX;
-        rootY -= underlayY;
-        const float mainExtent = isVertical ? root->height() : root->width();
-        const float pad = mainExtent > 0.5F ? widget->barCapsuleSpec().padding * widget->contentScale() : 0.0F;
-        const float hoverW = isVertical ? capsuleCross : root->width() + 2.0F * pad;
-        const float hoverH = isVertical ? root->height() + 2.0F * pad : capsuleCross;
-        box->setPosition(
-            isVertical ? rootX + (root->width() - capsuleCross) * 0.5F : rootX - pad,
-            isVertical ? rootY - pad : rootY + (root->height() - capsuleCross) * 0.5F
-        );
-        box->setSize(hoverW, hoverH);
-        box->setRadius(widget->resolvedBarCapsuleRadius(hoverW, hoverH));
-        if (auto* area = dynamic_cast<InputArea*>(root)) {
-          auto outset = area->hitTestOutset();
-          if (isVertical) {
-            outset.top += pad;
-            outset.bottom += pad;
-          } else {
-            outset.left += pad;
-            outset.right += pad;
-          }
-          area->setHitTestOutset(outset);
-        }
-      }
-    };
-    for (auto* lane : lanes) {
-      placeGhostPills(lane->widgets);
+  float bx, by;
+  Node::absolutePosition(&body, bx, by);
+  const float origin = isVertical ? by : bx;
+  float boundary = origin;
+  Lane* previous = nullptr;
+  for (auto* lane : lanes) {
+    if (lane->natural <= 0.F) {
+      continue;
     }
-
-    auto placeGroupHoverPills = [&](std::vector<BarCapsuleRun>& runs) {
-      for (auto& run : runs) {
-        if (run.container == nullptr || run.shell == nullptr) {
-          continue;
-        }
-        float shellX = 0.0F;
-        float shellY = 0.0F;
-        Node::absolutePosition(run.shell, shellX, shellY);
-        shellX -= underlayX;
-        shellY -= underlayY;
-        const float shellMainStart = isVertical ? shellY : shellX;
-        const Widget* radiusSource = !run.widgets.empty() ? run.widgets.front() : nullptr;
-        for (Widget* widget : run.widgets) {
-          Node* root = widget != nullptr ? widget->outerNode() : nullptr;
-          Box* box = widget != nullptr ? widget->barHoverBox() : nullptr;
-          if (box != nullptr
-              && (root == nullptr || !root->visible() || !root->participatesInLayout() || !root->hitTestVisible())) {
-            box->setSize(0.0F, 0.0F);
-          }
-        }
-
-        const auto laidOut = capsuleMemberSlices(run, isVertical, instance.barConfig.widgetCapsulePadding);
-        for (const auto& member : laidOut) {
-          Widget* widget = run.widgets[member.widgetIndex];
-          Box* box = widget->barHoverBox();
-          if (box == nullptr) {
-            continue;
-          }
-
-          const float rootX = shellX + member.x;
-          const float rootY = shellY + member.y;
-          const float mainStart = shellMainStart + member.sliceStart;
-          const float mainEnd = shellMainStart + member.sliceEnd;
-          const float mainExtent = std::max(0.0F, mainEnd - mainStart);
-          const float hoverW = isVertical ? capsuleCross : mainExtent;
-          const float hoverH = isVertical ? mainExtent : capsuleCross;
-          box->setPosition(
-              isVertical ? rootX + (member.width - capsuleCross) * 0.5F : mainStart,
-              isVertical ? mainStart : rootY + (member.height - capsuleCross) * 0.5F
-          );
-          box->setSize(hoverW, hoverH);
-          box->setRadius(
-              radiusSource != nullptr ? radiusSource->resolvedBarCapsuleRadius(hoverW, hoverH)
-                                      : widget->resolvedBarCapsuleRadius(hoverW, hoverH)
-          );
-        }
+    if (previous) {
+      const auto left = bar_interaction::bounds(*previous->slot, isVertical);
+      const auto right = bar_interaction::bounds(*lane->slot, isVertical);
+      const float split = std::max(boundary, origin + (left.end + right.start) * 0.5F);
+      placePlainTargets(*previous, isVertical, capsuleCross, *instance.hoverUnderlay, {boundary, split});
+      boundary = split;
+    }
+    previous = lane;
+  }
+  if (previous) {
+    placePlainTargets(
+        *previous, isVertical, capsuleCross, *instance.hoverUnderlay,
+        {boundary, std::max(boundary, origin + mainSize(body))}
+    );
+  }
+  // The tray shares its final outer hit margins with its first and last items.
+  for (auto* lane : lanes) {
+    for (const auto& widget : lane->widgets) {
+      if (auto* tray = dynamic_cast<TrayWidget*>(widget.get())) {
+        tray->layoutBarItems(capsuleCross);
       }
-    };
-    for (auto* lane : lanes) {
-      placeGroupHoverPills(lane->runs);
     }
   }
   if (screenEdgeClick) {

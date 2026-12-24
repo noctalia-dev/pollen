@@ -43,9 +43,9 @@ You can reorder bars and edit their settings even if you defined them in a confi
 
 ## Keep related items together
 
-Select two or more widgets in the same area and click **Group**. For example, group the volume and microphone controls. Drag the group by its handle to move both at once.
+In **Widget sections**, choose **Group widgets**. Select two or more widgets and click **Group**. They keep their order and take the place of the first selected widget in the section. Drag the group by its handle to move them together.
 
-To save space, turn on **Accordion**. Only the first item stays visible until you move the pointer over it. To separate the items, open the group’s style editor and choose **Ungroup**.
+Open the group to change its appearance, add widgets or reorder them. Turn on **Accordion** to show only the first widget until you move the pointer over it. Choose **Ungroup** to return the widgets to the section.
 
 ## Move or hide the bar
 

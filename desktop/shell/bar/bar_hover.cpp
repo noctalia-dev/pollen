@@ -5,7 +5,6 @@
 #include "render/scene/input_dispatcher.h"
 #include "shell/bar/bar_hit_test.h"
 
-#include <algorithm>
 #include <chrono>
 #include <utility>
 
@@ -19,6 +18,7 @@ BarHover::BarHover(
 void BarHover::reset() {
   m_widgetByRoot.clear();
   m_highlighted = nullptr;
+  m_pinnedRun = nullptr;
   m_peek = nullptr;
   m_peekDelayTimer.stop();
 }
@@ -38,16 +38,27 @@ Widget* BarHover::widgetFor(const Node* node) const {
   return nullptr;
 }
 
-void BarHover::update(InputArea* hoveredArea) {
-  Widget* target = widgetFor(hoveredArea);
-  updateHighlight(target);
-  updatePeek(target);
-  updateAccordions(hoveredArea);
+Widget* BarHover::hoverTarget(InputArea* hoveredArea) {
+  if (m_pinnedRun != nullptr) {
+    Widget* anchor = m_pinnedRun->accordionAnchor;
+    if (m_pointer.inside
+        && m_pointer.x == m_pinPosition.x
+        && m_pointer.y == m_pinPosition.y
+        && anchor != nullptr
+        && (m_pinnedTarget == nullptr || m_pinnedTarget == anchor)
+        && !anchor->barPointerSuppressed()
+        && anchor->outerNode()->visible()
+        && anchor->outerNode()->participatesInLayout()) {
+      return m_pinnedTarget;
+    }
+    m_pinnedRun = nullptr;
+  }
+  return widgetFor(hoveredArea);
 }
 
 void BarHover::collapse() {
-  updateAccordions(nullptr);
-  updatePeek(nullptr);
+  m_pinnedRun = nullptr;
+  update(nullptr);
 }
 
 void BarHover::updateHighlight(Widget* target) {
@@ -76,23 +87,29 @@ void BarHover::animateAccordion(BarCapsuleRun& run, bool expanded) {
         run.accordionProgress = progress;
         m_requestLayout();
       },
-      {}, run.shell
+      [this, &run] {
+        if (run.accordionExpanded && m_pinnedRun == &run) {
+          // Start the peek delay only after the accordion has reached its final size.
+          m_pinnedRun = nullptr;
+          update(m_input.hoveredArea());
+        }
+      },
+      run.shell
   );
 }
 
-// An accordion run wants to be expanded while one of its widgets is hovered or, once it has started
-// unfolding, while the pointer stays anywhere over its capsule (gaps and padding included).
+// Once triggered, keep the accordion open across gaps and padding, even during its delay.
 bool BarHover::wantsExpansion(const BarCapsuleRun& run, const Widget* target) const {
-  if (target != nullptr && std::ranges::contains(run.widgets, target)) {
-    return true;
+  if (target != nullptr) {
+    return target->barCapsuleShell() == run.shell;
   }
-  return (run.accordionExpanded || run.accordionProgress > 0.0F)
+  return (run.accordionExpanded || run.accordionProgress > 0.0F || run.accordionDelayTimer.active())
       && m_pointer.inside
       && pointInsideNode(run.shell, m_pointer.x, m_pointer.y);
 }
 
-void BarHover::updateAccordions(InputArea* hoveredArea) {
-  Widget* target = widgetFor(hoveredArea);
+void BarHover::update(InputArea* hoveredArea) {
+  Widget* target = hoverTarget(hoveredArea);
 
   bool changed = false;
   for (auto& lane : m_lanes) {
@@ -102,6 +119,13 @@ void BarHover::updateAccordions(InputArea* hoveredArea) {
         continue;
       }
       const bool want = wantsExpansion(run, target);
+      if (want && (!run.accordionExpanded || run.accordionProgress < 1.0F)) {
+        m_pinnedRun = &run;
+        m_pinnedTarget = target != nullptr ? run.accordionAnchor : nullptr;
+        m_pinPosition = m_pointer;
+      } else if (!want && m_pinnedRun == &run) {
+        m_pinnedRun = nullptr;
+      }
       if (want == run.accordionExpanded) {
         run.accordionDelayTimer.stop();
         continue;
@@ -115,7 +139,7 @@ void BarHover::updateAccordions(InputArea* hoveredArea) {
       }
       // Expand honors accordion_delay_ms: arm a one-shot and re-verify hover when it fires, so a
       // pointer that already moved on never unfolds the group.
-      if (run.accordionDelayMs <= 0.0F) {
+      if (run.accordionDelayMs <= 0.0F || run.accordionProgress > 0.0F) {
         animateAccordion(run, true);
         changed = true;
         continue;
@@ -124,7 +148,7 @@ void BarHover::updateAccordions(InputArea* hoveredArea) {
         continue;
       }
       run.accordionDelayTimer.start(std::chrono::milliseconds(static_cast<int>(run.accordionDelayMs)), [this, &run] {
-        if (run.accordionExpanded || !wantsExpansion(run, widgetFor(m_input.hoveredArea()))) {
+        if (run.accordionExpanded || !m_pointer.inside || !wantsExpansion(run, hoverTarget(m_input.hoveredArea()))) {
           return;
         }
         animateAccordion(run, true);
@@ -136,6 +160,10 @@ void BarHover::updateAccordions(InputArea* hoveredArea) {
   if (changed) {
     m_requestLayout();
   }
+  const bool revealing =
+      m_pinnedRun != nullptr && (!m_pinnedRun->accordionExpanded || m_pinnedRun->accordionProgress < 1.0F);
+  updateHighlight(revealing ? m_pinnedRun->accordionAnchor : target);
+  updatePeek(revealing ? nullptr : target);
 }
 
 void BarHover::animatePeek(Widget& widget, bool expanded) {
@@ -169,13 +197,13 @@ void BarHover::updatePeek(Widget* target) {
   if (target == nullptr) {
     return;
   }
-  if (target->peekDelayMs() <= 0.0F) {
+  if (target->peekDelayMs() <= 0.0F || target->peekProgress() > 0.0F) {
     animatePeek(*target, true);
     return;
   }
   m_peekDelayTimer.start(std::chrono::milliseconds(static_cast<int>(target->peekDelayMs())), [this] {
-    Widget* now = widgetFor(m_input.hoveredArea());
-    if (now == nullptr || now != m_peek || now->peekExpanded()) {
+    Widget* now = hoverTarget(m_input.hoveredArea());
+    if (!m_pointer.inside || now == nullptr || now != m_peek || now->peekExpanded()) {
       return;
     }
     animatePeek(*now, true);

@@ -191,6 +191,41 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("widget.screen_recorder.hide_inactive") == Value{true});
   TEST_CHECK(model.get("widget.common.show_tooltip") == Value{false});
   {
+    TEST_CHECK(model.groupWidgets("bar.end", {0, 1}));
+    save();
+    const auto token = std::get<StringList>(model.get("bar.end")).at(0);
+    TEST_CHECK(model.capsule(token) && model.capsule(token)->towardStart);
+    TEST_CHECK(model.selectedWidget() == recorder && !std::get<bool>(model.get("widget.common.show_tooltip")));
+    auto* group = model.editCapsule(token);
+    TEST_CHECK(group && !group->spacing);
+    group->accordion = true;
+    group->fill = "primary";
+    group->foreground = "on_primary";
+    group->border = "outline_variant";
+    group->borderWidth = 1.5;
+    group->opacity = .75;
+    group->radius = 10;
+    group->padding = 4;
+    group->spacing = 0;
+    const auto expected = *group;
+    save();
+    TEST_CHECK(store.load(model) && model.capsule(token) && *model.capsule(token) == expected);
+    model.selectMonitorScope("DP-2");
+    auto* local = model.editCapsule(token);
+    TEST_CHECK(local);
+    local->spacing.reset();
+    local->towardStart = false;
+    save();
+    TEST_CHECK(model.capsule(token) && !model.capsule(token)->spacing && !model.capsule(token)->towardStart);
+    TEST_CHECK(model.resetPage("bars"));
+    save();
+    TEST_CHECK(model.capsule(token) && *model.capsule(token) == expected);
+    model.removeMonitorOverride();
+    TEST_CHECK(model.ungroup("bar.end", 0));
+    save();
+    TEST_CHECK(!model.capsule(token) && model.get("bar.end") == (Value{StringList{recorder, replay}}));
+  }
+  {
     const auto* const type = ipc::recording::widgetType;
     const auto lower = model.addWidget(type);
     const auto higher = model.addWidget(type);
