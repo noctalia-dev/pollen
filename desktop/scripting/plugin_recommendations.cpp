@@ -2,6 +2,7 @@
 
 #include "config/config_service.h"
 #include "core/log.h"
+#include "net/api.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_manager.h"
 #include "scripting/plugin_manifest.h"
@@ -20,7 +21,6 @@
 namespace scripting {
   namespace {
     constexpr Logger kLog("plugin-recommendations");
-    constexpr std::string_view kApi = "https://api.noctalia.dev";
     constexpr std::string_view kOwner = "plugin_store";
     using Clock = std::chrono::steady_clock;
 
@@ -276,7 +276,7 @@ namespace scripting {
     }
     m_fetching = true;
     HttpRequest request;
-    request.url = std::string(kApi) + "/v1/plugin-metrics";
+    request.url = std::string(kApiUrl) + "/v1/plugin-metrics";
     if (!m_etag.empty()) {
       request.headers.push_back("If-None-Match: " + m_etag);
     }
@@ -360,7 +360,7 @@ namespace scripting {
     HttpRequest request;
     request.method = "PUT";
     const auto slash = id.find('/');
-    request.url = std::string(kApi)
+    request.url = std::string(kApiUrl)
         + "/v1/plugins/"
         + uri::encodeComponent(source.name)
         + "/"

@@ -190,7 +190,7 @@
       "subscription-hint": "Use an HTTP, HTTPS, webcal or webcals link. The full URL is stored in your configuration, even if it contains a private key.",
       "color": "Calendar color",
       "default-color": "Provider default",
-      "disclosure": "Google sign-in and token refresh use Pollen’s service at api.noctalia.dev. Pollen reads events without editing them.",
+      "disclosure": "Google sign-in and token refresh use Pollen’s service at api.pollendesktop.com. Pollen reads events without editing them.",
       "sources": "Calendars",
       "unnamed": "Unnamed calendar",
       "defaults": "Use provider defaults",

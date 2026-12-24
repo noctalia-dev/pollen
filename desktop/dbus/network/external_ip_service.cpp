@@ -2,10 +2,12 @@
 
 #include "config/config_service.h"
 #include "dbus/network/inetwork_service.h"
+#include "net/api.h"
 #include "net/http_client.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <format>
 #include <string_view>
 #include <utility>
 
@@ -107,7 +109,7 @@ void ExternalIpService::probeNow() {
   const std::string key = wanProbeKey(s);
   const std::weak_ptr<int> alive = m_lifetime;
   HttpRequest req;
-  req.url = "https://api.noctalia.dev/ip";
+  req.url = std::format("{}/ip", kApiUrl);
   // A pooled keep-alive connection predating a VPN/route change would answer
   // via the old path and report the stale address.
   req.freshConnection = true;

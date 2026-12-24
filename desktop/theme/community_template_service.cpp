@@ -2,11 +2,13 @@
 
 #include "config/config_service.h"
 #include "core/log.h"
+#include "net/api.h"
 #include "net/http_client.h"
 #include "util/file_utils.h"
 
 #include <algorithm>
 #include <chrono>
+#include <format>
 #include <utility>
 
 namespace pollen::desktop::theme {
@@ -46,7 +48,7 @@ namespace pollen::desktop::theme {
     }
     m_state = State::Loading;
     HttpRequest request;
-    request.url = kCommunityTemplatesUrl;
+    request.url = std::format("{}/templates", kApiUrl);
     m_http.request(std::move(request), [this, alive = std::weak_ptr(m_alive)](const HttpResponse& response) {
       if (alive.expired()) {
         return;

@@ -21,7 +21,7 @@ The first day of the week follows your computer’s regional settings. Changing 
 2. Choose a service. Keep the suggested account ID or enter one using lowercase letters, numbers and underscores. You can change the display name later.
 3. Enter the details below and save. Adding an account turns on sync for all accounts.
 
-- **Google**: choose **Save and Connect** and finish signing in through your browser. Sign-in and token refresh use Pollen’s service at `api.noctalia.dev`.
+- **Google**: choose **Save and Connect** and finish signing in through your browser. Sign-in and token refresh use Pollen’s service at `api.pollendesktop.com`.
 - **iCloud**: enter your Apple Account email and an Apple app-specific password.
 - **CalDAV**: enter your provider’s HTTPS address, username and app password. Pollen stores app passwords in your keyring.
 - **ICS URL**: paste the subscription link. Anyone with a private link may be able to read its events, so keep it out of shared configuration files and screenshots.

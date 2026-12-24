@@ -4,6 +4,7 @@
 #include "core/log.h"
 #include "dbus/network/network_types.h"
 #include "i18n/i18n.h"
+#include "net/api.h"
 #include "net/http_client.h"
 #include "util/string_utils.h"
 
@@ -218,7 +219,7 @@ void LocationService::requestRefresh() {
 
 void LocationService::startGeolocate() {
   HttpRequest req;
-  req.url = "https://api.noctalia.dev/geolocate";
+  req.url = std::format("{}/geolocate", kApiUrl);
   req.followRedirects = true;
   // The public IP follows the route; a pooled connection from before a route change would answer via the old path.
   req.freshConnection = true;
@@ -227,7 +228,7 @@ void LocationService::startGeolocate() {
 
 void LocationService::startAddressGeocode() {
   HttpRequest req;
-  req.url = "https://api.noctalia.dev/geocode?city=" + StringUtils::urlEncode(m_config.address);
+  req.url = std::format("{}/geocode?city={}", kApiUrl, StringUtils::urlEncode(m_config.address));
   req.followRedirects = true;
   sendRequest(std::move(req), false);
 }

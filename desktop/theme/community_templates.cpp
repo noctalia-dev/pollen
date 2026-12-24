@@ -2,10 +2,12 @@
 
 #include "config/toml.h"
 #include "core/log.h"
+#include "net/api.h"
 #include "theme/gtk_extensions.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <format>
 #include <nlohmann/json.hpp>
 #include <ranges>
 #include <unordered_map>
@@ -274,7 +276,7 @@ namespace pollen::desktop::theme {
     if (!safeTemplateId(id) || !safeFileName(name)) {
       return {};
     }
-    std::string url(kCommunityTemplatesUrl);
+    auto url = std::format("{}/templates", kApiUrl);
     url += '/' + StringUtils::urlEncode(id);
     for (auto part : name | std::views::split('/')) {
       url += '/' + StringUtils::urlEncode(std::string_view(part));

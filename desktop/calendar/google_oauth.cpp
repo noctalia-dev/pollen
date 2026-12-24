@@ -1,15 +1,21 @@
 #include "calendar/google_oauth.h"
 
 #include "core/log.h"
+#include "net/api.h"
 #include "net/http_client.h"
 
+#include <format>
 #include <nlohmann/json.hpp>
+#include <string_view>
 
 namespace calendar {
 
   namespace {
     constexpr Logger kLog("calendar-oauth");
-    constexpr const char* kBrokerBase = "https://api.noctalia.dev/v1/calendar/oauth/google";
+
+    std::string brokerUrl(std::string_view action) {
+      return std::format("{}/v1/calendar/oauth/google/{}", kApiUrl, action);
+    }
 
     std::chrono::system_clock::time_point expiryFromUnix(std::int64_t seconds) {
       return std::chrono::system_clock::time_point{std::chrono::seconds{seconds}};
@@ -21,7 +27,7 @@ namespace calendar {
   void GoogleOAuthBroker::start(std::function<void(bool, StartResult)> cb) {
     HttpRequest req;
     req.method = "POST";
-    req.url = std::string(kBrokerBase) + "/start";
+    req.url = brokerUrl("start");
     req.headers = {"Content-Type: application/json"};
     req.body = R"({"client":"noctalia-shell"})";
     m_http.request(std::move(req), [cb = std::move(cb)](HttpResponse resp) {
@@ -53,7 +59,7 @@ namespace calendar {
   void GoogleOAuthBroker::poll(const std::string& pollToken, std::function<void(PollStatus, OAuthTokens)> cb) {
     HttpRequest req;
     req.method = "GET";
-    req.url = std::string(kBrokerBase) + "/result";
+    req.url = brokerUrl("result");
     req.followRedirects = true;
     req.headers = {"Authorization: Bearer " + pollToken};
     m_http.request(std::move(req), [cb = std::move(cb)](const HttpResponse& resp) {
@@ -90,7 +96,7 @@ namespace calendar {
   void GoogleOAuthBroker::refresh(const std::string& refreshToken, std::function<void(bool, bool, OAuthTokens)> cb) {
     HttpRequest req;
     req.method = "POST";
-    req.url = std::string(kBrokerBase) + "/refresh";
+    req.url = brokerUrl("refresh");
     req.headers = {"Content-Type: application/json"};
     nlohmann::json body{{"refresh_token", refreshToken}};
     req.body = body.dump();

@@ -7,8 +7,6 @@
 #include <vector>
 
 namespace pollen::desktop::theme {
-  inline constexpr std::string_view kCommunityTemplatesUrl = "https://api.pollendesktop.com/templates";
-
   struct CommunityFile {
     std::string name;
     std::string md5;

@@ -1,6 +1,7 @@
 #include "theme/community_palette_service.h"
 
 #include "core/log.h"
+#include "net/api.h"
 #include "net/http_client.h"
 #include "theme/community_palettes.h"
 #include "theme/fixed_palette_json.h"
@@ -17,8 +18,6 @@ namespace pollen::desktop::theme {
     namespace community = ipc::community;
 
     constexpr auto kLog = Logger("community-palettes");
-    // The version names the newest format this build reads. The service may answer with an older one.
-    constexpr std::string_view kApi = "https://api.pollendesktop.com";
     constexpr auto kCatalogLifetime = std::chrono::hours(1);
     // Long enough for the client waiting on the catalog to see the failure, short enough to retry on reopening.
     constexpr auto kFailureLifetime = std::chrono::seconds(2);
@@ -36,7 +35,8 @@ namespace pollen::desktop::theme {
     }
     m_loading = true;
     HttpRequest request;
-    request.url = std::format("{}/palettes?version={}", kApi, kPaletteFormatVersion);
+    // The version names the newest format this build reads. The service may answer with an older one.
+    request.url = std::format("{}/palettes?version={}", kApiUrl, kPaletteFormatVersion);
     m_http.request(std::move(request), [this, alive = std::weak_ptr(m_alive)](const HttpResponse& response) {
       if (alive.expired()) {
         return;
@@ -66,7 +66,7 @@ namespace pollen::desktop::theme {
       kLog.warn("cannot create {}: {}", path.parent_path().string(), ec.message());
     }
     m_http.download(
-        std::format("{}/palette/{}?version={}", kApi, StringUtils::urlEncode(name), kPaletteFormatVersion), staged,
+        std::format("{}/palette/{}?version={}", kApiUrl, StringUtils::urlEncode(name), kPaletteFormatVersion), staged,
         [name, path, staged, done = std::move(done)](bool success) {
           std::error_code error;
           if (success && !parsePaletteFile(staged)) {
