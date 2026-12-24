@@ -37,6 +37,7 @@
 #include "shell/dialogs/color_picker_dialog.h"
 #include "shell/dialogs/glyph_picker_dialog.h"
 #include "shell/launcher/launcher_panel.h"
+#include "shell/launcher/overview_search.h"
 #include "shell/panel/plugin_panel.h"
 #include "shell/session/session_ipc.h"
 #include "shell/session/session_panel.h"
@@ -221,7 +222,9 @@ void Application::initInputDispatch() {
     m_panelManager.onKeyboardEvent(event);
   });
   m_wayland.setKeyboardFocusCallback([this](wl_surface* surface, bool entered) {
-    if (!entered) {
+    if (entered) {
+      m_wayland.extension<OverviewSearch>().onKeyboardEnter();
+    } else {
       m_panelManager.onKeyboardFocusLost(surface);
     }
   });
@@ -362,6 +365,13 @@ void Application::initPanelManagerAndPanels() {
   reloadPluginLayers();
   m_configService.addReloadCallback([this] { m_pluginLayerHost.onConfigReload(); });
   m_desktopState.setOverviewChangeCallback([this] { m_bar.scheduleSmartAutoHideReevaluation(); });
+  const auto syncOverviewSearch = [this] {
+    m_wayland.extension<OverviewSearch>().setEnabled(
+        m_configService.config().shell.umbrielOverviewTypeToLaunchEnabled, m_panelManager
+    );
+  };
+  syncOverviewSearch();
+  m_configService.addReloadCallback(syncOverviewSearch);
   m_panelManager.setPanelOpenedCallback([this] {
     if (!m_panelManager.hostBarName().empty()) {
       m_bar.revealAutoHideForAttachedPanel(m_panelManager.attachedPanelOutput(), m_panelManager.hostBarName());

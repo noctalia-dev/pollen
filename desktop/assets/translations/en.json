@@ -3131,7 +3131,7 @@
           "label": "Close on Launch"
         },
         "umbriel-overview-type-to-launch": {
-          "description": "Open the launcher when typing in umbriel overview; uses a tiny keyboard-focus surface while overview is open",
+          "description": "Type a letter or number in the overview to search. Window shortcuts take priority.",
           "label": "Type to Launch"
         }
       },

@@ -333,7 +333,7 @@ namespace pollen {
                 .withPath(PathKind::Directory),
             toggle("wallpaper.per_monitor_directories", "wallpaper", "wallpaper-details", O::Shell, false),
             toggle("wallpaper.automation.recursive", "wallpaper", "wallpaper-details", O::Shell, false),
-            toggle("shell.umbriel_overview_type_to_launch_enabled", "overview", "workspace-overview", O::Shell, false),
+            toggle("shell.umbriel_overview_type_to_launch_enabled", "overview", "workspace-overview", O::Shell, true),
             toggle("shell.screen_corners.enabled", "appearance", "screen-corners", O::Shell, false),
             range("shell.screen_corners.size", "appearance", "screen-corners", O::Shell, 32, 1, 100, 1, ""),
             toggle("shell.launcher.app_grid", "launcher", "launcher", O::Shell, false),

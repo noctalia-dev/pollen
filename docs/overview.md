@@ -22,6 +22,12 @@ Open the workspace overview to find a window or move it into a different group. 
 
 Swipe down with four fingers to leave the workspace overview.
 
+## Search from the overview
+
+Type a letter or number in the workspace overview or Spread to start a launcher search. Shortcuts still work: if a window has a **1** badge, pressing **1** selects it instead.
+
+To disable this behavior, turn off **Type to launch** in Settings.
+
 ## Look across several screens
 
 The window overview, also called **Spread**, puts individual windows from several workspaces together on one screen.
