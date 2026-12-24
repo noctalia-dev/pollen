@@ -166,6 +166,10 @@ void ProgramVolumeRow::syncFromNode(
   }
 
   auto names = program_identity::iconNames(node, resolvedAppName);
+  // Output devices are not applications, so they get no generic application icon.
+  if (!isSink) {
+    names.emplace_back(AppIconRequest{}.fallbackIcon);
+  }
   const auto& id = resolved.desktop ? resolved.desktop->id : node.applicationId;
   const std::string_view desktopIcon = resolved.desktop ? std::string_view(resolved.desktop->icon) : std::string_view{};
   if (m_appId != id || m_desktopIcon != desktopIcon || m_iconCandidates != names) {

@@ -60,7 +60,6 @@ namespace shell::dock {
             .windowPixels = window ? window->iconPixels : nullptr,
             .source = config.shell.appIconSource,
             .preferSymbolic = options.preferSymbolicIcons,
-            .fallbackIcon = {},
         },
         target
     );

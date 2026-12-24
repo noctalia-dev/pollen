@@ -20,7 +20,7 @@ namespace shell::workspaces {
 
   bool FocusedApp::update() {
     const auto active = window();
-    auto appId = active ? active->appId : std::string{};
+    auto appId = active ? std::optional(active->appId) : std::nullopt;
     auto icon = active ? active->icon : ToplevelIcon{};
     if (!m_iconState.update(m_config.config().shell.appIconSource) && appId == m_appId && icon == m_windowIcon) {
       return false;
@@ -58,7 +58,7 @@ namespace shell::workspaces {
 
   std::optional<ActiveToplevel> FocusedApp::window() const {
     auto active = m_toplevels.activeToplevel();
-    if (!active.has_value() || active->appId.empty()) {
+    if (!active.has_value()) {
       return {};
     }
     wl_output* const toplevelOutput = m_toplevels.activeToplevelOutput();

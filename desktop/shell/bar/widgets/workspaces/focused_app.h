@@ -39,7 +39,8 @@ namespace shell::workspaces {
     std::function<void()> m_iconReady;
     IconResolver m_resolver;
     AppIconState m_iconState;
-    std::string m_appId;
+    // Empty when no window is focused; a focused window may have an empty app ID.
+    std::optional<std::string> m_appId;
     ToplevelIcon m_windowIcon;
   };
 } // namespace shell::workspaces
