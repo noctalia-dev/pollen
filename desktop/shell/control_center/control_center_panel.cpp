@@ -169,8 +169,9 @@ void ControlCenterPanel::createContent() {
       .gap = Style::spaceMd * scale,
       .flexGrow = 4.0F,
   });
-  // The scrollbars of the views sit in the panel's padding.
-  content->setClipChildren(true, Style::panelPadding * scale);
+  // The scrollbars of the views sit in the panel's padding, and the media visualizer reaches the card's bottom edge.
+  const float clipOutsetV = m_activeTab == TabId::Media ? Style::panelPadding * scale : 0.0F;
+  content->setClipChildren(true, Style::panelPadding * scale, clipOutsetV);
 
   auto dismissArea = ui::inputArea({});
   dismissArea->setParticipatesInLayout(false);
@@ -217,7 +218,7 @@ void ControlCenterPanel::createContent() {
       .gap = 0.0F,
       .flexGrow = 1.0F,
   });
-  bodies->setClipChildren(true, Style::panelPadding * scale);
+  bodies->setClipChildren(true, Style::panelPadding * scale, clipOutsetV);
 
   content->addChild(std::move(bodies));
   m_rootLayout->addChild(std::move(content));

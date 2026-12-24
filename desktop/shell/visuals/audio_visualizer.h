@@ -34,7 +34,7 @@ private:
 
   std::vector<float> m_targetValues;
   std::vector<float> m_displayValues;
-  float m_smoothingTauMs = 60.0F;
+  float m_smoothingTauMs = 20.0F;
   float m_msSinceTick = 0.0F;
   bool m_converged = true;
   bool m_newValues = false;
