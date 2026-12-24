@@ -115,12 +115,17 @@ int main(int argc, char** argv) {
   TEST_CHECK(gtk && gtk->themes.at("Test Theme").gtk3 && gtk->themes.at("Test Theme").gtk4);
   const auto& theme = setting("theme.gtk_theme");
   TEST_CHECK(theme.page == "templates" && theme.source == ChoiceSource::GtkThemes);
+  const auto& qt = setting("theme.qt_color_scheme");
+  TEST_CHECK(qt.page == "templates" && qt.source == ChoiceSource::QtColorSchemes);
+  TEST_CHECK(model.set(qt, std::string("Night-Sky")));
   TEST_CHECK(model.set(theme, std::string("Theme no longer installed")));
   save();
   TEST_CHECK(store.load(model) && model.get(theme) == Value{"Theme no longer installed"});
+  TEST_CHECK(model.get(qt) == Value{"Night-Sky"});
   TEST_CHECK(model.resetPage("templates"));
   save();
   TEST_CHECK(store.load(model) && model.get(theme) == Value{""});
+  TEST_CHECK(model.get(qt) == Value{""});
   // Account edits use the private IPC, not the scalar reset path. The server seeded two discovered folders.
   namespace ipc = desktop::ipc;
   namespace wire = ipc::calendar;

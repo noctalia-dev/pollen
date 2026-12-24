@@ -67,6 +67,7 @@ namespace pollen {
     bool hasFixedDesktopChoices(const Setting& field) {
       return !field.choices.empty()
           && field.source != ChoiceSource::GtkThemes
+          && field.source != ChoiceSource::QtColorSchemes
           && field.source != ChoiceSource::IconThemes
           && field.source != ChoiceSource::Palettes
           && field.source != ChoiceSource::RecordingInputs;

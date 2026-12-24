@@ -81,7 +81,8 @@ namespace process {
   // Arg vector: direct execvp; same detach semantics as runAsync(string). When activationToken is
   // non-empty, the grandchild sets XDG_ACTIVATION_TOKEN and DESKTOP_STARTUP_ID (launcher).
   [[nodiscard]] bool runAsync(
-      const std::vector<std::string>& args, const std::string& activationToken = {}, const std::string& workingDir = {}
+      const std::vector<std::string>& args, const std::string& activationToken = {}, const std::string& workingDir = {},
+      const std::vector<EnvOverride>& env = {}
   );
   // Arg vector: runs on a worker thread, captures stdout/stderr, and invokes callbacks from that
   // worker. Output chunk views are valid only for the callback call.
@@ -117,7 +118,7 @@ namespace process {
   bool runningUnderSystemdUserManager();
   [[nodiscard]] bool runAsyncAsSystemdService(
       const std::vector<std::string>& args, const std::string& appName, const std::string& activationToken = {},
-      const std::string& workingDir = {}
+      const std::string& workingDir = {}, const std::vector<EnvOverride>& env = {}
   );
   // Send READY=1 to the systemd notification socket. An empty socket path is a no-op.
   [[nodiscard]] bool notifyServiceReady(std::string_view socketPath);

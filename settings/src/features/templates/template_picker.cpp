@@ -6,6 +6,7 @@
 #include "core/log.h"
 #include "dialogs/dialogs.h"
 #include "pollen-desktop-ipc/client.h"
+#include "ui/action_overlay.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/ui_parts.h"
 #include "util/file_utils.h"
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <filesystem>
 #include <gio/gio.h>
 #include <ranges>
 
@@ -80,6 +82,97 @@ namespace pollen {
       body.addChild(std::move(details));
     }
   } // namespace
+
+  const char* TemplatePicker::styleNotice(const Setting& field) const {
+    if (field.source == ChoiceSource::QtColorSchemes) {
+      const auto& qt = m_page.config.qtColorSchemes();
+      const auto& selected = std::get<std::string>(m_page.model.get(field));
+      return qt.failed                                          ? "settings.templates.qt-failed"
+          : !selected.empty() && !qt.schemes.contains(selected) ? "settings.templates.qt-missing"
+          : !selected.empty() && qt.overridden                  ? "settings.templates.qt-external"
+          : qt.schemes.empty()                                  ? "settings.templates.qt-empty"
+                                                                : nullptr;
+    }
+    if (field.source == ChoiceSource::GtkThemes) {
+      const auto& gtk = m_page.config.gtkThemes();
+      const auto& selected = std::get<std::string>(m_page.model.get(field));
+      return !gtk.writable                                      ? "settings.templates.gtk-unavailable"
+          : gtk.failed                                          ? "settings.templates.gtk-failed"
+          : gtk.changedExternally                               ? "settings.templates.gtk-external"
+          : !selected.empty() && !gtk.themes.contains(selected) ? "settings.templates.gtk-missing"
+          : gtk.themes.empty()                                  ? "settings.templates.gtk-empty"
+                                                                : nullptr;
+    }
+    return nullptr;
+  }
+
+  void
+  TemplatePicker::addBuiltinControls(Flex& block, const Setting& field, const std::function<void(StringList)>& change) {
+    const auto& model = m_page.model;
+    const float width = m_page.layout.width - 2 * (Style::spaceMd + Style::spaceXs);
+    const auto& selected = std::get<StringList>(model.get(field));
+    const auto& catalog = model.builtinTemplates;
+    if (catalog.empty()) {
+      block.addChild(text(i18n::tr("settings.templates.empty"), Style::fontSizeBody, ColorRole::OnSurfaceVariant));
+      return;
+    }
+    const auto cols = static_cast<std::size_t>(std::clamp(width / (Style::fontSizeBody * 16), 1.F, 3.F));
+    for (std::size_t start = 0; start < catalog.size(); start += cols) {
+      auto band = row(Style::spaceSm);
+      for (std::size_t i = start; i < start + cols; ++i) {
+        if (i >= catalog.size()) {
+          band->addChild(ui::spacer());
+          continue;
+        }
+        const auto& app = catalog[i];
+        const bool active = std::ranges::contains(selected, app.id);
+        auto tile = row(Style::spaceSm);
+        tile->setFlexGrow(1);
+        tile->setPadding(Style::spaceMd);
+        tile->setStyleRadius(Style::radiusLg);
+        auto copy = column(Style::spaceXs);
+        copy->setFlexGrow(1);
+        auto title = text(app.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+        title->setEllipsize(TextEllipsize::End);
+        ActionOverlayOptions options{.chosen = active, .style = kCardStyle, .parts = {{title.get()}}};
+        copy->addChild(std::move(title));
+        if (!app.outputs.empty()) {
+          auto file = text(
+              std::filesystem::path(app.outputs.front()).filename().string(), Style::fontSizeCaption,
+              ColorRole::OnSurfaceVariant
+          );
+          file->setEllipsize(TextEllipsize::End);
+          options.parts.push_back({file.get(), ColorRole::OnSurfaceVariant});
+          copy->addChild(std::move(file));
+        }
+        tile->addChild(std::move(copy));
+        if (active) {
+          auto check = icon("check", Style::fontSizeTitle);
+          options.parts.push_back({check.get()});
+          tile->addChild(std::move(check));
+        }
+        auto card = ui::actionItem(
+            std::move(tile),
+            [&model, &field, id = app.id, change] {
+              auto next = std::get<StringList>(model.get(field));
+              if (!std::erase(next, id)) {
+                next.push_back(id);
+              }
+              change(std::move(next));
+            },
+            std::move(options)
+        );
+        card->setTabFocusKey(field.id + "." + app.id);
+        StringList paths;
+        for (const auto& output : app.outputs) {
+          paths.push_back(FileUtils::xdgPathForDisplay(FileUtils::expandXdgBaseDir(output)));
+        }
+        card->setTooltip(StringUtils::join(paths, "\n"));
+        band->addChild(std::move(card));
+      }
+      block.addChild(std::move(band));
+    }
+  }
 
   void TemplatePicker::addControls(Flex& block, const Setting& field, std::function<void(StringList)> change) {
     const auto& selected = std::get<StringList>(m_page.model.get(field));

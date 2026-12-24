@@ -42,6 +42,10 @@ This choice affects compatible apps on other desktops using the same account. Re
 
 If the picker is disabled, run `gsettings writable org.gnome.desktop.interface gtk-theme` in the same environment you use to launch Pollen Desktop. A missing schema means Desktop needs access to `gsettings-desktop-schemas`. A result of `false` means the preference is locked.
 
+Choose **Qt color scheme** to use an installed KDE color scheme. To follow the desktop palette, enable **Qt** under **Built-in templates**, then select **Pollen** in the picker. You can switch to a different scheme at any time. Turning off the template leaves the last generated colors available.
+
+Reopen compatible apps from Pollen to see changes. Pollen supplies defaults to apps it starts directly. An explicit Qt platform theme, personal KDE settings or an app’s own color preferences can take precedence. Apps started by D-Bus or another launcher may use different defaults. Choose **System default** to stop supplying colors.
+
 Under **Built-in templates**, select the apps that should follow your palette. Hover over an app to see which files Pollen writes. Some apps need you to select the new theme in their own settings.
 
 **GTK 3** and **GTK 4** add one import line to your `gtk.css` and remove it when you turn them off. These templates leave the GTK theme selection alone. To see the palette in GTK 3 apps, choose a theme that reads these colors, such as `adw-gtk3`. Some community templates, such as Thunar, extend a GTK template and only apply while it’s on.

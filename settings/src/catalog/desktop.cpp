@@ -5,6 +5,7 @@
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/gtk.h"
 #include "pollen-desktop-ipc/launcher.h"
+#include "pollen-desktop-ipc/qt.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "pollen-desktop-ipc/scheme.h"
 #include "pollen-desktop-ipc/screenshot.h"
@@ -80,6 +81,11 @@ namespace pollen {
           .labels(ChoiceSource::GtkThemes)
           .effect(Effect::Rebuild)
           .keywords = "adwaita adw-gtk3 widget style";
+      Section{out, desktop, "templates", "app-styles", "theme."}
+          .select(pollen::desktop::ipc::qt::key, {""})
+          .labels(ChoiceSource::QtColorSchemes)
+          .effect(Effect::Rebuild)
+          .keywords = "kde kcolorscheme qt palette";
       Section templates{out, desktop, "templates", "builtin-templates", "theme.templates."};
       templates.flag("enable_builtin_templates", true);
       templates.checks("builtin_ids", {}, {}).showWhen("theme.templates.enable_builtin_templates");

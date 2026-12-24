@@ -6,6 +6,7 @@
 #include "community_templates.h"
 #include "gtk.h"
 #include "network.h"
+#include "qt.h"
 
 #include <chrono>
 #include <expected>
@@ -75,6 +76,7 @@ namespace pollen::desktop::ipc {
   communityTemplate(std::string_view socket, std::string_view id, Deadline deadline);
   Reply syncPointer(std::string_view socket, gtk::PointerChanges changes, Deadline deadline);
   std::expected<gtk::Catalog, std::string> gtkThemes(std::string_view socket, Deadline deadline);
+  std::expected<qt::Catalog, std::string> qtColorSchemes(std::string_view socket, Deadline deadline);
   Reply palettes(std::string_view socket, Deadline deadline);
   Reply templates(std::string_view socket, Deadline deadline);
   Reply themePalette(std::string_view socket, Deadline deadline);

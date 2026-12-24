@@ -5,6 +5,7 @@
 #include <cerrno>
 #include <charconv>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <format>
 #include <fstream>
@@ -41,7 +42,7 @@ namespace {
 
   bool startSystemdService(
       const std::vector<std::string>& args, const std::string& activationToken, const std::string& workingDir,
-      const std::string& appName
+      const std::string& appName, const std::vector<process::EnvOverride>& env
   ) {
     std::vector<std::string> systemdArgs;
     systemdArgs.emplace_back("systemd-run");
@@ -71,6 +72,13 @@ namespace {
     }
 
     process::RunOptions runOptions;
+    runOptions.env = env;
+    for (const auto& entry : env) {
+      if (!std::getenv(entry.name.c_str())) {
+        systemdArgs.emplace_back("-E");
+        systemdArgs.push_back(entry.name);
+      }
+    }
 
     if (!activationToken.empty()) {
       systemdArgs.emplace_back("-E");
@@ -143,17 +151,17 @@ namespace process {
 
   bool runAsyncAsSystemdService(
       const std::vector<std::string>& args, const std::string& appName, const std::string& activationToken,
-      const std::string& workingDir
+      const std::string& workingDir, const std::vector<EnvOverride>& env
   ) {
 #ifdef __linux__
     if (args.empty() || args.front().empty()) {
       return false;
     }
     if (runningUnderSystemdUserManager()) {
-      return startSystemdService(args, activationToken, workingDir, appName);
+      return startSystemdService(args, activationToken, workingDir, appName, env);
     }
 #endif
-    return runAsync(args, activationToken, workingDir);
+    return runAsync(args, activationToken, workingDir, env);
   }
 
   bool notifyServiceReady(std::string_view socketPath) {

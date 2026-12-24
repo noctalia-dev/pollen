@@ -3,6 +3,7 @@
 #include "core/timer_manager.h"
 #include "theme/gtk_theme.h"
 #include "theme/palette.h"
+#include "theme/qt_color_scheme.h"
 
 #include <functional>
 #include <optional>
@@ -32,12 +33,14 @@ namespace pollen::desktop::theme {
     void onThemeResolved(const GeneratedPalette& generated, std::string_view mode);
     void onConfigReload();
     const GtkThemeSync& gtkThemes() const { return m_gtk; }
+    const QtColorScheme& qtColorScheme() const { return m_qt; }
     // Holds template application while a wallpaper change is decoding or transitioning.
     void onWallpaperChange();
 
   private:
     const ConfigService& m_config;
     GtkThemeSync m_gtk;
+    QtColorScheme m_qt;
     const ThemeService& m_theme;
     const TemplateApplyService& m_templates;
     const HookManager& m_hooks;

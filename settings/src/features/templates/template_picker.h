@@ -18,6 +18,8 @@ namespace pollen {
   public:
     explicit TemplatePicker(PageHost page) : m_page(std::move(page)) {}
 
+    const char* styleNotice(const Setting& field) const;
+    void addBuiltinControls(Flex& block, const Setting& field, const std::function<void(StringList)>& change);
     void addControls(Flex& block, const Setting& field, std::function<void(StringList)> change);
 
   private:

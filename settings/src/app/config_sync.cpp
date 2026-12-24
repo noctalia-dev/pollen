@@ -57,16 +57,16 @@ namespace pollen {
     const bool readInputs = location.domain == page(desktop::ipc::recording::page).domain
         && location.page.empty()
         && m_host.navigation.query().empty();
-    const bool readGtk = location.page == "templates" && m_host.navigation.query().empty();
+    const bool readStyles = location.page == "templates" && m_host.navigation.query().empty();
     const bool readFeedback = location.page == "displays" && m_host.navigation.query().empty();
-    if (m_refresh || (!readUmbriel && !readDesktop && !readInputs && !readGtk) || !m_host.canRefresh()) {
+    if (m_refresh || (!readUmbriel && !readDesktop && !readInputs && !readStyles) || !m_host.canRefresh()) {
       return;
     }
     if (readDesktop) {
       m_desktopDirty = true;
     }
     m_refresh = std::make_shared<Refresh>();
-    m_worker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop, readInputs, readGtk,
+    m_worker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop, readInputs, readStyles,
                              readFeedback] {
       auto read =
           []<class Store>(const Store& store, bool enabled, auto... args) -> std::optional<typename Store::Snapshot> {
@@ -85,20 +85,25 @@ namespace pollen {
         }
       }
       std::optional<desktop::ipc::gtk::Catalog> gtkThemes;
-      if (readGtk) {
+      std::optional<desktop::ipc::qt::Catalog> qtColorSchemes;
+      if (readStyles) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
         if (auto result = desktop::ipc::gtkThemes(desktop::ipc::socketPath(), deadline)) {
           gtkThemes = std::move(*result);
         }
+        if (auto result = desktop::ipc::qtColorSchemes(desktop::ipc::socketPath(), deadline)) {
+          qtColorSchemes = std::move(*result);
+        }
       }
       DeferredCall::callLater([this, pending, inputs = std::move(inputs), gtkThemes = std::move(gtkThemes),
+                               qtColorSchemes = std::move(qtColorSchemes),
                                umbriel = read(m_umbriel, readUmbriel, readFeedback),
                                desktop = read(m_desktop, readDesktop)] mutable {
         auto refresh = pending.lock();
         if (!refresh) {
           return;
         }
-        if ((!umbriel && !desktop && !inputs && !gtkThemes) || !m_host.canRefresh()) {
+        if ((!umbriel && !desktop && !inputs && !gtkThemes && !qtColorSchemes) || !m_host.canRefresh()) {
           m_refresh.reset();
           return;
         }
@@ -106,13 +111,19 @@ namespace pollen {
         refresh->desktop = std::move(desktop);
         refresh->inputs = std::move(inputs);
         refresh->gtkThemes = std::move(gtkThemes);
+        refresh->qtColorSchemes = std::move(qtColorSchemes);
         m_host.refreshReady();
       });
     });
   }
 
   void ConfigSync::applyRefresh() {
-    if (!m_refresh || (!m_refresh->umbriel && !m_refresh->desktop && !m_refresh->inputs && !m_refresh->gtkThemes)) {
+    if (!m_refresh
+        || (!m_refresh->umbriel
+            && !m_refresh->desktop
+            && !m_refresh->inputs
+            && !m_refresh->gtkThemes
+            && !m_refresh->qtColorSchemes)) {
       return;
     }
     // Replace controls and the model entries they reference in the same frame.
@@ -144,13 +155,18 @@ namespace pollen {
     if (gtkChanged) {
       m_gtkThemes = std::move(*refresh->gtkThemes);
     }
+    const bool qtChanged =
+        refresh->qtColorSchemes && !refresh->staleDesktop && *refresh->qtColorSchemes != m_qtColorSchemes;
+    if (qtChanged) {
+      m_qtColorSchemes = std::move(*refresh->qtColorSchemes);
+    }
     const bool inputsChanged = refresh->inputs && *refresh->inputs != m_recordingInputs;
     if (inputsChanged) {
       m_recordingInputs = std::move(*refresh->inputs);
     }
     if (desktop) {
       m_host.applyEffects(Effect::Theme | Effect::Font | Effect::Language);
-    } else if (umbriel || inputsChanged || gtkChanged) {
+    } else if (umbriel || inputsChanged || gtkChanged || qtChanged) {
       m_host.rebuild();
     }
     if (refresh->staleDesktop && m_desktopDirty) {

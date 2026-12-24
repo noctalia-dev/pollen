@@ -58,6 +58,7 @@ Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colo
 | `community_palette` | string | `"Oxocarbon"` | Name of a downloaded community palette. |
 | `custom_palette` | string | `""` | Path to a palette file, or the name of a file in `~/.config/pollen/palettes` without its extension. |
 | `gtk_theme` | string | `""` | Installed GTK theme name or empty to leave the shared preference unmanaged. See [app theming](../colors.md#help-apps-match-the-desktop). |
+| `qt_color_scheme` | string | `""` | Filename without `.colors` from an XDG `color-schemes/` data directory. Use `"pollen-theme"` for the [Qt template](../colors.md#help-apps-match-the-desktop) or leave empty for system defaults. |
 | `mode` | enum | `"dark"` | Use `dark`, `light` or `auto` for the time of day. |
 | `pure_black_dark` | bool | `false` | Use black backgrounds in dark mode. |
 | `shell_mode` | enum | `"follow"` | Use `follow` to match apps, or set a separate mode for panels. |
@@ -71,6 +72,10 @@ Run `pollen-theme --help` to see how to generate palettes and render templates f
 ## `[theme.templates]`
 
 Built-in templates write a separate theme file. Umbriel and Luciole read `pollen-theme.toml` in their own configuration folders. Your [Umbriel colors](borders.md#colors) and [Luciole colors](luciole-colors.md) take priority over generated colors.
+
+The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. The selection in `theme.qt_color_scheme` is independent of template generation. Pollen leaves your account’s `kdeglobals` untouched.
+
+With a scheme selected, apps launched directly by Pollen inherit `QT_QPA_PLATFORMTHEME=kde`, a default `KDE_SESSION_VERSION=6` and a private directory at the front of `XDG_CONFIG_DIRS`. These variables also reach non-Qt apps and their children. If you already use another Qt platform theme, Pollen leaves the launch environment alone.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

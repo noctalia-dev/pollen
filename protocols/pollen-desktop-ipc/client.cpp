@@ -9,6 +9,7 @@
 #include "gtk_json.h"
 #include "ipc/exchange.h"
 #include "network_json.h"
+#include "qt_json.h"
 #include "request.h"
 
 #include <array>
@@ -250,6 +251,12 @@ namespace pollen::desktop::ipc {
 
   std::expected<gtk::Catalog, std::string> gtkThemes(std::string_view socket, Deadline deadline) {
     return queryObject<gtk::Catalog>(socket, {{"cmd", cmd::gtkThemes}}, deadline, "Invalid GTK theme catalog");
+  }
+
+  std::expected<qt::Catalog, std::string> qtColorSchemes(std::string_view socket, Deadline deadline) {
+    return queryObject<qt::Catalog>(
+        socket, {{"cmd", cmd::qtColorSchemes}}, deadline, "Invalid Qt color scheme catalog"
+    );
   }
 
   Reply palettes(std::string_view socket, Deadline deadline) {

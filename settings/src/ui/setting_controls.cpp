@@ -2,6 +2,7 @@
 
 #include "app/config_sync.h"
 #include "app/toast.h"
+#include "catalog/theme_index.h"
 #include "catalog/value_codec.h"
 #include "core/files/file_chooser.h"
 #include "dialogs/dialogs.h"
@@ -26,12 +27,11 @@
 #include "ui/picker_field.h"
 #include "ui/style.h"
 #include "ui/ui_parts.h"
-#include "util/file_utils.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
-#include <filesystem>
+#include <iterator>
 #include <ranges>
 
 namespace pollen {
@@ -58,74 +58,6 @@ namespace pollen {
       };
     }
 
-    void templateGrid(
-        Flex& block, const Model& model, const Setting& field, float width,
-        const std::function<void(StringList)>& change
-    ) {
-      const auto& selected = std::get<StringList>(model.get(field));
-      const auto& catalog = model.builtinTemplates;
-      if (catalog.empty()) {
-        block.addChild(text(i18n::tr("settings.templates.empty"), Style::fontSizeBody, ColorRole::OnSurfaceVariant));
-        return;
-      }
-      const auto cols = static_cast<std::size_t>(std::clamp(width / (Style::fontSizeBody * 16), 1.F, 3.F));
-      for (std::size_t start = 0; start < catalog.size(); start += cols) {
-        auto band = row(Style::spaceSm);
-        for (std::size_t i = start; i < start + cols; ++i) {
-          if (i >= catalog.size()) {
-            band->addChild(ui::spacer());
-            continue;
-          }
-          const auto& app = catalog[i];
-          const bool active = std::ranges::contains(selected, app.id);
-          auto tile = row(Style::spaceSm);
-          tile->setFlexGrow(1);
-          tile->setPadding(Style::spaceMd);
-          tile->setStyleRadius(Style::radiusLg);
-          auto copy = column(Style::spaceXs);
-          copy->setFlexGrow(1);
-          auto title = text(app.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
-          title->setEllipsize(TextEllipsize::End);
-          ActionOverlayOptions options{.chosen = active, .style = kCardStyle, .parts = {{title.get()}}};
-          copy->addChild(std::move(title));
-          if (!app.outputs.empty()) {
-            auto file = text(
-                std::filesystem::path(app.outputs.front()).filename().string(), Style::fontSizeCaption,
-                ColorRole::OnSurfaceVariant
-            );
-            file->setEllipsize(TextEllipsize::End);
-            options.parts.push_back({file.get(), ColorRole::OnSurfaceVariant});
-            copy->addChild(std::move(file));
-          }
-          tile->addChild(std::move(copy));
-          if (active) {
-            auto check = icon("check", Style::fontSizeTitle);
-            options.parts.push_back({check.get()});
-            tile->addChild(std::move(check));
-          }
-          auto card = ui::actionItem(
-              std::move(tile),
-              [&model, &field, id = app.id, change] {
-                auto next = std::get<StringList>(model.get(field));
-                if (!std::erase(next, id)) {
-                  next.push_back(id);
-                }
-                change(std::move(next));
-              },
-              std::move(options)
-          );
-          card->setTabFocusKey(field.id + "." + app.id);
-          StringList paths;
-          for (const auto& output : app.outputs) {
-            paths.push_back(FileUtils::xdgPathForDisplay(FileUtils::expandXdgBaseDir(output)));
-          }
-          card->setTooltip(StringUtils::join(paths, "\n"));
-          band->addChild(std::move(card));
-        }
-        block.addChild(std::move(band));
-      }
-    }
-
   } // namespace
 
   SettingControls::SettingControls(PageHost page, SettingControlsHost host)
@@ -135,20 +67,10 @@ namespace pollen {
     const auto& model = m_page.model;
     auto hint = umbriel::displayHint(m_page.config.umbriel().feedback(), model, s);
     auto copy = copyBlock(s.title(), hint.empty() ? s.description() : i18n::tr(hint), Style::fontSizeBody);
-    if (s.source == ChoiceSource::GtkThemes) {
-      const auto& catalog = m_page.config.gtkThemes();
-      const auto& selected = std::get<std::string>(model.get(s));
-      const auto* const notice = !catalog.writable                  ? "settings.templates.gtk-unavailable"
-          : catalog.failed                                          ? "settings.templates.gtk-failed"
-          : catalog.changedExternally                               ? "settings.templates.gtk-external"
-          : !selected.empty() && !catalog.themes.contains(selected) ? "settings.templates.gtk-missing"
-          : catalog.themes.empty()                                  ? "settings.templates.gtk-empty"
-                                                                    : nullptr;
-      if (notice) {
-        copy->addChild(
-            text(i18n::tr(notice), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
-        );
-      }
+    if (const auto* notice = m_templates.styleNotice(s)) {
+      copy->addChild(
+          text(i18n::tr(notice), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+      );
     }
     if (s.placeholder()) {
       copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
@@ -288,10 +210,7 @@ namespace pollen {
           );
         }
       } else if (s.id == "theme.templates.builtin_ids") {
-        templateGrid(
-            *block, m_page.model, s, m_page.layout.width - 2 * (Style::spaceMd + Style::spaceXs),
-            [this, &s](StringList next) { change(s, std::move(next)); }
-        );
+        m_templates.addBuiltinControls(*block, s, [this, &s](StringList next) { change(s, std::move(next)); });
       } else if (home) {
         m_host.addHomeLayout(*block, s);
       } else if (s.id == kAutostart) {
@@ -442,9 +361,18 @@ namespace pollen {
     }
     case Control::Segmented:
     case Control::Choice: {
-      if (s.source == ChoiceSource::GtkThemes || s.source == ChoiceSource::IconThemes) {
+      if (s.source == ChoiceSource::GtkThemes
+          || s.source == ChoiceSource::QtColorSchemes
+          || s.source == ChoiceSource::IconThemes) {
         const auto& id = std::get<std::string>(value);
         auto apply = [this, &s](const std::string& next) { change(s, next); };
+        if (s.source == ChoiceSource::QtColorSchemes) {
+          std::map<std::string, std::string> choices;
+          for (const auto& [key, name] : m_page.config.qtColorSchemes().schemes) {
+            addThemeChoice(choices, name, key, id, {});
+          }
+          return themeField(m_page.renderer(), choices, id, id.empty(), width, active, apply);
+        }
         if (s.source == ChoiceSource::GtkThemes) {
           const auto& catalog = m_page.config.gtkThemes();
           std::map<std::string, std::string> themes;
@@ -538,7 +466,7 @@ namespace pollen {
       default:
         if (s.widget) {
           labels = s.widget->labels;
-          labels.insert(labels.end(), choices.begin() + labels.size(), choices.end());
+          labels.insert(labels.end(), choices.begin() + std::ssize(labels), choices.end());
         } else if (s.choiceLabelKeys.empty()) {
           labels = optionLabels(choices);
         } else {

@@ -681,12 +681,14 @@ namespace process {
     return false;
   }
 
-  bool
-  runAsync(const std::vector<std::string>& args, const std::string& activationToken, const std::string& workingDir) {
+  bool runAsync(
+      const std::vector<std::string>& args, const std::string& activationToken, const std::string& workingDir,
+      const std::vector<EnvOverride>& env
+  ) {
     if (args.empty() || args.front().empty()) {
       return false;
     }
-    return doubleForkExecDetached(args, nullptr, activationToken, workingDir);
+    return doubleForkExecDetached(args, nullptr, activationToken, workingDir, env);
   }
 
   bool runAsync(const std::vector<std::string>& args, RunCallbacks callbacks, RunOptions options) {

@@ -3,6 +3,7 @@
 #include "icons/desktop_entry.h"
 #include "system/desktop_entry_launch.h"
 #include "system/process/process.h"
+#include "theme/qt_environment.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
@@ -196,7 +197,8 @@ namespace terminal_launch {
 
   bool launch(std::string_view command, const Options& options) {
     auto prepared = prepareCommand(command, options);
-    return prepared.has_value() && process::runAsync(*prepared);
+    return prepared.has_value()
+        && process::runAsync(*prepared, std::string{}, {}, pollen::desktop::theme::qtLaunchEnvironment());
   }
 
 } // namespace terminal_launch

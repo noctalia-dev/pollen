@@ -33,8 +33,13 @@ static void testBuiltinTemplates() {
   std::string err;
   const auto templates = loadBuiltinTemplateInfo(&err);
   TEST_CHECK(err.empty());
-  TEST_CHECK(templates.size() == 6);
+  TEST_CHECK(templates.size() == 5);
+  bool foundQt = false;
   for (const auto& t : templates) {
+    if (t.id == "qt") {
+      foundQt = true;
+      TEST_CHECK(t.outputPaths == std::vector<std::string>{"$XDG_DATA_HOME/color-schemes/pollen-theme.colors"});
+    }
     TEST_CHECK(!t.outputDynamic);
     TEST_CHECK(!t.outputPaths.empty());
     for (const auto& out : t.outputPaths) {
@@ -45,6 +50,7 @@ static void testBuiltinTemplates() {
       }
     }
   }
+  TEST_CHECK(foundQt);
 }
 
 static void checkPaletteRoles(const GeneratedPalette& colors) {

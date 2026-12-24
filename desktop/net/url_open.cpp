@@ -2,6 +2,7 @@
 
 #include "core/deferred_call.h"
 #include "core/log.h"
+#include "theme/qt_environment.h"
 
 #include <gio/gio.h>
 #include <optional>
@@ -42,6 +43,7 @@ namespace {
   ) {
     auto* context = static_cast<BrowserLaunchContext*>(g_object_new(browser_launch_context_get_type(), nullptr));
     auto* launchContext = G_APP_LAUNCH_CONTEXT(context);
+    pollen::desktop::theme::applyQtEnvironment(launchContext);
     g_app_launch_context_unsetenv(launchContext, "XDG_ACTIVATION_TOKEN");
     g_app_launch_context_unsetenv(launchContext, "DESKTOP_STARTUP_ID");
     if (!activationToken.empty()) {

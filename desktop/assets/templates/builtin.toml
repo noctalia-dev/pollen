@@ -10,10 +10,6 @@ name = "GTK 4"
 category = "system"
 edits = "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
 
-[catalog.kcolorscheme]
-name = "KColorScheme"
-category = "system"
-
 [catalog.luciole]
 name = "Luciole"
 category = "system"
@@ -38,18 +34,13 @@ output_path = "$XDG_CONFIG_HOME/gtk-4.0/pollen-theme.css"
 post_hook = "bash '{{ config_dir }}/gtk/gtk.sh' apply gtk-4.0"
 undo_hook = "bash '{{ config_dir }}/gtk/gtk.sh' undo gtk-4.0"
 
-[templates.kcolorscheme]
-input_path = "./kde/kcolorscheme.colors"
-output_path = "$XDG_DATA_HOME/color-schemes/pollen-theme.colors"
-post_action = "kde-color-scheme"
-
 [templates.luciole]
 input_path = "./luciole/colors.toml"
 output_path = "$XDG_CONFIG_HOME/luciole/colors.toml"
 
 [templates.qt]
-input_path = "./qt/qtct.conf"
-output_path = ["$XDG_CONFIG_HOME/qt5ct/colors/pollen-theme.conf", "$XDG_CONFIG_HOME/qt6ct/colors/pollen-theme.conf"]
+input_path = "./qt/kcolorscheme.colors"
+output_path = "$XDG_DATA_HOME/color-schemes/pollen-theme.colors"
 
 [templates.umbriel]
 input_path = "./umbriel/umbriel.toml"

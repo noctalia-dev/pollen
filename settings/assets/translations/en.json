@@ -3634,6 +3634,10 @@
           "description": "Affects other desktops on this account. Libadwaita apps use their own style.",
           "label": "GTK theme"
         },
+        "qt-color-scheme": {
+          "description": "Choose colors for compatible apps launched by Pollen. Reopen apps to see changes.",
+          "label": "Qt color scheme"
+        },
         "pure-black-dark": {
           "description": "Anchor dark colors to black on OLED displays.",
           "label": "Pure black surfaces"
@@ -4123,6 +4127,10 @@
       "firefox": "Requires the Firefox native messaging host",
       "input-command": "Command to find the input file",
       "link-failed": "Couldn’t open the link in your browser.",
+      "qt-empty": "Enable the Qt template to generate a Pollen color scheme, or install a color scheme.",
+      "qt-failed": "Pollen couldn’t update the Qt color scheme.",
+      "qt-external": "Your Qt platform theme controls which colors apps use.",
+      "qt-missing": "The selected color scheme is unavailable.",
       "gtk-empty": "No installed GTK themes found.",
       "gtk-unavailable": "The GTK theme preference is unavailable or read-only.",
       "gtk-failed": "Pollen couldn’t save or restore the GTK theme.",

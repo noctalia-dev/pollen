@@ -4,6 +4,7 @@
 #include "icons/desktop_entry.h"
 #include "system/process/process.h"
 #include "system/terminal_launch.h"
+#include "theme/qt_environment.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
@@ -230,12 +231,13 @@ namespace {
       const std::vector<std::string>& args, std::string_view appName, std::string_view workingDir,
       const desktop_entry_launch::LaunchOptions& options, bool runAsSystemdService
   ) {
+    const auto env = pollen::desktop::theme::qtLaunchEnvironment();
     if (runAsSystemdService) {
       return process::runAsyncAsSystemdService(
-          args, appNameOrDefault(appName), options.activationToken, std::string(workingDir)
+          args, appNameOrDefault(appName), options.activationToken, std::string(workingDir), env
       );
     }
-    return process::runAsync(args, options.activationToken, std::string(workingDir));
+    return process::runAsync(args, options.activationToken, std::string(workingDir), env);
   }
 
 } // namespace
@@ -339,7 +341,9 @@ namespace desktop_entry_launch {
     }
 
     GError* error = nullptr;
-    const bool launched = g_app_info_launch(appInfo, nullptr, nullptr, &error) == TRUE;
+    g_autoptr(GAppLaunchContext) context = g_app_launch_context_new();
+    pollen::desktop::theme::applyQtEnvironment(context);
+    const bool launched = g_app_info_launch(appInfo, nullptr, context, &error) == TRUE;
     if (!launched) {
       if (error != nullptr) {
         kLog.warn("failed to launch default application for MIME type '{}': {}", mimeType, error->message);

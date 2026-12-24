@@ -4,6 +4,7 @@
 #include "config/schema/diagnostics.h"
 #include "config/schema/engine.h"
 #include "pollen-desktop-ipc/gtk.h"
+#include "pollen-desktop-ipc/qt.h"
 
 #include <algorithm>
 #include <string>
@@ -276,6 +277,7 @@ namespace pollen::desktop::config::schema {
         enumField(&ThemeConfig::terminalColors, "terminal_colors", kTerminalColorsOptions),
         field(&ThemeConfig::syncColorScheme, "sync_color_scheme"),
         field(&ThemeConfig::gtkTheme, ipc::gtk::key),
+        field(&ThemeConfig::qtColorScheme, ipc::qt::key),
         subTable(&ThemeConfig::templates, "templates", templatesSchema()),
     };
     return s;

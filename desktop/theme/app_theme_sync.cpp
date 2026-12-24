@@ -44,6 +44,10 @@ namespace pollen::desktop::theme {
         m_lastSyncColorScheme(config.config().theme.syncColorScheme) {
     // Fire colors_changed only for an applied palette that actually changed.
     m_templates.setAfterApplyCallback([this](std::string_view appliedMode, bool paletteChanged) {
+      const auto& scheme = m_config.config().theme.qtColorScheme;
+      if (scheme == ipc::qt::generatedId) {
+        m_qt.apply(scheme);
+      }
       if (m_config.config().theme.syncColorScheme) {
         syncGSettingsColorScheme(appliedMode);
       }
@@ -56,6 +60,7 @@ namespace pollen::desktop::theme {
   void AppThemeSync::onThemeResolved(const GeneratedPalette& generated, std::string_view mode) {
     if (!m_lastMode) {
       m_gtk.apply();
+      m_qt.apply(m_config.config().theme.qtColorScheme);
     }
     const std::string resolvedMode(mode);
     const std::string configuredMode(enumToKey(kThemeModes, m_theme.configuredMode()));
@@ -75,6 +80,7 @@ namespace pollen::desktop::theme {
 
   void AppThemeSync::onConfigReload() {
     m_gtk.apply();
+    m_qt.apply(m_config.config().theme.qtColorScheme);
     // Enabling the key alone leaves the template inputs unchanged, so no application would
     // carry the write; sync the current mode directly.
     const bool current = m_config.config().theme.syncColorScheme;
