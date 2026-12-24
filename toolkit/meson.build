@@ -9,22 +9,10 @@
 #   toolkit_env               source assets for meson devenv and tests
 
 # ── Dependencies ──────────────────────────────────────────────────────────────
-_toolkit_egl_dep = dependency('egl', required: false)
-if not _toolkit_egl_dep.found()
-  _toolkit_egl_dep = dependency('wayland-egl', required: false)
-endif
-if not _toolkit_egl_dep.found()
-  _toolkit_egl_dep = dependency('epoxy')
-endif
-_toolkit_gles2_dep = dependency('glesv2', required: false)
-if not _toolkit_gles2_dep.found()
-  _toolkit_gles2_dep = dependency('epoxy')
-endif
-
 _toolkit_dependencies = [
   dependency('wayland-client'),
-  _toolkit_egl_dep,
-  _toolkit_gles2_dep,
+  dependency('egl'),
+  dependency('glesv2'),
   dependency('wayland-egl'),
   dependency('freetype2'),
   dependency('fontconfig'),
