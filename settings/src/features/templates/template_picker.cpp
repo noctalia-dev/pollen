@@ -87,11 +87,13 @@ namespace pollen {
     if (field.source == ChoiceSource::QtColorSchemes) {
       const auto& qt = m_page.config.qtColorSchemes();
       const auto& selected = std::get<std::string>(m_page.model.get(field));
-      return qt.failed                                          ? "settings.templates.qt-failed"
-          : !selected.empty() && !qt.schemes.contains(selected) ? "settings.templates.qt-missing"
-          : !selected.empty() && qt.overridden                  ? "settings.templates.qt-external"
-          : qt.schemes.empty()                                  ? "settings.templates.qt-empty"
-                                                                : nullptr;
+      const auto& current = selected.empty() ? qt.current : selected;
+      return qt.changedExternally                             ? "settings.templates.qt-changed"
+          : qt.failed                                         ? "settings.templates.qt-failed"
+          : !current.empty() && !qt.schemes.contains(current) ? "settings.templates.qt-missing"
+          : !current.empty() && qt.overridden                 ? "settings.templates.qt-external"
+          : qt.schemes.empty()                                ? "settings.templates.qt-empty"
+                                                              : nullptr;
     }
     if (field.source == ChoiceSource::GtkThemes) {
       const auto& gtk = m_page.config.gtkThemes();

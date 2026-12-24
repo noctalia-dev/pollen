@@ -73,9 +73,9 @@ Run `pollen-theme --help` to see how to generate palettes and render templates f
 
 Built-in templates write a separate theme file. Umbriel and Luciole read `pollen-theme.toml` in their own configuration folders. Your [Umbriel colors](borders.md#colors) and [Luciole colors](luciole-colors.md) take priority over generated colors.
 
-The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. The selection in `theme.qt_color_scheme` is independent of template generation. Pollen leaves your account’s `kdeglobals` untouched.
+The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Enabling it leaves the selected scheme unchanged. An empty `theme.qt_color_scheme` inherits the scheme from `kdeglobals` in the XDG configuration directories. An explicit selection updates color entries in `$XDG_CONFIG_HOME/kdeglobals`. Reset restores the previous values for entries that still match Pollen’s last write.
 
-With a scheme selected, apps launched directly by Pollen inherit `QT_QPA_PLATFORMTHEME=kde`, a default `KDE_SESSION_VERSION=6` and a private directory at the front of `XDG_CONFIG_DIRS`. These variables also reach non-Qt apps and their children. If you already use another Qt platform theme, Pollen leaves the launch environment alone.
+After applying a scheme, Pollen supplies `QT_QPA_PLATFORMTHEME=kde` and a default `KDE_SESSION_VERSION=6` to apps it launches directly. These variables also reach non-Qt apps and their children. If the session specifies another Qt platform theme, Pollen leaves the launch environment alone.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

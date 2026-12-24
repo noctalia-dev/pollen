@@ -1,13 +1,19 @@
 #include "theme/qt_color_scheme.h"
 
 #include "config/atomic_file.h"
+#include "config/config_service.h"
 #include "core/log.h"
 #include "icons/freedesktop_key_file.h"
+#include "theme/kde_config.h"
 #include "theme/qt_environment.h"
+#include "util/file_utils.h"
 
 #include <filesystem>
 #include <glib.h>
+#include <nlohmann/json.hpp>
 #include <optional>
+#include <ranges>
+#include <unistd.h>
 #include <vector>
 
 namespace pollen::desktop::theme {
@@ -27,6 +33,29 @@ namespace pollen::desktop::theme {
       return !id.empty()
           && id.find_first_of("/\\\r\n") == std::string::npos
           && g_utf8_validate(id.data(), static_cast<gssize>(id.size()), nullptr);
+    }
+
+    std::optional<std::string> configuredScheme(const fs::path& dir) {
+      const auto path = dir / "kdeglobals";
+      if (!g_file_test(path.c_str(), G_FILE_TEST_IS_REGULAR)) {
+        return {};
+      }
+      if (auto parsed = freedesktop::parseKeyFile(path)) {
+        for (const auto* group : {"General", "UiSettings"}) {
+          if (auto id = parsed->file.value(group, "ColorScheme")) {
+            return freedesktop::unescapeValue(*id);
+          }
+        }
+      }
+      return {};
+    }
+
+    std::string inheritedScheme() {
+      auto id = configuredScheme(g_get_user_config_dir());
+      for (const auto* dir = g_get_system_config_dirs(); !id && *dir; ++dir) {
+        id = configuredScheme(*dir);
+      }
+      return id && validId(*id) ? *id : std::string{};
     }
 
     std::optional<freedesktop::KeyFile> readScheme(const fs::path& path) {
@@ -53,28 +82,245 @@ namespace pollen::desktop::theme {
       return name && !name->empty() ? freedesktop::unescapeValue(*name) : id;
     }
 
-    // Qt reads individual palette groups. KDE's scheme manager also needs the file stem in UiSettings.
-    std::string defaults(const freedesktop::KeyFile& scheme, const std::string& id) {
-      std::string result = "[General]\nColorScheme=" + id + "\n\n[UiSettings]\nColorScheme=" + id + "\n";
-      for (const auto& group : scheme.sectionNames()) {
-        if (group.starts_with("Colors:") || group.starts_with("ColorEffects:") || group == "WM") {
-          result += "\n[" + group + "]\n";
-          for (const auto& [key, value] : *scheme.section(group)) {
-            result.append(key).append("=").append(value).append("\n");
+    using Values = KdeConfig::Values;
+
+    bool colorEntry(std::string_view group, std::string_view key) {
+      if (group == "General" || group == "UiSettings") {
+        return key == "ColorScheme";
+      }
+      if (group == "KDE") {
+        return key == "contrast";
+      }
+      if (group == "WM") {
+        return key == "activeBackground"
+            || key == "activeBlend"
+            || key == "activeForeground"
+            || key == "inactiveBackground"
+            || key == "inactiveBlend"
+            || key == "inactiveForeground";
+      }
+      if (group.starts_with("Colors:")) {
+        return key.starts_with("Background") || key.starts_with("Foreground") || key.starts_with("Decoration");
+      }
+      return (group == "ColorEffects:Disabled" || group == "ColorEffects:Inactive")
+          && (key == "Enable"
+              || key == "ChangeSelectionColor"
+              || key == "Color"
+              || key == "ColorEffect"
+              || key == "ColorAmount"
+              || key == "IntensityEffect"
+              || key == "IntensityAmount"
+              || key == "ContrastEffect"
+              || key == "ContrastAmount");
+    }
+
+    Values palette(const std::string& id) {
+      if (validId(id)) {
+        for (const auto& dir : schemeDirs()) {
+          if (auto scheme = readScheme(dir / (id + ".colors"))) {
+            Values result;
+            for (const auto& group : scheme->sectionNames()) {
+              for (const auto& [key, value] : *scheme->section(group)) {
+                if (colorEntry(group, key) && !key.contains("[$")) {
+                  result[group][key] = value;
+                }
+              }
+            }
+            // The file stem identifies the installed scheme, even if its metadata disagrees.
+            result["General"]["ColorScheme"] = id;
+            result["UiSettings"]["ColorScheme"] = id;
+            return result;
           }
         }
       }
-      if (auto contrast = scheme.value("KDE", "contrast")) {
-        result += "\n[KDE]\ncontrast=";
-        result += *contrast;
-        result += '\n';
+      return {};
+    }
+
+    struct Selection {
+      bool existed = false;
+      Values before;
+      Values applied;
+    };
+
+    bool validColors(const Values& entries) {
+      for (const auto& [group, keys] : entries) {
+        for (const auto& [key, value] : keys) {
+          if (!colorEntry(group, key)
+              || group.find_first_of("\r\n") != std::string::npos
+              || key.find_first_of("\r\n=") != std::string::npos
+              || value.find_first_of("\r\n") != std::string::npos) {
+            return false;
+          }
+        }
       }
-      return result;
+      return true;
+    }
+
+    std::optional<Selection> decode(const std::string& text) {
+      try {
+        const auto data = nlohmann::json::parse(text);
+        Selection saved{
+            data.at("existed").get<bool>(), data.at("before").get<Values>(), data.at("applied").get<Values>()
+        };
+        if (saved.applied.contains("General")
+            && saved.applied.at("General").contains("ColorScheme")
+            && validColors(saved.applied)
+            && validColors(saved.before)) {
+          return saved;
+        }
+      } catch (const nlohmann::json::exception& e) {
+        kLog.warn("Could not read the previous Qt colors: {}", e.what());
+      }
+      return {};
+    }
+
+    // Restore only entries still owned by Pollen. An absent key and an empty value
+    // have different meanings in kdeglobals (template_refresh_test).
+    bool restore(Values& values, const Selection& saved) {
+      bool changedExternally = false;
+      for (const auto& [name, keys] : saved.applied) {
+        auto group = values.find(name);
+        if (group == values.end()) {
+          changedExternally = true;
+          continue;
+        }
+        const auto prior = saved.before.find(name);
+        for (const auto& [key, applied] : keys) {
+          auto entry = group->second.find(key);
+          if (entry == group->second.end() || entry->second != applied) {
+            changedExternally = true;
+          } else if (prior != saved.before.end() && prior->second.contains(key)) {
+            entry->second = prior->second.at(key);
+          } else {
+            group->second.erase(entry);
+          }
+        }
+        if (group->second.empty() && prior == saved.before.end()) {
+          values.erase(group);
+        }
+      }
+      return changedExternally;
+    }
+
+    bool overlay(Values& values, Selection& next) {
+      for (const auto& [name, keys] : next.applied) {
+        if (values.contains("$i") || values.contains(name + "][$i")) {
+          return false;
+        }
+        if (auto group = values.find(name); group != values.end()) {
+          auto& before = next.before[name];
+          for (const auto& key : std::views::keys(keys)) {
+            if (group->second.contains(key + "[$i]")) {
+              return false;
+            }
+            if (auto it = group->second.find(key); it != group->second.end()) {
+              before.emplace(*it);
+            }
+          }
+        }
+        auto& target = values[name];
+        for (const auto& [key, value] : keys) {
+          target.insert_or_assign(key, value);
+        }
+      }
+      return true;
+    }
+
+    constexpr std::string_view kOwner = ipc::qt::key;
+    constexpr std::string_view kBackup = "selection";
+
+    bool writable(const fs::path& path, const fs::file_status& status) {
+      if (status.type() == fs::file_type::not_found) {
+        return true;
+      }
+      constexpr auto writeBits = fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write;
+      return fs::is_regular_file(status)
+          && (status.permissions() & writeBits) != fs::perms::none
+          && ::access(path.c_str(), W_OK) == 0;
     }
   } // namespace
 
+  QtColorScheme::Result QtColorScheme::sync(const std::string& id) {
+    if (!m_config.stateParseError().empty() || !m_config.stateOwnerValid(kOwner)) {
+      return Result::Failed;
+    }
+    const auto previous = m_config.stateString(kOwner, kBackup);
+    if (!previous && m_config.stateContains(kOwner, kBackup)) {
+      return Result::Failed;
+    }
+    if (!previous && id.empty()) {
+      return Result::Inactive;
+    }
+
+    const auto path = fs::path(g_get_user_config_dir()) / "kdeglobals";
+    const auto target = resolveAtomicWriteTarget(path);
+    if (!target) {
+      return Result::Failed;
+    }
+    std::error_code ec;
+    const auto status = fs::status(target->path, ec);
+    const bool exists = fs::exists(status);
+    if ((!exists && target->throughSymlink) || !writable(target->path, status)) {
+      return Result::Failed;
+    }
+    auto document = KdeConfig::read(target->path, false);
+    if (!document) {
+      kLog.warn("{}", document.error());
+      return Result::Failed;
+    }
+    auto updated = document->values;
+    Selection next{.existed = exists, .applied = palette(id)};
+    if (previous) {
+      const auto saved = decode(*previous);
+      if (!saved) {
+        return Result::Failed;
+      }
+      next.existed = saved->existed;
+      const bool changed = restore(updated, *saved);
+      if (changed
+          && !id.empty()
+          && (!m_choice || *m_choice == id)
+          && saved->applied.at("General").at("ColorScheme") == id) {
+        return Result::ChangedExternally;
+      }
+    }
+    if (!validColors(next.applied) || !overlay(updated, next) || !validColors(next.before)) {
+      return Result::Failed;
+    }
+    const bool active = !next.applied.empty();
+    // Persist the recovery data first. Never change the account without a usable backup.
+    if (active) {
+      const nlohmann::json backup{{"existed", next.existed}, {"before", next.before}, {"applied", next.applied}};
+      if (!m_config.setStateString(kOwner, kBackup, backup.dump())) {
+        return Result::Failed;
+      }
+    }
+    if (updated != document->values) {
+      const auto contents = document->serialize(updated);
+      const auto mode = exists ? status.permissions() : FileUtils::privateFileMode();
+      const bool removeFile = !next.existed && contents.empty() && !target->throughSymlink;
+      const bool ok = removeFile ? fs::remove(path, ec) : writeTextFileAtomic(target->path, contents, mode);
+      if (!ok) {
+        if (active
+            && !(previous ? m_config.setStateString(kOwner, kBackup, *previous) : m_config.clearStateOwner(kOwner))) {
+          kLog.warn("Could not restore the previous Qt selection state");
+        }
+        return Result::Failed;
+      }
+    }
+    if (!active && previous && !m_config.clearStateOwner(kOwner)) {
+      return Result::Failed;
+    }
+    return active ? Result::Applied : Result::Inactive;
+  }
+
   ipc::qt::Catalog QtColorScheme::catalog() const {
-    ipc::qt::Catalog result{.overridden = qtPlatformOverridden(), .failed = m_failed};
+    ipc::qt::Catalog result{
+        .current = inheritedScheme(),
+        .overridden = qtPlatformOverridden(),
+        .failed = m_result == Result::Failed,
+        .changedExternally = m_result == Result::ChangedExternally
+    };
     for (const auto& root : schemeDirs()) {
       g_autoptr(GDir) dir = g_dir_open(root.c_str(), 0, nullptr);
       if (!dir) {
@@ -97,39 +343,12 @@ namespace pollen::desktop::theme {
   }
 
   void QtColorScheme::apply(const std::string& id) {
-    const auto path = qtDefaultsPath();
-    m_failed = false;
-    if (path.empty()) {
-      m_failed = !id.empty();
-      return;
+    m_result = sync(id);
+    m_choice = id;
+    qtSchemeActive = m_result == Result::Applied;
+    if (m_result == Result::Failed) {
+      kLog.warn("Could not update the Qt color scheme in kdeglobals");
     }
-    std::string contents;
-    if (validId(id)) {
-      for (const auto& dir : schemeDirs()) {
-        if (auto scheme = readScheme(dir / (id + ".colors"))) {
-          contents = defaults(*scheme, id);
-          break;
-        }
-      }
-    }
-    // Both config reloads and template completions reach here. Only publish actual changes.
-    if (m_published == contents) {
-      return;
-    }
-    if (contents.empty()) {
-      std::error_code ec;
-      fs::remove(path, ec);
-      if (ec) {
-        m_failed = true;
-        kLog.warn("Could not remove {}: {}", path.string(), ec.message());
-        return;
-      }
-    } else if (!writeTextFileAtomic(path, contents)) {
-      m_failed = true;
-      kLog.warn("Could not write {}", path.string());
-      return;
-    }
-    m_published = std::move(contents);
   }
 
 } // namespace pollen::desktop::theme

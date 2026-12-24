@@ -367,11 +367,13 @@ namespace pollen {
         const auto& id = std::get<std::string>(value);
         auto apply = [this, &s](const std::string& next) { change(s, next); };
         if (s.source == ChoiceSource::QtColorSchemes) {
+          const auto& catalog = m_page.config.qtColorSchemes();
           std::map<std::string, std::string> choices;
-          for (const auto& [key, name] : m_page.config.qtColorSchemes().schemes) {
-            addThemeChoice(choices, name, key, id, {});
+          for (const auto& [key, name] : catalog.schemes) {
+            addThemeChoice(choices, name, key, id, catalog.current);
           }
-          return themeField(m_page.renderer(), choices, id, id.empty(), width, active, apply);
+          const auto& current = id.empty() ? catalog.current : id;
+          return themeField(m_page.renderer(), choices, current, id.empty(), width, active, apply);
         }
         if (s.source == ChoiceSource::GtkThemes) {
           const auto& catalog = m_page.config.gtkThemes();

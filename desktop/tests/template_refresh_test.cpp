@@ -3,9 +3,11 @@
 #include "icons/desktop_entry.h"
 #include "icons/freedesktop_key_file.h"
 #include "net/http_client.h"
+#include "pollen-desktop-ipc/qt_json.h"
 #include "system/desktop_entry_launch.h"
 #include "test_check.h"
 #include "theme/builtin_palettes.h"
+#include "theme/generator/kde_color_scheme.h"
 #include "theme/generator/palette_generator.h"
 #include "theme/qt_color_scheme.h"
 #include "theme/qt_environment.h"
@@ -48,17 +50,33 @@ namespace {
     writeScheme(system / "Other.colors", "Other");
     std::ofstream(system / "Bad.colors") << "[General]\nName=No palette\n";
     std::ofstream(root / "kdeglobals") << "[Icons]\nTheme=Original\n";
-    QtColorScheme qt;
+    ConfigService config;
+    QtColorScheme qt(config);
+    const auto file = root / "kdeglobals";
+    TEST_CHECK(qt.catalog().current.empty());
+    std::ofstream(root / "system/kdeglobals") << "[General]\nColorScheme=Other\n";
+    TEST_CHECK(qt.catalog().current == "Other");
+    std::ofstream(root / "kdeglobals", std::ios::app) << "[General]\nColorScheme=NightSky\n";
     const auto available = qt.catalog();
     TEST_CHECK(available.schemes.size() == 2 && available.schemes.at("NightSky") == "Night Sky");
     TEST_CHECK(available.schemes.contains("Other") && qtLaunchEnvironment().empty());
+    auto reply = nlohmann::json(available);
+    using pollen::desktop::ipc::qt::Catalog;
+    TEST_CHECK(reply.get<Catalog>().current == "NightSky");
+    reply.erase("current");
+    const auto previous = reply.get<Catalog>();
+    TEST_CHECK(previous.current.empty() && previous.schemes == available.schemes);
+    std::ofstream(root / "kdeglobals") << "[UiSettings]\nColorScheme=NightSky\n";
+    TEST_CHECK(qt.catalog().current == "NightSky");
+    std::ofstream(root / "kdeglobals") << "[Icons]\nTheme=Original\n";
+    TEST_CHECK(qt.catalog().current == "Other");
     qt.apply("NightSky");
-    const auto file = qtDefaultsPath();
+    TEST_CHECK(!qt.catalog().failed && qt.catalog().current == "NightSky");
     auto active = freedesktop::parseKeyFile(file);
     TEST_CHECK(active && active->file.value("UiSettings", "ColorScheme") == "NightSky");
     TEST_CHECK(active->file.value("General", "ColorScheme") == "NightSky");
     TEST_CHECK(active->file.value("Colors:Header][Inactive", "BackgroundNormal") == "1,2,3");
-    TEST_CHECK(!active->file.section("Icons"));
+    TEST_CHECK(active->file.value("Icons", "Theme") == "Original");
     std::ofstream(
         root / "capture"
     ) << R"(echo "$QT_QPA_PLATFORMTHEME|$KDE_SESSION_VERSION|$XDG_CONFIG_DIRS" > "$HOME/launched")";
@@ -70,9 +88,9 @@ namespace {
       TEST_CHECK(std::chrono::steady_clock::now() < until);
       std::this_thread::sleep_for(10ms);
     }
-    TEST_CHECK(read(root / "launched") == "kde|6|" + file.parent_path().string() + ":" + root.string());
+    TEST_CHECK(read(root / "launched") == "kde|6|" + (root / "system").string());
     TEST_CHECK(!std::getenv("QT_QPA_PLATFORMTHEME") && !std::getenv("KDE_SESSION_VERSION"));
-    setenv("QT_QPA_PLATFORMTHEME", "qtengine", 1);
+    setenv("QT_QPA_PLATFORMTHEME", "gtk3", 1);
     TEST_CHECK(qt.catalog().overridden && qtLaunchEnvironment().empty());
     unsetenv("QT_QPA_PLATFORMTHEME");
 
@@ -102,15 +120,83 @@ namespace {
         && light->file.value("Colors:View", "BackgroundNormal") != dark->file.value("Colors:View", "BackgroundNormal")
     );
     qt.apply("../color-schemes/NightSky");
-    TEST_CHECK(!fs::exists(file));
+    TEST_CHECK(qt.catalog().current == "Other" && qtLaunchEnvironment().empty());
     qt.apply("Other");
     TEST_CHECK(fs::exists(file));
     qt.apply("");
-    TEST_CHECK(!fs::exists(file) && qtLaunchEnvironment().empty());
+    TEST_CHECK(qtLaunchEnvironment().empty());
     const auto original = freedesktop::parseKeyFile(root / "kdeglobals");
     TEST_CHECK(
         original && original->file.sectionNames().size() == 1 && original->file.value("Icons", "Theme") == "Original"
     );
+
+    // Existing colors can be stale even when the scheme name matches. Merely opening
+    // Settings must not publish the palette. Selecting the inherited name opts in.
+    std::ofstream(
+        file
+    ) << "# keep\n[General]\nColorScheme=NightSky\nName=Personal\n[Colors:View]\nBackgroundNormal=4,5,6\n";
+    qt.apply("");
+    const auto background = [&] {
+      const auto parsed = freedesktop::parseKeyFile(file);
+      TEST_CHECK(parsed.has_value());
+      return std::string(parsed->file.value("Colors:View", "BackgroundNormal").value_or(""));
+    };
+    TEST_CHECK(qt.catalog().current == "NightSky" && background() == "4,5,6");
+    qt.apply("NightSky");
+    TEST_CHECK(background() == "12,23,34" && read(file) == "# keep");
+    qt.apply("pollen-theme");
+    qt.apply("");
+    TEST_CHECK(background() == "4,5,6" && qt.catalog().current == "NightSky");
+    auto restored = freedesktop::parseKeyFile(file);
+    TEST_CHECK(
+        restored && restored->file.sectionNames().size() == 2 && restored->file.value("General", "Name") == "Personal"
+    );
+
+    qt.apply("NightSky");
+    std::ofstream(file) << "[General]\nColorScheme=NightSky\n[Colors:View]\nBackgroundNormal=9,8,7\n"
+                           "[UiSettings]\nColorScheme=NightSky\n[Icons]\nTheme=Later\n";
+    ConfigService reloaded;
+    QtColorScheme restarted(reloaded);
+    restarted.apply("NightSky");
+    TEST_CHECK(restarted.catalog().changedExternally && background() == "9,8,7");
+    restarted.apply("");
+    restored = freedesktop::parseKeyFile(file);
+    TEST_CHECK(restored && background() == "9,8,7" && !restored->file.section("UiSettings"));
+    TEST_CHECK(restored->file.value("Icons", "Theme") == "Later");
+    fs::permissions(file, fs::perms::owner_read);
+    restarted.apply("Other");
+    TEST_CHECK(restarted.catalog().failed && qtLaunchEnvironment().empty() && background() == "9,8,7");
+    fs::permissions(file, fs::perms::owner_all);
+    std::ofstream(file) << "[General]\nColorScheme[$i]=Keep\n";
+    restarted.apply("Other");
+    TEST_CHECK(restarted.catalog().failed && qtLaunchEnvironment().empty());
+    std::ofstream(file) << "broken";
+    restarted.apply("Other");
+    TEST_CHECK(restarted.catalog().failed && read(file) == "broken");
+    fs::remove(file);
+    restarted.apply("NightSky");
+    TEST_CHECK(!restarted.catalog().failed && background() == "12,23,34");
+    restarted.apply("");
+    TEST_CHECK(!fs::exists(file) && qtLaunchEnvironment().empty());
+
+    // Keep links created after selection and never create a missing link target.
+    restarted.apply("NightSky");
+    const auto linked = root / "linked-globals";
+    fs::rename(file, linked);
+    fs::create_symlink(linked.filename(), file);
+    restarted.apply("");
+    TEST_CHECK(fs::is_symlink(file) && fs::is_empty(linked));
+    fs::remove(linked);
+    restarted.apply("Other");
+    TEST_CHECK(restarted.catalog().failed && fs::is_symlink(file) && !fs::exists(linked));
+    fs::remove(file);
+
+    // A user template can still request the KDE post action independently.
+    std::ofstream(file) << "# keep\n[General]\nName=Previous\n[Other]\nKey=1\n";
+    TEST_CHECK(mergeKdeColorScheme(schemes / "NightSky.colors", file, nullptr));
+    const auto merged = freedesktop::parseKeyFile(file);
+    TEST_CHECK(merged && merged->file.value("General", "Name") == "Night Sky");
+    TEST_CHECK(merged->file.value("Other", "Key") == "1" && read(file) == "# keep");
   }
 
   void testAppearanceRefresh(const fs::path& dir) {
@@ -219,6 +305,7 @@ int main(int argc, char** argv) {
   unsetenv("QT_QPA_PLATFORMTHEME");
   unsetenv("KDE_SESSION_VERSION");
   setenv("XDG_DATA_DIRS", (root / "system").c_str(), 1);
+  setenv("XDG_CONFIG_DIRS", (root / "system").c_str(), 1);
   unsetenv("WAYLAND_DISPLAY");
   setenv("XCURSOR_THEME", "TestCursor", 1);
   setenv("GSETTINGS_BACKEND", "memory", 1);

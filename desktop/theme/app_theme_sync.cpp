@@ -39,7 +39,7 @@ namespace pollen::desktop::theme {
       ConfigService& config, const ThemeService& theme, const TemplateApplyService& templates, const HookManager& hooks,
       std::function<bool()> wallpaperChangeInProgress
   )
-      : m_config(config), m_gtk(config), m_theme(theme), m_templates(templates), m_hooks(hooks),
+      : m_config(config), m_gtk(config), m_qt(config), m_theme(theme), m_templates(templates), m_hooks(hooks),
         m_wallpaperChangeInProgress(std::move(wallpaperChangeInProgress)),
         m_lastSyncColorScheme(config.config().theme.syncColorScheme) {
     // Fire colors_changed only for an applied palette that actually changed.
