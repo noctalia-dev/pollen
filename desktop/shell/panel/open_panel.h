@@ -52,10 +52,11 @@ public:
     std::function<void()> closeContextMenu;
   };
 
-  // The output must have usable geometry. Places the panel, but sends nothing to the compositor yet.
+  // The output must have usable geometry. Places the panel, but sends nothing to the compositor yet. inheritedShade is
+  // the shade() of the panel this one replaces on the output, or 0.
   OpenPanel(
       Context context, std::string id, Panel& panel, const PanelOpenRequest& request, std::string sourceBar,
-      std::span<const panel_placement::BarSlot> bars
+      std::span<const panel_placement::BarSlot> bars, float inheritedShade
   );
   ~OpenPanel();
 
@@ -86,6 +87,8 @@ public:
   [[nodiscard]] const std::string& hostBar() const noexcept { return m_hostBar; }
   [[nodiscard]] bool closing() const noexcept { return m_closing != nullptr; }
   [[nodiscard]] bool transitionActive() const noexcept;
+  // How far the desktop behind the panel is shaded, from 0 to 1.
+  [[nodiscard]] float shade() const noexcept;
   [[nodiscard]] std::optional<LayerPopupParentContext> popupParentContext() const;
 
   bool onPointerEvent(const PointerEvent& event);
@@ -151,6 +154,8 @@ private:
   panel_placement::Request m_placementRequest;
   PanelCard m_card;
   PanelReveal m_reveal;
+  // Shade at the start of the reveal.
+  float m_shadeFrom = 0.0F;
   float m_detachedBackgroundOpacity = 1.0F;
   Timer m_keyboardRelaxTimer;
   SurfaceClearWait m_captureClear;

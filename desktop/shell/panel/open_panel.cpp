@@ -40,11 +40,11 @@ namespace {
 
 OpenPanel::OpenPanel(
     Context context, std::string id, Panel& panel, const PanelOpenRequest& request, std::string sourceBar,
-    std::span<const panel_placement::BarSlot> bars
+    std::span<const panel_placement::BarSlot> bars, float inheritedShade
 )
     : m_context(std::move(context)), m_id(std::move(id)), m_panel(panel), m_output(request.output),
       m_sourceBar(std::move(sourceBar)), m_pendingOpenContext(request.context), m_clickShield(m_context.wayland),
-      m_card(m_animations, [this] { onCardMoved(); }, [this] { refresh(); }) {
+      m_card(m_animations, [this] { onCardMoved(); }, [this] { refresh(); }), m_shadeFrom(inheritedShade) {
   const auto& config = m_context.config.config();
   m_panel.setContentScale(shell::panel_surface::contentScale(&m_context.config));
   m_panel.setPendingOpenContext(request.context);
@@ -134,6 +134,8 @@ OpenPanel::OpenPanel(
 OpenPanel::~OpenPanel() = default;
 
 bool OpenPanel::show() {
+  // The replaced panel's close() cleared the shade. Put it back before anything can commit that.
+  updateBackdrop();
   if (!m_hostBar.empty()) {
     // Promote an Auto host bar before either surface commits, so the bar and its
     // attached panel enter the Overlay layer together.
@@ -147,6 +149,7 @@ bool OpenPanel::show() {
   if (!m_surface->initialize(m_output)) {
     kLog.warn("panel manager: failed to initialize surface for panel \"{}\"", m_id);
     m_clickShield.deactivate();
+    m_context.backdrop.apply(m_output, 0.0F);
     if (!m_hostBar.empty()) {
       m_context.bars.setPanelOpen(m_output, m_hostBar, false);
     }
@@ -229,6 +232,7 @@ bool OpenPanel::animateClose() {
     return false;
   }
   m_closing = std::make_shared<int>(0);
+  m_shadeFrom = 0.0F;
   m_input.stashTabFocus();
   m_input.setSceneRoot(nullptr);
   animateReveal();
@@ -573,9 +577,11 @@ void OpenPanel::refresh() {
   }
 }
 
-void OpenPanel::updateBackdrop() {
-  m_context.backdrop.apply(m_output, m_externalDialogActive || m_clearedForCapture ? 0.0F : m_reveal.progress());
+float OpenPanel::shade() const noexcept {
+  return m_externalDialogActive || m_clearedForCapture ? 0.0F : std::lerp(m_shadeFrom, 1.0F, m_reveal.progress());
 }
+
+void OpenPanel::updateBackdrop() { m_context.backdrop.apply(m_output, shade()); }
 
 void OpenPanel::focusArea(InputArea* area) {
   if (m_sceneRoot != nullptr) {

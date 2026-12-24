@@ -180,8 +180,12 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     return;
   }
 
-  // A different panel or placement needs a new surface.
+  // A different panel or placement needs a new surface. On the same output the shade carries over.
+  float shade = 0.0F;
   if (m_open != nullptr) {
+    if (m_open->output() == request.output) {
+      shade = m_open->shade();
+    }
     destroyPanel();
   }
 
@@ -207,7 +211,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
           .closeFinished = [this] { destroyPanel(); },
           .closeContextMenu = [this] { closeActivePopup(); },
       },
-      panelId, *it->second, request, std::move(sourceBar), bars
+      panelId, *it->second, request, std::move(sourceBar), bars, shade
   );
   // Guard against re-entrancy: show can process queued Wayland events.
   m_inTransition = true;
