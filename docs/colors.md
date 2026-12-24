@@ -38,6 +38,8 @@ Turn on **Sync app color scheme** so apps that follow the system preference can 
 
 Open **Settings → Look & Feel → App theming** and select the apps that should follow your palette. Hover over an app to see which files Pollen writes. Some apps need you to select the new theme in their own settings.
 
+**GTK 3** and **GTK 4** add one import line to your `gtk.css` and remove it when you turn them off. If the adw-gtk3 theme is installed, Pollen selects it so GTK 3 apps can use your colors. Restart open GTK apps to see the change. Some community templates, such as Thunar, extend a GTK template and only apply while it’s on.
+
 For more apps, choose **Add template** under **Community templates**. Search by app or category, then check the files and commands before you add it. Open **Setup instructions** to see what the app needs.
 
 Community templates can replace files and run scripts as you. Pollen downloads updates automatically, including changes to scripts. Added templates work offline. Removing a template stops future updates and runs its cleanup command if it has one. It doesn’t restore overwritten files.

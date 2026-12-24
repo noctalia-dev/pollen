@@ -3,10 +3,12 @@
 [catalog.gtk3]
 name = "GTK 3"
 category = "system"
+edits = "$XDG_CONFIG_HOME/gtk-3.0/gtk.css"
 
 [catalog.gtk4]
 name = "GTK 4"
 category = "system"
+edits = "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
 
 [catalog.kcolorscheme]
 name = "KColorScheme"
@@ -27,10 +29,14 @@ category = "system"
 [templates.gtk3]
 input_path = "./gtk/gtk3.css"
 output_path = "$XDG_CONFIG_HOME/gtk-3.0/pollen-theme.css"
+post_hook = "bash '{{ config_dir }}/gtk/gtk.sh' apply gtk-3.0 {{ mode }}"
+undo_hook = "bash '{{ config_dir }}/gtk/gtk.sh' undo gtk-3.0"
 
 [templates.gtk4]
 input_path = "./gtk/gtk4.css"
 output_path = "$XDG_CONFIG_HOME/gtk-4.0/pollen-theme.css"
+post_hook = "bash '{{ config_dir }}/gtk/gtk.sh' apply gtk-4.0 {{ mode }}"
+undo_hook = "bash '{{ config_dir }}/gtk/gtk.sh' undo gtk-4.0"
 
 [templates.kcolorscheme]
 input_path = "./kde/kcolorscheme.colors"

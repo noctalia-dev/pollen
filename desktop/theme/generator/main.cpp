@@ -357,6 +357,9 @@ int main(int argc, char* argv[]) {
       }
     }
     if (configPath) {
+      for (auto id : args->values("--gtk-extension")) {
+        options.gtkExtensions.emplace(id);
+      }
       TemplateConfigRunner runner(TemplateEngine::makeThemeData(outPalette), options);
       if (baseDir) {
         try {

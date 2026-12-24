@@ -68,6 +68,10 @@ namespace pollen::desktop::theme {
             }
           }
         }
+        // A user file the template's hooks change besides its own output.
+        if (const auto* edits = (*catalog)[entry.id]["edits"].as_string()) {
+          entry.outputPaths.push_back(edits->get());
+        }
       }
     }
 

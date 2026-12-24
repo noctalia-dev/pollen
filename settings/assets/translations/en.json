@@ -4052,11 +4052,11 @@
     "templates": {
       "add": "Add template",
       "all-added": "All community templates are already added.",
+      "builtin": "Only while this built-in template is on",
       "catalog-failed": "Couldn’t load the community catalog.",
       "config-dir": "{folder} refers to this template’s downloaded folder.",
       "empty": "Desktop returned no built-in templates.",
       "firefox": "Requires the Firefox native messaging host",
-      "gtk": "Requires GTK extension support",
       "input-command": "Command to find the input file",
       "link-failed": "Couldn’t open the link in your browser.",
       "loading": "Loading community templates…",

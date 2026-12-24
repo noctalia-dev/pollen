@@ -10,6 +10,7 @@
 #include "theme/generator/palette_transform.h"
 #include "theme/generator/template/template_config_runner.h"
 #include "theme/generator/template/template_engine.h"
+#include "theme/gtk_extensions.h"
 #include "theme/json_output.h"
 #include "theme/scheme.h"
 
@@ -18,14 +19,17 @@
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 using namespace pollen::desktop::theme;
 
 void testCommunityCache();
 
-static void testBuiltinTemplatesMinimalAndHookFree() {
+static void testBuiltinTemplates() {
   std::string err;
   const auto templates = loadBuiltinTemplateInfo(&err);
   TEST_CHECK(err.empty());
@@ -36,7 +40,7 @@ static void testBuiltinTemplatesMinimalAndHookFree() {
     for (const auto& out : t.outputPaths) {
       if (t.id == "luciole") {
         TEST_CHECK(out == "$XDG_CONFIG_HOME/luciole/colors.toml");
-      } else {
+      } else if (!out.ends_with("/gtk.css")) {
         TEST_CHECK(out.contains("pollen-theme."));
       }
     }
@@ -170,7 +174,11 @@ static void testCommunityTemplateReview() {
   TEST_CHECK((review.entries.back().outputs == std::vector<std::string>{"~/one", "$XDG_CONFIG_HOME/two"}));
   const auto gtk =
       reviewCommunityTemplate(app, base + "\n[templates.other]\ninput_path='dark.css'\ngtk_extension='gtk3'");
-  TEST_CHECK(gtk.state == State::Ready && gtk.unsupported == kGtkExtension);
+  TEST_CHECK(gtk.state == State::Ready && gtk.unsupported.empty() && gtk.entries.front().builtinTemplate == "gtk3");
+  TEST_CHECK(gtk.entries.front().outputs.front() == "$XDG_CONFIG_HOME/gtk-3.0/pollen-extensions/my-app.other.css");
+  for (const auto* invalid : {"gtk_extension='qt'", "gtk_extension='gtk3'\npost_hook='true'"}) {
+    TEST_CHECK(reviewCommunityTemplate(app, head + "input_path='dark.css'\n" + invalid).state == State::Failed);
+  }
   const auto firefox =
       reviewCommunityTemplate(app, head + "input_path='dark.css'\noutput_path='out'\npost_action='firefox-theme'");
   TEST_CHECK(firefox.state == State::Ready && firefox.unsupported == kFirefoxTheme);
@@ -246,6 +254,56 @@ static void testCommunityTemplateExecution() {
   std::filesystem::remove_all(bundle);
 }
 
+static void testGtkExtensions() {
+  std::string dir = "/tmp/pollen-gtk-XXXXXX";
+  TEST_CHECK(::mkdtemp(dir.data()));
+  const std::filesystem::path root(dir);
+  const char* old = std::getenv("XDG_CONFIG_HOME");
+  const std::optional<std::string> saved = old ? std::optional<std::string>(old) : std::nullopt;
+  ::setenv("XDG_CONFIG_HOME", dir.c_str(), 1);
+  std::ofstream(root / "app.css") << ".app { color: {{colors.primary.default.hex}}; }";
+  const auto manifest = toml::parse(R"(
+    [catalog.app]
+    [templates.one]
+    input_path = "app.css"
+    gtk_extension = "gtk3"
+    [templates.two]
+    input_path = "app.css"
+    gtk_extension = "gtk4"
+  )");
+  const auto extension = root / "gtk-3.0/pollen-extensions/app.one.css";
+  const auto run = [&](std::unordered_set<std::string> enabled) {
+    TemplateEngine::Options options;
+    options.gtkExtensions = std::move(enabled);
+    options.configTable = std::make_shared<const toml::table>();
+    const auto colors = expandBuiltinPalette(*findBuiltinPalette("Pollen"));
+    TemplateConfigRunner runner(TemplateEngine::makeThemeData(colors), options);
+    TEST_CHECK(runner.processConfigTemplates(manifest, root / "template.toml"));
+  };
+  const auto index = [&] {
+    std::ifstream in(root / "gtk-3.0/pollen-extensions.css");
+    return std::string(std::istreambuf_iterator<char>(in), {});
+  };
+  // Nothing renders unless its built-in GTK template is enabled.
+  run({});
+  TEST_CHECK(!std::filesystem::exists(root / "gtk-3.0") && !std::filesystem::exists(root / "gtk-4.0"));
+  run({"gtk3"});
+  TEST_CHECK(std::filesystem::exists(extension) && !std::filesystem::exists(root / "gtk-4.0"));
+  auto files = gtkExtensionFiles(manifest, "gtk3");
+  TEST_CHECK(files == std::vector{extension});
+  files.push_back(extension.parent_path() / "missing.css");
+  TEST_CHECK(syncGtkExtensions("gtk3", files));
+  TEST_CHECK(index().contains("@import url(\"pollen-extensions/app.one.css\");") && !index().contains("missing"));
+  TEST_CHECK(syncGtkExtensions("gtk3", {}));
+  TEST_CHECK(!index().contains("@import") && !std::filesystem::exists(extension));
+  if (saved) {
+    ::setenv("XDG_CONFIG_HOME", saved->c_str(), 1);
+  } else {
+    ::unsetenv("XDG_CONFIG_HOME");
+  }
+  std::filesystem::remove_all(root);
+}
+
 static void testMaterialPaletteGeneration() {
   std::vector<std::uint8_t> rgb(112U * 112U * 3U, 0U);
   for (std::size_t i = 0; i < rgb.size(); i += 3U) {
@@ -286,13 +344,14 @@ static void testTemplateSyntax() {
 
 int main() {
   setApplicationIdentity({.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"});
-  testBuiltinTemplatesMinimalAndHookFree();
+  testBuiltinTemplates();
   testPaletteFormat();
   testCommunityCatalog();
   testCommunityTemplateCatalog();
   testCommunityTemplateReview();
   testCommunityTemplateExecution();
   testCommunityCache();
+  testGtkExtensions();
   testMaterialPaletteGeneration();
   testTemplateSyntax();
   return 0;

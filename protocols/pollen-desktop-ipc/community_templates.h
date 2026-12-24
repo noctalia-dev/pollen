@@ -8,7 +8,6 @@
 
 namespace pollen::desktop::ipc::community {
   inline constexpr std::string_view kTemplateId = "id";
-  inline constexpr std::string_view kGtkExtension = "gtk_extension";
   inline constexpr std::string_view kFirefoxTheme = "firefox-theme";
 
   struct TemplateSummary {
@@ -27,6 +26,8 @@ namespace pollen::desktop::ipc::community {
     std::vector<std::string> outputs;
     std::string requiresPath, inputPathDynamic, outputPathDynamic;
     std::string preHook, postHook, undoHook;
+    // Built-in template this entry applies with, or empty.
+    std::string builtinTemplate;
     bool operator==(const TemplateEntry&) const = default;
   };
 

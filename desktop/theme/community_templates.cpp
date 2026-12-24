@@ -2,6 +2,7 @@
 
 #include "config/toml.h"
 #include "core/log.h"
+#include "theme/gtk_extensions.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -138,7 +139,7 @@ namespace pollen::desktop::theme {
             || fieldName == "compare_to"
             || fieldName == "input_path"
             || fieldName == "post_action"
-            || fieldName == ipc::community::kGtkExtension
+            || fieldName == kGtkExtension
         ) {
           if (!nonempty(text(table, fieldName))) {
             return false;
@@ -150,7 +151,9 @@ namespace pollen::desktop::theme {
       return true;
     }
 
-    bool readEntry(const toml::table& table, ipc::community::TemplateReview& review, std::string_view id) {
+    bool readEntry(
+        const toml::table& table, ipc::community::TemplateReview& review, std::string_view app, std::string_view id
+    ) {
       if (!nonempty(id) || !validFields(table, review.files)) {
         return false;
       }
@@ -172,9 +175,9 @@ namespace pollen::desktop::theme {
 
       auto& entry = review.entries.emplace_back();
       entry.id = id;
-      if (table.contains(ipc::community::kGtkExtension)) {
-        const auto toolkit = text(table, ipc::community::kGtkExtension);
-        if ((toolkit != "gtk3" && toolkit != "gtk4") || !safeTemplateId(id) || !input.ends_with(".css")) {
+      if (table.contains(kGtkExtension)) {
+        const auto toolkit = text(table, kGtkExtension);
+        if (!isGtkTemplate(toolkit) || !safeTemplateId(id) || !input.ends_with(".css")) {
           return false;
         }
         for (auto field :
@@ -184,7 +187,8 @@ namespace pollen::desktop::theme {
             return false;
           }
         }
-        review.unsupported = ipc::community::kGtkExtension;
+        entry.builtinTemplate = toolkit;
+        entry.outputs.push_back(gtkExtensionPath(toolkit, app, id));
         return true;
       }
 
@@ -313,7 +317,7 @@ namespace pollen::desktop::theme {
       if (const auto* enabled = table->get_as<bool>("enabled"); enabled && !enabled->get()) {
         continue;
       }
-      if (!readEntry(*table, review, key.str())) {
+      if (!readEntry(*table, review, app.id, key.str())) {
         return {};
       }
     }

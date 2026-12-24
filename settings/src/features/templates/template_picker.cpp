@@ -45,7 +45,7 @@ namespace pollen {
       return {};
     }
 
-    void addEntry(Flex& body, const community::TemplateEntry& entry) {
+    void addEntry(Flex& body, const community::TemplateEntry& entry, const Model& model) {
       auto details = card();
       details->addChild(text(entry.id, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold, 0));
       const auto detail = [&](const char* key, const std::string& value) {
@@ -62,6 +62,10 @@ namespace pollen {
       const auto path = [](const std::string& value) {
         return FileUtils::xdgPathForDisplay(FileUtils::expandXdgBaseDir(value));
       };
+      if (!entry.builtinTemplate.empty()) {
+        const auto app = std::ranges::find(model.builtinTemplates, entry.builtinTemplate, &Model::AppTemplate::id);
+        detail("settings.templates.builtin", app == model.builtinTemplates.end() ? entry.builtinTemplate : app->name);
+      }
       if (!entry.requiresPath.empty()) {
         detail("settings.templates.requires", path(entry.requiresPath));
       }
@@ -258,8 +262,7 @@ namespace pollen {
     }
     body.addChild(text(m_review.name, Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold, 0));
     if (!m_review.unsupported.empty()) {
-      const auto reason = m_review.unsupported == community::kGtkExtension ? "settings.templates.gtk"
-          : m_review.unsupported == community::kFirefoxTheme               ? "settings.templates.firefox"
+      const auto reason = m_review.unsupported == community::kFirefoxTheme ? "settings.templates.firefox"
                                                                            : "settings.templates.unsupported";
       body.addChild(infoBox(i18n::tr(reason)));
     } else {
@@ -280,7 +283,7 @@ namespace pollen {
     }
     for (const auto& entry : m_review.entries) {
       if (!entry.outputs.empty() || !entry.outputPathDynamic.empty()) {
-        addEntry(body, entry);
+        addEntry(body, entry, m_page.model);
       }
     }
     auto files = card(Style::spaceXs, 0);

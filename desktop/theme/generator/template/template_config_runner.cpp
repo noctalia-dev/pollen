@@ -9,6 +9,7 @@
 #include "theme/generator/kde_color_scheme.h"
 #include "theme/generator/material/dynamic_scheme.h"
 #include "theme/generator/template/template_filters.h"
+#include "theme/gtk_extensions.h"
 #include "theme/palette.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
@@ -414,6 +415,14 @@ namespace pollen::desktop::theme {
         continue;
       }
       if (auto entry = parseTemplateEntry(configPath, templateName.str(), *tpl, m_options.defaultMode)) {
+        if (const auto gtk = (*tpl)[kGtkExtension].value<std::string>()) {
+          const auto* catalog = root["catalog"].as_table();
+          if (!isGtkTemplate(*gtk) || !m_options.gtkExtensions.contains(*gtk) || !catalog || catalog->empty()) {
+            continue;
+          }
+          const auto path = gtkExtensionPath(*gtk, catalog->begin()->first.str(), templateName.str());
+          entry->outputPaths = {resolveConfigPath(configPath, path).string()};
+        }
         entries.push_back(std::move(*entry));
       }
     }

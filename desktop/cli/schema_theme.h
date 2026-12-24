@@ -10,6 +10,7 @@ namespace pollen::desktop::cli {
 
   inline constexpr std::array<std::string_view, 2> kThemeModes{"dark", "light"};
   inline constexpr std::array<std::string_view, 2> kTerminalModes{"palette", "standard"};
+  inline constexpr std::array<std::string_view, 2> kGtkTemplates{"gtk3", "gtk4"};
   inline constexpr std::array kThemeFlags{
       Flag{"--builtin", {}, "<name>", "Use a built-in palette", theme::kBuiltinPaletteNames},
       Flag{"--community", {}, "<name>", "Use a downloaded community palette"},
@@ -43,6 +44,15 @@ namespace pollen::desktop::cli {
       Flag{"--render", "-r", "<in>:<out>", "Render a template file (repeatable)", {}, {}, true},
       Flag{"--apply-templates", {}, {}, "Render built-in templates to pollen-theme.<ext>"},
       Flag{"--builtin-id", {}, "<id>", "Filter built-in templates (repeatable)", {}, {}, true},
+      Flag{
+          "--gtk-extension",
+          {},
+          "<id>",
+          "Apply extensions of this GTK template from --config (repeatable)",
+          kGtkTemplates,
+          {},
+          true
+      },
       Flag{"--undo-builtin", {}, "<id>", "Run one built-in template's undo hook instead of rendering"},
       Flag{
           "--undo-config",

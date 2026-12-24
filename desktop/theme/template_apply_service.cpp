@@ -8,6 +8,7 @@
 #include "pollen-desktop-ipc/commands.h"
 #include "pollen-desktop-ipc/community_templates_json.h"
 #include "system/process/process.h"
+#include "theme/gtk_extensions.h"
 #include "theme/json_output.h"
 #include "theme/scheme.h"
 #include "util/file_utils.h"
@@ -529,13 +530,40 @@ namespace pollen::desktop::theme {
     if (wantBuiltin || wantUser) {
       render("built-in/user", request.force);
     }
+    // GTK extensions load through the built-in GTK templates, so they follow the same switch.
+    auto gtkTemplates = enabledBuiltinIds(request.templates);
+    std::erase_if(gtkTemplates, [](const auto& id) { return !isGtkTemplate(id); });
     for (const auto& [id, path] : request.community) {
       if (requestSuperseded(request.generation)) {
-        break;
+        return;
+      }
+      for (const auto& gtk : gtkTemplates) {
+        args.emplace_back("--gtk-extension");
+        args.push_back(gtk);
       }
       args.emplace_back("--config");
       args.push_back(path.native());
       render(id, request.force || request.forceCommunity.contains(id));
+    }
+    if (gtkTemplates.empty() || requestSuperseded(request.generation)) {
+      return;
+    }
+    std::vector<toml::table> manifests;
+    for (const auto& manifest : request.community) {
+      try {
+        manifests.push_back(toml::parse_file(manifest.path.native()));
+      } catch (const toml::parse_error& err) {
+        kLog.warn("cannot read community template '{}': {}", manifest.id, err.what());
+      }
+    }
+    for (const auto& gtk : gtkTemplates) {
+      std::vector<std::filesystem::path> files;
+      for (const auto& manifest : manifests) {
+        files.append_range(gtkExtensionFiles(manifest, gtk));
+      }
+      if (!syncGtkExtensions(gtk, files)) {
+        kLog.warn("cannot update the {} extensions", gtk);
+      }
     }
   }
 
