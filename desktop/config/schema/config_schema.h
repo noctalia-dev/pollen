@@ -26,7 +26,6 @@ namespace pollen::desktop::config::schema {
   // The [plugins] section of a merged config root, with the default sources when none are
   // configured, as the shell resolves it. Schema issues are dropped: validation reports them.
   PluginsConfig readPluginsSection(const toml::table& root);
-  const Schema<HotCornersConfig>& hotCornersSchema();
   const Schema<CalendarConfig::Reminders>& calendarRemindersSchema();
   const Schema<CalendarConfig>& calendarSchema();
   const Schema<KeybindsConfig>& keybindsSchema();

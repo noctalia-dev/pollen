@@ -27,7 +27,6 @@ namespace pollen::desktop::config::schema {
   inline constexpr Range<std::int64_t> kScreenFrameThicknessRange{0, 32, 1};
   inline constexpr Range<std::int64_t> kShellRadiusRange{0, 100, 1};
   inline constexpr Range<std::int64_t> kScreenCornersSizeRange{1, 100, 1};
-  inline constexpr Range<std::int64_t> kHotCornersDelayMsRange{0, 2000, 50};
   inline constexpr Range<std::int64_t> kClipboardHistoryMaxEntriesRange{
       pollen::desktop::config::kClipboardHistoryMinEntries,
       pollen::desktop::config::kClipboardHistoryMaxEntries,

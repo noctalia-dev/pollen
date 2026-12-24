@@ -220,7 +220,6 @@ namespace pollen::desktop::config {
     return vectorEqual(a.bars, b.bars, barConfigEqual)
         && widgetMapEqual(a.widgets, b.widgets)
         && desktopWidgetsConfigEqual(a.desktopWidgets, b.desktopWidgets)
-        && a.hotCorners == b.hotCorners
         && a.wallpaper == b.wallpaper
         && a.backdrop == b.backdrop
         && a.lockscreen == b.lockscreen
@@ -271,7 +270,6 @@ namespace pollen::desktop::config {
         .theme = !(prev.theme == next.theme),
         .controlCenter = !(prev.controlCenter == next.controlCenter),
         .plugins = !pluginsConfigEqual(prev.plugins, next.plugins),
-        .hotCorners = !(prev.hotCorners == next.hotCorners),
         .storage = !(prev.storage == next.storage),
         .accessibility = !(prev.accessibility == next.accessibility),
     };

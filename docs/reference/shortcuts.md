@@ -67,6 +67,8 @@ See [Umbriel actions](actions.md) for more commands. For startup commands, see [
 
 A hot corner runs an action when you leave the pointer there. Replace `<corner>` with `top_left`, `top_right`, `bottom_left` or `bottom_right`.
 
+In Settings, open **Gestures & Hot Corners** to choose an action and delay for each corner. Set the delay to `0` to run the action immediately. For a desktop action outside the list, enter a custom action such as `spawn pollen-msg screenshot-region`.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `action` | string |  | Action to run, such as `"overview-open"`. |

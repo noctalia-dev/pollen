@@ -576,25 +576,6 @@ struct AccessibilityConfig {
   bool operator==(const AccessibilityConfig&) const = default;
 };
 
-struct HotCornersConfig {
-  bool enabled = false;
-  // Hold time in the corner before the action runs. 0 = trigger immediately on enter.
-  std::int32_t delayMs = 0;
-
-  struct Corner {
-    std::string action = "none";
-    std::string command;
-    bool operator==(const Corner&) const = default;
-  };
-
-  Corner topLeft;
-  Corner topRight;
-  Corner bottomLeft;
-  Corner bottomRight;
-
-  bool operator==(const HotCornersConfig&) const = default;
-};
-
 struct Config {
   std::vector<BarConfig> bars;
   std::unordered_map<std::string, WidgetConfig> widgets;
@@ -602,7 +583,6 @@ struct Config {
   BackdropConfig backdrop;
   LockscreenConfig lockscreen;
   DesktopWidgetsConfig desktopWidgets;
-  HotCornersConfig hotCorners;
   StorageConfig storage;
   ShellConfig shell;
   OsdConfig osd;
@@ -652,7 +632,6 @@ struct ConfigChangeSet {
   bool theme = true;
   bool controlCenter = true;
   bool plugins = true;
-  bool hotCorners = true;
   bool storage = true;
   bool accessibility = true;
 
@@ -681,7 +660,6 @@ struct ConfigChangeSet {
         || theme
         || controlCenter
         || plugins
-        || hotCorners
         || storage
         || accessibility;
   }

@@ -1,4 +1,5 @@
 #include "catalog/setting_fields.h"
+#include "features/keybinds/keybinds.h"
 #include "i18n/i18n.h"
 
 #include <algorithm>
@@ -47,16 +48,29 @@ namespace pollen {
         scroll.percent("vertical", 100, 10, 1000).scalarParent();
         scroll.percent("horizontal", 100, 10, 1000).scalarParent();
       }
+      const auto toggle = std::string(kDesktopCommand) + "panel-toggle ";
       for (const std::string edge : {"top_left", "top_right", "bottom_left", "bottom_right"}) {
         Section corner{out, compositor, "gestures", i18n::keySegment(edge) + "-corner", "hot_corners." + edge + "."};
         corner.flag("enabled");
-        corner.select("action", {"None", "Workspace overview", "Window overview", "Launcher"})
+        const auto enabled = "hot_corners." + edge + ".enabled";
+        corner.number("delay_ms", 500, 0, 10000, "ms").showWhen(enabled);
+        corner
+            .select(
+                "action",
+                {"None", "Workspace overview", "Window overview", "Launcher", "Control center", "Notifications",
+                 "Calendar", "Clipboard", "Session menu"}
+            )
             .custom()
             .token("Workspace overview", std::string("overview-open"))
             .token("Window overview", std::string("overview-open spread"))
-            .token("Launcher", std::string("spawn pollen-msg panel-toggle launcher"))
+            .token("Launcher", toggle + "launcher")
+            .token("Control center", toggle + "control-center home")
+            .token("Notifications", toggle + "control-center notifications")
+            .token("Calendar", toggle + "control-center calendar")
+            .token("Clipboard", toggle + "clipboard")
+            .token("Session menu", toggle + "session")
             .inheritLabel("None")
-            .showWhen("hot_corners." + edge + ".enabled");
+            .showWhen(enabled);
       }
       Section device{out, compositor, "input-devices", "device", "input.device[].", Storage::Entry};
       device.text("name");

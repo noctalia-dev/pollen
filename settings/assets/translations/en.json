@@ -987,7 +987,7 @@
         },
         "gestures": {
           "summary": "Navigate the desktop using swipes and hot corners.",
-          "title": "Gestures & Corners"
+          "title": "Gestures & Hot Corners"
         },
         "input-devices": {
           "summary": "Customize a specific mouse, keyboard or touchpad.",
@@ -1200,9 +1200,11 @@
       "center-right": "Center Right",
       "centered": "Centered",
       "circular": "Circular",
+      "clipboard": "Clipboard",
       "community": "Community",
       "compact": "Compact",
       "content": "Content",
+      "control-center": "Control center",
       "corner": "Corner",
       "count": "Count",
       "cpu-freq": "CPU Freq",
@@ -1312,6 +1314,7 @@
       "none": "None",
       "normal": "Normal",
       "notes": "Notes",
+      "notifications": "Notifications",
       "off": "Off",
       "official-only": "Official only",
       "on": "On",
@@ -1351,6 +1354,7 @@
       "screencasting": "Screencasting",
       "scrolling": "Scrolling",
       "secondary": "Secondary",
+      "session-menu": "Session menu",
       "shift": "Shift",
       "short": "Short",
       "simple": "Simple",
@@ -2345,6 +2349,10 @@
             "description": "Choose what opens here.",
             "label": "Action"
           },
+          "delay-ms": {
+            "description": "How long the pointer must stay in this corner. Set to 0 for immediate activation.",
+            "label": "Activation delay"
+          },
           "enabled": {
             "description": "Trigger an action when the pointer rests in this corner.",
             "label": "Enable corner"
@@ -2354,6 +2362,10 @@
           "action": {
             "description": "Choose what opens here.",
             "label": "Action"
+          },
+          "delay-ms": {
+            "description": "How long the pointer must stay in this corner. Set to 0 for immediate activation.",
+            "label": "Activation delay"
           },
           "enabled": {
             "description": "Trigger an action when the pointer rests in this corner.",
@@ -2365,6 +2377,10 @@
             "description": "Choose what opens here.",
             "label": "Action"
           },
+          "delay-ms": {
+            "description": "How long the pointer must stay in this corner. Set to 0 for immediate activation.",
+            "label": "Activation delay"
+          },
           "enabled": {
             "description": "Trigger an action when the pointer rests in this corner.",
             "label": "Enable corner"
@@ -2374,6 +2390,10 @@
           "action": {
             "description": "Choose what opens here.",
             "label": "Action"
+          },
+          "delay-ms": {
+            "description": "How long the pointer must stay in this corner. Set to 0 for immediate activation.",
+            "label": "Activation delay"
           },
           "enabled": {
             "description": "Trigger an action when the pointer rests in this corner.",

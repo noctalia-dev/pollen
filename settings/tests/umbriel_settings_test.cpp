@@ -492,6 +492,15 @@ namespace {
         configValue(setting("hot_corners.top_left.action"), std::string("Window overview"))
         == ConfigValue{std::string("overview-open spread")}
     );
+    const auto& corner = setting("hot_corners.bottom_right.action");
+    TEST_CHECK(
+        configValue(corner, std::string("Calendar"))
+        == ConfigValue{std::string("spawn pollen-msg panel-toggle control-center calendar")}
+    );
+    const std::string custom = "spawn pollen-msg screenshot-region";
+    TEST_CHECK(displayValue(corner, custom) == Value{custom});
+    TEST_CHECK(configValue(corner, custom) == ConfigValue{custom});
+    TEST_CHECK(configValue(setting("hot_corners.bottom_right.delay_ms"), 0) == ConfigValue{0});
     TEST_CHECK(configValue(setting("layout.gap"), 30) == ConfigValue{30});
   }
 
