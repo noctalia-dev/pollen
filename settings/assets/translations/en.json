@@ -681,6 +681,8 @@
       },
       "custom": "Custom",
       "cursor-name": "Cursor theme name",
+      "font-search": "Search fonts",
+      "font-preview": "Aa Bb 012345",
       "preview-unavailable": "Preview unavailable",
       "custom-color": "Custom color…",
       "default-color": "Default / inherit",
@@ -1352,7 +1354,6 @@
       "right": "Right",
       "right-button": "Right button",
       "rings": "Rings",
-      "sans-serif": "Sans Serif",
       "scratchpad": "Scratchpad",
       "screencasting": "Screencasting",
       "scrolling": "Scrolling",
@@ -3239,11 +3240,15 @@
         },
         "font": {
           "family": {
-            "description": "Font used by desktop surfaces.",
+            "description": "Used by Pollen and compatible apps on this account.",
             "label": "Interface font"
           },
+          "monospace": {
+            "description": "Used for code, aligned values and compatible apps on this account.",
+            "label": "Monospace font"
+          },
           "size": {
-            "description": "Base size of interface text, in pixels.",
+            "description": "Base size for both fonts in Pollen and compatible apps.",
             "label": "Text size"
           }
         },

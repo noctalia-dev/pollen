@@ -27,7 +27,6 @@
 #include "pollen-desktop-ipc/commands.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "render/backend/render_backend.h"
-#include "render/text/font_family.h"
 #include "render/text/font_weight_catalog.h"
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_runtime_context.h"
@@ -91,7 +90,7 @@ void Application::initUiRenderSurfacesAndSettings() {
   if (!m_glShared.hasSharedContext()) {
     m_asyncTextureCache.setMakeCurrentCallback([this] { m_renderContext.backend().makeCurrentNoSurface(); });
   }
-  syncShellFont();
+  syncShellAppearance();
   Style::setRtl(i18n::Service::instance().rtl());
   m_renderContext.setTextBaseDirection(i18n::Service::instance().rtl());
   m_wallpaper.initialize();
@@ -99,17 +98,19 @@ void Application::initUiRenderSurfacesAndSettings() {
   m_configService.addReloadCallback([this] { m_screenFrame.onConfigReload(); }, "screen-frame");
 }
 
-bool Application::syncShellFont() {
-  std::string family = text::resolveFontFamily(m_configService.config().shell.font.family);
-  const float scale = static_cast<float>(m_configService.config().shell.font.size) / Style::fontSizeBody;
-  if (family == m_appliedFontFamily && scale == m_appliedTextScale) {
+bool Application::syncShellAppearance() {
+  const auto& font = m_configService.config().shell.font;
+  const float scale = static_cast<float>(font.size) / Style::fontSizeBody;
+  const auto families = m_configService.fontFamilies();
+  m_umbrielEvents.setXwaylandSettings(
+      pollen::desktop::config::fontName(families.regular, font.size), m_configService.iconTheme()
+  );
+  const bool changed = m_renderContext.setTextFontFamily(families.regular, families.monospace);
+  if (!changed && scale == m_renderContext.textScale()) {
     return false;
   }
-  kLog.info("shell font: family='{}' text scale {:.2f}", family, scale);
-  m_renderContext.setTextFontFamily(family);
+  kLog.info("shell font: family='{}' monospace='{}' text scale {:.2f}", families.regular, families.monospace, scale);
   m_renderContext.setTextScale(scale);
-  m_appliedFontFamily = std::move(family);
-  m_appliedTextScale = scale;
   return true;
 }
 
@@ -621,9 +622,14 @@ void Application::initWidgetControllersAndCallbacks() {
   };
   m_desktopWidgetsController.initialize(desktopWidgetServices);
   m_iconThemePollSource.setChangeCallback([this] { onIconThemeChanged(); });
-  m_iconThemePollSource.watchPreferences(pollen::desktop::config::iconPreferenceFiles(), [this] {
-    if (m_configService.refreshSystemIconTheme() && m_desktopIpcServer) {
-      m_desktopIpcServer->configChanged();
+  m_iconThemePollSource.watchPreferences(pollen::desktop::config::interfacePreferenceFiles(), [this] {
+    if (m_configService.refreshInterfaceSettings()) {
+      if (syncShellAppearance()) {
+        refreshFontConsumers();
+      }
+      if (m_desktopIpcServer) {
+        m_desktopIpcServer->configChanged();
+      }
     }
     return m_configService.iconTheme();
   });
@@ -633,11 +639,11 @@ void Application::initWidgetControllersAndCallbacks() {
 
   m_configService.addReloadCallback(
       [this] {
-        if (syncShellFont()) {
+        if (syncShellAppearance()) {
           refreshFontConsumers();
         }
       },
-      "shell-font-family"
+      "shell-appearance"
   );
 
   bool lastRtl = i18n::Service::instance().rtl();

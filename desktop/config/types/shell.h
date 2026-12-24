@@ -5,6 +5,7 @@
 #include "config/types/recording.h"
 #include "core/input/key_chord.h"
 #include "icons/app_icon.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/launcher.h"
 #include "pollen-desktop-ipc/screenshot.h"
 #include "ui/style.h"
@@ -251,8 +252,9 @@ struct ShellConfig {
 
   struct FontConfig {
     FontConfig() = default; // as an aggregate, GCC 16 reports `family` as maybe-uninitialized in release builds
-    std::string family;     // empty = fontconfig sans-serif
-    std::int32_t size = 14; // logical px of body text; Style::fontSizeBody is the 1.0 text scale
+    std::string family;     // Empty families follow the account preferences.
+    std::string monospace;
+    std::int32_t size = pollen::desktop::ipc::fonts::defaultSize; // Logical pixels for both families.
 
     bool operator==(const FontConfig&) const = default;
   };

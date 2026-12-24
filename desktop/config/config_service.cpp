@@ -26,6 +26,7 @@
 #include "notification/notification_manager.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "pollen-desktop-ipc/control_center.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/gtk.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_manifest.h"
@@ -422,17 +423,25 @@ void ConfigService::setConfigParseError(ConfigProblem problem) {
       m_notificationManager->addInternal("Pollen Desktop", std::move(title), std::move(body), Urgency::Critical, 0);
 }
 
-bool ConfigService::refreshSystemIconTheme() {
+text::FontFamilies ConfigService::fontFamilies() const {
+  const auto& font = m_config.shell.font;
+  return {
+      font.family.empty() ? m_systemFonts.regular : font.family,
+      font.monospace.empty() ? m_systemFonts.monospace : font.monospace
+  };
+}
+
+bool ConfigService::refreshInterfaceSettings() {
   auto theme = pollen::desktop::config::systemIconTheme();
-  if (theme == m_systemIconTheme) {
-    return false;
-  }
+  auto fonts = pollen::desktop::config::systemFonts(*this);
+  const bool changed = (theme != m_systemIconTheme && m_config.shell.iconTheme.empty()) || fonts != m_systemFonts;
   m_systemIconTheme = std::move(theme);
-  return m_config.shell.iconTheme.empty();
+  m_systemFonts = std::move(fonts);
+  return changed;
 }
 
 void ConfigService::loadAll() {
-  refreshSystemIconTheme();
+  refreshInterfaceSettings();
   m_effectiveOverrideCache.clear();
 
   Config nextConfig;
@@ -715,6 +724,7 @@ namespace {
 } // namespace
 
 nlohmann::json ConfigService::configDumpJson() const {
+  namespace fonts = pollen::desktop::ipc::fonts;
   auto mergeResult =
       pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
   return nlohmann::json{
@@ -725,6 +735,7 @@ nlohmann::json ConfigService::configDumpJson() const {
       {"overrides_path", m_overridesPath},
       {"wallpaper_path", m_wallpaperState.palettePath()},
       {pollen::desktop::ipc::gtk::systemIconTheme, m_systemIconTheme},
+      {fonts::system, {{fonts::family, m_systemFonts.regular}, {fonts::monospace, m_systemFonts.monospace}}},
       {"plugin_widgets", pluginWidgetsJson()},
       {pollen::desktop::ipc::control_center::kControls, homeControlsJson(m_config)},
   };

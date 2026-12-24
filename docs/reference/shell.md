@@ -77,10 +77,19 @@ Choosing an icon theme in **Appearance** also sets the account preference for co
 
 ## `[shell.font]`
 
+In **Settings → Look & Feel → Appearance**, select the interface or monospace font to search installed families and preview them. **Text size** sets the base size for both. Bar and widget overrides stay local.
+
+With no family selected, Pollen uses the account's explicit `font-name` and `monospace-font-name` preferences in `org.gnome.desktop.interface`. For the interface font it also checks `gtk-font-name` in GTK 3 and then GTK 4 `settings.ini`. Otherwise it uses the fontconfig defaults. Pollen takes only the family from these preferences.
+
+Changing a family also sets that font for compatible apps on this account, including on other desktops. Changing the size shares both fonts. Pollen converts logical pixels to points at 96 dpi, so 14 px becomes 10.5 pt at any display scale. Use the reset button beside a font to inherit its family again. Resetting the page restores previous preferences unless another app changed them.
+
+Pollen sends the current interface font, size and icon theme to Umbriel. With XSETTINGS enabled, Umbriel shares them with compatible X11 apps through Xwayland. Native Wayland apps use their toolkit settings or the Settings portal.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `family` | string | `""` | Name of the font for desktop panels and controls. Leave empty for the fontconfig `sans-serif` default. |
-| `size` | int | `14` | Size of interface text in pixels, `10` to `24`. |
+| `family` | string | `""` | Name of the font for desktop panels and controls. Leave empty to inherit the interface font. |
+| `monospace` | string | `""` | Family used for code and aligned values. Leave empty to inherit the monospace font. |
+| `size` | int | `14` | Base size of both fonts in logical pixels, `10` to `24`. |
 
 ## `[shell.keyboard_layout.custom_labels]`
 

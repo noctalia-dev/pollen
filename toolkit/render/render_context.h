@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 class GlSharedContext;
@@ -47,7 +48,7 @@ public:
   // Returns false if the surface could not be made current (e.g. teardown);
   // best-effort callers may ignore it, render paths must skip the frame.
   bool makeCurrent(RenderTarget& target);
-  void setTextFontFamily(std::string family);
+  bool setTextFontFamily(std::string_view family, std::string_view monospace = {});
   // Default multiplier for every text size, for targets without their own (RenderTarget::setTextScale).
   // Clamped by clampTextScale(). Bumps the text metrics generation.
   void setTextScale(float scale);
@@ -82,7 +83,6 @@ private:
   std::unique_ptr<RenderBackend> m_backend;
   CairoTextRenderer m_textRenderer;
   CairoGlyphRenderer m_glyphRenderer;
-  std::string m_textFontFamily = "sans-serif";
   float m_textScale = 1.0F;
   // Text scale of the target being drawn; valid only during renderScene.
   float m_frameTextScale = 1.0F;

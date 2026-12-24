@@ -18,8 +18,14 @@ namespace pollen::desktop::theme {
     ipc::gtk::Catalog catalog() const;
 
   private:
+    struct FontChoice {
+      std::string family;
+      int size = 0;
+      bool operator==(const FontChoice&) const = default;
+    };
     ConfigService& m_config;
     std::optional<std::string> m_choice, m_icons;
+    std::optional<FontChoice> m_interfaceFont, m_monospaceFont;
     bool m_failed = false;
   };
 } // namespace pollen::desktop::theme

@@ -2,6 +2,7 @@
 
 #include "config/config_limits.h"
 #include "config/schema/field.h"
+#include "pollen-desktop-ipc/fonts.h"
 
 // Numeric ranges for settings that have a UI slider. Each constant is the SINGLE
 // source for both the parser's clamp (the schema `Field`'s `Range`) and the
@@ -20,7 +21,7 @@ namespace pollen::desktop::config::schema {
   // Shell.
   inline constexpr Range<float> kAnimationSpeedRange{0.1F, 4.0F, 0.05F};
   inline constexpr Range<float> kCornerRadiusScaleRange{0.0F, 2.0F, 0.05F};
-  inline constexpr Range<std::int64_t> kFontSizeRange{10, 24, 1};
+  inline constexpr Range<std::int64_t> kFontSizeRange{ipc::fonts::minSize, ipc::fonts::maxSize, 1};
   inline constexpr Range<std::int64_t> kFontWeightRange{100, 1000, 100};
   inline constexpr Range<std::int64_t> kLauncherWidthRange{560, 1100, 10};
   inline constexpr Range<std::int64_t> kNotificationWidthRange{240, 500, 10};

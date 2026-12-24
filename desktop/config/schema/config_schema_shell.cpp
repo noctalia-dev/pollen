@@ -5,6 +5,7 @@
 #include "config/schema/engine.h"
 #include "config/schema/ranges.h"
 #include "core/input/key_chord.h"
+#include "pollen-desktop-ipc/fonts.h"
 
 #include <optional>
 #include <string>
@@ -168,8 +169,9 @@ namespace pollen::desktop::config::schema {
     const Schema<ShellConfig::FontConfig>& shellFontSchema() {
       using Font = ShellConfig::FontConfig;
       static const Schema<Font> s = {
-          trimmedStringField(&Font::family, "family"),
-          field(&Font::size, "size", kFontSizeRange),
+          trimmedStringField(&Font::family, ipc::fonts::family),
+          trimmedStringField(&Font::monospace, ipc::fonts::monospace),
+          field(&Font::size, ipc::fonts::size, kFontSizeRange),
       };
       return s;
     }

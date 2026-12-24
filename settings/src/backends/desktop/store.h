@@ -14,6 +14,7 @@ namespace pollen::desktop {
       std::string path;
       std::string wallpaper; // A file, or "color:#rrggbb". The one chosen last when displays differ.
       std::string systemIconTheme;
+      text::FontFamilies systemFonts;
       Json base, overrides, effective, palette, magnifiedDocks, pluginWidgets, homeControls;
       bool operator==(const Snapshot&) const = default;
     };

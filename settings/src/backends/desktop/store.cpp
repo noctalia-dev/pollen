@@ -6,6 +6,7 @@
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/dock.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/gtk.h"
 
 #include <algorithm>
@@ -147,10 +148,15 @@ namespace pollen::desktop {
     if (!result) {
       return std::unexpected(result.error());
     }
+    const auto& fonts = lookup(*result, ipc::fonts::system);
     return Snapshot{
         .path = result->at("overrides_path").get<std::string>(),
         .wallpaper = result->value("wallpaper_path", ""),
         .systemIconTheme = result->value(ipc::gtk::systemIconTheme, ""),
+        .systemFonts = fonts.is_object()
+            ? text::
+                  FontFamilies{fonts.value(ipc::fonts::family, "sans-serif"), fonts.value(ipc::fonts::monospace, "monospace")}
+            : text::FontFamilies{},
         .base = std::move(result->at("base")),
         .overrides = std::move(result->at("overrides")),
         .effective = std::move(result->at("effective")),
@@ -179,6 +185,7 @@ namespace pollen::desktop {
   }
 
   void Store::apply(Model& model, Snapshot snapshot) {
+    model.systemFonts = snapshot.systemFonts;
     if (!writable()) {
       model.palettes = paletteNames(m_socket);
       model.builtinTemplates = builtinTemplates(m_socket);

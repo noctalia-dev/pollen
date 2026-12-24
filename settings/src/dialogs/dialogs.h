@@ -25,6 +25,8 @@ namespace pollen {
     // Opens a dialog and focuses the control keyed `focus`. While one is open this rebuilds it in place.
     // An option list starts at `optionsScroll`.
     void open(Describe describe, std::string focus = {}, float optionsScroll = 0);
+    // A choice returns to the enclosing form, if any, with focus back on the trigger.
+    void openPicker(std::function<Dialog(std::function<void()>)> describe, std::string focus);
     // Describes and builds the open dialog again, keeping the scroll position.
     void rebuild();
     void rebuild(std::string focus);

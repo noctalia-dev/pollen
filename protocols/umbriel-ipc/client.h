@@ -17,6 +17,7 @@ namespace pollen::umbriel::ipc {
 
   Reply action(std::string_view socket, nlohmann::json fields, Deadline deadline);
   Reply lock(std::string_view socket, Deadline deadline);
+  Reply xwaylandSettings(std::string_view socket, std::string_view font, std::string_view iconTheme, Deadline deadline);
   Reply activateWorkspace(std::string_view socket, std::string_view id, std::string_view output, Deadline deadline);
   Reply windows(std::string_view socket, Deadline deadline);
   Reply layers(std::string_view socket, Deadline deadline);

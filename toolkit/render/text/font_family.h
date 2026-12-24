@@ -6,10 +6,18 @@
 
 namespace text {
 
-  // `configured` (trimmed) if non-empty, else fontconfig's "sans-serif". Toolkit settings such as GTK's are ignored.
-  [[nodiscard]] std::string resolveFontFamily(std::string_view configured);
+  enum class FontRole { Interface, Monospace };
+
+  struct FontFamilies {
+    std::string regular = "sans-serif";
+    std::string monospace = "monospace";
+    bool operator==(const FontFamilies&) const = default;
+  };
+
+  // Empty families use the corresponding fontconfig alias.
+  [[nodiscard]] std::string resolveFontFamily(std::string_view configured, FontRole role = FontRole::Interface);
 
   // Installed families sorted case-insensitively, listed once per process.
-  [[nodiscard]] const std::vector<std::string>& installedFontFamilies();
+  [[nodiscard]] const std::vector<std::string>& installedFontFamilies(FontRole role = FontRole::Interface);
 
 } // namespace text

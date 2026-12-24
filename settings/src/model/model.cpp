@@ -2,6 +2,7 @@
 
 #include "catalog/value_codec.h"
 #include "pollen-desktop-ipc/control_center.h"
+#include "pollen-desktop-ipc/fonts.h"
 
 #include <algorithm>
 #include <map>
@@ -82,6 +83,18 @@ namespace pollen {
   }
 
   const Value& Model::get(std::string_view id) const { return get(setting(id)); }
+
+  std::string Model::fontFamily(const Setting& field) const {
+    namespace fonts = desktop::ipc::fonts;
+    const auto& value = std::get<std::string>(get(field));
+    if (!value.empty()) {
+      return value;
+    }
+    if (!field.inheritsFrom.empty()) {
+      return fontFamily(setting(field.inheritsFrom));
+    }
+    return field.id == fonts::id(fonts::monospace) ? systemFonts.monospace : systemFonts.regular;
+  }
 
   bool Model::matchesConditions(const std::vector<Condition>& conditions) const {
     return std::ranges::all_of(conditions, [this](const Condition& c) {

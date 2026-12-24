@@ -2,6 +2,7 @@
 
 #include "catalog/catalog.h"
 #include "model/settings_state.h"
+#include "render/text/font_family.h"
 
 #include <array>
 #include <set>
@@ -170,6 +171,7 @@ namespace pollen {
     Model();
     const Value& get(const Setting& s) const;
     const Value& get(std::string_view id) const;
+    std::string fontFamily(const Setting& field) const;
     bool isVisible(const Setting& s) const;
     bool isEnabled(const Setting& s) const;
     bool hasDependents(std::string_view id) const;
@@ -260,6 +262,7 @@ namespace pollen {
       StringList outputs;
     };
     std::vector<AppTemplate> builtinTemplates;
+    text::FontFamilies systemFonts;
     StringList palettes{"Pollen"};
     StringList pluginSources;
     struct PluginWidget {

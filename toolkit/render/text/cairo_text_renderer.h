@@ -2,6 +2,7 @@
 
 #include "render/core/mat3.h"
 #include "render/core/renderer.h"
+#include "render/text/font_family.h"
 #include "render/text/text_rasterizer.h"
 
 #include <cstddef>
@@ -47,7 +48,8 @@ public:
   void initialize(RenderBackend* backend, TextureManager* textures);
   void cleanup();
 
-  void setFontFamily(std::string family);
+  const text::FontFamilies& fontFamilies() const noexcept { return m_fontFamilies; }
+  void setFontFamilies(text::FontFamilies families);
   void setBaseDirection(bool rtl);
   void notifyFontConfigChanged();
 
@@ -62,7 +64,7 @@ public:
       TextRasterScale scale, std::string_view text, const TextFont& font = {}, float maxWidth = 0.0F, int maxLines = 0,
       TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
   );
-  // Metrics of `font` (an empty family = the active family set by setFontFamily()).
+  // Metrics of `font` (an empty family = the active family set by setFontFamilies()).
   TextMetrics measureFont(TextRasterScale scale, const TextFont& font = {}) const;
   void measureCursorStops(
       TextRasterScale scale, std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
@@ -178,7 +180,7 @@ private:
 
   bool m_fontConfigInitialized = false;
   std::uint64_t m_syncedFontGeneration = 0;
-  std::string m_fontFamily = "sans-serif";
+  text::FontFamilies m_fontFamilies;
   bool m_baseDirRtl = false;
 
   PangoFontMap* m_fontMap = nullptr;      // owned

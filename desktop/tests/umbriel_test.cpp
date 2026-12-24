@@ -23,7 +23,7 @@ namespace {
       TEST_CHECK(wl_global_create(
           server, &wl_output_interface, 4, name,
           [](wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
-            auto* resource = wl_resource_create(client, &wl_output_interface, version, id);
+            auto* resource = wl_resource_create(client, &wl_output_interface, static_cast<int>(version), id);
             TEST_CHECK(resource);
             wl_output_send_name(resource, static_cast<const char*>(data));
             wl_output_send_done(resource);
@@ -150,26 +150,30 @@ namespace {
     TEST_CHECK(listener >= 0);
     TEST_CHECK(bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0);
     TEST_CHECK(listen(listener, 2) == 0);
-    auto acceptSubscription = [&] {
+    auto acceptRequest = [&](std::string_view command, const json& args = nullptr) {
       const int peer = accept(listener, nullptr, nullptr);
       TEST_CHECK(peer >= 0);
       char request[512];
       const auto size = recv(peer, request, sizeof(request), MSG_DONTWAIT);
       TEST_CHECK(size > 0 && request[size - 1] == '\n');
-      TEST_CHECK(json::parse(request, request + size).at("cmd") == "subscribe");
+      const auto message = json::parse(request, request + size);
+      TEST_CHECK(message.at("cmd") == command);
+      if (!args.is_null()) {
+        TEST_CHECK(message.at("args") == args);
+      }
       return peer;
     };
     auto publish = [](int peer, std::string_view data) {
       TEST_CHECK(send(peer, data.data(), data.size(), MSG_NOSIGNAL) == static_cast<ssize_t>(data.size()));
     };
     umbriel::EventStream desktop(state);
-    int peer = acceptSubscription();
+    int peer = acceptRequest("subscribe");
     bool refused = false;
     pollen::umbriel::ipc::EventConnection slow({"windows"}, [&](std::string_view event, json&&) {
       refused = event == "windows";
       return false;
     });
-    const int slowPeer = acceptSubscription();
+    const int slowPeer = acceptRequest("subscribe");
     constexpr std::string_view windows =
         R"({"event":"windows","data":[{"id":"a","workspace":"42","active":true,"minimized":false,"minimizable":true}]}
 )";
@@ -189,10 +193,17 @@ namespace {
     TEST_CHECK(
         !state.focusedWindowId() && state.windows().empty() && !state.isOverviewOpen() && !state.keyboardLayout()
     );
+    // Keep only the latest desktop choices while disconnected. A missing reply must not stall subscriptions.
+    desktop.setXwaylandSettings("Previous 11", "First");
+    desktop.setXwaylandSettings("Example Sans 11.25", "Second");
     const int timeout = desktop.pollTimeoutMs();
     TEST_CHECK(timeout >= 0 && poll(nullptr, 0, timeout) == 0);
     desktop.dispatch({}, 0);
-    peer = acceptSubscription();
+    peer = acceptRequest("subscribe");
+    close(acceptRequest("xwayland-settings", {"Example Sans 11.25", "Second"}));
+    desktop.setXwaylandSettings("Example Sans 11.25", "Second");
+    pollfd pending{listener, POLLIN, 0};
+    TEST_CHECK(poll(&pending, 1, 0) == 0);
     publish(
         peer,
         R"({"event":"windows","data":[{"id":"b","workspace":"43","active":true,"minimized":false,"minimizable":true}]}

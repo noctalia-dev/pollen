@@ -21,6 +21,7 @@
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
+#include "ui/font_control.h"
 #include "ui/picker_field.h"
 #include "ui/style.h"
 #include "ui/ui_parts.h"
@@ -374,9 +375,12 @@ namespace pollen {
       return toggle;
     }
     case Control::FontFamily:
+      return fontFamilyControl(m_page.dialogs, m_page.model, s, width, active, [this, &s](const Value& next) {
+        change(s, next);
+      });
     case Control::FontWeight: {
-      auto select = fontControl(m_page.model, s, width, active, [this, &s](const Value& next) { change(s, next); });
-      // Fits only the current choice: there can be hundreds of fonts, and the menu grows to fit them.
+      auto select =
+          fontWeightControl(m_page.model, s, width, active, [this, &s](const Value& next) { change(s, next); });
       select->setSize(
           selectWidth(m_page.renderer(), {std::string(select->selectedText())}, width), Style::controlHeight
       );

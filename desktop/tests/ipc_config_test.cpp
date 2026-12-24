@@ -296,8 +296,8 @@ presentation = "card"
       writeFile(data / "icons" / id / "index.theme", "[Icon Theme]\nName=Sample\nDirectories=scalable/apps\n");
     }
     const auto gtk3 = home / "gtk-3.0/settings.ini";
-    writeFile(home / "gtk-4.0/settings.ini", "[Settings]\ngtk-icon-theme-name=Test-gtk4\n");
-    writeFile(gtk3, "[Settings]\ngtk-icon-theme-name=\"Test-gtk3\"\n");
+    writeFile(home / "gtk-4.0/settings.ini", "[Settings]\ngtk-icon-theme-name=Test-gtk4\ngtk-font-name=Test Four 13\n");
+    writeFile(gtk3, "[Settings]\ngtk-icon-theme-name=\"Test-gtk3\"\ngtk-font-name=\"Test Three Bold 11\"\n");
 
     if (g_autoptr(GSettings) prefs = pollen::desktop::config::interfaceSettings("icon-theme")) {
       TEST_CHECK(g_settings_set_string(prefs, "icon-theme", "Test-interface"));
@@ -306,10 +306,11 @@ presentation = "card"
       TEST_CHECK(g_settings_set_string(prefs, "icon-theme", "Test-uninstalled"));
     }
     config.forceReload();
-    TEST_CHECK(config.iconTheme() == "Test-gtk3");
+    TEST_CHECK(config.iconTheme() == "Test-gtk3" && config.fontFamilies().regular == "Test Three");
     writeFile(gtk3, "[Settings]\ngtk-icon-theme-name=../icons\n");
-    TEST_CHECK(config.refreshSystemIconTheme() && config.iconTheme() == "Test-gtk4");
-    TEST_CHECK(!config.refreshSystemIconTheme());
+    TEST_CHECK(config.refreshInterfaceSettings() && config.iconTheme() == "Test-gtk4");
+    TEST_CHECK(!config.refreshInterfaceSettings());
+    TEST_CHECK(config.fontFamilies().regular == "Test Four" && !config.fontFamilies().monospace.empty());
     TEST_CHECK(config.config().shell.iconTheme.empty());
     TEST_CHECK(config.configDumpJson().at(ipc::gtk::systemIconTheme) == "Test-gtk4");
   }
@@ -371,6 +372,69 @@ presentation = "card"
     overrides["input"]["cursor"]["size"] = -1;
     TEST_CHECK(!sync.applyPointer(overrides, both));
     TEST_CHECK(!g_settings_get_user_value(cursor, "cursor-theme"));
+  }
+
+  void checkFontSync(ConfigService& config) {
+    using pollen::desktop::config::interfaceSettings;
+    using pollen::desktop::theme::GtkThemeSync;
+    g_autoptr(GSettings) prefs = interfaceSettings("font-name");
+    g_autoptr(GSettings) mono = interfaceSettings("monospace-font-name");
+    if (!prefs || !mono) {
+      return; // GSettings is optional.
+    }
+    const auto value = [&](const char* key) -> std::string {
+      g_autofree char* current = g_settings_get_string(prefs, key);
+      return current;
+    };
+    TEST_CHECK(g_settings_set_string(prefs, "font-name", "Before 11"));
+    TEST_CHECK(g_settings_set_string(prefs, "monospace-font-name", "Before Mono 10"));
+    TEST_CHECK(config.refreshInterfaceSettings());
+    TEST_CHECK(config.fontFamilies().regular == "Before" && config.fontFamilies().monospace == "Before Mono");
+    const auto initialMono = value("monospace-font-name");
+    // Upgrading with an existing family must not take over the shared preference.
+    TEST_CHECK(config.applyOverridesJson(json{{"shell.font.family", "Existing"}}, nullptr, false));
+    GtkThemeSync fonts(config);
+    fonts.apply();
+    TEST_CHECK(value("font-name") == "Before 11");
+    const auto change = [&](const json& fields) {
+      TEST_CHECK(config.applyOverridesJson(fields, nullptr, false));
+      fonts.apply();
+    };
+    change({{"shell.font.family", "Inter"}});
+    TEST_CHECK(value("font-name") == "Inter 10.5" && value("monospace-font-name") == initialMono);
+    change({{"shell.font.monospace", "Fira Code"}});
+    TEST_CHECK(value("monospace-font-name") == "Fira Code 10.5");
+    change({{"shell.font.size", 15}});
+    TEST_CHECK(value("font-name") == "Inter 11.25" && value("monospace-font-name") == "Fira Code 11.25");
+    TEST_CHECK(g_settings_set_string(prefs, "font-name", "External 12"));
+    change({{"bar.default.font.family", "Local"}});
+    TEST_CHECK(config.config().bars.front().font.family == "Local");
+    GtkThemeSync restarted(config);
+    restarted.apply();
+    TEST_CHECK(value("font-name") == "External 12" && value("monospace-font-name") == "Fira Code 11.25");
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+    restarted.apply();
+    TEST_CHECK(value("font-name") == "External 12" && value("monospace-font-name") == initialMono);
+    TEST_CHECK(config.fontFamilies().regular == "External" && config.fontFamilies().monospace == "Before Mono");
+    TEST_CHECK(config.applyOverridesJson(json{{"shell.font.size", 16}}, nullptr, false));
+    restarted.apply();
+    TEST_CHECK(value("font-name") == "External 12" && value("monospace-font-name") == "Before Mono 12");
+    TEST_CHECK(config.applyOverridesJson(json{{"shell.font.monospace", "Fira Code"}}, nullptr, false));
+    restarted.apply();
+    TEST_CHECK(config.applyOverridesJson(nullptr, json::array({"shell.font.monospace"}), false));
+    restarted.apply();
+    TEST_CHECK(value("monospace-font-name") == "Before Mono 12");
+    TEST_CHECK(g_settings_set_string(prefs, "font-name", "Another 11"));
+    TEST_CHECK(config.applyOverridesJson(json{{"bar.default.font.family", "Local"}}, nullptr, false));
+    restarted.apply();
+    GtkThemeSync afterRestart(config);
+    afterRestart.apply();
+    TEST_CHECK(value("font-name") == "Another 11");
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+    afterRestart.apply();
+    TEST_CHECK(value("font-name") == "Another 11" && value("monospace-font-name") == initialMono);
+    g_settings_reset(prefs, "monospace-font-name");
+    g_settings_reset(prefs, "font-name");
   }
 
   void checkImplicitBars(ConfigService& config) {
@@ -487,6 +551,7 @@ int main(int argc, char** argv) {
   checkGtkThemes(config, dataHome);
   checkIconTheme(config, configHome, dataHome);
   checkInterfaceSync(config);
+  checkFontSync(config);
   checkImplicitBars(config);
   checkPluginWidgets(config, tmp.path / "plugins");
 

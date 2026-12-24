@@ -50,7 +50,8 @@ _settings_model = static_library('settings-model',
   cpp_args: pollen_cpp_args,
 )
 
-_settings_controls = files('src/ui/slider_control.cpp', 'src/ui/font_control.cpp', 'src/ui/display_map.cpp',
+_settings_controls = files('src/dialogs/dialog.cpp', 'src/dialogs/dialogs.cpp',
+  'src/ui/slider_control.cpp', 'src/ui/font_control.cpp', 'src/ui/display_map.cpp',
   'src/ui/reorder_chip.cpp', 'src/features/apps/startup_view.cpp', 'src/app/navigation.cpp')
 
 executable('pollen-settings',
@@ -60,7 +61,7 @@ executable('pollen-settings',
   'src/app/settings_window.cpp', 'src/app/config_sync.cpp',
   'src/app/toast.cpp', 'src/app/tooltip.cpp',
   'src/app/header.cpp', 'src/app/problem_panel.cpp',
-  'src/dialogs/dialog.cpp', 'src/dialogs/dialogs.cpp', 'src/dialogs/picker_dialog.cpp',
+  'src/dialogs/picker_dialog.cpp',
   'src/ui/setting_controls.cpp', 'src/ui/picker_field.cpp',
   'src/features/cursors/picker.cpp',
   'src/features/apps/app_dialogs.cpp', 'src/features/apps/app_icon.cpp', 'src/features/apps/app_picker.cpp',

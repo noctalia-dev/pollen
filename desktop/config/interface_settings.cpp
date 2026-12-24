@@ -1,9 +1,12 @@
 #include "config/interface_settings.h"
 
+#include "config/config_service.h"
 #include "icons/icon_theme_config.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <pango/pangocairo.h>
 
 namespace pollen::desktop::config {
   namespace fs = std::filesystem;
@@ -11,6 +14,53 @@ namespace pollen::desktop::config {
     std::vector<fs::path> gtkSettingsFiles() {
       const fs::path home = g_get_user_config_dir();
       return {home / "gtk-3.0/settings.ini", home / "gtk-4.0/settings.ini"};
+    }
+
+    template <class Parse> std::string gtkPreference(const char* key, Parse parse) {
+      for (const auto& path : gtkSettingsFiles()) {
+        g_autoptr(GKeyFile) file = g_key_file_new();
+        if (g_key_file_load_from_file(file, path.c_str(), G_KEY_FILE_NONE, nullptr)) {
+          g_autofree char* value = g_key_file_get_string(file, "Settings", key, nullptr);
+          if (value) {
+            if (auto name = parse(StringUtils::unquote(StringUtils::trim(value))); !name.empty()) {
+              return name;
+            }
+          }
+        }
+      }
+      return {};
+    }
+
+    std::string family(const std::string& value) {
+      g_autoptr(PangoFontDescription) desc = pango_font_description_from_string(value.c_str());
+      const char* name = desc ? pango_font_description_get_family(desc) : nullptr;
+      return name ? StringUtils::trim(name) : std::string{};
+    }
+
+    std::string accountFont(const ConfigService& config, InterfacePreference pref) {
+      g_autoptr(GSettings) settings = interfaceSettings(pref.key);
+      g_autoptr(GVariant) value = settings ? g_settings_get_user_value(settings, pref.key) : nullptr;
+      if (!value) {
+        return {};
+      }
+      const char* current = g_variant_get_string(value, nullptr);
+      // Never inherit our own published family. Reset and size-only changes use the previous choice (ipc_config_test).
+      const auto saved = config.stateStringArray(pref.owner, kBackup);
+      if (saved && !saved->empty() && saved->front() == current) {
+        return saved->size() == 2 ? family(saved->back()) : std::string{};
+      }
+      return family(current);
+    }
+
+    std::string matchedFamily(const char* alias) {
+      g_autoptr(PangoContext) context = pango_font_map_create_context(pango_cairo_font_map_get_default());
+      g_autoptr(PangoFontDescription) desc = pango_font_description_new();
+      pango_font_description_set_family(desc, alias);
+      pango_font_description_set_absolute_size(desc, ipc::fonts::defaultSize * PANGO_SCALE);
+      g_autoptr(PangoFont) font = pango_context_load_font(context, desc);
+      g_autoptr(PangoFontDescription) actual = font ? pango_font_describe(font) : nullptr;
+      const char* name = actual ? pango_font_description_get_family(actual) : nullptr;
+      return name ? name : alias;
     }
   } // namespace
 
@@ -28,7 +78,7 @@ namespace pollen::desktop::config {
     return g_settings_new_full(schema, nullptr, nullptr);
   }
 
-  std::vector<fs::path> iconPreferenceFiles() {
+  std::vector<fs::path> interfacePreferenceFiles() {
     auto paths = gtkSettingsFiles();
     // A write to the usual dconf database is a hint to re-read GSettings. Other backends use the periodic check.
     paths.push_back(fs::path(g_get_user_config_dir()) / "dconf/user");
@@ -45,32 +95,31 @@ namespace pollen::desktop::config {
   }
 
   std::string systemIconTheme() {
-    const auto installed = [](const char* value) -> std::string {
-      if (value) {
-        auto name = StringUtils::unquote(StringUtils::trim(value));
-        if (iconThemeInstalled(name)) {
-          return name;
-        }
-      }
-      return {};
-    };
-
+    const auto installed = [](const std::string& name) { return iconThemeInstalled(name) ? name : std::string{}; };
     constexpr char iconKey[] = "icon-theme";
     if (g_autoptr(GSettings) settings = interfaceSettings(iconKey)) {
       g_autofree char* value = g_settings_get_string(settings, iconKey);
-      if (auto name = installed(value); !name.empty()) {
+      if (auto name = installed(StringUtils::unquote(StringUtils::trim(value))); !name.empty()) {
         return name;
       }
     }
-    for (const auto& path : gtkSettingsFiles()) {
-      g_autoptr(GKeyFile) file = g_key_file_new();
-      if (g_key_file_load_from_file(file, path.c_str(), G_KEY_FILE_NONE, nullptr)) {
-        g_autofree char* value = g_key_file_get_string(file, "Settings", "gtk-icon-theme-name", nullptr);
-        if (auto name = installed(value); !name.empty()) {
-          return name;
-        }
-      }
+    return gtkPreference("gtk-icon-theme-name", installed);
+  }
+
+  std::string fontName(const std::string& family, int pixels) {
+    g_autoptr(PangoFontDescription) desc = pango_font_description_new();
+    pango_font_description_set_family(desc, family.c_str());
+    pango_font_description_set_size(desc, static_cast<int>(ipc::fonts::points(pixels) * PANGO_SCALE));
+    g_autofree char* name = pango_font_description_to_string(desc);
+    return name;
+  }
+
+  text::FontFamilies systemFonts(const ConfigService& config) {
+    auto regular = accountFont(config, kInterfaceFont);
+    if (regular.empty()) {
+      regular = gtkPreference("gtk-font-name", family);
     }
-    return {};
+    auto mono = accountFont(config, kMonospaceFont);
+    return {regular.empty() ? matchedFamily("sans-serif") : regular, mono.empty() ? matchedFamily("monospace") : mono};
   }
 } // namespace pollen::desktop::config

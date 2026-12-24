@@ -1,15 +1,20 @@
 #include "app/navigation.h"
 #include "core/application_identity.h"
+#include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
+#include "dialogs/dialogs.h"
 #include "features/apps/startup_view.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/bluetooth.h"
 #include "pollen-desktop-ipc/network.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
+#include "render/text/font_family.h"
 #include "test_check.h"
 #include "ui/controls/drag_source.h"
 #include "ui/controls/drop_zone.h"
 #include "ui/drag_drop_controller.h"
+#include "ui/font_control.h"
 #include "ui/ui_parts.h"
 #include "ui_test_renderer.h"
 
@@ -48,7 +53,7 @@ namespace {
     for (const auto* id : {"displays", "sound"}) {
       const auto it = std::ranges::find(domains(), id, &Domain::id);
       TEST_CHECK(it != domains().end());
-      auto& button = child<Button>(*list->content(), it - domains().begin());
+      auto& button = child<Button>(*list->content(), static_cast<std::size_t>(it - domains().begin()));
       button.inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
       TEST_CHECK(nav.atCategory() && nav.location() == (Location{id, id}));
     }
@@ -86,7 +91,7 @@ namespace {
     const parts::ReorderLane bar{controller, parts::ReorderKind::Bar, "bar", true};
     const auto captionHeight = [&](std::string_view title) {
       std::vector<std::unique_ptr<Button>> actions;
-      for (auto glyph : {"settings", "x"}) {
+      for (const auto* glyph : {"settings", "x"}) {
         actions.push_back(parts::button("", glyph, {}, ButtonVariant::Ghost, Style::controlHeightSm));
       }
       auto& config = *actions.front();
@@ -459,21 +464,72 @@ namespace {
   void fonts() {
     Model model;
     model.selectWidget("clock");
-    const auto select = [&](const Setting& field) {
-      return parts::fontControl(model, field, 240, true, [&](Value next) {
-        TEST_CHECK(model.set(field, std::move(next)));
-      });
+    Input::setValidateKeyMatcher([](auto key, auto mods) { return !mods && KeySymbol::isEnter(key); });
+    InputDispatcher input;
+    Dialogs dialogs({input, [] {}, [] {}, [] {}});
+    const auto apply = [&](const Setting& field) {
+      return [&](Value next) { TEST_CHECK(model.set(field, std::move(next))); };
     };
-    TEST_CHECK(model.set(setting("shell.font.family"), std::string("Inter")));
-    auto shell = select(setting("shell.font.family"));
-    TEST_CHECK(shell->selectedText() == "Inter");
-    shell->setSelectedIndex(0);
-    TEST_CHECK(std::get<std::string>(model.get("shell.font.family")).empty());
-    TEST_CHECK(model.set(setting("bar.font.family"), std::string("Unavailable Family")));
-    auto family = select(setting("bar.font.family"));
-    TEST_CHECK(family->selectedText() == "Unavailable Family");
-    family->setSelectedIndex(0);
-    TEST_CHECK(std::get<std::string>(model.get("bar.font.family")).empty());
+    for (const auto* key : {"shell.font.family", "shell.font.monospace", "bar.font.family"}) {
+      const auto& field = setting(key);
+      TEST_CHECK(model.set(field, std::string("Unlisted Family")));
+      auto control = parts::fontFamilyControl(dialogs, model, field, 240, true, apply(field));
+      auto& line = field.inheritsFrom.empty() ? child<Flex>(*control, 0) : *control;
+      auto& trigger = child<Button>(line, 0);
+      TEST_CHECK(trigger.label()->text() == "Unlisted Family");
+      child<Button>(line, 1).inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+      TEST_CHECK(model.get(field) == Value{""});
+      TEST_CHECK(!field.scalar() || !model.changed(field));
+    }
+    const auto& mono = setting("shell.font.monospace");
+    TEST_CHECK(mono.essential && setting("shell.font.family").essential);
+    UiTestRenderer renderer;
+    auto root = ui::box({.width = 740, .height = 640});
+    auto control = parts::fontFamilyControl(dialogs, model, mono, 240, true, apply(mono));
+    child<Button>(child<Flex>(*control, 0), 0).inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+    dialogs.sync(*root, renderer);
+    TEST_CHECK(dialogs.visible() && input.focusedArea());
+    if (const auto& families = ::text::installedFontFamilies(::text::FontRole::Monospace); !families.empty()) {
+      input.focusedArea()->dispatchKey(XKB_KEY_Return, '\r', 0, true);
+      TEST_CHECK(!dialogs.isOpen() && model.get(mono) == Value{families.front()});
+    } else {
+      dialogs.close();
+    }
+    dialogs.sync(*root, renderer);
+    // A widget picker returns to its form, including when a filter found no results.
+    bool closed = false;
+    dialogs.open([&] {
+      return Dialog{.title = "Widget", .content = FormContent{.fill = [](ScrollView&) {}}, .onClose = [&] {
+                      closed = true;
+                    }};
+    });
+    dialogs.sync(*root, renderer);
+    const auto& local = setting("widget.common.font.family");
+    auto widgetFamily = parts::fontFamilyControl(dialogs, model, local, 240, true, apply(local));
+    child<Button>(*widgetFamily, 0).inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+    dialogs.sync(*root, renderer);
+    TEST_CHECK(dialogs.visible() && input.focusedArea());
+    for (int i = 0; i < 12; ++i) {
+      input.focusedArea()->dispatchKey('z', 'z', 0, true);
+    }
+    dialogs.sync(*root, renderer);
+    input.focusedArea()->dispatchKey(XKB_KEY_Return, '\r', 0, true);
+    TEST_CHECK(dialogs.isOpen() && !closed && model.get(local) == Value{""});
+    for (int i = 0; i < 12; ++i) {
+      input.focusedArea()->dispatchKey(XKB_KEY_BackSpace, 0, 0, true);
+    }
+    dialogs.sync(*root, renderer);
+    if (!::text::installedFontFamilies().empty()) {
+      input.focusedArea()->dispatchKey(XKB_KEY_Return, '\r', 0, true);
+      dialogs.sync(*root, renderer);
+      TEST_CHECK(dialogs.isOpen() && !closed && model.get(local) == Value{::text::installedFontFamilies().front()});
+    }
+    dialogs.close();
+    dialogs.sync(*root, renderer);
+    TEST_CHECK(closed);
+    const auto select = [&](const Setting& field) {
+      return parts::fontWeightControl(model, field, 240, true, apply(field));
+    };
     auto weight = select(setting("bar.font.weight"));
     TEST_CHECK(weight->selectedText() == "Medium");
     auto widget = select(setting("widget.common.font.weight"));
@@ -489,7 +545,7 @@ int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
   KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
-    return key == XKB_KEY_space && mods == 0;
+    return !mods && KeySymbol::isEnterOrSpace(key);
   });
   categoryNavigation();
   sectionNavigation();

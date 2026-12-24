@@ -35,6 +35,20 @@ int main(int argc, char** argv) {
     }
     TEST_CHECK(result && !model.barsPending());
   };
+  TEST_CHECK(model.fontFamily(setting("shell.font.family")) == "Test Four");
+  TEST_CHECK(!model.fontFamily(setting("shell.font.monospace")).empty());
+  TEST_CHECK(model.set(setting("shell.font.monospace"), std::string("Unlisted Mono")));
+  TEST_CHECK(model.set(setting("shell.font.size"), 15));
+  save();
+  TEST_CHECK(store.load(model) && model.get("shell.font.monospace") == Value{"Unlisted Mono"});
+  TEST_CHECK(model.fontFamily(setting("shell.font.monospace")) == "Unlisted Mono");
+  TEST_CHECK(model.get("shell.font.size") == Value{15} && model.get("shell.font.family") == Value{""});
+  TEST_CHECK(model.resetPage("appearance"));
+  save();
+  TEST_CHECK(
+      store.load(model) && model.get("shell.font.monospace") == Value{""} && model.get("shell.font.size") == Value{14}
+  );
+
   const auto& icons = setting("shell.icon_theme");
   TEST_CHECK(store.iconTheme(model) == "Test-gtk4" && model.get(icons) == Value{""});
   TEST_CHECK(model.set(icons, std::string("Removed icon theme")));

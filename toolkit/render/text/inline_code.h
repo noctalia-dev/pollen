@@ -13,7 +13,7 @@ struct Color;
 namespace text {
 
   // Inserts the padding around every inline code run of a layout whose markup was just set.
-  void padInlineCode(PangoLayout* layout, float fontSizePx);
+  void padInlineCode(PangoLayout* layout, float fontSizePx, const char* monospace);
 
   // Byte ranges of the padded inline code runs, edges included.
   std::vector<std::pair<int, int>> inlineCodeRanges(PangoLayout* layout);

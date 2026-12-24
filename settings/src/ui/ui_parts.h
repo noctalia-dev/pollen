@@ -50,9 +50,6 @@ namespace pollen::parts {
       Model& model, const Setting& field, bool active, const std::function<void()>& onChange,
       const std::function<void()>& onCommit = {}
   );
-  std::unique_ptr<Select>
-  fontControl(const Model& model, const Setting& field, float width, bool active, std::function<void(Value)> onChange);
-
   inline auto text(
       std::string_view content, float size = Style::fontSizeBody, ColorRole role = ColorRole::OnSurface,
       FontWeight weight = FontWeight::Normal, int lines = 1

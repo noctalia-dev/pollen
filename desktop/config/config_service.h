@@ -7,6 +7,7 @@
 #include "config/toml.h"
 #include "config/wallpaper_state.h"
 #include "core/timer_manager.h"
+#include "render/text/font_family.h"
 
 #include <cstdint>
 #include <expected>
@@ -60,7 +61,8 @@ public:
   const std::string& iconTheme() const noexcept {
     return m_config.shell.iconTheme.empty() ? m_systemIconTheme : m_config.shell.iconTheme;
   }
-  bool refreshSystemIconTheme();
+  bool refreshInterfaceSettings();
+  text::FontFamilies fontFamilies() const;
   std::shared_ptr<const toml::table> configTable() const noexcept { return m_configTable; }
   bool shouldLockBeforeSuspend() const noexcept { return m_config.lockscreen.lockBeforeSuspend; }
   // Which sections changed in the reload currently being dispatched. Valid while
@@ -187,6 +189,7 @@ private:
 
   Config m_config;
   std::string m_systemIconTheme;
+  text::FontFamilies m_systemFonts;
   ConfigChangeSet m_lastChange;
 
   std::shared_ptr<const toml::table> m_configTable;

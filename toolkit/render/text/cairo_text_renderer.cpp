@@ -410,14 +410,11 @@ void CairoTextRenderer::abandonGlyphTextures() noexcept {
   m_cacheBytes = 0;
 }
 
-void CairoTextRenderer::setFontFamily(std::string family) {
-  if (family.empty()) {
-    family = "sans-serif";
-  }
-  if (m_fontFamily == family) {
+void CairoTextRenderer::setFontFamilies(text::FontFamilies families) {
+  if (m_fontFamilies == families) {
     return;
   }
-  m_fontFamily = std::move(family);
+  m_fontFamilies = std::move(families);
   text::invalidateFontWeightCatalogCache();
   clearCaches();
 }
@@ -456,7 +453,10 @@ void CairoTextRenderer::maybeSyncFontConfig() {
 
 PangoFontDescription* CairoTextRenderer::newFontDescription(TextRasterScale scale, const TextFont& font) const {
   PangoFontDescription* desc = pango_font_description_new();
-  pango_font_description_set_family(desc, font.family.empty() ? m_fontFamily.c_str() : font.family.c_str());
+  const auto& family = font.family.empty() ? m_fontFamilies.regular
+      : font.family == "monospace"         ? m_fontFamilies.monospace
+                                           : font.family;
+  pango_font_description_set_family(desc, family.c_str());
   pango_font_description_set_weight(desc, static_cast<PangoWeight>(font.weight));
   pango_font_description_set_style(desc, font.italic ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL);
   pango_font_description_set_absolute_size(desc, static_cast<double>(rasterFontSize(scale, font)) * PANGO_SCALE);
@@ -479,7 +479,7 @@ PangoLayout* CairoTextRenderer::buildLayout(
 
   if (useMarkup) {
     pango_layout_set_markup(layout, text.data(), static_cast<int>(text.size()));
-    text::padInlineCode(layout, rasterFontSize(scale, font));
+    text::padInlineCode(layout, rasterFontSize(scale, font), m_fontFamilies.monospace.c_str());
   } else {
     pango_layout_set_text(layout, text.data(), static_cast<int>(text.size()));
   }

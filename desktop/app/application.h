@@ -188,7 +188,7 @@ private:
   void onIconThemeChanged();
   void refreshIconConsumers();
   // Applies the effective shell font family and size to the renderer; true if either changed.
-  bool syncShellFont();
+  bool syncShellAppearance();
   void refreshFontConsumers();
   // Points SVG icons of a theme that follows the color scheme at the current palette; true when that changed
   // what they draw, after reloading the cached textures.
@@ -286,8 +286,6 @@ private:
   // What updateIconColorScheme() last applied.
   std::vector<std::string> m_iconColorSchemeRoots;
   Palette m_iconColorSchemePalette;
-  std::string m_appliedFontFamily;
-  float m_appliedTextScale = 0.0F;
   // Outlives the panels, widgets, and layers whose pixel stream views register with it.
   PixelStreamService m_pixelStreamService;
   ThumbnailService m_thumbnailService;

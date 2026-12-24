@@ -179,7 +179,6 @@ namespace pollen {
     bool essential = false;       // Stays visible when the section is collapsed.
     bool scratchpadName = false;  // Renaming retargets scratchpad references.
     bool bareSummary = false;     // Rule summaries show the value without the title.
-    std::string emptyLabelKey;    // Label for the empty choice; default "inherit".
     std::string placeholderKey;
     std::string pairedWith, pairLabelKey; // Shown as one row or summary with this setting.
     std::string inheritsFrom;             // Falls back to this setting while unset.
@@ -308,11 +307,6 @@ namespace pollen {
 
     template <class Self> Self&& bareInSummary(this Self&& self) {
       self.bareSummary = true;
-      return std::forward<Self>(self);
-    }
-
-    template <class Self> Self&& emptyLabel(this Self&& self, std::string key) {
-      self.emptyLabelKey = std::move(key);
       return std::forward<Self>(self);
     }
 

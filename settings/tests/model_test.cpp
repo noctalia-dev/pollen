@@ -335,7 +335,7 @@ namespace {
       for (const auto& [key, counts] : alternatives) {
         essentials += std::ranges::max(counts | std::views::values);
       }
-      TEST_CHECK(essentials <= 16);
+      TEST_CHECK(essentials <= 18);
     }
     // Per-monitor and per-item settings need the selector on their own page. Bar essentials stay on theirs.
     for (const auto& s : settings()) {

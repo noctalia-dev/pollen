@@ -126,7 +126,9 @@ namespace pollen {
 
   bool inherits(const Setting& field, const Value& value) {
     if (field.storage == Storage::Desktop) {
-      return field.control == Control::Color && value == Value{""} && field.id != "wallpaper.fill_color";
+      return value == Value{""}
+      && (field.control == Control::FontFamily
+          || (field.control == Control::Color && field.id != "wallpaper.fill_color"));
     }
     if (const auto* n = std::get_if<std::optional<int>>(&value)) {
       return field.control == Control::OptionalStepper && !*n;

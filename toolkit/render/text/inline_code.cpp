@@ -36,7 +36,7 @@ namespace {
 
 namespace text {
 
-  void padInlineCode(PangoLayout* layout, float fontSizePx) {
+  void padInlineCode(PangoLayout* layout, float fontSizePx, const char* monospace) {
     PangoAttrList* parsed = pango_layout_get_attributes(layout);
     if (parsed == nullptr) {
       return;
@@ -57,6 +57,13 @@ namespace text {
     PangoAttrList* attrs = pango_attr_list_copy(parsed);
     std::string text = pango_layout_get_text(layout);
     const int edge = static_cast<int>(kCodeEdge.size());
+    // Replace the family after identifying <tt> runs and before inserting their padding.
+    for (const auto& [start, end] : runs) {
+      auto* family = pango_attr_family_new(monospace);
+      family->start_index = static_cast<guint>(start);
+      family->end_index = static_cast<guint>(end);
+      pango_attr_list_change(attrs, family);
+    }
     // Insert from the back so earlier offsets stay valid.
     for (const auto& [start, end] : std::views::reverse(runs)) {
       for (const int at : {end, start}) {

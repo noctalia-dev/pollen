@@ -34,8 +34,7 @@ namespace {
   constexpr float kPadV = Style::spaceSm;
   constexpr float kTableColumnGap = Style::spaceMd;
   constexpr float kBorder = Style::borderWidth;
-  // Monospace so grid-mode value columns don't reflow on tiny per-tick content changes
-  // (e.g. rising bitrate). Resolved via fontconfig — respects the user's `monospace` alias.
+  // Keep the grid columns stable when values such as bitrate change.
   constexpr const char* kValueFontFamily = "monospace";
 
   std::unique_ptr<Label> makeTooltipTextLabel(std::string_view text, float fontSize, float maxWidth) {

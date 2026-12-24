@@ -81,6 +81,11 @@ namespace pollen::umbriel::ipc {
     return query(socket, {{"cmd", "lock"}}, deadline, json::value_t::null);
   }
 
+  Reply
+  xwaylandSettings(std::string_view socket, std::string_view font, std::string_view iconTheme, Deadline deadline) {
+    return query(socket, {{"cmd", "xwayland-settings"}, {"args", {font, iconTheme}}}, deadline, json::value_t::null);
+  }
+
   Reply activateWorkspace(std::string_view socket, std::string_view id, std::string_view output, Deadline deadline) {
     return query(socket, {{"cmd", "workspace-activate"}, {"args", {id, output}}}, deadline, json::value_t::null);
   }

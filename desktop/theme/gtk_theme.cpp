@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "config/interface_settings.h"
 #include "core/log.h"
+#include "pollen-desktop-ipc/fonts.h"
 
 #include <charconv>
 #include <filesystem>
@@ -15,17 +16,13 @@ namespace pollen::desktop::theme {
     namespace fs = std::filesystem;
     namespace gtk = ipc::gtk;
     constexpr Logger kLog("gtk-theme");
-    struct Preference {
-      const char* key;
-      const char* owner;
-      const GVariantType* type = G_VARIANT_TYPE_STRING;
-    };
+    using Preference = config::InterfacePreference;
+    using config::kBackup;
 
     const Preference kStyle{"gtk-theme", gtk::key};
     const Preference kIcons{"icon-theme", "icon_theme"};
     const Preference kCursor{"cursor-theme", "cursor_theme"};
     const Preference kSize{"cursor-size", "cursor_size", G_VARIANT_TYPE_INT32};
-    constexpr char kBackup[] = "selection";
 
     // GTK looks for stable minor versions in descending order, then gtk-MAJOR.0.
     bool versionDirectory(std::string_view name, int major) {
@@ -119,7 +116,7 @@ namespace pollen::desktop::theme {
       return saved;
     }
 
-    bool sync(ConfigService& config, Preference pref, const std::string& choice) {
+    bool sync(ConfigService& config, Preference pref, const std::string& choice, bool startup = false) {
       const auto saved = backup(config, pref);
       if (!saved) {
         return false;
@@ -146,7 +143,7 @@ namespace pollen::desktop::theme {
         return config.clearStateOwner(pref.owner);
       }
       // A different desktop took over. Only a new selection may opt back in, even after restart.
-      if (!owns && !saved->empty() && choice == saved->front()) {
+      if (!owns && !saved->empty() && (startup || choice == saved->front())) {
         return true;
       }
       Backup next{choice};
@@ -167,6 +164,17 @@ namespace pollen::desktop::theme {
       }
       return false;
     }
+
+    // A pre-existing override alone does not grant ownership on startup (ipc_config_test).
+    template <class T>
+    bool changedChoice(const ConfigService& config, Preference pref, std::optional<T>& last, const T& choice) {
+      if (last == choice) {
+        return false;
+      }
+      const bool publish = last.has_value() || config.stateContains(pref.owner, kBackup);
+      last = choice;
+      return publish;
+    }
   } // namespace
 
   void GtkThemeSync::apply() {
@@ -179,23 +187,32 @@ namespace pollen::desktop::theme {
       }
     }
 
-    // Only an explicit desktop override can publish an icon choice. Never feed an inherited theme back to GSettings.
+    const auto& fonts = m_config.config().shell.font;
+    const bool sharedSize = m_config.hasOverride({"shell", "font", ipc::fonts::size});
+    const auto resolved = m_config.fontFamilies();
+    const auto shareFont = [&](Preference pref, std::optional<FontChoice>& last, const char* key,
+                               const std::string& configured, const std::string& family) {
+      const bool selected = sharedSize || (!configured.empty() && m_config.hasOverride({"shell", "font", key}));
+      const bool startup = !last;
+      // Changing an inherited family in another desktop is not a request to publish it at Pollen's size.
+      const auto selection = selected ? FontChoice{configured, fonts.size} : FontChoice{};
+      if (changedChoice(m_config, pref, last, selection)
+          && !sync(m_config, pref, selected ? config::fontName(family, fonts.size) : std::string{}, startup)) {
+        kLog.warn("Could not synchronize {}", pref.key);
+      }
+    };
+    shareFont(config::kInterfaceFont, m_interfaceFont, ipc::fonts::family, fonts.family, resolved.regular);
+    shareFont(config::kMonospaceFont, m_monospaceFont, ipc::fonts::monospace, fonts.monospace, resolved.monospace);
+
+    // Never feed an inherited icon theme back to GSettings.
     const std::string icons = m_config.hasOverride({"shell", "icon_theme"}) ? m_config.config().shell.iconTheme : "";
-    if (m_icons == icons) {
-      return;
-    }
-    const bool publish = m_icons.has_value() || m_config.stateContains(kIcons.owner, kBackup);
-    m_icons = icons;
-    if (!publish) {
-      return;
-    }
-    if (!icons.empty() && !config::iconThemeInstalled(icons)) {
+    if (!changedChoice(m_config, kIcons, m_icons, icons) || (!icons.empty() && !config::iconThemeInstalled(icons))) {
       return;
     }
     if (!sync(m_config, kIcons, icons)) {
       kLog.warn("Could not synchronize the icon theme");
     }
-    m_config.refreshSystemIconTheme();
+    m_config.refreshInterfaceSettings();
   }
 
   bool GtkThemeSync::applyPointer(const nlohmann::json& overrides, ipc::gtk::PointerChanges changes) const {

@@ -3,6 +3,7 @@
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/bluetooth.h"
 #include "pollen-desktop-ipc/dock.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "util/string_utils.h"
 
@@ -57,6 +58,7 @@ namespace pollen {
   } // namespace
 
   const std::vector<Setting>& settings() {
+    namespace fonts = desktop::ipc::fonts;
     static const auto all = [] {
       std::vector<Setting> result;
       addPaletteSettings(result);
@@ -67,10 +69,16 @@ namespace pollen {
                   .desktopPercent()
                   .asEssential(),
               toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false).effect(Effect::Theme),
-              fontFamily("shell.font.family", "appearance", "typography", O::Shell, "")
+              fontFamily(fonts::id(fonts::family), "appearance", "typography", O::Shell, "")
                   .effect(Effect::Font)
-                  .emptyLabel("settings.options.sans-serif"),
-              range("shell.font.size", "appearance", "typography", O::Shell, 14, 10, 24, 1, " px")
+                  .asEssential(),
+              fontFamily(fonts::id(fonts::monospace), "appearance", "typography", O::Shell, "")
+                  .effect(Effect::Font)
+                  .asEssential(),
+              range(
+                  fonts::id(fonts::size), "appearance", "typography", O::Shell, fonts::defaultSize, fonts::minSize,
+                  fonts::maxSize, 1, " px"
+              )
                   .effect(Effect::Font)
                   .asEssential(),
               entry("input.cursor.theme", "appearance", "cursor", O::Compositor, "")
@@ -155,7 +163,7 @@ namespace pollen {
               range("bar.widget_spacing", "bars", "layout-spacing", O::Shell, 6, 0, 32, 1, " px"),
               range("bar.radius", "bars", "shape", O::Shell, 12, 0, 80, 1, " px").asEssential(),
               toggle("bar.concave_edge_corners", "bars", "shape", O::Shell, true),
-              fontFamily("bar.font.family", "bars", "widget-defaults", O::Shell, "").inherit("shell.font.family"),
+              fontFamily("bar.font.family", "bars", "widget-defaults", O::Shell, "").inherit(fonts::id(fonts::family)),
               fontWeight("bar.font.weight", "bars", "widget-defaults", O::Shell, 500).weightOf("bar.font.family"),
               toggle("bar.font.italic", "bars", "widget-defaults", O::Shell, false),
               range("bar.font.scale", "bars", "widget-defaults", O::Shell, 100, 20, 250, 1, "%"),

@@ -43,6 +43,20 @@ namespace pollen {
     rebuild(std::move(focus));
   }
 
+  void Dialogs::openPicker(std::function<Dialog(std::function<void()>)> describe, std::string focus) {
+    if (!m_dialog) {
+      open([this, describe = std::move(describe)] { return describe([this] { close(); }); });
+      return;
+    }
+    auto back = [this, parent = m_describe, focus = std::move(focus)] { open(parent, focus); };
+    open([describe = std::move(describe), back, onClose = m_dialog->onClose] {
+      auto picker = describe(back);
+      picker.back = back;
+      picker.onClose = onClose;
+      return picker;
+    });
+  }
+
   void Dialogs::rebuild() {
     m_dirty = true;
     m_host.requestLayout();

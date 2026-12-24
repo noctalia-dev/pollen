@@ -550,7 +550,6 @@ void RenderContext::initialize(GlSharedContext& shared) {
   m_glyphRenderer.initialize(
       paths::libraryAssetPath("fonts/pollen-tabler.ttf").string(), m_backend.get(), &m_backend->textureManager()
   );
-  m_textRenderer.setFontFamily(m_textFontFamily);
   m_textRenderer.setBaseDirection(m_textBaseDirRtl);
   ++m_textMetricsGeneration;
   m_graphicsResetPending = false;
@@ -592,17 +591,17 @@ bool RenderContext::makeCurrent(RenderTarget& target) {
   return m_backend != nullptr && !m_graphicsResetPending && m_backend->makeCurrent(target);
 }
 
-void RenderContext::setTextFontFamily(std::string family) {
-  if (family.empty()) {
-    family = "sans-serif";
-  }
-  if (m_textFontFamily == family) {
-    return;
+bool RenderContext::setTextFontFamily(std::string_view family, std::string_view monospace) {
+  text::FontFamilies families{
+      text::resolveFontFamily(family), text::resolveFontFamily(monospace, text::FontRole::Monospace)
+  };
+  if (m_textRenderer.fontFamilies() == families) {
+    return false;
   }
   makeCurrentNoSurface();
-  m_textFontFamily = std::move(family);
-  m_textRenderer.setFontFamily(m_textFontFamily);
+  m_textRenderer.setFontFamilies(std::move(families));
   ++m_textMetricsGeneration;
+  return true;
 }
 
 float RenderContext::clampTextScale(float scale) noexcept {

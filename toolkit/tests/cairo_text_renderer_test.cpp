@@ -170,6 +170,32 @@ namespace {
     }
   }
 
+  void fontFamiliesCase(CairoTextRenderer& renderer) {
+    constexpr float size = 20.F;
+    const auto width = [&](const std::string& family) {
+      return renderer.measure({}, "iiiiWWWW", {.size = size, .family = family}).width;
+    };
+    const auto code = [&] {
+      return renderer.measure({}, "<tt>iiiiWWWW</tt>", {.size = size}, 0, 0, TextAlign::Start, TextEllipsize::End, true)
+          .width;
+    };
+    const auto original = width("monospace");
+    const auto originalCode = code();
+    renderer.setFontFamilies({.regular = "serif", .monospace = "sans-serif"});
+    TEST_NEAR(width(""), width("serif"), 0.1F);
+    TEST_NEAR(width("monospace"), width("sans-serif"), 0.1F);
+    TEST_NEAR(code() - width("sans-serif"), 2 * 0.3F * size, 1.F);
+    renderer.setFontFamilies({});
+    TEST_NEAR(width("monospace"), original, 0.1F);
+    TEST_NEAR(code(), originalCode, 0.1F);
+    renderer.setFontFamilies(
+        {.monospace = text::resolveFontFamily("Missing Pollen Test Font", text::FontRole::Monospace)}
+    );
+    TEST_NEAR(width("monospace"), original, 0.1F);
+    TEST_NEAR(code(), originalCode, 0.1F);
+    renderer.setFontFamilies({});
+  }
+
   // Inline code reserves its padding in the layout: wider than the same text in the monospace font, by both pads.
   void inlineCodePaddingCase(CairoTextRenderer& renderer) {
     constexpr float fontSize = 20.0F;
@@ -199,6 +225,7 @@ int main() {
   middleEllipsisSpacingCase(renderer, {.family = "monospace"});
   middleEllipsisSpacingCase(renderer, {.family = "Noto Sans"});
   inlineCodePaddingCase(renderer);
+  fontFamiliesCase(renderer);
   fractionalScaleResizeStabilityCase();
   return 0;
 }

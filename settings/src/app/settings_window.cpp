@@ -7,10 +7,10 @@
 #include "features/apps/app_icon.h"
 #include "features/displays/monitors.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "render/animation/motion_service.h"
 #include "render/core/async_texture_cache.h"
 #include "render/render_context.h"
-#include "render/text/font_family.h"
 #include "ui/controls/input.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/scroll_into_view.h"
@@ -561,8 +561,14 @@ namespace pollen {
       m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
     }
     if (effects & Effect::Font) {
-      m_render.setTextFontFamily(::text::resolveFontFamily(selected(m_model, "shell.font.family")));
-      m_render.setTextScale(static_cast<float>(std::get<int>(m_model.get("shell.font.size"))) / Style::fontSizeBody);
+      namespace fonts = desktop::ipc::fonts;
+      m_render.setTextFontFamily(
+          m_model.fontFamily(setting(fonts::id(fonts::family))),
+          m_model.fontFamily(setting(fonts::id(fonts::monospace)))
+      );
+      m_render.setTextScale(
+          static_cast<float>(std::get<int>(m_model.get(fonts::id(fonts::size)))) / Style::fontSizeBody
+      );
     }
     if (effects & Effect::Language) {
       i18n::Service::instance().setLanguage(selected(m_model, "shell.lang"));
