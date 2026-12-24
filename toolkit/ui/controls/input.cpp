@@ -826,7 +826,7 @@ void Input::refreshCaret() {
 }
 
 void Input::applyVisualState() {
-  const bool focused = m_inputArea->focused();
+  const bool focused = m_enabled && m_inputArea->focused();
   const bool clearButtonHovered = m_clearButtonArea->hovered();
   const auto paint = [this](ColorRole role, float strength = 1.0F) {
     return disabledColor(colorSpecFromRole(role), m_enabled ? strength : strength * Style::disabledAlpha);
