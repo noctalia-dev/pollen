@@ -55,11 +55,17 @@ You can reorder bars and edit their settings even if you defined them in a confi
 
 ## Keep related items together
 
-In **Widget sections**, choose **Group widgets**. Select two or more widgets and click **Group**. They keep their order and take the place of the first selected widget in the section. Drag the group by its handle to move them together.
+In **Widget sections**, choose **Group widgets**. Select one or more widgets and click **Group**. They keep their order and take the place of the first selected widget in the section. Drag the group by its handle to move them together.
 
 Open the group to add widgets or reorder them. Turn on **Accordion** to show only the first widget until you move the pointer over it. Turn off the group’s **Background** to keep the widgets together without drawing a box around them.
 
-The group replaces individual widget backgrounds while the widgets are together. Choose **Ungroup** to return the widgets to the section with their own backgrounds.
+## Style widget backgrounds
+
+Open **Bar options → Widget backgrounds** to choose the colors, shape and spacing. Turn on **Show by default** to draw a background behind each widget. To give only the clock a background, leave that off and turn on **Appearance → Background** in the clock’s settings.
+
+Groups show one background by default. Change just the group’s color and it still follows the bar’s shape and spacing. Choose **Use bar value** to undo an override. To give one widget a different color, put it in a group of its own.
+
+While a widget is in a group, its own **Background** switch is hidden. Choose **Ungroup** to restore the individual settings.
 
 ## Move or hide the bar
 

@@ -60,8 +60,8 @@ namespace {
     enabled.widgetKey = "enabled";
     enabled.widget = std::make_shared<WidgetField>();
     auto background = enabled;
-    background.widgetKey = "background.enabled";
-    background.id = "widget.clock.background.enabled";
+    background.widgetKey = "background";
+    background.id = "widget.clock.background";
     background.inheritsFrom = "bar.widget_background.enabled";
     background.initial = false;
 

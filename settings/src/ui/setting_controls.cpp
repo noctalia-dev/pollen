@@ -155,7 +155,7 @@ namespace pollen {
           || (!display && s.inheritsFrom.empty())
           || !page.model.changed(s)
           || s.control == Control::FontFamily
-          || (s.control == Control::Color && s.widgetKey != "background.border_color")) {
+          || s.control == Control::Color) {
         return copy;
       }
       auto reset = button(

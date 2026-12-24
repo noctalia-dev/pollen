@@ -96,6 +96,12 @@ namespace pollen {
     if (editingRule(s)) {
       return true;
     }
+    if (s.storage == Storage::Widget && s.widgetKey == "background") {
+      // Only standalone placements use the widget's own background.
+      return std::ranges::any_of(barSlots, [&](const auto& slot) {
+        return std::ranges::contains(std::get<StringList>(get(slot.id)), m_selectedWidget);
+      });
+    }
     if (s.widget && s.widget->horizontalOnly) {
       const auto& position = std::get<std::string>(get("bar.position"));
       if (position == "Left" || position == "Right") {
@@ -333,8 +339,7 @@ namespace pollen {
         return false;
       }
       if (value == widgetValue(s, true)
-          || ((s.control == Control::FontFamily
-               || (s.control == Control::Color && s.widgetKey != "background.border_color"))
+          || ((s.control == Control::FontFamily || s.control == Control::Color)
               && std::get<std::string>(value).empty())) {
         resetWidgetField(s);
         return true;

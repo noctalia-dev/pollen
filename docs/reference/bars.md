@@ -93,7 +93,7 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 
 ## `[bar.<name>.widget_background]`
 
-These defaults apply to widgets on this bar, not to the bar itself.
+These settings style widget and group backgrounds, not the bar itself. The style still applies when `enabled = false` if a widget or group shows a background.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -147,7 +147,7 @@ Reusing `dock` would share its settings and pins. The name `dock_2` keeps them s
 
 ## `[bar.<name>.monitor.<name>.widget.<name>]`
 
-Override individual settings of a widget on one display without changing its type. Omitted settings follow the shared widget, including when you change it later. Use the same [widget keys](bar-widgets.md) and nested `font`, `background` and `actions` tables as for the shared widget.
+Override individual settings of a widget on one display without changing its type. Omitted settings follow the shared widget, including when you change it later. Use the same [widget keys](bar-widgets.md) and nested `font` and `actions` tables as for the shared widget.
 
 ```toml
 [bar.default.monitor.external]
@@ -158,6 +158,7 @@ enabled = false
 
 [bar.default.monitor.external.widget.clock]
 format = "%H:%M:%S"
+background = false
 ```
 
 ## `[[bar.<name>.group]]`
@@ -189,7 +190,21 @@ enabled = false
 
 ## `[bar.<name>.group.background]`
 
-A group draws one shared background by default. It accepts the same keys as `[bar.<name>.widget_background]` except `thickness`. Set `enabled = false` here to remove the background without hiding the group or disabling its accordion.
+A group draws one shared background by default, even if the bar’s `widget_background.enabled` is `false`. Set `enabled = false` here to remove the background without hiding the group or disabling its accordion.
+
+Each style setting follows `[bar.<name>.widget_background]` unless overridden here. Only the bar sets `thickness`. Set `border_color = ""` to remove an inherited border.
+
+To style just the clock, put `"group:time"` in a bar section instead of `"clock"`:
+
+```toml
+[[bar.main.group]]
+id = "time"
+members = ["clock"]
+
+[bar.main.group.background]
+color = "primary"
+foreground = "on_primary"
+```
 
 ## `[widget.<name>]`
 
@@ -198,6 +213,7 @@ Use a widget’s name in a bar’s `start`, `center` or `end` list. For individu
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `anchor` | bool | `false` | Pin this widget as the center lane's alignment anchor. |
+| `background` | bool |  | Show the bar’s widget background. Omit to follow the bar’s default. Grouped widgets use the group’s background instead. |
 | `color` | color |  | Icon and text color with or without a background. |
 | `custom_label` | string | `""` | Extra text beside the widget. |
 | `enabled` | bool | `true` | Show or hide this widget on the bar. |
@@ -211,17 +227,6 @@ Use a widget’s name in a bar’s `start`, `center` or `end` list. For individu
 | `show_glyph` | bool | `true` | Show the widget icon. |
 | `show_tooltip` | bool |  | Show this widget's hover tooltips. |
 | `type` | string | `"active_window"` | Built-in widget type or plugin entry to use. |
-
-## `[widget.<name>.background]`
-
-Override individual values from `[bar.<name>.widget_background]` using the same keys except `thickness`. Omit a key to follow the bar. Grouped widgets use the group background instead.
-
-```toml
-[widget.clock.background]
-enabled = true
-color = "primary"
-foreground = "on_primary"
-```
 
 ## `[widget.<name>.font]`
 

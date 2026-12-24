@@ -8,6 +8,67 @@
 using nlohmann::json;
 
 namespace {
+  void checkWidgetBackgrounds(ConfigService& config) {
+    using namespace pollen::desktop::config;
+    const auto added = config.applyOverridesJson(
+        json{
+            {"bar.default.center", json::array({"group:time", "group:plain"})},
+            {"bar.default.group",
+             json::array(
+                 {{{"id", "time"}, {"members", json::array({"clock"})}},
+                  {{"id", "plain"},
+                   {"members", json::array({"volume"})},
+                   {"background", {{"border_color", ""}, {"padding", 0}, {"opacity", 0.5}}}}}
+             )},
+            {"bar.default.widget_background.enabled", false},
+            {"bar.default.widget_background.color", "#123456"},
+            {"bar.default.widget_background.border_color", "#abcdef"},
+            {"bar.default.widget_background.border_width", 3},
+            {"bar.default.widget_background.foreground", "#fedcba"},
+            {"bar.default.widget_background.padding", 12},
+            {"bar.default.widget_background.radius", 7},
+            {"bar.default.widget_background.opacity", 0.75},
+            {"widget.clock.background", true},
+            {"bar.default.monitor.desk.widget_background.enabled", true},
+            {"bar.default.monitor.desk.widget_background.color", "#654321"},
+            {"bar.default.monitor.desk.widget_background.padding", 9},
+            {"bar.default.monitor.desk.widget.clock.background", false}
+        },
+        nullptr, false
+    );
+    TEST_CHECK(added);
+    config.forceReload();
+    const auto& current = config.config();
+    auto bar = current.bars.front();
+    TEST_CHECK(bar.groups.size() == 2 && bar.monitorOverrides.size() == 1);
+    const auto clock = resolveBarWidget(current, bar, "clock");
+    const auto inherited = resolveBarWidget(current, bar, "volume");
+    TEST_CHECK(!resolveWidgetBackground(bar, &inherited).enabled);
+    auto expected = resolveWidgetBackground(bar, &clock);
+    TEST_CHECK(expected.enabled && expected.fill == bar.widgetBackgroundColor);
+    TEST_CHECK(expected.border && expected.borderWidth == 3 && expected.foreground);
+    TEST_CHECK(expected.padding == 12 && expected.radius == 7 && expected.opacity == 0.75F);
+    expected.group = "time";
+    TEST_CHECK(resolveWidgetBackground(bar, nullptr, &bar.groups.front()) == expected);
+
+    applyBarMonitorOverride(bar, bar.monitorOverrides.front());
+    const auto localClock = resolveBarWidget(current, bar, "clock");
+    TEST_CHECK(!resolveWidgetBackground(bar, &localClock).enabled);
+    TEST_CHECK(resolveWidgetBackground(bar, &inherited).enabled);
+    TEST_CHECK(bar.widgetBackgroundColor != expected.fill);
+    expected.fill = bar.widgetBackgroundColor;
+    expected.padding = 9;
+    TEST_CHECK(
+        resolveCommonWidgetOptions(bar, &localClock, "clock", bar.scale, &bar.groups.front()).background == expected
+    );
+    expected.group = "plain";
+    expected.border.reset();
+    expected.padding = 0;
+    expected.opacity = 0.5F;
+    TEST_CHECK(resolveWidgetBackground(bar, &inherited, &bar.groups.back()) == expected);
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+  }
+
   void checkMonitorWidgets(ConfigService& config) {
     using namespace pollen::desktop::config;
     const auto added = config.applyOverridesJson(
@@ -56,6 +117,7 @@ namespace {
 } // namespace
 
 void checkBarConfig(ConfigService& config) {
+  checkWidgetBackgrounds(config);
   checkMonitorWidgets(config);
   const auto initial = config.configDumpJson();
   TEST_CHECK(!initial.at("base").contains("bar"));

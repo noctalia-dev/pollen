@@ -31,8 +31,25 @@ namespace pollen::parts {
       Model& model, const Setting& field, bool active, const std::function<void()>& onChange,
       const std::function<void()>& onCommit
   ) {
+    return sliderControl(
+        field, active, [&model, &field] { return std::get<int>(model.get(field)); },
+        [&model, &field, onChange](int value) {
+          if (!model.set(field, value)) {
+            return false;
+          }
+          onChange();
+          return true;
+        },
+        onCommit
+    );
+  }
+
+  std::unique_ptr<Flex> sliderControl(
+      const Setting& field, bool active, const std::function<int()>& read, const std::function<bool(int)>& write,
+      const std::function<void()>& onCommit
+  ) {
     const auto unit = sliderUnit(field.unit);
-    const auto initial = std::get<int>(model.get(field));
+    const auto initial = read();
     auto controls = row(Style::spaceSm);
     auto slider = ui::slider({
         .minValue = field.minimum,
@@ -59,8 +76,8 @@ namespace pollen::parts {
     input->inputArea()->setTabFocusKey(field.id);
     auto* box = input.get();
     input->setOnChange([box](const std::string&) { box->setInvalid(false); });
-    input->setOnSubmit([&field, &model, box, thumb = slider.get(), unit, onChange, onCommit](const std::string& value) {
-      const int before = std::get<int>(model.get(field));
+    input->setOnSubmit([&field, read, write, box, thumb = slider.get(), unit, onCommit](const std::string& value) {
+      const int before = read();
       // An inherited value can be outside the slider range or between steps.
       if (value == unit.format(before)) {
         box->setInvalid(false);
@@ -74,8 +91,8 @@ namespace pollen::parts {
       thumb->setValue(*parsed * unit.scale);
       const double snapped = thumb->value();
       // The slider skips its callback if its thumb was already at this step.
-      if (std::get<int>(model.get(field)) != snapped && model.set(field, static_cast<int>(std::lround(snapped)))) {
-        onChange();
+      if (read() != snapped) {
+        write(static_cast<int>(std::lround(snapped)));
       }
       box->setInvalid(false);
       box->setValue(unit.format(snapped));
@@ -83,11 +100,10 @@ namespace pollen::parts {
         onCommit();
       }
     });
-    slider->setOnValueChanged([&model, &field, box, unit, onChange](double value) {
-      if (model.set(field, static_cast<int>(std::lround(value)))) {
+    slider->setOnValueChanged([box, unit, write](double value) {
+      if (write(static_cast<int>(std::lround(value)))) {
         box->setInvalid(false);
         box->setValue(unit.format(value));
-        onChange();
       }
     });
     controls->addChild(std::move(slider));

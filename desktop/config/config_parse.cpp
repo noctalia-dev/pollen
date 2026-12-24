@@ -73,17 +73,12 @@ namespace pollen::desktop::config {
       return &*it;
     }
 
-    void validateWidgetColorSettingValue(
-        const WidgetSettingValue& value, const std::string& context, bool allowEmpty = false
-    ) {
+    void validateWidgetColorSettingValue(const WidgetSettingValue& value, const std::string& context) {
       const auto* raw = std::get_if<std::string>(&value);
       if (raw == nullptr) {
         throw std::runtime_error(context + ": expected string ColorSpec");
       }
       if (StringUtils::trim(*raw).empty()) {
-        if (allowEmpty) {
-          return;
-        }
         throw std::runtime_error(context + ": empty color value is not valid here");
       }
       colorSpecFromConfigString(*raw, context);
@@ -95,8 +90,7 @@ namespace pollen::desktop::config {
         if (findColorField(fields, key) == nullptr) {
           continue;
         }
-        const bool allowEmpty = key == "background.border_color";
-        validateWidgetColorSettingValue(value, "widget." + std::string(widgetName) + "." + key, allowEmpty);
+        validateWidgetColorSettingValue(value, "widget." + std::string(widgetName) + "." + key);
       }
     }
 
@@ -107,7 +101,10 @@ namespace pollen::desktop::config {
       resolveWidgetContentScale(1.0F, &widget, "widget." + std::string(widgetName) + ".scale");
     }
 
-    void validateWidgetSettings(std::string_view widgetName, const WidgetConfig& widget) {
+    void validateWidgetSettings(std::string_view widgetName, const WidgetConfig& widget, const toml::table& entry) {
+      if (const auto* background = entry.get("background"); background && !background->is_boolean()) {
+        throw std::runtime_error("background: expected a boolean");
+      }
       validateWidgetColorSettings(widgetName, widget);
       validateWidgetScaleSetting(widgetName, widget);
       if (auto error = settings::validateWidgetSemantics(widget.type, &widget); error.has_value()) {
@@ -260,7 +257,7 @@ namespace pollen::desktop::config {
         const std::string widgetName(name.str());
         WidgetConfig wc = readBarWidgetConfig(widgetName, *entryTbl, config);
         try {
-          validateWidgetSettings(widgetName, wc);
+          validateWidgetSettings(widgetName, wc, *entryTbl);
           config.widgets[widgetName] = std::move(wc);
         } catch (const std::exception& e) {
           config.widgets.erase(widgetName);
@@ -314,7 +311,7 @@ namespace pollen::desktop::config {
                 const std::string name(key.str());
                 auto fields = readWidgetFields(*entry);
                 try {
-                  validateWidgetSettings(name, resolveBarWidget(config, name, &fields));
+                  validateWidgetSettings(name, resolveBarWidget(config, name, &fields), *entry);
                   ovr.widgets.emplace(name, std::move(fields));
                 } catch (const std::exception& e) {
                   kLog.warn("bar.{}.monitor.{}.widget.{}: {}", bar.name, ovr.name, name, e.what());

@@ -1289,7 +1289,6 @@
           "groups": {
             "actions": "Actions",
             "appearance": "Appearance",
-            "background": "Background",
             "behavior": "Behavior",
             "content": "Content",
             "dock": {
@@ -4016,39 +4015,8 @@
           "label": "Camera Filter Regex"
         },
         "background": {
-          "enabled": {
-            "description": "Draw a background behind this widget",
-            "label": "Show Background"
-          },
-          "color": {
-            "description": "Background color role or fixed hex color",
-            "label": "Color"
-          },
-          "opacity": {
-            "description": "Opacity of the background",
-            "label": "Opacity"
-          },
-          "border-color": {
-            "description": "Color of the outline; leave empty for no border",
-            "label": "Border Color"
-          },
-          "border-width": {
-            "description": "Thickness of the outline in pixels",
-            "label": "Border Width"
-          },
-          "foreground": {
-            "description": "Icon and label color when the background is visible",
-            "label": "Foreground"
-          },
-          "padding": {
-            "description": "Space inside the background in pixels",
-            "label": "Padding"
-          },
-          "radius": {
-            "description": "Leave blank for automatic rounding, or set 0 for square corners",
-            "label": "Corner Radius",
-            "workspaces-description": "Corner radius for this background and workspace pills; set 0 for square corners"
-          }
+          "description": "Draw a background behind this widget using the bar’s style",
+          "label": "Show Background"
         },
         "enabled": {
           "description": "Show this widget on the bar",

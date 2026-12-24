@@ -282,6 +282,13 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("widget.screen_recorder.hide_inactive") == Value{true});
   TEST_CHECK(model.get("widget.screen_recorder.show_tooltip") == Value{false});
   {
+    const auto background = setting("widget.screen_recorder.background");
+    TEST_CHECK(model.isVisible(background) && model.set(background, true));
+    TEST_CHECK(model.groupWidgets("bar.end", {0}));
+    save();
+    TEST_CHECK(store.load(model) && !model.isVisible(background));
+    TEST_CHECK(model.ungroup("bar.end", 0));
+    TEST_CHECK(model.isVisible(background) && model.get(background) == Value{true});
     TEST_CHECK(model.groupWidgets("bar.end", {0, 1}));
     save();
     const auto token = std::get<StringList>(model.get("bar.end")).at(0);
@@ -388,8 +395,7 @@ int main(int argc, char** argv) {
   model.selectMonitorScope("");
   checkEffects(true);
   TEST_CHECK(
-      model.set(setting("widget.dock.background.enabled"), true)
-      && model.set(setting("bar.widget_background.thickness"), 75)
+      model.set(setting("widget.dock.background"), true) && model.set(setting("bar.widget_background.thickness"), 75)
   );
   checkEffects(true);
   TEST_CHECK(model.resetPage("bars"));
@@ -477,7 +483,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.center") == Value{StringList{clock}} && model.widgetType(clock) == "clock");
   TEST_CHECK(std::get<StringList>(model.get("bar.start")).front() == "clock");
   model.selectWidget(clock);
-  TEST_CHECK(model.get("widget.clock.background.enabled") == Value{true});
+  TEST_CHECK(model.get("widget.clock.background") == Value{true});
   // An unset widget italic follows the bar; an explicit false stays an override of it.
   TEST_CHECK(model.set(setting("bar.font.italic"), true));
   TEST_CHECK(model.get("widget.clock.font.italic") == Value{true});
@@ -496,14 +502,14 @@ int main(int argc, char** argv) {
   TEST_CHECK(store.read()->overrides.at("widget").at(clock).at("scale") == 1.25);
   model.selectMonitorScope("DP-1");
   TEST_CHECK(model.set(setting("widget.clock.font.weight"), 600));
-  TEST_CHECK(model.set(setting("widget.clock.background.enabled"), false));
+  TEST_CHECK(model.set(setting("widget.clock.background"), false));
   TEST_CHECK(model.setMouseAction("left", "none"));
   save();
   TEST_CHECK(store.load(model) && model.get("widget.clock.font.weight") == Value{600});
   TEST_CHECK(model.get("widget.clock.scale") == Value{125} && model.mouseBinding("left").custom == "none");
   TEST_CHECK(
       store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("widget").at(clock)
-      == Json::parse(R"({"font":{"weight":600},"background":{"enabled":false},"actions":{"left":"none"}})")
+      == Json::parse(R"({"font":{"weight":600},"background":false,"actions":{"left":"none"}})")
   );
   model.resetWidget();
   save();

@@ -8,7 +8,7 @@
 
 namespace pollen::desktop::config {
 
-  // Flat settings key of a widget override, including nested font and background paths.
+  // Flat settings key of a widget override, including nested font paths.
   std::optional<std::string> widgetSettingOverrideKey(const std::vector<std::string>& path);
   bool isPluginSettingOverridePath(const std::vector<std::string>& path);
 

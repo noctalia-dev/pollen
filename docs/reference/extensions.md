@@ -61,7 +61,7 @@ label_key = "settings.decimals"
 section = "settings.formatting"
 ```
 
-Use `essential` for the few choices people need first. Use `content` (the default), `behavior`, `appearance`, `background` or `actions` for the other controls, or give a translation key for a section of your own. Add the labels and custom section titles to the plugin’s translations. Controls follow declaration order within each section.
+Use `essential` for the few choices people need first. Use `content` (the default), `behavior`, `appearance` or `actions` for the other controls, or give a translation key for a section of your own. Add the labels and custom section titles to the plugin’s translations. Controls follow declaration order within each section.
 
 The `text`, `icon` and `actions` capabilities default to `true`. Turn off controls your widget does not support. Leave shared settings such as `enabled`, `font`, `background` and `actions` to the bar.
 

@@ -280,17 +280,6 @@ namespace pollen::desktop::config {
           reportError(path, "expected a number");
         }
         break;
-      case WidgetSettingType::OptionalDouble: {
-        if (auto v = node.value<double>()) {
-          rangeCheck(*v, f, path, diag);
-        } else {
-          const auto value = node.value<std::string>();
-          if (!value.has_value() || *value != "auto") {
-            reportError(path, "expected a number or \"auto\"");
-          }
-        }
-        break;
-      }
       case WidgetSettingType::String:
         if (!node.is_string()) {
           reportError(path, "expected a string");
@@ -354,9 +343,6 @@ namespace pollen::desktop::config {
       }
       case WidgetSettingType::Color:
         if (auto v = node.value<std::string>()) {
-          if (f.key == "background.border_color" && StringUtils::trim(*v).empty()) {
-            break;
-          }
           try {
             colorSpecFromConfigString(*v); // empty context: diag already carries the path
           } catch (const std::exception& e) {
@@ -390,7 +376,7 @@ namespace pollen::desktop::config {
         }
         validateWidgetValue(node, *field, std::format("{}.{}", base, key), diag, componentOwner);
       };
-      // Plugin settings are flat; even `font` and `background` can be string maps.
+      // Plugin settings are flat; even `font` can be a string map.
       if (base.starts_with("plugin_settings.")) {
         for (const auto& [key, node] : settings) {
           validate(std::string(key.str()), node);

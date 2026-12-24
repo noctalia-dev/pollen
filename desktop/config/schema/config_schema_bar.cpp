@@ -88,13 +88,13 @@ namespace pollen::desktop::config::schema {
   const Schema<BarGroup>& barGroupSchema() {
     static const Schema<BarGroup> background = {
         field(&BarGroup::backgroundEnabled, ipc::group::enabled),
-        colorField(&BarGroup::fill, ipc::group::color),
+        optionalColorField(&BarGroup::fill, ipc::group::color),
         backgroundBorderField(&BarGroup::border, &BarGroup::borderSpecified, ipc::group::borderColor),
-        field(&BarGroup::borderWidth, ipc::group::borderWidth, kBarWidgetBackgroundBorderWidthRange),
+        optionalFloatField(&BarGroup::borderWidth, ipc::group::borderWidth, kBarWidgetBackgroundBorderWidthRange),
         optionalColorField(&BarGroup::foreground, ipc::group::foreground),
-        field(&BarGroup::padding, ipc::group::padding, kBarWidgetBackgroundPaddingRange),
+        optionalFloatField(&BarGroup::padding, ipc::group::padding, kBarWidgetBackgroundPaddingRange),
         optionalFloatField(&BarGroup::radius, ipc::group::radius, kBarWidgetBackgroundRadiusRangeF),
-        field(&BarGroup::opacity, ipc::group::opacity, kUnitRange),
+        optionalFloatField(&BarGroup::opacity, ipc::group::opacity, kUnitRange),
     };
     static const Schema<BarGroup> s = {
         // id is trimmed; empty-id rows are dropped by the consuming keep predicate.

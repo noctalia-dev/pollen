@@ -139,7 +139,7 @@ namespace pollen {
     if (!std::ranges::contains(barSlots, lane, &BarSlot::id)
         || !supported(setting(lane))
         || groups().edit == BarEdit::Unsupported
-        || indices.size() < (token.empty() ? 2U : 1U)) {
+        || indices.empty()) {
       return false;
     }
     const auto& items = std::get<StringList>(get(lane));

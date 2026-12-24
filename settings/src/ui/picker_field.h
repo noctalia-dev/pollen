@@ -24,7 +24,7 @@ namespace pollen {
     std::unique_ptr<Node> colorField(
         PickerDialog& picker, std::string title, const std::string& current, float width, bool active,
         std::function<void(const std::string&)> apply, Renderer* fit = nullptr, bool hexOnly = false,
-        bool allowCustom = true
+        bool allowCustom = true, std::string emptyLabel = {}
     );
     // A text field for a path or a glyph name, with a button that opens the picker for it.
     std::unique_ptr<Node> pickerField(

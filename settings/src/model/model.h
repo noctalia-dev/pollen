@@ -64,10 +64,8 @@ namespace pollen {
     StringList members;
     bool enabled = true;
     bool backgroundEnabled = true;
-    std::string fill = "surface_container";
-    std::optional<std::string> foreground, border;
-    double borderWidth = 1, padding = 6, opacity = 1;
-    std::optional<double> radius;
+    std::optional<std::string> fill, foreground, border;
+    std::optional<double> borderWidth, padding, opacity, radius;
     std::optional<int> spacing, duration, delay;
     bool accordion = false, towardStart = false;
     bool operator==(const BarGroup&) const = default;

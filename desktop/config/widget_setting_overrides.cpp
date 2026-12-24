@@ -148,15 +148,7 @@ namespace settings {
     if (!withValue.has_value() && !withoutValue.has_value()) {
       return false;
     }
-    if (!field.has_value()) {
-      if (!withValue.has_value() || !withoutValue.has_value()) {
-        return true;
-      }
-      return !widgetSettingValuesEqual(*withValue, *withoutValue);
-    }
-    if (field->type == schema::WidgetSettingType::OptionalDouble
-        || field->inheritsFromBar
-        || field->defaultValueCountsAsOverride) {
+    if (!field.has_value() || field->inheritsFromBar || field->defaultValueCountsAsOverride) {
       if (!withValue.has_value() || !withoutValue.has_value()) {
         return true;
       }

@@ -679,8 +679,6 @@ namespace {
       return "int";
     case Double:
       return "double";
-    case OptionalDouble:
-      return "optional_double";
     case String:
       return "string";
     case File:
@@ -734,7 +732,6 @@ namespace {
       row["step"] = *field.step;
     }
     if (field.inheritsFromBar
-        || field.key.starts_with("background.")
         || field.key == "font.family"
         || field.key == "font.weight"
         || field.key == "color"
@@ -819,8 +816,7 @@ namespace {
             || (key == "show_glyph"
                 && (type == "active_window" || type == "battery" || type == "workspaces" || type == "dock"))
             || (!caps.actions && (key == "actions" || key == "scroll_repeat" || key == "enable_scroll"))
-            || (type == "spacer"
-                && (key == "color" || key == "background.foreground" || key == "show_tooltip" || key == "interactive"))
+            || (type == "spacer" && (key == "color" || key == "show_tooltip" || key == "interactive"))
             || ((type == "text" || type == "custom_button") && key == "custom_label")) {
           continue;
         }
@@ -907,7 +903,7 @@ namespace {
         }
         const auto resolved = pollen::desktop::config::resolveBarWidget(config, bar, name);
         const auto* widget = &resolved;
-        const auto background = group ? backgroundSpecFromGroup(bar, *group) : resolveWidgetBackgroundSpec(bar, widget);
+        const auto background = resolveWidgetBackground(bar, widget, group);
         const auto size = shell::dock::metrics(
             dockWidgetDefinition().resolve(widget, name), static_cast<float>(bar.thickness),
             resolveWidgetContentScale(bar.scale, widget), background.enabled ? bar.widgetBackgroundThickness : 1.F,

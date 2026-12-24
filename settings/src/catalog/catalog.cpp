@@ -171,26 +171,18 @@ namespace pollen {
               colorPicker("bar.color", "bars", "widget-defaults", O::Shell, "on_surface"),
               colorPicker("bar.icon_color", "bars", "widget-defaults", O::Shell, "on_surface"),
               toggle("bar.show_tooltip", "bars", "widget-defaults", O::Shell, true),
-              toggle("bar.widget_background.enabled", "bars", "widget-defaults", O::Shell, false).asEssential(),
-              range("bar.widget_background.thickness", "bars", "widget-defaults", O::Shell, 76, 10, 100, 1, "%")
-                  .showWhen("bar.widget_background.enabled"),
-              colorPicker("bar.widget_background.color", "bars", "widget-defaults", O::Shell, "surface_container")
-                  .showWhen("bar.widget_background.enabled"),
-              colorPicker("bar.widget_background.foreground", "bars", "widget-defaults", O::Shell, "")
-                  .showWhen("bar.widget_background.enabled"),
-              colorPicker("bar.widget_background.border_color", "bars", "widget-defaults", O::Shell, "")
-                  .showWhen("bar.widget_background.enabled"),
+              toggle("bar.widget_background.enabled", "bars", "widget-backgrounds", O::Shell, false),
+              range("bar.widget_background.thickness", "bars", "widget-backgrounds", O::Shell, 76, 10, 100, 1, "%"),
+              colorPicker("bar.widget_background.color", "bars", "widget-backgrounds", O::Shell, "surface_container"),
+              colorPicker("bar.widget_background.foreground", "bars", "widget-backgrounds", O::Shell, ""),
+              colorPicker("bar.widget_background.border_color", "bars", "widget-backgrounds", O::Shell, ""),
               range(
-                  "bar.widget_background.border_width", "bars", "widget-defaults", O::Shell, 100, 0, 800, 50,
+                  "bar.widget_background.border_width", "bars", "widget-backgrounds", O::Shell, 100, 0, 800, 50,
                   " × 0.01 px"
-              )
-                  .showWhen("bar.widget_background.enabled"),
-              optionalStepper("bar.widget_background.radius", "bars", "widget-defaults", O::Shell, 0, 80, " px")
-                  .showWhen("bar.widget_background.enabled"),
-              range("bar.widget_background.padding", "bars", "widget-defaults", O::Shell, 6, 0, 48, 1, " px")
-                  .showWhen("bar.widget_background.enabled"),
-              range("bar.widget_background.opacity", "bars", "widget-defaults", O::Shell, 100, 0, 100, 1, "%")
-                  .showWhen("bar.widget_background.enabled"),
+              ),
+              optionalStepper("bar.widget_background.radius", "bars", "widget-backgrounds", O::Shell, 0, 80, " px"),
+              range("bar.widget_background.padding", "bars", "widget-backgrounds", O::Shell, 6, 0, 48, 1, " px"),
+              range("bar.widget_background.opacity", "bars", "widget-backgrounds", O::Shell, 100, 0, 100, 1, "%"),
           }
       ));
       result.append_range(

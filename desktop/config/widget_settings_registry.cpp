@@ -42,7 +42,6 @@
 #include "shell/bar/widgets/weather_widget_definition.h"
 #include "shell/bar/widgets/workspaces/definition.h"
 #include "system/directory_scanner.h"
-#include "ui/style.h"
 
 #include <algorithm>
 #include <array>
@@ -65,8 +64,6 @@ namespace settings {
       return schema::WidgetSettingType::Int;
     case WidgetControlKind::Double:
       return schema::WidgetSettingType::Double;
-    case WidgetControlKind::OptionalDouble:
-      return schema::WidgetSettingType::OptionalDouble;
     case WidgetControlKind::String:
     case WidgetControlKind::File:
     case WidgetControlKind::Folder:
@@ -231,30 +228,8 @@ namespace settings {
         if (entry.defaultValue.has_value()) {
           spec->schema.defaultValue = *entry.defaultValue;
         }
-        if (!entry.descriptionKey.empty()) {
-          spec->descriptionKey = std::string(entry.descriptionKey);
-        }
-        if (entry.visibleWhen.has_value() && entry.replaceVisibleWhen.has_value()) {
-          throw std::logic_error(
-              std::format(
-                  "widget definition '{}' common override '{}' both refines and replaces visibility", type, entry.key
-              )
-          );
-        }
         if (entry.replaceVisibleWhen.has_value()) {
           spec->visibleWhen = entry.replaceVisibleWhen;
-        } else if (entry.visibleWhen.has_value()) {
-          if (!entry.visibleWhen->any.empty()) {
-            throw std::logic_error(
-                std::format(
-                    "widget definition '{}' common override '{}' declares alternatives; refinements are 'all' only",
-                    type, entry.key
-                )
-            );
-          }
-          auto refined = spec->visibleWhen.value_or(WidgetSettingVisibility{});
-          refined.all.insert(refined.all.end(), entry.visibleWhen->all.begin(), entry.visibleWhen->all.end());
-          spec->visibleWhen = std::move(refined);
         }
       }
     }
@@ -295,7 +270,6 @@ namespace settings {
       spec.control = control;
       spec.labelKey = std::string("settings.widgets.settings.") + i18n::keySegment(key) + ".label";
       spec.descriptionKey = std::string("settings.widgets.settings.") + i18n::keySegment(key) + ".description";
-      spec.schema.defaultValueCountsAsOverride = key.starts_with("background.") && key != "background.enabled";
       return spec;
     }
 
@@ -323,13 +297,6 @@ namespace settings {
       spec.schema.minValue = minValue;
       spec.schema.maxValue = maxValue;
       spec.schema.step = step;
-      return spec;
-    }
-
-    WidgetSettingSpec optionalDoubleSpec(std::string_view key, double minValue, double maxValue) {
-      auto spec = baseSpec(key, WidgetControlKind::OptionalDouble, 0.0);
-      spec.schema.minValue = minValue;
-      spec.schema.maxValue = maxValue;
       return spec;
     }
 
@@ -387,8 +354,6 @@ namespace settings {
   }
 
   std::vector<WidgetSettingSpec> commonWidgetSettingSpecs() {
-    const WidgetSettingVisibility backgroundOn{"background.enabled", {"true"}};
-
     auto enabled = withGroup(boolSpec("enabled", true), "header");
     auto anchor = withGroup(boolSpec("anchor", false), "behavior");
     auto interactive = withGroup(boolSpec("interactive", true), "behavior");
@@ -416,37 +381,8 @@ namespace settings {
     auto customLabel = withGroup(baseSpec("custom_label", WidgetControlKind::String, std::string{}), "appearance");
     auto showGlyph = withGroup(boolSpec("show_glyph", true), "appearance");
 
-    auto backgroundToggle = withGroup(boolSpec("background.enabled", false), "background");
-    backgroundToggle.schema.inheritsFromBar = true;
-    auto backgroundFill = withGroup(colorSpec("background.color"), "background");
-    backgroundFill.visibleWhen = backgroundOn;
-
-    auto backgroundBorder = withGroup(colorSpec("background.border_color"), "background");
-    backgroundBorder.visibleWhen = backgroundOn;
-
-    const auto& borderWidthRange = pollen::desktop::config::schema::kBarWidgetBackgroundBorderWidthRange;
-    auto backgroundBorderWidth = withGroup(
-        doubleSpec(
-            "background.border_width", static_cast<double>(Style::borderWidth),
-            static_cast<double>(*borderWidthRange.min), static_cast<double>(*borderWidthRange.max),
-            static_cast<double>(*borderWidthRange.step)
-        ),
-        "background"
-    );
-    backgroundBorderWidth.visibleWhen = backgroundOn;
-
-    auto backgroundForeground = withGroup(colorSpec("background.foreground"), "background");
-    backgroundForeground.visibleWhen = backgroundOn;
-
-    auto backgroundPadding = withGroup(
-        intSpec("background.padding", static_cast<std::int64_t>(Style::barWidgetBackgroundPadding), 0.0, 48.0, 1.0),
-        "background"
-    );
-    backgroundPadding.visibleWhen = backgroundOn;
-    auto backgroundRadius = withGroup(optionalDoubleSpec("background.radius", 0.0, 80.0), "background");
-    backgroundRadius.visibleWhen = backgroundOn;
-    auto backgroundOpacity = withGroup(doubleSpec("background.opacity", 1.0, 0.0, 1.0, 0.01), "background");
-    backgroundOpacity.visibleWhen = backgroundOn;
+    auto background = withGroup(boolSpec("background", false), "appearance");
+    background.schema.inheritsFromBar = true;
 
     // Gesture -> action bindings. Reaches every widget type, including those without a typed
     // definition and plugin widgets, because this list is merged into all of them.
@@ -465,29 +401,10 @@ namespace settings {
     actions.visibleWhen = WidgetSettingVisibility{"interactive", {"true"}};
 
     return {
-        std::move(enabled),
-        std::move(customLabel),
-        std::move(showGlyph),
-        std::move(widgetColor),
-        std::move(widgetIconColor),
-        std::move(scale),
-        std::move(fontScale),
-        std::move(fontFamily),
-        std::move(fontWeight),
-        std::move(fontItalic),
-        std::move(backgroundToggle),
-        std::move(backgroundRadius),
-        std::move(backgroundFill),
-        std::move(backgroundBorder),
-        std::move(backgroundBorderWidth),
-        std::move(backgroundForeground),
-        std::move(backgroundPadding),
-        std::move(backgroundOpacity),
-        std::move(anchor),
-        std::move(interactive),
-        std::move(showTooltip),
-        std::move(scrollRepeat),
-        std::move(actions),
+        std::move(enabled),         std::move(customLabel), std::move(showGlyph),    std::move(widgetColor),
+        std::move(widgetIconColor), std::move(scale),       std::move(fontScale),    std::move(fontFamily),
+        std::move(fontWeight),      std::move(fontItalic),  std::move(background),   std::move(anchor),
+        std::move(interactive),     std::move(showTooltip), std::move(scrollRepeat), std::move(actions),
     };
   }
 
@@ -665,7 +582,7 @@ namespace settings {
               .defaultValue = true,
           }
       );
-      // Generic bar-widget settings (scale, color, anchor, background.*, gestures, ...) are applied to
+      // Generic bar-widget settings (scale, color, anchor, background, gestures, ...) are applied to
       // plugin widgets at runtime too, so keep this schema in sync with widgetSettingSpecs().
       for (const auto& spec : commonWidgetSettingSpecs()) {
         out.push_back(spec.schema);

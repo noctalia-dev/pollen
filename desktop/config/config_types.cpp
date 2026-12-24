@@ -1,6 +1,5 @@
 #include "config/config_types.h"
 
-#include "config/schema/ranges.h"
 #include "core/input/key_chord.h"
 #include "core/input/key_modifiers.h"
 #include "pollen-desktop-ipc/bar.h"
@@ -310,77 +309,43 @@ std::optional<ColorSpec> WidgetConfig::getOptionalColorSpec(const std::string& k
 
 bool WidgetConfig::hasSetting(const std::string& key) const { return findSetting(key) != nullptr; }
 
-WidgetBackgroundSpec resolveWidgetBackgroundSpec(const BarConfig& bar, const WidgetConfig* widget) {
-  WidgetBackgroundSpec spec{};
-  const bool widgetHasBackgroundKey = widget != nullptr && widget->hasSetting("background.enabled");
-  const bool widgetHasFillKey = widget != nullptr && widget->hasSetting("background.color");
-  const bool widgetHasBorderKey = widget != nullptr && widget->hasSetting("background.border_color");
-
-  if (widgetHasBackgroundKey) {
-    spec.enabled = widget->getBool("background.enabled", false);
-  } else {
-    spec.enabled = bar.widgetBackgroundEnabled;
-  }
-
-  spec.padding = bar.widgetBackgroundPadding;
-  if (widget != nullptr && widget->hasSetting("background.padding")) {
-    spec.padding = std::clamp(
-        static_cast<float>(widget->getDouble("background.padding", static_cast<double>(spec.padding))), 0.0F, 48.0F
-    );
-  }
-  if (bar.widgetBackgroundRadius.has_value()) {
-    spec.radius = std::clamp(static_cast<float>(*bar.widgetBackgroundRadius), 0.0F, 80.0F);
-  }
-  if (widget != nullptr) {
-    const auto radius = widget->settings.find("background.radius");
-    if (radius != widget->settings.end()
-        && (std::holds_alternative<double>(radius->second) || std::holds_alternative<std::int64_t>(radius->second))) {
-      spec.radius = std::clamp(
-          static_cast<float>(widget->getDouble("background.radius", static_cast<double>(spec.radius.value_or(0.0F)))),
-          0.0F, 80.0F
-      );
-    }
-  }
+WidgetBackgroundSpec resolveWidgetBackground(const BarConfig& bar, const WidgetConfig* widget, const BarGroup* group) {
+  WidgetBackgroundSpec spec;
+  spec.fill = bar.widgetBackgroundColor;
+  spec.border = bar.widgetBackgroundBorderColor;
   spec.borderWidth = bar.widgetBackgroundBorderWidth;
-  if (widget != nullptr && widget->hasSetting("background.border_width")) {
-    spec.borderWidth = pollen::desktop::config::schema::applyRange(
-        static_cast<float>(widget->getDouble("background.border_width", static_cast<double>(spec.borderWidth))),
-        pollen::desktop::config::schema::kBarWidgetBackgroundBorderWidthRange
-    );
-  }
+  spec.foreground = bar.widgetBackgroundForeground;
+  spec.padding = bar.widgetBackgroundPadding;
+  spec.radius = bar.widgetBackgroundRadius;
   spec.opacity = bar.widgetBackgroundOpacity;
-  if (widget != nullptr && widget->hasSetting("background.opacity")) {
-    spec.opacity = std::clamp(
-        static_cast<float>(widget->getDouble("background.opacity", static_cast<double>(spec.opacity))), 0.0F, 1.0F
-    );
-  }
   spec.hoverHighlight = bar.hoverHighlight;
-
-  if (!spec.enabled) {
+  if (!group) {
+    spec.enabled = widget ? widget->getBool("background", bar.widgetBackgroundEnabled) : bar.widgetBackgroundEnabled;
     return spec;
   }
 
-  if (widgetHasFillKey) {
-    spec.fill = widget->getColorSpec("background.color", bar.widgetBackgroundColor, "widget.background.color");
-  } else {
-    spec.fill = bar.widgetBackgroundColor;
+  spec.group = group->id;
+  spec.enabled = group->backgroundEnabled;
+  if (group->fill) {
+    spec.fill = *group->fill;
   }
-
-  if (widgetHasBorderKey) {
-    spec.border = widget->getOptionalColorSpec("background.border_color", "widget.background.border_color");
-  } else if (bar.widgetBackgroundBorderSpecified) {
-    spec.border = bar.widgetBackgroundBorderColor;
-  } else {
-    spec.border = std::nullopt;
+  if (group->borderSpecified) {
+    spec.border = group->border;
   }
-
-  if (widget != nullptr && widget->hasSetting("background.foreground")) {
-    spec.foreground = widget->getOptionalColorSpec("background.foreground", "widget.background.foreground");
-  } else if (bar.widgetBackgroundForeground.has_value()) {
-    spec.foreground = bar.widgetBackgroundForeground;
-  } else {
-    spec.foreground = std::nullopt;
+  spec.borderWidth = group->borderWidth.value_or(spec.borderWidth);
+  if (group->foreground) {
+    spec.foreground = group->foreground;
   }
+  spec.padding = group->padding.value_or(spec.padding);
+  if (group->radius) {
+    spec.radius = group->radius;
+  }
+  spec.opacity = group->opacity.value_or(spec.opacity);
+  spec.accordion = group->accordion;
+  spec.accordionDirection = group->accordionDirection;
+  spec.accordionDurationMs = group->accordionDurationMs;
+  spec.accordionDelayMs = group->accordionDelayMs;
+  spec.widgetSpacing = group->widgetSpacing;
   return spec;
 }
 
@@ -461,38 +426,6 @@ std::vector<BarGroup> reconcileGroups(
     }
   }
   return out;
-}
-
-WidgetBackgroundSpec backgroundSpecFromGroup(const BarConfig& bar, const BarGroup& group) {
-  WidgetBackgroundSpec spec;
-  spec.enabled = group.backgroundEnabled;
-  spec.group = group.id;
-  spec.fill = group.fill;
-  spec.border = group.borderSpecified ? group.border : std::nullopt;
-  spec.borderWidth = group.borderWidth;
-  spec.foreground = group.foreground;
-  spec.padding = group.padding;
-  // "Auto" radius (no explicit group radius) inherits the bar's background radius; unset at both levels = pill.
-  if (group.radius.has_value()) {
-    spec.radius = group.radius;
-  } else if (bar.widgetBackgroundRadius.has_value()) {
-    spec.radius = std::clamp(static_cast<float>(*bar.widgetBackgroundRadius), 0.0F, 80.0F);
-  } else {
-    spec.radius = std::nullopt;
-  }
-  spec.opacity = group.opacity;
-  spec.accordion = group.accordion;
-  spec.accordionDirection = group.accordionDirection;
-  spec.accordionDurationMs = group.accordionDurationMs.has_value()
-      ? std::optional<float>{static_cast<float>(*group.accordionDurationMs)}
-      : std::nullopt;
-  spec.accordionDelayMs = group.accordionDelayMs.has_value()
-      ? std::optional<float>{static_cast<float>(*group.accordionDelayMs)}
-      : std::nullopt;
-  spec.widgetSpacing =
-      group.widgetSpacing.has_value() ? std::optional<float>{static_cast<float>(*group.widgetSpacing)} : std::nullopt;
-  spec.hoverHighlight = bar.hoverHighlight;
-  return spec;
 }
 
 using pollen::desktop::ipc::kGroupTokenPrefix;
@@ -581,7 +514,7 @@ float resolveWidgetFontScale(float barFontScale, const WidgetConfig* widget, std
 }
 
 CommonWidgetOptions resolveCommonWidgetOptions(
-    const BarConfig& bar, const WidgetConfig* widget, std::string_view widgetType, float barScale
+    const BarConfig& bar, const WidgetConfig* widget, std::string_view widgetType, float barScale, const BarGroup* group
 ) {
   CommonWidgetOptions options;
   options.interactive = widgetType != "spacer";
@@ -589,7 +522,7 @@ CommonWidgetOptions resolveCommonWidgetOptions(
   options.contentScale = resolveWidgetContentScale(barScale, widget);
   options.fontScale = resolveWidgetFontScale(bar.font.scale, widget);
   options.font = {.weight = FontWeight{bar.font.weight}, .family = bar.font.family, .italic = bar.font.italic};
-  options.background = resolveWidgetBackgroundSpec(bar, widget);
+  options.background = resolveWidgetBackground(bar, widget, group);
   if (widget == nullptr) {
     return options;
   }

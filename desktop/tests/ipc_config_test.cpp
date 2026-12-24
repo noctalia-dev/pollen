@@ -231,6 +231,9 @@ presentation = "card"
       return std::ranges::find_if(fields, [&](const json& row) { return row.at("key") == key; });
     };
     TEST_CHECK(field("actions") == fields.end() && field("font.weight") == fields.end());
+    const auto background = field("background");
+    TEST_CHECK(background != fields.end() && background->at("control") == "bool");
+    TEST_CHECK(background->at("section") == "appearance" && background->at("inherits_from_bar") == true);
     TEST_CHECK(field("mode") != fields.end() && field("mode")->at("section") == "essential");
     TEST_CHECK(field("mode")->at("options").at(0).at("label") == "Remote");
     const auto token = field("token");
@@ -520,7 +523,13 @@ presentation = "card"
     monitor.widgets["tray"].settings["pinned"] = std::vector<std::string>{"local"};
     monitor.widgets["dock"].settings["enabled"] = true;
     pollen::desktop::config::applyBarMonitorOverride(base, monitor);
-    TEST_CHECK(tray::resolvedTrayOptions(config.config(), base, "tray").options.panelGridColumns == 5);
+    base.groups.front().members.push_back("tray");
+    base.groups.front().padding = 11;
+    const auto groupedTray = tray::resolvedTrayOptions(config.config(), base, "tray");
+    TEST_CHECK(groupedTray.options.panelGridColumns == 5);
+    TEST_CHECK(groupedTray.background.enabled && groupedTray.background.padding == 11);
+    base.startWidgets = {"tray"};
+    TEST_CHECK(!tray::resolvedTrayOptions(config.config(), base, "tray").background.enabled);
     TEST_CHECK(
         widgetSettingPath(base, "tray", "pinned")
         == std::vector<std::string>({"bar", "default", "monitor", "desk", "widget", "tray", "pinned"})

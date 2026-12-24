@@ -145,7 +145,7 @@ namespace pollen::desktop {
         }
         return choiceToken(*text);
       }
-      if (text->empty() && field.control != Control::Text && field.widgetKey != "background.border_color") {
+      if (text->empty() && field.control != Control::Text) {
         return nullptr;
       }
       if (field.widget && field.widget->input != WidgetField::Input::Plain) {

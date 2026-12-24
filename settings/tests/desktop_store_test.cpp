@@ -540,8 +540,7 @@ int main() {
           {"value":"watts","label":"Watts"},{"value":"rate","label":"Change"}]},
         {"key":"precision","label":"Decimals","control":"int","min":0,"max":3,"default":1,
          "visible_when":{"any":[{"key":"mode","values":["rate"]}]}},
-        {"key":"background.enabled","control":"bool","default":false,"inherits_from_bar":true},
-        {"key":"background.border_color","control":"color","default":"","inherits_from_bar":true},
+        {"key":"background","control":"bool","default":false,"inherits_from_bar":true},
         {"key":"aliases","control":"string_map","default":{}},
         {"key":"keys","control":"string_list","secret":true,"default":[]}
       ]})"));
@@ -555,7 +554,7 @@ int main() {
     TEST_CHECK(!model.isVisible(precision));
     TEST_CHECK(model.set(setting("widget.local.tools/power:status.mode"), std::string("rate")));
     TEST_CHECK(model.isVisible(precision) && !model.set(precision, 4) && model.set(precision, 3));
-    const auto& background = setting("widget.local.tools/power:status.background.enabled");
+    const auto& background = setting("widget.local.tools/power:status.background");
     TEST_CHECK(
         model.set(setting("bar.widget_background.enabled"), true) && model.get(background) == pollen::Value{true}
     );
@@ -566,12 +565,9 @@ int main() {
     TEST_CHECK(
         keys.control == pollen::Control::Text && keys.widget->secret && model.set(keys, std::string(R"(["one"])"))
     );
-    TEST_CHECK(model.set(setting("bar.widget_background.border_color"), std::string("primary")));
-    TEST_CHECK(model.set(setting("widget.local.tools/power:status.background.border_color"), std::string{}));
     TEST_CHECK(model.set(background, false) && store.save(model) && store.load(model));
     TEST_CHECK(model.get(precision) == pollen::Value{3} && model.get(background) == pollen::Value{false});
-    TEST_CHECK(server.overrides.at("widget").at(a).at("background").at("enabled") == false);
-    TEST_CHECK(server.overrides.at("widget").at(a).at("background").at("border_color") == "");
+    TEST_CHECK(server.overrides.at("widget").at(a).at("background") == false);
     TEST_CHECK(server.overrides.at("widget").at(a).at("aliases").at("red") == "bad");
     TEST_CHECK(server.overrides.at("widget").at(a).at("keys") == json::array({"one"}));
     model.selectWidget(b);
@@ -586,7 +582,7 @@ int main() {
     model.selectMonitorScope("HDMI-A-1");
     TEST_CHECK(model.set(precision, 2) && model.set(background, false) && store.save(model));
     const auto& scoped = server.overrides.at("bar").at("bottom").at("monitor").at("HDMI-A-1");
-    TEST_CHECK(scoped.at("widget").at(a) == json::parse(R"({"precision":2,"background":{"enabled":false}})"));
+    TEST_CHECK(scoped.at("widget").at(a) == json::parse(R"({"precision":2,"background":false})"));
     TEST_CHECK(model.get(precision) == pollen::Value{2} && model.get(background) == pollen::Value{false});
     model.resetWidget();
     TEST_CHECK(store.save(model) && !server.overrides.at("bar").at("bottom").contains("monitor"));
@@ -814,12 +810,12 @@ int main() {
     server.base["bar"] = json::parse(R"({"order":["top"],"top":{
       "start":["clock","volume","battery","group:g"],
       "group":[{"id":"g","members":["tray","network"],"accordion_duration":0,"accordion_delay_ms":375}],
-      "monitor":{"desk":{"match":"DP-1","end":["clock","battery"]}}
+      "monitor":{"desk":{"match":"DP-1","end":["clock","battery"],"widget_background":{"border_color":"primary","padding":9}}}
     }})");
     server.overrides = json::object();
     TEST_CHECK(store.load(model));
     model.selectBar(0);
-    TEST_CHECK(!model.groupWidgets("bar.start", {0}));
+    TEST_CHECK(!model.groupWidgets("bar.start", {}));
     TEST_CHECK(!model.groupWidgets("bar.start", {0, 3}));
     TEST_CHECK(!model.groupWidgets("bar.start", {0, 4}));
     const int previousWrites = server.writes;
@@ -836,9 +832,23 @@ int main() {
     const auto* original = model.group("group:g");
     TEST_CHECK(original && original->duration == 0 && original->delay == 375);
     model.selectMonitorScope("DP-1");
-    TEST_CHECK(model.groupWidgets("bar.end", {0, 1}) && store.save(model));
+    TEST_CHECK(model.groupWidgets("bar.end", {0}) && store.save(model));
+    const auto single = std::get<StringList>(model.get("bar.end")).front();
+    TEST_CHECK(model.group(single) && model.group(single)->members == StringList{"clock"});
+    TEST_CHECK(model.group(single)->backgroundEnabled && !model.group(single)->padding && !model.group(single)->border);
+    TEST_CHECK(model.get("bar.widget_background.padding") == pollen::Value{9});
+    auto* styled = model.editGroup(single);
+    TEST_CHECK(styled);
+    styled->border = "";
+    styled->padding = 0;
+    TEST_CHECK(store.save(model) && store.load(model));
+    TEST_CHECK(model.group(single) && model.group(single)->border == "" && model.group(single)->padding == 0);
+    model.editGroup(single)->padding.reset();
+    TEST_CHECK(store.save(model));
     const auto& desk = server.overrides.at("bar").at("top").at("monitor").at("desk");
     TEST_CHECK(desk.at("group").at(2).at("accordion_direction") == "start");
+    TEST_CHECK(desk.at("group").at(2).at("background") == json::parse(R"({"border_color":""})"));
+    TEST_CHECK(!desk.at("group").at(0).contains("background"));
     TEST_CHECK(desk.at("group").at(0).at("accordion_delay_ms") == 375);
     TEST_CHECK(model.resetPage("bars") && store.save(model));
     TEST_CHECK(model.get("bar.end") == (pollen::Value{StringList{"clock", "battery"}}));

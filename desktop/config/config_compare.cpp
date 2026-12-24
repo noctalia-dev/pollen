@@ -205,7 +205,7 @@ namespace pollen::desktop::config {
     if (path.size() < 3 || path[0] != "widget") {
       return std::nullopt;
     }
-    if (path[2] == "font" || path[2] == "background") {
+    if (path[2] == "font") {
       return path.size() == 4 ? std::optional(path[2] + "." + path[3]) : std::nullopt;
     }
     return path.size() == 3 ? std::optional(path[2]) : std::nullopt;

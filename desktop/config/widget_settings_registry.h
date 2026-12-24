@@ -36,7 +36,6 @@ namespace settings {
     Bool,
     Int,
     Double,
-    OptionalDouble,
     String,
     File,
     Folder,

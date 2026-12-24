@@ -58,21 +58,30 @@ font.weight = 600
 [bar.default.monitor.external]
 match = "HDMI-A-1"
 [bar.default.monitor.external.widget.desk_clock]
-background.enabled = true
+background = true
 font.italic = false
 ''')
         self.overrides.parent.mkdir()
         section = 'bar.default.monitor.external.widget.desk_clock'
-        self.overrides.write_text(f'[{section}]\nbackground.opacity = 0.5\n')
+        self.overrides.write_text(f'[{section}]\nbackground = false\n')
         result = self.cli('config', 'export')
         self.assertNotIn('unknown setting', result.stderr)
         snapshot = tomllib.loads(result.stdout)
         monitor = snapshot['bar']['default']['monitor']['HDMI-A-1']
         self.assertEqual(monitor['widget']['desk_clock'],
-                         {'background': {'enabled': True, 'opacity': 0.5}, 'font': {'italic': False}})
+                         {'background': False, 'font': {'italic': False}})
         self.assertEqual(snapshot['widget']['desk_clock']['font'], {'weight': 600})
         self.overrides.write_text(f'[{section}]\ntype = "volume"\n')
         self.assertIn(section + '.type', self.cli('config', 'validate', status=1).stderr)
+
+    def test_widget_background_requires_boolean(self):
+        self.user.mkdir()
+        for section in ('widget.clock', 'bar.default.monitor.DP-1.widget.clock'):
+            for value in ('{ enabled = true }', '"false"'):
+                (self.user / 'config.toml').write_text(f'[{section}]\nbackground = {value}\n')
+                issues = self.cli('config', 'validate', status=1).stderr
+                self.assertIn(section + '.background', issues)
+                self.assertIn('expected a boolean', issues)
 
     def test_home_layout(self):
         self.user.mkdir()
@@ -165,9 +174,8 @@ accordion = true
 [bar.default.group.background]
 enabled = false
 padding = 6
-[widget.clock.background]
-enabled = false
-radius = 0
+[widget.clock]
+background = false
 ''')
         self.overrides.parent.mkdir(parents=True)
         self.overrides.write_text('''
@@ -179,9 +187,6 @@ id = "time"
 members = ["date", "clock"]
 [bar.default.monitor.DP-1.group.background]
 opacity = 0.5
-[widget.clock.background]
-padding = 3
-border_color = ""
 ''')
         snapshot = tomllib.loads(self.cli('config', 'export').stdout)
         bar = snapshot['bar']['default']
@@ -200,8 +205,7 @@ border_color = ""
         self.assertEqual(replacement['members'], ['date', 'clock'])
         self.assertTrue(replacement['background']['enabled'])
         self.assertEqual(replacement['background']['opacity'], 0.5)
-        self.assertEqual(snapshot['widget']['clock']['background'],
-                         {'enabled': False, 'radius': 0, 'padding': 3, 'border_color': ''})
+        self.assertIs(snapshot['widget']['clock']['background'], False)
         self.assertNotIn('warning:', self.cli('config', 'validate').stderr)
 
     def test_font_tables(self):

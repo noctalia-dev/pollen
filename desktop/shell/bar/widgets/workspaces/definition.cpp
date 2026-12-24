@@ -247,14 +247,6 @@ const pollen::desktop::bar::WidgetDefinition<WorkspacesWidgetOptions>& workspace
                       },
               }),
           },
-      .commonOverrides =
-          {
-              {
-                  .key = "background.radius",
-                  .descriptionKey = "settings.widgets.settings.background.radius.workspaces-description",
-                  .visibleWhen = regularStyleOnly(),
-              },
-          },
   };
   return definition;
 }

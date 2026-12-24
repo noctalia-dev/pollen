@@ -91,10 +91,10 @@ namespace pollen::desktop {
           if (row.contains(wire::background)) {
             const auto& background = row.at(wire::background);
             group.backgroundEnabled = background.value(wire::enabled, group.backgroundEnabled);
-            group.fill = background.value(wire::color, group.fill);
-            group.borderWidth = background.value(wire::borderWidth, group.borderWidth);
-            group.padding = background.value(wire::padding, group.padding);
-            group.opacity = background.value(wire::opacity, group.opacity);
+            optional(background, wire::color, group.fill);
+            optional(background, wire::borderWidth, group.borderWidth);
+            optional(background, wire::padding, group.padding);
+            optional(background, wire::opacity, group.opacity);
             optional(background, wire::foreground, group.foreground);
             optional(background, wire::borderColor, group.border);
             optional(background, wire::radius, group.radius);
@@ -123,14 +123,6 @@ namespace pollen::desktop {
             {wire::id, group.token.substr(ipc::kGroupTokenPrefix.size())},
             {wire::members, group.members},
             {wire::enabled, group.enabled},
-            {wire::background,
-             {
-                 {wire::enabled, group.backgroundEnabled},
-                 {wire::color, group.fill},
-                 {wire::borderWidth, group.borderWidth},
-                 {wire::padding, group.padding},
-                 {wire::opacity, group.opacity},
-             }},
             {wire::accordion, group.accordion},
             {wire::direction, group.towardStart ? wire::start : wire::end}
         };
@@ -139,10 +131,20 @@ namespace pollen::desktop {
             table[key] = *value;
           }
         };
-        auto& background = row[wire::background];
+        Json background;
+        if (!group.backgroundEnabled) {
+          background[wire::enabled] = false;
+        }
+        optional(background, wire::color, group.fill);
+        optional(background, wire::borderWidth, group.borderWidth);
+        optional(background, wire::padding, group.padding);
+        optional(background, wire::opacity, group.opacity);
         optional(background, wire::foreground, group.foreground);
         optional(background, wire::borderColor, group.border);
         optional(background, wire::radius, group.radius);
+        if (!background.empty()) {
+          row[wire::background] = std::move(background);
+        }
         optional(row, wire::spacing, group.spacing);
         optional(row, wire::duration, group.duration);
         optional(row, wire::delay, group.delay);

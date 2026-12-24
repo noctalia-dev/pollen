@@ -23,13 +23,13 @@
 namespace {
   constexpr Logger kLog("bar");
 
-  struct WidgetShell {
+  struct WidgetFrame {
     std::unique_ptr<Node> node;
     Box* bg = nullptr;
   };
 
-  WidgetShell makeWidgetShell(const WidgetBackgroundSpec& spec, float scale) {
-    WidgetShell shell{.node = ui::node({})};
+  WidgetFrame createWidgetBackgroundFrame(const WidgetBackgroundSpec& spec, float scale) {
+    WidgetFrame shell{.node = ui::node({})};
     shell.node->setClipChildren(true);
     if (!spec.enabled) {
       return shell;
@@ -55,13 +55,11 @@ namespace {
 void createBarWidgets(BarInstance& instance, const BarContext& context) {
   instance.deadZone.resolve(instance.barConfig);
 
-  // A shared background replaces member backgrounds only while the group is mounted.
-  auto createWidget = [&](const std::string& name, const WidgetBackgroundSpec* groupSpec,
-                          const std::optional<ColorSpec>* groupForeground, std::vector<std::unique_ptr<Widget>>& dest) {
+  auto createWidget = [&](const std::string& name, const BarGroup* group, std::vector<std::unique_ptr<Widget>>& dest) {
     const auto config = pollen::desktop::config::resolveBarWidget(context.config.config(), instance.barConfig, name);
     const auto& widgetType = config.type.empty() ? name : config.type;
     const CommonWidgetOptions options =
-        resolveCommonWidgetOptions(instance.barConfig, &config, widgetType, instance.barConfig.scale);
+        resolveCommonWidgetOptions(instance.barConfig, &config, widgetType, instance.barConfig.scale, group);
     if (!options.enabled) {
       return;
     }
@@ -85,28 +83,21 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
         widgetType, &config, &instance.barConfig.actions, std::format("bar.{}", instance.barConfig.name),
         &context.actions
     );
-    widget->setBarBackgroundSpec(groupSpec != nullptr ? *groupSpec : options.background);
+    widget->setBarBackgroundSpec(options.background);
     widget->setBarBackgroundThickness(instance.barConfig.widgetBackgroundThickness);
     instance.inwardOutset = std::max(instance.inwardOutset, widget->inwardOutset(instance.barConfig));
-    if (options.color.has_value()) {
-      widget->setWidgetForeground(options.color);
-    } else if (groupForeground != nullptr && groupForeground->has_value()) {
-      widget->setWidgetForeground(*groupForeground);
-    } else if (instance.barConfig.widgetColor.has_value()) {
-      widget->setWidgetForeground(instance.barConfig.widgetColor);
+    const bool hasForeground = options.background.enabled && options.background.foreground.has_value();
+    if (options.color || !hasForeground) {
+      widget->setWidgetForeground(options.color ? options.color : instance.barConfig.widgetColor);
     }
-    if (options.iconColor.has_value()) {
-      widget->setWidgetIconColor(options.iconColor);
-    } else if (groupForeground != nullptr && groupForeground->has_value()) {
-      widget->setWidgetIconColor(*groupForeground);
-    } else if (instance.barConfig.widgetIconColor.has_value()) {
-      widget->setWidgetIconColor(instance.barConfig.widgetIconColor);
+    if (options.iconColor || !hasForeground) {
+      widget->setWidgetIconColor(options.iconColor ? options.iconColor : instance.barConfig.widgetIconColor);
     }
     dest.push_back(std::move(widget));
   };
 
   // Expand group tokens into contiguous member widgets.
-  auto createWidgets = [&](const std::vector<std::string>& names, std::vector<std::unique_ptr<Widget>>& dest) {
+  auto populateLane = [&](const std::vector<std::string>& names, std::vector<std::unique_ptr<Widget>>& dest) {
     for (const auto& name : names) {
       if (isGroupToken(name)) {
         const BarGroup* group = findBarGroup(instance.barConfig, groupTokenId(name));
@@ -117,21 +108,20 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
         if (!group->enabled) {
           continue;
         }
-        const WidgetBackgroundSpec groupSpec = backgroundSpecFromGroup(instance.barConfig, *group);
         for (const auto& member : group->members) {
-          createWidget(member, &groupSpec, groupSpec.enabled ? &group->foreground : nullptr, dest);
+          createWidget(member, group, dest);
         }
         continue;
       }
-      createWidget(name, nullptr, nullptr, dest);
+      createWidget(name, nullptr, dest);
     }
   };
 
   instance.inwardOutset = 0;
   auto& [start, center, end] = instance.lanes;
-  createWidgets(instance.barConfig.startWidgets, start.widgets);
-  createWidgets(instance.barConfig.centerWidgets, center.widgets);
-  createWidgets(instance.barConfig.endWidgets, end.widgets);
+  populateLane(instance.barConfig.startWidgets, start.widgets);
+  populateLane(instance.barConfig.centerWidgets, center.widgets);
+  populateLane(instance.barConfig.endWidgets, end.widgets);
 
 #ifndef NDEBUG
   // A fitted host must be able to disappear when its last configured widget is empty.
@@ -183,7 +173,8 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
     widget.setBarHoverBox(boxPtr);
   };
 
-  auto attach = [&](std::vector<std::unique_ptr<Widget>>& widgets, std::vector<BarWidgetRun>& runs, Flex* section) {
+  auto mountLaneWidgets = [&](std::vector<std::unique_ptr<Widget>>& widgets, std::vector<BarWidgetRun>& runs,
+                              Flex* section) {
     if (section == nullptr) {
       return;
     }
@@ -234,7 +225,7 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
 
     runs.clear();
 
-    auto addPlainWidget = [&](Widget& widget) {
+    auto mountUnframedWidget = [&](Widget& widget) {
       widget.setBarShell(nullptr);
       // No shell: the hover pill lives on the bar-level underlay (unclipped, no layout
       // footprint) and is positioned after sections are laid out.
@@ -253,9 +244,9 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
       }
     };
 
-    auto addSingleWidget = [&](Widget& widget) {
+    auto mountFramedWidget = [&](Widget& widget) {
       const auto& spec = widget.barBackgroundSpec();
-      auto [shell, bgPtr] = makeWidgetShell(spec, widget.contentScale());
+      auto [shell, bgPtr] = createWidgetBackgroundFrame(spec, widget.contentScale());
       Node* shellPtr = shell.get();
       addHoverBox(widget, *shellPtr);
       shellPtr->addChild(widget.releaseRoot());
@@ -297,9 +288,9 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
       const auto& spec = widget->barBackgroundSpec();
       if (widget->isAnchor() || spec.group.empty()) {
         if (spec.enabled) {
-          addSingleWidget(*widget);
+          mountFramedWidget(*widget);
         } else {
-          addPlainWidget(*widget);
+          mountUnframedWidget(*widget);
         }
         ++index;
         continue;
@@ -315,12 +306,12 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
       }
 
       if (runEnd - index < 2) {
-        addSingleWidget(*widget);
+        mountFramedWidget(*widget);
         ++index;
         continue;
       }
 
-      auto [shell, bgPtr] = makeWidgetShell(spec, widget->contentScale());
+      auto [shell, bgPtr] = createWidgetBackgroundFrame(spec, widget->contentScale());
       Node* shellPtr = shell.get();
 
       // Visual order: with accordion + Start direction the always-visible first member sits last,
@@ -401,6 +392,6 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
   };
 
   for (auto& lane : instance.lanes) {
-    attach(lane.widgets, lane.runs, lane.section);
+    mountLaneWidgets(lane.widgets, lane.runs, lane.section);
   }
 }

@@ -43,7 +43,7 @@ namespace pollen {
       conditions("any", metadata->any);
       conditions("all", metadata->all);
       if (spec.value("inherits_from_bar", false)) {
-        s.inheritsFrom = (key.starts_with("background.") ? "bar.widget_" : "bar.") + key;
+        s.inheritsFrom = key == "background" ? "bar.widget_background.enabled" : "bar." + key;
       }
       if (key == "font.family") {
         s.control = Control::FontFamily;
@@ -52,11 +52,10 @@ namespace pollen {
         s.fontFamilyFrom = prefix + "font.family";
       } else if (kind == "bool") {
         s.control = Control::Toggle;
-      } else if (kind == "int" || kind == "double" || kind == "optional_double") {
-        const bool optional = kind == "optional_double";
+      } else if (kind == "int" || kind == "double") {
         const bool percent =
             key == "scale" || key.ends_with(".scale") || key.ends_with("_scale") || key.ends_with(".opacity");
-        metadata->divisor = kind == "int" ? 0 : optional ? 1 : 100;
+        metadata->divisor = kind == "int" ? 0 : 100;
         const auto scale = std::max(1, metadata->divisor);
         const auto fits = [scale](double n) {
           const auto scaled = n * scale;
@@ -79,15 +78,13 @@ namespace pollen {
             || !fits(spec.at("default").get<double>())) {
           metadata->input = kind == "int" ? WidgetField::Input::Integer : WidgetField::Input::Decimal;
         } else {
-          s.control = optional               ? Control::OptionalStepper
-              : spec.value("stepper", false) ? Control::Stepper
-                                             : Control::Range;
+          s.control = spec.value("stepper", false) ? Control::Stepper : Control::Range;
           s.minimum = static_cast<int>(std::round(*metadata->minimum * scale));
           s.maximum = static_cast<int>(std::round(*metadata->maximum * scale));
           s.step = std::max(1, static_cast<int>(std::round(step * scale)));
           s.unit = spec.value("suffix", "");
           if (scale == 100) {
-            s.unit = percent ? "%" : key.starts_with("background.") ? " × 0.01 px" : " × 0.01";
+            s.unit = percent ? "%" : " × 0.01";
           }
         }
       } else if (kind == "select") {
@@ -131,9 +128,7 @@ namespace pollen {
         metadata->labels.push_back(option.value("label", s.choices.back()));
       }
       s.widget = std::move(metadata);
-      if (s.control == Control::OptionalStepper) {
-        s.initial = std::optional<int>{};
-      } else if (auto value = desktop::decodeBarValue(s, spec.at("default"))) {
+      if (auto value = desktop::decodeBarValue(s, spec.at("default"))) {
         s.initial = std::move(*value);
       } else {
         return {};

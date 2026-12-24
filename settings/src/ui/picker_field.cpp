@@ -71,9 +71,11 @@ namespace pollen::parts {
 
   std::unique_ptr<Node> colorField(
       PickerDialog& picker, std::string title, const std::string& current, float width, bool active,
-      std::function<void(const std::string&)> apply, Renderer* fit, bool hexOnly, bool allowCustom
+      std::function<void(const std::string&)> apply, Renderer* fit, bool hexOnly, bool allowCustom,
+      std::string emptyLabel
   ) {
-    StringList labels{i18n::tr("settings.controls.default-color")}, tokens{""};
+    StringList labels{emptyLabel.empty() ? i18n::tr("settings.controls.default-color") : std::move(emptyLabel)},
+        tokens{""};
     std::vector<ColorSpec> indicators{clearColorSpec()};
     Color start = palette.primary;
     if (current.starts_with('#') && tryParseHexColor(current, start)) {

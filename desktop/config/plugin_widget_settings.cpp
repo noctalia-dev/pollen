@@ -43,7 +43,6 @@ namespace settings {
           || section == "content"
           || section == "appearance"
           || section == "behavior"
-          || section == "background"
           || section == "actions") {
         spec.group = section;
       } else if (!section.empty()) {

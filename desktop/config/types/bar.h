@@ -29,16 +29,17 @@ struct BarGroup {
   std::vector<std::string> members; // ordered member widget references
   bool enabled = true;
   bool backgroundEnabled = true;
-  ColorSpec fill = colorSpecFromRole(ColorRole::SurfaceContainer);
-  // True when `border` is explicitly present (empty value = no outline).
+  // Unset style fields inherit the bar on the current output, even when its default is off.
+  std::optional<ColorSpec> fill;
+  // An explicit empty border_color suppresses the inherited outline.
   bool borderSpecified = false;
   std::optional<ColorSpec> border;
   // Outline thickness in logical pixels before content-scale; only drawn when `border` is set.
-  float borderWidth = Style::borderWidth;
+  std::optional<float> borderWidth;
   std::optional<ColorSpec> foreground;
-  float padding = Style::barWidgetBackgroundPadding;
+  std::optional<float> padding;
   std::optional<float> radius;
-  float opacity = 1.0F;
+  std::optional<float> opacity;
   // Collapse the group to its first member; hovering the background reveals the rest inline.
   bool accordion = false;
   BarAccordionDirection accordionDirection = BarAccordionDirection::End;
@@ -240,7 +241,7 @@ struct BarConfig {
   std::vector<std::string> endWidgets = {"media",   "tray",           "notifications", "clipboard",
                                          "network", "bluetooth",      "volume",        "brightness",
                                          "battery", "control-center", "session"};
-  // When true, widgets on this bar use a background unless `[widget.*.background] enabled = false`.
+  // Default for ungrouped widgets without an explicit `background` toggle.
   bool widgetBackgroundEnabled = false;
   ColorSpec widgetBackgroundColor = colorSpecFromRole(ColorRole::SurfaceContainer);
   // When set, bar widgets with backgrounds use this for icon + primary label color unless overridden per widget.

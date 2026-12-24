@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <format>
 #include <ranges>
 #include <set>
 
@@ -339,10 +338,9 @@ namespace pollen {
       title->addChild(text(i18n::tr(slot.titleKey), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold));
       title->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
       title->addChild(ui::spacer());
-      if (std::ranges::count_if(
-              items, [](const auto& item) { return !item.starts_with(desktop::ipc::kGroupTokenPrefix); }
-          )
-          >= 2) {
+      if (std::ranges::any_of(items, [](const auto& item) {
+            return !item.starts_with(desktop::ipc::kGroupTokenPrefix);
+          })) {
         auto group = button(
             i18n::tr("settings.widgets.select"), "", [this, key] { chooseMembers(key); }, ButtonVariant::Ghost,
             Style::controlHeightSm
@@ -463,7 +461,7 @@ namespace pollen {
         }
       };
       std::function<void()> apply;
-      if (selected->size() >= (adding ? 1U : 2U)) {
+      if (!selected->empty()) {
         apply = [this, selected, lane, items, scope, bar, adding] {
           auto& current = m_host.model;
           if (!m_host.canEditDesktop()
@@ -672,93 +670,80 @@ namespace pollen {
       );
       style.addChild(std::move(direction));
     }
-    const auto stepper = [](int value, int maximum, auto commit, std::string suffix = " px") {
-      return ui::stepper({
-          .minValue = 0,
-          .maxValue = maximum,
-          .step = 1,
-          .value = value,
-          .valueSuffix = std::move(suffix),
-          .height = Style::controlHeight,
-          .onValueCommitted = std::move(commit),
-      });
-    };
-    const auto optional = [&](const char* key, auto field, int maximum, int initial) {
-      auto line = fieldRow(i18n::tr(key));
-      const auto value = group.*field;
-      line->addChild(
-          ui::select({
-              .options = StringList{i18n::tr("settings.widgets.inherit"), i18n::tr("settings.widgets.custom")},
-              .selectedIndex = value ? 1U : 0U,
-              .width = 150,
-              .height = Style::controlHeight,
-              .onSelectionChanged = [change, field, initial](std::size_t i, std::string_view) {
-                if (i == 0) {
-                  change(field, std::nullopt);
-                } else {
-                  change(field, initial);
-                }
-              },
-          })
+    const auto add = [&](const Setting& def, auto field, std::unique_ptr<Node> control) {
+      auto line = fieldRow(def.title());
+      auto reset = button(
+          "", "refresh", [change, field] { change(field, std::nullopt); }, ButtonVariant::Ghost, Style::controlHeightSm
       );
-      if (value) {
-        line->addChild(stepper(static_cast<int>(std::round(*value)), maximum, [change, field](int v) {
-          change(field, v);
-        }));
-      }
+      reset->setTooltip(i18n::tr("settings.widgets.inherit"));
+      reset->setEnabled((group.*field).has_value());
+      reset->inputArea()->setTabFocusKey(def.id + ".reset");
+      line->addChild(std::move(reset));
+      line->addChild(std::move(control));
       style.addChild(std::move(line));
     };
-    optional("settings.widgets.spacing", &BarGroup::spacing, 32, std::get<int>(m_host.model.get("bar.widget_spacing")));
+    const auto range = [&](const Setting& def, auto field, auto scale) {
+      const auto read = [this, &def, token = group.token, field, scale] {
+        const auto* current = m_host.model.group(token);
+        if (current && current->*field) {
+          return static_cast<int>(std::lround(*(current->*field) * scale));
+        }
+        return std::get<int>(m_host.model.get(def));
+      };
+      const auto write = [this, token = group.token, field, scale](int value) {
+        if (m_host.canEditDesktop()) {
+          if (auto* target = m_host.model.editGroup(token)) {
+            target->*field = value / scale;
+            return true;
+          }
+        }
+        return false;
+      };
+      add(def, field, sliderControl(def, true, read, write, [this] { saveGroup(); }));
+    };
+    range(setting("bar.widget_spacing"), &BarGroup::spacing, 1);
     toggle("settings.widgets.group-background", &BarGroup::backgroundEnabled);
     if (!group.backgroundEnabled) {
       return;
     }
-    auto color = [&](const char* key, const std::string& value, auto apply) {
-      const auto label = i18n::tr(key);
-      auto line = fieldRow(label);
-      line->addChild(colorField(m_host.picker, label, value, 232, true, std::move(apply)));
-      style.addChild(std::move(line));
-    };
-    color("settings.widgets.fill", group.fill, [change](const std::string& value) {
-      change(&BarGroup::fill, value.empty() ? BarGroup{}.fill : value);
-    });
-    color("settings.widgets.foreground", group.foreground.value_or(""), [change](const std::string& value) {
-      change(&BarGroup::foreground, value.empty() ? std::nullopt : std::optional(value));
-    });
-    color("settings.widgets.border", group.border.value_or(""), [change](const std::string& value) {
-      change(&BarGroup::border, value.empty() ? std::nullopt : std::optional(value));
-    });
-    if (group.border && !group.border->empty()) {
-      auto width = fieldRow(i18n::tr("settings.widgets.border-width"));
-      StringList choices;
-      for (int i = 0; i <= 16; ++i) {
-        choices.push_back(std::format("{} px", i / 2.0));
-      }
-      width->addChild(
-          ui::select({
-              .options = std::move(choices),
-              .selectedIndex = static_cast<std::size_t>(std::round(group.borderWidth * 2)),
-              .width = 140,
-              .height = Style::controlHeight,
-              .onSelectionChanged = [change](std::size_t i, std::string_view) {
-                change(&BarGroup::borderWidth, static_cast<double>(i) / 2);
+    const auto color = [&](const Setting& def, std::optional<std::string> BarGroup::* field) {
+      const auto& value = group.*field;
+      const bool border = field == &BarGroup::border;
+      add(def, field,
+          colorField(
+              m_host.picker, def.title(), value ? *value : std::get<std::string>(m_host.model.get(def)), 232, true,
+              [change, field, border](const std::string& next) {
+                change(field, next.empty() && !border ? std::nullopt : std::optional(next));
               },
-          })
-      );
-      style.addChild(std::move(width));
+              nullptr, false, true, i18n::tr(border ? "settings.options.none" : "settings.widgets.inherit")
+          ));
+    };
+    color(setting("bar.widget_background.color"), &BarGroup::fill);
+    color(setting("bar.widget_background.foreground"), &BarGroup::foreground);
+    color(setting("bar.widget_background.border_color"), &BarGroup::border);
+    range(setting("bar.widget_background.border_width"), &BarGroup::borderWidth, 100.0);
+    range(setting("bar.widget_background.opacity"), &BarGroup::opacity, 100.0);
+    range(setting("bar.widget_background.padding"), &BarGroup::padding, 1);
+    const auto& radius = setting("bar.widget_background.radius");
+    const auto inherited = std::get<std::optional<int>>(m_host.model.get(radius));
+    if (group.radius || inherited) {
+      add(radius, &BarGroup::radius,
+          ui::stepper({
+              .minValue = radius.minimum,
+              .maxValue = radius.maximum,
+              .step = radius.step,
+              .value = group.radius ? static_cast<int>(std::lround(*group.radius)) : *inherited,
+              .valueSuffix = radius.unit,
+              .height = Style::controlHeight,
+              .onValueCommitted = [change](int value) { change(&BarGroup::radius, value); },
+          }));
+    } else {
+      add(radius, &BarGroup::radius,
+          button(
+              i18n::tr("settings.widgets.custom"), "", [change] { change(&BarGroup::radius, 12); },
+              ButtonVariant::Outline, Style::controlHeightSm
+          ));
     }
-    auto opacity = fieldRow(i18n::tr("settings.widgets.opacity"));
-    opacity->addChild(stepper(
-        static_cast<int>(std::round(group.opacity * 100)), 100,
-        [change](int n) { change(&BarGroup::opacity, n / 100.0); }, "%"
-    ));
-    style.addChild(std::move(opacity));
-    auto padding = fieldRow(i18n::tr("settings.widgets.padding"));
-    padding->addChild(stepper(static_cast<int>(std::round(group.padding)), 48, [change](int n) {
-      change(&BarGroup::padding, n);
-    }));
-    style.addChild(std::move(padding));
-    optional("settings.widgets.radius", &BarGroup::radius, 80, 12);
   }
 
   void WidgetsEditor::openPicker(std::string target) {
@@ -930,7 +915,7 @@ namespace pollen {
     using Fields = std::vector<const Setting*>;
     Fields header, essentials;
     std::vector<Fields> domain;
-    constexpr std::array<std::string_view, 4> order{"behavior", "appearance", "background", "actions"};
+    constexpr std::array<std::string_view, 3> order{"behavior", "appearance", "actions"};
     std::array<Fields, order.size()> shared;
     // Rows retain references while the desktop can publish a new catalog.
     m_widgetCatalog = widgetCatalog();

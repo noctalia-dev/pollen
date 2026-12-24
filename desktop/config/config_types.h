@@ -179,7 +179,7 @@ struct WidgetBackgroundSpec {
   // Opaque group ID (auto-generated). Adjacent widgets in the same section with the same non-empty ID share one
   // shell and inherit the group's `BarGroup`.
   std::string group;
-  // Set only when `background.border_color` is present and non-empty in config; otherwise no outline.
+  // No outline when the resolved border color is empty.
   std::optional<ColorSpec> border;
   // Outline thickness in logical pixels before content-scale (see `background.border_width` / bar default).
   float borderWidth = Style::borderWidth;
@@ -222,18 +222,16 @@ struct CommonWidgetOptions {
   bool enableScroll = true;
 };
 
-// Merges `[bar.*]` background defaults with `[widget.*]` overrides (see CONFIG.md). Size/style fields such as
-// `radius` are populated even when `enabled` is false so widgets can reuse background styling internally.
-WidgetBackgroundSpec resolveWidgetBackgroundSpec(const BarConfig& bar, const WidgetConfig* widget);
+// Groups replace the member's toggle. Keep the style even when disabled for widgets that reuse it internally.
+WidgetBackgroundSpec
+resolveWidgetBackground(const BarConfig& bar, const WidgetConfig* widget, const BarGroup* group = nullptr);
 CommonWidgetOptions resolveCommonWidgetOptions(
-    const BarConfig& bar, const WidgetConfig* widget, std::string_view widgetType, float barScale
+    const BarConfig& bar, const WidgetConfig* widget, std::string_view widgetType, float barScale,
+    const BarGroup* group = nullptr
 );
 
 // Returns the group for `id` on this bar, or nullptr if `id` is empty or unregistered.
 const BarGroup* findBarGroup(const BarConfig& bar, const std::string& id);
-
-// Builds the background spec a group's member widgets render with (style taken from the group).
-WidgetBackgroundSpec backgroundSpecFromGroup(const BarConfig& bar, const BarGroup& group);
 
 // Group ids the scope's lanes reference. A monitor override with no group of its own reads
 // the bar's array, so its lanes belong to the bar scope's reference set.

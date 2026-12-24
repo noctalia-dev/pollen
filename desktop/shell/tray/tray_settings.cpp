@@ -10,9 +10,22 @@ namespace tray {
         .barPosition = bar.position, .inlineEntryGap = static_cast<float>(bar.widgetSpacing)
     };
 
+    const auto* group = [&]() -> const BarGroup* {
+      for (const auto* lane : {&bar.startWidgets, &bar.centerWidgets, &bar.endWidgets}) {
+        for (const auto& entry : *lane) {
+          if (isGroupToken(entry)) {
+            const auto* candidate = findBarGroup(bar, groupTokenId(entry));
+            if (candidate && candidate->enabled && std::ranges::contains(candidate->members, widgetName)) {
+              return candidate;
+            }
+          }
+        }
+      }
+      return nullptr;
+    }();
     ResolvedTrayOptions resolved{
         .options = trayWidgetDefinition().resolve(&widgetConfig, widgetName, context),
-        .background = resolveWidgetBackgroundSpec(bar, &widgetConfig),
+        .background = resolveWidgetBackground(bar, &widgetConfig, group),
     };
     // The drawer distinguishes an omitted item size from the schema default. Keep
     // that single presence check beside the definition-owned resolution.
