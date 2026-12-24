@@ -64,7 +64,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `time_format` | string | `"%H:%M"` | Time format for the calendar, Home tab and lock screen. |
 | `umbriel_audio_provider_enabled` | bool | `false` | Share the audio spectrum with Umbriel effects, even without a visualizer widget. |
 | `umbriel_overview_close_on_launch_enabled` | bool | `false` | Close the overview when you start an app from the launcher. |
-| `umbriel_overview_type_to_launch_enabled` | bool | `false` | On Umbriel, type a letter or number in the overview to start a launcher search. |
+| `umbriel_overview_type_to_launch_enabled` | bool | `true` | Start a launcher search by typing a letter or number in the workspace overview or Spread. Keybinds and window badges take priority. |
 
 Choosing an icon theme in **Appearance** also sets the account preference for compatible apps on other desktops. **System default** restores the previous preference unless another app has changed it. The picker shows each theme name once. If several folders share a name, Pollen keeps the selected folder or uses the one set for your account.
 

@@ -183,6 +183,7 @@ _desktop_shell_sources = files(
   'launcher/launcher_providers.cpp',
   'launcher/launcher_result_tiles.cpp',
   'launcher/launcher_results_view.cpp',
+  'launcher/overview_search.cpp',
   'notification/card.cpp',
   'notification/icons.cpp',
   'notification/notification_toast.cpp',

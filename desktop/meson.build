@@ -43,6 +43,7 @@ foreach _desktop_p : [
     wayland_protocols_dir / 'staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml'],
   ['idle-inhibit-unstable-v1',
     wayland_protocols_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml'],
+  ['umbriel-overview-search-v1', files('../protocols/wayland/umbriel-overview-search-v1.xml')],
   ['umbriel-screen-capture-v1', files('protocols/umbriel-screen-capture-v1.xml')],
   ['umbriel-toplevel-icon-v1', files('protocols/umbriel-toplevel-icon-v1.xml')],
   ['virtual-keyboard-unstable-v1', files('protocols/virtual-keyboard-unstable-v1.xml')],
