@@ -325,7 +325,7 @@ void MediaPlayer::placeVisualizer(float x, float bottom, float width) {
   if (m_view.root == nullptr) {
     return;
   }
-  const float top = m_view.root->height() - kPlaySize * m_scale;
+  const float top = m_view.root->height() - (kPlaySize + kControlsLift) * m_scale;
   m_view.visualizer->setPosition(x, top);
   m_view.visualizer->setSize(std::max(0.0F, width), std::max(0.0F, bottom - top));
 }

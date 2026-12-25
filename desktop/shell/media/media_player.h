@@ -62,7 +62,7 @@ public:
 
   void layout(Renderer& renderer, float width, float height);
   // Place the wave in the coordinates of the created root, after layout(). It rises from `bottom`, which can lie
-  // outside the root when the host lets it bleed through its padding, to the middle of the controls.
+  // outside the root when the host lets it bleed through its padding, to the top of the controls.
   void placeVisualizer(float x, float bottom, float width);
   void update(Renderer& renderer);
   // Whether the wave is still moving or waiting to fade out.
