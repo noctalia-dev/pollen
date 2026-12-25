@@ -7,6 +7,7 @@
 #include "features/bluetooth/bluetooth_page.h"
 #include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
+#include "features/keybinds/desktop_shortcuts.h"
 #include "features/keybinds/keybinds_editor.h"
 #include "features/network/network_page.h"
 #include "features/pages/collections.h"
@@ -68,7 +69,13 @@ namespace pollen {
 
   void Pages::updateActions() {
     for (const auto& [page, reset] : m_resetButtons) {
-      const bool can = m_page.config.canReset(*page);
+      const bool can = page->view != PageView::Keybinds ? m_page.config.canReset(*page)
+          : m_host.keybinds.desktop                     ? m_page.config.canEditDesktop()
+              && std::ranges::any_of(settings(),
+                                     [&](const Setting& field) {
+                                       return field.page == page->id && m_page.model.changed(field);
+                                     })
+                                    : m_page.config.umbriel().writable() && m_page.model.keybinds.changed();
       reset->setEnabled(can);
       reset->setVisible(can || !iconOnlyReset(*page));
     }
@@ -124,6 +131,18 @@ namespace pollen {
   }
 
   void Pages::resetPage(const Page& current, std::string_view target) {
+    if (current.view == PageView::Keybinds && m_host.keybinds.desktop) {
+      for (const auto& field : settings()) {
+        if (field.page == current.id && m_page.model.changed(field)) {
+          m_page.model.state.reset(field.id);
+        }
+      }
+      if (m_page.config.save(ConfigSync::Backend::Desktop)) {
+        m_page.toast.show(i18n::tr("settings.window.reset-done"), Notice::Success);
+      }
+      m_page.requestBody(true);
+      return;
+    }
     SettingsState::Edits removed;
     if (current.inlineSection()) {
       removed = m_page.model.state.overrides();
@@ -401,7 +420,7 @@ namespace pollen {
       addActionOverlay(
           *line,
           [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.keybindQuery] {
-            m_host.keybinds.setFilter(query);
+            m_host.keybinds.setFilter(query, id);
             m_page.navigate(loc, id);
           },
           {.style = {.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow)},
@@ -432,16 +451,50 @@ namespace pollen {
     const auto fields = p.umbrielFields();
     const bool unavailable = !m_page.config.umbriel().writable() && fields != UmbrielFields::None;
     const bool explanationOnly = unavailable && fields == UmbrielFields::All;
+    if (p.view == PageView::Keybinds && unavailable) {
+      m_host.keybinds.desktop = true;
+    }
     if (p.id == p.domain) {
       content.addChild(categoryBanner(m_page.renderer(), domain(p.domain), m_page.layout.width - 2));
     } else {
       const bool resettable = !explanationOnly && p.extra != PageExtra::DefaultApps;
-      content.addChild(pageHeading(
-          {}, p.title(), explanationOnly ? std::string{} : p.summary(), resettable ? resetButton(p) : nullptr
-      ));
+      const auto summary = explanationOnly ? std::string{}
+          : p.view == PageView::Keybinds
+          ? i18n::tr(m_host.keybinds.desktop ? "settings.keybinds.desktop-hint" : "settings.keybinds.global-hint")
+          : p.summary();
+      content.addChild(pageHeading({}, p.title(), summary, resettable ? resetButton(p) : nullptr));
     }
     if (explanationOnly) {
       return;
+    }
+    if (p.view == PageView::Keybinds) {
+      if (!unavailable) {
+        content.addChild(
+            ui::segmented(
+                {.options =
+                     std::vector<ui::SegmentedOption>{
+                         {.label = i18n::tr("settings.keybinds.global")},
+                         {.label = i18n::tr("settings.keybinds.desktop")}
+                     },
+                 .selectedIndex = m_host.keybinds.desktop ? 1U : 0U,
+                 .fontSize = Style::fontSizeBody,
+                 .compact = true,
+                 .equalSegmentWidths = true,
+                 .height = Style::controlHeight,
+                 .onChange =
+                     [this](std::size_t index) {
+                       m_host.keybinds.desktop = index == 1;
+                       m_page.navigation.clearHighlight();
+                       m_page.requestBody(false);
+                     },
+                 .configure = [](Segmented& control) { control.focusArea()->setTabFocusKey("shortcut-scope"); }}
+            )
+        );
+      }
+      if (m_host.keybinds.desktop) {
+        addDesktopShortcuts(content, m_page, m_host.controls);
+        return;
+      }
     }
     if (fields != UmbrielFields::None
         && m_page.config.umbriel().hasRuntimeOverrides()

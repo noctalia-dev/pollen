@@ -53,7 +53,7 @@ To [switch windows](../windows.md) on modifier release, bind the shortcut direct
 
 **Log out** asks for confirmation by default. Turn off **Ask before logging out** only if you want the shortcut to end your session immediately (`session-quit skip-confirmation`).
 
-When Umbriel starts [with an overrides file](configuration.md), **Keyboard shortcuts** shows inherited shortcuts and saved edits. Editing a shortcut saves only that binding in the overrides file. Removing or moving an inherited shortcut writes `"unbind"` for the original chord so it stops firing without modifying `config.toml`. Choose **Restore inherited shortcut** to remove an individual override, or **Reset page** to restore all inherited shortcuts.
+When Umbriel starts [with an overrides file](configuration.md), **Keyboard shortcuts → Global** shows inherited shortcuts and saved edits. Editing a shortcut saves only that binding in the overrides file. Removing or moving an inherited shortcut writes `"unbind"` for the original chord so it stops firing without modifying `config.toml`. Choose **Restore inherited shortcut** to remove an individual override, or **Reset page** to restore all inherited global shortcuts.
 
 If the keys you record are already in use in the same submap, Settings warns you and keeps your previous choice. You can use the same keys in another submap.
 

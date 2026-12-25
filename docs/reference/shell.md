@@ -178,6 +178,7 @@ These shortcuts work inside panels. Umbriel handles [global shortcuts and hot co
 | `delete` | string array | `["Delete"]` | Delete the selected item after confirmation (for example, a clipboard history entry). |
 | `down` | string array | `["Down"]` | Move down in the current selection. |
 | `left` | string array | `["Left"]` | Move left in the current selection. |
+| `parent_folder` | string array | `["Alt+Up"]` | Go up one folder in the wallpaper gallery. |
 | `right` | string array | `["Right"]` | Move right in the current selection. |
 | `save` | string array | `["Ctrl+s"]` | Save the selected region or item to a file. |
 | `select_all` | string array | `["Ctrl+a"]` | Select the whole desktop (every monitor) during region screenshot capture. |

@@ -51,6 +51,19 @@ class DesktopConfig(unittest.TestCase):
             self.assertNotIn('include', snapshot)
             self.assertEqual(path.read_text(), source)
 
+    def test_keybind_layers(self):
+        def bindings():
+            return tomllib.loads(self.cli('config', 'export').stdout)['keybinds']
+
+        self.assertEqual(bindings()['parent_folder'], ['Alt+Up'])
+        self.user.mkdir()
+        (self.user / 'config.toml').write_text('[keybinds]\nparent_folder = "F8"\n')
+        self.overrides.parent.mkdir()
+        self.overrides.write_text('[keybinds]\nparent_folder = ["Ctrl+Up", "F9"]\n')
+        self.assertEqual(bindings()['parent_folder'], ['Ctrl+Up', 'F9'])
+        self.overrides.unlink()
+        self.assertEqual(bindings()['parent_folder'], ['F8'])
+
     def test_monitor_widget_layers(self):
         self.user.mkdir()
         (self.user / 'config.toml').write_text('''

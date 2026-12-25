@@ -297,7 +297,7 @@ namespace pollen {
                   const auto hits = search(query, m_model.keybinds.items(), m_config.umbriel().writable());
                   if (!hits.empty()) {
                     const auto& target = page(hits.front().pageId);
-                    m_keybinds.setFilter(hits.front().keybindQuery);
+                    m_keybinds.setFilter(hits.front().keybindQuery, hits.front().settingId);
                     navigate({target.domain, target.id}, hits.front().settingId);
                   }
                 },

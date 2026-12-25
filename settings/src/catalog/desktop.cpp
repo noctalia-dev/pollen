@@ -4,6 +4,7 @@
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/gtk.h"
+#include "pollen-desktop-ipc/keybinds.h"
 #include "pollen-desktop-ipc/launcher.h"
 #include "pollen-desktop-ipc/qt.h"
 #include "pollen-desktop-ipc/recording.h"
@@ -321,6 +322,19 @@ namespace pollen {
   void addDesktopSettings(std::vector<Setting>& out) {
     using namespace fields;
     launcherSettings(out);
+    namespace keys = pollen::desktop::ipc::keybinds;
+    Section shortcuts{out, O::Shell, "keybinds", "desktop-shortcuts", "keybinds."};
+    for (const auto& entry : keys::actions) {
+      StringList defaults;
+      defaults.reserve(entry.defaults.size());
+      for (const auto& chord : entry.defaults) {
+        defaults.push_back(keyChordToString(chord));
+      }
+      shortcuts.items(std::string(entry.key), std::move(defaults))
+          .unlisted()
+          .shape(WireShape::StringOrList)
+          .effect(Effect::Rebuild);
+    }
     out.append_range(
         std::vector<Setting>{
             toggle("theme.sync_color_scheme", "appearance", "color-style", O::Shell, true),

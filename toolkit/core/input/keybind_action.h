@@ -18,4 +18,7 @@ enum class KeybindAction : std::uint8_t {
   SelectAll = 11,
   CategoryNext = 12,
   CategoryPrevious = 13,
+  ParentFolder = 14,
 };
+
+inline constexpr auto kKeybindActionCount = static_cast<unsigned>(KeybindAction::ParentFolder) + 1;

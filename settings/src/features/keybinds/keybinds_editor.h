@@ -37,7 +37,10 @@ namespace pollen {
     void addList(Flex& content, float contentWidth);
     void edit(std::optional<std::size_t> index);
 
-    void setFilter(std::string filter) {
+    bool desktop = false;
+
+    void setFilter(std::string filter, std::string_view settingId) {
+      desktop = settingId.starts_with("keybinds.");
       m_filter = std::move(filter);
       m_group = "All";
     }

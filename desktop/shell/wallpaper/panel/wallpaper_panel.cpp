@@ -1,6 +1,7 @@
 #include "shell/wallpaper/panel/wallpaper_panel.h"
 
 #include "config/config_service.h"
+#include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
 #include "core/random.h"
@@ -342,6 +343,11 @@ bool WallpaperPicker::handleKey(std::uint32_t sym, std::uint32_t modifiers, bool
   auto& dispatcher = PanelManager::instance().inputDispatcher();
   const auto* focus = dispatcher.focusedArea();
   const auto matches = [&](KeybindAction action) { return KeybindMatcher::matches(action, sym, modifiers); };
+  const bool backspace = KeySymbol::isBackspace(sym) && modifiers == 0;
+  if (isParentTile(0) && (backspace ? focus != initialFocusArea() : matches(KeybindAction::ParentFolder))) {
+    onActivate(0);
+    return true;
+  }
   if (focus && focus != m_grid->focusArea()) {
     if (focus != initialFocusArea() || !matches(KeybindAction::Down)) {
       return false;

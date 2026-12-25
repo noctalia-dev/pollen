@@ -163,10 +163,6 @@ struct ResolvedIdleBehavior {
 void normalizeIdleBehaviorAction(IdleBehaviorConfig& behavior);
 ResolvedIdleBehavior resolveIdleBehaviorActions(const IdleBehaviorConfig& behavior);
 
-std::vector<KeyChord> defaultKeybindSet(KeybindAction action);
-// Label of the first configured chord for `action`, else of its first default.
-std::string primaryKeybindLabel(const std::vector<KeyChord>& configured, KeybindAction action);
-
 using ConfigOverrideValue = std::variant<
     bool, std::int64_t, double, std::string, std::vector<std::string>, std::vector<SessionPanelActionConfig>,
     std::vector<IdleBehaviorConfig>, std::vector<NotificationFilterConfig>, std::vector<KeyChord>,

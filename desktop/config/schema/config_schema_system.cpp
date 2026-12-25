@@ -214,12 +214,11 @@ namespace pollen::desktop::config::schema {
     // One keybind action: reads a single chord string or an array of them
     // (warning on an unparseable chord, rethrowing on a hard parse exception);
     // writes the configured chords, or the built-in defaults when none are set.
-    Field<KeybindsConfig>
-    keybindActionField(std::vector<KeyChord> KeybindsConfig::* member, std::string_view key, KeybindAction action) {
+    Field<KeybindsConfig> keybindActionField(std::string_view key, KeybindAction action) {
       return custom<KeybindsConfig>(
           key,
-          [member, key](const toml::table& tbl, KeybindsConfig& out, std::string_view parentPath, Diagnostics& diag) {
-            auto& vec = out.*member;
+          [action, key](const toml::table& tbl, KeybindsConfig& out, std::string_view parentPath, Diagnostics& diag) {
+            auto& vec = out.bindings[std::to_underlying(action)];
             vec.clear();
             const auto* node = tbl.get(key);
             if (node == nullptr) {
@@ -248,21 +247,12 @@ namespace pollen::desktop::config::schema {
               warnWrongType(diag, joinPath(parentPath, key), *node, "a string or an array of strings");
             }
           },
-          [member, key, action](toml::table& tbl, const KeybindsConfig& in) {
-            const auto& values = in.*member;
+          [key, action](toml::table& tbl, const KeybindsConfig& in) {
             toml::array arr;
-            auto emit = [&](const std::vector<KeyChord>& chords) {
-              for (const auto& chord : chords) {
-                std::string serialized = keyChordToString(chord);
-                if (!serialized.empty()) {
-                  arr.push_back(std::move(serialized));
-                }
+            for (const auto& chord : in.effective(action)) {
+              if (auto serialized = keyChordToString(chord); !serialized.empty()) {
+                arr.push_back(std::move(serialized));
               }
-            };
-            if (values.empty()) {
-              emit(defaultKeybindSet(action));
-            } else {
-              emit(values);
             }
             tbl.insert_or_assign(key, std::move(arr));
           }
@@ -271,22 +261,14 @@ namespace pollen::desktop::config::schema {
   } // namespace
 
   const Schema<KeybindsConfig>& keybindsSchema() {
-    static const Schema<KeybindsConfig> s = {
-        keybindActionField(&KeybindsConfig::validate, "validate", KeybindAction::Validate),
-        keybindActionField(&KeybindsConfig::cancel, "cancel", KeybindAction::Cancel),
-        keybindActionField(&KeybindsConfig::left, "left", KeybindAction::Left),
-        keybindActionField(&KeybindsConfig::right, "right", KeybindAction::Right),
-        keybindActionField(&KeybindsConfig::up, "up", KeybindAction::Up),
-        keybindActionField(&KeybindsConfig::down, "down", KeybindAction::Down),
-        keybindActionField(&KeybindsConfig::tabNext, "tab_next", KeybindAction::TabNext),
-        keybindActionField(&KeybindsConfig::tabPrevious, "tab_previous", KeybindAction::TabPrevious),
-        keybindActionField(&KeybindsConfig::categoryNext, "category_next", KeybindAction::CategoryNext),
-        keybindActionField(&KeybindsConfig::categoryPrevious, "category_previous", KeybindAction::CategoryPrevious),
-        keybindActionField(&KeybindsConfig::deleteEntry, "delete", KeybindAction::Delete),
-        keybindActionField(&KeybindsConfig::copy, "copy", KeybindAction::Copy),
-        keybindActionField(&KeybindsConfig::save, "save", KeybindAction::Save),
-        keybindActionField(&KeybindsConfig::selectAll, "select_all", KeybindAction::SelectAll),
-    };
+    static const auto s = [] {
+      Schema<KeybindsConfig> fields;
+      fields.reserve(ipc::keybinds::actions.size());
+      for (const auto& entry : ipc::keybinds::actions) {
+        fields.push_back(keybindActionField(entry.key, entry.action));
+      }
+      return fields;
+    }();
     return s;
   }
 

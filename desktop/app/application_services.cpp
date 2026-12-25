@@ -31,6 +31,7 @@
 #include "pipewire/pipewire_spectrum.h"
 #include "pipewire/sound_player.h"
 #include "pipewire/wireplumber_mixer.h"
+#include "pollen-desktop-ipc/keybinds.h"
 #include "render/animation/motion_service.h"
 #include "render/core/texture_manager.h"
 #include "scripting/script_runtime.h"
@@ -307,25 +308,11 @@ void Application::initStyleThemeAndWayland() {
   m_wayland.setTextInputService(&m_textInputService);
   m_wayland.extension<ClipboardGlobals>().setVirtualKeyboardService(&m_virtualKeyboardService);
 
-  auto bindKeybind = [this](KeybindAction action) {
-    return [this, action](std::uint32_t sym, std::uint32_t modifiers) {
+  for (const auto& entry : pollen::desktop::ipc::keybinds::actions) {
+    KeybindMatcher::setMatcher(entry.action, [this, action = entry.action](std::uint32_t sym, std::uint32_t modifiers) {
       return m_configService.matchesKeybind(action, sym, modifiers);
-    };
-  };
-  KeybindMatcher::setMatcher(KeybindAction::Validate, bindKeybind(KeybindAction::Validate));
-  KeybindMatcher::setMatcher(KeybindAction::Cancel, bindKeybind(KeybindAction::Cancel));
-  KeybindMatcher::setMatcher(KeybindAction::Left, bindKeybind(KeybindAction::Left));
-  KeybindMatcher::setMatcher(KeybindAction::Right, bindKeybind(KeybindAction::Right));
-  KeybindMatcher::setMatcher(KeybindAction::Up, bindKeybind(KeybindAction::Up));
-  KeybindMatcher::setMatcher(KeybindAction::Down, bindKeybind(KeybindAction::Down));
-  KeybindMatcher::setMatcher(KeybindAction::TabNext, bindKeybind(KeybindAction::TabNext));
-  KeybindMatcher::setMatcher(KeybindAction::TabPrevious, bindKeybind(KeybindAction::TabPrevious));
-  KeybindMatcher::setMatcher(KeybindAction::CategoryNext, bindKeybind(KeybindAction::CategoryNext));
-  KeybindMatcher::setMatcher(KeybindAction::CategoryPrevious, bindKeybind(KeybindAction::CategoryPrevious));
-  KeybindMatcher::setMatcher(KeybindAction::Copy, bindKeybind(KeybindAction::Copy));
-  KeybindMatcher::setMatcher(KeybindAction::Save, bindKeybind(KeybindAction::Save));
-  KeybindMatcher::setMatcher(KeybindAction::SelectAll, bindKeybind(KeybindAction::SelectAll));
-  KeybindMatcher::setMatcher(KeybindAction::Delete, bindKeybind(KeybindAction::Delete));
+    });
+  }
 
   Input::setValidateKeyMatcher([this](std::uint32_t sym, std::uint32_t modifiers) {
     return m_configService.matchesKeybind(KeybindAction::Validate, sym, modifiers);

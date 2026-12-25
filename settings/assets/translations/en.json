@@ -450,10 +450,10 @@
       },
       "add": "Add shortcut",
       "advanced": "Advanced",
-      "app-hint": "Shortcuts inside an app are set in that app. The keys that move around desktop panels live in the configuration file.",
+      "app-hint": "Choose Desktop to change how you navigate panels. For shortcuts inside an app, use that app’s settings.",
       "arguments": "Arguments",
       "behavior": "Behavior",
-      "capture-unavailable": "Couldn’t record this shortcut. Open Advanced and turn on Enter manually to type it.",
+      "capture-unavailable": "Couldn’t capture keyboard input. Try recording the shortcut again.",
       "choose": "Choose an action",
       "choose-submap": "Choose a submap…",
       "choose-value": "Choose an option…",
@@ -511,12 +511,17 @@
       "count": "{count} shortcut",
       "count-plural": "{count} shortcuts",
       "default": "Default",
+      "desktop": "Desktop",
+      "desktop-hint": "These shortcuts work in desktop panels, the launcher and the screenshot tool.",
+      "duplicate-chord": "This action already uses that shortcut.",
       "edit": "Edit shortcut",
       "empty": "No shortcuts match.",
       "empty-saved": "No shortcuts to show",
       "scope": "Add a shortcut to save it in Settings.",
       "empty-hint": "Try another search or add a shortcut.",
       "filter": "Filter by action or key",
+      "global": "Global",
+      "global-hint": "These shortcuts work across apps and workspaces.",
       "inhibited": "Allow when shortcuts are inhibited",
       "inhibited-hint": "Keep this shortcut available in games and remote desktops.",
       "invalid-action": "Choose an action and fill in its required options.",
@@ -543,6 +548,9 @@
       "press": "On press",
       "previous-submap": "Return to previous submap",
       "record": "Record shortcut",
+      "require-modifier": "Use Ctrl or Alt with a printable key.",
+      "reserved-super": "Super is reserved for global shortcuts.",
+      "restore-built-in": "Restore the built-in shortcuts for this action",
       "release": "On release",
       "remove": "Remove shortcut",
       "removed": "Shortcut removed.",
@@ -855,6 +863,7 @@
         "default-layout": "Default layout",
         "desktop-motion": "Desktop motion",
         "desktop-privacy": "Desktop privacy",
+        "desktop-shortcuts": "Desktop shortcuts",
         "desktop-sounds": "Desktop sounds",
         "desktop-widgets": "Desktop widgets",
         "device": "Device",
@@ -1013,7 +1022,7 @@
           "title": "Per-device settings"
         },
         "keybinds": {
-          "summary": "Choose shortcuts for apps, windows and workspaces.",
+          "summary": "Choose shortcuts for apps, windows, workspaces and desktop panels.",
           "title": "Keyboard shortcuts"
         },
         "keyboard": {
@@ -2485,6 +2494,68 @@
         "x11-input-allow": {
           "description": "Legacy applications may control desktop input without a prompt.",
           "label": "Allow unprompted X11 input"
+        }
+      },
+      "keybinds": {
+        "cancel": {
+          "description": "Close a panel or cancel the current action.",
+          "label": "Cancel"
+        },
+        "category-next": {
+          "description": "Show launcher categories or switch to the next category or Control Center tab.",
+          "label": "Next category"
+        },
+        "category-previous": {
+          "description": "Show launcher categories or switch to the previous category or Control Center tab.",
+          "label": "Previous category"
+        },
+        "copy": {
+          "description": "Copy the current selection to the clipboard.",
+          "label": "Copy"
+        },
+        "delete": {
+          "description": "Remove the selected item, such as a clipboard entry or notification.",
+          "label": "Delete"
+        },
+        "down": {
+          "description": "Move the selection down one row.",
+          "label": "Move down"
+        },
+        "left": {
+          "description": "Move the selection one item to the left.",
+          "label": "Move left"
+        },
+        "parent-folder": {
+          "description": "Go up one folder in the wallpaper gallery.",
+          "label": "Parent folder"
+        },
+        "right": {
+          "description": "Move the selection one item to the right.",
+          "label": "Move right"
+        },
+        "save": {
+          "description": "Save the screenshot and its annotations.",
+          "label": "Save"
+        },
+        "select-all": {
+          "description": "Select the entire desktop when capturing a region.",
+          "label": "Select all"
+        },
+        "tab-next": {
+          "description": "Move keyboard focus to the next control.",
+          "label": "Focus next"
+        },
+        "tab-previous": {
+          "description": "Move keyboard focus to the previous control.",
+          "label": "Focus previous"
+        },
+        "up": {
+          "description": "Move the selection up one row.",
+          "label": "Move up"
+        },
+        "validate": {
+          "description": "Confirm a selection or activate the focused control.",
+          "label": "Confirm"
         }
       },
       "layer-rule": {

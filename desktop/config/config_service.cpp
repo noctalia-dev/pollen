@@ -123,40 +123,6 @@ namespace {
     }
   }
 
-  const std::vector<KeyChord>& keybindSet(const KeybindsConfig& keybinds, KeybindAction action) {
-    switch (action) {
-    case KeybindAction::Validate:
-      return keybinds.validate;
-    case KeybindAction::Cancel:
-      return keybinds.cancel;
-    case KeybindAction::Left:
-      return keybinds.left;
-    case KeybindAction::Right:
-      return keybinds.right;
-    case KeybindAction::Up:
-      return keybinds.up;
-    case KeybindAction::Down:
-      return keybinds.down;
-    case KeybindAction::TabNext:
-      return keybinds.tabNext;
-    case KeybindAction::TabPrevious:
-      return keybinds.tabPrevious;
-    case KeybindAction::CategoryNext:
-      return keybinds.categoryNext;
-    case KeybindAction::CategoryPrevious:
-      return keybinds.categoryPrevious;
-    case KeybindAction::Delete:
-      return keybinds.deleteEntry;
-    case KeybindAction::Copy:
-      return keybinds.copy;
-    case KeybindAction::Save:
-      return keybinds.save;
-    case KeybindAction::SelectAll:
-      return keybinds.selectAll;
-    }
-    return keybinds.validate;
-  }
-
   std::string readTextFile(const std::filesystem::path& path, std::string* error = nullptr) {
     std::ifstream in(path, std::ios::binary);
     if (!in.is_open()) {
@@ -577,9 +543,7 @@ void ConfigService::loadAll() {
 }
 
 bool ConfigService::matchesKeybind(KeybindAction action, std::uint32_t sym, std::uint32_t modifiers) const {
-  const auto& configured = keybindSet(m_config.keybinds, action);
-  const auto active = configured.empty() ? defaultKeybindSet(action) : configured;
-  return std::ranges::any_of(active, [sym, modifiers](const KeyChord& chord) {
+  return std::ranges::any_of(m_config.keybinds.effective(action), [sym, modifiers](const KeyChord& chord) {
     return keyChordMatches(chord, sym, modifiers);
   });
 }

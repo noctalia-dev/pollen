@@ -119,7 +119,9 @@ namespace {
         && umbriel::ruleTargets(store.writableSocket(), "layers").empty()
     );
     TEST_CHECK(model.keybinds.items().empty() && model.get("layout.gap") == Value{15});
-    TEST_CHECK(page("keybinds").umbrielFields() == UmbrielFields::All);
+    TEST_CHECK(page("keybinds").umbrielFields() == UmbrielFields::Some);
+    const auto hits = search("parent_folder", {}, store.writable());
+    TEST_CHECK(std::ranges::any_of(hits, [](const auto& hit) { return hit.settingId == "keybinds.parent_folder"; }));
     TEST_CHECK(page("startup").umbrielFields() == UmbrielFields::All);
     TEST_CHECK(search("autostart", {}, store.writable()).empty());
     for (const auto& [id, group] : model.collections) {

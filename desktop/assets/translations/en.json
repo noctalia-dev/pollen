@@ -2112,6 +2112,10 @@
           "description": "Move focus or selection to the left",
           "label": "Navigate Left"
         },
+        "parent-folder": {
+          "description": "Go up one folder in the wallpaper picker",
+          "label": "Parent Folder"
+        },
         "right": {
           "description": "Move focus or selection to the right",
           "label": "Navigate Right"

@@ -159,37 +159,10 @@ namespace pollen::desktop::config {
       });
     }
 
-    bool keybindSetEqual(const std::vector<KeyChord>& a, const std::vector<KeyChord>& b, KeybindAction action) {
-      if (a == b) {
-        return true;
-      }
-      if (a.empty()) {
-        return b == defaultKeybindSet(action);
-      }
-      if (b.empty()) {
-        return a == defaultKeybindSet(action);
-      }
-      return false;
-    }
-
     bool keybindsConfigEqual(const KeybindsConfig& a, const KeybindsConfig& b) {
-      if (a == b) {
-        return true;
-      }
-      return keybindSetEqual(a.validate, b.validate, KeybindAction::Validate)
-          && keybindSetEqual(a.cancel, b.cancel, KeybindAction::Cancel)
-          && keybindSetEqual(a.left, b.left, KeybindAction::Left)
-          && keybindSetEqual(a.right, b.right, KeybindAction::Right)
-          && keybindSetEqual(a.up, b.up, KeybindAction::Up)
-          && keybindSetEqual(a.down, b.down, KeybindAction::Down)
-          && keybindSetEqual(a.tabNext, b.tabNext, KeybindAction::TabNext)
-          && keybindSetEqual(a.tabPrevious, b.tabPrevious, KeybindAction::TabPrevious)
-          && keybindSetEqual(a.categoryNext, b.categoryNext, KeybindAction::CategoryNext)
-          && keybindSetEqual(a.categoryPrevious, b.categoryPrevious, KeybindAction::CategoryPrevious)
-          && keybindSetEqual(a.deleteEntry, b.deleteEntry, KeybindAction::Delete)
-          && keybindSetEqual(a.copy, b.copy, KeybindAction::Copy)
-          && keybindSetEqual(a.save, b.save, KeybindAction::Save)
-          && keybindSetEqual(a.selectAll, b.selectAll, KeybindAction::SelectAll);
+      return std::ranges::all_of(ipc::keybinds::actions, [&](const auto& entry) {
+        return std::ranges::equal(a.effective(entry.action), b.effective(entry.action));
+      });
     }
 
     // Override-effectiveness equality. Every config section uses its compiler-generated operator== (exact

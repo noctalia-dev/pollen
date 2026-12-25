@@ -84,6 +84,13 @@ int main(int argc, char** argv) {
     }
     TEST_CHECK(result && !model.barsPending());
   };
+  const auto& parent = setting("keybinds.parent_folder");
+  TEST_CHECK(model.set(parent, StringList{"BackSpace", "Ctrl+Up"}));
+  save();
+  TEST_CHECK(store.load(model) && model.get(parent) == Value(StringList{"BackSpace", "Ctrl+Up"}));
+  model.state.reset(parent.id);
+  save();
+  TEST_CHECK(store.load(model) && !model.changed(parent) && model.get(parent) == parent.initial);
   TEST_CHECK(model.fontFamily(setting("shell.font.family")) == "Test Four");
   TEST_CHECK(!model.fontFamily(setting("shell.font.monospace")).empty());
   TEST_CHECK(model.set(setting("shell.font.monospace"), std::string("Unlisted Mono")));
@@ -604,6 +611,8 @@ int main(int argc, char** argv) {
           value = StringList{field.choices[pass]};
         } else if (pass >= 2) {
           continue;
+        } else if (field.page == "keybinds") {
+          value = pass ? field.initial : Value{StringList{"Ctrl+F8"}};
         } else if (field.id == "plugins.source") {
           value = pass ? model.pluginSources : StringList{};
         } else if (field.id == "plugins.enabled") {

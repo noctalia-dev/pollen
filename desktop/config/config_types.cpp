@@ -1,7 +1,6 @@
 #include "config/config_types.h"
 
 #include "core/input/key_chord.h"
-#include "core/input/key_modifiers.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "render/core/color.h"
 #include "util/string_utils.h"
@@ -16,7 +15,6 @@
 #include <initializer_list>
 #include <stdexcept>
 #include <utility>
-#include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace {
   IdleActionRequest commandIdleAction(std::string command) {
@@ -147,44 +145,6 @@ std::vector<IdleBehaviorConfig> defaultIdleBehaviors() {
           .resumeCommand = "",
       },
   };
-}
-
-std::vector<KeyChord> defaultKeybindSet(KeybindAction action) {
-  switch (action) {
-  case KeybindAction::Validate:
-    return {
-        {.sym = XKB_KEY_Return, .modifiers = 0},
-        {.sym = XKB_KEY_KP_Enter, .modifiers = 0},
-        {.sym = XKB_KEY_space, .modifiers = 0},
-    };
-  case KeybindAction::Cancel:
-    return {{.sym = XKB_KEY_Escape, .modifiers = 0}};
-  case KeybindAction::Left:
-    return {{.sym = XKB_KEY_Left, .modifiers = 0}};
-  case KeybindAction::Right:
-    return {{.sym = XKB_KEY_Right, .modifiers = 0}};
-  case KeybindAction::Up:
-    return {{.sym = XKB_KEY_Up, .modifiers = 0}};
-  case KeybindAction::Down:
-    return {{.sym = XKB_KEY_Down, .modifiers = 0}};
-  case KeybindAction::TabNext:
-    return {{.sym = XKB_KEY_Tab, .modifiers = 0}};
-  case KeybindAction::TabPrevious:
-    return {{.sym = XKB_KEY_ISO_Left_Tab, .modifiers = KeyMod::Shift}};
-  case KeybindAction::CategoryNext:
-    return {{.sym = XKB_KEY_Tab, .modifiers = KeyMod::Ctrl}};
-  case KeybindAction::CategoryPrevious:
-    return {{.sym = XKB_KEY_ISO_Left_Tab, .modifiers = KeyMod::Ctrl | KeyMod::Shift}};
-  case KeybindAction::Delete:
-    return {{.sym = XKB_KEY_Delete, .modifiers = 0}};
-  case KeybindAction::Copy:
-    return {{.sym = XKB_KEY_c, .modifiers = KeyMod::Ctrl}};
-  case KeybindAction::Save:
-    return {{.sym = XKB_KEY_s, .modifiers = KeyMod::Ctrl}};
-  case KeybindAction::SelectAll:
-    return {{.sym = XKB_KEY_a, .modifiers = KeyMod::Ctrl}};
-  }
-  return {};
 }
 
 float panelCardOpacityForTransparencyMode(PanelTransparencyMode mode, float panelBackgroundOpacity) noexcept {
@@ -595,12 +555,4 @@ bool outputMatchesSelector(const std::string& match, const WaylandOutput& output
       std::initializer_list{&output.description, &output.make, &output.model, &output.serialNumber},
       [&](const std::string* field) { return StringUtils::containsWholeToken(*field, match); }
   );
-}
-
-std::string primaryKeybindLabel(const std::vector<KeyChord>& configured, KeybindAction action) {
-  if (!configured.empty()) {
-    return keyChordDisplayLabel(configured.front());
-  }
-  const auto defaults = defaultKeybindSet(action);
-  return defaults.empty() ? std::string{} : keyChordDisplayLabel(defaults.front());
 }

@@ -31,8 +31,8 @@ Press **Tab** to move between controls. Use the arrow keys to move through a lis
 
 ## Change a shortcut in a panel
 
-1. Open **Settings** and find **Keybinds**.
-2. Select the empty slot beside the action you want to change.
+1. Open **Settings → Input & Shortcuts → Keyboard shortcuts → Desktop**.
+2. Select an existing shortcut to replace it or the empty slot to add another.
 3. Press the new combination. To remove it, use the **×** beside it. Removing every combination for an action restores its default.
 
-Shortcuts that work across all apps, including the ones using **Super**, are set separately.
+Choose **Global** for shortcuts that work across apps, including those using **Super**.
