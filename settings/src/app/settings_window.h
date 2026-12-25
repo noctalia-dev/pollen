@@ -87,7 +87,7 @@ namespace pollen {
     void refreshBody(bool visible);
     // A message with `undo` offers it as a button and stays longer.
     void feedback(const std::string& message = {}, Notice kind = Notice::Info, std::function<void()> undo = {});
-    void clearFeedback();
+    void clearFeedback() { m_toast.clear(); }
     bool canRefreshConfig() const;
     void refreshServices();
     PageExtra visibleExtra() const;

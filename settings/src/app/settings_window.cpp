@@ -349,6 +349,7 @@ namespace pollen {
     m_surface.setAnimationManager(&m_animations);
     m_surface.setOpaque(true);
     m_surface.setDebugName("pollen-settings");
+    m_surface.setCloseRequestCallback([this] { return m_users.canClose(); });
     m_surface.setConfigureCallback([this](auto, auto) { m_surface.requestLayout(); });
     m_surface.setScaleChangedCallback([this](auto) {
       m_header.invalidateLogo();
@@ -585,8 +586,6 @@ namespace pollen {
       requestBody(true);
     }
   }
-
-  void SettingsWindow::clearFeedback() { m_toast.clear(); }
 
   void SettingsWindow::feedback(const std::string& message, Notice kind, std::function<void()> undo) {
     if (!message.empty()) {

@@ -127,6 +127,13 @@ namespace pollen {
     }
   }
 
+  bool UsersPage::canClose() {
+    if (m_saving) {
+      m_host.feedback(i18n::tr("settings.users.saving"), Notice::Info);
+    }
+    return !m_saving;
+  }
+
   void UsersPage::start(std::optional<Request> request) {
     if (m_saving) {
       return;
