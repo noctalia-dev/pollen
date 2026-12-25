@@ -34,6 +34,20 @@ namespace {
 
   void checkClipboardFiles() {
     using Files = ClipboardFiles;
+    for (bool moving : {false, true}) {
+      const Files original{{"/tmp/one file", "/tmp/#100%.txt", "/tmp/日本語"}, moving};
+      const auto uris = original.encode(Files::uriList);
+      const auto gnome = original.encode(Files::gnome);
+      TEST_CHECK(uris && uris->starts_with("file:///tmp/one%20file\r\nfile:///tmp/%23100%25.txt\r\n"));
+      TEST_CHECK(gnome && gnome->starts_with(moving ? "cut\n" : "copy\n"));
+      TEST_CHECK(original.encode(Files::kdeCut) == (moving ? "1" : "0"));
+      const auto decoded = Files::parse(Files::gnome, *gnome);
+      TEST_CHECK(decoded && decoded->cut == moving && decoded->paths == original.paths);
+      const auto list = Files::parse(Files::uriList, *uris);
+      TEST_CHECK(list && !list->cut && list->paths == original.paths);
+    }
+    TEST_CHECK(!Files{}.encode(Files::uriList));
+    TEST_CHECK(!Files{{"relative"}}.encode(Files::gnome));
     TEST_CHECK(Files::preferred({"text/plain", Files::uriList, Files::kdeCut}) == Files::kdeCut);
     TEST_CHECK(Files::preferred({Files::uriList, Files::kdeCut, Files::gnome}) == Files::gnome);
     TEST_CHECK(Files::preferred({"text/plain", "image/png"}).empty());

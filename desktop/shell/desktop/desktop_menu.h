@@ -7,6 +7,7 @@
 
 class ConfigService;
 class ClipboardService;
+struct ClipboardFiles;
 class DesktopIcons;
 class DesktopNameDialog;
 struct DesktopIconSelection;
@@ -18,19 +19,19 @@ class DesktopMenu {
 public:
   DesktopMenu(
       WaylandConnection& wayland, RenderContext& renderer, ConfigService& config, PanelManager& panels,
-      DesktopWidgetsController& widgets, ClipboardService& clipboard
+      DesktopWidgetsController& widgets, ClipboardService& clipboard, DesktopIcons& icons
   );
   ~DesktopMenu();
 
   void onOutputChange();
   bool onKeyboardEvent(const KeyboardEvent& event);
-  bool onPointerEvent(const PointerEvent& event, DesktopIcons& icons);
+  bool onPointerEvent(const PointerEvent& event);
 
 private:
-  void open(wl_output* output, LayerSurface& parent, const PointerEvent& event, DesktopIcons& icons);
-  void paste(DesktopIcons& icons, wl_output* output, int x, int y);
+  void open(wl_output* output, LayerSurface& parent, const PointerEvent& event);
+  void paste(wl_output* output, int x, int y, std::shared_ptr<const ClipboardFiles> selection, bool drop);
 
-  void openIcons(DesktopIcons& icons, DesktopIconSelection selection, std::uint32_t serial);
+  void openIcons(DesktopIconSelection selection, std::uint32_t serial);
   void show(
       wl_output* output, LayerSurface& parent, std::uint32_t serial, int x, int y,
       std::vector<ContextMenuControlEntry> entries
@@ -41,6 +42,7 @@ private:
   PanelManager& m_panels;
   DesktopWidgetsController& m_widgets;
   ClipboardService& m_clipboard;
+  DesktopIcons& m_icons;
   bool m_pasting = false;
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
   std::unordered_map<wl_output*, std::unique_ptr<LayerSurface>> m_inputs;

@@ -45,6 +45,7 @@
 #include "shell/tray/tray_drawer_panel.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
 #include "shell/wallpaper/wallpaper_paths.h"
+#include "shell/wayland/file_drag.h"
 #include "shell/wayland/foreign_toplevels.h"
 #include "shell/wayland/shell_globals.h"
 #include "system/brightness/brightness_service.h"
@@ -187,7 +188,7 @@ void Application::initInputDispatch() {
     if (m_desktopWidgetsController.onPointerEvent(event)) {
       return;
     }
-    if (m_desktopMenu.onPointerEvent(event, m_desktopIcons) || m_desktopIcons.onPointerEvent(event)) {
+    if (m_desktopMenu.onPointerEvent(event) || m_desktopIcons.onPointerEvent(event)) {
       return;
     }
     if (m_wallpaper.onPointerEvent(event)) {
@@ -209,6 +210,7 @@ void Application::initInputDispatch() {
   });
 
   m_wayland.setKeyboardModifiersCallback([this](std::uint32_t modifiers) {
+    m_wayland.extension<FileDrag>().modifiersChanged();
     m_desktopWidgetsController.onKeyboardModifiers(modifiers);
   });
   m_wayland.setKeyboardEventCallback([this](const KeyboardEvent& event) {

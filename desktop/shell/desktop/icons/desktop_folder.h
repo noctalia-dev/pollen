@@ -5,6 +5,7 @@
 #include "core/timer_manager.h"
 #include "icons/desktop_entry.h"
 
+#include <chrono>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -17,6 +18,11 @@
 #include <vector>
 
 struct DesktopFile {
+  struct Preview {
+    std::string path;
+    std::chrono::nanoseconds modified;
+    bool operator==(const Preview&) const = default;
+  };
   struct LaunchInfo {
     std::string exec;
     std::string icon;
@@ -36,6 +42,7 @@ struct DesktopFile {
   bool canRename = true;
   std::string nameLocale;
   std::optional<LaunchInfo> launchInfo;
+  std::optional<Preview> preview;
 
   bool isLauncher() const { return !directory && path.extension() == ".desktop"; }
   bool isAppShortcut() const;

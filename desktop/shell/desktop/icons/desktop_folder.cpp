@@ -294,7 +294,9 @@ namespace {
     g_autoptr(GFile) folder = g_file_new_for_path(path.c_str());
     g_autoptr(GError) error = nullptr;
     g_autoptr(GFileEnumerator) children = g_file_enumerate_children(
-        folder, "standard::name,standard::display-name,standard::is-hidden,standard::type,standard::icon",
+        folder,
+        "standard::name,standard::display-name,standard::is-hidden,standard::type,standard::icon,"
+        "standard::fast-content-type,thumbnail::path,thumbnail::is-valid",
         G_FILE_QUERY_INFO_NONE, nullptr, &error
     );
     struct Entry {
@@ -330,6 +332,19 @@ namespace {
       if (file.isLauncher()) {
         file.canRename = editableLauncher(status);
         readLauncher(file, locale);
+      } else if (S_ISREG(status.st_mode)) {
+        const char* type = g_file_info_get_attribute_string(info, G_FILE_ATTRIBUTE_STANDARD_FAST_CONTENT_TYPE);
+        const std::string_view mime = type ? type : "";
+        const auto modified =
+            std::chrono::seconds(status.st_mtim.tv_sec) + std::chrono::nanoseconds(status.st_mtim.tv_nsec);
+        if (mime.starts_with("image/")) {
+          file.preview = DesktopFile::Preview{child.string(), modified};
+        } else if (mime.starts_with("video/")) {
+          const auto* cached = g_file_info_get_attribute_boolean(info, G_FILE_ATTRIBUTE_THUMBNAIL_IS_VALID)
+              ? g_file_info_get_attribute_byte_string(info, G_FILE_ATTRIBUTE_THUMBNAIL_PATH)
+              : nullptr;
+          file.preview = DesktopFile::Preview{cached ? cached : "", modified};
+        }
       }
       if (auto* icon = g_file_info_get_icon(info); G_IS_THEMED_ICON(icon)) {
         for (const auto* names = g_themed_icon_get_names(G_THEMED_ICON(icon)); names && *names; ++names) {

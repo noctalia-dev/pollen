@@ -22,8 +22,8 @@ namespace net {
   // back to opening its parent folder. Returns false for an empty or relative path.
   bool revealFile(const std::filesystem::path& path, const std::string& activationToken = {});
 
-  enum class FileManagerAction { Reveal, Properties };
-  // Dispatch a selection in one FileManager1 call. Only Reveal can fall back to opening the folder.
+  enum class FileManagerAction { OpenFolders, Reveal, Properties };
+  // Open folders in the preferred file manager. Reveal and Properties use FileManager1.
   bool fileManager(
       FileManagerAction action, std::span<const std::filesystem::path> paths, const std::string& activationToken,
       std::function<void()> onFailure

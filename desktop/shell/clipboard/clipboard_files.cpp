@@ -1,9 +1,44 @@
 #include "shell/clipboard/clipboard_files.h"
 
+#include "net/url_open.h"
+
 #include <algorithm>
 #include <glib.h>
 #include <set>
 #include <utility>
+
+std::optional<std::string> ClipboardFiles::encode(std::string_view mime) const {
+  if (paths.empty() || paths.size() > maxFiles) {
+    return std::nullopt;
+  }
+  if (mime == kdeCut) {
+    return cut ? "1" : "0";
+  }
+  if (mime != uriList && mime != gnome) {
+    return std::nullopt;
+  }
+  std::string bytes;
+  if (mime == gnome) {
+    bytes = cut ? "cut" : "copy";
+  }
+  for (const auto& path : paths) {
+    auto uri = net::fileUri(path);
+    if (!uri) {
+      return std::nullopt;
+    }
+    if (mime == gnome) {
+      bytes += '\n';
+    }
+    bytes += *uri;
+    if (mime == uriList) {
+      bytes += "\r\n";
+    }
+    if (bytes.size() > maxBytes) {
+      return std::nullopt;
+    }
+  }
+  return bytes;
+}
 
 std::string ClipboardFiles::preferred(const std::vector<std::string>& offered) {
   if (std::ranges::contains(offered, gnome)) {
@@ -61,7 +96,7 @@ std::optional<ClipboardFiles> ClipboardFiles::parse(std::string_view mime, std::
         || path.filename() == "."
         || path.filename() == ".."
         || std::ranges::find(path, "..") != path.end()
-        || files.paths.size() >= 4096) {
+        || files.paths.size() >= maxFiles) {
       return std::nullopt;
     }
     path = path.lexically_normal();

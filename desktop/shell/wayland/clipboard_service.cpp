@@ -170,6 +170,18 @@ bool ClipboardService::copyText(std::string text, const std::string& mimeType) {
   return copyData(clipboard_mime::offeredFor(mimeType), std::move(data));
 }
 
+bool ClipboardService::copyFiles(const ClipboardFiles& files) {
+  Payloads payloads;
+  for (const auto* mime : {ClipboardFiles::uriList, ClipboardFiles::gnome, ClipboardFiles::kdeCut}) {
+    auto encoded = files.encode(mime);
+    if (!encoded) {
+      return false;
+    }
+    payloads.emplace(mime, std::make_shared<const std::vector<std::uint8_t>>(encoded->begin(), encoded->end()));
+  }
+  return publish(std::move(payloads));
+}
+
 bool ClipboardService::copyImagePng(std::vector<std::uint8_t> png) {
   if (png.empty()) {
     return false;
@@ -194,7 +206,13 @@ bool ClipboardService::forgetData(const ClipboardFingerprint& fingerprint) {
   }
 
   if (std::ranges::any_of(m_outgoingSources, [&fingerprint](const OutgoingSource& source) {
-        return fingerprint.matches(*source.data);
+        // File offers stay out of history. Their KDE cut marker can match the text "0" or "1".
+        if (source.payloads.contains(ClipboardFiles::gnome)) {
+          return false;
+        }
+        return std::ranges::any_of(source.payloads, [&fingerprint](const auto& entry) {
+          return fingerprint.matches(*entry.second);
+        });
       })) {
     ext_data_control_device_v1_set_selection(m_device, nullptr);
     removed = true;
@@ -212,25 +230,26 @@ bool ClipboardService::copyData(std::vector<std::string> mimeTypes, std::vector<
 bool ClipboardService::copyData(
     std::vector<std::string> mimeTypes, std::shared_ptr<const std::vector<std::uint8_t>> data
 ) {
-  if (m_device == nullptr) {
-    return false;
-  }
   if (mimeTypes.empty() || data == nullptr || data->empty()) {
     return false;
   }
+  Payloads payloads;
+  for (auto& mimeType : mimeTypes) {
+    payloads.emplace(std::move(mimeType), data);
+  }
+  return publish(std::move(payloads));
+}
 
+bool ClipboardService::publish(Payloads payloads) {
+  if (!m_device) {
+    return false;
+  }
   ext_data_control_source_v1* const source = ext_data_control_manager_v1_create_data_source(m_manager);
   ext_data_control_source_v1_add_listener(source, &kSourceListener, this);
-  for (const auto& mimeType : mimeTypes) {
+  for (const auto& [mimeType, bytes] : payloads) {
     ext_data_control_source_v1_offer(source, mimeType.c_str());
   }
-  m_outgoingSources.push_back(
-      OutgoingSource{
-          .source = source,
-          .mimeTypes = std::move(mimeTypes),
-          .data = std::move(data),
-      }
-  );
+  m_outgoingSources.push_back({source, std::move(payloads)});
   ext_data_control_device_v1_set_selection(m_device, source);
   return true;
 }
@@ -383,8 +402,8 @@ void ClipboardService::adoptOrphanedSelection() {
 void ClipboardService::handleSourceSend(ext_data_control_source_v1* source, const char* mimeType, int fd) {
   const auto it = std::ranges::find(m_outgoingSources, source, &OutgoingSource::source);
   if (it != m_outgoingSources.end() && mimeType != nullptr) {
-    const auto mimeIt = std::ranges::find(it->mimeTypes, std::string_view(mimeType));
-    if (mimeIt != it->mimeTypes.end() && queueOutgoingWrite(source, fd, it->data)) {
+    const auto mimeIt = it->payloads.find(mimeType);
+    if (mimeIt != it->payloads.end() && queueOutgoingWrite(fd, mimeIt->second)) {
       return;
     }
   }
@@ -400,11 +419,6 @@ void ClipboardService::handleSourceCancelled(ext_data_control_source_v1* source)
   }
 
   ext_data_control_source_v1_destroy(it->source);
-  for (auto& write : m_activeWrites) {
-    if (write.source == source) {
-      write.source = nullptr;
-    }
-  }
   m_outgoingSources.erase(it);
 }
 
@@ -563,11 +577,12 @@ void ClipboardService::finishRead(bool discard) {
   // bounded by the per-kind entry limit.
   auto payload = std::make_shared<const std::vector<std::uint8_t>>(std::move(data));
   // The compositor sends our own copies back to us; share those bytes instead of holding a large image twice.
-  const auto own = std::ranges::find_if(m_outgoingSources, [&payload](const OutgoingSource& source) {
-    return *source.data == *payload;
-  });
-  if (own != m_outgoingSources.end()) {
-    payload = own->data;
+  for (const auto& source : m_outgoingSources) {
+    const auto own = source.payloads.find(mimeType);
+    if (own != source.payloads.end() && *own->second == *payload) {
+      payload = own->second;
+      break;
+    }
   }
   m_selectionBackup = SelectionBackup{
       .mimeTypes = clipboard_mime::offeredFor(mimeType),
@@ -579,9 +594,13 @@ void ClipboardService::finishRead(bool discard) {
   }
 }
 
-bool ClipboardService::queueOutgoingWrite(
-    ext_data_control_source_v1* source, int fd, std::shared_ptr<const std::vector<std::uint8_t>> data
-) {
+void ClipboardService::sendFileList(int fd, const std::string& bytes) {
+  if (!queueOutgoingWrite(fd, std::make_shared<const std::vector<std::uint8_t>>(bytes.begin(), bytes.end()))) {
+    closeFd(fd);
+  }
+}
+
+bool ClipboardService::queueOutgoingWrite(int fd, Payload data) {
   if (fd < 0 || data == nullptr || data->empty()) {
     return false;
   }
@@ -595,7 +614,6 @@ bool ClipboardService::queueOutgoingWrite(
   m_activeWrites.push_back(
       ActiveWrite{
           .fd = fd,
-          .source = source,
           .data = std::move(data),
           .offset = 0,
       }

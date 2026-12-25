@@ -41,6 +41,11 @@ namespace {
   }
 
   bool openFile(const DesktopFile& file, const ConfigService& config, std::string token) {
+    if (file.directory) {
+      return net::fileManager(net::FileManagerAction::OpenFolders, {&file.path, 1}, token, [name = file.name] {
+        openFailed(name);
+      });
+    }
     if (!file.isLauncher()) {
       return net::openFile(file.path, token, [name = file.name] { openFailed(name); });
     }
@@ -92,10 +97,22 @@ namespace {
     Box* target;
     Glyph* glyph;
     Label* label;
+    Node* artwork;
+    Image* preview = nullptr;
+    DesktopPreviews::Source source;
+
+    void updatePreview(Renderer& renderer) const {
+      if (preview && !source->empty() && preview->sourcePath().empty()) {
+        preview->setSourceFile(renderer, *source, {.targetSize = static_cast<int>(preview->width())});
+        if (preview->hasImage()) {
+          artwork->setVisible(false);
+        }
+      }
+    }
 
     void paint(ItemState state) const {
       // The wallpaper has no panel surface behind the hover tint.
-      const bool active = state.hovered || state.pressed || state.chosen;
+      const bool active = state.hovered || state.chosen;
       const ItemPart parts[] = {{glyph}, {label}};
       applyItemState(
           *box, state, parts, {.restFill = active ? colorSpecFromRole(ColorRole::SurfaceContainer) : clearColorSpec()}
@@ -110,7 +127,7 @@ namespace {
 
   Tile fileTile(
       Node& parent, DesktopIconCell cell, const DesktopFile& file, const std::string& icon, float size, float width,
-      float height, bool insertHint, Renderer& renderer
+      float height, bool insertHint, Renderer& renderer, DesktopPreviews::Source source
   ) {
     Box* target = nullptr;
     if (insertHint) {
@@ -121,6 +138,7 @@ namespace {
     }
     auto tile = ui::box({.styleRadius = Style::radiusLg, .width = width, .height = height});
 
+    auto artwork = ui::node({.width = width, .height = height});
     auto fallback = ui::glyph({.glyph = file.directory ? "folder" : "file", .glyphSize = size});
     fallback->layout(renderer);
     fallback->setPosition((width - fallback->width()) / 2, Style::spaceXs);
@@ -132,7 +150,7 @@ namespace {
       image->setAsyncReadyCallback([source = image.get(), glyph = fallback.get()] {
         glyph->setVisible(source->loadState() == ImageLoadState::Failed);
       });
-      tile->addChild(std::move(image));
+      artwork->addChild(std::move(image));
     }
 
     auto label = ui::label({
@@ -146,8 +164,19 @@ namespace {
     });
     label->layout(renderer);
     label->setPosition((width - label->width()) / 2, size + Style::spaceSm + Style::spaceXs / 2);
-    Tile view{cell, tile.get(), target, fallback.get(), label.get()};
-    tile->addChild(std::move(fallback));
+    Tile view{cell, tile.get(), target, fallback.get(), label.get(), artwork.get()};
+    artwork->addChild(std::move(fallback));
+    tile->addChild(std::move(artwork));
+    if (source) {
+      auto preview = ui::image({.out = &view.preview, .styleRadius = Style::radiusSm, .width = size, .height = size});
+      preview->setPosition((width - size) / 2, Style::spaceXs);
+      preview->setAsyncReadyCallback([image = preview.get(), iconGroup = view.artwork] {
+        iconGroup->setVisible(!image->hasImage());
+      });
+      view.source = std::move(source);
+      view.updatePreview(renderer);
+      tile->addChild(std::move(preview));
+    }
     tile->addChild(std::move(label));
     parent.addChild(std::move(tile));
     view.paint({});
@@ -163,7 +192,9 @@ struct DesktopIcons::Grid {
     float x;
     float y;
     std::optional<Cell> source;
+    std::uint32_t serial;
     bool dragging = false;
+    bool systemDrag = false;
     Grid* destination = nullptr;
     std::optional<Cell> offset;
   };
@@ -245,7 +276,7 @@ struct DesktopIcons::Grid {
     const auto rect = frame(cell);
     return fileTile(
         scene, cell, file, resolveIcon(icons, file, pixels), extent, rect.width, rect.height, config.insertHint,
-        surface.renderTarget().renderer()
+        surface.renderTarget().renderer(), owner.m_previews.acquire(file)
     );
   }
 
@@ -327,6 +358,7 @@ struct DesktopIcons::Grid {
     for (auto it = slots.lower_bound({column, 0}); it != slots.end() && it->first.column < column + columns; ++it) {
       tiles.push_back(createTile(*scene, it->first, it->second));
     }
+    owner.m_previews.releaseUnusedFrames();
     placeTiles();
     scene->addChild(
         ui::box({
@@ -370,15 +402,11 @@ struct DesktopIcons::Grid {
     lasso->setOpacity(dragging && !press->source ? 1.0F : 0.0F);
     for (const auto& tile : tiles) {
       const bool chosen = selected.contains(tile.cell);
-      const bool moving = dragging && press->source && chosen;
-      tile.paint({
-          .chosen = chosen,
-          .hovered = !dragging && hovered == tile.cell,
-          .pressed = !dragging && press && press->source == tile.cell,
-      });
+      const bool moving = dragging && press->source && chosen && (!press->systemDrag || press->destination);
+      // Selection starts on press. Keep its fill steady through drag, drop and pointer re-entry.
+      tile.paint({.chosen = chosen, .hovered = !chosen && !dragging && hovered == tile.cell});
       tile.box->setTranslate(moving ? dx : 0, moving ? dy : 0);
       tile.box->setZIndex(moving ? 2 : 0);
-      tile.box->setOpacity(moving ? 0.8F : 1.0F);
       paintHint(tile, moving && press->destination == this ? press->offset : std::nullopt);
     }
     surface.requestRedraw();
@@ -391,7 +419,6 @@ struct DesktopIcons::Grid {
       for (const auto cell : source.selected) {
         auto tile = createTile(*preview, cell, source.positions.slots().at(cell));
         tile.paint({.chosen = true});
-        tile.box->setOpacity(0.8F);
         tile.box->setZIndex(2);
         previewTiles.push_back(tile);
       }
@@ -455,6 +482,16 @@ struct DesktopIcons::Grid {
     if (!press->dragging && std::max(std::abs(dx), std::abs(dy)) < Style::dragStartThreshold) {
       return;
     }
+    if (!press->dragging && press->source && press->serial) {
+      ClipboardFiles files;
+      for (const auto cell : selected) {
+        files.paths.push_back(owner.m_folder.files()[positions.slots().at(cell)].path);
+      }
+      const auto& file = owner.m_folder.files()[positions.slots().at(*press->source)];
+      press->systemDrag = owner.m_wayland.extension<FileDrag>().start(
+          surface.wlSurface(), press->serial, files, resolveIcon(icons, file, 40)
+      );
+    }
     press->dragging = true;
     lastClick.clear();
     if (press->source) {
@@ -493,10 +530,10 @@ struct DesktopIcons::Grid {
     }
   }
 
-  void button(bool down, float x, float y, std::optional<Cell> cell) {
+  void button(bool down, float x, float y, std::optional<Cell> cell, std::uint32_t serial) {
     if (down) {
       select(cell);
-      press = Press{.x = x, .y = y, .source = cell};
+      press = Press{.x = x, .y = y, .source = cell, .serial = serial};
     } else if (press) {
       const auto released = *press;
       endPress();
@@ -546,13 +583,17 @@ struct DesktopIcons::Grid {
       break;
     case PointerEvent::Type::Leave:
       hovered.reset();
+      // The data device takes over motion. Repainting at zero offset here snaps the group back for a frame.
+      if (press && press->systemDrag) {
+        return;
+      }
       endPress();
       lastClick.clear();
       paint();
       break;
     case PointerEvent::Type::Button:
       if (event.button == BTN_LEFT) {
-        button(event.pressed, x, y, background ? std::nullopt : hit(x, y));
+        button(event.pressed, x, y, background ? std::nullopt : hit(x, y), event.touch ? 0 : event.serial);
       } else {
         lastClick.clear();
       }
@@ -575,9 +616,11 @@ struct DesktopIcons::Grid {
 
 DesktopIcons::DesktopIcons(WaylandConnection& wayland, RenderContext& renderer, ConfigService& config, const Bar& bar)
     : m_wayland(wayland), m_renderer(renderer), m_config(config), m_bar(bar), m_folder([this] {
+        m_previews.reconcile(m_folder.files(), m_renderer.asyncTextureCache());
         syncGrids();
         requestLayout();
-      }) {}
+      }),
+      m_previews([this] { requestRedraw(); }) {}
 
 DesktopIcons::~DesktopIcons() = default;
 
@@ -619,10 +662,26 @@ void DesktopIcons::syncGrids() {
       grid = std::make_unique<Grid>(*this, output);
       auto& surface = grid->surface;
       surface.setRenderContext(&m_renderer);
-      surface.setConfigureCallback([this](std::uint32_t, std::uint32_t) { requestLayout(); });
+      surface.setConfigureCallback([this, view = grid.get()](std::uint32_t width, std::uint32_t height) {
+        // Raising the menu's parent can reconfigure every layer without resizing the grid.
+        // Keep the selection and any ongoing drag when the geometry is unchanged.
+        if (!view->root
+            || view->root->width() != static_cast<float>(width)
+            || view->root->height() != static_cast<float>(height)) {
+          requestLayout();
+        }
+      });
       surface.setPrepareFrameCallback([view = grid.get()](bool, bool needsLayout) {
         if (needsLayout) {
           view->layout();
+        } else {
+          auto& renderer = view->surface.renderTarget().renderer();
+          for (const auto& tile : view->tiles) {
+            tile.updatePreview(renderer);
+          }
+          for (const auto& tile : view->previewTiles) {
+            tile.updatePreview(renderer);
+          }
         }
       });
       if (!surface.initialize(output.output)) {
@@ -670,6 +729,56 @@ bool DesktopIcons::onPointerEvent(const PointerEvent& event) {
 void DesktopIcons::onBackgroundPointerEvent(wl_output* output, const PointerEvent& event) {
   if (const auto it = m_grids.find(output); it != m_grids.end()) {
     it->second->pointer(event, Grid::Source::Background);
+  }
+}
+
+std::optional<FileDrag::Point> DesktopIcons::dropPoint(wl_surface* surface, float x, float y) const {
+  for (const auto& [output, grid] : m_grids) {
+    if (grid->surface.wlSurface() == surface) {
+      return FileDrag::Point{output, x + static_cast<float>(grid->originX), y + static_cast<float>(grid->originY)};
+    }
+  }
+  return std::nullopt;
+}
+
+void DesktopIcons::previewDrag(std::optional<FileDrag::Point> point) {
+  for (auto& [output, grid] : m_grids) {
+    if (!grid->press || !grid->press->systemDrag) {
+      continue;
+    }
+    const auto& outputs = m_wayland.outputs();
+    const auto* from = outputs.find(output);
+    const auto* to = point ? outputs.find(point->output) : nullptr;
+    if (from && to) {
+      grid->motion(
+          point->x + static_cast<float>(to->logicalX - from->logicalX - grid->originX),
+          point->y + static_cast<float>(to->logicalY - from->logicalY - grid->originY)
+      );
+    } else {
+      auto& press = *grid->press;
+      if (press.destination && press.destination != grid.get()) {
+        press.destination->clearPreview();
+      }
+      press.destination = nullptr;
+      press.offset.reset();
+      grid->paint();
+    }
+    return;
+  }
+}
+
+void DesktopIcons::endDrag(bool dropped) {
+  for (auto& [output, grid] : m_grids) {
+    if (!grid->press || !grid->press->systemDrag) {
+      continue;
+    }
+    if (dropped) {
+      grid->button(false, 0, 0, std::nullopt, 0);
+    } else {
+      grid->endPress();
+      grid->paint();
+    }
+    return;
   }
 }
 

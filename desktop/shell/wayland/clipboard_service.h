@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -45,6 +46,9 @@ public:
   std::optional<std::string> clipboardText() override;
   std::shared_ptr<const ClipboardFiles> clipboardFiles() const { return m_selectionFiles; }
   void finishCut(const std::shared_ptr<const ClipboardFiles>& selection, std::vector<std::filesystem::path> remaining);
+  bool copyFiles(const ClipboardFiles& files);
+  // Both data-control and drag sources can outlive a send request. The poll loop owns the fd until drained.
+  void sendFileList(int fd, const std::string& bytes);
   void setClipboardText(std::string text) override;
 
   // A Wayland selection is served by the client that owns it, so it disappears
@@ -89,10 +93,11 @@ private:
     bool kdeMove = false;
   };
 
+  using Payload = std::shared_ptr<const std::vector<std::uint8_t>>;
+  using Payloads = std::map<std::string, Payload, std::less<>>;
   struct OutgoingSource {
     ext_data_control_source_v1* source = nullptr;
-    std::vector<std::string> mimeTypes;
-    std::shared_ptr<const std::vector<std::uint8_t>> data;
+    Payloads payloads;
   };
 
   // The payload of the current selection, kept so it can be re-offered when its
@@ -106,8 +111,7 @@ private:
 
   struct ActiveWrite {
     int fd = -1;
-    ext_data_control_source_v1* source = nullptr;
-    std::shared_ptr<const std::vector<std::uint8_t>> data;
+    Payload data;
     std::size_t offset = 0;
   };
 
@@ -123,8 +127,8 @@ private:
   void flushPendingOrphanAdopt();
   bool copyData(std::vector<std::string> mimeTypes, std::vector<std::uint8_t> data);
   bool copyData(std::vector<std::string> mimeTypes, std::shared_ptr<const std::vector<std::uint8_t>> data);
-  bool
-  queueOutgoingWrite(ext_data_control_source_v1* source, int fd, std::shared_ptr<const std::vector<std::uint8_t>> data);
+  bool publish(Payloads payloads);
+  bool queueOutgoingWrite(int fd, Payload data);
   void dispatchReadEvents(short revents);
   void dispatchWriteEvents(int fd, short revents);
   void drainOutgoingWrite(std::size_t index);

@@ -2,6 +2,8 @@
 
 #include "shell/desktop/icons/desktop_folder.h"
 #include "shell/desktop/icons/desktop_icon_layout.h"
+#include "shell/desktop/icons/desktop_previews.h"
+#include "shell/wayland/file_drag.h"
 
 #include <map>
 #include <memory>
@@ -37,6 +39,9 @@ public:
   void renamed(const std::filesystem::path& from, const std::filesystem::path& to, DesktopIconCell cell);
   void created(wl_output* output, int x, int y, std::span<const std::filesystem::path> paths);
   void onBackgroundPointerEvent(wl_output* output, const PointerEvent& event);
+  std::optional<FileDrag::Point> dropPoint(wl_surface* surface, float x, float y) const;
+  void previewDrag(std::optional<FileDrag::Point> point);
+  void endDrag(bool dropped);
 
 private:
   struct Grid;
@@ -47,6 +52,7 @@ private:
   ConfigService& m_config;
   const Bar& m_bar;
   DesktopFolder m_folder;
+  DesktopPreviews m_previews;
   std::unique_ptr<DesktopIconLayout> m_layout;
   std::map<wl_output*, std::unique_ptr<Grid>> m_grids;
 };

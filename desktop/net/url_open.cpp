@@ -2,10 +2,14 @@
 
 #include "core/deferred_call.h"
 #include "core/log.h"
+#include "icons/app_identity.h"
 #include "theme/qt_environment.h"
+#include "util/string_utils.h"
 
+#include <algorithm>
 #include <gio/gio.h>
 #include <optional>
+#include <ranges>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -38,10 +42,7 @@ namespace {
     };
   }
 
-  // Blocking; callers run it on a detached thread.
-  void launchDefaultForUri(
-      const std::string& uri, const std::string& activationToken, std::function<void()> onFailure = {}
-  ) {
+  GAppLaunchContext* createLaunchContext(const std::string& activationToken) {
     auto* context = static_cast<BrowserLaunchContext*>(g_object_new(browser_launch_context_get_type(), nullptr));
     auto* launchContext = G_APP_LAUNCH_CONTEXT(context);
     pollen::desktop::theme::applyQtEnvironment(launchContext);
@@ -53,6 +54,14 @@ namespace {
       g_app_launch_context_setenv(launchContext, "DESKTOP_STARTUP_ID", activationToken.c_str());
     }
 
+    return launchContext;
+  }
+
+  // Blocking; callers run it on a detached thread.
+  void launchDefaultForUri(
+      const std::string& uri, const std::string& activationToken, std::function<void()> onFailure = {}
+  ) {
+    g_autoptr(GAppLaunchContext) launchContext = createLaunchContext(activationToken);
     // GIO passes the context token to portal and D-Bus launches as well as child processes.
     GError* error = nullptr;
     if (!g_app_info_launch_default_for_uri(uri.c_str(), launchContext, &error)) {
@@ -63,13 +72,10 @@ namespace {
       }
     }
     g_clear_error(&error);
-    g_object_unref(context);
   }
 
   // Blocking; callers run it on a detached thread.
-  bool callFileManager(
-      net::FileManagerAction action, const std::vector<std::string>& uris, const std::string& activationToken
-  ) {
+  bool callFileManager(const char* method, const std::vector<std::string>& uris, const std::string& activationToken) {
     GError* error = nullptr;
     GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
     if (bus == nullptr) {
@@ -78,7 +84,6 @@ namespace {
       return false;
     }
 
-    const char* method = action == net::FileManagerAction::Properties ? "ShowItemProperties" : "ShowItems";
     GVariantBuilder items;
     g_variant_builder_init(&items, G_VARIANT_TYPE_STRING_ARRAY);
     for (const auto& uri : uris) {
@@ -100,6 +105,35 @@ namespace {
     g_clear_error(&error);
     g_object_unref(bus);
     return ok;
+  }
+
+  bool openFolders(std::vector<std::string> uris, const std::string& activationToken) {
+    // Editors can advertise inode/directory for opening projects. FileManager1 may also belong to a
+    // different manager than the one the user picked in Default Apps.
+    g_autoptr(GAppInfo) app = g_app_info_get_default_for_type("inode/directory", false);
+    const char* id = app ? g_app_info_get_id(app) : nullptr;
+    const auto entry = id ? app_identity::findDesktopEntryExact(id, *desktopEntriesSnapshot()) : std::nullopt;
+    const auto categories = StringUtils::split(entry ? std::string_view(entry->categories) : std::string_view{}, ';');
+    const bool manager = std::ranges::contains(categories, "FileManager");
+    if (!manager && callFileManager("ShowFolders", uris, activationToken)) {
+      return true;
+    }
+    if (!app
+        || (!manager
+            && (std::ranges::contains(categories, "TextEditor") || std::ranges::contains(categories, "IDE")))) {
+      return false;
+    }
+    g_autoptr(GAppLaunchContext) context = createLaunchContext(activationToken);
+    g_autoptr(GError) error = nullptr;
+    g_autoptr(GList) locations = nullptr;
+    for (auto& uri : std::views::reverse(uris)) {
+      locations = g_list_prepend(locations, uri.data());
+    }
+    if (g_app_info_launch_uris(app, locations, context, &error)) {
+      return true;
+    }
+    kLog.warn("folder launch failed: {}", error->message);
+    return manager && callFileManager("ShowFolders", uris, activationToken);
   }
 } // namespace
 
@@ -168,12 +202,18 @@ namespace net {
     auto parent = action == FileManagerAction::Reveal ? fileUri(paths.front().parent_path()) : std::nullopt;
     std::thread([action, uris = std::move(uris), parent = std::move(parent), activationToken,
                  onFailure = std::move(onFailure)] mutable {
-      if (callFileManager(action, uris, activationToken)) {
+      const bool opened = action == FileManagerAction::OpenFolders
+          ? openFolders(std::move(uris), activationToken)
+          : callFileManager(
+                action == FileManagerAction::Properties ? "ShowItemProperties" : "ShowItems", uris, activationToken
+            );
+      if (opened) {
         return;
       }
-      if (parent) {
-        launchDefaultForUri(*parent, activationToken, std::move(onFailure));
-      } else if (onFailure) {
+      if (parent && openFolders({*parent}, activationToken)) {
+        return;
+      }
+      if (onFailure) {
         DeferredCall::callLater(std::move(onFailure));
       }
     }).detach();

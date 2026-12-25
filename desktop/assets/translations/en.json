@@ -241,6 +241,7 @@
       "clear-all": "Clear everything",
       "clear-history": "Clear history",
       "copy": "Copy",
+      "cut": "Cut",
       "delete-item": "Delete item",
       "image-action": "Open image in external tool",
       "keep-pinned": "Keep pinned",
@@ -657,6 +658,7 @@
     }
   },
   "desktop-menu": {
+    "clipboard-failed": "Could not put the selected items on the clipboard.",
     "create": "Create",
     "create-failed": "Could not create folder",
     "displays": "Display Settings",

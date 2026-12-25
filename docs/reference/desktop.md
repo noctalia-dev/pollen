@@ -18,7 +18,9 @@ Click an icon to select it, or drag a rectangle from empty space to select sever
 
 With desktop icons enabled, right-click empty space and choose **New Folder…** or **Paste**. Pollen places the new items near the click on that display.
 
-**Paste** accepts local files and folders copied or cut in a file manager. If a name is taken, Pollen numbers the new copy. If you cut the item, Pollen leaves it in its original location and reports the conflict.
+Use **Cut** or **Copy** on selected icons, then paste in a file manager. You can also paste local files and folders from a file manager onto the desktop.
+
+Drag files from a file manager onto the desktop to copy them. Hold **Shift** to request a move. If a name is taken, Pollen numbers the new copy. For a move, it leaves the original in place and reports the conflict. When you drag icons into another app, that app handles the drop.
 
 Other new icons appear on your preferred display. When you drag an icon to another display, it stays there even if you change your preference. If you disconnect that display, Pollen moves its icons to an available screen and restores their positions when you reconnect it.
 
@@ -31,6 +33,10 @@ Right-click an icon to open it, show it in the file manager, rename it, move it 
 Both actions move items to Trash immediately. If an item can't be trashed, Pollen leaves it in place and shows an error. To hide all icons without moving files, turn off **Show Desktop Icons**.
 
 Shortcuts use the name and icon in their `.desktop` file. Double-click to launch an executable application shortcut owned by you or root. Pollen shows other shortcuts in the file manager, including any that a group or other users can edit. Double-click a regular file to open it with its default app.
+
+Double-click a folder to open it in your default file manager. If an editor handles folders, Pollen asks the desktop file manager to open them.
+
+Images show previews. Videos use cached thumbnails when available. If a thumbnail is missing, Pollen can use FFmpeg to extract a frame. Files without a preview keep their usual icon.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

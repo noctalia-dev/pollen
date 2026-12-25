@@ -326,7 +326,8 @@ private:
   DesktopWidgetsController m_desktopWidgetsController;
   DesktopIcons m_desktopIcons{m_wayland, m_renderContext, m_configService, m_bar};
   DesktopMenu m_desktopMenu{
-      m_wayland, m_renderContext, m_configService, m_panelManager, m_desktopWidgetsController, m_clipboardService
+      m_wayland,          m_renderContext, m_configService, m_panelManager, m_desktopWidgetsController,
+      m_clipboardService, m_desktopIcons
   };
   LayerPopupHostRegistry m_layerPopupHosts;
   ColorPickerDialogPopup m_colorPickerDialogPopup;
