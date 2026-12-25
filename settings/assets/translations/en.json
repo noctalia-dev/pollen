@@ -2030,6 +2030,10 @@
           "description": "Double-click files and folders from your Desktop folder to open them.",
           "label": "Show desktop icons"
         },
+        "insert-hint": {
+          "description": "Outline where icons will land as you drag them.",
+          "label": "Show insert hint"
+        },
         "output": {
           "description": "New icons appear here. Icons you drag to another display stay there.",
           "label": "Preferred display"

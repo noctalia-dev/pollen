@@ -110,10 +110,15 @@ namespace {
 
   Tile fileTile(
       Node& parent, DesktopIconCell cell, const DesktopFile& file, const std::string& icon, float size, float width,
-      float height, Renderer& renderer
+      float height, bool insertHint, Renderer& renderer
   ) {
-    auto target = ui::box({.styleRadius = Style::radiusLg, .width = width, .height = height, .opacity = 0.0F});
-    applyItemState(*target, {.dropTarget = true});
+    Box* target = nullptr;
+    if (insertHint) {
+      parent.addChild(
+          ui::box({.out = &target, .styleRadius = Style::radiusLg, .width = width, .height = height, .opacity = 0.0F})
+      );
+      applyItemState(*target, {.dropTarget = true});
+    }
     auto tile = ui::box({.styleRadius = Style::radiusLg, .width = width, .height = height});
 
     auto fallback = ui::glyph({.glyph = file.directory ? "folder" : "file", .glyphSize = size});
@@ -141,10 +146,9 @@ namespace {
     });
     label->layout(renderer);
     label->setPosition((width - label->width()) / 2, size + Style::spaceSm + Style::spaceXs / 2);
-    Tile view{cell, tile.get(), target.get(), fallback.get(), label.get()};
+    Tile view{cell, tile.get(), target, fallback.get(), label.get()};
     tile->addChild(std::move(fallback));
     tile->addChild(std::move(label));
-    parent.addChild(std::move(target));
     parent.addChild(std::move(tile));
     view.paint({});
     return view;
@@ -166,7 +170,6 @@ struct DesktopIcons::Grid {
 
   DesktopIcons& owner;
   wl_output* output;
-  DesktopIconSize size;
   LayoutRect bounds;
   int originX = 0;
   int originY = 0;
@@ -189,8 +192,8 @@ struct DesktopIcons::Grid {
   float cellWidth = 0;
   float cellHeight = 0;
 
-  Grid(DesktopIcons& desktop, const WaylandOutput& target, DesktopIconSize option)
-      : owner(desktop), output(target.output), size(option), positions(target.connectorName),
+  Grid(DesktopIcons& desktop, const WaylandOutput& target)
+      : owner(desktop), output(target.output), positions(target.connectorName),
         surface(
             owner.m_wayland,
             {
@@ -236,11 +239,12 @@ struct DesktopIcons::Grid {
 
   Tile createTile(Node& scene, Cell cell, std::size_t index) {
     const auto& file = owner.m_folder.files()[index];
-    const auto extent = iconSize(size);
+    const auto& config = owner.m_config.config().desktopIcons;
+    const auto extent = iconSize(config.size);
     const int pixels = static_cast<int>(std::ceil(extent * surface.effectiveBufferScale()));
     const auto rect = frame(cell);
     return fileTile(
-        scene, cell, file, resolveIcon(icons, file, pixels), extent, rect.width, rect.height,
+        scene, cell, file, resolveIcon(icons, file, pixels), extent, rect.width, rect.height, config.insertHint,
         surface.renderTarget().renderer()
     );
   }
@@ -303,7 +307,7 @@ struct DesktopIcons::Grid {
         .width = width - static_cast<float>(placement.marginLeft + placement.marginRight),
         .height = height - static_cast<float>(placement.marginTop + placement.marginBottom),
     };
-    const auto extent = iconSize(size);
+    const auto extent = iconSize(owner.m_config.config().desktopIcons.size);
     cellWidth = std::max(extent + 4 * Style::spaceLg, std::ceil(96 * context.textScale()));
     const float lines = std::ranges::any_of(files, &DesktopFile::isLauncher) ? 2.0F : 1.0F;
     cellHeight = extent + 3 * Style::spaceSm + std::ceil(Style::fontSizeCaption * 1.5F * lines * context.textScale());
@@ -346,6 +350,17 @@ struct DesktopIcons::Grid {
     return std::nullopt;
   }
 
+  void paintHint(const Tile& tile, std::optional<Cell> offset) const {
+    if (!tile.target) {
+      return;
+    }
+    tile.target->setOpacity(offset ? 1.0F : 0.0F);
+    if (offset) {
+      const auto rect = frame(tile.cell + *offset);
+      tile.target->setPosition(rect.x, rect.y);
+    }
+  }
+
   void paint(float dx = 0, float dy = 0) {
     const bool dragging = press && press->dragging;
     lasso->setOpacity(dragging && !press->source ? 1.0F : 0.0F);
@@ -360,12 +375,7 @@ struct DesktopIcons::Grid {
       tile.box->setTranslate(moving ? dx : 0, moving ? dy : 0);
       tile.box->setZIndex(moving ? 2 : 0);
       tile.box->setOpacity(moving ? 0.8F : 1.0F);
-      const bool showTarget = moving && press->destination == this && press->offset;
-      tile.target->setOpacity(showTarget ? 1.0F : 0.0F);
-      if (showTarget) {
-        const auto rect = frame(tile.cell + *press->offset);
-        tile.target->setPosition(rect.x, rect.y);
-      }
+      paintHint(tile, moving && press->destination == this ? press->offset : std::nullopt);
     }
     surface.requestRedraw();
   }
@@ -389,11 +399,7 @@ struct DesktopIcons::Grid {
     for (const auto& tile : previewTiles) {
       const auto rect = frame(tile.cell);
       tile.box->setPosition(rect.x + dx, rect.y + dy);
-      tile.target->setOpacity(offset ? 1.0F : 0.0F);
-      if (offset) {
-        const auto snapped = frame(tile.cell + *offset);
-        tile.target->setPosition(snapped.x, snapped.y);
-      }
+      paintHint(tile, offset);
     }
     surface.requestRedraw();
   }
@@ -596,7 +602,7 @@ void DesktopIcons::syncGrids() {
     std::erase_if(m_grids, obsolete);
   }
 
-  bool changed = m_config.lastChange().bars || m_config.lastChange().shell;
+  const auto& changes = m_config.lastChange();
   std::vector<std::string> connected;
   for (const auto& output : outputs) {
     if (!desktop_output::usableOutput(output)) {
@@ -604,7 +610,7 @@ void DesktopIcons::syncGrids() {
     }
     auto& grid = m_grids[output.output];
     if (!grid) {
-      grid = std::make_unique<Grid>(*this, output, config.size);
+      grid = std::make_unique<Grid>(*this, output);
       auto& surface = grid->surface;
       surface.setRenderContext(&m_renderer);
       surface.setConfigureCallback([this](std::uint32_t, std::uint32_t) { requestLayout(); });
@@ -620,12 +626,11 @@ void DesktopIcons::syncGrids() {
       }
     }
     connected.push_back(output.connectorName);
-    if (grid->size != config.size) {
-      grid->size = config.size;
-      changed = true;
-    }
   }
-  if (m_layout->setOutputs(std::move(connected), config.output) || changed) {
+  if (m_layout->setOutputs(std::move(connected), config.output)
+      || changes.bars
+      || changes.shell
+      || changes.desktopIcons) {
     requestLayout();
   }
 }

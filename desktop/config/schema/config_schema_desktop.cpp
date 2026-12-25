@@ -35,6 +35,7 @@ namespace pollen::desktop::config::schema {
         field(&DesktopIconsConfig::enabled, "enabled"),
         enumField(&DesktopIconsConfig::size, "size", kDesktopIconSizes),
         field(&DesktopIconsConfig::output, "output"),
+        field(&DesktopIconsConfig::insertHint, "insert_hint"),
     };
     return s;
   }
