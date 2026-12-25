@@ -92,7 +92,7 @@ LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
   case TabId::Notifications:
     return size(kBaseWidth, 11.5F * row);
   case TabId::Media:
-    return size(kBaseWidth - 2 * row, 8.25F * row);
+    return size(kBaseWidth - 2 * row, 7.25F * row);
   default:
     return size(kBaseWidth, 12 * row);
   }

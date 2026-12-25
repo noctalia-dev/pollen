@@ -6,19 +6,6 @@
 #include <ranges>
 
 namespace pollen {
-  void Model::addDesktopWidget(std::string type) {
-    std::string id = type;
-    for (int n = 2; std::ranges::any_of(desktopWidgets, [&](const auto& w) { return w.id == id; }); ++n) {
-      id = type + "_" + std::to_string(n);
-    }
-    DesktopWidget widget;
-    widget.id = std::move(id);
-    widget.type = std::move(type);
-    widget.x = 320 + static_cast<int>(desktopWidgets.size() % 4) * 200;
-    widget.y = 200 + static_cast<int>(desktopWidgets.size() / 4) * 180;
-    desktopWidgets.push_back(std::move(widget));
-  }
-
   namespace {
     bool moveItem(StringList& from, std::size_t index, StringList& into, std::size_t insertion) {
       if (index >= from.size() || insertion > into.size()) {

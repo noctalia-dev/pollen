@@ -38,6 +38,13 @@ namespace shell::dock {
   // Returns true until all icons have reached their target size.
   bool animateRun(std::span<LensItem> run, const Metrics& size, std::optional<float> pointer, float peak, float blend);
 
+  struct SpanState {
+    float start;
+    float length;
+    float opacity;
+  };
+  SpanState interpolateSpan(std::optional<SpanState> from, SpanState target, float progress);
+
   struct Viewport {
     float width;
     float button;

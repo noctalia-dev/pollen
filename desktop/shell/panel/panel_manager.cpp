@@ -63,7 +63,7 @@ void PanelManager::setOpenSettingsWindowCallback(std::function<void(const std::s
   m_openSettingsWindow = std::move(callback);
 }
 
-void PanelManager::setCloseDesktopWidgetsEditorCallback(std::function<void()> callback) {
+void PanelManager::setCloseDesktopWidgetsEditorCallback(std::function<bool()> callback) {
   m_closeDesktopWidgetsEditor = std::move(callback);
 }
 
@@ -167,8 +167,8 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     return;
   }
 
-  if (m_closeDesktopWidgetsEditor) {
-    m_closeDesktopWidgetsEditor();
+  if (m_closeDesktopWidgetsEditor && !m_closeDesktopWidgetsEditor()) {
+    return;
   }
 
   const auto bars = m_bars.slots(request.output);
@@ -234,7 +234,8 @@ void PanelManager::setExternalDialogActive(bool active) {
 }
 
 void PanelManager::closePanel(bool animateClose) {
-  if (m_open == nullptr || m_inTransition || m_open->closing()) {
+  // An opaque overlay can starve a closing panel of frame callbacks while it still holds keyboard focus.
+  if (m_open == nullptr || m_inTransition || (m_open->closing() && (animateClose || m_afterCaptureClose))) {
     return;
   }
 

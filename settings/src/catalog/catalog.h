@@ -98,7 +98,7 @@ namespace pollen {
   };
 
   // Where the model keeps a setting's value.
-  enum class Storage { Local, AppDefault, Desktop, Compositor, Motion, Entry, Output, Bar, Widget, DesktopWidget };
+  enum class Storage { Local, AppDefault, Desktop, Compositor, Motion, Entry, Output, Bar, Widget };
 
   struct Domain {
     std::string id, icon;
@@ -403,7 +403,6 @@ namespace pollen {
   void addDesktopSettings(std::vector<Setting>& out);
   std::shared_ptr<const std::vector<Setting>> widgetCatalog();
   const std::vector<Setting>& widgetSettings();
-  const std::vector<Setting>& desktopWidgetSettings();
   const Page& page(std::string_view id);
   const Page* findPage(std::string_view id); // nullptr for the hub and search views.
   bool isProfilePage(std::string_view id);

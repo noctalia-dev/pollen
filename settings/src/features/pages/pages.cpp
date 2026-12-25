@@ -336,6 +336,22 @@ namespace pollen {
       summary->addChild(std::move(accounts));
     }
     m_host.controls.addSettingRows(*summary, essentials);
+    if (p.extra == PageExtra::DesktopWidgets) {
+      auto edit = linkRow({}, i18n::tr("settings.widgets.edit-desktop"), [this] {
+        if (!desktop::ipc::command(
+                desktop::ipc::socketPath(), desktop::ipc::cmd::desktopWidgetsEditOpen, {}, {},
+                std::chrono::steady_clock::now() + std::chrono::seconds(2)
+            )) {
+          m_page.toast.show(i18n::tr("settings.widgets.edit-desktop-error"), Notice::Error);
+        }
+      });
+      edit->setTabFocusKey("edit-desktop-widgets");
+      if (!m_page.config.canEditDesktop()) {
+        edit->setEnabled(false);
+        edit->setOpacity(Style::disabledAlpha);
+      }
+      summary->addChild(std::move(edit));
+    }
     if (bars) {
       summary->addChild(sharedAppearanceRow());
     }

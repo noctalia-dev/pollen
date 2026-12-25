@@ -1,15 +1,16 @@
 #pragma once
 
+#include "config/config_types.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/shared_texture_cache.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
 #include "shell/desktop/desktop_widget_factory.h"
-#include "shell/desktop/desktop_widgets_controller.h"
 #include "shell/desktop/wallpaper_mask.h"
 #include "shell/render/wallpaper_mask_node.h"
 #include "shell/wayland/layer_surface.h"
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -29,12 +30,9 @@ public:
   ~DesktopWidgetsHost();
 
   void initialize(const DesktopWidgetServices& services);
-  void show(const DesktopWidgetsSnapshot& snapshot);
+  void show(const DesktopWidgetProfile& profile);
   void hide();
-  void rebuild(const DesktopWidgetsSnapshot& snapshot);
-  // Destroy and recreate every plugin-backed instance so its Luau runtime is re-seeded.
-  // Needed because plugin-level settings live outside the widget snapshot, so syncInstances()
-  // cannot see them change.
+  // Plugin availability and settings can change independently of the active profile.
   void reloadPluginWidgets();
   void onOutputChange();
   void onSecondTick();
@@ -48,7 +46,8 @@ public:
 
 private:
   struct DesktopWidgetInstance {
-    DesktopWidgetState state;
+    std::size_t widgetIndex = 0;
+    float canvasScale = 1.0F;
     std::string effectiveOutputName;
     wl_output* output = nullptr;
     // Declared before surface so the surface never outlives the overlay it points at.
@@ -59,8 +58,6 @@ private:
     std::unique_ptr<Node> sceneRoot;
     Node* transformNode = nullptr;
     std::unique_ptr<DesktopWidget> widget;
-    float intrinsicWidth = 0.0F;
-    float intrinsicHeight = 0.0F;
   };
 
   struct LoadedWallpaperMask {
@@ -72,10 +69,9 @@ private:
   };
 
   void syncInstances();
-  void createInstance(const DesktopWidgetState& state, const WaylandOutput& output);
+  void createInstance(std::size_t widgetIndex, const WaylandOutput& output);
   void buildScene(DesktopWidgetInstance& instance);
   void prepareFrame(DesktopWidgetInstance& instance, bool needsUpdate, bool needsLayout);
-  DesktopWidgetInstance* findInstance(const std::string& id);
   // Coverage of the wallpaper as drawn on the output with this key; empty (full resolution) if the output is unknown.
   TextureCoverage wallpaperMaskCoverage(const std::string& outputName) const;
   // Re-targets every mask after output geometry or the wallpaper fill mode may have changed.
@@ -91,8 +87,7 @@ private:
   RenderContext* m_renderContext = nullptr;
   SharedTextureCache* m_textureCache = nullptr;
   std::unique_ptr<DesktopWidgetFactory> m_factory;
-  DesktopWidgetsSnapshot m_snapshot;
-  bool m_visible = false;
+  DesktopWidgetProfile m_profile;
   std::vector<std::unique_ptr<DesktopWidgetInstance>> m_instances;
   std::unordered_map<std::string, LoadedWallpaperMask> m_wallpaperMasks;
 };

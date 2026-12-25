@@ -28,21 +28,26 @@ public:
   void cycleAdjacent(int direction);
 
 private:
-  struct Item {
+  struct Entry {
     InputArea* area = nullptr;
+    std::string key;
+    std::optional<shell::dock::SpanState> from;
+  };
+  struct Item : Entry {
     Box* hover = nullptr;
     Node* icon = nullptr;
     Label* title = nullptr;
     Box* mark = nullptr;
   };
-  struct WorkspaceGroup {
-    InputArea* area = nullptr;
+  struct WorkspaceGroup : Entry {
+    wl_output* output = nullptr;
     Box* box = nullptr;
     Label* label = nullptr;
   };
   void doLayout(Renderer& renderer, float width, float height) override;
   void doUpdate(Renderer& renderer) override;
-  void build(Renderer& renderer);
+  void build(Renderer& renderer, bool animate);
+  void transition(std::vector<Item>& items, std::vector<WorkspaceGroup>& groups, Node* strip);
   void addTile(Renderer& renderer, std::size_t index);
   void addGroup(std::size_t index);
   void updateState();
@@ -76,6 +81,9 @@ private:
   Signal<>::ScopedConnection m_tintConnection;
   Node* m_view = nullptr;
   Node* m_strip = nullptr;
+  Node* m_exits = nullptr;
+  float m_progress = 1.F;
+  float m_fromExtent = 0.F;
   Box* m_separator = nullptr;
   InputArea* m_prev = nullptr;
   InputArea* m_next = nullptr;

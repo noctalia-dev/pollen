@@ -18,6 +18,7 @@ public:
   void initialize(WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext);
   void setRightClickCallback(RightClickCallback callback) { m_rightClickCallback = std::move(callback); }
   void onOutputChange();
+  void setDesktopEditing(bool editing);
   void onConfigReload();
   void requestRedraw();
   bool onPointerEvent(const PointerEvent& event);
@@ -37,6 +38,7 @@ private:
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
   std::unordered_map<wl_output*, Frame> m_frames;
+  bool m_desktopEditing = false;
   RightClickCallback m_rightClickCallback;
   Signal<>::ScopedConnection m_paletteConn;
 };

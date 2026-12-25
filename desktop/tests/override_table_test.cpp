@@ -37,6 +37,47 @@ namespace {
     TEST_CHECK(!eraseOverridePath(root, {}));
   }
 
+  void testDesktopWidgetEdits() {
+    using namespace pollen::desktop::config;
+    DesktopWidgetsConfig base;
+    auto& clock = base.widgets().emplace_back();
+    clock.id = "desk";
+    clock.outputName = "Acme Panel 12345";
+    clock.offsetX = 1000;
+    clock.flipX = true;
+    clock.settings["font.italic"] = true;
+    clock.settings["background_radius"] = std::int64_t{12};
+    auto original = base;
+    original.widgets()[0].offsetY = 12;
+    auto overrides = toml::parse(R"(
+      [desktop_widgets]
+      enabled = false
+      [desktop_widgets.profile.default.widget.desk]
+      offset_y = 12
+      [theme]
+      mode = "dark"
+    )");
+    auto draft = original;
+    auto& edited = draft.widgets()[0];
+    edited.offsetX = 0;
+    edited.flipX = false;
+    edited.settings["font.italic"] = false;
+    edited.settings["background_radius"] = 12.0;
+    applyDesktopWidgetEdits(overrides, base, original, draft);
+    const auto entry = overrides["desktop_widgets"]["profile"]["default"]["widget"]["desk"];
+    TEST_CHECK(entry["offset_x"].value<double>() == 0.0);
+    TEST_CHECK(entry["offset_y"].is_integer());
+    TEST_CHECK(entry["flip_x"].value<bool>() == false);
+    TEST_CHECK(entry["settings"]["font"]["italic"].value<bool>() == false);
+    TEST_CHECK(!entry["settings"]["background_radius"]);
+    TEST_CHECK(!entry["output"]);
+    TEST_CHECK(!overrides["desktop_widgets"]["profile"]["default"]["widget_order"]);
+    applyDesktopWidgetEdits(overrides, base, draft, base);
+    TEST_CHECK(!overrides["desktop_widgets"]["profile"]);
+    TEST_CHECK(overrides["desktop_widgets"]["enabled"].value<bool>() == false);
+    TEST_CHECK(overrides["theme"]["mode"].value<std::string>() == "dark");
+  }
+
   void testPruneWithoutPreserve() {
     using namespace pollen::desktop::config;
     toml::table root;
@@ -50,6 +91,7 @@ namespace {
 
 int main() {
   testInsertFindErase();
+  testDesktopWidgetEdits();
   testPruneWithoutPreserve();
   return 0;
 }

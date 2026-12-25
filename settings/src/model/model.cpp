@@ -46,14 +46,6 @@ namespace pollen {
     if (s.storage == Storage::Output) {
       return outputValue(s);
     }
-    if (s.storage == Storage::DesktopWidget) {
-      if (m_selectedDesktopWidget >= desktopWidgets.size()) {
-        return s.initial;
-      }
-      const auto& values = desktopWidgets[m_selectedDesktopWidget].settings;
-      auto it = values.find(s.id);
-      return it == values.end() ? s.initial : it->second;
-    }
     if (s.storage == Storage::Widget) {
       return widgetValue(s, false);
     }
@@ -324,13 +316,6 @@ namespace pollen {
     if (s.storage == Storage::Output) {
       return setOutput(s, std::move(value));
     }
-    if (s.storage == Storage::DesktopWidget) {
-      if (m_selectedDesktopWidget >= desktopWidgets.size()) {
-        return false;
-      }
-      desktopWidgets[m_selectedDesktopWidget].settings[s.id] = std::move(value);
-      return true;
-    }
     if (s.storage == Storage::Widget) {
       if (m_selectedWidget.empty() || s.widgetType != widgetType(m_selectedWidget) || !supported(s)) {
         return false;
@@ -459,9 +444,6 @@ namespace pollen {
       }
       return true;
     }
-    if (target.extra == PageExtra::DesktopWidgets) {
-      desktopWidgets.clear();
-    }
     for (const auto& s : settings()) {
       if (s.page == id && (umbrielEditable || !s.usesUmbriel())) {
         if (s.storage == Storage::Output) {
@@ -531,9 +513,6 @@ namespace pollen {
           it != scopes.end() && (it->second.edit == BarEdit::Saved || it->second.edit == BarEdit::Set)) {
         ++count;
       }
-    }
-    if (all([](const Page& p) { return p.extra == PageExtra::DesktopWidgets; }) && !desktopWidgets.empty()) {
-      ++count;
     }
     return count;
   }

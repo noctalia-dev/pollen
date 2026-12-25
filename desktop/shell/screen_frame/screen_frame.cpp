@@ -62,6 +62,22 @@ void ScreenFrame::onConfigReload() {
   }
 }
 
+void ScreenFrame::setDesktopEditing(bool editing) {
+  if (m_desktopEditing == editing) {
+    if (!editing) {
+      return;
+    }
+    // Re-enter Overlay above newly mapped editor surfaces.
+    for (auto& [output, frame] : m_frames) {
+      for (auto& edge : frame.edges) {
+        edge.surface.setLayer(LayerShellLayer::Top);
+      }
+    }
+  }
+  m_desktopEditing = editing;
+  onOutputChange();
+}
+
 void ScreenFrame::onOutputChange() {
   if (m_config == nullptr) {
     return;
@@ -87,7 +103,8 @@ void ScreenFrame::onOutputChange() {
       continue;
     }
     for (auto& [root, surface] : edges) {
-      surface.setClickThrough(thickness == 0);
+      surface.setClickThrough(m_desktopEditing || thickness == 0);
+      surface.setLayer(m_desktopEditing ? LayerShellLayer::Overlay : LayerShellLayer::Top);
       if (thickness > 0) {
         const bool vertical = isVertical(surface.anchor());
         const auto size = static_cast<std::uint32_t>(thickness);

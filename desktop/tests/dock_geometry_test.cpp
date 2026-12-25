@@ -52,6 +52,28 @@ int main() {
       TEST_CHECK(item.center + item.shift + extent <= 2 * strong.pitch + strong.pad + .01F);
     }
   }
+  const SpanState before{40, 40, 1};
+  const SpanState after{80, 40, 1};
+  const auto neighbor = interpolateSpan(before, after, .5F);
+  TEST_CHECK(neighbor.start == 60 && neighbor.opacity == 1);
+  TEST_CHECK(interpolateSpan(after, before, .5F).start == 60);
+  TEST_CHECK(interpolateSpan(after, before, 1).start == 40);
+  TEST_CHECK(interpolateSpan(std::nullopt, before, .5F).opacity == 0);
+  TEST_NEAR(interpolateSpan(std::nullopt, before, .75F).opacity, .5F, .001F);
+
+  const SpanState small{0, 60, 1};
+  const SpanState wide{0, 100, 1};
+  const auto growing = interpolateSpan(small, wide, .5F);
+  const auto following = interpolateSpan(SpanState{60, 60, 1}, {100, 60, 1}, .5F);
+  TEST_CHECK(growing.length == 80 && growing.length == following.start);
+  TEST_CHECK(interpolateSpan(growing, small, .5F).length == 70);
+  TEST_CHECK(interpolateSpan(following, {60, 60, 1}, .5F).start == 70);
+  TEST_CHECK(interpolateSpan(growing, small, 1).length == 60);
+  TEST_CHECK(interpolateSpan(std::nullopt, wide, 1).opacity == 1);
+  TEST_CHECK(interpolateSpan(small, {0, 0, 0}, 1).length == 0);
+  TEST_NEAR(interpolateSpan(small, {0, 60, 0}, .5F).opacity, .5F, .001F);
+  TEST_CHECK(interpolateSpan(small, {0, 60, 0}, 1).opacity == 0);
+
   TEST_CHECK(viewport(500, 75, 60).collapsed);
   auto clipped = viewport(500, 160, 60);
   TEST_CHECK(!clipped.collapsed && clipped.width + clipped.button * 2 == 160 && clipped.limit + clipped.width == 500);

@@ -361,7 +361,7 @@ namespace pollen::desktop::config {
     void validateSettingsMap(
         const toml::table& settings, const schema::WidgetSettingSchema& fields, const std::string& base,
         bool flagUnknown, schema::Diagnostics& diag, const std::unordered_set<std::string>& ignoreKeys = {},
-        std::string_view componentOwner = {}
+        std::string_view componentOwner = {}, bool flat = false
     ) {
       const auto validate = [&](const std::string& key, const toml::node& node) {
         if (ignoreKeys.contains(key)) {
@@ -376,14 +376,7 @@ namespace pollen::desktop::config {
         }
         validateWidgetValue(node, *field, std::format("{}.{}", base, key), diag, componentOwner);
       };
-      // Plugin settings are flat; even `font` can be a string map.
-      if (base.starts_with("plugin_settings.")) {
-        for (const auto& [key, node] : settings) {
-          validate(std::string(key.str()), node);
-        }
-      } else {
-        forEachWidgetSetting(settings, validate);
-      }
+      forEachWidgetSetting(settings, validate, !flat);
     }
 
     void validateCalendarSyntax(const toml::table& root, schema::Diagnostics& diag) {
@@ -457,7 +450,7 @@ namespace pollen::desktop::config {
             fields.push_back(spec.schema);
           }
         }
-        validateSettingsMap(*perPlugin, fields, base, /*flagUnknown=*/true, diag);
+        validateSettingsMap(*perPlugin, fields, base, /*flagUnknown=*/true, diag, {}, {}, /*flat=*/true);
       }
     }
 
@@ -519,128 +512,17 @@ namespace pollen::desktop::config {
       }
     }
 
-    // Wrong-type checks for the keys the desktop widget parser reads by hand
-    // (config_service.cpp parseWidgetsPlacementSection); that parser skips bad values silently.
-    void validateWidgetSectionTypes(const toml::table& section, std::string_view prefix, schema::Diagnostics& diag) {
-      struct Expected {
-        std::string_view key;
-        bool (*matches)(const toml::node&);
-        std::string_view description;
-      };
-      constexpr auto isBool = [](const toml::node& n) { return n.is_boolean(); };
-      constexpr auto isInt = [](const toml::node& n) { return n.value<std::int64_t>().has_value(); };
-      constexpr auto isNumber = [](const toml::node& n) { return n.is_number(); };
-      constexpr auto isString = [](const toml::node& n) { return n.is_string(); };
-      constexpr auto isTable = [](const toml::node& n) { return n.is_table(); };
-      const auto check = [&diag](const toml::table& tbl, std::string_view base, std::span<const Expected> keys) {
-        for (const Expected& expected : keys) {
-          if (const toml::node* node = tbl.get(expected.key); node != nullptr && !expected.matches(*node)) {
-            schema::warnWrongType(diag, schema::joinPath(base, expected.key), *node, expected.description);
-          }
-        }
-      };
-
-      static constexpr std::array kSection = {
-          Expected{"enabled", isBool, "a boolean"},
-          Expected{"grid", isTable, "a table"},
-          Expected{"widget", isTable, "a table"},
-      };
-      check(section, prefix, kSection);
-      if (const toml::node* order = section.get("widget_order"); order != nullptr) {
-        if (const auto* arr = order->as_array()) {
-          schema::readStringArray(*arr, schema::joinPath(prefix, "widget_order"), diag);
-        } else {
-          schema::warnWrongType(diag, schema::joinPath(prefix, "widget_order"), *order, "an array of strings");
-        }
-      }
-      if (const auto* grid = section["grid"].as_table()) {
-        static constexpr std::array kGrid = {
-            Expected{"visible", isBool, "a boolean"},
-            Expected{"cell_size", isInt, "an integer"},
-            Expected{"major_interval", isInt, "an integer"},
-        };
-        check(*grid, schema::joinPath(prefix, "grid"), kGrid);
-      }
-      const auto* widgets = section["widget"].as_table();
-      if (widgets == nullptr) {
-        return;
-      }
-      static constexpr std::array kWidget = {
-          Expected{"id", isString, "a string"},
-          Expected{"type", isString, "a string"},
-          Expected{"output", isString, "a string"},
-          Expected{"cx", isNumber, "a number"},
-          Expected{"cy", isNumber, "a number"},
-          Expected{"placement_width", isNumber, "a number"},
-          Expected{"placement_height", isNumber, "a number"},
-          Expected{"box_width", isNumber, "a number"},
-          Expected{"box_height", isNumber, "a number"},
-          Expected{"rotation", isNumber, "a number"},
-          Expected{"flip_x", isBool, "a boolean"},
-          Expected{"flip_y", isBool, "a boolean"},
-          Expected{"enabled", isBool, "a boolean"},
-          Expected{"settings", isTable, "a table"},
-      };
-      const std::string widgetBase = schema::joinPath(prefix, "widget");
-      for (const auto& [id, node] : *widgets) {
-        if (const auto* tbl = node.as_table()) {
-          check(*tbl, schema::joinPath(widgetBase, id.str()), kWidget);
-        } else {
-          schema::warnWrongType(diag, schema::joinPath(widgetBase, id.str()), node, "a table");
-        }
-      }
-    }
-
-    void validateDesktopWidgets(
-        const toml::table& root, schema::Diagnostics& diag, scripting::PluginRegistry& pluginRegistry
+    void validateDesktopWidgetSettings(
+        const toml::table& widgets, const std::string& profile, schema::Diagnostics& diag,
+        scripting::PluginRegistry& pluginRegistry
     ) {
-      const auto* dw = root["desktop_widgets"].as_table();
-      if (dw == nullptr) {
-        return;
-      }
-      validateWidgetSectionTypes(*dw, "desktop_widgets", diag);
-      static const std::unordered_set<std::string> kTopLevel = {"enabled", "grid", "widget", "widget_order"};
-      for (const auto& [key, node] : *dw) {
-        (void)node;
-        if (!kTopLevel.contains(std::string(key.str()))) {
-          diag.warn("desktop_widgets." + std::string(key.str()), "unknown setting");
-        }
-      }
-      if (const auto* grid = (*dw)["grid"].as_table()) {
-        static const std::unordered_set<std::string> kGrid = {
-            "visible",
-            "cell_size",
-            "major_interval",
-        };
-        for (const auto& [key, node] : *grid) {
-          (void)node;
-          if (!kGrid.contains(std::string(key.str()))) {
-            diag.warn("desktop_widgets.grid." + std::string(key.str()), "unknown setting");
-          }
-        }
-      }
-      const auto* widgets = (*dw)["widget"].as_table();
-      if (widgets == nullptr) {
-        return;
-      }
-      static const std::unordered_set<std::string> kWidgetKeys = {
-          "id",        "type",       "output",   "cx",     "cy",     "placement_width", "placement_height",
-          "box_width", "box_height", "rotation", "flip_x", "flip_y", "enabled",         "settings",
-      };
-      for (const auto& [id, node] : *widgets) {
+      for (const auto& [id, node] : widgets) {
         const auto* tbl = node.as_table();
-        if (tbl == nullptr) {
+        if (!tbl || !schema::validDesktopWidgetName(id.str())) {
           continue;
         }
-        const std::string idStr(id.str());
-        const std::string base = "desktop_widgets.widget." + idStr;
-        for (const auto& [key, value] : *tbl) {
-          (void)value;
-          if (!kWidgetKeys.contains(std::string(key.str()))) {
-            diag.warn(base + "." + std::string(key.str()), "unknown setting");
-          }
-        }
-        const std::string type = (*tbl)["type"].value<std::string>().value_or("");
+        const auto base = schema::joinPath(profile + ".widget", id.str());
+        const auto type = (*tbl)["type"].value_or(DesktopWidgetState{}.type);
         // A known type contributes at least one type-specific spec; unknown ones
         // only get the shared background settings, so detect via the type-only list.
         const bool isBuiltIn =
@@ -660,7 +542,7 @@ namespace pollen::desktop::config {
         }
         validateSettingsMap(
             *settingsTbl, desktop_settings::desktopWidgetSettingSchema(type, &pluginRegistry), base + ".settings",
-            /*flagUnknown=*/true, diag, {}, base
+            /*flagUnknown=*/true, diag, {}, base, isPluginWidget
         );
         if (type == "clock") {
           if (const auto timezone = (*settingsTbl)["timezone"].value<std::string>();
@@ -668,6 +550,26 @@ namespace pollen::desktop::config {
             diag.componentError(
                 base + ".settings.timezone", base, "unknown timezone \"" + *timezone + "\"", "clock.timezone.unknown"
             );
+          }
+        }
+      }
+    }
+
+    void validateDesktopWidgets(
+        const toml::table& root, schema::Diagnostics& diag, scripting::PluginRegistry& pluginRegistry
+    ) {
+      if (const auto* section = root.get("desktop_widgets"); section && !section->is_table()) {
+        diag.error("desktop_widgets", "expected a table");
+        return;
+      }
+      if (const auto* profiles = root["desktop_widgets"]["profile"].as_table()) {
+        for (const auto& [name, profile] : *profiles) {
+          if (const auto* table = profile.as_table(); table && schema::validDesktopWidgetName(name.str())) {
+            if (const auto* widgets = (*table)["widget"].as_table()) {
+              validateDesktopWidgetSettings(
+                  *widgets, schema::joinPath("desktop_widgets.profile", name.str()), diag, pluginRegistry
+              );
+            }
           }
         }
       }
@@ -773,6 +675,58 @@ namespace pollen::desktop::config {
     }
 
   } // namespace
+
+  void restoreInvalidDesktopWidgets(
+      DesktopWidgetsConfig& candidate, const DesktopWidgetsConfig& active, const schema::Diagnostics& diagnostics
+  ) {
+    constexpr std::string_view prefix = "desktop_widgets.profile.";
+    constexpr std::string_view separator = ".widget.";
+    constexpr std::string_view canvas = ".canvas.";
+    for (const auto& entry : diagnostics.entries) {
+      std::string_view owner = entry.ownerPath;
+      if (!owner.starts_with(prefix)) {
+        continue;
+      }
+      owner.remove_prefix(prefix.size());
+      const auto split = owner.find('.');
+      if (split == std::string_view::npos) {
+        continue;
+      }
+      const auto name = owner.substr(0, split);
+      owner.remove_prefix(split);
+      const auto profile = candidate.profiles.find(name);
+      if (profile == candidate.profiles.end()) {
+        continue;
+      }
+      const auto old = active.profiles.find(name);
+      if (owner.starts_with(canvas)) {
+        if (old != active.profiles.end()) {
+          const auto previous = old->second.canvases.find(owner.substr(canvas.size()));
+          if (previous != old->second.canvases.end()) {
+            profile->second.canvases.insert(*previous);
+          }
+        }
+        continue;
+      }
+      if (!owner.starts_with(separator)) {
+        continue;
+      }
+      const auto id = owner.substr(separator.size());
+      auto& widgets = profile->second.widgets;
+      auto widget = std::ranges::find(widgets, id, &DesktopWidgetState::id);
+      if (widget == widgets.end()) {
+        continue;
+      }
+      if (old != active.profiles.end()) {
+        const auto previous = std::ranges::find(old->second.widgets, id, &DesktopWidgetState::id);
+        if (previous != old->second.widgets.end()) {
+          *widget = *previous;
+          continue;
+        }
+      }
+      widgets.erase(widget);
+    }
+  }
 
   void restoreMonitorWidget(Config& candidate, const Config& active, std::string_view ownerPath) {
     for (auto& bar : candidate.bars) {

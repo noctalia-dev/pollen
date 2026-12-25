@@ -189,13 +189,17 @@ namespace desktop_settings {
     auto bgOpacity = doubleSpec("background_opacity", 0.8, 0.0, 1.0, 0.01);
     bgOpacity.visibleWhen = backgroundOn;
 
-    return {
+    std::vector<WidgetSettingSpec> specs = {
         boolSpec("background", backgroundDefault),
         std::move(bgColor),
         std::move(bgOpacity),
         std::move(bgRadius),
         std::move(bgPadding),
     };
+    for (auto& spec : specs) {
+      spec.group = "appearance";
+    }
+    return specs;
   }
 
   std::vector<WidgetSettingSpec> desktopWidgetSettingSpecs(std::string_view type) {
@@ -231,7 +235,10 @@ namespace desktop_settings {
     };
 
     std::vector<WidgetSettingSpec> specs;
-    auto add = [&](WidgetSettingSpec spec) { specs.push_back(std::move(spec)); };
+    auto add = [&](WidgetSettingSpec spec, std::string_view group = "appearance") {
+      spec.group = group;
+      specs.push_back(std::move(spec));
+    };
     // A text shadow only helps on bare wallpaper; the background card already gives the text its contrast.
     auto shadowSpec = [] {
       auto spec = boolSpec("shadow", true);
@@ -240,29 +247,30 @@ namespace desktop_settings {
     };
 
     if (type == "calendar") {
-      add(boolSpec("show_events", true));
-      add(boolSpec("show_week_numbers", false));
-      add(boolSpec("show_events_location", false));
+      add(boolSpec("show_events", true), "content");
+      add(boolSpec("show_week_numbers", false), "content");
+      add(boolSpec("show_events_location", false), "content");
       add(fontFamilySpec());
       add(boolSpec("font.italic", false));
     } else if (type == "clock") {
       const WidgetSettingVisibility digitalOnly{{"clock_style", {"digital"}}};
       const WidgetSettingVisibility analogOnly{{"clock_style", {"analog"}}};
       add(segmentedSpec(
-          "clock_style", "digital",
-          {{"digital", "desktop-widgets.editor.settings.clock-style-digital"},
-           {"analog", "desktop-widgets.editor.settings.clock-style-analog"}}
-      ));
+              "clock_style", "digital",
+              {{"digital", "desktop-widgets.editor.settings.clock-style-digital"},
+               {"analog", "desktop-widgets.editor.settings.clock-style-analog"}}
+          ),
+          "content");
       auto format = stringSpec("format", "%H:%M");
       format.visibleWhen = digitalOnly;
-      add(std::move(format));
+      add(std::move(format), "content");
       auto centerText = boolSpec("center_text", true);
       centerText.visibleWhen = digitalOnly;
       add(std::move(centerText));
       auto timezone = stringSpec("timezone", "");
       timezone.labelKey = "settings.widgets.settings.timezone.label";
       timezone.descriptionKey = "settings.widgets.settings.timezone.description";
-      add(std::move(timezone));
+      add(std::move(timezone), "content");
       add(colorSpec("color", "on_surface"));
       add(fontFamilySpec());
       add(boolSpec("font.italic", false));
@@ -275,7 +283,7 @@ namespace desktop_settings {
       add(std::move(circle));
       auto showSeconds = boolSpec("show_seconds", true);
       showSeconds.visibleWhen = analogOnly;
-      add(std::move(showSeconds));
+      add(std::move(showSeconds), "content");
     } else if (type == "audio_visualizer") {
       auto bands = intSpec("bands", 32, 4.0, 128.0, 4.0);
       bands.visibleWhen = WidgetSettingVisibility{"show_wave", {"false"}};
@@ -286,7 +294,7 @@ namespace desktop_settings {
       centered.visibleWhen = WidgetSettingVisibility{"show_wave", {"false"}};
       add(std::move(centered));
       add(boolSpec("show_wave", false));
-      add(boolSpec("show_when_idle", true));
+      add(boolSpec("show_when_idle", true), "behavior");
       add(colorSpec("color_1", "primary"));
       add(colorSpec("color_2", "primary"));
     } else if (type == "fancy_audio_visualizer") {
@@ -303,8 +311,8 @@ namespace desktop_settings {
            {"wave_rings", "desktop-widgets.editor.settings.visualization-mode-wave-rings"},
            {"all", "desktop-widgets.editor.settings.visualization-mode-all"}}
       ));
-      add(doubleSpec("sensitivity", 1.5, 0.5, 3.0, 0.1));
-      add(doubleSpec("rotation_speed", 0.5, 0.0, 2.0, 0.1));
+      add(doubleSpec("sensitivity", 1.5, 0.5, 3.0, 0.1), "behavior");
+      add(doubleSpec("rotation_speed", 0.5, 0.0, 2.0, 0.1), "behavior");
       auto barWidth = doubleSpec("bar_width", 0.6, 0.2, 1.0, 0.1);
       barWidth.visibleWhen = barsVisible;
       add(std::move(barWidth));
@@ -316,21 +324,21 @@ namespace desktop_settings {
       add(std::move(ringOpacity));
       add(doubleSpec("inner_diameter", 0.7, 0.0, 1.0, 0.05));
       add(doubleSpec("bloom_intensity", 0.5, 0.0, 1.0, 0.05));
-      add(boolSpec("fade_when_idle", true));
+      add(boolSpec("fade_when_idle", true), "behavior");
       add(colorSpec("primary_color", "primary"));
       add(colorSpec("secondary_color", "secondary"));
     } else if (type == "sticker") {
-      add(stringSpec("image_path"));
+      add(stringSpec("image_path"), "content");
       add(doubleSpec("opacity", 1.0, 0.0, 1.0, 0.01));
     } else if (type == "weather") {
       add(colorSpec("color", "on_surface"));
       add(fontFamilySpec());
       add(boolSpec("font.italic", false));
       add(shadowSpec());
-      add(boolSpec("show_forecast", false));
+      add(boolSpec("show_forecast", false), "content");
       auto forecastDays = stepperIntSpec("forecast_days", 3, 1.0, 6.0, 1.0);
       forecastDays.visibleWhen = WidgetSettingVisibility{"show_forecast", {"true"}};
-      add(std::move(forecastDays));
+      add(std::move(forecastDays), "content");
     } else if (type == "media_player") {
       add(segmentedSpec(
           "layout", "horizontal",
@@ -345,11 +353,11 @@ namespace desktop_settings {
       auto albumArtBlur = intSpec("album_art_blur", 24, 0.0, 96.0, 4.0);
       albumArtBlur.visibleWhen = WidgetSettingVisibility{"album_art_background", {"true"}};
       add(std::move(albumArtBlur));
-      add(boolSpec("audio_visualizer", false));
-      add(boolSpec("hide_when_no_media", false));
+      add(boolSpec("audio_visualizer", false), "behavior");
+      add(boolSpec("hide_when_no_media", false), "behavior");
     } else if (type == "label") {
-      add(stringSpec("title", "Title"));
-      add(stringSpec("description"));
+      add(stringSpec("title", "Title"), "content");
+      add(stringSpec("description"), "content");
       add(colorSpec("color", "on_surface"));
       add(doubleSpec("opacity", 1.0, 0.0, 1.0, 0.01));
       add(fontFamilySpec());
@@ -357,9 +365,9 @@ namespace desktop_settings {
       add(shadowSpec());
     } else if (type == "button") {
       add(boolSpec("background", true));
-      add(glyphSpec("glyph", "heart"));
-      add(stringSpec("label"));
-      add(stringSpec("command"));
+      add(glyphSpec("glyph", "heart"), "content");
+      add(stringSpec("label"), "content");
+      add(stringSpec("command"), "actions");
       add(selectSpec(
           "variant", "default",
           {{"default", "desktop-widgets.editor.settings.variant-default"},
@@ -383,28 +391,28 @@ namespace desktop_settings {
       WidgetSettingVisibility compactNetworkStat{{{"stat", {"net_rx", "net_tx"}}, {"stat2", {"net_rx", "net_tx"}}}};
       compactNetworkStat.all = {{"network_speed_compact", {"true"}}};
 
-      add(selectSpec("stat", "cpu_usage", sysmonStats));
+      add(selectSpec("stat", "cpu_usage", sysmonStats), "content");
       {
         auto stat2 = selectSpec("stat2", "", sysmonStatsWithNone);
         stat2.visibleWhen = graphOnly;
-        add(std::move(stat2));
+        add(std::move(stat2), "content");
       }
       {
         auto interface = stringSpec("interface");
         interface.visibleWhen =
             WidgetSettingVisibility{{{"stat", {"net_rx", "net_tx"}}, {"stat2", {"net_rx", "net_tx"}}}};
-        add(std::move(interface));
+        add(std::move(interface), "content");
       }
       {
         auto unit = selectSpec("network_speed_unit", "auto", networkSpeedUnits);
         unit.visibleWhen = WidgetSettingVisibility{{{"stat", {"net_rx", "net_tx"}}, {"stat2", {"net_rx", "net_tx"}}}};
-        add(std::move(unit));
+        add(std::move(unit), "content");
       }
       {
         auto compact = boolSpec("network_speed_compact", false);
         compact.visibleWhen =
             WidgetSettingVisibility{{{"stat", {"net_rx", "net_tx"}}, {"stat2", {"net_rx", "net_tx"}}}};
-        add(std::move(compact));
+        add(std::move(compact), "content");
       }
       {
         auto decimalPlaces = intSpec(
@@ -412,7 +420,7 @@ namespace desktop_settings {
             FormatUnits::kMaxCompactByteRateDecimalPlaces, 1.0
         );
         decimalPlaces.visibleWhen = compactNetworkStat;
-        add(std::move(decimalPlaces));
+        add(std::move(decimalPlaces), "content");
       }
       add(segmentedSpec("display", "graph", sysmonDisplay));
       {
@@ -453,14 +461,15 @@ namespace desktop_settings {
       add(shadowSpec());
     } else if (type == "volume") {
       add(segmentedSpec(
-          "device", "output",
-          {{"output", "settings.widgets.options.output"}, {"input", "settings.widgets.options.input"}}
-      ));
+              "device", "output",
+              {{"output", "settings.widgets.options.output"}, {"input", "settings.widgets.options.input"}}
+          ),
+          "content");
       add(glyphSpec("glyph", ""));
       add(colorSpec("fill_color", "primary"));
       add(colorSpec("track_color", "on_surface_variant"));
-      add(boolSpec("show_device", true));
-      add(stepperIntSpec("scroll_step", 5, 1.0, 25.0, 1.0));
+      add(boolSpec("show_device", true), "content");
+      add(stepperIntSpec("scroll_step", 5, 1.0, 25.0, 1.0), "behavior");
       add(fontFamilySpec());
       add(boolSpec("font.italic", false));
       add(shadowSpec());

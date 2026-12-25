@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 class ClipboardService;
 class CalendarService;
 class ConfigService;
@@ -11,6 +13,7 @@ class PipeWireSpectrum;
 class RenderContext;
 class SharedTextureCache;
 class SystemMonitorService;
+class Wallpaper;
 class WaylandConnection;
 class WeatherService;
 
@@ -45,4 +48,6 @@ struct DesktopWidgetServices {
   RenderContext* renderContext = nullptr;
   DesktopWidgetRuntimeServices runtime;
   SharedTextureCache* textureCache = nullptr;
+  Wallpaper* wallpaper = nullptr;
+  std::function<void(bool)> setDesktopEditing;
 };

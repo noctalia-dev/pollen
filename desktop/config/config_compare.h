@@ -15,6 +15,8 @@ namespace pollen::desktop::config {
   // Semantic equality across full Config snapshots (compares numeric widget/plugin settings
   // numerically and resolves bar monitor overrides before comparing).
   bool configEqual(const Config& a, const Config& b);
+  // The editor does not own the global enable switch.
+  bool desktopWidgetLayoutsEqual(const DesktopWidgetsConfig& a, const DesktopWidgetsConfig& b);
 
   ConfigChangeSet computeConfigChangeSet(const Config& prev, const Config& next);
 

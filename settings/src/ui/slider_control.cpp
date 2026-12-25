@@ -1,3 +1,4 @@
+#include "ui/controls/slider_field.h"
 #include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
@@ -9,8 +10,6 @@ namespace pollen::parts {
       std::string_view suffix;
       double scale = 1;
       int precision = 0;
-
-      std::string format(double value) const { return StringUtils::formatFixedDotDecimal(value / scale, precision); }
     };
 
     SliderUnit sliderUnit(std::string_view unit) {
@@ -49,68 +48,20 @@ namespace pollen::parts {
       const std::function<void()>& onCommit
   ) {
     const auto unit = sliderUnit(field.unit);
-    const auto initial = read();
-    auto controls = row(Style::spaceSm);
-    auto slider = ui::slider({
-        .minValue = field.minimum,
-        .maxValue = field.maximum,
-        .step = field.step,
-        .value = initial,
+    return ui::sliderField({
+        .minValue = static_cast<double>(field.minimum),
+        .maxValue = static_cast<double>(field.maximum),
+        .step = static_cast<double>(field.step),
+        .value = static_cast<double>(read()),
         .enabled = active,
-        .wheelAdjustEnabled = false,
-        .width = Style::sliderDefaultWidth,
-        .height = Style::controlHeight,
-        .onDragEnd = onCommit,
+        .unitsPerDisplayUnit = unit.scale,
+        .precision = unit.precision,
+        .suffix = unit.suffix,
+        .tabFocusKey = field.id,
+        .sliderWidth = Style::sliderDefaultWidth,
+        .read = read,
+        .write = [write](double value) { return write(static_cast<int>(std::lround(value))); },
+        .onCommit = onCommit,
     });
-    const auto widest = std::max(unit.format(field.minimum).size(), unit.format(field.maximum).size());
-    auto input = ui::input({
-        .value = unit.format(initial),
-        .font = TextFont{.size = Style::fontSizeCaption},
-        .controlHeight = Style::controlHeightSm,
-        .horizontalPadding = Style::spaceXs,
-        .enabled = active,
-        .width = widest > 5 ? 72.F : 50.F,
-        .height = Style::controlHeightSm,
-        .submitOnFocusLoss = true,
-    });
-    input->inputArea()->setTabFocusKey(field.id);
-    auto* box = input.get();
-    input->setOnChange([box](const std::string&) { box->setInvalid(false); });
-    input->setOnSubmit([&field, read, write, box, thumb = slider.get(), unit, onCommit](const std::string& value) {
-      const int before = read();
-      // An inherited value can be outside the slider range or between steps.
-      if (value == unit.format(before)) {
-        box->setInvalid(false);
-        return;
-      }
-      const auto parsed = StringUtils::parseDotDecimal<double>(value);
-      if (!parsed || *parsed < field.minimum / unit.scale || *parsed > field.maximum / unit.scale) {
-        box->setInvalid(true);
-        return;
-      }
-      thumb->setValue(*parsed * unit.scale);
-      const double snapped = thumb->value();
-      // The slider skips its callback if its thumb was already at this step.
-      if (read() != snapped) {
-        write(static_cast<int>(std::lround(snapped)));
-      }
-      box->setInvalid(false);
-      box->setValue(unit.format(snapped));
-      if (onCommit && before != snapped) {
-        onCommit();
-      }
-    });
-    slider->setOnValueChanged([box, unit, write](double value) {
-      if (write(static_cast<int>(std::lround(value)))) {
-        box->setInvalid(false);
-        box->setValue(unit.format(value));
-      }
-    });
-    controls->addChild(std::move(slider));
-    controls->addChild(std::move(input));
-    if (!unit.suffix.empty()) {
-      controls->addChild(text(unit.suffix, Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
-    }
-    return controls;
   }
 } // namespace pollen::parts

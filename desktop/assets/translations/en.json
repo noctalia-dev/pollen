@@ -660,11 +660,16 @@
     "editor": {
       "actions": {
         "add": "Add",
+        "cancel": "Cancel",
         "clone": "Duplicate (Ctrl+C, Ctrl+V to copy/paste)",
+        "discard": "Discard",
         "done": "Done",
         "flip-horizontal": "Flip Horizontal",
         "flip-vertical": "Flip Vertical",
         "hide": "Hide",
+        "more": "More",
+        "reset": "Reset to file",
+        "retry": "Retry",
         "settings": "Settings",
         "show": "Show",
         "stack-back": "Stack Behind",
@@ -674,6 +679,24 @@
       "dialogs": {
         "select-sticker-image": "Select Sticker Image"
       },
+      "placement": {
+        "anchor": "Anchor",
+        "output": "Display",
+        "section": "Placement",
+        "port": "Port-bound: {name}",
+        "unavailable": "Unavailable: {name}"
+      },
+      "profiles": {
+        "confirm": "Delete profile \"{name}\"?",
+        "create": "Create an empty profile",
+        "delete": "Delete this profile",
+        "duplicate": "Duplicate this profile on all displays",
+        "label": "Profile",
+        "name": "New profile name (unique, no dots)",
+        "rename": "Rename this profile",
+        "widgets": "Select a widget"
+      },
+      "save-failed": "Could not save desktop widgets",
       "settings": {
         "album-art-background": "Album Art Background",
         "album-art-blur": "Album Art Blur",
@@ -738,6 +761,7 @@
         "opacity": "Opacity",
         "primary-color": "Primary Color",
         "reset-defaults": "Reset to Defaults",
+        "reset-file": "Reset settings to file",
         "reversed": "Reversed",
         "ring-opacity": "Ring Opacity",
         "rotation-speed": "Rotation Speed",
@@ -787,8 +811,7 @@
         "visualization-mode-rings": "Rings",
         "visualization-mode-wave": "Wave",
         "visualization-mode-wave-rings": "Wave + Rings",
-        "wave-thickness": "Wave Thickness",
-        "widget-section": "Widget"
+        "wave-thickness": "Wave Thickness"
       },
       "state": {
         "grid": "Grid"
@@ -1000,8 +1023,6 @@
       "calendar-reminder-untitled": "Untitled event",
       "calendar-reminder-with-location": "{when}\n{location}",
       "dbus-disabled": "DBus notifications disabled",
-      "desktop-widgets-editor": "Widget editor",
-      "desktop-widgets-editor-enabled": "Desktop widget editor is on. Switch to an empty workspace so open windows do not cover the editor.",
       "keybind-app": "Pollen Desktop",
       "keybind-invalid-modifier": "This shortcut accepts a single key without modifiers.",
       "keybind-invalid-printable": "Printable keys (letters, numbers, symbols) require a modifier such as Ctrl or Alt.",
@@ -1132,7 +1153,44 @@
     }
   },
   "settings": {
+    "picker": {
+      "browse": "Browse…",
+      "file-path": "File path",
+      "folder-path": "Folder path",
+      "glyph": {
+        "browse": "Choose an icon",
+        "name": "Icon name"
+      }
+    },
     "controls": {
+      "colors": {
+        "error": "Error",
+        "error-container": "Error container",
+        "on-error": "On error",
+        "on-error-container": "On error container",
+        "on-primary": "On primary",
+        "on-primary-container": "On primary container",
+        "on-secondary": "On secondary",
+        "on-secondary-container": "On secondary container",
+        "on-surface": "On surface",
+        "on-surface-variant": "On surface variant",
+        "on-tertiary": "On tertiary",
+        "on-tertiary-container": "On tertiary container",
+        "outline-variant": "Outline variant",
+        "primary": "Primary",
+        "primary-container": "Primary container",
+        "scrim": "Scrim",
+        "secondary": "Secondary",
+        "secondary-container": "Secondary container",
+        "shadow": "Shadow",
+        "surface": "Surface",
+        "surface-container": "Surface container",
+        "surface-container-high": "Surface container high",
+        "surface-container-highest": "Surface container highest",
+        "surface-container-low": "Surface container low",
+        "tertiary": "Tertiary",
+        "tertiary-container": "Tertiary container"
+      },
       "keybind": {
         "add": "Click to add keybind",
         "recording-placeholder": "Press a key combination…",

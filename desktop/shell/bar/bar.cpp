@@ -343,6 +343,19 @@ bool Bar::isVisible() const noexcept {
   return std::ranges::any_of(m_instances, [](const auto& inst) { return inst->effectivelyVisible(); });
 }
 
+void Bar::setDesktopEditing(bool editing) {
+  if (!m_context || (!editing && !m_context->desktopEditing)) {
+    return;
+  }
+  m_context->desktopEditing = editing;
+  if (editing) {
+    m_hoveredInstance = nullptr;
+  }
+  for (auto& instance : m_instances) {
+    instance->syncDesktopEditing();
+  }
+}
+
 void Bar::setInstanceVisible(BarInstance& instance, bool visible) {
   instance.setIpcVisible(visible);
   if (!visible && m_hoveredInstance == &instance) {
@@ -431,7 +444,7 @@ std::vector<wl_surface*> Bar::caffeineAnchorSurfaces() const {
   std::vector<wl_surface*> surfaces;
   surfaces.reserve(m_instances.size());
   for (const auto& instance : m_instances) {
-    if (!instance->acceptsPointerInput() || !instance->contentVisuallyShown()) {
+    if (instance->released() || !instance->contentVisuallyShown()) {
       continue;
     }
     if (wl_surface* s = instance->surface->wlSurface(); s != nullptr) {

@@ -2,6 +2,7 @@
 
 #include "config/config_service.h"
 #include "i18n/i18n.h"
+#include "render/animation/animation_manager.h"
 #include "render/animation/motion_service.h"
 #include "render/scene/input_area.h"
 #include "shell/app_icon_colorization_settings.h"
@@ -17,6 +18,7 @@
 #include <cmath>
 #include <limits>
 #include <linux/input-event-codes.h>
+#include <map>
 
 namespace {
   using pollen::desktop::ipc::dock::WorkspaceGroupContent;
@@ -140,7 +142,8 @@ void DockWidget::doUpdate(Renderer&) {
 
 void DockWidget::doLayout(Renderer& renderer, float width, float height) {
   const auto resolved = measureDock(m_vertical ? width : height, barBackgroundThickness());
-  if (m_density != renderer.renderScale() || m_size != resolved) {
+  const bool resized = m_density != renderer.renderScale() || m_size != resolved;
+  if (resized) {
     m_density = renderer.renderScale();
     m_size = resolved;
     m_art.clear();
@@ -148,7 +151,7 @@ void DockWidget::doLayout(Renderer& renderer, float width, float height) {
   }
   if (m_rebuild || m_textGeneration != renderer.textMetricsGeneration()) {
     m_textGeneration = renderer.textMetricsGeneration();
-    build(renderer);
+    build(renderer, !resized && m_strip && m_animations && MotionService::instance().enabled());
     m_rebuild = false;
   }
   arrange(renderer, std::numeric_limits<float>::max());
@@ -170,12 +173,121 @@ void DockWidget::size(auto* node, float main, float cross) const {
   node->setFrameSize(m_vertical ? cross : main, m_vertical ? main : cross);
 }
 
-void DockWidget::build(Renderer& renderer) {
+void DockWidget::transition(std::vector<Item>& items, std::vector<WorkspaceGroup>& groups, Node* strip) {
+  using shell::dock::SpanState;
+  const auto groupKey = [](const WorkspaceGroup& group) {
+    return std::pair{group.output, std::string_view(group.key)};
+  };
+  const auto tileKey = [](const Item& item) { return std::string_view(item.key); };
+  // Resolving an icon can rebuild the strip during a slide. Keep its original clock.
+  if (std::ranges::equal(groups, m_groups, {}, groupKey, groupKey)
+      && std::ranges::equal(items, m_items, {}, tileKey, tileKey)) {
+    if (m_progress < 1.F) {
+      for (std::size_t i = 0; i < groups.size(); ++i) {
+        m_groups[i].from = groups[i].from;
+      }
+      for (std::size_t i = 0; i < items.size(); ++i) {
+        m_items[i].from = items[i].from;
+      }
+      if (m_exits) {
+        m_strip->addChild(strip->removeChild(m_exits));
+      }
+    } else {
+      m_exits = nullptr;
+    }
+    return;
+  }
+  bool changed = false;
+  std::unique_ptr<Node> exits;
+  const auto exit = [&](Entry& entry, std::initializer_list<Node*> parts) {
+    changed = true;
+    auto* area = entry.area;
+    if (area->opacity() == 0.F) {
+      return;
+    }
+    if (!exits) {
+      exits = ui::node({});
+      exits->setHitTestVisible(false);
+    }
+    // Keep only paint, never an input callback bound to the previous model.
+    auto visual = ui::node({});
+    visual->setPosition(area->x() + area->translateX(), area->y() + area->translateY());
+    visual->setOpacity(area->opacity());
+    for (auto* part : parts) {
+      if (part) {
+        visual->addChild(area->removeChild(part));
+      }
+    }
+    exits->addChild(std::move(visual));
+  };
+
+  const auto match = [&](auto& previous, auto& current, auto key, auto remove) {
+    std::map<decltype(key(previous.front())), Entry*> byKey;
+    for (auto& entry : previous) {
+      if (entry.area) {
+        byKey.emplace(key(entry), &entry);
+      }
+    }
+    for (auto& entry : current) {
+      if (!entry.area) {
+        continue;
+      }
+      const auto it = byKey.find(key(entry));
+      if (it == byKey.end()) {
+        changed = true;
+        continue;
+      }
+      auto& old = *it->second;
+      auto* area = old.area;
+      entry.from =
+          SpanState{m_vertical ? area->y() : area->x(), m_vertical ? area->height() : area->width(), area->opacity()};
+      old.area = nullptr;
+    }
+    for (auto& entry : previous) {
+      if (entry.area) {
+        remove(entry);
+      }
+    }
+  };
+  match(groups, m_groups, groupKey, [&](WorkspaceGroup& group) { exit(group, {group.box}); });
+  match(items, m_items, tileKey, [&](Item& item) { exit(item, {item.icon, item.mark, item.title}); });
+
+  if (m_exits && m_progress < .5F) {
+    if (!exits) {
+      exits = ui::node({});
+      exits->setHitTestVisible(false);
+    }
+    exits->addChild(strip->removeChild(m_exits));
+  }
+  m_exits = exits ? m_strip->addChild(std::move(exits)) : nullptr;
+  if (!changed && m_progress == 1.F) {
+    return;
+  }
+  m_animations->cancelForOwner(this);
+  m_fromExtent = m_vertical ? strip->height() : strip->width();
+  m_progress = 0.F;
+  m_animations->animate(
+      0.F, 1.F, Style::animNormal, Easing::EaseInOutQuad,
+      [this](float progress) {
+        m_progress = progress;
+        root()->markLayoutDirty();
+      },
+      {}, this
+  );
+  requestFrameTick();
+  requestRedraw();
+}
+
+void DockWidget::build(Renderer& renderer, bool animate) {
   m_drag.cancel();
   m_edgeSpeed = 0;
   m_hover.reset();
   m_moving = false;
   m_reveal = true;
+  auto* strip = m_strip;
+  auto previous = animate ? root()->removeChild(m_view) : nullptr;
+  auto items = std::move(m_items);
+  auto groups = std::move(m_groups);
   while (!root()->children().empty()) {
     root()->removeChild(root()->children().back().get());
   }
@@ -194,6 +306,15 @@ void DockWidget::build(Renderer& renderer) {
   const auto shown = summaries ? m_model.favorites : m_items.size();
   for (std::size_t i = 0; i < shown; ++i) {
     addTile(renderer, i);
+  }
+  if (animate) {
+    transition(items, groups, strip);
+  } else {
+    if (m_animations) {
+      m_animations->cancelForOwner(this);
+    }
+    m_progress = 1.F;
+    m_exits = nullptr;
   }
   m_art.finishBinding();
   if (m_model.favorites != 0
@@ -251,6 +372,7 @@ std::string DockWidget::tooltip(std::size_t index) const {
 void DockWidget::addTile(Renderer& renderer, std::size_t index) {
   auto& item = m_items[index];
   const auto& tile = m_model.tiles[index];
+  item.key = tile.key;
   const auto generation = m_model.generation;
   const auto valid = [this, generation] { return generation == m_model.generation && !m_rebuild; };
   auto area = std::make_unique<TileArea>(m_vertical);
@@ -391,6 +513,8 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
 void DockWidget::addGroup(std::size_t index) {
   const auto& group = m_model.groups[index];
   auto& view = m_groups[index];
+  view.key = group.workspace.id;
+  view.output = group.output;
   auto area = ui::inputArea(
       {.out = &view.area,
        .acceptedButtons = InputArea::buttonMask({BTN_LEFT}),
@@ -485,6 +609,14 @@ void DockWidget::arrange(Renderer& renderer, float available) {
   const float pitch = m_size.pitch;
   const float cross = m_size.cross;
   const float gap = Style::spaceXs * contentScale();
+  const auto layout = [&](const Entry& entry, float start, float length) {
+    const auto span = shell::dock::interpolateSpan(entry.from, {start, length, 1.F}, m_progress);
+    place(entry.area, span.start, 0);
+    size(entry.area, span.length, cross);
+    entry.area->setOpacity(span.opacity);
+    entry.area->setHitTestVisible(span.opacity > 0.F);
+    return span;
+  };
   float cursor = 0;
   const auto run = [&](std::size_t first, std::size_t end) {
     if (first == end) {
@@ -500,10 +632,9 @@ void DockWidget::arrange(Renderer& renderer, float available) {
     }
     for (auto i = first; i < end; ++i) {
       const auto& item = m_items[i];
-      m_lens[i].center = cursor + pitch * .5F;
-      place(item.area, cursor, 0);
-      size(item.area, pitch + title, cross);
-      size(item.hover, pitch + title, cross);
+      const auto span = layout(item, cursor, pitch + title);
+      m_lens[i].center = span.start + pitch * .5F;
+      size(item.hover, span.length, cross);
       if (item.title) {
         item.title->setVisible(title > 0);
         if (title > 0) {
@@ -564,16 +695,24 @@ void DockWidget::arrange(Renderer& renderer, float available) {
         cursor += inset;
       }
       cursor = std::max(cursor, start + cross);
-      const float width = cursor - start;
-      place(view.area, start, 0);
-      size(view.area, width, cross);
+      const auto span = layout(view, start, cursor - start);
       for (const auto& child : view.area->children()) {
-        size(static_cast<Box*>(child.get()), width, cross);
+        size(static_cast<Box*>(child.get()), span.length, cross);
       }
     }
   } else {
     run(m_separator ? pins : 0, m_items.size());
   }
+  if (m_exits) {
+    if (m_progress >= .5F) {
+      m_strip->removeChild(m_exits);
+      m_exits = nullptr;
+    } else {
+      const auto fade = shell::dock::interpolateSpan(shell::dock::SpanState{0, 0, 1}, {0, 0, 0}, 2.F * m_progress);
+      m_exits->setOpacity(fade.opacity);
+    }
+  }
+  cursor = std::lerp(m_fromExtent, cursor, m_progress);
   m_viewport = shell::dock::viewport(cursor, available, pitch);
   const auto [width, button, collapsed, limit] = m_viewport;
   const float main = width + button * 2;
@@ -607,7 +746,7 @@ void DockWidget::arrange(Renderer& renderer, float available) {
     if (m_reveal) {
       revealActive();
     }
-    m_reveal = false;
+    m_reveal &= m_progress < 1.F;
   } else {
     place(m_strip, 0, m_reverse ? extra : 0);
   }

@@ -18,6 +18,7 @@ namespace pollen::desktop::config::schema {
   const Schema<LocationConfig>& locationSchema();
   const Schema<NotificationConfig>& notificationSchema();
   const Schema<DesktopWidgetsConfig>& desktopWidgetsSchema();
+  bool validDesktopWidgetName(std::string_view name);
   const Schema<BrightnessConfig>& brightnessSchema();
   const Schema<BatteryConfig>& batterySchema();
   const Schema<BluetoothConfig>& bluetoothSchema();

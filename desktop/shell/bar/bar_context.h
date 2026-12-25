@@ -27,4 +27,5 @@ struct BarContext {
   std::function<bool(const BarInstance& instance)> autoHideSuppressed;
   // Bar ignores a popup whose surface it no longer tracks, as when a bar being destroyed closes its popups.
   std::function<void(wl_surface* surface, bool open)> attachedPopupChanged;
+  bool desktopEditing = false;
 };

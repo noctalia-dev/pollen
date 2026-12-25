@@ -57,10 +57,11 @@ namespace pollen::desktop::config {
   }
 
   void forEachWidgetSetting(
-      const toml::table& table, const std::function<void(std::string key, const toml::node& node)>& visit
+      const toml::table& table, const std::function<void(std::string key, const toml::node& node)>& visit,
+      bool flattenFont
   ) {
     for (const auto& [key, node] : table) {
-      if (const auto* nested = key.str() == "font" ? node.as_table() : nullptr) {
+      if (const auto* nested = flattenFont && key.str() == "font" ? node.as_table() : nullptr) {
         for (const auto& [child, value] : *nested) {
           visit("font." + std::string(child.str()), value);
         }

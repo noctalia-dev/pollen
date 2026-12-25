@@ -112,8 +112,15 @@ namespace pollen::desktop::config {
     std::vector<std::string> parts;
     std::size_t start = 0;
     while (start <= key.size()) {
-      const auto dot = key.find('.', start);
-      const auto part = key.substr(start, dot == std::string_view::npos ? key.size() - start : dot - start);
+      // A canvas binding is one literal key, even for descriptors containing dots (desktop_widgets_config_test).
+      const bool canvas =
+          parts.size() == 4 && parts[0] == "desktop_widgets" && parts[1] == "profile" && parts[3] == "canvas";
+      const auto rest = key.substr(start);
+      auto dot = rest.find('.');
+      if (canvas) {
+        dot = rest.ends_with(".width") || rest.ends_with(".height") ? rest.rfind('.') : std::string_view::npos;
+      }
+      const auto part = rest.substr(0, dot);
       if (part.empty()) {
         return std::unexpected("invalid override key '" + std::string(key) + "'");
       }
@@ -121,7 +128,7 @@ namespace pollen::desktop::config {
       if (dot == std::string_view::npos) {
         break;
       }
-      start = dot + 1;
+      start += dot + 1;
     }
     return parts;
   }

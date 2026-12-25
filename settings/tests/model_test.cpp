@@ -360,9 +360,6 @@ namespace {
       }
       TEST_CHECK(s.storage == expected && s.ruleCondition == s.id.contains("[].match."));
     }
-    for (const auto& s : desktopWidgetSettings()) {
-      TEST_CHECK(s.storage == Storage::DesktopWidget);
-    }
   }
 
   // Descriptions and summaries are sentences; an empty description is allowed.
@@ -452,18 +449,14 @@ int main() {
       TEST_CHECK(!i18n::Service::instance().lookup("settings.languages." + language).empty());
     }
   }
-  for (const auto* catalog : {&settings(), &desktopWidgetSettings()}) {
-    for (const auto& field : *catalog) {
-      TEST_CHECK(!field.title().empty() && !field.title().starts_with("!!"));
-      TEST_CHECK(endsSentence(field.description()));
-      for (auto key : field.choiceLabelKeys) {
-        TEST_CHECK(!i18n::Service::instance().lookup(key).empty());
-      }
-      TEST_CHECK(!i18n::Service::instance().lookup("settings.navigation.groups." + field.group).empty());
-    }
-  }
   std::set<std::string> ids;
   for (const auto& s : settings()) {
+    TEST_CHECK(!s.title().empty() && !s.title().starts_with("!!"));
+    TEST_CHECK(endsSentence(s.description()));
+    for (auto key : s.choiceLabelKeys) {
+      TEST_CHECK(!i18n::Service::instance().lookup(key).empty());
+    }
+    TEST_CHECK(!i18n::Service::instance().lookup("settings.navigation.groups." + s.group).empty());
     TEST_CHECK(ids.insert(s.id).second);
     TEST_CHECK(!page(s.page).title().empty());
     if (s.control == Control::Choice || s.control == Control::Segmented) {
@@ -650,20 +643,6 @@ int main() {
       TEST_CHECK(value >= s.minimum && value <= s.maximum && s.step > 0);
     }
   }
-  m.addDesktopWidget("clock");
-  TEST_CHECK(m.desktopWidgets.size() == 1);
-  const auto& desktopFields = desktopWidgetSettings();
-  const auto shadow = std::ranges::find(desktopFields, "desktop_widget.clock.shadow", &Setting::id);
-  TEST_CHECK(shadow != desktopFields.end());
-  m.selectDesktopWidget(0);
-  TEST_CHECK(m.set(*shadow, false));
-  TEST_CHECK(!std::get<bool>(m.get(*shadow)));
-  m.addDesktopWidget("clock");
-  TEST_CHECK(m.desktopWidgets[0].id != m.desktopWidgets[1].id);
-  m.selectDesktopWidget(1);
-  TEST_CHECK(std::get<bool>(m.get(*shadow)));
-  TEST_CHECK(m.resetPage("desktop-widgets"));
-  TEST_CHECK(m.desktopWidgets.empty());
   TEST_CHECK(m.changedCount() == 0);
   TEST_CHECK(m.set(setting("layout.mode"), std::string("Master")));
   TEST_CHECK(std::get<std::string>(m.get("layout.mode")) == "Master");

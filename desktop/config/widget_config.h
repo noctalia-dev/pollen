@@ -17,9 +17,10 @@ namespace pollen::desktop::config {
 
   std::optional<WidgetSettingValue> readWidgetSettingValue(const toml::node& node);
 
-  // Settings maps store font entries as dotted keys.
+  // Built-ins store font entries as dotted keys. A plugin can define a string map named font.
   void forEachWidgetSetting(
-      const toml::table& table, const std::function<void(std::string key, const toml::node& node)>& visit
+      const toml::table& table, const std::function<void(std::string key, const toml::node& node)>& visit,
+      bool flattenFont = true
   );
   // Writes one setting back, restoring its nested table where applicable.
   void insertWidgetSetting(toml::table& table, std::string_view key, const WidgetSettingValue& value);

@@ -30,6 +30,7 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view configOverrides = "config-overrides";
   inline constexpr std::string_view configReload = "config-reload";
   inline constexpr std::string_view defaultTerminal = "default-terminal";
+  inline constexpr std::string_view desktopWidgetsEditOpen = "desktop-widgets-edit-open";
   inline constexpr std::string_view gtkThemes = "gtk-themes";
   inline constexpr std::string_view qtColorSchemes = "qt-color-schemes";
   inline constexpr std::string_view syncPointer = "sync-pointer";

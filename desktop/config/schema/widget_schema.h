@@ -37,7 +37,7 @@ namespace pollen::desktop::config::schema {
 
   // One widget setting's schema: its key, value type, default, optional numeric
   // bounds, and (for Enum) the allowed values. The single source of truth used to
-  // validate a `[widget.<name>]` / `[desktop_widgets].widget.*` setting.
+  // validate a `[widget.<name>]` / `[desktop_widgets.profile.<name>.widget.<id>.settings]` setting.
   struct WidgetSettingField {
     std::string key;
     WidgetSettingType type = WidgetSettingType::String;

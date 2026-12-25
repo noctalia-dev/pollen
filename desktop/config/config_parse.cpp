@@ -5,10 +5,10 @@
 #include "config/schema/config_sections.h"
 #include "config/schema/engine.h"
 #include "config/widget_config.h"
+#include "config/widget_settings_registry.h"
 #include "core/log.h"
 #include "launcher/launcher_provider.h"
 #include "scripting/plugin_id.h"
-#include "shell/desktop/desktop_widget_settings_registry.h"
 
 #include <algorithm>
 #include <optional>
@@ -36,19 +36,6 @@ namespace pollen::desktop::config {
         diagnostics.error(std::string(path), e.what());
         kLog.warn("{}: {}", path, e.what());
       }
-    }
-
-    std::optional<double> finiteDouble(const toml::node_view<const toml::node>& node) {
-      if (auto v = node.value<double>()) {
-        if (!std::isfinite(*v)) {
-          return std::nullopt;
-        }
-        return v;
-      }
-      if (auto v = node.value<int64_t>()) {
-        return static_cast<double>(*v);
-      }
-      return std::nullopt;
     }
 
     std::vector<std::string> readStringArray(const toml::node& node) {
@@ -109,133 +96,6 @@ namespace pollen::desktop::config {
       validateWidgetScaleSetting(widgetName, widget);
       if (auto error = settings::validateWidgetSemantics(widget.type, &widget); error.has_value()) {
         throw std::runtime_error("widget." + std::string(widgetName) + ": " + *error);
-      }
-    }
-
-    void validateDesktopWidgetColorSettings(const DesktopWidgetState& widget, std::string_view section) {
-      const auto fields = desktop_settings::desktopWidgetSettingSchema(widget.type);
-      for (const auto& [key, value] : widget.settings) {
-        if (findColorField(fields, key) == nullptr) {
-          continue;
-        }
-        validateWidgetColorSettingValue(value, std::string(section) + ".widget." + widget.id + ".settings." + key);
-      }
-    }
-
-    DesktopWidgetState
-    readDesktopWidgetState(std::string_view id, const toml::table& widgetTable, std::string_view colorSection) {
-      DesktopWidgetState widget;
-      widget.id = std::string(id);
-      if (auto explicitId = widgetTable["id"].value<std::string>()) {
-        widget.id = *explicitId;
-      }
-      if (auto type = widgetTable["type"].value<std::string>()) {
-        widget.type = *type;
-      }
-      if (auto output = widgetTable["output"].value<std::string>()) {
-        widget.outputName = *output;
-      }
-      if (auto cx = finiteDouble(widgetTable["cx"])) {
-        widget.cx = static_cast<float>(*cx);
-      }
-      if (auto cy = finiteDouble(widgetTable["cy"])) {
-        widget.cy = static_cast<float>(*cy);
-      }
-      if (auto placementWidth = finiteDouble(widgetTable["placement_width"])) {
-        widget.placementWidth = std::max(0.0F, static_cast<float>(*placementWidth));
-      }
-      if (auto placementHeight = finiteDouble(widgetTable["placement_height"])) {
-        widget.placementHeight = std::max(0.0F, static_cast<float>(*placementHeight));
-      }
-      if (auto boxWidth = finiteDouble(widgetTable["box_width"])) {
-        widget.boxWidth = std::max(0.0F, static_cast<float>(*boxWidth));
-      }
-      if (auto boxHeight = finiteDouble(widgetTable["box_height"])) {
-        widget.boxHeight = std::max(0.0F, static_cast<float>(*boxHeight));
-      }
-      if (auto rotation = finiteDouble(widgetTable["rotation"])) {
-        widget.rotationRad = static_cast<float>(*rotation);
-      }
-      if (auto flipX = widgetTable["flip_x"].value<bool>()) {
-        widget.flipX = *flipX;
-      }
-      if (auto flipY = widgetTable["flip_y"].value<bool>()) {
-        widget.flipY = *flipY;
-      }
-      if (auto enabled = widgetTable["enabled"].value<bool>()) {
-        widget.enabled = *enabled;
-      }
-      if (const auto* settingsTable = widgetTable["settings"].as_table()) {
-        forEachWidgetSetting(*settingsTable, [&widget](std::string key, const toml::node& value) {
-          if (auto parsed = readWidgetSettingValue(value); parsed.has_value()) {
-            widget.settings.emplace(std::move(key), std::move(*parsed));
-          }
-        });
-      }
-      validateDesktopWidgetColorSettings(widget, colorSection);
-      return widget;
-    }
-
-    void parseWidgetsPlacementSection(
-        const toml::table& sectionTbl, DesktopWidgetsGridState& grid, std::vector<DesktopWidgetState>& widgets,
-        std::string_view colorSection
-    ) {
-      if (const auto* gridTable = sectionTbl["grid"].as_table()) {
-        if (auto visible = (*gridTable)["visible"].value<bool>()) {
-          grid.visible = *visible;
-        }
-        if (auto cellSize = (*gridTable)["cell_size"].value<int64_t>()) {
-          grid.cellSize = std::clamp(static_cast<std::int32_t>(*cellSize), 8, 256);
-        }
-        if (auto majorInterval = (*gridTable)["major_interval"].value<int64_t>()) {
-          grid.majorInterval = std::clamp(static_cast<std::int32_t>(*majorInterval), 1, 16);
-        }
-      }
-      if (const auto* widgetsTable = sectionTbl["widget"].as_table()) {
-        std::vector<DesktopWidgetState> parsedWidgets;
-        parsedWidgets.reserve(widgetsTable->size());
-        for (const auto& [idNode, widgetNode] : *widgetsTable) {
-          const auto* widgetTable = widgetNode.as_table();
-          if (widgetTable == nullptr) {
-            continue;
-          }
-          DesktopWidgetState widget;
-          try {
-            widget = readDesktopWidgetState(idNode.str(), *widgetTable, colorSection);
-          } catch (const std::exception& e) {
-            kLog.warn("{}.widget.{}: {}", colorSection, idNode.str(), e.what());
-            continue;
-          }
-          if (!widget.id.empty() && !widget.type.empty()) {
-            parsedWidgets.push_back(std::move(widget));
-          }
-        }
-
-        std::vector<std::string> order;
-        bool orderSpecified = false;
-        if (const auto* orderNode = sectionTbl.get("widget_order")) {
-          order = readStringArray(*orderNode);
-          orderSpecified = true;
-        }
-
-        widgets.clear();
-        std::vector<bool> used(parsedWidgets.size(), false);
-        for (const auto& orderedId : order) {
-          for (std::size_t i = 0; i < parsedWidgets.size(); ++i) {
-            if (!used[i] && parsedWidgets[i].id == orderedId) {
-              used[i] = true;
-              widgets.push_back(std::move(parsedWidgets[i]));
-              break;
-            }
-          }
-        }
-        if (!orderSpecified) {
-          for (std::size_t i = 0; i < parsedWidgets.size(); ++i) {
-            if (!used[i]) {
-              widgets.push_back(std::move(parsedWidgets[i]));
-            }
-          }
-        }
       }
     }
 
@@ -440,15 +300,6 @@ namespace pollen::desktop::config {
       }
       return false;
     });
-
-    // Parse [desktop_widgets]
-    if (const auto* desktopWidgetsTbl = tbl["desktop_widgets"].as_table()) {
-      auto& desktopWidgets = config.desktopWidgets;
-      if (auto v = (*desktopWidgetsTbl)["enabled"].value<bool>()) {
-        desktopWidgets.enabled = *v;
-      }
-      parseWidgetsPlacementSection(*desktopWidgetsTbl, desktopWidgets.grid, desktopWidgets.widgets, "desktop_widgets");
-    }
 
     // Parse [plugin_settings."author/plugin"]: open-ended per-plugin setting maps,
     // validated against the manifest schema (not the static pluginsSchema). Keys may

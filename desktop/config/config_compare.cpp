@@ -93,10 +93,9 @@ namespace pollen::desktop::config {
       return a.id == b.id
           && a.type == b.type
           && a.outputName == b.outputName
-          && a.cx == b.cx
-          && a.cy == b.cy
-          && a.placementWidth == b.placementWidth
-          && a.placementHeight == b.placementHeight
+          && a.anchor == b.anchor
+          && a.offsetX == b.offsetX
+          && a.offsetY == b.offsetY
           && a.boxWidth == b.boxWidth
           && a.boxHeight == b.boxHeight
           && a.rotationRad == b.rotationRad
@@ -107,7 +106,7 @@ namespace pollen::desktop::config {
     }
 
     bool desktopWidgetsConfigEqual(const DesktopWidgetsConfig& a, const DesktopWidgetsConfig& b) {
-      return a.enabled == b.enabled && a.grid == b.grid && vectorEqual(a.widgets, b.widgets, desktopWidgetEqual);
+      return a.enabled == b.enabled && desktopWidgetLayoutsEqual(a, b);
     }
 
     // Compares two bars ignoring their monitor-override lists (those are resolved + compared separately by
@@ -214,6 +213,16 @@ namespace pollen::desktop::config {
   bool isPluginSettingOverridePath(const std::vector<std::string>& path) {
     // {"plugin_settings", pluginId, key}; pluginId is "author/plugin".
     return path.size() == 3 && path[0] == "plugin_settings";
+  }
+
+  bool desktopWidgetLayoutsEqual(const DesktopWidgetsConfig& a, const DesktopWidgetsConfig& b) {
+    return a.grid == b.grid
+        && a.activeProfile == b.activeProfile
+        && std::ranges::equal(a.profiles, b.profiles, [](const auto& left, const auto& right) {
+             return left.first == right.first
+                 && left.second.canvases == right.second.canvases
+                 && vectorEqual(left.second.widgets, right.second.widgets, desktopWidgetEqual);
+           });
   }
 
   bool configEqual(const Config& a, const Config& b) {

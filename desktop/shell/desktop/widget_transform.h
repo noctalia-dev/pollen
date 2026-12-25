@@ -13,19 +13,10 @@ struct WidgetTransformBounds {
   float top = 0.0F;
 };
 
-struct WidgetTransformSurfaceGeometry {
-  std::uint32_t surfaceWidth = 1;
-  std::uint32_t surfaceHeight = 1;
-  std::int32_t marginLeft = 0;
-  std::int32_t marginTop = 0;
-};
-
 struct WidgetTransformClampResult {
   float cx = 0.0F;
   float cy = 0.0F;
 };
-
-inline constexpr float kDesktopWidgetMinVisibleFraction = 0.5F;
 
 inline WidgetTransformBounds
 computeWidgetTransformBounds(float cx, float cy, float width, float height, float scale, float rotationRad) {
@@ -45,17 +36,6 @@ computeWidgetTransformBounds(float cx, float cy, float width, float height, floa
   return bounds;
 }
 
-inline WidgetTransformSurfaceGeometry
-computeWidgetSurfaceGeometry(float cx, float cy, float width, float height, float scale, float rotationRad) {
-  const WidgetTransformBounds bounds = computeWidgetTransformBounds(cx, cy, width, height, scale, rotationRad);
-  WidgetTransformSurfaceGeometry geometry;
-  geometry.surfaceWidth = std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::ceil(bounds.aabbWidth)));
-  geometry.surfaceHeight = std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::ceil(bounds.aabbHeight)));
-  geometry.marginLeft = static_cast<std::int32_t>(std::lround(cx - static_cast<float>(geometry.surfaceWidth) * 0.5F));
-  geometry.marginTop = static_cast<std::int32_t>(std::lround(cy - static_cast<float>(geometry.surfaceHeight) * 0.5F));
-  return geometry;
-}
-
 struct WidgetTransformClippedGeometry {
   std::uint32_t surfaceWidth = 1;
   std::uint32_t surfaceHeight = 1;
@@ -66,54 +46,21 @@ struct WidgetTransformClippedGeometry {
 };
 
 inline WidgetTransformClippedGeometry computeClippedWidgetSurfaceGeometry(
-    float cx, float cy, float width, float height, float scale, float rotationRad, float outputWidth, float outputHeight
+    WidgetTransformClampResult center, const WidgetTransformBounds& bounds, float outputWidth, float outputHeight
 ) {
-  const WidgetTransformBounds bounds = computeWidgetTransformBounds(cx, cy, width, height, scale, rotationRad);
   const float halfW = bounds.aabbWidth * 0.5F;
   const float halfH = bounds.aabbHeight * 0.5F;
-
-  const float desiredLeft = cx - halfW;
-  const float desiredTop = cy - halfH;
-  const float desiredRight = cx + halfW;
-  const float desiredBottom = cy + halfH;
-
-  const float clippedLeft = std::max(0.0F, desiredLeft);
-  const float clippedTop = std::max(0.0F, desiredTop);
-  const float clippedRight = std::min(outputWidth, desiredRight);
-  const float clippedBottom = std::min(outputHeight, desiredBottom);
-
-  const float visibleWidth = std::max(1.0F, clippedRight - clippedLeft);
-  const float visibleHeight = std::max(1.0F, clippedBottom - clippedTop);
-
-  WidgetTransformClippedGeometry geometry;
-  geometry.surfaceWidth = std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::ceil(visibleWidth)));
-  geometry.surfaceHeight = std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::ceil(visibleHeight)));
-  geometry.marginLeft = static_cast<std::int32_t>(std::lround(clippedLeft));
-  geometry.marginTop = static_cast<std::int32_t>(std::lround(clippedTop));
-  geometry.contentOffsetX = cx - static_cast<float>(geometry.marginLeft);
-  geometry.contentOffsetY = cy - static_cast<float>(geometry.marginTop);
-  return geometry;
-}
-
-inline WidgetTransformClampResult clampWidgetCenterToOutput(
-    float cx, float cy, float width, float height, float scale, float rotationRad, float outputWidth,
-    float outputHeight, float minVisibleFraction = 1.0F
-) {
-  const WidgetTransformBounds bounds = computeWidgetTransformBounds(0.0F, 0.0F, width, height, scale, rotationRad);
-  const float halfWidth = bounds.aabbWidth * 0.5F;
-  const float halfHeight = bounds.aabbHeight * 0.5F;
-  const float visibleFraction = std::clamp(minVisibleFraction, 0.0F, 1.0F);
-  const float minVisibleWidth = std::min(outputWidth, bounds.aabbWidth * visibleFraction);
-  const float minVisibleHeight = std::min(outputHeight, bounds.aabbHeight * visibleFraction);
-
-  WidgetTransformClampResult clamped{cx, cy};
-  const float minCenterX = minVisibleWidth - halfWidth;
-  const float maxCenterX = outputWidth - minVisibleWidth + halfWidth;
-  const float minCenterY = minVisibleHeight - halfHeight;
-  const float maxCenterY = outputHeight - minVisibleHeight + halfHeight;
-
-  clamped.cx = std::clamp(cx, minCenterX, maxCenterX);
-  clamped.cy = std::clamp(cy, minCenterY, maxCenterY);
-
-  return clamped;
+  // Round both edges outwards so a fractional origin never crops a pixel (desktop-widget-layout).
+  const float left = std::floor(std::max(0.0F, center.cx - halfW));
+  const float top = std::floor(std::max(0.0F, center.cy - halfH));
+  const float right = std::ceil(std::min(outputWidth, center.cx + halfW));
+  const float bottom = std::ceil(std::min(outputHeight, center.cy + halfH));
+  return {
+      .surfaceWidth = static_cast<std::uint32_t>(right - left),
+      .surfaceHeight = static_cast<std::uint32_t>(bottom - top),
+      .marginLeft = static_cast<std::int32_t>(left),
+      .marginTop = static_cast<std::int32_t>(top),
+      .contentOffsetX = center.cx - left,
+      .contentOffsetY = center.cy - top,
+  };
 }
