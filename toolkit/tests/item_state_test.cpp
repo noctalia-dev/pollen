@@ -52,6 +52,7 @@ namespace {
     checkOpaque(*radio);
     checkOpaque(*toggle);
     checkOpaque(*ui::slider({.enabled = false}));
+    checkOpaque(*ui::slider({.enabled = false, .configure = [](Slider& slider) { slider.setFilled(1.0F); }}));
     checkOpaque(*ui::rangeSlider({.enabled = false}));
     checkOpaque(*ui::select({.placeholder = "Pick", .enabled = false}));
     checkOpaque(*ui::input({.placeholder = "Name"}));

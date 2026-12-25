@@ -40,16 +40,6 @@ namespace {
 
   using control_center::iconButton;
 
-  // The content underneath supplies the feedback. Keep the hit target transparent even on press.
-  void configureOverlayButton(Button& button) {
-    auto colors = Button::defaultPalette(ButtonVariant::Ghost);
-    colors.hover = colors.normal;
-    colors.pressed = colors.normal;
-    button.setCustomPalette(colors);
-    button.setOnEnter([] { PanelManager::instance().requestRedraw(); });
-    button.setOnLeave([] { PanelManager::instance().requestRedraw(); });
-  }
-
   std::unique_ptr<Label>
   line(Label** out, float size, FontWeight weight = FontWeight::Normal, ColorRole color = ColorRole::OnSurface) {
     return ui::label(
@@ -422,34 +412,41 @@ std::unique_ptr<Flex> HomeTab::levelRow(LevelId id) {
   const auto scale = contentScale();
   const std::string_view tab = id == Brightness ? "monitor" : pollen::desktop::ipc::audio::tab;
   const auto openDetails = [tab] { openView(tab); };
-  auto row = ui::row({.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)});
+  // The bar draws the icon. This transparent target over it takes the click.
+  auto colors = Button::defaultPalette(ButtonVariant::Ghost);
+  colors.hover.bg = interactionOverlay(colorSpecFromRole(ColorRole::OnSurface), Interaction::Hover);
+  colors.pressed.bg = interactionOverlay(colorSpecFromRole(ColorRole::OnSurface), Interaction::Press);
+  auto icon = ui::button(
+      {.out = &level.icon,
+       .customPalette = colors,
+       .padding = 0,
+       .styleRadius = Style::radiusMd,
+       .styleRadiusScale = scale,
+       .width = scaled(Style::controlHeightSm),
+       .height = scaled(Style::controlHeightSm)}
+  );
   if (id == Brightness) {
-    auto icon = iconButton(scale, "brightness-high", openDetails, &level.icon);
+    icon->setOnClick(openDetails);
     icon->setTooltip(i18n::tr(m_tabTitle(tab)));
-    row->addChild(std::move(icon));
   } else {
-    row->addChild(iconButton(
-        scale, id == Microphone ? "microphone" : "volume",
-        [this, id] {
-          if (auto* audio = m_services.audio) {
-            const auto* node = id == Microphone ? audio->defaultSource() : audio->defaultSink();
-            if (node && node->available) {
-              if (id == Microphone) {
-                audio->setMicMuted(!node->muted);
-              } else {
-                audio->setMuted(!node->muted);
-              }
-            }
+    icon->setOnClick([this, id] {
+      if (auto* audio = m_services.audio) {
+        const auto* node = id == Microphone ? audio->defaultSource() : audio->defaultSink();
+        if (node && node->available) {
+          if (id == Microphone) {
+            audio->setMicMuted(!node->muted);
+          } else {
+            audio->setMuted(!node->muted);
           }
-        },
-        &level.icon
-    ));
+        }
+      }
+    });
   }
   auto slider = control_center::levelSlider(scale, &level.slider, 1.0, [this, id](double value) {
     if (m_syncingLevels) {
       return;
     }
-    m_view.levels[id].value->setText(percent(value * 100.0));
+    m_view.levels[id].slider->setText(percent(value * 100.0));
     if (id == Brightness) {
       if (const auto* display = currentDisplay()) {
         m_adjustment.queue(*display, static_cast<float>(value));
@@ -462,33 +459,24 @@ std::unique_ptr<Flex> HomeTab::levelRow(LevelId id) {
       }
     }
   });
+  slider->setControlHeight(scaled(Style::controlHeight));
+  slider->setFilled(scale);
   if (id == Brightness) {
     slider->setOnDragEnd([this] { m_adjustment.flush(); });
   }
-  row->addChild(std::move(slider));
-  auto slot = ui::row(
-      {.align = FlexAlign::Center,
-       .justify = FlexJustify::Center,
-       .width = scaled(control_center::kLevelLabelWidth),
-       .height = scaled(Style::controlHeightSm)}
-  );
-  slot->addChild(
-      ui::label(
-          {.out = &level.value,
-           .font = {.size = scaled(Style::fontSizeBody), .weight = FontWeight::Medium},
-           .maxLines = 1}
+  // Inside the slider's own hit area, scrolling over the icon still adjusts the level.
+  slider->inputArea()->addChild(std::move(icon));
+  return ui::row(
+      {.align = FlexAlign::Center}, std::move(slider),
+      ui::splitDetails(
+          {.out = &level.details,
+           .divider = &level.divider,
+           .scale = scale,
+           .height = scaled(Style::controlHeight),
+           .tooltip = i18n::tr(m_tabTitle(tab)),
+           .onClick = openDetails}
       )
   );
-  auto settings = iconButton(scale, "adjustments-horizontal", openDetails);
-  settings->setSize(scaled(control_center::kLevelLabelWidth), scaled(Style::controlHeightSm));
-  settings->setParticipatesInLayout(false);
-  settings->setOpacity(0);
-  configureOverlayButton(*settings);
-  settings->setTooltip(i18n::tr(m_tabTitle(tab)));
-  level.overlay = {level.value, settings.get()};
-  slot->addChild(std::move(settings));
-  row->addChild(std::move(slot));
-  return row;
 }
 
 bool HomeTab::dragging() const {
@@ -500,12 +488,14 @@ bool HomeTab::dragging() const {
 void HomeTab::syncLevels() {
   const auto sync = [this](const Level& level, bool available, double value, double minimum, double maximum) {
     level.slider->setEnabled(available);
+    level.slider->setSurfaceOpacity(panelCardOpacity());
+    level.details->setSurfaceOpacity(panelCardOpacity());
     if (!level.slider->dragging()) {
       m_syncingLevels = true;
       level.slider->setRange(minimum, maximum);
       level.slider->setValue(value);
       m_syncingLevels = false;
-      level.value->setText(available ? percent(value * 100.0) : "—");
+      level.slider->setText(available ? percent(value * 100.0) : "—");
     }
   };
 
@@ -515,7 +505,7 @@ void HomeTab::syncLevels() {
     const bool available = display && display->controllable;
     const float minimum = config ? config->brightness.minimumBrightness : 0.0F;
     const float value = available ? std::max(m_adjustment.value(*display), minimum) : 0.0F;
-    level.icon->setGlyph(available && value < 0.4F ? "brightness-low" : "brightness-high");
+    level.slider->setGlyph(available && value < 0.4F ? "brightness-low" : "brightness-high");
     sync(level, available, value, minimum, 1.0);
   }
 
@@ -529,9 +519,11 @@ void HomeTab::syncLevels() {
     const auto* node = audio ? (id == Speaker ? audio->defaultSink() : audio->defaultSource()) : nullptr;
     const bool available = node && node->available;
     const bool muted = available && node->muted;
-    level.icon->setGlyph(id == Speaker ? (muted ? "volume-off" : "volume") : (muted ? "microphone-off" : "microphone"));
+    level.slider->setGlyph(
+        id == Speaker ? (muted ? "volume-off" : "volume") : (muted ? "microphone-off" : "microphone")
+    );
     level.icon->setEnabled(available);
-    level.slider->setOpacity(muted ? 0.45F : 1.0F);
+    level.slider->setFillActive(!muted);
     sync(level, available, available ? node->volume : 0.0, 0.0, maximum);
   }
 }
@@ -786,8 +778,11 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
     placePlayback(playback.controls->opacity());
   }
   for (const auto& level : view.levels) {
-    if (level.overlay.controls) {
-      level.overlay.controls->layout(renderer);
+    if (level.slider) {
+      ui::joinSplit(renderer, *level.slider, *level.details, *level.divider, level.slider->parent()->width());
+      level.icon->layout(renderer);
+      const float inset = (level.slider->height() - level.icon->height()) * 0.5F;
+      level.icon->setPosition(Style::rtl() ? level.slider->width() - inset - level.icon->width() : inset, inset);
     }
   }
   if (view.preview) {
@@ -825,15 +820,12 @@ void HomeTab::Overlay::reveal(bool show) {
   const auto fade = [label = content, actions = controls, move = move](float value) {
     label->setOpacity(1.0F - value);
     actions->setOpacity(value);
-    if (move) {
-      move(value);
-    }
+    move(value);
   };
   if (auto* animations = controls->animationManager()) {
     animations->cancelForOwner(content);
     animations->animate(
-        controls->opacity(), show ? 1.0F : 0.0F, move ? Style::animNormal : Style::animFast, Easing::EaseInOutQuad,
-        fade, {}, content
+        controls->opacity(), show ? 1.0F : 0.0F, Style::animNormal, Easing::EaseInOutQuad, fade, {}, content
     );
   } else {
     fade(show ? 1.0F : 0.0F);
@@ -848,11 +840,6 @@ void HomeTab::onFrameTick(float, Renderer& renderer) {
   };
   if (m_view.wallpaperLink) {
     m_view.wallpaperBadge->setOpacity(active(m_view.wallpaperLink) ? 1.0F : 0.0F);
-  }
-  for (auto& level : m_view.levels) {
-    if (level.slider) {
-      level.overlay.reveal(!level.slider->dragging() && active(level.overlay.controls));
-    }
   }
   auto& playback = m_view.playback;
   if (playback.controls) {

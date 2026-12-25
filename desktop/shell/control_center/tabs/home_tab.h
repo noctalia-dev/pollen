@@ -18,6 +18,7 @@ class ScrollView;
 class Glyph;
 class Image;
 class InputArea;
+class Separator;
 class Slider;
 
 class HomeTab : public Tab {
@@ -37,17 +38,17 @@ private:
     Node* content = nullptr;
     Node* controls = nullptr;
     bool revealed = false;
-    std::function<void(float)> move; // optional motion alongside the crossfade, from 0 to 1
+    std::function<void(float)> move; // motion alongside the crossfade, from 0 to 1
     void reveal(bool show);
   };
 
   enum LevelId : std::size_t { Speaker, Microphone, Brightness, LevelCount };
 
   struct Level {
-    Overlay overlay;
     Button* icon = nullptr;
     Slider* slider = nullptr;
-    Label* value = nullptr;
+    Button* details = nullptr;
+    Separator* divider = nullptr;
   };
 
   struct Picture {

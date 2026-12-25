@@ -92,12 +92,38 @@ namespace {
     render("Count 1");
     reconciler.reset();
   }
+
+  // The copies of the percentage on the track and on the fill must overlap exactly, or its inverted part shifts.
+  void filledSlider(UiTestRenderer& renderer) {
+    UiPhaseScope layout(UiPhase::Layout);
+    for (const bool rtl : {false, true}) {
+      Style::setRtl(rtl);
+      auto slider = ui::slider({.controlHeight = 38, .width = 200});
+      slider->setFilled(1.0F);
+      slider->setGlyph("volume");
+      slider->setText("100%");
+      for (const double value : {0.0, 3.0, 50.0, 93.0, 100.0}) {
+        slider->setValue(value);
+        slider->layout(renderer);
+        const auto labels = descendants<Label>(*slider);
+        TEST_CHECK(labels.size() == 2);
+        const auto left = [](const Label& label) { return label.parent()->x() + label.x(); };
+        TEST_NEAR(left(*labels[0]), left(*labels[1]), 0.01F);
+        TEST_NEAR(rtl ? left(*labels[0]) : 200 - left(*labels[0]) - labels[0]->width(), Style::spaceMd, 0.01F);
+        const auto& fill = *labels[1]->parent();
+        TEST_NEAR(fill.width(), static_cast<float>(value * 2), 0.01F);
+        TEST_NEAR(fill.x(), rtl ? 200 - fill.width() : 0, 0.01F);
+      }
+    }
+    Style::setRtl(false);
+  }
 } // namespace
 
 void checkHomeControls() {
   PanelManager panels;
   UiTestRenderer renderer;
   pluginControls(renderer);
+  filledSlider(renderer);
   ConfigService config;
   HomeTab home({.config = &config}, [](std::string_view tab) { return tab; });
   std::unique_ptr<Flex> root;
@@ -126,7 +152,9 @@ void checkHomeControls() {
   TEST_NEAR(tiles[0]->width(), tiles[1]->width(), 1.0F);
   TEST_NEAR(tiles[2]->width(), stacks[0]->content()->width(), 1.0F);
   TEST_NEAR(tiles[3]->width(), tiles[2]->width(), 1.0F);
-  TEST_CHECK(descendants<Slider>(*stacks[0]).size() == 1);
+  const auto sliders = descendants<Slider>(*stacks[0]);
+  TEST_CHECK(sliders.size() == 1);
+  TEST_CHECK(descendants<Button>(*sliders.front()->inputArea()).size() == 1);
   TEST_CHECK(!descendants<Label>(*stacks[1]).front()->text().empty());
 
   stacks = mount({}, {"tile:recorder", "tile:replay"});
