@@ -28,27 +28,12 @@ namespace pollen {
       return kind == wire::cellular ? "cell-signal-1" : "wifi";
     }
 
-    bool showAddresses(const wire::Ip& original, const wire::Ip& draft) {
-      return draft.method == wire::manual
-          || (draft.method == wire::automatic
-              && original.method == wire::automatic
-              && (!original.addresses.empty() || !original.gateway.empty()));
-    }
-
-    // Keep typed values when switching methods, but never save fields hidden by the final choice.
-    wire::Profile profileForSave(const wire::Edit& draft) {
-      auto profile = draft.updated;
-      for (bool ipv6 : {false, true}) {
-        auto& ip = ipv6 ? profile.ipv6 : profile.ipv4;
-        const auto& original = ipv6 ? draft.original.ipv6 : draft.original.ipv4;
-        if (ip.method == wire::disabled) {
-          ip = original.method == wire::disabled ? original : wire::Ip{.method = wire::disabled};
-        } else if (ip.method == wire::automatic && !showAddresses(original, ip)) {
-          ip.addresses.clear();
-          ip.gateway.clear();
-        }
+    std::expected<wire::Status, std::string> snapshot() {
+      auto state = desktop::ipc::networkStatus(desktop::ipc::socketPath(), std::chrono::steady_clock::now() + 150ms);
+      if (state) {
+        std::ranges::stable_sort(state->profiles, {}, &wire::Profile::name);
       }
-      return profile;
+      return state;
     }
 
     std::string validationMessage(wire::IpError error, bool ipv6) {
@@ -67,26 +52,16 @@ namespace pollen {
     }
   } // namespace
 
-  NetworkPage::NetworkPage(NetworkHost host) : m_host(std::move(host)) {}
+  NetworkPage::NetworkPage(NetworkHost host) : m_host(std::move(host)), m_state(snapshot, [this] { show(); }) {}
 
-  std::expected<NetworkPage::Status, std::string> NetworkPage::snapshot() {
-    auto state = desktop::ipc::networkStatus(desktop::ipc::socketPath(), Clock::now() + 150ms);
-    if (state) {
-      std::ranges::stable_sort(state->profiles, {}, &wire::Profile::name);
-    }
-    return state;
-  }
-
-  void NetworkPage::refresh() {
-    auto next = snapshot();
-    bool changed = next != m_status;
-    m_status = std::move(next);
+  void NetworkPage::show() {
+    const auto& status = *m_state.latest();
     if (m_pending
-        && ((m_status && (m_status->operation != m_pending->token || m_status->result != wire::pending))
+        && ((status && (status->operation != m_pending->token || status->result != wire::pending))
             || Clock::now() >= m_pending->deadline)) {
-      const bool matched = m_status && m_status->operation == m_pending->token;
+      const bool matched = status && status->operation == m_pending->token;
       m_pending.reset();
-      if (matched && m_status->result == wire::saved) {
+      if (matched && status->result == wire::saved) {
         if (m_draft) {
           m_host.dialogs.close();
         }
@@ -95,20 +70,26 @@ namespace pollen {
         if (m_draft) {
           showEditor();
         }
-        const bool stale = matched && m_status->result == wire::stale;
+        const bool stale = matched && status->result == wire::stale;
         m_host.feedback(i18n::tr(stale ? "settings.network.stale" : "settings.network.save-error"), Notice::Error);
       }
-      changed = true;
     }
-    if (changed) {
+    // The host skips this during an edit. The next refresh then finds the same difference.
+    if (m_shown != status) {
       m_host.requestBody();
     }
   }
 
   void NetworkPage::addList(Flex& content) {
-    m_status = snapshot();
-    if (!m_status) {
-      const auto& error = m_status.error();
+    m_state.refresh();
+    m_shown = m_state.latest();
+    if (!m_shown) {
+      content.addChild(infoBox(i18n::tr("settings.network.loading")));
+      return;
+    }
+    const auto& status = *m_shown;
+    if (!status) {
+      const auto& error = status.error();
       const auto* key = error == wire::unavailable ? "settings.network.unavailable"
           : error.starts_with("unknown command: ") || error == wire::invalidStatus
           ? "settings.network.unsupported-desktop"
@@ -116,11 +97,11 @@ namespace pollen {
       content.addChild(infoBox(i18n::tr(key)));
       return;
     }
-    if (!m_status->managed || m_status->profiles.empty()) {
-      content.addChild(infoBox(i18n::tr(m_status->managed ? "settings.network.empty" : "settings.network.unmanaged")));
+    if (!status->managed || status->profiles.empty()) {
+      content.addChild(infoBox(i18n::tr(status->managed ? "settings.network.empty" : "settings.network.unmanaged")));
       return;
     }
-    for (const auto& profile : m_status->profiles) {
+    for (const auto& profile : status->profiles) {
       auto line = row(Style::spaceMd);
       line->setPadding(Style::spaceMd);
       line->setStyleRadius(Style::radiusMd);
@@ -241,7 +222,7 @@ namespace pollen {
       group.addChild(std::move(line));
     };
     const auto& original = ipv6 ? m_draft->original.ipv6 : m_draft->original.ipv4;
-    if (showAddresses(original, ip)) {
+    if (wire::showsAddresses(original, ip)) {
       input(
           ip.addresses, "settings.network.addresses", i18n::tr("settings.network.address-hint"),
           ipv6 ? "2001:db8::10/64" : "192.0.2.10/24"
@@ -308,7 +289,7 @@ namespace pollen {
 
   void NetworkPage::updateSave() {
     if (m_save && m_draft) {
-      m_save->setEnabled(m_draft->original != profileForSave(*m_draft) && !m_pending);
+      m_save->setEnabled(m_draft->original != wire::profileForSave(*m_draft) && !m_pending);
     }
   }
 
@@ -316,7 +297,7 @@ namespace pollen {
     if (!m_draft || m_pending) {
       return;
     }
-    wire::Edit edit{m_draft->original, profileForSave(*m_draft), {}};
+    wire::Edit edit{m_draft->original, wire::profileForSave(*m_draft), {}};
     for (bool ipv6 : {false, true}) {
       const auto& ip = ipv6 ? edit.updated.ipv6 : edit.updated.ipv4;
       const auto& original = ipv6 ? edit.original.ipv6 : edit.original.ipv4;
@@ -338,6 +319,7 @@ namespace pollen {
       return;
     }
     m_pending = Pending{edit.token, Clock::now() + 90s};
+    m_state.reread();
     showEditor();
   }
 } // namespace pollen

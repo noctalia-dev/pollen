@@ -2,6 +2,7 @@
 
 #include "app/notice.h"
 #include "dialogs/dialogs.h"
+#include "platform/service_state.h"
 #include "pollen-desktop-ipc/network.h"
 
 #include <chrono>
@@ -24,17 +25,17 @@ namespace pollen {
   public:
     explicit NetworkPage(NetworkHost host);
     void addList(Flex& content);
-    void refresh();
+    void refresh() { m_state.refresh(); }
     bool pending() const { return m_pending.has_value(); }
 
   private:
     using Clock = std::chrono::steady_clock;
-    using Status = desktop::ipc::network::Status;
+    using Status = std::expected<desktop::ipc::network::Status, std::string>;
     struct Pending {
       std::string token;
       Clock::time_point deadline;
     };
-    static std::expected<Status, std::string> snapshot();
+    void show();
     void showEditor();
     void buildEditor(Flex& content);
     void buildFooter(Flex& footer);
@@ -43,7 +44,8 @@ namespace pollen {
     void submit();
 
     NetworkHost m_host;
-    std::expected<Status, std::string> m_status;
+    ServiceState<Status> m_state;
+    std::optional<Status> m_shown;
     std::optional<desktop::ipc::network::Edit> m_draft;
     std::optional<Pending> m_pending;
     Button* m_save = nullptr;

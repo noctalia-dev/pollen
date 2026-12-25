@@ -864,6 +864,7 @@ namespace pollen {
         .renderer = [this] -> Renderer& { return m_surface.renderTarget().renderer(); },
         .requestLayout = [this] { m_surface.requestLayout(); },
         .requestBody = [this](bool keepScroll) { requestBody(keepScroll); },
+        .canRefresh = [this] { return canRefreshConfig(); },
         .refreshActions =
             [this] {
               m_actionsDirty = true;

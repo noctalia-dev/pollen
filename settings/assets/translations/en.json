@@ -34,6 +34,7 @@
       "choose": "Choose a device",
       "no-output": "No output devices connected.",
       "no-input": "No microphones connected.",
+      "loading": "Checking audio devices…",
       "unavailable": "Audio controls are unavailable. Check that Pollen Desktop and PipeWire are running.",
       "presets": "EasyEffects presets",
       "tests": "Device tests",
@@ -71,6 +72,7 @@
       "rename": "Rename",
       "trust-hint": "Trust this device to reconnect and use services without asking.",
       "trusted": "Auto-reconnect",
+      "loading": "Checking Bluetooth…",
       "unavailable": "Bluetooth controls are unavailable. Check that Pollen Desktop and BlueZ are running."
     },
     "time": {
@@ -111,6 +113,7 @@
       "cellular": "Mobile data",
       "ethernet": "Ethernet",
       "profiles": "Saved connections",
+      "loading": "Checking saved connections…",
       "unavailable": "Pollen Desktop is waiting for a network service. Check that NetworkManager is running.",
       "unreachable": "Could not reach Pollen Desktop. Start it to use network controls.",
       "unsupported-desktop": "The running Pollen Desktop does not provide these network controls. Check that Desktop and Settings are from the same build.",

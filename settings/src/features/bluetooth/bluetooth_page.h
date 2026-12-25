@@ -2,6 +2,7 @@
 
 #include "app/page_host.h"
 #include "core/timer_manager.h"
+#include "platform/service_state.h"
 #include "pollen-desktop-ipc/bluetooth.h"
 
 #include <chrono>
@@ -17,12 +18,13 @@ namespace pollen {
     BluetoothPage(PageHost page, SettingControls& controls);
     bool addPreferences(Flex& summary);
     void addPaired(Flex& body);
-    void refresh();
+    void refresh() { m_state.refresh(); }
 
   private:
     using Status = desktop::ipc::bluetooth::Status;
     using Request = desktop::ipc::bluetooth::Request;
     using Device = desktop::ipc::bluetooth::Device;
+    void show();
     void send(Request request);
     void addAdapter(Flex& group, const Status& status);
     void addDevice(Flex& group, const Device& device);
@@ -30,7 +32,9 @@ namespace pollen {
 
     PageHost m_page;
     SettingControls& m_controls;
-    std::optional<Status> m_status;
+    ServiceState<std::optional<Status>> m_state;
+    std::optional<Status> m_status; // As shown.
+    bool m_loading = true;
     std::optional<Request> m_pending;
     std::chrono::steady_clock::time_point m_deadline;
     Timer m_check;

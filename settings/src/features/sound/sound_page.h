@@ -3,6 +3,7 @@
 #include "app/page_host.h"
 #include "core/timer_manager.h"
 #include "features/sound/audio_test.h"
+#include "platform/service_state.h"
 #include "pollen-desktop-ipc/audio.h"
 
 #include <memory>
@@ -17,10 +18,12 @@ namespace pollen {
   public:
     explicit SoundPage(PageHost page);
     void addControls(Flex& content, std::unique_ptr<Node> volumeLimit);
-    void refresh();
+    void refresh() { m_state.refresh(); }
     void forget();
 
   private:
+    void show();
+    bool visible() const;
     using Endpoint = desktop::ipc::audio::Endpoint;
     using Device = desktop::ipc::audio::Device;
     using Request = desktop::ipc::audio::Request;
@@ -44,8 +47,9 @@ namespace pollen {
     void flushSlider();
 
     PageHost m_page;
-    std::optional<desktop::ipc::audio::Status> m_status;
-    bool m_refreshed = false;
+    ServiceState<std::optional<desktop::ipc::audio::Status>> m_state;
+    std::optional<desktop::ipc::audio::Status> m_status; // As shown.
+    bool m_loading = true;
     std::optional<Request> m_pendingSlider;
     Timer m_sliderTimer;
     std::optional<AudioTest> m_test;
