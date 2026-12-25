@@ -4,6 +4,7 @@
 #include "core/poll_source.h"
 #include "core/timer_manager.h"
 #include "icons/desktop_entry.h"
+#include "shell/clipboard/clipboard_files.h"
 
 #include <chrono>
 #include <cstdint>
@@ -37,6 +38,7 @@ struct DesktopFile {
   std::string name;
   std::vector<std::string> icons;
   bool directory = false;
+  bool symlink = false;
   std::uint64_t device = 0;
   std::uint64_t inode = 0;
   bool canRename = true;
@@ -58,7 +60,8 @@ public:
   void configure(bool enabled, std::string_view language);
   const std::vector<DesktopFile>& files() const { return m_files; }
   static std::expected<std::filesystem::path, int> createFolder(const std::string& name);
-  static std::expected<std::filesystem::path, int> paste(const std::filesystem::path& source, bool cut);
+  static std::expected<std::filesystem::path, int>
+  paste(const std::filesystem::path& source, FileTransferAction action);
   static std::expected<std::filesystem::path, int> addShortcut(const std::filesystem::path& source);
 
   void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) override;

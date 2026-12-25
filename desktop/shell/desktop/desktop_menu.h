@@ -1,5 +1,6 @@
 #pragma once
 
+#include "shell/wayland/file_drag.h"
 #include "ui/controls/context_menu_popup.h"
 
 #include <memory>
@@ -7,7 +8,6 @@
 
 class ConfigService;
 class ClipboardService;
-struct ClipboardFiles;
 class DesktopIcons;
 class DesktopNameDialog;
 struct DesktopIconSelection;
@@ -29,7 +29,11 @@ public:
 
 private:
   void open(wl_output* output, LayerSurface& parent, const PointerEvent& event);
-  void paste(wl_output* output, int x, int y, std::shared_ptr<const ClipboardFiles> selection, bool drop);
+  void handleDrop(FileDrag::Drop drop, std::shared_ptr<const ClipboardFiles> files);
+  void paste(
+      wl_output* output, int x, int y, std::shared_ptr<const ClipboardFiles> selection, FileTransferAction action,
+      bool drop
+  );
 
   void openIcons(DesktopIconSelection selection, std::uint32_t serial);
   void show(
@@ -44,6 +48,7 @@ private:
   ClipboardService& m_clipboard;
   DesktopIcons& m_icons;
   bool m_pasting = false;
+  std::shared_ptr<const ClipboardFiles> m_pendingDrop;
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
   std::unordered_map<wl_output*, std::unique_ptr<LayerSurface>> m_inputs;
   ContextMenuPopup m_menu;

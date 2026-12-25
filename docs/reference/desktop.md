@@ -16,11 +16,15 @@ Right-click an app in the launcher and choose **Add to Desktop** to copy its `.d
 
 Click an icon to select it, or drag a rectangle from empty space to select several. Drag any selected icon to move the group, even to another display. The group snaps to the nearest free space where it fits. Turn on **Show insert hint** to preview that position while dragging. Click empty space to clear the selection.
 
-With desktop icons enabled, right-click empty space and choose **New Folder…** or **Paste**. Pollen places the new items near the click on that display.
+With desktop icons enabled, right-click empty space and choose **New Folder…**, **Paste** or **Paste as Link**. Pollen places the new items near the click on that display.
 
 Use **Cut** or **Copy** on selected icons, then paste in a file manager. You can also paste local files and folders from a file manager onto the desktop.
 
-Drag files from a file manager onto the desktop to copy them. Hold **Shift** to request a move. If a name is taken, Pollen numbers the new copy. For a move, it leaves the original in place and reports the conflict. When you drag icons into another app, that app handles the drop.
+Drag local files or folders onto the desktop and choose **Create Link Here**, **Copy Here** or **Move Here**. The available actions depend on the source app. To skip the menu, hold **Ctrl+Shift** to link, **Ctrl** to copy or **Shift** to move as you drop. Press **Esc** to cancel.
+
+A small arrow marks a symbolic link. Opening it opens the original. If you move or rename the original, the link may stop working. **Paste as Link** leaves the original in place even after **Cut**.
+
+If a name is taken, Pollen numbers the new copy or link. For a move, it leaves the original in place and reports the conflict. When you drag icons into another app, that app handles the drop.
 
 Other new icons appear on your preferred display. When you drag an icon to another display, it stays there even if you change your preference. If you disconnect that display, Pollen moves its icons to an available screen and restores their positions when you reconnect it.
 
@@ -28,7 +32,7 @@ Right-click an icon to open it, show it in the file manager, rename it, move it 
 
 **Rename** works on one item at a time and keeps its position. For shortcuts, enter the new label without `.desktop`. Pollen updates both the label and the filename. Rename is unavailable for linked or read-only shortcuts.
 
-**Remove from Desktop** moves shortcuts to Trash. The apps stay in the launcher. This action appears when every selected item is a shortcut to an installed app. Other selections show **Move to Trash**.
+**Remove from Desktop** moves only the shortcuts to Trash. Linked files and folders stay in place, and apps stay in the launcher. This action appears when every selected item is a symbolic link or a shortcut to an installed app. Other selections show **Move to Trash**.
 
 Both actions move items to Trash immediately. If an item can't be trashed, Pollen leaves it in place and shows an error. To hide all icons without moving files, turn off **Show Desktop Icons**.
 

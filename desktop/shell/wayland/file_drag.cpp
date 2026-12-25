@@ -17,6 +17,7 @@ namespace {
   constexpr Logger kLog("file-drag");
   constexpr std::uint32_t kCopy = WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
   constexpr std::uint32_t kMove = WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
+  constexpr std::uint32_t kAsk = WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK;
 
   wl_buffer* iconBuffer(wl_shm* shm, const std::string& path) {
     if (!shm || path.empty()) {
@@ -59,7 +60,10 @@ struct FileDrag::Offer {
   wl_data_offer* handle;
   bool uris = false;
   bool internal = false;
+  std::uint32_t serial = 0;
+  std::uint32_t supported = kCopy;
   std::uint32_t action = 0;
+  std::optional<FileTransferAction> shortcut;
   wl_surface* surface = nullptr;
   std::optional<Point> point;
   int fd = -1;
@@ -73,7 +77,8 @@ struct FileDrag::Offer {
                 static_cast<Offer*>(data)->uris = true;
               }
             },
-        .source_actions = [](void*, wl_data_offer*, std::uint32_t) {},
+        .source_actions = [](void* data, wl_data_offer*,
+                             std::uint32_t actions) { static_cast<Offer*>(data)->supported = actions; },
         .action = [](void* data, wl_data_offer*,
                      std::uint32_t selected) { static_cast<Offer*>(data)->action = selected; },
     };
@@ -139,7 +144,7 @@ void FileDrag::releaseGlobals() {
   m_handlers = {};
   m_next.reset();
   m_hover.reset();
-  complete(false);
+  complete(std::nullopt);
   while (!m_sources.empty()) {
     endSource(m_sources.begin()->first, true);
   }
@@ -247,6 +252,7 @@ void FileDrag::enter(wl_data_offer* offer, wl_surface* surface, std::uint32_t se
     return;
   }
   m_hover = std::move(m_next);
+  m_hover->serial = serial;
   m_hover->surface = surface;
   m_hover->internal = m_active != nullptr;
   m_handoff.stop();
@@ -259,9 +265,27 @@ void FileDrag::modifiersChanged() {
   if (!m_hover || !m_hover->point) {
     return;
   }
+  if (m_hover->internal) {
+    wl_data_offer_set_actions(m_hover->handle, kCopy | kMove, kCopy);
+    return;
+  }
   const auto modifiers = m_connection.keyboardModifiers();
-  const bool move = (modifiers & KeyMod::Shift) && !(modifiers & KeyMod::Ctrl);
-  wl_data_offer_set_actions(m_hover->handle, kCopy | kMove, move ? kMove : kCopy);
+  const bool control = modifiers & KeyMod::Ctrl;
+  const bool shift = modifiers & KeyMod::Shift;
+  const auto available = m_hover->supported & (kCopy | kMove);
+  std::uint32_t action = 0;
+  m_hover->shortcut.reset();
+  if (control) {
+    m_hover->shortcut = shift ? FileTransferAction::Link : FileTransferAction::Copy;
+    action = available & kCopy;
+  } else if (shift) {
+    m_hover->shortcut = FileTransferAction::Move;
+    action = available & kMove;
+  } else if (available) {
+    // Only ASK lets the target choose between copy and move after button release.
+    action = (m_hover->supported & kAsk) ? kAsk : (available & kCopy) ? kCopy : kMove;
+  }
+  wl_data_offer_set_actions(m_hover->handle, action, action);
 }
 
 void FileDrag::move(float x, float y) {
@@ -283,7 +307,10 @@ void FileDrag::leave() {
 }
 
 void FileDrag::drop() {
-  if (!m_hover || !m_hover->point || (m_hover->action != kCopy && m_hover->action != kMove) || !m_handlers.drop) {
+  if (!m_hover
+      || !m_hover->point
+      || (m_hover->action != kCopy && m_hover->action != kMove && m_hover->action != kAsk)
+      || !m_handlers.drop) {
     leave();
     return;
   }
@@ -303,11 +330,11 @@ void FileDrag::drop() {
   m_transfer->fd = pipeFds[0];
   g_autofd int writer = pipeFds[1];
   if (fcntl(m_transfer->fd, F_SETFL, O_NONBLOCK) < 0) {
-    complete(false);
+    complete(std::nullopt);
     return;
   }
   wl_data_offer_receive(m_transfer->handle, ClipboardFiles::uriList, writer);
-  m_timeout.start(std::chrono::seconds(10), [this] { complete(false); });
+  m_timeout.start(std::chrono::seconds(10), [this] { complete(std::nullopt); });
 }
 
 void FileDrag::doAddPollFds(std::vector<pollfd>& fds) {
@@ -330,33 +357,44 @@ void FileDrag::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
     if (count > 0) {
       m_transfer->bytes.append(buffer.data(), static_cast<std::size_t>(count));
       if (m_transfer->bytes.size() > ClipboardFiles::maxBytes) {
-        complete(false);
+        complete(std::nullopt);
         return;
       }
     } else if (count == 0) {
       ::close(m_transfer->fd);
       m_transfer->fd = -1;
       m_timeout.stop();
-      auto files = ClipboardFiles::parse(ClipboardFiles::uriList, m_transfer->bytes, m_transfer->action == kMove);
+      auto files = ClipboardFiles::parse(ClipboardFiles::uriList, m_transfer->bytes);
+      const auto allowed = m_transfer->action == kAsk ? m_transfer->supported : m_transfer->action;
+      const Drop drop{
+          *m_transfer->point, m_transfer->serial, (allowed & kCopy) != 0, (allowed & kMove) != 0, m_transfer->shortcut
+      };
       if (!files || !m_handlers.drop) {
         kLog.warn("discarding unsupported file drop");
-        complete(false);
+        complete(std::nullopt);
+      } else if (drop.shortcut && (*drop.shortcut == FileTransferAction::Move ? !drop.canMove : !drop.canCopy)) {
+        complete(std::nullopt);
       } else {
-        m_handlers.drop(*m_transfer->point, std::move(*files));
+        m_handlers.drop(drop, std::move(*files));
       }
       return;
     } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
       return;
     } else if (errno != EINTR) {
-      complete(false);
+      complete(std::nullopt);
       return;
     }
   }
 }
 
-void FileDrag::complete(bool success) {
+void FileDrag::complete(std::optional<FileTransferAction> action) {
   m_timeout.stop();
-  if (m_transfer && success) {
+  if (m_transfer && action) {
+    if (m_transfer->action == kAsk) {
+      // Wayland has no link action. A link leaves the source in place, like a copy.
+      const auto selected = *action == FileTransferAction::Move ? kMove : kCopy;
+      wl_data_offer_set_actions(m_transfer->handle, selected, selected);
+    }
     wl_data_offer_finish(m_transfer->handle);
   }
   m_transfer.reset();

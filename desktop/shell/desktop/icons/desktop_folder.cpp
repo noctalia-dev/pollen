@@ -233,10 +233,10 @@ namespace {
   }
 
   std::expected<std::filesystem::path, int>
-  publishCopy(const std::filesystem::path& temporary, const std::filesystem::path& target, bool directory) {
+  publishNumbered(const std::filesystem::path& target, bool directory, auto publish) {
     auto destination = target;
     for (int copy = 2;; ++copy) {
-      if (moveWithoutReplacing(temporary, destination)) {
+      if (publish(destination)) {
         return destination;
       }
       if (errno != EEXIST || copy > 10000) {
@@ -326,6 +326,7 @@ namespace {
           .path = child,
           .name = g_file_info_get_display_name(info),
           .directory = g_file_info_get_file_type(info) == G_FILE_TYPE_DIRECTORY,
+          .symlink = S_ISLNK(status.st_mode),
           .device = status.st_dev,
           .inode = status.st_ino
       };
@@ -502,7 +503,8 @@ std::expected<std::filesystem::path, int> DesktopFolder::createFolder(const std:
   return path;
 }
 
-std::expected<std::filesystem::path, int> DesktopFolder::paste(const std::filesystem::path& source, bool cut) {
+std::expected<std::filesystem::path, int>
+DesktopFolder::paste(const std::filesystem::path& source, FileTransferAction action) {
   namespace fs = std::filesystem;
   if (!source.is_absolute() || !source.has_filename() || source.filename() == "." || source.filename() == "..") {
     return std::unexpected(EINVAL);
@@ -512,6 +514,7 @@ std::expected<std::filesystem::path, int> DesktopFolder::paste(const std::filesy
     return desktop;
   }
   auto target = *desktop / source.filename();
+  const bool cut = action == FileTransferAction::Move;
   if (cut) {
     if (moveWithoutReplacing(source, target)) {
       return target;
@@ -529,11 +532,21 @@ std::expected<std::filesystem::path, int> DesktopFolder::paste(const std::filesy
   }
 
   std::error_code ec;
-  const auto status = fs::symlink_status(source, ec);
+  const bool link = action == FileTransferAction::Link;
+  const auto status = link ? fs::status(source, ec) : fs::symlink_status(source, ec);
   if (ec) {
     return std::unexpected(ec.value());
   }
   const bool directory = fs::is_directory(status);
+  if (link) {
+    if (!directory && !fs::is_regular_file(status)) {
+      return std::unexpected(ENOTSUP);
+    }
+    // symlink creates the entry atomically and never replaces an existing name.
+    return publishNumbered(target, directory, [&](const auto& path) {
+      return ::symlink(source.c_str(), path.c_str()) == 0;
+    });
+  }
   if (directory) {
     const auto resolved = fs::canonical(source, ec);
     if (ec || std::ranges::mismatch(resolved, *desktop).in1 == resolved.end()) {
@@ -549,8 +562,8 @@ std::expected<std::filesystem::path, int> DesktopFolder::paste(const std::filesy
   std::vector<MoveSource> moved;
   const int error = stageItem(source, staged, cut ? &moved : nullptr);
   auto result = error ? std::unexpected(error)
-      : cut           ? publishMove(staged, target, moved)
-                      : publishCopy(staged, target, directory);
+      : cut ? publishMove(staged, target, moved)
+            : publishNumbered(target, directory, [&](const auto& path) { return moveWithoutReplacing(staged, path); });
   fs::remove_all(temporary, ec);
   if (ec) {
     kLog.warn("cannot remove temporary paste folder '{}': {}", temporary, ec.message());
@@ -594,7 +607,10 @@ std::expected<std::filesystem::path, int> DesktopFolder::addShortcut(const std::
     error = errno;
   }
   if (!error) {
-    auto result = publishCopy(temporary, *folder / source.filename(), false);
+    const std::filesystem::path staged(temporary);
+    auto result = publishNumbered(*folder / source.filename(), false, [&](const auto& path) {
+      return moveWithoutReplacing(staged, path);
+    });
     if (result) {
       return result;
     }

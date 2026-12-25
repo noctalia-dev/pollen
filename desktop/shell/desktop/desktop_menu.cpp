@@ -50,7 +50,7 @@ namespace {
     }).detach();
   }
 
-  enum class Action : std::int32_t { NewFolder, Paste, Wallpaper, Widgets, Icons, Displays, Settings };
+  enum class Action : std::int32_t { NewFolder, Paste, PasteLink, Wallpaper, Widgets, Icons, Displays, Settings };
 } // namespace
 
 DesktopMenu::DesktopMenu(
@@ -76,15 +76,23 @@ DesktopMenu::DesktopMenu(
           },
           .preview = [this](auto point) { m_icons.previewDrag(point); },
           .end = [this](bool dropped) { m_icons.endDrag(dropped); },
-          .drop =
-              [this](FileDrag::Point point, ClipboardFiles files) {
-                paste(
-                    point.output, static_cast<int>(point.x), static_cast<int>(point.y),
-                    std::make_shared<ClipboardFiles>(std::move(files)), true
-                );
-              },
+          .drop = [this](
+                      FileDrag::Drop drop, ClipboardFiles files
+                  ) { handleDrop(drop, std::make_shared<ClipboardFiles>(std::move(files))); },
       }
   );
+  m_menu.setOnDismissed([this] {
+    if (!m_pendingDrop) {
+      return;
+    }
+    // ContextMenuPopup closes before activating an entry. Give the action a chance to take the offer.
+    DeferredCall::callLater([this, weak = std::weak_ptr(m_lifetime), pending = m_pendingDrop] {
+      if (!weak.expired() && pending == m_pendingDrop) {
+        m_pendingDrop.reset();
+        m_wayland.extension<FileDrag>().complete(std::nullopt);
+      }
+    });
+  });
 }
 
 DesktopMenu::~DesktopMenu() { m_wayland.extension<FileDrag>().bind(nullptr, {}); }
@@ -187,20 +195,71 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
   return false;
 }
 
-void DesktopMenu::paste(wl_output* output, int x, int y, std::shared_ptr<const ClipboardFiles> selection, bool drop) {
+void DesktopMenu::handleDrop(FileDrag::Drop drop, std::shared_ptr<const ClipboardFiles> files) {
+  auto* const output = drop.point.output;
+  const auto x = static_cast<int>(drop.point.x);
+  const auto y = static_cast<int>(drop.point.y);
+  const auto input = m_inputs.find(output);
+  if (input == m_inputs.end() || m_widgets.isEditing() || !m_config.config().desktopIcons.enabled || m_pasting) {
+    m_wayland.extension<FileDrag>().complete(std::nullopt);
+    return;
+  }
+  if (drop.shortcut) {
+    paste(output, x, y, std::move(files), *drop.shortcut, true);
+    return;
+  }
+  constexpr std::int32_t cancel = -1;
+  m_menu.setOnActivate([this, output, x, y](const ContextMenuControlEntry& entry) {
+    if (entry.id != cancel && m_pendingDrop) {
+      paste(output, x, y, std::exchange(m_pendingDrop, {}), static_cast<FileTransferAction>(entry.id), true);
+    }
+  });
+  show(
+      output, *input->second, drop.serial, x, y,
+      {
+          {.id = std::to_underlying(FileTransferAction::Link),
+           .label = i18n::tr("desktop-menu.link-here"),
+           .enabled = drop.canCopy,
+           .glyph = "link",
+           .shortcut = "Ctrl+Shift"},
+          {.id = std::to_underlying(FileTransferAction::Copy),
+           .label = i18n::tr("desktop-menu.copy-here"),
+           .enabled = drop.canCopy,
+           .glyph = "copy",
+           .shortcut = "Ctrl"},
+          {.id = std::to_underlying(FileTransferAction::Move),
+           .label = i18n::tr("desktop-menu.move-here"),
+           .enabled = drop.canMove,
+           .glyph = "arrows-move",
+           .shortcut = "Shift"},
+          {.separator = true},
+          {.id = cancel, .label = i18n::tr("common.actions.cancel"), .glyph = "x", .shortcut = "Esc"},
+      }
+  );
+  if (m_menu.isOpen()) {
+    m_pendingDrop = std::move(files);
+  } else {
+    m_wayland.extension<FileDrag>().complete(std::nullopt);
+  }
+}
+
+void DesktopMenu::paste(
+    wl_output* output, int x, int y, std::shared_ptr<const ClipboardFiles> selection, FileTransferAction action,
+    bool drop
+) {
   if (!selection || m_pasting || !m_config.config().desktopIcons.enabled) {
     if (drop) {
-      m_wayland.extension<FileDrag>().complete(false);
+      m_wayland.extension<FileDrag>().complete(std::nullopt);
     }
     return;
   }
   m_pasting = true;
-  std::thread([this, weak = std::weak_ptr(m_lifetime), selection = std::move(selection), drop, output, x, y] {
+  std::thread([this, weak = std::weak_ptr(m_lifetime), selection = std::move(selection), action, drop, output, x, y] {
     std::vector<std::filesystem::path> created;
     std::vector<std::filesystem::path> remaining;
     std::string errors;
     for (const auto& source : selection->paths) {
-      auto result = DesktopFolder::paste(source, selection->cut);
+      auto result = DesktopFolder::paste(source, action);
       if (result) {
         created.push_back(std::move(*result));
       } else {
@@ -212,7 +271,7 @@ void DesktopMenu::paste(wl_output* output, int x, int y, std::shared_ptr<const C
         errors += std::string(name) + " (" + g_strerror(result.error()) + ")";
       }
     }
-    DeferredCall::callLater([this, weak, selection, drop, output, x, y, created = std::move(created),
+    DeferredCall::callLater([this, weak, selection, action, drop, output, x, y, created = std::move(created),
                              remaining = std::move(remaining), errors = std::move(errors)] mutable {
       if (weak.expired()) {
         return;
@@ -222,8 +281,8 @@ void DesktopMenu::paste(wl_output* output, int x, int y, std::shared_ptr<const C
         m_icons.created(output, x, y, created);
       }
       if (drop) {
-        m_wayland.extension<FileDrag>().complete(errors.empty());
-      } else if (!created.empty()) {
+        m_wayland.extension<FileDrag>().complete(errors.empty() ? std::optional(action) : std::nullopt);
+      } else if (action == FileTransferAction::Move && !created.empty()) {
         m_clipboard.finishCut(selection, std::move(remaining));
       }
       if (!errors.empty()) {
@@ -251,8 +310,12 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
       break;
     }
     case Action::Paste:
+    case Action::PasteLink:
       if (auto files = selection.lock(); files && files == m_clipboard.clipboardFiles()) {
-        paste(output, x, y, std::move(files), false);
+        const auto operation = static_cast<Action>(entry.id) == Action::PasteLink ? FileTransferAction::Link
+            : files->cut                                                          ? FileTransferAction::Move
+                                                                                  : FileTransferAction::Copy;
+        paste(output, x, y, std::move(files), operation, false);
       }
       break;
     case Action::Wallpaper:
@@ -288,6 +351,14 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
          .enabled = selection && !m_pasting,
          .glyph = "clipboard"}
     );
+    if (selection) {
+      entries.push_back(
+          {.id = std::to_underlying(Action::PasteLink),
+           .label = i18n::tr("desktop-menu.paste-link"),
+           .enabled = !m_pasting,
+           .glyph = "link"}
+      );
+    }
     entries.push_back({.separator = true});
   }
   entries.insert(
@@ -333,7 +404,8 @@ void DesktopMenu::openIcons(DesktopIconSelection selection, std::uint32_t serial
     entries.push_back(item(FileAction::Rename, i18n::tr("desktop-menu.rename"), "pencil"));
     entries.back().enabled = selection.files.front().canRename;
   }
-  const bool shortcuts = std::ranges::all_of(selection.files, &DesktopFile::isAppShortcut);
+  const bool shortcuts =
+      std::ranges::all_of(selection.files, [](const auto& file) { return file.symlink || file.isAppShortcut(); });
   entries.push_back(
       item(FileAction::Trash, i18n::tr(shortcuts ? "desktop-menu.remove-from-desktop" : "desktop-menu.trash"), "trash")
   );

@@ -28,11 +28,18 @@ public:
     float x;
     float y;
   };
+  struct Drop {
+    Point point;
+    std::uint32_t serial;
+    bool canCopy;
+    bool canMove;
+    std::optional<FileTransferAction> shortcut;
+  };
   struct Handlers {
     std::function<std::optional<Point>(wl_surface*, float, float, bool)> target;
     std::function<void(std::optional<Point>)> preview;
     std::function<void(bool)> end;
-    std::function<void(Point, ClipboardFiles)> drop;
+    std::function<void(Drop, ClipboardFiles)> drop;
   };
 
   explicit FileDrag(WaylandConnection& connection);
@@ -43,7 +50,7 @@ public:
   void bind(ClipboardService* clipboard, Handlers handlers);
   bool start(wl_surface* origin, std::uint32_t serial, const ClipboardFiles& files, const std::string& icon);
   void modifiersChanged();
-  void complete(bool success);
+  void complete(std::optional<FileTransferAction> action);
 
 private:
   struct Offer;

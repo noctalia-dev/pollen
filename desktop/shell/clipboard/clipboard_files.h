@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+enum class FileTransferAction { Copy, Move, Link };
+
 struct ClipboardFiles {
   static constexpr char uriList[] = "text/uri-list";
   static constexpr char gnome[] = "x-special/gnome-copied-files";

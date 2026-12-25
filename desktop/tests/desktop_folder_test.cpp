@@ -78,30 +78,40 @@ namespace {
     fs::create_directories(source / "nested");
     std::ofstream(source / "nested/report.txt") << "hello";
     fs::create_symlink("nested/report.txt", source / "shortcut");
-    TEST_CHECK(DesktopFolder::paste(source, false) == desk / "Project.v1");
+    TEST_CHECK(DesktopFolder::paste(source, FileTransferAction::Copy) == desk / "Project.v1");
     TEST_CHECK(fs::is_symlink(desk / "Project.v1/shortcut"));
     TEST_CHECK(fs::file_size(desk / "Project.v1/nested/report.txt") == 5);
     TEST_CHECK(
         fs::last_write_time(desk / "Project.v1/nested/report.txt") == fs::last_write_time(source / "nested/report.txt")
     );
-    TEST_CHECK(DesktopFolder::paste(source, false) == desk / "Project.v1 (2)");
-    TEST_CHECK(DesktopFolder::paste(source, true) == std::unexpected(EEXIST));
+    TEST_CHECK(DesktopFolder::paste(source, FileTransferAction::Copy) == desk / "Project.v1 (2)");
+    TEST_CHECK(DesktopFolder::paste(source, FileTransferAction::Move) == std::unexpected(EEXIST));
     TEST_CHECK(fs::exists(source / "nested/report.txt"));
-    TEST_CHECK(DesktopFolder::paste(source / "nested/report.txt", false) == desk / "report.txt");
-    TEST_CHECK(DesktopFolder::paste(source / "nested/report.txt", false) == desk / "report (2).txt");
-    TEST_CHECK(DesktopFolder::paste(source / "nested/report.txt", true) == std::unexpected(EEXIST));
-    TEST_CHECK(DesktopFolder::paste(source / "nested", true) == desk / "nested");
+    TEST_CHECK(DesktopFolder::paste(source / "nested/report.txt", FileTransferAction::Copy) == desk / "report.txt");
+    TEST_CHECK(DesktopFolder::paste(source / "nested/report.txt", FileTransferAction::Copy) == desk / "report (2).txt");
+    TEST_CHECK(DesktopFolder::paste(source / "nested/report.txt", FileTransferAction::Move) == std::unexpected(EEXIST));
+    TEST_CHECK(DesktopFolder::paste(source / "nested", FileTransferAction::Move) == desk / "nested");
     TEST_CHECK(!fs::exists(source / "nested") && fs::file_size(desk / "nested/report.txt") == 5);
-    TEST_CHECK(DesktopFolder::paste(home, false) == std::unexpected(EINVAL));
-    TEST_CHECK(DesktopFolder::paste(desk, false) == std::unexpected(EINVAL));
+    TEST_CHECK(DesktopFolder::paste(home, FileTransferAction::Copy) == std::unexpected(EINVAL));
+    TEST_CHECK(DesktopFolder::paste(desk, FileTransferAction::Copy) == std::unexpected(EINVAL));
     const auto untrusted = home / "shared.desktop";
     std::ofstream(untrusted) << "[Desktop Entry]\nType=Application\nName=Shared\nExec=sample\n";
     fs::permissions(untrusted, fs::perms::owner_all | fs::perms::group_write);
-    TEST_CHECK(DesktopFolder::paste(untrusted, false) == desk / "shared.desktop");
+    TEST_CHECK(DesktopFolder::paste(untrusted, FileTransferAction::Copy) == desk / "shared.desktop");
     TEST_CHECK((fs::status(desk / "shared.desktop").permissions() & fs::perms::owner_exec) == fs::perms::none);
     TEST_CHECK(::mkfifo((source / "pipe").c_str(), 0600) == 0);
-    TEST_CHECK(DesktopFolder::paste(source, false) == std::unexpected(ENOTSUP));
+    TEST_CHECK(DesktopFolder::paste(source, FileTransferAction::Copy) == std::unexpected(ENOTSUP));
     TEST_CHECK(!fs::exists(desk / "Project.v1 (3)"));
+    // Linking a project must not walk its tree, even if a build left a named pipe inside.
+    const auto link = desk / "Project.v1 (3)";
+    TEST_CHECK(DesktopFolder::paste(source, FileTransferAction::Link) == link);
+    TEST_CHECK(fs::read_symlink(link) == source);
+    TEST_CHECK(fs::is_fifo(link / "pipe"));
+    TEST_CHECK(DesktopFolder::paste(source / "pipe", FileTransferAction::Link) == std::unexpected(ENOTSUP));
+    TEST_CHECK(DesktopFolder::paste(source / "missing", FileTransferAction::Link) == std::unexpected(ENOENT));
+    const auto report = desk / "nested/report.txt";
+    TEST_CHECK(DesktopFolder::paste(report, FileTransferAction::Link) == desk / "report (3).txt");
+    TEST_CHECK(fs::read_symlink(desk / "report (3).txt") == report);
     for (const auto& file : fs::directory_iterator(desk)) {
       TEST_CHECK(!file.path().filename().native().starts_with(".pollen-paste-"));
     }
@@ -122,7 +132,8 @@ namespace {
     // A disabled XDG directory must not create launchers in HOME, even with icons hidden.
     TEST_CHECK(DesktopFolder::addShortcut(source) == std::unexpected(ENXIO));
     TEST_CHECK(DesktopFolder::createFolder("Disabled") == std::unexpected(ENXIO));
-    TEST_CHECK(DesktopFolder::paste(source, true) == std::unexpected(ENXIO));
+    TEST_CHECK(DesktopFolder::paste(source, FileTransferAction::Move) == std::unexpected(ENXIO));
+    TEST_CHECK(DesktopFolder::paste(source, FileTransferAction::Link) == std::unexpected(ENXIO));
     TEST_CHECK(!fs::exists(home / source.filename()));
     std::ofstream(home / ".config/user-dirs.dirs") << "XDG_DESKTOP_DIR=\"$HOME/New Desktop\"\n";
     const auto desk = home / "New Desktop";
@@ -306,6 +317,18 @@ int main() {
   TEST_CHECK(!renamed.trash());
   waitFor(folder, [&] { return folder.files().size() == 2; });
   TEST_CHECK(fs::exists(home / "data/Trash/files/weekly report.txt"));
+
+  const auto project = home / "Project";
+  fs::create_directory(project);
+  std::ofstream(project / "keep") << "hello";
+  TEST_CHECK(DesktopFolder::paste(project, FileTransferAction::Link) == desk / "Project");
+  waitFor(folder, [&] { return folder.files().size() == 3; });
+  const auto folderLink = std::ranges::find(folder.files(), desk / "Project", &DesktopFile::path);
+  TEST_CHECK(folderLink != folder.files().end() && folderLink->symlink && folderLink->directory);
+  TEST_CHECK(!folderLink->trash());
+  waitFor(folder, [&] { return folder.files().size() == 2; });
+  TEST_CHECK(fs::is_symlink(home / "data/Trash/files/Project"));
+  TEST_CHECK(fs::file_size(project / "keep") == 5);
 
   std::ofstream(config / "user-dirs.dirs") << "XDG_DESKTOP_DIR=\"$HOME/\"\n";
   waitFor(folder, [&] { return folder.files().empty(); });

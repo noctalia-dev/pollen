@@ -177,6 +177,26 @@ namespace {
       view.updatePreview(renderer);
       tile->addChild(std::move(preview));
     }
+    if (file.symlink) {
+      const auto diameter = std::clamp(size * 0.4F, 16.0F, 24.0F);
+      auto badge = ui::column(
+          {.align = FlexAlign::Center,
+           .justify = FlexJustify::Center,
+           .fill = colorSpecFromRole(ColorRole::Primary),
+           .radius = diameter / 2,
+           .border = colorSpecFromRole(ColorRole::Surface),
+           .width = diameter,
+           .height = diameter},
+          ui::glyph(
+              {.glyph = "arrow-up-right",
+               .glyphSize = diameter * 0.78F,
+               .color = colorSpecFromRole(ColorRole::OnPrimary)}
+          )
+      );
+      badge->layout(renderer);
+      badge->setPosition((width - size) / 2 - Style::spaceXs / 2, Style::spaceXs + size - diameter);
+      tile->addChild(std::move(badge));
+    }
     tile->addChild(std::move(label));
     parent.addChild(std::move(tile));
     view.paint({});
