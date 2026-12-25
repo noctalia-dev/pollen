@@ -35,6 +35,7 @@ public:
   std::optional<DesktopIconSelection> selectForMenu(const PointerEvent& event);
   void open(wl_output* output, std::vector<DesktopFile> files);
   void renamed(const std::filesystem::path& from, const std::filesystem::path& to, DesktopIconCell cell);
+  void created(wl_output* output, int x, int y, std::span<const std::filesystem::path> paths);
   void onBackgroundPointerEvent(wl_output* output, const PointerEvent& event);
 
 private:

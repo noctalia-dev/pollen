@@ -104,6 +104,7 @@ void ClipboardService::cleanup() {
 
   m_device = nullptr;
   m_selectionOffer = nullptr;
+  m_selectionFiles.reset();
   setSelectionText(std::nullopt);
   m_seat = nullptr;
   m_manager = nullptr;
@@ -129,6 +130,23 @@ bool ClipboardService::hasPendingOrphanAdopt() const noexcept { return m_pending
 std::optional<std::string> ClipboardService::clipboardText() {
   std::scoped_lock lock(m_selectionMutex);
   return m_selectionText;
+}
+
+void ClipboardService::finishCut(
+    const std::shared_ptr<const ClipboardFiles>& selection, std::vector<std::filesystem::path> remaining
+) {
+  if (!selection || !selection->cut || m_selectionFiles != selection) {
+    return;
+  }
+  if (!remaining.empty()) {
+    m_selectionFiles = std::make_shared<ClipboardFiles>(ClipboardFiles{std::move(remaining), true});
+    return;
+  }
+  m_selectionFiles.reset();
+  m_selectionBackup.reset();
+  if (m_device) {
+    ext_data_control_device_v1_set_selection(m_device, nullptr);
+  }
 }
 
 void ClipboardService::setSelectionText(std::optional<std::string> text) {
@@ -236,8 +254,11 @@ void ClipboardService::dispatchReadEvents(short revents) {
       // bytes: an item too large for history can still be worth keeping alive
       // for paste, so aborting at the history limit would silently cap
       // adoption too.
-      const std::size_t readLimit =
-          m_keepFromClosedApps ? kMaxSelectionBackupBytes : clipboard_mime::maxEntryBytes(m_activeRead.mimeType);
+      const auto& mime = m_activeRead.mimeType;
+      const std::size_t readLimit = mime == ClipboardFiles::kdeCut           ? 1
+          : mime == ClipboardFiles::gnome || mime == ClipboardFiles::uriList ? ClipboardFiles::maxBytes
+          : m_keepFromClosedApps                                             ? kMaxSelectionBackupBytes
+                                                                             : clipboard_mime::maxEntryBytes(mime);
       if (nextSize > readLimit) {
         kLog.warn("discarding oversized clipboard selection ({} bytes)", nextSize);
         finishRead(true);
@@ -306,6 +327,7 @@ void ClipboardService::handleSelection(ext_data_control_offer_v1* offer) {
   cancelActiveRead();
   destroyOffer(m_selectionOffer);
   m_selectionOffer = offer;
+  m_selectionFiles.reset();
   setSelectionText(std::nullopt);
 
   if (offer == nullptr) {
@@ -432,7 +454,7 @@ void ClipboardService::cancelActiveWrites() {
   m_activeWrites.clear();
 }
 
-bool ClipboardService::startReceive(ext_data_control_offer_v1* offer) {
+bool ClipboardService::startReceive(ext_data_control_offer_v1* offer, std::string_view after, bool kdeMove) {
   const OfferState* state = findOffer(offer);
   if (state == nullptr) {
     return false;
@@ -442,7 +464,14 @@ bool ClipboardService::startReceive(ext_data_control_offer_v1* offer) {
   // text fields; finishRead keeps it out of history and adoption. Only its text
   // flavour is useful for that.
   const bool sensitive = clipboard_mime::advertisesPasswordHint(state->mimeTypes);
-  const std::string mimeType = clipboard_mime::preferred(state->mimeTypes);
+  // Keep the text/image flavour for history. File operations use only the live file offer, never plain text.
+  std::string mimeType;
+  if (after.empty()) {
+    mimeType = clipboard_mime::preferred(state->mimeTypes);
+  }
+  if (mimeType.empty() && !sensitive) {
+    mimeType = after == ClipboardFiles::kdeCut ? ClipboardFiles::uriList : ClipboardFiles::preferred(state->mimeTypes);
+  }
   if (mimeType.empty() || (sensitive && !clipboard_mime::isText(mimeType))) {
     return false;
   }
@@ -461,6 +490,7 @@ bool ClipboardService::startReceive(ext_data_control_offer_v1* offer) {
   m_activeRead.buffer.clear();
   m_activeRead.offeredMimeTypes = state->mimeTypes;
   m_activeRead.sensitive = sensitive;
+  m_activeRead.kdeMove = kdeMove;
   return true;
 }
 
@@ -470,13 +500,36 @@ void ClipboardService::finishRead(bool discard) {
   const std::string mimeType = m_activeRead.mimeType;
   auto mimeTypes = std::move(m_activeRead.offeredMimeTypes);
   auto data = std::move(m_activeRead.buffer);
-  const void* offer = m_activeRead.offer;
+  auto* offer = m_activeRead.offer;
+  const bool kdeMove = m_activeRead.kdeMove;
 
   cancelActiveRead();
 
   if (offer == m_selectionOffer) {
-    destroyOffer(m_selectionOffer);
-    m_selectionOffer = nullptr;
+    const bool files = mimeType == ClipboardFiles::gnome || mimeType == ClipboardFiles::uriList;
+    const bool marker = mimeType == ClipboardFiles::kdeCut;
+    bool more = false;
+    if (files) {
+      if (shouldStore) {
+        const std::string_view bytes(reinterpret_cast<const char*>(data.data()), data.size());
+        if (auto parsed = ClipboardFiles::parse(mimeType, bytes, kdeMove)) {
+          m_selectionFiles = std::make_shared<ClipboardFiles>(std::move(*parsed));
+        }
+      }
+    } else if (marker) {
+      if (shouldStore && data.size() == 1 && (data.front() == '0' || data.front() == '1')) {
+        more = startReceive(offer, mimeType, data.front() == '1');
+      }
+    } else if (!sensitive) {
+      more = startReceive(offer, mimeType);
+    }
+    if (!more) {
+      destroyOffer(m_selectionOffer);
+      m_selectionOffer = nullptr;
+    }
+    if (files || marker) {
+      return;
+    }
   }
 
   if (!shouldStore) {

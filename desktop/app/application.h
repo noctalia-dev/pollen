@@ -325,7 +325,9 @@ private:
   Wallpaper m_wallpaper{m_wayland, m_configService, m_renderContext, m_sharedTextureCache, m_themeService};
   DesktopWidgetsController m_desktopWidgetsController;
   DesktopIcons m_desktopIcons{m_wayland, m_renderContext, m_configService, m_bar};
-  DesktopMenu m_desktopMenu{m_wayland, m_renderContext, m_configService, m_panelManager, m_desktopWidgetsController};
+  DesktopMenu m_desktopMenu{
+      m_wayland, m_renderContext, m_configService, m_panelManager, m_desktopWidgetsController, m_clipboardService
+  };
   LayerPopupHostRegistry m_layerPopupHosts;
   ColorPickerDialogPopup m_colorPickerDialogPopup;
   GlyphPickerDialogPopup m_glyphPickerDialogPopup;

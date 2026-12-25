@@ -14,14 +14,14 @@ class Input;
 class Label;
 class LayerSurface;
 
-class DesktopRenameDialog final : public DialogPopupHost {
+class DesktopNameDialog final : public DialogPopupHost {
 public:
-  DesktopRenameDialog(WaylandConnection& wayland, RenderContext& renderer, ConfigService& config);
-  ~DesktopRenameDialog() override;
+  DesktopNameDialog(WaylandConnection& wayland, RenderContext& renderer, ConfigService& config);
+  ~DesktopNameDialog() override;
 
   void open(
-      wl_output* output, LayerSurface& parent, DesktopFile file,
-      std::function<void(const std::filesystem::path&)> renamed
+      wl_output* output, LayerSurface& parent, std::optional<DesktopFile> file,
+      std::function<void(const std::filesystem::path&)> completed
   );
   using DialogPopupHost::destroyPopup;
 
@@ -42,8 +42,8 @@ private:
   Flex* m_sheet = nullptr;
   Input* m_field = nullptr;
   Label* m_message = nullptr;
-  DesktopFile m_file;
-  std::function<void(const std::filesystem::path&)> m_renamed;
+  std::optional<DesktopFile> m_file;
+  std::function<void(const std::filesystem::path&)> m_completed;
   bool m_busy = false;
   std::jthread m_worker;
 };

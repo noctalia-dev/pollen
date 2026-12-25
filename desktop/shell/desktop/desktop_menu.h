@@ -6,8 +6,9 @@
 #include <unordered_map>
 
 class ConfigService;
+class ClipboardService;
 class DesktopIcons;
-class DesktopRenameDialog;
+class DesktopNameDialog;
 struct DesktopIconSelection;
 class DesktopWidgetsController;
 class LayerSurface;
@@ -17,7 +18,7 @@ class DesktopMenu {
 public:
   DesktopMenu(
       WaylandConnection& wayland, RenderContext& renderer, ConfigService& config, PanelManager& panels,
-      DesktopWidgetsController& widgets
+      DesktopWidgetsController& widgets, ClipboardService& clipboard
   );
   ~DesktopMenu();
 
@@ -26,7 +27,8 @@ public:
   bool onPointerEvent(const PointerEvent& event, DesktopIcons& icons);
 
 private:
-  void open(wl_output* output, LayerSurface& parent, const PointerEvent& event);
+  void open(wl_output* output, LayerSurface& parent, const PointerEvent& event, DesktopIcons& icons);
+  void paste(DesktopIcons& icons, wl_output* output, int x, int y);
 
   void openIcons(DesktopIcons& icons, DesktopIconSelection selection, std::uint32_t serial);
   void show(
@@ -38,7 +40,10 @@ private:
   ConfigService& m_config;
   PanelManager& m_panels;
   DesktopWidgetsController& m_widgets;
+  ClipboardService& m_clipboard;
+  bool m_pasting = false;
+  std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
   std::unordered_map<wl_output*, std::unique_ptr<LayerSurface>> m_inputs;
   ContextMenuPopup m_menu;
-  std::unique_ptr<DesktopRenameDialog> m_rename;
+  std::unique_ptr<DesktopNameDialog> m_nameDialog;
 };

@@ -10,8 +10,9 @@
 #include "pollen-desktop-ipc/commands.h"
 #include "shell/desktop/desktop_widgets_controller.h"
 #include "shell/desktop/icons/desktop_icons.h"
-#include "shell/desktop/icons/desktop_rename_dialog.h"
+#include "shell/desktop/icons/desktop_name_dialog.h"
 #include "shell/panel/panel_manager.h"
+#include "shell/wayland/clipboard_service.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/style.h"
@@ -20,6 +21,8 @@
 #include "xdg-shell-client-protocol.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <glib.h>
 #include <linux/input-event-codes.h>
 #include <thread>
 #include <utility>
@@ -47,21 +50,21 @@ namespace {
     }).detach();
   }
 
-  enum class Action : std::int32_t { Wallpaper, Widgets, Icons, Displays, Settings };
+  enum class Action : std::int32_t { NewFolder, Paste, Wallpaper, Widgets, Icons, Displays, Settings };
 } // namespace
 
 DesktopMenu::DesktopMenu(
     WaylandConnection& wayland, RenderContext& renderer, ConfigService& config, PanelManager& panels,
-    DesktopWidgetsController& widgets
+    DesktopWidgetsController& widgets, ClipboardService& clipboard
 )
-    : m_wayland(wayland), m_config(config), m_panels(panels), m_widgets(widgets), m_menu(wayland, renderer),
-      m_rename(std::make_unique<DesktopRenameDialog>(wayland, renderer, config)) {}
+    : m_wayland(wayland), m_config(config), m_panels(panels), m_widgets(widgets), m_clipboard(clipboard),
+      m_menu(wayland, renderer), m_nameDialog(std::make_unique<DesktopNameDialog>(wayland, renderer, config)) {}
 
 DesktopMenu::~DesktopMenu() = default;
 
 void DesktopMenu::onOutputChange() {
   m_menu.close();
-  m_rename->destroyPopup();
+  m_nameDialog->destroyPopup();
   const auto& outputs = m_wayland.outputs();
   std::erase_if(m_inputs, [&outputs](const auto& entry) {
     return outputs.find(entry.first) == nullptr || !entry.second->isRunning();
@@ -95,7 +98,7 @@ void DesktopMenu::onOutputChange() {
     });
     input->setClosedCallback([this] {
       m_menu.close();
-      m_rename->destroyPopup();
+      m_nameDialog->destroyPopup();
     });
     if (input->initialize(output.output)) {
       m_inputs.emplace(output.output, std::move(input));
@@ -104,22 +107,22 @@ void DesktopMenu::onOutputChange() {
 }
 
 bool DesktopMenu::onKeyboardEvent(const KeyboardEvent& event) {
-  if (!m_rename->isOpen()) {
+  if (!m_nameDialog->isOpen()) {
     return false;
   }
-  m_rename->onKeyboardEvent(event);
+  m_nameDialog->onKeyboardEvent(event);
   return true;
 }
 
 bool DesktopMenu::onPointerEvent(const PointerEvent& event, DesktopIcons& icons) {
-  if (m_rename->onPointerEvent(event)) {
+  if (m_nameDialog->onPointerEvent(event)) {
     return true;
   }
   if (m_menu.onPointerEvent(event)) {
     return true;
   }
   if (!m_menu.isOpen()
-      && !m_rename->isOpen()
+      && !m_nameDialog->isOpen()
       && !m_widgets.isEditing()
       && event.type == PointerEvent::Type::Button
       && event.button == BTN_RIGHT
@@ -134,9 +137,9 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event, DesktopIcons& icons)
     if (input->wlSurface() != surface) {
       continue;
     }
-    if (m_rename->isOpen()) {
+    if (m_nameDialog->isOpen()) {
       if (event.type == PointerEvent::Type::Button && event.pressed) {
-        m_rename->destroyPopup();
+        m_nameDialog->destroyPopup();
       }
       return true;
     }
@@ -149,7 +152,7 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event, DesktopIcons& icons)
       if (m_menu.isOpen()) {
         m_menu.close();
       } else if (event.button == BTN_RIGHT && !m_widgets.isEditing()) {
-        open(output, *input, event);
+        open(output, *input, event, icons);
       }
     }
     return true;
@@ -157,9 +160,68 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event, DesktopIcons& icons)
   return false;
 }
 
-void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEvent& event) {
-  m_menu.setOnActivate([this, output](const ContextMenuControlEntry& entry) {
+void DesktopMenu::paste(DesktopIcons& icons, wl_output* output, int x, int y) {
+  const auto selection = m_clipboard.clipboardFiles();
+  if (!selection || m_pasting) {
+    return;
+  }
+  m_pasting = true;
+  std::thread([this, weak = std::weak_ptr(m_lifetime), selection, &icons, output, x, y] {
+    std::vector<std::filesystem::path> created;
+    std::vector<std::filesystem::path> remaining;
+    std::string errors;
+    for (const auto& source : selection->paths) {
+      auto result = DesktopFolder::paste(source, selection->cut);
+      if (result) {
+        created.push_back(std::move(*result));
+      } else {
+        remaining.push_back(source);
+        if (!errors.empty()) {
+          errors += '\n';
+        }
+        g_autofree char* name = g_filename_display_basename(source.c_str());
+        errors += std::string(name) + " (" + g_strerror(result.error()) + ")";
+      }
+    }
+    DeferredCall::callLater([this, weak, selection, &icons, output, x, y, created = std::move(created),
+                             remaining = std::move(remaining), errors = std::move(errors)] mutable {
+      if (weak.expired()) {
+        return;
+      }
+      m_pasting = false;
+      if (!created.empty()) {
+        icons.created(output, x, y, created);
+        m_clipboard.finishCut(selection, std::move(remaining));
+      }
+      if (!errors.empty()) {
+        notify::error("Pollen Desktop", i18n::tr("desktop-menu.paste-failed"), errors);
+      }
+    });
+  }).detach();
+}
+
+void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEvent& event, DesktopIcons& icons) {
+  const int x = static_cast<int>(event.sx);
+  const int y = static_cast<int>(event.sy);
+  const auto selection = m_clipboard.clipboardFiles();
+  m_menu.setOnActivate([this, &icons, output, x, y,
+                        selection = std::weak_ptr(selection)](const ContextMenuControlEntry& entry) {
     switch (static_cast<Action>(entry.id)) {
+    case Action::NewFolder: {
+      const auto input = m_inputs.find(output);
+      if (input != m_inputs.end() && m_config.config().desktopIcons.enabled) {
+        m_nameDialog->open(
+            output, *input->second, std::nullopt,
+            [&icons, output, x, y](const std::filesystem::path& path) { icons.created(output, x, y, {&path, 1}); }
+        );
+      }
+      break;
+    }
+    case Action::Paste:
+      if (m_config.config().desktopIcons.enabled && selection.lock() == m_clipboard.clipboardFiles()) {
+        paste(icons, output, x, y);
+      }
+      break;
     case Action::Wallpaper:
       m_panels.openPanel(std::string(pollen::desktop::ipc::cmd::wallpaperPanel), {.output = output});
       break;
@@ -180,8 +242,23 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
     }
   });
 
-  show(
-      output, parent, event.serial, static_cast<int>(event.sx), static_cast<int>(event.sy),
+  std::vector<ContextMenuControlEntry> entries;
+  if (m_config.config().desktopIcons.enabled) {
+    entries.push_back(
+        {.id = std::to_underlying(Action::NewFolder),
+         .label = i18n::tr("desktop-menu.new-folder"),
+         .glyph = "folder-plus"}
+    );
+    entries.push_back(
+        {.id = std::to_underlying(Action::Paste),
+         .label = i18n::tr("clipboard.actions.paste"),
+         .enabled = selection && !m_pasting,
+         .glyph = "clipboard"}
+    );
+    entries.push_back({.separator = true});
+  }
+  entries.insert(
+      entries.end(),
       {
           {.id = std::to_underlying(Action::Wallpaper), .label = i18n::tr("desktop-menu.wallpaper"), .glyph = "photo"},
           {.id = std::to_underlying(Action::Widgets),
@@ -198,6 +275,7 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
           {.id = std::to_underlying(Action::Settings), .label = i18n::tr("desktop-menu.settings"), .glyph = "settings"},
       }
   );
+  show(output, parent, event.serial, x, y, std::move(entries));
 }
 
 void DesktopMenu::openIcons(DesktopIcons& icons, DesktopIconSelection selection, std::uint32_t serial) {
@@ -240,7 +318,7 @@ void DesktopMenu::openIcons(DesktopIcons& icons, DesktopIconSelection selection,
       break;
     case FileAction::Rename: {
       const auto from = files.front().path;
-      m_rename->open(
+      m_nameDialog->open(
           output, *parent->second, std::move(files.front()),
           [&icons, from, cell](const std::filesystem::path& to) { icons.renamed(from, to, cell); }
       );

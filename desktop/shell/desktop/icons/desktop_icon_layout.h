@@ -25,13 +25,23 @@ public:
   using Cell = DesktopIconCell;
   using Selection = std::set<Cell>;
 
+  struct Viewport {
+    float left;
+    float top;
+    float width;
+    float cellWidth;
+    float cellHeight;
+    int firstColumn;
+    bool rtl;
+  };
+
   class Grid {
   public:
     explicit Grid(std::string output) : m_output(std::move(output)) {}
     const auto& slots() const { return m_slots; }
     int maxScroll() const { return m_columns - m_visibleColumns; }
     std::optional<Cell> snap(
-        const Grid& source, const Selection& selection, int firstColumn, float dx, float dy, float width, float height
+        const Grid* source, const Selection& selection, int firstColumn, float dx, float dy, float width, float height
     ) const;
 
   private:
@@ -47,20 +57,30 @@ public:
   explicit DesktopIconLayout(std::filesystem::path statePath);
   bool setOutputs(std::vector<std::string> outputs, const std::string& preferred);
   void renamed(const std::filesystem::path& from, const std::filesystem::path& to, Cell cell);
-  void arrange(Grid& grid, std::span<const DesktopFile> files, int columns, int rows) const;
+  void created(std::span<const std::filesystem::path> paths, const std::string& output, int x, int y);
+  void arrange(
+      Grid& grid, std::span<const DesktopFile> files, int columns, int rows,
+      Viewport viewport = {0, 0, 0, 1, 1, 0, false}
+  );
   [[nodiscard]] bool
   move(std::span<const DesktopFile> files, Grid& source, Grid& destination, const Selection& selection, Cell offset);
 
 private:
   struct Position {
     Cell cell;
-    std::string output; // Empty until the icon is dragged between displays.
+    std::string output; // Empty for icons following the preferred display.
+  };
+  struct Pending {
+    std::string output;
+    int x;
+    int y;
   };
 
   void save() const;
 
   std::filesystem::path m_statePath;
   std::map<std::filesystem::path, Position> m_saved;
+  std::map<std::filesystem::path, Pending> m_pending;
   std::vector<std::string> m_outputs;
   std::string m_preferred;
 };

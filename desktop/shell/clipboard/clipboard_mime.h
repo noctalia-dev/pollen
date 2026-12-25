@@ -12,9 +12,9 @@ namespace clipboard_mime {
 
   [[nodiscard]] bool isText(std::string_view mimeType);
   [[nodiscard]] bool advertisesPasswordHint(const std::vector<std::string>& mimeTypes);
-  // The one flavour to read from an offer, or empty when none is supported.
+  // The flavour to read for history and adoption, or empty when none is supported.
   [[nodiscard]] std::string preferred(const std::vector<std::string>& offered);
-  // Only one flavour of the selection is ever read, and every advertised type is
+  // Only one flavour of the selection is stored, and every advertised type is
   // served from that same buffer, so the offer must not claim types the payload
   // cannot actually satisfy; text aliases are the one safe widening.
   [[nodiscard]] std::vector<std::string> offeredFor(const std::string& dataMimeType);

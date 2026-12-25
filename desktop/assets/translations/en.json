@@ -657,13 +657,18 @@
     }
   },
   "desktop-menu": {
+    "create": "Create",
+    "create-failed": "Could not create folder",
     "displays": "Display Settings",
+    "folder-name": "New Folder",
     "icons": "Show Desktop Icons",
     "invalid-name": "Enter a file name without slashes.",
     "manager-failed": "The file manager could not complete the request.",
     "name-taken": "An item with this name already exists.",
+    "new-folder": "New Folder…",
     "open": "Open",
     "open-failed": "Could not open item",
+    "paste-failed": "Could not paste some items",
     "properties": "Properties",
     "remove-from-desktop": "Remove from Desktop",
     "rename": "Rename",

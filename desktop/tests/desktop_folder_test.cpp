@@ -1,4 +1,5 @@
 #include "core/deferred_call.h"
+#include "shell/clipboard/clipboard_files.h"
 #include "shell/desktop/icons/desktop_folder.h"
 #include "test_check.h"
 
@@ -9,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <sys/stat.h>
 
 namespace {
   namespace fs = std::filesystem;
@@ -30,6 +32,68 @@ namespace {
     }
   }
 
+  void checkClipboardFiles() {
+    using Files = ClipboardFiles;
+    TEST_CHECK(Files::preferred({"text/plain", Files::uriList, Files::kdeCut}) == Files::kdeCut);
+    TEST_CHECK(Files::preferred({Files::uriList, Files::kdeCut, Files::gnome}) == Files::gnome);
+    TEST_CHECK(Files::preferred({"text/plain", "image/png"}).empty());
+    const auto copy = Files::parse(Files::uriList, "# list\r\nfile:///tmp/one%20file\r\nfile:///tmp/directory/\r\n");
+    TEST_CHECK(copy && !copy->cut && copy->paths == std::vector<fs::path>{"/tmp/one file", "/tmp/directory"});
+    const auto kde = Files::parse(Files::uriList, "file://localhost/tmp/a\r\n", true);
+    TEST_CHECK(kde && kde->cut && kde->paths.front() == "/tmp/a");
+    const auto cut = Files::parse(Files::gnome, "cut\nfile:///tmp/a\nfile:///tmp/a");
+    TEST_CHECK(cut && cut->cut && cut->paths.size() == 1);
+    TEST_CHECK(!Files::parse(Files::gnome, "move\nfile:///tmp/a"));
+    TEST_CHECK(!Files::parse(Files::gnome, "copy\nfile:///tmp/a\nhttps://example.org/"));
+    TEST_CHECK(!Files::parse(Files::uriList, "file://remote/tmp/file"));
+    TEST_CHECK(!Files::parse(Files::uriList, "file:///tmp/bad%00name"));
+    TEST_CHECK(!Files::parse(Files::uriList, std::string_view("file:///tmp/a\0b", 15)));
+    TEST_CHECK(!Files::parse(Files::uriList, "file:///tmp/\xff"));
+    TEST_CHECK(!Files::parse(Files::uriList, "file:///tmp/../foo"));
+    TEST_CHECK(!Files::parse(Files::uriList, "file:///"));
+    TEST_CHECK(!Files::parse("text/plain", "file:///tmp/foo"));
+  }
+
+  void checkCreation(const fs::path& home, const fs::path& desk) {
+    TEST_CHECK(DesktopFolder::createFolder("../escape") == std::unexpected(EINVAL));
+    TEST_CHECK(DesktopFolder::createFolder("") == std::unexpected(EINVAL));
+    TEST_CHECK(DesktopFolder::createFolder("New Folder") == desk / "New Folder");
+    TEST_CHECK(DesktopFolder::createFolder("New Folder") == std::unexpected(EEXIST));
+    TEST_CHECK(fs::is_directory(desk / "New Folder"));
+    const auto source = home / "Project.v1";
+    fs::create_directories(source / "nested");
+    std::ofstream(source / "nested/report.txt") << "hello";
+    fs::create_symlink("nested/report.txt", source / "shortcut");
+    TEST_CHECK(DesktopFolder::paste(source, false) == desk / "Project.v1");
+    TEST_CHECK(fs::is_symlink(desk / "Project.v1/shortcut"));
+    TEST_CHECK(fs::file_size(desk / "Project.v1/nested/report.txt") == 5);
+    TEST_CHECK(
+        fs::last_write_time(desk / "Project.v1/nested/report.txt") == fs::last_write_time(source / "nested/report.txt")
+    );
+    TEST_CHECK(DesktopFolder::paste(source, false) == desk / "Project.v1 (2)");
+    TEST_CHECK(DesktopFolder::paste(source, true) == std::unexpected(EEXIST));
+    TEST_CHECK(fs::exists(source / "nested/report.txt"));
+    TEST_CHECK(DesktopFolder::paste(source / "nested/report.txt", false) == desk / "report.txt");
+    TEST_CHECK(DesktopFolder::paste(source / "nested/report.txt", false) == desk / "report (2).txt");
+    TEST_CHECK(DesktopFolder::paste(source / "nested/report.txt", true) == std::unexpected(EEXIST));
+    TEST_CHECK(DesktopFolder::paste(source / "nested", true) == desk / "nested");
+    TEST_CHECK(!fs::exists(source / "nested") && fs::file_size(desk / "nested/report.txt") == 5);
+    TEST_CHECK(DesktopFolder::paste(home, false) == std::unexpected(EINVAL));
+    TEST_CHECK(DesktopFolder::paste(desk, false) == std::unexpected(EINVAL));
+    const auto untrusted = home / "shared.desktop";
+    std::ofstream(untrusted) << "[Desktop Entry]\nType=Application\nName=Shared\nExec=sample\n";
+    fs::permissions(untrusted, fs::perms::owner_all | fs::perms::group_write);
+    TEST_CHECK(DesktopFolder::paste(untrusted, false) == desk / "shared.desktop");
+    TEST_CHECK((fs::status(desk / "shared.desktop").permissions() & fs::perms::owner_exec) == fs::perms::none);
+    TEST_CHECK(::mkfifo((source / "pipe").c_str(), 0600) == 0);
+    TEST_CHECK(DesktopFolder::paste(source, false) == std::unexpected(ENOTSUP));
+    TEST_CHECK(!fs::exists(desk / "Project.v1 (3)"));
+    for (const auto& file : fs::directory_iterator(desk)) {
+      TEST_CHECK(!file.path().filename().native().starts_with(".pollen-paste-"));
+    }
+    TEST_CHECK(!fs::exists(home / "escape"));
+  }
+
   void checkShortcuts(const fs::path& home, DesktopFolder& folder) {
     const auto source = home / "data/applications/Sample.desktop";
     fs::create_directories(source.parent_path());
@@ -43,6 +107,8 @@ namespace {
 
     // A disabled XDG directory must not create launchers in HOME, even with icons hidden.
     TEST_CHECK(DesktopFolder::addShortcut(source) == std::unexpected(ENXIO));
+    TEST_CHECK(DesktopFolder::createFolder("Disabled") == std::unexpected(ENXIO));
+    TEST_CHECK(DesktopFolder::paste(source, true) == std::unexpected(ENXIO));
     TEST_CHECK(!fs::exists(home / source.filename()));
     std::ofstream(home / ".config/user-dirs.dirs") << "XDG_DESKTOP_DIR=\"$HOME/New Desktop\"\n";
     const auto desk = home / "New Desktop";
@@ -96,6 +162,7 @@ namespace {
     fs::remove(source);
     checkDesktopEntryReload();
     TEST_CHECK(!shortcut.isAppShortcut());
+    checkCreation(home, desk);
   }
 } // namespace
 
@@ -231,5 +298,6 @@ int main() {
   TEST_CHECK(changes > 0);
   folder.configure(false, "en");
   checkShortcuts(home, folder);
+  checkClipboardFiles();
   fs::remove_all(home);
 }

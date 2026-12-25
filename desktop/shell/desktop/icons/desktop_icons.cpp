@@ -313,7 +313,11 @@ struct DesktopIcons::Grid {
     cellHeight = extent + 3 * Style::spaceSm + std::ceil(Style::fontSizeCaption * 1.5F * lines * context.textScale());
     const int rows = std::max(1, static_cast<int>(bounds.height / cellHeight));
     const int columns = std::max(1, static_cast<int>(bounds.width / cellWidth));
-    owner.m_layout->arrange(positions, files, columns, rows);
+    owner.m_layout->arrange(
+        positions, files, columns, rows,
+        {bounds.x + static_cast<float>(originX), bounds.y + static_cast<float>(originY), bounds.width, cellWidth,
+         cellHeight, column, Style::rtl()}
+    );
     column = std::clamp(column, 0, positions.maxScroll());
     auto scene = ui::node({.width = width, .height = height});
     endPress();
@@ -429,7 +433,7 @@ struct DesktopIcons::Grid {
     const float dx = static_cast<float>(globalX - to->logicalX - destination->originX) - press->x + start.x - end.x;
     const float dy = static_cast<float>(globalY - to->logicalY - destination->originY) - press->y + start.y - end.y;
     press->offset = destination->positions.snap(
-        positions, selected, destination->column, Style::rtl() ? -dx : dx, dy, destination->cellWidth,
+        &positions, selected, destination->column, Style::rtl() ? -dx : dx, dy, destination->cellWidth,
         destination->cellHeight
     );
     if (destination != this) {
@@ -587,7 +591,9 @@ void DesktopIcons::syncGrids() {
   const auto& outputs = m_wayland.outputs();
   if (m_folder.files().empty() || outputs.empty()) {
     m_grids.clear();
-    m_layout.reset();
+    if (!config.enabled) {
+      m_layout.reset();
+    }
     return;
   }
   if (!m_layout) {
@@ -712,6 +718,18 @@ void DesktopIcons::open(wl_output* output, std::vector<DesktopFile> files) {
       }
     }
   });
+}
+
+void DesktopIcons::created(wl_output* output, int x, int y, std::span<const std::filesystem::path> paths) {
+  const auto* info = m_wayland.outputs().find(output);
+  if (!info || paths.empty() || !m_config.config().desktopIcons.enabled) {
+    return;
+  }
+  if (!m_layout) {
+    m_layout = std::make_unique<DesktopIconLayout>(positionFile());
+  }
+  m_layout->created(paths, info->connectorName, x, y);
+  requestLayout();
 }
 
 void DesktopIcons::renamed(const std::filesystem::path& from, const std::filesystem::path& to, DesktopIconCell cell) {

@@ -1,4 +1,4 @@
-#include "shell/desktop/icons/desktop_rename_dialog.h"
+#include "shell/desktop/icons/desktop_name_dialog.h"
 
 #include "core/deferred_call.h"
 #include "i18n/i18n.h"
@@ -18,7 +18,7 @@
 #include <glib.h>
 #include <utility>
 
-DesktopRenameDialog::DesktopRenameDialog(WaylandConnection& wayland, RenderContext& renderer, ConfigService& config) {
+DesktopNameDialog::DesktopNameDialog(WaylandConnection& wayland, RenderContext& renderer, ConfigService& config) {
   initializeBase(wayland, dialogPopupSettings(config), renderer, m_hosts);
   m_hosts.registerHost(
       {},
@@ -42,16 +42,17 @@ DesktopRenameDialog::DesktopRenameDialog(WaylandConnection& wayland, RenderConte
   );
 }
 
-DesktopRenameDialog::~DesktopRenameDialog() { destroyPopup(); }
+DesktopNameDialog::~DesktopNameDialog() { destroyPopup(); }
 
-void DesktopRenameDialog::open(
-    wl_output* output, LayerSurface& parent, DesktopFile file, std::function<void(const std::filesystem::path&)> renamed
+void DesktopNameDialog::open(
+    wl_output* output, LayerSurface& parent, std::optional<DesktopFile> file,
+    std::function<void(const std::filesystem::path&)> completed
 ) {
   if (m_busy || isOpen()) {
     return;
   }
   m_file = std::move(file);
-  m_renamed = std::move(renamed);
+  m_completed = std::move(completed);
   m_parent = &parent;
   m_output = output;
   const auto scale = uiScale() * std::max(1.0F, renderContext()->textScale());
@@ -63,17 +64,20 @@ void DesktopRenameDialog::open(
   const auto height = measuredHeight(measureRenderer, static_cast<float>(width) - 2 * contentPadding());
   if (!openPopup(width, height)) {
     m_preparedSheet.reset();
-    notify::error("Pollen Desktop", i18n::tr("desktop-menu.rename-failed"), m_file.name);
+    notify::error(
+        "Pollen Desktop", i18n::tr(m_file ? "desktop-menu.rename-failed" : "desktop-menu.create-failed"),
+        m_file ? m_file->name : ""
+    );
   }
 }
 
-std::unique_ptr<Flex> DesktopRenameDialog::buildSheet() {
+std::unique_ptr<Flex> DesktopNameDialog::buildSheet() {
   const float scale = uiScale();
-  const auto& name = m_file.name;
+  const auto name = m_file ? m_file->name : i18n::tr("desktop-menu.folder-name");
   auto sheet = ui::column({.out = &m_sheet, .align = FlexAlign::Stretch, .gap = Style::spaceSm * scale});
   sheet->addChild(
       ui::label(
-          {.text = i18n::tr("desktop-menu.rename"),
+          {.text = i18n::tr(m_file ? "desktop-menu.rename" : "desktop-menu.folder-name"),
            .font = TextFont{.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
            .color = colorSpecFromRole(ColorRole::OnSurface)}
       )
@@ -90,7 +94,7 @@ std::unique_ptr<Flex> DesktopRenameDialog::buildSheet() {
        .onSubmit = [this](const std::string&) { submit(); }}
   );
   const auto dot = name.find_last_of('.');
-  const bool selectStem = !m_file.directory && !m_file.isLauncher() && dot != std::string::npos && dot > 0;
+  const bool selectStem = m_file && !m_file->directory && !m_file->isLauncher() && dot != std::string::npos && dot > 0;
   field->selectRange(0, selectStem ? dot : name.size());
   sheet->addChild(std::move(field));
   sheet->addChild(
@@ -111,7 +115,7 @@ std::unique_ptr<Flex> DesktopRenameDialog::buildSheet() {
                .onClick = [this] { DeferredCall::callLater([this] { cancel(); }); }}
           ),
           ui::button(
-              {.text = i18n::tr("desktop-menu.rename"),
+              {.text = i18n::tr(m_file ? "desktop-menu.rename" : "desktop-menu.create"),
                .controlHeight = Style::controlHeightSm * scale,
                .variant = ButtonVariant::Primary,
                .onClick = [this] { submit(); }}
@@ -121,18 +125,18 @@ std::unique_ptr<Flex> DesktopRenameDialog::buildSheet() {
   return sheet;
 }
 
-void DesktopRenameDialog::populateContent(Node* content, std::uint32_t, std::uint32_t) {
+void DesktopNameDialog::populateContent(Node* content, std::uint32_t, std::uint32_t) {
   content->addChild(m_preparedSheet ? std::move(m_preparedSheet) : buildSheet());
 }
 
-std::uint32_t DesktopRenameDialog::measuredHeight(Renderer& renderer, float contentWidth) const {
+std::uint32_t DesktopNameDialog::measuredHeight(Renderer& renderer, float contentWidth) const {
   LayoutConstraints constraints;
   constraints.setExactWidth(contentWidth);
   const auto size = m_sheet->measure(renderer, constraints);
   return std::min(m_parent->height(), static_cast<std::uint32_t>(std::ceil(size.height + 2 * contentPadding())));
 }
 
-void DesktopRenameDialog::layoutSheet(float width, float) {
+void DesktopNameDialog::layoutSheet(float width, float) {
   const auto target = measuredHeight(renderer(), width);
   if (target != m_surface->height() && m_surface->resize(m_surface->width(), target, false)) {
     syncSceneGeometryFromSurface();
@@ -140,9 +144,9 @@ void DesktopRenameDialog::layoutSheet(float width, float) {
   m_sheet->arrange(renderer(), {.width = width, .height = m_contentNode->height()});
 }
 
-InputArea* DesktopRenameDialog::initialFocusArea() { return m_field->inputArea(); }
+InputArea* DesktopNameDialog::initialFocusArea() { return m_field->inputArea(); }
 
-void DesktopRenameDialog::onSheetClose() {
+void DesktopNameDialog::onSheetClose() {
   m_preparedSheet.reset();
   m_sheet = nullptr;
   m_field = nullptr;
@@ -150,13 +154,13 @@ void DesktopRenameDialog::onSheetClose() {
   m_parent = nullptr;
 }
 
-void DesktopRenameDialog::submit() {
+void DesktopNameDialog::submit() {
   if (m_busy) {
     return;
   }
   m_busy = true;
   m_worker = std::jthread([this, file = m_file, name = m_field->value()](const std::stop_token& stop) {
-    auto result = file.rename(name);
+    auto result = file ? file->rename(name) : DesktopFolder::createFolder(name);
     DeferredCall::callLater([this, stop, result = std::move(result)] {
       if (stop.stop_requested()) {
         return;
@@ -164,14 +168,17 @@ void DesktopRenameDialog::submit() {
       m_busy = false;
       if (result) {
         closeAfterAccept();
-        m_renamed(*result);
+        m_completed(*result);
         return;
       }
       const auto message = result.error() == EEXIST ? i18n::tr("desktop-menu.name-taken")
           : result.error() == EINVAL                ? i18n::tr("desktop-menu.invalid-name")
+          : result.error() == ENXIO                 ? i18n::tr("launcher.desktop-unavailable")
                                                     : std::string(g_strerror(result.error()));
       if (!isOpen()) {
-        notify::error("Pollen Desktop", i18n::tr("desktop-menu.rename-failed"), message);
+        notify::error(
+            "Pollen Desktop", i18n::tr(m_file ? "desktop-menu.rename-failed" : "desktop-menu.create-failed"), message
+        );
         return;
       }
       m_message->setText(message);

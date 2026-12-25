@@ -16,7 +16,11 @@ Right-click an app in the launcher and choose **Add to Desktop** to copy its `.d
 
 Click an icon to select it, or drag a rectangle from empty space to select several. Drag any selected icon to move the group, even to another display. The group snaps to the nearest free space where it fits. Turn on **Show insert hint** to preview that position while dragging. Click empty space to clear the selection.
 
-New icons appear on your preferred display. When you drag an icon to another display, it stays there even if you change your preference. If you disconnect that display, Pollen moves its icons to an available screen and restores their positions when you reconnect it.
+With desktop icons enabled, right-click empty space and choose **New Folder…** or **Paste**. Pollen places the new items near the click on that display.
+
+**Paste** accepts local files and folders copied or cut in a file manager. If a name is taken, Pollen numbers the new copy. If you cut the item, Pollen leaves it in its original location and reports the conflict.
+
+Other new icons appear on your preferred display. When you drag an icon to another display, it stays there even if you change your preference. If you disconnect that display, Pollen moves its icons to an available screen and restores their positions when you reconnect it.
 
 Right-click an icon to open it, show it in the file manager, rename it, move it to Trash or see its properties. Right-click a selected icon to act on the whole group.
 

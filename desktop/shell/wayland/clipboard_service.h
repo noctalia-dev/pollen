@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/text_clipboard.h"
+#include "shell/clipboard/clipboard_files.h"
 #include "shell/clipboard/clipboard_history.h"
 
 #include <cstddef>
@@ -10,6 +11,7 @@
 #include <optional>
 #include <poll.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct ext_data_control_device_v1;
@@ -41,6 +43,8 @@ public:
   // the live selection, not history: a copy history declines to keep (password
   // hint, duplicate of a pin, blank or oversized text) is still what pastes.
   std::optional<std::string> clipboardText() override;
+  std::shared_ptr<const ClipboardFiles> clipboardFiles() const { return m_selectionFiles; }
+  void finishCut(const std::shared_ptr<const ClipboardFiles>& selection, std::vector<std::filesystem::path> remaining);
   void setClipboardText(std::string text) override;
 
   // A Wayland selection is served by the client that owns it, so it disappears
@@ -82,6 +86,7 @@ private:
     // Set for selections advertising a password-manager hint: the text is kept
     // for paste only, never in history or the backup used for adoption.
     bool sensitive = false;
+    bool kdeMove = false;
   };
 
   struct OutgoingSource {
@@ -111,7 +116,7 @@ private:
   void clearOffers();
   void cancelActiveRead();
   void cancelActiveWrites();
-  bool startReceive(ext_data_control_offer_v1* offer);
+  bool startReceive(ext_data_control_offer_v1* offer, std::string_view after = {}, bool kdeMove = false);
   void finishRead(bool discard);
   void setSelectionText(std::optional<std::string> text);
   void adoptOrphanedSelection();
@@ -139,6 +144,7 @@ private:
   bool m_keepFromClosedApps = true;
   bool m_pendingOrphanAdopt = false;
   std::optional<SelectionBackup> m_selectionBackup;
+  std::shared_ptr<const ClipboardFiles> m_selectionFiles;
   // Text of the live selection, or nullopt when it is empty or not text.
   std::mutex m_selectionMutex;
   std::optional<std::string> m_selectionText;

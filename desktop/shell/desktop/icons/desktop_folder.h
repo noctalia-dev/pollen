@@ -50,6 +50,8 @@ public:
   explicit DesktopFolder(std::function<void()> changed);
   void configure(bool enabled, std::string_view language);
   const std::vector<DesktopFile>& files() const { return m_files; }
+  static std::expected<std::filesystem::path, int> createFolder(const std::string& name);
+  static std::expected<std::filesystem::path, int> paste(const std::filesystem::path& source, bool cut);
   static std::expected<std::filesystem::path, int> addShortcut(const std::filesystem::path& source);
 
   void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) override;

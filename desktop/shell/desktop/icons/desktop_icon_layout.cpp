@@ -84,11 +84,29 @@ bool DesktopIconLayout::setOutputs(std::vector<std::string> outputs, const std::
   return true;
 }
 
-void DesktopIconLayout::arrange(Grid& grid, std::span<const DesktopFile> files, int columns, int rows) const {
+void DesktopIconLayout::created(std::span<const std::filesystem::path> paths, const std::string& output, int x, int y) {
+  for (const auto& path : paths) {
+    if (!path.filename().native().starts_with('.')) {
+      m_pending.insert_or_assign(path, Pending{output, x, y});
+    }
+  }
+}
+
+void DesktopIconLayout::arrange(
+    Grid& grid, std::span<const DesktopFile> files, int columns, int rows, Viewport viewport
+) {
   std::vector<std::size_t> pinned;
   std::vector<std::size_t> local;
   std::vector<std::size_t> displaced;
+  std::vector<std::size_t> created;
   for (std::size_t i = 0; i < files.size(); ++i) {
+    if (const auto pending = m_pending.find(files[i].path); pending != m_pending.end()) {
+      const auto& output = pending->second.output;
+      if (output == grid.m_output || (grid.m_output == m_preferred && !std::ranges::contains(m_outputs, output))) {
+        created.push_back(i);
+      }
+      continue;
+    }
     const auto it = m_saved.find(files[i].path);
     if (it != m_saved.end() && it->second.output == grid.m_output && !it->second.output.empty()) {
       pinned.push_back(i);
@@ -103,7 +121,7 @@ void DesktopIconLayout::arrange(Grid& grid, std::span<const DesktopFile> files, 
 
   grid.m_rows = std::max(rows, 1);
   grid.m_visibleColumns = std::max(columns, 1);
-  const int count = static_cast<int>(pinned.size() + local.size() + displaced.size());
+  const int count = static_cast<int>(pinned.size() + local.size() + displaced.size() + created.size());
   grid.m_columns = std::max(grid.m_visibleColumns, (count + grid.m_rows - 1) / grid.m_rows);
   grid.m_slots.clear();
 
@@ -119,19 +137,42 @@ void DesktopIconLayout::arrange(Grid& grid, std::span<const DesktopFile> files, 
   std::ranges::for_each(local, reserve);
   unplaced.append_range(displaced);
   Cell next;
-  for (const auto i : unplaced) {
+  const auto nextFree = [&] {
     while (grid.m_slots.contains(next)) {
       if (++next.row == grid.m_rows) {
         next.row = 0;
         ++next.column;
       }
     }
-    grid.m_slots.emplace(next, i);
+    return next;
+  };
+  for (const auto i : unplaced) {
+    grid.m_slots.emplace(nextFree(), i);
+  }
+  // The first file on an empty desktop creates the grid. Resolve the click only once its geometry is known.
+  for (const auto i : created) {
+    const auto& path = files[i].path;
+    const auto target = m_pending.extract(path);
+    const auto& point = target.mapped();
+    const float x = static_cast<float>(point.x) - viewport.left;
+    const float dx = (viewport.rtl ? viewport.width - x : x) - viewport.cellWidth / 2;
+    const float dy = static_cast<float>(point.y) - viewport.top - viewport.cellHeight / 2;
+    const int first = std::clamp(viewport.firstColumn, 0, grid.maxScroll());
+    const auto offset = grid.snap(
+        nullptr, {{0, 0}}, first, dx + static_cast<float>(first) * viewport.cellWidth, dy, viewport.cellWidth,
+        viewport.cellHeight
+    );
+    const auto cell = offset ? *offset : nextFree();
+    grid.m_slots.emplace(cell, i);
+    m_saved[path] = {cell, point.output == m_preferred ? "" : point.output};
+  }
+  if (!created.empty()) {
+    save();
   }
 }
 
 std::optional<DesktopIconCell> DesktopIconLayout::Grid::snap(
-    const Grid& source, const Selection& selection, int firstColumn, float dx, float dy, float width, float height
+    const Grid* source, const Selection& selection, int firstColumn, float dx, float dy, float width, float height
 ) const {
   if (selection.empty()) {
     return std::nullopt;
@@ -141,7 +182,7 @@ std::optional<DesktopIconCell> DesktopIconLayout::Grid::snap(
     return fits(target)
         && target.column >= firstColumn
         && target.column < firstColumn + m_visibleColumns
-        && (!m_slots.contains(target) || (&source == this && selection.contains(target)));
+        && (!m_slots.contains(target) || (source == this && selection.contains(target)));
   };
   std::optional<Cell> best;
   float distance = std::numeric_limits<float>::max();

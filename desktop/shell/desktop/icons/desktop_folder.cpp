@@ -12,6 +12,7 @@
 #include <gio/gio.h>
 #include <glib/gstdio.h>
 #include <linux/fs.h>
+#include <ranges>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -37,6 +38,30 @@ namespace {
     return path;
   }
 
+  std::expected<std::filesystem::path, int> writableDesktop() {
+    auto folder = desktopPath();
+    if (folder.empty()) {
+      return std::unexpected(ENXIO);
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    if (ec) {
+      return std::unexpected(ec.value());
+    }
+    return folder;
+  }
+
+  std::expected<std::filesystem::path, int> nativeName(const std::string& name) {
+    if (name.empty() || name == "." || name == ".." || name.contains('/') || name.contains('\0')) {
+      return std::unexpected(EINVAL);
+    }
+    g_autofree char* native = g_filename_from_utf8(name.c_str(), -1, nullptr, nullptr, nullptr);
+    if (!native) {
+      return std::unexpected(EILSEQ);
+    }
+    return std::filesystem::path(native);
+  }
+
   enum class LauncherUse { Display, Launch, Rename, Copy };
   constexpr off_t kMaxLauncherBytes = 256 * 1024;
 
@@ -50,6 +75,10 @@ namespace {
   bool sameItem(const DesktopFile& file) {
     struct stat status{};
     return ::lstat(file.path.c_str(), &status) == 0 && file.device == status.st_dev && file.inode == status.st_ino;
+  }
+
+  bool trustedLauncher(const struct stat& status) {
+    return (status.st_uid == ::geteuid() || status.st_uid == 0) && !(status.st_mode & (S_IWGRP | S_IWOTH));
   }
 
   std::expected<std::string, int> loadLauncher(GKeyFile* entry, const DesktopFile& file, LauncherUse use) {
@@ -67,8 +96,7 @@ namespace {
       return std::unexpected(EACCES);
     }
     // Installed launchers need no execute bit. Only a trusted source can become an executable copy.
-    if ((use == LauncherUse::Launch || use == LauncherUse::Copy)
-        && ((status.st_uid != ::geteuid() && status.st_uid != 0) || (status.st_mode & (S_IWGRP | S_IWOTH)))) {
+    if ((use == LauncherUse::Launch || use == LauncherUse::Copy) && !trustedLauncher(status)) {
       return std::unexpected(EACCES);
     }
     if (use == LauncherUse::Launch && ::faccessat(fd, "", X_OK, AT_EMPTY_PATH | AT_EACCESS) != 0) {
@@ -114,6 +142,110 @@ namespace {
 
   bool moveWithoutReplacing(const std::filesystem::path& from, const std::filesystem::path& to) {
     return ::syscall(SYS_renameat2, AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE) == 0;
+  }
+
+  // A cross-filesystem cut cannot use rename. Only remove entries we actually copied, children first.
+  struct MoveSource {
+    std::filesystem::path path;
+    dev_t device;
+    ino_t inode;
+    timespec modified;
+    bool directory;
+
+    bool unchanged(bool removing) const {
+      struct stat status{};
+      if (::lstat(path.c_str(), &status) != 0 || device != status.st_dev || inode != status.st_ino) {
+        return false;
+      }
+      // Removing children changes the parent directory's timestamp. rmdir still rejects new children.
+      return (directory && removing)
+          || (modified.tv_sec == status.st_mtim.tv_sec && modified.tv_nsec == status.st_mtim.tv_nsec);
+    }
+  };
+
+  int stageItem(
+      const std::filesystem::path& source, const std::filesystem::path& staged, std::vector<MoveSource>* moved
+  ) {
+    namespace fs = std::filesystem;
+    struct stat status{};
+    if (::lstat(source.c_str(), &status) != 0) {
+      return errno;
+    }
+    if (moved) {
+      if (!moved->empty() && moved->front().device != status.st_dev) {
+        return EXDEV;
+      }
+      moved->push_back({source, status.st_dev, status.st_ino, status.st_mtim, S_ISDIR(status.st_mode)});
+    }
+    std::error_code ec;
+    if (S_ISDIR(status.st_mode)) {
+      if (::mkdir(staged.c_str(), 0700) != 0) {
+        return errno;
+      }
+      for (fs::directory_iterator it(source, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
+        if (const auto error = stageItem(it->path(), staged / it->path().filename(), moved)) {
+          return error;
+        }
+      }
+      if (!ec && ::chmod(staged.c_str(), status.st_mode & 0777) != 0) {
+        return errno;
+      }
+    } else if (S_ISLNK(status.st_mode)) {
+      fs::copy_symlink(source, staged, ec);
+    } else if (S_ISREG(status.st_mode)) {
+      fs::copy_file(source, staged, ec);
+      // A copy is owned by us. Do not turn someone else's launcher into a trusted executable.
+      if (!ec && source.extension() == ".desktop" && !trustedLauncher(status)) {
+        fs::permissions(
+            staged, fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec, fs::perm_options::remove, ec
+        );
+      }
+    } else {
+      return ENOTSUP;
+    }
+    if (ec) {
+      return ec.value();
+    }
+    const timespec times[] = {status.st_atim, status.st_mtim};
+    if (::utimensat(AT_FDCWD, staged.c_str(), times, AT_SYMLINK_NOFOLLOW) != 0) {
+      return errno;
+    }
+    return 0;
+  }
+
+  std::expected<std::filesystem::path, int>
+  publishMove(const std::filesystem::path& staged, std::filesystem::path target, const std::vector<MoveSource>& moved) {
+    if (!std::ranges::all_of(moved, [](const MoveSource& item) { return item.unchanged(false); })) {
+      return std::unexpected(ESTALE);
+    }
+    if (!moveWithoutReplacing(staged, target)) {
+      return std::unexpected(errno);
+    }
+    for (const auto& item : std::views::reverse(moved)) {
+      if (!item.unchanged(true)) {
+        return std::unexpected(ESTALE);
+      }
+      if ((item.directory ? ::rmdir(item.path.c_str()) : ::unlink(item.path.c_str())) != 0) {
+        return std::unexpected(errno);
+      }
+    }
+    return target;
+  }
+
+  std::expected<std::filesystem::path, int>
+  publishCopy(const std::filesystem::path& temporary, const std::filesystem::path& target, bool directory) {
+    auto destination = target;
+    for (int copy = 2;; ++copy) {
+      if (moveWithoutReplacing(temporary, destination)) {
+        return destination;
+      }
+      if (errno != EEXIST || copy > 10000) {
+        return std::unexpected(errno);
+      }
+      const auto base = directory ? target.filename() : target.stem();
+      destination = target.parent_path()
+          / std::format("{} ({}){}", base.string(), copy, directory ? "" : target.extension().string());
+    }
   }
 
   void readLauncher(DesktopFile& file, const std::string& language) {
@@ -239,14 +371,11 @@ std::expected<std::filesystem::path, int> DesktopFile::rename(std::string newNam
   if (isLauncher() && newName.ends_with(suffix)) {
     newName.resize(newName.size() - suffix.size());
   }
-  if (newName.empty() || newName == "." || newName == ".." || newName.contains('/') || newName.contains('\0')) {
-    return std::unexpected(EINVAL);
-  }
-  g_autofree char* native = g_filename_from_utf8(newName.c_str(), -1, nullptr, nullptr, nullptr);
+  const auto native = nativeName(newName);
   if (!native) {
-    return std::unexpected(EILSEQ);
+    return std::unexpected(native.error());
   }
-  auto next = path.parent_path() / native;
+  auto next = path.parent_path() / *native;
   if (!sameItem(*this)) {
     return std::unexpected(ESTALE);
   }
@@ -342,6 +471,78 @@ std::optional<DesktopEntry> DesktopFile::application() const {
 
 DesktopFolder::DesktopFolder(std::function<void()> changed) : m_changed(std::move(changed)) {}
 
+std::expected<std::filesystem::path, int> DesktopFolder::createFolder(const std::string& name) {
+  const auto native = nativeName(name);
+  if (!native) {
+    return std::unexpected(native.error());
+  }
+  auto desktop = writableDesktop();
+  if (!desktop) {
+    return desktop;
+  }
+  auto path = *desktop / *native;
+  if (::mkdir(path.c_str(), 0777) != 0) {
+    return std::unexpected(errno);
+  }
+  return path;
+}
+
+std::expected<std::filesystem::path, int> DesktopFolder::paste(const std::filesystem::path& source, bool cut) {
+  namespace fs = std::filesystem;
+  if (!source.is_absolute() || !source.has_filename() || source.filename() == "." || source.filename() == "..") {
+    return std::unexpected(EINVAL);
+  }
+  auto desktop = writableDesktop();
+  if (!desktop) {
+    return desktop;
+  }
+  auto target = *desktop / source.filename();
+  if (cut) {
+    if (moveWithoutReplacing(source, target)) {
+      return target;
+    }
+    if (errno != EXDEV) {
+      return std::unexpected(errno);
+    }
+    struct stat existing{};
+    if (::lstat(target.c_str(), &existing) == 0) {
+      return std::unexpected(EEXIST);
+    }
+    if (errno != ENOENT) {
+      return std::unexpected(errno);
+    }
+  }
+
+  std::error_code ec;
+  const auto status = fs::symlink_status(source, ec);
+  if (ec) {
+    return std::unexpected(ec.value());
+  }
+  const bool directory = fs::is_directory(status);
+  if (directory) {
+    const auto resolved = fs::canonical(source, ec);
+    if (ec || std::ranges::mismatch(resolved, *desktop).in1 == resolved.end()) {
+      return std::unexpected(ec ? ec.value() : EINVAL);
+    }
+  }
+  // Copy into a private directory on the destination filesystem, then publish the whole item at once.
+  auto temporary = (*desktop / ".pollen-paste-XXXXXX").string();
+  if (!::mkdtemp(temporary.data())) {
+    return std::unexpected(errno);
+  }
+  const auto staged = fs::path(temporary) / "item";
+  std::vector<MoveSource> moved;
+  const int error = stageItem(source, staged, cut ? &moved : nullptr);
+  auto result = error ? std::unexpected(error)
+      : cut           ? publishMove(staged, target, moved)
+                      : publishCopy(staged, target, directory);
+  fs::remove_all(temporary, ec);
+  if (ec) {
+    kLog.warn("cannot remove temporary paste folder '{}': {}", temporary, ec.message());
+  }
+  return result;
+}
+
 std::expected<std::filesystem::path, int> DesktopFolder::addShortcut(const std::filesystem::path& source) {
   const DesktopFile file{.path = source};
   if (!file.isLauncher() || source.filename().native().starts_with('.')) {
@@ -356,18 +557,13 @@ std::expected<std::filesystem::path, int> DesktopFolder::addShortcut(const std::
     return std::unexpected(EINVAL);
   }
 
-  const auto folder = desktopPath();
-  if (folder.empty()) {
-    return std::unexpected(ENXIO);
-  }
-  std::error_code ec;
-  std::filesystem::create_directories(folder, ec);
-  if (ec) {
-    return std::unexpected(ec.value());
+  auto folder = writableDesktop();
+  if (!folder) {
+    return folder;
   }
 
   // Publish only the complete, validated bytes. The folder watcher ignores the hidden temporary file.
-  auto temporary = (folder / ".pollen-shortcut-XXXXXX").string();
+  auto temporary = (*folder / ".pollen-shortcut-XXXXXX").string();
   const int fd = ::mkostemp(temporary.data(), O_CLOEXEC);
   if (fd < 0) {
     return std::unexpected(errno);
@@ -383,17 +579,11 @@ std::expected<std::filesystem::path, int> DesktopFolder::addShortcut(const std::
     error = errno;
   }
   if (!error) {
-    auto destination = folder / source.filename();
-    for (int copy = 2;; ++copy) {
-      if (moveWithoutReplacing(temporary, destination)) {
-        return destination;
-      }
-      error = errno;
-      if (error != EEXIST || copy > 10000) {
-        break;
-      }
-      destination = folder / std::format("{} ({}).desktop", source.stem().string(), copy);
+    auto result = publishCopy(temporary, *folder / source.filename(), false);
+    if (result) {
+      return result;
     }
+    error = result.error();
   }
   if (::unlink(temporary.c_str()) != 0) {
     kLog.warn("cannot remove temporary shortcut '{}': {}", temporary, g_strerror(errno));

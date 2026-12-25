@@ -678,7 +678,7 @@ void Application::initIpc() {
         }
         if (copyToClipboard) {
           const auto uri = net::fileUri(*outcome);
-          if (!uri || !m_clipboardService.copyText(*uri + "\r\n", "text/uri-list")) {
+          if (!uri || !m_clipboardService.copyText(*uri + "\r\n", ClipboardFiles::uriList)) {
             kLog.warn("Saved video could not be copied to the clipboard");
           }
         }
