@@ -1,4 +1,5 @@
 #include "render/scene/input_area.h"
+#include "shell/desktop/desktop_output.h"
 #include "shell/desktop/desktop_widget_layout.h"
 #include "shell/desktop/editor/desktop_widgets_editor.h"
 #include "ui/controls/box.h"
@@ -14,23 +15,6 @@ namespace {
   constexpr float kRotationSnap = std::numbers::pi_v<float> / 12.0F;
 
   float normalizeAngle(float radians) { return std::remainder(radians, 2.0F * std::numbers::pi_v<float>); }
-
-  const WaylandOutput* outputAtGlobalPoint(const WaylandConnection& wayland, double x, double y) {
-    for (const auto& output : wayland.outputs()) {
-      if (!desktop_widgets::usableOutput(output)) {
-        continue;
-      }
-      const double localX = x - output.logicalX;
-      const double localY = y - output.logicalY;
-      if (localX >= 0
-          && localY >= 0
-          && localX < output.effectiveLogicalWidth()
-          && localY < output.effectiveLogicalHeight()) {
-        return &output;
-      }
-    }
-    return nullptr;
-  }
 
   // The center guide wins before any edge alignment or grid quantization.
   struct SnapAxis {
@@ -379,7 +363,8 @@ void DesktopWidgetsEditor::updateDrag() {
   if (m_drag.mode == DragMode::Move) {
     const double globalX = static_cast<double>(output->logicalX) + x;
     const double globalY = static_cast<double>(output->logicalY) + y;
-    if (const auto* other = outputAtGlobalPoint(*m_wayland, globalX, globalY); other && other != output) {
+    if (const auto* other = desktop_output::outputAtGlobalPoint(m_wayland->outputs(), globalX, globalY);
+        other && other != output) {
       if (auto* overlay = findSurface(desktop_widgets::outputKey(*other));
           overlay && !desktop_widgets::outputBinding(m_wayland->outputs(), *other).empty()) {
         target = overlay;

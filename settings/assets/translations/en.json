@@ -2031,7 +2031,7 @@
           "label": "Show desktop icons"
         },
         "output": {
-          "description": "Icons move back to this display when you reconnect it.",
+          "description": "New icons appear here. Icons you drag to another display stay there.",
           "label": "Preferred display"
         },
         "size": {

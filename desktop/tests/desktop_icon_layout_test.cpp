@@ -18,58 +18,121 @@ namespace {
         {.path = "/Desk/one"}, {.path = "/Desk/two %+"}, {.path = "/Desk/three"}, {.path = "/Desk/four"}
     };
     DesktopIconLayout layout(state);
-    layout.arrange(files, 5, 3);
-    TEST_CHECK(layout.slots().at({1, 0}) == 3);
+    DesktopIconLayout::Grid grid("DP-1");
+    layout.setOutputs({"DP-1"}, "");
+    layout.arrange(grid, files, 5, 3);
+    TEST_CHECK(grid.slots().at({1, 0}) == 3);
     TEST_CHECK(!fs::exists(state));
 
     const Selection pair{{0, 0}, {0, 1}};
     // The top destination is blocked. The closest available pair is one row lower.
-    const auto offset = layout.snap(pair, 0, 120, 10, 120, 80);
+    const auto offset = grid.snap(grid, pair, 0, 120, 10, 120, 80);
     TEST_CHECK(offset == Cell{1, 1});
-    TEST_CHECK(!layout.move(files, pair, {1, 0}));
-    TEST_CHECK(layout.move(files, pair, offset));
-    TEST_CHECK(layout.slots().at({1, 0}) == 3);
-    TEST_CHECK(layout.slots().at({0, 2}) == 2);
-    TEST_CHECK(layout.slots().at({1, 1}) == 0);
-    TEST_CHECK(layout.slots().at({1, 2}) == 1);
-    TEST_CHECK(!layout.slots().contains({0, 0}));
+    TEST_CHECK(!layout.move(files, grid, grid, pair, {1, 0}));
+    TEST_CHECK(layout.move(files, grid, grid, pair, *offset));
+    TEST_CHECK(grid.slots().at({1, 0}) == 3);
+    TEST_CHECK(grid.slots().at({0, 2}) == 2);
+    TEST_CHECK(grid.slots().at({1, 1}) == 0);
+    TEST_CHECK(grid.slots().at({1, 2}) == 1);
+    TEST_CHECK(!grid.slots().contains({0, 0}));
     TEST_CHECK((fs::status(state).permissions() & fs::perms::others_read) == fs::perms::none);
 
     // A group can slide over its own cells without swapping files.
     const Selection row{{1, 0}, {1, 1}, {1, 2}};
-    TEST_CHECK(layout.snap(row, 0, 900, 600, 120, 80) == Cell{3, 0});
-    TEST_CHECK(layout.move(files, {{1, 1}, {1, 2}}, {2, -1}));
+    TEST_CHECK(grid.snap(grid, row, 0, 900, 600, 120, 80) == Cell{3, 0});
+    TEST_CHECK(layout.move(files, grid, grid, {{1, 1}, {1, 2}}, {2, -1}));
     const Selection column{{3, 0}, {3, 1}};
-    TEST_CHECK(layout.snap(column, 0, 0, 80, 120, 80) == Cell{0, 1});
-    TEST_CHECK(layout.move(files, column, {0, 1}));
+    TEST_CHECK(grid.snap(grid, column, 0, 0, 80, 120, 80) == Cell{0, 1});
+    TEST_CHECK(layout.move(files, grid, grid, column, {0, 1}));
 
     std::ranges::reverse(files);
     files.insert(files.begin(), DesktopFile{.path = "/Desk/added"});
     DesktopIconLayout restored(state);
-    restored.arrange(files, 2, 3);
-    TEST_CHECK(restored.slots().size() == files.size());
-    TEST_CHECK(restored.slots().at({1, 0}) == 1);
-    restored.arrange(files, 5, 3);
-    TEST_CHECK(restored.slots().at({3, 1}) == 4);
-    TEST_CHECK(restored.slots().at({3, 2}) == 3);
-    TEST_CHECK(restored.slots().at({0, 0}) == 0);
+    restored.setOutputs({"DP-1"}, "");
+    restored.arrange(grid, files, 2, 3);
+    TEST_CHECK(grid.slots().size() == files.size());
+    TEST_CHECK(grid.slots().at({1, 0}) == 1);
+    restored.arrange(grid, files, 5, 3);
+    TEST_CHECK(grid.slots().at({3, 1}) == 4);
+    TEST_CHECK(grid.slots().at({3, 2}) == 3);
+    TEST_CHECK(grid.slots().at({0, 0}) == 0);
+  }
+
+  void displays(const fs::path& state) {
+    std::vector<DesktopFile> files{{.path = "a"}, {.path = "b"}, {.path = "c"}, {.path = "d"}};
+    DesktopIconLayout layout(state);
+    DesktopIconLayout::Grid left("DP-1");
+    DesktopIconLayout::Grid right("DP-2");
+    const auto both = [&](const DesktopIconLayout& model) {
+      model.arrange(left, files, 3, 3);
+      model.arrange(right, files, 2, 2);
+      TEST_CHECK(left.slots().size() + right.slots().size() == files.size());
+    };
+    layout.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    both(layout);
+    TEST_CHECK(right.slots().empty());
+    TEST_CHECK(!right.snap(left, {{0, 0}, {0, 1}, {0, 2}}, 0, 0, 0, 120, 80));
+    TEST_CHECK(!layout.move(files, left, right, {{0, 0}, {0, 1}, {0, 2}}, {}));
+    TEST_CHECK(left.slots().size() == files.size());
+    // An identical row and column on another display is a real move.
+    const Selection pair{{0, 0}, {0, 1}};
+    TEST_CHECK(right.snap(left, pair, 0, 0, 0, 120, 80) == Cell{});
+    TEST_CHECK(layout.move(files, left, right, pair, {}));
+    TEST_CHECK(right.slots().at({0, 1}) == 1);
+    TEST_CHECK(!layout.move(files, left, right, {{1, 0}}, {-1, 0}));
+    TEST_CHECK(right.snap(left, {{1, 0}}, 0, -120, 0, 120, 80) == Cell{});
+    TEST_CHECK(layout.move(files, left, right, {{1, 0}}, {}));
+    TEST_CHECK(layout.move(files, left, left, {{0, 2}}, {0, -2}));
+
+    DesktopIconLayout restored(state);
+    restored.setOutputs({"DP-2", "DP-1"}, "DP-1");
+    both(restored);
+    TEST_CHECK(left.slots().at({0, 0}) == 2);
+    TEST_CHECK(right.slots().at({0, 0}) == 0);
+    TEST_CHECK(right.slots().at({1, 0}) == 3);
+
+    restored.setOutputs({"DP-1"}, "DP-1");
+    restored.arrange(left, files, 3, 3);
+    TEST_CHECK(left.slots().size() == files.size());
+    TEST_CHECK(left.slots().at({0, 0}) == 2);
+    TEST_CHECK(restored.move(files, left, left, {{0, 0}}, {2, 1}));
+    restored.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    both(restored);
+    TEST_CHECK(right.slots().at({0, 0}) == 0);
+    TEST_CHECK(right.slots().at({0, 1}) == 1);
+    TEST_CHECK(left.slots().at({2, 1}) == 2);
+
+    files.push_back({.path = "new"});
+    restored.setOutputs({"DP-1", "DP-2"}, "DP-2");
+    both(restored);
+    TEST_CHECK(left.slots().empty());
+    TEST_CHECK(right.slots().at({0, 0}) == 0);
+    TEST_CHECK(right.slots().size() == files.size());
+    restored.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    both(restored);
+    TEST_CHECK(left.slots().at({2, 1}) == 2);
+    TEST_CHECK(left.slots().at({0, 0}) == 4);
+    TEST_CHECK(right.slots().size() == 3);
   }
 
   void overflow(const fs::path& state) {
     const std::vector<DesktopFile> files{{.path = "a"}, {.path = "b"}, {.path = "c"}, {.path = "d"}, {.path = "e"}};
     std::ofstream(state) << R"({"a":[1,0],"b":[1,0],"c":[-1,0],"d":[1234567890123,1],"e":"bad"})";
     DesktopIconLayout layout(state);
-    layout.arrange(files, 2, 2);
-    TEST_CHECK(layout.maxScroll() == 1);
-    TEST_CHECK(layout.slots().size() == files.size());
-    TEST_CHECK(layout.slots().at({1, 0}) == 0);
+    DesktopIconLayout::Grid grid("DP-1");
+    layout.setOutputs({"DP-1"}, "");
+    layout.arrange(grid, files, 2, 2);
+    TEST_CHECK(grid.maxScroll() == 1);
+    TEST_CHECK(grid.slots().size() == files.size());
+    TEST_CHECK(grid.slots().at({1, 0}) == 0);
     // A full viewport must not snap onto an invisible column.
-    TEST_CHECK(layout.snap({{1, 0}}, 0, 100, 100, 100, 100) == Cell{});
-    TEST_CHECK(layout.snap({{1, 0}}, 1, 100, 100, 100, 100) == Cell{1, 1});
+    TEST_CHECK(grid.snap(grid, {{1, 0}}, 0, 100, 100, 100, 100) == Cell{});
+    TEST_CHECK(grid.snap(grid, {{1, 0}}, 1, 100, 100, 100, 100) == Cell{1, 1});
     std::ofstream(state) << "{";
     DesktopIconLayout reset(state);
-    reset.arrange(files, 2, 2);
-    TEST_CHECK(reset.slots().at({0, 0}) == 0);
+    reset.setOutputs({"DP-1"}, "");
+    reset.arrange(grid, files, 2, 2);
+    TEST_CHECK(grid.slots().at({0, 0}) == 0);
   }
 } // namespace
 
@@ -78,6 +141,7 @@ int main() {
   TEST_CHECK(::mkdtemp(pattern.data()));
   const fs::path dir = pattern;
   groupMoves(dir / "layout.json");
+  displays(dir / "displays.json");
   overflow(dir / "overflow.json");
   fs::remove_all(dir);
 }

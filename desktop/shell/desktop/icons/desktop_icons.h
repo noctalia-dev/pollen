@@ -2,10 +2,12 @@
 
 #include "shell/desktop/icons/desktop_folder.h"
 
+#include <map>
 #include <memory>
 
 class Bar;
 class ConfigService;
+class DesktopIconLayout;
 class PollSource;
 class RenderContext;
 class WaylandConnection;
@@ -26,12 +28,13 @@ public:
 
 private:
   struct Grid;
-  void syncGrid();
+  void syncGrids();
 
   WaylandConnection& m_wayland;
   RenderContext& m_renderer;
   ConfigService& m_config;
   const Bar& m_bar;
   DesktopFolder m_folder;
-  std::unique_ptr<Grid> m_grid;
+  std::unique_ptr<DesktopIconLayout> m_layout;
+  std::map<wl_output*, std::unique_ptr<Grid>> m_grids;
 };

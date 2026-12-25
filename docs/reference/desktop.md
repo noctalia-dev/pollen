@@ -10,9 +10,11 @@ label: Desktop icons and widgets
 
 ## `[desktop_icons]`
 
-Pollen shows the contents of your XDG Desktop folder on one display. It skips hidden files and leaves the desktop empty if the folder points to your home directory. If the icons fill the display, scroll over them to see more.
+Pollen shows the contents of your XDG Desktop folder. It skips hidden files and leaves the desktop empty if the folder points to your home directory. If the icons fill the display, scroll over them to see more.
 
-Click an icon to select it, or drag a rectangle from empty space to select several. Drag any selected icon to move the group. The outlines show where the icons will land. Pollen snaps the group to the nearest free space, keeps the other icons in place and remembers the layout after you sign out. Click empty space to clear the selection.
+Click an icon to select it, or drag a rectangle from empty space to select several. Drag any selected icon to move the group, even to another display. The outlines show the nearest free space where the group fits. Click empty space to clear the selection.
+
+New icons appear on your preferred display. When you drag an icon to another display, it stays there even if you change your preference. If you disconnect that display, Pollen moves its icons to an available screen and restores their positions when you reconnect it.
 
 Shortcuts use the name and icon in their `.desktop` file. Double-click to launch an executable application shortcut owned by you or root. Pollen shows other shortcuts in the file manager, including any that a group or other users can edit. Double-click a regular file to open it with its default app.
 
@@ -20,7 +22,7 @@ Shortcuts use the name and icon in their `.desktop` file. Double-click to launch
 | --- | --- | --- | --- |
 | `enabled` | bool | `false` | Show files and folders on the desktop. |
 | `size` | string | `"medium"` | Choose `small` (32 px), `medium` (48 px) or `large` (64 px). |
-| `output` | string | `""` | Preferred connector, such as `"DP-1"`. An empty value selects a display automatically. If you disconnect the preferred display, icons move to another display until you reconnect it. |
+| `output` | string | `""` | Preferred connector, such as `"DP-1"`, for new icons and icons you haven't moved between displays. Leave empty to select a display automatically. |
 
 ## Desktop widgets
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/config_types.h"
+#include "shell/desktop/desktop_output.h"
 #include "shell/desktop/widget_transform.h"
 #include "wayland/wayland_connection.h"
 
@@ -21,10 +22,7 @@ namespace desktop_widgets {
     outScaleY = state.flipY ? -1.0F : 1.0F;
   }
 
-  // Only xdg-output reports the compositor's post-transform, fractionally scaled logical size.
-  inline bool usableOutput(const WaylandOutput& output) {
-    return output.done && output.output != nullptr && output.logicalWidth > 0 && output.logicalHeight > 0;
-  }
+  using desktop_output::usableOutput;
 
   inline float outputLogicalWidth(const WaylandOutput& output) { return static_cast<float>(output.logicalWidth); }
   inline float outputLogicalHeight(const WaylandOutput& output) { return static_cast<float>(output.logicalHeight); }

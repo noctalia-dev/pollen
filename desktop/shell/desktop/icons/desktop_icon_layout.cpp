@@ -31,68 +31,111 @@ DesktopIconLayout::DesktopIconLayout(std::filesystem::path statePath) : m_stateP
     return n.is_number_unsigned() && n.get<std::uint64_t>() <= std::numeric_limits<int>::max();
   };
   for (const auto& [key, value] : saved.items()) {
-    if (value.is_array() && value.size() == 2 && valid(value[0]) && valid(value[1])) {
-      m_saved.emplace(StringUtils::urlDecode(key), Cell{value[0].get<int>(), value[1].get<int>()});
+    if (value.is_array()
+        && (value.size() == 2 || (value.size() == 3 && value[2].is_string()))
+        && valid(value[0])
+        && valid(value[1])) {
+      m_saved.emplace(
+          StringUtils::urlDecode(key),
+          Position{
+              {value[0].get<int>(), value[1].get<int>()},
+              value.size() == 3 ? value[2].get<std::string>() : std::string{}
+          }
+      );
     }
   }
 }
 
 void DesktopIconLayout::save() const {
   auto entries = nlohmann::json::object();
-  for (const auto& [path, cell] : m_saved) {
+  for (const auto& [path, position] : m_saved) {
     // Filesystem paths can contain bytes that are not valid UTF-8 in JSON.
-    entries[StringUtils::urlEncode(path.native())] = {cell.column, cell.row};
+    auto& entry = entries[StringUtils::urlEncode(path.native())];
+    entry = {position.cell.column, position.cell.row};
+    if (!position.output.empty()) {
+      entry.push_back(position.output);
+    }
   }
   if (m_statePath.empty() || !writeTextFileAtomic(m_statePath, entries.dump(), FileUtils::privateFileMode())) {
     kLog.warn("could not save desktop icon positions to '{}'", m_statePath.string());
   }
 }
 
-bool DesktopIconLayout::fits(Cell cell) const {
+bool DesktopIconLayout::Grid::fits(Cell cell) const {
   return cell.column >= 0 && cell.column < m_columns && cell.row >= 0 && cell.row < m_rows;
 }
 
-void DesktopIconLayout::arrange(std::span<const DesktopFile> files, int columns, int rows) {
-  m_rows = std::max(rows, 1);
-  m_visibleColumns = std::max(columns, 1);
-  m_columns = std::max(m_visibleColumns, (static_cast<int>(files.size()) + m_rows - 1) / m_rows);
-  m_slots.clear();
+bool DesktopIconLayout::setOutputs(std::vector<std::string> outputs, const std::string& preferred) {
+  const auto resolved = outputs.empty() || std::ranges::contains(outputs, preferred) ? preferred : outputs.front();
+  if (m_outputs == outputs && m_preferred == resolved) {
+    return false;
+  }
+  m_outputs = std::move(outputs);
+  m_preferred = resolved;
+  return true;
+}
 
-  // Reserve saved cells before filling gaps. A smaller output only changes this projection.
-  std::vector<std::size_t> unplaced;
+void DesktopIconLayout::arrange(Grid& grid, std::span<const DesktopFile> files, int columns, int rows) const {
+  std::vector<std::size_t> pinned;
+  std::vector<std::size_t> local;
+  std::vector<std::size_t> displaced;
   for (std::size_t i = 0; i < files.size(); ++i) {
     const auto it = m_saved.find(files[i].path);
-    if (it == m_saved.end() || !fits(it->second) || !m_slots.emplace(it->second, i).second) {
-      unplaced.push_back(i);
+    if (it != m_saved.end() && it->second.output == grid.m_output && !it->second.output.empty()) {
+      pinned.push_back(i);
+    } else if (grid.m_output == m_preferred) {
+      if (it == m_saved.end() || it->second.output.empty()) {
+        local.push_back(i);
+      } else if (!std::ranges::contains(m_outputs, it->second.output)) {
+        displaced.push_back(i);
+      }
     }
   }
+
+  grid.m_rows = std::max(rows, 1);
+  grid.m_visibleColumns = std::max(columns, 1);
+  const int count = static_cast<int>(pinned.size() + local.size() + displaced.size());
+  grid.m_columns = std::max(grid.m_visibleColumns, (count + grid.m_rows - 1) / grid.m_rows);
+  grid.m_slots.clear();
+
+  // Reserve explicit drops first. A disconnected screen borrows only the remaining space.
+  std::vector<std::size_t> unplaced;
+  const auto reserve = [&](std::size_t i) {
+    const auto it = m_saved.find(files[i].path);
+    if (it == m_saved.end() || !grid.fits(it->second.cell) || !grid.m_slots.emplace(it->second.cell, i).second) {
+      unplaced.push_back(i);
+    }
+  };
+  std::ranges::for_each(pinned, reserve);
+  std::ranges::for_each(local, reserve);
+  unplaced.append_range(displaced);
   Cell next;
   for (const auto i : unplaced) {
-    while (m_slots.contains(next)) {
-      if (++next.row == m_rows) {
+    while (grid.m_slots.contains(next)) {
+      if (++next.row == grid.m_rows) {
         next.row = 0;
         ++next.column;
       }
     }
-    m_slots.emplace(next, i);
+    grid.m_slots.emplace(next, i);
   }
 }
 
-DesktopIconCell DesktopIconLayout::snap(
-    const Selection& selection, int firstColumn, float dx, float dy, float width, float height
+std::optional<DesktopIconCell> DesktopIconLayout::Grid::snap(
+    const Grid& source, const Selection& selection, int firstColumn, float dx, float dy, float width, float height
 ) const {
   if (selection.empty()) {
-    return {};
+    return std::nullopt;
   }
   const auto origin = *selection.begin();
   const auto available = [&](Cell target) {
     return fits(target)
         && target.column >= firstColumn
         && target.column < firstColumn + m_visibleColumns
-        && (!m_slots.contains(target) || selection.contains(target));
+        && (!m_slots.contains(target) || (&source == this && selection.contains(target)));
   };
-  Cell best;
-  float distance = dx * dx + dy * dy;
+  std::optional<Cell> best;
+  float distance = std::numeric_limits<float>::max();
   for (int column = firstColumn; column < firstColumn + m_visibleColumns; ++column) {
     for (int row = 0; row < m_rows; ++row) {
       const Cell offset{column - origin.column, row - origin.row};
@@ -108,26 +151,54 @@ DesktopIconCell DesktopIconLayout::snap(
   return best;
 }
 
-bool DesktopIconLayout::move(std::span<const DesktopFile> files, const Selection& selection, Cell offset) {
-  if (offset == Cell{} || selection.empty()) {
+bool DesktopIconLayout::move(
+    std::span<const DesktopFile> files, Grid& source, Grid& destination, const Selection& selection, Cell offset
+) {
+  const bool crossing = &source != &destination;
+  if ((!crossing && offset == Cell{}) || selection.empty()) {
     return false;
   }
-  // Move the entire group at once. A destination can be another selected icon's old cell.
-  std::map<Cell, std::size_t> slots;
-  std::map<std::filesystem::path, Cell> positions;
-  for (const auto& [cell, index] : m_slots) {
-    const bool moving = selection.contains(cell);
-    const auto target = moving ? cell + offset : cell;
-    if (!fits(target) || !slots.emplace(target, index).second) {
+  for (const auto cell : selection) {
+    const auto target = cell + offset;
+    if (!source.m_slots.contains(cell)
+        || !destination.fits(target)
+        || (destination.m_slots.contains(target) && (crossing || !selection.contains(target)))) {
       return false;
     }
-    // Pin the other files too, but preserve their preferred cells on a temporarily smaller output.
-    const auto& path = files[index].path;
-    const auto saved = m_saved.find(path);
-    positions.emplace(path, !moving && saved != m_saved.end() && !fits(saved->second) ? saved->second : target);
   }
-  m_slots = std::move(slots);
-  m_saved = std::move(positions);
+
+  // Remove the whole selection before inserting it so a group can slide over its own cells.
+  std::map<Cell, std::size_t> moved;
+  for (const auto cell : selection) {
+    const auto index = source.m_slots.at(cell);
+    source.m_slots.erase(cell);
+    const auto target = cell + offset;
+    moved.emplace(target, index);
+    auto& saved = m_saved[files[index].path];
+    saved.cell = target;
+    if (crossing) {
+      saved.output = destination.m_output;
+    }
+  }
+
+  const auto remember = [&](const Grid& grid) {
+    for (const auto& [cell, index] : grid.m_slots) {
+      auto& saved = m_saved[files[index].path];
+      if ((saved.output.empty() || saved.output == grid.m_output) && grid.fits(saved.cell)) {
+        saved.cell = cell;
+      }
+    }
+  };
+  remember(source);
+  if (crossing) {
+    remember(destination);
+  }
+  destination.m_slots.merge(moved);
+  std::set<std::filesystem::path> paths;
+  for (const auto& file : files) {
+    paths.insert(file.path);
+  }
+  std::erase_if(m_saved, [&](const auto& entry) { return !paths.contains(entry.first); });
   save();
   return true;
 }
