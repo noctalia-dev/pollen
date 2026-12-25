@@ -587,20 +587,8 @@ namespace pollen {
     return s.surface() && !m_barScope.empty() && (it == overrides.end() || !it->second.contains(s.id));
   }
 
-  bool Model::canResetInherited(const Setting& s) const { return supported(s) && changed(s); }
-
-  void Model::resetInherited(const Setting& s) {
-    if (!m_barScope.empty()) {
-      if (s.storage == Storage::Widget) {
-        resetWidgetField(s);
-      } else if (s.surface()) {
-        resetSurfaceField(s);
-      }
-    }
-  }
-
   void Model::resetSurfaceField(const Setting& s) {
-    if (!canResetInherited(s)) {
+    if (!supported(s) || !changed(s)) {
       return;
     }
     auto& bar = m_bars[m_bar];

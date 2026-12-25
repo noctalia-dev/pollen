@@ -35,9 +35,10 @@ display changes. If another client changed the same setting, discard your
 pending edit to reload the latest values.
 
 Editing a shortcut saves only that keybind. Moving or removing an inherited
-shortcut disables the original keys with `"unbind"`. **Restore inherited
-shortcut** removes a keybind override. Editing an ordered list such as window
-rules saves the entire list. **Reset page** restores the inherited settings.
+shortcut disables the original keys with `"unbind"`. Editing an ordered list such
+as window rules saves the entire list. The reset arrow beside a name removes its
+overrides and appears only when there are some. The desktop drops an override that
+changes nothing, so returning to the default also clears the arrow.
 
 Settings sends confirmations, warnings and errors to the desktop notification
 service. If the service is unavailable, messages appear in the window.
@@ -110,7 +111,7 @@ a compositor.
   pair a device or reconnect.
 - Open **Profile** at the bottom of the sidebar. Settings reads the display
   name and photo from AccountsService when available. Choose **Photo** to
-  browse local images. **Reset page** restores the original profile.
+  browse local images. The reset arrow beside **Desktop appearance** restores the original.
   Edits never update the system account.
 - Press **Ctrl+F** to search and **Enter** to open the first result.
   Settings opens the matching section and highlights the control.

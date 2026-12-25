@@ -180,8 +180,12 @@ void ToplevelSurface::showWindowMenu(std::uint32_t serial, std::int32_t x, std::
   }
 }
 
+void ToplevelSurface::setCloseRequestCallback(std::function<bool()> callback) {
+  m_closeRequestCallback = std::move(callback);
+}
+
 void ToplevelSurface::close() {
-  if (!isRunning()) {
+  if (!isRunning() || (m_closeRequestCallback && !m_closeRequestCallback())) {
     return;
   }
   setRunning(false);

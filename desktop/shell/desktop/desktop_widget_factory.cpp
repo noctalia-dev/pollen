@@ -358,7 +358,7 @@ std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
 
   if (type == "button") {
     auto widget = std::make_unique<DesktopButtonWidget>(DesktopButtonWidget::Options{
-        .glyph = getStringSetting(settings, "glyph"),
+        .glyph = getStringSetting(settings, "glyph", "heart"),
         .label = getStringSetting(settings, "label"),
         .command = getStringSetting(settings, "command"),
         .variant = getButtonVariant(settings),

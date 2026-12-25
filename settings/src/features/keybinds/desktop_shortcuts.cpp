@@ -65,25 +65,19 @@ namespace pollen {
       });
       recorder->setTabFocusKey(std::format("{}-{}", field.id, index));
       line->addChild(std::move(recorder));
-      if (!add) {
-        const bool last = chords.size() == 1;
+      // An empty binding list means the built-in shortcuts, not an unbound action, so the last one stays.
+      if (!add && chords.size() > 1) {
         auto remove = button(
             "", "x",
             [&model = page.model, &controls, &field, index] {
-              const auto& current = std::get<StringList>(model.get(field));
-              // An empty binding list means the built-in shortcuts, not an unbound action.
-              if (current.size() == 1) {
-                controls.change(field, field.initial);
-                return;
-              }
-              auto next = current;
+              auto next = std::get<StringList>(model.get(field));
               next.erase(next.begin() + index);
               controls.change(field, std::move(next));
             },
             ButtonVariant::Ghost, Style::controlHeightSm
         );
-        remove->setEnabled(enabled && (!last || page.model.get(field) != field.initial));
-        remove->setTooltip(i18n::tr(last ? "settings.keybinds.restore-built-in" : "settings.keybinds.remove"));
+        remove->setEnabled(enabled);
+        remove->setTooltip(i18n::tr("settings.keybinds.remove"));
         line->addChild(std::move(remove));
       }
       card.addChild(std::move(line));
@@ -104,16 +98,13 @@ namespace pollen {
       auto header = row();
       header->addChild(copyBlock(field.title(), field.description(), Style::fontSizeBody));
       if (page.model.changed(field)) {
-        auto reset = button(
-            "", "refresh",
-            [&model = page.model, &config = page.config, &field] {
-              if (config.canEditDesktop() && model.state.reset(field.id)) {
+        auto reset =
+            resetButton(field.title(), field.id + ".reset", [&model = page.model, &config = page.config, &field] {
+              if (config.canEditDesktop()) {
+                model.resetField(field);
                 config.commit(field);
               }
-            },
-            ButtonVariant::Ghost, Style::controlHeightSm
-        );
-        reset->setTooltip(i18n::tr("settings.window.restore-default"));
+            });
         reset->setEnabled(controls.controlEnabled(field));
         header->addChild(std::move(reset));
       }

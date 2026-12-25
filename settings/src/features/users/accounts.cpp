@@ -1,6 +1,7 @@
 #include "features/users/accounts.h"
 
 #include "ipc/accounts.h"
+#include "platform/authorization.h"
 #include "render/codecs/image_encoder.h"
 #include "render/core/image_decoder.h"
 #include "util/string_utils.h"
@@ -52,14 +53,10 @@ namespace pollen::users {
             120000, cancel, &error
         );
         if (!reply) {
-          g_autofree char* remote = g_dbus_error_get_remote_error(error);
-          if (g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_ACCESS_DENIED)
-              || g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_AUTH_FAILED)
-              || g_strcmp0(remote, "org.freedesktop.Accounts.Error.PermissionDenied") == 0
-              || g_strcmp0(remote, "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired") == 0
-              || g_strcmp0(remote, "org.freedesktop.PolicyKit1.Error.Cancelled") == 0) {
+          if (authorizationDenied(error)) {
             return std::unexpected(Error::Denied);
           }
+          g_autofree char* remote = g_dbus_error_get_remote_error(error);
           if (g_strcmp0(remote, "org.freedesktop.Accounts.Error.UserExists") == 0) {
             return std::unexpected(Error::Exists);
           }

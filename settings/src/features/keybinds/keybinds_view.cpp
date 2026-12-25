@@ -26,6 +26,9 @@ namespace pollen {
   KeybindsEditor::KeybindsEditor(KeybindsHost host) : m_host(std::move(host)) {}
 
   void KeybindsEditor::addList(Flex& content, float contentWidth) {
+    if (!actionsLoaded()) {
+      content.addChild(infoBox(i18n::tr("settings.keybinds.actions-unavailable")));
+    }
     auto section = column(Style::spaceSm);
     auto heading = row(Style::spaceSm);
     heading->addChild(
@@ -51,9 +54,8 @@ namespace pollen {
             .configure = [](Input& field) { field.inputArea()->setTabFocusKey("keybind-filter"); },
         })
     );
-    std::vector<std::string> groups{"All",     "Apps",       "Media & brightness", "Focus",      "Move & size",
-                                    "Windows", "Workspaces", "Overview",           "Scratchpad", "Screencasting",
-                                    "System"};
+    auto groups = actionGroups();
+    groups.emplace_back("Media & brightness"); // Desktop commands the list recognizes. See keybindGroup().
     filter->addChild(
         ui::select({
             .options = optionLabels(groups),
@@ -128,13 +130,15 @@ namespace pollen {
       editButton->inputArea()->setTabFocusKey(std::format("edit-keybind-{}", i));
       editButton->setTooltip(i18n::tr("settings.keybinds.edit"));
       line->addChild(std::move(editButton));
-      const bool reset = !isDefault && m_host.model.keybinds.hasDefault(i);
-      auto remove = button(
-          "", reset ? "arrow-back-up" : "trash", [this, i] { this->remove(i); }, ButtonVariant::Ghost,
-          Style::controlHeightSm
-      );
-      remove->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.keybinds.remove"));
-      line->addChild(std::move(remove));
+      if (!isDefault && m_host.model.keybinds.hasDefault(i)) {
+        line->addChild(resetButton(keybindActionLabel(keybind), std::format("reset-keybind-{}", i), [this, i] {
+          remove(i);
+        }));
+      } else {
+        auto trash = button("", "trash", [this, i] { remove(i); }, ButtonVariant::Ghost, Style::controlHeightSm);
+        trash->setTooltip(i18n::tr("settings.keybinds.remove"));
+        line->addChild(std::move(trash));
+      }
       list->addChild(std::move(line));
     }
     if (!hasMatches) {
@@ -156,17 +160,21 @@ namespace pollen {
 
   void KeybindsEditor::remove(std::size_t index, std::string_view target) {
     const bool reset = !m_host.model.keybinds.isDefault(index) && m_host.model.keybinds.hasDefault(index);
+    const auto name = keybindActionLabel(m_host.model.keybinds.items().at(index));
     if (!m_host.model.restoreKeybind(index, target)) {
       openScratchpadPrompt(
           m_host.dialogs,
-          {i18n::tr("settings.scratchpads.restore"), i18n::tr("settings.window.restore-default"),
+          {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset", "name", name),
            m_host.model.scratchpadTargets(), [this, index](std::string_view next) { remove(index, next); }}
       );
       return;
     }
     m_host.requestBody();
     if (m_host.saveUmbriel()) {
-      m_host.feedback(i18n::tr(reset ? "settings.keybinds.restored" : "settings.keybinds.removed"), Notice::Success);
+      m_host.feedback(
+          reset ? i18n::tr("settings.window.reset-done", "name", name) : i18n::tr("settings.keybinds.removed"),
+          Notice::Success
+      );
     }
   }
 
@@ -236,12 +244,7 @@ namespace pollen {
                 },
             .addFilter =
                 [this](Flex& line) {
-                  StringList groups{"All"};
-                  for (const auto& action : actions()) {
-                    if (!std::ranges::contains(groups, action.group)) {
-                      groups.push_back(action.group);
-                    }
-                  }
+                  const auto groups = actionGroups();
                   line.addChild(
                       ui::select({
                           .options = optionLabels(groups),

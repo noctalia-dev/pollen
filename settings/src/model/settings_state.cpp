@@ -24,8 +24,7 @@ namespace pollen {
   }
 
   bool SettingsState::load(
-      std::string_view id, std::optional<ConfigValue> inherited, std::optional<ConfigValue> overrideValue,
-      bool resetOnMatch
+      std::string_view id, std::optional<ConfigValue> inherited, std::optional<ConfigValue> overrideValue
   ) {
     auto it = m_entries.find(id);
     if (it == m_entries.end() || it->second.state.pending()) {
@@ -47,7 +46,6 @@ namespace pollen {
         .savedOverride = overrideValue,
         .overrideValue = std::move(overrideValue),
         .displayed = std::move(*display),
-        .resetOnMatch = resetOnMatch,
     };
     return true;
   }
@@ -63,8 +61,11 @@ namespace pollen {
       return false;
     }
     auto& [field, state] = it->second;
+    // Umbriel includes its defaults in the inherited layer. The desktop drops redundant overrides itself.
     if (inherits(field, value)
-        || (state.resetOnMatch && state.inherited && displayValue(field, *state.inherited) == value)) {
+        || (field.storage == Storage::Compositor
+            && state.inherited
+            && displayValue(field, *state.inherited) == value)) {
       return reset(id);
     }
     // Returning a rounded control to its saved position preserves the exact wire value.

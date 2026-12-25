@@ -22,7 +22,7 @@ Settings shows saved values. Temporary changes made with `umbriel config set` ta
 
 Tables merge key by key, while ordered lists such as `[[window_rule]]` and `[[layer_rule]]` replace the base list as a whole when overridden. Multiple rules can match the same window, so their order matters.
 
-Most changes save automatically. In the [window rule editor](rules.md#windowrule), choose **Save rule**. On **Displays**, choose **Keep changes** to save the preview. **Reset page** removes the overrides for that page and leaves your entries in `config.toml` intact.
+Most changes save automatically. In the [window rule editor](rules.md#windowrule), choose **Save rule**. On **Displays**, choose **Keep changes** to save the preview. The reset arrow beside a page name removes the overrides for that page and leaves your entries in `config.toml` intact.
 
 ## Check your changes
 

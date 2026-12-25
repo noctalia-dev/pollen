@@ -35,7 +35,13 @@ namespace pollen {
   using namespace parts;
 
   namespace {
-    bool iconOnlyReset(const Page& page) { return page.id == page.domain || page.inlineSection(); }
+    // Names what a page's reset covers: not user accounts, the system clock or other bars.
+    std::string resetName(const Page& page, const Model& model) {
+      return page.view == PageView::Profile      ? i18n::tr("settings.users.desktop")
+          : page.extra == PageExtra::SystemClock ? i18n::tr("settings.time.reset")
+          : page.extra == PageExtra::BarManager  ? model.surfaceProfile().name
+                                                 : page.title();
+    }
   } // namespace
 
   Pages::Pages(PageHost page, PagesHost host)
@@ -76,8 +82,7 @@ namespace pollen {
                                        return field.page == page->id && m_page.model.changed(field);
                                      })
                                     : m_page.config.umbriel().writable() && m_page.model.keybinds.changed();
-      reset->setEnabled(can);
-      reset->setVisible(can || !iconOnlyReset(*page));
+      reset->setVisible(can);
     }
   }
 
@@ -131,14 +136,15 @@ namespace pollen {
   }
 
   void Pages::resetPage(const Page& current, std::string_view target) {
+    const auto done = i18n::tr("settings.window.reset-done", "name", resetName(current, m_page.model));
     if (current.view == PageView::Keybinds && m_host.keybinds.desktop) {
       for (const auto& field : settings()) {
         if (field.page == current.id && m_page.model.changed(field)) {
-          m_page.model.state.reset(field.id);
+          m_page.model.resetField(field);
         }
       }
       if (m_page.config.save(ConfigSync::Backend::Desktop)) {
-        m_page.toast.show(i18n::tr("settings.window.reset-done"), Notice::Success);
+        m_page.toast.show(done, Notice::Success);
       }
       m_page.requestBody(true);
       return;
@@ -150,7 +156,8 @@ namespace pollen {
     if (!m_page.model.resetPage(current.id, target, m_page.config.umbriel().writable())) {
       openScratchpadPrompt(
           m_page.dialogs,
-          {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"),
+          {i18n::tr("settings.scratchpads.reset"),
+           i18n::tr("settings.window.reset", "name", resetName(current, m_page.model)),
            m_page.model.scratchpadTargets(collectionKind(current.id) == CollectionKind::Scratchpads),
            [this, &current](std::string_view name) { resetPage(current, name); }}
       );
@@ -165,36 +172,20 @@ namespace pollen {
       return;
     }
     if (!current.inlineSection()) {
-      m_page.toast.show(i18n::tr("settings.window.reset-done"), Notice::Success);
+      m_page.toast.show(done, Notice::Success);
       return;
     }
     std::erase_if(removed, [this](const auto& item) {
       return m_page.model.state.find(item.first)->overrideValue == item.second;
     });
-    m_page.toast.show(
-        i18n::tr("settings.window.section-reset", "name", current.title()), Notice::Success,
-        [this, &current, removed = std::move(removed)] {
-          m_page.model.restoreOverrides(removed);
-          m_page.config.commitPage(current);
-        }
-    );
+    m_page.toast.show(done, Notice::Success, [this, &current, removed = std::move(removed)] {
+      m_page.model.restoreOverrides(removed);
+      m_page.config.commitPage(current);
+    });
   }
 
   std::unique_ptr<Button> Pages::resetButton(const Page& p) {
-    const bool section = iconOnlyReset(p);
-    auto reset = button(
-        section ? std::string{}
-                : i18n::tr(
-                      p.view == PageView::Profile             ? "settings.users.reset"
-                          : p.extra == PageExtra::SystemClock ? "settings.time.reset"
-                                                              : "settings.window.reset-page"
-                  ),
-        "refresh", [this, &p] { resetPage(p); }, ButtonVariant::Ghost, Style::controlHeightSm
-    );
-    if (section) {
-      reset->setTooltip(i18n::tr("settings.window.reset-section", "name", p.title()));
-    }
-    reset->inputArea()->setTabFocusKey("reset-" + p.id);
+    auto reset = parts::resetButton(resetName(p, m_page.model), "reset-" + p.id, [this, &p] { resetPage(p); });
     m_resetButtons.emplace_back(&p, reset.get());
     return reset;
   }
@@ -310,9 +301,11 @@ namespace pollen {
     if (m_page.navigation.sectionTarget() == &p) {
       m_page.layout.highlight = heading.get();
     }
-    auto title = sectionTitle(bars ? i18n::tr("settings.widgets.bar-options") : p.title());
-    title->setFlexGrow(1);
-    heading->addChild(std::move(title));
+    heading->addChild(sectionTitle(bars ? i18n::tr("settings.widgets.bar-options") : p.title()));
+    if (!bars && !unavailable && !network) {
+      heading->addChild(resetButton(p));
+    }
+    heading->addChild(ui::spacer());
     auto summary = column(0);
     if (p.extra == PageExtra::LayoutPicker) {
       auto picker = column(0);
@@ -337,12 +330,6 @@ namespace pollen {
         std::ranges::stable_partition(rest, [](const Setting* field) { return !field->placeholder(); });
         m_host.controls.addSections(body, rest, true);
       };
-    }
-    if (!bars && !unavailable && !network) {
-      // Keeps reset in one column and clear of the chevron, also where nothing expands.
-      const float clearance = Style::spaceMd + (more ? 0 : Style::controlHeightSm + Style::spaceXs);
-      heading->setPadding(0, clearance, 0, 0);
-      heading->addChild(resetButton(p));
     }
     if (p.id == "wallpaper") {
       summary->addChild(wallpaperRow());
@@ -457,7 +444,7 @@ namespace pollen {
     if (p.id == p.domain) {
       content.addChild(categoryBanner(m_page.renderer(), domain(p.domain), m_page.layout.width - 2));
     } else {
-      const bool resettable = !explanationOnly && p.extra != PageExtra::DefaultApps;
+      const bool resettable = !explanationOnly && p.extra != PageExtra::DefaultApps && p.view != PageView::Profile;
       const auto summary = explanationOnly ? std::string{}
           : p.view == PageView::Keybinds
           ? i18n::tr(m_host.keybinds.desktop ? "settings.keybinds.desktop-hint" : "settings.keybinds.global-hint")
@@ -504,7 +491,7 @@ namespace pollen {
     switch (p.view) {
     case PageView::Profile:
       m_host.controls.markHighlight(m_host.users.addList(content, m_page.renderer()), setting("shell.avatar_path"));
-      optionGroup(content, i18n::tr("settings.users.desktop"))
+      optionGroup(content, i18n::tr("settings.users.desktop"), {}, nullptr, resetButton(p))
           .addChild(m_host.controls.settingRow(setting("shell.circular_avatar")));
       return;
     case PageView::Rules:

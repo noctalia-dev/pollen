@@ -31,6 +31,8 @@ public:
   bool initialize(wl_output* output, const ToplevelSurfaceConfig& config);
 
   void setClosedCallback(std::function<void()> callback);
+  // Asked before the window closes. Returning false keeps it open.
+  void setCloseRequestCallback(std::function<bool()> callback);
   void setMinSize(std::uint32_t minWidth, std::uint32_t minHeight);
   void beginMove(std::uint32_t serial);
   void beginResize(std::uint32_t serial, std::uint32_t edges);
@@ -39,7 +41,7 @@ public:
   void toggleFullscreen();
   void setTitle(const std::string& title);
   void showWindowMenu(std::uint32_t serial, std::int32_t x, std::int32_t y);
-  // Stops the window and notifies its owner once; does not destroy this object.
+  // Unless the close request is refused, stops the window and notifies its owner once; does not destroy this object.
   void close();
 
   // Borrowed role access. Register hooks before initialize(): created runs before the
@@ -71,6 +73,7 @@ private:
   xdg_surface* m_xdgSurface = nullptr;
   xdg_toplevel* m_toplevel = nullptr;
   std::function<void()> m_closedCallback;
+  std::function<bool()> m_closeRequestCallback;
   std::function<void(xdg_toplevel*)> m_roleCreatedCallback;
   std::function<void()> m_roleDestroyingCallback;
   std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);

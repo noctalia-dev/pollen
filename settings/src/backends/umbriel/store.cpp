@@ -55,6 +55,24 @@ namespace pollen::umbriel {
       return readOutputs(model, saved, base, outputs);
     }
 
+    void readActions(const std::string& socket) {
+      const auto reply = ipc::actions(socket, deadline());
+      if (!reply) {
+        logWarn("Umbriel action list unavailable: {}", reply.error());
+        return;
+      }
+      std::vector<ActionInfo> actions;
+      try {
+        for (const auto& item : *reply) {
+          actions.push_back({item.at("name"), item.at("arguments"), item.at("summary"), item.at("group")});
+        }
+      } catch (const Json::exception& e) {
+        logWarn("Unsupported Umbriel action list: {}", e.what());
+        return;
+      }
+      loadActions(std::move(actions));
+    }
+
     void applyEdits(Json& next, const Json& base, const SettingsState& state, const SettingsState::Edits& edits) {
       for (const auto& [id, value] : edits) {
         if (!setting(id).umbriel.scalarParent) {
@@ -181,6 +199,10 @@ namespace pollen::umbriel {
       if (selected < group.entries.size()) {
         group.selected = selected;
       }
+    }
+    // The list cannot change while this Umbriel runs, and Settings ends with it.
+    if (path.is_string() && !actionsLoaded()) {
+      readActions(snapshot.socket);
     }
     m_inventory = monitors;
     m_feedback = std::move(snapshot.feedback).value_or(DisplayFeedback{});

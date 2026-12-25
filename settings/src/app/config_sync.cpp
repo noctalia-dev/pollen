@@ -58,6 +58,8 @@ namespace pollen {
         && location.page.empty()
         && m_host.navigation.query().empty();
     const bool readStyles = location.page == "templates" && m_host.navigation.query().empty();
+    // The desktop sends its templates when Settings first connects. Ask again if that request failed.
+    const bool readTemplates = readStyles && m_host.model.builtinTemplates.empty();
     const bool readFeedback = location.page == "displays" && m_host.navigation.query().empty();
     if (m_refresh || (!readUmbriel && !readDesktop && !readInputs && !readStyles) || !m_host.canRefresh()) {
       return;
@@ -67,7 +69,7 @@ namespace pollen {
     }
     m_refresh = std::make_shared<Refresh>();
     m_worker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop, readInputs, readStyles,
-                             readFeedback] {
+                             readTemplates, readFeedback] {
       auto read =
           []<class Store>(const Store& store, bool enabled, auto... args) -> std::optional<typename Store::Snapshot> {
         if (enabled) {
@@ -95,16 +97,16 @@ namespace pollen {
           qtColorSchemes = std::move(*result);
         }
       }
+      std::vector<Model::AppTemplate> templates;
+      if (readTemplates) {
+        templates = desktop::builtinTemplates(desktop::ipc::socketPath());
+      }
       DeferredCall::callLater([this, pending, inputs = std::move(inputs), gtkThemes = std::move(gtkThemes),
-                               qtColorSchemes = std::move(qtColorSchemes),
+                               qtColorSchemes = std::move(qtColorSchemes), templates = std::move(templates),
                                umbriel = read(m_umbriel, readUmbriel, readFeedback),
                                desktop = read(m_desktop, readDesktop)] mutable {
         auto refresh = pending.lock();
         if (!refresh) {
-          return;
-        }
-        if ((!umbriel && !desktop && !inputs && !gtkThemes && !qtColorSchemes) || !m_host.canRefresh()) {
-          m_refresh.reset();
           return;
         }
         refresh->umbriel = std::move(umbriel);
@@ -112,18 +114,18 @@ namespace pollen {
         refresh->inputs = std::move(inputs);
         refresh->gtkThemes = std::move(gtkThemes);
         refresh->qtColorSchemes = std::move(qtColorSchemes);
+        refresh->templates = std::move(templates);
+        if (refresh->empty() || !m_host.canRefresh()) {
+          m_refresh.reset();
+          return;
+        }
         m_host.refreshReady();
       });
     });
   }
 
   void ConfigSync::applyRefresh() {
-    if (!m_refresh
-        || (!m_refresh->umbriel
-            && !m_refresh->desktop
-            && !m_refresh->inputs
-            && !m_refresh->gtkThemes
-            && !m_refresh->qtColorSchemes)) {
+    if (!m_refresh || m_refresh->empty()) {
       return;
     }
     // Replace controls and the model entries they reference in the same frame.
@@ -164,9 +166,13 @@ namespace pollen {
     if (inputsChanged) {
       m_recordingInputs = std::move(*refresh->inputs);
     }
+    const bool templatesFound = !refresh->templates.empty();
+    if (templatesFound) {
+      m_host.model.builtinTemplates = std::move(refresh->templates);
+    }
     if (desktop) {
       m_host.applyEffects(Effect::Theme | Effect::Font | Effect::Language);
-    } else if (umbriel || inputsChanged || gtkChanged || qtChanged) {
+    } else if (umbriel || inputsChanged || gtkChanged || qtChanged || templatesFound) {
       m_host.rebuild();
     }
     if (refresh->staleDesktop && m_desktopDirty) {

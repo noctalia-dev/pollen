@@ -47,6 +47,9 @@ namespace pollen {
     explicit UsersPage(UsersHost host);
     ~UsersPage();
     void refresh();
+    // False while an account is being changed. Creating a user and setting its password are separate steps, and
+    // closing in between would leave the account locked.
+    bool canClose();
     users::Profile profile() const;
     std::unique_ptr<Box> avatar(Renderer& renderer, const users::Profile& person, float size);
     // Shows who is signed in, for the sidebar.

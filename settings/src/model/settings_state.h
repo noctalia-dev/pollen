@@ -21,7 +21,6 @@ namespace pollen {
       std::optional<ConfigValue> overrideValue;
       Value displayed;
       bool supported = true;
-      bool resetOnMatch = true;
 
       bool pending() const { return overrideValue != savedOverride; }
     };
@@ -33,10 +32,7 @@ namespace pollen {
 
     SettingsState();
     const State* find(std::string_view id) const;
-    bool load(
-        std::string_view id, std::optional<ConfigValue> inherited, std::optional<ConfigValue> overrideValue,
-        bool resetOnMatch = true
-    );
+    bool load(std::string_view id, std::optional<ConfigValue> inherited, std::optional<ConfigValue> overrideValue);
     void markUnsupported(const std::string& id);
     bool set(std::string_view id, const Value& value);
     bool reset(std::string_view id);

@@ -42,22 +42,27 @@ namespace pollen {
 
   } // namespace
 
-  SoundPage::SoundPage(PageHost page) : m_page(std::move(page)) {}
+  SoundPage::SoundPage(PageHost page) : m_page(std::move(page)), m_state(snapshot, [this] { show(); }) {}
 
-  void SoundPage::refresh() {
-    auto state = snapshot();
-    if (state != m_status) {
-      m_status = std::move(state);
-      m_refreshed = true;
+  void SoundPage::show() {
+    // The next refresh tries again when this one arrives during an edit.
+    if ((m_loading || *m_state.latest() != m_status) && visible() && m_page.canRefresh()) {
       m_page.requestBody(true);
     }
+  }
+
+  bool SoundPage::visible() const {
+    const auto* current = findPage(m_page.navigation.location().page);
+    return current && current->extra == PageExtra::Sound && m_page.navigation.query().empty();
   }
 
   void SoundPage::send(const Request& request) {
     if (std::holds_alternative<wire::Select>(request.change)) {
       stopTest();
     }
-    if (!applyAudio(request)) {
+    const bool applied = applyAudio(request);
+    m_state.reread();
+    if (!applied) {
       m_page.toast.show(i18n::tr("settings.sound.error"), Notice::Error);
     } else if (m_status) {
       if (const auto* balance = std::get_if<wire::Balance>(&request.change)) {
@@ -83,12 +88,12 @@ namespace pollen {
   }
 
   void SoundPage::addControls(Flex& content, std::unique_ptr<Node> volumeLimit) {
-    if (!std::exchange(m_refreshed, false)) {
-      m_status = snapshot();
-    }
+    m_state.refresh();
+    m_loading = !m_state.latest();
+    m_status = m_state.latest().value_or(std::nullopt);
     if (!m_status) {
       stopTest();
-      content.addChild(infoBox(i18n::tr("settings.sound.unavailable")));
+      content.addChild(infoBox(i18n::tr(m_loading ? "settings.sound.loading" : "settings.sound.unavailable")));
       optionGroup(content, {}).addChild(std::move(volumeLimit));
       return;
     }
@@ -238,6 +243,7 @@ namespace pollen {
           if (!applyAudio(wire::HardwareChange{selector, serial, option.index, option.name})) {
             m_page.toast.show(i18n::tr("settings.sound.error"), Notice::Error);
           }
+          m_state.reread();
           m_page.requestBody(true);
         },
     });
@@ -323,8 +329,7 @@ namespace pollen {
 
   void SoundPage::forget() {
     m_meter = nullptr;
-    const auto* current = findPage(m_page.navigation.location().page);
-    if (!current || current->extra != PageExtra::Sound || !m_page.navigation.query().empty()) {
+    if (!visible()) {
       stopTest();
     }
   }
@@ -333,8 +338,8 @@ namespace pollen {
     const bool input = kind == AudioTest::Kind::Microphone;
     const bool redraw = m_meter || input;
     stopTest();
-    // Device selection may have changed since the page was last refreshed.
-    const auto current = snapshot();
+    // Device selection may have changed since the page was built. The test itself fails when the device is gone.
+    const auto current = m_state.latest().value_or(std::nullopt);
     if (!current || (input ? current->input : current->output).serial != serial) {
       m_page.toast.show(i18n::tr("settings.sound.test-error"), Notice::Error);
       m_page.requestBody(true);
@@ -400,6 +405,7 @@ namespace pollen {
                   )) {
                 m_page.toast.show(i18n::tr("settings.sound.preset-error"), Notice::Error);
               }
+              m_state.reread();
               m_page.requestBody(true);
             },
         })

@@ -17,6 +17,28 @@ namespace pollen::desktop::ipc::network {
 
   bool editable(const Ip& ip) { return ip.method == automatic || ip.method == manual || ip.method == disabled; }
 
+  bool showsAddresses(const Ip& original, const Ip& draft) {
+    return draft.method == manual
+        || (draft.method == automatic
+            && original.method == automatic
+            && (!original.addresses.empty() || !original.gateway.empty()));
+  }
+
+  Profile profileForSave(const Edit& draft) {
+    auto profile = draft.updated;
+    for (bool ipv6 : {false, true}) {
+      auto& ip = ipv6 ? profile.ipv6 : profile.ipv4;
+      const auto& original = ipv6 ? draft.original.ipv6 : draft.original.ipv4;
+      if (ip.method == disabled) {
+        ip = original.method == disabled ? original : Ip{.method = disabled};
+      } else if (ip.method == automatic && !showsAddresses(original, ip)) {
+        ip.addresses.clear();
+        ip.gateway.clear();
+      }
+    }
+    return profile;
+  }
+
   std::expected<IpChanges, IpError> parseChanges(const Ip& before, const Ip& after, bool ipv6) {
     IpChanges result;
     if (before == after) {

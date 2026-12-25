@@ -45,6 +45,6 @@ You can rename or delete profiles you created in the editor, except `default`. D
 
 ## Start over
 
-Select a widget and choose **Reset to Defaults** to undo its custom styling. Press **Delete** to remove a widget you added in the editor. For widgets defined in your configuration file, you can hide them or reset them to the file’s settings.
+Select a widget and choose **Reset settings** to undo its custom styling. Press **Delete** to remove a widget you added in the editor. For widgets defined in your configuration file, **Reset settings** goes back to the file’s settings and **Reset widget** also restores its position. You can also hide them.
 
 If saving fails or the layout changed outside the editor, your edits stay visible. Retry the save or discard your edits.

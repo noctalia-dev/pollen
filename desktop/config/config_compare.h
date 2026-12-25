@@ -12,6 +12,8 @@ namespace pollen::desktop::config {
   std::optional<std::string> widgetSettingOverrideKey(const std::vector<std::string>& path);
   bool isPluginSettingOverridePath(const std::vector<std::string>& path);
 
+  // Compares numbers by value, so 12 equals 12.0.
+  bool widgetSettingEqual(const WidgetSettingValue& a, const WidgetSettingValue& b);
   // Semantic equality across full Config snapshots (compares numeric widget/plugin settings
   // numerically and resolves bar monitor overrides before comparing).
   bool configEqual(const Config& a, const Config& b);

@@ -14,6 +14,7 @@
 #include "features/widgets/widget_labels.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
+#include "model/setting_options.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
@@ -80,37 +81,27 @@ namespace pollen {
     }
     const bool widget = s.storage == Storage::Widget;
     const bool display = !model.monitorScope().empty();
+    if (display && s.surface() && !model.inherited(s)) {
+      copy->addChild(text(
+          i18n::tr("settings.controls.only-on-display", "name", model.monitorScope()), Style::fontSizeCaption,
+          ColorRole::Primary
+      ));
+    }
     // Dropdowns outside widgets list their default as an option. The font picker has no such entry.
-    // A bar field changed for one display offers "Use shared value" in its row instead.
     const bool resettable = widget ? (display || !s.inheritsFrom.empty()) && s.control != Control::Color
-                                   : s.control == Control::FontFamily && !(display && s.surface());
+                                   : s.control == Control::FontFamily || (display && s.surface());
     if (!resettable || !model.changed(s)) {
       return copy;
     }
-    auto reset = button(
-        "", "refresh",
-        [this, &s, widget] {
-          if (!m_page.config.canEditDesktop()) {
-            return;
-          }
-          if (widget) {
-            m_page.model.resetWidgetField(s);
-            m_page.config.commit(s);
-          } else {
-            change(s, std::string{});
-          }
-        },
-        ButtonVariant::Ghost, Style::controlHeightSm
-    );
-    reset->setTooltip(
-        i18n::tr(
-            widget                       ? (display ? "settings.controls.use-shared" : "settings.widgets.inherit")
-                : s.inheritsFrom.empty() ? "settings.options.system-default"
-                                         : "settings.controls.inherit"
-        )
-    );
+    auto reset = resetButton(s.title(), s.id + ".reset", [this, &s] {
+      if (!m_page.config.canEditDesktop()) {
+        return;
+      }
+      m_page.model.resetField(s);
+      m_page.config.commit(s);
+      m_host.previewChanged();
+    });
     reset->setEnabled(m_page.config.canEditDesktop());
-    reset->inputArea()->setTabFocusKey(s.id + ".reset");
     auto line = row(Style::spaceXs);
     line->setFlexGrow(1);
     line->addChild(std::move(copy));
@@ -147,7 +138,7 @@ namespace pollen {
       } else if (reset || groups.size() > 1 || group == "workspace-behavior") {
         title = i18n::tr("settings.navigation.groups." + group);
       }
-      auto& section = nested ? subgroup(content, title) : optionGroup(content, title, {}, std::move(reset));
+      auto& section = nested ? subgroup(content, title) : optionGroup(content, title, {}, nullptr, std::move(reset));
       addSettingRows(section, rows);
       if (group == "file-type-associations") {
         auto browse = linkRow(icon("search"), i18n::tr("settings.apps.browse"), [this] {
@@ -255,27 +246,6 @@ namespace pollen {
     if (rowWidth < 650) {
       copy->setFlexGrow(0);
     }
-    if (s.surface() && !m_page.model.monitorScope().empty() && !m_page.model.inherited(s)) {
-      auto status = row(Style::spaceXs);
-      status->addChild(text(
-          i18n::tr("settings.controls.only-on-display", "name", m_page.model.monitorScope()), Style::fontSizeCaption,
-          ColorRole::Primary
-      ));
-      auto useShared = button(
-          i18n::tr("settings.controls.use-shared"), "refresh",
-          [this, &s] {
-            if (!m_page.config.canEditDesktop()) {
-              return;
-            }
-            m_page.model.resetInherited(s);
-            m_page.config.commit(s);
-          },
-          ButtonVariant::Ghost, 24
-      );
-      useShared->setEnabled(m_page.config.canEditDesktop() && m_page.model.canResetInherited(s));
-      status->addChild(std::move(useShared));
-      copy->addChild(std::move(status));
-    }
     if (s.effects & Effect::KeybindModifier) {
       const auto count = m_page.model.keybinds.overlaps(std::get<std::string>(m_page.model.get(s))).size();
       if (count) {
@@ -360,177 +330,16 @@ namespace pollen {
       return select;
     }
     case Control::Segmented:
-    case Control::Choice: {
-      if (s.source == ChoiceSource::GtkThemes
-          || s.source == ChoiceSource::QtWidgetStyles
-          || s.source == ChoiceSource::QtColorSchemes
-          || s.source == ChoiceSource::IconThemes) {
-        const auto& id = std::get<std::string>(value);
-        auto apply = [this, &s](const std::string& next) { change(s, next); };
-        if (s.source == ChoiceSource::QtWidgetStyles || s.source == ChoiceSource::QtColorSchemes) {
-          const auto& catalog = m_page.config.qtColorSchemes();
-          const bool style = s.source == ChoiceSource::QtWidgetStyles;
-          const auto& inherited = style ? catalog.styleOverride : catalog.current;
-          auto current = id.empty() ? inherited : id;
-          std::map<std::string, std::string> choices;
-          for (const auto& [key, name] : style ? catalog.widgetStyles : catalog.schemes) {
-            if (style && StringUtils::equalsInsensitive(key, current)) {
-              current = key;
-            }
-            addThemeChoice(choices, name, key, current, inherited);
-          }
-          return themeField(m_page.renderer(), choices, current, id.empty(), width, active, apply);
-        }
-        if (s.source == ChoiceSource::GtkThemes) {
-          const auto& catalog = m_page.config.gtkThemes();
-          std::map<std::string, std::string> themes;
-          for (const auto& name : std::views::keys(catalog.themes)) {
-            themes.emplace(name, name);
-          }
-          const auto& current = id.empty() ? catalog.current : id;
-          return themeField(m_page.renderer(), themes, current, id.empty(), width, active, apply);
-        }
-        const auto& desktop = m_page.config.desktop();
-        const auto current = desktop.iconTheme(m_page.model);
-        auto line = row(Style::spaceMd);
-        line->addChild(apps::iconThemePreview(m_page.renderer(), current, m_page.requestLayout));
-        line->addChild(themeField(
-            m_page.renderer(), iconThemes(id, desktop.systemIconTheme()), current, id.empty(), width, active, apply
-        ));
-        return line;
-      }
-      auto choices = s.source == ChoiceSource::DisplayModes ? m_page.model.displayChoices(s)
-          : s.source == ChoiceSource::Palettes              ? m_page.model.palettes
-                                                            : s.choices;
-      if (s.source == ChoiceSource::AnimationCurves) {
-        for (const auto& name : m_page.model.animationCurves) {
-          if (!std::ranges::contains(choices, name)) {
-            choices.push_back(name);
-          }
-        }
-      }
-      if (m_page.model.editingRule(s)
-          && !s.alwaysInRule
-          && (choices.front() == "Any" || choices.front() == "Inherit")) {
-        choices.erase(choices.begin());
-      }
-      if (s.source == ChoiceSource::RecordingInputs) {
-        for (const auto& name : std::views::keys(m_page.config.recordingInputs())) {
-          choices.push_back(name);
-        }
-      }
-      if (s.source == ChoiceSource::Outputs) {
-        for (auto& name : m_page.model.outputNames()) {
-          if (!std::ranges::contains(choices, name)) {
-            choices.push_back(std::move(name));
-          }
-        }
-      }
-      std::string_view current = std::get<std::string>(value);
-      if (s.source == ChoiceSource::RecordingVideoCodecs) {
-        namespace rec = desktop::ipc::recording;
-        const auto& format =
-            std::get<std::string>(m_page.model.get(std::string("shell.") + rec::section + "." + rec::container));
-        std::erase_if(choices, [&](const auto& codec) { return !rec::supportsVideoCodec(format, codec); });
-        if (!rec::supportsVideoCodec(format, current)) {
-          current = std::get<std::string>(s.initial);
-        }
-      }
-      if (!std::ranges::contains(choices, current)) {
-        choices.emplace_back(current);
-      }
-      const auto index = static_cast<std::size_t>(std::ranges::find(choices, current) - choices.begin());
-      StringList labels;
+    case Control::Choice:
       switch (s.source) {
-      case ChoiceSource::Languages:
-        for (const auto& lang : s.choices) {
-          labels.push_back(
-              lang.empty() ? i18n::tr("settings.options.system-language") : i18n::tr("settings.languages." + lang)
-          );
-        }
-        break;
-      case ChoiceSource::RecordingInputs:
-        for (const auto& name : choices) {
-          if (name.empty()) {
-            labels.push_back(i18n::tr("settings.options.system-default"));
-          } else if (
-              auto it = m_page.config.recordingInputs().find(name); it != m_page.config.recordingInputs().end()
-          ) {
-            labels.push_back(it->second);
-          } else {
-            labels.push_back(i18n::tr("settings.options.recording-unavailable") + " · " + name);
-          }
-        }
-        break;
-      case ChoiceSource::SoundThemes:
-        for (const auto& id : s.choices) {
-          labels.push_back(soundThemes().at(id));
-        }
-        break;
-      case ChoiceSource::Palettes:
-      case ChoiceSource::Verbatim:
-        labels = choices;
-        break;
+      case ChoiceSource::GtkThemes:
+      case ChoiceSource::QtWidgetStyles:
+      case ChoiceSource::QtColorSchemes:
+      case ChoiceSource::IconThemes:
+        return themeControl(s, width, active);
       default:
-        if (s.widget) {
-          labels = s.widget->labels;
-          labels.insert(labels.end(), choices.begin() + std::ssize(labels), choices.end());
-        } else if (s.choiceLabelKeys.empty()) {
-          labels = optionLabels(choices);
-        } else {
-          for (const auto& choice : choices) {
-            const auto i = static_cast<std::size_t>(std::ranges::find(s.choices, choice) - s.choices.begin());
-            labels.push_back(i18n::tr(s.choiceLabelKeys.at(i)));
-          }
-        }
+        return choiceControl(s, rowWidth, width, active);
       }
-      if (s.source == ChoiceSource::Outputs && !choices.empty() && choices.front().empty()) {
-        labels.front() = optionLabel("Automatic");
-      }
-      if (s.alwaysInRule && choices.front() == "Inherit") {
-        labels.front() = i18n::tr("settings.rules.unchanged");
-      }
-      if (s.effects & Effect::KeybindModifier) {
-        for (std::size_t i = 0; i < choices.size(); ++i) {
-          const auto count = m_page.model.keybinds.overlaps(choices[i]).size();
-          if (count) {
-            labels[i] += " · " + i18n::trp("settings.keybinds.overlap-option", static_cast<long>(count));
-          }
-        }
-      }
-      if (s.control == Control::Segmented) {
-        std::vector<ui::SegmentedOption> options;
-        options.reserve(labels.size());
-        for (const auto& label : labels) {
-          options.push_back({.label = label});
-        }
-        auto segments = ui::segmented({
-            .options = std::move(options),
-            .selectedIndex = index,
-            .fontSize = Style::fontSizeCaption,
-            .compact = true,
-            .enabled = active,
-            .onChange = [this, &s, choices](std::size_t i) { change(s, choices.at(i)); },
-            .configure = [&s](Segmented& control) { control.focusArea()->setTabFocusKey(s.id); },
-        });
-        const auto size = segments->measure(m_page.renderer(), LayoutConstraints::unconstrained());
-        if (size.width <= (rowWidth < 650 ? rowWidth - 48 : rowWidth * .55F)) {
-          return segments;
-        }
-      }
-      const auto fitted = m_page.model.editingRule(s) ? width : selectWidth(m_page.renderer(), labels, width);
-      return ui::select({
-          .options = std::move(labels),
-          .selectedIndex = index,
-          .fontSize = Style::fontSizeCaption,
-          .enabled = active,
-          .width = fitted,
-          .height = Style::controlHeight,
-          .onSelectionChanged = [this, &s, choices = std::move(choices)](std::size_t i, std::string_view) {
-            change(s, choices.at(i));
-          },
-      });
-    }
     case Control::Stepper: {
       ui::StepperProps props{
           .minValue = s.minimum,
@@ -778,6 +587,78 @@ namespace pollen {
     }
     }
     return {};
+  }
+
+  std::unique_ptr<Node> SettingControls::themeControl(const Setting& s, float width, bool active) {
+    const auto& id = std::get<std::string>(m_page.model.get(s));
+    auto apply = [this, &s](const std::string& next) { change(s, next); };
+    if (s.source == ChoiceSource::QtWidgetStyles || s.source == ChoiceSource::QtColorSchemes) {
+      const auto& catalog = m_page.config.qtColorSchemes();
+      const bool style = s.source == ChoiceSource::QtWidgetStyles;
+      const auto& inherited = style ? catalog.styleOverride : catalog.current;
+      auto current = id.empty() ? inherited : id;
+      std::map<std::string, std::string> choices;
+      for (const auto& [key, name] : style ? catalog.widgetStyles : catalog.schemes) {
+        if (style && StringUtils::equalsInsensitive(key, current)) {
+          current = key;
+        }
+        addThemeChoice(choices, name, key, current, inherited);
+      }
+      return themeField(m_page.renderer(), choices, current, id.empty(), width, active, apply);
+    }
+    if (s.source == ChoiceSource::GtkThemes) {
+      const auto& catalog = m_page.config.gtkThemes();
+      std::map<std::string, std::string> themes;
+      for (const auto& name : std::views::keys(catalog.themes)) {
+        themes.emplace(name, name);
+      }
+      const auto& current = id.empty() ? catalog.current : id;
+      return themeField(m_page.renderer(), themes, current, id.empty(), width, active, apply);
+    }
+    const auto& desktop = m_page.config.desktop();
+    const auto current = desktop.iconTheme(m_page.model);
+    auto line = row(Style::spaceMd);
+    line->addChild(apps::iconThemePreview(m_page.renderer(), current, m_page.requestLayout));
+    line->addChild(themeField(
+        m_page.renderer(), iconThemes(id, desktop.systemIconTheme()), current, id.empty(), width, active, apply
+    ));
+    return line;
+  }
+
+  std::unique_ptr<Node> SettingControls::choiceControl(const Setting& s, float rowWidth, float width, bool active) {
+    auto options = settingOptions(m_page.model, s, m_page.config.recordingInputs());
+    if (s.control == Control::Segmented) {
+      std::vector<ui::SegmentedOption> segmentOptions;
+      segmentOptions.reserve(options.labels.size());
+      for (const auto& label : options.labels) {
+        segmentOptions.push_back({.label = label});
+      }
+      auto segments = ui::segmented({
+          .options = std::move(segmentOptions),
+          .selectedIndex = options.selected,
+          .fontSize = Style::fontSizeCaption,
+          .compact = true,
+          .enabled = active,
+          .onChange = [this, &s, choices = options.values](std::size_t i) { change(s, choices.at(i)); },
+          .configure = [&s](Segmented& control) { control.focusArea()->setTabFocusKey(s.id); },
+      });
+      const auto size = segments->measure(m_page.renderer(), LayoutConstraints::unconstrained());
+      if (size.width <= (rowWidth < 650 ? rowWidth - 48 : rowWidth * .55F)) {
+        return segments;
+      }
+    }
+    const auto fitted = m_page.model.editingRule(s) ? width : selectWidth(m_page.renderer(), options.labels, width);
+    return ui::select({
+        .options = std::move(options.labels),
+        .selectedIndex = options.selected,
+        .fontSize = Style::fontSizeCaption,
+        .enabled = active,
+        .width = fitted,
+        .height = Style::controlHeight,
+        .onSelectionChanged = [this, &s, choices = std::move(options.values)](std::size_t i, std::string_view) {
+          change(s, choices.at(i));
+        },
+    });
   }
 
   void SettingControls::addListEditor(Flex& content, const Setting& s) {

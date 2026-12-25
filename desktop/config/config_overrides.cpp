@@ -11,6 +11,7 @@
 #include "config/widget_setting_overrides.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/bar.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "scripting/plugin_id.h"
 #include "theme/builtin_palettes.h"
 #include "theme/custom_palettes.h"
@@ -23,6 +24,7 @@
 #include <filesystem>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <sstream>
 #include <utility>
@@ -53,11 +55,16 @@ namespace {
       return true;
     }
 
+    // Saving a size shares the fonts with other apps, even at the default size (GtkThemeSync::apply).
+    if (path == std::vector<std::string>{"shell", "font", pollen::desktop::ipc::fonts::size}) {
+      return true;
+    }
+
     if (path.size() != 5 || path[0] != "bar" || path[2] != "monitor") {
       return false;
     }
     const auto& key = path[4];
-    return key == "start" || key == "center" || key == "end";
+    return key == "match" || key == "start" || key == "center" || key == "end";
   }
 
 } // namespace
@@ -388,21 +395,6 @@ bool ConfigService::hasOverride(const std::vector<std::string>& path) const {
   return pollen::desktop::config::findOverrideNode(m_overridesTable, path) != nullptr;
 }
 
-bool ConfigService::hasEffectiveOverride(const std::vector<std::string>& path) const {
-  if (path.empty() || pollen::desktop::config::findOverrideNode(m_overridesTable, path) == nullptr) {
-    return false;
-  }
-
-  const std::string key = pollen::desktop::config::overridePathKey(path);
-  if (const auto it = m_effectiveOverrideCache.find(key); it != m_effectiveOverrideCache.end()) {
-    return it->second;
-  }
-
-  const bool effective = overridePathEffectiveInTable(path, m_overridesTable, &m_config);
-  m_effectiveOverrideCache[key] = effective;
-  return effective;
-}
-
 std::size_t ConfigService::overridePreserveDepthForPath(const std::vector<std::string>& path) const {
   if (path.size() > 3 && path[0] == "desktop_widgets" && path[1] == "profile" && path[2] != "default") {
     const auto files =
@@ -453,8 +445,9 @@ void ConfigService::reconcileGroupOverrides(toml::table& candidate) const {
     return;
   }
 
-  const auto resolved = configForOverrides(candidate);
-  const auto fileConfig = configForOverrides(toml::table{});
+  const auto files = mergedConfigFiles();
+  const auto resolved = configForOverrides(files, candidate);
+  const auto fileConfig = configForOverrides(files, toml::table{});
   if (!resolved.has_value() || !fileConfig.has_value()) {
     return;
   }
@@ -497,20 +490,21 @@ void ConfigService::reconcileGroupOverrides(toml::table& candidate) const {
   }
 }
 
-std::optional<Config> ConfigService::configForOverrides(const toml::table& overrides) const {
-  Config parsed;
-  pollen::desktop::config::seedBuiltinWidgets(parsed);
-
-  auto mergeResult =
+toml::table ConfigService::mergedConfigFiles() const {
+  auto files =
       pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
-  toml::table merged = std::move(mergeResult.merged);
-  if (!mergeResult.firstError.empty()) {
+  if (!files.firstError.empty()) {
     kLog.warn(
-        "skipping config error in effective override comparison: {}",
-        mergeResult.firstErrorOrigin.prefixed(mergeResult.firstError)
+        "skipping config error in effective override comparison: {}", files.firstErrorOrigin.prefixed(files.firstError)
     );
   }
+  return std::move(files.merged);
+}
 
+std::optional<Config> ConfigService::configForOverrides(const toml::table& files, const toml::table& overrides) const {
+  Config parsed;
+  pollen::desktop::config::seedBuiltinWidgets(parsed);
+  toml::table merged = files;
   pollen::desktop::config::mergeSettings(merged, overrides);
 
   try {
@@ -588,37 +582,52 @@ bool ConfigService::validateOverrideMutation(const toml::table& candidateOverrid
 }
 
 bool ConfigService::overridePathEffectiveInTable(
-    const std::vector<std::string>& path, const toml::table& overrides, const Config* parsedWith
+    const std::vector<std::string>& path, const toml::table& overrides, const toml::table& files,
+    const Config& parsedWith
 ) const {
   if (path.empty() || pollen::desktop::config::findOverrideNode(overrides, path) == nullptr) {
     return false;
   }
 
-  std::optional<Config> ownedWithOverride;
-  if (parsedWith == nullptr) {
-    ownedWithOverride = configForOverrides(overrides);
-    if (!ownedWithOverride.has_value()) {
-      return true;
-    }
-    parsedWith = &*ownedWithOverride;
-  }
-
   toml::table withoutTable = overrides;
   pollen::desktop::config::eraseOverridePath(withoutTable, path, overridePreserveDepthForPath(path));
-  auto withoutOverride = configForOverrides(withoutTable);
+  auto withoutOverride = configForOverrides(files, withoutTable);
   if (!withoutOverride.has_value()) {
     return true;
   }
 
   if (const auto key = pollen::desktop::config::widgetSettingOverrideKey(path)) {
-    return settings::widgetSettingOverrideIsEffective(path[1], *key, *parsedWith, *withoutOverride);
+    return settings::widgetSettingOverrideIsEffective(path[1], *key, parsedWith, *withoutOverride);
   }
 
   if (pollen::desktop::config::isPluginSettingOverridePath(path)) {
-    return settings::pluginSettingOverrideIsEffective(path[1], path[2], *parsedWith, *withoutOverride);
+    return settings::pluginSettingOverrideIsEffective(path[1], path[2], parsedWith, *withoutOverride);
   }
 
-  return !pollen::desktop::config::configEqual(*parsedWith, *withoutOverride);
+  return !pollen::desktop::config::configEqual(parsedWith, *withoutOverride);
+}
+
+bool ConfigService::eraseOverride(toml::table& table, const std::vector<std::string>& path) const {
+  const bool erased = pollen::desktop::config::eraseOverridePath(table, path, overridePreserveDepthForPath(path));
+  if (erased && path.size() == 2 && path[0] == "idle" && path[1] == "behavior") {
+    pollen::desktop::config::eraseOverridePath(table, {"idle", "behavior_order"}, overridePreserveDepthForPath(path));
+  }
+  return erased;
+}
+
+// An override that matches the configuration without it carries no information; drop it so the file only
+// holds real deviations and Settings offers a reset only when there is something to reset.
+void ConfigService::dropRedundantOverrides(toml::table& next, std::span<const std::vector<std::string>> paths) const {
+  const auto files = mergedConfigFiles();
+  const auto parsed = configForOverrides(files, next);
+  if (!parsed) {
+    return;
+  }
+  for (const auto& path : paths) {
+    if (!overridePresenceIsSemantic(path) && !overridePathEffectiveInTable(path, next, files, *parsed)) {
+      eraseOverride(next, path);
+    }
+  }
 }
 
 bool ConfigService::isOverrideOnlyCalendarAccount(std::string_view id) const {
@@ -729,14 +738,6 @@ bool ConfigService::mutateOverrides(
     return false;
   }
 
-  const auto erasePath = [this](toml::table& table, const std::vector<std::string>& path) {
-    const bool erased = pollen::desktop::config::eraseOverridePath(table, path, overridePreserveDepthForPath(path));
-    if (erased && path.size() == 2 && path[0] == "idle" && path[1] == "behavior") {
-      pollen::desktop::config::eraseOverridePath(table, {"idle", "behavior_order"}, overridePreserveDepthForPath(path));
-    }
-    return erased;
-  };
-
   toml::table next = m_overridesTable;
 
   bool anyCleared = false;
@@ -744,7 +745,7 @@ bool ConfigService::mutateOverrides(
     if (path.empty()) {
       return false;
     }
-    anyCleared = erasePath(next, path) || anyCleared;
+    anyCleared = eraseOverride(next, path) || anyCleared;
   }
 
   for (const auto& [path, value] : overrides) {
@@ -763,12 +764,11 @@ bool ConfigService::mutateOverrides(
     pollen::desktop::config::insertOverrideValue(*table, path.back(), value);
   }
 
-  // An override that now matches the merged config carries no information; drop it so the file only
-  // holds real deviations.
-  for (const auto& [path, value] : overrides) {
-    if (!overridePresenceIsSemantic(path) && !overridePathEffectiveInTable(path, next)) {
-      erasePath(next, path);
-    }
+  if (!overrides.empty()) {
+    std::vector<std::vector<std::string>> paths;
+    paths.reserve(overrides.size());
+    std::ranges::copy(overrides | std::views::keys, std::back_inserter(paths));
+    dropRedundantOverrides(next, paths);
   }
 
   if (overrides.empty() && !anyCleared) {

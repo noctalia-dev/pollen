@@ -1,5 +1,6 @@
 #include "shell/desktop/desktop_widget_settings_registry.h"
 
+#include "config/config_compare.h"
 #include "config/plugin_widget_settings.h"
 #include "config/widget_settings_registry.h"
 #include "i18n/i18n.h"
@@ -496,23 +497,38 @@ namespace desktop_settings {
     return out;
   }
 
-  void applyDesktopWidgetDefaultSettings(
-      std::unordered_map<std::string, WidgetSettingValue>& settings, std::string_view type,
-      DesktopWidgetSettingsScope scope
-  ) {
-    const std::vector<WidgetSettingSpec> specs = scope == DesktopWidgetSettingsScope::Widget
-        ? desktopWidgetSettingSpecs(type)
-        : commonDesktopWidgetSettingSpecs(type);
-    for (const auto& spec : specs) {
-      settings.insert_or_assign(spec.schema.key, spec.schema.defaultValue);
-    }
+  bool desktopWidgetSettingsChanged(const DesktopWidgetState& widget, const DesktopWidgetState* file) {
+    return std::ranges::any_of(desktopWidgetSettingSchema(widget.type), [&](const auto& field) {
+      const auto value = [&field](const DesktopWidgetState& state) -> const WidgetSettingValue& {
+        const auto it = state.settings.find(field.key);
+        return it == state.settings.end() ? field.defaultValue : it->second;
+      };
+      return !pollen::desktop::config::widgetSettingEqual(value(widget), file ? value(*file) : field.defaultValue);
+    });
   }
 
-  void applyAllDesktopWidgetDefaultSettings(
-      std::unordered_map<std::string, WidgetSettingValue>& settings, std::string_view type
+  void setDesktopWidgetSetting(
+      DesktopWidgetState& widget, const DesktopWidgetState* file, const std::string& key, WidgetSettingValue value
   ) {
-    applyDesktopWidgetDefaultSettings(settings, type, DesktopWidgetSettingsScope::Widget);
-    applyDesktopWidgetDefaultSettings(settings, type, DesktopWidgetSettingsScope::Background);
+    if (!file || !file->settings.contains(key)) {
+      const auto schema = desktopWidgetSettingSchema(widget.type);
+      const auto field = std::ranges::find(schema, key, &pollen::desktop::config::schema::WidgetSettingField::key);
+      if (field != schema.end() && pollen::desktop::config::widgetSettingEqual(value, field->defaultValue)) {
+        widget.settings.erase(key);
+        return;
+      }
+    }
+    widget.settings.insert_or_assign(key, std::move(value));
+  }
+
+  void resetDesktopWidgetSettings(DesktopWidgetState& widget, const DesktopWidgetState* file) {
+    if (file) {
+      widget.settings = file->settings;
+      return;
+    }
+    for (const auto& field : desktopWidgetSettingSchema(widget.type)) {
+      widget.settings.erase(field.key);
+    }
   }
 
 } // namespace desktop_settings

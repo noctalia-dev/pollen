@@ -135,7 +135,7 @@ home_left = ["clock", "battery", "weather", "calendar", "media"]
 home_right = [
   "profile", "spacer",
   "tile:wifi", "tile:bluetooth", "tile:notification", "tile:nightlight",
-  "tile:caffeine", "tile:recorder", "spacer",
+  "tile:recorder", "tile:power_profile", "spacer",
   "volume", "microphone", "brightness", "spacer", "system"
 ]
 ```

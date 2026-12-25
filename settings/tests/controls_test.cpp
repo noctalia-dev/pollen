@@ -592,7 +592,7 @@ namespace {
     TEST_CHECK(widget->selectedText() == weight->selectedText());
     widget->setSelectedIndex(0);
     TEST_CHECK(model.get(widgetWeight) != model.get("bar.font.weight"));
-    model.resetWidgetField(widgetWeight);
+    model.resetField(widgetWeight);
     TEST_CHECK(model.get(widgetWeight) == model.get("bar.font.weight"));
   }
 } // namespace

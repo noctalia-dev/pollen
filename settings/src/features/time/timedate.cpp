@@ -1,5 +1,6 @@
 #include "features/time/timedate.h"
 
+#include "platform/authorization.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -75,14 +76,7 @@ namespace pollen::timedate {
       if (result) {
         return {};
       }
-      g_autofree char* remote = g_dbus_error_get_remote_error(error);
-      if (g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_ACCESS_DENIED)
-          || g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_AUTH_FAILED)
-          || g_strcmp0(remote, "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired") == 0
-          || g_strcmp0(remote, "org.freedesktop.PolicyKit1.Error.NotAuthorized") == 0) {
-        return std::unexpected(Error::Denied);
-      }
-      return std::unexpected(Error::Failed);
+      return std::unexpected(authorizationDenied(error) ? Error::Denied : Error::Failed);
     }
   } // namespace
 

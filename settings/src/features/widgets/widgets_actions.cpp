@@ -223,14 +223,12 @@ namespace pollen {
       item->setFlexGrow(1);
       line->addChild(std::move(item));
       if (!binding.custom.empty()) {
-        auto reset = button({}, "refresh", [this, gesture] {
+        line->addChild(resetButton(title, "action-" + gesture + ".reset", [this, gesture] {
           if (m_host.canEditDesktop() && m_host.model.setMouseAction(gesture, {})) {
             m_host.saveDesktop();
             m_host.requestBody();
           }
-        });
-        reset->setTooltip(i18n::tr("settings.widgets.reset-action", "action", actionTitle(model, binding.inherited)));
-        line->addChild(std::move(reset));
+        }));
       }
       content.addChild(std::move(line));
     };

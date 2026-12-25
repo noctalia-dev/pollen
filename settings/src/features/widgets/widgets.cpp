@@ -239,6 +239,18 @@ namespace pollen {
           Style::fontSizeBody
       ));
       auto controls = row();
+      if (!widget
+          && m_host.canEditDesktop()
+          && profile.overrides.contains(current)
+          && !profile.fileMonitors.contains(current)) {
+        controls->addChild(resetButton(current, "reset-display", [this] {
+          if (m_host.canEditDesktop()) {
+            m_host.model.removeMonitorOverride();
+            m_host.saveDesktop();
+            m_host.requestBody();
+          }
+        }));
+      }
       controls->addChild(
           ui::select({
               .options = std::move(labels),
@@ -256,21 +268,6 @@ namespace pollen {
               },
           })
       );
-      if (!widget && profile.overrides.contains(current) && !profile.fileMonitors.contains(current)) {
-        auto reset = button(
-            i18n::tr("settings.widgets.reset-display"), "refresh",
-            [this] {
-              if (m_host.canEditDesktop()) {
-                m_host.model.removeMonitorOverride();
-                m_host.saveDesktop();
-                m_host.requestBody();
-              }
-            },
-            ButtonVariant::Ghost, Style::controlHeightSm
-        );
-        reset->setEnabled(m_host.canEditDesktop());
-        controls->addChild(std::move(reset));
-      }
       scope->addChild(std::move(controls));
       content.addChild(std::move(scope));
     }
@@ -672,13 +669,7 @@ namespace pollen {
     const auto add = [&](const Setting& def, auto field, std::unique_ptr<Node> control) {
       auto line = fieldRow(def.title());
       if ((group.*field).has_value()) {
-        auto reset = button(
-            "", "refresh", [change, field] { change(field, std::nullopt); }, ButtonVariant::Ghost,
-            Style::controlHeightSm
-        );
-        reset->setTooltip(i18n::tr("settings.widgets.inherit"));
-        reset->inputArea()->setTabFocusKey(def.id + ".reset");
-        line->addChild(std::move(reset));
+        line->addChild(resetButton(def.title(), def.id + ".reset", [change, field] { change(field, std::nullopt); }));
       }
       line->addChild(std::move(control));
       style.addChild(std::move(line));
@@ -872,12 +863,12 @@ namespace pollen {
       }
       return Dialog{
           .glyph = std::move(option->second.icon),
-          .title = std::move(option->second.label),
+          .title = option->second.label,
           .width = kFormWidth,
           .height = kFormHeight,
           .content = FormContent{.fill = [this](ScrollView& body) { buildEditor(*body.content()); }},
           .back = m_group ? std::function<void()>([this] { openGroup(); }) : nullptr,
-          .addActions = [this](Flex& header) { addResetAction(header); },
+          .addActions = [this, name = option->second.label](Flex& header) { addResetAction(header, name); },
           .onClose =
               [this] {
                 m_host.model.selectWidget({});
@@ -888,22 +879,18 @@ namespace pollen {
     });
   }
 
-  void WidgetsEditor::addResetAction(Flex& header) {
-    auto reset = button(
-        i18n::tr("settings.widgets.reset"), "refresh",
-        [this] {
-          if (!m_host.canEditDesktop()) {
-            return;
-          }
-          m_host.model.resetWidget();
-          if (m_host.saveDesktop()) {
-            m_host.feedback(i18n::tr("settings.widgets.reset-done"), Notice::Success);
-          }
-          m_host.requestBody();
-        },
-        ButtonVariant::Ghost, Style::controlHeight
-    );
-    reset->setEnabled(m_host.canEditDesktop() && m_host.model.canResetWidget());
+  void WidgetsEditor::addResetAction(Flex& header, const std::string& name) {
+    auto reset = resetButton(name, "reset-widget", [this, name] {
+      if (!m_host.canEditDesktop()) {
+        return;
+      }
+      m_host.model.resetWidget();
+      if (m_host.saveDesktop()) {
+        m_host.feedback(i18n::tr("settings.window.reset-done", "name", name), Notice::Success);
+      }
+      m_host.requestBody();
+    });
+    reset->setVisible(m_host.canEditDesktop() && m_host.model.canResetWidget());
     header.addChild(std::move(reset));
   }
 

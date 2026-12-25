@@ -23,7 +23,7 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 
 You can also middle-click a widget on the bar to open its settings directly. On a Dock icon, middle-click closes a window instead.
 
-Changes apply immediately. Turn off **Enabled** to hide a widget without losing its place or settings. To turn it back on, click it under **Widgets**. **Reset widget** restores that instance’s settings without removing it from the bar.
+Changes apply immediately. Turn off **Enabled** to hide a widget without losing its place or settings. To turn it back on, click it under **Widgets**. The reset arrow beside its name restores that instance’s settings without removing it from the bar.
 
 Removing the last copy of a widget created in Settings discards its settings. Widgets defined in configuration files are preserved.
 
@@ -43,9 +43,9 @@ Under **Apply changes to**, choose **All displays** to change the bar or widget 
 
 Choose a display to change just that screen. For example, choose your external monitor, open **Workspaces** and turn off **Enabled** to hide it only on that monitor.
 
-Set the clock to show seconds on one display and it still follows shared changes to its time zone. **Reset widget** only resets the scope shown under **Apply changes to**.
+Set the clock to show seconds on one display and it still follows shared changes to its time zone. The reset arrow beside the widget’s name only resets the scope shown under **Apply changes to**.
 
-Displays with their own settings are marked **Custom**, and each option you changed says which display it applies to. Choose **Use shared value** to undo one change or **Reset display** to use the shared bar again. For a display defined in a file, **Reset page** restores its file settings.
+Displays with their own settings are marked **Custom**, and each option you changed says which display it applies to. Select the reset arrow beside an option to undo one change, or the one beside the display to use the shared bar again. For a display defined in a file, the arrow beside **Bars** restores its file settings.
 
 ## Manage bars
 
@@ -63,7 +63,7 @@ Open the group to add widgets or reorder them. Turn on **Accordion** to show onl
 
 Open **Bar options → Widget backgrounds** to choose the colors, shape and spacing. Turn on **Show by default** to draw a background behind each widget. To give only the clock a background, leave that off and turn on **Appearance → Background** in the clock’s settings.
 
-Groups show one background by default. Change just the group’s color and it still follows the bar’s shape and spacing. Choose **Use bar value** to undo an override. To give one widget a different color, put it in a group of its own.
+Groups show one background by default. Change just the group’s color and it still follows the bar’s shape and spacing. Select the reset arrow beside an option to follow the bar again. To give one widget a different color, put it in a group of its own.
 
 While a widget is in a group, its own **Background** switch is hidden. Choose **Ungroup** to restore the individual settings.
 

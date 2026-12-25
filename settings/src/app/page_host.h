@@ -32,6 +32,8 @@ namespace pollen {
     std::function<void()> requestLayout;
     // Builds the page again, at the same scroll position and focus with `keepScroll`.
     std::function<void(bool keepScroll)> requestBody;
+    // False while building the page again would disturb an edit in progress.
+    std::function<bool()> canRefresh;
     // Updates which actions, such as reset, apply to the current values.
     std::function<void()> refreshActions;
     std::function<void(Location location, std::string highlight)> navigate;

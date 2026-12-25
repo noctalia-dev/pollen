@@ -77,7 +77,9 @@ namespace pollen::umbriel {
         }
         rows.push_back(std::move(row));
       }
-      patch(document, path, rows.empty() && group.inherited.empty() ? Json(nullptr) : rows);
+      // An added row that is still empty changes nothing. Writing the rest would detach the list from the base config.
+      const bool untouched = !group.overridden && rows == original;
+      patch(document, path, untouched || (rows.empty() && group.inherited.empty()) ? Json(nullptr) : rows);
     }
     return {};
   }

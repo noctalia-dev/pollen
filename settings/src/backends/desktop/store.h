@@ -8,6 +8,9 @@ namespace pollen::desktop {
   using Result = SettingsState::SaveResult;
   using Json = nlohmann::json;
 
+  // The app templates the desktop ships. Empty when it did not answer.
+  std::vector<Model::AppTemplate> builtinTemplates(const std::string& socket);
+
   class Store {
   public:
     struct Snapshot {

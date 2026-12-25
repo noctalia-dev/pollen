@@ -56,7 +56,7 @@ namespace pollen {
     void showEditor();
     void addMouseActions(Flex& content, bool primaryOnly = false);
     void addDisplayScope(Flex& content, float contentWidth, bool widget);
-    void addResetAction(Flex& header);
+    void addResetAction(Flex& header, const std::string& name);
     void buildEditor(Flex& content);
     void chooseMembers(std::string lane);
     void openGroup();

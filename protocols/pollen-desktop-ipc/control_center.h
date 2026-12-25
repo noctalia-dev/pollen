@@ -20,8 +20,21 @@ namespace pollen::desktop::ipc::control_center {
 
   inline std::vector<std::string> defaultLeft() { return {"clock", "battery", "weather", "calendar", "media"}; }
   inline std::vector<std::string> defaultRight() {
-    return {"profile",         "spacer",        "tile:wifi",     "tile:bluetooth", "tile:notification",
-            "tile:nightlight", "tile:caffeine", "tile:recorder", "spacer",         "volume",
-            "microphone",      "brightness",    "spacer",        "system"};
+    return {
+        "profile",
+        "spacer",
+        "tile:wifi",
+        "tile:bluetooth",
+        "tile:notification",
+        "tile:nightlight",
+        "tile:recorder",
+        "tile:power_profile",
+        "spacer",
+        "volume",
+        "microphone",
+        "brightness",
+        "spacer",
+        "system"
+    };
   }
 } // namespace pollen::desktop::ipc::control_center

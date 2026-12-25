@@ -225,7 +225,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
                                            : "desktop-widgets.editor.actions.show",
         [&editor] { editor.toggleSelectedWidgetEnabled(); }, true, hasSelection && selected->enabled
     );
-    if (hasSelection && editor.fileWidget(selected->id)) {
+    if (hasSelection && editor.fileWidget(editor.m_snapshot.activeProfile, selected->id)) {
       action("refresh", "desktop-widgets.editor.actions.reset", [&editor] { editor.resetSelectedWidget(); });
     } else {
       action(
@@ -367,9 +367,7 @@ void DesktopWidgetsEditor::addWidget(const std::string& outputName, const std::s
   if (widget.outputName.empty()) {
     return;
   }
-  if (widget.type == "button") {
-    widget.settings.emplace("glyph", std::string("heart"));
-  } else if (widget.type == "sysmon") {
+  if (widget.type == "sysmon") {
     widget.settings.emplace("stat2", std::string("cpu_temp"));
   } else if (widget.type == "sticker") {
     openFileChooser(
@@ -395,8 +393,8 @@ void DesktopWidgetsEditor::addWidget(const std::string& outputName, const std::s
   requestLayout();
 }
 
-const DesktopWidgetState* DesktopWidgetsEditor::fileWidget(const std::string& id) const {
-  const auto profile = m_base.profiles.find(m_snapshot.activeProfile);
+const DesktopWidgetState* DesktopWidgetsEditor::fileWidget(const std::string& name, const std::string& id) const {
+  const auto profile = m_base.profiles.find(name);
   if (profile == m_base.profiles.end()) {
     return nullptr;
   }
@@ -407,7 +405,7 @@ const DesktopWidgetState* DesktopWidgetsEditor::fileWidget(const std::string& id
 void DesktopWidgetsEditor::removeSelectedWidget() {
   auto& widgets = m_snapshot.widgets();
   const auto count = std::erase_if(widgets, [this](const auto& widget) {
-    return isWidgetSelected(widget.id) && !fileWidget(widget.id);
+    return isWidgetSelected(widget.id) && !fileWidget(m_snapshot.activeProfile, widget.id);
   });
   if (count > 0) {
     const auto original = m_original.profiles.find(m_snapshot.activeProfile);
@@ -425,7 +423,7 @@ void DesktopWidgetsEditor::removeSelectedWidget() {
 }
 
 void DesktopWidgetsEditor::resetSelectedWidget() {
-  if (const auto* original = fileWidget(m_selectedWidgetId)) {
+  if (const auto* original = fileWidget(m_snapshot.activeProfile, m_selectedWidgetId)) {
     if (auto* state = findWidgetState(m_selectedWidgetId)) {
       *state = *original;
       requestLayout();

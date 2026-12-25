@@ -63,4 +63,8 @@ namespace pollen::desktop::ipc::network {
     Profile original, updated;
     std::string token;
   };
+  // Whether an editor shows the address and gateway fields for the chosen method.
+  [[nodiscard]] bool showsAddresses(const Ip& original, const Ip& draft);
+  // Editors keep typed values when the method changes. This drops the ones the final choice hides.
+  [[nodiscard]] Profile profileForSave(const Edit& draft);
 } // namespace pollen::desktop::ipc::network

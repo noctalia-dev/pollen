@@ -53,12 +53,13 @@ namespace pollen {
   } // namespace
 
   BluetoothPage::BluetoothPage(PageHost page, SettingControls& controls)
-      : m_page(std::move(page)), m_controls(controls) {}
+      : m_page(std::move(page)), m_controls(controls), m_state(snapshot, [this] { show(); }) {}
 
-  void BluetoothPage::refresh() {
-    // The lazy paired list must use the adapter snapshot its heading was built for.
-    const auto next = snapshot();
-    bool changed = next != m_status;
+  void BluetoothPage::show() {
+    // The lazy paired list must use the adapter snapshot its heading was built for, so m_status waits for the rebuild.
+    const auto& next = *m_state.latest();
+    // The next refresh tries again when this one arrives during an edit.
+    bool changed = (m_loading || next != m_status) && m_page.canRefresh();
     if (m_pending) {
       const bool current = next && next->active == m_pending->adapter;
       const bool done = current && applied(*next, *m_pending);
@@ -88,15 +89,22 @@ namespace pollen {
       m_pending = std::move(request);
       m_check.startRepeating(250ms, [this] { refresh(); });
     }
+    m_state.reread();
     m_page.requestBody(true);
   }
 
   bool BluetoothPage::addPreferences(Flex& summary) {
-    m_status = snapshot();
+    m_state.refresh();
+    m_loading = !m_state.latest();
+    m_status = m_state.latest().value_or(std::nullopt);
     if (!m_status || m_status->active.empty()) {
-      summary.addChild(
-          infoBox(i18n::tr(m_status ? "settings.bluetooth.no-adapter" : "settings.bluetooth.unavailable"))
-      );
+      summary.addChild(infoBox(
+          i18n::tr(
+              m_loading      ? "settings.bluetooth.loading"
+                  : m_status ? "settings.bluetooth.no-adapter"
+                             : "settings.bluetooth.unavailable"
+          )
+      ));
       return false;
     }
     addAdapter(summary, *m_status);

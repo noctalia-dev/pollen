@@ -3,8 +3,8 @@
 #include "config/config_types.h"
 #include "config/widget_settings_registry.h"
 
+#include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 namespace scripting {
@@ -12,11 +12,6 @@ namespace scripting {
 }
 
 namespace desktop_settings {
-
-  enum class DesktopWidgetSettingsScope {
-    Widget,
-    Background,
-  };
 
   struct DesktopWidgetTypeSpec {
     std::string_view type;
@@ -38,12 +33,12 @@ namespace desktop_settings {
   // Schema projection (per-type + common settings), consumed by `config validate`.
   pollen::desktop::config::schema::WidgetSettingSchema
   desktopWidgetSettingSchema(std::string_view type, scripting::PluginRegistry* pluginRegistry = nullptr);
-  void applyDesktopWidgetDefaultSettings(
-      std::unordered_map<std::string, WidgetSettingValue>& settings, std::string_view type,
-      DesktopWidgetSettingsScope scope
+  // A setting the widget doesn't store follows its default. `file` is the widget as the config files define it, or
+  // null; its values take the place of the defaults.
+  bool desktopWidgetSettingsChanged(const DesktopWidgetState& widget, const DesktopWidgetState* file);
+  void setDesktopWidgetSetting(
+      DesktopWidgetState& widget, const DesktopWidgetState* file, const std::string& key, WidgetSettingValue value
   );
-  void applyAllDesktopWidgetDefaultSettings(
-      std::unordered_map<std::string, WidgetSettingValue>& settings, std::string_view type
-  );
+  void resetDesktopWidgetSettings(DesktopWidgetState& widget, const DesktopWidgetState* file);
 
 } // namespace desktop_settings
