@@ -2,18 +2,18 @@
 
 #include "core/files/file_chooser.h"
 #include "render/animation/animation_manager.h"
-#include "render/core/shared_texture_cache.h"
 #include "render/scene/input_dispatcher.h"
-#include "render/scene/node.h"
 #include "shell/desktop/desktop_widget_factory.h"
-#include "shell/desktop/editor/desktop_widgets_editor_types.h"
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/wayland/layer_surface.h"
+#include "ui/controls/scroll_view.h"
 #include "ui/controls/select_dropdown_popup.h"
+#include "ui/signal.h"
 
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -23,6 +23,8 @@ class Box;
 class ConfigService;
 class InputArea;
 class RenderContext;
+class Wallpaper;
+class WallpaperNode;
 class WaylandConnection;
 struct KeyboardEvent;
 struct PointerEvent;
@@ -32,15 +34,17 @@ struct wl_surface;
 
 class DesktopWidgetsEditor {
 public:
-  explicit DesktopWidgetsEditor(DesktopWidgetsEditorProfile profile);
-
+  ~DesktopWidgetsEditor();
   void initialize(const DesktopWidgetServices& services);
-  void setExitRequestedCallback(std::function<void()> callback);
+  void setExitRequestedCallback(std::function<void(bool)> callback);
 
-  void open(const DesktopWidgetsEditorSnapshot& snapshot);
-  const DesktopWidgetsEditorSnapshot& snapshot() const noexcept { return m_snapshot; }
-  [[nodiscard]] DesktopWidgetsEditorSnapshot close();
-  bool isOpen() const noexcept;
+  void open(const DesktopWidgetsConfig& snapshot);
+  const DesktopWidgetsConfig& snapshot() const noexcept { return m_snapshot; }
+  const DesktopWidgetsConfig& original() const noexcept { return m_original; }
+  void close();
+  bool isOpen() const noexcept { return m_session != nullptr; }
+  void showSaveError(std::string error);
+  void refreshWidgets();
 
   bool onPointerEvent(const PointerEvent& event);
   void onKeyboardModifiers(std::uint32_t modifiers);
@@ -49,67 +53,64 @@ public:
   std::optional<LayerPopupParentContext> fallbackPopupParentContext() const;
   void onOutputChange();
   void onSecondTick();
+  bool wantsSecondTicks() const;
   void requestUpdate();
   void requestLayout();
   void requestRedraw();
 
-  void applySettingChange(const std::string& key, WidgetSettingValue value);
+  void applySettingChange(
+      const std::string& profile, const std::string& id, const std::string& key, WidgetSettingValue value,
+      bool rebuildInspector
+  );
   void resetSelectedWidgetSettings();
   void choosePath(const std::string& key, FileChooser::Options options);
+  void chooseColor(const std::string& key, const std::string& value);
+  void chooseGlyph(const std::string& key, const std::string& value);
 
 private:
-  enum class ScaleCorner : std::uint8_t {
-    TopLeft = 0,
-    TopRight,
-    BottomLeft,
-    BottomRight,
-  };
-
-  enum class DragMode : std::uint8_t {
-    None,
-    Move,
-    Scale,
-    Rotate,
-    Lasso,
-    ToolbarMove,
-    InspectorMove,
-  };
+  enum class DragMode : std::uint8_t { None, Move, Scale, Rotate, Lasso, ToolbarMove, InspectorMove };
 
   struct EditorWidgetView {
     std::unique_ptr<DesktopWidget> widget;
-    Node* transformNode = nullptr;
-    InputArea* bodyArea = nullptr;
+    InputArea* transformNode = nullptr;
+    float canvasScale = 1.0F;
     float intrinsicWidth = 0.0F;
     float intrinsicHeight = 0.0F;
+    float cx = 0.0F;
+    float cy = 0.0F;
   };
 
-  struct SecondarySelectionVisual {
-    std::string widgetId;
+  struct SelectionBorder {
     Node* transform = nullptr;
-    Box* borderShadow = nullptr;
+    Box* shadow = nullptr;
     Box* border = nullptr;
-  };
-
-  struct GroupMemberInitial {
-    DesktopWidgetState state;
-    float intrinsicWidth = 1.0F;
-    float intrinsicHeight = 1.0F;
+    void build(Node& root);
+    void position(const EditorWidgetView& view);
   };
 
   struct OverlaySurface {
+    ~OverlaySurface();
+    void clearScene();
+    void syncWallpaper(const DesktopWidgetsEditor& editor);
+    void rebuild(DesktopWidgetsEditor& editor);
+    void buildSelection(DesktopWidgetsEditor& editor);
+    void buildToolbar(DesktopWidgetsEditor& editor);
+    bool wantsSecondTicks() const;
+
     std::string outputName;
     wl_output* output = nullptr;
     std::unique_ptr<LayerSurface> surface;
     AnimationManager animations;
     InputDispatcher inputDispatcher;
+    std::unique_ptr<SelectDropdownPopup> selectPopup;
+    ScrollViewState inspectorScroll;
     std::unique_ptr<Node> sceneRoot;
     bool sceneRebuildRequested = true;
+    Box* wallpaperFill = nullptr;
+    WallpaperNode* wallpaper = nullptr;
     std::unordered_map<std::string, EditorWidgetView> views;
-    std::vector<SecondarySelectionVisual> secondarySelections;
-    Node* selectionFrameTransform = nullptr;
-    Node* selectionBorderTransform = nullptr;
-    Box* selectionBorder = nullptr;
-    Box* selectionBorderShadow = nullptr;
+    std::unordered_map<std::string, SelectionBorder> borders;
+    Node* selectionFrame = nullptr;
     Box* rotationRing = nullptr;
     Box* rotationRingShadow = nullptr;
     InputArea* rotateArea = nullptr;
@@ -120,54 +121,51 @@ private:
     Node* toolbar = nullptr;
     float toolbarX = 0.0F;
     float toolbarY = 0.0F;
-    bool toolbarPositionInitialized = false;
+    bool toolbarMoved = false;
     Node* inspector = nullptr;
     float inspectorX = 0.0F;
     float inspectorY = 0.0F;
-    bool inspectorPositionInitialized = false;
-    std::unique_ptr<SelectDropdownPopup> selectPopup;
-    bool pointerInside = false;
+    bool inspectorMoved = false;
+    std::string inspectorWidgetId;
+    std::string addWidgetType = "clock";
   };
 
+  // The draft stays untouched until the drop, even when the target output changes mid-gesture.
   struct DragState {
+    struct Member {
+      DesktopWidgetState preview;
+      float cx, cy, width, height, canvasScale;
+    };
     DragMode mode = DragMode::None;
-    std::string widgetId;
+    std::string surfaceOutputName;
     float startSceneX = 0.0F;
     float startSceneY = 0.0F;
-    DesktopWidgetState initialState;
-    float intrinsicWidth = 0.0F;
-    float intrinsicHeight = 0.0F;
-    ScaleCorner scaleCorner = ScaleCorner::BottomRight;
-    std::string surfaceOutputName;
-    std::string moveSourceOutputName;
-    float movePointerOffsetX = 0.0F;
-    float movePointerOffsetY = 0.0F;
-    float initialToolbarX = 0.0F;
-    float initialToolbarY = 0.0F;
-    float initialInspectorX = 0.0F;
-    float initialInspectorY = 0.0F;
-    bool rebuildOnFinish = false;
+    float initialX = 0.0F;
+    float initialY = 0.0F;
     bool lassoAdditive = false;
-    std::unordered_map<std::string, GroupMemberInitial> groupInitialStates;
+    std::string widgetId;
+    std::size_t corner = 0;
+    std::unordered_map<std::string, Member> members;
+
+    const DesktopWidgetState& displayed(const DesktopWidgetState& state) const;
+    void transform(DesktopWidgetsEditor& editor, const WaylandOutput& output, OverlaySurface& target, float x, float y);
+    void selectLasso(DesktopWidgetsEditor& editor, OverlaySurface& target) const;
   };
 
   void syncSurfaces();
   void createSurface(const WaylandOutput& output);
-  void rebuildScene(OverlaySurface& surface);
+  void activateOutput(wl_output* output);
   void prepareFrame(OverlaySurface& surface, bool needsUpdate, bool needsLayout);
-  void applyViewState(EditorWidgetView& view, const DesktopWidgetState& state, bool refreshContent);
-  void updateViewTransforms(const std::string* relayoutWidgetId = nullptr);
-  // Live resize preview: grow the box (handles/outline) and scale the content on the GPU instead
-  // of re-laying out the dragged widget every pointer move. finishDrag() does the crisp re-fit.
-  void applyScaleDragPreview(const DesktopWidgetState& state);
+  void setUpWidget(OverlaySurface& surface, DesktopWidget& widget, const DesktopWidgetState& state);
+  void applyViewState(EditorWidgetView& view, const DesktopWidgetState& state);
   void updateSelectionVisuals(OverlaySurface& surface);
   void addWidget(const std::string& outputName, const std::string& type);
+  const DesktopWidgetState* fileWidget(const std::string& id) const;
   void removeSelectedWidget();
+  void resetSelectedWidget();
   void toggleSelectedWidgetEnabled();
-  void sendSelectedWidgetToBack();
-  void bringSelectedWidgetToFront();
-  void flipSelectedWidgetHorizontal();
-  void flipSelectedWidgetVertical();
+  void reorderSelectedWidget(bool front);
+  void flipSelectedWidgets(bool horizontal);
   void cloneSelectedWidgets();
   void copySelectedWidgets();
   void pasteWidgets();
@@ -176,19 +174,15 @@ private:
   void clampToolbarPosition(OverlaySurface& surface, float toolbarWidth, float toolbarHeight);
   void clampInspectorPosition(OverlaySurface& surface, float inspectorWidth, float inspectorHeight);
   void buildInspector(OverlaySurface& surface, Node& root, const DesktopWidgetState& selectedState);
+  void buildProfileControls(OverlaySurface& surface, Node& toolbar);
+  void buildPlacementControls(OverlaySurface& surface, Node& parent, const DesktopWidgetState& state);
+  void openFileChooser(FileChooser::Options options, std::function<void(FileChooser::Result)> callback);
   void deferEditorMutation(std::function<void()> action);
-  void resetModifierState();
-  void requestExit();
-  void startDrag(
-      DragMode mode, const std::string& widgetId, bool rebuildOnFinish,
-      ScaleCorner scaleCorner = ScaleCorner::BottomRight
-  );
+  void requestExit(bool discard = false);
+  void startDrag(DragMode mode, const std::string& widgetId, std::size_t corner = 0);
   void startLassoDrag(const std::string& outputName);
-  void finishLassoSelection();
-  void populateGroupInitialStates(const std::string& anchorWidgetId);
   void updateDrag();
   void finishDrag();
-  void updateLassoVisual(OverlaySurface& surface);
   OverlaySurface* findSurface(wl_surface* surface);
   const OverlaySurface* findSurface(wl_surface* surface) const;
   std::optional<LayerPopupParentContext> overlayPopupParentContext(const OverlaySurface& surface) const;
@@ -197,43 +191,46 @@ private:
   EditorWidgetView* findView(const std::string& id);
   DesktopWidgetState* findWidgetState(const std::string& id);
   const DesktopWidgetState* findWidgetState(const std::string& id) const;
-  std::string effectiveOutputName(const DesktopWidgetState& state) const;
   bool shouldSnap() const;
   float widgetContentScale() const;
   std::string nextWidgetId() const;
   float duplicateOffset() const;
-  std::vector<DesktopWidgetState> selectedWidgetTemplates() const;
-  std::vector<std::string> insertWidgetCopies(
-      const std::vector<DesktopWidgetState>& templates, float offsetX, float offsetY, bool selectInserted,
-      const std::string& targetOutputName = {}
-  );
-  std::string currentPointerOutputName() const;
+  struct WidgetCopy {
+    DesktopWidgetState state;
+    float width, height;
+  };
+  std::vector<WidgetCopy> selectedWidgetTemplates();
+  void insertWidgetCopies(std::vector<WidgetCopy> templates, float offset, const WaylandOutput* target);
   bool isWidgetSelected(const std::string& id) const;
   void clearSelection();
   void setSingleSelection(const std::string& id);
   void handleWidgetPress(const std::string& id);
 
   FileChooser m_fileChooser;
-  DesktopWidgetsEditorProfile m_profile;
+  bool m_choosingFile = false;
   WaylandConnection* m_wayland = nullptr;
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
+  Wallpaper* m_wallpaper = nullptr;
+  Signal<>::ScopedConnection m_wallpaperConnection;
   std::unique_ptr<DesktopWidgetFactory> m_factory;
-  std::string m_addWidgetType = "clock";
-  std::function<void()> m_exitRequestedCallback;
-  DesktopWidgetsEditorSnapshot m_snapshot;
+  std::function<void(bool)> m_exitRequestedCallback;
+  DesktopWidgetsConfig m_base;
+  DesktopWidgetsConfig m_original;
+  DesktopWidgetsConfig m_snapshot;
+  std::optional<std::string> m_saveError;
   std::vector<std::unique_ptr<OverlaySurface>> m_surfaces;
+  wl_output* m_activeOutput = nullptr;
   std::string m_selectedWidgetId;
   std::unordered_set<std::string> m_selectedWidgetIds;
-  std::vector<DesktopWidgetState> m_widgetClipboard;
+  std::vector<WidgetCopy> m_widgetClipboard;
   std::size_t m_pasteCount = 0;
   DragState m_drag;
-  bool m_open = false;
   bool m_shiftHeld = false;
   bool m_ctrlHeld = false;
   bool m_altHeld = false;
   float m_currentEventSceneX = 0.0F;
   float m_currentEventSceneY = 0.0F;
-  std::string m_currentEventOutputName;
   bool m_inspectorOpen = false;
+  std::shared_ptr<void> m_session;
 };

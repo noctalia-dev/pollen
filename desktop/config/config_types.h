@@ -29,6 +29,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -349,17 +350,39 @@ struct DesktopWidgetsGridState {
   bool operator==(const DesktopWidgetsGridState&) const = default;
 };
 
+enum class DesktopWidgetAnchor : std::uint8_t {
+  TopLeft,
+  TopCenter,
+  TopRight,
+  CenterLeft,
+  Center,
+  CenterRight,
+  BottomLeft,
+  BottomCenter,
+  BottomRight,
+};
+
+constexpr EnumOption<DesktopWidgetAnchor> kDesktopWidgetAnchors[] = {
+    {DesktopWidgetAnchor::TopLeft, "top_left", "settings.options.screen-position.top-left"},
+    {DesktopWidgetAnchor::TopCenter, "top_center", "settings.options.screen-position.top-center"},
+    {DesktopWidgetAnchor::TopRight, "top_right", "settings.options.screen-position.top-right"},
+    {DesktopWidgetAnchor::CenterLeft, "center_left", "settings.options.screen-position.center-left"},
+    {DesktopWidgetAnchor::Center, "center", "settings.options.screen-position.center"},
+    {DesktopWidgetAnchor::CenterRight, "center_right", "settings.options.screen-position.center-right"},
+    {DesktopWidgetAnchor::BottomLeft, "bottom_left", "settings.options.screen-position.bottom-left"},
+    {DesktopWidgetAnchor::BottomCenter, "bottom_center", "settings.options.screen-position.bottom-center"},
+    {DesktopWidgetAnchor::BottomRight, "bottom_right", "settings.options.screen-position.bottom-right"},
+};
+
 struct DesktopWidgetState {
   std::string id;
   std::string type = "clock";
   std::string outputName;
-  float cx = 0.0F;
-  float cy = 0.0F;
-  // Logical output size the position was last stored against. Zero denotes a
-  // position whose reference size has not been recorded yet.
-  float placementWidth = 0.0F;
-  float placementHeight = 0.0F;
-  // Box size of the widget's grid tile, in logical px. 0 means "unsized": the tile
+  DesktopWidgetAnchor anchor = DesktopWidgetAnchor::Center;
+  // Reference canvas pixels inward from an edge, or right/down from the center.
+  float offsetX = 0.0F;
+  float offsetY = 0.0F;
+  // Box size in reference canvas pixels. 0 means "unsized": the tile
   // auto-fits the content's natural size. Resizing in the editor sets explicit values.
   float boxWidth = 0.0F;
   float boxHeight = 0.0F;
@@ -372,10 +395,30 @@ struct DesktopWidgetState {
   bool operator==(const DesktopWidgetState&) const = default;
 };
 
+struct DesktopWidgetCanvas {
+  int width = 0;
+  int height = 0;
+
+  bool operator==(const DesktopWidgetCanvas&) const = default;
+};
+
+struct DesktopWidgetProfile {
+  std::vector<DesktopWidgetState> widgets;
+  std::map<std::string, DesktopWidgetCanvas, std::less<>> canvases;
+
+  bool operator==(const DesktopWidgetProfile&) const = default;
+};
+
 struct DesktopWidgetsConfig {
   bool enabled = true;
   DesktopWidgetsGridState grid;
-  std::vector<DesktopWidgetState> widgets;
+  std::string activeProfile = "default";
+  std::map<std::string, DesktopWidgetProfile, std::less<>> profiles{{"default", {}}};
+
+  const auto& profile() const { return profiles.at(activeProfile); }
+  auto& profile() { return profiles.at(activeProfile); }
+  const auto& widgets() const { return profile().widgets; }
+  auto& widgets() { return profile().widgets; }
 
   bool operator==(const DesktopWidgetsConfig&) const = default;
 };

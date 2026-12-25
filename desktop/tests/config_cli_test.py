@@ -33,6 +33,8 @@ class DesktopConfig(unittest.TestCase):
         defaults = tomllib.loads(self.cli('config', 'export').stdout)
         self.assertEqual(defaults['bar']['order'], ['default', 'bottom'])
         self.assertTrue(defaults['widget'])
+        self.assertEqual(defaults['desktop_widgets']['active_profile'], 'default')
+        self.assertEqual(defaults['desktop_widgets']['profile'], {'default': {'widget_order': []}})
         self.assertFalse(self.user.exists())
         self.assertFalse(self.overrides.parent.exists())
 
@@ -218,8 +220,9 @@ font = { family = " Inter ", weight = 2000, italic = true }
 font = { italic = false }
 [widget.clock]
 font = { scale = 1.5, italic = false }
-[desktop_widgets.widget.a]
+[desktop_widgets.profile.default.widget.a]
 type = "clock"
+output = "DP-1"
 settings.font = { family = "Inter", italic = true }
 ''')
         snapshot = tomllib.loads(self.cli('config', 'export').stdout)
@@ -228,7 +231,7 @@ settings.font = { family = "Inter", italic = true }
         self.assertEqual(bar['monitor']['DP-1']['font'],
                          {'family': 'Inter', 'scale': 1.0, 'weight': 1000, 'italic': False})
         self.assertEqual(snapshot['widget']['clock']['font'], {'scale': 1.5, 'italic': False})
-        self.assertEqual(snapshot['desktop_widgets']['widget']['a']['settings']['font'],
+        self.assertEqual(snapshot['desktop_widgets']['profile']['default']['widget']['a']['settings']['font'],
                          {'family': 'Inter', 'italic': True})
         self.assertNotIn('warning:', self.cli('config', 'validate').stderr)
 
@@ -243,6 +246,114 @@ font = { wieght = 700, weight = 1100 }
         for path in ('bar.default.font_family', 'bar.default.font.wieght', 'widget.clock.font.wieght',
                      'widget.clock.font.weight'):
             self.assertIn(path, issues)
+
+    def test_desktop_widgets(self):
+        self.user.mkdir()
+        base = self.user / 'widgets.toml'
+        base.write_text('''
+[desktop_widgets]
+active_profile = "Work desk"
+[desktop_widgets.grid]
+visible = false
+cell_size = 24
+[desktop_widgets.profile."Work desk"]
+widget_order = ["a", "z"]
+[desktop_widgets.profile."Work desk".canvas."Acme Inc. Studio 12345"]
+width = 3840
+height = 2160
+[desktop_widgets.profile."Work desk".widget.z]
+type = "clock"
+output = "Acme Studio 12345"
+anchor = "top_right"
+offset_x = 32.5
+offset_y = -1
+box_width = 104
+box_height = 0
+rotation = 0.25
+flip_y = true
+settings.format = "%H:%M"
+[desktop_widgets.profile."Work desk".widget.b]
+type = "calendar"
+output = "DP-1"
+[desktop_widgets.profile."Work desk".widget.a]
+type = "clock"
+output = "DP-1"
+[desktop_widgets.profile.empty]
+''')
+        self.overrides.parent.mkdir()
+        self.overrides.write_text('''
+[desktop_widgets.profile."Work desk"]
+widget_order = ["z"]
+[desktop_widgets.profile."Work desk".widget.z]
+enabled = false
+offset_x = 0
+''')
+        export = self.cli('config', 'export')
+        self.assertNotIn('warning:', export.stderr)
+        layout = tomllib.loads(export.stdout)['desktop_widgets']
+        self.assertEqual(layout['active_profile'], 'Work desk')
+        self.assertEqual(layout['grid'], {'visible': False, 'cell_size': 24, 'major_interval': 4})
+        self.assertEqual(layout['profile']['empty']['widget_order'], [])
+        work = layout['profile']['Work desk']
+        self.assertEqual(work['widget_order'], ['z', 'a', 'b'])
+        self.assertEqual(work['canvas'], {'Acme Inc. Studio 12345': {'width': 3840, 'height': 2160}})
+        self.assertEqual(work['widget']['z'], {
+            'type': 'clock', 'output': 'Acme Studio 12345', 'anchor': 'top_right',
+            'offset_x': 0, 'offset_y': -1, 'box_width': 104, 'box_height': 0,
+            'rotation': 0.25, 'flip_y': True, 'flip_x': False, 'enabled': False,
+            'settings': {'format': '%H:%M'}})
+        self.assertEqual(work['widget']['b']['anchor'], 'center')
+        base.write_text(export.stdout)
+        self.overrides.unlink()
+        self.assertEqual(tomllib.loads(self.cli('config', 'export').stdout)['desktop_widgets'], layout)
+        self.assertFalse(self.overrides.exists())
+
+    def test_invalid_desktop_widgets(self):
+        self.user.mkdir()
+        base = self.user / 'widgets.toml'
+        profile = 'desktop_widgets.profile.default'
+        widget = profile + '.widget.clock'
+        canvas = profile + '.canvas.DP-1'
+        header = f'[{widget}]\ntype = "clock"\n'
+        valid = header + 'output = "DP-1"\n'
+        for source, path in [
+            ('[desktop_widgets]\nactive_profile = "absent"', 'desktop_widgets.active_profile'),
+            ('[desktop_widgets.profile."two.parts"]', 'desktop_widgets.profile.two.parts'),
+            ('[desktop_widgets.profile."   "]', 'desktop_widgets.profile.'),
+            (f'[{canvas}]\nwidth = 800', canvas + '.height'),
+            (f'[{canvas}]\nwidth = 0\nheight = 600', canvas + '.width'),
+            (f'[{canvas}]\nwidth = 800\nheight = -1', canvas + '.height'),
+            (f'[{canvas}]\nwidth = 1.25\nheight = 600', canvas + '.width'),
+            (f'[{canvas}]\nwidth = 2147483648\nheight = 600', canvas + '.width'),
+            (f'[{profile}.canvas." "]\nwidth = 800\nheight = 600', profile + '.canvas'),
+            (f'[{canvas}]\nwidth = 800\nheight = 600\n[{profile}.canvas.dp-1]\nwidth = 1\nheight = 2',
+             profile + '.canvas.dp-1'),
+            (f'[{profile}]\nwidget_order = "clock"', profile + '.widget_order'),
+            (f'[{profile}]\nwidget_order = ["clock", "clock"]\n' + valid, profile + '.widget_order[1]'),
+            (f'[{profile}]\nwidget_order = ["absent"]', profile + '.widget_order[0]'),
+            (header, widget + '.output'),
+            (header + 'output = "  "', widget + '.output'),
+            (valid + 'anchor = "auto"', widget + '.anchor'),
+            (valid + 'flip_x = 1', widget + '.flip_x'),
+            (valid + 'offset_x = nan', widget + '.offset_x'),
+            (valid + 'offset_y = 1e100', widget + '.offset_y'),
+            (valid + 'box_width = -1', widget + '.box_width'),
+            (valid + 'box_height = inf', widget + '.box_height'),
+            (valid + 'rotation = "45"', widget + '.rotation'),
+            (valid + 'settings.timezone = "Nowhere/Invalid"', widget + '.settings.timezone'),
+            (valid + 'settings.font.italic = "yes"', widget + '.settings.font.italic'),
+        ]:
+            with self.subTest(source=source):
+                base.write_text(source)
+                issues = self.cli('config', 'validate', status=1).stderr
+                self.assertIn(path, issues)
+                self.assertIn(str(base), issues)
+        base.write_text(valid + 'id = "another"\ncx = 20\nplacement_width = 1024\n')
+        result = self.cli('config', 'export')
+        for key in ('id', 'cx', 'placement_width'):
+            self.assertIn(widget + '.' + key + ': unknown setting', result.stderr)
+        self.assertEqual(tomllib.loads(result.stdout)['desktop_widgets']['profile']['default']['widget_order'],
+                         ['clock'])
 
     def test_single_file(self):
         self.user.mkdir()

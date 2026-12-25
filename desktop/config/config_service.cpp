@@ -106,22 +106,7 @@ namespace {
   void restoreInvalidComponents(
       Config& candidate, const Config& active, const pollen::desktop::config::schema::Diagnostics& diagnostics
   ) {
-    const auto restorePlacementWidget = [](std::vector<DesktopWidgetState>& candidateWidgets,
-                                           const std::vector<DesktopWidgetState>& activeWidgets,
-                                           const std::string& id) {
-      const auto candidateWidget = std::ranges::find(candidateWidgets, id, &DesktopWidgetState::id);
-      const auto activeWidget = std::ranges::find(activeWidgets, id, &DesktopWidgetState::id);
-      if (activeWidget != activeWidgets.end()) {
-        if (candidateWidget != candidateWidgets.end()) {
-          *candidateWidget = *activeWidget;
-        } else {
-          candidateWidgets.push_back(*activeWidget);
-        }
-      } else if (candidateWidget != candidateWidgets.end()) {
-        candidateWidgets.erase(candidateWidget);
-      }
-    };
-
+    pollen::desktop::config::restoreInvalidDesktopWidgets(candidate.desktopWidgets, active.desktopWidgets, diagnostics);
     for (const auto& entry : diagnostics.entries) {
       if (entry.severity != pollen::desktop::config::schema::Diagnostics::Severity::Error
           || entry.recoveryScope != pollen::desktop::config::schema::Diagnostics::RecoveryScope::Component) {
@@ -134,8 +119,6 @@ namespace {
         }
       } else if (entry.ownerPath.starts_with("bar.")) {
         pollen::desktop::config::restoreMonitorWidget(candidate, active, entry.ownerPath);
-      } else if (const auto desktopId = componentOwnerId(entry.ownerPath, "desktop_widgets.widget.")) {
-        restorePlacementWidget(candidate.desktopWidgets.widgets, active.desktopWidgets.widgets, *desktopId);
       }
     }
   }

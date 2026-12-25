@@ -8,14 +8,36 @@ label: Desktop widget keys
 
 # Desktop widget settings by type
 
-Replace `<name>` with a widget ID. Put the options for that type in `[desktop_widgets.widget.<name>.settings]`. The [desktop editor](../widgets.md) can position and size widgets for you.
+Use the [desktop editor](../widgets.md) to arrange widgets, or define them by profile in your configuration file. This clock sits 32 logical pixels from the top and right edges at 3840×2160 and 16 at 1920×1080. Replace both occurrences of the example display name with your monitor’s make, model and serial number.
+
+```toml
+[desktop_widgets]
+active_profile = "default"
+
+[desktop_widgets.profile.default]
+widget_order = ["clock"]
+
+[desktop_widgets.profile.default.canvas."Acme Studio 12345"]
+width = 3840
+height = 2160
+
+[desktop_widgets.profile.default.widget.clock]
+type = "clock"
+output = "Acme Studio 12345"
+anchor = "top_right"
+offset_x = 32
+offset_y = 32
+
+[desktop_widgets.profile.default.widget.clock.settings]
+format = "%H:%M"
+```
 
 ## `[desktop_widgets]`
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `enabled` | bool | `true` | Display widgets over the wallpaper. |
-| `widget_order` | string array | `[]` | Widget names in drawing order. |
+| `active_profile` | string | `"default"` | Profile to display on all screens. |
 
 ## `[desktop_widgets.grid]`
 
@@ -25,22 +47,43 @@ Replace `<name>` with a widget ID. Put the options for that type in `[desktop_wi
 | `major_interval` | int | `4` | Number of grid cells between heavier lines. |
 | `visible` | bool | `true` | Show the alignment grid in the editor. |
 
-## `[desktop_widgets.widget.<name>]`
+## `[desktop_widgets.profile.<profile>]`
+
+Use a unique, nonempty name without dots for each profile. The `default` profile starts empty. All profiles share the same grid.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
+| `widget_order` | string array | `[]` | Widget IDs in drawing order. Unlisted widgets follow in ID order. |
+
+## `[desktop_widgets.profile.<profile>.canvas."<output>"]`
+
+Set `width` and `height` to the positive integer dimensions of the screen in logical pixels when you designed the layout. Use the same display name as the widget’s `output`.
+
+Pollen scales widget sizes, contents and offsets by the smaller of the width and height ratios. Without a canvas, values use the current screen’s logical pixels until you place a widget in the editor. Changing display settings never rewrites the canvas.
+
+## `[desktop_widgets.profile.<profile>.widget.<name>]`
+
+Replace `<name>` with a widget ID unique to this profile. For `output`, Pollen matches the full display name without regard to ASCII letter case. If no display matches or several match, the widget stays hidden until you reconnect the display or reassign the widget. A connector name such as `DP-1` binds the widget to the port instead, even if you replace the monitor.
+
+Choose `top_left`, `top_center`, `top_right`, `center_left`, `center`, `center_right`, `bottom_left`, `bottom_center` or `bottom_right` for `anchor`. Offsets measure inward from the chosen edge to the edge of the rotated widget. On a centered axis, positive offsets move the widget right or down from the screen center. Negative edge offsets let the widget extend up to halfway off the screen.
+
+Changing resolution, scale or orientation adjusts the visible position without changing the saved offsets. If a widget is too large to fit, Pollen centers it on that axis and clips it.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `anchor` | enum | `"center"` | Screen position to measure offsets from. |
 | `box_height` | float | `0.0` | Widget box height in logical pixels. `0.0` auto-fits the content. |
 | `box_width` | float | `0.0` | Widget box width in logical pixels. `0.0` auto-fits the content. |
-| `cx` | float | `0.0` | Horizontal coordinate of the widget center. |
-| `cy` | float | `0.0` | Vertical coordinate of the widget center. |
 | `enabled` | bool | `true` | Set to `false` to temporarily hide a widget without removing it. |
 | `flip_x` | bool | `false` | Mirror the widget horizontally around its center. |
 | `flip_y` | bool | `false` | Mirror the widget vertically around its center. |
-| `output` | string |  | Display connector name, for example `DP-1`. |
+| `offset_x` | float | `0.0` | Horizontal offset in logical pixels. |
+| `offset_y` | float | `0.0` | Vertical offset in logical pixels. |
+| `output` | string |  | Full display name or connector name. Required. |
 | `rotation` | float | `0.0` | Rotation in radians. |
 | `type` | string | `"clock"` | Widget type (`clock`, `weather`, `media_player`, etc.). |
 
-## `[desktop_widgets.widget.<name>.settings]`
+## `[desktop_widgets.profile.<profile>.widget.<name>.settings]`
 
 Background options are shared. Text options depend on the widget. Add the keys for your widget type below to the same table.
 
@@ -54,7 +97,7 @@ Background options are shared. Text options depend on the widget. Add the keys f
 | `color` | color |  | Text/glyph color role or hex value. |
 | `shadow` | bool | `true` | Draw a drop shadow behind text and glyphs for readability on wallpapers. |
 
-## `[desktop_widgets.widget.<name>.settings.font]`
+## `[desktop_widgets.profile.<profile>.widget.<name>.settings.font]`
 
 For `button`, `calendar`, `clock`, `label`, `media_player`, `sysmon`, `volume` and `weather`.
 

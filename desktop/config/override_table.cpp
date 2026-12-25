@@ -2,7 +2,6 @@
 
 #include "config/schema/config_schema.h"
 #include "config/schema/engine.h"
-#include "config/widget_config.h"
 #include "core/input/key_chord.h"
 
 #include <algorithm>
@@ -54,34 +53,61 @@ namespace pollen::desktop::config {
     return key;
   }
 
-  toml::table desktopWidgetTable(const DesktopWidgetState& widget) {
-    toml::table widgetTable;
-    widgetTable.insert_or_assign("type", widget.type);
-    widgetTable.insert_or_assign("output", widget.outputName);
-    widgetTable.insert_or_assign("cx", static_cast<double>(widget.cx));
-    widgetTable.insert_or_assign("cy", static_cast<double>(widget.cy));
-    widgetTable.insert_or_assign("placement_width", static_cast<double>(widget.placementWidth));
-    widgetTable.insert_or_assign("placement_height", static_cast<double>(widget.placementHeight));
-    widgetTable.insert_or_assign("box_width", static_cast<double>(widget.boxWidth));
-    widgetTable.insert_or_assign("box_height", static_cast<double>(widget.boxHeight));
-    widgetTable.insert_or_assign("rotation", static_cast<double>(widget.rotationRad));
-    if (widget.flipX) {
-      widgetTable.insert_or_assign("flip_x", true);
-    }
-    if (widget.flipY) {
-      widgetTable.insert_or_assign("flip_y", true);
-    }
-    if (!widget.enabled) {
-      widgetTable.insert_or_assign("enabled", false);
-    }
-    if (!widget.settings.empty()) {
-      toml::table settingsTable;
-      for (const auto& [key, value] : widget.settings) {
-        insertWidgetSetting(settingsTable, key, value);
+  namespace {
+
+    bool sameValue(const toml::table& a, const toml::table& b, std::string_view key) {
+      const auto left = a[key];
+      const auto right = b[key];
+      if (left.is_number() && right.is_number() && left.type() != right.type()) {
+        return left.value<double>() == right.value<double>();
       }
-      widgetTable.insert_or_assign("settings", std::move(settingsTable));
+      return left == right;
     }
-    return widgetTable;
+
+    void
+    applyEdits(toml::table& overrides, const toml::table* base, const toml::table& original, const toml::table& draft) {
+      for (const auto& [key, node] : original) {
+        if (!draft.contains(key)) {
+          overrides.erase(key);
+        }
+      }
+      for (const auto& [key, node] : draft) {
+        if (sameValue(original, draft, key.str())) {
+          continue;
+        }
+        const auto* before = original.get_as<toml::table>(key);
+        const auto* after = node.as_table();
+        if (before && after && !after->empty()) {
+          auto* changes = ensureTable(overrides, key.str());
+          applyEdits(*changes, base ? base->get_as<toml::table>(key) : nullptr, *before, *after);
+          if (changes->empty()) {
+            overrides.erase(key);
+          }
+        } else if (base && sameValue(*base, draft, key.str())) {
+          overrides.erase(key);
+        } else {
+          overrides.insert_or_assign(key, node);
+        }
+      }
+    }
+
+  } // namespace
+
+  void applyDesktopWidgetEdits(
+      toml::table& overrides, const DesktopWidgetsConfig& base, const DesktopWidgetsConfig& original,
+      const DesktopWidgetsConfig& draft
+  ) {
+    const auto& fields = schema::desktopWidgetsSchema();
+    const auto file = schema::writeTable(base, fields);
+    auto before = schema::writeTable(original, fields);
+    auto after = schema::writeTable(draft, fields);
+    before.erase("enabled");
+    after.erase("enabled");
+    auto* changes = ensureTable(overrides, "desktop_widgets");
+    applyEdits(*changes, &file, before, after);
+    if (changes->empty()) {
+      overrides.erase("desktop_widgets");
+    }
   }
 
   void insertOverrideValue(toml::table& table, std::string_view key, const ConfigOverrideValue& value) {

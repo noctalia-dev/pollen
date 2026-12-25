@@ -158,8 +158,7 @@ void Application::initInputDispatch() {
     if (m_glyphPickerDialogPopup.onPointerEvent(event)) {
       return;
     }
-    // Region overlay is layer Overlay + exclusive keyboard; prefer it over the
-    // widgets editors (Bottom / OnDemand) so confirm/cancel still work mid-edit.
+    // Region selection takes precedence over the widget editor during capture.
     if (m_screenshotService.onPointerEvent(event)) {
       return;
     }
@@ -242,11 +241,7 @@ void Application::initPanelManagerAndPanels() {
       m_panelManager.refresh();
     });
   }
-  m_panelManager.setCloseDesktopWidgetsEditorCallback([this] {
-    if (m_desktopWidgetsController.isEditing()) {
-      m_desktopWidgetsController.exitEdit();
-    }
-  });
+  m_panelManager.setCloseDesktopWidgetsEditorCallback([this] { return m_desktopWidgetsController.exitEdit(); });
   m_panelManager.setOpenSettingsWindowCallback([this](const std::string& page) {
     // The token lets an already open settings window take focus.
     m_settingsLauncher.open(page, m_wayland.requestActivationToken(m_wayland.lastPointerSurface()));
@@ -606,6 +601,7 @@ void Application::initBarAndLayout() {
   m_colorPickerDialogPopup.initialize(m_wayland, dialogSettings, m_renderContext, m_layerPopupHosts);
   m_glyphPickerDialogPopup.initialize(m_wayland, dialogSettings, m_renderContext, m_layerPopupHosts);
   ColorPickerDialog::setPresenter(&m_colorPickerDialogPopup);
+  GlyphPickerDialog::setPresenter(&m_glyphPickerDialogPopup);
 }
 
 void Application::initWidgetControllersAndCallbacks() {
@@ -636,7 +632,9 @@ void Application::initWidgetControllersAndCallbacks() {
       .renderContext = &m_renderContext,
       .runtime = desktopWidgetRuntime,
       .textureCache = &m_sharedTextureCache,
+      .wallpaper = &m_wallpaper,
   };
+  m_desktopWidgetsController.setOnEnterEditCallback([this] { m_panelManager.closePanel(false); });
   m_desktopWidgetsController.initialize(desktopWidgetServices);
   m_iconThemePollSource.setChangeCallback([this] { onIconThemeChanged(); });
   m_iconThemePollSource.watchPreferences(pollen::desktop::config::interfacePreferenceFiles(), [this] {

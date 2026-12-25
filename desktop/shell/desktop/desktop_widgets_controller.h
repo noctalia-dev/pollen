@@ -1,7 +1,5 @@
 #pragma once
 
-#include "config/config_types.h"
-#include "shell/desktop/desktop_widget_layout.h"
 #include "shell/desktop/desktop_widget_services.h"
 #include "shell/desktop/wallpaper_mask.h"
 #include "shell/dialogs/layer_popup_host.h"
@@ -13,12 +11,9 @@
 class DesktopWidgetsEditor;
 class DesktopWidgetsHost;
 class IpcService;
-class RenderContext;
 class WaylandConnection;
 struct KeyboardEvent;
 struct PointerEvent;
-
-using DesktopWidgetsSnapshot = DesktopWidgetsConfig;
 
 class DesktopWidgetsController {
 public:
@@ -41,19 +36,10 @@ public:
   void setWallpaperMask(std::uint64_t ownerId, const std::string& outputName, std::optional<OutputWallpaperMask> mask);
   void clearWallpaperMasks(std::uint64_t ownerId);
 
-  void enterEdit();
-  void exitEdit();
-  void toggleEdit();
+  bool exitEdit(bool discard = false);
   void setOnEnterEditCallback(std::function<void()> callback);
-  void setOnExitEditCallback(std::function<void()> callback);
 
-  /// Ephemeral, IPC-driven runtime visibility override layered on top of the saved
-  /// `desktop_widgets.enabled` setting (in the spirit of the bar's bar-show/bar-hide/bar-toggle, but
-  /// bidirectional). The override is never persisted and resets to FollowConfig on restart, leaving
-  /// the user's saved preference untouched. ForceShown reveals widgets even when the setting is
-  /// disabled -- this is what lets opt-in workflows (saved default off, revealed on demand by e.g. a
-  /// peek-desktop keybind) work without rewriting settings.toml. Hiding tears down the widget
-  /// instances (applyVisibility -> host->hide()), so it also stops their rendering/compute.
+  // Runtime overrides last until restart or an explicit change to the saved enable toggle.
   enum class RuntimeVisibility : std::uint8_t { FollowConfig, ForceShown, ForceHidden };
   void setRuntimeVisibility(RuntimeVisibility visibility);
   void toggleRuntimeVisibility();
@@ -67,28 +53,20 @@ public:
   bool onKeyboardEvent(const KeyboardEvent& event);
 
 private:
-  void loadSnapshotFromConfig();
-  void saveSnapshotToConfig();
+  bool enterEdit();
   void applyVisibility();
   void handleConfigReload();
-  void normalizeSnapshot();
   void syncWallpaperMasks();
   void pruneWallpaperMasks();
   bool runtimeWantsVisible() const noexcept;
 
   WaylandConnection* m_wayland = nullptr;
   ConfigService* m_config = nullptr;
-  RenderContext* m_renderContext = nullptr;
-
-  DesktopWidgetsSnapshot m_snapshot;
-  desktop_widgets::PlacementMapper m_placementMapper;
   OutputWallpaperMaskMap m_wallpaperMasks;
-  bool m_initialized = false;
   RuntimeVisibility m_runtimeVisibility = RuntimeVisibility::FollowConfig;
   // Last-seen saved desktop_widgets.enabled; an explicit transition clears the runtime override.
   bool m_lastEnabled = false;
   std::function<void()> m_onEnterEdit;
-  std::function<void()> m_onExitEdit;
   std::unique_ptr<DesktopWidgetsHost> m_host;
   std::unique_ptr<DesktopWidgetsEditor> m_editor;
 };

@@ -127,68 +127,6 @@ namespace config_export {
       return table;
     }
 
-    toml::table widgetsPlacementTable(
-        bool enabled, const DesktopWidgetsGridState& grid, const std::vector<DesktopWidgetState>& widgets
-    ) {
-      toml::table table;
-      table.insert_or_assign("enabled", enabled);
-
-      toml::table gridTable;
-      gridTable.insert_or_assign("visible", grid.visible);
-      gridTable.insert_or_assign("cell_size", static_cast<std::int64_t>(grid.cellSize));
-      gridTable.insert_or_assign("major_interval", static_cast<std::int64_t>(grid.majorInterval));
-      table.insert_or_assign("grid", std::move(gridTable));
-
-      if (!widgets.empty()) {
-        toml::array order;
-        toml::table widgetTable;
-        for (const auto& widget : widgets) {
-          if (widget.id.empty()) {
-            continue;
-          }
-          order.push_back(widget.id);
-          toml::table item;
-          item.insert_or_assign("type", widget.type);
-          item.insert_or_assign("output", widget.outputName);
-          item.insert_or_assign("cx", static_cast<double>(widget.cx));
-          item.insert_or_assign("cy", static_cast<double>(widget.cy));
-          item.insert_or_assign("placement_width", static_cast<double>(widget.placementWidth));
-          item.insert_or_assign("placement_height", static_cast<double>(widget.placementHeight));
-          item.insert_or_assign("box_width", static_cast<double>(widget.boxWidth));
-          item.insert_or_assign("box_height", static_cast<double>(widget.boxHeight));
-          item.insert_or_assign("rotation", static_cast<double>(widget.rotationRad));
-          if (widget.flipX) {
-            item.insert_or_assign("flip_x", true);
-          }
-          if (widget.flipY) {
-            item.insert_or_assign("flip_y", true);
-          }
-          item.insert_or_assign("enabled", widget.enabled);
-
-          toml::table settings;
-          std::vector<std::string> keys;
-          keys.reserve(widget.settings.size());
-          for (const auto& [key, value] : widget.settings) {
-            (void)value;
-            keys.push_back(key);
-          }
-          std::ranges::sort(keys);
-          for (const auto& key : keys) {
-            pollen::desktop::config::insertWidgetSetting(settings, key, widget.settings.at(key));
-          }
-          item.insert_or_assign("settings", std::move(settings));
-          widgetTable.insert_or_assign(widget.id, std::move(item));
-        }
-        table.insert_or_assign("widget_order", std::move(order));
-        table.insert_or_assign("widget", std::move(widgetTable));
-      }
-      return table;
-    }
-
-    toml::table desktopWidgetsTable(const DesktopWidgetsConfig& desktopWidgets) {
-      return widgetsPlacementTable(desktopWidgets.enabled, desktopWidgets.grid, desktopWidgets.widgets);
-    }
-
   } // namespace
 
   toml::table serializeBars(const Config& config) {
@@ -226,7 +164,6 @@ namespace config_export {
     for (const schema::SectionSpec& spec : schema::sections()) {
       root.insert_or_assign(spec.name, spec.write(config));
     }
-    root.insert_or_assign("desktop_widgets", desktopWidgetsTable(config.desktopWidgets));
     root.insert_or_assign("plugin_settings", pluginSettingsTable(config.plugins));
 
     return root;

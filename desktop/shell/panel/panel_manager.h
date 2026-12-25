@@ -51,7 +51,7 @@ public:
 
   // Receives the page to open the Settings app on.
   void setOpenSettingsWindowCallback(std::function<void(const std::string&)> callback);
-  void setCloseDesktopWidgetsEditorCallback(std::function<void()> callback);
+  void setCloseDesktopWidgetsEditorCallback(std::function<bool()> callback);
   // Closes any open panel first.
   void openSettingsWindow(const std::string& page = "");
   void setBarHooks(PanelBarHooks hooks);
@@ -148,7 +148,7 @@ private:
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
   std::function<void(const std::string&)> m_openSettingsWindow;
-  std::function<void()> m_closeDesktopWidgetsEditor;
+  std::function<bool()> m_closeDesktopWidgetsEditor;
   PanelBarHooks m_bars;
   std::function<void()> m_panelClosedCallback;
   std::function<void()> m_panelOpenedCallback;

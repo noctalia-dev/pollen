@@ -14,10 +14,10 @@ Desktop widgets sit over your wallpaper. They stay in place when you open and cl
 
 ## Place a widget
 
-1. Open **Settings → Desktop** and choose **Toggle Editor**.
-2. Switch to an empty workspace so you can see the desktop. Use the editor toolbar to add a widget, such as a clock.
+1. Open **Settings → Desktop** and choose **Edit desktop widgets**. The editor covers your windows without moving them.
+2. Use the toolbar to add a widget, such as a clock.
 3. Drag the widget into place. Drag a corner to resize it, or drag the outer ring to rotate it.
-4. Choose **Done** or press **Esc**. You can now use the widget’s controls.
+4. Choose **Done** or press **Esc** to save and return to your windows.
 
 While editing, clicking a widget selects it. Leave the editor before trying to press a button on the widget.
 
@@ -27,6 +27,24 @@ Press **G** to turn the grid on or off. Hold **Shift** while dragging to ignore 
 
 To move several items together, hold **Ctrl** and click each one, then drag the selection. You can also draw a box around them on empty desktop space.
 
+## Keep widgets in place across screens
+
+Drag a widget to another screen to move it there. The editor picks an anchor when you drop it. Choose a corner to keep a widget near those edges, or the center to keep a clock centered.
+
+Each profile remembers the logical screen size when you first place a widget on that monitor. Going from 3840×2160 to 2560×1440 scales widgets, text and distances from their anchors to two thirds of their original size. You can edit at either resolution.
+
+If you rotate the screen or change its shape, widgets keep their proportions and stay anchored. They may no longer line up with the wallpaper.
+
+A new monitor starts empty. If you unplug a monitor, its widgets wait for it to return. You can reassign them in the editor. If Pollen can’t tell monitors apart, new widgets are **port-bound**: another monitor plugged into that port gets the same widgets.
+
+## Switch layouts
+
+A profile holds the layout for all screens. Create an empty profile or duplicate the current one, including widgets on disconnected monitors. Switch profiles in the editor, not by changing the wallpaper. Switching keeps your unsaved edits.
+
+You can rename or delete profiles you created in the editor, except `default`. Deleting the active profile switches back to `default`.
+
 ## Start over
 
-Select a widget and choose **Reset to Defaults** to undo its custom styling. To remove it from the desktop, select it and press **Delete**.
+Select a widget and choose **Reset to Defaults** to undo its custom styling. Press **Delete** to remove a widget you added in the editor. For widgets defined in your configuration file, you can hide them or reset them to the file’s settings.
+
+If saving fails or the layout changed outside the editor, your edits stay visible. Retry the save or discard your edits.

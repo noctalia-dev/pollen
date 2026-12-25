@@ -151,14 +151,6 @@ namespace pollen {
   };
   const Collections& defaultCollections();
 
-  struct DesktopWidget {
-    // TODO: fake data. "DP-1" is a sample output; default to a connected monitor.
-    std::string id, type, output = "DP-1";
-    int x = 640, y = 360, width = 280, height = 150, rotation = 0;
-    bool enabled = true, flipX = false, flipY = false;
-    std::map<std::string, Value, std::less<>> settings;
-    bool operator==(const DesktopWidget&) const = default;
-  };
   struct DisplayPosition {
     int x = 0, y = 0;
     bool operator==(const DisplayPosition&) const = default;
@@ -293,9 +285,6 @@ namespace pollen {
     StringList displayChoices(const Setting& field) const;
     bool moveDisplay(std::size_t index, DisplayPosition position);
 
-    std::vector<DesktopWidget> desktopWidgets;
-    void addDesktopWidget(std::string type);
-    void selectDesktopWidget(std::size_t i) { m_selectedDesktopWidget = i; }
     KeybindStore keybinds;
     StringList animationCurves;
     SettingsState state;
@@ -341,7 +330,6 @@ namespace pollen {
     BarWidgets m_barWidgets;
     bool m_barsPending = false;
     std::string m_selectedWidget;
-    std::size_t m_selectedDesktopWidget = 0;
     std::size_t m_bar = 0;
     std::string m_barScope;
     std::string_view widgetLane(std::string_view name, const std::string& scope) const;

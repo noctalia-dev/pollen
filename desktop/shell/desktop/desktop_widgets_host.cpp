@@ -8,7 +8,6 @@
 #include "render/scene/node.h"
 #include "scripting/plugin_id.h"
 #include "shell/desktop/desktop_widget_layout.h"
-#include "shell/desktop/widget_transform.h"
 #include "shell/wallpaper/wallpaper_geometry.h"
 #include "shell/wayland/layer_surface.h"
 #include "time/time_format.h"
@@ -23,15 +22,6 @@
 namespace {
 
   constexpr Logger kLog("desktop");
-
-  DesktopWidgetState* findStateById(DesktopWidgetsSnapshot& snapshot, const std::string& id) {
-    for (auto& widget : snapshot.widgets) {
-      if (widget.id == id) {
-        return &widget;
-      }
-    }
-    return nullptr;
-  }
 
   // Per-widget layer-shell namespace so compositor rules can target individual widgets.
   // The id already carries the "desktop-widget-" prefix; strip it to avoid doubling.
@@ -156,50 +146,42 @@ void DesktopWidgetsHost::onWallpaperMaskTextureChanged(const std::string& output
   }
 }
 
-void DesktopWidgetsHost::show(const DesktopWidgetsSnapshot& snapshot) {
-  m_snapshot = snapshot;
-  m_visible = true;
+void DesktopWidgetsHost::show(const DesktopWidgetProfile& profile) {
+  const auto& widgets = profile.widgets;
+  std::erase_if(m_instances, [this, &widgets](const auto& instance) {
+    const auto index = instance->widgetIndex;
+    if (index >= widgets.size()) {
+      return true;
+    }
+    const auto& before = m_profile.widgets[index];
+    const auto& after = widgets[index];
+    return before.id != after.id || before.type != after.type || before.settings != after.settings;
+  });
+  m_profile = profile;
   syncInstances();
-}
-
-void DesktopWidgetsHost::hide() {
-  m_visible = false;
-  m_instances.clear();
-}
-
-void DesktopWidgetsHost::rebuild(const DesktopWidgetsSnapshot& snapshot) {
-  m_snapshot = snapshot;
-  if (m_visible) {
-    syncInstances();
-  }
   refreshWallpaperMasks();
 }
 
+void DesktopWidgetsHost::hide() {
+  m_instances.clear();
+  m_profile = {};
+}
+
 void DesktopWidgetsHost::reloadPluginWidgets() {
-  if (!m_visible) {
-    return;
-  }
-  // Match on the id syntax, not the registry: a plugin disabled by this reload has
-  // already left the registry, and its instances must go down with it.
-  const auto before = m_instances.size();
-  std::erase_if(m_instances, [](const auto& instance) {
-    return scripting::isValidPluginEntryId(instance->state.type);
+  // Match on the id syntax, not the registry: a disabled plugin has already left it.
+  std::erase_if(m_instances, [this](const auto& instance) {
+    return scripting::isValidPluginEntryId(m_profile.widgets[instance->widgetIndex].type);
   });
-  if (m_instances.size() == before) {
-    return;
-  }
   syncInstances();
 }
 
 void DesktopWidgetsHost::onOutputChange() {
-  if (m_visible) {
-    syncInstances();
-  }
+  syncInstances();
   refreshWallpaperMasks();
 }
 
 void DesktopWidgetsHost::onSecondTick() {
-  if (!m_visible) {
+  if (m_instances.empty()) {
     return;
   }
 
@@ -217,9 +199,6 @@ void DesktopWidgetsHost::onSecondTick() {
 }
 
 bool DesktopWidgetsHost::wantsSecondTicks() const {
-  if (!m_visible) {
-    return false;
-  }
   for (const auto& instance : m_instances) {
     if (instance->widget != nullptr && instance->widget->wantsSecondTicks()) {
       return true;
@@ -252,70 +231,39 @@ void DesktopWidgetsHost::requestRedraw() {
   }
 }
 
-DesktopWidgetsHost::DesktopWidgetInstance* DesktopWidgetsHost::findInstance(const std::string& id) {
-  for (auto& instance : m_instances) {
-    if (instance->state.id == id) {
-      return instance.get();
-    }
-  }
-  return nullptr;
-}
-
 void DesktopWidgetsHost::syncInstances() {
-  if (!m_visible || m_wayland == nullptr || m_renderContext == nullptr || m_factory == nullptr) {
+  if (m_wayland == nullptr || m_renderContext == nullptr || m_factory == nullptr) {
     return;
   }
 
-  std::erase_if(m_instances, [this](const auto& instance) {
-    const DesktopWidgetState* state = findStateById(m_snapshot, instance->state.id);
-    return state == nullptr || !state->enabled;
-  });
-
-  for (const auto& state : m_snapshot.widgets) {
-    if (!state.enabled) {
-      continue;
-    }
-
-    const WaylandOutput* output = desktop_widgets::resolveStateOutput(*m_wayland, state);
-    if (output == nullptr) {
-      // Explicitly bound widgets are hidden while their target output is unavailable.
-      std::erase_if(m_instances, [&state](const auto& instance) { return instance->state.id == state.id; });
-      continue;
-    }
-
-    DesktopWidgetInstance* existing = findInstance(state.id);
-    if (existing == nullptr) {
-      createInstance(state, *output);
-      continue;
-    }
-
-    const std::string effectiveOutputName = desktop_widgets::outputKey(*output);
-    const bool widgetDefinitionChanged = existing->state.type != state.type
-        || existing->state.settings != state.settings
-        || existing->effectiveOutputName != effectiveOutputName;
-
-    if (widgetDefinitionChanged) {
-      std::erase_if(m_instances, [&state](const auto& instance) { return instance->state.id == state.id; });
-      createInstance(state, *output);
-      continue;
-    }
-
-    if (!(existing->state == state)) {
-      existing->state = state;
-      if (existing->surface != nullptr) {
-        existing->surface->requestLayout();
+  for (std::size_t index = 0; index < m_profile.widgets.size(); ++index) {
+    const auto& state = m_profile.widgets[index];
+    const auto* output = state.enabled ? desktop_widgets::resolveStateOutput(*m_wayland, state) : nullptr;
+    const auto it = std::ranges::find(m_instances, index, &DesktopWidgetInstance::widgetIndex);
+    if (it != m_instances.end()) {
+      auto& instance = **it;
+      if (output != nullptr
+          && instance.output == output->output
+          && instance.effectiveOutputName == desktop_widgets::outputKey(*output)) {
+        // The same connector and widget can have a different logical size, scale or transform.
+        instance.canvasScale = desktop_widgets::canvasScale(m_profile, state, *output);
+        instance.surface->requestUpdate();
+        continue;
       }
+      m_instances.erase(it);
+    }
+    if (output != nullptr) {
+      createInstance(index, *output);
     }
   }
 }
 
-void DesktopWidgetsHost::createInstance(const DesktopWidgetState& state, const WaylandOutput& output) {
-  if (m_factory == nullptr || m_renderContext == nullptr) {
-    return;
-  }
-
+void DesktopWidgetsHost::createInstance(std::size_t widgetIndex, const WaylandOutput& output) {
+  const auto& state = m_profile.widgets[widgetIndex];
   const float baseUiScale = m_config != nullptr ? m_config->config().accessibility.uiScale : 1.0F;
-  auto widget = m_factory->create(state.type, state.settings, desktop_widgets::widgetContentScale(baseUiScale));
+  auto widget = m_factory->create(
+      state.type, state.settings, desktop_widgets::widgetContentScale(baseUiScale), output.connectorName
+  );
   if (widget == nullptr) {
     return;
   }
@@ -326,22 +274,14 @@ void DesktopWidgetsHost::createInstance(const DesktopWidgetState& state, const W
   widget->update(measureRenderer);
   widget->layout(measureRenderer);
 
-  const float intrinsicWidth = std::max(1.0F, widget->intrinsicWidth());
-  const float intrinsicHeight = std::max(1.0F, widget->intrinsicHeight());
-
-  DesktopWidgetState clampedState = state;
-  if (m_wayland != nullptr) {
-    desktop_widgets::clampStateToOutput(*m_wayland, clampedState, intrinsicWidth, intrinsicHeight);
-  }
-
-  const float outW = desktop_widgets::outputLogicalWidth(output);
-  const float outH = desktop_widgets::outputLogicalHeight(output);
-  const WidgetTransformClippedGeometry geometry = computeClippedWidgetSurfaceGeometry(
-      clampedState.cx, clampedState.cy, intrinsicWidth, intrinsicHeight, 1.0F, clampedState.rotationRad, outW, outH
+  const float scale = desktop_widgets::canvasScale(m_profile, state, output);
+  const auto geometry = desktop_widgets::resolveSurfaceGeometry(
+      state, output, std::max(1.0F, widget->intrinsicWidth()) * scale,
+      std::max(1.0F, widget->intrinsicHeight()) * scale, scale
   );
 
   auto surfaceConfig = LayerSurfaceConfig{
-      .nameSpace = desktopWidgetNamespace(clampedState),
+      .nameSpace = desktopWidgetNamespace(state),
       .layer = LayerShellLayer::Bottom,
       .anchor = LayerShellAnchor::Top | LayerShellAnchor::Left,
       .width = geometry.surfaceWidth,
@@ -356,12 +296,11 @@ void DesktopWidgetsHost::createInstance(const DesktopWidgetState& state, const W
   };
 
   auto instance = std::make_unique<DesktopWidgetInstance>();
-  instance->state = std::move(clampedState);
+  instance->widgetIndex = widgetIndex;
+  instance->canvasScale = scale;
   instance->effectiveOutputName = desktop_widgets::outputKey(output);
   instance->output = output.output;
   instance->widget = std::move(widget);
-  instance->intrinsicWidth = intrinsicWidth;
-  instance->intrinsicHeight = intrinsicHeight;
 
   instance->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(surfaceConfig));
   instance->surface->setRenderContext(m_renderContext);
@@ -420,6 +359,10 @@ void DesktopWidgetsHost::createInstance(const DesktopWidgetState& state, const W
   // stable view before the temporary dies.
   instance->widget->rebindRenderer(instance->surface->renderTarget().renderer());
 
+  // New surfaces stack on top. Recreate higher siblings in profile order on this output only.
+  std::erase_if(m_instances, [widgetIndex, &output](const auto& other) {
+    return other->widgetIndex > widgetIndex && other->output == output.output;
+  });
   m_instances.push_back(std::move(instance));
 }
 
@@ -506,6 +449,11 @@ void DesktopWidgetsHost::prepareFrame(DesktopWidgetInstance& instance, bool need
     return;
   }
 
+  const WaylandOutput* output = m_wayland->outputs().find(instance.output);
+  if (output == nullptr || !desktop_widgets::usableOutput(*output)) {
+    return;
+  }
+  const auto& state = m_profile.widgets[instance.widgetIndex];
   m_renderContext->makeCurrent(instance.surface->renderTarget());
   Renderer& renderer = instance.surface->renderTarget().renderer();
 
@@ -513,35 +461,19 @@ void DesktopWidgetsHost::prepareFrame(DesktopWidgetInstance& instance, bool need
 
   const float baseUiScale = m_config != nullptr ? m_config->config().accessibility.uiScale : 1.0F;
   instance.widget->setContentScale(desktop_widgets::widgetContentScale(baseUiScale));
-  instance.widget->setBox(instance.state.boxWidth, instance.state.boxHeight);
+  instance.widget->setBox(state.boxWidth, state.boxHeight);
 
   if (needsUpdate) {
     instance.widget->update(renderer);
   }
   if (needsLayout) {
     instance.widget->layout(renderer);
-    instance.intrinsicWidth = std::max(1.0F, instance.widget->intrinsicWidth());
-    instance.intrinsicHeight = std::max(1.0F, instance.widget->intrinsicHeight());
   }
 
-  if (m_wayland != nullptr) {
-    desktop_widgets::clampStateToOutput(*m_wayland, instance.state, instance.intrinsicWidth, instance.intrinsicHeight);
-  }
-
-  float outputW = 1920.0F;
-  float outputH = 1080.0F;
-  if (m_wayland != nullptr) {
-    if (const WaylandOutput* output = desktop_widgets::resolveStateOutput(*m_wayland, instance.state);
-        output != nullptr) {
-      outputW = desktop_widgets::outputLogicalWidth(*output);
-      outputH = desktop_widgets::outputLogicalHeight(*output);
-    }
-  }
-
-  const WidgetTransformClippedGeometry geometry = computeClippedWidgetSurfaceGeometry(
-      instance.state.cx, instance.state.cy, instance.intrinsicWidth, instance.intrinsicHeight, 1.0F,
-      instance.state.rotationRad, outputW, outputH
-  );
+  const float width = std::max(1.0F, instance.widget->intrinsicWidth());
+  const float height = std::max(1.0F, instance.widget->intrinsicHeight());
+  const float scale = instance.canvasScale;
+  const auto geometry = desktop_widgets::resolveSurfaceGeometry(state, *output, width * scale, height * scale, scale);
 
   if (instance.surface->width() != geometry.surfaceWidth || instance.surface->height() != geometry.surfaceHeight) {
     instance.surface->requestSize(geometry.surfaceWidth, geometry.surfaceHeight);
@@ -555,16 +487,16 @@ void DesktopWidgetsHost::prepareFrame(DesktopWidgetInstance& instance, bool need
     );
   }
   if (instance.transformNode != nullptr) {
-    instance.transformNode->setFrameSize(instance.intrinsicWidth, instance.intrinsicHeight);
+    instance.transformNode->setFrameSize(width, height);
     instance.transformNode->setPosition(
-        geometry.contentOffsetX - instance.intrinsicWidth * 0.5F,
-        geometry.contentOffsetY - instance.intrinsicHeight * 0.5F
+        geometry.contentOffsetX - width * 0.5F, geometry.contentOffsetY - height * 0.5F
     );
-    instance.transformNode->setRotation(instance.state.rotationRad);
+    instance.transformNode->setRotation(state.rotationRad);
     float flipScaleX = 1.0F;
     float flipScaleY = 1.0F;
-    desktop_widgets::widgetNodeScale(instance.state, flipScaleX, flipScaleY);
-    instance.transformNode->setScale(flipScaleX, flipScaleY);
+    desktop_widgets::widgetNodeScale(state, flipScaleX, flipScaleY);
+    // InputDispatcher inverts this same transform for hit testing in widget coordinates.
+    instance.transformNode->setScale(flipScaleX * scale, flipScaleY * scale);
   }
 
   if (instance.widget->needsFrameTick()) {
@@ -575,7 +507,7 @@ void DesktopWidgetsHost::prepareFrame(DesktopWidgetInstance& instance, bool need
 }
 
 bool DesktopWidgetsHost::onPointerEvent(const PointerEvent& event) {
-  if (!m_visible || m_instances.empty()) {
+  if (m_instances.empty()) {
     return false;
   }
 

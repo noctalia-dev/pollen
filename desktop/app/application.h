@@ -292,7 +292,6 @@ private:
   WallpaperScanner m_wallpaperScanner;
   ScreenFrame m_screenFrame;
   Bar m_bar;
-  DesktopWidgetsController m_desktopWidgetsController;
   SessionActionRunner m_sessionActionRunner{m_desktopState};
   PanelManager m_panelManager;
   // Owned by m_panelManager; kept raw so plugin launcher providers can be re-applied.
@@ -322,6 +321,7 @@ private:
   ScreenCorners m_screenCorners;
   TrayMenu m_trayMenu;
   Wallpaper m_wallpaper{m_wayland, m_configService, m_renderContext, m_sharedTextureCache, m_themeService};
+  DesktopWidgetsController m_desktopWidgetsController;
   LayerPopupHostRegistry m_layerPopupHosts;
   ColorPickerDialogPopup m_colorPickerDialogPopup;
   GlyphPickerDialogPopup m_glyphPickerDialogPopup;

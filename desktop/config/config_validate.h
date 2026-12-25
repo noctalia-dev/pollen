@@ -9,10 +9,14 @@
 #include <string_view>
 
 struct Config;
+struct DesktopWidgetsConfig;
 
 namespace pollen::desktop::config {
 
   void restoreMonitorWidget(Config& candidate, const Config& active, std::string_view ownerPath);
+  void restoreInvalidDesktopWidgets(
+      DesktopWidgetsConfig& candidate, const DesktopWidgetsConfig& active, const schema::Diagnostics& diagnostics
+  );
 
   // Validates an already merged and normalized effective config table. This is the
   // shared, side-effect-free semantic validation pass used by live reload and the CLI.

@@ -54,6 +54,7 @@ namespace cli = pollen::desktop::cli;
 
 void checkHomeControls();
 void checkBarConfig(ConfigService& config);
+void checkDesktopWidgetsConfig(const std::filesystem::path& configHome, const std::filesystem::path& overridesPath);
 
 namespace {
 
@@ -617,9 +618,7 @@ int main(int argc, char** argv) {
   TempDir tmp;
   const auto configHome = tmp.path / "config";
   const auto stateHome = tmp.path / "state";
-  const auto cacheHome = tmp.path / "cache";
   const auto dataHome = tmp.path / "data";
-  const auto sysConfigDir = tmp.path / "sys";
   const auto overridesPath = stateHome / "pollen" / "pollen.toml";
   const auto socketPath = (tmp.path / "pollen-desktop.sock").string();
 
@@ -628,12 +627,13 @@ int main(int argc, char** argv) {
   ::setenv("XDG_RUNTIME_DIR", tmp.path.c_str(), 1);
   ::setenv("XDG_CONFIG_HOME", configHome.c_str(), 1);
   ::setenv("XDG_STATE_HOME", stateHome.c_str(), 1);
-  ::setenv("XDG_CACHE_HOME", cacheHome.c_str(), 1);
+  ::setenv("XDG_CACHE_HOME", (tmp.path / "cache").c_str(), 1);
   ::setenv("XDG_DATA_HOME", dataHome.c_str(), 1);
-  ::setenv("XDG_CONFIG_DIRS", sysConfigDir.c_str(), 1);
+  ::setenv("XDG_CONFIG_DIRS", (tmp.path / "sys").c_str(), 1);
 
   setApplicationIdentity(shellApplicationIdentity());
   i18n::Service::instance().init("en");
+  checkDesktopWidgetsConfig(configHome, overridesPath);
   checkHomeControls();
 
   ConfigService config;

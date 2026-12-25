@@ -204,7 +204,8 @@ DesktopWidgetFactory::DesktopWidgetFactory(DesktopWidgetRuntimeServices services
       m_httpClient(services.httpClient), m_sysmon(services.sysmon), m_scriptDeps(services.scriptDeps) {}
 
 std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
-    const std::string& type, const std::unordered_map<std::string, WidgetSettingValue>& settings, float contentScale
+    const std::string& type, const std::unordered_map<std::string, WidgetSettingValue>& settings, float contentScale,
+    const std::string& outputName
 ) const {
   if (type == "calendar") {
     auto widget = std::make_unique<DesktopCalendarWidget>(
@@ -500,7 +501,7 @@ std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
             .httpClient = m_httpClient,
             .clipboard = m_scriptDeps.clipboard,
         },
-        std::string{}
+        outputName
     );
     applyCommonSettings(*widget, settings);
     widget->setContentScale(contentScale);

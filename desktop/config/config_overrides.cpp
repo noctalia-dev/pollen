@@ -5,6 +5,8 @@
 #include "config/config_service.h"
 #include "config/config_validate.h"
 #include "config/override_table.h"
+#include "config/schema/config_schema.h"
+#include "config/schema/engine.h"
 #include "config/widget_config.h"
 #include "config/widget_setting_overrides.h"
 #include "core/log.h"
@@ -296,44 +298,87 @@ void ConfigService::setPluginsAutoUpdate(PluginAutoUpdateMode mode) {
 
 namespace {
 
-  void writeWidgetsPlacementToTable(
-      toml::table& sectionTbl, const DesktopWidgetsGridState& grid, const std::vector<DesktopWidgetState>& widgets
-  ) {
-    toml::table gridTable;
-    gridTable.insert_or_assign("visible", grid.visible);
-    gridTable.insert_or_assign("cell_size", static_cast<std::int64_t>(grid.cellSize));
-    gridTable.insert_or_assign("major_interval", static_cast<std::int64_t>(grid.majorInterval));
-    sectionTbl.insert_or_assign("grid", std::move(gridTable));
-
-    toml::table widgetTable;
-    toml::array widgetOrder;
-    for (const auto& widget : widgets) {
-      if (widget.id.empty() || widget.type.empty()) {
-        continue;
-      }
-      widgetTable.insert_or_assign(widget.id, pollen::desktop::config::desktopWidgetTable(widget));
-      widgetOrder.push_back(widget.id);
+  DesktopWidgetsConfig readDesktopWidgets(const toml::table& root) {
+    namespace schema = pollen::desktop::config::schema;
+    DesktopWidgetsConfig layout;
+    if (const auto* section = root["desktop_widgets"].as_table()) {
+      schema::Diagnostics diagnostics;
+      schema::readInto(*section, layout, schema::desktopWidgetsSchema(), "desktop_widgets", diagnostics);
     }
-    sectionTbl.insert_or_assign("widget", std::move(widgetTable));
-    sectionTbl.insert_or_assign("widget_order", std::move(widgetOrder));
+    return layout;
   }
 
 } // namespace
 
-bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& desktopWidgets) {
+DesktopWidgetsConfig ConfigService::desktopWidgetsBase() const {
+  using namespace pollen::desktop::config;
+  const auto files = mergeConfigWithIncludes(m_configDir, systemConfigDirs());
+  auto base = readDesktopWidgets(files.merged);
+  if (files.merged.contains("desktop_widgets")) {
+    restoreInvalidDesktopWidgets(base, {}, validateMergedConfig(files.merged, files.origins));
+  }
+  return base;
+}
+
+bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& original, const DesktopWidgetsConfig& draft) {
+  using namespace pollen::desktop::config;
+  m_lastMutationError.clear();
+  if (desktopWidgetLayoutsEqual(original, draft)) {
+    return true;
+  }
   if (m_overridesPath.empty()) {
+    m_lastMutationError = "No desktop settings file is available.";
     return false;
   }
 
-  toml::table next = m_overridesTable;
-  auto* desktopWidgetsTbl = pollen::desktop::config::ensureTable(next, "desktop_widgets");
-  if (desktopWidgetsTbl == nullptr) {
+  // An external save may not have reached the debounced file watcher yet (desktop_widgets_config_test).
+  auto files = mergeConfigWithIncludes(m_configDir, systemConfigDirs());
+  if (!files.firstError.empty()) {
+    m_lastMutationError = files.firstErrorOrigin.prefixedShort(m_configDir, files.firstError);
+    return false;
+  }
+  toml::table latest;
+  std::error_code error;
+  if (std::filesystem::exists(m_overridesPath, error)) {
+    try {
+      latest = toml::parse_file(m_overridesPath);
+    } catch (const toml::parse_error& e) {
+      m_lastMutationError = parseErrorOrigin(e, m_overridesPath).prefixedShort(m_configDir, e.description());
+      return false;
+    }
+  } else if (error) {
+    m_lastMutationError = m_overridesPath + ": " + error.message();
     return false;
   }
 
-  writeWidgetsPlacementToTable(*desktopWidgetsTbl, desktopWidgets.grid, desktopWidgets.widgets);
+  const auto base = readDesktopWidgets(files.merged);
+  files.origins.record(m_overridesPath, latest);
+  mergeSettings(files.merged, latest);
+  const auto baseline = validateMergedConfig(files.merged, files.origins);
+  auto current = readDesktopWidgets(files.merged);
+  restoreInvalidDesktopWidgets(current, m_config.desktopWidgets, baseline);
+  if (!desktopWidgetLayoutsEqual(current, original)) {
+    m_lastMutationError = "The desktop widget layout changed outside the editor. Discard your edits and reopen it.";
+    return false;
+  }
 
-  return commitOverrideTable(std::move(next), nullptr);
+  for (const auto& [name, fileProfile] : base.profiles) {
+    const auto profile = draft.profiles.find(name);
+    if (profile == draft.profiles.end()) {
+      m_lastMutationError = "Cannot remove desktop widget profile: " + name;
+      return false;
+    }
+    for (const auto& widget : fileProfile.widgets) {
+      if (!std::ranges::contains(profile->second.widgets, widget.id, &DesktopWidgetState::id)
+          && original.profiles.contains(name)
+          && std::ranges::contains(original.profiles.at(name).widgets, widget.id, &DesktopWidgetState::id)) {
+        m_lastMutationError = "Cannot remove a file-defined desktop widget: " + widget.id;
+        return false;
+      }
+    }
+  }
+  applyDesktopWidgetEdits(latest, base, original, draft);
+  return commitOverrideTable(std::move(latest), nullptr, {.baseline = &baseline});
 }
 
 bool ConfigService::hasOverride(const std::vector<std::string>& path) const {
@@ -359,6 +404,11 @@ bool ConfigService::hasEffectiveOverride(const std::vector<std::string>& path) c
 }
 
 std::size_t ConfigService::overridePreserveDepthForPath(const std::vector<std::string>& path) const {
+  if (path.size() > 3 && path[0] == "desktop_widgets" && path[1] == "profile" && path[2] != "default") {
+    const auto files =
+        pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
+    return files.merged["desktop_widgets"]["profile"][path[2]].is_table() ? 0 : 3;
+  }
   if (path.size() > 4 && path[0] == "bar" && path[2] == "monitor" && isOverrideOnlyMonitorOverride(path[1], path[3])) {
     return 4;
   }
@@ -809,11 +859,12 @@ bool ConfigService::writeOverridesToFile(const OverrideDiagnostics& known) {
     m_overridesTable = m_persistedOverridesTable;
     return false;
   }
-  toml::table output = m_overridesTable;
+  const auto& output = m_overridesTable;
 
   std::ostringstream out;
   out << toml::toml_formatter{output, toml::toml_formatter::default_flags & ~toml::format_flags::allow_literal_strings};
   if (!out.good()) {
+    m_lastMutationError = "Failed to serialize desktop settings.";
     m_overridesTable = m_persistedOverridesTable;
     return false;
   }
@@ -821,6 +872,7 @@ bool ConfigService::writeOverridesToFile(const OverrideDiagnostics& known) {
   // Subscription URLs can grant access to the calendar.
   const auto mode = output["calendar"]["account"] ? std::optional{FileUtils::privateFileMode()} : std::nullopt;
   if (!writeTextFileAtomic(m_overridesPath, text, mode)) {
+    m_lastMutationError = "Failed to write " + m_overridesPath;
     m_overridesTable = m_persistedOverridesTable;
     return false;
   }
