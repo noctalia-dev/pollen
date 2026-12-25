@@ -51,6 +51,13 @@ jobs:
             )
           fi
           dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
+          if [[ $COMPONENT == settings ]]; then
+            # settings-umbriel-schema compares the catalog with Umbriel and is skipped without it.
+            # The catalog follows Umbriel's main branch, which this build tracks.
+            dnf install -y dnf5-plugins
+            dnf copr enable -y lemmy/favorites
+            dnf install -y --setopt=install_weak_deps=False umbriel-git
+          fi
           echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
