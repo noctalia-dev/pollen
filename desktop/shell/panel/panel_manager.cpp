@@ -234,7 +234,8 @@ void PanelManager::setExternalDialogActive(bool active) {
 }
 
 void PanelManager::closePanel(bool animateClose) {
-  if (m_open == nullptr || m_inTransition || m_open->closing()) {
+  // An opaque overlay can starve a closing panel of frame callbacks while it still holds keyboard focus.
+  if (m_open == nullptr || m_inTransition || (m_open->closing() && (animateClose || m_afterCaptureClose))) {
     return;
   }
 

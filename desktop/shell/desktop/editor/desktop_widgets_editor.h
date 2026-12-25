@@ -88,6 +88,8 @@ private:
     void position(const EditorWidgetView& view);
   };
 
+  enum class ToolbarMenu { Closed, Profiles, Create, Duplicate, Rename, Delete, More };
+
   struct OverlaySurface {
     ~OverlaySurface();
     void clearScene();
@@ -95,6 +97,7 @@ private:
     void rebuild(DesktopWidgetsEditor& editor);
     void buildSelection(DesktopWidgetsEditor& editor);
     void buildToolbar(DesktopWidgetsEditor& editor);
+    void setToolbarMenu(ToolbarMenu menu);
     bool wantsSecondTicks() const;
 
     std::string outputName;
@@ -119,6 +122,8 @@ private:
     std::array<InputArea*, 4> scaleAreas{};
     Box* lassoBox = nullptr;
     Node* toolbar = nullptr;
+    ToolbarMenu toolbarMenu = ToolbarMenu::Closed;
+    InputArea* profileNameFocus = nullptr;
     float toolbarX = 0.0F;
     float toolbarY = 0.0F;
     bool toolbarMoved = false;
@@ -174,7 +179,8 @@ private:
   void clampToolbarPosition(OverlaySurface& surface, float toolbarWidth, float toolbarHeight);
   void clampInspectorPosition(OverlaySurface& surface, float inspectorWidth, float inspectorHeight);
   void buildInspector(OverlaySurface& surface, Node& root, const DesktopWidgetState& selectedState);
-  void buildProfileControls(OverlaySurface& surface, Node& toolbar);
+  void buildProfileControls(OverlaySurface& surface, Node& menu);
+  void buildWidgetChooser(OverlaySurface& surface, Node& menu);
   void buildPlacementControls(OverlaySurface& surface, Node& parent, const DesktopWidgetState& state);
   void openFileChooser(FileChooser::Options options, std::function<void(FileChooser::Result)> callback);
   void deferEditorMutation(std::function<void()> action);
@@ -212,6 +218,7 @@ private:
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
   Wallpaper* m_wallpaper = nullptr;
+  std::function<void(bool)> m_setDesktopEditing;
   Signal<>::ScopedConnection m_wallpaperConnection;
   std::unique_ptr<DesktopWidgetFactory> m_factory;
   std::function<void(bool)> m_exitRequestedCallback;

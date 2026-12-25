@@ -75,6 +75,7 @@ void DesktopWidgetsEditor::OverlaySurface::clearScene() {
   selectionFrame = nullptr;
   lassoBox = nullptr;
   toolbar = nullptr;
+  profileNameFocus = nullptr;
   inspector = nullptr;
 }
 
@@ -218,6 +219,9 @@ void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor)
   }
   surface->setSceneRoot(sceneRoot.get());
   inputDispatcher.setSceneRoot(sceneRoot.get());
+  if (profileNameFocus) {
+    inputDispatcher.setFocus(profileNameFocus);
+  }
 }
 
 void DesktopWidgetsEditor::prepareFrame(OverlaySurface& surface, bool needsUpdate, bool needsLayout) {

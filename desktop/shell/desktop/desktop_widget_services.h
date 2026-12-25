@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 class ClipboardService;
 class CalendarService;
 class ConfigService;
@@ -47,4 +49,5 @@ struct DesktopWidgetServices {
   DesktopWidgetRuntimeServices runtime;
   SharedTextureCache* textureCache = nullptr;
   Wallpaper* wallpaper = nullptr;
+  std::function<void(bool)> setDesktopEditing;
 };

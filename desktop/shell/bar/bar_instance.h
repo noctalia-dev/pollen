@@ -60,6 +60,7 @@ struct BarInstance {
   LayerShellLayer restingLayer() const;
   LayerShellLayer effectiveLayer() const;
   void setLayerPolicy(std::string_view layer);
+  void syncDesktopEditing();
 
   void setIpcVisible(bool visible);
   void setAutoHide(bool enabled, bool smart);

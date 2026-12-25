@@ -15,7 +15,7 @@ Desktop widgets sit over your wallpaper. They stay in place when you open and cl
 ## Place a widget
 
 1. Open **Settings → Desktop** and choose **Edit desktop widgets**. The editor covers your windows without moving them.
-2. Use the toolbar to add a widget, such as a clock.
+2. Choose a widget, such as a clock, in the toolbar and click **+**. Your bars and screen frame stay visible so you can line up widgets with them.
 3. Drag the widget into place. Drag a corner to resize it, or drag the outer ring to rotate it.
 4. Choose **Done** or press **Esc** to save and return to your windows.
 
@@ -39,7 +39,7 @@ A new monitor starts empty. If you unplug a monitor, its widgets wait for it to 
 
 ## Switch layouts
 
-A profile holds the layout for all screens. Create an empty profile or duplicate the current one, including widgets on disconnected monitors. Switch profiles in the editor, not by changing the wallpaper. Switching keeps your unsaved edits.
+Click the profile name in the toolbar to switch layouts, create an empty profile or duplicate the current one. A profile holds the layout for all screens, including disconnected monitors. Switching keeps your unsaved edits. Changing the wallpaper doesn’t switch profiles.
 
 You can rename or delete profiles you created in the editor, except `default`. Deleting the active profile switches back to `default`.
 

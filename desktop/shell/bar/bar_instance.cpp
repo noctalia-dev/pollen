@@ -81,7 +81,7 @@ bool BarInstance::createSurface(const WaylandOutput& onOutput) {
 
   auto surfaceConfig = LayerSurfaceConfig{
       .nameSpace = "pollen-bar-" + barConfig.name,
-      .layer = restingLayer(),
+      .layer = effectiveLayer(),
       .anchor = positionToAnchor(barConfig.position),
       .width = surfaceSpec.surfaceWidth,
       .height = surfaceSpec.surfaceHeight,
@@ -255,7 +255,9 @@ bool BarInstance::contentVisuallyShown() const noexcept {
   return (!barConfig.isAutoHideEnabled() && m_slideRoot == nullptr) || m_hideOpacity > kShownThreshold;
 }
 
-bool BarInstance::acceptsPointerInput() const noexcept { return !m_released && body.width > 0 && body.height > 0; }
+bool BarInstance::acceptsPointerInput() const noexcept {
+  return !m_context.desktopEditing && !m_released && body.width > 0 && body.height > 0;
+}
 
 bool BarInstance::waitsForEdgeTrigger() const noexcept {
   return barConfig.isAutoHideEnabled()
@@ -283,10 +285,21 @@ LayerShellLayer BarInstance::restingLayer() const {
 }
 
 LayerShellLayer BarInstance::effectiveLayer() const {
-  if (barConfig.layer == "auto" && (m_attachedPanelOpen || m_autoLayerDemotionPending)) {
+  if (m_context.desktopEditing || (barConfig.layer == "auto" && (m_attachedPanelOpen || m_autoLayerDemotionPending))) {
     return LayerShellLayer::Overlay;
   }
   return restingLayer();
+}
+
+void BarInstance::syncDesktopEditing() {
+  if (m_context.desktopEditing) {
+    clearPointerState();
+    hideIfIdle();
+    // A bar already on Overlay only moves above the editor on a layer change.
+    surface->setLayer(LayerShellLayer::Top);
+  }
+  syncInputRegion();
+  surface->setLayer(effectiveLayer());
 }
 
 void BarInstance::setLayerPolicy(std::string_view layer) {

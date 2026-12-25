@@ -11,8 +11,6 @@
 
 namespace {
 
-  enum class ProfileAction { Create, Duplicate, Rename };
-
   bool nameAvailable(const DesktopWidgetsConfig& draft, std::string_view name) {
     return pollen::desktop::config::schema::validDesktopWidgetName(name) && !draft.profiles.contains(name);
   }
@@ -27,25 +25,7 @@ namespace {
 
 } // namespace
 
-void DesktopWidgetsEditor::buildProfileControls(OverlaySurface& surface, Node& toolbar) {
-  const auto activate = [this](std::string name) {
-    m_snapshot.activeProfile = std::move(name);
-    clearSelection();
-    m_inspectorOpen = false;
-    requestLayout();
-  };
-  const auto& active = m_snapshot.activeProfile;
-  const bool editable = active != "default" && !m_base.profiles.contains(active);
-  std::vector<std::string> names;
-  names.reserve(m_snapshot.profiles.size());
-  std::size_t selectedProfile = 0;
-  for (const auto& [name, widgets] : m_snapshot.profiles) {
-    if (name == active) {
-      selectedProfile = names.size();
-    }
-    names.push_back(name);
-  }
-
+void DesktopWidgetsEditor::buildWidgetChooser(OverlaySurface& surface, Node& menu) {
   std::vector<std::string> widgets;
   widgets.reserve(m_snapshot.widgets().size());
   std::optional<std::size_t> selectedWidget;
@@ -60,75 +40,144 @@ void DesktopWidgetsEditor::buildProfileControls(OverlaySurface& surface, Node& t
     widgets.push_back(std::move(label));
   }
 
-  toolbar.addChild(
-      ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceSm, .fillWidth = true},
-          caption("desktop-widgets.editor.profiles.label"),
-          ui::select({
-              .options = std::move(names),
-              .selectedIndex = selectedProfile,
-              .controlHeight = Style::controlHeightSm,
-              .horizontalPadding = Style::spaceSm,
-              .flexGrow = 1.0F,
-              .onSelectionChanged =
-                  [this, activate](std::size_t, std::string_view name) {
-                    deferEditorMutation([this, activate, name = std::string(name)] {
-                      if (m_snapshot.profiles.contains(name)) {
-                        activate(name);
-                      }
-                    });
-                  },
-          }),
-          ui::select({
-              .options = std::move(widgets),
-              .selectedIndex = selectedWidget,
-              .clearSelection = !selectedWidget,
-              .placeholder = i18n::tr("desktop-widgets.editor.profiles.widgets"),
-              .controlHeight = Style::controlHeightSm,
-              .horizontalPadding = Style::spaceSm,
-              .notifyOnReselect = true,
-              .enabled = !m_snapshot.widgets().empty(),
-              .flexGrow = 1.5F,
-              .onSelectionChanged = [this, active](std::size_t index, std::string_view) {
-                if (m_snapshot.activeProfile != active || index >= m_snapshot.widgets().size()) {
-                  return;
-                }
-                deferEditorMutation([this, active, id = m_snapshot.widgets()[index].id] {
-                  if (active == m_snapshot.activeProfile && findWidgetState(id)) {
-                    setSingleSelection(id);
-                    m_inspectorOpen = true;
-                    requestLayout();
-                  }
-                });
-              },
-          })
+  menu.addChild(
+      ui::select({
+          .options = std::move(widgets),
+          .selectedIndex = selectedWidget,
+          .clearSelection = !selectedWidget,
+          .placeholder = i18n::tr("desktop-widgets.editor.profiles.widgets"),
+          .controlHeight = Style::controlHeightSm,
+          .horizontalPadding = Style::spaceSm,
+          .notifyOnReselect = true,
+          .enabled = !m_snapshot.widgets().empty(),
+          .width = menu.width() - 2 * Style::spaceMd,
+          .onSelectionChanged = [this, &surface,
+                                 active = m_snapshot.activeProfile](std::size_t index, std::string_view) {
+            if (m_snapshot.activeProfile != active || index >= m_snapshot.widgets().size()) {
+              return;
+            }
+            surface.setToolbarMenu(ToolbarMenu::Closed);
+            deferEditorMutation([this, active, id = m_snapshot.widgets()[index].id] {
+              if (active == m_snapshot.activeProfile && findWidgetState(id)) {
+                setSingleSelection(id);
+                m_inspectorOpen = true;
+                requestLayout();
+              }
+            });
+          },
+      })
+  );
+}
+
+void DesktopWidgetsEditor::buildProfileControls(OverlaySurface& surface, Node& menu) {
+  const auto activate = [this](std::string name) {
+    m_snapshot.activeProfile = std::move(name);
+    for (auto& overlay : m_surfaces) {
+      overlay->toolbarMenu = ToolbarMenu::Closed;
+    }
+    clearSelection();
+    m_inspectorOpen = false;
+    requestLayout();
+  };
+  const auto& active = m_snapshot.activeProfile;
+  const bool editable = active != "default" && !m_base.profiles.contains(active);
+  const auto action = surface.toolbarMenu;
+  constexpr float height = Style::controlHeightSm;
+  auto actions = ui::row(
+      {.align = FlexAlign::Center,
+       .justify = FlexJustify::Center,
+       .wrap = true,
+       .gap = Style::spaceXs,
+       .fillWidth = true}
+  );
+  if (action == ToolbarMenu::Profiles) {
+    menu.addChild(caption("desktop-widgets.editor.profiles.label"));
+    const auto add = [&](const char* glyph, const char* key, ToolbarMenu target, bool enabled) {
+      actions->addChild(
+          ui::button(
+              {.glyph = glyph,
+               .controlHeight = height,
+               .enabled = enabled,
+               .tooltip = i18n::tr(key),
+               .onClick = [&surface, target] { surface.setToolbarMenu(target); }}
+          )
+      );
+    };
+    add("plus", "desktop-widgets.editor.profiles.create", ToolbarMenu::Create, true);
+    add("copy-plus", "desktop-widgets.editor.profiles.duplicate", ToolbarMenu::Duplicate, true);
+    add("pencil", "desktop-widgets.editor.profiles.rename", ToolbarMenu::Rename, editable);
+    add("trash", "desktop-widgets.editor.profiles.delete", ToolbarMenu::Delete, editable);
+    menu.addChild(std::move(actions));
+    for (const auto& [name, profile] : m_snapshot.profiles) {
+      menu.addChild(
+          ui::button(
+              {.text = name,
+               .controlHeight = height,
+               .selected = name == active,
+               .tooltip = name,
+               .maxWidth = menu.width() - 2 * Style::spaceMd,
+               .onClick = [this, &surface, name, activate] {
+                 if (name == m_snapshot.activeProfile) {
+                   surface.setToolbarMenu(ToolbarMenu::Closed);
+                 } else {
+                   activate(name);
+                 }
+               }}
+          )
+      );
+    }
+    return;
+  }
+
+  actions->addChild(
+      ui::button(
+          {.text = i18n::tr("desktop-widgets.editor.actions.cancel"), .controlHeight = height, .onClick = [&surface] {
+             surface.setToolbarMenu(ToolbarMenu::Profiles);
+           }}
       )
   );
-
-  auto actions = ui::row(
-      {.align = FlexAlign::Center, .wrap = surface.surface->width() < 300, .gap = Style::spaceXs, .fillWidth = true}
-  );
-  auto confirm = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm, .fillWidth = true});
-  const auto confirmDeletion = [&surface, actions = actions.get(), confirm = confirm.get()](bool show) {
-    actions->setParticipatesInLayout(!show);
-    actions->setVisible(!show);
-    confirm->setParticipatesInLayout(show);
-    confirm->setVisible(show);
-    surface.surface->requestLayout();
-  };
-  confirm->setParticipatesInLayout(false);
-  confirm->setVisible(false);
+  if (action == ToolbarMenu::Delete) {
+    menu.addChild(
+        ui::label(
+            {.text = i18n::tr("desktop-widgets.editor.profiles.confirm", "name", active),
+             .maxWidth = menu.width() - 2 * Style::spaceMd,
+             .maxLines = 3,
+             .ellipsize = TextEllipsize::End,
+             .configure = [active](Label& label) { label.setTooltip(active); }}
+        )
+    );
+    actions->addChild(
+        ui::button(
+            {.text = i18n::tr("desktop-widgets.editor.actions.trash"),
+             .controlHeight = height,
+             .enabled = editable,
+             .variant = ButtonVariant::Destructive,
+             .onClick = [this, active, activate] {
+               if (active == m_snapshot.activeProfile) {
+                 m_snapshot.profiles.erase(active);
+                 activate("default");
+               }
+             }}
+        )
+    );
+    menu.addChild(std::move(actions));
+    return;
+  }
+  const auto key = action == ToolbarMenu::Create ? "desktop-widgets.editor.profiles.create"
+      : action == ToolbarMenu::Duplicate         ? "desktop-widgets.editor.profiles.duplicate"
+                                                 : "desktop-widgets.editor.profiles.rename";
+  menu.addChild(caption(key));
   auto name = ui::input({
       .placeholder = i18n::tr("desktop-widgets.editor.profiles.name"),
       .font = TextFont{.size = Style::fontSizeCaption},
       .controlHeight = Style::controlHeightSm,
       .minLayoutWidth = 90.0F,
-      .flexGrow = 1.0F,
   });
   name->setOnChange([this, input = name.get()](const std::string& value) {
     input->setInvalid(!value.empty() && !nameAvailable(m_snapshot, StringUtils::trimView(value)));
   });
-  const auto submit = [this, active, activate, input = name.get()](ProfileAction action) {
+  surface.profileNameFocus = name->inputArea();
+  const auto submit = [this, active, activate, input = name.get(), action] {
     auto next = StringUtils::trim(input->value());
     if (!nameAvailable(m_snapshot, next)) {
       input->setInvalid(true);
@@ -138,77 +187,30 @@ void DesktopWidgetsEditor::buildProfileControls(OverlaySurface& surface, Node& t
       if (active != m_snapshot.activeProfile || m_snapshot.profiles.contains(next)) {
         return;
       }
-      switch (action) {
-      case ProfileAction::Create:
+      if (action == ToolbarMenu::Create) {
         m_snapshot.profiles.try_emplace(next);
-        break;
-      case ProfileAction::Duplicate:
+      } else if (action == ToolbarMenu::Duplicate) {
         m_snapshot.profiles.emplace(next, m_snapshot.profile());
-        break;
-      case ProfileAction::Rename: {
+      } else {
         auto profile = m_snapshot.profiles.extract(active);
         profile.key() = next;
         m_snapshot.profiles.insert(std::move(profile));
-        break;
-      }
       }
       activate(next);
     });
   };
-  name->setOnSubmit([submit](const std::string&) { submit(ProfileAction::Create); });
-  actions->addChild(std::move(name));
-  const auto addAction = [&](std::string_view glyph, std::string_view key, bool enabled, std::function<void()> click) {
-    actions->addChild(
-        ui::button({
-            .glyph = std::string(glyph),
-            .controlHeight = Style::controlHeightSm,
-            .enabled = enabled,
-            .tooltip = i18n::tr(key),
-            .paddingH = Style::spaceSm,
-            .onClick = std::move(click),
-        })
-    );
-  };
-  addAction("plus", "desktop-widgets.editor.profiles.create", true, [submit] { submit(ProfileAction::Create); });
-  addAction("copy-plus", "desktop-widgets.editor.profiles.duplicate", true, [submit] {
-    submit(ProfileAction::Duplicate);
-  });
-  addAction("pencil", "desktop-widgets.editor.profiles.rename", editable, [submit] { submit(ProfileAction::Rename); });
-  addAction("trash", "desktop-widgets.editor.profiles.delete", editable, [confirmDeletion] { confirmDeletion(true); });
-  confirm->addChild(
-      ui::label({
-          .text = i18n::tr("desktop-widgets.editor.profiles.confirm", "name", active),
-          .font = {.size = Style::fontSizeCaption},
-          .minWidth = 0.0F,
-          .ellipsize = TextEllipsize::End,
-          .flexGrow = 1.0F,
-      })
+  name->setOnSubmit([submit](const std::string&) { submit(); });
+  menu.addChild(std::move(name));
+  actions->addChild(
+      ui::button(
+          {.glyph = "check",
+           .controlHeight = height,
+           .variant = ButtonVariant::Primary,
+           .tooltip = i18n::tr(key),
+           .onClick = submit}
+      )
   );
-  confirm->addChild(
-      ui::button({
-          .text = i18n::tr("desktop-widgets.editor.actions.cancel"),
-          .controlHeight = Style::controlHeightSm,
-          .onClick = [confirmDeletion] { confirmDeletion(false); },
-      })
-  );
-  confirm->addChild(
-      ui::button({
-          .text = i18n::tr("desktop-widgets.editor.actions.trash"),
-          .controlHeight = Style::controlHeightSm,
-          .enabled = editable,
-          .variant = ButtonVariant::Destructive,
-          .onClick = [this, active, activate] {
-            deferEditorMutation([this, active, activate] {
-              if (active == m_snapshot.activeProfile) {
-                m_snapshot.profiles.erase(active);
-                activate("default");
-              }
-            });
-          },
-      })
-  );
-  toolbar.addChild(std::move(actions));
-  toolbar.addChild(std::move(confirm));
+  menu.addChild(std::move(actions));
 }
 
 void DesktopWidgetsEditor::buildPlacementControls(OverlaySurface&, Node& parent, const DesktopWidgetState& state) {

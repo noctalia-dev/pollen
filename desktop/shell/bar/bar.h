@@ -39,6 +39,8 @@ public:
   void closeAllInstances();
   bool isVisible() const noexcept;
   void onOutputChange();
+  // Call again after mapping another editor surface to restack the bars above it.
+  void setDesktopEditing(bool editing);
   void onWorkspaceChanged();
   void scheduleSmartAutoHideReevaluation();
   void onSecondTick();

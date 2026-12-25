@@ -24,6 +24,7 @@ void DesktopWidgetsEditor::initialize(const DesktopWidgetServices& services) {
   m_wayland = &services.wayland;
   m_config = services.config;
   m_wallpaper = services.wallpaper;
+  m_setDesktopEditing = services.setDesktopEditing;
   m_renderContext = services.renderContext;
   m_factory = std::make_unique<DesktopWidgetFactory>(services.runtime);
 }
@@ -70,6 +71,7 @@ void DesktopWidgetsEditor::close() {
   m_fileChooser.cancel();
   m_choosingFile = false;
   m_surfaces.clear();
+  m_setDesktopEditing(false);
   m_activeOutput = nullptr;
   m_drag = {};
   clearSelection();
@@ -97,6 +99,7 @@ void DesktopWidgetsEditor::openFileChooser(
   deferEditorMutation([this, options = std::move(options), callback = std::move(callback)] mutable {
     m_choosingFile = true;
     m_surfaces.clear();
+    m_setDesktopEditing(false);
     m_fileChooser.open(
         std::move(options),
         [this, session = std::weak_ptr(m_session), callback = std::move(callback)](FileChooser::Result result) {
@@ -215,12 +218,17 @@ void DesktopWidgetsEditor::syncSurfaces() {
         || desktop_widgets::outputKey(*output) != overlay->outputName
         || !overlay->surface->isRunning();
   });
+  const auto retained = m_surfaces.size();
   for (const auto& output : outputs) {
     if (desktop_widgets::usableOutput(output) && !std::ranges::any_of(m_surfaces, [&output](const auto& overlay) {
           return overlay->output == output.output;
         })) {
       createSurface(output);
     }
+  }
+  // Umbriel stacks newly created overlays above existing ones, including on hotplug.
+  if (m_surfaces.size() > retained) {
+    m_setDesktopEditing(true);
   }
   if (!m_surfaces.empty()
       && !std::ranges::any_of(m_surfaces, [this](const auto& overlay) { return overlay->output == m_activeOutput; })) {
@@ -550,6 +558,10 @@ bool DesktopWidgetsEditor::onKeyboardEvent(const KeyboardEvent& event) {
   if (KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
     for (auto& surface : m_surfaces) {
       surface->inputDispatcher.setFocus(nullptr);
+    }
+    if (keySurface->toolbarMenu != ToolbarMenu::Closed) {
+      keySurface->setToolbarMenu(ToolbarMenu::Closed);
+      return true;
     }
     requestExit();
     return true;

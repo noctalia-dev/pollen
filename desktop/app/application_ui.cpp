@@ -633,6 +633,10 @@ void Application::initWidgetControllersAndCallbacks() {
       .runtime = desktopWidgetRuntime,
       .textureCache = &m_sharedTextureCache,
       .wallpaper = &m_wallpaper,
+      .setDesktopEditing = [this](bool editing) {
+        m_screenFrame.setDesktopEditing(editing);
+        m_bar.setDesktopEditing(editing);
+      },
   };
   m_desktopWidgetsController.setOnEnterEditCallback([this] { m_panelManager.closePanel(false); });
   m_desktopWidgetsController.initialize(desktopWidgetServices);
