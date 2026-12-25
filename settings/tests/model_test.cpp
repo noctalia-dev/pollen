@@ -1,3 +1,4 @@
+#include "actions.h"
 #include "core/application_identity.h"
 #include "core/files/resource_paths.h"
 #include "i18n/i18n.h"
@@ -432,6 +433,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  loadActions(umbrielActions());
   stateValues();
   displayLayout();
   widgetNavigation();

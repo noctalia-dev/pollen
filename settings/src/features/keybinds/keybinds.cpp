@@ -24,246 +24,18 @@ namespace pollen {
       };
     }
 
-    const std::vector<ActionInfo> kActions{
-        {"cheatsheet-close", "", "Hide the keybind cheatsheet", "System"},
-        {"cheatsheet-open", "", "Show the keybind cheatsheet", "System"},
-        {"cheatsheet-toggle", "", "Show or hide the keybind cheatsheet", "System"},
-        {"column-center", "", "Center the focused column in the viewport", "Move & size"},
-        {"column-focus-first", "", "Focus the first column in the workspace", "Focus"},
-        {"column-focus-last", "", "Focus the last column in the workspace", "Focus"},
-        {"column-focus-tab", "<index>", "Focus a tab of the focused tab group by its position", "Focus"},
-        {"column-focus-tab-next", "", "Focus the next tab in the focused tab group", "Focus"},
-        {"column-focus-tab-previous", "", "Focus the previous tab in the focused tab group", "Focus"},
-        {"column-hide-tab-bar", "", "Hide the focused tab group's bar; its tabs take the space", "Windows"},
-        {"column-move-left", "", "Move the focused column one position left", "Move & size"},
-        {"column-move-right", "", "Move the focused column one position right", "Move & size"},
-        {"column-move-tab-next", "", "Move the focused tab one place later among its tabs", "Windows"},
-        {"column-move-tab-previous", "", "Move the focused tab one place earlier among its tabs", "Windows"},
-        {"column-move-to-first", "", "Move the focused column to the first position", "Move & size"},
-        {"column-move-to-last", "", "Move the focused column to the last position", "Move & size"},
-        {"column-move-to-output-down", "", "Move the focused column to the output below", "Move & size"},
-        {"column-move-to-output-left", "", "Move the focused column to the output left", "Move & size"},
-        {"column-move-to-output-right", "", "Move the focused column to the output right", "Move & size"},
-        {"column-move-to-output-up", "", "Move the focused column to the output above", "Move & size"},
-        {"column-move-to-workspace", "<name> [--create] | --index <1-64> [--output <output>]",
-         "Move the focused column to the selected workspace", "Workspaces"},
-        {"column-move-to-workspace-next", "", "Move the focused column to the next workspace", "Workspaces"},
-        {"column-move-to-workspace-previous", "", "Move the focused column to the previous workspace", "Workspaces"},
-        {"column-set-display", "<normal|tabbed>", "Show the rows around the focused window as tabs or stacked",
-         "Windows"},
-        {"column-show-tab-bar", "", "Show the focused tab group's bar", "Windows"},
-        {"column-toggle-tab-bar", "", "Show or hide the focused tab group's bar", "Windows"},
-        {"column-toggle-tabbed", "", "Tab the rows around the focused window, or stack its tabs", "Windows"},
-        {"config-reload", "", "Reload the configuration file", "System"},
-        {"cursor-hide", "", "Hide the cursor until pointer activity", "System"},
-        {"cursor-show", "", "Show the cursor and restart its inactivity timeout", "System"},
-        {"dpms-off", "[<output>]", "Power off one output, or every output when bare", "System"},
-        {"dpms-on", "[<output>]", "Power on one output, or every output when bare", "System"},
-        {"effect-border-cycle", "[<pool>] [--window <window-id>]", "Cycle the current or named border pool", "System"},
-        {"effect-border-reset", "[<window-id>]", "Clear runtime state and resolve configuration", "System"},
-        {"effect-border-set", "<name> [--window <window-id>]", "Select a border preset/pool, or suppress with off",
-         "System"},
-        {"effect-border-toggle", "[<window-id>]", "Toggle border-slot suppression", "System"},
-        {"effect-cursor-cycle", "[<pool>]", "Cycle the current or named cursor pool", "System"},
-        {"effect-cursor-reset", "", "Clear runtime state and resolve configuration", "System"},
-        {"effect-cursor-set", "<name>", "Select a cursor preset/pool, or suppress with off", "System"},
-        {"effect-cursor-toggle", "", "Toggle cursor-slot suppression", "System"},
-        {"effect-screen-cycle", "[<pool>] [--output <output>]", "Cycle the current or named screen pool", "System"},
-        {"effect-screen-reset", "[<output>]", "Clear runtime state and resolve configuration", "System"},
-        {"effect-screen-set", "<name> [--output <output>]", "Select a screen preset/pool, or suppress with off",
-         "System"},
-        {"effect-screen-toggle", "[<output>]", "Toggle screen-slot suppression", "System"},
-        {"effect-window-cycle", "[<pool>] [--window <window-id>]", "Cycle the current or named window pool", "System"},
-        {"effect-window-reset", "[<window-id>]", "Clear runtime state and resolve configuration", "System"},
-        {"effect-window-set", "<name> [--window <window-id>]", "Select a window preset/pool, or suppress with off",
-         "System"},
-        {"effect-window-toggle", "[<window-id>]", "Toggle window-slot suppression", "System"},
-        {"keyboard-layout-next", "", "Switch one keyboard to its next configured layout", "System"},
-        {"layout-master-count-decrease", "", "Demote the last master window to the stack", "Move & size"},
-        {"layout-master-count-increase", "", "Promote the first stack window to master", "Move & size"},
-        {"layout-scroll-down", "", "Scroll the strip toward its end", "Move & size"},
-        {"layout-scroll-drag", "", "Pan the strip while the bound button is held", "Move & size"},
-        {"layout-scroll-left", "", "Scroll the strip toward its start", "Move & size"},
-        {"layout-scroll-right", "", "Scroll the strip toward its end", "Move & size"},
-        {"layout-scroll-up", "", "Scroll the strip toward its start", "Move & size"},
-        {"layout-toggle-split", "", "Toggle the focused tile's dwindle split direction", "Move & size"},
-        {"output-disable", "<output>", "Remove an output from the desktop", "System"},
-        {"output-enable", "<output>", "Add an output to the desktop", "System"},
-        {"output-focus-down", "", "Focus the output below", "Focus"},
-        {"output-focus-left", "", "Focus the output to the left", "Focus"},
-        {"output-focus-next", "", "Focus the next output, wrapping around", "Focus"},
-        {"output-focus-previous", "", "Focus the previous output, wrapping around", "Focus"},
-        {"output-focus-right", "", "Focus the output to the right", "Focus"},
-        {"output-focus-up", "", "Focus the output above", "Focus"},
-        {"output-sdr-white", "<nits> [--output <output>]", "Set an output's live SDR reference white in cd/m2",
-         "System"},
-        {"output-toggle", "<output>", "Add or remove an output from the desktop", "System"},
-        {"overview-close", "", "Close the workspace overview or window spread", "Overview"},
-        {"overview-open", "[spread]", "Open the workspace overview, or the window spread", "Overview"},
-        {"overview-toggle", "[spread]", "Open or close the workspace overview, or the window spread", "Overview"},
-        {"scratchpad-focus-next", "[<scratchpad>]", "Focus the next visible scratchpad window", "Scratchpad"},
-        {"scratchpad-toggle", "[<scratchpad>]", "Show or hide the selected scratchpad windows", "Scratchpad"},
-        {"scratchpad-window-cycle", "[<scratchpad>]", "Show the next scratchpad window, or hide the scratchpad",
-         "Scratchpad"},
-        {"scratchpad-window-cycle-previous", "[<scratchpad>]",
-         "Show the previous scratchpad window, or hide the scratchpad", "Scratchpad"},
-        {"scratchpad-window-show-next", "[<scratchpad>]", "Show only the next scratchpad window", "Scratchpad"},
-        {"scratchpad-window-show-previous", "[<scratchpad>]", "Show only the previous scratchpad window", "Scratchpad"},
-        captureAction(cmd::recordingToggle),
-        captureAction(cmd::recordingPauseToggle),
-        captureAction(cmd::recordingStart),
-        captureAction(cmd::recordingStop),
-        captureAction(cmd::recordingPause),
-        captureAction(cmd::recordingResume),
-        captureAction(cmd::replayToggle),
-        captureAction(cmd::replaySave),
-        captureAction(cmd::replayStart),
-        captureAction(cmd::replayStop),
-        {"screencast-clear", "", "Pause the screencast and stop following", "Screencasting"},
-        {"screencast-follow-output", "", "Follow the focused output", "Screencasting"},
-        {"screencast-follow-stop", "", "Stop following and keep the current target", "Screencasting"},
-        {"screencast-follow-window", "", "Follow the focused window", "Screencasting"},
-        {"screencast-set-output", "[<output>]", "Share the focused output, or the selected output", "Screencasting"},
-        {"screencast-set-window", "[<window-id>]", "Share the focused window, or the selected window", "Screencasting"},
-        {"session-quit", "[skip-confirmation]", "Quit the session, confirming first unless told to skip", "System"},
-        {"shortcuts-inhibit-toggle", "", "Toggle shortcuts inhibition for the focused surface", "System"},
-        {"spawn", "<cmd...>", "Run a command with a launch activation token", "Apps"},
-        {"spawn-floating", "<cmd...>", "Run a command whose first window opens floating", "Apps"},
-        {"submap", "<name>", "Enter a submap layer, or leave one with 'reset'", "System"},
-        {"window-center", "", "Center the focused floating window on its output", "Move & size"},
-        {"window-clear-region", "", "Restore the window's normal position and size", "Move & size"},
-        {"window-close", "[<window-id>]", "Close the focused window, or the given window", "Windows"},
-        {"window-consume-from-left", "", "Pull the left column's window into the focused column", "Move & size"},
-        {"window-consume-from-right", "", "Pull the right column's window into the focused column", "Move & size"},
-        {"window-consume-left", "", "Stack the focused window into the column left", "Move & size"},
-        {"window-consume-or-expel-left", "", "Split the window out, or stack it into the column left", "Move & size"},
-        {"window-consume-or-expel-right", "", "Split the window out, or stack it into the column right", "Move & size"},
-        {"window-consume-right", "", "Stack the focused window into the column right", "Move & size"},
-        {"window-cycle-primary-extent", "", "Cycle the focused area's primary extent through presets", "Move & size"},
-        {"window-cycle-primary-extent-back", "", "Cycle the primary extent presets in reverse", "Move & size"},
-        {"window-cycle-secondary-extent", "", "Cycle the focused area's secondary extent through presets",
-         "Move & size"},
-        {"window-cycle-secondary-extent-back", "", "Cycle the secondary extent presets in reverse", "Move & size"},
-        {"window-focus", "<window-id>", "Focus a window, revealing it from a hidden scratchpad", "Focus"},
-        {"window-focus-down", "", "Focus the next window down in the column", "Focus"},
-        {"window-focus-last", "", "Focus the previously focused window", "Focus"},
-        {"window-focus-left", "", "Focus the window to the left", "Focus"},
-        {"window-focus-next", "", "Focus the next window in layout order", "Focus"},
-        {"window-focus-or-output-down", "", "Focus down, or the output below at the edge", "Focus"},
-        {"window-focus-or-output-left", "", "Focus left, or the output left at the edge", "Focus"},
-        {"window-focus-or-output-right", "", "Focus right, or the output right at the edge", "Focus"},
-        {"window-focus-or-output-up", "", "Focus up, or the output above at the edge", "Focus"},
-        {"window-focus-or-workspace-down", "", "Focus down, or the next workspace at the edge", "Focus"},
-        {"window-focus-or-workspace-up", "", "Focus up, or the previous workspace at the edge", "Focus"},
-        {"window-focus-previous", "", "Focus the previous window in layout order", "Focus"},
-        {"window-focus-right", "", "Focus the window to the right", "Focus"},
-        {"window-focus-switch-floating", "", "Focus the last window of the opposite floating state", "Focus"},
-        {"window-focus-up", "", "Focus the next window up in the column", "Focus"},
-        {"window-focus-warp", "<window-id>", "Focus or reveal a window and warp the cursor to it", "Focus"},
-        {"window-kill", "[<window-id>]", "Forcefully close the focused or given window's client", "Windows"},
-        {"window-minimize", "[<window-id>]", "Minimize the focused floating window, or the given window", "Windows"},
-        {"window-modify-height-down", "<delta>", "Resize the focused window from its bottom edge", "Move & size"},
-        {"window-modify-height-up", "<delta>", "Resize the focused window from its top edge", "Move & size"},
-        {"window-modify-primary-extent", "<delta>", "Change the focused area's primary extent by a fraction",
-         "Move & size"},
-        {"window-modify-secondary-extent", "<delta>", "Change the focused area's secondary extent by a fraction",
-         "Move & size"},
-        {"window-modify-width-left", "<delta>", "Resize the focused column from its left edge", "Move & size"},
-        {"window-modify-width-right", "<delta>", "Resize the focused column from its right edge", "Move & size"},
-        {"window-move-by", "<delta-x> <delta-y> [--window <window-id>]", "Move the floating window by logical pixels",
-         "Move & size"},
-        {"window-move-down", "", "Move down in its column, or a float to the bottom edge", "Move & size"},
-        {"window-move-left", "", "Move the focused window left, or a float to the left edge", "Move & size"},
-        {"window-move-or-output-down", "", "Move down, or the column to the output below", "Move & size"},
-        {"window-move-or-output-left", "", "Move the column left, or to the output left", "Move & size"},
-        {"window-move-or-output-right", "", "Move the column right, or to the output right", "Move & size"},
-        {"window-move-or-output-up", "", "Move up, or the column to the output above", "Move & size"},
-        {"window-move-or-workspace-down", "", "Move down, or to the next workspace at the edge", "Move & size"},
-        {"window-move-or-workspace-up", "", "Move up, or to the previous workspace at the edge", "Move & size"},
-        {"window-move-right", "", "Move the focused window right, or a float to the right edge", "Move & size"},
-        {"window-move-to", "<anchor> <x> <y> [--window <window-id>]",
-         "Move the floating window to an anchored position", "Move & size"},
-        {"window-move-to-output-down", "", "Move the focused window to the output below", "Move & size"},
-        {"window-move-to-output-left", "", "Move the focused window to the output left", "Move & size"},
-        {"window-move-to-output-next", "", "Move the focused window to the next output", "Move & size"},
-        {"window-move-to-output-previous", "", "Move the focused window to the previous output", "Move & size"},
-        {"window-move-to-output-right", "", "Move the focused window to the output right", "Move & size"},
-        {"window-move-to-output-up", "", "Move the focused window to the output above", "Move & size"},
-        {"window-move-to-scratchpad", "[<scratchpad>]", "Move the focused window into a scratchpad", "Scratchpad"},
-        {"window-move-to-workspace", "<name> [--create] | --index <1-64> [--output <output>]",
-         "Move the focused window to the selected workspace", "Workspaces"},
-        {"window-move-to-workspace-next", "", "Move the focused window to the next workspace", "Workspaces"},
-        {"window-move-to-workspace-previous", "", "Move the focused window to the previous workspace", "Workspaces"},
-        {"window-move-to-workspace-silent", "<name> [--create] | --index <1-64> [--output <output>]",
-         "Move the focused window to the selected workspace silently", "Workspaces"},
-        {"window-move-to-workspace-silent-next", "", "Move the focused window to the next workspace silently",
-         "Workspaces"},
-        {"window-move-to-workspace-silent-previous", "", "Move the focused window to the previous workspace silently",
-         "Workspaces"},
-        {"window-move-up", "", "Move up in its column, or a float to the top edge", "Move & size"},
-        {"window-restore-from-scratchpad", "[<scratchpad>]", "Return a scratchpad window to its saved workspace",
-         "Scratchpad"},
-        {"window-restore-minimized", "", "Restore the latest minimized window on this workspace", "Windows"},
-        {"window-set-primary-extent", "<fraction>", "Set the focused area's primary extent fraction", "Move & size"},
-        {"window-set-region", "<left|right|top|bottom|top_left|top_right|bottom_left|bottom_right>",
-         "Place the stacking window in a half or quarter", "Move & size"},
-        {"window-set-secondary-extent", "<fraction>", "Set the focused area's secondary extent fraction",
-         "Move & size"},
-        {"window-swap-down", "", "Swap with the window below", "Move & size"},
-        {"window-swap-left", "", "Swap with the window to the left", "Move & size"},
-        {"window-swap-next", "", "Swap with the next window in layout order", "Move & size"},
-        {"window-swap-previous", "", "Swap with the previous window in layout order", "Move & size"},
-        {"window-swap-right", "", "Swap with the window to the right", "Move & size"},
-        {"window-swap-up", "", "Swap with the window above", "Move & size"},
-        {"window-switcher-close", "", "Cancel window switching", "Overview"},
-        {"window-switcher-cycle", "[all|output|workspace|current] [reverse]", "Cycle through windows in the switcher",
-         "Overview"},
-        {"window-switcher-hold", "[all|output|workspace|current] [reverse]",
-         "Switch windows when the modifier is released", "Overview"},
-        {"window-switcher-open", "", "Open the window switcher", "Overview"},
-        {"window-toggle-floating", "[<window-id>]", "Float or tile the focused window, or the given window", "Windows"},
-        {"window-toggle-fullscreen", "", "Toggle fullscreen or exit a window covering the focus", "Windows"},
-        {"window-toggle-maximize", "", "Toggle maximize for the focused window", "Windows"},
-        {"window-toggle-maximize-to-edges", "", "Toggle maximize without gaps, struts, or borders", "Windows"},
-        {"window-toggle-pinned", "", "Pin the focused window above other windows", "Windows"},
-        {"window-toggle-scratchpad", "[<scratchpad>]", "Move the focused window to or from a scratchpad", "Scratchpad"},
-        {"window-toggle-windowed-fullscreen", "", "Tell the window it is fullscreen while it keeps its size",
-         "Windows"},
-        {"workspace-arrange", "<scrolling|dwindle|master>", "Arrange stacking windows with a temporary layout",
-         "Workspaces"},
-        {"workspace-focus-last", "", "Focus the previously active workspace", "Focus"},
-        {"workspace-move-down", "", "Move the focused workspace down the list", "Workspaces"},
-        {"workspace-move-to-output", "<destination> [<name> | --index <1-64> [--output <output>]]",
-         "Move the active or selected workspace to an output", "Workspaces"},
-        {"workspace-move-to-output-down", "", "Move the workspace to the output below", "Workspaces"},
-        {"workspace-move-to-output-left", "", "Move the workspace to the output left", "Workspaces"},
-        {"workspace-move-to-output-next", "", "Move the workspace to the next output", "Workspaces"},
-        {"workspace-move-to-output-previous", "", "Move the workspace to the previous output", "Workspaces"},
-        {"workspace-move-to-output-right", "", "Move the workspace to the output right", "Workspaces"},
-        {"workspace-move-to-output-up", "", "Move the workspace to the output above", "Workspaces"},
-        {"workspace-move-up", "", "Move the focused workspace up the list", "Workspaces"},
-        {"workspace-next", "", "Switch to the next workspace on this output", "Workspaces"},
-        {"workspace-previous", "", "Switch to the previous workspace on this output", "Workspaces"},
-        {"workspace-return-home", "[<name> | --index <1-64> [--output <output>] | --all]",
-         "Return a moved workspace to its home output", "Workspaces"},
-        {"workspace-set-layout", "<scrolling|dwindle|master|stacking|toggle [mode1 mode2 ...]>",
-         "Set the active workspace's layout mode", "Workspaces"},
-        {"workspace-swap", "<name> | --index <1-64> [--output <output>]",
-         "Swap the active workspace's windows with the selected one", "Workspaces"},
-        {"workspace-swap-active-output-down", "", "Swap active workspace windows with the output below", "Workspaces"},
-        {"workspace-swap-active-output-left", "", "Swap active workspace windows with the output left", "Workspaces"},
-        {"workspace-swap-active-output-next", "", "Swap active workspace windows with the next output", "Workspaces"},
-        {"workspace-swap-active-output-previous", "", "Swap active workspace windows with the previous output",
-         "Workspaces"},
-        {"workspace-swap-active-output-right", "", "Swap active workspace windows with the output right", "Workspaces"},
-        {"workspace-swap-active-output-up", "", "Swap active workspace windows with the output above", "Workspaces"},
-        {"workspace-switch", "<name> [--create] [--pull] | --index <1-64> [--output <output>]",
-         "Switch to the selected workspace", "Workspaces"},
-        {"workspace-toggle-show-desktop", "", "Minimize or restore the workspace's floating windows", "Workspaces"},
-        {"zoom-in", "", "Magnify the output under the pointer one step", "System"},
-        {"zoom-out", "", "Zoom the output under the pointer out one step", "System"},
-        {"zoom-reset", "", "Unzoom the output under the pointer", "System"},
-    };
+    std::vector<ActionInfo> desktopActions() {
+      return {
+          captureAction(cmd::recordingToggle), captureAction(cmd::recordingPauseToggle),
+          captureAction(cmd::recordingStart),  captureAction(cmd::recordingStop),
+          captureAction(cmd::recordingPause),  captureAction(cmd::recordingResume),
+          captureAction(cmd::replayToggle),    captureAction(cmd::replaySave),
+          captureAction(cmd::replayStart),     captureAction(cmd::replayStop),
+      };
+    }
+
+    std::vector<ActionInfo> catalog = desktopActions();
+    bool catalogLoaded = false;
 
     std::string human(std::string_view raw) {
       std::string value(raw);
@@ -369,14 +141,37 @@ namespace pollen {
   }
 
   std::string ActionInfo::title() const {
-    return name.starts_with(kDesktopCommand) ? actionLabel(name) : i18n::tr("settings.keybinds.actions." + name);
+    if (name.starts_with(kDesktopCommand)) {
+      return actionLabel(name);
+    }
+    // An action newer than the translations shows Umbriel's own summary.
+    const auto label = i18n::Service::instance().lookup("settings.keybinds.actions." + name);
+    return label.empty() ? description : std::string(label);
   }
 
-  const std::vector<ActionInfo>& actions() { return kActions; }
+  const std::vector<ActionInfo>& actions() { return catalog; }
+
+  void loadActions(std::vector<ActionInfo> umbriel) {
+    catalog = std::move(umbriel);
+    catalog.append_range(desktopActions());
+    catalogLoaded = true;
+  }
+
+  bool actionsLoaded() { return catalogLoaded; }
+
+  std::vector<std::string> actionGroups() {
+    std::vector<std::string> groups{"All"};
+    for (const auto& action : catalog) {
+      if (!std::ranges::contains(groups, action.group)) {
+        groups.push_back(action.group);
+      }
+    }
+    return groups;
+  }
 
   const ActionInfo* findAction(std::string_view name) {
-    const auto it = std::ranges::find(kActions, name, &ActionInfo::name);
-    return it == kActions.end() ? nullptr : &*it;
+    const auto it = std::ranges::find(catalog, name, &ActionInfo::name);
+    return it == catalog.end() ? nullptr : &*it;
   }
 
   std::vector<const ActionInfo*> matchingActions(std::string_view query, std::string_view group) {
@@ -431,8 +226,10 @@ namespace pollen {
   }
 
   std::optional<std::string> scratchpadTarget(std::string_view command) {
-    const auto* action = findAction(actionName(command));
-    if (!action || action->arguments != kScratchpadArg) {
+    const auto name = actionName(command);
+    const auto* action = findAction(name);
+    // Without Umbriel's list, renaming a scratchpad must still find the shortcuts that use it.
+    if (action ? action->arguments != kScratchpadArg : actionsLoaded() || !name.contains("scratchpad")) {
       return {};
     }
     const auto words = StringUtils::splitShellWords(command);
@@ -679,7 +476,7 @@ namespace pollen {
       return i18n::tr("settings.keybinds.missing-action");
     }
     if (!actionValid(b.action) || !actionValid(b.release)) {
-      return i18n::tr("settings.keybinds.invalid-action");
+      return i18n::tr(actionsLoaded() ? "settings.keybinds.invalid-action" : "settings.keybinds.actions-unavailable");
     }
     if ((!b.context.empty() && !validSubmapName(b.context))
         || (!b.nextSubmap.empty() && b.nextSubmap != "reset" && !validSubmapName(b.nextSubmap))) {

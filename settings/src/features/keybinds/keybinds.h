@@ -32,7 +32,13 @@ namespace pollen {
     bool usesAdvancedOptions() const;
     bool operator==(const Keybind&) const = default;
   };
+  // What Umbriel can run, followed by the desktop commands that Settings lists as actions.
   const std::vector<ActionInfo>& actions();
+  // Umbriel owns its action list and sends it once. Replacing it invalidates every ActionInfo pointer.
+  void loadActions(std::vector<ActionInfo> umbriel);
+  bool actionsLoaded();
+  // The categories of the known actions, in display order after "All".
+  std::vector<std::string> actionGroups();
   const ActionInfo* findAction(std::string_view name);
   std::vector<const ActionInfo*> matchingActions(std::string_view query, std::string_view group);
   std::string keybindActionLabel(const Keybind& keybind);

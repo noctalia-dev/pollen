@@ -26,6 +26,9 @@ namespace pollen {
   KeybindsEditor::KeybindsEditor(KeybindsHost host) : m_host(std::move(host)) {}
 
   void KeybindsEditor::addList(Flex& content, float contentWidth) {
+    if (!actionsLoaded()) {
+      content.addChild(infoBox(i18n::tr("settings.keybinds.actions-unavailable")));
+    }
     auto section = column(Style::spaceSm);
     auto heading = row(Style::spaceSm);
     heading->addChild(
@@ -51,9 +54,8 @@ namespace pollen {
             .configure = [](Input& field) { field.inputArea()->setTabFocusKey("keybind-filter"); },
         })
     );
-    std::vector<std::string> groups{"All",     "Apps",       "Media & brightness", "Focus",      "Move & size",
-                                    "Windows", "Workspaces", "Overview",           "Scratchpad", "Screencasting",
-                                    "System"};
+    auto groups = actionGroups();
+    groups.emplace_back("Media & brightness"); // Desktop commands the list recognizes. See keybindGroup().
     filter->addChild(
         ui::select({
             .options = optionLabels(groups),
@@ -242,12 +244,7 @@ namespace pollen {
                 },
             .addFilter =
                 [this](Flex& line) {
-                  StringList groups{"All"};
-                  for (const auto& action : actions()) {
-                    if (!std::ranges::contains(groups, action.group)) {
-                      groups.push_back(action.group);
-                    }
-                  }
+                  const auto groups = actionGroups();
                   line.addChild(
                       ui::select({
                           .options = optionLabels(groups),

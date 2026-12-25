@@ -1,3 +1,4 @@
+#include "actions.h"
 #include "backends/umbriel/document.h"
 #include "core/application_identity.h"
 #include "i18n/i18n.h"
@@ -294,6 +295,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  loadActions(umbrielActions());
   checkKeybinds();
   checkScratchpads();
   checkNamedScratchpads();

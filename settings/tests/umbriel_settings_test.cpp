@@ -1,3 +1,4 @@
+#include "actions.h"
 #include "backends/umbriel/display_preview.h"
 #include "backends/umbriel/document.h"
 #include "backends/umbriel/rule_targets.h"
@@ -144,6 +145,45 @@ namespace {
     TEST_CHECK(!peer.load(store, model) && !store.writable());
     peer.layers["base"].clear();
     peer.layers["effective"].clear();
+  }
+
+  // An older Umbriel cannot list its actions. The next load asks again, and a loaded list is kept.
+  void actionList(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    peer.layers["base"]["keybinds"] = {{"Print", "screenshot-region"}, {"Mod+T", "window-teleport"}};
+    const auto load = [&](const Json& reply) {
+      std::jthread server([&] {
+        peer.dump();
+        TEST_CHECK(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
+        TEST_CHECK(peer.request(reply).at("cmd") == "actions");
+      });
+      TEST_CHECK(store.load(model) && store.writable() && model.keybinds.items().size() == 2);
+    };
+    const Keybind moved{.trigger = "Mod+S", .action = "screenshot-region"};
+    for (const auto& reply : {Json{{"err", "unknown command: actions"}}, Json{{"ok", {{{"name", 42}}}}}}) {
+      load(reply);
+      TEST_CHECK(!actionsLoaded() && model.keybinds.validate(moved));
+      TEST_CHECK(scratchpadTarget("scratchpad-toggle Music") == "Music" && !scratchpadTarget("window-close"));
+    }
+    auto list = Json::array();
+    for (const auto& action : umbrielActions()) {
+      list.push_back(
+          {{"name", action.name},
+           {"arguments", action.arguments},
+           {"summary", action.description},
+           {"group", action.group}}
+      );
+    }
+    list.push_back({{"name", "window-teleport"}, {"arguments", ""}, {"summary", "Beam it up"}, {"group", "Windows"}});
+    load({{"ok", list}});
+    TEST_CHECK(actionsLoaded() && !model.keybinds.validate(moved));
+    TEST_CHECK(
+        actionLabel("screenshot-region") == "Capture a region" && actionLabel("window-teleport") == "Beam it up"
+    );
+    TEST_CHECK(findAction("spawn pollen-msg replay-save"));
+    TEST_CHECK(peer.load(store, model));
+    peer.layers["base"].clear();
   }
 
   void ruleTargets(Peer& peer) {
@@ -935,6 +975,7 @@ int main(int argc, char** argv) {
   i18n::Service::instance().init("en");
   Peer peer(home);
   if (argc == 2) {
+    loadActions(umbrielActions());
     Model model;
     umbriel::Store store;
     peer.layers = Json::parse(std::ifstream(argv[1]));
@@ -954,6 +995,7 @@ int main(int argc, char** argv) {
     TEST_CHECK(!store.writable() || store.save(model));
   } else {
     disabled(peer);
+    actionList(peer);
     ruleTargets(peer);
     roundTrip(peer);
     startupOverrides(peer);
