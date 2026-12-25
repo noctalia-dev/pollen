@@ -20,11 +20,11 @@
 
 namespace {
   constexpr Logger kLog("desktop-menu");
-  enum class Action : std::int32_t { Wallpaper, Widgets, Displays, Settings };
+  enum class Action : std::int32_t { Wallpaper, Widgets, Icons, Displays, Settings };
 } // namespace
 
 DesktopMenu::DesktopMenu(
-    WaylandConnection& wayland, RenderContext& renderer, const ConfigService& config, PanelManager& panels,
+    WaylandConnection& wayland, RenderContext& renderer, ConfigService& config, PanelManager& panels,
     DesktopWidgetsController& widgets
 )
     : m_wayland(wayland), m_config(config), m_panels(panels), m_widgets(widgets), m_menu(wayland, renderer) {}
@@ -103,6 +103,11 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
     case Action::Widgets:
       m_widgets.enterEdit();
       break;
+    case Action::Icons:
+      if (!m_config.setOverride({"desktop_icons", "enabled"}, !m_config.config().desktopIcons.enabled)) {
+        kLog.warn("could not update desktop icon visibility");
+      }
+      break;
     case Action::Displays:
       m_panels.openSettingsWindow("displays");
       break;
@@ -124,6 +129,9 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
                .label = i18n::tr("desktop-menu.widgets"),
                .enabled = m_config.config().desktopWidgets.enabled,
                .glyph = "layout-dashboard"},
+              {.id = std::to_underlying(Action::Icons),
+               .label = i18n::tr("desktop-menu.icons"),
+               .glyph = m_config.config().desktopIcons.enabled ? "check" : ""},
               {.separator = true},
               {.id = std::to_underlying(Action::Displays),
                .label = i18n::tr("desktop-menu.displays"),

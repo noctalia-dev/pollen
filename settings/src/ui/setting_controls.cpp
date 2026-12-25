@@ -484,6 +484,9 @@ namespace pollen {
           }
         }
       }
+      if (s.source == ChoiceSource::Outputs && !choices.empty() && choices.front().empty()) {
+        labels.front() = optionLabel("Automatic");
+      }
       if (s.alwaysInRule && choices.front() == "Inherit") {
         labels.front() = i18n::tr("settings.rules.unchanged");
       }

@@ -118,6 +118,7 @@ bool Application::syncShellAppearance() {
 void Application::refreshFontConsumers() {
   text::invalidateFontWeightCatalogCache();
   m_bar.reload();
+  m_desktopIcons.requestLayout();
   m_desktopWidgetsController.requestLayout();
   m_panelManager.requestLayout();
   m_notificationToast.requestLayout();
@@ -150,6 +151,24 @@ void Application::initLockScreenAndSession() {
   );
 }
 
+void Application::reconcileOutputSurfaces() {
+  // Keep the same bottom-to-top order on startup and hotplug, including corners above bars.
+  m_wallpaper.onOutputChange();
+  m_desktopMenu.onOutputChange();
+  m_desktopIcons.reconcile();
+  m_panelManager.onOutputChange();
+  m_screenFrame.onOutputChange();
+  m_bar.onOutputChange();
+  m_desktopWidgetsController.onOutputChange();
+  m_screenCorners.onOutputChange();
+  m_idleGraceOverlay.onOutputChange();
+  m_idleInhibitor.onOutputChange();
+  m_screenshotService.onOutputChange();
+  m_notificationToast.onOutputChange();
+  m_osdOverlay.onOutputChange();
+  m_pluginLayerHost.onOutputChange();
+}
+
 void Application::initInputDispatch() {
   m_wayland.setPointerEventCallback([this](const PointerEvent& event) {
     if (m_colorPickerDialogPopup.onPointerEvent(event)) {
@@ -166,6 +185,9 @@ void Application::initInputDispatch() {
       return;
     }
     if (m_desktopWidgetsController.onPointerEvent(event)) {
+      return;
+    }
+    if (m_desktopIcons.onPointerEvent(event)) {
       return;
     }
     if (m_desktopMenu.onPointerEvent(event)) {
@@ -643,6 +665,7 @@ void Application::initWidgetControllersAndCallbacks() {
   };
   m_desktopWidgetsController.setOnEnterEditCallback([this] { m_panelManager.closePanel(false); });
   m_desktopWidgetsController.initialize(desktopWidgetServices);
+  m_configService.addReloadCallback([this] { m_desktopIcons.reconcile(); }, "desktop-icons");
   m_iconThemePollSource.setChangeCallback([this] { onIconThemeChanged(); });
   m_iconThemePollSource.watchPreferences(pollen::desktop::config::interfacePreferenceFiles(), [this] {
     if (m_configService.refreshInterfaceSettings()) {
@@ -681,6 +704,7 @@ void Application::initWidgetControllersAndCallbacks() {
         Style::setRtl(rtl);
         m_renderContext.setTextBaseDirection(rtl);
         m_bar.requestLayout();
+        m_desktopIcons.requestLayout();
         m_desktopWidgetsController.requestLayout();
         m_panelManager.requestLayout();
         m_notificationToast.requestLayout();

@@ -188,6 +188,18 @@ namespace pollen {
       result.append_range(
           std::vector<Setting>{
 
+              toggle("desktop_icons.enabled", "desktop-icons", "desktop-icons", O::Shell, false).asEssential(),
+              segmented(
+                  "desktop_icons.size", "desktop-icons", "desktop-icons", O::Shell, {"Small", "Medium", "Large"}, 1
+              )
+                  .desktopChoices()
+                  .asEssential()
+                  .showWhen("desktop_icons.enabled"),
+              choice("desktop_icons.output", "desktop-icons", "desktop-icons", O::Shell, {""})
+                  .labels(ChoiceSource::Outputs)
+                  .asEssential()
+                  .showWhen("desktop_icons.enabled"),
+
               toggle(
                   "desktop_widgets.enabled", "desktop-widgets", "desktop-widgets", O::Shell, true,
                   "edit widgets widget editor"

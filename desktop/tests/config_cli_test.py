@@ -33,6 +33,7 @@ class DesktopConfig(unittest.TestCase):
         defaults = tomllib.loads(self.cli('config', 'export').stdout)
         self.assertEqual(defaults['bar']['order'], ['default', 'bottom'])
         self.assertTrue(defaults['widget'])
+        self.assertEqual(defaults['desktop_icons'], {'enabled': False, 'output': '', 'size': 'medium'})
         self.assertEqual(defaults['desktop_widgets']['active_profile'], 'default')
         self.assertEqual(defaults['desktop_widgets']['profile'], {'default': {'widget_order': []}})
         self.assertFalse(self.user.exists())
@@ -259,6 +260,16 @@ font = { wieght = 700, weight = 1100 }
         for path in ('bar.default.font_family', 'bar.default.font.wieght', 'widget.clock.font.wieght',
                      'widget.clock.font.weight'):
             self.assertIn(path, issues)
+
+    def test_desktop_icons(self):
+        self.user.mkdir()
+        base = self.user / 'icons.toml'
+        base.write_text('[desktop_icons]\nenabled = true\noutput = "DP-2"\nsize = "large"\n')
+        self.assertEqual(tomllib.loads(self.cli('config', 'export').stdout)['desktop_icons'],
+                         {'enabled': True, 'output': 'DP-2', 'size': 'large'})
+        base.write_text('[desktop_icons]\nsize = "huge"\n')
+        self.assertIn('desktop_icons.size: unknown value', self.cli('config', 'validate').stderr)
+        self.assertEqual(tomllib.loads(self.cli('config', 'export').stdout)['desktop_icons']['size'], 'medium')
 
     def test_desktop_widgets(self):
         self.user.mkdir()

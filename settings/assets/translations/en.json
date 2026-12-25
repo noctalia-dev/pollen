@@ -820,7 +820,7 @@
           "title": "Bars & Panels"
         },
         "desktop": {
-          "summary": "Notifications, desktop widgets, calendar, screenshots and screen recording.",
+          "summary": "Notifications, desktop icons and widgets, calendar, screenshots and screen recording.",
           "title": "Desktop"
         },
         "system": {
@@ -861,6 +861,7 @@
         "cursor": "Cursor",
         "date-time": "Desktop date and time formats",
         "default-layout": "Default layout",
+        "desktop-icons": "Desktop icons",
         "desktop-motion": "Desktop motion",
         "desktop-privacy": "Desktop privacy",
         "desktop-shortcuts": "Desktop shortcuts",
@@ -996,6 +997,10 @@
         "decorations": {
           "summary": "Title bars, window buttons, tabs and borders.",
           "title": "Window style"
+        },
+        "desktop-icons": {
+          "summary": "Show files and folders from your Desktop folder. Double-click an icon to open it.",
+          "title": "Desktop icons"
         },
         "desktop-widgets": {
           "summary": "Show desktop widgets and edit their layout.",
@@ -1313,6 +1318,7 @@
       "inside-pill": "Inside Pill",
       "kaomoji": "Kaomoji",
       "landscape": "Landscape",
+      "large": "Large",
       "launcher": "Launcher",
       "left": "Left",
       "light": "Light",
@@ -1387,6 +1393,7 @@
       "simple": "Simple",
       "single-click": "Single click",
       "sloppy": "Sloppy",
+      "small": "Small",
       "smart": "Smart",
       "smooth": "Smooth",
       "snap-to-half": "Snap to half",
@@ -2016,6 +2023,19 @@
         "video": {
           "description": "Play MP4 videos (.mp4).",
           "label": "MP4 video"
+        }
+      },
+      "desktop-icons": {
+        "enabled": {
+          "description": "Double-click files and folders from your Desktop folder to open them.",
+          "label": "Show desktop icons"
+        },
+        "output": {
+          "description": "Icons move back to this display when you reconnect it.",
+          "label": "Preferred display"
+        },
+        "size": {
+          "label": "Icon size"
         }
       },
       "desktop-widgets": {

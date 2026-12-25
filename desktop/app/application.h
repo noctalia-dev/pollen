@@ -47,6 +47,7 @@
 #include "shell/bar/bar.h"
 #include "shell/desktop/desktop_menu.h"
 #include "shell/desktop/desktop_widgets_controller.h"
+#include "shell/desktop/icons/desktop_icons.h"
 #include "shell/dialogs/color_picker_dialog_popup.h"
 #include "shell/dialogs/glyph_picker_dialog_popup.h"
 #include "shell/dialogs/layer_popup_host.h"
@@ -323,6 +324,7 @@ private:
   TrayMenu m_trayMenu;
   Wallpaper m_wallpaper{m_wayland, m_configService, m_renderContext, m_sharedTextureCache, m_themeService};
   DesktopWidgetsController m_desktopWidgetsController;
+  DesktopIcons m_desktopIcons{m_wayland, m_renderContext, m_configService};
   DesktopMenu m_desktopMenu{m_wayland, m_renderContext, m_configService, m_panelManager, m_desktopWidgetsController};
   LayerPopupHostRegistry m_layerPopupHosts;
   ColorPickerDialogPopup m_colorPickerDialogPopup;

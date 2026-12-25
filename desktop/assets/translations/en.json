@@ -658,6 +658,7 @@
   },
   "desktop-menu": {
     "displays": "Display Settings",
+    "icons": "Show Desktop Icons",
     "settings": "System Settings",
     "wallpaper": "Change Wallpaper",
     "widgets": "Edit Desktop Widgets"

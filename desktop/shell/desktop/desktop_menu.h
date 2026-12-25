@@ -13,7 +13,7 @@ class PanelManager;
 class DesktopMenu {
 public:
   DesktopMenu(
-      WaylandConnection& wayland, RenderContext& renderer, const ConfigService& config, PanelManager& panels,
+      WaylandConnection& wayland, RenderContext& renderer, ConfigService& config, PanelManager& panels,
       DesktopWidgetsController& widgets
   );
   ~DesktopMenu();
@@ -25,7 +25,7 @@ private:
   void open(wl_output* output, LayerSurface& parent, const PointerEvent& event);
 
   WaylandConnection& m_wayland;
-  const ConfigService& m_config;
+  ConfigService& m_config;
   PanelManager& m_panels;
   DesktopWidgetsController& m_widgets;
   std::unordered_map<wl_output*, std::unique_ptr<LayerSurface>> m_inputs;

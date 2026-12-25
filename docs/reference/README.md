@@ -50,7 +50,7 @@ A table is the heading in square brackets above a group of settings. Replace `<n
 | [Wallpaper and colors](appearance.md) | Pictures, rotation, palettes, app templates |
 | [Bars](bars.md) | Placement, monitors, groups, widget actions |
 | [Bar widget keys](bar-widgets.md) | [Dock](bar-widgets.md#widget-dock), clock, workspaces and other widgets |
-| [Desktop widget keys](desktop.md) | Position, size and options for each widget type |
+| [Desktop icons and widgets](desktop.md) | Icon size, preferred display and widget layout |
 | [Alerts and calendar](activity.md) | Notifications, filters, screenshots, accounts and reminders |
 | [Devices and services](devices.md) | Sound, battery, Bluetooth, brightness, weather, system monitor |
 | [Idle and session menu](session.md) | Timers, locking and power actions |

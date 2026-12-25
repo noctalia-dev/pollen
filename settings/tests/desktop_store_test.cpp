@@ -67,6 +67,7 @@ namespace {
           {"transition_duration", 1500}}},
         {"notification", {{"max_visible", 9.6}, {"history_retention_hours", 9999.0}, {"scale", 1.5}}},
         {"audio", {{"sound_theme", "freedesktop"}}},
+        {"desktop_icons", {{"enabled", false}, {"size", "medium"}, {"output", ""}}},
         {"desktop_widgets", {{"enabled", false}}},
         {"shell",
          {{"corner_radius_scale", 1.25},
@@ -483,6 +484,10 @@ int main() {
   TEST_CHECK(store.load(model) && model.get(lead) == pollen::Value{65} && model.get(black) == pollen::Value{false});
 
   TEST_CHECK(model.set(setting("idle.behavior.lock.timeout"), 12));
+  TEST_CHECK(model.get("desktop_icons.output") == pollen::Value{std::string{}});
+  TEST_CHECK(model.set(setting("desktop_icons.enabled"), true));
+  TEST_CHECK(model.set(setting("desktop_icons.size"), std::string("Large")));
+  TEST_CHECK(model.set(setting("desktop_icons.output"), std::string("HDMI-A-1")));
   TEST_CHECK(model.set(setting("notification.scale"), 63));
   TEST_CHECK(model.set(setting("notification.show_actions"), false));
   TEST_CHECK(model.set(setting("nightlight.temperature_night"), 6500));
@@ -495,6 +500,13 @@ int main() {
   TEST_CHECK(reopenedStore.load(reopened));
   TEST_CHECK(reopened.get("idle.behavior.lock.timeout") == pollen::Value{12});
   TEST_CHECK(reopened.get("notification.scale") == pollen::Value{63});
+  TEST_CHECK(server.overrides["desktop_icons"]["size"] == "large");
+  TEST_CHECK(reopened.get("desktop_icons.enabled") == pollen::Value{true});
+  TEST_CHECK(reopened.get("desktop_icons.output") == pollen::Value{std::string("HDMI-A-1")});
+  TEST_CHECK(reopened.set(setting("desktop_icons.output"), std::string{}));
+  TEST_CHECK(reopenedStore.save(reopened));
+  TEST_CHECK(!server.overrides.at("desktop_icons").contains("output"));
+  TEST_CHECK(reopened.get("desktop_icons.output") == pollen::Value{std::string{}});
   TEST_CHECK(reopened.set(setting("nightlight.temperature_day"), 4000));
   TEST_CHECK(reopenedStore.save(reopened));
   TEST_CHECK(server.overrides["nightlight"]["temperature_night"] == 3900);

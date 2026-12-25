@@ -201,6 +201,7 @@ namespace pollen::desktop::config {
   bool configEqual(const Config& a, const Config& b) {
     return vectorEqual(a.bars, b.bars, barConfigEqual)
         && widgetMapEqual(a.widgets, b.widgets)
+        && a.desktopIcons == b.desktopIcons
         && desktopWidgetsConfigEqual(a.desktopWidgets, b.desktopWidgets)
         && a.wallpaper == b.wallpaper
         && a.backdrop == b.backdrop
@@ -230,6 +231,7 @@ namespace pollen::desktop::config {
     return ConfigChangeSet{
         .bars = !vectorEqual(prev.bars, next.bars, barConfigEqual),
         .widgets = !widgetMapEqual(prev.widgets, next.widgets),
+        .desktopIcons = prev.desktopIcons != next.desktopIcons,
         .desktopWidgets = !desktopWidgetsConfigEqual(prev.desktopWidgets, next.desktopWidgets),
         .wallpaper = !(prev.wallpaper == next.wallpaper),
         .backdrop = !(prev.backdrop == next.backdrop),

@@ -29,6 +29,8 @@ Right-click an empty part of the top bar to open [Control Center](controls.md). 
 
 Right-click an empty part of the desktop to [change the wallpaper](wallpaper.md) or [edit desktop widgets](widgets.md). The same menu opens **Display Settings** for your monitors and **System Settings** for the full app.
 
+Choose **Show Desktop Icons** in the same menu to see files and folders from your Desktop folder. Double-click an icon to open it. To change the icon size or choose a display, open **Settings → Desktop → Desktop icons**.
+
 ## Change a setting
 
 Open **Settings** from Control Center. Use the search box to [find a setting or undo a change](settings.md). To change a [bar widget](bar.md), open **Bars & Panels → Bars**. For a shortcut straight to the clock’s settings, click the clock with the middle mouse button, usually the scroll wheel.

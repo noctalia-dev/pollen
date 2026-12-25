@@ -9,6 +9,7 @@
 #include "config/types/brightness.h"
 #include "config/types/calendar.h"
 #include "config/types/control_center.h"
+#include "config/types/desktop_icons.h"
 #include "config/types/enum_option.h"
 #include "config/types/hooks.h"
 #include "config/types/keybinds.h"
@@ -602,6 +603,7 @@ struct Config {
   WallpaperConfig wallpaper;
   BackdropConfig backdrop;
   LockscreenConfig lockscreen;
+  DesktopIconsConfig desktopIcons;
   DesktopWidgetsConfig desktopWidgets;
   StorageConfig storage;
   ShellConfig shell;
@@ -635,6 +637,7 @@ namespace pollen::desktop::config {
 struct ConfigChangeSet {
   bool bars = true;
   bool widgets = true;
+  bool desktopIcons = true;
   bool desktopWidgets = true;
   bool wallpaper = true;
   bool backdrop = true;
@@ -663,6 +666,7 @@ struct ConfigChangeSet {
   bool any() const noexcept {
     return bars
         || widgets
+        || desktopIcons
         || desktopWidgets
         || wallpaper
         || backdrop

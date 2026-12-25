@@ -3,10 +3,24 @@ section: Pollen
 config: pollen
 order: 7
 icon: book
-label: Desktop widget keys
+label: Desktop icons and widgets
 ---
 
-# Desktop widget settings by type
+# Desktop icons and widgets
+
+## `[desktop_icons]`
+
+Pollen shows the contents of your XDG Desktop folder on one display. It skips hidden files and leaves the desktop empty if the folder points to your home directory. If the icons fill the display, scroll over them to see more.
+
+Shortcuts use the name and icon in their `.desktop` file. Double-click to launch an executable application shortcut owned by you or root. Pollen shows other shortcuts in the file manager, including any that a group or other users can edit. Double-click a regular file to open it with its default app.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `enabled` | bool | `false` | Show files and folders on the desktop. |
+| `size` | string | `"medium"` | Choose `small` (32 px), `medium` (48 px) or `large` (64 px). |
+| `output` | string | `""` | Preferred connector, such as `"DP-1"`. An empty value selects a display automatically. If you disconnect the preferred display, icons move to another display until you reconnect it. |
+
+## Desktop widgets
 
 Use the [desktop editor](../widgets.md) to arrange widgets, or define them by profile in your configuration file. This clock sits 32 logical pixels from the top and right edges at 3840×2160 and 16 at 1920×1080. Replace both occurrences of the example display name with your monitor’s make, model and serial number.
 

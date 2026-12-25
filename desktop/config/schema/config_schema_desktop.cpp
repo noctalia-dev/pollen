@@ -30,6 +30,15 @@ namespace pollen::desktop::config::schema {
     return s;
   }
 
+  const Schema<DesktopIconsConfig>& desktopIconsSchema() {
+    static const Schema<DesktopIconsConfig> s = {
+        field(&DesktopIconsConfig::enabled, "enabled"),
+        enumField(&DesktopIconsConfig::size, "size", kDesktopIconSizes),
+        field(&DesktopIconsConfig::output, "output"),
+    };
+    return s;
+  }
+
   bool validDesktopWidgetName(std::string_view name) {
     return name.find_first_not_of(' ') != std::string_view::npos
         && std::ranges::none_of(name, [](unsigned char c) { return c == '.' || c < 32 || c == 127; });

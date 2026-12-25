@@ -58,6 +58,7 @@ namespace pollen {
         {"shared-appearance", "bars-panels", "palette"},
         {"screen-frame", "bars-panels", "frame"},
         {"notifications", "desktop", "bell"},
+        {"desktop-icons", "desktop", "layout-grid"},
         {.id = "desktop-widgets", .domain = "desktop", .icon = "layout-dashboard", .extra = PageExtra::DesktopWidgets},
         {desktop::ipc::calendar::page, "desktop", "calendar-event"},
         {"screenshots", "desktop", "camera"},

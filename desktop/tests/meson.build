@@ -424,3 +424,15 @@ test('desktop-wallpaper-state',
   suite: 'desktop',
   env: _desktop_env,
 )
+
+test('desktop-folder',
+  executable('desktop-folder-test', 'desktop_folder_test.cpp',
+    include_directories: _desktop_test_include,
+    link_with: _desktop_shell_lib,
+    dependencies: [toolkit_dep],
+    cpp_args: pollen_cpp_args,
+    build_by_default: false,
+  ),
+  suite: 'desktop',
+  env: _desktop_env,
+)
