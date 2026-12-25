@@ -4,6 +4,7 @@
 #include "render/core/render_styles.h"
 #include "render/core/renderer.h"
 #include "render/scene/rect_node.h"
+#include "ui/controls/spacer.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
@@ -77,7 +78,7 @@ struct Flex::ChildLayout {
   float main = 0.0F;
   float cross = 0.0F;
   float grow = 0.0F; // zero once the item no longer shares spare space
-  bool gapExcluded = false;
+  bool gapBefore = false;
 };
 
 namespace {
@@ -498,15 +499,24 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
   auto& items = scratch.items();
   items.reserve(children().size());
   float totalGrow = 0.0F;
+  int numGaps = 0;
+  bool afterGapItem = false;
   for (const auto& child : children()) {
     if (!child->visible() || !child->participatesInLayout() || child.get() == m_background) {
       continue;
     }
     auto& item = items.emplace_back();
     item.node = child.get();
-    item.gapExcluded = m_gapExcludedChildren.contains(child.get());
     item.grow = std::max(0.0F, child->flexGrow());
     totalGrow += item.grow;
+    // A spacer only takes spare space. The items around it keep one gap between them, as if it were not there.
+    if (item.grow > 0.0F && dynamic_cast<const Spacer*>(child.get()) != nullptr) {
+      continue;
+    }
+    const bool takesGap = !m_gapExcludedChildren.contains(child.get());
+    item.gapBefore = afterGapItem && takesGap;
+    numGaps += item.gapBefore ? 1 : 0;
+    afterGapItem = takesGap;
   }
 
   // Wrapping needs a known main extent to break lines against; flexGrow distribution
@@ -539,16 +549,6 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
     measureItem(item, false, 0.0F);
   }
 
-  int numGaps = 0;
-  {
-    bool prevExcluded = items.empty() || items[0].gapExcluded;
-    for (size_t i = 1; i < items.size(); ++i) {
-      if (!prevExcluded && !items[i].gapExcluded) {
-        numGaps++;
-      }
-      prevExcluded = items[i].gapExcluded;
-    }
-  }
   const float totalGap = m_gap * static_cast<float>(numGaps);
 
   if (!wrapping && mainKnown && totalGrow > 0.0F) {
@@ -598,9 +598,8 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
     float lineMainUsed = 0.0F;
     float lineCross = 0.0F;
     bool lineHasItem = false;
-    bool prevExcluded = true;
     for (std::size_t i = 0; i < items.size(); ++i) {
-      const float gapBefore = (lineHasItem && !prevExcluded && !items[i].gapExcluded) ? m_gap : 0.0F;
+      const float gapBefore = lineHasItem && items[i].gapBefore ? m_gap : 0.0F;
       if (lineHasItem && lineMainUsed + gapBefore + items[i].main > innerMain + 0.5F) {
         lineCrossExtent.push_back(lineCross);
         lineBreaks.push_back(i);
@@ -611,7 +610,6 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
         lineCross = std::max(lineCross, items[i].cross);
       }
       lineHasItem = true;
-      prevExcluded = items[i].gapExcluded;
     }
     lineCrossExtent.push_back(lineCross);
 
@@ -647,13 +645,11 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
 
         float lineItemsMain = 0.0F;
         int lineGaps = 0;
-        prevExcluded = items[begin].gapExcluded;
         for (std::size_t i = begin; i < end; ++i) {
           lineItemsMain += items[i].main;
-          if (i > begin && !prevExcluded && !items[i].gapExcluded) {
+          if (i > begin && items[i].gapBefore) {
             lineGaps++;
           }
-          prevExcluded = items[i].gapExcluded;
         }
 
         float effectiveGap = m_gap;
@@ -669,16 +665,10 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
           cursor += std::max(0.0F, innerMain - lineContentMain);
         }
 
-        bool first = true;
-        prevExcluded = items[begin].gapExcluded;
         for (std::size_t i = begin; i < end; ++i) {
-          if (!first) {
-            if (!prevExcluded && !items[i].gapExcluded) {
-              cursor += effectiveGap;
-            }
-            prevExcluded = items[i].gapExcluded;
+          if (i > begin && items[i].gapBefore) {
+            cursor += effectiveGap;
           }
-          first = false;
 
           float childCross = items[i].cross;
           float crossPos = crossCursor;
@@ -755,16 +745,10 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
         cursor += std::max(0.0F, innerMain - arrangedContentMain);
       }
 
-      bool first = true;
-      bool prevExcluded = items.empty() || items.front().gapExcluded;
       for (auto& item : items) {
-        if (!first) {
-          if (!prevExcluded && !item.gapExcluded) {
-            cursor += effectiveGap;
-          }
-          prevExcluded = item.gapExcluded;
+        if (item.gapBefore) {
+          cursor += effectiveGap;
         }
-        first = false;
 
         float childCross = item.cross;
         float crossPos = crossPaddingStart(*this, horizontal);
