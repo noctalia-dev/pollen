@@ -3,6 +3,7 @@
 #include "core/input/keybind_action.h"
 
 #include <compare>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -13,6 +14,12 @@
 #include <vector>
 
 struct DesktopFile;
+
+struct DesktopIconGroup {
+  std::string name;
+  std::vector<std::filesystem::path> members;
+  bool operator==(const DesktopIconGroup&) const = default;
+};
 
 struct DesktopIconCell {
   int column = 0;
@@ -65,6 +72,16 @@ public:
       Grid& grid, std::span<const DesktopFile> files, int columns, int rows,
       Viewport viewport = {0, 0, 0, 1, 1, 0, false}, bool locked = false
   );
+  const DesktopIconGroup* group(const std::filesystem::path& path) const;
+  void reconcileFiles(std::span<const DesktopFile> files);
+  bool combine(
+      std::span<const DesktopFile> files, const Grid& source, const Selection& selection, const Grid& destination,
+      Cell target, std::string name
+  );
+  bool renameGroup(const DesktopIconGroup& group, std::string name);
+  bool reorder(DesktopIconGroup& group, std::size_t from, std::size_t to);
+  bool removeMember(const DesktopIconGroup& group, std::size_t index);
+  bool ungroup(const DesktopIconGroup& group);
   void arrangeByName(const Grid& grid, std::span<const DesktopFile> files);
   [[nodiscard]] bool
   move(std::span<const DesktopFile> files, Grid& source, Grid& destination, const Selection& selection, Cell offset);
@@ -80,11 +97,17 @@ private:
     int y;
   };
 
+  void remember(const Grid& grid, std::span<const DesktopFile> files);
+  void transferPosition(const std::filesystem::path& from, const std::filesystem::path& to);
   void save() const;
   void saveCurrent(std::span<const DesktopFile> files);
 
   std::filesystem::path m_statePath;
   std::map<std::filesystem::path, Position> m_saved;
+  std::map<std::filesystem::path, Cell> m_automatic;
+  std::vector<DesktopIconGroup> m_groups;
+  using Identity = std::pair<std::uint64_t, std::uint64_t>;
+  std::map<std::filesystem::path, Identity> m_known;
   std::map<std::filesystem::path, Pending> m_pending;
   std::vector<std::string> m_outputs;
   std::string m_preferred;

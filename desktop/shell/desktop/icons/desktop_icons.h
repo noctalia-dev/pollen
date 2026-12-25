@@ -11,6 +11,7 @@
 
 class Bar;
 class ConfigService;
+class DesktopGroupPanel;
 class PollSource;
 class RenderContext;
 class WaylandConnection;
@@ -20,8 +21,10 @@ struct wl_output;
 struct DesktopIconSelection {
   wl_output* output;
   PopupAnchorRect menuAnchor;
+  PopupAnchorRect iconBounds;
   DesktopIconCell anchor;
   std::vector<DesktopFile> files;
+  std::optional<DesktopIconGroup> group;
 };
 
 class DesktopIcons {
@@ -30,6 +33,7 @@ public:
   ~DesktopIcons();
 
   PollSource& pollSource() { return m_folder; }
+  DesktopGroupPanel& panel() { return *m_panel; }
   void reconcile();
   void requestLayout();
   void requestRedraw();
@@ -37,6 +41,7 @@ public:
   bool hasPointerPress() const;
   bool canArrange(wl_output* output) const;
   void arrangeByName(wl_output* output);
+  void ungroup(const DesktopIconSelection& selection);
   void navigate(wl_output* output, KeybindAction action);
   std::optional<DesktopIconSelection> keyboardSelection(wl_output* output);
   std::optional<DesktopIconSelection> selectForMenu(const PointerEvent& event);
@@ -49,8 +54,10 @@ public:
   void endDrag(bool dropped);
 
 private:
+  friend class DesktopGroupPanel;
   struct Grid;
   void syncGrids();
+  void detach(const DesktopIconSelection& selection, std::size_t index, FileDrag::Point drop);
 
   WaylandConnection& m_wayland;
   RenderContext& m_renderer;
@@ -60,4 +67,5 @@ private:
   DesktopPreviews m_previews;
   std::unique_ptr<DesktopIconLayout> m_layout;
   std::map<wl_output*, std::unique_ptr<Grid>> m_grids;
+  std::unique_ptr<DesktopGroupPanel> m_panel;
 };

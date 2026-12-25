@@ -11,6 +11,7 @@
 #include "notification/notifications.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "shell/desktop/desktop_widgets_controller.h"
+#include "shell/desktop/icons/desktop_group_panel.h"
 #include "shell/desktop/icons/desktop_icons.h"
 #include "shell/desktop/icons/desktop_name_dialog.h"
 #include "shell/panel/panel_manager.h"
@@ -89,6 +90,10 @@ DesktopMenu::DesktopMenu(
     : m_wayland(wayland), m_config(config), m_panels(panels), m_widgets(widgets), m_clipboard(clipboard),
       m_icons(icons), m_menu(wayland, renderer),
       m_nameDialog(std::make_unique<DesktopNameDialog>(wayland, renderer, config)) {
+  m_icons.panel().onClosing = [this] { m_menu.close(); };
+  m_icons.panel().onMenu = [this](DesktopIconSelection selection, std::uint32_t serial) {
+    openIcons(std::move(selection), serial);
+  };
   m_config.addReloadCallback(
       [this] {
         if (!m_config.lastChange().desktopIcons) {
@@ -137,9 +142,14 @@ DesktopMenu::DesktopMenu(
   });
 }
 
-DesktopMenu::~DesktopMenu() { m_wayland.extension<FileDrag>().bind(nullptr, {}); }
+DesktopMenu::~DesktopMenu() {
+  m_icons.panel().onClosing = {};
+  m_icons.panel().onMenu = {};
+  m_wayland.extension<FileDrag>().bind(nullptr, {});
+}
 
 void DesktopMenu::onOutputChange() {
+  m_icons.panel().close();
   m_menu.close();
   m_nameDialog->destroyPopup();
   const auto& outputs = m_wayland.outputs();
@@ -199,6 +209,9 @@ std::optional<FileDrag::Point> DesktopMenu::desktopPoint(wl_surface* surface, fl
 bool DesktopMenu::onKeyboardEvent(const KeyboardEvent& event) {
   if (m_nameDialog->isOpen()) {
     m_nameDialog->onKeyboardEvent(event);
+    return true;
+  }
+  if (m_icons.panel().onKeyboardEvent(event)) {
     return true;
   }
   if (!event.pressed || event.preedit || !m_config.config().desktopIcons.enabled || m_widgets.isEditing()) {
@@ -286,6 +299,9 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
     return true;
   }
   if (m_menu.onPointerEvent(event)) {
+    return true;
+  }
+  if (!m_menu.isOpen() && m_icons.panel().onPointerEvent(event)) {
     return true;
   }
   const bool interactive = !m_menu.isOpen() && !m_nameDialog->isOpen() && !m_widgets.isEditing();
@@ -561,43 +577,70 @@ void DesktopMenu::openIcons(DesktopIconSelection selection, std::uint32_t serial
     }
     return entry;
   };
-  std::vector<ContextMenuControlEntry> entries{
-      item(FileAction::Open, i18n::tr("desktop-menu.open"), "external-link"),
-      item(FileAction::Reveal, i18n::tr("desktop-menu.reveal"), "folder-open"),
-      {.separator = true},
-      item(FileAction::Cut, i18n::tr("clipboard.actions.cut"), "cut"),
-      item(FileAction::Copy, i18n::tr("clipboard.actions.copy"), "copy"),
-      {.separator = true}
-  };
-  if (selection.files.size() == 1) {
-    entries.push_back(item(FileAction::Rename, i18n::tr("desktop-menu.rename"), "pencil"));
-    entries.back().enabled = selection.files.front().canRename;
+  if (!selection.group && selection.files.empty()) {
+    return;
   }
-  const bool shortcuts =
-      std::ranges::all_of(selection.files, [](const auto& file) { return file.symlink || file.isAppShortcut(); });
-  entries.push_back(
-      item(FileAction::Trash, i18n::tr(shortcuts ? "desktop-menu.remove-from-desktop" : "desktop-menu.trash"), "trash")
-  );
-  entries.back().destructive = true;
-  entries.push_back({.separator = true});
-  entries.push_back(item(FileAction::Properties, i18n::tr("desktop-menu.properties"), "info-circle"));
-
+  std::vector<ContextMenuControlEntry> entries{item(FileAction::Open, i18n::tr("desktop-menu.open"), "external-link")};
+  if (selection.group) {
+    entries.push_back(item(FileAction::Rename, i18n::tr("desktop-menu.rename"), "pencil"));
+    entries.back().enabled = !m_config.config().desktopIcons.locked;
+    entries.push_back(item(FileAction::Ungroup, i18n::tr("desktop-menu.ungroup"), "layout-grid"));
+    entries.back().enabled = !m_config.config().desktopIcons.locked;
+  } else {
+    entries.insert(
+        entries.end(),
+        {item(FileAction::Reveal, i18n::tr("desktop-menu.reveal"), "folder-open"),
+         {.separator = true},
+         item(FileAction::Cut, i18n::tr("clipboard.actions.cut"), "cut"),
+         item(FileAction::Copy, i18n::tr("clipboard.actions.copy"), "copy"),
+         {.separator = true}}
+    );
+    if (selection.files.size() == 1) {
+      entries.push_back(item(FileAction::Rename, i18n::tr("desktop-menu.rename"), "pencil"));
+      entries.back().enabled = selection.files.front().canRename;
+    }
+    const bool shortcuts =
+        std::ranges::all_of(selection.files, [](const auto& file) { return file.symlink || file.isAppShortcut(); });
+    entries.push_back(item(
+        FileAction::Trash, i18n::tr(shortcuts ? "desktop-menu.remove-from-desktop" : "desktop-menu.trash"), "trash"
+    ));
+    entries.back().destructive = true;
+    entries.push_back({.separator = true});
+    entries.push_back(item(FileAction::Properties, i18n::tr("desktop-menu.properties"), "info-circle"));
+  }
   auto* const output = selection.output;
   const auto anchor = selection.menuAnchor;
   m_menu.setOnActivate([this, selection = std::move(selection)](const ContextMenuControlEntry& entry) mutable {
+    m_icons.panel().close();
     perform(static_cast<FileAction>(entry.id), std::move(selection));
   });
-  show(output, *it->second, serial, anchor, std::move(entries));
+  auto* panel = m_icons.panel().surface();
+  show(output, panel ? *panel : *it->second, serial, anchor, std::move(entries));
 }
 
 void DesktopMenu::perform(FileAction action, DesktopIconSelection selection) {
   auto* const output = selection.output;
   const auto parent = m_inputs.find(output);
-  if (parent == m_inputs.end() || selection.files.empty()) {
+  if (parent == m_inputs.end()) {
+    return;
+  }
+  if (selection.group) {
+    if (action == FileAction::Open) {
+      m_icons.panel().open(std::move(selection));
+    } else if (action == FileAction::Ungroup) {
+      m_icons.ungroup(selection);
+    } else if (action == FileAction::Rename && !m_config.config().desktopIcons.locked) {
+      m_icons.panel().open(std::move(selection), DesktopGroupPanel::Mode::Rename);
+    }
+    return;
+  }
+  if (selection.files.empty()) {
     return;
   }
   auto& files = selection.files;
   switch (action) {
+  case FileAction::Ungroup:
+    break;
   case FileAction::Open:
     m_icons.open(output, std::move(files));
     break;
@@ -657,15 +700,17 @@ void DesktopMenu::show(
           {
               .attach = LayerShell::popupAttach(parent.layerSurface()),
               .output = output,
-              .keyboardGrab =
-                  [this, &parent] {
-                    parent.setLayer(LayerShellLayer::Overlay);
-                    parent.setKeyboardInteractivity(LayerShellKeyboard::OnDemand);
-                    return [this, &parent] {
-                      parent.setKeyboardInteractivity(desktopKeyboard(m_config));
-                      parent.setLayer(LayerShellLayer::Background);
-                    };
-                  },
+              .keyboardGrab = [this, &parent] -> std::function<void()> {
+                if (&parent == m_icons.panel().surface()) {
+                  return {};
+                }
+                parent.setLayer(LayerShellLayer::Overlay);
+                parent.setKeyboardInteractivity(LayerShellKeyboard::OnDemand);
+                return [this, &parent] {
+                  parent.setKeyboardInteractivity(desktopKeyboard(m_config));
+                  parent.setLayer(LayerShellLayer::Background);
+                };
+              },
           },
       .pointerParentSurface = parent.wlSurface(),
       .inputSerial = serial,

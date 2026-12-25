@@ -252,6 +252,113 @@ namespace {
     TEST_CHECK(right.slots().size() == 3 && right.slots().at({2, 1}) == 0);
   }
 
+  void firstFreeCell(const fs::path& state) {
+    DesktopIconLayout layout(state);
+    DesktopIconLayout::Grid grid("DP-1");
+    layout.setOutputs({"DP-1"}, "");
+    std::vector<DesktopFile> files{{.path = "/Desk/B.desktop"}, {.path = "/Desk/C.desktop"}};
+    const auto rescan = [&] {
+      layout.reconcileFiles(files);
+      layout.arrange(grid, files, 4, 3);
+    };
+    rescan();
+    files.insert(files.begin(), DesktopFile{.path = "/Desk/A.desktop"});
+    rescan();
+    TEST_CHECK(grid.slots().at({0, 0}) == 1 && grid.slots().at({0, 1}) == 2);
+    TEST_CHECK(grid.slots().at({0, 2}) == 0);
+
+    TEST_CHECK(layout.move(files, grid, grid, {{0, 1}}, {3, 0}));
+    files.pop_back();
+    rescan();
+    files.push_back({.path = "/Desk/C.desktop"});
+    rescan();
+    TEST_CHECK(grid.slots().at({0, 1}) == 2);
+    TEST_CHECK(!grid.slots().contains({3, 1}));
+    TEST_CHECK(layout.combine(files, grid, {{0, 0}}, grid, {0, 2}, "Tools"));
+    rescan();
+    files.push_back({.path = "/Desk/D.desktop"});
+    rescan();
+    TEST_CHECK(grid.slots().at({0, 0}) == 3 && grid.slots().at({0, 2}) == 0);
+    DesktopIconLayout restored(state);
+    restored.setOutputs({"DP-1"}, "");
+    restored.reconcileFiles(files);
+    restored.arrange(grid, files, 4, 3);
+    TEST_CHECK(grid.slots().at({0, 0}) == 3 && grid.slots().at({0, 1}) == 2);
+  }
+
+  void virtualGroups(const fs::path& state) {
+    std::vector<DesktopFile> files{
+        {.path = "/Desk/a", .inode = 1},
+        {.path = "/Desk/b %+", .inode = 2},
+        {.path = "/Desk/c", .inode = 3},
+        {.path = "/Desk/d", .inode = 4}
+    };
+    DesktopIconLayout layout(state);
+    DesktopIconLayout::Grid left("DP-1"), right("DP-2");
+    layout.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    layout.arrange(left, files, 4, 4);
+    layout.arrange(right, files, 4, 4);
+    TEST_CHECK(!layout.combine(files, left, {{0, 0}}, left, {0, 0}, "Self"));
+    TEST_CHECK(layout.combine(files, left, {{0, 0}}, left, {0, 1}, "New Group"));
+    layout.arrange(left, files, 4, 4);
+    TEST_CHECK(left.slots().size() == 3 && left.slots().at({0, 1}) == 1);
+    TEST_CHECK(!layout.combine(files, left, {{0, 1}}, left, {0, 2}, "Nested"));
+    TEST_CHECK(layout.move(files, left, right, {{0, 1}}, {2, 0}));
+    TEST_CHECK(layout.combine(files, left, {{0, 2}, {0, 3}}, right, {2, 1}, "Ignored"));
+    const auto* group = layout.group(files[1].path);
+    TEST_CHECK(group && group->members.size() == 4);
+    TEST_CHECK(!layout.renameGroup(*group, ""));
+    TEST_CHECK(layout.renameGroup(*group, "Art / Games"));
+    auto copy = *group;
+    TEST_CHECK(layout.reorder(copy, 2, 0));
+    TEST_CHECK(copy.members == std::vector<fs::path>{"/Desk/c", "/Desk/b %+", "/Desk/a", "/Desk/d"});
+
+    DesktopIconLayout restored(state);
+    restored.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    restored.reconcileFiles(files);
+    restored.arrange(left, files, 4, 4);
+    restored.arrange(right, files, 4, 4);
+    TEST_CHECK(left.slots().empty() && right.slots().at({2, 1}) == 2);
+    TEST_CHECK(restored.group("/Desk/c") && *restored.group("/Desk/c") == copy);
+    TEST_CHECK(copy.name == "Art / Games");
+    restored.setOutputs({"DP-1"}, "DP-1");
+    restored.arrange(left, files, 4, 4);
+    TEST_CHECK(left.slots().size() == 1);
+    restored.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    restored.arrange(right, files, 4, 4);
+    TEST_CHECK(right.slots().at({2, 1}) == 2);
+
+    files[2].path = "/Desk/external";
+    restored.reconcileFiles(files);
+    TEST_CHECK(restored.group("/Desk/external"));
+    TEST_CHECK(!restored.ungroup(copy));
+    restored.renamed(files[0].path, "/Desk/internal", {2, 1});
+    files[0].path = "/Desk/internal";
+    restored.reconcileFiles(files);
+    TEST_CHECK(restored.group("/Desk/external")->members[2] == files[0].path);
+    TEST_CHECK(restored.removeMember(*restored.group("/Desk/external"), 0));
+    restored.arrange(right, files, 4, 4);
+    TEST_CHECK(right.slots().at({2, 1}) == 1);
+    files.erase(files.begin() + 1);
+    restored.reconcileFiles(files);
+    TEST_CHECK(restored.group("/Desk/internal")->members.size() == 2);
+    files.pop_back();
+    restored.reconcileFiles(files);
+    TEST_CHECK(!restored.group("/Desk/internal"));
+    restored.arrange(right, files, 4, 4);
+    TEST_CHECK(right.slots().at({2, 1}) == 0);
+  }
+
+  void invalidGroups(const fs::path& state) {
+    std::ofstream(state) << R"({"groups":[{}, {"name":"Broken","members":["/Desk/a",1,"/Desk/a"]},
+        {"name":"Valid","members":["/Desk/a","/Desk/b"]},{"name":"Overlap","members":["/Desk/b","/Desk/c"]}]})";
+    DesktopIconLayout layout(state);
+    TEST_CHECK(layout.group("/Desk/a") && layout.group("/Desk/a")->name == "Valid");
+    TEST_CHECK(!layout.group("/Desk/b"));
+    TEST_CHECK(layout.ungroup(*layout.group("/Desk/a")));
+    TEST_CHECK(!DesktopIconLayout(state).group("/Desk/a"));
+  }
+
   void overflow(const fs::path& state) {
     const std::vector<DesktopFile> files{{.path = "a"}, {.path = "b"}, {.path = "c"}, {.path = "d"}, {.path = "e"}};
     std::ofstream(state) << R"({"a":[1,0],"b":[1,0],"c":[-1,0],"d":[1234567890123,1],"e":"bad"})";
@@ -283,6 +390,9 @@ int main() {
   arrangeByName(dir / "by-name.json");
   lockedPositions(dir / "locked.json");
   createdItems(dir / "created.json");
+  firstFreeCell(dir / "first-free.json");
+  virtualGroups(dir / "groups.json");
+  invalidGroups(dir / "invalid-groups.json");
   overflow(dir / "overflow.json");
   fs::remove_all(dir);
 }

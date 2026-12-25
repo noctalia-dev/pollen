@@ -31,7 +31,7 @@ public:
   bool onPointerEvent(const PointerEvent& event);
 
 private:
-  enum class FileAction : std::int32_t { Open, Reveal, Cut, Copy, Rename, Trash, Properties };
+  enum class FileAction : std::int32_t { Open, Reveal, Cut, Copy, Rename, Trash, Properties, Ungroup };
   static constexpr std::array fileShortcuts{
       std::pair{KeybindAction::Validate, FileAction::Open}, std::pair{KeybindAction::Copy, FileAction::Copy},
       std::pair{KeybindAction::Cut, FileAction::Cut},       std::pair{KeybindAction::Rename, FileAction::Rename},

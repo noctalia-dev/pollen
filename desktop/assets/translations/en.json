@@ -637,6 +637,7 @@
     "create-failed": "Could not create folder",
     "displays": "Display Settings",
     "folder-name": "New Folder",
+    "group-name": "New Group",
     "icons": "Show Desktop Icons",
     "invalid-name": "Enter a file name without slashes.",
     "link-here": "Create Link Here",
@@ -657,6 +658,7 @@
     "settings": "System Settings",
     "trash": "Move to Trash",
     "trash-failed": "Could not move to Trash",
+    "ungroup": "Ungroup",
     "wallpaper": "Change Wallpaper",
     "widgets": "Edit Desktop Widgets"
   },

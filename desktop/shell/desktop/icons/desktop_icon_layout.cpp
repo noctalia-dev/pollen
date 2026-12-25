@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <glib.h>
 #include <limits>
 #include <nlohmann/json.hpp>
 #include <ranges>
@@ -28,6 +29,31 @@ DesktopIconLayout::DesktopIconLayout(std::filesystem::path statePath) : m_stateP
   if (!saved.is_object()) {
     kLog.warn("invalid desktop icon layout in '{}'", m_statePath.string());
     return;
+  }
+  if (const auto groups = saved.find("groups"); groups != saved.end() && groups->is_array()) {
+    std::set<std::filesystem::path> seen;
+    for (const auto& entry : *groups) {
+      if (!entry.contains("name")
+          || !entry["name"].is_string()
+          || !entry.contains("members")
+          || !entry["members"].is_array()) {
+        continue;
+      }
+      DesktopIconGroup group{.name = entry["name"].get<std::string>()};
+      std::set<std::filesystem::path> unique;
+      for (const auto& member : entry["members"]) {
+        if (member.is_string()) {
+          std::filesystem::path path = StringUtils::urlDecode(member.get<std::string>());
+          if (path.is_absolute() && !seen.contains(path) && unique.insert(path).second) {
+            group.members.push_back(std::move(path));
+          }
+        }
+      }
+      if (!group.name.empty() && group.members.size() >= 2) {
+        seen.merge(unique);
+        m_groups.push_back(std::move(group));
+      }
+    }
   }
   const auto valid = [](const nlohmann::json& n) {
     return n.is_number_unsigned() && n.get<std::uint64_t>() <= std::numeric_limits<int>::max();
@@ -58,6 +84,13 @@ void DesktopIconLayout::save() const {
       entry.push_back(position.output);
     }
   }
+  for (const auto& group : m_groups) {
+    auto members = nlohmann::json::array();
+    for (const auto& path : group.members) {
+      members.push_back(StringUtils::urlEncode(path.native()));
+    }
+    entries["groups"].push_back({{"name", group.name}, {"members", std::move(members)}});
+  }
   if (m_statePath.empty() || !writeTextFileAtomic(m_statePath, entries.dump(), FileUtils::privateFileMode())) {
     kLog.warn("could not save desktop icon positions to '{}'", m_statePath.string());
   }
@@ -66,6 +99,16 @@ void DesktopIconLayout::save() const {
 void DesktopIconLayout::renamed(const std::filesystem::path& from, const std::filesystem::path& to, Cell cell) {
   if (from == to && m_saved.contains(from)) {
     return;
+  }
+  for (auto& group : m_groups) {
+    if (auto member = std::ranges::find(group.members, from); member != group.members.end()) {
+      if (member == group.members.begin()) {
+        transferPosition(from, to);
+      }
+      *member = to;
+      save();
+      return;
+    }
   }
   auto previous = m_saved.extract(from);
   m_saved.insert_or_assign(to, previous.empty() ? Position{cell, {}} : std::move(previous.mapped()));
@@ -137,6 +180,9 @@ bool DesktopIconLayout::setOutputs(std::vector<std::string> outputs, const std::
     return false;
   }
   m_outputs = std::move(outputs);
+  if (m_preferred != resolved) {
+    m_automatic.clear();
+  }
   m_preferred = resolved;
   return true;
 }
@@ -152,11 +198,19 @@ void DesktopIconLayout::created(std::span<const std::filesystem::path> paths, co
 void DesktopIconLayout::arrange(
     Grid& grid, std::span<const DesktopFile> files, int columns, int rows, Viewport viewport, bool locked
 ) {
+  std::set<std::filesystem::path> hidden;
+  for (const auto& group : m_groups) {
+    hidden.insert(group.members.begin() + 1, group.members.end());
+  }
   std::vector<std::size_t> pinned;
   std::vector<std::size_t> local;
+  std::vector<std::size_t> automatic;
   std::vector<std::size_t> displaced;
   std::vector<std::size_t> created;
   for (std::size_t i = 0; i < files.size(); ++i) {
+    if (hidden.contains(files[i].path)) {
+      continue;
+    }
     if (const auto pending = m_pending.find(files[i].path); pending != m_pending.end()) {
       const auto& output = pending->second.output;
       if (output == grid.m_output || (grid.m_output == m_preferred && !std::ranges::contains(m_outputs, output))) {
@@ -168,7 +222,9 @@ void DesktopIconLayout::arrange(
     if (it != m_saved.end() && it->second.output == grid.m_output && !it->second.output.empty()) {
       pinned.push_back(i);
     } else if (grid.m_output == m_preferred) {
-      if (it == m_saved.end() || it->second.output.empty()) {
+      if (it == m_saved.end()) {
+        automatic.push_back(i);
+      } else if (it->second.output.empty()) {
         local.push_back(i);
       } else if (!std::ranges::contains(m_outputs, it->second.output)) {
         displaced.push_back(i);
@@ -178,7 +234,8 @@ void DesktopIconLayout::arrange(
 
   grid.m_rows = std::max(rows, 1);
   grid.m_visibleColumns = std::max(columns, 1);
-  const int count = static_cast<int>(pinned.size() + local.size() + displaced.size() + created.size());
+  const int count =
+      static_cast<int>(pinned.size() + local.size() + automatic.size() + displaced.size() + created.size());
   grid.m_columns = std::max(grid.m_visibleColumns, (count + grid.m_rows - 1) / grid.m_rows);
   grid.m_slots.clear();
 
@@ -192,6 +249,24 @@ void DesktopIconLayout::arrange(
   };
   std::ranges::for_each(pinned, reserve);
   std::ranges::for_each(local, reserve);
+
+  // Keep the first scan in memory until a new item changes the layout (firstFreeCell).
+  // Transient positions during a resize or monitor disconnect must not become permanent.
+  const bool stable = grid.m_output == m_preferred && unplaced.empty() && displaced.empty();
+  const bool hadAutomatic = !m_automatic.empty();
+  bool added = false;
+  for (const auto i : automatic) {
+    const auto it = m_automatic.find(files[i].path);
+    if (it == m_automatic.end()) {
+      added = true;
+    }
+    if (!stable || it == m_automatic.end() || !grid.fits(it->second) || !grid.m_slots.emplace(it->second, i).second) {
+      unplaced.push_back(i);
+    }
+  }
+  if (grid.m_output == m_preferred) {
+    m_automatic.clear();
+  }
   unplaced.append_range(displaced);
   Cell next;
   const auto nextFree = [&] {
@@ -207,9 +282,18 @@ void DesktopIconLayout::arrange(
   for (const auto i : unplaced) {
     const auto cell = nextFree();
     grid.m_slots.emplace(cell, i);
-    // Reserve automatic placements without replacing positions temporarily displaced by a resize.
-    if (locked && m_saved.try_emplace(files[i].path, Position{cell, {}}).second) {
+  }
+  const bool persist = locked || (stable && added && hadAutomatic);
+  for (const auto& [cell, index] : grid.m_slots) {
+    const auto& path = files[index].path;
+    if (m_saved.contains(path)) {
+      continue;
+    }
+    if (persist) {
+      m_saved.emplace(path, Position{cell, {}});
       changed = true;
+    } else if (stable) {
+      m_automatic.emplace(path, cell);
     }
   }
   // The first file on an empty desktop creates the grid. Resolve the click only once its geometry is known.
@@ -237,7 +321,20 @@ void DesktopIconLayout::arrange(
 void DesktopIconLayout::arrangeByName(const Grid& grid, std::span<const DesktopFile> files) {
   // DesktopFolder already orders files by display name, folders first.
   auto indices = grid.m_slots | std::views::values | std::ranges::to<std::vector>();
-  std::ranges::sort(indices);
+  if (m_groups.empty()) {
+    std::ranges::sort(indices);
+  } else {
+    // Use the group's visible title for folder ordering even when its first member is a file.
+    std::map<std::size_t, std::pair<bool, std::string>> keys;
+    for (const auto index : indices) {
+      const auto& file = files[index];
+      const auto* item = group(file.path);
+      const auto& name = item ? item->name : file.name;
+      g_autofree char* key = g_utf8_collate_key_for_filename(name.c_str(), -1);
+      keys.emplace(index, std::pair{!item && !file.directory, std::string(key)});
+    }
+    std::ranges::stable_sort(indices, {}, [&](std::size_t i) -> const auto& { return keys.at(i); });
+  }
   Cell next;
   for (const auto index : indices) {
     auto& saved = m_saved[files[index].path];
@@ -313,17 +410,9 @@ bool DesktopIconLayout::move(
     }
   }
 
-  const auto remember = [&](const Grid& grid) {
-    for (const auto& [cell, index] : grid.m_slots) {
-      auto& saved = m_saved[files[index].path];
-      if ((saved.output.empty() || saved.output == grid.m_output) && grid.fits(saved.cell)) {
-        saved.cell = cell;
-      }
-    }
-  };
-  remember(source);
+  remember(source, files);
   if (crossing) {
-    remember(destination);
+    remember(destination, files);
   }
   destination.m_slots.merge(moved);
   saveCurrent(files);
@@ -337,4 +426,169 @@ void DesktopIconLayout::saveCurrent(std::span<const DesktopFile> files) {
   }
   std::erase_if(m_saved, [&](const auto& entry) { return !paths.contains(entry.first); });
   save();
+}
+
+void DesktopIconLayout::remember(const Grid& grid, std::span<const DesktopFile> files) {
+  for (const auto& [cell, index] : grid.m_slots) {
+    auto& saved = m_saved[files[index].path];
+    if ((saved.output.empty() || saved.output == grid.m_output) && grid.fits(saved.cell)) {
+      saved.cell = cell;
+    }
+  }
+}
+
+// Only the first member occupies a desktop cell. Keep that cell when another member takes its place.
+void DesktopIconLayout::transferPosition(const std::filesystem::path& from, const std::filesystem::path& to) {
+  if (from != to) {
+    auto old = m_saved.extract(from);
+    if (!old.empty()) {
+      m_saved.insert_or_assign(to, std::move(old.mapped()));
+    }
+  }
+}
+
+const DesktopIconGroup* DesktopIconLayout::group(const std::filesystem::path& path) const {
+  for (const auto& item : m_groups) {
+    if (item.members.front() == path) {
+      return &item;
+    }
+  }
+  return nullptr;
+}
+
+void DesktopIconLayout::reconcileFiles(std::span<const DesktopFile> files) {
+  if (files.empty()) {
+    m_automatic.clear();
+  }
+  if (m_groups.empty() && m_saved.empty()) {
+    m_known.clear();
+    return;
+  }
+  std::map<std::filesystem::path, Identity> current;
+  std::map<Identity, std::filesystem::path> added;
+  for (const auto& file : files) {
+    const Identity id{file.device, file.inode};
+    current.emplace(file.path, id);
+    if (!m_groups.empty() && file.inode && !m_known.contains(file.path)) {
+      added.emplace(id, file.path);
+    }
+  }
+  bool changed = false;
+  for (auto& item : m_groups) {
+    const auto first = item.members.front();
+    for (auto& path : item.members) {
+      if (current.contains(path)) {
+        continue;
+      }
+      changed = true;
+      const auto previous = m_known.find(path);
+      if (previous != m_known.end()) {
+        auto renamed = added.extract(previous->second);
+        if (!renamed.empty()) {
+          path = std::move(renamed.mapped());
+          continue;
+        }
+      }
+      path.clear();
+    }
+    std::erase(item.members, std::filesystem::path{});
+    if (!item.members.empty()) {
+      transferPosition(first, item.members.front());
+    }
+  }
+  std::erase_if(m_groups, [](const auto& item) { return item.members.size() < 2; });
+  // A shortcut re-created later with the same filename is a new icon. Hidden group members are still files.
+  const auto removed = std::erase_if(m_saved, [&](const auto& entry) { return !current.contains(entry.first); });
+  if (m_groups.empty()) {
+    m_known.clear();
+  } else {
+    m_known = std::move(current);
+  }
+  if (changed || removed) {
+    save();
+  }
+}
+
+bool DesktopIconLayout::combine(
+    std::span<const DesktopFile> files, const Grid& source, const Selection& selection, const Grid& destination,
+    Cell target, std::string name
+) {
+  if (selection.empty()
+      || !destination.m_slots.contains(target)
+      || (&source == &destination && selection.contains(target))) {
+    return false;
+  }
+  const auto& anchor = files[destination.m_slots.at(target)].path;
+  std::vector<std::filesystem::path> incoming;
+  for (const auto cell : selection) {
+    const auto it = source.m_slots.find(cell);
+    if (it == source.m_slots.end() || group(files[it->second].path)) {
+      return false;
+    }
+    incoming.push_back(files[it->second].path);
+  }
+
+  remember(source, files);
+  if (&source != &destination) {
+    remember(destination, files);
+  }
+  auto it = std::ranges::find_if(m_groups, [&](const auto& item) { return item.members.front() == anchor; });
+  if (it == m_groups.end()) {
+    m_groups.push_back({std::move(name), {anchor}});
+    it = std::prev(m_groups.end());
+  }
+  it->members.append_range(incoming);
+  reconcileFiles(files);
+  saveCurrent(files);
+  return true;
+}
+
+bool DesktopIconLayout::renameGroup(const DesktopIconGroup& group, std::string name) {
+  const auto it = std::ranges::find(m_groups, group);
+  if (it == m_groups.end() || name.empty()) {
+    return false;
+  }
+  it->name = std::move(name);
+  save();
+  return true;
+}
+
+bool DesktopIconLayout::reorder(DesktopIconGroup& group, std::size_t from, std::size_t to) {
+  const auto it = std::ranges::find(m_groups, group);
+  if (it == m_groups.end() || from >= it->members.size() || to >= it->members.size() || from == to) {
+    return false;
+  }
+  auto& members = it->members;
+  auto path = std::move(members[from]);
+  members.erase(members.begin() + static_cast<std::ptrdiff_t>(from));
+  members.insert(members.begin() + static_cast<std::ptrdiff_t>(to), std::move(path));
+  transferPosition(group.members.front(), members.front());
+  group = *it;
+  save();
+  return true;
+}
+
+bool DesktopIconLayout::removeMember(const DesktopIconGroup& group, std::size_t index) {
+  const auto it = std::ranges::find(m_groups, group);
+  if (it == m_groups.end() || index >= it->members.size()) {
+    return false;
+  }
+  const auto first = it->members.front();
+  it->members.erase(it->members.begin() + static_cast<std::ptrdiff_t>(index));
+  transferPosition(first, it->members.front());
+  if (it->members.size() == 1) {
+    m_groups.erase(it);
+  }
+  save();
+  return true;
+}
+
+bool DesktopIconLayout::ungroup(const DesktopIconGroup& group) {
+  const auto it = std::ranges::find(m_groups, group);
+  if (it == m_groups.end()) {
+    return false;
+  }
+  m_groups.erase(it);
+  save();
+  return true;
 }

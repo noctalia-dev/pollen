@@ -156,6 +156,8 @@ _desktop_shell_sources = files(
   'desktop/desktop_menu.cpp',
   'desktop/icons/desktop_folder.cpp',
   'desktop/icons/desktop_icon_layout.cpp',
+  'desktop/icons/desktop_group_panel.cpp',
+  'desktop/icons/desktop_icon_tile.cpp',
   'desktop/icons/desktop_icons.cpp',
   'desktop/icons/desktop_previews.cpp',
   'desktop/icons/desktop_name_dialog.cpp',
