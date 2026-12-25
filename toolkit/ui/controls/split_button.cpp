@@ -5,6 +5,58 @@
 
 #include <utility>
 
+std::unique_ptr<Button> ui::splitDetails(SplitDetailsProps props) {
+  const bool rtl = Style::rtl();
+  const float scale = props.scale;
+  const float width = Style::controlHeightSm * scale;
+  const auto fill = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
+  auto colors = Button::surfacePalette(fill);
+  colors.disabled.bg = fill;
+  auto details = ui::button({
+      .out = props.out,
+      .glyph = rtl ? "chevron-left" : "chevron-right",
+      .glyphSize = Style::fontSizeBody * scale,
+      .controlHeight = props.height,
+      .customPalette = colors,
+      .tooltip = std::move(props.tooltip),
+      .padding = 0,
+      .width = width,
+      .height = props.height,
+      .onClick = std::move(props.onClick),
+  });
+  details->setStyleRadii(
+      rtl ? Radii{Style::radiusLg, 0, 0, Style::radiusLg} : Radii{0, Style::radiusLg, Style::radiusLg, 0}, scale
+  );
+  const float thickness = Style::borderWidth * scale;
+  const float margin = Style::spaceSm * scale;
+  auto divider = ui::separator({
+      .out = props.divider,
+      .color = colorSpecFromRole(ColorRole::OutlineVariant),
+      .thickness = thickness,
+      .orientation = SeparatorOrientation::VerticalRule,
+      .gradientEdges = false,
+      .height = props.height - 2 * margin,
+      .participatesInLayout = false,
+  });
+  divider->setPosition(rtl ? width - thickness : 0.0F, margin);
+  divider->setHitTestVisible(false);
+  details->addChild(std::move(divider));
+  return details;
+}
+
+void ui::joinSplit(Renderer& renderer, Node& main, Button& details, Separator& divider, float width) {
+  // Flex snaps positions but not widths to buffer pixels. Close the gap that leaves between the halves.
+  const bool detailsFirst = details.x() < main.x();
+  const float start = detailsFirst ? details.x() + details.width() : main.x();
+  const float end = detailsFirst ? width : details.x();
+  main.arrange(renderer, {.x = start, .y = main.y(), .width = end - start, .height = main.height()});
+  // The inset rule overlays the join so it takes no space away from either hit target.
+  divider.layout(renderer);
+  if (detailsFirst) {
+    divider.setPosition(details.width() - divider.width(), divider.y());
+  }
+}
+
 SplitButton::SplitButton(ui::SplitButtonProps props) : m_scale(props.scale) {
   const float scale = props.scale;
   const float height = Style::controlHeightLg * scale;
@@ -62,50 +114,22 @@ SplitButton::SplitButton(ui::SplitButtonProps props) : m_scale(props.scale) {
   const Radii left{Style::radiusLg, 0, 0, Style::radiusLg};
   const Radii right{0, Style::radiusLg, Style::radiusLg, 0};
   m_action->setStyleRadii(rtl ? right : left, scale);
-  const float width = Style::controlHeightSm * scale;
-  auto details = ui::button({
-      .out = &m_details,
-      .glyph = rtl ? "chevron-left" : "chevron-right",
-      .glyphSize = Style::fontSizeBody * scale,
-      .controlHeight = height,
-      .customPalette = colors,
-      .tooltip = std::move(props.detailTooltip),
-      .padding = 0,
-      .width = width,
-      .height = height,
-      .onClick = std::move(props.onDetails),
-  });
-  details->setStyleRadii(rtl ? left : right, scale);
-  const float thickness = Style::borderWidth * scale;
-  const float margin = Style::spaceSm * scale;
-  auto divider = ui::separator({
-      .out = &m_divider,
-      .color = colorSpecFromRole(ColorRole::OutlineVariant),
-      .thickness = thickness,
-      .orientation = SeparatorOrientation::VerticalRule,
-      .gradientEdges = false,
-      .height = height - 2 * margin,
-      .participatesInLayout = false,
-  });
-  divider->setPosition(rtl ? width - thickness : 0.0F, margin);
-  divider->setHitTestVisible(false);
-  details->addChild(std::move(divider));
-  addChild(std::move(details));
+  addChild(
+      ui::splitDetails(
+          {.out = &m_details,
+           .divider = &m_divider,
+           .scale = scale,
+           .height = height,
+           .tooltip = std::move(props.detailTooltip),
+           .onClick = std::move(props.onDetails)}
+      )
+  );
 }
 
 void SplitButton::doLayout(Renderer& renderer) {
   Flex::doLayout(renderer);
   if (m_details && m_details->visible()) {
-    // Flex snaps positions but not widths to buffer pixels. Close the gap that leaves between the halves.
-    const bool detailsFirst = m_details->x() < m_action->x();
-    const float start = detailsFirst ? m_details->x() + m_details->width() : m_action->x();
-    const float end = detailsFirst ? width() : m_details->x();
-    m_action->arrange(renderer, {.x = start, .y = m_action->y(), .width = end - start, .height = m_action->height()});
-    // The inset rule overlays the join so it takes no space away from either hit target.
-    m_divider->layout(renderer);
-    if (detailsFirst) {
-      m_divider->setPosition(m_details->width() - m_divider->width(), m_divider->y());
-    }
+    ui::joinSplit(renderer, *m_action, *m_details, *m_divider, width());
   }
 }
 

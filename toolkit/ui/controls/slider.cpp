@@ -7,6 +7,7 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/rect_node.h"
+#include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/clamp.h"
@@ -15,12 +16,13 @@
 #include <cmath>
 #include <linux/input-event-codes.h>
 #include <memory>
+#include <utility>
 
 namespace {
 
   constexpr double kValueEpsilon = 0.0001;
 
-  RoundedRectStyle solidStyle(const Color& fill, float radius) {
+  RoundedRectStyle solidStyle(const Color& fill, const Radii& radius) {
     return RoundedRectStyle{
         .fill = fill,
         .border = fill,
@@ -38,8 +40,9 @@ Slider::Slider() {
   auto track = std::make_unique<RectNode>();
   m_track = static_cast<RectNode*>(addChild(std::move(track)));
 
+  m_fillClip = addChild(std::make_unique<Node>());
   auto fill = std::make_unique<RectNode>();
-  m_fill = static_cast<RectNode*>(addChild(std::move(fill)));
+  m_fill = static_cast<RectNode*>(m_fillClip->addChild(std::move(fill)));
 
   auto thumb = std::make_unique<RectNode>();
   m_thumb = static_cast<RectNode*>(addChild(std::move(thumb)));
@@ -236,6 +239,53 @@ void Slider::setControlHeight(float height) {
   markLayoutDirty();
 }
 
+void Slider::setFilled(float scale) {
+  m_filledScale = scale;
+  m_fillClip->setClipChildren(true);
+  Node* const surfaces[] = {m_track, m_fillClip};
+  for (std::size_t i = 0; i < m_faces.size(); ++i) {
+    surfaces[i]->addChild(ui::glyph({.out = &m_faces[i].glyph, .glyphSize = Style::baseGlyphSize * 1.25F * scale}));
+    surfaces[i]->addChild(
+        ui::label(
+            {.out = &m_faces[i].label,
+             .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Medium},
+             .maxLines = 1}
+        )
+    );
+  }
+  updateGeometry();
+  applyVisualState();
+  markLayoutDirty();
+}
+
+void Slider::setGlyph(std::string_view name) {
+  for (auto& face : m_faces) {
+    face.glyph->setGlyph(name);
+  }
+}
+
+void Slider::setText(std::string_view text) {
+  for (auto& face : m_faces) {
+    face.label->setText(text);
+  }
+}
+
+void Slider::setFillActive(bool active) {
+  if (m_fillActive == active) {
+    return;
+  }
+  m_fillActive = active;
+  applyVisualState();
+}
+
+void Slider::setSurfaceOpacity(float opacity) {
+  if (m_surfaceOpacity == opacity) {
+    return;
+  }
+  m_surfaceOpacity = opacity;
+  applyVisualState();
+}
+
 void Slider::setWheelAdjustEnabled(bool enabled) { m_wheelAdjustEnabled = enabled; }
 
 void Slider::setOnValueChanged(std::function<void(double)> callback) { m_onValueChanged = std::move(callback); }
@@ -244,7 +294,13 @@ void Slider::setOnDragEnd(std::function<void()> callback) { m_onDragEnd = std::m
 
 bool Slider::dragging() const noexcept { return m_inputArea != nullptr && m_inputArea->pressed(); }
 
-void Slider::doLayout(Renderer& /*renderer*/) {
+void Slider::doLayout(Renderer& renderer) {
+  if (m_filledScale) {
+    for (auto& face : m_faces) {
+      face.glyph->measure(renderer);
+      face.label->measure(renderer);
+    }
+  }
   updateGeometry();
   applyVisualState();
 }
@@ -257,29 +313,57 @@ void Slider::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLa
 
 void Slider::updateGeometry() {
   const float widthPx = width() > 0.0F ? width() : Style::sliderDefaultWidth;
-  const float heightPx = std::max({m_thumbSizePx, m_trackHeight, m_controlHeightPx});
+  const float heightPx =
+      m_filledScale ? m_controlHeightPx : std::max({m_thumbSizePx, m_trackHeight, m_controlHeightPx});
   setSize(widthPx, heightPx);
 
-  const float trackY = (heightPx - m_trackHeight) * 0.5F;
-  const float trackX = Style::sliderHorizontalPadding;
-  const float trackW = std::max(0.0F, widthPx - Style::sliderHorizontalPadding * 2.0F);
+  const float trackHeight = m_filledScale ? heightPx : m_trackHeight;
+  const float trackY = (heightPx - trackHeight) * 0.5F;
+  const float trackX = trackInset();
+  const float trackW = std::max(0.0F, widthPx - trackX * 2.0F);
   const float t = normalizedValue();
   const float tVis = Style::rtl() ? 1.0F - t : t;
   const float thumbX = trackX + tVis * trackW;
   const float thumbY = (heightPx - m_thumbSizePx) * 0.5F;
 
   m_track->setPosition(trackX, trackY);
-  m_track->setFrameSize(trackW, m_trackHeight);
+  m_track->setFrameSize(trackW, trackHeight);
 
   const float fillX = Style::rtl() ? thumbX : trackX;
-  const float fillWidth = Style::rtl() ? trackX + trackW - thumbX : thumbX - trackX;
-  m_fill->setPosition(fillX, trackY);
-  m_fill->setFrameSize(std::max(0.0F, fillWidth), m_trackHeight);
+  const float fillWidth = std::max(0.0F, Style::rtl() ? trackX + trackW - thumbX : thumbX - trackX);
+  m_fillClip->setPosition(fillX, trackY);
+  m_fillClip->setFrameSize(fillWidth, trackHeight);
 
-  m_thumb->setPosition(
-      util::clampOrdered(thumbX - m_thumbSizePx * 0.5F, trackX, trackX + trackW - m_thumbSizePx), thumbY
-  );
-  m_thumb->setFrameSize(m_thumbSizePx, m_thumbSizePx);
+  if (m_filledScale) {
+    // A fill narrower than its corners would not match the end of the track, so clip a wider one.
+    const float rounded = std::max(fillWidth, 2.0F * Style::scaledRadiusLg(*m_filledScale));
+    m_fill->setPosition(Style::rtl() ? fillWidth - rounded : 0.0F, 0.0F);
+    m_fill->setFrameSize(rounded, trackHeight);
+    // The thumb only draws the focus ring, above the fill.
+    m_thumb->setPosition(trackX, trackY);
+    m_thumb->setFrameSize(trackW, trackHeight);
+
+    const auto place = [&](Node& node, float inset, bool atEnd) {
+      return std::pair{
+          atEnd != Style::rtl() ? trackW - inset - node.width() : inset, (trackHeight - node.height()) * 0.5F
+      };
+    };
+    const float textInset = Style::spaceMd * *m_filledScale;
+    for (std::size_t i = 0; i < m_faces.size(); ++i) {
+      auto& [glyph, label] = m_faces[i];
+      const float origin = i == 0 ? 0.0F : fillX;
+      const auto [glyphX, glyphY] = place(*glyph, (trackHeight - glyph->width()) * 0.5F, false);
+      const auto [labelX, labelY] = place(*label, textInset, true);
+      glyph->setPosition(glyphX - origin, glyphY);
+      label->setPosition(labelX - origin, labelY);
+    }
+  } else {
+    m_fill->setFrameSize(fillWidth, trackHeight);
+    m_thumb->setPosition(
+        util::clampOrdered(thumbX - m_thumbSizePx * 0.5F, trackX, trackX + trackW - m_thumbSizePx), thumbY
+    );
+    m_thumb->setFrameSize(m_thumbSizePx, m_thumbSizePx);
+  }
 
   m_inputArea->setPosition(0.0F, 0.0F);
   m_inputArea->setFrameSize(widthPx, heightPx);
@@ -287,8 +371,8 @@ void Slider::updateGeometry() {
 
 void Slider::updateFromLocalX(float x) {
   const float widthPx = width() > 0.0F ? width() : Style::sliderDefaultWidth;
-  const float trackX = Style::sliderHorizontalPadding;
-  const float trackW = std::max(0.0F, widthPx - Style::sliderHorizontalPadding * 2.0F);
+  const float trackX = trackInset();
+  const float trackW = std::max(0.0F, widthPx - trackX * 2.0F);
   if (trackW <= 0.0F) {
     return;
   }
@@ -301,6 +385,10 @@ void Slider::applyVisualState() {
   const bool hovering = m_inputArea != nullptr && m_inputArea->hovered();
   const bool pressing = m_inputArea != nullptr && m_inputArea->pressed();
   const bool focused = m_inputArea != nullptr && m_inputArea->focused() && InputDispatcher::keyboardModality();
+  if (m_filledScale) {
+    applyFilledState(interaction(hovering || focused, pressing), focused);
+    return;
+  }
 
   Color trackColor = resolved(ColorRole::OutlineVariant);
   Color fillColor = resolved(ColorRole::Primary);
@@ -332,6 +420,32 @@ void Slider::applyVisualState() {
   thumbStyle.border = thumbBorder;
   thumbStyle.borderWidth = focused ? Style::focusRingWidth : Style::borderWidth;
   m_thumb->setStyle(thumbStyle);
+}
+
+void Slider::applyFilledState(Interaction state, bool focused) {
+  const float corner = Style::scaledRadiusLg(*m_filledScale);
+  const Radii radius = Style::rtl() ? Radii{0, corner, corner, 0} : Radii{corner, 0, 0, corner};
+  const auto surface = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
+  const bool active = m_enabled && m_fillActive;
+  const auto fill = active ? interactionFill(colorSpecFromRole(ColorRole::Primary), state, ColorRole::OnPrimary)
+                           : interactionFill(surface, Interaction::Press);
+  auto ink = colorSpecFromRole(ColorRole::OnSurface);
+  if (!m_enabled) {
+    ink = disabledColor(ink, Style::disabledAlpha);
+  }
+  const ColorSpec inks[] = {ink, active ? colorSpecFromRole(ColorRole::OnPrimary) : ink};
+  for (std::size_t i = 0; i < m_faces.size(); ++i) {
+    m_faces[i].glyph->setColor(inks[i]);
+    m_faces[i].label->setColor(inks[i]);
+  }
+  m_track->setStyle(solidStyle(resolveColorSpec(scaleAlpha(surface, m_surfaceOpacity)), radius));
+  m_fill->setStyle(solidStyle(resolveColorSpec(fill), radius));
+
+  auto ring = solidStyle(clearColor(), radius);
+  ring.border = resolveColorSpec(focusRingColorSpec());
+  ring.borderWidth = Style::focusRingWidth;
+  m_thumb->setStyle(ring);
+  m_thumb->setVisible(m_enabled && focused);
 }
 
 float Slider::normalizedValue() const noexcept {

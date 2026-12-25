@@ -3,6 +3,7 @@
 #include "ui/controls/flex.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -22,6 +23,19 @@ namespace ui {
     std::function<void()> onRightClick;
     std::function<void()> onDetails;
   };
+
+  // The trailing half that opens details, with its divider. Place it after a main control of the same height.
+  struct SplitDetailsProps {
+    Button** out = nullptr;
+    Separator** divider = nullptr;
+    float scale = 1.0F;
+    float height = 0.0F;
+    std::string tooltip;
+    std::function<void()> onClick;
+  };
+  [[nodiscard]] std::unique_ptr<Button> splitDetails(SplitDetailsProps props);
+  // Call after laying out a row of that width, to join both halves without a seam.
+  void joinSplit(Renderer& renderer, Node& main, Button& details, Separator& divider, float width);
 } // namespace ui
 
 // The detail action stays usable even when the main action is unavailable.
