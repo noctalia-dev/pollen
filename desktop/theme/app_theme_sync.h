@@ -38,6 +38,8 @@ namespace pollen::desktop::theme {
     void onWallpaperChange();
 
   private:
+    void applyAppStyles();
+
     const ConfigService& m_config;
     GtkThemeSync m_gtk;
     QtColorScheme m_qt;

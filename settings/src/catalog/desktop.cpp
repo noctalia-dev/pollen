@@ -76,13 +76,16 @@ namespace pollen {
           .desktopToken("Dark", "dark")
           .desktopToken("Light", "light")
           .desktopToken("Automatic", "auto");
-      Section{out, desktop, "templates", "app-styles", "theme."}
-          .select(pollen::desktop::ipc::gtk::key, {""})
+      Section styles{out, desktop, "templates", "app-styles", "theme."};
+      styles.select(pollen::desktop::ipc::gtk::key, {""})
           .labels(ChoiceSource::GtkThemes)
           .effect(Effect::Rebuild)
           .keywords = "adwaita adw-gtk3 widget style";
-      Section{out, desktop, "templates", "app-styles", "theme."}
-          .select(pollen::desktop::ipc::qt::key, {""})
+      styles.select(pollen::desktop::ipc::qt::widgetStyleKey, {""})
+          .labels(ChoiceSource::QtWidgetStyles)
+          .effect(Effect::Rebuild)
+          .keywords = "kde qt widgets breeze darkly fusion";
+      styles.select(pollen::desktop::ipc::qt::key, {""})
           .labels(ChoiceSource::QtColorSchemes)
           .effect(Effect::Rebuild)
           .keywords = "kde kcolorscheme qt palette";

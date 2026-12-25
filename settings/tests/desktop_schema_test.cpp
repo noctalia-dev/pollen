@@ -115,6 +115,9 @@ int main(int argc, char** argv) {
   TEST_CHECK(gtk && gtk->themes.at("Test Theme").gtk3 && gtk->themes.at("Test Theme").gtk4);
   const auto& theme = setting("theme.gtk_theme");
   TEST_CHECK(theme.page == "templates" && theme.source == ChoiceSource::GtkThemes);
+  const auto& style = setting("theme.qt_widget_style");
+  TEST_CHECK(style.page == "templates" && style.source == ChoiceSource::QtWidgetStyles);
+  TEST_CHECK(model.set(style, std::string("Fusion")));
   const auto& qt = setting("theme.qt_color_scheme");
   TEST_CHECK(qt.page == "templates" && qt.source == ChoiceSource::QtColorSchemes);
   TEST_CHECK(model.set(qt, std::string("Night-Sky")));
@@ -122,6 +125,10 @@ int main(int argc, char** argv) {
   save();
   TEST_CHECK(store.load(model) && model.get(theme) == Value{"Theme no longer installed"});
   TEST_CHECK(model.get(qt) == Value{"Night-Sky"});
+  TEST_CHECK(model.get(style) == Value{"Fusion"});
+  TEST_CHECK(model.set(style, std::string{}));
+  save();
+  TEST_CHECK(store.load(model) && model.get(style) == Value{""} && model.get(qt) == Value{"Night-Sky"});
   TEST_CHECK(model.resetPage("templates"));
   save();
   TEST_CHECK(store.load(model) && model.get(theme) == Value{""});

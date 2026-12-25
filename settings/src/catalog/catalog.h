@@ -53,6 +53,7 @@ namespace pollen {
     IconThemes,
     CursorThemes,
     GtkThemes,
+    QtWidgetStyles,
     QtColorSchemes,
     AnimationCurves,
     Outputs,

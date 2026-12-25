@@ -3634,6 +3634,10 @@
           "description": "Affects other desktops on this account. Libadwaita apps use their own style.",
           "label": "GTK theme"
         },
+        "qt-widget-style": {
+          "description": "Applies to buttons and menus in Qt apps you open from Pollen.",
+          "label": "Qt widget style"
+        },
         "qt-color-scheme": {
           "description": "Affects compatible apps on all desktops for this account. Reopen apps to see changes.",
           "label": "Qt color scheme"
@@ -4132,6 +4136,8 @@
       "qt-failed": "Pollen couldn’t update your KDE colors. Check that kdeglobals and Pollen’s state are writable.",
       "qt-external": "Your Qt platform theme may prevent some apps from using these colors.",
       "qt-missing": "The selected color scheme is unavailable.",
+      "qt-style-external": "Your session’s QT_STYLE_OVERRIDE takes precedence.",
+      "qt-style-missing": "The selected widget style is unavailable. Apps will use their default style.",
       "gtk-empty": "No installed GTK themes found.",
       "gtk-unavailable": "The GTK theme preference is unavailable or read-only.",
       "gtk-failed": "Pollen couldn’t save or restore the GTK theme.",

@@ -5,8 +5,10 @@
 #include <nlohmann/json.hpp>
 
 namespace pollen::desktop::ipc::qt {
-  // Older Desktop versions don't send the inherited color scheme (template_refresh_test).
+  // Older Desktop versions omit the inherited scheme or widget styles (template_refresh_test).
   // NOLINTBEGIN(modernize-use-constraints)
-  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Catalog, schemes, current, overridden, failed, changedExternally)
+  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
+      Catalog, schemes, current, overridden, failed, changedExternally, widgetStyles, styleOverride
+  )
   // NOLINTEND(modernize-use-constraints)
 } // namespace pollen::desktop::ipc::qt

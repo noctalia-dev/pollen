@@ -277,6 +277,7 @@ namespace pollen::desktop::config::schema {
         enumField(&ThemeConfig::terminalColors, "terminal_colors", kTerminalColorsOptions),
         field(&ThemeConfig::syncColorScheme, "sync_color_scheme"),
         field(&ThemeConfig::gtkTheme, ipc::gtk::key),
+        field(&ThemeConfig::qtWidgetStyle, ipc::qt::widgetStyleKey),
         field(&ThemeConfig::qtColorScheme, ipc::qt::key),
         subTable(&ThemeConfig::templates, "templates", templatesSchema()),
     };

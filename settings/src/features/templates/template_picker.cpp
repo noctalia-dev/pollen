@@ -84,6 +84,19 @@ namespace pollen {
   } // namespace
 
   const char* TemplatePicker::styleNotice(const Setting& field) const {
+    if (field.source == ChoiceSource::QtWidgetStyles) {
+      const auto& qt = m_page.config.qtColorSchemes();
+      if (!qt.styleOverride.empty()) {
+        return "settings.templates.qt-style-external";
+      }
+      const auto& selected = std::get<std::string>(m_page.model.get(field));
+      if (!selected.empty() && std::ranges::none_of(std::views::keys(qt.widgetStyles), [&](const auto& key) {
+            return StringUtils::equalsInsensitive(key, selected);
+          })) {
+        return "settings.templates.qt-style-missing";
+      }
+      return nullptr;
+    }
     if (field.source == ChoiceSource::QtColorSchemes) {
       const auto& qt = m_page.config.qtColorSchemes();
       const auto& selected = std::get<std::string>(m_page.model.get(field));

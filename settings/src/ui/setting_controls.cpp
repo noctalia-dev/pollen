@@ -362,17 +362,23 @@ namespace pollen {
     case Control::Segmented:
     case Control::Choice: {
       if (s.source == ChoiceSource::GtkThemes
+          || s.source == ChoiceSource::QtWidgetStyles
           || s.source == ChoiceSource::QtColorSchemes
           || s.source == ChoiceSource::IconThemes) {
         const auto& id = std::get<std::string>(value);
         auto apply = [this, &s](const std::string& next) { change(s, next); };
-        if (s.source == ChoiceSource::QtColorSchemes) {
+        if (s.source == ChoiceSource::QtWidgetStyles || s.source == ChoiceSource::QtColorSchemes) {
           const auto& catalog = m_page.config.qtColorSchemes();
+          const bool style = s.source == ChoiceSource::QtWidgetStyles;
+          const auto& inherited = style ? catalog.styleOverride : catalog.current;
+          auto current = id.empty() ? inherited : id;
           std::map<std::string, std::string> choices;
-          for (const auto& [key, name] : catalog.schemes) {
-            addThemeChoice(choices, name, key, id, catalog.current);
+          for (const auto& [key, name] : style ? catalog.widgetStyles : catalog.schemes) {
+            if (style && StringUtils::equalsInsensitive(key, current)) {
+              current = key;
+            }
+            addThemeChoice(choices, name, key, current, inherited);
           }
-          const auto& current = id.empty() ? catalog.current : id;
           return themeField(m_page.renderer(), choices, current, id.empty(), width, active, apply);
         }
         if (s.source == ChoiceSource::GtkThemes) {

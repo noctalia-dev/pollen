@@ -42,7 +42,9 @@ This choice affects compatible apps on other desktops using the same account. Re
 
 If the picker is disabled, run `gsettings writable org.gnome.desktop.interface gtk-theme` in the same environment you use to launch Pollen Desktop. A missing schema means Desktop needs access to `gsettings-desktop-schemas`. A result of `false` means the preference is locked.
 
-**Qt color scheme** shows your inherited KDE color scheme until you choose one in Pollen. To follow the desktop palette, enable **Qt** under **Built-in templates**, then select **Pollen** in the picker, even if it already appears as the inherited scheme. Turning off the template leaves the last generated colors available.
+Choose **Qt widget style** to change how Qt apps draw buttons, menus and other controls. Try **Fusion** or an installed style such as **Breeze** or **Darkly**. Reopen the app from Pollen to see the change. Apps that use their own style or lack the matching plugin may look different.
+
+**Qt color scheme** controls colors independently of the widget style. It shows your inherited KDE color scheme until you choose one in Pollen. To follow the desktop palette, enable **Qt** under **Built-in templates**, then select **Pollen** in the picker, even if it already appears as the inherited scheme. Turning off the template leaves the last generated colors available.
 
 Choosing a scheme updates KDE colors across desktops on this account. Reopen apps to see the change. Some Qt apps follow their own settings or a platform theme set by your session. Pollen respects that preference.
 

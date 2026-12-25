@@ -58,6 +58,7 @@ Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colo
 | `community_palette` | string | `"Oxocarbon"` | Name of a downloaded community palette. |
 | `custom_palette` | string | `""` | Path to a palette file, or the name of a file in `~/.config/pollen/palettes` without its extension. |
 | `gtk_theme` | string | `""` | Installed GTK theme name or empty to leave the shared preference unmanaged. See [app theming](../colors.md#help-apps-match-the-desktop). |
+| `qt_widget_style` | string | `""` | `"Fusion"` or the `WidgetStyle` key in the `[KDE]` group of an installed `kstyle/themes/*.themerc` file in an XDG data directory. Leave empty for the system default. |
 | `qt_color_scheme` | string | `""` | Filename without `.colors` from an XDG `color-schemes/` data directory. Use `"pollen-theme"` for the [Qt template](../colors.md#help-apps-match-the-desktop) or leave empty for system defaults. |
 | `mode` | enum | `"dark"` | Use `dark`, `light` or `auto` for the time of day. |
 | `pure_black_dark` | bool | `false` | Use black backgrounds in dark mode. |
@@ -75,7 +76,9 @@ Built-in templates write a separate theme file. Umbriel and Luciole read `pollen
 
 The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Enabling it leaves the selected scheme unchanged. An empty `theme.qt_color_scheme` inherits the scheme from `kdeglobals` in the XDG configuration directories. An explicit selection updates color entries in `$XDG_CONFIG_HOME/kdeglobals`. Reset restores the previous values for entries that still match Pollen’s last write.
 
-After applying a scheme, Pollen supplies `QT_QPA_PLATFORMTHEME=kde` and a default `KDE_SESSION_VERSION=6` to apps it launches directly. These variables also reach non-Qt apps and their children. If the session specifies another Qt platform theme, Pollen leaves the launch environment alone.
+After applying a scheme, Pollen supplies `QT_QPA_PLATFORMTHEME=kde` and a default `KDE_SESSION_VERSION=6` to apps it launches directly, unless the session specifies another Qt platform theme.
+
+The widget style works independently of the template and color scheme. Pollen supplies `QT_STYLE_OVERRIDE` to direct launches when you select an available style and the session leaves it unset. Launch variables also reach non-Qt apps and their children. Apps started through D-Bus or another launcher may use different defaults.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

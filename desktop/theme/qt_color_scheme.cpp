@@ -6,6 +6,7 @@
 #include "icons/freedesktop_key_file.h"
 #include "theme/kde_config.h"
 #include "theme/qt_environment.h"
+#include "theme/qt_widget_style.h"
 #include "util/file_utils.h"
 
 #include <filesystem>
@@ -315,11 +316,14 @@ namespace pollen::desktop::theme {
   }
 
   ipc::qt::Catalog QtColorScheme::catalog() const {
+    g_autofree char* styleOverride = g_utf8_make_valid(qtStyleOverride(), -1);
     ipc::qt::Catalog result{
         .current = inheritedScheme(),
         .overridden = qtPlatformOverridden(),
         .failed = m_result == Result::Failed,
-        .changedExternally = m_result == Result::ChangedExternally
+        .changedExternally = m_result == Result::ChangedExternally,
+        .widgetStyles = qtWidgetStyles(),
+        .styleOverride = styleOverride
     };
     for (const auto& root : schemeDirs()) {
       g_autoptr(GDir) dir = g_dir_open(root.c_str(), 0, nullptr);

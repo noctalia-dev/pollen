@@ -130,6 +130,7 @@ struct ThemeConfig {
   TerminalColors terminalColors = TerminalColors::Palette;
   bool syncColorScheme = true;
   std::string gtkTheme;
+  std::string qtWidgetStyle;
   std::string qtColorScheme;
   TemplatesConfig templates;
 

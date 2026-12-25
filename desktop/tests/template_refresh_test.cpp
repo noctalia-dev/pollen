@@ -11,6 +11,7 @@
 #include "theme/generator/palette_generator.h"
 #include "theme/qt_color_scheme.h"
 #include "theme/qt_environment.h"
+#include "theme/qt_widget_style.h"
 #include "theme/template_apply_service.h"
 
 #include <chrono>
@@ -31,6 +32,55 @@ namespace {
     std::string content;
     std::getline(in, content);
     return content;
+  }
+
+  void testQtWidgetStyles(const fs::path& root) {
+    const auto user = root / "kstyle/themes";
+    const auto system = root / "system/kstyle/themes";
+    fs::create_directories(user);
+    fs::create_directories(system);
+    std::ofstream(user / "first.themerc") << "[Misc]\nName=Local theme\n[KDE]\nWidgetStyle=Darkly\n";
+    std::ofstream(system / "second.themerc") << "[Misc]\nName=Shadowed\n[KDE]\nWidgetStyle=darkly\n";
+    std::ofstream(system / "breeze.themerc") << "[KDE]\nWidgetStyle=Breeze\n";
+    std::ofstream(system / "missing.themerc") << "[Misc]\nName=Missing key\n";
+    std::ofstream(system / "invalid.themerc") << "[KDE]\nWidgetStyle=../invalid\n";
+    std::ofstream(system / "hidden.themerc") << "[Misc]\nHidden=true\n[KDE]\nWidgetStyle=Hidden\n";
+    std::ofstream(system / "other.colors") << "[KDE]\nWidgetStyle=Palette\n";
+
+    ConfigService config;
+    QtColorScheme qt(config);
+    const auto catalog = qt.catalog();
+    TEST_CHECK(catalog.widgetStyles.size() == 3 && catalog.widgetStyles.at("Darkly") == "Local theme");
+    TEST_CHECK(catalog.widgetStyles.at("Breeze") == "Breeze" && catalog.widgetStyles.at("Fusion") == "Fusion");
+    TEST_CHECK(catalog.styleOverride.empty() && qtLaunchEnvironment().empty());
+    auto reply = nlohmann::json(catalog);
+    using pollen::desktop::ipc::qt::Catalog;
+    TEST_CHECK(reply.get<Catalog>() == catalog);
+    reply.erase("widgetStyles");
+    reply.erase("styleOverride");
+    TEST_CHECK(reply.get<Catalog>().widgetStyles.empty());
+
+    // Widget style applies independently of the platform theme and palette.
+    setenv("QT_QPA_PLATFORMTHEME", "gtk3", 1);
+    applyQtWidgetStyle("darkly");
+    const auto env = qtLaunchEnvironment();
+    TEST_CHECK(env.size() == 1 && env.front().name == kQtStyleOverride && env.front().value == "Darkly");
+    g_autoptr(GAppLaunchContext) context = g_app_launch_context_new();
+    applyQtEnvironment(context);
+    g_auto(GStrv) child = g_app_launch_context_get_environment(context);
+    TEST_CHECK(g_strcmp0(g_environ_getenv(child, kQtStyleOverride), "Darkly") == 0);
+    TEST_CHECK(g_strcmp0(g_environ_getenv(child, "QT_QPA_PLATFORMTHEME"), "gtk3") == 0);
+    TEST_CHECK(!std::getenv(kQtStyleOverride) && !fs::exists(root / "kdeglobals"));
+    setenv(kQtStyleOverride, "Custom", 1);
+    TEST_CHECK(qt.catalog().styleOverride == "Custom" && qtLaunchEnvironment().empty());
+    unsetenv(kQtStyleOverride);
+    unsetenv("QT_QPA_PLATFORMTHEME");
+    applyQtWidgetStyle("Unavailable");
+    TEST_CHECK(qtLaunchEnvironment().empty());
+    applyQtWidgetStyle("Fusion");
+    TEST_CHECK(qtLaunchEnvironment().size() == 1);
+    applyQtWidgetStyle("");
+    TEST_CHECK(qtLaunchEnvironment().empty());
   }
 
   void testQtColorSchemes(const fs::path& root, const fs::path& generator) {
@@ -77,9 +127,10 @@ namespace {
     TEST_CHECK(active->file.value("General", "ColorScheme") == "NightSky");
     TEST_CHECK(active->file.value("Colors:Header][Inactive", "BackgroundNormal") == "1,2,3");
     TEST_CHECK(active->file.value("Icons", "Theme") == "Original");
+    applyQtWidgetStyle("Breeze");
     std::ofstream(
         root / "capture"
-    ) << R"(echo "$QT_QPA_PLATFORMTHEME|$KDE_SESSION_VERSION|$XDG_CONFIG_DIRS" > "$HOME/launched")";
+    ) << R"(echo "$QT_QPA_PLATFORMTHEME|$KDE_SESSION_VERSION|$QT_STYLE_OVERRIDE|$XDG_CONFIG_DIRS" > "$HOME/launched")";
     DesktopEntry entry;
     entry.exec = "sh " + (root / "capture").string();
     TEST_CHECK(desktop_entry_launch::launchEntry(entry));
@@ -88,7 +139,8 @@ namespace {
       TEST_CHECK(std::chrono::steady_clock::now() < until);
       std::this_thread::sleep_for(10ms);
     }
-    TEST_CHECK(read(root / "launched") == "kde|6|" + (root / "system").string());
+    TEST_CHECK(read(root / "launched") == "kde|6|Breeze|" + (root / "system").string());
+    applyQtWidgetStyle("");
     TEST_CHECK(!std::getenv("QT_QPA_PLATFORMTHEME") && !std::getenv("KDE_SESSION_VERSION"));
     setenv("QT_QPA_PLATFORMTHEME", "gtk3", 1);
     TEST_CHECK(qt.catalog().overridden && qtLaunchEnvironment().empty());
@@ -303,6 +355,7 @@ int main(int argc, char** argv) {
   }
   unsetenv("UMBRIEL_SOCKET");
   unsetenv("QT_QPA_PLATFORMTHEME");
+  unsetenv(kQtStyleOverride);
   unsetenv("KDE_SESSION_VERSION");
   setenv("XDG_DATA_DIRS", (root / "system").c_str(), 1);
   setenv("XDG_CONFIG_DIRS", (root / "system").c_str(), 1);
@@ -313,6 +366,7 @@ int main(int argc, char** argv) {
   setenv("PATH", path.c_str(), 1);
   setApplicationIdentity(shellApplicationIdentity());
   fs::create_directories(root / "pollen");
+  testQtWidgetStyles(root);
   testQtColorSchemes(root, fs::absolute(argv[1]));
   testAppearanceRefresh(root / "pollen");
   fs::remove_all(root);

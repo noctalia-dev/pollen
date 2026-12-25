@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "hooks/hook_manager.h"
 #include "system/process/process.h"
+#include "theme/qt_widget_style.h"
 #include "theme/template_apply_service.h"
 #include "theme/theme_service.h"
 
@@ -57,10 +58,16 @@ namespace pollen::desktop::theme {
     });
   }
 
+  void AppThemeSync::applyAppStyles() {
+    const auto& theme = m_config.config().theme;
+    m_gtk.apply();
+    applyQtWidgetStyle(theme.qtWidgetStyle);
+    m_qt.apply(theme.qtColorScheme);
+  }
+
   void AppThemeSync::onThemeResolved(const GeneratedPalette& generated, std::string_view mode) {
     if (!m_lastMode) {
-      m_gtk.apply();
-      m_qt.apply(m_config.config().theme.qtColorScheme);
+      applyAppStyles();
     }
     const std::string resolvedMode(mode);
     const std::string configuredMode(enumToKey(kThemeModes, m_theme.configuredMode()));
@@ -79,8 +86,7 @@ namespace pollen::desktop::theme {
   }
 
   void AppThemeSync::onConfigReload() {
-    m_gtk.apply();
-    m_qt.apply(m_config.config().theme.qtColorScheme);
+    applyAppStyles();
     // Enabling the key alone leaves the template inputs unchanged, so no application would
     // carry the write; sync the current mode directly.
     const bool current = m_config.config().theme.syncColorScheme;
