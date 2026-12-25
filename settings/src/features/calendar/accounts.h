@@ -42,6 +42,8 @@ namespace pollen {
     using Json = nlohmann::json;
     enum class Selection { Unchanged, Defaults, Custom };
     struct Draft {
+      // Out of line: Clang rejects optional<Draft>::emplace() when the implicit constructor needs these initializers.
+      Draft();
       std::string revision, id;
       Json account;
       Json fields = Json::object();

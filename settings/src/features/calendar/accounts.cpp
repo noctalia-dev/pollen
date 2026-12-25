@@ -327,6 +327,8 @@ namespace pollen {
     return create() ? empty : str(account, key);
   }
 
+  CalendarAccounts::Draft::Draft() = default;
+
   void CalendarAccounts::Draft::change(const char* key, const std::string& value) {
     if (create() ? value.empty() : str(account, key) == value) {
       fields.erase(key);

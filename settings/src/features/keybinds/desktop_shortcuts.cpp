@@ -71,7 +71,7 @@ namespace pollen {
             "", "x",
             [&model = page.model, &controls, &field, index] {
               auto next = std::get<StringList>(model.get(field));
-              next.erase(next.begin() + index);
+              next.erase(next.begin() + static_cast<std::ptrdiff_t>(index));
               controls.change(field, std::move(next));
             },
             ButtonVariant::Ghost, Style::controlHeightSm

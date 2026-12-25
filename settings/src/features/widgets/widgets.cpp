@@ -916,7 +916,7 @@ namespace pollen {
       } else if (field.group == "essential") {
         essentials.push_back(&field);
       } else if (auto it = std::ranges::find(order, field.group); it != order.end()) {
-        shared[it - order.begin()].push_back(&field);
+        shared[static_cast<std::size_t>(it - order.begin())].push_back(&field);
       } else {
         auto section =
             std::ranges::find_if(domain, [&](const Fields& fields) { return fields.front()->group == field.group; });
