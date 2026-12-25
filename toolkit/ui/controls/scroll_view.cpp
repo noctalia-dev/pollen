@@ -175,7 +175,7 @@ void ScrollView::scrollBy(float delta) {
     return;
   }
   const float base = m_scrollAnimId != 0 ? m_targetScrollOffset : m_scrollOffset;
-  animateScrollTo(clampOffset(base + delta));
+  animateScrollTo(base + delta, m_wheelAnimationDuration);
 }
 
 void ScrollView::stopScrollAnimation() {

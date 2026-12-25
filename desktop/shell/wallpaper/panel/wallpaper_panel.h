@@ -24,6 +24,9 @@ class WallpaperPicker final : public Tab, private VirtualGridAdapter {
 public:
   static constexpr float kExtraWidth = 5 * Style::controlHeightSm;
   static constexpr float kMaxHeight = 13 * Style::controlHeightLg;
+  static constexpr float kOptionsHeight = 2 * Style::controlHeightSm + Style::spaceSm + Style::spaceMd;
+  float optionsHeight() const noexcept { return m_options && m_options->visible() ? scaled(kOptionsHeight) : 0.0F; }
+  float cardHeightLimit() const noexcept { return scaled(kMaxHeight - kOptionsHeight) + optionsHeight(); }
 
   WallpaperPicker(
       WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
@@ -45,6 +48,8 @@ private:
   std::unique_ptr<Node> createTile() override;
   void bindTile(Node& node, std::size_t index, ItemState state) override;
   void onActivate(std::size_t index) override;
+  bool isParentTile(std::size_t index) const noexcept { return index == 0 && m_navStack.size() > 1; }
+  std::string itemTooltip(std::size_t index) const override;
   std::unique_ptr<Flex> createOptions();
   void openFolder();
   void restoreFolder();
@@ -67,7 +72,7 @@ private:
   Flex* m_root = nullptr;
   Flex* m_options = nullptr;
   Button* m_folder = nullptr;
-  Button* m_up = nullptr;
+  Button* m_optionsButton = nullptr;
   Input* m_filter = nullptr;
   VirtualGridView* m_grid = nullptr;
   Label* m_status = nullptr;
@@ -78,7 +83,6 @@ private:
   std::vector<WallpaperEntry> m_visibleEntries;
   std::size_t m_sort = 0;
   bool m_flatten = false;
-  bool m_showNames = true;
   bool m_pendingUpload = false;
   ThumbnailService::Subscription m_thumbnailPendingSub;
 };
@@ -98,6 +102,9 @@ public:
   }
   float preferredWidth() const override { return scaled(control_center::kBaseWidth + WallpaperPicker::kExtraWidth); }
   float preferredHeight() const override { return scaled(WallpaperPicker::kMaxHeight); }
+  std::optional<LayoutSize> fittedCardSize() const override {
+    return LayoutSize{preferredWidth(), m_picker.cardHeightLimit()};
+  }
   bool fitsContentHeight() const noexcept override { return true; }
   float measureContentHeight(Renderer&, float) override;
   PanelPlacement panelPlacement() const noexcept override;

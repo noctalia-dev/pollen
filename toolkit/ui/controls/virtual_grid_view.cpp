@@ -394,9 +394,9 @@ void VirtualGridView::doLayout(Renderer& renderer) {
   m_geometry = std::move(metrics.geometry);
   m_cellWidth = cellW;
   m_cellHeightResolved = cellH;
-  // A wheel notch advances at least one row, so tall rows do not take several
-  // notches each.
-  m_scroll->setMinScrollWheelStep(std::max(Style::scrollWheelStep, cellH + m_rowGap));
+  m_scroll->setMinScrollWheelStep(
+      m_rowWheelStep ? std::max(Style::scrollWheelStep, cellH + m_rowGap) : Style::scrollWheelStep
+  );
   m_virtualWidth = viewportW;
   m_virtualHeight = virtualHeight;
 

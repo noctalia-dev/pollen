@@ -3,7 +3,6 @@
 #include "render/scene/node.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
 #include "ui/item_state.h"
-#include "ui/signal.h"
 
 #include <string>
 
@@ -34,17 +33,11 @@ public:
   // from the service; if the previous binding was also an image, its
   // thumbnail is released first so the service only holds textures for the
   // currently bound entries.
-  void setEntry(const WallpaperEntry& entry, Renderer& renderer);
+  void setEntry(const WallpaperEntry& entry, Renderer& renderer, bool parentTile);
 
   void refreshThumbnail(Renderer& renderer);
 
-  // Show or hide the filename caption. The grid shortens its cells by
-  // captionHeight() while hidden, so the thumbnail keeps the same size.
-  void setShowName(bool showName);
-
   void setItemState(ItemState state);
-  // Space a filename caption reserves in a tile
-  static float captionHeight(float contentScale) noexcept;
 
   const WallpaperEntry* entry() const noexcept { return m_hasEntry ? &m_entry : nullptr; }
 
@@ -54,7 +47,7 @@ private:
   void releaseThumbnail();
   // Thumbnail long-edge in physical pixels for this tile's current display size.
   int thumbnailTargetPx(const Renderer& renderer) const;
-  void applyThumbRadius();
+  void setPhotoScale(float scale);
 
   float m_cellWidth;
   float m_cellHeight;
@@ -72,9 +65,8 @@ private:
 
   WallpaperEntry m_entry;
   bool m_hasEntry = false;
-  bool m_showName = true;
+  float m_targetScale = 1.0F;
   std::string m_thumbPath;
   int m_thumbTargetPx = 0;
-  Signal<>::ScopedConnection m_radiusConn;
   ThumbnailService* m_thumbnails = nullptr;
 };

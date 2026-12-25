@@ -2,6 +2,7 @@
 #include "core/timer_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "tests/test_check.h"
 #include "tests/ui_test_renderer.h"
 #include "ui/controls/box.h"
@@ -21,6 +22,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <wayland-client-protocol.h>
 
 namespace {
   class Adapter final : public VirtualGridAdapter {
@@ -148,6 +150,35 @@ namespace {
     grid.setAdapter(nullptr);
     layout(grid, renderer);
     TEST_CHECK(!grid.firstVisibleIndex() && !grid.itemRect(0));
+  }
+
+  void wheelStep(Renderer& renderer) {
+    Adapter adapter;
+    VirtualGridView grid;
+    grid.setAdapter(&adapter);
+    grid.setSquareCells(false);
+    grid.setCellHeight(120);
+    grid.setRowGap(4);
+    layout(grid, renderer);
+    InputDispatcher dispatcher;
+    dispatcher.setSceneRoot(&grid);
+    const auto detent = [&] {
+      TEST_CHECK(dispatcher.pointerAxis(
+          50, 60, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, 15, 1, 120, 1.0F
+      ));
+    };
+    detent();
+    TEST_NEAR(grid.scrollView().scrollOffset(), 124, 0.1F);
+    grid.scrollView().setScrollOffset(0);
+    grid.setRowWheelStep(false);
+    layout(grid, renderer);
+    detent();
+    TEST_NEAR(grid.scrollView().scrollOffset(), Style::scrollWheelStep, 0.1F);
+    TEST_CHECK(grid.firstVisibleIndex() == 0);
+    TEST_CHECK(
+        dispatcher.pointerAxis(50, 60, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_FINGER, 2, 0, 0, 0.0F)
+    );
+    TEST_NEAR(grid.scrollView().scrollOffset(), Style::scrollWheelStep + 5, 0.1F);
   }
 
   void targetAndHover(Renderer& renderer) {
@@ -287,6 +318,7 @@ int main() {
   try {
     UiTestRenderer renderer;
     resourceAndGeometry(renderer);
+    wheelStep(renderer);
     targetAndHover(renderer);
     areaAndDrag(renderer);
     horizontalReveal(renderer);

@@ -1,5 +1,6 @@
 #include "shell/wallpaper/panel/wallpaper_tile.h"
 
+#include "render/animation/animation_manager.h"
 #include "render/codecs/thumbnail_service.h"
 #include "render/core/renderer.h"
 #include "ui/builders.h"
@@ -19,7 +20,8 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
   auto layout = ui::column({
       .out = &m_layout,
       .align = FlexAlign::Center,
-      .styleRadius = Style::radiusLg,
+      .padding = Style::spaceXs * m_contentScale,
+      .styleRadius = Style::radiusXl + Style::spaceXs,
       .styleRadiusScale = m_contentScale,
   });
   addChild(std::move(layout));
@@ -28,7 +30,8 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
       ui::box({
           .out = &m_thumbHost,
           .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
-          .configure = [](Box& box) { box.setClipChildren(true); },
+          .styleRadius = Style::radiusXl,
+          .styleRadiusScale = m_contentScale,
       })
   );
 
@@ -36,6 +39,8 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
       ui::image({
           .out = &m_thumb,
           .fit = ImageFit::Cover,
+          .styleRadius = Style::radiusXl,
+          .styleRadiusScale = m_contentScale,
           .participatesInLayout = false,
       })
   );
@@ -44,6 +49,7 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
       ui::glyph({
           .out = &m_folderGlyph,
           .glyph = "folder",
+          .glyphSize = Style::controlHeightSm * m_contentScale,
           .color = colorSpecFromRole(ColorRole::Primary),
           .visible = false,
           .participatesInLayout = false,
@@ -79,18 +85,17 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
           )
       )
   );
-  m_layout->addChild(
+  m_thumbHost->addChild(
       ui::label({
           .out = &m_label,
-          .font = {.size = Style::fontSizeCaption * m_contentScale},
-          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+          .font = {.size = Style::fontSizeCaption * m_contentScale, .weight = FontWeight::Medium},
           .maxLines = 1,
+          .visible = false,
+          .participatesInLayout = false,
       })
   );
 
   setCellSize(cellWidth, cellHeight);
-  applyThumbRadius();
-  m_radiusConn = Style::cornerRadiusChanged().connect([this] { applyThumbRadius(); });
 }
 
 WallpaperTile::~WallpaperTile() { releaseThumbnail(); }
@@ -115,16 +120,20 @@ void WallpaperTile::layoutThumbOverlays() {
   const float w = m_thumbFrameWidth;
   const float h = m_thumbFrameHeight;
   const float inset = Style::spaceSm * m_contentScale;
-  m_check->setPosition(w - m_check->width() - inset, h - m_check->height() - inset);
+  const float checkY = h - m_check->height() - inset;
+  m_check->setPosition(Style::rtl() ? inset : w - m_check->width() - inset, checkY);
+  m_thumb->setPosition(0.0F, 0.0F);
+  m_thumb->setFrameSize(w, h);
 
-  if (m_thumb != nullptr) {
-    m_thumb->setPosition(0.0F, 0.0F);
-    m_thumb->setFrameSize(w, h);
-  }
-
-  if (m_folderGlyph != nullptr) {
-    const float folderSize = m_folderGlyph->width() > 0.0F ? m_folderGlyph->width() : std::min(w, h) * 0.45F;
-    m_folderGlyph->setPosition(std::round((w - folderSize) * 0.5F), std::round((h - folderSize) * 0.5F));
+  if (m_folderGlyph->visible()) {
+    const float gap = Style::spaceXs * m_contentScale;
+    const float top = (h - m_folderGlyph->height() - gap - m_label->height()) * 0.5F;
+    m_folderGlyph->setPosition((w - m_folderGlyph->width()) * 0.5F, top);
+    m_label->setPosition((w - m_label->width()) * 0.5F, top + m_folderGlyph->height() + gap);
+  } else if (m_label->visible()) {
+    m_label->setPosition(
+        Style::rtl() ? w - m_label->width() - inset : inset, checkY + (m_check->height() - m_label->height()) * 0.5F
+    );
   }
 
   if (m_loadingGlyph != nullptr) {
@@ -133,51 +142,17 @@ void WallpaperTile::layoutThumbOverlays() {
   }
 }
 
-float WallpaperTile::captionHeight(float contentScale) noexcept {
-  return Style::spaceXs * contentScale + Style::fontSizeCaption * contentScale * 1.4F;
-}
-
-void WallpaperTile::setShowName(bool showName) {
-  if (m_showName == showName) {
-    return;
-  }
-  m_showName = showName;
-  if (m_label != nullptr) {
-    m_label->setVisible(showName);
-  }
-  setCellSize(m_cellWidth, m_cellHeight);
-}
-
 void WallpaperTile::setCellSize(float cellWidth, float cellHeight) {
   m_cellWidth = cellWidth;
   m_cellHeight = cellHeight;
   setSize(cellWidth, cellHeight);
 
   const float padding = Style::spaceXs * m_contentScale;
-  const float innerGap = Style::spaceXs * m_contentScale;
-  const float captionH = m_showName ? captionHeight(m_contentScale) : 0.0F;
   m_thumbFrameWidth = std::max(0.0F, cellWidth - padding * 2.0F);
-  m_thumbFrameHeight = std::max(0.0F, cellHeight - padding * 2.0F - captionH);
-
-  if (m_layout != nullptr) {
-    m_layout->setGap(m_showName ? innerGap : 0.0F);
-    m_layout->setPadding(padding);
-    m_layout->setFrameSize(cellWidth, cellHeight);
-  }
-  if (m_thumbHost != nullptr) {
-    m_thumbHost->setFrameSize(m_thumbFrameWidth, m_thumbFrameHeight);
-  }
-  if (m_folderGlyph != nullptr) {
-    m_folderGlyph->setGlyphSize(std::min(m_thumbFrameWidth, m_thumbFrameHeight) * 0.45F);
-  }
-  if (m_loadingGlyph != nullptr) {
-    m_loadingGlyph->setGlyphSize(std::min(m_thumbFrameWidth, m_thumbFrameHeight) * 0.32F);
-  }
-  if (m_label != nullptr) {
-    m_label->setMaxWidth(m_thumbFrameWidth);
-  }
-
-  layoutThumbOverlays();
+  m_thumbFrameHeight = std::max(0.0F, cellHeight - padding * 2.0F);
+  m_layout->setFrameSize(cellWidth, cellHeight);
+  m_thumbHost->setFrameSize(m_thumbFrameWidth, m_thumbFrameHeight);
+  m_loadingGlyph->setGlyphSize(std::min(m_thumbFrameWidth, m_thumbFrameHeight) * 0.32F);
 }
 
 void WallpaperTile::doLayout(Renderer& renderer) {
@@ -185,11 +160,22 @@ void WallpaperTile::doLayout(Renderer& renderer) {
   if (m_check->visible()) {
     m_check->layout(renderer);
   }
+  if (m_folderGlyph->visible()) {
+    m_folderGlyph->measure(renderer);
+  }
+  if (m_label->visible()) {
+    const float inset = Style::spaceSm * m_contentScale;
+    const float reserved = m_check->visible() ? m_check->width() + inset : 0.0F;
+    m_label->setMaxWidth(std::max(1.0F, m_thumbFrameWidth - 2 * inset - reserved));
+    m_label->measure(renderer);
+  }
   layoutThumbOverlays();
 }
 
-void WallpaperTile::setEntry(const WallpaperEntry& entry, Renderer& renderer) {
-  const std::string pathString = entry.isDir ? std::string{} : entry.absPath.string();
+void WallpaperTile::setEntry(const WallpaperEntry& entry, Renderer& renderer, bool parentTile) {
+  if (entry.isDir) {
+    m_folderGlyph->setGlyph(parentTile ? (Style::rtl() ? "corner-up-right" : "corner-up-left") : "folder");
+  }
   const bool sameEntry =
       m_hasEntry && m_entry.absPath == entry.absPath && m_entry.name == entry.name && m_entry.isDir == entry.isDir;
   if (sameEntry) {
@@ -198,24 +184,25 @@ void WallpaperTile::setEntry(const WallpaperEntry& entry, Renderer& renderer) {
     return;
   }
 
-  if (m_thumbPath != pathString) {
-    releaseThumbnail();
+  if (auto* animations = animationManager(); animations && m_targetScale != m_thumb->scale()) {
+    animations->cancelForOwner(m_thumb);
   }
-
+  m_targetScale = 1.0F;
+  m_thumb->setScale(1.0F);
+  releaseThumbnail();
   m_entry = entry;
   m_hasEntry = true;
   setVisible(true);
-  m_label->setText(entry.isDir ? entry.name : entry.absPath.stem().string());
   m_folderGlyph->setVisible(entry.isDir);
   m_loadingGlyph->setVisible(false);
-  m_thumbPath = pathString;
   if (entry.isDir) {
+    m_label->setText(entry.name);
     m_thumb->clear(renderer);
     m_thumb->setVisible(false);
   } else {
+    m_thumbPath = entry.absPath.string();
     refreshThumbnail(renderer);
   }
-  layoutThumbOverlays();
 }
 
 void WallpaperTile::refreshThumbnail(Renderer& renderer) {
@@ -275,17 +262,47 @@ int WallpaperTile::thumbnailTargetPx(const Renderer& renderer) const {
   return static_cast<int>(std::lround(basis * scale));
 }
 
-void WallpaperTile::applyThumbRadius() {
-  // Concentric with the tile corners, inset by the layout padding.
-  const float radius = std::max(0.0F, Style::scaledRadiusLg(m_contentScale) - Style::spaceXs * m_contentScale);
-  m_thumbHost->setRadius(radius);
-  m_thumb->setRadius(radius);
+void WallpaperTile::setPhotoScale(float scale) {
+  if (scale == m_targetScale) {
+    return;
+  }
+  m_targetScale = scale;
+  if (auto* animations = animationManager()) {
+    animations->cancelForOwner(m_thumb);
+    animations->animate(
+        m_thumb->scale(), scale, Style::animNormal, Easing::EaseOutCubic,
+        [thumb = m_thumb](float value) { thumb->setScale(value); }, {}, m_thumb
+    );
+  } else {
+    m_thumb->setScale(scale);
+  }
 }
 
 void WallpaperTile::setItemState(ItemState state) {
+  constexpr ImageScrim fade{
+      .direction = GradientDirection::Vertical,
+      .stops = {{{0, {0, 0, 0, 0}}, {0.60F, {0, 0, 0, 0}}, {0.85F, {0, 0, 0, 0.62F}}, {1, {0, 0, 0, 0.80F}}}},
+      .enabled = true,
+  };
+  const bool ready = !m_entry.isDir && m_thumb->hasImage();
+  const bool caption = state.chosen && ready;
+  m_label->setVisible(m_entry.isDir || caption);
+  if (caption) {
+    m_label->setText(m_entry.absPath.stem().string());
+    m_label->setColor(Color{1, 1, 1, 1});
+  }
+  m_thumb->setScrim(caption ? fade : ImageScrim{});
+  m_thumbHost->setFill(caption ? fixedColorSpec({0, 0, 0, 1}) : colorSpecFromRole(ColorRole::SurfaceContainer));
+
+  // Keep the lift inside the padding so the keyboard ring stays visible.
+  const float extent = std::max(m_thumbFrameWidth, m_thumbFrameHeight);
+  const float room = 2 * (Style::spaceXs - Style::focusRingWidth) * m_contentScale;
+  const bool lift = ready && (state.hovered || state.target) && !state.pressed;
+  setPhotoScale(lift && extent > 0 ? 1.0F + std::min(0.02F, room / extent) : 1.0F);
+
   // The check marks the current wallpaper; a chosen fill would frame the thumbnail twice.
   m_check->setVisible(state.chosen);
   state.chosen = false;
-  const ItemPart parts[] = {{m_label, ColorRole::OnSurfaceVariant}};
-  applyItemState(*m_layout, state, parts, {.scale = m_contentScale});
+  const ItemPart parts[] = {{m_label, ColorRole::OnSurfaceVariant}, {m_folderGlyph, ColorRole::Primary}};
+  applyItemState(*m_layout, state, std::span{parts}.first(m_entry.isDir ? 2 : 0), {.scale = m_contentScale});
 }

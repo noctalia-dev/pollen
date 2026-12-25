@@ -45,6 +45,7 @@ public:
   void scrollBy(float delta);
   // Lower bound for the distance one wheel detent scrolls, in logical px. Defaults to Style::scrollWheelStep.
   void setMinScrollWheelStep(float step) noexcept { m_minScrollWheelStep = step; }
+  void setWheelAnimationDuration(float durationMs) noexcept { m_wheelAnimationDuration = durationMs; }
   void setScrollbarVisible(bool visible);
   // Content always spans the full viewport width. A vertical scrollbar sits just past it: in the viewport padding,
   // or in the host's margin when the padding is narrower than scrollbarGutter(). A host without a margin, such as
@@ -136,6 +137,7 @@ private:
   float m_maxScrollOffset = 0.0F;
   float m_contentScale = 1.0F;
   float m_minScrollWheelStep = Style::scrollWheelStep;
+  float m_wheelAnimationDuration = -1.0F;
   float m_dragStartPosition = 0.0F;
   float m_dragStartOffset = 0.0F;
   float m_lastDragPosition = 0.0F;

@@ -15,8 +15,8 @@ You can use one image across your displays or choose a separate picture for each
 ## Use one of your photos
 
 1. In **Control Center**, click the picture above the clock or the crossed-out photo icon. You can also use the wallpaper button on the bar.
-2. Click the folder name to browse another folder. Use **Gallery options** to include subfolders or change the sort order.
-3. If you have multiple screens, choose one or **All displays**. Click a picture to apply it or choose **Solid color**.
+2. Open **Gallery options** to choose a folder, include subfolders or change the sort order. Inside a subfolder, the first tile takes you back to its parent.
+3. If you have multiple screens, choose one or **All displays**. Click a picture to apply it. For a plain background, choose **Solid color** in **Gallery options**.
 
 The gallery remembers the folder you choose, even after you sign out. Choosing a folder here leaves automatic rotation unchanged.
 

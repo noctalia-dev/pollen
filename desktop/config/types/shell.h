@@ -87,7 +87,6 @@ struct ShellConfig {
     float borderWidth = Style::borderWidth;
     bool shadow = true;
     bool listItemBackground = false; // filled rounded background behind launcher/clipboard list items
-    bool wallpaperShowNames = true;  // caption wallpaper picker thumbnails with their file name
     PanelPlacement launcherPlacement = PanelPlacement::Floating;
     PanelPlacement clipboardPlacement = PanelPlacement::Floating;
     PanelPlacement controlCenterPlacement = PanelPlacement::Attached;

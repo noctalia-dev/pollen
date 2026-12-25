@@ -82,7 +82,6 @@ namespace pollen::desktop::config::schema {
           field(&ShellConfig::PanelConfig::borderWidth, "border_width", kShellBorderWidthRange),
           field(&ShellConfig::PanelConfig::shadow, "shadow"),
           field(&ShellConfig::PanelConfig::listItemBackground, "list_item_background"),
-          field(&ShellConfig::PanelConfig::wallpaperShowNames, "wallpaper_show_names"),
           enumField(&ShellConfig::PanelConfig::launcherPlacement, "launcher_placement", kPanelPlacements),
           enumField(&ShellConfig::PanelConfig::clipboardPlacement, "clipboard_placement", kPanelPlacements),
           enumField(&ShellConfig::PanelConfig::controlCenterPlacement, "control_center_placement", kPanelPlacements),

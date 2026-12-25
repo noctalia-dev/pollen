@@ -106,7 +106,13 @@ float ControlCenterPanel::preferredHeight() const {
   return std::ranges::max(kTabs | std::views::transform([this](auto tab) { return viewSize(tab.id).height; }));
 }
 
-std::optional<LayoutSize> ControlCenterPanel::fittedCardSize() const { return viewSize(m_activeTab); }
+std::optional<LayoutSize> ControlCenterPanel::fittedCardSize() const {
+  auto size = viewSize(m_activeTab);
+  if (m_activeTab == TabId::Wallpaper) {
+    size.height = static_cast<const WallpaperPicker&>(*m_tabs[tabIndex(m_activeTab)]).cardHeightLimit();
+  }
+  return size;
+}
 
 bool ControlCenterPanel::fitsContentHeight() const noexcept {
   return m_body && m_tabs[tabIndex(m_activeTab)]->sizingScroll();
@@ -121,7 +127,10 @@ float ControlCenterPanel::measureContentHeight(Renderer&, float) {
   } else if (m_activeTab == TabId::Monitor) {
     minHeight = 3 * Style::controlHeightLg;
   }
-  const float minimum = scaled(minHeight - 2 * Style::panelPadding);
+  float minimum = scaled(minHeight - 2 * Style::panelPadding);
+  if (m_activeTab == TabId::Wallpaper) {
+    minimum += static_cast<const WallpaperPicker&>(view).optionsHeight();
+  }
   // A virtual list may be hidden behind its empty state. Ignore the previous list's cached rows.
   for (const Node* node = scroll; node && node != m_body; node = node->parent()) {
     if (!node->visible()) {
@@ -188,6 +197,7 @@ void ControlCenterPanel::createContent() {
 
   if (m_activeTab != TabId::Home) {
     const auto* const meta = std::ranges::find(kTabs, m_activeTab, &TabMeta::id);
+    const bool gallery = m_activeTab == TabId::Wallpaper;
     auto header = ui::row(
         {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
         ui::button({
@@ -201,15 +211,18 @@ void ControlCenterPanel::createContent() {
             .text = i18n::tr(m_activeTab == TabId::Media ? "control-center.media.now-playing" : meta->titleKey),
             .font = {.size = Style::fontSizeHeader * scale, .weight = FontWeight::Bold},
             .color = colorSpecFromRole(ColorRole::OnSurface),
+            .maxWidth = gallery ? scaled(Style::fontSizeHeader * 8) : 0.0F,
             .maxLines = 1,
-            .flexGrow = 1.0F,
+            .flexGrow = gallery ? 0.0F : 1.0F,
         })
     );
     if (auto actions = m_tabs[tabIndex(m_activeTab)]->createHeaderActions()) {
       header->addChild(std::move(actions));
     }
     content->addChild(std::move(header));
-    content->addChild(ui::separator({}));
+    if (!gallery) {
+      content->addChild(ui::separator({}));
+    }
   }
 
   auto bodies = ui::column({

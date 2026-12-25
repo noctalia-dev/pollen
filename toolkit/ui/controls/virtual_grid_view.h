@@ -167,6 +167,13 @@ public:
   void setSquareCells(bool square);     // Cell height tracks cell width.
   void setColumnGap(float gap);
   void setRowGap(float gap);
+  // Disable the one-row minimum for smooth scrolling through tall tiles.
+  void setRowWheelStep(bool enabled) {
+    if (m_rowWheelStep != enabled) {
+      m_rowWheelStep = enabled;
+      markLayoutDirty();
+    }
+  }
   // Empty space before the first and after the last column; presses there count
   // as background.
   void setContentInsetH(float inset);
@@ -262,6 +269,7 @@ private:
   float m_columnGap = 4.0F;
   float m_contentInsetH = 0.0F;
   float m_rowGap = 4.0F;
+  bool m_rowWheelStep = true;
   std::size_t m_overscanRows = 2;
   float m_scale = 1.0F;
 

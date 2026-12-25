@@ -50,7 +50,20 @@ WallpaperPicker::WallpaperPicker(
 }
 
 std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
-  auto actions = ui::row({.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)});
+  auto actions = ui::row(
+      {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm), .flexGrow = 1.0F},
+      ui::input(
+          {.out = &m_filter,
+           .placeholder = i18n::tr("wallpaper.panel.filter-placeholder"),
+           .font = TextFont{.size = scaled(Style::fontSizeBody)},
+           .controlHeight = scaled(Style::controlHeightSm),
+           .clearButtonEnabled = true,
+           .minLayoutWidth = scaled(2 * Style::controlHeightSm),
+           .surfaceOpacity = panelCardOpacity(),
+           .flexGrow = 1.0F,
+           .onChange = [this](const std::string&) { updateEntries(); }}
+      )
+  );
   m_connector.clear();
   auto displays = allMonitorConnectors();
   if (displays.size() > 1) {
@@ -72,24 +85,15 @@ std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
   }
   actions->addChild(
       ui::button(
-          {.text = i18n::tr("wallpaper.panel.choose-color"),
-           .glyph = "color-picker",
-           .font = TextFont{.size = scaled(Style::fontSizeBody)},
-           .glyphSize = scaled(Style::baseGlyphSize),
-           .controlHeight = scaled(Style::controlHeightSm),
-           .variant = ButtonVariant::Ghost,
-           .onClick = [this] { applyColorWallpaper(); }}
-      )
-  );
-  actions->addChild(
-      ui::button(
-          {.glyph = "adjustments-horizontal",
+          {.out = &m_optionsButton,
+           .glyph = "adjustments-horizontal",
            .glyphSize = scaled(control_center::kActionGlyphSize),
            .controlHeight = scaled(Style::controlHeightSm),
            .variant = ButtonVariant::Ghost,
            .tooltip = i18n::tr("wallpaper.panel.options"),
            .onClick = [this] {
              m_options->setVisible(!m_options->visible());
+             m_optionsButton->setSelected(m_options->visible());
              PanelManager::instance().refresh();
            }}
       )
@@ -115,13 +119,54 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
     }
     fills.emplace_back(i18n::tr(option.labelKey));
   }
-  return ui::row(
-      {.out = &m_options, .align = FlexAlign::Center, .gap = scaled(Style::spaceMd), .visible = false},
+  const float height = scaled(Style::controlHeightSm);
+  auto source = ui::row(
+      {.align = FlexAlign::Center, .justify = FlexJustify::SpaceBetween},
+      ui::row(
+          {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
+          ui::button(
+              {.out = &m_folder,
+               .glyph = "folder",
+               .font = TextFont{.size = scaled(Style::fontSizeBody)},
+               .glyphSize = scaled(control_center::kActionGlyphSize),
+               .controlHeight = height,
+               .variant = ButtonVariant::Ghost,
+               .tooltip = i18n::tr("wallpaper.panel.choose-folder"),
+               .maxWidth = scaled(Style::fontSizeBody * 17),
+               .onClick = [this] { openFolder(); }}
+          ),
+          ui::button(
+              {.glyph = "refresh",
+               .glyphSize = scaled(Style::baseGlyphSize),
+               .controlHeight = height,
+               .variant = ButtonVariant::Ghost,
+               .tooltip = i18n::tr("wallpaper.panel.refresh"),
+               .onClick =
+                   [this] {
+                     if (m_scanner) {
+                       m_scanner->invalidate();
+                     }
+                     scan();
+                   }}
+          )
+      ),
+      ui::button(
+          {.text = i18n::tr("wallpaper.panel.choose-color"),
+           .glyph = "color-picker",
+           .font = TextFont{.size = scaled(Style::fontSizeBody)},
+           .glyphSize = scaled(Style::baseGlyphSize),
+           .controlHeight = height,
+           .variant = ButtonVariant::Ghost,
+           .onClick = [this] { applyColorWallpaper(); }}
+      )
+  );
+  auto choices = ui::row(
+      {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
       ui::select(
           {.options = std::move(sorts),
            .selectedIndex = m_sort,
            .fontSize = scaled(Style::fontSizeBody),
-           .controlHeight = scaled(Style::controlHeight),
+           .controlHeight = height,
            .surfaceOpacity = panelCardOpacity(),
            .flexGrow = 1.0F,
            .onSelectionChanged =
@@ -137,7 +182,7 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
           {.options = std::move(fills),
            .selectedIndex = fill,
            .fontSize = scaled(Style::fontSizeBody),
-           .controlHeight = scaled(Style::controlHeight),
+           .controlHeight = height,
            .surfaceOpacity = panelCardOpacity(),
            .flexGrow = 1.0F,
            .onSelectionChanged =
@@ -156,66 +201,15 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
                     scan();
                   }})
   );
+  return ui::column(
+      {.out = &m_options, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceSm), .visible = false},
+      std::move(source), std::move(choices)
+  );
 }
 
 std::unique_ptr<Flex> WallpaperPicker::create() {
-  m_showNames = !m_config || m_config->config().shell.panel.wallpaperShowNames;
   m_flatten = m_config && m_config->stateBool("wallpaper_panel", "flatten").value_or(false);
   auto root = ui::column({.out = &m_root, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceMd)});
-  root->addChild(
-      ui::row(
-          {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
-          ui::button(
-              {.out = &m_up,
-               .glyph = "arrow-up",
-               .glyphSize = scaled(Style::baseGlyphSize),
-               .controlHeight = scaled(Style::controlHeight),
-               .variant = ButtonVariant::Ghost,
-               .tooltip = i18n::tr("wallpaper.panel.navigate-up"),
-               .onClick =
-                   [this] {
-                     if (m_navStack.size() > 1) {
-                       m_navStack.pop_back();
-                       scan();
-                     }
-                   }}
-          ),
-          ui::button(
-              {.out = &m_folder,
-               .glyph = "folder",
-               .font = TextFont{.size = scaled(Style::fontSizeBody)},
-               .glyphSize = scaled(control_center::kActionGlyphSize),
-               .controlHeight = scaled(Style::controlHeight),
-               .variant = ButtonVariant::Ghost,
-               .tooltip = i18n::tr("wallpaper.panel.choose-folder"),
-               .maxWidth = scaled(Style::fontSizeBody * 17),
-               .onClick = [this] { openFolder(); }}
-          ),
-          ui::input(
-              {.out = &m_filter,
-               .placeholder = i18n::tr("wallpaper.panel.filter-placeholder"),
-               .font = TextFont{.size = scaled(Style::fontSizeBody)},
-               .controlHeight = scaled(Style::controlHeight),
-               .clearButtonEnabled = true,
-               .surfaceOpacity = panelCardOpacity(),
-               .flexGrow = 1.0F,
-               .onChange = [this](const std::string&) { updateEntries(); }}
-          ),
-          ui::button(
-              {.glyph = "refresh",
-               .glyphSize = scaled(Style::baseGlyphSize),
-               .controlHeight = scaled(Style::controlHeight),
-               .variant = ButtonVariant::Ghost,
-               .tooltip = i18n::tr("wallpaper.panel.refresh"),
-               .onClick = [this] {
-                 if (m_scanner) {
-                   m_scanner->invalidate();
-                 }
-                 scan();
-               }}
-          )
-      )
-  );
   root->addChild(createOptions());
   root->addChild(
       ui::label(
@@ -231,15 +225,17 @@ std::unique_ptr<Flex> WallpaperPicker::create() {
            .contentScale = contentScale(),
            .minCellWidth = scaled(kTileMinWidth),
            .squareCells = false,
-           .columnGap = scaled(Style::spaceSm),
-           .rowGap = scaled(Style::spaceSm),
+           .columnGap = scaled(Style::spaceXs),
+           .rowGap = scaled(Style::spaceXs),
            .overscanRows = 1,
            .itemCursorShape = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER,
            .adapter = this,
            .flexGrow = 1.0F,
            .configure = [this](VirtualGridView& grid) {
              grid.setFillWidth(true);
-             grid.setCellHeight(scaled(kTileHeight) + (m_showNames ? WallpaperTile::captionHeight(contentScale()) : 0));
+             grid.setCellHeight(scaled(kTileHeight));
+             grid.setRowWheelStep(false);
+             grid.scrollView().setWheelAnimationDuration((Style::animFast + Style::animNormal) * 0.5F);
            }}
       )
   );
@@ -274,7 +270,7 @@ void WallpaperPicker::onClose() {
   m_status = nullptr;
   m_filter = nullptr;
   m_options = nullptr;
-  m_up = m_folder = nullptr;
+  m_optionsButton = m_folder = nullptr;
   m_renderer = nullptr;
   m_root = nullptr;
   m_navStack.clear();
@@ -304,7 +300,6 @@ void WallpaperPicker::doUpdate(Renderer& renderer) {
 std::unique_ptr<Node> WallpaperPicker::createTile() {
   auto tile = std::make_unique<WallpaperTile>(0, 0, contentScale());
   tile->setThumbnailService(m_thumbnails);
-  tile->setShowName(m_showNames);
   return tile;
 }
 
@@ -312,9 +307,13 @@ void WallpaperPicker::bindTile(Node& node, std::size_t index, ItemState state) {
   auto& tile = static_cast<WallpaperTile&>(node);
   const auto& entry = m_visibleEntries[index];
   tile.setCellSize(tile.width(), tile.height());
-  tile.setEntry(entry, *m_renderer);
+  tile.setEntry(entry, *m_renderer, isParentTile(index));
   state.chosen = !entry.isDir && FileUtils::normalizeWallpaperPath(entry.absPath.string()) == m_current;
   tile.setItemState(state);
+}
+
+std::string WallpaperPicker::itemTooltip(std::size_t index) const {
+  return isParentTile(index) ? i18n::tr("wallpaper.panel.navigate-up") : std::string{};
 }
 
 void WallpaperPicker::onActivate(std::size_t index) {
@@ -323,7 +322,11 @@ void WallpaperPicker::onActivate(std::size_t index) {
   }
   const auto& entry = m_visibleEntries[index];
   if (entry.isDir) {
-    m_navStack.push_back(entry.absPath);
+    if (isParentTile(index)) {
+      m_navStack.pop_back();
+    } else {
+      m_navStack.push_back(entry.absPath);
+    }
     scan();
   } else {
     applyWallpaperPath(entry.absPath.string());
@@ -416,7 +419,6 @@ void WallpaperPicker::scan() {
   const auto dir = activeDirectoryForSelection();
   const auto name = dir.filename().string();
   m_folder->setText(name.empty() ? i18n::tr("wallpaper.panel.choose-folder") : name);
-  m_up->setVisible(m_navStack.size() > 1);
   if (m_scanner && !dir.empty()) {
     m_scanner->requestScan(dir, m_flatten);
   }
@@ -428,6 +430,14 @@ void WallpaperPicker::updateEntries() {
   const auto* result = m_scanner ? m_scanner->cached(dir, m_flatten) : nullptr;
   const auto query = StringUtils::toLower(m_filter->value());
   m_visibleEntries.clear();
+  if (m_navStack.size() > 1) {
+    const auto& parent = m_navStack[m_navStack.size() - 2];
+    const auto name = parent.filename().string();
+    m_visibleEntries.push_back(
+        {.name = name.empty() ? parent.string() : name, .absPath = parent, .isDir = true, .mtime = {}}
+    );
+  }
+  const auto navigationCount = m_visibleEntries.size();
   if (result) {
     for (const auto& entry : result->entries) {
       if (query.empty() || StringUtils::toLower(entry.name).contains(query)) {
@@ -450,7 +460,8 @@ void WallpaperPicker::updateEntries() {
       return sort == "date_asc" ? a.mtime < b.mtime : a.mtime > b.mtime;
     });
   }
-  if (!itemCount()) {
+  const bool empty = itemCount() == navigationCount;
+  if (empty) {
     const bool loading = m_scanner && m_scanner->scanning(dir, m_flatten);
     m_status->setText(
         i18n::tr(
@@ -460,7 +471,7 @@ void WallpaperPicker::updateEntries() {
         )
     );
   }
-  m_status->setVisible(!itemCount());
+  m_status->setVisible(empty);
   m_grid->setSelectedIndex(std::nullopt);
   m_grid->scrollView().setScrollOffset(0);
   m_grid->notifyDataChanged();
@@ -580,7 +591,8 @@ void WallpaperPanel::create() {
       ui::label(
           {.text = i18n::tr("wallpaper.panel.title"),
            .font = {.size = scaled(Style::fontSizeHeader), .weight = FontWeight::Bold},
-           .flexGrow = 1.0F}
+           .maxWidth = scaled(Style::fontSizeHeader * 8),
+           .maxLines = 1}
       ),
       m_picker.createHeaderActions()
   );
@@ -600,7 +612,8 @@ void WallpaperPanel::doLayout(Renderer& renderer, float width, float height) {
 float WallpaperPanel::measureContentHeight(Renderer&, float) {
   const float fixed = root()->height() - m_picker.sizingScroll()->contentViewportHeight();
   return std::max(
-      scaled(control_center::kMinPanelHeight - 2 * Style::panelPadding), fixed + m_picker.scrollContentHeight()
+      scaled(control_center::kMinPanelHeight - 2 * Style::panelPadding) + m_picker.optionsHeight(),
+      fixed + m_picker.scrollContentHeight()
   );
 }
 
