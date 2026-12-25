@@ -134,7 +134,7 @@ namespace {
           || response["result"] != "ok") {
         return std::nullopt;
       }
-      return response;
+      return std::make_optional(std::move(response));
     }
   };
 
