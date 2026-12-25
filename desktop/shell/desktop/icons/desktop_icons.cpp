@@ -558,8 +558,10 @@ struct DesktopIcons::Grid {
     }
   }
 
-  DesktopIconSelection selection(Cell anchor, int x, int y) const {
-    DesktopIconSelection result{.output = output, .x = originX + x, .y = originY + y, .anchor = anchor};
+  DesktopIconSelection selection(Cell anchor, PopupAnchorRect menuAnchor) const {
+    menuAnchor.x += originX;
+    menuAnchor.y += originY;
+    DesktopIconSelection result{.output = output, .menuAnchor = menuAnchor, .anchor = anchor};
     result.files.reserve(selected.size());
     for (const auto cell : selected) {
       result.files.push_back(owner.m_folder.files()[positions.slots().at(cell)]);
@@ -835,6 +837,10 @@ void DesktopIcons::endDrag(bool dropped) {
   }
 }
 
+bool DesktopIcons::hasPointerPress() const {
+  return std::ranges::any_of(m_grids, [](const auto& entry) { return entry.second->press.has_value(); });
+}
+
 void DesktopIcons::navigate(wl_output* output, KeybindAction action) {
   const auto it = m_grids.find(output);
   if (it == m_grids.end() || it->second->press || it->second->cellWidth == 0) {
@@ -859,9 +865,11 @@ std::optional<DesktopIconSelection> DesktopIcons::keyboardSelection(wl_output* o
   }
   auto& grid = *it->second;
   grid.lastClick.clear();
-  const auto cell = *grid.selected.begin();
-  const auto rect = grid.frame(cell);
-  return grid.selection(cell, static_cast<int>(rect.x + rect.width / 2), static_cast<int>(rect.y + rect.height / 2));
+  // Select All can include columns scrolled off the display.
+  const auto first = grid.selected.lower_bound({grid.column, 0});
+  const auto cell = first == grid.selected.end() ? *grid.selected.begin() : *first;
+  const auto rect = InputRect::fromLayout(grid.frame(cell));
+  return grid.selection(cell, {rect.x, rect.y, rect.width, rect.height});
 }
 
 std::optional<DesktopIconSelection> DesktopIcons::selectForMenu(const PointerEvent& event) {
@@ -877,7 +885,7 @@ std::optional<DesktopIconSelection> DesktopIcons::selectForMenu(const PointerEve
     grid->select(cell);
     grid->lastClick.clear();
     grid->paint();
-    return grid->selection(*cell, static_cast<int>(event.sx), static_cast<int>(event.sy));
+    return grid->selection(*cell, {static_cast<int>(event.sx), static_cast<int>(event.sy)});
   }
   return std::nullopt;
 }

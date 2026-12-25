@@ -40,7 +40,7 @@ private:
 
   void perform(FileAction action, DesktopIconSelection selection);
   std::optional<FileDrag::Point> desktopPoint(wl_surface* surface, float x, float y) const;
-  void open(wl_output* output, LayerSurface& parent, const PointerEvent& event);
+  void openBackground(wl_output* output, LayerSurface& parent, std::uint32_t serial, PopupAnchorRect anchor);
   void handleDrop(FileDrag::Drop drop, std::shared_ptr<const ClipboardFiles> files);
   void paste(
       wl_output* output, int x, int y, std::shared_ptr<const ClipboardFiles> selection, FileTransferAction action,
@@ -49,7 +49,7 @@ private:
 
   void openIcons(DesktopIconSelection selection, std::uint32_t serial);
   void show(
-      wl_output* output, LayerSurface& parent, std::uint32_t serial, int x, int y,
+      wl_output* output, LayerSurface& parent, std::uint32_t serial, PopupAnchorRect anchor,
       std::vector<ContextMenuControlEntry> entries
   );
 

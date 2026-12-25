@@ -2463,6 +2463,10 @@
           "description": "Show launcher categories or switch to the previous category or Control Center tab.",
           "label": "Previous category"
         },
+        "context-menu": {
+          "description": "Open the menu for the selected desktop items or the desktop background.",
+          "label": "Open context menu"
+        },
         "copy": {
           "description": "Copy the current selection to the clipboard.",
           "label": "Copy"

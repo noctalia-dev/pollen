@@ -22,6 +22,7 @@ enum class KeybindAction : std::uint8_t {
   Rename = 15,
   Cut = 16,
   Paste = 17,
+  ContextMenu = 18,
 };
 
-inline constexpr auto kKeybindActionCount = static_cast<unsigned>(KeybindAction::Paste) + 1;
+inline constexpr auto kKeybindActionCount = static_cast<unsigned>(KeybindAction::ContextMenu) + 1;

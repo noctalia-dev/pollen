@@ -16,7 +16,7 @@ Right-click an app in the launcher and choose **Add to Desktop** to copy its `.d
 
 Click an icon to select it. Hold **Ctrl** and click individual icons to add them to the selection or remove them. You can also drag a rectangle from empty space to select several. Click empty space to clear the selection.
 
-Use the [keyboard shortcuts](../shortcuts.md#work-with-desktop-icons) to navigate and manage icons on the focused display. Right-click an icon or empty space to see the first shortcut assigned to each action.
+Use the [keyboard shortcuts](../shortcuts.md#work-with-desktop-icons) to navigate and manage icons on the focused display. Press **Menu** or **Shift + F10** to open the selection’s menu. With nothing selected, the desktop background menu opens instead. Each menu shows the first shortcut assigned to each action.
 
 Drag any selected icon to move the group, even to another display. The group snaps to the nearest free space where it fits. Turn on **Show insert hint** to preview that position while dragging.
 

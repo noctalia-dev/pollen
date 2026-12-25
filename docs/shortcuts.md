@@ -35,6 +35,7 @@ Click an icon or empty space on the display you want to use. The keyboard stays 
 | Visit icons in order or go back | **Tab** or **Shift + Tab** |
 | Select all icons on this display | **Ctrl + A** |
 | Clear the selection | **Esc** |
+| Open the menu for the selection or the desktop background | **Menu** or **Shift + F10** |
 | Open the selection | **Enter** or **Space** |
 | Rename one item | **F2** |
 | Copy or cut the selection | **Ctrl + C** or **Ctrl + X** |

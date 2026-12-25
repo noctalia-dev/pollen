@@ -4,6 +4,7 @@
 #include "shell/desktop/icons/desktop_icon_layout.h"
 #include "shell/desktop/icons/desktop_previews.h"
 #include "shell/wayland/file_drag.h"
+#include "ui/popup_parent.h"
 
 #include <map>
 #include <memory>
@@ -18,8 +19,7 @@ struct wl_output;
 
 struct DesktopIconSelection {
   wl_output* output;
-  int x;
-  int y;
+  PopupAnchorRect menuAnchor;
   DesktopIconCell anchor;
   std::vector<DesktopFile> files;
 };
@@ -34,6 +34,7 @@ public:
   void requestLayout();
   void requestRedraw();
   bool onPointerEvent(const PointerEvent& event);
+  bool hasPointerPress() const;
   void navigate(wl_output* output, KeybindAction action);
   std::optional<DesktopIconSelection> keyboardSelection(wl_output* output);
   std::optional<DesktopIconSelection> selectForMenu(const PointerEvent& event);

@@ -45,6 +45,10 @@ namespace pollen::desktop::ipc::keybinds {
       Action{KeybindAction::Rename, "rename", chords<KeyChord{XKB_KEY_F2}>},
       Action{KeybindAction::Cut, "cut", chords<KeyChord{XKB_KEY_x, KeyMod::Ctrl}>},
       Action{KeybindAction::Paste, "paste", chords<KeyChord{XKB_KEY_v, KeyMod::Ctrl}>},
+      Action{
+          KeybindAction::ContextMenu, "context_menu",
+          chords<KeyChord{XKB_KEY_Menu}, KeyChord{XKB_KEY_F10, KeyMod::Shift}>
+      },
   };
 
   inline std::span<const KeyChord> defaultKeybindSet(KeybindAction action) {
