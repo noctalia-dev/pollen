@@ -95,11 +95,8 @@ for a toolkit-only build.
 
 ### Check the Umbriel client
 
-`just check-umbriel` tests loading, editing and resetting settings over a
-private socket. Pass a saved JSON response to `just check-umbriel dump.json`
-to check that Settings can also load those layers. The fixture must contain
-the contents of the `ok` object from `config-dump`. These checks run without
-a compositor.
+`just test debug settings-umbriel settings-umbriel-defaults` tests loading,
+editing and resetting settings over a private socket, without a compositor.
 
 ## Explore the prototype
 

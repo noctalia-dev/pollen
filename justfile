@@ -1,7 +1,10 @@
 set positional-arguments
+set shell := ["bash", "-euo", "pipefail", "-c"]
 
 mode := "debug"
 component := env("POLLEN_COMPONENT", "")
+# Nested just calls read this, so `just component=settings run` keeps its override.
+export POLLEN_COMPONENT := component
 build_prefix := if component == "" { "build-" } else { "build-" + component + "-" }
 
 # Component directories with C++ sources, for lint and format. Add each new component here.
@@ -14,6 +17,10 @@ default:
 configure m=mode:
     #!/usr/bin/env bash
     set -euo pipefail
+    case {{quote(m)}} in
+        debug|release|asan) ;;
+        *) echo "error: unknown build mode "{{quote(m)}}", expected debug, release or asan" >&2; exit 1 ;;
+    esac
     args=(--buildtype={{ if m == "release" { "release" } else { "debug" } }} -Dwerror=true)
     if [[ "{{m}}" == "asan" ]]; then args+=(-Db_sanitize=address,undefined); fi
     component={{quote(component)}}
@@ -31,6 +38,7 @@ configure m=mode:
     meson setup "{{build_prefix}}{{m}}" "${args[@]}"
     ln -sfn "{{build_prefix}}{{m}}/compile_commands.json" compile_commands.json
 
+# Build the enabled components.
 build m=mode: (_configured m)
     meson compile -C "{{build_prefix}}{{m}}"
 
@@ -80,19 +88,9 @@ run *args:
 banners:
     node settings/tools/generate-banners.js
 
-# Exercise the Umbriel client on a private socket, optionally replaying a config dump.
-check-umbriel dump="": (_configured mode)
-    #!/usr/bin/env bash
-    set -euo pipefail
-    build="{{build_prefix}}{{mode}}"
-    meson test -C "$build" --print-errorlogs settings-umbriel settings-umbriel-defaults
-    if [[ -n {{quote(dump)}} ]]; then
-        meson devenv -C "$build" "$PWD/$build/settings/settings-umbriel-test" "$(realpath -e {{quote(dump)}})"
-    fi
-
-# Build and run the unit tests. Extra arguments go to meson test: `just test debug log`.
+# Build and run the unit tests. Extra arguments go to meson test: `just test debug --suite desktop`.
 test m=mode *args: (_configured m)
-    meson test -C "{{build_prefix}}{{m}}" --print-errorlogs {{args}}
+    shift; meson test -C "{{build_prefix}}{{m}}" --print-errorlogs "$@"
 
 # clang-tidy over every component, or only the given files: `just lint toolkit/ui/style.cpp`.
 lint *files: (_configured mode)
@@ -107,12 +105,15 @@ lint *files: (_configured mode)
     fi
     run-clang-tidy -quiet -p "{{build_prefix}}{{mode}}" -j "$(nproc)" '-warnings-as-errors=*' "^($pattern)$"
 
+# Format the C++ sources in place.
 format: _check_formatter
     find {{sources}} \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 clang-format -i
 
+# Check C++ formatting without changing files.
 format-check: _check_formatter
     find {{sources}} \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 clang-format --dry-run -Werror
 
+# Check the punctuation rules in documentation.
 lint-prose:
     python3 .github/scripts/lint.py prose
 
