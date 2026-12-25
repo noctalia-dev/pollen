@@ -137,9 +137,11 @@ void DesktopWidgetsEditor::buildInspector(
   const float bottom = surface.toolbarY + surface.toolbar->height();
   const float sideSpace = std::max(surface.toolbarX, root.width() - right);
   const bool beside = sideSpace >= 360.0F + 2 * gap;
-  const float width = std::clamp((beside ? sideSpace : root.width()) - 2 * gap, 1.0F, 520.0F);
+  const float width = std::clamp((beside ? sideSpace : root.width()) - 2 * gap, 1.0F, 410.0F);
   const float room = beside ? root.height() : std::max(surface.toolbarY, root.height() - bottom);
-  const float maxHeight = std::clamp(room - header - 2 * gap, Style::controlHeight, 620.0F);
+  // Keep the initial inspector clear of the same edge bars as the toolbar.
+  const float clearance = beside ? 2 * OverlaySurface::kEdgeClearance : OverlaySurface::kEdgeClearance + gap;
+  const float maxHeight = std::clamp(room - 2 * header - clearance, Style::controlHeight, 680.0F);
   auto scroll = ui::scrollView({
       .state = &surface.inspectorScroll,
       .viewportPaddingH = Style::spaceMd,
@@ -148,22 +150,29 @@ void DesktopWidgetsEditor::buildInspector(
   });
   auto* content = scroll->content();
   content->setDirection(FlexDirection::Vertical);
-  content->setGap(Style::spaceXs);
-  content->setPadding(Style::spaceSm, 0.0F);
-  buildPlacementControls(surface, *content, selectedState);
-  if (desktop_widgets::addSettingControls(*content, selectedState, *this, width < 420.0F)) {
-    content->addChild(
-        ui::row(
-            {.justify = FlexJustify::End, .paddingV = Style::spaceXs, .fillWidth = true},
-            ui::button({
-                .text = i18n::tr(
-                    fileWidget(selectedState.id) ? "desktop-widgets.editor.settings.reset-file"
-                                                 : "desktop-widgets.editor.settings.reset-defaults"
-                ),
-                .variant = ButtonVariant::Ghost,
-                .onClick = [this] { resetSelectedWidgetSettings(); },
-            })
-        )
+  content->setGap(Style::spaceSm);
+  content->setPadding(Style::spaceMd, 0.0F);
+  desktop_widgets::addHeading(*content, i18n::tr("desktop-widgets.editor.placement.section"));
+  buildPlacementControls(surface, desktop_widgets::addCard(*content), selectedState);
+  const bool hasSettings = desktop_widgets::addSettingControls(*content, selectedState, *this, width < 360.0F);
+  std::unique_ptr<Flex> footer;
+  if (hasSettings) {
+    footer = ui::row(
+        {.justify = FlexJustify::End,
+         .paddingV = Style::spaceXs,
+         .paddingH = Style::spaceMd,
+         .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
+         .fillWidth = true,
+         .configure = [](Flex& flex) { flex.setStyleRadii(Radii(0.0F, 0.0F, Style::radiusXl, Style::radiusXl)); }},
+        ui::button({
+            .text = i18n::tr(
+                fileWidget(selectedState.id) ? "desktop-widgets.editor.settings.reset-file"
+                                             : "desktop-widgets.editor.settings.reset-defaults"
+            ),
+            .controlHeight = Style::controlHeightSm,
+            .variant = ButtonVariant::Ghost,
+            .onClick = [this] { resetSelectedWidgetSettings(); },
+        })
     );
   }
 
@@ -238,6 +247,9 @@ void DesktopWidgetsEditor::buildInspector(
           ),
           std::move(scroll)
       );
+  if (footer) {
+    panel->addChild(std::move(footer));
+  }
   panel->layout(surface.surface->renderTarget().renderer());
   drag->setFrameSize(handle->width(), handle->height());
   auto wrapper = ui::inputArea({.frameWidth = width, .frameHeight = panel->height(), .zIndex = 201});
@@ -246,7 +258,13 @@ void DesktopWidgetsEditor::buildInspector(
   if (!surface.inspectorMoved) {
     if (beside) {
       surface.inspectorX = root.width() - right >= surface.toolbarX ? right + gap : surface.toolbarX - width - gap;
-      surface.inspectorY = surface.toolbarY;
+      surface.inspectorY = std::clamp(
+          surface.toolbarY, OverlaySurface::kEdgeClearance,
+          std::max(
+              OverlaySurface::kEdgeClearance,
+              root.height() - surface.inspector->height() - OverlaySurface::kEdgeClearance
+          )
+      );
     } else {
       surface.inspectorX = surface.toolbarX + (surface.toolbar->width() - width) * 0.5F;
       surface.inspectorY = root.height() - bottom >= surface.toolbarY

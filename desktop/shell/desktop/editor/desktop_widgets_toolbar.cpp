@@ -13,7 +13,6 @@
 #include <utility>
 
 namespace {
-  constexpr float kToolbarY = 68.0F;
   constexpr float kControl = Style::controlHeightSm;
 } // namespace
 
@@ -281,7 +280,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
   toolbar = sceneRoot->addChild(std::move(wrapper));
   if (!toolbarMoved) {
     toolbarX = std::round((sceneRoot->width() - width) * 0.5F);
-    toolbarY = kToolbarY;
+    toolbarY = kEdgeClearance;
   }
   editor.clampToolbarPosition(*this, width, height);
   toolbar->setPosition(toolbarX, toolbarY);

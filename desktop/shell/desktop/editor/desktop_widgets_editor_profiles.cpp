@@ -243,15 +243,18 @@ void DesktopWidgetsEditor::buildPlacementControls(OverlaySurface&, Node& parent,
     );
     bindings.push_back(state.outputName);
   }
+  auto display = caption("desktop-widgets.editor.placement.output");
+  display->setTooltip(labels.at(*selected));
   parent.addChild(
       ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceSm, .fillWidth = true},
-          caption("desktop-widgets.editor.placement.output"),
+          {.align = FlexAlign::Center, .justify = FlexJustify::SpaceBetween, .gap = Style::spaceSm, .fillWidth = true},
+          std::move(display),
           ui::select({
               .options = std::move(labels),
               .selectedIndex = selected,
+              .fontSize = Style::fontSizeCaption,
               .controlHeight = Style::controlHeightSm,
-              .flexGrow = 1.0F,
+              .width = 210.0F,
               .onSelectionChanged = [this, profile = m_snapshot.activeProfile, id = state.id,
                                      bindings = std::move(bindings)](std::size_t index, std::string_view) {
                 deferEditorMutation([this, profile, id, binding = bindings.at(index)] {
@@ -277,14 +280,15 @@ void DesktopWidgetsEditor::buildPlacementControls(OverlaySurface&, Node& parent,
   }
   parent.addChild(
       ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceSm, .fillWidth = true},
+          {.align = FlexAlign::Center, .justify = FlexJustify::SpaceBetween, .gap = Style::spaceSm, .fillWidth = true},
           caption("desktop-widgets.editor.placement.anchor"),
           ui::select({
               .options = std::move(anchors),
               .selectedIndex = static_cast<std::size_t>(state.anchor),
+              .fontSize = Style::fontSizeCaption,
               .controlHeight = Style::controlHeightSm,
               .enabled = current != nullptr,
-              .flexGrow = 1.0F,
+              .width = 140.0F,
               .onSelectionChanged = [this, profile = m_snapshot.activeProfile,
                                      id = state.id](std::size_t index, std::string_view) {
                 deferEditorMutation([this, profile, id, index] {

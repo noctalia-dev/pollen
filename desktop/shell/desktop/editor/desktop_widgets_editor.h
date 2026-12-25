@@ -91,6 +91,7 @@ private:
   enum class ToolbarMenu { Closed, Profiles, Create, Duplicate, Rename, Delete, More };
 
   struct OverlaySurface {
+    static constexpr float kEdgeClearance = 68.0F;
     ~OverlaySurface();
     void clearScene();
     void syncWallpaper(const DesktopWidgetsEditor& editor);

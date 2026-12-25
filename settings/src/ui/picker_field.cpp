@@ -3,8 +3,7 @@
 #include "catalog/catalog.h"
 #include "dialogs/picker_dialog.h"
 #include "render/render_context.h"
-#include "render/text/glyph_registry.h"
-#include "ui/controls/input.h"
+#include "ui/controls/picker_field.h"
 #include "ui/ui_parts.h"
 #include "util/file_utils.h"
 
@@ -71,92 +70,53 @@ namespace pollen::parts {
       std::function<void(const std::string&)> apply, Renderer* fit, bool hexOnly, bool allowCustom,
       std::string emptyLabel
   ) {
-    StringList labels{emptyLabel.empty() ? i18n::tr("settings.controls.default-color") : std::move(emptyLabel)},
-        tokens{""};
-    std::vector<ColorSpec> indicators{clearColorSpec()};
-    Color start = palette.primary;
-    if (current.starts_with('#') && tryParseHexColor(current, start)) {
-      labels.push_back(current);
-      tokens.push_back(current);
-      indicators.push_back(fixedColorSpec(start));
-    }
-    const auto custom = tokens.size();
-    if (allowCustom) {
-      labels.push_back(i18n::tr("settings.controls.custom-color"));
-      tokens.emplace_back("custom");
-      indicators.push_back(clearColorSpec());
-    }
-    for (const auto& role : kColorRoleTokens) {
-      labels.push_back(i18n::tr("settings.controls.colors." + i18n::keySegment(role.token)));
-      tokens.emplace_back(
-          hexOnly ? formatRgbaHex(resolveColorSpec(colorSpecFromRole(role.role))) : std::string(role.token)
-      );
-      indicators.push_back(colorSpecFromRole(role.role));
-    }
-    const auto it = std::ranges::find(tokens, current);
-    const auto selected = it == tokens.end() ? 0 : static_cast<std::size_t>(it - tokens.begin());
-    if (selected > custom) {
-      start = resolveColorSpec(indicators[selected]);
-    }
-    if (fit) {
-      width = selectWidth(*fit, labels, width, Style::fontSizeCaption + Style::spaceSm);
-    }
-    auto select = ui::select({
-        .options = std::move(labels),
-        .selectedIndex = selected,
-        .fontSize = Style::fontSizeCaption,
-        .optionIndicators = std::move(indicators),
+    ui::ColorFieldProps props{
+        .value = current,
+        .emptyLabel = emptyLabel.empty() ? i18n::tr("settings.controls.default-color") : std::move(emptyLabel),
+        .customLabel = i18n::tr("settings.controls.custom-color"),
+        .roleLabel =
+            [](std::string_view token) { return i18n::tr("settings.controls.colors." + i18n::keySegment(token)); },
+        .hexOnly = hexOnly,
         .enabled = active,
-        .width = width,
-        .height = Style::controlHeight,
-    });
-    select->setOnSelectionChanged([&picker, title = std::move(title), ptr = select.get(), tokens = std::move(tokens),
-                                   selected, custom, allowCustom, start,
-                                   apply = std::move(apply)](std::size_t i, std::string_view) {
-      if (!allowCustom || i != custom) {
-        apply(tokens[i]);
-        return;
-      }
-      ptr->setSelectedIndexSilently(selected);
-      picker.open(ColorRequest{.title = title, .color = start, .alpha = true, .apply = [apply](const Color& color) {
-                                 apply(color.a < 1 ? formatRgbaHex(color) : formatRgbHex(color));
-                               }});
-    });
-    return select;
+        .width = [fit, width](
+                     const StringList& labels
+                 ) { return fit ? selectWidth(*fit, labels, width, Style::fontSizeCaption + Style::spaceSm) : width; },
+        .apply = std::move(apply),
+    };
+    if (allowCustom) {
+      props.pick = [&picker, title = std::move(title), apply = props.apply](Color start) {
+        picker.open(ColorRequest{.title = title, .color = start, .alpha = true, .apply = [apply](const Color& color) {
+                                   apply(color.a < 1 ? formatRgbaHex(color) : formatRgbHex(color));
+                                 }});
+      };
+    }
+    return ui::colorField(std::move(props));
   }
 
   std::unique_ptr<Node> pickerField(
       const Setting& field, const std::string& value, float width, bool active,
       std::function<void(const std::string&)> apply, std::function<void()> pick
   ) {
-    auto controls = row(Style::spaceSm);
-    controls->addChild(
-        ui::input({
-            .value = value,
-            .placeholder = i18n::tr(
-                field.glyph                             ? "settings.picker.glyph.name"
-                    : field.path == PathKind::Directory ? "settings.picker.folder-path"
-                                                        : "settings.picker.file-path"
-            ),
-            .font = TextFont{.size = Style::fontSizeCaption},
-            .enabled = active,
-            .width = width - Style::controlHeight - Style::spaceSm,
-            .height = Style::controlHeight,
-            .onSubmit = std::move(apply),
-            .submitOnFocusLoss = true,
-            .configure = [&field](Input& control) {
-              control.inputArea()->setTabFocusKey(field.id);
-              control.setSubmitOnEnter(true);
+    return ui::pickerField({
+        .input =
+            {
+                .value = value,
+                .placeholder = i18n::tr(
+                    field.glyph                             ? "settings.picker.glyph.name"
+                        : field.path == PathKind::Directory ? "settings.picker.folder-path"
+                                                            : "settings.picker.file-path"
+                ),
+                .enabled = active,
+                .onSubmit = std::move(apply),
+                .submitOnFocusLoss = true,
+                .configure = [](Input& control) { control.setSubmitOnEnter(true); },
             },
-        })
-    );
-    const std::string mark = !field.glyph ? "folder" : GlyphRegistry::contains(value) ? value : "apps";
-    auto open = button("", mark, std::move(pick), ButtonVariant::Outline);
-    open->inputArea()->setTabFocusKey(field.id + ".pick");
-    open->setTooltip(i18n::tr(field.glyph ? "settings.picker.glyph.browse" : "settings.picker.browse"));
-    open->setEnabled(active);
-    controls->addChild(std::move(open));
-    return controls;
+        .glyph = field.glyph,
+        .tooltip = i18n::tr(field.glyph ? "settings.picker.glyph.browse" : "settings.picker.browse"),
+        .focusKey = field.id,
+        .width = width,
+        .pick = [pick = std::move(pick)](const std::string&) { pick(); },
+    });
   }
 
   FileChooser::Options pathChooserOptions(const Setting& field, const std::string& path) {

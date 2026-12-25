@@ -682,6 +682,7 @@
       "placement": {
         "anchor": "Anchor",
         "output": "Display",
+        "section": "Placement",
         "port": "Port-bound: {name}",
         "unavailable": "Unavailable: {name}"
       },
@@ -810,8 +811,7 @@
         "visualization-mode-rings": "Rings",
         "visualization-mode-wave": "Wave",
         "visualization-mode-wave-rings": "Wave + Rings",
-        "wave-thickness": "Wave Thickness",
-        "widget-section": "Widget"
+        "wave-thickness": "Wave Thickness"
       },
       "state": {
         "grid": "Grid"
@@ -1153,6 +1153,15 @@
     }
   },
   "settings": {
+    "picker": {
+      "browse": "Browse…",
+      "file-path": "File path",
+      "folder-path": "Folder path",
+      "glyph": {
+        "browse": "Choose an icon",
+        "name": "Icon name"
+      }
+    },
     "controls": {
       "colors": {
         "error": "Error",

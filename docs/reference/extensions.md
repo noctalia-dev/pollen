@@ -34,7 +34,7 @@ To add a local plugin folder, open **Settings → Plugins → Add source**. You 
 | --- | --- | --- | --- |
 | `<setting>` | string |  | A setting declared by the plugin for all its entries. |
 
-## Bar widget settings
+## Widget settings
 
 In `plugin.toml`, use `[[widget.setting]]` for a choice each copy of a widget can make independently. Use a top-level `[[setting]]` instead for a choice shared by the whole plugin.
 
@@ -63,7 +63,9 @@ section = "settings.formatting"
 
 Use `essential` for the few choices people need first. Use `content` (the default), `behavior`, `appearance` or `actions` for the other controls, or give a translation key for a section of your own. Add the labels and custom section titles to the plugin’s translations. Controls follow declaration order within each section.
 
-The `text`, `icon` and `actions` capabilities default to `true`. Turn off controls your widget does not support. Leave shared settings such as `enabled`, `font`, `background` and `actions` to the bar.
+For a desktop widget, put `[[desktop_widget.setting]]` under its `[[desktop_widget]]` entry. Use the same `section` values as for bar widgets. The desktop editor adds placement and background controls.
+
+For bar widgets, the `text`, `icon` and `actions` capabilities default to `true`. Turn off controls your widget does not support. Leave shared settings such as `enabled`, `font`, `background` and `actions` to the bar.
 
 ## Control Center controls
 

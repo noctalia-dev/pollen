@@ -356,8 +356,10 @@ namespace scripting {
     }
 
     // Parses the [[setting]] array of the manifest root or of an entry into `out`.
-    bool
-    parseSettings(const toml::table& owner, std::vector<ManifestField>& out, std::string& error, bool widget = false) {
+    bool parseSettings(
+        const toml::table& owner, std::vector<ManifestField>& out, std::string& error,
+        std::optional<PluginEntryKind> kind = std::nullopt
+    ) {
       const auto* settings = owner["setting"].as_array();
       if (settings == nullptr) {
         return true;
@@ -374,7 +376,7 @@ namespace scripting {
         if (field->key.empty()) {
           continue;
         }
-        if (widget) {
+        if (kind == PluginEntryKind::Widget) {
           static const auto shared = ::settings::commonWidgetSettingSpecs();
           const auto root = std::string_view(field->key).substr(0, field->key.find('.'));
           if (root == "type" || root == "enable_scroll" || std::ranges::any_of(shared, [&](const auto& spec) {
@@ -395,6 +397,8 @@ namespace scripting {
             error = "widget setting '" + field->key + "' uses 'advanced'; use 'section' instead";
             return false;
           }
+        }
+        if (kind == PluginEntryKind::Widget || kind == PluginEntryKind::DesktopWidget) {
           field->section = setting->contains("section") ? tableString(*setting, "section") : "content";
           if (field->section.empty()) {
             error = "widget setting '" + field->key + "' section must be a non-empty string";
@@ -453,7 +457,7 @@ namespace scripting {
                 "entries; move it to a plugin-level [[setting]]";
           return false;
         }
-        if (!parseSettings(entryTable, entry.settings, error, kind == PluginEntryKind::Widget)) {
+        if (!parseSettings(entryTable, entry.settings, error, kind)) {
           return false;
         }
         if (kind == PluginEntryKind::Control && entryTable["presentation"]) {

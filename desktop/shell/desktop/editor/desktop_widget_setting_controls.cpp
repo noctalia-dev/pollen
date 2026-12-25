@@ -7,12 +7,13 @@
 #include "system/directory_scanner.h"
 #include "ui/builders.h"
 #include "ui/controls/list_editor.h"
+#include "ui/controls/picker_field.h"
+#include "ui/controls/slider_field.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
 #include <charconv>
 #include <cmath>
-#include <format>
 #include <limits>
 #include <utility>
 
@@ -63,10 +64,6 @@ namespace {
     return false;
   }
 
-  std::unique_ptr<Flex> controlRow() {
-    return ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm, .fillWidth = true, .flexGrow = 1.0F});
-  }
-
   std::unique_ptr<Node>
   numberControl(const WidgetSettingSpec& spec, const WidgetSettingValue& value, const Setting& change) {
     const auto& field = spec.schema;
@@ -96,7 +93,27 @@ namespace {
         && *min < *max
         && std::isfinite(*max - *min)
         && (!integer || (*min >= std::numeric_limits<int>::min() && *max <= std::numeric_limits<int>::max()));
-    auto row = controlRow();
+    if (bounded) {
+      const bool percent = field.key == "background_opacity" && !spec.labelKey.empty();
+      return ui::sliderField({
+          .minValue = *min,
+          .maxValue = *max,
+          .step = step,
+          .value = initial,
+          .integerInput = integer,
+          .unitsPerDisplayUnit = percent ? 0.01 : 1.0,
+          .precision = integer || percent ? std::optional{0} : std::nullopt,
+          .suffix = percent ? "%" : "",
+          .write = [change, integer](double next) {
+            if (integer) {
+              change(static_cast<std::int64_t>(std::llround(next)));
+            } else {
+              change(next);
+            }
+            return true;
+          },
+      });
+    }
     auto input = ui::input({
         .value = integer ? std::to_string(widgetSettingValueAs<std::int64_t>(value).value_or(0))
                          : StringUtils::formatDotDecimal(initial),
@@ -104,39 +121,13 @@ namespace {
         .controlHeight = Style::controlHeightSm,
         .horizontalPadding = Style::spaceXs,
         .textAlign = TextAlign::End,
-        .width = 62.0F,
-        .flexGrow = bounded ? 0.0F : 1.0F,
+        .flexGrow = 1.0F,
     });
-    Slider* slider = nullptr;
-    if (bounded) {
-      row->addChild(
-          ui::slider({
-              .out = &slider,
-              .minValue = min,
-              .maxValue = max,
-              .step = step,
-              .value = initial,
-              .controlHeight = Style::controlHeightSm,
-              .wheelAdjustEnabled = false,
-              .flexGrow = 1.0F,
-              .onValueChanged = [change, integer, input = input.get()](double next) {
-                input->setInvalid(false);
-                input->setSubmitOnFocusLoss(false);
-                input->setValue(std::format("{:.12g}", next));
-                if (integer) {
-                  change(static_cast<std::int64_t>(std::llround(next)));
-                } else {
-                  change(next);
-                }
-              },
-          })
-      );
-    }
     input->setOnChange([field = input.get()](const std::string&) {
       field->setInvalid(false);
       field->setSubmitOnFocusLoss(true);
     });
-    input->setOnSubmit([input = input.get(), slider, change, min, max, integer](const std::string& text) {
+    input->setOnSubmit([input = input.get(), change, min, max, integer](const std::string& text) {
       const auto number = StringUtils::parseDotDecimal<double>(text);
       if (!number || (min && *number < *min) || (max && *number > *max)) {
         input->setInvalid(true);
@@ -154,17 +145,13 @@ namespace {
       }
       input->setInvalid(false);
       input->setSubmitOnFocusLoss(false);
-      if (slider) {
-        slider->setValue(*number);
-        input->setValue(std::format("{:.12g}", slider->value()));
-      } else if (integer) {
+      if (integer) {
         change(parsed);
       } else {
         change(*number);
       }
     });
-    row->addChild(std::move(input));
-    return row;
+    return input;
   }
 
   std::unique_ptr<Node> choiceControl(const WidgetSettingSpec& spec, const std::string& value, const Setting& change) {
@@ -207,58 +194,21 @@ namespace {
   }
 
   std::unique_ptr<Node> colorControl(const WidgetSettingSpec& spec, const std::string& value, const Setting& change) {
-    std::vector<std::string> labels;
-    std::vector<ColorSpec> colors;
-    std::size_t selected = 0;
-    const bool optional = std::get<std::string>(spec.schema.defaultValue).empty();
-    if (optional) {
-      labels.push_back(i18n::tr("settings.widgets.options.default"));
-      colors.push_back(clearColorSpec());
+    ui::ColorFieldProps props{
+        .value = value,
+        .customLabel = i18n::tr("desktop-widgets.editor.settings.custom-color"),
+        .roleLabel =
+            [](std::string_view token) { return i18n::tr("settings.controls.colors." + i18n::keySegment(token)); },
+        .height = Style::controlHeightSm,
+        .apply = [change](const std::string& color) { change(color, true); },
+    };
+    if (std::get<std::string>(spec.schema.defaultValue).empty()) {
+      props.emptyLabel = i18n::tr("settings.widgets.options.default");
     }
-    const auto role = colorRoleFromToken(value);
-    for (const auto& entry : kColorRoleTokens) {
-      if (role == entry.role) {
-        selected = labels.size();
-      }
-      labels.push_back(i18n::tr("settings.controls.colors." + i18n::keySegment(entry.token)));
-      colors.push_back(colorSpecFromRole(entry.role));
-    }
-    if (!role && !value.empty()) {
-      selected = labels.size();
-      labels.push_back(value);
-      colors.push_back(colorSpecFromConfigString(value));
-    }
-    auto row = controlRow();
-    row->addChild(
-        ui::select({
-            .options = std::move(labels),
-            .selectedIndex = selected,
-            .controlHeight = Style::controlHeightSm,
-            .optionIndicators = std::move(colors),
-            .flexGrow = 1.0F,
-            .onSelectionChanged = [change, optional](std::size_t index, std::string_view label) {
-              if (optional && index == 0) {
-                change(std::string{}, true);
-                return;
-              }
-              const auto roleIndex = index - static_cast<std::size_t>(optional);
-              const auto token = roleIndex < kColorRoleTokens.size() ? kColorRoleTokens[roleIndex].token : label;
-              change(std::string(token), true);
-            },
-        })
-    );
     if (spec.allowCustomColor) {
-      row->addChild(
-          ui::button({
-              .glyph = "color-picker",
-              .controlHeight = Style::controlHeightSm,
-              .tooltip = i18n::tr("desktop-widgets.editor.settings.custom-color"),
-              .paddingH = Style::spaceSm,
-              .onClick = [change, value] { change.editor.chooseColor(change.key, value); },
-          })
-      );
+      props.pick = [change, value](Color) { change.editor.chooseColor(change.key, value); };
     }
-    return row;
+    return ui::colorField(std::move(props));
   }
 
   std::unique_ptr<Node>
@@ -278,60 +228,58 @@ namespace {
           },
       });
     }
-    auto row = controlRow();
-    auto input = ui::input({
+    ui::InputProps input{
         .value = value,
         .controlHeight = Style::controlHeightSm,
         .passwordMode = spec.secret,
-        .flexGrow = 1.0F,
-    });
+        .minLayoutWidth = 0.F,
+        .flexGrow = 1.F,
+    };
     if (change.rebuild) {
-      input->setOnChange([field = input.get()](const std::string&) { field->setSubmitOnFocusLoss(true); });
-      input->setOnSubmit([change, field = input.get()](const std::string& text) {
-        field->setSubmitOnFocusLoss(false);
-        change(text);
-      });
+      input.configure = [change](Input& control) {
+        control.setSubmitOnEnter(true);
+        control.setOnChange([field = &control](const std::string&) { field->setSubmitOnFocusLoss(true); });
+        control.setOnSubmit([change, field = &control](const std::string& text) {
+          field->setSubmitOnFocusLoss(false);
+          change(text);
+        });
+      };
     } else {
-      input->setOnChange([change](const std::string& text) { change(text); });
+      input.onChange = [change](const std::string& text) { change(text); };
     }
-    Input* field = input.get();
-    row->addChild(std::move(input));
-    if (spec.control == WidgetControlKind::Glyph) {
-      row->addChild(
-          ui::button({
-              .glyph = "apps",
-              .controlHeight = Style::controlHeightSm,
-              .tooltip = i18n::tr("ui.dialogs.glyph-picker.title"),
-              .paddingH = Style::spaceSm,
-              .onClick = [change, field] { change.editor.chooseGlyph(change.key, field->value()); },
-          })
-      );
-    } else if (spec.control == WidgetControlKind::Folder || spec.control == WidgetControlKind::File) {
-      const bool folder = spec.control == WidgetControlKind::Folder;
-      const auto title =
-          i18n::tr(folder ? "settings.controls.path-browse.folder-title" : "settings.controls.path-browse.file-title");
-      row->addChild(
-          ui::button({
-              .glyph = folder ? "folder" : "file-text",
-              .controlHeight = Style::controlHeightSm,
-              .tooltip = title,
-              .paddingH = Style::spaceSm,
-              .onClick = [change, title, field, folder, extensions = spec.extensions] {
-                const std::filesystem::path path(field->value());
-                change.editor.choosePath(
-                    change.key,
-                    {
-                        .title = title,
-                        .startDirectory = folder ? path : path.parent_path(),
-                        .directory = folder,
-                        .extensions = extensions,
-                    }
-                );
-              },
-          })
-      );
+    const bool glyph = spec.control == WidgetControlKind::Glyph;
+    const bool folder = spec.control == WidgetControlKind::Folder;
+    if (!glyph && !folder && spec.control != WidgetControlKind::File) {
+      return ui::input(std::move(input));
     }
-    return row;
+    input.placeholder = i18n::tr(
+        glyph        ? "settings.picker.glyph.name"
+            : folder ? "settings.picker.folder-path"
+                     : "settings.picker.file-path"
+    );
+    return ui::pickerField({
+        .input = std::move(input),
+        .glyph = glyph,
+        .tooltip = i18n::tr(glyph ? "settings.picker.glyph.browse" : "settings.picker.browse"),
+        .pick = [change, glyph, folder, extensions = spec.extensions](const std::string& text) {
+          if (glyph) {
+            change.editor.chooseGlyph(change.key, text);
+            return;
+          }
+          const std::filesystem::path path(text);
+          change.editor.choosePath(
+              change.key,
+              {
+                  .title = i18n::tr(
+                      folder ? "settings.controls.path-browse.folder-title" : "settings.controls.path-browse.file-title"
+                  ),
+                  .startDirectory = folder ? path : path.parent_path(),
+                  .directory = folder,
+                  .extensions = extensions,
+              }
+          );
+        },
+    });
   }
 
   std::unique_ptr<Node> listControl(std::vector<std::string> values, const Setting& change) {
@@ -451,6 +399,40 @@ namespace {
 
 } // namespace
 
+Flex& desktop_widgets::addHeading(Flex& content, std::string title) {
+  Flex* heading = nullptr;
+  content.addChild(
+      ui::row(
+          {.out = &heading, .align = FlexAlign::Center, .paddingH = Style::spaceXs, .fillWidth = true},
+          ui::label(
+              {.text = std::move(title),
+               .font = {.size = Style::fontSizeBody, .weight = FontWeight::SemiBold},
+               .color = colorSpecFromRole(ColorRole::OnSurface),
+               .minWidth = 0.0F,
+               .ellipsize = TextEllipsize::End,
+               .flexGrow = 1.0F}
+          )
+      )
+  );
+  return *heading;
+}
+
+Flex& desktop_widgets::addCard(Flex& content) {
+  Flex* card = nullptr;
+  content.addChild(
+      ui::column(
+          {.out = &card,
+           .align = FlexAlign::Stretch,
+           .gap = Style::spaceSm,
+           .padding = Style::spaceMd,
+           .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
+           .styleRadius = Style::radiusLg,
+           .fillWidth = true}
+      )
+  );
+  return *card;
+}
+
 bool desktop_widgets::addSettingControls(
     Flex& content, const DesktopWidgetState& state, DesktopWidgetsEditor& editor, bool compact
 ) {
@@ -470,27 +452,32 @@ bool desktop_widgets::addSettingControls(
     return false;
   };
 
-  bool any = false;
-  const auto addSection = [&](const Specs& specs, std::string_view title) {
-    bool first = true;
+  std::vector<std::string_view> groups;
+  for (const auto& spec : widget) {
+    if (!std::ranges::contains(groups, spec.group)) {
+      groups.emplace_back(spec.group);
+    }
+  }
+  const auto addSection = [&](std::string_view group) {
+    const bool common = group.empty();
+    const auto& specs = common ? background : widget;
+    Flex* heading = nullptr;
+    Flex* card = nullptr;
     for (const auto& spec : specs) {
+      if (!common && spec.group != group) {
+        continue;
+      }
       const auto& when = spec.visibleWhen;
       if (when
           && (!std::ranges::all_of(when->all, matches)
               || (!when->any.empty() && !std::ranges::any_of(when->any, matches)))) {
         continue;
       }
-      if (first) {
-        content.addChild(ui::separator({.orientation = SeparatorOrientation::HorizontalRule}));
-        content.addChild(
-            ui::label({
-                .text = i18n::tr(title),
-                .font = {.size = Style::fontSizeCaption, .weight = FontWeight::Bold},
-                .color = colorSpecFromRole(ColorRole::Secondary),
-            })
-        );
-        first = false;
-        any = true;
+      if (!heading) {
+        auto title = common              ? i18n::tr("desktop-widgets.editor.settings.background-section")
+            : !spec.literalGroup.empty() ? spec.literalGroup
+                                         : i18n::tr("settings.entities.widget.settings.groups." + spec.group);
+        heading = &addHeading(content, std::move(title));
       }
       const auto& key = spec.schema.key;
       const auto it = state.settings.find(key);
@@ -500,37 +487,57 @@ bool desktop_widgets::addSettingControls(
           affectsVisibility(widget, key) || affectsVisibility(background, key)
       };
       auto control = makeControl(spec, value, change, state.type == "sticker");
+      if (common && key == "background") {
+        heading->addChild(std::move(control));
+        continue;
+      }
+      if (!card) {
+        card = &addCard(content);
+      }
       const bool stacked = spec.control == WidgetControlKind::StringList
           || spec.control == WidgetControlKind::StringMap
           || (compact && spec.control != WidgetControlKind::Bool);
       auto label = ui::label({
           .text = spec.literalLabel.empty() ? i18n::tr(spec.labelKey) : spec.literalLabel,
           .font = {.size = Style::fontSizeCaption},
-          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+          .color = colorSpecFromRole(ColorRole::OnSurface),
           .minWidth = 0.0F,
           .ellipsize = TextEllipsize::End,
-          .flexGrow = stacked ? 0.0F : 2.0F,
+          .flexGrow = stacked ? 0.0F : 1.0F,
+          .configure = [&spec](Label& caption) {
+            if (!spec.literalDescription.empty()) {
+              caption.setTooltip(spec.literalDescription);
+            }
+          },
       });
       if (stacked) {
         control->setFlexGrow(0.0F);
-        content.addChild(
+        card->addChild(
             ui::column(
                 {.align = FlexAlign::Stretch, .gap = Style::spaceXs, .fillWidth = true}, std::move(label),
                 std::move(control)
             )
         );
       } else {
-        content.addChild(
+        const float width = spec.control == WidgetControlKind::Bool ? 44.0F
+            : spec.control == WidgetControlKind::ColorSpec          ? 160.0F
+                                                                    : 190.0F;
+        card->addChild(
             ui::row(
-                {.align = FlexAlign::Center, .gap = Style::spaceMd, .minHeight = 34.0F, .fillWidth = true},
+                {.align = FlexAlign::Center,
+                 .gap = Style::spaceSm,
+                 .minHeight = Style::controlHeightSm,
+                 .fillWidth = true},
                 std::move(label),
-                ui::row({.align = FlexAlign::Center, .justify = FlexJustify::End, .flexGrow = 3.0F}, std::move(control))
+                ui::row({.align = FlexAlign::Center, .justify = FlexJustify::End, .width = width}, std::move(control))
             )
         );
       }
     }
   };
-  addSection(widget, "desktop-widgets.editor.settings.widget-section");
-  addSection(background, "desktop-widgets.editor.settings.background-section");
-  return any;
+  for (auto group : groups) {
+    addSection(group);
+  }
+  addSection({});
+  return !widget.empty() || !background.empty();
 }

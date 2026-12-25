@@ -1,7 +1,10 @@
 #include "calendar_accounts_test.h"
 #include "config/config_compare.h"
 #include "config/config_service.h"
+#include "config/plugin_widget_settings.h"
 #include "config/schema/config_schema.h"
+#include "scripting/plugin_i18n.h"
+#include "scripting/plugin_manifest.h"
 #include "test_check.h"
 
 #include <algorithm>
@@ -40,6 +43,52 @@ type = "clock"
 output = "DP-2"
 offset_y = 100
 )";
+
+  void checkPluginSections(const std::filesystem::path& dir) {
+    std::filesystem::create_directories(dir / "translations");
+    writeFile(dir / "translations/en.json", R"({"timing":"Refresh timing"})");
+    const auto path = dir / "plugin.toml";
+    const std::string manifest = R"(
+id = "test/counter"
+name = "Counter"
+version = "1.0.0"
+plugin_api = 1
+[[desktop_widget]]
+id = "counter"
+entry = "counter.luau"
+[[desktop_widget.setting]]
+key = "enable_scroll"
+type = "bool"
+label_key = "scroll"
+section = "behavior"
+[[desktop_widget.setting]]
+key = "interval"
+type = "int"
+default = 5
+label_key = "interval"
+section = "timing"
+[[desktop_widget.setting]]
+key = "title"
+type = "string"
+label_key = "title"
+)";
+    writeFile(path, manifest);
+    std::string error;
+    const auto parsed = scripting::parsePluginManifest(path, &error);
+    TEST_CHECK(parsed && parsed->entries.size() == 1);
+    const auto& fields = parsed->entries.front().settings;
+    TEST_CHECK(fields.size() == 3 && fields.back().section == "content");
+    scripting::PluginTranslationCatalog translations;
+    translations.load(dir);
+    const auto specs = settings::manifestSettingSpecs(fields, &translations);
+    TEST_CHECK(specs.at(0).group == "behavior");
+    TEST_CHECK(specs.at(1).group == "plugin:timing" && specs.at(1).literalGroup == "Refresh timing");
+    TEST_CHECK(specs.at(2).group == "content");
+    for (const auto* invalid : {"''", "42"}) {
+      writeFile(path, manifest + "section = " + invalid);
+      TEST_CHECK(!scripting::parsePluginManifest(path, &error) && error.contains("section"));
+    }
+  }
 
   void checkRecovery(const std::filesystem::path& file) {
     ConfigService config;
@@ -230,6 +279,7 @@ void checkDesktopWidgetsConfig(const std::filesystem::path& configHome, const st
   TEST_CHECK(!isKnownConfigPath({"desktop_widgets", "profile", "work", "widget", "desk", "id"}));
   TEST_CHECK(!isKnownConfigPath({"desktop_widgets", "profile", "a.b", "widget_order"}));
 
+  checkPluginSections(configHome / "counter");
   const auto file = configHome / "pollen" / "widgets.toml";
   TEST_CHECK(!std::filesystem::exists(overridesPath));
   writeFile(file, kLayout);
