@@ -11,6 +11,7 @@
 #include <fstream>
 #include <limits>
 #include <nlohmann/json.hpp>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -149,7 +150,7 @@ void DesktopIconLayout::created(std::span<const std::filesystem::path> paths, co
 }
 
 void DesktopIconLayout::arrange(
-    Grid& grid, std::span<const DesktopFile> files, int columns, int rows, Viewport viewport
+    Grid& grid, std::span<const DesktopFile> files, int columns, int rows, Viewport viewport, bool locked
 ) {
   std::vector<std::size_t> pinned;
   std::vector<std::size_t> local;
@@ -202,8 +203,14 @@ void DesktopIconLayout::arrange(
     }
     return next;
   };
+  bool changed = !created.empty();
   for (const auto i : unplaced) {
-    grid.m_slots.emplace(nextFree(), i);
+    const auto cell = nextFree();
+    grid.m_slots.emplace(cell, i);
+    // Reserve automatic placements without replacing positions temporarily displaced by a resize.
+    if (locked && m_saved.try_emplace(files[i].path, Position{cell, {}}).second) {
+      changed = true;
+    }
   }
   // The first file on an empty desktop creates the grid. Resolve the click only once its geometry is known.
   for (const auto i : created) {
@@ -222,9 +229,28 @@ void DesktopIconLayout::arrange(
     grid.m_slots.emplace(cell, i);
     m_saved[path] = {cell, point.output == m_preferred ? "" : point.output};
   }
-  if (!created.empty()) {
-    save();
+  if (changed) {
+    saveCurrent(files);
   }
+}
+
+void DesktopIconLayout::arrangeByName(const Grid& grid, std::span<const DesktopFile> files) {
+  // DesktopFolder already orders files by display name, folders first.
+  auto indices = grid.m_slots | std::views::values | std::ranges::to<std::vector>();
+  std::ranges::sort(indices);
+  Cell next;
+  for (const auto index : indices) {
+    auto& saved = m_saved[files[index].path];
+    // Displaced icons fill the gaps in order, keeping their home cells for reconnection.
+    if (saved.output.empty() || saved.output == grid.m_output) {
+      saved.cell = next;
+    }
+    if (++next.row == grid.m_rows) {
+      next.row = 0;
+      ++next.column;
+    }
+  }
+  saveCurrent(files);
 }
 
 std::optional<DesktopIconCell> DesktopIconLayout::Grid::snap(
@@ -300,11 +326,15 @@ bool DesktopIconLayout::move(
     remember(destination);
   }
   destination.m_slots.merge(moved);
+  saveCurrent(files);
+  return true;
+}
+
+void DesktopIconLayout::saveCurrent(std::span<const DesktopFile> files) {
   std::set<std::filesystem::path> paths;
   for (const auto& file : files) {
     paths.insert(file.path);
   }
   std::erase_if(m_saved, [&](const auto& entry) { return !paths.contains(entry.first); });
   save();
-  return true;
 }

@@ -18,6 +18,7 @@ struct DesktopIconsConfig {
   DesktopIconSize size = DesktopIconSize::Medium;
   std::string output;
   bool insertHint = false;
+  bool locked = false;
 
   bool operator==(const DesktopIconsConfig&) const = default;
 };

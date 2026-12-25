@@ -21,6 +21,7 @@ struct LauncherListStyle {
   bool showIcons = true;
   bool showAppOriginIndicator = true;
   bool compact = false;
+  bool startMenu = false;
   bool showPinMarker = true;
   bool wallpaper = false;
   std::optional<ColorSpec> appIconColorizeTint;
@@ -61,7 +62,7 @@ public:
   // Returns true when the value changed.
   bool setReorderEnabled(bool enabled);
 
-  std::size_t itemCount() const override { return m_results.size(); }
+  std::size_t itemCount() const override;
   [[nodiscard]] std::unique_ptr<Node> createTile() override;
   void bindTile(Node& tile, std::size_t index, ItemState state) override;
   std::string itemTooltip(std::size_t index) const override;

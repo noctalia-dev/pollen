@@ -174,6 +174,7 @@ These shortcuts work with [desktop icons](desktop.md#desktopicons), panels and t
 | `cancel` | string array | `["Escape"]` | Close the current panel or cancel an action. |
 | `category_next` | string array | `["Ctrl+Tab"]` | Move to the next launcher category or Control Center tab. |
 | `category_previous` | string array | `["Ctrl+Shift+ISO_Left_Tab"]` | Move to the previous launcher category or Control Center tab. |
+| `context_menu` | string array | `["Menu", "Shift+F10"]` | Open the menu for the selected desktop items or the desktop background. |
 | `copy` | string array | `["Ctrl+c"]` | Copy the selected items or screenshot region. |
 | `cut` | string array | `["Ctrl+x"]` | Cut selected desktop items for moving when pasted. |
 | `delete` | string array | `["Delete"]` | Move selected desktop items to Trash immediately or remove the selected item in a panel. |

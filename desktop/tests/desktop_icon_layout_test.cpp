@@ -162,6 +162,73 @@ namespace {
     TEST_CHECK(left.slots().at({0, 0}) == 4);
   }
 
+  void arrangeByName(const fs::path& state) {
+    const std::vector<DesktopFile> files{
+        {.path = "folder", .directory = true}, {.path = "a"}, {.path = "b"}, {.path = "c"}, {.path = "d"}
+    };
+    std::ofstream(state) << R"({"folder":[1,1],"a":[1,0,"DP-2"],"b":[0,1,"DP-1"],"c":[0,0],"d":[1,0]})";
+    DesktopIconLayout layout(state);
+    DesktopIconLayout::Grid left("DP-1"), right("DP-2");
+    layout.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    layout.arrange(left, files, 1, 2);
+    TEST_CHECK(left.maxScroll() == 1);
+    layout.arrangeByName(left, files);
+    DesktopIconLayout restored(state);
+    restored.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    restored.arrange(left, files, 1, 2);
+    restored.arrange(right, files, 2, 2);
+    TEST_CHECK(left.slots().at({0, 0}) == 0);
+    TEST_CHECK(left.slots().at({0, 1}) == 2);
+    TEST_CHECK(left.slots().at({1, 0}) == 3);
+    TEST_CHECK(left.slots().at({1, 1}) == 4);
+    TEST_CHECK(right.slots().at({1, 0}) == 1);
+
+    // Include borrowed icons in the sort without changing their saved display or cell.
+    restored.setOutputs({"DP-1"}, "DP-1");
+    restored.arrange(left, files, 3, 2);
+    restored.arrangeByName(left, files);
+    restored.arrange(left, files, 3, 2);
+    TEST_CHECK(left.slots().at({0, 1}) == 1);
+    TEST_CHECK(left.slots().at({1, 0}) == 2);
+    TEST_CHECK(left.slots().at({2, 0}) == 4);
+    restored.setOutputs({"DP-1", "DP-2"}, "DP-2");
+    restored.arrange(left, files, 3, 2);
+    restored.arrange(right, files, 3, 2);
+    TEST_CHECK(left.slots().size() == 1 && left.slots().at({1, 0}) == 2);
+    TEST_CHECK(right.slots().at({1, 0}) == 1);
+    TEST_CHECK(right.slots().size() == 4);
+  }
+
+  void lockedPositions(const fs::path& state) {
+    std::vector<DesktopFile> files{{.path = "b"}, {.path = "c"}};
+    DesktopIconLayout layout(state);
+    DesktopIconLayout::Grid grid("DP-1");
+    layout.setOutputs({"DP-1"}, "");
+    layout.arrange(grid, files, 3, 2, {}, true);
+    files.insert(files.begin(), DesktopFile{.path = "a"});
+    layout.arrange(grid, files, 3, 2, {}, true);
+    TEST_CHECK(grid.slots().at({0, 0}) == 1);
+    TEST_CHECK(grid.slots().at({0, 1}) == 2);
+    TEST_CHECK(grid.slots().at({1, 0}) == 0);
+
+    // Resizing icons may temporarily displace a row. Keep its saved position across restarts.
+    layout.arrange(grid, files, 3, 1, {}, true);
+    TEST_CHECK(grid.slots().size() == files.size());
+    DesktopIconLayout restored(state);
+    restored.setOutputs({"DP-1"}, "");
+    restored.arrange(grid, files, 3, 2, {}, true);
+    TEST_CHECK(grid.slots().at({0, 1}) == 2);
+    TEST_CHECK(grid.slots().at({1, 0}) == 0);
+
+    // A filename that returns after another file took its cell must not evict that file.
+    files[0].path = "aa";
+    restored.arrange(grid, files, 3, 2, {}, true);
+    files.insert(files.begin(), DesktopFile{.path = "a"});
+    restored.arrange(grid, files, 3, 2, {}, true);
+    TEST_CHECK(grid.slots().at({1, 0}) == 1);
+    TEST_CHECK(grid.slots().at({1, 1}) == 0);
+  }
+
   void createdItems(const fs::path& state) {
     DesktopIconLayout layout(state);
     DesktopIconLayout::Grid left("DP-1"), right("DP-2");
@@ -213,6 +280,8 @@ int main() {
   groupMoves(dir / "layout.json");
   navigation(dir / "navigation.json");
   displays(dir / "displays.json");
+  arrangeByName(dir / "by-name.json");
+  lockedPositions(dir / "locked.json");
   createdItems(dir / "created.json");
   overflow(dir / "overflow.json");
   fs::remove_all(dir);

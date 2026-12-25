@@ -16,9 +16,15 @@ Right-click an app in the launcher and choose **Add to Desktop** to copy its `.d
 
 Click an icon to select it. Hold **Ctrl** and click individual icons to add them to the selection or remove them. You can also drag a rectangle from empty space to select several. Click empty space to clear the selection.
 
-Use the [keyboard shortcuts](../shortcuts.md#work-with-desktop-icons) to navigate and manage icons on the focused display. Right-click an icon or empty space to see the first shortcut assigned to each action.
+Use the [keyboard shortcuts](../shortcuts.md#work-with-desktop-icons) to navigate and manage icons on the focused display. Press **Menu** or **Shift + F10** to open the selection’s menu. With nothing selected, the desktop background menu opens instead. Each menu shows the first shortcut assigned to each action.
 
 Drag any selected icon to move the group, even to another display. The group snaps to the nearest free space where it fits. Turn on **Show insert hint** to preview that position while dragging.
+
+Right-click empty space and choose **Arrange by Name** to sort icons once on that display, folders first. You can move them again afterwards.
+
+Choose **Lock Icon Positions** in the same menu to prevent dragging icons between cells or displays. This also disables **Arrange by Name**. You can still select icons, drag files into apps and add new items to the desktop.
+
+Hold **Ctrl** and scroll up or down over an icon or empty desktop space to switch between small, medium and large icons. This changes **Icon size** on all displays.
 
 With desktop icons enabled, right-click empty space and choose **New Folder…**, **Paste** or **Paste as Link**. Pollen places the new items near the click on that display.
 
@@ -52,6 +58,7 @@ Images show previews. Videos use cached thumbnails when available. If a thumbnai
 | `size` | string | `"medium"` | Choose `small` (32 px), `medium` (48 px) or `large` (64 px). |
 | `output` | string | `""` | Preferred connector, such as `"DP-1"`, for new icons and icons you haven't moved between displays. Leave empty to select a display automatically. |
 | `insert_hint` | bool | `false` | Outline where each dragged icon will land. |
+| `locked` | bool | `false` | Lock icon positions on all displays. |
 
 ## Desktop widgets
 

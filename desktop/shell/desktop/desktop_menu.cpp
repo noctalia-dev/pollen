@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/input/key_chord.h"
+#include "core/input/key_modifiers.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <glib.h>
 #include <linux/input-event-codes.h>
 #include <thread>
@@ -66,7 +68,18 @@ namespace {
     }).detach();
   }
 
-  enum class Action : std::int32_t { NewFolder, Paste, PasteLink, Wallpaper, Widgets, Icons, Displays, Settings };
+  enum class Action : std::int32_t {
+    NewFolder,
+    Paste,
+    PasteLink,
+    Arrange,
+    Lock,
+    Wallpaper,
+    Widgets,
+    Icons,
+    Displays,
+    Settings
+  };
 } // namespace
 
 DesktopMenu::DesktopMenu(
@@ -97,7 +110,8 @@ DesktopMenu::DesktopMenu(
       &m_clipboard,
       {
           .target = [this](wl_surface* surface, float x, float y, bool internal) -> std::optional<FileDrag::Point> {
-            if (!m_config.config().desktopIcons.enabled || m_widgets.isEditing() || (!internal && m_pasting)) {
+            const auto& preferences = m_config.config().desktopIcons;
+            if (!preferences.enabled || m_widgets.isEditing() || (internal ? preferences.locked : m_pasting)) {
               return std::nullopt;
             }
             return desktopPoint(surface, x, y);
@@ -191,7 +205,7 @@ bool DesktopMenu::onKeyboardEvent(const KeyboardEvent& event) {
     return false;
   }
   const auto point = desktopPoint(m_wayland.lastKeyboardSurface(), 0, 0);
-  if (!point) {
+  if (!point || m_icons.hasPointerPress()) {
     return false;
   }
   const auto matches = [&](KeybindAction action) {
@@ -208,14 +222,31 @@ bool DesktopMenu::onKeyboardEvent(const KeyboardEvent& event) {
   if (event.repeat) {
     return false;
   }
+  const auto backgroundPosition = [&](PopupAnchorRect fallback) {
+    const auto pointer = desktopPoint(
+        m_wayland.lastPointerSurface(), static_cast<float>(m_wayland.lastPointerX()),
+        static_cast<float>(m_wayland.lastPointerY())
+    );
+    if (pointer && pointer->output == point->output) {
+      return PopupAnchorRect{static_cast<int>(pointer->x), static_cast<int>(pointer->y)};
+    }
+    return fallback;
+  };
+  if (matches(KeybindAction::ContextMenu)) {
+    if (auto selection = m_icons.keyboardSelection(point->output)) {
+      openIcons(std::move(*selection), m_wayland.lastInputSerial());
+    } else if (const auto it = m_inputs.find(point->output); it != m_inputs.end()) {
+      auto& parent = *it->second;
+      const auto anchor =
+          backgroundPosition({static_cast<int>(parent.width() / 2), static_cast<int>(parent.height() / 2)});
+      openBackground(point->output, parent, m_wayland.lastInputSerial(), anchor);
+    }
+    return true;
+  }
   if (matches(KeybindAction::Paste)) {
     if (const auto files = m_clipboard.clipboardFiles()) {
-      const auto pointer = desktopPoint(
-          m_wayland.lastPointerSurface(), static_cast<float>(m_wayland.lastPointerX()),
-          static_cast<float>(m_wayland.lastPointerY())
-      );
-      const auto target = pointer && pointer->output == point->output ? *pointer : *point;
-      paste(point->output, static_cast<int>(target.x), static_cast<int>(target.y), files, pasteAction(*files), false);
+      const auto target = backgroundPosition({static_cast<int>(point->x), static_cast<int>(point->y)});
+      paste(point->output, target.x, target.y, files, pasteAction(*files), false);
     }
     return true;
   }
@@ -230,6 +261,26 @@ bool DesktopMenu::onKeyboardEvent(const KeyboardEvent& event) {
   return false;
 }
 
+void DesktopMenu::resizeIcons(const PointerEvent& event) {
+  const float delta = event.axisLines != 0 ? event.axisLines : static_cast<float>(event.axisValue) / 40;
+  if (delta * m_iconScroll < 0) {
+    m_iconScroll = 0;
+  }
+  m_iconScroll += delta;
+  const float steps = std::trunc(m_iconScroll);
+  if (steps == 0) {
+    return;
+  }
+  m_iconScroll -= steps;
+  const auto size = m_config.config().desktopIcons.size;
+  const auto* const current = std::ranges::find(kDesktopIconSizes, size, &EnumOption<DesktopIconSize>::value);
+  const auto index = current - std::begin(kDesktopIconSizes);
+  const auto next = std::clamp(index + (steps < 0 ? 1 : -1), std::ptrdiff_t{0}, std::ssize(kDesktopIconSizes) - 1);
+  if (next != index && !m_config.setOverride({"desktop_icons", "size"}, std::string{kDesktopIconSizes[next].key})) {
+    kLog.warn("could not update desktop icon size");
+  }
+}
+
 bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
   if (m_nameDialog->onPointerEvent(event)) {
     return true;
@@ -237,18 +288,25 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
   if (m_menu.onPointerEvent(event)) {
     return true;
   }
-  if (!m_menu.isOpen()
-      && !m_nameDialog->isOpen()
-      && !m_widgets.isEditing()
-      && event.type == PointerEvent::Type::Button
-      && event.button == BTN_RIGHT
-      && event.pressed) {
+  const bool interactive = !m_menu.isOpen() && !m_nameDialog->isOpen() && !m_widgets.isEditing();
+  if (interactive && event.type == PointerEvent::Type::Button && event.button == BTN_RIGHT && event.pressed) {
     if (auto selection = m_icons.selectForMenu(event)) {
       openIcons(std::move(*selection), event.serial);
       return true;
     }
   }
   auto* surface = event.surface ? event.surface : m_wayland.lastPointerSurface();
+  if (interactive
+      && event.type == PointerEvent::Type::Axis
+      && event.axis == WL_POINTER_AXIS_VERTICAL_SCROLL
+      && m_wayland.keyboardModifiers() == KeyMod::Ctrl
+      && m_config.config().desktopIcons.enabled
+      && desktopPoint(surface, 0, 0)) {
+    if (!m_icons.hasPointerPress()) {
+      resizeIcons(event);
+    }
+    return true;
+  }
   for (const auto& [output, input] : m_inputs) {
     if (input->wlSurface() != surface) {
       continue;
@@ -259,7 +317,7 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
       }
       return true;
     }
-    if (!m_menu.isOpen() && !m_widgets.isEditing()) {
+    if (interactive) {
       m_icons.onBackgroundPointerEvent(output, event);
     }
     if (event.type == PointerEvent::Type::Enter) {
@@ -268,7 +326,7 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
       if (m_menu.isOpen()) {
         m_menu.close();
       } else if (event.button == BTN_RIGHT && !m_widgets.isEditing()) {
-        open(output, *input, event);
+        openBackground(output, *input, event.serial, {static_cast<int>(event.sx), static_cast<int>(event.sy)});
       }
     }
     return true;
@@ -296,7 +354,7 @@ void DesktopMenu::handleDrop(FileDrag::Drop drop, std::shared_ptr<const Clipboar
     }
   });
   show(
-      output, *input->second, drop.serial, x, y,
+      output, *input->second, drop.serial, {x, y},
       {
           {.id = std::to_underlying(FileTransferAction::Link),
            .label = i18n::tr("desktop-menu.link-here"),
@@ -376,11 +434,11 @@ void DesktopMenu::paste(
   }).detach();
 }
 
-void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEvent& event) {
-  const int x = static_cast<int>(event.sx);
-  const int y = static_cast<int>(event.sy);
+void DesktopMenu::openBackground(
+    wl_output* output, LayerSurface& parent, std::uint32_t serial, PopupAnchorRect anchor
+) {
   const auto selection = m_clipboard.clipboardFiles();
-  m_menu.setOnActivate([this, output, x, y,
+  m_menu.setOnActivate([this, output, x = anchor.x, y = anchor.y,
                         selection = std::weak_ptr(selection)](const ContextMenuControlEntry& entry) {
     switch (static_cast<Action>(entry.id)) {
     case Action::NewFolder: {
@@ -399,6 +457,14 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
         const auto operation =
             static_cast<Action>(entry.id) == Action::PasteLink ? FileTransferAction::Link : pasteAction(*files);
         paste(output, x, y, std::move(files), operation, false);
+      }
+      break;
+    case Action::Arrange:
+      m_icons.arrangeByName(output);
+      break;
+    case Action::Lock:
+      if (!m_config.setOverride({"desktop_icons", "locked"}, !m_config.config().desktopIcons.locked)) {
+        kLog.warn("could not update desktop icon lock");
       }
       break;
     case Action::Wallpaper:
@@ -444,6 +510,18 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
       );
     }
     entries.push_back({.separator = true});
+    entries.push_back(
+        {.id = std::to_underlying(Action::Arrange),
+         .label = i18n::tr("desktop-menu.arrange-by-name"),
+         .enabled = m_icons.canArrange(output),
+         .glyph = "sort-ascending-letters"}
+    );
+    entries.push_back(
+        {.id = std::to_underlying(Action::Lock),
+         .label = i18n::tr("desktop-menu.lock-positions"),
+         .glyph = m_config.config().desktopIcons.locked ? "check" : ""}
+    );
+    entries.push_back({.separator = true});
   }
   entries.insert(
       entries.end(),
@@ -463,7 +541,7 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
           {.id = std::to_underlying(Action::Settings), .label = i18n::tr("desktop-menu.settings"), .glyph = "settings"},
       }
   );
-  show(output, parent, event.serial, x, y, std::move(entries));
+  show(output, parent, serial, anchor, std::move(entries));
 }
 
 void DesktopMenu::openIcons(DesktopIconSelection selection, std::uint32_t serial) {
@@ -505,12 +583,11 @@ void DesktopMenu::openIcons(DesktopIconSelection selection, std::uint32_t serial
   entries.push_back(item(FileAction::Properties, i18n::tr("desktop-menu.properties"), "info-circle"));
 
   auto* const output = selection.output;
-  const auto x = selection.x;
-  const auto y = selection.y;
+  const auto anchor = selection.menuAnchor;
   m_menu.setOnActivate([this, selection = std::move(selection)](const ContextMenuControlEntry& entry) mutable {
     perform(static_cast<FileAction>(entry.id), std::move(selection));
   });
-  show(output, *it->second, serial, x, y, std::move(entries));
+  show(output, *it->second, serial, anchor, std::move(entries));
 }
 
 void DesktopMenu::perform(FileAction action, DesktopIconSelection selection) {
@@ -568,14 +645,14 @@ void DesktopMenu::perform(FileAction action, DesktopIconSelection selection) {
 }
 
 void DesktopMenu::show(
-    wl_output* output, LayerSurface& parent, std::uint32_t serial, int x, int y,
+    wl_output* output, LayerSurface& parent, std::uint32_t serial, PopupAnchorRect anchor,
     std::vector<ContextMenuControlEntry> entries
 ) {
   // Raise only the transparent input surface so either menu can extend above windows.
   m_menu.open({
       .entries = std::move(entries),
       .maxMenuWidth = Style::menuAutoMaxWidth,
-      .anchor = {.x = x, .y = y},
+      .anchor = anchor,
       .parent =
           {
               .attach = LayerShell::popupAttach(parent.layerSurface()),

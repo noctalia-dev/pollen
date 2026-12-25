@@ -63,8 +63,9 @@ public:
   void created(std::span<const std::filesystem::path> paths, const std::string& output, int x, int y);
   void arrange(
       Grid& grid, std::span<const DesktopFile> files, int columns, int rows,
-      Viewport viewport = {0, 0, 0, 1, 1, 0, false}
+      Viewport viewport = {0, 0, 0, 1, 1, 0, false}, bool locked = false
   );
+  void arrangeByName(const Grid& grid, std::span<const DesktopFile> files);
   [[nodiscard]] bool
   move(std::span<const DesktopFile> files, Grid& source, Grid& destination, const Selection& selection, Cell offset);
 
@@ -80,6 +81,7 @@ private:
   };
 
   void save() const;
+  void saveCurrent(std::span<const DesktopFile> files);
 
   std::filesystem::path m_statePath;
   std::map<std::filesystem::path, Position> m_saved;

@@ -34,7 +34,7 @@ class DesktopConfig(unittest.TestCase):
         self.assertEqual(defaults['bar']['order'], ['default', 'bottom'])
         self.assertTrue(defaults['widget'])
         self.assertEqual(defaults['desktop_icons'],
-                         {'enabled': False, 'output': '', 'size': 'medium', 'insert_hint': False})
+                         {'enabled': False, 'output': '', 'size': 'medium', 'insert_hint': False, 'locked': False})
         self.assertEqual(defaults['desktop_widgets']['active_profile'], 'default')
         self.assertEqual(defaults['desktop_widgets']['profile'], {'default': {'widget_order': []}})
         self.assertFalse(self.user.exists())
@@ -62,13 +62,18 @@ class DesktopConfig(unittest.TestCase):
         self.assertEqual(defaults['rename'], ['F2'])
         self.assertEqual(defaults['cut'], ['Ctrl+x'])
         self.assertEqual(defaults['paste'], ['Ctrl+v'])
+        self.assertEqual(defaults['context_menu'], ['Menu', 'Shift+F10'])
         self.user.mkdir()
         (self.user / 'config.toml').write_text('[keybinds]\nparent_folder = "F8"\n')
         self.overrides.parent.mkdir()
-        self.overrides.write_text('[keybinds]\nparent_folder = ["Ctrl+Up", "F9"]\n')
-        self.assertEqual(bindings()['parent_folder'], ['Ctrl+Up', 'F9'])
+        self.overrides.write_text('[keybinds]\nparent_folder = ["Ctrl+Up", "F9"]\ncontext_menu = ["F8"]\n')
+        overridden = bindings()
+        self.assertEqual(overridden['parent_folder'], ['Ctrl+Up', 'F9'])
+        self.assertEqual(overridden['context_menu'], ['F8'])
         self.overrides.unlink()
-        self.assertEqual(bindings()['parent_folder'], ['F8'])
+        restored = bindings()
+        self.assertEqual(restored['parent_folder'], ['F8'])
+        self.assertEqual(restored['context_menu'], defaults['context_menu'])
 
     def test_monitor_widget_layers(self):
         self.user.mkdir()
@@ -269,9 +274,9 @@ font = { wieght = 700, weight = 1100 }
     def test_desktop_icons(self):
         self.user.mkdir()
         base = self.user / 'icons.toml'
-        base.write_text('[desktop_icons]\nenabled = true\noutput = "DP-2"\nsize = "large"\ninsert_hint = true\n')
+        base.write_text('[desktop_icons]\nenabled = true\noutput = "DP-2"\nsize = "large"\ninsert_hint = true\nlocked = true\n')
         self.assertEqual(tomllib.loads(self.cli('config', 'export').stdout)['desktop_icons'],
-                         {'enabled': True, 'output': 'DP-2', 'size': 'large', 'insert_hint': True})
+                         {'enabled': True, 'output': 'DP-2', 'size': 'large', 'insert_hint': True, 'locked': True})
         base.write_text('[desktop_icons]\nsize = "huge"\n')
         self.assertIn('desktop_icons.size: unknown value', self.cli('config', 'validate').stderr)
         self.assertEqual(tomllib.loads(self.cli('config', 'export').stdout)['desktop_icons']['size'], 'medium')
