@@ -1,21 +1,26 @@
 #include "shell/desktop/icons/desktop_icons.h"
 
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
+#include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
 #include "icons/icon_resolver.h"
 #include "net/url_open.h"
 #include "render/core/renderer.h"
 #include "render/render_context.h"
 #include "render/render_target.h"
-#include "render/scene/input_dispatcher.h"
+#include "shell/bar/bar.h"
+#include "shell/desktop/icons/desktop_icon_layout.h"
+#include "shell/panel/panel_placement.h"
 #include "shell/wayland/layer_surface.h"
 #include "system/desktop_entry_launch.h"
-#include "ui/action_overlay.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
+#include "ui/item_state.h"
 #include "ui/style.h"
+#include "util/file_utils.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
@@ -48,6 +53,11 @@ namespace {
     );
   }
 
+  std::filesystem::path positionFile() {
+    const auto dir = FileUtils::stateDir();
+    return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir) / "desktop-icons.json";
+  }
+
   float iconSize(DesktopIconSize size) {
     switch (size) {
     case DesktopIconSize::Small:
@@ -74,6 +84,7 @@ namespace {
       const DesktopFile& file, const std::string& icon, float size, float width, float height, Renderer& renderer
   ) {
     auto tile = ui::box({.styleRadius = Style::radiusLg, .width = width, .height = height});
+    applyItemState(*tile, {});
     auto fallback = ui::glyph({.glyph = file.directory ? "folder" : "file", .glyphSize = size});
     fallback->layout(renderer);
     fallback->setPosition((width - fallback->width()) / 2, Style::spaceXs);
@@ -93,7 +104,7 @@ namespace {
         .text = file.name,
         .font = TextFont{.size = Style::fontSizeCaption},
         .color = colorSpecFromRole(ColorRole::OnSurface),
-        .maxWidth = width - 2 * Style::spaceSm,
+        .maxWidth = width - Style::spaceMd,
         .maxLines = file.isLauncher() ? 2 : 1,
         .textAlign = TextAlign::Center,
         .ellipsize = file.isLauncher() ? TextEllipsize::End : TextEllipsize::Middle,
@@ -114,23 +125,50 @@ namespace {
 } // namespace
 
 struct DesktopIcons::Grid {
+  using Cell = DesktopIconCell;
+  enum class Source { Icon, Background };
+
+  struct Tile {
+    Cell cell;
+    Box* box;
+    Box* target;
+  };
+
+  struct Press {
+    float x;
+    float y;
+    std::optional<Cell> source;
+    bool dragging = false;
+    Cell offset;
+  };
+
+  DesktopIcons& owner;
   wl_output* output;
   DesktopIconSize size;
+  LayoutRect bounds;
+  int originX = 0;
+  int originY = 0;
   IconResolver icons;
+  DesktopIconLayout positions{positionFile()};
   LayerSurface surface;
   std::unique_ptr<Node> root;
-  InputDispatcher input;
+  std::vector<Tile> tiles;
+  Box* lasso = nullptr;
+  DesktopIconLayout::Selection selected;
+  std::optional<Cell> hovered;
+  std::optional<Press> press;
   std::shared_ptr<int> lifetime = std::make_shared<int>(0);
   std::filesystem::path lastClick;
   std::chrono::steady_clock::time_point lastClickTime;
   int column = 0;
-  int maxColumn = 0;
   float scroll = 0;
+  float cellWidth = 0;
+  float cellHeight = 0;
 
-  Grid(WaylandConnection& wayland, wl_output* target, DesktopIconSize option)
-      : output(target), size(option),
+  Grid(DesktopIcons& desktop, wl_output* target, DesktopIconSize option)
+      : owner(desktop), output(target), size(option),
         surface(
-            wayland,
+            owner.m_wayland,
             {
                 .nameSpace = "pollen-desktop-icons",
                 .layer = LayerShellLayer::Bottom,
@@ -138,13 +176,9 @@ struct DesktopIcons::Grid {
                     LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
                 .exclusiveZone = 0,
             }
-        ) {
-    input.setCursorShapeCallback([&wayland](std::uint32_t serial, std::uint32_t shape) {
-      wayland.setCursorShape(serial, shape);
-    });
-  }
+        ) {}
 
-  void activate(WaylandConnection& wayland, const ConfigService& config, const DesktopFile& file) {
+  void activate(const DesktopFile& file) {
     const auto now = std::chrono::steady_clock::now();
     if (lastClick != file.path || now - lastClickTime > std::chrono::milliseconds(400)) {
       lastClick = file.path;
@@ -153,7 +187,8 @@ struct DesktopIcons::Grid {
     }
     lastClick.clear();
     // Requesting a token can dispatch Wayland events and replace the grid.
-    DeferredCall::callLater([weak = std::weak_ptr(lifetime), source = surface.wlSurface(), &wayland, &config, file] {
+    DeferredCall::callLater([weak = std::weak_ptr(lifetime), source = surface.wlSurface(), &wayland = owner.m_wayland,
+                             &config = owner.m_config, file] {
       if (weak.expired()) {
         return;
       }
@@ -164,55 +199,248 @@ struct DesktopIcons::Grid {
     });
   }
 
-  void layout(
-      WaylandConnection& wayland, RenderContext& context, const ConfigService& config,
-      const std::vector<DesktopFile>& files
-  ) {
+  LayoutRect frame(const Tile& tile, Cell offset = {}) const {
+    const auto cell = tile.cell + offset;
+    const float start = static_cast<float>(cell.column - column) * cellWidth;
+    const float left = bounds.x + (Style::rtl() ? bounds.width - start - cellWidth : start);
+    return {
+        .x = left + std::round((cellWidth - tile.box->width()) / 2),
+        .y = bounds.y + static_cast<float>(cell.row) * cellHeight,
+        .width = tile.box->width(),
+        .height = tile.box->height(),
+    };
+  }
+
+  void placeTiles() {
+    std::vector<InputRect> regions;
+    for (const auto& tile : tiles) {
+      const auto rect = frame(tile);
+      tile.box->setPosition(rect.x, rect.y);
+      regions.push_back(InputRect::fromLayout(rect));
+    }
+    surface.setInputRegion(regions);
+  }
+
+  void layout() {
+    const auto* info = owner.m_wayland.outputs().find(output);
+    if (!info) {
+      return;
+    }
+    auto& context = owner.m_renderer;
+    const auto& files = owner.m_folder.files();
     context.makeCurrent(surface.renderTarget());
     Renderer& renderer = surface.renderTarget().renderer();
     const auto width = static_cast<float>(surface.width());
     const auto height = static_cast<float>(surface.height());
+    // The background spans the output. The icon surface starts inside the bars' exclusive zones.
+    // Full-size panel margins account for only the part of the frame extending past those bars.
+    const auto placement = panel_placement::resolve(
+        {
+            .position = "center",
+            .fillWidth = true,
+            .fillHeight = true,
+            .outputWidth = info->effectiveLogicalWidth(),
+            .outputHeight = info->effectiveLogicalHeight(),
+            .frame =
+                pollen::desktop::config::resolveScreenFrameThickness(owner.m_config.config().shell.screenFrame, *info),
+        },
+        owner.m_bar.panelBarSlots(output)
+    );
+    originX = placement.rect.x - placement.marginLeft;
+    originY = placement.rect.y - placement.marginTop;
+    bounds = {
+        .x = static_cast<float>(placement.marginLeft),
+        .y = static_cast<float>(placement.marginTop),
+        .width = width - static_cast<float>(placement.marginLeft + placement.marginRight),
+        .height = height - static_cast<float>(placement.marginTop + placement.marginBottom),
+    };
     const auto extent = iconSize(size);
     const int pixels = static_cast<int>(std::ceil(extent * surface.effectiveBufferScale()));
-    const float cellWidth = std::max(extent + 4 * Style::spaceLg, std::ceil(96 * context.textScale()));
+    cellWidth = std::max(extent + 4 * Style::spaceLg, std::ceil(96 * context.textScale()));
     const float lines = std::ranges::any_of(files, &DesktopFile::isLauncher) ? 2.0F : 1.0F;
-    const float cellHeight =
-        extent + 3 * Style::spaceSm + std::ceil(Style::fontSizeCaption * 1.5F * lines * context.textScale());
-    const int rows = std::max(1, static_cast<int>((height - 2 * Style::spaceSm) / cellHeight));
-    const int columns = std::max(1, static_cast<int>((width - 2 * Style::spaceSm) / cellWidth));
-    maxColumn = std::max(0, (static_cast<int>(files.size()) + rows - 1) / rows - columns);
-    column = std::clamp(column, 0, maxColumn);
+    cellHeight = extent + 3 * Style::spaceSm + std::ceil(Style::fontSizeCaption * 1.5F * lines * context.textScale());
+    const int rows = std::max(1, static_cast<int>(bounds.height / cellHeight));
+    const int columns = std::max(1, static_cast<int>(bounds.width / cellWidth));
+    positions.arrange(files, columns, rows);
+    column = std::clamp(column, 0, positions.maxScroll());
     auto scene = ui::node({.width = width, .height = height});
-    std::vector<InputRect> regions;
-    const auto first = static_cast<std::size_t>(column * rows);
-    const auto end = std::min(files.size(), first + static_cast<std::size_t>(rows * columns));
-    for (auto i = first; i < end; ++i) {
-      const auto& file = files[i];
-      const int index = static_cast<int>(i - first);
-      const float offset = Style::spaceSm + static_cast<float>(index / rows) * cellWidth;
-      const LayoutRect rect{
-          .x = Style::rtl() ? width - offset - cellWidth + Style::spaceXs : offset,
-          .y = Style::spaceSm + static_cast<float>(index % rows) * cellHeight,
-          .width = cellWidth - Style::spaceXs,
-          .height = cellHeight - Style::spaceXs,
-      };
-      auto tile = fileTile(file, resolveIcon(icons, file, pixels), extent, rect.width, rect.height, renderer);
-      tile->setPosition(rect.x, rect.y);
-      addActionOverlay(*tile, [this, &wayland, &config, file] { activate(wayland, config, file); }, {.style = {}});
+    press.reset();
+    selected.clear();
+    hovered.reset();
+    tiles.clear();
+    const float tileWidth = cellWidth - Style::spaceMd;
+    const float tileHeight = cellHeight - Style::spaceMd;
+    const auto& slots = positions.slots();
+    for (auto it = slots.lower_bound({column, 0}); it != slots.end() && it->first.column < column + columns; ++it) {
+      const auto& [cell, index] = *it;
+      const auto& file = files[index];
+      auto tile = fileTile(file, resolveIcon(icons, file, pixels), extent, tileWidth, tileHeight, renderer);
+      auto target =
+          ui::box({.styleRadius = Style::radiusLg, .width = tileWidth, .height = tileHeight, .opacity = 0.0F});
+      applyItemState(*target, {.dropTarget = true});
+      tiles.push_back({cell, tile.get(), target.get()});
+      scene->addChild(std::move(target));
       scene->addChild(std::move(tile));
-      regions.push_back(InputRect::fromLayout(rect));
     }
+    placeTiles();
+    scene->addChild(
+        ui::box({
+            .out = &lasso,
+            .fill = colorSpecFromRole(ColorRole::Primary, 0.12F),
+            .border = colorSpecFromRole(ColorRole::Primary),
+            .opacity = 0.0F,
+        })
+    );
     scene->layout(renderer);
-    input.setSceneRoot(nullptr);
     surface.setSceneRoot(scene.get());
     root = std::move(scene);
-    input.setSceneRoot(root.get());
-    surface.setInputRegion(regions);
+  }
+
+  std::optional<Cell> hit(float x, float y) const {
+    for (const auto& tile : tiles) {
+      if (tile.box->containsScenePoint(x, y)) {
+        return tile.cell;
+      }
+    }
+    return std::nullopt;
+  }
+
+  void paint(float dx = 0, float dy = 0) {
+    const bool dragging = press && press->dragging;
+    lasso->setOpacity(dragging && !press->source ? 1.0F : 0.0F);
+    for (const auto& tile : tiles) {
+      const bool chosen = selected.contains(tile.cell);
+      const bool moving = dragging && press->source && chosen;
+      applyItemState(
+          *tile.box,
+          {
+              .chosen = chosen,
+              .hovered = !dragging && hovered == tile.cell,
+              .pressed = !dragging && press && press->source == tile.cell,
+          }
+      );
+      tile.box->setTranslate(moving ? dx : 0, moving ? dy : 0);
+      tile.box->setZIndex(moving ? 2 : 0);
+      tile.box->setOpacity(moving ? 0.8F : 1.0F);
+      tile.target->setOpacity(moving ? 1.0F : 0.0F);
+      if (moving) {
+        const auto rect = frame(tile, press->offset);
+        tile.target->setPosition(rect.x, rect.y);
+      }
+    }
+    surface.requestRedraw();
+  }
+
+  void motion(float x, float y) {
+    if (!press) {
+      const auto cell = hit(x, y);
+      if (cell != hovered) {
+        hovered = cell;
+        paint();
+      }
+      return;
+    }
+    const float dx = x - press->x;
+    const float dy = y - press->y;
+    if (!press->dragging && std::max(std::abs(dx), std::abs(dy)) < Style::dragStartThreshold) {
+      return;
+    }
+    press->dragging = true;
+    lastClick.clear();
+    if (press->source) {
+      press->offset = positions.snap(selected, column, Style::rtl() ? -dx : dx, dy, cellWidth, cellHeight);
+    } else {
+      const auto [left, right] = std::minmax(press->x, x);
+      const auto [top, bottom] = std::minmax(press->y, y);
+      lasso->setPosition(left, top);
+      lasso->setFrameSize(right - left, bottom - top);
+      selected.clear();
+      for (const auto& tile : tiles) {
+        const auto rect = frame(tile);
+        if (rect.x < right && rect.x + rect.width > left && rect.y < bottom && rect.y + rect.height > top) {
+          selected.insert(tile.cell);
+        }
+      }
+    }
+    paint(dx, dy);
+  }
+
+  void button(bool down, float x, float y, std::optional<Cell> cell) {
+    if (down) {
+      press = Press{.x = x, .y = y, .source = cell};
+      if (!cell) {
+        selected.clear();
+        lastClick.clear();
+      } else if (!selected.contains(*cell)) {
+        selected = {*cell};
+      }
+    } else if (press) {
+      const auto released = *press;
+      press.reset();
+      if (released.dragging && released.source && positions.move(owner.m_folder.files(), selected, released.offset)) {
+        DesktopIconLayout::Selection moved;
+        for (auto& tile : tiles) {
+          if (selected.contains(tile.cell)) {
+            tile.cell = tile.cell + released.offset;
+            moved.insert(tile.cell);
+          }
+        }
+        selected = std::move(moved);
+        placeTiles();
+      } else if (!released.dragging && cell && cell == released.source) {
+        selected = {*cell};
+        activate(owner.m_folder.files()[positions.slots().at(*cell)]);
+      } else {
+        lastClick.clear();
+      }
+    }
+    hovered = cell;
+    paint();
+  }
+
+  void pointer(const PointerEvent& event, Source source) {
+    const bool background = source == Source::Background;
+    if (tiles.empty() || (background && !press && event.type != PointerEvent::Type::Button)) {
+      return;
+    }
+    const auto x = static_cast<float>(event.sx - (background ? originX : 0));
+    const auto y = static_cast<float>(event.sy - (background ? originY : 0));
+    switch (event.type) {
+    case PointerEvent::Type::Enter:
+    case PointerEvent::Type::Motion:
+      motion(x, y);
+      break;
+    case PointerEvent::Type::Leave:
+      hovered.reset();
+      press.reset();
+      lastClick.clear();
+      paint();
+      break;
+    case PointerEvent::Type::Button:
+      if (event.button == BTN_LEFT) {
+        button(event.pressed, x, y, background ? std::nullopt : hit(x, y));
+      } else {
+        lastClick.clear();
+      }
+      break;
+    case PointerEvent::Type::Axis:
+      if (!press && positions.maxScroll() > 0 && event.axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
+        scroll += event.axisLines != 0 ? event.axisLines : static_cast<float>(event.axisValue) / 40;
+        const int steps = static_cast<int>(scroll);
+        scroll -= static_cast<float>(steps);
+        const int next = std::clamp(column + steps, 0, positions.maxScroll());
+        if (next != column) {
+          column = next;
+          owner.requestLayout();
+        }
+      }
+      break;
+    }
   }
 };
 
-DesktopIcons::DesktopIcons(WaylandConnection& wayland, RenderContext& renderer, ConfigService& config)
-    : m_wayland(wayland), m_renderer(renderer), m_config(config), m_folder([this] {
+DesktopIcons::DesktopIcons(WaylandConnection& wayland, RenderContext& renderer, ConfigService& config, const Bar& bar)
+    : m_wayland(wayland), m_renderer(renderer), m_config(config), m_bar(bar), m_folder([this] {
         syncGrid();
         requestLayout();
       }) {}
@@ -234,20 +462,20 @@ void DesktopIcons::syncGrid() {
   const auto preferred = std::ranges::find(outputs, config.output, &WaylandOutput::connectorName);
   auto* output = (preferred == outputs.end() ? outputs.front() : *preferred).output;
   if (m_grid && m_grid->output == output && m_grid->surface.isRunning()) {
-    if (m_grid->size != config.size) {
+    if (m_grid->size != config.size || m_config.lastChange().bars || m_config.lastChange().shell) {
       m_grid->size = config.size;
       requestLayout();
     }
     return;
   }
 
-  m_grid = std::make_unique<Grid>(m_wayland, output, config.size);
+  m_grid = std::make_unique<Grid>(*this, output, config.size);
   auto& surface = m_grid->surface;
   surface.setRenderContext(&m_renderer);
   surface.setConfigureCallback([this](std::uint32_t, std::uint32_t) { requestLayout(); });
   surface.setPrepareFrameCallback([this](bool, bool needsLayout) {
     if (needsLayout) {
-      m_grid->layout(m_wayland, m_renderer, m_config, m_folder.files());
+      m_grid->layout();
     }
   });
   if (!surface.initialize(output)) {
@@ -258,6 +486,8 @@ void DesktopIcons::syncGrid() {
 
 void DesktopIcons::requestLayout() {
   if (m_grid) {
+    // Retire indices immediately when a folder scan replaces the file list.
+    m_grid->tiles.clear();
     m_grid->lastClick.clear();
     m_grid->surface.requestLayout();
   }
@@ -274,38 +504,23 @@ bool DesktopIcons::onPointerEvent(const PointerEvent& event) {
   if (!m_grid || m_grid->surface.wlSurface() != surface) {
     return false;
   }
-  auto& grid = *m_grid;
-  const auto x = static_cast<float>(event.sx);
-  const auto y = static_cast<float>(event.sy);
-  switch (event.type) {
-  case PointerEvent::Type::Enter:
-    grid.input.pointerEnter(x, y, event.serial);
-    break;
-  case PointerEvent::Type::Leave:
-    grid.input.pointerLeave();
-    grid.lastClick.clear();
-    break;
-  case PointerEvent::Type::Motion:
-    grid.input.pointerMotion(x, y, event.serial);
-    break;
-  case PointerEvent::Type::Button:
-    if (event.button != BTN_LEFT) {
-      grid.lastClick.clear();
-    }
-    grid.input.pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
-    break;
-  case PointerEvent::Type::Axis:
-    if (grid.maxColumn > 0 && event.axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
-      grid.scroll += event.axisLines != 0 ? event.axisLines : static_cast<float>(event.axisValue) / 40;
-      const int steps = static_cast<int>(grid.scroll);
-      grid.scroll -= static_cast<float>(steps);
-      const int next = std::clamp(grid.column + steps, 0, grid.maxColumn);
-      if (next != grid.column) {
-        grid.column = next;
-        requestLayout();
-      }
-    }
-    break;
+  if (event.type == PointerEvent::Type::Enter) {
+    m_wayland.setCursorShape(event.serial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
   }
+  m_grid->pointer(event, Grid::Source::Icon);
   return true;
+}
+
+void DesktopIcons::onBackgroundPointerEvent(wl_output* output, const PointerEvent& event) {
+  if (!m_grid) {
+    return;
+  }
+  if (m_grid->output == output) {
+    m_grid->pointer(event, Grid::Source::Background);
+  } else if (
+      event.type == PointerEvent::Type::Button && event.pressed && event.button == BTN_LEFT && !m_grid->selected.empty()
+  ) {
+    m_grid->selected.clear();
+    m_grid->paint();
+  }
 }

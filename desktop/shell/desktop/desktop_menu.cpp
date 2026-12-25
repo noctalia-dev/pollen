@@ -6,6 +6,7 @@
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "shell/desktop/desktop_widgets_controller.h"
+#include "shell/desktop/icons/desktop_icons.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/layer_surface.h"
@@ -71,7 +72,7 @@ void DesktopMenu::onOutputChange() {
   }
 }
 
-bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
+bool DesktopMenu::onPointerEvent(const PointerEvent& event, DesktopIcons& icons) {
   if (m_menu.onPointerEvent(event)) {
     return true;
   }
@@ -79,6 +80,9 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
   for (const auto& [output, input] : m_inputs) {
     if (input->wlSurface() != surface) {
       continue;
+    }
+    if (!m_menu.isOpen() && !m_widgets.isEditing()) {
+      icons.onBackgroundPointerEvent(output, event);
     }
     if (event.type == PointerEvent::Type::Enter) {
       m_wayland.setCursorShape(event.serial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);

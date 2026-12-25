@@ -190,7 +190,7 @@ void Application::initInputDispatch() {
     if (m_desktopIcons.onPointerEvent(event)) {
       return;
     }
-    if (m_desktopMenu.onPointerEvent(event)) {
+    if (m_desktopMenu.onPointerEvent(event, m_desktopIcons)) {
       return;
     }
     if (m_wallpaper.onPointerEvent(event)) {

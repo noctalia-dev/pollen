@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 class ConfigService;
+class DesktopIcons;
 class DesktopWidgetsController;
 class LayerSurface;
 class PanelManager;
@@ -19,7 +20,7 @@ public:
   ~DesktopMenu();
 
   void onOutputChange();
-  bool onPointerEvent(const PointerEvent& event);
+  bool onPointerEvent(const PointerEvent& event, DesktopIcons& icons);
 
 private:
   void open(wl_output* output, LayerSurface& parent, const PointerEvent& event);

@@ -12,6 +12,8 @@ label: Desktop icons and widgets
 
 Pollen shows the contents of your XDG Desktop folder on one display. It skips hidden files and leaves the desktop empty if the folder points to your home directory. If the icons fill the display, scroll over them to see more.
 
+Click an icon to select it, or drag a rectangle from empty space to select several. Drag any selected icon to move the group. The outlines show where the icons will land. Pollen snaps the group to the nearest free space, keeps the other icons in place and remembers the layout after you sign out. Click empty space to clear the selection.
+
 Shortcuts use the name and icon in their `.desktop` file. Double-click to launch an executable application shortcut owned by you or root. Pollen shows other shortcuts in the file manager, including any that a group or other users can edit. Double-click a regular file to open it with its default app.
 
 | Key | Type | Default | What it controls |
