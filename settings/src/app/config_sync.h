@@ -87,6 +87,10 @@ namespace pollen {
       std::optional<desktop::ipc::RecordingInputs> inputs;
       std::optional<desktop::ipc::gtk::Catalog> gtkThemes;
       std::optional<desktop::ipc::qt::Catalog> qtColorSchemes;
+      std::vector<Model::AppTemplate> templates;
+      bool empty() const {
+        return !umbriel && !desktop && !inputs && !gtkThemes && !qtColorSchemes && templates.empty();
+      }
     };
 
     bool sync(Backend backend, Operation operation);

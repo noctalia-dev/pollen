@@ -84,36 +84,40 @@ namespace pollen::desktop {
       return std::move(*reply);
     }
 
-    std::vector<Model::AppTemplate> builtinTemplates(const std::string& socket) {
-      std::vector<Model::AppTemplate> catalog;
-      auto reply = ipc::templates(socket, deadline());
-      if (!reply) {
-        logWarn("Desktop template catalog unavailable: {}", reply.error());
-        return catalog;
-      }
-      for (const auto& entry : *reply) {
-        const auto& id = lookup(entry, "id");
-        if (!id.is_string()
-            || id.get_ref<const std::string&>().empty()
-            || std::ranges::contains(catalog, id.get_ref<const std::string&>(), &Model::AppTemplate::id)) {
-          continue;
-        }
-        Model::AppTemplate app{.id = id.get<std::string>()};
-        const auto& name = lookup(entry, "name");
-        app.name = name.is_string() && !name.get_ref<const std::string&>().empty() ? name.get<std::string>() : app.id;
-        const auto& outputs = lookup(entry, "outputs");
-        if (outputs.is_array()) {
-          for (const auto& path : outputs) {
-            if (path.is_string()) {
-              app.outputs.push_back(path.get<std::string>());
-            }
-          }
-        }
-        catalog.push_back(std::move(app));
-      }
-      std::ranges::sort(catalog, {}, &Model::AppTemplate::name);
+  } // namespace
+
+  std::vector<Model::AppTemplate> builtinTemplates(const std::string& socket) {
+    std::vector<Model::AppTemplate> catalog;
+    auto reply = ipc::templates(socket, deadline());
+    if (!reply) {
+      logWarn("Desktop template catalog unavailable: {}", reply.error());
       return catalog;
     }
+    for (const auto& entry : *reply) {
+      const auto& id = lookup(entry, "id");
+      if (!id.is_string()
+          || id.get_ref<const std::string&>().empty()
+          || std::ranges::contains(catalog, id.get_ref<const std::string&>(), &Model::AppTemplate::id)) {
+        continue;
+      }
+      Model::AppTemplate app{.id = id.get<std::string>()};
+      const auto& name = lookup(entry, "name");
+      app.name = name.is_string() && !name.get_ref<const std::string&>().empty() ? name.get<std::string>() : app.id;
+      const auto& outputs = lookup(entry, "outputs");
+      if (outputs.is_array()) {
+        for (const auto& path : outputs) {
+          if (path.is_string()) {
+            app.outputs.push_back(path.get<std::string>());
+          }
+        }
+      }
+      catalog.push_back(std::move(app));
+    }
+    std::ranges::sort(catalog, {}, &Model::AppTemplate::name);
+    return catalog;
+  }
+
+  namespace {
 
     StringList paletteNames(const std::string& socket) {
       StringList names;

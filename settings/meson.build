@@ -164,6 +164,17 @@ if build_tests
     test('settings-timedate-service', _timedate_test, args: ['--private-bus'],
       suite: 'settings', env: toolkit_env + _settings_env)
   endif
+  test('settings-config-sync',
+    executable('settings-config-sync-test', 'tests/config_sync_test.cpp', 'src/app/config_sync.cpp', 'src/app/navigation.cpp',
+      include_directories: include_directories('src', '../toolkit/tests'),
+      link_with: _settings_model,
+      dependencies: _settings_dependencies,
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    suite: 'settings',
+    env: toolkit_env + _settings_env,
+  )
   test('settings-controls',
     executable('settings-controls-test', 'tests/controls_test.cpp', _settings_controls,
       include_directories: include_directories('src', '../toolkit/tests'),
