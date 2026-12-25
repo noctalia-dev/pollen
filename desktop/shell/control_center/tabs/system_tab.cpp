@@ -721,7 +721,7 @@ void SystemTab::syncLabels() {
   }
 
   if (const auto uptime = systemUptime()) {
-    m_uptime->setText(formatDuration(*uptime));
+    m_uptime->setText(formatCompactDuration(*uptime));
   }
   m_cpuPctLabel->setTooltip(
       std::format(

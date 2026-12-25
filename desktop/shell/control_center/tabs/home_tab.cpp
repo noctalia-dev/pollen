@@ -323,8 +323,8 @@ void HomeTab::syncUptime() {
     return;
   }
   if (const auto uptime = systemUptime()) {
-    const std::chrono::hh_mm_ss elapsed(*uptime);
-    m_view.uptime->setText(std::format("{:02}:{:02}", elapsed.hours().count(), elapsed.minutes().count()));
+    // The metrics row is too narrow for three units.
+    m_view.uptime->setText(formatCompactDuration(*uptime, 2));
   } else {
     m_view.uptime->setText("—");
   }

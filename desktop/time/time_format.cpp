@@ -3,8 +3,10 @@
 #include "i18n/i18n.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <climits>
+#include <cstddef>
 #include <cstdint>
 #include <ctime>
 #include <cwchar>
@@ -50,16 +52,29 @@ namespace {
     return i18n::trp("time.relative.days-ago", days);
   }
 
-  std::string formatDurationUnit(std::string_view key, std::uint64_t count) {
-    return i18n::trp(key, static_cast<long>(count));
-  }
+  std::string formatDurationUnits(std::chrono::seconds duration, bool compact, std::size_t maxUnits) {
+    const std::chrono::hh_mm_ss time(duration % std::chrono::days{1});
+    std::array<std::string, 3> parts;
+    std::size_t count = 0;
+    const auto add = [&](std::string_view key, std::string_view compactKey, long value) {
+      if (value > 0 && count < maxUnits) {
+        parts[count++] = compact ? i18n::tr(compactKey, "count", value) : i18n::trp(key, value);
+      }
+    };
+    add("time.units.day", "time.units.day-compact", duration / std::chrono::days{1});
+    add("time.units.hour", "time.units.hour-compact", time.hours().count());
+    add("time.units.minute", "time.units.minute-compact", time.minutes().count());
 
-  std::string formatDurationParts(const std::string& first, const std::string& second) {
-    return i18n::tr("time.duration.two-parts", "first", first, "second", second);
-  }
-
-  std::string formatDurationParts(const std::string& first, const std::string& second, const std::string& third) {
-    return i18n::tr("time.duration.three-parts", "first", first, "second", second, "third", third);
+    switch (count) {
+    case 0:
+      return i18n::tr("time.duration.less-than-minute");
+    case 1:
+      return parts[0];
+    case 2:
+      return i18n::tr("time.duration.two-parts", "first", parts[0], "second", parts[1]);
+    default:
+      return i18n::tr("time.duration.three-parts", "first", parts[0], "second", parts[1], "third", parts[2]);
+    }
   }
 
 } // namespace
@@ -385,37 +400,8 @@ std::string formatElapsedSince(std::chrono::steady_clock::time_point since) {
   return formatAgeSeconds(secs, std::nullopt);
 }
 
-std::string formatDuration(std::chrono::seconds duration) {
-  const auto totalSeconds = static_cast<std::uint64_t>(duration.count());
-  const std::uint64_t days = totalSeconds / 86400;
-  std::uint64_t rem = totalSeconds % 86400;
-  const std::uint64_t hours = rem / 3600;
-  rem %= 3600;
-  const std::uint64_t minutes = rem / 60;
-  if (days > 0) {
-    std::string dayText = formatDurationUnit("time.units.day", days);
-    if (hours > 0 && minutes > 0) {
-      return formatDurationParts(
-          dayText, formatDurationUnit("time.units.hour", hours), formatDurationUnit("time.units.minute", minutes)
-      );
-    }
-    if (hours > 0) {
-      return formatDurationParts(dayText, formatDurationUnit("time.units.hour", hours));
-    }
-    if (minutes > 0) {
-      return formatDurationParts(dayText, formatDurationUnit("time.units.minute", minutes));
-    }
-    return dayText;
-  }
-  if (hours > 0) {
-    std::string hourText = formatDurationUnit("time.units.hour", hours);
-    if (minutes > 0) {
-      return formatDurationParts(hourText, formatDurationUnit("time.units.minute", minutes));
-    }
-    return hourText;
-  }
-  if (minutes > 0) {
-    return formatDurationUnit("time.units.minute", minutes);
-  }
-  return i18n::tr("time.duration.less-than-minute");
+std::string formatDuration(std::chrono::seconds duration) { return formatDurationUnits(duration, false, 3); }
+
+std::string formatCompactDuration(std::chrono::seconds duration, std::size_t maxUnits) {
+  return formatDurationUnits(duration, true, maxUnits);
 }

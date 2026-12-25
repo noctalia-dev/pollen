@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <ctime>
 #include <filesystem>
@@ -14,6 +15,9 @@ std::string formatElapsedSince(std::chrono::steady_clock::time_point since);
 
 // Formats a duration using translated day/hour/minute units.
 std::string formatDuration(std::chrono::seconds duration);
+
+// Same as formatDuration, with abbreviated units, e.g. "3d 4h 12m". Keeps only the `maxUnits` largest nonzero units.
+std::string formatCompactDuration(std::chrono::seconds duration, std::size_t maxUnits = 3);
 
 // Formats seconds as clock-style "M:SS" or "H:MM:SS". Returns "0:00" for <= 0.
 std::string formatClockTime(std::int64_t seconds);

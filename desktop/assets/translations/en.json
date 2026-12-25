@@ -4734,6 +4734,7 @@
     },
     "units": {
       "day": "{count} day",
+      "day-compact": "{count}d",
       "day-plural": "{count} days",
       "hour": "{count} hour",
       "hour-compact": "{count}h",
