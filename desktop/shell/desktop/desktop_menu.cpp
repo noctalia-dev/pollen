@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/input/key_chord.h"
+#include "core/input/key_modifiers.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <glib.h>
 #include <linux/input-event-codes.h>
 #include <thread>
@@ -66,7 +68,18 @@ namespace {
     }).detach();
   }
 
-  enum class Action : std::int32_t { NewFolder, Paste, PasteLink, Wallpaper, Widgets, Icons, Displays, Settings };
+  enum class Action : std::int32_t {
+    NewFolder,
+    Paste,
+    PasteLink,
+    Arrange,
+    Lock,
+    Wallpaper,
+    Widgets,
+    Icons,
+    Displays,
+    Settings
+  };
 } // namespace
 
 DesktopMenu::DesktopMenu(
@@ -97,7 +110,8 @@ DesktopMenu::DesktopMenu(
       &m_clipboard,
       {
           .target = [this](wl_surface* surface, float x, float y, bool internal) -> std::optional<FileDrag::Point> {
-            if (!m_config.config().desktopIcons.enabled || m_widgets.isEditing() || (!internal && m_pasting)) {
+            const auto& preferences = m_config.config().desktopIcons;
+            if (!preferences.enabled || m_widgets.isEditing() || (internal ? preferences.locked : m_pasting)) {
               return std::nullopt;
             }
             return desktopPoint(surface, x, y);
@@ -247,6 +261,26 @@ bool DesktopMenu::onKeyboardEvent(const KeyboardEvent& event) {
   return false;
 }
 
+void DesktopMenu::resizeIcons(const PointerEvent& event) {
+  const float delta = event.axisLines != 0 ? event.axisLines : static_cast<float>(event.axisValue) / 40;
+  if (delta * m_iconScroll < 0) {
+    m_iconScroll = 0;
+  }
+  m_iconScroll += delta;
+  const float steps = std::trunc(m_iconScroll);
+  if (steps == 0) {
+    return;
+  }
+  m_iconScroll -= steps;
+  const auto size = m_config.config().desktopIcons.size;
+  const auto* const current = std::ranges::find(kDesktopIconSizes, size, &EnumOption<DesktopIconSize>::value);
+  const auto index = current - std::begin(kDesktopIconSizes);
+  const auto next = std::clamp(index + (steps < 0 ? 1 : -1), std::ptrdiff_t{0}, std::ssize(kDesktopIconSizes) - 1);
+  if (next != index && !m_config.setOverride({"desktop_icons", "size"}, std::string{kDesktopIconSizes[next].key})) {
+    kLog.warn("could not update desktop icon size");
+  }
+}
+
 bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
   if (m_nameDialog->onPointerEvent(event)) {
     return true;
@@ -254,18 +288,25 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
   if (m_menu.onPointerEvent(event)) {
     return true;
   }
-  if (!m_menu.isOpen()
-      && !m_nameDialog->isOpen()
-      && !m_widgets.isEditing()
-      && event.type == PointerEvent::Type::Button
-      && event.button == BTN_RIGHT
-      && event.pressed) {
+  const bool interactive = !m_menu.isOpen() && !m_nameDialog->isOpen() && !m_widgets.isEditing();
+  if (interactive && event.type == PointerEvent::Type::Button && event.button == BTN_RIGHT && event.pressed) {
     if (auto selection = m_icons.selectForMenu(event)) {
       openIcons(std::move(*selection), event.serial);
       return true;
     }
   }
   auto* surface = event.surface ? event.surface : m_wayland.lastPointerSurface();
+  if (interactive
+      && event.type == PointerEvent::Type::Axis
+      && event.axis == WL_POINTER_AXIS_VERTICAL_SCROLL
+      && m_wayland.keyboardModifiers() == KeyMod::Ctrl
+      && m_config.config().desktopIcons.enabled
+      && desktopPoint(surface, 0, 0)) {
+    if (!m_icons.hasPointerPress()) {
+      resizeIcons(event);
+    }
+    return true;
+  }
   for (const auto& [output, input] : m_inputs) {
     if (input->wlSurface() != surface) {
       continue;
@@ -276,7 +317,7 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
       }
       return true;
     }
-    if (!m_menu.isOpen() && !m_widgets.isEditing()) {
+    if (interactive) {
       m_icons.onBackgroundPointerEvent(output, event);
     }
     if (event.type == PointerEvent::Type::Enter) {
@@ -418,6 +459,14 @@ void DesktopMenu::openBackground(
         paste(output, x, y, std::move(files), operation, false);
       }
       break;
+    case Action::Arrange:
+      m_icons.arrangeByName(output);
+      break;
+    case Action::Lock:
+      if (!m_config.setOverride({"desktop_icons", "locked"}, !m_config.config().desktopIcons.locked)) {
+        kLog.warn("could not update desktop icon lock");
+      }
+      break;
     case Action::Wallpaper:
       m_panels.openPanel(std::string(pollen::desktop::ipc::cmd::wallpaperPanel), {.output = output});
       break;
@@ -460,6 +509,18 @@ void DesktopMenu::openBackground(
            .glyph = "link"}
       );
     }
+    entries.push_back({.separator = true});
+    entries.push_back(
+        {.id = std::to_underlying(Action::Arrange),
+         .label = i18n::tr("desktop-menu.arrange-by-name"),
+         .enabled = m_icons.canArrange(output),
+         .glyph = "sort-ascending-letters"}
+    );
+    entries.push_back(
+        {.id = std::to_underlying(Action::Lock),
+         .label = i18n::tr("desktop-menu.lock-positions"),
+         .glyph = m_config.config().desktopIcons.locked ? "check" : ""}
+    );
     entries.push_back({.separator = true});
   }
   entries.insert(

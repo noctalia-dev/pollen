@@ -35,6 +35,8 @@ public:
   void requestRedraw();
   bool onPointerEvent(const PointerEvent& event);
   bool hasPointerPress() const;
+  bool canArrange(wl_output* output) const;
+  void arrangeByName(wl_output* output);
   void navigate(wl_output* output, KeybindAction action);
   std::optional<DesktopIconSelection> keyboardSelection(wl_output* output);
   std::optional<DesktopIconSelection> selectForMenu(const PointerEvent& event);

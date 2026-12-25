@@ -630,6 +630,7 @@
     }
   },
   "desktop-menu": {
+    "arrange-by-name": "Arrange by Name",
     "clipboard-failed": "Could not put the selected items on the clipboard.",
     "copy-here": "Copy Here",
     "create": "Create",
@@ -639,6 +640,7 @@
     "icons": "Show Desktop Icons",
     "invalid-name": "Enter a file name without slashes.",
     "link-here": "Create Link Here",
+    "lock-positions": "Lock Icon Positions",
     "manager-failed": "The file manager could not complete the request.",
     "move-here": "Move Here",
     "name-taken": "An item with this name already exists.",

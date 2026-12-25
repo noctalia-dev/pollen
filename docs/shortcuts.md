@@ -34,6 +34,7 @@ Click an icon or empty space on the display you want to use. The keyboard stays 
 | Move between icons | **Arrow keys** |
 | Visit icons in order or go back | **Tab** or **Shift + Tab** |
 | Select all icons on this display | **Ctrl + A** |
+| Make desktop icons larger or smaller | **Ctrl + scroll up or down** |
 | Clear the selection | **Esc** |
 | Open the menu for the selection or the desktop background | **Menu** or **Shift + F10** |
 | Open the selection | **Enter** or **Space** |

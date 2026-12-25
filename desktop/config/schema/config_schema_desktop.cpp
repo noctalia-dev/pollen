@@ -32,10 +32,9 @@ namespace pollen::desktop::config::schema {
 
   const Schema<DesktopIconsConfig>& desktopIconsSchema() {
     static const Schema<DesktopIconsConfig> s = {
-        field(&DesktopIconsConfig::enabled, "enabled"),
-        enumField(&DesktopIconsConfig::size, "size", kDesktopIconSizes),
-        field(&DesktopIconsConfig::output, "output"),
-        field(&DesktopIconsConfig::insertHint, "insert_hint"),
+        field(&DesktopIconsConfig::enabled, "enabled"), enumField(&DesktopIconsConfig::size, "size", kDesktopIconSizes),
+        field(&DesktopIconsConfig::output, "output"),   field(&DesktopIconsConfig::insertHint, "insert_hint"),
+        field(&DesktopIconsConfig::locked, "locked"),
     };
     return s;
   }

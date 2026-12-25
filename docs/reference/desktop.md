@@ -20,6 +20,12 @@ Use the [keyboard shortcuts](../shortcuts.md#work-with-desktop-icons) to navigat
 
 Drag any selected icon to move the group, even to another display. The group snaps to the nearest free space where it fits. Turn on **Show insert hint** to preview that position while dragging.
 
+Right-click empty space and choose **Arrange by Name** to sort icons once on that display, folders first. You can move them again afterwards.
+
+Choose **Lock Icon Positions** in the same menu to prevent dragging icons between cells or displays. This also disables **Arrange by Name**. You can still select icons, drag files into apps and add new items to the desktop.
+
+Hold **Ctrl** and scroll up or down over an icon or empty desktop space to switch between small, medium and large icons. This changes **Icon size** on all displays.
+
 With desktop icons enabled, right-click empty space and choose **New Folder…**, **Paste** or **Paste as Link**. Pollen places the new items near the click on that display.
 
 Use **Cut** or **Copy** on selected icons, then paste in a file manager. You can also paste local files and folders from a file manager onto the desktop.
@@ -52,6 +58,7 @@ Images show previews. Videos use cached thumbnails when available. If a thumbnai
 | `size` | string | `"medium"` | Choose `small` (32 px), `medium` (48 px) or `large` (64 px). |
 | `output` | string | `""` | Preferred connector, such as `"DP-1"`, for new icons and icons you haven't moved between displays. Leave empty to select a display automatically. |
 | `insert_hint` | bool | `false` | Outline where each dragged icon will land. |
+| `locked` | bool | `false` | Lock icon positions on all displays. |
 
 ## Desktop widgets
 

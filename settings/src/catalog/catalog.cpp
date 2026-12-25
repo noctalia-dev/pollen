@@ -199,8 +199,11 @@ namespace pollen {
                   .labels(ChoiceSource::Outputs)
                   .asEssential()
                   .showWhen("desktop_icons.enabled"),
-              toggle("desktop_icons.insert_hint", "desktop-icons", "desktop-icons", O::Shell, false, "drag drop snap")
+              toggle("desktop_icons.locked", "desktop-icons", "desktop-icons", O::Shell, false, "arrange drag move")
                   .showWhen("desktop_icons.enabled"),
+              toggle("desktop_icons.insert_hint", "desktop-icons", "desktop-icons", O::Shell, false, "drag drop snap")
+                  .showWhen("desktop_icons.enabled")
+                  .showWhen("desktop_icons.locked", false),
 
               toggle(
                   "desktop_widgets.enabled", "desktop-widgets", "desktop-widgets", O::Shell, true,

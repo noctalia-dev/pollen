@@ -39,6 +39,7 @@ private:
   };
 
   void perform(FileAction action, DesktopIconSelection selection);
+  void resizeIcons(const PointerEvent& event);
   std::optional<FileDrag::Point> desktopPoint(wl_surface* surface, float x, float y) const;
   void openBackground(wl_output* output, LayerSurface& parent, std::uint32_t serial, PopupAnchorRect anchor);
   void handleDrop(FileDrag::Drop drop, std::shared_ptr<const ClipboardFiles> files);
@@ -59,6 +60,7 @@ private:
   DesktopWidgetsController& m_widgets;
   ClipboardService& m_clipboard;
   DesktopIcons& m_icons;
+  float m_iconScroll = 0.0F;
   bool m_pasting = false;
   std::shared_ptr<const ClipboardFiles> m_pendingDrop;
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);

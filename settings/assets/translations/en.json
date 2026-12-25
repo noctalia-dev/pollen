@@ -1962,11 +1962,16 @@
           "description": "Outline where icons will land as you drag them.",
           "label": "Show insert hint"
         },
+        "locked": {
+          "description": "Keep icons in place on all displays. You can still drag files into apps.",
+          "label": "Lock icon positions"
+        },
         "output": {
           "description": "New icons appear here. Icons you drag to another display stay there.",
           "label": "Preferred display"
         },
         "size": {
+          "description": "Hold Ctrl and scroll on the desktop to change the icon size on all displays.",
           "label": "Icon size"
         }
       },

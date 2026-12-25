@@ -371,7 +371,8 @@ struct DesktopIcons::Grid {
     owner.m_layout->arrange(
         positions, files, columns, rows,
         {bounds.x + static_cast<float>(originX), bounds.y + static_cast<float>(originY), bounds.width, cellWidth,
-         cellHeight, column, Style::rtl()}
+         cellHeight, column, Style::rtl()},
+        owner.m_config.config().desktopIcons.locked
     );
     column = std::clamp(column, 0, positions.maxScroll());
     auto scene = ui::node({.width = width, .height = height});
@@ -519,6 +520,10 @@ struct DesktopIcons::Grid {
     press->dragging = true;
     lastClick.clear();
     if (press->source) {
+      if (owner.m_config.config().desktopIcons.locked) {
+        paint();
+        return;
+      }
       drag(x, y);
     } else {
       const auto [left, right] = std::minmax(press->x, x);
@@ -839,6 +844,25 @@ void DesktopIcons::endDrag(bool dropped) {
 
 bool DesktopIcons::hasPointerPress() const {
   return std::ranges::any_of(m_grids, [](const auto& entry) { return entry.second->press.has_value(); });
+}
+
+bool DesktopIcons::canArrange(wl_output* output) const {
+  const auto it = m_grids.find(output);
+  return !m_config.config().desktopIcons.locked
+      && it != m_grids.end()
+      && it->second->cellWidth > 0
+      && !it->second->positions.slots().empty()
+      && !hasPointerPress();
+}
+
+void DesktopIcons::arrangeByName(wl_output* output) {
+  if (!canArrange(output)) {
+    return;
+  }
+  auto& grid = *m_grids.at(output);
+  m_layout->arrangeByName(grid.positions, m_folder.files());
+  grid.column = 0;
+  grid.invalidate();
 }
 
 void DesktopIcons::navigate(wl_output* output, KeybindAction action) {

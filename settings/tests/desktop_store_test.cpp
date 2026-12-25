@@ -206,8 +206,13 @@ int main() {
   TEST_CHECK(model.set(setting("idle.behavior.lock.timeout"), 12));
   TEST_CHECK(model.get("desktop_icons.output") == pollen::Value{std::string{}});
   TEST_CHECK(model.get("desktop_icons.insert_hint") == pollen::Value{false});
+  TEST_CHECK(model.get("desktop_icons.locked") == pollen::Value{false});
+  TEST_CHECK(!model.isVisible(setting("desktop_icons.locked")));
   TEST_CHECK(model.set(setting("desktop_icons.enabled"), true));
+  TEST_CHECK(model.isVisible(setting("desktop_icons.locked")));
   TEST_CHECK(model.set(setting("desktop_icons.insert_hint"), true));
+  TEST_CHECK(model.set(setting("desktop_icons.locked"), true));
+  TEST_CHECK(!model.isVisible(setting("desktop_icons.insert_hint")));
   TEST_CHECK(model.set(setting("desktop_icons.size"), std::string("Large")));
   TEST_CHECK(model.set(setting("desktop_icons.output"), std::string("HDMI-A-1")));
   TEST_CHECK(model.set(setting("notification.scale"), 63));
@@ -225,12 +230,16 @@ int main() {
   TEST_CHECK(server.overrides["desktop_icons"]["size"] == "large");
   TEST_CHECK(reopened.get("desktop_icons.enabled") == pollen::Value{true});
   TEST_CHECK(reopened.get("desktop_icons.insert_hint") == pollen::Value{true});
+  TEST_CHECK(reopened.get("desktop_icons.locked") == pollen::Value{true});
+  TEST_CHECK(reopened.set(setting("desktop_icons.locked"), false));
+  TEST_CHECK(reopened.isVisible(setting("desktop_icons.insert_hint")));
   TEST_CHECK(reopened.set(setting("desktop_icons.insert_hint"), false));
   TEST_CHECK(reopened.get("desktop_icons.output") == pollen::Value{std::string("HDMI-A-1")});
   TEST_CHECK(reopened.set(setting("desktop_icons.output"), std::string{}));
   TEST_CHECK(reopenedStore.save(reopened));
   TEST_CHECK(!server.overrides.at("desktop_icons").contains("output"));
   TEST_CHECK(!server.overrides.at("desktop_icons").contains("insert_hint"));
+  TEST_CHECK(!server.overrides.at("desktop_icons").contains("locked"));
   TEST_CHECK(reopened.get("desktop_icons.output") == pollen::Value{std::string{}});
   TEST_CHECK(reopened.set(setting("nightlight.temperature_day"), 4000));
   TEST_CHECK(reopenedStore.save(reopened));
@@ -504,7 +513,7 @@ int main() {
     server.overrides =
         json::parse(R"({"bar":{"work":{"monitor":{"desk":{"match":"DP-1","start":["screen_recorder_6"]}}}}})");
     auto& widgets = server.overrides["widget"];
-    for (auto name :
+    for (const auto* name :
          {"screen_recorder_2", "screen_recorder_3", "screen_recorder_4", "screen_recorder_5", "screen_recorder_6",
           "custom"}) {
       widgets[name] = {{"type", "screen_recorder"}, {"show_tooltip", false}};
@@ -519,7 +528,7 @@ int main() {
     TEST_CHECK(model.set(setting("bar.end"), StringList{reused}) && store.save(model));
     TEST_CHECK(widgets.at(reused) == json::parse(R"({"type":"screen_recorder"})"));
     TEST_CHECK(!widgets.contains("screen_recorder_3"));
-    for (auto name : {"screen_recorder_4", "screen_recorder_5", "screen_recorder_6", "custom"}) {
+    for (const auto* name : {"screen_recorder_4", "screen_recorder_5", "screen_recorder_6", "custom"}) {
       TEST_CHECK(widgets.at(name).at("show_tooltip") == false);
     }
     model.selectWidget(reused);
