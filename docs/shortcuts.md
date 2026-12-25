@@ -4,7 +4,7 @@ order: 5
 icon: keyboard
 label: Keyboard shortcuts
 references:
-  Panel shortcuts: reference/shell.md#keybinds
+  Desktop shortcuts: reference/shell.md#keybinds
   Global shortcuts: reference/shortcuts.md#keybinds
   File manager shortcuts: reference/luciole-shortcuts.md#browser-keybinds
 ---
@@ -25,11 +25,29 @@ The Super key usually has a Windows logo. On a Mac keyboard, try Command. The sh
 | Go to a workspace | **Super + 1** through **9** |
 | Take a window to that workspace | **Super + Shift + 1** through **9** |
 
+## Work with desktop icons
+
+Click an icon or empty space on the display you want to use. The keyboard stays on that display when you move the pointer to another screen.
+
+| To do this | Press |
+| --- | --- |
+| Move between icons | **Arrow keys** |
+| Visit icons in order or go back | **Tab** or **Shift + Tab** |
+| Select all icons on this display | **Ctrl + A** |
+| Clear the selection | **Esc** |
+| Open the selection | **Enter** or **Space** |
+| Rename one item | **F2** |
+| Copy or cut the selection | **Ctrl + C** or **Ctrl + X** |
+| Paste onto the desktop | **Ctrl + V** |
+| Move the selection to Trash | **Delete** |
+
+Deleting a shortcut moves only the shortcut to Trash. See [Desktop icons](reference/desktop.md#desktopicons) for details.
+
 ## Navigate a panel
 
 Press **Tab** to move between controls. Use the arrow keys to move through a list, **Enter** to choose an item and **Esc** to close the panel. In Control Center, **Ctrl + Tab** changes tabs.
 
-## Change a shortcut in a panel
+## Change a desktop shortcut
 
 1. Open **Settings → Input & Shortcuts → Keyboard shortcuts → Desktop**.
 2. Select an existing shortcut to replace it or the empty slot to add another.

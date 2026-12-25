@@ -19,6 +19,9 @@ enum class KeybindAction : std::uint8_t {
   CategoryNext = 12,
   CategoryPrevious = 13,
   ParentFolder = 14,
+  Rename = 15,
+  Cut = 16,
+  Paste = 17,
 };
 
-inline constexpr auto kKeybindActionCount = static_cast<unsigned>(KeybindAction::ParentFolder) + 1;
+inline constexpr auto kKeybindActionCount = static_cast<unsigned>(KeybindAction::Paste) + 1;

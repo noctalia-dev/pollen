@@ -14,7 +14,9 @@ Pollen shows the contents of your XDG Desktop folder. It skips hidden files and 
 
 Right-click an app in the launcher and choose **Add to Desktop** to copy its `.desktop` file into this folder. Pollen numbers duplicate filenames and keeps the app's display name. You can rename the copy independently of the installed app.
 
-Click an icon to select it, or drag a rectangle from empty space to select several. Drag any selected icon to move the group, even to another display. The group snaps to the nearest free space where it fits. Turn on **Show insert hint** to preview that position while dragging. Click empty space to clear the selection.
+Click an icon to select it, or drag a rectangle from empty space to select several. Use the [keyboard shortcuts](../shortcuts.md#work-with-desktop-icons) to navigate and manage icons on the focused display. Click empty space to clear the selection.
+
+Drag any selected icon to move the group, even to another display. The group snaps to the nearest free space where it fits. Turn on **Show insert hint** to preview that position while dragging.
 
 With desktop icons enabled, right-click empty space and choose **New Folder…**, **Paste** or **Paste as Link**. Pollen places the new items near the click on that display.
 

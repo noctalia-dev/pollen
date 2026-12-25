@@ -28,6 +28,9 @@ public:
   bool onPointerEvent(const PointerEvent& event);
 
 private:
+  enum class FileAction : std::int32_t { Open, Reveal, Cut, Copy, Rename, Trash, Properties };
+  void perform(FileAction action, DesktopIconSelection selection);
+  std::optional<FileDrag::Point> desktopPoint(wl_surface* surface, float x, float y) const;
   void open(wl_output* output, LayerSurface& parent, const PointerEvent& event);
   void handleDrop(FileDrag::Drop drop, std::shared_ptr<const ClipboardFiles> files);
   void paste(

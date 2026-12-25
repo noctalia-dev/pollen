@@ -450,7 +450,7 @@
       },
       "add": "Add shortcut",
       "advanced": "Advanced",
-      "app-hint": "Choose Desktop to change how you navigate panels. For shortcuts inside an app, use that app’s settings.",
+      "app-hint": "Choose Desktop for shortcuts that work with desktop icons and panels. For shortcuts inside an app, use that app’s settings.",
       "arguments": "Arguments",
       "behavior": "Behavior",
       "capture-unavailable": "Couldn’t capture keyboard input. Try recording the shortcut again.",
@@ -512,7 +512,7 @@
       "count-plural": "{count} shortcuts",
       "default": "Default",
       "desktop": "Desktop",
-      "desktop-hint": "These shortcuts work in desktop panels, the launcher and the screenshot tool.",
+      "desktop-hint": "These shortcuts work with desktop icons, panels, the launcher and the screenshot tool.",
       "duplicate-chord": "This action already uses that shortcut.",
       "edit": "Edit shortcut",
       "empty": "No shortcuts match.",
@@ -1027,7 +1027,7 @@
           "title": "Per-device settings"
         },
         "keybinds": {
-          "summary": "Choose shortcuts for apps, windows, workspaces and desktop panels.",
+          "summary": "Choose shortcuts for apps, windows, workspaces, desktop icons and panels.",
           "title": "Keyboard shortcuts"
         },
         "keyboard": {
@@ -2537,8 +2537,12 @@
           "description": "Copy the current selection to the clipboard.",
           "label": "Copy"
         },
+        "cut": {
+          "description": "Cut the selected desktop items to move them when you paste.",
+          "label": "Cut"
+        },
         "delete": {
-          "description": "Remove the selected item, such as a clipboard entry or notification.",
+          "description": "Move selected desktop items to the trash or remove an item from a panel.",
           "label": "Delete"
         },
         "down": {
@@ -2553,6 +2557,14 @@
           "description": "Go up one folder in the wallpaper gallery.",
           "label": "Parent folder"
         },
+        "paste": {
+          "description": "Paste files and folders onto the desktop.",
+          "label": "Paste"
+        },
+        "rename": {
+          "description": "Rename the selected desktop item.",
+          "label": "Rename"
+        },
         "right": {
           "description": "Move the selection one item to the right.",
           "label": "Move right"
@@ -2562,7 +2574,7 @@
           "label": "Save"
         },
         "select-all": {
-          "description": "Select the entire desktop when capturing a region.",
+          "description": "Select all icons on the focused display or all displays during region capture.",
           "label": "Select all"
         },
         "tab-next": {

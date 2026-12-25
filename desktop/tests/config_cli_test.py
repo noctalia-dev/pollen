@@ -57,7 +57,11 @@ class DesktopConfig(unittest.TestCase):
         def bindings():
             return tomllib.loads(self.cli('config', 'export').stdout)['keybinds']
 
-        self.assertEqual(bindings()['parent_folder'], ['Alt+Up'])
+        defaults = bindings()
+        self.assertEqual(defaults['parent_folder'], ['Alt+Up'])
+        self.assertEqual(defaults['rename'], ['F2'])
+        self.assertEqual(defaults['cut'], ['Ctrl+x'])
+        self.assertEqual(defaults['paste'], ['Ctrl+v'])
         self.user.mkdir()
         (self.user / 'config.toml').write_text('[keybinds]\nparent_folder = "F8"\n')
         self.overrides.parent.mkdir()

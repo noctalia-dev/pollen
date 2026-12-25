@@ -27,7 +27,7 @@ DesktopNameDialog::DesktopNameDialog(WaylandConnection& wayland, RenderContext& 
         m_parent->setKeyboardInteractivity(LayerShellKeyboard::Exclusive);
       },
       [this](wl_surface*) {
-        m_parent->setKeyboardInteractivity(LayerShellKeyboard::None);
+        m_parent->setKeyboardInteractivity(LayerShellKeyboard::OnDemand);
         m_parent->setLayer(LayerShellLayer::Background);
       },
       [this] {

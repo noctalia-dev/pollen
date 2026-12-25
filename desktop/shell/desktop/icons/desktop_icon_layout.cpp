@@ -7,6 +7,7 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -72,6 +73,61 @@ void DesktopIconLayout::renamed(const std::filesystem::path& from, const std::fi
 
 bool DesktopIconLayout::Grid::fits(Cell cell) const {
   return cell.column >= 0 && cell.column < m_columns && cell.row >= 0 && cell.row < m_rows;
+}
+
+void DesktopIconLayout::Grid::navigate(KeybindAction action, Selection& selection, int& firstColumn, bool rtl) const {
+  if (action == KeybindAction::Cancel || action == KeybindAction::SelectAll) {
+    selection.clear();
+    if (action == KeybindAction::SelectAll) {
+      for (const auto& [cell, index] : m_slots) {
+        selection.insert(selection.end(), cell);
+      }
+    }
+    return;
+  }
+  if (m_slots.empty()) {
+    return;
+  }
+  auto target = m_slots.lower_bound({firstColumn, 0});
+  if (target == m_slots.end()) {
+    target = m_slots.begin();
+  }
+  if (action == KeybindAction::TabPrevious) {
+    target = m_slots.lower_bound(selection.empty() ? Cell{firstColumn + m_visibleColumns, 0} : *selection.begin());
+    target = std::prev(target == m_slots.begin() ? m_slots.end() : target);
+  } else if (action == KeybindAction::TabNext) {
+    if (!selection.empty()) {
+      target = m_slots.upper_bound(*selection.rbegin());
+      if (target == m_slots.end()) {
+        target = m_slots.begin();
+      }
+    }
+  } else if (selection.size() == 1) {
+    const auto from = *selection.begin();
+    const bool horizontal = action == KeybindAction::Left || action == KeybindAction::Right;
+    const bool forward = horizontal ? (action == KeybindAction::Right) != rtl : action == KeybindAction::Down;
+    // Prefer a straight line across gaps. Fall back to the closest row or column on sparse desktops.
+    auto best = std::pair{std::numeric_limits<int>::max(), std::numeric_limits<int>::max()};
+    target = m_slots.find(from);
+    for (auto it = m_slots.begin(); it != m_slots.end(); ++it) {
+      const int dx = it->first.column - from.column;
+      const int dy = it->first.row - from.row;
+      const int along = horizontal ? dx : dy;
+      if (along == 0 || (along > 0) != forward) {
+        continue;
+      }
+      const auto score = std::pair{std::abs(horizontal ? dy : dx), std::abs(along)};
+      if (score < best) {
+        best = score;
+        target = it;
+      }
+    }
+  }
+  if (target != m_slots.end()) {
+    const auto cell = target->first;
+    selection = {cell};
+    firstColumn = std::clamp(firstColumn, cell.column - m_visibleColumns + 1, cell.column);
+  }
 }
 
 bool DesktopIconLayout::setOutputs(std::vector<std::string> outputs, const std::string& preferred) {

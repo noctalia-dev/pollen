@@ -253,6 +253,7 @@ struct DesktopIcons::Grid {
                 .anchor =
                     LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
                 .exclusiveZone = 0,
+                .keyboard = LayerShellKeyboard::OnDemand,
             }
         ) {}
 
@@ -532,7 +533,7 @@ struct DesktopIcons::Grid {
     paint(dx, dy);
   }
 
-  void select(std::optional<Cell> cell) {
+  void clearOtherDisplays() {
     for (auto& [otherOutput, other] : owner.m_grids) {
       if (otherOutput != output && !other->selected.empty()) {
         other->selected.clear();
@@ -542,12 +543,25 @@ struct DesktopIcons::Grid {
         }
       }
     }
+  }
+
+  void select(std::optional<Cell> cell) {
+    clearOtherDisplays();
     if (!cell) {
       selected.clear();
       lastClick.clear();
     } else if (!selected.contains(*cell)) {
       selected = {*cell};
     }
+  }
+
+  DesktopIconSelection selection(Cell anchor, int x, int y) const {
+    DesktopIconSelection result{.output = output, .x = originX + x, .y = originY + y, .anchor = anchor};
+    result.files.reserve(selected.size());
+    for (const auto cell : selected) {
+      result.files.push_back(owner.m_folder.files()[positions.slots().at(cell)]);
+    }
+    return result;
   }
 
   void button(bool down, float x, float y, std::optional<Cell> cell, std::uint32_t serial) {
@@ -802,6 +816,35 @@ void DesktopIcons::endDrag(bool dropped) {
   }
 }
 
+void DesktopIcons::navigate(wl_output* output, KeybindAction action) {
+  const auto it = m_grids.find(output);
+  if (it == m_grids.end() || it->second->press || it->second->cellWidth == 0) {
+    return;
+  }
+  auto& grid = *it->second;
+  grid.clearOtherDisplays();
+  grid.lastClick.clear();
+  const auto before = grid.column;
+  grid.positions.navigate(action, grid.selected, grid.column, Style::rtl());
+  if (before != grid.column) {
+    grid.surface.requestLayout();
+  } else {
+    grid.paint();
+  }
+}
+
+std::optional<DesktopIconSelection> DesktopIcons::keyboardSelection(wl_output* output) {
+  const auto it = m_grids.find(output);
+  if (it == m_grids.end() || it->second->press || it->second->selected.empty() || it->second->cellWidth == 0) {
+    return std::nullopt;
+  }
+  auto& grid = *it->second;
+  grid.lastClick.clear();
+  const auto cell = *grid.selected.begin();
+  const auto rect = grid.frame(cell);
+  return grid.selection(cell, static_cast<int>(rect.x + rect.width / 2), static_cast<int>(rect.y + rect.height / 2));
+}
+
 std::optional<DesktopIconSelection> DesktopIcons::selectForMenu(const PointerEvent& event) {
   auto* surface = event.surface ? event.surface : m_wayland.lastPointerSurface();
   for (auto& [output, grid] : m_grids) {
@@ -815,16 +858,7 @@ std::optional<DesktopIconSelection> DesktopIcons::selectForMenu(const PointerEve
     grid->select(cell);
     grid->lastClick.clear();
     grid->paint();
-    DesktopIconSelection result{
-        .output = output,
-        .x = grid->originX + static_cast<int>(event.sx),
-        .y = grid->originY + static_cast<int>(event.sy),
-        .anchor = *cell
-    };
-    for (const auto selected : grid->selected) {
-      result.files.push_back(m_folder.files()[grid->positions.slots().at(selected)]);
-    }
-    return result;
+    return grid->selection(*cell, static_cast<int>(event.sx), static_cast<int>(event.sy));
   }
   return std::nullopt;
 }

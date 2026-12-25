@@ -167,22 +167,25 @@ thickness = 0
 
 ## `[keybinds]`
 
-These shortcuts work inside panels. Umbriel handles [global shortcuts and hot corners](shortcuts.md).
+These shortcuts work with [desktop icons](desktop.md#desktopicons), panels and the screenshot tool. Umbriel handles [global shortcuts and hot corners](shortcuts.md).
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `cancel` | string array | `["Escape"]` | Close the current panel or cancel an action. |
 | `category_next` | string array | `["Ctrl+Tab"]` | Move to the next launcher category or Control Center tab. |
 | `category_previous` | string array | `["Ctrl+Shift+ISO_Left_Tab"]` | Move to the previous launcher category or Control Center tab. |
-| `copy` | string array | `["Ctrl+c"]` | Copy the selected region or item (for example, force a screenshot region to copy). |
-| `delete` | string array | `["Delete"]` | Delete the selected item after confirmation (for example, a clipboard history entry). |
+| `copy` | string array | `["Ctrl+c"]` | Copy the selected items or screenshot region. |
+| `cut` | string array | `["Ctrl+x"]` | Cut selected desktop items for moving when pasted. |
+| `delete` | string array | `["Delete"]` | Move selected desktop items to Trash immediately or remove the selected item in a panel. |
 | `down` | string array | `["Down"]` | Move down in the current selection. |
 | `left` | string array | `["Left"]` | Move left in the current selection. |
 | `parent_folder` | string array | `["Alt+Up"]` | Go up one folder in the wallpaper gallery. |
+| `paste` | string array | `["Ctrl+v"]` | Paste files and folders onto the focused desktop. |
+| `rename` | string array | `["F2"]` | Rename one selected desktop item. |
 | `right` | string array | `["Right"]` | Move right in the current selection. |
 | `save` | string array | `["Ctrl+s"]` | Save the selected region or item to a file. |
-| `select_all` | string array | `["Ctrl+a"]` | Select the whole desktop (every monitor) during region screenshot capture. |
-| `tab_next` | string array | `["Tab"]` | Move to the next pane. |
-| `tab_previous` | string array | `["Shift+ISO_Left_Tab"]` | Move to the previous pane. |
+| `select_all` | string array | `["Ctrl+a"]` | Select all icons on the focused display or all displays during region screenshot capture. |
+| `tab_next` | string array | `["Tab"]` | Move to the next desktop icon or pane. |
+| `tab_previous` | string array | `["Shift+ISO_Left_Tab"]` | Move to the previous desktop icon or pane. |
 | `up` | string array | `["Up"]` | Move up in the current selection. |
 | `validate` | string array | `["Return", "KP_Enter", "space"]` | Activate the selected item or confirm a choice. |

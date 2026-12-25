@@ -42,6 +42,9 @@ namespace pollen::desktop::ipc::keybinds {
       Action{KeybindAction::SelectAll, "select_all", chords<KeyChord{XKB_KEY_a, KeyMod::Ctrl}>},
       Action{KeybindAction::Delete, "delete", chords<KeyChord{XKB_KEY_Delete}>},
       Action{KeybindAction::ParentFolder, "parent_folder", chords<KeyChord{XKB_KEY_Up, KeyMod::Alt}>},
+      Action{KeybindAction::Rename, "rename", chords<KeyChord{XKB_KEY_F2}>},
+      Action{KeybindAction::Cut, "cut", chords<KeyChord{XKB_KEY_x, KeyMod::Ctrl}>},
+      Action{KeybindAction::Paste, "paste", chords<KeyChord{XKB_KEY_v, KeyMod::Ctrl}>},
   };
 
   inline std::span<const KeyChord> defaultKeybindSet(KeybindAction action) {

@@ -29,7 +29,14 @@
 
 namespace {
   constexpr Logger kLog("desktop-menu");
-  enum class FileAction : std::int32_t { Open, Reveal, Cut, Copy, Rename, Trash, Properties };
+
+  LayerShellKeyboard desktopKeyboard(const ConfigService& config) {
+    return config.config().desktopIcons.enabled ? LayerShellKeyboard::OnDemand : LayerShellKeyboard::None;
+  }
+
+  FileTransferAction pasteAction(const ClipboardFiles& files) {
+    return files.cut ? FileTransferAction::Move : FileTransferAction::Copy;
+  }
 
   void trash(std::vector<DesktopFile> files) {
     std::thread([files = std::move(files)] {
@@ -60,6 +67,23 @@ DesktopMenu::DesktopMenu(
     : m_wayland(wayland), m_config(config), m_panels(panels), m_widgets(widgets), m_clipboard(clipboard),
       m_icons(icons), m_menu(wayland, renderer),
       m_nameDialog(std::make_unique<DesktopNameDialog>(wayland, renderer, config)) {
+  m_config.addReloadCallback(
+      [this] {
+        if (!m_config.lastChange().desktopIcons) {
+          return;
+        }
+        if (!m_config.config().desktopIcons.enabled) {
+          m_menu.close();
+          m_nameDialog->destroyPopup();
+        }
+        for (auto& [output, input] : m_inputs) {
+          if (input->keyboardInteractivity() != LayerShellKeyboard::Exclusive) {
+            input->setKeyboardInteractivity(desktopKeyboard(m_config));
+          }
+        }
+      },
+      "desktop-input"
+  );
   m_wayland.extension<FileDrag>().bind(
       &m_clipboard,
       {
@@ -67,12 +91,7 @@ DesktopMenu::DesktopMenu(
             if (!m_config.config().desktopIcons.enabled || m_widgets.isEditing() || (!internal && m_pasting)) {
               return std::nullopt;
             }
-            for (const auto& [output, input] : m_inputs) {
-              if (input->wlSurface() == surface) {
-                return FileDrag::Point{output, x, y};
-              }
-            }
-            return m_icons.dropPoint(surface, x, y);
+            return desktopPoint(surface, x, y);
           },
           .preview = [this](auto point) { m_icons.previewDrag(point); },
           .end = [this](bool dropped) { m_icons.endDrag(dropped); },
@@ -123,6 +142,7 @@ void DesktopMenu::onOutputChange() {
             .anchor =
                 LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
             .exclusiveZone = -1,
+            .keyboard = desktopKeyboard(m_config),
         }
     );
     input->setConfigureCallback([surface = input.get(), pixel](std::uint32_t, std::uint32_t) {
@@ -141,12 +161,67 @@ void DesktopMenu::onOutputChange() {
   }
 }
 
+std::optional<FileDrag::Point> DesktopMenu::desktopPoint(wl_surface* surface, float x, float y) const {
+  if (!surface) {
+    return std::nullopt;
+  }
+  for (const auto& [output, input] : m_inputs) {
+    if (input->wlSurface() == surface) {
+      return FileDrag::Point{output, x, y};
+    }
+  }
+  return m_icons.dropPoint(surface, x, y);
+}
+
 bool DesktopMenu::onKeyboardEvent(const KeyboardEvent& event) {
-  if (!m_nameDialog->isOpen()) {
+  if (m_nameDialog->isOpen()) {
+    m_nameDialog->onKeyboardEvent(event);
+    return true;
+  }
+  if (!event.pressed || event.preedit || !m_config.config().desktopIcons.enabled || m_widgets.isEditing()) {
     return false;
   }
-  m_nameDialog->onKeyboardEvent(event);
-  return true;
+  const auto point = desktopPoint(m_wayland.lastKeyboardSurface(), 0, 0);
+  if (!point) {
+    return false;
+  }
+  const auto matches = [&](KeybindAction action) {
+    return m_config.matchesKeybind(action, event.sym, event.modifiers);
+  };
+  for (const auto action :
+       {KeybindAction::Left, KeybindAction::Right, KeybindAction::Up, KeybindAction::Down, KeybindAction::TabNext,
+        KeybindAction::TabPrevious, KeybindAction::SelectAll, KeybindAction::Cancel}) {
+    if (matches(action)) {
+      m_icons.navigate(point->output, action);
+      return true;
+    }
+  }
+  if (event.repeat) {
+    return false;
+  }
+  if (matches(KeybindAction::Paste)) {
+    if (const auto files = m_clipboard.clipboardFiles()) {
+      const auto pointer = desktopPoint(
+          m_wayland.lastPointerSurface(), static_cast<float>(m_wayland.lastPointerX()),
+          static_cast<float>(m_wayland.lastPointerY())
+      );
+      const auto target = pointer && pointer->output == point->output ? *pointer : *point;
+      paste(point->output, static_cast<int>(target.x), static_cast<int>(target.y), files, pasteAction(*files), false);
+    }
+    return true;
+  }
+  for (const auto& [binding, action] :
+       {std::pair{KeybindAction::Validate, FileAction::Open}, std::pair{KeybindAction::Copy, FileAction::Copy},
+        std::pair{KeybindAction::Cut, FileAction::Cut}, std::pair{KeybindAction::Rename, FileAction::Rename},
+        std::pair{KeybindAction::Delete, FileAction::Trash}}) {
+    if (matches(binding)) {
+      if (auto selection = m_icons.keyboardSelection(point->output)) {
+        perform(action, std::move(*selection));
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
 bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
@@ -312,9 +387,8 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
     case Action::Paste:
     case Action::PasteLink:
       if (auto files = selection.lock(); files && files == m_clipboard.clipboardFiles()) {
-        const auto operation = static_cast<Action>(entry.id) == Action::PasteLink ? FileTransferAction::Link
-            : files->cut                                                          ? FileTransferAction::Move
-                                                                                  : FileTransferAction::Copy;
+        const auto operation =
+            static_cast<Action>(entry.id) == Action::PasteLink ? FileTransferAction::Link : pasteAction(*files);
         paste(output, x, y, std::move(files), operation, false);
       }
       break;
@@ -413,57 +487,67 @@ void DesktopMenu::openIcons(DesktopIconSelection selection, std::uint32_t serial
   entries.push_back({.separator = true});
   entries.push_back(item(FileAction::Properties, i18n::tr("desktop-menu.properties"), "info-circle"));
 
-  m_menu.setOnActivate([this, output = selection.output, cell = selection.anchor,
-                        files = std::move(selection.files)](const ContextMenuControlEntry& entry) mutable {
-    const auto parent = m_inputs.find(output);
-    if (parent == m_inputs.end()) {
+  auto* const output = selection.output;
+  const auto x = selection.x;
+  const auto y = selection.y;
+  m_menu.setOnActivate([this, selection = std::move(selection)](const ContextMenuControlEntry& entry) mutable {
+    perform(static_cast<FileAction>(entry.id), std::move(selection));
+  });
+  show(output, *it->second, serial, x, y, std::move(entries));
+}
+
+void DesktopMenu::perform(FileAction action, DesktopIconSelection selection) {
+  auto* const output = selection.output;
+  const auto parent = m_inputs.find(output);
+  if (parent == m_inputs.end() || selection.files.empty()) {
+    return;
+  }
+  auto& files = selection.files;
+  switch (action) {
+  case FileAction::Open:
+    m_icons.open(output, std::move(files));
+    break;
+  case FileAction::Rename: {
+    if (files.size() != 1 || !files.front().canRename) {
       return;
     }
-    const auto action = static_cast<FileAction>(entry.id);
-    switch (action) {
-    case FileAction::Open:
-      m_icons.open(output, std::move(files));
-      break;
-    case FileAction::Rename: {
-      const auto from = files.front().path;
-      m_nameDialog->open(
-          output, *parent->second, std::move(files.front()),
-          [this, from, cell](const std::filesystem::path& to) { m_icons.renamed(from, to, cell); }
-      );
-      break;
+    const auto from = files.front().path;
+    m_nameDialog->open(
+        output, *parent->second, std::move(files.front()),
+        [this, from, cell = selection.anchor](const std::filesystem::path& to) { m_icons.renamed(from, to, cell); }
+    );
+    break;
+  }
+  case FileAction::Trash:
+    trash(std::move(files));
+    break;
+  case FileAction::Cut:
+  case FileAction::Copy:
+  case FileAction::Properties:
+  case FileAction::Reveal: {
+    std::vector<std::filesystem::path> paths;
+    paths.reserve(files.size());
+    for (const auto& file : files) {
+      paths.push_back(file.path);
     }
-    case FileAction::Trash:
-      trash(std::move(files));
-      break;
-    case FileAction::Cut:
-    case FileAction::Copy:
-    case FileAction::Properties:
-    case FileAction::Reveal: {
-      std::vector<std::filesystem::path> paths;
-      paths.reserve(files.size());
-      for (const auto& file : files) {
-        paths.push_back(file.path);
-      }
-      if (action == FileAction::Cut || action == FileAction::Copy) {
-        if (!m_clipboard.copyFiles({std::move(paths), action == FileAction::Cut})) {
-          notify::error("Pollen Desktop", i18n::tr("desktop-menu.clipboard-failed"), "");
-        }
-        break;
-      }
-      const auto token = m_wayland.requestActivationToken(parent->second->wlSurface());
-      const auto operation =
-          action == FileAction::Properties ? net::FileManagerAction::Properties : net::FileManagerAction::Reveal;
-      const auto failed = [] {
-        notify::error("Pollen Desktop", i18n::tr("desktop-menu.open-failed"), i18n::tr("desktop-menu.manager-failed"));
-      };
-      if (!net::fileManager(operation, paths, token, failed)) {
-        failed();
+    if (action == FileAction::Cut || action == FileAction::Copy) {
+      if (!m_clipboard.copyFiles({std::move(paths), action == FileAction::Cut})) {
+        notify::error("Pollen Desktop", i18n::tr("desktop-menu.clipboard-failed"), "");
       }
       break;
     }
+    const auto token = m_wayland.requestActivationToken(parent->second->wlSurface());
+    const auto operation =
+        action == FileAction::Properties ? net::FileManagerAction::Properties : net::FileManagerAction::Reveal;
+    const auto failed = [] {
+      notify::error("Pollen Desktop", i18n::tr("desktop-menu.open-failed"), i18n::tr("desktop-menu.manager-failed"));
+    };
+    if (!net::fileManager(operation, paths, token, failed)) {
+      failed();
     }
-  });
-  show(selection.output, *it->second, serial, selection.x, selection.y, std::move(entries));
+    break;
+  }
+  }
 }
 
 void DesktopMenu::show(
@@ -480,11 +564,11 @@ void DesktopMenu::show(
               .attach = LayerShell::popupAttach(parent.layerSurface()),
               .output = output,
               .keyboardGrab =
-                  [&parent] {
+                  [this, &parent] {
                     parent.setLayer(LayerShellLayer::Overlay);
                     parent.setKeyboardInteractivity(LayerShellKeyboard::OnDemand);
-                    return [&parent] {
-                      parent.setKeyboardInteractivity(LayerShellKeyboard::None);
+                    return [this, &parent] {
+                      parent.setKeyboardInteractivity(desktopKeyboard(m_config));
                       parent.setLayer(LayerShellLayer::Background);
                     };
                   },

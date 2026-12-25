@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/input/keybind_action.h"
+
 #include <compare>
 #include <filesystem>
 #include <map>
@@ -40,6 +42,7 @@ public:
     explicit Grid(std::string output) : m_output(std::move(output)) {}
     const auto& slots() const { return m_slots; }
     int maxScroll() const { return m_columns - m_visibleColumns; }
+    void navigate(KeybindAction action, Selection& selection, int& firstColumn, bool rtl) const;
     std::optional<Cell> snap(
         const Grid* source, const Selection& selection, int firstColumn, float dx, float dy, float width, float height
     ) const;

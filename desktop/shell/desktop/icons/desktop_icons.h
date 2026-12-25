@@ -34,6 +34,8 @@ public:
   void requestLayout();
   void requestRedraw();
   bool onPointerEvent(const PointerEvent& event);
+  void navigate(wl_output* output, KeybindAction action);
+  std::optional<DesktopIconSelection> keyboardSelection(wl_output* output);
   std::optional<DesktopIconSelection> selectForMenu(const PointerEvent& event);
   void open(wl_output* output, std::vector<DesktopFile> files);
   void renamed(const std::filesystem::path& from, const std::filesystem::path& to, DesktopIconCell cell);

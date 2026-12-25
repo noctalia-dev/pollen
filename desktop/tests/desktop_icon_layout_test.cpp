@@ -58,6 +58,45 @@ namespace {
     TEST_CHECK(grid.slots().at({0, 0}) == 0);
   }
 
+  void navigation(const fs::path& state) {
+    const std::vector<DesktopFile> files{{.path = "a"}, {.path = "b"}, {.path = "c"}, {.path = "d"}};
+    std::ofstream(state) << R"({"a":[0,0],"b":[0,2],"c":[1,1],"d":[0,0,"DP-2"]})";
+    DesktopIconLayout layout(state);
+    layout.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    DesktopIconLayout::Grid grid("DP-1");
+    layout.arrange(grid, files, 2, 3);
+    int column = 0;
+    Selection selected;
+    const auto navigate = [&](KeybindAction action, bool rtl = false) { grid.navigate(action, selected, column, rtl); };
+    navigate(KeybindAction::Down);
+    TEST_CHECK(selected == Selection{{0, 0}});
+    navigate(KeybindAction::Down);
+    TEST_CHECK(selected == Selection{{0, 2}});
+    navigate(KeybindAction::Right);
+    TEST_CHECK(selected == Selection{{1, 1}});
+    navigate(KeybindAction::Right);
+    TEST_CHECK(selected == Selection{{1, 1}});
+    navigate(KeybindAction::Right, true);
+    TEST_CHECK(selected == Selection{{0, 0}});
+    navigate(KeybindAction::TabPrevious);
+    TEST_CHECK(selected == Selection{{1, 1}});
+    navigate(KeybindAction::TabNext);
+    TEST_CHECK(selected == Selection{{0, 0}});
+    navigate(KeybindAction::SelectAll);
+    TEST_CHECK(selected == Selection{{0, 0}, {0, 2}, {1, 1}});
+    navigate(KeybindAction::Cancel);
+    TEST_CHECK(selected.empty());
+
+    layout.arrange(grid, files, 1, 2);
+    navigate(KeybindAction::TabNext);
+    navigate(KeybindAction::Right);
+    TEST_CHECK(column == 1 && selected == Selection{{1, 1}});
+    navigate(KeybindAction::Left);
+    TEST_CHECK(column == 0 && selected == Selection{{0, 1}});
+    navigate(KeybindAction::SelectAll);
+    TEST_CHECK(selected.size() == 3);
+  }
+
   void displays(const fs::path& state) {
     std::vector<DesktopFile> files{{.path = "a"}, {.path = "b"}, {.path = "c"}, {.path = "d"}};
     DesktopIconLayout layout(state);
@@ -172,6 +211,7 @@ int main() {
   TEST_CHECK(::mkdtemp(pattern.data()));
   const fs::path dir = pattern;
   groupMoves(dir / "layout.json");
+  navigation(dir / "navigation.json");
   displays(dir / "displays.json");
   createdItems(dir / "created.json");
   overflow(dir / "overflow.json");
