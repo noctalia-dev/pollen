@@ -584,6 +584,13 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.bars().size() == 1 && model.get("bar.thickness") == Value{34});
   TEST_CHECK((model.get("bar.start") == Value{StringList{"wallpaper", "workspaces"}}));
 
+  TEST_CHECK(model.get("shell.panel.wallpaper_placement") == Value{"Fullscreen"});
+  TEST_CHECK(!model.isVisible(setting("shell.panel.wallpaper_position")));
+  TEST_CHECK(model.set(setting("shell.panel.wallpaper_placement"), std::string("Attached")));
+  TEST_CHECK(model.isVisible(setting("shell.panel.wallpaper_position")));
+  save();
+  TEST_CHECK(store.read()->effective.at("shell").at("panel").at("wallpaper_placement") == "attached");
+  TEST_CHECK(model.set(setting("shell.panel.wallpaper_placement"), std::string("Fullscreen")));
   TEST_CHECK(model.set(setting("shell.panel.transparency_mode"), std::string("Glass")));
   save();
   TEST_CHECK(store.read()->effective.at("shell").at("panel").at("transparency_mode") == "glass");

@@ -11,6 +11,7 @@
 
 class Button;
 class Collapsible;
+class ConfigService;
 class Flex;
 class Label;
 class Node;
@@ -26,6 +27,8 @@ namespace ui {
 }
 
 namespace control_center {
+
+  void openWallpaperPicker(const ConfigService* config);
 
   // Shared logical sizes. Each host applies its content scale once.
   inline constexpr float kBaseWidth = 700.0F;

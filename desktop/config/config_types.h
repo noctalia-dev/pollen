@@ -505,11 +505,18 @@ float detachedPanelBackgroundOpacityForTransparencyMode(PanelTransparencyMode mo
 enum class PanelPlacement : std::uint8_t {
   Attached = 0,
   Floating = 1,
+  Fullscreen = 2,
 };
 
 constexpr EnumOption<PanelPlacement> kPanelPlacements[] = {
     {PanelPlacement::Attached, "attached", "settings.options.shell.panel-placement.attached"},
     {PanelPlacement::Floating, "floating", "settings.options.shell.panel-placement.floating"},
+};
+
+constexpr EnumOption<PanelPlacement> kWallpaperPlacements[] = {
+    kPanelPlacements[0],
+    kPanelPlacements[1],
+    {PanelPlacement::Fullscreen, "fullscreen", "settings.options.shell.panel-placement.fullscreen"},
 };
 
 // Screen-anchor tokens for a floating panel's `<panel>_position`. "auto" keeps the

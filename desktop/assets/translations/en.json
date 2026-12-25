@@ -1449,6 +1449,7 @@
           "top": "Top"
         },
         "panel-placement": {
+          "fullscreen": "Fullscreen",
           "attached": "Attached",
           "floating": "Floating"
         },
@@ -2466,7 +2467,7 @@
           "label": "Transparency"
         },
         "wallpaper-show-names": {
-          "description": "Caption each thumbnail with its file name in the wallpaper picker.",
+          "description": "Show the highlighted file name in fullscreen or captions below compact thumbnails.",
           "label": "Show File Names"
         }
       },
@@ -4779,6 +4780,7 @@
   "wallpaper": {
     "panel": {
       "all-monitors": "All displays",
+      "close": "Close",
       "choose-color": "Solid color",
       "choose-folder": "Choose a folder",
       "color-title": "Wallpaper color",

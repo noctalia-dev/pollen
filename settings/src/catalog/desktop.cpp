@@ -140,17 +140,23 @@ namespace pollen {
                {"wallpaper", "wallpaper-picker"}
            }) {
         Section panel{out, desktop, "panels", label, "shell.panel."};
-        const bool attached = key == "control_center" || key == "session" || key == "wallpaper";
-        panel.segments(key + "_placement", {"Floating", "Attached"}, attached ? 1 : 0).desktopChoices();
-        panel
-            .select(
-                key + "_position",
-                {"Automatic", "Center", "Top left", "Top center", "Top right", "Center left", "Center right",
-                 "Bottom left", "Bottom center", "Bottom right"},
-                attached ? 0 : 1
-            )
-            .desktopChoices()
-            .desktopToken("Automatic", "auto");
+        const bool wallpaper = key == "wallpaper";
+        const bool attached = key == "control_center" || key == "session";
+        if (wallpaper) {
+          panel.segments(key + "_placement", {"Fullscreen", "Floating", "Attached"}).desktopChoices();
+        } else {
+          panel.segments(key + "_placement", {"Floating", "Attached"}, attached ? 1 : 0).desktopChoices();
+        }
+        auto& position = panel.select(
+            key + "_position",
+            {"Automatic", "Center", "Top left", "Top center", "Top right", "Center left", "Center right", "Bottom left",
+             "Bottom center", "Bottom right"},
+            attached || wallpaper ? 0 : 1
+        );
+        position.desktopChoices().desktopToken("Automatic", "auto");
+        if (wallpaper) {
+          position.showUnless("shell.panel.wallpaper_placement", std::string("Fullscreen"));
+        }
       }
       Section center{out, desktop, "control-center", "control-center", "control_center."};
       namespace home = pollen::desktop::ipc::control_center;

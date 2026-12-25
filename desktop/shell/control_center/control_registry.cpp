@@ -17,6 +17,7 @@
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
 #include "shell/control_center/control_center_services.h"
+#include "shell/control_center/tab.h"
 #include "shell/keyboard_layout_label.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/wayland/shell_globals.h"
@@ -602,11 +603,15 @@ namespace {
 
   class WallpaperTile final : public ControlTile {
   public:
+    explicit WallpaperTile(const ConfigService* config) : m_config(config) {}
     std::string defaultLabel() const override { return i18n::tr("control-center.tiles.wallpaper"); }
     static constexpr std::string_view kIcon = "wallpaper-selector";
     std::string_view iconOn() const override { return kIcon; }
     std::string_view iconOff() const override { return kIcon; }
-    void onClick() override { openTab("wallpaper"); }
+    void onClick() override { control_center::openWallpaperPicker(m_config); }
+
+  private:
+    const ConfigService* m_config;
   };
 
   class SessionTile final : public ControlTile {
@@ -749,7 +754,7 @@ namespace {
           .labelKey = ReplayTile::kLabel,
           .icon = pollen::desktop::ipc::recording::replayIcon,
       }),
-      tile<WallpaperTile>({
+      tile<WallpaperTile, &ControlCenterServices::config>({
           .id = "tile:wallpaper",
           .labelKey = "control-center.tiles.wallpaper",
           .icon = WallpaperTile::kIcon,

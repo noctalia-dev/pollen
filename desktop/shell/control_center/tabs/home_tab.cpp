@@ -71,7 +71,14 @@ InputArea* HomeTab::link(Flex& row, std::string_view tab, std::vector<ItemPart> 
   }
   row.setStyleRadius(Style::radiusLg, contentScale());
   auto& area = addActionOverlay(
-      row, [tab] { openView(tab); },
+      row,
+      [this, tab] {
+        if (tab == "wallpaper") {
+          control_center::openWallpaperPicker(m_services.config);
+        } else {
+          openView(tab);
+        }
+      },
       {.style = {.restFill = restFill, .scale = contentScale()}, .parts = std::move(parts), .requestRedraw = [] {
          PanelManager::instance().requestRedraw();
        }}

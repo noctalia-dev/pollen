@@ -1,7 +1,9 @@
 #include "core/files/resource_paths.h"
 #include "core/timer_manager.h"
+#include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "tests/test_check.h"
 #include "tests/ui_test_renderer.h"
 #include "ui/controls/box.h"
@@ -21,6 +23,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <wayland-client-protocol.h>
 
 namespace {
   class Adapter final : public VirtualGridAdapter {
@@ -248,6 +251,41 @@ namespace {
     TEST_CHECK(adapter.activations == 0);
   }
 
+  void springScroll(Renderer& renderer) {
+    AnimationManager animations;
+    ScrollView scroll;
+    scroll.setAnimationManager(&animations);
+    scroll.setScrollSpringDuration(600);
+    scroll.setMinScrollWheelStep(60);
+    auto content = std::make_unique<Box>();
+    content->setSize(100, 1000);
+    scroll.content()->addChild(std::move(content));
+    scroll.arrange(renderer, {.width = 200, .height = 200});
+    scroll.setScrollOffset(200);
+    InputDispatcher input;
+    input.setSceneRoot(&scroll);
+    const auto wheel = [&](int steps) {
+      TEST_CHECK(input.pointerAxis(
+          50, 50, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, steps * 15, 0, steps * 120,
+          static_cast<float>(steps)
+      ));
+    };
+    // Queue two detents before the next frame, then reverse from the visible position.
+    wheel(1);
+    wheel(1);
+    TEST_NEAR(scroll.scrollTarget(), 320, 0.1F);
+    TEST_NEAR(scroll.scrollOffset(), 200, 0.1F);
+    wheel(-1);
+    TEST_NEAR(scroll.scrollTarget(), 140, 0.1F);
+    // Finger input takes over immediately and cancels the queued wheel motion.
+    TEST_CHECK(input.pointerAxis(50, 50, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_FINGER, 5, 0, 0, 0));
+    TEST_CHECK(scroll.scrollOffset() > 200);
+    TEST_NEAR(scroll.scrollTarget(), scroll.scrollOffset(), 0.1F);
+    const auto offset = scroll.scrollOffset();
+    animations.reduceMotion();
+    TEST_NEAR(scroll.scrollOffset(), offset, 0.1F);
+  }
+
   void horizontalReveal(Renderer& renderer) {
     ScrollView scroll;
     scroll.setOrientation(ScrollOrientation::Horizontal);
@@ -289,6 +327,7 @@ int main() {
     resourceAndGeometry(renderer);
     targetAndHover(renderer);
     areaAndDrag(renderer);
+    springScroll(renderer);
     horizontalReveal(renderer);
   } catch (const std::exception& error) {
     Style::setRtl(false);

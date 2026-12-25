@@ -91,7 +91,7 @@ struct ShellConfig {
     PanelPlacement launcherPlacement = PanelPlacement::Floating;
     PanelPlacement clipboardPlacement = PanelPlacement::Floating;
     PanelPlacement controlCenterPlacement = PanelPlacement::Attached;
-    PanelPlacement wallpaperPlacement = PanelPlacement::Attached;
+    PanelPlacement wallpaperPlacement = PanelPlacement::Fullscreen;
     PanelPlacement sessionPlacement = PanelPlacement::Attached;
     // Screen position per panel (one of kPanelPositions). An attached panel touches the bar,
     // screen frame or display edge there; a floating one keeps a gap. "auto" follows the bar,

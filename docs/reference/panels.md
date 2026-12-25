@@ -12,7 +12,7 @@ The launcher, the clipboard and Control Center share panel controls. For clipboa
 
 Toggle a panel again while it closes to reopen it in place. In the launcher, you can keep typing your search where you left off.
 
-Two settings decide where a panel opens:
+Two settings decide where a panel opens. The [wallpaper picker](../wallpaper.md) also supports `fullscreen`, which covers the output and ignores position and click anchors.
 
 - **Position** names a place on the screen. `auto` follows the bar you clicked. If you used a shortcut or Settings, it follows the bar with that panel’s widget, or the first bar if none has it.
 - **Placement** decides how it sits there. `attached` joins whatever is at that edge: a bar, the [screen frame](shell.md#shell.screen_frame.thickness) or the display edge. `floating` keeps a gap and never covers the frame.
@@ -47,9 +47,9 @@ When bars stack on the same edge, the panel opens on the desktop side of the sta
 | `session_position` | string | `"auto"` | Screen position of the session panel. |
 | `shadow` | bool | `true` | Use the window shadow on floating panels. |
 | `transparency_mode` | enum | `"solid"` | Choose `solid`, `soft` or `glass` for floating panel backgrounds and cards in Settings → Bars & Panels → Panels. |
-| `wallpaper_placement` | enum | `"attached"` | Attach the wallpaper panel to a bar or let it float. |
+| `wallpaper_placement` | enum | `"fullscreen"` | Use the fullscreen mosaic or choose `attached` or `floating` for a compact grid. |
 | `wallpaper_position` | string | `"auto"` | Screen position of the wallpaper panel. |
-| `wallpaper_show_names` | bool | `true` | Caption wallpaper picker thumbnails with file names. |
+| `wallpaper_show_names` | bool | `true` | Show the highlighted file name in fullscreen or captions below compact thumbnails. Fullscreen folders always show their names. |
 
 ## `[shell.launcher]`
 

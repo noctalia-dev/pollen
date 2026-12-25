@@ -1,7 +1,10 @@
 #include "shell/control_center/tab.h"
 
+#include "config/config_service.h"
+#include "core/deferred_call.h"
 #include "dbus/upower/upower_service.h"
 #include "i18n/i18n.h"
+#include "shell/panel/panel_manager.h"
 #include "ui/builders.h"
 #include "ui/controls/collapsible.h"
 #include "ui/controls/scroll_view.h"
@@ -10,6 +13,18 @@
 #include <utility>
 
 namespace control_center {
+  void openWallpaperPicker(const ConfigService* config) {
+    auto& panels = PanelManager::instance();
+    if (config && config->config().shell.panel.wallpaperPlacement == PanelPlacement::Fullscreen) {
+      // Switching surfaces destroys the Control Center input area that dispatched the click.
+      DeferredCall::callLater([] {
+        auto& manager = PanelManager::instance();
+        manager.showPanel("wallpaper", {.output = manager.attachedPanelOutput()});
+      });
+    } else {
+      panels.showPanel("control-center", {.context = "wallpaper"});
+    }
+  }
 
   std::string deviceDisplayName(const UPowerDeviceInfo& info) {
     if (!info.model.empty()) {

@@ -53,12 +53,11 @@ OpenPanel::OpenPanel(
   m_panel.prepareForBar(origin == bars.end() ? nullptr : origin->config, m_output);
 
   const PanelPlacement panelPlacement = m_panel.panelPlacement();
-  // Fill sizing is floating-only (see Panel::fillsWidth): every other placement sizes the
-  // surface from the panel's preferred extent.
+  const bool fullscreen = panelPlacement == PanelPlacement::Fullscreen;
   const bool floatingPlacement = panelPlacement == PanelPlacement::Floating;
-  const bool fillWidth = m_panel.fillsWidth() && floatingPlacement;
-  const bool fillHeight = m_panel.fillsHeight() && floatingPlacement;
-  if (!floatingPlacement && (m_panel.fillsWidth() || m_panel.fillsHeight())) {
+  const bool fillWidth = fullscreen || (m_panel.fillsWidth() && floatingPlacement);
+  const bool fillHeight = fullscreen || (m_panel.fillsHeight() && floatingPlacement);
+  if (panelPlacement == PanelPlacement::Attached && (m_panel.fillsWidth() || m_panel.fillsHeight())) {
     kLog.warn(
         "panel manager: \"{}\" uses fill sizing, which only applies to floating placement; opening at its preferred "
         "size",

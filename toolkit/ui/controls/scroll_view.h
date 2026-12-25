@@ -43,6 +43,9 @@ public:
   // content(), so callers need not clear it when they drop the node.
   void requestScrollIntoView(const Node* target, float margin = 0.0F);
   void scrollBy(float delta);
+  // Opt in to continuous wheel and keyboard motion. Drags and touchpad deltas stay direct.
+  void setScrollSpringDuration(float durationMs) noexcept { m_scrollSpringMs = durationMs; }
+  float scrollTarget() const noexcept { return m_scrollAnimId ? m_targetScrollOffset : m_scrollOffset; }
   // Lower bound for the distance one wheel detent scrolls, in logical px. Defaults to Style::scrollWheelStep.
   void setMinScrollWheelStep(float step) noexcept { m_minScrollWheelStep = step; }
   void setScrollbarVisible(bool visible);
@@ -133,6 +136,7 @@ private:
   float m_horizontalWidth = 0.0F;
   float m_horizontalOffset = 0.0F;
   float m_targetScrollOffset = 0.0F;
+  float m_scrollSpringMs = 0.0F;
   float m_maxScrollOffset = 0.0F;
   float m_contentScale = 1.0F;
   float m_minScrollWheelStep = Style::scrollWheelStep;

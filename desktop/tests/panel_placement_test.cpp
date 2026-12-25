@@ -210,6 +210,19 @@ namespace {
     TEST_CHECK(sourceBar({}, widgets, "wallpaper", "", "").empty());
   }
 
+  void testFullscreen() {
+    const auto top = bar("top", "top");
+    const std::array bars{slot(top)};
+    const auto p = resolve(request(PanelPlacement::Fullscreen, "bottom_right", "top"), bars);
+    TEST_CHECK(p.rect.x == 0 && p.rect.y == 0 && p.rect.width == kWidth && p.rect.height == kHeight);
+    TEST_CHECK(p.exclusiveZone == -1 && p.hostBar.empty());
+    TEST_CHECK(
+        p.anchor
+        == (LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right)
+    );
+    TEST_CHECK(p.marginTop == 0 && p.marginRight == 0 && p.marginBottom == 0 && p.marginLeft == 0);
+  }
+
   void testFill() {
     const auto top = bar("top", "top");
     const std::array bars{slot(top)};
@@ -230,5 +243,6 @@ int main() {
   testFloatingClearsFrameAndBars();
   testSourceBar();
   testFill();
+  testFullscreen();
   return 0;
 }

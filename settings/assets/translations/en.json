@@ -3424,7 +3424,7 @@
             "label": "Panel material"
           },
           "wallpaper-placement": {
-            "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
+            "description": "Browse a fullscreen mosaic or a compact grid in a panel.",
             "label": "Placement"
           },
           "wallpaper-position": {

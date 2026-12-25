@@ -18,6 +18,10 @@ You can use one image across your displays or choose a separate picture for each
 2. Click the folder name to browse another folder. Use **Gallery options** to include subfolders or change the sort order.
 3. If you have multiple screens, choose one or **All displays**. Click a picture to apply it or choose **Solid color**.
 
+In the fullscreen picker, point at a picture or use the arrow keys to highlight it. A checkmark shows the current wallpaper. Click a picture or press **Enter** to apply it. Press **Esc** to leave without changing it. Scroll through the whole folder with the mouse wheel or a touchpad.
+
+To use a compact grid, open **Settings → Bars & Panels → Panels → Wallpaper picker** and choose **Attached** or **Floating**.
+
 The gallery remembers the folder you choose, even after you sign out. Choosing a folder here leaves automatic rotation unchanged.
 
 You can also type **/wall** in the launcher to change the picture on every display.

@@ -129,6 +129,13 @@ void PanelReveal::applyDetached(const Frame& frame) const {
   if (frame.hidden) {
     return;
   }
+  if (frame.panel.panelPlacement() == PanelPlacement::Fullscreen) {
+    // Keep the blur covering the output throughout the fade and restore it
+    // when an external dialog returns control to the picker.
+    frame.surface.setAlphaBlur(true);
+    frame.root.setOpacity(m_progress);
+    return;
+  }
   // The fitted card can be off-center within its surface. Scale both layers about the card center.
   const float scale = std::lerp(0.92F, 1.0F, m_progress);
   const auto& card = frame.card;

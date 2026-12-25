@@ -119,6 +119,9 @@ ScrollView::ScrollView() {
     const float delta = data.scrollDelta(std::max(m_minScrollWheelStep, std::pow(extent, 2.0F / 3.0F)));
     if (data.axisSource == WL_POINTER_AXIS_SOURCE_FINGER) {
       setScrollOffset(m_scrollOffset + delta);
+    } else if (m_scrollSpringMs > 0 && delta * (scrollTarget() - m_scrollOffset) < 0) {
+      // A reversal should turn back from what is visible, discarding queued wheel steps.
+      animateScrollTo(m_scrollOffset + delta);
     } else {
       scrollBy(delta);
     }
@@ -174,8 +177,7 @@ void ScrollView::scrollBy(float delta) {
   if (delta == 0.0F) {
     return;
   }
-  const float base = m_scrollAnimId != 0 ? m_targetScrollOffset : m_scrollOffset;
-  animateScrollTo(clampOffset(base + delta));
+  animateScrollTo(scrollTarget() + delta);
 }
 
 void ScrollView::stopScrollAnimation() {
@@ -194,6 +196,11 @@ void ScrollView::animateScrollTo(float target, float durationMs) {
     return;
   }
 
+  const bool spring = durationMs <= 0.0F && m_scrollSpringMs > 0.0F;
+  if (spring && m_scrollAnimId && animationManager()->retargetSpring(m_scrollAnimId, clampedTarget)) {
+    m_targetScrollOffset = clampedTarget;
+    return;
+  }
   stopScrollAnimation();
   m_targetScrollOffset = clampedTarget;
 
@@ -208,7 +215,8 @@ void ScrollView::animateScrollTo(float target, float durationMs) {
       : std::clamp(distance * kScrollAnimMsPerPx, kMinScrollAnimDurationMs, static_cast<float>(Style::animNormal));
 
   m_scrollAnimId = animationManager()->animate(
-      m_scrollOffset, clampedTarget, resolvedDuration, Easing::EaseOutCubic,
+      m_scrollOffset, clampedTarget, spring ? m_scrollSpringMs : resolvedDuration,
+      spring ? Easing::CriticallyDampedSpring : Easing::EaseOutCubic,
       [this](float value) { applyScrollOffsetValue(value); }, [this] { m_scrollAnimId = 0; }, this
   );
   markPaintDirty();

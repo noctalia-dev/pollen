@@ -369,6 +369,15 @@ namespace panel_placement {
     return it != bars.end() ? it->config->name : std::string();
   }
 
-  Placement resolve(const Request& request, std::span<const BarSlot> bars) { return Resolver(request, bars).run(); }
+  Placement resolve(const Request& request, std::span<const BarSlot> bars) {
+    if (request.placement == PanelPlacement::Fullscreen) {
+      return {
+          .rect = {0, 0, std::max(1, request.outputWidth), std::max(1, request.outputHeight)},
+          .anchor = LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
+          .exclusiveZone = -1,
+      };
+    }
+    return Resolver(request, bars).run();
+  }
 
 } // namespace panel_placement

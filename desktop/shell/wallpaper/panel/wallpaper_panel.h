@@ -13,6 +13,7 @@ class Flex;
 class Input;
 class Label;
 class WaylandConnection;
+class WallpaperMosaic;
 
 namespace pollen::desktop::theme {
   class ThemeService;
@@ -29,6 +30,7 @@ public:
       WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
       pollen::desktop::theme::ThemeService* themeService
   );
+  void setFullscreen(bool fullscreen) { m_fullscreen = fullscreen; }
   std::unique_ptr<Flex> createHeaderActions() override;
   std::unique_ptr<Flex> create() override;
   const ScrollView* sizingScroll() const noexcept override { return m_grid ? &m_grid->scrollView() : nullptr; }
@@ -45,11 +47,13 @@ private:
   std::unique_ptr<Node> createTile() override;
   void bindTile(Node& node, std::size_t index, ItemState state) override;
   void onActivate(std::size_t index) override;
+  std::unique_ptr<Flex> createToolbar();
   std::unique_ptr<Flex> createOptions();
+  void updateCaption();
   void openFolder();
   void restoreFolder();
   void scan();
-  void updateEntries();
+  void updateEntries(bool filtering = false);
   void applyColorWallpaper();
   void applyWallpaperPath(const std::string& path);
   std::filesystem::path rootDirectoryForSelection() const;
@@ -70,6 +74,12 @@ private:
   Button* m_up = nullptr;
   Input* m_filter = nullptr;
   VirtualGridView* m_grid = nullptr;
+  bool m_fullscreen = false;
+  WallpaperMosaic* m_mosaic = nullptr;
+  bool m_compact = false;
+  Button* m_color = nullptr;
+  Flex* m_stage = nullptr;
+
   Label* m_status = nullptr;
   FileChooser m_chooser;
   std::string m_connector;
@@ -98,7 +108,8 @@ public:
   }
   float preferredWidth() const override { return scaled(control_center::kBaseWidth + WallpaperPicker::kExtraWidth); }
   float preferredHeight() const override { return scaled(WallpaperPicker::kMaxHeight); }
-  bool fitsContentHeight() const noexcept override { return true; }
+  bool hasDecoration() const override { return panelPlacement() != PanelPlacement::Fullscreen; }
+  bool fitsContentHeight() const noexcept override { return hasDecoration(); }
   float measureContentHeight(Renderer&, float) override;
   PanelPlacement panelPlacement() const noexcept override;
   LayerShellKeyboard keyboardMode() const override { return LayerShellKeyboard::Exclusive; }

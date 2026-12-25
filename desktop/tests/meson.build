@@ -171,6 +171,18 @@ test('desktop-dock',
   env: _desktop_env,
 )
 
+test('desktop-wallpaper-mosaic',
+  executable('desktop-wallpaper-mosaic-test',
+    'wallpaper_mosaic_test.cpp',
+    include_directories: _desktop_test_include,
+    dependencies: [toolkit_dep],
+    cpp_args: pollen_cpp_args,
+    build_by_default: false,
+  ),
+  suite: 'desktop',
+  env: _desktop_env,
+)
+
 test('desktop-panel-placement',
   executable('desktop-panel-placement-test',
     'panel_placement_test.cpp',

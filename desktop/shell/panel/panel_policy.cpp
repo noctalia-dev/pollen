@@ -67,6 +67,7 @@ namespace panel_policy {
     }
     const auto builtin = builtinPanel(config, panelId);
     return builtin
+        && builtin->placement != PanelPlacement::Fullscreen
         && builtin->openNearClick
         && (builtin->placement != PanelPlacement::Floating || builtin->position == "auto");
   }
