@@ -80,37 +80,27 @@ namespace pollen {
     }
     const bool widget = s.storage == Storage::Widget;
     const bool display = !model.monitorScope().empty();
+    if (display && s.surface() && !model.inherited(s)) {
+      copy->addChild(text(
+          i18n::tr("settings.controls.only-on-display", "name", model.monitorScope()), Style::fontSizeCaption,
+          ColorRole::Primary
+      ));
+    }
     // Dropdowns outside widgets list their default as an option. The font picker has no such entry.
-    // A bar field changed for one display offers "Use shared value" in its row instead.
     const bool resettable = widget ? (display || !s.inheritsFrom.empty()) && s.control != Control::Color
-                                   : s.control == Control::FontFamily && !(display && s.surface());
+                                   : s.control == Control::FontFamily || (display && s.surface());
     if (!resettable || !model.changed(s)) {
       return copy;
     }
-    auto reset = button(
-        "", "refresh",
-        [this, &s, widget] {
-          if (!m_page.config.canEditDesktop()) {
-            return;
-          }
-          if (widget) {
-            m_page.model.resetWidgetField(s);
-            m_page.config.commit(s);
-          } else {
-            change(s, std::string{});
-          }
-        },
-        ButtonVariant::Ghost, Style::controlHeightSm
-    );
-    reset->setTooltip(
-        i18n::tr(
-            widget                       ? (display ? "settings.controls.use-shared" : "settings.widgets.inherit")
-                : s.inheritsFrom.empty() ? "settings.options.system-default"
-                                         : "settings.controls.inherit"
-        )
-    );
+    auto reset = resetButton(s.title(), s.id + ".reset", [this, &s] {
+      if (!m_page.config.canEditDesktop()) {
+        return;
+      }
+      m_page.model.resetField(s);
+      m_page.config.commit(s);
+      m_host.previewChanged();
+    });
     reset->setEnabled(m_page.config.canEditDesktop());
-    reset->inputArea()->setTabFocusKey(s.id + ".reset");
     auto line = row(Style::spaceXs);
     line->setFlexGrow(1);
     line->addChild(std::move(copy));
@@ -147,7 +137,7 @@ namespace pollen {
       } else if (reset || groups.size() > 1 || group == "workspace-behavior") {
         title = i18n::tr("settings.navigation.groups." + group);
       }
-      auto& section = nested ? subgroup(content, title) : optionGroup(content, title, {}, std::move(reset));
+      auto& section = nested ? subgroup(content, title) : optionGroup(content, title, {}, nullptr, std::move(reset));
       addSettingRows(section, rows);
       if (group == "file-type-associations") {
         auto browse = linkRow(icon("search"), i18n::tr("settings.apps.browse"), [this] {
@@ -254,27 +244,6 @@ namespace pollen {
     auto copy = settingCopy(s);
     if (rowWidth < 650) {
       copy->setFlexGrow(0);
-    }
-    if (s.surface() && !m_page.model.monitorScope().empty() && !m_page.model.inherited(s)) {
-      auto status = row(Style::spaceXs);
-      status->addChild(text(
-          i18n::tr("settings.controls.only-on-display", "name", m_page.model.monitorScope()), Style::fontSizeCaption,
-          ColorRole::Primary
-      ));
-      auto useShared = button(
-          i18n::tr("settings.controls.use-shared"), "refresh",
-          [this, &s] {
-            if (!m_page.config.canEditDesktop()) {
-              return;
-            }
-            m_page.model.resetInherited(s);
-            m_page.config.commit(s);
-          },
-          ButtonVariant::Ghost, 24
-      );
-      useShared->setEnabled(m_page.config.canEditDesktop() && m_page.model.canResetInherited(s));
-      status->addChild(std::move(useShared));
-      copy->addChild(std::move(status));
     }
     if (s.effects & Effect::KeybindModifier) {
       const auto count = m_page.model.keybinds.overlaps(std::get<std::string>(m_page.model.get(s))).size();

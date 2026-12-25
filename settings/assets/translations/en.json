@@ -3,8 +3,7 @@
     "add": "Add",
     "apply": "Apply",
     "cancel": "Cancel",
-    "close": "Close",
-    "open": "Open"
+    "close": "Close"
   },
   "settings": {
     "sound": {
@@ -95,7 +94,7 @@
       "loading": "Checking system clock settings…",
       "saving": "Applying clock settings…",
       "saved": "System clock settings updated.",
-      "reset": "Reset language and formats",
+      "reset": "Language and formats",
       "denied": "Authorization was denied. The clock settings haven’t changed.",
       "failed": "Could not apply the clock settings. Check your permissions and try again.",
       "unavailable": "System clock controls require a compatible time and date service (timedate1). You can still change desktop formats below.",
@@ -505,7 +504,6 @@
         "volume-mute-toggle": "Mute or unmute audio",
         "volume-up": "Raise volume"
       },
-      "restored": "Inherited shortcut restored.",
       "cooldown": "Cooldown",
       "cooldown-hint": "How long to wait between activations.",
       "count": "{count} shortcut",
@@ -550,7 +548,6 @@
       "record": "Record shortcut",
       "require-modifier": "Use Ctrl or Alt with a printable key.",
       "reserved-super": "Super is reserved for global shortcuts.",
-      "restore-built-in": "Restore the built-in shortcuts for this action",
       "release": "On release",
       "remove": "Remove shortcut",
       "removed": "Shortcut removed.",
@@ -591,8 +588,7 @@
       "invalid-rule": "A window rule points to a missing scratchpad, “{name}”. Choose an existing scratchpad.",
       "move-remove": "Move and remove",
       "remove": "Where should the shortcuts and window rules for “{name}” point after you remove it?",
-      "reset": "Which scratchpad should replace missing targets after you reset this page?",
-      "restore": "Which scratchpad should this shortcut use when you restore its inherited action?"
+      "reset": "Which scratchpad should replace missing targets after this reset?"
     },
     "rules": {
       "add": "Add rule",
@@ -730,12 +726,10 @@
       "unavailable": "That value is not available in this preview.",
       "unsupported": "Settings can’t edit this value. Your Umbriel configuration will keep it unchanged.",
       "unused": "Not used in the current setup",
-      "use-shared": "Use shared value",
       "placeholder": "Not connected yet"
     },
     "displays": {
       "arrangement": "Display arrangement",
-      "built-in": "Built-in display",
       "connected": "Connected displays",
       "countdown": "Your previous layout will return in {count} second.",
       "countdown-plural": "Your previous layout will return in {count} seconds.",
@@ -743,7 +737,6 @@
       "discard": "Discard",
       "discarded": "Display draft discarded.",
       "empty": "No displays detected.",
-      "external": "External monitor",
       "gap": "Drag the screens together so the pointer can cross between them.",
       "hdr-display": "Using SDR. This display doesn’t report support for the HDR format Umbriel needs.",
       "hdr-fallback": "Using SDR because HDR couldn’t start in this display mode.",
@@ -1552,7 +1545,6 @@
       "yours": "Your account",
       "others": "Other users",
       "desktop": "Desktop appearance",
-      "reset": "Reset appearance",
       "loading": "Loading accounts…",
       "desktop-only": "You can change your desktop picture here.",
       "unavailable": "AccountsService is unavailable. Account details and the login picture can’t be changed.",
@@ -1587,7 +1579,7 @@
       "denied": "The account change wasn’t authorized.",
       "incomplete": "The account was created, but the password wasn’t set. Choose Manage to set it.",
       "failed": "Couldn’t update the account. Check the account details and try again.",
-      "override-failed": "The login picture was saved. Reset appearance when the desktop is available to use it here too.",
+      "override-failed": "The login picture was saved. Reset Desktop appearance when the desktop is available to use it here too.",
       "saving": "Saving account changes…",
       "saved": "Account changes saved."
     },
@@ -3955,13 +3947,11 @@
       "no-actions": "No matching actions.",
       "plugin-default": "Plugin default",
       "reserved-action": "Handled by the widget",
-      "reset-action": "Restore: {action}",
       "run-command": "Run a shell command",
       "search-actions": "Search actions",
       "shared-settings": "All displays",
       "customized-on": "Customized on {name}",
       "customized-count": "Customized on {count} displays",
-      "back": "Back to widget section",
       "bar-name": "Bar name",
       "bar-options": "Bar options",
       "bar-order": "Bar order",
@@ -3998,19 +3988,14 @@
       "remove": "Remove {name}",
       "remove-bar": "Remove bar",
       "rename": "Rename",
-      "reset": "Reset widget",
-      "reset-display": "Reset display",
-      "reset-done": "Widget settings reset.",
       "search": "Search widgets",
       "select": "Group widgets",
       "ungroup": "Ungroup",
       "shared-hint": "Displays with their own settings keep them.",
       "unknown": "Unknown widget",
-      "start": "Start",
-      "title": "BAR WIDGET"
+      "start": "Start"
     },
     "window": {
-      "restore-default": "Restore inherited shortcut",
       "back": "Go back (Alt+Left)",
       "choose-app": "Choose app",
       "clear-search": "Clear search",
@@ -4023,10 +4008,8 @@
       "load-failed": "Couldn’t load Umbriel settings. Check the Settings log for details.",
       "maximize": "Maximize / restore",
       "minimize": "Minimize",
-      "reset-done": "Page reset.",
-      "reset-page": "Reset page",
-      "reset-section": "Reset {name}",
-      "section-reset": "{name} reset.",
+      "reset": "Reset {name}",
+      "reset-done": "{name} reset.",
       "undo": "Undo",
       "retry": "Retry",
       "enable-overrides": "Umbriel settings are read-only because Umbriel started without an overrides file. Start your next session with `{command}`",

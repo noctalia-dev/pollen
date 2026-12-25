@@ -847,10 +847,22 @@ int main() {
   TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 34);
   m.selectMonitorScope("DP-1");
   TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 45);
-  m.resetInherited(setting("bar.thickness"));
+  m.resetField(setting("bar.thickness"));
   TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 34);
   m.removeMonitorOverride();
   m.deleteBar();
+  {
+    // A reset reveals the config file's font, not the interface font.
+    const auto& font = setting("bar.font.family");
+    auto profile = Model::defaultSurface("file");
+    profile.base[font.id] = std::string("File Font");
+    profile.fileValues[""][font.id] = std::string("File Font");
+    Model bars;
+    bars.loadBars({profile}, {});
+    TEST_CHECK(bars.set(font, std::string("Other Font")) && bars.changed(font));
+    bars.resetField(font);
+    TEST_CHECK(bars.get(font) == Value{"File Font"} && !bars.changed(font));
+  }
   {
     Model preview;
     preview.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});

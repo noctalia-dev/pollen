@@ -69,13 +69,11 @@ void DesktopWidgetsEditor::applySettingChange(
     if (state == found->second.widgets.end()) {
       return;
     }
-    auto [entry, inserted] = state->settings.try_emplace(key, std::move(value));
-    if (!inserted) {
-      if (entry->second == value) {
-        return;
-      }
-      entry->second = std::move(value);
+    if (const auto entry = state->settings.find(key); entry != state->settings.end() && entry->second == value) {
+      return;
     }
+    const auto* file = fileWidget(profile, id);
+    desktop_settings::setDesktopWidgetSetting(*state, file, key, value);
     if (profile != m_snapshot.activeProfile) {
       return;
     }
@@ -88,10 +86,13 @@ void DesktopWidgetsEditor::applySettingChange(
     if (!surface) {
       return;
     }
+    if (surface->inspectorReset) {
+      surface->inspectorReset->setEnabled(desktop_settings::desktopWidgetSettingsChanged(*state, file));
+    }
     auto& view = surface->views.at(id);
     m_renderContext->makeCurrent(surface->surface->renderTarget());
     Renderer& renderer = surface->surface->renderTarget().renderer();
-    if (view.widget->applySetting(key, entry->second, state->settings, renderer)) {
+    if (view.widget->applySetting(key, value, state->settings, renderer)) {
       surface->surface->requestUpdate();
     } else {
       auto widget = m_factory->create(state->type, state->settings, widgetContentScale(), surface->outputName);
@@ -118,11 +119,7 @@ void DesktopWidgetsEditor::resetSelectedWidgetSettings() {
       return;
     }
     if (auto* state = findWidgetState(id)) {
-      if (const auto* saved = fileWidget(id)) {
-        state->settings = saved->settings;
-      } else {
-        desktop_settings::applyAllDesktopWidgetDefaultSettings(state->settings, state->type);
-      }
+      desktop_settings::resetDesktopWidgetSettings(*state, fileWidget(profile, id));
       requestLayout();
     }
   });
@@ -165,11 +162,12 @@ void DesktopWidgetsEditor::buildInspector(
          .fillWidth = true,
          .configure = [](Flex& flex) { flex.setStyleRadii(Radii(0.0F, 0.0F, Style::radiusXl, Style::radiusXl)); }},
         ui::button({
-            .text = i18n::tr(
-                fileWidget(selectedState.id) ? "desktop-widgets.editor.settings.reset-file"
-                                             : "desktop-widgets.editor.settings.reset-defaults"
-            ),
+            .out = &surface.inspectorReset,
+            .text = i18n::tr("desktop-widgets.editor.settings.reset"),
             .controlHeight = Style::controlHeightSm,
+            .enabled = desktop_settings::desktopWidgetSettingsChanged(
+                selectedState, fileWidget(m_snapshot.activeProfile, selectedState.id)
+            ),
             .variant = ButtonVariant::Ghost,
             .onClick = [this] { resetSelectedWidgetSettings(); },
         })

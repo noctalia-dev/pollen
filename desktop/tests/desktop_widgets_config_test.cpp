@@ -5,6 +5,7 @@
 #include "config/schema/config_schema.h"
 #include "scripting/plugin_i18n.h"
 #include "scripting/plugin_manifest.h"
+#include "shell/desktop/desktop_widget_settings_registry.h"
 #include "test_check.h"
 
 #include <algorithm>
@@ -88,6 +89,33 @@ label_key = "title"
       writeFile(path, manifest + "section = " + invalid);
       TEST_CHECK(!scripting::parsePluginManifest(path, &error) && error.contains("section"));
     }
+  }
+
+  void checkSettings() {
+    using namespace desktop_settings;
+    DesktopWidgetState widget;
+    widget.type = "clock";
+    widget.settings["custom"] = std::string("kept");
+    setDesktopWidgetSetting(widget, nullptr, "background_radius", 20.0);
+    TEST_CHECK(desktopWidgetSettingsChanged(widget, nullptr));
+    setDesktopWidgetSetting(widget, nullptr, "background_radius", 12.0);
+    TEST_CHECK(!desktopWidgetSettingsChanged(widget, nullptr) && !widget.settings.contains("background_radius"));
+    // Older layouts can store every default.
+    for (const auto& field : desktopWidgetSettingSchema(widget.type)) {
+      widget.settings[field.key] = field.defaultValue;
+    }
+    TEST_CHECK(!desktopWidgetSettingsChanged(widget, nullptr));
+    resetDesktopWidgetSettings(widget, nullptr);
+    TEST_CHECK(widget.settings.size() == 1 && widget.settings.contains("custom"));
+
+    auto file = widget;
+    file.settings["background_radius"] = std::int64_t{4};
+    widget = file;
+    setDesktopWidgetSetting(widget, &file, "background_radius", std::int64_t{12});
+    TEST_CHECK(widget.settings.contains("background_radius") && desktopWidgetSettingsChanged(widget, &file));
+    setDesktopWidgetSetting(widget, &file, "format", std::string("%S"));
+    resetDesktopWidgetSettings(widget, &file);
+    TEST_CHECK(widget == file && !desktopWidgetSettingsChanged(widget, &file));
   }
 
   void checkRecovery(const std::filesystem::path& file) {
@@ -280,6 +308,7 @@ void checkDesktopWidgetsConfig(const std::filesystem::path& configHome, const st
   TEST_CHECK(!isKnownConfigPath({"desktop_widgets", "profile", "a.b", "widget_order"}));
 
   checkPluginSections(configHome / "counter");
+  checkSettings();
   const auto file = configHome / "pollen" / "widgets.toml";
   TEST_CHECK(!std::filesystem::exists(overridesPath));
   writeFile(file, kLayout);

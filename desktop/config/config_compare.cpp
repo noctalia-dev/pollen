@@ -37,26 +37,28 @@ namespace pollen::desktop::config {
       }
       return std::nullopt;
     }
+  } // namespace
 
-    bool widgetSettingEqual(const WidgetSettingValue& a, const WidgetSettingValue& b) {
-      const auto aNum = numericWidgetSetting(a);
-      const auto bNum = numericWidgetSetting(b);
-      if (aNum.has_value() || bNum.has_value()) {
-        return aNum.has_value() && bNum.has_value() && *aNum == *bNum;
-      }
-      if (a.index() != b.index()) {
-        return false;
-      }
-      return std::visit(
-          [&](const auto& av) {
-            using T = std::decay_t<decltype(av)>;
-            const auto* bv = std::get_if<T>(&b);
-            return bv != nullptr && av == *bv;
-          },
-          a
-      );
+  bool widgetSettingEqual(const WidgetSettingValue& a, const WidgetSettingValue& b) {
+    const auto aNum = numericWidgetSetting(a);
+    const auto bNum = numericWidgetSetting(b);
+    if (aNum.has_value() || bNum.has_value()) {
+      return aNum.has_value() && bNum.has_value() && *aNum == *bNum;
     }
+    if (a.index() != b.index()) {
+      return false;
+    }
+    return std::visit(
+        [&](const auto& av) {
+          using T = std::decay_t<decltype(av)>;
+          const auto* bv = std::get_if<T>(&b);
+          return bv != nullptr && av == *bv;
+        },
+        a
+    );
+  }
 
+  namespace {
     bool widgetSettingsEqual(
         const std::unordered_map<std::string, WidgetSettingValue>& a,
         const std::unordered_map<std::string, WidgetSettingValue>& b

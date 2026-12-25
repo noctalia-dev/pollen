@@ -73,7 +73,11 @@ namespace pollen {
     auto& model = m_host.model;
     const bool editable = m_host.umbriel.writable() && !model.displayPreviewing();
     auto heading = row();
+    heading->setMinHeight(Style::controlHeightSm);
     heading->addChild(sectionTitle(i18n::tr("settings.displays.connected")));
+    if (reset) {
+      heading->addChild(std::move(reset));
+    }
     heading->addChild(ui::spacer());
     if (model.monitors().size() > 1) {
       auto identify = button(
@@ -90,9 +94,6 @@ namespace pollen {
       );
       identify->inputArea()->setTabFocusKey("display-identify");
       heading->addChild(std::move(identify));
-    }
-    if (reset) {
-      heading->addChild(std::move(reset));
     }
     content.addChild(std::move(heading));
     auto& rows = optionGroup(content, {});

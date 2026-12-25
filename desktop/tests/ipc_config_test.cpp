@@ -958,6 +958,27 @@ static void checkClients(
   TEST_CHECK(!unset->at("overrides")["theme"].contains("mode"));
   TEST_CHECK(unset->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"umbriel"}));
 
+  // An override that changes nothing is dropped, so Settings has nothing left to reset.
+  TEST_CHECK(ipc::configOverrides(socketPath, json{{"theme.mode", "light"}}, json(), false, soon()));
+  auto redundant = ipc::configOverrides(
+      socketPath, json{{"theme.mode", "dark"}, {"shell.launcher.compact", false}, {"shell.icon_theme", ""}}, json(),
+      false, soon()
+  );
+  TEST_CHECK(redundant && !redundant->at("overrides").contains("shell"));
+  TEST_CHECK(!redundant->at("overrides").at("theme").contains("mode"));
+  // Saving a font size shares it with other apps, even at the default.
+  const auto fontSize = dump->at("effective").at("shell").at("font").at("size");
+  redundant = ipc::configOverrides(socketPath, json{{"shell.font.size", fontSize}}, json(), false, soon());
+  TEST_CHECK(redundant && redundant->at("overrides").at("shell").at("font").at("size") == fontSize);
+  // The same actions in the same order still keep a custom command.
+  auto actions = dump->at("effective").at("shell").at("session").at("actions");
+  actions.front()["command"] = "custom-lock";
+  redundant = ipc::configOverrides(socketPath, json{{"shell.session.actions", actions}}, json(), false, soon());
+  TEST_CHECK(
+      redundant
+      && redundant->at("overrides").at("shell").at("session").at("actions").front().at("command") == "custom-lock"
+  );
+
   // 6. unset_all clears remaining array override and restores base array.
   auto cleared = ipc::configOverrides(socketPath, json(), json(), true, soon());
   TEST_CHECK(cleared.has_value());
@@ -979,6 +1000,9 @@ static void checkClients(
   TEST_CHECK(run("config-reload", {}));
   TEST_CHECK(run("config-get", {"theme.mode"}) == json("light"));
   TEST_CHECK(run("config-get", {"theme.templates.builtin_ids"}) == json::array({"gtk3", "qt"}));
+  TEST_CHECK(run("config-set", {"theme.mode", "'dark'"}));
+  TEST_CHECK(ipc::configDump(socketPath, soon())->at("overrides").empty());
+  TEST_CHECK(run("config-set", {"theme.mode", "'light'"}));
   const auto before = readFile(overridesPath);
   TEST_CHECK(!run("config-set", {"theme.mode", "'purple'"}));
   TEST_CHECK(!run("config-set", {"theme.mode", "'dark'\ntheme.builtin = 'Ayu'"}));

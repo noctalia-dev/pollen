@@ -210,6 +210,8 @@ namespace pollen {
     bool removeScratchpad(std::string_view replacement = {});
     bool restoreKeybind(std::size_t index, std::string_view target = {});
     bool changed(const Setting& s) const;
+    // Drops the field's own value so it follows the layer below again.
+    void resetField(const Setting& s);
     bool resetPage(std::string_view pageId, std::string_view scratchpad = {}, bool umbrielEditable = true);
     void restoreOverrides(const SettingsState::Edits& overrides);
     std::size_t changedCount(std::string_view pageId = {}) const;
@@ -231,8 +233,6 @@ namespace pollen {
     void selectMonitorScope(std::string scope);
     void removeMonitorOverride();
     bool inherited(const Setting& setting) const;
-    bool canResetInherited(const Setting& setting) const;
-    void resetInherited(const Setting& setting);
 
     bool moveWidget(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion);
     const BarGroupScope& groups() const;
@@ -249,7 +249,6 @@ namespace pollen {
     bool widgetEnabled(std::string_view name) const;
     bool canResetWidget() const;
     void resetWidget();
-    void resetWidgetField(const Setting& field);
     std::optional<BarEdit> barEdit(const Setting& field) const;
     WidgetActions widgetActions;
     MouseBinding mouseBinding(std::string_view gesture) const;
@@ -337,6 +336,7 @@ namespace pollen {
     BarWidget& editWidget();
     const Value* widgetOverride(std::string_view name, const std::string& id, bool underlying) const;
     const Value& widgetValue(const Setting& field, bool underlying) const;
+    void resetWidgetField(const Setting& field);
     void resetSurfaceField(const Setting& field);
     bool editableScope() const;
     std::vector<BarGroup>& editableGroups();

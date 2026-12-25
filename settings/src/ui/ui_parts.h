@@ -200,14 +200,21 @@ namespace pollen::parts {
   }
 
   inline Flex& optionGroup(
-      Flex& content, std::string_view title, std::string_view hint = {}, std::unique_ptr<Node> action = nullptr
+      Flex& content, std::string_view title, std::string_view hint = {}, std::unique_ptr<Node> action = nullptr,
+      std::unique_ptr<Node> reset = nullptr
   ) {
     auto section = column(Style::spaceSm);
-    if (action) {
+    if (action || reset) {
       auto heading = row();
+      heading->setMinHeight(Style::controlHeightSm);
       heading->addChild(sectionTitle(title));
+      if (reset) {
+        heading->addChild(std::move(reset));
+      }
       heading->addChild(ui::spacer());
-      heading->addChild(std::move(action));
+      if (action) {
+        heading->addChild(std::move(action));
+      }
       section->addChild(std::move(heading));
     } else if (!title.empty()) {
       section->addChild(sectionTitle(title));
@@ -268,6 +275,13 @@ namespace pollen::parts {
     control->setTabStop(true);
     return control;
   }
+  // Every reset in Settings: an icon beside the name of what it resets, shown only when there is something to reset.
+  inline auto resetButton(std::string_view name, std::string focusKey, std::function<void()> fn) {
+    auto control = button("", "refresh", std::move(fn), ButtonVariant::Ghost, Style::controlHeightSm);
+    control->setTooltip(i18n::tr("settings.window.reset", "name", name));
+    control->inputArea()->setTabFocusKey(std::move(focusKey));
+    return control;
+  }
   // The one style for buttons that add an entry to a list or section.
   inline auto addButton(std::string_view title, std::function<void()> fn) {
     return button(title, "plus", std::move(fn), ButtonVariant::Outline, Style::controlHeightSm);
@@ -326,21 +340,18 @@ namespace pollen::parts {
     return copy;
   }
 
-  // The heading of a page, with an optional button beside its title.
+  // The heading of a page, with an optional reset beside its title.
   inline std::unique_ptr<Flex> pageHeading(
-      std::string_view eyebrow, std::string_view title, std::string_view subtitle,
-      std::unique_ptr<Node> action = nullptr
+      std::string_view eyebrow, std::string_view title, std::string_view subtitle, std::unique_ptr<Node> reset = nullptr
   ) {
     auto heading = column(Style::spaceSm);
     if (!eyebrow.empty()) {
       heading->addChild(text(eyebrow, Style::fontSizeMini, ColorRole::Primary, FontWeight::SemiBold));
     }
-    auto titleRow = row(Style::spaceMd);
-    auto titleLabel = text(title, Style::fontSizeHeader * 1.45F, ColorRole::OnSurface, FontWeight::SemiBold, 0);
-    titleLabel->setFlexGrow(1);
-    titleRow->addChild(std::move(titleLabel));
-    if (action) {
-      titleRow->addChild(std::move(action));
+    auto titleRow = row();
+    titleRow->addChild(text(title, Style::fontSizeHeader * 1.45F, ColorRole::OnSurface, FontWeight::SemiBold, 0));
+    if (reset) {
+      titleRow->addChild(std::move(reset));
     }
     heading->addChild(std::move(titleRow));
     if (!subtitle.empty()) {

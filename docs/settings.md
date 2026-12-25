@@ -38,13 +38,13 @@ In **Night Light & Color**, the day temperature stays at least 100 K above the n
 
 Open **Settings → System → Startup & Session**. Choose **Add application** to search installed apps or **Add command** to enter a shell command. Drag entries or use the arrows to change the order. Umbriel starts the entries in that order at your next sign-in, without waiting for each app to finish.
 
-Settings saves the whole list as an [Umbriel override](reference/configuration.md#general) for `general.autostart`. Remove every entry to start with an empty list. **Reset page** restores the list from `config.toml` along with the other settings on this page.
+Settings saves the whole list as an [Umbriel override](reference/configuration.md#general) for `general.autostart`. Remove every entry to start with an empty list. The reset arrow beside the page name restores the list from `config.toml` along with the other settings on this page.
 
 ## Manage local users
 
 Open **Settings → System → Users** or select your name in the sidebar. Under **Your account**, choose **Edit name**, **Change picture** or **Change password**. Your username stays the same when you edit your full name.
 
-**Change picture** uses one image for the desktop and login screen. If you already have a separate desktop picture, Pollen keeps it until you successfully change your account picture. Without AccountsService you can still choose a desktop picture. **Reset appearance** resets desktop picture preferences and leaves user accounts alone.
+**Change picture** uses one image for the desktop and login screen. If you already have a separate desktop picture, Pollen keeps it until you successfully change your account picture. Without AccountsService you can still choose a desktop picture. The reset arrow beside **Desktop appearance** resets desktop picture preferences and leaves user accounts alone.
 
 Choose **Add user** to set a full name, username and password. New users have standard access unless you turn on **Administrator**. Your computer may ask for administrator approval.
 
@@ -56,7 +56,7 @@ Open **Settings → System → Region & Time**. Next to **Time zone**, choose **
 
 Turn on **Automatic time** to keep the clock synchronized over the network. To set it yourself, turn off **Automatic time**, choose **Set date and time** and enter the local time for the selected zone. Your computer may ask you to authorize the change.
 
-System clock controls require a service that provides `org.freedesktop.timedate1`. You can always change the desktop language and clock and date formats separately. **Reset language and formats** leaves the system clock and time zone alone.
+System clock controls require a service that provides `org.freedesktop.timedate1`. You can always change the desktop language and clock and date formats separately. Resetting this page leaves the system clock and time zone alone.
 
 For a second time zone on the bar, [add another clock](bar.md#show-two-time-zones).
 
@@ -70,6 +70,6 @@ For an item on the bar, such as a clock, click it with the middle mouse button t
 
 ## Undo your changes
 
-A section you’ve changed shows a reset arrow beside its name. Select it to reset the whole section, including the settings that are folded away. Choose **Undo** in the message that follows to get your values back. On a separate page, choose **Reset page**. Other sections keep their values.
+Anything you’ve changed shows a reset arrow beside its name. Select the arrow beside a section or page to reset all of it, including the settings that are folded away. After resetting a section, choose **Undo** in the message that follows to get your values back. The arrow disappears when everything is back to its default.
 
 Resetting a page brings back its default values. If you also change settings by hand, the values from your configuration files take priority over the defaults.

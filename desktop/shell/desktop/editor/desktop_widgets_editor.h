@@ -20,6 +20,7 @@
 #include <vector>
 
 class Box;
+class Button;
 class ConfigService;
 class InputArea;
 class RenderContext;
@@ -134,6 +135,7 @@ private:
     float toolbarY = 0.0F;
     bool toolbarMoved = false;
     Node* inspector = nullptr;
+    Button* inspectorReset = nullptr;
     float inspectorX = 0.0F;
     float inspectorY = 0.0F;
     bool inspectorMoved = false;
@@ -171,7 +173,8 @@ private:
   void applyViewState(EditorWidgetView& view, const DesktopWidgetState& state);
   void updateSelectionVisuals(OverlaySurface& surface);
   void addWidget(const std::string& outputName, const std::string& type);
-  const DesktopWidgetState* fileWidget(const std::string& id) const;
+  // The widget as the config files define it, or null for one added in the editor.
+  const DesktopWidgetState* fileWidget(const std::string& name, const std::string& id) const;
   void removeSelectedWidget();
   void resetSelectedWidget();
   void toggleSelectedWidgetEnabled();

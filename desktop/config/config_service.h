@@ -15,6 +15,7 @@
 #include <functional>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -125,7 +126,6 @@ public:
   bool setStateString(std::string_view owner, std::string_view key, std::string_view value);
   bool clearStateOwner(std::string_view owner);
   bool hasOverride(const std::vector<std::string>& path) const;
-  bool hasEffectiveOverride(const std::vector<std::string>& path) const;
   bool isOverrideOnlyCalendarAccount(std::string_view id) const;
   bool isOverrideOnlyBar(std::string_view name) const;
   bool isOverrideOnlyMonitorOverride(std::string_view barName, std::string_view match) const;
@@ -151,13 +151,18 @@ private:
   void loadAll();
   void applyPendingWatchReload();
   static Config makeDefaultConfig();
-  std::optional<Config> configForOverrides(const toml::table& overrides) const;
+  toml::table mergedConfigFiles() const;
+  std::optional<Config> configForOverrides(const toml::table& files, const toml::table& overrides) const;
   pollen::desktop::config::schema::Diagnostics diagnosticsForOverrides(const toml::table& overrides) const;
   // Rejects a candidate that adds errors compared to the persisted overrides.
   bool validateOverrideMutation(const toml::table& candidateOverrides, const OverrideDiagnostics& known = {});
+  // `parsedWith` is the configuration with every entry of `overrides` applied.
   bool overridePathEffectiveInTable(
-      const std::vector<std::string>& path, const toml::table& overrides, const Config* parsedWith = nullptr
+      const std::vector<std::string>& path, const toml::table& overrides, const toml::table& files,
+      const Config& parsedWith
   ) const;
+  bool eraseOverride(toml::table& table, const std::vector<std::string>& path) const;
+  void dropRedundantOverrides(toml::table& next, std::span<const std::vector<std::string>> paths) const;
   std::size_t overridePreserveDepthForPath(const std::vector<std::string>& path) const;
   // A group override replaces the whole array, so clearing a lane override can restore a
   // config-file lane whose group token the override no longer defines. Rewrites the affected
@@ -165,7 +170,8 @@ private:
   void reconcileGroupOverrides(toml::table& candidate) const;
   // Validates `next`, persists it, and reloads. `changed` reports whether anything moved.
   bool commitOverrideTable(toml::table next, bool* changed, const OverrideDiagnostics& known = {});
-  std::expected<void, std::string> applyIpcOverrides(toml::table candidateOverrides);
+  std::expected<void, std::string>
+  applyIpcOverrides(toml::table candidateOverrides, std::span<const std::vector<std::string>> setPaths);
   void fireReloadCallbacks();
   void loadOverridesFromFile();
   // A config problem kept as location + text rather than one pre-joined string:
@@ -211,7 +217,6 @@ private:
   std::unordered_set<std::string> m_configFileBarNames;
   std::unordered_map<std::string, std::unordered_set<std::string>> m_configFileMonitorOverrideNames;
   pollen::desktop::config::WallpaperState m_wallpaperState;
-  mutable std::unordered_map<std::string, bool> m_effectiveOverrideCache;
 
   ConfigProblem m_overridesParseError;
   ConfigProblem m_pendingError;             // parse error from initial load, notified once the manager is wired up

@@ -1,3 +1,4 @@
+#include "backends/config_document.h"
 #include "backends/desktop/store.h"
 #include "catalog/catalog.h"
 #include "catalog/value_codec.h"
@@ -214,7 +215,12 @@ namespace {
         }
         if (req.contains("set") && req["set"].is_object()) {
           for (const auto& [k, v] : req["set"].items()) {
-            setDotted(overrides, k, v);
+            // The desktop drops an override that changes nothing.
+            if (pollen::atPath(base, k) == v) {
+              eraseDotted(overrides, k);
+            } else {
+              setDotted(overrides, k, v);
+            }
           }
         }
         return {{"ok", {{"overrides", overrides}, {"effective", effective()}}}};
@@ -439,7 +445,7 @@ int main() {
   TEST_CHECK(!reopened.changed(black));
   TEST_CHECK(reopened.set(black, false) && reopenedStore.save(reopened));
   TEST_CHECK(reopened.set(black, true) && reopenedStore.save(reopened));
-  TEST_CHECK(server.overrides.empty());
+  TEST_CHECK(server.overrides.empty() && !reopened.changed(black));
 
   const auto& lead = setting("calendar.reminders.default_lead_minutes");
   const auto& date = setting("shell.date_format");
@@ -574,7 +580,7 @@ int main() {
     TEST_CHECK(!model.isVisible(precision) && model.get(precision) == pollen::Value{1});
     TEST_CHECK(model.get(background) == pollen::Value{true});
     model.selectWidget(a);
-    model.resetWidgetField(background);
+    model.resetField(background);
     TEST_CHECK(
         store.save(model) && model.get(background) == pollen::Value{true} && model.get(precision) == pollen::Value{3}
     );

@@ -399,7 +399,6 @@ bool ConfigService::refreshInterfaceSettings() {
 
 void ConfigService::loadAll() {
   refreshInterfaceSettings();
-  m_effectiveOverrideCache.clear();
 
   Config nextConfig;
   pollen::desktop::config::seedBuiltinWidgets(nextConfig);
@@ -590,9 +589,13 @@ void ConfigService::registerIpc(IpcService& ipc, const UPowerService* upower) {
     if (!delta) {
       return std::unexpected(std::move(delta.error()));
     }
+    std::vector<std::string> path;
+    for (const auto* table = &*delta; table && table->size() == 1; table = table->begin()->second.as_table()) {
+      path.emplace_back(table->begin()->first.str());
+    }
     auto candidateOverrides = m_overridesTable;
     pollen::desktop::config::deepMerge(candidateOverrides, *delta);
-    if (auto result = applyIpcOverrides(std::move(candidateOverrides)); !result) {
+    if (auto result = applyIpcOverrides(std::move(candidateOverrides), {&path, 1}); !result) {
       return std::unexpected(std::move(result.error()));
     }
     return {};
@@ -684,9 +687,6 @@ namespace {
         || field.key == "color"
         || field.key == "icon_color") {
       row["inherits_from_bar"] = true;
-    }
-    if (field.defaultValueCountsAsOverride) {
-      row["default_value_counts_as_override"] = true;
     }
     if (spec.secret) {
       row["secret"] = true;
@@ -933,18 +933,25 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
       pollen::desktop::config::eraseOverridePath(candidateOverrides, *parts, overridePreserveDepthForPath(*parts));
     }
   }
+  std::vector<std::vector<std::string>> setPaths;
   if (!set.is_null()) {
     if (!set.is_object()) {
       return std::unexpected("'set' must be an object");
     }
+    setPaths.reserve(set.size());
     for (const auto& [key, val] : set.items()) {
       if (auto res = pollen::desktop::config::setTomlDotted(candidateOverrides, key, val); !res) {
         return std::unexpected(res.error());
       }
+      auto path = pollen::desktop::config::splitConfigPath(key);
+      if (!path) {
+        return std::unexpected(path.error());
+      }
+      setPaths.push_back(std::move(*path));
     }
   }
 
-  if (auto result = applyIpcOverrides(std::move(candidateOverrides)); !result) {
+  if (auto result = applyIpcOverrides(std::move(candidateOverrides), setPaths); !result) {
     return std::unexpected(std::move(result.error()));
   }
   return nlohmann::json{
@@ -955,7 +962,8 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
   };
 }
 
-std::expected<void, std::string> ConfigService::applyIpcOverrides(toml::table candidateOverrides) {
+std::expected<void, std::string>
+ConfigService::applyIpcOverrides(toml::table candidateOverrides, std::span<const std::vector<std::string>> setPaths) {
   if (candidateOverrides != m_overridesTable) {
     const auto baselineDiagnostics = diagnosticsForOverrides(m_persistedOverridesTable);
     const auto candidateDiagnostics = diagnosticsForOverrides(candidateOverrides);
@@ -971,6 +979,9 @@ std::expected<void, std::string> ConfigService::applyIpcOverrides(toml::table ca
         oss << entry.describe();
       }
       return std::unexpected(oss.str());
+    }
+    if (!setPaths.empty()) {
+      dropRedundantOverrides(candidateOverrides, setPaths);
     }
     if (!commitOverrideTable(
             std::move(candidateOverrides), nullptr,

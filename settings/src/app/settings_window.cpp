@@ -74,6 +74,9 @@ namespace pollen {
                   if (visibleExtra() == PageExtra::CalendarAccounts) {
                     m_calendar.refresh();
                   }
+                  // The desktop may have dropped an override, leaving nothing to reset.
+                  m_actionsDirty = true;
+                  m_surface.requestLayout();
                 },
             .failed = [this] { clearFeedback(); },
             .rebuild =

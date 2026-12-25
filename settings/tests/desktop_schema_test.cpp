@@ -250,6 +250,22 @@ int main(int argc, char** argv) {
   save();
   TEST_CHECK(!store.read()->overrides.contains("shell") || !store.read()->overrides.at("shell").contains("recording"));
 
+  // Returning to a built-in default leaves nothing to reset, before and after a reload.
+  for (const auto& [id, value] : Values{
+           {"shell.launcher.compact", true},
+           {"shell.launcher.width", 800},
+           {"shell.icon_theme", std::string("Removed icon theme")}
+       }) {
+    const auto& field = setting(id);
+    TEST_CHECK(model.set(field, value));
+    save();
+    TEST_CHECK(model.changed(field) && store.load(model) && model.changed(field));
+    TEST_CHECK(model.set(field, field.initial));
+    save();
+    TEST_CHECK(!model.changed(field) && model.get(field) == field.initial);
+    TEST_CHECK(store.load(model) && !model.changed(field) && model.get(field) == field.initial);
+  }
+
   // The first sparse edit must leave the implicit layout intact.
   TEST_CHECK(model.bars().size() == 2 && model.surfaceProfile().name == "default");
   TEST_CHECK((model.get("bar.start") == Value{StringList{"wallpaper", "workspaces"}}));
@@ -270,7 +286,7 @@ int main(int argc, char** argv) {
       store.read()->overrides.at("bar").at("bottom").at("monitor").at("DP-2")
       == nlohmann::json::parse(R"({"match":"DP-2","fit_content":false})")
   );
-  model.resetInherited(setting("bar.fit_content"));
+  model.resetField(setting("bar.fit_content"));
   save();
   TEST_CHECK(model.inherited(setting("bar.fit_content")) && model.get("bar.fit_content") == Value{true});
   model.removeMonitorOverride();
@@ -488,7 +504,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"On"} && model.get("bar.font.weight") == Value{700});
   TEST_CHECK(model.get("bar.font.italic") == Value{true});
   TEST_CHECK(store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("margin_ends") == 24);
-  model.resetInherited(setting("bar.auto_hide_mode"));
+  model.resetField(setting("bar.auto_hide_mode"));
   save();
   TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"Smart"} && model.inherited(setting("bar.auto_hide_mode")));
   TEST_CHECK(model.resetPage("bars"));

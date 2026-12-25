@@ -78,6 +78,7 @@ void DesktopWidgetsEditor::OverlaySurface::clearScene() {
   toolbar = nullptr;
   profileNameFocus = nullptr;
   inspector = nullptr;
+  inspectorReset = nullptr;
 }
 
 void DesktopWidgetsEditor::OverlaySurface::syncWallpaper(const DesktopWidgetsEditor& editor) {

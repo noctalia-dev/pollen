@@ -132,6 +132,17 @@ namespace pollen::desktop {
       }
       return names;
     }
+
+    void loadField(Model& model, const Setting& field, const Store::Snapshot& snapshot) {
+      const auto& saved = atPath(snapshot.overrides, field.id);
+      const auto& effective = atPath(snapshot.effective, field.id);
+      auto inherited = readValue(field.id, saved.is_null() ? effective : atPath(snapshot.base, field.id));
+      auto local = readValue(field.id, saved.is_null() ? saved : effective);
+      if (!inherited || !local || !model.state.load(field.id, std::move(*inherited), std::move(*local))) {
+        logWarn("Unsupported desktop value for {}", field.id);
+        model.state.markUnsupported(field.id);
+      }
+    }
   } // namespace
 
   Store::Store(std::string socket) : m_socket(socket.empty() ? ipc::socketPath() : std::move(socket)) {}
@@ -226,20 +237,8 @@ namespace pollen::desktop {
     }
     model.state.discard(Storage::Desktop);
     for (const auto& field : settings()) {
-      if (field.storage != Storage::Desktop) {
-        continue;
-      }
-      const auto& saved = atPath(snapshot.overrides, field.id);
-      const auto& effective = atPath(snapshot.effective, field.id);
-      const auto& base = atPath(snapshot.base, field.id);
-      // An implicit default can change when sibling keys are set (desktop_schema_test).
-      auto inherited = readValue(field.id, saved.is_null() ? effective : base);
-      auto local = readValue(field.id, saved.is_null() ? saved : effective);
-      if (!inherited
-          || !local
-          || !model.state.load(field.id, std::move(*inherited), std::move(*local), !base.is_null())) {
-        logWarn("Unsupported desktop value for {}", field.id);
-        model.state.markUnsupported(field.id);
+      if (field.storage == Storage::Desktop) {
+        loadField(model, field, snapshot);
       }
     }
     loadBars(model, snapshot);
@@ -250,9 +249,10 @@ namespace pollen::desktop {
     if (!writable()) {
       return std::unexpected("Desktop configuration is not writable");
     }
-    return model.state.save(
+    StringList saved;
+    auto written = model.state.save(
         Storage::Desktop,
-        [this, &model](const SettingsState::Edits& edits) -> Result {
+        [this, &model, &saved](const SettingsState::Edits& edits) -> Result {
           auto current = read();
           if (!current) {
             return std::unexpected(current.error());
@@ -343,15 +343,22 @@ namespace pollen::desktop {
               }
             }
           }
-          // Keep unrelated edits and daemon normalization visible to the next refresh (desktop_store_test).
-          for (const auto& [key, value] : edits) {
-            const auto& saved = atPath(current->overrides, key);
-            patch(m_snapshot.overrides, key, saved);
-            patch(m_snapshot.effective, key, value ? saved : atPath(m_snapshot.base, key));
+          // Keep unrelated edits visible to the next refresh (desktop_store_test).
+          for (const auto& [key, _] : edits) {
+            patch(m_snapshot.overrides, key, atPath(current->overrides, key));
+            patch(m_snapshot.effective, key, atPath(current->effective, key));
+            saved.push_back(key);
           }
           return {};
         },
         model.barsPending()
     );
+    // The desktop drops overrides that change nothing, and knows the value a removed one leaves behind.
+    if (written) {
+      for (const auto& key : saved) {
+        loadField(model, setting(key), m_snapshot);
+      }
+    }
+    return written;
   }
 } // namespace pollen::desktop

@@ -401,6 +401,17 @@ namespace pollen {
     return get(s) != s.initial;
   }
 
+  void Model::resetField(const Setting& s) {
+    if (s.scalar()) {
+      state.reset(s.id);
+      applyEffects(s);
+    } else if (s.storage == Storage::Widget) {
+      resetWidgetField(s);
+    } else if (s.surface()) {
+      resetSurfaceField(s);
+    }
+  }
+
   bool Model::resetPage(std::string_view id, std::string_view scratchpad, bool umbrielEditable) {
     const auto& target = page(id);
     const auto kind = collectionKind(id);
@@ -453,8 +464,7 @@ namespace pollen {
           continue;
         }
         if (s.scalar()) {
-          state.reset(s.id);
-          applyEffects(s);
+          resetField(s);
           continue;
         }
         if (s.storage == Storage::Motion) {

@@ -288,9 +288,6 @@
     "restore": "Restore",
     "states": {
       "auto": "Auto",
-      "custom": "Custom",
-      "inherit": "Inherit",
-      "inherit-value": "Inherit ({value})",
       "off": "Off",
       "on": "On"
     }
@@ -304,10 +301,8 @@
       "input-device-prefix": "Input",
       "no-application-audio": "No apps are playing audio.",
       "no-input-devices": "No input devices",
-      "no-input-devices-body": "No recording sources are currently available.",
       "no-input-selected": "No input device selected",
       "no-output-devices": "No output devices",
-      "no-output-devices-body": "No playback sinks are currently available.",
       "no-output-selected": "No output device selected",
       "output-device-prefix": "Output",
       "route": "Choose an output for this app",
@@ -370,7 +365,6 @@
       "unknown-resolution": "Unknown resolution"
     },
     "home": {
-      "avatar-error-title": "Avatar not updated",
       "cards": {
         "battery": "Battery",
         "brightness": "Brightness",
@@ -386,23 +380,9 @@
       },
       "customize": "Customize Home",
       "media": {
-        "idle": "Idle",
-        "no-active-player": "No active player",
-        "nothing-playing": "Nothing Playing",
-        "paused": "Paused",
-        "playback-unavailable": "Playback unavailable",
-        "playing": "Playing",
-        "unavailable": "Unavailable",
-        "unknown-artist": "Unknown artist",
-        "unknown-track": "Unknown track"
+        "idle": "Idle"
       },
-      "select-avatar": "Select Avatar",
-      "unknown": "unknown",
-      "uptime": "Up",
-      "weather": {
-        "data-unavailable": "Weather data unavailable.",
-        "fetching": "Fetching forecast…"
-      }
+      "uptime": "Up"
     },
     "media": {
       "active-player": "Active player",
@@ -456,7 +436,6 @@
       "unavailable-detail": "Install and enable NetworkManager, wpa_supplicant, or iwd to manage networks from here.",
       "unavailable-title": "Network service unavailable",
       "vpns": "VPNs",
-      "wi-fi": "Wi-Fi",
       "wifi": "Wi-Fi",
       "wifi-off": "Wi-Fi is off",
       "wifi-on": "Wi-Fi is on",
@@ -556,22 +535,15 @@
       "storage": "Storage",
       "labels": {
         "load": "CPU Load",
-        "ram": "RAM",
         "swap": "Swap"
       },
       "titles": {
         "cpu": "CPU",
         "gpu": "GPU",
         "memory": "Memory",
-        "network": "Network",
-        "resources": "Resources",
-        "system": "System"
+        "network": "Network"
       },
-      "tooltips": {
-        "load": "Load average over 1 / 5 / 15 minutes"
-      },
-      "unknown": "unknown",
-      "uptime-prefix": "Up {uptime} · {osAge}"
+      "unknown": "unknown"
     },
     "tabs": {
       "audio": "Audio",
@@ -668,7 +640,7 @@
         "flip-vertical": "Flip Vertical",
         "hide": "Hide",
         "more": "More",
-        "reset": "Reset to file",
+        "reset": "Reset widget",
         "retry": "Retry",
         "settings": "Settings",
         "show": "Show",
@@ -760,8 +732,7 @@
         "network-speed-unit-megabytes": "MB/s",
         "opacity": "Opacity",
         "primary-color": "Primary Color",
-        "reset-defaults": "Reset to Defaults",
-        "reset-file": "Reset settings to file",
+        "reset": "Reset settings",
         "reversed": "Reversed",
         "ring-opacity": "Ring Opacity",
         "rotation-speed": "Rotation Speed",
@@ -816,7 +787,6 @@
       "state": {
         "grid": "Grid"
       },
-      "title": "Desktop Widgets",
       "types": {
         "audio-visualizer": "Audio Visualizer",
         "button": "Button",
@@ -847,8 +817,7 @@
     "actions": {
       "close": "Close",
       "close-all": "Close All"
-    },
-    "launcher": "Launcher"
+    }
   },
   "launcher": {
     "browser": {
@@ -872,10 +841,6 @@
         "use-pin-order": "Use Manual Pin Order"
       },
       "sections": {
-        "all-apps": "All Apps",
-        "pinned": "Pinned",
-        "providers": "Providers",
-        "recent": "Recent",
         "search-results": "Search Results"
       }
     },
@@ -1023,13 +988,6 @@
       "calendar-reminder-untitled": "Untitled event",
       "calendar-reminder-with-location": "{when}\n{location}",
       "dbus-disabled": "DBus notifications disabled",
-      "keybind-app": "Pollen Desktop",
-      "keybind-invalid-modifier": "This shortcut accepts a single key without modifiers.",
-      "keybind-invalid-printable": "Printable keys (letters, numbers, symbols) require a modifier such as Ctrl or Alt.",
-      "keybind-invalid-super": "The Super/Windows key cannot be used in shell keybinds.",
-      "keybind-invalid-title": "Keybind not allowed",
-      "launcher-usage-reset": "Launcher",
-      "launcher-usage-reset-success": "Usage data cleared.",
       "mpris-disabled": "MPRIS disabled",
       "network": "Network",
       "network-connect-failed-auth": "The password was rejected or not provided.",
@@ -1040,15 +998,11 @@
       "network-connect-failed-permission": "Not authorized to change network connections. Enable the polkit agent in Security settings, or allow NetworkManager actions in a polkit rule.",
       "network-connect-failed-timeout": "The network did not respond in time.",
       "network-connect-failed-title": "Could not connect to {ssid}",
-      "polkit-agent": "Polkit Agent",
-      "polkit-no-session": "Polkit agent needs logind, elogind, or XDG_SESSION_ID. On seatd-only setups it cannot register for graphical prompts. Use terminal pkexec for greeter sync, or install elogind for in-session authentication.",
       "recording-failed": "Screen recording failed",
       "recording-saved": "Screen recording saved",
       "replay-failed": "Instant Replay failed",
       "replay-saved": "Replay saved",
-      "session-bus-unavailable": "Session bus unavailable",
-      "wallpaper-palette-export": "Custom Palette",
-      "wallpaper-palette-export-success": "Saved \"{name}\" and switched palette source to custom."
+      "session-bus-unavailable": "Session bus unavailable"
     }
   },
   "osd": {
@@ -1191,11 +1145,6 @@
         "tertiary": "Tertiary",
         "tertiary-container": "Tertiary container"
       },
-      "keybind": {
-        "add": "Click to add keybind",
-        "recording-placeholder": "Press a key combination…",
-        "unset-placeholder": "Click to bind…"
-      },
       "list": {
         "add-entry": "Add entry",
         "add-entry-placeholder": "Add entry…",
@@ -1204,143 +1153,14 @@
       "path-browse": {
         "file-title": "Choose file",
         "folder-title": "Choose folder"
-      },
-      "select": {
-        "unknown-value": "Unknown: {value}"
       }
     },
     "entities": {
       "bar": {
-        "create": "Create",
-        "delete": "Delete",
-        "delete-confirm-desc": "This GUI-created bar will be removed from settings.toml.",
-        "delete-confirm-title": "Delete \"{name}\"?",
-        "id-placeholder": "Bar ID",
-        "label": "Bar: {name}",
-        "management": "Bar",
-        "move-down": "Move Down",
-        "move-up": "Move Up",
-        "new": "New Bar",
-        "rename": "Rename",
-        "rename-save": "Save"
-      },
-      "monitor-override": {
-        "create": "Create",
-        "custom": "Custom",
-        "delete": "Delete",
-        "delete-confirm-desc": "This GUI-created monitor override will be removed from settings.toml.",
-        "delete-confirm-title": "Delete \"{name}\"?",
-        "exists": "An override for this monitor already exists.",
-        "label": "Monitor: {name}",
-        "management": "Monitor Override",
-        "match-placeholder": "Monitor match",
-        "new": "Monitor Override",
-        "new-title": "New Monitor Override",
-        "rename": "Rename",
-        "rename-save": "Save"
+        "label": "Bar: {name}"
       },
       "widget": {
-        "add": "Add Widget",
-        "detail": {
-          "custom": "custom widget"
-        },
-        "editor": {
-          "description": "Arrange widgets across the bar lanes",
-          "title": "Bar Widgets"
-        },
-        "group": {
-          "accordion": "Accordion",
-          "accordion-delay": "Unfold Delay",
-          "accordion-delay-description": "Milliseconds to hover before the group starts unfolding (0 reacts at once)",
-          "accordion-description": "Show only the first widget; hover over the group to reveal the rest",
-          "accordion-direction": "Reveal Direction",
-          "accordion-direction-description": "Side of the first widget where the hidden widgets unfold",
-          "accordion-duration": "Unfold Time",
-          "accordion-duration-description": "Milliseconds the group takes to unfold on hover (0 is instant)",
-          "action": "Group",
-          "border": "Border",
-          "border-description": "Outline color; leave on Default for no outline",
-          "border-width": "Border Width",
-          "border-width-description": "Thickness of the group outline in pixels",
-          "clear": "Clear",
-          "deselect": "Deselect",
-          "drag": "Reorder",
-          "drawer-columns": "Drawer Columns",
-          "drawer-columns-description": "Number of widgets per row in the drawer panel",
-          "drawer-detached": "Detached Panel",
-          "drawer-detached-description": "Open the drawer as a floating panel with its own background instead of merging with the bar",
-          "drawer-enabled": "Drawer",
-          "drawer-enabled-description": "Move group widgets into a drawer panel toggled by a button",
-          "drawer-glyph-closed": "Closed Icon",
-          "drawer-glyph-closed-description": "Glyph shown on the drawer toggle button when the panel is closed",
-          "drawer-glyph-opened": "Opened Icon",
-          "drawer-glyph-opened-description": "Glyph shown on the drawer toggle button when the panel is open",
-          "edit": "Edit style",
-          "fill": "Background",
-          "fill-description": "Background color role or fixed hex color",
-          "foreground": "Foreground",
-          "foreground-description": "Icon and label color role for widgets in this group",
-          "hide": "Hide this group",
-          "hide-widget": "Hide this widget",
-          "hint": "Part of a group",
-          "members": "{count} widgets",
-          "opacity": "Opacity",
-          "opacity-description": "Group background opacity",
-          "orphan": "Unknown group",
-          "padding": "Padding",
-          "padding-description": "Space between the group edge and its widgets in pixels",
-          "radius": "Radius",
-          "radius-description": "Group corner radius in pixels; Auto uses the bar’s widget background radius",
-          "remove-from-group": "Remove from group",
-          "remove-orphan": "Remove unknown group",
-          "remove-widget": "Remove from bar",
-          "select": "Select for grouping",
-          "selected": "{count} selected",
-          "settings-widget": "Widget settings",
-          "show": "Show this group",
-          "show-widget": "Show this widget",
-          "style": "Style",
-          "title": "Group",
-          "ungroup": "Ungroup",
-          "widget-spacing": "Spacing",
-          "widget-spacing-description": "Gap between widgets in this group, in pixels; Auto inherits the bar's widget spacing"
-        },
-        "inspector": {
-          "add-instance-title": "Add new named {widget} widget to {lane}",
-          "add-title": "Add Widget to {lane}",
-          "move-to-lane": "Move to {lane}",
-          "reset-defaults": "Reset to Defaults"
-        },
-        "instance": {
-          "create-save": "Create",
-          "delete": "Delete",
-          "delete-confirm-desc": "This named widget will be removed from every bar and its settings discarded.",
-          "delete-confirm-title": "Delete \"{name}\"?",
-          "id-description": "Use letters, numbers, underscores, or hyphens only. No spaces; must be unique.",
-          "id-placeholder": "Widget ID",
-          "rename": "Rename",
-          "rename-save": "Save"
-        },
-        "lanes": {
-          "center": "Center",
-          "customize": "Customize",
-          "empty": "No widgets",
-          "empty-hint": "Add a widget to populate this lane.",
-          "end": "End",
-          "start": "Start"
-        },
-        "picker": {
-          "empty": "No widgets found",
-          "instance-toggle": "Named Widget",
-          "placeholder": "Search widgets…"
-        },
-        "raw": {
-          "delete": "Delete",
-          "description": "Unsupported keys preserved from this widget config.",
-          "title": "Raw Settings"
-        },
         "settings": {
-          "empty": "No settings match the current filters.",
           "groups": {
             "actions": "Actions",
             "appearance": "Appearance",
@@ -1378,39 +1198,12 @@
       "avatar-invalid-path": "The selected avatar path is not a readable image file.",
       "avatar-load": "Could not load the selected image. Use PNG, JPEG, WebP, GIF, BMP, or SVG.",
       "avatar-write": "Could not prepare the avatar image for saving.",
-      "bar": {
-        "create": "Could not create bar.",
-        "delete": "Could not delete bar.",
-        "move": "Could not move bar.",
-        "rename": "Could not rename bar."
-      },
-      "batch-write": "Some settings could not be saved.",
-      "custom-schedule-times": "A custom schedule needs both a sunrise and a sunset time in HH:MM form.",
-      "export-config": "Failed to save config export.",
-      "export-wallpaper-palette": "Could not save the wallpaper palette as a custom palette.",
-      "monitor-override": {
-        "create": "Could not create monitor override.",
-        "delete": "Could not delete monitor override.",
-        "rename": "Could not rename monitor override."
-      },
-      "reset-page": "Failed to reset some settings.",
-      "support-report": "Failed to save support report.",
-      "widget": {
-        "rename": "Could not rename named widget."
-      },
       "write": "Failed to save settings."
     },
     "options": {
       "accordion-direction": {
         "end": "After first widget",
         "start": "Before first widget"
-      },
-      "bar": {
-        "auto-hide": {
-          "off": "Off",
-          "on": "On",
-          "smart": "Smart"
-        }
       },
       "clipboard": {
         "auto-paste": {
@@ -1436,26 +1229,10 @@
           "none": "None"
         }
       },
-      "edge": {
-        "bottom": "Bottom",
-        "left": "Left",
-        "right": "Right",
-        "top": "Top"
-      },
       "layer": {
-        "auto": "Auto",
         "follow": "Follow",
         "overlay": "Overlay",
         "top": "Top"
-      },
-      "notification-urgency": {
-        "critical": "Critical",
-        "low": "Low",
-        "normal": "Normal"
-      },
-      "orientation": {
-        "horizontal": "Horizontal",
-        "vertical": "Vertical"
       },
       "panel-position": {
         "auto": "Follow Bar"
@@ -1539,10 +1316,6 @@
           "standard": "Standard"
         }
       },
-      "theme-role": {
-        "custom": "Custom",
-        "default": "Default"
-      },
       "wallpaper": {
         "fill": {
           "center": "Center",
@@ -1570,16 +1343,9 @@
           "wipe": "Wipe",
           "zoom": "Zoom"
         }
-      },
-      "weather": {
-        "unit": {
-          "imperial": "Imperial",
-          "metric": "Metric"
-        }
       }
     },
     "plugins": {
-      "browse-store": "Browse Plugins",
       "panels": {
         "layer": {
           "description": "Layer-shell layer used when the panel is floating; Follow uses the shell's floating panel layer",
@@ -1597,1732 +1363,14 @@
           "description": "Where the panel opens on the screen. Follow Bar opens it at the bar",
           "label": "Position"
         }
-      },
-      "plugins": {
-        "configure": "Configure",
-        "delete": "Delete",
-        "delete-confirm-desc": "This plugin will be uninstalled and removed from disk.",
-        "delete-confirm-title": "Delete \"{name}\"?",
-        "deprecated": "deprecated",
-        "empty": "No enabled plugins.",
-        "held-back": "older version",
-        "held-back-hint": "v{version} needs plugin API {required}; this Pollen Desktop supports up to {current}. Upgrade Pollen Desktop to get it.",
-        "incompatible-plugin-api": "incompatible plugin API",
-        "remove": "Remove plugin",
-        "requires": "Requires: {dependencies}",
-        "search-empty": "No plugins match \"{query}\".",
-        "search-placeholder": "Search installed plugins",
-        "title": "Plugins",
-        "update-all": "Update all ({count})",
-        "update-available": "update available",
-        "update-to": "update to {version}"
-      },
-      "settings": {
-        "empty": "No settings available."
-      },
-      "sources": {
-        "add": "Add Source",
-        "add-title": "Add Plugin Source",
-        "auto-update": "Auto-Update Plugins",
-        "auto-update-desc": "Check enabled sources for new versions in the background and keep installed plugins current",
-        "edit": "Edit source",
-        "edit-title": "Edit plugin source",
-        "empty": "No sources configured.",
-        "errors": {
-          "duplicate-name": "A source with this ID already exists.",
-          "invalid-name": "Source ID must use letters, digits, '.', '_' or '-', starting with a letter or digit.",
-          "location-required": "Source location is required."
-        },
-        "kind": {
-          "git": "Git",
-          "path": "Path"
-        },
-        "kind-label": "Kind",
-        "location-label": "Location",
-        "location-placeholder-git": "https://github.com/me/pollen-plugins",
-        "location-placeholder-path": "~/dev/pollen-plugins",
-        "name-label": "Source ID",
-        "name-placeholder": "my-plugins",
-        "precedence-hint": "Lower sources override higher ones when they offer the same plugin.",
-        "remove": "Remove source",
-        "save": "Save",
-        "title": "Sources",
-        "update": "Update source"
-      },
-      "store": {
-        "add": "Add to Pollen Desktop",
-        "back-to-catalog": "Back to the plugin catalog",
-        "categories": "Categories",
-        "category-all": "All",
-        "empty": "No plugins found",
-        "held-back": "Older version",
-        "held-back-hint": "Installs v{version} for plugin API {resolved}. The newest v{latest} needs plugin API {latestRequired}; this Pollen Desktop supports up to {current}.",
-        "incompatible": "Incompatible",
-        "incompatible-hint": "Needs plugin API {required}; this Pollen Desktop supports {oldest}–{current}.",
-        "installed": "Installed",
-        "loading": "Loading catalog…",
-        "no-readme": "No description available.",
-        "not-listed": "Not listed",
-        "open-source": "Open plugin source repository",
-        "recommend": "Recommend",
-        "recommendation-error": "The change was not confirmed. Your previous recommendation is unchanged. Retry the same change to reconcile it.",
-        "recommendation-not-recommendable": "This plugin cannot accept this recommendation.",
-        "recommendation-pending": "Sending recommendation…",
-        "recommendation-protocol-error": "The service returned an unexpected response. Your previous recommendation is unchanged.",
-        "recommendation-rate-limited": "Too many requests. Wait before retrying this change.",
-        "recommendation-retry": "Retry recommendation change",
-        "recommendation-state-error": "Recommendation state could not be read or saved. Check state.toml before retrying.",
-        "recommendation-unavailable": "Recommendations are temporarily unavailable. Your previous recommendation is unchanged. You can retry shortly.",
-        "remove-recommendation": "Remove recommendation",
-        "results-count": "{count} plugins",
-        "search-placeholder": "Search plugins…",
-        "sort-added-at-asc": "Sort by date added (oldest first)",
-        "sort-added-at-desc": "Sort by date added (newest first)",
-        "sort-most-recommended": "Most recommended",
-        "sort-name-asc": "Sort by name (A-Z)",
-        "sort-name-desc": "Sort by name (Z-A)",
-        "sort-trending": "Trending",
-        "sort-updated-at-asc": "Sort by date updated (oldest first)",
-        "sort-updated-at-desc": "Sort by date updated (newest first)",
-        "source-all": "All sources",
-        "title": "Plugin Store"
       }
     },
     "schema": {
-      "accessibility": {
-        "high-contrast": {
-          "description": "Increase contrast by pushing surface and background colors towards extreme values",
-          "label": "High Contrast"
-        }
-      },
-      "appearance": {
-        "animation-speed": {
-          "description": "Speed multiplier for all animations",
-          "label": "Animation Speed"
-        },
-        "animations": {
-          "description": "Enable or disable UI animations",
-          "label": "Animations"
-        },
-        "app-icon-color": {
-          "description": "Shared palette color for components with Colorize App Icons enabled",
-          "label": "App Icon Color"
-        },
-        "app-icon-colorize": {
-          "description": "Recolor application icons across the shell to match the active palette",
-          "label": "Colorize App Icons"
-        },
-        "app-icon-source": {
-          "description": "Choose whether individual windows use their own icon or the installed application icon",
-          "label": "App Icon Source"
-        },
-        "builtin-palette": {
-          "description": "Choose a palette from the bundled catalog",
-          "label": "Built-In Palette"
-        },
-        "button-borders": {
-          "description": "Draw outlines around buttons throughout the shell",
-          "label": "Button Borders"
-        },
-        "card-borders": {
-          "description": "Draw outlines around section cards in desktop panels",
-          "label": "Card Borders"
-        },
-        "community-palette": {
-          "description": "Choose a palette from the community catalog",
-          "label": "Community Palette",
-          "search-placeholder": "Search palettes…"
-        },
-        "corner-roundness": {
-          "description": "Scale corner radius across shell UI containers and controls",
-          "label": "Corner Roundness"
-        },
-        "custom-palette": {
-          "description": "Choose a palette from ~/.config/pollen/palettes/",
-          "label": "Custom Palette",
-          "search-placeholder": "Search custom palettes…"
-        },
-        "export-wallpaper-palette": {
-          "button": "Save as Custom Palette",
-          "description": "Save the current wallpaper-generated palette as a reusable custom palette file",
-          "label": "Export Wallpaper Palette"
-        },
-        "font-family": {
-          "description": "Font family for the shell interface",
-          "label": "Font Family"
-        },
-        "font-scale": {
-          "description": "Make all shell text larger or smaller without changing icons or spacing",
-          "label": "Font Scale"
-        },
-        "input-borders": {
-          "description": "Draw outlines around text fields and other inputs throughout the shell",
-          "label": "Input Borders"
-        },
-        "language": {
-          "description": "Override automatic locale detection",
-          "label": "Language"
-        },
-        "palette-inspector": {
-          "button": "Inspect Colors",
-          "description": "View template color names, swatches, and hex values for the active palette",
-          "label": "Palette Inspector"
-        },
-        "palette-source": {
-          "description": "Where to derive the color palette from",
-          "label": "Palette Source"
-        },
-        "popup-borders": {
-          "description": "Draw outlines around popups and dropdowns",
-          "label": "Popup Borders"
-        },
-        "popup-shadows": {
-          "description": "Draw drop shadows behind popups and dropdowns",
-          "label": "Popup Shadows"
-        },
-        "pure-black-dark": {
-          "description": "Anchor dark surfaces to true black, preventing banding on OLED panels (dark mode only)",
-          "label": "Pure Black"
-        },
-        "shell-theme-mode": {
-          "description": "Pin Pollen Desktop's own light or dark mode; Follow keeps it in sync with Theme Mode",
-          "label": "Shell Theme Mode"
-        },
-        "sync-color-scheme": {
-          "description": "Set the system dark/light preference read by browsers and other apps to follow Theme Mode",
-          "label": "Sync App Color Scheme"
-        },
-        "terminal-colors": {
-          "description": "Palette matches terminal colors to the wallpaper; Standard keeps red, green and yellow recognizable",
-          "label": "Terminal Colors"
-        },
-        "theme-mode": {
-          "description": "Choose Dark, Light, or Auto based on time of day; also applies to apps through templates",
-          "label": "Theme Mode"
-        },
-        "ui-scale": {
-          "description": "Scale the entire interface up or down",
-          "label": "UI Scale"
-        },
-        "wallpaper-generation-scheme": {
-          "description": "Choose how wallpaper colors are converted into a palette",
-          "label": "Wallpaper Generation Scheme"
-        }
-      },
-      "backdrop": {
-        "enabled": {
-          "description": "Enable the backdrop"
-        },
-        "tint-intensity": {
-          "description": "Tint intensity of the backdrop",
-          "label": "Tint Intensity"
-        }
-      },
-      "bar": {
-        "auto-hide": {
-          "description": "Off keeps the bar visible; On hides it until you move the pointer to the screen edge; Smart shows the bar on an empty workspace and hides it when windows are open"
-        },
-        "auto-hide-delay": {
-          "description": "Wait this many milliseconds after the pointer leaves before hiding the bar; 0 hides immediately (On mode only)",
-          "label": "Auto-Hide Delay"
-        },
-        "auto-hide-reserve-space": {
-          "description": "With auto-hide or smart auto-hide, reserve layout only while the bar is visible so hidden windows use the full screen",
-          "label": "Reserve Space While Visible"
-        },
-        "widget-background": {
-          "enabled": {
-            "description": "Draw backgrounds behind bar widgets",
-            "label": "Widget Background"
-          },
-          "color": {
-            "description": "Background color role or fixed hex color",
-            "label": "Color"
-          },
-          "opacity": {
-            "description": "Opacity of the background",
-            "label": "Opacity"
-          },
-          "border-color": {
-            "description": "Color of the outline; leave empty for no border",
-            "label": "Border Color"
-          },
-          "border-width": {
-            "description": "Thickness of the outline in pixels",
-            "label": "Border Width"
-          },
-          "foreground": {
-            "description": "Icon and label color when the background is visible",
-            "label": "Foreground"
-          },
-          "padding": {
-            "description": "Space inside the background in pixels",
-            "label": "Padding"
-          },
-          "radius": {
-            "description": "Default rounding for widget backgrounds and workspace pills",
-            "label": "Corner Radius"
-          },
-          "thickness": {
-            "description": "Fraction of bar thickness covered by widget backgrounds",
-            "label": "Thickness"
-          }
-        },
-        "center-widgets": {
-          "description": "Widgets in the center of the bar",
-          "label": "Center Widgets"
-        },
-        "concave-edge-corners": {
-          "description": "Curve the corners inward where this bar meets the screen edge, the frame or another bar",
-          "label": "Concave Edge Corners"
-        },
-        "content-padding": {
-          "description": "Padding inside the bar content area",
-          "label": "Content Padding"
-        },
-        "content-scale": {
-          "description": "Scale factor for bar content",
-          "label": "Content Scale"
-        },
-        "corner-bottom-left": {
-          "description": "Bottom left corner radius for the bar"
-        },
-        "corner-bottom-right": {
-          "description": "Bottom right corner radius for the bar"
-        },
-        "corner-radius": {
-          "description": "Corner radius of the bar"
-        },
-        "corner-top-left": {
-          "description": "Top left corner radius for the bar"
-        },
-        "corner-top-right": {
-          "description": "Top right corner radius for the bar"
-        },
-        "dead-zone-action": {
-          "description": "Action run on the parts of the bar no widget covers"
-        },
-        "dead-zone-click-through": {
-          "description": "Let clicks on the parts of the bar no widget covers reach the window below; dead zone actions stop firing",
-          "label": "Click Through"
-        },
-        "edge-margin": {
-          "description": "Gap between the bar and the screen edge it sits on; set to 0 px to sit flush against that edge"
-        },
-        "enabled": {
-          "description": "Show or hide this bar"
-        },
-        "end-widgets": {
-          "description": "Widgets on the end (right/bottom) side of the bar",
-          "label": "End Widgets"
-        },
-        "ends-margin": {
-          "description": "Shortens the bar from both ends along its length, in pixels or as a percentage of the screen; set to 0 for a full-width or full-height bar"
-        },
-        "font-family": {
-          "description": "Typeface for this bar's widgets; leave empty to inherit the global font (per-widget Font Family overrides this)",
-          "label": "Font Family"
-        },
-        "font-scale": {
-          "description": "Scale factor for text across all widgets on this bar; per-widget font_scale multiplies this",
-          "label": "Font Scale"
-        },
-        "font-weight": {
-          "description": "Default weight for widget labels on this bar.",
-          "label": "Font Weight"
-        },
-        "hover-highlight": {
-          "description": "Softly tint the widget under the mouse pointer with its own foreground color",
-          "label": "Hover Highlight"
-        },
-        "layer": {
-          "description": "Top stays below fullscreen apps, Overlay stays above them, and Auto moves above only while an attached panel is open",
-          "label": "Wayland Layer"
-        },
-        "opposite-edge-margin": {
-          "description": "Extra reserved space on the inward side of the bar, away from the screen edge; use when maximized windows ignore struts"
-        },
-        "position": {
-          "description": "Which screen edge the bar sits on"
-        },
-        "reserve-space": {
-          "description": "Push windows away from the bar edge"
-        },
-        "show-on-workspace-switch": {
-          "description": "Briefly reveal the bar when the active workspace changes",
-          "label": "Show on Workspace Switch"
-        },
-        "show-tooltip": {
-          "description": "Show hover tooltips for widgets on this bar; a widget's own Show Tooltip setting overrides this",
-          "label": "Show Tooltips"
-        },
-        "start-widgets": {
-          "description": "Widgets on the start (left/top) side of the bar",
-          "label": "Start Widgets"
-        },
-        "thickness": {
-          "description": "Bar thickness in pixels",
-          "label": "Thickness"
-        },
-        "widget-color": {
-          "description": "Default icon and label color role for widgets on this bar; fixed hex colors are also supported",
-          "label": "Widget Color"
-        },
-        "widget-icon-color": {
-          "description": "Overrides the widget color for icons on this bar; fixed hex colors are also supported",
-          "label": "Widget Icon Color"
-        },
-        "widget-spacing": {
-          "description": "Space between bar widgets",
-          "label": "Widget Spacing"
-        }
-      },
-      "desktop": {
-        "screen-corners-enabled": {
-          "description": "Round the screen corners with a black overlay",
-          "label": "Screen Corners"
-        },
-        "screen-corners-size": {
-          "description": "Radius of the rounded screen corners in pixels",
-          "label": "Corner Size"
-        },
-        "widgets": {
-          "description": "Show widgets on the desktop",
-          "label": "Desktop Widgets"
-        },
-        "widgets-editor": {
-          "button": "Toggle Editor",
-          "description": "Add, move, and resize desktop widgets",
-          "label": "Widget Editor"
-        }
-      },
-      "hooks": {
-        "command-placeholder": "shell command or script path",
-        "events": {
-          "battery-charging": {
-            "description": "Command to run when the battery starts charging",
-            "label": "On Battery Charging"
-          },
-          "battery-discharging": {
-            "description": "Command to run when the battery starts discharging",
-            "label": "On Battery Discharging"
-          },
-          "battery-percentage-changed": {
-            "description": "Command to run when the battery percentage changes",
-            "label": "On Battery Percentage Changed"
-          },
-          "battery-plugged": {
-            "description": "Command to run when the battery becomes fully charged or pending charge",
-            "label": "On Battery Plugged"
-          },
-          "bluetooth-disabled": {
-            "description": "Command to run when Bluetooth is disabled",
-            "label": "On Bluetooth Disabled"
-          },
-          "bluetooth-enabled": {
-            "description": "Command to run when Bluetooth is enabled",
-            "label": "On Bluetooth Enabled"
-          },
-          "colors-changed": {
-            "description": "Command to run when the active color palette changes",
-            "label": "On Colors Changed"
-          },
-          "logging-out": {
-            "description": "Command to run before logging out",
-            "label": "On Logout"
-          },
-          "power-profile-changed": {
-            "description": "Command to run when the active UPower/PPD power profile changes",
-            "label": "On Power Profile Changed"
-          },
-          "rebooting": {
-            "description": "Command to run before rebooting",
-            "label": "On Reboot"
-          },
-          "session-locked": {
-            "description": "Command to run when the session is locked",
-            "label": "On Session Locked"
-          },
-          "session-unlocked": {
-            "description": "Command to run after the session is unlocked",
-            "label": "On Session Unlocked"
-          },
-          "shutting-down": {
-            "description": "Command to run before shutdown",
-            "label": "On Shutdown"
-          },
-          "started": {
-            "description": "Command to run after Pollen Desktop starts",
-            "label": "On Started"
-          },
-          "theme-mode-changed": {
-            "description": "Command to run when the resolved theme mode changes between light and dark",
-            "label": "On Theme Mode Changed"
-          },
-          "wallpaper-changed": {
-            "description": "Command to run when the wallpaper changes; provides POLLEN_DESKTOP_WALLPAPER_PATH and POLLEN_DESKTOP_WALLPAPER_CONNECTOR",
-            "label": "On Wallpaper Changed"
-          },
-          "wifi-disabled": {
-            "description": "Command to run when Wi-Fi is disabled",
-            "label": "On Wi-Fi Disabled"
-          },
-          "wifi-enabled": {
-            "description": "Command to run when Wi-Fi is enabled",
-            "label": "On Wi-Fi Enabled"
-          }
-        }
-      },
-      "idle": {
-        "behaviors": {
-          "description": "Named idle actions with presets (lock, screen off, suspend) or custom commands, timeouts, resume pairing, and order",
-          "label": "Behaviors"
-        },
-        "pre-action-fade": {
-          "description": "Seconds of fullscreen dim before the idle command (0 disables)",
-          "label": "Idle Dim"
-        }
-      },
-      "keybinds": {
-        "cancel": {
-          "description": "Close popups, dismiss panels, or abort the current operation",
-          "label": "Cancel"
-        },
-        "category-next": {
-          "description": "Reveal launcher categories when hidden, then cycle to the next category or Control Center tab",
-          "label": "Category Next"
-        },
-        "category-previous": {
-          "description": "Reveal launcher categories when hidden, then cycle to the previous category or Control Center tab",
-          "label": "Category Previous"
-        },
-        "copy": {
-          "description": "Copy the current selection or item",
-          "label": "Copy"
-        },
-        "delete": {
-          "description": "Delete the selected item",
-          "label": "Delete"
-        },
-        "down": {
-          "description": "Move focus or selection down one row",
-          "label": "Navigate Down"
-        },
-        "left": {
-          "description": "Move focus or selection to the left",
-          "label": "Navigate Left"
-        },
-        "parent-folder": {
-          "description": "Go up one folder in the wallpaper picker",
-          "label": "Parent Folder"
-        },
-        "right": {
-          "description": "Move focus or selection to the right",
-          "label": "Navigate Right"
-        },
-        "save": {
-          "description": "Save the current selection or item",
-          "label": "Save"
-        },
-        "select-all": {
-          "description": "Select the entire desktop during region screenshot capture",
-          "label": "Select All"
-        },
-        "tab-next": {
-          "description": "Move focus to the next control",
-          "label": "Focus Next"
-        },
-        "tab-previous": {
-          "description": "Move focus to the previous control",
-          "label": "Focus Previous"
-        },
-        "up": {
-          "description": "Move focus or selection up one row",
-          "label": "Navigate Up"
-        },
-        "validate": {
-          "description": "Confirm selections, submit inputs, or activate the focused item",
-          "label": "Confirm"
-        }
-      },
-      "lockscreen": {
-        "lock-before-suspend": {
-          "description": "Lock the session before sleep (lid close, systemctl suspend, hibernate); Lock & Suspend actions still lock first",
-          "label": "Lock Before Suspend"
-        }
-      },
-      "notifications": {
-        "allowed-urgencies": {
-          "description": "Only show external notifications at the selected urgency levels",
-          "label": "Allowed Urgencies"
-        },
-        "blacklist": {
-          "description": "Hide matching senders (app name, desktop entry, or category)",
-          "label": "Notification Blacklist"
-        },
-        "blacklist-allow-critical": {
-          "description": "Still show critical notifications from blacklisted senders"
-        },
-        "border": {
-          "description": "Draw an outline around notification toasts",
-          "label": "Border"
-        },
-        "border-color": {
-          "description": "Color role for the notification toast outline; fixed hex colors are also supported",
-          "label": "Border Color"
-        },
-        "border-width": {
-          "description": "Outline width of notification toasts in pixels; 0 hides the outline",
-          "label": "Border Width"
-        },
-        "collapse-on-dismiss": {
-          "description": "Slide remaining toasts to close gaps when one is dismissed",
-          "label": "Collapse on Dismiss"
-        },
-        "daemon": {
-          "description": "Enable the built-in notification daemon",
-          "label": "Notification Daemon"
-        },
-        "filters": {
-          "description": "Per-sender rules for toasts, history, and sounds; first matching enabled filter wins",
-          "label": "Notification Filters"
-        },
-        "follow-focused-output": {
-          "description": "Show new notification toasts on the focused monitor",
-          "label": "Follow Focused Output"
-        },
-        "group-by-app": {
-          "description": "Keep messages together when the app icon is the same, even across different senders.",
-          "label": "Group by App"
-        },
-        "history-retention-hours": {
-          "description": "Automatically remove notification history entries older than the specified number of hours (0 to keep forever)",
-          "label": "Retention Period"
-        },
-        "history-storage": {
-          "button": "Retry",
-          "description-recovery": "Saved notification history could not be authenticated or is damaged; retry after restoring the correct key, or reset private storage",
-          "description-unavailable": "Encrypted notification history is not open, so notifications are kept for this session only; unlock private storage or restore the configured key, then retry",
-          "label": "Notification History Storage"
-        },
-        "keep-dismissed-in-history": {
-          "description": "Keep notifications in history after their toasts are dismissed",
-          "label": "Keep Dismissed Notifications"
-        },
-        "layer": {
-          "description": "Use Overlay to show notification toasts above fullscreen apps",
-          "label": "Wayland Layer"
-        },
-        "max-visible": {
-          "description": "Maximum number of notification toasts visible on screen at once (0 to fill all available space)",
-          "label": "Max Visible Toasts"
-        },
-        "monitors": {
-          "description": "Choose which monitors show notification toasts; leave empty to show on all monitors",
-          "label": "Monitors"
-        },
-        "newest-on-edge": {
-          "description": "Place each new toast against the screen edge of its position and push older toasts away, instead of appending it at the far end of the stack",
-          "label": "Newest Toast on Edge"
-        },
-        "offset-x": {
-          "description": "Absolute horizontal margin from the screen or bar edge",
-          "label": "Horizontal Margin"
-        },
-        "offset-y": {
-          "description": "Absolute vertical margin from the screen or bar edge",
-          "label": "Vertical Margin"
-        },
-        "position": {
-          "description": "Screen position for notification toasts",
-          "label": "Screen Position"
-        },
-        "scale": {
-          "description": "Scale notification toasts relative to the shell UI scale",
-          "label": "Size"
-        },
-        "show-actions": {
-          "description": "Show action buttons in notification toasts; when disabled, clicking the toast triggers its default action",
-          "label": "Show Action Buttons"
-        },
-        "show-app-name": {
-          "description": "Show the sending application's name in notification toasts",
-          "label": "Show App Name"
-        },
-        "show-progress-bar": {
-          "description": "Show the progress bar on notification toasts for the remaining timeout, and as a static accent on persistent critical toasts",
-          "label": "Show Progress Bar"
-        },
-        "toast-opacity": {
-          "description": "Background opacity of notification toasts",
-          "label": "Background Opacity"
-        },
-        "width": {
-          "description": "Toast width in pixels before scaling",
-          "label": "Width"
-        }
-      },
-      "panels": {
-        "border-color": {
-          "description": "Outline color for floating panels; a theme role name follows the active theme, or pick a custom color",
-          "label": "Border Color"
-        },
-        "border-width": {
-          "description": "Outline width for floating panels in pixels, 0 hides the stroke",
-          "label": "Border Width"
-        },
-        "borders": {
-          "description": "Draw an outline on floating panels",
-          "label": "Borders"
-        },
-        "floating-layer": {
-          "description": "Use Top if input method candidate windows are hidden behind floating panels; Overlay keeps panels above fullscreen content",
-          "label": "Floating Panel Layer"
-        },
-        "floating-offset": {
-          "description": "Gap in pixels between a floating or detached panel and the bar edge",
-          "label": "Floating Offset"
-        },
-        "home-avatar-border": {
-          "description": "Show the accent ring around the Home tab avatar",
-          "label": "Show Avatar Border"
-        },
-        "home-session-button": {
-          "description": "Show the session-actions button in the Home tab header",
-          "label": "Show Header Session Button"
-        },
-        "home-shortcuts": {
-          "description": "Choose up to six shortcut buttons for the home tab",
-          "label": "Home Shortcuts"
-        },
-        "home-shortcuts-show-labels": {
-          "description": "Display text labels under shortcut icons in the home tab",
-          "label": "Show Shortcut Labels"
-        },
-        "launcher-app-actions": {
-          "description": "Show application action entries alongside applications in results",
-          "label": "Show App Actions"
-        },
-        "launcher-app-origin-indicator": {
-          "description": "Show package origin indicators on application results",
-          "label": "Show App Origin Indicators"
-        },
-        "launcher-auto-paste": {
-          "description": "After calculator, emoji, and other copy activations, paste into the focused window (same shortcuts as clipboard auto-paste)",
-          "label": "Auto-Paste"
-        },
-        "launcher-categories": {
-          "description": "Show the All, Recently Used, and category chips under the search field",
-          "label": "Show Categories"
-        },
-        "launcher-category-icons-only": {
-          "description": "Show only icons in category filters and the Start Menu sidebar. Hover to see names",
-          "label": "Category Icons Only"
-        },
-        "launcher-compact": {
-          "description": "Use smaller icons and tighter result rows",
-          "label": "Compact Rows"
-        },
-        "launcher-currency-exchange": {
-          "description": "Fetch rates from third party online sources",
-          "label": "Currency Exchange Conversion"
-        },
-        "launcher-default-view": {
-          "description": "Choose the view shown when the launcher opens without a search",
-          "label": "Default View"
-        },
-        "launcher-global-calculator": {
-          "description": "Also show calculator results in unprefixed search",
-          "label": "Calculator in Global Search"
-        },
-        "launcher-global-emoji": {
-          "description": "Also show emoji results in unprefixed search",
-          "label": "Emoji in Global Search"
-        },
-        "launcher-global-panels": {
-          "description": "Also show panels in unprefixed search",
-          "label": "Panels in Global Search"
-        },
-        "launcher-global-session": {
-          "description": "Also show session actions in unprefixed search",
-          "label": "Session in Global Search"
-        },
-        "launcher-global-wallpaper": {
-          "description": "Also show wallpapers in unprefixed search",
-          "label": "Wallpaper in Global Search"
-        },
-        "launcher-global-windows": {
-          "description": "Also show open windows in unprefixed search",
-          "label": "Windows in Global Search"
-        },
-        "launcher-grid": {
-          "description": "Show grid-capable provider results and the provider overview as an icon grid instead of rows",
-          "label": "Grid View"
-        },
-        "launcher-ignore-mouse": {
-          "description": "Ignore mouse hover, motion, and clicks inside the launcher for keyboard-only navigation",
-          "label": "Ignore Mouse Input"
-        },
-        "launcher-ignored-panels": {
-          "description": "Panels the panel provider never lists (e.g. authentication prompts)",
-          "label": "Panels Ignored"
-        },
-        "launcher-layout": {
-          "description": "Full uses tabs, Simple puts search first, and Start Menu pairs pinned apps with a category sidebar",
-          "label": "Layout"
-        },
-        "launcher-pinned-apps": {
-          "description": "Desktop entry IDs in the default order for the Pinned view",
-          "label": "Pinned Apps"
-        },
-        "launcher-prefix-calculator": {
-          "description": "Trigger prefix for calculator calculations",
-          "label": "Calculator Prefix"
-        },
-        "launcher-prefix-character": {
-          "description": "Common prefix character used to trigger all provider prefixes (e.g. /)",
-          "label": "Common Prefix Character"
-        },
-        "launcher-prefix-emoji": {
-          "description": "Trigger prefix for emoji search",
-          "label": "Emoji Prefix"
-        },
-        "launcher-prefix-panels": {
-          "description": "Trigger prefix for panel search",
-          "label": "Panels Prefix"
-        },
-        "launcher-prefix-session": {
-          "description": "Trigger prefix for session power actions",
-          "label": "Session Prefix"
-        },
-        "launcher-prefix-wallpaper": {
-          "description": "Trigger prefix for wallpaper selector",
-          "label": "Wallpaper Prefix"
-        },
-        "launcher-prefix-windows": {
-          "description": "Trigger prefix for window search",
-          "label": "Windows Prefix"
-        },
-        "launcher-reset-usage": {
-          "button": "Reset",
-          "description": "Clear launcher history used by Recent and usage-based sorting",
-          "label": "Reset Usage Data"
-        },
-        "launcher-search-position": {
-          "description": "Place the launcher toolbar at the top or bottom",
-          "label": "Toolbar Position"
-        },
-        "launcher-session-search": {
-          "description": "Include session actions (lock, suspend, reboot, shutdown, logout) in general launcher searches, not only behind the /session prefix",
-          "label": "Enable Session Search"
-        },
-        "launcher-show-icons": {
-          "description": "Show application icons in launcher results",
-          "label": "Show App Icons"
-        },
-        "launcher-show-navigation-labels": {
-          "description": "Show text beside the Recent, Pinned, All, Categories, and Providers icons when space allows",
-          "label": "Show Navigation Labels"
-        },
-        "launcher-show-session-button": {
-          "description": "Show a shortcut to the configured session actions",
-          "label": "Show Session Button"
-        },
-        "launcher-show-settings-button": {
-          "description": "Show a shortcut to Pollen Settings",
-          "label": "Show Settings Button"
-        },
-        "launcher-sort-by-usage": {
-          "description": "Prioritize frequently used results in normal browsing and search",
-          "label": "Sort by Usage"
-        },
-        "launcher-track-usage": {
-          "description": "Record launcher history for Recent and usage-based sorting",
-          "label": "Track Usage"
-        },
-        "launcher-width": {
-          "description": "Set the launcher panel width",
-          "label": "Launcher Width"
-        },
-        "list-item-background": {
-          "description": "Draw a rounded background behind each launcher and clipboard list item",
-          "label": "List Item Background"
-        },
-        "open-near-click-clipboard": {
-          "description": "When opened by clicking its bar widget, open the clipboard next to the widget instead of at its Position",
-          "label": "Open Near Clicked Widget"
-        },
-        "open-near-click-control-center": {
-          "description": "When opened by clicking its bar widget, open Control Center next to the widget instead of at its Position",
-          "label": "Open Near Clicked Widget"
-        },
-        "open-near-click-launcher": {
-          "description": "When opened by clicking its bar widget, open the launcher next to the widget instead of at its Position",
-          "label": "Open Near Clicked Widget"
-        },
-        "open-near-click-session": {
-          "description": "When opened by clicking its bar widget, open the session panel next to the widget instead of at its Position",
-          "label": "Open Near Clicked Widget"
-        },
-        "open-near-click-wallpaper": {
-          "description": "When opened by clicking its bar widget, open the wallpaper picker next to the widget instead of at its Position",
-          "label": "Open Near Clicked Widget"
-        },
-        "panel-anchor-bar": {
-          "description": "Bar panels attach to when opened; leave empty to follow the widget or shortcut that opened them",
-          "label": "Anchor Bar"
-        },
-        "placement-clipboard": {
-          "description": "Choose whether the clipboard attaches to the bar or floats at a chosen screen position",
-          "label": "Placement"
-        },
-        "placement-control-center": {
-          "description": "Choose whether Control Center attaches to the bar or floats at a chosen screen position",
-          "label": "Placement"
-        },
-        "placement-launcher": {
-          "description": "Choose whether the launcher attaches to the bar or floats at a chosen screen position",
-          "label": "Placement"
-        },
-        "placement-polkit": {
-          "description": "Choose whether the polkit prompt attaches to the bar or floats at a chosen screen position",
-          "label": "Placement"
-        },
-        "placement-session": {
-          "description": "Choose whether the session panel attaches to the bar or floats at a chosen screen position",
-          "label": "Placement"
-        },
-        "placement-wallpaper": {
-          "description": "Choose whether the wallpaper picker attaches to the bar or floats at a chosen screen position",
-          "label": "Placement"
-        },
-        "position-clipboard": {
-          "description": "Floating: where the clipboard sits on screen; Follow Bar keeps it near the bar. Attached: a position along the bar's edge aligns it to that end of the bar",
-          "label": "Position"
-        },
-        "position-control-center": {
-          "description": "Floating: where Control Center sits on screen; Follow Bar keeps it near the bar. Attached: a position along the bar's edge aligns it to that end of the bar",
-          "label": "Position"
-        },
-        "position-launcher": {
-          "description": "Floating: where the launcher sits on screen; Follow Bar keeps it near the bar. Attached: a position along the bar's edge aligns it to that end of the bar",
-          "label": "Position"
-        },
-        "position-polkit": {
-          "description": "Floating: where the polkit prompt sits on screen; Follow Bar keeps it near the bar. Attached: a position along the bar's edge aligns it to that end of the bar",
-          "label": "Position"
-        },
-        "position-session": {
-          "description": "Floating: where the session panel sits on screen; Follow Bar keeps it near the bar. Attached: a position along the bar's edge aligns it to that end of the bar",
-          "label": "Position"
-        },
-        "position-wallpaper": {
-          "description": "Floating: where the wallpaper picker sits on screen; Follow Bar keeps it near the bar. Attached: a position along the bar's edge aligns it to that end of the bar",
-          "label": "Position"
-        },
-        "shadow": {
-          "description": "Cast the global surface shadow from panel surfaces"
-        },
-        "transparency-mode": {
-          "description": "Panel glass style, including floating panel opacity and card translucency",
-          "label": "Transparency"
-        }
-      },
-      "power": {
-        "session-actions": {
-          "description": "Session panel entries, order, custom commands, and icons",
-          "label": "Entries"
-        },
-        "session-grid": {
-          "description": "Display session panel actions in a grid layout",
-          "label": "Grid Layout"
-        },
-        "session-grid-columns": {
-          "description": "Number of columns for the grid layout",
-          "label": "Columns"
-        },
-        "session-show-shortcuts": {
-          "description": "Show or hide the shortcut hints",
-          "label": "Show Shortcuts"
-        }
-      },
-      "services": {
-        "audio-overdrive": {
-          "description": "Allow volume above 100%",
-          "label": "Audio Overdrive"
-        },
-        "bluetooth-connect-when-enabled": {
-          "description": "Connect paired, trusted devices when Bluetooth turns on, at startup, and after resume",
-          "label": "Connect Devices When Bluetooth Turns On"
-        },
-        "bluetooth-connection-notifications": {
-          "description": "Show a notification when a Bluetooth device connects or disconnects on its own, or when a connection you start fails",
-          "label": "Device Connection Notifications"
-        },
-        "calendar": {
-          "description": "Show events from your online calendar accounts",
-          "label": "Calendar"
-        },
-        "calendar-add": {
-          "button": "Add Account",
-          "description": "Add iCloud, CalDAV, Google accounts, or an ICS URL",
-          "label": "Calendar Accounts"
-        },
-        "calendar-credentials": {
-          "button": "Retry",
-          "description-cancelled": "The Secret Service prompt was cancelled; retry when you are ready",
-          "description-error": "Calendar credentials could not be accessed through Secret Service",
-          "description-locked": "Calendar credentials are locked or access was denied; unlock Secret Service and retry",
-          "description-opening": "Calendar credentials are being opened through Secret Service",
-          "description-unavailable": "No Secret Service provider is available in this session",
-          "label": "Calendar Credential Storage"
-        },
-        "calendar-dedupe-events": {
-          "description": "Collapse an event that appears in more than one of your calendars into a single entry",
-          "label": "Merge Duplicate Events"
-        },
-        "calendar-dedupe-ignore-patterns": {
-          "description": "Regular expressions removed from an event title before it is compared, so titles that differ only by a matched part still merge",
-          "label": "Ignore in Title When Merging"
-        },
-        "calendar-digest-time": {
-          "description": "Time of day for a single notification listing all-day events. Leave empty to disable.",
-          "label": "All-Day Digest Time"
-        },
-        "calendar-edit": {
-          "button": "Edit",
-          "button-reconnect": "Reconnect",
-          "button-retry": "Retry"
-        },
-        "calendar-event-date-format": {
-          "description": "The date format shown above the event list in calendar views",
-          "label": "Event Date Format"
-        },
-        "calendar-event-time-format": {
-          "description": "The time format shown for calendar events in calendar views",
-          "label": "Event Time Format"
-        },
-        "calendar-hide-past-events": {
-          "description": "Hide today's finished events from the event list; when off, all past events are shown",
-          "label": "Hide Past Events"
-        },
-        "calendar-past-events-threshold": {
-          "description": "With Hide Past Events on, keep today's events visible for this many minutes after they end (0 hides them as soon as they end)",
-          "label": "Past Events Threshold"
-        },
-        "calendar-refresh-interval": {
-          "description": "How often to sync calendar events (minutes)",
-          "label": "Refresh Interval"
-        },
-        "calendar-reminder-lead": {
-          "description": "How far ahead to notify for events that set no reminder of their own.",
-          "label": "Default Reminder Lead"
-        },
-        "calendar-reminder-use-event": {
-          "description": "Honor the reminder set on each event. When off, every event uses the default lead time.",
-          "label": "Use Event Reminders"
-        },
-        "calendar-reminders": {
-          "description": "Notify before an event starts.",
-          "label": "Calendar Reminders"
-        },
-        "calendar-show-events-location": {
-          "description": "Show each event's location below its time in the event list",
-          "label": "Show Event Location"
-        },
-        "calendar-storage": {
-          "button": "Retry",
-          "description-cancelled": "The encrypted storage prompt was cancelled; calendar events remain available for this session only",
-          "description-error": "The encrypted calendar event cache could not be opened or saved",
-          "description-locked": "Encrypted storage is locked or access was denied; fix access and retry",
-          "description-missing-key": "The calendar event cache key is missing; account credentials use separate storage (existing cache files have been preserved)",
-          "description-opening": "The encrypted calendar event cache is being opened",
-          "description-recovery": "The calendar event cache could not be authenticated or is damaged; retry after restoring the correct key, or reset private storage",
-          "description-unavailable": "No Secret Service provider is available; calendar events remain available for this session only",
-          "label": "Calendar Event Storage"
-        },
-        "calendar-week-numbers": {
-          "description": "Show ISO 8601 week numbers alongside the calendar grid",
-          "label": "Week Numbers"
-        },
-        "custom-schedule": {
-          "description": "Use manual sunrise/sunset times instead of computing from coordinates",
-          "label": "Custom Schedule"
-        },
-        "day-temperature": {
-          "description": "Color temperature during the day (Kelvin)",
-          "label": "Day Temperature"
-        },
-        "ddcutil": {
-          "description": "Control external monitor brightness via DDC/CI",
-          "label": "DDC/CI (ddcutil)",
-          "requires-ddcutil": "Install ddcutil to enable DDC/CI brightness control"
-        },
-        "force-night-light": {
-          "description": "Always apply night light regardless of time",
-          "label": "Force Night Light"
-        },
-        "latitude": {
-          "description": "Manual latitude for the sunrise/sunset schedule, used when auto-locate and address are off",
-          "label": "Latitude"
-        },
-        "location-address": {
-          "description": "City or address to locate, used when auto-locate is off",
-          "label": "Address",
-          "placeholder": "City, Country"
-        },
-        "longitude": {
-          "description": "Manual longitude for the sunrise/sunset schedule, used when auto-locate and address are off",
-          "label": "Longitude"
-        },
-        "minimum-brightness": {
-          "description": "Prevent the screen from going completely dark",
-          "label": "Minimum Brightness"
-        },
-        "mpris-blacklist": {
-          "description": "Players to ignore for media controls and Now Playing",
-          "label": "MPRIS Player Blacklist"
-        },
-        "night-light": {
-          "description": "Shift screen colors warmer at night",
-          "label": "Night Light",
-          "requires-gamma-control": "Compositor does not support gamma control"
-        },
-        "night-temperature": {
-          "description": "Color temperature at night (Kelvin)",
-          "label": "Night Temperature"
-        },
-        "notification-sound": {
-          "description": "Sound file used for notification feedback",
-          "label": "Notification Sound",
-          "placeholder": "/path/to/sound.wav"
-        },
-        "notification-sounds": {
-          "description": "Play a sound when notifications arrive",
-          "label": "Notification Sounds"
-        },
-        "power-sounds": {
-          "description": "Play a sound when the charger connects or disconnects",
-          "label": "Power Sounds"
-        },
-        "scheduled-brightness": {
-          "description": "Enable automatic brightness changes based on sunrise/sunset schedule",
-          "label": "Scheduled Brightness"
-        },
-        "scheduled-day-brightness": {
-          "description": "Target brightness level during the day",
-          "label": "Day Brightness"
-        },
-        "scheduled-night-brightness": {
-          "description": "Target brightness level at night",
-          "label": "Night Brightness"
-        },
-        "screenshot-sounds": {
-          "description": "Play a sound on screenshot capture",
-          "label": "Screenshot Sounds"
-        },
-        "shell-sounds": {
-          "description": "Master toggle for shell sound effects",
-          "label": "Shell Sounds"
-        },
-        "sound-theme": {
-          "default": "Default",
-          "description": "Sound theme used for shell sound effects",
-          "label": "Sound Theme"
-        },
-        "sound-volume": {
-          "description": "Volume for shell sound effects",
-          "label": "Sound Volume"
-        },
-        "spectrum-frame-rate": {
-          "description": "Higher rates are smoother but use more resources",
-          "label": "Visualizer Frame Rate",
-          "option": "{fps} FPS"
-        },
-        "sunrise": {
-          "description": "Manual sunrise time in HH:MM, used when no location is set",
-          "label": "Sunrise"
-        },
-        "sunset": {
-          "description": "Manual sunset time in HH:MM, used when no location is set",
-          "label": "Sunset"
-        },
-        "sync-monitor-brightness": {
-          "description": "Sync the brightness of all monitors",
-          "label": "Sync Monitor Brightness"
-        },
-        "system-monitor": {
-          "cpu-poll": {
-            "description": "Seconds between CPU usage, CPU temperature, and load average samples (0 disables)",
-            "label": "CPU Poll Interval"
-          },
-          "description": "Sample CPU, memory, network, load, temperature, and disk statistics",
-          "disk-poll": {
-            "description": "Seconds between disk usage and swap usage samples (0 disables)",
-            "label": "Disk Poll Interval"
-          },
-          "gpu-poll": {
-            "description": "Seconds between GPU temperature, usage, and VRAM samples; the GPU is only sampled while something displays a GPU stat, so an idle machine is never woken (0 disables entirely)",
-            "label": "GPU Poll Interval"
-          },
-          "label": "System Monitor",
-          "memory-poll": {
-            "description": "Seconds between RAM usage samples (0 disables)",
-            "label": "Memory Poll Interval"
-          },
-          "network-poll": {
-            "description": "Seconds between network throughput samples (0 disables)",
-            "label": "Network Poll Interval"
-          },
-          "stats": {
-            "cpu-freq": "CPU Freq",
-            "cpu-temp": "CPU Temp",
-            "cpu-usage": "CPU Usage",
-            "disk-free": "Disk Free",
-            "disk-free-pct": "Disk Free %",
-            "disk-usage": "Disk Usage",
-            "disk-used": "Disk Used",
-            "disk-used-pct": "Disk Used %",
-            "gpu-temp": "GPU Temp",
-            "gpu-usage": "GPU Usage",
-            "gpu-vram": "GPU VRAM",
-            "network-rx": "Download",
-            "network-tx": "Upload",
-            "ram-usage": "RAM Usage",
-            "swap-usage": "Swap Usage"
-          },
-          "threshold": {
-            "description": "Activity threshold (left) and critical threshold (right)",
-            "label": "{stat}"
-          }
-        },
-        "volume-change-sound": {
-          "description": "Sound file used for volume feedback",
-          "label": "Volume Change Sound",
-          "placeholder": "/path/to/sound.wav"
-        },
-        "volume-sounds": {
-          "description": "Play a sound when the output volume changes",
-          "label": "Volume Sounds"
-        },
-        "weather": {
-          "description": "Enable the weather service via open-meteo.com",
-          "label": "Weather"
-        },
-        "weather-effects": {
-          "description": "Show visual weather effects",
-          "label": "Weather Effects"
-        },
-        "weather-refresh-interval": {
-          "description": "How often to refresh weather data (minutes)",
-          "label": "Refresh Interval"
-        },
-        "weather-unit": {
-          "description": "Unit system for weather display",
-          "label": "Units"
-        }
-      },
-      "shared": {
-        "auto-hide": {
-          "label": "Auto-Hide"
-        },
-        "background-opacity": {
-          "label": "Background Opacity"
-        },
-        "colorize-icons": {
-          "description": "Recolor application icons here using the shared App Icon Color from Appearance",
-          "label": "Colorize App Icons"
-        },
-        "corner-bottom-left": {
-          "label": "Bottom Left Radius"
-        },
-        "corner-bottom-right": {
-          "label": "Bottom Right Radius"
-        },
-        "corner-radius": {
-          "label": "Corner Radius"
-        },
-        "corner-top-left": {
-          "label": "Top Left Radius"
-        },
-        "corner-top-right": {
-          "label": "Top Right Radius"
-        },
-        "cross-axis-padding": {
-          "label": "Cross Axis Padding"
-        },
-        "edge-margin": {
-          "label": "Edge Margin"
-        },
-        "enabled": {
-          "label": "Enabled"
-        },
-        "ends-margin": {
-          "label": "Ends Margin"
-        },
-        "main-axis-padding": {
-          "label": "Main Axis Padding"
-        },
-        "opposite-edge-margin": {
-          "label": "Opposite Edge Margin"
-        },
-        "position": {
-          "label": "Position"
-        },
-        "reserve-space": {
-          "label": "Reserve Space"
-        },
-        "shadow": {
-          "label": "Shadow"
-        }
-      },
-      "shell": {
-        "avatar-path": {
-          "description": "Path to a custom avatar image; large images are cropped and resized automatically",
-          "label": "Avatar Path",
-          "placeholder": "/path/to/avatar.png"
-        },
-        "circular-avatar": {
-          "description": "Use circular avatars in the launcher and Control Center; disable to follow the shell's corner roundness",
-          "label": "Circular Avatar"
-        },
-        "clipboard-auto-paste": {
-          "description": "Automatically paste clipboard selections",
-          "label": "Clipboard Auto-Paste"
-        },
-        "clipboard-confirm-clear-history": {
-          "description": "Ask before clearing clipboard history or deleting an unpinned entry from the panel; when off, those actions apply immediately (pinned entries still ask before delete)",
-          "label": "Confirm Clear History"
-        },
-        "clipboard-enabled": {
-          "description": "Enable clipboard history, the clipboard panel, and copy/paste integration",
-          "label": "Clipboard"
-        },
-        "clipboard-history-max-entries": {
-          "description": "Maximum unpinned entries kept in clipboard history",
-          "label": "History Size"
-        },
-        "clipboard-image-action": {
-          "description": "Command to run from image clipboard entries; use {path} for the file path, {stdin} to mark the stdin position, or omit {path} to pipe automatically",
-          "label": "Image Action Command",
-          "placeholder": "gimp {path} or satty -f -"
-        },
-        "clipboard-keep-from-closed-apps": {
-          "description": "Keep the last copied item available to paste after the application you copied it from closes",
-          "label": "Keep Clipboard from Closed Apps"
-        },
-        "clipboard-storage": {
-          "button": "Retry",
-          "description-cancelled": "The Secret Service prompt was cancelled; clipboard history remains available for this session only",
-          "description-error": "Encrypted clipboard history could not be opened or saved",
-          "description-locked": "Clipboard key storage is locked or access was denied; fix access and retry",
-          "description-missing-key": "The configured encrypted storage key is missing; existing clipboard history files have been preserved",
-          "description-opening": "Encrypted clipboard history is being opened",
-          "description-recovery": "Clipboard history could not be authenticated or is damaged; retry after restoring the correct key, or reset private storage",
-          "description-unavailable": "No Secret Service provider is available; clipboard history remains available for this session only",
-          "label": "Clipboard History Storage"
-        },
-        "date-format": {
-          "description": "Default date format for shell UI without its own setting",
-          "label": "Date Format"
-        },
-        "keyboard-layout-custom-labels": {
-          "description": "Map keyboard layout names to labels used throughout the shell",
-          "label": "Keyboard Layout Labels"
-        },
-        "launch-apps-as-systemd-services": {
-          "description": "Launches applications in separate systemd services so they don't share Pollen Desktop's cgroup",
-          "label": "Launch Apps as systemd Services",
-          "requires-systemd-session": "Requires Pollen Desktop to run as a systemd user service (uwsm or a systemd user unit)"
-        },
-        "launch-apps-custom-command": {
-          "description": "Wraps apps launched from the launcher and Dock; substitutes $CMD with the original command",
-          "label": "Custom App Launch Command",
-          "placeholder": "$CMD"
-        },
-        "offline-mode": {
-          "description": "Block all outgoing network requests",
-          "label": "Offline Mode"
-        },
-        "osd-background-opacity": {
-          "description": "Background opacity of OSD popups",
-          "label": "Background Opacity"
-        },
-        "osd-border": {
-          "description": "Draw an outline around OSD popups",
-          "label": "Border"
-        },
-        "osd-border-color": {
-          "description": "Color role for the OSD popup outline; fixed hex colors are also supported",
-          "label": "Border Color"
-        },
-        "osd-border-width": {
-          "description": "Outline width of OSD popups in pixels; 0 hides the outline",
-          "label": "Border Width"
-        },
-        "osd-enabled": {
-          "description": "Master switch for all OSD popups; when off no OSD is shown",
-          "label": "Enable OSD"
-        },
-        "osd-follow-focused-output": {
-          "description": "Show new OSD popups on the focused monitor; visible popups stay where they appeared",
-          "label": "Follow Focused Output"
-        },
-        "osd-hide-delay": {
-          "description": "How long an OSD popup remains visible before hiding",
-          "label": "Hide Delay"
-        },
-        "osd-kinds-bluetooth": {
-          "description": "Show an OSD popup when Bluetooth is toggled",
-          "label": "Bluetooth"
-        },
-        "osd-kinds-brightness": {
-          "description": "Show an OSD popup when display brightness changes",
-          "label": "Brightness"
-        },
-        "osd-kinds-caffeine": {
-          "description": "Show an OSD popup when the caffeine (idle inhibitor) state changes",
-          "label": "Caffeine"
-        },
-        "osd-kinds-custom": {
-          "description": "Show custom OSD popups sent by plugins or scripts",
-          "label": "Custom"
-        },
-        "osd-kinds-dnd": {
-          "description": "Show an OSD popup when Do Not Disturb is toggled",
-          "label": "Do Not Disturb"
-        },
-        "osd-kinds-keyboard-backlight": {
-          "description": "Show an OSD popup when the keyboard backlight level changes",
-          "label": "Keyboard Backlight"
-        },
-        "osd-kinds-keyboard-layout": {
-          "description": "Show an OSD popup when the input keyboard layout changes",
-          "label": "Keyboard Layout"
-        },
-        "osd-kinds-lock-keys": {
-          "description": "Show OSD popups for Caps Lock, Num Lock, and Scroll Lock changes",
-          "label": "Lock Keys"
-        },
-        "osd-kinds-media": {
-          "description": "Show an OSD popup when a new track starts playing",
-          "label": "Now Playing"
-        },
-        "osd-kinds-media-volume": {
-          "description": "Show an OSD popup when a media player's volume changes",
-          "label": "Media Volume"
-        },
-        "osd-kinds-nightlight": {
-          "description": "Show an OSD popup when night light is toggled",
-          "label": "Night Light"
-        },
-        "osd-kinds-power-profile": {
-          "description": "Show an OSD popup when the power profile changes",
-          "label": "Power Profile"
-        },
-        "osd-kinds-privacy": {
-          "description": "Show an OSD popup when microphone, camera, or screen-share capture starts or stops",
-          "label": "Privacy"
-        },
-        "osd-kinds-volume": {
-          "description": "Show OSD popups when volume changes; use advanced settings to control output and input separately",
-          "label": "Volume"
-        },
-        "osd-kinds-volume-input": {
-          "description": "Show an OSD popup when input (microphone) volume changes",
-          "label": "Input Volume"
-        },
-        "osd-kinds-volume-output": {
-          "description": "Show an OSD popup when output (speaker) volume changes",
-          "label": "Output Volume"
-        },
-        "osd-kinds-wifi": {
-          "description": "Show an OSD popup when Wi-Fi is toggled",
-          "label": "Wi-Fi"
-        },
-        "osd-monitors": {
-          "description": "Choose which monitors show OSD popups; leave empty to show on all monitors",
-          "label": "Monitors"
-        },
-        "osd-offset-x": {
-          "description": "Absolute horizontal margin from the screen edge",
-          "label": "Horizontal Margin"
-        },
-        "osd-offset-y": {
-          "description": "Absolute vertical margin from the screen edge",
-          "label": "Vertical Margin"
-        },
-        "osd-orientation": {
-          "description": "Layout direction for OSD popups",
-          "label": "Orientation"
-        },
-        "osd-position": {
-          "description": "Screen position for OSD popups",
-          "label": "Screen Position"
-        },
-        "osd-position-vertical": {
-          "description": "Screen position when slider orientation is vertical",
-          "label": "Vertical Position"
-        },
-        "osd-scale": {
-          "description": "Scale OSD popups relative to the shell UI scale (1.0 keeps the default size)",
-          "label": "Scale"
-        },
-        "password-style": {
-          "description": "Visual style for password input masking",
-          "label": "Password Style"
-        },
-        "polkit-agent": {
-          "description": "Enable the built-in authentication agent",
-          "label": "Polkit Agent"
-        },
-        "privacy-cam-filter-regex": {
-          "description": "Regex for camera apps to ignore in privacy indicators and OSDs",
-          "label": "Camera Filter Regex"
-        },
-        "privacy-mic-filter-regex": {
-          "description": "Regex for microphone apps to ignore in privacy indicators and OSDs",
-          "label": "Microphone Filter Regex"
-        },
-        "privacy-screen-filter-regex": {
-          "description": "Regex for screen-sharing apps to ignore in privacy indicators and OSDs",
-          "label": "Screen Sharing Filter Regex"
-        },
-        "readline-shortcuts": {
-          "description": "Use readline-style shortcuts in every text field (Ctrl+A moves to the start of the line instead of selecting all)",
-          "label": "Readline Shortcuts"
-        },
-        "screenshot-annotate": {
-          "description": "Open the annotation editor on every screenshot; Done applies the save, clipboard, and pipe settings",
-          "label": "Annotate Before Delivering"
-        },
-        "screenshot-append-mode-suffix": {
-          "description": "Append a capture-mode suffix such as -region, -annotated, -window, or -desktop to saved filenames",
-          "label": "Append Mode Suffix"
-        },
-        "screenshot-confirm-region": {
-          "description": "After drawing a region, keep the overlay open until you confirm with Enter or Space",
-          "label": "Confirm Region"
-        },
-        "screenshot-copy-to-clipboard": {
-          "description": "Place the captured PNG on the clipboard selection",
-          "label": "Copy to Clipboard"
-        },
-        "screenshot-delete-clears-clipboard": {
-          "description": "Delete in the saved notification also removes the capture from the clipboard and its history",
-          "label": "Delete Clears Clipboard"
-        },
-        "screenshot-directory": {
-          "description": "Folder for saved screenshot files; leave empty to use the standard XDG Pictures directory",
-          "label": "Output Directory",
-          "placeholder": "XDG Pictures directory"
-        },
-        "screenshot-filename-pattern": {
-          "description": "strftime pattern without extension (the format's extension is added); use %s for unix epoch",
-          "label": "Filename Pattern"
-        },
-        "screenshot-format": {
-          "description": "File format for saved screenshots; clipboard copies and pipe commands always receive PNG",
-          "label": "File Format"
-        },
-        "screenshot-freeze-screen": {
-          "description": "Capture the desktop before region selection so moving content stays still",
-          "label": "Freeze Screen"
-        },
-        "screenshot-output": {
-          "description": "Actions applied after capture, or when you choose Done in the annotation editor."
-        },
-        "screenshot-pipe-command": {
-          "description": "Command run as /bin/sh -lc with the PNG on stdin; for annotators or uploaders (for example: swappy -f - or satty -f -)",
-          "label": "Pipe Command",
-          "placeholder": "swappy -f -"
-        },
-        "screenshot-pipe-to-command": {
-          "description": "Send the captured PNG to a shell command on stdin",
-          "label": "Pipe to Command"
-        },
-        "screenshot-quality": {
-          "description": "Compression quality for JPEG, WebP, and JPEG XL files; 100 saves WebP and JPEG XL losslessly",
-          "label": "Quality"
-        },
-        "screenshot-remember-last-region": {
-          "description": "Pre-select the last region (including after cancel) on the next region screenshot",
-          "label": "Remember Last Region"
-        },
-        "screenshot-save-to-file": {
-          "description": "Write screenshots to the output directory in the chosen file format",
-          "label": "Save to File"
-        },
-        "screenshot-show-cursor": {
-          "description": "Include the mouse pointer in screenshots",
-          "label": "Show Cursor"
-        },
-        "screenshot-skip-annotate-on-copy-save": {
-          "description": "Copy or save directly with Ctrl+C or Ctrl+S. Enter and Space still open the editor when enabled.",
-          "label": "Skip Editor on Copy or Save"
-        },
-        "settings-expand-all-groups": {
-          "description": "Open every settings group expanded instead of only the first one on each page",
-          "label": "Expand All Settings Groups"
-        },
-        "settings-window-translucent": {
-          "description": "Make the Settings background translucent for compositor effects",
-          "label": "Settings Translucent Background"
-        },
-        "show-location": {
-          "description": "Show location name in weather widgets",
-          "label": "Show Location"
-        },
-        "time-format": {
-          "description": "Default time format for shell UI without its own setting",
-          "label": "Time Format"
-        },
-        "umbriel-audio-provider": {
-          "description": "Share the audio spectrum with Umbriel effects, even without a visualizer widget",
-          "label": "Provide Audio to Umbriel"
-        },
-        "umbriel-overview-close-on-launch": {
-          "description": "Close the overview when an app launches from the launcher while the umbriel overview is open",
-          "label": "Close on Launch"
-        },
-        "umbriel-overview-type-to-launch": {
-          "description": "Type a letter or number in the overview to search. Window shortcuts take priority.",
-          "label": "Type to Launch"
-        }
-      },
-      "system": {
-        "battery-device-warning-threshold": {
-          "description": "Override the battery warning threshold for this device (0 disables warnings for this device)",
-          "label": "{device} Warning Threshold"
-        },
-        "battery-warning-threshold": {
-          "description": "System battery percentage at or below which the shell sends a low-battery notification and battery widgets use their warning color (0 disables)",
-          "label": "Battery Warning Threshold"
-        }
-      },
       "templates": {
-        "builtin-ids": {
-          "description": "Toggle bundled app templates to render on each theme change",
-          "empty": "No built-in templates are available.",
-          "label": "Built-In Templates"
-        },
-        "community-ids": {
-          "description": "Browse and enable community templates applied on each theme change",
-          "empty": "No community templates are available yet. Enable community templates and refresh the catalog first.",
-          "label": "Community Templates"
-        },
-        "dynamic-output": "Output path is resolved when the template is applied",
-        "enable-builtins": {
-          "description": "Use the bundled catalog of theme templates for apps",
-          "label": "Enable Built-In Templates"
-        },
-        "enable-community-templates": {
-          "description": "Download and apply templates from the community catalog",
-          "label": "Enable Community Templates"
-        }
-      },
-      "wallpaper": {
-        "automation": {
-          "description": "Cycle wallpapers automatically on a timer",
-          "label": "Automatic Rotation"
-        },
-        "automation-interval": {
-          "description": "Seconds between wallpaper changes",
-          "label": "Rotation Interval"
-        },
-        "automation-order": {
-          "description": "Pick wallpapers randomly or alphabetically",
-          "label": "Order"
-        },
-        "automation-pause-on-fullscreen": {
-          "description": "Hold rotation while a window is fullscreen",
-          "label": "Pause in Fullscreen"
-        },
-        "automation-recursive": {
-          "description": "Search nested folders for wallpapers",
-          "label": "Include Subfolders"
-        },
-        "directory": {
-          "description": "Folder containing wallpapers; leave empty to use the standard XDG Pictures directory",
-          "label": "Wallpaper Directory"
-        },
-        "directory-dark": {
-          "description": "Wallpaper folder used in dark theme mode",
-          "label": "Dark Mode Directory",
-          "placeholder": "~/Pictures/Wallpapers"
-        },
-        "directory-light": {
-          "description": "Wallpaper folder used in light theme mode",
-          "label": "Light Mode Directory",
-          "placeholder": "~/Pictures/Wallpapers"
-        },
-        "edge-smoothness": {
-          "description": "Feathering of transition edges between wallpapers",
-          "label": "Edge Smoothness"
-        },
-        "enabled": {
-          "description": "Enable the wallpaper service"
-        },
-        "fill-color": {
-          "description": "Solid color shown behind image in uncovered areas",
-          "label": "Fill Color"
-        },
-        "fill-mode": {
-          "description": "How wallpapers fit the screen",
-          "label": "Fill Mode"
-        },
-        "monitor-directory": {
-          "label": "Wallpaper Directory"
-        },
-        "monitor-directory-dark": {
-          "label": "Dark Mode Directory",
-          "placeholder": "~/Pictures/Wallpapers"
-        },
-        "monitor-directory-light": {
-          "label": "Light Mode Directory",
-          "placeholder": "~/Pictures/Wallpapers"
-        },
-        "panel": {
-          "button": "Open Panel",
-          "description": "Open the wallpaper picker panel",
-          "label": "Wallpaper Panel"
-        },
-        "per-monitor-directories": {
-          "description": "Use separate wallpaper folders for each monitor",
-          "label": "Per-Monitor Directories"
-        },
-        "sync-transitions": {
-          "description": "Use the same transition effect on all monitors when wallpapers change",
-          "label": "Sync Transitions Across Monitors"
-        },
-        "transition-duration": {
-          "description": "Length of the wallpaper change animation in milliseconds",
-          "label": "Transition Duration"
-        },
-        "transition-on-startup": {
-          "description": "Play a transition when the shell first shows a wallpaper",
-          "label": "Animate on Startup"
-        },
-        "transitions": {
-          "description": "Effects available when changing wallpaper (one is picked at random per change)",
-          "label": "Transition Effects"
-        }
+        "dynamic-output": "Output path is resolved when the template is applied"
       }
     },
     "session-actions": {
-      "add": "Add Action",
-      "clear-glyph": "Clear",
-      "command-label": "Shell command",
-      "command-placeholder": "Optional bash command, leave empty for built-in behavior",
-      "command-required-placeholder": "Shell command to run",
-      "countdown-seconds-description": "Wait this many seconds before running. Activate again to confirm immediately. 0 runs at once.",
-      "countdown-seconds-label": "Countdown (seconds)",
-      "glyph-label": "Glyph",
-      "glyph-picker-title": "Action glyph",
-      "kind-section-label": "Behavior",
-      "label-field": "Label",
-      "label-placeholder": "Optional button text",
-      "shortcut-label": "Shortcut",
       "variant": {
         "default": "Default",
         "destructive": "Destructive",
@@ -3330,8 +1378,7 @@
         "outline": "Outline",
         "primary": "Primary",
         "secondary": "Secondary"
-      },
-      "variant-label": "Button style"
+      }
     },
     "widgets": {
       "names": {
@@ -3372,7 +1419,6 @@
         "workspaces": "Workspaces"
       },
       "actions": {
-        "command-placeholder": "Shell command",
         "commands": {
           "annotate": {
             "description": "Draw on the screen over running apps; press Z or the Freeze button to capture the background",
@@ -3934,11 +1980,7 @@
             "description": "Switch to the adjacent workspace on the target monitor (stops at both ends)",
             "label": "Switch workspace"
           }
-        },
-        "default": "Default",
-        "disabled": "Disabled",
-        "run-command": "Run a command…",
-        "unset": "Not set"
+        }
       },
       "gestures": {
         "back": "Back Button",
@@ -3952,11 +1994,7 @@
         "scroll-up": "Scroll Up"
       },
       "map-placeholders": {
-        "effects-profile-name": "Profile name",
-        "glyph-name": "Glyph name",
         "key": "Key",
-        "label": "Label",
-        "layout-name": "Layout name",
         "value": "Value"
       },
       "options": {
@@ -3965,8 +2003,6 @@
         "auto": "Auto",
         "before": "Before",
         "both": "Both",
-        "compact": "Compact",
-        "count": "Count",
         "cpu-freq": "CPU Freq",
         "cpu-temp": "CPU Temperature",
         "cpu-usage": "CPU Usage",
@@ -3976,7 +2012,6 @@
         "disk-free-percent": "Disk Free %",
         "disk-used": "Disk Used",
         "disk-used-percent": "Disk Used %",
-        "dots": "Dots",
         "focus-hint": "Focus Hint",
         "full": "Full",
         "gauge": "Gauge",
@@ -3990,10 +2025,8 @@
         "hidden": "Hidden",
         "icon-and-text": "Icon and Text",
         "icon-only": "Icon Only",
-        "icons": "Icons",
         "id": "ID",
         "input": "Input",
-        "instance": "Per Placement",
         "kilobytes": "kB/s",
         "megabytes": "MB/s",
         "minimal": "Minimal",
@@ -4011,17 +2044,12 @@
         "replace": "Replace",
         "scroll-gesture": "Once per Gesture",
         "scroll-steps": "Every Step",
-        "shared": "Shared",
         "short": "Short",
         "swap-percent": "Swap %",
         "symbolic": "Symbolic",
-        "text": "Text",
         "text-only": "Text Only",
         "time": "Time",
-        "while-playing": "While Playing",
-        "workspace-label-centered": "Centered",
-        "workspace-label-corner": "Corner",
-        "workspace-label-inside": "Inside Pill"
+        "while-playing": "While Playing"
       },
       "settings": {
         "actions": {
@@ -4697,20 +2725,6 @@
       "unknown-cpu": "Unknown CPU",
       "unknown-distro": "Unknown distro",
       "unknown-gpu": "Unknown GPU"
-    }
-  },
-  "theme": {
-    "scheme": {
-      "dysfunctional": "Dysfunctional",
-      "faithful": "Faithful",
-      "m3-content": "M3 Content",
-      "m3-fruit-salad": "M3 Fruit Salad",
-      "m3-monochrome": "M3 Monochrome",
-      "m3-rainbow": "M3 Rainbow",
-      "m3-tonal-spot": "M3 Tonal Spot",
-      "muted": "Muted",
-      "soft": "Soft",
-      "vibrant": "Vibrant"
     }
   },
   "time": {
