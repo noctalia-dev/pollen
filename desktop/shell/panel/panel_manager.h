@@ -22,6 +22,7 @@ namespace umbriel {
 class ContextMenuPopup;
 class InputArea;
 class IpcService;
+class Node;
 class OpenPanel;
 class Panel;
 class RenderContext;
@@ -123,6 +124,8 @@ public:
   InputDispatcher& inputDispatcher() noexcept;
   void requestUpdateOnly();
   void requestLayout();
+  // Animate a layout change inside the open panel. The fitted card follows each frame directly.
+  void animateLayout(Node& owner, float from, float to, std::function<void(float)> apply);
   // Requests a redraw on the active panel surface without re-running panel
   // update/layout. Used for reactive palette restyling.
   void requestRedraw();

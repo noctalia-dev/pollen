@@ -25,7 +25,7 @@ public:
   static constexpr float kExtraWidth = 5 * Style::controlHeightSm;
   static constexpr float kMaxHeight = 13 * Style::controlHeightLg;
   static constexpr float kOptionsHeight = 2 * Style::controlHeightSm + Style::spaceSm + Style::spaceMd;
-  float optionsHeight() const noexcept { return m_options && m_options->visible() ? scaled(kOptionsHeight) : 0.0F; }
+  float optionsHeight() const noexcept { return m_root ? m_root->paddingTop() : 0.0F; }
   float cardHeightLimit() const noexcept { return scaled(kMaxHeight - kOptionsHeight) + optionsHeight(); }
 
   WallpaperPicker(
@@ -51,6 +51,7 @@ private:
   bool isParentTile(std::size_t index) const noexcept { return index == 0 && m_navStack.size() > 1; }
   std::string itemTooltip(std::size_t index) const override;
   std::unique_ptr<Flex> createOptions();
+  void toggleOptions();
   void openFolder();
   void restoreFolder();
   void scan();

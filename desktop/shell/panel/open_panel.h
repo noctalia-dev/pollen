@@ -100,6 +100,7 @@ public:
 
   // Updates the panel unless it asks to be left alone for now.
   void refresh();
+  void animateLayout(Node& owner, float from, float to, std::function<void(float)> apply);
   void updateBackdrop();
   void focusArea(InputArea* area);
   void closeSelectDropdown();
@@ -162,6 +163,7 @@ private:
   std::unique_ptr<SelectDropdownPopup> m_selectPopup;
   std::size_t m_attachedPopupCount = 0;
   bool m_pointerInside = false;
+  bool m_animatedLayout = false;
   bool m_attachedOpenAnimationPending = false;
   bool m_externalDialogActive = false;
   bool m_clearedForCapture = false;

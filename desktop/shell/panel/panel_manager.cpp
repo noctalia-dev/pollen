@@ -453,6 +453,14 @@ void PanelManager::requestLayout() {
   }
 }
 
+void PanelManager::animateLayout(Node& owner, float from, float to, std::function<void(float)> apply) {
+  if (m_open && owner.animationManager()) {
+    m_open->animateLayout(owner, from, to, std::move(apply));
+  } else {
+    apply(to);
+  }
+}
+
 void PanelManager::requestRedraw() {
   if (m_open != nullptr) {
     m_open->surface().requestRedraw();

@@ -92,14 +92,24 @@ std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
            .controlHeight = scaled(Style::controlHeightSm),
            .variant = ButtonVariant::Ghost,
            .tooltip = i18n::tr("wallpaper.panel.options"),
-           .onClick = [this] {
-             m_options->setVisible(!m_options->visible());
-             m_optionsButton->setSelected(m_options->visible());
-             PanelManager::instance().refresh();
-           }}
+           .onClick = [this] { toggleOptions(); }}
       )
   );
   return actions;
+}
+
+void WallpaperPicker::toggleOptions() {
+  const bool open = !m_optionsButton->selected();
+  m_optionsButton->setSelected(open);
+  m_options->setHitTestVisible(open);
+  m_options->setExcludeSubtreeFromTabOrder(!open);
+  PanelManager::instance().animateLayout(
+      *m_options, optionsHeight(), open ? scaled(kOptionsHeight) : 0.0F,
+      [root = m_root, options = m_options](float height) {
+        options->setVisible(height > 0);
+        root->setPadding(height, 0, 0, 0);
+      }
+  );
 }
 
 std::unique_ptr<Flex> WallpaperPicker::createOptions() {
@@ -203,7 +213,11 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
                   }})
   );
   return ui::column(
-      {.out = &m_options, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceSm), .visible = false},
+      {.out = &m_options,
+       .align = FlexAlign::Stretch,
+       .gap = scaled(Style::spaceSm),
+       .visible = false,
+       .participatesInLayout = false},
       std::move(source), std::move(choices)
   );
 }
@@ -211,6 +225,7 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
 std::unique_ptr<Flex> WallpaperPicker::create() {
   m_flatten = m_config && m_config->stateBool("wallpaper_panel", "flatten").value_or(false);
   auto root = ui::column({.out = &m_root, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceMd)});
+  root->setClipChildren(true, scaled(Style::panelPadding));
   root->addChild(createOptions());
   root->addChild(
       ui::label(
@@ -283,6 +298,11 @@ void WallpaperPicker::doLayout(Renderer& renderer, float width, float height) {
   m_renderer = &renderer;
   m_root->setSize(width, height);
   m_root->layout(renderer);
+  if (m_options->visible()) {
+    // Slide the full-size controls under the header, keeping the grid at the same distance below them.
+    const float full = scaled(kOptionsHeight);
+    m_options->arrange(renderer, {0, optionsHeight() - full, width, full - scaled(Style::spaceMd)});
+  }
 }
 
 void WallpaperPicker::doUpdate(Renderer& renderer) {

@@ -650,6 +650,19 @@ void OpenPanel::setExternalDialogActive(bool active) {
   m_surface->requestRedraw();
 }
 
+void OpenPanel::animateLayout(Node& owner, float from, float to, std::function<void(float)> apply) {
+  m_animations.cancelForOwner(&owner);
+  m_animations.animate(
+      from, to, Style::animNormal, Easing::EaseOutCubic,
+      [this, apply = std::move(apply)](float value) {
+        apply(value);
+        m_animatedLayout = true;
+        m_surface->requestLayout();
+      },
+      {}, &owner
+  );
+}
+
 void OpenPanel::prepareFrame(bool needsUpdate, bool needsLayout) {
   if (!m_context.renderContext.makeCurrent(m_surface->renderTarget())) {
     return;
@@ -659,6 +672,8 @@ void OpenPanel::prepareFrame(bool needsUpdate, bool needsLayout) {
   const auto width = m_surface->width();
   const auto height = m_surface->height();
 
+  // A data refresh can land on an animated layout frame. Don't snapshot or animate that frame twice.
+  const bool animateUpdate = !std::exchange(m_animatedLayout, false) && needsUpdate;
   const bool needsSceneBuild = m_sceneRoot == nullptr
       || static_cast<std::uint32_t>(std::round(m_sceneRoot->width())) != width
       || static_cast<std::uint32_t>(std::round(m_sceneRoot->height())) != height;
@@ -669,7 +684,7 @@ void OpenPanel::prepareFrame(bool needsUpdate, bool needsLayout) {
 
   std::unique_ptr<Node> previous;
   if (needsUpdate) {
-    if (needsLayout && m_card.fitsContent()) {
+    if (animateUpdate && needsLayout && m_card.fitsContent()) {
       previous =
           panel_resize::beforeUpdate(m_context.renderContext, m_surface->renderTarget(), m_panel, m_card.content());
     }
@@ -678,7 +693,7 @@ void OpenPanel::prepareFrame(bool needsUpdate, bool needsLayout) {
   }
   if (needsLayout) {
     UiPhaseScope layoutPhase(UiPhase::Layout);
-    m_card.layout(renderer, needsUpdate, std::move(previous));
+    m_card.layout(renderer, animateUpdate, std::move(previous));
     syncPointerHover();
   }
   if (needsUpdate || needsLayout) {
