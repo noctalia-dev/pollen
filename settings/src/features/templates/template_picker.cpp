@@ -136,7 +136,7 @@ namespace pollen {
       auto band = row(Style::spaceSm);
       for (std::size_t i = start; i < start + cols; ++i) {
         if (i >= catalog.size()) {
-          band->addChild(ui::spacer());
+          band->addChild(ui::column({.flexGrow = 1.0F})); // an empty cell, with the same gaps as the others
           continue;
         }
         const auto& app = catalog[i];

@@ -108,6 +108,23 @@ namespace {
     Style::setRtl(false);
   }
 
+  void spacersAddNoGapOfTheirOwn(Renderer& renderer) {
+    Flex* top = nullptr;
+    Flex* bottom = nullptr;
+    auto content = ui::column(
+        {.gap = 8, .width = 50}, ui::spacer(), ui::column({.out = &top, .height = 20}), ui::spacer(), ui::spacer(),
+        ui::column({.out = &bottom, .height = 20}), ui::spacer()
+    );
+    content->layout(renderer);
+    TEST_NEAR(content->height(), 48, 0.01F);
+    TEST_NEAR(top->y(), 0, 0.01F);
+    TEST_NEAR(bottom->y(), 28, 0.01F);
+    content->setSize(50, 88);
+    content->layout(renderer);
+    TEST_NEAR(top->y(), 10, 0.01F);
+    TEST_NEAR(bottom->y(), 58, 0.01F);
+  }
+
   void sizedSpacerKeepsItsNaturalSize(Renderer& renderer) {
     auto spacer = ui::spacer();
     auto* gap = spacer.get();
@@ -124,5 +141,6 @@ int main() {
   minimumsComeOutOfTheSharedSpace(renderer);
   spacersDoNotGrowScrollingContent(renderer);
   scrollbarSitsInTheMargin(renderer);
+  spacersAddNoGapOfTheirOwn(renderer);
   sizedSpacerKeepsItsNaturalSize(renderer);
 }
