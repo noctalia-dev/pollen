@@ -36,6 +36,11 @@ namespace {
     return (style.compact ? Style::spaceXs : Style::spaceSm) * style.scale;
   }
 
+  float launcherGridPaddingY(const LauncherListStyle& style) {
+    // Leave room for another full row in the Start Menu before stretching tiles to fill the panel.
+    return (style.startMenu && !style.wallpaper ? Style::spaceXs : Style::spaceSm) * style.scale;
+  }
+
   float launcherAppGridLabelHeight(Renderer& renderer, const LauncherListStyle& style, float wrapWidth) {
     const TextFont font{.size = Style::fontSizeCaption * style.scale};
     if (style.wallpaper) {
@@ -289,7 +294,7 @@ namespace {
           .out = &m_col,
           .align = FlexAlign::Center,
           .gap = gap,
-          .paddingV = padding,
+          .paddingV = launcherGridPaddingY(m_style),
           .paddingH = padding,
           .styleRadius = Style::radiusLg,
           .styleRadiusScale = m_style.scale,
@@ -364,7 +369,7 @@ namespace {
       setSize(width, height);
       m_col->setSize(width, height);
       const float space = std::max(0.0F, height - launcherAppGridCellHeightEstimate(m_style));
-      m_col->setPadding(Style::spaceSm * m_style.scale + space * 0.5F, Style::spaceSm * m_style.scale);
+      m_col->setPadding(launcherGridPaddingY(m_style) + space * 0.5F, Style::spaceSm * m_style.scale);
 
       const float pinSize = Style::fontSizeBody * m_style.scale;
       const float padding = Style::spaceSm * m_style.scale;
@@ -461,7 +466,7 @@ float launcherRowHeightEstimate(const LauncherListStyle& style) {
 }
 
 float launcherAppGridCellHeight(Renderer& renderer, const LauncherListStyle& style, float wrapWidth) {
-  const float paddingY = Style::spaceSm * style.scale;
+  const float paddingY = launcherGridPaddingY(style);
   const float gap = Style::spaceXs * style.scale;
   const float iconSize = launcherGridIconSize(style);
   const float labelHeight = launcherAppGridLabelHeight(renderer, style, wrapWidth);
@@ -469,7 +474,7 @@ float launcherAppGridCellHeight(Renderer& renderer, const LauncherListStyle& sty
 }
 
 float launcherAppGridCellHeightEstimate(const LauncherListStyle& style) {
-  const float paddingY = Style::spaceSm * style.scale;
+  const float paddingY = launcherGridPaddingY(style);
   const float gap = Style::spaceXs * style.scale;
   const float iconSize = launcherGridIconSize(style);
   const float labelHeight = Style::fontSizeCaption * style.scale * (style.wallpaper ? 1.2F : 2.4F);
@@ -483,6 +488,7 @@ LauncherListStyle launcherListStyleFrom(const ConfigService& config, float scale
       .showIcons = shell.launcher.showIcons,
       .showAppOriginIndicator = shell.launcher.showAppOriginIndicator,
       .compact = shell.launcher.compact,
+      .startMenu = shell.launcher.layout == ShellConfig::LauncherLayout::StartMenu,
       .appIconColorizeTint = effectiveShellAppIconColorizationTint(shell, shell.launcher.colorizeIcons),
       .listItemBackground = shell.panel.listItemBackground
           ? std::optional(colorSpecFromRole(ColorRole::SurfaceContainer, cardOpacity))
@@ -522,6 +528,8 @@ bool LauncherResultAdapter::setReorderEnabled(bool enabled) {
   m_reorderEnabled = enabled;
   return true;
 }
+
+std::size_t LauncherResultAdapter::itemCount() const { return m_results.size(); }
 
 std::unique_ptr<Node> LauncherResultAdapter::createTile() {
   if (m_layout == LauncherResultLayout::Grid) {
