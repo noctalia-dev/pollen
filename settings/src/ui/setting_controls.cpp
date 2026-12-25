@@ -528,8 +528,8 @@ namespace pollen {
           },
       });
     }
-    case Control::Stepper:
-      return ui::stepper({
+    case Control::Stepper: {
+      ui::StepperProps props{
           .minValue = s.minimum,
           .maxValue = s.maximum,
           .step = s.step,
@@ -544,7 +544,12 @@ namespace pollen {
                 m_page.refreshActions();
               },
           .onValueCommitted = [this, &s](int) { m_page.config.commit(s); },
-      });
+      };
+      if (s.id == "input.cursor.size") {
+        return cursors::sizeField(std::move(props), std::get<std::string>(m_page.model.get("input.cursor.theme")));
+      }
+      return ui::stepper(std::move(props));
+    }
     case Control::Length: {
       auto controls = row(Style::spaceSm);
       const auto& spec = std::get<std::string>(value);

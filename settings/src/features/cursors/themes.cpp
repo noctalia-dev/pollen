@@ -1,6 +1,7 @@
 #include "features/cursors/themes.h"
 
 #include "catalog/theme_index.h"
+#include "icons/icon_theme_config.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
@@ -22,6 +23,11 @@ namespace pollen::cursors {
         {"crosshair", "cross", "tcross"},
         {"wait", "watch", "progress"},
     }};
+
+    const char* systemTheme() {
+      const char* inherited = g_getenv("XCURSOR_THEME");
+      return inherited && *inherited ? inherited : "default";
+    }
 
     std::vector<fs::path> searchPath() {
       std::vector<fs::path> roots;
@@ -101,12 +107,61 @@ namespace pollen::cursors {
       }
       return images;
     }
+
+    std::set<int> pointerSizes(const fs::path& directory) {
+      // Use the ordinary pointer's nominal sizes. Frame dimensions can include
+      // padding, and other shapes such as the wait animation may differ.
+      for (const char* name : shapes.front()) {
+        const auto file = directory / name;
+        if (!g_file_test(file.c_str(), G_FILE_TEST_IS_REGULAR)) {
+          continue;
+        }
+        std::unique_ptr<XcursorImages, decltype(&XcursorImagesDestroy)> images(
+            XcursorFilenameLoadAllImages(file.c_str()), XcursorImagesDestroy
+        );
+        if (!images) {
+          continue;
+        }
+        std::set<int> result;
+        for (int j = 0; j < images->nimage; ++j) {
+          const auto size = images->images[j]->size;
+          if (size > 0 && size <= 512) {
+            result.insert(static_cast<int>(size));
+          }
+        }
+        if (!result.empty()) {
+          return result;
+        }
+      }
+      return {};
+    }
   } // namespace
+
+  std::set<int> sizes(std::string_view selected) {
+    const auto roots = searchPath();
+    std::vector<std::string> pending{selected.empty() ? systemTheme() : std::string(selected)};
+    std::set<std::string> seen;
+    for (std::size_t i = 0; i < pending.size(); ++i) {
+      const auto theme = pending[i];
+      if (theme.empty() || theme == "." || theme == ".." || theme.contains('/') || !seen.insert(theme).second) {
+        continue;
+      }
+      for (const auto& root : roots) {
+        const auto directory = root / theme;
+        if (auto result = pointerSizes(directory / "cursors"); !result.empty()) {
+          return result;
+        }
+        if (g_file_test((directory / "index.theme").c_str(), G_FILE_TEST_IS_REGULAR)) {
+          pending.append_range(icon_theme::parseIndexTheme(directory.string()).second);
+        }
+      }
+    }
+    return {};
+  }
 
   Themes installed(std::string_view selected) {
     Themes result;
-    const char* inherited = g_getenv("XCURSOR_THEME");
-    const char* system = inherited && *inherited ? inherited : "default";
+    const char* system = systemTheme();
     result.current = selected.empty() ? system : selected;
     std::set<std::string> seen;
     fs::path preview;

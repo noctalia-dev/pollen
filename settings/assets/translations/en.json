@@ -2482,7 +2482,7 @@
             "label": "Hide while typing"
           },
           "size": {
-            "description": "Pointer size in logical pixels for the desktop and compatible apps.",
+            "description": "Size in logical pixels. Available sizes depend on the pointer theme.",
             "label": "Pointer size"
           },
           "theme": {

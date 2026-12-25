@@ -38,6 +38,8 @@ In **Settings → Look & Feel → Appearance**, choose a pointer theme and size.
 
 Themes with the same display name appear once. The preview uses the exact folder selected in Umbriel. Choose **Custom** to enter a different folder name or an unlisted theme.
 
+If the theme provides several sizes for its default pointer, use **−** and **+** to move between them or type a size from 1 to 512. Settings disables the field when it finds only one size or none. Changing themes keeps your saved size.
+
 Changing the theme or size in Settings also updates that preference for compatible apps on this account, including on other desktops. Resetting a choice restores its previous value unless another app has changed it. Apps that draw their own pointers may need a restart.
 
 To hide the pointer while typing, expand **Input & Shortcuts → Mouse & Pointer**.

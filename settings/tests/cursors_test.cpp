@@ -5,25 +5,28 @@
 #include <filesystem>
 #include <fstream>
 #include <glib.h>
+#include <initializer_list>
 #include <memory>
+#include <set>
 
 namespace {
   namespace fs = std::filesystem;
-  void sample(const fs::path& path) {
+  void sample(const fs::path& path, std::initializer_list<unsigned> sizes = {32}) {
     fs::create_directories(path.parent_path());
     std::unique_ptr<XcursorImages, decltype(&XcursorImagesDestroy)> images(
-        XcursorImagesCreate(1), XcursorImagesDestroy
+        XcursorImagesCreate(static_cast<int>(sizes.size())), XcursorImagesDestroy
     );
     TEST_CHECK(images);
-    auto* image = XcursorImageCreate(2, 1);
-    TEST_CHECK(image);
-    images->images[0] = image;
-    images->nimage = 1;
-    image->size = 32;
-    image->xhot = image->yhot = 0;
-    image->delay = 0;
-    image->pixels[0] = 0xff102030;
-    image->pixels[1] = 0x80804000;
+    for (const auto size : sizes) {
+      auto* image = XcursorImageCreate(2, 1);
+      TEST_CHECK(image);
+      images->images[images->nimage++] = image;
+      image->size = size;
+      image->xhot = image->yhot = 0;
+      image->delay = 0;
+      image->pixels[0] = 0xff102030;
+      image->pixels[1] = 0x80804000;
+    }
     TEST_CHECK(XcursorFilenameSaveImages(path.c_str(), images.get()));
   }
 } // namespace
@@ -38,7 +41,7 @@ int main() {
   const auto system = root / "system";
   TEST_CHECK(g_setenv("XCURSOR_PATH", (user.string() + ":" + system.string()).c_str(), true));
   TEST_CHECK(g_setenv("XCURSOR_THEME", "my-theme", true));
-  sample(user / "my-theme/cursors/left_ptr");
+  sample(user / "my-theme/cursors/left_ptr", {32, 24, 24, 28});
   std::ofstream(user / "my-theme/index.theme") << "[Icon Theme]\nName=First choice\n";
   sample(system / "my-theme/cursors/text");
   sample(system / "NoIndex/cursors/hand2");
@@ -50,6 +53,10 @@ int main() {
   std::ofstream(user / "my-theme/cursors/wait") << "invalid";
 
   const auto themes = installed("");
+  const std::set<int> stops{24, 28, 32};
+  TEST_CHECK(sizes("") == stops);
+  TEST_CHECK(sizes("my-theme") == stops);
+  TEST_CHECK(sizes("Missing").empty() && sizes("NoIndex").empty());
   TEST_CHECK(themes.choices.size() == 2);
   TEST_CHECK(themes.choices.at("First choice") == "my-theme");
   TEST_CHECK(themes.choices.at("NoIndex") == "NoIndex");
@@ -79,8 +86,19 @@ int main() {
   TEST_CHECK(installed("my-theme").choices.at("First choice") == "my-theme");
   TEST_CHECK(installed("").choices.at("First choice") == "z-variant");
   TEST_CHECK(installed("").samples.size() == 2);
+  TEST_CHECK(sizes("") == std::set<int>{32});
   g_unsetenv("XCURSOR_THEME");
   TEST_CHECK(installed("Unknown").choices.at("First choice") == "First choice");
+  fs::create_directories(user / "default");
+  std::ofstream(user / "default/index.theme") << "[Icon Theme]\nInherits=my-theme\n";
+  TEST_CHECK(sizes("") == stops);
+  sample(system / "my-theme/cursors/default", {48});
+  TEST_CHECK(sizes("my-theme") == stops);
+  std::ofstream(user / "default/index.theme") << "[Icon Theme]\nInherits=default\n";
+  TEST_CHECK(sizes("").empty());
+  sample(user / "default/cursors/arrow", {40});
+  std::ofstream(user / "default/cursors/default") << "invalid";
+  TEST_CHECK(sizes("") == std::set<int>{40});
   fs::remove_all(root);
   TEST_CHECK(installed("my-theme").samples.empty());
   const auto empty = installed("");

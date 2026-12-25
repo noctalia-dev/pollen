@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <set>
 #include <string>
 
 class Button;
@@ -19,6 +20,8 @@ public:
 
   void setRange(int minValue, int maxValue);
   void setStep(int step);
+  // Optional stops for the buttons only. Typed values still use the full range.
+  void setStepValues(std::set<int> values);
   void setValue(int value);
   void setEnabled(bool enabled);
   void setSurfaceOpacity(float opacity);
@@ -46,7 +49,7 @@ private:
   void repeatStep();
   void stopStepRepeat();
   void emitValueCommitted();
-  void stepBy(int directionSign);
+  int nextValue(int directionSign) const;
   void syncValueField();
   void commitValueField();
   bool swallowNonNumericKey(std::uint32_t sym, std::uint32_t modifiers);
@@ -66,6 +69,7 @@ private:
   int m_min = 0;
   int m_max = 100;
   int m_step = 1;
+  std::set<int> m_stepValues;
   int m_value = 0;
   float m_surfaceOpacity = 1.0F;
   bool m_enabled = true;

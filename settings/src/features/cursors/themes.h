@@ -3,6 +3,7 @@
 #include "render/core/rgba_image.h"
 
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,4 +16,5 @@ namespace pollen::cursors {
   };
 
   Themes installed(std::string_view selected);
+  std::set<int> sizes(std::string_view selected);
 } // namespace pollen::cursors

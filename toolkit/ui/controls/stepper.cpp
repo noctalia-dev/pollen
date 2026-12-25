@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -157,6 +158,11 @@ void Stepper::setStep(int step) {
   setValue(m_value);
 }
 
+void Stepper::setStepValues(std::set<int> values) {
+  m_stepValues = std::move(values);
+  refreshButtons();
+}
+
 void Stepper::setValue(int value) {
   const int next = std::clamp(value, m_min, m_max);
   if (next == m_value) {
@@ -295,12 +301,8 @@ void Stepper::repeatStep() {
     stopStepRepeat();
     return;
   }
-  if ((m_repeatDirection < 0 && m_value <= m_min) || (m_repeatDirection > 0 && m_value >= m_max)) {
-    stopStepRepeat();
-    return;
-  }
-  stepBy(m_repeatDirection);
-  if ((m_repeatDirection < 0 && m_value <= m_min) || (m_repeatDirection > 0 && m_value >= m_max)) {
+  setValue(nextValue(m_repeatDirection));
+  if (nextValue(m_repeatDirection) == m_value) {
     stopStepRepeat();
   }
 }
@@ -321,14 +323,22 @@ void Stepper::emitValueCommitted() {
   }
 }
 
-void Stepper::stepBy(int directionSign) {
-  if (!m_enabled || directionSign == 0) {
-    return;
+int Stepper::nextValue(int directionSign) const {
+  if (!m_stepValues.empty()) {
+    if (directionSign > 0) {
+      const auto next = m_stepValues.upper_bound(m_value);
+      return next != m_stepValues.end() && *next <= m_max ? *next : m_value;
+    }
+    const auto it = m_stepValues.lower_bound(m_value);
+    if (it == m_stepValues.begin()) {
+      return m_value;
+    }
+    const int previous = *std::prev(it);
+    return previous >= m_min ? previous : m_value;
   }
   const long delta = static_cast<long>(m_step) * static_cast<long>(directionSign);
   const long nextLong = static_cast<long>(m_value) + delta;
-  const int next = static_cast<int>(std::clamp(nextLong, static_cast<long>(m_min), static_cast<long>(m_max)));
-  setValue(next);
+  return static_cast<int>(std::clamp(nextLong, static_cast<long>(m_min), static_cast<long>(m_max)));
 }
 
 void Stepper::syncValueField() {
@@ -406,10 +416,10 @@ bool Stepper::swallowNonNumericKey(std::uint32_t sym, std::uint32_t modifiers) {
 
 void Stepper::refreshButtons() {
   if (m_decrement != nullptr) {
-    m_decrement->setEnabled(m_enabled && m_value > m_min);
+    m_decrement->setEnabled(m_enabled && nextValue(-1) < m_value);
   }
   if (m_increment != nullptr) {
-    m_increment->setEnabled(m_enabled && m_value < m_max);
+    m_increment->setEnabled(m_enabled && nextValue(1) > m_value);
   }
 }
 

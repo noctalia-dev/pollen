@@ -2,11 +2,13 @@
 #include "core/text_clipboard.h"
 #include "render/scene/input_area.h"
 #include "tests/test_check.h"
+#include "ui/controls/button.h"
 #include "ui/controls/input.h"
 #include "ui/controls/stepper.h"
 
 #include <cstdint>
 #include <limits>
+#include <linux/input-event-codes.h>
 #include <optional>
 #include <string>
 #include <utility>
@@ -27,6 +29,12 @@ namespace {
   void commit(Stepper& stepper, const std::string& text) {
     stepper.valueField()->setValue(text);
     key(*stepper.valueField(), XKB_KEY_Return);
+  }
+
+  void click(Button* button) {
+    TEST_CHECK(button->enabled());
+    button->inputArea()->dispatchPress(1, 1, BTN_LEFT, true);
+    button->inputArea()->dispatchPress(1, 1, BTN_LEFT, false);
   }
 } // namespace
 
@@ -103,6 +111,30 @@ int main() {
   input.setValue("-9");
   input.inputArea()->dispatchFocusLoss();
   TEST_CHECK(stepper.value() == -9);
+
+  stepper.setRange(1, 100);
+  stepper.setValue(24);
+  commits = 0;
+  stepper.setStepValues({24, 28, 40, 128});
+  TEST_CHECK(!stepper.decrementButton()->enabled());
+  click(stepper.incrementButton());
+  TEST_CHECK(stepper.value() == 28 && commits == 1);
+  click(stepper.incrementButton());
+  TEST_CHECK(stepper.value() == 40 && commits == 2 && !stepper.incrementButton()->enabled());
+  commit(stepper, "26");
+  TEST_CHECK(stepper.value() == 26 && commits == 3);
+  click(stepper.decrementButton());
+  TEST_CHECK(stepper.value() == 24 && commits == 4);
+  stepper.setStepValues({30});
+  TEST_CHECK(stepper.value() == 24 && !stepper.decrementButton()->enabled());
+  click(stepper.incrementButton());
+  TEST_CHECK(stepper.value() == 30 && !stepper.incrementButton()->enabled() && !stepper.decrementButton()->enabled());
+  commit(stepper, "54");
+  click(stepper.decrementButton());
+  TEST_CHECK(stepper.value() == 30);
+  stepper.setStepValues({});
+  click(stepper.incrementButton());
+  TEST_CHECK(stepper.value() == 31);
   Input::setTextClipboard(nullptr);
   Input::setValidateKeyMatcher({});
   return 0;

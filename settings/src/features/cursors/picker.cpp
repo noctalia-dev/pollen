@@ -2,8 +2,10 @@
 
 #include "features/cursors/themes.h"
 #include "render/core/texture_manager.h"
+#include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
+#include "ui/controls/stepper.h"
 #include "ui/picker_field.h"
 #include "ui/ui_parts.h"
 
@@ -11,6 +13,20 @@
 #include <ranges>
 
 namespace pollen::cursors {
+  std::unique_ptr<Node> sizeField(ui::StepperProps props, std::string_view theme) {
+    auto stops = sizes(theme);
+    if (stops.size() < 2) {
+      props.enabled = false;
+      if (!stops.empty()) {
+        // Show the fixed size without overwriting the user's preference for other themes.
+        props.value = *stops.begin();
+      }
+    }
+    auto field = ui::stepper(std::move(props));
+    field->setStepValues(std::move(stops));
+    return field;
+  }
+
   std::unique_ptr<Node> picker(
       Renderer& renderer, std::unique_ptr<Input> custom, float width, std::function<void()> layout,
       std::function<void(const std::string&)> apply
