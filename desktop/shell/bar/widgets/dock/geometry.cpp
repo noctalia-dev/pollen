@@ -80,6 +80,20 @@ namespace shell::dock {
     return moving;
   }
 
+  SpanState interpolateSpan(std::optional<SpanState> from, SpanState target, float progress) {
+    if (progress >= 1.F) {
+      return target;
+    }
+    if (!from) {
+      // Let neighbors make room before painting the incoming tile.
+      return {target.start, target.length, std::max(0.F, 2.F * progress - 1.F)};
+    }
+    return {
+        std::lerp(from->start, target.start, progress), std::lerp(from->length, target.length, progress),
+        std::lerp(from->opacity, target.opacity, progress)
+    };
+  }
+
   Viewport viewport(float natural, float available, float pitch) {
     if (natural <= available) {
       return {natural, 0, false, 0};
