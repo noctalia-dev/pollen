@@ -107,6 +107,11 @@ private:
     InputDispatcher inputDispatcher;
     std::unique_ptr<SelectDropdownPopup> selectPopup;
     ScrollViewState inspectorScroll;
+    // Selecting a widget rebuilds its input area between clicks.
+    std::string lastClickedWidget;
+    std::uint32_t lastClickTime = 0;
+    float lastClickX = 0.0F;
+    float lastClickY = 0.0F;
     std::unique_ptr<Node> sceneRoot;
     bool sceneRebuildRequested = true;
     Box* wallpaperFill = nullptr;

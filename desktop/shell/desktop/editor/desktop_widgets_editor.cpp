@@ -16,6 +16,7 @@
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
+#include <cmath>
 #include <linux/input-event-codes.h>
 #include <utility>
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -485,7 +486,29 @@ bool DesktopWidgetsEditor::onPointerEvent(const PointerEvent& event) {
         static_cast<float>(event.sx), static_cast<float>(event.sy), event.button, event.pressed, event.serial,
         event.time, event.touch
     );
+    if (event.pressed && (event.button != BTN_LEFT || m_drag.mode != DragMode::Move || m_ctrlHeld)) {
+      surface->lastClickedWidget.clear();
+    }
     if (!event.pressed && m_drag.mode != DragMode::None && event.button == BTN_LEFT) {
+      const auto nearRelease = [this](float x, float y) {
+        return std::abs(m_currentEventSceneX - x) <= 6.0F && std::abs(m_currentEventSceneY - y) <= 6.0F;
+      };
+      if (m_drag.mode == DragMode::Move && !m_ctrlHeld && nearRelease(m_drag.startSceneX, m_drag.startSceneY)) {
+        if (surface->lastClickedWidget == m_drag.widgetId
+            && event.time - surface->lastClickTime <= 400U
+            && nearRelease(surface->lastClickX, surface->lastClickY)) {
+          setSingleSelection(m_drag.widgetId);
+          m_inspectorOpen = true;
+          surface->lastClickedWidget.clear();
+        } else {
+          surface->lastClickedWidget = m_drag.widgetId;
+          surface->lastClickTime = event.time;
+          surface->lastClickX = m_currentEventSceneX;
+          surface->lastClickY = m_currentEventSceneY;
+        }
+      } else {
+        surface->lastClickedWidget.clear();
+      }
       finishDrag();
     }
     break;

@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <linux/input-event-codes.h>
 #include <utility>
 
 namespace {
@@ -189,9 +190,17 @@ void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor)
     view.widget = std::move(widget);
     auto body = ui::inputArea({
         .out = &view.transformNode,
+        .acceptedButtons = InputArea::buttonMask({BTN_LEFT, BTN_RIGHT}),
         .zIndex = editor.isWidgetSelected(state.id) ? 100 : 4,
         .onPress = [&editor, id = state.id](const InputArea::PointerData& data) {
-          if (data.pressed) {
+          if (!data.pressed || editor.m_drag.mode != DragMode::None) {
+            return;
+          }
+          if (data.button == BTN_RIGHT) {
+            editor.setSingleSelection(id);
+            editor.m_inspectorOpen = true;
+            editor.requestLayout();
+          } else {
             editor.handleWidgetPress(id);
           }
         },

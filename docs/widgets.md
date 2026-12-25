@@ -19,7 +19,7 @@ Desktop widgets sit over your wallpaper. They stay in place when you open and cl
 3. Drag the widget into place. Drag a corner to resize it, or drag the outer ring to rotate it.
 4. Choose **Done** or press **Esc** to save and return to your windows.
 
-While editing, clicking a widget selects it. Leave the editor before trying to press a button on the widget.
+Click a widget to select it. Right-click or double-click it to open its settings. Click empty space to dismiss them. Leave the editor before trying to press a button on the widget.
 
 ## Line up several widgets
 
