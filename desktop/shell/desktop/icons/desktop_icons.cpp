@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
+#include "core/input/key_modifiers.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
@@ -207,12 +208,14 @@ namespace {
 struct DesktopIcons::Grid {
   using Cell = DesktopIconCell;
   enum class Source { Icon, Background };
+  enum class Click { Activate, KeepSelected, Deselect };
 
   struct Press {
     float x;
     float y;
     std::optional<Cell> source;
     std::uint32_t serial;
+    Click click = Click::Activate;
     bool dragging = false;
     bool systemDrag = false;
     Grid* destination = nullptr;
@@ -566,8 +569,15 @@ struct DesktopIcons::Grid {
 
   void button(bool down, float x, float y, std::optional<Cell> cell, std::uint32_t serial) {
     if (down) {
-      select(cell);
       press = Press{.x = x, .y = y, .source = cell, .serial = serial};
+      if (cell && owner.m_wayland.keyboardModifiers() == KeyMod::Ctrl) {
+        clearOtherDisplays();
+        lastClick.clear();
+        // Defer deselection until release so dragging a selected icon keeps the group intact.
+        press->click = selected.insert(*cell).second ? Click::KeepSelected : Click::Deselect;
+      } else {
+        select(cell);
+      }
     } else if (press) {
       const auto released = *press;
       endPress();
@@ -593,8 +603,17 @@ struct DesktopIcons::Grid {
         selected = std::move(moved);
         placeTiles();
       } else if (!released.dragging && cell && cell == released.source) {
-        selected = {*cell};
-        activate(owner.m_folder.files()[positions.slots().at(*cell)]);
+        switch (released.click) {
+        case Click::Activate:
+          selected = {*cell};
+          activate(owner.m_folder.files()[positions.slots().at(*cell)]);
+          break;
+        case Click::KeepSelected:
+          break;
+        case Click::Deselect:
+          selected.erase(*cell);
+          break;
+        }
       } else {
         lastClick.clear();
       }
