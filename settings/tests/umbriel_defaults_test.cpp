@@ -238,6 +238,25 @@ namespace {
     }
   }
 
+  // Saving something else must not copy a list the user only opened a new, empty row in.
+  void checkEmptyRows() {
+    Model model;
+    const auto base = Json::parse(R"({"workspace":[{"name":"web"},{"name":"chat"}]})");
+    auto doc = Json::object();
+    TEST_CHECK(umbriel::readCollections(model.collections, doc, base));
+    auto& rules = model.collections.at("workspace-rules");
+    rules.add();
+    TEST_CHECK(umbriel::writeCollections(model.collections, doc, base) && doc.empty());
+    TEST_CHECK(model.set(setting("workspace[].name"), std::string("mail")));
+    TEST_CHECK(umbriel::writeCollections(model.collections, doc, base));
+    TEST_CHECK(doc == Json::parse(R"({"workspace":[{"name":"web"},{"name":"chat"},{"name":"mail"}]})"));
+    // A list with its own copy keeps it, even when it matches the base.
+    doc = base;
+    TEST_CHECK(umbriel::readCollections(model.collections, doc, base));
+    rules.add();
+    TEST_CHECK(umbriel::writeCollections(model.collections, doc, base) && doc == base);
+  }
+
   void checkLayerRules() {
     Model model;
     const auto base = Json::parse(R"({
@@ -280,6 +299,7 @@ int main() {
   checkNamedScratchpads();
   checkRuleDrafts();
   checkLayoutOverrides();
+  checkEmptyRows();
   checkLayerRules();
   checkRulePatterns();
 }

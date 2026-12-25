@@ -581,6 +581,14 @@ namespace {
     const auto moved = peer.save(store, model);
     TEST_CHECK((moved.at("set") == Json{{R"(output."HDMI.1".position)", {-1920, -820}}}));
     TEST_CHECK(moved.at("unset").empty());
+
+    peer.layers["base"]["output"]["DP-4"] = {{"min_workspaces", 2}};
+    TEST_CHECK(peer.load(store, model));
+    model.selectWorkspaceOutput(0);
+    for (const auto* mode : {"Fixed count", "Named", "Global"}) {
+      TEST_CHECK(!model.set(setting("output.workspaces"), std::string(mode)));
+    }
+    TEST_CHECK(model.set(setting("output.min_workspaces"), 4));
   }
 
   void liveDisplays(Peer& peer) {

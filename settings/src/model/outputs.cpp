@@ -119,6 +119,10 @@ namespace pollen {
       if (field.id == "output.workspaces") {
         // Umbriel accepts a minimum only in dynamic mode. See outputs() in umbriel_settings_test.
         if (value != Value{"Dynamic"}) {
+          // An override cannot remove a minimum set in the base config, so Umbriel would reject every other mode.
+          if (m_defaultOutputs.outputs[m_workspaceOutput].contains("output.min_workspaces")) {
+            return false;
+          }
           workspace.erase("output.min_workspaces");
         }
         if (value != Value{"Fixed count"}) {
