@@ -3,6 +3,9 @@
 #include "core/files/resource_paths.h"
 #include "i18n/i18n.h"
 #include "model/model.h"
+#include "model/setting_options.h"
+#include "pollen-desktop-ipc/network.h"
+#include "pollen-desktop-ipc/recording.h"
 #include "pollen-desktop-ipc/widget_link.h"
 #include "render/text/glyph_registry.h"
 #include "test_check.h"
@@ -11,8 +14,11 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <format>
+#include <fstream>
 #include <limits>
 #include <map>
+#include <nlohmann/json.hpp>
 #include <print>
 #include <ranges>
 #include <set>
@@ -418,6 +424,83 @@ namespace {
     }
   }
 
+  void choiceOptions() {
+    Model m;
+    const desktop::ipc::RecordingInputs inputs{{"mic.usb", "Desk microphone"}};
+    const auto& microphone = setting("shell.recording.microphone_device");
+    TEST_CHECK(m.set(microphone, std::string("mic.gone")));
+    const auto mics = settingOptions(m, microphone, inputs);
+    TEST_CHECK(mics.values.size() == mics.labels.size() && mics.values.at(mics.selected) == "mic.gone");
+    TEST_CHECK(mics.labels.at(mics.selected).ends_with("mic.gone"));
+    TEST_CHECK(std::ranges::contains(mics.labels, "Desk microphone"));
+
+    const auto& container = setting("shell.recording.container");
+    for (const auto& format : container.choices) {
+      TEST_CHECK(m.set(container, format));
+      const auto codecs = settingOptions(m, setting("shell.recording.video_codec"), inputs);
+      TEST_CHECK(!codecs.values.empty() && codecs.values.size() == codecs.labels.size());
+      for (const auto& codec : codecs.values) {
+        TEST_CHECK(desktop::ipc::recording::supportsVideoCodec(format, codec));
+      }
+    }
+
+    const auto& blur = setting("window_rule[].blur");
+    m.editRule("rules", {});
+    TEST_CHECK(m.set(blur, std::string("Yes")));
+    TEST_CHECK(!std::ranges::contains(settingOptions(m, blur, inputs).values, "Inherit"));
+  }
+
+  // Translations that the catalog no longer declares would still reach every translator.
+  void unusedTranslations() {
+    std::set<std::string> used;
+    for (const auto& s : settings()) {
+      used.insert("schema." + i18n::keySegment(StringUtils::replaceAll(s.id, "[]", "")));
+      used.insert("navigation.groups." + s.group);
+    }
+    for (const auto& p : pages()) {
+      used.insert("navigation.sections." + p.id);
+    }
+    for (const auto& d : domains()) {
+      used.insert("navigation.categories." + d.id);
+    }
+    std::ifstream file(paths::assetPath("translations/en.json"));
+    const auto root = nlohmann::json::parse(file).at("settings");
+    const auto check = [&](this const auto& self, const nlohmann::json& node, const std::string& path) -> void {
+      if (used.contains(path)) {
+        return;
+      }
+      if (!node.is_object()) {
+        std::println(stderr, "unused translation: settings.{}", path);
+      }
+      TEST_CHECK(node.is_object());
+      for (const auto& [key, child] : node.items()) {
+        self(child, std::format("{}.{}", path, key));
+      }
+    };
+    check(root.at("schema"), "schema");
+    for (const auto* section : {"groups", "sections", "categories"}) {
+      check(root.at("navigation").at(section), std::string("navigation.") + section);
+    }
+  }
+
+  void networkProfiles() {
+    namespace net = desktop::ipc::network;
+    net::Edit edit;
+    edit.original.ipv4 = edit.updated.ipv4 = {net::manual, "192.0.2.10/24", "192.0.2.1", "192.0.2.53"};
+    edit.original.ipv6 = edit.updated.ipv6 = {.method = net::automatic, .addresses = "2001:db8::1/64"};
+    TEST_CHECK(net::profileForSave(edit) == edit.updated);
+    edit.updated.ipv4.method = net::automatic;
+    auto saved = net::profileForSave(edit);
+    TEST_CHECK((saved.ipv4 == net::Ip{.method = net::automatic, .dns = "192.0.2.53"}));
+    // Extra addresses beside automatic ones stay visible, so they stay saved.
+    TEST_CHECK(saved.ipv6 == edit.original.ipv6);
+    edit.updated.ipv4.method = edit.updated.ipv6.method = net::disabled;
+    saved = net::profileForSave(edit);
+    TEST_CHECK((saved.ipv4 == net::Ip{.method = net::disabled} && saved.ipv6 == saved.ipv4));
+    TEST_CHECK(net::parseChanges(edit.original.ipv4, saved.ipv4, false));
+    TEST_CHECK(edit.updated.ipv4.addresses == "192.0.2.10/24");
+  }
+
   void declaredVisibility() {
     Model m;
     TEST_CHECK(m.set(setting("input.touchpad.enabled"), false));
@@ -443,6 +526,9 @@ int main() {
   storageDeclarations();
   declaredVisibility();
   declarationInvariants();
+  choiceOptions();
+  unusedTranslations();
+  networkProfiles();
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
   for (const auto& language : setting("shell.lang").choices) {

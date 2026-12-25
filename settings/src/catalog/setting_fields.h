@@ -91,11 +91,6 @@ namespace pollen::fields {
   inline Setting entry(std::string id, std::string page, std::string group, O owner, std::string initial) {
     return {std::move(id), std::move(page), std::move(group), owner, Control::Text, std::move(initial)};
   }
-  inline Setting glyphEntry(std::string id, std::string page, std::string group, O owner, std::string initial) {
-    auto s = entry(std::move(id), std::move(page), std::move(group), owner, std::move(initial));
-    s.glyph = true;
-    return s;
-  }
   inline Setting colorPicker(std::string id, std::string page, std::string group, O owner, std::string initial) {
     return {std::move(id), std::move(page), std::move(group), owner, Control::Color, std::move(initial)};
   }
