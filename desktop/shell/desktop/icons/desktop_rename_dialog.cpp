@@ -4,11 +4,13 @@
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
 #include "render/render_context.h"
+#include "render/render_target.h"
 #include "shell/dialog_popup_settings.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/builders.h"
 #include "ui/style.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -54,13 +56,18 @@ void DesktopRenameDialog::open(
   m_output = output;
   const auto scale = uiScale() * std::max(1.0F, renderContext()->textScale());
   const auto width = std::min(parent.width(), static_cast<std::uint32_t>(std::ceil(412 * scale)));
-  // The first layout measures the sheet before the popup is painted.
-  if (!openPopup(width, static_cast<std::uint32_t>(std::ceil(Style::controlHeight * scale)))) {
+  // The compositor can display the initial popup size before a resize reaches it.
+  const auto* info = wayland()->outputs().find(output);
+  ScaledRenderer measureRenderer(*renderContext(), info ? info->configuredScale() : 1.0F, textScale());
+  m_preparedSheet = buildSheet();
+  const auto height = measuredHeight(measureRenderer, static_cast<float>(width) - 2 * contentPadding());
+  if (!openPopup(width, height)) {
+    m_preparedSheet.reset();
     notify::error("Pollen Desktop", i18n::tr("desktop-menu.rename-failed"), m_file.name);
   }
 }
 
-void DesktopRenameDialog::populateContent(Node* content, std::uint32_t, std::uint32_t) {
+std::unique_ptr<Flex> DesktopRenameDialog::buildSheet() {
   const float scale = uiScale();
   const auto& name = m_file.name;
   auto sheet = ui::column({.out = &m_sheet, .align = FlexAlign::Stretch, .gap = Style::spaceSm * scale});
@@ -111,15 +118,22 @@ void DesktopRenameDialog::populateContent(Node* content, std::uint32_t, std::uin
           )
       )
   );
-  content->addChild(std::move(sheet));
+  return sheet;
 }
 
-void DesktopRenameDialog::layoutSheet(float width, float height) {
+void DesktopRenameDialog::populateContent(Node* content, std::uint32_t, std::uint32_t) {
+  content->addChild(m_preparedSheet ? std::move(m_preparedSheet) : buildSheet());
+}
+
+std::uint32_t DesktopRenameDialog::measuredHeight(Renderer& renderer, float contentWidth) const {
   LayoutConstraints constraints;
-  constraints.setExactWidth(width);
-  const auto size = m_sheet->measure(renderer(), constraints);
-  const auto padding = static_cast<float>(m_surface->height()) - height;
-  const auto target = std::min(m_parent->height(), static_cast<std::uint32_t>(std::ceil(size.height + padding)));
+  constraints.setExactWidth(contentWidth);
+  const auto size = m_sheet->measure(renderer, constraints);
+  return std::min(m_parent->height(), static_cast<std::uint32_t>(std::ceil(size.height + 2 * contentPadding())));
+}
+
+void DesktopRenameDialog::layoutSheet(float width, float) {
+  const auto target = measuredHeight(renderer(), width);
   if (target != m_surface->height() && m_surface->resize(m_surface->width(), target, false)) {
     syncSceneGeometryFromSurface();
   }
@@ -129,6 +143,7 @@ void DesktopRenameDialog::layoutSheet(float width, float height) {
 InputArea* DesktopRenameDialog::initialFocusArea() { return m_field->inputArea(); }
 
 void DesktopRenameDialog::onSheetClose() {
+  m_preparedSheet.reset();
   m_sheet = nullptr;
   m_field = nullptr;
   m_message = nullptr;

@@ -104,6 +104,7 @@ protected:
   // Effective UI scale (clamped to a safe minimum). Reads
   // DialogPopupSettings::uiScale.
   float uiScale() const;
+  float contentPadding() const;
 
   InputDispatcher& inputDispatcher() noexcept { return m_inputDispatcher; }
   const InputDispatcher& inputDispatcher() const noexcept { return m_inputDispatcher; }

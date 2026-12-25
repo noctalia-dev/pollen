@@ -165,6 +165,8 @@ DialogPopupSettings DialogPopupHost::settings() const { return m_settings ? m_se
 
 float DialogPopupHost::uiScale() const { return std::max(0.1F, settings().uiScale); }
 
+float DialogPopupHost::contentPadding() const { return uiScale() * 12.0F; }
+
 PopupSurfaceConfig DialogPopupHost::defaultPopupConfig(
     const LayerPopupParentContext& parent, std::uint32_t width, std::uint32_t height
 ) const {
@@ -397,7 +399,7 @@ void DialogPopupHost::syncSceneGeometryFromSurface() {
   if (m_bgNode != nullptr) {
     m_bgNode->setSize(surfW, surfH);
   }
-  const float padding = uiScale() * 12.0F;
+  const float padding = contentPadding();
   const float contentWidth = surfW - padding * 2.0F;
   const float contentHeight = surfH - padding * 2.0F;
   if (m_contentNode != nullptr) {
@@ -415,11 +417,7 @@ void DialogPopupHost::layoutScene(float width, float height) {
 
   syncSceneGeometryFromSurface();
 
-  const float padding = uiScale() * 12.0F;
-  float contentWidth = m_sceneRoot->width() - padding * 2.0F;
-  float contentHeight = m_sceneRoot->height() - padding * 2.0F;
-
-  layoutSheet(contentWidth, contentHeight);
+  layoutSheet(m_contentNode->width(), m_contentNode->height());
 
   syncSceneGeometryFromSurface();
 }

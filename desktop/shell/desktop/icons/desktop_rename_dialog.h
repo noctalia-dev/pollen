@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <thread>
 
 class ConfigService;
@@ -25,6 +26,8 @@ public:
   using DialogPopupHost::destroyPopup;
 
 private:
+  std::unique_ptr<Flex> buildSheet();
+  std::uint32_t measuredHeight(Renderer& renderer, float contentWidth) const;
   void populateContent(Node* content, std::uint32_t width, std::uint32_t height) override;
   void layoutSheet(float width, float height) override;
   InputArea* initialFocusArea() override;
@@ -35,6 +38,7 @@ private:
   LayerPopupHostRegistry m_hosts;
   LayerSurface* m_parent = nullptr;
   wl_output* m_output = nullptr;
+  std::unique_ptr<Flex> m_preparedSheet;
   Flex* m_sheet = nullptr;
   Input* m_field = nullptr;
   Label* m_message = nullptr;
