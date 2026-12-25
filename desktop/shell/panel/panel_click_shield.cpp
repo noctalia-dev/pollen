@@ -7,28 +7,9 @@
 #include "wayland/wayland_connection.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
-#include <cerrno>
-#include <cstring>
-#include <sys/mman.h>
-#include <unistd.h>
-
 namespace {
 
   constexpr Logger kLog("panel-click-shield");
-
-  // Anonymous file backing for a tiny SHM pool. We use memfd_create so the fd
-  // is never visible on the filesystem.
-  int createAnonFd(std::size_t size) {
-    int fd = memfd_create("pollen-click-shield", MFD_CLOEXEC);
-    if (fd < 0) {
-      return -1;
-    }
-    if (ftruncate(fd, static_cast<off_t>(size)) != 0) {
-      close(fd);
-      return -1;
-    }
-    return fd;
-  }
 
   const zwlr_layer_surface_v1_listener kLayerSurfaceListener = {
       .configure = &PanelClickShield::handleConfigure,
@@ -39,46 +20,7 @@ namespace {
 
 PanelClickShield::PanelClickShield(WaylandConnection& wayland) : m_wayland(wayland) {}
 
-PanelClickShield::~PanelClickShield() {
-  deactivate();
-  if (m_buffer != nullptr) {
-    wl_buffer_destroy(m_buffer);
-    m_buffer = nullptr;
-  }
-}
-
-bool PanelClickShield::ensureSharedBuffer() {
-  if (m_buffer != nullptr) {
-    return true;
-  }
-  if (m_wayland.shm() == nullptr) {
-    return false;
-  }
-
-  // 1×1 ARGB8888 — 4 bytes total. Stretched to fullscreen via wp_viewport.
-  constexpr std::int32_t kWidth = 1;
-  constexpr std::int32_t kHeight = 1;
-  constexpr std::int32_t kStride = kWidth * 4;
-  constexpr auto kSize = static_cast<std::size_t>(kStride * kHeight);
-
-  int fd = createAnonFd(kSize);
-  if (fd < 0) {
-    kLog.warn("failed to create shm fd: {}", std::strerror(errno));
-    return false;
-  }
-  // ftruncate already zero-fills (transparent ARGB8888).
-
-  wl_shm_pool* pool = wl_shm_create_pool(m_wayland.shm(), fd, static_cast<std::int32_t>(kSize));
-  close(fd);
-  if (pool == nullptr) {
-    return false;
-  }
-
-  m_buffer = wl_shm_pool_create_buffer(pool, 0, kWidth, kHeight, kStride, WL_SHM_FORMAT_ARGB8888);
-  wl_shm_pool_destroy(pool);
-
-  return m_buffer != nullptr;
-}
+PanelClickShield::~PanelClickShield() { deactivate(); }
 
 void PanelClickShield::activate(const std::vector<wl_output*>& outputs, const ExcludeProvider& excludeProvider) {
   createShields(outputs, excludeProvider);
@@ -91,7 +33,7 @@ void PanelClickShield::createShields(const std::vector<wl_output*>& outputs, con
   // diff outputs/exclude rects, and keeps the dispatch order deterministic.
   hide();
 
-  if (!ensureSharedBuffer()) {
+  if (m_wayland.extension<LayerShell>().transparentPixel() == nullptr) {
     kLog.warn("disabled: shared shm buffer unavailable");
     return;
   }
@@ -288,8 +230,8 @@ void PanelClickShield::applyConfigured(Shield& shield, std::uint32_t width, std:
   shield.width = static_cast<std::int32_t>(width);
   shield.height = static_cast<std::int32_t>(height);
 
-  if (!shield.bufferAttached && m_buffer != nullptr) {
-    wl_surface_attach(shield.surface, m_buffer, 0, 0);
+  if (!shield.bufferAttached) {
+    wl_surface_attach(shield.surface, m_wayland.extension<LayerShell>().transparentPixel(), 0, 0);
     wl_surface_set_buffer_scale(shield.surface, 1);
     wl_surface_damage_buffer(shield.surface, 0, 0, 1, 1);
     shield.bufferAttached = true;

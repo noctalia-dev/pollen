@@ -52,8 +52,9 @@ public:
   void onKeyboardModifiers(std::uint32_t modifiers);
   bool onKeyboardEvent(const KeyboardEvent& event);
 
-private:
   bool enterEdit();
+
+private:
   void applyVisibility();
   void handleConfigReload();
   void syncWallpaperMasks();

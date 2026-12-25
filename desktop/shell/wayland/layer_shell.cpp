@@ -1,9 +1,12 @@
 #include "shell/wayland/layer_shell.h"
 
 #include "shell/wayland/layer_surface.h"
+#include "wayland/wayland_connection.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 #include <algorithm>
+#include <sys/mman.h>
+#include <unistd.h>
 
 namespace {
 
@@ -11,7 +14,26 @@ namespace {
 
 } // namespace
 
-LayerShell::LayerShell(WaylandConnection& /*connection*/) {}
+LayerShell::LayerShell(WaylandConnection& connection) : m_connection(connection) {}
+
+wl_buffer* LayerShell::transparentPixel() {
+  if (m_transparentPixel != nullptr || m_connection.shm() == nullptr) {
+    return m_transparentPixel;
+  }
+  constexpr int stride = 4;
+  const int fd = memfd_create("pollen-transparent-pixel", MFD_CLOEXEC);
+  if (fd < 0) {
+    return nullptr;
+  }
+  // ftruncate zero-fills the pixel, including its alpha channel.
+  wl_shm_pool* pool = ftruncate(fd, stride) == 0 ? wl_shm_create_pool(m_connection.shm(), fd, stride) : nullptr;
+  close(fd);
+  if (pool != nullptr) {
+    m_transparentPixel = wl_shm_pool_create_buffer(pool, 0, 1, 1, stride, WL_SHM_FORMAT_ARGB8888);
+    wl_shm_pool_destroy(pool);
+  }
+  return m_transparentPixel;
+}
 
 void LayerShell::onGlobal(
     wl_registry* registry, std::uint32_t name, std::string_view interface, std::uint32_t version
@@ -25,6 +47,10 @@ void LayerShell::onGlobal(
 }
 
 void LayerShell::releaseGlobals() {
+  if (m_transparentPixel != nullptr) {
+    wl_buffer_destroy(m_transparentPixel);
+    m_transparentPixel = nullptr;
+  }
   if (m_layerShell != nullptr) {
     zwlr_layer_shell_v1_destroy(m_layerShell);
     m_layerShell = nullptr;

@@ -168,6 +168,9 @@ void Application::initInputDispatch() {
     if (m_desktopWidgetsController.onPointerEvent(event)) {
       return;
     }
+    if (m_desktopMenu.onPointerEvent(event)) {
+      return;
+    }
     if (m_wallpaper.onPointerEvent(event)) {
       return;
     }

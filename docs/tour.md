@@ -25,6 +25,10 @@ To see your documents, open [Luciole](files.md). Try [placing two windows side b
 
 Right-click an empty part of the top bar to open [Control Center](controls.md). You can also click its button on the bar. Start on **Home** for your favorite controls, then pick a tab to [connect headphones](sound.md), [join a network](network.md) or [read notifications](notifications.md).
 
+## Customize your desktop
+
+Right-click an empty part of the desktop to [change the wallpaper](wallpaper.md) or [edit desktop widgets](widgets.md). The same menu opens **Display Settings** for your monitors and **System Settings** for the full app.
+
 ## Change a setting
 
 Open **Settings** from Control Center. Use the search box to [find a setting or undo a change](settings.md). To change a [bar widget](bar.md), open **Bars & Panels → Bars**. For a shortcut straight to the clock’s settings, click the clock with the middle mouse button, usually the scroll wheel.

@@ -8,6 +8,7 @@
 
 class LayerSurface;
 class WaylandConnection;
+struct wl_buffer;
 struct wl_surface;
 struct zwlr_layer_shell_v1;
 struct zwlr_layer_surface_v1;
@@ -22,6 +23,8 @@ public:
 
   zwlr_layer_shell_v1* manager() const noexcept { return m_layerShell; }
 
+  // One shared transparent 1x1 buffer for input-only surfaces stretched by wp_viewporter.
+  wl_buffer* transparentPixel();
   void registerSurface(const LayerSurface& layerSurface);
   void unregisterSurface(wl_surface* surface);
   zwlr_layer_surface_v1* layerSurfaceFor(wl_surface* surface) const noexcept;
@@ -34,6 +37,8 @@ public:
   PopupKeyboardGrab popupKeyboardGrab(wl_surface* surface);
 
 private:
+  WaylandConnection& m_connection;
+  wl_buffer* m_transparentPixel = nullptr;
   zwlr_layer_shell_v1* m_layerShell = nullptr;
   std::unordered_map<wl_surface*, const LayerSurface*> m_surfaces;
 };

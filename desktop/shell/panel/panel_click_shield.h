@@ -12,7 +12,6 @@
 #include <vector>
 
 class WaylandConnection;
-struct wl_buffer;
 struct wl_output;
 struct wl_surface;
 struct wp_viewport;
@@ -72,14 +71,12 @@ private:
 
   void createShields(const std::vector<wl_output*>& outputs, const ExcludeProvider& excludeProvider);
   void updatePopupLayer();
-  bool ensureSharedBuffer();
   std::unique_ptr<Shield> createShield(wl_output* output, std::vector<InputRect> excludeRects);
   void destroyShield(Shield& shield);
   void applyConfigured(Shield& shield, std::uint32_t width, std::uint32_t height);
   void applyInputRegion(Shield& shield);
 
   WaylandConnection& m_wayland;
-  wl_buffer* m_buffer = nullptr;
   std::unordered_set<wl_surface*> m_grabbingPopups;
   bool m_attachedPopupOpen = false;
   bool m_popupActive = false;

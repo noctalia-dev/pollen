@@ -152,6 +152,7 @@ _desktop_shell_sources = files(
   'desktop/desktop_widget.cpp',
   'desktop/desktop_widget_factory.cpp',
   'desktop/desktop_widget_settings_registry.cpp',
+  'desktop/desktop_menu.cpp',
   'desktop/desktop_widgets_controller.cpp',
   'desktop/desktop_widgets_host.cpp',
   'desktop/editor/desktop_widget_setting_controls.cpp',

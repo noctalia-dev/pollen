@@ -656,6 +656,12 @@
       }
     }
   },
+  "desktop-menu": {
+    "displays": "Display Settings",
+    "settings": "System Settings",
+    "wallpaper": "Change Wallpaper",
+    "widgets": "Edit Desktop Widgets"
+  },
   "desktop-widgets": {
     "editor": {
       "actions": {
