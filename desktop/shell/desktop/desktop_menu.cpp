@@ -2,6 +2,7 @@
 
 #include "config/config_service.h"
 #include "core/deferred_call.h"
+#include "core/input/key_chord.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
@@ -29,6 +30,14 @@
 
 namespace {
   constexpr Logger kLog("desktop-menu");
+
+  std::optional<std::string> shortcutLabel(const ConfigService& config, KeybindAction action) {
+    const auto chords = config.config().keybinds.effective(action);
+    if (chords.empty()) {
+      return std::nullopt;
+    }
+    return keyChordDisplayLabel(chords.front());
+  }
 
   LayerShellKeyboard desktopKeyboard(const ConfigService& config) {
     return config.config().desktopIcons.enabled ? LayerShellKeyboard::OnDemand : LayerShellKeyboard::None;
@@ -210,10 +219,7 @@ bool DesktopMenu::onKeyboardEvent(const KeyboardEvent& event) {
     }
     return true;
   }
-  for (const auto& [binding, action] :
-       {std::pair{KeybindAction::Validate, FileAction::Open}, std::pair{KeybindAction::Copy, FileAction::Copy},
-        std::pair{KeybindAction::Cut, FileAction::Cut}, std::pair{KeybindAction::Rename, FileAction::Rename},
-        std::pair{KeybindAction::Delete, FileAction::Trash}}) {
+  for (const auto& [binding, action] : fileShortcuts) {
     if (matches(binding)) {
       if (auto selection = m_icons.keyboardSelection(point->output)) {
         perform(action, std::move(*selection));
@@ -308,7 +314,10 @@ void DesktopMenu::handleDrop(FileDrag::Drop drop, std::shared_ptr<const Clipboar
            .glyph = "arrows-move",
            .shortcut = "Shift"},
           {.separator = true},
-          {.id = cancel, .label = i18n::tr("common.actions.cancel"), .glyph = "x", .shortcut = "Esc"},
+          {.id = cancel,
+           .label = i18n::tr("common.actions.cancel"),
+           .glyph = "x",
+           .shortcut = shortcutLabel(m_config, KeybindAction::Cancel)},
       }
   );
   if (m_menu.isOpen()) {
@@ -423,7 +432,8 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
         {.id = std::to_underlying(Action::Paste),
          .label = i18n::tr("clipboard.actions.paste"),
          .enabled = selection && !m_pasting,
-         .glyph = "clipboard"}
+         .glyph = "clipboard",
+         .shortcut = shortcutLabel(m_config, KeybindAction::Paste)}
     );
     if (selection) {
       entries.push_back(
@@ -461,10 +471,17 @@ void DesktopMenu::openIcons(DesktopIconSelection selection, std::uint32_t serial
   if (it == m_inputs.end()) {
     return;
   }
-  const auto item = [](FileAction action, std::string label, std::string glyph) {
-    return ContextMenuControlEntry{
+  const auto item = [this](FileAction action, std::string label, std::string glyph) {
+    ContextMenuControlEntry entry{
         .id = std::to_underlying(action), .label = std::move(label), .glyph = std::move(glyph)
     };
+    for (const auto& [binding, candidate] : fileShortcuts) {
+      if (candidate == action) {
+        entry.shortcut = shortcutLabel(m_config, binding);
+        break;
+      }
+    }
+    return entry;
   };
   std::vector<ContextMenuControlEntry> entries{
       item(FileAction::Open, i18n::tr("desktop-menu.open"), "external-link"),

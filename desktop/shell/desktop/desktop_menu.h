@@ -1,10 +1,13 @@
 #pragma once
 
+#include "core/input/keybind_action.h"
 #include "shell/wayland/file_drag.h"
 #include "ui/controls/context_menu_popup.h"
 
+#include <array>
 #include <memory>
 #include <unordered_map>
+#include <utility>
 
 class ConfigService;
 class ClipboardService;
@@ -29,6 +32,12 @@ public:
 
 private:
   enum class FileAction : std::int32_t { Open, Reveal, Cut, Copy, Rename, Trash, Properties };
+  static constexpr std::array fileShortcuts{
+      std::pair{KeybindAction::Validate, FileAction::Open}, std::pair{KeybindAction::Copy, FileAction::Copy},
+      std::pair{KeybindAction::Cut, FileAction::Cut},       std::pair{KeybindAction::Rename, FileAction::Rename},
+      std::pair{KeybindAction::Delete, FileAction::Trash},
+  };
+
   void perform(FileAction action, DesktopIconSelection selection);
   std::optional<FileDrag::Point> desktopPoint(wl_surface* surface, float x, float y) const;
   void open(wl_output* output, LayerSurface& parent, const PointerEvent& event);
