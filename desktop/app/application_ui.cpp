@@ -187,10 +187,7 @@ void Application::initInputDispatch() {
     if (m_desktopWidgetsController.onPointerEvent(event)) {
       return;
     }
-    if (m_desktopIcons.onPointerEvent(event)) {
-      return;
-    }
-    if (m_desktopMenu.onPointerEvent(event, m_desktopIcons)) {
+    if (m_desktopMenu.onPointerEvent(event, m_desktopIcons) || m_desktopIcons.onPointerEvent(event)) {
       return;
     }
     if (m_wallpaper.onPointerEvent(event)) {
@@ -229,6 +226,9 @@ void Application::initInputDispatch() {
     }
     if (m_glyphPickerDialogPopup.isOpen()) {
       m_glyphPickerDialogPopup.onKeyboardEvent(event);
+      return;
+    }
+    if (m_desktopMenu.onKeyboardEvent(event)) {
       return;
     }
     if (m_screenshotService.onKeyboardEvent(event)) {

@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 
 namespace net {
@@ -13,10 +14,19 @@ namespace net {
   openInBrowser(const std::string& url, const std::string& activationToken = {}, std::function<void()> onFailure = {});
 
   // Opens a local file with its default application. Returns false for an empty or relative path.
-  bool openFile(const std::filesystem::path& path, const std::string& activationToken = {});
+  bool openFile(
+      const std::filesystem::path& path, const std::string& activationToken = {}, std::function<void()> onFailure = {}
+  );
 
   // Shows a local file selected in the file manager (org.freedesktop.FileManager1.ShowItems), falling
   // back to opening its parent folder. Returns false for an empty or relative path.
   bool revealFile(const std::filesystem::path& path, const std::string& activationToken = {});
+
+  enum class FileManagerAction { Reveal, Properties };
+  // Dispatch a selection in one FileManager1 call. Only Reveal can fall back to opening the folder.
+  bool fileManager(
+      FileManagerAction action, std::span<const std::filesystem::path> paths, const std::string& activationToken,
+      std::function<void()> onFailure
+  );
 
 } // namespace net

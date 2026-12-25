@@ -8,10 +8,11 @@
 #include <optional>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace {
   constexpr Logger kLog("url-open");
-  constexpr int kShowItemsTimeoutMs = 5000;
+  constexpr int kFileManagerTimeoutMs = 5000;
 
   struct BrowserLaunchContext {
     GAppLaunchContext parent;
@@ -66,7 +67,9 @@ namespace {
   }
 
   // Blocking; callers run it on a detached thread.
-  bool showItemInFileManager(const std::string& uri, const std::string& activationToken) {
+  bool callFileManager(
+      net::FileManagerAction action, const std::vector<std::string>& uris, const std::string& activationToken
+  ) {
     GError* error = nullptr;
     GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
     if (bus == nullptr) {
@@ -75,16 +78,21 @@ namespace {
       return false;
     }
 
-    const gchar* uris[] = {uri.c_str(), nullptr};
+    const char* method = action == net::FileManagerAction::Properties ? "ShowItemProperties" : "ShowItems";
+    GVariantBuilder items;
+    g_variant_builder_init(&items, G_VARIANT_TYPE_STRING_ARRAY);
+    for (const auto& uri : uris) {
+      g_variant_builder_add(&items, "s", uri.c_str());
+    }
     // Default flags let D-Bus activate a file manager that is not running yet.
     GVariant* reply = g_dbus_connection_call_sync(
-        bus, "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1",
-        "ShowItems", g_variant_new("(^ass)", uris, activationToken.c_str()), nullptr, G_DBUS_CALL_FLAGS_NONE,
-        kShowItemsTimeoutMs, nullptr, &error
+        bus, "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1", method,
+        g_variant_new("(ass)", &items, activationToken.c_str()), nullptr, G_DBUS_CALL_FLAGS_NONE, kFileManagerTimeoutMs,
+        nullptr, &error
     );
     const bool ok = reply != nullptr;
     if (!ok) {
-      kLog.debug("FileManager1.ShowItems failed: {}", error != nullptr ? error->message : "unknown error");
+      kLog.debug("FileManager1.{} failed: {}", method, error != nullptr ? error->message : "unknown error");
     }
     if (reply != nullptr) {
       g_variant_unref(reply);
@@ -124,30 +132,51 @@ namespace net {
     return true;
   }
 
-  bool openFile(const std::filesystem::path& path, const std::string& activationToken) {
+  bool
+  openFile(const std::filesystem::path& path, const std::string& activationToken, std::function<void()> onFailure) {
     auto uri = fileUri(path);
     if (!uri.has_value()) {
       return false;
     }
 
-    std::thread([uri = std::move(*uri), activationToken] { launchDefaultForUri(uri, activationToken); }).detach();
-    return true;
-  }
-
-  bool revealFile(const std::filesystem::path& path, const std::string& activationToken) {
-    auto uri = fileUri(path);
-    auto parentUri = fileUri(path.parent_path());
-    if (!uri.has_value() || !parentUri.has_value()) {
-      return false;
-    }
-
-    std::thread([uri = std::move(*uri), parentUri = std::move(*parentUri), activationToken] {
-      if (!showItemInFileManager(uri, activationToken)) {
-        kLog.debug("opening the parent folder instead");
-        launchDefaultForUri(parentUri, activationToken);
-      }
+    std::thread([uri = std::move(*uri), activationToken, onFailure = std::move(onFailure)] mutable {
+      launchDefaultForUri(uri, activationToken, std::move(onFailure));
     }).detach();
     return true;
   }
 
+  bool revealFile(const std::filesystem::path& path, const std::string& activationToken) {
+    return fileManager(FileManagerAction::Reveal, std::span(&path, 1), activationToken, {});
+  }
+
+  bool fileManager(
+      FileManagerAction action, std::span<const std::filesystem::path> paths, const std::string& activationToken,
+      std::function<void()> onFailure
+  ) {
+    if (paths.empty()) {
+      return false;
+    }
+    std::vector<std::string> uris;
+    uris.reserve(paths.size());
+    for (const auto& path : paths) {
+      auto uri = fileUri(path);
+      if (!uri) {
+        return false;
+      }
+      uris.push_back(std::move(*uri));
+    }
+    auto parent = action == FileManagerAction::Reveal ? fileUri(paths.front().parent_path()) : std::nullopt;
+    std::thread([action, uris = std::move(uris), parent = std::move(parent), activationToken,
+                 onFailure = std::move(onFailure)] mutable {
+      if (callFileManager(action, uris, activationToken)) {
+        return;
+      }
+      if (parent) {
+        launchDefaultForUri(*parent, activationToken, std::move(onFailure));
+      } else if (onFailure) {
+        DeferredCall::callLater(std::move(onFailure));
+      }
+    }).detach();
+    return true;
+  }
 } // namespace net

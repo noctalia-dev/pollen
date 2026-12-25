@@ -1,0 +1,45 @@
+#pragma once
+
+#include "shell/desktop/icons/desktop_folder.h"
+#include "shell/dialogs/dialog_popup_host.h"
+
+#include <filesystem>
+#include <functional>
+#include <thread>
+
+class ConfigService;
+class Flex;
+class Input;
+class Label;
+class LayerSurface;
+
+class DesktopRenameDialog final : public DialogPopupHost {
+public:
+  DesktopRenameDialog(WaylandConnection& wayland, RenderContext& renderer, ConfigService& config);
+  ~DesktopRenameDialog() override;
+
+  void open(
+      wl_output* output, LayerSurface& parent, DesktopFile file,
+      std::function<void(const std::filesystem::path&)> renamed
+  );
+  using DialogPopupHost::destroyPopup;
+
+private:
+  void populateContent(Node* content, std::uint32_t width, std::uint32_t height) override;
+  void layoutSheet(float width, float height) override;
+  InputArea* initialFocusArea() override;
+  void cancelToFacade() override {}
+  void onSheetClose() override;
+  void submit();
+
+  LayerPopupHostRegistry m_hosts;
+  LayerSurface* m_parent = nullptr;
+  wl_output* m_output = nullptr;
+  Flex* m_sheet = nullptr;
+  Input* m_field = nullptr;
+  Label* m_message = nullptr;
+  DesktopFile m_file;
+  std::function<void(const std::filesystem::path&)> m_renamed;
+  bool m_busy = false;
+  std::jthread m_worker;
+};

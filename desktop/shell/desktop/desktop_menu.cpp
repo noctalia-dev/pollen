@@ -1,12 +1,16 @@
 #include "shell/desktop/desktop_menu.h"
 
 #include "config/config_service.h"
+#include "core/deferred_call.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
+#include "net/url_open.h"
+#include "notification/notifications.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "shell/desktop/desktop_widgets_controller.h"
 #include "shell/desktop/icons/desktop_icons.h"
+#include "shell/desktop/icons/desktop_rename_dialog.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/layer_surface.h"
@@ -17,10 +21,32 @@
 
 #include <algorithm>
 #include <linux/input-event-codes.h>
+#include <thread>
 #include <utility>
 
 namespace {
   constexpr Logger kLog("desktop-menu");
+  enum class FileAction : std::int32_t { Open, Reveal, Rename, Trash, Properties };
+
+  void trash(std::vector<DesktopFile> files) {
+    std::thread([files = std::move(files)] {
+      std::string errors;
+      for (const auto& file : files) {
+        if (const auto error = file.trash()) {
+          if (!errors.empty()) {
+            errors += '\n';
+          }
+          errors += file.name + " (" + *error + ")";
+        }
+      }
+      if (!errors.empty()) {
+        DeferredCall::callLater([errors = std::move(errors)] {
+          notify::error("Pollen Desktop", i18n::tr("desktop-menu.trash-failed"), errors);
+        });
+      }
+    }).detach();
+  }
+
   enum class Action : std::int32_t { Wallpaper, Widgets, Icons, Displays, Settings };
 } // namespace
 
@@ -28,12 +54,14 @@ DesktopMenu::DesktopMenu(
     WaylandConnection& wayland, RenderContext& renderer, ConfigService& config, PanelManager& panels,
     DesktopWidgetsController& widgets
 )
-    : m_wayland(wayland), m_config(config), m_panels(panels), m_widgets(widgets), m_menu(wayland, renderer) {}
+    : m_wayland(wayland), m_config(config), m_panels(panels), m_widgets(widgets), m_menu(wayland, renderer),
+      m_rename(std::make_unique<DesktopRenameDialog>(wayland, renderer, config)) {}
 
 DesktopMenu::~DesktopMenu() = default;
 
 void DesktopMenu::onOutputChange() {
   m_menu.close();
+  m_rename->destroyPopup();
   const auto& outputs = m_wayland.outputs();
   std::erase_if(m_inputs, [&outputs](const auto& entry) {
     return outputs.find(entry.first) == nullptr || !entry.second->isRunning();
@@ -65,21 +93,52 @@ void DesktopMenu::onOutputChange() {
       wl_surface_damage_buffer(wl, 0, 0, 1, 1);
       wl_surface_commit(wl);
     });
-    input->setClosedCallback([this] { m_menu.close(); });
+    input->setClosedCallback([this] {
+      m_menu.close();
+      m_rename->destroyPopup();
+    });
     if (input->initialize(output.output)) {
       m_inputs.emplace(output.output, std::move(input));
     }
   }
 }
 
+bool DesktopMenu::onKeyboardEvent(const KeyboardEvent& event) {
+  if (!m_rename->isOpen()) {
+    return false;
+  }
+  m_rename->onKeyboardEvent(event);
+  return true;
+}
+
 bool DesktopMenu::onPointerEvent(const PointerEvent& event, DesktopIcons& icons) {
+  if (m_rename->onPointerEvent(event)) {
+    return true;
+  }
   if (m_menu.onPointerEvent(event)) {
     return true;
+  }
+  if (!m_menu.isOpen()
+      && !m_rename->isOpen()
+      && !m_widgets.isEditing()
+      && event.type == PointerEvent::Type::Button
+      && event.button == BTN_RIGHT
+      && event.pressed) {
+    if (auto selection = icons.selectForMenu(event)) {
+      openIcons(icons, std::move(*selection), event.serial);
+      return true;
+    }
   }
   auto* surface = event.surface ? event.surface : m_wayland.lastPointerSurface();
   for (const auto& [output, input] : m_inputs) {
     if (input->wlSurface() != surface) {
       continue;
+    }
+    if (m_rename->isOpen()) {
+      if (event.type == PointerEvent::Type::Button && event.pressed) {
+        m_rename->destroyPopup();
+      }
+      return true;
     }
     if (!m_menu.isOpen() && !m_widgets.isEditing()) {
       icons.onBackgroundPointerEvent(output, event);
@@ -121,31 +180,104 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
     }
   });
 
-  // Umbriel stacks a layer popup with its parent. Raise only the transparent input surface
-  // for the duration of the grab so a menu near a window edge can extend over the window.
+  show(
+      output, parent, event.serial, static_cast<int>(event.sx), static_cast<int>(event.sy),
+      {
+          {.id = std::to_underlying(Action::Wallpaper), .label = i18n::tr("desktop-menu.wallpaper"), .glyph = "photo"},
+          {.id = std::to_underlying(Action::Widgets),
+           .label = i18n::tr("desktop-menu.widgets"),
+           .enabled = m_config.config().desktopWidgets.enabled,
+           .glyph = "layout-dashboard"},
+          {.id = std::to_underlying(Action::Icons),
+           .label = i18n::tr("desktop-menu.icons"),
+           .glyph = m_config.config().desktopIcons.enabled ? "check" : ""},
+          {.separator = true},
+          {.id = std::to_underlying(Action::Displays),
+           .label = i18n::tr("desktop-menu.displays"),
+           .glyph = "device-desktop"},
+          {.id = std::to_underlying(Action::Settings), .label = i18n::tr("desktop-menu.settings"), .glyph = "settings"},
+      }
+  );
+}
+
+void DesktopMenu::openIcons(DesktopIcons& icons, DesktopIconSelection selection, std::uint32_t serial) {
+  const auto it = m_inputs.find(selection.output);
+  if (it == m_inputs.end()) {
+    return;
+  }
+  const auto item = [](FileAction action, std::string label, std::string glyph) {
+    return ContextMenuControlEntry{
+        .id = std::to_underlying(action), .label = std::move(label), .glyph = std::move(glyph)
+    };
+  };
+  std::vector<ContextMenuControlEntry> entries{
+      item(FileAction::Open, i18n::tr("desktop-menu.open"), "external-link"),
+      item(FileAction::Reveal, i18n::tr("desktop-menu.reveal"), "folder-open"),
+      {.separator = true}
+  };
+  if (selection.files.size() == 1) {
+    entries.push_back(item(FileAction::Rename, i18n::tr("desktop-menu.rename"), "pencil"));
+    entries.back().enabled = selection.files.front().canRename;
+  }
+  entries.push_back(item(FileAction::Trash, i18n::tr("desktop-menu.trash"), "trash"));
+  entries.back().destructive = true;
+  entries.push_back({.separator = true});
+  entries.push_back(item(FileAction::Properties, i18n::tr("desktop-menu.properties"), "info-circle"));
+
+  m_menu.setOnActivate([this, &icons, output = selection.output, cell = selection.anchor,
+                        files = std::move(selection.files)](const ContextMenuControlEntry& entry) mutable {
+    const auto parent = m_inputs.find(output);
+    if (parent == m_inputs.end()) {
+      return;
+    }
+    const auto action = static_cast<FileAction>(entry.id);
+    switch (action) {
+    case FileAction::Open:
+      icons.open(output, std::move(files));
+      break;
+    case FileAction::Rename: {
+      const auto from = files.front().path;
+      m_rename->open(
+          output, *parent->second, std::move(files.front()),
+          [&icons, from, cell](const std::filesystem::path& to) { icons.renamed(from, to, cell); }
+      );
+      break;
+    }
+    case FileAction::Trash:
+      trash(std::move(files));
+      break;
+    case FileAction::Properties:
+    case FileAction::Reveal: {
+      std::vector<std::filesystem::path> paths;
+      paths.reserve(files.size());
+      for (const auto& file : files) {
+        paths.push_back(file.path);
+      }
+      const auto token = m_wayland.requestActivationToken(parent->second->wlSurface());
+      const auto operation =
+          action == FileAction::Properties ? net::FileManagerAction::Properties : net::FileManagerAction::Reveal;
+      const auto failed = [] {
+        notify::error("Pollen Desktop", i18n::tr("desktop-menu.open-failed"), i18n::tr("desktop-menu.manager-failed"));
+      };
+      if (!net::fileManager(operation, paths, token, failed)) {
+        failed();
+      }
+      break;
+    }
+    }
+  });
+  show(selection.output, *it->second, serial, selection.x, selection.y, std::move(entries));
+}
+
+void DesktopMenu::show(
+    wl_output* output, LayerSurface& parent, std::uint32_t serial, int x, int y,
+    std::vector<ContextMenuControlEntry> entries
+) {
+  // Raise only the transparent input surface so either menu can extend above windows.
   m_menu.open({
-      .entries =
-          {
-              {.id = std::to_underlying(Action::Wallpaper),
-               .label = i18n::tr("desktop-menu.wallpaper"),
-               .glyph = "photo"},
-              {.id = std::to_underlying(Action::Widgets),
-               .label = i18n::tr("desktop-menu.widgets"),
-               .enabled = m_config.config().desktopWidgets.enabled,
-               .glyph = "layout-dashboard"},
-              {.id = std::to_underlying(Action::Icons),
-               .label = i18n::tr("desktop-menu.icons"),
-               .glyph = m_config.config().desktopIcons.enabled ? "check" : ""},
-              {.separator = true},
-              {.id = std::to_underlying(Action::Displays),
-               .label = i18n::tr("desktop-menu.displays"),
-               .glyph = "device-desktop"},
-              {.id = std::to_underlying(Action::Settings),
-               .label = i18n::tr("desktop-menu.settings"),
-               .glyph = "settings"},
-          },
+      .entries = std::move(entries),
       .maxMenuWidth = Style::menuAutoMaxWidth,
-      .anchor = {.x = static_cast<std::int32_t>(event.sx), .y = static_cast<std::int32_t>(event.sy)},
+      .anchor = {.x = x, .y = y},
       .parent =
           {
               .attach = LayerShell::popupAttach(parent.layerSurface()),
@@ -161,7 +293,7 @@ void DesktopMenu::open(wl_output* output, LayerSurface& parent, const PointerEve
                   },
           },
       .pointerParentSurface = parent.wlSurface(),
-      .inputSerial = event.serial,
+      .inputSerial = serial,
       .placement = ContextMenuPopupPlacement{
           .anchor = XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT,
           .gravity = XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT,

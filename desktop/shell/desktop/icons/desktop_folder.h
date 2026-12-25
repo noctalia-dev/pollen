@@ -5,6 +5,8 @@
 #include "core/timer_manager.h"
 #include "icons/desktop_entry.h"
 
+#include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -19,9 +21,15 @@ struct DesktopFile {
   std::string name;
   std::vector<std::string> icons;
   bool directory = false;
+  std::uint64_t device = 0;
+  std::uint64_t inode = 0;
+  bool canRename = true;
+  std::string nameLocale;
 
   bool isLauncher() const { return !directory && path.extension() == ".desktop"; }
   std::optional<DesktopEntry> application() const;
+  std::expected<std::filesystem::path, int> rename(std::string newName) const;
+  std::optional<std::string> trash() const;
   bool operator==(const DesktopFile&) const = default;
 };
 

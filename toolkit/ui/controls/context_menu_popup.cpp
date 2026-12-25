@@ -245,6 +245,12 @@ void ContextMenuPopup::close() {
     s_openMenu = nullptr;
   }
   restoreParentKeyboardInteractivity();
+  // Destroying a grab popup can skip the pointer leave. Discard its local
+  // coordinates so the next menu starts on its own initial action.
+  if (m_sceneRoot) {
+    m_inputDispatcher.pointerLeave();
+    m_inputDispatcher.setSceneRoot(nullptr);
+  }
   m_menu = nullptr;
   m_scrollView = nullptr;
   m_sceneRoot.reset();

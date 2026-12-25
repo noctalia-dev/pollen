@@ -1,18 +1,26 @@
 #pragma once
 
 #include "shell/desktop/icons/desktop_folder.h"
+#include "shell/desktop/icons/desktop_icon_layout.h"
 
 #include <map>
 #include <memory>
 
 class Bar;
 class ConfigService;
-class DesktopIconLayout;
 class PollSource;
 class RenderContext;
 class WaylandConnection;
 struct PointerEvent;
 struct wl_output;
+
+struct DesktopIconSelection {
+  wl_output* output;
+  int x;
+  int y;
+  DesktopIconCell anchor;
+  std::vector<DesktopFile> files;
+};
 
 class DesktopIcons {
 public:
@@ -24,6 +32,9 @@ public:
   void requestLayout();
   void requestRedraw();
   bool onPointerEvent(const PointerEvent& event);
+  std::optional<DesktopIconSelection> selectForMenu(const PointerEvent& event);
+  void open(wl_output* output, std::vector<DesktopFile> files);
+  void renamed(const std::filesystem::path& from, const std::filesystem::path& to, DesktopIconCell cell);
   void onBackgroundPointerEvent(wl_output* output, const PointerEvent& event);
 
 private:

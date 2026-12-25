@@ -46,6 +46,7 @@ public:
 
   explicit DesktopIconLayout(std::filesystem::path statePath);
   bool setOutputs(std::vector<std::string> outputs, const std::string& preferred);
+  void renamed(const std::filesystem::path& from, const std::filesystem::path& to, Cell cell);
   void arrange(Grid& grid, std::span<const DesktopFile> files, int columns, int rows) const;
   [[nodiscard]] bool
   move(std::span<const DesktopFile> files, Grid& source, Grid& destination, const Selection& selection, Cell offset);

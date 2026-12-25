@@ -659,7 +659,18 @@
   "desktop-menu": {
     "displays": "Display Settings",
     "icons": "Show Desktop Icons",
+    "invalid-name": "Enter a file name without slashes.",
+    "manager-failed": "The file manager could not complete the request.",
+    "name-taken": "An item with this name already exists.",
+    "open": "Open",
+    "open-failed": "Could not open item",
+    "properties": "Properties",
+    "rename": "Rename",
+    "rename-failed": "Could not rename item",
+    "reveal": "Show in File Manager",
     "settings": "System Settings",
+    "trash": "Move to Trash",
+    "trash-failed": "Could not move to Trash",
     "wallpaper": "Change Wallpaper",
     "widgets": "Edit Desktop Widgets"
   },

@@ -8,6 +8,7 @@
 #include "i18n/i18n.h"
 #include "icons/icon_resolver.h"
 #include "net/url_open.h"
+#include "notification/notifications.h"
 #include "render/core/renderer.h"
 #include "render/render_context.h"
 #include "render/render_target.h"
@@ -35,9 +36,13 @@
 namespace {
   constexpr Logger kLog("desktop-icons");
 
+  void openFailed(const std::string& name) {
+    notify::error("Pollen Desktop", i18n::tr("desktop-menu.open-failed"), name);
+  }
+
   bool openFile(const DesktopFile& file, const ConfigService& config, std::string token) {
     if (!file.isLauncher()) {
-      return net::openFile(file.path, token);
+      return net::openFile(file.path, token, [name = file.name] { openFailed(name); });
     }
     const auto entry = file.application();
     if (!entry) {
@@ -205,17 +210,7 @@ struct DesktopIcons::Grid {
       return;
     }
     lastClick.clear();
-    // Requesting a token can dispatch Wayland events and replace the grid.
-    DeferredCall::callLater([weak = std::weak_ptr(lifetime), source = surface.wlSurface(), &wayland = owner.m_wayland,
-                             &config = owner.m_config, file] {
-      if (weak.expired()) {
-        return;
-      }
-      auto token = wayland.requestActivationToken(source);
-      if (!weak.expired() && !openFile(file, config, std::move(token))) {
-        kLog.warn("could not open '{}'", file.path.string());
-      }
-    });
+    owner.open(output, {file});
   }
 
   LayoutRect frame(Cell cell) const {
@@ -330,6 +325,7 @@ struct DesktopIcons::Grid {
             .out = &lasso,
             .fill = colorSpecFromRole(ColorRole::Primary, 0.12F),
             .border = colorSpecFromRole(ColorRole::Primary),
+            .styleRadius = Style::radiusLg,
             .opacity = 0.0F,
         })
     );
@@ -469,24 +465,28 @@ struct DesktopIcons::Grid {
     paint(dx, dy);
   }
 
-  void button(bool down, float x, float y, std::optional<Cell> cell) {
-    if (down) {
-      for (auto& [otherOutput, other] : owner.m_grids) {
-        if (otherOutput != output && !other->selected.empty()) {
-          other->selected.clear();
-          other->lastClick.clear();
-          if (!other->tiles.empty()) {
-            other->paint();
-          }
+  void select(std::optional<Cell> cell) {
+    for (auto& [otherOutput, other] : owner.m_grids) {
+      if (otherOutput != output && !other->selected.empty()) {
+        other->selected.clear();
+        other->lastClick.clear();
+        if (!other->tiles.empty()) {
+          other->paint();
         }
       }
+    }
+    if (!cell) {
+      selected.clear();
+      lastClick.clear();
+    } else if (!selected.contains(*cell)) {
+      selected = {*cell};
+    }
+  }
+
+  void button(bool down, float x, float y, std::optional<Cell> cell) {
+    if (down) {
+      select(cell);
       press = Press{.x = x, .y = y, .source = cell};
-      if (!cell) {
-        selected.clear();
-        lastClick.clear();
-      } else if (!selected.contains(*cell)) {
-        selected = {*cell};
-      }
     } else if (press) {
       const auto released = *press;
       endPress();
@@ -659,5 +659,62 @@ bool DesktopIcons::onPointerEvent(const PointerEvent& event) {
 void DesktopIcons::onBackgroundPointerEvent(wl_output* output, const PointerEvent& event) {
   if (const auto it = m_grids.find(output); it != m_grids.end()) {
     it->second->pointer(event, Grid::Source::Background);
+  }
+}
+
+std::optional<DesktopIconSelection> DesktopIcons::selectForMenu(const PointerEvent& event) {
+  auto* surface = event.surface ? event.surface : m_wayland.lastPointerSurface();
+  for (auto& [output, grid] : m_grids) {
+    if (grid->surface.wlSurface() != surface || grid->press) {
+      continue;
+    }
+    const auto cell = grid->hit(static_cast<float>(event.sx), static_cast<float>(event.sy));
+    if (!cell) {
+      return std::nullopt;
+    }
+    grid->select(cell);
+    grid->lastClick.clear();
+    grid->paint();
+    DesktopIconSelection result{
+        .output = output,
+        .x = grid->originX + static_cast<int>(event.sx),
+        .y = grid->originY + static_cast<int>(event.sy),
+        .anchor = *cell
+    };
+    for (const auto selected : grid->selected) {
+      result.files.push_back(m_folder.files()[grid->positions.slots().at(selected)]);
+    }
+    return result;
+  }
+  return std::nullopt;
+}
+
+void DesktopIcons::open(wl_output* output, std::vector<DesktopFile> files) {
+  const auto it = m_grids.find(output);
+  if (it == m_grids.end()) {
+    return;
+  }
+  // Requesting a token can dispatch Wayland events and replace the grid.
+  DeferredCall::callLater([weak = std::weak_ptr(it->second->lifetime), source = it->second->surface.wlSurface(),
+                           &wayland = m_wayland, &config = m_config, files = std::move(files)] {
+    for (const auto& file : files) {
+      if (weak.expired()) {
+        break;
+      }
+      auto token = wayland.requestActivationToken(source);
+      if (!weak.expired() && !openFile(file, config, std::move(token))) {
+        openFailed(file.name);
+      }
+    }
+  });
+}
+
+void DesktopIcons::renamed(const std::filesystem::path& from, const std::filesystem::path& to, DesktopIconCell cell) {
+  if (m_layout) {
+    m_layout->renamed(from, to, cell);
+    // The folder watcher usually refreshes after this callback. Avoid laying out the old name in the meantime.
+    if (std::ranges::contains(m_folder.files(), to, &DesktopFile::path)) {
+      requestLayout();
+    }
   }
 }

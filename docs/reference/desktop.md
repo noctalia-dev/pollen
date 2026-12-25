@@ -16,6 +16,12 @@ Click an icon to select it, or drag a rectangle from empty space to select sever
 
 New icons appear on your preferred display. When you drag an icon to another display, it stays there even if you change your preference. If you disconnect that display, Pollen moves its icons to an available screen and restores their positions when you reconnect it.
 
+Right-click an icon to open it, show it in the file manager, rename it, move it to Trash or see its properties. Right-click a selected icon to act on the whole group.
+
+**Rename** works on one item at a time and keeps its position. For shortcuts, enter the new label without `.desktop`. Pollen updates both the label and the filename. Rename is unavailable for linked or read-only shortcuts.
+
+**Move to Trash** moves the selected files or folders to Trash immediately. For an app shortcut, only the shortcut moves. The app stays installed. If an item can't be trashed, Pollen leaves it in place and shows an error. To hide all icons without moving files, turn off **Show Desktop Icons**.
+
 Shortcuts use the name and icon in their `.desktop` file. Double-click to launch an executable application shortcut owned by you or root. Pollen shows other shortcuts in the file manager, including any that a group or other users can edit. Double-click a regular file to open it with its default app.
 
 | Key | Type | Default | What it controls |

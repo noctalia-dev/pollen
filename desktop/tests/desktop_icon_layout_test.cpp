@@ -113,6 +113,14 @@ namespace {
     TEST_CHECK(left.slots().at({2, 1}) == 2);
     TEST_CHECK(left.slots().at({0, 0}) == 4);
     TEST_CHECK(right.slots().size() == 3);
+
+    restored.renamed(files[0].path, "renamed", {0, 0});
+    files[0].path = "renamed";
+    DesktopIconLayout renamed(state);
+    renamed.setOutputs({"DP-1", "DP-2"}, "DP-1");
+    both(renamed);
+    TEST_CHECK(right.slots().at({0, 0}) == 0);
+    TEST_CHECK(left.slots().at({0, 0}) == 4);
   }
 
   void overflow(const fs::path& state) {

@@ -61,6 +61,15 @@ void DesktopIconLayout::save() const {
   }
 }
 
+void DesktopIconLayout::renamed(const std::filesystem::path& from, const std::filesystem::path& to, Cell cell) {
+  if (from == to && m_saved.contains(from)) {
+    return;
+  }
+  auto previous = m_saved.extract(from);
+  m_saved.insert_or_assign(to, previous.empty() ? Position{cell, {}} : std::move(previous.mapped()));
+  save();
+}
+
 bool DesktopIconLayout::Grid::fits(Cell cell) const {
   return cell.column >= 0 && cell.column < m_columns && cell.row >= 0 && cell.row < m_rows;
 }
