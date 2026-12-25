@@ -7,7 +7,7 @@ class ConfigService;
 class ContextMenuPopup;
 struct LauncherResult;
 
-// The context menu of an application result: open it, run one of its desktop actions, pin or unpin it.
+// The context menu for an installed application in the launcher.
 class LauncherAppMenu {
 public:
   struct Callbacks {

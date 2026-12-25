@@ -23,6 +23,8 @@ Already opened the app? Type **/win** followed by part of the window title to [g
 
 Right-click an app in the launcher and pin it. The next time you open the launcher, look for it under **Pinned**. In the **Simple** layout, clear the search box to see pins first.
 
+For a desktop shortcut, right-click the app and choose **Add to Desktop**. If your icons are hidden, right-click the desktop and choose **Show Desktop Icons**.
+
 ## Choose a default app
 
 Open **Settings → System → Default Apps & Files**. Select a row, choose an installed app and click **Set as default**. The browser setting applies to both HTTP and HTTPS links.

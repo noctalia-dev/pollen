@@ -219,7 +219,10 @@ void DesktopMenu::openIcons(DesktopIcons& icons, DesktopIconSelection selection,
     entries.push_back(item(FileAction::Rename, i18n::tr("desktop-menu.rename"), "pencil"));
     entries.back().enabled = selection.files.front().canRename;
   }
-  entries.push_back(item(FileAction::Trash, i18n::tr("desktop-menu.trash"), "trash"));
+  const bool shortcuts = std::ranges::all_of(selection.files, &DesktopFile::isAppShortcut);
+  entries.push_back(
+      item(FileAction::Trash, i18n::tr(shortcuts ? "desktop-menu.remove-from-desktop" : "desktop-menu.trash"), "trash")
+  );
   entries.back().destructive = true;
   entries.push_back({.separator = true});
   entries.push_back(item(FileAction::Properties, i18n::tr("desktop-menu.properties"), "info-circle"));

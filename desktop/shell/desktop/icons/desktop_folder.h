@@ -17,6 +17,16 @@
 #include <vector>
 
 struct DesktopFile {
+  struct LaunchInfo {
+    std::string exec;
+    std::string icon;
+    std::string workingDir;
+    bool terminal;
+    bool dbusActivatable;
+
+    bool operator==(const LaunchInfo&) const = default;
+  };
+
   std::filesystem::path path;
   std::string name;
   std::vector<std::string> icons;
@@ -25,8 +35,10 @@ struct DesktopFile {
   std::uint64_t inode = 0;
   bool canRename = true;
   std::string nameLocale;
+  std::optional<LaunchInfo> launchInfo;
 
   bool isLauncher() const { return !directory && path.extension() == ".desktop"; }
+  bool isAppShortcut() const;
   std::optional<DesktopEntry> application() const;
   std::expected<std::filesystem::path, int> rename(std::string newName) const;
   std::optional<std::string> trash() const;
@@ -38,6 +50,7 @@ public:
   explicit DesktopFolder(std::function<void()> changed);
   void configure(bool enabled, std::string_view language);
   const std::vector<DesktopFile>& files() const { return m_files; }
+  static std::expected<std::filesystem::path, int> addShortcut(const std::filesystem::path& source);
 
   void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) override;
 

@@ -2,6 +2,7 @@
 #include "shell/desktop/icons/desktop_folder.h"
 #include "test_check.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
@@ -27,6 +28,74 @@ namespace {
         callback();
       }
     }
+  }
+
+  void checkShortcuts(const fs::path& home, DesktopFolder& folder) {
+    const auto source = home / "data/applications/Sample.desktop";
+    fs::create_directories(source.parent_path());
+    const std::string contents =
+        "# Preserve metadata\n[Desktop Entry]\nType=Application\nName=Sample\nName[fr]=Exemple\n"
+        "Icon=sample\nExec=sample %U\nActions=New;\n[Desktop Action New]\nName=New window\nExec=sample --new\n";
+    const auto installed = home / "package.desktop";
+    std::ofstream(installed) << contents;
+    fs::permissions(installed, fs::perms::owner_read);
+    fs::create_symlink(installed, source);
+
+    // A disabled XDG directory must not create launchers in HOME, even with icons hidden.
+    TEST_CHECK(DesktopFolder::addShortcut(source) == std::unexpected(ENXIO));
+    TEST_CHECK(!fs::exists(home / source.filename()));
+    std::ofstream(home / ".config/user-dirs.dirs") << "XDG_DESKTOP_DIR=\"$HOME/New Desktop\"\n";
+    const auto desk = home / "New Desktop";
+    const auto first = desk / source.filename();
+    TEST_CHECK(DesktopFolder::addShortcut(source) == first);
+    TEST_CHECK(!fs::is_symlink(first) && !fs::equivalent(first, installed));
+    TEST_CHECK(fs::status(first).permissions() == fs::perms::owner_all);
+    TEST_CHECK(fs::status(installed).permissions() == fs::perms::owner_read);
+    std::ifstream copy(first);
+    TEST_CHECK(std::string(std::istreambuf_iterator<char>(copy), {}) == contents);
+    TEST_CHECK(folder.files().empty());
+
+    folder.configure(true, "fr");
+    waitFor(folder, [&] { return folder.files().size() == 1; });
+    const auto shortcut = folder.files().front();
+    TEST_CHECK(shortcut.canRename && shortcut.name == "Exemple");
+    TEST_CHECK(shortcut.isAppShortcut());
+    const auto app = shortcut.application();
+    TEST_CHECK(app && app->exec == "sample %U" && app->id == "Sample");
+    TEST_CHECK(DesktopFolder::addShortcut(source) == desk / "Sample (2).desktop");
+    waitFor(folder, [&] { return folder.files().size() == 2; });
+    TEST_CHECK(folder.files().back().application().has_value());
+    TEST_CHECK(std::ranges::all_of(folder.files(), &DesktopFile::isAppShortcut));
+    fs::create_symlink(home / "missing", desk / "Sample (3).desktop");
+    TEST_CHECK(DesktopFolder::addShortcut(source) == desk / "Sample (4).desktop");
+    TEST_CHECK(fs::is_symlink(desk / "Sample (3).desktop") && !fs::exists(home / "missing"));
+    TEST_CHECK(shortcut.rename("My shortcut") == desk / "My shortcut.desktop");
+    waitFor(folder, [&] {
+      return std::ranges::any_of(folder.files(), [](const auto& file) {
+        return file.name == "My shortcut" && file.isAppShortcut();
+      });
+    });
+    // A standalone launcher can have the same filename as an installed app.
+    std::ofstream(first) << "[Desktop Entry]\nType=Application\nName=Sample\nIcon=sample\nExec=sample --custom\n";
+    waitFor(folder, [&] { return std::ranges::contains(folder.files(), first, &DesktopFile::path); });
+    const auto custom = std::ranges::find(folder.files(), first, &DesktopFile::path);
+    TEST_CHECK(!custom->isAppShortcut());
+    fs::remove(first);
+    std::ifstream original(installed);
+    TEST_CHECK(std::string(std::istreambuf_iterator<char>(original), {}) == contents);
+    folder.configure(false, "fr");
+
+    fs::permissions(installed, fs::perms::owner_all | fs::perms::group_write);
+    TEST_CHECK(DesktopFolder::addShortcut(source) == std::unexpected(EACCES));
+    fs::permissions(installed, fs::perms::owner_all);
+    std::ofstream(installed) << "[Desktop Entry]\nType=Link\nName=Link\nExec=sample\n";
+    TEST_CHECK(DesktopFolder::addShortcut(source) == std::unexpected(EINVAL));
+    std::ofstream(installed) << "[Desktop Entry]\nType=Application\nName=Sample\n";
+    TEST_CHECK(DesktopFolder::addShortcut(source) == std::unexpected(EINVAL));
+    TEST_CHECK(!fs::exists(first));
+    fs::remove(source);
+    checkDesktopEntryReload();
+    TEST_CHECK(!shortcut.isAppShortcut());
   }
 } // namespace
 
@@ -161,5 +230,6 @@ int main() {
   waitFor(folder, [&] { return folder.files().empty(); });
   TEST_CHECK(changes > 0);
   folder.configure(false, "en");
+  checkShortcuts(home, folder);
   fs::remove_all(home);
 }

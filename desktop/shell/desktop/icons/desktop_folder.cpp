@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <cstdlib>
 #include <fcntl.h>
+#include <format>
 #include <gio/gio.h>
 #include <glib/gstdio.h>
 #include <linux/fs.h>
@@ -21,6 +23,7 @@ namespace {
       IN_CREATE | IN_DELETE | IN_MOVED_TO | IN_MOVED_FROM | IN_MOVE_SELF | IN_DELETE_SELF | IN_ONLYDIR;
 
   std::filesystem::path desktopPath() {
+    g_reload_user_special_dirs_cache();
     const char* dir = g_get_user_special_dir(G_USER_DIRECTORY_DESKTOP);
     if (!dir || !g_path_is_absolute(dir)) {
       return {};
@@ -34,7 +37,7 @@ namespace {
     return path;
   }
 
-  enum class LauncherUse { Display, Launch, Rename };
+  enum class LauncherUse { Display, Launch, Rename, Copy };
   constexpr off_t kMaxLauncherBytes = 256 * 1024;
 
   bool editableLauncher(const struct stat& status) {
@@ -49,34 +52,68 @@ namespace {
     return ::lstat(file.path.c_str(), &status) == 0 && file.device == status.st_dev && file.inode == status.st_ino;
   }
 
-  bool loadLauncher(GKeyFile* entry, const DesktopFile& file, LauncherUse use) {
+  std::expected<std::string, int> loadLauncher(GKeyFile* entry, const DesktopFile& file, LauncherUse use) {
     // Check permissions on the same file we read. A shortcut may have changed since the folder scan.
     const bool editing = use == LauncherUse::Rename;
     g_autofd int fd = ::open(file.path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK | (editing ? O_NOFOLLOW : 0));
     struct stat status{};
-    if (fd < 0
-        || ::fstat(fd, &status) != 0
-        || !S_ISREG(status.st_mode)
-        || status.st_size <= 0
-        || status.st_size > kMaxLauncherBytes) {
-      return false;
+    if (fd < 0 || ::fstat(fd, &status) != 0) {
+      return std::unexpected(errno);
+    }
+    if (!S_ISREG(status.st_mode) || status.st_size <= 0 || status.st_size > kMaxLauncherBytes) {
+      return std::unexpected(EINVAL);
     }
     if (editing && (!editableLauncher(status) || file.device != status.st_dev || file.inode != status.st_ino)) {
-      return false;
+      return std::unexpected(EACCES);
     }
-    if (use == LauncherUse::Launch
-        && ((status.st_uid != ::geteuid() && status.st_uid != 0)
-            || (status.st_mode & (S_IWGRP | S_IWOTH))
-            || ::faccessat(fd, "", X_OK, AT_EMPTY_PATH | AT_EACCESS) != 0)) {
-      return false;
+    // Installed launchers need no execute bit. Only a trusted source can become an executable copy.
+    if ((use == LauncherUse::Launch || use == LauncherUse::Copy)
+        && ((status.st_uid != ::geteuid() && status.st_uid != 0) || (status.st_mode & (S_IWGRP | S_IWOTH)))) {
+      return std::unexpected(EACCES);
+    }
+    if (use == LauncherUse::Launch && ::faccessat(fd, "", X_OK, AT_EMPTY_PATH | AT_EACCESS) != 0) {
+      return std::unexpected(errno);
     }
     const auto flags =
         static_cast<GKeyFileFlags>(G_KEY_FILE_KEEP_TRANSLATIONS | (editing ? G_KEY_FILE_KEEP_COMMENTS : 0));
     std::string data(static_cast<std::size_t>(status.st_size), '\0');
-    return ::read(fd, data.data(), data.size()) == status.st_size
-        && !data.contains('\0')
-        && g_key_file_load_from_data(entry, data.data(), data.size(), flags, nullptr)
-        && g_key_file_has_group(entry, G_KEY_FILE_DESKTOP_GROUP);
+    const auto count = ::read(fd, data.data(), data.size());
+    if (count != status.st_size) {
+      return std::unexpected(count < 0 ? errno : EIO);
+    }
+    if (data.contains('\0')
+        || !g_key_file_load_from_data(entry, data.data(), data.size(), flags, nullptr)
+        || !g_key_file_has_group(entry, G_KEY_FILE_DESKTOP_GROUP)) {
+      return std::unexpected(EINVAL);
+    }
+    return data;
+  }
+
+  std::optional<DesktopFile::LaunchInfo> readLaunchInfo(GKeyFile* entry) {
+    constexpr auto group = G_KEY_FILE_DESKTOP_GROUP;
+    g_autofree char* type = g_key_file_get_string(entry, group, G_KEY_FILE_DESKTOP_KEY_TYPE, nullptr);
+    if (!type
+        || std::string_view(type) != G_KEY_FILE_DESKTOP_TYPE_APPLICATION
+        || g_key_file_get_boolean(entry, group, G_KEY_FILE_DESKTOP_KEY_HIDDEN, nullptr)) {
+      return std::nullopt;
+    }
+    g_autofree char* exec = g_key_file_get_value(entry, group, G_KEY_FILE_DESKTOP_KEY_EXEC, nullptr);
+    if (!exec || !*g_strstrip(exec)) {
+      return std::nullopt;
+    }
+    g_autofree char* icon = g_key_file_get_value(entry, group, G_KEY_FILE_DESKTOP_KEY_ICON, nullptr);
+    g_autofree char* directory = g_key_file_get_string(entry, group, G_KEY_FILE_DESKTOP_KEY_PATH, nullptr);
+    return DesktopFile::LaunchInfo{
+        .exec = exec,
+        .icon = icon ? icon : "",
+        .workingDir = directory ? directory : "",
+        .terminal = g_key_file_get_boolean(entry, group, G_KEY_FILE_DESKTOP_KEY_TERMINAL, nullptr) != 0,
+        .dbusActivatable = g_key_file_get_boolean(entry, group, G_KEY_FILE_DESKTOP_KEY_DBUS_ACTIVATABLE, nullptr) != 0,
+    };
+  }
+
+  bool moveWithoutReplacing(const std::filesystem::path& from, const std::filesystem::path& to) {
+    return ::syscall(SYS_renameat2, AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE) == 0;
   }
 
   void readLauncher(DesktopFile& file, const std::string& language) {
@@ -89,6 +126,7 @@ namespace {
       file.canRename = false;
       return;
     }
+    file.launchInfo = readLaunchInfo(entry);
     const char* locale = language.empty() ? nullptr : language.c_str();
     g_autofree char* name =
         g_key_file_get_locale_string(entry, G_KEY_FILE_DESKTOP_GROUP, G_KEY_FILE_DESKTOP_KEY_NAME, locale, nullptr);
@@ -231,10 +269,7 @@ std::expected<std::filesystem::path, int> DesktopFile::rename(std::string newNam
       return std::unexpected(EFBIG);
     }
   }
-  const auto move = [](const std::filesystem::path& from, const std::filesystem::path& to) {
-    return ::syscall(SYS_renameat2, AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE) == 0;
-  };
-  if (next != path && !move(path, next)) {
+  if (next != path && !moveWithoutReplacing(path, next)) {
     return std::unexpected(errno);
   }
   if (data) {
@@ -252,7 +287,7 @@ std::expected<std::filesystem::path, int> DesktopFile::rename(std::string newNam
       if (error) {
         kLog.warn("cannot update shortcut '{}': {}", next.string(), error->message);
       }
-      if (next != path && !move(next, path)) {
+      if (next != path && !moveWithoutReplacing(next, path)) {
         kLog.warn("cannot restore shortcut '{}': {}", path.string(), g_strerror(errno));
       }
       return std::unexpected(EIO);
@@ -273,34 +308,98 @@ std::optional<std::string> DesktopFile::trash() const {
   return std::nullopt;
 }
 
+bool DesktopFile::isAppShortcut() const {
+  // A copied launcher can have a new filename and localized name. Match its launch details instead.
+  return launchInfo && std::ranges::any_of(desktopEntries(), [this](const DesktopEntry& app) {
+           return app.exec == launchInfo->exec
+               && app.icon == launchInfo->icon
+               && app.workingDir == launchInfo->workingDir
+               && app.terminal == launchInfo->terminal
+               && app.dbusActivatable == launchInfo->dbusActivatable
+               && app.path != path;
+         });
+}
+
 std::optional<DesktopEntry> DesktopFile::application() const {
   g_autoptr(GKeyFile) entry = g_key_file_new();
   if (!isLauncher() || !loadLauncher(entry, *this, LauncherUse::Launch)) {
     return std::nullopt;
   }
-  constexpr auto group = G_KEY_FILE_DESKTOP_GROUP;
-  g_autofree char* type = g_key_file_get_string(entry, group, G_KEY_FILE_DESKTOP_KEY_TYPE, nullptr);
-  g_autofree char* exec = g_key_file_get_value(entry, group, G_KEY_FILE_DESKTOP_KEY_EXEC, nullptr);
-  if (!type
-      || std::string_view(type) != G_KEY_FILE_DESKTOP_TYPE_APPLICATION
-      || !exec
-      || !*g_strstrip(exec)
-      || g_key_file_get_boolean(entry, group, G_KEY_FILE_DESKTOP_KEY_HIDDEN, nullptr)) {
+  auto info = readLaunchInfo(entry);
+  if (!info) {
     return std::nullopt;
   }
-  g_autofree char* directoryPath = g_key_file_get_string(entry, group, G_KEY_FILE_DESKTOP_KEY_PATH, nullptr);
   return DesktopEntry{
       .id = path.stem().string(),
       .path = path.string(),
       .name = name,
-      .exec = exec,
-      .workingDir = directoryPath ? directoryPath : "",
-      .terminal = g_key_file_get_boolean(entry, group, G_KEY_FILE_DESKTOP_KEY_TERMINAL, nullptr) != 0,
-      .dbusActivatable = g_key_file_get_boolean(entry, group, G_KEY_FILE_DESKTOP_KEY_DBUS_ACTIVATABLE, nullptr) != 0,
+      .exec = std::move(info->exec),
+      .workingDir = std::move(info->workingDir),
+      .terminal = info->terminal,
+      .dbusActivatable = info->dbusActivatable,
   };
 }
 
 DesktopFolder::DesktopFolder(std::function<void()> changed) : m_changed(std::move(changed)) {}
+
+std::expected<std::filesystem::path, int> DesktopFolder::addShortcut(const std::filesystem::path& source) {
+  const DesktopFile file{.path = source};
+  if (!file.isLauncher() || source.filename().native().starts_with('.')) {
+    return std::unexpected(EINVAL);
+  }
+  g_autoptr(GKeyFile) entry = g_key_file_new();
+  const auto data = loadLauncher(entry, file, LauncherUse::Copy);
+  if (!data) {
+    return std::unexpected(data.error());
+  }
+  if (!readLaunchInfo(entry)) {
+    return std::unexpected(EINVAL);
+  }
+
+  const auto folder = desktopPath();
+  if (folder.empty()) {
+    return std::unexpected(ENXIO);
+  }
+  std::error_code ec;
+  std::filesystem::create_directories(folder, ec);
+  if (ec) {
+    return std::unexpected(ec.value());
+  }
+
+  // Publish only the complete, validated bytes. The folder watcher ignores the hidden temporary file.
+  auto temporary = (folder / ".pollen-shortcut-XXXXXX").string();
+  const int fd = ::mkostemp(temporary.data(), O_CLOEXEC);
+  if (fd < 0) {
+    return std::unexpected(errno);
+  }
+  const auto written = ::write(fd, data->data(), data->size());
+  int error = 0;
+  if (written != static_cast<ssize_t>(data->size())) {
+    error = written < 0 ? errno : EIO;
+  } else if (::fchmod(fd, S_IRWXU) != 0) {
+    error = errno;
+  }
+  if (::close(fd) != 0 && !error) {
+    error = errno;
+  }
+  if (!error) {
+    auto destination = folder / source.filename();
+    for (int copy = 2;; ++copy) {
+      if (moveWithoutReplacing(temporary, destination)) {
+        return destination;
+      }
+      error = errno;
+      if (error != EEXIST || copy > 10000) {
+        break;
+      }
+      destination = folder / std::format("{} ({}).desktop", source.stem().string(), copy);
+    }
+  }
+  if (::unlink(temporary.c_str()) != 0) {
+    kLog.warn("cannot remove temporary shortcut '{}': {}", temporary, g_strerror(errno));
+  }
+  return std::unexpected(error);
+}
 
 void DesktopFolder::configure(bool enabled, std::string_view language) {
   if (enabled) {
@@ -323,7 +422,6 @@ void DesktopFolder::configure(bool enabled, std::string_view language) {
 void DesktopFolder::watchFolder() {
   m_inotify = std::make_unique<Inotify>();
   m_configWatch = m_inotify->watch(g_get_user_config_dir(), kWatch | IN_CLOSE_WRITE);
-  g_reload_user_special_dirs_cache();
   m_path = desktopPath();
   m_missing.clear();
   m_folderWatch.reset();

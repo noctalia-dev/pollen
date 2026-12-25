@@ -12,6 +12,8 @@ label: Desktop icons and widgets
 
 Pollen shows the contents of your XDG Desktop folder. It skips hidden files and leaves the desktop empty if the folder points to your home directory. If the icons fill the display, scroll over them to see more.
 
+Right-click an app in the launcher and choose **Add to Desktop** to copy its `.desktop` file into this folder. Pollen numbers duplicate filenames and keeps the app's display name. You can rename the copy independently of the installed app.
+
 Click an icon to select it, or drag a rectangle from empty space to select several. Drag any selected icon to move the group, even to another display. The group snaps to the nearest free space where it fits. Turn on **Show insert hint** to preview that position while dragging. Click empty space to clear the selection.
 
 New icons appear on your preferred display. When you drag an icon to another display, it stays there even if you change your preference. If you disconnect that display, Pollen moves its icons to an available screen and restores their positions when you reconnect it.
@@ -20,7 +22,9 @@ Right-click an icon to open it, show it in the file manager, rename it, move it 
 
 **Rename** works on one item at a time and keeps its position. For shortcuts, enter the new label without `.desktop`. Pollen updates both the label and the filename. Rename is unavailable for linked or read-only shortcuts.
 
-**Move to Trash** moves the selected files or folders to Trash immediately. For an app shortcut, only the shortcut moves. The app stays installed. If an item can't be trashed, Pollen leaves it in place and shows an error. To hide all icons without moving files, turn off **Show Desktop Icons**.
+**Remove from Desktop** moves shortcuts to Trash. The apps stay in the launcher. This action appears when every selected item is a shortcut to an installed app. Other selections show **Move to Trash**.
+
+Both actions move items to Trash immediately. If an item can't be trashed, Pollen leaves it in place and shows an error. To hide all icons without moving files, turn off **Show Desktop Icons**.
 
 Shortcuts use the name and icon in their `.desktop` file. Double-click to launch an executable application shortcut owned by you or root. Pollen shows other shortcuts in the file manager, including any that a group or other users can edit. Double-click a regular file to open it with its default app.
 

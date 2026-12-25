@@ -1,20 +1,43 @@
 #include "shell/launcher/launcher_app_menu.h"
 
 #include "config/config_service.h"
+#include "core/deferred_call.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
 #include "launcher/app_provider.h"
+#include "notification/notifications.h"
+#include "shell/desktop/icons/desktop_folder.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/pinned_apps.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
+#include <glib.h>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
+
+namespace {
+  void addToDesktop(std::string path, bool iconsEnabled) {
+    std::thread([path = std::move(path), iconsEnabled] {
+      auto result = DesktopFolder::addShortcut(path);
+      DeferredCall::callLater([result = std::move(result), iconsEnabled] {
+        if (!result) {
+          const auto reason = result.error() == ENXIO ? i18n::tr("launcher.desktop-unavailable")
+                                                      : std::string(g_strerror(result.error()));
+          notify::error("Pollen Desktop", i18n::tr("launcher.shortcut-failed"), reason);
+        } else if (!iconsEnabled) {
+          notify::info("Pollen Desktop", i18n::tr("launcher.shortcut-created"), i18n::tr("launcher.show-icons"));
+        }
+      });
+    }).detach();
+  }
+} // namespace
 
 LauncherAppMenu::LauncherAppMenu(ConfigService& config, Callbacks callbacks)
     : m_config(config), m_callbacks(std::move(callbacks)) {}
@@ -43,15 +66,15 @@ bool LauncherAppMenu::open(const LauncherResult& base, float scale, float anchor
     m_menu = std::make_unique<ContextMenuPopup>(*wl, *rc);
   }
 
-  std::vector<DesktopAction> actionsCopy = match->actions;
   const bool isPinned = shell::pinned_apps::containsEntry(m_config.config().shell.launcher.pinned, *match);
 
   constexpr std::int32_t kActionOpen = -1;
   constexpr std::int32_t kActionPin = -2;
   constexpr std::int32_t kActionUnpin = -3;
+  constexpr std::int32_t kActionAddToDesktop = -4;
 
   std::vector<ContextMenuControlEntry> entries;
-  entries.reserve(actionsCopy.size() + 2);
+  entries.reserve(match->actions.size() + 3);
   entries.push_back(
       ContextMenuControlEntry{
           .id = kActionOpen,
@@ -62,17 +85,24 @@ bool LauncherAppMenu::open(const LauncherResult& base, float scale, float anchor
       }
   );
   // Desktop actions sit above pin/unpin so pin stays last in the menu.
-  for (std::int32_t i = 0; i < static_cast<std::int32_t>(actionsCopy.size()); ++i) {
+  for (std::int32_t i = 0; i < static_cast<std::int32_t>(match->actions.size()); ++i) {
     entries.push_back(
         ContextMenuControlEntry{
             .id = i,
-            .label = actionsCopy[static_cast<std::size_t>(i)].name,
+            .label = match->actions[static_cast<std::size_t>(i)].name,
             .enabled = true,
             .separator = false,
             .hasSubmenu = false,
         }
     );
   }
+  entries.push_back(
+      ContextMenuControlEntry{
+          .id = kActionAddToDesktop,
+          .label = i18n::tr("launcher.context-menu.add-to-desktop"),
+          .enabled = !match->exec.empty(),
+      }
+  );
   entries.push_back(
       ContextMenuControlEntry{
           .id = isPinned ? kActionUnpin : kActionPin,
@@ -94,16 +124,17 @@ bool LauncherAppMenu::open(const LauncherResult& base, float scale, float anchor
     PanelManager::instance().endAttachedPopup(parentSurface);
   });
 
-  m_menu->setOnActivate([this, base, actionsCopy = std::move(actionsCopy),
-                         entryForPin = *match](const ContextMenuControlEntry& entry) {
-    LauncherResult result = base;
+  m_menu->setOnActivate([this, base, app = *match](const ContextMenuControlEntry& entry) {
+    if (entry.id == kActionAddToDesktop) {
+      addToDesktop(app.path, m_config.config().desktopIcons.enabled);
+      return;
+    }
     if (entry.id == kActionPin) {
-      if (entryForPin.id.empty()
-          || shell::pinned_apps::containsEntry(m_config.config().shell.launcher.pinned, entryForPin)) {
+      if (app.id.empty() || shell::pinned_apps::containsEntry(m_config.config().shell.launcher.pinned, app)) {
         return;
       }
       std::vector<std::string> pinned = m_config.config().shell.launcher.pinned;
-      pinned.push_back(entryForPin.id);
+      pinned.push_back(app.id);
       if (m_config.setOverride({"shell", "launcher", "pinned"}, std::move(pinned))) {
         m_callbacks.pinsChanged();
       }
@@ -111,14 +142,15 @@ bool LauncherAppMenu::open(const LauncherResult& base, float scale, float anchor
     }
     if (entry.id == kActionUnpin) {
       std::vector<std::string> pinned = m_config.config().shell.launcher.pinned;
-      shell::pinned_apps::removeEntry(pinned, entryForPin);
+      shell::pinned_apps::removeEntry(pinned, app);
       if (m_config.setOverride({"shell", "launcher", "pinned"}, std::move(pinned))) {
         m_callbacks.pinsChanged();
       }
       return;
     }
-    if (entry.id >= 0 && entry.id < static_cast<std::int32_t>(actionsCopy.size())) {
-      const DesktopAction& action = actionsCopy[static_cast<std::size_t>(entry.id)];
+    LauncherResult result = base;
+    if (entry.id >= 0 && entry.id < static_cast<std::int32_t>(app.actions.size())) {
+      const DesktopAction& action = app.actions[static_cast<std::size_t>(entry.id)];
       result.id = AppProvider::actionResultId(result.desktopEntryPath, action.id);
       result.desktopActionId = action.id;
     } else if (entry.id != kActionOpen) {

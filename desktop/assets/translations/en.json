@@ -665,6 +665,7 @@
     "open": "Open",
     "open-failed": "Could not open item",
     "properties": "Properties",
+    "remove-from-desktop": "Remove from Desktop",
     "rename": "Rename",
     "rename-failed": "Could not rename item",
     "reveal": "Show in File Manager",
@@ -925,12 +926,14 @@
       "recently-used": "Recently Used"
     },
     "context-menu": {
+      "add-to-desktop": "Add to Desktop",
       "open": "Open",
       "pin": "Pin to Launcher",
       "pin-to-dock": "Pin to Dock",
       "unpin": "Unpin from Launcher",
       "unpin-from-dock": "Unpin from Dock"
     },
+    "desktop-unavailable": "The Desktop folder is unavailable.",
     "empty": {
       "loading": "Loading results...",
       "no-results": "No results found",
@@ -978,7 +981,10 @@
         "title": "Windows"
       }
     },
-    "search-placeholder": "Search applications…"
+    "search-placeholder": "Search applications…",
+    "shortcut-created": "Desktop shortcut created",
+    "shortcut-failed": "Could not create desktop shortcut",
+    "show-icons": "Right-click the desktop and choose Show Desktop Icons to see your shortcut."
   },
   "location": {
     "errors": {
