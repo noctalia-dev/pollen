@@ -5,6 +5,10 @@ A lightweight desktop environment: the Umbriel compositor, the Luciole file mana
 Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 `toolkit/`, `settings/` and `desktop/` are under active development; the remaining components land one at a time.
 
+## Install from source
+
+Run `just install` from the repository root to build and install the release version of the enabled components. Meson installs under `/usr/local` by default. See [Build](CONTRIBUTING.md#build) for other build modes and staging.
+
 ## Layout
 
 | Path | Package | Contents |

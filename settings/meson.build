@@ -54,7 +54,7 @@ _settings_controls = files('src/dialogs/dialog.cpp', 'src/dialogs/dialogs.cpp',
   'src/ui/slider_control.cpp', 'src/ui/font_control.cpp', 'src/ui/display_map.cpp',
   'src/ui/reorder_chip.cpp', 'src/features/apps/startup_view.cpp', 'src/app/navigation.cpp')
 
-executable('pollen-settings',
+pollen_settings_exe = executable('pollen-settings',
   'src/main.cpp',
   'src/platform/clipboard.cpp', 'src/platform/decoration.cpp', 'src/platform/shortcut_inhibit.cpp', 'src/platform/keybind_capture.cpp',
   'src/platform/single_instance.cpp',

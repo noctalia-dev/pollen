@@ -86,6 +86,8 @@ endif
 if build_desktop
   subdir('desktop')
   generated_headers += desktop_protocol_headers
+  # Desktop launches Settings from the build tree. Both use the current toolkit and source translations.
+  alias_target('desktop-runtime', pollen_desktop_exe, build_settings ? [pollen_settings_exe] : [])
 endif
 
 # Generated headers clang-tidy needs before it can parse the sources (`just lint`).

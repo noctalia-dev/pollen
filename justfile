@@ -34,6 +34,19 @@ configure m=mode:
 build m=mode: (_configured m)
     meson compile -C "{{build_prefix}}{{m}}"
 
+# Build and install release by default. Pass an optional mode, then Meson install options.
+install *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    m=release
+    case "${1:-}" in
+        debug|release|asan) m="$1"; shift ;;
+        ""|-*) ;;
+        *) echo "usage: just install [debug|release|asan] [meson install options...]" >&2; exit 1 ;;
+    esac
+    just _configured "$m"
+    exec meson install -C "{{build_prefix}}$m" "$@"
+
 # Run a Pollen app, e.g. just run desktop, or just run release from desktop/.
 run *args:
     #!/usr/bin/env bash
@@ -57,8 +70,11 @@ run *args:
     esac
     just _configured "$m"
     build="{{build_prefix}}$m"
-    meson compile -C "$build" "pollen-$app"
-    exec meson devenv -C "$build" "$PWD/$build/$target/pollen-$app" "$@"
+    executable="$target/pollen-$app"
+    build_target="$executable"
+    if [[ "$app" == desktop ]]; then build_target=desktop-runtime; fi
+    ninja -C "$build" "$build_target"
+    exec meson devenv -C "$build" "$PWD/$build/$executable" "$@"
 
 # Regenerate the Settings category illustrations.
 banners:
