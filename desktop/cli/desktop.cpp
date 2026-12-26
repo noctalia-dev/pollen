@@ -11,6 +11,7 @@
 #include "config/config_service.h"
 #include "config/config_validate.h"
 #include "config/widget_config.h"
+#include "system/xdg_autostart.h"
 #include "theme/app_theme_sync.h"
 #include "theme/qt_environment.h"
 #include "util/file_utils.h"
@@ -72,6 +73,10 @@ namespace pollen::desktop::cli {
 
   int runDesktopCommand(std::span<char* const> args) {
     const std::string_view first = args.front();
+    if (args.size() == 1 && first == "--session-autostart") {
+      launchXdgAutostart();
+      return 0;
+    }
     // Private login step. Startup apps can run before the first Desktop frame.
     if (args.size() == 1 && first == "--session-appearance") {
       ConfigService config;

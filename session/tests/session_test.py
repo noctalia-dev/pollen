@@ -57,18 +57,29 @@ print(json.dumps([os.environ['UMBRIEL_DESKTOP_CONFIG'], *sys.argv[1:]]))
         tools = self.root / 'tools'
         tools.mkdir()
         self.program(tools / 'pollen-session', '#!/bin/sh\nexit 2\n')
-        self.program(self.desktop, '#!/bin/sh\necho started\n')
+        self.program(self.desktop, '''#!/bin/sh
+if [ "$1" = --session-autostart ]; then
+    echo autostart
+    exit 0
+fi
+echo started
+if [ ! -f "$HOME/retried" ]; then
+    : > "$HOME/retried"
+    exit 1
+fi
+''')
         with socket.socket(socket.AF_UNIX) as sock:
             path = str(self.root / 'ipc')
             sock.bind(path)
             result = subprocess.run(['/bin/sh', '-c', startup], check=True, timeout=5,
                                     env=self.env | dict(PATH=str(tools), UMBRIEL_SOCKET=path),
                                     capture_output=True, text=True)
-            self.assertEqual(result.stdout, 'started\n')
+            self.assertCountEqual(result.stdout.splitlines(), ['autostart', 'started', 'started'])
         self.desktop.unlink()
         self.launch(status=1)
 
     def test_per_account_state(self):
+        self.program(self.desktop, '#!/bin/sh\nif [ "$1" = --session-autostart ]; then echo autostart; fi\n')
         custom = self.root / "custom 'state' $HOME"
         saved = custom / 'pollen/umbriel.toml'
         saved.parent.mkdir(parents=True)
@@ -78,7 +89,13 @@ print(json.dumps([os.environ['UMBRIEL_DESKTOP_CONFIG'], *sys.argv[1:]]))
                 home = self.root / mode
                 target = saved if state == str(custom) else home / '.local/state/pollen/umbriel.toml'
                 output = self.launch(mode, self.compositor, XDG_STATE_HOME=state, HOME=str(home))
-                self.assertEqual(json.loads(output), [str(self.profile), '--overrides', str(target)])
+                args = json.loads(output)
+                if mode == 'dinit':
+                    startup = args.pop()
+                    self.assertEqual(args.pop(), '-s')
+                    self.assertEqual(subprocess.check_output(['/bin/sh', '-c', startup], env=self.env,
+                                                            text=True, timeout=5), 'autostart\n')
+                self.assertEqual(args, [str(self.profile), '--overrides', str(target)])
                 self.assertFalse(home.exists())
         self.assertIn('Mod+u', saved.read_text())
         self.launch('direct', self.compositor, HOME='', status=1)

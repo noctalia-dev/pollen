@@ -40,7 +40,11 @@ In **Night Light & Color**, the day temperature stays at least 100 K above the n
 
 Open **Settings → System → Startup & Session**. Choose **Add application** to search installed apps or **Add command** to enter a shell command. Drag entries or use the arrows to change the order. Umbriel starts the entries in that order at your next sign-in, without waiting for each app to finish.
 
-Settings saves the whole list as an [Umbriel override](reference/configuration.md#general) for `general.autostart`. Remove every entry to start with an empty list. The reset arrow beside the page name restores the list from `config.toml` along with the other settings on this page.
+Settings saves the whole list as an [Umbriel override](reference/configuration.md#general) for `general.autostart`. The reset arrow beside the page name restores the list from `config.toml` along with the other settings on this page.
+
+Apps can also install XDG autostart entries. These run independently of the list in Settings, so adding the same app there can start it twice. Restarting Desktop doesn’t run startup apps again.
+
+To disable a system entry for your account, copy its `.desktop` file from `/etc/xdg/autostart/` to `~/.config/autostart/` and set `Hidden=true` under `[Desktop Entry]`. Keep the same filename so your copy takes precedence. Remove your copy to use the system entry again.
 
 ## Manage local users
 

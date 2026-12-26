@@ -29,6 +29,40 @@ class DesktopConfig(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stderr)
         return result
 
+    def test_session_autostart(self):
+        user = self.root / 'CONFIG_HOME/autostart'
+        system = self.root / 'CONFIG_DIRS/autostart'
+        vendor = self.root / 'vendor/autostart'
+        for folder in (user, system, vendor):
+            folder.mkdir(parents=True)
+        self.env.update(XDG_CURRENT_DESKTOP='pollen:umbriel',
+                        XDG_CONFIG_DIRS=f'{system.parent}:{vendor.parent}:{system.parent}',
+                        PATH=str(self.root))
+        probe = self.root / 'probe'
+        probe.write_text('#!/bin/sh\nprintf "%s\\n" "$*"\n')
+        probe.chmod(0o700)
+
+        def entry(folder, name, flags='', command='probe %c'):
+            (folder / f'{name}.desktop').write_text(
+                f'[Desktop Entry]\nType=Application\nName={folder.parent.name} {name}\nExec={command}\n{flags}\n')
+
+        for name in ('override', 'hidden', 'unavailable', 'other', 'system'):
+            entry(system, name)
+        entry(vendor, 'system')
+        entry(vendor, 'vendor')
+        entry(user, 'override', 'OnlyShowIn=KDE;pollen;')
+        (user / 'hidden.desktop').write_text('[Desktop Entry]\nHidden=true\n')
+        entry(user, 'unavailable', 'TryExec=missing')
+        entry(user, 'other', 'OnlyShowIn=KDE;')
+        entry(user, 'excluded', 'NotShowIn=umbriel;')
+        entry(user, 'disabled', 'Hidden=true')
+        entry(user, 'background', 'NoDisplay=true\nOnlyShowIn=umbriel;\nTryExec=probe')
+        entry(user, 'quoted', command='probe "literal $HOME" %%')
+
+        result = self.cli('--session-autostart')
+        self.assertCountEqual(result.stdout.splitlines(), ['CONFIG_HOME override', 'CONFIG_HOME background',
+                                                           'CONFIG_DIRS system', 'vendor vendor', 'literal $HOME %'])
+
     def test_session_appearance(self):
         for key in ('QT_STYLE_OVERRIDE', 'QT_QPA_PLATFORMTHEME', 'KDE_SESSION_VERSION'):
             self.env.pop(key, None)
