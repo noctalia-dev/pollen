@@ -27,5 +27,5 @@ jobs:
         env:
           PACKAGES: ${{ inputs.packages }}
         run: |
-          mapfile -t targets < <(jq -r '.[] | ".#pollen-\(.)"' <<< "$PACKAGES")
+          mapfile -t targets < <(jq -r '.[] | if . == "luciole" then ".#luciole" else ".#pollen-\(.)" end' <<< "$PACKAGES")
           nix build --no-link --print-build-logs "${targets[@]}"

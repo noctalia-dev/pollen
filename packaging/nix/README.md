@@ -6,8 +6,8 @@ All packages use the repository [version](../../VERSION).
 
 From the repository root, `nix build .#pollen-toolkit` builds the library
 alone. Build the apps with `nix build .#pollen-settings`,
-`nix build .#pollen-desktop` or `nix build .#pollen-greeter`.
-All three link against the toolkit. Build the login session with
+`nix build .#pollen-desktop`, `nix build .#luciole` or `nix build .#pollen-greeter`.
+All four link against the toolkit. Build the login session with
 `nix build .#pollen-session`.
 
 A local flake only includes files Git knows about. Add new source files
@@ -18,6 +18,9 @@ Run Settings with `nix run .#pollen-settings` or Desktop with
 use `just run` in the component directory for incremental builds. The
 desktop-only shell uses `build-desktop-debug/` and the full shell uses
 `build-debug/`. Release builds have their own directories too.
+
+Run the file manager with `nix run .#luciole`. For a Luciole-only build,
+use `nix develop .#luciole` and `just run luciole`.
 
 Use `nix develop .#pollen-greeter` and `just build` for a Greeter-only
 build. Umbriel launches Greeter over a private connection, so it cannot
@@ -79,12 +82,14 @@ in
 Umbriel’s module registers the Umbriel and GTK portal backends.
 To use Luciole for Open and Save dialogs, add its package to the
 system portal list, even if you installed Luciole in your user profile.
-With a flake input named `luciole` in scope, use
+Use the in-tree package and enable GVfs and UDisks2 for remote files and drives:
 
 ```nix
 xdg.portal.extraPortals = [
-  luciole.packages.${pkgs.stdenv.hostPlatform.system}.default
+  pollen.packages.${pkgs.stdenv.hostPlatform.system}.luciole
 ];
+services.gvfs.enable = true;
+services.udisks2.enable = true;
 ```
 
 Without Luciole, Pollen uses GTK for file dialogs. This choice is

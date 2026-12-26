@@ -8,7 +8,7 @@ export POLLEN_COMPONENT := component
 build_prefix := if component == "" { "build-" } else { "build-" + component + "-" }
 
 # Component directories with C++ sources, for lint and format. Add each new component here.
-sources := "toolkit protocols settings/src settings/tests desktop greeter"
+sources := "toolkit protocols settings/src settings/tests desktop greeter luciole"
 
 default:
     @just --list
@@ -63,14 +63,16 @@ run *args:
     case {{quote(invocation_directory())}} in
         "$PWD"/desktop|"$PWD"/desktop/*) app=desktop ;;
         "$PWD"/settings|"$PWD"/settings/*) app=settings ;;
+        "$PWD"/luciole|"$PWD"/luciole/*) app=luciole ;;
     esac
     case "${1:-}" in
-        desktop|settings|theme|msg) app="$1"; shift ;;
+        desktop|settings|luciole|theme|msg) app="$1"; shift ;;
     esac
     case "$app" in
-        desktop|theme|msg) target=desktop ;;
-        settings) target=settings ;;
-        *) echo "usage: just run <desktop|settings|theme|msg> [debug|release|asan] [args...]" >&2; exit 1 ;;
+        desktop|theme|msg) executable="desktop/pollen-$app" ;;
+        settings) executable=settings/pollen-settings ;;
+        luciole) executable=luciole/luciole ;;
+        *) echo "usage: just run <desktop|settings|luciole|theme|msg> [debug|release|asan] [args...]" >&2; exit 1 ;;
     esac
     m={{quote(mode)}}
     case "${1:-}" in
@@ -78,7 +80,6 @@ run *args:
     esac
     just _configured "$m"
     build="{{build_prefix}}$m"
-    executable="$target/pollen-$app"
     build_target="$executable"
     if [[ "$app" == desktop ]]; then build_target=desktop-runtime; fi
     ninja -C "$build" "$build_target"

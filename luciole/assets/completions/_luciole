@@ -1,0 +1,28 @@
+#compdef luciole
+local -A opt_args
+_arguments -S \
+  '(- *)'{-h,--help}'[Show help]' \
+  '(- *)'{-v,--version}'[Show version]' \
+  '(-)--new-window[Open a fresh window]' \
+  '1:command or directory:->first' \
+  '*::argument:->arguments'
+
+if [[ $state == first ]]; then
+  if (( ${+opt_args[--new-window]} )); then
+    _files
+    return
+  fi
+  _alternative 'commands:command:(completions config)' 'directories:directory:_directories'
+  return
+fi
+
+case $words[1] in
+  completions) _values 'shell' bash zsh fish ;;
+  config)
+    if (( CURRENT == 2 )); then
+      _values 'command' validate
+    elif [[ $words[2] == validate ]]; then
+      _files
+    fi
+    ;;
+esac

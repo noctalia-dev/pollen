@@ -46,6 +46,15 @@ jobs:
           if [[ $COMPONENT == settings || -z $POLLEN_COMPONENT ]]; then
             packages+=(libxcrypt-devel libXcursor-devel pipewire-devel)
           fi
+          if [[ $COMPONENT == luciole || -z $POLLEN_COMPONENT ]]; then
+            packages+=(
+              'pkgconfig(libcurl)' 'pkgconfig(libxml-2.0)' 'pkgconfig(gdk-pixbuf-2.0)'
+              'pkgconfig(tomlplusplus)' 'pkgconfig(libarchive)' 'pkgconfig(liblzma)'
+              'pkgconfig(libacl)' 'pkgconfig(libpng)'
+              python3 dbus-daemon glib2 shared-mime-info glib-networking gvfs
+              glycin-loaders libheif bubblewrap ffmpeg-free ffmpegthumbnailer poppler-utils 7zip bat
+            )
+          fi
           if [[ $COMPONENT == desktop ]]; then
             packages+=(
               tomlplusplus-devel sdbus-cpp-devel polkit-devel libcurl-devel libical-devel

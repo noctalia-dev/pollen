@@ -11,13 +11,14 @@ Build once from the repository root and stage each package separately.
 meson setup build-release --prefix=/usr --buildtype=release -Dtests=disabled -Dgreeter=enabled
 meson compile -C build-release
 meson install -C build-release --no-rebuild --tags pollen-toolkit --destdir "$PWD/build-release/pkg/toolkit"
+meson install -C build-release --no-rebuild --tags luciole --destdir "$PWD/build-release/pkg/luciole"
 meson install -C build-release --no-rebuild --tags pollen-settings --destdir "$PWD/build-release/pkg/settings"
 meson install -C build-release --no-rebuild --tags pollen-desktop --destdir "$PWD/build-release/pkg/desktop"
 meson install -C build-release --no-rebuild --tags pollen-greeter --destdir "$PWD/build-release/pkg/greeter"
 meson install -C build-release --no-rebuild --tags pollen-session --destdir "$PWD/build-release/pkg/session"
 ```
 
-Use the root `VERSION` for all packages. Desktop, Settings and Greeter require that
+Use the root `VERSION` for all packages. Desktop, Settings, Luciole and Greeter require that
 exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer
 and the Polkit agent library (`polkit-agent-1`). Ship `pollen-polkit` alongside
 `pollen-desktop` and use the system Polkit authentication helper.
@@ -37,7 +38,14 @@ It controls the brightness of external displays and needs access to
 To build the toolkit separately, use `-Dauto_features=disabled -Dtoolkit=true`.
 With the matching toolkit installed, configure each app from the same
 source release using `-Dauto_features=disabled -Dtoolkit_libdir=/usr/lib/pollen`
-and one of `-Ddesktop=enabled`, `-Dsettings=enabled` or `-Dgreeter=enabled`.
+and one of `-Ddesktop=enabled`, `-Dsettings=enabled`, `-Dluciole=enabled` or `-Dgreeter=enabled`.
+
+## Luciole
+
+Ship the file manager, both session D-Bus services and the file chooser
+portal descriptor together in `luciole`. Require GVfs for remote files
+and UDisks2 for drive management. Include GLib networking, shared MIME
+data and GdkPixbuf loaders for WebP, JPEG XL and HEIF/AVIF.
 
 ## Session
 
