@@ -4,7 +4,7 @@ Build the login and lock screen with `just component=greeter build` from the rep
 
 ## Lock an existing session
 
-Put `pollen-greeter` on Umbriel’s `PATH`. Press **Super + Ctrl + L** or run `pollen-msg session-lock` with Desktop running. Umbriel starts `pollen-greeter --lock` on a private Wayland connection. Do not start it from an autostart entry. The lock screen uses the session owner’s account and can show the desktop wallpaper and colors.
+Put `pollen-greeter` on Umbriel’s `PATH`. Press **Super + Ctrl + L** or run `umbriel msg session-lock`. Umbriel starts `pollen-greeter --lock` on a private Wayland connection. Do not start it from an autostart entry. The lock screen uses the session owner’s account and can show the desktop wallpaper and colors.
 
 Install `pollen-pam-helper` next to `pollen-greeter`, without setuid. Unlocking uses the `login` PAM service by default. To use another system policy, pass a service name such as `-Dpam_service=pollen-greeter` at build time, not a file path. Check that the service supports both authentication and account checks for an unprivileged session owner.
 

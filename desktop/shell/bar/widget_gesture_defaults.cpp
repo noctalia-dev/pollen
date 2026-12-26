@@ -51,7 +51,7 @@ namespace pollen::desktop::bar {
         {{Gesture::Left, "panel-toggle control-center network"}, {Gesture::Right, "network-toggle"}}
     };
     constexpr std::array<GestureBinding, 1> kCaffeine{{{Gesture::Left, "caffeine-toggle"}}};
-    constexpr std::array<GestureBinding, 1> kKeyboardLayout{{{Gesture::Left, "keyboard-layout-cycle"}}};
+    constexpr std::array<GestureBinding, 1> kKeyboardLayout{{{Gesture::Left, "keyboard-layout-next"}}};
     // Thumb buttons skip tracks; scroll up matches forward.
     constexpr std::array<GestureBinding, 6> kMedia{
         {{Gesture::Left, "panel-toggle control-center media"},
@@ -84,7 +84,7 @@ namespace pollen::desktop::bar {
         {{Gesture::ScrollUp, "dock-cycle previous"}, {Gesture::ScrollDown, "dock-cycle next"}}
     };
     constexpr std::array<GestureBinding, 2> kWorkspaces{
-        {{Gesture::ScrollUp, "workspace-switch previous"}, {Gesture::ScrollDown, "workspace-switch next"}}
+        {{Gesture::ScrollUp, "workspace-cycle previous"}, {Gesture::ScrollDown, "workspace-cycle next"}}
     };
     constexpr std::array<GestureBinding, 1> kSettings{{{Gesture::Left, "settings-open"}}};
     constexpr std::array<GestureBinding, 1> kSysmon{{{Gesture::Left, "panel-toggle control-center system"}}};

@@ -227,16 +227,7 @@ namespace pollen::desktop::cli {
       Positional{"connector", {}, {}, false, false, false},
       Positional{"path", {}, {}, true, false, false, Completion::Path},
   };
-  inline constexpr std::array<std::string_view, 5> kMsgWindowSwitcherChoices{
-      "all", "output", "workspace", "current", "reverse"
-  };
-  inline constexpr std::array kMsgWindowSwitcherPositionals{
-      Positional{
-          "option", "A scope (all, output, workspace, current) and/or reverse", kMsgWindowSwitcherChoices, false, true,
-          false
-      },
-  };
-  inline constexpr std::array kMsgWorkspaceSwitchPositionals{
+  inline constexpr std::array kMsgWorkspaceCyclePositionals{
       Positional{"direction", {}, kMsgDirectionChoices, true, false, false},
   };
 
@@ -271,7 +262,7 @@ namespace pollen::desktop::cli {
     inline constexpr Command bluetoothGet{"bluetooth-get", "Print Bluetooth state", {}, {}, {}, {}, {}, false};
     inline constexpr Command bluetoothToggle{"bluetooth-toggle", "Toggle Bluetooth", {}, {}, {}, {}, {}, false};
     inline constexpr Command brightnessDown{
-        "brightness-down",
+        ipc::cmd::brightnessDown,
         "Decrease brightness (defaults to current monitor)",
         {},
         {},
@@ -302,7 +293,7 @@ namespace pollen::desktop::cli {
                                            {},
                                            false};
     inline constexpr Command brightnessUp{
-        "brightness-up",
+        ipc::cmd::brightnessUp,
         "Increase brightness (defaults to current monitor)",
         {},
         {},
@@ -409,8 +400,6 @@ namespace pollen::desktop::cli {
         {},
         false,
     };
-    inline constexpr Command dpmsOff{"dpms-off", "Turn monitors off", {}, {}, {}, {}, {}, false};
-    inline constexpr Command dpmsOn{"dpms-on", "Turn monitors on", {}, {}, {}, {}, {}, false};
     inline constexpr Command effectsProfileSet{
         pollen::desktop::ipc::cmd::effectsProfileSet,
         "Set the EasyEffects output or input profile",
@@ -450,8 +439,8 @@ namespace pollen::desktop::cli {
     inline constexpr Command keyboardBacklightUp{
         "keyboard-backlight-up", "Increase all keyboard backlights by 5%", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command keyboardLayoutCycle{
-        "keyboard-layout-cycle", "Switch to the next keyboard layout", {}, {}, {}, {}, {}, false
+    inline constexpr Command keyboardLayoutNext{
+        "keyboard-layout-next", "Switch to the next keyboard layout", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command logLevelSet{
         "log-level-set", "Set the console log level", {}, {}, {}, kMsgLogLevelSetPositionals, {}, false
@@ -459,18 +448,20 @@ namespace pollen::desktop::cli {
     inline constexpr Command logLevelGet{
         "log-level-get", "Print the current console log level", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command mediaNext{"media-next", "Skip to the next track", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaNext{ipc::cmd::mediaNext, "Skip to the next track", {}, {}, {}, {}, {}, false};
     inline constexpr Command mediaNextPlayer{
         "media-next-player", "Make the next media player active", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command mediaPause{"media-pause", "Pause playback", {}, {}, {}, {}, {}, false};
-    inline constexpr Command mediaPlay{"media-play", "Resume playback", {}, {}, {}, {}, {}, false};
-    inline constexpr Command mediaPrevious{"media-previous", "Go to the previous track", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaPause{ipc::cmd::mediaPause, "Pause playback", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaPlay{ipc::cmd::mediaPlay, "Resume playback", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaPrevious{
+        ipc::cmd::mediaPrevious, "Go to the previous track", {}, {}, {}, {}, {}, false
+    };
     inline constexpr Command mediaPreviousPlayer{
         "media-previous-player", "Make the previous media player active", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command mediaStop{"media-stop", "Stop playback", {}, {}, {}, {}, {}, false};
-    inline constexpr Command mediaToggle{"media-toggle", "Play or pause", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaStop{ipc::cmd::mediaStop, "Stop playback", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaToggle{ipc::cmd::mediaToggle, "Play or pause", {}, {}, {}, {}, {}, false};
     inline constexpr Command mediaVolumeDown{"media-volume-down",
                                              "Decrease the active player's volume",
                                              {},
@@ -490,9 +481,11 @@ namespace pollen::desktop::cli {
                                            kMsgMediaVolumeStepPositionals,
                                            {},
                                            false};
-    inline constexpr Command micMuteToggle{"mic-mute-toggle", "Toggle microphone mute", {}, {}, {}, {}, {}, false};
+    inline constexpr Command micMuteToggle{
+        ipc::cmd::micMuteToggle, "Toggle microphone mute", {}, {}, {}, {}, {}, false
+    };
     inline constexpr Command micVolumeDown{
-        "mic-volume-down", "Decrease microphone volume", {}, {}, {}, kMsgMicVolumeDownPositionals, {}, false
+        ipc::cmd::micVolumeDown, "Decrease microphone volume", {}, {}, {}, kMsgMicVolumeDownPositionals, {}, false
     };
     inline constexpr Command micVolumeOsd{
         "mic-volume-osd",
@@ -508,7 +501,7 @@ namespace pollen::desktop::cli {
         "mic-volume-set", "Set microphone volume", {}, {}, {}, kMsgMicVolumeSetPositionals, {}, false
     };
     inline constexpr Command micVolumeUp{
-        "mic-volume-up", "Increase microphone volume", {}, {}, {}, kMsgMicVolumeUpPositionals, {}, false
+        ipc::cmd::micVolumeUp, "Increase microphone volume", {}, {}, {}, kMsgMicVolumeUpPositionals, {}, false
     };
     inline constexpr Command networkToggle{"network-toggle",
                                            "Disconnect the active network, or reconnect when nothing is connected",
@@ -609,7 +602,7 @@ namespace pollen::desktop::cli {
         ipc::cmd::panelOpen, "Open a panel with optional context", {}, {}, {}, kMsgPanelOpenPositionals, {}, false
     };
     inline constexpr Command panelToggle{
-        "panel-toggle",
+        ipc::cmd::panelToggle,
         "Toggle a panel by id, optionally with context (e.g. launcher /emo, control-center audio)",
         {},
         {},
@@ -659,7 +652,6 @@ namespace pollen::desktop::cli {
         {},          kMsgPowerSetPositionals,
         {},          false
     };
-    inline constexpr Command sessionLock{"session-lock", "Lock the session", {}, {}, {}, {}, {}, false};
     inline constexpr Command sessionReboot{"session-reboot", "Reboot the computer", {}, {}, {}, {}, {}, false};
     inline constexpr Command sessionShutdown{"session-shutdown", "Shut down the computer", {}, {}, {}, {}, {}, false};
     inline constexpr Command sessionSuspend{"session-suspend", "Suspend the computer", {}, {}, {}, {}, {}, false};
@@ -724,9 +716,11 @@ namespace pollen::desktop::cli {
         "theme-mode-toggle", "Toggle theme mode between dark and light", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command volumeDown{
-        "volume-down", "Decrease speaker volume", {}, {}, {}, kMsgVolumeDownPositionals, {}, false
+        ipc::cmd::volumeDown, "Decrease speaker volume", {}, {}, {}, kMsgVolumeDownPositionals, {}, false
     };
-    inline constexpr Command volumeMuteToggle{"volume-mute-toggle", "Toggle speaker mute", {}, {}, {}, {}, {}, false};
+    inline constexpr Command volumeMuteToggle{
+        ipc::cmd::volumeMuteToggle, "Toggle speaker mute", {}, {}, {}, {}, {}, false
+    };
     inline constexpr Command volumeOsd{
         "volume-osd", "Show the volume OSD without changing volume (defaults to the current volume)",
         {},           {},
@@ -735,8 +729,9 @@ namespace pollen::desktop::cli {
     };
     inline constexpr Command volumeSet{"volume-set", "Set speaker volume",     {}, {},
                                        {},           kMsgVolumeSetPositionals, {}, false};
-    inline constexpr Command volumeUp{"volume-up", "Increase speaker volume", {}, {},
-                                      {},          kMsgVolumeUpPositionals,   {}, false};
+    inline constexpr Command volumeUp{
+        ipc::cmd::volumeUp, "Increase speaker volume", {}, {}, {}, kMsgVolumeUpPositionals, {}, false
+    };
     inline constexpr Command wallpaperGet{
         "wallpaper-get",
         "Print default wallpaper path, or effective path for an output",
@@ -787,36 +782,13 @@ namespace pollen::desktop::cli {
     inline constexpr Command wifiEnable{ipc::cmd::wifiEnable, "Enable Wi-Fi", {}, {}, {}, {}, {}, false};
     inline constexpr Command wifiGet{"wifi-get", "Print Wi-Fi state", {}, {}, {}, {}, {}, false};
     inline constexpr Command wifiToggle{"wifi-toggle", "Toggle Wi-Fi", {}, {}, {}, {}, {}, false};
-    inline constexpr Command windowSwitcherClose{
-        "window-switcher-close", "Close the window switcher", {}, {}, {}, {}, {}, false
-    };
-    inline constexpr Command windowSwitcherCycle{
-        "window-switcher-cycle",
-        "Open the window switcher, or step to the next window when it is open",
-        {},
-        {},
-        {},
-        kMsgWindowSwitcherPositionals,
-        {},
-        false
-    };
-    inline constexpr Command windowSwitcherHold{
-        "window-switcher-hold",
-        "Like window-switcher-cycle, but pick the window when the held modifier is released",
-        {},
-        {},
-        {},
-        kMsgWindowSwitcherPositionals,
-        {},
-        false
-    };
-    inline constexpr Command workspaceSwitch{
-        "workspace-switch",
+    inline constexpr Command workspaceCycle{
+        "workspace-cycle",
         "Switch to the adjacent workspace on the target monitor (stops at both ends)",
         {},
         {},
         {},
-        kMsgWorkspaceSwitchPositionals,
+        kMsgWorkspaceCyclePositionals,
         {},
         false
     };
@@ -858,15 +830,13 @@ namespace pollen::desktop::cli {
       msg::desktopWidgetsShow,
       msg::desktopWidgetsToggle,
       msg::dmenu,
-      msg::dpmsOff,
-      msg::dpmsOn,
       msg::effectsProfileSet,
       msg::keyboardBacklightDown,
       msg::keyboardBacklightOsd,
       msg::keyboardBacklightSet,
       msg::keyboardBacklightToggle,
       msg::keyboardBacklightUp,
-      msg::keyboardLayoutCycle,
+      msg::keyboardLayoutNext,
       msg::logLevelGet,
       msg::logLevelSet,
       msg::mediaNext,
@@ -927,11 +897,11 @@ namespace pollen::desktop::cli {
       msg::replayStart,
       msg::replayStop,
       msg::replayToggle,
+      msg::screenshotAll,
       msg::screenshotAnnotate,
-      msg::screenshotFullscreen,
+      msg::screenshotOutput,
       msg::screenshotRegion,
       msg::screenshotWindow,
-      msg::sessionLock,
       msg::sessionReboot,
       msg::sessionShutdown,
       msg::sessionSuspend,
@@ -960,10 +930,7 @@ namespace pollen::desktop::cli {
       msg::wifiEnable,
       msg::wifiGet,
       msg::wifiToggle,
-      msg::windowSwitcherClose,
-      msg::windowSwitcherCycle,
-      msg::windowSwitcherHold,
-      msg::workspaceSwitch,
+      msg::workspaceCycle,
   };
 
   inline constexpr Command kMsgCmd{

@@ -247,22 +247,8 @@ void Application::initIpc() {
     return m_clipboardService.clipboardText().value_or("");
   });
 
-  m_ipcService.bind(pollen::desktop::cli::msg::dpmsOn, [this](const IpcService::Args&) -> IpcService::Result {
-    if (!m_desktopState.setOutputPower(true)) {
-      return std::unexpected("failed to execute dpms-on command");
-    }
-    return {};
-  });
-
-  m_ipcService.bind(pollen::desktop::cli::msg::dpmsOff, [this](const IpcService::Args&) -> IpcService::Result {
-    if (!m_desktopState.setOutputPower(false)) {
-      return std::unexpected("failed to execute dpms-off command");
-    }
-    return {};
-  });
-
   m_ipcService.bind(
-      pollen::desktop::cli::msg::workspaceSwitch, [this](const IpcService::Args& args) -> IpcService::Result {
+      pollen::desktop::cli::msg::workspaceCycle, [this](const IpcService::Args& args) -> IpcService::Result {
         // A bar widget gesture targets its own monitor; a keybind targets the focused one.
         wl_output* output = nullptr;
         if (const auto& context = m_ipcService.invocationContext(); context.has_value()) {
@@ -303,7 +289,7 @@ void Application::initIpc() {
   );
 
   m_ipcService.bindCycle(
-      pollen::desktop::cli::msg::keyboardLayoutCycle, [this](const IpcService::Args&) -> IpcService::Result {
+      pollen::desktop::cli::msg::keyboardLayoutNext, [this](const IpcService::Args&) -> IpcService::Result {
         if (!m_desktopState.cycleKeyboardLayout()) {
           return std::unexpected("failed to cycle the keyboard layout");
         }
@@ -701,33 +687,6 @@ void Application::initIpc() {
   m_recorderService.registerIpc(m_ipcService);
   m_screenshotService.bindNativeScreenshots();
   screenshot::ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);
-  namespace msg = pollen::desktop::cli::msg;
-  for (const auto* command : {&msg::windowSwitcherCycle, &msg::windowSwitcherHold, &msg::windowSwitcherClose}) {
-    m_ipcService.bind(*command, [command](const IpcService::Args& args) -> IpcService::Result {
-      auto fields = nlohmann::json::object();
-      for (auto word : args.positionals) {
-        if (word == "reverse") {
-          if (fields.contains("reverse")) {
-            return std::unexpected("duplicate window-switcher direction");
-          }
-          fields["reverse"] = true;
-        } else {
-          if (fields.contains("scope")) {
-            return std::unexpected("duplicate window-switcher scope");
-          }
-          fields["scope"] = word;
-        }
-      }
-      fields["action"] = command->name;
-      namespace ipc = pollen::umbriel::ipc;
-      if (!ipc::action(
-              ipc::socketPath(), std::move(fields), std::chrono::steady_clock::now() + std::chrono::milliseconds(500)
-          )) {
-        return std::unexpected("Umbriel rejected the window switcher request");
-      }
-      return {};
-    });
-  }
   for (const pollen::desktop::cli::Command& command : pollen::desktop::cli::kMsgCmd.subcommands) {
     if (!m_ipcService.hasHandler(command.name)) {
       kLog.debug("IPC schema command '{}' has no registered handler", command.name);

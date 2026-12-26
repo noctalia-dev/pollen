@@ -3,6 +3,7 @@
 #include "cli/schema.h"
 #include "pollen-desktop-ipc/commands.h"
 
+#include <algorithm>
 #include <array>
 #include <string_view>
 
@@ -12,14 +13,9 @@ namespace pollen::desktop::cli {
       Positional{"path", "Image file to annotate instead of the live screen", {}, false, false, true, Completion::Path},
   };
 
-  inline constexpr std::array kMsgScreenshotFullscreenPositionals{
+  inline constexpr std::array kMsgScreenshotOutputPositionals{
       Positional{
-          "target",
-          "pick, all, or a monitor connector or description; the focused monitor when omitted",
-          {},
-          false,
-          false,
-          true
+          "output", "Monitor connector or description; the focused monitor when omitted", {}, false, false, true
       },
   };
 
@@ -39,7 +35,7 @@ namespace pollen::desktop::cli {
       Flag{"--no-remember-last-region", {}, {}, "Set remember_last_region = false for this call", {}, {}, false, false},
       Flag{"--show-cursor", {}, {}, "Set show_cursor = true for this call", {}, {}, false, false},
       Flag{"--no-show-cursor", {}, {}, "Set show_cursor = false for this call", {}, {}, false, false},
-      Flag{"--annotate", {}, {}, "Set annotate = true for this call", {}, {}, false, false},
+      Flag{ipc::cmd::annotateFlag, {}, {}, "Set annotate = true for this call", {}, {}, false, false},
       Flag{"--no-annotate", {}, {}, "Set annotate = false for this call", {}, {}, false, false},
       Flag{
           "--skip-annotate-on-copy-save",
@@ -77,9 +73,17 @@ namespace pollen::desktop::cli {
       Flag{"--quality", {}, "<1-100>", "Set quality for this call", {}, {}, false, false},
   };
 
+  inline constexpr std::string_view kMsgScreenshotPickFlag = "--pick";
+  inline constexpr auto kMsgScreenshotOutputFlags = [] {
+    std::array<Flag, kMsgScreenshotFlags.size() + 1> flags{};
+    flags.front() = {.longName = kMsgScreenshotPickFlag, .description = "Click the monitor to capture"};
+    std::ranges::copy(kMsgScreenshotFlags, flags.begin() + 1);
+    return flags;
+  }();
+
   namespace msg {
     inline constexpr Command annotate{
-        "annotate",
+        ipc::cmd::annotate,
         "Draw on the screen over running apps, or annotate an image file; press Z or the Freeze button to capture the "
         "background",
         {},
@@ -90,7 +94,7 @@ namespace pollen::desktop::cli {
         false
     };
     inline constexpr Command colorPick{
-        "color-pick", "Pick a color from the screen and copy its hex value", {}, {}, {}, {}, {}, false
+        ipc::cmd::colorPick, "Pick a color from the screen and copy its hex value", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command recordingPause{
         ipc::cmd::recordingPause, "Pause the current screen recording", {}, {}, {}, {}, {}, false
@@ -125,8 +129,11 @@ namespace pollen::desktop::cli {
     inline constexpr Command replayToggle{
         ipc::cmd::replayToggle, "Start or stop Instant Replay", {}, {}, {}, {}, {}, false
     };
+    inline constexpr Command screenshotAll{
+        "screenshot-all", "Capture all monitors in one image", {}, {}, kMsgScreenshotFlags, {}, {}, false
+    };
     inline constexpr Command screenshotAnnotate{
-        "screenshot-annotate",
+        ipc::cmd::screenshotAnnotate,
         "Freeze the screen and annotate it, then copy or save",
         {},
         {},
@@ -135,19 +142,18 @@ namespace pollen::desktop::cli {
         {},
         false
     };
-    inline constexpr Command screenshotFullscreen{
-        "screenshot-fullscreen",
-        "Capture the focused monitor by default, pick interactively with pick, or all outputs with all",
-        {},
-        {},
-        kMsgScreenshotFlags,
-        kMsgScreenshotFullscreenPositionals,
-        {},
-        false
+    inline constexpr Command screenshotOutput{
+        ipc::cmd::screenshotOutput, "Capture the focused or named monitor", {}, {},
+        kMsgScreenshotOutputFlags,  kMsgScreenshotOutputPositionals,        {}, false
     };
-    inline constexpr Command screenshotRegion{
-        "screenshot-region", "Start an interactive region screenshot", {}, {}, kMsgScreenshotFlags, {}, {}, false
-    };
+    inline constexpr Command screenshotRegion{ipc::cmd::screenshotRegion,
+                                              "Start an interactive region screenshot",
+                                              {},
+                                              {},
+                                              kMsgScreenshotFlags,
+                                              {},
+                                              {},
+                                              false};
     inline constexpr Command screenshotWindow{
         "screenshot-window", "Capture the focused window", {}, {}, kMsgScreenshotFlags, {}, {}, false
     };

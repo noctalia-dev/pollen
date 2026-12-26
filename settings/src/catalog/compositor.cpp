@@ -1,9 +1,11 @@
 #include "catalog/setting_fields.h"
 #include "features/keybinds/keybinds.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/commands.h"
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <limits>
 #include <string_view>
 
@@ -48,7 +50,7 @@ namespace pollen {
         scroll.percent("vertical", 100, 10, 1000).scalarParent();
         scroll.percent("horizontal", 100, 10, 1000).scalarParent();
       }
-      const auto toggle = std::string(kDesktopCommand) + "panel-toggle ";
+      const auto toggle = std::format("{}{} ", kDesktopCommand, desktop::ipc::cmd::panelToggle);
       for (const std::string edge : {"top_left", "top_right", "bottom_left", "bottom_right"}) {
         Section corner{out, compositor, "gestures", i18n::keySegment(edge) + "-corner", "hot_corners." + edge + "."};
         corner.flag("enabled");

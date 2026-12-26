@@ -19,13 +19,13 @@ Capture just the part you want to share, a single display or the entire desktop.
 3. If the box stays on screen, drag its edges to adjust it and press **Enter**. Press **Esc** to cancel.
 4. Click the notification to open the saved picture, or paste it into a message.
 
-For a keyboard shortcut that opens the editor, bind `spawn pollen-msg screenshot-region --annotate` in Umbriel. Umbriel draws the selector and Pollen handles the picture. The direct `screenshot-region` action uses Umbriel’s own save and clipboard settings.
+For a keyboard shortcut, choose an action under **Screenshots** in **Settings → Input & Shortcuts → Keyboard shortcuts**. The picture follows your settings in **Desktop → Screenshots**. Choose **Capture a region and annotate** or **Capture a display and annotate** to open the editor every time.
 
 With **Confirm region** on, press **Ctrl+C** to copy or **Ctrl+S** to save. **Enter** uses your usual destinations. **Space** does too unless you use it as the modifier. Enable **Skip editor on copy or save** to send the selection directly. These shortcuts leave any configured pipe command in place.
 
 Under **Settings → Desktop → Screenshots → Capture area**, choose **Move and resize modifier** if you want to draw a new box even inside the previous one. Hold that key and left-drag to move the box. Right-drag with the key held in an outer third of the box to resize an edge or corner.
 
-The modifier, border, dimming, hint and dimensions apply to Pollen captures with version 2 of Umbriel’s capture interface. Standalone captures use Umbriel’s own settings.
+These settings also apply to Umbriel’s own `screenshot-region`, `screenshot-output`, `screenshot-window` and `screenshot-all` actions while Pollen Desktop is running. Umbriel uses its own `[screenshot]` settings when it isn’t. An action with `--pipe` always goes straight to your command.
 
 Turn on `remember_last_region` in [Screenshots](reference/activity.md#shell-screenshot) to start with your last selection, even after pressing **Esc**. With no modifier configured, drag inside the box to move it or drag an edge to resize it.
 
@@ -35,7 +35,7 @@ Screen capture requires Umbriel with `umbriel-screen-capture-v1`. You can still 
 
 Right-click **Screenshot** and choose **Fullscreen**. If you have more than one display, click anywhere on the screen you want to capture.
 
-To include all your screens in one image, start a region capture and press **Ctrl + A**.
+To include all your screens in one image, start a region capture and press **Ctrl + A**, or run `pollen-msg screenshot-all`. `pollen-msg screenshot-output` captures the active display. Add a display name to choose another, or `--pick` to click one.
 
 ## Pick a color
 
@@ -43,7 +43,7 @@ Run `pollen-msg color-pick` to freeze the screen. The magnifier shows the pixel�
 
 ## Mark up a picture before sharing
 
-Turn on **Annotate before delivering** in **Settings → Desktop → Screenshots**. After you take a screenshot, make your changes and choose **Done**. To start over, press **Ctrl + R** and select a new area.
+Turn on **Annotate before delivering** in **Settings → Desktop → Screenshots**. After you take a screenshot, make your changes and choose **Done**. Screenshots of the lock screen skip the editor. To start over, press **Ctrl + R** and select a new area.
 
 Run `pollen-msg screenshot-annotate` to freeze every display at its own resolution. To draw over the live desktop, run `pollen-msg annotate` and press **Z** when you want to freeze it. **Ctrl + W** captures the window that had focus when the editor opened.
 

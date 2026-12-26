@@ -1623,14 +1623,6 @@
             "description": "Step to the adjacent running item or workspace in this Dock",
             "label": "Cycle Dock"
           },
-          "dpms-off": {
-            "description": "Turn monitors off",
-            "label": "Turn monitors off"
-          },
-          "dpms-on": {
-            "description": "Turn monitors on",
-            "label": "Turn monitors on"
-          },
           "effects-profile-set": {
             "description": "Set the EasyEffects output or input profile",
             "label": "Set EasyEffects profile"
@@ -1655,9 +1647,9 @@
             "description": "Increase all keyboard backlights by 5%",
             "label": "Increase keyboard backlight"
           },
-          "keyboard-layout-cycle": {
+          "keyboard-layout-next": {
             "description": "Switch to the next keyboard layout",
-            "label": "Cycle keyboard layout"
+            "label": "Next keyboard layout"
           },
           "log-level-get": {
             "description": "Print the current console log level",
@@ -1899,13 +1891,17 @@
             "description": "Start or stop Instant Replay",
             "label": "Toggle Instant Replay"
           },
+          "screenshot-all": {
+            "description": "Capture all monitors in one image",
+            "label": "Screenshot all monitors"
+          },
           "screenshot-annotate": {
             "description": "Freeze the screen and annotate it, then copy or save",
             "label": "Annotate screenshot"
           },
-          "screenshot-fullscreen": {
-            "description": "Capture the focused monitor by default, pick interactively with pick, or all outputs with all",
-            "label": "Fullscreen screenshot"
+          "screenshot-output": {
+            "description": "Capture the focused or named monitor",
+            "label": "Monitor screenshot"
           },
           "screenshot-region": {
             "description": "Start an interactive region screenshot",
@@ -1914,10 +1910,6 @@
           "screenshot-window": {
             "description": "Capture the focused window",
             "label": "Window screenshot"
-          },
-          "session-lock": {
-            "description": "Lock the session",
-            "label": "Lock"
           },
           "session-reboot": {
             "description": "Reboot the computer",
@@ -2027,21 +2019,9 @@
             "description": "Toggle Wi-Fi",
             "label": "Toggle Wi-Fi"
           },
-          "window-switcher-close": {
-            "description": "Close the window switcher",
-            "label": "Close window switcher"
-          },
-          "window-switcher-cycle": {
-            "description": "Open the window switcher, or step to the next window when it is open",
-            "label": "Cycle windows"
-          },
-          "window-switcher-hold": {
-            "description": "Like window-switcher-cycle, but pick the window when the held modifier is released",
-            "label": "Cycle windows while held"
-          },
-          "workspace-switch": {
+          "workspace-cycle": {
             "description": "Switch to the adjacent workspace on the target monitor (stops at both ends)",
-            "label": "Switch workspace"
+            "label": "Cycle workspaces"
           }
         }
       },
