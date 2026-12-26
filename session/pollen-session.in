@@ -1,0 +1,64 @@
+#!/bin/sh
+set -eu
+
+fail() {
+  echo "pollen-session: $*" >&2
+  exit 1
+}
+
+desktop='@DESKTOP@'
+session='@SESSION@'
+profile='@PROFILE@'
+
+# Without a user manager, Umbriel runs this command after publishing the display.
+supervise() {
+  parent=$PPID
+  child=
+  trap 'if [ -n "$child" ]; then kill "$child" 2>/dev/null || :; wait "$child" || :; fi; exit 0' HUP INT TERM
+  while [ -S "${UMBRIEL_SOCKET:-}" ] && kill -0 "$parent" 2>/dev/null; do
+    # Keep the last five start times, matching the user services' burst limit.
+    now=$(date +%s)
+    if [ "$#" -eq 5 ]; then
+      [ "$((now - $1))" -ge 10 ] || fail 'Desktop failed repeatedly'
+      shift
+    fi
+    set -- "$@" "$now"
+    "$desktop" &
+    child=$!
+    if wait "$child"; then return; fi
+    child=
+    sleep 1
+  done
+}
+
+if [ "$#" -eq 0 ]; then
+  command -v start-umbriel-desktop >/dev/null || fail 'install Umbriel with start-umbriel-desktop'
+  [ -x "$desktop" ] || fail "missing $desktop"
+  exec start-umbriel-desktop pollen "$session"
+fi
+if [ "$#" -eq 1 ] && [ "$1" = --desktop ]; then
+  supervise
+  exit 0
+fi
+
+# The launcher reenters here with the login profile loaded.
+[ "$#" -eq 2 ] || exit 2
+case "$1" in systemd|dinit|direct) ;; *) exit 2 ;; esac
+case "$2" in /*) ;; *) exit 2 ;; esac
+[ -r "$profile" ] || fail "missing $profile"
+[ -r "${UMBRIEL_DEFAULT_CONFIG:-}" ] || fail "missing Umbriel configuration: ${UMBRIEL_DEFAULT_CONFIG:-}"
+case "${XDG_STATE_HOME:-}" in
+  /*) state=$XDG_STATE_HOME ;;
+  *)
+    case "${HOME:-}" in
+      /*) state=$HOME/.local/state ;;
+      *) fail 'no absolute XDG_STATE_HOME or HOME' ;;
+    esac ;;
+esac
+export UMBRIEL_DESKTOP_CONFIG="$profile"
+mode=$1
+set -- "$2" --overrides "$state/pollen/umbriel.toml"
+if [ "$mode" = direct ]; then
+  set -- "$@" -s 'exec pollen-session --desktop'
+fi
+exec "$@"

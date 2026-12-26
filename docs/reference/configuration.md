@@ -12,7 +12,7 @@ Write your Umbriel settings in `~/.config/umbriel/config.toml`. For panels, bars
 
 In a Pollen session, Umbriel loads `$XDG_STATE_HOME/pollen/umbriel.toml` (usually `~/.local/state/pollen/umbriel.toml`) on top of `config.toml` via `--overrides`. Standalone Umbriel ignores this file unless `--overrides` is passed. Settings talks to Umbriel over IPC to read your resolved configuration and persist changes into that override file without touching `config.toml`.
 
-Without `--overrides`, **Keyboard shortcuts**, **Window rules** and other Umbriel pages show how to enable editing. To enable it in a standalone session, use this command when starting Umbriel.
+If **Keyboard shortcuts**, **Window rules** or another Umbriel page asks you to enable editing, choose **Pollen** at your next login. To enable editing in a standalone session, use this command when starting Umbriel.
 
 ```sh
 umbriel --overrides "${XDG_STATE_HOME:-$HOME/.local/state}/pollen/umbriel.toml"

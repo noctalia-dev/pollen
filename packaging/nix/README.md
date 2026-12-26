@@ -7,7 +7,8 @@ All packages use the repository [version](../../VERSION).
 From the repository root, `nix build .#pollen-toolkit` builds the library
 alone. Build the apps with `nix build .#pollen-settings`,
 `nix build .#pollen-desktop` or `nix build .#pollen-greeter`.
-All three link against the toolkit.
+All three link against the toolkit. Build the login session with
+`nix build .#pollen-session`.
 
 A local flake only includes files Git knows about. Add new source files
 from the repository root so you include changes in sibling components.
@@ -51,12 +52,23 @@ Installing Settings leaves your desktop session and login manager unchanged.
 
 ## NixOS integration
 
-Two NixOS modules are still pending. Keeping them separate lets users
-start Pollen from another login manager.
+With matching Umbriel and portal packages configured through Umbriel’s
+NixOS module, add Pollen to your existing login manager:
 
-- `services.desktopManager.pollen` would register the Wayland session,
-  user services and portal configuration. It still needs packages for
-  Umbriel, the session and the portal.
-- `services.displayManager.pollen-greeter` would configure greetd to start
-  the login screen. Until then, use the [greetd example](../../greeter/README.md#sign-in-with-greetd)
-  with absolute paths to the matching Umbriel and Greeter binaries.
+```nix
+{ pkgs, ... }:
+let
+  packages = pollen.packages.${pkgs.stdenv.hostPlatform.system};
+  session = packages.pollen-session;
+in
+{
+  environment.systemPackages = [ session packages.pollen-desktop packages.pollen-settings ];
+  services.displayManager.sessionPackages = [ session ];
+  systemd.packages = [ session ];
+  xdg.portal.configPackages = [ session ];
+}
+```
+
+Make sure `start-umbriel-desktop` is on the system path. To use Pollen Greeter
+as well, follow the [greetd example](../../greeter/README.md#sign-in-with-greetd)
+with absolute paths to the matching Umbriel and Greeter binaries.

@@ -54,7 +54,7 @@ CI builds and tests affected components in parallel on Fedora 44. Changes to the
 
 Nightly and manual branch runs cover the full repository and add an Arch Linux build. A component tag such as `desktop/v0.1.0` checks that component and the toolkit. A tag such as `v0.1.0` checks the whole project. Tag checks do not publish releases.
 
-Run `just test debug --suite desktop` to test one suite. The other suites are `settings`, `toolkit` and `integration`. The integration suite needs both apps enabled. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
+Run `just test debug --suite desktop` to test one suite. The other suites are `settings`, `toolkit`, `session`, `greeter` and `integration`. The integration suite needs both apps enabled. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
 
 ## Contribution rules
 

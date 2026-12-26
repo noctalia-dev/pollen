@@ -2,6 +2,7 @@
   lib,
   pam,
   stdenv,
+  tomlplusplus,
   pollen-toolkit,
 }:
 stdenv.mkDerivation {
@@ -26,6 +27,7 @@ stdenv.mkDerivation {
   buildInputs = [
     pollen-toolkit
     pam
+    tomlplusplus
   ]
   ++ pollen-toolkit.uiDependencies;
   mesonFlags = [

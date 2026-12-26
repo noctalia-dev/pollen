@@ -6,6 +6,9 @@ packages=(
     freetype2 fontconfig noto-fonts cairo pango harfbuzz glib2
     librsvg libwebp libjxl nlohmann-json stb
 )
+if [[ $1 == desktop || $1 == greeter || $1 == all ]]; then
+    packages+=(tomlplusplus)
+fi
 if [[ $1 == greeter || $1 == all ]]; then
     packages+=(pam)
 fi
@@ -14,7 +17,7 @@ if [[ $1 == settings || $1 == all ]]; then
 fi
 if [[ $1 == desktop || $1 == all ]]; then
     packages+=(
-        tomlplusplus sdbus-cpp curl libical libsecret libsodium libpipewire wireplumber
+        sdbus-cpp curl libical libsecret libsodium libpipewire wireplumber
         libsndfile libqalculate libxml2 md4c jemalloc
     )
 fi

@@ -16,6 +16,7 @@
         pollen-settings = pkgs.callPackage ./packaging/nix/pollen-settings.nix { inherit pollen-toolkit; };
         pollen-desktop = pkgs.callPackage ./packaging/nix/pollen-desktop.nix { inherit pollen-toolkit; };
         pollen-greeter = pkgs.callPackage ./packaging/nix/pollen-greeter.nix { inherit pollen-toolkit; };
+        pollen-session = pkgs.callPackage ./packaging/nix/pollen-session.nix { inherit pollen-desktop; };
         default = pollen-settings;
       });
 

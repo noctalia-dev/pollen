@@ -21,12 +21,14 @@ class ChangesTest(unittest.TestCase):
             ("third_party/luau/VM/src/lvmload.cpp", "desktop"),
             ("settings/src/ui/display_map.cpp", "settings"),
             ("greeter/src/main.cpp", "greeter"),
+            ("session/pollen-session.in", "session"),
         ):
             with self.subTest(path=path):
                 jobs = plan([path])
                 self.assertEqual(suites(jobs), {component: component})
                 self.assertFalse(jobs["website"] or jobs["packaging"])
                 self.assertFalse(jobs["native"][0]["combined"])
+                self.assertEqual(jobs["lint"], component != "session")
 
     def test_shared_code(self):
         for path in ("toolkit/ui/style.cpp", "meson.options", "third_party/wuffs/wuffs-v0.4.c",
@@ -71,6 +73,7 @@ class ChangesTest(unittest.TestCase):
 
     def test_packages(self):
         self.assertEqual(plan(["packaging/nix/pollen-greeter.nix"])["packages"], ["greeter"])
+        self.assertEqual(plan(["packaging/nix/pollen-session.nix"])["packages"], ["session"])
         package = plan(["packaging/nix/pollen-desktop.nix"])
         self.assertTrue(package["packaging"])
         self.assertEqual(package["packages"], ["desktop"])
@@ -91,10 +94,10 @@ class ChangesTest(unittest.TestCase):
     def test_release_scope(self):
         for component in COMPONENTS:
             jobs = plan([], tag=f"{component}/v1.2.3")
-            expected = {component, "toolkit"}
+            expected = {"session"} if component == "session" else {component, "toolkit"}
             self.assertEqual(suites(jobs), {name: name for name in expected})
             self.assertEqual(set(jobs["packages"]), expected)
-            self.assertTrue(jobs["lint"])
+            self.assertEqual(jobs["lint"], component != "session")
             self.assertFalse(jobs["website"] or any(job["combined"] for job in jobs["native"]))
         self.assertEqual(plan([], tag="v1.2.3-rc.1"), plan([], full=True))
         for tag in ("unknown/v1.2.3", "settings/vtest", "v"):
@@ -112,11 +115,16 @@ class QualityTest(unittest.TestCase):
     def test_component_tag_lint_scope(self):
         files = {
             "desktop/main.cpp", "settings/main.cpp", "greeter/main.cpp", "toolkit/ui/button.cpp",
+            "session/README.md", "session/meson.build",
             "protocols/ipc/client.cpp", "protocols/umbriel-ipc/client.cpp",
         }
         for component in COMPONENTS:
             with self.subTest(component=component):
                 components, scoped = lint_scope(files, plan([], tag=f"{component}/v1.0.0"))
+                if component == "session":
+                    self.assertEqual(components, {"session"})
+                    self.assertEqual(scoped, {"session/README.md", "session/meson.build"})
+                    continue
                 expected = {"toolkit/ui/button.cpp", "protocols/ipc/client.cpp"}
                 if component != "toolkit":
                     expected.add(f"{component}/main.cpp")

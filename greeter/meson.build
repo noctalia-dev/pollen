@@ -13,8 +13,8 @@ _greeter_lock_source = custom_target('greeter-session-lock-source',
 )
 
 _greeter_inc = include_directories('src')
-_greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads')]
-_greeter_login = files('src/login/greetd_client.cpp', 'src/login/sessions.cpp')
+_greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads'), dependency('tomlplusplus')]
+_greeter_login = files('src/login/greetd_client.cpp', 'src/login/sessions.cpp', 'src/login/session_preferences.cpp')
 _greeter_helper = executable('pollen-pam-helper', 'src/auth/pam_helper.cpp',
   include_directories: _greeter_inc,
   dependencies: greeter_pam_dep,

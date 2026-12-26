@@ -3,7 +3,7 @@
 A lightweight desktop environment: the Umbriel compositor, the Luciole file manager, the desktop UI and the greeter, built as one cohesive desktop.
 
 Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
-`toolkit/`, `settings/`, `desktop/` and `greeter/` are under active development; the remaining components land one at a time.
+`toolkit/`, `settings/`, `desktop/`, `session/` and `greeter/` are under active development; the remaining components land one at a time.
 
 ## Install from source
 
@@ -13,30 +13,13 @@ With the PAM development files installed, the build includes [Greeter](greeter/R
 
 ## Start Pollen
 
-Pollen does not have its own login session yet. Until `pollen-session` arrives, run it from the Umbriel session:
+1. [Install Umbriel](https://docs.noctalia.dev/umbriel/installation/) with `start-umbriel-desktop` and the matching `xdg-desktop-portal-umbriel` backend. Pollen follows the development version, `umbriel-git`.
+2. Install Pollen as above. Keep your existing polkit authentication agent.
+3. Log out and choose **Pollen** on the login screen, or run `pollen-session` from a TTY.
 
-1. [Install Umbriel](https://docs.noctalia.dev/umbriel/installation/). Pollen follows its development version, `umbriel-git`.
-2. As your own user, create `~/.config/systemd/user/umbriel.service.d/pollen.conf`:
+The [Pollen session](session/README.md) starts the desktop and lets Settings save compositor changes for each account. You don’t need to edit a systemd unit.
 
-   ```ini
-   [Service]
-   ExecStart=
-   ExecStart=umbriel --overrides %S/pollen/umbriel.toml -s pollen-desktop
-   ```
-
-   This starts the desktop with Umbriel and lets Settings save compositor changes. Keep `%S` as written: systemd replaces it with your state directory, but does not expand `~`. If `umbriel` is not in `/usr/bin` or `/usr/local/bin`, use its full path.
-3. Run `systemctl --user daemon-reload`, log out and choose **Umbriel** on the login screen.
-4. Umbriel's default configuration binds Super to the Noctalia launcher. To open Pollen's launcher instead, open **Keyboard shortcuts** in Settings and change that shortcut to run `pollen-msg panel-toggle launcher`.
-
-If your Umbriel configuration already starts `noctalia` or `pollen-desktop` from `autostart`, remove that entry.
-
-Without systemd, run this from a TTY:
-
-```sh
-start-umbriel --overrides "${XDG_STATE_HOME:-$HOME/.local/state}/pollen/umbriel.toml" -s pollen-desktop
-```
-
-To return to plain Umbriel, delete `pollen.conf` and run `systemctl --user daemon-reload` again.
+**Switching from the manual setup?** Your saved shortcuts and other overrides still apply. Remove any `pollen-desktop` or competing shell entry from Umbriel’s `autostart` before signing in. The old `~/.config/systemd/user/umbriel.service.d/pollen.conf` only affects **Umbriel**. To restore standalone Umbriel, remove that workaround and run `systemctl --user daemon-reload`.
 
 ## Layout
 
@@ -48,7 +31,7 @@ To return to plain Umbriel, delete `pollen.conf` and run `systemctl --user daemo
 | `greeter/` | `pollen-greeter` | Login and lock screen |
 | `luciole/` | `luciole` | Luciole, the file manager |
 | `settings/` | `pollen-settings` | The Settings app and onboarding |
-| `session/` | `pollen-session` | Session entry, systemd units, portal configuration |
+| `session/` | `pollen-session` | Session entry, launcher, systemd and dinit services, portal configuration |
 | `protocols/` | | Protocols shared between components |
 | `third_party/` | | Vendored dependencies |
 | `packaging/` | | Distribution packages |

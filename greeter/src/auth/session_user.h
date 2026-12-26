@@ -29,8 +29,10 @@
 #include <vector>
 
 namespace greeter {
+  enum class UserField { Name, Home };
+
   // PAM may canonicalize the name, but it must still identify this session's owner.
-  inline std::string sessionUser(const char* alias = nullptr) {
+  inline std::string sessionUser(const char* alias = nullptr, UserField field = UserField::Name) {
     const uid_t uid = ::getuid();
     if (uid != ::geteuid()) {
       return {};
@@ -42,6 +44,9 @@ namespace greeter {
       const int rc = alias ? ::getpwnam_r(alias, &entry, buffer.data(), buffer.size(), &result)
                            : ::getpwuid_r(uid, &entry, buffer.data(), buffer.size(), &result);
       if (rc == 0 && result && result->pw_uid == uid && result->pw_name) {
+        if (field == UserField::Home) {
+          return result->pw_dir ? result->pw_dir : "";
+        }
         return result->pw_name;
       }
       if (rc != ERANGE || buffer.size() >= (1U << 20)) {

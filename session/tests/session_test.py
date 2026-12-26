@@ -1,0 +1,96 @@
+"""Run the session with a private launcher, compositor and Desktop."""
+
+import json
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+class Session(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        bindir = self.root / 'session bin'
+        bindir.mkdir()
+        self.session = bindir / 'pollen-session'
+        self.desktop = bindir / 'pollen-desktop'
+        self.launcher = bindir / 'start-umbriel-desktop'
+        self.compositor = bindir / 'umbriel'
+        self.profile = Path(__file__).resolve().parents[1] / 'umbriel.toml'
+        self.env = dict(HOME=temp.name, PATH=str(bindir), UMBRIEL_DEFAULT_CONFIG=str(self.root / 'base.toml'))
+        (self.root / 'base.toml').touch()
+        template = self.profile.with_name('pollen-session.in').read_text()
+        self.program(self.session, template.replace('@SESSION@', str(self.session))
+                     .replace('@DESKTOP@', str(self.desktop)).replace('@PROFILE@', str(self.profile)))
+        self.program(self.desktop, '#!/bin/sh\nexit 0\n')
+        self.program(self.compositor, f'''#!{sys.executable}
+import json, os, sys
+print(json.dumps([os.environ['UMBRIEL_DESKTOP_CONFIG'], *sys.argv[1:]]))
+''')
+
+    def program(self, path, source):
+        path.write_text(source)
+        path.chmod(0o700)
+
+    def launch(self, *args, status=0, **env):
+        result = subprocess.run([self.session, *args], env=self.env | env, timeout=10,
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, status, result.stderr)
+        return result.stdout
+
+    def test_entry(self):
+        self.launch(status=1)
+        self.program(self.launcher, '#!/bin/sh\n[ "$#" = 2 ] && [ "$1" = pollen ] || exit 2\n'
+                                    'exec "$2" direct "${2%/*}/umbriel"\n')
+        self.assertEqual(json.loads(self.launch()), [str(self.profile), '--overrides',
+                         str(self.root / '.local/state/pollen/umbriel.toml'), '-s', 'exec pollen-session --desktop'])
+        self.desktop.unlink()
+        self.launch(status=1)
+
+    def test_per_account_state(self):
+        custom = self.root / "custom 'state' $HOME"
+        saved = custom / 'pollen/umbriel.toml'
+        saved.parent.mkdir(parents=True)
+        saved.write_text('[keybinds]\n"Mod+u" = "screenshot-output"\n')
+        for mode in ('systemd', 'dinit'):
+            for state in ('', 'relative', str(custom)):
+                home = self.root / mode
+                target = saved if state == str(custom) else home / '.local/state/pollen/umbriel.toml'
+                output = self.launch(mode, self.compositor, XDG_STATE_HOME=state, HOME=str(home))
+                self.assertEqual(json.loads(output), [str(self.profile), '--overrides', str(target)])
+                self.assertFalse(home.exists())
+        self.assertIn('Mod+u', saved.read_text())
+        self.launch('direct', self.compositor, HOME='', status=1)
+        self.launch('direct', self.compositor, UMBRIEL_DEFAULT_CONFIG='', status=1)
+        self.launch('direct', 'umbriel', status=2)
+        self.launch('unknown', self.compositor, status=2)
+
+    def test_direct_restart(self):
+        # No real delays, and a fixed clock so the burst check cannot race a slow worker.
+        self.program(self.session.with_name('sleep'), '#!/bin/sh\nexit 0\n')
+        self.program(self.session.with_name('date'), '#!/bin/sh\necho 100\n')
+        self.program(self.desktop, f'''#!{sys.executable}
+import os, sys
+print('started')
+if os.environ['STOP'] == 'logout':
+    os.unlink(os.environ['UMBRIEL_SOCKET'])
+marker = os.environ['HOME'] + '/retry'
+if os.environ['STOP'] == 'clean' and os.path.exists(marker):
+    sys.exit(0)
+open(marker, 'w').close()
+sys.exit(1)
+''')
+        with socket.socket(socket.AF_UNIX) as sock:
+            path = str(self.root / 'ipc')
+            sock.bind(path)
+            for stop, count, status in [('clean', 2, 0), ('crash', 5, 1), ('logout', 1, 0)]:
+                out = self.launch('--desktop', STOP=stop, UMBRIEL_SOCKET=path, status=status)
+                self.assertEqual(out.splitlines(), ['started'] * count)
+
+
+if __name__ == '__main__':
+    unittest.main()

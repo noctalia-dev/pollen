@@ -41,7 +41,7 @@ jobs:
             google-noto-sans-fonts
           )
           if [[ $COMPONENT == greeter ]]; then
-            packages+=(pam-devel)
+            packages+=(pam-devel tomlplusplus-devel)
           fi
           if [[ $COMPONENT == settings || -z $POLLEN_COMPONENT ]]; then
             packages+=(libxcrypt-devel libXcursor-devel pipewire-devel)

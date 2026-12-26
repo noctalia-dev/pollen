@@ -103,6 +103,10 @@ if build_greeter
   generated_headers += greeter_protocol_headers
 endif
 
+if get_option('session').allowed()
+  subdir('session')
+endif
+
 # Generated headers clang-tidy needs before it can parse the sources (`just lint`).
 if generated_headers.length() > 0
   alias_target('generated-headers', generated_headers)

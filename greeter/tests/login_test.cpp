@@ -1,8 +1,10 @@
 #include "login/discovery.h"
 #include "login/greetd_client.h"
+#include "login/session_preferences.h"
 #include "tests/test_check.h"
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -11,9 +13,11 @@
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
 #include <utility>
@@ -22,6 +26,7 @@
 namespace {
   using greeter::Message;
   using greeter::Session;
+  using greeter::SessionPreferences;
   using nlohmann::json;
   namespace fs = std::filesystem;
 
@@ -45,11 +50,24 @@ namespace {
     TEST_CHECK(greeter::discovery::accounts(file, 1001).empty());
     std::fclose(file);
     char interactive[] =
-        "z:x:1200:1200::/missing:/bin/sh\na:x:1000:1000::/missing:/bin/bash\nz:x:1200:1200::/missing:/bin/sh\n";
+        "z:x:1200:1200::/missing:/bin/sh\na:x:1000:1000::/missing:/bin/bash\nz:x:1300:1300::/missing:/bin/sh\n";
     file = ::fmemopen(interactive, sizeof(interactive) - 1, "r");
     TEST_CHECK(file);
-    TEST_CHECK(greeter::discovery::accounts(file, 1001) == std::vector<std::string>{"a", "z"});
+    const auto found = greeter::discovery::accounts(file, 1001);
+    TEST_CHECK(found.size() == 2);
+    TEST_CHECK(found[0].name == "a" && found[0].uid == 1000);
+    TEST_CHECK(found[1].name == "z" && found[1].uid == 1200);
     std::fclose(file);
+  }
+
+  constexpr auto kPrivateFile = fs::perms::owner_read | fs::perms::owner_write;
+
+  void writePrivate(const fs::path& file, std::string_view contents) {
+    std::ofstream stream(file);
+    stream << contents;
+    stream.close();
+    TEST_CHECK(stream.good());
+    fs::permissions(file, kPrivateFile);
   }
 
   void sessions(const fs::path& root) {
@@ -59,11 +77,7 @@ namespace {
       fs::permissions(dir, fs::perms::owner_all);
     }
     const auto add = [](const fs::path& file, std::string_view body) {
-      std::ofstream stream(file);
-      stream << "[Desktop Entry]\nType=Application\nName=Window Manager\n" << body << '\n';
-      TEST_CHECK(stream.good());
-      stream.close();
-      fs::permissions(file, fs::perms::owner_read | fs::perms::owner_write);
+      writePrivate(file, "[Desktop Entry]\nType=Application\nName=Window Manager\n" + std::string(body) + "\n");
     };
     constexpr auto usable = "Exec=/proc/self/exe";
     add(dirs[1] / "hidden.desktop", usable);
@@ -104,6 +118,160 @@ namespace {
     found = greeter::discovery::scan(dirs, ::getuid());
     TEST_CHECK(found.size() == 2 && found[1].id == "same-name");
     TEST_CHECK(found[1].env == std::vector<std::string>{"XDG_SESSION_TYPE=wayland", "XDG_SESSION_DESKTOP=same-name"});
+  }
+
+  void preferences(const fs::path& root) {
+    const auto uid = ::getuid();
+    const auto home = root / "home";
+    const auto config = root / "admin/config.toml";
+    const fs::path dirs[]{root / "available"};
+    for (const auto& dir : {home, config.parent_path(), dirs[0]}) {
+      TEST_CHECK(fs::create_directory(dir));
+      fs::permissions(dir, fs::perms::owner_all);
+    }
+    const auto add = [&](const char* file, const char* name) {
+      writePrivate(dirs[0] / file, std::string("[Desktop Entry]\nType=Application\nExec=/proc/self/exe\nName=") + name);
+    };
+    add("mango.desktop", "Mango");
+    add("niri.desktop", "Niri");
+    add("pollen.desktop", "Pollen");
+    add("umbriel.desktop", "Umbriel");
+    auto available = greeter::discovery::scan(dirs, uid);
+    TEST_CHECK(available.size() == 4);
+    const auto load = [&] { return SessionPreferences::load(config, uid, home); };
+    const auto initial = load();
+    TEST_CHECK(initial.select(available, 1000) == 2);
+    TEST_CHECK(initial.select({}, 1000) == 0);
+    TEST_CHECK(fs::is_empty(home));
+
+    constexpr auto policy = "[session]\ndefault = \"umbriel\"\n";
+    writePrivate(config, policy);
+    const auto configured = load();
+    TEST_CHECK(configured.select(available, 1000) == 3);
+    TEST_CHECK(configured.remember(1000, "niri"));
+    TEST_CHECK(configured.remember(1200, "mango"));
+    const auto state = home / ".local/state/pollen-greeter";
+    const auto file = state / "1000.session";
+    TEST_CHECK(fs::status(state).permissions() == fs::perms::owner_all);
+    TEST_CHECK(fs::status(file).permissions() == kPrivateFile);
+    TEST_CHECK(fs::file_size(file) == 4);
+    const auto saved = load();
+    TEST_CHECK(saved.select(available, 1000) == 1);
+    TEST_CHECK(saved.select(available, 1200) == 0);
+    TEST_CHECK(saved.select(available, std::nullopt) == 3);
+    fs::last_write_time(file, fs::last_write_time(file) - std::chrono::hours(1));
+    const auto modified = fs::last_write_time(file);
+    TEST_CHECK(saved.remember(1000, "niri") && fs::last_write_time(file) == modified);
+
+    add("mango.desktop", "Bureau");
+    add("niri.desktop", "Bureau");
+    add("umbriel.desktop", "Environnement");
+    available = greeter::discovery::scan(dirs, uid);
+    TEST_CHECK(available[saved.select(available, 1000)].id == "niri");
+    TEST_CHECK(available[saved.select(available, std::nullopt)].id == "umbriel");
+    writePrivate(dirs[0] / "niri.desktop", "[Desktop Entry]\nHidden=true\n");
+    available = greeter::discovery::scan(dirs, uid);
+    TEST_CHECK(available[saved.select(available, 1000)].id == "umbriel");
+    writePrivate(config, "[session]\ndefault = \"missing\"\n");
+    TEST_CHECK(available[load().select(available, 1000)].id == "pollen");
+    fs::remove(dirs[0] / "pollen.desktop");
+    available = greeter::discovery::scan(dirs, uid);
+    TEST_CHECK(available[load().select(available, 1000)].id == "umbriel");
+    fs::remove(dirs[0] / "umbriel.desktop");
+    available = greeter::discovery::scan(dirs, uid);
+    TEST_CHECK(available[load().select(available, 1000)].id == "mango");
+  }
+
+  void unsafePreferences(const fs::path& root) {
+    const auto uid = ::getuid();
+    const auto home = root / "private";
+    const auto config = root / "policy/config.toml";
+    TEST_CHECK(fs::create_directory(home) && fs::create_directory(config.parent_path()));
+    fs::permissions(home, fs::perms::owner_all);
+    fs::permissions(config.parent_path(), fs::perms::owner_all);
+    const Session available[]{{.id = "niri"}, {.id = "pollen"}, {.id = "umbriel"}};
+    const auto load = [&] { return SessionPreferences::load(config, uid, home); };
+    for (const auto* bad :
+         {"", "[session", "session.default = 0", "session.default = \"\"", "session.default = \"Umbriel\"",
+          "session.default = \"umbriel.desktop\""}) {
+      writePrivate(config, bad);
+      TEST_CHECK(load().select(available, 1000) == 1);
+    }
+    constexpr auto policy = "session.default = \"umbriel\"\n";
+    writePrivate(config, policy + std::string(65536, ' '));
+    TEST_CHECK(load().select(available, 1000) == 1);
+    writePrivate(config, policy);
+    TEST_CHECK(SessionPreferences::load(config, uid + 1, home).select(available, 1000) == 1);
+    fs::permissions(config, fs::perms::group_write, fs::perm_options::add);
+    TEST_CHECK(load().select(available, 1000) == 1);
+    fs::permissions(config, kPrivateFile);
+    fs::permissions(config.parent_path(), fs::perms::others_write, fs::perm_options::add);
+    TEST_CHECK(load().select(available, 1000) == 1);
+    fs::permissions(config.parent_path(), fs::perms::owner_all);
+    fs::create_directory_symlink(config.parent_path(), root / "linked-policy");
+    TEST_CHECK(SessionPreferences::load(root / "linked-policy/config.toml", uid, home).select(available, 1000) == 1);
+    fs::rename(config, root / "target");
+    fs::create_symlink(root / "target", config);
+    TEST_CHECK(load().select(available, 1000) == 1);
+    fs::remove(config);
+    TEST_CHECK(::mkfifo(config.c_str(), 0600) == 0);
+    TEST_CHECK(load().select(available, 1000) == 1);
+    fs::remove(config);
+    fs::rename(root / "target", config);
+
+    const auto missing = root / "absent";
+    for (const auto& path : {fs::path{}, fs::path("relative"), missing}) {
+      const auto disabled = SessionPreferences::load(config, uid, path);
+      TEST_CHECK(disabled.select(available, 1000) == 2);
+      TEST_CHECK(!disabled.remember(1000, "niri"));
+    }
+    TEST_CHECK(!fs::exists(missing));
+    const auto prefs = load();
+    TEST_CHECK(!prefs.remember(1000, "../niri") && fs::is_empty(home));
+    TEST_CHECK(prefs.remember(1000, "niri"));
+    const auto state = home / ".local/state/pollen-greeter";
+    const auto file = state / "1000.session";
+    for (const auto& bad :
+         {std::string{}, std::string("niri\n"), std::string("niri\0", 5), std::string("\xff"), std::string(256, 'x')}) {
+      writePrivate(file, bad);
+      TEST_CHECK(prefs.select(available, 1000) == 2);
+      TEST_CHECK(!prefs.remember(1000, bad));
+    }
+    TEST_CHECK(prefs.remember(1000, "niri"));
+    const auto rejected = [&] {
+      TEST_CHECK(prefs.select(available, 1000) == 2);
+      TEST_CHECK(!prefs.remember(1000, "pollen"));
+    };
+    fs::permissions(file, fs::perms::owner_read);
+    rejected();
+    fs::permissions(file, kPrivateFile | fs::perms::group_read);
+    rejected();
+    fs::permissions(file, kPrivateFile);
+    fs::permissions(state, fs::perms::owner_read | fs::perms::owner_exec);
+    rejected();
+    fs::permissions(state, fs::perms::owner_all | fs::perms::others_exec);
+    rejected();
+    fs::permissions(state, fs::perms::owner_all);
+    fs::permissions(home, fs::perms::owner_all | fs::perms::group_write);
+    rejected();
+    fs::permissions(home, fs::perms::owner_all);
+
+    fs::rename(home / ".local", home / "saved");
+    fs::create_directory_symlink(home / "saved", home / ".local");
+    rejected();
+    fs::remove(home / ".local");
+    fs::rename(home / "saved", home / ".local");
+    fs::rename(file, home / "target");
+    fs::create_symlink(home / "target", file);
+    rejected();
+    TEST_CHECK(fs::is_symlink(file));
+    fs::remove(file);
+    TEST_CHECK(::mkfifo(file.c_str(), 0600) == 0);
+    rejected();
+    TEST_CHECK(fs::is_fifo(file));
+    fs::remove(file);
+    fs::rename(home / "target", file);
+    TEST_CHECK(prefs.select(available, 1000) == 0);
   }
 
   struct Peer {
@@ -215,6 +383,15 @@ namespace {
   }
 
   void cancellation(int listener) {
+    {
+      Peer pending(listener);
+      pending.reply(kSuccess);
+      TEST_CHECK(pending.events.empty() && !pending.client.starting());
+      pending.client.cancel();
+      TEST_CHECK(pending.request() == json::parse(kCancel));
+      pending.reply(kSuccess);
+      TEST_CHECK(pending.events.empty());
+    }
     Peer peer(listener);
     peer.client.cancel();
     const Session other{.id = "other", .cmd = {"other"}, .env = {"XDG_SESSION_DESKTOP=other"}};
@@ -334,6 +511,8 @@ int main() {
   TEST_CHECK(::mkdtemp(root));
   accounts();
   sessions(root);
+  preferences(root);
+  unsafePreferences(root);
   const auto path = fs::path(root) / "greetd";
   TEST_CHECK(::setenv("GREETD_SOCK", path.c_str(), 1) == 0);
   greeter::GreetdClient unavailable([](Message, std::string_view) { TEST_CHECK(false); });

@@ -6,7 +6,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from affected import BUILD_FILES, COMPONENTS, LINT_FILES, UMBRIEL_CLIENTS, selection
+from affected import BUILD_FILES, COMPONENTS, CPP_COMPONENTS, LINT_FILES, UMBRIEL_CLIENTS, selection
 
 
 def tracked():
@@ -78,9 +78,9 @@ def lint_native(files, changed):
 
 def lint_scope(files, jobs):
     components = {item["component"] for item in jobs["native"]}
-    if not components and jobs["lint"]:
-        components = COMPONENTS
-    roots = components | {"protocols", "toolkit"}
+    if jobs["lint"] and components.isdisjoint(CPP_COMPONENTS):
+        components |= CPP_COMPONENTS
+    roots = components | {"protocols", "toolkit"} if components & CPP_COMPONENTS else components
     scoped = {name for name in files if name.split("/")[0] in roots}
     if components.isdisjoint(UMBRIEL_CLIENTS):
         scoped = {name for name in scoped if not name.startswith("protocols/umbriel-ipc/")}
@@ -100,6 +100,9 @@ def main():
     if sys.argv[1:] != ["native"]:
         raise SystemExit("usage: lint.py prose|prose-ci|native")
     # Use a component build for isolated changes and component tags.
+    components &= CPP_COMPONENTS
+    if not components:
+        return 0
     apps = components - {"toolkit"}
     os.environ["POLLEN_COMPONENT"] = "" if len(apps) > 1 else next(iter(apps), "toolkit")
     return lint_native(scoped, set(paths) if paths is not None else None)

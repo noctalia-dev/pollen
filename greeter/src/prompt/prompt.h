@@ -3,6 +3,7 @@
 #include "auth/pam_client.h"
 #include "core/timer_manager.h"
 #include "login/greetd_client.h"
+#include "login/session_preferences.h"
 #include "login/sessions.h"
 #include "render/render_target.h"
 #include "render/scene/input_dispatcher.h"
@@ -49,6 +50,7 @@ namespace greeter {
     using Auth = std::variant<PamClient, GreetdClient>;
 
     void buildSelectors();
+    void selectSession();
     void open(Picker picker);
     void choose(std::size_t index);
     void revealChoice();
@@ -78,7 +80,8 @@ namespace greeter {
     std::uint64_t m_revision = 0;
     Auth m_auth;
 
-    std::vector<std::string> m_accounts;
+    SessionPreferences m_preferences;
+    std::vector<Account> m_accounts;
     std::vector<Session> m_sessions;
     std::size_t m_account = 0;
     std::size_t m_session = 0;

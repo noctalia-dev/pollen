@@ -220,9 +220,9 @@ namespace greeter {
     return discovery::scan(dirs, 0);
   }
 
-  std::vector<std::string> discovery::accounts(std::FILE* passwd, uid_t greeter) {
+  std::vector<Account> discovery::accounts(std::FILE* passwd, uid_t greeter) {
     constexpr std::string_view excluded[]{"root", "nobody", "greeter", "greetd", "sddm", "gdm", "lightdm"};
-    std::vector<std::string> result;
+    std::vector<Account> result;
     while (const auto* entry = ::fgetpwent(passwd)) {
       const std::string_view name(entry->pw_name);
       const auto shell = StringUtils::pathTail(entry->pw_shell);
@@ -236,14 +236,15 @@ namespace greeter {
           || !g_utf8_validate(entry->pw_name, -1, nullptr)) {
         continue;
       }
-      result.emplace_back(name);
+      result.push_back({entry->pw_name, entry->pw_uid});
     }
-    std::ranges::sort(result);
-    result.erase(std::ranges::unique(result).begin(), result.end());
+    // Keep the first local passwd record for a duplicate name (login_test).
+    std::ranges::stable_sort(result, {}, &Account::name);
+    result.erase(std::ranges::unique(result, {}, &Account::name).begin(), result.end());
     return result;
   }
 
-  std::vector<std::string> users() {
+  std::vector<Account> users() {
     // Reading the local file avoids NSS enumeration of network accounts. They can still log in by name.
     auto* passwd = std::fopen("/etc/passwd", "re");
     if (!passwd) {

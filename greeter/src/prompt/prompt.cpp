@@ -3,6 +3,7 @@
 #include "auth/session_user.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
+#include "core/log.h"
 #include "i18n/i18n.h"
 #include "lock/lock_surface.h"
 #include "ui/builders.h"
@@ -14,6 +15,7 @@
 #include <chrono>
 #include <functional>
 #include <glib.h>
+#include <optional>
 #include <unistd.h>
 #include <utility>
 
@@ -164,6 +166,8 @@ namespace greeter {
   void Prompt::buildSelectors() {
     m_accounts = users();
     m_sessions = sessions();
+    m_preferences = SessionPreferences::load();
+    selectSession();
     m_form->addChild(
         ui::button(
             {.out = &m_accountButton,
@@ -212,6 +216,11 @@ namespace greeter {
     );
   }
 
+  void Prompt::selectSession() {
+    const auto uid = m_account < m_accounts.size() ? std::optional{m_accounts[m_account].uid} : std::nullopt;
+    m_session = m_preferences.select(m_sessions, uid);
+  }
+
   void Prompt::open(Picker picker) {
     if (m_stage == Stage::Starting || m_stage == Stage::Done) {
       return;
@@ -233,7 +242,7 @@ namespace greeter {
           {.id = static_cast<std::int32_t>(i),
            .label = !account            ? m_sessions[i].name
                : i == m_accounts.size() ? i18n::tr("greeter.other-user")
-                                        : m_accounts[i],
+                                        : m_accounts[i].name,
            .radio = true,
            .toggleState = selected == i ? 1 : 0}
       );
@@ -253,9 +262,10 @@ namespace greeter {
   }
 
   void Prompt::choose(std::size_t index) {
-    if (m_picker == Picker::Account) {
+    if (m_picker == Picker::Account && m_account != index) {
       m_account = index;
       m_username->setValue({});
+      selectSession();
     } else if (m_picker == Picker::Session) {
       m_session = index;
     }
@@ -297,7 +307,7 @@ namespace greeter {
       m_form->setVisible(m_picker == Picker::None);
       m_choices->setVisible(m_picker != Picker::None);
       m_accountButton->setText(
-          i18n::tr("greeter.account", "name", manual ? i18n::tr("greeter.other-user") : m_accounts[m_account])
+          i18n::tr("greeter.account", "name", manual ? i18n::tr("greeter.other-user") : m_accounts[m_account].name)
       );
       m_accountButton->setEnabled(!starting);
       m_username->setVisible(manual);
@@ -377,6 +387,11 @@ namespace greeter {
       );
       break;
     case Message::Success:
+      if (std::holds_alternative<GreetdClient>(m_auth)
+          && m_account < m_accounts.size()
+          && !m_preferences.remember(m_accounts[m_account].uid, m_sessions[m_session].id)) {
+        logWarn("Could not save the greeter session preference");
+      }
       m_stage = Stage::Done;
       return;
     }
@@ -398,7 +413,7 @@ namespace greeter {
     } else if (auto* pam = std::get_if<PamClient>(&m_auth)) {
       accepted = pam->start();
     } else {
-      const auto& username = m_account == m_accounts.size() ? m_username->value() : m_accounts[m_account];
+      const auto& username = m_account == m_accounts.size() ? m_username->value() : m_accounts[m_account].name;
       if (username.empty()) {
         status(i18n::tr("greeter.missing-username"), true);
         focus();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <sys/types.h>
 #include <vector>
 
 namespace greeter {
@@ -9,6 +10,11 @@ namespace greeter {
     std::vector<std::string> cmd, env;
   };
 
+  struct Account {
+    std::string name;
+    uid_t uid;
+  };
+
   std::vector<Session> sessions();
-  std::vector<std::string> users();
+  std::vector<Account> users();
 } // namespace greeter

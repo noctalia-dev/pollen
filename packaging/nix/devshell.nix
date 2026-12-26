@@ -5,6 +5,7 @@ let
     pollen-settings
     pollen-desktop
     pollen-greeter
+    pollen-session
     ;
   shell =
     component: inputsFrom:
@@ -39,12 +40,14 @@ in
     pollen-settings
     pollen-desktop
     pollen-greeter
+    pollen-session
   ];
   pollen-toolkit = shell "toolkit" [ pollen-toolkit ];
   pollen-greeter = shell "greeter" [
     pollen-toolkit
     pollen-greeter
   ];
+  pollen-session = shell "session" [ pollen-session ];
   pollen-settings = shell "settings" [
     pollen-toolkit
     pollen-settings

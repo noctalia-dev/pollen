@@ -6,7 +6,8 @@ import subprocess
 from pathlib import Path
 
 UMBRIEL_CLIENTS = {"desktop", "settings"}
-COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter"}
+CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter"}
+COMPONENTS = CPP_COMPONENTS | {"session"}
 APPS = COMPONENTS - {"toolkit"}
 BUILD_FILES = {"meson.build", "meson.options", "justfile", "VERSION", "third_party/meson.build"}
 NIX_FILES = {"flake.nix", "flake.lock", ".github/workflows/packaging.yml"}
@@ -32,7 +33,9 @@ def release_scope(tag):
     match = re.fullmatch(r"(?:(\w+)/)?v\d+\.\d+\.\d+(?:[-+][\w.+-]+)?", tag)
     if not match or (match[1] and match[1] not in COMPONENTS):
         raise ValueError(f"Unknown release tag {tag!r}")
-    return {match[1], "toolkit"} if match[1] else COMPONENTS
+    if not match[1]:
+        return COMPONENTS
+    return {match[1], "toolkit"} if match[1] in CPP_COMPONENTS else {match[1]}
 
 
 def plan(paths, *, full=False, tag=""):
@@ -43,7 +46,7 @@ def plan(paths, *, full=False, tag=""):
         tests = release_scope(tag) if tag else COMPONENTS
         packages = tests
         website = integration = tests == COMPONENTS
-        lint = True
+        lint = bool(tests & CPP_COMPONENTS)
     else:
         for path in paths:
             root = path.partition("/")[0]
@@ -71,7 +74,7 @@ def plan(paths, *, full=False, tag=""):
             if path in LINT_FILES:
                 lint = True
         integration |= UMBRIEL_CLIENTS <= tests
-        lint |= bool(tests)
+        lint |= bool(tests & CPP_COMPONENTS)
 
     builds = tests | {"desktop"} if integration else tests
     native = []

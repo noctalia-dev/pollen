@@ -1,0 +1,13 @@
+[include]
+files = ["$UMBRIEL_DEFAULT_CONFIG"]
+
+[keybinds]
+"Mod" = "spawn pollen-msg panel-toggle launcher"
+"XF86AudioRaiseVolume" = { action = "spawn pollen-msg volume-up" }
+"XF86AudioLowerVolume" = { action = "spawn pollen-msg volume-down" }
+"XF86AudioMute" = { action = "spawn pollen-msg volume-mute-toggle" }
+"XF86AudioPlay" = { action = "spawn pollen-msg media-toggle" }
+"XF86AudioNext" = { action = "spawn pollen-msg media-next" }
+"XF86AudioPrev" = { action = "spawn pollen-msg media-previous" }
+"XF86MonBrightnessUp" = { action = "spawn pollen-msg brightness-up" }
+"XF86MonBrightnessDown" = { action = "spawn pollen-msg brightness-down" }

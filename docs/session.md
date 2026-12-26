@@ -14,6 +14,12 @@ Open Control Center and choose the power button, or use the **Session** button o
 
 Use the arrow keys to choose an action and press **Enter**, or press the shortcut shown on its button. If a countdown starts, press **Esc** to stop it. Choose the same action again to run it immediately.
 
+## Sign in to Pollen
+
+Choose **Pollen** on the login screen to start the desktop and save compositor settings. **Umbriel** starts the compositor on its own.
+
+Pollen Greeter remembers the session you last signed in to for each listed account. To switch desktops, choose another session before signing in. **Other User** uses the computer’s default and doesn’t remember your choice.
+
 ## Leave your work open
 
 - Press **Super + Ctrl + L** or choose **Lock** if you’re stepping away. Your apps keep running. Sign back in with your own account.

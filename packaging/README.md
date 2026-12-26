@@ -14,6 +14,7 @@ meson install -C build-release --no-rebuild --tags pollen-toolkit --destdir "$PW
 meson install -C build-release --no-rebuild --tags pollen-settings --destdir "$PWD/build-release/pkg/settings"
 meson install -C build-release --no-rebuild --tags pollen-desktop --destdir "$PWD/build-release/pkg/desktop"
 meson install -C build-release --no-rebuild --tags pollen-greeter --destdir "$PWD/build-release/pkg/greeter"
+meson install -C build-release --no-rebuild --tags pollen-session --destdir "$PWD/build-release/pkg/session"
 ```
 
 Use the root `VERSION` for all packages. Desktop, Settings and Greeter require that
@@ -36,10 +37,20 @@ With the matching toolkit installed, configure each app from the same
 source release using `-Dauto_features=disabled -Dtoolkit_libdir=/usr/lib/pollen`
 and one of `-Ddesktop=enabled`, `-Dsettings=enabled` or `-Dgreeter=enabled`.
 
+## Session
+
+Build `pollen-session` alone with `-Dauto_features=disabled -Dsession=enabled`.
+It needs no toolkit at build time. Require the matching `pollen-desktop`,
+Umbriel with `start-umbriel-desktop` and `xdg-desktop-portal-umbriel` at runtime.
+Install Desktop in the configured binary directory and keep Umbriel’s
+launcher and `pollen-msg` on the session `PATH`. Keep the systemd and dinit
+user services disabled: selecting Pollen starts them.
+
 ## Greeter
 
 The default build skips Greeter if Linux-PAM development files are missing.
-Use `-Dgreeter=enabled` to require them. Ship `pollen-greeter` and
+Use `-Dgreeter=enabled` to require them. Greeter also needs toml++.
+Ship `pollen-greeter` and
 `pollen-pam-helper` in the same binary directory, neither setuid. The helper
 uses `-Dpam_service=login` by default. If you select a dedicated service,
 provide its PAM policy for authentication and account checks.

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Pollen
+DesktopNames=pollen;umbriel;
+TryExec=start-umbriel-desktop
+Exec="@SESSION@"

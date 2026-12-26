@@ -1,0 +1,14 @@
+[Unit]
+Description=Pollen Desktop
+BindsTo=umbriel@pollen.service
+After=umbriel@pollen.service
+PartOf=umbriel-session.target
+StartLimitIntervalSec=10s
+StartLimitBurst=5
+
+[Service]
+Type=exec
+Slice=session.slice
+ExecStart="@DESKTOP@"
+Restart=on-failure
+RestartSec=1s

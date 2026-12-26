@@ -1,3 +1,9 @@
 # Session
 
-What turns the components into one desktop: session entry, systemd user units, portal configuration. See [ARCHITECTURE.md](../ARCHITECTURE.md).
+Choose **Pollen** at login or run `pollen-session` from a TTY. Install Pollen Desktop and a matching Umbriel with `start-umbriel-desktop` first. The **Umbriel** entry still starts the compositor on its own.
+
+The session starts Desktop once Umbriel is ready, restarts it on failure and stops it at logout. With systemd, check `systemctl --user status umbriel@pollen.service pollen-desktop.service`. With dinit, use `dinitctl --user status pollen-desktop`. Neither service needs manual enablement. Without a user manager, the launcher supervises Desktop directly.
+
+By default, Super opens the Pollen launcher and the volume, media and brightness keys use Pollen. Your own `umbriel/config.toml` or a system configuration takes precedence over those defaults. If you copied the standalone shortcuts, change them in **Settings → Keyboard shortcuts**. Set Super to `pollen-msg panel-toggle launcher`.
+
+Settings saves changes in `$XDG_STATE_HOME/pollen/umbriel.toml`, normally `~/.local/state/pollen/umbriel.toml`. It leaves the base configuration alone. See [Configuration](../docs/reference/configuration.md).

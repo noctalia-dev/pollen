@@ -1,0 +1,8 @@
+type = process
+command = "@DESKTOP@"
+depends-on: umbriel
+failure-conditions = process-fails
+restart = on-failure
+restart-delay = 1
+restart-limit-count = 4
+restart-limit-interval = 10
