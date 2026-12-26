@@ -46,6 +46,10 @@ namespace screenshot {
   void ScreenCaptureClient::onGlobal(
       wl_registry* registry, std::uint32_t name, std::string_view interface, std::uint32_t version
   ) {
+    if (interface == umbriel_screenshot_handler_v1_interface.name) {
+      bindHandler(registry, name);
+      return;
+    }
     if (version < 1 || m_manager != nullptr || interface != umbriel_screen_capture_manager_v1_interface.name) {
       return;
     }
@@ -136,13 +140,75 @@ namespace screenshot {
     umbriel_screen_capture_manager_v1_add_listener(m_manager, &listener, this);
   }
 
+  void ScreenCaptureClient::bindHandler(wl_registry* registry, std::uint32_t name) {
+    if (m_actionHandler != nullptr) {
+      return;
+    }
+    static constexpr umbriel_screenshot_handler_v1_listener listener{
+        .unavailable =
+            [](void* data, umbriel_screenshot_handler_v1* handler) {
+              auto& self = *static_cast<ScreenCaptureClient*>(data);
+              umbriel_screenshot_handler_v1_destroy(handler);
+              self.m_actionHandler = nullptr;
+              self.m_handlerRefused = true;
+              if (self.m_handler.unavailable) {
+                self.m_handler.unavailable();
+              }
+            },
+        .started =
+            [](void* data, umbriel_screenshot_handler_v1*, std::uint32_t serial, std::uint32_t kind,
+               std::uint32_t locked) {
+              auto& self = *static_cast<ScreenCaptureClient*>(data);
+              // Umbriel runs one capture at a time and fails a request that crossed this event.
+              self.complete(self.m_serial, std::unexpected(Failure::Failed));
+              self.begin(serial, static_cast<Kind>(kind));
+              if (self.m_handler.started) {
+                self.m_handler.started(locked != 0);
+              }
+            },
+    };
+    m_handlerName = name;
+    m_actionHandler = static_cast<umbriel_screenshot_handler_v1*>(
+        wl_registry_bind(registry, name, &umbriel_screenshot_handler_v1_interface, 1)
+    );
+    umbriel_screenshot_handler_v1_add_listener(m_actionHandler, &listener, this);
+  }
+
+  void ScreenCaptureClient::setHandler(Handler handler) {
+    m_handler = std::move(handler);
+    if (m_handlerRefused && m_handler.unavailable) {
+      m_handler.unavailable();
+    }
+  }
+
+  void ScreenCaptureClient::handleActions(const CaptureOptions& options, Region initial) {
+    if (m_actionHandler == nullptr || m_manager == nullptr) {
+      return;
+    }
+    umbriel_screenshot_handler_v1_set_options(
+        m_actionHandler, m_manager, options.confirmRegion, options.freezeScreen, initial.x, initial.y, initial.width,
+        initial.height, static_cast<std::uint32_t>(options.regionModifier),
+        wl_fixed_from_double(options.regionBorderWidth), wl_fixed_from_double(options.regionDimOpacity),
+        options.showRegionHint, options.showRegionDimensions
+    );
+  }
+
+  void ScreenCaptureClient::begin(std::uint32_t serial, Kind kind) {
+    m_serial = serial;
+    m_kind = kind;
+    m_pending = true;
+  }
+
   void ScreenCaptureClient::onGlobalRemove(std::uint32_t name) {
-    if (name == m_name) {
+    if (name == m_name || name == m_handlerName) {
       releaseGlobals();
     }
   }
 
   void ScreenCaptureClient::releaseGlobals() {
+    if (m_actionHandler != nullptr) {
+      umbriel_screenshot_handler_v1_destroy(std::exchange(m_actionHandler, nullptr));
+    }
     if (m_manager != nullptr) {
       umbriel_screen_capture_manager_v1_destroy(std::exchange(m_manager, nullptr));
     }
@@ -160,27 +226,25 @@ namespace screenshot {
     if (!enabled() || m_pending || !m_completion) {
       return false;
     }
-    if (++m_serial == 0) {
-      ++m_serial;
-    }
+    // Umbriel numbers the captures it starts itself from 0x80000000.
+    m_requestSerial = m_requestSerial % 0x7fffffffU + 1;
     const bool confirm = options.confirmRegion;
     const bool freeze = options.freezeScreen;
     if (kind == Kind::Region
         && umbriel_screen_capture_manager_v1_get_version(m_manager)
             >= UMBRIEL_SCREEN_CAPTURE_MANAGER_V1_CAPTURE_REGION_SINCE_VERSION) {
       umbriel_screen_capture_manager_v1_capture_region(
-          m_manager, m_serial, confirm, freeze, initial.x, initial.y, initial.width, initial.height,
+          m_manager, m_requestSerial, confirm, freeze, initial.x, initial.y, initial.width, initial.height,
           static_cast<std::uint32_t>(options.regionModifier), wl_fixed_from_double(options.regionBorderWidth),
           wl_fixed_from_double(options.regionDimOpacity), options.showRegionHint, options.showRegionDimensions
       );
     } else {
       umbriel_screen_capture_manager_v1_capture(
-          m_manager, m_serial, static_cast<std::uint32_t>(kind), connector.c_str(), window, confirm ? 1U : 0U,
+          m_manager, m_requestSerial, static_cast<std::uint32_t>(kind), connector.c_str(), window, confirm ? 1U : 0U,
           freeze ? 1U : 0U, initial.x, initial.y, initial.width, initial.height
       );
     }
-    m_kind = kind;
-    m_pending = true;
+    begin(m_requestSerial, kind);
     return true;
   }
 

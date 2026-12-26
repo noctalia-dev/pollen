@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <initializer_list>
 #include <map>
 #include <ranges>
 #include <set>
@@ -17,21 +18,45 @@ namespace pollen {
   namespace {
     namespace cmd = desktop::ipc::cmd;
 
-    ActionInfo captureAction(std::string_view verb) {
-      return {
-          std::string(kDesktopCommand) + std::string(verb), "",
-          verb.starts_with("replay-") ? "Instant replay clip" : "Screen recorder", "Screencasting"
-      };
-    }
-
     std::vector<ActionInfo> desktopActions() {
-      return {
-          captureAction(cmd::recordingToggle), captureAction(cmd::recordingPauseToggle),
-          captureAction(cmd::recordingStart),  captureAction(cmd::recordingStop),
-          captureAction(cmd::recordingPause),  captureAction(cmd::recordingResume),
-          captureAction(cmd::replayToggle),    captureAction(cmd::replaySave),
-          captureAction(cmd::replayStart),     captureAction(cmd::replayStop),
+      std::vector<ActionInfo> result;
+      const auto add = [&](std::string_view group, std::string_view description,
+                           std::initializer_list<std::string_view> commands, bool repeats = false) {
+        for (const auto command : commands) {
+          result.push_back({
+              .name = std::string(kDesktopCommand) + std::string(command),
+              .arguments = {},
+              .description = std::string(description),
+              .group = std::string(group),
+              .repeats = repeats,
+          });
+        }
       };
+      add("Screencasting", "Screen recorder",
+          {cmd::recordingToggle, cmd::recordingPauseToggle, cmd::recordingStart, cmd::recordingStop,
+           cmd::recordingPause, cmd::recordingResume});
+      add("Screencasting", "Instant replay clip",
+          {cmd::replayToggle, cmd::replaySave, cmd::replayStart, cmd::replayStop});
+      const auto annotated = [](std::string_view command) { return std::format("{} {}", command, cmd::annotateFlag); };
+      add("Screenshots", "Annotation editor",
+          {annotated(cmd::screenshotRegion), annotated(cmd::screenshotOutput), cmd::screenshotAnnotate, cmd::annotate});
+      add("Screenshots", "", {cmd::colorPick});
+      const auto panel = [](std::string_view id) { return std::format("{} {}", cmd::panelToggle, id); };
+      add("Panels", "",
+          {panel("launcher"), panel("control-center home"), panel("control-center notifications"),
+           panel("control-center calendar"), panel("control-center audio"), panel("control-center media"),
+           panel("control-center network"), panel("control-center bluetooth"), panel("control-center monitor"),
+           panel("control-center power"), panel("control-center system"), panel("control-center weather"),
+           panel("clipboard"), panel("wallpaper"), panel("session")});
+      constexpr std::string_view media = "Media & brightness";
+      add(media, "", {cmd::volumeUp, cmd::volumeDown}, true);
+      add(media, "", {cmd::volumeMuteToggle});
+      add(media, "", {cmd::micVolumeUp, cmd::micVolumeDown}, true);
+      add(media, "", {cmd::micMuteToggle});
+      add(media, "",
+          {cmd::mediaToggle, cmd::mediaNext, cmd::mediaPrevious, cmd::mediaPlay, cmd::mediaPause, cmd::mediaStop});
+      add(media, "", {cmd::brightnessUp, cmd::brightnessDown}, true);
+      return result;
     }
 
     std::vector<ActionInfo> catalog = desktopActions();

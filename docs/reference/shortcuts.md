@@ -43,7 +43,7 @@ For scripts, `pollen-msg` prints strings as plain text and other results as JSON
 
 To see individual windows across workspaces, choose **Toggle overview** in the shortcut editor and turn on **Use spread overview** (`overview-toggle spread`). The same switch is available for **Open overview** (`overview-open spread`).
 
-To [switch windows](../windows.md) on modifier release, bind the shortcut directly in Umbriel. Replace any shortcut that launches `pollen-msg window-switcher-hold` to avoid starting a separate process on every key press.
+To [switch windows](../windows.md) on modifier release, bind the action directly.
 
 ```toml
 [keybinds]
@@ -67,7 +67,7 @@ See [Umbriel actions](actions.md) for more commands. For startup commands, see [
 
 A hot corner runs an action when you leave the pointer there. Replace `<corner>` with `top_left`, `top_right`, `bottom_left` or `bottom_right`.
 
-In Settings, open **Gestures & Hot Corners** to choose an action and delay for each corner. Set the delay to `0` to run the action immediately. For a desktop action outside the list, enter a custom action such as `spawn pollen-msg screenshot-region`.
+In Settings, open **Gestures & Hot Corners** to choose an action and delay for each corner. Set the delay to `0` to run the action immediately. For an action outside the list, enter a custom one such as `screenshot-region` or `spawn pollen-msg color-pick`.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

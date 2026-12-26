@@ -119,30 +119,65 @@ std::expected<void, std::string> ScreenshotService::requestNativeCapture(
 }
 
 void ScreenshotService::bindNativeScreenshots() {
-  m_wayland.extension<screenshot::ScreenCaptureClient>().setCompletion(
-      [this, alive = std::weak_ptr(m_lifetime)](
-          screenshot::ScreenCaptureClient::Kind kind, std::optional<screenshot::Region> region,
-          std::expected<screenshot::Capture, screenshot::ScreenCaptureClient::Failure> result
-      ) {
-        if (!alive.expired()) {
-          finishNativeCapture(kind, region, std::move(result));
-        }
-      }
-  );
+  auto& native = m_wayland.extension<screenshot::ScreenCaptureClient>();
+  native.setCompletion([this, alive = std::weak_ptr(m_lifetime)](
+                           screenshot::ScreenCaptureClient::Kind kind, std::optional<screenshot::Region> region,
+                           std::expected<screenshot::Capture, screenshot::ScreenCaptureClient::Failure> result
+                       ) {
+    if (!alive.expired()) {
+      finishNativeCapture(kind, region, std::move(result));
+    }
+  });
+  native.setHandler({
+      .started =
+          [this, alive = std::weak_ptr(m_lifetime)](bool locked) {
+            if (!alive.expired()) {
+              beginActionCapture(locked);
+            }
+          },
+      .unavailable =
+          [this, alive = std::weak_ptr(m_lifetime)] {
+            if (!alive.expired()) {
+              kLog.warn("another program handles Umbriel's screenshot actions");
+              m_delivery.notifyError(
+                  "Another program is handling screenshot shortcuts. Close it and restart Pollen Desktop."
+              );
+            }
+          },
+  });
+  publishCaptureOptions();
+  m_configService.addReloadCallback([this, alive = std::weak_ptr(m_lifetime)] {
+    if (!alive.expired()) {
+      publishCaptureOptions();
+    }
+  });
+}
+
+void ScreenshotService::publishCaptureOptions() {
+  const auto capture = screenshot::screenshotRequest(m_configService.config()).capture;
+  const auto initial = capture.rememberLastRegion ? screenshot::loadRememberedRegion(m_configService) : std::nullopt;
+  m_wayland.extension<screenshot::ScreenCaptureClient>().handleActions(capture, initial.value_or(screenshot::Region{}));
+}
+
+// Umbriel is already capturing, so only the delivery is left to decide.
+void ScreenshotService::beginActionCapture(bool locked) {
+  auto request = screenshot::screenshotRequest(m_configService.config());
+  // The editor would open behind the lock screen, or replace a drawing in progress.
+  if (locked || (m_annotation.editor() && m_annotation.editor()->isActive())) {
+    request.capture.annotate = false;
+  }
+  if (request.capture.annotate) {
+    rememberAnnotationCaptureTarget();
+  }
+  m_nativeCapture = std::move(request);
 }
 
 std::expected<void, std::string>
-ScreenshotService::captureFullscreenTarget(std::string_view token, const screenshot::ScreenshotRequest& request) {
-  if (token == "all" || token == "*") {
-    return requestNativeCapture(screenshot::ScreenCaptureClient::Kind::Desktop, request);
-  }
-  if (token == "pick" && screenshot::validOutputs(m_wayland).size() > 1) {
-    return requestNativeCapture(screenshot::ScreenCaptureClient::Kind::PickOutput, request);
-  }
-  if (token.empty() || token == "pick") {
+ScreenshotService::captureOutput(std::string_view selector, const screenshot::ScreenshotRequest& request) {
+  if (selector.empty()) {
     return requestNativeCapture(screenshot::ScreenCaptureClient::Kind::Output, request);
   }
-  auto output = screenshot::resolveOutputSelector(m_wayland, token);
+  auto output = screenshot::resolveOutputSelector(m_wayland, selector);
   if (!output) {
     return std::unexpected(std::move(output).error());
   }
@@ -151,6 +186,17 @@ ScreenshotService::captureFullscreenTarget(std::string_view token, const screens
     return std::unexpected("no connector for the selected output");
   }
   return requestNativeCapture(screenshot::ScreenCaptureClient::Kind::Output, request, out->connectorName);
+}
+
+std::expected<void, std::string> ScreenshotService::pickOutput(const screenshot::ScreenshotRequest& request) {
+  using Kind = screenshot::ScreenCaptureClient::Kind;
+  return requestNativeCapture(
+      screenshot::validOutputs(m_wayland).size() > 1 ? Kind::PickOutput : Kind::Output, request
+  );
+}
+
+std::expected<void, std::string> ScreenshotService::captureAll(const screenshot::ScreenshotRequest& request) {
+  return requestNativeCapture(screenshot::ScreenCaptureClient::Kind::Desktop, request);
 }
 
 std::expected<void, std::string> ScreenshotService::captureFocusedWindow(const screenshot::ScreenshotRequest& request) {
@@ -166,7 +212,7 @@ std::expected<void, std::string> ScreenshotService::beginColorPick() {
 }
 
 void ScreenshotService::captureFromBar(bool region, const screenshot::ScreenshotRequest& request) {
-  if (auto started = region ? captureRegion(request) : captureFullscreenTarget("pick", request); !started) {
+  if (auto started = region ? captureRegion(request) : pickOutput(request); !started) {
     m_delivery.notifyError(started.error());
   }
 }
@@ -181,6 +227,7 @@ void ScreenshotService::finishNativeCapture(
   }
   if (request->capture.rememberLastRegion && region) {
     screenshot::rememberRegion(m_configService, *region);
+    publishCaptureOptions();
   }
   using Failure = screenshot::ScreenCaptureClient::Failure;
   if (!result) {
@@ -221,6 +268,10 @@ void ScreenshotService::finishCapturedFrame(
     if (capture.skipAnnotateOnCopySave) {
       capture.annotate = false;
     }
+  }
+  if (!capture.annotate && !screenshot::hasAnyOutput(delivery)) {
+    m_delivery.notifyError("no screenshot output enabled");
+    return;
   }
   playCaptureSound();
   const auto path = screenshot::needsScreenshotPath(delivery)

@@ -112,7 +112,8 @@ namespace {
     TEST_CHECK(complete({"color-scheme-set", "builtin", "Ros"}) == "Rosé Pine");
     TEST_CHECK(complete({"notification-show", "--urgency", "cr"}) == "critical");
     TEST_CHECK(complete({"screenshot-region", "--format=jp"}) == "--format=jpeg");
-    TEST_CHECK(complete({"window-switcher-cycle", "reverse", "wo"}) == "workspace");
+    TEST_CHECK(complete({"workspace-cycle", "ne"}) == "next");
+    TEST_CHECK(complete({"screenshot-output", "--pi"}).starts_with("--pick"));
     TEST_CHECK(complete({"dmenu", "-p", ""}).empty());
     TEST_CHECK(complete({"config-get", ""}).empty());
     TEST_CHECK(complete({"notification-show", "--", "--u"}).empty());
@@ -820,7 +821,7 @@ int main(int argc, char** argv) {
 
   constexpr std::string_view captureArgs[] = {"--directory", "My shots", "--filename-pattern", "", "--quality=100",
                                               "Display",     "One"};
-  const auto parsed = cli::parseArgs(cli::msg::screenshotFullscreen, captureArgs);
+  const auto parsed = cli::parseArgs(cli::msg::screenshotOutput, captureArgs);
   TEST_CHECK(parsed && parsed->joinedRemaining == "Display One");
   auto options = screenshot::ipc::parseOptions(*parsed, {}, tmp.path.native());
   TEST_CHECK(options && options->delivery.directory == tmp.path / "My shots");

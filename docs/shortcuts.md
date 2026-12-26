@@ -25,6 +25,9 @@ The Super key usually has a Windows logo. On a Mac keyboard, try Command. The sh
 | Close the active window | **Super + Q** |
 | Go to a workspace | **Super + 1** through **9** |
 | Take a window to that workspace | **Super + Shift + 1** through **9** |
+| [Capture part of the screen](screenshots.md) | **Print** |
+| Capture every display | **Shift + Print** |
+| Capture the active window | **Ctrl + Print** |
 
 ## Work with desktop icons
 

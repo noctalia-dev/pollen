@@ -771,6 +771,16 @@ int main() {
   TEST_CHECK(actionName("spawn pollen-msg recording-status") == "spawn");
   TEST_CHECK(actionLabel("spawn pollen-msg recording-toggle") == "Start or stop screen recording");
   TEST_CHECK(keybindGroup({.release = "spawn pollen-msg replay-save"}) == "Screencasting");
+  TEST_CHECK(actionLabel("spawn pollen-msg screenshot-output --annotate") == "Capture a display and annotate");
+  TEST_CHECK(findAction("spawn pollen-msg panel-toggle launcher")->group == "Panels");
+  // Only step commands may fire repeatedly while held.
+  TEST_CHECK(
+      findAction("spawn pollen-msg volume-up")->repeats && findAction("spawn pollen-msg brightness-down")->repeats
+  );
+  TEST_CHECK(
+      !findAction("spawn pollen-msg volume-mute-toggle")->repeats
+      && !findAction("spawn pollen-msg media-toggle")->repeats
+  );
   for (const auto& action : actions()) {
     TEST_CHECK(std::ranges::contains(allActions, &action));
     TEST_CHECK(!action.title().empty() && !action.title().starts_with("!!"));

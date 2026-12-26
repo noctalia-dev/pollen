@@ -131,13 +131,32 @@ namespace screenshot::ipc {
     );
 
     ipc.bind(
-        pollen::desktop::cli::msg::screenshotFullscreen,
+        pollen::desktop::cli::msg::screenshotAll,
         [&service, optionsFor](const IpcService::Args& args) -> IpcService::Result {
           auto options = optionsFor(args);
           if (!options) {
             return std::unexpected(std::move(options).error());
           }
-          if (auto result = service.captureFullscreenTarget(args.joinedRemaining, *options); !result) {
+          if (auto started = service.captureAll(*options); !started) {
+            return std::unexpected(std::move(started).error());
+          }
+          return {};
+        }
+    );
+
+    ipc.bind(
+        pollen::desktop::cli::msg::screenshotOutput,
+        [&service, optionsFor](const IpcService::Args& args) -> IpcService::Result {
+          auto options = optionsFor(args);
+          if (!options) {
+            return std::unexpected(std::move(options).error());
+          }
+          const bool pick = args.has(pollen::desktop::cli::kMsgScreenshotPickFlag);
+          if (pick && !args.joinedRemaining.empty()) {
+            return std::unexpected("--pick cannot be combined with a monitor");
+          }
+          if (auto result = pick ? service.pickOutput(*options) : service.captureOutput(args.joinedRemaining, *options);
+              !result) {
             return std::unexpected(std::move(result).error());
           }
           return {};

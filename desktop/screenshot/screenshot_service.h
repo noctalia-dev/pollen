@@ -55,11 +55,14 @@ public:
 
   bool onPointerEvent(const PointerEvent& event);
   bool onKeyboardEvent(const KeyboardEvent& event);
-  // Register the completion handler before dispatching screenshot requests.
+  // Register the completion handler and take over Umbriel's screenshot actions before dispatching requests.
   void bindNativeScreenshots();
-  // screenshot-fullscreen targets: "all"/"*", "pick", a monitor selector, or empty for the focused output.
+  // An empty selector captures the focused output.
   [[nodiscard]] std::expected<void, std::string>
-  captureFullscreenTarget(std::string_view token, const screenshot::ScreenshotRequest& request);
+  captureOutput(std::string_view selector, const screenshot::ScreenshotRequest& request);
+  // A single output is captured without asking.
+  [[nodiscard]] std::expected<void, std::string> pickOutput(const screenshot::ScreenshotRequest& request);
+  [[nodiscard]] std::expected<void, std::string> captureAll(const screenshot::ScreenshotRequest& request);
   [[nodiscard]] std::expected<void, std::string> captureFocusedWindow(const screenshot::ScreenshotRequest& request);
 
   void setSoundPlayer(SoundPlayer* soundPlayer);
@@ -69,6 +72,8 @@ private:
       screenshot::ScreenCaptureClient::Kind kind, const screenshot::ScreenshotRequest& request,
       const std::string& connector = {}, ext_foreign_toplevel_handle_v1* window = nullptr, bool fromEditor = false
   );
+  void beginActionCapture(bool locked);
+  void publishCaptureOptions();
   void finishNativeCapture(
       screenshot::ScreenCaptureClient::Kind kind, std::optional<screenshot::Region> region,
       std::expected<screenshot::Capture, screenshot::ScreenCaptureClient::Failure> result

@@ -73,6 +73,6 @@ When Umbriel confirms a lock, waiting timers use `locked_timeout`. Unlocking res
 
 If a lock and a suspend come due together, Pollen locks first. A custom session `command` replaces the built-in action and is responsible for its own lock policy. logind doesn’t identify who requested sleep, so an unrelated sleep signal in the opt-out window can also use the exception.
 
-`pollen-msg session-lock` requests a lock. A successful command means the request was accepted, not that every screen is covered. For a built-in suspend that requires locking, Pollen waits up to five seconds for Umbriel to confirm coverage. Failure cancels the suspend, even if the lock completes later.
+`umbriel msg session-lock` requests a lock. A successful command means the request was accepted, not that every screen is covered. For a built-in suspend that requires locking, Pollen waits up to five seconds for Umbriel to confirm coverage. Failure cancels the suspend, even if the lock completes later.
 
 For system sleep, Pollen can only delay logind, up to its configured limit or five seconds, whichever is shorter. If the lock wasn’t confirmed in time, Pollen warns you on wake. Without logind, manual locks and Pollen’s own suspend checks still work.

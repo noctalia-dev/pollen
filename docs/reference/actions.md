@@ -67,6 +67,17 @@ Replace text in angle brackets with the value you want. Square brackets around a
 | `screencast-set-output [<output>]` | Share the focused output, or the selected output. |
 | `screencast-set-window [<window-id>]` | Share the focused window, or the selected window. |
 
+## Screenshots
+
+While Pollen Desktop is running, these follow your [screenshot settings](../screenshots.md). `--pipe` sends the PNG to your command instead.
+
+| Action | Meaning |
+| --- | --- |
+| `screenshot-all [--pipe <command>]` | Capture all displays in one image. |
+| `screenshot-output [<output>] [--pipe <command>]` | Capture the focused display, or the named one. |
+| `screenshot-region [--pipe <command>]` | Select a region of the desktop. |
+| `screenshot-window [--pipe <command>]` | Capture the focused window. |
+
 ## Focus
 
 | Action | Meaning |

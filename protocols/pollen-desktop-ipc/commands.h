@@ -3,6 +3,26 @@
 #include <string_view>
 
 namespace pollen::desktop::ipc::cmd {
+  inline constexpr std::string_view annotate = "annotate";
+  inline constexpr std::string_view annotateFlag = "--annotate";
+  inline constexpr std::string_view colorPick = "color-pick";
+  inline constexpr std::string_view screenshotAnnotate = "screenshot-annotate";
+  inline constexpr std::string_view screenshotOutput = "screenshot-output";
+  inline constexpr std::string_view screenshotRegion = "screenshot-region";
+  inline constexpr std::string_view brightnessDown = "brightness-down";
+  inline constexpr std::string_view brightnessUp = "brightness-up";
+  inline constexpr std::string_view mediaNext = "media-next";
+  inline constexpr std::string_view mediaPause = "media-pause";
+  inline constexpr std::string_view mediaPlay = "media-play";
+  inline constexpr std::string_view mediaPrevious = "media-previous";
+  inline constexpr std::string_view mediaStop = "media-stop";
+  inline constexpr std::string_view mediaToggle = "media-toggle";
+  inline constexpr std::string_view micMuteToggle = "mic-mute-toggle";
+  inline constexpr std::string_view micVolumeDown = "mic-volume-down";
+  inline constexpr std::string_view micVolumeUp = "mic-volume-up";
+  inline constexpr std::string_view volumeDown = "volume-down";
+  inline constexpr std::string_view volumeMuteToggle = "volume-mute-toggle";
+  inline constexpr std::string_view volumeUp = "volume-up";
   inline constexpr std::string_view recordingPause = "recording-pause";
   inline constexpr std::string_view recordingPauseToggle = "recording-pause-toggle";
   inline constexpr std::string_view recordingResume = "recording-resume";
@@ -41,6 +61,7 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view wifiEnable = "wifi-enable";
   inline constexpr std::string_view wifiDisable = "wifi-disable";
   inline constexpr std::string_view panelOpen = "panel-open";
+  inline constexpr std::string_view panelToggle = "panel-toggle";
   inline constexpr std::string_view wallpaperPanel = "wallpaper";
   inline constexpr std::string_view wallpaperSet = "wallpaper-set";
   inline constexpr std::string_view dismissWelcome = "dismiss-welcome";

@@ -15,7 +15,6 @@ void registerSessionIpc(IpcService& ipc, SessionActionRunner& runner, ConfigServ
       return {};
     });
   };
-  bindAction(msg::sessionLock, &SessionActionRunner::lock, "lock failed");
   bindAction(msg::sessionSuspend, &SessionActionRunner::requestSuspendDetached, "suspend failed");
   bindAction(msg::sessionReboot, &SessionActionRunner::requestRebootDetached, "reboot failed");
   bindAction(msg::sessionShutdown, &SessionActionRunner::requestShutdownDetached, "shutdown failed");

@@ -651,7 +651,7 @@ namespace pollen {
     if (action && actionName(command) != action->name) {
       command = action->name;
       if (!release && !m_index && command.starts_with(kDesktopCommand)) {
-        m_draft.repeat = false;
+        m_draft.repeat = action->repeats;
       }
       if (scratchpadTarget(command)) {
         const auto targets = m_host.model.scratchpadTargets();

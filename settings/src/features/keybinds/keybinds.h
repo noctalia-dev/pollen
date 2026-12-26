@@ -21,6 +21,8 @@ namespace pollen {
 
   struct ActionInfo {
     std::string name, arguments, description, group;
+    // Whether a new shortcut for this desktop command keeps firing while its keys are held.
+    bool repeats = false;
 
     std::string title() const;
     std::optional<ActionToggle> toggle() const;
