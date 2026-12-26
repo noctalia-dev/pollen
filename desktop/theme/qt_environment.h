@@ -10,11 +10,15 @@
 
 namespace pollen::desktop::theme {
   // Direct launches and GIO callbacks share these defaults. The Desktop environment stays unchanged.
-  inline std::atomic_bool qtSchemeActive{false};
+  enum class QtColors { Default, Account, Session };
+  inline std::atomic<QtColors> qtColors{QtColors::Default};
   inline std::atomic<std::shared_ptr<const std::string>> qtWidgetStyle;
   inline constexpr char kQtStyleOverride[] = "QT_STYLE_OVERRIDE";
   inline constexpr char kQtPlatformTheme[] = "QT_QPA_PLATFORMTHEME";
   inline constexpr char kKdeSessionVersion[] = "KDE_SESSION_VERSION";
+  inline constexpr char kConfigDirs[] = "XDG_CONFIG_DIRS";
+
+  inline std::string qtSessionDirectory() { return std::string(g_get_user_runtime_dir()) + "/pollen-qt"; }
 
   inline const char* qtStyleOverride() {
     const char* style = g_getenv(kQtStyleOverride);
@@ -32,13 +36,22 @@ namespace pollen::desktop::theme {
     }
     // Emit only defaults we own so the session leaves explicit values alone on logout.
     const char* platform = g_getenv(kQtPlatformTheme);
-    if (qtSchemeActive && !qtPlatformOverridden(platform)) {
+    const auto colors = qtColors.load();
+    if (colors != QtColors::Default && !qtPlatformOverridden(platform)) {
       if (!platform || !*platform) {
         env.push_back({kQtPlatformTheme, "kde"});
       }
       // The built-in Qt KDE theme checks the version before reading kdeglobals.
       if (const char* version = g_getenv(kKdeSessionVersion); !version || !*version) {
         env.push_back({kKdeSessionVersion, "6"});
+      }
+      if (colors == QtColors::Session) {
+        const char* configured = g_getenv(kConfigDirs);
+        const std::string_view dirs = configured && *configured ? configured : "/etc/xdg";
+        const auto prefix = qtSessionDirectory() + ":";
+        if (!dirs.starts_with(prefix) && dirs.find_first_of("\r\n") == std::string_view::npos) {
+          env.push_back({kConfigDirs, prefix + std::string(dirs)});
+        }
       }
     }
     return env;

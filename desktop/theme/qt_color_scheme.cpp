@@ -5,7 +5,6 @@
 #include "core/log.h"
 #include "icons/freedesktop_key_file.h"
 #include "theme/kde_color_notify.h"
-#include "theme/kde_config.h"
 #include "theme/qt_environment.h"
 #include "theme/qt_widget_style.h"
 #include "theme/theme_service.h"
@@ -19,6 +18,7 @@
 #include <optional>
 #include <ranges>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 namespace pollen::desktop::theme {
@@ -90,9 +90,6 @@ namespace pollen::desktop::theme {
     using Values = KdeConfig::Values;
 
     bool hasPlasmaTheme() {
-      if (qtPlatformOverridden()) {
-        return false;
-      }
       const auto installed = [](const fs::path& plugins) {
         return plugins.is_absolute()
             && g_file_test((plugins / "platformthemes/KDEPlasmaPlatformTheme6.so").c_str(), G_FILE_TEST_IS_REGULAR);
@@ -171,11 +168,6 @@ namespace pollen::desktop::theme {
             }
             // The file stem identifies the installed scheme, even if its metadata disagrees.
             result["General"]["ColorScheme"] = id;
-            // KColorSchemeManager treats UiSettings as an app override and
-            // ignores live changes. Only the startup fallback needs this key.
-            if (!hasPlasmaTheme()) {
-              result["UiSettings"]["ColorScheme"] = id;
-            }
             return result;
           }
         }
@@ -200,6 +192,53 @@ namespace pollen::desktop::theme {
           }
         }
       }
+      return true;
+    }
+
+    bool syncSession(const Values& colors, bool& changed) {
+      const auto dir = qtSessionDirectory();
+      const auto path = fs::path(dir) / "kdeglobals";
+      std::error_code ec;
+      // Never publish, replace or remove an account file through a linked directory.
+      const auto parent = fs::symlink_status(dir, ec);
+      if (!path.is_absolute()
+          || dir.find_first_of(":\r\n") != std::string::npos
+          || (parent.type() != fs::file_type::not_found && !fs::is_directory(parent))) {
+        return colors.empty();
+      }
+      const auto status = fs::symlink_status(path, ec);
+      if (colors.empty()) {
+        if (status.type() == fs::file_type::not_found) {
+          return true;
+        }
+        if (!fs::is_regular_file(status) || !fs::remove(path, ec)) {
+          return false;
+        }
+        changed = true;
+        return true;
+      }
+      if (!validColors(colors) || (status.type() != fs::file_type::not_found && !fs::is_regular_file(status))) {
+        return false;
+      }
+
+      // KConfig reads account settings last. Mark only our color keys immutable
+      // in this session's search path (test_session_qt_isolation).
+      Values scoped;
+      for (const auto& [group, entries] : colors) {
+        for (const auto& [key, value] : entries) {
+          scoped[group][key + "[$i]"] = value;
+        }
+      }
+      const auto text = KdeConfig{}.serialize(scoped);
+      g_autofree char* previous = nullptr;
+      if (g_file_get_contents(path.c_str(), &previous, nullptr, nullptr) && text == previous) {
+        return true;
+      }
+      if (g_mkdir_with_parents(dir.c_str(), 0700) != 0
+          || !g_file_set_contents_full(path.c_str(), text.c_str(), -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, nullptr)) {
+        return false;
+      }
+      changed = true;
       return true;
     }
 
@@ -304,7 +343,7 @@ namespace pollen::desktop::theme {
     }
   }
 
-  QtColorScheme::Result QtColorScheme::sync(const std::string& id) {
+  QtColorScheme::Result QtColorScheme::syncAccount(const std::string& id, Values colors, bool& changed) {
     if (!m_config.stateParseError().empty() || !m_config.stateOwnerValid(kOwner)) {
       return Result::Failed;
     }
@@ -312,8 +351,8 @@ namespace pollen::desktop::theme {
     if (!previous && m_config.stateContains(kOwner, kBackup)) {
       return Result::Failed;
     }
-    if (!previous && id.empty()) {
-      return Result::Inactive;
+    if (!previous && colors.empty()) {
+      return Result::Ready;
     }
 
     const auto path = fs::path(g_get_user_config_dir()) / "kdeglobals";
@@ -333,15 +372,15 @@ namespace pollen::desktop::theme {
       return Result::Failed;
     }
     auto updated = document->values;
-    Selection next{.existed = exists, .applied = palette(id)};
+    Selection next{.existed = exists, .applied = std::move(colors)};
     if (previous) {
       const auto saved = decode(*previous);
       if (!saved) {
         return Result::Failed;
       }
       next.existed = saved->existed;
-      const bool changed = restore(updated, *saved);
-      if (changed
+      const bool external = restore(updated, *saved);
+      if (external
           && !id.empty()
           && (!m_choice || *m_choice == id)
           && saved->applied.at("General").at("ColorScheme") == id) {
@@ -371,14 +410,12 @@ namespace pollen::desktop::theme {
         }
         return Result::Failed;
       }
-      if (const auto error = notifyKdeColorSchemeChanged(); !error.empty()) {
-        kLog.warn("Applied Qt colors but could not notify applications: {}", error);
-      }
+      changed = true;
     }
     if (!active && previous && !m_config.clearStateOwner(kOwner)) {
       return Result::Failed;
     }
-    return active ? Result::Applied : Result::Inactive;
+    return Result::Ready;
   }
 
   ipc::qt::Catalog QtColorScheme::catalog() const {
@@ -413,11 +450,39 @@ namespace pollen::desktop::theme {
   }
 
   void QtColorScheme::apply(const std::string& id) {
-    m_result = sync(id);
+    auto colors = palette(id);
+    // Pausing account writes must not leave new apps with just a widget
+    // style and no platform palette (test_session_appearance).
+    auto target = colors.empty() ? QtColors::Default : QtColors::Account;
+    bool changed = false;
+    if (!colors.empty() && hasPlasmaTheme()) {
+      // Release a previous account selection only after publishing the private palette.
+      if (!syncSession(colors, changed)) {
+        m_result = Result::Failed;
+      } else {
+        target = QtColors::Session;
+        m_result = syncAccount({}, {}, changed);
+      }
+    } else {
+      // KColorSchemeManager treats UiSettings as an app override and ignores
+      // live changes. Only the startup fallback needs this key.
+      if (target == QtColors::Account) {
+        colors["UiSettings"]["ColorScheme"] = id;
+      }
+      m_result = syncAccount(id, std::move(colors), changed);
+      if (!syncSession({}, changed)) {
+        m_result = Result::Failed;
+      }
+    }
     m_choice = id;
-    qtSchemeActive = m_result == Result::Applied;
+    qtColors = target;
     if (m_result == Result::Failed) {
       kLog.warn("Could not update the Qt color scheme in kdeglobals");
+    }
+    if (changed) {
+      if (const auto error = notifyKdeColorSchemeChanged(); !error.empty()) {
+        kLog.warn("Applied Qt colors but could not notify applications: {}", error);
+      }
     }
   }
 

@@ -74,9 +74,13 @@ Run `pollen-theme --help` to see how to generate palettes and render templates f
 
 Built-in templates write a separate theme file. Umbriel and Luciole read `pollen-theme.toml` in their own configuration folders. Your [Umbriel colors](borders.md#colors) and [Luciole colors](luciole-colors.md) take priority over generated colors.
 
-The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Enabling it leaves the selected scheme unchanged. An empty `theme.qt_color_scheme` inherits the scheme from `kdeglobals` in the XDG configuration directories. An explicit selection updates color entries in `$XDG_CONFIG_HOME/kdeglobals`. Reset restores the previous values for entries that still match Pollen’s last write.
+The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Enabling it leaves the selected scheme unchanged. An empty `theme.qt_color_scheme` inherits the scheme from `kdeglobals` in the XDG configuration directories.
 
-When you select **Pollen** and enable the Qt template, Pollen creates a missing scheme file at sign-in before startup apps launch. After applying a scheme, Pollen supplies `QT_QPA_PLATFORMTHEME=kde` and a default `KDE_SESSION_VERSION=6` unless you specify another Qt platform theme.
+With Plasma’s Qt 6 platform theme installed, an explicit selection writes color keys to `$XDG_RUNTIME_DIR/pollen-qt/kdeglobals`. Pollen prepends that directory to `XDG_CONFIG_DIRS` for apps in the session. Reset removes the file. Other sessions keep their own colors.
+
+Qt’s built-in KDE theme uses the shared `$XDG_CONFIG_HOME/kdeglobals` instead. Pollen backs up the color entries it changes. When you reset the selection or install Plasma integration, Pollen restores entries that still match its last write and keeps later edits.
+
+When you select **Pollen** and enable the Qt template, Pollen creates a missing scheme file at sign-in before startup apps launch. Selecting an available scheme supplies `QT_QPA_PLATFORMTHEME=kde` and a default `KDE_SESSION_VERSION=6` unless you specify another Qt platform theme. These defaults remain in effect if Pollen pauses updates to shared colors.
 
 Pollen notifies running apps over the session bus when it writes or restores colors. Apps using Plasma’s Qt 6 platform theme can follow live changes. Pollen checks `QT_PLUGIN_PATH` and system plugin directories for that theme. With Qt’s built-in fallback, reopen apps to load the new colors.
 

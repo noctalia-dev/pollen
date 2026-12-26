@@ -16,12 +16,36 @@ profile='@PROFILE@'
 # environment to recompute them on a change or reset (test_session_appearance).
 appearance() {
   operation=$1
+  config_dirs=inherit
   set --
   while IFS= read -r entry; do
     case "$entry" in
       QT_STYLE_OVERRIDE=?*) current=${QT_STYLE_OVERRIDE-} ;;
       QT_QPA_PLATFORMTHEME=kde) current=${QT_QPA_PLATFORMTHEME-} ;;
       KDE_SESSION_VERSION=6) current=${KDE_SESSION_VERSION-} ;;
+      unset-XDG_CONFIG_DIRS) config_dirs=unset; continue ;;
+      empty-XDG_CONFIG_DIRS) config_dirs=empty; continue ;;
+      XDG_CONFIG_DIRS=/*:?*)
+        current=${XDG_CONFIG_DIRS-}
+        # Desktop prepends one private directory. Preserve the original search
+        # path for Desktop restarts and for other sessions after logout.
+        if [ "$operation" = login ]; then
+          [ "${entry#*:}" = "${XDG_CONFIG_DIRS:-/etc/xdg}" ] || continue
+          if [ -z "$current" ]; then
+            config_dirs=${XDG_CONFIG_DIRS+empty}
+            POLLEN_SESSION_APPEARANCE="${config_dirs:-unset}-XDG_CONFIG_DIRS
+$POLLEN_SESSION_APPEARANCE"
+          fi
+          config_dirs=publish
+        elif [ "$config_dirs" != unset ]; then
+          [ "$current" = "${entry#*=}" ] || continue
+          XDG_CONFIG_DIRS=${entry#*:}
+          if [ "$config_dirs" = empty ]; then XDG_CONFIG_DIRS=; fi
+          export XDG_CONFIG_DIRS
+          config_dirs=restore
+          continue
+        fi
+        ;;
       *) continue ;;
     esac
     name=${entry%%=*}
@@ -45,6 +69,7 @@ EOF
   if [ "$mode" = direct ] && [ "$operation" = login ]; then
     set -- ${QT_STYLE_OVERRIDE+QT_STYLE_OVERRIDE} ${QT_QPA_PLATFORMTHEME+QT_QPA_PLATFORMTHEME} \
       ${KDE_SESSION_VERSION+KDE_SESSION_VERSION} ${GTK_THEME+GTK_THEME}
+    if [ "$config_dirs" = publish ]; then set -- "$@" XDG_CONFIG_DIRS; fi
   fi
   # A later override may have replaced every default. Still retire the marker.
   [ "$#" -gt 0 ] || [ -n "${POLLEN_SESSION_APPEARANCE:-}" ] || return 0
@@ -54,11 +79,18 @@ EOF
     dinit:login) dinitctl --user --quiet setenv "$@" POLLEN_SESSION_APPEARANCE ;;
     dinit:logout) dinitctl --user --quiet unsetenv "$@" POLLEN_SESSION_APPEARANCE ;;
   esac || echo 'pollen-session: Could not update application appearance in the user manager' >&2
-  [ "$#" -gt 0 ] || return 0
   if [ "$operation" = logout ]; then
     # D-Bus can only replace an activation variable, so clear it on logout.
     for name do export "$name="; done
+    if [ "$config_dirs" = restore ]; then
+      case "$mode" in
+        systemd) systemctl --user import-environment XDG_CONFIG_DIRS ;;
+        dinit) dinitctl --user --quiet setenv XDG_CONFIG_DIRS ;;
+      esac || echo 'pollen-session: Could not restore XDG_CONFIG_DIRS in the user manager' >&2
+      set -- "$@" XDG_CONFIG_DIRS
+    fi
   fi
+  [ "$#" -gt 0 ] || return 0
   if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "${XDG_RUNTIME_DIR:-}/bus" ]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
   fi

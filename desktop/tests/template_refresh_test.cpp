@@ -154,6 +154,20 @@ namespace {
     fs::remove(file);
     TEST_CHECK(applyKdeColorScheme(scheme).success);
     expectUpdates(4);
+    const auto plugins = root / "plugins";
+    fs::create_directories(plugins / "platformthemes");
+    std::ofstream(plugins / "platformthemes/KDEPlasmaPlatformTheme6.so");
+    setenv("QT_PLUGIN_PATH", plugins.c_str(), 1);
+    qt.apply("pollen-theme");
+    expectUpdates(5);
+    qt.apply("pollen-theme");
+    expectUpdates(5);
+    std::ofstream(scheme) << "[Colors:Window]\nBackgroundNormal=56,67,78\n";
+    qt.apply("pollen-theme");
+    expectUpdates(6);
+    qt.apply("");
+    expectUpdates(7);
+    TEST_CHECK(fs::exists(file) && !fs::exists(root / "pollen-qt/kdeglobals"));
   }
 
   void testQtColorSchemes(const fs::path& root, const fs::path& generator) {
@@ -200,7 +214,7 @@ namespace {
     TEST_CHECK(active->file.value("General", "ColorScheme") == "NightSky");
     TEST_CHECK(active->file.value("Colors:Header][Inactive", "BackgroundNormal") == "1,2,3");
     TEST_CHECK(active->file.value("Icons", "Theme") == "Original");
-    // Installing Plasma integration releases an earlier startup override.
+    // Installing Plasma integration releases an earlier shared selection.
     const auto plugins = root / "qt/plugins";
     fs::create_directories(plugins / "platformthemes");
     std::ofstream(plugins / "platformthemes/KDEPlasmaPlatformTheme6.so");
@@ -209,8 +223,21 @@ namespace {
     live.apply("NightSky");
     active = freedesktop::parseKeyFile(file);
     TEST_CHECK(active && !active->file.section("UiSettings"));
-    TEST_CHECK(active->file.value("General", "ColorScheme") == "NightSky");
+    TEST_CHECK(!active->file.section("General") && active->file.value("Icons", "Theme") == "Original");
+    const auto scoped = root / "pollen-qt/kdeglobals";
+    auto privateColors = freedesktop::parseKeyFile(scoped);
+    TEST_CHECK(privateColors && privateColors->file.value("General", "ColorScheme[$i]") == "NightSky");
+    TEST_CHECK(privateColors->file.value("Colors:Header][Inactive", "BackgroundNormal[$i]") == "1,2,3");
+    TEST_CHECK(!privateColors->file.section("Icons") && !privateColors->file.section("UiSettings"));
+    TEST_CHECK(live.catalog().current == "Other");
+    g_autoptr(GAppLaunchContext) context = g_app_launch_context_new();
+    applyQtEnvironment(context);
+    g_auto(GStrv) child = g_app_launch_context_get_environment(context);
+    const auto dirs = scoped.parent_path().string() + ":" + (root / "system").string();
+    TEST_CHECK(g_strcmp0(g_environ_getenv(child, "XDG_CONFIG_DIRS"), dirs.c_str()) == 0);
+    TEST_CHECK(g_strcmp0(std::getenv("XDG_CONFIG_DIRS"), (root / "system").c_str()) == 0);
     live.apply("");
+    TEST_CHECK(!fs::exists(scoped) && qtLaunchEnvironment().empty());
     std::ofstream(file, std::ios::app) << "[UiSettings]\nColorScheme=Personal\n";
     live.apply("NightSky");
     active = freedesktop::parseKeyFile(file);
@@ -223,7 +250,7 @@ namespace {
     std::ofstream(file) << "[Icons]\nTheme=Original\n";
     live.apply("NightSky");
     active = freedesktop::parseKeyFile(file);
-    TEST_CHECK(active && !active->file.section("UiSettings"));
+    TEST_CHECK(active && !active->file.section("UiSettings") && fs::exists(scoped));
     live.apply("");
     fs::remove_all(systemPlugins);
     qt.apply("NightSky");
@@ -310,18 +337,18 @@ namespace {
     ConfigService reloaded;
     QtColorScheme restarted(reloaded);
     restarted.apply("NightSky");
-    TEST_CHECK(restarted.catalog().changedExternally && background() == "9,8,7");
+    TEST_CHECK(restarted.catalog().changedExternally && background() == "9,8,7" && qtLaunchEnvironment().size() == 2);
     restarted.apply("");
     restored = freedesktop::parseKeyFile(file);
     TEST_CHECK(restored && background() == "9,8,7" && !restored->file.section("UiSettings"));
     TEST_CHECK(restored->file.value("Icons", "Theme") == "Later");
     fs::permissions(file, fs::perms::owner_read);
     restarted.apply("Other");
-    TEST_CHECK(restarted.catalog().failed && qtLaunchEnvironment().empty() && background() == "9,8,7");
+    TEST_CHECK(restarted.catalog().failed && qtLaunchEnvironment().size() == 2 && background() == "9,8,7");
     fs::permissions(file, fs::perms::owner_all);
     std::ofstream(file) << "[General]\nColorScheme[$i]=Keep\n";
     restarted.apply("Other");
-    TEST_CHECK(restarted.catalog().failed && qtLaunchEnvironment().empty());
+    TEST_CHECK(restarted.catalog().failed && qtLaunchEnvironment().size() == 2);
     std::ofstream(file) << "broken";
     restarted.apply("Other");
     TEST_CHECK(restarted.catalog().failed && read(file) == "broken");

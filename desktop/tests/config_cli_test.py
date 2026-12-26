@@ -17,6 +17,7 @@ class DesktopConfig(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(
             ('POLLEN_DESKTOP_', 'WAYLAND_', 'DBUS_', 'DISPLAY'))}
         self.env['HOME'] = str(self.root)
+        self.env.pop('QT_PLUGIN_PATH', None)
         for name in ('RUNTIME_DIR', 'CONFIG_HOME', 'CACHE_HOME', 'DATA_HOME', 'STATE_HOME', 'DATA_DIRS', 'CONFIG_DIRS'):
             directory = self.root / name
             directory.mkdir(mode=0o700)
@@ -117,10 +118,73 @@ class DesktopConfig(unittest.TestCase):
         self.assertEqual(self.cli('--session-appearance').stdout, '')
         del self.env['QT_QPA_PLATFORMTHEME']
         colors.write_text(colors.read_text().replace('12,23,34', '1,2,3'))
-        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.assertCountEqual(self.cli('--session-appearance').stdout.splitlines(),
+                              ['QT_QPA_PLATFORMTHEME=kde', 'KDE_SESSION_VERSION=6'])
+        self.assertIn('BackgroundNormal=1,2,3', colors.read_text())
         self.overrides.unlink()
         self.assertEqual(self.cli('--session-appearance').stdout, '')
         self.assertIn('BackgroundNormal=1,2,3', colors.read_text())
+
+    def test_session_qt_isolation(self):
+        self.env.update(GSETTINGS_BACKEND='memory', QT_QPA_PLATFORMTHEME='', KDE_SESSION_VERSION='',
+                        QT_STYLE_OVERRIDE='', XDG_CONFIG_DIRS='/custom path:/etc/xdg')
+        plugins = self.root / 'plugins'
+        (plugins / 'platformthemes').mkdir(parents=True)
+        (plugins / 'platformthemes/KDEPlasmaPlatformTheme6.so').touch()
+        self.env['QT_PLUGIN_PATH'] = str(plugins)
+        account = self.root / 'CONFIG_HOME/kdeglobals'
+        account.write_text('[General]\nColorScheme=BreezeLight\n[Icons]\nTheme=Original\n')
+        scoped = self.root / 'RUNTIME_DIR/pollen-qt/kdeglobals'
+        self.overrides.parent.mkdir()
+        self.overrides.write_text('[theme]\nqt_widget_style="Fusion"\nqt_color_scheme="pollen-theme"\n'
+                                  '[theme.templates]\nbuiltin_ids=["qt"]\n')
+        defaults = ['QT_STYLE_OVERRIDE=Fusion', 'QT_QPA_PLATFORMTHEME=kde', 'KDE_SESSION_VERSION=6']
+        path = f'XDG_CONFIG_DIRS={scoped.parent}:'
+        self.assertCountEqual(self.cli('--session-appearance').stdout.splitlines(),
+                              defaults + [path + '/custom path:/etc/xdg'])
+        self.assertIn('ColorScheme[$i]=pollen-theme', scoped.read_text())
+        self.assertIn('BackgroundNormal[$i]=', scoped.read_text())
+        self.assertNotIn('[UiSettings]', scoped.read_text())
+        self.assertEqual(account.read_text(), '[General]\nColorScheme=BreezeLight\n[Icons]\nTheme=Original\n')
+
+        # A later Plasma login must not pause or replace Pollen's colors.
+        other = '[General]\nColorScheme=BreezeDark\n[Colors:View]\nBackgroundNormal=1,2,3\n'
+        account.write_text(other)
+        account.chmod(0o400)
+        del self.env['XDG_CONFIG_DIRS']
+        self.assertCountEqual(self.cli('--session-appearance').stdout.splitlines(), defaults + [path + '/etc/xdg'])
+        self.env.update(QT_QPA_PLATFORMTHEME='qt6ct', QT_STYLE_OVERRIDE='Darkly')
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.overrides.unlink()
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.assertFalse(scoped.exists())
+        self.assertEqual(account.read_text(), other)
+
+    def test_session_qt_upgrade(self):
+        self.env.update(GSETTINGS_BACKEND='memory', QT_QPA_PLATFORMTHEME='', KDE_SESSION_VERSION='',
+                        QT_STYLE_OVERRIDE='')
+        account = self.root / 'CONFIG_HOME/kdeglobals'
+        account.write_text('[General]\nColorScheme=BreezeDark\n[Colors:View]\nBackgroundNormal=12,23,34\n')
+        self.overrides.parent.mkdir()
+        self.overrides.write_text('[theme]\nqt_color_scheme="pollen-theme"\n[theme.templates]\nbuiltin_ids=["qt"]\n')
+        self.cli('--session-appearance')
+        self.assertIn('[UiSettings]', account.read_text())
+        account.write_text(account.read_text().replace('ColorScheme=pollen-theme', 'ColorScheme=Other', 1))
+
+        plugins = self.root / 'plugins'
+        (plugins / 'platformthemes').mkdir(parents=True)
+        (plugins / 'platformthemes/KDEPlasmaPlatformTheme6.so').touch()
+        self.env['QT_PLUGIN_PATH'] = str(plugins)
+        scoped = self.root / 'RUNTIME_DIR/pollen-qt'
+        self.assertIn(f'XDG_CONFIG_DIRS={scoped}:', self.cli('--session-appearance').stdout)
+        self.assertEqual(account.read_text(), '[General]\nColorScheme=Other\n[Colors:View]\nBackgroundNormal=12,23,34\n')
+        # A failed private write must never redirect Pollen to the shared file.
+        scoped.rename(scoped.with_name('saved'))
+        scoped.symlink_to(account.parent)
+        self.assertNotIn('XDG_CONFIG_DIRS=', self.cli('--session-appearance').stdout)
+        self.overrides.unlink()
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.assertIn('ColorScheme=Other', account.read_text())
 
     def test_session_qt_template(self):
         self.env.update(GSETTINGS_BACKEND='memory', QT_STYLE_OVERRIDE='')

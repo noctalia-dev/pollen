@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pollen-desktop-ipc/qt.h"
+#include "theme/kde_config.h"
 
 #include <optional>
 #include <string>
@@ -18,8 +19,8 @@ namespace pollen::desktop::theme {
   private:
     ConfigService& m_config;
     std::optional<std::string> m_choice;
-    enum class Result { Applied, Inactive, ChangedExternally, Failed };
-    Result m_result = Result::Inactive;
-    Result sync(const std::string& id);
+    enum class Result { Ready, ChangedExternally, Failed };
+    Result m_result = Result::Ready;
+    Result syncAccount(const std::string& id, KdeConfig::Values colors, bool& changed);
   };
 } // namespace pollen::desktop::theme

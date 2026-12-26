@@ -160,6 +160,49 @@ echo "${0##*/} $* [${QT_STYLE_OVERRIDE-unset}]" >> "$HOME/calls"
                                      **(defaults | {'QT_QPA_PLATFORMTHEME': 'gtk3'}))
                 self.assertEqual(actual, 'unset|gtk3|unset\n')
 
+    def test_qt_config_dirs(self):
+        private = self.root / 'session colors'
+        original = '/custom path:/etc/xdg'
+        bus = dict(DBUS_SESSION_BUS_ADDRESS='unix:path=/unused')
+        self.program(self.desktop, f"""#!/bin/sh
+if [ "${{1:-}}" = --session-appearance ]; then
+    echo "XDG_CONFIG_DIRS={private}:${{XDG_CONFIG_DIRS:-/etc/xdg}}"
+else
+    echo "${{XDG_CONFIG_DIRS-unset}}"
+fi
+""")
+        self.program(self.compositor, f'''#!{sys.executable}
+import json, os
+print(json.dumps([os.environ['XDG_CONFIG_DIRS'], os.environ['POLLEN_SESSION_APPEARANCE']]))
+''')
+        calls = self.root / 'calls'
+        for program in ('systemctl', 'dinitctl', 'dbus-update-activation-environment'):
+            self.program(self.session.with_name(program), '''#!/bin/sh
+echo "${0##*/} $* [${XDG_CONFIG_DIRS-unset}]" >> "$HOME/calls"
+''')
+        with socket.socket(socket.AF_UNIX) as sock:
+            path = str(self.root / 'ipc')
+            sock.bind(path)
+            for mode in ('direct', 'systemd', 'dinit'):
+                for inherited in ({}, dict(XDG_CONFIG_DIRS=''), dict(XDG_CONFIG_DIRS=original)):
+                    calls.write_text('')
+                    dirs, marker = json.loads(self.launch(mode, self.compositor, **inherited, **bus))
+                    previous = inherited.get('XDG_CONFIG_DIRS', '')
+                    self.assertEqual(dirs, f"{private}:{previous or '/etc/xdg'}")
+                    env = dict(XDG_CONFIG_DIRS=dirs, POLLEN_SESSION_APPEARANCE=marker, **bus)
+                    if mode == 'systemd':
+                        self.launch('--logout', **env)
+                    events = calls.read_text().splitlines()
+                    updates = [line for line in events if line.startswith('dbus-update-activation-environment ')]
+                    self.assertEqual(updates, [f'dbus-update-activation-environment XDG_CONFIG_DIRS [{dirs}]',
+                                               f'dbus-update-activation-environment XDG_CONFIG_DIRS [{previous}]'])
+                    if mode != 'direct' and inherited:
+                        self.assertIn(f' XDG_CONFIG_DIRS [{previous}]', events[-2])
+                    self.assertEqual(self.launch('--desktop', UMBRIEL_SOCKET=path, **env),
+                                     inherited.get('XDG_CONFIG_DIRS', 'unset') + '\n')
+                    env['XDG_CONFIG_DIRS'] = '/override'
+                    self.assertEqual(self.launch('--desktop', UMBRIEL_SOCKET=path, **env), '/override\n')
+
     def test_direct_appearance_from_login(self):
         self.program(self.session.with_name('dbus-update-activation-environment'), '''#!/bin/sh
 echo "$*" > "$HOME/activation"
