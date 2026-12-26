@@ -6,11 +6,11 @@ import subprocess
 from pathlib import Path
 
 UMBRIEL_CLIENTS = {"desktop", "settings"}
-CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter"}
+CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter", "luciole"}
 COMPONENTS = CPP_COMPONENTS | {"session"}
 APPS = COMPONENTS - {"toolkit"}
 BUILD_FILES = {"meson.build", "meson.options", "justfile", "VERSION", "third_party/meson.build"}
-NIX_FILES = {"flake.nix", "flake.lock", ".github/workflows/packaging.yml"}
+NIX_FILES = {"flake.nix", "flake.lock", ".github/workflows/packaging.yml", "packaging/nix/luciole.nix"}
 LINT_FILES = {
     ".clang-format", ".clang-tidy", ".github/workflows/lint.yml",
     ".github/scripts/lint.py", ".github/scripts/install-arch-deps.sh",

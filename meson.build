@@ -61,6 +61,7 @@ build_tests = get_option('tests').allowed()
 
 build_settings = get_option('settings').allowed()
 build_desktop = get_option('desktop').allowed()
+build_luciole = get_option('luciole').allowed()
 greeter_pam_dep = dependency('pam', required: get_option('greeter'))
 build_greeter = greeter_pam_dep.found()
 pam_service = get_option('pam_service')
@@ -70,7 +71,7 @@ if pam_service in ['', '.', '..'] or _pam_name != _pam_name.underscorify()
 endif
 
 generated_headers = []
-if get_option('toolkit') or build_settings or build_desktop or build_greeter
+if get_option('toolkit') or build_settings or build_desktop or build_greeter or build_luciole
   wayland_scanner = find_program('wayland-scanner')
   wayland_protocols_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
   if get_option('toolkit_libdir') == '' or build_desktop
@@ -101,6 +102,11 @@ endif
 if build_greeter
   subdir('greeter')
   generated_headers += greeter_protocol_headers
+endif
+
+if build_luciole
+  subdir('luciole')
+  generated_headers += luciole_protocol_headers
 endif
 
 if get_option('session').allowed()

@@ -1,6 +1,7 @@
 { pkgs, packages }:
 let
   inherit (packages)
+    luciole
     pollen-toolkit
     pollen-settings
     pollen-desktop
@@ -9,14 +10,22 @@ let
     ;
   shell =
     component: inputsFrom:
+    let
+      withLuciole = pkgs.lib.elem luciole inputsFrom;
+    in
     pkgs.mkShell {
       inherit inputsFrom;
       POLLEN_COMPONENT = component;
       # `just run` starts the build-tree binary without the installed GIO wrapper.
-      shellHook = pkgs.lib.optionalString (pkgs.lib.elem pollen-desktop inputsFrom) ''
-        export XDG_DATA_DIRS="$GSETTINGS_SCHEMAS_PATH:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-        export GIO_EXTRA_MODULES="${pkgs.dconf.lib}/${pkgs.glib.gioModuleDir}''${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
-      '';
+      shellHook =
+        pkgs.lib.optionalString (pkgs.lib.elem pollen-desktop inputsFrom) ''
+          export XDG_DATA_DIRS="$GSETTINGS_SCHEMAS_PATH:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+          export GIO_EXTRA_MODULES="${pkgs.dconf.lib}/${pkgs.glib.gioModuleDir}''${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
+        ''
+        + pkgs.lib.optionalString withLuciole ''
+          export XDG_DATA_DIRS="''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:${luciole.dataDirs}"
+          export GIO_EXTRA_MODULES="''${GIO_EXTRA_MODULES:+$GIO_EXTRA_MODULES:}${luciole.gioModules}"
+        '';
       # Meson's debug and sanitizer builds use -O0, which glibc fortify rejects.
       hardeningDisable = [
         "fortify"
@@ -31,16 +40,22 @@ let
           nixfmt
           gdb
         ]
-        ++ lib.optional (lib.elem pollen-settings inputsFrom) nodejs;
+        ++ lib.optional (lib.elem pollen-settings inputsFrom) nodejs
+        ++ lib.optionals withLuciole ([ dbus glib.bin ] ++ luciole.helpers);
     };
 in
 {
   default = shell "" [
+    luciole
     pollen-toolkit
     pollen-settings
     pollen-desktop
     pollen-greeter
     pollen-session
+  ];
+  luciole = shell "luciole" [
+    pollen-toolkit
+    luciole
   ];
   pollen-toolkit = shell "toolkit" [ pollen-toolkit ];
   pollen-greeter = shell "greeter" [

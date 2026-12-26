@@ -2,6 +2,7 @@ option('toolkit', type: 'boolean', value: false, description: 'Build the toolkit
 option('toolkit_libdir', type: 'string', value: '', description: 'Link to the private toolkit built from this release')
 option('settings', type: 'feature', value: 'auto', description: 'Build Pollen Settings')
 option('desktop', type: 'feature', value: 'auto', description: 'Build Pollen Desktop')
+option('luciole', type: 'feature', value: 'auto', description: 'Build Luciole, the file manager')
 option('session', type: 'feature', value: 'auto', description: 'Install the Pollen Wayland session')
 option('greeter', type: 'feature', value: 'auto', description: 'Build Pollen Greeter and its PAM helper')
 option('pam_service', type: 'string', value: 'login', description: 'PAM service name for unlocking the session')
