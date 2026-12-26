@@ -87,17 +87,13 @@ namespace {
     ~ScopedFlag() { value = previous; }
   };
 
-  Button::ButtonPalette tabPalette(bool inactive) {
+  // Only the focused pane's tab carries the primary selection tint.
+  Button::ButtonPalette tabPalette(bool unfocused) {
     auto palette = Button::defaultPalette(ButtonVariant::Ghost);
-    palette.hover.bg = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
-    palette.hover.label = colorSpecFromRole(ColorRole::OnSurface);
-    palette.pressed.bg = colorSpecFromRole(ColorRole::SurfaceContainerHighest);
-    palette.pressed.label = colorSpecFromRole(ColorRole::OnSurface);
-    if (inactive) {
-      const auto fill = colorSpecFromRole(ColorRole::PrimaryContainer);
-      palette.selected = Button::ButtonStateColors{
-          .bg = fill, .border = fill, .label = colorSpecFromRole(ColorRole::OnPrimaryContainer)
-      };
+    if (unfocused) {
+      const auto fill = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
+      palette.selected =
+          Button::ButtonStateColors{.bg = fill, .border = fill, .label = colorSpecFromRole(ColorRole::OnSurface)};
     }
     return palette;
   }
@@ -1825,7 +1821,7 @@ bool WorkspaceApplication::stripPointer(Host& host, const PointerEvent& event, f
         continue;
       }
       child = true;
-      const auto* close = bar->closeButtons.at(tab).first;
+      const auto* close = bar->closeButtons.at(tab);
       if (event.button != BTN_MIDDLE && close->visible() && close->containsScenePoint(x, y)) {
         break;
       }
@@ -1997,20 +1993,6 @@ void WorkspaceApplication::tabMenu(Host& host, luciole::TabId tab, float x, floa
   );
 }
 
-Button::ButtonPalette WorkspaceApplication::closeTabPalette(ColorRole foreground) {
-  const bool selected = foreground == ColorRole::OnPrimary;
-  const auto background =
-      colorSpecFromRole(selected ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHighest);
-  const auto label = colorSpecFromRole(selected ? ColorRole::OnPrimaryContainer : ColorRole::OnSurface);
-  auto colors = Button::defaultPalette(ButtonVariant::Ghost);
-  colors.normal.label = colorSpecFromRole(foreground);
-  colors.hover.bg = background;
-  colors.hover.label = label;
-  colors.pressed.bg = background;
-  colors.pressed.label = label;
-  return colors;
-}
-
 void WorkspaceApplication::rebuildBar(Host& host, TabBar& bar, const luciole::TabPane& pane) {
   std::vector<std::pair<luciole::TabId, std::string>> labels;
   if (!host.chooser && (pane.tabs.size() > 1 || (pane.selected && m_defaults.alwaysShowTabBar))) {
@@ -2057,7 +2039,6 @@ void WorkspaceApplication::rebuildBar(Host& host, TabBar& bar, const luciole::Ta
          .controlHeight = Style::controlHeightSm,
          .contentAlign = ButtonContentAlign::Start,
          .variant = ButtonVariant::Ghost,
-         .customPalette = tabPalette(false),
          .minWidth = 96.0F,
          .maxWidth = 200.0F,
          .paddingV = 0.0F,
@@ -2076,7 +2057,6 @@ void WorkspaceApplication::rebuildBar(Host& host, TabBar& bar, const luciole::Ta
     );
     bar.buttons.emplace_back(id, button);
     Button* close = nullptr;
-    const auto foreground = id == pane.selected ? ColorRole::OnPrimary : ColorRole::OnSurface;
     tab->addChild(
         ui::button(
             {.out = &close,
@@ -2084,7 +2064,6 @@ void WorkspaceApplication::rebuildBar(Host& host, TabBar& bar, const luciole::Ta
              .glyphSize = Style::baseGlyphSize,
              .controlHeight = kTabCloseSize,
              .variant = ButtonVariant::Ghost,
-             .customPalette = closeTabPalette(foreground),
              .tooltip = i18n::tr("app.tab.close-tooltip"),
              .followsCloseButtons = true,
              .minWidth = kTabCloseSize,
@@ -2095,7 +2074,7 @@ void WorkspaceApplication::rebuildBar(Host& host, TabBar& bar, const luciole::Ta
              .configure = [](Button& actionButton) { actionButton.setZIndex(2); }}
         )
     );
-    bar.closeButtons.emplace(id, std::pair(close, foreground));
+    bar.closeButtons.emplace(id, close);
     tabs->addChild(std::move(tab));
   }
   tabs->addChild(
@@ -2220,21 +2199,15 @@ void WorkspaceApplication::layoutBars(Host& host, Renderer& renderer, const luci
           : 0.0F;
       bounds = {kWorkspaceInset + lead, 0, room - lead, kTabStripHeight};
     }
+    const auto unfocused = pane.selected == window.activePane().selected ? luciole::TabId{0} : pane.selected;
     for (const auto& [tab, button] : bar.buttons) {
       const bool selected = tab == pane.selected
           || (dragging
               && bar.scroll->containsScenePoint(host.pointerX, host.pointerY)
               && button->containsScenePoint(host.pointerX, host.pointerY));
       button->setSelected(selected);
-      auto& [close, role] = bar.closeButtons.at(tab);
-      const bool inactive = tab == pane.selected && tab != window.activePane().selected;
-      const auto foreground = inactive ? ColorRole::OnPrimaryContainer
-          : selected                   ? ColorRole::OnPrimary
-                                       : ColorRole::OnSurface;
-      if (foreground != role) {
-        button->setCustomPalette(tabPalette(inactive));
-        close->setCustomPalette(closeTabPalette(foreground));
-        role = foreground;
+      if ((tab == unfocused) != (tab == bar.unfocused)) {
+        button->setCustomPalette(tabPalette(tab == unfocused));
       }
       button->setMaxWidth(std::min(200.0F, bounds.width));
       if (tab == pane.selected && (bar.selected != tab || bar.revealedWidth != bounds.width)) {
@@ -2245,6 +2218,7 @@ void WorkspaceApplication::layoutBars(Host& host, Renderer& renderer, const luci
         bar.revealedWidth = bounds.width;
       }
     }
+    bar.unfocused = unfocused;
     bar.scroll->arrange(renderer, bounds);
   }
   layoutTabDrag(host, renderer);

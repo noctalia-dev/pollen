@@ -33,11 +33,11 @@ namespace {
     }
     const auto fraction = static_cast<float>(static_cast<double>(usage->used) / static_cast<double>(usage->size));
     bar.setProgress(fraction);
-    const auto fill = fraction >= kUsageWarningFraction ? ColorRole::Error
-        : selected                                      ? ColorRole::OnPrimary
-                                                        : ColorRole::Primary;
-    bar.setFillColor(colorSpecFromRole(fill));
-    bar.setTrackColor(colorSpecFromRole(selected ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHighest));
+    bar.setFillColor(colorSpecFromRole(fraction >= kUsageWarningFraction ? ColorRole::Error : ColorRole::Primary));
+    // The strongest selection shade keeps the track visible on a selected row.
+    bar.setTrackColor(
+        selected ? selectionFill(Interaction::Press) : colorSpecFromRole(ColorRole::SurfaceContainerHighest)
+    );
   }
   // Hover text for a drive row: where it is mounted and how full it is. Usage
   // arrives after the rows are built, so this is recomputed whenever the usage
@@ -550,8 +550,6 @@ void luciole::PlacesSidebar::showSeparatorIndicator(std::optional<std::size_t> t
 void luciole::PlacesSidebar::addRow(
     const Bookmark& bookmark, const std::string& glyph, std::optional<std::size_t> index
 ) {
-  auto colors = Button::defaultPalette(ButtonVariant::Ghost);
-  colors.pressed = colors.selected.value_or(colors.hover);
   auto button = ui::button(
       {.text = bookmark.label,
        .glyph = glyph,
@@ -559,7 +557,6 @@ void luciole::PlacesSidebar::addRow(
        .controlHeight = luciole::kSideListRowHeight,
        .contentAlign = ButtonContentAlign::Start,
        .variant = ButtonVariant::Ghost,
-       .customPalette = colors,
        .paddingH = luciole::kSideListRowPaddingH,
        .gap = luciole::kSideListRowGap,
        .onClick = [this, location = bookmark.location] {
