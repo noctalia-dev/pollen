@@ -39,9 +39,6 @@ ColorSpec applyItemState(Surface& surface, ItemState state, std::span<const Item
     if (danger) {
       return colorSpecFromRole(ColorRole::OnErrorContainer);
     }
-    if (decorated) {
-      return colorSpecFromRole(ColorRole::OnPrimaryContainer);
-    }
     if (state.chosen) {
       return colorSpecFromRole(ColorRole::OnSurface);
     }

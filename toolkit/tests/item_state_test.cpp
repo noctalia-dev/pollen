@@ -186,14 +186,14 @@ namespace {
 
   void selection() {
     Box decoration;
-    decoration.setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
+    decoration.setFill(selectionFill());
     auto* first = static_cast<Box*>(decoration.addChild(std::make_unique<Box>()));
     auto* second = static_cast<Box*>(decoration.addChild(std::make_unique<Box>()));
     const ItemStyle shared{.choiceSurface = ChoiceSurface::Decoration};
     const auto icon = applyItemState(*first, {.chosen = true, .target = true}, {}, shared);
     const auto other = applyItemState(*second, {.chosen = true, .hovered = true}, {}, shared);
     TEST_CHECK(first->style().fill == clearColor() && second->style().fill == clearColor());
-    TEST_CHECK(icon == other && resolveColorSpec(icon) == palette.onPrimaryContainer);
+    TEST_CHECK(icon == other && resolveColorSpec(icon) == palette.onSurface);
     TEST_CHECK(first->style().border == palette.secondary && first->style().borderWidth == Style::focusRingWidth);
     TEST_CHECK(second->style().borderWidth == 0);
 

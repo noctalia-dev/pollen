@@ -219,8 +219,8 @@ void SelectionContour::bind(
 }
 void SelectionContour::doLayout(Renderer& renderer) {
   // A calm tinted block; the outline matches the fill so merged selections read as one shape when gutters are off.
-  m_fill->setTint(resolveColorSpec(colorSpecFromRole(ColorRole::PrimaryContainer)));
-  m_outline->setTint(resolveColorSpec(colorSpecFromRole(ColorRole::PrimaryContainer)));
+  m_fill->setTint(resolveColorSpec(selectionFill()));
+  m_outline->setTint(resolveColorSpec(selectionFill()));
   if (!visible()) {
     return;
   }

@@ -30,8 +30,10 @@ class WorkspaceApplication {
     ScrollView* scroll = nullptr;
     Button* newTabButton = nullptr;
     std::vector<std::pair<luciole::TabId, Button*>> buttons;
-    std::map<luciole::TabId, std::pair<Button*, ColorRole>> closeButtons;
+    std::map<luciole::TabId, Button*> closeButtons;
     luciole::TabId selected = 0;
+    // The selected tab while the other pane has focus.
+    luciole::TabId unfocused = 0;
     float revealedWidth = 0;
     std::vector<std::pair<luciole::TabId, std::string>> labels;
   };
@@ -187,7 +189,6 @@ private:
   // Shows the dragged tab's copy under the pointer and, while it would reorder, the marker where it lands.
   void layoutTabDrag(Host& host, Renderer& renderer) const;
   void tabMenu(Host& host, luciole::TabId tab, float x, float y);
-  static Button::ButtonPalette closeTabPalette(ColorRole foreground);
   void rebuildStrip(Host& host, const luciole::TabWindow& window);
   void rebuildBar(Host& host, TabBar& bar, const luciole::TabPane& pane);
   void layoutBars(Host& host, Renderer& renderer, const luciole::TabWindow& window) const;

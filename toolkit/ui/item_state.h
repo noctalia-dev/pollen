@@ -24,7 +24,7 @@ struct ItemState {
   bool operator==(const ItemState&) const = default;
 };
 
-// A grid decoration can paint one continuous fill behind several chosen items.
+// A grid decoration can paint one continuous selectionFill() behind several chosen items.
 enum class ChoiceSurface { Item, Decoration };
 
 struct ItemStyle {
