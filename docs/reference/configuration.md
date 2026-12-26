@@ -59,7 +59,7 @@ For older X11 applications, look for the keys starting with `xwayland`. Changes 
 
 ## `[environment]`
 
-Each entry sets an environment variable for programs started by Umbriel.
+Each entry sets an environment variable for programs started by Umbriel. In a Pollen session, apps activated through D-Bus also receive these settings, except for bus addresses, the runtime directory and the dinit socket. Log out and back in to apply changes.
 
 ## `[events]`
 

@@ -63,12 +63,14 @@ let
 in
 {
   environment.systemPackages = [ session packages.pollen-desktop packages.pollen-settings ];
+  environment.pathsToLink = [ "/share/wayland-sessions" ];
   services.displayManager.sessionPackages = [ session ];
   systemd.packages = [ session ];
   xdg.portal.configPackages = [ session ];
 }
 ```
 
-Make sure `start-umbriel-desktop` is on the system path. To use Pollen Greeter
+Pollen Greeter looks for session files in the system profile. Make sure
+`start-umbriel-desktop` is also in the system profile. To use Pollen Greeter
 as well, follow the [greetd example](../../greeter/README.md#sign-in-with-greetd)
 with absolute paths to the matching Umbriel and Greeter binaries.

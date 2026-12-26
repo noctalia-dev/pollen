@@ -14,7 +14,7 @@ class Session(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        bindir = self.root / 'session bin'
+        bindir = self.root / 'session bin $HOME'
         bindir.mkdir()
         self.session = bindir / 'pollen-session'
         self.desktop = bindir / 'pollen-desktop'
@@ -46,8 +46,22 @@ print(json.dumps([os.environ['UMBRIEL_DESKTOP_CONFIG'], *sys.argv[1:]]))
         self.launch(status=1)
         self.program(self.launcher, '#!/bin/sh\n[ "$#" = 2 ] && [ "$1" = pollen ] || exit 2\n'
                                     'exec "$2" direct "${2%/*}/umbriel"\n')
-        self.assertEqual(json.loads(self.launch()), [str(self.profile), '--overrides',
-                         str(self.root / '.local/state/pollen/umbriel.toml'), '-s', 'exec pollen-session --desktop'])
+        *args, startup = json.loads(self.launch())
+        self.assertEqual(args, [str(self.profile), '--overrides',
+                         str(self.root / '.local/state/pollen/umbriel.toml'), '-s'])
+        # A compositor profile can replace PATH or select a different installation.
+        tools = self.root / 'tools'
+        tools.mkdir()
+        self.program(tools / 'date', '#!/bin/sh\necho 100\n')
+        self.program(tools / 'pollen-session', '#!/bin/sh\nexit 2\n')
+        self.program(self.desktop, '#!/bin/sh\necho started\n')
+        with socket.socket(socket.AF_UNIX) as sock:
+            path = str(self.root / 'ipc')
+            sock.bind(path)
+            result = subprocess.run(['/bin/sh', '-c', startup], check=True, timeout=5,
+                                    env=self.env | dict(PATH=str(tools), UMBRIEL_SOCKET=path),
+                                    capture_output=True, text=True)
+            self.assertEqual(result.stdout, 'started\n')
         self.desktop.unlink()
         self.launch(status=1)
 

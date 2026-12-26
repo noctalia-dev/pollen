@@ -59,6 +59,7 @@ export UMBRIEL_DESKTOP_CONFIG="$profile"
 mode=$1
 set -- "$2" --overrides "$state/pollen/umbriel.toml"
 if [ "$mode" = direct ]; then
-  set -- "$@" -s 'exec pollen-session --desktop'
+  # Umbriel runs -s through a shell after applying the user's environment.
+  set -- "$@" -s "exec '$session' --desktop"
 fi
 exec "$@"
