@@ -84,15 +84,15 @@ namespace pollen {
     }
   } // namespace
 
-  void addDesktopShortcuts(Flex& content, const PageHost& page, SettingControls& controls) {
+  void addDesktopShortcuts(
+      Flex& content, const PageHost& page, SettingControls& controls, std::span<const Setting* const> fields
+  ) {
     const bool paired = page.layout.width >= 650;
     const float width = paired ? (page.layout.width - Style::spaceMd) / 2 : page.layout.width;
     Flex* pair = nullptr;
-    for (const auto& field : settings()) {
-      if (field.page != "keybinds" || field.storage != Storage::Desktop) {
-        continue;
-      }
-      auto block = card(Style::spaceMd);
+    for (const auto* item : fields) {
+      const auto& field = *item;
+      auto block = card(Style::spaceMd, Style::spaceXs);
       block->setSize(width, 0);
       controls.markHighlight(*block, field);
       auto header = row();

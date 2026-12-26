@@ -56,7 +56,8 @@ Press **Tab** to move between controls. Use the arrow keys to move through a lis
 ## Change a desktop shortcut
 
 1. Open **Settings → Input & Shortcuts → Keyboard shortcuts → Desktop**.
-2. Select an existing shortcut to replace it or the empty slot to add another.
-3. Press the new combination. To remove it, use the **×** beside it. Removing every combination for an action restores its default.
+2. Find the action in the alphabetical list or filter by action or key.
+3. Select an existing shortcut to replace it or the empty slot to add another.
+4. Press the new combination. To remove it, use the **×** beside it. Removing every combination for an action restores its default.
 
-Choose **Global** for shortcuts that work across apps, including those using **Super**.
+Choose **Global** for shortcuts that work across apps, including those using **Super**. Each category shows up to three shortcuts. Choose **Show more** to see the rest, or filter by action, category or key to see all matches. A warning beside a category means some shortcuts share the same keys.

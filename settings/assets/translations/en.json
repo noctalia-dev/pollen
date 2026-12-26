@@ -562,14 +562,15 @@
       "count-plural": "{count} shortcuts",
       "default": "Default",
       "desktop": "Desktop",
-      "desktop-hint": "These shortcuts work with desktop icons, panels, the launcher and the screenshot tool.",
+      "desktop-filter": "Filter by action or key",
+      "desktop-hint": "Change shortcuts for desktop icons, panels, the launcher and the screenshot editor.",
       "duplicate-chord": "This action already uses that shortcut.",
       "edit": "Edit shortcut",
       "empty": "No shortcuts match.",
       "empty-saved": "No shortcuts to show",
       "scope": "Add a shortcut to save it in Settings.",
-      "empty-hint": "Try another search or add a shortcut.",
-      "filter": "Filter by action or key",
+      "empty-hint": "Try another action, category or key.",
+      "filter": "Filter by action, category or key",
       "global": "Global",
       "global-hint": "These shortcuts work across apps and workspaces.",
       "inhibited": "Allow when shortcuts are inhibited",
@@ -915,7 +916,6 @@
         "dwindle-layout": "Dwindle layout",
         "enabled-plugins": "Enabled plugins",
         "file-type-associations": "Common file types",
-        "files-folders": "Files & Folders",
         "floating-panels": "Floating panels",
         "focus": "Focus",
         "four-finger-swipes": "Four-finger swipes",
@@ -1284,7 +1284,6 @@
       "disc": "Disc",
       "do-nothing": "Do nothing",
       "dots": "Dots",
-      "double-click": "Double click",
       "dwindle": "Dwindle",
       "dynamic": "Dynamic",
       "ease": "Ease",
@@ -1388,7 +1387,6 @@
       "session-menu": "Session menu",
       "shift": "Shift",
       "simple": "Simple",
-      "single-click": "Single click",
       "sloppy": "Sloppy",
       "small": "Small",
       "smart": "Smart",
@@ -2041,24 +2039,6 @@
           "label": "When opened"
         }
       },
-      "files": {
-        "activation-mode": {
-          "description": "Choose single-click or double-click activation.",
-          "label": "Open files with"
-        },
-        "always-show-full-path": {
-          "description": "Use the full path in the location bar.",
-          "label": "Always show full folder path"
-        },
-        "confirm-permanent-deletion": {
-          "description": "Ask before deleting files permanently.",
-          "label": "Confirm permanent deletion"
-        },
-        "show-hidden": {
-          "description": "Include dotfiles in folder views by default.",
-          "label": "Show hidden files"
-        }
-      },
       "general": {
         "attach-modal-dialogs": {
           "description": "Keep modal dialogs attached to their parent window.",
@@ -2505,79 +2485,79 @@
       },
       "keybinds": {
         "cancel": {
-          "description": "Close a panel or cancel the current action.",
+          "description": "Clear the desktop selection, close a panel or cancel an edit.",
           "label": "Cancel"
         },
         "category-next": {
-          "description": "Show launcher categories or switch to the next category or Control Center tab.",
+          "description": "Switch to the next launcher category or Control Center tab.",
           "label": "Next category"
         },
         "category-previous": {
-          "description": "Show launcher categories or switch to the previous category or Control Center tab.",
+          "description": "Switch to the previous launcher category or Control Center tab.",
           "label": "Previous category"
         },
         "context-menu": {
-          "description": "Open the menu for the selected desktop items or the desktop background.",
+          "description": "Open the menu for the selected icons or the desktop background.",
           "label": "Open context menu"
         },
         "copy": {
-          "description": "Copy the current selection to the clipboard.",
+          "description": "Copy selected desktop items or the screenshot in the editor.",
           "label": "Copy"
         },
         "cut": {
-          "description": "Cut the selected desktop items to move them when you paste.",
+          "description": "Mark selected desktop items to move when you paste.",
           "label": "Cut"
         },
         "delete": {
-          "description": "Move selected desktop items to the trash or remove an item from a panel.",
+          "description": "Move selected desktop items to Trash, dismiss a notification or remove a clipboard entry.",
           "label": "Delete"
         },
         "down": {
-          "description": "Move the selection down one row.",
+          "description": "Select the item below in a list or icon grid.",
           "label": "Move down"
         },
         "left": {
-          "description": "Move the selection one item to the left.",
+          "description": "Select the icon to the left in a grid.",
           "label": "Move left"
         },
         "parent-folder": {
-          "description": "Go up one folder in the wallpaper gallery.",
+          "description": "Go up one folder in the wallpaper picker.",
           "label": "Parent folder"
         },
         "paste": {
-          "description": "Paste files and folders onto the desktop.",
+          "description": "Paste copied or cut files and folders onto the desktop.",
           "label": "Paste"
         },
         "rename": {
-          "description": "Rename the selected desktop item.",
+          "description": "Rename a desktop item or an open icon group.",
           "label": "Rename"
         },
         "right": {
-          "description": "Move the selection one item to the right.",
+          "description": "Select the icon to the right in a grid.",
           "label": "Move right"
         },
         "save": {
-          "description": "Save the screenshot and its annotations.",
-          "label": "Save"
+          "description": "Save the screenshot with your annotations.",
+          "label": "Save screenshot"
         },
         "select-all": {
-          "description": "Select all icons on the focused display or all displays during region capture.",
+          "description": "Select every desktop icon on the focused display.",
           "label": "Select all"
         },
         "tab-next": {
-          "description": "Move keyboard focus to the next control.",
+          "description": "Focus the next desktop icon or panel control.",
           "label": "Focus next"
         },
         "tab-previous": {
-          "description": "Move keyboard focus to the previous control.",
+          "description": "Focus the previous desktop icon or panel control.",
           "label": "Focus previous"
         },
         "up": {
-          "description": "Move the selection up one row.",
+          "description": "Select the item above in a list or icon grid.",
           "label": "Move up"
         },
         "validate": {
-          "description": "Confirm a selection or activate the focused control.",
+          "description": "Open the selected desktop item, launch an app or activate a control.",
           "label": "Confirm"
         }
       },

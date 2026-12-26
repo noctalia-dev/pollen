@@ -7,7 +7,6 @@
 #include "features/bluetooth/bluetooth_page.h"
 #include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
-#include "features/keybinds/desktop_shortcuts.h"
 #include "features/keybinds/keybinds_editor.h"
 #include "features/network/network_page.h"
 #include "features/pages/collections.h"
@@ -462,36 +461,30 @@ namespace pollen {
     if (explanationOnly) {
       return;
     }
-    if (p.view == PageView::Keybinds) {
-      if (!unavailable) {
-        content.addChild(
-            ui::segmented(
-                {.options =
-                     std::vector<ui::SegmentedOption>{
-                         {.label = i18n::tr("settings.keybinds.global")},
-                         {.label = i18n::tr("settings.keybinds.desktop")}
-                     },
-                 .selectedIndex = m_host.keybinds.desktop ? 1U : 0U,
-                 .fontSize = Style::fontSizeBody,
-                 .compact = true,
-                 .equalSegmentWidths = true,
-                 .height = Style::controlHeight,
-                 .onChange =
-                     [this](std::size_t index) {
-                       m_host.keybinds.desktop = index == 1;
-                       m_page.navigation.clearHighlight();
-                       m_page.requestBody(false);
-                     },
-                 .configure = [](Segmented& control) { control.focusArea()->setTabFocusKey("shortcut-scope"); }}
-            )
-        );
-      }
-      if (m_host.keybinds.desktop) {
-        addDesktopShortcuts(content, m_page, m_host.controls);
-        return;
-      }
+    if (p.view == PageView::Keybinds && !unavailable) {
+      content.addChild(
+          ui::segmented(
+              {.options =
+                   std::vector<ui::SegmentedOption>{
+                       {.label = i18n::tr("settings.keybinds.global")}, {.label = i18n::tr("settings.keybinds.desktop")}
+                   },
+               .selectedIndex = m_host.keybinds.desktop ? 1U : 0U,
+               .fontSize = Style::fontSizeBody,
+               .compact = true,
+               .equalSegmentWidths = true,
+               .height = Style::controlHeight,
+               .onChange =
+                   [this](std::size_t index) {
+                     m_host.keybinds.desktop = index == 1;
+                     m_page.navigation.clearHighlight();
+                     m_page.requestBody(false);
+                   },
+               .configure = [](Segmented& control) { control.focusArea()->setTabFocusKey("shortcut-scope"); }}
+          )
+      );
     }
     if (fields != UmbrielFields::None
+        && (p.view != PageView::Keybinds || !m_host.keybinds.desktop)
         && m_page.config.umbriel().hasRuntimeOverrides()
         && m_page.config.umbriel().writable()) {
       content.addChild(infoBox(i18n::tr("settings.window.runtime-overrides")));
@@ -504,7 +497,7 @@ namespace pollen {
       m_host.rules.addList(content, m_page.navigation.location().page);
       return;
     case PageView::Keybinds:
-      m_host.keybinds.addList(content, m_page.layout.width);
+      m_host.keybinds.addList(content, m_page, m_host.controls);
       return;
     case PageView::Settings:
       break;
