@@ -11,7 +11,7 @@ Every package is built from one source release at one version. Programs that are
 | `pollen-toolkit` | `libpollen-toolkit.so`, private, in `/usr/lib/pollen/`; `umbriel-app-icon`, the toolkit's icon font, translations and icons | none from Pollen |
 | `umbriel` | Compositor, default configuration | `pollen-toolkit (= version)`, wlroots 0.20; optional: Xwayland, libsystemd, dinit |
 | `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, picker | `umbriel`, xdg-desktop-portal, PipeWire; for the picker: `pollen-toolkit (= version)` |
-| `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, `pollen-polkit`, `pollen-theme`, `pollen-msg`; the launcher calculator's private `libpollen-calc.so` in `/usr/lib/pollen-desktop/` | `pollen-toolkit (= version)`, `umbriel` |
+| `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, `pollen-polkit`, `pollen-theme`, `pollen-msg`, private `pollen-desktop-recovery` helper and the launcher calculator's private `libpollen-calc.so` in `/usr/lib/pollen-desktop/` | `pollen-toolkit (= version)`, `umbriel` |
 | `pollen-greeter` | Display manager and lock screen, PAM helper, polkit policy | `pollen-toolkit (= version)`, `umbriel`, greetd, PAM |
 | `pollen-settings` | Settings app, onboarding | `pollen-toolkit (= version)`, `pollen-desktop` |
 | `pollen-printers` | Printer management (CUPS front end) | `pollen-toolkit (= version)`, CUPS |

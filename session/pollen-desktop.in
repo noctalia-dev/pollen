@@ -1,5 +1,5 @@
 type = process
-command = "@DESKTOP@"
+command = "@SESSION@" --desktop
 depends-on: umbriel
 failure-conditions = process-fails
 restart = on-failure

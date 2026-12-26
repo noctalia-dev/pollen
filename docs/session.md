@@ -30,6 +30,12 @@ If Pollen can’t confirm a required lock within five seconds, it cancels the su
 
 To lock the screen when you’ve been away for a while, open **Settings → Power & Security → Power & Idle**. Turn on **Lock automatically** and choose how long to wait. Turning the display off is a separate action.
 
+## Restart Desktop
+
+If Desktop stops repeatedly, Pollen pauses automatic restarts. Choose **Restart** to bring back the bar, launcher and panels. Your apps stay open.
+
+Choose **Dismiss** or press **Esc** to leave Desktop stopped. To retry later, run `pollen-session --restart-desktop` in a terminal in the same session.
+
 ## End your session
 
 Choose **Log out** to return to the login screen, **Reboot** to restart the computer or **Shut down** to turn it off.

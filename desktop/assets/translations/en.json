@@ -1128,6 +1128,12 @@
       "power-saver": "Power Saver"
     }
   },
+  "recovery": {
+    "dismiss": "Dismiss",
+    "message": "Pollen Desktop stopped several times.\nYour apps are still open.",
+    "restart": "Restart",
+    "title": "Restart Desktop?"
+  },
   "session": {
     "actions": {
       "custom": "Custom",

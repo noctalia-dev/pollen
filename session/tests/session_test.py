@@ -18,6 +18,7 @@ class Session(unittest.TestCase):
         bindir.mkdir()
         self.session = bindir / 'pollen-session'
         self.desktop = bindir / 'pollen-desktop'
+        self.recovery = bindir / 'pollen-desktop-recovery'
         self.launcher = bindir / 'start-umbriel-desktop'
         self.compositor = bindir / 'umbriel'
         self.profile = Path(__file__).resolve().parents[1] / 'umbriel.toml'
@@ -25,7 +26,8 @@ class Session(unittest.TestCase):
         (self.root / 'base.toml').touch()
         template = self.profile.with_name('pollen-session.in').read_text()
         self.program(self.session, template.replace('@SESSION@', str(self.session))
-                     .replace('@DESKTOP@', str(self.desktop)).replace('@PROFILE@', str(self.profile)))
+                     .replace('@DESKTOP@', str(self.desktop)).replace('@PROFILE@', str(self.profile))
+                     .replace('@RECOVERY@', str(self.recovery)))
         self.program(self.desktop, '#!/bin/sh\nexit 0\n')
         self.program(self.compositor, f'''#!{sys.executable}
 import json, os, sys
@@ -52,7 +54,6 @@ print(json.dumps([os.environ['UMBRIEL_DESKTOP_CONFIG'], *sys.argv[1:]]))
         # A compositor profile can replace PATH or select a different installation.
         tools = self.root / 'tools'
         tools.mkdir()
-        self.program(tools / 'date', '#!/bin/sh\necho 100\n')
         self.program(tools / 'pollen-session', '#!/bin/sh\nexit 2\n')
         self.program(self.desktop, '#!/bin/sh\necho started\n')
         with socket.socket(socket.AF_UNIX) as sock:
@@ -83,10 +84,24 @@ print(json.dumps([os.environ['UMBRIEL_DESKTOP_CONFIG'], *sys.argv[1:]]))
         self.launch('direct', 'umbriel', status=2)
         self.launch('unknown', self.compositor, status=2)
 
-    def test_direct_restart(self):
+    def test_terminal_retry(self):
+        self.program(self.recovery, '#!/bin/sh\necho "$@"\nexit 1\n')
+        self.assertEqual(self.launch('--restart-desktop', status=1), '--restart\n')
+        self.launch('--restart-desktop', 'extra', status=2)
+
+    def test_desktop_restart(self):
         # No real delays, and a fixed clock so the burst check cannot race a slow worker.
-        self.program(self.session.with_name('sleep'), '#!/bin/sh\nexit 0\n')
-        self.program(self.session.with_name('date'), '#!/bin/sh\necho 100\n')
+        self.program(self.session, self.session.read_text().replace('command -p sleep 1', ':')
+                     .replace('command -p date +%s', 'echo 100'))
+        self.program(self.recovery, '''#!/bin/sh
+[ "$#" = 0 ] || exit 2
+echo recovery
+if [ "$STOP" = retry ] && [ ! -f "$HOME/restarted" ]; then
+    : > "$HOME/restarted"
+    exit 0
+fi
+exit 1
+''')
         self.program(self.desktop, f'''#!{sys.executable}
 import os, sys
 print('started')
@@ -101,9 +116,12 @@ sys.exit(1)
         with socket.socket(socket.AF_UNIX) as sock:
             path = str(self.root / 'ipc')
             sock.bind(path)
-            for stop, count, status in [('clean', 2, 0), ('crash', 5, 1), ('logout', 1, 0)]:
-                out = self.launch('--desktop', STOP=stop, UMBRIEL_SOCKET=path, status=status)
-                self.assertEqual(out.splitlines(), ['started'] * count)
+            burst = ['started'] * 5 + ['recovery']
+            for stop, expected in [('clean', ['started'] * 2), ('crash', burst),
+                                   ('retry', burst * 2), ('logout', ['started'])]:
+                with self.subTest(stop=stop):
+                    out = self.launch('--desktop', STOP=stop, UMBRIEL_SOCKET=path)
+                    self.assertEqual(out.splitlines(), expected)
 
 
 if __name__ == '__main__':

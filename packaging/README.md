@@ -42,8 +42,9 @@ and one of `-Ddesktop=enabled`, `-Dsettings=enabled` or `-Dgreeter=enabled`.
 Build `pollen-session` alone with `-Dauto_features=disabled -Dsession=enabled`.
 It needs no toolkit at build time. Require the matching `pollen-desktop`,
 Umbriel with `start-umbriel-desktop` and `xdg-desktop-portal-umbriel` at runtime.
-Install Desktop in the configured binary directory and keep Umbriel’s
-launcher and `pollen-msg` on the session `PATH`. Keep the systemd and dinit
+Install Desktop in the configured binary directory and its private
+`pollen-desktop-recovery` helper in `libexecdir`. Keep Umbriel’s launcher
+and `pollen-msg` on the session `PATH`. Keep the systemd and dinit
 user services disabled: selecting Pollen starts them.
 
 ## Greeter

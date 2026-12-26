@@ -288,8 +288,6 @@ _desktop_shell_sources = files(
   'wayland/file_drag.cpp',
   'wayland/ext_foreign_toplevels.cpp',
   'wayland/foreign_toplevels.cpp',
-  'wayland/layer_shell.cpp',
-  'wayland/layer_surface.cpp',
   'wayland/output_management_globals.cpp',
   'wayland/shell_globals.cpp',
   'wayland/virtual_keyboard_service.cpp',
@@ -299,6 +297,7 @@ _desktop_shell_sources = files(
 _desktop_shell_lib = static_library('pollen-desktop-shell',
   _desktop_shell_sources,
   desktop_protocol_headers,
+  link_with: _desktop_layer_lib,
   include_directories: _desktop_include,
   dependencies: [
     toolkit_dep,

@@ -9,6 +9,6 @@ StartLimitBurst=5
 [Service]
 Type=exec
 Slice=session.slice
-ExecStart="@DESKTOP@"
+ExecStart="@SESSION@" --desktop
 Restart=on-failure
 RestartSec=1s

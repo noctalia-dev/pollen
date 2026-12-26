@@ -4,6 +4,8 @@ Choose **Pollen** at login or run `pollen-session` from a TTY. Install Pollen De
 
 The session starts Desktop once Umbriel is ready, restarts it on failure and stops it at logout. With systemd, check `systemctl --user status umbriel@pollen.service pollen-desktop.service`. With dinit, use `dinitctl --user status pollen-desktop`. Neither service needs manual enablement. Without a user manager, the launcher supervises Desktop directly.
 
+If Desktop would start a sixth time in ten seconds, the session pauses automatic restarts and shows a [recovery panel](../docs/session.md#restart-desktop). The same limit applies with and without a user manager.
+
 If you previously started `pollen-desktop` from Umbriel's autostart list, remove that entry when switching to the Pollen session. Otherwise both launchers try to start Desktop.
 
 By default, Super opens the Pollen launcher and the volume, media and brightness keys use Pollen. Your own `umbriel/config.toml` or a system configuration takes precedence over those defaults. If you copied the standalone shortcuts, change them in **Settings → Keyboard shortcuts**. Set Super to `pollen-msg panel-toggle launcher`.

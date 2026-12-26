@@ -7,19 +7,32 @@ fail() {
 }
 
 desktop='@DESKTOP@'
+recovery='@RECOVERY@'
 session='@SESSION@'
 profile='@PROFILE@'
 
-# Without a user manager, Umbriel runs this command after publishing the display.
+# All three launch paths use the same restart budget. A manager only needs to
+# restart this supervisor if the supervisor itself fails.
 supervise() {
   parent=$PPID
   child=
   trap 'if [ -n "$child" ]; then kill "$child" 2>/dev/null || :; wait "$child" || :; fi; exit 0' HUP INT TERM
   while [ -S "${UMBRIEL_SOCKET:-}" ] && kill -0 "$parent" 2>/dev/null; do
-    # Keep the last five start times, matching the user services' burst limit.
-    now=$(date +%s)
+    # A user manager can start us with a minimal or overridden PATH.
+    now=$(command -p date +%s)
     if [ "$#" -eq 5 ]; then
-      [ "$((now - $1))" -ge 10 ] || fail 'Desktop failed repeatedly'
+      if [ "$((now - $1))" -lt 10 ]; then
+        echo 'pollen-session: Desktop stopped repeatedly. Run pollen-session --restart-desktop to retry.' >&2
+        "$recovery" &
+        child=$!
+        if ! wait "$child"; then
+          echo 'pollen-session: Desktop recovery ended without a retry' >&2
+          return 0
+        fi
+        child=
+        set --
+        continue
+      fi
       shift
     fi
     set -- "$@" "$now"
@@ -27,7 +40,7 @@ supervise() {
     child=$!
     if wait "$child"; then return; fi
     child=
-    sleep 1
+    command -p sleep 1
   done
 }
 
@@ -39,6 +52,9 @@ fi
 if [ "$#" -eq 1 ] && [ "$1" = --desktop ]; then
   supervise
   exit 0
+fi
+if [ "$#" -eq 1 ] && [ "$1" = --restart-desktop ]; then
+  exec "$recovery" --restart
 fi
 
 # The launcher reenters here with the login profile loaded.

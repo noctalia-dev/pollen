@@ -3,6 +3,7 @@ _session_data = get_option('datadir') / 'pollen-session'
 _session_paths = {
   'SESSION': _session_bin / 'pollen-session',
   'DESKTOP': _session_bin / 'pollen-desktop',
+  'RECOVERY': get_option('prefix') / get_option('libexecdir') / 'pollen-desktop-recovery',
   'PROFILE': get_option('prefix') / _session_data / 'umbriel.toml',
 }
 

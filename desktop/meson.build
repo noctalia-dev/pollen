@@ -115,6 +115,29 @@ pollen_theme_exe = executable('pollen-theme',
   install_tag: 'pollen-desktop',
 )
 
+_desktop_layer_lib = static_library('pollen-desktop-layer',
+  'shell/wayland/layer_shell.cpp',
+  'shell/wayland/layer_surface.cpp',
+  _desktop_wlr_ls_h,
+  include_directories: _desktop_include,
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
+  cpp_args: pollen_cpp_args,
+)
+
+_desktop_recovery = executable('pollen-desktop-recovery',
+  'recovery/main.cpp',
+  'recovery/dialog.cpp',
+  _desktop_wlr_ls_c,
+  include_directories: _desktop_include,
+  link_with: [_desktop_layer_lib, _theme_generator_lib],
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
+  cpp_args: pollen_cpp_args,
+  install: true,
+  install_dir: get_option('libexecdir'),
+  install_rpath: toolkit_install_dir,
+  install_tag: 'pollen-desktop',
+)
+
 pollen_msg_exe = executable('pollen-msg',
   'msg/main.cpp',
   'msg/dmenu.cpp',
@@ -677,7 +700,7 @@ pollen_desktop_exe = executable('pollen-desktop',
   cpp_args: _desktop_cpp_args
     + (_desktop_jemalloc_dep.found() ? ['-DPOLLEN_USE_JEMALLOC=1'] : []),
   # libpollen-calc.so is dlopen()ed, not linked: build it with the program and find it through the run path.
-  link_depends: [pollen_theme_exe, _desktop_calc_module],
+  link_depends: [pollen_theme_exe, _desktop_calc_module, _desktop_recovery],
   build_rpath: '$ORIGIN',
   install: true,
   install_rpath: toolkit_install_dir + ':' + _desktop_module_dir,
