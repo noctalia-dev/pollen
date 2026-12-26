@@ -64,6 +64,9 @@ build_desktop = get_option('desktop').allowed()
 build_luciole = get_option('luciole').allowed()
 greeter_pam_dep = dependency('pam', required: get_option('greeter'))
 build_greeter = greeter_pam_dep.found()
+if not build_greeter and get_option('greeter_init') != 'none'
+  error('greeter_init requires Pollen Greeter. Enable -Dgreeter=enabled and install the PAM development files.')
+endif
 pam_service = get_option('pam_service')
 _pam_name = pam_service.replace('-', '_').replace('.', '_').replace('+', '_')
 if pam_service in ['', '.', '..'] or _pam_name != _pam_name.underscorify()

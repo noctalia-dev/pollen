@@ -138,6 +138,23 @@ namespace {
     add("umbriel.desktop", "Umbriel");
     auto available = greeter::discovery::scan(dirs, uid);
     TEST_CHECK(available.size() == 4);
+    {
+      const auto state = root / "greeter-state";
+      const auto dedicated = SessionPreferences::load(config, uid, home, state);
+      TEST_CHECK(!dedicated.remember(1000, "niri"));
+      TEST_CHECK(!fs::exists(state) && fs::is_empty(home));
+      TEST_CHECK(fs::create_directory(state));
+      fs::permissions(state, fs::perms::owner_all);
+      TEST_CHECK(dedicated.remember(1000, "niri"));
+      TEST_CHECK(fs::is_regular_file(state / "1000.session") && fs::is_empty(home));
+      TEST_CHECK(SessionPreferences::load(config, uid, {}, state).select(available, 1000) == 1);
+      fs::permissions(state, fs::perms::owner_all | fs::perms::group_read);
+      TEST_CHECK(!dedicated.remember(1000, "mango") && dedicated.select(available, 1000) == 2);
+      fs::permissions(state, fs::perms::owner_all);
+      fs::rename(state, root / "saved-state");
+      fs::create_directory_symlink(root / "saved-state", state);
+      TEST_CHECK(!dedicated.remember(1000, "mango") && fs::is_empty(home));
+    }
     const auto load = [&] { return SessionPreferences::load(config, uid, home); };
     const auto initial = load();
     TEST_CHECK(initial.select(available, 1000) == 2);
