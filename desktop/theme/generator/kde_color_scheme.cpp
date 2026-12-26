@@ -74,7 +74,7 @@ namespace pollen::desktop::theme {
     }
 
     result.success = true;
-    result.notificationError = notifyKdeColorSchemeChanged();
+    result.notificationError = notifyKdeAppearanceChanged({.colors = true});
     return result;
   }
 

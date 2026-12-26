@@ -2,6 +2,7 @@
 
 #include "config/atomic_file.h"
 #include "config/config_service.h"
+#include "config/interface_settings.h"
 #include "core/log.h"
 #include "icons/freedesktop_key_file.h"
 #include "theme/kde_color_notify.h"
@@ -88,6 +89,14 @@ namespace pollen::desktop::theme {
     }
 
     using Values = KdeConfig::Values;
+
+    void recordChanges(KdeChanges& changed, const Values& before, const Values& after) {
+      const auto differs = [&](auto include) {
+        return !std::ranges::equal(before | std::views::filter(include), after | std::views::filter(include));
+      };
+      changed.icons |= differs([](const auto& entry) { return entry.first == "Icons"; });
+      changed.colors |= differs([](const auto& entry) { return entry.first != "Icons"; });
+    }
 
     bool hasPlasmaTheme() {
       const auto installed = [](const fs::path& plugins) {
@@ -179,12 +188,19 @@ namespace pollen::desktop::theme {
       bool existed = false;
       Values before;
       Values applied;
+
+      Selection takeIcons() {
+        Selection icons;
+        icons.before.insert(before.extract("Icons"));
+        icons.applied.insert(applied.extract("Icons"));
+        return icons;
+      }
     };
 
-    bool validColors(const Values& entries) {
+    bool validSettings(const Values& entries) {
       for (const auto& [group, keys] : entries) {
         for (const auto& [key, value] : keys) {
-          if (!colorEntry(group, key)
+          if (!(colorEntry(group, key) || (group == "Icons" && key == "Theme"))
               || group.find_first_of("\r\n") != std::string::npos
               || key.find_first_of("\r\n=") != std::string::npos
               || value.find_first_of("\r\n") != std::string::npos) {
@@ -195,7 +211,7 @@ namespace pollen::desktop::theme {
       return true;
     }
 
-    bool syncSession(const Values& colors, bool& changed) {
+    bool syncSession(const Values& values, KdeChanges& changed) {
       const auto dir = qtSessionDirectory();
       const auto path = fs::path(dir) / "kdeglobals";
       std::error_code ec;
@@ -204,41 +220,47 @@ namespace pollen::desktop::theme {
       if (!path.is_absolute()
           || dir.find_first_of(":\r\n") != std::string::npos
           || (parent.type() != fs::file_type::not_found && !fs::is_directory(parent))) {
-        return colors.empty();
+        return values.empty();
       }
       const auto status = fs::symlink_status(path, ec);
-      if (colors.empty()) {
-        if (status.type() == fs::file_type::not_found) {
-          return true;
-        }
-        if (!fs::is_regular_file(status) || !fs::remove(path, ec)) {
-          return false;
-        }
-        changed = true;
+      if (status.type() == fs::file_type::not_found && values.empty()) {
         return true;
       }
-      if (!validColors(colors) || (status.type() != fs::file_type::not_found && !fs::is_regular_file(status))) {
+      if (status.type() != fs::file_type::not_found && !fs::is_regular_file(status)) {
+        return false;
+      }
+      const auto previous = KdeConfig::read(path, false);
+      if (values.empty()) {
+        if (!fs::remove(path, ec)) {
+          return false;
+        }
+        if (previous) {
+          recordChanges(changed, previous->values, {});
+        }
+        return true;
+      }
+      if (!validSettings(values)) {
         return false;
       }
 
-      // KConfig reads account settings last. Mark only our color keys immutable
+      // KConfig reads account settings last. Mark only our selected keys immutable
       // in this session's search path (test_session_qt_isolation).
       Values scoped;
-      for (const auto& [group, entries] : colors) {
+      for (const auto& [group, entries] : values) {
         for (const auto& [key, value] : entries) {
           scoped[group][key + "[$i]"] = value;
         }
       }
-      const auto text = KdeConfig{}.serialize(scoped);
-      g_autofree char* previous = nullptr;
-      if (g_file_get_contents(path.c_str(), &previous, nullptr, nullptr) && text == previous) {
+      if (previous && previous->values == scoped) {
         return true;
       }
+      const auto text = KdeConfig{}.serialize(scoped);
       if (g_mkdir_with_parents(dir.c_str(), 0700) != 0
           || !g_file_set_contents_full(path.c_str(), text.c_str(), -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, nullptr)) {
         return false;
       }
-      changed = true;
+      const Values empty;
+      recordChanges(changed, previous ? previous->values : empty, scoped);
       return true;
     }
 
@@ -248,14 +270,14 @@ namespace pollen::desktop::theme {
         Selection saved{
             data.at("existed").get<bool>(), data.at("before").get<Values>(), data.at("applied").get<Values>()
         };
-        if (saved.applied.contains("General")
-            && saved.applied.at("General").contains("ColorScheme")
-            && validColors(saved.applied)
-            && validColors(saved.before)) {
+        const bool colors = saved.applied.contains("General") && saved.applied.at("General").contains("ColorScheme");
+        const bool iconsOnly =
+            saved.applied.size() == 1 && saved.applied.contains("Icons") && saved.applied.at("Icons").contains("Theme");
+        if ((colors || iconsOnly) && validSettings(saved.applied) && validSettings(saved.before)) {
           return saved;
         }
       } catch (const nlohmann::json::exception& e) {
-        kLog.warn("Could not read the previous Qt colors: {}", e.what());
+        kLog.warn("Could not read the previous Qt appearance: {}", e.what());
       }
       return {};
     }
@@ -343,7 +365,7 @@ namespace pollen::desktop::theme {
     }
   }
 
-  QtColorScheme::Result QtColorScheme::syncAccount(const std::string& id, Values colors, bool& changed) {
+  QtColorScheme::Result QtColorScheme::syncAccount(const std::string& id, Values values, KdeChanges& changed) {
     if (!m_config.stateParseError().empty() || !m_config.stateOwnerValid(kOwner)) {
       return Result::Failed;
     }
@@ -351,7 +373,7 @@ namespace pollen::desktop::theme {
     if (!previous && m_config.stateContains(kOwner, kBackup)) {
       return Result::Failed;
     }
-    if (!previous && colors.empty()) {
+    if (!previous && values.empty()) {
       return Result::Ready;
     }
 
@@ -372,22 +394,45 @@ namespace pollen::desktop::theme {
       return Result::Failed;
     }
     auto updated = document->values;
-    Selection next{.existed = exists, .applied = std::move(colors)};
+    Selection saved{.existed = exists};
     if (previous) {
-      const auto saved = decode(*previous);
-      if (!saved) {
+      auto decoded = decode(*previous);
+      if (!decoded) {
         return Result::Failed;
       }
-      next.existed = saved->existed;
-      const bool external = restore(updated, *saved);
-      if (external
-          && !id.empty()
-          && (!m_choice || *m_choice == id)
-          && saved->applied.at("General").at("ColorScheme") == id) {
+      saved = std::move(*decoded);
+    }
+
+    // Keep ownership independent. A later icon edit must survive palette
+    // refreshes, and a paused palette must still allow an icon reset.
+    Selection next{.existed = saved.existed, .applied = std::move(values)};
+    auto oldIcons = saved.takeIcons();
+    auto newIcons = next.takeIcons();
+    const auto reconcile = [&](Selection& old, Selection& desired, bool sameChoice) {
+      if (old.applied.empty() && desired.applied.empty()) {
+        return Result::Ready;
+      }
+      auto candidate = updated;
+      if (restore(candidate, old) && sameChoice) {
+        desired = std::move(old);
         return Result::ChangedExternally;
       }
-    }
-    if (!validColors(next.applied) || !overlay(updated, next) || !validColors(next.before)) {
+      if (!overlay(candidate, desired)) {
+        desired = std::move(old);
+        return Result::Failed;
+      }
+      updated = std::move(candidate);
+      return Result::Ready;
+    };
+    const bool sameScheme = !id.empty()
+        && (!m_choice || *m_choice == id)
+        && saved.applied.contains("General")
+        && saved.applied.at("General").at("ColorScheme") == id;
+    const auto colors = reconcile(saved, next, sameScheme);
+    const auto icons = reconcile(oldIcons, newIcons, oldIcons.applied == newIcons.applied);
+    next.before.merge(newIcons.before);
+    next.applied.merge(newIcons.applied);
+    if (!validSettings(next.applied) || !validSettings(next.before)) {
       return Result::Failed;
     }
     const bool active = !next.applied.empty();
@@ -410,12 +455,12 @@ namespace pollen::desktop::theme {
         }
         return Result::Failed;
       }
-      changed = true;
+      recordChanges(changed, document->values, updated);
     }
     if (!active && previous && !m_config.clearStateOwner(kOwner)) {
       return Result::Failed;
     }
-    return Result::Ready;
+    return icons == Result::Failed ? Result::Failed : colors;
   }
 
   ipc::qt::Catalog QtColorScheme::catalog() const {
@@ -450,38 +495,49 @@ namespace pollen::desktop::theme {
   }
 
   void QtColorScheme::apply(const std::string& id) {
-    auto colors = palette(id);
+    auto values = palette(id);
+    const bool hasColors = !values.empty();
+    const char* platform = g_getenv(kQtPlatformTheme);
+    // An icon choice alone must never switch the app's Qt platform theme.
+    const bool usesKde = platform && *platform ? !qtPlatformOverridden(platform) : hasColors;
+    const auto& icons = m_config.config().shell.iconTheme;
+    if (usesKde
+        && m_config.hasOverride({"shell", "icon_theme"})
+        && validId(icons)
+        && config::iconThemeInstalled(icons)) {
+      values["Icons"]["Theme"] = icons;
+    }
     // Pausing account writes must not leave new apps with just a widget
     // style and no platform palette (test_session_appearance).
-    auto target = colors.empty() ? QtColors::Default : QtColors::Account;
-    bool changed = false;
-    if (!colors.empty() && hasPlasmaTheme()) {
-      // Release a previous account selection only after publishing the private palette.
-      if (!syncSession(colors, changed)) {
+    auto target = values.empty() ? QtThemeSource::Default : QtThemeSource::Account;
+    KdeChanges changed;
+    if (!values.empty() && hasPlasmaTheme()) {
+      // Release a previous account selection only after publishing the private settings.
+      if (!syncSession(values, changed)) {
         m_result = Result::Failed;
       } else {
-        target = QtColors::Session;
+        target = QtThemeSource::Session;
         m_result = syncAccount({}, {}, changed);
       }
     } else {
       // KColorSchemeManager treats UiSettings as an app override and ignores
       // live changes. Only the startup fallback needs this key.
-      if (target == QtColors::Account) {
-        colors["UiSettings"]["ColorScheme"] = id;
+      if (hasColors) {
+        values["UiSettings"]["ColorScheme"] = id;
       }
-      m_result = syncAccount(id, std::move(colors), changed);
+      m_result = syncAccount(id, std::move(values), changed);
       if (!syncSession({}, changed)) {
         m_result = Result::Failed;
       }
     }
     m_choice = id;
-    qtColors = target;
+    qtThemeSource = target;
     if (m_result == Result::Failed) {
-      kLog.warn("Could not update the Qt color scheme in kdeglobals");
+      kLog.warn("Could not update Qt appearance in kdeglobals");
     }
-    if (changed) {
-      if (const auto error = notifyKdeColorSchemeChanged(); !error.empty()) {
-        kLog.warn("Applied Qt colors but could not notify applications: {}", error);
+    if (changed.colors || changed.icons) {
+      if (const auto error = notifyKdeAppearanceChanged(changed); !error.empty()) {
+        kLog.warn("Applied Qt appearance but could not notify applications: {}", error);
       }
     }
   }

@@ -10,8 +10,8 @@
 
 namespace pollen::desktop::theme {
   // Direct launches and GIO callbacks share these defaults. The Desktop environment stays unchanged.
-  enum class QtColors { Default, Account, Session };
-  inline std::atomic<QtColors> qtColors{QtColors::Default};
+  enum class QtThemeSource { Default, Account, Session };
+  inline std::atomic<QtThemeSource> qtThemeSource{QtThemeSource::Default};
   inline std::atomic<std::shared_ptr<const std::string>> qtWidgetStyle;
   inline constexpr char kQtStyleOverride[] = "QT_STYLE_OVERRIDE";
   inline constexpr char kQtPlatformTheme[] = "QT_QPA_PLATFORMTHEME";
@@ -36,8 +36,8 @@ namespace pollen::desktop::theme {
     }
     // Emit only defaults we own so the session leaves explicit values alone on logout.
     const char* platform = g_getenv(kQtPlatformTheme);
-    const auto colors = qtColors.load();
-    if (colors != QtColors::Default && !qtPlatformOverridden(platform)) {
+    const auto source = qtThemeSource.load();
+    if (source != QtThemeSource::Default && !qtPlatformOverridden(platform)) {
       if (!platform || !*platform) {
         env.push_back({kQtPlatformTheme, "kde"});
       }
@@ -45,7 +45,7 @@ namespace pollen::desktop::theme {
       if (const char* version = g_getenv(kKdeSessionVersion); !version || !*version) {
         env.push_back({kKdeSessionVersion, "6"});
       }
-      if (colors == QtColors::Session) {
+      if (source == QtThemeSource::Session) {
         const char* configured = g_getenv(kConfigDirs);
         const std::string_view dirs = configured && *configured ? configured : "/etc/xdg";
         const auto prefix = qtSessionDirectory() + ":";

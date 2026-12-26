@@ -76,9 +76,11 @@ Built-in templates write a separate theme file. Umbriel and Luciole read `pollen
 
 The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Enabling it leaves the selected scheme unchanged. An empty `theme.qt_color_scheme` inherits the scheme from `kdeglobals` in the XDG configuration directories.
 
-With Plasma’s Qt 6 platform theme installed, an explicit selection writes color keys to `$XDG_RUNTIME_DIR/pollen-qt/kdeglobals`. Pollen prepends that directory to `XDG_CONFIG_DIRS` for apps in the session. Reset removes the file. Other sessions keep their own colors.
+Qt apps also use the [icon theme](shell.md#shell.icon_theme) you choose in **Look & Feel → Appearance** when you select a Qt color scheme or your session already uses `QT_QPA_PLATFORMTHEME=kde`. An explicit choice of another Qt platform theme takes priority. Some apps need to quit completely and reopen to refresh their icons.
 
-Qt’s built-in KDE theme uses the shared `$XDG_CONFIG_HOME/kdeglobals` instead. Pollen backs up the color entries it changes. When you reset the selection or install Plasma integration, Pollen restores entries that still match its last write and keeps later edits.
+With Plasma’s Qt 6 platform theme installed, Pollen writes the selected colors and icon theme to `$XDG_RUNTIME_DIR/pollen-qt/kdeglobals`. Pollen prepends that directory to `XDG_CONFIG_DIRS` for apps in the session. Resetting the last selection removes the file. Plasma keeps its own settings.
+
+Qt’s built-in KDE theme uses the shared `$XDG_CONFIG_HOME/kdeglobals` instead. Pollen backs up the entries it changes. When you reset a selection or install Plasma integration, Pollen restores entries that still match its last write and keeps later edits.
 
 When you select **Pollen** and enable the Qt template, Pollen creates a missing scheme file at sign-in before startup apps launch. Selecting an available scheme supplies `QT_QPA_PLATFORMTHEME=kde` and a default `KDE_SESSION_VERSION=6` unless you specify another Qt platform theme. These defaults remain in effect if Pollen pauses updates to shared colors.
 

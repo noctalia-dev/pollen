@@ -160,6 +160,82 @@ class DesktopConfig(unittest.TestCase):
         self.assertFalse(scoped.exists())
         self.assertEqual(account.read_text(), other)
 
+    def test_session_qt_icons(self):
+        self.env.update(GSETTINGS_BACKEND='memory', QT_QPA_PLATFORMTHEME='', KDE_SESSION_VERSION='',
+                        QT_STYLE_OVERRIDE='')
+        account = self.root / 'CONFIG_HOME/kdeglobals'
+        original = '[Icons]\nTheme=Original\nSize=32\n'
+        account.write_text(original)
+        scoped = self.root / 'RUNTIME_DIR/pollen-qt/kdeglobals'
+        icons = self.root / 'DATA_HOME/icons/Test Icons'
+        icons.mkdir(parents=True)
+        (icons / 'index.theme').write_text('[Icon Theme]\nName=Test\n')
+        self.overrides.parent.mkdir()
+        self.overrides.write_text('[shell]\nicon_theme="Test Icons"\n')
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.assertEqual(account.read_text(), original)
+        self.assertFalse(scoped.exists())
+
+        # An existing KDE platform theme can use icons independently of colors.
+        self.env['QT_QPA_PLATFORMTHEME'] = 'kde'
+        self.assertEqual(self.cli('--session-appearance').stdout, 'KDE_SESSION_VERSION=6\n')
+        self.env['KDE_SESSION_VERSION'] = '6'
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.assertEqual(account.read_text(), original.replace('Original', 'Test Icons'))
+        plugins = self.root / 'plugins'
+        (plugins / 'platformthemes').mkdir(parents=True)
+        (plugins / 'platformthemes/KDEPlasmaPlatformTheme6.so').touch()
+        self.env['QT_PLUGIN_PATH'] = str(plugins)
+        self.assertIn(f'XDG_CONFIG_DIRS={scoped.parent}:', self.cli('--session-appearance').stdout)
+        self.assertEqual(scoped.read_text(), '[Icons]\nTheme[$i]=Test Icons\n')
+        self.assertEqual(account.read_text(), original)
+
+        self.env['QT_QPA_PLATFORMTHEME'] = 'qt6ct'
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.assertFalse(scoped.exists())
+        self.assertEqual(account.read_text(), original)
+        self.overrides.write_text('[shell]\nicon_theme="Test Icons"\n[theme]\nqt_color_scheme="pollen-theme"\n'
+                                  '[theme.templates]\nbuiltin_ids=["qt"]\n')
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.assertNotIn('[Icons]', scoped.read_text())
+        self.assertEqual(account.read_text(), original)
+
+    def test_session_qt_icon_ownership(self):
+        self.env.update(GSETTINGS_BACKEND='memory', QT_QPA_PLATFORMTHEME='')
+        account = self.root / 'CONFIG_HOME/kdeglobals'
+        account.write_text('[Icons]\nTheme=Original\n')
+        icons = self.root / 'DATA_HOME/icons/First'
+        icons.mkdir(parents=True)
+        (icons / 'index.theme').write_text('[Icon Theme]\nName=First\n')
+        schemes = self.root / 'DATA_HOME/color-schemes'
+        schemes.mkdir()
+        scheme = schemes / 'Sky.colors'
+        scheme.write_text('[Colors:View]\nBackgroundNormal=12,23,34\n[Icons]\nTheme=Ignore\n')
+        self.overrides.parent.mkdir()
+
+        def select(name):
+            self.overrides.write_text(f'[shell]\nicon_theme="{name}"\n[theme]\nqt_color_scheme="Sky"\n')
+            self.cli('--session-appearance')
+            return account.read_text()
+
+        self.assertIn('Theme=Original', select('Missing'))
+        self.assertIn('Theme=First', select('First'))
+        account.write_text(account.read_text().replace('Theme=First', 'Theme=External'))
+        scheme.write_text('[Colors:View]\nBackgroundNormal=42,43,44\n')
+        updated = select('First')
+        self.assertIn('Theme=External', updated)
+        self.assertIn('BackgroundNormal=42,43,44', updated)
+        self.assertIn('Theme=External', select(''))
+        self.assertIn('Theme=First', select('First'))
+        account.write_text(account.read_text().replace('42,43,44', '9,8,7'))
+        reset = select('')
+        self.assertIn('Theme=External', reset)
+        self.assertIn('BackgroundNormal=9,8,7', reset)
+        self.overrides.unlink()
+        self.cli('--session-appearance')
+        self.assertIn('Theme=External', account.read_text())
+        self.assertIn('BackgroundNormal=9,8,7', account.read_text())
+
     def test_session_qt_upgrade(self):
         self.env.update(GSETTINGS_BACKEND='memory', QT_QPA_PLATFORMTHEME='', KDE_SESSION_VERSION='',
                         QT_STYLE_OVERRIDE='')
