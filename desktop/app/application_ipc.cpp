@@ -261,7 +261,7 @@ void Application::initIpc() {
     return {};
   });
 
-  m_ipcService.bindCycle(
+  m_ipcService.bind(
       pollen::desktop::cli::msg::workspaceSwitch, [this](const IpcService::Args& args) -> IpcService::Result {
         // A bar widget gesture targets its own monitor; a keybind targets the focused one.
         wl_output* output = nullptr;

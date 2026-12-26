@@ -22,7 +22,8 @@ public:
   using RequestHandler = std::function<Result(const nlohmann::json&)>;
 
   void bind(const pollen::desktop::cli::Command& command, Handler handler);
-  // Scroll gestures run a cycling command once per flick instead of once per notch.
+  // Scroll gestures run a cycling command once per flick instead of once per notch. Commands that
+  // walk a visible list and stop at its ends (workspaces, dock items) use bind() to follow every notch.
   void bindCycle(const pollen::desktop::cli::Command& command, Handler handler);
   void bindRequest(std::string_view name, RequestHandler handler);
   bool hasHandler(std::string_view command) const noexcept;

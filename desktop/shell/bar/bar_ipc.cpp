@@ -151,7 +151,7 @@ void registerBarIpc(IpcService& ipc, Bar& bar, const ConfigService& config, cons
     return matchInstances(bar, config.config(), wayland, selectors);
   };
 
-  ipc.bindCycle(pollen::desktop::cli::msg::dockCycle, [&bar, &ipc](const IpcService::Args& args) -> IpcService::Result {
+  ipc.bind(pollen::desktop::cli::msg::dockCycle, [&bar, &ipc](const IpcService::Args& args) -> IpcService::Result {
     // Order comes from the dock's own model (pins, grouping, per-monitor filter), so the
     // target is a widget instance rather than a global window list.
     const auto& context = ipc.invocationContext();
