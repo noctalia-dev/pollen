@@ -20,6 +20,59 @@ command = "/usr/bin/umbriel --greeter /usr/bin/pollen-greeter"
 
 greetd starts a separate Umbriel instance that runs only `pollen-greeter --login`. Choose a local account or enter a username, then choose an installed Wayland session. If no sessions are available, install a session entry under a system `wayland-sessions/` directory. greetd handles authentication and starts the chosen session after the login screen closes.
 
+## Customize the login screen
+
+Greeter reads `/etc/pollen-greeter/config.toml` when the login screen starts. All accounts share the same appearance. The lock screen continues to use the signed-in user’s desktop settings.
+
+Create the directory and file as root. Give the greeter account read access and reserve write access for root. You can combine the following sections with the [default session](#choose-a-default-session) in the same file.
+
+```toml
+[appearance]
+theme_mode = "light"
+font_family = "DejaVu Sans"
+font_size = 16
+corner_radius_scale = 1.65
+time_format = "%I:%M %p"
+date_format = "%A, %B %e"
+password_style = "random"
+
+[appearance.wallpaper]
+path = "/usr/local/share/backgrounds/login.webp"
+
+[appearance.wallpapers.DP-1]
+path = "color:#426369"
+```
+
+All settings are optional. The defaults are the dark Pollen palette, the system font at 14 logical pixels, a corner radius scale of 1, a 24-hour clock (`%H:%M`), the local weekday and date (`%A, %x`) and filled dots for passwords. Choose `light` or `dark` for `theme_mode`, 10–24 for `font_size` and 0–2 for `corner_radius_scale`. The clock and date use `strftime` formats. Set `password_style` to `random` for varied symbols or `default` for dots.
+
+### Wallpapers
+
+Use an absolute image path or a solid color such as `color:#426369`. Images must be regular files owned by root, readable by Greeter and writable only by root. Keep them in a system directory available before sign-in.
+
+Greeter checks the display’s connector name first, then the shared wallpaper. If neither provides a usable path, Greeter looks for `sculpted_drift_dark.webp` or `sculpted_drift_light.webp` to match the mode. Install these optional images under `backgrounds/pollen/2027/` or `wallpapers/pollen/2027/` in a system data directory such as `/usr/share`. Without an image, Greeter uses the palette’s surface color.
+
+### Custom colors
+
+To replace the built-in palette, add all 14 colors in `#RRGGBB` format. This example pairs with the light mode above. Greeter keeps the built-in palette if a color is missing or invalid, or if the main text or primary button label has a contrast ratio below 4.5:1.
+
+```toml
+[appearance.palette]
+primary = "#674799"
+on_primary = "#ffffff"
+secondary = "#645970"
+on_secondary = "#ffffff"
+tertiary = "#795374"
+on_tertiary = "#ffffff"
+error = "#a92544"
+on_error = "#ffffff"
+surface = "#faf7ff"
+on_surface = "#241f30"
+on_surface_variant = "#574e65"
+surface_container = "#f0eafa"
+outline_variant = "#a092ac"
+shadow = "#19151d"
+```
+
 ## Package a login service
 
 The default build (`-Dgreeter_init=none`) leaves greetd configuration and services to the distribution. To ship a login service with `pollen-greeter`, select one init system at build time. For example, a systemd package using an existing account named `greeter` can stage the following build.

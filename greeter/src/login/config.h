@@ -1,0 +1,20 @@
+#pragma once
+
+#include "appearance.h"
+#include "login/session_preferences.h"
+
+namespace greeter {
+  struct LoginConfig {
+    SessionPreferences sessions;
+    Appearance appearance;
+
+    static LoginConfig load();
+    static LoginConfig load(
+        const std::filesystem::path& config, uid_t configOwner, const std::filesystem::path& home,
+        const std::filesystem::path& state = {}
+    );
+
+  private:
+    void parse(std::string_view contents, uid_t owner);
+  };
+} // namespace greeter

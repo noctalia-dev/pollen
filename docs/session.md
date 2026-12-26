@@ -20,6 +20,8 @@ Choose **Pollen** on the login screen to start the desktop and save compositor s
 
 Pollen Greeter remembers the session you last signed in to for each listed account. To switch desktops, choose another session before signing in. **Other User** uses the computer’s default and doesn’t remember your choice.
 
+The login screen uses the same colors and wallpaper for every account. Once you sign in, the lock screen uses your desktop appearance.
+
 ### First sign-in
 
 Pollen offers setup the first time you sign in with a new profile. Choose your language, keyboard layout, location, temperature unit, color mode and wallpaper. Location is optional. **Find my location** uses your IP address to estimate your city.

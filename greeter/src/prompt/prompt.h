@@ -31,7 +31,7 @@ namespace greeter {
 
   class Prompt {
   public:
-    Prompt(Mode mode, WaylandConnection& wayland, RenderContext& render);
+    Prompt(Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences);
     ~Prompt();
 
     PollSource& auth();
@@ -80,7 +80,7 @@ namespace greeter {
     std::uint64_t m_revision = 0;
     Auth m_auth;
 
-    SessionPreferences m_preferences;
+    const SessionPreferences& m_preferences;
     std::vector<Account> m_accounts;
     std::vector<Session> m_sessions;
     std::size_t m_account = 0;

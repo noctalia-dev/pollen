@@ -129,8 +129,8 @@ namespace greeter {
       throw std::runtime_error("Cannot draw lock surface");
     }
     auto& renderer = renderTarget().renderer();
-    const float w = static_cast<float>(width());
-    const float h = static_cast<float>(height());
+    const auto w = static_cast<float>(width());
+    const auto h = static_cast<float>(height());
     const bool resized = m_background->width() != w || m_background->height() != h;
     m_background->setSize(w, h);
     m_image->setSize(w, h);
@@ -140,14 +140,22 @@ namespace greeter {
     m_image->layout(renderer);
 
     LayoutConstraints bounds;
-    const float cardWidth = std::clamp(w - Style::spaceLg, 1.0F, 372.0F);
+    const float preferredWidth = 372.0F * std::max(1.0F, renderContext()->textScale());
+    const float cardWidth = std::clamp(w - Style::spaceLg, 1.0F, std::round(preferredWidth));
     bounds.setExactWidth(cardWidth);
     bounds.setMaxHeight(std::max(1.0F, h - Style::spaceLg));
     if (resized || m_time->layoutDirty()) {
       const float innerWidth = cardWidth - 2 * m_card->viewportPaddingH();
-      const float clockSize = h < 440 ? 32.0F : 54.0F;
-      const float naturalWidth = renderer.measureText(m_time->text(), m_time->font().sized(clockSize)).width;
-      m_time->setFontSize(std::clamp(clockSize * innerWidth / std::max(1.0F, naturalWidth), 16.0F, clockSize));
+      float clockSize = h < 440 ? 32.0F : 54.0F;
+      // Hinted glyph widths can round up after scaling, especially with a long AM/PM format.
+      while (clockSize > 16.0F) {
+        const float width = renderer.measureText(m_time->text(), m_time->font().sized(clockSize)).width;
+        if (width <= innerWidth || width <= 0.0F) {
+          break;
+        }
+        clockSize = std::clamp(std::floor(clockSize * innerWidth / width), 16.0F, clockSize - 1.0F);
+      }
+      m_time->setFontSize(clockSize);
     }
     const auto size = m_card->measure(renderer, bounds);
     m_card->arrange(

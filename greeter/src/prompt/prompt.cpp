@@ -47,12 +47,13 @@ namespace greeter {
     }
   } // namespace
 
-  Prompt::Prompt(Mode mode, WaylandConnection& wayland, RenderContext& render)
+  Prompt::Prompt(Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences)
       : m_wayland(wayland), m_detachedRenderer(render, 1),
         m_auth(
             mode == Mode::Lock ? Auth{std::in_place_type<PamClient>, std::bind_front(&Prompt::message, this)}
                                : Auth{std::in_place_type<GreetdClient>, std::bind_front(&Prompt::message, this)}
-        ) {
+        ),
+        m_preferences(preferences) {
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return !mods && KeySymbol::isEnterOrSpace(key);
     });
@@ -166,7 +167,6 @@ namespace greeter {
   void Prompt::buildSelectors() {
     m_accounts = users();
     m_sessions = sessions();
-    m_preferences = SessionPreferences::load();
     selectSession();
     m_form->addChild(
         ui::button(

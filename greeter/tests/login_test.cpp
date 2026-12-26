@@ -1,6 +1,6 @@
+#include "login/config.h"
 #include "login/discovery.h"
 #include "login/greetd_client.h"
-#include "login/session_preferences.h"
 #include "tests/test_check.h"
 
 #include <array>
@@ -24,9 +24,9 @@
 #include <vector>
 
 namespace {
+  using greeter::LoginConfig;
   using greeter::Message;
   using greeter::Session;
-  using greeter::SessionPreferences;
   using nlohmann::json;
   namespace fs = std::filesystem;
 
@@ -68,6 +68,97 @@ namespace {
     stream.close();
     TEST_CHECK(stream.good());
     fs::permissions(file, kPrivateFile);
+  }
+
+  void loginAppearance(const fs::path& root) {
+    const auto dir = root / "appearance";
+    const auto config = dir / "config.toml";
+    const auto installed = root / "backgrounds/pollen/2027";
+    fs::create_directory(dir);
+    fs::permissions(dir, fs::perms::owner_all);
+    const auto load = [&] { return LoginConfig::load(config, ::getuid(), {}).appearance; };
+    const auto plain = load();
+    TEST_CHECK(!plain.light && !plain.colors && !plain.randomMask && plain.fallback.empty());
+
+    fs::create_directories(installed);
+    const auto dark = installed / "sculpted_drift_dark.webp";
+    const auto light = installed / "sculpted_drift_light.webp";
+    writePrivate(dark, "dark");
+    writePrivate(light, "light");
+    TEST_CHECK(load().fallback.image == dark);
+    constexpr std::string_view settings = R"(
+      [appearance]
+      theme_mode = "light"
+      font_family = "DejaVu Serif"
+      font_size = 18
+      corner_radius_scale = 0.75
+      time_format = "%I:%M %p"
+      date_format = "%A"
+      password_style = "random"
+      wallpaper.path = "color:#132435"
+      wallpapers.DP-1.path = "color:#abcdef"
+      wallpapers.HDMI-A-1.path = "/dev/zero"
+      wallpapers.invalid = 1
+      [appearance.palette]
+      primary = "#693492"
+      on_primary = "#ffffff"
+      secondary = "#655675"
+      on_secondary = "#ffffff"
+      tertiary = "#7a5455"
+      on_tertiary = "#ffffff"
+      error = "#aa0000"
+      on_error = "#ffffff"
+      surface = "#ffffff"
+      on_surface = "#181919"
+      surface_container = "#eeefff"
+      on_surface_variant = "#444444"
+      outline_variant = "#aaaaaa"
+      shadow = "#111111"
+    )";
+    writePrivate(config, settings);
+    const auto custom = load();
+    TEST_CHECK(custom.light && custom.colors && custom.colors->primary == hex("#693492"));
+    TEST_CHECK(custom.fontFamily == "DejaVu Serif" && custom.fontSize == 18);
+    TEST_CHECK(custom.cornerRadiusScale == 0.75F && custom.randomMask);
+    TEST_CHECK(custom.timeFormat == "%I:%M %p" && custom.dateFormat == "%A");
+    TEST_CHECK(custom.wallpaper("DP-1").color == hex("#abcdef"));
+    TEST_CHECK(custom.wallpaper("HDMI-A-1").color == hex("#132435"));
+    TEST_CHECK(custom.wallpaper("other").color == hex("#132435"));
+    TEST_CHECK(custom.wallpapers.size() == 1);
+    fs::permissions(config, fs::perms::group_write, fs::perm_options::add);
+    TEST_CHECK(!load().light && load().fallback.image == dark);
+
+    // A malformed color or unreadable button must fall back to the full built-in palette.
+    for (const auto* primary : {"#fff   ", "#nothex", "#ffffff"}) {
+      auto rejected = std::string(settings);
+      rejected.replace(settings.find("#693492"), 7, primary);
+      writePrivate(config, rejected);
+      const auto fallback = load();
+      TEST_CHECK(fallback.light && !fallback.colors && fallback.fontSize == 18);
+    }
+
+    writePrivate(config, R"(
+      [appearance]
+      theme_mode = "light"
+      wallpaper.path = "relative.png"
+      password_style = "invalid"
+      corner_radius_scale = nan
+      font_size = 9999
+      font_family = "bad\u0000name"
+      palette.primary = "#ff0000"
+    )");
+    const auto invalid = load();
+    TEST_CHECK(invalid.light && !invalid.colors && invalid.fallback.image == light);
+    TEST_CHECK(!invalid.randomMask && invalid.cornerRadiusScale == 1.0F);
+    TEST_CHECK(invalid.fontSize == plain.fontSize && invalid.fontFamily.empty());
+    const auto photo = dir / "picture.jpg";
+    writePrivate(photo, "custom");
+    writePrivate(config, "appearance.wallpaper.path = \"" + photo.string() + "\"");
+    TEST_CHECK(load().fallback.image == photo);
+    fs::permissions(photo, fs::perms::others_write, fs::perm_options::add);
+    TEST_CHECK(load().fallback.image == dark);
+    writePrivate(config, "[appearance");
+    TEST_CHECK(load().fallback.image == dark);
   }
 
   void sessions(const fs::path& root) {
@@ -140,14 +231,14 @@ namespace {
     TEST_CHECK(available.size() == 4);
     {
       const auto state = root / "greeter-state";
-      const auto dedicated = SessionPreferences::load(config, uid, home, state);
+      const auto dedicated = LoginConfig::load(config, uid, home, state).sessions;
       TEST_CHECK(!dedicated.remember(1000, "niri"));
       TEST_CHECK(!fs::exists(state) && fs::is_empty(home));
       TEST_CHECK(fs::create_directory(state));
       fs::permissions(state, fs::perms::owner_all);
       TEST_CHECK(dedicated.remember(1000, "niri"));
       TEST_CHECK(fs::is_regular_file(state / "1000.session") && fs::is_empty(home));
-      TEST_CHECK(SessionPreferences::load(config, uid, {}, state).select(available, 1000) == 1);
+      TEST_CHECK(LoginConfig::load(config, uid, {}, state).sessions.select(available, 1000) == 1);
       fs::permissions(state, fs::perms::owner_all | fs::perms::group_read);
       TEST_CHECK(!dedicated.remember(1000, "mango") && dedicated.select(available, 1000) == 2);
       fs::permissions(state, fs::perms::owner_all);
@@ -155,7 +246,7 @@ namespace {
       fs::create_directory_symlink(root / "saved-state", state);
       TEST_CHECK(!dedicated.remember(1000, "mango") && fs::is_empty(home));
     }
-    const auto load = [&] { return SessionPreferences::load(config, uid, home); };
+    const auto load = [&] { return LoginConfig::load(config, uid, home).sessions; };
     const auto initial = load();
     TEST_CHECK(initial.select(available, 1000) == 2);
     TEST_CHECK(initial.select({}, 1000) == 0);
@@ -207,7 +298,7 @@ namespace {
     fs::permissions(home, fs::perms::owner_all);
     fs::permissions(config.parent_path(), fs::perms::owner_all);
     const Session available[]{{.id = "niri"}, {.id = "pollen"}, {.id = "umbriel"}};
-    const auto load = [&] { return SessionPreferences::load(config, uid, home); };
+    const auto load = [&] { return LoginConfig::load(config, uid, home).sessions; };
     for (const auto* bad :
          {"", "[session", "session.default = 0", "session.default = \"\"", "session.default = \"Umbriel\"",
           "session.default = \"umbriel.desktop\""}) {
@@ -218,7 +309,7 @@ namespace {
     writePrivate(config, policy + std::string(65536, ' '));
     TEST_CHECK(load().select(available, 1000) == 1);
     writePrivate(config, policy);
-    TEST_CHECK(SessionPreferences::load(config, uid + 1, home).select(available, 1000) == 1);
+    TEST_CHECK(LoginConfig::load(config, uid + 1, home).sessions.select(available, 1000) == 1);
     fs::permissions(config, fs::perms::group_write, fs::perm_options::add);
     TEST_CHECK(load().select(available, 1000) == 1);
     fs::permissions(config, kPrivateFile);
@@ -226,7 +317,7 @@ namespace {
     TEST_CHECK(load().select(available, 1000) == 1);
     fs::permissions(config.parent_path(), fs::perms::owner_all);
     fs::create_directory_symlink(config.parent_path(), root / "linked-policy");
-    TEST_CHECK(SessionPreferences::load(root / "linked-policy/config.toml", uid, home).select(available, 1000) == 1);
+    TEST_CHECK(LoginConfig::load(root / "linked-policy/config.toml", uid, home).sessions.select(available, 1000) == 1);
     fs::rename(config, root / "target");
     fs::create_symlink(root / "target", config);
     TEST_CHECK(load().select(available, 1000) == 1);
@@ -238,7 +329,7 @@ namespace {
 
     const auto missing = root / "absent";
     for (const auto& path : {fs::path{}, fs::path("relative"), missing}) {
-      const auto disabled = SessionPreferences::load(config, uid, path);
+      const auto disabled = LoginConfig::load(config, uid, path).sessions;
       TEST_CHECK(disabled.select(available, 1000) == 2);
       TEST_CHECK(!disabled.remember(1000, "niri"));
     }
@@ -526,6 +617,8 @@ namespace {
 int main() {
   char root[] = "/tmp/pollen-login-XXXXXX";
   TEST_CHECK(::mkdtemp(root));
+  TEST_CHECK(::setenv("XDG_DATA_DIRS", root, 1) == 0);
+  loginAppearance(root);
   accounts();
   sessions(root);
   preferences(root);

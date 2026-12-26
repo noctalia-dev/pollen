@@ -6,6 +6,7 @@
 #include "ext-session-lock-v1-client-protocol.h"
 #include "i18n/i18n_service.h"
 #include "lock/lock_surface.h"
+#include "login/config.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/palette.h"
 #include "prompt/prompt.h"
@@ -168,8 +169,11 @@ namespace greeter {
 
     class Screen {
     public:
-      Screen(Mode mode, WaylandConnection& wayland, SessionLock& lock, RenderContext& render)
-          : m_mode(mode), m_wayland(wayland), m_lock(lock), m_render(render) {
+      Screen(
+          Mode mode, WaylandConnection& wayland, SessionLock& lock, RenderContext& render,
+          const SessionPreferences& preferences
+      )
+          : m_mode(mode), m_wayland(wayland), m_lock(lock), m_render(render), m_preferences(preferences) {
         m_wayland.outputs().setChangeCallback([this] { m_outputsDirty = true; });
         m_wayland.setKeyboardFocusCallback([this](wl_surface*, bool) { focus(); });
         m_wayland.setKeyboardEventCallback([this](const KeyboardEvent& event) {
@@ -294,7 +298,7 @@ namespace greeter {
         for (auto& [id, surface] : m_surfaces) {
           if (surface.wlSurface() == m_wayland.lastKeyboardSurface()) {
             if (!m_prompt) {
-              m_prompt.emplace(m_mode, m_wayland, m_render);
+              m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences);
             }
             m_prompt->attach(&surface);
             return;
@@ -309,6 +313,7 @@ namespace greeter {
       WaylandConnection& m_wayland;
       SessionLock& m_lock;
       RenderContext& m_render;
+      const SessionPreferences& m_preferences;
       Appearance m_appearance;
       bool m_outputsDirty = true;
       std::time_t m_lastTick = 0;
@@ -326,9 +331,10 @@ namespace greeter {
       lock.request();
       i18n::Service::instance().init();
       Style::setRtl(i18n::Service::instance().rtl());
-      {
+      auto login = mode == Mode::Login ? LoginConfig::load() : LoginConfig{};
+      if (!login.appearance.colors) {
         std::ifstream colors(paths::assetPath("pollen.json"));
-        setPalette(ipc::loadPalette(nlohmann::json::parse(colors), false));
+        login.appearance.colors = ipc::loadPalette(nlohmann::json::parse(colors), login.appearance.light);
       }
       std::atomic_bool graphicsLost = false;
       GlSharedContext shared;
@@ -339,7 +345,23 @@ namespace greeter {
       render.setTextBaseDirection(Style::rtl());
       std::optional<AsyncTextureCache> images;
       std::jthread loader;
-      Screen screen(mode, wayland, lock, render);
+      Screen screen(mode, wayland, lock, render, login.sessions);
+      const auto applyAppearance = [&](Appearance appearance) {
+        if (!appearance.fallback.image.empty() || std::ranges::any_of(appearance.wallpapers, [](const auto& entry) {
+              return !entry.second.image.empty();
+            })) {
+          images.emplace().initialize(&shared);
+          render.setAsyncTextureCache(&*images);
+        }
+        screen.setAppearance(std::move(appearance));
+      };
+      if (mode == Mode::Login) {
+        if (!login.appearance.fontFamily.empty()) {
+          render.setTextFontFamily(login.appearance.fontFamily);
+        }
+        render.setTextScale(static_cast<float>(login.appearance.fontSize) / Style::fontSizeBody);
+      }
+      applyAppearance(std::move(login.appearance));
       screen.update();
       auto* display = wayland.display();
       if (wl_display_flush(display) < 0 && errno != EAGAIN) {
@@ -383,14 +405,7 @@ namespace greeter {
           task();
         }
         if (lock.state() == State::Locked && loaded && *loaded) {
-          auto& appearance = **loaded;
-          if (!appearance.fallback.image.empty() || std::ranges::any_of(appearance.wallpapers, [](const auto& entry) {
-                return !entry.second.image.empty();
-              })) {
-            images.emplace().initialize(&shared);
-            render.setAsyncTextureCache(&*images);
-          }
-          screen.setAppearance(std::move(appearance));
+          applyAppearance(std::move(**loaded));
           loaded.reset();
         }
         TimerManager::instance().tick();

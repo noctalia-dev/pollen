@@ -6,30 +6,33 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <filesystem>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <utility>
 
 namespace greeter {
   namespace ipc = pollen::desktop::ipc;
-  namespace {
-    Wallpaper decodeWallpaper(std::string path) {
-      constexpr std::string_view prefix = "color:";
-      if (path.starts_with(prefix)) {
-        Color color;
-        if (tryParseHexColor(std::string_view(path).substr(prefix.size()), color)) {
-          return {.color = withAlpha(color, 1.0F)};
-        }
-      } else if (path.starts_with('/') && !path.contains('\0')) {
-        // Check on the IPC worker, not while drawing. Never send a device or FIFO to an image worker.
-        std::error_code error;
-        if (std::filesystem::is_regular_file(path, error) && access(path.c_str(), R_OK) == 0) {
-          return {.image = std::move(path)};
-        }
+  Wallpaper Wallpaper::parse(std::string path, std::optional<uid_t> owner) {
+    constexpr std::string_view prefix = "color:";
+    if (path.starts_with(prefix)) {
+      Color color;
+      if (tryParseHexColor(std::string_view(path).substr(prefix.size()), color)) {
+        return {.color = withAlpha(color, 1.0F)};
       }
-      return {};
+    } else if (path.starts_with('/') && !path.contains('\0')) {
+      // Login backgrounds belong to the administrator. The lock screen uses the session owner's files.
+      struct stat st{};
+      if (::stat(path.c_str(), &st) == 0
+          && S_ISREG(st.st_mode)
+          && (!owner || (st.st_uid == *owner && !(st.st_mode & (S_IWGRP | S_IWOTH))))
+          && access(path.c_str(), R_OK) == 0) {
+        return {.image = std::move(path)};
+      }
     }
+    return {};
+  }
 
+  namespace {
     bool readable(Color ink, Color background) {
       const auto a = relativeLuminance(ink);
       const auto b = relativeLuminance(background);
@@ -46,6 +49,12 @@ namespace greeter {
     }
   } // namespace
 
+  bool Appearance::readablePalette(const Palette& colors) {
+    return readable(colors.onSurface, colors.surfaceContainer)
+        && readable(colors.onSurface, colors.surface)
+        && readable(colors.onPrimary, colors.primary);
+  }
+
   Appearance Appearance::query(std::string_view socket) {
     Appearance result;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
@@ -55,10 +64,7 @@ namespace greeter {
       result = fromDesktop(std::move(*settings));
     }
     if (reply) {
-      if (auto p = ipc::parsePalette(*reply); p
-          && readable(p->onSurface, p->surfaceContainer)
-          && readable(p->onSurface, p->surface)
-          && readable(p->onPrimary, p->primary)) {
+      if (auto p = ipc::parsePalette(*reply); p && readablePalette(*p)) {
         result.light = reply->at(ipc::kPaletteLight).get<bool>();
         result.colors = *p;
       }
@@ -72,9 +78,9 @@ namespace greeter {
     result.dateFormat = std::move(settings.dateFormat);
     result.cornerRadiusScale = settings.cornerRadiusScale;
     result.randomMask = settings.passwordStyle == ipc::appearance::randomStyle;
-    result.fallback = decodeWallpaper(std::move(settings.defaultPath));
+    result.fallback = Wallpaper::parse(std::move(settings.defaultPath));
     for (auto& [connector, path] : settings.wallpapers) {
-      result.wallpapers.emplace(connector, decodeWallpaper(std::move(path)));
+      result.wallpapers.emplace(connector, Wallpaper::parse(std::move(path)));
     }
     return result;
   }

@@ -1,6 +1,5 @@
-#include "login/session_preferences.h"
-
 #include "auth/session_user.h"
+#include "login/config.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -12,25 +11,11 @@
 #include <unistd.h>
 #include <utility>
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wshadow"
-#pragma GCC diagnostic ignored "-Wconversion"
-#pragma GCC diagnostic ignored "-Wsign-conversion"
-#include <toml++/toml.hpp>
-#pragma GCC diagnostic pop
-
 namespace greeter {
   namespace {
     namespace fs = std::filesystem;
     constexpr int kOpenFlags = O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC;
     constexpr std::size_t kMaxId = 255;
-
-    bool validId(std::string_view id) {
-      return !id.empty()
-          && id.size() <= kMaxId
-          && g_utf8_validate(id.data(), static_cast<gssize>(id.size()), nullptr)
-          && std::ranges::none_of(id, [](unsigned char ch) { return ch < ' ' || ch == '/' || ch == 0x7f; });
-    }
 
     bool trusted(const struct stat& status, uid_t owner, mode_t mode) {
       return status.st_uid == owner
@@ -77,6 +62,13 @@ namespace greeter {
     std::string historyName(uid_t account) { return std::format("{}.session", account); }
   } // namespace
 
+  bool SessionPreferences::validId(std::string_view id) {
+    return !id.empty()
+        && id.size() <= kMaxId
+        && g_utf8_validate(id.data(), static_cast<gssize>(id.size()), nullptr)
+        && std::ranges::none_of(id, [](unsigned char ch) { return ch < ' ' || ch == '/' || ch == 0x7f; });
+  }
+
   int SessionPreferences::historyDirectory(bool create) const {
     if (m_historyRoot.empty()) {
       return -1;
@@ -99,7 +91,7 @@ namespace greeter {
     return std::exchange(directory, -1);
   }
 
-  SessionPreferences SessionPreferences::load() {
+  LoginConfig LoginConfig::load() {
     constexpr auto config = "/etc/pollen-greeter/config.toml";
     if (::getuid() == 0) {
       return load(config, 0, {});
@@ -111,36 +103,26 @@ namespace greeter {
 #endif
   }
 
-  SessionPreferences
-  SessionPreferences::load(const fs::path& config, uid_t configOwner, const fs::path& home, const fs::path& state) {
-    SessionPreferences result;
-    result.m_dedicated = !state.empty();
-    const auto& root = result.m_dedicated ? state : home;
+  LoginConfig
+  LoginConfig::load(const fs::path& config, uid_t configOwner, const fs::path& home, const fs::path& state) {
+    LoginConfig result;
+    result.sessions.m_dedicated = !state.empty();
+    const auto& root = result.sessions.m_dedicated ? state : home;
     if (root.is_absolute() && !std::ranges::contains(root, fs::path(".."))) {
       auto path = root.lexically_normal();
       if (!path.has_filename()) {
         path = path.parent_path();
       }
       if (path != path.root_path()) {
-        result.m_historyRoot = std::move(path);
+        result.sessions.m_historyRoot = std::move(path);
       }
     }
     g_autofd int directory = openDirectory(AT_FDCWD, config.parent_path().c_str(), configOwner);
-    if (directory < 0) {
-      return result;
+    std::optional<std::string> contents;
+    if (directory >= 0) {
+      contents = readFile(directory, config.filename().c_str(), configOwner, File::Config);
     }
-    const auto contents = readFile(directory, config.filename().c_str(), configOwner, File::Config);
-    if (!contents || contents->empty()) {
-      return result;
-    }
-    try {
-      const auto table = toml::parse(*contents);
-      if (const auto id = table["session"]["default"].value<std::string_view>(); id && validId(*id)) {
-        result.m_default = *id;
-      }
-    } catch (const toml::parse_error&) {
-      // An invalid administrator preference must not prevent login.
-    }
+    result.parse(contents ? std::string_view(*contents) : std::string_view{}, configOwner);
     return result;
   }
 
