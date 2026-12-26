@@ -3,4 +3,4 @@ Type=Application
 Name=Pollen
 DesktopNames=pollen;umbriel;
 TryExec=start-umbriel-desktop
-Exec="@SESSION@"
+Exec=@SESSION_EXEC@

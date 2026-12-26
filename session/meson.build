@@ -1,7 +1,23 @@
 _session_bin = get_option('prefix') / get_option('bindir')
 _session_data = get_option('datadir') / 'pollen-session'
+_session_program = _session_bin / 'pollen-session'
+
+# Some display managers treat quotes as part of the filename (test_desktop_entry).
+# Quote only when the desktop entry requires it, escaping Exec before the key file.
+_session_exec = _session_program.replace('%', '%%')
+foreach _char : [' ', '\t', '\n', '\r', '"', '\'', '\\', '>', '<', '~', '|', '&', ';', '$', '*', '?', '#', '(', ')', '`']
+  if _session_exec.contains(_char)
+    foreach _escape : ['\\', '"', '$', '`']
+      _session_exec = _session_exec.replace(_escape, '\\' + _escape)
+    endforeach
+    _session_exec = '"' + _session_exec.replace('\\', '\\\\').replace('\n', '\\n').replace('\r', '\\r') + '"'
+    break
+  endif
+endforeach
+
 _session_paths = {
-  'SESSION': _session_bin / 'pollen-session',
+  'SESSION': _session_program,
+  'SESSION_EXEC': _session_exec,
   'DESKTOP': _session_bin / 'pollen-desktop',
   'POLKIT': _session_bin / 'pollen-polkit',
   'RECOVERY': get_option('prefix') / get_option('libexecdir') / 'pollen-desktop-recovery',
@@ -40,5 +56,8 @@ install_data('pollen-portals.conf',
 )
 
 if build_tests
-  test('session-launch', find_program('python3'), args: files('tests/session_test.py'), suite: 'session')
+  test('session-launch', find_program('python3'),
+    args: [files('tests/session_test.py'), meson.current_build_dir() / 'pollen.desktop', _session_paths['SESSION']],
+    suite: 'session',
+  )
 endif

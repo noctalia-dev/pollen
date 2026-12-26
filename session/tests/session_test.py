@@ -2,11 +2,23 @@
 
 import json
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
 import tempfile
 import unittest
+
+
+class SessionEntry(unittest.TestCase):
+    def test_desktop_entry(self):
+        lines = desktop_entry.read_text().splitlines()
+        command, = [line.removeprefix('Exec=') for line in lines if line.startswith('Exec=')]
+        expected = session_path.replace('%', '%%')
+        if re.search(r"""[ \t\n\r"'\\><~|&;$*?#()`]""", expected):
+            escaped = re.sub(r'(["`$\\])', r'\\\1', expected)
+            expected = '"' + escaped.replace('\\', '\\\\').replace('\n', r'\n').replace('\r', r'\r') + '"'
+        self.assertEqual(command, expected)
 
 
 class Session(unittest.TestCase):
@@ -212,4 +224,6 @@ sys.exit(1)
 
 
 if __name__ == '__main__':
+    desktop_entry = Path(sys.argv.pop(1))
+    session_path = sys.argv.pop(1)
     unittest.main()
