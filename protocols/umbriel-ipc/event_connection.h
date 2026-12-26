@@ -1,8 +1,10 @@
 #pragma once
 
+#include "client.h"
+
 #include <chrono>
 #include <functional>
-#include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -38,4 +40,7 @@ namespace pollen::umbriel::ipc {
     Clock::time_point m_nextAttempt;
     std::chrono::seconds m_backoff{1};
   };
+
+  // Delivers the initial snapshot and subsequent transitions. A lost or invalid stream clears the snapshot.
+  EventConnection subscribeLock(std::function<void(std::optional<LockSnapshot>)> changed);
 } // namespace pollen::umbriel::ipc

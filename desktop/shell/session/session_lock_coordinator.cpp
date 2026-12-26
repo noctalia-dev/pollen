@@ -27,20 +27,13 @@ namespace {
 
 SessionLockCoordinator::SessionLockCoordinator(SessionActionRunner& runner, LogindService* logind, Callbacks callbacks)
     : m_runner(runner), m_logind(logind), m_callbacks(std::move(callbacks)),
-      m_events({"session_lock"}, [this](std::string_view event, nlohmann::json&& data) {
-        if (event == "reset" || event == "error") {
+      m_events(ipc::subscribeLock([this](std::optional<ipc::LockSnapshot> state) {
+        if (state) {
+          snapshot(*state);
+        } else {
           reset();
-          return true;
         }
-        auto state = ipc::parseLockSnapshot(data);
-        if (event != "session_lock" || !state) {
-          kLog.warn("invalid lock subscription event");
-          reset();
-          return false;
-        }
-        snapshot(*state);
-        return true;
-      }) {}
+      })) {}
 
 int SessionLockCoordinator::pollTimeoutMs() const { return m_events.pollTimeoutMs(); }
 
@@ -82,17 +75,6 @@ void SessionLockCoordinator::reset() {
 
 void SessionLockCoordinator::snapshot(ipc::LockSnapshot state) {
   const bool initial = !m_last;
-  if (m_last) {
-    if (state.id < m_last->id) {
-      return;
-    }
-    if (state.id == m_last->id
-        && (state.state == m_last->state
-            || m_last->state == LockState::Unlocked
-            || state.state == LockState::Pending)) {
-      return;
-    }
-  }
   m_last = state;
   if (initial || m_hintOwner != state.logind) {
     m_hintOwner = state.logind;

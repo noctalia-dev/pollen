@@ -150,4 +150,34 @@ namespace pollen::umbriel::ipc {
     }
     return !m_resetPending;
   }
+
+  EventConnection subscribeLock(std::function<void(std::optional<LockSnapshot>)> changed) {
+    constexpr auto eventName = "session_lock";
+    return EventConnection(
+        {eventName},
+        [changed = std::move(changed),
+         last = std::optional<LockSnapshot>{}](std::string_view event, json&& data) mutable {
+          const auto next = parseLockSnapshot(data);
+          if (event != eventName || !next) {
+            last.reset();
+            changed(std::nullopt);
+            return event == "reset" || event == "error";
+          }
+          // Ignore older cycles and repeated or out-of-order transitions within a cycle.
+          if (last && next->id < last->id) {
+            return true;
+          }
+          if (last
+              && next->id == last->id
+              && (next->state == last->state
+                  || last->state == LockState::Unlocked
+                  || next->state == LockState::Pending)) {
+            return true;
+          }
+          last = *next;
+          changed(last);
+          return true;
+        }
+    );
+  }
 } // namespace pollen::umbriel::ipc

@@ -99,23 +99,31 @@ pkgs.testers.runNixOSTest {
         session = machine.succeed("loginctl show-user tester -p Display --value").strip()
         locked = f"loginctl show-session {session} -p LockedHint --value"
 
-    with subtest("Approve and cancel requests in the signed-in session"):
+    with subtest("Cancel an authorization request in the signed-in session"):
         machine.wait_for_unit("pollen-polkit.service", user="tester")
         agent = machine.get_unit_property("pollen-polkit.service", "MainPID", user="tester")
         # A second agent for the same login must exit quietly without displacing the first.
         duplicate = user + "systemd-run --user --pipe --quiet --wait ${pollen-desktop}/bin/pollen-polkit"
         machine.succeed(f"{duplicate} >/tmp/duplicate 2>&1 && test ! -s /tmp/duplicate")
-        # Check authorization only. Never run a privileged command.
-        check = f"pkcheck --action-id org.freedesktop.policykit.exec --allow-user-interaction --process {desktop}"
-        def request(marker):
-            machine.succeed(f"(status=0; {check} || status=$?; echo $status > {marker}) </dev/null >/tmp/pkcheck.log 2>&1 &")
-            machine.wait_for_text("Authentication required", timeout=30)
+        # Check authorization for a process that survives a Desktop restart. Never run a privileged command.
+        check = f"pkcheck --action-id org.freedesktop.policykit.exec --allow-user-interaction --process {supervisor}"
+        def request(marker, *, visible=True):
+            machine.succeed(f"(status=0; {check} || status=$?; echo $status > {marker}) </dev/null >{marker}.log 2>&1 &")
+            if visible:
+                machine.wait_for_text("Authentication required", timeout=30)
         machine.send_key("backspace")
         request("/tmp/cancelled")
         machine.send_key("esc")
         machine.wait_until_succeeds("grep -Fx 3 /tmp/cancelled", timeout=30)
+
+    with subtest("Approve an outstanding request after Desktop restarts"):
         request("/tmp/approved")
         machine.screenshot("polkit")
+        machine.succeed(f"kill -KILL {desktop}")
+        machine.wait_until_succeeds(f"test ! -d /proc/{desktop}")
+        machine.wait_until_succeeds(user + "pollen-msg config-get shell.offline_mode")
+        desktop = int(machine.succeed(f"pgrep -u tester -P {supervisor}"))
+        machine.wait_for_text("Authentication required", timeout=30)
         machine.send_chars("wrong\n")
         machine.wait_for_text("Authentication failed", timeout=30)
         machine.screenshot("polkit-rejected")
@@ -123,9 +131,19 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("grep -Fx 0 /tmp/approved", timeout=30)
         assert agent == machine.get_unit_property("pollen-polkit.service", "MainPID", user="tester")
 
-    with subtest("Keep the session locked across a Greeter crash"):
+    with subtest("Cancel pending authentication on lock and decline requests while locked"):
+        request("/tmp/before-lock")
+        request("/tmp/queued", visible=False)
+        machine.send_chars("abc")
         machine.succeed(user + "pollen-msg session-lock")
         machine.wait_until_succeeds(locked + " | grep -Fx yes")
+        machine.wait_until_succeeds("grep -Fx 3 /tmp/before-lock", timeout=30)
+        machine.wait_until_succeeds("grep -Fx 3 /tmp/queued", timeout=30)
+        request("/tmp/during-lock", visible=False)
+        machine.wait_until_succeeds("grep -Fx 3 /tmp/during-lock", timeout=30)
+        assert agent == machine.get_unit_property("pollen-polkit.service", "MainPID", user="tester")
+
+    with subtest("Keep the session locked across a Greeter crash"):
         machine.wait_for_text("Password")
         locker = int(machine.succeed("pgrep -u tester -x pollen-greeter"))
         machine.succeed(f"kill -KILL {locker}")
@@ -144,8 +162,10 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"pgrep -u tester -P {supervisor} | grep -Fx {desktop}")
         machine.succeed(user + "pollen-msg config-get shell.offline_mode")
 
-    with subtest("Return to the login screen"):
+    with subtest("Return to the login screen with a fresh request pending"):
+        request("/tmp/logout")
         machine.succeed(user + "umbriel msg session-quit skip-confirmation")
+        machine.wait_until_succeeds("grep -Ex '[13]' /tmp/logout", timeout=30)
         machine.wait_until_succeeds("pgrep -u greeter -x pollen-greeter")
         machine.wait_for_text("Pollen")
         machine.fail(f"test -d /proc/{desktop}")

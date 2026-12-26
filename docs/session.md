@@ -26,6 +26,8 @@ When an app asks for permission, check the action in the prompt. If you didn’t
 
 Some changes require an administrator. **Authenticate as** shows whose password to enter. Enter the password and choose **Authenticate**.
 
+Locking the screen cancels pending requests. Pollen declines new requests while the screen is locked. To continue, unlock the screen and try the action again in the app.
+
 ## Leave your work open
 
 - Press **Super + Ctrl + L** or choose **Lock** if you’re stepping away. Your apps keep running. Sign back in with your own account.

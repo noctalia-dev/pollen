@@ -130,7 +130,7 @@ _desktop_prompt_lib = static_library('pollen-desktop-prompt',
   _desktop_wlr_ls_c,
   include_directories: _desktop_include,
   link_with: [_desktop_layer_lib, _theme_generator_lib],
-  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, umbriel_ipc_dep, _desktop_json_dep],
   cpp_args: pollen_cpp_args,
 )
 

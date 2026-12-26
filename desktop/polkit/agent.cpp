@@ -2,6 +2,7 @@
 #include "i18n/i18n.h"
 #include "polkit/dialog.h"
 #include "prompt/loop.h"
+#include "umbriel-ipc/event_connection.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
@@ -12,6 +13,7 @@
 #include <filesystem>
 #include <list>
 #include <memory>
+#include <optional>
 #include <polkitagent/polkitagent.h>
 #include <print>
 #include <stdexcept>
@@ -206,7 +208,10 @@ namespace {
     bool m_dirty = false;
   };
 
-  using Requests = std::list<Request>;
+  struct Requests {
+    std::list<Request> pending;
+    bool unlocked = false;
+  };
   struct PollenListener {
     PolkitAgentListener parent;
     Requests* requests;
@@ -224,12 +229,17 @@ namespace {
                                            const gchar* icon, PolkitDetails* details, const gchar* cookie,
                                            GList* identities, GCancellable* cancellable, GAsyncReadyCallback callback,
                                            gpointer data) {
+      auto& requests = *reinterpret_cast<PollenListener*>(agent)->requests;
+      if (!requests.unlocked) {
+        g_task_report_new_error(
+            agent, callback, data, nullptr, POLKIT_ERROR, POLKIT_ERROR_CANCELLED, "Session is locked"
+        );
+        return;
+      }
       auto* task = g_task_new(agent, cancellable, callback, data);
       g_task_set_check_cancellable(task, FALSE);
       try {
-        reinterpret_cast<PollenListener*>(agent)->requests->emplace_back(
-            task, action, message, icon, details, cookie, identities
-        );
+        requests.pending.emplace_back(task, action, message, icon, details, cookie, identities);
       } catch (const std::exception&) {
         g_task_return_new_error(task, POLKIT_ERROR, POLKIT_ERROR_FAILED, "Cannot prepare authentication request");
         g_object_unref(task);
@@ -250,6 +260,14 @@ namespace {
     }
     WaylandConnection connection;
     Requests requests;
+    namespace ipc = pollen::umbriel::ipc;
+    auto locks = ipc::subscribeLock([&](std::optional<ipc::LockSnapshot> state) {
+      requests.unlocked = state && state->state == ipc::LockState::Unlocked;
+      if (!requests.unlocked) {
+        // Cancel every conversation even if an unlock follows in the same batch of events.
+        requests.pending.clear();
+      }
+    });
     auto* listener = static_cast<PollenListener*>(g_object_new(pollen_listener_get_type(), nullptr));
     listener->requests = &requests;
     auto* handle = polkit_agent_listener_register(
@@ -273,14 +291,18 @@ namespace {
     if (!connection.connect()) {
       throw std::runtime_error("Cannot connect to Wayland");
     }
-    pollen::desktop::prompt::run(connection, [&] {
-      requests.remove_if([](const auto& request) { return request.finished(); });
-      if (!requests.empty()) {
-        requests.front().update(connection);
-      }
-      return true;
-    });
-    requests.clear();
+    pollen::desktop::prompt::run(
+        connection,
+        [&] {
+          requests.pending.remove_if([](const auto& request) { return request.finished(); });
+          if (!requests.pending.empty()) {
+            requests.pending.front().update(connection);
+          }
+          return true;
+        },
+        &locks
+    );
+    requests.pending.clear();
     return 0;
   }
 } // namespace
