@@ -34,7 +34,7 @@ The [Pollen session](session/README.md) starts Desktop and its authentication ag
 | `session/` | `pollen-session` | Session entry, launcher, systemd and dinit services, portal configuration |
 | `protocols/` | | Protocols shared between components |
 | `third_party/` | | Vendored dependencies |
-| `packaging/` | | Distribution packages |
+| `packaging/` | | Distribution packages, see [PACKAGING.md](PACKAGING.md) |
 | `tests/` | | Tests that span components |
 | `docs/` | | User documentation, rendered by the website |
 | `brand/` | | Logo and colors |

@@ -1,7 +1,7 @@
 # Packaging
 
-Distribution packages built from this repository. See [ARCHITECTURE.md](../ARCHITECTURE.md#packages).
-For Nix and NixOS, see [Nix packaging](nix/README.md).
+Distribution packages built from this repository. See [ARCHITECTURE.md](ARCHITECTURE.md#packages).
+For Nix and NixOS, see [Nix packaging](packaging/nix/README.md).
 
 ## Meson
 
@@ -75,7 +75,7 @@ uses `-Dpam_service=login` by default. If you select a dedicated service,
 provide its PAM policy for authentication and account checks.
 
 Require a matching Umbriel build for locking and greetd for login.
-See [Greeter](../greeter/README.md) for the login command. Installing the
+See [Greeter](greeter/README.md) for the login command. Installing the
 package should not enable greetd or replace the user’s login manager.
 
 ## GPU Screen Recorder compatibility
