@@ -2,8 +2,13 @@
 # system copies instead; a library without a pkg-config file is found by its header.
 if get_option('toolkit_libdir') == ''
   if get_option('system_libraries')
-    if not cc.has_header('wuffs-v0.4.c')
+    if not cpp.has_header('wuffs-v0.4.c')
       error('system_libraries is set but wuffs-v0.4.c was not found')
+    endif
+    # Up to alpha.9, JPEGs decode with red and blue swapped at the right edge.
+    _wuffs_version = cpp.get_define('WUFFS_VERSION_STRING', prefix: '#include "wuffs-v0.4.c"').strip('"').split('+')[0]
+    if _wuffs_version.startswith('0.4.0-alpha.') and _wuffs_version.version_compare('<0.4.0-alpha.10')
+      error('system_libraries needs Wuffs 0.4.0-alpha.10 or newer')
     endif
     wuffs_dep = declare_dependency()
   else
