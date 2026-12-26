@@ -37,6 +37,10 @@ namespace pollen::desktop::theme {
     constexpr float kTransitionDurationMs = 400.0F;
     constexpr std::chrono::milliseconds kTransitionTick{8};
 
+    constexpr std::string_view modeName(ThemeMode mode, bool night) {
+      return mode == ThemeMode::Light || (mode == ThemeMode::Auto && !night) ? "light" : "dark";
+    }
+
     std::string_view colorSchemeValue(const ThemeConfig& theme) {
       switch (theme.source) {
       case PaletteSource::Builtin:
@@ -188,11 +192,12 @@ namespace pollen::desktop::theme {
     m_resolvedCallback(generated, mode);
   }
 
-  ThemeService::PaletteKey ThemeService::paletteKey() const {
-    const auto& cfg = m_config.config().theme;
+  ThemeService::PaletteKey
+  ThemeService::paletteKey(const ConfigService& config, std::string_view communityDownload, const PaletteKey* cached) {
+    const auto& cfg = config.config().theme;
     PaletteKey key;
     key.pureBlack = cfg.pureBlackDark;
-    key.highContrast = m_config.config().accessibility.highContrast;
+    key.highContrast = config.config().accessibility.highContrast;
     if (findBuiltinPalette(cfg.builtinPalette)) {
       key.name = cfg.builtinPalette;
     }
@@ -202,7 +207,7 @@ namespace pollen::desktop::theme {
     case PaletteSource::Builtin:
       return key;
     case PaletteSource::Wallpaper:
-      name = m_config.wallpaper().palettePath();
+      name = config.wallpaper().palettePath();
       path = name;
       break;
     case PaletteSource::Community:
@@ -220,10 +225,10 @@ namespace pollen::desktop::theme {
     std::error_code ec;
     const auto modified = std::filesystem::last_write_time(path, ec);
     if (ec) {
-      if (cfg.source == PaletteSource::Community && m_communityDownload == name) {
+      if (cfg.source == PaletteSource::Community && communityDownload == name) {
         // Keep the current colors until the download ends instead of flashing the built-in palette.
-        if (m_cachedPalette) {
-          auto current = m_cachedKey;
+        if (cached) {
+          auto current = *cached;
           current.pureBlack = key.pureBlack;
           current.highContrast = key.highContrast;
           return current;
@@ -243,7 +248,7 @@ namespace pollen::desktop::theme {
     return key;
   }
 
-  std::optional<GeneratedPalette> ThemeService::generatePalette(const PaletteKey& key) {
+  std::vector<std::string> ThemeService::paletteCommand(const PaletteKey& key) {
     std::vector<std::string> args{process::resolveSiblingExecutable("pollen-theme"), "--both"};
     if (key.source == PaletteSource::Wallpaper) {
       args.insert(args.end(), {key.name, "--scheme", std::string(schemeToString(key.scheme))});
@@ -262,6 +267,25 @@ namespace pollen::desktop::theme {
     if (key.highContrast) {
       args.emplace_back("--high-contrast");
     }
+    return args;
+  }
+
+  void ThemeService::renderLoginTemplate(const ConfigService& config, const char* id) {
+    const auto mode = config.config().theme.mode;
+    const bool night = mode == ThemeMode::Auto && day_night_schedule::evaluate(config.config().location, {}, {}).night;
+    auto args = paletteCommand(paletteKey(config));
+    args.insert(
+        args.end(), {"--default-mode", std::string(modeName(mode, night)), "--apply-templates", "--builtin-id", id}
+    );
+    // Keep login bounded. Desktop retries with its normal template pass after startup.
+    const auto result = process::runSyncWithTimeoutAndOutputLimit(args, std::chrono::seconds(1), 256 * 1024);
+    if (!result) {
+      kLog.warn("Could not prepare the '{}' template at login (exit={}): {}", id, result.exitCode, result.err);
+    }
+  }
+
+  std::optional<GeneratedPalette> ThemeService::generatePalette(const PaletteKey& key) {
+    const auto args = paletteCommand(key);
     const auto res = process::runSyncWithTimeoutAndOutputLimit(args, std::chrono::seconds(10), 256 * 1024);
     if (!res || res.outTruncated) {
       kLog.warn(
@@ -329,20 +353,12 @@ namespace pollen::desktop::theme {
     const auto& cfg = m_config.config().theme;
     // [theme].mode is the app-facing mode; the shell either follows it or runs its own.
     // Both resolve `auto` against one schedule evaluation.
-    std::optional<bool> scheduleNight;
-    const auto modeName = [&](ThemeMode themeMode) -> std::string {
-      if (themeMode != ThemeMode::Auto) {
-        return themeMode == ThemeMode::Light ? "light" : "dark";
-      }
-      if (!scheduleNight.has_value()) {
-        scheduleNight = day_night_schedule::evaluate(m_config.config().location, m_autoLatitude, m_autoLongitude).night;
-      }
-      return *scheduleNight ? "dark" : "light";
-    };
-    const std::string mode = modeName(cfg.mode);
-    const std::string shellMode = modeName(shellThemeMode(cfg));
+    const bool night = hasAutoMode()
+        && day_night_schedule::evaluate(m_config.config().location, m_autoLatitude, m_autoLongitude).night;
+    const auto mode = modeName(cfg.mode, night);
+    const auto shellMode = modeName(shellThemeMode(cfg), night);
 
-    auto key = paletteKey();
+    auto key = paletteKey(m_config, m_communityDownload, m_cachedPalette ? &m_cachedKey : nullptr);
     if (m_failed == key) {
       key = PaletteKey{
           .name = findBuiltinPalette(cfg.builtinPalette) ? cfg.builtinPalette : "Pollen",
@@ -495,7 +511,7 @@ namespace pollen::desktop::theme {
       return fail("palette source is not wallpaper");
     }
 
-    auto key = paletteKey();
+    auto key = paletteKey(m_config);
     if (key.source != PaletteSource::Wallpaper) {
       return fail("wallpaper unavailable");
     }

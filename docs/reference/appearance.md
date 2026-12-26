@@ -76,11 +76,13 @@ Built-in templates write a separate theme file. Umbriel and Luciole read `pollen
 
 The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Enabling it leaves the selected scheme unchanged. An empty `theme.qt_color_scheme` inherits the scheme from `kdeglobals` in the XDG configuration directories. An explicit selection updates color entries in `$XDG_CONFIG_HOME/kdeglobals`. Reset restores the previous values for entries that still match Pollen’s last write.
 
-After applying a scheme, Pollen supplies `QT_QPA_PLATFORMTHEME=kde` and a default `KDE_SESSION_VERSION=6` to apps it launches directly, unless the session specifies another Qt platform theme.
+When you select **Pollen** and enable the Qt template, Pollen creates a missing scheme file at sign-in before startup apps launch. After applying a scheme, Pollen supplies `QT_QPA_PLATFORMTHEME=kde` and a default `KDE_SESSION_VERSION=6` unless you specify another Qt platform theme.
 
 Pollen notifies running apps over the session bus when it writes or restores colors. Apps using Plasma’s Qt 6 platform theme can follow live changes. Pollen checks `QT_PLUGIN_PATH` and system plugin directories for that theme. With Qt’s built-in fallback, reopen apps to load the new colors.
 
-The widget style works independently of the template and color scheme. Pollen supplies `QT_STYLE_OVERRIDE` to direct launches when you select an available style and the session leaves it unset. Launch variables also reach non-Qt apps and their children. Apps started through D-Bus or another launcher may use different defaults.
+The widget style works independently of the template and color scheme. Pollen supplies `QT_STYLE_OVERRIDE` when you select an available style. For all three variables, nonempty environment settings take precedence. Empty values let Pollen supply its defaults.
+
+The Pollen launcher uses new defaults immediately. Sign out and back in to update them for the whole Pollen session, including startup apps and D-Bus services.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

@@ -11,6 +11,7 @@ namespace pollen::desktop::theme {
   class QtColorScheme {
   public:
     explicit QtColorScheme(ConfigService& config) : m_config(config) {}
+    void prepareLogin() const;
     void apply(const std::string& id);
     ipc::qt::Catalog catalog() const;
 

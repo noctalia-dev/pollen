@@ -18,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 class ConfigService;
 class HttpClient;
@@ -40,6 +41,7 @@ namespace pollen::desktop::theme {
 
     // Snaps the palette to the resolved theme (no fade). Used at startup.
     void apply();
+    static void renderLoginTemplate(const ConfigService& config, const char* id);
 
     // Resolves the target theme and cross-fades to it.
     void onConfigReload();
@@ -80,7 +82,10 @@ namespace pollen::desktop::theme {
       bool operator==(const PaletteKey&) const = default;
     };
 
-    PaletteKey paletteKey() const;
+    static PaletteKey paletteKey(
+        const ConfigService& config, std::string_view communityDownload = {}, const PaletteKey* cached = nullptr
+    );
+    static std::vector<std::string> paletteCommand(const PaletteKey& key);
     // Downloads the chosen community palette once per run. The stored copy stays in use until then.
     void updateCommunityPalette();
     static std::optional<GeneratedPalette> generatePalette(const PaletteKey& key);

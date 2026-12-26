@@ -13,14 +13,15 @@ namespace pollen::desktop::theme {
   inline std::atomic_bool qtSchemeActive{false};
   inline std::atomic<std::shared_ptr<const std::string>> qtWidgetStyle;
   inline constexpr char kQtStyleOverride[] = "QT_STYLE_OVERRIDE";
+  inline constexpr char kQtPlatformTheme[] = "QT_QPA_PLATFORMTHEME";
+  inline constexpr char kKdeSessionVersion[] = "KDE_SESSION_VERSION";
 
   inline const char* qtStyleOverride() {
     const char* style = g_getenv(kQtStyleOverride);
     return style ? style : "";
   }
 
-  inline bool qtPlatformOverridden() {
-    const char* platform = g_getenv("QT_QPA_PLATFORMTHEME");
+  inline bool qtPlatformOverridden(const char* platform = g_getenv(kQtPlatformTheme)) {
     return platform && *platform && std::string_view(platform) != "kde";
   }
 
@@ -29,11 +30,15 @@ namespace pollen::desktop::theme {
     if (const auto style = qtWidgetStyle.load(); style && !*qtStyleOverride()) {
       env.push_back({kQtStyleOverride, *style});
     }
-    if (qtSchemeActive && !qtPlatformOverridden()) {
-      env.push_back({"QT_QPA_PLATFORMTHEME", "kde"});
+    // Emit only defaults we own so the session leaves explicit values alone on logout.
+    const char* platform = g_getenv(kQtPlatformTheme);
+    if (qtSchemeActive && !qtPlatformOverridden(platform)) {
+      if (!platform || !*platform) {
+        env.push_back({kQtPlatformTheme, "kde"});
+      }
       // The built-in Qt KDE theme checks the version before reading kdeglobals.
-      if (!g_getenv("KDE_SESSION_VERSION")) {
-        env.push_back({"KDE_SESSION_VERSION", "6"});
+      if (const char* version = g_getenv(kKdeSessionVersion); !version || !*version) {
+        env.push_back({kKdeSessionVersion, "6"});
       }
     }
     return env;

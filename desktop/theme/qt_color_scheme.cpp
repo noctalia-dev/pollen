@@ -8,9 +8,11 @@
 #include "theme/kde_config.h"
 #include "theme/qt_environment.h"
 #include "theme/qt_widget_style.h"
+#include "theme/theme_service.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <glib.h>
 #include <nlohmann/json.hpp>
@@ -284,6 +286,23 @@ namespace pollen::desktop::theme {
           && ::access(path.c_str(), W_OK) == 0;
     }
   } // namespace
+
+  void QtColorScheme::prepareLogin() const {
+    const auto& theme = m_config.config().theme;
+    constexpr auto qt = "qt";
+    if (theme.qtColorScheme != ipc::qt::generatedId
+        || !theme.templates.enableBuiltinTemplates
+        || !std::ranges::contains(theme.templates.builtinIds, qt)) {
+      return;
+    }
+
+    // Login publishes the environment before Desktop's first template pass (test_session_qt_template).
+    const auto file = schemeDirs().front() / (theme.qtColorScheme + ".colors");
+    std::error_code ec;
+    if (fs::symlink_status(file, ec).type() == fs::file_type::not_found) {
+      ThemeService::renderLoginTemplate(m_config, qt);
+    }
+  }
 
   QtColorScheme::Result QtColorScheme::sync(const std::string& id) {
     if (!m_config.stateParseError().empty() || !m_config.stateOwnerValid(kOwner)) {

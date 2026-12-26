@@ -1,3 +1,4 @@
+import configparser
 import os
 from pathlib import Path
 import shutil
@@ -105,6 +106,11 @@ class DesktopConfig(unittest.TestCase):
         self.overrides.write_text('[theme]\nqt_widget_style = "fusion"\nqt_color_scheme = "Sky"\n')
         defaults = self.cli('--session-appearance').stdout.splitlines()
         self.assertCountEqual(defaults, ['QT_STYLE_OVERRIDE=Fusion', 'QT_QPA_PLATFORMTHEME=kde', 'KDE_SESSION_VERSION=6'])
+        self.env.update(QT_STYLE_OVERRIDE='', QT_QPA_PLATFORMTHEME='', KDE_SESSION_VERSION='')
+        self.assertCountEqual(self.cli('--session-appearance').stdout.splitlines(), defaults)
+        self.env.update(QT_QPA_PLATFORMTHEME='kde', KDE_SESSION_VERSION='5')
+        self.assertEqual(self.cli('--session-appearance').stdout.splitlines(), ['QT_STYLE_OVERRIDE=Fusion'])
+        del self.env['KDE_SESSION_VERSION']
         colors = self.root / 'CONFIG_HOME/kdeglobals'
         self.assertIn('BackgroundNormal=12,23,34', colors.read_text())
         self.env.update(QT_STYLE_OVERRIDE='Custom', QT_QPA_PLATFORMTHEME='gtk3')
@@ -115,6 +121,56 @@ class DesktopConfig(unittest.TestCase):
         self.overrides.unlink()
         self.assertEqual(self.cli('--session-appearance').stdout, '')
         self.assertIn('BackgroundNormal=1,2,3', colors.read_text())
+
+    def test_session_qt_template(self):
+        self.env.update(GSETTINGS_BACKEND='memory', QT_STYLE_OVERRIDE='')
+        for key in ('QT_QPA_PLATFORMTHEME', 'KDE_SESSION_VERSION'):
+            self.env.pop(key, None)
+        style = self.root / 'DATA_DIRS/kstyle/themes/darkly.themerc'
+        style.parent.mkdir(parents=True)
+        style.write_text('[KDE]\nWidgetStyle=Darkly\n')
+        scheme = self.root / 'DATA_HOME/color-schemes/pollen-theme.colors'
+        colors = self.root / 'CONFIG_HOME/kdeglobals'
+        colors.write_text('[General]\nColorScheme=BreezeDark\n[Icons]\nTheme=Original\n')
+        self.overrides.parent.mkdir()
+        self.overrides.write_text(
+            '[theme]\nqt_widget_style = "Darkly"\nqt_color_scheme = "pollen-theme"\n'
+            'mode = "light"\nshell_mode = "dark"\n[theme.templates]\nbuiltin_ids = ["qt", "gtk3"]\n')
+        defaults = ['QT_STYLE_OVERRIDE=Darkly', 'QT_QPA_PLATFORMTHEME=kde', 'KDE_SESSION_VERSION=6']
+        self.assertCountEqual(self.cli('--session-appearance').stdout.splitlines(), defaults)
+        self.assertIn('ColorScheme=pollen-theme', colors.read_text())
+        self.assertIn('Theme=Original', colors.read_text())
+        self.assertFalse((self.root / 'CONFIG_HOME/gtk-3.0/pollen-theme.css').exists())
+        # Startup apps need the light app palette even when the shell stays dark.
+        palette = configparser.ConfigParser()
+        palette.read(scheme)
+        view = palette['Colors:View']
+        self.assertGreater(sum(map(int, view['BackgroundNormal'].split(','))),
+                           sum(map(int, view['ForegroundNormal'].split(','))))
+        self.assertIn(f"BackgroundNormal={view['BackgroundNormal']}", colors.read_text())
+
+        # An existing output belongs to the normal desktop template pass.
+        existing = scheme.read_text() + '# already rendered\n'
+        scheme.write_text(existing)
+        self.assertCountEqual(self.cli('--session-appearance').stdout.splitlines(), defaults)
+        self.assertEqual(scheme.read_text(), existing)
+
+    def test_session_qt_template_opt_in(self):
+        self.env['GSETTINGS_BACKEND'] = 'memory'
+        for key in ('QT_STYLE_OVERRIDE', 'QT_QPA_PLATFORMTHEME', 'KDE_SESSION_VERSION'):
+            self.env.pop(key, None)
+        self.overrides.parent.mkdir()
+        for selection, templates in (
+                ('', 'builtin_ids = ["qt"]'),
+                ('missing', 'builtin_ids = ["qt"]'),
+                ('pollen-theme', 'builtin_ids = ["gtk3"]'),
+                ('pollen-theme', 'builtin_ids = ["qt"]\nenable_builtin_templates = false')):
+            with self.subTest(selection=selection, templates=templates):
+                self.overrides.write_text(
+                    f'[theme]\nqt_color_scheme = "{selection}"\n[theme.templates]\n{templates}\n')
+                self.assertEqual(self.cli('--session-appearance').stdout, '')
+                self.assertFalse((self.root / 'DATA_HOME/color-schemes/pollen-theme.colors').exists())
+                self.assertFalse((self.root / 'CONFIG_HOME/kdeglobals').exists())
 
     @unittest.skipUnless(shutil.which('glib-compile-schemas'), 'requires the GLib schema compiler')
     def test_session_color_scheme(self):
