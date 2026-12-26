@@ -57,13 +57,27 @@ int main(int argc, char** argv) {
     const auto& groups = setting("widget.dock.group_by_workspace");
     const auto& content = setting("widget.dock.workspace_group_content");
     const auto& title = setting("widget.dock.show_window_title");
+    const auto& capsule = setting("widget.dock.workspace_group_capsule");
+    const auto& label = setting("widget.dock.workspace_label");
+    const auto& badge = setting("widget.dock.workspace_label_badge");
+    const auto& placement = setting("widget.dock.workspace_label_placement");
     TEST_CHECK(m.isVisible(combine) && m.isVisible(title) && !m.isVisible(content));
+    TEST_CHECK(!m.isVisible(capsule) && !m.isVisible(badge) && !m.isVisible(placement));
     TEST_CHECK(m.set(groups, true) && m.isVisible(content) && !m.isVisible(title));
+    TEST_CHECK(m.isVisible(badge) && m.isVisible(placement));
+    TEST_CHECK(m.set(badge, true) && m.set(placement, std::string("centered")));
+    TEST_CHECK(m.set(label, std::string("none")) && m.isVisible(capsule));
+    TEST_CHECK(!m.isVisible(badge) && !m.isVisible(placement));
+    for (const auto* source : {"number", "id", "name"}) {
+      TEST_CHECK(m.set(label, std::string(source)) && m.isVisible(badge) && m.isVisible(placement));
+      TEST_CHECK(m.get(badge) == Value(true) && m.get(placement) == Value(std::string("centered")));
+    }
     TEST_CHECK(!m.set(content, std::string("invalid")));
     TEST_CHECK(m.set(content, std::string("dots")) && !m.isVisible(combine));
     TEST_CHECK(m.set(groups, false) && m.isVisible(combine));
     TEST_CHECK(m.set(groups, true) && m.set(setting("widget.dock.show_running"), false));
     TEST_CHECK(!m.isVisible(groups) && !m.isVisible(content) && !m.isVisible(combine));
+    TEST_CHECK(!m.isVisible(capsule) && !m.isVisible(badge) && !m.isVisible(placement));
     TEST_CHECK(m.isVisible(setting("widget.dock.show_all_outputs")) && m.isVisible(title));
     TEST_CHECK(m.set(setting("bar.position"), std::string("Right")) && !m.isVisible(title));
     const auto& appearance = setting("widget.dock.appearance");

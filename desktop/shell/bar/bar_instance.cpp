@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <linux/input-event-codes.h>
 
 namespace {
   constexpr Logger kLog("bar");
@@ -863,9 +864,14 @@ void BarInstance::showTooltipFor(InputArea* hoveredArea) {
   const auto* middle = owner && !owner->isBarClickThrough()
       ? owner->gestureBindings().find(pollen::desktop::bar::Gesture::Middle)
       : nullptr;
+  // Items such as dock icons handle middle-click before the widget's binding.
+  const bool itemTakesMiddle = owner && hoveredArea != owner->outerNode() && hoveredArea->acceptsButton(BTN_MIDDLE);
   TooltipManager::instance().onBarHoverChange(
       owner != nullptr && !owner->showsTooltip() ? nullptr : hoveredArea, surface->layerSurface(), output,
-      middle && middle->verb == pollen::desktop::cli::msg::settingsOpenWidget.name && middle->args.empty()
+      middle
+          && !itemTakesMiddle
+          && middle->verb == pollen::desktop::cli::msg::settingsOpenWidget.name
+          && middle->args.empty()
   );
 }
 

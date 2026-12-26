@@ -1270,7 +1270,13 @@
         "workspace-label": {
           "id": "ID",
           "name": "Name",
-          "none": "None"
+          "none": "None",
+          "number": "Number"
+        },
+        "workspace-label-placement": {
+          "centered": "Centered on Edge",
+          "corner": "Corner",
+          "inside": "Inside"
         }
       },
       "layer": {
@@ -2671,7 +2677,7 @@
           "label": "Show Window Title"
         },
         "workspace-label": {
-          "description": "Label each workspace by name or number, or hide the label",
+          "description": "Show the workspace name, position number or stable ID, or hide the label",
           "label": "Workspace Label"
         },
         "stat": {
@@ -2743,6 +2749,10 @@
           "description": "Border color for the active workspace",
           "label": "Active Border Color"
         },
+        "workspace-group-capsule": {
+          "description": "Draw a background and outline around each workspace group",
+          "label": "Workspace Background"
+        },
         "workspace-group-content": {
           "description": "Show app icons, a window count or one dot per window",
           "label": "Group Content"
@@ -2751,8 +2761,12 @@
           "description": "Border color for inactive workspaces",
           "label": "Inactive Border Color"
         },
+        "workspace-label-badge": {
+          "description": "Show the workspace label in a colored box",
+          "label": "Label Badge"
+        },
         "workspace-label-placement": {
-          "description": "Corner, centered on the edge, or inside the pill",
+          "description": "Place the label in the corner, centered on the edge or inside the workspace group",
           "label": "Workspace Label Placement"
         },
         "workspace-monitors": {

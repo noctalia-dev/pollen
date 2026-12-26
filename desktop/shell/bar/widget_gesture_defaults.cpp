@@ -143,8 +143,8 @@ namespace pollen::desktop::bar {
         {ipc::recording::replayWidgetType, GestureMask{Gesture::Left}},
         // Left activates an individual workspace.
         {"workspaces", GestureMask{Gesture::Left}},
-        // Left activates a task, middle closes it.
-        {"dock", GestureMask{Gesture::Left, Gesture::Middle, Gesture::Right}},
+        // Left activates a task, right opens its menu. Icons also take middle, but labels and gaps leave it free.
+        {"dock", GestureMask{Gesture::Left, Gesture::Right}},
         // Left activates a tray item, right opens its menu.
         {"tray", GestureMask{Gesture::Left, Gesture::Right}},
         // Right opens the capture menu, a popup anchored to this widget.

@@ -21,7 +21,7 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 2. Find **Widgets**. On a horizontal bar, **Start**, **Center** and **End** run from left to right.
 3. Choose **Add widget** or drag a widget into place. The line shows where it will go. Click a widget to open its settings, then press **Esc** to return to the bar layout.
 
-You can also middle-click a widget on the bar to open its settings directly. On a Dock icon, middle-click closes a window instead.
+You can also middle-click a widget on the bar to open its settings directly. On a Dock icon, middle-click closes a window instead, so use a workspace label or an empty spot in the dock.
 
 Changes apply immediately. Turn off **Enabled** to hide a widget without losing its place or settings. To turn it back on, click it under **Widgets**. The reset arrow beside its name restores that instance’s settings without removing it from the bar.
 

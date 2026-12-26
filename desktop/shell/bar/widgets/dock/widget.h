@@ -4,6 +4,7 @@
 #include "shell/bar/widget.h"
 #include "shell/bar/widgets/dock/actions.h"
 #include "shell/bar/widgets/dock/art.h"
+#include "shell/bar/widgets/dock/group_header.h"
 #include "shell/bar/widgets/dock/model.h"
 #include "shell/bar/widgets/dock/pin_drag.h"
 
@@ -42,7 +43,9 @@ private:
   struct WorkspaceGroup : Entry {
     wl_output* output = nullptr;
     Box* box = nullptr;
-    Label* label = nullptr;
+    Box* hover = nullptr;
+    Node* dots = nullptr;
+    shell::dock::GroupHeader header;
   };
   void doLayout(Renderer& renderer, float width, float height) override;
   void doUpdate(Renderer& renderer) override;

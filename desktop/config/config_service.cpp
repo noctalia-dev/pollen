@@ -853,8 +853,7 @@ namespace {
         const auto background = resolveWidgetBackground(bar, widget, group);
         const auto size = shell::dock::metrics(
             dockWidgetDefinition().resolve(widget, name), static_cast<float>(bar.thickness),
-            resolveWidgetContentScale(bar.scale, widget), background.enabled ? bar.widgetBackgroundThickness : 1.F,
-            background.enabled && background.border ? background.borderWidth : 0.F
+            resolveWidgetContentScale(bar.scale, widget), bar.widgetBackgroundThickness, background
         );
         if (size.magnified) {
           result[bar.name][scope].push_back(name);

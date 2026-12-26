@@ -537,8 +537,9 @@ presentation = "card"
     TEST_CHECK(widgetSettingPath(base, "dock", "pinned") == std::vector<std::string>({"widget", "dock", "pinned"}));
     const auto metadata = config.configDumpJson().at(actions::root);
     const auto& dock = metadata.at(actions::types).at("dock");
-    TEST_CHECK(!dock.at(actions::defaults).contains("middle"));
-    TEST_CHECK(std::ranges::any_of(dock.at(actions::reserved), [](const json& key) { return key == "middle"; }));
+    TEST_CHECK(dock.at(actions::defaults).at("middle") == cli::msg::settingsOpenWidget.name);
+    TEST_CHECK(std::ranges::none_of(dock.at(actions::reserved), [](const json& key) { return key == "middle"; }));
+    TEST_CHECK(std::ranges::any_of(dock.at(actions::reserved), [](const json& key) { return key == "left"; }));
     TEST_CHECK(std::ranges::any_of(metadata.at(actions::commands), [](const json& command) {
       return command.at(actions::verb) == cli::msg::settingsOpenWidget.name && command.at(actions::required) == false;
     }));

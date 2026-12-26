@@ -101,11 +101,7 @@ void DockWidget::create() {
 }
 
 shell::dock::Metrics DockWidget::measureDock(float thickness, float fraction) const {
-  const auto& spec = barBackgroundSpec();
-  return shell::dock::metrics(
-      m_options, thickness, contentScale(), spec.enabled ? fraction : 1.F,
-      spec.enabled && spec.border ? spec.borderWidth : 0.F
-  );
+  return shell::dock::metrics(m_options, thickness, contentScale(), fraction, barBackgroundSpec());
 }
 
 int DockWidget::inwardOutset(const BarConfig& bar) const noexcept {
@@ -526,40 +522,24 @@ void DockWidget::addGroup(std::size_t index) {
        }}
   );
   const float radius = m_size.cross * .5F;
-  auto box = ui::box({.out = &view.box, .fill = colorSpecFromRole(ColorRole::SurfaceContainer), .styleRadius = radius});
+  const auto fill = m_options.workspaceGroupCapsule ? colorSpecFromRole(ColorRole::SurfaceContainer) : clearColorSpec();
+  auto box = ui::box({.out = &view.box, .fill = fill, .styleRadius = radius});
   box->setHitTestVisible(false);
-  const auto mode = m_options.workspaceGroupContent;
-  if (m_options.workspaceLabel != pollen::desktop::ipc::dock::WorkspaceLabel::None
-      || mode == WorkspaceGroupContent::Count) {
-    auto label = ui::label(
-        {.out = &view.label,
-         // A thick bar's content scale suits icons. Cap the label so workspace names stay secondary to them.
-         .font = labelFont().sized(
-             std::min(
-                 {Style::fontSizeMini * fontScale(), Style::fontSizeCaption * fontScaleMultiplier(),
-                  m_size.cross * .55F}
-             )
-         ),
-         .color = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)),
-         .maxWidth = m_vertical ? m_size.cross - 2 : m_size.pitch * 2,
-         .maxLines = 1}
-    );
-    box->addChild(std::move(label));
-  }
-  if (mode == WorkspaceGroupContent::Dots && group.count) {
+  view.header.build(*box, *this, m_options, m_size, m_vertical);
+  if (m_options.workspaceGroupContent == WorkspaceGroupContent::Dots && group.count) {
+    view.dots = box->addChild(ui::node({}));
     const float dot = std::min(4 * contentScale(), m_size.cross * .3F);
     for (std::size_t i = 0; i < group.count; ++i) {
       auto mark = ui::box(
           {.fill = colorSpecFromRole(ColorRole::OnSurfaceVariant), .radius = dot * .5F, .width = dot, .height = dot}
       );
-      box->addChild(std::move(mark));
+      view.dots->addChild(std::move(mark));
     }
   }
   area->addChild(std::move(box));
-  Box* hover = nullptr;
-  area->addChild(ui::box({.out = &hover, .styleRadius = radius}));
-  hover->setHitTestVisible(false);
-  bindItemHover(*area, *hover);
+  area->addChild(ui::box({.out = &view.hover, .styleRadius = radius}));
+  view.hover->setHitTestVisible(false);
+  bindItemHover(*area, *view.hover);
   m_strip->addChild(std::move(area));
 }
 
@@ -569,17 +549,13 @@ void DockWidget::updateState() {
       const auto& ws = m_model.groups[i].workspace;
       auto& view = m_groups[i];
       view.area->setTooltip(ws.name);
-      if (view.label) {
-        auto text = m_model.groups[i].label;
-        if (m_options.workspaceGroupContent == WorkspaceGroupContent::Count) {
-          if (!text.empty()) {
-            text += ": ";
-          }
-          text += std::to_string(m_model.groups[i].count);
-        }
-        view.label->setText(text);
+      const auto color = workspaceColor(ws);
+      view.header.update(
+          m_model.groups[i], m_options, widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)), color
+      );
+      if (m_options.workspaceGroupCapsule) {
+        box->setBorder(color, ws.active ? shell::dock::kActiveGroupBorder : 1.F);
       }
-      box->setBorder(workspaceColor(ws), ws.active ? shell::dock::kActiveGroupBorder : 1.F);
     }
   }
   for (std::size_t i = 0; i < m_items.size(); ++i) {
@@ -665,40 +641,33 @@ void DockWidget::arrange(Renderer& renderer, float available) {
         cursor += gap;
       }
       const auto start = cursor;
-      if (view.label) {
-        view.label->measure(renderer);
-        const float extent = m_vertical ? view.label->height() : view.label->width();
-        // Keep long names clear of the rounded end.
-        const float header = std::max(extent + cross * .4F, cross * .7F);
-        place(
-            view.label, centered(header, extent),
-            centered(cross, m_vertical ? view.label->width() : view.label->height())
-        );
-        cursor += header;
-      }
-      if (m_options.workspaceGroupContent == WorkspaceGroupContent::Dots) {
-        for (const auto& child : view.box->children()) {
-          if (child.get() == view.label) {
-            continue;
-          }
+      const auto header = view.header.layout(renderer, *this, m_options, m_size, m_vertical, gap);
+      cursor += header.length;
+      if (view.dots) {
+        place(view.dots, header.length - header.overhang, 0);
+        float length = 0;
+        for (const auto& child : view.dots->children()) {
           const float dot = child->width();
-          place(child.get(), cursor - start + dot * .5F, centered(cross, dot));
-          cursor += dot * 2;
+          place(child.get(), length + dot * .5F, centered(cross, dot));
+          length += dot * 2;
         }
+        size(view.dots, length, cross);
+        cursor += length;
       }
       const auto& group = m_model.groups[i];
       if (m_options.workspaceGroupContent == WorkspaceGroupContent::Icons) {
-        // Magnified icons may cover part of the label, but stay inside the group's end.
         const float inset = m_size.magnified && group.first != group.end ? std::max(gap, m_size.pad) : 0;
-        cursor += view.label ? 0 : inset;
+        if (header.length == 0 || header.overhang > 0 || m_options.workspaceLabelBadge) {
+          cursor += inset;
+        }
         run(group.first, group.end);
         cursor += inset;
       }
-      cursor = std::max(cursor, start + cross);
+      cursor = std::max(cursor, start + header.overhang + cross);
       const auto span = layout(view, start, cursor - start);
-      for (const auto& child : view.area->children()) {
-        size(static_cast<Box*>(child.get()), span.length, cross);
-      }
+      size(view.hover, span.length, cross);
+      place(view.box, header.overhang, 0);
+      size(view.box, std::max(0.F, span.length - header.overhang), cross);
     }
   } else {
     run(m_separator ? pins : 0, m_items.size());
@@ -777,6 +746,18 @@ void DockWidget::revealActive() {
   };
   for (auto i = m_items.size(); i > 0; --i) {
     if (m_items[i - 1].area && m_model.tiles[i - 1].active) {
+      // Reveal the label too when the entire workspace fits beside the scroll buttons.
+      for (std::size_t j = 0; j < m_groups.size(); ++j) {
+        const auto& group = m_model.groups[j];
+        const auto* area = m_groups[j].area;
+        if (i - 1 >= group.first
+            && i - 1 < group.end
+            && area
+            && (m_vertical ? area->height() : area->width()) <= m_viewport.width) {
+          reveal(*area);
+          return;
+        }
+      }
       reveal(*m_items[i - 1].area);
       return;
     }
