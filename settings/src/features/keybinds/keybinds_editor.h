@@ -8,6 +8,8 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
+#include <span>
 #include <string>
 
 class Flex;
@@ -16,6 +18,10 @@ class Node;
 class ScrollView;
 
 namespace pollen {
+
+  struct PageHost;
+  struct ShortcutGroup;
+  class SettingControls;
 
   struct KeybindsHost {
     Model& model;
@@ -34,20 +40,26 @@ namespace pollen {
 
     explicit KeybindsEditor(KeybindsHost host);
 
-    void addList(Flex& content, float contentWidth);
+    void addList(Flex& content, const PageHost& page, SettingControls& controls);
     void edit(std::optional<std::size_t> index);
 
     bool desktop = false;
 
     void setFilter(std::string filter, std::string_view settingId) {
       desktop = settingId.starts_with("keybinds.");
-      m_filter = std::move(filter);
-      m_group = "All";
+      if (desktop) {
+        m_desktopFilter.clear();
+      } else {
+        m_filter = std::move(filter);
+      }
     }
 
   private:
     enum class View { Recorder, Text, PressActions, ReleaseActions };
 
+    void addGlobalShortcuts(
+        Flex& content, float contentWidth, const ShortcutGroup& group, std::span<const std::size_t> indices
+    );
     Dialog dialog();
     Dialog actionDialog();
     void remove(std::size_t index, std::string_view target = {});
@@ -58,7 +70,8 @@ namespace pollen {
     void addSubmapChoice(Flex& line, SubmapField field, std::string& value, float width);
 
     KeybindsHost m_host;
-    std::string m_group = "All";
+    std::set<std::string> m_expanded;
+    std::string m_desktopFilter;
     std::string m_filter;
     std::optional<std::size_t> m_index;
     Keybind m_draft;

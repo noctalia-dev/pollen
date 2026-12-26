@@ -1,5 +1,6 @@
 #include "features/keybinds/keybinds.h"
 
+#include "catalog/catalog.h"
 #include "core/input/key_chord.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/commands.h"
@@ -429,7 +430,7 @@ namespace pollen {
         + " "
         + b.nextSubmap
         + " "
-        + keybindGroup(b)
+        + optionLabel(keybindGroup(b))
     );
     return std::ranges::all_of(terms, [&](const auto& term) { return searchable.contains(term); });
   }

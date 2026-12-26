@@ -274,10 +274,12 @@ namespace pollen {
     if (umbrielEditable) {
       std::set<std::string> seenActions;
       for (const auto& b : keybinds) {
-        const auto label = keybindActionLabel(b);
-        const auto n = score(label, b.action + " " + b.trigger + " " + keybindGroup(b) + " keyboard shortcut");
-        if (n > 0 && seenActions.insert(b.action).second) {
-          hits.push_back({n, {"keybinds", "", b.action}});
+        const auto& action = b.action.empty() ? b.release : b.action;
+        const auto n = score(
+            keybindActionLabel(b), action + " " + b.trigger + " " + optionLabel(keybindGroup(b)) + " keyboard shortcut"
+        );
+        if (n > 0 && seenActions.insert(action).second) {
+          hits.push_back({n, {"keybinds", "", action}});
         }
       }
     }

@@ -32,7 +32,7 @@ _settings_model = static_library('settings-model',
   'src/catalog/compositor.cpp', 'src/catalog/desktop.cpp',
   'src/model/model.cpp', 'src/model/settings_state.cpp', 'src/model/collections.cpp',
   'src/model/outputs.cpp', 'src/model/surfaces.cpp', 'src/model/scratchpads.cpp', 'src/model/setting_options.cpp',
-  'src/features/keybinds/keybinds.cpp',
+  'src/features/keybinds/keybinds.cpp', 'src/features/keybinds/shortcut_groups.cpp',
   'src/features/cursors/themes.cpp',
   'src/features/apps/associations.cpp',
   'src/features/apps/startup.cpp',
@@ -130,7 +130,7 @@ if build_tests
     )
   endif
   # umbriel-schema needs `umbriel` on PATH (or UMBRIEL=<binary>) and is skipped without it.
-  foreach name, file : {'associations': 'associations', 'cursors': 'cursors', 'desktop': 'desktop_store', 'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
+  foreach name, file : {'associations': 'associations', 'cursors': 'cursors', 'desktop': 'desktop_store', 'shortcuts': 'shortcuts', 'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
     test('settings-' + name,
       executable('settings-' + name + '-test', 'tests/' + file + '_test.cpp',
         include_directories: include_directories('src', '../toolkit/tests'),

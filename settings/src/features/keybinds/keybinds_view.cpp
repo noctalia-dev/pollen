@@ -1,5 +1,8 @@
+#include "app/page_host.h"
 #include "core/input/key_chord.h"
+#include "features/keybinds/desktop_shortcuts.h"
 #include "features/keybinds/keybinds_editor.h"
+#include "features/keybinds/shortcut_groups.h"
 #include "features/scratchpads/scratchpad_controls.h"
 #include "i18n/i18n.h"
 #include "ui/controls/input.h"
@@ -8,6 +11,7 @@
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
+#include "ui/option_section.h"
 #include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
@@ -21,97 +25,137 @@ namespace pollen {
 
   namespace {
     constexpr float kDialogWidth = 710;
-  }
+    constexpr std::size_t kPreviewRows = 3;
+  } // namespace
 
   KeybindsEditor::KeybindsEditor(KeybindsHost host) : m_host(std::move(host)) {}
 
-  void KeybindsEditor::addList(Flex& content, float contentWidth) {
-    if (!actionsLoaded()) {
+  void KeybindsEditor::addList(Flex& content, const PageHost& page, SettingControls& controls) {
+    if (!desktop && !actionsLoaded()) {
       content.addChild(infoBox(i18n::tr("settings.keybinds.actions-unavailable")));
     }
-    auto section = column(Style::spaceSm);
-    auto heading = row(Style::spaceSm);
-    heading->addChild(
-        sectionTitle(i18n::trp("settings.keybinds.count", static_cast<long>(m_host.model.keybinds.items().size())))
-    );
-    heading->addChild(ui::spacer());
-    auto add = addButton(i18n::tr("settings.keybinds.add"), [this] { edit(std::nullopt); });
-    add->inputArea()->setTabFocusKey("add-keybind");
-    heading->addChild(std::move(add));
-    section->addChild(std::move(heading));
+    auto& query = desktop ? m_desktopFilter : m_filter;
     auto filter = row(Style::spaceSm);
     filter->addChild(
         ui::input({
-            .value = m_filter,
-            .placeholder = i18n::tr("settings.keybinds.filter"),
+            .value = query,
+            .placeholder = i18n::tr(desktop ? "settings.keybinds.desktop-filter" : "settings.keybinds.filter"),
             .controlHeight = Style::controlHeight,
+            .clearButtonEnabled = true,
             .flexGrow = 1,
             .onChange =
-                [this](const std::string& v) {
-                  m_filter = v;
+                [this, &query](const std::string& value) {
+                  query = value;
                   m_host.requestBody();
                 },
             .configure = [](Input& field) { field.inputArea()->setTabFocusKey("keybind-filter"); },
         })
     );
-    auto groups = actionGroups();
-    groups.emplace_back("Media & brightness"); // Desktop commands the list recognizes. See keybindGroup().
-    filter->addChild(
-        ui::select({
-            .options = optionLabels(groups),
-            .selectedIndex =
-                static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_group))),
-            .width = 200,
-            .height = Style::controlHeight,
-            .onSelectionChanged = [this, groups](std::size_t i, std::string_view) {
-              m_group = groups.at(i);
-              m_host.requestBody();
-            },
-        })
-    );
-    section->addChild(std::move(filter));
+    if (!desktop) {
+      auto add = addButton(i18n::tr("settings.keybinds.add"), [this] { edit(std::nullopt); });
+      add->inputArea()->setTabFocusKey("add-keybind");
+      filter->addChild(std::move(add));
+    }
+    content.addChild(std::move(filter));
 
-    const auto overlaps = m_host.model.keybinds.overlaps(std::get<std::string>(m_host.model.get("general.mod_key")));
-    auto list = card(Style::spaceXs, 0);
-    bool hasMatches = false;
-    for (std::size_t i = 0; i < m_host.model.keybinds.items().size(); ++i) {
+    const auto search = StringUtils::trimView(query);
+    if (desktop) {
+      const auto fields = desktopShortcuts(m_host.model, search);
+      if (fields.empty()) {
+        content.addChild(infoBox(i18n::tr("settings.keybinds.empty")));
+      } else {
+        addDesktopShortcuts(content, page, controls, fields);
+      }
+      return;
+    }
+
+    auto groups = shortcutGroups(m_host.model, search);
+    for (auto& group : groups) {
+      auto heading = row(Style::spaceSm);
+      heading->addChild(sectionTitle(group.title));
+      if (!group.overlaps.empty()) {
+        heading->addChild(icon("alert-circle", Style::fontSizeTitle, ColorRole::Error));
+        heading->addChild(text(
+            i18n::trp("settings.keybinds.overlap-option", static_cast<long>(group.overlaps.size())),
+            Style::fontSizeCaption, ColorRole::Error
+        ));
+      }
+      heading->addChild(ui::spacer());
+      heading->addChild(text(
+          i18n::trp("settings.keybinds.count", static_cast<long>(group.indices.size())), Style::fontSizeCaption,
+          ColorRole::OnSurfaceVariant
+      ));
+      auto summary = column(0);
+      const auto count = search.empty() ? std::min(kPreviewRows, group.indices.size()) : group.indices.size();
+      addGlobalShortcuts(*summary, page.layout.width, group, std::span(group.indices).first(count));
+      const auto id = group.id;
+      std::function<void(Flex&)> more;
+      if (count < group.indices.size()) {
+        more = [this, width = page.layout.width, group = std::move(group), count](Flex& rows) {
+          addGlobalShortcuts(rows, width, group, std::span(group.indices).subspan(count));
+        };
+      }
+      addOptionCard(
+          content, std::move(heading), std::move(summary), std::move(more),
+          {.id = "shortcut-group-" + id, .expanded = m_expanded.contains(id), .onToggle = [this, id](bool open) {
+             if (open) {
+               m_expanded.insert(id);
+             } else {
+               m_expanded.erase(id);
+             }
+           }}
+      );
+    }
+    if (groups.empty()) {
+      const bool empty = m_host.model.keybinds.items().empty();
+      auto list = card();
+      list->addChild(text(
+          i18n::tr(empty ? "settings.keybinds.empty-saved" : "settings.keybinds.empty"), Style::fontSizeTitle,
+          ColorRole::OnSurface, FontWeight::SemiBold
+      ));
+      list->addChild(text(
+          i18n::tr(empty ? "settings.keybinds.scope" : "settings.keybinds.empty-hint"), Style::fontSizeCaption,
+          ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
+      ));
+      content.addChild(std::move(list));
+    }
+    content.addChild(infoBox(i18n::tr("settings.keybinds.app-hint")));
+  }
+
+  void KeybindsEditor::addGlobalShortcuts(
+      Flex& content, float contentWidth, const ShortcutGroup& group, std::span<const std::size_t> indices
+  ) {
+    for (const auto i : indices) {
       const auto& keybind = m_host.model.keybinds.items()[i];
-      if (m_group != "All" && keybindGroup(keybind) != m_group) {
-        continue;
-      }
-      if (!keybindMatches(keybind, m_filter)) {
-        continue;
-      }
-      hasMatches = true;
       auto line = row(Style::spaceSm);
-      line->setPadding(Style::spaceSm, Style::spaceMd);
+      line->setPadding(Style::spaceXs, Style::spaceMd);
       line->addChild(icon(
           keybind.trigger.contains("Wheel") || keybind.trigger.contains("Mouse") ? "mouse" : "keyboard",
           Style::fontSizeTitle * 1.125F, ColorRole::OnSurfaceVariant
       ));
       const bool isDefault = m_host.model.keybinds.isDefault(i);
-      auto details = optionLabel(keybindGroup(keybind));
+      std::vector<std::string> details;
       if (isDefault) {
-        details += " · " + i18n::tr("settings.controls.inherited");
+        details.push_back(i18n::tr("settings.controls.inherited"));
       }
       if (!keybind.context.empty()) {
-        details += " · " + i18n::tr("settings.keybinds.submap", "context", keybind.context);
+        details.push_back(i18n::tr("settings.keybinds.submap", "context", keybind.context));
       }
       if (!keybind.nextSubmap.empty()) {
-        details += " · " + actionLabel("submap " + keybind.nextSubmap);
+        details.push_back(actionLabel("submap " + keybind.nextSubmap));
       }
       if (!keybind.release.empty()) {
-        details += " · " + i18n::tr("settings.keybinds.release");
+        details.push_back(i18n::tr("settings.keybinds.release"));
         if (!keybind.action.empty()) {
-          details += " · " + actionLabel(keybind.release);
+          details.push_back(actionLabel(keybind.release));
         }
       }
-      auto copy = copyBlock(keybindActionLabel(keybind), details, Style::fontSizeBody);
-      if (overlaps.contains(i)) {
+      auto copy = copyBlock(keybindActionLabel(keybind), StringUtils::join(details, " · "), Style::fontSizeBody);
+      if (group.overlaps.contains(i)) {
         copy->addChild(text(
             i18n::tr(
                 "settings.keybinds.overlap", "keys",
-                keybindLabel(m_host.model.keybinds.items().at(overlaps.at(i)).trigger)
+                keybindLabel(m_host.model.keybinds.items().at(group.overlaps.at(i)).trigger)
             ),
             Style::fontSizeCaption, ColorRole::Primary, FontWeight::Medium, 0
         ));
@@ -119,7 +163,7 @@ namespace pollen {
       line->addChild(std::move(copy));
       auto key = column(3);
       key->setStyleRadius(Style::radiusMd);
-      key->setPadding(Style::spaceSm, Style::spaceSm);
+      key->setPadding(Style::spaceXs, Style::spaceSm);
       key->setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
       key->setSize(std::min(228.F, contentWidth * .36F), 0);
       key->addChild(
@@ -139,23 +183,8 @@ namespace pollen {
         trash->setTooltip(i18n::tr("settings.keybinds.remove"));
         line->addChild(std::move(trash));
       }
-      list->addChild(std::move(line));
+      content.addChild(std::move(line));
     }
-    if (!hasMatches) {
-      const bool empty = m_host.model.keybinds.items().empty();
-      list->setPadding(Style::spaceLg);
-      list->addChild(text(
-          i18n::tr(empty ? "settings.keybinds.empty-saved" : "settings.keybinds.empty"), Style::fontSizeTitle,
-          ColorRole::OnSurface, FontWeight::SemiBold
-      ));
-      list->addChild(text(
-          i18n::tr(empty ? "settings.keybinds.scope" : "settings.keybinds.empty-hint"), Style::fontSizeCaption,
-          ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
-      ));
-    }
-    section->addChild(std::move(list));
-    content.addChild(std::move(section));
-    content.addChild(infoBox(i18n::tr("settings.keybinds.app-hint")));
   }
 
   void KeybindsEditor::remove(std::size_t index, std::string_view target) {
@@ -278,6 +307,9 @@ namespace pollen {
     if (!m_host.model.keybinds.save(m_draft, m_index)) {
       m_host.feedback(i18n::tr("settings.window.save-failed"), Notice::Error);
       return;
+    }
+    if (StringUtils::trimView(m_filter).empty()) {
+      m_expanded.insert(keybindGroup(m_draft));
     }
     m_host.dialogs.close();
     m_host.requestBody();

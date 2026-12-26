@@ -12,7 +12,7 @@
 #include <vector>
 
 namespace pollen {
-  enum class Owner { Shell, Compositor, Files, Greeter, Portal, Service };
+  enum class Owner { Shell, Compositor, Greeter, Portal, Service };
   using StringList = std::vector<std::string>;
   struct Terminal {};
   using Association = std::variant<StringList, Terminal>;

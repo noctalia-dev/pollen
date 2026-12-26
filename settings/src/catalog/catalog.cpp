@@ -408,10 +408,6 @@ namespace pollen {
               ),
               appDefault("defaults.pdf", "file-type-associations", StringList{"application/pdf"}, "document pdf"),
               appDefault("defaults.video", "file-type-associations", StringList{"video/mp4"}, "movie video"),
-              choice("files.activation_mode", "apps", "files-folders", O::Files, {"Double click", "Single click"}),
-              toggle("files.show_hidden", "apps", "files-folders", O::Files, false),
-              toggle("files.confirm_permanent_deletion", "apps", "files-folders", O::Files, true),
-              toggle("files.always_show_full_path", "apps", "files-folders", O::Files, false),
 
               toggle("shell.clipboard_enabled", "clipboard", "clipboard", O::Shell, true),
               stepper("shell.clipboard_history_max_entries", "clipboard", "clipboard", O::Shell, 100, 10, 10000, 10)
