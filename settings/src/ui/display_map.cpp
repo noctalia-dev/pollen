@@ -7,6 +7,12 @@
 
 namespace pollen::parts {
   namespace {
+    Button::ButtonPalette tilePalette(bool selected) {
+      // Match the connected display row's selection tint without losing contrast on idle tiles.
+      const auto base = selected ? ColorRole::Surface : ColorRole::SurfaceContainerHigh;
+      return Button::surfacePalette(colorSpecFromRole(base), ColorRole::OnSurface, true);
+    }
+
     class DisplayMap final : public Box {
     public:
       DisplayMap(Model& model, float width, bool editable, std::function<void()> onChange, DisplayDrag drag)
@@ -20,8 +26,6 @@ namespace pollen::parts {
         if (m_layout.empty()) {
           return;
         }
-        const auto palette =
-            Button::surfacePalette(colorSpecFromRole(ColorRole::SurfaceContainerHigh), ColorRole::OnSurface, true);
         for (std::size_t slot = 0; slot < m_layout.size(); ++slot) {
           const auto& rect = m_layout[slot];
           const auto& name = model.monitors()[rect.index].name;
@@ -29,7 +33,7 @@ namespace pollen::parts {
           auto tile = ui::button({
               .text = std::to_string(rect.index + 1),
               .selected = selected,
-              .customPalette = palette,
+              .customPalette = tilePalette(selected),
               .tooltip = std::format("{}  ·  {} × {}", name, rect.width, rect.height),
               .padding = 0,
               .styleRadius = Style::radiusMd,
@@ -165,7 +169,11 @@ namespace pollen::parts {
           m_feedback.onPosition(std::nullopt);
         }
         for (std::size_t i = 0; i < m_tiles.size(); ++i) {
-          m_tiles[i]->setSelected(m_layout[i].index == m_model.selectedDisplay());
+          const bool selected = m_layout[i].index == m_model.selectedDisplay();
+          if (m_tiles[i]->selected() != selected) {
+            m_tiles[i]->setCustomPalette(tilePalette(selected));
+            m_tiles[i]->setSelected(selected);
+          }
         }
 
         // Reframe the arrangement only after dropping the screen (dragDisplay).
