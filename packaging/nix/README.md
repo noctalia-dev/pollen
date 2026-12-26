@@ -72,8 +72,23 @@ in
   services.displayManager.sessionPackages = [ session ];
   systemd.packages = [ session ];
   xdg.portal.configPackages = [ session ];
+  services.pipewire.enable = true;
 }
 ```
+
+Umbriel’s module registers the Umbriel and GTK portal backends.
+To use Luciole for Open and Save dialogs, add its package to the
+system portal list, even if you installed Luciole in your user profile.
+With a flake input named `luciole` in scope, use
+
+```nix
+xdg.portal.extraPortals = [
+  luciole.packages.${pkgs.stdenv.hostPlatform.system}.default
+];
+```
+
+Without Luciole, Pollen uses GTK for file dialogs. This choice is
+independent of the default file manager.
 
 Installing `pollen-greeter` makes the lock screen available to Umbriel.
 Your login manager stays unchanged. For login through greetd, follow the

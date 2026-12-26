@@ -1,12 +1,22 @@
-{ umbriel }:
+{
+  umbriel,
+  portal ? null,
+  luciole ? null,
+}:
+assert luciole != null -> portal != null;
 let
-  # Test the two local checkouts together, without pinning a second copy of Umbriel.
+  # Test local checkouts together without adding flake inputs.
   checkout = path: builtins.getFlake "git+file://${toString path}";
   system = builtins.currentSystem;
   pollen = checkout ../.;
   pkgs = pollen.inputs.nixpkgs.legacyPackages.${system};
   compositor = (checkout umbriel).packages.${system}.default;
   inherit (pollen.packages.${system}) pollen-desktop pollen-greeter pollen-session;
+  portals = import ./portals.nix {
+    inherit pkgs pollen-session;
+    backend = (checkout portal).packages.${system}.default;
+    chooser = if luciole == null then null else (checkout luciole).packages.${system}.default;
+  };
   softwareRendering = {
     LIBGL_ALWAYS_SOFTWARE = "1";
     WLR_RENDERER_ALLOW_SOFTWARE = "1";
@@ -19,6 +29,7 @@ pkgs.testers.runNixOSTest {
   enableOCR = true;
 
   nodes.machine = {
+    imports = pkgs.lib.optional (portal != null) portals.module;
     virtualisation = {
       cores = 4;
       memorySize = 4096;
@@ -161,6 +172,8 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds(locked + " | grep -Fx no")
         machine.succeed(f"pgrep -u tester -P {supervisor} | grep -Fx {desktop}")
         machine.succeed(user + "pollen-msg config-get shell.offline_mode")
+
+    ${pkgs.lib.optionalString (portal != null) portals.testScript}
 
     with subtest("Return to the login screen with a fresh request pending"):
         request("/tmp/logout")

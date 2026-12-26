@@ -49,6 +49,13 @@ Install Desktop in the configured binary directory and its private
 and `pollen-msg` on the session `PATH`. Keep the systemd and dinit
 user services disabled: selecting Pollen starts them.
 
+Install `pollen-portals.conf` under `share/xdg-desktop-portal/`. The
+`xdg-desktop-portal` service uses Umbriel for screenshots and screen
+sharing. Include the Umbriel share picker and enable PipeWire for
+screen sharing. For file dialogs, Pollen prefers Luciole and falls
+back to `xdg-desktop-portal-gtk`. Include the portal definition and
+D-Bus service of the file picker you ship.
+
 ## Greeter
 
 The default build skips Greeter if Linux-PAM development files are missing.
