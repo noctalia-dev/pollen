@@ -62,7 +62,12 @@ let
   session = packages.pollen-session;
 in
 {
-  environment.systemPackages = [ session packages.pollen-desktop packages.pollen-settings ];
+  environment.systemPackages = [
+    session
+    packages.pollen-desktop
+    packages.pollen-greeter
+    packages.pollen-settings
+  ];
   environment.pathsToLink = [ "/share/wayland-sessions" ];
   services.displayManager.sessionPackages = [ session ];
   systemd.packages = [ session ];
@@ -70,7 +75,8 @@ in
 }
 ```
 
-Pollen Greeter looks for session files in the system profile. Make sure
-`start-umbriel-desktop` is also in the system profile. To use Pollen Greeter
-as well, follow the [greetd example](../../greeter/README.md#sign-in-with-greetd)
-with absolute paths to the matching Umbriel and Greeter binaries.
+Installing `pollen-greeter` makes the lock screen available to Umbriel.
+Your login manager stays unchanged. For login through greetd, follow the
+[Greeter setup](../../greeter/README.md#sign-in-with-greetd) with absolute
+paths to the Umbriel and Greeter binaries. Greeter looks for session files
+and `start-umbriel-desktop` in the system profile.
