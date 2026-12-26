@@ -18,7 +18,11 @@ struct DockWidgetOptions {
   bool hideEmptyWorkspaces = true;
   pollen::desktop::ipc::dock::WorkspaceGroupContent workspaceGroupContent =
       pollen::desktop::ipc::dock::WorkspaceGroupContent::Icons;
+  bool workspaceGroupCapsule = true;
   pollen::desktop::ipc::dock::WorkspaceLabel workspaceLabel = pollen::desktop::ipc::dock::WorkspaceLabel::Name;
+  bool workspaceLabelBadge = false;
+  pollen::desktop::ipc::dock::WorkspaceLabelPlacement workspaceLabelPlacement =
+      pollen::desktop::ipc::dock::WorkspaceLabelPlacement::Inside;
   pollen::desktop::ipc::dock::Appearance appearance = pollen::desktop::ipc::dock::Appearance::Auto;
   float magnificationScale = 1.45F;
   bool iconShadow = true;

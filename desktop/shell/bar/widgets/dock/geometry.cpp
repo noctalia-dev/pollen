@@ -1,5 +1,6 @@
 #include "shell/bar/widgets/dock/geometry.h"
 
+#include "config/config_types.h"
 #include "shell/bar/widgets/dock/icon_shadow.h"
 #include "ui/style.h"
 
@@ -8,17 +9,35 @@
 #include <numbers>
 
 namespace shell::dock {
-  Metrics
-  metrics(const DockWidgetOptions& options, float thickness, float scale, float backgroundFraction, float border) {
+  Metrics metrics(
+      const DockWidgetOptions& options, float thickness, float scale, float backgroundFraction,
+      const WidgetBackgroundSpec& background
+  ) {
     using pollen::desktop::ipc::dock::Appearance;
-    const float nest = options.grouped() ? std::max(1.F, std::round(2 * scale)) : 0.F;
-    const float cross = std::max(1.F, std::round(thickness * backgroundFraction) - 2 * (border * scale + nest));
+    float nest = options.grouped() ? std::max(1.F, std::round(2 * scale)) : 0.F;
+    const float border = background.enabled && background.border ? background.borderWidth : 0.F;
+    const auto usable = [&](float fraction) {
+      return std::max(1.F, std::round(thickness * fraction) - 2 * (border * scale + nest));
+    };
+    // Decide Auto before applying the compact margin or the default bottom dock loses its lens.
+    float cross = usable(background.enabled ? backgroundFraction : 1.F);
     const bool magnified =
         options.appearance == Appearance::Magnified || (options.appearance == Appearance::Auto && cross >= 48.F);
     if (!magnified) {
+      const float glyph = std::round(Style::baseGlyphSize * scale);
+      // A growing inset would shrink the icons as the scale goes up.
+      nest = std::min(nest, 2.F);
+      cross = usable(backgroundFraction);
+      if (!background.enabled) {
+        // Without paint to stay inside, scaled icons may use up the margin.
+        const float wanted =
+            options.grouped() ? std::max(std::ceil(glyph / .65F), glyph + 2 * (kActiveGroupBorder + 1)) : glyph + 4;
+        cross = std::max(cross, std::min(wanted, usable(1)));
+      }
       // Leave groups room for the activity marks inside their border.
-      const float limit = options.grouped() ? std::round(cross * .65F) : cross - 4;
-      const float icon = std::max(1.F, std::min(std::round(Style::baseGlyphSize * scale), limit));
+      const float limit =
+          options.grouped() ? std::min(std::round(cross * .65F), cross - 2 * (kActiveGroupBorder + 1)) : cross - 4;
+      const float icon = std::max(1.F, std::min(glyph, limit));
       return {cross, icon, icon + 2 * std::round(Style::spaceXs * scale), 0, 0, false};
     }
     const float icon = std::max(1.F, std::min({std::round(.75F * cross), std::round(48 * scale), 128.F}));
@@ -31,6 +50,25 @@ namespace shell::dock {
     const float pad = std::max(0.F, std::ceil((icon + growth - pitch) * .5F));
     // Badges are inset into the icon. Only the lens and its shadow can cross the bar boundary.
     return {cross, icon, pitch, pad, static_cast<int>(std::ceil(growth + shadow)), true};
+  }
+
+  HeaderLayout headerLayout(
+      pollen::desktop::ipc::dock::WorkspaceLabelPlacement placement, bool badge, float mainSize, float crossSize,
+      float cross, float gap
+  ) {
+    using pollen::desktop::ipc::dock::WorkspaceLabelPlacement;
+    if (mainSize == 0) {
+      return {};
+    }
+    const float middle = std::floor((cross - crossSize) * .5F);
+    if (placement == WorkspaceLabelPlacement::Inside) {
+      const float length = std::max(mainSize + cross * .4F, cross * .7F);
+      return {0, std::floor((length - mainSize) * .5F), middle, length};
+    }
+    const bool corner = placement == WorkspaceLabelPlacement::Corner;
+    // Only an opaque badge can straddle the outline without a stroke through the text.
+    const float overhang = badge ? std::round(mainSize * (corner ? .2F : .4F)) : mainSize + gap;
+    return {overhang, 0, corner ? 0 : middle, mainSize + gap};
   }
 
   Mark mark(const Metrics& size, bool grouped) {

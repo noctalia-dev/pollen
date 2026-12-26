@@ -30,8 +30,12 @@ In **Settings → Bars & Panels → Bars**, choose the bottom bar and select **D
 
 Favorites stay at the front. For example, if your browser has two windows on one workspace and one on another, its pin reaches all three. **Close All** on the browser icon inside the first group closes only those two.
 
+For numbered tags without group outlines, turn off **Workspace Background**, set **Workspace Label** to **Number** and turn on **Label Badge**. Choose **Corner**, **Centered on Edge** or **Inside** under **Workspace Label Placement**. The number follows the workspace’s position, even if it has a name.
+
 ## Use the dock on a slim bar
 
 [Add Dock to the top bar](bar.md#add-or-move-a-widget). Its icons stay small by default. Remove Dock from the bottom bar if you only want it at the top. The launcher is a separate widget.
+
+Compact docks keep a margin above and below even without a background. Raise the widget’s **Scale** for larger icons, which use up that margin when the background is off. With the background on, icons stay inside it: raise the bar’s [widget background thickness](reference/bars.md#bar-name-widgetbackground) to give them more room.
 
 With **Icon style** set to **Auto**, the magnification and shadow controls appear only when the icons have room for magnification. Choose **Magnified** to use those effects on a slim bar.

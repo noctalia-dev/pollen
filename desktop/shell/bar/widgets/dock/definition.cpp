@@ -23,6 +23,8 @@ const pollen::desktop::bar::WidgetDefinition<DockWidgetOptions>& dockWidgetDefin
     const Visibility titles{{kShowRunning, {"false"}}, {kGroupByWorkspace, {"false"}}};
     Visibility grouped;
     grouped.all = {{kShowRunning, {"true"}}, {kGroupByWorkspace, {"true"}}};
+    auto labeled = grouped;
+    labeled.all.push_back({kWorkspaceLabel, {"name", "number", "id"}});
     auto hideEmpty = grouped;
     hideEmpty.all.push_back({kOnlyActiveWorkspace, {"false"}});
     const Visibility magnified{kAppearance, {"auto", "magnified"}};
@@ -71,10 +73,23 @@ const pollen::desktop::bar::WidgetDefinition<DockWidgetOptions>& dockWidgetDefin
                  .choices = choices(kWorkspaceGroupContents),
                  .presentation = Presentation{.group = "dock.workspaces", .visibleWhen = grouped}}
             ),
+            field<&Options::workspaceGroupCapsule>(
+                {.key = kWorkspaceGroupCapsule,
+                 .presentation = Presentation{.group = "dock.workspaces", .visibleWhen = grouped}}
+            ),
             field<&Options::workspaceLabel>(
                 {.key = kWorkspaceLabel,
                  .choices = choices(kWorkspaceLabels),
                  .presentation = Presentation{.group = "dock.workspaces", .visibleWhen = grouped}}
+            ),
+            field<&Options::workspaceLabelBadge>(
+                {.key = kWorkspaceLabelBadge,
+                 .presentation = Presentation{.group = "dock.workspaces", .visibleWhen = labeled}}
+            ),
+            field<&Options::workspaceLabelPlacement>(
+                {.key = kWorkspaceLabelPlacement,
+                 .choices = choices(kWorkspaceLabelPlacements),
+                 .presentation = Presentation{.group = "dock.workspaces", .visibleWhen = labeled}}
             ),
             field<&Options::appearance>({.key = kAppearance, .choices = choices(kAppearances)}),
             field<&Options::magnificationScale>(

@@ -1,3 +1,4 @@
+#include "config/config_types.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widgets/dock/pin_drag.h"
 #include "test_check.h"
@@ -8,29 +9,73 @@ int main() {
   using namespace shell::dock;
   using pollen::desktop::ipc::dock::Appearance;
   DockWidgetOptions options;
-  const auto slim = metrics(options, 34, 1, 1, 0);
-  TEST_CHECK(!slim.magnified && slim.icon == 16 && slim.outset == 0);
-  TEST_CHECK(!metrics(options, 47, 2, 1, 0).magnified);
-  TEST_CHECK(metrics(options, 48, 1, 1, 0).magnified);
-  TEST_CHECK(!metrics(options, 64, 1, .75F, 1).magnified);
-  const auto large = metrics(options, 64, 2, 1, 0);
+  WidgetBackgroundSpec background{.enabled = true};
+  const auto slim = metrics(options, 34, 1, .76F, {});
+  TEST_CHECK(!slim.magnified && slim.icon == 16 && slim.outset == 0 && slim.cross == 26);
+  TEST_CHECK(metrics(options, 34, 1, .76F, background) == slim);
+  TEST_CHECK(!metrics(options, 47, 2, .76F, {}).magnified);
+  TEST_CHECK(metrics(options, 48, 1, .76F, {}).magnified);
+  TEST_CHECK(metrics(options, 64, 1, .75F, background).magnified);
+  background.border = colorSpecFromRole(ColorRole::Primary);
+  background.borderWidth = 1;
+  TEST_CHECK(!metrics(options, 64, 1, .75F, background).magnified);
+  TEST_CHECK(metrics(options, 34, 1, .76F, background).cross == 24);
+  background.enabled = false;
+  TEST_CHECK(metrics(options, 34, 1, .76F, background) == slim);
+  const auto large = metrics(options, 64, 2, .76F, {});
   TEST_CHECK(large.magnified && large.icon == 48 && static_cast<float>(large.outset) >= large.icon * .45F);
   // The built-in bottom bar must magnify in Auto, including with workspace groups.
-  TEST_CHECK(metrics(options, 56, 1.75F, 1, 0).magnified);
+  TEST_CHECK(metrics(options, 56, 1.75F, .76F, {}).magnified);
   options.groupByWorkspace = true;
-  TEST_CHECK(metrics(options, 56, 1.75F, 1, 0).magnified);
+  TEST_CHECK(metrics(options, 56, 1.75F, .76F, {}).magnified);
+  const auto grouped = metrics(options, 34, 1, .76F, {});
+  TEST_CHECK(grouped.cross == 25 && grouped.icon == 16);
+  TEST_CHECK(metrics(options, 34, 1, .76F, {.enabled = true}).cross == 22);
+  TEST_CHECK(metrics(options, 24, 1, .1F, {}).icon > 0);
   // Activity marks fit between the icon and the border of an active group.
   for (const auto& size :
-       {metrics(options, 24, 1, 1, 0), metrics(options, 34, 1, 1, 0), metrics(options, 34, 1.25F, 1, 0),
-        metrics(options, 56, 1.75F, 1, 0)}) {
+       {metrics(options, 24, 1, .76F, {}), grouped, metrics(options, 34, 1.25F, .76F, {}),
+        metrics(options, 56, 1.75F, .76F, {})}) {
     const auto dot = mark(size, true);
     TEST_CHECK(dot.inset >= kActiveGroupBorder && dot.inset + dot.thickness <= (size.cross - size.icon) * .5F);
   }
+  options.workspaceGroupCapsule = false;
+  TEST_CHECK(metrics(options, 34, 1, .76F, {}) == grouped);
+  // Raising the scale never shrinks icons, and uses the margin when nothing is painted.
+  for (const bool byWorkspace : {false, true}) {
+    options.groupByWorkspace = byWorkspace;
+    for (const bool painted : {false, true}) {
+      float previous = 0;
+      for (const float scale : {.5F, .75F, 1.F, 1.25F, 1.5F, 2.F, 2.5F}) {
+        const auto size = metrics(options, 34, scale, .76F, {.enabled = painted});
+        TEST_CHECK(size.icon >= previous && size.icon < size.cross && size.cross <= 34);
+        previous = size.icon;
+      }
+    }
+    TEST_CHECK(metrics(options, 34, 1.25F, .76F, {}).icon == 20);
+  }
   options.groupByWorkspace = false;
+  TEST_CHECK(metrics(options, 34, 1.5F, .76F, {}).icon == 24);
   options.appearance = Appearance::Compact;
-  TEST_CHECK(metrics(options, 64, 2, 1, 0).outset == 0);
+  TEST_CHECK(metrics(options, 56, 2, .76F, {}).cross == 43);
   options.appearance = Appearance::Magnified;
-  TEST_CHECK(metrics(options, 34, 1, 1, 0).magnified);
+  const auto forced = metrics(options, 34, 1, .76F, {});
+  TEST_CHECK(forced.magnified && forced.cross == 34);
+
+  using Placement = pollen::desktop::ipc::dock::WorkspaceLabelPlacement;
+  const auto corner = headerLayout(Placement::Corner, true, 10, 8, 22, 2);
+  const auto centeredBadge = headerLayout(Placement::Centered, true, 10, 8, 22, 2);
+  TEST_CHECK(corner.overhang == 2 && corner.cross == 0 && corner.length == 12);
+  TEST_CHECK(centeredBadge.overhang == 4 && centeredBadge.cross == 7 && centeredBadge.length == 12);
+  const auto inside = headerLayout(Placement::Inside, true, 10, 8, 22, 2);
+  TEST_CHECK(inside.overhang == 0 && inside.main == 4 && inside.cross == 7);
+  const auto verticalBadge = headerLayout(Placement::Centered, true, 8, 10, 22, 2);
+  TEST_CHECK(verticalBadge.cross == 6 && verticalBadge.length == 10);
+  TEST_CHECK(headerLayout(Placement::Corner, false, 0, 0, 22, 2).length == 0);
+  const auto text = headerLayout(Placement::Centered, false, 48, 8, 22, 2);
+  TEST_CHECK(text.overhang > text.main + 48 && text.length >= text.overhang);
+  const auto name = headerLayout(Placement::Corner, true, 48, 8, 22, 2);
+  TEST_CHECK(name.main >= 0 && name.length > name.main + 48);
 
   std::array<LensItem, 3> run{{{30}, {90}, {150}}};
   TEST_CHECK(animateRun(run, large, 90, 1.45F, .5F));
@@ -42,7 +87,7 @@ int main() {
   TEST_CHECK(run[1].zoom == 1 && run[0].shift == 0);
   // Wherever the pointer is, icons stay within pad of the run's ends.
   options.magnificationScale = 2;
-  const auto strong = metrics(options, 56, 1.75F, 1, 0);
+  const auto strong = metrics(options, 56, 1.75F, .76F, {});
   std::array<LensItem, 2> pair{{{strong.pitch * .5F}, {strong.pitch * 1.5F}}};
   for (float at = 0; at <= 2 * strong.pitch; at += 4) {
     animateRun(pair, strong, at, 2, 1);

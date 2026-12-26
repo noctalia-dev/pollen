@@ -5,6 +5,8 @@
 #include <optional>
 #include <span>
 
+struct WidgetBackgroundSpec;
+
 namespace shell::dock {
   struct Metrics {
     float cross;
@@ -16,8 +18,21 @@ namespace shell::dock {
     bool operator==(const Metrics&) const = default;
   };
 
-  Metrics
-  metrics(const DockWidgetOptions& options, float thickness, float scale, float backgroundFraction, float border);
+  Metrics metrics(
+      const DockWidgetOptions& options, float thickness, float scale, float backgroundFraction,
+      const WidgetBackgroundSpec& background
+  );
+
+  struct HeaderLayout {
+    float overhang; // distance from the input area's start to the capsule
+    float main;
+    float cross;
+    float length;
+  };
+  HeaderLayout headerLayout(
+      pollen::desktop::ipc::dock::WorkspaceLabelPlacement placement, bool badge, float mainSize, float crossSize,
+      float cross, float gap
+  );
 
   constexpr float kActiveGroupBorder = 2;
 

@@ -43,6 +43,7 @@ _desktop_shell_sources = files(
   'bar/widgets/dock/art.cpp',
   'bar/widgets/dock/definition.cpp',
   'bar/widgets/dock/geometry.cpp',
+  'bar/widgets/dock/group_header.cpp',
   'bar/widgets/dock/icon_shadow.cpp',
   'bar/widgets/dock/model.cpp',
   'bar/widgets/dock/pin_drag.cpp',

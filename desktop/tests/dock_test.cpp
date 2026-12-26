@@ -29,9 +29,11 @@ namespace {
   std::vector<OutputSnapshot> monitors() {
     return {
         {left,
-         {{.id = "a", .name = "Main", .active = true}, {.id = "b", .name = "Empty"}, {.id = "c", .name = "Private"}},
+         {{.id = "a", .name = "Main", .index = 1, .active = true},
+          {.id = "b", .name = "Empty", .index = 2},
+          {.id = "c", .name = "Private", .index = 3}},
          {window("2", "org.editor", "a", 40), window("1"), window("3", "term", "c")}},
-        {right, {{.id = "a", .name = "Main", .active = true}}, {window("4")}}
+        {right, {{.id = "a", .name = "Main", .index = 1, .active = true}}, {window("4")}}
     };
   }
 
@@ -159,6 +161,31 @@ namespace {
     TEST_CHECK(model.generation != beforeDrag && model.tiles[0].appId == "org.editor");
   }
 
+  void workspaceNumbers() {
+    DockModel model;
+    DockWidgetOptions options;
+    options.showAllOutputs = true;
+    options.groupByWorkspace = true;
+    options.hiddenWorkspaces = {"Empty"};
+    options.workspaceLabel = WorkspaceLabel::Number;
+    options.workspaceGroupContent = WorkspaceGroupContent::Count;
+    auto snapshots = monitors();
+    model.project(snapshots, {}, entries, options);
+    TEST_CHECK(model.groups[1].label == "3·1" && model.groups[2].label == "1·2");
+    const auto generation = model.generation;
+    const auto revision = model.revision;
+    snapshots[0].workspaces.erase(snapshots[0].workspaces.begin() + 1);
+    snapshots[0].workspaces[1].index = 2;
+    model.project(snapshots, {}, entries, options);
+    TEST_CHECK(model.groups[1].label == "2·1" && model.generation == generation && model.revision != revision);
+    options.workspaceLabel = WorkspaceLabel::Id;
+    model.project(snapshots, {}, entries, options);
+    TEST_CHECK(model.groups[1].label == "c·1");
+    options.workspaceLabel = WorkspaceLabel::None;
+    model.project(snapshots, {}, entries, options);
+    TEST_CHECK(model.groups[1].label.empty() && model.groups[1].count == 1);
+  }
+
   void workspaceFilters() {
     DockModel model;
     DockWidgetOptions options;
@@ -227,6 +254,7 @@ namespace {
 int main() {
   scopedMembers();
   liveSelection();
+  workspaceNumbers();
   workspaceFilters();
   identityAndOrder();
 }

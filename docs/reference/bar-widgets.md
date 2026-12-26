@@ -127,7 +127,10 @@ Add `dock` to a [bar](bars.md#default-layout) to show favorites and running apps
 [widget.dock]
 pinned = ["firefox", "org.gnome.Calculator"]
 group_by_workspace = true
-workspace_label = "id"
+workspace_label = "number"
+workspace_label_badge = true
+workspace_label_placement = "corner"
+workspace_group_capsule = false
 ```
 
 Use installed desktop filenames without `.desktop`. The [launcher](panels.md#shell-launcher) has its own pins. Pinning or dragging a favorite saves an [override](README.md#which-file-wins) for this widget.
@@ -161,7 +164,10 @@ These filters also apply to favorites. If no matching window is in scope, clicki
 | `group_by_workspace` | bool | `false` | Group running windows by workspace and display. |
 | `hide_empty_workspaces` | bool | `true` | Hide empty groups except the active workspace. |
 | `workspace_group_content` | enum | `"icons"` | Show `icons`, a window `count` or `dots` for windows, not apps. |
-| `workspace_label` | enum | `"name"` | Use `name`, `id` or `none`. Labels include a display number when showing all displays. |
+| `workspace_group_capsule` | bool | `true` | Draw a background and outline around each workspace group. |
+| `workspace_label` | enum | `"name"` | Show the workspace `name`, its position `number` on the display, its stable `id` or `none`. Labels include a display number when showing all displays. |
+| `workspace_label_badge` | bool | `false` | Put the label in a colored box instead of showing plain text. |
+| `workspace_label_placement` | enum | `"inside"` | Place the label `inside` the group, at its leading `corner` or `centered` on its leading edge. |
 
 **Appearance**
 
@@ -175,7 +181,7 @@ These filters also apply to favorites. If no matching window is in scope, clicki
 
 ### Dock gestures
 
-Click to focus a window, minimize a focused window or cycle through several. Middle-click closes one window. Right-click for window and app actions. These three clicks on icons are reserved.
+Click to focus a window, minimize a focused window or cycle through several. Middle-click closes one window. Right-click for window and app actions. These three clicks on icons are reserved. Middle-click a workspace label or a gap between icons to open the dock’s settings, or [assign another action](bars.md#widget-name-actions).
 
 Scrolling steps through running items or, in grouped mode, workspaces, without wrapping. Use `dock-cycle previous` and `dock-cycle next` in this widget’s [gesture settings](bars.md#widget-name-actions) to choose the directions.
 

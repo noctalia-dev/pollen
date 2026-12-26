@@ -16,7 +16,10 @@ namespace pollen::desktop::ipc::dock {
   inline constexpr char kGroupByWorkspace[] = "group_by_workspace";
   inline constexpr char kHideEmptyWorkspaces[] = "hide_empty_workspaces";
   inline constexpr char kWorkspaceGroupContent[] = "workspace_group_content";
+  inline constexpr char kWorkspaceGroupCapsule[] = "workspace_group_capsule";
   inline constexpr char kWorkspaceLabel[] = "workspace_label";
+  inline constexpr char kWorkspaceLabelBadge[] = "workspace_label_badge";
+  inline constexpr char kWorkspaceLabelPlacement[] = "workspace_label_placement";
   inline constexpr char kAppearance[] = "appearance";
   inline constexpr char kMagnificationScale[] = "magnification_scale";
   inline constexpr char kIconShadow[] = "icon_shadow";
@@ -24,7 +27,8 @@ namespace pollen::desktop::ipc::dock {
   inline constexpr char kColorizeIcons[] = "colorize_icons";
 
   enum class Appearance { Auto, Compact, Magnified };
-  enum class WorkspaceLabel { None, Name, Id };
+  enum class WorkspaceLabel { None, Name, Number, Id };
+  enum class WorkspaceLabelPlacement { Inside, Corner, Centered };
   enum class WorkspaceGroupContent { Icons, Count, Dots };
 
   inline constexpr EnumOption<Appearance> kAppearances[] = {
@@ -35,7 +39,13 @@ namespace pollen::desktop::ipc::dock {
   inline constexpr EnumOption<WorkspaceLabel> kWorkspaceLabels[] = {
       {WorkspaceLabel::None, "none", "settings.options.dock.workspace-label.none"},
       {WorkspaceLabel::Name, "name", "settings.options.dock.workspace-label.name"},
+      {WorkspaceLabel::Number, "number", "settings.options.dock.workspace-label.number"},
       {WorkspaceLabel::Id, "id", "settings.options.dock.workspace-label.id"},
+  };
+  inline constexpr EnumOption<WorkspaceLabelPlacement> kWorkspaceLabelPlacements[] = {
+      {WorkspaceLabelPlacement::Inside, "inside", "settings.options.dock.workspace-label-placement.inside"},
+      {WorkspaceLabelPlacement::Corner, "corner", "settings.options.dock.workspace-label-placement.corner"},
+      {WorkspaceLabelPlacement::Centered, "centered", "settings.options.dock.workspace-label-placement.centered"},
   };
   inline constexpr EnumOption<WorkspaceGroupContent> kWorkspaceGroupContents[] = {
       {WorkspaceGroupContent::Icons, "icons", "settings.options.dock.workspace-group-content.icons"},

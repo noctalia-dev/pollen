@@ -7,19 +7,24 @@
 #include <format>
 #include <tuple>
 #include <unordered_set>
+#include <utility>
 
 namespace shell::dock {
   namespace {
 
     std::string workspaceGroupLabel(const Workspace& workspace, pollen::desktop::ipc::dock::WorkspaceLabel source) {
       using pollen::desktop::ipc::dock::WorkspaceLabel;
-      if (source == WorkspaceLabel::None) {
+      switch (source) {
+      case WorkspaceLabel::None:
         return {};
+      case WorkspaceLabel::Name:
+        return workspace.name.empty() ? workspace.id : workspace.name;
+      case WorkspaceLabel::Number:
+        return std::to_string(workspace.index);
+      case WorkspaceLabel::Id:
+        return workspace.id;
       }
-      if (source == WorkspaceLabel::Name && !workspace.name.empty()) {
-        return workspace.name;
-      }
-      return workspace.id;
+      std::unreachable();
     }
 
     void collectWindows(

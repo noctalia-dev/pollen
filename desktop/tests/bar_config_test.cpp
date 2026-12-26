@@ -218,6 +218,10 @@ void checkBarConfig(ConfigService& config) {
   const auto pins = config.applyOverridesJson(
       json{
           {"widget.dock.pinned", json::array({"a.desktop"})},
+          {"widget.dock.workspace_label", "number"},
+          {"widget.dock.workspace_label_badge", true},
+          {"widget.dock.workspace_label_placement", "corner"},
+          {"widget.dock.workspace_group_capsule", false},
           {"widget.dock_2.type", "dock"},
           {"widget.dock_2.pinned", json::array({"b.desktop"})}
       },
@@ -227,6 +231,9 @@ void checkBarConfig(ConfigService& config) {
   TEST_CHECK(config.setOverride({"widget", "dock", "pinned"}, std::vector<std::string>{"c.desktop"}));
   const auto widgets = config.configDumpJson().at("effective").at("widget");
   TEST_CHECK(widgets.at("dock").at("pinned") == json::array({"c.desktop"}));
+  const auto& dock = widgets.at("dock");
+  TEST_CHECK(dock.at("workspace_label") == "number" && dock.at("workspace_label_badge") == true);
+  TEST_CHECK(dock.at("workspace_label_placement") == "corner" && dock.at("workspace_group_capsule") == false);
   TEST_CHECK(widgets.at("dock_2").at("pinned") == json::array({"b.desktop"}));
   // Turning a built-in idle timer on keeps its delay and action, and leaves the other timers in place.
   const auto idle = config.applyOverridesJson(json{{"idle.behavior.lock.enabled", true}}, nullptr, false);
@@ -237,6 +244,7 @@ void checkBarConfig(ConfigService& config) {
   TEST_CHECK(timers.at("screen-off").at("enabled") == false && timers.at("screen-off").at("timeout") == 660);
   TEST_CHECK(timers.at("lock-and-suspend").at("timeout") == 900);
   TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock.appearance", "invalid"}}, nullptr, false));
+  TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock.workspace_label_placement", "invalid"}}, nullptr, false));
   TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock_2.workspace_label", "invalid"}}, nullptr, false));
   TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
 }
