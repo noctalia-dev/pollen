@@ -1,6 +1,7 @@
 #include "dbus/network/nm_saved_connections.h"
 
 #include "core/log.h"
+#include "dbus/authorization.h"
 #include "dbus/network/nm_dbus.h"
 #include "dbus/network/nm_profile.h"
 #include "dbus/system_bus.h"
@@ -13,6 +14,21 @@ using namespace nm_dbus;
 namespace {
 
   constexpr Logger kLog("network");
+
+  const char* updateError(std::string_view name) {
+    namespace wire = pollen::desktop::ipc::network;
+    if (pollen::ipc::authorizationDenied(name)) {
+      return wire::denied;
+    }
+    if (name == "org.freedesktop.NetworkManager.Settings.VersionIdMismatch") {
+      return wire::stale;
+    }
+    // A missing reply doesn't cancel the write in NetworkManager.
+    if (name == "org.freedesktop.DBus.Error.NoReply" || name == "org.freedesktop.DBus.Error.Timeout") {
+      return wire::unconfirmed;
+    }
+    return wire::failed;
+  }
 
   struct SavedConnectionsState {
     NmSavedConnections::Snapshot snapshot;
@@ -141,8 +157,7 @@ void NmSavedConnections::forget(const std::string& ssid, const std::function<voi
                 }
                 ++op->matched;
                 ++op->pendingDeletes;
-                connRaw->callMethodAsync("Delete")
-                    .onInterface(kNmSettingsConnectionInterface)
+                pollen::dbus::interactiveCall(*connRaw, kNmSettingsConnectionInterface, "Delete")
                     .uponReplyInvoke([op, pathStr](std::optional<sdbus::Error> delErr) {
                       --op->pendingDeletes;
                       if (delErr.has_value()) {
@@ -339,8 +354,7 @@ void NmSavedConnections::persistToDisk(
     const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
     const ConnectionSettings settings;
     const VariantMap args;
-    connection->callMethodAsync("Update2")
-        .onInterface(kNmSettingsConnectionInterface)
+    pollen::dbus::interactiveCall(*connection, kNmSettingsConnectionInterface, "Update2")
         .withArguments(settings, k_nmSettingsUpdate2FlagToDisk, args)
         .uponReplyInvoke([onDone, lifetimeToken, connection, connectionPath,
                           ssid](std::optional<sdbus::Error> err, const VariantMap& /*result*/) {
@@ -388,8 +402,7 @@ void NmSavedConnections::setPriority(
             }
             cfg["connection"]["autoconnect-priority"] = sdbus::Variant{priority};
             try {
-              connection->callMethodAsync("Update2")
-                  .onInterface(kNmSettingsConnectionInterface)
+              pollen::dbus::interactiveCall(*connection, kNmSettingsConnectionInterface, "Update2")
                   .withArguments(cfg, k_nmSettingsUpdate2FlagToDisk, VariantMap{})
                   .uponReplyInvoke([onDone, lifetimeToken, connection, connectionPath, ssid,
                                     priority](std::optional<sdbus::Error> updateErr, const VariantMap& /*result*/) {
@@ -424,8 +437,7 @@ void NmSavedConnections::deleteUnsaved(
         sdbus::createProxy(m_bus.connection(), kNmBusName, sdbus::ObjectPath{connectionPath})
     );
     const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
-    connection->callMethodAsync("Delete")
-        .onInterface(kNmSettingsConnectionInterface)
+    pollen::dbus::interactiveCall(*connection, kNmSettingsConnectionInterface, "Delete")
         .uponReplyInvoke([onDone, lifetimeToken, connection, connectionPath, ssid](std::optional<sdbus::Error> err) {
           if (lifetimeToken.expired()) {
             return;
@@ -463,7 +475,7 @@ void NmSavedConnections::update(
             return;
           }
           if (error) {
-            complete(wire::failed);
+            complete(pollen::ipc::authorizationDenied(error->getName()) ? wire::denied : wire::failed);
             return;
           }
           // Always patch a fresh GetSettings response, never accept a replacement dictionary over IPC.
@@ -480,21 +492,14 @@ void NmSavedConnections::update(
             if (original.version != 0) {
               args["version-id"] = sdbus::Variant{original.version};
             }
-            proxy->callMethodAsync("Update2")
-                .onInterface(kNmSettingsConnectionInterface)
+            pollen::dbus::interactiveCall(*proxy, kNmSettingsConnectionInterface, "Update2")
                 .withArguments(settings, k_nmSettingsUpdate2FlagToDisk, args)
                 .uponReplyInvoke([proxy, lifetime, complete](std::optional<sdbus::Error> err, const VariantMap&) {
                   if (!lifetime.expired()) {
                     if (err) {
-                      kLog.warn("Saved connection update failed: {}", err->getName());
+                      kLog.warn("Saved connection update failed: {}", err->getName().c_str());
                     }
-                    if (err
-                        && err->getName()
-                            == sdbus::Error::Name{"org.freedesktop.NetworkManager.Settings.VersionIdMismatch"}) {
-                      complete(wire::stale);
-                    } else {
-                      complete(err ? wire::failed : wire::saved);
-                    }
+                    complete(err ? updateError(err->getName()) : wire::saved);
                   }
                 });
           } catch (const sdbus::Error& e) {

@@ -1,6 +1,7 @@
 #include "dbus/network/network_manager_service.h"
 
 #include "core/log.h"
+#include "dbus/authorization.h"
 #include "dbus/network/nm_dbus.h"
 #include "dbus/system_bus.h"
 #include "i18n/i18n.h"
@@ -360,8 +361,7 @@ bool NetworkManagerService::activateVpnConnection(const VpnConnectionInfo& vpn) 
     const std::string vpnName = vpn.name;
     const std::string vpnPath = vpn.path;
     const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
-    m_nm->callMethodAsync("ActivateConnection")
-        .onInterface(kNmInterface)
+    pollen::dbus::interactiveCall(*m_nm, kNmInterface, "ActivateConnection")
         .withArguments(sdbus::ObjectPath{vpnPath}, sdbus::ObjectPath{"/"}, sdbus::ObjectPath{"/"})
         .uponReplyInvoke([this, lifetimeToken, vpnName,
                           vpnPath](std::optional<sdbus::Error> err, sdbus::ObjectPath activePath) {
@@ -485,8 +485,7 @@ bool NetworkManagerService::deactivateConnectionsByProfilePaths(
                           if (profilePaths.contains(profilePath) && deactivatable) {
                             lookup->dispatched = true;
                             try {
-                              m_nm->callMethodAsync("DeactivateConnection")
-                                  .onInterface(kNmInterface)
+                              pollen::dbus::interactiveCall(*m_nm, kNmInterface, "DeactivateConnection")
                                   .withArguments(sdbus::ObjectPath{activePathStr})
                                   .uponReplyInvoke([this, lifetimeToken, activePathStr,
                                                     tag](std::optional<sdbus::Error> deactivateErr) {
@@ -554,8 +553,7 @@ void NetworkManagerService::tryActivateWiredConnection(
   const std::string connectionPath = (*candidates)[index];
   const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
   try {
-    m_nm->callMethodAsync("ActivateConnection")
-        .onInterface(kNmInterface)
+    pollen::dbus::interactiveCall(*m_nm, kNmInterface, "ActivateConnection")
         .withArguments(sdbus::ObjectPath{connectionPath}, sdbus::ObjectPath{"/"}, sdbus::ObjectPath{"/"})
         .uponReplyInvoke([this, lifetimeToken, candidates, index,
                           connectionPath](std::optional<sdbus::Error> err, sdbus::ObjectPath activePath) {
@@ -611,8 +609,7 @@ void NetworkManagerService::tryActivateCellularConnection(
   const std::string connectionPath = (*candidates)[index];
   const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
   try {
-    m_nm->callMethodAsync("ActivateConnection")
-        .onInterface(kNmInterface)
+    pollen::dbus::interactiveCall(*m_nm, kNmInterface, "ActivateConnection")
         .withArguments(sdbus::ObjectPath{connectionPath}, sdbus::ObjectPath{"/"}, sdbus::ObjectPath{"/"})
         .uponReplyInvoke([this, lifetimeToken, candidates, index,
                           connectionPath](std::optional<sdbus::Error> err, sdbus::ObjectPath activePath) {
@@ -668,9 +665,8 @@ void NetworkManagerService::setWirelessEnabled(bool enabled, WirelessEnabledComp
   // while authorization is pending.
   const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
   try {
-    m_nm->setPropertyAsync("WirelessEnabled")
-        .onInterface(kNmInterface)
-        .toValue(enabled)
+    pollen::dbus::interactiveCall(*m_nm, kPropertiesInterface, "Set")
+        .withArguments(kNmInterface, "WirelessEnabled", sdbus::Variant{enabled})
         .uponReplyInvoke([this, lifetimeToken, enabled, complete](std::optional<sdbus::Error> err) {
           if (lifetimeToken.expired()) {
             return;
@@ -709,8 +705,7 @@ void NetworkManagerService::disconnect() {
       auto device = std::shared_ptr<sdbus::IProxy>(
           sdbus::createProxy(m_bus.connection(), kNmBusName, sdbus::ObjectPath{devicePath})
       );
-      device->callMethodAsync("Disconnect")
-          .onInterface(kNmDeviceInterface)
+      pollen::dbus::interactiveCall(*device, kNmDeviceInterface, "Disconnect")
           .uponReplyInvoke([this, lifetimeToken, device, devicePath](std::optional<sdbus::Error> err) {
             if (lifetimeToken.expired()) {
               return;
@@ -738,8 +733,7 @@ void NetworkManagerService::disconnect() {
   const std::string activePath = m_primary.activeConnectionPath();
   const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
   try {
-    m_nm->callMethodAsync("DeactivateConnection")
-        .onInterface(kNmInterface)
+    pollen::dbus::interactiveCall(*m_nm, kNmInterface, "DeactivateConnection")
         .withArguments(sdbus::ObjectPath{activePath})
         .uponReplyInvoke([this, lifetimeToken, activePath](std::optional<sdbus::Error> err) {
           if (lifetimeToken.expired()) {

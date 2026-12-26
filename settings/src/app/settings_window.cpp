@@ -458,7 +458,6 @@ namespace pollen {
       m_height = m_surface.height();
       rebuildChrome();
       rebuildBody();
-      updateActions();
       m_root->layout(renderer);
       if (keepFocus) {
         m_dispatcher.restoreTabFocus(std::move(focus));
@@ -478,9 +477,6 @@ namespace pollen {
         m_pages.redrawPreviews();
         m_previewDirty = false;
       }
-      if (m_actionsDirty) {
-        updateActions();
-      }
       if (needsLayout || m_root->layoutDirty()) {
         m_root->layout(renderer);
       }
@@ -488,6 +484,10 @@ namespace pollen {
     m_header.syncLogo(renderer, m_surface.effectiveBufferScale());
     m_dialogs.sync(*m_root, renderer);
     m_pickerDialog.sync(*m_root, renderer);
+    // A failed save can reopen an editor in this frame. Its body anchors the feedback above it.
+    if (m_actionsDirty) {
+      updateActions();
+    }
     if (m_root->layoutDirty()) {
       m_root->layout(renderer);
     }

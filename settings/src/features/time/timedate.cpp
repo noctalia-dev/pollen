@@ -69,10 +69,8 @@ namespace pollen::timedate {
 
     std::expected<void, Error> write(GDBusConnection* bus, const char* method, GVariant* args, GCancellable* cancel) {
       g_autoptr(GError) error = nullptr;
-      g_autoptr(GVariant) result = g_dbus_connection_call_sync(
-          bus, service, path, service, method, args, G_VARIANT_TYPE_UNIT,
-          G_DBUS_CALL_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION, 120000, cancel, &error
-      );
+      g_autoptr(GVariant) result =
+          interactiveCall(bus, service, path, service, method, args, G_VARIANT_TYPE_UNIT, cancel, &error);
       if (result) {
         return {};
       }

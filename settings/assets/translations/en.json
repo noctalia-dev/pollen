@@ -144,6 +144,8 @@
       "saving": "Saving connection…",
       "saved": "Connection saved. Reconnect to use the new settings.",
       "stale": "This connection changed. Close the editor and reopen it to load the latest settings.",
+      "denied": "The connection change wasn’t authorized.",
+      "unconfirmed": "Couldn’t confirm the save. Reopen this connection to check its settings before trying again.",
       "save-error": "Could not save this connection. Check your permissions and connection settings."
     },
     "calendar": {

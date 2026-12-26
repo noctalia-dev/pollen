@@ -47,10 +47,9 @@ namespace pollen::users {
       std::expected<void, Error>
       write(const char* object, const char* method, GVariant* args, std::string* created = nullptr) const {
         g_autoptr(GError) error = nullptr;
-        g_autoptr(GVariant) reply = g_dbus_connection_call_sync(
+        g_autoptr(GVariant) reply = interactiveCall(
             bus, service, object, std::string_view(object) == path ? service : userInterface, method, args,
-            created ? G_VARIANT_TYPE("(o)") : G_VARIANT_TYPE_UNIT, G_DBUS_CALL_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION,
-            120000, cancel, &error
+            created ? G_VARIANT_TYPE("(o)") : G_VARIANT_TYPE_UNIT, cancel, &error
         );
         if (!reply) {
           if (authorizationDenied(error)) {

@@ -31,7 +31,9 @@ Open **Settings → Connections**, expand **Network** and select a saved Wi-Fi, 
 
 Turn off **Connect automatically** to join only when you choose. To set a fixed address, choose **Manual** under IPv4 or IPv6 and include the prefix length, for example `192.0.2.10/24`. To use only your own DNS servers with automatic addressing, turn off **Use DNS from the network** and enter the server addresses.
 
-Save your changes, then reconnect in **Control Center → Network** when you’re ready to use them.
+Choose **Save**. Your computer may ask for administrator approval. If you cancel the prompt, your edits stay in the open editor. If Pollen can’t confirm the save, reopen the connection to check its settings before trying again.
+
+Reconnect in **Control Center → Network** when you’re ready to use the new settings.
 
 ## Choose a preferred network
 

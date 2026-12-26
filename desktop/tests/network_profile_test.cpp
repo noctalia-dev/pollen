@@ -43,6 +43,7 @@ namespace {
     ).forInterface(kNmSettingsInterface);
     auto settings = example();
     unsigned writes = 0;
+    std::string updateError;
     auto connection = sdbus::createObject(*server, path);
     connection
         ->addVTable(
@@ -52,6 +53,9 @@ namespace {
             sdbus::registerMethod("Update2").implementedAs([&](ConnectionSettings next, std::uint32_t flags,
                                                                const VariantMap& args) {
               TEST_CHECK(flags == k_nmSettingsUpdate2FlagToDisk && args.at("version-id").get<std::uint64_t>() == 9);
+              if (!updateError.empty()) {
+                throw sdbus::Error{sdbus::Error::Name{updateError}, "save refused"};
+              }
               ++writes;
               settings = std::move(next);
               return VariantMap{};
@@ -80,15 +84,32 @@ namespace {
     updated.ipv4.dns = "192.0.2.3";
     settings["ipv4"]["route-metric"] = sdbus::Variant{std::int64_t{17}};
     std::string result;
-    const auto complete = [&](const std::string& outcome) { result = outcome; };
-    saved.update(original, updated, complete);
-    waitFor([&] { return !result.empty(); });
+    const auto defaultTimeout = client.connection().getMethodCallTimeout();
+    const auto save = [&](const char* name = "") {
+      result.clear();
+      updateError = name;
+      saved.update(original, updated, [&](const std::string& outcome) { result = outcome; });
+      // GetSettings is already in flight. Update2 must outlive the bus default during authorization.
+      client.connection().setMethodCallTimeout(std::chrono::microseconds{1});
+      waitFor([&] { return !result.empty(); });
+      client.connection().setMethodCallTimeout(defaultTimeout);
+    };
+    const auto expectError = [&](const char* name, const char* outcome) {
+      save(name);
+      TEST_CHECK(result == outcome && writes == 0);
+    };
+    expectError("org.freedesktop.NetworkManager.Settings.PermissionDenied", wire::denied);
+    expectError("org.freedesktop.NetworkManager.PermissionDenied", wire::denied);
+    expectError("org.freedesktop.DBus.Error.AccessDenied", wire::denied);
+    expectError("org.freedesktop.NetworkManager.Settings.VersionIdMismatch", wire::stale);
+    expectError("org.freedesktop.NetworkManager.Settings.InvalidConnection", wire::failed);
+    expectError("org.freedesktop.DBus.Error.NoReply", wire::unconfirmed);
+    expectError("org.freedesktop.DBus.Error.Timeout", wire::unconfirmed);
+    save();
     TEST_CHECK(result == wire::saved && writes == 1);
     TEST_CHECK(nm_profile::read(settings, 9) == updated);
     TEST_CHECK(settings.at("ipv4").at("route-metric").get<std::int64_t>() == 17);
-    result.clear();
-    saved.update(original, updated, complete);
-    waitFor([&] { return !result.empty(); });
+    save();
     TEST_CHECK(result == wire::stale && writes == 1);
   }
 

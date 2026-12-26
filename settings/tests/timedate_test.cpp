@@ -70,11 +70,14 @@ namespace {
   ) {
     auto& clock = *static_cast<FakeClock*>(data);
     std::string_view key = name;
+    const auto flags = g_dbus_message_get_flags(g_dbus_method_invocation_get_message(invocation));
     if (key == "ListTimezones") {
+      TEST_CHECK(!(flags & G_DBUS_MESSAGE_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION));
       const char* zones[] = {"UTC", "Europe/Berlin", nullptr};
       g_dbus_method_invocation_return_value(invocation, g_variant_new("(^as)", zones));
       return;
     }
+    TEST_CHECK(flags & G_DBUS_MESSAGE_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION);
     if (clock.deny) {
       g_dbus_method_invocation_return_error_literal(invocation, G_DBUS_ERROR, G_DBUS_ERROR_ACCESS_DENIED, "denied");
       return;

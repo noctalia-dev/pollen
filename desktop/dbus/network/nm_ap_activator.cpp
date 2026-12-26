@@ -1,6 +1,7 @@
 #include "dbus/network/nm_ap_activator.h"
 
 #include "core/log.h"
+#include "dbus/authorization.h"
 #include "dbus/network/network_manager_security.h"
 #include "dbus/network/nm_dbus.h"
 #include "dbus/network/nm_saved_connections.h"
@@ -26,7 +27,7 @@ namespace {
   // Body for a connect request NetworkManager rejected before activation began.
   std::string connectRequestErrorBody(const sdbus::Error& err) {
     const auto& name = err.getName();
-    if (name == sdbus::Error::Name{"org.freedesktop.NetworkManager.PermissionDenied"}) {
+    if (pollen::ipc::authorizationDenied(name)) {
       return i18n::tr("notifications.internal.network-connect-failed-permission");
     }
     if (name == sdbus::Error::Name{"org.freedesktop.DBus.Error.NoReply"}
@@ -99,8 +100,7 @@ bool NmApActivator::hasPending(const std::string& ssid) const {
 bool NmApActivator::activateSaved(const AccessPointInfo& ap) {
   const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
   try {
-    m_nm->callMethodAsync("ActivateConnection")
-        .onInterface(kNmInterface)
+    pollen::dbus::interactiveCall(*m_nm, kNmInterface, "ActivateConnection")
         .withArguments(sdbus::ObjectPath{"/"}, sdbus::ObjectPath{ap.devicePath}, sdbus::ObjectPath{ap.path})
         .uponReplyInvoke([this, lifetimeToken,
                           ap](std::optional<sdbus::Error> err, const sdbus::ObjectPath& activePath) {
@@ -179,8 +179,7 @@ bool NmApActivator::addAndActivate(
 
   auto fallback = [this, lifetimeToken, settings, devicePath, apPath, ssid, onActivated] {
     try {
-      m_nm->callMethodAsync("AddAndActivateConnection")
-          .onInterface(kNmInterface)
+      pollen::dbus::interactiveCall(*m_nm, kNmInterface, "AddAndActivateConnection")
           .withArguments(settings, devicePath, apPath)
           .uponReplyInvoke([lifetimeToken, ssid, onActivated](
                                std::optional<sdbus::Error> err, const sdbus::ObjectPath& connectionPath,
@@ -204,8 +203,7 @@ bool NmApActivator::addAndActivate(
 
   try {
     const VariantMap options{{"persist", sdbus::Variant{std::string("memory")}}};
-    m_nm->callMethodAsync("AddAndActivateConnection2")
-        .onInterface(kNmInterface)
+    pollen::dbus::interactiveCall(*m_nm, kNmInterface, "AddAndActivateConnection2")
         .withArguments(settings, devicePath, apPath, options)
         .uponReplyInvoke([lifetimeToken, ssid, onActivated, fallback](
                              std::optional<sdbus::Error> err, const sdbus::ObjectPath& connectionPath,

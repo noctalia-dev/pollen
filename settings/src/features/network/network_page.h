@@ -33,7 +33,7 @@ namespace pollen {
     using Status = std::expected<desktop::ipc::network::Status, std::string>;
     struct Pending {
       std::string token;
-      Clock::time_point deadline;
+      Clock::time_point lastReply = Clock::now();
     };
     void show();
     void showEditor();

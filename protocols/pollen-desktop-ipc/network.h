@@ -51,6 +51,8 @@ namespace pollen::desktop::ipc::network {
   inline constexpr auto saved = "saved";
   inline constexpr auto failed = "failed";
   inline constexpr auto stale = "stale";
+  inline constexpr auto denied = "denied";
+  inline constexpr auto unconfirmed = "unconfirmed";
 
   struct Status {
     bool managed = false;

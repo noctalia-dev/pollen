@@ -56,9 +56,10 @@ namespace pollen {
 
   void NetworkPage::show() {
     const auto& status = *m_state.latest();
-    if (m_pending
-        && ((status && (status->operation != m_pending->token || status->result != wire::pending))
-            || Clock::now() >= m_pending->deadline)) {
+    // Desktop owns the authorization timeout. Only give up locally if Desktop stops answering.
+    if (m_pending && status && status->operation == m_pending->token && status->result == wire::pending) {
+      m_pending->lastReply = Clock::now();
+    } else if (m_pending && (status || Clock::now() - m_pending->lastReply >= 5s)) {
       const bool matched = status && status->operation == m_pending->token;
       m_pending.reset();
       if (matched && status->result == wire::saved) {
@@ -70,8 +71,16 @@ namespace pollen {
         if (m_draft) {
           showEditor();
         }
-        const bool stale = matched && status->result == wire::stale;
-        m_host.feedback(i18n::tr(stale ? "settings.network.stale" : "settings.network.save-error"), Notice::Error);
+        if (!matched || status->result == wire::unconfirmed) {
+          m_host.feedback(i18n::tr("settings.network.unconfirmed"), Notice::Warning);
+        } else if (status->result == wire::denied) {
+          m_host.feedback(i18n::tr("settings.network.denied"), Notice::Error);
+        } else {
+          m_host.feedback(
+              i18n::tr(status->result == wire::stale ? "settings.network.stale" : "settings.network.save-error"),
+              Notice::Error
+          );
+        }
       }
     }
     // The host skips this during an edit. The next refresh then finds the same difference.
@@ -318,7 +327,7 @@ namespace pollen {
       );
       return;
     }
-    m_pending = Pending{edit.token, Clock::now() + 90s};
+    m_pending = Pending{edit.token};
     m_state.reread();
     showEditor();
   }
