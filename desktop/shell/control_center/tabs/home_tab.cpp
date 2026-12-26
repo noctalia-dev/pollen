@@ -459,7 +459,8 @@ std::unique_ptr<Flex> HomeTab::levelRow(LevelId id) {
       }
     }
   });
-  slider->setControlHeight(scaled(Style::controlHeight));
+  const float height = scaled(34.0F);
+  slider->setControlHeight(height);
   slider->setFilled(scale);
   if (id == Brightness) {
     slider->setOnDragEnd([this] { m_adjustment.flush(); });
@@ -472,7 +473,7 @@ std::unique_ptr<Flex> HomeTab::levelRow(LevelId id) {
           {.out = &level.details,
            .divider = &level.divider,
            .scale = scale,
-           .height = scaled(Style::controlHeight),
+           .height = height,
            .tooltip = i18n::tr(m_tabTitle(tab)),
            .onClick = openDetails}
       )
