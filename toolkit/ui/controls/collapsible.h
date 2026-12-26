@@ -14,7 +14,7 @@ class Collapsible : public Flex {
 public:
   Collapsible();
 
-  void setHeader(std::unique_ptr<Node> header);
+  void setHeader(std::unique_ptr<Node> header, bool centered = false);
   // Always visible below the header, outside its click target.
   void setSummary(std::unique_ptr<Node> summary);
   void setBody(std::unique_ptr<Node> body);

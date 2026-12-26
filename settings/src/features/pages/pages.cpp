@@ -110,21 +110,27 @@ namespace pollen {
         place(*thumbnail, std::move(image), 0, 0);
       }
     }
-    auto choose = linkRow(std::move(thumbnail), i18n::tr("settings.picker.wallpaper"), [this] {
-      constexpr std::array args{desktop::ipc::cmd::wallpaperPanel};
-      if (!desktop::ipc::command(
-              desktop::ipc::socketPath(), desktop::ipc::cmd::panelOpen, args, {},
-              std::chrono::steady_clock::now() + std::chrono::seconds(2)
-          )) {
-        m_page.toast.show(i18n::tr("settings.picker.open-error"), Notice::Error);
-      }
-    });
-    choose->setTabFocusKey("choose-wallpaper");
-    if (!m_page.config.canEditDesktop()) {
-      choose->setEnabled(false);
-      choose->setOpacity(Style::disabledAlpha);
-    }
-    return choose;
+    auto line = row();
+    line->setPadding(Style::spaceMd);
+    line->addChild(std::move(thumbnail));
+    line->addChild(ui::spacer());
+    auto choose = button(
+        i18n::tr("settings.picker.wallpaper"), "photo",
+        [this] {
+          constexpr std::array args{desktop::ipc::cmd::wallpaperPanel};
+          if (!desktop::ipc::command(
+                  desktop::ipc::socketPath(), desktop::ipc::cmd::panelOpen, args, {},
+                  std::chrono::steady_clock::now() + std::chrono::seconds(2)
+              )) {
+            m_page.toast.show(i18n::tr("settings.picker.open-error"), Notice::Error);
+          }
+        },
+        ButtonVariant::Outline
+    );
+    choose->inputArea()->setTabFocusKey("choose-wallpaper");
+    choose->setEnabled(m_page.config.canEditDesktop());
+    line->addChild(std::move(choose));
+    return line;
   }
 
   std::unique_ptr<Node> Pages::sharedAppearanceRow() {
@@ -321,9 +327,6 @@ namespace pollen {
       summary->addChild(fieldRow(i18n::tr("settings.network.profiles"), p.summary()));
       more = [this](Flex& body) { m_host.network.addList(body); };
     } else if (p.extra == PageExtra::Bluetooth && m_host.bluetooth.addPreferences(*summary)) {
-      heading->addChild(
-          text(i18n::tr("settings.bluetooth.paired"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
-      );
       more = [this](Flex& body) { m_host.bluetooth.addPaired(body); };
     } else if (!rest.empty()) {
       more = [this, rest = std::move(rest)](Flex& body) mutable {
@@ -343,20 +346,25 @@ namespace pollen {
     }
     m_host.controls.addSettingRows(*summary, essentials);
     if (p.extra == PageExtra::DesktopWidgets) {
-      auto edit = linkRow({}, i18n::tr("settings.widgets.edit-desktop"), [this] {
-        if (!desktop::ipc::command(
-                desktop::ipc::socketPath(), desktop::ipc::cmd::desktopWidgetsEditOpen, {}, {},
-                std::chrono::steady_clock::now() + std::chrono::seconds(2)
-            )) {
-          m_page.toast.show(i18n::tr("settings.widgets.edit-desktop-error"), Notice::Error);
-        }
-      });
-      edit->setTabFocusKey("edit-desktop-widgets");
-      if (!m_page.config.canEditDesktop()) {
-        edit->setEnabled(false);
-        edit->setOpacity(Style::disabledAlpha);
-      }
-      summary->addChild(std::move(edit));
+      auto edit = button(
+          i18n::tr("settings.widgets.edit-desktop"), "pencil",
+          [this] {
+            if (!desktop::ipc::command(
+                    desktop::ipc::socketPath(), desktop::ipc::cmd::desktopWidgetsEditOpen, {}, {},
+                    std::chrono::steady_clock::now() + std::chrono::seconds(2)
+                )) {
+              m_page.toast.show(i18n::tr("settings.widgets.edit-desktop-error"), Notice::Error);
+            }
+          },
+          ButtonVariant::Outline
+      );
+      edit->inputArea()->setTabFocusKey("edit-desktop-widgets");
+      edit->setEnabled(m_page.config.canEditDesktop());
+      auto actions = row();
+      actions->setPadding(0, Style::spaceMd, Style::spaceMd, Style::spaceMd);
+      actions->setJustify(FlexJustify::End);
+      actions->addChild(std::move(edit));
+      summary->addChild(std::move(actions));
     }
     if (bars) {
       summary->addChild(sharedAppearanceRow());

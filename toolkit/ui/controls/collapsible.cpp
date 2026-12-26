@@ -88,13 +88,14 @@ void Collapsible::refreshHeader() {
   }
 }
 
-void Collapsible::setHeader(std::unique_ptr<Node> header) {
+void Collapsible::setHeader(std::unique_ptr<Node> header, bool centered) {
+  m_headerRow->setJustify(centered ? FlexJustify::Center : FlexJustify::Start);
   if (m_userHeader != nullptr) {
     m_headerRow->removeChild(m_userHeader);
     m_userHeader = nullptr;
   }
   if (header != nullptr) {
-    header->setFlexGrow(1.0F);
+    header->setFlexGrow(centered ? 0.0F : 1.0F);
     m_userHeader = m_headerRow->insertChildAt(0, std::move(header));
   }
   markLayoutDirty();

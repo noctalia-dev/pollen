@@ -251,8 +251,7 @@ namespace pollen {
     }
     if (!extra.empty()) {
       content.addChild(button(
-          i18n::tr("settings.widgets.additional-buttons"), m_moreMouseActions ? "chevron-down" : "chevron-right",
-          [this] {
+          i18n::tr("settings.widgets.additional-buttons"), m_moreMouseActions ? "chevron-up" : "chevron-down", [this] {
             m_moreMouseActions = !m_moreMouseActions;
             m_host.dialogs.rebuild();
           }

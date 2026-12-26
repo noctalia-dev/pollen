@@ -957,6 +957,11 @@
         "calendar-display": "Display"
       },
       "edit-shared-appearance": "Shared opacity, shadow and outline",
+      "calendar-options": "Sync and reminder options",
+      "notification-options": "More notification settings",
+      "recording-options": "Recording options",
+      "show-less": "Show less",
+      "show-more": "Show more",
       "sections": {
         "accessibility": {
           "summary": "Adjust readability, motion and interaction.",

@@ -91,4 +91,12 @@ int main() {
   section.setSummary(nullptr);
   layout();
   TEST_NEAR(section.height(), top + 60, 0.01F);
+
+  auto label = std::make_unique<Node>();
+  label->setSize(60, 20);
+  auto* caption = label.get();
+  section.setHeader(std::move(label), true);
+  layout();
+  TEST_CHECK(caption->x() > 40 && caption->x() < 70);
+  TEST_NEAR(caption->width(), 60, 0.01F);
 }

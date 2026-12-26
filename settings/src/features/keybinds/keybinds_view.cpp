@@ -466,7 +466,7 @@ namespace pollen {
 
     auto section = column(Style::spaceXs);
     auto expand = button(
-        i18n::tr("settings.keybinds.advanced"), m_showAdvanced ? "chevron-down" : "chevron-right",
+        i18n::tr("settings.keybinds.advanced"), m_showAdvanced ? "chevron-up" : "chevron-down",
         [this] {
           m_showAdvanced = !m_showAdvanced;
           m_host.dialogs.rebuild("keybind-advanced");
