@@ -1,7 +1,7 @@
 #include "shell/clipboard/clipboard_thumbnailer.h"
 
 #include "core/deferred_call.h"
-#include "render/core/image_decoder.h"
+#include "render/codecs/codecs.h"
 #include "render/core/image_resize.h"
 
 #include <algorithm>
@@ -69,7 +69,7 @@ std::optional<ClipboardThumbnailer::Thumbnail> ClipboardThumbnailer::makeThumbna
   if (!payload.succeeded() || payload.plaintext.empty()) {
     return std::nullopt;
   }
-  auto decoded = decodeRasterImage(payload.plaintext.data(), payload.plaintext.size());
+  auto decoded = codecs::decodeRasterImage(payload.plaintext.data(), payload.plaintext.size());
   payload.plaintext.clear();
   payload.plaintext.shrink_to_fit();
   if (!decoded || decoded->width <= 0 || decoded->height <= 0) {

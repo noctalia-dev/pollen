@@ -2,8 +2,8 @@
 
 #include "ipc/accounts.h"
 #include "platform/authorization.h"
+#include "render/codecs/codecs.h"
 #include "render/codecs/image_encoder.h"
-#include "render/core/image_decoder.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -161,7 +161,7 @@ namespace pollen::users {
       if (!readableImage(picture.file)) {
         return std::unexpected(Error::Picture);
       }
-      const auto image = loadImageFile(picture.file, 384, true);
+      const auto image = codecs::loadImageFile(picture.file, 384, true);
       if (!image) {
         return std::unexpected(Error::Picture);
       }

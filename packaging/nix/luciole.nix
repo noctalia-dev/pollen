@@ -1,7 +1,6 @@
 {
   lib,
   stdenv,
-  fetchurl,
   fetchFromGitHub,
   glib,
   glib-networking,
@@ -15,9 +14,6 @@
   xz,
   acl,
   librsvg,
-  gdk-pixbuf,
-  libglycin,
-  glycin-loaders,
   stb,
   ffmpeg,
   ffmpegthumbnailer,
@@ -42,47 +38,6 @@ let
       hash = "sha256-BlyXJtAI7WqXCTT3ylww8zoG0hBxaojJnQDvdQOXJPE=";
     };
   });
-  pixbufWithGlycin = gdk-pixbuf.overrideAttrs (previous: {
-    # 2.44.8 requires Glycin 2.2; the pinned collection provides its 2.1 API.
-    version = "2.44.6";
-    src = fetchurl {
-      url = "https://download.gnome.org/sources/gdk-pixbuf/2.44/gdk-pixbuf-2.44.6.tar.xz";
-      hash = "sha256-FAwtC4mfz4U+6SsmNzydwijbzeCCCkJGaT9DKKJ0Zvo=";
-    };
-    buildInputs = (previous.buildInputs or [ ]) ++ [
-      libglycin
-      glycin-loaders
-      shared-mime-info
-    ];
-    preBuild = (previous.preBuild or "") + ''
-      export XDG_DATA_DIRS="${glycin-loaders}/share:${shared-mime-info}/share:''${XDG_DATA_DIRS:-}"
-    '';
-    mesonFlags =
-      builtins.filter (
-        flag:
-        !(lib.any (name: lib.hasPrefix "-D${name}=" flag) [
-          "glycin"
-          "builtin_loaders"
-          "png"
-          "jpeg"
-          "gif"
-          "tiff"
-          "others"
-          "legacy_xpm"
-        ])
-      ) previous.mesonFlags
-      ++ [
-        "-Dglycin=enabled"
-        "-Dbuiltin_loaders=glycin"
-        "-Dpng=disabled"
-        "-Djpeg=disabled"
-        "-Dgif=disabled"
-        "-Dtiff=disabled"
-        "-Dothers=disabled"
-        "-Dlegacy_xpm=disabled"
-      ];
-  });
-  svgWithGlycin = librsvg.override { gdk-pixbuf = pixbufWithGlycin; };
   helpers = [
     xdg-terminal-exec
     ffmpeg
@@ -101,7 +56,6 @@ let
     lib.makeSearchPath "share" [
       adwaita-icon-theme
       shared-mime-info
-      glycin-loaders
     ]
   }";
 in
@@ -130,9 +84,7 @@ stdenv.mkDerivation {
     libarchive
     xz
     acl
-    pixbufWithGlycin
-    svgWithGlycin
-    glycin-loaders
+    librsvg
     stb'
     tomlplusplus
   ]

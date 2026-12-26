@@ -1,4 +1,5 @@
 #include "fs/gio_interop.h"
+#include "image_fixture.h"
 #include "tests/test_check.h"
 #include "thumbnails/metadata_probe.h"
 #include "thumbnails/preview_metadata.h"
@@ -10,7 +11,6 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <iterator>
 #include <memory>
 #include <print>
@@ -182,9 +182,7 @@ namespace {
   }
   void imageChecks(const fs::path& root) {
     const auto path = root / "image <literal> café\n.png";
-    const GioPtr<GdkPixbuf> image(gdk_pixbuf_new(GDK_COLORSPACE_RGB, true, 8, 640, 360));
-    gdk_pixbuf_fill(image.get(), 0x20804080U);
-    TEST_CHECK(gdk_pixbuf_save(image.get(), path.c_str(), "png", nullptr, nullptr));
+    writeSolidPng(path, 640, 360, 0x20804080U);
     TEST_CHECK(::chmod(path.c_str(), 0640) == 0);
     auto fields = inspect(path, "image/png");
     TEST_CHECK(value(fields, "Pixel size") == "640 × 360 px");
@@ -200,15 +198,7 @@ namespace {
     TEST_CHECK(std::ranges::none_of(fields, [](const auto& field) {
       return field.preview && (field.label == "Permissions" || field.label == "Bit depth" || field.label == "Color");
     }));
-    gchar* jpeg = nullptr;
-    gsize length = 0;
-    const GioPtr<GdkPixbuf> rgb(gdk_pixbuf_new(GDK_COLORSPACE_RGB, false, 8, 640, 360));
-    gdk_pixbuf_fill(rgb.get(), 0x208040ffU);
-    TEST_CHECK(gdk_pixbuf_save_to_buffer(rgb.get(), &jpeg, &length, "jpeg", nullptr, "quality", "100", nullptr));
-    std::vector<std::uint8_t> bytes(
-        reinterpret_cast<const std::uint8_t*>(jpeg), reinterpret_cast<const std::uint8_t*>(jpeg) + length
-    );
-    g_free(jpeg);
+    auto bytes = solidJpeg(640, 360, 0x208040ffU);
     const std::array<std::uint8_t, 36> exif{0xff, 0xe1, 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'I', 'I', 42, 0, 8, 0, 0, 0, 1,
                                             0,    0x12, 1, 3,  0,   1,   0,   0,   0, 6, 0,   0,   0,  0, 0, 0, 0};
     bytes.insert(bytes.begin() + 2, exif.begin(), exif.end());
@@ -562,13 +552,10 @@ namespace {
     TEST_CHECK(!luciole::readPhotoDate(shortSegment));
     // The worker reports a decodable photograph's facts to the columns.
     const auto photo = root / "photo.jpg";
-    const GioPtr<GdkPixbuf> pixels(gdk_pixbuf_new(GDK_COLORSPACE_RGB, false, 8, 64, 32));
-    gdk_pixbuf_fill(pixels.get(), 0x336699ff);
-    TEST_CHECK(gdk_pixbuf_save(pixels.get(), photo.c_str(), "jpeg", nullptr, nullptr));
-    std::ifstream saved(photo, std::ios::binary);
-    std::vector<char> jpeg{std::istreambuf_iterator<char>(saved), {}};
+    auto jpeg = solidJpeg(64, 32, 0x336699ffU);
     jpeg.insert(jpeg.begin() + 2, exif.begin() + 2, exif.end());
-    std::ofstream(photo, std::ios::binary).write(jpeg.data(), static_cast<std::streamsize>(jpeg.size()));
+    std::ofstream(photo, std::ios::binary)
+        .write(reinterpret_cast<const char*>(jpeg.data()), static_cast<std::streamsize>(jpeg.size()));
     facts = luciole::probeEntryMediaFacts(photo.native(), "image/jpeg", {});
     TEST_CHECK(facts.width == 64U && facts.height == 32U && facts.orientation == 6U);
     TEST_CHECK(facts.photoDateSeconds == localEpoch(2021, 3, 4, 5, 6, 7));

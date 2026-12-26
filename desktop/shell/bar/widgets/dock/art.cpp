@@ -1,7 +1,7 @@
 #include "shell/bar/widgets/dock/art.h"
 
 #include "config/config_types.h"
-#include "render/core/image_decoder.h"
+#include "render/codecs/codecs.h"
 #include "render/core/image_effects.h"
 #include "render/core/renderer.h"
 #include "shell/app_icon_colorization_settings.h"
@@ -18,7 +18,7 @@ namespace {
   constexpr Color kMaskColor = rgba(1, 1, 1);
 
   std::shared_ptr<const ToplevelIconPixels> loadIcon(const ResolvedIcon& icon, int target) {
-    auto loaded = loadImageFile(icon.path, target);
+    auto loaded = codecs::loadImageFile(icon.path, target);
     if (!loaded) {
       return {};
     }

@@ -2,7 +2,7 @@
 
 #include "core/log.h"
 #include "render/backend/render_backend.h"
-#include "render/core/image_decoder.h"
+#include "render/codecs/codecs.h"
 #include "render/core/image_source_log.h"
 #include "render/core/texture_manager.h"
 #include "render/gl_shared_context.h"
@@ -793,7 +793,7 @@ void SharedTextureCache::workerLoop() {
     }
 
     const std::string& path = batch.front().path;
-    auto loaded = loadImageFile(path);
+    auto loaded = codecs::loadImageFile(path);
     if (!loaded) {
       kLog.warn("failed to decode {} ({})", ImageSourceLog::describe(path), loaded.error());
       pushResult(DecodedImage{.requests = std::move(batch), .failed = true});

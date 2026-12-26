@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-// Encode an RGBA8 (non-premultiplied) pixel buffer to image file bytes. Counterpart to image_decoder.
+// Encode an RGBA8 (non-premultiplied) pixel buffer to image file bytes. Counterpart to codecs.h.
 // Callers that need a file write the returned buffer themselves (avoids re-encoding).
 // Every encoder returns an empty buffer on failure and, when `errorOut` is set, the reason.
 

@@ -97,8 +97,9 @@ _toolkit_private_dependencies = [
   dependency('librsvg-2.0'),
   dependency('libwebp'),
   dependency('libwebpdemux'),
-  dependency('libjxl'),
+  dependency('libjxl', version: '>=0.9'),
   dependency('libjxl_threads'),
+  dependency('lcms2'),
 ]
 _toolkit_dl_dep = cpp.find_library('dl', required: false)
 if _toolkit_dl_dep.found()
@@ -147,7 +148,7 @@ _toolkit_sources = files(
   'render/backend/gles_render_backend.cpp',
   'render/backend/gles_texture_manager.cpp',
   'render/backend/render_backend.cpp',
-  'render/codecs/codecs.cpp',
+  'render/codecs/color_profile.cpp',
   'render/codecs/heif_library.cpp',
   'render/codecs/icon_color_scheme.cpp',
   'render/codecs/image_encoder.cpp',
@@ -158,7 +159,6 @@ _toolkit_sources = files(
   'render/core/async_texture_cache.cpp',
   'render/core/color.cpp',
   'render/core/damage_region.cpp',
-  'render/core/image_decoder.cpp',
   'render/core/image_effects.cpp',
   'render/core/image_orientation.cpp',
   'render/core/image_resize.cpp',

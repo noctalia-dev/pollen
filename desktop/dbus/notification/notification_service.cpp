@@ -4,7 +4,7 @@
 #include "dbus/session_bus.h"
 #include "i18n/i18n.h"
 #include "notification/notification_manager.h"
-#include "render/core/image_decoder.h"
+#include "render/codecs/codecs.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 #include "util/uri.h"
@@ -367,7 +367,7 @@ namespace notification_dbus {
         return std::nullopt;
       }
 
-      const auto decoded = decodeRasterImage(bytes.data(), bytes.size(), kMaxImagePixels);
+      const auto decoded = codecs::decodeRasterImage(bytes.data(), bytes.size(), kMaxImagePixels);
       if (!decoded) {
         return std::nullopt;
       }

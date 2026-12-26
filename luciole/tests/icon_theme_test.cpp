@@ -2,7 +2,6 @@
 #include "fs/gio_ptr.h"
 #include "icons/icon_resolver.h"
 #include "icons/icon_theme_poll_source.h"
-#include "imaging/pixbuf_image_decoder.h"
 #include "system/icon_preferences.h"
 #include "tests/test_check.h"
 #include "thumbnails/file_icon_cache.h"
@@ -173,6 +172,5 @@ namespace {
 
 int main(int argc, char* argv[]) {
   TEST_CHECK(argc == 3);
-  luciole::installPixbufImageDecoder();
   run(argv[1], argv[2]);
 }

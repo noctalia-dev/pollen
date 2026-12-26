@@ -69,9 +69,8 @@ namespace {
       ::_exit(1);
     }
 #ifndef __SANITIZE_ADDRESS__
-    // Cap private writable memory, not address space: glycin's thread pools and malloc arenas reserve far more than
-    // they touch (VmPeak around 850 MiB for a 20 MP JPEG), so RLIMIT_AS failed large images at random with
-    // "mmap() failed". ASan maps its shadow region before the helper enters main.
+    // Cap private writable memory, not address space: thread pools and malloc arenas reserve far more than they
+    // touch, so RLIMIT_AS fails large images at random. ASan maps its shadow region before the helper enters main.
     if (::setrlimit(RLIMIT_DATA, &memory) < 0) {
       ::_exit(1);
     }

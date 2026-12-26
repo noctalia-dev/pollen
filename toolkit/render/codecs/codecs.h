@@ -1,26 +1,43 @@
 #pragma once
 
-#include "render/core/image_decoder.h"
+#include "render/core/rgba_image.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <span>
 #include <string>
 #include <vector>
 
 // Image codecs: Wuffs (PNG, JPEG, GIF, BMP, ...), ICO, WebP, JPEG XL, SVG through librsvg, and HEIF/AVIF
-// through a runtime-loaded libheif. A program opts in with installImageDecoder().
+// through a runtime-loaded libheif. Everything here is thread safe. Pixels come out in sRGB: embedded ICC
+// profiles are applied.
 namespace codecs {
 
-  // Makes this pack the process image decoder (setImageDecoder()).
-  void installImageDecoder();
-
-  // maxPixels > 0 rejects images whose declared width * height exceeds it before allocating pixels.
+  // Decodes an encoded image held in memory, applying the container's orientation. A JPEG that ends early keeps
+  // the part that decoded. maxPixels > 0 rejects images whose declared width * height exceeds it before
+  // allocating pixels.
   std::expected<RgbaImage, std::string>
   decodeRasterImage(const std::uint8_t* data, std::size_t size, std::size_t maxPixels = 0);
 
+  // As decodeRasterImage(), then optionally crops to a centered square; targetSize > 0 bounds the longer edge.
+  std::expected<LoadedImageFile, std::string> loadRasterImage(
+      std::span<const std::uint8_t> data, int targetSize, bool centerSquareCrop = false, std::size_t maxPixels = 0
+  );
+
+  // Loads an image file or `data:` URI, including SVG, with loadRasterImage()'s sizing.
   std::expected<LoadedImageFile, std::string>
   loadImageFile(const std::string& path, int targetSize = 0, bool centerSquareCrop = false);
+
+  struct ImageInfo {
+    std::string format; // display name, such as "JPEG"
+    int width = 0;
+    int height = 0;
+  };
+
+  // Reads a raster image's format and size from its header without decoding pixels. The size is as stored, before
+  // exifOrientation() applies; JPEG XL and HEIF/AVIF report the already oriented size.
+  std::expected<ImageInfo, std::string> readImageInfo(std::span<const std::uint8_t> data);
 
   struct DecodedRasterFrame {
     std::vector<std::uint8_t> rgba; // canvas-size, RGBA8 non-premul

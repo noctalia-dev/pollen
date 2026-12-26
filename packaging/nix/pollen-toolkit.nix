@@ -18,6 +18,8 @@
   librsvg,
   libwebp,
   libjxl,
+  lcms2,
+  libheif,
   nlohmann_json,
   stb,
   autoAddDriverRunpath,
@@ -66,6 +68,7 @@ stdenv.mkDerivation {
     librsvg
     libwebp
     libjxl
+    lcms2
     stb
   ];
   passthru = { inherit uiDependencies; };
@@ -75,6 +78,10 @@ stdenv.mkDerivation {
     "-Dtests=disabled"
   ];
   mesonInstallTags = [ "pollen-toolkit" ];
+  # libheif is opened at runtime, so the linker leaves no reference to it.
+  postFixup = ''
+    patchelf --add-rpath "${lib.makeLibraryPath [ libheif ]}" "$out/lib/pollen/libpollen-toolkit.so"
+  '';
   meta = {
     description = "Private UI toolkit for Pollen";
     license = lib.licenses.mit;

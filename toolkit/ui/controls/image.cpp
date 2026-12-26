@@ -2,8 +2,8 @@
 
 #include "core/log.h"
 #include "icons/app_icon.h"
+#include "render/codecs/codecs.h"
 #include "render/core/async_texture_cache.h"
-#include "render/core/image_decoder.h"
 #include "render/core/image_effects.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"

@@ -3,6 +3,8 @@
 #include "fs/gio_interop.h"
 #include "fs/gio_ptr.h"
 #include "icons/icon_resolver.h"
+#include "imaging/image_limits.h"
+#include "imaging/raster_decoder.h"
 #include "imaging/svg_rasterizer.h"
 
 #include <algorithm>
@@ -72,9 +74,12 @@ namespace {
       if (path.empty()) {
         continue;
       }
-      auto image = scheme != nullptr && path.ends_with(".svg") && insideRoot(path, scheme->roots)
-          ? luciole::rasterizeSvg(path, size, false, scheme->stylesheet)
-          : loadImageFile(path, size);
+      const bool recolored = scheme != nullptr && path.ends_with(".svg") && insideRoot(path, scheme->roots);
+      auto image = path.ends_with(".svg") || path.ends_with(".SVG")
+          ? luciole::rasterizeSvg(path, size, false, recolored ? scheme->stylesheet : std::string_view())
+          : luciole::readEncodedImageFile(path).and_then([size](const std::vector<std::uint8_t>& bytes) {
+              return luciole::decodeRasterImage(bytes, size, luciole::kMaxImagePixels);
+            });
       if (image) {
         return {
             .pixels = std::make_shared<const LoadedImageFile>(std::move(*image)),

@@ -1,6 +1,6 @@
 #include "theme/generator/image_loader.h"
 
-#include "render/core/image_decoder.h"
+#include "render/codecs/codecs.h"
 #include "theme/scheme.h"
 
 #include <algorithm>
@@ -267,7 +267,7 @@ namespace pollen::desktop::theme {
       return std::unexpected("empty image file");
     }
 
-    auto decoded = decodeRasterImage(bytes->data(), bytes->size());
+    auto decoded = codecs::decodeRasterImage(bytes->data(), bytes->size());
     if (!decoded) {
       return std::unexpected(decoded.error());
     }

@@ -3,7 +3,6 @@
 #include "app/shell_identity.h"
 #include "core/ui_strings.h"
 #include "i18n/i18n.h"
-#include "render/codecs/codecs.h"
 
 #include <string>
 #include <string_view>
@@ -72,5 +71,4 @@ void configureSharedLibrary() {
       .selectPlaceholder = [] { return i18n::tr("ui.controls.select.placeholder"); },
       .copyColor = [] { return i18n::tr("ui.dialogs.color-picker.copy"); },
   });
-  codecs::installImageDecoder();
 }

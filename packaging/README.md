@@ -44,8 +44,9 @@ and one of `-Ddesktop=enabled`, `-Dsettings=enabled`, `-Dluciole=enabled` or `-D
 
 Ship the file manager, both session D-Bus services and the file chooser
 portal descriptor together in `luciole`. Require GVfs for remote files
-and UDisks2 for drive management. Include GLib networking, shared MIME
-data and GdkPixbuf loaders for WebP, JPEG XL and HEIF/AVIF.
+and UDisks2 for drive management. Include GLib networking and shared MIME
+data. Recommend libheif for HEIF/AVIF, and Bubblewrap with installed
+thumbnailers for formats the toolkit does not decode, such as TIFF.
 
 ## Session
 

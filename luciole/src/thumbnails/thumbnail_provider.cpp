@@ -389,17 +389,10 @@ std::expected<LoadedImageFile, std::string> luciole::renderThumbnailProvider(
   const auto output = directory / (mime.starts_with("image/") ? "result.rgba" : "result.png");
   std::expected<void, std::string> success = std::unexpected("no supported thumbnail provider");
   if (mime.starts_with("image/")) {
-    // Glycin transfers source pixels through a memfd before scaling. RLIMIT_FSIZE applies there too, so it allows
-    // any frame that fits the helper memory limit. The private result remains separately validated against
-    // outputLimit and the requested dimensions.
-    const auto fileLimit = std::max(
-        {static_cast<std::uint64_t>(outputLimit), static_cast<std::uint64_t>(options.maxFileMiB) * 1024U * 1024U,
-         kProviderMemoryBytes}
-    );
     success = runProviderProcess(
         {"/proc/self/exe", "--thumbnail-worker", std::to_string(side),
          std::to_string(static_cast<std::uint64_t>(options.maxFileMiB) * 1024U * 1024U), mime, output.native()},
-        sourceFd, cancellable, fileLimit, 2
+        sourceFd, cancellable, outputLimit, 2
     );
   } else if (mime == "application/pdf") {
     success = runProviderProcess(
