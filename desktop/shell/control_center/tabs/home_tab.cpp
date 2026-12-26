@@ -657,9 +657,12 @@ void HomeTab::syncMedia(Renderer& renderer) {
 
 std::unique_ptr<Flex> HomeTab::profileCard() {
   const auto scale = contentScale();
+  auto avatar = picture(m_view.avatar, "user", kAvatarSize, kAvatarSize / 2);
+  // The avatar stays circular whatever the interface rounding.
+  avatar->setRadius(scaled(kAvatarSize) / 2);
+  m_view.avatar.image->setRadius(scaled(kAvatarSize) / 2);
   auto profile = ui::row(
-      {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
-      picture(m_view.avatar, "user", kAvatarSize, kAvatarSize / 2),
+      {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)}, std::move(avatar),
       ui::column(
           {.align = FlexAlign::Stretch,
            .justify = FlexJustify::Center,

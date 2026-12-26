@@ -25,7 +25,7 @@ std::unique_ptr<Flex> LauncherAvatar::create(float size, float fallbackGlyphSize
       ui::image({
           .out = &m_image,
           .fit = ImageFit::Cover,
-          .styleRadius = size * 0.5F,
+          .radius = size * 0.5F,
           .width = size,
           .height = size,
           .visible = false,

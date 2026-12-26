@@ -92,7 +92,7 @@ namespace pollen {
     auto frame = ui::box({
         .fill = colorSpecFromRole(ColorRole::PrimaryContainer),
         .border = colorSpecFromRole(ColorRole::Primary),
-        .styleRadius = size / 2,
+        .radius = size / 2,
         .width = size,
         .height = size,
     });
@@ -106,7 +106,7 @@ namespace pollen {
     const float y = (size - name->height()) * .5F;
     auto* fallback = place(*frame, std::move(name), x, y);
     if (!person.picture.empty()) {
-      auto image = ui::image({.fit = ImageFit::Cover, .styleRadius = size / 2, .width = size, .height = size});
+      auto image = ui::image({.fit = ImageFit::Cover, .radius = size / 2, .width = size, .height = size});
       image->setAsyncReadyCallback([fallback, ptr = image.get()] {
         fallback->setVisible(ptr->loadState() != ImageLoadState::Ready);
       });

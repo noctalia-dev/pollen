@@ -3029,7 +3029,7 @@
           "label": "Keep items from closed apps"
         },
         "corner-radius-scale": {
-          "description": "Adjust rounding on panels, bars, controls and pictures. 100% keeps their usual shapes. 0% makes them square.",
+          "description": "Adjust rounding on panels, bars, controls and media covers. 100% keeps their usual shapes. 0% makes them square.",
           "label": "Interface rounding scale"
         },
         "date-format": {
