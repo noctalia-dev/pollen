@@ -78,6 +78,8 @@ The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Ena
 
 After applying a scheme, Pollen supplies `QT_QPA_PLATFORMTHEME=kde` and a default `KDE_SESSION_VERSION=6` to apps it launches directly, unless the session specifies another Qt platform theme.
 
+Pollen notifies running apps over the session bus when it writes or restores colors. Apps using Plasma’s Qt 6 platform theme can follow live changes. Pollen checks `QT_PLUGIN_PATH` and system plugin directories for that theme. With Qt’s built-in fallback, reopen apps to load the new colors.
+
 The widget style works independently of the template and color scheme. Pollen supplies `QT_STYLE_OVERRIDE` to direct launches when you select an available style and the session leaves it unset. Launch variables also reach non-Qt apps and their children. Apps started through D-Bus or another launcher may use different defaults.
 
 | Key | Type | Default | What it controls |

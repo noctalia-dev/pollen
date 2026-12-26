@@ -15,12 +15,16 @@
 #include "theme/template_apply_service.h"
 
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <nlohmann/json.hpp>
+#include <sdbus-c++/sdbus-c++.h>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace {
   using namespace std::chrono_literals;
@@ -83,6 +87,75 @@ namespace {
     TEST_CHECK(qtLaunchEnvironment().empty());
   }
 
+  void testLiveQtColors(const fs::path& root) {
+    auto bus = sdbus::createSessionBusConnection();
+    unsigned updates = 0;
+    std::string sender;
+    bus->addMatch("type='signal',interface='org.kde.kconfig.notify'", [&](sdbus::Message msg) {
+      TEST_CHECK(sender.empty());
+      TEST_CHECK(std::string_view(msg.getPath()) == "/kdeglobals");
+      TEST_CHECK(std::string_view(msg.getMemberName()) == "ConfigChanged");
+      std::map<std::string, std::vector<std::vector<std::uint8_t>>> changes;
+      msg >> changes;
+      TEST_CHECK(changes.at("General").size() == 1);
+      const auto& key = changes.at("General").front();
+      TEST_CHECK(std::string(key.begin(), key.end()) == "ColorScheme");
+      sender = msg.getSender();
+    });
+    bus->addMatch("type='signal',interface='org.kde.KGlobalSettings'", [&](sdbus::Message msg) {
+      TEST_CHECK(sender == msg.getSender());
+      TEST_CHECK(std::string_view(msg.getPath()) == "/KGlobalSettings");
+      TEST_CHECK(std::string_view(msg.getMemberName()) == "notifyChange");
+      std::int32_t type = -1;
+      std::int32_t arg = -1;
+      msg >> type >> arg;
+      TEST_CHECK(type == 0 && arg == 0);
+      sender.clear();
+      ++updates;
+    });
+    // Drain queued messages even for a no-op. The marker uses a different
+    // connection, so it may arrive before the expected palette change.
+    auto marker = sdbus::createObject(*bus, sdbus::ObjectPath{"/test"});
+    bool received = false;
+    bus->addMatch("type='signal',interface='org.pollen.Test'", [&](const sdbus::Message&) { received = true; });
+    const auto expectUpdates = [&](unsigned count) {
+      received = false;
+      marker->emitSignal("Flush").onInterface("org.pollen.Test");
+      const auto deadline = std::chrono::steady_clock::now() + 3s;
+      while (!received || updates < count) {
+        TEST_CHECK(std::chrono::steady_clock::now() < deadline);
+        if (!bus->processPendingEvent()) {
+          std::this_thread::sleep_for(1ms);
+        }
+      }
+      TEST_CHECK(updates == count && sender.empty());
+    };
+
+    fs::create_directories(root / "color-schemes");
+    const auto scheme = root / "color-schemes/pollen-theme.colors";
+    const auto file = root / "kdeglobals";
+    std::ofstream(scheme) << "[Colors:Window]\nBackgroundNormal=12,23,34\n";
+    ConfigService config;
+    QtColorScheme qt(config);
+    qt.apply("pollen-theme");
+    expectUpdates(1);
+    qt.apply("pollen-theme"); // Unchanged on a config reload.
+    expectUpdates(1);
+    std::ofstream(scheme) << "[Colors:Window]\nBackgroundNormal=34,45,56\n";
+    qt.apply("pollen-theme"); // Same ID, new palette.
+    expectUpdates(2);
+    qt.apply("");
+    TEST_CHECK(!fs::exists(file));
+    expectUpdates(3);
+    std::ofstream(file) << "[General]\nColorScheme[$i]=Keep\n";
+    qt.apply("pollen-theme");
+    TEST_CHECK(qt.catalog().failed);
+    expectUpdates(3);
+    fs::remove(file);
+    TEST_CHECK(applyKdeColorScheme(scheme).success);
+    expectUpdates(4);
+  }
+
   void testQtColorSchemes(const fs::path& root, const fs::path& generator) {
     const auto schemes = root / "color-schemes";
     const auto system = root / "system/color-schemes";
@@ -127,6 +200,33 @@ namespace {
     TEST_CHECK(active->file.value("General", "ColorScheme") == "NightSky");
     TEST_CHECK(active->file.value("Colors:Header][Inactive", "BackgroundNormal") == "1,2,3");
     TEST_CHECK(active->file.value("Icons", "Theme") == "Original");
+    // Installing Plasma integration releases an earlier startup override.
+    const auto plugins = root / "qt/plugins";
+    fs::create_directories(plugins / "platformthemes");
+    std::ofstream(plugins / "platformthemes/KDEPlasmaPlatformTheme6.so");
+    setenv("QT_PLUGIN_PATH", (":" + plugins.string()).c_str(), 1);
+    QtColorScheme live(config);
+    live.apply("NightSky");
+    active = freedesktop::parseKeyFile(file);
+    TEST_CHECK(active && !active->file.section("UiSettings"));
+    TEST_CHECK(active->file.value("General", "ColorScheme") == "NightSky");
+    live.apply("");
+    std::ofstream(file, std::ios::app) << "[UiSettings]\nColorScheme=Personal\n";
+    live.apply("NightSky");
+    active = freedesktop::parseKeyFile(file);
+    TEST_CHECK(active && active->file.value("UiSettings", "ColorScheme") == "Personal");
+    live.apply("");
+    unsetenv("QT_PLUGIN_PATH");
+    const auto systemPlugins = root / "prefix/lib/qt6/plugins";
+    fs::create_directories(systemPlugins.parent_path());
+    fs::rename(plugins, systemPlugins);
+    std::ofstream(file) << "[Icons]\nTheme=Original\n";
+    live.apply("NightSky");
+    active = freedesktop::parseKeyFile(file);
+    TEST_CHECK(active && !active->file.section("UiSettings"));
+    live.apply("");
+    fs::remove_all(systemPlugins);
+    qt.apply("NightSky");
     applyQtWidgetStyle("Breeze");
     std::ofstream(
         root / "capture"
@@ -354,10 +454,12 @@ int main(int argc, char** argv) {
     setenv(key, temp, 1);
   }
   unsetenv("UMBRIEL_SOCKET");
+  unsetenv("QT_PLUGIN_PATH");
+  setenv("DBUS_SESSION_BUS_ADDRESS", ("unix:path=" + (root / "no-bus").string()).c_str(), 1);
   unsetenv("QT_QPA_PLATFORMTHEME");
   unsetenv(kQtStyleOverride);
   unsetenv("KDE_SESSION_VERSION");
-  setenv("XDG_DATA_DIRS", (root / "system").c_str(), 1);
+  setenv("XDG_DATA_DIRS", ((root / "system").string() + ":" + (root / "prefix/share/").string()).c_str(), 1);
   setenv("XDG_CONFIG_DIRS", (root / "system").c_str(), 1);
   unsetenv("WAYLAND_DISPLAY");
   setenv("XCURSOR_THEME", "TestCursor", 1);
@@ -366,6 +468,14 @@ int main(int argc, char** argv) {
   setenv("PATH", path.c_str(), 1);
   setApplicationIdentity(shellApplicationIdentity());
   fs::create_directories(root / "pollen");
+  if (std::string_view(argv[1]) == "--private-bus") {
+    g_autoptr(GTestDBus) broker = g_test_dbus_new(G_TEST_DBUS_NONE);
+    g_test_dbus_up(broker);
+    testLiveQtColors(root);
+    g_test_dbus_down(broker);
+    fs::remove_all(root);
+    return 0;
+  }
   testQtWidgetStyles(root);
   testQtColorSchemes(root, fs::absolute(argv[1]));
   testAppearanceRefresh(root / "pollen");

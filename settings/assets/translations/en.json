@@ -3387,7 +3387,7 @@
           "label": "Qt widget style"
         },
         "qt-color-scheme": {
-          "description": "Changes KDE colors across desktops on this account. Reopen apps from Pollen or sign in again.",
+          "description": "Changes KDE colors across desktops on this account. Some apps need to be reopened.",
           "label": "Qt color scheme"
         },
         "pure-black-dark": {

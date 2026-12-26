@@ -4,10 +4,12 @@
 #include "config/config_service.h"
 #include "core/log.h"
 #include "icons/freedesktop_key_file.h"
+#include "theme/kde_color_notify.h"
 #include "theme/kde_config.h"
 #include "theme/qt_environment.h"
 #include "theme/qt_widget_style.h"
 #include "util/file_utils.h"
+#include "util/string_utils.h"
 
 #include <filesystem>
 #include <glib.h>
@@ -85,6 +87,44 @@ namespace pollen::desktop::theme {
 
     using Values = KdeConfig::Values;
 
+    bool hasPlasmaTheme() {
+      if (qtPlatformOverridden()) {
+        return false;
+      }
+      const auto installed = [](const fs::path& plugins) {
+        return plugins.is_absolute()
+            && g_file_test((plugins / "platformthemes/KDEPlasmaPlatformTheme6.so").c_str(), G_FILE_TEST_IS_REGULAR);
+      };
+      if (const char* paths = g_getenv("QT_PLUGIN_PATH")) {
+        for (const auto path : StringUtils::split(paths, G_SEARCHPATH_SEPARATOR)) {
+          if (installed(path)) {
+            return true;
+          }
+        }
+      }
+      // Check the Qt plugin directories under system prefixes without loading
+      // plugins. Meson's libdir also covers multiarch layouts.
+      for (const auto* dir = g_get_system_data_dirs(); *dir; ++dir) {
+        fs::path data(*dir);
+        if (!data.has_filename()) {
+          data = data.parent_path();
+        }
+        if (data.filename() != "share") {
+          continue;
+        }
+        const auto prefix = data.parent_path();
+        if (installed(prefix / POLLEN_LIBDIR / "qt6/plugins") || installed(prefix / "lib/qt-6/plugins")) {
+          return true;
+        }
+        for (const std::string_view lib : {"lib", "lib64"}) {
+          if (lib != POLLEN_LIBDIR && installed(prefix / lib / "qt6/plugins")) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
     bool colorEntry(std::string_view group, std::string_view key) {
       if (group == "General" || group == "UiSettings") {
         return key == "ColorScheme";
@@ -122,14 +162,18 @@ namespace pollen::desktop::theme {
             Values result;
             for (const auto& group : scheme->sectionNames()) {
               for (const auto& [key, value] : *scheme->section(group)) {
-                if (colorEntry(group, key) && !key.contains("[$")) {
+                if (group != "UiSettings" && colorEntry(group, key) && !key.contains("[$")) {
                   result[group][key] = value;
                 }
               }
             }
             // The file stem identifies the installed scheme, even if its metadata disagrees.
             result["General"]["ColorScheme"] = id;
-            result["UiSettings"]["ColorScheme"] = id;
+            // KColorSchemeManager treats UiSettings as an app override and
+            // ignores live changes. Only the startup fallback needs this key.
+            if (!hasPlasmaTheme()) {
+              result["UiSettings"]["ColorScheme"] = id;
+            }
             return result;
           }
         }
@@ -307,6 +351,9 @@ namespace pollen::desktop::theme {
           kLog.warn("Could not restore the previous Qt selection state");
         }
         return Result::Failed;
+      }
+      if (const auto error = notifyKdeColorSchemeChanged(); !error.empty()) {
+        kLog.warn("Applied Qt colors but could not notify applications: {}", error);
       }
     }
     if (!active && previous && !m_config.clearStateOwner(kOwner)) {

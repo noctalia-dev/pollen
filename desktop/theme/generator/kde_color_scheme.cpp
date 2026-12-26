@@ -1,22 +1,17 @@
 #include "theme/generator/kde_color_scheme.h"
 
 #include "config/atomic_file.h"
+#include "theme/kde_color_notify.h"
 #include "theme/kde_config.h"
 #include "util/file_utils.h"
 
-#include <cstdint>
 #include <filesystem>
 #include <optional>
-#include <sdbus-c++/sdbus-c++.h>
 #include <string>
 
 namespace pollen::desktop::theme {
 
   namespace {
-
-    constexpr const char* kKdeGlobalsSignalPath = "/KGlobalSettings";
-    constexpr const char* kKdeGlobalsSignalInterface = "org.kde.KGlobalSettings";
-    constexpr const char* kKdeGlobalsSignalName = "notifyChange";
 
     void setError(std::string* error, std::string message) {
       if (error != nullptr) {
@@ -34,19 +29,6 @@ namespace pollen::desktop::theme {
     }
 
     std::filesystem::path kdeGlobalsPath() { return FileUtils::expandXdgBaseDir("$XDG_CONFIG_HOME/kdeglobals"); }
-
-    std::string notifyKdeColorSchemeChanged() {
-      try {
-        auto connection = sdbus::createSessionBusConnection();
-        auto object = sdbus::createObject(*connection, sdbus::ObjectPath{kKdeGlobalsSignalPath});
-        object->emitSignal(kKdeGlobalsSignalName)
-            .onInterface(kKdeGlobalsSignalInterface)
-            .withArguments(std::int32_t{0}, std::int32_t{0});
-      } catch (const sdbus::Error& error) {
-        return error.what();
-      }
-      return {};
-    }
 
   } // namespace
 

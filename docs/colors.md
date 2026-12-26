@@ -52,9 +52,9 @@ Choose **Qt widget style** to change how Qt apps draw buttons, menus and other c
 
 **Qt color scheme** controls colors independently of the widget style. It shows your inherited KDE color scheme until you choose one in Pollen. To follow the desktop palette, enable **Qt** under **Built-in templates**, then select **Pollen** in the picker, even if it already appears as the inherited scheme. Turning off the template leaves the last generated colors available.
 
-Choosing a scheme updates KDE colors across desktops on this account. Pollen respects explicit Qt style and platform theme settings in your environment.
+Choosing a scheme updates KDE colors across desktops on this account. Apps using Plasma’s Qt integration can pick up changes while they’re open. If an app or its menus keep the old colors, reopen it from the Pollen launcher. Some apps have their own color scheme setting. Choose the system default there to follow Pollen.
 
-After changing or resetting either Qt setting, reopen apps from the Pollen launcher. Sign out and back in to update the defaults for terminals, compositor shortcuts, startup apps and D-Bus services. Restarting Pollen Desktop alone keeps the current session defaults.
+Reopen apps after changing the widget style. Sign out and back in to update the launch defaults for terminals, compositor shortcuts, startup apps and D-Bus services. Pollen respects explicit Qt style and platform theme settings in your environment.
 
 Choose **System default** to restore your previous colors. If another app changes those colors, Pollen pauses updates and keeps the edits when you reset.
 

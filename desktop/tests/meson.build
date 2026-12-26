@@ -25,15 +25,16 @@ test('desktop-gtk-templates', find_program('python3'),
   env: _desktop_env,
 )
 
-test('desktop-template-refresh',
-  executable('desktop-template-refresh-test', 'template_refresh_test.cpp',
-    '../app/xdg_paths.cpp', _desktop_protocol_sources,
-    include_directories: _desktop_test_include,
-    link_with: _desktop_libraries + [_theme_generator_lib],
-    dependencies: _desktop_dependencies,
-    cpp_args: _desktop_cpp_args,
-    build_by_default: false,
-  ),
+_desktop_template_refresh_test = executable('desktop-template-refresh-test', 'template_refresh_test.cpp',
+  '../app/xdg_paths.cpp', _desktop_protocol_sources,
+  include_directories: _desktop_test_include,
+  link_with: _desktop_libraries + [_theme_generator_lib],
+  dependencies: _desktop_dependencies,
+  cpp_args: _desktop_cpp_args,
+  build_by_default: false,
+)
+
+test('desktop-template-refresh', _desktop_template_refresh_test,
   args: [pollen_theme_exe],
   suite: 'desktop',
   env: toolkit_env + _desktop_env,
@@ -62,6 +63,11 @@ _desktop_network_test = executable('desktop-network-profile-test', 'network_prof
 test('desktop-network-profile', _desktop_network_test, suite: 'desktop', env: _desktop_env)
 
 if find_program('dbus-daemon', required: false).found()
+  test('desktop-qt-colors', _desktop_template_refresh_test,
+    args: ['--private-bus'],
+    suite: 'desktop',
+    env: toolkit_env + _desktop_env,
+  )
   _desktop_session_test = executable('desktop-session-lock-test',
     'session_lock_test.cpp', 'logind_test.cpp', '../app/xdg_paths.cpp', _desktop_protocol_sources,
     include_directories: _desktop_test_include,
