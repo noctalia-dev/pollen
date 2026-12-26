@@ -56,7 +56,7 @@ With Plasma’s Qt 6 integration installed, Pollen keeps its colors separate fro
 
 Without Plasma integration, choosing a scheme changes KDE colors across desktops on this account. If another app changes those colors, Pollen pauses updates. To resume, choose **System default** in Pollen, then select your scheme again.
 
-Reopen apps after changing the widget style. Sign out and back in to update the launch defaults for terminals, compositor shortcuts, startup apps and D-Bus services. Pollen respects explicit Qt style and platform theme settings in your environment.
+Reopen apps after changing the widget style. Sign out and back in to update the launch defaults for terminals, compositor shortcuts, startup apps and D-Bus services.
 
 Choose **System default** to restore your previous colors. If another app changes those colors, Pollen pauses updates and keeps the edits when you reset.
 
@@ -67,6 +67,18 @@ Under **Built-in templates**, select the apps that should follow your palette. H
 For more apps, choose **Add template** under **Community templates**. Search by app or category, then check the files and commands before you add it. Open **Setup instructions** to see what the app needs.
 
 Community templates can replace files and run scripts as you. Pollen downloads updates automatically, including changes to scripts. Added templates work offline. Removing a template stops future updates and runs its cleanup command if it has one. It doesn’t restore overwritten files.
+
+### If Qt apps ignore your colors or widget style
+
+Manual overrides take priority over Pollen’s defaults. Check the current values in a new terminal.
+
+```sh
+env | grep -E '^(QT_QPA_PLATFORMTHEME|QT_STYLE_OVERRIDE|KDE_SESSION_VERSION)='
+```
+
+With a Qt color scheme selected, Pollen can set `QT_QPA_PLATFORMTHEME=kde` and `KDE_SESSION_VERSION=6`. Your chosen widget style can also appear in `QT_STYLE_OVERRIDE`.
+
+If you set any of these variables yourself (for example, `QT_QPA_PLATFORMTHEME=qt6ct`), remove the override where you defined it. Check your shell startup files, Fish universal variables and [Umbriel’s environment settings](reference/configuration.md#environment). Sign out, sign back into Pollen and reopen the app from the launcher.
 
 ## Use the desktop font and colors in Kitty
 

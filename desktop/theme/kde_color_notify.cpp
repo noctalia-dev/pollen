@@ -7,21 +7,36 @@
 #include <vector>
 
 namespace pollen::desktop::theme {
-  std::string notifyKdeColorSchemeChanged() {
+  std::string notifyKdeAppearanceChanged(KdeChanges changed) {
     try {
       auto connection = sdbus::createSessionBusConnection();
       auto config = sdbus::createObject(*connection, sdbus::ObjectPath{"/kdeglobals"});
-      auto settings = sdbus::createObject(*connection, sdbus::ObjectPath{"/KGlobalSettings"});
-
-      // KConfigWatcher expects a{saay}, with no NUL in the key. Invalidate the
-      // scheme before the palette event, even when a template kept the same ID.
-      constexpr std::string_view key = "ColorScheme";
+      // KConfigWatcher expects a{saay}, with no NUL in the key. Invalidate
+      // changed keys before sending the corresponding refresh events.
       using Key = std::vector<std::uint8_t>;
-      const std::map<std::string, std::vector<Key>> changes{{"General", {Key(key.begin(), key.end())}}};
+      std::map<std::string, std::vector<Key>> changes;
+      if (changed.colors) {
+        constexpr std::string_view key = "ColorScheme";
+        changes["General"].emplace_back(key.begin(), key.end());
+      }
+      if (changed.icons) {
+        constexpr std::string_view key = "Theme";
+        changes["Icons"].emplace_back(key.begin(), key.end());
+      }
       config->emitSignal("ConfigChanged").onInterface("org.kde.kconfig.notify").withArguments(changes);
-      settings->emitSignal("notifyChange")
-          .onInterface("org.kde.KGlobalSettings")
-          .withArguments(std::int32_t{0}, std::int32_t{0});
+      if (changed.colors) {
+        auto settings = sdbus::createObject(*connection, sdbus::ObjectPath{"/KGlobalSettings"});
+        settings->emitSignal("notifyChange")
+            .onInterface("org.kde.KGlobalSettings")
+            .withArguments(std::int32_t{0}, std::int32_t{0});
+      }
+      if (changed.icons) {
+        auto loader = sdbus::createObject(*connection, sdbus::ObjectPath{"/KIconLoader"});
+        // KIconLoader has six groups, from Desktop through Dialog.
+        for (std::int32_t group = 0; group < 6; ++group) {
+          loader->emitSignal("iconChanged").onInterface("org.kde.KIconLoader").withArguments(group);
+        }
+      }
     } catch (const sdbus::Error& error) {
       return error.what();
     }

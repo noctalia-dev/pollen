@@ -90,17 +90,38 @@ namespace {
   void testLiveQtColors(const fs::path& root) {
     auto bus = sdbus::createSessionBusConnection();
     unsigned updates = 0;
+    unsigned iconUpdates = 0;
     std::string sender;
+    std::string iconSender;
     bus->addMatch("type='signal',interface='org.kde.kconfig.notify'", [&](sdbus::Message msg) {
       TEST_CHECK(sender.empty());
       TEST_CHECK(std::string_view(msg.getPath()) == "/kdeglobals");
       TEST_CHECK(std::string_view(msg.getMemberName()) == "ConfigChanged");
       std::map<std::string, std::vector<std::vector<std::uint8_t>>> changes;
       msg >> changes;
-      TEST_CHECK(changes.at("General").size() == 1);
-      const auto& key = changes.at("General").front();
-      TEST_CHECK(std::string(key.begin(), key.end()) == "ColorScheme");
-      sender = msg.getSender();
+      if (changes.contains("Icons")) {
+        TEST_CHECK(iconSender.empty() && changes.at("Icons").size() == 1);
+        const auto& key = changes.at("Icons").front();
+        TEST_CHECK(std::string(key.begin(), key.end()) == "Theme");
+        iconSender = msg.getSender();
+      }
+      if (changes.contains("General")) {
+        TEST_CHECK(changes.at("General").size() == 1);
+        const auto& key = changes.at("General").front();
+        TEST_CHECK(std::string(key.begin(), key.end()) == "ColorScheme");
+        sender = msg.getSender();
+      }
+    });
+    bus->addMatch("type='signal',interface='org.kde.KIconLoader'", [&](sdbus::Message msg) {
+      TEST_CHECK(iconSender == msg.getSender());
+      TEST_CHECK(std::string_view(msg.getPath()) == "/KIconLoader");
+      TEST_CHECK(std::string_view(msg.getMemberName()) == "iconChanged");
+      std::int32_t group = -1;
+      msg >> group;
+      TEST_CHECK(group == static_cast<std::int32_t>(iconUpdates % 6));
+      if (++iconUpdates % 6 == 0) {
+        iconSender.clear();
+      }
     });
     bus->addMatch("type='signal',interface='org.kde.KGlobalSettings'", [&](sdbus::Message msg) {
       TEST_CHECK(sender == msg.getSender());
@@ -118,17 +139,18 @@ namespace {
     auto marker = sdbus::createObject(*bus, sdbus::ObjectPath{"/test"});
     bool received = false;
     bus->addMatch("type='signal',interface='org.pollen.Test'", [&](const sdbus::Message&) { received = true; });
-    const auto expectUpdates = [&](unsigned count) {
+    const auto expectUpdates = [&](unsigned count, unsigned icons = 0) {
       received = false;
       marker->emitSignal("Flush").onInterface("org.pollen.Test");
       const auto deadline = std::chrono::steady_clock::now() + 3s;
-      while (!received || updates < count) {
+      while (!received || updates < count || iconUpdates < icons * 6) {
         TEST_CHECK(std::chrono::steady_clock::now() < deadline);
         if (!bus->processPendingEvent()) {
           std::this_thread::sleep_for(1ms);
         }
       }
       TEST_CHECK(updates == count && sender.empty());
+      TEST_CHECK(iconUpdates == icons * 6 && iconSender.empty());
     };
 
     fs::create_directories(root / "color-schemes");
@@ -165,8 +187,20 @@ namespace {
     std::ofstream(scheme) << "[Colors:Window]\nBackgroundNormal=56,67,78\n";
     qt.apply("pollen-theme");
     expectUpdates(6);
+    fs::create_directories(root / "icons/First");
+    std::ofstream(root / "icons/First/index.theme") << "[Icon Theme]\nName=First\n";
+    TEST_CHECK(config.applyOverridesJson(nlohmann::json{{"shell.icon_theme", "First"}}, nullptr, false));
+    qt.apply("pollen-theme");
+    expectUpdates(6, 1);
+    qt.apply("pollen-theme");
+    expectUpdates(6, 1);
+    std::ofstream(scheme) << "[Colors:Window]\nBackgroundNormal=78,89,90\n";
+    qt.apply("pollen-theme");
+    expectUpdates(7, 1);
+    const auto scoped = freedesktop::parseKeyFile(root / "pollen-qt/kdeglobals");
+    TEST_CHECK(scoped && scoped->file.value("Icons", "Theme[$i]") == "First");
     qt.apply("");
-    expectUpdates(7);
+    expectUpdates(8, 2);
     TEST_CHECK(fs::exists(file) && !fs::exists(root / "pollen-qt/kdeglobals"));
   }
 
