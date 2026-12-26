@@ -97,7 +97,7 @@ namespace {
     return std::ranges::any_of(words(content(types)), [types](const auto& type) {
       const auto colon = type.find(':');
       const auto local = colon == std::string::npos ? type : type.substr(colon + 1);
-      if (local != "Computer") { // check-i18n:ignore-line
+      if (local != "Computer") {
         return false;
       }
       const auto prefix = colon == std::string::npos ? "" : type.substr(0, colon);
@@ -155,29 +155,28 @@ std::vector<luciole::wsd::Message> luciole::wsd::parse(std::string_view xml) {
   std::vector<Message> result;
   const auto doc = document(xml, kPacketLimit);
   auto* root = doc ? xmlDocGetRootElement(doc.get()) : nullptr;
-  if (!is(root, "Envelope", kSoap)) { // check-i18n:ignore-line
+  if (!is(root, "Envelope", kSoap)) {
     return result;
   }
-  auto* header = child(root, "Header", kSoap); // check-i18n:ignore-line
-  auto* body = child(root, "Body", kSoap);     // check-i18n:ignore-line
+  auto* header = child(root, "Header", kSoap);
+  auto* body = child(root, "Body", kSoap);
   if (!header || !body) {
     return result;
   }
-  const char* addressing =
-      child(header, "Action", kOldAddressing) ? kOldAddressing : kAddressing; // check-i18n:ignore-line
-  const auto action = trim(content(child(header, "Action", addressing)));     // check-i18n:ignore-line
-  const auto id = trim(content(child(header, "MessageID", addressing)));      // check-i18n:ignore-line
-  const auto relates = trim(content(child(header, "RelatesTo", addressing))); // check-i18n:ignore-line
+  const char* addressing = child(header, "Action", kOldAddressing) ? kOldAddressing : kAddressing;
+  const auto action = trim(content(child(header, "Action", addressing)));
+  const auto id = trim(content(child(header, "MessageID", addressing)));
+  const auto relates = trim(content(child(header, "RelatesTo", addressing)));
   if (id.empty() || id.size() > 2048 || relates.size() > 2048) {
     return result;
   }
   for (const bool modern : {false, true}) {
     const auto* space = modern ? kDiscovery : kOldDiscovery;
     for (const auto& [name, kind] :
-         {std::pair{"ProbeMatches", Kind::Match}, // check-i18n:ignore-line
-          {"ResolveMatches", Kind::Resolve},      // check-i18n:ignore-line
-          {"Hello", Kind::Hello},                 // check-i18n:ignore-line
-          {"Bye", Kind::Bye}}) {                  // check-i18n:ignore-line
+         {std::pair{"ProbeMatches", Kind::Match},
+          {"ResolveMatches", Kind::Resolve},
+          {"Hello", Kind::Hello},
+          {"Bye", Kind::Bye}}) {
       if (action != std::string(space) + '/' + name) {
         continue;
       }
@@ -186,30 +185,30 @@ std::vector<luciole::wsd::Message> luciole::wsd::parse(std::string_view xml) {
         continue;
       }
       auto* first = kind == Kind::Match ? group->children
-          : kind == Kind::Resolve       ? child(group, "ResolveMatch", space) // check-i18n:ignore-line
+          : kind == Kind::Resolve       ? child(group, "ResolveMatch", space)
                                         : group;
       for (auto* node = first; node; node = kind == Kind::Match ? node->next : nullptr) {
-        if (kind == Kind::Match && !is(node, "ProbeMatch", space)) { // check-i18n:ignore-line
+        if (kind == Kind::Match && !is(node, "ProbeMatch", space)) {
           continue;
         }
-        auto* epr = child(node, "EndpointReference", addressing);         // check-i18n:ignore-line
-        auto endpoint = trim(content(child(epr, "Address", addressing))); // check-i18n:ignore-line
+        auto* epr = child(node, "EndpointReference", addressing);
+        auto endpoint = trim(content(child(epr, "Address", addressing)));
         if (endpoint.empty()
             || endpoint.size() > 2048
             || !g_uri_is_valid(endpoint.c_str(), G_URI_FLAGS_NONE, nullptr)) {
           continue;
         }
-        auto* sequence = child(header, "AppSequence", space); // check-i18n:ignore-line
+        auto* sequence = child(header, "AppSequence", space);
         result.push_back(
             {.kind = kind,
              .endpoint = std::move(endpoint),
              .messageId = id,
              .relatesTo = relates,
-             .addresses = words(content(child(node, "XAddrs", space))), // check-i18n:ignore-line
+             .addresses = words(content(child(node, "XAddrs", space))),
              .modern = modern,
-             .computer = computer(child(node, "Types", space)),                       // check-i18n:ignore-line
-             .instance = sequence ? number(sequence, "InstanceId") : std::nullopt,    // check-i18n:ignore-line
-             .sequence = sequence ? number(sequence, "MessageNumber") : std::nullopt} // check-i18n:ignore-line
+             .computer = computer(child(node, "Types", space)),
+             .instance = sequence ? number(sequence, "InstanceId") : std::nullopt,
+             .sequence = sequence ? number(sequence, "MessageNumber") : std::nullopt}
         );
       }
     }
@@ -253,8 +252,7 @@ std::string luciole::wsd::metadataRequest(const std::string& id, const std::stri
 std::string luciole::wsd::metadataName(std::string_view xml) {
   const auto doc = document(xml, kMetadataLimit);
   auto* root = doc ? xmlDocGetRootElement(doc.get()) : nullptr;
-  auto* node = is(root, "Envelope", kSoap) ? find(child(root, "Body", kSoap), "Computer", kPublication)
-                                           : nullptr; // check-i18n:ignore-line
+  auto* node = is(root, "Envelope", kSoap) ? find(child(root, "Body", kSoap), "Computer", kPublication) : nullptr;
   auto result = trim(content(node));
   result = trim(result.substr(0, result.find_first_of("/\\")));
   if (result.empty()

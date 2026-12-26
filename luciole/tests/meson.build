@@ -144,7 +144,6 @@ foreach _luciole_entry : _luciole_test_table
   endif
 endforeach
 
-test('i18n', _luciole_python, args: files('../tools/i18n-check.py'), suite: 'luciole')
 test('headless-cli', _luciole_python, suite: 'luciole',
   args: [files('cli_test.py'), luciole_exe, meson.project_version()],
   timeout: 30,

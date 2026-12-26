@@ -80,7 +80,7 @@ namespace luciole {
             "ignoring malformed GTK settings entry '{}:{}: {}'", path.string(), diagnostic.line, diagnostic.message
         );
       }
-      if (const auto value = parsed->file.value("Settings", "gtk-icon-theme-name")) { // check-i18n:ignore-line
+      if (const auto value = parsed->file.value("Settings", "gtk-icon-theme-name")) {
         if (auto name = installed(*value); !name.empty()) {
           return name;
         }

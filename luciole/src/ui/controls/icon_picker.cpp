@@ -109,8 +109,7 @@ public:
     if (icon.name.starts_with("folder")) {
       return true;
     }
-    if (icon.context == "Places"
-        && (icon.name.starts_with("user-") || icon.name.starts_with("network-"))) { // check-i18n:ignore-line
+    if (icon.context == "Places" && (icon.name.starts_with("user-") || icon.name.starts_with("network-"))) {
       return true;
     }
     return false;

@@ -44,7 +44,7 @@ void luciole::startupListingReady(std::size_t entries) {
   }
   state.listing = true;
   state.content = Content::Pending;
-  startupTrace(std::format("listing-ready entries={}", entries)); // check-i18n:ignore-line
+  startupTrace(std::format("listing-ready entries={}", entries));
 }
 
 void luciole::startupRendered() {

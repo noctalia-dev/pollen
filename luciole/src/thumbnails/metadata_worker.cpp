@@ -73,7 +73,7 @@ namespace {
       }
     }
     if (mime == "image/svg+xml-compressed") {
-      fields.push_back({"properties.image.compression", "Gzip", false}); // check-i18n:ignore-line
+      fields.push_back({"properties.image.compression", "Gzip", false});
     }
     auto rows = nlohmann::json::array();
     for (const auto& field : fields) {

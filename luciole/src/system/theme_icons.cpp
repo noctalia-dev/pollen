@@ -52,8 +52,7 @@ namespace luciole {
         index.reset();
         for (const auto& base : paths.baseDirs) {
           auto parsed = freedesktop::parseKeyFile(fs::path(base) / theme / "index.theme");
-          if (parsed
-              && !parsed->file.value("Icon Theme", "Directories").value_or("").empty()) { // check-i18n:ignore-line
+          if (parsed && !parsed->file.value("Icon Theme", "Directories").value_or("").empty()) {
             index = std::move(parsed->file);
             break;
           }
@@ -66,7 +65,7 @@ namespace luciole {
           if (section.ends_with('/')) {
             section.remove_suffix(1);
           }
-          scan(dir, index ? index->value(section, "Context").value_or("") : ""); // check-i18n:ignore-line
+          scan(dir, index ? index->value(section, "Context").value_or("") : "");
         }
       }
     }

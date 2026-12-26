@@ -53,10 +53,7 @@ namespace {
          parent = parent.parent_path()) {
       const auto removable = attribute(parent / "removable");
       const auto cardType = attribute(parent / "type");
-      if (removable == "1"
-          || removable == "removable"
-          || cardType == "SD"
-          || cardType == "SDcombo") { // check-i18n:ignore-line
+      if (removable == "1" || removable == "removable" || cardType == "SD" || cardType == "SDcombo") {
         return true;
       }
       // USB storage with RMB=0 on ports lacking ACPI metadata reports "unknown"; root hubs also do, so exclude them.
@@ -74,8 +71,5 @@ bool luciole::removableBlockDevice(const fs::path& sysfsDevice) {
 }
 
 bool luciole::removableBlockDevice(dev_t device) {
-  return major(device) != 0
-      && removableBlockDevice(
-             std::format("/sys/dev/block/{}:{}", major(device), minor(device))
-      ); // check-i18n:ignore-line
+  return major(device) != 0 && removableBlockDevice(std::format("/sys/dev/block/{}:{}", major(device), minor(device)));
 }

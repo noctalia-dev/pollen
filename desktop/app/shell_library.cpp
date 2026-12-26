@@ -9,7 +9,7 @@
 
 namespace {
 
-  // Keys without a printable glyph; literal i18n keys so tools/i18n-check.py can see them.
+  // Keys without a printable glyph.
   std::string keyNameLabel(std::string_view name) {
     if (name == "Return") {
       return i18n::tr("ui.controls.key-names.enter");

@@ -410,17 +410,17 @@ luciole::MetadataFields luciole::parsePdfMetadata(std::string_view data) {
   MetadataFields fields;
   // pdfinfo field names, then the label key shown for them.
   constexpr std::array<std::pair<std::string_view, const char*>, 6> pdfFields{{
-      {"Pages", "properties.document.pages"},             // check-i18n:ignore-line
-      {"Page size", "properties.document.page-size"},     // check-i18n:ignore-line
-      {"PDF version", "properties.document.pdf-version"}, // check-i18n:ignore-line
-      {"Encrypted", "properties.document.encrypted"},     // check-i18n:ignore-line
-      {"Title", "properties.media.title"},                // check-i18n:ignore-line
-      {"Author", "properties.document.author"},           // check-i18n:ignore-line
+      {"Pages", "properties.document.pages"},
+      {"Page size", "properties.document.page-size"},
+      {"PDF version", "properties.document.pdf-version"},
+      {"Encrypted", "properties.document.encrypted"},
+      {"Title", "properties.media.title"},
+      {"Author", "properties.document.author"},
   }};
   for (const auto& [key, labelKey] : pdfFields) {
     const auto found = values.find(std::string(key));
     if (found != values.end()) {
-      add(fields, i18n::tr(labelKey), found->second, key == "Pages" || key == "Page size"); // check-i18n:ignore-line
+      add(fields, i18n::tr(labelKey), found->second, key == "Pages" || key == "Page size");
     }
   }
   return fields;

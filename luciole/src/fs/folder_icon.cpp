@@ -48,7 +48,7 @@ namespace {
       return true; // Nothing stored there.
     }
     GError* removeError = nullptr;
-    if (!g_key_file_remove_key(file.get(), "Desktop Entry", "Icon", &removeError)) { // check-i18n:ignore-line
+    if (!g_key_file_remove_key(file.get(), "Desktop Entry", "Icon", &removeError)) {
       g_clear_error(&removeError);
       return true; // No Icon key stored.
     }
@@ -89,7 +89,7 @@ namespace {
     GError* loadError = nullptr;
     (void)g_key_file_load_from_file(file.get(), path.c_str(), G_KEY_FILE_KEEP_TRANSLATIONS, &loadError);
     g_clear_error(&loadError);
-    g_key_file_set_string(file.get(), "Desktop Entry", "Icon", iconName.c_str()); // check-i18n:ignore-line
+    g_key_file_set_string(file.get(), "Desktop Entry", "Icon", iconName.c_str());
     GError* saveError = nullptr;
     const bool saved = g_key_file_save_to_file(file.get(), path.c_str(), &saveError);
     if (!saved) {

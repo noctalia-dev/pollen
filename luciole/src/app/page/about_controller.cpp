@@ -94,7 +94,7 @@ void AboutController::open() {
           linkButton(i18n::tr("about.link.website"), "world", "https://noctalia.dev"),
           linkButton(i18n::tr("about.link.source-code"), "brand-github", "https://github.com/noctalia-dev/luciole"),
           linkButton(i18n::tr("about.link.report-issue"), "bug", "https://github.com/noctalia-dev/luciole/issues"),
-          linkButton("Discord", "brand-discord", "https://discord.noctalia.dev") // check-i18n:ignore-line
+          linkButton("Discord", "brand-discord", "https://discord.noctalia.dev")
       )
   );
   body->content()->addChild(

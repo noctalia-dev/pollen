@@ -179,7 +179,7 @@ namespace {
                   return static_cast<la_ssize_t>(size);
                 } catch (...) {
                   writer.work.failure = std::current_exception();
-                  archive_set_error(a, EIO, "Archive write failed"); // check-i18n:ignore-line
+                  archive_set_error(a, EIO, "Archive write failed");
                   return -1;
                 }
               },
@@ -357,18 +357,10 @@ std::span<const luciole::ArchiveFormatInfo> luciole::archiveFormats() {
     std::vector<ArchiveFormatInfo> result;
     for (const auto& item : std::array{
              ArchiveFormatInfo{ArchiveFormat::Zip, "ZIP", ".zip"}, ArchiveFormatInfo{ArchiveFormat::Tar, "TAR", ".tar"},
-             ArchiveFormatInfo{
-                 ArchiveFormat::TarGzip, "TAR gzip", ".tar.gz", ArchiveCompression::Gzip
-             }, // check-i18n:ignore-line
-             ArchiveFormatInfo{
-                 ArchiveFormat::TarBzip2, "TAR bz2", ".tar.bz2", ArchiveCompression::Bzip2
-             }, // check-i18n:ignore-line
-             ArchiveFormatInfo{
-                 ArchiveFormat::TarZstd, "TAR zstd", ".tar.zst", ArchiveCompression::Zstd
-             }, // check-i18n:ignore-line
-             ArchiveFormatInfo{
-                 ArchiveFormat::TarXz, "TAR xz", ".tar.xz", ArchiveCompression::Xz
-             }, // check-i18n:ignore-line
+             ArchiveFormatInfo{ArchiveFormat::TarGzip, "TAR gzip", ".tar.gz", ArchiveCompression::Gzip},
+             ArchiveFormatInfo{ArchiveFormat::TarBzip2, "TAR bz2", ".tar.bz2", ArchiveCompression::Bzip2},
+             ArchiveFormatInfo{ArchiveFormat::TarZstd, "TAR zstd", ".tar.zst", ArchiveCompression::Zstd},
+             ArchiveFormatInfo{ArchiveFormat::TarXz, "TAR xz", ".tar.xz", ArchiveCompression::Xz},
              ArchiveFormatInfo{ArchiveFormat::SevenZip, "7z", ".7z"}
          }) {
       if (!archiveCompressionAvailable(item.compression)) {

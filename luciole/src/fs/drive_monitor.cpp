@@ -179,8 +179,7 @@ namespace {
         continue;
       }
       const Variant mountPoints(
-          g_variant_lookup_value(filesystem.get(), "MountPoints", G_VARIANT_TYPE("aay")),
-          g_variant_unref // check-i18n:ignore-line
+          g_variant_lookup_value(filesystem.get(), "MountPoints", G_VARIANT_TYPE("aay")), g_variant_unref
       );
       if (!mountPoints || g_variant_n_children(mountPoints.get()) != 1) {
         continue;
@@ -896,8 +895,7 @@ struct luciole::DriveMonitor::State::RemoveRequest {
     auto* bus = G_DBUS_CONNECTION(source);
     auto* cancellable = request->cancellable.get();
     g_dbus_connection_call(
-        bus, "org.freedesktop.UDisks2", objectPath->c_str(), "org.freedesktop.UDisks2.Filesystem",
-        "Unmount", // check-i18n:ignore-line
+        bus, "org.freedesktop.UDisks2", objectPath->c_str(), "org.freedesktop.UDisks2.Filesystem", "Unmount",
         g_variant_new("(a{sv})", &options), G_VARIANT_TYPE_UNIT, G_DBUS_CALL_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION,
         G_MAXINT, cancellable, onUdisksUnmountFinished, request.release()
     );
@@ -922,8 +920,7 @@ struct luciole::DriveMonitor::State::RemoveRequest {
     auto* cancellable = request->cancellable.get();
     g_dbus_connection_call(
         bus.get(), "org.freedesktop.UDisks2", "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager",
-        "GetManagedObjects", nullptr, G_VARIANT_TYPE("(a{oa{sa{sv}}})"), G_DBUS_CALL_FLAGS_NONE, -1,
-        cancellable, // check-i18n:ignore-line
+        "GetManagedObjects", nullptr, G_VARIANT_TYPE("(a{oa{sa{sv}}})"), G_DBUS_CALL_FLAGS_NONE, -1, cancellable,
         onManagedObjectsReady, request.release()
     );
   }
@@ -1068,10 +1065,8 @@ void luciole::DriveMonitor::remove(const std::string& key, std::function<void(Dr
                             : nullptr
   );
   const std::string_view mountType = G_OBJECT_TYPE_NAME(handle->second.mount.get());
-  const bool hasBlockVolume = handle->second.volume
-      && !handle->second.systemMount
-      && unixDevice
-      && mountType != "GUnixMount"; // check-i18n:ignore-line
+  const bool hasBlockVolume =
+      handle->second.volume && !handle->second.systemMount && unixDevice && mountType != "GUnixMount";
 
   auto request = std::make_unique<State::RemoveRequest>(State::RemoveRequest{
       .state = m_state,

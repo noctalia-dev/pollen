@@ -8,7 +8,7 @@
 
 namespace luciole::archive_work {
   inline constexpr std::array<std::string_view, 2> kArchiveProviderPasswordPrompts{
-      "Enter password:", "Enter password (will not be echoed):" // check-i18n:ignore-line
+      "Enter password:", "Enter password (will not be echoed):"
   };
 
   // Source fd 3, password stdin and the legacy password terminal are private to the bounded child.

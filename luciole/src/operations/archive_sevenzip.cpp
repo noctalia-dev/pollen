@@ -40,9 +40,7 @@ namespace {
   struct Run {
     std::optional<int> status;
     std::string output;
-    bool needsPassword() const {
-      return !status || (status == fatalStatus && output.contains("Wrong password"));
-    } // check-i18n:ignore-line
+    bool needsPassword() const { return !status || (status == fatalStatus && output.contains("Wrong password")); }
   };
   Run run(
       Input& input, Work& work, std::optional<std::string_view> password, const std::vector<std::string>& arguments,
@@ -97,15 +95,15 @@ namespace {
       const auto found = fields.find(key);
       return found == fields.end() ? std::string_view{} : std::string_view(found->second);
     };
-    if (!field("Symbolic Link").empty() || !field("Hard Link").empty()) { // check-i18n:ignore-line
+    if (!field("Symbolic Link").empty() || !field("Hard Link").empty()) {
       throwFileError(FileErrorKind::Unsupported, i18n::tr("archive.sevenzip.encrypted-links-unsupported"));
     }
-    SevenZipMember result{std::string(field("Path")), 0, 0, false, field("Encrypted") == "+"}; // check-i18n:ignore-line
+    SevenZipMember result{std::string(field("Path")), 0, 0, false, field("Encrypted") == "+"};
     // "Attributes = DA drwxr-xr-x": Windows letters, then an optional Unix mode.
-    const auto attributes = field("Attributes"); // check-i18n:ignore-line
+    const auto attributes = field("Attributes");
     const auto space = attributes.find(' ');
     const auto letters = attributes.substr(0, space);
-    result.directory = letters.contains('D') || field("Folder") == "+"; // check-i18n:ignore-line
+    result.directory = letters.contains('D') || field("Folder") == "+";
     result.mode = result.directory ? 0755U : 0644U;
     if (space != std::string_view::npos) {
       const auto unix = attributes.substr(space + 1);
@@ -120,7 +118,7 @@ namespace {
       }
       result.mode = permissions(unix);
     }
-    const auto size = field("Size"); // check-i18n:ignore-line
+    const auto size = field("Size");
     if (size.empty()) {
       if (!result.directory) {
         invalidListing();
@@ -167,7 +165,7 @@ namespace {
       }
       const auto separator = line.find(" = ");
       if (separator == std::string_view::npos
-          || (fields.empty() && !line.starts_with("Path = ")) // check-i18n:ignore-line
+          || (fields.empty() && !line.starts_with("Path = "))
           || !fields.emplace(line.substr(0, separator), line.substr(separator + 3)).second) {
         invalidListing();
       }

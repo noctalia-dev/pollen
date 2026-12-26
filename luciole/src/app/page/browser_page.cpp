@@ -804,7 +804,7 @@ void BrowserPage::arrangeSidebar(Renderer& renderer, float top, float height) {
 
 void BrowserPage::stampFocusKeys(Node& node) {
   if (auto* area = dynamic_cast<InputArea*>(&node); area && area->tabFocusKey().empty()) {
-    area->setTabFocusKey(std::format("tab:{}:{}", m_workspaceId, ++m_nextFocusKey)); // check-i18n:ignore-line
+    area->setTabFocusKey(std::format("tab:{}:{}", m_workspaceId, ++m_nextFocusKey));
   }
   for (const auto& child : node.children()) {
     stampFocusKeys(*child);

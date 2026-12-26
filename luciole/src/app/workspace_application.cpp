@@ -57,8 +57,8 @@
 volatile std::sig_atomic_t g_stopRequested = 0;
 
 namespace {
-  constexpr const char* kNoTabForWindow = "Close a tab before opening another window."; // check-i18n:ignore-line
-  constexpr const char* kNoPageForWindow = "Too many Luciole pages are open.";          // check-i18n:ignore-line
+  constexpr const char* kNoTabForWindow = "Close a tab before opening another window.";
+  constexpr const char* kNoPageForWindow = "Too many Luciole pages are open.";
   constexpr std::array<luciole::KeybindCommand, 9> kSelectTabCommands{
       luciole::KeybindCommand::SelectTab1, luciole::KeybindCommand::SelectTab2, luciole::KeybindCommand::SelectTab3,
       luciole::KeybindCommand::SelectTab4, luciole::KeybindCommand::SelectTab5, luciole::KeybindCommand::SelectTab6,

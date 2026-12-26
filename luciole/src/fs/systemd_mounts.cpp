@@ -46,8 +46,7 @@ luciole::readSystemdMounts(GDBusConnection* connection, const CancelToken& token
     // Discovery-only helpers never need systemd's stream of unit changes.
     GError* raw = nullptr;
     const auto reply = call(
-        connection, kManager, "org.freedesktop.systemd1.Manager", "Subscribe", nullptr, G_VARIANT_TYPE_UNIT,
-        deadline, // check-i18n:ignore-line
+        connection, kManager, "org.freedesktop.systemd1.Manager", "Subscribe", nullptr, G_VARIANT_TYPE_UNIT, deadline,
         token, &raw
     );
     const GErrorPtr error(raw);
@@ -57,7 +56,7 @@ luciole::readSystemdMounts(GDBusConnection* connection, const CancelToken& token
   const char* patterns[] = {"*.mount", "*.automount", nullptr};
   const char* states[] = {nullptr};
   const auto units = call(
-      connection, kManager, "org.freedesktop.systemd1.Manager", "ListUnitsByPatterns", // check-i18n:ignore-line
+      connection, kManager, "org.freedesktop.systemd1.Manager", "ListUnitsByPatterns",
       g_variant_new("(^as^as)", states, patterns), G_VARIANT_TYPE("(a(ssssssouso))"), deadline, token
   );
   if (!units) {
@@ -91,19 +90,19 @@ luciole::readSystemdMounts(GDBusConnection* connection, const CancelToken& token
       continue;
     }
     const auto properties = call(
-        connection, pair.mount.c_str(), "org.freedesktop.DBus.Properties", "GetAll", // check-i18n:ignore-line
+        connection, pair.mount.c_str(), "org.freedesktop.DBus.Properties", "GetAll",
         g_variant_new("(s)", "org.freedesktop.systemd1.Mount"), G_VARIANT_TYPE("(a{sv})"), deadline, token
     );
     if (!properties) {
       return std::nullopt;
     }
     const Variant dictionary(g_variant_get_child_value(properties.get(), 0), g_variant_unref);
-    const auto target = property(dictionary.get(), "Where"); // check-i18n:ignore-line
+    const auto target = property(dictionary.get(), "Where");
     if (target.empty() || target.front() != '/') {
       continue;
     }
     inspected.insert(target);
-    const auto type = property(dictionary.get(), "Type"); // check-i18n:ignore-line
+    const auto type = property(dictionary.get(), "Type");
     if (!networkMountType(type)) {
       continue;
     }
@@ -111,9 +110,8 @@ luciole::readSystemdMounts(GDBusConnection* connection, const CancelToken& token
     for (const auto& [path, fragment] :
          {std::pair{&pair.mount, &fragments.mount}, std::pair{&pair.automount, &fragments.automount}}) {
       const auto unit = call(
-          connection, path->c_str(), "org.freedesktop.DBus.Properties", "Get", // check-i18n:ignore-line
-          g_variant_new("(ss)", "org.freedesktop.systemd1.Unit", "FragmentPath"), G_VARIANT_TYPE("(v)"), deadline,
-          token // check-i18n:ignore-line
+          connection, path->c_str(), "org.freedesktop.DBus.Properties", "Get",
+          g_variant_new("(ss)", "org.freedesktop.systemd1.Unit", "FragmentPath"), G_VARIANT_TYPE("(v)"), deadline, token
       );
       if (!unit) {
         return std::nullopt;
@@ -128,9 +126,9 @@ luciole::readSystemdMounts(GDBusConnection* connection, const CancelToken& token
     }
     result.push_back(
         {.path = target,
-         .source = property(dictionary.get(), "What"), // check-i18n:ignore-line
+         .source = property(dictionary.get(), "What"),
          .type = type,
-         .options = property(dictionary.get(), "Options"), // check-i18n:ignore-line
+         .options = property(dictionary.get(), "Options"),
          .automount = true,
          .unitFiles = std::move(fragments)}
     );

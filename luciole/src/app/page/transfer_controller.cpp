@@ -594,14 +594,14 @@ void TransferController::chooseDrop(
        .label = i18n::tr("transfer.drop-menu.copy"),
        .enabled = pending->options.canCopy,
        .glyph = "copy",
-       .shortcut = "Ctrl"} // check-i18n:ignore-line
+       .shortcut = "Ctrl"}
   );
   entries.push_back(
       {.id = kDropMove,
        .label = i18n::tr("transfer.drop-menu.move"),
        .enabled = pending->options.canMove,
        .glyph = "file-import",
-       .shortcut = "Shift"} // check-i18n:ignore-line
+       .shortcut = "Shift"}
   );
   entries.push_back({.label = "", .separator = true});
   entries.push_back(

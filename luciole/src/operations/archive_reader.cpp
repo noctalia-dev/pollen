@@ -148,7 +148,7 @@ namespace {
                     return reader.input.seek(offset, whence);
                   } catch (...) {
                     reader.work.failure = std::current_exception();
-                    archive_set_error(a, EIO, "Archive seek failed"); // check-i18n:ignore-line
+                    archive_set_error(a, EIO, "Archive seek failed");
                     return ARCHIVE_FATAL;
                   }
                 }
@@ -172,7 +172,7 @@ namespace {
                   return static_cast<la_ssize_t>(count);
                 } catch (...) {
                   reader.work.failure = std::current_exception();
-                  archive_set_error(a, EIO, "Archive read failed"); // check-i18n:ignore-line
+                  archive_set_error(a, EIO, "Archive read failed");
                   return -1;
                 }
               },
