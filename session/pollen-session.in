@@ -157,10 +157,12 @@ POLLEN_SESSION_APPEARANCE=$("$desktop" --session-appearance) || {
 if [ -n "$POLLEN_SESSION_APPEARANCE" ]; then export POLLEN_SESSION_APPEARANCE; fi
 appearance login || echo 'pollen-session: Could not publish application appearance' >&2
 set -- "$2" --overrides "$state/pollen/umbriel.toml"
-if [ "$mode" = direct ]; then
-  # Umbriel runs -s through a shell after applying the user's environment.
-  set -- "$@" -s "exec '$session' --direct"
-fi
+# Umbriel runs -s once with the login environment, outside Desktop's restart
+# loop. On systemd, umbriel-session.target already pulls in XDG autostart.
+case "$mode" in
+  direct) set -- "$@" -s "'$desktop' --session-autostart & exec '$session' --direct" ;;
+  dinit) set -- "$@" -s "exec '$desktop' --session-autostart" ;;
+esac
 # systemd needs Umbriel's PID for readiness and runs cleanup in ExecStopPost.
 if [ "$mode" = systemd ] || [ -z "$POLLEN_SESSION_APPEARANCE" ]; then
   exec "$@"
