@@ -4,8 +4,8 @@
 #include "config/config_types.h"
 #include "core/log.h"
 #include "dbus/accounts/accounts_service.h"
+#include "render/codecs/codecs.h"
 #include "render/codecs/image_encoder.h"
-#include "render/core/image_decoder.h"
 #include "util/file_utils.h"
 
 #include <algorithm>
@@ -43,7 +43,7 @@ namespace {
   [[nodiscard]] std::optional<std::filesystem::path> prepareAvatarForAccounts(
       const std::filesystem::path& sourcePath, AvatarPrepareError& errorOut, std::string* logDetail
   ) {
-    const auto loaded = loadImageFile(sourcePath.string(), kAccountsAvatarMaxSize, true);
+    const auto loaded = codecs::loadImageFile(sourcePath.string(), kAccountsAvatarMaxSize, true);
     if (!loaded) {
       errorOut = AvatarPrepareError::LoadFailed;
       if (logDetail != nullptr) {

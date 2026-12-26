@@ -1,6 +1,6 @@
-#include "fs/gio_ptr.h"
 #include "imaging/image_limits.h"
 #include "imaging/svg_rasterizer.h"
+#include "render/codecs/codecs.h"
 #include "render/core/image_orientation.h"
 #include "thumbnails/metadata_probe.h"
 #include "thumbnails/preview_metadata.h"
@@ -9,7 +9,6 @@
 #include <array>
 #include <charconv>
 #include <format>
-#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <nlohmann/json.hpp>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -29,16 +28,13 @@ namespace {
       height = image->sourceHeight;
       format = "SVG";
     } else {
-      auto* info = gdk_pixbuf_get_file_info("/proc/self/fd/3", &width, &height);
-      if (!info || width <= 0 || height <= 0) {
+      auto info = codecs::readImageInfo(bytes);
+      if (!info) {
         return {};
       }
-      const luciole::GString name(gdk_pixbuf_format_get_name(info));
-      if (!name || std::string_view(name.get()) == "svg") {
-        return {};
-      }
-      const luciole::GString upper(g_ascii_strup(name.get(), -1));
-      format = upper.get();
+      width = info->width;
+      height = info->height;
+      format = std::move(info->format);
     }
     // This process has no catalog: labels, orientations, color models and bit depth go out as keys or bare
     // numbers, and imageFields() in metadata_probe.cpp translates them.

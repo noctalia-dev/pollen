@@ -9,7 +9,6 @@
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/palette.h"
 #include "prompt/prompt.h"
-#include "render/codecs/codecs.h"
 #include "render/core/async_texture_cache.h"
 #include "render/gl_shared_context.h"
 #include "render/render_context.h"
@@ -388,7 +387,6 @@ namespace greeter {
           if (!appearance.fallback.image.empty() || std::ranges::any_of(appearance.wallpapers, [](const auto& entry) {
                 return !entry.second.image.empty();
               })) {
-            codecs::installImageDecoder();
             images.emplace().initialize(&shared);
             render.setAsyncTextureCache(&*images);
           }

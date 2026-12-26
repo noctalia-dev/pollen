@@ -1,5 +1,6 @@
 #include "core/log.h"
 #include "fs/gio_interop.h"
+#include "image_fixture.h"
 #include "tests/test_check.h"
 #include "thumbnails/preview_service.h"
 #include "thumbnails/thumbnail_worker.h"
@@ -8,7 +9,6 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <limits>
 #include <print>
 #include <stdexcept>
@@ -265,9 +265,7 @@ namespace {
     preview.clear();
     finish();
     const auto good = root / "good.png";
-    const luciole::GioPtr<GdkPixbuf> pixels(gdk_pixbuf_new(GDK_COLORSPACE_RGB, true, 8, 8, 8));
-    gdk_pixbuf_fill(pixels.get(), 0xff2244ffU);
-    TEST_CHECK(gdk_pixbuf_save(pixels.get(), good.c_str(), "png", nullptr, nullptr));
+    writeSolidPng(good, 8, 8, 0xff2244ffU);
     preview.show(entry(good, "image/png"), 1024);
     wait([&] { return preview.snapshot().status != luciole::PreviewStatus::Loading; });
     TEST_CHECK(
@@ -290,9 +288,7 @@ namespace {
     preview.clear();
     finish();
     const auto detailed = root / "detailed.png";
-    const luciole::GioPtr<GdkPixbuf> detailPixels(gdk_pixbuf_new(GDK_COLORSPACE_RGB, true, 8, 2560, 1600));
-    gdk_pixbuf_fill(detailPixels.get(), 0x2233ffffU);
-    TEST_CHECK(gdk_pixbuf_save(detailPixels.get(), detailed.c_str(), "png", nullptr, nullptr));
+    writeSolidPng(detailed, 2560, 1600, 0x2233ffffU);
     const auto detailSource = entry(detailed, "image/png");
     const auto small = grid.request(detailSource, 128);
     wait([&] { return small && small->ready; });

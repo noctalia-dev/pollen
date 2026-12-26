@@ -66,13 +66,12 @@ int luciole::runThumbnailWorker(std::span<const std::string_view> arguments) {
       }
       offset += static_cast<std::size_t>(count);
     }
-    const GioPtr<GCancellable> cancel(g_cancellable_new());
     // No source pixel policy: a decode whose RGBA frame cannot fit the helper memory limit fails there anyway.
     auto image = arguments[2] == "image/svg+xml" || arguments[2] == "image/svg+xml-compressed"
         ? rasterizeSvg(
               bytes, static_cast<int>(*side), false, static_cast<std::uint64_t>(kMaxSvgSourceSide * kMaxSvgSourceSide)
           )
-        : decodeRasterImage(bytes, static_cast<int>(*side), kProviderMemoryBytes / 4, cancel.get(), arguments[2]);
+        : decodeRasterImage(bytes, static_cast<int>(*side), kProviderMemoryBytes / 4);
     if (!image) {
       // Keep backend diagnostics bounded and on one line; never send the source filename.
       auto message = image.error().substr(0, 768);

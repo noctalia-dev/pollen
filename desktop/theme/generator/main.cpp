@@ -3,7 +3,6 @@
 #include "cli/parse.h"
 #include "cli/schema_theme.h"
 #include "core/files/resource_paths.h"
-#include "render/codecs/codecs.h"
 #include "system/process/process.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
@@ -162,7 +161,6 @@ int main(int argc, char* argv[]) {
     return cli::completeWords(cli::kThemeCmd, {argv + 3, argv + argc});
   }
   setApplicationIdentity(shellApplicationIdentity());
-  codecs::installImageDecoder();
   const auto args =
       cli::parseOrReport(cli::kThemeCmd, cli::kThemeCmd.name, {argv + 1, static_cast<std::size_t>(argc - 1)});
   if (!args) {

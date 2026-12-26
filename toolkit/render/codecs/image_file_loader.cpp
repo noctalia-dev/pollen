@@ -1,5 +1,7 @@
 #include "render/codecs/codecs.h"
+#include "render/codecs/color_profile.h"
 #include "render/codecs/icon_color_scheme.h"
+#include "render/codecs/raster_decoder.h"
 #include "render/codecs/svg_rasterizer.h"
 #include "render/core/image_resize.h"
 #include "util/file_utils.h"
@@ -325,43 +327,50 @@ namespace codecs {
         }
       }
 
-      auto decoded = decodeRasterImage(fileData.data(), fileData.size());
-      if (!decoded) {
-        return std::unexpected(decoded.error());
-      }
-
-      LoadedImageFile loaded{
-          .rgba = std::move(decoded->rgba),
-          .width = decoded->width,
-          .height = decoded->height,
-          .sourceWidth = decoded->width,
-          .sourceHeight = decoded->height,
-      };
-
-      // Crop before resizing so the kept square fills targetSize at full detail,
-      // instead of resizing the whole frame and discarding most of it afterwards.
-      if (centerSquareCrop) {
-        loaded = cropCenterSquare(std::move(loaded));
-      }
-
-      if (targetSize > 0) {
-        const ImageExtent fitted = fitImageWithin(loaded.width, loaded.height, targetSize, targetSize);
-        if (fitted.width != loaded.width || fitted.height != loaded.height) {
-          auto resized = resizeToRgba(
-              loaded.rgba.data(), loaded.width, loaded.height, ResizeSourceLayout::Rgba, fitted.width, fitted.height
-          );
-          if (!resized.empty()) {
-            loaded.rgba = std::move(resized);
-            loaded.width = fitted.width;
-            loaded.height = fitted.height;
-          }
-        }
-      }
-
-      return loaded;
+      return loadRasterImage(fileData, targetSize, centerSquareCrop);
     }
 
   } // namespace
+
+  std::expected<LoadedImageFile, std::string>
+  loadRasterImage(std::span<const std::uint8_t> data, int targetSize, bool centerSquareCrop, std::size_t maxPixels) {
+    std::vector<std::uint8_t> iccProfile;
+    auto decoded = decodeRasterPixels(data.data(), data.size(), maxPixels, iccProfile);
+    if (!decoded) {
+      return std::unexpected(decoded.error());
+    }
+
+    LoadedImageFile loaded{
+        .rgba = std::move(decoded->rgba),
+        .width = decoded->width,
+        .height = decoded->height,
+        .sourceWidth = decoded->width,
+        .sourceHeight = decoded->height,
+    };
+
+    // Crop before resizing so the kept square fills targetSize at full detail,
+    // instead of resizing the whole frame and discarding most of it afterwards.
+    if (centerSquareCrop) {
+      loaded = cropCenterSquare(std::move(loaded));
+    }
+
+    if (targetSize > 0) {
+      const ImageExtent fitted = fitImageWithin(loaded.width, loaded.height, targetSize, targetSize);
+      if (fitted.width != loaded.width || fitted.height != loaded.height) {
+        auto resized = resizeToRgba(
+            loaded.rgba.data(), loaded.width, loaded.height, ResizeSourceLayout::Rgba, fitted.width, fitted.height
+        );
+        if (!resized.empty()) {
+          loaded.rgba = std::move(resized);
+          loaded.width = fitted.width;
+          loaded.height = fitted.height;
+        }
+      }
+    }
+
+    convertToSrgb(loaded.rgba, iccProfile);
+    return loaded;
+  }
 
   std::expected<LoadedImageFile, std::string>
   loadImageFile(const std::string& path, int targetSize, bool centerSquareCrop) {

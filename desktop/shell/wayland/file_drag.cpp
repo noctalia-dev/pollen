@@ -1,7 +1,7 @@
 #include "shell/wayland/file_drag.h"
 
 #include "core/log.h"
-#include "render/core/image_decoder.h"
+#include "render/codecs/codecs.h"
 #include "shell/wayland/clipboard_service.h"
 #include "wayland/wayland_connection.h"
 
@@ -23,7 +23,7 @@ namespace {
     if (!shm || path.empty()) {
       return nullptr;
     }
-    const auto image = loadImageFile(path, 40);
+    const auto image = codecs::loadImageFile(path, 40);
     if (!image || image->width <= 0 || image->height <= 0 || image->width > 256 || image->height > 256) {
       return nullptr;
     }

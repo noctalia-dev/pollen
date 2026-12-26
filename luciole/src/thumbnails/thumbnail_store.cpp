@@ -3,15 +3,14 @@
 #include "fs/gio_ptr.h"
 #include "fs/posix_fd.h"
 #include "fs/xdg_dirs.h"
+#include "render/core/image_resize.h"
 
 #include <algorithm>
 #include <array>
 #include <cerrno>
 #include <chrono>
-#include <cmath>
 #include <fcntl.h>
 #include <format>
-#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <mutex>
 #include <ranges>
 #include <sys/stat.h>
@@ -155,35 +154,20 @@ std::optional<luciole::ThumbnailPng> luciole::ThumbnailStore::read(
         return std::nullopt;
       }
       const auto& source = image->image;
-      const double ratio = static_cast<double>(side) / std::max(source.width, source.height);
-      const int width = std::max(1, static_cast<int>(std::round(source.width * ratio)));
-      const int height = std::max(1, static_cast<int>(std::round(source.height * ratio)));
-      const GioPtr<GdkPixbuf> input(gdk_pixbuf_new_from_data(
-          source.rgba.data(), GDK_COLORSPACE_RGB, true, 8, source.width, source.height, source.width * 4, nullptr,
-          nullptr
-      ));
-      const GioPtr<GdkPixbuf> scaled(
-          input ? gdk_pixbuf_scale_simple(input.get(), width, height, GDK_INTERP_BILINEAR) : nullptr
+      const auto fitted = fitImageWithin(source.width, source.height, side, side);
+      auto rgba = resizeToRgba(
+          source.rgba.data(), source.width, source.height, ResizeSourceLayout::Rgba, fitted.width, fitted.height
       );
-      if (!scaled) {
+      if (rgba.empty()) {
         return std::nullopt;
       }
-      LoadedImageFile resized{
-          .rgba = std::vector<std::uint8_t>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4),
-          .width = width,
-          .height = height,
+      image->image = LoadedImageFile{
+          .rgba = std::move(rgba),
+          .width = fitted.width,
+          .height = fitted.height,
           .sourceWidth = source.width,
           .sourceHeight = source.height
       };
-      const auto* pixels = gdk_pixbuf_read_pixels(scaled.get());
-      const int stride = gdk_pixbuf_get_rowstride(scaled.get());
-      for (int y = 0; y < height; ++y) {
-        std::copy_n(
-            pixels + static_cast<std::ptrdiff_t>(y) * stride, width * 4,
-            resized.rgba.data() + static_cast<std::ptrdiff_t>(y) * width * 4
-        );
-      }
-      image->image = std::move(resized);
     }
     return std::move(*image);
   }

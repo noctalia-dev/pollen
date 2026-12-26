@@ -1,6 +1,6 @@
 #pragma once
 
-#include "render/core/image_decoder.h"
+#include "render/core/rgba_image.h"
 
 #include <expected>
 #include <span>

@@ -1,4 +1,7 @@
+#include "render/codecs/raster_decoder.h"
+
 #include "render/codecs/codecs.h"
+#include "render/codecs/color_profile.h"
 #include "render/codecs/heif_library.h"
 #include "render/core/image_orientation.h"
 
@@ -12,6 +15,8 @@
 #include <jxl/resizable_parallel_runner.h>
 #include <jxl/resizable_parallel_runner_cxx.h>
 #include <jxl/types.h>
+#include <limits>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include <webp/decode.h>
@@ -24,26 +29,96 @@ namespace codecs {
 
   namespace {
 
+    // Decodes into `image` directly and collects the ICC profile Wuffs reports.
     class RgbaDecodeCallbacks final : public wuffs_aux::DecodeImageCallbacks {
     public:
-      explicit RgbaDecodeCallbacks(std::size_t maxPixels) : m_maxPixels(maxPixels) {}
+      RgbaDecodeCallbacks(std::size_t maxPixels, RgbaImage& image, std::vector<std::uint8_t>& iccProfile)
+          : m_maxPixels(maxPixels), m_image(image), m_iccProfile(iccProfile) {}
 
-      wuffs_base__pixel_format SelectPixfmt(const wuffs_base__image_config& imageConfig) override {
-        (void)imageConfig;
+      std::string HandleMetadata(const wuffs_base__more_information& info, wuffs_base__slice_u8 raw) override {
+        if (info.metadata__fourcc() == WUFFS_BASE__FOURCC__ICCP) {
+          m_iccProfile.assign(raw.ptr, raw.ptr + raw.len);
+        }
+        return {};
+      }
+
+      wuffs_base__pixel_format SelectPixfmt(const wuffs_base__image_config&) override {
         return wuffs_base__make_pixel_format(WUFFS_BASE__PIXEL_FORMAT__RGBA_NONPREMUL);
       }
 
-      AllocPixbufResult
-      AllocPixbuf(const wuffs_base__image_config& imageConfig, bool allowUninitializedMemory) override {
-        if (exceedsMaxPixels(imageConfig.pixcfg.width(), imageConfig.pixcfg.height(), m_maxPixels)) {
+      AllocPixbufResult AllocPixbuf(const wuffs_base__image_config& imageConfig, bool) override {
+        const std::uint32_t width = imageConfig.pixcfg.width();
+        const std::uint32_t height = imageConfig.pixcfg.height();
+        if (width == 0 || height == 0) {
+          return AllocPixbufResult("decoded image has no pixel data");
+        }
+        if (exceedsMaxPixels(width, height, m_maxPixels)) {
           return AllocPixbufResult("image dimensions exceed limit");
         }
-        return DecodeImageCallbacks::AllocPixbuf(imageConfig, allowUninitializedMemory);
+        // Zeroed, so the missing part of a truncated image stays transparent.
+        m_image.rgba.assign(static_cast<std::size_t>(width) * height * 4U, 0);
+        m_image.width = static_cast<int>(width);
+        m_image.height = static_cast<int>(height);
+        wuffs_base__pixel_buffer pixels{};
+        const wuffs_base__status status = pixels.set_from_slice(
+            &imageConfig.pixcfg, wuffs_base__make_slice_u8(m_image.rgba.data(), m_image.rgba.size())
+        );
+        if (!status.is_ok()) {
+          return AllocPixbufResult(status.message());
+        }
+        return {wuffs_aux::MemOwner(nullptr, &std::free), pixels};
       }
 
     private:
       std::size_t m_maxPixels;
+      RgbaImage& m_image;
+      std::vector<std::uint8_t>& m_iccProfile;
     };
+
+    // Stops once the header is parsed.
+    class HeaderCallbacks final : public wuffs_aux::DecodeImageCallbacks {
+    public:
+      std::uint32_t fourcc = 0;
+      std::uint32_t width = 0;
+      std::uint32_t height = 0;
+
+      wuffs_base__image_decoder::unique_ptr
+      SelectDecoder(std::uint32_t format, wuffs_base__slice_u8 prefix, bool prefixClosed) override {
+        if (fourcc == 0) { // a BMP may wrap another format
+          fourcc = format;
+        }
+        return DecodeImageCallbacks::SelectDecoder(format, prefix, prefixClosed);
+      }
+
+      AllocPixbufResult AllocPixbuf(const wuffs_base__image_config& imageConfig, bool) override {
+        width = imageConfig.pixcfg.width();
+        height = imageConfig.pixcfg.height();
+        return AllocPixbufResult("header only");
+      }
+    };
+
+    std::string_view wuffsFormatName(std::uint32_t fourcc) {
+      switch (fourcc) {
+      case WUFFS_BASE__FOURCC__BMP:
+        return "BMP";
+      case WUFFS_BASE__FOURCC__GIF:
+        return "GIF";
+      case WUFFS_BASE__FOURCC__JPEG:
+        return "JPEG";
+      case WUFFS_BASE__FOURCC__NPBM:
+        return "PNM";
+      case WUFFS_BASE__FOURCC__PNG:
+        return "PNG";
+      case WUFFS_BASE__FOURCC__QOI:
+        return "QOI";
+      case WUFFS_BASE__FOURCC__TGA:
+        return "TGA";
+      case WUFFS_BASE__FOURCC__WBMP:
+        return "WBMP";
+      default:
+        return "Image";
+      }
+    }
 
     // Returns true if the buffer starts with the RIFF....WEBP signature.
     bool isWebP(const std::uint8_t* data, std::size_t size) {
@@ -83,11 +158,8 @@ namespace codecs {
           | (static_cast<std::uint32_t>(p[3]) << 24);
     }
 
-    // ICO files contain a directory of sub-images (PNG or BMP DIB). Pick the
-    // largest one and decode it through the normal raster pipeline. For BMP
-    // sub-images we prepend a synthetic BITMAPFILEHEADER so wuffs sees a
-    // complete BMP.
-    std::expected<RgbaImage, std::string> decodeIco(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
+    // The directory entry of the largest sub-image.
+    std::expected<const std::uint8_t*, std::string> largestIcoEntry(const std::uint8_t* data, std::size_t size) {
       const std::uint16_t count = readU16LE(data + 4);
       if (count == 0) {
         return std::unexpected("ICO file has no images");
@@ -114,9 +186,20 @@ namespace codecs {
         }
       }
 
-      const std::uint8_t* entry = data + 6 + bestIdx * 16;
-      const std::uint32_t imgSize = readU32LE(entry + 8);
-      const std::uint32_t imgOffset = readU32LE(entry + 12);
+      return data + 6 + bestIdx * 16;
+    }
+
+    // ICO files contain a directory of sub-images (PNG or BMP DIB). Pick the
+    // largest one and decode it through the normal raster pipeline. For BMP
+    // sub-images we prepend a synthetic BITMAPFILEHEADER so wuffs sees a
+    // complete BMP.
+    std::expected<RgbaImage, std::string> decodeIco(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
+      const auto entry = largestIcoEntry(data, size);
+      if (!entry) {
+        return std::unexpected(entry.error());
+      }
+      const std::uint32_t imgSize = readU32LE(*entry + 8);
+      const std::uint32_t imgOffset = readU32LE(*entry + 12);
 
       if (static_cast<std::size_t>(imgOffset) + imgSize > size || imgSize == 0) {
         return std::unexpected("ICO entry points outside file");
@@ -139,11 +222,18 @@ namespace codecs {
       const auto dibWidth = static_cast<std::int32_t>(readU32LE(imgData + 4));
       const auto dibHeight = static_cast<std::int32_t>(readU32LE(imgData + 8));
       const std::uint16_t bpp = readU16LE(imgData + 14);
+      constexpr auto kNoMagnitude = std::numeric_limits<std::int32_t>::min();
+      if (dibWidth == kNoMagnitude || dibHeight == kNoMagnitude) {
+        return std::unexpected("ICO BMP sub-image has invalid dimensions");
+      }
       const int width = dibWidth > 0 ? dibWidth : -dibWidth;
       const int height = (dibHeight > 0 ? dibHeight : -dibHeight) / 2;
 
       if (width <= 0 || height <= 0 || width > 1024 || height > 1024) {
         return std::unexpected("ICO BMP sub-image has invalid dimensions");
+      }
+      if (exceedsMaxPixels(static_cast<std::uint64_t>(width), static_cast<std::uint64_t>(height), maxPixels)) {
+        return std::unexpected("ICO dimensions exceed limit");
       }
 
       const std::size_t rowStride = static_cast<std::size_t>(((width * bpp + 31) / 32)) * 4;
@@ -270,8 +360,23 @@ namespace codecs {
       return decoded;
     }
 
-    std::expected<RgbaImage, std::string>
-    decodeWebP(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
+    std::vector<std::uint8_t> webpIccProfile(const std::uint8_t* data, std::size_t size) {
+      const WebPData webpData{.bytes = data, .size = size};
+      std::vector<std::uint8_t> profile;
+      if (WebPDemuxer* demuxer = WebPDemux(&webpData); demuxer != nullptr) {
+        WebPChunkIterator chunk;
+        if (WebPDemuxGetChunk(demuxer, "ICCP", 1, &chunk)) {
+          profile.assign(chunk.chunk.bytes, chunk.chunk.bytes + chunk.chunk.size);
+          WebPDemuxReleaseChunkIterator(&chunk);
+        }
+        WebPDemuxDelete(demuxer);
+      }
+      return profile;
+    }
+
+    std::expected<RgbaImage, std::string> decodeWebP(
+        const std::uint8_t* data, std::size_t size, std::size_t maxPixels, std::vector<std::uint8_t>& iccProfile
+    ) {
       WebPBitstreamFeatures features;
       if (WebPGetFeatures(data, size, &features) != VP8_STATUS_OK) {
         return std::unexpected("libwebp: failed to read WebP header");
@@ -281,6 +386,7 @@ namespace codecs {
           )) {
         return std::unexpected("libwebp: image dimensions exceed limit");
       }
+      iccProfile = webpIccProfile(data, size);
       if (features.has_animation) {
         return decodeWebPFirstFrame(data, size);
       }
@@ -308,14 +414,17 @@ namespace codecs {
 
     // Decoder and runner are call-local: worker threads (thumbnails, async textures)
     // decode concurrently, and libjxl forbids sharing either across threads.
-    std::expected<RgbaImage, std::string> decodeJxl(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
+    std::expected<RgbaImage, std::string> decodeJxl(
+        const std::uint8_t* data, std::size_t size, std::size_t maxPixels, std::vector<std::uint8_t>& iccProfile
+    ) {
       auto runner = JxlResizableParallelRunnerMake(nullptr);
       auto decoder = JxlDecoderMake(nullptr);
       if (runner == nullptr || decoder == nullptr) {
         return std::unexpected("libjxl: failed to create decoder");
       }
 
-      if (JxlDecoderSubscribeEvents(decoder.get(), JXL_DEC_BASIC_INFO | JXL_DEC_FULL_IMAGE) != JXL_DEC_SUCCESS
+      if (JxlDecoderSubscribeEvents(decoder.get(), JXL_DEC_BASIC_INFO | JXL_DEC_COLOR_ENCODING | JXL_DEC_FULL_IMAGE)
+              != JXL_DEC_SUCCESS
           || JxlDecoderSetParallelRunner(decoder.get(), JxlResizableParallelRunner, runner.get()) != JXL_DEC_SUCCESS
           // Codestreams flagged alpha_premultiplied decode premultiplied; the pipeline wants straight alpha.
           // No-op for straight-alpha and alpha-less images.
@@ -345,6 +454,20 @@ namespace codecs {
           );
           break;
         }
+        case JXL_DEC_COLOR_ENCODING: {
+          std::size_t profileSize = 0;
+          if (JxlDecoderGetICCProfileSize(decoder.get(), JXL_COLOR_PROFILE_TARGET_DATA, &profileSize) == JXL_DEC_SUCCESS
+              && profileSize <= kMaxIccProfileBytes) {
+            iccProfile.resize(profileSize);
+            if (JxlDecoderGetColorAsICCProfile(
+                    decoder.get(), JXL_COLOR_PROFILE_TARGET_DATA, iccProfile.data(), iccProfile.size()
+                )
+                != JXL_DEC_SUCCESS) {
+              iccProfile.clear();
+            }
+          }
+          break;
+        }
         case JXL_DEC_NEED_IMAGE_OUT_BUFFER: {
           std::size_t needed = 0;
           if (JxlDecoderImageOutBufferSize(decoder.get(), &kFormat, &needed) != JXL_DEC_SUCCESS) {
@@ -371,36 +494,58 @@ namespace codecs {
       }
     }
 
-    std::expected<RgbaImage, std::string>
-    decodeWuffs(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
-      auto input = wuffs_aux::sync_io::MemoryInput(data, size);
-      auto callbacks = RgbaDecodeCallbacks(maxPixels);
-      auto result = wuffs_aux::DecodeImage(callbacks, input);
-      if (!result.error_message.empty()) {
-        return std::unexpected(result.error_message);
+    std::expected<ImageInfo, std::string> readJxlInfo(const std::uint8_t* data, std::size_t size) {
+      auto decoder = JxlDecoderMake(nullptr);
+      JxlBasicInfo info;
+      if (decoder == nullptr
+          || JxlDecoderSubscribeEvents(decoder.get(), JXL_DEC_BASIC_INFO) != JXL_DEC_SUCCESS
+          || JxlDecoderSetInput(decoder.get(), data, size) != JXL_DEC_SUCCESS
+          || JxlDecoderProcessInput(decoder.get()) != JXL_DEC_BASIC_INFO
+          || JxlDecoderGetBasicInfo(decoder.get(), &info) != JXL_DEC_SUCCESS) {
+        return std::unexpected("libjxl: failed to read image header");
       }
+      return ImageInfo{.format = "JXL", .width = static_cast<int>(info.xsize), .height = static_cast<int>(info.ysize)};
+    }
 
-      auto plane = result.pixbuf.plane(0);
-      if ((plane.ptr == nullptr) || (plane.width == 0) || (plane.height == 0)) {
-        return std::unexpected("decoded image has no pixel data");
-      }
-
+    std::expected<RgbaImage, std::string> decodeWuffs(
+        const std::uint8_t* data, std::size_t size, std::size_t maxPixels, std::vector<std::uint8_t>& iccProfile
+    ) {
       RgbaImage decoded;
-      decoded.width = static_cast<int>(result.pixbuf.pixcfg.width());
-      decoded.height = static_cast<int>(result.pixbuf.pixcfg.height());
-      decoded.rgba.resize(plane.width * plane.height);
-      std::memcpy(decoded.rgba.data(), plane.ptr, decoded.rgba.size());
+      const auto decode = [&](std::uint64_t flags) {
+        auto input = wuffs_aux::sync_io::MemoryInput(data, size);
+        auto callbacks = RgbaDecodeCallbacks(maxPixels, decoded, iccProfile);
+        return wuffs_aux::DecodeImage(
+                   callbacks, input, wuffs_aux::DecodeImageArgQuirks::DefaultValue(),
+                   wuffs_aux::DecodeImageArgFlags(flags)
+        )
+            .error_message;
+      };
+      std::string error = decode(wuffs_aux::DecodeImageArgFlags::REPORT_METADATA_ICCP);
+      if (!error.empty() && decoded.rgba.empty()) {
+        // A damaged color profile must not hide the picture.
+        iccProfile.clear();
+        error = decode(0);
+      }
+      // Wuffs status strings start with a '#'.
+      const bool partialJpeg = !decoded.rgba.empty() && error == wuffs_jpeg__error__truncated_input + 1;
+      if (!error.empty() && !partialJpeg) {
+        return std::unexpected(std::move(error));
+      }
+      if (iccProfile.empty()) {
+        iccProfile = jpegIccProfile({data, size});
+      }
       return decoded;
     }
 
     // These decoders never see the container's EXIF block, so its orientation is applied to their pixels
     // here. Keep `decoded` the only return value: NRVO then builds it in the caller's slot, while a
     // moved-from local std::expected makes GCC report a false -Wfree-nonheap-object.
-    std::expected<RgbaImage, std::string>
-    decodeAndOrient(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
-      auto decoded = isWebP(data, size) ? decodeWebP(data, size, maxPixels)
+    std::expected<RgbaImage, std::string> decodeAndOrient(
+        const std::uint8_t* data, std::size_t size, std::size_t maxPixels, std::vector<std::uint8_t>& iccProfile
+    ) {
+      auto decoded = isWebP(data, size) ? decodeWebP(data, size, maxPixels, iccProfile)
           : isIco(data, size)           ? decodeIco(data, size, maxPixels)
-                                        : decodeWuffs(data, size, maxPixels);
+                                        : decodeWuffs(data, size, maxPixels, iccProfile);
       if (decoded) {
         applyImageOrientation(decoded->rgba, decoded->width, decoded->height, exifOrientation(data, size));
       }
@@ -409,20 +554,73 @@ namespace codecs {
 
   } // namespace
 
-  std::expected<RgbaImage, std::string>
-  decodeRasterImage(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
+  std::expected<RgbaImage, std::string> decodeRasterPixels(
+      const std::uint8_t* data, std::size_t size, std::size_t maxPixels, std::vector<std::uint8_t>& iccProfile
+  ) {
     if ((data == nullptr) || (size == 0)) {
       return std::unexpected("empty image buffer");
     }
 
     // libjxl and libheif resolve the container orientation themselves.
     if (isJxl(data, size)) {
-      return decodeJxl(data, size, maxPixels);
+      return decodeJxl(data, size, maxPixels, iccProfile);
     }
     if (isHeifContainer(data, size)) {
-      return decodeHeif(data, size, maxPixels);
+      return decodeHeif(data, size, maxPixels, iccProfile);
     }
-    return decodeAndOrient(data, size, maxPixels);
+    return decodeAndOrient(data, size, maxPixels, iccProfile);
+  }
+
+  std::expected<RgbaImage, std::string>
+  decodeRasterImage(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
+    std::vector<std::uint8_t> iccProfile;
+    auto decoded = decodeRasterPixels(data, size, maxPixels, iccProfile);
+    if (decoded) {
+      convertToSrgb(decoded->rgba, iccProfile);
+    }
+    return decoded;
+  }
+
+  std::expected<ImageInfo, std::string> readImageInfo(std::span<const std::uint8_t> bytes) {
+    const std::uint8_t* data = bytes.data();
+    const std::size_t size = bytes.size();
+    if (bytes.empty()) {
+      return std::unexpected("empty image buffer");
+    }
+    if (isJxl(data, size)) {
+      return readJxlInfo(data, size);
+    }
+    if (isHeifContainer(data, size)) {
+      return readHeifSize(data, size).transform([&](std::pair<int, int> extent) {
+        const bool avif = std::memcmp(data + 8, "avi", 3) == 0;
+        return ImageInfo{.format = avif ? "AVIF" : "HEIC", .width = extent.first, .height = extent.second};
+      });
+    }
+    if (isWebP(data, size)) {
+      WebPBitstreamFeatures features;
+      if (WebPGetFeatures(data, size, &features) != VP8_STATUS_OK) {
+        return std::unexpected("libwebp: failed to read WebP header");
+      }
+      return ImageInfo{.format = "WEBP", .width = features.width, .height = features.height};
+    }
+    if (isIco(data, size)) {
+      return largestIcoEntry(data, size).transform([](const std::uint8_t* entry) {
+        return ImageInfo{
+            .format = "ICO", .width = entry[0] == 0 ? 256 : entry[0], .height = entry[1] == 0 ? 256 : entry[1]
+        };
+      });
+    }
+    auto input = wuffs_aux::sync_io::MemoryInput(data, size);
+    HeaderCallbacks header;
+    const auto result = wuffs_aux::DecodeImage(header, input);
+    if (header.width == 0 || header.height == 0) {
+      return std::unexpected(result.error_message);
+    }
+    return ImageInfo{
+        .format = std::string(wuffsFormatName(header.fourcc)),
+        .width = static_cast<int>(header.width),
+        .height = static_cast<int>(header.height)
+    };
   }
 
   namespace {

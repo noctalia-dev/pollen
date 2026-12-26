@@ -2,7 +2,7 @@
 
 #include "core/log.h"
 #include "render/backend/render_backend.h"
-#include "render/core/image_decoder.h"
+#include "render/codecs/codecs.h"
 #include "render/core/image_effects.h"
 #include "render/core/image_source_log.h"
 #include "render/core/texture_manager.h"
@@ -375,7 +375,7 @@ AsyncTextureCache::DecodedJob AsyncTextureCache::decode(const ImageDecodeRequest
   DecodedJob result;
   result.request = request;
 
-  auto loaded = loadImageFile(request.path, request.targetSize, request.centerSquareCrop);
+  auto loaded = codecs::loadImageFile(request.path, request.targetSize, request.centerSquareCrop);
   if (!loaded) {
     result.failed = true;
     kLog.warn("failed to decode image: {} ({})", ImageSourceLog::describe(request.path), loaded.error());

@@ -2,10 +2,11 @@
 #include "directory_fixture.h"
 #include "event_loop/glib_poll_source.h"
 #include "fs/gio_interop.h"
-#include "imaging/pixbuf_image_decoder.h"
+#include "image_fixture.h"
 #include "imaging/png_decoder.h"
 #include "imaging/raster_decoder.h"
 #include "imaging/svg_rasterizer.h"
+#include "render/codecs/codecs.h"
 #include "render/core/image_orientation.h"
 #include "render/core/image_resize.h"
 #include "tests/test_check.h"
@@ -21,7 +22,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <png.h>
 #include <print>
 #include <sstream>
@@ -277,14 +277,6 @@ namespace {
     TEST_CHECK(!luciole::decodeRasterImage(data, 128, 100, cancel.get()));
     auto small = luciole::decodeRasterImage(data, 8, 1000000, cancel.get());
     TEST_CHECK(small && small->width == 8 && small->height == 4 && small->rgba[3] >= 127 && small->rgba[3] <= 129);
-    // Exercise the full-size output allowed by system loaders, independently of their scaling support.
-    const GioPtr<GdkPixbuf> fullSize(gdk_pixbuf_new(GDK_COLORSPACE_RGB, true, 8, 1600, 900));
-    gdk_pixbuf_fill(fullSize.get(), 0x20408080U);
-    auto fitted = luciole::fitRasterPixels(fullSize.get(), 512, 2'000'000);
-    TEST_CHECK(
-        fitted && fitted->width == 512 && fitted->height == 288 && fitted->rgba[0] == 32 && fitted->rgba[3] == 128
-    );
-    TEST_CHECK(!luciole::fitRasterPixels(fullSize.get(), 512, 1'000'000));
     const std::string svg =
         "<svg xmlns='http://www.w3.org/2000/svg'><image href='https://invalid.example/a.png'/></svg>";
     TEST_CHECK(!luciole::decodeRasterImage(
@@ -296,19 +288,8 @@ namespace {
     TEST_CHECK(length > 0);
     decoded = luciole::decodeRasterImage({webp, length}, 128, 1000000, cancel.get());
     WebPFree(webp);
-    // Non-Glycin WebP loaders round-trip through premultiplied alpha, so translucent channels may drift by one.
-    TEST_CHECK(decoded && std::ranges::equal(decoded->rgba, original.rgba, [](std::uint8_t a, std::uint8_t b) {
-                 return std::abs(a - b) <= 1;
-               }));
-    const GioPtr<GdkPixbuf> pixbuf(gdk_pixbuf_new(GDK_COLORSPACE_RGB, false, 8, 32, 16));
-    gdk_pixbuf_fill(pixbuf.get(), 0xff3020ffU);
-    gchar* jpeg = nullptr;
-    gsize jpegSize = 0;
-    TEST_CHECK(gdk_pixbuf_save_to_buffer(pixbuf.get(), &jpeg, &jpegSize, "jpeg", nullptr, "quality", "100", nullptr));
-    std::vector<std::uint8_t> oriented(
-        reinterpret_cast<std::uint8_t*>(jpeg), reinterpret_cast<std::uint8_t*>(jpeg) + jpegSize
-    );
-    g_free(jpeg);
+    TEST_CHECK(decoded && decoded->rgba == original.rgba);
+    auto oriented = solidJpeg(32, 16, 0xff3020ffU);
     const std::array<std::uint8_t, 36> exif{0xff, 0xe1, 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'I', 'I', 42, 0, 8, 0, 0, 0, 1,
                                             0,    0x12, 1, 3,  0,   1,   0,   0,   0, 6, 0,   0,   0,  0, 0, 0, 0};
     oriented.insert(oriented.begin() + 2, exif.begin(), exif.end());
@@ -361,18 +342,8 @@ namespace {
     put32(ico, 14, static_cast<std::uint32_t>(pngData.size()));
     put32(ico, 18, 22);
     ico.insert(ico.end(), pngData.begin(), pngData.end());
-    // Some ICO loaders only support DIB images. Check PNG support independently of Luciole.
-    {
-      const GioPtr<GInputStream> stream(
-          g_memory_input_stream_new_from_data(ico.data(), static_cast<gssize>(ico.size()), nullptr)
-      );
-      const GioPtr<GdkPixbuf> pngIcon(gdk_pixbuf_new_from_stream(stream.get(), nullptr, nullptr));
-      decoded = luciole::decodeRasterImage(ico, 128, 1000000, cancel.get());
-      TEST_CHECK(decoded.has_value() == static_cast<bool>(pngIcon));
-      if (decoded) {
-        TEST_CHECK(decoded->rgba == picture().rgba);
-      }
-    }
+    decoded = luciole::decodeRasterImage(ico, 128, 1000000, cancel.get());
+    TEST_CHECK(decoded && decoded->rgba == picture().rgba);
     // Always verify 32-bit DIB icon transparency.
     ico.resize(22);
     ico[6] = 2;
@@ -410,19 +381,18 @@ namespace {
     TEST_CHECK(!luciole::decodePng(pngData, 100));
     const auto theme = luciole::decodePng(pngData);
     TEST_CHECK(theme && theme->rgba == picture().rgba);
-    luciole::installPixbufImageDecoder();
     const auto providerBytes = png(picture(128, 64));
     const luciole::GString base64(g_base64_encode(providerBytes.data(), providerBytes.size()));
     const std::string uri = "data:image/png;base64," + std::string(base64.get());
-    const auto cropped = loadImageFile(uri, 32, true);
+    const auto cropped = codecs::loadImageFile(uri, 32, true);
     TEST_CHECK(cropped && cropped->width == 32 && cropped->height == 32);
     TEST_CHECK(cropped->sourceWidth == 128 && cropped->sourceHeight == 64);
-    const auto bounded = loadImageFile(uri, 32, false);
+    const auto bounded = codecs::loadImageFile(uri, 32, false);
     TEST_CHECK(bounded && bounded->width == 32 && bounded->height == 16);
-    const auto original = decodeRasterImage(providerBytes.data(), providerBytes.size());
+    const auto original = codecs::decodeRasterImage(providerBytes.data(), providerBytes.size());
     TEST_CHECK(original && original->width == 128 && original->height == 64);
-    TEST_CHECK(!loadImageFile("data:image/png;base64,invalid!", 32));
-    TEST_CHECK(!decodeRasterImage(nullptr, 0));
+    TEST_CHECK(!codecs::loadImageFile("data:image/png;base64,invalid!", 32));
+    TEST_CHECK(!codecs::decodeRasterImage(nullptr, 0));
   }
   void benchmarkThumbnails(const fs::path& directory, std::size_t limit, bool videos) {
     TEST_CHECK(limit >= 1 && limit <= 256);
@@ -506,7 +476,7 @@ namespace {
     malformed[4] = 1;
     TEST_CHECK(!luciole::readThumbnailWorkerResult(malformed, 128));
     TEST_CHECK(!luciole::readThumbnailWorkerResult(valid, 0));
-    const std::string diagnostic = "NFE1GdkPixbuf: decoder unavailable";
+    const std::string diagnostic = "NFE1decoder unavailable";
     const auto failed = luciole::readThumbnailWorkerResult({diagnostic.begin(), diagnostic.end()}, 128);
     TEST_CHECK(!failed && failed.error() == diagnostic.substr(4));
     auto oversized = std::vector<std::uint8_t>(1025, 'a');
@@ -553,9 +523,10 @@ namespace {
     TEST_CHECK(fs::exists(path) && luciole::ThumbnailStore::filename("abc") == "900150983cd24fb0d6963f7d28e17f72.png");
     const auto cached = store.read(uri, 128, 123, 42);
     TEST_CHECK(cached && cached->image.rgba == picture().rgba);
-    const GioPtr<GdkPixbuf> independent(gdk_pixbuf_new_from_file(path.c_str(), nullptr));
-    const char* tag = independent ? gdk_pixbuf_get_option(independent.get(), "tEXt::Thumb::URI") : nullptr;
-    TEST_CHECK(tag && uri == tag);
+    // Other applications look the thumbnail up by this PNG text chunk.
+    std::ifstream stored(path, std::ios::binary);
+    const std::string raw{std::istreambuf_iterator<char>(stored), {}};
+    TEST_CHECK(raw.contains(std::string("tEXtThumb::URI") + '\0' + uri));
     TEST_CHECK(!store.read(uri, 128, 124, 42) && !store.read(uri, 128, 122, 42) && !store.read(uri, 128, 123, 43));
     struct stat mode{};
     TEST_CHECK(::stat(path.c_str(), &mode) == 0 && (mode.st_mode & 0777) == 0600);
@@ -801,7 +772,9 @@ namespace {
     std::ofstream(corrupt, std::ios::binary) << "not an image";
     const auto failedImage = render(corrupt, "image/png");
     TEST_CHECK(
-        !failedImage && failedImage.error().contains("GdkPixbuf") && !failedImage.error().contains(corrupt.native())
+        !failedImage
+        && failedImage.error().contains("unsupported image format")
+        && !failedImage.error().contains(corrupt.native())
     );
     const auto rasterSource = fixture.root / "format-source.png";
     write(rasterSource, png(picture(128, 64)));
@@ -1211,7 +1184,7 @@ namespace {
     std::ofstream(bin / "pdftoppm") << "#!" << shell.get() << "\nexec " << sleep.get() << " 30\n";
     TEST_CHECK(::chmod((bin / "pdftoppm").c_str(), 0700) == 0);
     const std::string path = std::getenv("PATH");
-    // The blocking pdftoppm shadows the real one; glycin still needs bwrap from the system PATH.
+    // The blocking pdftoppm shadows the real one; the rest of the system PATH stays reachable.
     ::setenv("PATH", (bin.native() + ":" + path).c_str(), 1);
     luciole::ThumbnailService service;
     // Occupy every decoder with a blocked helper.

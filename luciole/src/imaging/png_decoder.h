@@ -1,7 +1,7 @@
 #pragma once
 
 #include "imaging/image_limits.h"
-#include "render/core/image_decoder.h"
+#include "render/core/rgba_image.h"
 
 #include <cstdint>
 #include <expected>

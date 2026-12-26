@@ -2,7 +2,6 @@
 #include "ipc/accounts.h"
 #include "render/codecs/codecs.h"
 #include "render/codecs/image_encoder.h"
-#include "render/core/image_decoder.h"
 #include "test_check.h"
 
 #include <algorithm>
@@ -150,7 +149,7 @@ namespace {
       } else if (name == wire::setIcon) {
         g_variant_get(args, "(&s)", &value);
         service.icon = value;
-        const auto image = loadImageFile(service.icon);
+        const auto image = codecs::loadImageFile(service.icon);
         TEST_CHECK(image && image->width == image->height && image->width <= 384);
       } else {
         TEST_CHECK(name == "SetPassword");
@@ -273,7 +272,6 @@ int main() {
   g_test_dbus_up(broker);
   const auto* address = g_test_dbus_get_bus_address(broker);
   TEST_CHECK(address && *address && g_setenv("DBUS_SYSTEM_BUS_ADDRESS", address, true));
-  codecs::installImageDecoder();
   run(cache);
   g_test_dbus_down(broker);
   g_object_unref(broker);

@@ -25,7 +25,6 @@ _luciole_gio = dependency('gio-2.0', include_type: 'system', version: '>=2.76')
 _luciole_gio_unix = dependency('gio-unix-2.0', include_type: 'system', version: '>=2.76')
 _luciole_curl = dependency('libcurl', version: '>=7.85')
 _luciole_xml = dependency('libxml-2.0', version: '>=2.9')
-_luciole_gdk_pixbuf = dependency('gdk-pixbuf-2.0', version: '>=2.42')
 if not cpp.has_header('stb/stb_image_resize2.h')
   error('system stb/stb_image_resize2.h is required')
 endif
@@ -245,17 +244,16 @@ _luciole_operations_dep = declare_dependency(link_with: _luciole_operations_lib,
 _luciole_libpng = dependency('libpng')
 _luciole_imaging_lib = static_library('luciole-imaging',
   files(
-    'src/imaging/pixbuf_image_decoder.cpp',
     'src/imaging/png_decoder.cpp',
     'src/imaging/raster_decoder.cpp',
     'src/imaging/svg_rasterizer.cpp',
   ),
   include_directories: _luciole_src_inc,
   cpp_args: pollen_cpp_args,
-  dependencies: [_luciole_fs_dep, toolkit_dep, _luciole_gdk_pixbuf, _luciole_libpng, dependency('librsvg-2.0')],
+  dependencies: [_luciole_fs_dep, toolkit_dep, _luciole_libpng, dependency('librsvg-2.0')],
 )
 _luciole_imaging_dep = declare_dependency(link_with: _luciole_imaging_lib, include_directories: _luciole_src_inc,
-  dependencies: [_luciole_fs_dep, toolkit_dep, _luciole_gdk_pixbuf],
+  dependencies: [_luciole_fs_dep, toolkit_dep],
 )
 
 _luciole_system_lib = static_library('luciole-system',

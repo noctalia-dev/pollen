@@ -1,7 +1,7 @@
 #pragma once
 
 #include "fs/file_icon_source.h"
-#include "render/core/image_decoder.h"
+#include "render/core/rgba_image.h"
 #include "render/core/shared_texture_cache.h"
 
 #include <functional>

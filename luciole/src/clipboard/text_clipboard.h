@@ -2,7 +2,7 @@
 
 #include "clipboard/file_payload.h"
 #include "core/text_clipboard.h"
-#include "render/core/image_decoder.h"
+#include "render/core/rgba_image.h"
 
 #include <cstdint>
 #include <functional>

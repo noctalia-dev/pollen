@@ -25,6 +25,15 @@ foreach _toolkit_test : [
   )
 endforeach
 
+test('image_codecs',
+  executable('image_codecs_test', 'image_codecs_test.cpp',
+    dependencies: [_toolkit_test_dep, dependency('lcms2')],
+    build_by_default: false,
+  ),
+  suite: 'toolkit',
+  env: toolkit_env,
+)
+
 # A fake compositor drives the text-input protocol through a socket pair.
 _toolkit_text_input_server_h = custom_target('text-input-test-server-header',
   input: '../protocols/text-input-unstable-v3.xml',

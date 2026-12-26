@@ -3,7 +3,7 @@
 #include "core/log.h"
 #include "notification/notification_image.h"
 #include "notification/notification_manager.h"
-#include "render/core/image_decoder.h"
+#include "render/codecs/codecs.h"
 #include "security/encrypted_file_store.h"
 #include "security/storage_key_provider.h"
 #include "util/base64.h"
@@ -231,7 +231,7 @@ namespace {
       }
       img.data = std::move(result.plaintext);
       if (!img.data.empty()) {
-        auto decoded = decodeRasterImage(img.data.data(), img.data.size());
+        auto decoded = codecs::decodeRasterImage(img.data.data(), img.data.size());
         if (decoded) {
           img.width = decoded->width;
           img.height = decoded->height;

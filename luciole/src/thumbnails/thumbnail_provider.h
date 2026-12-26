@@ -1,8 +1,9 @@
 #pragma once
 
 #include "model/thumbnail_options.h"
-#include "render/core/image_decoder.h"
+#include "render/core/rgba_image.h"
 
+#include <expected>
 #include <gio/gio.h>
 #include <string_view>
 

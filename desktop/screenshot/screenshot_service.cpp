@@ -3,7 +3,7 @@
 #include "config/config_service.h"
 #include "core/log.h"
 #include "pipewire/sound_player.h"
-#include "render/core/image_decoder.h"
+#include "render/codecs/codecs.h"
 #include "screenshot/color_pick.h"
 #include "screenshot/file_naming.h"
 #include "screenshot/output_selector.h"
@@ -24,7 +24,7 @@ namespace {
 
   // Decoded file pixels stand in for a capture: straight RGBA, no cursor variant.
   [[nodiscard]] std::expected<screenshot::CapturedImage, std::string> loadImageForAnnotation(const std::string& path) {
-    auto loaded = loadImageFile(path);
+    auto loaded = codecs::loadImageFile(path);
     if (!loaded) {
       return std::unexpected(loaded.error());
     }

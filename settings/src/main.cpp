@@ -12,7 +12,6 @@
 #include "platform/single_instance.h"
 #include "pollen-desktop-ipc/palette.h"
 #include "pollen-desktop-ipc/widget_link.h"
-#include "render/codecs/codecs.h"
 #include "render/core/async_texture_cache.h"
 #include "render/gl_shared_context.h"
 #include "render/render_context.h"
@@ -242,7 +241,6 @@ int main(int argc, char** argv) {
     shared.initialize(connection.display());
     RenderContext render;
     render.initialize(shared);
-    codecs::installImageDecoder();
     AsyncTextureCache images;
     images.initialize(&shared);
     render.setAsyncTextureCache(&images);

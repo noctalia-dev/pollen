@@ -1,6 +1,7 @@
 #include "render/codecs/heif_library.h"
 
 #include "core/log.h"
+#include "render/codecs/color_profile.h"
 
 #include <algorithm>
 #include <array>
@@ -42,6 +43,8 @@ namespace codecs {
     using HeifImageHandleReleaseFn = void (*)(const HeifImageHandle*);
     using HeifDecodeImageFn = HeifError (*)(const HeifImageHandle*, HeifImage**, int, int, const void*);
     using HeifImageHandleGetSizeFn = int (*)(const HeifImageHandle*);
+    using HeifImageHandleGetRawColorProfileSizeFn = std::size_t (*)(const HeifImageHandle*);
+    using HeifImageHandleGetRawColorProfileFn = HeifError (*)(const HeifImageHandle*, void*);
     using HeifImageGetPlaneReadonlyFn = const std::uint8_t* (*)(const HeifImage*, int, int*);
     using HeifImageGetWidthFn = int (*)(const HeifImage*, int);
     using HeifImageGetHeightFn = int (*)(const HeifImage*, int);
@@ -56,6 +59,8 @@ namespace codecs {
       HeifImageHandleReleaseFn imageHandleRelease = nullptr;
       HeifImageHandleGetSizeFn imageHandleGetWidth = nullptr;
       HeifImageHandleGetSizeFn imageHandleGetHeight = nullptr;
+      HeifImageHandleGetRawColorProfileSizeFn imageHandleGetRawColorProfileSize = nullptr;
+      HeifImageHandleGetRawColorProfileFn imageHandleGetRawColorProfile = nullptr;
       HeifDecodeImageFn decodeImage = nullptr;
       HeifImageGetPlaneReadonlyFn imageGetPlaneReadonly = nullptr;
       HeifImageGetWidthFn imageGetWidth = nullptr;
@@ -96,6 +101,10 @@ namespace codecs {
             || !loadDlsymFunction(library, "heif_image_handle_release", api.imageHandleRelease)
             || !loadDlsymFunction(library, "heif_image_handle_get_width", api.imageHandleGetWidth)
             || !loadDlsymFunction(library, "heif_image_handle_get_height", api.imageHandleGetHeight)
+            || !loadDlsymFunction(
+                library, "heif_image_handle_get_raw_color_profile_size", api.imageHandleGetRawColorProfileSize
+            )
+            || !loadDlsymFunction(library, "heif_image_handle_get_raw_color_profile", api.imageHandleGetRawColorProfile)
             || !loadDlsymFunction(library, "heif_decode_image", api.decodeImage)
             || !loadDlsymFunction(library, "heif_image_get_plane_readonly", api.imageGetPlaneReadonly)
             || !loadDlsymFunction(library, "heif_image_get_width", api.imageGetWidth)
@@ -131,6 +140,47 @@ namespace codecs {
       }
       return std::string("libheif: ") + std::string(fallback);
     }
+
+    // The parsed container and its primary image.
+    struct HeifPrimary {
+      const HeifApi* api = nullptr;
+      HeifContext* context = nullptr;
+      HeifImageHandle* handle = nullptr;
+
+      HeifPrimary() = default;
+      HeifPrimary(const HeifPrimary&) = delete;
+      HeifPrimary& operator=(const HeifPrimary&) = delete;
+      ~HeifPrimary() {
+        if (handle != nullptr) {
+          api->imageHandleRelease(handle);
+        }
+        if (context != nullptr) {
+          api->contextFree(context);
+        }
+      }
+
+      std::expected<void, std::string> open(const std::uint8_t* data, std::size_t size) {
+        api = loadHeifApi();
+        if (api == nullptr) {
+          return std::unexpected("HEIF/AVIF decoding requires libheif");
+        }
+        context = api->contextAlloc();
+        if (context == nullptr) {
+          return std::unexpected("libheif: failed to allocate context");
+        }
+        // libheif enforces its default security limits (maximum image size, memory) while parsing and
+        // decoding, so oversized images fail here instead of exhausting memory.
+        HeifError err = api->contextReadFromMemoryWithoutCopy(context, data, size, nullptr);
+        if (err.code != kHeifErrorOk) {
+          return std::unexpected(heifErrorMessage(err, "failed to parse HEIF container"));
+        }
+        err = api->contextGetPrimaryImageHandle(context, &handle);
+        if (err.code != kHeifErrorOk || handle == nullptr) {
+          return std::unexpected(heifErrorMessage(err, "no primary image"));
+        }
+        return {};
+      }
+    };
 
     void unpremultiplyRgba(std::vector<std::uint8_t>& pixels) {
       for (std::size_t i = 0; i + 3 < pixels.size(); i += 4) {
@@ -185,47 +235,43 @@ namespace codecs {
     return false;
   }
 
-  std::expected<RgbaImage, std::string> decodeHeif(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
-    const HeifApi* api = loadHeifApi();
-    if (api == nullptr) {
-      return std::unexpected("HEIF/AVIF decoding requires libheif");
+  std::expected<std::pair<int, int>, std::string> readHeifSize(const std::uint8_t* data, std::size_t size) {
+    HeifPrimary primary;
+    if (auto opened = primary.open(data, size); !opened) {
+      return std::unexpected(std::move(opened.error()));
     }
+    return std::pair(
+        primary.api->imageHandleGetWidth(primary.handle), primary.api->imageHandleGetHeight(primary.handle)
+    );
+  }
 
-    HeifContext* context = api->contextAlloc();
-    if (context == nullptr) {
-      return std::unexpected("libheif: failed to allocate context");
+  std::expected<RgbaImage, std::string>
+  decodeHeif(const std::uint8_t* data, std::size_t size, std::size_t maxPixels, std::vector<std::uint8_t>& iccProfile) {
+    HeifPrimary primary;
+    if (auto opened = primary.open(data, size); !opened) {
+      return std::unexpected(std::move(opened.error()));
     }
-
-    // libheif enforces its default security limits (maximum image size, memory) while parsing and
-    // decoding, so oversized images fail here instead of exhausting memory.
-    HeifError err = api->contextReadFromMemoryWithoutCopy(context, data, size, nullptr);
-    if (err.code != kHeifErrorOk) {
-      api->contextFree(context);
-      return std::unexpected(heifErrorMessage(err, "failed to parse HEIF container"));
-    }
-
-    HeifImageHandle* handle = nullptr;
-    err = api->contextGetPrimaryImageHandle(context, &handle);
-    if (err.code != kHeifErrorOk || handle == nullptr) {
-      api->contextFree(context);
-      return std::unexpected(heifErrorMessage(err, "no primary image"));
-    }
+    const HeifApi* api = primary.api;
 
     if (exceedsMaxPixels(
-            static_cast<std::uint64_t>(api->imageHandleGetWidth(handle)),
-            static_cast<std::uint64_t>(api->imageHandleGetHeight(handle)), maxPixels
+            static_cast<std::uint64_t>(api->imageHandleGetWidth(primary.handle)),
+            static_cast<std::uint64_t>(api->imageHandleGetHeight(primary.handle)), maxPixels
         )) {
-      api->imageHandleRelease(handle);
-      api->contextFree(context);
       return std::unexpected("libheif: image dimensions exceed limit");
+    }
+
+    const std::size_t profileSize = api->imageHandleGetRawColorProfileSize(primary.handle);
+    iccProfile.resize(profileSize <= kMaxIccProfileBytes ? profileSize : 0);
+    if (!iccProfile.empty()
+        && api->imageHandleGetRawColorProfile(primary.handle, iccProfile.data()).code != kHeifErrorOk) {
+      iccProfile.clear();
     }
 
     // Null decoding options keep libheif's defaults, which apply the irot/imir/clap transforms.
     HeifImage* image = nullptr;
-    err = api->decodeImage(handle, &image, kHeifColorspaceRgb, kHeifChromaInterleavedRgba, nullptr);
-    api->imageHandleRelease(handle);
+    const HeifError err =
+        api->decodeImage(primary.handle, &image, kHeifColorspaceRgb, kHeifChromaInterleavedRgba, nullptr);
     if (err.code != kHeifErrorOk || image == nullptr) {
-      api->contextFree(context);
       return std::unexpected(heifErrorMessage(err, "failed to decode image"));
     }
 
@@ -236,7 +282,6 @@ namespace codecs {
     const std::size_t rowBytes = static_cast<std::size_t>(width > 0 ? width : 0) * 4;
     if (plane == nullptr || width <= 0 || height <= 0 || stride < 0 || static_cast<std::size_t>(stride) < rowBytes) {
       api->imageRelease(image);
-      api->contextFree(context);
       return std::unexpected("libheif: decoded image has no pixel data");
     }
 
@@ -257,7 +302,6 @@ namespace codecs {
     }
 
     api->imageRelease(image);
-    api->contextFree(context);
     return decoded;
   }
 

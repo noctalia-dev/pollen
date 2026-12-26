@@ -37,7 +37,7 @@ jobs:
             wayland-devel wayland-protocols-devel libEGL-devel mesa-libGLES-devel
             libxkbcommon-devel freetype-devel fontconfig-devel cairo-devel
             pango-devel harfbuzz-devel glib2-devel librsvg2-devel libwebp-devel
-            libjxl-devel json-devel stb_image_resize2-devel stb_image_write-devel
+            libjxl-devel lcms2-devel json-devel stb_image_resize2-devel stb_image_write-devel
             google-noto-sans-fonts
           )
           if [[ $COMPONENT == greeter ]]; then
@@ -48,11 +48,11 @@ jobs:
           fi
           if [[ $COMPONENT == luciole || -z $POLLEN_COMPONENT ]]; then
             packages+=(
-              'pkgconfig(libcurl)' 'pkgconfig(libxml-2.0)' 'pkgconfig(gdk-pixbuf-2.0)'
+              'pkgconfig(libcurl)' 'pkgconfig(libxml-2.0)'
               'pkgconfig(tomlplusplus)' 'pkgconfig(libarchive)' 'pkgconfig(liblzma)'
               'pkgconfig(libacl)' 'pkgconfig(libpng)'
               python3 dbus-daemon glib2 shared-mime-info glib-networking gvfs
-              glycin-loaders libheif bubblewrap ffmpeg-free ffmpegthumbnailer poppler-utils 7zip bat
+              libheif bubblewrap ffmpeg-free ffmpegthumbnailer poppler-utils 7zip bat
             )
           fi
           if [[ $COMPONENT == desktop ]]; then

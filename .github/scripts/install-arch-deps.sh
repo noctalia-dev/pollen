@@ -4,7 +4,7 @@ packages=(
     base-devel meson ninja pkgconf python just clang mold
     wayland wayland-protocols libglvnd libxkbcommon
     freetype2 fontconfig noto-fonts cairo pango harfbuzz glib2
-    librsvg libwebp libjxl nlohmann-json stb
+    librsvg libwebp libjxl lcms2 nlohmann-json stb
 )
 if [[ $1 == desktop || $1 == greeter || $1 == luciole || $1 == all ]]; then
     packages+=(tomlplusplus)
@@ -17,7 +17,7 @@ if [[ $1 == settings || $1 == all ]]; then
 fi
 if [[ $1 == luciole || $1 == all ]]; then
     packages+=(
-        glib-networking gvfs dbus shared-mime-info gdk-pixbuf2 glycin libheif
+        glib-networking gvfs dbus shared-mime-info libheif
         libpng acl libarchive xz curl libxml2 ffmpeg ffmpegthumbnailer poppler 7zip bat
     )
 fi
