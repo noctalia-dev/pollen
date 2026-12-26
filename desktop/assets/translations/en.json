@@ -1034,7 +1034,7 @@
       "network-connect-failed-ip": "Connected to the network but could not get an IP address.",
       "network-connect-failed-no-reply": "NetworkManager did not answer. An authorization request may be waiting with no polkit agent to answer it.",
       "network-connect-failed-not-found": "The network is no longer in range.",
-      "network-connect-failed-permission": "Not authorized to change network connections. Enable the polkit agent in Security settings, or allow NetworkManager actions in a polkit rule.",
+      "network-connect-failed-permission": "Permission to change network connections was denied. Check that an authentication agent is running.",
       "network-connect-failed-timeout": "The network did not respond in time.",
       "network-connect-failed-title": "Could not connect to {ssid}",
       "recording-failed": "Screen recording failed",
@@ -1100,6 +1100,13 @@
       "body-timeout": "{plugin} took too long to install.",
       "title": "Plugin not enabled"
     }
+  },
+  "polkit": {
+    "account": "Authenticate as",
+    "authenticate": "Authenticate",
+    "failed": "Authentication failed.",
+    "password": "Password",
+    "title": "Authentication required"
   },
   "power": {
     "battery": {

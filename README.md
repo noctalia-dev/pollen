@@ -9,15 +9,15 @@ Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CO
 
 Run `just install` from the repository root to build and install the release version of the enabled components. Meson installs under `/usr/local` by default. See [Build](CONTRIBUTING.md#build) for other build modes and staging.
 
-With the PAM development files installed, the build includes [Greeter](greeter/README.md). Locking requires a matching Umbriel build. Installing Greeter does not change your login manager.
+Desktop requires the Polkit development files. With the PAM development files installed, the build includes [Greeter](greeter/README.md). Locking requires a matching Umbriel build. Installing Greeter does not change your login manager.
 
 ## Start Pollen
 
 1. [Install Umbriel](https://docs.noctalia.dev/umbriel/installation/) with `start-umbriel-desktop` and the matching `xdg-desktop-portal-umbriel` backend. Pollen follows the development version, `umbriel-git`.
-2. Install Pollen as above. Keep your existing polkit authentication agent.
+2. Install Pollen as above.
 3. Log out and choose **Pollen** on the login screen, or run `pollen-session` from a TTY.
 
-The [Pollen session](session/README.md) starts the desktop and lets Settings save compositor changes for each account. You don’t need to edit a systemd unit.
+The [Pollen session](session/README.md) starts Desktop and its authentication agent. Settings saves compositor changes for each account. You don’t need to edit a systemd unit.
 
 **Switching from the manual setup?** Your saved shortcuts and other overrides still apply. Remove any `pollen-desktop` or competing shell entry from Umbriel’s `autostart` before signing in. The old `~/.config/systemd/user/umbriel.service.d/pollen.conf` only affects **Umbriel**. To restore standalone Umbriel, remove that workaround and run `systemctl --user daemon-reload`.
 

@@ -2,7 +2,9 @@
 
 Choose **Pollen** at login or run `pollen-session` from a TTY. Install Pollen Desktop and a matching Umbriel with `start-umbriel-desktop` first. The **Umbriel** entry still starts the compositor on its own.
 
-The session starts Desktop once Umbriel is ready, restarts it on failure and stops it at logout. With systemd, check `systemctl --user status umbriel@pollen.service pollen-desktop.service`. With dinit, use `dinitctl --user status pollen-desktop`. Neither service needs manual enablement. Without a user manager, the launcher supervises Desktop directly.
+Once Umbriel is ready, the session starts Desktop and its Polkit authentication agent. It restarts each independently on failure and stops both at logout. If another agent already handles authentication for this session, `pollen-polkit` exits quietly.
+
+With systemd, check `systemctl --user status umbriel@pollen.service pollen-desktop.service pollen-polkit.service`. With dinit, use `dinitctl --user status pollen-desktop pollen-polkit`. The session starts these services automatically. Without a user manager, the launcher supervises both programs directly.
 
 If Desktop would start a sixth time in ten seconds, the session pauses automatic restarts and shows a [recovery panel](../docs/session.md#restart-desktop). The same limit applies with and without a user manager.
 

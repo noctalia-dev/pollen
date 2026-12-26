@@ -31,6 +31,10 @@ stdenv.mkDerivation {
   mesonInstallTags = [ "pollen-session" ];
   postInstall = ''
     substituteInPlace "$out/bin/pollen-session" \
+      "$out/lib/systemd/user/pollen-polkit.service" \
+      "$out/lib/dinit.d/user/pollen-polkit" \
+      --replace-fail "$out/bin/pollen-polkit" "${pollen-desktop}/bin/pollen-polkit"
+    substituteInPlace "$out/bin/pollen-session" \
       --replace-fail "$out/libexec/pollen-desktop-recovery" "${pollen-desktop}/libexec/pollen-desktop-recovery" \
       --replace-fail "$out/bin/pollen-desktop" "${pollen-desktop}/bin/pollen-desktop"
   '';

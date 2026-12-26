@@ -1,6 +1,7 @@
 type = process
 command = "@SESSION@" --desktop
 depends-on: umbriel
+waits-for: pollen-polkit
 failure-conditions = process-fails
 restart = on-failure
 restart-delay = 1

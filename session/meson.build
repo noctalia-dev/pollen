@@ -3,6 +3,7 @@ _session_data = get_option('datadir') / 'pollen-session'
 _session_paths = {
   'SESSION': _session_bin / 'pollen-session',
   'DESKTOP': _session_bin / 'pollen-desktop',
+  'POLKIT': _session_bin / 'pollen-polkit',
   'RECOVERY': get_option('prefix') / get_option('libexecdir') / 'pollen-desktop-recovery',
   'PROFILE': get_option('prefix') / _session_data / 'umbriel.toml',
 }
@@ -20,7 +21,9 @@ foreach _session_name, _session_dir : {
   'pollen.desktop': get_option('datadir') / 'wayland-sessions',
   'umbriel@pollen.service': _session_units,
   'pollen-desktop.service': _session_units,
+  'pollen-polkit.service': _session_units,
   'pollen-desktop': get_option('prefix') / 'lib/dinit.d/user',
+  'pollen-polkit': get_option('prefix') / 'lib/dinit.d/user',
 }
   configure_file(
     input: _session_name + '.in',

@@ -1,6 +1,6 @@
 [Unit]
 Description=Pollen Wayland session
-Wants=graphical-session-pre.target umbriel-session.target pollen-desktop.service
+Wants=graphical-session-pre.target umbriel-session.target pollen-desktop.service pollen-polkit.service
 After=graphical-session-pre.target
 BindsTo=graphical-session.target
 PartOf=umbriel-session.target

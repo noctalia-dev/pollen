@@ -18,7 +18,9 @@ meson install -C build-release --no-rebuild --tags pollen-session --destdir "$PW
 ```
 
 Use the root `VERSION` for all packages. Desktop, Settings and Greeter require that
-exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer.
+exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer
+and the Polkit agent library (`polkit-agent-1`). Ship `pollen-polkit` alongside
+`pollen-desktop` and use the system Polkit authentication helper.
 Settings uses libXcursor to preview pointer themes without connecting to an
 X server, libpipewire for speaker and microphone tests and libxcrypt
 to prepare passwords for AccountsService. Recommend AccountsService at

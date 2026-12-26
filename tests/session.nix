@@ -35,6 +35,7 @@ pkgs.testers.runNixOSTest {
       pollen-session
       pollen-desktop
       pollen-greeter
+      pkgs.polkit
     ];
     environment.pathsToLink = [ "/share/wayland-sessions" ];
     systemd.packages = [
@@ -45,6 +46,15 @@ pkgs.testers.runNixOSTest {
       compositor
       pollen-session
     ];
+    security.polkit = {
+      enable = true;
+      # Offer another identity first so the password check proves that the
+      # agent chose the eligible signed-in user.
+      adminIdentities = [
+        "unix-user:root"
+        "unix-user:tester"
+      ];
+    };
     services.greetd = {
       enable = true;
       settings.default_session.command = "${compositor}/bin/umbriel --greeter ${pollen-greeter}/bin/pollen-greeter";
@@ -89,6 +99,30 @@ pkgs.testers.runNixOSTest {
         session = machine.succeed("loginctl show-user tester -p Display --value").strip()
         locked = f"loginctl show-session {session} -p LockedHint --value"
 
+    with subtest("Approve and cancel requests in the signed-in session"):
+        machine.wait_for_unit("pollen-polkit.service", user="tester")
+        agent = machine.get_unit_property("pollen-polkit.service", "MainPID", user="tester")
+        # A second agent for the same login must exit quietly without displacing the first.
+        duplicate = user + "systemd-run --user --pipe --quiet --wait ${pollen-desktop}/bin/pollen-polkit"
+        machine.succeed(f"{duplicate} >/tmp/duplicate 2>&1 && test ! -s /tmp/duplicate")
+        # Check authorization only. Never run a privileged command.
+        check = f"pkcheck --action-id org.freedesktop.policykit.exec --allow-user-interaction --process {desktop}"
+        def request(marker):
+            machine.succeed(f"(status=0; {check} || status=$?; echo $status > {marker}) </dev/null >/tmp/pkcheck.log 2>&1 &")
+            machine.wait_for_text("Authentication required", timeout=30)
+        machine.send_key("backspace")
+        request("/tmp/cancelled")
+        machine.send_key("esc")
+        machine.wait_until_succeeds("grep -Fx 3 /tmp/cancelled", timeout=30)
+        request("/tmp/approved")
+        machine.screenshot("polkit")
+        machine.send_chars("wrong\n")
+        machine.wait_for_text("Authentication failed", timeout=30)
+        machine.screenshot("polkit-rejected")
+        machine.send_chars("testonly\n")
+        machine.wait_until_succeeds("grep -Fx 0 /tmp/approved", timeout=30)
+        assert agent == machine.get_unit_property("pollen-polkit.service", "MainPID", user="tester")
+
     with subtest("Keep the session locked across a Greeter crash"):
         machine.succeed(user + "pollen-msg session-lock")
         machine.wait_until_succeeds(locked + " | grep -Fx yes")
@@ -115,6 +149,7 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("pgrep -u greeter -x pollen-greeter")
         machine.wait_for_text("Pollen")
         machine.fail(f"test -d /proc/{desktop}")
+        machine.fail(f"test -d /proc/{agent}")
         machine.screenshot("logout")
   '';
 }

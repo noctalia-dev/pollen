@@ -7,13 +7,16 @@ fail() {
 }
 
 desktop='@DESKTOP@'
+agent='@POLKIT@'
 recovery='@RECOVERY@'
 session='@SESSION@'
 profile='@PROFILE@'
 
-# All three launch paths use the same restart budget. A manager only needs to
-# restart this supervisor if the supervisor itself fails.
+# User managers supervise the agent themselves. Direct sessions use a
+# separate restart budget for each child.
 supervise() {
+  program=$1
+  shift
   parent=$PPID
   child=
   trap 'if [ -n "$child" ]; then kill "$child" 2>/dev/null || :; wait "$child" || :; fi; exit 0' HUP INT TERM
@@ -22,6 +25,10 @@ supervise() {
     now=$(command -p date +%s)
     if [ "$#" -eq 5 ]; then
       if [ "$((now - $1))" -lt 10 ]; then
+        if [ "$program" = "$agent" ]; then
+          echo 'pollen-session: Authentication agent stopped repeatedly' >&2
+          return 0
+        fi
         echo 'pollen-session: Desktop stopped repeatedly. Run pollen-session --restart-desktop to retry.' >&2
         "$recovery" &
         child=$!
@@ -36,7 +43,7 @@ supervise() {
       shift
     fi
     set -- "$@" "$now"
-    "$desktop" &
+    "$program" &
     child=$!
     if wait "$child"; then return; fi
     child=
@@ -50,7 +57,15 @@ if [ "$#" -eq 0 ]; then
   exec start-umbriel-desktop pollen "$session"
 fi
 if [ "$#" -eq 1 ] && [ "$1" = --desktop ]; then
-  supervise
+  supervise "$desktop"
+  exit 0
+fi
+if [ "$#" -eq 1 ] && [ "$1" = --direct ]; then
+  # An existing agent can make our copy exit long before logout.
+  trap 'for pid in $(jobs -p); do kill "$pid" 2>/dev/null || :; done; wait; exit 0' HUP INT TERM
+  supervise "$agent" &
+  supervise "$desktop" &
+  wait
   exit 0
 fi
 if [ "$#" -eq 1 ] && [ "$1" = --restart-desktop ]; then
@@ -76,6 +91,6 @@ mode=$1
 set -- "$2" --overrides "$state/pollen/umbriel.toml"
 if [ "$mode" = direct ]; then
   # Umbriel runs -s through a shell after applying the user's environment.
-  set -- "$@" -s "exec '$session' --desktop"
+  set -- "$@" -s "exec '$session' --direct"
 fi
 exec "$@"

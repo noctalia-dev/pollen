@@ -20,6 +20,12 @@ Choose **Pollen** on the login screen to start the desktop and save compositor s
 
 Pollen Greeter remembers the session you last signed in to for each listed account. To switch desktops, choose another session before signing in. **Other User** uses the computer’s default and doesn’t remember your choice.
 
+## Approve a system change
+
+When an app asks for permission, check the action in the prompt. If you didn’t request it, choose **Cancel** or press **Esc**.
+
+Some changes require an administrator. **Authenticate as** shows whose password to enter. Enter the password and choose **Authenticate**.
+
 ## Leave your work open
 
 - Press **Super + Ctrl + L** or choose **Lock** if you’re stepping away. Your apps keep running. Sign back in with your own account.

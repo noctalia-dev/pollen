@@ -48,7 +48,7 @@ jobs:
           fi
           if [[ $COMPONENT == desktop ]]; then
             packages+=(
-              tomlplusplus-devel sdbus-cpp-devel libcurl-devel libical-devel
+              tomlplusplus-devel sdbus-cpp-devel polkit-devel libcurl-devel libical-devel
               libsecret-devel libsodium-devel pipewire-devel wireplumber-devel
               libsndfile-devel libqalculate-devel libxml2-devel md4c-devel jemalloc-devel
             )

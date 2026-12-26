@@ -18,6 +18,7 @@ class Session(unittest.TestCase):
         bindir.mkdir()
         self.session = bindir / 'pollen-session'
         self.desktop = bindir / 'pollen-desktop'
+        self.agent = bindir / 'pollen-polkit'
         self.recovery = bindir / 'pollen-desktop-recovery'
         self.launcher = bindir / 'start-umbriel-desktop'
         self.compositor = bindir / 'umbriel'
@@ -27,7 +28,8 @@ class Session(unittest.TestCase):
         template = self.profile.with_name('pollen-session.in').read_text()
         self.program(self.session, template.replace('@SESSION@', str(self.session))
                      .replace('@DESKTOP@', str(self.desktop)).replace('@PROFILE@', str(self.profile))
-                     .replace('@RECOVERY@', str(self.recovery)))
+                     .replace('@POLKIT@', str(self.agent)).replace('@RECOVERY@', str(self.recovery)))
+        self.program(self.agent, '#!/bin/sh\nexit 0\n')
         self.program(self.desktop, '#!/bin/sh\nexit 0\n')
         self.program(self.compositor, f'''#!{sys.executable}
 import json, os, sys
@@ -83,6 +85,21 @@ print(json.dumps([os.environ['UMBRIEL_DESKTOP_CONFIG'], *sys.argv[1:]]))
         self.launch('direct', self.compositor, UMBRIEL_DEFAULT_CONFIG='', status=1)
         self.launch('direct', 'umbriel', status=2)
         self.launch('unknown', self.compositor, status=2)
+
+    def test_direct_agent(self):
+        self.program(self.session, self.session.read_text().replace('command -p sleep 1', ':')
+                     .replace('command -p date +%s', 'echo 100'))
+        self.program(self.agent, '#!/bin/sh\necho agent\nexit "$STATUS"\n')
+        self.program(self.desktop, '#!/bin/sh\necho desktop\n')
+        self.program(self.recovery, '#!/bin/sh\necho unexpected\nexit 1\n')
+        with socket.socket(socket.AF_UNIX) as sock:
+            path = str(self.root / 'ipc')
+            sock.bind(path)
+            # A competing agent exits cleanly. Only a crash should consume retries.
+            for status, starts in [('0', 1), ('1', 5)]:
+                out = self.launch('--direct', STATUS=status, UMBRIEL_SOCKET=path)
+                self.assertCountEqual(out.splitlines(), ['desktop'] + ['agent'] * starts)
+            self.assertEqual(self.launch('--desktop', UMBRIEL_SOCKET=path), 'desktop\n')
 
     def test_terminal_retry(self):
         self.program(self.recovery, '#!/bin/sh\necho "$@"\nexit 1\n')

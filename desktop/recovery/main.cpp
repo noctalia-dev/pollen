@@ -1,8 +1,6 @@
 #include "app/shell_identity.h"
-#include "core/deferred_call.h"
-#include "core/timer_manager.h"
+#include "prompt/loop.h"
 #include "recovery/dialog.h"
-#include "wayland/surface.h"
 #include "wayland/wayland_connection.h"
 
 #include <cerrno>
@@ -11,6 +9,7 @@
 #include <cstring>
 #include <filesystem>
 #include <format>
+#include <glib-unix.h>
 #include <glib/gstdio.h>
 #include <memory>
 #include <poll.h>
@@ -21,7 +20,6 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
-#include <wayland-client.h>
 
 namespace {
   using namespace pollen::desktop::recovery;
@@ -66,64 +64,27 @@ namespace {
       std::println(stderr, "Cannot show Desktop recovery: {}", e.what());
     }
 
-    auto* display = connection.display();
-    for (;;) {
-      if (wl_display_dispatch_pending(display) < 0) {
-        return false;
-      }
-      DeferredCall::drainWakeFd();
-      for (auto& task : DeferredCall::takePending()) {
-        task();
-      }
-      TimerManager::instance().tick();
-      Surface::drainPendingFrameWork();
-      Surface::drainPendingRenders();
+    bool retry = false;
+    const auto source = g_unix_fd_add(
+        listener, G_IO_IN,
+        [](int fd, GIOCondition, gpointer data) -> gboolean {
+          *static_cast<bool*>(data) = acceptRetry(fd);
+          return G_SOURCE_CONTINUE;
+        },
+        &retry
+    );
+    pollen::desktop::prompt::run(connection, [&] {
       if (dialog && dialog->choice() == Choice::Restart) {
-        return true;
+        retry = true;
       }
       if (dialog && dialog->choice() == Choice::Dismiss) {
         // Release the panel and GPU resources. Keep listening for a manual retry until logout.
         dialog.reset();
       }
-      pollfd fds[] = {
-          {wl_display_get_fd(display), POLLIN, 0}, {listener, POLLIN, 0}, {DeferredCall::wakeFd(), POLLIN, 0}
-      };
-      // EGL can queue Wayland events during rendering. Dispatch them before blocking.
-      if (wl_display_prepare_read(display) != 0) {
-        continue;
-      }
-      if (wl_display_flush(display) < 0) {
-        if (errno != EAGAIN) {
-          wl_display_cancel_read(display);
-          return false;
-        }
-        fds[0].events |= POLLOUT;
-      }
-      const int timeout =
-          Surface::hasPendingFrameWork() || Surface::hasPendingRenders() ? 0 : TimerManager::instance().pollTimeoutMs();
-      if (poll(fds, 3, timeout) < 0) {
-        const int error = errno;
-        wl_display_cancel_read(display);
-        if (error == EINTR) {
-          continue;
-        }
-        throw std::runtime_error(std::strerror(error));
-      }
-      if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
-        wl_display_cancel_read(display);
-        return false;
-      }
-      if (fds[0].revents & POLLIN) {
-        if (wl_display_read_events(display) < 0) {
-          return false;
-        }
-      } else {
-        wl_display_cancel_read(display);
-      }
-      if ((fds[1].revents & POLLIN) && acceptRetry(listener)) {
-        return true;
-      }
-    }
+      return !retry;
+    });
+    g_source_remove(source);
+    return retry;
   }
 } // namespace
 

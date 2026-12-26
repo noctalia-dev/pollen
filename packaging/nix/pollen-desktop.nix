@@ -7,6 +7,7 @@
   tomlplusplus,
   nlohmann_json,
   sdbus-cpp_2,
+  polkit,
   curl,
   libical,
   libsecret,
@@ -46,6 +47,7 @@ stdenv.mkDerivation {
     tomlplusplus
     nlohmann_json
     sdbus-cpp_2
+    polkit
     curl
     libical
     libsecret

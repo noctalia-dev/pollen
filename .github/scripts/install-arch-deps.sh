@@ -17,7 +17,7 @@ if [[ $1 == settings || $1 == all ]]; then
 fi
 if [[ $1 == desktop || $1 == all ]]; then
     packages+=(
-        sdbus-cpp curl libical libsecret libsodium libpipewire wireplumber
+        sdbus-cpp polkit curl libical libsecret libsodium libpipewire wireplumber
         libsndfile libqalculate libxml2 md4c jemalloc
     )
 fi

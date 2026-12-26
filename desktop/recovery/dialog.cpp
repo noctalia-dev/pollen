@@ -20,7 +20,7 @@ namespace pollen::desktop::recovery {
     };
   } // namespace
 
-  Dialog::Dialog(WaylandConnection& connection) : m_connection(connection), m_surface(connection, kRecoveryPanel) {
+  Dialog::Dialog(WaylandConnection& connection) : Panel(connection, kRecoveryPanel) {
     // Desktop may have crashed while loading a plugin or applying a user theme.
     i18n::Service::instance().init();
     const auto* colors = theme::findBuiltinPalette("Pollen");
@@ -28,11 +28,9 @@ namespace pollen::desktop::recovery {
       throw std::runtime_error("Missing built-in palette");
     }
     setPalette(theme::mapGeneratedPaletteMode(theme::expandBuiltinPalette(*colors).dark));
-    m_shared.initialize(connection.display());
-    m_render.initialize(m_shared);
     const auto title = i18n::tr("recovery.title");
     Button* restart = nullptr;
-    m_root = ui::column(
+    auto root = ui::column(
         {.align = FlexAlign::Stretch,
          .justify = FlexJustify::Center,
          .gap = 22.F,
@@ -88,62 +86,7 @@ namespace pollen::desktop::recovery {
         )
     );
     m_restart = restart->inputArea();
-    m_root->setAnimationManager(&m_animations);
-    m_surface.setRenderContext(&m_render);
-    m_surface.setAnimationManager(&m_animations);
-    m_surface.setSceneRoot(m_root.get());
-    m_surface.setConfigureCallback([this](auto, auto) { m_surface.requestLayout(); });
-    m_surface.setPrepareFrameCallback([this](bool, bool) {
-      if (m_render.makeCurrent(m_surface.renderTarget())) {
-        auto material = shell::sharedMaterial({.outlineWidth = Style::borderWidth});
-        material.detached = true;
-        material.width = static_cast<float>(m_surface.width());
-        material.height = static_cast<float>(m_surface.height());
-        material.radii = Style::scaledRadiusXl();
-        m_surface.setMaterial(material);
-        m_root->setSize(material.width, material.height);
-        m_root->layout(m_surface.renderTarget().renderer());
-      }
-    });
-    m_surface.setClosedCallback([this] { m_choice = Choice::Dismiss; });
-    if (!m_surface.initialize(nullptr)) {
-      throw std::runtime_error("Cannot open recovery panel");
-    }
-    m_input.setSceneRoot(m_root.get());
-    m_input.setFocus(m_restart);
-    m_input.setCursorShapeCallback([this](auto serial, auto shape) { m_connection.setCursorShape(serial, shape); });
-    m_connection.setPointerEventCallback([this](const auto& event) { pointer(event); });
-    m_connection.setKeyboardEventCallback([this](const auto& event) { keyboard(event); });
-  }
-
-  Dialog::~Dialog() {
-    m_connection.setKeyboardEventCallback({});
-    m_connection.setPointerEventCallback({});
-    m_input.setSceneRoot(nullptr);
-    m_surface.setSceneRoot(nullptr);
-  }
-
-  void Dialog::pointer(const PointerEvent& event) {
-    if (event.surface != m_surface.wlSurface()) {
-      return;
-    }
-    const auto x = static_cast<float>(event.sx), y = static_cast<float>(event.sy);
-    switch (event.type) {
-    case PointerEvent::Type::Enter:
-      m_input.pointerEnter(x, y, event.serial);
-      break;
-    case PointerEvent::Type::Leave:
-      m_input.pointerLeave();
-      break;
-    case PointerEvent::Type::Motion:
-      m_input.pointerMotion(x, y, event.serial);
-      break;
-    case PointerEvent::Type::Button:
-      m_input.pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
-      break;
-    case PointerEvent::Type::Axis:
-      break;
-    }
+    show(std::move(root), m_restart);
   }
 
   void Dialog::keyboard(const KeyboardEvent& event) {
