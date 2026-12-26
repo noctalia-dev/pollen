@@ -6,6 +6,7 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <memory>
 #include <pango/pangocairo.h>
 
 namespace pollen::desktop::config {
@@ -74,6 +75,14 @@ namespace pollen::desktop::config {
     g_autoptr(GSettingsSchemaKey) key = g_settings_schema_get_key(schema, name);
     if (!g_variant_type_equal(g_settings_schema_key_get_value_type(key), type)) {
       return nullptr;
+    }
+    // Desktop has its own event loop. Let GSettings process pending file
+    // changes before reading or writing, without dispatching unrelated GLib work.
+    static const std::unique_ptr<GMainContext, decltype(&g_main_context_unref)> context(
+        g_main_context_new(), g_main_context_unref
+    );
+    g_autoptr(GMainContextPusher) scope = g_main_context_pusher_new(context.get());
+    while (g_main_context_iteration(context.get(), false)) {
     }
     return g_settings_new_full(schema, nullptr, nullptr);
   }

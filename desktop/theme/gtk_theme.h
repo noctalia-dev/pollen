@@ -5,6 +5,7 @@
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 
 class ConfigService;
 
@@ -14,6 +15,7 @@ namespace pollen::desktop::theme {
     explicit GtkThemeSync(ConfigService& config) : m_config(config) {}
 
     void apply();
+    void applyColorScheme(std::string_view mode) const;
     bool applyPointer(const nlohmann::json& overrides, ipc::gtk::PointerChanges changes) const;
     ipc::gtk::Catalog catalog() const;
 

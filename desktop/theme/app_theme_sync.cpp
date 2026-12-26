@@ -2,7 +2,6 @@
 
 #include "config/config_service.h"
 #include "hooks/hook_manager.h"
-#include "system/process/process.h"
 #include "theme/qt_widget_style.h"
 #include "theme/template_apply_service.h"
 #include "theme/theme_service.h"
@@ -16,24 +15,6 @@ namespace pollen::desktop::theme {
     constexpr auto kTemplateHoldPoll = std::chrono::milliseconds(100);
     // Bounds the hold so a stream of redirected transitions cannot starve template application.
     constexpr auto kTemplateHoldLimit = std::chrono::seconds(10);
-
-    void syncGSettingsColorScheme(std::string_view mode) {
-      if (mode.empty()) {
-        return;
-      }
-      const std::string pref = mode == "light" ? "prefer-light" : "prefer-dark";
-      if (process::commandExists("gsettings")) {
-        std::string cmd = "gsettings set org.gnome.desktop.interface color-scheme \"";
-        cmd += pref;
-        cmd += '\"';
-        (void)process::runAsync(cmd);
-      } else if (process::commandExists("dconf")) {
-        std::string cmd = "dconf write /org/gnome/desktop/interface/color-scheme \"'";
-        cmd += pref;
-        cmd += "'\"";
-        (void)process::runAsync(cmd);
-      }
-    }
   } // namespace
 
   AppThemeSync::AppThemeSync(
@@ -49,9 +30,7 @@ namespace pollen::desktop::theme {
       if (scheme == ipc::qt::generatedId) {
         m_qt.apply(scheme);
       }
-      if (m_config.config().theme.syncColorScheme) {
-        syncGSettingsColorScheme(appliedMode);
-      }
+      m_gtk.applyColorScheme(appliedMode);
       if (paletteChanged) {
         m_hooks.fire(HookKind::ColorsChanged);
       }
@@ -94,9 +73,7 @@ namespace pollen::desktop::theme {
       return;
     }
     m_lastSyncColorScheme = current;
-    if (current) {
-      syncGSettingsColorScheme(m_theme.resolvedMode());
-    }
+    m_gtk.applyColorScheme(m_theme.resolvedMode());
   }
 
   void AppThemeSync::onWallpaperChange() {

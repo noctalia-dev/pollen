@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,6 +50,33 @@ class DesktopConfig(unittest.TestCase):
         self.overrides.unlink()
         self.assertEqual(self.cli('--session-appearance').stdout, '')
         self.assertIn('BackgroundNormal=1,2,3', colors.read_text())
+
+    @unittest.skipUnless(shutil.which('glib-compile-schemas'), 'requires the GLib schema compiler')
+    def test_session_color_scheme(self):
+        schemas = self.root / 'schemas'
+        schemas.mkdir()
+        (schemas / 'interface.gschema.xml').write_text("""
+<schemalist>
+  <schema id="org.gnome.desktop.interface" path="/org/gnome/desktop/interface/">
+    <key name="color-scheme" type="s"><default>'default'</default></key>
+  </schema>
+</schemalist>
+""")
+        subprocess.run(['glib-compile-schemas', '--strict', schemas], check=True)
+        self.env.update(GSETTINGS_SCHEMA_DIR=str(schemas), GSETTINGS_BACKEND='keyfile', PATH=str(self.root))
+        prefs = self.root / 'CONFIG_HOME/glib-2.0/settings/keyfile'
+        self.user.mkdir()
+
+        def login(mode, sync=True):
+            (self.user / 'config.toml').write_text(
+                f'[theme]\nmode = "{mode}"\nshell_mode = "dark"\nsync_color_scheme = {str(sync).lower()}\n')
+            self.cli('--session-appearance')
+            return prefs.read_text() if prefs.exists() else ''
+
+        self.assertIn("color-scheme='prefer-light'", login('light'))
+        self.assertIn("color-scheme='prefer-light'", login('dark', False))
+        self.assertIn("color-scheme='prefer-light'", login('auto'))
+        self.assertIn("color-scheme='prefer-dark'", login('dark'))
 
     def test_layers(self):
         self.assertIn('valid', self.cli('config', 'validate').stdout)

@@ -34,11 +34,17 @@ Custom palettes use `"version": 3`. Pollen derives these highlights from `surfac
 
 ## Help apps match the desktop
 
-Turn on **Sync app color scheme** so apps that follow the system preference can switch between light and dark.
+Turn on **Sync app color scheme** to share your light or dark preference with apps. Pollen uses **Color mode** even when **Desktop color mode** differs. Turning sync off leaves the last preference in place.
+
+Flatpak apps can read the preference through the [Settings portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html). Apps that listen for changes can switch immediately. Reopen other apps to pick up the change.
+
+The GTK portal reads the account’s high contrast preference independently of Pollen’s **High contrast** switch. Apps may use their own accent color.
 
 In **Settings → Look & Feel → App theming**, the **GTK theme** picker shows your account’s current theme until you choose one in Pollen. Light and dark themes appear separately. Changing the desktop color mode keeps your selection.
 
 This choice affects compatible apps on other desktops using the same account. Reset restores your previous preference unless another app changed it. The picker then follows your account again. Some apps need a restart. Libadwaita apps use their own style.
+
+If a GTK 3 Flatpak looks different, check whether its runtime has a [matching theme extension](https://docs.flatpak.org/en/latest/desktop-integration.html#theming). An app can receive the theme name and still fall back to its built-in style when the theme files are missing.
 
 If the picker is disabled, run `gsettings writable org.gnome.desktop.interface gtk-theme` in the same environment you use to launch Pollen Desktop. A missing schema means Desktop needs access to `gsettings-desktop-schemas`. A result of `false` means the preference is locked.
 

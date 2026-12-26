@@ -78,6 +78,7 @@ namespace pollen::desktop::cli {
       theme::GtkThemeSync gtk(config);
       theme::QtColorScheme qt(config);
       theme::applyAppStyles(config, gtk, qt);
+      gtk.applyColorScheme(enumToKey(kThemeModes, config.config().theme.mode));
       g_settings_sync();
       for (const auto& entry : theme::qtLaunchEnvironment()) {
         if (!g_getenv(entry.name.c_str())) {

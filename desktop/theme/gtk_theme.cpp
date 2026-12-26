@@ -4,6 +4,7 @@
 #include "config/interface_settings.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/fonts.h"
+#include "system/process/process.h"
 
 #include <charconv>
 #include <filesystem>
@@ -176,6 +177,27 @@ namespace pollen::desktop::theme {
       return publish;
     }
   } // namespace
+
+  void GtkThemeSync::applyColorScheme(std::string_view mode) const {
+    // At login an automatic mode still needs Desktop's location and schedule.
+    if (!m_config.config().theme.syncColorScheme || (mode != "light" && mode != "dark")) {
+      return;
+    }
+    constexpr auto key = "color-scheme";
+    const char* preference = mode == "light" ? "prefer-light" : "prefer-dark";
+    if (g_autoptr(GSettings) settings = config::interfaceSettings(key)) {
+      g_autofree char* current = g_settings_get_string(settings, key);
+      if (g_strcmp0(current, preference) != 0
+          && g_settings_is_writable(settings, key)
+          && !g_settings_set_string(settings, key, preference)) {
+        kLog.warn("Could not synchronize the app color scheme");
+      }
+    } else if (process::commandExists("dconf")) {
+      // Some sessions have dconf but no desktop interface schema.
+      const auto value = std::string("'") + preference + "'";
+      (void)process::runAsync({"dconf", "write", "/org/gnome/desktop/interface/color-scheme", value.c_str()});
+    }
+  }
 
   void GtkThemeSync::apply() {
     const auto& choice = m_config.config().theme.gtkTheme;
