@@ -272,7 +272,7 @@ namespace pollen {
         panel->addChild(note(i18n::tr("settings.calendar.saving")));
       }
       for (const auto& account : accounts) {
-        const auto provider = providerOf(account);
+        const auto* provider = providerOf(account);
         const bool supported = provider != providers.end() && !str(account, wire::id).empty();
         const auto& state = str(account, wire::connect);
         const auto& action = str(account, wire::action);
@@ -388,7 +388,7 @@ namespace pollen {
     }
     m_host.fileChooser.open(
         {.title = i18n::tr("settings.calendar.folder"), .startDirectory = std::move(path), .directory = true},
-        [this](FileChooser::Result result) {
+        [this](const FileChooser::Result& result) {
           if (result.status == FileChooser::Status::Selected) {
             m_draft->change(wire::path, result.path.string());
             showEditor("calendar.path");
@@ -618,7 +618,7 @@ namespace pollen {
       const auto& color = draft.value(wire::color);
       Color initial = palette.primary;
       if (tryParseHexColor(color, initial)) {
-        line->addChild(ui::box({.fill = fixedColorSpec(initial), .radius = 10, .width = 20, .height = 20}));
+        line->addChild(ui::box({.fill = fixedColorSpec(initial), .styleRadius = 10, .width = 20, .height = 20}));
       }
       auto pick = button(
           color.empty() ? i18n::tr("settings.controls.custom-color") : color, "",

@@ -452,7 +452,7 @@ namespace pollen {
     if (p.id == p.domain) {
       content.addChild(categoryBanner(m_page.renderer(), domain(p.domain), m_page.layout.width - 2));
     } else {
-      const bool resettable = !explanationOnly && p.extra != PageExtra::DefaultApps && p.view != PageView::Profile;
+      const bool resettable = !explanationOnly && p.extra != PageExtra::DefaultApps;
       const auto summary = explanationOnly ? std::string{}
           : p.view == PageView::Keybinds
           ? i18n::tr(m_host.keybinds.desktop ? "settings.keybinds.desktop-hint" : "settings.keybinds.global-hint")
@@ -499,8 +499,6 @@ namespace pollen {
     switch (p.view) {
     case PageView::Profile:
       m_host.controls.markHighlight(m_host.users.addList(content, m_page.renderer()), setting("shell.avatar_path"));
-      optionGroup(content, i18n::tr("settings.users.desktop"), {}, nullptr, resetButton(p))
-          .addChild(m_host.controls.settingRow(setting("shell.circular_avatar")));
       return;
     case PageView::Rules:
       m_host.rules.addList(content, m_page.navigation.location().page);

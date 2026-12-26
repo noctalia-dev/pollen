@@ -30,8 +30,10 @@ namespace {
 
 namespace text {
 
-  RasterizedText
-  rasterizeText(PangoLayout* layout, const Color& color, bool tinted, int maxTextureSize, TextureManager& textures) {
+  RasterizedText rasterizeText(
+      PangoLayout* layout, const Color& color, bool tinted, float codeRadiusScale, int maxTextureSize,
+      TextureManager& textures
+  ) {
     RasterizedText out;
     out.tinted = tinted;
     // Pixel-sized surface: ceil the logical rect up.
@@ -182,7 +184,7 @@ namespace text {
       for (const auto& ls : tilePlan.lines) {
         drawInlineCodeBackgrounds(
             cr, ls.line, codeRanges, color, extraLeftPx - blockLeftPx, ls.yTopPx - tilePlan.yTopPx,
-            ls.bottomPx - ls.yTopPx
+            ls.bottomPx - ls.yTopPx, codeRadiusScale
         );
       }
 

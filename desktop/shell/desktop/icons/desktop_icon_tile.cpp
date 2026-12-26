@@ -166,7 +166,7 @@ namespace desktop_icon {
           {.align = FlexAlign::Center,
            .justify = FlexJustify::Center,
            .fill = colorSpecFromRole(ColorRole::Primary),
-           .radius = diameter / 2,
+           .styleRadius = diameter / 2,
            .border = colorSpecFromRole(ColorRole::Surface),
            .width = diameter,
            .height = diameter},

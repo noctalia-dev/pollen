@@ -5,9 +5,11 @@
 #include "tests/test_check.h"
 #include "ui/builders.h"
 #include "ui/controls/keybind_recorder.h"
+#include "ui/controls/scrollbar.h"
 #include "ui/item_state.h"
 
 #include <memory>
+#include <vector>
 
 namespace {
   // Content behind a disabled button must not show through it.
@@ -36,6 +38,46 @@ namespace {
     }
     for (const auto& child : node.children()) {
       checkOpaque(*child);
+    }
+  }
+
+  void collectRadii(const Node& node, std::vector<float>& radii) {
+    if (const auto* rect = dynamic_cast<const RectNode*>(&node)) {
+      radii.push_back(rect->style().radius.tl);
+    }
+    for (const auto& child : node.children()) {
+      collectRadii(*child, radii);
+    }
+  }
+
+  void controlsFollowRounding() {
+    // Change the scale on existing controls, including their separate tracks and thumbs.
+    auto slider = ui::slider({});
+    auto range = ui::rangeSlider({});
+    auto toggle = ui::toggle({});
+    Scrollbar scroll;
+    auto cleared = ui::row({.styleRadius = Style::radiusLg});
+    cleared->clearRadius();
+    const auto radii = [&] {
+      std::vector<float> result;
+      collectRadii(*slider, result);
+      collectRadii(*range, result);
+      collectRadii(*toggle, result);
+      collectRadii(scroll, result);
+      return result;
+    };
+    const auto base = radii();
+    // Slider (3), range slider (4), toggle (2) and scrollbar (2).
+    TEST_CHECK(base.size() == 11);
+    for (const float scale : {0.0F, 0.5F, 2.0F, 1.0F}) {
+      Style::setCornerRadiusScale(scale);
+      TEST_CHECK(dynamic_cast<const RectNode&>(*cleared->children().front()).style().radius == Radii{});
+      const auto scaled = radii();
+      TEST_CHECK(scaled.size() == base.size());
+      for (std::size_t i = 0; i < base.size(); ++i) {
+        TEST_CHECK(base[i] > 0.0F);
+        TEST_NEAR(scaled[i], base[i] * scale, 0.001F);
+      }
     }
   }
 
@@ -210,6 +252,7 @@ int main() {
   colors.errorContainer = rgbHex(0x660000);
   colors.onErrorContainer = rgbHex(0xFFAAAA);
   setPalette(colors);
+  controlsFollowRounding();
   disabledButtonsStayOpaque(colors);
   disabledControlsStayOpaque(colors);
   mixedRow(colors);

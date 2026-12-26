@@ -39,6 +39,7 @@ namespace {
 
 Scrollbar::Scrollbar() {
   m_paletteConn = paletteChanged().connect([this] { applyPalette(); });
+  m_roundingConn = Style::cornerRadiusChanged().connect([this] { applyPalette(); });
 
   auto track = std::make_unique<RectNode>();
   m_track = static_cast<RectNode*>(addChild(std::move(track)));
@@ -236,7 +237,7 @@ void Scrollbar::applyExpansion(float expansion) {
 }
 
 void Scrollbar::applyPalette() {
-  const float radius = thickness() * 0.5F;
+  const float radius = Style::scaledRadius(thickness() * 0.5F);
   if (m_track != nullptr) {
     m_track->setStyle(makeSolid(resolveColorSpec(scrollbarTrackColor()), radius));
   }

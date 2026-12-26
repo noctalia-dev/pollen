@@ -8,9 +8,13 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <spawn.h>
-#include <sys/pidfd.h>
 #include <sys/wait.h>
 #include <utility>
+
+// Some libc headers omit C linkage for the pidfd declarations.
+extern "C" {
+#include <sys/pidfd.h>
+}
 
 namespace greeter {
   namespace {

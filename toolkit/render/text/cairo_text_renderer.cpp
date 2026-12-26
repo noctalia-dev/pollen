@@ -8,6 +8,7 @@
 #include "render/text/font_weight_catalog.h"
 #include "render/text/inline_code.h"
 #include "render/text/pango_cursor_stops.h"
+#include "ui/style.h"
 
 #include <algorithm>
 #include <bit>
@@ -308,6 +309,7 @@ std::size_t CairoTextRenderer::MetricsKeyHash::operator()(const MetricsKey& k) c
 std::size_t CairoTextRenderer::CacheKeyHash::operator()(const CacheKey& k) const noexcept {
   std::uint64_t seed = MetricsKeyHash{}(k);
   hashCombine(seed, std::hash<std::uint32_t>{}(k.colorRgba));
+  hashCombine(seed, std::hash<float>{}(k.codeRadiusScale));
   return static_cast<std::size_t>(seed);
 }
 
@@ -801,6 +803,9 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
   // the key AND in the rasterized source so opacity animations on mixed
   // strings still reuse one entry.
   CacheKey key{metricsKey(scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup)};
+  if (useMarkup) {
+    key.codeRadiusScale = Style::cornerRadiusScale();
+  }
   auto it = m_cache.find(key);
   if (it != m_cache.end()) {
     touch(it);
@@ -824,7 +829,10 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
     rasterColor.a = 1.0F;
   }
   CacheEntry entry{
-      text::rasterizeText(layout, rasterColor, tinted, m_backend->maxTextureSize(), *m_textureManager), {}
+      text::rasterizeText(
+          layout, rasterColor, tinted, key.codeRadiusScale, m_backend->maxTextureSize(), *m_textureManager
+      ),
+      {}
   };
   const auto metrics = metricsFromLayout(scale.content, layout);
   g_object_unref(layout);

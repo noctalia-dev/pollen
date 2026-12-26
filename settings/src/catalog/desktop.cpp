@@ -440,8 +440,6 @@ namespace pollen {
             entry("shell.avatar_path", "profile", "picture", O::Shell, "")
                 .effect(Effect::Chrome)
                 .withPath(PathKind::Image, "/var/lib/AccountsService/icons"),
-            toggle("shell.circular_avatar", "profile", "picture", O::Shell, true)
-                .effect(Effect::Chrome | Effect::Rebuild),
             toggle("shell.clipboard_confirm_clear_history", "clipboard", "clipboard", O::Shell, true),
             toggle("shell.screenshot.freeze_screen", "screenshots", "capture", O::Shell, true),
             toggle("shell.screenshot.confirm_region", "screenshots", "capture-area", O::Shell, false),

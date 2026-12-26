@@ -37,14 +37,13 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `avatar_path` | string | `""` | Overrides the account picture on the desktop. Choosing a new account picture in Settings clears this override after the picture is saved. |
 | `button_borders` | bool | `true` | Outline buttons as their style defines. |
 | `card_borders` | bool | `true` | Outline section cards in desktop panels. |
-| `circular_avatar` | bool | `true` | Keep the launcher and Control Center avatars circular. |
 | `clipboard_auto_paste` | enum | `"auto"` | How to paste a selected entry. Choose `off`, `auto`, `ctrl_v`, `ctrl_shift_v` or `shift_insert`. |
 | `clipboard_confirm_clear_history` | bool | `true` | Ask before Clear history and before deleting an unpinned entry. |
 | `clipboard_enabled` | bool | `true` | Record copies in clipboard history. |
 | `clipboard_history_max_entries` | int | `100` | Maximum unpinned entries (`10` to `10000`). |
 | `clipboard_image_action_command` | string | `""` | Command for opening a copied image. |
 | `clipboard_keep_from_closed_apps` | bool | `true` | Keep the last copy available after closing the source app. |
-| `corner_radius_scale` | float | `1.0` | Corner rounding multiplier. Zero gives square corners. |
+| `corner_radius_scale` | float | `1.0` | Scales interface corners from square (0) to twice their base radius (2). Includes bars, profile pictures and media covers. |
 | `date_format` | string | `"%A, %x"` | Date format for the calendar, Home tab and lock screen. |
 | `disable_mipmaps` | bool | `false` | Skip smaller image copies when scaling icons and wallpapers. |
 | `external_ip_enabled` | bool | `false` | Look up your public IP address and show it in Control Center and the network widget tooltip. |

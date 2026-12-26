@@ -28,7 +28,7 @@ struct WaylandOutput;
 // One bar on one output: its surface, scene, reveal state and input.
 struct BarInstance {
   // The context must outlive the instance.
-  BarInstance(const BarContext& context, const WaylandOutput& onOutput, std::size_t index, const BarConfig& config);
+  BarInstance(const BarContext& context, const WaylandOutput& onOutput, std::size_t index, BarConfig config);
   ~BarInstance();
 
   [[nodiscard]] bool createSurface(const WaylandOutput& onOutput);

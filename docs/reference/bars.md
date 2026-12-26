@@ -77,7 +77,7 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `margin_opposite_edge` | int | `0` | Extra reserved space on the inward side of the bar. |
 | `padding` | int | `14` | Main-axis padding from the bar ends to the start and end sections. |
 | `position` | string | `"top"` | `top`, `bottom`, `left` or `right`. |
-| `radius` | int | `12` | Corner radius for all corners. |
+| `radius` | int | `12` | Base radius for all corners, scaled by the interface rounding setting. |
 | `radius_bottom_left` | int | `12` | Radius of the bottom left corner. |
 | `radius_bottom_right` | int | `12` | Radius of the bottom right corner. |
 | `radius_top_left` | int | `12` | Radius of the top left corner. |
@@ -104,7 +104,7 @@ These settings style widget and group backgrounds, not the bar itself. The style
 | `border_color` | color |  | Outline color. |
 | `border_width` | float | `1.0` | Outline thickness in logical pixels, 0 to 8. |
 | `padding` | float | `6.0` | Inner spacing in logical pixels, 0 to 48. |
-| `radius` | float |  | Corner radius in logical pixels, 0 to 80. |
+| `radius` | float |  | Base radius in logical pixels, 0 to 80. Interface rounding scales this value and the automatic radius. |
 | `thickness` | float | `0.76` | Background size across the bar as a fraction of bar thickness. |
 
 ## `[bar.<name>.dead_zone]`

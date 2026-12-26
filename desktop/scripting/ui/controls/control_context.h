@@ -19,11 +19,11 @@ namespace ui {
     ControlEvents& events;
     DragDropController& dragDrop;
     // Resolves a tree-supplied path (e.g. image source) to an absolute path.
-    std::function<std::string(const std::string& path)> pathResolver = {};
+    std::function<std::string(const std::string& path)> pathResolver;
     // Receives the input area of a freshly created control whose `focus` prop
     // is true. The host decides how (and whether) to grant keyboard focus.
-    std::function<void(InputArea* area)> requestFocus = {};
-    // Content scale multiplied into size-like props (gaps, sizes, radii).
+    std::function<void(InputArea* area)> requestFocus;
+    // Content scale for gaps, sizes and base radii. Controls apply interface rounding separately.
     float scale = 1.0F;
     // Additional multiplier applied only to text sizes.
     float fontScale = 1.0F;

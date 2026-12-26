@@ -14,8 +14,7 @@
 LauncherAvatar::LauncherAvatar(const ConfigService& config, const AccountsService* accounts)
     : m_config(config), m_accounts(accounts) {}
 
-std::unique_ptr<Flex> LauncherAvatar::create(float scale, float size, float fallbackGlyphSize) {
-  m_scale = scale;
+std::unique_ptr<Flex> LauncherAvatar::create(float size, float fallbackGlyphSize) {
   auto profile = ui::row({
       .align = FlexAlign::Center,
       .justify = FlexJustify::Center,
@@ -26,7 +25,7 @@ std::unique_ptr<Flex> LauncherAvatar::create(float scale, float size, float fall
       ui::image({
           .out = &m_image,
           .fit = ImageFit::Cover,
-          .radius = m_config.config().shell.circularAvatar ? size * 0.5F : Style::scaledRadiusLg(scale),
+          .styleRadius = size * 0.5F,
           .width = size,
           .height = size,
           .visible = false,
@@ -65,12 +64,6 @@ std::unique_ptr<Flex> LauncherAvatar::create(float scale, float size, float fall
 void LauncherAvatar::sync(Renderer& renderer) {
   if (m_image == nullptr) {
     return;
-  }
-
-  if (m_config.config().shell.circularAvatar) {
-    m_image->setRadius(m_image->width() * 0.5F);
-  } else {
-    m_image->setStyleRadius(Style::radiusLg, m_scale);
   }
 
   const std::string path = shell::avatarDisplayPath(m_accounts, m_config.config());

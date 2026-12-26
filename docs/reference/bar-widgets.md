@@ -223,9 +223,8 @@ Scrolling steps through running items or, in grouped mode, workspaces, without w
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `album_art_only` | bool | `false` | Only show the cover art on horizontal bars. |
-| `art_size` | float | `16.0` | Artwork size in pixels before scale. |
+| `art_size` | float | `16.0` | Artwork size in pixels before scale. The cover follows the widget background radius and interface rounding. |
 | `artist_first` | bool | `false` | Place the artist before the title on horizontal bars. |
-| `circular_album_art` | bool | `false` | Draw the album artwork as a full circle instead of using the widget background radius (hidden when `hide_album_art` is enabled). |
 | `glyph_position` | enum | `"before"` | Place artwork or the media glyph `"before"` or `"after"` the track text. |
 | `hide_album_art` | bool | `false` | Hide the album artwork (horizontal bars). |
 | `hide_artist` | bool | `false` | Only show the track title on horizontal bars. |

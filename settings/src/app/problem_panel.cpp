@@ -13,7 +13,7 @@ namespace pollen {
         .paddingV = Style::spaceXs,
         .paddingH = Style::spaceMd,
         .fill = colorSpecFromRole(ColorRole::ErrorContainer),
-        .radius = Style::radiusLg,
+        .styleRadius = Style::radiusLg,
         .width = width,
     });
     for (const auto& problem : problems) {

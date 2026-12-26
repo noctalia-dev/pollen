@@ -36,6 +36,11 @@ void WorkspacesWidget::create() {
   auto container = ui::inputArea({});
   m_container = container.get();
   setRoot(std::move(container));
+  // The workspace layout is cached while the workspace list and its contents stay the same.
+  m_roundingConn = Style::cornerRadiusChanged().connect([this] {
+    layoutPills();
+    requestRedraw();
+  });
 
   if (m_options.showsFocusedApp()) {
     m_appIconColorizeConn = shellAppIconColorizationChanged().connect([this] {

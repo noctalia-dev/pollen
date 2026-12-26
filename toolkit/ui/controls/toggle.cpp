@@ -52,6 +52,7 @@ Toggle::Toggle() {
   applySize();
   applyState();
   m_paletteConn = paletteChanged().connect([this] { applyAnimatedState(m_animationProgress); });
+  m_roundingConn = Style::cornerRadiusChanged().connect([this] { applyAnimatedState(m_animationProgress); });
 }
 
 void Toggle::setChecked(bool checked) {
@@ -171,7 +172,7 @@ void Toggle::applySize() {
   }
 
   m_thumb->setFrameSize(m_thumbSize, m_thumbSize);
-  setRadius((m_thumbSize + (m_inset * 2.0F)) * 0.5F);
+  setStyleRadius((m_thumbSize + (m_inset * 2.0F)) * 0.5F);
 }
 
 void Toggle::applyState() { applyAnimatedState(m_checked ? 1.0F : 0.0F); }
@@ -198,7 +199,7 @@ void Toggle::applyAnimatedState(float t) {
 
   auto thumbStyle = m_thumb->style();
   thumbStyle.fillMode = FillMode::Solid;
-  thumbStyle.radius = m_thumbSize * 0.5F;
+  thumbStyle.radius = Style::scaledRadius(m_thumbSize * 0.5F);
   thumbStyle.borderWidth = 0.0F;
   thumbStyle.fill = thumbColor;
   m_thumb->setStyle(thumbStyle);

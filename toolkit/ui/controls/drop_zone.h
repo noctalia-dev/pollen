@@ -28,6 +28,7 @@ public:
   void setCollapsedWidth(float width);
   void setCollapsedHeight(float height);
   void setHitSlop(float hitSlop);
+  // Base radii include the local content scale. Flex applies interface rounding.
   void setZoneRadius(float radius);
   void clearZoneRadius(float dragRadius);
 

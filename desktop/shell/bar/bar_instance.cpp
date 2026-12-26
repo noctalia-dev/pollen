@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <chrono>
 #include <linux/input-event-codes.h>
+#include <utility>
 
 namespace {
   constexpr Logger kLog("bar");
@@ -55,11 +56,9 @@ namespace {
   }
 } // namespace
 
-BarInstance::BarInstance(
-    const BarContext& context, const WaylandOutput& onOutput, std::size_t index, const BarConfig& config
-)
-    : outputName(onOutput.name), output(onOutput.output), barIndex(index), barConfig(config), m_context(context),
-      m_outputLogicalX(onOutput.logicalX), m_outputLogicalY(onOutput.logicalY),
+BarInstance::BarInstance(const BarContext& context, const WaylandOutput& onOutput, std::size_t index, BarConfig config)
+    : outputName(onOutput.name), output(onOutput.output), barIndex(index), barConfig(std::move(config)),
+      m_context(context), m_outputLogicalX(onOutput.logicalX), m_outputLogicalY(onOutput.logicalY),
       m_outputLogicalWidth(onOutput.effectiveLogicalWidth()), m_outputLogicalHeight(onOutput.effectiveLogicalHeight()) {
 }
 
@@ -656,10 +655,10 @@ void BarInstance::applyMaterial() {
   Node::absolutePosition(contentClip, material.x, material.y);
   material.width = contentClip->width();
   material.height = contentClip->height();
-  material.radii = {
-      static_cast<float>(barConfig.radiusTopLeft), static_cast<float>(barConfig.radiusTopRight),
-      static_cast<float>(barConfig.radiusBottomRight), static_cast<float>(barConfig.radiusBottomLeft)
-  };
+  material.radii = Style::scaledRadii(
+      {static_cast<float>(barConfig.radiusTopLeft), static_cast<float>(barConfig.radiusTopRight),
+       static_cast<float>(barConfig.radiusBottomRight), static_cast<float>(barConfig.radiusBottomLeft)}
+  );
   material.concave = barConfig.concaveEdgeCorners;
   surface->setMaterial(material);
 }

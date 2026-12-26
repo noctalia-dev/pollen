@@ -62,6 +62,7 @@ private:
   RectNode* m_fill = nullptr;
   RectNode* m_thumb = nullptr;
   InputArea* m_inputArea = nullptr;
+  Signal<>::ScopedConnection m_roundingConn;
 
   std::function<void(double)> m_onValueChanged;
   std::function<void()> m_onDragEnd;

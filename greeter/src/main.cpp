@@ -216,6 +216,7 @@ namespace greeter {
           setResolvedThemeLight(m_appearance.light);
           setPalette(*m_appearance.colors);
         }
+        Style::setCornerRadiusScale(m_appearance.cornerRadiusScale);
         Input::setPasswordMaskStyle(
             m_appearance.randomMask ? Input::PasswordMaskStyle::RandomIcons : Input::PasswordMaskStyle::CircleFilled
         );
@@ -349,7 +350,7 @@ namespace greeter {
       if (mode == Mode::Lock) {
         loaded = std::make_shared<std::optional<Appearance>>();
         loader = std::jthread([loaded] {
-          DeferredCall::callLater([loaded, result = Appearance::query(ipc::socketPath())]() mutable {
+          DeferredCall::callLater([loaded, result = Appearance::query(ipc::socketPath())] mutable {
             loaded->emplace(std::move(result));
           });
         });

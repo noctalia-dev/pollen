@@ -85,7 +85,7 @@ namespace bar_interaction {
     const float edge = center - cross * 0.5F;
     box.setPosition(vertical ? edge : main.start, vertical ? main.start : edge);
     box.setSize(vertical ? cross : length, vertical ? length : cross);
-    box.setRadius(std::min(Style::radiusMd * scale, cross * 0.25F));
+    box.setStyleRadius(std::min(Style::radiusMd * scale, cross * 0.25F));
   }
 
   // Turn the anchor's outer padding into half the gap before the next icon appears.
@@ -116,7 +116,7 @@ namespace bar_interaction {
     const float extent = std::max(0.F, end - start);
     const float thickness = cross - 2.F * inset;
     const float outer = std::max(0.F, radius - inset);
-    const float inner = std::min({outer, Style::radiusSm * scale, extent * 0.5F});
+    const float inner = std::min({outer, Style::scaledRadiusSm(scale), extent * 0.5F});
     // Ease the exposed corners into segment corners as the shell edge moves away.
     const float a = std::max(inner, radius - start);
     const float b = std::max(inner, radius - (length - end));

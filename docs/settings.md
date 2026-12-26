@@ -30,7 +30,9 @@ If the desktop can’t save a change or reset, choose **Retry** to try again or 
 
 If Settings can’t display a configured value, it leaves that option read-only. Editing other options or resetting the page won’t overwrite it.
 
-**Interface rounding scale**, the palette, border toggles and text size change Settings as well as desktop panels, menus and controls. The bar has its own corner sizes.
+**Interface rounding scale** applies to Settings, panels, bars, controls, profile pictures and media covers. At 100% each uses its usual shape, including any corner sizes you set for bars. Choose 50% to halve those radii or 0% for square corners. Desktop widgets keep their own rounding.
+
+The palette, border toggles and text size also apply to Settings and the desktop.
 
 In **Night Light & Color**, the day temperature stays at least 100 K above the night temperature. Moving one slider past that limit moves the other one too.
 
@@ -44,7 +46,7 @@ Settings saves the whole list as an [Umbriel override](reference/configuration.m
 
 Open **Settings → System → Users** or select your name in the sidebar. Under **Your account**, choose **Edit name**, **Change picture** or **Change password**. Your username stays the same when you edit your full name.
 
-**Change picture** uses one image for the desktop and login screen. If you already have a separate desktop picture, Pollen keeps it until you successfully change your account picture. Without AccountsService you can still choose a desktop picture. The reset arrow beside **Desktop appearance** resets desktop picture preferences and leaves user accounts alone.
+**Change picture** uses one image for the desktop and login screen. If you already have a separate desktop picture, Pollen keeps it until you successfully change your account picture. Without AccountsService you can still choose a desktop picture. The reset button beside **Users** clears your desktop picture override and leaves user accounts alone.
 
 Choose **Add user** to set a full name, username and password. New users have standard access unless you turn on **Administrator**. Your computer may ask for administrator approval.
 

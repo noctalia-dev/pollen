@@ -56,7 +56,7 @@ namespace {
             .out = bar,
             .fill = colorSpecFromRole(ColorRole::Primary),
             .track = colorSpecFromRole(ColorRole::OnSurface, 0.2F),
-            .radius = Style::spaceSm * scale * 0.5F,
+            .styleRadius = Style::spaceSm * scale * 0.5F,
             .progress = 0.0F,
             .height = Style::spaceSm * scale,
             .flexGrow = 1.0F,

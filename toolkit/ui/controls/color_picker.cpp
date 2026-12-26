@@ -268,13 +268,13 @@ void ColorPicker::applyStyle() {
   m_copyButton->setControlHeight(controlHeight);
   const float svThumb = kSvThumbSize * m_scale;
   m_svThumb->setSize(svThumb, svThumb);
-  m_svThumb->setRadius(svThumb * 0.5F);
+  m_svThumb->setStyleRadius(svThumb * 0.5F);
   m_svThumb->setBorder(rgba(1.0F, 1.0F, 1.0F, 1.0F), 2.5F * m_scale);
   const float hueThumb = kHueThumbSize * m_scale;
   m_hueThumb->setSize(hueThumb, hueThumb);
-  m_hueThumb->setRadius(hueThumb * 0.5F);
+  m_hueThumb->setStyleRadius(hueThumb * 0.5F);
   m_alphaThumb->setSize(hueThumb, hueThumb);
-  m_alphaThumb->setRadius(hueThumb * 0.5F);
+  m_alphaThumb->setStyleRadius(hueThumb * 0.5F);
   for (Box* swatch : m_swatchBoxes) {
     swatch->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth * m_scale);
   }

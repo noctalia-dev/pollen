@@ -70,6 +70,7 @@ namespace greeter {
     Appearance result;
     result.timeFormat = std::move(settings.timeFormat);
     result.dateFormat = std::move(settings.dateFormat);
+    result.cornerRadiusScale = settings.cornerRadiusScale;
     result.randomMask = settings.passwordStyle == ipc::appearance::randomStyle;
     result.fallback = decodeWallpaper(std::move(settings.defaultPath));
     for (auto& [connector, path] : settings.wallpapers) {

@@ -164,6 +164,12 @@ Slider::Slider() {
   });
   m_inputArea = static_cast<InputArea*>(addChild(std::move(area)));
   m_inputArea->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
+  m_roundingConn = Style::cornerRadiusChanged().connect([this] {
+    if (m_filledScale) {
+      updateGeometry();
+    }
+    applyVisualState();
+  });
 
   applyVisualState();
 }
@@ -388,13 +394,13 @@ void Slider::applyVisualState() {
     }
   }
 
-  auto trackStyle = solidStyle(trackColor, m_trackHeight * 0.5F);
+  auto trackStyle = solidStyle(trackColor, Style::scaledRadius(m_trackHeight * 0.5F));
   m_track->setStyle(trackStyle);
 
-  auto fillStyle = solidStyle(fillColor, m_trackHeight * 0.5F);
+  auto fillStyle = solidStyle(fillColor, Style::scaledRadius(m_trackHeight * 0.5F));
   m_fill->setStyle(fillStyle);
 
-  auto thumbStyle = solidStyle(thumbColor, m_thumbSizePx * 0.5F);
+  auto thumbStyle = solidStyle(thumbColor, Style::scaledRadius(m_thumbSizePx * 0.5F));
   thumbStyle.border = thumbBorder;
   thumbStyle.borderWidth = focused ? Style::focusRingWidth : Style::borderWidth;
   m_thumb->setStyle(thumbStyle);

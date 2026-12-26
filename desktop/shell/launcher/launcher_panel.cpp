@@ -86,7 +86,7 @@ bool LauncherPanel::usesBrowserLayout() const {
 }
 
 float LauncherPanel::preferredWidth() const {
-  const float browserWidth = static_cast<float>(m_config.config().shell.launcher.width);
+  const auto browserWidth = static_cast<float>(m_config.config().shell.launcher.width);
   return scaled(
       usesBrowserLayout() ? browserWidth : static_cast<float>(*pollen::desktop::config::schema::kLauncherWidthRange.min)
   );
@@ -318,7 +318,7 @@ void LauncherPanel::create() {
     });
     const float toolbarSideWidth = std::round((startMenu ? Style::controlHeightSm : kLauncherAvatarSize) * scale);
     toolbar->addChild(
-        m_avatar.create(scale, toolbarSideWidth, (startMenu ? Style::controlHeightSm : Style::controlHeight) * scale)
+        m_avatar.create(toolbarSideWidth, (startMenu ? Style::controlHeightSm : Style::controlHeight) * scale)
     );
     if (startMenu) {
       toolbar->addChild(

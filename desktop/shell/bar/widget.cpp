@@ -103,10 +103,8 @@ bool Widget::hasBarContent() const {
 
 float Widget::resolvedBarBackgroundRadius(float width, float height) const noexcept {
   const float maxRadius = std::max(0.0F, std::min(width, height) * 0.5F);
-  if (!m_barBackgroundSpec.radius.has_value()) {
-    return maxRadius;
-  }
-  return std::clamp(*m_barBackgroundSpec.radius * m_contentScale, 0.0F, maxRadius);
+  const float base = m_barBackgroundSpec.radius ? *m_barBackgroundSpec.radius * m_contentScale : maxRadius;
+  return std::clamp(Style::scaledRadius(base), 0.0F, maxRadius);
 }
 
 void Widget::setNonInteractive(bool nonInteractive) noexcept {

@@ -34,7 +34,7 @@ namespace {
         root.addChild(std::move(box));
       };
       if (grid.visible && grid.cellSize > 0) {
-        const float cell = static_cast<float>(grid.cellSize);
+        const auto cell = static_cast<float>(grid.cellSize);
         for (int i = 1; static_cast<float>(i) * cell <= center; ++i) {
           const bool major = i % std::max(1, grid.majorInterval) == 0;
           const auto fill =
@@ -275,7 +275,7 @@ void DesktopWidgetsEditor::SelectionBorder::build(Node& root) {
           {.out = &shadow,
            .border = kShadowColor,
            .borderWidth = 2.0F + kShadowExpand * 2.0F,
-           .radius = Style::scaledRadiusMd() + kShadowExpand}
+           .styleRadius = Style::radiusMd + kShadowExpand}
       )
   );
   frame->addChild(
@@ -306,16 +306,18 @@ void DesktopWidgetsEditor::OverlaySurface::buildSelection(DesktopWidgetsEditor& 
   if (const auto it = views.find(editor.m_selectedWidgetId); it != views.end()) {
     it->second.transformNode->setZIndex(101);
     auto frame = ui::node({.out = &selectionFrame, .zIndex = 100});
-    const float radius = Style::scaledRadiusMd() + kRotatePadding;
+    constexpr float radius = Style::radiusMd + kRotatePadding;
     frame->addChild(
         ui::box(
             {.out = &rotationRingShadow,
              .border = kShadowColor,
              .borderWidth = 1.0F + kShadowExpand * 2.0F,
-             .radius = radius + kShadowExpand}
+             .styleRadius = radius + kShadowExpand}
         )
     );
-    frame->addChild(ui::box({.out = &rotationRing, .border = colorSpecFromRole(ColorRole::Primary), .radius = radius}));
+    frame->addChild(
+        ui::box({.out = &rotationRing, .border = colorSpecFromRole(ColorRole::Primary), .styleRadius = radius})
+    );
     frame->addChild(ui::inputArea({.out = &rotateArea, .onPress = [&editor](const InputArea::PointerData& data) {
                                      if (data.pressed) {
                                        editor.startDrag(DragMode::Rotate, editor.m_selectedWidgetId);
@@ -328,7 +330,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildSelection(DesktopWidgetsEditor& 
               ui::box(
                   {.out = &scaleHandleShadows[i],
                    .border = kShadowColor,
-                   .radius = Style::scaledRadiusSm() + kShadowExpand}
+                   .styleRadius = Style::radiusSm + kShadowExpand}
               )
           )
           ->setZIndex(103);

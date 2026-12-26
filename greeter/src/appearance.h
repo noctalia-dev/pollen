@@ -33,6 +33,7 @@ namespace greeter {
     std::optional<Palette> colors;
     bool light = false;
     bool randomMask = false;
+    float cornerRadiusScale = 1.0F;
     std::string timeFormat;
     std::string dateFormat;
     Wallpaper fallback;

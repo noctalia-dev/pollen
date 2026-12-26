@@ -76,7 +76,8 @@ std::unique_ptr<Flex> HomeTab::picture(Picture& slot, const char* fallback, floa
       {.align = FlexAlign::Center,
        .justify = FlexJustify::Center,
        .fill = colorSpecFromRole(ColorRole::SurfaceContainerHigh),
-       .radius = scaled(radius),
+       .styleRadius = radius,
+       .styleRadiusScale = contentScale(),
        .width = scaled(size),
        .height = scaled(size)}
   );
@@ -87,7 +88,8 @@ std::unique_ptr<Flex> HomeTab::picture(Picture& slot, const char* fallback, floa
       ui::image(
           {.out = &slot.image,
            .fit = ImageFit::Cover,
-           .radius = scaled(radius),
+           .styleRadius = radius,
+           .styleRadiusScale = contentScale(),
            .width = scaled(size),
            .height = scaled(size),
            .participatesInLayout = false}
@@ -139,7 +141,7 @@ std::unique_ptr<Flex> HomeTab::clockCard() {
            .align = FlexAlign::Center,
            .justify = FlexJustify::Center,
            .fill = fixedColorSpec({0, 0, 0, 0.5F}),
-           .radius = scaled(Style::controlHeightSm) * 0.5F,
+           .styleRadius = scaled(Style::controlHeightSm) * 0.5F,
            .width = scaled(Style::controlHeightSm),
            .height = scaled(Style::controlHeightSm)},
           ui::glyph(

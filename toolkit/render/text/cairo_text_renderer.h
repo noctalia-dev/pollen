@@ -117,6 +117,7 @@ private:
 
   struct CacheKey : MetricsKey {
     std::uint32_t colorRgba = 0; // packed r<<24|g<<16|b<<8|a; 0 for tinted entries
+    float codeRadiusScale = 1.0F;
 
     bool operator==(const CacheKey&) const = default;
   };

@@ -353,12 +353,12 @@ void SysmonWidget::doLayout(Renderer& renderer, float containerWidth, float cont
       visualizationW = std::max(identitySize.width, gaugeStem);
       visualizationH = gaugeThickness;
       m_gauge->setOrientation(ProgressBarOrientation::Horizontal);
-      m_gauge->setRadius(visualizationH / 2.0F);
+      m_gauge->setStyleRadius(visualizationH / 2.0F);
     } else {
       visualizationW = gaugeThickness;
       visualizationH = gaugeStem;
       m_gauge->setOrientation(ProgressBarOrientation::Vertical);
-      m_gauge->setRadius(visualizationW / 2.0F);
+      m_gauge->setStyleRadius(visualizationW / 2.0F);
     }
     m_gauge->setSize(visualizationW, visualizationH);
     visualizationNode = m_gauge;

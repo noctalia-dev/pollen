@@ -259,8 +259,9 @@ namespace panel_placement {
             // Leave the bar's own corner and the panel's flare clear at each end.
             const auto [first, last] = inwardRadii(*m_bars[index].config);
             range = {
-                over.start + static_cast<int>(std::ceil(static_cast<float>(first) + m_request.radius)),
-                over.end - static_cast<int>(std::ceil(static_cast<float>(last) + m_request.radius))
+                over.start
+                    + static_cast<int>(std::ceil(Style::scaledRadius(static_cast<float>(first)) + m_request.radius)),
+                over.end - static_cast<int>(std::ceil(Style::scaledRadius(static_cast<float>(last)) + m_request.radius))
             };
           }
         }

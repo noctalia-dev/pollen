@@ -10,7 +10,7 @@ int main() {
   std::tm local{.tm_min = 13, .tm_hour = 15, .tm_mday = 6, .tm_mon = 4, .tm_year = 125, .tm_isdst = -1};
   const auto time = std::mktime(&local);
   const auto missing = greeter::Appearance::query({});
-  TEST_CHECK(!missing.colors && !missing.randomMask);
+  TEST_CHECK(!missing.colors && !missing.randomMask && missing.cornerRadiusScale == 1.0F);
   TEST_CHECK(missing.clock(time).time == "15:13");
   TEST_CHECK(missing.clock(time).date == "Tuesday, 05/06/25");
 
@@ -26,13 +26,14 @@ int main() {
       {"remote", "https://example.invalid/bg.png"},
       {"local", "/proc/self/exe"}
   };
+  settings.cornerRadiusScale = 0.5F;
   settings.passwordStyle = ipc::appearance::randomStyle;
   settings.timeFormat = "%I:%M %p";
   settings.dateFormat = "%Y-%m-%d";
   const auto appearance = greeter::Appearance::fromDesktop(std::move(settings));
   TEST_CHECK(appearance.clock(time).time == "03:13 PM");
   TEST_CHECK(appearance.clock(time).date == "2025-05-06");
-  TEST_CHECK(appearance.randomMask);
+  TEST_CHECK(appearance.randomMask && appearance.cornerRadiusScale == 0.5F);
   TEST_CHECK(appearance.wallpaper("left").color == hex("#bbccdd"));
   TEST_CHECK(appearance.wallpaper("new").color == hex("#123456"));
   TEST_CHECK(appearance.wallpaper("local").image == "/proc/self/exe");

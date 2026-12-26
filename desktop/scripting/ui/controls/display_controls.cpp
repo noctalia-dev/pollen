@@ -139,7 +139,7 @@ namespace ui {
           box->clearFill();
         }
         if (const double* radius = numProp(desired, "radius")) {
-          box->setRadius(ctx.scaled(*radius));
+          box->setStyleRadius(ctx.scaled(*radius));
         } else {
           box->setRadius(0.0F);
         }
@@ -220,7 +220,9 @@ namespace ui {
         const double* height = numProp(desired, "height");
         auto* image = &controlOf<Image>(node);
         if (const double* radius = numProp(desired, "radius")) {
-          image->setRadius(ctx.scaled(*radius));
+          image->setStyleRadius(ctx.scaled(*radius));
+        } else {
+          image->setRadius(0.0F);
         }
         if (auto fit = parseImageFit(desired, "image")) {
           image->setFit(*fit);
@@ -319,9 +321,9 @@ namespace ui {
         progress->setTrack(colorSpecFromRole(ColorRole::SurfaceContainer));
       }
       if (const double* radius = numProp(desired, "radius")) {
-        progress->setRadius(ctx.scaled(*radius));
+        progress->setStyleRadius(ctx.scaled(*radius));
       } else {
-        progress->setRadius(Style::scaledRadiusSm());
+        progress->setStyleRadius(Style::radiusSm);
       }
       // An absent marker clears the line, so a tree can drop it without restructuring.
       if (const double* marker = numProp(desired, "marker")) {

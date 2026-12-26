@@ -328,7 +328,7 @@ void DockWidget::build(Renderer& renderer, bool animate) {
     glyph->measure(renderer);
     button->addChild(std::move(glyph));
     Box* hover = nullptr;
-    button->addChild(ui::box({.out = &hover, .radius = m_size.cross * .5F}));
+    button->addChild(ui::box({.out = &hover, .styleRadius = m_size.cross * .5F}));
     hover->setHitTestVisible(false);
     bindItemHover(*button, *hover);
     button->setOnClick([this, direction](const auto&) {
@@ -379,7 +379,9 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
   });
   area->setTooltipPlacement(tooltipPlacementAwayFromEdge(m_position));
   const auto foreground = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-  area->addChild(ui::box({.out = &item.hover, .radius = std::min(m_size.pitch, m_size.cross) * .4F, .visible = false}));
+  area->addChild(
+      ui::box({.out = &item.hover, .styleRadius = std::min(m_size.pitch, m_size.cross) * .4F, .visible = false})
+  );
   item.hover->setHitTestVisible(false);
   const float inset = centered(m_size.cross, m_size.icon);
   item.icon = m_art.add(
@@ -406,7 +408,10 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
     label->measure(renderer);
     const float width = std::min(m_size.icon * peak, std::max(badgeSize, label->width() + 4 * peak));
     auto badge = ui::box(
-        {.fill = colorSpecFromRole(ColorRole::Primary), .radius = badgeSize / 2, .width = width, .height = badgeSize}
+        {.fill = colorSpecFromRole(ColorRole::Primary),
+         .styleRadius = badgeSize / 2,
+         .width = width,
+         .height = badgeSize}
     );
     badge->setPosition(m_size.icon - width, 0);
     badge->setTransformOrigin(width, 0);
@@ -416,7 +421,7 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
     item.icon->addChild(std::move(badge));
   }
   if (!tile.members.empty()) {
-    area->addChild(ui::box({.out = &item.mark, .radius = 2.F}));
+    area->addChild(ui::box({.out = &item.mark, .styleRadius = 2.F}));
     item.mark->setHitTestVisible(false);
   }
   if (m_options.showWindowTitle && !m_vertical && !m_options.grouped()) {
@@ -531,7 +536,10 @@ void DockWidget::addGroup(std::size_t index) {
     const float dot = std::min(4 * contentScale(), m_size.cross * .3F);
     for (std::size_t i = 0; i < group.count; ++i) {
       auto mark = ui::box(
-          {.fill = colorSpecFromRole(ColorRole::OnSurfaceVariant), .radius = dot * .5F, .width = dot, .height = dot}
+          {.fill = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+           .styleRadius = dot * .5F,
+           .width = dot,
+           .height = dot}
       );
       view.dots->addChild(std::move(mark));
     }

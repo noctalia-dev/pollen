@@ -283,7 +283,6 @@ struct ShellConfig {
   bool readlineShortcuts = false;
   AnimationConfig animation;
   std::string avatarPath;
-  bool circularAvatar = true;
   bool showLocation = true;
   AppIconSource appIconSource = AppIconSource::DESKTOP;
   std::optional<ColorSpec> appIconColor;

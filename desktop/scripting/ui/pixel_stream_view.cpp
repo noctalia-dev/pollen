@@ -134,7 +134,7 @@ void PixelStreamView::setPath(const std::string& path) {
   markLayoutDirty();
 }
 
-void PixelStreamView::setRadius(float radius) { m_image->setRadius(radius); }
+void PixelStreamView::setRadius(float radius) { m_image->setStyleRadius(radius); }
 
 void PixelStreamView::setFit(ImageFit fit) {
   if (fit == m_fit) {

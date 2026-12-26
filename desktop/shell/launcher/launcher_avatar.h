@@ -15,7 +15,7 @@ class LauncherAvatar {
 public:
   LauncherAvatar(const ConfigService& config, const AccountsService* accounts);
 
-  std::unique_ptr<Flex> create(float scale, float size, float fallbackGlyphSize);
+  std::unique_ptr<Flex> create(float size, float fallbackGlyphSize);
   // Follows the configured picture. Needs create() first.
   void sync(Renderer& renderer);
   // The scene is about to be destroyed.
@@ -26,7 +26,6 @@ private:
 
   const ConfigService& m_config;
   const AccountsService* m_accounts;
-  float m_scale = 1.0F;
   Image* m_image = nullptr;
   Glyph* m_fallback = nullptr;
   std::string m_path;

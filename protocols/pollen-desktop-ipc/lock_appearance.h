@@ -5,6 +5,7 @@ namespace pollen::desktop::ipc::appearance {
   inline constexpr auto defaultPath = "default_path";
   inline constexpr auto timeFormat = "time_format";
   inline constexpr auto dateFormat = "date_format";
+  inline constexpr auto cornerRadiusScale = "corner_radius_scale";
   inline constexpr auto passwordStyle = "password_style";
 
   inline constexpr auto defaultStyle = "default";

@@ -135,7 +135,7 @@ std::unique_ptr<Box> makeListDropIndicator(float scale, Box** out) {
   return ui::box({
       .out = out,
       .fill = colorSpecFromRole(ColorRole::Primary),
-      .radius = std::max(1.0F, 1.5F * scale),
+      .styleRadius = std::max(1.0F, 1.5F * scale),
       .visible = false,
       .participatesInLayout = false,
       .configure = [](Box& box) { box.setZIndex(10); },

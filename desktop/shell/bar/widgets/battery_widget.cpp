@@ -267,23 +267,23 @@ void BatteryWidget::layoutGraphicMode(Renderer& renderer) {
   const float bodyX = m_isVertical ? std::round((rootW - batteryW) * 0.5F) : 0.0F;
   const float bodyY = m_isVertical ? termW : std::round((rootH - batteryH) * 0.5F);
 
-  m_bodyBg->setRadius(cornerR);
+  m_bodyBg->setStyleRadius(cornerR);
   m_bodyBg->setPosition(bodyX, bodyY);
   m_bodyBg->setSize(batteryW, batteryH);
 
   // Square where the nub meets the body so it seats flush; only the outer corners round.
   const float nubR = cornerR * 0.5F;
   if (m_isVertical) {
-    m_terminalNub->setRadii(Radii{nubR, nubR, 0.0F, 0.0F});
+    m_terminalNub->setStyleRadii(Radii{nubR, nubR, 0.0F, 0.0F});
     m_terminalNub->setPosition(bodyX + std::round((batteryW - termH) * 0.5F), 0.0F);
     m_terminalNub->setSize(termH, termW);
   } else {
-    m_terminalNub->setRadii(Radii{0.0F, nubR, nubR, 0.0F});
+    m_terminalNub->setStyleRadii(Radii{0.0F, nubR, nubR, 0.0F});
     m_terminalNub->setPosition(batteryW, bodyY + std::round((batteryH - termH) * 0.5F));
     m_terminalNub->setSize(termW, termH);
   }
 
-  m_fillRect->setRadius(cornerR);
+  m_fillRect->setStyleRadius(cornerR);
   m_fillRect->setSize(batteryW, batteryH);
   updateFillGeometry();
 

@@ -43,6 +43,7 @@ nlohmann::json wallpaper::lockAppearance(const ConfigService& config, std::span<
   const auto& paths = config.wallpaper();
   nlohmann::json reply{
       {wire::timeFormat, shell.timeFormat},
+      {wire::cornerRadiusScale, shell.cornerRadiusScale},
       {wire::dateFormat, shell.dateFormat},
       {wire::passwordStyle, enumToKey(kPasswordMaskStyles, shell.passwordMaskStyle)},
       {wire::defaultPath, settings.enabled ? paths.defaultPath() : std::string{}},

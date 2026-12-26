@@ -88,6 +88,7 @@ namespace pollen::desktop::ipc {
     std::string timeFormat;
     std::string dateFormat;
     std::string passwordStyle;
+    float cornerRadiusScale = 1.0F;
   };
   std::expected<LockAppearance, std::string> lockAppearance(std::string_view socket, Deadline deadline);
   Reply command(

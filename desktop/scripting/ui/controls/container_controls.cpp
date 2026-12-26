@@ -192,10 +192,9 @@ namespace ui {
         flex.clearFill();
       }
       if (const double* radius = numProp(desired, "radius")) {
-        flex.setRadius(ctx.scaled(*radius));
+        flex.setStyleRadius(ctx.scaled(*radius));
       } else {
-        // clearRadius, not setRadius(0): setRadius would create the
-        // background RectNode even for containers that never had styling.
+        // Clearing avoids creating a background for unstyled containers.
         flex.clearRadius();
       }
       if (auto border = parseColor(desired, "border")) {
@@ -347,9 +346,9 @@ namespace ui {
         zone->clearZoneFill();
       }
       if (const double* radius = numProp(desired, "radius")) {
-        zone->setZoneRadius(Style::scaledRadius(static_cast<float>(*radius), ctx.scale));
+        zone->setZoneRadius(ctx.scaled(*radius));
       } else {
-        zone->clearZoneRadius(Style::scaledRadiusSm(ctx.scale));
+        zone->clearZoneRadius(Style::radiusSm * ctx.scale);
       }
       if (auto border = parseColor(desired, "border")) {
         const double* borderWidth = numProp(desired, "borderWidth");
@@ -402,12 +401,10 @@ namespace ui {
           scroll->clearFill();
         }
         if (const double* radius = numProp(desired, "radius")) {
-          scroll->setRadius(ctx.scaled(*radius));
+          scroll->setStyleRadius(ctx.scaled(*radius));
         } else {
-          // ScrollView's default radius is scaledRadiusMd(), not 0: resetting
-          // to 0 on the first render would square off every scroll that only
-          // sets a fill.
-          scroll->setRadius(Style::scaledRadiusMd());
+          // Restore the ScrollView's default even when the script only specifies a fill.
+          scroll->setStyleRadius(Style::radiusMd);
         }
         if (auto border = parseColor(desired, "border")) {
           const double* borderWidth = numProp(desired, "borderWidth");

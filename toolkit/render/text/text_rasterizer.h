@@ -38,7 +38,9 @@ namespace text {
   // coverage so the color is applied via u_tint at draw time. When false,
   // rasterizes as CAIRO_FORMAT_ARGB32 with `color` as the default ink for
   // color markup and COLR emoji content.
-  RasterizedText
-  rasterizeText(PangoLayout* layout, const Color& color, bool tinted, int maxTextureSize, TextureManager& textures);
+  RasterizedText rasterizeText(
+      PangoLayout* layout, const Color& color, bool tinted, float codeRadiusScale, int maxTextureSize,
+      TextureManager& textures
+  );
 
 } // namespace text

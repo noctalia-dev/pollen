@@ -5,6 +5,7 @@
 #include "net/http_client.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/lock_appearance.h"
 #include "pollen-desktop-ipc/palette.h"
 #include "shell/wallpaper/wallpaper_ipc.h"
 #include "test_check.h"
@@ -49,7 +50,7 @@ namespace {
     commands.bindRequest(ipc::cmd::lockAppearance, [&](const json&) -> IpcService::Result { return snapshot; });
     pollen::desktop::DesktopIpcServer server(socket, commands);
     TEST_CHECK(server.start());
-    std::jthread loop([&](std::stop_token stop) {
+    std::jthread loop([&](const std::stop_token& stop) {
       std::vector<pollfd> fds;
       while (!stop.stop_requested()) {
         fds.clear();
@@ -75,6 +76,7 @@ void checkLockAppearance(ConfigService& config, const std::filesystem::path& roo
 time_format = "%T"
 date_format = "%F"
 password_style = "random"
+corner_radius_scale = 0.5
 [wallpaper.default]
 path = "color:#123456"
 [wallpaper.monitors.DP-1]
@@ -88,12 +90,25 @@ enabled = false
   outputs[1].connectorName = "DP-2";
   outputs[2].connectorName = "DP-3";
   auto snapshot = wallpaper::lockAppearance(config, outputs);
-  TEST_CHECK(snapshot.size() == 5 && !snapshot.contains("shell"));
+  TEST_CHECK(snapshot.size() == 6 && !snapshot.contains("shell"));
   auto reply = query(socket, snapshot);
   TEST_CHECK(reply && reply->timeFormat == "%T" && reply->dateFormat == "%F" && reply->passwordStyle == "random");
   TEST_CHECK(reply->defaultPath == "color:#123456" && reply->wallpapers.at("DP-3") == reply->defaultPath);
   TEST_CHECK(reply->wallpapers.at("DP-1") == (root / "My wallpaper.png").string());
   TEST_CHECK(reply->wallpapers.at("DP-2").empty());
+
+  TEST_CHECK(reply->cornerRadiusScale == 0.5F);
+  snapshot.erase(ipc::appearance::cornerRadiusScale);
+  reply = query(socket, snapshot);
+  TEST_CHECK(reply && reply->cornerRadiusScale == 1.0F);
+  auto& scale = snapshot[ipc::appearance::cornerRadiusScale];
+  scale = "bad";
+  TEST_CHECK(!query(socket, snapshot));
+  scale = 2.5;
+  TEST_CHECK(!query(socket, snapshot));
+  scale = 0.0;
+  reply = query(socket, snapshot);
+  TEST_CHECK(reply && reply->cornerRadiusScale == 0.0F);
 
   auto& path = snapshot.at("wallpapers").at("DP-1");
   path = 1;

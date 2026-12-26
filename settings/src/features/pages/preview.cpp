@@ -18,7 +18,7 @@ namespace pollen {
         const auto r = std::min({radius, width * .23F, height * .23F});
         if (layout == "Stacking") {
           auto shadow = ui::box(
-              {.fill = colorSpecFromRole(ColorRole::Shadow, .23F), .radius = r, .width = width, .height = height}
+              {.fill = colorSpecFromRole(ColorRole::Shadow, .23F), .styleRadius = r, .width = width, .height = height}
           );
           place(scene, std::move(shadow), x + left, y + top + 2);
         }

@@ -57,6 +57,17 @@ namespace {
 int main() {
   using namespace bar_interaction;
   UiPhaseScope layout(UiPhase::Layout);
+  Box highlightBox;
+  highlightIcon(highlightBox, 16.F, 0.F, 1.F);
+  for (const float scale : {0.F, .5F, 2.F, 1.F}) {
+    Style::setCornerRadiusScale(scale);
+    TEST_CHECK(highlightBox.style().radius == Radii(4.F * scale));
+    Box segment;
+    highlightSegment(segment, false, {0.F, 32.F}, 64.F, 26.F, 10.F * scale, 0.F, 1.F);
+    TEST_NEAR(segment.style().radius.tl, 10.F * scale, 0.001F);
+    TEST_NEAR(segment.style().radius.tr, Style::radiusSm * scale, 0.001F);
+  }
+
   for (bool vertical : {false, true}) {
     accordionHover(vertical, false);
     accordionHover(vertical, true);

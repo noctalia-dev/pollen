@@ -273,7 +273,7 @@ std::unique_ptr<Flex> SystemTab::create() {
                 {.out = &disk.bar,
                  .fill = colorSpecFromRole(ColorRole::Primary),
                  .track = colorSpecFromRole(ColorRole::OnSurface, 0.2F),
-                 .radius = scaled(Style::spaceSm) * 0.5F,
+                 .styleRadius = scaled(Style::spaceSm) * 0.5F,
                  .progress = 0,
                  .height = scaled(Style::spaceSm),
                  .flexGrow = 1.0F}

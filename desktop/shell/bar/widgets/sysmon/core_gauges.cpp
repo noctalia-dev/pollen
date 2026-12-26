@@ -61,7 +61,7 @@ namespace shell::sysmon {
     const float extent = count * thickness + (count - 1.0F) * kGap * contentScale;
     for (ProgressBar* gauge : m_gauges) {
       gauge->setOrientation(vertical ? ProgressBarOrientation::Horizontal : ProgressBarOrientation::Vertical);
-      gauge->setRadius(thickness / 2.0F);
+      gauge->setStyleRadius(thickness / 2.0F);
       gauge->setSize(vertical ? depth : thickness, vertical ? thickness : depth);
     }
     m_row->setDirection(vertical ? FlexDirection::Vertical : FlexDirection::Horizontal);

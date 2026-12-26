@@ -111,7 +111,7 @@ namespace {
     return ui::progressBar({
         .fill = progressColor(urgency),
         .track = clearColorSpec(),
-        .radius = height * 0.5F,
+        .styleRadius = height * 0.5F,
         .orientation = ProgressBarOrientation::HorizontalCentered,
         .width = std::max(0.0F, style.cardWidth - inset * 2.0F),
         .height = height,

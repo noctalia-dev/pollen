@@ -42,7 +42,6 @@ InputTextView::InputTextView(const EditBuffer& buffer, const InputArea& area)
       RoundedRectStyle{
           .fill = colorForRole(ColorRole::Primary),
           .fillMode = FillMode::Solid,
-          .radius = 2.0F,
       }
   );
   selection->setVisible(false);
@@ -60,7 +59,6 @@ InputTextView::InputTextView(const EditBuffer& buffer, const InputArea& area)
       RoundedRectStyle{
           .fill = colorForRole(ColorRole::Primary),
           .fillMode = FillMode::Solid,
-          .radius = 1.0F,
       }
   );
   caret->setVisible(false);
@@ -127,6 +125,7 @@ void InputTextView::setMultiline(bool multiline) {
 
 void InputTextView::setColors(const Colors& colors) {
   auto selectionStyle = m_selectionRect->style();
+  selectionStyle.radius = Style::scaledRadius(2.0F);
   selectionStyle.fill = colors.selection;
   m_selectionRect->setStyle(selectionStyle);
   for (RectNode* rect : m_selectionRects) {
@@ -134,6 +133,7 @@ void InputTextView::setColors(const Colors& colors) {
   }
 
   auto caretStyle = m_caret->style();
+  caretStyle.radius = Style::scaledRadius(1.0F);
   caretStyle.fill = colors.caret;
   m_caret->setStyle(caretStyle);
 

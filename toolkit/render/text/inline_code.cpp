@@ -109,7 +109,7 @@ namespace text {
 
   void drawInlineCodeBackgrounds(
       cairo_t* cr, PangoLayoutLine* line, const std::vector<std::pair<int, int>>& ranges, const Color& ink,
-      int layoutLeftPx, int topPx, int heightPx
+      int layoutLeftPx, int topPx, int heightPx, float radiusScale
   ) {
     if (ranges.empty()) {
       return;
@@ -120,7 +120,8 @@ namespace text {
     const double radius =
         static_cast<double>(pango_font_description_get_size(pango_layout_get_font_description(line->layout)))
         / PANGO_SCALE
-        * kCodeRadiusEm;
+        * kCodeRadiusEm
+        * radiusScale;
     // Pango extends a range that runs past either end of the line to the layout edge; clamp it to the line.
     const int lineStart = pango_layout_line_get_start_index(line);
     const int lineEnd = lineStart + pango_layout_line_get_length(line);
@@ -151,7 +152,7 @@ namespace text {
         const double left = layoutLeftPx + static_cast<double>(boxLeft) / PANGO_SCALE;
         const double width = static_cast<double>(boxRight - boxLeft) / PANGO_SCALE;
         if (width > 0) {
-          roundedRect(cr, left, top, width, height, std::min(radius, height / 2));
+          roundedRect(cr, left, top, width, height, std::min({radius, height / 2, width / 2}));
           cairo_fill(cr);
         }
       }

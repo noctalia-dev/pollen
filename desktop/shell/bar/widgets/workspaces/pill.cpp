@@ -196,7 +196,7 @@ namespace shell::workspaces {
         const float dotSize = metrics.dotSize;
         m_indicator->setPosition((width - dotSize) * 0.5F, (height - dotSize) * 0.5F);
         m_indicator->setFrameSize(dotSize, dotSize);
-        m_indicator->setRadius(dotSize * 0.5F);
+        m_indicator->setStyleRadius(dotSize * 0.5F);
       } else {
         m_indicator->setPosition(0.0F, 0.0F);
         m_indicator->setFrameSize(width, height);

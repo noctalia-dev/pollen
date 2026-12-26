@@ -73,7 +73,7 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
            .align = FlexAlign::Center,
            .justify = FlexJustify::Center,
            .fill = colorSpecFromRole(ColorRole::Primary),
-           .radius = checkSize * 0.5F,
+           .styleRadius = checkSize * 0.5F,
            .width = checkSize,
            .height = checkSize,
            .visible = false,

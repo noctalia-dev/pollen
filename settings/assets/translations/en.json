@@ -1493,7 +1493,7 @@
       "manage-accounts": "Manage users",
       "yours": "Your account",
       "others": "Other users",
-      "desktop": "Desktop appearance",
+      "desktop": "Desktop picture",
       "loading": "Loading accounts…",
       "desktop-only": "You can change your desktop picture here.",
       "unavailable": "AccountsService is unavailable. Account details and the login picture can’t be changed.",
@@ -1528,7 +1528,7 @@
       "denied": "The account change wasn’t authorized.",
       "incomplete": "The account was created, but the password wasn’t set. Choose Manage to set it.",
       "failed": "Couldn’t update the account. Check the account details and try again.",
-      "override-failed": "The login picture was saved. Reset Desktop appearance when the desktop is available to use it here too.",
+      "override-failed": "The login picture was saved. When the desktop is available, use Reset page under Users to show the login picture here too.",
       "saving": "Saving account changes…",
       "saved": "Account changes saved."
     },
@@ -2984,10 +2984,6 @@
           "description": "Draw outlines around section cards in desktop panels.",
           "label": "Card borders"
         },
-        "circular-avatar": {
-          "description": "Crop your picture to a circle.",
-          "label": "Round picture"
-        },
         "clipboard-auto-paste": {
           "description": "Choose the shortcut sent to the focused app.",
           "label": "Paste on selection"
@@ -3009,7 +3005,7 @@
           "label": "Keep items from closed apps"
         },
         "corner-radius-scale": {
-          "description": "Scale the corners of desktop controls and panels. 100% uses their default shapes. 0% makes them square.",
+          "description": "Adjust rounding on panels, bars, controls and pictures. 100% keeps their usual shapes. 0% makes them square.",
           "label": "Interface rounding scale"
         },
         "date-format": {

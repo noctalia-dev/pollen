@@ -43,7 +43,7 @@ namespace pollen {
     constexpr float height = 116;
     auto header = box(ColorRole::SurfaceContainerLow, width, height, Style::radiusXl);
     const float w = std::min(460.F, width * .54F);
-    auto image = ui::image({.fit = ImageFit::Cover, .radius = Style::radiusXl, .width = w, .height = height});
+    auto image = ui::image({.fit = ImageFit::Cover, .styleRadius = Style::radiusXl, .width = w, .height = height});
     if (setIllustration(renderer, *image, "banners/" + domain.id + ".svg", 920)) {
       place(*header, std::move(image), width - w, 0);
     }

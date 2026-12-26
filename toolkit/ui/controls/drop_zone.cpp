@@ -137,7 +137,7 @@ void DropZone::setZoneRadius(float radius) {
   m_zoneRadius = std::max(0.0F, radius);
   m_idleRadius = m_zoneRadius;
   m_radiusApplied = true;
-  Flex::setRadius(m_dragOver ? m_zoneRadius : m_idleRadius);
+  Flex::setStyleRadius(m_dragOver ? m_zoneRadius : m_idleRadius);
 }
 
 void DropZone::clearZoneRadius(float dragRadius) {
@@ -145,7 +145,7 @@ void DropZone::clearZoneRadius(float dragRadius) {
   m_idleRadius = 0.0F;
   if (m_radiusApplied || m_dragOver) {
     m_radiusApplied = true;
-    Flex::setRadius(m_dragOver ? m_zoneRadius : m_idleRadius);
+    Flex::setStyleRadius(m_dragOver ? m_zoneRadius : m_idleRadius);
   }
 }
 
@@ -226,13 +226,13 @@ bool DropZone::accepts(std::string_view dragType) const {
 void DropZone::applyVisualState() {
   if (m_dragOver) {
     m_radiusApplied = true;
-    Flex::setRadius(m_zoneRadius);
+    Flex::setStyleRadius(m_zoneRadius);
     Flex::setFill(selectionFill());
     Flex::setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth);
     return;
   }
   if (m_radiusApplied) {
-    Flex::setRadius(m_idleRadius);
+    Flex::setStyleRadius(m_idleRadius);
   }
   if (m_hasZoneFill) {
     Flex::setFill(m_zoneFill);

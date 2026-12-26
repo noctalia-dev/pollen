@@ -5,6 +5,7 @@
 #include "notification/notification_manager.h"
 #include "render/core/color.h"
 #include "shell/wayland/clipboard_service.h"
+#include "ui/style.h"
 
 #include <algorithm>
 #include <array>
@@ -14,10 +15,12 @@ namespace {
 
   constexpr Logger kLog("screenshot");
 
-  NotificationImageData colorDiscImage(const Color& color) {
+  NotificationImageData colorSwatchImage(const Color& color) {
     constexpr int kSize = 64;
     constexpr float kCenter = static_cast<float>(kSize) * 0.5F;
-    constexpr float kRadius = kCenter - 1.0F;
+    constexpr float kHalfSize = kCenter - 1.0F;
+    const float radius = std::min(kHalfSize, Style::scaledRadius(kHalfSize));
+    const float inset = kHalfSize - radius;
     constexpr float kRingWidth = 2.0F;
     constexpr float kRingMix = 0.35F;
 
@@ -38,9 +41,13 @@ namespace {
       for (int x = 0; x < kSize; ++x) {
         const float dx = static_cast<float>(x) + 0.5F - kCenter;
         const float dy = static_cast<float>(y) + 0.5F - kCenter;
-        const float distance = std::sqrt((dx * dx) + (dy * dy));
-        const float coverage = std::clamp(kRadius - distance + 0.5F, 0.0F, 1.0F);
-        const float ring = std::clamp(distance - (kRadius - kRingWidth) + 0.5F, 0.0F, 1.0F) * kRingMix;
+        // Signed distance to the rounded swatch keeps the border the same width at every scale.
+        const float xEdge = std::abs(dx) - inset;
+        const float yEdge = std::abs(dy) - inset;
+        const float distance =
+            std::hypot(std::max(xEdge, 0.0F), std::max(yEdge, 0.0F)) + std::min(std::max(xEdge, yEdge), 0.0F) - radius;
+        const float coverage = std::clamp(0.5F - distance, 0.0F, 1.0F);
+        const float ring = std::clamp(distance + kRingWidth + 0.5F, 0.0F, 1.0F) * kRingMix;
         auto* out = image.data.data() + ((static_cast<std::size_t>(y) * kSize) + static_cast<std::size_t>(x)) * 4U;
         for (std::size_t c = 0; c < fill.size(); ++c) {
           out[c] = static_cast<std::uint8_t>(std::lround(fill[c] + ((ringTarget - fill[c]) * ring)));
@@ -63,13 +70,13 @@ namespace screenshot {
       // The body still carries the value so the pick is not lost.
       notifications.addInternal(
           "Pollen Desktop", i18n::tr("bar.color-picker.copy-failed"), std::move(hex), Urgency::Critical,
-          kDefaultNotificationTimeout, std::nullopt, colorDiscImage(color)
+          kDefaultNotificationTimeout, std::nullopt, colorSwatchImage(color)
       );
       return;
     }
     notifications.addInternal(
         "Pollen Desktop", i18n::tr("bar.color-picker.copied"), std::move(hex), Urgency::Low,
-        kDefaultNotificationTimeout, std::nullopt, colorDiscImage(color)
+        kDefaultNotificationTimeout, std::nullopt, colorSwatchImage(color)
     );
   }
 

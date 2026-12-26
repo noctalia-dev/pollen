@@ -88,7 +88,7 @@ void ColorSwatchPreviewStrip::syncGeometry() {
 
   const float width = preferredWidth();
   const float capsuleRadius = m_height * 0.5F;
-  setRadius(capsuleRadius);
+  setStyleRadius(capsuleRadius);
   setMinWidth(width);
   setMinHeight(m_height);
   setFrameSize(width, m_height);
@@ -106,6 +106,6 @@ void ColorSwatchPreviewStrip::positionSwatches(float height) {
     swatch->setPosition(
         m_paddingX + static_cast<float>(i) * (m_discSize + m_gap), std::round((height - m_discSize) * 0.5F)
     );
-    swatch->setRadii(Radii{discRadius});
+    swatch->setStyleRadius(discRadius);
   }
 }

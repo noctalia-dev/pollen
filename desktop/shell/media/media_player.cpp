@@ -256,7 +256,7 @@ void MediaPlayer::applyScale() {
     button->setMinHeight(size);
     button->setGlyphSize(Style::baseGlyphSize * (primary ? 1.5F : 1.25F) * m_scale);
     button->setPadding(Style::spaceSm * m_scale);
-    button->setRadius(size / 2);
+    button->setStyleRadius(size / 2);
   }
 }
 
@@ -357,7 +357,7 @@ void MediaPlayer::update(Renderer& renderer) {
 std::optional<MprisPlayerInfo> MediaPlayer::currentPlayer(Clock::time_point now) {
   auto active = m_mpris != nullptr ? m_mpris->activePlayer() : std::nullopt;
   if (active) {
-    m_lastPlayer = active;
+    m_lastPlayer = std::move(active);
     m_lastPlayerSeenAt = now;
   } else if (m_lastPlayer && now - m_lastPlayerSeenAt > kNoActivePlayerGrace) {
     // Until then, keep showing the last player to hide transient MPRIS discovery gaps.

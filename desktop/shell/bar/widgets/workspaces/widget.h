@@ -72,6 +72,7 @@ private:
   bool m_iconColorizeRefreshPending = false;
   std::uint64_t m_textMetricsGeneration = 0;
   Signal<>::ScopedConnection m_appIconColorizeConn;
+  Signal<>::ScopedConnection m_roundingConn;
 
   Box* m_hoverOverlay = nullptr;
   InputArea* m_hoveredArea = nullptr;

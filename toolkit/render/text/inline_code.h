@@ -22,7 +22,7 @@ namespace text {
   // `layoutLeftPx` is where the layout's x = 0 falls, `topPx` and `heightPx` span the line.
   void drawInlineCodeBackgrounds(
       cairo_t* cr, PangoLayoutLine* line, const std::vector<std::pair<int, int>>& ranges, const Color& ink,
-      int layoutLeftPx, int topPx, int heightPx
+      int layoutLeftPx, int topPx, int heightPx, float radiusScale
   );
 
 } // namespace text

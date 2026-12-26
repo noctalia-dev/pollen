@@ -229,6 +229,7 @@ namespace pollen::desktop::ipc {
     data.at(appearance::timeFormat).get_to(snapshot.timeFormat);
     data.at(appearance::dateFormat).get_to(snapshot.dateFormat);
     data.at(appearance::passwordStyle).get_to(snapshot.passwordStyle);
+    snapshot.cornerRadiusScale = data.value(appearance::cornerRadiusScale, 1.0F);
   }
 
   std::expected<LockAppearance, std::string> lockAppearance(std::string_view socket, Deadline deadline) {
@@ -236,6 +237,8 @@ namespace pollen::desktop::ipc {
     auto reply = queryObject<LockAppearance>(socket, {{"cmd", cmd::lockAppearance}}, deadline, invalid);
     if (reply) {
       if ((reply->passwordStyle != appearance::defaultStyle && reply->passwordStyle != appearance::randomStyle)
+          || reply->cornerRadiusScale < 0.0F
+          || reply->cornerRadiusScale > 2.0F
           || reply->timeFormat.contains('\0')
           || reply->dateFormat.contains('\0')
           || reply->defaultPath.contains('\0')) {

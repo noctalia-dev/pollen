@@ -53,6 +53,7 @@ private:
   RectNode* m_lowThumb = nullptr;
   RectNode* m_highThumb = nullptr;
   InputArea* m_inputArea = nullptr;
+  Signal<>::ScopedConnection m_roundingConn;
 
   std::function<void(double)> m_onLowChanged;
   std::function<void(double)> m_onHighChanged;
