@@ -221,16 +221,17 @@ void Application::initInputDispatch() {
     if (m_desktopWidgetsController.onPointerEvent(event)) {
       return;
     }
-    if (m_desktopMenu.onPointerEvent(event) || m_desktopIcons.onPointerEvent(event)) {
-      return;
-    }
-    if (m_wallpaper.onPointerEvent(event)) {
-      return;
-    }
+    // Tray and bar menus close on a press elsewhere, so they must see it before the desktop consumes it.
     if (m_trayMenu.onPointerEvent(event)) {
       return;
     }
     if (m_bar.onPointerEvent(event)) {
+      return;
+    }
+    if (m_desktopMenu.onPointerEvent(event) || m_desktopIcons.onPointerEvent(event)) {
+      return;
+    }
+    if (m_wallpaper.onPointerEvent(event)) {
       return;
     }
     if (m_panelManager.onPointerEvent(event)) {
