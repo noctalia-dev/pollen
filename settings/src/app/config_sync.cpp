@@ -249,9 +249,11 @@ namespace pollen {
     } else if (m_umbrielFailure) {
       add(Backend::Umbriel, Operation::Load, i18n::tr("settings.window.load-failed"));
     } else if (!m_umbriel.writable()) {
+      // ${HOME} because shared systemd units expand it per user, but expand neither ~ nor ${VAR:-default}.
       result.push_back(
           {i18n::tr(
-               "settings.window.enable-overrides", "command", "umbriel --overrides ~/.local/state/pollen/umbriel.toml"
+               "settings.window.enable-overrides", "command",
+               R"(umbriel --overrides "${HOME}/.local/state/pollen/umbriel.toml")"
            ),
            {},
            {}}
