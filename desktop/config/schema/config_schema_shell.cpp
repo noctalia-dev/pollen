@@ -399,6 +399,7 @@ namespace pollen::desktop::config::schema {
         field(&ShellConfig::umbrielOverviewCloseOnLaunchEnabled, "umbriel_overview_close_on_launch_enabled"),
         enumField(&ShellConfig::passwordMaskStyle, "password_style", kPasswordMaskStyles),
         field(&ShellConfig::readlineShortcuts, "readline_shortcuts"),
+        field(&ShellConfig::settingsAlwaysExpanded, "settings_always_expanded"),
         field(&ShellConfig::showLocation, "show_location"),
         enumField(&ShellConfig::appIconSource, "app_icon_source", kAppIconSources),
         colorSpecField(&ShellConfig::appIconColor, "app_icon_color", /*alwaysEmit=*/false),

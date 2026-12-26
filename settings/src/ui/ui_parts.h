@@ -107,6 +107,11 @@ namespace pollen::parts {
     box->addChild(std::move(label));
     return box;
   }
+  // Shared by every row of a card, so mixed rows keep one rhythm.
+  inline void padRow(Flex& line) {
+    line.setPadding(Style::spaceSm, Style::spaceMd);
+    line.setMinHeight(52);
+  }
   // A card row that opens another surface or page.
   inline auto linkRow(std::unique_ptr<Node> leading, std::string_view label, std::function<void()> open) {
     auto title = text(label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
@@ -114,7 +119,7 @@ namespace pollen::parts {
     auto chevron = icon("chevron-right", Style::fontSizeTitle);
     ActionOverlayOptions options{.style = {}, .parts = {{title.get()}, {chevron.get(), ColorRole::OnSurfaceVariant}}};
     auto line = row(Style::spaceMd);
-    line->setPadding(Style::spaceMd);
+    padRow(*line);
     // Follows the card's corners, 3 px inside them.
     line->setRadius(std::max(0.0F, Style::scaledRadiusLg() - 3));
     if (leading) {
@@ -329,6 +334,7 @@ namespace pollen::parts {
   }
   inline std::string selected(const Model& m, std::string_view id) { return std::get<std::string>(m.get(id)); }
   inline bool enabled(const Model& m, std::string_view id) { return std::get<bool>(m.get(id)); }
+  inline bool alwaysExpanded(const Model& m) { return enabled(m, "shell.settings_always_expanded"); }
   inline std::unique_ptr<Flex>
   copyBlock(std::string_view title, std::string_view subtitle, float titleSize = Style::fontSizeTitle) {
     auto copy = column(Style::spaceXs);
@@ -362,7 +368,7 @@ namespace pollen::parts {
 
   inline auto fieldRow(std::string_view title, std::string_view hint = {}) {
     auto line = row(Style::spaceMd);
-    line->setPadding(Style::spaceMd);
+    padRow(*line);
     line->addChild(copyBlock(title, hint, Style::fontSizeBody));
     return line;
   }

@@ -115,8 +115,8 @@ namespace pollen {
     return true;
   }
 
-  void BluetoothPage::addPaired(Flex& body) {
-    auto& devices = subgroup(body, {});
+  void BluetoothPage::addPaired(Flex& body, std::string_view title) {
+    auto& devices = subgroup(body, title);
     for (const auto& device : m_status->devices) {
       addDevice(devices, device);
     }
@@ -183,7 +183,7 @@ namespace pollen {
     const auto adapter = status.active;
     const auto key = adapter + "." + address;
     auto line = row(Style::spaceMd);
-    line->setPadding(Style::spaceMd);
+    padRow(*line);
     line->addChild(icon(device.glyph));
     line->addChild(copyBlock(device.name, {}, Style::fontSizeBody));
     const bool expanded = m_expanded == key;

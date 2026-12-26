@@ -326,7 +326,12 @@ namespace pollen {
       summary->addChild(fieldRow(i18n::tr("settings.network.profiles"), p.summary()));
       more = [this](Flex& body) { m_host.network.addList(body); };
     } else if (p.extra == PageExtra::Bluetooth && m_host.bluetooth.addPreferences(*summary)) {
-      more = [this](Flex& body) { m_host.bluetooth.addPaired(body); };
+      more = [this](Flex& body) {
+        // Without a header to unfold, the list needs its own title.
+        m_host.bluetooth.addPaired(
+            body, alwaysExpanded(m_page.model) ? i18n::tr("settings.bluetooth.paired") : std::string{}
+        );
+      };
     } else if (!rest.empty()) {
       more = [this, rest = std::move(rest)](Flex& body) mutable {
         std::ranges::stable_partition(rest, [](const Setting* field) { return !field->placeholder(); });
@@ -368,7 +373,7 @@ namespace pollen {
     if (bars) {
       summary->addChild(sharedAppearanceRow());
     }
-    addOptionSection(content, m_page.navigation, p, std::move(heading), std::move(summary), std::move(more));
+    addOptionSection(content, m_page, p, std::move(heading), std::move(summary), std::move(more));
   }
 
   void Pages::results(Flex& content) {

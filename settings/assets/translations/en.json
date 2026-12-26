@@ -3200,6 +3200,10 @@
           "description": "Draw drop shadows behind popups and dropdowns.",
           "label": "Popup shadows"
         },
+        "settings-always-expanded": {
+          "description": "Keep every section in Settings open instead of using Show more.",
+          "label": "Always show all settings"
+        },
         "screen-corners": {
           "enabled": {
             "description": "Round the screen corners with a black overlay.",

@@ -17,7 +17,7 @@ namespace pollen {
   public:
     BluetoothPage(PageHost page, SettingControls& controls);
     bool addPreferences(Flex& summary);
-    void addPaired(Flex& body);
+    void addPaired(Flex& body, std::string_view title);
     void refresh() { m_state.refresh(); }
 
   private:

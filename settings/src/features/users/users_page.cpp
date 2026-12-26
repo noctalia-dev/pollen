@@ -192,7 +192,7 @@ namespace pollen {
     const auto self = user.current();
     const auto expanded = self || m_expanded == user.id;
     auto identity = row(Style::spaceMd);
-    identity->setPadding(Style::spaceMd);
+    padRow(*identity);
     const auto person = self ? profile() : user.profile;
     identity->addChild(avatar(renderer, person, self ? 58 : 40));
     auto status = user.login
@@ -295,7 +295,7 @@ namespace pollen {
       account(own, renderer, *self);
     } else {
       auto identity = row(Style::spaceMd);
-      identity->setPadding(Style::spaceMd);
+      padRow(*identity);
       auto person = profile();
       identity->addChild(avatar(renderer, person, 58));
       identity->addChild(

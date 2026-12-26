@@ -97,7 +97,10 @@ namespace pollen {
       }
       addOptionCard(
           content, std::move(heading), std::move(summary), std::move(more),
-          {.id = "shortcut-group-" + id, .expanded = m_expanded.contains(id), .onToggle = [this, id](bool open) {
+          {.id = "shortcut-group-" + id,
+           .always = alwaysExpanded(m_host.model),
+           .expanded = m_expanded.contains(id),
+           .onToggle = [this, id](bool open) {
              if (open) {
                m_expanded.insert(id);
              } else {

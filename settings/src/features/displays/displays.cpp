@@ -102,7 +102,7 @@ namespace pollen {
       const bool enabled = model.displayEnabled(i);
       const bool selectable = enabled && model.canDisableDisplay(i);
       auto line = row(Style::spaceMd);
-      line->setPadding(Style::spaceMd);
+      padRow(*line);
       line->setStyleRadius(Style::radiusMd);
       auto glyph = icon("device-desktop", Style::fontSizeHeader, ColorRole::OnSurfaceVariant);
       auto title =

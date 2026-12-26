@@ -525,7 +525,8 @@ namespace pollen {
     if (ready && extra == PageExtra::SystemClock) {
       m_time.refresh();
     }
-    if (m_network.pending() || (connections && m_navigation.isExpanded(desktop::ipc::network::page))) {
+    if (m_network.pending()
+        || (connections && (alwaysExpanded(m_model) || m_navigation.isExpanded(desktop::ipc::network::page)))) {
       m_network.refresh();
     }
   }

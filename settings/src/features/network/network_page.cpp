@@ -112,7 +112,7 @@ namespace pollen {
     }
     for (const auto& profile : status->profiles) {
       auto line = row(Style::spaceMd);
-      line->setPadding(Style::spaceMd);
+      padRow(*line);
       line->setStyleRadius(Style::radiusMd);
       auto glyph = icon(kindIcon(profile.kind));
       auto title = text(profile.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);

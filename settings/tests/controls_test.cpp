@@ -17,6 +17,7 @@
 #include "ui/controls/drop_zone.h"
 #include "ui/drag_drop_controller.h"
 #include "ui/font_control.h"
+#include "ui/option_section.h"
 #include "ui/ui_parts.h"
 #include "ui_test_renderer.h"
 
@@ -474,6 +475,19 @@ namespace {
     TEST_CHECK(scale.invalid() && model.get(zoom) == Value{175});
   }
 
+  void alwaysExpandedSection() {
+    const auto rows = [](bool always) {
+      int filled = 0;
+      auto content = parts::column(0);
+      parts::addOptionCard(
+          *content, parts::row(), parts::column(0), [&](Flex&) { ++filled; },
+          {.id = "test", .always = always, .expanded = false, .onToggle = [](bool) {}}
+      );
+      return filled;
+    };
+    TEST_CHECK(rows(false) == 0 && rows(true) == 1);
+  }
+
   void registeredSliders() {
     Model model;
     const auto& gap = setting("layout.gap");
@@ -621,6 +635,7 @@ int main() {
   dragDisplay();
   workspaceTiles();
   sliderValues();
+  alwaysExpandedSection();
   registeredSliders();
   toggles();
   fonts();

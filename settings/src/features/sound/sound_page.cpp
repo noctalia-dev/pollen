@@ -144,7 +144,7 @@ namespace pollen {
       };
     }
     addOptionSection(
-        content, m_page.navigation, page(m_page.navigation.location().page), std::move(header), std::move(summary),
+        content, m_page, page(m_page.navigation.location().page), std::move(header), std::move(summary),
         std::move(more), [this] {
           if (m_test) {
             stopTest();
@@ -161,7 +161,7 @@ namespace pollen {
     const bool narrow = m_page.layout.width < 650.F;
     auto line = narrow ? column(Style::spaceSm) : fieldRow(title, hint);
     if (narrow) {
-      line->setPadding(Style::spaceMd);
+      padRow(*line);
       line->addChild(copyBlock(title, hint, Style::fontSizeBody));
     }
     const float width = narrow ? m_page.layout.width - 2 * (Style::spaceMd + kSectionInset)

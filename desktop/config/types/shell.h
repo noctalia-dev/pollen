@@ -281,6 +281,8 @@ struct ShellConfig {
   PasswordMaskStyle passwordMaskStyle = PasswordMaskStyle::CircleFilled;
   /// Readline-style editing shortcuts in every text input (Ctrl+A moves to the start instead of selecting all).
   bool readlineShortcuts = false;
+  /// Read by the Settings app: show every section in full instead of behind "Show more".
+  bool settingsAlwaysExpanded = false;
   AnimationConfig animation;
   std::string avatarPath;
   bool showLocation = true;

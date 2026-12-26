@@ -172,7 +172,7 @@ namespace pollen {
   std::unique_ptr<Node> SettingControls::settingRow(const Setting& s) {
     if (!m_page.model.supported(s)) {
       auto line = row(Style::spaceSm);
-      line->setPadding(Style::spaceMd);
+      padRow(*line);
       line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), Style::fontSizeBody));
       markHighlight(*line, s);
       return line;
@@ -182,7 +182,7 @@ namespace pollen {
     }
     if (s.control == Control::List || s.control == Control::MultiSelect) {
       auto block = column(Style::spaceSm);
-      block->setPadding(Style::spaceMd);
+      padRow(*block);
       const bool community = s.id == "theme.templates.community_ids";
       if (s.id != "theme.templates.builtin_ids" && !community) {
         block->addChild(settingCopy(s));
@@ -240,8 +240,7 @@ namespace pollen {
     const auto* form = s.storage == Storage::Widget ? m_page.dialogs.body() : nullptr;
     const float rowWidth = form ? form->width() : m_page.layout.width;
     auto line = rowWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
-    line->setPadding(Style::spaceMd, Style::spaceMd);
-    line->setMinHeight(64);
+    padRow(*line);
     auto copy = settingCopy(s);
     if (rowWidth < 650) {
       copy->setFlexGrow(0);
@@ -553,7 +552,7 @@ namespace pollen {
     case Control::Application: {
       const auto current = apps::current(s.association);
       auto line = row(Style::spaceMd);
-      line->setPadding(Style::spaceMd);
+      padRow(*line);
       line->setRadius(std::max(0.F, Style::scaledRadiusLg() - 3));
       auto label = text(s.title(), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
       label->setFlexGrow(1);

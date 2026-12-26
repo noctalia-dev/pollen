@@ -936,20 +936,26 @@ namespace pollen {
         return;
       }
       const auto id = mouse ? "actions" : fields.front()->group;
+      const auto title = mouse ? i18n::tr("settings.widgets.mouse-actions") : fields.front()->sectionLabel;
+      auto fill = [this, fields = std::move(fields), mouse](Flex& rows, std::string_view heading) {
+        auto& group = optionGroup(rows, heading);
+        m_host.addSettingRows(group, fields);
+        if (mouse) {
+          addMouseActions(group);
+        }
+      };
+      if (alwaysExpanded(m_host.model)) {
+        fill(content, title);
+        return;
+      }
       auto section = std::make_unique<Collapsible>();
       section->setFlushHeader();
-      section->setHeader(
-          sectionTitle(mouse ? i18n::tr("settings.widgets.mouse-actions") : fields.front()->sectionLabel)
-      );
+      section->setHeader(sectionTitle(title));
       section->headerInput()->setTabFocusKey("widget-section-" + id);
       auto body = column(Style::spaceSm);
-      auto populate = [this, rows = body.get(), fields = std::move(fields), mouse] {
+      auto populate = [rows = body.get(), fill = std::move(fill)] {
         if (rows->children().empty()) {
-          auto& group = optionGroup(*rows, {});
-          m_host.addSettingRows(group, fields);
-          if (mouse) {
-            addMouseActions(group);
-          }
+          fill(*rows, {});
         }
       };
       section->setBody(std::move(body));

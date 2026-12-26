@@ -343,6 +343,9 @@ namespace pollen {
                 .labels(ChoiceSource::IconThemes)
                 .effect(Effect::Rebuild)
                 .asEssential(),
+            toggle("shell.settings_always_expanded", "appearance", "interface", O::Shell, false)
+                .effect(Effect::Rebuild)
+                .asEssential(),
             toggle("shell.button_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme),
             toggle("shell.input_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme),
             toggle("shell.popup_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme),
