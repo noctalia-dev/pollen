@@ -63,6 +63,37 @@ class DesktopConfig(unittest.TestCase):
         self.assertCountEqual(result.stdout.splitlines(), ['CONFIG_HOME override', 'CONFIG_HOME background',
                                                            'CONFIG_DIRS system', 'vendor vendor', 'literal $HOME %'])
 
+    def test_session_welcome(self):
+        self.env['GSETTINGS_BACKEND'] = 'memory'
+        state = self.overrides.with_name('state.toml')
+        system = self.root / 'CONFIG_DIRS/pollen'
+        system.mkdir()
+        (system / 'config.toml').write_text('[shell]\noffline_mode = true\n')
+
+        def sign_in():
+            self.cli('--session-appearance')
+            data = tomllib.loads(state.read_text()) if state.exists() else {}
+            return data.get('welcome', {}).get('status')
+
+        # Distribution defaults are not evidence of an existing user profile.
+        self.assertEqual(sign_in(), 'ready')
+        self.assertFalse(self.overrides.exists())
+        state.write_text('[welcome]\nstatus = "later"\n')
+        self.assertEqual(sign_in(), 'ready')
+
+        # Dismissal clears only the welcome section. Older profiles and user
+        # configuration without any saved state must also skip setup.
+        state.write_text('[other]\ncount = 4\n')
+        self.assertIsNone(sign_in())
+        self.assertEqual(tomllib.loads(state.read_text())['other']['count'], 4)
+        state.unlink()
+        self.overrides.write_text('[shell]\noffline_mode = true\n')
+        self.assertIsNone(sign_in())
+        self.overrides.unlink()
+        self.user.mkdir(exist_ok=True)
+        (self.user / 'config.toml').write_text('[shell]\noffline_mode = true\n')
+        self.assertIsNone(sign_in())
+
     def test_session_appearance(self):
         for key in ('QT_STYLE_OVERRIDE', 'QT_QPA_PLATFORMTHEME', 'KDE_SESSION_VERSION'):
             self.env.pop(key, None)

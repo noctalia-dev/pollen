@@ -73,6 +73,7 @@ again after changing build dependencies.
 Use `just run settings --page control-center` or `just run settings --page keybinds` to open a page
 directly. `just run settings --help` lists the page IDs. For an optimized build,
 use `just run settings release`. Inside `settings/`, use `just run` or `just run release`.
+To preview first-login setup from that directory, use `just run release --welcome` with Pollen Desktop and Umbriel running.
 
 See [Nix packaging](../packaging/nix/README.md) to build the packages or
 install Settings on NixOS.

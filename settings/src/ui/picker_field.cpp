@@ -119,6 +119,14 @@ namespace pollen::parts {
     });
   }
 
+  FileChooser::Options imageChooserOptions(std::string title, fs::path start) {
+    return {
+        .title = std::move(title),
+        .startDirectory = std::move(start),
+        .extensions = {".png", ".jpg", ".jpeg", ".webp", ".jxl", ".bmp", ".gif", ".svg", ".tga"}
+    };
+  }
+
   FileChooser::Options pathChooserOptions(const Setting& field, const std::string& path) {
     fs::path start = path;
     if (field.path != PathKind::Directory) {
@@ -132,12 +140,13 @@ namespace pollen::parts {
       const auto pictures = FileUtils::defaultPicturesDirectory();
       start = field.path == PathKind::Image && fs::is_directory(pictures, ec) ? pictures : fs::path(g_get_home_dir());
     }
+    if (field.path == PathKind::Image) {
+      return imageChooserOptions(field.title(), std::move(start));
+    }
     FileChooser::Options options{
         .title = field.title(), .startDirectory = std::move(start), .directory = field.path == PathKind::Directory
     };
-    if (field.path == PathKind::Image) {
-      options.extensions = {".png", ".jpg", ".jpeg", ".webp", ".jxl", ".bmp", ".gif", ".svg", ".tga"};
-    } else if (field.path == PathKind::File) {
+    if (field.path == PathKind::File) {
       options.extensions = field.widget->extensions;
     } else if (field.path == PathKind::Palette) {
       options.extensions = {".json"};

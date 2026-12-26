@@ -1,6 +1,7 @@
 #include "cli/desktop.h"
 
 #include "app/build_info.h"
+#include "app/settings_launcher.h"
 #include "cli/completions.h"
 #include "cli/help.h"
 #include "cli/parse.h"
@@ -80,6 +81,7 @@ namespace pollen::desktop::cli {
     // Private login step. Startup apps can run before the first Desktop frame.
     if (args.size() == 1 && first == "--session-appearance") {
       ConfigService config;
+      SettingsLauncher::prepareWelcome(config);
       theme::GtkThemeSync gtk(config);
       theme::QtColorScheme qt(config);
       theme::applyAppStyles(config, gtk, qt);

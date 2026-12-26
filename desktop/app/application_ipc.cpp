@@ -577,6 +577,12 @@ void Application::initIpc() {
   m_calendarAccounts.registerIpc(m_ipcService);
 
   namespace ipc = pollen::desktop::ipc;
+  m_ipcService.bindRequest(ipc::cmd::dismissWelcome, [this](const nlohmann::json&) -> IpcService::Result {
+    if (!SettingsLauncher::dismissWelcome(m_configService)) {
+      return std::unexpected("could not dismiss first-login setup");
+    }
+    return {};
+  });
   m_ipcService.bindRequest(ipc::cmd::defaultTerminal, [](const nlohmann::json& request) -> IpcService::Result {
     if (auto id = request.find("id"); id != request.end()) {
       if (!id->is_string()) {

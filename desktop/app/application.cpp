@@ -223,6 +223,7 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
 #endif
 
   m_mainLoop = std::make_unique<MainLoop>(m_wayland, m_bar, [this] { return currentPollSources(); });
+  SettingsLauncher::openWelcome(m_configService);
   if (startupReadyCallback) {
     startupReadyCallback();
   }

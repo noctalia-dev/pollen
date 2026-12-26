@@ -11,3 +11,8 @@ files = ["$UMBRIEL_DEFAULT_CONFIG"]
 "XF86AudioPrev" = { action = "spawn pollen-msg media-previous" }
 "XF86MonBrightnessUp" = { action = "spawn pollen-msg brightness-up" }
 "XF86MonBrightnessDown" = { action = "spawn pollen-msg brightness-down" }
+
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]Pollen[.]Welcome$"
+default_floating = true
+default_position = { anchor = "center", x = 0, y = 0 }

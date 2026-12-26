@@ -21,6 +21,7 @@
 #include "ui/style.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
+#include "welcome/window.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -66,10 +67,13 @@ namespace {
     return i18n::tr("ui.controls.key-names." + std::string(it->second));
   }
 
-  void loop(WaylandConnection& connection, pollen::SettingsWindow& window, AsyncTextureCache& images) {
+  void loop(
+      WaylandConnection& connection, AsyncTextureCache& images, const auto& running,
+      pollen::SettingsWindow* settings = nullptr
+  ) {
     auto* display = connection.display();
     auto& clipboard = connection.extension<pollen::Clipboard>();
-    while (window.running()) {
+    while (running()) {
       if (wl_display_dispatch_pending(display) < 0) {
         throw std::runtime_error("Wayland dispatch failed");
       }
@@ -81,7 +85,7 @@ namespace {
       connection.repeatTick();
       Surface::drainPendingFrameWork();
       Surface::drainPendingRenders();
-      if (!window.running()) {
+      if (!running()) {
         break;
       }
       if (wl_display_prepare_read(display) != 0) {
@@ -91,7 +95,9 @@ namespace {
       const auto imageFds = images.addPollFds(fds);
       const auto clipboardFds = clipboard.addPollFds(fds);
       const auto eventIndex = fds.size();
-      fds.push_back({window.desktopEventFd(), POLLIN, 0});
+      if (settings) {
+        fds.push_back({settings->desktopEventFd(), POLLIN, 0});
+      }
       if (wl_display_flush(display) < 0) {
         if (errno == EAGAIN) {
           fds[0].events |= POLLOUT;
@@ -125,8 +131,8 @@ namespace {
       } else {
         wl_display_cancel_read(display);
       }
-      if (fds[eventIndex].revents) {
-        window.processDesktopEvents();
+      if (settings && fds[eventIndex].revents) {
+        settings->processDesktopEvents();
       }
       clipboard.dispatch(fds, clipboardFds);
       images.dispatch(fds, imageFds);
@@ -141,11 +147,13 @@ int main(int argc, char** argv) {
   try {
     setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
     std::string_view initialPage;
-    for (int i = 1; i < argc; ++i) {
+    const bool welcome = argc == 2 && std::string_view(argv[1]) == "--welcome";
+    for (int i = 1; !welcome && i < argc; ++i) {
       const std::string_view arg = argv[i];
       if (arg == "--help") {
         i18n::Service::instance().init();
-        std::cout << "Usage: pollen-settings [--page PAGE]\n"
+        std::cout << "Usage: pollen-settings [--page PAGE | --welcome]\n"
+                     "Use --welcome to open first-login setup.\n"
                      "Start Umbriel with --overrides <file> to save compositor settings.\n"
                      "Run pollen-desktop to edit desktop settings.\n\nPages:\n";
         for (const auto& p : pollen::pages()) {
@@ -168,7 +176,10 @@ int main(int argc, char** argv) {
       token = std::getenv("DESKTOP_STARTUP_ID");
     }
     pollen::SingleInstance instance;
-    if (!instance.claim(pollen::kSettingsAppId, std::string(initialPage), token != nullptr ? token : "")) {
+    if (!instance.claim(
+            welcome ? pollen::kWelcomeAppId : pollen::kSettingsAppId, std::string(initialPage),
+            token != nullptr ? token : ""
+        )) {
       return 0;
     }
     i18n::Service::instance().init();
@@ -237,7 +248,16 @@ int main(int argc, char** argv) {
     render.setAsyncTextureCache(&images);
     TextInputService textInput;
     connection.setTextInputService(&textInput);
-    {
+    if (welcome) {
+      pollen::WelcomeWindow window(connection, render, textInput, theme);
+      if (!window.open()) {
+        throw std::runtime_error("Could not open first-login setup");
+      }
+      instance.onActivate = [&window](const std::string&, const std::string& activationToken) {
+        window.present(activationToken);
+      };
+      loop(connection, images, [&window] { return window.running(); });
+    } else {
       pollen::SettingsWindow window(connection, render, textInput, theme);
       if (!window.open(1120, 780, initial)) {
         throw std::runtime_error("Could not open settings window");
@@ -248,7 +268,7 @@ int main(int argc, char** argv) {
       instance.onActivate = [&window](const std::string& page, const std::string& activationToken) {
         window.present(page, activationToken);
       };
-      loop(connection, window, images);
+      loop(connection, images, [&window] { return window.running(); }, &window);
     }
     connection.setTextInputService(nullptr);
     return 0;

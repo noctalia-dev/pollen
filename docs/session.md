@@ -20,6 +20,16 @@ Choose **Pollen** on the login screen to start the desktop and save compositor s
 
 Pollen Greeter remembers the session you last signed in to for each listed account. To switch desktops, choose another session before signing in. **Other User** uses the computer’s default and doesn’t remember your choice.
 
+### First sign-in
+
+Pollen offers setup the first time you sign in with a new profile. Choose your language, keyboard layout, location, temperature unit, color mode and wallpaper. Location is optional. **Find my location** uses your IP address to estimate your city.
+
+**Appearance** shows installed wallpapers and images from your configured wallpaper folders. To pick an image from Pictures or another folder, use **Choose image**.
+
+**Finish** applies your choices. **Skip setup** discards them. Both dismiss setup for future sign-ins. Close the window to discard your changes and try again next time.
+
+To run setup again, use `pollen-settings --welcome`.
+
 ## Approve a system change
 
 When an app asks for permission, check the action in the prompt. If you didn’t request it, choose **Cancel** or press **Esc**.

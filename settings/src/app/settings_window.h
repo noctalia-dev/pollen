@@ -7,6 +7,7 @@
 #include "app/page_host.h"
 #include "app/toast.h"
 #include "app/tooltip.h"
+#include "app/window.h"
 #include "core/files/file_chooser.h"
 #include "core/timer_manager.h"
 #include "dialogs/dialogs.h"
@@ -55,8 +56,6 @@ namespace pollen {
 
   class SettingsWindow {
   public:
-    // Installs the desktop palette reply when valid, else the bundled palette in the given mode.
-    using ThemeCallback = std::function<void(bool light, const nlohmann::json& desktopPalette)>;
     SettingsWindow(WaylandConnection& wayland, RenderContext& render, TextInputService& textInput, ThemeCallback theme);
     ~SettingsWindow();
     bool open(std::uint32_t width, std::uint32_t height, Location initial);

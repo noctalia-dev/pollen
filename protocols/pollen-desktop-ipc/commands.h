@@ -42,6 +42,8 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view wifiDisable = "wifi-disable";
   inline constexpr std::string_view panelOpen = "panel-open";
   inline constexpr std::string_view wallpaperPanel = "wallpaper";
+  inline constexpr std::string_view wallpaperSet = "wallpaper-set";
+  inline constexpr std::string_view dismissWelcome = "dismiss-welcome";
   inline constexpr std::string_view palettes = "palettes";
   inline constexpr std::string_view templates = "templates";
   inline constexpr std::string_view themePalette = "theme-palette";

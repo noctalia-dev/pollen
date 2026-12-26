@@ -774,7 +774,7 @@ namespace pollen::desktop::cli {
                                              {},
                                              false};
     inline constexpr Command wallpaperSet{
-        "wallpaper-set",
+        ipc::cmd::wallpaperSet,
         "Set wallpaper for all or a specific output (persisted)",
         {},
         {},

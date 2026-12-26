@@ -8,8 +8,6 @@
 #include "features/apps/app_icon.h"
 #include "features/displays/monitors.h"
 #include "i18n/i18n.h"
-#include "pollen-desktop-ipc/fonts.h"
-#include "render/animation/motion_service.h"
 #include "render/core/async_texture_cache.h"
 #include "render/render_context.h"
 #include "ui/controls/input.h"
@@ -554,26 +552,9 @@ namespace pollen {
   }
 
   void SettingsWindow::applyEffects(std::uint16_t effects) {
-    MotionService::instance().setEnabled(enabled(m_model, "shell.animation.enabled"));
+    applyWindowStyle(m_model, m_render, effects);
     if (effects & Effect::Theme) {
-      Style::setCornerRadiusScale(static_cast<float>(std::get<int>(m_model.get("shell.corner_radius_scale"))) / 100.F);
-      const auto flag = [this](const char* id) { return std::get<bool>(m_model.get(id)); };
-      Style::setButtonBordersEnabled(flag("shell.button_borders"));
-      Style::setInputBordersEnabled(flag("shell.input_borders"));
-      Style::setPopupBordersEnabled(flag("shell.popup_borders"));
-      Style::setCardBordersEnabled(flag("shell.card_borders"));
-      Style::setPopupShadowsEnabled(flag("shell.popup_shadows"));
       m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
-    }
-    if (effects & Effect::Font) {
-      namespace fonts = desktop::ipc::fonts;
-      m_render.setTextFontFamily(
-          m_model.fontFamily(setting(fonts::id(fonts::family))),
-          m_model.fontFamily(setting(fonts::id(fonts::monospace)))
-      );
-      m_render.setTextScale(
-          static_cast<float>(std::get<int>(m_model.get(fonts::id(fonts::size)))) / Style::fontSizeBody
-      );
     }
     if (effects & Effect::Language) {
       i18n::Service::instance().setLanguage(selected(m_model, "shell.lang"));
@@ -885,31 +866,16 @@ namespace pollen {
   }
 
   void SettingsWindow::pointer(const PointerEvent& e) {
-    if (m_dropdown.isSelectDropdownOpen()) {
-      if (m_dropdown.onPointerEvent(e)) {
-        return;
-      }
-      if (e.type == PointerEvent::Type::Button && e.pressed) {
-        m_dropdown.closeSelectDropdown();
-        return;
-      }
+    if (dropdownPointer(m_dropdown, e)) {
+      return;
     }
     if (e.surface != m_surface.wlSurface() || (m_model.displayPreviewing() && !m_dialogs.visible())) {
       return;
     }
-    const auto x = static_cast<float>(e.sx), y = static_cast<float>(e.sy);
-    switch (e.type) {
-    case PointerEvent::Type::Enter:
-      m_dispatcher.pointerEnter(x, y, e.serial);
-      break;
-    case PointerEvent::Type::Leave:
-      m_dispatcher.pointerLeave();
-      break;
-    case PointerEvent::Type::Motion:
-      m_dispatcher.pointerMotion(x, y, e.serial);
-      break;
-    case PointerEvent::Type::Button:
+    if (e.type == PointerEvent::Type::Button || e.type == PointerEvent::Type::Axis) {
       m_tooltip.schedule(nullptr);
+    }
+    if (e.type == PointerEvent::Type::Button) {
       if (e.pressed && m_keybindCapture.finishing()) {
         m_keybindCapture.stop();
       }
@@ -923,15 +889,8 @@ namespace pollen {
         }
         return;
       }
-      m_dispatcher.pointerButton(x, y, e.button, e.pressed, e.serial, e.time, e.touch);
-      break;
-    case PointerEvent::Type::Axis:
-      m_tooltip.schedule(nullptr);
-      m_dispatcher.pointerAxis(
-          x, y, e.axis, e.axisSource, e.axisValue, e.axisDiscrete, e.axisValue120, e.axisLines, e.axisGestureSerial
-      );
-      break;
     }
+    dispatchPointer(m_dispatcher, e);
     m_keybindCapture.sync();
   }
 
