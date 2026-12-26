@@ -1,0 +1,10 @@
+[terminal]
+vt = @VT@
+
+[general]
+service = "@USER_PAM@"
+
+[default_session]
+user = "@USER@"
+service = "@GREETER_PAM@"
+command = "/bin/sh -c 'test $(id -u) -ne 0 && exec @UMBRIEL@ --greeter @GREETER@'"

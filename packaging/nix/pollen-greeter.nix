@@ -20,6 +20,7 @@ stdenv.mkDerivation {
       ../../protocols/pollen-desktop-ipc
       ../../brand/colors/pollen.json
       ../../greeter/meson.build
+      ../../greeter/service
       ../../greeter/src
       ../../greeter/assets
     ];

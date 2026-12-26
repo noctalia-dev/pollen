@@ -37,10 +37,10 @@ namespace greeter {
           && (mode ? (status.st_mode & 07777) == mode : !(status.st_mode & (S_IWGRP | S_IWOTH)));
     }
 
-    int openDirectory(int parent, const char* name, uid_t owner, mode_t mode = 0) {
+    int openDirectory(int parent, const char* name, uid_t owner, mode_t mode = 0, std::optional<gid_t> group = {}) {
       g_autofd int fd = ::openat(parent, name, kOpenFlags | O_DIRECTORY);
       struct stat status{};
-      if (fd < 0 || ::fstat(fd, &status) != 0 || !trusted(status, owner, mode)) {
+      if (fd < 0 || ::fstat(fd, &status) != 0 || !trusted(status, owner, mode) || (group && status.st_gid != *group)) {
         return -1;
       }
       return std::exchange(fd, -1);
@@ -74,42 +74,55 @@ namespace greeter {
       return contents;
     }
 
-    int historyDirectory(const fs::path& home, bool create) {
-      if (home.empty()) {
-        return -1;
-      }
-      const auto uid = ::getuid();
-      g_autofd int directory = openDirectory(AT_FDCWD, home.c_str(), uid);
-      constexpr std::pair<const char*, mode_t> parts[]{{".local", 0}, {"state", 0}, {"pollen-greeter", 0700}};
-      for (const auto& [part, mode] : parts) {
-        if (directory < 0 || (create && ::mkdirat(directory, part, 0700) != 0 && errno != EEXIST)) {
-          return -1;
-        }
-        const int next = openDirectory(directory, part, uid, mode);
-        ::close(directory);
-        directory = next;
-      }
-      return std::exchange(directory, -1);
-    }
-
     std::string historyName(uid_t account) { return std::format("{}.session", account); }
   } // namespace
 
-  SessionPreferences SessionPreferences::load() {
-    return load(
-        "/etc/pollen-greeter/config.toml", 0, ::getuid() == 0 ? std::string{} : sessionUser(nullptr, UserField::Home)
-    );
+  int SessionPreferences::historyDirectory(bool create) const {
+    if (m_historyRoot.empty()) {
+      return -1;
+    }
+    const auto uid = ::getuid();
+    if (m_dedicated) {
+      // Only use the private directory provisioned by the package. Never take over existing state (login_test).
+      return openDirectory(AT_FDCWD, m_historyRoot.c_str(), uid, 0700, ::getgid());
+    }
+    g_autofd int directory = openDirectory(AT_FDCWD, m_historyRoot.c_str(), uid);
+    constexpr std::pair<const char*, mode_t> parts[]{{".local", 0}, {"state", 0}, {"pollen-greeter", 0700}};
+    for (const auto& [part, mode] : parts) {
+      if (directory < 0 || (create && ::mkdirat(directory, part, 0700) != 0 && errno != EEXIST)) {
+        return -1;
+      }
+      const int next = openDirectory(directory, part, uid, mode);
+      ::close(directory);
+      directory = next;
+    }
+    return std::exchange(directory, -1);
   }
 
-  SessionPreferences SessionPreferences::load(const fs::path& config, uid_t configOwner, const fs::path& home) {
+  SessionPreferences SessionPreferences::load() {
+    constexpr auto config = "/etc/pollen-greeter/config.toml";
+    if (::getuid() == 0) {
+      return load(config, 0, {});
+    }
+#ifdef POLLEN_GREETER_STATE_DIR
+    return load(config, 0, {}, POLLEN_GREETER_STATE_DIR);
+#else
+    return load(config, 0, sessionUser(nullptr, UserField::Home));
+#endif
+  }
+
+  SessionPreferences
+  SessionPreferences::load(const fs::path& config, uid_t configOwner, const fs::path& home, const fs::path& state) {
     SessionPreferences result;
-    if (home.is_absolute() && !std::ranges::contains(home, fs::path(".."))) {
-      auto path = home.lexically_normal();
+    result.m_dedicated = !state.empty();
+    const auto& root = result.m_dedicated ? state : home;
+    if (root.is_absolute() && !std::ranges::contains(root, fs::path(".."))) {
+      auto path = root.lexically_normal();
       if (!path.has_filename()) {
         path = path.parent_path();
       }
       if (path != path.root_path()) {
-        result.m_home = std::move(path);
+        result.m_historyRoot = std::move(path);
       }
     }
     g_autofd int directory = openDirectory(AT_FDCWD, config.parent_path().c_str(), configOwner);
@@ -137,7 +150,7 @@ namespace greeter {
     }
     std::string remembered;
     if (account) {
-      g_autofd int directory = historyDirectory(m_home, false);
+      g_autofd int directory = historyDirectory(false);
       if (directory >= 0) {
         auto id = readFile(directory, historyName(*account).c_str(), ::getuid(), File::History);
         if (id && validId(*id)) {
@@ -161,7 +174,7 @@ namespace greeter {
     if (!validId(id)) {
       return false;
     }
-    g_autofd int directory = historyDirectory(m_home, true);
+    g_autofd int directory = historyDirectory(true);
     if (directory < 0) {
       return false;
     }

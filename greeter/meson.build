@@ -15,6 +15,11 @@ _greeter_lock_source = custom_target('greeter-session-lock-source',
 _greeter_inc = include_directories('src')
 _greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads'), dependency('tomlplusplus')]
 _greeter_login = files('src/login/greetd_client.cpp', 'src/login/sessions.cpp', 'src/login/session_preferences.cpp')
+_greeter_login_args = []
+subdir('service')
+if _greeter_state != ''
+  _greeter_login_args += ['-DPOLLEN_GREETER_STATE_DIR="' + _greeter_state + '"']
+endif
 _greeter_helper = executable('pollen-pam-helper', 'src/auth/pam_helper.cpp',
   include_directories: _greeter_inc,
   dependencies: greeter_pam_dep,
@@ -27,7 +32,7 @@ pollen_greeter_exe = executable('pollen-greeter',
   'src/auth/pam_client.cpp', _greeter_login, greeter_protocol_headers, _greeter_lock_source,
   include_directories: _greeter_inc,
   dependencies: _greeter_dependencies,
-  cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_HELPER="pollen-pam-helper"'],
+  cpp_args: pollen_cpp_args + _greeter_login_args + ['-DPOLLEN_PAM_HELPER="pollen-pam-helper"'],
   link_depends: _greeter_helper,
   install: true,
   install_rpath: toolkit_install_dir,
@@ -42,13 +47,14 @@ _greeter_env = {'POLLEN_GREETER_APP_ASSETS_DIR': meson.current_source_dir() / 'a
 meson.add_devenv(_greeter_env)
 
 if build_tests
+  test('greeter-service', find_program('python3'), args: files('tests/service_test.py'), suite: 'greeter')
   _greeter_test_inc = [_greeter_inc, include_directories('../toolkit/tests')]
   foreach _greeter_name, _greeter_sources : {'login': _greeter_login, 'appearance': files('src/appearance.cpp')}
     test('greeter-' + _greeter_name,
       executable('greeter-' + _greeter_name + '-test', 'tests/' + _greeter_name + '_test.cpp', _greeter_sources,
         include_directories: _greeter_test_inc,
         dependencies: _greeter_dependencies,
-        cpp_args: pollen_cpp_args,
+        cpp_args: pollen_cpp_args + _greeter_login_args,
         build_by_default: false,
       ),
       suite: 'greeter',

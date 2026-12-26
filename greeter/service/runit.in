@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+exec 2>&1
+@DEPENDENCIES@
+exec @GREETD@ --config @CONFIG@

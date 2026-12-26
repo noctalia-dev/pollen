@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ "$1" != 0 ] || [ "$2" != 0 ]; then
+    echo "Pollen login stopped (exit=$1 status=$2), retrying in 5 seconds" >&2
+    exec sleep 5
+fi

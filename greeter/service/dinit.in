@@ -1,0 +1,9 @@
+type = process
+command = @GREETD@ --config @CONFIG@
+@DEPENDENCIES@
+restart = true
+restart-delay = 1
+restart-limit-interval = 30
+restart-limit-count = 5
+log-type = buffer
+log-buffer-size = 65536

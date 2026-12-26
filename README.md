@@ -9,7 +9,7 @@ Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CO
 
 Run `just install` from the repository root to build and install the release version of the enabled components. Meson installs under `/usr/local` by default. See [Build](CONTRIBUTING.md#build) for other build modes and staging.
 
-Desktop requires the Polkit development files. With the PAM development files installed, the build includes [Greeter](greeter/README.md). Locking requires a matching Umbriel build. Installing Greeter does not change your login manager.
+Desktop requires the Polkit development files. With the PAM development files installed, the build includes [Greeter](greeter/README.md). Locking requires a matching Umbriel build. Installing Greeter leaves your login manager unchanged. Packagers can [include a greetd service](greeter/README.md#package-a-login-service).
 
 ## Start Pollen
 
