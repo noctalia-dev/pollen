@@ -86,6 +86,59 @@ print(json.dumps([os.environ['UMBRIEL_DESKTOP_CONFIG'], *sys.argv[1:]]))
         self.launch('direct', 'umbriel', status=2)
         self.launch('unknown', self.compositor, status=2)
 
+    def test_session_appearance(self):
+        defaults = dict(QT_STYLE_OVERRIDE='Style $HOME', QT_QPA_PLATFORMTHEME='kde', KDE_SESSION_VERSION='6')
+        lines = '\n'.join(f'{key}={value}' for key, value in defaults.items())
+        self.program(self.desktop, f"""#!/bin/sh
+if [ "${{1:-}}" = --session-appearance ]; then
+  printf '%s\\n' '{lines}'
+else
+  echo "${{QT_STYLE_OVERRIDE-unset}}|${{QT_QPA_PLATFORMTHEME-unset}}|${{KDE_SESSION_VERSION-unset}}"
+fi
+""")
+        self.program(self.compositor, f'''#!{sys.executable}
+import json, os
+print(json.dumps({{key: os.getenv(key) for key in {tuple(defaults)}}}))
+''')
+        calls = self.root / 'calls'
+        for program in ('systemctl', 'dinitctl', 'dbus-update-activation-environment'):
+            self.program(self.session.with_name(program), '''#!/bin/sh
+echo "${0##*/} $* [${QT_STYLE_OVERRIDE-unset}]" >> "$HOME/calls"
+''')
+        bus = dict(DBUS_SESSION_BUS_ADDRESS='unix:path=/unused')
+        for mode in ('direct', 'systemd', 'dinit'):
+            calls.write_text('')
+            self.assertEqual(json.loads(self.launch(mode, self.compositor, **bus)), defaults)
+            if mode == 'systemd':
+                self.launch('--logout', POLLEN_SESSION_APPEARANCE=lines, **defaults, **bus)
+            events = calls.read_text().splitlines()
+            updates = [line for line in events if line.startswith('dbus-update-activation-environment ')]
+            self.assertEqual(len(updates), 2)
+            self.assertTrue(updates[0].endswith(' [Style $HOME]'))
+            self.assertTrue(updates[1].endswith(' []'))
+            for name in defaults:
+                self.assertIn(name, updates[0].split())
+                self.assertIn(name, updates[1].split())
+            if mode != 'direct':
+                self.assertIn('import-environment' if mode == 'systemd' else 'setenv', events[0])
+                self.assertIn('unset-environment' if mode == 'systemd' else 'unsetenv', events[2])
+
+        with socket.socket(socket.AF_UNIX) as sock:
+            path = str(self.root / 'ipc')
+            sock.bind(path)
+            for mode in ('--direct', '--desktop'):
+                actual = self.launch(mode, UMBRIEL_SOCKET=path, POLLEN_SESSION_APPEARANCE=lines,
+                                     **(defaults | {'QT_QPA_PLATFORMTHEME': 'gtk3'}))
+                self.assertEqual(actual, 'unset|gtk3|unset\n')
+
+    def test_direct_appearance_from_login(self):
+        self.program(self.session.with_name('dbus-update-activation-environment'), '''#!/bin/sh
+echo "$*" > "$HOME/activation"
+''')
+        self.launch('direct', self.compositor, DBUS_SESSION_BUS_ADDRESS='unix:path=/unused',
+                    QT_QPA_PLATFORMTHEME='gtk3', GTK_THEME='Adwaita')
+        self.assertCountEqual((self.root / 'activation').read_text().split(), ['QT_QPA_PLATFORMTHEME', 'GTK_THEME'])
+
     def test_direct_agent(self):
         self.program(self.session, self.session.read_text().replace('command -p sleep 1', ':')
                      .replace('command -p date +%s', 'echo 100'))

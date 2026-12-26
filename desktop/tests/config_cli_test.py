@@ -28,6 +28,28 @@ class DesktopConfig(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stderr)
         return result
 
+    def test_session_appearance(self):
+        for key in ('QT_STYLE_OVERRIDE', 'QT_QPA_PLATFORMTHEME', 'KDE_SESSION_VERSION'):
+            self.env.pop(key, None)
+        self.env['GSETTINGS_BACKEND'] = 'memory'
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        schemes = self.root / 'DATA_HOME/color-schemes'
+        schemes.mkdir()
+        (schemes / 'Sky.colors').write_text('[General]\nName=Sky\n[Colors:View]\nBackgroundNormal=12,23,34\n')
+        self.overrides.write_text('[theme]\nqt_widget_style = "fusion"\nqt_color_scheme = "Sky"\n')
+        defaults = self.cli('--session-appearance').stdout.splitlines()
+        self.assertCountEqual(defaults, ['QT_STYLE_OVERRIDE=Fusion', 'QT_QPA_PLATFORMTHEME=kde', 'KDE_SESSION_VERSION=6'])
+        colors = self.root / 'CONFIG_HOME/kdeglobals'
+        self.assertIn('BackgroundNormal=12,23,34', colors.read_text())
+        self.env.update(QT_STYLE_OVERRIDE='Custom', QT_QPA_PLATFORMTHEME='gtk3')
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        del self.env['QT_QPA_PLATFORMTHEME']
+        colors.write_text(colors.read_text().replace('12,23,34', '1,2,3'))
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.overrides.unlink()
+        self.assertEqual(self.cli('--session-appearance').stdout, '')
+        self.assertIn('BackgroundNormal=1,2,3', colors.read_text())
+
     def test_layers(self):
         self.assertIn('valid', self.cli('config', 'validate').stdout)
         defaults = tomllib.loads(self.cli('config', 'export').stdout)

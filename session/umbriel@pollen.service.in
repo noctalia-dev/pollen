@@ -10,3 +10,4 @@ Before=umbriel-session.target graphical-session.target
 Type=notify
 Slice=session.slice
 ExecStart="@SESSION@"
+ExecStopPost="@SESSION@" --logout

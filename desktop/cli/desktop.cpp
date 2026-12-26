@@ -8,8 +8,11 @@
 #include "config/config_export.h"
 #include "config/config_merge.h"
 #include "config/config_parse.h"
+#include "config/config_service.h"
 #include "config/config_validate.h"
 #include "config/widget_config.h"
+#include "theme/app_theme_sync.h"
+#include "theme/qt_environment.h"
 #include "util/file_utils.h"
 
 #include <algorithm>
@@ -69,6 +72,20 @@ namespace pollen::desktop::cli {
 
   int runDesktopCommand(std::span<char* const> args) {
     const std::string_view first = args.front();
+    // Private login step. Startup apps can run before the first Desktop frame.
+    if (args.size() == 1 && first == "--session-appearance") {
+      ConfigService config;
+      theme::GtkThemeSync gtk(config);
+      theme::QtColorScheme qt(config);
+      theme::applyAppStyles(config, gtk, qt);
+      g_settings_sync();
+      for (const auto& entry : theme::qtLaunchEnvironment()) {
+        if (!g_getenv(entry.name.c_str())) {
+          std::println("{}={}", entry.name, *entry.value);
+        }
+      }
+      return 0;
+    }
     if (args.size() == 1
         && (first == kVersionFlag.shortName
             || first == kVersionFlag.longName

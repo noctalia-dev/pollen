@@ -12,6 +12,61 @@ recovery='@RECOVERY@'
 session='@SESSION@'
 profile='@PROFILE@'
 
+# The manager retains the login defaults for restarts. Desktop needs a clean
+# environment to recompute them on a change or reset (test_session_appearance).
+appearance() {
+  operation=$1
+  set --
+  while IFS= read -r entry; do
+    case "$entry" in
+      QT_STYLE_OVERRIDE=?*) current=${QT_STYLE_OVERRIDE-} ;;
+      QT_QPA_PLATFORMTHEME=kde) current=${QT_QPA_PLATFORMTHEME-} ;;
+      KDE_SESSION_VERSION=6) current=${KDE_SESSION_VERSION-} ;;
+      *) continue ;;
+    esac
+    name=${entry%%=*}
+    if [ "$operation" = login ]; then
+      export "$name=${entry#*=}"
+    else
+      # Umbriel may have applied the user's configuration after login.
+      [ "$current" = "${entry#*=}" ] || continue
+      unset "$name"
+    fi
+    set -- "$@" "$name"
+  done <<EOF
+${POLLEN_SESSION_APPEARANCE:-}
+EOF
+  if [ "$operation" = desktop ]; then
+    unset POLLEN_SESSION_APPEARANCE
+    return
+  fi
+  # In direct mode the bus may predate the login profile. The other modes
+  # already imported the profile before reentering pollen-session.
+  if [ "$mode" = direct ] && [ "$operation" = login ]; then
+    set -- ${QT_STYLE_OVERRIDE+QT_STYLE_OVERRIDE} ${QT_QPA_PLATFORMTHEME+QT_QPA_PLATFORMTHEME} \
+      ${KDE_SESSION_VERSION+KDE_SESSION_VERSION} ${GTK_THEME+GTK_THEME}
+  fi
+  # A later override may have replaced every default. Still retire the marker.
+  [ "$#" -gt 0 ] || [ -n "${POLLEN_SESSION_APPEARANCE:-}" ] || return 0
+  case "$mode:$operation" in
+    systemd:login) systemctl --user import-environment "$@" POLLEN_SESSION_APPEARANCE ;;
+    systemd:logout) systemctl --user unset-environment "$@" POLLEN_SESSION_APPEARANCE ;;
+    dinit:login) dinitctl --user --quiet setenv "$@" POLLEN_SESSION_APPEARANCE ;;
+    dinit:logout) dinitctl --user --quiet unsetenv "$@" POLLEN_SESSION_APPEARANCE ;;
+  esac || echo 'pollen-session: Could not update application appearance in the user manager' >&2
+  [ "$#" -gt 0 ] || return 0
+  if [ "$operation" = logout ]; then
+    # D-Bus can only replace an activation variable, so clear it on logout.
+    for name do export "$name="; done
+  fi
+  if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "${XDG_RUNTIME_DIR:-}/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+  fi
+  if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-update-activation-environment >/dev/null; then
+    dbus-update-activation-environment "$@"
+  fi
+}
+
 # User managers supervise the agent themselves. Direct sessions use a
 # separate restart budget for each child.
 supervise() {
@@ -57,15 +112,22 @@ if [ "$#" -eq 0 ]; then
   exec start-umbriel-desktop pollen "$session"
 fi
 if [ "$#" -eq 1 ] && [ "$1" = --desktop ]; then
+  appearance desktop
   supervise "$desktop"
   exit 0
 fi
 if [ "$#" -eq 1 ] && [ "$1" = --direct ]; then
+  appearance desktop
   # An existing agent can make our copy exit long before logout.
-  trap 'for pid in $(jobs -p); do kill "$pid" 2>/dev/null || :; done; wait; exit 0' HUP INT TERM
+  trap 'for child in $(jobs -p); do kill "$child" 2>/dev/null || :; done; wait; exit 0' HUP INT TERM
   supervise "$agent" &
   supervise "$desktop" &
   wait
+  exit 0
+fi
+if [ "$#" -eq 1 ] && [ "$1" = --logout ]; then
+  mode=systemd
+  appearance logout
   exit 0
 fi
 if [ "$#" -eq 1 ] && [ "$1" = --restart-desktop ]; then
@@ -88,9 +150,23 @@ case "${XDG_STATE_HOME:-}" in
 esac
 export UMBRIEL_DESKTOP_CONFIG="$profile"
 mode=$1
+POLLEN_SESSION_APPEARANCE=$("$desktop" --session-appearance) || {
+  echo 'pollen-session: Could not read application appearance, continuing with login defaults' >&2
+  POLLEN_SESSION_APPEARANCE=
+}
+if [ -n "$POLLEN_SESSION_APPEARANCE" ]; then export POLLEN_SESSION_APPEARANCE; fi
+appearance login || echo 'pollen-session: Could not publish application appearance' >&2
 set -- "$2" --overrides "$state/pollen/umbriel.toml"
 if [ "$mode" = direct ]; then
   # Umbriel runs -s through a shell after applying the user's environment.
   set -- "$@" -s "exec '$session' --direct"
 fi
-exec "$@"
+# systemd needs Umbriel's PID for readiness and runs cleanup in ExecStopPost.
+if [ "$mode" = systemd ] || [ -z "$POLLEN_SESSION_APPEARANCE" ]; then
+  exec "$@"
+fi
+trap 'appearance logout || :' EXIT
+"$@" <&0 &
+compositor=$!
+trap 'kill -TERM "$compositor" 2>/dev/null || :; wait "$compositor" || :; exit 1' HUP INT TERM
+wait "$compositor"

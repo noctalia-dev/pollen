@@ -18,6 +18,8 @@ namespace pollen::desktop::theme {
   class TemplateApplyService;
   class ThemeService;
 
+  void applyAppStyles(const ConfigService& config, GtkThemeSync& gtk, QtColorScheme& qt);
+
   // Carries the resolved theme to other programs: applies the templates, writes the GNOME color scheme and fires
   // the theme hooks.
   class AppThemeSync {
@@ -38,8 +40,6 @@ namespace pollen::desktop::theme {
     void onWallpaperChange();
 
   private:
-    void applyAppStyles();
-
     const ConfigService& m_config;
     GtkThemeSync m_gtk;
     QtColorScheme m_qt;

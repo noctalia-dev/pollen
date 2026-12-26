@@ -58,16 +58,16 @@ namespace pollen::desktop::theme {
     });
   }
 
-  void AppThemeSync::applyAppStyles() {
-    const auto& theme = m_config.config().theme;
-    m_gtk.apply();
+  void applyAppStyles(const ConfigService& config, GtkThemeSync& gtk, QtColorScheme& qt) {
+    const auto& theme = config.config().theme;
+    gtk.apply();
     applyQtWidgetStyle(theme.qtWidgetStyle);
-    m_qt.apply(theme.qtColorScheme);
+    qt.apply(theme.qtColorScheme);
   }
 
   void AppThemeSync::onThemeResolved(const GeneratedPalette& generated, std::string_view mode) {
     if (!m_lastMode) {
-      applyAppStyles();
+      applyAppStyles(m_config, m_gtk, m_qt);
     }
     const std::string resolvedMode(mode);
     const std::string configuredMode(enumToKey(kThemeModes, m_theme.configuredMode()));
@@ -86,7 +86,7 @@ namespace pollen::desktop::theme {
   }
 
   void AppThemeSync::onConfigReload() {
-    applyAppStyles();
+    applyAppStyles(m_config, m_gtk, m_qt);
     // Enabling the key alone leaves the template inputs unchanged, so no application would
     // carry the write; sync the current mode directly.
     const bool current = m_config.config().theme.syncColorScheme;

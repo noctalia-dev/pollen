@@ -38,7 +38,7 @@ namespace pollen::desktop::theme {
     CommunityTemplateCache m_cache;
     std::map<std::string, std::shared_ptr<Entry>, std::less<>> m_entries;
     ipc::community::State m_state = ipc::community::State::Failed;
-    Clock::time_point m_loadedAt{};
+    Clock::time_point m_loadedAt;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
   };
 } // namespace pollen::desktop::theme

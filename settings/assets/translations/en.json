@@ -3361,11 +3361,11 @@
           "label": "GTK theme"
         },
         "qt-widget-style": {
-          "description": "Applies to buttons and menus in Qt apps you open from Pollen.",
+          "description": "Reopen apps from Pollen to update buttons and menus. Sign in again for other launch methods.",
           "label": "Qt widget style"
         },
         "qt-color-scheme": {
-          "description": "Affects compatible apps on all desktops for this account. Reopen apps to see changes.",
+          "description": "Changes KDE colors across desktops on this account. Reopen apps from Pollen or sign in again.",
           "label": "Qt color scheme"
         },
         "pure-black-dark": {
