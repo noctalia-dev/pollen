@@ -242,33 +242,20 @@ void Slider::setControlHeight(float height) {
 void Slider::setFilled(float scale) {
   m_filledScale = scale;
   m_fillClip->setClipChildren(true);
-  Node* const surfaces[] = {m_track, m_fillClip};
-  for (std::size_t i = 0; i < m_faces.size(); ++i) {
-    surfaces[i]->addChild(ui::glyph({.out = &m_faces[i].glyph, .glyphSize = Style::baseGlyphSize * 1.25F * scale}));
-    surfaces[i]->addChild(
-        ui::label(
-            {.out = &m_faces[i].label,
-             .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Medium},
-             .maxLines = 1}
-        )
-    );
-  }
+  m_inputArea->addChild(ui::glyph({.out = &m_glyph, .glyphSize = Style::baseGlyphSize * 1.25F * scale}));
+  m_inputArea->addChild(
+      ui::label(
+          {.out = &m_label, .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Medium}, .maxLines = 1}
+      )
+  );
   updateGeometry();
   applyVisualState();
   markLayoutDirty();
 }
 
-void Slider::setGlyph(std::string_view name) {
-  for (auto& face : m_faces) {
-    face.glyph->setGlyph(name);
-  }
-}
+void Slider::setGlyph(std::string_view name) { m_glyph->setGlyph(name); }
 
-void Slider::setText(std::string_view text) {
-  for (auto& face : m_faces) {
-    face.label->setText(text);
-  }
-}
+void Slider::setText(std::string_view text) { m_label->setText(text); }
 
 void Slider::setFillActive(bool active) {
   if (m_fillActive == active) {
@@ -296,10 +283,8 @@ bool Slider::dragging() const noexcept { return m_inputArea != nullptr && m_inpu
 
 void Slider::doLayout(Renderer& renderer) {
   if (m_filledScale) {
-    for (auto& face : m_faces) {
-      face.glyph->measure(renderer);
-      face.label->measure(renderer);
-    }
+    m_glyph->measure(renderer);
+    m_label->measure(renderer);
   }
   updateGeometry();
   applyVisualState();
@@ -344,19 +329,12 @@ void Slider::updateGeometry() {
     m_thumb->setFrameSize(trackW, trackHeight);
 
     const auto place = [&](Node& node, float inset, bool atEnd) {
-      return std::pair{
+      node.setPosition(
           atEnd != Style::rtl() ? trackW - inset - node.width() : inset, (trackHeight - node.height()) * 0.5F
-      };
+      );
     };
-    const float textInset = Style::spaceMd * *m_filledScale;
-    for (std::size_t i = 0; i < m_faces.size(); ++i) {
-      auto& [glyph, label] = m_faces[i];
-      const float origin = i == 0 ? 0.0F : fillX;
-      const auto [glyphX, glyphY] = place(*glyph, (trackHeight - glyph->width()) * 0.5F, false);
-      const auto [labelX, labelY] = place(*label, textInset, true);
-      glyph->setPosition(glyphX - origin, glyphY);
-      label->setPosition(labelX - origin, labelY);
-    }
+    place(*m_glyph, (trackHeight - m_glyph->width()) * 0.5F, false);
+    place(*m_label, Style::spaceMd * *m_filledScale, true);
   } else {
     m_fill->setFrameSize(fillWidth, trackHeight);
     m_thumb->setPosition(
@@ -426,18 +404,18 @@ void Slider::applyFilledState(Interaction state, bool focused) {
   const float corner = Style::scaledRadiusLg(*m_filledScale);
   const Radii radius = Style::rtl() ? Radii{0, corner, corner, 0} : Radii{corner, 0, 0, corner};
   const auto surface = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
-  const bool active = m_enabled && m_fillActive;
-  const auto fill = active ? interactionFill(colorSpecFromRole(ColorRole::Primary), state, ColorRole::OnPrimary)
-                           : interactionFill(surface, Interaction::Press);
+  auto fill = interactionFill(surface, Interaction::Press);
+  if (m_enabled && m_fillActive) {
+    // Tint the track's own container, as a selected Button does.
+    fill = selectionFill(state);
+    fill.role = surface.role;
+  }
   auto ink = colorSpecFromRole(ColorRole::OnSurface);
   if (!m_enabled) {
     ink = disabledColor(ink, Style::disabledAlpha);
   }
-  const ColorSpec inks[] = {ink, active ? colorSpecFromRole(ColorRole::OnPrimary) : ink};
-  for (std::size_t i = 0; i < m_faces.size(); ++i) {
-    m_faces[i].glyph->setColor(inks[i]);
-    m_faces[i].label->setColor(inks[i]);
-  }
+  m_glyph->setColor(ink);
+  m_label->setColor(ink);
   m_track->setStyle(solidStyle(resolveColorSpec(scaleAlpha(surface, m_surfaceOpacity)), radius));
   m_fill->setStyle(solidStyle(resolveColorSpec(fill), radius));
 

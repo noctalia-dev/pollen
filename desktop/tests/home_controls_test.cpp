@@ -93,7 +93,7 @@ namespace {
     reconciler.reset();
   }
 
-  // The copies of the percentage on the track and on the fill must overlap exactly, or its inverted part shifts.
+  // The percentage stays at the far end while the fill grows from the leading one.
   void filledSlider(UiTestRenderer& renderer) {
     UiPhaseScope layout(UiPhase::Layout);
     for (const bool rtl : {false, true}) {
@@ -106,11 +106,10 @@ namespace {
         slider->setValue(value);
         slider->layout(renderer);
         const auto labels = descendants<Label>(*slider);
-        TEST_CHECK(labels.size() == 2);
-        const auto left = [](const Label& label) { return label.parent()->x() + label.x(); };
-        TEST_NEAR(left(*labels[0]), left(*labels[1]), 0.01F);
-        TEST_NEAR(rtl ? left(*labels[0]) : 200 - left(*labels[0]) - labels[0]->width(), Style::spaceMd, 0.01F);
-        const auto& fill = *labels[1]->parent();
+        TEST_CHECK(labels.size() == 1);
+        const auto& label = *labels.front();
+        TEST_NEAR(rtl ? label.x() : 200 - label.x() - label.width(), Style::spaceMd, 0.01F);
+        const auto& fill = *slider->children()[1];
         TEST_NEAR(fill.width(), static_cast<float>(value * 2), 0.01F);
         TEST_NEAR(fill.x(), rtl ? 200 - fill.width() : 0, 0.01F);
       }

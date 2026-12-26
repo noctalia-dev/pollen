@@ -4,7 +4,6 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 
-#include <array>
 #include <functional>
 #include <optional>
 #include <string_view>
@@ -25,9 +24,8 @@ public:
   void setTrackHeight(float height);
   void setThumbSize(float size);
   void setControlHeight(float height);
-  // Paint a full-height bar without a thumb. Its icon sits in the leading square and its text at the far end;
-  // both invert where the fill covers them, so they read at every value. The far end is square, to join
-  // ui::splitDetails(). Call once.
+  // Paint a full-height bar without a thumb, filled like a selected ui::splitButton(). Its icon sits in the leading
+  // square and its text at the far end, which is square to join ui::splitDetails(). Call once.
   void setFilled(float scale);
   // Filled style only.
   void setGlyph(std::string_view name);
@@ -48,11 +46,6 @@ public:
   InputArea* inputArea() const noexcept { return m_inputArea; }
 
 private:
-  struct Face {
-    Glyph* glyph = nullptr;
-    Label* label = nullptr;
-  };
-
   void doLayout(Renderer& renderer) override;
   LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
   void doArrange(Renderer& renderer, const LayoutRect& rect) override;
@@ -80,7 +73,8 @@ private:
   bool m_enabled = true;
   bool m_wheelAdjustEnabled = true;
   std::optional<float> m_filledScale;
-  std::array<Face, 2> m_faces; // the same content on the track and, inverted, on the fill
+  Glyph* m_glyph = nullptr;
+  Label* m_label = nullptr;
   bool m_fillActive = true;
   float m_surfaceOpacity = 1.0F;
   float m_trackHeight = Style::sliderTrackHeight;
