@@ -1,27 +1,10 @@
 # Tests
 
-Tests that span components, such as booting a full session in a VM. Component tests live in their component.
+From the repository root, `just test` runs all enabled Meson suites.
+Component tests live in each component's `tests/` directory.
 
-## Login session
+To check session startup and Greeter authentication, run
+`just test debug --suite session --suite greeter`.
 
-From the Pollen root, run the session test with a local Umbriel checkout.
-It signs in through Greeter and checks authentication, Desktop recovery,
-screen locking and logout.
-
-```sh
-nix build --impure --file tests/session.nix --arg umbriel ../umbriel --no-link --print-out-paths
-```
-
-Add the portal checkout to exercise the public desktop portal. The test
-checks the paths returned by Open and Save, cancels and approves screenshot
-requests, and reads a PipeWire frame from an approved screen share.
-It uses the GTK file picker unless you also pass `--arg luciole ../luciole`.
-
-```sh
-nix build --impure --file tests/session.nix --arg umbriel ../umbriel \
-  --arg portal ../xdg-desktop-portal-umbriel --arg luciole ../luciole \
-  --no-link --print-out-paths
-```
-
-The printed output directory contains screenshots of the dialogs.
-The portal test also saves the image returned to the app as `capture.png`.
+To check that Desktop and Settings agree on the configuration schema,
+enable both components and run `just test debug --suite integration`.
