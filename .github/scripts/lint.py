@@ -6,7 +6,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from affected import BUILD_FILES, COMPONENTS, LINT_FILES, selection
+from affected import BUILD_FILES, COMPONENTS, LINT_FILES, UMBRIEL_CLIENTS, selection
 
 
 def tracked():
@@ -82,7 +82,7 @@ def lint_scope(files, jobs):
         components = COMPONENTS
     roots = components | {"protocols", "toolkit"}
     scoped = {name for name in files if name.split("/")[0] in roots}
-    if not components - {"toolkit"}:
+    if components.isdisjoint(UMBRIEL_CLIENTS):
         scoped = {name for name in scoped if not name.startswith("protocols/umbriel-ipc/")}
     return components, scoped
 

@@ -1,0 +1,25 @@
+{
+  "greeter": {
+    "account": "Account: {name}",
+    "other-user": "Other user",
+    "username": "Username",
+    "choose-account": "Choose an account",
+    "choose-session": "Choose a session",
+    "session": "Session: {name}",
+    "back": "Back",
+    "caps-lock": "Caps Lock is on",
+    "password": "Password",
+    "response": "Response",
+    "continue": "Continue",
+    "unlock": "Unlock",
+    "login": "Log in",
+    "busy": "Checking…",
+    "starting": "Starting session…",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "no-session": "No Wayland sessions are installed.",
+    "missing-username": "Enter a username to continue.",
+    "unlock-failed": "Could not unlock. Please try again.",
+    "login-failed": "Could not log in. Check your account and session, then try again."
+  }
+}

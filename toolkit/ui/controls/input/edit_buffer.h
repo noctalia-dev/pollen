@@ -112,6 +112,7 @@ private:
   void recordUndo(EditKind kind);
   bool restore(std::vector<Snapshot>& source, std::vector<Snapshot>& target);
   static void pushSnapshot(std::vector<Snapshot>& stack, Snapshot snapshot);
+  void replaceRange(std::size_t start, std::size_t end, std::string_view text);
   void replaceSelection(std::string_view text);
   bool deleteSurrounding(std::uint32_t beforeLength, std::uint32_t afterLength);
 

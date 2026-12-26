@@ -64,7 +64,7 @@
 #include "shell/plugin_layer/plugin_layer_host.h"
 #include "shell/screen_corners/screen_corners.h"
 #include "shell/screen_frame/screen_frame.h"
-#include "shell/session/session_action_runner.h"
+#include "shell/session/session_lock_coordinator.h"
 #include "shell/tray/tray_menu.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
 #include "shell/wallpaper/wallpaper.h"
@@ -235,8 +235,6 @@ private:
   std::optional<std::string> m_earlySessionBusError;
   std::unique_ptr<SystemBus> m_systemBus;
   std::unique_ptr<LogindService> m_logindService;
-  // Set before Pollen Desktop-initiated suspend so PrepareForSleep skips lock-before-sleep.
-  bool m_skipLockOnNextSleep = false;
   std::unique_ptr<AccountsService> m_accountsService;
   std::unique_ptr<ScreenSaverService> m_screenSaverService;
   std::unique_ptr<ScreenSaverPollSource> m_screenSaverPollSource;
@@ -295,6 +293,7 @@ private:
   ScreenFrame m_screenFrame;
   Bar m_bar;
   SessionActionRunner m_sessionActionRunner{m_desktopState};
+  std::optional<SessionLockCoordinator> m_sessionLock;
   PanelManager m_panelManager;
   // Owned by m_panelManager; kept raw so plugin launcher providers can be re-applied.
   LauncherPanel* m_launcherPanel = nullptr;

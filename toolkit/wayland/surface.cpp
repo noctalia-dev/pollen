@@ -676,7 +676,6 @@ void Surface::render() {
   if (!m_firstFrameRendered && holdFirstFrameForPendingContent()) {
     return;
   }
-  m_firstFrameRendered = true;
   m_pendingContentTimer.stop();
 
   requestFrame();
@@ -684,7 +683,13 @@ void Surface::render() {
   RenderFrameResult frameResult{};
   const float renderMs =
       elapsedMs([&] { frameResult = m_renderContext->renderScene(m_renderTarget, m_sceneRoot, m_overlayNode); });
-  if (!frameResult.presented && m_surface != nullptr) {
+  if (frameResult.presented) {
+    m_firstFrameRendered = true;
+  } else if (!m_firstFrameRendered) {
+    // A callback-only commit before the first buffer is illegal for session-lock surfaces.
+    discardPendingFrameCallback();
+    return;
+  } else if (m_surface != nullptr) {
     // No buffer was swapped, so commit explicitly to release the armed frame callback and any pending surface state.
     wl_surface_commit(m_surface);
   }
@@ -794,6 +799,7 @@ void Surface::destroySurface() {
 
   m_running = false;
   m_configured = false;
+  m_firstFrameRendered = false;
 }
 
 void Surface::preparePendingFrame() {
@@ -932,6 +938,11 @@ void Surface::queueRenderIfNeeded() {
 
 void Surface::continueAnimationFrameLoop() {
   if (m_surface == nullptr || m_frameCallback != nullptr) {
+    return;
+  }
+
+  if (!m_firstFrameRendered) {
+    queueRender();
     return;
   }
 

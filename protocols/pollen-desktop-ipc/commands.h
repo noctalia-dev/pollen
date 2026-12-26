@@ -45,4 +45,5 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view palettes = "palettes";
   inline constexpr std::string_view templates = "templates";
   inline constexpr std::string_view themePalette = "theme-palette";
+  inline constexpr std::string_view lockAppearance = "lock-appearance";
 } // namespace pollen::desktop::ipc::cmd

@@ -10,14 +10,13 @@ namespace umbriel {
   class DesktopState;
 }
 
+enum class SessionRequest { Lock, Suspend, LockAndSuspend, SuspendUnlocked };
+
 struct SessionActionHooks {
-  std::function<bool()> onLock;
+  std::function<bool(SessionRequest)> onRequest;
   std::function<bool()> onLogout;
   std::function<bool()> onReboot;
   std::function<bool()> onShutdown;
-  // Armed before suspend so PrepareForSleep can skip lock-before-sleep.
-  std::function<void()> onBeforePlainSuspend;
-  std::function<void()> onPlainSuspendAborted;
 };
 
 class SessionActionRunner {
@@ -33,6 +32,7 @@ public:
   bool requestRebootUefiDetached() const;
   bool requestShutdownDetached() const;
   bool lockThenSuspendDetached() const;
+  bool launchSuspend(std::function<void(bool)> onExit) const;
 
 private:
   std::function<bool()> hookFor(std::string_view action) const;

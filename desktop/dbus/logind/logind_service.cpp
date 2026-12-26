@@ -3,6 +3,8 @@
 #include "core/log.h"
 #include "dbus/system_bus.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <fcntl.h>
 #include <optional>
@@ -68,6 +70,11 @@ namespace {
 LogindService::LogindService(SystemBus& bus) : m_bus(bus) {
   m_managerProxy = sdbus::createProxy(m_bus.connection(), kLogindBusName, kLogindObjectPath);
   m_managerProxy->uponSignal("PrepareForSleep").onInterface(kLogindManagerInterface).call([this](bool sleeping) {
+    if (!m_bus.isNameOwner(kLogindBusName, m_managerProxy->getCurrentlyProcessedMessage().getSender())) {
+      kLog.warn("ignoring PrepareForSleep signal not sent by logind");
+      return;
+    }
+    m_preparingForSleep = sleeping;
     if (m_prepareForSleepCallback) {
       m_prepareForSleepCallback(sleeping);
     }
@@ -92,17 +99,12 @@ void LogindService::ensureSessionLockMonitor() {
 
   m_sessionProxy = sdbus::createProxy(m_bus.connection(), kLogindBusName, *sessionPath);
   m_sessionProxy->uponSignal("Lock").onInterface(kLogindSessionInterface).call([this] {
-    if (m_lockCallback) {
-      m_lockCallback();
-    }
-  });
-  m_sessionProxy->uponSignal("Unlock").onInterface(kLogindSessionInterface).call([this] {
     if (!m_bus.isNameOwner(kLogindBusName, m_sessionProxy->getCurrentlyProcessedMessage().getSender())) {
-      kLog.warn("ignoring Unlock signal not sent by logind");
+      kLog.warn("ignoring Lock signal not sent by logind");
       return;
     }
-    if (m_unlockCallback) {
-      m_unlockCallback();
+    if (m_lockCallback) {
+      m_lockCallback();
     }
   });
   kLog.info("logind session lock monitor active ({})", std::string(sessionPath->c_str()));
@@ -123,6 +125,10 @@ void LogindService::setSessionLockIntegrationEnabled(bool enabled) {
 }
 
 void LogindService::setLockBeforeSuspendEnabled(bool enabled) {
+  // The current sleep transaction owns the fd until it releases it, even across a reload (desktop-logind).
+  if (m_preparingForSleep) {
+    return;
+  }
   if (!m_sessionLockIntegrationEnabled || !enabled) {
     releaseSleepDelayInhibit();
     return;
@@ -135,8 +141,6 @@ void LogindService::setPrepareForSleepCallback(PrepareForSleepCallback callback)
 }
 
 void LogindService::setLockCallback(SessionLockCallback callback) { m_lockCallback = std::move(callback); }
-
-void LogindService::setUnlockCallback(SessionLockCallback callback) { m_unlockCallback = std::move(callback); }
 
 void LogindService::setSessionLockedHint(bool locked) {
   if (!m_sessionLockIntegrationEnabled || m_sessionProxy == nullptr) {
@@ -198,12 +202,26 @@ void LogindService::releaseIdleInhibit() {
   kLog.debug("logind idle inhibit released");
 }
 
+bool LogindService::hasSleepDelayInhibit() const noexcept { return m_sleepDelayInhibitFd >= 0; }
+
+std::chrono::milliseconds LogindService::sleepDelayBudget() const noexcept { return m_sleepDelayBudget; }
+
 bool LogindService::acquireSleepDelayInhibit() {
-  if (m_sleepDelayInhibitFd >= 0) {
+  if (hasSleepDelayInhibit()) {
     return true;
   }
-  if (m_managerProxy == nullptr) {
+  if (!m_sessionLockIntegrationEnabled || m_preparingForSleep) {
     return false;
+  }
+
+  try {
+    using namespace std::chrono_literals;
+    const auto maxUsec =
+        m_managerProxy->getProperty("InhibitDelayMaxUSec").onInterface(kLogindManagerInterface).get<std::uint64_t>();
+    m_sleepDelayBudget = std::clamp(std::chrono::milliseconds{maxUsec / 1000} - 100ms, 0ms, 5000ms);
+  } catch (const sdbus::Error& e) {
+    kLog.debug("logind sleep delay limit unavailable: {}", e.what());
+    m_sleepDelayBudget = kFallbackSleepDelay;
   }
 
   try {

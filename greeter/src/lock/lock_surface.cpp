@@ -1,0 +1,157 @@
+#include "lock/lock_surface.h"
+
+#include "appearance.h"
+#include "ext-session-lock-v1-client-protocol.h"
+#include "render/core/damage_region.h"
+#include "render/render_context.h"
+#include "ui/builders.h"
+#include "ui/controls/image.h"
+#include "wayland/wayland_connection.h"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <wayland-client.h>
+
+namespace greeter {
+  LockSurface::LockSurface(WaylandConnection& connection, ext_session_lock_v1* lock, const WaylandOutput& output)
+      : Surface(connection), m_lock(lock), m_output(output.output) {
+    updateOutputScale(output.scale, static_cast<std::uint32_t>(output.configuredScaleNumerator));
+    m_background = ui::box({.fill = colorSpecFromRole(ColorRole::Surface)});
+    m_background->addChild(ui::image({.out = &m_image, .fit = ImageFit::Cover}));
+    m_image->setAsyncReadyCallback([this] { requestRedraw(); });
+    m_background->addChild(
+        ui::scrollView({
+            .out = &m_card,
+            .viewportPaddingH = 24,
+            .viewportPaddingV = 20,
+            .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
+            .styleRadius = Style::radiusXl,
+        })
+    );
+    auto* content = m_card->content();
+    content->setAlign(FlexAlign::Stretch);
+    content->setGap(Style::spaceLg);
+    content->addChild(
+        ui::column(
+            {.align = FlexAlign::Stretch, .gap = Style::spaceXs},
+            ui::label(
+                {.out = &m_time,
+                 .font = {.size = 54, .weight = FontWeight::SemiBold, .features = "tnum"},
+                 .maxLines = 1,
+                 .textAlign = TextAlign::Center}
+            ),
+            ui::label(
+                {.out = &m_date, .font = {.size = Style::fontSizeTitle}, .maxLines = 2, .textAlign = TextAlign::Center}
+            )
+        )
+    );
+    setSceneRoot(m_background.get());
+    setHoldFirstFrameForPendingContent(false);
+    setPrepareFrameCallback([this](bool, bool) { layout(); });
+  }
+
+  LockSurface::~LockSurface() {
+    m_connection.unregisterSurface(wlSurface());
+    if (m_role) {
+      ext_session_lock_surface_v1_destroy(m_role);
+    }
+  }
+
+  bool LockSurface::initialize() {
+    if (!createWlSurface()) {
+      return false;
+    }
+    m_connection.registerSurfaceOutput(wlSurface(), m_output);
+    m_role = ext_session_lock_v1_get_lock_surface(m_lock, wlSurface(), m_output);
+    static constexpr ext_session_lock_surface_v1_listener listener{
+        .configure = [](void* data, ext_session_lock_surface_v1* role, std::uint32_t serial, std::uint32_t width,
+                        std::uint32_t height) {
+          auto& surface = *static_cast<LockSurface*>(data);
+          ext_session_lock_surface_v1_ack_configure(role, serial);
+          surface.discardPendingFrameCallback();
+          surface.onConfigure(width, height);
+          surface.requestLayout();
+        },
+    };
+    if (!m_role || ext_session_lock_surface_v1_add_listener(m_role, &listener, this) != 0) {
+      return false;
+    }
+    // Unlike an xdg role, the compositor sends configure without a first (null) commit.
+    setOpaque(true);
+    setRunning(true);
+    return true;
+  }
+
+  void LockSurface::updateOutput(const WaylandOutput& output, const Wallpaper& wallpaper) {
+    updateOutputScale(output.scale, static_cast<std::uint32_t>(output.configuredScaleNumerator));
+    m_background->setFill(wallpaper.color ? fixedColorSpec(*wallpaper.color) : colorSpecFromRole(ColorRole::Surface));
+    m_imagePath = wallpaper.image;
+    wake();
+  }
+
+  void LockSurface::updateClock(const Clock& clock) {
+    const bool timeChanged = m_time->setText(clock.time);
+    const bool dateChanged = m_date->setText(clock.date);
+    if (timeChanged || dateChanged) {
+      // A powered-off output can keep a callback armed until its next visible commit.
+      discardPendingFrameCallback();
+      requestLayout();
+    }
+  }
+
+  void LockSurface::wake() {
+    discardPendingFrameCallback();
+    renderTarget().damageState().invalidateAll();
+    requestLayout();
+    requestRedraw();
+  }
+
+  void LockSurface::resumeIfStalled() {
+    // An output switched off during a swap may never deliver the old frame callback.
+    if (m_frameStarted != std::chrono::steady_clock::time_point{}
+        && std::chrono::steady_clock::now() - m_frameStarted > std::chrono::seconds(1)) {
+      m_frameStarted = {};
+      wake();
+    }
+  }
+
+  void LockSurface::render() {
+    m_frameStarted = std::chrono::steady_clock::now();
+    Surface::render();
+    if (!hasPresentedFrame() || !renderTarget().isReady() || renderTarget().damageState().forceFullDamage()) {
+      throw std::runtime_error("Cannot present lock surface");
+    }
+  }
+
+  void LockSurface::layout() {
+    if (!renderContext()->makeCurrent(renderTarget())) {
+      throw std::runtime_error("Cannot draw lock surface");
+    }
+    auto& renderer = renderTarget().renderer();
+    const float w = static_cast<float>(width());
+    const float h = static_cast<float>(height());
+    const bool resized = m_background->width() != w || m_background->height() != h;
+    m_background->setSize(w, h);
+    m_image->setSize(w, h);
+    if (m_imagePath != m_image->sourcePath()) {
+      m_image->setSourceFile(renderer, m_imagePath);
+    }
+    m_image->layout(renderer);
+
+    LayoutConstraints bounds;
+    const float cardWidth = std::clamp(w - Style::spaceLg, 1.0F, 372.0F);
+    bounds.setExactWidth(cardWidth);
+    bounds.setMaxHeight(std::max(1.0F, h - Style::spaceLg));
+    if (resized || m_time->layoutDirty()) {
+      const float innerWidth = cardWidth - 2 * m_card->viewportPaddingH();
+      const float clockSize = h < 440 ? 32.0F : 54.0F;
+      const float naturalWidth = renderer.measureText(m_time->text(), m_time->font().sized(clockSize)).width;
+      m_time->setFontSize(std::clamp(clockSize * innerWidth / std::max(1.0F, naturalWidth), 16.0F, clockSize));
+    }
+    const auto size = m_card->measure(renderer, bounds);
+    m_card->arrange(
+        renderer, {std::floor((w - size.width) / 2), std::floor((h - size.height) / 2), size.width, size.height}
+    );
+  }
+} // namespace greeter

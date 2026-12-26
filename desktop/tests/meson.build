@@ -62,6 +62,17 @@ _desktop_network_test = executable('desktop-network-profile-test', 'network_prof
 test('desktop-network-profile', _desktop_network_test, suite: 'desktop', env: _desktop_env)
 
 if find_program('dbus-daemon', required: false).found()
+  _desktop_session_test = executable('desktop-session-lock-test',
+    'session_lock_test.cpp', 'logind_test.cpp', '../app/xdg_paths.cpp', _desktop_protocol_sources,
+    include_directories: _desktop_test_include,
+    link_with: [_desktop_cli] + _desktop_libraries,
+    dependencies: _desktop_dependencies,
+    cpp_args: _desktop_cpp_args,
+    link_args: ['-Wl,--wrap=clock_gettime'],
+    build_by_default: false,
+  )
+  test('desktop-logind', _desktop_session_test, suite: 'desktop', env: toolkit_env + _desktop_env)
+  test('desktop-session-lock', _desktop_session_test, args: ['--session'], suite: 'desktop', env: toolkit_env + _desktop_env)
   test('desktop-bluetooth',
     executable('desktop-bluetooth-test', 'bluetooth_test.cpp',
       include_directories: _desktop_test_include,
@@ -144,6 +155,24 @@ test('desktop-launcher-categories',
   ),
   suite: 'desktop',
   env: _desktop_env,
+)
+
+_desktop_idle_server_header = custom_target('desktop-idle-test-server-header',
+  input: wayland_protocols_dir / 'staging/ext-idle-notify/ext-idle-notify-v1.xml',
+  output: 'idle-test-server-protocol.h',
+  command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+)
+generated_headers += _desktop_idle_server_header
+test('desktop-idle',
+  executable('desktop-idle-test', 'idle_test.cpp', _desktop_idle_server_header, _desktop_protocol_sources,
+    include_directories: _desktop_test_include,
+    link_with: _desktop_libraries,
+    dependencies: _desktop_dependencies + [dependency('wayland-server')],
+    cpp_args: _desktop_cpp_args,
+    build_by_default: false,
+  ),
+  suite: 'desktop',
+  env: toolkit_env + _desktop_env,
 )
 
 test('desktop-umbriel',
@@ -270,6 +299,7 @@ test('desktop-ipc-config',
     'calendar_accounts_test.cpp',
     'desktop_widgets_config_test.cpp',
     'home_controls_test.cpp',
+    'lock_appearance_test.cpp',
     '../app/build_info.cpp',
     '../app/xdg_paths.cpp',
     _desktop_revision,

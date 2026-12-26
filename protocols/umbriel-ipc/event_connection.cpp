@@ -130,6 +130,9 @@ namespace pollen::umbriel::ipc {
 
   bool EventConnection::handleLine(std::string_view line) {
     auto message = json::parse(line, nullptr, false);
+    if (!message.is_object()) {
+      return false;
+    }
     if (auto error = message.find("err"); error != message.end()) {
       // A rejected subscription always resets, even if the consumer cannot accept the reason.
       (void)m_delivery("error", error->is_string() ? std::move(*error) : json(error->dump()));
@@ -137,7 +140,7 @@ namespace pollen::umbriel::ipc {
     }
     const auto event = message.find("event");
     if (event == message.end() || !event->is_string()) {
-      return true;
+      return message.contains("ok");
     }
     const auto data = message.find("data");
     m_resetPending =

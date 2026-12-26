@@ -5,6 +5,7 @@
 #include "community_palettes.h"
 #include "community_templates.h"
 #include "gtk.h"
+#include "lock_appearance.h"
 #include "network.h"
 #include "qt.h"
 
@@ -80,6 +81,15 @@ namespace pollen::desktop::ipc {
   Reply palettes(std::string_view socket, Deadline deadline);
   Reply templates(std::string_view socket, Deadline deadline);
   Reply themePalette(std::string_view socket, Deadline deadline);
+  struct LockAppearance {
+    // Missing connectors use defaultPath. An explicit empty path disables that output's wallpaper.
+    std::map<std::string, std::string> wallpapers;
+    std::string defaultPath;
+    std::string timeFormat;
+    std::string dateFormat;
+    std::string passwordStyle;
+  };
+  std::expected<LockAppearance, std::string> lockAppearance(std::string_view socket, Deadline deadline);
   Reply command(
       std::string_view socket, std::string_view name, std::span<const std::string_view> args, std::string_view cwd,
       Deadline deadline

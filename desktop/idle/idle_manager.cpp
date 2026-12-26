@@ -1,6 +1,5 @@
 #include "idle/idle_manager.h"
 
-#include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "ext-idle-notify-v1-client-protocol.h"
@@ -47,6 +46,7 @@ namespace {
 IdleManager::IdleManager() = default;
 
 IdleManager::~IdleManager() {
+  m_onGraceEnd = {};
   clearBehaviors();
   destroyHeartbeat();
 }
@@ -166,7 +166,7 @@ std::uint32_t IdleManager::effectiveTimeoutMilliseconds(const IdleBehaviorConfig
 
 void IdleManager::reload(const IdleConfig& config) {
   clearBehaviors();
-  m_idleConfig = config;
+  m_preActionFadeSeconds = config.preActionFadeSeconds;
 
   if (m_wayland == nullptr) {
     destroyHeartbeat();
@@ -238,8 +238,7 @@ void IdleManager::recreateBehaviorNotification(BehaviorState& behavior) {
     return;
   }
 
-  // Re-arming an idled behavior (e.g. on unlock) has no natural resume event, so run it here —
-  // otherwise screen_off's display-off is never undone and the screen stays black.
+  // Unlock re-arms without a compositor resume event. Undo screen_off first (desktop-idle).
   if (behavior.phase == BehaviorPhase::Idled) {
     runResumeBehavior(behavior);
   }
@@ -300,7 +299,7 @@ void IdleManager::createBehavior(const IdleBehaviorConfig& config) {
     kLog.debug("idle behavior '{}' disabled by zero timeout", config.name);
     return;
   }
-  const ResolvedIdleBehavior resolved = resolveIdleBehaviorActions(config);
+  auto resolved = resolveIdleBehaviorActions(config);
   if (resolved.idleAction.kind == IdleActionKind::None) {
     kLog.warn("idle behavior '{}' ignored: needs an action", config.name);
     return;
@@ -309,6 +308,7 @@ void IdleManager::createBehavior(const IdleBehaviorConfig& config) {
   auto behavior = std::make_unique<BehaviorState>();
   behavior->owner = this;
   behavior->config = config;
+  behavior->actions = std::move(resolved);
   recreateBehaviorNotification(*behavior);
   kLog.info(
       "registered idle behavior '{}' timeout={}s locked_timeout={}s", config.name, config.timeoutSeconds,
@@ -317,36 +317,20 @@ void IdleManager::createBehavior(const IdleBehaviorConfig& config) {
   m_behaviors.push_back(std::move(behavior));
 }
 
-bool IdleManager::runBehavior(BehaviorState& behavior) {
-  const ResolvedIdleBehavior resolved = resolveIdleBehaviorActions(behavior.config);
-  const bool ok = runAction(behavior.config, resolved.idleAction);
-  if (!ok) {
-    kLog.warn("idle behavior '{}' action failed", behavior.config.name);
-  }
-  return ok;
-}
-
-void IdleManager::runResumeBehavior(BehaviorState& behavior) {
-  const ResolvedIdleBehavior resolved = resolveIdleBehaviorActions(behavior.config);
-  if (resolved.resumeAction.kind != IdleActionKind::None && !runAction(behavior.config, resolved.resumeAction)) {
-    kLog.warn("idle behavior '{}' native resume action failed", behavior.config.name);
-  }
-  if (!resolved.resumeCommand.empty()
-      && !runAction(
-          behavior.config, IdleActionRequest{.kind = IdleActionKind::Command, .command = resolved.resumeCommand}
-      )) {
-    kLog.warn("idle behavior '{}' resume command failed", behavior.config.name);
+void IdleManager::runResumeBehavior(const BehaviorState& behavior) const {
+  const auto& actions = behavior.actions;
+  runAction(behavior.config, actions.resumeAction, "native resume action");
+  if (!actions.resumeCommand.empty()) {
+    runAction(behavior.config, {.kind = IdleActionKind::Command, .command = actions.resumeCommand}, "resume command");
   }
 }
 
-bool IdleManager::runAction(const IdleBehaviorConfig& behavior, const IdleActionRequest& action) const {
-  if (action.kind == IdleActionKind::None) {
-    return true;
+void IdleManager::runAction(
+    const IdleBehaviorConfig& behavior, const IdleActionRequest& action, std::string_view description
+) const {
+  if (action.kind != IdleActionKind::None && (!m_actionRunner || !m_actionRunner(behavior, action))) {
+    kLog.warn("idle behavior '{}' {} failed", behavior.name, description);
   }
-  if (!m_actionRunner) {
-    return false;
-  }
-  return m_actionRunner(behavior, action);
 }
 
 void IdleManager::cancelActiveGrace() {
@@ -354,15 +338,13 @@ void IdleManager::cancelActiveGrace() {
     return;
   }
   for (auto* behavior : m_graceBehaviors) {
-    if (behavior != nullptr) {
-      behavior->phase = BehaviorPhase::Waiting;
-    }
+    behavior->phase = BehaviorPhase::Waiting;
   }
   m_graceBehaviors.clear();
   m_graceFallbackTimer.stop();
-  ++m_graceGeneration;
+  m_graceGeneration.reset();
   if (m_onGraceEnd) {
-    m_onGraceEnd();
+    m_onGraceEnd(GraceEnd::Hide);
   }
 }
 
@@ -370,23 +352,45 @@ void IdleManager::graceFadeComplete() {
   if (!hasActiveGrace()) {
     return;
   }
-  auto behaviors = std::move(m_graceBehaviors);
-  m_graceBehaviors.clear();
+  auto behaviors = std::exchange(m_graceBehaviors, {});
   m_graceFallbackTimer.stop();
+  m_graceGeneration.reset();
 
-  // End grace (and tear down the overlay) before idle actions. Suspend can freeze the process
-  // before a deferred hide runs, leaving the opaque layer surface stuck after resume.
-  if (m_onGraceEnd) {
-    m_onGraceEnd();
-  }
-
-  for (auto* behavior : behaviors) {
-    if (behavior == nullptr || behavior->phase != BehaviorPhase::Fading) {
-      continue;
-    }
+  // A concurrent lock must gate even an opted-out suspend. Keep every resume listener (desktop-idle).
+  const IdleBehaviorConfig* lock = nullptr;
+  const IdleBehaviorConfig* suspend = nullptr;
+  std::erase_if(behaviors, [&](BehaviorState* behavior) {
     behavior->phase = BehaviorPhase::Idled;
     kLog.info("idle behavior '{}' triggered after pre-action fade", behavior->config.name);
-    runBehavior(*behavior);
+    switch (behavior->actions.idleAction.kind) {
+    case IdleActionKind::Lock:
+      lock = &behavior->config;
+      return true;
+    case IdleActionKind::Suspend:
+      suspend = &behavior->config;
+      return true;
+    case IdleActionKind::LockAndSuspend:
+      lock = suspend = &behavior->config;
+      return true;
+    case IdleActionKind::None:
+    case IdleActionKind::Command:
+    case IdleActionKind::ScreenOff:
+    case IdleActionKind::ScreenOn:
+      break;
+    }
+    return false;
+  });
+
+  if (m_onGraceEnd) {
+    m_onGraceEnd(lock ? GraceEnd::HoldForLock : GraceEnd::Hide);
+  }
+  for (const auto* behavior : behaviors) {
+    runAction(behavior->config, behavior->actions.idleAction);
+  }
+  if (suspend) {
+    runAction(*suspend, {.kind = lock ? IdleActionKind::LockAndSuspend : IdleActionKind::Suspend, .command = {}});
+  } else if (lock) {
+    runAction(*lock, {.kind = IdleActionKind::Lock, .command = {}});
   }
 }
 
@@ -418,7 +422,7 @@ void IdleManager::handleIdled(void* data, ext_idle_notification_v1* /*notificati
     return;
   }
 
-  const float fadeSec = self.m_idleConfig.preActionFadeSeconds;
+  const float fadeSec = self.m_preActionFadeSeconds;
   if (fadeSec > 0.0005F) {
     assert(self.m_onGraceBegin);
     if (self.hasActiveGrace()) {
@@ -431,20 +435,16 @@ void IdleManager::handleIdled(void* data, ext_idle_notification_v1* /*notificati
     const auto fade = std::chrono::milliseconds(std::clamp(fadeMs, 1, 600000));
     kLog.info("idle behavior '{}' pre-action fade {}ms", behavior->config.name, fade.count());
     self.joinActiveGrace(*behavior);
-    const std::uint64_t generation = ++self.m_graceGeneration;
-    self.m_graceFallbackTimer.start(fade + std::chrono::milliseconds(250), [&self, generation] {
-      if (self.m_graceGeneration != generation || !self.hasActiveGrace()) {
-        return;
-      }
+    self.m_graceGeneration = std::make_shared<int>(0);
+    self.m_graceFallbackTimer.start(fade + std::chrono::milliseconds(250), [&self] {
       kLog.debug("idle pre-action fade fallback completed");
       self.graceFadeComplete();
     });
-    self.m_onGraceBegin(behavior->config.name, fade, [ptr = &self, generation] {
+    self.m_onGraceBegin(behavior->config.name, fade, [ptr = &self, generation = std::weak_ptr(self.m_graceGeneration)] {
       DeferredCall::callLater([ptr, generation] {
-        if (ptr->m_graceGeneration != generation || !ptr->hasActiveGrace()) {
-          return;
+        if (!generation.expired()) {
+          ptr->graceFadeComplete();
         }
-        ptr->graceFadeComplete();
       });
     });
     return;
@@ -452,7 +452,7 @@ void IdleManager::handleIdled(void* data, ext_idle_notification_v1* /*notificati
 
   behavior->phase = BehaviorPhase::Idled;
   kLog.info("idle behavior '{}' triggered", behavior->config.name);
-  self.runBehavior(*behavior);
+  self.runAction(behavior->config, behavior->actions.idleAction);
 }
 
 void IdleManager::handleResumed(void* data, ext_idle_notification_v1* /*notification*/) {

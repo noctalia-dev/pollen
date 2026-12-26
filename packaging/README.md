@@ -8,14 +8,15 @@ For Nix and NixOS, see [Nix packaging](nix/README.md).
 Build once from the repository root and stage each package separately.
 
 ```sh
-meson setup build-release --prefix=/usr --buildtype=release -Dtests=disabled
+meson setup build-release --prefix=/usr --buildtype=release -Dtests=disabled -Dgreeter=enabled
 meson compile -C build-release
 meson install -C build-release --no-rebuild --tags pollen-toolkit --destdir "$PWD/build-release/pkg/toolkit"
 meson install -C build-release --no-rebuild --tags pollen-settings --destdir "$PWD/build-release/pkg/settings"
 meson install -C build-release --no-rebuild --tags pollen-desktop --destdir "$PWD/build-release/pkg/desktop"
+meson install -C build-release --no-rebuild --tags pollen-greeter --destdir "$PWD/build-release/pkg/greeter"
 ```
 
-Use the root `VERSION` for all packages. Desktop and Settings require that
+Use the root `VERSION` for all packages. Desktop, Settings and Greeter require that
 exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer.
 Settings uses libXcursor to preview pointer themes without connecting to an
 X server, libpipewire for speaker and microphone tests and libxcrypt
@@ -33,7 +34,19 @@ It controls the brightness of external displays and needs access to
 To build the toolkit separately, use `-Dauto_features=disabled -Dtoolkit=true`.
 With the matching toolkit installed, configure each app from the same
 source release using `-Dauto_features=disabled -Dtoolkit_libdir=/usr/lib/pollen`
-and either `-Ddesktop=enabled` or `-Dsettings=enabled`.
+and one of `-Ddesktop=enabled`, `-Dsettings=enabled` or `-Dgreeter=enabled`.
+
+## Greeter
+
+The default build skips Greeter if Linux-PAM development files are missing.
+Use `-Dgreeter=enabled` to require them. Ship `pollen-greeter` and
+`pollen-pam-helper` in the same binary directory, neither setuid. The helper
+uses `-Dpam_service=login` by default. If you select a dedicated service,
+provide its PAM policy for authentication and account checks.
+
+Require a matching Umbriel build for locking and greetd for login.
+See [Greeter](../greeter/README.md) for the login command. Installing the
+package should not enable greetd or replace the user’s login manager.
 
 ## GPU Screen Recorder compatibility
 

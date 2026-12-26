@@ -10,6 +10,7 @@
 #include "i18n/i18n.h"
 #include "platform/clipboard.h"
 #include "platform/single_instance.h"
+#include "pollen-desktop-ipc/palette.h"
 #include "pollen-desktop-ipc/widget_link.h"
 #include "render/codecs/codecs.h"
 #include "render/core/async_texture_cache.h"
@@ -63,59 +64,6 @@ namespace {
       return {};
     }
     return i18n::tr("ui.controls.key-names." + std::string(it->second));
-  }
-
-  Palette loadPalette(const json& data, bool light) {
-    const auto& j = data.at(light ? "light" : "dark");
-    auto color = [&](ColorRole role) { return hex(j.at(colorRoleToken(role)).get<std::string>()); };
-    Palette p;
-    p.primary = color(ColorRole::Primary);
-    p.onPrimary = color(ColorRole::OnPrimary);
-    p.secondary = color(ColorRole::Secondary);
-    p.onSecondary = color(ColorRole::OnSecondary);
-    p.tertiary = color(ColorRole::Tertiary);
-    p.onTertiary = color(ColorRole::OnTertiary);
-    p.error = color(ColorRole::Error);
-    p.onError = color(ColorRole::OnError);
-    p.surface = color(ColorRole::Surface);
-    p.onSurface = color(ColorRole::OnSurface);
-    p.surfaceContainer = color(ColorRole::SurfaceContainer);
-    p.onSurfaceVariant = color(ColorRole::OnSurfaceVariant);
-    p.outlineVariant = color(ColorRole::OutlineVariant);
-    p.shadow = color(ColorRole::Shadow);
-    p.surfaceContainerLow = lerpColor(p.surface, p.surfaceContainer, .50F);
-    p.surfaceContainerHigh = lerpColor(p.surfaceContainer, p.onSurface, .08F);
-    p.surfaceContainerHighest = lerpColor(p.surfaceContainer, p.onSurface, .15F);
-    p.primaryContainer = lerpColor(p.surface, p.primary, light ? .11F : .095F);
-    p.onPrimaryContainer = light ? p.primary : p.tertiary;
-    p.secondaryContainer = lerpColor(p.surface, p.secondary, .16F);
-    p.onSecondaryContainer = p.onSurface;
-    p.tertiaryContainer = lerpColor(p.surface, p.tertiary, .15F);
-    p.onTertiaryContainer = p.onSurface;
-    p.errorContainer = lerpColor(p.surface, p.error, .2F);
-    p.onErrorContainer = p.onSurface;
-    p.scrim = rgba(0, 0, 0, .55F);
-    return p;
-  }
-
-  // The palette pollen-desktop is showing: {"light": bool, "colors": {token: "#RRGGBBAA"}} for every role.
-  std::optional<Palette> desktopPalette(const json& reply) {
-    if (!reply.is_object()
-        || !reply.contains("light")
-        || !reply["light"].is_boolean()
-        || !reply.contains("colors")
-        || !reply["colors"].is_object()) {
-      return std::nullopt;
-    }
-    const auto& colors = reply["colors"];
-    Palette p;
-    for (const auto& [role, token] : kColorRoleTokens) {
-      const auto it = colors.find(token);
-      if (it == colors.end() || !it->is_string() || !tryParseHexColor(it->get<std::string>(), colorForRole(p, role))) {
-        return std::nullopt;
-      }
-    }
-    return p;
   }
 
   void loop(WaylandConnection& connection, pollen::SettingsWindow& window, AsyncTextureCache& images) {
@@ -244,12 +192,13 @@ int main(int argc, char** argv) {
     }
     const json colors = json::parse(paletteFile);
     auto theme = [&](bool light, const json& desktop) {
-      if (auto p = desktopPalette(desktop)) {
-        setResolvedThemeLight(desktop["light"].get<bool>());
+      namespace ipc = pollen::desktop::ipc;
+      if (auto p = ipc::parsePalette(desktop)) {
+        setResolvedThemeLight(desktop.at(ipc::kPaletteLight).get<bool>());
         setPalette(*p);
       } else {
         setResolvedThemeLight(light);
-        setPalette(loadPalette(colors, light));
+        setPalette(ipc::loadPalette(colors, light));
       }
     };
     theme(false, nullptr);

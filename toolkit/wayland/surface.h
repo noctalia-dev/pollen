@@ -133,6 +133,7 @@ protected:
 
   // Roles that must map immediately can skip waiting for pending image decodes.
   void setHoldFirstFrameForPendingContent(bool hold) noexcept { m_holdFirstFrameForPendingContent = hold; }
+  bool hasPresentedFrame() const noexcept { return m_firstFrameRendered; }
   void setRunning(bool running) noexcept { m_running = running; }
   void setBufferScale(std::int32_t bufferScale) noexcept { m_bufferScale = bufferScale; }
 

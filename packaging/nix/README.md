@@ -5,8 +5,9 @@ All packages use the repository [version](../../VERSION).
 ## Build and run
 
 From the repository root, `nix build .#pollen-toolkit` builds the library
-alone. Build the apps with `nix build .#pollen-settings` or
-`nix build .#pollen-desktop`. Both link against the toolkit.
+alone. Build the apps with `nix build .#pollen-settings`,
+`nix build .#pollen-desktop` or `nix build .#pollen-greeter`.
+All three link against the toolkit.
 
 A local flake only includes files Git knows about. Add new source files
 from the repository root so you include changes in sibling components.
@@ -16,6 +17,10 @@ Run Settings with `nix run .#pollen-settings` or Desktop with
 use `just run` in the component directory for incremental builds. The
 desktop-only shell uses `build-desktop-debug/` and the full shell uses
 `build-debug/`. Release builds have their own directories too.
+
+Use `nix develop .#pollen-greeter` and `just build` for a Greeter-only
+build. Umbriel launches Greeter over a private connection, so it cannot
+run directly with `nix run`.
 
 ## Install Settings on NixOS
 
@@ -53,5 +58,5 @@ start Pollen from another login manager.
   user services and portal configuration. It still needs packages for
   Umbriel, the session and the portal.
 - `services.displayManager.pollen-greeter` would configure greetd to start
-  the login screen. It needs the greeter package and the command to
-  launch it under Umbriel.
+  the login screen. Until then, use the [greetd example](../../greeter/README.md#sign-in-with-greetd)
+  with absolute paths to the matching Umbriel and Greeter binaries.

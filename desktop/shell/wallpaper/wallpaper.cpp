@@ -34,13 +34,6 @@ namespace {
     return std::nullopt;
   }
 
-  bool wallpaperOutputEnabled(const WallpaperConfig& config, const WaylandOutput& output) {
-    if (const auto* ovr = wallpaper::findWallpaperMonitorOverride(config, output); ovr != nullptr && ovr->enabled) {
-      return *ovr->enabled;
-    }
-    return true;
-  }
-
   constexpr Logger kLog("wallpaper");
 
 } // namespace
@@ -114,7 +107,7 @@ void Wallpaper::initialize() {
     if (output.done
         && !output.connectorName.empty()
         && output.hasUsableGeometry()
-        && wallpaperOutputEnabled(m_lastWallpaperConfig, output)) {
+        && wallpaper::outputEnabled(m_lastWallpaperConfig, output)) {
       outputs.push_back(&output);
     }
   }
@@ -255,7 +248,7 @@ void Wallpaper::syncSurfaces() {
     }
 
     // Check if a monitor override now disables this output
-    if (!wallpaperOutputEnabled(m_config.config().wallpaper, *output)) {
+    if (!wallpaper::outputEnabled(m_config.config().wallpaper, *output)) {
       kLog.info("removing instance for {}: disabled by monitor override", output->connectorName);
       return true;
     }
@@ -282,7 +275,7 @@ void Wallpaper::syncSurfaces() {
       continue;
     }
 
-    if (!wallpaperOutputEnabled(m_config.config().wallpaper, output)) {
+    if (!wallpaper::outputEnabled(m_config.config().wallpaper, output)) {
       kLog.info("skipping {} ({}): disabled by monitor override", output.connectorName, output.description);
       continue;
     }

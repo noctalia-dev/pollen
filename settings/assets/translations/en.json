@@ -335,6 +335,7 @@
         "screenshot-output": "Capture a display",
         "screenshot-region": "Capture a region",
         "screenshot-window": "Capture a window",
+        "session-lock": "Lock the session",
         "session-quit": "Log out",
         "session-quit-skip-confirmation": "Log out without confirmation",
         "shortcuts-inhibit-toggle": "Toggle shortcut passthrough",
@@ -2113,7 +2114,7 @@
           },
           "lock-and-suspend": {
             "enabled": {
-              "description": "Suspend the computer after locking the screen.",
+              "description": "Wait for the screen to lock before suspending, even if Lock before suspend is off.",
               "label": "Lock and suspend"
             },
             "timeout": {
@@ -2661,7 +2662,7 @@
       },
       "lockscreen": {
         "lock-before-suspend": {
-          "description": "Protect the session on sleep.",
+          "description": "Lock when you choose Suspend or the system goes to sleep. Idle actions have their own lock settings.",
           "label": "Lock before suspend"
         }
       },

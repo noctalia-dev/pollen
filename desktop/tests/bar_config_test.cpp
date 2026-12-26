@@ -3,11 +3,52 @@
 #include "config/output_config_resolve.h"
 #include "test_check.h"
 
+#include <algorithm>
 #include <nlohmann/json.hpp>
 
 using nlohmann::json;
 
 namespace {
+  void checkIdleSuspend(ConfigService& config) {
+    for (bool global : {false, true}) {
+      const auto changed = config.applyOverridesJson(
+          json{
+              {"lockscreen.lock_before_suspend", global},
+              {"idle.behavior.standard.action", "suspend"},
+              {"idle.behavior.standard.timeout", 300},
+              {"idle.behavior.secure.action", "suspend"},
+              {"idle.behavior.secure.timeout", 400},
+              {"idle.behavior.secure.lock_before_suspend", true},
+              {"idle.behavior.unlocked.action", "suspend"},
+              {"idle.behavior.unlocked.timeout", 500},
+              {"idle.behavior.unlocked.locked_timeout", 45},
+              {"idle.behavior.unlocked.lock_before_suspend", false}
+          },
+          nullptr, false
+      );
+      TEST_CHECK(changed);
+      const auto& timers = changed->at("effective").at("idle").at("behavior");
+      TEST_CHECK(timers.at("standard").at("action") == "lock_and_suspend");
+      TEST_CHECK(timers.at("secure").at("action") == "lock_and_suspend");
+      TEST_CHECK(timers.at("unlocked").at("action") == "suspend");
+      TEST_CHECK(timers.at("unlocked").at("lock_before_suspend") == false);
+      config.forceReload();
+      TEST_CHECK(config.shouldLockBeforeSuspend() == global);
+      const auto& rules = config.config().idle.behaviors;
+      for (const auto& name : {"standard", "secure", "unlocked"}) {
+        const auto rule = std::ranges::find(rules, name, &IdleBehaviorConfig::name);
+        TEST_CHECK(rule != rules.end());
+        const auto kind = resolveIdleBehaviorActions(*rule).idleAction.kind;
+        if (rule->name == "unlocked") {
+          TEST_CHECK(kind == IdleActionKind::Suspend && rule->lockedTimeoutSeconds == 45);
+        } else {
+          TEST_CHECK(kind == IdleActionKind::LockAndSuspend);
+        }
+      }
+    }
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+  }
+
   void checkWidgetBackgrounds(ConfigService& config) {
     using namespace pollen::desktop::config;
     const auto added = config.applyOverridesJson(
@@ -117,6 +158,7 @@ namespace {
 } // namespace
 
 void checkBarConfig(ConfigService& config) {
+  checkIdleSuspend(config);
   checkWidgetBackgrounds(config);
   checkMonitorWidgets(config);
   const auto initial = config.configDumpJson();

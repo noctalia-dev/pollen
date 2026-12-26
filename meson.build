@@ -61,8 +61,16 @@ build_tests = get_option('tests').allowed()
 
 build_settings = get_option('settings').allowed()
 build_desktop = get_option('desktop').allowed()
+greeter_pam_dep = dependency('pam', required: get_option('greeter'))
+build_greeter = greeter_pam_dep.found()
+pam_service = get_option('pam_service')
+_pam_name = pam_service.replace('-', '_').replace('.', '_').replace('+', '_')
+if pam_service in ['', '.', '..'] or _pam_name != _pam_name.underscorify()
+  error('pam_service must be a service name, not a path (letters, digits, _, -, + and . only)')
+endif
+
 generated_headers = []
-if get_option('toolkit') or build_settings or build_desktop
+if get_option('toolkit') or build_settings or build_desktop or build_greeter
   wayland_scanner = find_program('wayland-scanner')
   wayland_protocols_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
   if get_option('toolkit_libdir') == '' or build_desktop
@@ -88,6 +96,11 @@ if build_desktop
   generated_headers += desktop_protocol_headers
   # Desktop launches Settings from the build tree. Both use the current toolkit and source translations.
   alias_target('desktop-runtime', pollen_desktop_exe, build_settings ? [pollen_settings_exe] : [])
+endif
+
+if build_greeter
+  subdir('greeter')
+  generated_headers += greeter_protocol_headers
 endif
 
 # Generated headers clang-tidy needs before it can parse the sources (`just lint`).

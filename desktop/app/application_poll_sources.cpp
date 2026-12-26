@@ -35,6 +35,7 @@ std::vector<PollSource*> Application::currentPollSources() {
   sources.push_back(&m_timerPollSource);
   sources.push_back(&m_keyRepeatPollSource);
   sources.push_back(&m_umbrielEvents);
+  sources.push_back(&*m_sessionLock);
   sources.push_back(&m_umbrielSubscriptions);
   if constexpr (kLockKeysEnabled) {
     if (lockKeysConsumersEnabled(m_configService.config())) {

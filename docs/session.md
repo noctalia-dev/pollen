@@ -16,8 +16,11 @@ Use the arrow keys to choose an action and press **Enter**, or press the shortcu
 
 ## Leave your work open
 
-- Choose **Lock** if you’re stepping away. Your apps keep running.
-- Choose **Lock & Suspend** to put the computer to sleep as well. Wake it to return to the lock screen.
+- Press **Super + Ctrl + L** or choose **Lock** if you’re stepping away. Your apps keep running. Sign back in with your own account.
+- Choose **Lock & Suspend** to put the computer to sleep only after it locks.
+- Choose **Suspend** to follow **Lock before suspend** in **Settings → Power & Security → Power & Idle**. It’s on by default.
+
+If Pollen can’t confirm a required lock within five seconds, it cancels the suspend request. If locking fails, don’t leave the computer unattended. Check that Greeter and a matching version of Umbriel are installed.
 
 To lock the screen when you’ve been away for a while, open **Settings → Power & Security → Power & Idle**. Turn on **Lock automatically** and choose how long to wait. Turning the display off is a separate action.
 

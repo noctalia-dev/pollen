@@ -15,7 +15,7 @@ namespace pollen::umbriel::ipc {
     using nlohmann::json;
     Reply
     query(std::string_view socket, const json& request, Deadline deadline, json::value_t type = json::value_t::object) {
-      auto reply = pollen::ipc::exchange("Umbriel", socket, request.dump() + "\n", deadline);
+      auto reply = pollen::ipc::exchange("Umbriel", socket, request.dump() + "\n", deadline, true);
       if (!reply) {
         return std::unexpected(reply.error());
       }
@@ -24,7 +24,7 @@ namespace pollen::umbriel::ipc {
         return std::unexpected(error->get<std::string>());
       }
       auto ok = message.find("ok");
-      if (ok == message.end() || ok->type() != type) {
+      if (message.size() != 1 || ok == message.end() || ok->type() != type) {
         return std::unexpected("Invalid Umbriel reply");
       }
       return std::move(*ok);
@@ -65,7 +65,8 @@ namespace pollen::umbriel::ipc {
     }
     std::memcpy(address.sun_path, path.data(), path.size());
     const int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
-    if (fd >= 0 && ::connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) < 0) {
+    if (fd >= 0
+        && (::connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) < 0 || !pollen::ipc::sameUser(fd))) {
       ::close(fd);
       return -1;
     }
@@ -77,8 +78,45 @@ namespace pollen::umbriel::ipc {
     return query(socket, fields, deadline, json::value_t::null);
   }
 
-  Reply lock(std::string_view socket, Deadline deadline) {
-    return query(socket, {{"cmd", "lock"}}, deadline, json::value_t::null);
+  LockReply parseLockSnapshot(const json& data) {
+    if (!data.is_object()
+        || data.size() != 3
+        || !data.contains("id")
+        || !data["id"].is_number_unsigned()
+        || !data.contains("state")
+        || !data.contains("logind")) {
+      return std::unexpected("Invalid Umbriel lock snapshot");
+    }
+    LockSnapshot snapshot{.id = data["id"].get<std::uint64_t>()};
+    const auto& state = data["state"];
+    if (state == "unlocked") {
+      snapshot.state = LockState::Unlocked;
+    } else if (snapshot.id != 0 && state == "pending") {
+      snapshot.state = LockState::Pending;
+    } else if (snapshot.id != 0 && state == "locked") {
+      snapshot.state = LockState::Locked;
+    } else {
+      return std::unexpected("Invalid Umbriel lock state");
+    }
+    const auto& owner = data["logind"];
+    if (owner == "umbriel") {
+      snapshot.logind = HintOwner::Umbriel;
+    } else if (owner == "desktop") {
+      snapshot.logind = HintOwner::Desktop;
+    } else if (owner == "none") {
+      snapshot.logind = HintOwner::None;
+    } else {
+      return std::unexpected("Invalid Umbriel lock hint owner");
+    }
+    return snapshot;
+  }
+
+  LockReply lock(std::string_view socket, Deadline deadline) {
+    auto reply = query(socket, {{"cmd", "lock"}}, deadline);
+    if (!reply) {
+      return std::unexpected(reply.error());
+    }
+    return parseLockSnapshot(*reply);
   }
 
   Reply

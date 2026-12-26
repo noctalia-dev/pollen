@@ -23,6 +23,7 @@
 #include "config/widget_setting_value.h"
 #include "core/input/key_chord.h"
 #include "core/input/keybind_action.h"
+#include "pollen-desktop-ipc/lock_appearance.h"
 #include "render/text/text_font.h"
 #include "system/sysmon_threshold_profile.h"
 #include "ui/style.h"
@@ -523,8 +524,10 @@ enum class PasswordMaskStyle : std::uint8_t {
 };
 
 constexpr EnumOption<PasswordMaskStyle> kPasswordMaskStyles[] = {
-    {PasswordMaskStyle::CircleFilled, "default", "settings.options.shell.password-style.filled-circles"},
-    {PasswordMaskStyle::RandomIcons, "random", "settings.options.shell.password-style.random-icons"},
+    {PasswordMaskStyle::CircleFilled, pollen::desktop::ipc::appearance::defaultStyle,
+     "settings.options.shell.password-style.filled-circles"},
+    {PasswordMaskStyle::RandomIcons, pollen::desktop::ipc::appearance::randomStyle,
+     "settings.options.shell.password-style.random-icons"},
 };
 
 enum class PanelTransparencyMode : std::uint8_t {

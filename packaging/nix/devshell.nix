@@ -1,6 +1,11 @@
 { pkgs, packages }:
 let
-  inherit (packages) pollen-toolkit pollen-settings pollen-desktop;
+  inherit (packages)
+    pollen-toolkit
+    pollen-settings
+    pollen-desktop
+    pollen-greeter
+    ;
   shell =
     component: inputsFrom:
     pkgs.mkShell {
@@ -33,8 +38,13 @@ in
     pollen-toolkit
     pollen-settings
     pollen-desktop
+    pollen-greeter
   ];
   pollen-toolkit = shell "toolkit" [ pollen-toolkit ];
+  pollen-greeter = shell "greeter" [
+    pollen-toolkit
+    pollen-greeter
+  ];
   pollen-settings = shell "settings" [
     pollen-toolkit
     pollen-settings

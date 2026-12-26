@@ -88,5 +88,21 @@ int main() {
     TEST_CHECK(buffer.wordStart(5) == 0 && buffer.wordEnd(1) == 7);
     TEST_CHECK(buffer.erase(0, 7) && !buffer.undo() && buffer.text().empty());
   }
+  // Secret edits spanning inline storage, reallocations and overlapping input retain only the edited value.
+  {
+    EditBuffer buffer;
+    buffer.setSecret(true);
+    type(buffer, "prefix middle suffix");
+    buffer.select(13, 7);
+    buffer.insert(std::string(128, 'x'), EditKind::Typing);
+    TEST_CHECK(buffer.text() == "prefix " + std::string(128, 'x') + " suffix");
+    buffer.select(7, 135);
+    buffer.insert("new", EditKind::Typing);
+    TEST_CHECK(buffer.text() == "prefix new suffix" && buffer.caret() == 10);
+    buffer.setText(std::string_view(buffer.text()).substr(7, 3));
+    TEST_CHECK(buffer.text() == "new" && buffer.surrounding().text.empty());
+    buffer.setText({});
+    TEST_CHECK(buffer.text().empty() && !buffer.undo());
+  }
   return 0;
 }

@@ -1,13 +1,10 @@
 #include "shell/session/session_action_runner.h"
 
 #include "core/log.h"
-#include "i18n/i18n.h"
-#include "notification/notifications.h"
 #include "system/process/process.h"
 #include "umbriel/desktop_state.h"
 #include "util/string_utils.h"
 
-#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
@@ -22,13 +19,6 @@
 namespace {
 
   constexpr Logger kLog("session");
-  constexpr std::chrono::milliseconds kPowerCommandTimeout{5000};
-
-  enum class PowerLaunchMode {
-    Blocking,
-    Detached,
-  };
-
   const char* valueOrUnset(const char* value) { return value != nullptr && value[0] != '\0' ? value : "<unset>"; }
 
   void logActionContext(std::string_view action) {
@@ -50,19 +40,6 @@ namespace {
       label += arg;
     }
     return label.empty() ? "<empty>" : label;
-  }
-
-  void
-  logSessionCommandFailure(std::string_view action, std::string_view commandLabel, const process::RunResult& result) {
-    if (result.timedOut) {
-      kLog.warn("{}: {} timed out after {}ms", action, commandLabel, kPowerCommandTimeout.count());
-    } else if (!result.err.empty()) {
-      kLog.warn("{}: {} failed with code {}: {}", action, commandLabel, result.exitCode, result.err);
-    } else if (!result.out.empty()) {
-      kLog.warn("{}: {} failed with code {}: {}", action, commandLabel, result.exitCode, result.out);
-    } else {
-      kLog.warn("{}: {} failed with code {}", action, commandLabel, result.exitCode);
-    }
   }
 
   const std::vector<std::vector<std::string>>& suspendCommandVariants() {
@@ -105,14 +82,19 @@ namespace {
     return variants;
   }
 
-  [[nodiscard]] bool runResolvedPowerCommand(
-      std::string_view action, const std::vector<std::vector<std::string>>& commands,
-      std::optional<std::size_t>& cacheIdx, PowerLaunchMode mode
+  [[nodiscard]] bool runPowerActionResolved(
+      std::string_view action, const std::optional<std::string>& commandOverride,
+      const std::vector<std::vector<std::string>>& commands, std::optional<std::size_t>& cacheIdx,
+      process::ExitCallback onExit = {}
   ) {
-    if (commands.empty()) {
-      kLog.warn("{}: no supported command found", action);
-      cacheIdx.reset();
-      return false;
+    const auto launch = [&onExit](const auto& command) {
+      if (onExit) {
+        return process::runAsync(command, process::RunCallbacks{.onExit = onExit}, {.maxOutputBytes = 4096});
+      }
+      return process::runAsync(command);
+    };
+    if (commandOverride) {
+      return launch(*commandOverride);
     }
 
     bool attempted = false;
@@ -132,23 +114,12 @@ namespace {
 
       attempted = true;
       const std::string label = commandLabel(command);
-      if (mode == PowerLaunchMode::Detached) {
-        if (process::runAsync(command)) {
-          kLog.info("{}: {} launched", action, label);
-          cacheIdx = idx;
-          return true;
-        }
-        kLog.warn("{}: {} failed to launch", action, label);
-        continue;
-      }
-
-      const process::RunResult result = process::runSyncWithTimeout(command, kPowerCommandTimeout);
-      if (result) {
-        kLog.info("{}: {} accepted", action, label);
+      if (launch(command)) {
+        kLog.info("{}: {} launched", action, label);
         cacheIdx = idx;
         return true;
       }
-      logSessionCommandFailure(action, label, result);
+      kLog.warn("{}: {} failed to launch", action, label);
     }
 
     if (!attempted) {
@@ -158,35 +129,6 @@ namespace {
     }
     cacheIdx.reset();
     return false;
-  }
-
-  [[nodiscard]] bool runPowerOverride(std::string_view action, const std::string& command, PowerLaunchMode mode) {
-    if (mode == PowerLaunchMode::Detached) {
-      if (process::runAsync(command)) {
-        kLog.info("{}: custom override launched", action);
-        return true;
-      }
-      kLog.warn("{}: custom override failed to launch", action);
-      return false;
-    }
-
-    const process::RunResult result = process::runSync(command);
-    if (result) {
-      kLog.info("{}: custom override accepted", action);
-      return true;
-    }
-    logSessionCommandFailure(action, command, result);
-    return false;
-  }
-
-  [[nodiscard]] bool runPowerActionResolved(
-      std::string_view action, const std::optional<std::string>& commandOverride,
-      const std::vector<std::vector<std::string>>& variants, std::optional<std::size_t>& cacheIdx, PowerLaunchMode mode
-  ) {
-    if (commandOverride.has_value()) {
-      return runPowerOverride(action, *commandOverride, mode);
-    }
-    return runResolvedPowerCommand(action, variants, cacheIdx, mode);
   }
 
   // `systemctl reboot --firmware-setup` needs systemd and a UEFI boot.
@@ -252,13 +194,11 @@ void SessionActionRunner::invoke(const SessionPanelActionConfig& cfg) const {
     return;
   }
   if (cfg.action == "suspend") {
-    runPowerAction({}, [this] { return requestSuspendDetached(); }, "suspend");
+    requestSuspendDetached();
     return;
   }
   if (cfg.action == "lock_and_suspend") {
-    if (!lockThenSuspendDetached()) {
-      notify::error("Pollen Desktop", i18n::tr("session.errors.lock-title"), i18n::tr("session.errors.lock-body"));
-    }
+    lockThenSuspendDetached();
     return;
   }
   if (cfg.action == "reboot") {
@@ -279,9 +219,7 @@ void SessionActionRunner::invoke(const SessionPanelActionConfig& cfg) const {
     return;
   }
   if (cfg.action == "lock") {
-    if (!lock()) {
-      notify::error("Pollen Desktop", i18n::tr("session.errors.lock-title"), i18n::tr("session.errors.lock-body"));
-    }
+    lock();
     return;
   }
 }
@@ -299,46 +237,41 @@ std::function<bool()> SessionActionRunner::hookFor(std::string_view action) cons
   return {};
 }
 
-bool SessionActionRunner::lock() const {
-  logActionContext("lock");
-  if (!m_hooks.onLock || !m_hooks.onLock()) {
-    kLog.warn("lock: lock request failed");
-    return false;
-  }
-  kLog.info("lock: lock requested");
-  return true;
-}
+bool SessionActionRunner::lock() const { return m_hooks.onRequest && m_hooks.onRequest(SessionRequest::Lock); }
 
 bool SessionActionRunner::requestSuspendDetached() const {
+  return m_hooks.onRequest && m_hooks.onRequest(SessionRequest::Suspend);
+}
+
+bool SessionActionRunner::lockThenSuspendDetached() const {
+  return m_hooks.onRequest && m_hooks.onRequest(SessionRequest::LockAndSuspend);
+}
+
+bool SessionActionRunner::launchSuspend(std::function<void(bool)> onExit) const {
   logActionContext("suspend");
-  if (m_hooks.onBeforePlainSuspend) {
-    m_hooks.onBeforePlainSuspend();
-  }
   std::scoped_lock lock(m_powerMutex);
-  const bool started = runPowerActionResolved(
+  return runPowerActionResolved(
       "suspend", m_suspendCommandOverride, suspendCommandVariants(), m_cachedSuspendAutoStartIdx,
-      PowerLaunchMode::Detached
+      [done = std::move(onExit)](process::RunResult result) {
+        if (!result) {
+          kLog.warn("suspend command exited with code {}: {}", result.exitCode, result.err);
+        }
+        done(result);
+      }
   );
-  if (!started && m_hooks.onPlainSuspendAborted) {
-    m_hooks.onPlainSuspendAborted();
-  }
-  return started;
 }
 
 bool SessionActionRunner::requestRebootDetached() const {
   logActionContext("reboot");
   std::scoped_lock lock(m_powerMutex);
-  return runPowerActionResolved(
-      "reboot", m_rebootCommandOverride, rebootCommandVariants(), m_cachedRebootAutoStartIdx, PowerLaunchMode::Detached
-  );
+  return runPowerActionResolved("reboot", m_rebootCommandOverride, rebootCommandVariants(), m_cachedRebootAutoStartIdx);
 }
 
 bool SessionActionRunner::requestRebootUefiDetached() const {
   logActionContext("reboot_uefi");
   std::scoped_lock lock(m_powerMutex);
   return runPowerActionResolved(
-      "reboot_uefi", std::nullopt, rebootUefiCommandVariants(), m_cachedRebootUefiAutoStartIdx,
-      PowerLaunchMode::Detached
+      "reboot_uefi", std::nullopt, rebootUefiCommandVariants(), m_cachedRebootUefiAutoStartIdx
   );
 }
 
@@ -346,12 +279,6 @@ bool SessionActionRunner::requestShutdownDetached() const {
   logActionContext("shutdown");
   std::scoped_lock lock(m_powerMutex);
   return runPowerActionResolved(
-      "shutdown", m_shutdownCommandOverride, shutdownCommandVariants(), m_cachedShutdownAutoStartIdx,
-      PowerLaunchMode::Detached
+      "shutdown", m_shutdownCommandOverride, shutdownCommandVariants(), m_cachedShutdownAutoStartIdx
   );
-}
-
-bool SessionActionRunner::lockThenSuspendDetached() const {
-  kLog.warn("lock_then_suspend: refused because Umbriel does not yet confirm lock readiness over IPC");
-  return false;
 }

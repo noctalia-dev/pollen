@@ -1,0 +1,246 @@
+#include "auth/pam_client.h"
+#include "auth/pam_protocol.h"
+#include "tests/test_check.h"
+
+#include <algorithm>
+#include <csignal>
+#include <cstdio>
+#include <ctime>
+#include <fcntl.h>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <string>
+#include <sys/wait.h>
+
+namespace {
+  using namespace greeter;
+  namespace fs = std::filesystem;
+  time_t elapsed = 0;
+
+  struct Event {
+    Message kind;
+    std::string text;
+  };
+
+  struct Fixture {
+    std::optional<Event> event;
+    PamClient client{[this](Message kind, std::string_view text) {
+      TEST_CHECK(!event);
+      event.emplace(kind, std::string(text));
+    }};
+
+    std::vector<pollfd> ready() {
+      std::vector<pollfd> fds;
+      client.addPollFds(fds);
+      TEST_CHECK(!fds.empty());
+      TEST_CHECK(::poll(fds.data(), fds.size(), 3000) > 0);
+      return fds;
+    }
+
+    void expect(Message kind, std::string_view text = {}) {
+      while (!event) {
+        client.dispatch(ready(), 0);
+      }
+      TEST_CHECK(event->kind == kind);
+      TEST_CHECK(event->text == text);
+      event.reset();
+    }
+
+    void start(std::string_view mode) {
+      std::ofstream config("pollen-test");
+      const auto module = (fs::current_path() / "test.so").string();
+      config
+          << "auth required "
+          << module
+          << ' '
+          << mode
+          << '\n'
+          << "account required "
+          << module
+          << ' '
+          << mode
+          << '\n';
+      config.close();
+      TEST_CHECK(config.good());
+      TEST_CHECK(client.start());
+      TEST_CHECK(!event);
+      expect(Message::Info, mode);
+    }
+
+    void idle() {
+      std::vector<pollfd> fds;
+      client.addPollFds(fds);
+      TEST_CHECK(fds.empty());
+      TEST_CHECK(client.pollTimeoutMs() == -1);
+      client.dispatch(fds, 0);
+      TEST_CHECK(!event);
+      siginfo_t info{};
+      TEST_CHECK(::waitid(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == -1 && errno == ECHILD);
+    }
+
+    void batch(std::string_view code, Message result) {
+      start("batch");
+      expect(Message::Secret, "Password");
+      TEST_CHECK(client.answer("first"));
+      expect(Message::Error, "Use a new code");
+      expect(Message::Visible, "Device");
+      TEST_CHECK(client.answer("key"));
+      expect(Message::Secret, "Code");
+      TEST_CHECK(client.answer(code));
+      expect(result);
+      idle();
+    }
+  };
+
+  void cancellation() {
+    Fixture f;
+    f.start("permit");
+    auto queued = f.ready();
+    f.client.cancel();
+    f.client.dispatch(queued, 0);
+    f.idle();
+
+    f.start("batch");
+    f.expect(Message::Secret, "Password");
+    TEST_CHECK(f.client.answer("first"));
+    f.expect(Message::Error, "Use a new code");
+    f.expect(Message::Visible, "Device");
+    f.client.cancel();
+    f.idle();
+    f.batch("second", Message::Success);
+
+    bool called = false;
+    {
+      PamClient client([&](Message, std::string_view) { called = true; });
+      TEST_CHECK(client.start());
+    }
+    TEST_CHECK(!called);
+    f.idle();
+  }
+
+  void inactivity() {
+    Fixture f;
+    f.start("batch");
+    f.expect(Message::Secret, "Password");
+    elapsed += 45;
+    f.client.activity();
+    elapsed += 30;
+    f.client.dispatch({}, 0);
+    TEST_CHECK(!f.event);
+    elapsed += 31;
+    f.client.activity();
+    f.client.dispatch({}, 0);
+    f.expect(Message::Failed);
+    f.idle();
+
+    f.start("permit");
+    const auto queued = f.ready();
+    elapsed += 61;
+    f.client.dispatch(queued, 0);
+    f.expect(Message::Failed);
+    f.idle();
+    f.batch("second", Message::Success);
+  }
+
+  void noSecretOutput() {
+    int pipe[2];
+    TEST_CHECK(::pipe2(pipe, O_CLOEXEC | O_NONBLOCK) == 0);
+    const int out = ::dup(STDOUT_FILENO);
+    const int err = ::dup(STDERR_FILENO);
+    TEST_CHECK(out >= 0 && err >= 0);
+    TEST_CHECK(::dup2(pipe[1], STDOUT_FILENO) >= 0 && ::dup2(pipe[1], STDERR_FILENO) >= 0);
+    ::close(pipe[1]);
+    constexpr std::string_view marker = "private-test-response";
+    Fixture f;
+    f.batch(marker, Message::Failed);
+    std::fflush(nullptr);
+    TEST_CHECK(::dup2(out, STDOUT_FILENO) >= 0 && ::dup2(err, STDERR_FILENO) >= 0);
+    ::close(out);
+    ::close(err);
+
+    std::string output;
+    char buffer[512];
+    for (;;) {
+      const ssize_t count = ::read(pipe[0], buffer, sizeof(buffer));
+      TEST_CHECK(count >= 0);
+      if (count == 0) {
+        break;
+      }
+      output.append(buffer, static_cast<std::size_t>(count));
+    }
+    ::close(pipe[0]);
+    TEST_CHECK(!output.contains(marker));
+  }
+
+  void invalidAnswers() {
+    Fixture f;
+    f.start("batch");
+    f.expect(Message::Secret, "Password");
+    TEST_CHECK(!f.client.answer(std::string_view("x\0y", 3)));
+    f.idle();
+    f.start("batch");
+    f.expect(Message::Secret, "Password");
+    TEST_CHECK(!f.client.answer(std::string(pam::kMaxPayload + 1, 'a')));
+    f.idle();
+
+    // A peer can bypass sendFrame. Check the actual receiving side for truncation and embedded NUL.
+    int sockets[2];
+    TEST_CHECK(::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) == 0);
+    for (const auto& payload : {std::string("x\0y", 3), std::string(pam::kMaxPayload + 1, 'a')}) {
+      pam::Header header{
+          pam::kVersion, pam::Kind::Answer, static_cast<std::uint32_t>(std::min(payload.size(), pam::kMaxPayload))
+      };
+      iovec parts[]{{&header, sizeof(header)}, {const_cast<char*>(payload.data()), payload.size()}};
+      msghdr message{.msg_iov = parts, .msg_iovlen = 2};
+      TEST_CHECK(::sendmsg(sockets[0], &message, MSG_NOSIGNAL) > 0);
+      pam::Frame frame;
+      TEST_CHECK(frame.receive(sockets[1]) == pam::Read::Invalid);
+    }
+    ::close(sockets[0]);
+    ::close(sockets[1]);
+  }
+} // namespace
+
+extern "C" int __real_clock_gettime(clockid_t clock, timespec* time);
+extern "C" int __wrap_clock_gettime(clockid_t clock, timespec* time) {
+  const int rc = __real_clock_gettime(clock, time);
+  if (rc == 0 && clock == CLOCK_BOOTTIME) {
+    time->tv_sec += elapsed;
+  }
+  return rc;
+}
+
+int main(int argc, char** argv) {
+  TEST_CHECK(argc == 2);
+  const auto module = fs::absolute(argv[1]);
+  char directory[] = "/tmp/pollen-auth-XXXXXX";
+  TEST_CHECK(::mkdtemp(directory));
+  fs::current_path(directory);
+  fs::create_symlink(module, "test.so");
+  sigset_t mask;
+  ::sigemptyset(&mask);
+  ::sigaddset(&mask, SIGTERM);
+  TEST_CHECK(::sigprocmask(SIG_BLOCK, &mask, nullptr) == 0);
+
+  Fixture f;
+  f.batch("second", Message::Success);
+  f.batch("first", Message::Failed);
+  noSecretOutput();
+  for (const auto* mode :
+       {"deny", "account-deny", "expired", "change", "identity", "invalid-conversation", "eof", "crash", "forged",
+        "bad-version", "bad-length", "bad-status", "duplicate", "success-failure", "success-crash"}) {
+    f.start(mode);
+    f.expect(Message::Failed);
+    f.idle();
+  }
+  f.start("without-answer");
+  f.expect(Message::Secret, "Question");
+  f.expect(Message::Failed);
+  f.idle();
+  cancellation();
+  inactivity();
+  invalidAnswers();
+  fs::current_path("/tmp");
+  fs::remove_all(directory);
+}

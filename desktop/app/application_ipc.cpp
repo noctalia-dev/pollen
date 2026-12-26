@@ -766,7 +766,8 @@ bool Application::runIdleAction(const IdleActionRequest& action) {
   case IdleActionKind::ScreenOn:
     return m_desktopState.setOutputPower(true);
   case IdleActionKind::Suspend:
-    return m_sessionActionRunner.requestSuspendDetached();
+    // Idle rules have already resolved their own lock_before_suspend, independent of the menu policy.
+    return m_sessionLock->request(SessionRequest::SuspendUnlocked);
   case IdleActionKind::LockAndSuspend:
     return m_sessionActionRunner.lockThenSuspendDetached();
   }

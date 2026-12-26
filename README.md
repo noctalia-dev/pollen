@@ -3,11 +3,13 @@
 A lightweight desktop environment: the Umbriel compositor, the Luciole file manager, the desktop UI and the greeter, built as one cohesive desktop.
 
 Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
-`toolkit/`, `settings/` and `desktop/` are under active development; the remaining components land one at a time.
+`toolkit/`, `settings/`, `desktop/` and `greeter/` are under active development; the remaining components land one at a time.
 
 ## Install from source
 
 Run `just install` from the repository root to build and install the release version of the enabled components. Meson installs under `/usr/local` by default. See [Build](CONTRIBUTING.md#build) for other build modes and staging.
+
+With the PAM development files installed, the build includes [Greeter](greeter/README.md). Locking requires a matching Umbriel build. Installing Greeter does not change your login manager.
 
 ## Layout
 

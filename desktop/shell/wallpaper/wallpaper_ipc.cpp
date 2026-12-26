@@ -3,7 +3,10 @@
 #include "cli/schema_msg.h"
 #include "config/config_service.h"
 #include "ipc/ipc_service.h"
+#include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/lock_appearance.h"
 #include "shell/wallpaper/wallpaper.h"
+#include "shell/wallpaper/wallpaper_paths.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
@@ -33,9 +36,39 @@ namespace {
 
 } // namespace
 
+nlohmann::json wallpaper::lockAppearance(const ConfigService& config, std::span<const WaylandOutput> outputs) {
+  namespace wire = pollen::desktop::ipc::appearance;
+  const auto& shell = config.config().shell;
+  const auto& settings = config.config().wallpaper;
+  const auto& paths = config.wallpaper();
+  nlohmann::json reply{
+      {wire::timeFormat, shell.timeFormat},
+      {wire::dateFormat, shell.dateFormat},
+      {wire::passwordStyle, enumToKey(kPasswordMaskStyles, shell.passwordMaskStyle)},
+      {wire::defaultPath, settings.enabled ? paths.defaultPath() : std::string{}},
+      {wire::wallpapers, nlohmann::json::object()}
+  };
+  if (settings.enabled) {
+    auto& wallpapers = reply.at(wire::wallpapers);
+    for (const auto& output : outputs) {
+      const auto& name = output.connectorName;
+      if (!name.empty()) {
+        wallpapers[name] = outputEnabled(settings, output) ? paths.pathFor(name) : std::string{};
+      }
+    }
+  }
+  return reply;
+}
+
 void wallpaper::registerIpc(
     IpcService& ipc, const ConfigService& config, const WaylandConnection& wayland, Wallpaper& wallpaper
 ) {
+  ipc.bindRequest(
+      pollen::desktop::ipc::cmd::lockAppearance, [&config, &wayland](const nlohmann::json&) -> IpcService::Result {
+        return lockAppearance(config, wayland.outputs());
+      }
+  );
+
   const auto switchHandler = [&wayland, &wallpaper](WallpaperRotation::Pick pick) {
     return [&wayland, &wallpaper, pick](const IpcService::Args& args) -> IpcService::Result {
       std::optional<std::string_view> connector;

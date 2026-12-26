@@ -8,7 +8,7 @@ export POLLEN_COMPONENT := component
 build_prefix := if component == "" { "build-" } else { "build-" + component + "-" }
 
 # Component directories with C++ sources, for lint and format. Add each new component here.
-sources := "toolkit protocols settings/src settings/tests desktop"
+sources := "toolkit protocols settings/src settings/tests desktop greeter"
 
 default:
     @just --list

@@ -1141,8 +1141,13 @@
     },
     "empty": "No session actions enabled",
     "errors": {
-      "lock-body": "The session lock protocol is not available.",
-      "lock-title": "Lock unavailable"
+      "lock-body": "Could not lock the session.",
+      "lock-title": "Lock unavailable",
+      "lock-suspend-body": "Suspend cancelled because the session lock was not confirmed.",
+      "suspend-body": "Could not start suspend.",
+      "suspend-title": "Suspend failed",
+      "wake-title": "Lock not confirmed before sleep",
+      "wake-body": "Your session may have been accessible when the computer woke up."
     }
   },
   "settings": {

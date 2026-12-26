@@ -20,6 +20,11 @@ wallpaper::findWallpaperMonitorOverride(const WallpaperConfig& config, const Way
   return nullptr;
 }
 
+bool wallpaper::outputEnabled(const WallpaperConfig& config, const WaylandOutput& output) {
+  const auto* ovr = findWallpaperMonitorOverride(config, output);
+  return config.enabled && (!ovr || ovr->enabled.value_or(true));
+}
+
 std::string
 wallpaper::resolveWallpaperDirectory(const WallpaperConfig& config, const WaylandOutput& output, ThemeMode mode) {
   if (config.perMonitorDirectories) {

@@ -6,6 +6,7 @@
 #include "core/scoped_timer.h"
 #include "ipc/ipc_service.h"
 #include "pollen-desktop-ipc/community_palettes_json.h"
+#include "pollen-desktop-ipc/palette.h"
 #include "render/core/color.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "system/day_night_schedule.h"
@@ -551,7 +552,10 @@ namespace pollen::desktop::theme {
       for (const auto& [role, token] : kColorRoleTokens) {
         colors[std::string(token)] = formatRgbaHex(colorForRole(target, role));
       }
-      return nlohmann::json{{"light", m_isShellLightMode}, {"colors", std::move(colors)}};
+      return nlohmann::json{
+          {pollen::desktop::ipc::kPaletteLight, m_isShellLightMode},
+          {pollen::desktop::ipc::kPaletteColors, std::move(colors)}
+      };
     });
     ipc.bindRequest(pollen::desktop::ipc::cmd::communityPalettes, [this](const nlohmann::json&) -> IpcService::Result {
       if (m_config.config().shell.offlineMode) {

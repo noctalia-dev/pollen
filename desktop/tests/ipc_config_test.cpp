@@ -53,11 +53,11 @@ namespace ipc = pollen::desktop::ipc;
 namespace cli = pollen::desktop::cli;
 
 void checkHomeControls();
+void checkLockAppearance(ConfigService& config, const std::filesystem::path& root);
 void checkBarConfig(ConfigService& config);
 void checkDesktopWidgetsConfig(const std::filesystem::path& configHome, const std::filesystem::path& overridesPath);
 
 namespace {
-
   struct TempDir {
     std::filesystem::path path;
     TempDir() {
@@ -71,7 +71,6 @@ namespace {
       std::filesystem::remove_all(path, ec);
     }
   };
-
 } // namespace
 
 namespace ipc_test {
@@ -637,6 +636,7 @@ int main(int argc, char** argv) {
   checkHomeControls();
 
   ConfigService config;
+  checkLockAppearance(config, tmp.path);
   checkGtkThemes(config, dataHome);
   checkIconTheme(config, configHome, dataHome);
   checkInterfaceSync(config);

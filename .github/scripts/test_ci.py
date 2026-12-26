@@ -20,6 +20,7 @@ class ChangesTest(unittest.TestCase):
             ("desktop/shell/control_center/tabs/home_tab.cpp", "desktop"),
             ("third_party/luau/VM/src/lvmload.cpp", "desktop"),
             ("settings/src/ui/display_map.cpp", "settings"),
+            ("greeter/src/main.cpp", "greeter"),
         ):
             with self.subTest(path=path):
                 jobs = plan([path])
@@ -34,6 +35,8 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(suites(plan(["protocols/umbriel-ipc/client.h"])).keys(), {"desktop", "settings"})
 
     def test_schema_integration(self):
+        pair = plan(["desktop/app/application.cpp", "settings/src/main.cpp"])
+        self.assertEqual([job["component"] for job in pair["native"] if job["combined"]], ["desktop"])
         jobs = plan(["settings/tests/desktop_schema_test.cpp", "docs/bar.md"])
         self.assertTrue(jobs["website"])
         self.assertEqual(suites(jobs), {"desktop": "integration", "settings": "settings"})
@@ -50,7 +53,7 @@ class ChangesTest(unittest.TestCase):
             self.assertFalse(jobs["native"] or jobs["lint"])
         brand = plan(["brand/logo/pollen-mark.svg"])
         self.assertTrue(brand["website"])
-        self.assertEqual(suites(brand), {"settings": "settings"})
+        self.assertEqual(suites(brand), {"settings": "settings", "greeter": "greeter"})
 
     @patch("affected.subprocess.run")
     @patch("affected.changed_files")
@@ -67,6 +70,7 @@ class ChangesTest(unittest.TestCase):
                     changed.assert_called_with(base)
 
     def test_packages(self):
+        self.assertEqual(plan(["packaging/nix/pollen-greeter.nix"])["packages"], ["greeter"])
         package = plan(["packaging/nix/pollen-desktop.nix"])
         self.assertTrue(package["packaging"])
         self.assertEqual(package["packages"], ["desktop"])
@@ -107,7 +111,7 @@ class ChangesTest(unittest.TestCase):
 class QualityTest(unittest.TestCase):
     def test_component_tag_lint_scope(self):
         files = {
-            "desktop/main.cpp", "settings/main.cpp", "toolkit/ui/button.cpp",
+            "desktop/main.cpp", "settings/main.cpp", "greeter/main.cpp", "toolkit/ui/button.cpp",
             "protocols/ipc/client.cpp", "protocols/umbriel-ipc/client.cpp",
         }
         for component in COMPONENTS:
@@ -115,7 +119,9 @@ class QualityTest(unittest.TestCase):
                 components, scoped = lint_scope(files, plan([], tag=f"{component}/v1.0.0"))
                 expected = {"toolkit/ui/button.cpp", "protocols/ipc/client.cpp"}
                 if component != "toolkit":
-                    expected.update({f"{component}/main.cpp", "protocols/umbriel-ipc/client.cpp"})
+                    expected.add(f"{component}/main.cpp")
+                if component in {"desktop", "settings"}:
+                    expected.add("protocols/umbriel-ipc/client.cpp")
                 self.assertEqual(components, {component, "toolkit"})
                 self.assertEqual(scoped, expected)
 

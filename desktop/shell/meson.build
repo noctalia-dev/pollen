@@ -259,6 +259,7 @@ _desktop_shell_sources = files(
   'session/session_action_meta.cpp',
   'session/session_action_runner.cpp',
   'session/session_ipc.cpp',
+  'session/session_lock_coordinator.cpp',
   'session/session_panel.cpp',
   'tooltip/tooltip_manager.cpp',
   'tray/tray_activation_token.cpp',

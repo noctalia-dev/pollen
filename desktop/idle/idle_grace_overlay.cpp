@@ -1,27 +1,37 @@
 #include "idle/idle_grace_overlay.h"
 
-#include "core/deferred_call.h"
 #include "core/log.h"
-#include "core/ui_phase.h"
-#include "render/render_context.h"
-#include "render/scene/node.h"
 #include "ui/builders.h"
-#include "ui/controls/box.h"
 #include "ui/palette.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
-#include <cmath>
+#include <utility>
 
 namespace {
-
   constexpr Logger kLog("idle-grace");
-
-  bool outputEligible(const WaylandOutput& output) noexcept {
-    return output.done && output.output != nullptr && output.hasUsableGeometry();
-  }
-
 } // namespace
+
+IdleGraceOverlay::Instance::Instance(WaylandConnection& wayland, RenderContext* renderContext)
+    : dim(ui::box({.fill = fixedColorSpec(rgba(0.0F, 0.0F, 0.0F, 1.0F))})),
+      surface(
+          wayland,
+          {.nameSpace = "pollen-idle-grace",
+           .layer = LayerShellLayer::Overlay,
+           .anchor =
+               LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
+           .exclusiveZone = -1,
+           .keyboard = LayerShellKeyboard::None,
+           .defaultHeight = 1080}
+      ) {
+  surface.setClickThrough(true);
+  surface.setAnimationManager(&animations);
+  surface.setRenderContext(renderContext);
+  surface.setSceneRoot(dim.get());
+  surface.setConfigureCallback([this](std::uint32_t width, std::uint32_t height) {
+    dim->setFrameSize(static_cast<float>(width), static_cast<float>(height));
+  });
+}
 
 void IdleGraceOverlay::initialize(WaylandConnection& wayland, RenderContext* renderContext) {
   m_wayland = &wayland;
@@ -29,247 +39,89 @@ void IdleGraceOverlay::initialize(WaylandConnection& wayland, RenderContext* ren
 }
 
 void IdleGraceOverlay::onOutputChange() {
-  if (!m_instances.empty() && !surfacesMatchOutputs()) {
-    destroySurfaces();
+  if (m_phase != Phase::Hidden) {
+    // A new output joins already black; never restart the fade on surviving outputs.
+    syncOutputs(std::chrono::milliseconds::zero());
   }
 }
 
 void IdleGraceOverlay::show(std::chrono::milliseconds fadeIn, std::function<void()> onFadeComplete) {
-  if (m_wayland == nullptr || m_renderContext == nullptr) {
+  if (holding() || m_wayland == nullptr || m_renderContext == nullptr) {
     if (onFadeComplete) {
-      DeferredCall::callLater(std::move(onFadeComplete));
+      onFadeComplete();
     }
     return;
   }
-  m_showRequested = true;
+  m_phase = Phase::Fading;
   m_onAllFadesComplete = std::move(onFadeComplete);
-  m_fadeCompletionsReceived = 0;
-  m_fadeCompletionTarget = 0;
-  ensureSurfaces();
-  const auto fade = std::max(std::chrono::milliseconds(1), fadeIn);
-  if (m_instances.empty()) {
-    auto cb = std::move(m_onAllFadesComplete);
-    m_onAllFadesComplete = {};
-    if (cb) {
-      DeferredCall::callLater(std::move(cb));
-    }
+  syncOutputs(std::max(std::chrono::milliseconds(1), fadeIn));
+}
+
+void IdleGraceOverlay::holdOpaque() {
+  if (m_phase != Phase::Fading) {
     return;
   }
-  std::uint32_t fadeTargets = 0;
-  for (auto& inst : m_instances) {
-    if (inst->surface == nullptr) {
-      continue;
+  m_phase = Phase::Held;
+  m_onAllFadesComplete = {};
+  for (auto& [output, inst] : m_instances) {
+    inst.surface.setOpaque(true);
+    if (inst.fading) {
+      // The fallback timer can win with a compositor frame callback still outstanding.
+      inst.animations.cancelAll();
+      inst.fading = false;
+      inst.dim->setOpacity(1.0F);
+      inst.surface.discardPendingFrameCallback();
+      inst.surface.renderNow();
     }
-    fadeTargets++;
-    inst->visible = true;
-    inst->pendingFadeIn = fade;
-    inst->surface->requestLayout();
-    inst->surface->requestUpdate();
   }
-  if (fadeTargets == 0) {
-    auto cb = std::move(m_onAllFadesComplete);
-    m_onAllFadesComplete = {};
-    if (cb) {
-      DeferredCall::callLater(std::move(cb));
-    }
-    return;
-  }
-  m_fadeCompletionTarget = fadeTargets;
 }
 
 void IdleGraceOverlay::hide() {
-  m_showRequested = false;
-  destroySurfaces();
-}
-
-void IdleGraceOverlay::ensureSurfaces() {
-  if (m_wayland == nullptr || m_renderContext == nullptr) {
-    return;
-  }
-  if (!m_showRequested) {
-    return;
-  }
-
-  if (!m_instances.empty() && !surfacesMatchOutputs()) {
-    destroySurfaces();
-  }
-  if (!m_instances.empty()) {
-    return;
-  }
-
-  for (const auto& output : m_wayland->outputs()) {
-    if (!outputEligible(output)) {
-      continue;
-    }
-
-    auto inst = std::make_unique<Instance>();
-    inst->output = output.output;
-    inst->scale = output.scale;
-
-    auto surfaceConfig = LayerSurfaceConfig{
-        .nameSpace = "pollen-idle-grace",
-        .layer = LayerShellLayer::Overlay,
-        .anchor = LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
-        .width = 0,
-        .height = 0,
-        // -1: extend over exclusive zones (e.g. bar) so the dim reads as a true fullscreen overlay.
-        .exclusiveZone = -1,
-        .keyboard = LayerShellKeyboard::None,
-        .defaultWidth = 1920,
-        .defaultHeight = 1080,
-    };
-
-    inst->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(surfaceConfig));
-    auto* instPtr = inst.get();
-    inst->surface->setConfigureCallback([instPtr](std::uint32_t /*width*/, std::uint32_t /*height*/) {
-      instPtr->surface->requestLayout();
-    });
-    inst->surface->setPrepareFrameCallback([this, instPtr](bool needsUpdate, bool needsLayout) {
-      prepareFrame(*instPtr, needsUpdate, needsLayout);
-    });
-    inst->surface->setAnimationManager(&inst->animations);
-    inst->surface->setRenderContext(m_renderContext);
-
-    if (!inst->surface->initialize(output.output)) {
-      kLog.warn("idle grace: failed to initialize layer surface on {}", output.connectorName);
-      continue;
-    }
-
-    inst->surface->setClickThrough(true);
-    inst->surface->setInputRegion({});
-
-    m_instances.push_back(std::move(inst));
-  }
-}
-
-bool IdleGraceOverlay::surfacesMatchOutputs() const {
-  if (m_wayland == nullptr) {
-    return m_instances.empty();
-  }
-  const auto& outputs = m_wayland->outputs();
-  const auto eligibleCount = static_cast<std::size_t>(std::ranges::count_if(outputs, outputEligible));
-  if (m_instances.size() != eligibleCount) {
-    return false;
-  }
-  for (const auto& instance : m_instances) {
-    if (instance == nullptr) {
-      return false;
-    }
-    const auto it = std::ranges::find_if(outputs, [&](const WaylandOutput& output) {
-      return outputEligible(output) && output.output == instance->output;
-    });
-    if (it == outputs.end()) {
-      return false;
-    }
-  }
-  return true;
-}
-
-void IdleGraceOverlay::destroySurfaces() {
+  m_phase = Phase::Hidden;
   m_onAllFadesComplete = {};
-  m_fadeCompletionTarget = 0;
-  m_fadeCompletionsReceived = 0;
-  for (auto& inst : m_instances) {
-    inst->animations.cancelAll();
-  }
   m_instances.clear();
 }
 
-void IdleGraceOverlay::prepareFrame(Instance& inst, bool needsUpdate, bool needsLayout) {
-  if (m_renderContext == nullptr || inst.surface == nullptr) {
-    return;
-  }
-
-  const auto width = inst.surface->width();
-  const auto height = inst.surface->height();
-  if (width == 0 || height == 0) {
-    return;
-  }
-
-  m_renderContext->makeCurrent(inst.surface->renderTarget());
-
-  const bool needsSceneBuild = inst.sceneRoot == nullptr
-      || static_cast<std::uint32_t>(std::round(inst.sceneRoot->width())) != width
-      || static_cast<std::uint32_t>(std::round(inst.sceneRoot->height())) != height;
-  if (needsSceneBuild) {
-    UiPhaseScope layoutPhase(UiPhase::Layout);
-    buildScene(inst, width, height);
-  }
-
-  if ((needsUpdate || needsLayout || needsSceneBuild) && inst.sceneRoot != nullptr) {
-    UiPhaseScope layoutPhase(UiPhase::Layout);
-    if (inst.dim != nullptr) {
-      inst.dim->setPosition(0.0F, 0.0F);
-      inst.dim->setSize(static_cast<float>(width), static_cast<float>(height));
+void IdleGraceOverlay::syncOutputs(std::chrono::milliseconds fadeIn) {
+  const auto& outputs = m_wayland->outputs();
+  std::erase_if(m_instances, [&](const auto& entry) {
+    return !outputs.find(entry.first) || !entry.second.surface.isRunning();
+  });
+  for (const auto& output : outputs) {
+    if (!output.done || !output.output || !output.hasUsableGeometry()) {
+      continue;
     }
-    if (inst.pendingFadeIn.has_value()) {
-      const auto ms = *inst.pendingFadeIn;
-      inst.pendingFadeIn.reset();
-      startFadeIn(inst, ms);
+    auto [it, added] = m_instances.try_emplace(output.output, *m_wayland, m_renderContext);
+    if (!added) {
+      continue;
     }
+    auto& inst = it->second;
+    if (!inst.surface.initialize(output.output)) {
+      kLog.warn("idle grace: failed to initialize layer surface on {}", output.connectorName);
+      m_instances.erase(it);
+      continue;
+    }
+    if (fadeIn == std::chrono::milliseconds::zero()) {
+      inst.surface.setOpaque(true);
+      continue;
+    }
+    inst.fading = true;
+    inst.dim->setOpacity(0.0F);
+    inst.animations.animate(
+        0.0F, 1.0F, static_cast<float>(fadeIn.count()), Easing::EaseInOutCubic,
+        [&inst](float opacity) { inst.dim->setOpacity(opacity); },
+        [this, &inst] {
+          inst.fading = false;
+          completeIfReady();
+        }
+    );
   }
+  completeIfReady();
 }
 
-void IdleGraceOverlay::buildScene(Instance& inst, std::uint32_t width, std::uint32_t height) {
-  uiAssertNotRendering("IdleGraceOverlay::buildScene");
-  if (m_renderContext == nullptr) {
-    return;
-  }
-
-  const auto w = static_cast<float>(width);
-  const auto h = static_cast<float>(height);
-
-  inst.sceneRoot = ui::node({});
-  inst.sceneRoot->setSize(w, h);
-  inst.sceneRoot->setOpacity(1.0F);
-  inst.surface->setSceneRoot(inst.sceneRoot.get());
-
-  // Fullscreen tint: fade this layer only so the Wayland buffer stays a proper overlay (transparent
-  // clear + premultiplied tint).
-  auto dim = ui::box({});
-  dim->setFill(fixedColorSpec(rgba(0.0F, 0.0F, 0.0F, 1.0F)));
-  dim->setOpacity(0.0F);
-  dim->setPosition(0.0F, 0.0F);
-  dim->setSize(w, h);
-  inst.dim = static_cast<Box*>(inst.sceneRoot->addChild(std::move(dim)));
-}
-
-void IdleGraceOverlay::startFadeIn(Instance& inst, std::chrono::milliseconds fadeIn) {
-  if (inst.dim == nullptr) {
-    return;
-  }
-  if (inst.fadeAnimId != 0) {
-    inst.animations.cancel(inst.fadeAnimId);
-    inst.fadeAnimId = 0;
-  }
-
-  const float start = inst.dim->opacity();
-  const auto durationMs = static_cast<float>(fadeIn.count());
-  Instance* instPtr = &inst;
-  Box* dimPtr = inst.dim;
-  inst.fadeAnimId = inst.animations.animate(
-      start, 1.0F, durationMs, Easing::EaseInOutCubic, [dimPtr](float v) { dimPtr->setOpacity(v); },
-      [this, instPtr] {
-        instPtr->fadeAnimId = 0;
-        onFadeInstanceComplete();
-      },
-      dimPtr
-  );
-}
-
-void IdleGraceOverlay::onFadeInstanceComplete() {
-  if (m_fadeCompletionTarget == 0) {
-    return;
-  }
-  m_fadeCompletionsReceived++;
-  if (m_fadeCompletionsReceived < m_fadeCompletionTarget) {
-    return;
-  }
-  m_fadeCompletionTarget = 0;
-  m_fadeCompletionsReceived = 0;
-  auto cb = std::move(m_onAllFadesComplete);
-  m_onAllFadesComplete = {};
-  if (cb) {
-    cb();
+void IdleGraceOverlay::completeIfReady() {
+  if (m_onAllFadesComplete
+      && std::ranges::none_of(m_instances, [](const auto& entry) { return entry.second.fading; })) {
+    std::exchange(m_onAllFadesComplete, {})();
   }
 }

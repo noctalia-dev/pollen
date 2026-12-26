@@ -16,6 +16,8 @@ namespace wallpaper {
   const WallpaperMonitorOverride*
   findWallpaperMonitorOverride(const WallpaperConfig& config, const WaylandOutput& output);
 
+  bool outputEnabled(const WallpaperConfig& config, const WaylandOutput& output);
+
   std::string resolveWallpaperDirectory(const WallpaperConfig& config, const WaylandOutput& output, ThemeMode mode);
 
   std::string resolveGlobalWallpaperDirectory(const WallpaperConfig& config, ThemeMode mode);

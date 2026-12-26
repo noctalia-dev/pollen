@@ -54,7 +54,6 @@
 #include "ui/app_icon_colorization.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
-#include "umbriel-ipc/client.h"
 #include "util/string_utils.h"
 
 #include <chrono>
@@ -65,6 +64,23 @@
 
 namespace {
   constexpr Logger kLog("app");
+
+  void reportSessionFailure(SessionLockCoordinator::Failure failure) {
+    using enum SessionLockCoordinator::Failure;
+    const auto report = [](const char* title, const char* body) {
+      notify::error("Pollen Desktop", i18n::tr(title), i18n::tr(body));
+    };
+    switch (failure) {
+    case Lock:
+      return report("session.errors.lock-title", "session.errors.lock-body");
+    case LockAndSuspend:
+      return report("session.errors.suspend-title", "session.errors.lock-suspend-body");
+    case Suspend:
+      return report("session.errors.suspend-title", "session.errors.suspend-body");
+    case Wake:
+      return report("session.errors.wake-title", "session.errors.wake-body");
+    }
+  }
 
   bool overviewCloseOnLaunchEnabled(const ConfigService& configService) {
     return configService.config().shell.umbrielOverviewCloseOnLaunchEnabled;
@@ -135,21 +151,38 @@ void Application::initLockScreenAndSession() {
         || !m_wayland.extension<ForeignToplevels>().hasFullscreenToplevel();
   });
 
+  m_sessionLock.emplace(
+      m_sessionActionRunner, m_logindService.get(),
+      SessionLockCoordinator::Callbacks{
+          .setLocked =
+              [this](bool locked, bool edge) {
+                m_idleManager.setSessionLocked(locked);
+                if (edge) {
+                  m_hookManager.fire(locked ? HookKind::SessionLocked : HookKind::SessionUnlocked);
+                }
+              },
+          .releaseFade =
+              [this] {
+                if (m_idleGraceOverlay.holding()) {
+                  ++m_idleGraceOverlayGeneration;
+                  m_idleGraceOverlay.hide();
+                }
+              },
+          .report = reportSessionFailure
+      }
+  );
   SessionActionHooks sessionActionHooks;
-  sessionActionHooks.onLock = [] {
-    namespace ipc = pollen::umbriel::ipc;
-    return ipc::lock(ipc::socketPath(), std::chrono::steady_clock::now() + std::chrono::milliseconds(500)).has_value();
-  };
+  sessionActionHooks.onRequest = [this](SessionRequest request) { return m_sessionLock->request(request); };
   sessionActionHooks.onLogout = [this] { return m_hookManager.fireBlocking(HookKind::LoggingOut); };
   sessionActionHooks.onReboot = [this] { return m_hookManager.fireBlocking(HookKind::Rebooting); };
   sessionActionHooks.onShutdown = [this] { return m_hookManager.fireBlocking(HookKind::ShuttingDown); };
-  sessionActionHooks.onBeforePlainSuspend = [this] { m_skipLockOnNextSleep = true; };
-  sessionActionHooks.onPlainSuspendAborted = [this] { m_skipLockOnNextSleep = false; };
   m_sessionActionRunner.setHooks(std::move(sessionActionHooks));
-  m_sessionActionRunner.setPowerConfig(m_configService.config().shell.session.power);
-  m_configService.addReloadCallback(
-      [this] { m_sessionActionRunner.setPowerConfig(m_configService.config().shell.session.power); }, "session-power"
-  );
+  const auto syncPower = [this] {
+    m_sessionActionRunner.setPowerConfig(m_configService.config().shell.session.power);
+    m_sessionLock->syncPolicy(m_configService.shouldLockBeforeSuspend());
+  };
+  syncPower();
+  m_configService.addReloadCallback(syncPower, "session-power");
 }
 
 void Application::reconcileOutputSurfaces() {
@@ -461,9 +494,13 @@ void Application::initNotificationAndOsd() {
           m_idleGraceOverlay.show(fadeIn, std::move(done));
         });
       },
-      [this] {
+      [this](GraceEnd end) {
         ++m_idleGraceOverlayGeneration;
-        m_idleGraceOverlay.hide();
+        if (end == GraceEnd::HoldForLock) {
+          m_idleGraceOverlay.holdOpaque();
+        } else if (!m_idleGraceOverlay.holding()) {
+          m_idleGraceOverlay.hide();
+        }
       }
   );
   m_idleManager.setActionRunner(
@@ -492,6 +529,9 @@ void Application::initNotificationAndOsd() {
   m_configService.addReloadCallback(
       [this] {
         if (m_configService.lastChange().idle) {
+          m_idleManager.cancelActiveGrace();
+          ++m_idleGraceOverlayGeneration;
+          m_idleGraceOverlay.hide();
           m_idleManager.reload(m_configService.config().idle);
         }
       },

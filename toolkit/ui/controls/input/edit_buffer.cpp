@@ -53,11 +53,13 @@ std::string EditBuffer::selectedText() const {
 }
 
 EditBuffer::Surrounding EditBuffer::surrounding() const {
-  Surrounding result{.text = m_text, .caret = m_caret, .anchor = m_anchor};
+  Surrounding result{.text = m_secret ? std::string{} : m_text, .caret = m_caret, .anchor = m_anchor};
   if (m_preedit.has_value()) {
     const std::size_t start = m_preedit->start;
     const std::size_t end = start + m_preedit->length;
-    result.text.erase(start, m_preedit->length);
+    if (!m_secret) {
+      result.text.erase(start, m_preedit->length);
+    }
     const auto adjustOffset = [start, end](std::size_t pos) {
       if (pos <= start) {
         return pos;
@@ -89,9 +91,7 @@ void EditBuffer::setSecret(bool secret) {
 }
 
 void EditBuffer::setText(std::string_view text) {
-  std::string next(text);
-  wipe(0, m_text.size());
-  m_text = std::move(next);
+  replaceRange(0, m_text.size(), text);
   m_caret = m_anchor = m_text.size();
   m_preedit.reset();
   m_undo.clear();
@@ -123,15 +123,37 @@ bool EditBuffer::erase(std::size_t start, std::size_t end) {
     return false;
   }
   recordUndo(EditKind::Discrete);
-  wipe(start, end);
-  m_text.erase(start, end - start);
+  replaceRange(start, end, {});
   m_caret = m_anchor = start;
   return true;
 }
 
+void EditBuffer::replaceRange(std::size_t start, std::size_t end, std::string_view text) {
+  const auto removed = end - start;
+  const auto size = m_text.size() - removed + text.size();
+  if (m_secret && size > m_text.capacity()) {
+    // std::string growth would free the old plaintext before we could clear it.
+    std::string next;
+    next.reserve(std::max(size, m_text.capacity() * 2));
+    next.append(m_text, 0, start).append(text).append(m_text, end);
+    wipe(0, m_text.size());
+    m_text = std::move(next);
+  } else if (m_secret && text.size() < removed) {
+    // Move the suffix before wiping its old tail, while those bytes are still in bounds.
+    if (!text.empty()) {
+      std::memmove(m_text.data() + start, text.data(), text.size());
+    }
+    std::memmove(m_text.data() + start + text.size(), m_text.data() + end, m_text.size() - end);
+    wipe(size, m_text.size());
+    m_text.resize(size);
+  } else {
+    m_text.replace(start, removed, text);
+  }
+}
+
 void EditBuffer::replaceSelection(std::string_view text) {
   const std::size_t start = selectionStart();
-  m_text.replace(start, selectionEnd() - start, text);
+  replaceRange(start, selectionEnd(), text);
   m_caret = m_anchor = start + text.size();
 }
 
@@ -205,7 +227,7 @@ bool EditBuffer::removePreedit() {
   if (!preedit.has_value()) {
     return false;
   }
-  m_text.replace(preedit->start, preedit->length, preedit->replacedText);
+  replaceRange(preedit->start, preedit->start + preedit->length, preedit->replacedText);
   m_caret = preedit->start + preedit->replacedCaret;
   m_anchor = preedit->start + preedit->replacedAnchor;
   return true;
@@ -242,8 +264,8 @@ bool EditBuffer::deleteSurrounding(std::uint32_t beforeLength, std::uint32_t aft
   if (start == selectedStart && end == selectedEnd) {
     return false;
   }
-  m_text.erase(selectedEnd, end - selectedEnd);
-  m_text.erase(start, selectedStart - start);
+  replaceRange(selectedEnd, end, {});
+  replaceRange(start, selectedStart, {});
   m_caret -= selectedStart - start;
   m_anchor -= selectedStart - start;
   return true;

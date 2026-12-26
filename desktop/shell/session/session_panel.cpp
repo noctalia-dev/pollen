@@ -273,7 +273,7 @@ void SessionPanel::executeEntry(std::size_t index) {
   m_pendingCountdown.reset();
   DeferredCall::callLater([actionRunner, cfg] {
     auto& manager = PanelManager::instance();
-    if (cfg.action == "lock" || cfg.action == "lock_and_suspend") {
+    if (cfg.action == "lock" || cfg.action == "lock_and_suspend" || cfg.action == "suspend") {
       manager.closePanelForCapture([actionRunner, cfg] { actionRunner->invoke(cfg); });
       return;
     }

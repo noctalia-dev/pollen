@@ -1,0 +1,83 @@
+_greeter_lock_xml = wayland_protocols_dir / 'staging/ext-session-lock/ext-session-lock-v1.xml'
+_greeter_lock_header = custom_target('greeter-session-lock-header',
+  input: _greeter_lock_xml,
+  output: 'ext-session-lock-v1-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+)
+greeter_protocol_headers = [_greeter_lock_header]
+_greeter_lock_source = custom_target('greeter-session-lock-source',
+  input: _greeter_lock_xml,
+  output: 'ext-session-lock-v1-client-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  depends: _greeter_lock_header,
+)
+
+_greeter_inc = include_directories('src')
+_greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads')]
+_greeter_login = files('src/login/greetd_client.cpp', 'src/login/sessions.cpp')
+_greeter_helper = executable('pollen-pam-helper', 'src/auth/pam_helper.cpp',
+  include_directories: _greeter_inc,
+  dependencies: greeter_pam_dep,
+  cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_SERVICE="' + pam_service + '"'],
+  install: true,
+  install_tag: 'pollen-greeter',
+)
+pollen_greeter_exe = executable('pollen-greeter',
+  'src/main.cpp', 'src/lock/lock_surface.cpp', 'src/prompt/prompt.cpp', 'src/appearance.cpp',
+  'src/auth/pam_client.cpp', _greeter_login, greeter_protocol_headers, _greeter_lock_source,
+  include_directories: _greeter_inc,
+  dependencies: _greeter_dependencies,
+  cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_HELPER="pollen-pam-helper"'],
+  link_depends: _greeter_helper,
+  install: true,
+  install_rpath: toolkit_install_dir,
+  install_tag: 'pollen-greeter',
+)
+
+_greeter_assets = get_option('datadir') / 'pollen-greeter/assets'
+install_subdir('assets/translations', install_dir: _greeter_assets, install_tag: 'pollen-greeter')
+install_data('../brand/colors/pollen.json', install_dir: _greeter_assets, install_tag: 'pollen-greeter')
+run_command('ln', '-sfnT', meson.current_source_dir() / 'assets', meson.current_build_dir() / 'assets', check: true)
+_greeter_env = {'POLLEN_GREETER_APP_ASSETS_DIR': meson.current_source_dir() / 'assets'}
+meson.add_devenv(_greeter_env)
+
+if build_tests
+  _greeter_test_inc = [_greeter_inc, include_directories('../toolkit/tests')]
+  foreach _greeter_name, _greeter_sources : {'login': _greeter_login, 'appearance': files('src/appearance.cpp')}
+    test('greeter-' + _greeter_name,
+      executable('greeter-' + _greeter_name + '-test', 'tests/' + _greeter_name + '_test.cpp', _greeter_sources,
+        include_directories: _greeter_test_inc,
+        dependencies: _greeter_dependencies,
+        cpp_args: pollen_cpp_args,
+        build_by_default: false,
+      ),
+      suite: 'greeter',
+      env: toolkit_env + _greeter_env,
+    )
+  endforeach
+  # The test helper uses a disposable PAM directory, never the machine's policy.
+  _greeter_auth_module = shared_module('greeter-auth-module', 'tests/auth_module.cpp',
+    include_directories: _greeter_test_inc,
+    dependencies: greeter_pam_dep,
+    cpp_args: pollen_cpp_args,
+    build_by_default: false,
+  )
+  _greeter_auth_helper = executable('greeter-auth-test-helper', 'tests/auth_helper.cpp', 'src/auth/pam_helper.cpp',
+    include_directories: _greeter_test_inc,
+    dependencies: greeter_pam_dep,
+    cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_SERVICE="pollen-test"'],
+    link_args: ['-Wl,--wrap=pam_start'],
+    build_by_default: false,
+  )
+  test('greeter-auth',
+    executable('greeter-auth-test', 'tests/auth.cpp', 'src/auth/pam_client.cpp',
+      include_directories: _greeter_test_inc + [include_directories('../toolkit')],
+      cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_HELPER="greeter-auth-test-helper"'],
+      link_args: ['-Wl,--wrap=clock_gettime'],
+      build_by_default: false,
+    ),
+    args: [_greeter_auth_module.full_path()],
+    depends: [_greeter_auth_module, _greeter_auth_helper],
+    suite: 'greeter',
+  )
+endif

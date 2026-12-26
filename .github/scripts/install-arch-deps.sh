@@ -6,6 +6,9 @@ packages=(
     freetype2 fontconfig noto-fonts cairo pango harfbuzz glib2
     librsvg libwebp libjxl nlohmann-json stb
 )
+if [[ $1 == greeter || $1 == all ]]; then
+    packages+=(pam)
+fi
 if [[ $1 == settings || $1 == all ]]; then
     packages+=(libxcrypt libxcursor libpipewire)
 fi

@@ -96,7 +96,7 @@ Input::Input() {
     }
     const auto onSubmit = m_submitOnFocusLoss ? m_onSubmit : nullptr;
     const auto onFocusLoss = m_onFocusLoss;
-    const std::string value = m_buffer.text();
+    const std::string value = onSubmit ? m_buffer.text() : std::string{};
     if (!notifyCompositionChanged()) {
       return;
     }
@@ -599,7 +599,7 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
   const bool pasteShortcut = (ctrl && (sym == 'v' || sym == 'V')) || (!ctrl && shift && KeySymbol::isInsert(sym));
 
   if (undoShortcut || redoShortcut) {
-    const std::string previousValue = m_buffer.text();
+    const std::string previousValue = m_onChange && !m_buffer.secret() ? m_buffer.text() : std::string{};
     const bool restored = undoShortcut ? m_buffer.undo() : m_buffer.redo();
     if (restored) {
       m_text->updateGeometry();

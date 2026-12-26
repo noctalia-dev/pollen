@@ -5,7 +5,8 @@ import re
 import subprocess
 from pathlib import Path
 
-COMPONENTS = {"toolkit", "desktop", "settings"}
+UMBRIEL_CLIENTS = {"desktop", "settings"}
+COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter"}
 APPS = COMPONENTS - {"toolkit"}
 BUILD_FILES = {"meson.build", "meson.options", "justfile", "VERSION", "third_party/meson.build"}
 NIX_FILES = {"flake.nix", "flake.lock", ".github/workflows/packaging.yml"}
@@ -56,20 +57,20 @@ def plan(paths, *, full=False, tag=""):
             if path in BUILD_FILES or path == ".github/workflows/native.yml":
                 tests.update(COMPONENTS)
             elif path.startswith("protocols/umbriel-ipc/"):
-                tests.update(APPS)
+                tests.update(UMBRIEL_CLIENTS)
             elif root in {"toolkit", "protocols", "tests"} or path.startswith("third_party/wuffs/"):
                 tests.update(COMPONENTS)
             elif path.startswith("third_party/luau/"):
                 tests.add("desktop")
             elif root == "brand":
-                tests.add("settings")
+                tests.update({"settings", "greeter"})
             elif root in APPS:
                 tests.add(root)
             if path.startswith(SCHEMA_INPUTS):
                 integration = True
             if path in LINT_FILES:
                 lint = True
-        integration |= APPS <= tests
+        integration |= UMBRIEL_CLIENTS <= tests
         lint |= bool(tests)
 
     builds = tests | {"desktop"} if integration else tests

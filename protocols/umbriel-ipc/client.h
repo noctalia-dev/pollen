@@ -16,7 +16,16 @@ namespace pollen::umbriel::ipc {
   using Deadline = std::chrono::steady_clock::time_point;
 
   Reply action(std::string_view socket, nlohmann::json fields, Deadline deadline);
-  Reply lock(std::string_view socket, Deadline deadline);
+  enum class LockState { Unlocked, Pending, Locked };
+  enum class HintOwner { None, Umbriel, Desktop };
+  struct LockSnapshot {
+    std::uint64_t id;
+    LockState state;
+    HintOwner logind;
+  };
+  using LockReply = std::expected<LockSnapshot, std::string>;
+  LockReply parseLockSnapshot(const nlohmann::json& data);
+  LockReply lock(std::string_view socket, Deadline deadline);
   Reply xwaylandSettings(std::string_view socket, std::string_view font, std::string_view iconTheme, Deadline deadline);
   Reply activateWorkspace(std::string_view socket, std::string_view id, std::string_view output, Deadline deadline);
   Reply windows(std::string_view socket, Deadline deadline);

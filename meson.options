@@ -2,6 +2,8 @@ option('toolkit', type: 'boolean', value: false, description: 'Build the toolkit
 option('toolkit_libdir', type: 'string', value: '', description: 'Link to the private toolkit built from this release')
 option('settings', type: 'feature', value: 'auto', description: 'Build Pollen Settings')
 option('desktop', type: 'feature', value: 'auto', description: 'Build Pollen Desktop')
+option('greeter', type: 'feature', value: 'auto', description: 'Build Pollen Greeter and its PAM helper')
+option('pam_service', type: 'string', value: 'login', description: 'PAM service name for unlocking the session')
 option('jemalloc', type: 'feature', value: 'auto', description: 'Link Pollen Desktop with jemalloc (glibc only)')
 option('tests', type: 'feature', value: 'auto', description: 'Define the unit tests (auto: on); they build only for meson test')
 option(

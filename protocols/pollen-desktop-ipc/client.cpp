@@ -220,7 +220,34 @@ namespace pollen::desktop::ipc {
   }
 
   Reply themePalette(std::string_view socket, Deadline deadline) {
-    return query(socket, {{"cmd", cmd::themePalette}}, deadline);
+    return query(socket, {{"cmd", cmd::themePalette}}, deadline, json::value_t::object, true);
+  }
+
+  void from_json(const json& data, LockAppearance& snapshot) {
+    data.at(appearance::wallpapers).get_to(snapshot.wallpapers);
+    data.at(appearance::defaultPath).get_to(snapshot.defaultPath);
+    data.at(appearance::timeFormat).get_to(snapshot.timeFormat);
+    data.at(appearance::dateFormat).get_to(snapshot.dateFormat);
+    data.at(appearance::passwordStyle).get_to(snapshot.passwordStyle);
+  }
+
+  std::expected<LockAppearance, std::string> lockAppearance(std::string_view socket, Deadline deadline) {
+    constexpr auto invalid = "Invalid lock appearance";
+    auto reply = queryObject<LockAppearance>(socket, {{"cmd", cmd::lockAppearance}}, deadline, invalid);
+    if (reply) {
+      if ((reply->passwordStyle != appearance::defaultStyle && reply->passwordStyle != appearance::randomStyle)
+          || reply->timeFormat.contains('\0')
+          || reply->dateFormat.contains('\0')
+          || reply->defaultPath.contains('\0')) {
+        return std::unexpected(invalid);
+      }
+      for (const auto& [connector, path] : reply->wallpapers) {
+        if (connector.empty() || connector.contains('\0') || path.contains('\0')) {
+          return std::unexpected(invalid);
+        }
+      }
+    }
+    return reply;
   }
 
   std::expected<community::Catalog, std::string> communityPalettes(std::string_view socket, Deadline deadline) {

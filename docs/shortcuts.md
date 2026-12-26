@@ -18,6 +18,7 @@ The Super key usually has a Windows logo. On a Mac keyboard, try Command. The sh
 | To do this | Press |
 | --- | --- |
 | Open the launcher | **Super** |
+| [Lock the session](session.md) | **Super + Ctrl + L** |
 | See the workspace overview | **Super + O** |
 | Move to a neighboring window | **Super + an arrow key** |
 | Fill the screen or leave fullscreen | **Super + F** |

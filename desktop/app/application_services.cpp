@@ -290,10 +290,9 @@ void Application::initStyleThemeAndWayland() {
   {
     const auto& shellGlobals = m_wayland.extension<ShellGlobals>();
     kLog.info(
-        "shell globals layer-shell={} session-lock={} gamma-control={} "
+        "shell globals layer-shell={} gamma-control={} "
         "output-management={}",
         m_wayland.extension<LayerShell>().manager() != nullptr ? "yes" : "no",
-        shellGlobals.sessionLockManager() != nullptr ? "yes" : "no",
         shellGlobals.gammaControlManager() != nullptr ? "yes" : "no",
         m_wayland.extension<OutputManagementGlobals>().available() ? "yes" : "no"
     );
@@ -504,36 +503,24 @@ void Application::initSystemBusServices() {
     if (m_systemBus->nameHasOwner("org.freedesktop.login1")) {
       try {
         m_logindService = std::make_unique<LogindService>(*m_systemBus);
+        m_logindService->setLockCallback([this] { m_sessionActionRunner.lock(); });
         m_logindService->setPrepareForSleepCallback([this](bool sleeping) {
-          // Idle grace overlay must not survive suspend; hide on both edges as a fallback when
-          // fade-complete cleanup races with process freeze.
-          m_idleGraceOverlay.hide();
-          if (sleeping) {
-            // Sleep-related locks must never offer passwordless unlock: revoke
-            // before handling the transition so locks already pending or engaged
-            // lose the window, and idempotently again after the lock armed below.
-            m_pluginServiceHost.onSleepChanged(true);
-            // Pollen Desktop-initiated suspend skips lock-before-sleep (plain Suspend or already locked).
-            const bool skipLock = std::exchange(m_skipLockOnNextSleep, false);
-            if (!skipLock && m_configService.shouldLockBeforeSuspend()) {
-              (void)m_sessionActionRunner.lock();
-            }
-            m_logindService->releaseSleepDelayInhibit();
-            return;
+          if (m_sessionLock) {
+            m_sessionLock->prepareForSleep(sleeping);
           }
-          m_skipLockOnNextSleep = false;
-          if (m_configService.shouldLockBeforeSuspend()) {
-            m_logindService->acquireSleepDelayInhibit();
+          m_idleManager.cancelActiveGrace();
+          if (!sleeping || !m_idleGraceOverlay.holding()) {
+            ++m_idleGraceOverlayGeneration;
+            m_idleGraceOverlay.hide();
+          }
+          if (sleeping) {
+            m_pluginServiceHost.onSleepChanged(true);
+            return;
           }
           kLog.info("system resumed; rechecking night light and auto theme schedules");
           // Drivers may discard glyph textures while suspended without reporting a
           // full graphics reset. Re-rasterize them before the resumed surfaces paint.
           m_renderContext.invalidateGlyphTexturesNextFrame();
-          // The lock surface's Wayland frame callback can go stale across suspend
-          // (the compositor stops presenting the locked surface, so the callback
-          // registered before the stall never fires). That leaves kickFrameLoop()
-          // blocked forever and the password field never repaints. Drop the stale
-          // callback and force an immediate repaint of the lock surfaces.
           m_weatherService.requestRefresh();
           m_pluginServiceHost.onSleepChanged(false);
           m_gammaService.reevaluateSchedule();

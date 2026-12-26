@@ -1,6 +1,6 @@
 #pragma once
 
-#include "config/config_service.h"
+#include "config/config_types.h"
 #include "core/timer_manager.h"
 
 #include <chrono>
@@ -15,6 +15,8 @@ class ShellGlobals;
 class WaylandConnection;
 struct ext_idle_notification_v1;
 
+enum class GraceEnd { Hide, HoldForLock };
+
 class IdleManager {
 public:
   /// Runs the resolved idle or resume action for this behavior.
@@ -23,9 +25,8 @@ public:
   using GraceBeginCallback = std::function<void(
       const std::string& behaviorName, std::chrono::milliseconds fadeDuration, std::function<void()> onFadeComplete
   )>;
-  /// Tears the overlay down, whether the fade finished or was cancelled. Invoked before idle actions run: suspend can
-  /// freeze the process, and an action that fails must not leave the screen covered.
-  using GraceEndCallback = std::function<void()>;
+  /// Ends the cancellable fade before dispatch. Only a lock request takes ownership of the opaque overlay.
+  using GraceEndCallback = std::function<void(GraceEnd)>;
 
   IdleManager();
   ~IdleManager();
@@ -37,6 +38,7 @@ public:
   void setActionRunner(ActionRunner runner);
   void setLiveIdleChangeCallback(std::function<void()> callback);
   void reload(const IdleConfig& config);
+  void cancelActiveGrace();
   /// D-Bus screensaver inhibits (e.g. Chrome video playback). Suppresses idle actions while > 0; a
   /// release restarts waiting countdowns once it outlasts a short debounce that absorbs inhibit renewals.
   void setScreenSaverInhibitLocks(std::int64_t locks);
@@ -60,6 +62,7 @@ private:
   struct BehaviorState {
     IdleManager* owner = nullptr;
     IdleBehaviorConfig config;
+    ResolvedIdleBehavior actions;
     ext_idle_notification_v1* notification = nullptr;
     std::uint32_t notificationTimeoutMs = 0;
     BehaviorPhase phase = BehaviorPhase::Waiting;
@@ -78,10 +81,10 @@ private:
   void recreateBehaviorNotification(BehaviorState& behavior);
   void syncBehaviorNotification(BehaviorState& behavior);
   void recreateBehaviorNotifications();
-  bool runBehavior(BehaviorState& behavior);
-  void runResumeBehavior(BehaviorState& behavior);
-  bool runAction(const IdleBehaviorConfig& behavior, const IdleActionRequest& action) const;
-  void cancelActiveGrace();
+  void runResumeBehavior(const BehaviorState& behavior) const;
+  void runAction(
+      const IdleBehaviorConfig& behavior, const IdleActionRequest& action, std::string_view description = "action"
+  ) const;
   void graceFadeComplete();
   void joinActiveGrace(BehaviorState& behavior);
   bool hasActiveGrace() const noexcept { return !m_graceBehaviors.empty(); }
@@ -92,11 +95,11 @@ private:
   GraceBeginCallback m_onGraceBegin;
   GraceEndCallback m_onGraceEnd;
   std::function<void()> m_onLiveIdleChange;
-  IdleConfig m_idleConfig;
+  float m_preActionFadeSeconds = 0.0F;
   Timer m_graceFallbackTimer;
   Timer m_inhibitReleaseTimer;
   std::vector<BehaviorState*> m_graceBehaviors;
-  std::uint64_t m_graceGeneration = 0;
+  std::shared_ptr<int> m_graceGeneration;
   std::vector<std::unique_ptr<BehaviorState>> m_behaviors;
   ext_idle_notification_v1* m_heartbeatNotification = nullptr;
   bool m_heartbeatCompositorIdle = false;
