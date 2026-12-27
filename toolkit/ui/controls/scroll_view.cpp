@@ -134,6 +134,7 @@ ScrollView::ScrollView() {
   content->setAlign(FlexAlign::Start);
   m_content = static_cast<Flex*>(m_viewportArea->addChild(std::move(content)));
   m_content->setPaintContained(true);
+  m_content->setPixelAligned(true);
 
   auto scrollbar = std::make_unique<Scrollbar>();
   scrollbar->setOnScrollChanged([this](float offset) { setScrollOffset(offset); });

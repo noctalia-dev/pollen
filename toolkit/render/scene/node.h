@@ -134,6 +134,12 @@ public:
   // Promises that every node in this subtree paints within its own bounds (plus a small slack).
   // Lets the renderer skip subtrees entirely outside the active clip.
   void setPaintContained(bool paintContained);
+  // For containers that move, such as scrolled or animated content. Primitives round their own position when drawn;
+  // painting the children from a whole pixel keeps that rounding the same wherever the container is, so they move as
+  // one. Set it only on the node that moves: input uses exact positions, and every boundary adds up to half a pixel.
+  void setPixelAligned(bool pixelAligned) { m_pixelAligned = pixelAligned; }
+  // The transform the children of `node` paint with.
+  static Mat3 contentTransform(const Node& node, const Mat3& world, float scaleX, float scaleY);
   void setHitTestVisible(bool hitTestVisible);
   void setHitTestOutset(const HitTestOutset& outset);
   void setZIndex(std::int32_t zIndex);
@@ -222,6 +228,7 @@ private:
   float m_clipOutsetH = 0.0F;
   float m_clipOutsetV = 0.0F;
   bool m_paintContained = false;
+  bool m_pixelAligned = false;
   bool m_excludeSubtreeFromTabOrder = false;
   bool m_hitTestVisible = true;
   HitTestOutset m_hitTestOutset{};

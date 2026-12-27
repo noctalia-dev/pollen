@@ -300,8 +300,8 @@ void RectProgram::draw(
     const float origTy = transform.m[7];
     const float signX = transform.m[0] < 0.0F ? -1.0F : 1.0F;
     const float signY = transform.m[4] < 0.0F ? -1.0F : 1.0F;
-    drawTransform.m[6] = std::round(origTx * sx) / sx;
-    drawTransform.m[7] = std::round(origTy * sy) / sy;
+    drawTransform.m[6] = roundBufferPixel(origTx * sx) / sx;
+    drawTransform.m[7] = roundBufferPixel(origTy * sy) / sy;
     drawWidth = snapSpanToBufferPixels(origTx, width, signX, sx);
     drawHeight = snapSpanToBufferPixels(origTy, height, signY, sy);
   }

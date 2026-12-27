@@ -305,6 +305,8 @@ namespace {
       break;
     }
 
+    const Mat3 contentTransform = Node::contentTransform(*node, worldTransform, scaleX, scaleY);
+
     const auto& children = node->children();
     bool childrenSorted = true;
     for (std::size_t i = 1; i < children.size(); ++i) {
@@ -350,7 +352,7 @@ namespace {
     if (childrenSorted) {
       for (const auto& child : children) {
         collectSceneItems(
-            textRenderer, glyphRenderer, renderScale, frameTextScale, child.get(), worldTransform, effectiveOpacity,
+            textRenderer, glyphRenderer, renderScale, frameTextScale, child.get(), contentTransform, effectiveOpacity,
             scaleX, scaleY, bw, bh, childClipLeft, childClipTop, childClipRight, childClipBottom, childHasClip, false,
             paintContained, proxyKey, outItems, outSnapshot
         );
@@ -358,7 +360,7 @@ namespace {
     } else {
       for (const auto* child : orderedChildren) {
         collectSceneItems(
-            textRenderer, glyphRenderer, renderScale, frameTextScale, child, worldTransform, effectiveOpacity, scaleX,
+            textRenderer, glyphRenderer, renderScale, frameTextScale, child, contentTransform, effectiveOpacity, scaleX,
             scaleY, bw, bh, childClipLeft, childClipTop, childClipRight, childClipBottom, childHasClip, false,
             paintContained, proxyKey, outItems, outSnapshot
         );

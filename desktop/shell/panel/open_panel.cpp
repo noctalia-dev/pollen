@@ -710,7 +710,7 @@ void OpenPanel::buildScene(std::uint32_t width, std::uint32_t height) {
     m_panel.onOpen(m_pendingOpenContext);
     m_pendingOpenContext.clear();
     if (m_panel.root() != nullptr) {
-      contentWrapper->addChild(m_panel.releaseRoot());
+      contentWrapper->addChild(m_panel.releaseRoot())->setPixelAligned(true);
     }
     sceneParent.addChild(std::move(contentWrapper));
 

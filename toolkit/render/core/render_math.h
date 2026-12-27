@@ -14,10 +14,17 @@ inline bool isUnitAxisAligned(const Mat3& transform) {
       && std::abs(transform.m[3]) <= kAxisAlignedEpsilon;
 }
 
+// Centering puts many edges on exact halves. The bias sends them all the same way: float error would otherwise pick a
+// side per position, and std::round flips direction at zero.
+inline float roundBufferPixel(float devicePosition) {
+  constexpr float kHalfBias = 1.0F / 256.0F;
+  return std::floor(devicePosition + 0.5F + kHalfBias);
+}
+
 // Wayland buffer scales are >= 1; the clamp also guards against a zero scale.
 inline float snapToBufferPixel(float value, float scale) {
   const float safeScale = std::max(1.0F, scale);
-  return std::round(value * safeScale) / safeScale;
+  return roundBufferPixel(value * safeScale) / safeScale;
 }
 
 inline float floorToBufferPixel(float value, float scale) {
@@ -36,8 +43,8 @@ inline float snapSpanToBufferPixels(float origin, float extent, float sign, floa
   if (extent * scale < 0.5F) {
     return extent;
   }
-  const float startDev = std::round(origin * scale);
-  const float endDev = std::round((origin + sign * extent) * scale);
+  const float startDev = roundBufferPixel(origin * scale);
+  const float endDev = roundBufferPixel((origin + sign * extent) * scale);
   return std::max(1.0F, std::abs(endDev - startDev)) / scale;
 }
 

@@ -3,6 +3,7 @@
 #include "core/ui_phase.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/mat3.h"
+#include "render/core/render_math.h"
 
 #include <algorithm>
 #include <atomic>
@@ -310,6 +311,15 @@ void Node::setClipChildren(bool clipChildren, float outsetH, float outsetV) {
 }
 
 void Node::setPaintContained(bool paintContained) { m_paintContained = paintContained; }
+
+Mat3 Node::contentTransform(const Node& node, const Mat3& world, float scaleX, float scaleY) {
+  Mat3 result = world;
+  if (node.m_pixelAligned && isUnitAxisAligned(world)) {
+    result.m[6] = snapToBufferPixel(world.m[6], scaleX);
+    result.m[7] = snapToBufferPixel(world.m[7], scaleY);
+  }
+  return result;
+}
 
 void Node::setHitTestVisible(bool hitTestVisible) { m_hitTestVisible = hitTestVisible; }
 
