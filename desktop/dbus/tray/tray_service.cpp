@@ -222,9 +222,9 @@ std::vector<TrayMenuEntry> TrayService::menuEntriesForParent(const std::string& 
 }
 
 void TrayService::notifyMenuOpened(const std::string& itemId, std::int32_t entryId) {
-  m_menus.sendEvent(itemId, entryId, "opened");
   if (const auto itemIt = m_items.find(itemId); itemIt != m_items.end()) {
     m_menus.ensure(itemId, itemIt->second.busName, itemIt->second.menuObjectPath);
+    m_menus.sendEvent(itemId, entryId, "opened");
     m_menus.refreshOnOpen(itemId, entryId);
   }
 }

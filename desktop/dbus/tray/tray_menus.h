@@ -45,7 +45,7 @@ public:
   [[nodiscard]] std::vector<TrayMenuEntry> rootEntries(const std::string& itemId);
   // Displayable children of `parentId`; requests the subtree when it is missing.
   [[nodiscard]] std::vector<TrayMenuEntry> entriesFor(const std::string& itemId, std::int32_t parentId);
-  // Some providers populate rows only after "opened"; refresh unless the root is already hydrated.
+  // Notify the provider on each open, even when the menu already has cached rows.
   void refreshOnOpen(const std::string& itemId, std::int32_t entryId);
 
   void sendEvent(const std::string& itemId, std::int32_t entryId, const std::string& eventName);
@@ -66,7 +66,7 @@ private:
     std::uint32_t revision = 0;
     std::uint64_t generation = 0;
     bool rootLoaded = false;
-    bool rootAboutToShowPrimed = false;
+    bool rootRefreshPending = false;
   };
 
   void fetchMenuProperties(

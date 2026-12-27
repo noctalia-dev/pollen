@@ -363,6 +363,23 @@ test('desktop-tray-decode',
   env: _desktop_env,
 )
 
+_desktop_dbus_run_session = find_program('dbus-run-session', required: false)
+if _desktop_dbus_run_session.found()
+  _desktop_tray_menu_refresh = executable('desktop-tray-menu-refresh-test',
+    'tray_menu_refresh_test.cpp',
+    include_directories: _desktop_test_include,
+    link_with: [_desktop_media_system_lib, _desktop_services_lib],
+    dependencies: [toolkit_dep, _desktop_sdbus_dep],
+    cpp_args: pollen_cpp_args,
+    build_by_default: false,
+  )
+  test('desktop-tray-menu-refresh', _desktop_dbus_run_session,
+    args: ['--', _desktop_tray_menu_refresh],
+    suite: 'desktop',
+    env: _desktop_env,
+  )
+endif
+
 test('desktop-privacy-classification',
   executable('desktop-privacy-classification-test',
     'privacy_capture_classification_test.cpp',
