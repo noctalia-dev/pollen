@@ -17,6 +17,9 @@ namespace luciole {
     // are never charged: their USB listing is slow but finite, so they always measure in full.
     bool network = false;
     std::chrono::microseconds probeDuration{0}; // Time spent in native lstat/open/fstatfs classification probes.
+
+    // Stops at the largest value and marks the estimate partial.
+    void addBytes(std::uint64_t delta);
   };
 
   struct SourceEstimateOptions {

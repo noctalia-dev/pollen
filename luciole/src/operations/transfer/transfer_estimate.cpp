@@ -125,15 +125,6 @@ namespace {
     }
   }
 
-  void addBytes(std::uint64_t& total, std::uint64_t delta, bool& partial) {
-    if (delta > std::numeric_limits<std::uint64_t>::max() - total) {
-      total = std::numeric_limits<std::uint64_t>::max();
-      partial = true;
-    } else {
-      total += delta;
-    }
-  }
-
   // The folder walk only needs the entry's place and name.
   luciole::DirectoryEntry rootEntry(const luciole::Location& location, const std::string& path) {
     luciole::DirectoryEntry entry;
@@ -336,7 +327,7 @@ namespace {
               if (size < 0) {
                 estimate.partial = true;
               } else {
-                addBytes(estimate.bytes, static_cast<std::uint64_t>(size), estimate.partial);
+                estimate.addBytes(static_cast<std::uint64_t>(size));
               }
             } else {
               estimate.partial = true;
@@ -372,6 +363,15 @@ luciole::SourceEstimate luciole::estimateGioSource(
     const Location& source, const CancelToken& token, const std::function<void(const SourceEstimate&)>& publish
 ) {
   return estimateProvider(source, token, publish, std::nullopt);
+}
+
+void luciole::SourceEstimate::addBytes(std::uint64_t delta) {
+  if (delta > std::numeric_limits<std::uint64_t>::max() - bytes) {
+    bytes = std::numeric_limits<std::uint64_t>::max();
+    partial = true;
+  } else {
+    bytes += delta;
+  }
 }
 
 bool luciole::measurableSource(const Location& source) {
