@@ -4,8 +4,9 @@
     compare.py NEW [--old OLD] [--out DIR] [SCENARIO ...]
 
 NEW and OLD are luciole binaries, each in a build folder inside its own source tree. Without --old it only takes the
-screenshots. Scenarios are the names in scenarios/; the default is all of them. Each one writes DIR/<scenario>/sheet.png,
-with every screenshot of NEW, and DIR/<scenario>/diff-<n>.png, old and new side by side, for each one that differs.
+screenshots. Scenarios are the names in scenarios/; the default is all of them. Each run makes a new folder in DIR and
+prints its name. There, <scenario>/sheet.png has every screenshot of NEW, and <scenario>/diff-<n>.png shows old and new
+side by side for each one that differs.
 A fading tooltip or status line can differ between two runs of one build: look at the pictures, or run it again.
 
 Each session runs in a headless Umbriel inside a sandbox: the system is read-only, and home, /tmp, the session bus and
@@ -21,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 from PIL import Image, ImageChops
 
@@ -39,7 +41,6 @@ def build_pointer(out):
 
 
 def run(binary, scenario, out, pointer):
-    shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     shutil.copy(pointer, out / "pointer")
     shutil.copy(HERE / "session.sh", out)
@@ -67,7 +68,6 @@ def sheet(images, path):
 def check(scenario, args, pointer):
     """Report lines, and whether the scenario ran cleanly without differences."""
     out = args.out / scenario
-    shutil.rmtree(out, ignore_errors=True)
     builds = {"new": args.new} | ({"old": args.old} if args.old else {})
     with ThreadPoolExecutor() as pool:
         jobs = {name: pool.submit(run, binary, scenario, out / name, pointer) for name, binary in builds.items()}
@@ -107,9 +107,11 @@ def main():
     if unknown := set(args.scenarios) - set(known):
         parser.error(f"unknown scenarios: {', '.join(sorted(unknown))}")
     args.out.mkdir(parents=True, exist_ok=True)
+    args.out = Path(tempfile.mkdtemp(prefix="run-", dir=args.out))
+    print(f"Writing to {args.out}", flush=True)
     build_pointer(args.out)
     clean = True
-    scenarios = args.scenarios or known
+    scenarios = list(dict.fromkeys(args.scenarios)) or known
     # The sessions mostly wait, but too many at once disturb each other's timing.
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = pool.map(lambda scenario: check(scenario, args, args.out / "pointer"), scenarios)
