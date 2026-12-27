@@ -662,8 +662,11 @@ void TransferController::transferChanged(OperationJob& job) {
       : transfers.action() == luciole::TransferAction::Link                 ? i18n::trp("transfer.toast.linked", done)
                                                                             : i18n::trp("transfer.toast.moved", done);
   if (job.historyReplay() != HistoryReplay::None) {
-    message = job.historyReplay() == HistoryReplay::Undo ? i18n::trp("transfer.toast.undone", done)
-                                                         : i18n::trp("transfer.toast.redone", done);
+    // Undoing a copy deletes it.
+    const auto replayed =
+        done + std::ranges::count(results, luciole::TransferOutcome::Deleted, &luciole::TransferResult::outcome);
+    message = job.historyReplay() == HistoryReplay::Undo ? i18n::trp("transfer.toast.undone", replayed)
+                                                         : i18n::trp("transfer.toast.redone", replayed);
   }
   if (const auto error = std::ranges::find_if(results, [](const auto& item) { return item.error.has_value(); });
       error != results.end()) {

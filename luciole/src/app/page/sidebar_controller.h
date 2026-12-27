@@ -33,7 +33,7 @@ class InputArea;
 class MenuController;
 class PageContext;
 class PropertiesController;
-class RenameController;
+class PlaceEditController;
 class Renderer;
 class Flex;
 class Button;
@@ -48,7 +48,7 @@ public:
   SidebarController(
       PageContext& page, luciole::PinService& pins, luciole::DriveMonitor& drives,
       luciole::ViewPreferenceWriter& preferences, AnimationManager& animations, MenuController& menus,
-      RenameController& renamer, PropertiesController& properties, DragDropController& drags
+      PlaceEditController& placeEditor, PropertiesController& properties, DragDropController& drags
   );
   ~SidebarController();
 
@@ -136,7 +136,7 @@ private:
   luciole::ViewPreferenceWriter& m_preferences;
   AnimationManager& m_animations;
   MenuController& m_menus;
-  RenameController& m_renamer;
+  PlaceEditController& m_placeEditor;
   PropertiesController& m_properties;
   DragDropController& m_drags;
   luciole::PlacesSidebar* m_places = nullptr;

@@ -37,39 +37,49 @@ namespace luciole {
     std::vector<Location> retainForRecovery() const;
     bool usesMount(const HistoryMount& mount) const;
 
-  private:
-    friend class CopiedMoveEffect;
-    friend class CopiedMoveReceipt;
-    friend class CopyReceipt;
-    friend class MoveEffect;
-    friend class MoveFolder;
-    friend class MoveReceipt;
-    int item() const;
-    std::shared_ptr<HistoryRevisions> revisions() const;
-    void verifyAt(const CopyEffect& actual, const CancelToken& token) const;
-    Location currentLocation() const;
-    int parent() const;
-    std::mutex& mutex() const;
-    std::shared_ptr<const CopyEffect> retainedFrom(int from, const std::string& name, int retentionParent = -1) const;
-    std::shared_ptr<const CopyEffect> restoreTo(const Location& destination, int target, bool& changed) const;
-    std::shared_ptr<const CopyEffect>
-    storeTo(const Location& folder, int target, bool& changed, int retentionParent = -1) const;
-    std::shared_ptr<const CopyEffect> refreshFolder(bool empty, std::size_t& remaining, const CancelToken& token) const;
-    CopyEffect(
-        Location destination, std::shared_ptr<CopyStorage> storage, std::shared_ptr<const transfer::Tree> tree,
-        bool hidden, std::shared_ptr<const CopyEffect> previous = {}
-    );
+    // For Move records, which keep and move single items this way. `parents` names folders that are not at their
+    // place yet, by URI, with an open descriptor of each.
     static std::shared_ptr<const CopyEffect> prepareAt(
         const Location& destination, int parent, int from, const std::string& name, std::size_t& remaining,
         const CancelToken& token, std::shared_ptr<HistoryRevisions> revisions,
         const std::map<std::string, int>& parents = {}
     );
-    std::shared_ptr<const CopyEffect> withTree(
-        std::shared_ptr<const transfer::Tree> tree, const CancelToken& token, const std::map<std::string, int>& parents
-    ) const;
+    const Location& destination() const { return m_destination; }
+    const std::shared_ptr<const transfer::Tree>& tree() const { return m_tree; }
+    const std::shared_ptr<const CopyEffect>& previous() const { return m_previous; }
+    // Whether the item is in private storage instead of at its destination.
+    bool hidden() const { return m_hidden; }
+    int item() const;
+    int parent() const;
+    std::shared_ptr<HistoryRevisions> revisions() const;
+    Location currentLocation() const;
+    // Held during a replay, so that two records sharing an item cannot replay at once.
+    std::mutex& mutex() const;
+    // False once another effect moved the item.
     bool ownsProof() const;
     void validate(const CancelToken& token, const std::map<std::string, int>& parents = {}) const;
     void vacant() const;
+    // Each returns the effect for the item's new place and leaves this one without a valid proof. `changed` is set as
+    // soon as the item moved. A `retentionParent` holds the private folder instead of the item's own parent.
+    std::shared_ptr<const CopyEffect> retainedFrom(int from, const std::string& name, int retentionParent = -1) const;
+    std::shared_ptr<const CopyEffect> restoreTo(const Location& destination, int target, bool& changed) const;
+    std::shared_ptr<const CopyEffect>
+    storeTo(const Location& folder, int target, bool& changed, int retentionParent = -1) const;
+    // Accepts the entries that recorded effects moved into or out of a merged folder.
+    std::shared_ptr<const CopyEffect> refreshFolder(bool empty, std::size_t& remaining, const CancelToken& token) const;
+    // The same item with contents that recorded effects changed.
+    std::shared_ptr<const CopyEffect> withTree(
+        std::shared_ptr<const transfer::Tree> tree, const CancelToken& token, const std::map<std::string, int>& parents
+    ) const;
+
+  private:
+    // Undo and Redo of a replacing copy exchange the storage of two effects in one step.
+    friend class CopyReceipt;
+    CopyEffect(
+        Location destination, std::shared_ptr<CopyStorage> storage, std::shared_ptr<const transfer::Tree> tree,
+        bool hidden, std::shared_ptr<const CopyEffect> previous = {}
+    );
+    void verifyAt(const CopyEffect& actual, const CancelToken& token) const;
     std::shared_ptr<const CopyEffect>
     afterMove(bool hidden, const std::map<std::string, int>& parents = {}, bool exchanged = false) const;
     Location m_destination;

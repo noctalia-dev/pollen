@@ -35,6 +35,8 @@ public:
   // True while the list shows the keyboard focus ring; clearing it drops a pending keyboard cursor.
   bool keyboardFocus() const { return m_fileKeyboardFocus; }
   void setKeyboardFocus(bool focus);
+  // Whether the file list draws its keyboard cursor: only after keyboard input, like every focus indicator.
+  bool showsCursor() const;
   // The item a key moved to, which the next sync scrolls into view.
   std::optional<luciole::EntryId> takeReveal() { return std::exchange(m_keyboardReveal, std::nullopt); }
   void resetReveal() { m_keyboardReveal.reset(); }

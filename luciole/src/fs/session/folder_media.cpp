@@ -1,4 +1,4 @@
-#include "fs/folder_media.h"
+#include "fs/session/folder_media.h"
 
 #include "fs/gio_interop.h"
 #include "fs/gio_ptr.h"
@@ -29,7 +29,7 @@ namespace {
 } // namespace
 
 void luciole::FolderMedia::request(std::size_t index, std::uint64_t id) {
-  const auto& snapshot = m_host.mediaListing();
+  const auto& snapshot = m_host.listing();
   if (!m_probe || m_requested.size() >= 1024) {
     return;
   }
@@ -60,7 +60,7 @@ void luciole::FolderMedia::queue() {
 }
 
 void luciole::FolderMedia::prepare() {
-  const auto& snapshot = m_host.mediaListing();
+  const auto& snapshot = m_host.listing();
   // Churn and rescans must not gate probing: the probe revalidates the file's stamps and publication
   // revalidates by name, so batches build and publish through both.
   if (m_running || m_requested.empty() || snapshot.status != DirectoryStatus::Ready || !snapshot.location) {
@@ -209,7 +209,7 @@ void luciole::FolderMedia::finished(Job& job) {
 }
 
 void luciole::FolderMedia::publish() {
-  const auto& snapshot = m_host.mediaListing();
+  const auto& snapshot = m_host.listing();
   if (m_publishTimer != 0) {
     g_source_remove(std::exchange(m_publishTimer, 0));
   }
@@ -254,7 +254,7 @@ void luciole::FolderMedia::publish() {
   }
   m_pending.clear();
   if (touched) {
-    m_host.publishMedia(std::move(published));
+    m_host.publishRows(std::move(published));
   }
 }
 
@@ -278,7 +278,7 @@ void luciole::FolderMedia::schedulePublish() {
 }
 
 luciole::DirectorySnapshot luciole::FolderMedia::annotate(DirectorySnapshot search) const {
-  const auto& snapshot = m_host.mediaListing();
+  const auto& snapshot = m_host.listing();
   // Results arrive already answered; only probed facts are worth copying them for.
   if (!snapshot.location || m_byName.empty()) {
     return search;
@@ -311,7 +311,7 @@ void luciole::FolderMedia::prune() {
   if (m_byName.empty()) {
     return;
   }
-  const auto& entries = m_host.mediaListing().entries;
+  const auto& entries = m_host.listing().entries;
   std::unordered_set<std::string_view, NameHash, std::equal_to<>> listed;
   listed.reserve(entries.size());
   for (std::size_t i = 0; i < entries.size(); ++i) {

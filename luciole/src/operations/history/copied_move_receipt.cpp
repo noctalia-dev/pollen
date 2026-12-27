@@ -113,7 +113,7 @@ struct luciole::CopiedMoveReceipt::State {
 
 std::shared_ptr<const luciole::MoveReceipt> luciole::CopiedMoveReceipt::withoutPredecessors() const {
   if (m_state->dependent && std::ranges::any_of(m_state->destinations->m_effects, [](const auto& effect) {
-        return effect->m_previous != nullptr;
+        return effect->replacing();
       })) {
     return {};
   }
@@ -163,7 +163,7 @@ std::shared_ptr<const luciole::MoveReceipt> luciole::CopiedMoveReceipt::capture(
       state->nativeLocations.push_back(effect->destination());
     }
     for (const auto& folder : native->m_folders) {
-      state->nativeLocations.push_back(folder->m_source);
+      state->nativeLocations.push_back(folder->source());
     }
   }
   state->native = std::move(native);
@@ -175,13 +175,13 @@ std::shared_ptr<const luciole::MoveReceipt> luciole::CopiedMoveReceipt::capture(
     }
     state->origins.push_back(item.origin);
     destinations.push_back(item.destination);
-    state->locations.emplace_back(item.origin.location, item.destination->m_destination);
+    state->locations.emplace_back(item.origin.location, item.destination->destination());
   }
   if (state->native) {
     for (const auto& moved : state->native->m_effects) {
       for (const auto& copied : destinations) {
         const auto& a = moved->destination();
-        const auto& b = copied->m_destination;
+        const auto& b = copied->destination();
         if (transferLocationInside(b, a) && moved->hasContents()) {
           state->dependent = true;
           state->root = moved->retentionRoot();
@@ -230,7 +230,7 @@ void luciole::CopiedMoveReceipt::preflight(
   for (const auto& effect : receipt.m_effects) {
     check(token);
     effect->validate(token, parents);
-    if (effect->m_hidden && !effect->m_previous) {
+    if (effect->hidden() && !effect->replacing()) {
       effect->vacant();
     }
   }
@@ -279,7 +279,7 @@ void luciole::CopiedMoveReceipt::preflight(const CancelToken& token, const MoveP
 luciole::MoveParents luciole::CopiedMoveReceipt::destinationParents(const CancelToken& token) const {
   std::vector<std::pair<Location, int>> anchors;
   for (const auto& effect : m_state->destinations->m_effects) {
-    anchors.emplace_back(effect->m_destination, effect->parent());
+    anchors.emplace_back(effect->destination(), effect->parent());
   }
   return m_state->native->parents(token, anchors);
 }
@@ -313,7 +313,7 @@ void luciole::CopiedMoveReceipt::restoreSources(
     transfer::Stage stage(origin.parent->get(), work, parentPath);
     {
       const transfer::PacingScope pacing(work, stage, volume);
-      (void)transfer::copyTree(incoming->parent(), *incoming->m_destination.basename(), stage.fd(), "item", work, 0);
+      (void)transfer::copyTree(incoming->parent(), *incoming->destination().basename(), stage.fd(), "item", work, 0);
     }
     incoming->validate(token);
     if (work.metadataIncomplete) {
@@ -328,7 +328,7 @@ void luciole::CopiedMoveReceipt::restoreSources(
       throwErrno(errno);
     }
     applied = true;
-    reply.results[i].children.emplace_back(incoming->m_destination, TransferOutcome::Copied).destination =
+    reply.results[i].children.emplace_back(incoming->destination(), TransferOutcome::Copied).destination =
         origin.location;
     m_state->restored[i] = proof;
     m_state->restored[i] = proof->published(stage.fd());
@@ -369,7 +369,7 @@ void luciole::CopiedMoveReceipt::removeSources(const CancelToken& token, MoveRep
     parentAt(origin.location, origin.parent->get());
     m_state->destinations->m_effects[i]->validate(token);
     proof->validate(token);
-    auto tree = *proof->m_tree;
+    auto tree = *proof->tree();
     tree.name = *origin.location.basename();
     // Recursive removal can have partial effects even when it throws.
     applied = true;

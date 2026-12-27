@@ -10,6 +10,7 @@
 #include "operations/transfer/provider_transfer.h"
 #include "operations/transfer/transfer_estimate.h"
 #include "operations/transfer/transfer_pacing.h"
+#include "operations/transfer/transfer_rate.h"
 #include "operations/transfer/transfer_service.h"
 #include "operations/transfer/transfer_staging.h"
 #include "tests/test_check.h"

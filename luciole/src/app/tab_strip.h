@@ -1,7 +1,6 @@
 #pragma once
 
 #include "app/window_move_gesture.h"
-#include "app/workspace_command.h"
 #include "browser/tab_workspace.h"
 #include "core/timer_manager.h"
 #include "fs/location.h"
@@ -26,18 +25,13 @@ class InputDispatcher;
 class Label;
 class Renderer;
 class ScrollView;
+class TabCommands;
 struct PointerEvent;
 
 // What the tab strips of every window ask of the application, which owns the pages.
 class TabStripHost {
 public:
   virtual void selectTab(luciole::WindowId window, luciole::TabId tab) = 0;
-  // Runs `command` for `tab` on the next main loop iteration, as it may destroy the strip.
-  virtual void deferTab(
-      luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command,
-      std::optional<luciole::Location> location = std::nullopt
-  ) = 0;
-  virtual void showTabMenu(luciole::WindowId window, luciole::TabId tab, float x, float y) = 0;
   virtual std::string tabTitle(luciole::TabId tab) const = 0;
   // The folder a file dropped on the tab goes to.
   virtual std::optional<luciole::Location> tabLocation(luciole::TabId tab) const = 0;
@@ -53,7 +47,7 @@ protected:
 class TabStrip {
 public:
   TabStrip(
-      TabStripHost& host, luciole::TabWorkspace& model, const luciole::BrowserSettings& settings,
+      TabStripHost& host, TabCommands& commands, luciole::TabWorkspace& model, const luciole::BrowserSettings& settings,
       luciole::WindowId window, luciole::WindowSurface& surface, InputDispatcher& dispatcher
   );
   TabStrip(const TabStrip&) = delete;
@@ -125,6 +119,7 @@ private:
   void rebuildBar(TabBar& bar, const luciole::TabPane& pane, bool holdsPointer);
 
   TabStripHost& m_host;
+  TabCommands& m_commands;
   luciole::TabWorkspace& m_model;
   const luciole::BrowserSettings& m_settings;
   luciole::WindowId m_window;

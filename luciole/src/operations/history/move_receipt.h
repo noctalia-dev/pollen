@@ -41,10 +41,12 @@ namespace luciole {
     );
     std::vector<Location> retainForRecovery() const;
     bool usesMount(const HistoryMount& mount) const;
+    const Location& source() const { return m_source; }
+    // While the container is retained, items that belong inside it find it through `parents`.
+    void addTo(MoveParents& parents) const;
 
   private:
     friend class MoveReceipt;
-    friend class CopiedMoveReceipt;
     MoveFolder(Location sourceValue, Location folderValue)
         : m_source(std::move(sourceValue)), m_retainingFolder(std::move(folderValue)) {}
     Location m_source, m_retainingFolder;
@@ -68,10 +70,32 @@ namespace luciole {
     captureContents(std::size_t& remaining, const CancelToken& token, const MoveParents& parents = {}) const;
     bool encloses(const Location& location) const;
     bool hasContents() const { return m_trees != nullptr; }
-    const Location& destination() const { return m_destination; }
     bool usesMount(const HistoryMount& mount) const;
     const std::shared_ptr<const MoveHistoryRoot>& retentionRoot() const;
     std::vector<Location> retainForRecovery() const;
+
+    const Location& source() const { return m_source; }
+    const Location& destination() const { return m_destination; }
+    int sourceParent() const;
+    int destinationParent() const;
+    int item() const;
+    const std::shared_ptr<HistoryRevisions>& revisions() const;
+    const struct stat& revision() const { return m_revision; }
+    // Whether this effect is the inverse of a Move.
+    bool reversed() const { return m_reversed; }
+    // The displaced destination, and the item itself while it is kept in private storage.
+    const std::shared_ptr<const CopyEffect>& previous() const { return m_previous; }
+    const std::shared_ptr<const CopyEffect>& retained() const { return m_retained; }
+    // Contents of a moved folder, and of a displaced one.
+    const std::shared_ptr<const MoveTrees>& trees() const { return m_trees; }
+    const std::shared_ptr<const MoveTrees>& previousTrees() const { return m_previousTrees; }
+    std::shared_ptr<const MoveEffect> withTrees(std::shared_ptr<const MoveTrees> trees) const;
+    std::shared_ptr<const MoveEffect> withPreviousTrees(std::shared_ptr<const MoveTrees> trees) const;
+    std::shared_ptr<const MoveEffect> withPrevious(std::shared_ptr<const CopyEffect> previous) const;
+    void validate(
+        const struct stat& revision, const MoveParents& parents = {}, bool moving = false, const CancelToken& token = {}
+    ) const;
+    void requireVacant(const MoveParents& parents = {}) const;
 
   private:
     friend class MoveReceipt;
@@ -81,12 +105,6 @@ namespace luciole {
         std::shared_ptr<const MoveTrees> trees = {}, std::shared_ptr<const MoveTrees> previousTrees = {}
     );
     int retentionParent() const;
-    int sourceParent() const;
-    int destinationParent() const;
-    void validate(
-        const struct stat& revision, const MoveParents& parents = {}, bool moving = false, const CancelToken& token = {}
-    ) const;
-    void requireVacant(const MoveParents& parents = {}) const;
     Location m_source, m_destination;
     std::shared_ptr<const MoveIdentity> m_identity;
     struct stat m_revision;
@@ -107,10 +125,6 @@ namespace luciole {
         const CancelToken& token = {}, const std::vector<std::shared_ptr<const CopyEffect>>& copies = {},
         std::shared_ptr<std::mutex> mutex = std::make_shared<std::mutex>()
     );
-    static std::vector<std::shared_ptr<const MoveEffect>> checkpoint(
-        const std::vector<std::shared_ptr<const MoveEffect>>& effects, const Location& destination,
-        std::size_t& remaining, const CancelToken& token, const std::vector<std::shared_ptr<const MoveFolder>>& folders
-    );
     virtual MoveReplayResult reverse(const CancelToken& token, std::atomic<std::size_t>& completed) const;
     virtual std::vector<TransferResult> unconfirmed(const FileError& error) const;
     virtual std::size_t size() const { return m_effects.size() + m_folders.size(); }
@@ -129,20 +143,6 @@ namespace luciole {
     reverseImpl(const CancelToken& token, std::atomic<std::size_t>& completed, const ReplayHooks* hooks) const;
     static std::vector<std::shared_ptr<const MoveEffect>>
     coalesce(const std::vector<std::shared_ptr<const MoveEffect>>& effects);
-    static std::vector<std::shared_ptr<const MoveEffect>> compose(
-        const std::vector<std::shared_ptr<const MoveEffect>>& effects, bool refresh = false,
-        const CancelToken& token = {}, const std::vector<std::shared_ptr<const CopyEffect>>& copies = {}
-    );
-    static bool needsSequence(const std::vector<std::shared_ptr<const MoveEffect>>& effects, const CancelToken& token);
-    static std::vector<std::shared_ptr<const MoveEffect>>
-    prepareSequence(const std::vector<std::shared_ptr<const MoveEffect>>& effects, const CancelToken& token);
-    MoveParents sequenceParents(const MoveEffect& effect, const CancelToken& token) const;
-    void validateSequence(const CancelToken& token) const;
-    std::shared_ptr<const MoveEffect>
-    replayEffect(const std::shared_ptr<const MoveEffect>& effect, const CancelToken& token) const;
-    std::shared_ptr<const CopyEffect> sequencePrevious(
-        const MoveEffect& effect, bool before, const CancelToken& token, const MoveParents& bindings
-    ) const;
     MoveParents parents(const CancelToken& token = {}, const std::vector<std::pair<Location, int>>& extra = {}) const;
     void validateFolders(const MoveParents& bindings, const CancelToken& token) const;
     bool restoreFolders(

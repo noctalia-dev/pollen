@@ -19,43 +19,11 @@ namespace {
 
 } // namespace
 
-struct luciole::BrowserController::ActivationState {
-  CancelToken token;
-  std::function<void(EntryId, const Location&, std::uint64_t, const std::expected<FileType, FileError>&)> resolved;
-};
-
 luciole::BrowserController::BrowserController(
     SortOptions sort, bool showHidden, bool showBackups, DirectorySession::MediaFactsCheck mediaFacts,
     const FolderTotalsService::NetworkFilesystemCheck& networkCheck
 )
-    : m_activation(std::make_shared<ActivationState>()), m_mediaFacts(std::move(mediaFacts)),
-      m_session(0, {}, {}, m_mediaFacts) {
-  m_activation->resolved = [this](
-                               EntryId id, const Location& target, std::uint64_t context,
-                               const std::expected<FileType, FileError>& type
-                           ) {
-    const auto* entry = m_model.entry(id);
-    if (context != m_contextSerial
-        || !entry
-        || entry->location() != target
-        || !std::ranges::contains(m_model.rows(), id)) {
-      return;
-    }
-    if (!type) {
-      showMessage(type.error().message);
-      return;
-    }
-    if (*type == FileType::Directory) {
-      open(target);
-      return;
-    }
-    if (m_fileActivated) {
-      const auto callback = m_fileActivated;
-      callback(target);
-    } else {
-      showMessage(i18n::tr("location.open.files-unsupported"));
-    }
-  };
+    : m_mediaFacts(std::move(mediaFacts)), m_session(0, {}, {}, m_mediaFacts) {
   m_defaultSort = sort;
   m_model.setSort(sort);
   m_model.setFilter({.showHidden = showHidden, .text = {}, .showBackups = showBackups});
@@ -83,8 +51,7 @@ luciole::BrowserController::BrowserController(
       g_source_remove(std::exchange(m_groupDateTimer, 0));
     }
     if (!m_publishing) {
-      m_restoring = false;
-      m_restoredViewport.reset();
+      m_history.cancelRestore();
       const std::weak_ptr<int> lifetime = m_lifetime;
       updateMetadataPolicy();
       if (lifetime.expired()) {
@@ -118,13 +85,12 @@ luciole::BrowserController::~BrowserController() {
     g_source_remove(m_groupDateTimer);
   }
   m_lifetime.reset();
-  m_mount.reset();
-  m_duplicateToken.cancel();
+  m_mount.cancel();
+  m_history.cancelRequests();
   m_locationToken.cancel();
   cancelSearchTimeout();
   m_folderMeasures.reset();
-  m_activation->resolved = {};
-  m_activation->token.cancel();
+  m_activation.cancel();
   m_session.setChangedCallback({});
   m_search.setChangedCallback({});
   m_model.setChangedCallback({});
@@ -133,26 +99,17 @@ luciole::BrowserController::~BrowserController() {
 }
 
 void luciole::BrowserController::advanceContext() {
-  if (m_mount) {
-    m_mount->cancel();
-  }
-  m_mountAttempted = false;
+  m_mount.cancel();
   m_pendingMetadata.clear();
-  m_duplicateToken.cancel();
-  m_duplicateFactsPending = false;
-  m_restoreBulkMetadata = false;
+  m_history.cancelRequests();
   cancelSearchTimeout();
   m_folderMeasures->cancelSort();
   m_contextSerial = ++nextContext;
   m_locationToken.cancel();
-  m_activation->token.cancel();
-  m_activation->token = CancelToken{};
+  m_activation.cancel();
 }
 
 void luciole::BrowserController::setChangedCallback(std::function<void()> callback) { m_changed = std::move(callback); }
-void luciole::BrowserController::setFileActivatedCallback(std::function<void(const Location&)> callback) {
-  m_fileActivated = std::move(callback);
-}
 
 void luciole::BrowserController::setCaptureViewport(std::function<BrowseViewport()> callback) {
   m_captureViewport = std::move(callback);
@@ -173,60 +130,27 @@ std::optional<luciole::FolderView> luciole::BrowserController::folderView() cons
   if (m_folderViews == nullptr || m_history.empty()) {
     return std::nullopt;
   }
-  return m_folderViews->lookup(m_history[m_historyIndex].location);
+  return m_folderViews->lookup(m_history.current().location);
 }
 void luciole::BrowserController::applyFolderView(bool viewMode) {
   const auto view = folderView();
   m_model.setSort(view && view->sort ? *view->sort : fallbackSort());
-  m_sortedForRecent = !m_history.empty() && m_history[m_historyIndex].location.isRecent();
+  m_sortedForRecent = !m_history.empty() && m_history.current().location.isRecent();
   if (!viewMode || m_history.empty() || m_defaults.mode == ViewMode::Miller) {
     return;
   }
   const auto mode = view && view->mode ? *view->mode : m_defaults.mode;
   m_viewport.mode = mode;
-  m_history[m_historyIndex].viewport.mode = mode;
+  m_history.current().viewport.mode = mode;
 }
 void luciole::BrowserController::reapplyFolderView() { applyFolderView(true); }
 const luciole::SortOptions& luciole::BrowserController::fallbackSort() const {
-  return !m_history.empty() && m_history[m_historyIndex].location.isRecent() ? m_recentSort : m_defaultSort;
-}
-std::optional<luciole::BrowseViewport> luciole::BrowserController::takeRestoredViewport() {
-  return std::exchange(m_restoredViewport, std::nullopt);
-}
-std::optional<luciole::BrowserController::Reference>
-luciole::BrowserController::reference(std::optional<EntryId> id) const {
-  const auto* entry = id ? m_model.entry(*id) : nullptr;
-  auto identity = entry ? entry->identity() : std::nullopt;
-  if (!identity) {
-    return std::nullopt;
-  }
-  return Reference{entry->location().uri(), std::move(*identity)};
-}
-void luciole::BrowserController::saveVisit() {
-  if (m_history.empty() || m_restoring) {
-    return;
-  }
-  auto& visit = m_history[m_historyIndex];
-  visit.query = m_query;
-  if (m_captureViewport) {
-    visit.viewport = m_captureViewport();
-  }
-  visit.selected.clear();
-  visit.selected.reserve(m_model.selection().selected.size());
-  for (const auto id : m_model.selectedIds()) {
-    if (auto item = reference(id)) {
-      visit.selected.push_back(std::move(*item));
-    }
-  }
-  visit.focus = reference(m_model.selection().focused);
-  visit.anchor = reference(m_model.selection().anchor);
-  visit.first = reference(visit.viewport.first);
-  visit.viewport.first.reset();
+  return !m_history.empty() && m_history.current().location.isRecent() ? m_recentSort : m_defaultSort;
 }
 void luciole::BrowserController::loadVisit() {
-  const auto destination = m_history[m_historyIndex].location;
-  const auto query = m_history[m_historyIndex].query;
-  m_viewport = m_history[m_historyIndex].viewport;
+  const auto destination = m_history.current().location;
+  const auto query = m_history.current().query;
+  m_viewport = m_history.current().viewport;
   // Entering or leaving Recent changes the sort even without per-folder views.
   if (folderView() || destination.isRecent() != m_sortedForRecent) {
     // The listing is replaced next, so the re-sort need not be published.
@@ -234,9 +158,7 @@ void luciole::BrowserController::loadVisit() {
     applyFolderView(true);
     m_publishing = false;
   }
-  m_restoredViewport.reset();
-  m_restoring = true;
-  ++m_visitSerial;
+  m_history.beginRestore();
   m_message.clear();
   m_query = query;
   m_searchComposing = false;
@@ -263,9 +185,8 @@ void luciole::BrowserController::open(const Location& location) {
   if (waitForVisitMetadata([this, destination] { open(destination); })) {
     return;
   }
-  if (!m_history.empty() && m_history[m_historyIndex].location == destination) {
-    m_restoring = false;
-    m_restoredViewport.reset();
+  if (!m_history.empty() && m_history.current().location == destination) {
+    m_history.cancelRestore();
     if (!m_query.empty()) {
       m_query.clear();
       m_searchActive = false;
@@ -276,16 +197,74 @@ void luciole::BrowserController::open(const Location& location) {
     refresh();
     return;
   }
-  saveVisit();
-  if (!m_history.empty()) {
-    m_history.erase(m_history.begin() + static_cast<std::ptrdiff_t>(m_historyIndex + 1), m_history.end());
-  }
-  m_history.push_back({destination, {}, m_defaults, {}, {}, {}, {}});
-  if (m_history.size() > 128) {
-    m_history.erase(m_history.begin());
-  }
-  m_historyIndex = m_history.size() - 1;
+  m_history.save(m_model, m_query, m_captureViewport);
+  m_history.add(destination, m_defaults);
   loadVisit();
+}
+
+void luciole::BrowserController::openDrive(
+    DriveMonitor& drives, const std::string& key, std::function<void(std::string)> done
+) {
+  m_mount.openDrive(drives, key, [this, done = std::move(done)](std::expected<Location, FileError> result) {
+    if (result) {
+      open(*result);
+      done({});
+    } else {
+      notify();
+      done(result.error().kind == FileErrorKind::Cancelled ? std::string{} : result.error().message);
+    }
+  });
+}
+
+void luciole::BrowserController::openMountable(const Location& location) {
+  if (waitForVisitMetadata([this, location] { openMountable(location); })) {
+    return;
+  }
+  open(location);
+  m_switchingSources = true;
+  m_session.cancel();
+  m_switchingSources = false;
+  m_mount.start(location, true);
+}
+
+void luciole::BrowserController::mountStarted() {
+  auto snapshot = m_session.snapshot();
+  snapshot.status = DirectoryStatus::Loading;
+  snapshot.error.reset();
+  publish(std::move(snapshot));
+}
+
+void luciole::BrowserController::mountFinished(std::expected<Location, FileError> result) {
+  if (!result) {
+    auto snapshot = m_session.snapshot();
+    snapshot.status =
+        result.error().kind == FileErrorKind::Cancelled ? DirectoryStatus::Cancelled : DirectoryStatus::Error;
+    snapshot.error = std::move(result.error());
+    publish(std::move(snapshot));
+    return;
+  }
+  if (m_history.current().location != *result) {
+    m_history.current().location = *result;
+    m_session.open(*result);
+  } else {
+    m_session.refresh();
+  }
+  if (!m_query.empty() && m_searchRecursive) {
+    startSearch();
+  }
+}
+
+void luciole::BrowserController::sessionChanged() {
+  if (m_switchingSources) {
+    return;
+  }
+  const auto& snapshot = m_session.snapshot();
+  if (m_mount.mountUnlisted(snapshot)) {
+    return;
+  }
+  if (m_query.empty() || !m_searchRecursive) {
+    publish(snapshot);
+  }
 }
 
 std::optional<luciole::Location> luciole::BrowserController::resolveText(const std::string& text) {
@@ -373,17 +352,6 @@ bool luciole::BrowserController::openTypedText(
 
 void luciole::BrowserController::home() { (void)openText("~"); }
 
-bool luciole::BrowserController::canBack() const { return !m_history.empty() && m_historyIndex > 0; }
-bool luciole::BrowserController::canForward() const {
-  return !m_history.empty() && m_historyIndex + 1 < m_history.size();
-}
-std::vector<luciole::Location> luciole::BrowserController::visitedLocations() const {
-  return m_history
-      | std::views::take(m_historyIndex + 1)
-      | std::views::transform(&Visit::location)
-      | std::ranges::to<std::vector>();
-}
-
 bool luciole::BrowserController::back() {
   if (!canBack()) {
     return false;
@@ -391,8 +359,8 @@ bool luciole::BrowserController::back() {
   if (waitForVisitMetadata([this] { (void)back(); })) {
     return true;
   }
-  saveVisit();
-  --m_historyIndex;
+  m_history.save(m_model, m_query, m_captureViewport);
+  m_history.goBack();
   loadVisit();
   return true;
 }
@@ -403,8 +371,8 @@ bool luciole::BrowserController::forward() {
   if (waitForVisitMetadata([this] { (void)forward(); })) {
     return true;
   }
-  saveVisit();
-  ++m_historyIndex;
+  m_history.save(m_model, m_query, m_captureViewport);
+  m_history.goForward();
   loadVisit();
   return true;
 }
@@ -429,10 +397,7 @@ bool luciole::BrowserController::up() {
 }
 
 void luciole::BrowserController::refresh() {
-  if (m_mount) {
-    m_mount->cancel();
-  }
-  m_mountAttempted = false;
+  m_mount.cancel();
   m_stale = false;
   m_staleMetadata = false;
   m_message.clear();
@@ -546,8 +511,7 @@ void luciole::BrowserController::stop() {
   if (m_tree) {
     m_tree->clear();
   }
-  m_restoring = false;
-  m_restoredViewport.reset();
+  m_history.cancelRestore();
   m_stale = false;
   m_staleMetadata = false;
   advanceContext();
@@ -588,8 +552,7 @@ void luciole::BrowserController::setSearchRecursive(bool recursive) {
     return;
   }
   m_searchRecursive = recursive;
-  m_restoring = false;
-  m_restoredViewport.reset();
+  m_history.cancelRestore();
   advanceContext();
   m_searchActive = false;
   m_search.cancel();
@@ -666,8 +629,7 @@ void luciole::BrowserController::editSearchQuery(std::string text) {
   if (m_query == text) {
     return;
   }
-  m_restoring = false;
-  m_restoredViewport.reset();
+  m_history.cancelRestore();
   advanceContext();
   m_searchActive = false;
   m_query = std::move(text);
@@ -730,8 +692,7 @@ void luciole::BrowserController::setSearchQuery(std::string text) {
     submitSearchQuery();
     return;
   }
-  m_restoring = false;
-  m_restoredViewport.reset();
+  m_history.cancelRestore();
   advanceContext();
   m_searchActive = false;
   m_query = std::move(text);
@@ -751,7 +712,8 @@ void luciole::BrowserController::updateMetadataPolicy() {
   }
   m_updatingMetadata = true;
   const std::weak_ptr<int> lifetime = m_lifetime;
-  const bool bulk = m_restoreBulkMetadata || std::ranges::any_of(m_pendingMetadata, [](const PendingMetadata& request) {
+  const bool bulk = m_history.restoreNeedsBulkMetadata()
+      || std::ranges::any_of(m_pendingMetadata, [](const PendingMetadata& request) {
                       return request.ids.size() > 512;
                     });
   m_session.setCatalogueEnabled(
@@ -816,82 +778,15 @@ void luciole::BrowserController::publish(DirectorySnapshot snapshot) {
     }
     m_model.applySnapshot(std::move(snapshot));
   }
-  const auto status = m_model.snapshot().status;
-  if (m_restoring
-      && !m_duplicateFactsPending
-      && (status == DirectoryStatus::Ready || status == DirectoryStatus::Error)) {
-    const auto& visit = m_history[m_historyIndex];
-    // Only the visit's own references need resolving; a first visit has none.
-    std::unordered_map<std::string_view, std::optional<EntryId>> visible;
-    const auto want = [&](const Reference* reference) {
-      if (reference != nullptr) {
-        visible.try_emplace(reference->uri);
-      }
-    };
-    for (const auto& item : visit.selected) {
-      want(&item);
-    }
-    want(visit.focus ? &*visit.focus : nullptr);
-    want(visit.anchor ? &*visit.anchor : nullptr);
-    want(visit.first ? &*visit.first : nullptr);
-    std::size_t unresolved = visible.size();
-    const auto& entries = m_model.snapshot().entries;
-    for (std::size_t source = 0; source < entries.size() && unresolved != 0; ++source) {
-      const auto id = entries.brief(source).id;
-      const auto found = visible.find(entries.location(source).uri());
-      if (found != visible.end() && !found->second && std::ranges::contains(m_model.rows(), id)) {
-        found->second = id;
-        --unresolved;
-      }
-    }
-    std::vector<EntryId> needed;
-    for (const auto& [uri, id] : visible) {
-      if (id) {
-        needed.push_back(*id);
-      }
-    }
-    if (m_model.metadataPending(needed)) {
-      m_restoreBulkMetadata = needed.size() > 512;
-      m_publishing = false;
-      const std::weak_ptr<int> lifetime = m_lifetime;
-      updateMetadataPolicy();
-      if (!lifetime.expired()) {
-        notify();
-      }
-      return;
-    }
-    const auto resolve = [&](const std::optional<Reference>& reference) -> std::optional<EntryId> {
-      if (!reference) {
-        return std::nullopt;
-      }
-      const auto found = visible.find(reference->uri);
-      if (found == visible.end()
-          || !found->second
-          || m_model.entry(*found->second)->identity() != reference->identity) {
-        return std::nullopt;
-      }
-      return found->second;
-    };
-    SelectionState selection;
-    selection.selected.reserve(visit.selected.size());
-    for (const auto& item : visit.selected) {
-      if (const auto id = resolve(item)) {
-        selection.selected.insert(*id);
-      }
-    }
-    selection.focused = resolve(visit.focus);
-    selection.anchor = resolve(visit.anchor);
-    auto viewport = visit.viewport;
-    viewport.first = resolve(visit.first);
-    m_model.restoreInteraction(std::move(selection), viewport.first);
-    m_restoredViewport = viewport;
-    m_restoring = false;
-    m_restoreBulkMetadata = false;
-  }
+  const bool restored = m_history.restore(m_model);
   m_publishing = false;
   const std::weak_ptr<int> lifetime = m_lifetime;
   updateMetadataPolicy();
   if (lifetime.expired()) {
+    return;
+  }
+  if (!restored) {
+    notify();
     return;
   }
   std::vector<PendingMetadata> ready;
@@ -968,57 +863,6 @@ bool luciole::BrowserController::treeKey(bool expand) {
   return true;
 }
 
-void luciole::BrowserController::activate(EntryId id) {
-  const auto* entry = m_model.entry(id);
-  if (entry == nullptr || std::ranges::find(m_model.rows(), id) == m_model.rows().end()) {
-    return;
-  }
-  const auto location = entry->location();
-  if (location.isTrash()) {
-    if (entry->type == FileType::Directory && !entry->symlink) {
-      open(location);
-    } else {
-      showMessage(i18n::tr("location.open.trashed-item"));
-    }
-  } else if (location.isRecent()) {
-    // A Recent item opens its file, or enters its folder.
-    if (const auto* target = entry->recentTarget(); target && entry->type == FileType::Directory) {
-      open(*target);
-    } else if (target && m_fileActivated) {
-      const auto callback = m_fileActivated;
-      callback(*target);
-    } else {
-      showMessage(i18n::tr("location.open.recent-not-file"));
-    }
-  } else if (entry->symlink) {
-    queryFileType(
-        location, m_activation->token,
-        [state = m_activation, id, target = location,
-         context = m_contextSerial](std::expected<FileType, FileError> type) {
-          const auto callback = state->resolved;
-          if (callback && (type || type.error().kind != FileErrorKind::Cancelled)) {
-            callback(id, target, context, type);
-          }
-        }
-    );
-  } else if (entry->type == FileType::Shortcut) {
-    if (const auto* target = entry->shortcutTarget(); target && *target != location) {
-      open(*target);
-    } else {
-      showMessage(i18n::tr("location.open.network-no-target"));
-    }
-  } else if (entry->type == FileType::Mountable) {
-    activateMountable(location);
-  } else if (entry->type == FileType::Directory) {
-    open(location);
-  } else if (m_fileActivated) {
-    const auto callback = m_fileActivated;
-    callback(location);
-  } else {
-    showMessage(i18n::tr("location.open.files-unsupported"));
-  }
-}
-
 void luciole::BrowserController::showMessage(std::string message) {
   m_message = std::move(message);
   notify();
@@ -1036,35 +880,16 @@ void luciole::BrowserController::duplicateFrom(BrowserController& source) {
     return;
   }
   const std::weak_ptr<int> lifetime = m_lifetime;
-  source.saveVisit();
-  const auto entries = source.m_model.snapshot().entries;
-  const auto selected = source.m_model.selectedIds();
-  const auto focus = source.m_model.selection().focused;
-  const auto anchor = source.m_model.selection().anchor;
+  source.m_history.save(source.m_model, source.m_query, source.m_captureViewport);
   const auto viewport = source.m_captureViewport ? source.m_captureViewport() : source.m_viewport;
-  auto wanted = selected;
-  for (const auto id : {focus, anchor, viewport.first}) {
-    if (id) {
-      wanted.push_back(*id);
-    }
-  }
-  const bool pending = source.m_model.metadataPending(wanted);
-  std::unordered_map<EntryId, std::string> uris;
-  if (pending) {
-    for (const auto id : wanted) {
-      if (const auto location = source.m_model.location(id)) {
-        uris.emplace(id, location->uri());
-      }
-    }
-  }
+  auto unidentified = VisitHistory::unidentifiedRows(source.m_model, viewport.first);
   m_defaults = source.m_defaults;
   m_defaultSort = source.m_defaultSort;
   m_recentSort = source.m_recentSort;
   m_sortedForRecent = source.m_sortedForRecent;
   m_folderViews = source.m_folderViews;
   m_searchRecursive = source.m_searchRecursive;
-  m_history = source.m_history;
-  m_historyIndex = source.m_historyIndex;
+  m_history.copyVisits(source.m_history);
   m_publishing = true;
   m_model.setSort(source.m_model.sort());
   m_model.setFilter({source.m_model.filter().showHidden, {}, source.m_model.filter().showBackups});
@@ -1072,44 +897,7 @@ void luciole::BrowserController::duplicateFrom(BrowserController& source) {
   if (!m_history.empty()) {
     loadVisit();
   }
-  if (lifetime.expired() || !pending) {
-    return;
+  if (!lifetime.expired() && unidentified) {
+    m_history.identify(std::move(*unidentified), [this] { publish(m_session.snapshot()); });
   }
-  m_duplicateFactsPending = true;
-  m_duplicateToken = CancelToken{};
-  const auto token = m_duplicateToken;
-  const auto context = m_contextSerial;
-  queryEntryIdentities(
-      entries, std::move(wanted), token,
-      [this, lifetime, token, context, selected, focus, anchor, first = viewport.first,
-       uris = std::move(uris)](std::expected<EntryIdentities, FileError> identities) {
-        if (lifetime.expired() || token.cancelled() || context != m_contextSerial) {
-          return;
-        }
-        const auto reference = [&](std::optional<EntryId> id) -> std::optional<Reference> {
-          if (!id || !identities) {
-            return std::nullopt;
-          }
-          const auto found = identities->find(*id);
-          const auto uri = uris.find(*id);
-          if (found == identities->end() || uri == uris.end()) {
-            return std::nullopt;
-          }
-          return Reference{uri->second, found->second};
-        };
-        auto& visit = m_history[m_historyIndex];
-        visit.selected.clear();
-        for (const auto id : selected) {
-          if (auto ref = reference(id)) {
-            visit.selected.push_back(std::move(*ref));
-          }
-        }
-        visit.focus = reference(focus);
-        visit.anchor = reference(anchor);
-        visit.first = reference(first);
-        m_duplicateFactsPending = false;
-        m_restoring = true;
-        publish(m_session.snapshot());
-      }
-  );
 }

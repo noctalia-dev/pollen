@@ -9,7 +9,7 @@
 #include "operations/history/copy_receipt.h"
 #include "operations/history/history_mount.h"
 #include "operations/history/history_revisions.h"
-#include "operations/history/move_history_internal.h"
+#include "operations/history/move_sequence.h"
 #include "operations/transfer/transfer_copy.h"
 
 #include <algorithm>
@@ -21,6 +21,12 @@
 #include <thread>
 #include <unistd.h>
 #include <utility>
+
+struct luciole::MoveIdentity {
+  Fd from, to, item;
+  std::shared_ptr<HistoryRevisions> revisions;
+  std::shared_ptr<const MoveHistoryRoot> root;
+};
 
 bool luciole::MoveFolder::usesMount(const HistoryMount& mount) const {
   return (m_from && mount.contains(m_from->get()))
@@ -35,6 +41,12 @@ bool luciole::MoveEffect::usesMount(const HistoryMount& mount) const {
       || (m_identity->root && mount.contains(m_identity->root->parent.get()))
       || (m_previous && m_previous->usesMount(mount))
       || (m_retained && m_retained->usesMount(mount));
+}
+
+void luciole::MoveFolder::addTo(MoveParents& parents) const {
+  if (m_item->hidden()) {
+    parents.emplace(m_source.uri(), m_item->item());
+  }
 }
 
 std::shared_ptr<const luciole::MoveReceipt>
@@ -133,27 +145,6 @@ namespace {
         || error.kind == luciole::FileErrorKind::Missing
         || error.kind == luciole::FileErrorKind::NotDirectory;
   }
-  std::optional<std::vector<std::string>> relativePath(const luciole::Location& ancestor, luciole::Location location) {
-    // Cheap rejection first: the walk below builds a GFile per level and callers run it pairwise.
-    if (location != ancestor && !location.isInside(ancestor)) {
-      return std::nullopt;
-    }
-    std::vector<std::string> path;
-    while (path.size() <= 64) {
-      if (location == ancestor) {
-        std::ranges::reverse(path);
-        return path;
-      }
-      const auto parent = location.parent();
-      const auto name = location.basename();
-      if (!parent || !name) {
-        break;
-      }
-      path.push_back(*name);
-      location = *parent;
-    }
-    return std::nullopt;
-  }
   void checkCancelled(const luciole::CancelToken& token) {
     if (token.cancelled()) {
       luciole::throwFileError(luciole::FileErrorKind::Cancelled, i18n::tr("transfer.move-undo.cancelled"));
@@ -179,6 +170,29 @@ int luciole::MoveEffect::retentionParent() const { return m_identity->root ? m_i
 int luciole::MoveEffect::sourceParent() const { return m_reversed ? m_identity->to.get() : m_identity->from.get(); }
 int luciole::MoveEffect::destinationParent() const {
   return m_reversed ? m_identity->from.get() : m_identity->to.get();
+}
+int luciole::MoveEffect::item() const { return m_identity->item.get(); }
+const std::shared_ptr<luciole::HistoryRevisions>& luciole::MoveEffect::revisions() const {
+  return m_identity->revisions;
+}
+
+std::shared_ptr<const luciole::MoveEffect>
+luciole::MoveEffect::withTrees(std::shared_ptr<const MoveTrees> trees) const {
+  auto result = std::shared_ptr<MoveEffect>(new MoveEffect(*this));
+  result->m_trees = std::move(trees);
+  return result;
+}
+std::shared_ptr<const luciole::MoveEffect>
+luciole::MoveEffect::withPreviousTrees(std::shared_ptr<const MoveTrees> trees) const {
+  auto result = std::shared_ptr<MoveEffect>(new MoveEffect(*this));
+  result->m_previousTrees = std::move(trees);
+  return result;
+}
+std::shared_ptr<const luciole::MoveEffect>
+luciole::MoveEffect::withPrevious(std::shared_ptr<const CopyEffect> previous) const {
+  auto result = std::shared_ptr<MoveEffect>(new MoveEffect(*this));
+  result->m_previous = std::move(previous);
+  return result;
 }
 
 void luciole::MoveEffect::validate(
@@ -288,7 +302,7 @@ std::shared_ptr<const luciole::MoveEffect> luciole::MoveEffect::publishedReplace
 }
 
 bool luciole::MoveEffect::encloses(const Location& location) const {
-  return S_ISDIR(m_revision.st_mode) && relativePath(m_destination, location).has_value();
+  return S_ISDIR(m_revision.st_mode) && pathBelow(m_destination, location).has_value();
 }
 
 std::shared_ptr<const luciole::MoveEffect> luciole::MoveEffect::captureContents(
@@ -302,79 +316,8 @@ std::shared_ptr<const luciole::MoveEffect> luciole::MoveEffect::captureContents(
         m_identity->revisions, parents
     );
     auto trees = std::make_shared<MoveTrees>();
-    trees->before = trees->after = proof->m_tree;
+    trees->before = trees->after = proof->tree();
     result->m_trees = std::move(trees);
-  }
-  return result;
-}
-
-std::vector<std::shared_ptr<const luciole::MoveEffect>> luciole::MoveReceipt::compose(
-    const std::vector<std::shared_ptr<const MoveEffect>>& effects, bool refresh, const CancelToken& token,
-    const std::vector<std::shared_ptr<const CopyEffect>>& copies
-) {
-  auto result = effects;
-  std::size_t remaining = 16384;
-  for (std::size_t i = 0; i < effects.size(); ++i) {
-    const auto& effect = effects[i];
-    if (!effect->m_trees || (effect->m_trees->complete && !refresh && copies.empty())) {
-      continue;
-    }
-    CopyHistoryTree draft(*effect->m_trees->before);
-    for (std::size_t j = i + 1; j < effects.size(); ++j) {
-      const auto& child = effects[j];
-      const auto path = relativePath(effect->m_destination, child->m_destination);
-      checkCancelled(token);
-      if (!path) {
-        if (relativePath(child->m_destination, effect->m_destination)) {
-          break; // A later replacement carries this version into retained storage.
-        }
-        continue;
-      }
-      if (path->empty() && child->m_previous) {
-        break;
-      }
-      if (path->empty() || child->m_retained || child->m_reversed) {
-        throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.move-undo.ancestor-no-history"));
-      }
-      const transfer::Tree leaf{.name = "item", .metadata = child->m_revision, .children = {}};
-      if (S_ISDIR(child->m_revision.st_mode) && !child->m_trees) {
-        throwFileError(FileErrorKind::Changed, i18n::tr("transfer.move-undo.overlap-no-proof"));
-      }
-      // Physical predecessors validate in whole-action preflight, including retained-parent bindings.
-      draft.replace(
-          *path, child->m_trees ? *child->m_trees->before : leaf,
-          child->m_previous ? child->m_previous->m_tree.get() : nullptr, *effect->m_identity->revisions, token
-      );
-    }
-    for (const auto& copied : copies) {
-      checkCancelled(token);
-      const auto path = relativePath(effect->m_destination, copied->m_destination);
-      if (!path) {
-        continue;
-      }
-      if (path->empty()) {
-        throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.move-undo.mixed-parent"));
-      }
-      draft.replace(
-          *path, *copied->m_tree, copied->m_previous ? copied->m_previous->m_tree.get() : nullptr,
-          *effect->m_identity->revisions, token
-      );
-    }
-    auto trees = std::make_shared<MoveTrees>(*effect->m_trees);
-    trees->changed = draft.changedFolders();
-    auto directory = checkedFd(
-        ::open(
-            ("/proc/self/fd/" + std::to_string(effect->m_identity->item.get())).c_str(),
-            O_RDONLY | O_DIRECTORY | O_CLOEXEC
-        )
-    );
-    trees->after = std::make_shared<const transfer::Tree>(
-        draft.finish(directory.get(), ".", *effect->m_identity->revisions, token, &remaining)
-    );
-    trees->complete = true;
-    auto next = std::shared_ptr<MoveEffect>(new MoveEffect(*effect));
-    next->m_trees = std::move(trees);
-    result[i] = std::move(next);
   }
   return result;
 }
@@ -418,9 +361,7 @@ luciole::MoveParents
 luciole::MoveReceipt::parents(const CancelToken& token, const std::vector<std::pair<Location, int>>& extra) const {
   MoveParents result;
   for (const auto& folder : m_folders) {
-    if (folder->m_item->m_hidden) {
-      result.emplace(folder->m_source.uri(), folder->m_item->item());
-    }
+    folder->addTo(result);
   }
   if (!m_undone || m_sequence) {
     return result;
@@ -440,7 +381,7 @@ luciole::MoveReceipt::parents(const CancelToken& token, const std::vector<std::p
         continue;
       }
       const auto* ancestor = owner->second;
-      const auto path = *relativePath(ancestor->m_source, location);
+      const auto path = *pathBelow(ancestor->m_source, location);
       auto actual = checkedFd(::fcntl(ancestor->m_identity->item.get(), F_DUPFD_CLOEXEC, 0));
       for (const auto& name : path) {
         checkCancelled(token);
@@ -458,7 +399,7 @@ luciole::MoveReceipt::parents(const CancelToken& token, const std::vector<std::p
     bind(*effect->m_destination.parent(), effect->destinationParent());
     for (const auto& previous : {effect->m_previous, effect->m_retained}) {
       if (previous) {
-        bind(*previous->m_destination.parent(), previous->parent());
+        bind(*previous->destination().parent(), previous->parent());
       }
     }
   }
@@ -524,15 +465,17 @@ std::shared_ptr<const luciole::MoveReceipt> luciole::MoveReceipt::capture(
   const auto guard = receipt->m_revisions->lock();
   receipt->m_folders = folders;
   receipt->m_undone = undone;
-  receipt->m_sequence = sequence || needsSequence(effects, token);
+  receipt->m_sequence = sequence || move_sequence::needed(effects, token);
   if (receipt->m_sequence && !copies.empty()) {
     throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.move-undo.mixed-ancestor"));
   }
-  receipt->m_effects = receipt->m_sequence ? (sequence ? effects : prepareSequence(effects, token))
-                                           : coalesce(compose(effects, false, token, copies));
+  receipt->m_effects = receipt->m_sequence ? (sequence ? effects : move_sequence::prepare(effects, token))
+                                           : coalesce(move_sequence::compose(effects, false, token, copies));
   if (receipt->m_sequence) {
     std::ranges::reverse(receipt->m_effects);
-    receipt->validateSequence(token);
+    const auto bindings = receipt->parents();
+    receipt->validateFolders(bindings, token);
+    move_sequence::validate(receipt->m_effects, bindings, undone, *receipt->m_revisions, token);
     receipt->m_generation = receipt->m_revisions->generation();
     return receipt;
   }
@@ -671,10 +614,10 @@ luciole::MoveReplayResult luciole::MoveReceipt::reverseImpl(
       throwFileError(FileErrorKind::Changed, i18n::tr("transfer.move-undo.stale"));
     }
     const auto bindings = parents(token);
+    validateFolders(bindings, token);
     if (m_sequence) {
-      validateSequence(token);
+      move_sequence::validate(m_effects, bindings, m_undone, *m_revisions, token);
     } else {
-      validateFolders(bindings, token);
       for (const auto& effect : m_effects) {
         checkCancelled(token);
         effect->validate(effect->m_revision, bindings, false, token);
@@ -720,7 +663,9 @@ luciole::MoveReplayResult luciole::MoveReceipt::reverseImpl(
     bool changed = false;
     try {
       checkCancelled(token);
-      effect = replayEffect(effect, token);
+      if (m_sequence) {
+        effect = move_sequence::replayed(effect, *m_revisions, token);
+      }
       auto expected = effect->m_revision;
       if (const auto found = revisions.find({expected.st_dev, expected.st_ino}); found != revisions.end()) {
         expected = found->second;
@@ -750,7 +695,7 @@ luciole::MoveReplayResult luciole::MoveReceipt::reverseImpl(
       if (effect->m_reversed && previous) {
         const auto original = previous->currentLocation();
         previous = previous->storeTo(
-            *previous->m_destination.parent(), previous->parent(), changed, effect->retentionParent()
+            *previous->destination().parent(), previous->parent(), changed, effect->retentionParent()
         );
         applied |= changed;
         result.children.emplace_back(original, TransferOutcome::Moved).destination = previous->currentLocation();
@@ -778,7 +723,7 @@ luciole::MoveReplayResult luciole::MoveReceipt::reverseImpl(
       }
       if (!effect->m_reversed && previous) {
         const auto retained = previous->currentLocation();
-        previous = previous->restoreTo(previous->m_destination, previous->parent(), changed);
+        previous = previous->restoreTo(previous->destination(), previous->parent(), changed);
         result.children.emplace_back(retained, TransferOutcome::Moved).destination = previous->currentLocation();
       }
       revisions[{current.st_dev, current.st_ino}] = current;

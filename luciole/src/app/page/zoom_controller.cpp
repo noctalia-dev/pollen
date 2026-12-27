@@ -1,6 +1,7 @@
 #include "app/page/zoom_controller.h"
 
 #include "app/page/page_context.h"
+#include "app/page/view_controller.h"
 #include "browser/browser_controller.h"
 #include "config/keybinds.h"
 #include "config/settings.h"
@@ -53,7 +54,7 @@ void ZoomController::showGridSize(int iconSize) {
 float ZoomController::gridIconSize() const { return static_cast<float>(luciole::kGridIconSizes[m_gridStep]); }
 
 float ZoomController::rowIconSize() const {
-  return m_page.viewMode() == luciole::ViewMode::Miller
+  return m_page.view().mode() == luciole::ViewMode::Miller
       ? luciole::millerRowIconSize(m_page.settings().presentation, m_millerSize)
       : luciole::fileRowIconSize(m_listSize);
 }
@@ -82,7 +83,7 @@ bool ZoomController::key(const KeyboardEvent& event) {
 bool ZoomController::scroll(const PointerEvent& event, std::uint32_t modifiers) {
   // Columns zoom from anywhere over the columns, not only the focused one.
   Node* area =
-      m_page.viewMode() == luciole::ViewMode::Miller ? static_cast<Node*>(&m_page.millerView()) : m_page.fileList();
+      m_page.view().mode() == luciole::ViewMode::Miller ? static_cast<Node*>(&m_page.millerView()) : m_page.fileList();
   if (area == nullptr
       || !area->visible()
       || modifiers != KeyMod::Ctrl
@@ -113,7 +114,7 @@ bool ZoomController::scroll(const PointerEvent& event, std::uint32_t modifiers) 
 }
 
 int ZoomController::step() const {
-  if (m_page.viewMode() == luciole::ViewMode::Grid) {
+  if (m_page.view().mode() == luciole::ViewMode::Grid) {
     return static_cast<int>(m_gridStep);
   }
   const auto size = static_cast<int>(rowIconSize());
@@ -121,7 +122,7 @@ int ZoomController::step() const {
 }
 
 void ZoomController::setStep(int requested) {
-  if (m_page.viewMode() == luciole::ViewMode::Grid) {
+  if (m_page.view().mode() == luciole::ViewMode::Grid) {
     setGridStep(requested);
     return;
   }
@@ -138,7 +139,7 @@ void ZoomController::setGridStep(int requested) {
   if (zoom == m_gridStep) {
     return;
   }
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   m_listAdapter.onPointerCancel();
   m_gridAdapter.onPointerCancel();
   m_gridStep = zoom;
@@ -152,13 +153,13 @@ void ZoomController::setGridStep(int requested) {
 }
 
 void ZoomController::setRowSize(int size) {
-  if (size == (m_page.viewMode() == luciole::ViewMode::Miller ? m_millerSize : m_listSize)) {
+  if (size == (m_page.view().mode() == luciole::ViewMode::Miller ? m_millerSize : m_listSize)) {
     return;
   }
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   m_listAdapter.onPointerCancel();
   m_gridAdapter.onPointerCancel();
-  if (m_page.viewMode() == luciole::ViewMode::Miller) {
+  if (m_page.view().mode() == luciole::ViewMode::Miller) {
     m_millerSize = size;
     m_preferences.saveMillerIconSize(size);
   } else {
@@ -173,7 +174,7 @@ void ZoomController::setRowSize(int size) {
 }
 
 void ZoomController::reset() {
-  if (m_page.viewMode() == luciole::ViewMode::Grid) {
+  if (m_page.view().mode() == luciole::ViewMode::Grid) {
     setGridStep(
         static_cast<int>(
             std::ranges::find(luciole::kGridIconSizes, luciole::kDefaultGridIconSize) - luciole::kGridIconSizes.begin()

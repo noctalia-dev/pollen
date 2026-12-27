@@ -6,8 +6,9 @@
 #include "app/page/drag_drop_controller.h"
 #include "app/page/menu_controller.h"
 #include "app/page/page_context.h"
+#include "app/page/place_edit_controller.h"
 #include "app/page/properties_controller.h"
-#include "app/page/rename_controller.h"
+#include "app/page/view_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/places.h"
 #include "config/keybinds.h"
@@ -41,10 +42,10 @@
 SidebarController::SidebarController(
     PageContext& page, luciole::PinService& pins, luciole::DriveMonitor& drives,
     luciole::ViewPreferenceWriter& preferences, AnimationManager& animations, MenuController& menus,
-    RenameController& renamer, PropertiesController& properties, DragDropController& drags
+    PlaceEditController& placeEditor, PropertiesController& properties, DragDropController& drags
 )
     : m_page(page), m_pins(pins), m_drives(drives), m_preferences(preferences), m_animations(animations),
-      m_menus(menus), m_renamer(renamer), m_properties(properties), m_drags(drags) {}
+      m_menus(menus), m_placeEditor(placeEditor), m_properties(properties), m_drags(drags) {}
 
 namespace {
   // Without GVfs's recent backend the place could only show an error.
@@ -132,7 +133,7 @@ void SidebarController::setVisible(bool visible, bool persist) {
   if (m_drags.dragging()) {
     m_drags.cancelDrag();
   }
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   m_state.setPreferred(visible);
   revealDrawer();
   if (!visible) {
@@ -175,7 +176,7 @@ void SidebarController::resize(int width, bool persist) {
   if (bounded == m_sidebarWidth) {
     return;
   }
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   m_sidebarWidth = bounded;
   if (persist) {
     m_preferences.saveSidebarWidth(m_sidebarWidth);
@@ -224,16 +225,16 @@ void SidebarController::configureCallbacks() {
     m_page.dispatcher().setFocus(m_page.fileList()->focusArea());
   });
   m_places->setContextCallback([this](const luciole::Bookmark& bookmark, float x, float y) {
-    m_menus.openPlaceMenu(bookmark, x, y);
+    m_placeEditor.openMenu(bookmark, x, y);
   });
   m_places->setSeparatorContextCallback([this](std::size_t before, float x, float y) {
-    m_menus.openSeparatorMenu(before, x, y);
+    m_placeEditor.openSeparatorMenu(before, x, y);
   });
   m_places->setSeparatorMoveCallback([this](std::size_t from, std::size_t to) {
     (void)m_pins.moveSeparatorTo(from, to);
   });
   m_places->setDragCallback([this](const luciole::Bookmark& bookmark) { m_drags.startPlaceDrag(bookmark); });
-  m_places->setRenameCallback([this](const luciole::Bookmark& bookmark) { m_renamer.openPlaceRename(bookmark); });
+  m_places->setRenameCallback([this](const luciole::Bookmark& bookmark) { m_placeEditor.openRename(bookmark); });
   m_places->setDriveOpenCallback([this](const std::string& key) { openDrive(key); });
   m_places->setDriveRemoveCallback([this](const std::string& key) { removeDrive(key); });
   m_places->setDriveContextCallback([this](const std::string& key, float x, float y) { openDriveMenu(key, x, y); });
@@ -760,7 +761,7 @@ void SidebarController::prepareWidth(float width) {
   m_drags.clearExternalDrop();
   m_animations.cancelForOwner(this);
   m_focusDrawer = false;
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   if (m_places && !visible()) {
     for (const Node* node = m_page.dispatcher().focusedArea(); node; node = node->parent()) {
       if (node == m_sidebarBundle) {

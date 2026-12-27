@@ -5,8 +5,12 @@
 #include "fs/posix_fd.h"
 #include "i18n/i18n.h"
 #include "operations/history/copy_receipt.h"
-#include "operations/history/provider_copy_receipt.h"
-#include "operations/history/provider_move_receipt.h"
+#include "operations/history/provider_copy_effect.h"
+#include "operations/transfer/provider_device_upload.h"
+#include "operations/transfer/provider_download.h"
+#include "operations/transfer/provider_node.h"
+#include "operations/transfer/provider_remote_history.h"
+#include "operations/transfer/provider_tree.h"
 #include "operations/transfer/transfer_staging.h"
 
 #include <algorithm>
@@ -18,103 +22,15 @@
 
 namespace {
   using namespace luciole;
-  constexpr const char* kAttributes = "standard::type,standard::is-symlink,standard::size,standard::symlink-target,"
-                                      "id::file,id::filesystem,etag::value,time::modified,time::modified-usec,access::"
-                                      "can-write,access::can-read,access::can-delete,unix::mode";
-  constexpr const char* kIncompleteMergeKey = "transfer.provider.partial-contents";
-  constexpr const char* kRetainedMergeSourceKey = "transfer.provider.merge-source-remains";
+  using namespace luciole::provider_tree;
+  using Node = ProviderNode;
   constexpr const char* kPublicationFailedKey = "transfer.provider.publish-previous-remains";
   constexpr const char* kReplacementRemainsKey = "transfer.provider.replacement-remains";
   constexpr const char* kPreviousRemainsKey = "transfer.provider.previous-remains";
-  using Info = GioPtr<GFileInfo>;
-  [[noreturn]] void fail(GError* raw, const std::string& operation = i18n::tr("transfer.provider.job-title")) {
-    const GErrorPtr error(raw);
-    auto value = error ? fileError(*error) : FileError{FileErrorKind::Other, i18n::tr("transfer.provider.failed")};
-    value.message = operation + ": " + value.message;
-    throw FileErrorException(std::move(value));
-  }
-  [[noreturn]] void fail(FileErrorKind kind, std::string_view key) { throwFileError(kind, i18n::tr(key)); }
-  // Appends a translated "<data> remains at {path}" note to an error message.
-  std::string withPathNote(const std::string& message, std::string_view key, const std::string& path) {
-    return message + " " + i18n::tr(key, "path", path);
-  }
-  void check(const CancelToken& token) {
-    if (token.cancelled()) {
-      throwFileError(FileErrorKind::Cancelled, i18n::tr("transfer.provider.cancelled"));
-    }
-  }
-  // AFC ordinary items may lack object IDs and etags. Require the revision facts
-  // that the transfer's existing revalidation can actually compare.
-  void requireAfcRevision(const Location& location, GFileInfo* value) {
-    if (!location.uri().starts_with("afc:") || !transferLocationSupported(location) || readFileIdentity(value)) {
-      return;
-    }
-    const auto* filesystem = infoString(value, G_FILE_ATTRIBUTE_ID_FILESYSTEM);
-    const auto* etag = infoString(value, G_FILE_ATTRIBUTE_ETAG_VALUE);
-    const bool directory = g_file_info_get_file_type(value) == G_FILE_TYPE_DIRECTORY && !readIsSymlink(value);
-    if (!filesystem
-        || !*filesystem
-        || (!(etag && *etag)
-            && !(
-                infoUint64(value, G_FILE_ATTRIBUTE_TIME_MODIFIED)
-                && (directory || infoUint64(value, G_FILE_ATTRIBUTE_STANDARD_SIZE))
-            ))) {
-      fail(FileErrorKind::Unsupported, "transfer.provider-item.unidentifiable");
-    }
-  }
-  Info info(const Location& location, const CancelToken& token, bool missing = false, bool follow = false) {
-    GError* error = nullptr;
-    Info result(g_file_query_info(
-        gioFile(location).get(), kAttributes, follow ? G_FILE_QUERY_INFO_NONE : G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
-        gioCancellable(token), &error
-    ));
-    if (!result) {
-      if (missing && error && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND)) {
-        g_error_free(error);
-        return {};
-      }
-      fail(error);
-    }
-    requireAfcRevision(location, result.get());
-    return result;
-  }
-  bool validName(std::string_view name) {
-    return !name.empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\0');
-  }
-  void destinationName(const Location& parent, std::string_view name) {
-    const bool smb = parent.uri().starts_with("smb:"),
-               dav = parent.uri().starts_with("dav:") || parent.uri().starts_with("davs:");
-    if ((smb || dav || parent.uri().starts_with("afc:") || transferDeviceDestination(parent))
-        && !g_utf8_validate(name.data(), static_cast<gssize>(name.size()), nullptr)) {
-      throwFileError(FileErrorKind::InvalidArgument, i18n::tr("transfer.provider.name-not-utf8"));
-    }
-    if (!smb) {
-      return;
-    }
-    const auto base = name.substr(0, name.find('.'));
-    const luciole::GString upper(g_ascii_strup(base.data(), static_cast<gssize>(base.size())));
-    const std::string_view device(upper.get());
-    const bool reserved = device == "CON"
-        || device == "PRN"
-        || device == "AUX"
-        || device == "NUL"
-        || (device.size() == 4
-            && (device.starts_with("COM") || device.starts_with("LPT"))
-            && device[3] >= '1'
-            && device[3] <= '9');
-    if (reserved || name.ends_with('.') || name.ends_with(' ') || std::ranges::any_of(name, [](unsigned char ch) {
-          return ch < 0x20 || std::string_view("<>:\"\\|?*").contains(static_cast<char>(ch));
-        })) {
-      throwFileError(FileErrorKind::InvalidArgument, i18n::tr("transfer.provider.name-not-smb"));
-    }
-  }
   std::optional<std::uint64_t> fact(GFileInfo* value, const char* attribute) {
     return g_file_info_has_attribute(value, attribute)
         ? std::optional<std::uint64_t>(g_file_info_get_attribute_uint64(value, attribute))
         : std::nullopt;
-  }
-  bool folder(GFileInfo* value) {
-    return g_file_info_get_file_type(value) == G_FILE_TYPE_DIRECTORY && !readIsSymlink(value);
   }
   // The local and administrator URI namespaces share one filesystem. Resolve ancestor identities on the
   // worker too, so parent symlinks cannot bypass source-containment checks.
@@ -145,490 +61,6 @@ namespace {
     }
     return false;
   }
-  void unchanged(GFileInfo* expected, GFileInfo* actual, bool content = true) {
-    if (!actual
-        || g_file_info_get_file_type(expected) != g_file_info_get_file_type(actual)
-        || readIsSymlink(expected) != readIsSymlink(actual)) {
-      throwFileError(FileErrorKind::Changed, i18n::tr("transfer.provider.item-changed"));
-    }
-    for (const char* attribute :
-         {G_FILE_ATTRIBUTE_ID_FILE, G_FILE_ATTRIBUTE_ID_FILESYSTEM, G_FILE_ATTRIBUTE_ETAG_VALUE,
-          G_FILE_ATTRIBUTE_STANDARD_SIZE, G_FILE_ATTRIBUTE_TIME_MODIFIED, G_FILE_ATTRIBUTE_TIME_MODIFIED_USEC}) {
-      if (!content
-          && attribute != std::string_view(G_FILE_ATTRIBUTE_ID_FILE)
-          && attribute != std::string_view(G_FILE_ATTRIBUTE_ID_FILESYSTEM)) {
-        continue;
-      }
-      if (!g_file_info_has_attribute(expected, attribute)) {
-        continue;
-      }
-      const luciole::GString before(g_file_info_get_attribute_as_string(expected, attribute));
-      const luciole::GString after(g_file_info_get_attribute_as_string(actual, attribute));
-      if (!after || std::string_view(before.get()) != after.get()) {
-        throwFileError(FileErrorKind::Changed, i18n::tr("transfer.provider.item-changed"));
-      }
-    }
-  }
-  // The folder's entries sorted by name, each with its name and `attributes`.
-  std::vector<Info> listing(const Location& location, std::string_view attributes, const CancelToken& token) {
-    const auto requested =
-        attributes.empty() ? std::string("standard::name") : std::string("standard::name,").append(attributes);
-    GError* error = nullptr;
-    const GioPtr<GFileEnumerator> reader(g_file_enumerate_children(
-        gioFile(location).get(), requested.c_str(), G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, gioCancellable(token), &error
-    ));
-    if (!reader) {
-      fail(error);
-    }
-    std::vector<Info> entries;
-    while (true) {
-      check(token);
-      Info child(g_file_enumerator_next_file(reader.get(), gioCancellable(token), &error));
-      if (!child) {
-        if (error) {
-          fail(error);
-        }
-        break;
-      }
-      const char* name = g_file_info_get_name(child.get());
-      if (!name || !validName(name)) {
-        throwFileError(FileErrorKind::InvalidArgument, i18n::tr("transfer.provider.invalid-name"));
-      }
-      entries.push_back(std::move(child));
-      if (entries.size() > 100000) {
-        throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.provider.folder-entry-limit"));
-      }
-    }
-    if (!g_file_enumerator_close(reader.get(), gioCancellable(token), &error)) {
-      fail(error);
-    }
-    std::ranges::sort(entries, std::less{}, [](const Info& entry) {
-      return std::string_view(g_file_info_get_name(entry.get()));
-    });
-    return entries;
-  }
-  std::vector<std::string> children(const Location& location, const CancelToken& token) {
-    std::vector<std::string> names;
-    for (const auto& entry : listing(location, {}, token)) {
-      names.emplace_back(g_file_info_get_name(entry.get()));
-    }
-    return names;
-  }
-  // GVfs answers every info query on an MTP or PTP device with a USB request, and a listing already carries the same
-  // facts for each entry. Device sources therefore take their facts from listings instead of querying each item, and
-  // skip the check just before each copy, since validate() lists the copied tree again afterwards.
-  bool trustsListing(const Location& source) { return transferDeviceSource(source); }
-  // A copy of the facts a listing captured for `source`, so a capture does not query the device again.
-  Info listedFacts(const Location& source, GFileInfo* captured) {
-    return trustsListing(source) && captured ? Info(g_file_info_dup(captured)) : Info{};
-  }
-  void mkdir(const Location& location, const CancelToken& token) {
-    GError* error = nullptr;
-    if (!g_file_make_directory(gioFile(location).get(), gioCancellable(token), &error)) {
-      fail(error);
-    }
-  }
-  void rename(const Location& source, const Location& destination, const CancelToken& token) {
-    GError* error = nullptr;
-    if (!g_file_move(
-            gioFile(source).get(), gioFile(destination).get(),
-            static_cast<GFileCopyFlags>(G_FILE_COPY_NOFOLLOW_SYMLINKS | G_FILE_COPY_NO_FALLBACK_FOR_MOVE),
-            gioCancellable(token), nullptr, nullptr, &error
-        )) {
-      fail(error);
-    }
-  }
-  void erase(const Location& location, const CancelToken& token) {
-    GError* error = nullptr;
-    if (!g_file_delete(gioFile(location).get(), gioCancellable(token), &error)) {
-      fail(error);
-    }
-  }
-  struct Tree {
-    Location source;
-    Info captured;
-    std::vector<Tree> children;
-  };
-  Tree capture(
-      const Location& location, const CancelToken& token, std::size_t& count, unsigned depth = 0, Info listed = {}
-  ) {
-    check(token);
-    if (++count > 100000 || depth > 128) {
-      throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.provider.size-limit"));
-    }
-    Tree tree{location, listed ? std::move(listed) : info(location, token), {}};
-    const auto type = g_file_info_get_file_type(tree.captured.get());
-    if (type != G_FILE_TYPE_REGULAR && type != G_FILE_TYPE_DIRECTORY && type != G_FILE_TYPE_SYMBOLIC_LINK) {
-      throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.provider.special-file"));
-    }
-    if (folder(tree.captured.get())) {
-      if (trustsListing(location)) {
-        for (auto& entry : listing(location, kAttributes, token)) {
-          const auto child = location.child(g_file_info_get_name(entry.get()));
-          tree.children.push_back(capture(child, token, count, depth + 1, std::move(entry)));
-        }
-      } else {
-        for (const auto& name : children(location, token)) {
-          tree.children.push_back(capture(location.child(name), token, count, depth + 1));
-        }
-      }
-      unchanged(tree.captured.get(), info(location, token).get());
-    }
-    return tree;
-  }
-  void validate(const Tree& tree, const CancelToken& token, GFileInfo* listed = nullptr) {
-    check(token);
-    unchanged(tree.captured.get(), listed ? listed : info(tree.source, token).get());
-    if (folder(tree.captured.get()) && trustsListing(tree.source)) {
-      const auto entries = listing(tree.source, kAttributes, token);
-      if (entries.size() != tree.children.size()) {
-        throwFileError(FileErrorKind::Changed, i18n::tr("transfer.provider.contents-changed"));
-      }
-      for (std::size_t index = 0; index < entries.size(); ++index) {
-        if (tree.children[index].source.basename() != g_file_info_get_name(entries[index].get())) {
-          throwFileError(FileErrorKind::Changed, i18n::tr("transfer.provider.contents-changed"));
-        }
-        validate(tree.children[index], token, entries[index].get());
-      }
-    } else if (folder(tree.captured.get())) {
-      const auto names = children(tree.source, token);
-      std::vector<std::string> expected;
-      expected.reserve(tree.children.size());
-      for (const auto& child : tree.children) {
-        expected.push_back(*child.source.basename());
-        validate(child, token);
-      }
-      if (names != expected) {
-        throwFileError(FileErrorKind::Changed, i18n::tr("transfer.provider.contents-changed"));
-      }
-    }
-  }
-  // Applies the source folder's mode and modified time once its contents are written.
-  void copyFolderAttributes(GFileInfo* captured, const Location& target, const CancelToken& token) {
-    GError* queryError = nullptr;
-    const std::unique_ptr<GFileAttributeInfoList, decltype(&g_file_attribute_info_list_unref)> supported(
-        g_file_query_settable_attributes(gioFile(target).get(), gioCancellable(token), &queryError),
-        g_file_attribute_info_list_unref
-    );
-    if (!supported) {
-      if (queryError && g_error_matches(queryError, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED)) {
-        g_error_free(queryError);
-        return;
-      }
-      fail(queryError);
-    }
-    Info attributes(g_file_info_new());
-    for (const auto* attribute : {G_FILE_ATTRIBUTE_UNIX_MODE, G_FILE_ATTRIBUTE_TIME_MODIFIED}) {
-      if (g_file_info_has_attribute(captured, attribute)
-          && g_file_attribute_info_list_lookup(supported.get(), attribute)) {
-        if (std::string_view(attribute) == G_FILE_ATTRIBUTE_UNIX_MODE) {
-          g_file_info_set_attribute_uint32(
-              attributes.get(), attribute, g_file_info_get_attribute_uint32(captured, attribute)
-          );
-        } else {
-          g_file_info_set_attribute_uint64(
-              attributes.get(), attribute, g_file_info_get_attribute_uint64(captured, attribute)
-          );
-        }
-      }
-    }
-    GError* error = nullptr;
-    if (!g_file_set_attributes_from_info(
-            gioFile(target).get(), attributes.get(), G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, gioCancellable(token), &error
-        )) {
-      fail(error);
-    }
-  }
-  struct CopyOptions {
-    const transfer::Work* observers = nullptr;
-    Tree* written = nullptr;
-    bool* publicationStarted = nullptr;
-    bool privatePreparation = false;
-  };
-  // Observers hear about each entry name as it starts and each verified regular file as it finishes.
-  // Direct device publication captures the actual written tree, so later validation does not adopt unknown children.
-  void copy(
-      const Tree& tree, const Location& target, const CancelToken& token, std::atomic<std::uint64_t>& bytes,
-      CopyOptions options = {}
-  ) {
-    check(token);
-    destinationName(*target.parent(), *target.basename());
-    if (!trustsListing(tree.source)) {
-      unchanged(tree.captured.get(), info(tree.source, token).get());
-    }
-    if (folder(tree.captured.get())) {
-      if (options.publicationStarted) {
-        *options.publicationStarted = true;
-      }
-      mkdir(target, token);
-      if (options.written) {
-        options.written->captured = info(target, token);
-        if (!folder(options.written->captured.get())) {
-          fail(FileErrorKind::Changed, "transfer.provider.item-changed");
-        }
-      }
-      for (const auto& child : tree.children) {
-        const auto destination = target.child(*child.source.basename());
-        auto childOptions = options;
-        if (options.written) {
-          options.written->children.push_back({destination, {}, {}});
-          childOptions.written = &options.written->children.back();
-        }
-        copy(child, destination, token, bytes, childOptions);
-      }
-      if (!options.privatePreparation && !options.written) {
-        copyFolderAttributes(tree.captured.get(), target, token);
-      }
-      if (options.written) {
-        auto written = info(target, token);
-        unchanged(options.written->captured.get(), written.get(), false);
-        options.written->captured = std::move(written);
-      }
-    } else {
-      if (options.observers && options.observers->nameObserver) {
-        if (const auto base = (options.written ? target : tree.source).basename()) {
-          options.observers->nameObserver(*base);
-        }
-      }
-      GError* error = nullptr;
-      std::pair<std::atomic<std::uint64_t>*, goffset> progress{&bytes, 0};
-      if (options.publicationStarted) {
-        *options.publicationStarted = true;
-      }
-      if (!g_file_copy(
-              gioFile(tree.source).get(), gioFile(target).get(),
-              options.privatePreparation
-                  ? static_cast<GFileCopyFlags>(G_FILE_COPY_NOFOLLOW_SYMLINKS | G_FILE_COPY_TARGET_DEFAULT_PERMS)
-                  : G_FILE_COPY_NOFOLLOW_SYMLINKS,
-              gioCancellable(token),
-              [](goffset current, goffset, gpointer data) {
-                auto& reportProgress = *static_cast<std::pair<std::atomic<std::uint64_t>*, goffset>*>(data);
-                if (current > reportProgress.second) {
-                  reportProgress.first->fetch_add(static_cast<std::uint64_t>(current - reportProgress.second));
-                  reportProgress.second = current;
-                }
-              },
-              &progress, &error
-          )) {
-        fail(error);
-      }
-      auto written = info(target, token);
-      if (g_file_info_get_file_type(tree.captured.get()) != g_file_info_get_file_type(written.get())
-          || (g_file_info_get_file_type(written.get()) == G_FILE_TYPE_REGULAR
-              && g_file_info_get_size(written.get()) != g_file_info_get_size(tree.captured.get()))) {
-        throwFileError(FileErrorKind::Changed, i18n::tr("transfer.provider.copy-incomplete"));
-      }
-      if (options.observers
-          && options.observers->fileObserver
-          && g_file_info_get_file_type(written.get()) == G_FILE_TYPE_REGULAR) {
-        options.observers->fileObserver();
-      }
-      if (options.written) {
-        options.written->captured = std::move(written);
-      }
-    }
-  }
-  // Reject unsupported names and types throughout a device tree before starting publication.
-  void validateDeviceTree(const Tree& tree, const Location& target, const CancelToken& token) {
-    check(token);
-    destinationName(*target.parent(), *target.basename());
-    if (readIsSymlink(tree.captured.get())
-        || g_file_info_get_file_type(tree.captured.get()) == G_FILE_TYPE_SYMBOLIC_LINK) {
-      fail(FileErrorKind::Unsupported, "transfer.provider.device-symlink");
-    }
-    for (const auto& child : tree.children) {
-      validateDeviceTree(child, target.child(*child.source.basename()), token);
-    }
-  }
-  void eraseSource(const Location& source, GFileInfo* captured, const CancelToken& token) {
-    if (source.uri().starts_with("afc:") && folder(captured) && !children(source, token).empty()) {
-      fail(FileErrorKind::Changed, "transfer.provider.contents-changed");
-    }
-    erase(source, token);
-  }
-  void requireSameMount(const Location& location) {
-    if (!location.isNative()) {
-      return;
-    }
-    const auto parent = checkedFd(::open(location.parent()->nativePath()->c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC));
-    const auto child =
-        checkedFd(::openat(parent.get(), location.basename()->c_str(), O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
-    if (!sameMount(parent.get(), child.get())) {
-      fail(FileErrorKind::NotMounted, "transfer.copy.crosses-mount");
-    }
-  }
-  void removeSource(Tree& tree, const CancelToken& token) {
-    check(token);
-    unchanged(tree.captured.get(), info(tree.source, token).get(), !folder(tree.captured.get()));
-    if (folder(tree.captured.get())) {
-      requireSameMount(tree.source);
-    }
-    for (auto& child : tree.children) {
-      removeSource(child, token);
-    }
-    eraseSource(tree.source, tree.captured.get(), token);
-  }
-  // Cleanup is limited to a private staging tree owned by this job. It never follows links.
-  void cleanup(const Location& location, unsigned depth = 0) {
-    if (depth > 128) {
-      throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.provider.cleanup-too-deep"));
-    }
-    const CancelToken token;
-    const auto value = info(location, token, true);
-    if (!value) {
-      return;
-    }
-    if (folder(value.get())) {
-      requireSameMount(location);
-      for (const auto& name : children(location, token)) {
-        cleanup(location.child(name), depth + 1);
-      }
-    }
-    erase(location, token);
-  }
-  // Rename-capable providers stage in a private sibling folder and publish by moving out of it.
-  struct Staging {
-    Location item, previous, folder;
-
-    static Staging create(const Location& parent, const CancelToken& token) {
-      const luciole::GString uuid(g_uuid_string_random());
-      const std::string id(uuid.get());
-      auto folder = parent.child(".luciole-transfer-" + id);
-      mkdir(folder, token);
-      return {folder.child("item"), folder.child("previous"), std::move(folder)};
-    }
-    void discard() const { cleanup(folder); }
-  };
-  struct Node {
-    Location source, parent;
-    TransferResult result;
-    Info captured, destinationStamp;
-    std::unique_ptr<struct stat> publication;
-    std::vector<std::unique_ptr<Node>> children;
-    // `created` marks a destination folder this job made to publish a device folder item by item. Items `inCreated`
-    // are copied, then their history and source removal are handled once by the outermost created folder.
-    bool merged = false, published = false, mergeRetired = false, created = false, inCreated = false;
-    std::shared_ptr<const ProviderCopyEffect> mergeSource, mergeOwner;
-    std::size_t sourceIndex;
-    Node(Location dataSource, Location parentDir, std::size_t index)
-        : source(std::move(dataSource)), parent(std::move(parentDir)), result(this->source), sourceIndex(index) {}
-  };
-  std::optional<std::size_t> copiedCount(const Node& node) {
-    if (node.result.error
-        || (node.result.outcome != TransferOutcome::Copied
-            && node.result.outcome != TransferOutcome::Linked
-            && node.result.outcome != TransferOutcome::Skipped)) {
-      return std::nullopt;
-    }
-    std::size_t count = !node.merged && node.result.outcome != TransferOutcome::Skipped ? 1 : 0;
-    for (const auto& child : node.children) {
-      const auto copied = copiedCount(*child);
-      if (!copied) {
-        return std::nullopt;
-      }
-      count += *copied;
-    }
-    return count;
-  }
-  bool matchesCreated(const Node& node, transfer::Tree& proof) {
-    if (!node.publication
-        || !sameFileRevision(*node.publication, proof.metadata)
-        || node.created != S_ISDIR(proof.metadata.st_mode)
-        || proof.children.size() != node.children.size()) {
-      return false;
-    }
-    // The source listing is sorted, but the native history walk follows readdir order.
-    std::ranges::sort(proof.children, {}, &transfer::Tree::name);
-    for (std::size_t i = 0; i < node.children.size(); ++i) {
-      const auto& child = *node.children[i];
-      if (child.result.outcome != TransferOutcome::Copied
-          || !child.result.destination
-          || child.result.destination->basename() != proof.children[i].name
-          || !matchesCreated(child, proof.children[i])) {
-        return false;
-      }
-    }
-    return true;
-  }
-  bool fullyCopied(const Node& node) {
-    return node.result.outcome == TransferOutcome::Copied
-        && !node.result.error
-        && std::ranges::all_of(node.children, [](const auto& child) { return fullyCopied(*child); });
-  }
-  void markMoved(Node& node) {
-    if (node.result.outcome == TransferOutcome::Copied) {
-      node.result.outcome = TransferOutcome::Moved;
-    }
-    node.result.children.clear();
-    for (auto& child : node.children) {
-      markMoved(*child);
-      node.result.children.push_back(child->result);
-    }
-  }
-  void releaseMerge(Node& node) {
-    node.mergeOwner.reset();
-    node.mergeSource.reset();
-    for (auto& child : node.children) {
-      releaseMerge(*child);
-    }
-  }
-  std::optional<std::size_t> moveCount(const Node& node) {
-    if (node.result.error) {
-      return {};
-    }
-    if (node.result.outcome == TransferOutcome::Skipped && !node.mergeOwner) {
-      return 0;
-    }
-    if (node.result.outcome != TransferOutcome::Moved
-        || (node.merged && !node.mergeOwner && (!node.mergeSource || !node.mergeRetired))) {
-      return {};
-    }
-    std::size_t count = node.mergeSource || !node.merged ? 1 : 0;
-    for (const auto& child : node.children) {
-      const auto part = moveCount(*child);
-      if (!part) {
-        return {};
-      }
-      count += *part;
-    }
-    return count;
-  }
-  void refreshMerge(Node& node) {
-    if (node.merged) {
-      node.result.children.clear();
-      std::optional<FileError> partialError;
-      for (const auto& child : node.children) {
-        refreshMerge(*child);
-        node.result.children.push_back(child->result);
-        if (child->result.outcome == TransferOutcome::Partial) {
-          node.result.outcome = TransferOutcome::Partial;
-          if (!partialError && child->result.error) {
-            partialError = child->result.error;
-          }
-        }
-      }
-      if (partialError) {
-        if (!node.result.error
-            || node.result.error->message == i18n::tr(kIncompleteMergeKey)
-            || node.result.error->message == i18n::tr(kRetainedMergeSourceKey)) {
-          node.result.error = std::move(partialError);
-        } else if (!node.result.error->message.contains(partialError->message)) {
-          node.result.error->kind = partialError->kind;
-          node.result.error->message += " " + partialError->message;
-        }
-      }
-    }
-  }
-  std::size_t retries(const Node& node) {
-    if (node.result.retryable) {
-      return 1;
-    }
-    std::size_t count = 0;
-    for (const auto& child : node.children) {
-      count += retries(*child);
-    }
-    return count;
-  }
 } // namespace
 
 struct luciole::ProviderTransfer::State {
@@ -637,122 +69,11 @@ struct luciole::ProviderTransfer::State {
   OperationHistory* operationHistory = nullptr;
   std::vector<std::unique_ptr<Node>> roots;
   std::size_t entries = 0;
-  bool collectingRemote = false;
-  provider_history::Budget historyBudget;
-  std::vector<std::shared_ptr<const ProviderCopyEffect>> remoteEffects;
+  ProviderRemoteHistory remoteHistory{request};
   TransferAction actionFor(const Node& node) const {
     return node.mergeOwner || node.inCreated ? TransferAction::Copy : request.action;
   }
-  void disableRemoteHistory() {
-    collectingRemote = false;
-    // Keep proofs alive until all forward effects finish, even when optional history becomes unavailable.
-    for (const auto& effect : remoteEffects) {
-      effect->preserveInactive();
-    }
-  }
   explicit State(TransferRequest pendingRequest) : request(std::move(pendingRequest)) {}
-
-  void download(Node& node, const Location& target, GFileInfo* parentInfo, GFileInfo* existing, transfer::Work& work) {
-    const auto parent = checkedFd(::open(node.parent.nativePath()->c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
-    const auto parentStamp = statFd(parent.get());
-    const bool copiedMove = request.action == TransferAction::Move;
-    auto& volume = work.writeback.observe(parent.get(), parentStamp.st_dev, copiedMove || existing);
-    const auto name = *target.basename();
-    const auto previous = existing ? std::optional(transfer::info(parent.get(), name)) : std::nullopt;
-    if (work.checkpointCopy) {
-      work.checkpointCopy(target, previous.has_value());
-    }
-    transfer::Stage stage(parent.get(), work);
-    try {
-      std::size_t count = 0;
-      auto tree = capture(node.source, work.token, count, 0, listedFacts(node.source, node.captured.get()));
-      copy(tree, node.parent.child(stage.name()).child("item"), work.token, work.bytes, {.observers = &work});
-      validate(tree, work.token);
-      const auto staged = node.inCreated && operationHistory && !copiedMove
-          ? std::optional(transfer::info(stage.fd(), "item"))
-          : std::nullopt;
-      const auto validateDestination = [&] {
-        unchanged(parentInfo, info(node.parent, work.token, false, node.parent.isAdmin()).get(), false);
-        const auto current = checkedFd(::open(node.parent.nativePath()->c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
-        if (!sameIdentity(parentStamp, statFd(current.get()))) {
-          throwFileError(FileErrorKind::Changed, i18n::tr("transfer.provider.destination-changed"));
-        }
-        const auto stageNow = transfer::directory(parent.get(), stage.name());
-        if (!sameIdentity(statFd(stage.fd()), statFd(stageNow.get()))) {
-          throwFileError(FileErrorKind::Changed, i18n::tr("transfer.provider.staging-changed"));
-        }
-      };
-      validateDestination();
-      if (previous) {
-        unchanged(existing, info(target, work.token).get());
-        transfer::requireUnchanged(*previous, transfer::info(parent.get(), name));
-        work.writeback.flush(volume);
-      }
-      auto proof = work.prepareCopy
-          ? work.prepareCopy(node.sourceIndex, target, parent.get(), stage.fd(), previous.has_value())
-          : nullptr;
-      auto* history = node.inCreated ? nullptr : work.operationHistory;
-      auto operation = history ? history->prepareNative(node.source, target, stage.fd(), "item") : nullptr;
-      work.check();
-      validateDestination();
-      if (previous) {
-        transfer::requireUnchanged(*previous, transfer::info(parent.get(), name));
-      }
-      const auto placed = previous ? renameExchange(stage.fd(), "item", parent.get(), name.c_str())
-                                   : renameNoReplace(stage.fd(), "item", parent.get(), name.c_str());
-      if (placed != 0) {
-        transfer::fail("transfer.provider.publish-failed");
-      }
-      node.published = true;
-      node.result.destination = target;
-      work.writeback.published(volume, node.result, copiedMove);
-      if (staged) {
-        struct stat current{};
-        if (::fstatat(parent.get(), name.c_str(), &current, AT_SYMLINK_NOFOLLOW) == 0
-            && sameRenamedRevision(*staged, current, previous.has_value())) {
-          node.publication = std::make_unique<struct stat>(current);
-        }
-      }
-      if (previous) {
-        if (volume.removable) {
-          stage.flushReplacement(work.writeback, volume);
-        }
-        if (!transfer::sameContent(*previous, transfer::info(stage.fd(), "item"))) {
-          stage.keepContents();
-          throwFileError(FileErrorKind::Changed, i18n::tr("transfer.provider.previous-changed"));
-        }
-        if (proof) {
-          stage.keepContents();
-        }
-        work.note(transfer::info(stage.fd(), "item"));
-      }
-      if (proof && work.recordCopy) {
-        work.recordCopy(proof, stage.fd());
-      }
-      if (history) {
-        history->published(operation, previous.has_value());
-      }
-      node.destinationStamp = info(target, work.token);
-      if (!stage.clear()) {
-        throwFileError(
-            FileErrorKind::Other,
-            i18n::tr("transfer.provider.staging-cleanup-failed", "path", node.parent.child(stage.name()).uri())
-        );
-      }
-      if (previous) {
-        work.writeback.markDirty(volume, node.result);
-      }
-      node.result.outcome = TransferOutcome::Copied;
-      node.result.error.reset();
-    } catch (...) {
-      auto error = currentFileError();
-      if (!stage.clear()) {
-        error.message +=
-            " " + i18n::tr("transfer.provider.leftovers-remain", "path", node.parent.child(stage.name()).uri());
-      }
-      throw FileErrorException(std::move(error));
-    }
-  }
 
   std::optional<Tree> stageItem(
       const Node& node, const Location& item, const CancelToken& token, std::atomic<std::uint64_t>& bytes,
@@ -777,33 +98,6 @@ struct luciole::ProviderTransfer::State {
     return tree;
   }
 
-  std::shared_ptr<const ProviderCopyEffect> prepareHistory(
-      const Node& node, const Location& target, const Location& item, bool replacing, const CancelToken& token
-  ) {
-    if (!collectingRemote) {
-      return {};
-    }
-    try {
-      if (remoteEffects.size() < 128) {
-        if (node.mergeOwner) {
-          return ProviderCopyEffect::prepareMergeCopy(
-              node.mergeOwner, node.source, target, item, historyBudget, token, replacing, request.destination
-          );
-        }
-        return request.action == TransferAction::Move
-            ? ProviderCopyEffect::prepareMove(
-                  node.source, target, item, historyBudget, token, replacing, request.destination
-              )
-            : ProviderCopyEffect::prepare(target, item, historyBudget, token, replacing, request.destination);
-      }
-    } catch (const FileErrorException& error) {
-      if (node.mergeOwner && error.error().kind == FileErrorKind::Changed) {
-        throw;
-      }
-    }
-    disableRemoteHistory();
-    return {};
-  }
   static bool sameRemoteMount(const Node& node, GFileInfo* parent) {
     if (node.source.isNative()
         || node.parent.isNative()
@@ -824,7 +118,7 @@ struct luciole::ProviderTransfer::State {
       return false;
     }
     auto operation = operationHistory ? operationHistory->prepareProvider(node.source, target, node.source) : nullptr;
-    auto proof = prepareHistory(node, target, node.source, false, token);
+    auto proof = remoteHistory.prepare(node, target, node.source, false, token);
     unchanged(parent, info(node.parent, token).get(), false);
     unchanged(node.captured.get(), info(node.source, token).get());
     GError* error = nullptr;
@@ -848,155 +142,20 @@ struct luciole::ProviderTransfer::State {
     if (operationHistory) {
       operationHistory->published(operation);
     }
-    if (proof && collectingRemote) {
-      try {
-        proof->published(token);
-        proof->sourceRemoved(token);
-        remoteEffects.push_back(proof);
-      } catch (const FileErrorException&) {
-        proof->preserveInactive();
-        disableRemoteHistory();
-      }
-    }
+    remoteHistory.recordRenamed(proof, token);
     node.result.outcome = TransferOutcome::Moved;
     node.result.error.reset();
     return true;
   }
-  void completeMove(Tree& tree, const std::shared_ptr<const ProviderCopyEffect>& proof, const CancelToken& token) {
-    if (proof && collectingRemote) {
+  void completeMove(Tree& tree, const std::shared_ptr<ProviderCopyEffect>& proof, const CancelToken& token) {
+    if (proof && remoteHistory.collecting()) {
       proof->beforeSourceRemoval(token);
     }
     removeSource(tree, token);
     if (operationHistory) {
       operationHistory->sourceRemoved(tree.source);
     }
-    if (proof && collectingRemote) {
-      try {
-        proof->sourceRemoved(token);
-        remoteEffects.push_back(proof);
-      } catch (const FileErrorException&) {
-        proof->preserveInactive();
-        disableRemoteHistory();
-      }
-    }
-  }
-
-  // MTP can upload a native file under its final name even when the device cannot rename or copy objects.
-  // Prepare same-device sources and replacements locally before mutating the destination.
-  void uploadDevice(
-      Node& node, const Location& target, GFileInfo* parent, GFileInfo* existing, const CancelToken& token,
-      std::atomic<std::uint64_t>& bytes, const transfer::Work* observers
-  ) {
-    const auto action = actionFor(node);
-    if (existing && std::ranges::any_of(request.sources, [&](const Location& selected) {
-          return transferLocationsEqual(selected, target) || transferLocationInside(selected, target);
-        })) {
-      fail(FileErrorKind::WouldRecurse, "transfer.provider.destination-contains-source");
-    }
-    std::size_t count = 0;
-    auto source = capture(node.source, token, count, 0, listedFacts(node.source, node.captured.get()));
-    unchanged(node.captured.get(), source.captured.get());
-    validateDeviceTree(source, target, token);
-    std::optional<Location> stage;
-    std::optional<Tree> prepared, previous;
-    std::optional<Location> recovery;
-    bool verified = false;
-    const auto validateParent = [&] { unchanged(parent, info(node.parent, token).get(), false); };
-    try {
-      if (!node.source.isNative() || existing) {
-        GError* error = nullptr;
-        const luciole::GString path(g_dir_make_tmp("luciole-mtp-XXXXXX", &error));
-        if (!path) {
-          fail(error);
-        }
-        stage = Location::fromPath(path.get());
-        std::atomic<std::uint64_t> preparationBytes{0};
-        const auto incoming = stage->child("incoming");
-        mkdir(incoming, token);
-        const auto item = incoming.child(*source.source.basename());
-        copy(source, item, token, preparationBytes, {.privatePreparation = true});
-        validate(source, token);
-        count = 0;
-        prepared = capture(item, token, count);
-        if (existing) {
-          count = 0;
-          previous = capture(target, token, count);
-          unchanged(existing, previous->captured.get());
-          const auto folder = stage->child("previous");
-          mkdir(folder, token);
-          recovery = folder.child(*target.basename());
-          copy(*previous, *recovery, token, preparationBytes, {.privatePreparation = true});
-          validate(*previous, token);
-        }
-      }
-      validate(source, token);
-      if (prepared) {
-        validate(*prepared, token);
-      }
-      validateParent();
-      if (previous) {
-        validate(*previous, token);
-        check(token);
-        // Once deletion is attempted, the original device object may be gone. Keep its local copy on any failure.
-        node.published = true;
-        removeSource(*previous, token);
-        validateParent();
-      }
-      if (info(target, token, true)) {
-        fail(FileErrorKind::Changed, "transfer.provider.previous-changed");
-      }
-      Tree written{target, {}, {}};
-      copy(
-          prepared ? *prepared : source, target, token, bytes,
-          {.observers = observers, .written = &written, .publicationStarted = &node.published}
-      );
-      node.result.destination = target;
-      validate(written, token);
-      validate(source, token);
-      validateParent();
-      node.destinationStamp.reset(g_file_info_dup(written.captured.get()));
-      verified = true;
-      if (operationHistory && !node.inCreated) {
-        auto operation = operationHistory->prepareProvider(node.source, target, target);
-        validate(written, token);
-        operationHistory->published(operation);
-      }
-      if (action == TransferAction::Move) {
-        validate(written, token);
-        completeMove(source, {}, token);
-      }
-      node.result.outcome = action == TransferAction::Move ? TransferOutcome::Moved : TransferOutcome::Copied;
-      node.result.error.reset();
-    } catch (...) {
-      auto error = currentFileError();
-      if (node.published) {
-        node.result.destination = target;
-        if (!verified) {
-          error.message = withPathNote(error.message, "transfer.provider.device-publication-uncertain", target.uri());
-        }
-      }
-      if (stage) {
-        if (existing && node.published) {
-          error.message = withPathNote(error.message, kPreviousRemainsKey, recovery->uri());
-        } else {
-          try {
-            cleanup(*stage);
-          } catch (...) {
-            error.message = withPathNote(error.message, "transfer.provider.staging-remains", stage->uri());
-          }
-        }
-      }
-      throw FileErrorException(std::move(error));
-    }
-    if (stage) {
-      try {
-        cleanup(*stage);
-      } catch (...) {
-        auto error = currentFileError();
-        error.message = withPathNote(error.message, "transfer.provider.staging-remains", stage->uri());
-        throw FileErrorException(std::move(error));
-      }
-    }
+    remoteHistory.recordMoved(proof, token);
   }
 
   void prepareMerge(Node& node, const Location& target, Info existing, const CancelToken& token) {
@@ -1006,13 +165,8 @@ struct luciole::ProviderTransfer::State {
     if (operationHistory && !node.created) {
       operationHistory->beforeMerge(node.source);
     }
-    if (request.action == TransferAction::Move && !node.mergeOwner && collectingRemote) {
-      try {
-        node.mergeSource =
-            ProviderCopyEffect::prepareMergeSource(node.source, target, historyBudget, token, request.destination);
-      } catch (const FileErrorException&) {
-        disableRemoteHistory();
-      }
+    if (request.action == TransferAction::Move && !node.mergeOwner && remoteHistory.collecting()) {
+      node.mergeSource = remoteHistory.prepareMergeSource(node.source, target, token);
     }
     const bool device = trustsListing(node.source);
     for (auto& child : listing(node.source, device ? kAttributes : "", token)) {
@@ -1084,7 +238,7 @@ struct luciole::ProviderTransfer::State {
     }
     if (!node.inCreated && operationHistory) {
       const auto proof = operationHistory->prepareNative(node.source, target, parent.get(), name);
-      operationHistory->published(proof, false, [&](transfer::Tree& tree) { return matchesCreated(node, tree); });
+      operationHistory->published(proof, false, [&](transfer::Tree& tree) { return node.matchesCreated(tree); });
     }
   }
   // Cut from a device copies every item first, flushes the destination once and only then deletes the sources, so a
@@ -1140,14 +294,14 @@ struct luciole::ProviderTransfer::State {
       }
     }
     if (node.mergeSource) {
-      complete &= std::ranges::all_of(node.children, [](const auto& child) { return fullyCopied(*child); });
+      complete &= std::ranges::all_of(node.children, [](const auto& child) { return child->fullyCopied(); });
       if (complete) {
         writeback.flushAllPublished();
         node.mergeSource->retireMergedSource(token);
         node.mergeRetired = true;
         node.result.children.clear();
         for (auto& child : node.children) {
-          markMoved(*child);
+          child->markMoved();
           node.result.children.push_back(child->result);
         }
       }
@@ -1171,13 +325,13 @@ struct luciole::ProviderTransfer::State {
     node.result.outcome = complete ? (action == TransferAction::Move ? TransferOutcome::Moved : TransferOutcome::Copied)
                                    : TransferOutcome::Partial;
     node.result.error = complete ? std::nullopt
-        : partialError
-        ? partialError
-        : std::optional(
-              FileError{
-                  FileErrorKind::Other, i18n::tr(node.mergeSource ? kRetainedMergeSourceKey : kIncompleteMergeKey)
-              }
-          );
+        : partialError           ? partialError
+                                 : std::optional(
+                                       FileError{
+                                           FileErrorKind::Other,
+                                           i18n::tr(node.mergeSource ? Node::kRetainedMergeSourceKey : Node::kIncompleteMergeKey)
+                                       }
+                                   );
   }
 
   bool resolveConflict(
@@ -1250,12 +404,134 @@ struct luciole::ProviderTransfer::State {
       fail(FileErrorKind::Denied, "transfer.provider.device-source-protected");
     }
   }
+  // Stages the whole item out of sight in the destination, then renames it to its final name.
+  void publishStaged(
+      Node& node, const Location& target, GFileInfo* parent, GFileInfo* existing, const CancelToken& token,
+      std::atomic<std::uint64_t>& bytes, transfer::Work* nativeCopies, transfer::Writeback& writeback
+  ) {
+    const auto action = actionFor(node);
+    Fd nativeParent;
+    transfer::Writeback::Volume* volume = nullptr;
+    if (const auto path = node.parent.nativePath()) {
+      nativeParent = checkedFd(::open(path->c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+      volume = &writeback.observe(
+          nativeParent.get(), statFd(nativeParent.get()).st_dev, request.action == TransferAction::Move || existing
+      );
+    }
+    const auto validateParent = [&] {
+      unchanged(parent, info(node.parent, token, false, node.parent.isAdmin()).get(), false);
+      if (nativeParent.valid()) {
+        struct stat current{};
+        if (::stat(node.parent.nativePath()->c_str(), &current) != 0
+            || !sameIdentity(current, statFd(nativeParent.get()))) {
+          fail(FileErrorKind::Changed, "transfer.provider.destination-publish-changed");
+        }
+      }
+    };
+    const auto stage = Staging::create(node.parent, token);
+    bool retain = false;
+    std::shared_ptr<ProviderCopyEffect> remoteProof;
+    try {
+      const auto &item = stage.item, &backup = stage.previous;
+      auto tree = stageItem(node, item, token, bytes, nativeCopies);
+      remoteProof = remoteHistory.prepare(node, target, item, existing != nullptr, token);
+      auto operation = operationHistory ? operationHistory->prepareProvider(node.source, target, item) : nullptr;
+      validateParent();
+      if (existing) {
+        if (volume) {
+          writeback.flush(*volume);
+          validateParent();
+        }
+        unchanged(existing, info(target, token).get());
+        rename(target, backup, token);
+      }
+      try {
+        rename(item, target, token);
+      } catch (...) {
+        if (existing) {
+          try {
+            rename(backup, target, CancelToken{});
+          } catch (...) {
+            retain = true;
+            node.published = true;
+            node.result.destination = backup;
+            throwFileError(FileErrorKind::Other, i18n::tr(kPublicationFailedKey, "path", stage.folder.uri()));
+          }
+        }
+        throw;
+      }
+      node.result.destination = target;
+      node.published = true;
+      if (volume) {
+        writeback.published(*volume, node.result, request.action == TransferAction::Move);
+      }
+      node.destinationStamp = info(target, token);
+      if (volume && (action == TransferAction::Move || (existing && volume->removable))) {
+        writeback.flush(*volume);
+        validateParent();
+        unchanged(node.destinationStamp.get(), info(target, token).get());
+        if (tree && action == TransferAction::Move) {
+          validate(*tree, token);
+        }
+      }
+      if (operationHistory) {
+        operationHistory->published(operation);
+      }
+      if (remoteProof && remoteHistory.collecting()) {
+        try {
+          remoteProof->published(token, existing ? std::optional(backup) : std::nullopt);
+          if (action != TransferAction::Move) {
+            remoteHistory.record(std::move(remoteProof));
+          }
+        } catch (const FileErrorException& error) {
+          remoteHistory.disable();
+          if (existing) {
+            retain = true;
+            throwFileError(
+                error.error().kind, withPathNote(error.error().message, kReplacementRemainsKey, stage.folder.uri())
+            );
+          }
+        }
+      }
+      if (action == TransferAction::Move) {
+        completeMove(*tree, remoteProof, token);
+      }
+      node.result.outcome = action == TransferAction::Move ? TransferOutcome::Moved
+          : action == TransferAction::Link                 ? TransferOutcome::Linked
+                                                           : TransferOutcome::Copied;
+      node.result.error.reset();
+      stage.discard();
+      if (volume && (action == TransferAction::Move || existing)) {
+        writeback.markDirty(*volume, node.result);
+      }
+    } catch (...) {
+      if (remoteProof && action == TransferAction::Move) {
+        remoteProof->preserveInactive();
+      }
+      auto error = currentFileError();
+      // After publication the stage holds the only copy of a replaced destination.
+      if (!retain && node.published && existing) {
+        retain = true;
+        error.message = withPathNote(error.message, kPreviousRemainsKey, stage.folder.uri());
+      }
+      if (!retain) {
+        try {
+          stage.discard();
+        } catch (...) {
+          throwFileError(
+              FileErrorKind::Other, withPathNote(error.message, "transfer.provider.staging-remains", stage.folder.uri())
+          );
+        }
+      }
+      throw FileErrorException(error);
+    }
+  }
   void execute(
       Node& node, const CancelToken& token, std::atomic<std::uint64_t>& bytes, const Choose& choose,
       transfer::Work* nativeCopies, transfer::Writeback& writeback, bool retry, unsigned depth = 0
   ) {
     if (retry) {
-      if (retries(node) == 0) {
+      if (node.retries() == 0) {
         return;
       }
     } else if (
@@ -1364,130 +640,19 @@ struct luciole::ProviderTransfer::State {
         return;
       }
       if (nativeCopies && (request.action == TransferAction::Copy || node.inCreated) && node.parent.isNative()) {
-        download(node, target, parent.get(), existing.get(), *nativeCopies);
+        downloadItem(node, target, parent.get(), existing.get(), request.action == TransferAction::Move, *nativeCopies);
         return;
       }
       if (transferDeviceDestination(node.parent)) {
-        uploadDevice(node, target, parent.get(), existing.get(), token, bytes, nativeCopies);
+        if (existing && std::ranges::any_of(request.sources, [&](const Location& selected) {
+              return transferLocationsEqual(selected, target) || transferLocationInside(selected, target);
+            })) {
+          fail(FileErrorKind::WouldRecurse, "transfer.provider.destination-contains-source");
+        }
+        uploadToDevice(node, target, parent.get(), existing.get(), action, token, bytes, nativeCopies);
         return;
       }
-      Fd nativeParent;
-      transfer::Writeback::Volume* volume = nullptr;
-      if (const auto path = node.parent.nativePath()) {
-        nativeParent = checkedFd(::open(path->c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
-        volume = &writeback.observe(
-            nativeParent.get(), statFd(nativeParent.get()).st_dev, request.action == TransferAction::Move || existing
-        );
-      }
-      const auto validateParent = [&] {
-        unchanged(parent.get(), info(node.parent, token, false, node.parent.isAdmin()).get(), false);
-        if (nativeParent.valid()) {
-          struct stat current{};
-          if (::stat(node.parent.nativePath()->c_str(), &current) != 0
-              || !sameIdentity(current, statFd(nativeParent.get()))) {
-            fail(FileErrorKind::Changed, "transfer.provider.destination-publish-changed");
-          }
-        }
-      };
-      // The entire item is staged out of sight before its final name becomes visible.
-      const auto stage = Staging::create(node.parent, token);
-      bool retain = false;
-      std::shared_ptr<const ProviderCopyEffect> remoteProof;
-      try {
-        const auto &item = stage.item, &backup = stage.previous;
-        auto tree = stageItem(node, item, token, bytes, nativeCopies);
-        remoteProof = prepareHistory(node, target, item, static_cast<bool>(existing), token);
-        auto operation = operationHistory ? operationHistory->prepareProvider(node.source, target, item) : nullptr;
-        validateParent();
-        if (existing) {
-          if (volume) {
-            writeback.flush(*volume);
-            validateParent();
-          }
-          unchanged(existing.get(), info(target, token).get());
-          rename(target, backup, token);
-        }
-        try {
-          rename(item, target, token);
-        } catch (...) {
-          if (existing) {
-            try {
-              rename(backup, target, CancelToken{});
-            } catch (...) {
-              retain = true;
-              node.published = true;
-              node.result.destination = backup;
-              throwFileError(FileErrorKind::Other, i18n::tr(kPublicationFailedKey, "path", stage.folder.uri()));
-            }
-          }
-          throw;
-        }
-        node.result.destination = target;
-        node.published = true;
-        if (volume) {
-          writeback.published(*volume, node.result, request.action == TransferAction::Move);
-        }
-        node.destinationStamp = info(target, token);
-        if (volume && (action == TransferAction::Move || (existing && volume->removable))) {
-          writeback.flush(*volume);
-          validateParent();
-          unchanged(node.destinationStamp.get(), info(target, token).get());
-          if (tree && action == TransferAction::Move) {
-            validate(*tree, token);
-          }
-        }
-        if (operationHistory) {
-          operationHistory->published(operation);
-        }
-        if (remoteProof && collectingRemote) {
-          try {
-            remoteProof->published(token, existing ? std::optional(backup) : std::nullopt);
-            if (action != TransferAction::Move) {
-              remoteEffects.push_back(std::move(remoteProof));
-            }
-          } catch (const FileErrorException& error) {
-            disableRemoteHistory();
-            if (existing) {
-              retain = true;
-              throwFileError(
-                  error.error().kind, withPathNote(error.error().message, kReplacementRemainsKey, stage.folder.uri())
-              );
-            }
-          }
-        }
-        if (action == TransferAction::Move) {
-          completeMove(*tree, remoteProof, token);
-        }
-        node.result.outcome = action == TransferAction::Move ? TransferOutcome::Moved
-            : action == TransferAction::Link                 ? TransferOutcome::Linked
-                                                             : TransferOutcome::Copied;
-        node.result.error.reset();
-        stage.discard();
-        if (volume && (action == TransferAction::Move || existing)) {
-          writeback.markDirty(*volume, node.result);
-        }
-      } catch (...) {
-        if (remoteProof && action == TransferAction::Move) {
-          remoteProof->preserveInactive();
-        }
-        auto error = currentFileError();
-        // After publication the stage holds the only copy of a replaced destination.
-        if (!retain && node.published && existing) {
-          retain = true;
-          error.message = withPathNote(error.message, kPreviousRemainsKey, stage.folder.uri());
-        }
-        if (!retain) {
-          try {
-            stage.discard();
-          } catch (...) {
-            throwFileError(
-                FileErrorKind::Other,
-                withPathNote(error.message, "transfer.provider.staging-remains", stage.folder.uri())
-            );
-          }
-        }
-        throw FileErrorException(error);
-      }
+      publishStaged(node, target, parent.get(), existing.get(), token, bytes, nativeCopies, writeback);
     } catch (...) {
       node.result.error = currentFileError();
       node.result.outcome = node.published || node.merged       ? TransferOutcome::Partial
@@ -1509,12 +674,12 @@ luciole::ProviderTransfer::ProviderTransfer(TransferRequest request, std::option
 }
 luciole::ProviderTransfer::~ProviderTransfer() = default;
 bool luciole::ProviderTransfer::hasRetryableSource(std::size_t index) const {
-  return index >= m_state->roots.size() || retries(*m_state->roots[index]) > 0;
+  return index >= m_state->roots.size() || m_state->roots[index]->retries() > 0;
 }
 std::size_t luciole::ProviderTransfer::retryable() const {
   std::size_t result = 0;
   for (const auto& node : m_state->roots) {
-    result += retries(*node);
+    result += node->retries();
   }
   return result;
 }
@@ -1529,34 +694,11 @@ std::vector<luciole::TransferResult> luciole::ProviderTransfer::run(
   transfer::Writeback localWriteback;
   auto& writeback = nativeCopies ? nativeCopies->writeback : localWriteback;
   if (!captureRemoteHistory) {
-    state.disableRemoteHistory();
+    state.remoteHistory.disable();
   }
   if (!retry) {
-    state.collectingRemote = captureRemoteHistory;
-    if (state.request.action == TransferAction::Move && state.collectingRemote) {
-      std::vector<Location> paths;
-      paths.reserve(state.request.sources.size() <= 128 ? state.request.sources.size() * 2 : 0);
-      state.collectingRemote = !state.request.sources.empty() && state.request.sources.size() <= 128;
-      for (const auto& source : state.request.sources) {
-        if (!state.collectingRemote) {
-          break;
-        }
-        const auto name = source.basename();
-        if (!name || !validName(*name) || !transferLinkTarget(source, state.request.destination)) {
-          state.collectingRemote = false;
-          break;
-        }
-        for (const auto& path : {source, state.request.destination.child(*name)}) {
-          for (const auto& previous : paths) {
-            const auto a = transferLinkTarget(path, previous), b = transferLinkTarget(previous, path);
-            if (a && b && (*a == *b || a->starts_with(*b + "/") || b->starts_with(*a + "/"))) {
-              state.collectingRemote = false;
-              break;
-            }
-          }
-          paths.push_back(path);
-        }
-      }
+    if (captureRemoteHistory) {
+      state.remoteHistory.begin();
     }
     for (const auto& source : state.request.sources) {
       state.roots.push_back(std::make_unique<Node>(source, state.request.destination, state.roots.size()));
@@ -1612,7 +754,7 @@ std::vector<luciole::TransferResult> luciole::ProviderTransfer::run(
   }
   for (std::size_t i = 0; i < state.roots.size(); ++i) {
     auto& node = state.roots[i];
-    if (retry && retries(*node) == 0) {
+    if (retry && node->retries() == 0) {
       completed.fetch_add(1);
       continue;
     }
@@ -1648,14 +790,14 @@ std::vector<luciole::TransferResult> luciole::ProviderTransfer::run(
   const bool failedFlush = writeback.finish();
   for (auto& node : state.roots) {
     if (failedFlush) {
-      refreshMerge(*node);
+      node->refreshMerge();
     }
     results.push_back(node->result);
   }
   if (!captureRemoteHistory) {
     for (auto& node : state.roots) {
       if (node->mergeRetired) {
-        releaseMerge(*node);
+        node->releaseMerge();
       }
     }
   }
@@ -1665,7 +807,7 @@ std::vector<luciole::TransferResult> luciole::ProviderTransfer::run(
 std::optional<std::size_t> luciole::ProviderTransfer::completedCopies() const {
   std::size_t count = 0;
   for (const auto& node : m_state->roots) {
-    const auto copied = copiedCount(*node);
+    const auto copied = node->copiedCount();
     if (!copied) {
       return std::nullopt;
     }
@@ -1678,19 +820,7 @@ std::shared_ptr<const luciole::CopyReceipt> luciole::ProviderTransfer::takeCopyR
   if (m_state->request.action == TransferAction::Move) {
     return {};
   }
-  const auto count = completedCopies();
-  auto effects = std::move(m_state->remoteEffects);
-  const bool complete = std::exchange(m_state->collectingRemote, false) && count && *count == effects.size();
-  if (complete) {
-    try {
-      return ProviderCopyReceipt::capture(effects, token, m_state->request.action);
-    } catch (const FileErrorException&) { /* Optional history does not change completed copy outcomes. */
-    }
-  }
-  for (const auto& effect : effects) {
-    effect->preserveInactive();
-  }
-  return {};
+  return m_state->remoteHistory.takeCopyReceipt(completedCopies(), token);
 }
 
 std::shared_ptr<const luciole::MoveReceipt> luciole::ProviderTransfer::takeMoveReceipt(const CancelToken& token) {
@@ -1699,31 +829,19 @@ std::shared_ptr<const luciole::MoveReceipt> luciole::ProviderTransfer::takeMoveR
   }
   std::size_t moved = 0;
   bool complete = true;
-  auto effects = std::move(m_state->remoteEffects);
+  std::vector<std::shared_ptr<ProviderCopyEffect>> mergeSources;
   for (const auto& node : m_state->roots) {
-    const auto count = moveCount(*node);
+    const auto count = node->moveCount();
     complete &= count.has_value();
     if (count) {
       moved += *count;
     }
     if (node->mergeSource) {
-      effects.push_back(node->mergeSource);
+      mergeSources.push_back(node->mergeSource);
     }
     if (node->mergeRetired) {
-      releaseMerge(*node);
+      node->releaseMerge();
     }
   }
-  complete &= std::exchange(m_state->collectingRemote, false) && moved == effects.size();
-  if (complete) {
-    try {
-      if (auto receipt = ProviderMoveReceipt::capture(effects, token)) {
-        return receipt;
-      }
-    } catch (const FileErrorException&) { /* Optional capture leaves completed Move effects intact. */
-    }
-  }
-  for (const auto& effect : effects) {
-    effect->preserveInactive();
-  }
-  return {};
+  return m_state->remoteHistory.takeMoveReceipt(complete ? std::optional(moved) : std::nullopt, mergeSources, token);
 }

@@ -6,6 +6,7 @@
 #include "app/page/sidebar_controller.h"
 #include "app/page/toolbar_controller.h"
 #include "app/page/transfer_controller.h"
+#include "app/page/view_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/directory_tree.h"
 #include "browser/miller_columns.h"
@@ -660,7 +661,7 @@ void DragDropController::startFileDrag(const std::vector<luciole::EntryId>& ids)
       m_dragArtwork = m_icons.request(
           luciole::iconSource(entry->icon),
           static_cast<int>(std::ceil(
-              (m_page.viewMode() == luciole::ViewMode::Grid ? m_page.gridIconSize() : m_page.rowIconSize())
+              (m_page.view().mode() == luciole::ViewMode::Grid ? m_page.gridIconSize() : m_page.rowIconSize())
               * m_page.surface().effectiveBufferScale()
           ))
       );
