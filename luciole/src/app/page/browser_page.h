@@ -12,6 +12,7 @@
 #include "app/page/drag_drop_controller.h"
 #include "app/page/file_keyboard_controller.h"
 #include "app/page/folder_icon_controller.h"
+#include "app/page/folder_updates.h"
 #include "app/page/folder_view_controller.h"
 #include "app/page/location_bar_controller.h"
 #include "app/page/menu_controller.h"
@@ -258,14 +259,6 @@ private:
   void sortAction(Action action);
   void pinTargets(const std::vector<luciole::DirectoryEntry>& targets);
   void unpinTargets(const std::vector<luciole::DirectoryEntry>& targets);
-  void notifyLocationsChanged(
-      const std::function<
-          luciole::LocationImpact(const luciole::Location&, const luciole::DirectorySession&, bool recursive)>& impact,
-      bool metadataOnly = false, bool includeMonitored = false
-  );
-  void refreshIfStale();
-  void syncPolling();
-  void syncVisibleEntries();
 
   void actionError(std::string message) override;
   void setActionMessage(std::string message) override;
@@ -481,6 +474,7 @@ private:
   PatternController m_pattern{*this};
   RevealController m_reveal{*this};
   OpenController m_opener{*this, m_launcher, m_miller, m_programs, m_recentController};
+  FolderUpdates m_updates{*this, m_browser, m_miller, m_sidebar, m_dragDrop, m_renameController};
   ViewPosition m_position;
   luciole::ViewMode m_viewMode;
   luciole::WaylandTextClipboard& m_clipboard;
@@ -498,7 +492,7 @@ private:
   std::optional<InputDispatcher::TabFocusSnapshot> m_stashedFocus;
   std::optional<luciole::BrowseViewport> m_inactiveViewport;
   std::function<void(WorkspaceCommand, std::optional<luciole::Location>)> m_workspaceRequest;
-  bool m_visible = false, m_active = false, m_windowVisible = true;
+  bool m_visible = false, m_active = false;
   luciole::TabId m_workspaceId;
   std::uint64_t m_nextFocusKey = 0;
   std::function<bool()> m_hasOther;

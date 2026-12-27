@@ -393,164 +393,24 @@ bool BrowserPage::driveReadersBusy(const luciole::Location& root) const {
   return m_thumbnails.readingLocation(root) || (m_retiringPreview == root && m_preview.busy());
 }
 
-void BrowserPage::notifyLocationsChanged(
-    const std::function<
-        luciole::LocationImpact(const luciole::Location&, const luciole::DirectorySession&, bool recursive)>& impact,
-    bool metadataOnly, bool includeMonitored
-) {
-  const bool shown = m_visible && m_windowVisible && !overlay();
-  if (m_miller.enabled()) {
-    for (const auto& column : m_miller.columns()) {
-      column->browser->notifyLocationsChanged(impact, shown, metadataOnly, includeMonitored);
-    }
-  } else {
-    m_browser.notifyLocationsChanged(impact, shown, metadataOnly, includeMonitored);
-  }
-  if (m_sidebar.hasPlaces()) {
-    m_sidebar.places().notifyLocationsChanged(
-        [&](const luciole::Location& location, const luciole::DirectorySession& session) {
-          return impact(location, session, false);
-        },
-        shown && m_sidebar.visible(), metadataOnly, includeMonitored
-    );
-  }
-}
-
-void BrowserPage::refreshIfStale() {
-  if (m_miller.enabled()) {
-    for (const auto& column : m_miller.columns()) {
-      column->browser->refreshIfStale();
-    }
-  } else {
-    m_browser.refreshIfStale();
-  }
-  if (m_sidebar.hasPlaces() && m_sidebar.visible()) {
-    m_sidebar.places().refreshIfStale();
-  }
-}
-
-void BrowserPage::syncPolling() {
-  const bool active = m_visible && m_windowVisible && !overlay();
-  const bool deferred = m_dragDrop.dragging()
-      || m_dragDrop.externalDragging()
-      || m_menuController.menu() != nullptr
-      || (m_renameController.editingFile() && !m_renameController.submittingFile());
-  if (m_miller.enabled()) {
-    m_browser.setUpdatesDeferred(false);
-    m_browser.setPollingActive(false);
-    const auto& columns = m_miller.columns();
-    const std::size_t focused = m_miller.focused();
-    const std::size_t deepest = columns.empty() ? 0 : columns.size() - 1;
-    for (std::size_t index = 0; index < columns.size(); ++index) {
-      auto& controller = *columns[index]->browser;
-      controller.setUpdatesDeferred(deferred);
-      controller.setPollingActive(active && (index == focused || index == deepest));
-    }
-  } else {
-    m_browser.setUpdatesDeferred(deferred);
-    m_browser.setPollingActive(active);
-  }
-  if (m_sidebar.hasPlaces()) {
-    m_sidebar.places().setUpdatesDeferred(deferred);
-    m_sidebar.places().setPollingActive(active && m_sidebar.visible());
-  }
-}
-
-void BrowserPage::syncVisibleEntries() {
-  const auto collect = [](luciole::BrowserController& controller, const VirtualGridView* grid) {
-    constexpr std::size_t kMaxVisible = 32;
-    if (controller.monitored() || grid == nullptr) {
-      controller.setVisibleEntries({});
-      return;
-    }
-    const auto& rows = controller.model().rows();
-    const auto& selection = controller.model().selection();
-    std::vector<luciole::EntryId> ids;
-    ids.reserve(std::min(rows.size(), kMaxVisible));
-    const auto add = [&](luciole::EntryId id) {
-      if (ids.size() < kMaxVisible
-          && !controller.model().treeParent(id).has_value()
-          && !std::ranges::contains(ids, id)) {
-        ids.push_back(id);
-      }
-    };
-    if (selection.focused) {
-      add(*selection.focused);
-    }
-    if (const auto first = grid->firstVisibleIndex(); first && *first < rows.size()) {
-      const std::size_t columns = std::max<std::size_t>(1, grid->layoutColumnCount());
-      const std::size_t span = grid->pageItemStride() + (2 * columns);
-      const std::size_t end = *first + std::min(rows.size() - *first, span);
-      for (std::size_t index = *first; index < end && ids.size() < kMaxVisible; ++index) {
-        if (selection.selected.contains(rows[index])) {
-          add(rows[index]);
-        }
-      }
-      for (std::size_t index = *first; index < end && ids.size() < kMaxVisible; ++index) {
-        add(rows[index]);
-      }
-    }
-    controller.setVisibleEntries(std::move(ids));
-  };
-  if (m_miller.enabled()) {
-    const auto& columns = m_miller.columns();
-    const std::size_t focused = m_miller.focused();
-    const std::size_t deepest = columns.empty() ? 0 : columns.size() - 1;
-    for (std::size_t index = 0; index < columns.size(); ++index) {
-      if (index == focused || index == deepest) {
-        collect(*columns[index]->browser, m_millerView ? m_millerView->view(index) : nullptr);
-      } else {
-        columns[index]->browser->setVisibleEntries({});
-      }
-    }
-  } else {
-    collect(m_browser, m_list);
-  }
-}
-
 void BrowserPage::transfersFinished(const std::vector<luciole::TransferResult>& results) {
-  notifyLocationsChanged([&](const luciole::Location& location, const luciole::DirectorySession&, bool recursive) {
-    return luciole::transferImpactOnLocation(results, location, recursive);
-  });
+  m_updates.transfersFinished(results);
 }
 
 void BrowserPage::locationsChanged(
     std::span<const luciole::Location> locations, bool metadataOnly, bool includeMonitored
 ) {
-  notifyLocationsChanged(
-      [&](const luciole::Location& location, const luciole::DirectorySession&, bool recursive) {
-        return luciole::locationsImpactOnLocation(locations, location, recursive);
-      },
-      metadataOnly, includeMonitored
-  );
+  m_updates.locationsChanged(locations, metadataOnly, includeMonitored);
 }
 
 void BrowserPage::aliasesChanged(
     std::span<const luciole::Location> originalLocations, std::span<const luciole::NativeMutationAlias> aliases,
     bool metadataOnly, bool includeMonitored
 ) {
-  notifyLocationsChanged(
-      [&](const luciole::Location& location, const luciole::DirectorySession& session, bool recursive) {
-        if (luciole::locationsImpactOnLocation(originalLocations, location, recursive).affected) {
-          return luciole::LocationImpact{};
-        }
-        return luciole::aliasesImpactOnFolder(aliases, session.folderIdentity());
-      },
-      metadataOnly, includeMonitored
-  );
+  m_updates.aliasesChanged(originalLocations, aliases, metadataOnly, includeMonitored);
 }
 
-bool BrowserPage::wantsNativeAliases() const {
-  if (m_sidebar.hasPlaces() && m_sidebar.places().hasUnmonitoredNative()) {
-    return true;
-  }
-  if (m_miller.enabled()) {
-    return std::ranges::any_of(m_miller.columns(), [](const auto& column) {
-      return column->browser->hasUnmonitoredNative();
-    });
-  }
-  return m_browser.hasUnmonitoredNative();
-}
+bool BrowserPage::wantsNativeAliases() const { return m_updates.wantsNativeAliases(); }
 
 luciole::BrowserSettings BrowserPage::options() const {
   auto value = m_savedSettings;
@@ -629,16 +489,7 @@ void BrowserPage::placesChanged() {
 
 void BrowserPage::drivesChanged() {
   placesChanged();
-  if (m_miller.enabled()) {
-    for (const auto& column : m_miller.columns()) {
-      column->browser->recheckLinks();
-    }
-  } else {
-    m_browser.recheckLinks();
-  }
-  if (m_sidebar.hasPlaces()) {
-    m_sidebar.places().recheckLinks();
-  }
+  m_updates.recheckLinks();
 }
 
 void BrowserPage::driveUsageChanged() {
@@ -657,7 +508,7 @@ void BrowserPage::clipboardChanged() {
 
 void BrowserPage::clearExternalDrop() {
   m_dragDrop.clearExternalDrop();
-  syncPolling();
+  m_updates.sync();
 }
 
 const std::vector<luciole::Bookmark>* BrowserPage::draggedFolders() const { return m_dragDrop.draggedFolders(); }
@@ -666,13 +517,13 @@ luciole::FileDropTarget BrowserPage::externalDrop(float x, float y, const std::v
   m_dragDrop.clearExternalDrop();
   // A file picker returns files to its caller; it never receives transfers.
   if (!m_visible || choosing() || overlay() || popup() || m_renameController.editingFile()) {
-    syncPolling();
+    m_updates.sync();
     return {};
   }
   m_pointerX = x;
   m_pointerY = y;
   auto target = m_dragDrop.externalDrop(x, y, pins);
-  syncPolling();
+  m_updates.sync();
   return target;
 }
 
@@ -689,8 +540,8 @@ void BrowserPage::iconsReady() {
 
 void BrowserPage::reusePlacesFrom(BrowserPage& previous) {
   m_sidebar.reuseFrom(previous.m_sidebar);
-  syncPolling();
-  previous.syncPolling();
+  m_updates.sync();
+  previous.m_updates.sync();
 }
 
 void BrowserPage::workspaceError(const std::string& message) { actionError(message); }
@@ -801,14 +652,7 @@ void BrowserPage::windowFocusChanged(bool entered) {
   m_popup.takeTextInput();
 }
 
-void BrowserPage::windowVisibilityChanged(bool visible) {
-  const bool becameVisible = m_visible && visible && !m_windowVisible;
-  m_windowVisible = visible;
-  if (becameVisible && !overlay()) {
-    refreshIfStale();
-  }
-  syncPolling();
-}
+void BrowserPage::windowVisibilityChanged(bool visible) { m_updates.windowVisibilityChanged(visible); }
 
 void BrowserPage::configurationChanged() {
   m_operations.parentConfigured();
@@ -927,10 +771,8 @@ void BrowserPage::prepare(LayoutRect bounds, bool active, bool roundCorner, bool
     m_appliedViewMode.reset();
     m_position.restore(m_inactiveViewport);
   }
-  if (m_windowVisible && !overlay()) {
-    refreshIfStale();
-  }
-  syncPolling();
+  m_updates.refreshIfStale();
+  m_updates.sync();
   const bool split = m_hasOther && m_hasOther();
   m_paneHeader->setVisible(split);
   m_paneHeader->setParticipatesInLayout(split);
@@ -981,7 +823,7 @@ void BrowserPage::deactivate() {
   m_popup.close();
   m_fileKeys.clearTypeahead();
   m_dragDrop.cancelDrag();
-  syncPolling();
+  m_updates.sync();
 }
 
 void BrowserPage::hide() {
@@ -1006,7 +848,7 @@ void BrowserPage::hide() {
   }
   m_visible = false;
   syncClockRefresh();
-  syncPolling();
+  m_updates.sync();
 }
 
 void BrowserPage::mount(Node& host) {
@@ -2245,7 +2087,7 @@ void BrowserPage::setRenamingEntry(std::optional<luciole::EntryId> entry, bool c
     m_listAdapter.setRenamingEntry(entry);
     m_gridAdapter.setRenamingEntry(entry);
   }
-  syncPolling();
+  m_updates.sync();
 }
 
 std::optional<LayoutRect> BrowserPage::entryNameRect(luciole::EntryId id, float singleLineHeight) const {
@@ -2280,31 +2122,10 @@ bool BrowserPage::canInlineRename(const luciole::DirectoryEntry& entry, const Op
 void BrowserPage::refreshAfterRename(
     const luciole::Location& source, std::optional<luciole::Location> revealDestination
 ) {
-  const auto parent = source.parent();
-  const auto matches = [&](const luciole::BrowserController& controller, bool allowTreeDescendants) {
-    const auto& current = controller.model().snapshot().location;
-    if (!current) {
-      return false;
-    }
-    if (parent && *parent == *current) {
-      return true;
-    }
-    const bool descendants =
-        !controller.searchQuery().empty() || (allowTreeDescendants && controller.expandableFolders());
-    return descendants && source.isInside(*current);
-  };
-  if (revealDestination && matches(browser(), !m_miller.enabled())) {
+  if (revealDestination && FolderUpdates::shows(browser(), source, !m_miller.enabled())) {
     m_reveal.onReload({std::move(*revealDestination)});
   }
-  if (m_miller.enabled()) {
-    for (const auto& column : m_miller.columns()) {
-      if (matches(*column->browser, false)) {
-        column->browser->refresh();
-      }
-    }
-  } else if (matches(m_browser, true)) {
-    m_browser.refresh();
-  }
+  m_updates.refreshRenamed(source);
 }
 
 void BrowserPage::notifyTextInputChanged(TextInputClient& client) {
@@ -2482,7 +2303,7 @@ void BrowserPage::syncClockRefresh() {
 
 void BrowserPage::cancelDrag() {
   m_dragDrop.cancelDrag();
-  syncPolling();
+  m_updates.sync();
 }
 
 void BrowserPage::captureViewAnchor() {
@@ -2742,7 +2563,7 @@ void BrowserPage::prepareFrame(bool, bool layout) {
     m_millerView->loadVisible();
   }
   m_miller.synchronize();
-  syncPolling();
+  m_updates.sync();
   if (m_browserDirty || m_appliedViewMode != m_viewMode) {
     const bool restoreFocus = m_miller.enabled()
         && m_lastBrowser != &browser()
@@ -2856,7 +2677,7 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
   if (!m_miller.enabled()) {
     (m_viewMode == luciole::ViewMode::Grid ? m_gridAdapter : m_listAdapter).finishLayout();
   }
-  syncVisibleEntries();
+  m_updates.syncVisibleEntries();
   m_statusBar.arrange(renderer, m_pageBounds.width, m_pageBounds.height);
   const bool columnHoverDirty = m_detailsHeader.takeHoverDirty();
   if (columnOrderChanged || columnHoverDirty) {
@@ -3057,7 +2878,7 @@ void BrowserPage::popupOpening(ContextMenuControl* menu) {
   m_fileKeys.clearTypeahead();
   m_locationBar.clearCompletions();
   m_menuController.setMenu(menu);
-  syncPolling();
+  m_updates.sync();
 }
 
 void BrowserPage::popupClosing() {
@@ -3073,7 +2894,7 @@ void BrowserPage::popupClosing() {
 
 void BrowserPage::popupReleased() {
   m_menuController.menuClosed();
-  syncPolling();
+  m_updates.sync();
 }
 
 void BrowserPage::popupFocusChanged(InputArea* focused) {
