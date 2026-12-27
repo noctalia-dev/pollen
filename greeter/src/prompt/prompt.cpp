@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "lock/lock_surface.h"
+#include "login/pointer.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu.h"
 #include "util/string_utils.h"
@@ -50,7 +51,10 @@ namespace greeter {
     }
   } // namespace
 
-  Prompt::Prompt(Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences)
+  Prompt::Prompt(
+      Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences,
+      LoginPointer& pointer
+  )
       : m_wayland(wayland), m_detachedRenderer(render, 1), m_mode(mode),
         m_auth(
             mode == Mode::Lock || std::getenv(pam::kLoginSocket)
@@ -62,7 +66,7 @@ namespace greeter {
       return !mods && KeySymbol::isEnterOrSpace(key);
     });
     Input::setValidateKeyMatcher([](auto key, auto mods) { return !mods && KeySymbol::isEnter(key); });
-    m_dispatcher.setCursorShapeCallback([this](auto serial, auto shape) { m_wayland.setCursorShape(serial, shape); });
+    m_dispatcher.setCursorShapeCallback([&pointer](auto serial, auto shape) { pointer.setShape(serial, shape); });
     m_dispatcher.setFocusChangeCallback([this](InputArea*, InputArea* area) {
       if (area && m_surface) {
         m_surface->card().requestScrollIntoView(area, Style::spaceSm);
@@ -184,7 +188,7 @@ namespace greeter {
     return std::visit([](auto& client) -> PollSource& { return client; }, m_auth);
   }
 
-  void Prompt::addLoginDisplay(LockSurface& surface) {
+  void Prompt::addDisplay(LockSurface& surface) {
     auto [it, added] = m_displays.try_emplace(&surface);
     if (!added) {
       return;
@@ -398,7 +402,7 @@ namespace greeter {
     if (&view != &m_live) {
       // Copy public details only. Even visible PAM responses belong to the focused output.
       view.question->setText(m_live.question->text());
-      if (view.username->value() != m_live.username->value()) {
+      if (view.username && view.username->value() != m_live.username->value()) {
         view.username->setValue(m_live.username->value());
       }
       view.notice->setColor(m_live.notice->color());

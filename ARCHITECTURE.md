@@ -12,7 +12,7 @@ Every package is built from one source release at one version. Programs that are
 | `umbriel` | Compositor, default configuration | `pollen-toolkit (= version)`, wlroots 0.20; optional: Xwayland, libsystemd, dinit |
 | `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, picker | `umbriel`, xdg-desktop-portal, PipeWire; for the picker: `pollen-toolkit (= version)` |
 | `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, `pollen-polkit`, `pollen-theme`, `pollen-msg`, private `pollen-desktop-recovery` helper and the launcher calculator's private `libpollen-calc.so` in `/usr/lib/pollen-desktop/` | `pollen-toolkit (= version)`, `umbriel` |
-| `pollen-greeter` | Display manager and lock screen, PAM helper, `pollen-login-appearance`, polkit policy | `pollen-toolkit (= version)`, `umbriel`, greetd, PAM |
+| `pollen-greeter` | Login and lock screen, optional `pollen-login` manager, PAM helper, `pollen-login-appearance`, polkit policy | `pollen-toolkit (= version)`, `umbriel`, PAM |
 | `pollen-settings` | Settings app, onboarding | `pollen-toolkit (= version)`, `pollen-desktop` |
 | `pollen-printers` | Printer management (CUPS front end) | `pollen-toolkit (= version)`, CUPS |
 | `luciole` | File manager, `luciole-drives` | `pollen-toolkit (= version)`, GVfs, UDisks2 |
@@ -26,11 +26,11 @@ The project maintains Arch and Nix packages. Other distributions package Pollen 
 
 ## Session and authentication
 
-- At login, greetd starts Umbriel under the greeter account. That compositor runs only `pollen-greeter`. Locking uses the same greeter on the user's already running compositor.
+- At login, `pollen-login` or greetd starts Umbriel under the greeter account. That compositor runs only `pollen-greeter`. Locking uses the same greeter on the user's already running compositor.
 - `pollen-session` starts `pollen-desktop` and `pollen-polkit` once Umbriel is ready and restarts them independently. The session works with systemd, dinit or neither.
 - Umbriel owns the session lock and the lock shortcut. The desktop can request a lock but cannot unlock the session. If the greeter crashes, Umbriel keeps every output covered, blocks input and restarts the greeter.
 - Neither the greeter nor the polkit agent loads plugins. Password prompts stay outside the desktop process.
-- A compositor crash ends the session. Logout returns to greetd. D-Bus activates the portal, Luciole and `luciole-drives` on demand.
+- A compositor crash ends the session. Logout returns to the display manager. D-Bus activates the portal, Luciole and `luciole-drives` on demand.
 
 ## Ownership
 
@@ -40,7 +40,7 @@ The project maintains Arch and Nix packages. Other distributions package Pollen 
 - `pollen-desktop` owns idle timers, including when to request a lock. Its services run independently of the views that control them.
 - Umbriel selects and captures screen content through `umbriel-screen-capture-v1`. Only the requester receives the result. While the desktop is running, it also receives the captures started by Umbriel's own screenshot actions, except those piped to a command. The desktop handles annotation and delivery.
 - The desktop edits the lock screen layout as data. The greeter renders it with built-in widgets only. User preferences cannot override the administrator's login settings.
-- The system bus activates `pollen-login-appearance` on demand. It owns the shared login appearance. Settings requests administrator approval through the service to choose one account or stop sharing. Desktop can publish updates from that account’s active local session.
+- The system bus activates `pollen-login-appearance` on demand. It owns the shared login appearance. Settings requests administrator approval through the service to choose one account or stop sharing. Desktop and Settings can publish updates from that account’s active local session.
 - `luciole-drives` owns drive monitoring, mounting and safe removal. The desktop activates it over D-Bus when drive integration is enabled, since plugging in a drive does not start it. Luciole also works outside Pollen.
 - `pollen-theme` computes colors and renders templates on demand. The desktop owns the active palette and publishes it to Settings.
 - Built-in templates write dedicated theme files. The GTK templates also add an import to the user's `gtk.css` while enabled. Handwritten colors in Umbriel and Luciole take precedence. Before enabling a user or community template, users must see its output path or the command that computes it, and any scripts it runs. Nothing runs before opt-in.

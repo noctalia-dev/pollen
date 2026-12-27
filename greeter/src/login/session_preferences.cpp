@@ -127,6 +127,7 @@ namespace greeter {
     if (!shared.empty()) {
       if (auto copy = Shared::read(shared, configOwner)) {
         result.appearance = std::move(copy->appearance);
+        result.pointer = Shared::readPointer(shared, configOwner);
       }
     }
     result.parse(contents ? std::string_view(*contents) : std::string_view{}, configOwner);

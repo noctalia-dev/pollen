@@ -24,6 +24,7 @@ namespace greeter {
   namespace {
     namespace wire = pollen::login;
     constexpr auto filename = "appearance";
+    constexpr auto pointerFile = "pointer";
     constexpr auto layoutFile = "outputs.toml";
     bool trustedDirectory(const std::filesystem::path& path, uid_t owner) {
       struct stat s{};
@@ -45,7 +46,7 @@ namespace greeter {
       return {};
     }
     std::memcpy(&header, g_bytes_get_data(bytes, nullptr), sizeof(header));
-    if (header.version != 1
+    if ((header.version != 1 && header.version != 2)
         || header.metadataSize == 0
         || header.metadataSize > wire::maxMetadata
         || header.metadataSize > size - sizeof(header)) {
@@ -53,13 +54,27 @@ namespace greeter {
     }
     auto offset = sizeof(header) + header.metadataSize;
     g_autoptr(GBytes) metadata = g_bytes_new_from_bytes(bytes, sizeof(header), header.metadataSize);
-    g_autoptr(GVariant) data =
-        g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(wire::signature), metadata, FALSE));
-    if (!g_variant_is_normal_form(data)) {
+    const auto* signature = header.version == 1 ? wire::legacySignature : wire::signature;
+    g_autoptr(GVariant) packet =
+        g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(signature), metadata, FALSE));
+    if (!g_variant_is_normal_form(packet)) {
       return {};
     }
     Shared result{};
     auto& style = result.appearance;
+    // A previous installation may still own the shared appearance. Keep its opaque card until the next sync.
+    g_autoptr(GVariant) data = nullptr;
+    if (header.version == 1) {
+      data = g_variant_ref(packet);
+    } else {
+      double opacity;
+      gboolean blur;
+      g_variant_get(packet, "(@(usbsidssa{ss}a{ss}a(ii))db)", &data, &opacity, &blur);
+      if (!std::isfinite(opacity) || opacity < 0 || opacity > 1) {
+        return {};
+      }
+      style.panel = {static_cast<float>(opacity), blur != 0};
+    }
     gboolean light;
     double rounding;
     const char *account, *font, *time, *date;
@@ -160,26 +175,85 @@ namespace greeter {
     return result;
   }
 
-  std::optional<Shared> Shared::read(const std::filesystem::path& directory, uid_t owner) {
+  namespace {
+    GBytes* readFile(const std::filesystem::path& directory, uid_t owner, const char* file, std::size_t limit) {
+      if (!trustedDirectory(directory, owner)) {
+        return {};
+      }
+      g_autofd int fd = open((directory / file).c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+      struct stat s{};
+      if (fd < 0
+          || fstat(fd, &s) != 0
+          || !S_ISREG(s.st_mode)
+          || s.st_uid != owner
+          || (s.st_mode & 0022)
+          || s.st_size < 1
+          || static_cast<std::size_t>(s.st_size) > limit) {
+        return {};
+      }
+      g_autoptr(GMappedFile) mapping = g_mapped_file_new_from_fd(fd, FALSE, nullptr);
+      if (!mapping) {
+        return {};
+      }
+      return g_mapped_file_get_bytes(mapping);
+    }
+
+    constexpr std::size_t maxPointerBytes = wire::pointerCount * (4 * wire::maxPointerEdge * wire::maxPointerEdge + 64);
+    PointerImages decodePointer(GVariant* pointer) {
+      if (!g_variant_is_of_type(pointer, G_VARIANT_TYPE(wire::pointerSignature))
+          || g_variant_get_size(pointer) > maxPointerBytes
+          || !g_variant_is_normal_form(pointer)
+          || g_variant_n_children(pointer) != wire::pointerCount) {
+        return {};
+      }
+      PointerImages images;
+      for (unsigned index = 0; index < wire::pointerCount; ++index) {
+        PointerFrame frame{};
+        g_autoptr(GVariant) pixels = nullptr;
+        g_variant_get_child(pointer, index, "(uuuu@ay)", &frame.width, &frame.height, &frame.x, &frame.y, &pixels);
+        if (frame.width > wire::maxPointerEdge
+            || frame.height > wire::maxPointerEdge
+            || frame.x >= frame.width
+            || frame.y >= frame.height
+            || g_variant_get_size(pixels) != frame.width * frame.height * 4) {
+          return {};
+        }
+        frame.pixels.reset(g_variant_get_data_as_bytes(pixels), g_bytes_unref);
+        images.push_back(std::move(frame));
+      }
+      return images;
+    }
+  } // namespace
+
+  bool Shared::writePointer(const std::filesystem::path& directory, uid_t owner, GVariant* pointer) {
     if (!trustedDirectory(directory, owner)) {
+      return false;
+    }
+    const auto path = directory / pointerFile;
+    if (g_variant_is_of_type(pointer, G_VARIANT_TYPE(wire::pointerSignature)) && g_variant_n_children(pointer) == 0) {
+      return unlink(path.c_str()) == 0 || errno == ENOENT;
+    }
+    if (decodePointer(pointer).empty()) {
+      return false;
+    }
+    return g_file_set_contents_full(
+        path.c_str(), static_cast<const char*>(g_variant_get_data(pointer)),
+        static_cast<gssize>(g_variant_get_size(pointer)), G_FILE_SET_CONTENTS_CONSISTENT, 0644, nullptr
+    );
+  }
+
+  PointerImages Shared::readPointer(const std::filesystem::path& directory, uid_t owner) {
+    g_autoptr(GBytes) bytes = readFile(directory, owner, pointerFile, maxPointerBytes);
+    if (!bytes) {
       return {};
     }
-    g_autofd int fd = open((directory / filename).c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
-    struct stat s{};
-    if (fd < 0
-        || fstat(fd, &s) != 0
-        || !S_ISREG(s.st_mode)
-        || s.st_uid != owner
-        || (s.st_mode & 0022)
-        || s.st_size < 1
-        || static_cast<std::size_t>(s.st_size) > wire::maxBytes) {
-      return {};
-    }
-    g_autoptr(GMappedFile) mapping = g_mapped_file_new_from_fd(fd, FALSE, nullptr);
-    if (!mapping) {
-      return {};
-    }
-    g_autoptr(GBytes) bytes = g_mapped_file_get_bytes(mapping);
+    g_autoptr(GVariant) pointer =
+        g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(wire::pointerSignature), bytes, FALSE));
+    return decodePointer(pointer);
+  }
+
+  std::optional<Shared> Shared::read(const std::filesystem::path& directory, uid_t owner) {
+    g_autoptr(GBytes) bytes = readFile(directory, owner, filename, wire::maxBytes);
     return parse(bytes);
   }
 
@@ -254,7 +328,7 @@ namespace greeter {
         );
   }
 
-  bool Shared::replace(const std::filesystem::path& directory, uid_t owner, GBytes* data, bool resetDisplays) {
+  bool Shared::replace(const std::filesystem::path& directory, uid_t owner, GBytes* data, bool resetExtras) {
     if (mkdir(directory.c_str(), 0755) != 0 && errno != EEXIST) {
       return false;
     }
@@ -262,9 +336,13 @@ namespace greeter {
       return false;
     }
     const auto file = directory / filename;
-    // Drop the former account's layout before a handover. Routine wallpaper updates leave it alone.
-    if ((!data || resetDisplays) && unlink((directory / layoutFile).c_str()) != 0 && errno != ENOENT) {
-      return false;
+    // Drop account-specific extras before a handover. Routine wallpaper updates leave them alone.
+    if (!data || resetExtras) {
+      for (const auto* extra : {layoutFile, pointerFile}) {
+        if (unlink((directory / extra).c_str()) != 0 && errno != ENOENT) {
+          return false;
+        }
+      }
     }
     if (!data) {
       return unlink(file.c_str()) == 0 || errno == ENOENT;

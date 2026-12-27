@@ -3,6 +3,7 @@
 #include "backends/desktop/store.h"
 #include "backends/umbriel/store.h"
 #include "model/model.h"
+#include "platform/service_job.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/recording.h"
 
@@ -96,6 +97,7 @@ namespace pollen {
     bool sync(Backend backend, Operation operation);
     void refresh(bool desktopOnly);
 
+    ServiceJob m_loginPointer;
     ConfigSyncHost m_host;
     umbriel::Store m_umbriel;
     desktop::Store m_desktop;

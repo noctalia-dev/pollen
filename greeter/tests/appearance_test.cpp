@@ -26,6 +26,7 @@ int main() {
       {"remote", "https://example.invalid/bg.png"},
       {"local", "/proc/self/exe"}
   };
+  settings.panel = {0.55F, false};
   settings.cornerRadiusScale = 0.5F;
   settings.passwordStyle = ipc::appearance::randomStyle;
   settings.timeFormat = "%I:%M %p";
@@ -33,6 +34,7 @@ int main() {
   const auto appearance = greeter::Appearance::fromDesktop(std::move(settings));
   TEST_CHECK(appearance.clock(time).time == "03:13 PM");
   TEST_CHECK(appearance.clock(time).date == "2025-05-06");
+  TEST_CHECK(appearance.panel.opacity == 0.55F && !appearance.panel.blur);
   TEST_CHECK(appearance.randomMask && appearance.cornerRadiusScale == 0.5F);
   TEST_CHECK(appearance.wallpaper("left").color == hex("#bbccdd"));
   TEST_CHECK(appearance.wallpaper("new").color == hex("#123456"));

@@ -9,6 +9,7 @@
 #include "lock/lock_surface.h"
 #include "login/config.h"
 #include "login/handoff.h"
+#include "login/pointer.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/palette.h"
 #include "prompt/prompt.h"
@@ -171,11 +172,9 @@ namespace greeter {
 
     class Screen {
     public:
-      Screen(
-          Mode mode, WaylandConnection& wayland, SessionLock& lock, RenderContext& render,
-          const SessionPreferences& preferences
-      )
-          : m_mode(mode), m_wayland(wayland), m_lock(lock), m_render(render), m_preferences(preferences) {
+      Screen(Mode mode, WaylandConnection& wayland, SessionLock& lock, RenderContext& render, const LoginConfig& login)
+          : m_mode(mode), m_wayland(wayland), m_lock(lock), m_render(render), m_preferences(login.sessions),
+            m_pointer(wayland, login.pointer) {
         m_wayland.outputs().setChangeCallback([this] { m_outputsDirty = true; });
         m_wayland.setKeyboardFocusCallback([this](wl_surface*, bool) { focus(); });
         m_wayland.setKeyboardEventCallback([this](const KeyboardEvent& event) {
@@ -189,13 +188,18 @@ namespace greeter {
           }
         });
         m_wayland.setPointerEventCallback([this](const PointerEvent& event) {
+          if (event.type == PointerEvent::Type::Enter) {
+            m_pointer.enter(event.serial);
+          } else if (event.type == PointerEvent::Type::Leave) {
+            m_pointer.leave();
+          }
           if (event.type == PointerEvent::Type::Button || event.type == PointerEvent::Type::Leave) {
             m_pendingPress.reset();
           }
           if (active() && event.surface == m_prompt->surface()->wlSurface()) {
             m_prompt->surface()->resumeIfStalled();
             m_prompt->pointer(event);
-          } else if (m_mode == Mode::Login && active() && event.type == PointerEvent::Type::Button && event.pressed) {
+          } else if (active() && event.type == PointerEvent::Type::Button && event.pressed) {
             // Umbriel sends the press before the keyboard enter on another output.
             m_pendingPress = event;
           }
@@ -263,14 +267,14 @@ namespace greeter {
                 throw std::runtime_error("Cannot create lock surface");
               }
             }
-            surface.updateOutput(output, m_appearance.wallpaper(output.connectorName));
+            surface.updateOutput(output, m_appearance.wallpaper(output.connectorName), m_appearance.panel);
           }
-          if (m_mode == Mode::Login && m_surfaces.size() > 1) {
+          if (m_surfaces.size() > 1) {
             if (!m_prompt) {
-              m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences);
+              m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences, m_pointer);
             }
             for (auto& [id, surface] : m_surfaces) {
-              m_prompt->addLoginDisplay(surface);
+              m_prompt->addDisplay(surface);
             }
           }
           updateClock(now);
@@ -326,7 +330,7 @@ namespace greeter {
         // With a single login output the destination is known before the first buffer
         // earns keyboard focus. Draw the whole card now. Input still requires active().
         if (m_mode == Mode::Login && !m_prompt && m_surfaces.size() == 1) {
-          m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences);
+          m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences, m_pointer);
           m_prompt->attach(&m_surfaces.begin()->second);
           return;
         }
@@ -336,7 +340,7 @@ namespace greeter {
         for (auto& [id, surface] : m_surfaces) {
           if (surface.wlSurface() == m_wayland.lastKeyboardSurface()) {
             if (!m_prompt) {
-              m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences);
+              m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences, m_pointer);
             }
             m_prompt->attach(&surface);
             if (auto press = std::exchange(m_pendingPress, {}); press && press->surface == surface.wlSurface()) {
@@ -355,6 +359,7 @@ namespace greeter {
       SessionLock& m_lock;
       RenderContext& m_render;
       const SessionPreferences& m_preferences;
+      LoginPointer m_pointer;
       Appearance m_appearance;
       bool m_outputsDirty = true;
       std::time_t m_lastTick = 0;
@@ -416,7 +421,7 @@ namespace greeter {
       render.initialize(shared);
       render.setTextBaseDirection(Style::rtl());
       std::jthread loader;
-      Screen screen(mode, wayland, lock, render, login.sessions);
+      Screen screen(mode, wayland, lock, render, login);
       const auto applyAppearance = [&](Appearance appearance) {
         if (!appearance.fallback.image.empty() || std::ranges::any_of(appearance.wallpapers, [](const auto& entry) {
               return !entry.second.image.empty();

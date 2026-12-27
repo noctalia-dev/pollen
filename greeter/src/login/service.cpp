@@ -14,7 +14,9 @@ namespace {
   constexpr auto authority = "org.freedesktop.PolicyKit1";
   constexpr auto busName = "org.freedesktop.DBus";
 
-  bool automaticUpdate(std::string_view method) { return method == update || method == updateDisplays; }
+  bool automaticUpdate(std::string_view method) {
+    return method == update || method == updateDisplays || method == updatePointer;
+  }
 
   std::optional<uid_t> caller(GDBusConnection* bus, const char* sender) {
     g_autoptr(GVariant) result = g_dbus_connection_call_sync(
@@ -107,7 +109,7 @@ namespace {
       return State::Denied;
     }
     g_autoptr(GBytes) bytes = nullptr;
-    if (method != disable && method != updateDisplays) {
+    if (method == enable || method == update) {
       bytes = incoming(invocation, args);
       const auto next = Shared::parse(bytes);
       if (!next || next->uid != *uid || next->account != name) {
@@ -119,6 +121,10 @@ namespace {
         || (!automatic && !authorized(bus, sender, update, name))
         || caller(bus, sender) != uid) {
       return State::Denied;
+    }
+    if (method == updatePointer) {
+      g_autoptr(GVariant) pointer = g_variant_get_child_value(args, 0);
+      return Shared::writePointer(greeter::sharedDirectory, 0, pointer) ? State::Mine : State::Failed;
     }
     if (method == updateDisplays) {
       g_autoptr(GVariant) displays = g_variant_get_child_value(args, 0);
@@ -171,8 +177,9 @@ int main() {
       "<method name='{}'><arg type='u' direction='out'/></method>"
       "<method name='{}'><arg type='h' direction='in'/><arg type='u' direction='out'/></method>"
       "<method name='{}'><arg type='{}' direction='in'/><arg type='u' direction='out'/></method>"
+      "<method name='{}'><arg type='{}' direction='in'/><arg type='u' direction='out'/></method>"
       "</interface></node>",
-      service, status, enable, disable, update, updateDisplays, displaySignature
+      service, status, enable, disable, update, updateDisplays, displaySignature, updatePointer, pointerSignature
   );
   g_autoptr(GDBusNodeInfo) api = g_dbus_node_info_new_for_xml(xml.c_str(), nullptr);
   g_autoptr(GDBusConnection) bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, nullptr);

@@ -2,6 +2,7 @@
 
 #include "appearance.h"
 #include "ext-session-lock-v1-client-protocol.h"
+#include "render/backend/render_backend.h"
 #include "render/core/damage_region.h"
 #include "render/core/texture_manager.h"
 #include "render/render_context.h"
@@ -20,7 +21,14 @@ namespace greeter {
     updateOutputScale(output.scale, static_cast<std::uint32_t>(output.configuredScaleNumerator));
     m_background = ui::box({.fill = colorSpecFromRole(ColorRole::Surface)});
     m_background->addChild(ui::image({.out = &m_image, .fit = ImageFit::Cover}));
-    m_image->setAsyncReadyCallback([this] { requestRedraw(); });
+    m_image->setAsyncReadyCallback([this] {
+      m_backdropDirty = true;
+      requestLayout();
+      requestRedraw();
+    });
+    m_background->addChild(ui::image({.out = &m_backdrop, .fit = ImageFit::Stretch}));
+    m_backdrop->setStyleRadius(Style::radiusXl);
+    m_backdrop->setVisible(false);
     m_background->addChild(
         ui::scrollView({
             .out = &m_card,
@@ -84,7 +92,12 @@ namespace greeter {
     return true;
   }
 
-  void LockSurface::updateOutput(const WaylandOutput& output, const Wallpaper& wallpaper) {
+  void LockSurface::updateOutput(
+      const WaylandOutput& output, const Wallpaper& wallpaper, pollen::desktop::ipc::appearance::Panel panel
+  ) {
+    m_backdropDirty |= m_panel != panel;
+    m_panel = panel;
+    m_card->setFill(scaleAlpha(colorSpecFromRole(ColorRole::SurfaceContainer), panel.opacity));
     updateOutputScale(output.scale, static_cast<std::uint32_t>(output.configuredScaleNumerator));
     m_background->setFill(wallpaper.color ? fixedColorSpec(*wallpaper.color) : colorSpecFromRole(ColorRole::Surface));
     if (m_imagePath != wallpaper.image || m_pixels != wallpaper.pixels) {
@@ -141,6 +154,7 @@ namespace greeter {
     m_image->setSize(w, h);
     if (m_backgroundChanged) {
       m_backgroundChanged = false;
+      m_backdropDirty = true;
       if (m_pixels) {
         gsize size = 0;
         const auto* rgba = static_cast<const std::uint8_t*>(g_bytes_get_data(m_pixels->rgba.get(), &size));
@@ -177,5 +191,81 @@ namespace greeter {
     m_card->arrange(
         renderer, {std::floor((w - size.width) / 2), std::floor((h - size.height) / 2), size.width, size.height}
     );
+    try {
+      layoutBackdrop(resized);
+    } catch (const std::runtime_error&) {
+      // A driver that cannot compile the optional blur shader must still show the prompt.
+      renderContext()->backend().bindDefaultFramebuffer();
+      m_panel.blur = false;
+      m_backdrop->setVisible(false);
+    }
+  }
+
+  void LockSurface::layoutBackdrop(bool resized) {
+    // The lock surface stays opaque. Only sample our own wallpaper, never a compositor capture.
+    auto& renderer = renderTarget().renderer();
+    const float width = m_card->width(), height = m_card->height();
+    if (!m_panel.blur || m_panel.opacity >= 1.0F || m_image->textureId() == TextureId{} || width <= 0 || height <= 0) {
+      if (m_blurred) {
+        m_backdrop->setVisible(false);
+        m_backdrop->clear(renderer);
+        m_blurred.reset();
+      }
+      return;
+    }
+    const float x = m_card->x(), y = m_card->y();
+    if (!m_backdropDirty
+        && !resized
+        && m_blurred
+        && m_backdrop->x() == x
+        && m_backdrop->y() == y
+        && m_backdrop->width() == width
+        && m_backdrop->height() == height) {
+      return;
+    }
+    // Render just the card crop at half resolution. Typing and clock ticks reuse the result.
+    auto& backend = renderContext()->backend();
+    const auto w = static_cast<std::uint32_t>(std::ceil(width / 2));
+    const auto h = static_cast<std::uint32_t>(std::ceil(height / 2));
+    auto target = backend.createFramebuffer(w, h);
+    auto scratch = backend.createFramebuffer(w, h);
+    if (!target || !target->valid() || !scratch || !scratch->valid()) {
+      backend.bindDefaultFramebuffer();
+      m_panel.blur = false;
+      m_backdrop->setVisible(false);
+      return;
+    }
+    backend.disableScissor();
+    backend.bindFramebuffer(*target);
+    backend.setViewport(w, h);
+    backend.setBlendMode(RenderBlendMode::Disabled);
+    backend.clear(rgba(0.0F, 0.0F, 0.0F, 0.0F));
+    backend.drawImage(
+        RenderImageDraw{
+            .texture = m_image->textureId(),
+            .surfaceWidth = width,
+            .surfaceHeight = height,
+            .width = m_image->width(),
+            .height = m_image->height(),
+            .fitMode = RenderImageFitMode::Cover,
+            .textureWidth = static_cast<float>(m_image->sourceWidth()),
+            .textureHeight = static_cast<float>(m_image->sourceHeight()),
+            .transform = Mat3::translation(-x, height + y) * Mat3::scale(1.0F, -1.0F),
+        }
+    );
+    constexpr float radius = 16.0F;
+    backend.bindFramebuffer(*scratch);
+    backend.drawFramebufferBlur(target->colorTexture(), w, h, 1, 0, radius);
+    backend.bindFramebuffer(*target);
+    backend.drawFramebufferBlur(scratch->colorTexture(), w, h, 0, 1, radius);
+    backend.bindDefaultFramebuffer();
+
+    m_backdrop->setExternalTexture(renderer, {target->colorTexture(), static_cast<int>(w), static_cast<int>(h)});
+    m_blurred = std::move(target);
+    m_backdrop->setPosition(x, y);
+    m_backdrop->setSize(width, height);
+    m_backdrop->setVisible(true);
+    m_backdrop->layout(renderer);
+    m_backdropDirty = false;
   }
 } // namespace greeter

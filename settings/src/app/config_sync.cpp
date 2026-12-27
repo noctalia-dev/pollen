@@ -3,7 +3,9 @@
 #include "app/navigation.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
+#include "features/login/display_sync.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/login.h"
 
 #include <algorithm>
 #include <chrono>
@@ -199,6 +201,16 @@ namespace pollen {
     }
     const auto result = desktop ? sync(m_desktop) : sync(m_umbriel);
     if (result && (pointer.theme || pointer.size)) {
+      m_loginPointer.start(
+          [](GCancellable* cancel) {
+            return login::request(login::status, nullptr, cancel) != login::State::Mine || login::syncPointer(cancel);
+          },
+          [](bool ok) {
+            if (!ok) {
+              logWarn("Could not update the login pointer");
+            }
+          }
+      );
       const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
       if (auto synced = desktop::ipc::syncPointer(desktop::ipc::socketPath(), pointer, deadline); !synced) {
         logWarn("Umbriel saved the pointer settings but application synchronization failed: {}", synced.error());

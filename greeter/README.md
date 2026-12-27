@@ -4,7 +4,9 @@ Build the login and lock screen with `just component=greeter build` from the rep
 
 ## Lock an existing session
 
-Put `pollen-greeter` on Umbriel’s `PATH`. Press **Super + Ctrl + L** or run `umbriel msg session-lock`. Umbriel starts `pollen-greeter --lock` on a private Wayland connection. Do not start it from an autostart entry. The lock screen uses the session owner’s account and can show the desktop wallpaper and colors.
+Put `pollen-greeter` on Umbriel’s `PATH`. Press **Super + Ctrl + L** or run `umbriel msg session-lock`. Umbriel starts `pollen-greeter --lock` on a private Wayland connection. Do not start it from an autostart entry. The lock screen uses the session owner’s account and can show the desktop wallpaper and colors. Each connected display shows the unlock form. Click another screen to continue the same attempt there. Only the active screen shows password feedback.
+
+The sign-in and unlock cards follow the panel transparency and blur settings. The greeter blurs only the wallpaper underneath the card. The lock surface stays opaque and the wallpaper used during handoff stays sharp.
 
 Install `pollen-pam-helper` next to `pollen-greeter`, without setuid. Unlocking uses the `login` PAM service by default. To use another system policy, pass a service name such as `-Dpam_service=pollen-greeter` at build time, not a file path. Check that the service supports both authentication and account checks for an unprivileged session owner.
 
@@ -85,6 +87,8 @@ The [Login Screen setting](../docs/settings.md#match-the-login-screen-to-your-de
 Install the `pollen-greeter` tag including the `pollen-login-appearance` executable in `libexecdir`, its system D-Bus service and policy under `dbus-1/{system-services,system.d}` and the Polkit actions under `polkit-1/actions` in the system data directory. The system bus starts the helper as root on demand. No setuid bit or systemd unit is needed. Polkit must recognize the active local session, for example through logind or elogind. If authorization is unavailable, the shared copy stays unchanged.
 
 The service stores one root-owned, publicly readable copy in `/var/lib/pollen-login-appearance/appearance`. Keep this directory separate from the greeter account’s private session history. The user session decodes each distinct image once, with a maximum edge of 4096 pixels and a combined limit of 128 MiB including metadata. The copy contains the approved account name and UID, appearance values and pixels. Greeter can use it without mounting the user’s home. A failed refresh keeps the last working copy. Turning sharing off removes it.
+
+Settings also publishes a `pointer` file in the same directory. It contains one static frame each for the arrow, hand and text cursor at the selected size. Settings decodes these frames in the approved user’s session, so themes installed in a home directory work without giving the greeter access to that directory. The service validates dimensions, hotspots and pixel counts before replacing the file. If the file is absent or invalid, Umbriel supplies the pointer. Switching accounts or turning off sharing removes these images.
 
 The same approval covers `outputs.toml` in that directory. This publicly readable file includes connector names, monitor identifiers (including serial numbers when reported) and display settings. Pollen replaces it when the approved account confirms a display change. Switching accounts or turning sharing off removes the previous layout.
 

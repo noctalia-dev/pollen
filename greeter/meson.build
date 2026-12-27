@@ -55,7 +55,7 @@ executable('pollen-login',
 )
 
 pollen_greeter_exe = executable('pollen-greeter',
-  'src/main.cpp', 'src/lock/lock_surface.cpp', 'src/prompt/prompt.cpp',
+  'src/main.cpp', 'src/login/pointer.cpp', 'src/lock/lock_surface.cpp', 'src/prompt/prompt.cpp',
   'src/auth/pam_client.cpp', _greeter_login, greeter_protocol_headers, _greeter_lock_source,
   include_directories: _greeter_inc,
   dependencies: _greeter_dependencies,

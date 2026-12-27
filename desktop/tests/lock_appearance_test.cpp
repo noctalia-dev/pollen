@@ -77,6 +77,10 @@ time_format = "%T"
 date_format = "%F"
 password_style = "random"
 corner_radius_scale = 0.5
+[shell.panel]
+transparency_mode = "glass"
+[shell.material]
+compositor_blur = false
 [wallpaper.default]
 path = "color:#123456"
 [wallpaper.monitors.DP-1]
@@ -90,7 +94,7 @@ enabled = false
   outputs[1].connectorName = "DP-2";
   outputs[2].connectorName = "DP-3";
   auto snapshot = wallpaper::lockAppearance(config, outputs);
-  TEST_CHECK(snapshot.size() == 6 && !snapshot.contains("shell"));
+  TEST_CHECK(snapshot.size() == 8 && !snapshot.contains("shell"));
   auto reply = query(socket, snapshot);
   TEST_CHECK(reply && reply->timeFormat == "%T" && reply->dateFormat == "%F" && reply->passwordStyle == "random");
   TEST_CHECK(reply->defaultPath == "color:#123456" && reply->wallpapers.at("DP-3") == reply->defaultPath);
@@ -98,6 +102,15 @@ enabled = false
   TEST_CHECK(reply->wallpapers.at("DP-2").empty());
 
   TEST_CHECK(reply->cornerRadiusScale == 0.5F);
+  TEST_CHECK(reply->panel.opacity == detachedPanelBackgroundOpacityForTransparencyMode(PanelTransparencyMode::Glass));
+  TEST_CHECK(!reply->panel.blur);
+  auto legacy = snapshot;
+  legacy.erase(ipc::appearance::panelOpacity);
+  legacy.erase(ipc::appearance::panelBlur);
+  const auto oldReply = query(socket, legacy);
+  TEST_CHECK(oldReply && oldReply->panel.opacity == 1.0F);
+  legacy[ipc::appearance::panelOpacity] = 1.1;
+  TEST_CHECK(!query(socket, legacy));
   snapshot.erase(ipc::appearance::cornerRadiusScale);
   reply = query(socket, snapshot);
   TEST_CHECK(reply && reply->cornerRadiusScale == 1.0F);

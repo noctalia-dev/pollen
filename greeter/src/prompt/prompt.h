@@ -27,12 +27,16 @@ struct KeyboardEvent;
 struct PointerEvent;
 
 namespace greeter {
+  class LoginPointer;
   class LockSurface;
   enum class Mode { Lock, Login };
 
   class Prompt {
   public:
-    Prompt(Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences);
+    Prompt(
+        Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences,
+        LoginPointer& pointer
+    );
     ~Prompt();
 
     PollSource& auth();
@@ -40,7 +44,7 @@ namespace greeter {
     void updateActive(bool active);
     void syncStart();
     bool complete() const { return m_stage == Stage::Done; }
-    void addLoginDisplay(LockSurface& surface);
+    void addDisplay(LockSurface& surface);
     void removeDisplay(LockSurface& surface);
     void attach(LockSurface* surface);
     LockSurface* surface() const { return m_surface; }

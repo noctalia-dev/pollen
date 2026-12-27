@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pollen-desktop-ipc/fonts.h"
+#include "pollen-desktop-ipc/lock_appearance.h"
 #include "ui/palette.h"
 
 #include <ctime>
@@ -46,6 +47,7 @@ namespace greeter {
     std::optional<Palette> colors;
     bool light = false;
     bool randomMask = false;
+    pollen::desktop::ipc::appearance::Panel panel;
     float cornerRadiusScale = 1.0F;
     std::string fontFamily;
     int fontSize = pollen::desktop::ipc::fonts::defaultSize;

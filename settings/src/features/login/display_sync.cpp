@@ -1,6 +1,8 @@
 #include "features/login/display_sync.h"
 
+#include "features/cursors/themes.h"
 #include "pollen-desktop-ipc/login.h"
+#include "umbriel-ipc/client.h"
 
 #include <algorithm>
 #include <array>
@@ -8,6 +10,20 @@
 #include <string_view>
 
 namespace pollen::login {
+  bool syncPointer(GCancellable* cancel) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+    const auto cursor = umbriel::ipc::configGet(umbriel::ipc::socketPath(), "input.cursor", deadline);
+    if (!cursor || !cursor->is_object() || g_cancellable_is_cancelled(cancel)) {
+      return false;
+    }
+    try {
+      g_autoptr(GVariant) images = cursors::loginFrames(cursor->value("theme", ""), cursor->value("size", 24));
+      return request(updatePointer, nullptr, cancel, images) == State::Mine;
+    } catch (const nlohmann::json::exception&) {
+      return false;
+    }
+  }
+
   bool syncDisplays(const nlohmann::json& outputs, GCancellable* cancel) {
     if (!outputs.is_array() || outputs.empty()) {
       return false;

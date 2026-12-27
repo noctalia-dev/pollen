@@ -2,11 +2,13 @@
 
 #include "appearance.h"
 #include "login/session_preferences.h"
+#include "login/shared.h"
 
 namespace greeter {
   struct LoginConfig {
     SessionPreferences sessions;
     Appearance appearance;
+    PointerImages pointer;
 
     static LoginConfig load();
     static LoginConfig load(

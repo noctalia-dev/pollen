@@ -74,6 +74,11 @@ Ship `pollen-greeter` and
 uses `-Dpam_service=login` by default. If you select a dedicated service,
 provide its PAM policy for authentication and account checks.
 
+Keep the [appearance helper, system bus activation files and Polkit actions](greeter/README.md#match-desktop-appearance)
+in the `pollen-greeter` package even when another service handles login.
+Settings uses its existing Xcursor dependency to publish the login pointer.
+The greeter needs no cursor theme package for a shared pointer.
+
 Require a matching Umbriel build for locking. The default package omits
 the experimental login manager. See [Greeter](greeter/README.md#package-a-login-service)
 for the opt-in services, dedicated account and PAM requirements.

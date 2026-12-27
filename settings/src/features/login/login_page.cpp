@@ -2,6 +2,7 @@
 
 #include "app/config_sync.h"
 #include "app/toast.h"
+#include "core/log.h"
 #include "features/login/display_sync.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/fonts.h"
@@ -27,6 +28,7 @@ namespace pollen {
           .light = palette->at(ipc::kPaletteLight).get<bool>(),
           .family = family,
           .size = size,
+          .panel = lock->panel,
           .rounding = lock->cornerRadiusScale,
           .time = lock->timeFormat,
           .date = lock->dateFormat,
@@ -52,10 +54,13 @@ namespace pollen {
     const int size = std::get<int>(m_page.model.get(ipc::fonts::id(ipc::fonts::size)));
     m_job.start(
         [method, family, size](GCancellable* cancel) {
-          if (std::string_view(method) == login::enable) {
-            return enableSync(family, size, cancel);
+          const auto result = std::string_view(method) == login::enable ? enableSync(family, size, cancel)
+                                                                        : login::request(method, nullptr, cancel);
+          // Also refresh previously enabled profiles on upgrade, independently of display layout support.
+          if ((result == State::Mine || result == State::Displays) && !login::syncPointer(cancel)) {
+            logWarn("Could not publish the login pointer");
           }
-          return login::request(method, nullptr, cancel);
+          return result;
         },
         [this, read](State result) {
           if (result == State::Displays) {

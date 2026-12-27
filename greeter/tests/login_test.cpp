@@ -117,6 +117,29 @@ namespace {
     TEST_CHECK(std::fclose(out) == 0);
   }
 
+  void checkLegacyAppearance(GBytes* bytes) {
+    // The first field of the current metadata is the entire original snapshot metadata.
+    namespace wire = pollen::login;
+    wire::Header header{};
+    const auto* raw = static_cast<const std::uint8_t*>(g_bytes_get_data(bytes, nullptr));
+    std::memcpy(&header, raw, sizeof(header));
+    g_autoptr(GBytes) metadata = g_bytes_new_from_bytes(bytes, sizeof(header), header.metadataSize);
+    g_autoptr(GVariant) packet =
+        g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(wire::signature), metadata, FALSE));
+    g_autoptr(GVariant) old = g_variant_get_child_value(packet, 0);
+    const auto start = sizeof(header) + header.metadataSize;
+    const auto length = g_bytes_get_size(bytes) - start;
+    header = {.version = 1, .metadataSize = static_cast<std::uint32_t>(g_variant_get_size(old))};
+    std::vector<std::uint8_t> original(sizeof(header) + header.metadataSize + length);
+    std::memcpy(original.data(), &header, sizeof(header));
+    g_variant_store(old, original.data() + sizeof(header));
+    std::memcpy(original.data() + sizeof(header) + header.metadataSize, raw + start, length);
+    g_autoptr(GBytes) legacy = g_bytes_new_static(original.data(), original.size());
+    const auto parsed = greeter::Shared::parse(legacy);
+    TEST_CHECK(parsed && parsed->uid == getuid() && parsed->appearance.panel.opacity == 1.0F);
+    TEST_CHECK(parsed->appearance.wallpaper("DP-1").pixels);
+  }
+
   void sharedAppearance(const fs::path& root) {
     using greeter::Shared;
     const auto owner = getuid();
@@ -130,6 +153,7 @@ namespace {
         .light = true,
         .family = "DejaVu Serif",
         .size = 17,
+        .panel = {0.55F, false},
         .rounding = 0.5,
         .time = "%H:%M",
         .date = "%A",
@@ -140,6 +164,7 @@ namespace {
           role == ColorRole::OnPrimary || role == ColorRole::OnSurface ? "#FFFFFFFF" : "#000000FF";
     }
     g_autoptr(GBytes) bytes = snapshotBytes(input);
+    checkLegacyAppearance(bytes);
     const auto size = g_bytes_get_size(bytes);
     TEST_CHECK(
         !std::string_view(static_cast<const char*>(g_bytes_get_data(bytes, nullptr)), size).contains(original.string())
@@ -147,6 +172,34 @@ namespace {
     g_autoptr(GBytes) truncated = g_bytes_new_from_bytes(bytes, 0, size - 1);
     TEST_CHECK(!Shared::parse(truncated));
     TEST_CHECK(Shared::replace(dir, owner, bytes));
+    auto invalidPanel = input;
+    invalidPanel.panel.opacity = 1.1F;
+    g_autoptr(GBytes) invalidOpacity = snapshotBytes(invalidPanel);
+    TEST_CHECK(!Shared::parse(invalidOpacity));
+
+    const auto frames = [](unsigned count, unsigned width, unsigned hot) {
+      g_autoptr(GVariantBuilder) rows = g_variant_builder_new(G_VARIANT_TYPE(pollen::login::pointerSignature));
+      for (unsigned i = 0; i < count; ++i) {
+        const std::uint32_t argb = 0xff123456;
+        auto* pixels = g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, &argb, sizeof(argb), 1);
+        g_variant_builder_add(rows, "(uuuu@ay)", width, 1U, hot, 0U, pixels);
+      }
+      return g_variant_ref_sink(g_variant_builder_end(rows));
+    };
+    g_autoptr(GVariant) pointer = frames(3, 1, 0);
+    g_autoptr(GVariant) wrongHotspot = frames(3, 1, 1);
+    g_autoptr(GVariant) wrongLength = frames(3, 2, 0);
+    g_autoptr(GVariant) wrongCount = frames(2, 1, 0);
+    g_autoptr(GVariant) empty = frames(0, 0, 0);
+    TEST_CHECK(!Shared::writePointer(dir, owner + 1, pointer));
+    TEST_CHECK(Shared::writePointer(dir, owner, pointer));
+    TEST_CHECK(!Shared::writePointer(dir, owner, wrongHotspot));
+    TEST_CHECK(!Shared::writePointer(dir, owner, wrongLength));
+    TEST_CHECK(!Shared::writePointer(dir, owner, wrongCount));
+    TEST_CHECK(Shared::readPointer(dir, owner + 1).empty());
+    TEST_CHECK(LoginConfig::load(config, owner, {}, {}, dir).pointer.size() == 3);
+    TEST_CHECK(Shared::writePointer(dir, owner, empty) && Shared::readPointer(dir, owner).empty());
+    TEST_CHECK(Shared::writePointer(dir, owner, pointer));
     const auto displays = [](bool enabled, double scale, const char* second = "HDMI-A-1") {
       GVariantBuilder rows;
       g_variant_builder_init(&rows, G_VARIANT_TYPE(pollen::login::displaySignature));
@@ -169,7 +222,10 @@ namespace {
     std::string contents{std::istreambuf_iterator<char>(layoutFile), {}};
     TEST_CHECK(contents.contains("refresh_mhz = 59940") && contents.contains("scale = 1.25"));
     TEST_CHECK(contents.contains("HDMI-A-1") && contents.contains("enabled = false"));
+    TEST_CHECK(Shared::readPointer(dir, owner).size() == 3);
     TEST_CHECK(Shared::replace(dir, owner, bytes, true) && !fs::exists(layout));
+    TEST_CHECK(!fs::exists(dir / "pointer"));
+    TEST_CHECK(Shared::writePointer(dir, owner, pointer));
     TEST_CHECK(Shared::writeDisplays(dir, owner, saved));
     fs::remove(original);
     TEST_CHECK(pollen::login::snapshot(input, nullptr) < 0);
@@ -177,6 +233,7 @@ namespace {
     TEST_CHECK(pollen::login::snapshot(input, nullptr) < 0);
     const auto load = [&] { return LoginConfig::load(config, owner, {}, {}, dir).appearance; };
     const auto shared = load();
+    TEST_CHECK(shared.panel == input.panel);
     TEST_CHECK(shared.light && shared.colors && !shared.randomMask);
     TEST_CHECK(shared.fontFamily == input.family && shared.fontSize == 17 && shared.cornerRadiusScale == 0.5F);
     TEST_CHECK(shared.timeFormat == input.time && shared.dateFormat == input.date);
@@ -213,6 +270,7 @@ namespace {
     TEST_CHECK(!Shared::replace(dir, owner, bytes));
     fs::permissions(dir, fs::perms::owner_all);
     TEST_CHECK(Shared::replace(dir, owner, nullptr));
+    TEST_CHECK(!fs::exists(dir / "pointer"));
     TEST_CHECK(!fs::exists(dir / "appearance") && !fs::exists(layout) && load().fontFamily.empty());
   }
 

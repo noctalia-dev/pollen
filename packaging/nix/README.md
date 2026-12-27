@@ -96,7 +96,13 @@ Without Luciole, Pollen uses GTK for file dialogs. This choice is
 independent of the default file manager.
 
 Installing `pollen-greeter` makes the lock screen available to Umbriel.
-Your login manager stays unchanged. For login through greetd, follow the
+Your login manager stays unchanged. The default derivation omits the native
+`pollen-login` manager. To package it, [select an init service](../../greeter/README.md#package-a-login-service)
+in the greeter’s Meson flags and provide the greeter account and both PAM
+policies. For appearance sharing, register the greeter package with
+`services.dbus.packages` and set `security.polkit.enable = true`.
+
+For login through greetd, follow the
 [Greeter setup](../../greeter/README.md#sign-in-with-greetd) with absolute
 paths to the Umbriel and Greeter binaries. Greeter looks for session files
 and `start-umbriel-desktop` in the system profile.

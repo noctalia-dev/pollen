@@ -20,7 +20,7 @@ Choose **Pollen** on the login screen to start the desktop and save compositor s
 
 Pollen Greeter remembers the session you last signed in to for each listed account. To switch desktops, choose another session before signing in. **Other User** uses the computer’s default and doesn’t remember your choice.
 
-On multiple displays, you can sign in from any screen. Click the password field on another screen to continue typing there. Only the active screen shows password feedback.
+On multiple displays, you can sign in or unlock from any screen. Click the password field on another screen to continue typing there. Only the active screen shows password feedback.
 
 The login screen uses the same colors and wallpaper for every account. Once you sign in, the lock screen uses your desktop appearance.
 
