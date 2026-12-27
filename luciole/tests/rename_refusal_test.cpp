@@ -1,4 +1,4 @@
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/atomic_file.h"
 #include "operations/create_service.h"
 #include "operations/rename_service.h"

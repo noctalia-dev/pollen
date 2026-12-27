@@ -1,17 +1,15 @@
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 
 #include <stdexcept>
 
-GlibPollSource::GlibPollSource() : m_context(g_main_context_ref(g_main_context_default())) {
+GlibPollSource::GlibPollSource(GMainContext* context) : m_context(g_main_context_ref(context)) {
   if (!g_main_context_acquire(m_context)) {
     g_main_context_unref(m_context);
-    throw std::runtime_error("cannot acquire the default GLib context");
+    throw std::runtime_error("cannot acquire the GLib context");
   }
-  g_main_context_push_thread_default(m_context);
 }
 
 GlibPollSource::~GlibPollSource() {
-  g_main_context_pop_thread_default(m_context);
   g_main_context_release(m_context);
   g_main_context_unref(m_context);
 }
@@ -42,6 +40,8 @@ void GlibPollSource::dispatch(const std::vector<pollfd>& fds, std::size_t startI
     m_fds[i].revents = static_cast<gushort>(fds.at(startIdx + i).revents);
   }
   if (g_main_context_check(m_context, m_priority, m_fds.data(), static_cast<int>(m_fds.size()))) {
+    // Async work started from callbacks completes on the context that is thread-default when it starts.
+    g_autoptr(GMainContextPusher) scope = g_main_context_pusher_new(m_context);
     // One dispatch pass per application-loop iteration preserves input turns.
     g_main_context_dispatch(m_context);
   }

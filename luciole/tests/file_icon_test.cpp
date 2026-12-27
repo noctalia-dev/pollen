@@ -1,4 +1,4 @@
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/gio_interop.h"
 #include "icons/icon_resolver.h"
 #include "tests/test_check.h"

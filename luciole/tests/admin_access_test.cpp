@@ -1,5 +1,5 @@
 #include "browser/directory_model.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/location_mount.h"
 #include "fs/transfer_types.h"
 #include "operations/create_service.h"

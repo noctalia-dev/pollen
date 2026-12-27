@@ -1,5 +1,6 @@
 #include "pipewire/wireplumber_mixer.h"
 
+#include "core/glib_poll_source.h"
 #include "core/log.h"
 #include "pipewire/pipewire_context.h"
 
@@ -64,7 +65,8 @@ namespace {
 } // namespace
 
 struct WirePlumberMixer::Impl {
-  GMainContext* context = nullptr;
+  GMainContext* context = g_main_context_new();
+  GlibPollSource glib{context};
   GCancellable* cancellable = nullptr;
   WpCore* core = nullptr;
   WpObjectManager* nodesOm = nullptr; // mirrors the daemon's nodes, for id -> media.class/node.name
@@ -92,19 +94,12 @@ struct WirePlumberMixer::Impl {
   // Pushes device volume/mute changes back to the owner (source of truth for device nodes).
   ChangeCallback changeCb;
 
-  // GLib poll-loop bridge state (see reference_glib_mainloop_bridge pattern).
-  mutable std::vector<GPollFD> glibPollFds;
-  mutable gint glibMaxPriority = G_PRIORITY_DEFAULT;
-  mutable int glibPollTimeoutMs = -1;
-
   Impl() {
     static gboolean s_wpInit = [] {
       wp_init(static_cast<WpInitFlags>(WP_INIT_PIPEWIRE | WP_INIT_SPA_TYPES));
       return TRUE;
     }();
     (void)s_wpInit;
-
-    context = g_main_context_new();
 
     // Run all WirePlumber setup with our private context pushed as the thread-default. The GTasks that
     // wp_core_load_component / wp_object_activate create capture whatever context is thread-default at
@@ -123,9 +118,7 @@ struct WirePlumberMixer::Impl {
   ~Impl() {
     clearSource(reconnectSource);
     resetSession(false);
-    if (context != nullptr) {
-      g_main_context_unref(context);
-    }
+    g_main_context_unref(context);
   }
 
   static void clearSource(GSource*& source) {
@@ -526,58 +519,12 @@ struct WirePlumberMixer::Impl {
     return res != FALSE;
   }
 
-  mutable bool acquireWarned = false;
-
-  void addPollFds(std::vector<pollfd>& fds) const {
-    glibPollFds.clear();
-    glibMaxPriority = G_PRIORITY_DEFAULT;
-    glibPollTimeoutMs = -1;
-
-    if (g_main_context_acquire(context) == FALSE) {
-      if (!acquireWarned) {
-        acquireWarned = true;
-        kLog.warn("could not acquire mixer GLib context; module-load events will not be pumped");
-      }
-      return;
-    }
-
-    const gboolean ready_ = g_main_context_prepare(context, &glibMaxPriority);
-    gint timeout = -1;
-    const gint count = g_main_context_query(context, glibMaxPriority, &timeout, nullptr, 0);
-    glibPollTimeoutMs = ready_ != FALSE ? 0 : timeout;
-    if (count > 0) {
-      glibPollFds.resize(static_cast<std::size_t>(count));
-      g_main_context_query(context, glibMaxPriority, &timeout, glibPollFds.data(), count);
-      glibPollTimeoutMs = ready_ != FALSE ? 0 : timeout;
-      for (const GPollFD& glibFd : glibPollFds) {
-        fds.push_back({.fd = glibFd.fd, .events = static_cast<short>(glibFd.events), .revents = 0});
-      }
-    }
-    g_main_context_release(context);
-  }
-
   void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
-    if (g_main_context_acquire(context) == FALSE) {
-      return;
-    }
-    // Keep our context thread-default while dispatching so async work started from callbacks (e.g.
-    // wp_object_activate) captures it rather than the global default context (see the constructor).
-    g_main_context_push_thread_default(context);
-    for (std::size_t i = 0; i < glibPollFds.size(); ++i) {
-      const std::size_t pollIndex = startIdx + i;
-      glibPollFds[i].revents =
-          pollIndex < fds.size() ? static_cast<gushort>(fds[pollIndex].revents) : static_cast<gushort>(0);
-    }
-    const gboolean ready_ =
-        g_main_context_check(context, glibMaxPriority, glibPollFds.data(), static_cast<gint>(glibPollFds.size()));
-    if (ready_ != FALSE) {
-      g_main_context_dispatch(context);
-    }
+    glib.dispatch(fds, startIdx);
     if (disconnectPending) {
+      g_autoptr(GMainContextPusher) scope = g_main_context_pusher_new(context);
       handleDisconnect();
     }
-    g_main_context_pop_thread_default(context);
-    g_main_context_release(context);
   }
 };
 
@@ -602,11 +549,11 @@ int WirePlumberMixer::pollTimeoutMs() const {
   // WpCore's async connect/load/activate makes GLib vote 0 ("dispatch now") in a burst, which
   // hot-spins the shared loop until the mixer is ready. Socket wakeups still come through the
   // polled fds, so flooring a 0 vote to a few ms paces the spin without slowing real progress.
-  const int t = m_impl->glibPollTimeoutMs;
+  const int t = m_impl->glib.pollTimeoutMs();
   return t == 0 ? 4 : t;
 }
 
-void WirePlumberMixer::doAddPollFds(std::vector<pollfd>& fds) { m_impl->addPollFds(fds); }
+void WirePlumberMixer::doAddPollFds(std::vector<pollfd>& fds) { m_impl->glib.addPollFds(fds); }
 
 void WirePlumberMixer::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
   m_impl->dispatch(fds, startIdx);

@@ -1,6 +1,6 @@
 #include "browser/action_registry.h"
 #include "browser/directory_model.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/gio_ptr.h"
 #include "fs/recursive_search.h"
 #include "operations/empty_trash_service.h"

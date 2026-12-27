@@ -1,6 +1,6 @@
 #include "browser/places.h"
+#include "core/glib_poll_source.h"
 #include "core/timer_manager.h"
-#include "event_loop/glib_poll_source.h"
 #include "fs/drive_monitor.h"
 #include "fs/gio_interop.h"
 #include "fs/location_mount.h"

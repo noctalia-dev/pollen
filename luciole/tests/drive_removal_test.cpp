@@ -1,6 +1,6 @@
 #include "app/drive_removal.h"
 #include "app/operation_hub.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/gio_interop.h"
 #include "operations/history/copy_receipt.h"
 #include "tests/test_check.h"

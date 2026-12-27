@@ -1,6 +1,6 @@
 #include "browser/browser_controller.h"
 #include "browser/path_completion.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/file_metadata.h"
 #include "fs/gio_interop.h"
 #include "fs/location_mount.h"

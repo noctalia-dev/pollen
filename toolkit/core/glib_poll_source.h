@@ -4,10 +4,11 @@
 
 #include <glib.h>
 
-// The application owns the default GLib context on this thread.
+// Drives a GLib context from the poll loop. Owns the context on this thread for its whole lifetime, so sources
+// attached by other threads wake the poll, but makes it the thread default only while dispatching.
 class GlibPollSource final : public PollSource {
 public:
-  GlibPollSource();
+  explicit GlibPollSource(GMainContext* context = g_main_context_default());
   ~GlibPollSource() override;
   GlibPollSource(const GlibPollSource&) = delete;
   GlibPollSource& operator=(const GlibPollSource&) = delete;

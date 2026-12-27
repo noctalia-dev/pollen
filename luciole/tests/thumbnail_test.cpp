@@ -1,6 +1,6 @@
+#include "core/glib_poll_source.h"
 #include "core/log.h"
 #include "directory_fixture.h"
-#include "event_loop/glib_poll_source.h"
 #include "fs/gio_interop.h"
 #include "image_fixture.h"
 #include "imaging/png_decoder.h"

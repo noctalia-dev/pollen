@@ -1,9 +1,7 @@
 #pragma once
 
-#include "app/deferred_call_poll_source.h"
 #include "app/service_state_events.h"
 #include "app/settings_launcher.h"
-#include "app/timer_poll_source.h"
 #include "calendar/account_manager.h"
 #include "calendar/calendar_poll_source.h"
 #include "calendar/calendar_reminder_monitor.h"
@@ -11,8 +9,10 @@
 #include "calendar/calendar_service.h"
 #include "config/config_poll_source.h"
 #include "config/config_service.h"
+#include "core/deferred_call_poll_source.h"
 #include "core/files/file_watcher.h"
 #include "core/timer_manager.h"
+#include "core/timer_poll_source.h"
 #include "dbus/network/external_ip_service.h"
 #include "dbus/notification/notification_poll_source.h"
 #include "hooks/hook_manager.h"

@@ -64,16 +64,6 @@ _luciole_src_inc = include_directories('src')
 
 _luciole_model_dep = declare_dependency(include_directories: _luciole_src_inc)
 
-_luciole_event_loop_lib = static_library('luciole-event-loop',
-  files('src/event_loop/glib_poll_source.cpp'),
-  include_directories: _luciole_src_inc,
-  cpp_args: pollen_cpp_args,
-  dependencies: [_luciole_gio, toolkit_dep],
-)
-_luciole_event_loop_dep = declare_dependency(link_with: _luciole_event_loop_lib, include_directories: _luciole_src_inc,
-  dependencies: [_luciole_gio, toolkit_dep],
-)
-
 _luciole_libarchive = dependency('libarchive')
 _luciole_liblzma = dependency('liblzma')
 _luciole_fs_lib = static_library('luciole-fs',
@@ -499,7 +489,7 @@ luciole_exe = executable('luciole',
   _luciole_app_icon,
   include_directories: include_directories('src', '.'),
   cpp_args: pollen_cpp_args,
-  dependencies: [_luciole_app_jobs_dep, _luciole_ui_dep, _luciole_clipboard_dep, _luciole_platform_dep, _luciole_imaging_dep, _luciole_system_dep, _luciole_event_loop_dep, _luciole_browser_dep,
+  dependencies: [_luciole_app_jobs_dep, _luciole_ui_dep, _luciole_clipboard_dep, _luciole_platform_dep, _luciole_imaging_dep, _luciole_system_dep, _luciole_browser_dep,
     _luciole_config_dep, _luciole_operations_dep, _luciole_thumbnails_dep, toolkit_dep, _luciole_wayland_client, dependency('threads')],
   install: true,
   install_rpath: toolkit_install_dir,
