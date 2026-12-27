@@ -68,7 +68,7 @@ Under **Built-in templates**, select the apps that should follow your palette. H
 
 **GTK 3** and **GTK 4** add one import line to your `gtk.css` and remove it when you turn them off. These templates leave the GTK theme selection alone. To see the palette in GTK 3 apps, choose a theme that reads these colors, such as `adw-gtk3`. Some community templates, such as Thunar, extend a GTK template and only apply while it’s on.
 
-For more apps, choose **Add template** under **Community templates**. Search by app or category, then check the files and commands before you add it. Open **Setup instructions** to see what the app needs.
+For more apps, choose **Add template** under **Community templates**. Choose **Refresh** to check for new templates without waiting for the hourly cache to expire. Search by app or category, then check the files and commands before you add it. Open **Setup instructions** to see what the app needs.
 
 Community templates write theme files. Some apps need you to select the theme or add an include once. Check the output paths before adding a template: Pollen replaces those files on updates. Added templates work offline.
 

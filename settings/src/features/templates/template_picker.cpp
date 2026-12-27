@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <gio/gio.h>
 #include <ranges>
+#include <utility>
 
 namespace pollen {
   using namespace parts;
@@ -232,12 +233,17 @@ namespace pollen {
     }
   }
 
-  void TemplatePicker::loadCatalog() {
+  void TemplatePicker::loadCatalog(bool refresh) {
     m_options.clear();
     m_state = State::Loading;
     m_request.emplace().start(
-        [](GCancellable* cancel) {
-          return pollDesktop<community::TemplateCatalog>(cancel, desktop::ipc::communityTemplates);
+        [refresh](GCancellable* cancel) {
+          return pollDesktop<community::TemplateCatalog>(
+              cancel, [force = refresh](const auto& socket, auto deadline) mutable {
+                // Only the first poll should start a download.
+                return desktop::ipc::communityTemplates(socket, deadline, std::exchange(force, false));
+              }
+          );
         },
         [this](community::TemplateCatalog catalog) {
           m_state = catalog.state;
@@ -306,9 +312,10 @@ namespace pollen {
             },
         .addActions =
             [this](Flex& header) {
-              if (m_state == State::Failed) {
-                header.addChild(button(i18n::tr("settings.window.retry"), "refresh", [this] {
-                  loadCatalog();
+              if (m_state == State::Ready || m_state == State::Failed) {
+                const auto label = m_state == State::Failed ? "settings.window.retry" : "settings.templates.refresh";
+                header.addChild(button(i18n::tr(label), "refresh", [this] {
+                  loadCatalog(true);
                   m_page.dialogs.rebuild();
                 }));
               }

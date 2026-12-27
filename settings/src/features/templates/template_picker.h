@@ -27,7 +27,7 @@ namespace pollen {
       std::string id, label, category, search;
     };
 
-    void loadCatalog();
+    void loadCatalog(bool refresh = false);
     Dialog catalogDialog();
     auto matches(std::string_view query) const;
     void review(std::string id);

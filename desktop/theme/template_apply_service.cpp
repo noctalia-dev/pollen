@@ -358,9 +358,15 @@ namespace pollen::desktop::theme {
   }
 
   void TemplateApplyService::registerIpc(IpcService& ipc) {
-    ipc.bindRequest(pollen::desktop::ipc::cmd::communityTemplates, [this](const nlohmann::json&) -> IpcService::Result {
-      return m_community.catalog();
-    });
+    ipc.bindRequest(
+        pollen::desktop::ipc::cmd::communityTemplates, [this](const nlohmann::json& request) -> IpcService::Result {
+          const auto refresh = request.find(pollen::desktop::ipc::community::kRefreshCatalog);
+          if (refresh != request.end() && !refresh->is_boolean()) {
+            return std::unexpected("invalid catalog refresh flag");
+          }
+          return m_community.catalog(refresh != request.end() && refresh->get<bool>());
+        }
+    );
     ipc.bindRequest(
         pollen::desktop::ipc::cmd::communityTemplate, [this](const nlohmann::json& request) -> IpcService::Result {
           const auto id = request.find(pollen::desktop::ipc::community::kTemplateId);

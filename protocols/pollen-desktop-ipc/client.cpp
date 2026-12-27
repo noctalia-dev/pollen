@@ -264,9 +264,10 @@ namespace pollen::desktop::ipc {
   }
 
   std::expected<community::TemplateCatalog, std::string>
-  communityTemplates(std::string_view socket, Deadline deadline) {
+  communityTemplates(std::string_view socket, Deadline deadline, bool refresh) {
     return queryObject<community::TemplateCatalog>(
-        socket, {{"cmd", cmd::communityTemplates}}, deadline, "Invalid community templates"
+        socket, {{"cmd", cmd::communityTemplates}, {community::kRefreshCatalog, refresh}}, deadline,
+        "Invalid community templates"
     );
   }
 

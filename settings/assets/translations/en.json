@@ -3930,6 +3930,7 @@
       "no-matches": "No templates match.",
       "offline": "Turn off Offline mode to browse community templates.",
       "output": "Writes to",
+      "refresh": "Refresh",
       "reload": "Optional app reload",
       "remove": "Remove",
       "requires": "Only if this path exists",

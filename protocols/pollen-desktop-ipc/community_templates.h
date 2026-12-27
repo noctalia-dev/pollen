@@ -8,6 +8,7 @@
 
 namespace pollen::desktop::ipc::community {
   inline constexpr std::string_view kTemplateId = "id";
+  inline constexpr std::string_view kRefreshCatalog = "refresh";
 
   struct TemplateSummary {
     std::string id, category;

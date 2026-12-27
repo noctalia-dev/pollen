@@ -74,7 +74,8 @@ namespace pollen::desktop::ipc {
   std::expected<community::Catalog, std::string> communityPalettes(std::string_view socket, Deadline deadline);
   // The palettes in the user's palette directory. Always ready.
   std::expected<community::Catalog, std::string> customPalettes(std::string_view socket, Deadline deadline);
-  std::expected<community::TemplateCatalog, std::string> communityTemplates(std::string_view socket, Deadline deadline);
+  std::expected<community::TemplateCatalog, std::string>
+  communityTemplates(std::string_view socket, Deadline deadline, bool refresh = false);
   std::expected<community::TemplateReview, std::string>
   communityTemplate(std::string_view socket, std::string_view id, Deadline deadline);
   Reply syncPointer(std::string_view socket, gtk::PointerChanges changes, Deadline deadline);

@@ -1,5 +1,6 @@
 #include "app/shell_identity.h"
 #include "config/config_service.h"
+#include "core/deferred_call.h"
 #include "icons/desktop_entry.h"
 #include "icons/freedesktop_key_file.h"
 #include "net/http_client.h"
@@ -416,6 +417,25 @@ namespace {
     TEST_CHECK(merged->file.value("Other", "Key") == "1" && read(file) == "# keep");
   }
 
+  void testCatalogRetry() {
+    using pollen::desktop::ipc::community::State;
+    ConfigService config;
+    HttpClient http;
+    http.setOfflineMode(true);
+    CommunityTemplateService service(http, config, [] {});
+    TEST_CHECK(service.catalog(false).state == State::Loading);
+    for (auto& callback : DeferredCall::takePending()) {
+      callback();
+    }
+    TEST_CHECK(service.catalog(false).state == State::Failed);
+    TEST_CHECK(service.catalog(true).state == State::Loading);
+    TEST_CHECK(service.catalog(true).state == State::Loading);
+    auto callbacks = DeferredCall::takePending();
+    TEST_CHECK(callbacks.size() == 1);
+    callbacks.front()();
+    TEST_CHECK(service.catalog(false).state == State::Failed);
+  }
+
   void testTemplateReload(const fs::path& root, const fs::path& generator) {
     for (const auto* invalid :
          {R"(signal = "SIGUSR1")", R"(process = "kitty", signal = "SIGTERM")",
@@ -589,6 +609,7 @@ int main(int argc, char** argv) {
     fs::remove_all(root);
     return 0;
   }
+  testCatalogRetry();
   testTemplateReload(root, fs::absolute(argv[1]));
   testQtWidgetStyles(root);
   testQtColorSchemes(root, fs::absolute(argv[1]));
