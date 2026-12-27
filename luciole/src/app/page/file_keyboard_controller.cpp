@@ -43,6 +43,13 @@ bool FileKeyboardController::listFocused() const {
   return m_page.fileList() != nullptr && m_page.dispatcher().focusedArea() == m_page.fileList()->focusArea();
 }
 
+bool FileKeyboardController::showsCursor() const {
+  return m_fileKeyboardFocus
+      && InputDispatcher::keyboardModality()
+      && m_page.fileList() != nullptr
+      && m_page.fileList()->focusArea()->focused();
+}
+
 void FileKeyboardController::syncContext() {
   if (m_typeaheadContext != m_page.browser().contextSerial() || !m_page.browser().model().selectionAvailable()) {
     clearTypeahead();

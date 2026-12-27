@@ -20,6 +20,7 @@
 #include "app/page/open_controller.h"
 #include "app/page/operations_controller.h"
 #include "app/page/page_context.h"
+#include "app/page/page_pointer.h"
 #include "app/page/page_popup.h"
 #include "app/page/pattern_controller.h"
 #include "app/page/preview_controller.h"
@@ -172,7 +173,7 @@ public:
   bool owns(const Node* node) const;
   // The window dispatcher's focus moved to `focused`.
   void focusChanged(InputArea* focused);
-  void syncSearchOrder(bool pointerInput = false);
+  void syncSearchOrder();
   void windowFocusChanged(bool entered);
   void windowVisibilityChanged(bool visible);
   bool completeLocationOnTab(std::uint32_t modifiers);
@@ -305,11 +306,7 @@ private:
 
   void cancelDrag() override;
 
-  // Input: pointer() and keyboard() run these hooks and the controllers' hooks in a fixed order.
-  bool openInNewTab(float x, float y);
-  void pointerOverlay(InputDispatcher& input, const PointerEvent& event, float x, float y);
-  bool millerPointer(const PointerEvent& event, float x, float y);
-  void dispatchPointer(InputDispatcher& input, const PointerEvent& event, float x, float y);
+  // Input: keyboard() runs these hooks and the controllers' hooks in a fixed order.
   bool escapeGesture(const KeyboardEvent& event);
   // Dispatches the first of `actions` whose table shortcut matches the key.
   bool dispatchShortcut(const KeyboardEvent& event, std::initializer_list<Action> actions);
@@ -317,8 +314,6 @@ private:
   bool windowKey(const KeyboardEvent& event);
   bool navigationKey(const KeyboardEvent& event, bool editing);
   bool millerKey(const KeyboardEvent& event);
-  // Whether the file list draws its keyboard cursor.
-  bool showsFileCursor() const;
   // Parent folder: the parent Miller column, a new column for the first column's parent, otherwise the parent
   // folder, selecting the folder just left once it loads.
   void leaveFolder();
@@ -394,10 +389,6 @@ private:
   luciole::FolderViewService* m_folderViews; // nullptr in file pickers, which keep their own sort and view mode.
   luciole::DriveMonitor& m_drives;
   luciole::FileLauncher m_launcher;
-  std::vector<std::uint32_t> m_swallowedInlineButtons;
-  float m_pointerX = 0;
-  float m_pointerY = 0;
-  std::optional<luciole::EntryId> m_searchPointerEntry;
   Flex* m_filePane = nullptr;
   OperationHub& m_hub;
   PageJobs m_jobs;
@@ -492,5 +483,23 @@ private:
   Button* m_closePaneButton = nullptr;
   bool m_browserDirty = true;
   PagePopup m_popup{*this, m_connection, m_renderer, m_textInput, m_animations};
+  PagePointer m_pointer{
+      *this,
+      m_connection,
+      m_miller,
+      {.batchRename = m_batchRename,
+       .header = m_detailsHeader,
+       .dropdown = m_dialogDropdown,
+       .drags = m_dragDrop,
+       .keys = m_fileKeys,
+       .locationBar = m_locationBar,
+       .menus = m_menuController,
+       .renamer = m_renameController,
+       .sidebar = m_sidebar,
+       .statusBar = m_statusBar,
+       .submenus = m_submenus,
+       .textMenu = m_textMenu,
+       .zoom = m_zoom}
+  };
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
 };

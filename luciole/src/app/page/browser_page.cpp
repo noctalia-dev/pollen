@@ -75,8 +75,6 @@
 #include <unordered_set>
 #include <utility>
 
-namespace {} // namespace
-
 BrowserPage::BrowserPage(
     WaylandConnection& connection, RenderContext& renderer, TextInputService& textInput,
     const luciole::BrowserSettings& settings, luciole::WaylandTextClipboard& clipboard, luciole::WindowSurface& surface,
@@ -90,11 +88,11 @@ BrowserPage::BrowserPage(
       m_icons(icons), m_thumbnails(thumbnails),
       m_listAdapter(
           m_browser, m_icons, m_thumbnails, luciole::ViewMode::List,
-          [this] { return m_connection.keyboardModifiers(); }, [this] { return showsFileCursor(); }
+          [this] { return m_connection.keyboardModifiers(); }, [this] { return m_fileKeys.showsCursor(); }
       ),
       m_gridAdapter(
           m_browser, m_icons, m_thumbnails, luciole::ViewMode::Grid,
-          [this] { return m_connection.keyboardModifiers(); }, [this] { return showsFileCursor(); }
+          [this] { return m_connection.keyboardModifiers(); }, [this] { return m_fileKeys.showsCursor(); }
       ),
       m_preferences(preferences), m_savedSettings(settings), m_pins(pins), m_folderViews(folderViews), m_drives(drives),
       m_hub(hub), m_jobs(hub, id), m_recentController(*this, recentFiles, settings.rememberRecent),
@@ -509,8 +507,7 @@ luciole::FileDropTarget BrowserPage::externalDrop(float x, float y, const std::v
     m_updates.sync();
     return {};
   }
-  m_pointerX = x;
-  m_pointerY = y;
+  m_pointer.moveTo(x, y);
   auto target = m_dragDrop.externalDrop(x, y, pins);
   m_updates.sync();
   return target;
@@ -555,45 +552,14 @@ void BrowserPage::focusChanged(InputArea* focused) {
   syncSearchOrder();
 }
 
-void BrowserPage::syncSearchOrder(bool pointerInput) {
-  // A recursive search occupies the last column even if an ancestor has keyboard focus.
-  auto& controller = locationBrowser();
-  const auto& model = controller.model();
-  if (!controller.searchRecursive() || controller.searchQuery().empty() || model.rows().empty()) {
-    m_searchPointerEntry.reset();
-    return;
-  }
-  const auto* view = m_miller.enabled() ? m_millerView->view(m_miller.columns().size() - 1) : m_regularList;
-  // The dispatcher keeps the hover target during pointer capture. Tile tooltips and the
-  // scrollbar have their own input areas inside the same view.
-  const Node* hovered = dispatcher().hoveredArea();
-  while (hovered && hovered != view) {
-    hovered = hovered->parent();
-  }
-  // Layout can put new results under a stationary pointer, so only pointer input picks the entry.
-  if (!hovered) {
-    m_searchPointerEntry.reset();
-  } else if (pointerInput) {
-    if (const auto row = view->itemAtScene(m_pointerX, m_pointerY); row && *row < model.rows().size()) {
-      m_searchPointerEntry = model.rows()[*row];
-    }
-  }
-  // Every search run assigns new IDs, so a refreshed search sorts until the user interacts with it again.
-  controller.setSearchOrderHeld(
-      (m_searchPointerEntry && model.rowOf(*m_searchPointerEntry))
-      || (view && view == m_list && showsFileCursor() && model.selection().focused)
-      || dragging()
-  );
-}
+void BrowserPage::syncSearchOrder() { m_pointer.syncSearchOrder(); }
 
 bool BrowserPage::completeLocationOnTab(std::uint32_t modifiers) { return m_locationBar.completeOnTab(modifiers); }
-bool BrowserPage::locationSuggestionsContain(float x, float y) const {
-  return !overlay() && m_locationBar.completionsContain(x, y);
-}
+bool BrowserPage::locationSuggestionsContain(float x, float y) const { return m_pointer.suggestionsContain(x, y); }
 bool BrowserPage::inlineRenameTab(bool reverse) { return m_renameController.tabKey(reverse); }
 void BrowserPage::commitInlineRename() { m_renameController.commitOrCancelInline(); }
 bool BrowserPage::sidebarKey(const KeyboardEvent& event) { return m_sidebar.key(event); }
-bool BrowserPage::sidebarOverlays(float x, float y) const { return !overlay() && m_sidebar.drawerContains(x, y); }
+bool BrowserPage::sidebarOverlays(float x, float y) const { return m_pointer.drawerContains(x, y); }
 void BrowserPage::prepareSidebar(float width) {
   m_sidebar.prepareWidth(width);
   // The window arranges the sidebar before this page's layoutFrame(): rebuild a changed Places list now, so the
@@ -661,12 +627,7 @@ void BrowserPage::setForeignDrop(
   m_dragDrop.setForeignDrop(std::move(callback));
 }
 
-bool BrowserPage::popupOwns(wl_surface* surface) const {
-  return m_popup.owns(surface)
-      || m_submenus.owns(surface)
-      || m_dialogDropdown.owns(surface)
-      || m_textMenu.owns(surface);
-}
+bool BrowserPage::popupOwns(wl_surface* surface) const { return m_pointer.popupOwns(surface); }
 
 bool BrowserPage::popupCapturesAllKeys() const {
   const InputArea* focused = m_popup.dispatcher().focusedArea();
@@ -795,7 +756,7 @@ void BrowserPage::prepare(LayoutRect bounds, bool active, bool roundCorner, bool
 }
 
 void BrowserPage::deactivate() {
-  m_swallowedInlineButtons.clear();
+  m_pointer.deactivate();
   m_renameController.commitOrCancelInline();
   m_sidebar.dismissDrawer();
   m_dragDrop.clearExternalDrop();
@@ -903,166 +864,7 @@ void BrowserPage::outputChanged(wl_output* output) {
   m_submenus.outputChanged(output);
 }
 
-void BrowserPage::pointer(const PointerEvent& event) {
-  if (m_dialogDropdown.pointer(event) || m_textMenu.pointer(event)) {
-    return;
-  }
-  if (m_popup.surface() != nullptr && event.type == PointerEvent::Type::Button && event.pressed) {
-    const bool inPopup = m_submenus.owns(event.surface)
-        || (m_popup.owns(event.surface)
-            && event.sx >= 0
-            && event.sy >= 0
-            && event.sx < m_popup.surface()->width()
-            && event.sy < m_popup.surface()->height());
-    if (!inPopup) {
-      dispatcher().cancelPointerCapture();
-      m_popup.dispatcher().cancelPointerCapture();
-      if (m_popup.dismissal() == PopupDismiss::OutsideClick) {
-        m_popup.dismiss();
-      }
-      return;
-    }
-    // A grabbing menu ends when its window is activated mid-click, so only dialogs ask for focus.
-    if (m_popup.dismissal() != PopupDismiss::OutsideClick
-        && m_connection.lastKeyboardSurface() != m_surface->wlSurface()
-        && !popupOwns(m_connection.lastKeyboardSurface())) {
-      const std::weak_ptr<int> lifetime = m_lifetime;
-      m_connection.extension<luciole::DesktopIntegration>().requestActivation(
-          event.surface, event.serial, {}, [this, lifetime](const std::string& token) {
-            if (!lifetime.expired() && m_surface != nullptr && !token.empty()) {
-              m_connection.extension<luciole::DesktopIntegration>().activate(token, m_surface->wlSurface());
-            }
-          }
-      );
-    }
-  }
-  auto* input = event.surface == m_surface->wlSurface() ? &dispatcher()
-      : m_popup.owns(event.surface)                     ? &m_popup.dispatcher()
-      : m_submenus.owns(event.surface)                  ? &m_submenus.dispatcher()
-                                                        : nullptr;
-  if (input == nullptr) {
-    return;
-  }
-  const auto x = static_cast<float>(event.sx), y = static_cast<float>(event.sy);
-  if (input == &m_popup.dispatcher()) {
-    m_batchRename.pointer(x, y, event.type == PointerEvent::Type::Motion || event.type == PointerEvent::Type::Enter);
-  }
-  const bool page = input == &dispatcher();
-  if (page && event.type == PointerEvent::Type::Button) {
-    if (event.pressed) {
-      if (m_renameController.editingFile()) {
-        if (m_renameController.inlineContains(x, y)) {
-          // A right press goes on to the text menu.
-          const bool textMenu = event.button == BTN_RIGHT && !m_dragDrop.dragging();
-          if ((event.button != BTN_LEFT && !textMenu) || m_renameController.submittingFile()) {
-            if (!std::ranges::contains(m_swallowedInlineButtons, event.button)) {
-              m_swallowedInlineButtons.push_back(event.button);
-            }
-            return;
-          }
-        } else {
-          m_renameController.commitOrCancelInline();
-        }
-      } else {
-        m_renameController.cancelPendingResume();
-      }
-    } else if (std::erase(m_swallowedInlineButtons, event.button) > 0) {
-      return;
-    }
-  }
-  if (page && locationSuggestionsContain(x, y) && !m_dragDrop.dragging()) {
-    pointerOverlay(*input, event, x, y);
-    return;
-  }
-  if (page && sidebarOverlays(x, y) && !m_dragDrop.dragging()) {
-    if (event.type == PointerEvent::Type::Button && event.pressed && event.button == BTN_MIDDLE && m_workspaceRequest) {
-      (void)openInNewTab(x, y);
-      if (m_sidebar.places().containsScenePoint(x, y)) {
-        return;
-      }
-    }
-    m_dragDrop.trackButton(event);
-    pointerOverlay(*input, event, x, y);
-    if (m_dragDrop.dragging()) {
-      m_dragDrop.updateDrag();
-    }
-    return;
-  }
-  if (page
-      && event.type == PointerEvent::Type::Button
-      && event.pressed
-      && event.button == BTN_MIDDLE
-      && m_workspaceRequest
-      && openInNewTab(x, y)) {
-    return;
-  }
-  if (overlay() && page) {
-    m_dragDrop.trackButton(event);
-    pointerOverlay(*input, event, x, y);
-    return;
-  }
-  m_pointerX = x;
-  m_pointerY = y;
-  if (page && millerPointer(event, x, y)) {
-    return;
-  }
-  if (page) {
-    m_dragDrop.trackButton(event);
-    m_locationBar.pointer(event, x, y);
-  }
-  if (event.type == PointerEvent::Type::Button && event.pressed && page) {
-    m_fileKeys.clearTypeahead();
-  }
-  if (event.type == PointerEvent::Type::Button && event.pressed) {
-    m_popup.setSerial(event.serial);
-    if (page) {
-      m_fileKeys.setKeyboardFocus(false);
-      m_browserDirty = true;
-      m_surface->requestUpdate();
-    }
-  }
-  // After the press bookkeeping above, so a field gets it too, and before the handlers below, which would take
-  // the press from the inline rename editor.
-  if (event.type == PointerEvent::Type::Button
-      && event.pressed
-      && event.button == BTN_RIGHT
-      && !m_dragDrop.dragging()
-      && m_textMenu.press(*input, x, y, event)) {
-    return;
-  }
-  if (page && (m_detailsHeader.release(event, x, y) || m_detailsHeader.contextPress(event, x, y))) {
-    return;
-  }
-  if (page
-      && event.type == PointerEvent::Type::Button
-      && event.pressed
-      && event.button == BTN_RIGHT
-      && m_statusBar.noticeShown()
-      && m_filePane->containsScenePoint(x, y)
-      && !m_detailsHeader.headerContains(x, y)) {
-    m_menuController.openFileMenu(std::nullopt, x, y);
-    return;
-  }
-  if (page
-      && m_dragDrop.dragging()
-      && event.type == PointerEvent::Type::Button
-      && event.button == BTN_LEFT
-      && !event.pressed) {
-    m_dragDrop.finishDrag();
-    return;
-  }
-  if (page && m_locationBar.press(event, x, y)) {
-    return;
-  }
-  dispatchPointer(*input, event, x, y);
-  if (input == &m_submenus.dispatcher() && event.type != PointerEvent::Type::Leave) {
-    m_submenus.pointer();
-  }
-  if (input == &m_popup.dispatcher()
-      && (event.type == PointerEvent::Type::Enter || event.type == PointerEvent::Type::Motion)) {
-    m_submenus.menuHover();
-  }
-}
+void BrowserPage::pointer(const PointerEvent& event) { m_pointer.handle(event); }
 
 std::optional<luciole::FileTooltipTarget> BrowserPage::fileTooltipAt(float x, float y) const {
   if (!m_savedSettings.showFileTooltips
@@ -1112,149 +914,6 @@ std::optional<luciole::FileTooltipTarget> BrowserPage::fileTooltipAt(float x, fl
       .typeLabel = std::string(controller->model().typeLabel(entry->id)),
       .timeFormat = m_savedSettings.presentation.timeFormat,
   };
-}
-
-bool BrowserPage::openInNewTab(float x, float y) {
-  if (sidebarOverlays(x, y)) {
-    if (m_sidebar.visible()) {
-      if (const auto folder = m_sidebar.places().folderAt(x, y)) {
-        m_workspaceRequest(WorkspaceCommand::OpenTab, folder->location);
-      }
-    }
-    return true;
-  }
-  const auto command = (m_connection.keyboardModifiers() & KeyMod::Shift) != 0
-      ? (m_savedSettings.switchToNewTab ? WorkspaceCommand::NewBackgroundTab : WorkspaceCommand::NewTab)
-      : WorkspaceCommand::OpenTab;
-  if (m_list && m_list->containsScenePoint(x, y)) {
-    if (auto index = m_list->itemAtScene(x, y); index && *index < browser().model().rows().size()) {
-      const auto* entry = browser().model().entry(browser().model().rows()[*index]);
-      if (entry && entry->isFolderLink()) {
-        m_workspaceRequest(command, entry->navigationLocation());
-      }
-      return true;
-    }
-  }
-  for (const auto& [location, button] : m_locationBar.breadcrumbs()) {
-    if (button->containsScenePoint(x, y)) {
-      m_workspaceRequest(command, location);
-      return true;
-    }
-  }
-  if (m_sidebar.hasPlaces()) {
-    if (auto folder = m_sidebar.places().folderAt(x, y)) {
-      m_workspaceRequest(command, folder->location);
-      return true;
-    }
-  }
-  return false;
-}
-
-void BrowserPage::pointerOverlay(InputDispatcher& input, const PointerEvent& event, float x, float y) {
-  m_pointerX = x;
-  m_pointerY = y;
-  if (event.type == PointerEvent::Type::Button && event.pressed) {
-    m_popup.setSerial(event.serial);
-  }
-  switch (event.type) {
-  case PointerEvent::Type::Enter:
-    input.pointerEnter(x, y, event.serial);
-    break;
-  case PointerEvent::Type::Leave:
-    input.pointerLeave();
-    break;
-  case PointerEvent::Type::Motion:
-    input.pointerMotion(x, y, event.serial);
-    break;
-  case PointerEvent::Type::Button:
-    input.pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
-    break;
-  case PointerEvent::Type::Axis:
-    input.pointerAxis(
-        x, y, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120, event.axisLines,
-        event.axisGestureSerial
-    );
-    break;
-  }
-  m_surface->requestUpdate();
-}
-
-bool BrowserPage::millerPointer(const PointerEvent& event, float x, float y) {
-  if (m_miller.enabled()
-      && event.type == PointerEvent::Type::Button
-      && event.pressed
-      && !m_renameController.inlineContains(x, y)) {
-    if (const auto column = m_millerView->columnAt(x, y)) {
-      focusMiller(*column, false);
-      m_miller.interact(*column);
-    }
-  }
-  if (m_miller.enabled()
-      && event.type == PointerEvent::Type::Axis
-      && m_filePane->containsScenePoint(x, y)
-      && (event.axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL || m_connection.keyboardModifiers() == KeyMod::Shift)) {
-    InputArea::PointerData data;
-    data.axisSource = event.axisSource;
-    data.axisValue = event.axisValue;
-    data.axisLines = event.axisLines;
-    const float delta = data.scrollDelta(Style::scrollWheelStep);
-    if (std::isfinite(delta)) {
-      m_millerView->scrollBy(delta);
-    }
-    m_surface->requestLayout();
-    return true;
-  }
-  return false;
-}
-
-void BrowserPage::dispatchPointer(InputDispatcher& input, const PointerEvent& event, float x, float y) {
-  const bool page = &input == &dispatcher();
-  switch (event.type) {
-  case PointerEvent::Type::Enter:
-    input.pointerEnter(x, y, event.serial);
-    break;
-  case PointerEvent::Type::Leave:
-    input.pointerLeave();
-    if (page) {
-      m_dragDrop.cancelLocalDrag();
-    }
-    break;
-  case PointerEvent::Type::Motion:
-    input.pointerMotion(x, y, event.serial);
-    if (page) {
-      syncSearchOrder(true);
-    }
-    if (page && m_dragDrop.dragging()) {
-      m_dragDrop.updateDrag();
-    }
-    break;
-  case PointerEvent::Type::Button:
-    if (page && event.pressed) {
-      syncSearchOrder(true);
-    }
-    input.pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
-    break;
-  case PointerEvent::Type::Axis:
-    if (&input == &m_popup.dispatcher()) {
-      m_submenus.menuScrolled();
-    }
-    if (page
-        && m_view.mode() == luciole::ViewMode::List
-        && m_filePane->containsScenePoint(x, y)
-        && (event.axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL
-            || (event.axis == WL_POINTER_AXIS_VERTICAL_SCROLL && m_connection.keyboardModifiers() == KeyMod::Shift))) {
-      m_detailsHeader.scrollWheel(event);
-      break;
-    }
-    if (page && m_zoom.scroll(event, m_connection.keyboardModifiers())) {
-      break;
-    }
-    input.pointerAxis(
-        x, y, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120, event.axisLines,
-        event.axisGestureSerial
-    );
-    break;
-  }
 }
 
 void BrowserPage::keyboard(const KeyboardEvent& event) {
@@ -1450,7 +1109,7 @@ bool BrowserPage::shortcutKey(const KeyboardEvent& event) {
       && (millerKey(event) || m_fileKeys.listKey(event))) {
     m_renameController.cancelPendingResume();
     m_fileKeys.setKeyboardFocus(true);
-    syncSearchOrder();
+    m_pointer.syncSearchOrder();
     m_browserDirty = true;
     m_surface->requestUpdate();
     return true;
@@ -2006,9 +1665,9 @@ void BrowserPage::requestSync() {
   m_surface->requestUpdate();
 }
 
-float BrowserPage::pointerX() const { return m_pointerX; }
+float BrowserPage::pointerX() const { return m_pointer.x(); }
 
-float BrowserPage::pointerY() const { return m_pointerY; }
+float BrowserPage::pointerY() const { return m_pointer.y(); }
 
 VirtualGridView* BrowserPage::fileList() { return m_list; }
 
@@ -2436,7 +2095,7 @@ void BrowserPage::prepareFrame(bool, bool layout) {
   m_batchRename.onFrame();
   m_renameController.onFrame();
   // A drag can finish outside the window without another hover or focus event.
-  syncSearchOrder();
+  m_pointer.syncSearchOrder();
   if (m_browserDirty) {
     m_browserDirty = false;
     m_renameController.syncPlaceEditors();
@@ -2646,7 +2305,7 @@ std::unique_ptr<Flex> BrowserPage::buildFilePane() {
   miller->setVisible(false);
   miller->setParticipatesInLayout(false);
   miller->modifiers = [this] { return m_connection.keyboardModifiers(); };
-  miller->keyboardFocus = [this] { return showsFileCursor(); };
+  miller->keyboardFocus = [this] { return m_fileKeys.showsCursor(); };
   miller->cut = [this](const luciole::Location& location) { return m_clipboard.isCut(location); };
   miller->focus = [this](std::size_t index) { focusMiller(index); };
   miller->activate = [this](luciole::EntryId id) {
@@ -2766,14 +2425,6 @@ void BrowserPage::prepareOverlay() {
 }
 
 Node& BrowserPage::sceneRoot() { return *m_root; }
-
-bool BrowserPage::showsFileCursor() const {
-  // The cursor shows only after keyboard input, like every focus indicator.
-  return m_fileKeys.keyboardFocus()
-      && InputDispatcher::keyboardModality()
-      && m_list != nullptr
-      && m_list->focusArea()->focused();
-}
 
 void BrowserPage::focusFileList() {
   // The window has one focus: an inactive pane must not take it from the active one.
