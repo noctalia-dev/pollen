@@ -16,7 +16,7 @@
 #include "fs/archive_type.h"
 #include "fs/filename.h"
 #include "i18n/i18n.h"
-#include "operations/archive_service.h"
+#include "operations/archive/archive_service.h"
 #include "platform/desktop_integration.h"
 #include "platform/file_launcher.h"
 #include "render/scene/input_area.h"

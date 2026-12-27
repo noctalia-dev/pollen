@@ -4,9 +4,9 @@
 #include "fs/transfer_types.h"
 #include "operations/create_service.h"
 #include "operations/empty_trash_service.h"
-#include "operations/provider_item.h"
 #include "operations/rename_service.h"
-#include "operations/transfer_service.h"
+#include "operations/transfer/provider_item.h"
+#include "operations/transfer/transfer_service.h"
 #include "operations/trash_item.h"
 #include "tests/test_check.h"
 

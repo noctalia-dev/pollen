@@ -12,7 +12,7 @@
 #include "fs/file_query.h"
 #include "fs/gio_ptr.h"
 #include "i18n/i18n.h"
-#include "operations/permission_service.h"
+#include "operations/permission/permission_service.h"
 #include "platform/desktop_integration.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/browser/file_icon.h"

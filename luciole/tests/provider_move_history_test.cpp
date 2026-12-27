@@ -1,8 +1,8 @@
 #include "event_loop/glib_poll_source.h"
 #include "fs/gio_interop.h"
-#include "operations/copy_receipt.h"
-#include "operations/move_receipt.h"
-#include "operations/provider_transfer.h"
+#include "operations/history/copy_receipt.h"
+#include "operations/history/move_receipt.h"
+#include "operations/transfer/provider_transfer.h"
 #include "tests/test_check.h"
 
 #include <algorithm>

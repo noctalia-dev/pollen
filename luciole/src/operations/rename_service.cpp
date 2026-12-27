@@ -5,7 +5,7 @@
 #include "fs/posix_fd.h"
 #include "fs/system_mounts.h"
 #include "i18n/i18n.h"
-#include "operations/provider_item.h"
+#include "operations/transfer/provider_item.h"
 
 #include <cerrno>
 #include <fcntl.h>

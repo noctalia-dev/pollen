@@ -2,7 +2,7 @@
 
 #include "fs/file_error.h"
 #include "fs/location.h"
-#include "operations/rename_receipt.h"
+#include "operations/history/rename_receipt.h"
 
 #include <functional>
 #include <memory>

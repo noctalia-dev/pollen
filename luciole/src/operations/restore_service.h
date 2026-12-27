@@ -2,7 +2,7 @@
 
 #include "fs/directory_session.h"
 #include "fs/file_error.h"
-#include "operations/transfer_service.h"
+#include "operations/transfer/transfer_service.h"
 
 #include <optional>
 

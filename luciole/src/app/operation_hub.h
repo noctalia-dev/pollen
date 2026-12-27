@@ -2,14 +2,14 @@
 
 #include "app/job_activity.h"
 #include "browser/job_routing.h"
-#include "operations/archive_service.h"
+#include "operations/archive/archive_service.h"
 #include "operations/batch_rename_service.h"
 #include "operations/create_service.h"
 #include "operations/empty_trash_service.h"
-#include "operations/permission_service.h"
+#include "operations/permission/permission_service.h"
 #include "operations/rename_service.h"
 #include "operations/restore_service.h"
-#include "operations/transfer_service.h"
+#include "operations/transfer/transfer_service.h"
 #include "operations/trash_service.h"
 
 #include <chrono>

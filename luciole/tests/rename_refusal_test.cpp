@@ -2,9 +2,9 @@
 #include "fs/atomic_file.h"
 #include "operations/create_service.h"
 #include "operations/rename_service.h"
-#include "operations/transfer_copy.h"
-#include "operations/transfer_service.h"
-#include "operations/transfer_writeback.h"
+#include "operations/transfer/transfer_copy.h"
+#include "operations/transfer/transfer_service.h"
+#include "operations/transfer/transfer_writeback.h"
 #include "tests/test_check.h"
 
 #include <atomic>

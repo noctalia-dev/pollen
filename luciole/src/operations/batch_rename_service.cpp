@@ -7,7 +7,7 @@
 #include "fs/posix_fd.h"
 #include "fs/system_mounts.h"
 #include "i18n/i18n.h"
-#include "operations/history_mount.h"
+#include "operations/history/history_mount.h"
 
 #include <algorithm>
 #include <array>

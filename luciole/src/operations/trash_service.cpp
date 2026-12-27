@@ -5,8 +5,8 @@
 #include "fs/posix_fd.h"
 #include "fs/system_mounts.h"
 #include "i18n/i18n.h"
+#include "operations/history/trash_receipt.h"
 #include "operations/trash_item.h"
-#include "operations/trash_receipt.h"
 
 #include <algorithm>
 #include <atomic>

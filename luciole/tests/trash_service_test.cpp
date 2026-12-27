@@ -4,7 +4,7 @@
 #include "fs/gio_ptr.h"
 #include "fs/recursive_search.h"
 #include "operations/empty_trash_service.h"
-#include "operations/trash_receipt.h"
+#include "operations/history/trash_receipt.h"
 #include "operations/trash_service.h"
 #include "tests/test_check.h"
 #include "timestamp_fixture.h"

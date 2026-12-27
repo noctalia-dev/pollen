@@ -2,12 +2,12 @@
 
 #include "fs/background_job.h"
 #include "i18n/i18n.h"
-#include "operations/copy_receipt.h"
-#include "operations/create_receipt.h"
-#include "operations/history_mount.h"
-#include "operations/move_receipt.h"
-#include "operations/transfer_pacing.h"
-#include "operations/trash_receipt.h"
+#include "operations/history/copy_receipt.h"
+#include "operations/history/create_receipt.h"
+#include "operations/history/history_mount.h"
+#include "operations/history/move_receipt.h"
+#include "operations/history/trash_receipt.h"
+#include "operations/transfer/transfer_pacing.h"
 
 #include <algorithm>
 #include <array>

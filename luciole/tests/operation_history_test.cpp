@@ -1,6 +1,6 @@
 #include "app/operation_hub.h"
 #include "fs/gio_interop.h"
-#include "operations/copy_receipt.h"
+#include "operations/history/copy_receipt.h"
 #include "tests/test_check.h"
 
 #include <algorithm>

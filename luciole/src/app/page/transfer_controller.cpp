@@ -13,7 +13,7 @@
 #include "fs/filename.h"
 #include "fs/gio_ptr.h"
 #include "i18n/i18n.h"
-#include "operations/archive_service.h"
+#include "operations/archive/archive_service.h"
 #include "operations/create_service.h"
 #include "operations/trash_item.h"
 #include "platform/desktop_integration.h"

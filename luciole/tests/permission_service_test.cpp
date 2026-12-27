@@ -1,8 +1,8 @@
 #include "event_loop/glib_poll_source.h"
 #include "fs/filename.h"
 #include "fs/gio_interop.h"
-#include "operations/permission_jobs.h"
-#include "operations/permission_service.h"
+#include "operations/permission/permission_jobs.h"
+#include "operations/permission/permission_service.h"
 #include "tests/test_check.h"
 
 #include <acl/libacl.h>

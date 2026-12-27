@@ -1,6 +1,6 @@
 #pragma once
 
-#include "operations/permission_service.h"
+#include "operations/permission/permission_service.h"
 #include "ui/controls/flex.h"
 
 #include <array>

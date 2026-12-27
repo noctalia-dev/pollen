@@ -5,9 +5,9 @@
 #include "fs/gio_interop.h"
 #include "fs/gio_ptr.h"
 #include "fs/posix_fd.h"
-#include "operations/copy_receipt.h"
-#include "operations/transfer_pacing.h"
-#include "operations/transfer_writeback.h"
+#include "operations/history/copy_receipt.h"
+#include "operations/transfer/transfer_pacing.h"
+#include "operations/transfer/transfer_writeback.h"
 #include "operations/trash_item.h"
 #include "tests/test_check.h"
 
