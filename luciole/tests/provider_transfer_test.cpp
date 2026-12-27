@@ -1,5 +1,6 @@
 #include "event_loop/glib_poll_source.h"
 #include "fs/gio_interop.h"
+#include "local_device.h"
 #include "operations/history/copy_receipt.h"
 #include "operations/history/history_revisions.h"
 #include "operations/transfer/provider_transfer.h"
@@ -1327,6 +1328,42 @@ namespace {
     }
     removeTree(root);
   }
+  // The checks for a connected device, against one whose files are a local folder.
+  void localDevice(const fs::path& root) {
+    LocalDevice phone(root / "storage");
+    const auto storage = Location::fromUri("mtp://TestPhone/Storage");
+    const auto local = root / "local";
+    fs::create_directories(local);
+    deviceTransfers(storage, local);
+
+    // Replacing deletes the old file first. When the device then refuses the new one, the old one is kept locally.
+    write(local / "photo.jpg", "new photo");
+    write(phone.storage() / "photo.jpg", "old photo");
+    const auto source = Location::fromPath((local / "photo.jpg").native());
+    TransferService refused;
+    TEST_CHECK(refused.start({{source}, storage, Move}));
+    wait(refused, [&](const auto&) {
+      phone.setFull(true);
+      return Replace;
+    });
+    const auto& result = refused.results().front();
+    TEST_CHECK(result.outcome == Partial && result.error && read(local / "photo.jpg") == "new photo");
+    const auto start = result.error->message.find("file://");
+    TEST_CHECK(start != std::string::npos);
+    auto uri = result.error->message.substr(start);
+    uri.resize(std::min(uri.size(), uri.find_first_of(" \n")));
+    const fs::path kept(*Location::fromUri(uri).nativePath());
+    TEST_CHECK(read(kept) == "old photo");
+    fs::remove_all(kept.parent_path().parent_path());
+
+    // A refused new file changes nothing.
+    TransferService full;
+    write(local / "other.jpg", "other photo");
+    TEST_CHECK(full.start({{Location::fromPath((local / "other.jpg").native())}, storage, Move}));
+    wait(full);
+    TEST_CHECK(full.results().front().error && read(local / "other.jpg") == "other photo");
+    TEST_CHECK(!fs::exists(phone.storage() / "other.jpg"));
+  }
   void afcLocations() {
     const auto media = Location::fromUri("afc://Phone/");
     const auto documents = Location::fromUri("afc://Phone:3/");
@@ -1508,6 +1545,7 @@ int main(int argc, char** argv) {
     downloadHistory(root / "history", Location::fromPath((root / "remote-history").native()), root / "remote-history");
     downloadFailureProofs(root / "history-failures");
     incrementalDownloads(root / "incremental");
+    localDevice(root / "device");
     providerWriteback(root / "writeback");
     moveSourceRemovalFailure(root / "move-removal-failure");
     for (const auto* uri : {"trash:///file", "https://example.invalid/a", "sftp://user:secret@example.invalid/a"}) {

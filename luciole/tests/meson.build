@@ -74,7 +74,7 @@ _luciole_test_table = [
   {'name': 'permission-service', 'deps': [_luciole_operations_dep, _luciole_event_loop_dep], 'env': _luciole_gio_env},
   {'name': 'provider-move-history', 'deps': [_luciole_operations_dep, _luciole_event_loop_dep], 'timeout': 60, 'env': _luciole_gio_env},
   {'name': 'provider-copy-history', 'deps': [_luciole_operations_dep, _luciole_event_loop_dep], 'timeout': 60, 'env': _luciole_gio_env, 'wrapper': files('provider_copy_history_test.py')},
-  {'name': 'provider-transfer', 'deps': [_luciole_operations_dep, _luciole_event_loop_dep], 'env': _luciole_gio_env},
+  {'name': 'provider-transfer', 'deps': [_luciole_operations_dep, _luciole_event_loop_dep], 'env': _luciole_gio_env, 'sources': files('local_device.cpp')},
   {'name': 'transfer-service', 'deps': [_luciole_operations_dep, _luciole_event_loop_dep], 'timeout': 90, 'env': _luciole_gio_env},
   {'name': 'places', 'deps': [_luciole_browser_dep, _luciole_event_loop_dep], 'env': _luciole_gio_env},
   {'name': 'places-sidebar', 'deps': [_luciole_ui_dep, _luciole_event_loop_dep], 'env': _luciole_gio_env},
@@ -116,6 +116,7 @@ _luciole_test_table = [
   {'name': 'text-edit-menu', 'deps': [_luciole_ui_dep]},
 ]
 
+_luciole_provider_exes = {}
 foreach _luciole_entry : _luciole_test_table
   _luciole_name = _luciole_entry['name']
   _luciole_local_gio = 'GIO_USE_VFS=local' in _luciole_entry.get('env', [])
@@ -134,6 +135,9 @@ foreach _luciole_entry : _luciole_test_table
   else
     test(_luciole_name, _luciole_test_exe, suite: 'luciole', timeout: _luciole_entry.get('timeout', 30), env: _luciole_entry.get('env', []), depends: _luciole_entry.get('depends', []))
   endif
+  if _luciole_name.startswith('provider-')
+    _luciole_provider_exes += {_luciole_name: _luciole_test_exe}
+  endif
   if _luciole_name == 'posix-rename'
     foreach _luciole_suffix, _luciole_error : {'without-rename-flags': 'EINVAL', 'without-renameat2': 'ENOSYS'}
       test(_luciole_name + '-' + _luciole_suffix, _luciole_test_exe, suite: 'luciole',
@@ -143,6 +147,17 @@ foreach _luciole_entry : _luciole_test_table
     endforeach
   endif
 endforeach
+
+# The provider suites once more, over a real SFTP connection. Skipped where sshd or GVfs is missing.
+test('sftp-provider', _luciole_python, suite: 'luciole',
+  args: [
+    files('sftp_provider_test.py'),
+    _luciole_provider_exes['provider-copy-history'],
+    _luciole_provider_exes['provider-move-history'],
+    _luciole_provider_exes['provider-transfer'],
+  ],
+  timeout: 120,
+)
 
 test('headless-cli', _luciole_python, suite: 'luciole',
   args: [files('cli_test.py'), luciole_exe, meson.project_version()],
