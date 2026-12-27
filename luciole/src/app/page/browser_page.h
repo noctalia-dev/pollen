@@ -2,7 +2,6 @@
 
 #include "app/operation_hub.h"
 #include "app/page/about_controller.h"
-#include "app/page/active_popup.h"
 #include "app/page/application_chooser_controller.h"
 #include "app/page/archive_controller.h"
 #include "app/page/batch_rename_controller.h"
@@ -19,6 +18,7 @@
 #include "app/page/mount_controller.h"
 #include "app/page/operations_controller.h"
 #include "app/page/page_context.h"
+#include "app/page/page_popup.h"
 #include "app/page/preview_controller.h"
 #include "app/page/program_controller.h"
 #include "app/page/properties_controller.h"
@@ -66,7 +66,6 @@
 #include "ui/controls/separator.h"
 #include "ui/controls/tooltip_presenter.h"
 #include "ui/dialogs/name_dialog.h"
-#include "wayland/popup_surface.h"
 #include "wayland/text_input_service.h"
 #include "wayland/toplevel_surface.h"
 #include "wayland/wayland_connection.h"
@@ -81,7 +80,7 @@
 #include <string>
 #include <utility>
 
-class BrowserPage final : public PageContext, public OperationHub::Owner {
+class BrowserPage final : public PageContext, public OperationHub::Owner, private PagePopupHost {
 public:
   using Action = luciole::BrowserAction;
 
@@ -188,7 +187,6 @@ public:
   void setWorkspaceRequest(std::function<void(WorkspaceCommand, std::optional<luciole::Location>)> callback);
   void configurationChanged();
   void setHasOther(std::function<bool()> callback);
-  void setPopupAvailable(std::function<bool()> callback);
   void setForeignDrop(std::function<std::optional<std::pair<luciole::Location, LayoutRect>>(float, float)> callback);
   bool popupOwns(wl_surface* surface) const;
   bool popupCapturesAllKeys() const;
@@ -235,16 +233,12 @@ public:
   void pointer(const PointerEvent& event);
 
   void keyboard(const KeyboardEvent& event);
+  PagePopup& popups() override;
 
 private:
   // The preview preference of this window kind: file picker windows remember theirs separately.
   bool previewEnabled() const;
   void togglePreview();
-  void
-  openPopup(std::unique_ptr<Flex> scene, ContextMenuControl* menu, PopupSurfaceConfig config, PopupDismiss dismiss);
-  PopupSurfaceConfig dialogGeometry(Flex& content);
-  // Resizes, positions and arranges the dialog frame on its surface for the current window.
-  void layoutDialogFrame();
   luciole::ActionContext actionContext() const;
   luciole::ActionContext actionContextExcluding(const OperationJob* ignoreJob) const;
   luciole::ActionRequest actionRequest(bool withTargets) const override;
@@ -287,7 +281,6 @@ private:
   bool visible() const override;
   bool active() const override;
   bool thumbnailsPaused() const override;
-  bool popupAvailable() override;
   void prepareOverlay() override;
   Node& sceneRoot() override;
   const luciole::BrowserSettings& settings() const override;
@@ -327,10 +320,6 @@ private:
 
   void applySettings(const luciole::BrowserSettings& settings, bool force) override;
   void setSearchRecursive(bool recursive) override;
-
-  void
-  showDialog(std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss = PopupDismiss::Explicit) override;
-  float dialogWidth(DialogWidth width) const override;
 
   void cancelDrag() override;
 
@@ -392,23 +381,23 @@ private:
   void openToolbarMenuAt(float sceneX, float sceneY);
   std::unique_ptr<Flex> buildFilePane();
 
-  void dismissPopup() override;
-  void closePopup() override;
+  luciole::WindowSurface& popupParent() override;
+  InputDispatcher& popupParentDispatcher() override;
+  void popupOpening(ContextMenuControl* menu) override;
+  void popupClosing() override;
+  void popupReleased() override;
+  void popupFocusChanged(InputArea* focused) override;
+  DialogWidth dialogTier(DialogWidth tier) const override;
+  void measuringDialog(float width, bool widthChanged) override;
+  void popupFrameStarting() override;
+  void arrangingPopup() override;
+  void popupArranged(Renderer& renderer) override;
 
-  void showPopup(
-      std::unique_ptr<Flex> root, ContextMenuControl* menu, LayoutRect anchor, float width, float height,
-      bool alignLeft = false
-  ) override;
   void showContextMenu(
       std::vector<ContextMenuControlEntry> entries, std::function<void(int)> action, LayoutRect anchor
   ) override;
-  PopupSurface* popupSurface() override;
-  InputDispatcher& popupDispatcher() override;
-  ActivePopup& activePopup() override;
   DialogDropdown& dialogDropdown() override;
   ContextMenuControl* contextMenu() override;
-  std::uint32_t popupSerial() override;
-  float popupMaxHeight() const override;
   luciole::WaylandTextClipboard& clipboard() override;
   luciole::WindowSurface& surface() override;
   InputDispatcher& dispatcher() override;
@@ -449,10 +438,6 @@ private:
   luciole::FileViewAdapter m_gridAdapter;
   luciole::ViewPreferenceWriter& m_preferences;
   luciole::BrowserSettings m_savedSettings;
-  // The open dialog's tier; unset while a menu or nothing is shown.
-  std::optional<DialogWidth> m_dialogTier;
-  std::optional<std::pair<int, int>> m_dialogPosition;
-  bool m_dialogResizePending = false;
   luciole::PinService& m_pins;
   luciole::FolderViewService* m_folderViews; // nullptr in file pickers, which keep their own sort and view mode.
   luciole::DriveMonitor& m_drives;
@@ -464,7 +449,6 @@ private:
   float m_pointerX = 0;
   float m_pointerY = 0;
   std::optional<luciole::EntryId> m_searchPointerEntry;
-  std::uint32_t m_popupSerial = 0;
   Flex* m_filePane = nullptr;
   OperationHub& m_hub;
   PageJobs m_jobs;
@@ -553,7 +537,7 @@ private:
   bool m_visible = false, m_active = false, m_windowVisible = true;
   luciole::TabId m_workspaceId;
   std::uint64_t m_nextFocusKey = 0;
-  std::function<bool()> m_popupAvailable, m_hasOther;
+  std::function<bool()> m_hasOther;
   std::optional<luciole::ActionRequest> m_pendingWorkspaceRequest;
   std::function<void(luciole::JobId, bool)> m_operationRequest;
   std::optional<std::pair<luciole::JobId, bool>> m_pendingOperation;
@@ -573,9 +557,6 @@ private:
   Button* m_emptyTrashButton = nullptr;
   Button* m_closePaneButton = nullptr;
   bool m_browserDirty = true;
-  std::unique_ptr<PopupSurface> m_popupSurface;
-  PopupDismiss m_popupDismiss = PopupDismiss::OutsideClick;
-  ActivePopup m_activePopup;
-  InputDispatcher m_popupDispatcher;
+  PagePopup m_popup{*this, m_connection, m_renderer, m_textInput, m_animations};
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
 };

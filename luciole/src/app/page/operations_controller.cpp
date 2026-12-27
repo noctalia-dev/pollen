@@ -34,8 +34,8 @@ std::unique_ptr<Button> OperationsController::buildButton() {
        // A file picker starts no file jobs; progress of browsing windows does not belong in it.
        .visible = !m_page.choosing(),
        .onClick = [this] {
-         if (m_page.activePopup().kind() == ActivePopup::Kind::Operations) {
-           m_page.dismissPopup();
+         if (m_page.popups().content().kind() == ActivePopup::Kind::Operations) {
+           m_page.popups().dismiss();
          } else {
            open();
          }
@@ -239,9 +239,9 @@ void OperationsController::onFrame() {
     m_count = activities.size();
     m_clear->setEnabled(std::ranges::any_of(activities, [](const auto& item) { return item.finished; }));
     if (m_view->sync(std::move(activities))) {
-      m_page.popupDispatcher().cancelPointerCapture();
+      m_page.popups().dispatcher().cancelPointerCapture();
     }
-    m_page.popupSurface()->requestLayout();
+    m_page.popups().surface()->requestLayout();
   }
   // Progress is only drawn by the popover and the toolbar button's bar.
   const bool polling = progressing && (m_view || m_button->visible());
@@ -253,7 +253,7 @@ void OperationsController::onFrame() {
 }
 
 void OperationsController::open() {
-  if (!m_page.popupAvailable()) {
+  if (!m_page.popups().available()) {
     return;
   }
   const auto activities = m_hub.activities();
@@ -261,17 +261,17 @@ void OperationsController::open() {
   auto view = std::make_unique<OperationsView>([this](std::uint64_t id, ActivityAction action) { act(id, action); });
   auto* shown = view.get();
   view->setFocusCallbacks(
-      [this] { return m_view ? m_page.popupDispatcher().focusedArea() : nullptr; },
+      [this] { return m_view ? m_page.popups().dispatcher().focusedArea() : nullptr; },
       [this](InputArea* replacement) {
         if (!m_view) {
           return;
         }
         if (replacement != nullptr) {
-          m_page.popupDispatcher().setFocus(replacement);
+          m_page.popups().dispatcher().setFocus(replacement);
         } else if (m_clear && m_clear->enabled()) {
-          m_page.popupDispatcher().setFocus(m_clear->inputArea());
+          m_page.popups().dispatcher().setFocus(m_clear->inputArea());
         } else {
-          luciole::focusFirstDialogControl(m_page.popupDispatcher());
+          luciole::focusFirstDialogControl(m_page.popups().dispatcher());
         }
       }
   );
@@ -292,36 +292,36 @@ void OperationsController::open() {
   auto root = ui::column(
       {.align = FlexAlign::Stretch},
       luciole::dialogHeader(
-          i18n::tr("jobs.panel.window-title"), "progress", [this] { m_page.dismissPopup(); }, nullptr,
+          i18n::tr("jobs.panel.window-title"), "progress", [this] { m_page.popups().dismiss(); }, nullptr,
           std::move(clearButton)
       ),
       std::move(view)
   );
   luciole::applyDialogStyle(*root);
-  m_page.showPopup(
+  m_page.popups().show(
       std::move(root), nullptr, popupAnchor(), popupWidth(static_cast<float>(m_page.surface().width())),
       popupHeight(activities.size()), true
   );
-  if (!m_page.popupSurface()) {
+  if (!m_page.popups().surface()) {
     return;
   }
   m_parentSize = {m_page.surface().width(), m_page.surface().height()};
   m_view = shown;
   m_clear = clear;
-  m_page.activePopup().bind(ActivePopup::Kind::Operations, [this] { closed(); });
-  m_page.popupDispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focus) {
+  m_page.popups().content().bind(ActivePopup::Kind::Operations, [this] { closed(); });
+  m_page.popups().dispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focus) {
     revealFocus(focus);
-    if (m_page.popupSurface()) {
-      m_page.popupSurface()->requestLayout();
+    if (m_page.popups().surface()) {
+      m_page.popups().surface()->requestLayout();
     }
   });
-  luciole::focusFirstDialogControl(m_page.popupDispatcher());
+  luciole::focusFirstDialogControl(m_page.popups().dispatcher());
   // Opening starts on the rows, not on Clear, which would drop results on a stray Enter.
-  if (m_clear && m_page.popupDispatcher().focusedArea() == m_clear->inputArea()) {
-    (void)m_page.popupDispatcher().cycleTabFocus(false);
-    if (m_page.popupDispatcher().focusedArea() == m_clear->inputArea()
-        || luciole::isDialogClose(m_page.popupDispatcher().focusedArea())) {
-      m_page.popupDispatcher().setFocus(nullptr);
+  if (m_clear && m_page.popups().dispatcher().focusedArea() == m_clear->inputArea()) {
+    (void)m_page.popups().dispatcher().cycleTabFocus(false);
+    if (m_page.popups().dispatcher().focusedArea() == m_clear->inputArea()
+        || luciole::isDialogClose(m_page.popups().dispatcher().focusedArea())) {
+      m_page.popups().dispatcher().setFocus(nullptr);
     }
   }
   markDirty();
@@ -352,7 +352,7 @@ void OperationsController::act(std::uint64_t id, ActivityAction action) {
     m_pendingDetails = id;
     markDirty();
   } else {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
     m_route(id, action == ActivityAction::Retry);
   }
 }
@@ -409,7 +409,7 @@ void OperationsController::details(std::uint64_t id) {
   );
   auto root = ui::column(
       {.align = FlexAlign::Stretch},
-      luciole::dialogHeader(i18n::tr("jobs.details.title"), "info-circle", [this] { m_page.dismissPopup(); }),
+      luciole::dialogHeader(i18n::tr("jobs.details.title"), "info-circle", [this] { m_page.popups().dismiss(); }),
       std::move(body), ui::separator({}),
       ui::row(
           {.justify = FlexJustify::End, .gap = Style::spaceSm},
@@ -433,12 +433,12 @@ void OperationsController::details(std::uint64_t id) {
       )
   );
   luciole::applyDialogStyle(*root);
-  m_page.showDialog(std::move(root), DialogWidth::Medium);
-  if (m_page.popupSurface()) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Medium);
+  if (m_page.popups().surface()) {
     m_detailsScroll = scroll;
     m_infoLabel = info;
     m_reportLabel = label;
-    m_page.activePopup().bind(ActivePopup::Kind::OperationDetails, [this] { closed(); });
+    m_page.popups().content().bind(ActivePopup::Kind::OperationDetails, [this] { closed(); });
   }
 }
 
@@ -446,7 +446,7 @@ void OperationsController::layoutDialog() {
   if (m_view) {
     const auto width = static_cast<std::uint32_t>(popupWidth(static_cast<float>(m_page.surface().width())));
     const auto height = static_cast<std::uint32_t>(popupHeight(m_count));
-    auto* popup = m_page.popupSurface();
+    auto* popup = m_page.popups().surface();
     const bool resized = popup->width() != width || popup->height() != height;
     if (resized) {
       (void)popup->resize(width, height, false);
@@ -473,7 +473,7 @@ void OperationsController::layoutDialog() {
   }
   if (m_reportLabel || m_infoLabel) {
     // The dialog's own width; the popup surface also holds its shadow.
-    const float width = std::max(1.0F, m_page.activePopup().root()->width() - 48.0F);
+    const float width = std::max(1.0F, m_page.popups().content().root()->width() - 48.0F);
     if (m_reportLabel) {
       m_reportLabel->setMaxWidth(width);
     }
@@ -486,7 +486,7 @@ void OperationsController::layoutDialog() {
 void OperationsController::parentConfigured() {
   if (m_view && m_parentSize != std::pair(m_page.surface().width(), m_page.surface().height())) {
     // A toolbar popover closes on window resize; accepted jobs remain independent of its presentation.
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
   }
 }
 

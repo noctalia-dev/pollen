@@ -147,7 +147,7 @@ TrashController::openEmptyTrash(std::optional<std::vector<luciole::DirectoryEntr
   }
   const bool outsideTrash = selection && !selection->empty() && !selection->front().location().isTrash();
   m_page.cancelDrag();
-  const float width = m_page.dialogWidth(DialogWidth::Small);
+  const float width = m_page.popups().dialogWidth(DialogWidth::Small);
   std::string title = i18n::tr("trash.empty.title");
   if (selection) {
     title = selection->size() == 1 ? i18n::tr("trash.confirm.title-named", "name", selection->front().displayName())
@@ -163,7 +163,7 @@ TrashController::openEmptyTrash(std::optional<std::vector<luciole::DirectoryEntr
       ui::button(
           {.text = i18n::tr("common.cancel"),
            .variant = ButtonVariant::Default,
-           .onClick = [this] { m_page.dismissPopup(); }}
+           .onClick = [this] { m_page.popups().dismiss(); }}
       ),
       ui::button(
           {.out = &confirm,
@@ -176,7 +176,7 @@ TrashController::openEmptyTrash(std::optional<std::vector<luciole::DirectoryEntr
   auto root = ui::column(
       {.align = FlexAlign::Stretch},
       luciole::dialogHeader(
-          title, "trash", [this] { m_page.dismissPopup(); }, &titleLabel
+          title, "trash", [this] { m_page.popups().dismiss(); }, &titleLabel
       ),
       ui::label(
           {.out = &message,
@@ -200,11 +200,11 @@ TrashController::openEmptyTrash(std::optional<std::vector<luciole::DirectoryEntr
     titleLabel->setEllipsize(TextEllipsize::Middle);
   }
   luciole::applyDialogStyle(*root);
-  m_page.showDialog(std::move(root), DialogWidth::Small);
-  if (m_page.popupSurface() != nullptr) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Small);
+  if (m_page.popups().surface() != nullptr) {
     m_trashUnavailable = trashUnavailable;
     m_emptyTrashButtonRow = buttonRow;
-    m_page.activePopup().bind(ActivePopup::Kind::EmptyTrash, [this] {
+    m_page.popups().content().bind(ActivePopup::Kind::EmptyTrash, [this] {
       if (const auto job = std::exchange(m_emptyTrash, nullptr)) {
         job->cancel();
       }
@@ -231,21 +231,21 @@ TrashController::openEmptyTrash(std::optional<std::vector<luciole::DirectoryEntr
 }
 
 bool TrashController::key(const KeyboardEvent& event) {
-  if (m_page.activePopup().kind() == ActivePopup::Kind::EmptyTrash
-      && !m_page.popupDispatcher().focusedArea()
+  if (m_page.popups().content().kind() == ActivePopup::Kind::EmptyTrash
+      && !m_page.popups().dispatcher().focusedArea()
       && event.pressed
       && !event.preedit
       && event.modifiers == 0
       && KeySymbol::isEnter(event.sym)) {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
     return true;
   }
-  if (m_page.activePopup().kind() == ActivePopup::Kind::EmptyTrash
+  if (m_page.popups().content().kind() == ActivePopup::Kind::EmptyTrash
       && event.pressed
       && !event.preedit
       && event.modifiers == 0
       && (KeySymbol::isLeft(event.sym) || KeySymbol::isRight(event.sym))) {
-    m_page.popupDispatcher().cycleTabFocusInSubtree(m_emptyTrashButtonRow, KeySymbol::isLeft(event.sym));
+    m_page.popups().dispatcher().cycleTabFocusInSubtree(m_emptyTrashButtonRow, KeySymbol::isLeft(event.sym));
     return true;
   }
   return false;
@@ -258,7 +258,7 @@ void TrashController::confirmEmptyTrash() {
   m_page.jobs().follow(*m_emptyTrash);
   m_emptyTrashConfirm->setEnabled(false);
   m_emptyTrash.reset();
-  m_page.dismissPopup();
+  m_page.popups().dismiss();
 }
 
 void TrashController::onFrame() {
@@ -272,8 +272,8 @@ void TrashController::onFrame() {
         m_page.active()
         && m_page.visible()
         && !m_page.overlay()
-        && !m_page.popupSurface()
-        && m_page.popupAvailable()
+        && !m_page.popups().surface()
+        && m_page.popups().available()
         && !m_page.jobs().busy()
     ) {
       (void)openEmptyTrash(std::exchange(m_unsupportedTargets, {}), true);
@@ -360,7 +360,7 @@ void TrashController::syncEmptyTrash() {
     sizeText = i18n::tr("trash.size.unavailable");
   }
   m_emptyTrashSize->setText(sizeText);
-  m_page.popupSurface()->requestLayout();
+  m_page.popups().surface()->requestLayout();
 }
 
 void TrashController::trashChanged(OperationJob& job) {

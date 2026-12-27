@@ -339,7 +339,7 @@ luciole::FileDropTarget DragDropController::externalDestination(const luciole::L
       payload && std::ranges::any_of(payload->locations, [](const auto& source) { return source.isTrash(); });
   if (!m_page.visible()
       || m_page.overlay()
-      || m_page.popupSurface() != nullptr
+      || m_page.popups().surface() != nullptr
       || (fromTrash
           && (!destination.isNative() || (m_connection.keyboardModifiers() & (KeyMod::Ctrl | KeyMod::Alt)) != 0))
       || (destination == luciole::Location::trash()

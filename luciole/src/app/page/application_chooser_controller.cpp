@@ -37,9 +37,9 @@ ApplicationChooserController::ApplicationChooserController(
 bool ApplicationChooserController::current(const std::shared_ptr<Session>& session) const {
   return m_session == session
       && m_container
-      && m_page.popupSurface()
+      && m_page.popups().surface()
       && m_page.active()
-      && session->generation == m_page.activePopup().generation();
+      && session->generation == m_page.popups().content().generation();
 }
 
 void ApplicationChooserController::show(const luciole::DirectoryEntry& entry) { show(std::vector{entry}); }
@@ -81,7 +81,7 @@ void ApplicationChooserController::show(const std::vector<luciole::DirectoryEntr
       {.align = FlexAlign::Stretch},
       luciole::dialogHeader(
           i18n::trp("launch.chooser.title", static_cast<long>(entries.size())), "apps",
-          [this] { m_page.dismissPopup(); }
+          [this] { m_page.popups().dismiss(); }
       ),
       ui::input(
           {.out = &search,
@@ -138,11 +138,11 @@ void ApplicationChooserController::show(const std::vector<luciole::DirectoryEntr
       )
   );
   luciole::applyDialogStyle(*root);
-  m_page.showDialog(std::move(root), DialogWidth::Medium);
-  if (!m_page.popupSurface()) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Medium);
+  if (!m_page.popups().surface()) {
     return;
   }
-  m_page.activePopup().bind(ActivePopup::Kind::Applications, [this] {
+  m_page.popups().content().bind(ActivePopup::Kind::Applications, [this] {
     m_searchDelay.stop();
     m_launcher.cancelApplications();
     m_session.reset();
@@ -154,7 +154,7 @@ void ApplicationChooserController::show(const std::vector<luciole::DirectoryEntr
     m_default = nullptr;
     m_error = nullptr;
   });
-  session->generation = m_page.activePopup().generation();
+  session->generation = m_page.popups().content().generation();
   m_session = std::move(session);
   m_container = choices;
   m_scroll = choiceScroll;
@@ -162,7 +162,7 @@ void ApplicationChooserController::show(const std::vector<luciole::DirectoryEntr
   m_other = other;
   m_default = useDefault;
   m_error = error;
-  m_page.popupDispatcher().setFocus(m_search->inputArea());
+  m_page.popups().dispatcher().setFocus(m_search->inputArea());
   load();
 }
 
@@ -236,14 +236,14 @@ void ApplicationChooserController::populate(const std::shared_ptr<Session>& sess
     m_container->addChild(ui::label({.text = i18n::tr("launch.chooser.too-many"), .maxLines = 2}));
   }
   m_scroll->requestScrollToOffset(0);
-  m_page.popupSurface()->requestLayout();
+  m_page.popups().surface()->requestLayout();
 }
 
 void ApplicationChooserController::showError(const std::string& message) {
   m_error->setText(message);
   m_error->setVisible(!message.empty());
   m_error->setParticipatesInLayout(!message.empty());
-  m_page.popupSurface()->requestLayout();
+  m_page.popups().surface()->requestLayout();
 }
 
 void ApplicationChooserController::choose(
@@ -258,7 +258,7 @@ void ApplicationChooserController::choose(
   }
   if (!session->useDefault) {
     m_launcher.openWith(session->locations, app);
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
     return;
   }
   session->submitting = true;
@@ -274,7 +274,7 @@ void ApplicationChooserController::choose(
     }
     if (error.empty() && m_page.actionState(luciole::BrowserAction::OpenWith, session->request).enabled) {
       m_launcher.openWith(session->locations, app);
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
       return;
     }
     session->submitting = false;

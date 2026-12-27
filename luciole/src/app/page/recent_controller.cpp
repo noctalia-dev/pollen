@@ -31,23 +31,23 @@ void RecentController::remove(const std::vector<luciole::DirectoryEntry>& items)
 
 void RecentController::openClear() {
   m_page.cancelDrag();
-  const float width = m_page.dialogWidth(DialogWidth::Small);
+  const float width = m_page.popups().dialogWidth(DialogWidth::Small);
   auto root = ui::column(
       {.align = FlexAlign::Stretch},
-      luciole::dialogHeader(i18n::tr("sidebar.recent.clear-title"), "clear-all", [this] { m_page.dismissPopup(); }),
+      luciole::dialogHeader(i18n::tr("sidebar.recent.clear-title"), "clear-all", [this] { m_page.popups().dismiss(); }),
       ui::label({.text = i18n::tr("sidebar.recent.clear-hint"), .maxWidth = width - 24.0F, .maxLines = 4}),
       ui::row(
           {.align = FlexAlign::Center, .justify = FlexJustify::End, .gap = Style::spaceSm},
           ui::button(
               {.text = i18n::tr("common.cancel"),
                .variant = ButtonVariant::Default,
-               .onClick = [this] { m_page.dismissPopup(); }}
+               .onClick = [this] { m_page.popups().dismiss(); }}
           ),
           ui::button(
               {.text = i18n::tr("sidebar.recent.clear-action"),
                .variant = ButtonVariant::Destructive,
                .onClick = [this] {
-                 m_page.dismissPopup();
+                 m_page.popups().dismiss();
                  m_recent.clear([this, lifetime = std::weak_ptr(m_lifetime)](const std::string& error) {
                    if (!lifetime.expired()) {
                      finished(error);
@@ -58,9 +58,9 @@ void RecentController::openClear() {
       )
   );
   luciole::applyDialogStyle(*root);
-  m_page.showDialog(std::move(root), DialogWidth::Small);
-  if (m_page.popupSurface() != nullptr) {
-    m_page.activePopup().bind(ActivePopup::Kind::ClearRecent, [] {});
+  m_page.popups().showDialog(std::move(root), DialogWidth::Small);
+  if (m_page.popups().surface() != nullptr) {
+    m_page.popups().content().bind(ActivePopup::Kind::ClearRecent, [] {});
   }
 }
 

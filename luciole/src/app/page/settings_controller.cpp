@@ -37,7 +37,7 @@ void SettingsController::onFrame() {
     }
     if (m_view) {
       sync();
-      if (auto* surface = m_page.popupSurface()) {
+      if (auto* surface = m_page.popups().surface()) {
         surface->requestLayout();
       }
     }
@@ -66,36 +66,36 @@ void SettingsController::teardown() {
 
 void SettingsController::toggle() {
   if (m_view) {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
     return;
   }
   auto root = std::make_unique<SettingsDialog>(
       [this](luciole::OverrideEdit edit) {
         m_preferences.submit({std::move(edit)});
-        if (auto* surface = m_page.popupSurface()) {
+        if (auto* surface = m_page.popups().surface()) {
           surface->requestLayout();
         }
       },
-      [this] { m_preferences.resetAll(); }, [this] { m_page.dismissPopup(); }, [this] { m_clearThumbnails(); },
+      [this] { m_preferences.resetAll(); }, [this] { m_page.popups().dismiss(); }, [this] { m_clearThumbnails(); },
       m_page.surface().supportsSSD()
   );
   root->setPopupContext(&m_page.dialogDropdown());
   m_view = root.get();
   sync();
-  m_view->setCompact(m_page.dialogWidth(DialogWidth::Large) < 720.0F);
-  m_page.showDialog(std::move(root), DialogWidth::Large);
-  if (!m_page.popupSurface()) {
+  m_view->setCompact(m_page.popups().dialogWidth(DialogWidth::Large) < 720.0F);
+  m_page.popups().showDialog(std::move(root), DialogWidth::Large);
+  if (!m_page.popups().surface()) {
     m_view = nullptr;
     return;
   }
-  m_page.activePopup().bind(ActivePopup::Kind::Settings, [this] { teardown(); });
-  m_page.popupDispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focused) {
+  m_page.popups().content().bind(ActivePopup::Kind::Settings, [this] { teardown(); });
+  m_page.popups().dispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focused) {
     if (m_view) {
       m_view->reveal(focused);
-      m_page.popupSurface()->requestLayout();
+      m_page.popups().surface()->requestLayout();
     }
   });
-  m_page.popupDispatcher().setFocus(m_page.popupDispatcher().firstTabFocusUnder(m_view->navigation()));
+  m_page.popups().dispatcher().setFocus(m_page.popups().dispatcher().firstTabFocusUnder(m_view->navigation()));
 }
 
 bool SettingsController::key(const KeyboardEvent& event) {
@@ -103,17 +103,17 @@ bool SettingsController::key(const KeyboardEvent& event) {
     return false;
   }
   // While a keybind recorder is capturing, its input area owns the keys, including Cancel and Tab.
-  if (auto* focused = m_page.popupDispatcher().focusedArea(); focused && focused->capturesAllKeys()) {
+  if (auto* focused = m_page.popups().dispatcher().focusedArea(); focused && focused->capturesAllKeys()) {
     focused->dispatchKey(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
     return true;
   }
   if (event.pressed && luciole::shortcutMatches(luciole::BrowserAction::Settings, event.sym, event.modifiers)) {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
     return true;
   }
   // Ctrl+F, or typing anywhere but a text field, goes to the search field.
   if (event.pressed && !event.preedit) {
-    auto& dispatcher = m_page.popupDispatcher();
+    auto& dispatcher = m_page.popups().dispatcher();
     auto* focused = dispatcher.focusedArea();
     const bool typing = (focused == nullptr || focused->textInputClient() == nullptr)
         && (event.modifiers & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) == 0
@@ -124,7 +124,7 @@ bool SettingsController::key(const KeyboardEvent& event) {
       if (typing) {
         dispatcher.keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
       }
-      m_page.popupSurface()->requestLayout();
+      m_page.popups().surface()->requestLayout();
       return true;
     }
   }

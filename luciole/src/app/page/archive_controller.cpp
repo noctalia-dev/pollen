@@ -422,18 +422,18 @@ void ArchiveController::openDialog(
             m_preferences.submit(edits);
           }
         }
-        m_page.dismissPopup();
+        m_page.popups().dismiss();
         return {};
       },
-      [this] { m_page.dismissPopup(); }, archiveCount, m_page.settings().archiveFormat,
+      [this] { m_page.popups().dismiss(); }, archiveCount, m_page.settings().archiveFormat,
       m_page.settings().archiveCompressionLevel
   );
   auto* dialog = root.get();
-  m_page.showDialog(std::move(root), DialogWidth::Medium);
-  if (m_page.popupSurface()) {
-    m_page.popupDispatcher().setFocus(dialog->focusArea());
-    m_page.popupDispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focused) {
-      if (auto* form = dynamic_cast<ArchiveDialog*>(m_page.activePopup().root())) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Medium);
+  if (m_page.popups().surface()) {
+    m_page.popups().dispatcher().setFocus(dialog->focusArea());
+    m_page.popups().dispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focused) {
+      if (auto* form = dynamic_cast<ArchiveDialog*>(m_page.popups().content().root())) {
         form->reveal(focused);
       }
     });
@@ -441,7 +441,7 @@ void ArchiveController::openDialog(
 }
 
 void ArchiveController::syncPassword() {
-  if (!m_page.popupAvailable()) {
+  if (!m_page.popups().available()) {
     return;
   }
   if (m_passwordDialog) {
@@ -449,11 +449,11 @@ void ArchiveController::syncPassword() {
     const auto pending = job ? job->service<luciole::ArchiveService>().passwordRequest() : std::nullopt;
     if (!pending || pending->id != m_passwordDialog->request) {
       m_passwordDialog.reset();
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
     }
     return;
   }
-  if (m_page.popupSurface()) {
+  if (m_page.popups().surface()) {
     return;
   }
   auto* job = m_page.jobs().oldest([](const OperationJob& candidate) {
@@ -471,25 +471,25 @@ void ArchiveController::syncPassword() {
         auto* owner = m_page.jobs().find(active.job);
         if (owner && owner->service<luciole::ArchiveService>().providePassword(active.request, std::move(password))) {
           m_passwordDialog.reset();
-          m_page.dismissPopup();
+          m_page.popups().dismiss();
           return true;
         }
         return false;
       },
-      [this] { m_page.dismissPopup(); }, request->format
+      [this] { m_page.popups().dismiss(); }, request->format
   );
   auto* dialog = root.get();
-  m_page.showDialog(std::move(root), DialogWidth::Small);
-  if (m_page.popupSurface()) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Small);
+  if (m_page.popups().surface()) {
     m_passwordDialog = active;
-    m_page.activePopup().bind(ActivePopup::Kind::ArchivePassword, [this] {
+    m_page.popups().content().bind(ActivePopup::Kind::ArchivePassword, [this] {
       if (const auto isActive = std::exchange(m_passwordDialog, std::nullopt)) {
         if (auto* owner = m_page.jobs().find(isActive->job)) {
           owner->cancel();
         }
       }
     });
-    m_page.popupDispatcher().setFocus(dialog->focusArea());
+    m_page.popups().dispatcher().setFocus(dialog->focusArea());
   } else {
     job->cancel();
   }
@@ -498,7 +498,7 @@ void ArchiveController::syncPassword() {
 void ArchiveController::syncLinks() {
   using luciole::ArchiveLinkChoice;
   using luciole::ArchiveService;
-  if (!m_page.popupAvailable()) {
+  if (!m_page.popups().available()) {
     return;
   }
   if (m_linkDialog) {
@@ -506,11 +506,11 @@ void ArchiveController::syncLinks() {
     const auto pending = job ? job->service<ArchiveService>().linkRequest() : nullptr;
     if (!pending || pending->id != m_linkDialog->request) {
       m_linkDialog.reset();
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
     }
     return;
   }
-  if (m_page.popupSurface()) {
+  if (m_page.popups().surface()) {
     return;
   }
   auto* job = m_page.jobs().oldest([](const OperationJob& candidate) {
@@ -525,11 +525,11 @@ void ArchiveController::syncLinks() {
     auto* owner = m_page.jobs().find(active.job);
     if (owner && owner->service<ArchiveService>().resolveLinks(active.request, choice)) {
       m_linkDialog.reset();
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
     }
   };
-  const auto cancel = [this] { m_page.dismissPopup(); };
-  const float width = m_page.dialogWidth(DialogWidth::Small) - 24.0F;
+  const auto cancel = [this] { m_page.popups().dismiss(); };
+  const float width = m_page.popups().dialogWidth(DialogWidth::Small) - 24.0F;
   const auto plain = [](Label& label) { label.setUseMarkup(false); };
   Label* detail = nullptr;
   Label* position = nullptr;
@@ -591,13 +591,13 @@ void ArchiveController::syncLinks() {
     show(index);
   });
   luciole::applyDialogStyle(*root);
-  m_page.showDialog(std::move(root), DialogWidth::Small);
-  if (!m_page.popupSurface()) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Small);
+  if (!m_page.popups().surface()) {
     job->cancel();
     return;
   }
   m_linkDialog = active;
-  m_page.activePopup().bind(ActivePopup::Kind::ArchiveLinks, [this] {
+  m_page.popups().content().bind(ActivePopup::Kind::ArchiveLinks, [this] {
     if (const auto pending = std::exchange(m_linkDialog, std::nullopt)) {
       if (auto* owner = m_page.jobs().find(pending->job)) {
         const auto current = owner->service<ArchiveService>().linkRequest();
@@ -607,7 +607,7 @@ void ArchiveController::syncLinks() {
       }
     }
   });
-  m_page.popupDispatcher().setFocus(skip->inputArea());
+  m_page.popups().dispatcher().setFocus(skip->inputArea());
 }
 
 void ArchiveController::deferClose() {
@@ -631,7 +631,7 @@ void ArchiveController::close() {
   if (!m_view) {
     return;
   }
-  m_page.closePopup();
+  m_page.popups().close();
   m_page.dispatcher().cancelPointerCapture();
   m_page.focusFileList();
   auto* view = std::exchange(m_view, nullptr);

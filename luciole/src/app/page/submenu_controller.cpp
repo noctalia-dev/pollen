@@ -47,7 +47,7 @@ void SubmenuController::open(int id, bool keyboard) {
     return;
   }
   const auto* row = findRow(id);
-  if (row == nullptr || !m_page.popupSurface() || !m_page.contextMenu()) {
+  if (row == nullptr || !m_page.popups().surface() || !m_page.contextMenu()) {
     return;
   }
   close();
@@ -80,7 +80,7 @@ void SubmenuController::show(
   }
   const bool compact = m_page.settings().compactMenus;
   const float contentHeight = ContextMenuControl::preferredHeight(entries, entries.size(), 1.0F, compact);
-  const float height = std::min(contentHeight, m_page.popupMaxHeight());
+  const float height = std::min(contentHeight, m_page.popups().maxHeight());
   if (!m_surface && !create(width, height)) {
     return;
   }
@@ -99,7 +99,7 @@ void SubmenuController::show(
         action(id);
       }
     });
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
   });
   m_scroll->setScrollbarInside(true);
   m_scroll->setSize(width, height);
@@ -108,7 +108,7 @@ void SubmenuController::show(
 }
 
 bool SubmenuController::create(float width, float height) {
-  auto* menuSurface = m_page.popupSurface();
+  auto* menuSurface = m_page.popups().surface();
   auto* contextMenu = m_page.contextMenu();
   const auto* row = m_open ? findRow(*m_open) : nullptr;
   if (!menuSurface || !contextMenu || !row) {
@@ -143,7 +143,7 @@ bool SubmenuController::create(float width, float height) {
       activeMenu->setSubmenuDirection(
           m_surface->configuredX() < 0 ? ContextSubmenuDirection::Left : ContextSubmenuDirection::Right
       );
-      m_page.popupSurface()->requestLayout();
+      m_page.popups().surface()->requestLayout();
     }
     m_surface->requestLayout();
   });
@@ -168,7 +168,7 @@ bool SubmenuController::create(float width, float height) {
       .constraintAdjustment = XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X
           | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X
           | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y,
-      .serial = m_page.popupSerial()
+      .serial = m_page.popups().serial()
   };
   if (!m_surface->initializeAsChild(
           menuSurface->xdgSurface(), m_connection.outputForSurface(m_page.surface().wlSurface()), config
@@ -260,7 +260,7 @@ bool SubmenuController::key(const KeyboardEvent& event) {
 
 void SubmenuController::menuHover() {
   const auto* menu = m_page.contextMenu();
-  const auto* hovered = m_page.popupDispatcher().hoveredArea();
+  const auto* hovered = m_page.popups().dispatcher().hoveredArea();
   // Disabled rows and padding leave the keyboard highlight on a different row.
   if (!menu || !hovered || hovered->parent() != menu) {
     return;

@@ -222,7 +222,7 @@ void TransferController::finishMove(OperationJob& job, luciole::ClipboardFiles s
 void TransferController::extractDrop(
     luciole::ExtractionOffer offer, const luciole::Location& destination, luciole::DropCompletion finish
 ) {
-  if (!m_page.visible() || m_page.popupSurface()) {
+  if (!m_page.visible() || m_page.popups().surface()) {
     finish(false);
     return;
   }
@@ -349,7 +349,7 @@ void TransferController::moveIntoNewFolder(
       || !options.canMove
       || !destination.isNative()
       || !m_page.visible()
-      || !m_page.popupAvailable()) {
+      || !m_page.popups().available()) {
     finish(false);
     return;
   }
@@ -357,19 +357,19 @@ void TransferController::moveIntoNewFolder(
       std::move(payload), std::move(options), std::move(finish), m_page.browser().contextSerial()
   );
   auto editor = std::make_unique<NameDialog>(
-      m_page.dialogWidth(DialogWidth::Small), i18n::tr("transfer.drop-menu.new-folder-name"), "folder-plus",
+      m_page.popups().dialogWidth(DialogWidth::Small), i18n::tr("transfer.drop-menu.new-folder-name"), "folder-plus",
       i18n::tr("transfer.drop-menu.new-folder-name"), "", luciole::filenameProblem,
-      [this](std::string name) { submitNewFolder(std::move(name)); }, [this] { m_page.dismissPopup(); },
+      [this](std::string name) { submitNewFolder(std::move(name)); }, [this] { m_page.popups().dismiss(); },
       i18n::tr("common.create"), i18n::tr("common.creating")
   );
   m_newFolder = pending;
   m_newFolderEditor = editor.get();
-  m_page.showDialog(std::move(editor), DialogWidth::Small);
-  if (!m_page.popupSurface()) {
+  m_page.popups().showDialog(std::move(editor), DialogWidth::Small);
+  if (!m_page.popups().surface()) {
     closeNewFolder();
     return;
   }
-  m_page.activePopup().bind(ActivePopup::Kind::CreateItem, [this] { closeNewFolder(); });
+  m_page.popups().content().bind(ActivePopup::Kind::CreateItem, [this] { closeNewFolder(); });
   m_newFolder->createJob = m_page.jobs().create<luciole::CreateService>(JobScope::Page);
   watchNewFolder();
   auto& creator = m_newFolder->createJob->service<luciole::CreateService>();
@@ -444,7 +444,7 @@ void TransferController::syncNewFolder() {
     if (snapshot.status == luciole::CreateStatus::Cancelled) {
       pending->cancel();
       closeNewFolder();
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
       return;
     }
     if (snapshot.status == luciole::CreateStatus::Ready || snapshot.status == luciole::CreateStatus::Error) {
@@ -455,10 +455,10 @@ void TransferController::syncNewFolder() {
             snapshot.error ? luciole::nameErrorText(*snapshot.error, i18n::tr("transfer.error.prepare-destination"))
                            : std::string{}
         );
-        if (m_page.popupSurface()) {
-          m_page.popupDispatcher().setFocus(m_newFolderEditor->input()->inputArea());
+        if (m_page.popups().surface()) {
+          m_page.popups().dispatcher().setFocus(m_newFolderEditor->input()->inputArea());
           m_newFolderEditor->input()->selectAll();
-          m_page.popupSurface()->requestLayout();
+          m_page.popups().surface()->requestLayout();
         }
       }
     }
@@ -474,8 +474,8 @@ void TransferController::syncNewFolder() {
           error ? luciole::nameErrorText(*error, i18n::tr("transfer.error.create-folder"))
                 : i18n::tr("transfer.error.destination-gone")
       );
-      if (m_page.popupSurface()) {
-        m_page.popupSurface()->requestLayout();
+      if (m_page.popups().surface()) {
+        m_page.popups().surface()->requestLayout();
       }
     }
     return;
@@ -487,7 +487,7 @@ void TransferController::syncNewFolder() {
       || !pending->options.select(luciole::TransferAction::Move)) {
     pending->cancel();
     closeNewFolder();
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
     return;
   }
   auto payload = std::move(pending->payload);
@@ -495,7 +495,7 @@ void TransferController::syncNewFolder() {
   pending->chosen = true;
   m_newFolder.reset();
   m_newFolderEditor = nullptr;
-  m_page.dismissPopup();
+  m_page.popups().dismiss();
   const auto job = startPayloadTransfer(std::move(payload), *snapshot.destination, luciole::TransferAction::Move);
   if (!job) {
     finish(false);
@@ -512,7 +512,7 @@ void TransferController::chooseDrop(
     luciole::FilePayload payload, const luciole::Location& destination, luciole::DropOptions options,
     luciole::DropCompletion finish
 ) {
-  if (payload.locations.empty() || !m_page.visible() || m_page.popupSurface() || !m_page.popupAvailable()) {
+  if (payload.locations.empty() || !m_page.visible() || m_page.popups().surface() || !m_page.popups().available()) {
     finish(false);
     return;
   }
@@ -676,7 +676,7 @@ void TransferController::transferChanged(OperationJob& job) {
 }
 
 void TransferController::syncConflict() {
-  if (!m_page.popupAvailable()) {
+  if (!m_page.popups().available()) {
     return;
   }
   if (m_activeConflict) {
@@ -684,11 +684,11 @@ void TransferController::syncConflict() {
     const auto pending = shown ? shown->conflict() : std::nullopt;
     if (!pending || pending->id != m_activeConflict->conflict) {
       m_activeConflict.reset();
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
     }
     return;
   }
-  if (m_page.popupSurface() != nullptr) {
+  if (m_page.popups().surface() != nullptr) {
     return;
   }
   auto* job = m_page.jobs().oldest([](const OperationJob& candidate) { return candidate.conflict().has_value(); });
@@ -703,7 +703,7 @@ void TransferController::syncConflict() {
   const bool permanentReplace = !archive && !restore;
   const ActiveConflict active{.job = job->id(), .conflict = conflict->id};
   const auto tier = extracting ? DialogWidth::Small : DialogWidth::Medium;
-  const float width = m_page.dialogWidth(tier);
+  const float width = m_page.popups().dialogWidth(tier);
   auto facts = [&](const std::string& title, bool folder, std::optional<std::uint64_t> bytes,
                    std::optional<std::uint64_t> modified) {
     std::string description =
@@ -739,7 +739,7 @@ void TransferController::syncConflict() {
     if (owner
         && owner->resolve(active.conflict, choice, *applyToAll && choice != luciole::TransferConflictChoice::Cancel)) {
       m_activeConflict.reset();
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
     }
   };
   const auto title = extracting ? i18n::tr("archive.conflict.extract-title") : i18n::tr("transfer.conflict.title");
@@ -854,9 +854,9 @@ void TransferController::syncConflict() {
       )
   );
   luciole::applyDialogStyle(*root);
-  m_page.showDialog(std::move(root), tier);
-  if (m_page.popupSurface() != nullptr) {
-    m_page.activePopup().bind(ActivePopup::Kind::TransferConflict, [this] {
+  m_page.popups().showDialog(std::move(root), tier);
+  if (m_page.popups().surface() != nullptr) {
+    m_page.popups().content().bind(ActivePopup::Kind::TransferConflict, [this] {
       if (const auto shown = std::exchange(m_activeConflict, std::nullopt)) {
         if (auto* owner = m_page.jobs().find(shown->job)) {
           (void)owner->resolve(shown->conflict, luciole::TransferConflictChoice::Cancel);
@@ -864,7 +864,7 @@ void TransferController::syncConflict() {
       }
     });
     m_activeConflict = active;
-    m_page.popupDispatcher().setFocus(keepBoth->inputArea());
+    m_page.popups().dispatcher().setFocus(keepBoth->inputArea());
   } else {
     (void)job->resolve(conflict->id, luciole::TransferConflictChoice::Cancel);
   }

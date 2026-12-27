@@ -230,7 +230,7 @@ void DiskUsageController::close() {
     return;
   }
   auto* view = std::exchange(m_view, nullptr);
-  m_page.closePopup();
+  m_page.popups().close();
   m_page.dispatcher().cancelPointerCapture();
   auto removed = m_page.sceneRoot().removeChild(view);
   m_page.focusFileList();

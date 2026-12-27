@@ -38,8 +38,10 @@ void AboutController::open() {
   Label* message = nullptr;
   Image* logo = nullptr;
   // Text width inside the dialog padding and the scroll view's reserved gutter.
-  const float width =
-      m_page.dialogWidth(DialogWidth::Medium) - Style::spaceMd * 2.0F - Style::scrollbarWidth - Style::scrollbarGap;
+  const float width = m_page.popups().dialogWidth(DialogWidth::Medium)
+      - Style::spaceMd * 2.0F
+      - Style::scrollbarWidth
+      - Style::scrollbarGap;
   auto body = ui::scrollView(
       {.out = &scroll, .viewportPaddingH = 0.0F, .viewportPaddingV = 0.0F, .fillWidth = true, .flexGrow = 1.0F}
   );
@@ -110,15 +112,15 @@ void AboutController::open() {
   );
   auto root = ui::column(
       {.align = FlexAlign::Stretch},
-      luciole::dialogHeader(i18n::tr("about.dialog.title"), "info-circle", [this] { m_page.dismissPopup(); }),
+      luciole::dialogHeader(i18n::tr("about.dialog.title"), "info-circle", [this] { m_page.popups().dismiss(); }),
       std::move(body)
   );
   luciole::applyDialogStyle(*root);
-  m_page.showDialog(std::move(root), DialogWidth::Medium);
-  if (m_page.popupSurface()) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Medium);
+  if (m_page.popups().surface()) {
     // Nothing to act on by default: a focused link would read as selected. Tab still reaches the links.
-    m_page.popupDispatcher().setFocus(nullptr);
-    m_page.activePopup().bind(ActivePopup::Kind::About, [this] {
+    m_page.popups().dispatcher().setFocus(nullptr);
+    m_page.popups().content().bind(ActivePopup::Kind::About, [this] {
       m_scroll = nullptr;
       m_message = nullptr;
       m_logo = nullptr;
@@ -133,7 +135,7 @@ void AboutController::layoutDialog() {
   if (!m_logo) {
     return;
   }
-  auto& renderer = m_page.popupSurface()->renderTarget().renderer();
+  auto& renderer = m_page.popups().surface()->renderTarget().renderer();
   const auto pixels = static_cast<int>(std::ceil(kLogoSize * std::max(1.0F, renderer.renderScale())));
   const std::span svg(reinterpret_cast<const std::uint8_t*>(luciole::kAppIconSvg), sizeof(luciole::kAppIconSvg) - 1);
   if (const auto image = luciole::rasterizeSvg(svg, pixels, false, luciole::kMaxImagePixels)) {
@@ -150,7 +152,7 @@ void AboutController::launcherChanged(const std::string& error) {
     m_message->setText(error.empty() ? "" : i18n::tr("about.link.open-failed", "error", error));
     m_message->setVisible(!error.empty());
     m_message->setParticipatesInLayout(!error.empty());
-    m_page.popupSurface()->requestLayout();
+    m_page.popups().surface()->requestLayout();
   }
 }
 

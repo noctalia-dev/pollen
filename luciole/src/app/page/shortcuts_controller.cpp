@@ -187,19 +187,21 @@ void ShortcutsController::open() {
   }
   auto root = ui::column(
       {.align = FlexAlign::Stretch},
-      luciole::dialogHeader(i18n::tr("shortcuts.dialog.title"), "keyboard", [this] { m_page.dismissPopup(); }),
+      luciole::dialogHeader(i18n::tr("shortcuts.dialog.title"), "keyboard", [this] { m_page.popups().dismiss(); }),
       std::move(body)
   );
   luciole::applyDialogStyle(*root);
-  m_page.showDialog(std::move(root), DialogWidth::Medium, PopupDismiss::OutsideClick);
-  if (m_page.popupSurface()) {
-    m_page.activePopup().bind(ActivePopup::Kind::KeyboardShortcuts, [this] { m_scroll = nullptr; });
+  m_page.popups().showDialog(std::move(root), DialogWidth::Medium, PopupDismiss::OutsideClick);
+  if (m_page.popups().surface()) {
+    m_page.popups().content().bind(ActivePopup::Kind::KeyboardShortcuts, [this] { m_scroll = nullptr; });
     m_scroll = scroll;
   }
 }
 
 bool ShortcutsController::key(const KeyboardEvent& event) {
-  if (m_scroll == nullptr || !event.pressed || m_page.activePopup().kind() != ActivePopup::Kind::KeyboardShortcuts) {
+  if (m_scroll == nullptr
+      || !event.pressed
+      || m_page.popups().content().kind() != ActivePopup::Kind::KeyboardShortcuts) {
     return false;
   }
   const float page = m_scroll->contentViewportHeight() * 0.9F;
@@ -218,6 +220,6 @@ bool ShortcutsController::key(const KeyboardEvent& event) {
   } else {
     return false;
   }
-  m_page.popupSurface()->requestLayout();
+  m_page.popups().surface()->requestLayout();
   return true;
 }

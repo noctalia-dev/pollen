@@ -666,7 +666,7 @@ void LocationBarController::layoutCompletions(Renderer& renderer) {
     if (!m_completionItems.error.empty() && entries.empty()) {
       entries.push_back({.label = i18n::tr("location.suggestions.unavailable"), .enabled = false});
     }
-    const bool visible = m_editingLocation && !entries.empty() && m_page.popupSurface() == nullptr;
+    const bool visible = m_editingLocation && !entries.empty() && m_page.popups().surface() == nullptr;
     m_completionFrame->setVisible(visible);
     m_completionControl->setMaxVisible(entries.size());
     m_completionControl->setEntries(std::move(entries));

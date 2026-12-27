@@ -116,7 +116,7 @@ void CreateController::openCreateItem(
   const bool document = kind == luciole::CreateKind::Document;
   const auto display = source ? luciole::filenameDisplayText(source->name) : std::string{};
   auto editor = std::make_unique<NameDialog>(
-      m_page.dialogWidth(DialogWidth::Small),
+      m_page.popups().dialogWidth(DialogWidth::Small),
       kind == luciole::CreateKind::Folder ? i18n::tr("create.menu.folder")
           : document                      ? i18n::tr("create.menu.document")
                                           : i18n::tr("create.menu.file"),
@@ -125,13 +125,13 @@ void CreateController::openCreateItem(
           : kind == luciole::CreateKind::Folder ? i18n::tr("create.menu.folder")
                                                 : i18n::tr("create.menu.file"),
       source ? i18n::tr("create.template.from", "template", source->label) : "", luciole::filenameProblem,
-      [this](std::string name) { submitCreateItem(std::move(name)); }, [this] { m_page.dismissPopup(); },
+      [this](std::string name) { submitCreateItem(std::move(name)); }, [this] { m_page.popups().dismiss(); },
       i18n::tr("common.create"), i18n::tr("common.creating"), luciole::locationEditText(parent)
   );
   auto* control = editor.get();
-  m_page.showDialog(std::move(editor), DialogWidth::Small);
-  if (m_page.popupSurface() != nullptr) {
-    m_page.activePopup().bind(ActivePopup::Kind::CreateItem, [this] { closeCreation(); });
+  m_page.popups().showDialog(std::move(editor), DialogWidth::Small);
+  if (m_page.popups().surface() != nullptr) {
+    m_page.popups().content().bind(ActivePopup::Kind::CreateItem, [this] { closeCreation(); });
     m_createEditor = control;
     m_createParent = std::move(parent);
     m_creationPreparing = true;
@@ -151,15 +151,15 @@ void CreateController::openImagePaste(luciole::ClipboardImage image, luciole::Lo
     return;
   }
   auto editor = std::make_unique<NameDialog>(
-      m_page.dialogWidth(DialogWidth::Small), i18n::tr("create.paste.title"), "photo",
+      m_page.popups().dialogWidth(DialogWidth::Small), i18n::tr("create.paste.title"), "photo",
       i18n::tr("create.paste.default-name") + "." + image.extension, "", luciole::filenameProblem,
-      [this](std::string name) { submitCreateItem(std::move(name)); }, [this] { m_page.dismissPopup(); },
+      [this](std::string name) { submitCreateItem(std::move(name)); }, [this] { m_page.popups().dismiss(); },
       i18n::tr("create.dialog.save"), i18n::tr("common.saving"), luciole::locationEditText(parent)
   );
   auto* control = editor.get();
-  m_page.showDialog(std::move(editor), DialogWidth::Small);
-  if (m_page.popupSurface() != nullptr) {
-    m_page.activePopup().bind(ActivePopup::Kind::CreateItem, [this] { closeCreation(); });
+  m_page.popups().showDialog(std::move(editor), DialogWidth::Small);
+  if (m_page.popups().surface() != nullptr) {
+    m_page.popups().content().bind(ActivePopup::Kind::CreateItem, [this] { closeCreation(); });
     m_createEditor = control;
     m_createParent = std::move(parent);
     m_creationPreparing = true;
@@ -206,7 +206,7 @@ void CreateController::openLinkDialog(const luciole::DirectoryEntry& target) {
     return;
   }
   const auto& base = *parent;
-  const float width = m_page.dialogWidth(DialogWidth::Medium);
+  const float width = m_page.popups().dialogWidth(DialogWidth::Medium);
   auto root = std::make_unique<LinkDialog>(
       width, luciole::locationEditText(location), i18n::tr("create.link.default-name", "name", target.displayName()),
       luciole::locationEditText(base), target.type == luciole::FileType::Regular && !target.symlink,
@@ -229,20 +229,20 @@ void CreateController::openLinkDialog(const luciole::DirectoryEntry& target) {
         } catch (const std::exception& error) {
           m_linkDialog->showError(error.what());
         }
-        m_page.popupSurface()->requestLayout();
+        m_page.popups().surface()->requestLayout();
       },
-      [this] { m_page.dismissPopup(); }
+      [this] { m_page.popups().dismiss(); }
   );
   auto* dialog = root.get();
-  m_page.showDialog(std::move(root), DialogWidth::Medium);
-  if (m_page.popupSurface()) {
-    m_page.activePopup().bind(ActivePopup::Kind::Link, [this] { closeCreation(); });
+  m_page.popups().showDialog(std::move(root), DialogWidth::Medium);
+  if (m_page.popups().surface()) {
+    m_page.popups().content().bind(ActivePopup::Kind::Link, [this] { closeCreation(); });
     m_linkDialog = dialog;
     m_linkPreparing = true;
-    m_page.popupDispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focused) {
+    m_page.popups().dispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focused) {
       if (m_linkDialog) {
         m_linkDialog->reveal(focused);
-        m_page.popupSurface()->requestLayout();
+        m_page.popups().surface()->requestLayout();
       }
     });
     dialog->setSaving(true);
@@ -301,16 +301,16 @@ void CreateController::sync(const OperationJob& job) {
     }
     if (createEditor != nullptr || linkDialog != nullptr) {
       m_createEditor = nullptr;
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
     }
   } else if (linkDialog) {
     linkDialog->setSaving(false);
     linkDialog->showError(createErrorText(snapshot.error));
     if (std::exchange(m_linkPreparing, false)) {
-      m_page.popupDispatcher().setFocus(linkDialog->nameInput()->inputArea());
+      m_page.popups().dispatcher().setFocus(linkDialog->nameInput()->inputArea());
       linkDialog->nameInput()->selectAll();
     }
-    m_page.popupSurface()->requestLayout();
+    m_page.popups().surface()->requestLayout();
   } else if (createEditor == nullptr) {
     if (snapshot.status == luciole::CreateStatus::Error) {
       m_page.actionError(
@@ -325,7 +325,7 @@ void CreateController::sync(const OperationJob& job) {
     createEditor->setSaving(false);
     createEditor->showError(createErrorText(snapshot.error));
     if (std::exchange(m_creationPreparing, false)) {
-      m_page.popupDispatcher().setFocus(createEditor->input()->inputArea());
+      m_page.popups().dispatcher().setFocus(createEditor->input()->inputArea());
       if (snapshot.kind == luciole::CreateKind::Document || snapshot.kind == luciole::CreateKind::Image) {
         const auto& value = createEditor->input()->value();
         createEditor->input()->selectRange(0, luciole::filenameStemLength(value, false));
@@ -333,7 +333,7 @@ void CreateController::sync(const OperationJob& job) {
         createEditor->input()->selectAll();
       }
     }
-    m_page.popupSurface()->requestLayout();
+    m_page.popups().surface()->requestLayout();
   }
 }
 

@@ -30,7 +30,7 @@ void FolderIconController::open(const luciole::Location& folder, std::function<v
     return;
   }
   if (m_picker != nullptr) {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
   }
   const std::uint64_t generation = ++m_generation;
   m_target = folder;
@@ -64,15 +64,15 @@ void FolderIconController::showPicker(LoadResult result, std::uint64_t generatio
   picker->setOnApply([this](const IconPickerResult& picked) { submitIcon(picked.name); });
   picker->setOnReset([this] { resetIcon(); });
   picker->setPopupContext(&m_page.dialogDropdown());
-  m_page.showDialog(std::move(picker), DialogWidth::Large);
-  if (m_page.popupSurface() != nullptr) {
-    m_page.activePopup().bind(ActivePopup::Kind::FolderIcon, [this] {
+  m_page.popups().showDialog(std::move(picker), DialogWidth::Large);
+  if (m_page.popups().surface() != nullptr) {
+    m_page.popups().content().bind(ActivePopup::Kind::FolderIcon, [this] {
       m_picker = nullptr;
       m_target.reset();
       m_expectingDialog = false;
     });
     m_picker = control;
-    m_page.popupDispatcher().setFocus(control->initialFocusArea());
+    m_page.popups().dispatcher().setFocus(control->initialFocusArea());
   } else {
     m_expectingDialog = false;
   }
@@ -135,7 +135,7 @@ void FolderIconController::finishWrite(const WriteResult& result) {
       m_picker->setEnabled(true);
     }
   } else {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
   }
   m_page.jobs().notifyLocationsChanged(std::array{folder}, true, true);
   if (m_onChanged) {
@@ -153,7 +153,7 @@ void FolderIconController::cancelPicker() {
     m_returnCallback = nullptr;
     returnTo();
   } else {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
   }
 }
 

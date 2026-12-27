@@ -215,7 +215,9 @@ void RenameController::openFileRename(luciole::DirectoryEntry target) {
     return;
   }
   m_resumeNextTarget.reset();
-  if (!m_page.active() || m_page.overlay() || (m_page.popupSurface() != nullptr && m_page.contextMenu() == nullptr)) {
+  if (!m_page.active()
+      || m_page.overlay()
+      || (m_page.popups().surface() != nullptr && m_page.contextMenu() == nullptr)) {
     return;
   }
   if (!m_page.canInlineRename(target, nullptr) || !m_page.targetsCurrent({target})) {
@@ -690,7 +692,7 @@ void RenameController::advancePendingResume() {
   const auto& snapshot = model.snapshot();
   if (m_resumeNextTarget->contextSerial != browser.contextSerial()
       || !m_page.active()
-      || m_page.popupSurface() != nullptr
+      || m_page.popups().surface() != nullptr
       || m_page.overlay()) {
     m_resumeNextTarget.reset();
     return;
@@ -987,7 +989,7 @@ void RenameController::openPlaceRename(const luciole::Bookmark& bookmark) {
   }
   const auto current = *found; // NOLINT(performance-unnecessary-copy-initialization): own the editing snapshot.
   auto editor = std::make_unique<NameDialog>(
-      m_page.dialogWidth(DialogWidth::Small), i18n::tr("rename.place.title"), "pencil", current.label,
+      m_page.popups().dialogWidth(DialogWidth::Small), i18n::tr("rename.place.title"), "pencil", current.label,
       i18n::tr("rename.place.hint"),
       [](const std::string& label) -> std::optional<std::string> {
         if (const auto error = luciole::bookmarkLabelProblem(label)) {
@@ -998,12 +1000,12 @@ void RenameController::openPlaceRename(const luciole::Bookmark& bookmark) {
         }
         return std::nullopt;
       },
-      [this](std::string label) { submitPlaceRename(std::move(label)); }, [this] { m_page.dismissPopup(); }
+      [this](std::string label) { submitPlaceRename(std::move(label)); }, [this] { m_page.popups().dismiss(); }
   );
   auto* control = editor.get();
-  m_page.showDialog(std::move(editor), DialogWidth::Small);
-  if (m_page.popupSurface() != nullptr) {
-    m_page.activePopup().bind(ActivePopup::Kind::PlaceRename, [this] {
+  m_page.popups().showDialog(std::move(editor), DialogWidth::Small);
+  if (m_page.popups().surface() != nullptr) {
+    m_page.popups().content().bind(ActivePopup::Kind::PlaceRename, [this] {
       if (m_placeRenameTarget) {
         m_page.restorePlaceFocus(m_placeRenameTarget->location);
       }
@@ -1013,7 +1015,7 @@ void RenameController::openPlaceRename(const luciole::Bookmark& bookmark) {
     });
     m_placeEditor = control;
     m_placeRenameTarget = current;
-    m_page.popupDispatcher().setFocus(control->input()->inputArea());
+    m_page.popups().dispatcher().setFocus(control->input()->inputArea());
     control->input()->selectAll();
   }
 }
@@ -1030,7 +1032,7 @@ void RenameController::openSeparatorHeading(std::size_t before) {
   // Places changes while the dialog is open, in another window or another application.
   const auto anchor = m_pins.bookmarks()[before].location;
   auto editor = std::make_unique<NameDialog>(
-      m_page.dialogWidth(DialogWidth::Small),
+      m_page.popups().dialogWidth(DialogWidth::Small),
       current.empty() ? i18n::tr("rename.heading.add-title") : i18n::tr("rename.heading.rename-title"), "heading",
       current, i18n::tr("rename.heading.hint"),
       [](const std::string& label) { return luciole::separatorHeadingProblem(label); },
@@ -1048,18 +1050,18 @@ void RenameController::openSeparatorHeading(std::size_t before) {
           }
           return;
         }
-        m_page.dismissPopup();
+        m_page.popups().dismiss();
       },
-      [this] { m_page.dismissPopup(); },
+      [this] { m_page.popups().dismiss(); },
       current.empty() ? i18n::tr("rename.heading.add-confirm") : i18n::tr("common.rename"), i18n::tr("common.saving")
   );
   auto* control = editor.get();
-  m_page.showDialog(std::move(editor), DialogWidth::Small);
-  if (m_page.popupSurface() != nullptr) {
-    m_page.activePopup().bind(ActivePopup::Kind::SeparatorHeading, [this] { m_headingEditor = nullptr; });
+  m_page.popups().showDialog(std::move(editor), DialogWidth::Small);
+  if (m_page.popups().surface() != nullptr) {
+    m_page.popups().content().bind(ActivePopup::Kind::SeparatorHeading, [this] { m_headingEditor = nullptr; });
     m_headingEditor = control;
     control->input()->setPlaceholder(i18n::tr("rename.heading.label"));
-    m_page.popupDispatcher().setFocus(control->input()->inputArea());
+    m_page.popups().dispatcher().setFocus(control->input()->inputArea());
     control->input()->selectAll();
   }
 }
@@ -1079,13 +1081,14 @@ void RenameController::openPlaceIconPicker(const luciole::Bookmark& bookmark) {
       : knownPlace != m_pins.userPlaces().end()             ? knownPlace->glyphName
                                                             : "folder";
   auto picker = std::make_unique<PlaceIconDialog>(
-      initialGlyph, [this](std::string name) { submitPlaceIcon(std::move(name)); }, [this] { m_page.dismissPopup(); }
+      initialGlyph, [this](std::string name) { submitPlaceIcon(std::move(name)); },
+      [this] { m_page.popups().dismiss(); }
   );
   auto* control = picker.get();
   picker->setPopupContext(&m_page.dialogDropdown());
-  m_page.showDialog(std::move(picker), DialogWidth::Large);
-  if (m_page.popupSurface() != nullptr) {
-    m_page.activePopup().bind(ActivePopup::Kind::PlaceIcon, [this, location = found->location] {
+  m_page.popups().showDialog(std::move(picker), DialogWidth::Large);
+  if (m_page.popups().surface() != nullptr) {
+    m_page.popups().content().bind(ActivePopup::Kind::PlaceIcon, [this, location = found->location] {
       m_placeIconPicker = nullptr;
       m_placeIconTarget.reset();
       m_pendingPlaceIcon.reset();
@@ -1095,7 +1098,7 @@ void RenameController::openPlaceIconPicker(const luciole::Bookmark& bookmark) {
     });
     m_placeIconPicker = control;
     m_placeIconTarget = *found;
-    m_page.popupDispatcher().setFocus(control->initialFocusArea());
+    m_page.popups().dispatcher().setFocus(control->initialFocusArea());
   }
 }
 
@@ -1104,7 +1107,7 @@ void RenameController::submitPlaceIcon(std::string iconName) {
     return;
   }
   if (m_placeIconTarget->iconName == iconName) {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
     return;
   }
   m_pendingPlaceIcon = std::move(iconName);
@@ -1154,7 +1157,7 @@ void RenameController::syncPlaceEditors() {
       const auto found =
           std::ranges::find(m_pins.bookmarks(), m_placeRenameTarget->location, &luciole::Bookmark::location);
       if (found != m_pins.bookmarks().end() && found->label == *m_pendingPlaceLabel) {
-        m_page.dismissPopup();
+        m_page.popups().dismiss();
       } else {
         m_placeEditor->setSaving(false);
         m_placeEditor->showError(
@@ -1167,7 +1170,7 @@ void RenameController::syncPlaceEditors() {
       const auto found =
           std::ranges::find(m_pins.bookmarks(), m_placeIconTarget->location, &luciole::Bookmark::location);
       if (found != m_pins.bookmarks().end() && found->iconName == *m_pendingPlaceIcon) {
-        m_page.dismissPopup();
+        m_page.popups().dismiss();
       } else {
         const bool targetExists = refreshPlaceIconTarget();
         m_placeIconPicker->setEnabled(true);

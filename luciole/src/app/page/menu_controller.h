@@ -73,7 +73,7 @@ public:
   ContextMenuControl* menu() const { return m_menu; }
   // BrowserPage::openPopup(): the popup now shows `menu`, or a dialog or popover when null.
   void setMenu(ContextMenuControl* menu) { m_menu = menu; }
-  // BrowserPage::closePopup(): forgets the menu widgets.
+  // PagePopupHost::popupReleased(): forgets the menu widgets.
   void menuClosed();
 
 private:

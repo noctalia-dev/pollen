@@ -65,7 +65,7 @@ bool TextMenuController::press(InputDispatcher& input, float x, float y, const P
     return false;
   }
   // Consumed even without a menu, so the page's other right-press handlers don't get it.
-  if (m_page.choosing() || !m_page.popupAvailable()) {
+  if (m_page.choosing() || !m_page.popups().available()) {
     return true;
   }
   auto* fieldArea = field->inputArea();
@@ -97,15 +97,16 @@ bool TextMenuController::press(InputDispatcher& input, float x, float y, const P
 
 void TextMenuController::open(Input& field, InputDispatcher& input, float x, float y, const PointerEvent& event) {
   close();
-  const bool dialog = &input == &m_page.popupDispatcher();
-  auto* parent = dialog ? m_page.popupSurface() : nullptr;
+  const bool dialog = &input == &m_page.popups().dispatcher();
+  auto* parent = dialog ? m_page.popups().surface() : nullptr;
   if (dialog && parent == nullptr) {
     return;
   }
   auto entries = luciole::textEditEntries(field);
   const bool compact = m_page.settings().compactMenus;
-  const float height =
-      std::min(ContextMenuControl::preferredHeight(entries, entries.size(), 1.0F, compact), m_page.popupMaxHeight());
+  const float height = std::min(
+      ContextMenuControl::preferredHeight(entries, entries.size(), 1.0F, compact), m_page.popups().maxHeight()
+  );
   auto& renderer = (dialog ? parent->renderTarget() : m_page.surface().renderTarget()).renderer();
   const float width = std::ceil(ContextMenuControl::preferredWidth(renderer, entries, 1.0F, false, compact, !compact));
 

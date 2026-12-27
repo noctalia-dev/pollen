@@ -258,18 +258,18 @@ void SidebarController::removeDrive(const std::string& key) {
       || !drive->root
       || drive->removal == luciole::DriveRemoval::None
       || m_removingDrive
-      || m_page.activePopup().kind() == ActivePopup::Kind::DriveRemoval) {
+      || m_page.popups().content().kind() == ActivePopup::Kind::DriveRemoval) {
     return;
   }
   if (!m_page.settings().confirmDriveRemoval) {
     beginDriveRemoval(*drive);
     return;
   }
-  if (!m_page.popupAvailable()) {
+  if (!m_page.popups().available()) {
     return;
   }
   const auto closed = std::make_shared<bool>(false);
-  const auto dismiss = [this] { m_page.dismissPopup(); };
+  const auto dismiss = [this] { m_page.popups().dismiss(); };
   Button* cancel = nullptr;
   Label* title = nullptr;
   auto root = ui::column(
@@ -283,7 +283,7 @@ void SidebarController::removeDrive(const std::string& key) {
       ),
       ui::label(
           {.text = i18n::tr("sidebar.drive-removal.confirm-hint"),
-           .maxWidth = m_page.dialogWidth(DialogWidth::Small) - 24.0F,
+           .maxWidth = m_page.popups().dialogWidth(DialogWidth::Small) - 24.0F,
            .maxLines = 4}
       ),
       ui::row(
@@ -298,7 +298,7 @@ void SidebarController::removeDrive(const std::string& key) {
                  if (std::exchange(*closed, true)) {
                    return;
                  }
-                 m_page.dismissPopup();
+                 m_page.popups().dismiss();
                  beginDriveRemoval(selected);
                }}
           )
@@ -308,10 +308,10 @@ void SidebarController::removeDrive(const std::string& key) {
   title->setMaxLines(2);
   title->setEllipsize(TextEllipsize::Middle);
   luciole::applyDialogStyle(*root);
-  m_page.showDialog(std::move(root), DialogWidth::Small);
-  if (m_page.popupSurface()) {
-    m_page.activePopup().bind(ActivePopup::Kind::DriveRemoval, [closed] { *closed = true; });
-    m_page.popupDispatcher().setFocus(cancel->inputArea());
+  m_page.popups().showDialog(std::move(root), DialogWidth::Small);
+  if (m_page.popups().surface()) {
+    m_page.popups().content().bind(ActivePopup::Kind::DriveRemoval, [closed] { *closed = true; });
+    m_page.popups().dispatcher().setFocus(cancel->inputArea());
   }
 }
 

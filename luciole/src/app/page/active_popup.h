@@ -7,7 +7,7 @@
 #include <memory>
 
 // Owns whatever a page shows on its popup surface: one context menu, popover or dialog at a time.
-// The page's closePopup() is the single close path; it calls close() and later release().
+// PagePopup::close() is the single close path; it calls close() and later release().
 class ActivePopup {
 public:
   enum class Kind : std::uint8_t {

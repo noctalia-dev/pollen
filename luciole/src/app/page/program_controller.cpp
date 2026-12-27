@@ -102,7 +102,7 @@ void ProgramController::confirm(const luciole::ActionRequest& request, luciole::
   auto root = ui::column({.align = FlexAlign::Stretch});
   luciole::applyDialogStyle(*root);
   root->addChild(luciole::dialogHeader(i18n::tr("launch.confirm.title"), "player-play", [this] {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
   }));
   const auto text = [&](const std::string& value, int lines) {
     root->addChild(ui::label({.text = value, .maxLines = lines, .configure = [](Label& label) {
@@ -120,7 +120,7 @@ void ProgramController::confirm(const luciole::ActionRequest& request, luciole::
   text(i18n::tr("launch.confirm.hint"), 3);
   auto buttons = ui::row({.justify = FlexJustify::End, .gap = Style::spaceSm});
   auto cancel = ui::button({.text = i18n::tr("common.cancel"), .variant = ButtonVariant::Default, .onClick = [this] {
-                              m_page.dismissPopup();
+                              m_page.popups().dismiss();
                             }});
   auto* focus = cancel.get();
   buttons->addChild(std::move(cancel));
@@ -131,7 +131,7 @@ void ProgramController::confirm(const luciole::ActionRequest& request, luciole::
            .onClick = [this, capturedRequest = request, program = std::move(program)] mutable {
              auto captured = std::move(capturedRequest);
              auto selected = std::move(program);
-             m_page.dismissPopup();
+             m_page.popups().dismiss();
              if (current(captured)) {
                launch(captured, std::move(selected), false, false);
              }
@@ -139,12 +139,12 @@ void ProgramController::confirm(const luciole::ActionRequest& request, luciole::
       )
   );
   root->addChild(std::move(buttons));
-  m_page.showDialog(std::move(root), DialogWidth::Medium);
-  if (m_page.popupSurface()) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Medium);
+  if (m_page.popups().surface()) {
     // Dismissal retires this confirmation, not a launch accepted just before
     // the deferred popup close runs.
-    m_page.activePopup().bind(ActivePopup::Kind::RunProgram, [token = m_launch] { token.cancel(); });
-    m_page.popupDispatcher().setFocus(focus->inputArea());
+    m_page.popups().content().bind(ActivePopup::Kind::RunProgram, [token = m_launch] { token.cancel(); });
+    m_page.popups().dispatcher().setFocus(focus->inputArea());
   }
 }
 

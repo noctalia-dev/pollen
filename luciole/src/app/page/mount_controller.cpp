@@ -17,14 +17,14 @@ luciole::MountInteraction* MountController::current(std::uint64_t context, std::
   return interaction && interaction->prompt() && interaction->prompt()->id == request ? interaction : nullptr;
 }
 void MountController::onFrame() {
-  if (!m_page.popupAvailable()) {
+  if (!m_page.popups().available()) {
     return;
   }
   if (m_active) {
     if (!current(m_active->context, m_active->request)) {
       m_active.reset();
-      if (m_page.activePopup().kind() == ActivePopup::Kind::Mount) {
-        m_page.dismissPopup();
+      if (m_page.popups().content().kind() == ActivePopup::Kind::Mount) {
+        m_page.popups().dismiss();
       }
     }
     return;
@@ -33,7 +33,7 @@ void MountController::onFrame() {
   if (!m_page.visible()
       || !m_page.active()
       || m_page.overlay()
-      || m_page.popupSurface()
+      || m_page.popups().surface()
       || !interaction
       || !interaction->prompt()) {
     return;
@@ -48,23 +48,23 @@ void MountController::onFrame() {
           return false;
         }
         m_active.reset();
-        m_page.dismissPopup();
+        m_page.popups().dismiss();
         return true;
       },
       [this, active](std::size_t choice) {
         if (auto* request = current(active.context, active.request);
             request && request->choose(active.request, choice)) {
           m_active.reset();
-          m_page.dismissPopup();
+          m_page.popups().dismiss();
         }
       },
-      [this] { m_page.dismissPopup(); }
+      [this] { m_page.popups().dismiss(); }
   );
   auto* dialog = root.get();
-  m_page.showDialog(std::move(root), DialogWidth::Medium);
-  if (m_page.popupSurface()) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Medium);
+  if (m_page.popups().surface()) {
     m_active = active;
-    m_page.activePopup().bind(ActivePopup::Kind::Mount, [this, active] {
+    m_page.popups().content().bind(ActivePopup::Kind::Mount, [this, active] {
       if (std::exchange(m_active, std::nullopt)) {
         if (auto* request = current(active.context, active.request)) {
           request->cancel();
@@ -72,7 +72,7 @@ void MountController::onFrame() {
       }
     });
     if (auto* focus = dialog->focusArea()) {
-      m_page.popupDispatcher().setFocus(focus);
+      m_page.popups().dispatcher().setFocus(focus);
     }
   } else {
     interaction->cancel();

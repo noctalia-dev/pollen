@@ -32,7 +32,7 @@ PreviewController::PreviewController(
       m_applications(applications) {}
 
 void PreviewController::sync() {
-  auto* surface = m_page.popupSurface();
+  auto* surface = m_page.popups().surface();
   const bool quick = m_quickPreview && surface;
   if ((!m_bounds && !quick) || !m_page.active() || m_page.overlay() || m_page.thumbnailsPaused()) {
     m_preview.clear();
@@ -85,7 +85,7 @@ void PreviewController::openPreviewed(bool with) {
     if (with) {
       m_applications.show(*entry);
     } else {
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
       m_page.dispatchAction(Action::Open, request);
     }
   });
@@ -96,7 +96,7 @@ std::unique_ptr<FilePreviewView> PreviewController::makeView(bool quick) {
       m_icons, quick,
       [this, quick] {
         if (quick) {
-          m_page.dismissPopup();
+          m_page.popups().dismiss();
         } else {
           m_page.dispatchAction(Action::ShowPreview);
         }
@@ -117,18 +117,18 @@ bool PreviewController::quickPreviewExpanded() const {
 }
 
 void PreviewController::toggleQuickPreviewExpanded() {
-  if (m_quickPreview && m_page.popupSurface() && !m_preview.snapshot().text.empty()) {
+  if (m_quickPreview && m_page.popups().surface() && !m_preview.snapshot().text.empty()) {
     m_expandQuickPreview = !m_expandQuickPreview;
-    m_page.popupSurface()->requestLayout();
+    m_page.popups().surface()->requestLayout();
   }
 }
 
 std::pair<float, float> PreviewController::quickPreviewSize() const {
   const auto windowHeight = static_cast<float>(m_page.surface().height());
   if (quickPreviewExpanded()) {
-    return {m_page.dialogWidth(DialogWidth::Large), std::max(1.0F, windowHeight - 64.0F)};
+    return {m_page.popups().dialogWidth(DialogWidth::Large), std::max(1.0F, windowHeight - 64.0F)};
   }
-  return {m_page.dialogWidth(DialogWidth::Medium), std::max(1.0F, std::min(620.0F, windowHeight - 48.0F))};
+  return {m_page.popups().dialogWidth(DialogWidth::Medium), std::max(1.0F, std::min(620.0F, windowHeight - 48.0F))};
 }
 
 void PreviewController::showQuickPreview() {
@@ -137,19 +137,19 @@ void PreviewController::showQuickPreview() {
   auto view = makeView(true);
   auto* control = view.get();
   view->setFlexGrow(1);
-  m_page.showDialog(
+  m_page.popups().showDialog(
       ui::column({.align = FlexAlign::Stretch, .minHeight = height, .maxHeight = height}, std::move(view)),
       DialogWidth::Medium, PopupDismiss::OutsideClick
   );
-  if (m_page.popupSurface()) {
-    m_page.activePopup().bind(ActivePopup::Kind::QuickPreview, [this] { m_quickPreview = nullptr; });
+  if (m_page.popups().surface()) {
+    m_page.popups().content().bind(ActivePopup::Kind::QuickPreview, [this] { m_quickPreview = nullptr; });
     m_quickPreview = control;
     sync();
   }
 }
 
 bool PreviewController::selectionKey(const KeyboardEvent& event) {
-  auto* view = m_page.popupSurface() ? m_quickPreview : m_view;
+  auto* view = m_page.popups().surface() ? m_quickPreview : m_view;
   return view && event.pressed && !event.preedit && view->selectionKey(event.sym, event.modifiers);
 }
 
@@ -169,7 +169,7 @@ bool PreviewController::quickPreviewKey(const KeyboardEvent& event) {
     return false;
   }
   if (cancel || quickPreview) {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
     return true;
   }
   // Navigation walks the files as in the view behind: one item left/right, one list row or grid row up/down.
@@ -194,7 +194,7 @@ bool PreviewController::quickPreviewKey(const KeyboardEvent& event) {
       }
     }
     sync();
-    m_page.popupSurface()->requestLayout();
+    m_page.popups().surface()->requestLayout();
     return true;
   }
   return false;
@@ -245,7 +245,7 @@ void PreviewController::layoutQuickPreview() {
   }
   // Before the dialog measures itself: the preview has a fixed height that follows the window.
   const auto [width, height] = quickPreviewSize();
-  auto* root = m_page.activePopup().root();
+  auto* root = m_page.popups().content().root();
   root->setMinHeight(height);
   root->setMaxHeight(height);
   const auto& snapshot = m_preview.snapshot();
@@ -254,6 +254,6 @@ void PreviewController::layoutQuickPreview() {
       m_page.settings().presentation.timeFormat, quickPreviewExpanded()
   );
   if (!m_quickPreview->showsImage()) {
-    m_quickPreview->clear(m_page.popupSurface()->renderTarget().renderer());
+    m_quickPreview->clear(m_page.popups().surface()->renderTarget().renderer());
   }
 }

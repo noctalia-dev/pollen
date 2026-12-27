@@ -735,10 +735,13 @@ void MenuController::openPlaceMenu(const luciole::Bookmark& bookmark, float x, f
     }
   });
   if (bookmark.location == luciole::Location::trash() && m_menu) {
-    const auto generation = m_page.activePopup().generation();
+    const auto generation = m_page.popups().content().generation();
     const std::weak_ptr<int> lifetime = m_lifetime;
     m_trashAvailability.query([this, lifetime, generation, entries = std::move(entries)](auto count) mutable {
-      if (lifetime.expired() || generation != m_page.activePopup().generation() || !m_menu || !m_page.popupSurface()) {
+      if (lifetime.expired()
+          || generation != m_page.popups().content().generation()
+          || !m_menu
+          || !m_page.popups().surface()) {
         return;
       }
       const auto empty = std::ranges::find(entries, 7, &ContextMenuControlEntry::id);
@@ -748,7 +751,7 @@ void MenuController::openPlaceMenu(const luciole::Bookmark& bookmark, float x, f
       }
       applyContextMenuIconPreference(entries, m_page.settings().contextMenuIcons);
       m_menu->setEntries(std::move(entries));
-      m_page.popupSurface()->requestLayout();
+      m_page.popups().surface()->requestLayout();
     });
   }
 }
@@ -809,15 +812,15 @@ void MenuController::openBreadcrumbMenu(const luciole::Location& target, LayoutR
     }
   };
   showContextMenu(entries, activate, anchor);
-  const auto generation = m_page.activePopup().generation();
+  const auto generation = m_page.popups().content().generation();
   const auto siblingParent = target.parent().value_or(target);
   m_siblingCompletion.children(
       siblingParent, m_page.browser().model().filter().showHidden,
       [this, context, generation, anchor, targets, entries = std::move(entries),
        activate](const luciole::PathSuggestions& suggestions) mutable {
         if (context != m_page.browser().contextSerial()
-            || generation != m_page.activePopup().generation()
-            || !m_page.popupSurface()) {
+            || generation != m_page.popups().content().generation()
+            || !m_page.popups().surface()) {
           return;
         }
         entries.pop_back();
@@ -852,7 +855,7 @@ void MenuController::revealHighlight() {
   } else if (bottom > offset + m_scroll->height()) {
     m_scroll->requestScrollToOffset(bottom - m_scroll->height());
   }
-  m_page.popupSurface()->requestLayout();
+  m_page.popups().surface()->requestLayout();
 }
 
 void MenuController::key(const KeyboardEvent& event) {
@@ -862,11 +865,11 @@ void MenuController::key(const KeyboardEvent& event) {
   const bool focusPrevious = luciole::keybindMatches(K::FocusPrevious, event.sym, event.modifiers);
   if (m_menu == nullptr) {
     if (event.pressed && cancel) {
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
     } else if (event.pressed && (focusNext || focusPrevious)) {
-      (void)m_page.popupDispatcher().cycleTabFocus(focusPrevious);
+      (void)m_page.popups().dispatcher().cycleTabFocus(focusPrevious);
     } else {
-      m_page.popupDispatcher().keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
+      m_page.popups().dispatcher().keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
     }
     return;
   }
@@ -877,16 +880,16 @@ void MenuController::key(const KeyboardEvent& event) {
     return;
   }
   if (cancel) {
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
   } else if (luciole::keybindMatches(K::MoveUp, event.sym, event.modifiers)) {
     if (m_menu->moveHighlight(-1)) {
       revealHighlight();
-      m_page.popupSurface()->requestRedraw();
+      m_page.popups().surface()->requestRedraw();
     }
   } else if (luciole::keybindMatches(K::MoveDown, event.sym, event.modifiers)) {
     if (m_menu->moveHighlight(1)) {
       revealHighlight();
-      m_page.popupSurface()->requestRedraw();
+      m_page.popups().surface()->requestRedraw();
     }
   } else if (luciole::keybindMatches(K::MoveRight, event.sym, event.modifiers)) {
     m_submenus.openHighlighted();
@@ -912,7 +915,7 @@ void MenuController::showContextMenu(
   auto* control = menu.get();
   const bool compact = m_page.settings().compactMenus;
   const float contentHeight = ContextMenuControl::preferredHeight(entries, entries.size(), 1.0F, compact);
-  const float height = std::min(contentHeight, m_page.popupMaxHeight());
+  const float height = std::min(contentHeight, m_page.popups().maxHeight());
   control->setCompact(compact);
   control->setBodyText(!compact);
   control->setMaxVisible(entries.size());
@@ -931,7 +934,7 @@ void MenuController::showContextMenu(
         action(id);
       }
     });
-    m_page.dismissPopup();
+    m_page.popups().dismiss();
   };
   control->setOnActivate(activate);
   ScrollView* scroll = nullptr;
@@ -951,7 +954,7 @@ void MenuController::showContextMenu(
        .styleRadius = Style::radiusLg},
       std::move(scrolling)
   );
-  m_page.showPopup(std::move(root), control, anchor, width, height, alignLeft);
+  m_page.popups().show(std::move(root), control, anchor, width, height, alignLeft);
   m_scroll = scroll;
 }
 
@@ -1221,9 +1224,9 @@ void MenuController::showActionMenu(
           return;
         }
         // Closed first: Back reopens the main menu, and the check below must only see popups the action opened.
-        m_page.closePopup();
+        m_page.popups().close();
         m_page.dispatchAction(*action, request);
-        if (!m_page.popupSurface() && *action != Action::Search && *action != Action::EditLocation) {
+        if (!m_page.popups().surface() && *action != Action::Search && *action != Action::EditLocation) {
           m_page.focusFileList();
         }
       },
@@ -1261,7 +1264,7 @@ void MenuController::openSortMenu(std::optional<LayoutRect> anchor) {
             if (!action) {
               return;
             }
-            m_page.closePopup();
+            m_page.popups().close();
             m_page.dispatchAction(*action, request);
             m_page.focusFileList();
           },
@@ -1285,8 +1288,8 @@ void MenuController::openMenu() {
   if (m_page.choosing()) {
     return;
   }
-  if (m_page.popupSurface() != nullptr) {
-    m_page.dismissPopup();
+  if (m_page.popups().surface() != nullptr) {
+    m_page.popups().dismiss();
     return;
   }
   const auto request = m_page.actionRequest(true);

@@ -46,26 +46,26 @@ void BatchRenameController::open(const std::vector<luciole::DirectoryEntry>& tar
         if (m_job && m_job->service<luciole::BatchRenameService>().applying()) {
           m_job->cancel();
         } else {
-          m_page.dismissPopup();
+          m_page.popups().dismiss();
         }
       },
-      [this] { m_page.dismissPopup(); },
+      [this] { m_page.popups().dismiss(); },
       [this] {
         if (m_job) {
           m_page.clipboard().setClipboardText(m_job->service<luciole::BatchRenameService>().snapshot().report);
         }
       },
       [this] {
-        if (auto* surface = m_page.popupSurface()) {
+        if (auto* surface = m_page.popups().surface()) {
           surface->requestUpdate();
         }
       }
   );
   auto* dialog = root.get();
-  m_page.showDialog(std::move(root), DialogWidth::Large);
-  if (m_page.popupSurface()) {
+  m_page.popups().showDialog(std::move(root), DialogWidth::Large);
+  if (m_page.popups().surface()) {
     m_dialog = dialog;
-    m_page.activePopup().bind(ActivePopup::Kind::BatchRename, [this] {
+    m_page.popups().content().bind(ActivePopup::Kind::BatchRename, [this] {
       if (m_dialog) {
         // Renaming goes on for the page that takes the job over once this page left its window.
         if (m_page.jobs().attached() || !m_job->service<luciole::BatchRenameService>().applying()) {
@@ -77,18 +77,18 @@ void BatchRenameController::open(const std::vector<luciole::DirectoryEntry>& tar
       m_job.reset();
     });
     m_reported = false;
-    m_page.popupDispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focused) {
+    m_page.popups().dispatcher().setFocusChangeCallback([this](InputArea*, InputArea* focused) {
       if (m_dialog) {
         m_dialog->reveal(focused);
-        m_page.popupSurface()->requestLayout();
+        m_page.popups().surface()->requestLayout();
       }
     });
-    m_page.popupDispatcher().setFocus(dialog->firstInput()->inputArea());
+    m_page.popups().dispatcher().setFocus(dialog->firstInput()->inputArea());
     dialog->firstInput()->selectAll();
     m_job = m_page.jobs().create<luciole::BatchRenameService>(JobScope::Page);
     if (!m_job->service<luciole::BatchRenameService>().prepare(targets)) {
       m_page.actionError(i18n::tr("rename.batch.busy"));
-      m_page.dismissPopup();
+      m_page.popups().dismiss();
     }
   }
 }
@@ -117,7 +117,7 @@ void BatchRenameController::sync() {
   const auto& snapshot = service.snapshot();
   if (m_dialog) {
     m_dialog->sync(snapshot, service.completed(), m_page.clipboard().available());
-    m_page.popupSurface()->requestLayout();
+    m_page.popups().surface()->requestLayout();
   }
   if (snapshot.phase == luciole::BatchRenamePhase::Finished && !std::exchange(m_reported, true)) {
     report(*m_job);

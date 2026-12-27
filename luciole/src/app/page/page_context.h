@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/page/page_popup.h"
 #include "app/workspace_command.h"
 #include "browser/action_registry.h"
 #include "fs/location.h"
@@ -23,7 +24,6 @@ namespace luciole {
   struct DirectoryEntry;
 } // namespace luciole
 
-class ActivePopup;
 class ContextMenuControl;
 class DialogDropdown;
 class Flex;
@@ -31,17 +31,8 @@ class InputDispatcher;
 class MillerView;
 class OperationJob;
 class PageJobs;
-class PopupSurface;
 class TextInputClient;
 class VirtualGridView;
-
-// Whether a click outside a popup closes it. Menus and popovers use OutsideClick; forms keep Explicit so typed input
-// is never lost to a stray click.
-enum class PopupDismiss : std::uint8_t { Explicit, OutsideClick };
-
-// Dialog width tiers: Small for one-field prompts and confirmations, Medium for forms and inspectors, Large for
-// multi-pane editors. A dialog is never wider than the window minus the dialog margin on each side.
-enum class DialogWidth : std::uint8_t { Small, Medium, Large };
 
 // The part of BrowserPage that feature controllers use. BrowserPage implements it.
 //
@@ -60,8 +51,8 @@ enum class DialogWidth : std::uint8_t { Small, Medium, Large };
 // sequence, and onFrame() runs sync() only when the flag was set. Keep that slot so syncs run in the same order
 // every frame.
 //
-// Dialogs: show the root with showDialog(). If popupSurface() exists afterwards, keep the widget pointers and
-// call activePopup().bind(kind, onClose). onClose is the only teardown path: closePopup() runs it whatever
+// Dialogs: show the root with popups().showDialog(). If popups().surface() exists afterwards, keep the widget pointers
+// and call popups().content().bind(kind, onClose). onClose is the only teardown path: close() runs it whatever
 // closed the popup, and it cancels the dialog's job and drops the pointers. When the page left its window
 // (!jobs().attached()), a job that already applies changes keeps running for the page that takes it over.
 // Never size a dialog root yourself: the page sets its width from the tier and its height from its content.
@@ -188,41 +179,16 @@ public:
   // Cancels file pointer gestures, drops the view anchor and scrolls the file list to the top.
   virtual void resetFileView() = 0;
 
-  // Replaces the active popup with a menu or transient popover anchored at `anchor`.
-  virtual void showPopup(
-      std::unique_ptr<Flex> root, ContextMenuControl* menu, LayoutRect anchor, float width, float height, bool alignLeft
-  ) = 0;
+  // The page's menu, popover or dialog.
+  virtual PagePopup& popups() = 0;
   // Replaces the active popup with a context menu. Activating an entry closes it and calls `action` with the entry id
   // on the next main loop iteration; dismissing it without activation drops the callback.
   virtual void
   showContextMenu(std::vector<ContextMenuControlEntry> entries, std::function<void(int)> action, LayoutRect anchor) = 0;
-  // Shows `root` as a modal dialog centered on the window, with a drop shadow, and focuses its first control.
-  // Its height follows its content, capped by the window. While it stays open its top edge stays put, so
-  // switching to a shorter or taller page or tab only moves the bottom edge.
-  // `dismiss` OutsideClick closes it on a click outside, like a popover.
-  virtual void
-  showDialog(std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss = PopupDismiss::Explicit) = 0;
-  // The content width a dialog of tier `width` gets in the window now; for content laid out at a fixed width.
-  virtual float dialogWidth(DialogWidth width) const = 0;
-  // Closes the active dialog on the next main loop iteration.
-  virtual void dismissPopup() = 0;
-  // Closes the active dialog now.
-  virtual void closePopup() = 0;
-  // Null while no popup is shown.
-  virtual PopupSurface* popupSurface() = 0;
-  virtual InputDispatcher& popupDispatcher() = 0;
-  virtual ActivePopup& activePopup() = 0;
   // Select dropdown host for dialog roots: setPopupContext(&dialogDropdown()).
   virtual DialogDropdown& dialogDropdown() = 0;
   // The context menu on the popup; null while the popup shows a dialog or nothing.
   virtual ContextMenuControl* contextMenu() = 0;
-  // False while the workspace cannot show a popup for this page.
-  virtual bool popupAvailable() = 0;
-  // Serial for a new popup grab: the last press, else the last input.
-  virtual std::uint32_t popupSerial() = 0;
-  // Tallest a context menu popup may be: the height of the window's output, or of the window while that is unknown,
-  // less a margin. Popups may extend past the window.
-  virtual float popupMaxHeight() const = 0;
 
 protected:
   PageContext() = default;

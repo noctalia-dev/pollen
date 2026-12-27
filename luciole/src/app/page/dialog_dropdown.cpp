@@ -51,7 +51,7 @@ void DialogDropdown::reset() {
 }
 
 void DialogDropdown::openSelectDropdown(const DropdownRequest& request, DropdownCallbacks callbacks) {
-  auto* dialog = m_page.popupSurface();
+  auto* dialog = m_page.popups().surface();
   if (!dialog) {
     if (callbacks.onDismiss) {
       callbacks.onDismiss();

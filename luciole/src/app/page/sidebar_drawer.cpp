@@ -157,7 +157,7 @@ void SidebarController::focusDrawer() {
 }
 
 bool SidebarController::key(const KeyboardEvent& event) {
-  if (!drawerOpen() || m_page.popupSurface() || m_drags.dragging()) {
+  if (!drawerOpen() || m_page.popups().surface() || m_drags.dragging()) {
     return false;
   }
   if (event.pressed && !event.preedit) {

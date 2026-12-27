@@ -1173,7 +1173,7 @@ luciole::TabId WorkspaceApplication::createPage(
       m_connection.activateSurface(m_hosts.at(*activeWindow)->surface.wlSurface());
     });
   });
-  page->setPopupAvailable([this, id] {
+  page->popups().setAvailable([this, id] {
     const auto activePage = m_pages.find(id);
     if (activePage == m_pages.end()) {
       return false;
