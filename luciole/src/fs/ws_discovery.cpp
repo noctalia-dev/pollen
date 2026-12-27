@@ -202,6 +202,7 @@ namespace {
     struct Send {
       std::string text;
       Clock::time_point at;
+      const Socket* socket = nullptr; // Every sending socket when null.
     };
     std::map<std::string, Pending> pending;
     std::map<std::string, Clock::time_point> seen;
@@ -236,13 +237,20 @@ namespace {
       std::erase_if(pending, [now](const auto& p) { return p.second.until < now; });
       std::erase_if(seen, [now](const auto& p) { return p.second < now; });
       if (now >= nextProbe) {
-        for (const bool modern : {false, true}) {
-          const auto id = uuid();
-          pending.emplace(id, Pending{"", now + 10s});
-          const auto text = luciole::wsd::probe(id, modern);
-          // SOAP-over-UDP retransmissions reuse MessageID, with bounded randomized backoff.
-          for (const int delay : {0, 150, 450, 1050}) {
-            sends.push_back({text, now + std::chrono::milliseconds(delay + g_random_int_range(0, 100))});
+        for (const auto& item : sockets) {
+          if (!item.sends) {
+            continue;
+          }
+          for (const bool modern : {false, true}) {
+            // Windows answers a MessageID once, on whichever address family it reached first. An ID per socket gets
+            // the IPv4 answer too, which GVfs needs: it cannot connect to a link-local IPv6 address.
+            const auto id = uuid();
+            pending.emplace(id, Pending{"", now + 10s});
+            const auto text = luciole::wsd::probe(id, modern);
+            // SOAP-over-UDP retransmissions reuse MessageID, with bounded randomized backoff.
+            for (const int delay : {0, 150, 450, 1050}) {
+              sends.push_back({text, now + std::chrono::milliseconds(delay + g_random_int_range(0, 100)), &item});
+            }
           }
         }
         nextProbe = now + 60s;
@@ -253,7 +261,7 @@ namespace {
           continue;
         }
         for (const auto& item : sockets) {
-          if (item.sends) {
+          if (item.sends && (!it->socket || it->socket == &item)) {
             (void)g_socket_send_to(
                 item.socket.get(), item.group.get(), it->text.data(), it->text.size(), luciole::gioCancellable(token),
                 nullptr
@@ -373,7 +381,10 @@ struct luciole::WsDiscovery::State : std::enable_shared_from_this<State> {
     snapshot.servers.clear();
     for (const auto& [key, record] : records) {
       (void)key;
-      snapshot.servers.push_back(record.server);
+      // The IPv4 answer can follow seconds later; until the search ends, do not offer an address that may not open.
+      if (!snapshot.searching || !record.server.peer.address.contains(':')) {
+        snapshot.servers.push_back(record.server);
+      }
     }
     const auto callbacks = observers;
     for (const auto& [id, callback] : callbacks) {
@@ -486,14 +497,18 @@ struct luciole::WsDiscovery::State : std::enable_shared_from_this<State> {
     }
     auto& message = *event.message;
     auto record = records.find(message.endpoint);
-    if (record != records.end()
-        && message.instance
-        && message.sequence
-        && record->second.instance
-        && (*message.instance < *record->second.instance
-            || (*message.instance == *record->second.instance
-                && record->second.sequence
-                && *message.sequence < *record->second.sequence))) {
+    // A native IPv4 endpoint avoids ambiguous link-local scope when both families advertise one computer.
+    const bool gainsIpv4 = record != records.end()
+        && message.kind != wsd::Kind::Bye
+        && record->second.server.peer.address.contains(':')
+        && !event.peer.address.contains(':');
+    const bool ordered = record != records.end() && message.instance && message.sequence && record->second.instance;
+    const bool outOfOrder = ordered
+        && *message.instance == *record->second.instance
+        && record->second.sequence
+        && *message.sequence < *record->second.sequence;
+    // Answers to separate probes can arrive out of order, so a lower number may still bring the IPv4 address.
+    if ((ordered && *message.instance < *record->second.instance) || (outOfOrder && !gainsIpv4)) {
       return;
     }
     if (message.kind == wsd::Kind::Bye) {
@@ -521,10 +536,11 @@ struct luciole::WsDiscovery::State : std::enable_shared_from_this<State> {
                    .first;
     } else {
       record->second.seen = Clock::now();
-      record->second.instance = message.instance;
-      record->second.sequence = message.sequence;
-      // A native IPv4 endpoint avoids ambiguous link-local scope when both families advertise one computer.
-      if (record->second.server.peer.address.contains(':') && !event.peer.address.contains(':')) {
+      if (!outOfOrder) {
+        record->second.instance = message.instance;
+        record->second.sequence = message.sequence;
+      }
+      if (gainsIpv4) {
         record->second.server.peer = event.peer;
         record->second.server.location = *event.location;
         record->second.requested.clear();
