@@ -104,7 +104,8 @@ namespace luciole {
     static std::shared_ptr<const MoveReceipt> capture(
         const std::vector<std::shared_ptr<const MoveEffect>>& effects,
         const std::vector<std::shared_ptr<const MoveFolder>>& folders = {}, bool undone = false, bool sequence = false,
-        const CancelToken& token = {}, const std::vector<std::shared_ptr<const CopyEffect>>& copies = {}
+        const CancelToken& token = {}, const std::vector<std::shared_ptr<const CopyEffect>>& copies = {},
+        std::shared_ptr<std::mutex> mutex = std::make_shared<std::mutex>()
     );
     static std::vector<std::shared_ptr<const MoveEffect>> checkpoint(
         const std::vector<std::shared_ptr<const MoveEffect>>& effects, const Location& destination,
@@ -155,7 +156,8 @@ namespace luciole {
     bool m_undone = false, m_sequence = false;
     std::shared_ptr<HistoryRevisions> m_revisions;
     std::uint64_t m_generation = 0;
-    std::shared_ptr<std::mutex> m_mutex = std::make_shared<std::mutex>();
+    // Shared by a record and its inverse, so only one of them replays at a time.
+    std::shared_ptr<std::mutex> m_mutex;
   };
   // Optional proof retention must leave descriptor headroom for the transfer itself.
   std::size_t transferHistoryBudget(std::size_t descriptorsPerRoot);

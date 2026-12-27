@@ -512,12 +512,13 @@ luciole::MoveReceipt::coalesce(const std::vector<std::shared_ptr<const MoveEffec
 std::shared_ptr<const luciole::MoveReceipt> luciole::MoveReceipt::capture(
     const std::vector<std::shared_ptr<const MoveEffect>>& effects,
     const std::vector<std::shared_ptr<const MoveFolder>>& folders, bool undone, bool sequence, const CancelToken& token,
-    const std::vector<std::shared_ptr<const CopyEffect>>& copies
+    const std::vector<std::shared_ptr<const CopyEffect>>& copies, std::shared_ptr<std::mutex> mutex
 ) {
   if (effects.size() + folders.size() == 0 || effects.size() + folders.size() > 4096) {
     return {};
   }
   auto receipt = std::make_shared<MoveReceipt>();
+  receipt->m_mutex = std::move(mutex);
   receipt->m_revisions =
       !effects.empty() ? effects.front()->m_identity->revisions : folders.front()->m_item->revisions();
   const auto guard = receipt->m_revisions->lock();
@@ -847,12 +848,7 @@ luciole::MoveReplayResult luciole::MoveReceipt::reverseImpl(
   }
   if (!stopped) {
     try {
-      auto captured = capture(inverse, folders, !m_undone, m_sequence);
-      if (captured) {
-        // Serialize old and inverse records too, while retained generations reject stale replay.
-        const_cast<MoveReceipt*>(captured.get())->m_mutex = m_mutex;
-      }
-      reply.receipt = std::move(captured);
+      reply.receipt = capture(inverse, folders, !m_undone, m_sequence, {}, {}, m_mutex);
     } catch (const FileErrorException&) {
     }
   }
