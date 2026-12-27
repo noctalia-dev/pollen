@@ -111,6 +111,10 @@ public:
 
   void initialize(GlSharedContext* sharedGl);
 
+  // Start a CPU decode before the backend exists. The first dispatch drops the result
+  // without uploading it if no surface has acquired the same request by then.
+  void preload(SharedTextureRequest request);
+
   // Takes a reference on `request`. `backend` receives the upload when there is no shared context and is ignored
   // otherwise; it must outlive the lease. `onChange` runs on the main thread from dispatch() whenever the lease's
   // texture() or failed() changes. It never runs from inside acquire(), so callers can apply a texture that is

@@ -106,7 +106,7 @@ namespace pollen::umbriel {
         && std::ranges::is_permutation(*snapshot.monitors, m_inventory);
   }
 
-  Store::ReadResult Store::read(bool withFeedback) {
+  Store::ReadResult Store::read(bool withFeedback, Json* actualOutputs) {
     Snapshot snapshot{.socket = ipc::socketPath()};
     if (snapshot.socket.empty()) {
       return std::unexpected("No Umbriel socket");
@@ -122,6 +122,9 @@ namespace pollen::umbriel {
           snapshot.monitors = readMonitors(*outputs);
           if (withFeedback) {
             snapshot.feedback = readDisplayFeedback(snapshot.socket, &*outputs);
+          }
+          if (actualOutputs) {
+            *actualOutputs = std::move(*outputs);
           }
         } catch (const Json::exception& e) {
           return std::unexpected(e.what());

@@ -42,6 +42,8 @@ Open **Settings → Power & Security → Login Screen** and turn on **Match desk
 
 An administrator approves which account shares its appearance. While that account is active locally, Pollen updates the copy automatically. The login screen uses the wallpaper for each display, colors, interface font and size, corner rounding, and date and time formats. Administrator settings take priority. Password masking stays under administrator control.
 
+Pollen also saves the current display layout when you turn on matching and when you choose **Keep changes** in Displays. Previews and reverted changes stay private to your session. On [configured systems](../greeter/README.md#match-desktop-appearance), the next login screen uses the same enabled displays, resolution, refresh rate, scale, rotation and positions. If you connect a different set of monitors, Umbriel arranges them automatically.
+
 To switch accounts, turn on matching from the new account. To remove the shared copy, turn matching off or choose **Stop sharing** from another account. Both changes require administrator approval. Your original images stay in place.
 
 ## Start applications at sign-in

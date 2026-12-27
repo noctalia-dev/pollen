@@ -303,6 +303,7 @@ void Application::initStyleThemeAndWayland() {
   if (m_configService.config().shell.disableMipmaps) {
     TextureManager::setGlobalMipmapsEnabled(false);
   }
+  m_wallpaper.preload();
   m_glShared.initialize(m_wayland.display(), m_configService.config().shell.sharedGlContext);
   auto* sharedGlPtr = m_glShared.hasSharedContext() ? &m_glShared : nullptr;
   m_sharedTextureCache.initialize(sharedGlPtr);

@@ -2,10 +2,12 @@
 
 #include "app/config_sync.h"
 #include "app/toast.h"
+#include "features/login/display_sync.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/palette.h"
 #include "ui/ui_parts.h"
+#include "umbriel-ipc/client.h"
 
 namespace pollen {
   namespace {
@@ -32,7 +34,12 @@ namespace pollen {
           .wallpapers = std::move(lock->wallpapers)
       };
       source.wallpapers[""] = std::move(lock->defaultPath);
-      return login::request(login::enable, &source, cancel);
+      auto displays = umbriel::ipc::outputs(umbriel::ipc::socketPath(), deadline);
+      auto state = login::request(login::enable, &source, cancel);
+      if (state == State::Mine && (!displays || !login::syncDisplays(*displays, cancel))) {
+        return State::Displays;
+      }
+      return state;
     }
   } // namespace
 
@@ -51,7 +58,9 @@ namespace pollen {
           return login::request(method, nullptr, cancel);
         },
         [this, read](State result) {
-          if (read || result == State::Mine || result == State::Off || result == State::Unavailable) {
+          if (result == State::Displays) {
+            m_state = State::Mine;
+          } else if (read || result == State::Mine || result == State::Off || result == State::Unavailable) {
             m_state = result;
           }
           if (!read) {
@@ -59,6 +68,7 @@ namespace pollen {
                 : result == State::Off              ? "settings.login.disabled"
                 : result == State::Denied           ? "settings.login.denied"
                 : result == State::Wallpaper        ? "settings.login.wallpaper"
+                : result == State::Displays         ? "settings.login.displays"
                                                     : "settings.login.failed";
             m_page.toast.show(
                 i18n::tr(key), result == State::Mine || result == State::Off ? Notice::Success : Notice::Warning

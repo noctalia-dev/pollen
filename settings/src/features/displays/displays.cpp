@@ -1,7 +1,9 @@
 #include "core/log.h"
 #include "features/displays/display_controller.h"
+#include "features/login/display_sync.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/login.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/ui_parts.h"
@@ -273,10 +275,23 @@ namespace pollen {
       return;
     }
     m_timer.stop();
-    auto result = m_host.umbriel.displays.keep(m_host.model);
+    umbriel::Json confirmed;
+    auto result = m_host.umbriel.displays.keep(m_host.model, &confirmed);
     if (!result) {
       logError("Umbriel display save: {}", result.error());
       m_host.model.revertDisplays();
+    } else {
+      m_loginSync.start(
+          [outputs = std::move(confirmed)](GCancellable* cancel) {
+            return login::request(login::status, nullptr, cancel) != login::State::Mine
+                || login::syncDisplays(outputs, cancel);
+          },
+          [this](bool ok) {
+            if (!ok) {
+              m_host.feedback(i18n::tr("settings.login.displays"), Notice::Warning);
+            }
+          }
+      );
     }
     finishPreview(
         result ? "settings.displays.kept" : "settings.window.save-failed", result ? Notice::Success : Notice::Error

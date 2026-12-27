@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <nlohmann/json_fwd.hpp>
 
 namespace pollen::umbriel {
   class Store;
@@ -15,7 +16,7 @@ namespace pollen::umbriel {
     DisplayPreview& operator=(const DisplayPreview&) = delete;
     [[nodiscard]] std::expected<std::chrono::milliseconds, Error> begin(Model& model);
     [[nodiscard]] DisplayFeedback feedback(const Model& model) const;
-    [[nodiscard]] SettingsState::SaveResult keep(Model& model);
+    [[nodiscard]] SettingsState::SaveResult keep(Model& model, nlohmann::json* confirmed = nullptr);
     [[nodiscard]] SettingsState::SaveResult cancel();
     bool active() const { return m_id.has_value(); }
 

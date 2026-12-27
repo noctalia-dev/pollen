@@ -7,4 +7,4 @@ service = "@USER_PAM@"
 [default_session]
 user = "@USER@"
 service = "@GREETER_PAM@"
-command = "/bin/sh -c 'test $(id -u) -ne 0 && exec @UMBRIEL@ --greeter @GREETER@'"
+command = "/bin/sh -c 'test $(id -u) -ne 0 && export UMBRIEL_GREETER_OUTPUTS=/var/lib/pollen-login-appearance/outputs.toml && exec @UMBRIEL@ --greeter @GREETER@'"

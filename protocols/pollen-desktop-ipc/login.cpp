@@ -94,7 +94,7 @@ namespace pollen::login {
     return std::exchange(fd, -1);
   }
 
-  State request(const char* method, const Source* source, GCancellable* cancel) {
+  State request(const char* method, const Source* source, GCancellable* cancel, GVariant* displays) {
     g_autoptr(GDBusConnection) bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, cancel, nullptr);
     if (!bus) {
       return State::Unavailable;
@@ -112,8 +112,9 @@ namespace pollen::login {
     }
     const bool interactive = std::string_view(method) == enable || std::string_view(method) == disable;
     g_autoptr(GError) error = nullptr;
+    auto* args = displays ? g_variant_new_tuple(&displays, 1) : source ? g_variant_new("(h)", 0) : nullptr;
     g_autoptr(GVariant) reply = g_dbus_connection_call_with_unix_fd_list_sync(
-        bus, service, object, service, method, source ? g_variant_new("(h)", 0) : nullptr, G_VARIANT_TYPE("(u)"),
+        bus, service, object, service, method, args, G_VARIANT_TYPE("(u)"),
         interactive ? G_DBUS_CALL_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION : G_DBUS_CALL_FLAGS_NONE,
         interactive ? static_cast<int>(ipc::authorizationTimeout.count()) : 5000, files, nullptr, cancel, &error
     );

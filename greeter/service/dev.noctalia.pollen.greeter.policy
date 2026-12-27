@@ -5,7 +5,7 @@
   <vendor>Pollen</vendor>
   <action id="dev.noctalia.pollen.greeter.configure">
     <description>Change which account sets the login screen appearance</description>
-    <message>Allow $(account) to keep the login screen updated with their wallpapers and appearance without further approval?</message>
+    <message>Allow $(account) to update the login screen’s appearance and display layout without further approval?</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

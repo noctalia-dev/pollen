@@ -193,12 +193,12 @@ namespace greeter {
           }
         });
         m_wayland.setKeyboardLayoutChangeCallback([this] {
-          if (active()) {
+          if (m_prompt) {
             m_prompt->indicators();
           }
         });
         m_wayland.setKeyboardModifiersCallback([this](std::uint32_t) {
-          if (active()) {
+          if (m_prompt) {
             m_prompt->indicators();
           }
         });
@@ -292,6 +292,13 @@ namespace greeter {
       }
 
       void focus() {
+        // With a single login output the destination is known before the first buffer
+        // earns keyboard focus. Draw the whole card now. Input still requires active().
+        if (m_mode == Mode::Login && !m_prompt && m_surfaces.size() == 1) {
+          m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences);
+          m_prompt->attach(&m_surfaces.begin()->second);
+          return;
+        }
         if (m_lock.state() != SessionLock::State::Locked || active()) {
           return;
         }
@@ -339,18 +346,40 @@ namespace greeter {
       std::atomic_bool graphicsLost = false;
       GlSharedContext shared;
       shared.setGraphicsResetCallback([&](auto) { graphicsLost = true; });
+      std::optional<AsyncTextureCache> images;
+      std::vector<AsyncTextureCache::ReadySubscription> preloads;
+      // Decode only connected displays' login backgrounds while EGL and fonts start up.
+      // Each surface takes its own reference. A slow image must never delay the prompt.
+      if (mode == Mode::Login) {
+        for (const auto& output : wayland.outputs()) {
+          const auto& path = login.appearance.wallpaper(output.connectorName).image;
+          if (path.empty()) {
+            continue;
+          }
+          if (!images) {
+            images.emplace();
+          }
+          const ImageDecodeRequest request{.path = path};
+          images->acquire(request);
+          preloads.push_back(images->subscribeReady(request, [&images, request](TextureHandle) {
+            images->release(request);
+          }));
+        }
+      }
       shared.initialize(wayland.display());
       RenderContext render;
       render.initialize(shared);
       render.setTextBaseDirection(Style::rtl());
-      std::optional<AsyncTextureCache> images;
       std::jthread loader;
       Screen screen(mode, wayland, lock, render, login.sessions);
       const auto applyAppearance = [&](Appearance appearance) {
         if (!appearance.fallback.image.empty() || std::ranges::any_of(appearance.wallpapers, [](const auto& entry) {
               return !entry.second.image.empty();
             })) {
-          images.emplace().initialize(&shared);
+          if (!images) {
+            images.emplace();
+          }
+          images->initialize(&shared);
           render.setAsyncTextureCache(&*images);
         }
         screen.setAppearance(std::move(appearance));

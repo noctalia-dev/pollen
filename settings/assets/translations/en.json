@@ -77,7 +77,8 @@
     },
     "login": {
       "match": "Match desktop appearance",
-      "description": "Keep the login screen up to date with your wallpapers, colors, font, corner rounding and clock formats.",
+      "description": "Use your wallpapers, colors, font, rounding, clock formats and confirmed display layout on the login screen.",
+      "displays": "Could not share the display layout. Your desktop settings are saved.",
       "shared": "Anyone at this computer can see your wallpapers before signing in. Turning this off removes the shared copy. Administrator settings take priority.",
       "enabled": "The login screen now follows your desktop.",
       "disabled": "Removed the shared appearance.",

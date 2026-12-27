@@ -72,7 +72,7 @@ class GreeterService(unittest.TestCase):
         self.assertEqual(session['user'], 'greeter')
         # greetd prefixes the shell command with exec. A bare guard would exit before starting Umbriel.
         probe = self.root / 'umbriel'
-        probe.write_text('#!/bin/sh\necho "$@"\n')
+        probe.write_text('#!/bin/sh\ntest "$UMBRIEL_GREETER_OUTPUTS" = /var/lib/pollen-login-appearance/outputs.toml || exit 1\necho "$@"\n')
         probe.chmod(0o755)
         identity = self.root / 'id'
         identity.write_text('#!/bin/sh\necho "$TEST_UID"\n')

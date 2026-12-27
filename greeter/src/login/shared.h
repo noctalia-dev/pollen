@@ -17,6 +17,7 @@ namespace greeter {
     static std::optional<Shared> parse(GBytes* bytes);
     static std::optional<Shared> read(const std::filesystem::path& directory, uid_t owner);
     // A null input removes the published snapshot. Only the system service writes it.
-    static bool replace(const std::filesystem::path& directory, uid_t owner, GBytes* data);
+    static bool replace(const std::filesystem::path& directory, uid_t owner, GBytes* data, bool resetDisplays = false);
+    static bool writeDisplays(const std::filesystem::path& directory, uid_t owner, GVariant* displays);
   };
 } // namespace greeter

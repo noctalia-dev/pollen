@@ -6,15 +6,25 @@
 #include <cmath>
 #include <cstring>
 #include <glib/gstdio.h>
+#include <set>
+#include <sstream>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <utility>
 #include <vector>
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wshadow"
+#pragma GCC diagnostic ignored "-Wconversion"
+#pragma GCC diagnostic ignored "-Wsign-conversion"
+#include <toml++/toml.hpp>
+#pragma GCC diagnostic pop
+
 namespace greeter {
   namespace {
     namespace wire = pollen::login;
     constexpr auto filename = "appearance";
+    constexpr auto layoutFile = "outputs.toml";
     bool trustedDirectory(const std::filesystem::path& path, uid_t owner) {
       struct stat s{};
       return lstat(path.c_str(), &s) == 0 && S_ISDIR(s.st_mode) && s.st_uid == owner && !(s.st_mode & 0022);
@@ -173,7 +183,78 @@ namespace greeter {
     return parse(bytes);
   }
 
-  bool Shared::replace(const std::filesystem::path& directory, uid_t owner, GBytes* data) {
+  bool Shared::writeDisplays(const std::filesystem::path& directory, uid_t owner, GVariant* displays) {
+    if (!trustedDirectory(directory, owner)
+        || !g_variant_is_of_type(displays, G_VARIANT_TYPE(wire::displaySignature))
+        || g_variant_n_children(displays) > 32) {
+      return false;
+    }
+    // Serialize only typed display fields. No file names or configuration fragments come from the client.
+    toml::array rows;
+    std::set<std::string> seen;
+    bool active = false;
+    GVariantIter it;
+    g_variant_iter_init(&it, displays);
+    const char *name, *monitor;
+    gboolean enabled;
+    int x, y, width, height, refresh, transform;
+    double scale;
+    while (g_variant_iter_next(
+        &it, "(&s&sbiiiiidi)", &name, &monitor, &enabled, &x, &y, &width, &height, &refresh, &scale, &transform
+    )) {
+      if (!*name
+          || !valid(name)
+          || !valid(monitor)
+          || !seen.insert(name).second
+          || x < -65536
+          || x > 65536
+          || y < -65536
+          || y > 65536
+          || !std::isfinite(scale)
+          || scale < 0.25
+          || scale > 4
+          || transform < 0
+          || transform > 7
+          || width < 0
+          || width > 32768
+          || height < 0
+          || height > 32768
+          || refresh < 0
+          || refresh > 2000000
+          || (enabled && (!width || !height || !refresh))) {
+        return false;
+      }
+      active |= enabled != 0;
+      rows.push_back(
+          toml::table{
+              {"name", name},
+              {"monitor", monitor},
+              {"enabled", enabled != 0},
+              {"x", x},
+              {"y", y},
+              {"width", width},
+              {"height", height},
+              {"refresh_mhz", refresh},
+              {"scale", scale},
+              {"transform", transform}
+          }
+      );
+    }
+    if (!active) {
+      return false;
+    }
+    std::ostringstream stream;
+    stream << toml::table{{"display", std::move(rows)}};
+    const auto contents = stream.view();
+    return contents.size() <= 65536
+        && g_file_set_contents_full(
+               (directory / layoutFile).c_str(), contents.data(), static_cast<gssize>(contents.size()),
+               static_cast<GFileSetContentsFlags>(G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE), 0644,
+               nullptr
+        );
+  }
+
+  bool Shared::replace(const std::filesystem::path& directory, uid_t owner, GBytes* data, bool resetDisplays) {
     if (mkdir(directory.c_str(), 0755) != 0 && errno != EEXIST) {
       return false;
     }
@@ -181,6 +262,10 @@ namespace greeter {
       return false;
     }
     const auto file = directory / filename;
+    // Drop the former account's layout before a handover. Routine wallpaper updates leave it alone.
+    if ((!data || resetDisplays) && unlink((directory / layoutFile).c_str()) != 0 && errno != ENOENT) {
+      return false;
+    }
     if (!data) {
       return unlink(file.c_str()) == 0 || errno == ENOENT;
     }

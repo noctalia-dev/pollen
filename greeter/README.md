@@ -15,7 +15,7 @@ For a dedicated, unprivileged `greeter` account, the `[default_session]` section
 ```toml
 [default_session]
 user = "greeter"
-command = "/usr/bin/umbriel --greeter /usr/bin/pollen-greeter"
+command = "env UMBRIEL_GREETER_OUTPUTS=/var/lib/pollen-login-appearance/outputs.toml /usr/bin/umbriel --greeter /usr/bin/pollen-greeter"
 ```
 
 greetd starts a separate Umbriel instance that runs only `pollen-greeter --login`. Choose a local account or enter a username, then choose an installed Wayland session. If no sessions are available, install a session entry under a system `wayland-sessions/` directory. greetd handles authentication and starts the chosen session after the login screen closes.
@@ -52,6 +52,10 @@ The [Login Screen setting](../docs/settings.md#match-the-login-screen-to-your-de
 Install the `pollen-greeter` tag including the `pollen-login-appearance` executable in `libexecdir`, its system D-Bus service and policy under `dbus-1/{system-services,system.d}` and the Polkit actions under `polkit-1/actions` in the system data directory. The system bus starts the helper as root on demand. No setuid bit or systemd unit is needed. Polkit must recognize the active local session, for example through logind or elogind. If authorization is unavailable, the shared copy stays unchanged.
 
 The service stores one root-owned, publicly readable copy in `/var/lib/pollen-login-appearance/appearance`. Keep this directory separate from the greeter account’s private session history. The user session decodes each distinct image once, with a maximum edge of 4096 pixels and a combined limit of 128 MiB including metadata. The copy contains the approved account name and UID, appearance values and pixels. Greeter can use it without mounting the user’s home. A failed refresh keeps the last working copy. Turning sharing off removes it.
+
+The same approval covers `outputs.toml` in that directory. This publicly readable file includes connector names, monitor identifiers (including serial numbers when reported) and display settings. Pollen replaces it when the approved account confirms a display change. Switching accounts or turning sharing off removes the previous layout.
+
+New Pollen greetd configurations set `UMBRIEL_GREETER_OUTPUTS` as shown above. For an existing installation, add the variable to the greeter command to use the shared layout with a version of Umbriel that supports it. Omit it for automatic placement, or use a separate root-owned layout to enforce an administrator’s choice. Umbriel checks the displays and their modes before starting the login screen. A missing or incompatible layout leaves automatic placement in effect.
 
 ### Wallpapers
 

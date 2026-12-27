@@ -76,7 +76,7 @@ namespace pollen::umbriel {
     return issues;
   }
 
-  Result DisplayPreview::keep(Model& model) {
+  Result DisplayPreview::keep(Model& model, Json* confirmed) {
     if (!model.displayPreviewing() || !m_id) {
       return std::unexpected("No display preview to keep");
     }
@@ -88,7 +88,7 @@ namespace pollen::umbriel {
 
     // A second drag can start before the next background refresh. Rebase on the actual
     // positions, modes and overrides, including any automatic choices made by Umbriel.
-    auto snapshot = Store::read(true);
+    auto snapshot = Store::read(true, confirmed);
     if (!snapshot) {
       logWarn("Cannot refresh confirmed displays: {}", snapshot.error());
     } else if (auto updated = m_store.refresh(model, std::move(*snapshot)); !updated) {

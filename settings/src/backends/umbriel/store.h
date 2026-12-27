@@ -21,7 +21,7 @@ namespace pollen::umbriel {
       std::optional<DisplayFeedback> feedback;
     };
     using ReadResult = std::expected<Snapshot, std::string>;
-    static ReadResult read(bool withFeedback = false);
+    static ReadResult read(bool withFeedback = false, Json* actualOutputs = nullptr);
     [[nodiscard]] std::expected<bool, std::string> refresh(Model& model, Snapshot snapshot);
     [[nodiscard]] Result load(Model& model);
     [[nodiscard]] Result save(Model& model);

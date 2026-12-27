@@ -14,6 +14,9 @@ namespace pollen::login {
   inline constexpr auto enable = "Enable";
   inline constexpr auto disable = "Disable";
   inline constexpr auto update = "Update";
+  inline constexpr auto updateDisplays = "UpdateDisplays";
+  // Connector, monitor identity, enabled, x, y, width, height, refresh (mHz), scale, Wayland transform.
+  inline constexpr auto displaySignature = "a(ssbiiiiidi)";
   // A sealed file carries the account, mode, font, rounding, clock, palette,
   // connector-to-background map and unique RGBA images. No source paths cross the bus.
   // Keep the variable-length metadata separate so the privileged reader can validate
@@ -27,7 +30,7 @@ namespace pollen::login {
   inline constexpr std::size_t maxBytes = 128 * 1024 * 1024;
   inline constexpr int maxEdge = 4096;
   inline constexpr int seals = F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW;
-  enum class State : std::uint32_t { Off, Mine, Other, Unavailable, Denied, Failed, Wallpaper };
+  enum class State : std::uint32_t { Off, Mine, Other, Unavailable, Denied, Failed, Wallpaper, Displays };
 
   struct Source {
     bool light = false;
@@ -40,6 +43,6 @@ namespace pollen::login {
   };
 
   // Worker only. Only Enable and Disable can ask for interactive authorization.
-  State request(const char* method, const Source* source, GCancellable* cancel);
+  State request(const char* method, const Source* source, GCancellable* cancel, GVariant* displays = nullptr);
   int snapshot(const Source& source, GCancellable* cancel);
 } // namespace pollen::login

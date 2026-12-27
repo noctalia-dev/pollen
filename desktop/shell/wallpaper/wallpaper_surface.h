@@ -42,7 +42,7 @@ public:
   WallpaperSurface(const WallpaperSurface&) = delete;
   WallpaperSurface& operator=(const WallpaperSurface&) = delete;
 
-  // Creates the layer surface. It loads the output's configured wallpaper once it has a size.
+  // Start loading immediately and wait for the layer's size before starting any transition.
   [[nodiscard]] bool initialize();
 
   std::uint32_t outputName() const noexcept { return m_outputName; }

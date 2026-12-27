@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
+#include "shell/wallpaper/wallpaper_geometry.h"
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "ui/palette.h"
 #include "util/file_utils.h"
@@ -83,6 +84,28 @@ void Wallpaper::onGpuResourcesInvalidated() {
   // The texture cache re-uploads leased images after a reset; the surfaces apply them as they land.
   for (auto& surface : m_surfaces) {
     surface->refresh();
+  }
+}
+
+void Wallpaper::preload() {
+  const auto& config = m_config.config().wallpaper;
+  if (!config.enabled || config.automation.enabled) {
+    return;
+  }
+  const auto& outputs = m_wayland.outputs();
+  for (const auto& output : outputs) {
+    if (!output.done
+        || output.connectorName.empty()
+        || !output.hasUsableGeometry()
+        || !wallpaper::outputEnabled(config, output)
+        || m_externallyManagedOutputs.contains(output.connectorName)) {
+      continue;
+    }
+    const auto path = m_config.wallpaper().pathFor(output.connectorName);
+    if (path.empty() || path.starts_with("color:")) {
+      continue;
+    }
+    m_textureCache.preload({.path = path, .coverage = wallpaperTextureCoverage(outputs, output.name, config.fillMode)});
   }
 }
 

@@ -184,6 +184,13 @@ void SharedTextureCache::initialize(GlSharedContext* sharedGl) {
   }
 }
 
+void SharedTextureCache::preload(SharedTextureRequest request) {
+  if (!request.path.empty()) {
+    request.coverage = effectiveCoverage(request.coverage);
+    requestDecode(request);
+  }
+}
+
 SharedTextureCache::Lease
 SharedTextureCache::acquire(SharedTextureRequest request, RenderBackend* backend, std::function<void()> onChange) {
   if (request.path.empty()) {

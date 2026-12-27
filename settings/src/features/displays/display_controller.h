@@ -5,6 +5,7 @@
 #include "core/timer_manager.h"
 #include "dialogs/dialogs.h"
 #include "model/model.h"
+#include "platform/service_job.h"
 
 #include <chrono>
 #include <functional>
@@ -47,6 +48,7 @@ namespace pollen {
     void finishPreview(std::string_view messageKey, Notice kind);
 
     DisplayHost m_host;
+    ServiceJob m_loginSync;
     Label* m_countdown = nullptr;
     int m_seconds = 0;
     std::chrono::steady_clock::time_point m_deadline;

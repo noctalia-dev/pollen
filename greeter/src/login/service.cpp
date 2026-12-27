@@ -14,6 +14,8 @@ namespace {
   constexpr auto authority = "org.freedesktop.PolicyKit1";
   constexpr auto busName = "org.freedesktop.DBus";
 
+  bool automaticUpdate(std::string_view method) { return method == update || method == updateDisplays; }
+
   std::optional<uid_t> caller(GDBusConnection* bus, const char* sender) {
     g_autoptr(GVariant) result = g_dbus_connection_call_sync(
         bus, busName, "/org/freedesktop/DBus", busName, "GetConnectionUnixUser", g_variant_new("(s)", sender),
@@ -35,7 +37,7 @@ namespace {
     g_variant_builder_init(&subject, G_VARIANT_TYPE_VARDICT);
     g_variant_builder_add(&subject, "{sv}", "name", g_variant_new_string(sender));
     // Authenticate the original system-bus peer, never a PID or user supplied in the snapshot.
-    const bool automatic = method == update;
+    const bool automatic = automaticUpdate(method);
     const auto* action = automatic ? "dev.noctalia.pollen.greeter.update"
         : method == disable        ? "dev.noctalia.pollen.greeter.disable"
                                    : "dev.noctalia.pollen.greeter.configure";
@@ -97,7 +99,7 @@ namespace {
     if (method == status) {
       return !current ? State::Off : mine ? State::Mine : State::Other;
     }
-    const bool automatic = method == update;
+    const bool automatic = automaticUpdate(method);
     if (automatic && !mine) {
       return State::Denied;
     }
@@ -105,7 +107,7 @@ namespace {
       return State::Denied;
     }
     g_autoptr(GBytes) bytes = nullptr;
-    if (method != disable) {
+    if (method != disable && method != updateDisplays) {
       bytes = incoming(invocation, args);
       const auto next = Shared::parse(bytes);
       if (!next || next->uid != *uid || next->account != name) {
@@ -118,7 +120,11 @@ namespace {
         || caller(bus, sender) != uid) {
       return State::Denied;
     }
-    if (!Shared::replace(greeter::sharedDirectory, 0, bytes)) {
+    if (method == updateDisplays) {
+      g_autoptr(GVariant) displays = g_variant_get_child_value(args, 0);
+      return Shared::writeDisplays(greeter::sharedDirectory, 0, displays) ? State::Mine : State::Failed;
+    }
+    if (!Shared::replace(greeter::sharedDirectory, 0, bytes, method == enable)) {
       return State::Failed;
     }
     return method == disable ? State::Off : State::Mine;
@@ -164,8 +170,9 @@ int main() {
       "<method name='{}'><arg type='h' direction='in'/><arg type='u' direction='out'/></method>"
       "<method name='{}'><arg type='u' direction='out'/></method>"
       "<method name='{}'><arg type='h' direction='in'/><arg type='u' direction='out'/></method>"
+      "<method name='{}'><arg type='{}' direction='in'/><arg type='u' direction='out'/></method>"
       "</interface></node>",
-      service, status, enable, disable, update
+      service, status, enable, disable, update, updateDisplays, displaySignature
   );
   g_autoptr(GDBusNodeInfo) api = g_dbus_node_info_new_for_xml(xml.c_str(), nullptr);
   g_autoptr(GDBusConnection) bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, nullptr);

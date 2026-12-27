@@ -31,6 +31,8 @@ public:
       const pollen::desktop::theme::ThemeService& themeService
   );
 
+  // Warm the shared texture cache while desktop services start, before creating any layers.
+  void preload();
   // Follows the config from here on and applies startup automation. Outputs must be enumerated; their surfaces are
   // created by the next onOutputChange(), which does nothing before this.
   void initialize();

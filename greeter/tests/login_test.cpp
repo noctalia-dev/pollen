@@ -113,6 +113,30 @@ namespace {
     g_autoptr(GBytes) truncated = g_bytes_new_from_bytes(bytes, 0, size - 1);
     TEST_CHECK(!Shared::parse(truncated));
     TEST_CHECK(Shared::replace(dir, owner, bytes));
+    const auto displays = [](bool enabled, double scale, const char* second = "HDMI-A-1") {
+      GVariantBuilder rows;
+      g_variant_builder_init(&rows, G_VARIANT_TYPE(pollen::login::displaySignature));
+      g_variant_builder_add(&rows, "(ssbiiiiidi)", "DP-1", "Panel", enabled, -864, 0, 1920, 1080, 59940, scale, 1);
+      g_variant_builder_add(&rows, "(ssbiiiiidi)", second, "", FALSE, 0, 0, 0, 0, 0, 1.0, 0);
+      return g_variant_ref_sink(g_variant_builder_end(&rows));
+    };
+    const auto layout = dir / "outputs.toml";
+    g_autoptr(GVariant) saved = displays(true, 1.25);
+    g_autoptr(GVariant) disabled = displays(false, 1.25);
+    g_autoptr(GVariant) invalidScale = displays(true, 10.0);
+    g_autoptr(GVariant) duplicate = displays(true, 1.0, "DP-1");
+    TEST_CHECK(!Shared::writeDisplays(dir, owner + 1, saved));
+    TEST_CHECK(Shared::writeDisplays(dir, owner, saved));
+    TEST_CHECK(!Shared::writeDisplays(dir, owner, disabled));
+    TEST_CHECK(!Shared::writeDisplays(dir, owner, invalidScale));
+    TEST_CHECK(!Shared::writeDisplays(dir, owner, duplicate));
+    TEST_CHECK(Shared::replace(dir, owner, bytes));
+    std::ifstream layoutFile(layout);
+    std::string contents{std::istreambuf_iterator<char>(layoutFile), {}};
+    TEST_CHECK(contents.contains("refresh_mhz = 59940") && contents.contains("scale = 1.25"));
+    TEST_CHECK(contents.contains("HDMI-A-1") && contents.contains("enabled = false"));
+    TEST_CHECK(Shared::replace(dir, owner, bytes, true) && !fs::exists(layout));
+    TEST_CHECK(Shared::writeDisplays(dir, owner, saved));
     fs::remove(original);
     TEST_CHECK(pollen::login::snapshot(input, nullptr) < 0);
     writePrivate(original, "invalid");
@@ -155,7 +179,7 @@ namespace {
     TEST_CHECK(!Shared::replace(dir, owner, bytes));
     fs::permissions(dir, fs::perms::owner_all);
     TEST_CHECK(Shared::replace(dir, owner, nullptr));
-    TEST_CHECK(!fs::exists(dir / "appearance") && load().fontFamily.empty());
+    TEST_CHECK(!fs::exists(dir / "appearance") && !fs::exists(layout) && load().fontFamily.empty());
   }
 
   void loginAppearance(const fs::path& root) {

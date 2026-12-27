@@ -87,7 +87,14 @@ WallpaperSurface::WallpaperSurface(
 
 WallpaperSurface::~WallpaperSurface() = default;
 
-bool WallpaperSurface::initialize() { return m_surface.initialize(m_output); }
+bool WallpaperSurface::initialize() {
+  if (!m_surface.initialize(m_output)) {
+    return false;
+  }
+  // Output geometry is already known. Start decoding while the other desktop layers are created.
+  show(m_config.wallpaper().pathFor(m_connectorName));
+  return true;
+}
 
 void WallpaperSurface::onConfigure(float width, float height) {
   m_sceneRoot->setSize(width, height);
@@ -97,10 +104,7 @@ void WallpaperSurface::onConfigure(float width, float height) {
   m_wallpaperNode->setSize(width, height);
 
   refreshTextureCoverage();
-  const std::string path = m_config.wallpaper().pathFor(m_connectorName);
-  if (m_current.path.empty() && !path.empty()) {
-    show(path);
-  } else {
+  if (!runQueued()) {
     syncNodes();
   }
 }
@@ -215,7 +219,8 @@ void WallpaperSurface::onImageChanged() {
 }
 
 bool WallpaperSurface::runQueued() {
-  if (!m_queued) {
+  // A cached image or solid color can be ready before the first configure.
+  if (!m_queued || m_surface.width() == 0 || m_surface.height() == 0) {
     return false;
   }
   const bool isImage = m_queued->kind == WallpaperSourceKind::Image;
