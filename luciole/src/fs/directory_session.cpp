@@ -1,51 +1,34 @@
 #include "fs/directory_session.h"
 
 #include "fs/background_job.h"
+#include "fs/blocking_workers.h"
 #include "fs/custom_icons.h"
 #include "fs/filename.h"
 #include "fs/gio_interop.h"
 #include "fs/heap_trim.h"
+#include "fs/name_hash.h"
 #include "fs/native_listing.h"
 #include "fs/network_listing.h"
+#include "fs/probe/folder_probe.h"
 #include "fs/system_mounts.h"
 #include "i18n/i18n.h"
 
 #include <algorithm>
-#include <array>
 #include <bit>
-#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <deque>
-#include <dirent.h>
-#include <fcntl.h>
 #include <functional>
 #include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <sys/stat.h>
-#include <sys/sysmacros.h>
-#include <unistd.h>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
 namespace {
-  constexpr const char* kProviderStampAttributes = G_FILE_ATTRIBUTE_TIME_MODIFIED
-      ",time::modified-nsec," G_FILE_ATTRIBUTE_TIME_MODIFIED_USEC "," G_FILE_ATTRIBUTE_TIME_CHANGED
-      ",time::changed-nsec," G_FILE_ATTRIBUTE_TIME_CHANGED_USEC "," G_FILE_ATTRIBUTE_ETAG_VALUE;
-  constexpr const char* kProviderChildStampAttributes = G_FILE_ATTRIBUTE_STANDARD_TYPE
-      "," G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK "," G_FILE_ATTRIBUTE_STANDARD_SIZE "," G_FILE_ATTRIBUTE_TIME_MODIFIED
-      "," G_FILE_ATTRIBUTE_TIME_CHANGED ",time::changed-nsec," G_FILE_ATTRIBUTE_TIME_CHANGED_USEC
-      "," G_FILE_ATTRIBUTE_UNIX_MODE "," G_FILE_ATTRIBUTE_ETAG_VALUE "," G_FILE_ATTRIBUTE_ID_FILE
-      "," G_FILE_ATTRIBUTE_ID_FILESYSTEM;
-  constexpr const char* kProviderEnumStampAttributes = G_FILE_ATTRIBUTE_STANDARD_NAME
-      "," G_FILE_ATTRIBUTE_STANDARD_TYPE "," G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK "," G_FILE_ATTRIBUTE_STANDARD_SIZE
-      "," G_FILE_ATTRIBUTE_TIME_MODIFIED "," G_FILE_ATTRIBUTE_TIME_CHANGED
-      ",time::changed-nsec," G_FILE_ATTRIBUTE_TIME_CHANGED_USEC "," G_FILE_ATTRIBUTE_UNIX_MODE
-      "," G_FILE_ATTRIBUTE_ETAG_VALUE "," G_FILE_ATTRIBUTE_ID_FILE "," G_FILE_ATTRIBUTE_ID_FILESYSTEM;
   constexpr const char* kFolderMetadataAttributes = G_FILE_ATTRIBUTE_ACCESS_CAN_READ
       "," G_FILE_ATTRIBUTE_ACCESS_CAN_WRITE "," G_FILE_ATTRIBUTE_ACCESS_CAN_EXECUTE
       "," G_FILE_ATTRIBUTE_ACCESS_CAN_RENAME "," G_FILE_ATTRIBUTE_ACCESS_CAN_TRASH
@@ -129,219 +112,9 @@ namespace {
   constexpr std::chrono::milliseconds kIconSliceInterval{100};
   constexpr std::chrono::milliseconds kMaxIconSliceInterval{1600};
   constexpr std::size_t kIconSliceEntries = 4096;
-  // Following a link can block without end on an unresponsive network or FUSE mount, and cancellation cannot
-  // interrupt it. The link passes of every session share these workers, so hung targets hold at most this many of
-  // GIO's pool threads.
-  constexpr std::size_t kLinkWorkers = 2;
-  // Beyond this many waiting passes the oldest is dropped, and its links keep the kind they were published with.
-  constexpr std::size_t kMaxWaitingLinkPasses = 64;
-  // Upper cap for slow-server backoff.
-  constexpr std::chrono::milliseconds kMaxSlowProbeInterval{30'000};
-  constexpr std::chrono::milliseconds kMaxSlowFallbackInterval{60'000};
-  constexpr std::chrono::milliseconds kMaxSlowReconcileInterval{120'000};
-  constexpr std::chrono::milliseconds kUnstampedFocusCooldown{5'000};
-  // Bounds incremental single-entry patching, visible-child in-place edit probes, and fallback enumeration.
+  // Bounds incremental single-entry patching and visible-child in-place edit probes.
   constexpr std::size_t kMaxIncrementalBatch = 32;
   constexpr std::size_t kMaxVisibleProbeEntries = 32;
-  constexpr std::size_t kMaxCombinedProbeEntries = 512;
-  constexpr std::size_t kMaxChildrenPerProbe = 8;
-  constexpr std::size_t kMaxFallbackEnumEntries = 200'000;
-  // Back off for 5, 15, then 30 seconds, scaled down for shorter probe policies.
-  constexpr std::array<int, 3> kProbeErrorBackoffFactors{1, 3, 6};
-
-  void recordProbeError(std::uint8_t& errors) {
-    if (errors < kProbeErrorBackoffFactors.size()) {
-      ++errors;
-    }
-  }
-
-  enum class ProbeStatus : std::uint8_t { Ok, Failed, Unmounted };
-
-  // Order-independent 128-bit streaming multiset digest plus exact count of directory child names (24 bytes total).
-  luciole::DirectoryStamp staticDirectoryStamp() {
-    luciole::DirectoryStamp stamp;
-    stamp.etag = "static";
-    return stamp;
-  }
-
-  struct NameFingerprint {
-    std::size_t count = 0;
-    std::uint64_t xorHash = 0;
-    std::uint64_t sumHash = 0;
-
-    bool operator==(const NameFingerprint&) const = default;
-
-    void add(std::string_view name) noexcept {
-      std::uint64_t hash = 14695981039346656037ULL;
-      for (const char ch : name) {
-        hash ^= static_cast<unsigned char>(ch);
-        hash *= 1099511628211ULL;
-      }
-      const auto mix = [](std::uint64_t value) noexcept {
-        value += 0x9e3779b97f4a7c15ULL;
-        value = (value ^ (value >> 30U)) * 0xbf58476d1ce4e5b9ULL;
-        value = (value ^ (value >> 27U)) * 0x94d049bb133111ebULL;
-        return value ^ (value >> 31U);
-      };
-      ++count;
-      xorHash ^= mix(hash);
-      sumHash += mix(hash ^ 0x517cc1b727220a95ULL);
-    }
-  };
-
-  NameFingerprint computeNamesFingerprint(const luciole::DirectoryEntries& entries) {
-    NameFingerprint result;
-    for (std::size_t i = 0; i < entries.size(); ++i) {
-      result.add(entries.brief(i).name);
-    }
-    return result;
-  }
-
-  struct ChildObservation {
-    std::string name;
-    bool exists = false;
-    bool fromStatx = false;
-    luciole::FileType type = luciole::FileType::Unknown;
-    bool symlink = false;
-    std::optional<std::uint64_t> size;
-    std::optional<std::uint64_t> modifiedSeconds;
-    std::optional<luciole::ChangeRevision> contentRevision;
-    std::optional<std::uint32_t> mode;
-    std::optional<std::uint64_t> inode;
-    std::optional<std::string> etag;
-    std::optional<luciole::FileIdentity> identity;
-  };
-
-  luciole::FileType statxFileType(std::uint16_t mode) {
-    if (S_ISREG(mode)) {
-      return luciole::FileType::Regular;
-    }
-    if (S_ISDIR(mode)) {
-      return luciole::FileType::Directory;
-    }
-    if (S_ISLNK(mode)) {
-      return luciole::FileType::Symlink;
-    }
-    if (S_ISCHR(mode) || S_ISBLK(mode) || S_ISFIFO(mode) || S_ISSOCK(mode)) {
-      return luciole::FileType::Special;
-    }
-    return luciole::FileType::Unknown;
-  }
-
-  ChildObservation observeStatxChild(std::string name, const struct statx& st) {
-    ChildObservation obs;
-    obs.name = std::move(name);
-    obs.exists = true;
-    obs.fromStatx = true;
-    obs.type = statxFileType(st.stx_mode);
-    obs.symlink = S_ISLNK(st.stx_mode);
-    if ((st.stx_mask & STATX_INO) != 0) {
-      obs.inode = st.stx_ino;
-    }
-    if ((st.stx_mask & STATX_SIZE) != 0 && st.stx_size <= G_MAXINT64) {
-      obs.size = static_cast<std::uint64_t>(st.stx_size);
-    }
-    if ((st.stx_mask & STATX_MTIME) != 0) {
-      obs.modifiedSeconds = static_cast<std::uint64_t>(st.stx_mtime.tv_sec);
-    }
-    if ((st.stx_mask & STATX_CTIME) != 0) {
-      obs.contentRevision = luciole::ChangeRevision{
-          .seconds = static_cast<std::uint64_t>(st.stx_ctime.tv_sec), .nanoseconds = st.stx_ctime.tv_nsec
-      };
-    }
-    if ((st.stx_mask & STATX_MODE) != 0) {
-      obs.mode = st.stx_mode & 07777U;
-    }
-    return obs;
-  }
-
-  ChildObservation observeInfoChild(std::string name, GFileInfo* info) {
-    ChildObservation obs;
-    obs.name = std::move(name);
-    obs.exists = true;
-    obs.type = luciole::fileType(g_file_info_get_file_type(info));
-    obs.symlink = luciole::readIsSymlink(info) != FALSE;
-    if (const auto size = luciole::infoUint64(info, G_FILE_ATTRIBUTE_STANDARD_SIZE); size && *size <= G_MAXINT64) {
-      obs.size = size;
-    }
-    obs.modifiedSeconds = luciole::infoUint64(info, G_FILE_ATTRIBUTE_TIME_MODIFIED);
-    obs.contentRevision = luciole::readChangeRevision(info);
-    if (const auto mode = luciole::infoUint32(info, G_FILE_ATTRIBUTE_UNIX_MODE)) {
-      obs.mode = *mode & 07777U;
-    }
-    if (const char* etag = luciole::infoString(info, G_FILE_ATTRIBUTE_ETAG_VALUE); etag && *etag) {
-      obs.etag = etag;
-    }
-    obs.identity = luciole::readFileIdentity(info);
-    return obs;
-  }
-
-  bool childObservationChanged(const luciole::DirectoryEntry& entry, const ChildObservation& obs, bool& structural) {
-    if (!obs.exists || obs.type != entry.type || obs.symlink != entry.symlink) {
-      structural = true;
-      return true;
-    }
-    if (obs.inode && entry.tags.identity && *obs.inode != entry.tags.inode) {
-      structural = true;
-      return true;
-    }
-    if (obs.identity && entry.identity() && *obs.identity != *entry.identity()) {
-      structural = true;
-      return true;
-    }
-    if (obs.size && entry.size && *obs.size != *entry.size) {
-      return true;
-    }
-    if (obs.modifiedSeconds && entry.modifiedSeconds && *obs.modifiedSeconds != *entry.modifiedSeconds) {
-      return true;
-    }
-    if (obs.contentRevision && entry.contentRevision) {
-      const auto& a = *obs.contentRevision;
-      const auto& b = *entry.contentRevision;
-      // GIO falls back to microsecond ctime on some backends; compare microseconds when one side is µs-aligned.
-      const bool same = a.seconds == b.seconds
-          && (a.nanoseconds == b.nanoseconds
-              || (obs.fromStatx && b.nanoseconds % 1000U == 0 && (a.nanoseconds / 1000U) == (b.nanoseconds / 1000U))
-              || (!obs.fromStatx && a.nanoseconds % 1000U == 0 && (a.nanoseconds / 1000U) == (b.nanoseconds / 1000U)));
-      if (!same) {
-        return true;
-      }
-    }
-    if (obs.mode && entry.details.mode && *obs.mode != *entry.details.mode) {
-      return true;
-    }
-    if (obs.etag && entry.etag() && *obs.etag != *entry.etag()) {
-      return true;
-    }
-    return false;
-  }
-
-  std::optional<luciole::ChangeRevision> readModifiedRevision(GFileInfo* info) {
-    const auto seconds = luciole::infoUint64(info, G_FILE_ATTRIBUTE_TIME_MODIFIED);
-    if (!seconds) {
-      return std::nullopt;
-    }
-    auto nanos = luciole::infoUint32(info, "time::modified-nsec");
-    if (!nanos) {
-      nanos = luciole::infoUint32(info, G_FILE_ATTRIBUTE_TIME_MODIFIED_USEC).value_or(0) * 1000U;
-    }
-    return luciole::ChangeRevision{.seconds = *seconds, .nanoseconds = *nanos};
-  }
-
-  luciole::DirectoryStamp readInfoStamp(GFileInfo* info, bool native) {
-    luciole::DirectoryStamp stamp;
-    stamp.modified = readModifiedRevision(info);
-    stamp.changed = luciole::readChangeRevision(info);
-    if (native) {
-      stamp.inode = luciole::infoUint64(info, G_FILE_ATTRIBUTE_UNIX_INODE);
-      if (const auto links = luciole::infoUint32(info, G_FILE_ATTRIBUTE_UNIX_NLINK)) {
-        stamp.nlink = *links;
-      }
-    } else if (const char* etag = luciole::infoString(info, G_FILE_ATTRIBUTE_ETAG_VALUE); etag && *etag) {
-      stamp.etag = etag;
-    }
-    return stamp;
-  }
 
   bool supportsProviderMonitor(const luciole::Location& location) {
     return location.isNetworkDiscovery() || location.isRecent() || location.isTrash();
@@ -409,65 +182,6 @@ namespace {
         nullptr
     );
   }
-
-  struct NameHash {
-    using is_transparent = void;
-    std::size_t operator()(std::string_view name) const { return std::hash<std::string_view>{}(name); }
-  };
-
-  // Bounds blocking worker passes that run at once; later passes wait for a free worker. Main thread only.
-  class LinkWorkers {
-  public:
-    // Returns false when its pass is no longer wanted. A started pass calls finished() once its worker returns.
-    using Start = std::move_only_function<bool()>;
-    using Drop = std::move_only_function<void()>;
-
-    static LinkWorkers& shared() {
-      static LinkWorkers workers;
-      return workers;
-    }
-
-    static LinkWorkers& probes() {
-      static LinkWorkers workers;
-      return workers;
-    }
-
-    void run(Start start, Drop onDrop = {}) {
-      if (m_waiting.size() >= kMaxWaitingLinkPasses) {
-        auto evicted = std::move(m_waiting.front());
-        m_waiting.pop_front();
-        if (evicted.onDrop) {
-          evicted.onDrop();
-        }
-      }
-      m_waiting.push_back({.start = std::move(start), .onDrop = std::move(onDrop)});
-      startWaiting();
-    }
-
-    void finished() {
-      --m_running;
-      startWaiting();
-    }
-
-  private:
-    struct Pending {
-      Start start;
-      Drop onDrop;
-    };
-
-    void startWaiting() {
-      while (m_running < kLinkWorkers && !m_waiting.empty()) {
-        auto item = std::move(m_waiting.front());
-        m_waiting.pop_front();
-        if (item.start()) {
-          ++m_running;
-        }
-      }
-    }
-
-    std::size_t m_running = 0;
-    std::deque<Pending> m_waiting;
-  };
 
   // Session IDs by child name. Published entries already carry both, so the table indexes them (4 bytes a slot)
   // and only keeps the names monitor events changed since that publication.
@@ -586,7 +300,7 @@ namespace {
     // The slot holding `name`, or the empty slot where it would go.
     std::size_t probe(std::string_view name) const {
       const auto mask = m_slots.size() - 1;
-      for (auto slot = NameHash{}(name)&mask;; slot = (slot + 1) & mask) {
+      for (auto slot = luciole::NameHash{}(name)&mask;; slot = (slot + 1) & mask) {
         if (m_slots[slot] == kEmpty || m_entries.brief(m_slots[slot]).name == name) {
           return slot;
         }
@@ -595,7 +309,7 @@ namespace {
 
     luciole::DirectoryEntries m_entries;
     std::vector<std::uint32_t> m_slots;
-    std::unordered_map<std::string, std::optional<std::uint64_t>, NameHash, std::equal_to<>> m_changes;
+    std::unordered_map<std::string, std::optional<std::uint64_t>, luciole::NameHash, std::equal_to<>> m_changes;
   };
 } // namespace
 
@@ -678,7 +392,7 @@ namespace luciole {
   }
 } // namespace luciole
 
-struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
+struct luciole::DirectorySession::State final : FolderProbeHost, std::enable_shared_from_this<State> {
   std::size_t entryLimit = 0;
   bool catalogueEnabled = false;
   guint factsIdle = 0;
@@ -831,7 +545,6 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
   std::optional<MountConfiguration> automountConfig;
   std::optional<FolderIdentity> folderIdentity;
   bool pollingActive = false;
-  std::string probeUri;
   bool updatesDeferred = false;
   std::vector<std::uint64_t> visibleEntries;
   bool deferredRefresh = false;
@@ -839,12 +552,8 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
   bool patchRunning = false;
   std::uint64_t patchSerial = 0;
   GioPtr<GCancellable> patchCancellable;
-  DirectorySession::ProbePolicy probePolicy;
-  std::optional<DirectoryStamp> lastStamp;
-  bool stampSupported = true;
-  bool stampNonAuthoritative = false;
   std::optional<NameFingerprint> namesFingerprint;
-  std::chrono::steady_clock::time_point lastChecked;
+  FolderProbe folderProbe;
   std::chrono::steady_clock::time_point scanStarted;
   std::chrono::steady_clock::time_point lastPublished;
   std::chrono::milliseconds lastScanDuration{0};
@@ -860,14 +569,14 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     return !monitored();
   }
 
-  bool hasProbeChildren() const {
+  bool hasProbeChildren() const override {
     if (snapshot.status != DirectoryStatus::Ready || snapshot.entries.empty()) {
       return false;
     }
     return !snapshot.entries.isCatalogue() || !visibleEntries.empty() || !factsOrder.empty();
   }
 
-  bool canProbe() const {
+  bool canProbe() const override {
     return pollingActive
         && !updatesDeferred
         && !monitorPending
@@ -877,33 +586,27 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
         && !patchRunning;
   }
 
-  struct ProbeCoordinator;
-  void syncProbe(bool kickImmediate = false);
-  void unregisterProbe();
-  void notifyProbeActivity();
+  FolderProbe& probe() override { return folderProbe; }
+  const Location& probeLocation() const override { return *snapshot.location; }
+  Target probeTarget() const override {
+    return {
+        .automount = automount,
+        .mountConfig = automountConfig,
+        .device = folderIdentity ? std::optional(folderIdentity->device) : std::nullopt,
+        .scanErrors = silentScanErrors
+    };
+  }
 
-  void stopProbe() { unregisterProbe(); }
+  void syncProbe(bool kickImmediate = false) { folderProbe.sync(shared_from_this(), kickImmediate); }
+
+  void notifyProbeActivity() const {
+    if (snapshot.location) {
+      FolderProbe::notifyActivity(*snapshot.location);
+    }
+  }
 
   void updateStamp(const DirectoryStamp& stamp) {
-    if (probePolicy.forceStaticStamp) {
-      stampSupported = true;
-      lastStamp = staticDirectoryStamp();
-    } else if (probePolicy.forceUnstamped) {
-      stampSupported = false;
-      stampNonAuthoritative = false;
-      lastStamp.reset();
-    } else {
-      stampSupported = stamp.usable();
-      if (stampSupported) {
-        if (lastStamp && *lastStamp != stamp) {
-          stampNonAuthoritative = false;
-        }
-        lastStamp = stamp;
-      } else {
-        stampNonAuthoritative = false;
-        lastStamp.reset();
-      }
-    }
+    folderProbe.updateStamp(stamp);
     syncProbe();
   }
 
@@ -914,7 +617,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     return *namesFingerprint;
   }
 
-  std::vector<std::string> collectProbeChildNames() const {
+  std::vector<std::string> probeChildNames() const override {
     std::vector<std::string> names;
     if (snapshot.status != DirectoryStatus::Ready || snapshot.entries.empty()) {
       return names;
@@ -958,93 +661,69 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     return names;
   }
 
-  void handleProbeResult(
-      ProbeStatus status, const std::optional<DirectoryStamp>& stamp, std::optional<std::uint64_t> observedDevice,
-      const std::vector<ChildObservation>& observations, bool enumerated, bool enumerationComplete,
-      const NameFingerprint& enumeratedFingerprint, bool& detectedChange, bool& stampChanged,
-      bool& nonAuthoritativeStamp
-  ) {
-    const auto now = std::chrono::steady_clock::now();
-    lastChecked = now;
-    if (status == ProbeStatus::Unmounted || status == ProbeStatus::Failed) {
-      return;
+  bool probeUnmounted() override {
+    if (std::exchange(remountOnUnmounted, false)) {
+      begin(true);
+      return true;
     }
+    sawUnmounted = true;
+    return false;
+  }
+
+  Reaction probed(const ProbeResult& result) override {
+    folderProbe.markChecked(std::chrono::steady_clock::now());
     remountOnUnmounted = false;
     const bool wasUnmounted = std::exchange(sawUnmounted, false);
     const bool deviceChanged =
-        automount && observedDevice && folderIdentity && *observedDevice != folderIdentity->device;
+        automount && result.observedDevice && folderIdentity && *result.observedDevice != folderIdentity->device;
     // A successful stat cannot vouch for a failed directory read. Only a completed listing clears its backoff.
     if (wasUnmounted || deviceChanged || silentScanErrors != 0) {
-      stampNonAuthoritative = false;
-      detectedChange = true;
-      if (stamp && stamp->usable()) {
-        stampChanged = true;
-      }
+      folderProbe.setStampDistrusted(false);
       begin(true, silentScanErrors != 0);
-      return;
+      return {.changed = true, .stampChanged = result.stamp && result.stamp->usable()};
     }
-    bool stampMatched = false;
-    if (!probePolicy.forceUnstamped && stamp && stamp->usable()) {
-      if (!lastStamp) {
-        lastStamp = *stamp;
-      } else if (*stamp != *lastStamp) {
-        stampNonAuthoritative = false;
-        detectedChange = true;
-        stampChanged = true;
-        begin(true);
-        return;
-      } else {
-        stampMatched = true;
-      }
-    } else if (stamp && !probePolicy.forceStaticStamp) {
-      stampSupported = false;
-      stampNonAuthoritative = false;
-      lastStamp.reset();
+    const auto match = folderProbe.compareStamp(result.stamp);
+    if (match == FolderProbe::StampMatch::Changed) {
+      begin(true);
+      return {.changed = true, .stampChanged = true};
     }
     if (snapshot.status != DirectoryStatus::Ready || (scan && scan->enumerating) || patchRunning) {
-      return;
+      return {};
     }
-    const bool canCompareFingerprint = enumerated
-        && enumerationComplete
+    const bool canCompareFingerprint = result.enumerated
+        && result.enumerationComplete
         && (entryLimit == 0
             || snapshot.entries.size() < entryLimit
-            || enumeratedFingerprint.count < snapshot.entries.size());
-    if (canCompareFingerprint && enumeratedFingerprint != currentNamesFingerprint()) {
-      if (stampMatched) {
-        stampNonAuthoritative = true;
-        nonAuthoritativeStamp = true;
+            || result.nameFingerprint.count < snapshot.entries.size());
+    if (canCompareFingerprint && result.nameFingerprint != currentNamesFingerprint()) {
+      const bool missed = match == FolderProbe::StampMatch::Same;
+      if (missed) {
+        folderProbe.setStampDistrusted(true);
       }
-      detectedChange = true;
       begin(true);
-      return;
-    }
-    if (observations.empty()) {
-      return;
+      return {.changed = true, .stampMissedChange = missed};
     }
     std::vector<std::string> changedNames;
     bool structural = false;
-    for (const auto& obs : observations) {
+    for (const auto& obs : result.observations) {
       const auto idx = identities.findIndex(obs.name);
       if (!idx || *idx >= snapshot.entries.size()) {
         continue;
       }
       const auto* known = snapshot.entries.known(*idx);
-      if (!known) {
-        continue;
-      }
-      if (childObservationChanged(*known, obs, structural)) {
+      if (known && childObservationChanged(*known, obs, structural)) {
         changedNames.push_back(obs.name);
       }
     }
     if (changedNames.empty()) {
-      return;
+      return {};
     }
-    detectedChange = true;
     if (structural || changedNames.size() > kMaxIncrementalBatch) {
       begin(true);
     } else {
       beginPatch(std::move(changedNames), true);
     }
+    return {.changed = true};
   }
 
   void forceRefreshFacts(const std::vector<std::size_t>& indices) {
@@ -1676,7 +1355,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
       network->setChangedCallback({});
       network.reset();
     }
-    stopProbe();
+    folderProbe.stop();
     stopScan();
     unannouncedIds.clear();
     haveListing = false;
@@ -2024,7 +1703,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
       };
       return;
     }
-    if (probePolicy.skipLocalMonitor) {
+    if (folderProbe.policy().skipLocalMonitor) {
       return;
     }
     GError* error = nullptr;
@@ -2086,7 +1765,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
       return;
     }
     snapshot.incrementalResults = false;
-    stopProbe();
+    folderProbe.stop();
     stopScan(silent);
     scanStarted = std::chrono::steady_clock::now();
     const bool matchByIdentity = !monitored();
@@ -2128,7 +1807,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
             }
             pending->mount = std::move(result->root);
             state->automountConfig = std::move(result->configuration);
-            state->automount = pending->mount.valid() || state->probePolicy.forceAutomount;
+            state->automount = pending->mount.valid() || state->folderProbe.policy().forceAutomount;
             if (state->automount) {
               state->networkFs = true;
               pending->matchByIdentity = true;
@@ -2216,13 +1895,14 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
   }
 
   void listed(NativeListing listing) {
-    scan->network = listing.network || (probePolicy.networkCheck && probePolicy.networkCheck(scan->path));
+    scan->network =
+        listing.network || (folderProbe.policy().networkCheck && folderProbe.policy().networkCheck(scan->path));
     networkFs = scan->network || automount;
     if (networkFs) {
       scan->matchByIdentity = true;
     }
-    if (scan->background && probePolicy.backgroundScanErrorOverride) {
-      if (auto forced = probePolicy.backgroundScanErrorOverride()) {
+    if (scan->background && folderProbe.policy().backgroundScanErrorOverride) {
+      if (auto forced = folderProbe.policy().backgroundScanErrorOverride()) {
         complete(std::move(forced));
         return;
       }
@@ -2232,8 +1912,8 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     }
     if (listing.folderIdentity) {
       folderIdentity = listing.folderIdentity;
-      if (probePolicy.probeDeviceOverride) {
-        if (const auto overridden = probePolicy.probeDeviceOverride()) {
+      if (folderProbe.policy().probeDeviceOverride) {
+        if (const auto overridden = folderProbe.policy().probeDeviceOverride()) {
           folderIdentity->device = *overridden;
         }
       }
@@ -2314,9 +1994,9 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     scan->links = std::move(links);
   }
 
-  // Follows the published links on a shared link worker; see kLinkWorkers.
+  // Follows the published links on a shared link worker; see BlockingWorkers::links().
   void resolveLinks() {
-    LinkWorkers::shared().run([weak = weak_from_this(), listed = scan, pass = ++scan->linkPass] {
+    BlockingWorkers::links().run([weak = weak_from_this(), listed = scan, pass = ++scan->linkPass] {
       const auto state = weak.lock();
       if (!state
           || state->scan != listed
@@ -2343,7 +2023,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
         nullptr, scan->cancellable.get(),
         [](GObject*, GAsyncResult* result, gpointer data) {
           const std::unique_ptr<Request> request(static_cast<Request*>(data));
-          LinkWorkers::shared().finished();
+          BlockingWorkers::links().finished();
           auto& job = *static_cast<Job*>(g_task_get_task_data(G_TASK(result)));
           if (const auto state = request->state.lock();
               state && state->scan == request->scan && job.pass == request->scan->linkPass && job.complete) {
@@ -2480,9 +2160,9 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     scan->iconCandidates = std::move(candidates);
   }
 
-  // Reads custom folder icons on a shared link worker; see kLinkWorkers.
+  // Reads custom folder icons on a shared link worker; see BlockingWorkers::links().
   void resolveIcons() {
-    LinkWorkers::shared().run([weak = weak_from_this(), listed = scan] {
+    BlockingWorkers::links().run([weak = weak_from_this(), listed = scan] {
       const auto state = weak.lock();
       if (!state || state->scan != listed || g_cancellable_is_cancelled(listed->cancellable.get()) != FALSE) {
         return false;
@@ -2506,7 +2186,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
         nullptr, scan->cancellable.get(),
         [](GObject*, GAsyncResult* result, gpointer data) {
           const std::unique_ptr<Request> request(static_cast<Request*>(data));
-          LinkWorkers::shared().finished();
+          BlockingWorkers::links().finished();
           auto& job = *static_cast<Job*>(g_task_get_task_data(G_TASK(result)));
           if (const auto state = request->state.lock(); state && state->scan == request->scan && job.complete) {
             state->iconsRead(job.end, std::move(job.icons));
@@ -2948,7 +2628,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     });
   }
 
-  // Updates existing non-symlink rows in place (or refreshes cached catalogue facts) without touching lastStamp;
+  // Updates existing non-symlink rows in place (or refreshes cached catalogue facts) without touching the probe stamp;
   // any structural change (create, delete, replacement, type/symlink change, or custom folder icon) falls back to
   // a silent full rescan.
   void beginPatch(std::vector<std::string> names, bool invalidateMetadata) {
@@ -3005,7 +2685,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     patchRunning = true;
     const auto serial = ++patchSerial;
     patchCancellable.reset(g_cancellable_new());
-    unregisterProbe();
+    folderProbe.stop();
 
     struct PatchRequest {
       std::weak_ptr<State> state;
@@ -3066,7 +2746,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
             .network = scan->network || networkFs,
             .trash = scan->trash,
             .automountConfig = automount ? automountConfig : std::nullopt,
-            .automountMountedCheck = automount ? probePolicy.automountMountedCheck : std::function<bool()>{},
+            .automountMountedCheck = automount ? folderProbe.policy().automountMountedCheck : std::function<bool()>{},
             .fallbackToFull = false,
             .unmounted = false,
             .entries = {}
@@ -3185,7 +2865,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     const auto now = std::chrono::steady_clock::now();
     ++snapshot.generation;
     lastPublished = now;
-    lastChecked = now;
+    folderProbe.markChecked(now);
     entriesAccessInvalidated = false;
     snapshot.entries = DirectoryEntries(std::move(nextEntries));
     identities.index(snapshot.entries);
@@ -3204,7 +2884,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
   bool complete(std::optional<FileError> error) {
     const auto now = std::chrono::steady_clock::now();
     lastScanDuration = std::chrono::duration_cast<std::chrono::milliseconds>(now - scanStarted);
-    lastChecked = now;
+    folderProbe.markChecked(now);
     scan->enumerating = false;
     closeEnumerator(scan->enumerator.get());
     scan->enumerator.reset();
@@ -3403,862 +3083,6 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
   }
 };
 
-// Process-wide main-thread coordinator deduplicating periodic probes by location URI across
-// split panes, tabs, and windows, and rotating bounded visible-child in-place edit probes.
-struct luciole::DirectorySession::State::ProbeCoordinator {
-  using State = luciole::DirectorySession::State;
-
-  struct ProbeJob {
-    explicit ProbeJob(luciole::Location loc) : location(std::move(loc)) {}
-    luciole::Location location;
-    std::optional<std::string> nativePath;
-    bool hasAutomount = false;
-    std::optional<luciole::MountConfiguration> mountConfig;
-    std::function<bool()> automountMountedCheck;
-    std::function<std::optional<std::uint64_t>()> deviceOverride;
-    std::vector<std::uint64_t> expectedDevices;
-    std::optional<std::uint64_t> observedDevice;
-    std::vector<luciole::DirectoryStamp> knownStamps;
-    bool anyUnstamped = false;
-    bool allKnownUnstamped = false;
-    bool forceUnstamped = false;
-    bool forceStaticStamp = false;
-    bool enumerateFallback = false;
-    std::vector<std::string> childNames;
-    std::unordered_set<std::string, NameHash, std::equal_to<>> wantedChildren;
-    std::size_t nextCursor = 0;
-    bool cancelled = false;
-    bool probedChildren = false;
-    bool enumerated = false;
-    bool enumerationComplete = false;
-    ProbeStatus status = ProbeStatus::Failed;
-    std::optional<luciole::DirectoryStamp> stamp;
-    NameFingerprint nameFingerprint;
-    std::vector<ChildObservation> observations;
-  };
-
-  static bool shouldProbeChildren(const ProbeJob& job) {
-    if (job.childNames.empty()) {
-      return false;
-    }
-    if (job.anyUnstamped || !job.stamp || !job.stamp->usable()) {
-      return true;
-    }
-    return std::ranges::any_of(job.knownStamps, [&](const auto& known) { return known == *job.stamp; });
-  }
-
-  static void enumerateNativeNames(int dirfd, ProbeJob& job, GCancellable* cancellable) {
-    const int dupFd = ::fcntl(dirfd, F_DUPFD_CLOEXEC, 0);
-    if (dupFd < 0) {
-      return;
-    }
-    DIR* dir = ::fdopendir(dupFd);
-    if (dir == nullptr) {
-      ::close(dupFd);
-      return;
-    }
-    job.enumerated = true;
-    job.enumerationComplete = true;
-    for (;;) {
-      if (g_cancellable_is_cancelled(cancellable) != FALSE) {
-        job.cancelled = true;
-        job.enumerationComplete = false;
-        break;
-      }
-      errno = 0;
-      const dirent* entry = ::readdir(dir);
-      if (entry == nullptr) {
-        if (errno != 0) {
-          job.enumerationComplete = false;
-        }
-        break;
-      }
-      const std::string_view name(entry->d_name);
-      if (name.empty() || name == "." || name == "..") {
-        continue;
-      }
-      if (job.nameFingerprint.count >= kMaxFallbackEnumEntries) {
-        job.enumerationComplete = false;
-        break;
-      }
-      job.nameFingerprint.add(name);
-    }
-    ::closedir(dir);
-  }
-
-  static void probeNative(ProbeJob& job, GCancellable* cancellable) {
-    const auto isMounted = [&] {
-      if (job.automountMountedCheck) {
-        return job.automountMountedCheck();
-      }
-      return !job.mountConfig
-          || luciole::mountState(*job.mountConfig, luciole::readMountedFilesystems())
-          == luciole::SystemMountState::Mounted;
-    };
-    if (job.hasAutomount && !isMounted()) {
-      job.status = ProbeStatus::Unmounted;
-      return;
-    }
-    struct statx info{};
-    if (::statx(
-            AT_FDCWD, job.nativePath->c_str(), AT_STATX_FORCE_SYNC | AT_NO_AUTOMOUNT,
-            STATX_INO | STATX_NLINK | STATX_MTIME | STATX_CTIME, &info
-        )
-        != 0) {
-      job.status = ProbeStatus::Failed;
-      return;
-    }
-    const auto realDev = static_cast<std::uint64_t>(makedev(info.stx_dev_major, info.stx_dev_minor));
-    const auto dev = job.deviceOverride ? job.deviceOverride().value_or(realDev) : realDev;
-    job.observedDevice = dev;
-    const bool deviceChanged =
-        job.hasAutomount && !job.expectedDevices.empty() && !std::ranges::contains(job.expectedDevices, dev);
-    if (job.hasAutomount) {
-#ifdef STATX_ATTR_AUTOMOUNT
-      if ((info.stx_attributes_mask & STATX_ATTR_AUTOMOUNT) != 0 && (info.stx_attributes & STATX_ATTR_AUTOMOUNT) != 0) {
-        job.status = ProbeStatus::Unmounted;
-        return;
-      }
-#endif
-      // Distinguish a concurrent unmount race from a remount that acquired a different anonymous st_dev.
-      if (deviceChanged && !isMounted()) {
-        job.status = ProbeStatus::Unmounted;
-        return;
-      }
-    }
-    job.status = ProbeStatus::Ok;
-    if (job.forceStaticStamp) {
-      job.stamp = staticDirectoryStamp();
-    } else if (job.forceUnstamped) {
-      job.stamp = luciole::DirectoryStamp{};
-    } else {
-      job.stamp = luciole::readStatxStamp(info);
-    }
-    if (deviceChanged) {
-      return;
-    }
-    const bool needFallbackEnum = job.enumerateFallback && (!job.stamp || !job.stamp->usable());
-    const bool needChildren = shouldProbeChildren(job);
-    if ((!needFallbackEnum && !needChildren) || g_cancellable_is_cancelled(cancellable) != FALSE) {
-      return;
-    }
-    const int dirfd = ::open(job.nativePath->c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (dirfd < 0) {
-      return;
-    }
-    struct stat dirStat{};
-    if (::fstat(dirfd, &dirStat) == 0
-        && static_cast<std::uint64_t>(dirStat.st_dev) == realDev
-        && dirStat.st_ino == info.stx_ino) {
-      if (needFallbackEnum) {
-        enumerateNativeNames(dirfd, job, cancellable);
-      }
-      if (!job.cancelled && needChildren) {
-        job.probedChildren = true;
-        job.observations.reserve(job.childNames.size());
-        for (const auto& name : job.childNames) {
-          if (g_cancellable_is_cancelled(cancellable) != FALSE) {
-            job.cancelled = true;
-            break;
-          }
-          struct statx childSt{};
-          if (::statx(
-                  dirfd, name.c_str(), AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT | AT_STATX_FORCE_SYNC,
-                  STATX_INO | STATX_TYPE | STATX_MODE | STATX_SIZE | STATX_MTIME | STATX_CTIME, &childSt
-              )
-              == 0) {
-            job.observations.push_back(observeStatxChild(name, childSt));
-          } else if (errno == ENOENT) {
-            ChildObservation missing;
-            missing.name = name;
-            missing.fromStatx = true;
-            job.observations.push_back(std::move(missing));
-          }
-        }
-      }
-    }
-    ::close(dirfd);
-  }
-
-  static void probeGvfsFallbackEnum(GFile* folder, ProbeJob& job, GCancellable* cancellable) {
-    GError* error = nullptr;
-    const luciole::GioPtr<GFileEnumerator> enumerator(g_file_enumerate_children(
-        folder, kProviderEnumStampAttributes, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancellable, &error
-    ));
-    if (!enumerator) {
-      job.cancelled = error != nullptr && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED);
-      g_clear_error(&error);
-      job.status = ProbeStatus::Failed;
-      return;
-    }
-    job.status = ProbeStatus::Ok;
-    job.enumerated = true;
-    job.enumerationComplete = true;
-    for (;;) {
-      GError* iterError = nullptr;
-      const luciole::GioPtr<GFileInfo> childInfo(
-          g_file_enumerator_next_file(enumerator.get(), cancellable, &iterError)
-      );
-      if (!childInfo) {
-        if (iterError != nullptr) {
-          job.cancelled = g_error_matches(iterError, G_IO_ERROR, G_IO_ERROR_CANCELLED) != FALSE;
-          g_clear_error(&iterError);
-          job.enumerationComplete = false;
-          job.enumerated = false;
-          job.status = ProbeStatus::Failed;
-        }
-        break;
-      }
-      const char* rawName = g_file_info_get_name(childInfo.get());
-      if (rawName == nullptr || *rawName == '\0') {
-        continue;
-      }
-      const std::string_view name(rawName);
-      if (name == "." || name == "..") {
-        continue;
-      }
-      if (job.nameFingerprint.count >= kMaxFallbackEnumEntries) {
-        job.enumerationComplete = false;
-        break;
-      }
-      job.nameFingerprint.add(name);
-      if (job.wantedChildren.contains(name)) {
-        job.observations.push_back(observeInfoChild(std::string(name), childInfo.get()));
-      }
-    }
-    g_file_enumerator_close(enumerator.get(), nullptr, nullptr);
-    if (job.status == ProbeStatus::Ok && !job.cancelled && !job.stamp.has_value()) {
-      job.stamp = luciole::DirectoryStamp{};
-    }
-  }
-
-  static void probeGvfs(ProbeJob& job, GCancellable* cancellable) {
-    const auto folder = luciole::gioFile(job.location);
-    if (job.enumerateFallback && job.allKnownUnstamped) {
-      probeGvfsFallbackEnum(folder.get(), job, cancellable);
-      return;
-    }
-    if (job.allKnownUnstamped) {
-      job.status = ProbeStatus::Ok;
-      job.stamp = luciole::DirectoryStamp{};
-    } else {
-      GError* error = nullptr;
-      const luciole::GioPtr<GFileInfo> info(g_file_query_info(
-          folder.get(), kProviderStampAttributes, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancellable, &error
-      ));
-      if (!info) {
-        job.cancelled = error != nullptr && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED);
-        g_clear_error(&error);
-        job.status = ProbeStatus::Failed;
-        return;
-      }
-      job.status = ProbeStatus::Ok;
-      if (job.forceStaticStamp) {
-        job.stamp = staticDirectoryStamp();
-      } else if (job.forceUnstamped) {
-        job.stamp = luciole::DirectoryStamp{};
-      } else {
-        job.stamp = readInfoStamp(info.get(), false);
-      }
-      const bool stampChangedForAll = job.stamp
-          && job.stamp->usable()
-          && !job.anyUnstamped
-          && std::ranges::none_of(job.knownStamps, [&](const auto& known) { return known == *job.stamp; });
-      if (job.enumerateFallback && !stampChangedForAll) {
-        probeGvfsFallbackEnum(folder.get(), job, cancellable);
-        return;
-      }
-    }
-    if (!shouldProbeChildren(job) || g_cancellable_is_cancelled(cancellable) != FALSE) {
-      return;
-    }
-    job.probedChildren = true;
-    job.observations.reserve(job.childNames.size());
-    for (const auto& name : job.childNames) {
-      if (g_cancellable_is_cancelled(cancellable) != FALSE) {
-        job.cancelled = true;
-        break;
-      }
-      const auto child = luciole::gioFile(job.location.child(name));
-      GError* childError = nullptr;
-      const luciole::GioPtr<GFileInfo> childInfo(g_file_query_info(
-          child.get(), kProviderChildStampAttributes, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancellable, &childError
-      ));
-      if (childInfo) {
-        job.observations.push_back(observeInfoChild(name, childInfo.get()));
-      } else {
-        const bool cancelled = childError != nullptr && g_error_matches(childError, G_IO_ERROR, G_IO_ERROR_CANCELLED);
-        const bool missing = childError != nullptr && g_error_matches(childError, G_IO_ERROR, G_IO_ERROR_NOT_FOUND);
-        g_clear_error(&childError);
-        if (cancelled) {
-          job.cancelled = true;
-          break;
-        }
-        if (missing) {
-          ChildObservation missingObs;
-          missingObs.name = name;
-          job.observations.push_back(std::move(missingObs));
-        }
-      }
-    }
-  }
-
-  struct Entry : std::enable_shared_from_this<Entry> {
-    std::string uri;
-    luciole::Location location;
-    std::optional<std::string> nativePath;
-    std::unordered_map<State*, std::weak_ptr<State>> subscribers;
-    guint timer = 0;
-    std::chrono::milliseconds scheduledDelay{0};
-    bool running = false;
-    std::uint64_t serial = 0;
-    luciole::GioPtr<GCancellable> cancellable;
-    std::chrono::steady_clock::time_point probeStarted;
-    std::chrono::milliseconds probeInterval{std::chrono::seconds(1)};
-    std::chrono::milliseconds lastProbeDuration{0};
-    std::chrono::steady_clock::time_point nextFallbackAt;
-    std::chrono::milliseconds fallbackInterval{std::chrono::seconds(10)};
-    std::chrono::milliseconds lastFallbackDuration{0};
-    std::uint8_t probeErrors = 0;
-    std::size_t childCursor = 0;
-
-    explicit Entry(luciole::Location value) : uri(value.uri()), location(std::move(value)) {
-      if (uri.starts_with("file:")) {
-        nativePath = location.nativePath();
-      }
-    }
-
-    ~Entry() { cancel(); }
-
-    void cancel() {
-      ++serial;
-      if (timer != 0) {
-        g_source_remove(std::exchange(timer, 0));
-      }
-      if (cancellable) {
-        g_cancellable_cancel(cancellable.get());
-        cancellable.reset();
-      }
-      running = false;
-    }
-
-    std::vector<std::shared_ptr<State>> liveSubscribers() {
-      std::vector<std::shared_ptr<State>> active;
-      for (auto it = subscribers.begin(); it != subscribers.end();) {
-        if (auto owner = it->second.lock(); owner && owner->canProbe()) {
-          active.push_back(std::move(owner));
-          ++it;
-        } else {
-          it = subscribers.erase(it);
-        }
-      }
-      std::ranges::sort(active, [](const auto& a, const auto& b) { return a.get() < b.get(); });
-      return active;
-    }
-
-    struct Cadence {
-      std::chrono::milliseconds minInterval{std::chrono::seconds(1)};
-      std::chrono::milliseconds maxInterval{std::chrono::seconds(5)};
-      std::chrono::milliseconds fallbackMinInterval{std::chrono::seconds(10)};
-      std::chrono::milliseconds fallbackMaxInterval{std::chrono::seconds(30)};
-      std::chrono::milliseconds reconcileMinInterval{std::chrono::seconds(30)};
-      std::chrono::milliseconds reconcileMaxInterval{std::chrono::seconds(60)};
-      bool anyUnstamped = false;
-      bool allUnstamped = true;
-      bool anyNeedsFastTick = false;
-      bool useProviderProbe = false;
-      bool fastFallbackMode = false;
-      bool wantsFallbackEnum = false;
-    };
-
-    Cadence computeCadence(const std::vector<std::shared_ptr<State>>& active) const {
-      Cadence cadence;
-      bool first = true;
-      bool anyForceProvider = false;
-      bool anyNonAuthoritative = false;
-      for (const auto& owner : active) {
-        const auto minVal = owner->probePolicy.minInterval;
-        const auto maxVal = owner->probePolicy.maxInterval;
-        const auto fbMin = owner->probePolicy.fallbackMinInterval;
-        const auto fbMax = owner->probePolicy.fallbackMaxInterval;
-        const auto recMin = owner->probePolicy.reconcileMinInterval;
-        const auto recMax = owner->probePolicy.reconcileMaxInterval;
-        if (first) {
-          cadence.minInterval = minVal;
-          cadence.maxInterval = maxVal;
-          cadence.fallbackMinInterval = fbMin;
-          cadence.fallbackMaxInterval = fbMax;
-          cadence.reconcileMinInterval = recMin;
-          cadence.reconcileMaxInterval = recMax;
-          first = false;
-        } else {
-          cadence.minInterval = std::min(cadence.minInterval, minVal);
-          cadence.maxInterval = std::min(cadence.maxInterval, maxVal);
-          cadence.fallbackMinInterval = std::min(cadence.fallbackMinInterval, fbMin);
-          cadence.fallbackMaxInterval = std::min(cadence.fallbackMaxInterval, fbMax);
-          cadence.reconcileMinInterval = std::min(cadence.reconcileMinInterval, recMin);
-          cadence.reconcileMaxInterval = std::min(cadence.reconcileMaxInterval, recMax);
-        }
-        if (!owner->stampSupported) {
-          cadence.anyUnstamped = true;
-        } else {
-          cadence.allUnstamped = false;
-        }
-        if (owner->stampSupported || owner->hasProbeChildren()) {
-          cadence.anyNeedsFastTick = true;
-        }
-        if (owner->probePolicy.forceProviderProbe) {
-          anyForceProvider = true;
-        }
-        if (owner->stampNonAuthoritative) {
-          anyNonAuthoritative = true;
-        }
-      }
-      cadence.useProviderProbe = !nativePath || anyForceProvider;
-      cadence.fastFallbackMode = cadence.anyUnstamped || anyNonAuthoritative;
-      cadence.wantsFallbackEnum = cadence.fastFallbackMode || cadence.useProviderProbe;
-      return cadence;
-    }
-
-    std::chrono::milliseconds effectiveFallbackDelay(const Cadence& cadence) const {
-      const auto minVal = cadence.fastFallbackMode ? cadence.fallbackMinInterval : cadence.reconcileMinInterval;
-      const auto maxVal = cadence.fastFallbackMode ? cadence.fallbackMaxInterval : cadence.reconcileMaxInterval;
-      const auto slowCap = cadence.fastFallbackMode ? kMaxSlowFallbackInterval : kMaxSlowReconcileInterval;
-      return std::clamp(std::max(fallbackInterval, 10 * lastFallbackDuration), minVal, std::max(maxVal, slowCap));
-    }
-
-    void schedule() {
-      const auto active = liveSubscribers();
-      if (active.empty() || running) {
-        return;
-      }
-      const auto cadence = computeCadence(active);
-      const auto now = std::chrono::steady_clock::now();
-      std::chrono::milliseconds delay{0};
-      if (probeErrors > 0) {
-        delay =
-            kProbeErrorBackoffFactors[probeErrors - 1] * std::min(std::chrono::milliseconds{5000}, cadence.maxInterval);
-      } else {
-        const auto fastDelay = std::clamp(
-            std::max(probeInterval, 10 * lastProbeDuration), cadence.minInterval,
-            std::max(cadence.maxInterval, kMaxSlowProbeInterval)
-        );
-        if (cadence.wantsFallbackEnum) {
-          const auto fbDelay = effectiveFallbackDelay(cadence);
-          if (nextFallbackAt == std::chrono::steady_clock::time_point{}) {
-            nextFallbackAt = now + fbDelay;
-          }
-          const auto untilFallback = nextFallbackAt > now
-              ? std::chrono::duration_cast<std::chrono::milliseconds>(nextFallbackAt - now)
-              : std::chrono::milliseconds{0};
-          if (!cadence.anyNeedsFastTick) {
-            delay = std::max(untilFallback, std::chrono::milliseconds{10});
-          } else {
-            delay = std::min(fastDelay, std::max(untilFallback, cadence.minInterval));
-          }
-        } else {
-          delay = fastDelay;
-        }
-      }
-      if (timer != 0) {
-        if (delay >= scheduledDelay) {
-          return;
-        }
-        g_source_remove(std::exchange(timer, 0));
-      }
-      scheduledDelay = delay;
-      const auto fire = [](gpointer data) -> gboolean {
-        if (const auto self = static_cast<std::weak_ptr<Entry>*>(data)->lock()) {
-          self->timer = 0;
-          self->start();
-        }
-        return G_SOURCE_REMOVE;
-      };
-      auto* payload = new std::weak_ptr<Entry>(weak_from_this());
-      auto destroy = [](gpointer data) { delete static_cast<std::weak_ptr<Entry>*>(data); };
-      if (delay >= std::chrono::seconds(1) && delay.count() % 1000 == 0) {
-        timer = g_timeout_add_seconds_full(
-            G_PRIORITY_LOW, static_cast<guint>(delay.count() / 1000), fire, payload, destroy
-        );
-      } else {
-        timer = g_timeout_add_full(G_PRIORITY_LOW, static_cast<guint>(delay.count()), fire, payload, destroy);
-      }
-    }
-
-    static std::vector<std::string> collectChildCandidates(const std::vector<std::shared_ptr<State>>& active) {
-      std::vector<std::vector<std::string>> perSubscriber;
-      perSubscriber.reserve(active.size());
-      for (const auto& owner : active) {
-        auto names = owner->collectProbeChildNames();
-        if (!names.empty()) {
-          perSubscriber.push_back(std::move(names));
-        }
-      }
-      std::vector<std::string> candidates;
-      std::unordered_set<std::string> seen;
-      for (std::size_t pos = 0; candidates.size() < kMaxCombinedProbeEntries; ++pos) {
-        bool anyAtPos = false;
-        for (const auto& list : perSubscriber) {
-          if (pos < list.size()) {
-            anyAtPos = true;
-            if (seen.insert(list[pos]).second) {
-              candidates.push_back(list[pos]);
-              if (candidates.size() >= kMaxCombinedProbeEntries) {
-                break;
-              }
-            }
-          }
-        }
-        if (!anyAtPos) {
-          break;
-        }
-      }
-      return candidates;
-    }
-
-    std::pair<std::vector<std::string>, std::size_t>
-    selectChildBatch(const std::vector<std::string>& candidates) const {
-      if (candidates.empty()) {
-        return {{}, childCursor};
-      }
-      const std::size_t count = candidates.size();
-      const std::size_t limit = std::min(count, kMaxChildrenPerProbe);
-      std::size_t idx = childCursor % count;
-      std::vector<std::string> batch;
-      batch.reserve(limit);
-      for (std::size_t i = 0; i < limit; ++i) {
-        batch.push_back(candidates[idx]);
-        idx = (idx + 1) % count;
-      }
-      return {std::move(batch), idx};
-    }
-
-    void start() {
-      const auto active = liveSubscribers();
-      if (active.empty() || running) {
-        return;
-      }
-      const auto cadence = computeCadence(active);
-      const auto now = std::chrono::steady_clock::now();
-      if (timer != 0) {
-        g_source_remove(std::exchange(timer, 0));
-      }
-      running = true;
-      probeStarted = now;
-      const auto runSerial = ++serial;
-      cancellable.reset(g_cancellable_new());
-
-      auto job = std::make_shared<ProbeJob>(location);
-      job->nativePath = cadence.useProviderProbe ? std::nullopt : nativePath;
-      job->allKnownUnstamped = cadence.allUnstamped;
-      const auto fbMin = cadence.fastFallbackMode ? cadence.fallbackMinInterval : cadence.reconcileMinInterval;
-      const auto slack = std::min({std::chrono::milliseconds{500}, cadence.minInterval / 2, fbMin / 2});
-      job->enumerateFallback = cadence.wantsFallbackEnum
-          && (!cadence.anyNeedsFastTick
-              || (nextFallbackAt != std::chrono::steady_clock::time_point{} && now + slack >= nextFallbackAt));
-      for (const auto& owner : active) {
-        if (owner->probePolicy.forceUnstamped) {
-          job->forceUnstamped = true;
-        }
-        if (owner->probePolicy.forceStaticStamp) {
-          job->forceStaticStamp = true;
-        }
-        if (owner->automount) {
-          job->hasAutomount = true;
-          if (owner->automountConfig && !job->mountConfig) {
-            job->mountConfig = owner->automountConfig;
-          }
-          if (owner->probePolicy.automountMountedCheck && !job->automountMountedCheck) {
-            job->automountMountedCheck = owner->probePolicy.automountMountedCheck;
-          }
-        }
-        if (owner->probePolicy.probeDeviceOverride && !job->deviceOverride) {
-          job->deviceOverride = owner->probePolicy.probeDeviceOverride;
-        }
-        if (owner->folderIdentity && !std::ranges::contains(job->expectedDevices, owner->folderIdentity->device)) {
-          job->expectedDevices.push_back(owner->folderIdentity->device);
-        }
-        if (owner->lastStamp) {
-          if (std::ranges::find(job->knownStamps, *owner->lastStamp) == job->knownStamps.end()) {
-            job->knownStamps.push_back(*owner->lastStamp);
-          }
-        } else {
-          job->anyUnstamped = true;
-        }
-      }
-      const auto candidates = collectChildCandidates(active);
-      auto [batch, nextCursor] = selectChildBatch(candidates);
-      job->childNames = std::move(batch);
-      job->nextCursor = nextCursor;
-      if (job->enumerateFallback && !job->nativePath && !candidates.empty()) {
-        job->wantedChildren.reserve(candidates.size());
-        for (const auto& name : candidates) {
-          job->wantedChildren.insert(name);
-        }
-      }
-
-      struct ProbeReply {
-        std::weak_ptr<Entry> entry;
-        std::uint64_t serial = 0;
-        std::shared_ptr<ProbeJob> job;
-      };
-      LinkWorkers::probes().run(
-          [weak = weak_from_this(), runSerial, job = std::move(job)] mutable {
-            const auto self = weak.lock();
-            if (!self || self->serial != runSerial || !self->cancellable) {
-              return false;
-            }
-            auto* task = g_task_new(
-                nullptr, self->cancellable.get(),
-                [](GObject*, GAsyncResult*, gpointer data) {
-                  const std::unique_ptr<ProbeReply> reply(static_cast<ProbeReply*>(data));
-                  LinkWorkers::probes().finished();
-                  if (const auto owner = reply->entry.lock()) {
-                    owner->finished(reply->serial, *reply->job);
-                  }
-                },
-                new ProbeReply{.entry = weak, .serial = runSerial, .job = job}
-            );
-            g_task_set_task_data(task, new std::shared_ptr<ProbeJob>(std::move(job)), [](gpointer data) {
-              delete static_cast<std::shared_ptr<ProbeJob>*>(data);
-            });
-            g_task_run_in_thread(task, [](GTask* workerTask, gpointer, gpointer data, GCancellable* cancelToken) {
-              auto& probe = **static_cast<std::shared_ptr<ProbeJob>*>(data);
-              if (g_cancellable_is_cancelled(cancelToken) != FALSE) {
-                probe.cancelled = true;
-              } else if (probe.nativePath) {
-                probeNative(probe, cancelToken);
-              } else {
-                probeGvfs(probe, cancelToken);
-              }
-              g_task_return_boolean(workerTask, TRUE);
-            });
-            g_object_unref(task);
-            return true;
-          },
-          [weak = weak_from_this(), runSerial] {
-            if (const auto self = weak.lock(); self && self->serial == runSerial) {
-              self->running = false;
-              self->cancellable.reset();
-              recordProbeError(self->probeErrors);
-              self->schedule();
-            }
-          }
-      );
-    }
-
-    void finished(std::uint64_t runSerial, const ProbeJob& job) {
-      if (runSerial != serial || job.cancelled) {
-        return;
-      }
-      running = false;
-      cancellable.reset();
-      const auto now = std::chrono::steady_clock::now();
-      const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - probeStarted);
-      if (job.enumerated) {
-        lastFallbackDuration = elapsed;
-      } else {
-        lastProbeDuration = elapsed;
-      }
-      if (job.probedChildren) {
-        childCursor = job.nextCursor;
-      }
-      const auto active = liveSubscribers();
-      if (active.empty()) {
-        return;
-      }
-      for (const auto& owner : active) {
-        if (owner->probePolicy.onProbe) {
-          owner->probePolicy.onProbe();
-        }
-      }
-      if (job.status == ProbeStatus::Unmounted) {
-        bool anyRemounted = false;
-        for (const auto& owner : active) {
-          if (std::exchange(owner->remountOnUnmounted, false)) {
-            anyRemounted = true;
-            owner->begin(true);
-          } else {
-            owner->sawUnmounted = true;
-          }
-        }
-        const auto remaining = liveSubscribers();
-        if (remaining.empty()) {
-          return;
-        }
-        const auto cadence = computeCadence(remaining);
-        if (anyRemounted) {
-          probeErrors = 0;
-          probeInterval = cadence.minInterval;
-        } else {
-          probeInterval = std::min(probeInterval * 2, cadence.maxInterval);
-        }
-        schedule();
-        return;
-      }
-      if (job.status == ProbeStatus::Failed) {
-        recordProbeError(probeErrors);
-        schedule();
-        return;
-      }
-      probeErrors = 0;
-      bool anyChanged = false;
-      bool anyStampChanged = false;
-      bool anyNonAuthoritative = false;
-      for (const auto& owner : active) {
-        owner->handleProbeResult(
-            job.status, job.stamp, job.observedDevice, job.observations, job.enumerated, job.enumerationComplete,
-            job.nameFingerprint, anyChanged, anyStampChanged, anyNonAuthoritative
-        );
-      }
-      if (anyStampChanged) {
-        for (const auto& owner : active) {
-          owner->stampNonAuthoritative = false;
-        }
-      } else if (anyNonAuthoritative) {
-        for (const auto& owner : active) {
-          if (owner->stampSupported) {
-            owner->stampNonAuthoritative = true;
-          }
-        }
-      }
-      const auto remaining = liveSubscribers();
-      const auto cadence = computeCadence(remaining.empty() ? active : remaining);
-      probeInterval = anyChanged ? cadence.minInterval : std::min(probeInterval * 2, cadence.maxInterval);
-      const auto fbMin = cadence.fastFallbackMode ? cadence.fallbackMinInterval : cadence.reconcileMinInterval;
-      const auto fbMax = cadence.fastFallbackMode ? cadence.fallbackMaxInterval : cadence.reconcileMaxInterval;
-      if (job.enumerated) {
-        fallbackInterval = (anyChanged || anyNonAuthoritative) ? fbMin : std::clamp(fallbackInterval * 2, fbMin, fbMax);
-        nextFallbackAt = now + effectiveFallbackDelay(cadence);
-      } else if (
-          cadence.wantsFallbackEnum && (anyStampChanged || nextFallbackAt == std::chrono::steady_clock::time_point{})
-      ) {
-        fallbackInterval = fbMin;
-        nextFallbackAt = now + effectiveFallbackDelay(cadence);
-      }
-      if (remaining.empty()) {
-        return;
-      }
-      schedule();
-    }
-  };
-
-  static ProbeCoordinator& shared() {
-    static auto* coordinator = new ProbeCoordinator;
-    return *coordinator;
-  }
-
-  void sync(const std::shared_ptr<State>& state, bool kickImmediate) {
-    if (!state->canProbe()) {
-      unsubscribe(state.get(), state->probeUri);
-      state->probeUri.clear();
-      return;
-    }
-    const auto& uri = state->snapshot.location->uri();
-    if (!state->probeUri.empty() && state->probeUri != uri) {
-      unsubscribe(state.get(), state->probeUri);
-    }
-    state->probeUri = uri;
-    auto& entry = m_entries[uri];
-    if (!entry) {
-      entry = std::make_shared<Entry>(*state->snapshot.location);
-      entry->probeInterval = state->probePolicy.minInterval;
-      entry->fallbackInterval = (state->stampSupported && !state->stampNonAuthoritative)
-          ? state->probePolicy.reconcileMinInterval
-          : state->probePolicy.fallbackMinInterval;
-    }
-    entry->subscribers[state.get()] = state;
-    if (kickImmediate) {
-      const auto now = std::chrono::steady_clock::now();
-      entry->probeErrors = 0;
-      entry->probeInterval = state->probePolicy.minInterval;
-      if (!state->stampSupported) {
-        entry->fallbackInterval = state->probePolicy.fallbackMinInterval;
-        entry->nextFallbackAt = now;
-      } else if (state->stampNonAuthoritative) {
-        const auto focusCooldown = std::min(kUnstampedFocusCooldown, state->probePolicy.fallbackMinInterval);
-        entry->fallbackInterval = state->probePolicy.fallbackMinInterval;
-        if (now - state->lastChecked >= focusCooldown) {
-          entry->nextFallbackAt = now;
-        } else if (entry->nextFallbackAt == std::chrono::steady_clock::time_point{}) {
-          entry->nextFallbackAt = now + state->probePolicy.fallbackMinInterval;
-        }
-      } else if (!entry->nativePath || state->probePolicy.forceProviderProbe) {
-        if (now - state->lastChecked >= state->probePolicy.reconcileMinInterval) {
-          entry->fallbackInterval = state->probePolicy.reconcileMinInterval;
-          entry->nextFallbackAt = now;
-        } else if (entry->nextFallbackAt == std::chrono::steady_clock::time_point{}) {
-          entry->nextFallbackAt = now + state->probePolicy.reconcileMinInterval;
-        }
-      }
-      if (!entry->running) {
-        entry->start();
-        return;
-      }
-    } else if (state->silentScanErrors > 0) {
-      entry->probeErrors = std::max(entry->probeErrors, state->silentScanErrors);
-    }
-    entry->schedule();
-  }
-
-  void unsubscribe(State* raw, const std::string& uri) {
-    if (uri.empty()) {
-      return;
-    }
-    const auto found = m_entries.find(uri);
-    if (found == m_entries.end()) {
-      return;
-    }
-    auto& entry = found->second;
-    entry->subscribers.erase(raw);
-    if (entry->liveSubscribers().empty()) {
-      entry->cancel();
-      m_entries.erase(found);
-    }
-  }
-
-  void onActivity(const std::string& uri) {
-    const auto found = m_entries.find(uri);
-    if (found == m_entries.end()) {
-      return;
-    }
-    auto& entry = found->second;
-    const auto active = entry->liveSubscribers();
-    if (active.empty()) {
-      entry->cancel();
-      m_entries.erase(found);
-      return;
-    }
-    const auto cadence = entry->computeCadence(active);
-    entry->probeErrors = 0;
-    entry->probeInterval = cadence.minInterval;
-    entry->fallbackInterval = cadence.fastFallbackMode ? cadence.fallbackMinInterval : cadence.reconcileMinInterval;
-    if (cadence.wantsFallbackEnum) {
-      entry->nextFallbackAt = std::chrono::steady_clock::now() + entry->effectiveFallbackDelay(cadence);
-    }
-  }
-
-private:
-  std::unordered_map<std::string, std::shared_ptr<Entry>> m_entries;
-};
-
-void luciole::DirectorySession::State::syncProbe(bool kickImmediate) {
-  ProbeCoordinator::shared().sync(shared_from_this(), kickImmediate);
-}
-
-void luciole::DirectorySession::State::unregisterProbe() {
-  if (!probeUri.empty()) {
-    const auto uri = std::exchange(probeUri, {});
-    ProbeCoordinator::shared().unsubscribe(this, uri);
-  }
-}
-
-void luciole::DirectorySession::State::notifyProbeActivity() {
-  if (snapshot.location) {
-    ProbeCoordinator::shared().onActivity(snapshot.location->uri());
-  }
-}
-
 luciole::DirectorySession::DirectorySession(
     std::size_t entryLimit, IdResolver resolveId, LinkTargetCheck linksToDirectory, MediaFactsCheck mediaFacts
 )
@@ -4292,9 +3116,7 @@ void luciole::DirectorySession::open(const Location& location) {
   state->visibleEntries.clear();
   state->deferredRefresh = false;
   state->deferredInvalidateFacts = false;
-  state->lastStamp.reset();
-  state->stampSupported = true;
-  state->stampNonAuthoritative = false;
+  state->folderProbe.reset();
   state->namesFingerprint.reset();
   state->mediaByName.clear();
   state->snapshot.location = location;
@@ -4421,17 +3243,14 @@ void luciole::DirectorySession::setPollingActive(bool active) {
   state->pollingActive = active;
   if (!active) {
     state->remountOnUnmounted = false;
-    state->stopProbe();
+    state->folderProbe.stop();
     return;
   }
   state->remountOnUnmounted = state->automount;
   if (!state->canProbe()) {
     return;
   }
-  const auto cooldown = state->stampSupported
-      ? std::min(std::chrono::milliseconds{1000}, state->probePolicy.minInterval / 2)
-      : std::min(kUnstampedFocusCooldown, state->probePolicy.fallbackMinInterval);
-  state->syncProbe(std::chrono::steady_clock::now() - state->lastChecked >= cooldown);
+  state->syncProbe(state->folderProbe.focusCheckDue(std::chrono::steady_clock::now()));
 }
 
 void luciole::DirectorySession::setUpdatesDeferred(bool deferred) {
@@ -4441,7 +3260,7 @@ void luciole::DirectorySession::setUpdatesDeferred(bool deferred) {
   }
   state->updatesDeferred = deferred;
   if (deferred) {
-    state->stopProbe();
+    state->folderProbe.stop();
     if (state->timer != 0) {
       g_source_remove(std::exchange(state->timer, 0));
       state->dirty = true;
@@ -4463,33 +3282,7 @@ void luciole::DirectorySession::setVisibleEntries(std::vector<std::uint64_t> ids
 
 void luciole::DirectorySession::setProbePolicy(ProbePolicy policy) {
   const auto state = m_state;
-  if (policy.minInterval < std::chrono::milliseconds{10}) {
-    policy.minInterval = std::chrono::milliseconds{10};
-  }
-  if (policy.maxInterval < policy.minInterval) {
-    policy.maxInterval = policy.minInterval;
-  }
-  if (policy.fallbackMinInterval < std::chrono::milliseconds{10}) {
-    policy.fallbackMinInterval = std::chrono::milliseconds{10};
-  }
-  if (policy.fallbackMaxInterval < policy.fallbackMinInterval) {
-    policy.fallbackMaxInterval = policy.fallbackMinInterval;
-  }
-  if (policy.reconcileMinInterval < std::chrono::milliseconds{10}) {
-    policy.reconcileMinInterval = std::chrono::milliseconds{10};
-  }
-  if (policy.reconcileMaxInterval < policy.reconcileMinInterval) {
-    policy.reconcileMaxInterval = policy.reconcileMinInterval;
-  }
-  state->probePolicy = std::move(policy);
-  if (state->probePolicy.forceStaticStamp) {
-    state->stampSupported = true;
-    state->lastStamp = staticDirectoryStamp();
-  } else if (state->probePolicy.forceUnstamped) {
-    state->stampSupported = false;
-    state->stampNonAuthoritative = false;
-    state->lastStamp.reset();
-  }
+  state->folderProbe.setPolicy(std::move(policy));
   if (state->canProbe()) {
     state->syncProbe();
   }
