@@ -135,6 +135,7 @@
         "wired": "Wired",
         "yes": "Yes"
       },
+      "debug": "Debug build · {version}",
       "privacy": {
         "camera": "Camera",
         "microphone": "Microphone",

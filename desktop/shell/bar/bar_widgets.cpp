@@ -128,7 +128,6 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
   if (instance.barConfig.fitContent) {
     return;
   }
-  // Prepend a red "debug" pill to the end section if running a debug build
   auto debugWidget = context.widgetFactory.create(
       "debug_indicator", nullptr, instance.output, instance.barConfig.scale, instance.barConfig
   );
