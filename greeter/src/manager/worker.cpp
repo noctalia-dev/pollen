@@ -1,18 +1,26 @@
 #include "manager/worker.h"
 
+#include "auth/attempt.h"
 #include "auth/pam_protocol.h"
 #include "login/discovery.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fcntl.h>
+#include <glib/gstdio.h>
 #include <grp.h>
+#include <poll.h>
 #include <print>
 #include <sys/ioctl.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
+
+extern "C" {
+#include <sys/pidfd.h>
+}
 
 namespace greeter::manager {
   namespace {
@@ -33,7 +41,7 @@ namespace greeter::manager {
       }
       for (const auto* key :
            {"GREETD_SOCK", pam::kLoginSocket, "WAYLAND_SOCKET", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY",
-            "UMBRIEL_SOCKET", "NOTIFY_SOCKET"}) {
+            "UMBRIEL_SOCKET", "UMBRIEL_GREETER_RECOVERY", "NOTIFY_SOCKET"}) {
         if (::unsetenv(key) != 0) {
           return false;
         }
@@ -42,6 +50,7 @@ namespace greeter::manager {
       if (socket
           && (::setenv(pam::kLoginSocket, socket, 1)
               || ::setenv("GREETD_SOCK", socket, 1)
+              || ::setenv("UMBRIEL_GREETER_RECOVERY", "1", 1)
               || ::setenv("UMBRIEL_GREETER_OUTPUTS", "/var/lib/pollen-login-appearance/outputs.toml", 1))) {
         return false;
       }
@@ -66,7 +75,8 @@ namespace greeter::manager {
           || ::close_range(3, ~0U, 0) < 0
           || ::setresgid(user.gid, user.gid, user.gid) != 0
           || ::setresuid(user.uid, user.uid, user.uid) != 0
-          || ::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0
+          // Pollen's session launcher must run its exit trap to stop user services.
+          || ::prctl(PR_SET_PDEATHSIG, session.id == "pollen" ? SIGTERM : SIGKILL) != 0
           || ::getppid() != parent
           || ::chdir(user.home.c_str()) != 0
           || !prepare(user, environment, socket)
@@ -81,6 +91,46 @@ namespace greeter::manager {
       args.push_back(nullptr);
       ::execv(args[0], args.data());
       ::_exit(127);
+    }
+
+    bool waitForExit(int pidFd) {
+      // Leave room for VT and PAM cleanup within the manager's two seconds.
+      // SIGTERM may arrive just after the socket hangup.
+      using namespace std::chrono;
+      const auto deadline = steady_clock::now() + milliseconds(1200);
+      pollfd exited{pidFd, POLLIN, 0};
+      while (pidFd >= 0) {
+        const auto remaining = ceil<milliseconds>(deadline - steady_clock::now()).count();
+        if (remaining <= 0) {
+          break;
+        }
+        const auto result = ::poll(&exited, 1, static_cast<int>(remaining));
+        if (result >= 0 || errno != EINTR) {
+          return result == 1 && (exited.revents & POLLIN);
+        }
+      }
+      return false;
+    }
+
+    void stopSession(pid_t child, int pidFd, int vt) {
+      // The control socket can close before the kernel reparents the worker.
+      // Handle both orderly shutdown and manager loss here, while we still
+      // know which VT belonged to this session.
+      g_autofd int watch = vt != kVT ? ::open(pam::kActiveTerminal, O_RDONLY | O_CLOEXEC) : -1;
+      char active[32];
+      const bool watching = watch >= 0 && ::pread(watch, active, sizeof(active), 0) > 0;
+      // The session becomes its own process group in launch(). Shutdown can
+      // race setsid(), in which case only the child exists.
+      if (::kill(-child, SIGTERM) != 0 && errno == ESRCH) {
+        ::kill(child, SIGTERM);
+      }
+      if (!waitForExit(pidFd)) {
+        ::kill(-child, SIGKILL);
+        ::kill(child, SIGKILL);
+      }
+      if (watching) {
+        Terminal::release(vt, watch);
+      }
     }
 
     bool
@@ -107,6 +157,10 @@ namespace greeter::manager {
       if (::send(control, &prepared, sizeof(prepared), MSG_NOSIGNAL) != sizeof(prepared)
           || ::recv(control, &go, sizeof(go), 0) != sizeof(go)
           || go != Control::Launch
+          // Once launched, keep the worker alive long enough to end PAM
+          // and return the console even if the manager dies.
+          || (!socket && ::prctl(PR_SET_PDEATHSIG, SIGTERM) != 0)
+          || ::getppid() != supervisor
           || stopping) {
         return false;
       }
@@ -118,19 +172,21 @@ namespace greeter::manager {
       if (child < 0) {
         return false;
       }
-      if (::send(control, &child, sizeof(child), MSG_NOSIGNAL) != sizeof(child)) {
+      g_autofd int pidFd = ::pidfd_open(child, 0);
+      pollfd events[]{{pidFd, POLLIN, 0}, {control, 0, 0}};
+      // The control socket also wakes poll if the supervisor exited just
+      // before we started waiting for the child.
+      if (pidFd < 0 || ::send(control, &child, sizeof(child), MSG_NOSIGNAL) != sizeof(child)) {
         stopping = 1;
+      }
+      while (!stopping && ::poll(events, 2, -1) < 0 && errno == EINTR) {
+      }
+      if (!(events[0].revents & POLLIN)) {
+        stopSession(child, pidFd, target.vt);
       }
       ::close(control);
       int status = 0;
       for (;;) {
-        if (stopping) {
-          // Give the session launcher time to stop its compositor and user
-          // services before the manager enforces its shutdown deadline.
-          if (::kill(-child, SIGTERM) != 0 && errno == ESRCH) {
-            ::kill(child, SIGTERM);
-          }
-        }
         if (::waitpid(child, &status, 0) == child) {
           if (WIFSIGNALED(status)) {
             std::println(stderr, "pollen-login: session terminated by signal {}", WTERMSIG(status));

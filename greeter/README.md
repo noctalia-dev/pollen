@@ -26,11 +26,15 @@ Build `pollen-login` explicitly with `ninja -C build-release greeter/pollen-logi
 
 The guest needs separate PAM services in `/etc/pam.d/`. The `pollen-login-greeter` service opens the greeter account’s session. The `pollen-login` service authenticates the user, checks the account and opens the selected Wayland session. Reserve `greeter_vt` for the login screen. The desktop uses a second free VT on seat0. Switching away from the prompt cancels the current attempt.
 
+Before taking the VT, the manager checks that both policies are nonempty regular files owned by root with no group or other write access. If either check fails, it logs the path and exits. The supervisor controls retries. These checks cover file metadata only. Test the distribution’s PAM configuration with a real sign-in.
+
 At startup the manager can switch to its reserved VT when both terminals are free and in text mode. It waits while another session owns either terminal. A manual switch while it waits cancels automatic activation. Return to the reserved VT to bring up the login screen.
 
 Use a matching Umbriel build for the greeter and Pollen desktop. The manager sets `UMBRIEL_HANDOFF_SOCKET` for each session. Umbriel displays the public login background while the next session takes over. The greeter account decodes a fresh copy at logout. Other Wayland sessions can run without this protocol and may show the console during transitions.
 
-After logout, failed startup or a missing Pollen readiness signal, the manager starts a fresh greeter. A crash or timeout can interrupt the picture. Check both directions in the guest and verify that the returned prompt accepts input.
+If the sign-in prompt crashes, the private Umbriel instance keeps the public background on screen and restarts the prompt. A successful sign-in explicitly completes the handoff. Older login managers and greetd still end their private compositor when the prompt exits.
+
+After logout, failed startup or a missing Pollen readiness signal, the manager starts a fresh greeter. A compositor or manager crash can interrupt the picture. Check both directions in the guest and verify that the returned prompt accepts input.
 
 The manager sets `POLLEN_LOGIN_SOCKET` for the greeter and passes the same path as `GREETD_SOCK` for Umbriel’s startup check. The prototype uses its own protocol and runs without a greetd daemon.
 
@@ -155,6 +159,8 @@ Route output to the service log, away from the graphical terminal. Send `SIGTERM
 | `greeter_tmpfiles_dir` | With a private history directory, install its creation rule here. Defaults to `<prefix>/lib/tmpfiles.d`. |
 
 Before selecting the service at boot, check that the account and VT match the package. Keep another console available for recovery. Only one display manager should run on the seat, and no getty should use the reserved VT. To switch back, log out, stop and disable `pollen-login`, then restore the previous service.
+
+When testing an upgrade, log out before stopping the service. Update the greeter and toolkit together and verify the configured PAM service names. Start the service, sign in, log out and sign in again. If startup fails, check the supervisor log from the recovery console. Stop the service and restore the previous packages and policies before retrying.
 
 ## Choose a default session
 

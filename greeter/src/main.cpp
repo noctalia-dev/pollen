@@ -451,7 +451,9 @@ namespace greeter {
           if (stop.requested()) {
             return EXIT_FAILURE;
           }
-          if (mode == Mode::Login) {
+          // The native login host keeps the screen covered on disconnect.
+          // Only a completed login explicitly asks it to finish the handoff.
+          if (mode == Mode::Login && !nativeLogin) {
             return EXIT_SUCCESS;
           }
           lock.unlock();

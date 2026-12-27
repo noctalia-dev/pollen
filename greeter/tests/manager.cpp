@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
   using namespace greeter;
@@ -59,6 +60,28 @@ namespace {
     std::string events;
     std::ifstream("events") >> events;
     TEST_CHECK(events == expected);
+  }
+
+  void requiredPolicies() {
+    const auto unavailable = [](uid_t owner = ::getuid()) -> std::string_view {
+      const auto* name = manager::unavailablePolicy(".", owner);
+      return name ? name : "";
+    };
+    TEST_CHECK(unavailable() == manager::kGreeter);
+    policy("permit");
+    fs::rename(manager::kLogin, manager::kGreeter);
+    TEST_CHECK(unavailable() == manager::kLogin);
+    std::ofstream(manager::kLogin).close();
+    TEST_CHECK(unavailable() == manager::kLogin);
+    policy("permit");
+    TEST_CHECK(unavailable().empty());
+    TEST_CHECK(unavailable(::getuid() == 0 ? 1 : 0) == manager::kGreeter);
+    TEST_CHECK(::chmod(manager::kGreeter, 0666) == 0);
+    TEST_CHECK(unavailable() == manager::kGreeter);
+    fs::remove(manager::kGreeter);
+    fs::create_directory(manager::kGreeter);
+    TEST_CHECK(unavailable() == manager::kGreeter);
+    fs::remove(manager::kGreeter);
   }
 
   void fingerprintPolicy() {
@@ -134,6 +157,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(!manager::identity("user\nname"));
   TEST_CHECK(!manager::identity(std::string_view{"user\0other", 10}));
 
+  requiredPolicies();
   // Even a permissive fallback must not authorize a missing or writable login policy.
   policy("permit");
   fs::rename(manager::kLogin, "other");

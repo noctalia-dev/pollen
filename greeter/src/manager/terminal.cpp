@@ -1,5 +1,6 @@
 #include "manager/terminal.h"
 
+#include <array>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -129,12 +130,12 @@ namespace greeter::manager {
     return false;
   }
 
-  void Terminal::release(int watch) const {
+  void Terminal::release(int vt, int watch) {
     // seatd restores text mode asynchronously after the compositor disconnects.
-    // Only wait on the desktop VT we still hold, and abandon a manual switch.
+    // Only return from this session's desktop VT, and abandon a manual switch.
     pollfd event{watch, POLLPRI, 0};
-    for (int i = 0; i < 50 && m_fd >= 0 && activeTerminal() == m_number; ++i) {
-      if (activateLogin(m_number, watch, true) != Activation::Busy || ::poll(&event, 1, 10) != 0) {
+    for (int i = 0; i < 50 && activeTerminal() == vt; ++i) {
+      if (activateLogin(vt, watch, true) != Activation::Busy || ::poll(&event, 1, 10) != 0) {
         break;
       }
     }
@@ -148,15 +149,33 @@ namespace greeter::manager {
 
   bool Terminal::reserve(int previous) {
     g_autofd int console = openTerminal(0);
-    if (console < 0
-        || ::ioctl(console, VT_OPENQRY, &m_number) != 0
-        || m_number < 1
-        || m_number > MAX_NR_CONSOLES
-        || m_number == kVT) {
+    if (console < 0 || m_fd >= 0) {
       return false;
     }
-    m_fd = openTerminal(m_number);
-    return m_fd >= 0 && ::flock(m_fd, LOCK_EX | LOCK_NB) == 0 && available(m_fd, m_number == previous);
+    // VT_OPENQRY can offer a VT still managed by seatd after a crash. Keep
+    // rejected terminals open during the search so it offers the next one.
+    std::array<int, MAX_NR_CONSOLES> skipped{};
+    std::size_t count = 0;
+    while (count < skipped.size()) {
+      int number{};
+      if (::ioctl(console, VT_OPENQRY, &number) != 0 || number < 1 || number > MAX_NR_CONSOLES) {
+        break;
+      }
+      const int fd = openTerminal(number);
+      if (fd < 0) {
+        break;
+      }
+      if (number != kVT && available(fd, number == previous) && ::flock(fd, LOCK_EX | LOCK_NB) == 0) {
+        m_fd = fd;
+        m_number = number;
+        break;
+      }
+      skipped[count++] = fd;
+    }
+    for (std::size_t i = 0; i < count; ++i) {
+      ::close(skipped[i]);
+    }
+    return m_fd >= 0;
   }
 
   void Terminal::restore(int vt) {

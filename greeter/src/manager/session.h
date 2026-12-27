@@ -9,7 +9,9 @@
 #include <string_view>
 
 namespace greeter::manager {
+  inline constexpr auto kGreeter = POLLEN_GREETER_PAM;
   inline constexpr auto kLogin = POLLEN_LOGIN_PAM;
+  const char* unavailablePolicy(const char* directory = pam::kPolicyDir, uid_t owner = 0);
 
   struct Identity {
     std::string name;

@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <memory>
 #include <poll.h>
+#include <print>
 #include <sys/file.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
@@ -131,6 +132,7 @@ namespace greeter::manager {
 
       int control() const { return m_control; }
       int pidFd() const { return m_pidFd; }
+      int handoffFd() const { return m_peer; }
 
       pid_t launch(int from, int vt, const Identity& greeter, int watch = -1) {
         Prepared prepared{};
@@ -178,19 +180,23 @@ namespace greeter::manager {
         return child;
       }
 
-      bool ending(int timeout, const Identity& greeter) {
+      bool desktopEnding(const Identity& greeter) {
         if (m_peer < 0) {
-          return wait(timeout);
+          return wait(-1);
         }
         pollfd events[]{{m_peer, POLLIN, 0}, {m_pidFd, POLLIN, 0}};
-        if (::poll(events, 2, timeout) <= 0) {
+        if (::poll(events, 2, -1) <= 0) {
           return false;
         }
         if (events[1].revents || !(events[0].revents & POLLIN)) {
-          return wait(timeout);
+          return wait(-1);
         }
+        return handoff(greeter, 0);
+      }
+
+      bool handoff(const Identity& greeter, int timeout) {
         char tag{};
-        return receive(m_peer, tag, 0)
+        return receive(m_peer, tag, timeout)
             && tag == 'P'
             && sendFrame(m_peer, greeter)
             && receive(m_peer, tag, 3000)
@@ -343,7 +349,8 @@ namespace greeter::manager {
         return Attempt::Retry;
       }
       const auto prepare = Control::Prepare;
-      if (!screen.ending(10000, greeter)
+      // A compositor exit alone cannot confirm a successful login handoff.
+      if (!screen.handoff(greeter, 10000)
           || stopping
           || !clock.awake()
           || !unchanged(watch)
@@ -415,8 +422,10 @@ namespace greeter::manager {
         Terminal::restore(previous);
       }
       while (!stopping) {
-        pollfd events[]{{listener.fd(), POLLIN, 0}, {screen.pidFd(), POLLIN, 0}};
-        if (::poll(events, 2, -1) <= 0 || events[1].revents) {
+        // An unsolicited shutdown must not leave the compositor waiting for
+        // a wallpaper while we wait for another login request.
+        pollfd events[]{{listener.fd(), POLLIN, 0}, {screen.pidFd(), POLLIN, 0}, {screen.handoffFd(), POLLIN, 0}};
+        if (::poll(events, 3, -1) <= 0 || events[1].revents || events[2].revents) {
           return false;
         }
         int client = ::accept4(listener.fd(), nullptr, nullptr, SOCK_CLOEXEC);
@@ -447,6 +456,14 @@ int main(int argc, char*[]) {
       || ::sigaction(SIGINT, &action, nullptr) != 0) {
     return EXIT_FAILURE;
   }
+  // Check both required policies before touching the seat. The worker checks
+  // its policy again for every PAM transaction.
+  if (const auto* service = unavailablePolicy()) {
+    std::println(
+        stderr, "pollen-login: missing or invalid required PAM policy {}/{}", greeter::pam::kPolicyDir, service
+    );
+    return EXIT_FAILURE;
+  }
   const auto greeter = identity(POLLEN_LOGIN_ACCOUNT);
   const int lock = ::open("/run/pollen-login.lock", O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
   const int watch = ::open(greeter::pam::kActiveTerminal, O_RDONLY | O_CLOEXEC);
@@ -465,7 +482,7 @@ int main(int argc, char*[]) {
   int failures = 0;
   while (!stopping) {
     if (cycle(watch, *greeter, desktop)) {
-      if (!stopping && !desktop->worker->ending(-1, *greeter) && !stopping) {
+      if (!stopping && !desktop->worker->desktopEnding(*greeter) && !stopping) {
         std::fputs("pollen-login: desktop ended without a handoff\n", stderr);
       }
       failures = 0;
@@ -477,14 +494,6 @@ int main(int argc, char*[]) {
       if (!desktop || failures > 1) {
         ::sleep(1);
       }
-    }
-  }
-  if (desktop) {
-    char active[32];
-    const bool watching = ::pread(watch, active, sizeof(active), 0) > 0;
-    desktop->worker->terminate();
-    if (watching) {
-      desktop->terminal.release(watch);
     }
   }
   return EXIT_SUCCESS;

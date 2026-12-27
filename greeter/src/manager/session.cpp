@@ -6,6 +6,15 @@
 #include <unistd.h>
 
 namespace greeter::manager {
+  const char* unavailablePolicy(const char* directory, uid_t owner) {
+    for (const char* service : {kGreeter, kLogin}) {
+      if (!pam::installed(service, directory, owner)) {
+        return service;
+      }
+    }
+    return nullptr;
+  }
+
   std::optional<Identity> identity(std::string_view name) {
     if (name.empty() || name.size() > 256 || name.front() == '-' || std::ranges::any_of(name, [](unsigned char ch) {
           return ch <= ' ' || ch == ':' || ch == '/' || ch == 127;
@@ -37,7 +46,7 @@ namespace greeter::manager {
 
   bool PamSession::authorize(const Identity& user, const std::string& tty, const char* policyDir) {
     const bool greeter = m_role == Role::Greeter;
-    const auto* service = greeter ? POLLEN_GREETER_PAM : m_role == Role::Fingerprint ? pam::kLoginFingerprint : kLogin;
+    const auto* service = greeter ? kGreeter : m_role == Role::Fingerprint ? pam::kLoginFingerprint : kLogin;
     if (m_handle || (!greeter && m_channel.fd < 0) || !pam::installed(service, policyDir, ::getuid())) {
       return false;
     }
