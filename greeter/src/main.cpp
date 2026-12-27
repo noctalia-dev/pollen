@@ -189,9 +189,15 @@ namespace greeter {
           }
         });
         m_wayland.setPointerEventCallback([this](const PointerEvent& event) {
+          if (event.type == PointerEvent::Type::Button || event.type == PointerEvent::Type::Leave) {
+            m_pendingPress.reset();
+          }
           if (active() && event.surface == m_prompt->surface()->wlSurface()) {
             m_prompt->surface()->resumeIfStalled();
             m_prompt->pointer(event);
+          } else if (m_mode == Mode::Login && active() && event.type == PointerEvent::Type::Button && event.pressed) {
+            // Umbriel sends the press before the keyboard enter on another output.
+            m_pendingPress = event;
           }
         });
         m_wayland.setKeyboardLayoutChangeCallback([this] {
@@ -240,8 +246,11 @@ namespace greeter {
             if (std::ranges::find(outputs, entry.first, &WaylandOutput::name) != outputs.end()) {
               return false;
             }
-            if (m_prompt && m_prompt->surface() == &entry.second) {
-              m_prompt->attach(nullptr);
+            if (m_pendingPress && m_pendingPress->surface == entry.second.wlSurface()) {
+              m_pendingPress.reset();
+            }
+            if (m_prompt) {
+              m_prompt->removeDisplay(entry.second);
             }
             return true;
           });
@@ -255,6 +264,14 @@ namespace greeter {
               }
             }
             surface.updateOutput(output, m_appearance.wallpaper(output.connectorName));
+          }
+          if (m_mode == Mode::Login && m_surfaces.size() > 1) {
+            if (!m_prompt) {
+              m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences);
+            }
+            for (auto& [id, surface] : m_surfaces) {
+              m_prompt->addLoginDisplay(surface);
+            }
           }
           updateClock(now);
         } else if (now != m_lastTick) {
@@ -322,6 +339,9 @@ namespace greeter {
               m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences);
             }
             m_prompt->attach(&surface);
+            if (auto press = std::exchange(m_pendingPress, {}); press && press->surface == surface.wlSurface()) {
+              m_prompt->pointer(*press);
+            }
             return;
           }
         }
@@ -339,6 +359,7 @@ namespace greeter {
       bool m_outputsDirty = true;
       std::time_t m_lastTick = 0;
       std::map<std::uint32_t, LockSurface> m_surfaces;
+      std::optional<PointerEvent> m_pendingPress;
       std::optional<Prompt> m_prompt;
     };
 

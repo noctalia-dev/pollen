@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -39,6 +40,8 @@ namespace greeter {
     void updateActive(bool active);
     void syncStart();
     bool complete() const { return m_stage == Stage::Done; }
+    void addLoginDisplay(LockSurface& surface);
+    void removeDisplay(LockSurface& surface);
     void attach(LockSurface* surface);
     LockSurface* surface() const { return m_surface; }
     void pointer(const PointerEvent& event);
@@ -50,7 +53,30 @@ namespace greeter {
     enum class Picker { None, Account, Session };
     using Auth = std::variant<PamClient, GreetdClient>;
 
-    void buildSelectors();
+    struct Form {
+      Flex* root = nullptr;
+      Flex* form = nullptr;
+      Label* scan = nullptr;
+      Label* notice = nullptr;
+      Label* question = nullptr;
+      Input* answer = nullptr;
+      Button* submit = nullptr;
+      Button* cancel = nullptr;
+      Label* layout = nullptr;
+      Label* caps = nullptr;
+      Input* username = nullptr;
+      Button* accountButton = nullptr;
+      Button* sessionButton = nullptr;
+      Flex* choices = nullptr;
+      Label* heading = nullptr;
+      ContextMenuControl* menu = nullptr;
+    };
+    std::unique_ptr<Node> buildForm(Form& view);
+    void buildSelectors(Form& view);
+    void showPicker(Form& view);
+    void refreshForm(Form& view);
+    void updateIndicators(Form& view);
+    void syncDisplays();
     void selectSession();
     void open(Picker picker);
     void choose(std::size_t index);
@@ -66,17 +92,10 @@ namespace greeter {
     WaylandConnection& m_wayland;
     ScaledRenderer m_detachedRenderer;
     LockSurface* m_surface = nullptr;
+    // Only the live form is connected to input. The others never receive PAM answers.
+    Form m_live;
+    std::map<LockSurface*, Form> m_displays;
     std::unique_ptr<Node> m_detached;
-    Flex* m_root = nullptr;
-    Flex* m_form = nullptr;
-    Label* m_scan = nullptr;
-    Label* m_notice = nullptr;
-    Label* m_question = nullptr;
-    Input* m_answer = nullptr;
-    Button* m_submit = nullptr;
-    Button* m_cancel = nullptr;
-    Label* m_layout = nullptr;
-    Label* m_caps = nullptr;
     InputDispatcher m_dispatcher;
     bool m_initial = true;
     Stage m_stage = Stage::Ready;
@@ -89,13 +108,7 @@ namespace greeter {
     std::vector<Session> m_sessions;
     std::size_t m_account = 0;
     std::size_t m_session = 0;
-    Input* m_username = nullptr;
-    Button* m_accountButton = nullptr;
-    Button* m_sessionButton = nullptr;
     Picker m_picker = Picker::None;
-    Flex* m_choices = nullptr;
-    Label* m_heading = nullptr;
-    ContextMenuControl* m_menu = nullptr;
     Timer m_answerTimeout;
   };
 } // namespace greeter
