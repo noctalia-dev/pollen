@@ -6,6 +6,7 @@
 #include "fs/system_mount_monitor.h"
 #include "fs/system_mounts.h"
 #include "i18n/i18n.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -105,16 +106,6 @@ namespace {
   using Variant = std::unique_ptr<GVariant, decltype(&g_variant_unref)>;
   using Bytes = std::unique_ptr<GBytes, decltype(&g_bytes_unref)>;
 
-  std::string_view trimWhitespace(std::string_view text) {
-    while (!text.empty() && g_ascii_isspace(text.front()) != FALSE) {
-      text.remove_prefix(1);
-    }
-    while (!text.empty() && g_ascii_isspace(text.back()) != FALSE) {
-      text.remove_suffix(1);
-    }
-    return text;
-  }
-
   std::string_view normalizeMountPath(std::string_view path) {
     while (path.size() > 1 && path.ends_with('/')) {
       path.remove_suffix(1);
@@ -122,25 +113,19 @@ namespace {
     return path;
   }
 
-  bool containsAsciiCaseInsensitive(std::string_view haystack, std::string_view needle) {
-    return !std::ranges::search(haystack, needle, [](char left, char right) {
-              return g_ascii_tolower(left) == g_ascii_tolower(right);
-            }).empty();
-  }
-
   bool isBusyUnmountMessage(std::string_view message) {
-    return containsAsciiCaseInsensitive(message, "target is busy")
-        || containsAsciiCaseInsensitive(message, "device is busy")
-        || containsAsciiCaseInsensitive(message, "mount point is busy")
-        || containsAsciiCaseInsensitive(message, "resource busy");
+    return StringUtils::containsInsensitive(message, "target is busy")
+        || StringUtils::containsInsensitive(message, "device is busy")
+        || StringUtils::containsInsensitive(message, "mount point is busy")
+        || StringUtils::containsInsensitive(message, "resource busy");
   }
 
   bool isPrivilegeUnmountMessage(std::string_view message) {
-    return containsAsciiCaseInsensitive(message, "must be superuser to unmount")
-        || containsAsciiCaseInsensitive(message, "only root can")
-        || containsAsciiCaseInsensitive(message, "operation permitted for root only")
-        || containsAsciiCaseInsensitive(message, "permission denied")
-        || containsAsciiCaseInsensitive(message, "error finding object for block device");
+    return StringUtils::containsInsensitive(message, "must be superuser to unmount")
+        || StringUtils::containsInsensitive(message, "only root can")
+        || StringUtils::containsInsensitive(message, "operation permitted for root only")
+        || StringUtils::containsInsensitive(message, "permission denied")
+        || StringUtils::containsInsensitive(message, "error finding object for block device");
   }
 
   std::string bytesToTrimmedUtf8(GBytes* bytes) {
@@ -153,7 +138,7 @@ namespace {
       return {};
     }
     const luciole::GString valid(g_utf8_make_valid(raw, static_cast<gssize>(length)));
-    return std::string(trimWhitespace(valid ? std::string_view(valid.get()) : std::string_view{}));
+    return StringUtils::trim(valid ? std::string_view(valid.get()) : std::string_view{});
   }
 
   // Matches a UDisks2 Filesystem object whose only active mount point is `targetPath`. Multi-mountpoint devices
@@ -811,7 +796,8 @@ struct luciole::DriveMonitor::State::RemoveRequest {
     if (completed && g_subprocess_get_if_exited(subprocess) != FALSE) {
       const int exitStatus = g_subprocess_get_exit_status(subprocess);
       // pkexec exits with 126 on prompt dismissal, while util-linux 2.41+ also uses 126 when a mount helper fails.
-      if (exitStatus == 126 && (stderrText.empty() || containsAsciiCaseInsensitive(stderrText, "request dismissed"))) {
+      if (exitStatus == 126
+          && (stderrText.empty() || StringUtils::containsInsensitive(stderrText, "request dismissed"))) {
         request->cancel();
         return;
       }
@@ -867,7 +853,7 @@ struct luciole::DriveMonitor::State::RemoveRequest {
       return;
     }
     g_dbus_error_strip_remote_error(owned.get());
-    const auto message = trimWhitespace(owned->message != nullptr ? owned->message : "");
+    const auto message = StringUtils::trimView(owned->message != nullptr ? owned->message : "");
     request->result.error = message.empty() ? request->initialError : std::string(message);
     request->complete();
   }
@@ -1018,7 +1004,7 @@ struct luciole::DriveMonitor::State::RemoveRequest {
       request->cancel();
       return;
     }
-    auto message = std::string(trimWhitespace(owned->message != nullptr ? owned->message : ""));
+    auto message = StringUtils::trim(owned->message != nullptr ? owned->message : "");
     const auto detail = diagnosticTail(message, request->mountPath);
     if (isBusyUnmountMessage(detail)) {
       request->failBusy();
