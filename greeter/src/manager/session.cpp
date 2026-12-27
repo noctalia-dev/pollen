@@ -37,9 +37,7 @@ namespace greeter::manager {
 
   bool PamSession::authorize(const Identity& user, const std::string& tty, const char* policyDir) {
     const bool greeter = m_role == Role::Greeter;
-    const auto* service = greeter     ? "pollen-login-greeter"
-        : m_role == Role::Fingerprint ? pam::kLoginFingerprint
-                                      : pam::kLogin;
+    const auto* service = greeter ? POLLEN_GREETER_PAM : m_role == Role::Fingerprint ? pam::kLoginFingerprint : kLogin;
     if (m_handle || (!greeter && m_channel.fd < 0) || !pam::installed(service, policyDir, ::getuid())) {
       return false;
     }

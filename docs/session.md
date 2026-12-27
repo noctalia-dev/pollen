@@ -22,6 +22,8 @@ Pollen Greeter remembers the session you last signed in to for each listed accou
 
 The login screen uses the same colors and wallpaper for every account. Once you sign in, the lock screen uses your desktop appearance.
 
+If you switch to a text console while signing in with Pollen’s login manager, it cancels the attempt. Switch back to the login terminal to try again. The default is **Ctrl + Alt + F1**, but your administrator can reserve a different terminal.
+
 ### Use a fingerprint
 
 If your administrator allows either a password or a fingerprint, you can scan your finger while the password field is open. If a scan fails, keep typing. **Cancel** or **Esc** stops both attempts.

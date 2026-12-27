@@ -74,9 +74,10 @@ Ship `pollen-greeter` and
 uses `-Dpam_service=login` by default. If you select a dedicated service,
 provide its PAM policy for authentication and account checks.
 
-Require a matching Umbriel build for locking and greetd for login.
-See [Greeter](greeter/README.md) for the login command. Installing the
-package should not enable greetd or replace the user’s login manager.
+Require a matching Umbriel build for locking. The default package omits
+the experimental login manager. See [Greeter](greeter/README.md#package-a-login-service)
+for the opt-in services, dedicated account and PAM requirements.
+Leave the active login manager unchanged during installation.
 
 ## GPU Screen Recorder compatibility
 

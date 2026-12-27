@@ -1,5 +1,6 @@
 #pragma once
 
+#include <csignal>
 #include <string>
 
 namespace greeter::manager {
@@ -13,7 +14,9 @@ namespace greeter::manager {
     Terminal(const Terminal&) = delete;
     Terminal& operator=(const Terminal&) = delete;
     ~Terminal();
+    static bool start(int watch, const volatile sig_atomic_t& cancelled);
     bool reserve(int previous);
+    void release(int watch) const;
     int number() const { return m_number; }
     static bool activate(int from, int to);
     static void restore(int vt);

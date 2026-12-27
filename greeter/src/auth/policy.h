@@ -6,7 +6,6 @@
 
 namespace greeter::pam {
   inline constexpr auto kPolicyDir = "/etc/pam.d";
-  inline constexpr auto kLogin = "pollen-login";
   inline constexpr auto kLoginFingerprint = "pollen-login-fingerprint";
   inline constexpr auto kUnlockFingerprint = "pollen-unlock-fingerprint";
 

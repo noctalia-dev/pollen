@@ -1,4 +1,4 @@
-# D-Bus activates the appearance service independently of the distribution's greetd setup.
+# D-Bus activates the appearance service independently of the selected login manager.
 configure_file(
   input: 'dev.noctalia.Pollen.Greeter.service.in',
   output: 'dev.noctalia.Pollen.Greeter.service',
@@ -14,11 +14,8 @@ install_data('dev.noctalia.pollen.greeter.policy',
 _greeter_init = get_option('greeter_init')
 _greeter_service_dir = get_option('greeter_service_dir')
 _greeter_state = get_option('greeter_state_dir')
-if _greeter_init == 'none'
-  if _greeter_service_dir != '' or _greeter_state != '' or get_option('greeter_config') != ''
-    error('Select greeter_init=custom or a native init system to install greetd configuration')
-  endif
-  subdir_done()
+if _greeter_init == 'none' and _greeter_state != ''
+  error('Select greeter_init=custom or a native init system to install the login manager')
 endif
 if _greeter_init == 'systemd' and _greeter_service_dir == ''
   _greeter_systemd = dependency('systemd', method: 'pkg-config', required: false, allow_fallback: false)
@@ -26,9 +23,9 @@ if _greeter_init == 'systemd' and _greeter_service_dir == ''
     _greeter_service_dir = _greeter_systemd.get_variable(pkgconfig: 'systemdsystemunitdir', default_value: '')
   endif
 endif
-if _greeter_init == 'custom'
+if _greeter_init in ['none', 'custom']
   if _greeter_service_dir != '' or get_option('greeter_dependencies').length() > 0
-    error('greeter_init=custom leaves service installation and ordering to the package')
+    error('Select a native init system to set the service directory or dependencies')
   endif
 elif not _greeter_service_dir.startswith('/') or '..' in _greeter_service_dir.split('/')
   error('Set -Dgreeter_service_dir to the absolute target service directory for ' + _greeter_init)
@@ -59,19 +56,21 @@ foreach _key, _value : _greeter_names
   endif
 endforeach
 
+_policies = [_greeter_names['GREETER_PAM'], _greeter_names['USER_PAM']]
+foreach _policy : _policies
+  if _policy.to_lower() in ['other', 'pollen-login-fingerprint', 'pollen-unlock-fingerprint'] or _policy != _policy.to_lower()
+    error('Use a dedicated lowercase PAM service for login: ' + _policy)
+  endif
+endforeach
+if _policies[0] == _policies[1]
+  error('Greeter and user login need separate PAM services')
+endif
+
 _greeter_bin = get_option('prefix') / get_option('bindir')
 _greeter_umbriel = get_option('greeter_umbriel')
-_greeter_conf = get_option('greeter_config')
-if _greeter_conf == ''
-  _greeter_conf = get_option('prefix') / get_option('sysconfdir') / 'greetd/pollen-greeter.toml'
-elif _greeter_conf.endswith('/greetd/config.toml')
-  error('greeter_config must be separate from the stock greetd config')
-endif
 _greeter_paths = {
-  'CONFIG': _greeter_conf,
-  'GREETD': get_option('greeter_greetd'),
+  'MANAGER': _greeter_bin / 'pollen-login',
   'UMBRIEL': _greeter_umbriel == '' ? _greeter_bin / 'umbriel' : _greeter_umbriel,
-  'GREETER': _greeter_bin / 'pollen-greeter',
   'LOGGER': get_option('greeter_logger'),
   'OPENRC_RUN': get_option('greeter_openrc_run'),
   'SV': get_option('greeter_runit_sv'),
@@ -82,8 +81,11 @@ if _greeter_state != ''
   endif
   _greeter_paths += {'STATE': _greeter_state, 'TMPFILES': _greeter_tmpfiles}
 endif
-# The same paths are read by init, TOML and the greeter account's shell.
+# Init configuration and compiler definitions share the same target paths.
 foreach _key, _path : _greeter_paths
+  if _greeter_init == 'none'
+    continue
+  endif
   _portable = _path.replace('/', '_').replace('-', '_').replace('.', '_').replace('+', '_')
   if not _path.startswith('/') or _path.endswith('/') or '//' in _path or '.' in _path.split('/') or '..' in _path.split('/') or _portable != _portable.underscorify()
     error(_key + ' needs an absolute, shell-safe path for the login service: ' + _path)
@@ -114,23 +116,18 @@ foreach _dep : get_option('greeter_dependencies')
 endforeach
 
 _greeter_config = _greeter_paths + _greeter_names + {
-  'VT': get_option('greeter_vt'),
   'TTY_INSTANCE': '@tty' + get_option('greeter_vt').to_string(),
   'DEPENDENCIES': '\n'.join(_greeter_deps),
 }
-configure_file(input: 'greetd.toml.in', output: 'pollen-greeter.toml', configuration: _greeter_config)
-# Keep the administrator's account and session choices on reinstall (service_test.py).
-meson.add_install_script(find_program('python3'), files('install_config.py'),
-  meson.current_build_dir() / 'pollen-greeter.toml', _greeter_conf, install_tag: 'pollen-greeter')
 if _greeter_state != ''
   configure_file(input: 'tmpfiles.in', output: 'pollen-greeter.conf', configuration: _greeter_config,
     install_dir: _greeter_tmpfiles, install_tag: 'pollen-greeter')
 endif
-if _greeter_init == 'custom'
+if _greeter_init in ['none', 'custom']
   subdir_done()
 endif
 
-_greeter_service = 'pollen-greeter'
+_greeter_service = 'pollen-login'
 if _greeter_init == 'systemd'
   _greeter_service += '.service'
 elif _greeter_init == 'runit'

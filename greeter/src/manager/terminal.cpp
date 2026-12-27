@@ -2,12 +2,17 @@
 
 #include <cerrno>
 #include <cstdio>
+#include <cstring>
 #include <fcntl.h>
+#include <glib.h>
 #include <glib/gstdio.h>
 #include <linux/kd.h>
 #include <linux/vt.h>
+#include <poll.h>
+#include <sstream>
 #include <sys/file.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace greeter::manager {
@@ -18,16 +23,67 @@ namespace greeter::manager {
     }
 
     bool available(int fd, bool reused) {
-      pid_t owner{};
       vt_mode mode{};
       int display = 0;
-      return ::ioctl(fd, TIOCGSID, &owner) < 0
-          && errno == ENOTTY
-          && ::ioctl(fd, VT_GETMODE, &mode) == 0
+      return ::ioctl(fd, VT_GETMODE, &mode) == 0
           // A seat service may keep handling VT switches after the previous session has ended.
           && (mode.mode == VT_AUTO || (reused && mode.mode == VT_PROCESS))
           && ::ioctl(fd, KDGETMODE, &display) == 0
           && display == KD_TEXT;
+    }
+
+    // TIOCGSID reports ENOTTY for another process's controlling terminal.
+    // VT_GETSTATE only has occupancy bits for tty1 through tty15.
+    bool occupied(dev_t current, dev_t login) {
+      g_autoptr(GDir) processes = g_dir_open("/proc", 0, nullptr);
+      if (!processes) {
+        return true;
+      }
+      while (const char* entry = g_dir_read_name(processes)) {
+        if (!g_ascii_isdigit(*entry)) {
+          continue;
+        }
+        g_autofree char* stat = nullptr;
+        g_autoptr(GError) error = nullptr;
+        if (!g_file_get_contents((std::string("/proc/") + entry + "/stat").c_str(), &stat, nullptr, &error)) {
+          if (g_error_matches(error, G_FILE_ERROR, G_FILE_ERROR_NOENT)) {
+            continue;
+          }
+          return true;
+        }
+        const char* end = std::strrchr(stat, ')');
+        char state{};
+        int parent{}, group{}, session{}, tty{};
+        if (!end
+            || !(std::istringstream(end + 1) >> state >> parent >> group >> session >> tty)
+            || static_cast<dev_t>(tty) == current
+            || static_cast<dev_t>(tty) == login) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    enum class Activation { Busy, Ready, Failed };
+
+    Activation activateLogin(int from, int watch, bool reserved, const volatile sig_atomic_t* cancelled = nullptr) {
+      g_autofd int login = openTerminal(kVT);
+      g_autofd int current = openTerminal(from);
+      struct stat source{}, target{};
+      if (login < 0 || current < 0 || ::fstat(current, &source) != 0 || ::fstat(login, &target) != 0) {
+        return Activation::Failed;
+      }
+      // seatd may retain VT_PROCESS on our text terminals after a session ends.
+      pollfd event{watch, POLLPRI, 0};
+      if (!available(login, true)
+          || (from != kVT && !available(current, reserved))
+          || occupied(source.st_rdev, target.st_rdev)
+          || (cancelled && *cancelled)
+          || ::poll(&event, 1, 0) != 0
+          || activeTerminal() != from) {
+        return Activation::Busy;
+      }
+      return from == kVT || ::ioctl(login, VT_ACTIVATE, kVT) == 0 ? Activation::Ready : Activation::Failed;
     }
   } // namespace
 
@@ -35,6 +91,53 @@ namespace greeter::manager {
     g_autofd int fd = openTerminal(0);
     vt_stat state{};
     return fd >= 0 && ::ioctl(fd, VT_GETSTATE, &state) == 0 ? state.v_active : -1;
+  }
+
+  bool Terminal::start(int watch, const volatile sig_atomic_t& cancelled) {
+    char active[32];
+    if (::pread(watch, active, sizeof(active), 0) <= 0) {
+      return false;
+    }
+    const int initial = activeTerminal();
+    if (initial < 1) {
+      return false;
+    }
+    // A manual switch cancels automatic activation, including a round trip
+    // while we were checking for an occupied recovery console.
+    pollfd event{watch, POLLPRI, 0};
+    bool automatic = initial != kVT;
+    while (!cancelled) {
+      const int vt = activeTerminal();
+      if (vt < 1) {
+        return false;
+      }
+      if (vt == kVT || (automatic && vt == initial)) {
+        const auto result = activateLogin(vt, watch, false, &cancelled);
+        if (result != Activation::Busy) {
+          return result == Activation::Ready;
+        }
+      }
+      // A getty can release a VT without switching, so recheck busy consoles.
+      const int status = ::poll(&event, 1, 1000);
+      if (status < 0 || (status > 0 && ::pread(watch, active, sizeof(active), 0) <= 0)) {
+        return false;
+      }
+      if (status > 0) {
+        automatic = false;
+      }
+    }
+    return false;
+  }
+
+  void Terminal::release(int watch) const {
+    // seatd restores text mode asynchronously after the compositor disconnects.
+    // Only wait on the desktop VT we still hold, and abandon a manual switch.
+    pollfd event{watch, POLLPRI, 0};
+    for (int i = 0; i < 50 && m_fd >= 0 && activeTerminal() == m_number; ++i) {
+      if (activateLogin(m_number, watch, true) != Activation::Busy || ::poll(&event, 1, 10) != 0) {
+        break;
+      }
+    }
   }
 
   Terminal::~Terminal() {

@@ -274,7 +274,7 @@ namespace greeter::manager {
           || account.text().size() > 256
           || !pam::awaitingPeer(client)
           || !unchanged(watch)
-          || !pam::installed(pam::kLogin)) {
+          || !pam::installed(kLogin)) {
         return Attempt::Retry;
       }
       if (!candidate->terminal.reserve(previous)) {
@@ -450,15 +450,22 @@ int main(int argc, char*[]) {
   const auto greeter = identity(POLLEN_LOGIN_ACCOUNT);
   const int lock = ::open("/run/pollen-login.lock", O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
   const int watch = ::open(greeter::pam::kActiveTerminal, O_RDONLY | O_CLOEXEC);
-  if (!greeter || lock < 0 || watch < 0 || ::flock(lock, LOCK_EX | LOCK_NB) != 0 || activeTerminal() != kVT) {
-    std::fputs("pollen-login: expected a dedicated account and an available active VT\n", stderr);
+  if (!greeter || lock < 0 || watch < 0 || ::flock(lock, LOCK_EX | LOCK_NB) != 0) {
+    std::fputs("pollen-login: expected a dedicated account and exclusive access to seat0\n", stderr);
+    return EXIT_FAILURE;
+  }
+  if (!Terminal::start(watch, stopping)) {
+    if (stopping) {
+      return EXIT_SUCCESS;
+    }
+    std::fputs("pollen-login: cannot prepare the login terminal\n", stderr);
     return EXIT_FAILURE;
   }
   std::unique_ptr<Desktop> desktop;
   int failures = 0;
   while (!stopping) {
     if (cycle(watch, *greeter, desktop)) {
-      if (!desktop->worker->ending(-1, *greeter) && !stopping) {
+      if (!stopping && !desktop->worker->ending(-1, *greeter) && !stopping) {
         std::fputs("pollen-login: desktop ended without a handoff\n", stderr);
       }
       failures = 0;
@@ -470,6 +477,14 @@ int main(int argc, char*[]) {
       if (!desktop || failures > 1) {
         ::sleep(1);
       }
+    }
+  }
+  if (desktop) {
+    char active[32];
+    const bool watching = ::pread(watch, active, sizeof(active), 0) > 0;
+    desktop->worker->terminate();
+    if (watching) {
+      desktop->terminal.release(watch);
     }
   }
   return EXIT_SUCCESS;

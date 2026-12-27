@@ -9,6 +9,8 @@
 #include <string_view>
 
 namespace greeter::manager {
+  inline constexpr auto kLogin = POLLEN_LOGIN_PAM;
+
   struct Identity {
     std::string name;
     uid_t uid;

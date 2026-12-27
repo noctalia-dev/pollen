@@ -125,7 +125,11 @@ namespace greeter::manager {
       int status = 0;
       for (;;) {
         if (stopping) {
-          ::kill(child, SIGKILL);
+          // Give the session launcher time to stop its compositor and user
+          // services before the manager enforces its shutdown deadline.
+          if (::kill(-child, SIGTERM) != 0 && errno == ESRCH) {
+            ::kill(child, SIGTERM);
+          }
         }
         if (::waitpid(child, &status, 0) == child) {
           if (WIFSIGNALED(status)) {

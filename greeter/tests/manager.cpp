@@ -15,7 +15,7 @@ namespace {
   const Session session{.env = {"XDG_SESSION_TYPE=wayland"}};
 
   void policy(const char* mode, const char* setup = "allow") {
-    std::ofstream("pollen-login")
+    std::ofstream(manager::kLogin)
         << "auth required "
         << fs::absolute("module.so").string()
         << " "
@@ -69,11 +69,11 @@ namespace {
     for (const auto* mode :
          {"batch", "deny", "account-deny", "change", "expired", "identity", "invalid-conversation"}) {
       policy(mode);
-      fs::rename(pam::kLogin, service);
+      fs::rename(manager::kLogin, service);
       checkSession(mode, false, false, "", 1, role);
     }
     policy("permit");
-    fs::rename(pam::kLogin, service);
+    fs::rename(manager::kLogin, service);
     TEST_CHECK(::chmod(service, 0666) == 0);
     checkSession("permit", false, false, "", 1, role);
     TEST_CHECK(::chmod(service, 0600) == 0);
@@ -136,12 +136,12 @@ int main(int argc, char** argv) {
 
   // Even a permissive fallback must not authorize a missing or writable login policy.
   policy("permit");
-  fs::rename("pollen-login", "other");
+  fs::rename(manager::kLogin, "other");
   checkSession("permit", false, false, "");
   policy("permit");
-  TEST_CHECK(::chmod("pollen-login", 0666) == 0);
+  TEST_CHECK(::chmod(manager::kLogin, 0666) == 0);
   checkSession("permit", false, false, "");
-  TEST_CHECK(::chmod("pollen-login", 0600) == 0);
+  TEST_CHECK(::chmod(manager::kLogin, 0600) == 0);
   PamSession unavailable(PamSession::Role::User, -1);
   TEST_CHECK(!unavailable.authorize(user, "tty1", "."));
   for (const auto* mode : {"deny", "account-deny", "expired", "change", "identity", "invalid-conversation"}) {
