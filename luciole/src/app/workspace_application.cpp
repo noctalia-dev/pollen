@@ -1,56 +1,31 @@
 #include "app/workspace_application.h"
 
 #include "app/file_manager_service.h"
-#include "app/pointer_dispatch.h"
 #include "app/startup_trace.h"
-#include "app/window_resize_border.h"
-#include "browser/location_presentation.h"
 #include "browser/tab_workspace.h"
 #include "clipboard/text_clipboard.h"
 #include "config/settings.h"
 #include "config/state_store.h"
 #include "config/view_preference_writer.h"
 #include "core/deferred_call.h"
-#include "core/input/key_symbols.h"
-#include "core/ui_phase.h"
-#include "cursor-shape-v1-client-protocol.h"
-#include "fs/gio_ptr.h"
 #include "i18n/i18n.h"
 #include "icons/icon_resolver.h"
 #include "platform/desktop_integration.h"
 #include "render/animation/motion_service.h"
 #include "render/render_context.h"
-#include "render/scene/input_area.h"
-#include "render/scene/input_dispatcher.h"
-#include "ui/builders.h"
-#include "ui/controls/acl_editor.h"
-#include "ui/controls/bulk_acl_editor.h"
 #include "ui/controls/context_menu.h"
-#include "ui/controls/file_preview_view.h"
-#include "ui/controls/input.h"
-#include "ui/controls/miller_view.h"
-#include "ui/controls/permission_editor.h"
-#include "ui/controls/tooltip_presenter.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "util/string_utils.h"
-#include "wayland/popup_surface.h"
 #include "wayland/text_input_service.h"
-#include "wayland/toplevel_surface.h"
 #include "wayland/wayland_connection.h"
-#include "xdg-shell-client-protocol.h"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <csignal>
-#include <cstdlib>
-#include <format>
-#include <linux/input-event-codes.h>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
-#include <string_view>
 #include <utility>
 
 volatile std::sig_atomic_t g_stopRequested = 0;
@@ -58,11 +33,6 @@ volatile std::sig_atomic_t g_stopRequested = 0;
 namespace {
   constexpr const char* kNoTabForWindow = "Close a tab before opening another window.";
   constexpr const char* kNoPageForWindow = "Too many Luciole pages are open.";
-  constexpr std::array<luciole::KeybindCommand, 9> kSelectTabCommands{
-      luciole::KeybindCommand::SelectTab1, luciole::KeybindCommand::SelectTab2, luciole::KeybindCommand::SelectTab3,
-      luciole::KeybindCommand::SelectTab4, luciole::KeybindCommand::SelectTab5, luciole::KeybindCommand::SelectTab6,
-      luciole::KeybindCommand::SelectTab7, luciole::KeybindCommand::SelectTab8, luciole::KeybindCommand::SelectTab9,
-  };
 } // namespace
 
 WorkspaceApplication::WorkspaceApplication(
@@ -82,11 +52,9 @@ WorkspaceApplication::WorkspaceApplication(
         m_session.setEnabled(m_defaults.restoreLastWindow, browsingWindow());
       }
       luciole::setActiveKeybinds(m_defaults.keybinds);
-      // Strip tooltips embed shortcut labels; rebuild them.
-      for (auto& [id, host] : m_hosts) {
+      for (auto& [id, window] : m_windows) {
         (void)id;
-        host->tabs.refresh();
-        host->surface.requestLayout();
+        window->settingsChanged();
       }
       // Live Style bindings update open widgets; controls built afterwards pick the values up directly.
       Style::setCornerRadiusScale(static_cast<float>(m_defaults.cornerRadiusScale));
@@ -100,10 +68,10 @@ WorkspaceApplication::WorkspaceApplication(
       page->preferencesChanged(error);
     }
     // Unchanged windows ignore the request; changed ones rebuild their strips when the compositor answers.
-    for (auto& [id, host] : m_hosts) {
+    for (auto& [id, window] : m_windows) {
       (void)id;
-      host->surface.setUseSSD(m_defaults.useSSD);
-      syncWindowTitle(*host);
+      window->surface().setUseSSD(m_defaults.useSSD);
+      window->syncTitle();
     }
   });
   m_clipboard.setChangedCallback([this] {
@@ -122,33 +90,11 @@ WorkspaceApplication::WorkspaceApplication(
             pins = folders;
           }
         }
-        for (const auto& [windowId, host] : m_hosts) {
-          if (host->closed || host->surface.wlSurface() != surface) {
-            continue;
+        for (const auto& [id, window] : m_windows) {
+          (void)id;
+          if (!window->closed() && window->surface().wlSurface() == surface) {
+            return window->externalDrop(x, y, pins);
           }
-          if (host->chooser) {
-            return luciole::FileDropTarget{};
-          }
-          if (host->tooltip) {
-            host->tooltip->dismiss();
-          }
-          const auto found = m_model.windows().find(windowId);
-          if (found == m_model.windows().end() || !found->second.active) {
-            return luciole::FileDropTarget{};
-          }
-          auto& active = *m_pages.at(found->second.active);
-          if (active.sidebarOverlays(x, y)) {
-            return active.externalDrop(x, y, pins);
-          }
-          if (const auto tab = host->tabs.destination(x, y)) {
-            return active.externalDestination(tab->first, tab->second);
-          }
-          for (const auto pageId : host->mounted) {
-            if (m_pages.at(pageId)->contains(x, y)) {
-              return m_pages.at(pageId)->externalDrop(x, y, pins);
-            }
-          }
-          return active.externalDrop(x, y, pins);
         }
         return luciole::FileDropTarget{};
       },
@@ -217,15 +163,9 @@ WorkspaceApplication::~WorkspaceApplication() {
   m_drives.setUsageChangedCallback({});
   m_icons.setChangedCallback({});
   m_thumbnails.setChangedCallback({});
-  for (auto& [id, host] : m_hosts) {
+  for (auto& [id, window] : m_windows) {
     (void)id;
-    releaseChrome(*host);
-    for (auto tab : host->mounted) {
-      m_pages.at(tab)->unmount();
-    }
-    host->mounted.clear();
-    host->surface.setSceneRoot(nullptr);
-    host->root.reset();
+    window->destroyScene();
   }
   m_pages.clear();
 }
@@ -234,16 +174,17 @@ void WorkspaceApplication::open(const luciole::InstanceRequest& request) {
   const auto existing = m_defaults.singleWindow ? browsingWindow() : luciole::WindowId{0};
   if (existing && request.locations.empty()) {
     // A bare launch only raises the window.
-    auto& host = *m_hosts.at(existing);
     selectTab(existing, m_model.windows().at(existing).active);
-    m_connection.extension<luciole::DesktopIntegration>().activate(request.activationToken, host.surface.wlSurface());
+    m_connection.extension<luciole::DesktopIntegration>().activate(
+        request.activationToken, m_windows.at(existing)->surface().wlSurface()
+    );
     return;
   }
   const auto window = existing ? existing : newWindow();
   if (!window) {
-    throw std::runtime_error(m_pages.size() >= pageLimit ? kNoPageForWindow : kNoTabForWindow);
+    throw std::runtime_error(freePages() == 0 ? kNoPageForWindow : kNoTabForWindow);
   }
-  auto& host = *m_hosts.at(window);
+  auto& target = *m_windows.at(window);
   luciole::TabId first = 0;
   const SessionSaver::Hold hold(m_session);
   if (request.locations.empty()) {
@@ -262,17 +203,19 @@ void WorkspaceApplication::open(const luciole::InstanceRequest& request) {
   }
   if (!first) {
     if (!existing) {
-      host.surface.close();
+      target.surface().close();
       throw std::runtime_error(kNoTabForWindow);
     }
     throw std::runtime_error("Close a tab before opening another.");
   }
   selectTab(window, first);
   if (existing) {
-    m_connection.extension<luciole::DesktopIntegration>().activate(request.activationToken, host.surface.wlSurface());
+    m_connection.extension<luciole::DesktopIntegration>().activate(
+        request.activationToken, target.surface().wlSurface()
+    );
   } else {
     // The initial empty commit configures the toplevel. Wait for its first buffer before requesting focus.
-    host.pendingActivationToken = request.activationToken;
+    target.activateWhenPresented(request.activationToken);
   }
 }
 
@@ -295,7 +238,7 @@ void WorkspaceApplication::show(const luciole::FileManagerRequest& request) {
   const auto existing = m_defaults.singleWindow ? browsingWindow() : luciole::WindowId{0};
   const auto window = existing ? existing : newWindow();
   if (!window) {
-    throw std::runtime_error(m_pages.size() >= pageLimit ? kNoPageForWindow : kNoTabForWindow);
+    throw std::runtime_error(freePages() == 0 ? kNoPageForWindow : kNoTabForWindow);
   }
   const SessionSaver::Hold hold(m_session);
   luciole::TabId first = 0;
@@ -314,7 +257,7 @@ void WorkspaceApplication::show(const luciole::FileManagerRequest& request) {
   if (first) {
     selectTab(window, first);
     if (existing) {
-      m_connection.activateSurface(m_hosts.at(window)->surface.wlSurface());
+      m_connection.activateSurface(m_windows.at(window)->surface().wlSurface());
     }
   }
 }
@@ -336,58 +279,42 @@ void WorkspaceApplication::choose(
     call->fail();
     throw std::runtime_error("Cannot create a Luciole window.");
   }
-  auto& host = *m_hosts.at(window);
+  auto& target = *m_windows.at(window);
   const auto tab = newTab(window, std::move(folder));
   if (!tab) {
     call->fail();
-    host.surface.close();
+    target.surface().close();
     throw std::runtime_error(kNoPageForWindow);
   }
-  auto footer =
-      host.chooser->attach(*m_pages.at(tab), host.surface, host.dispatcher, [&host] { host.surface.close(); });
-  footer->setParticipatesInLayout(false);
-  footer->setZIndex(40);
-  host.chooserFooter = footer.get();
-  host.pendingFooter = std::move(footer);
+  target.attachChooser(*m_pages.at(tab));
   selectTab(window, tab);
 }
 
 bool WorkspaceApplication::hasWindows() const {
-  return std::ranges::any_of(m_hosts, [](const auto& item) {
-    return item.second->surface.isRunning() || item.second->surface.modalReplyPending();
+  return std::ranges::any_of(m_windows, [](const auto& item) {
+    return item.second->surface().isRunning() || item.second->surface().modalReplyPending();
   });
 }
 
 void WorkspaceApplication::focus(wl_surface* surface, bool entered) {
-  for (const auto& [id, host] : m_hosts) {
-    if (host->surface.wlSurface() != surface) {
+  for (const auto& [id, window] : m_windows) {
+    if (window->surface().wlSurface() != surface) {
       continue;
     }
-    const auto window = m_model.windows().find(id);
-    auto* page =
-        window != m_model.windows().end() && window->second.active ? m_pages.at(window->second.active).get() : nullptr;
-    if (page) {
-      page->windowFocusChanged(entered);
+    if (entered) {
+      m_focused = id;
     }
-    if (!entered) {
-      if (host->tooltip) {
-        host->tooltip->dismiss();
-      }
-      host->surface.requestUpdate();
-      return;
-    }
-    m_focused = id;
-    if (!page || !page->popup()) {
-      host->dispatcher.setTextInputContext(host->surface.wlSurface(), &m_input);
-    }
+    window->focusChanged(entered);
+    return;
   }
 }
 
 void WorkspaceApplication::outputChanged(wl_output* output) {
-  for (auto& [id, host] : m_hosts) {
+  for (auto& [id, window] : m_windows) {
     (void)id;
-    if (m_connection.outputForSurface(host->surface.wlSurface()) == output) {
-      host->surface.onSurfaceOutputEnter(host->surface.wlSurface(), output);
+    auto& surface = window->surface();
+    if (m_connection.outputForSurface(surface.wlSurface()) == output) {
+      surface.onSurfaceOutputEnter(surface.wlSurface(), output);
     }
   }
   for (auto& [id, page] : m_pages) {
@@ -410,9 +337,9 @@ void WorkspaceApplication::fontChanged() {
     (void)id;
     page->fontChanged();
   }
-  for (auto& [id, host] : m_hosts) {
+  for (auto& [id, window] : m_windows) {
     (void)id;
-    host->surface.requestLayout();
+    window->surface().requestLayout();
   }
 }
 
@@ -431,12 +358,12 @@ bool WorkspaceApplication::running() {
   const bool quitting = g_stopRequested != 0;
   bool savedFinal = false;
   bool live = false;
-  for (auto& [id, host] : m_hosts) {
-    if (quitting && host->surface.isRunning()) {
-      host->surface.close();
+  for (auto& [id, window] : m_windows) {
+    if (quitting && window->surface().isRunning()) {
+      window->surface().close();
     }
-    if (!host->surface.isRunning() && !host->closed) {
-      if (!host->chooser && !savedFinal) {
+    if (!window->surface().isRunning() && !window->closed()) {
+      if (!window->chooser() && !savedFinal) {
         // Several close events and a quit signal may arrive together. Choose before removing any pages.
         const auto surviving = browsingWindow();
         if (quitting || !surviving) {
@@ -446,14 +373,7 @@ bool WorkspaceApplication::running() {
           m_session.windowClosed(id, surviving);
         }
       }
-      host->closed = true;
-      if (host->tooltip) {
-        host->tooltip->dismiss();
-      }
-      // A chooser closed without an answer cancels its request.
-      if (host->chooser) {
-        host->chooser->windowClosed();
-      }
+      window->setClosed();
       // Leave the workspace before the pages close their dialogs, so a job that applies changes keeps running.
       if (auto found = m_model.windows().find(id); found != m_model.windows().end()) {
         const auto panes = found->second.panes;
@@ -464,14 +384,9 @@ bool WorkspaceApplication::running() {
         }
         m_model.removeWindow(id);
       }
-      releaseChrome(*host);
-      for (auto tab : host->mounted) {
-        m_pages.at(tab)->hide();
-        m_pages.at(tab)->unmount();
-      }
-      host->mounted.clear();
+      window->releasePages();
     }
-    live |= host->surface.isRunning();
+    live |= window->surface().isRunning();
   }
   // Without a window every job is cancelled, as closing the last window always did; the application exits once
   // they stop.
@@ -482,28 +397,28 @@ bool WorkspaceApplication::running() {
   }
   m_hub.update(m_focused);
   bool busy = (live ? m_hub.busy() : m_hub.shutdownPending()) || m_thumbnails.clearing() || m_pins.pending();
-  for (const auto& [id, host] : m_hosts) {
+  for (const auto& [id, window] : m_windows) {
     (void)id;
-    busy |= host->surface.modalReplyPending();
+    busy |= window->surface().modalReplyPending();
   }
   for (auto& [id, page] : m_pages) {
     if (!live) {
       page->shutdown();
     } else if (!m_model.owner(id)) {
-      for (auto& [window, host] : m_hosts) {
-        if (host->surface.isRunning()) {
-          (void)window;
-          if (page->boundSurface() != &host->surface) {
-            page->rebind(host->surface, host->dispatcher);
+      for (auto& [windowId, window] : m_windows) {
+        if (window->surface().isRunning()) {
+          (void)windowId;
+          if (page->boundSurface() != &window->surface()) {
+            page->rebind(window->surface(), window->dispatcher());
           }
           break;
         }
       }
     }
     bool visible = false;
-    for (const auto& [window, host] : m_hosts) {
-      (void)window;
-      visible |= std::ranges::contains(host->mounted, id);
+    for (const auto& [windowId, window] : m_windows) {
+      (void)windowId;
+      visible |= window->shows(id);
     }
     if (live && !visible) {
       page->pumpJobs();
@@ -514,9 +429,7 @@ bool WorkspaceApplication::running() {
   std::vector<luciole::TabId> retired;
   for (auto& [id, page] : m_pages) {
     const bool referenced = m_model.owner(id) || std::ranges::contains(m_model.closed(), m_model.tabFor(id));
-    const bool mounted = std::ranges::any_of(m_hosts, [id](const auto& item) {
-      return std::ranges::contains(item.second->mounted, id);
-    });
+    const bool mounted = std::ranges::any_of(m_windows, [id](const auto& item) { return item.second->shows(id); });
     if (!referenced && !mounted) {
       page->shutdown();
       retired.push_back(id);
@@ -526,16 +439,18 @@ bool WorkspaceApplication::running() {
     m_pages.erase(id);
   }
   if (live) {
-    std::vector<luciole::WindowId> retiredHosts;
-    for (const auto& [id, host] : m_hosts) {
-      if (host->closed && !host->surface.modalReplyPending() && std::ranges::none_of(m_pages, [&](const auto& item) {
-            return item.second->boundSurface() == &host->surface;
-          })) {
-        retiredHosts.push_back(id);
+    std::vector<luciole::WindowId> retiredWindows;
+    for (const auto& [id, window] : m_windows) {
+      if (window->closed()
+          && !window->surface().modalReplyPending()
+          && std::ranges::none_of(m_pages, [&](const auto& item) {
+               return item.second->boundSurface() == &window->surface();
+             })) {
+        retiredWindows.push_back(id);
       }
     }
-    for (auto id : retiredHosts) {
-      m_hosts.erase(id);
+    for (auto id : retiredWindows) {
+      m_windows.erase(id);
     }
   }
   return live || busy;
@@ -543,38 +458,29 @@ bool WorkspaceApplication::running() {
 
 void WorkspaceApplication::keyboard(const KeyboardEvent& event) {
   if (event.pressed) {
-    for (const auto& [id, host] : m_hosts) {
+    for (const auto& [id, window] : m_windows) {
       (void)id;
-      if (host->tooltip) {
-        host->tooltip->dismiss();
-      }
-      host->surface.requestUpdate();
+      window->dismissTooltip();
+      window->surface().requestUpdate();
     }
   }
-  const BrowserPage* focusedPage = nullptr;
-  if (const auto focusedHost = m_hosts.find(m_focused); focusedHost != m_hosts.end() && !focusedHost->second->closed) {
-    const auto record = m_model.windows().find(focusedHost->second->id);
-    if (record != m_model.windows().end()) {
-      const auto pageIt = m_pages.find(record->second.active);
-      if (pageIt != m_pages.end()) {
-        focusedPage = pageIt->second.get();
-      }
-    }
-  }
-  const bool capturingPopup = focusedPage != nullptr && focusedPage->popupCapturesAllKeys();
+  const auto found = m_windows.find(m_focused);
+  auto* focused = found != m_windows.end() ? found->second.get() : nullptr;
+  const auto* focusedPage = focused && !focused->closed() ? focused->activePage() : nullptr;
+  const bool capturingPopup = focusedPage && focusedPage->popupCapturesAllKeys();
   // Quit is handled before popup routing, unless a popup captures every key.
-  if (event.pressed && !event.preedit && !capturingPopup) {
-    if (const auto focused = m_hosts.find(m_focused); focused != m_hosts.end()
-        && !focused->second->closed
-        && !focused->second->chooser
-        && luciole::keybindMatches(luciole::KeybindCommand::Quit, event.sym, event.modifiers)) {
-      g_stopRequested = 1;
-      focused->second->surface.requestUpdate();
-      return;
-    }
+  if (event.pressed
+      && !event.preedit
+      && !capturingPopup
+      && focused
+      && !focused->closed()
+      && !focused->chooser()
+      && luciole::keybindMatches(luciole::KeybindCommand::Quit, event.sym, event.modifiers)) {
+    g_stopRequested = 1;
+    focused->surface().requestUpdate();
+    return;
   }
-  if (const auto focused = m_hosts.find(m_focused);
-      focused != m_hosts.end() && focused->second->chooser && focused->second->chooser->keyboard(event)) {
+  if (focused && focused->chooser() && focused->chooser()->keyboard(event)) {
     return;
   }
   for (auto& [id, page] : m_pages) {
@@ -584,121 +490,15 @@ void WorkspaceApplication::keyboard(const KeyboardEvent& event) {
       return;
     }
   }
-  auto hostIt = m_hosts.find(m_focused);
-  if (hostIt == m_hosts.end() || hostIt->second->closed) {
-    return;
+  if (focused) {
+    focused->keyboard(event);
   }
-  auto& host = *hostIt->second;
-  const auto record = m_model.windows().find(host.id);
-  if (record == m_model.windows().end() || !record->second.active) {
-    return;
-  }
-  auto& page = *m_pages.at(record->second.active);
-  if (page.popup()) {
-    page.keyboard(event);
-    return;
-  }
-  if (event.pressed && !event.preedit) {
-    if (!host.chooser && luciole::keybindMatches(luciole::KeybindCommand::CloseWindow, event.sym, event.modifiers)) {
-      host.surface.close();
-      return;
-    }
-    std::optional<WorkspaceCommand> command;
-    if (luciole::keybindMatches(luciole::KeybindCommand::ClosePane, event.sym, event.modifiers)) {
-      command = WorkspaceCommand::ClosePane;
-    }
-    if (luciole::keybindMatches(luciole::KeybindCommand::NewTab, event.sym, event.modifiers)) {
-      command = WorkspaceCommand::NewTab;
-    }
-    if (luciole::keybindMatches(luciole::KeybindCommand::ReopenTab, event.sym, event.modifiers)) {
-      command = WorkspaceCommand::Reopen;
-    }
-    if (luciole::keybindMatches(luciole::KeybindCommand::CloseTab, event.sym, event.modifiers)) {
-      command = WorkspaceCommand::Close;
-    }
-    if (luciole::keybindMatches(luciole::KeybindCommand::NewWindow, event.sym, event.modifiers)) {
-      command = WorkspaceCommand::NewWindow;
-    }
-    if (luciole::keybindMatches(luciole::KeybindCommand::SplitView, event.sym, event.modifiers)) {
-      command = WorkspaceCommand::Split;
-    }
-    if (luciole::keybindMatches(luciole::KeybindCommand::SwitchArea, event.sym, event.modifiers)) {
-      command = WorkspaceCommand::SwitchArea;
-    }
-    if (luciole::keybindMatches(luciole::KeybindCommand::DuplicateTab, event.sym, event.modifiers)) {
-      command = WorkspaceCommand::Duplicate;
-    }
-    if (command) {
-      deferTab(host.id, record->second.active, *command);
-      return;
-    }
-    if (!page.overlay() && page.sidebarKey(event)) {
-      return;
-    }
-    const bool nextTab = luciole::keybindMatches(luciole::KeybindCommand::NextTab, event.sym, event.modifiers);
-    const bool previousTab = luciole::keybindMatches(luciole::KeybindCommand::PreviousTab, event.sym, event.modifiers);
-    if (nextTab || previousTab) {
-      const auto& tabs = record->second.activePane().tabs;
-      if (tabs.empty()) {
-        return;
-      }
-      const auto found = std::ranges::find(tabs, record->second.activePane().selected);
-      const auto index = found == tabs.end() ? std::size_t{0} : static_cast<std::size_t>(found - tabs.begin());
-      selectTab(host.id, tabs[(index + (previousTab ? tabs.size() - 1 : 1)) % tabs.size()]);
-      return;
-    }
-    for (std::size_t index = 0; index < kSelectTabCommands.size(); ++index) {
-      if (!luciole::keybindMatches(kSelectTabCommands[index], event.sym, event.modifiers)) {
-        continue;
-      }
-      const auto& tabs = record->second.activePane().tabs;
-      const auto tab = index + 1 == kSelectTabCommands.size() ? tabs.size() - 1 : index;
-      if (!tabs.empty() && tab < tabs.size()) {
-        selectTab(host.id, tabs[tab]);
-      }
-      return;
-    }
-
-    if (!page.overlay()
-        && KeySymbol::isTab(event.sym)
-        && (event.modifiers == 0 || event.modifiers == KeyMod::Shift)
-        && page.completeLocationOnTab(event.modifiers)) {
-      return;
-    }
-    const bool focusNext = luciole::keybindMatches(luciole::KeybindCommand::FocusNext, event.sym, event.modifiers);
-    const bool focusPrevious =
-        luciole::keybindMatches(luciole::KeybindCommand::FocusPrevious, event.sym, event.modifiers);
-    if (!page.overlay() && (focusNext || focusPrevious)) {
-      if (page.inlineRenameTab(focusPrevious)) {
-        return;
-      }
-      (void)host.dispatcher.cycleTabFocus(focusPrevious);
-      host.surface.requestRedraw();
-      return;
-    }
-    const bool cancel = luciole::keybindMatches(luciole::KeybindCommand::Cancel, event.sym, event.modifiers);
-    if (cancel && host.tabs.cancelGesture()) {
-      return;
-    }
-    if (cancel && host.resizing) {
-      m_model.resize(host.id, host.resizeStart);
-      host.resizing = false;
-      host.surface.requestLayout();
-      return;
-    }
-    if (cancel && host.previewDragWidth) {
-      host.previewDragWidth.reset();
-      host.surface.requestLayout();
-      return;
-    }
-  }
-  page.keyboard(event);
 }
 
 void WorkspaceApplication::pointer(const PointerEvent& event) {
-  for (auto& [id, host] : m_hosts) {
+  for (auto& [id, window] : m_windows) {
     (void)id;
-    if (host->chooser && host->chooser->pointer(event)) {
+    if (window->chooser() && window->chooser()->pointer(event)) {
       return;
     }
   }
@@ -709,198 +509,50 @@ void WorkspaceApplication::pointer(const PointerEvent& event) {
       return;
     }
   }
-  Host* host = nullptr;
-  for (auto& [id, value] : m_hosts) {
+  for (auto& [id, window] : m_windows) {
+    if (window->surface().wlSurface() != event.surface) {
+      continue;
+    }
+    if (window->closed()) {
+      return;
+    }
+    if ((event.type == PointerEvent::Type::Button && event.pressed)
+        || (event.type != PointerEvent::Type::Leave && m_connection.lastKeyboardSurface() == event.surface)) {
+      m_focused = id;
+    }
+    window->pointer(event);
+    return;
+  }
+}
+
+BrowserPage& WorkspaceApplication::page(luciole::TabId tab) { return *m_pages.at(tab); }
+
+BrowserPage* WorkspaceApplication::popupOn(const luciole::WindowSurface& surface) {
+  for (auto& [id, page] : m_pages) {
     (void)id;
-    if (value->surface.wlSurface() == event.surface) {
-      host = value.get();
-      break;
+    if (page->popup() && page->boundSurface() == &surface) {
+      return page.get();
     }
   }
-  if (!host || host->closed) {
-    return;
-  }
-  if (host->tooltip) {
-    if (!event.touch && (event.type == PointerEvent::Type::Enter || event.type == PointerEvent::Type::Motion)) {
-      host->tooltip->resume();
-      host->surface.requestUpdateOnly();
-    } else {
-      host->tooltip->dismiss();
-      host->surface.requestUpdate();
+  return nullptr;
+}
+
+void WorkspaceApplication::windowConfigured(const luciole::WindowSurface& surface) {
+  for (auto& [id, page] : m_pages) {
+    (void)id;
+    if (page->boundSurface() == &surface) {
+      page->configurationChanged();
     }
   }
-  host->pointerX = static_cast<float>(event.sx);
-  host->pointerY = static_cast<float>(event.sy);
-  host->tabs.setPointer(host->pointerX, host->pointerY);
-  host->resizeEdges = XDG_TOPLEVEL_RESIZE_EDGE_NONE;
-  if (event.type == PointerEvent::Type::Leave) {
-    host->tabs.cancelHoverScroll();
+}
+
+void WorkspaceApplication::windowPresented() {
+  // Device rows follow the first frame instead of delaying it.
+  if (!m_drivesStarted) {
+    m_drivesStarted = true;
+    m_drives.start();
+    luciole::startupTrace("drives-started");
   }
-  if ((event.type == PointerEvent::Type::Button && event.pressed)
-      || (event.type != PointerEvent::Type::Leave && m_connection.lastKeyboardSurface() == event.surface)) {
-    m_focused = host->id;
-  }
-  const auto found = m_model.windows().find(host->id);
-  if (found == m_model.windows().end() || !found->second.active) {
-    return;
-  }
-  const auto& window = found->second;
-  auto& active = *m_pages.at(window.active);
-  // A button held on the tab strip stays with the strip.
-  if (host->dispatcher.pointerCaptured() && !host->pointerPage) {
-    dispatchPointerEvent(host->dispatcher, event);
-    return;
-  }
-  for (auto& [tab, page] : m_pages) {
-    (void)tab;
-    if (page->popup() && page->boundSurface() == &host->surface) {
-      host->tabs.cancelHoverScroll();
-      page->pointer(event);
-      return;
-    }
-  }
-  for (auto tab : host->mounted) {
-    if (m_pages.at(tab)->dragging()) {
-      host->tabs.cancelHoverScroll();
-      m_pages.at(tab)->pointer(event);
-      return;
-    }
-  }
-  // A button held in a page stays with that page, wherever the pointer moves.
-  if (host->dispatcher.pointerCaptured() && std::ranges::contains(host->mounted, host->pointerPage)) {
-    host->tabs.cancelHoverScroll();
-    m_pages.at(host->pointerPage)->pointer(event);
-    return;
-  }
-  if (resizeBorderPointer(*host, active, event)) {
-    host->tabs.cancelHoverScroll();
-    return;
-  }
-  const auto x = static_cast<float>(event.sx), y = static_cast<float>(event.sy);
-  // The active toolbar's suggestions can cover the other pane or the split divider.
-  if (active.sidebarOverlays(x, y) || active.locationSuggestionsContain(x, y)) {
-    host->tabs.cancelHoverScroll();
-    host->pointerPage = window.active;
-    active.pointer(event);
-    return;
-  }
-  if (host->previewDragWidth) {
-    host->tabs.cancelHoverScroll();
-    if (event.type == PointerEvent::Type::Motion) {
-      host->previewDragWidth =
-          std::clamp(static_cast<int>(std::lround(static_cast<float>(host->surface.width()) - x)), 208, 800);
-      host->surface.requestLayout();
-    } else if (event.type == PointerEvent::Type::Button && !event.pressed && event.button == BTN_LEFT) {
-      active.savePreviewWidth(*host->previewDragWidth);
-      host->previewDragWidth.reset();
-    } else if (event.type == PointerEvent::Type::Leave) {
-      host->previewDragWidth.reset();
-      host->surface.requestLayout();
-    }
-    return;
-  }
-  if (host->resizing) {
-    host->tabs.cancelHoverScroll();
-    if (event.type == PointerEvent::Type::Motion) {
-      m_model.resize(host->id, (x - host->browsingBounds.x) / std::max(1.0F, host->browsingBounds.width));
-      host->surface.requestLayout();
-    }
-    if (event.type == PointerEvent::Type::Button && !event.pressed) {
-      host->resizing = false;
-    }
-    return;
-  }
-  if (host->tabs.gesturePointer(event)) {
-    return;
-  }
-  if (event.type == PointerEvent::Type::Button) {
-    // Wayland uses evdev codes, not GTK/X11's numbered mouse buttons.
-    const bool back = event.button == BTN_SIDE || event.button == BTN_BACK;
-    const bool forward = event.button == BTN_EXTRA || event.button == BTN_FORWARD;
-    if (back || forward) {
-      if (event.pressed && !host->tabs.tabPressed()) {
-        active.commitInlineRename();
-        auto target = window.active;
-        for (auto tab : host->mounted) {
-          if (m_pages.at(tab)->contains(x, y)) {
-            target = tab;
-            break;
-          }
-        }
-        auto& page = *m_pages.at(target);
-        if (page.overlay()) {
-          page.overlayNavigate(back);
-        } else {
-          if (target != window.active) {
-            m_model.focus(host->id, target);
-            host->surface.requestLayout();
-            prepare(*host);
-          }
-          const auto action = back ? luciole::BrowserAction::Back : luciole::BrowserAction::Forward;
-          PageContext& actions = page;
-          if (actions.actionState(action, actions.actionRequest(false)).enabled) {
-            actions.dispatchAction(action);
-          }
-        }
-      }
-      return;
-    }
-  }
-  if (host->tabs.contains(x, y)) {
-    host->pointerPage = 0;
-    host->tabs.pointer(event, x, y);
-    if (event.type == PointerEvent::Type::Button && event.pressed) {
-      active.commitInlineRename();
-    }
-    return;
-  }
-  host->tabs.cancelHoverScroll();
-  if (host->previewDivider
-      && host->previewDivider->visible()
-      && host->previewDivider->containsScenePoint(x, y)
-      && event.type == PointerEvent::Type::Button
-      && event.pressed
-      && event.button == BTN_LEFT) {
-    active.commitInlineRename();
-    host->previewDragWidth = active.previewWidth();
-    return;
-  }
-  if (host->divider
-      && host->divider->visible()
-      && host->divider->containsScenePoint(x, y)
-      && event.type == PointerEvent::Type::Button
-      && event.pressed
-      && event.button == BTN_LEFT) {
-    active.commitInlineRename();
-    host->resizing = true;
-    host->resizeStart = m_model.visible(window).fraction;
-    return;
-  }
-  // Ordinary presses focus the pane first. Middle-click folder opening chooses tab activation separately.
-  if (!active.overlay() && event.type == PointerEvent::Type::Button && event.pressed && event.button != BTN_MIDDLE) {
-    for (auto tab : host->mounted) {
-      if (tab != window.active && m_pages.at(tab)->contains(x, y)) {
-        m_model.focus(host->id, tab);
-        host->surface.requestLayout();
-        prepare(*host);
-        break;
-      }
-    }
-  }
-  // Pane content goes to the page under the pointer; the chrome around the panes belongs to the active page.
-  const auto currentActive = m_model.windows().at(host->id).active;
-  auto target = currentActive;
-  for (auto tab : host->mounted) {
-    if (m_pages.at(tab)->contains(x, y)) {
-      target = tab;
-      break;
-    }
-  }
-  if (event.type == PointerEvent::Type::Button && event.pressed && target != currentActive) {
-    m_pages.at(currentActive)->commitInlineRename();
-  }
-  host->pointerPage = target;
-  m_pages.at(target)->pointer(event);
 }
 
 void WorkspaceApplication::clearExternalDrops() {
@@ -912,7 +564,7 @@ void WorkspaceApplication::clearExternalDrops() {
 
 luciole::WindowId WorkspaceApplication::newWindow(std::unique_ptr<FileChooserSession> chooser) {
   // Check the shared limits before creating a Wayland surface.
-  if (m_model.openTabCount() >= luciole::TabWorkspace::tabLimit || m_pages.size() >= pageLimit) {
+  if (m_model.openTabCount() >= luciole::TabWorkspace::tabLimit || freePages() == 0) {
     return 0;
   }
   return createNativeWindow(std::move(chooser));
@@ -920,89 +572,23 @@ luciole::WindowId WorkspaceApplication::newWindow(std::unique_ptr<FileChooserSes
 
 luciole::WindowId WorkspaceApplication::createNativeWindow(std::unique_ptr<FileChooserSession> chooser) {
   const auto id = m_model.addWindow();
-  auto host = std::make_unique<Host>(id, m_connection, static_cast<TabStripHost&>(*this), m_model, m_defaults);
-  if (chooser) {
-    host->surface.setParent(chooser->request().parentWindow, chooser->request().modal);
-    host->chooser = std::move(chooser);
-    host->tabs.hideTabs();
-  }
-  auto* raw = host.get();
-  host->surface.setRenderContext(&m_renderer);
-  host->surface.setAnimationManager(&m_animations);
-  host->surface.setPrepareFrameCallback([this, raw](bool, bool layout) { prepare(*raw, layout); });
-  host->surface.setUpdateCallback([] {});
-  host->surface.setFrameCallbacks(
-      [] { luciole::startupRendered(); },
-      [this, raw] {
-        luciole::startupFrameDone();
-        if (!raw->pendingActivationToken.empty()) {
-          m_connection.extension<luciole::DesktopIntegration>().activate(
-              std::exchange(raw->pendingActivationToken, {}), raw->surface.wlSurface()
-          );
-        }
-        // Device rows follow the first frame instead of delaying it.
-        if (!m_drivesStarted) {
-          m_drivesStarted = true;
-          m_drives.start();
-          luciole::startupTrace("drives-started");
-        }
-      }
+  m_windows.emplace(
+      id,
+      std::make_unique<BrowserWindow>(
+          id, m_connection, m_renderer, m_animations, m_input, static_cast<BrowserWindowHost&>(*this), m_model,
+          m_defaults, std::move(chooser)
+      )
   );
-  host->surface.setConfigureCallback([this, raw](std::uint32_t, std::uint32_t) {
-    if (raw->tooltip) {
-      raw->tooltip->dismiss();
-    }
-    raw->previewDragWidth.reset();
-    for (auto& [tab, page] : m_pages) {
-      (void)tab;
-      if (page->boundSurface() == &raw->surface) {
-        page->configurationChanged();
-      }
-    }
-    syncHostVisibility(*raw);
-    raw->surface.requestLayout();
-  });
-  host->surface.setOutputChangedCallback([this, raw](wl_output* output) {
-    raw->visibleOnOutput = output != nullptr;
-    syncHostVisibility(*raw);
-  });
-  host->dispatcher.setCursorShapeCallback([this, raw](auto serial, auto shape) {
-    // The resize border shows its cursor over whatever control lies under it.
-    m_connection.extension<luciole::DesktopIntegration>().setCursorShape(
-        serial, windowResizeCursor(raw->resizeEdges, shape)
-    );
-  });
-  host->dispatcher.setFocusChangeCallback([this, raw](InputArea*, InputArea* focused) { focusChanged(*raw, focused); });
-  host->dispatcher.setHoverChangeCallback([this, raw](InputArea*, InputArea*) {
-    for (auto tab : raw->mounted) {
-      m_pages.at(tab)->syncSearchOrder();
-    }
-  });
-  const bool choosing = host->chooser != nullptr;
-  host->surface.setUseSSD(m_defaults.useSSD);
-  if (!host->surface.initialize(
-          nullptr,
-          {.width = choosing ? 900U : 1080U,
-           .height = choosing ? 600U : 720U,
-           .minWidth = 620,
-           .minHeight = 400,
-           .title = choosing ? host->chooser->windowTitle() : "Luciole",
-           .appId = choosing ? "dev.noctalia.luciole-chooser" : "dev.noctalia.luciole"}
-      )) {
-    throw std::runtime_error("Cannot initialize a Luciole window.");
-  }
-  host->dispatcher.setTextInputContext(host->surface.wlSurface(), &m_input);
-  m_hosts.emplace(id, std::move(host));
   m_focused = id;
   return id;
 }
 
 luciole::WindowId WorkspaceApplication::browsingWindow(bool includeClosing) const {
   luciole::WindowId first = 0;
-  for (const auto& [id, host] : m_hosts) {
-    if (host->closed
-        || host->chooser
-        || (!includeClosing && !host->surface.isRunning())
+  for (const auto& [id, window] : m_windows) {
+    if (window->closed()
+        || window->chooser()
+        || (!includeClosing && !window->surface().isRunning())
         || !m_model.windows().contains(id)) {
       continue;
     }
@@ -1020,7 +606,7 @@ luciole::TabId WorkspaceApplication::newTab(
     luciole::WindowId window, std::optional<luciole::Location> location, PageSource source, luciole::TabId origin,
     bool activate
 ) {
-  if (m_pages.size() >= pageLimit) {
+  if (freePages() == 0) {
     return 0;
   }
   const auto previous = origin ? origin : m_model.windows().at(window).active;
@@ -1033,7 +619,7 @@ luciole::TabId WorkspaceApplication::newTab(
 
 luciole::TabId
 WorkspaceApplication::newPane(luciole::WindowId window, std::optional<luciole::Location> location, PageSource source) {
-  if (m_pages.size() >= pageLimit) {
+  if (freePages() == 0) {
     return 0;
   }
   const auto previous = m_model.windows().at(window).active;
@@ -1048,10 +634,10 @@ luciole::TabId WorkspaceApplication::createPage(
     luciole::WindowId window, luciole::TabId id, std::optional<luciole::Location> location, luciole::TabId previous,
     PageSource source
 ) {
-  auto& host = *m_hosts.at(window);
+  auto& host = *m_windows.at(window);
   auto settings = previous ? m_pages.at(previous)->options() : m_defaults;
   // File pickers keep their own layout, apart from the browser's.
-  if (host.chooser) {
+  if (host.chooser()) {
     settings.sort = settings.chooserSort;
     settings.viewMode = settings.chooserViewMode;
     settings.showHidden = settings.chooserShowHidden;
@@ -1059,8 +645,9 @@ luciole::TabId WorkspaceApplication::createPage(
     settings.listIconSize = settings.chooserListIconSize;
   }
   auto page = std::make_unique<BrowserPage>(
-      m_connection, m_renderer, m_input, settings, m_clipboard, host.surface, host.dispatcher, m_animations, m_pins,
-      m_drives, m_icons, m_thumbnails, m_preferences, host.chooser ? nullptr : &m_folderViews, m_recentFiles, m_hub, id
+      m_connection, m_renderer, m_input, settings, m_clipboard, host.surface(), host.dispatcher(), m_animations, m_pins,
+      m_drives, m_icons, m_thumbnails, m_preferences, host.chooser() ? nullptr : &m_folderViews, m_recentFiles, m_hub,
+      id
   );
   page->setHasOther([this, id] {
     const auto owner = m_model.owner(id);
@@ -1086,8 +673,8 @@ luciole::TabId WorkspaceApplication::createPage(
       selectTab(*activeWindow, activePage);
       m_model.focus(*activeWindow, activePage);
       m_pages.at(activePage)->reviewOperation(target, retry);
-      m_hosts.at(*activeWindow)->surface.requestLayout();
-      m_connection.activateSurface(m_hosts.at(*activeWindow)->surface.wlSurface());
+      m_windows.at(*activeWindow)->surface().requestLayout();
+      m_connection.activateSurface(m_windows.at(*activeWindow)->surface().wlSurface());
     });
   });
   page->popups().setAvailable([this, id] {
@@ -1107,22 +694,7 @@ luciole::TabId WorkspaceApplication::createPage(
     if (!owner) {
       return std::nullopt;
     }
-    auto& windowHost = *m_hosts.at(*owner);
-    if (const auto activeWindow = m_model.windows().find(*owner);
-        activeWindow != m_model.windows().end() && m_pages.at(activeWindow->second.active)->sidebarOverlays(x, y)) {
-      return std::nullopt;
-    }
-    if (const auto tab = windowHost.tabs.destination(x, y, id)) {
-      return tab;
-    }
-    for (auto other : windowHost.mounted) {
-      if (other != id) {
-        if (auto target = m_pages.at(other)->foreignTarget(x, y)) {
-          return target;
-        }
-      }
-    }
-    return std::nullopt;
+    return m_windows.at(*owner)->foreignDrop(id, x, y);
   });
   if (!location) {
     page->browser().home();
@@ -1134,7 +706,7 @@ luciole::TabId WorkspaceApplication::createPage(
   if (source == PageSource::Duplicate) {
     page->duplicateFrom(*m_pages.at(previous));
   }
-  if (!host.chooser) {
+  if (!host.chooser()) {
     page->setLocationChangedCallback(
         [this, id] {
           if (const auto owner = m_model.owner(id)) {
@@ -1145,13 +717,13 @@ luciole::TabId WorkspaceApplication::createPage(
     );
   }
   m_pages.emplace(id, std::move(page));
-  host.surface.requestLayout();
+  host.surface().requestLayout();
   return id;
 }
 
 void WorkspaceApplication::selectTab(luciole::WindowId window, luciole::TabId tab) {
   if (m_model.select(window, tab)) {
-    m_hosts.at(window)->surface.requestLayout();
+    m_windows.at(window)->surface().requestLayout();
     m_focused = window;
   }
 }
@@ -1159,7 +731,7 @@ void WorkspaceApplication::selectTab(luciole::WindowId window, luciole::TabId ta
 void WorkspaceApplication::deferTab(
     luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command, std::optional<luciole::Location> location
 ) {
-  if (m_hosts.at(window)->chooser) {
+  if (m_windows.at(window)->chooser()) {
     return;
   }
   if ((command == WorkspaceCommand::CopyOther || command == WorkspaceCommand::MoveOther) && !location) {
@@ -1179,10 +751,10 @@ void WorkspaceApplication::execute(
     luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command,
     const std::optional<luciole::Location>& destination
 ) {
-  auto& host = *m_hosts.at(window);
+  auto& host = *m_windows.at(window);
   auto& page = *m_pages.at(tab);
   const auto limitError = [&] {
-    page.workspaceError(m_pages.size() >= pageLimit ? i18n::tr("app.limit.pages") : i18n::tr("app.limit.tabs"));
+    page.workspaceError(freePages() == 0 ? i18n::tr("app.limit.pages") : i18n::tr("app.limit.tabs"));
   };
   switch (command) {
   case WorkspaceCommand::ClosePane:
@@ -1200,7 +772,7 @@ void WorkspaceApplication::execute(
   }
   case WorkspaceCommand::Duplicate: {
     const auto source = m_model.layout(tab);
-    if (source.secondary && pageLimit - m_pages.size() < 2) {
+    if (source.secondary && freePages() < 2) {
       page.workspaceError(i18n::tr("app.limit.pages"));
       break;
     }
@@ -1223,14 +795,14 @@ void WorkspaceApplication::execute(
   case WorkspaceCommand::Reopen:
     if (m_model.reopen(window, tab)) {
       for (auto id : m_model.layout(m_model.windows().at(window).active).pages()) {
-        m_pages.at(id)->rebind(host.surface, host.dispatcher);
+        m_pages.at(id)->rebind(host.surface(), host.dispatcher());
       }
     } else if (!m_model.closed().empty()) {
       page.workspaceError(i18n::tr("app.limit.tabs"));
     }
     break;
   case WorkspaceCommand::NewWindow: {
-    if (m_pages.size() >= pageLimit) {
+    if (freePages() == 0) {
       page.workspaceError(i18n::tr("app.limit.pages"));
       break;
     }
@@ -1244,7 +816,7 @@ void WorkspaceApplication::execute(
     if (auto id = newWindow()) {
       const bool restored = !destination && restoreLastWindow(id);
       if (!restored && !newTab(id, destination ? destination : page.location())) {
-        m_hosts.at(id)->surface.close();
+        m_windows.at(id)->surface().close();
         page.workspaceError(i18n::tr("app.limit.tabs-window"));
       }
     } else {
@@ -1253,7 +825,7 @@ void WorkspaceApplication::execute(
     break;
   }
   case WorkspaceCommand::CloseWindow:
-    host.surface.close();
+    host.surface().close();
     return;
   case WorkspaceCommand::Detach:
   case WorkspaceCommand::MoveWindow: {
@@ -1261,15 +833,15 @@ void WorkspaceApplication::execute(
     if (command == WorkspaceCommand::Detach) {
       destinationWindow = m_defaults.singleWindow ? luciole::WindowId{0} : createNativeWindow();
     } else {
-      for (const auto& [id, target] : m_hosts) {
-        if (id > window && !target->closed && !target->chooser) {
+      for (const auto& [id, target] : m_windows) {
+        if (id > window && !target->closed() && !target->chooser()) {
           destinationWindow = id;
           break;
         }
       }
       if (!destinationWindow) {
-        for (const auto& [id, target] : m_hosts) {
-          if (id != window && !target->closed && !target->chooser) {
+        for (const auto& [id, target] : m_windows) {
+          if (id != window && !target->closed() && !target->chooser()) {
             destinationWindow = id;
             break;
           }
@@ -1279,19 +851,14 @@ void WorkspaceApplication::execute(
     if (destinationWindow) {
       const auto pages = m_model.layout(tab).pages();
       for (auto id : pages) {
-        if (host.chromeOwner == id) {
-          releaseChrome(host);
-        }
-        m_pages.at(id)->hide();
-        m_pages.at(id)->unmount();
-        std::erase(host.mounted, id);
+        host.releasePage(id);
       }
       if (m_model.move(tab, destinationWindow, m_model.windows().at(destinationWindow).activePane().tabs.size())) {
-        auto& target = *m_hosts.at(destinationWindow);
+        auto& target = *m_windows.at(destinationWindow);
         for (auto id : pages) {
-          m_pages.at(id)->rebind(target.surface, target.dispatcher);
+          m_pages.at(id)->rebind(target.surface(), target.dispatcher());
         }
-        target.surface.requestLayout();
+        target.surface().requestLayout();
       }
     }
     break;
@@ -1328,24 +895,10 @@ void WorkspaceApplication::execute(
     }
     break;
   }
-  host.surface.requestLayout();
+  host.surface().requestLayout();
   if (!m_model.windows().at(window).active) {
-    host.surface.close();
+    host.surface().close();
   }
-}
-
-void WorkspaceApplication::releaseChrome(Host& host) {
-  if (!host.chromeOwner) {
-    return;
-  }
-  auto& page = *m_pages.at(host.chromeOwner);
-  page.deactivate();
-  if (host.toolbarNode && host.toolbarNode->parent()) {
-    page.returnToolbar(host.toolbarNode->parent()->removeChild(host.toolbarNode));
-  }
-  host.toolbarNode = nullptr;
-  page.returnSidebar();
-  host.chromeOwner = 0;
 }
 
 std::optional<luciole::SavedWindow> WorkspaceApplication::savedWindow(luciole::WindowId window) const {
@@ -1392,7 +945,7 @@ bool WorkspaceApplication::restoreLastWindow(luciole::WindowId window) {
     return false;
   }
   const auto& saved = *restorable;
-  const auto tabs = m_model.restore(window, saved, pageLimit - m_pages.size());
+  const auto tabs = m_model.restore(window, saved, freePages());
   if (tabs.empty()) {
     return false;
   }
@@ -1408,8 +961,8 @@ bool WorkspaceApplication::restoreLastWindow(luciole::WindowId window) {
 }
 
 void WorkspaceApplication::sessionChanged(luciole::WindowId window) {
-  const auto host = m_hosts.find(window);
-  if (host != m_hosts.end() && !host->second->closed && !host->second->chooser) {
+  const auto found = m_windows.find(window);
+  if (found != m_windows.end() && !found->second->closed() && !found->second->chooser()) {
     m_session.changed(window);
   }
 }
@@ -1418,31 +971,6 @@ void WorkspaceApplication::displayLost() {
   m_preferences.setChangedCallback({});
   m_session.finish(browsingWindow(true));
   m_pins.finishPendingWrites();
-}
-
-bool WorkspaceApplication::resizeBorderPointer(Host& host, BrowserPage& active, const PointerEvent& event) {
-  // A press held on the tab strip, a tab, the pane divider or the preview's edge keeps the pointer until released.
-  const bool held = host.tabs.gestureActive() || host.resizing || host.previewDragWidth;
-  if (event.type == PointerEvent::Type::Leave
-      || held
-      || host.surface.serverDecorated()
-      || host.surface.maximized()
-      || host.surface.fullscreen()) {
-    return false;
-  }
-  host.resizeEdges = windowResizeEdges(
-      static_cast<float>(event.sx), static_cast<float>(event.sy), static_cast<float>(host.surface.width()),
-      static_cast<float>(host.surface.height())
-  );
-  if (host.resizeEdges == XDG_TOPLEVEL_RESIZE_EDGE_NONE
-      || event.type != PointerEvent::Type::Button
-      || !event.pressed
-      || event.button != BTN_LEFT) {
-    return false;
-  }
-  active.commitInlineRename();
-  host.surface.beginResize(event.serial, host.resizeEdges);
-  return true;
 }
 
 std::string WorkspaceApplication::tabTitle(luciole::TabId tab) const {
@@ -1497,320 +1025,4 @@ void WorkspaceApplication::showTabMenu(luciole::WindowId window, luciole::TabId 
       },
       x, y
   );
-}
-
-void WorkspaceApplication::syncWindowTitle(Host& host) {
-  const auto window = m_model.windows().find(host.id);
-  if (host.chooser || host.closed || !host.surface.isRunning() || window == m_model.windows().end()) {
-    return;
-  }
-  std::string title = "Luciole";
-  if (m_defaults.showFolderInTitle) {
-    // The tab label of the active pane, so the strip and the title never disagree.
-    const auto page = m_pages.find(window->second.active);
-    if (page != m_pages.end() && page->second->location()) {
-      title = StringUtils::windowTitleSingleLine(page->second->title() + " - Luciole");
-    }
-  }
-  if (title != host.title) {
-    host.title = std::move(title);
-    host.surface.setTitle(host.title);
-  }
-}
-
-void WorkspaceApplication::syncTooltip(Host& host) {
-  if (!host.tooltip) {
-    return;
-  }
-  if (host.resizing
-      || host.previewDragWidth
-      || host.tabs.tabPressed()
-      || host.dispatcher.pointerCaptured()
-      || std::ranges::any_of(
-          m_pages,
-          [&host](const auto& item) { return item.second->boundSurface() == &host.surface && item.second->popup(); }
-      )
-      || std::ranges::any_of(host.mounted, [this](auto tab) { return m_pages.at(tab)->dragging(); })) {
-    host.tooltip->dismiss();
-    return;
-  }
-  std::optional<luciole::FileTooltipTarget> file;
-  for (auto tab : host.mounted) {
-    file = m_pages.at(tab)->fileTooltipAt(host.pointerX, host.pointerY);
-    if (file) {
-      break;
-    }
-  }
-  host.tooltip->sync(
-      host.surface.renderTarget().renderer(), *host.root, host.pointerX, host.pointerY,
-      {static_cast<float>(host.surface.width()), static_cast<float>(host.surface.height())}, std::move(file)
-  );
-}
-
-void WorkspaceApplication::focusChanged(Host& host, InputArea* focused) {
-  for (auto tab : host.mounted) {
-    m_pages.at(tab)->focusChanged(focused);
-  }
-  const auto found = m_model.windows().find(host.id);
-  if (host.closed || focused == nullptr || found == m_model.windows().end()) {
-    return;
-  }
-  // Keyboard focus decides the active pane: a press or Tab into the other pane activates it on the next frame,
-  // which keeps the focus it just received.
-  for (auto tab : host.mounted) {
-    if (tab != found->second.active && m_pages.at(tab)->owns(focused)) {
-      m_model.focus(host.id, tab);
-      host.surface.requestLayout();
-      return;
-    }
-  }
-}
-
-bool WorkspaceApplication::windowVisible(const Host& host) {
-  return !host.closed && host.surface.isRunning() && !host.surface.suspended() && host.visibleOnOutput;
-}
-
-void WorkspaceApplication::syncHostVisibility(Host& host) {
-  const bool visible = windowVisible(host);
-  const auto window = m_model.windows().find(host.id);
-  auto* page =
-      window != m_model.windows().end() && window->second.active ? m_pages.at(window->second.active).get() : nullptr;
-  for (auto tab : host.mounted) {
-    m_pages.at(tab)->windowVisibilityChanged(visible);
-  }
-  if (page && !std::ranges::contains(host.mounted, window->second.active)) {
-    page->windowVisibilityChanged(visible);
-  }
-}
-
-void WorkspaceApplication::prepare(Host& host, bool layout) {
-  if (host.closed
-      || !host.surface.isRunning()
-      || !m_model.windows().contains(host.id)
-      || !m_renderer.makeCurrent(host.surface.renderTarget())) {
-    return;
-  }
-  UiPhaseScope phase(UiPhase::Layout);
-  // Pointer motion and tooltip timers only resync the tooltip; hover changes that affect layout request it themselves.
-  if (!layout && host.root) {
-    syncTooltip(host);
-    return;
-  }
-  const auto window = m_model.windows().at(host.id);
-  if (!window.active) {
-    return;
-  }
-  if (!host.root) {
-    host.root = ui::column({.out = &host.background, .align = FlexAlign::Stretch});
-    host.root->setAnimationManager(&m_animations);
-    host.surface.setSceneRoot(host.root.get());
-    host.dispatcher.setSceneRoot(host.root.get());
-    auto tooltip = std::make_unique<TooltipPresenter>([&host] { host.surface.requestUpdateOnly(); });
-    host.tooltip = tooltip.get();
-    host.root->addChild(std::move(tooltip));
-    auto divider = std::make_unique<InputArea>();
-    divider->setParticipatesInLayout(false);
-    divider->setZIndex(40);
-    divider->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_COL_RESIZE);
-    divider->setFocusable(true);
-    divider->setTabFocusKey(std::format("window:{}:split", host.id));
-    divider->setOnKeyDown([this, &host](const InputArea::KeyData& key) {
-      if (KeySymbol::isLeft(key.sym) || KeySymbol::isRight(key.sym)) {
-        m_model.resize(
-            host.id,
-            m_model.visible(m_model.windows().at(host.id)).fraction + (KeySymbol::isLeft(key.sym) ? -0.025F : 0.025F)
-        );
-      } else if (key.sym == XKB_KEY_Home) {
-        m_model.resize(host.id, 0.5F);
-      }
-      host.surface.requestLayout();
-    });
-    divider->setOnEnter([&host](const auto&) { host.surface.requestLayout(); });
-    divider->setOnLeave([&host] { host.surface.requestLayout(); });
-    divider->setOnKeyboardModalityChange([&host] { host.surface.requestLayout(); });
-    host.divider = divider.get();
-    auto line = ui::box({.fill = colorSpecFromRole(ColorRole::OutlineVariant), .width = 1.0F});
-    divider->addChild(std::move(line));
-    host.root->addChild(std::move(divider));
-    auto preview = std::make_unique<InputArea>();
-    preview->setParticipatesInLayout(false);
-    preview->setZIndex(40);
-    preview->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_COL_RESIZE);
-    preview->setFocusable(true);
-    preview->setTabFocusKey(std::format("window:{}:preview", host.id));
-    preview->setOnKeyDown([this, &host](const InputArea::KeyData& key) {
-      if (!key.pressed) {
-        return;
-      }
-      auto& page = *m_pages.at(m_model.windows().at(host.id).active);
-      if (KeySymbol::isLeft(key.sym) || KeySymbol::isRight(key.sym)) {
-        page.savePreviewWidth(page.previewWidth() + (KeySymbol::isLeft(key.sym) ? 16 : -16));
-      } else if (key.sym == XKB_KEY_Home) {
-        page.savePreviewWidth(320);
-      }
-    });
-    preview->setOnEnter([&host](const auto&) { host.surface.requestLayout(); });
-    preview->setOnLeave([&host] { host.surface.requestLayout(); });
-    preview->setOnKeyboardModalityChange([&host] { host.surface.requestLayout(); });
-    host.previewDivider = preview.get();
-    preview->addChild(
-        ui::box({.out = &host.previewResizeLine, .fill = colorSpecFromRole(ColorRole::OutlineVariant), .width = 1})
-    );
-    host.root->addChild(std::move(preview));
-    host.tabs.build(*host.root);
-    auto bar = ui::box({.out = &host.activePaneBar, .fill = colorSpecFromRole(ColorRole::Primary), .visible = false});
-    bar->setParticipatesInLayout(false);
-    bar->setRadius(1.0F);
-    bar->setZIndex(40);
-    host.root->addChild(std::move(bar));
-    auto backdrop =
-        ui::box({.out = &host.dialogBackdrop, .fill = colorSpecFromRole(ColorRole::Scrim), .visible = false});
-    backdrop->setParticipatesInLayout(false);
-    backdrop->setHitTestVisible(false);
-    backdrop->setOpacity(0.5F);
-    backdrop->setZIndex(100);
-    host.root->addChild(std::move(backdrop));
-  }
-  if (host.backgroundOpacity != m_defaults.backgroundOpacity) {
-    host.backgroundOpacity = m_defaults.backgroundOpacity;
-    host.background->setFill(
-        colorSpecFromRole(ColorRole::SurfaceContainerLow, static_cast<float>(host.backgroundOpacity))
-    );
-  }
-  if (host.pendingFooter) {
-    host.root->addChild(std::move(host.pendingFooter));
-  }
-  auto& active = *m_pages.at(window.active);
-  active.ensureScene();
-  if (host.chromeOwner != window.active) {
-    auto* previous = host.chromeOwner ? m_pages.at(host.chromeOwner).get() : nullptr;
-    releaseChrome(host);
-    if (previous) {
-      active.reusePlacesFrom(*previous);
-    }
-    host.toolbar = active.takeToolbar();
-    host.toolbarNode = host.toolbar.get();
-    host.toolbar->setParticipatesInLayout(false);
-    host.toolbar->setVisible(true);
-    host.toolbar->setZIndex(40);
-    host.root->addChild(std::move(host.toolbar));
-    active.takeSidebar(*host.root);
-    active.sidebar()->setParticipatesInLayout(false);
-    active.sidebar()->setZIndex(30);
-    host.chromeOwner = window.active;
-  }
-  host.tabs.rebuild(window, active.overlay(), !host.pointerPage);
-  syncWindowTitle(host);
-  const float stripHeight = host.tabs.visible() ? kTabStripHeight : 0.0F;
-  const auto current = m_model.visible(window);
-  host.tabs.setSplit(current.secondary != 0);
-  auto visible = current.pages();
-  if (active.overlay()) {
-    visible = {window.active};
-  }
-  for (auto tab : host.mounted) {
-    if (!std::ranges::contains(visible, tab)) {
-      auto& page = *m_pages.at(tab);
-      page.hide();
-      page.unmount();
-    }
-  }
-  host.mounted = visible;
-  for (auto tab : visible) {
-    auto& page = *m_pages.at(tab);
-    page.ensureScene();
-    page.mount(*host.root);
-    page.root()->setParticipatesInLayout(false);
-    page.root()->setZIndex(tab == window.active ? 10 : 0);
-  }
-  syncHostVisibility(host);
-  auto& renderer = host.surface.renderTarget().renderer();
-  const auto layoutTabs = [&] {
-    host.tabs.layout(renderer, window, std::ranges::any_of(host.mounted, [this](auto tab) {
-                       return m_pages.at(tab)->dragging();
-                     }));
-  };
-  const auto width = static_cast<float>(host.surface.width()), height = static_cast<float>(host.surface.height());
-  host.root->arrange(renderer, {0, 0, width, height});
-  const float footer = host.chooser ? kChooserFooterHeight : 0.0F;
-  if (host.chooserFooter) {
-    host.chooser->sync();
-    host.chooserFooter->arrange(renderer, {0, height - footer, width, footer});
-  }
-  host.toolbarNode->setVisible(!active.overlay());
-  active.sidebar()->setVisible(!active.overlay());
-  if (active.overlay()) {
-    host.divider->setVisible(false);
-    host.activePaneBar->setVisible(false);
-    host.previewDivider->setVisible(false);
-    active.setPreviewBounds(std::nullopt);
-    active.prepare({0, stripHeight, width, height - stripHeight - footer}, true, false);
-    layoutTabs();
-    syncTooltip(host);
-    return;
-  }
-  host.toolbarNode->arrange(renderer, {0, stripHeight, width, kNavigationToolbarHeight});
-  // Chrome (tabs, toolbar, sidebar) wraps one flush content plane: panes and the docked preview touch, separated
-  // only by 1px lines; the plane's top-left corner is rounded where it meets the sidebar.
-  const float top = stripHeight + kNavigationToolbarHeight;
-  const float bodyHeight = std::max(1.0F, height - top - footer);
-  active.prepareSidebar(width);
-  const float sidebar = active.sidebarWidth();
-  active.arrangeSidebar(renderer, top, bodyHeight);
-  const float left = sidebar;
-  const float right = width;
-  const bool split = visible.size() == 2;
-  const float previewBudget = right - left - kMinimumPaneWidth * (split ? 2.0F : 1.0F);
-  const float previewWidth = active.previewVisible() && previewBudget >= kMinimumPreviewWidth
-      ? std::min(static_cast<float>(host.previewDragWidth.value_or(active.previewWidth())), previewBudget)
-      : 0;
-  host.previewDivider->setVisible(previewWidth > 0);
-  // Divider lines: Primary while dragging, Secondary for keyboard focus, Hover under the pointer.
-  const auto lineColor = [](bool dragging, const InputArea& divider) {
-    if (dragging) {
-      return colorSpecFromRole(ColorRole::Primary);
-    }
-    if (divider.focused() && InputDispatcher::keyboardModality()) {
-      return focusRingColorSpec();
-    }
-    return interactionFill(colorSpecFromRole(ColorRole::OutlineVariant), interaction(divider.hovered(), false));
-  };
-  host.previewResizeLine->setFill(lineColor(host.previewDragWidth.has_value(), *host.previewDivider));
-  host.previewDivider->arrange(renderer, {right - previewWidth - 3, top, 6, bodyHeight});
-  host.previewDivider->children().front()->arrange(renderer, {2.5F, 0, 1, bodyHeight});
-  for (auto tab : visible) {
-    m_pages.at(tab)->setPreviewBounds(
-        tab == window.active && previewWidth > 0
-            ? std::optional(LayoutRect{right - previewWidth, top, previewWidth, bodyHeight})
-            : std::nullopt
-    );
-  }
-  const float content = std::max(1.0F, right - left - previewWidth);
-  host.browsingBounds = {left, top, content, bodyHeight};
-  const float minimumPane = std::min(kMinimumPaneWidth, content * 0.5F);
-  const float first = split ? std::clamp(content * current.fraction, minimumPane, content - minimumPane) : content;
-  host.divider->setVisible(split);
-  host.divider->arrange(renderer, {left + first - 3, top, 6, bodyHeight});
-  auto* splitLine = host.divider->children().front().get();
-  static_cast<Box*>(splitLine)->setFill(lineColor(host.resizing, *host.divider));
-  splitLine->arrange(renderer, {2.5F, 0, 1.0F, bodyHeight});
-  // The active pane of a split view carries a Primary bar along its top edge.
-  host.activePaneBar->setVisible(split);
-  for (std::size_t index = 0; index < visible.size(); ++index) {
-    const auto tab = visible[index];
-    const LayoutRect bounds{left + (index ? first : 0), top, index ? content - first : first, bodyHeight};
-    if (split && tab == window.active) {
-      // Inset by the corner radius on both ends so it reads as an indicator, not a clipped border.
-      const float radius = workspaceRadius();
-      host.activePaneBar->arrange(renderer, {bounds.x + radius, top, std::max(0.0F, bounds.width - radius * 2), 2});
-    }
-    m_pages.at(tab)->prepare(bounds, tab == window.active, index == 0 && left > 0, host.tabs.paneBar(index));
-  }
-  layoutTabs();
-  active.layoutNavigation(renderer);
-  syncTooltip(host);
-  host.dialogBackdrop->setVisible(std::ranges::any_of(host.mounted, [this](auto tab) {
-    return m_pages.at(tab)->dimsWindow();
-  }));
-  host.dialogBackdrop->arrange(renderer, {0, 0, width, height});
 }

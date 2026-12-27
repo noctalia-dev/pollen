@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/application.h"
+#include "app/browser_window.h"
 #include "app/file_chooser_session.h"
 #include "app/file_manager_service.h"
 #include "app/instance_service.h"
@@ -8,7 +9,6 @@
 #include "app/page/browser_page.h"
 #include "app/palette_watcher.h"
 #include "app/session_saver.h"
-#include "app/tab_strip.h"
 #include "browser/tab_workspace.h"
 #include "config/state_store.h"
 #include "core/timer_manager.h"
@@ -26,52 +26,8 @@
 // Set by SIGHUP, SIGINT, SIGTERM and Ctrl+Q; every window closes and the main loop stops once it is non-zero.
 extern volatile std::sig_atomic_t g_stopRequested;
 
-class WorkspaceApplication : private TabStripHost {
+class WorkspaceApplication : private BrowserWindowHost {
   static constexpr std::size_t pageLimit = 64;
-  struct Host {
-    luciole::WindowId id;
-    luciole::WindowSurface surface;
-    std::string pendingActivationToken;
-    std::unique_ptr<Node> root;
-    // The root paints the one window background behind every area, so no seam or corner shows through.
-    Flex* background = nullptr;
-    double backgroundOpacity = -1.0;
-    std::unique_ptr<Node> toolbar;
-    Node* toolbarNode = nullptr;
-    InputArea* divider = nullptr;
-    InputArea* previewDivider = nullptr;
-    Box* previewResizeLine = nullptr;
-    Box* activePaneBar = nullptr;
-    Box* dialogBackdrop = nullptr;
-    // The window's only scene input: tab strip, chrome and every mounted page share it.
-    InputDispatcher dispatcher;
-    TabStrip tabs;
-    // Page that took the last pointer event outside the tab strip, 0 for the strip; a held button stays with it.
-    luciole::TabId pointerPage = 0;
-    TooltipPresenter* tooltip = nullptr;
-    // The title last sent to the compositor; browser windows start as "Luciole".
-    std::string title = "Luciole";
-    std::vector<luciole::TabId> mounted;
-    luciole::TabId chromeOwner = 0;
-    // The xdg_toplevel resize edges under the pointer while it rests on the window's resize border, 0 elsewhere.
-    std::uint32_t resizeEdges = 0;
-    bool resizing = false, closed = false;
-    bool visibleOnOutput = true;
-    float pointerX = 0, pointerY = 0;
-    float resizeStart = 0.5F;
-    std::optional<int> previewDragWidth;
-    LayoutRect browsingBounds{};
-    // A FileChooser window: one tab, no workspace commands, never saved. Its footer waits in `pendingFooter` until
-    // the window's scene root exists. Last member: it goes before the scene its footer pointers point into.
-    Node* chooserFooter = nullptr;
-    std::unique_ptr<Node> pendingFooter;
-    std::unique_ptr<FileChooserSession> chooser;
-    Host(
-        luciole::WindowId value, WaylandConnection& connection, TabStripHost& tabHost, luciole::TabWorkspace& model,
-        const luciole::BrowserSettings& settings
-    )
-        : id(value), surface(connection), tabs(tabHost, model, settings, value, surface, dispatcher) {}
-  };
 
 public:
   WorkspaceApplication(
@@ -100,6 +56,7 @@ public:
 
 private:
   void clearExternalDrops();
+  std::size_t freePages() const { return pageLimit - m_pages.size(); }
   luciole::WindowId newWindow(std::unique_ptr<FileChooserSession> chooser = nullptr);
   // A detached tab already owns its page and can skip the capacity check in newWindow().
   luciole::WindowId createNativeWindow(std::unique_ptr<FileChooserSession> chooser = nullptr);
@@ -125,26 +82,17 @@ private:
       luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command,
       const std::optional<luciole::Location>& destination
   );
-  void releaseChrome(Host& host);
   std::optional<luciole::SavedWindow> savedWindow(luciole::WindowId window) const;
   bool restoreLastWindow(luciole::WindowId window);
   void sessionChanged(luciole::WindowId window);
-  // Tracks the pointer on the resize border of a window Luciole decorates; a left press there resizes the window.
-  // True when it consumed the event.
-  bool resizeBorderPointer(Host& host, BrowserPage& active, const PointerEvent& event);
   void showTabMenu(luciole::WindowId window, luciole::TabId tab, float x, float y) override;
   std::string tabTitle(luciole::TabId tab) const override;
   std::optional<luciole::Location> tabLocation(luciole::TabId tab) const override;
   LayoutRect paneTabBounds(luciole::TabId page) const override;
-  // With browser.show_folder_in_title, names the window after its active pane's tab label; otherwise "Luciole".
-  // FileChooser windows keep the title their request asked for.
-  void syncWindowTitle(Host& host);
-  void syncTooltip(Host& host);
-  // The window dispatcher's focus moved: the pages hear it and the pane that holds it becomes the active one.
-  void focusChanged(Host& host, InputArea* focused);
-  static bool windowVisible(const Host& host);
-  void syncHostVisibility(Host& host);
-  void prepare(Host& host, bool layout = true);
+  BrowserPage& page(luciole::TabId tab) override;
+  BrowserPage* popupOn(const luciole::WindowSurface& surface) override;
+  void windowConfigured(const luciole::WindowSurface& surface) override;
+  void windowPresented() override;
   // Points SVG icons of a theme that follows the color scheme at the current palette; true when that changed
   // what they draw.
   bool updateIconColorScheme();
@@ -175,7 +123,7 @@ private:
   // File jobs outlive the page that started them; pages must go before the hub.
   OperationHub m_hub{m_model};
   std::map<luciole::TabId, std::unique_ptr<BrowserPage>> m_pages;
-  std::map<luciole::WindowId, std::unique_ptr<Host>> m_hosts;
+  std::map<luciole::WindowId, std::unique_ptr<BrowserWindow>> m_windows;
   luciole::WindowId m_focused = 0;
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
 };
