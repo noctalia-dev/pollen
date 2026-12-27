@@ -843,8 +843,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
   std::optional<DirectoryStamp> lastStamp;
   bool stampSupported = true;
   bool stampNonAuthoritative = false;
-  NameFingerprint namesFingerprint;
-  bool namesFingerprintValid = false;
+  std::optional<NameFingerprint> namesFingerprint;
   std::chrono::steady_clock::time_point lastChecked;
   std::chrono::steady_clock::time_point scanStarted;
   std::chrono::steady_clock::time_point lastPublished;
@@ -909,11 +908,10 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
   }
 
   const NameFingerprint& currentNamesFingerprint() {
-    if (!namesFingerprintValid) {
+    if (!namesFingerprint) {
       namesFingerprint = computeNamesFingerprint(snapshot.entries);
-      namesFingerprintValid = true;
     }
-    return namesFingerprint;
+    return *namesFingerprint;
   }
 
   std::vector<std::string> collectProbeChildNames() const {
@@ -3311,7 +3309,7 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     lastPublished = now;
     const auto replaced = snapshot.entries.size();
     snapshot.entries = std::move(nextEntries);
-    namesFingerprintValid = false;
+    namesFingerprint.reset();
     const bool acknowledgeAdditions = haveListing && monitor && !error;
     if (!unannouncedIds.empty() || acknowledgeAdditions) {
       auto pending = std::move(unannouncedIds);
@@ -4297,8 +4295,7 @@ void luciole::DirectorySession::open(const Location& location) {
   state->lastStamp.reset();
   state->stampSupported = true;
   state->stampNonAuthoritative = false;
-  state->namesFingerprint = {};
-  state->namesFingerprintValid = false;
+  state->namesFingerprint.reset();
   state->mediaByName.clear();
   state->snapshot.location = location;
   state->snapshot.entries = {};
