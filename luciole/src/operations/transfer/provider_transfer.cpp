@@ -5,6 +5,7 @@
 #include "fs/posix_fd.h"
 #include "i18n/i18n.h"
 #include "operations/history/copy_receipt.h"
+#include "operations/history/provider_copy_effect.h"
 #include "operations/history/provider_copy_receipt.h"
 #include "operations/history/provider_move_receipt.h"
 #include "operations/transfer/transfer_staging.h"
@@ -508,7 +509,7 @@ namespace {
     // `created` marks a destination folder this job made to publish a device folder item by item. Items `inCreated`
     // are copied, then their history and source removal are handled once by the outermost created folder.
     bool merged = false, published = false, mergeRetired = false, created = false, inCreated = false;
-    std::shared_ptr<const ProviderCopyEffect> mergeSource, mergeOwner;
+    std::shared_ptr<ProviderCopyEffect> mergeSource, mergeOwner;
     std::size_t sourceIndex;
     Node(Location dataSource, Location parentDir, std::size_t index)
         : source(std::move(dataSource)), parent(std::move(parentDir)), result(this->source), sourceIndex(index) {}
@@ -639,7 +640,7 @@ struct luciole::ProviderTransfer::State {
   std::size_t entries = 0;
   bool collectingRemote = false;
   provider_history::Budget historyBudget;
-  std::vector<std::shared_ptr<const ProviderCopyEffect>> remoteEffects;
+  std::vector<std::shared_ptr<ProviderCopyEffect>> remoteEffects;
   TransferAction actionFor(const Node& node) const {
     return node.mergeOwner || node.inCreated ? TransferAction::Copy : request.action;
   }
@@ -777,7 +778,7 @@ struct luciole::ProviderTransfer::State {
     return tree;
   }
 
-  std::shared_ptr<const ProviderCopyEffect> prepareHistory(
+  std::shared_ptr<ProviderCopyEffect> prepareHistory(
       const Node& node, const Location& target, const Location& item, bool replacing, const CancelToken& token
   ) {
     if (!collectingRemote) {
@@ -862,7 +863,7 @@ struct luciole::ProviderTransfer::State {
     node.result.error.reset();
     return true;
   }
-  void completeMove(Tree& tree, const std::shared_ptr<const ProviderCopyEffect>& proof, const CancelToken& token) {
+  void completeMove(Tree& tree, const std::shared_ptr<ProviderCopyEffect>& proof, const CancelToken& token) {
     if (proof && collectingRemote) {
       proof->beforeSourceRemoval(token);
     }
@@ -1392,7 +1393,7 @@ struct luciole::ProviderTransfer::State {
       // The entire item is staged out of sight before its final name becomes visible.
       const auto stage = Staging::create(node.parent, token);
       bool retain = false;
-      std::shared_ptr<const ProviderCopyEffect> remoteProof;
+      std::shared_ptr<ProviderCopyEffect> remoteProof;
       try {
         const auto &item = stage.item, &backup = stage.previous;
         auto tree = stageItem(node, item, token, bytes, nativeCopies);

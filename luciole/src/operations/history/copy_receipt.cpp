@@ -9,7 +9,7 @@
 #include "operations/history/history_mount.h"
 #include "operations/history/history_revisions.h"
 #include "operations/history/operation_history.h"
-#include "operations/history/provider_copy_receipt.h"
+#include "operations/history/provider_copy_effect.h"
 #include "operations/transfer/transfer_copy.h"
 
 #include <algorithm>
@@ -868,12 +868,12 @@ std::vector<luciole::TransferResult> luciole::CopyReceipt::unconfirmed(const Fil
   return results;
 }
 bool luciole::CopyReceipt::cleanupPending() {
-  return pendingCleanup.load() != 0 || ProviderCopyReceipt::cleanupPending() || OperationHistory::cleanupPending();
+  return pendingCleanup.load() != 0 || ProviderCopyEffect::cleanupPending() || OperationHistory::cleanupPending();
 }
 std::vector<luciole::FileError> luciole::CopyReceipt::takeCleanupErrors() {
   const std::scoped_lock lock(cleanupMutex);
   auto errors = std::exchange(cleanupErrors, {});
-  auto providerErrors = ProviderCopyReceipt::takeCleanupErrors();
+  auto providerErrors = ProviderCopyEffect::takeCleanupErrors();
   for (auto& error : providerErrors) {
     errors.push_back(std::move(error));
   }
