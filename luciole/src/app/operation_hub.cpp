@@ -178,9 +178,16 @@ bool OperationJob::pending() const {
   }
   case JobKind::EmptyTrash:
     return service<luciole::EmptyTrashService>().pending();
-  default:
+  case JobKind::Transfer:
+  case JobKind::Archive:
+  case JobKind::Restore:
+  case JobKind::Rename:
+  case JobKind::BatchRename:
+  case JobKind::Permission:
+  case JobKind::Create:
     return running();
   }
+  std::unreachable();
 }
 
 bool OperationJob::cancellable() const {
@@ -202,9 +209,10 @@ bool OperationJob::cancellable() const {
     return running() && service<luciole::PermissionService>().snapshot().phase == luciole::PermissionPhase::Saving;
   case JobKind::Create:
     return running() && service<luciole::CreateService>().snapshot().status == luciole::CreateStatus::Creating;
-  default:
+  case JobKind::Rename:
     return false;
   }
+  std::unreachable();
 }
 
 void OperationJob::cancel() {
@@ -260,9 +268,15 @@ std::optional<luciole::TransferConflict> OperationJob::conflict() const {
     return service<luciole::ArchiveService>().conflict();
   case JobKind::Restore:
     return service<luciole::RestoreService>().conflict();
-  default:
+  case JobKind::Trash:
+  case JobKind::EmptyTrash:
+  case JobKind::Rename:
+  case JobKind::BatchRename:
+  case JobKind::Permission:
+  case JobKind::Create:
     return std::nullopt;
   }
+  std::unreachable();
 }
 
 bool OperationJob::resolve(std::uint64_t id, luciole::TransferConflictChoice choice, bool applyToAll) {
@@ -273,9 +287,15 @@ bool OperationJob::resolve(std::uint64_t id, luciole::TransferConflictChoice cho
     return service<luciole::ArchiveService>().resolve(id, choice);
   case JobKind::Restore:
     return service<luciole::RestoreService>().resolve(id, choice);
-  default:
+  case JobKind::Trash:
+  case JobKind::EmptyTrash:
+  case JobKind::Rename:
+  case JobKind::BatchRename:
+  case JobKind::Permission:
+  case JobKind::Create:
     return false;
   }
+  std::unreachable();
 }
 
 OperationHub::OperationHub(const luciole::TabWorkspace& workspace) : m_workspace(workspace) {}
@@ -590,9 +610,15 @@ void OperationHub::prepareDriveRemoval(
           return job.service<luciole::RenameService>().canRename();
         case JobKind::BatchRename:
           return job.service<luciole::BatchRenameService>().snapshot().phase == luciole::BatchRenamePhase::Ready;
-        default:
+        case JobKind::Transfer:
+        case JobKind::Archive:
+        case JobKind::Trash:
+        case JobKind::Restore:
+        case JobKind::EmptyTrash:
+        case JobKind::Permission:
           return false;
         }
+        std::unreachable();
       })) {
     done(std::nullopt);
     return;
