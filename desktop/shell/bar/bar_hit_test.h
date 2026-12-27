@@ -13,5 +13,5 @@ bool pointInsideNode(const Node* node, float sceneX, float sceneY);
 bool isBarDeadZone(const BarInstance& instance, float sceneX, float sceneY);
 
 // Surface-local rects the bar takes pointer input on.
-// The only path across the edge gap is along the actual bar, never its transparent inward pad.
+// The trigger spans the screen edge. Only the actual bar bridges the rest of the edge gap.
 void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& rects);

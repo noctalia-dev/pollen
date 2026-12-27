@@ -88,6 +88,13 @@ bool pointInsideNode(const Node* node, float sceneX, float sceneY) {
 }
 
 bool isBarDeadZone(const BarInstance& instance, float sceneX, float sceneY) {
+  const auto& body = instance.body;
+  const bool vertical = instance.barConfig.position == "left" || instance.barConfig.position == "right";
+  const double along = vertical ? sceneY : sceneX;
+  const int start = vertical ? body.y : body.x;
+  if (along < start || along >= start + (vertical ? body.height : body.width)) {
+    return false;
+  }
   if (widgetAtPoint(instance, sceneX, sceneY) != nullptr) {
     return false;
   }
@@ -111,19 +118,25 @@ void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& r
   }
 
   if (autoHide) {
-    const int strip = std::min(
-        vertical ? surface.width : surface.height, triggerOnly ? kAutoHideTriggerPx : barAutoHideEdgeGutter(cfg)
-    );
-    if (strip > 0) {
-      if (vertical) {
-        rects.push_back({cfg.position == "right" ? surface.width - strip : 0, body.y, strip, body.height});
-      } else {
-        rects.push_back({body.x, cfg.position == "bottom" ? surface.height - strip : 0, body.width, strip});
+    const auto addStrip = [&](const InputRect& span, int depth) {
+      const int strip = std::min(vertical ? surface.width : surface.height, depth);
+      if (strip <= 0) {
+        return;
       }
+      if (vertical) {
+        rects.push_back({cfg.position == "right" ? surface.width - strip : 0, span.y, strip, span.height});
+      } else {
+        rects.push_back({span.x, cfg.position == "bottom" ? surface.height - strip : 0, span.width, strip});
+      }
+    };
+    // Keep the trigger under the pointer during reveal so it can travel along the edge to the bar.
+    if (instance.pointerHideAllowed()) {
+      addStrip(surface, kAutoHideTriggerPx);
     }
     if (triggerOnly) {
       return;
     }
+    addStrip(body, barAutoHideEdgeGutter(cfg));
   }
 
   const bool overflow = instance.inwardOutset > 0 && instance.attachedPopupCount == 0;

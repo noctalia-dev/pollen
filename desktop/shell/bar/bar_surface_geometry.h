@@ -19,16 +19,18 @@ struct BarSurfaceSpec {
 
 inline BarSurfaceSpec computeBarSurfaceSpec(const BarConfig& bar, int inwardOutset = 0) {
   const auto edge = barEdgeLayerMargin(bar);
+  // Auto-hide needs the whole edge. Inset the body instead of the surface (dock_geometry_test).
+  const int ends = bar.isAutoHideEnabled() ? 0 : bar.marginEnds.px();
   const auto extent =
       static_cast<std::uint32_t>(bar.bodyThickness() + barAutoHideEdgeGutter(bar) + std::max(0, inwardOutset));
   BarSurfaceSpec spec;
   if (bar.position == "left" || bar.position == "right") {
     spec.surfaceWidth = extent;
-    spec.marginTop = spec.marginBottom = bar.marginEnds.px();
+    spec.marginTop = spec.marginBottom = ends;
     (bar.position == "right" ? spec.marginRight : spec.marginLeft) = edge;
   } else {
     spec.surfaceHeight = extent;
-    spec.marginLeft = spec.marginRight = bar.marginEnds.px();
+    spec.marginLeft = spec.marginRight = ends;
     (bar.position == "bottom" ? spec.marginBottom : spec.marginTop) = edge;
   }
   spec.exclusiveZone = bar.reserveSpace ? reservedBarExclusiveZone(bar) : 0;
@@ -38,13 +40,14 @@ inline BarSurfaceSpec computeBarSurfaceSpec(const BarConfig& bar, int inwardOuts
 // The body drives input and material geometry. It includes the outline around the widgets.
 inline InputRect barBodyRect(const BarConfig& bar, int width, int height) {
   const int gutter = barAutoHideEdgeGutter(bar);
+  const int ends = bar.isAutoHideEnabled() ? bar.marginEnds.px() : 0;
   const int thickness = bar.bodyThickness();
   if (bar.position == "left" || bar.position == "right") {
     const int x = bar.position == "right" ? width - gutter - thickness : gutter;
-    return {x, 0, thickness, height};
+    return {x, ends, thickness, std::max(0, height - 2 * ends)};
   }
   const int y = bar.position == "bottom" ? height - gutter - thickness : gutter;
-  return {0, y, width, thickness};
+  return {ends, y, std::max(0, width - 2 * ends), thickness};
 }
 
 // Measure from the configured surface each time, never the previous fitted body.

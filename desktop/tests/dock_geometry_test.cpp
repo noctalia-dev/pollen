@@ -161,5 +161,16 @@ int main() {
     const auto grown = fittedBarBody(available, vertical, 970);
     TEST_CHECK((vertical ? grown.height : grown.width) == 800);
     TEST_CHECK(fittedBarBody(available, vertical, 0).width == 0);
+
+    bar.autoHide = true;
+    const auto sliding = computeBarSurfaceSpec(bar, large.outset);
+    TEST_CHECK((vertical ? sliding.marginTop : sliding.marginLeft) == 0);
+    TEST_CHECK((vertical ? sliding.marginBottom : sliding.marginRight) == 0);
+    const auto inset = barBodyRect(bar, vertical ? extent : 824, vertical ? 824 : extent);
+    TEST_CHECK((vertical ? inset.y : inset.x) == 12);
+    TEST_CHECK((vertical ? inset.height : inset.width) == 800);
+    const auto dock = fittedBarBody(inset, vertical, 200);
+    TEST_CHECK((vertical ? dock.y : dock.x) == 312);
+    bar.autoHide = false;
   }
 }

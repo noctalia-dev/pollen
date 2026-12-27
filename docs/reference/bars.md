@@ -56,7 +56,9 @@ Use `pollen-msg bar-hide bottom`, `pollen-msg bar-show bottom` or `pollen-msg ba
 
 These defaults apply to each bar you define, even one named `bottom`. With `fit_content = true`, the bar packs its sections together in order and centers them. Attached panels join it at their usual size. An empty fitted bar reserves no space.
 
-With `reserve_space` on, even a short bar reserves the **whole screen edge**. For auto-hide, set `auto_hide_reserve_space = true` to release that space while hidden. Smart auto-hide leaves the bar visible on empty workspaces.
+Move the pointer anywhere along the screen edge to reveal a hidden bar, even a short dock. Smart auto-hide leaves the bar visible on empty workspaces.
+
+With `reserve_space` on, even a short bar reserves the **whole screen edge**. For auto-hide, set `auto_hide_reserve_space = true` to release that space while hidden.
 
 All bars use the [shared appearance](shell.md#shell-material), even when floating. Bars that overlap or share an edge with another bar or the [screen frame](shell.md#shell.screen_frame.thickness) have one outline and shadow. A gap of even 1 px or contact at a single point keeps them separate.
 

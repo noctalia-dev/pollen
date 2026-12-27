@@ -692,7 +692,7 @@ int main(int argc, char** argv) {
     TEST_CHECK(sliding.marginRight == 0 && sliding.surfaceWidth == 43 && sliding.exclusiveZone == 46);
     TEST_CHECK(reservedBarEdgeDistance(bar) == 46);
     const auto body = barBodyRect(bar, static_cast<int>(sliding.surfaceWidth), 768);
-    TEST_CHECK(body.x == 0 && body.width == 34 && body.height == 768);
+    TEST_CHECK(body.x == 0 && body.width == 34 && body.y == 16 && body.height == 736);
   }
   {
     BarConfig bar;
