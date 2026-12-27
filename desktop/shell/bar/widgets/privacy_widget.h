@@ -16,7 +16,7 @@ class PipeWireService;
 class PrivacyWidget : public Widget {
 public:
   struct Options {
-    bool hideInactive = false;
+    bool hideInactive = true;
     int iconSpacing = 4;
     ColorSpec activeColor = colorSpecFromRole(ColorRole::Primary);
     ColorSpec inactiveColor = colorSpecFromRole(ColorRole::OutlineVariant);

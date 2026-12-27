@@ -34,7 +34,7 @@ class ActiveWindowWidget : public Widget {
 public:
   struct Options {
     int minWidth = 80;
-    int maxWidth = 260;
+    int maxWidth = 200;
     int iconSize = static_cast<int>(Style::baseGlyphSize);
     ActiveWindowTitleScrollMode titleScrollMode = ActiveWindowTitleScrollMode::None;
     ActiveWindowDisplayMode displayMode = ActiveWindowDisplayMode::IconAndText;

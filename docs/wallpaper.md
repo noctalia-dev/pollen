@@ -14,7 +14,7 @@ You can use one image across your displays or choose a separate picture for each
 
 ## Use one of your photos
 
-1. In **Control Center**, click the picture above the clock or the crossed-out photo icon. You can also use the wallpaper button on the bar.
+1. In **Control Center**, click the picture above the clock or the crossed-out photo icon. You can also right-click an empty part of the desktop.
 2. Open **Gallery options** to include subfolders or change the sort order. Inside a subfolder, press **Alt + Up** or select the first tile to go up one level. **Backspace** also works when the search field isn't focused.
 3. If you have multiple screens, choose one or **All displays**. Click a picture to apply it. For a plain background, choose **Solid color** in **Gallery options**.
 

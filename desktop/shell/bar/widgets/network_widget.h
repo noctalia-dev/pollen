@@ -25,7 +25,7 @@ class NetworkWidget : public Widget {
 public:
   struct Options {
     VpnStatusMode vpnStatusMode = VpnStatusMode::Replace;
-    bool showLabel = true;
+    bool showLabel = false;
     bool showVpnLabel = false;
     GlyphPosition glyphPosition = GlyphPosition::Before;
     bool peek = false;

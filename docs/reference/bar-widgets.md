@@ -18,7 +18,7 @@ A bar can refer to a built-in widget by its type. For two clocks, give each a na
 | `display` | enum | `"icon_and_text"` | Choose an icon, a label or both for a horizontal bar. |
 | `empty_label` | string | `""` | Text for the widget when there is no active window. |
 | `icon_size` | int | `16` | Icon size in pixels. |
-| `max_length` | float | `260.0` | Maximum widget length in pixels. |
+| `max_length` | float | `200.0` | Maximum widget length in pixels. |
 | `min_length` | float | `80.0` | Minimum widget length in pixels. |
 | `show_empty_label` | bool | `false` | When enabled, show "No active window" instead of hiding the widget when no window is focused. |
 | `title_scroll` | enum | `"none"` | When to scroll long window titles. Choose `none`, `always` or `on_hover`. |
@@ -85,7 +85,7 @@ A bar can refer to a built-in widget by its type. For two clocks, give each a na
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `format` | string | `"%H:%M"` | Time pattern, for example `%H:%M` or `%I:%M %p`. |
+| `format` | string | `"%a %d %b · %H:%M"` | Date and time pattern. Use `%H:%M` or `%I:%M %p` for time only. |
 | `timezone` | string | `""` | Time zone such as `Europe/Berlin`. Leave empty to follow the system. |
 | `tooltip_format` | string | `""` | Optional format shown when mouse is hovered over the clock widget. |
 | `vertical_format` | string | `""` | Format used when the bar is vertical. |
@@ -244,7 +244,7 @@ Scrolling steps through running items or, in grouped mode, workspaces, without w
 | `glyph_position` | enum | `"before"` | Place the glyph `"before"` or `"after"` its label. |
 | `peek` | bool | `false` | Show only status glyphs and reveal the enabled labels on hover. |
 | `peek_delay_ms` | int | `100` | Delay in milliseconds before revealing hidden items. |
-| `show_label` | bool | `true` | Show the SSID or interface name next to the glyph. |
+| `show_label` | bool | `false` | Show the SSID or interface name next to the glyph. |
 | `show_vpn_label` | bool | `false` | Show the VPN name when `vpn_status` is `"replace"` or `"both"` and labels are enabled. |
 | `vpn_status` | enum | `"replace"` | Use `replace` for a shield, `both` for both icons or `hidden` for no VPN indicator. |
 
@@ -259,7 +259,7 @@ Scrolling steps through running items or, in grouped mode, workspaces, without w
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `active_color` | color | `"primary"` | Color role (or fixed hex) for an icon while that device is in use. |
-| `hide_inactive` | bool | `false` | Hide idle icons, and hide the whole widget when nothing is being captured. |
+| `hide_inactive` | bool | `true` | Hide idle icons, and hide the whole widget when nothing is being captured. |
 | `icon_spacing` | int | `4` | Spacing between the indicator icons in pixels (0 to 48). |
 | `inactive_color` | color | `"outline_variant"` | Color role (or fixed hex) for an idle icon (when `hide_inactive` is off). |
 
@@ -382,7 +382,7 @@ Middle-click to edit the recorder’s [widget settings](bars.md#widget-name). Ch
 | `peek` | bool | `false` | Show only the glyph and reveal the percentage on hover. |
 | `peek_delay_ms` | int | `100` | Delay in milliseconds before revealing hidden items. |
 | `show_glyph` | bool | `true` | Show the volume glyph or custom image. |
-| `show_label` | bool | `true` | Show the volume percentage next to the glyph (horizontal and vertical bars). |
+| `show_label` | bool | `false` | Show the volume percentage next to the glyph (horizontal and vertical bars). |
 
 ## `[widget.wallpaper]`
 

@@ -79,6 +79,6 @@ Select the **Bar options** heading to change spacing, shape, fonts and widget co
 
 ## Join the dock to a screen frame
 
-In **Settings → Bars & Panels**, find **Screen frame** below **Shared appearance**. Set **Frame thickness** to match the bottom bar’s **Edge margin** (8 px in the built-in layout). The dock joins the frame without a border or shadow between them. Increase the margin by 1 px to leave a gap. Hiding the dock leaves the frame in place.
+The dock touches the bottom edge by default. To join it to a frame, set **Settings → Bars & Panels → Screen frame → Frame thickness** and the bottom bar’s **Edge margin** to the same value, for example 8 px. The dock joins the frame without a border or shadow between them. Increase the margin by 1 px to leave a gap. Hiding the dock leaves the frame in place.
 
 Change the opacity, blur, shadow or outline for all bars, the frame and attached panels under **Shared appearance**. **Bar options** links there too. Resetting a bar leaves these settings alone.

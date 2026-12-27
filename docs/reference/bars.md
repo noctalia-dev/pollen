@@ -19,14 +19,16 @@ The built-in layout is equivalent to this example. The 34 px top bar keeps the c
 order = ["default", "bottom"]
 
 [bar.default]
-start = ["wallpaper", "workspaces"]
+margin_ends = "5%"
+widget_spacing = 10
+start = ["workspaces", "active_window"]
+end = ["tray", "privacy", "notifications", "network", "volume", "battery", "control-center"]
 
 [bar.bottom]
 position = "bottom"
 thickness = 56
 scale = 1.75
 fit_content = true
-margin_edge = 8
 margin_ends = 12
 reserve_space = true
 auto_hide = false

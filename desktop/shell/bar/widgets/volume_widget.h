@@ -29,7 +29,7 @@ public:
     std::string customImage;
     bool customImageColorize = false;
     bool showGlyph = true;
-    bool showLabel = true;
+    bool showLabel = false;
     bool hideLabelWhenMuted = false;
     bool hideWhenInactive = false;
     GlyphPosition glyphPosition = GlyphPosition::Before;

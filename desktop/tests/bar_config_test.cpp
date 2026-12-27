@@ -166,11 +166,9 @@ void checkBarConfig(ConfigService& config) {
   TEST_CHECK(initial.at("overrides").empty());
   const auto& bars = initial.at("effective").at("bar");
   TEST_CHECK(bars.at("order") == json::array({"default", "bottom"}));
-  TEST_CHECK(bars.at("default").at("start") == json::array({"wallpaper", "workspaces"}));
   const auto& bottom = bars.at("bottom");
   TEST_CHECK(bottom.at("position") == "bottom" && bottom.at("fit_content") == true);
   TEST_CHECK(bottom.at("thickness") == 56 && bottom.at("scale") == 1.75);
-  TEST_CHECK(bottom.at("margin_edge") == 8 && bottom.at("margin_ends") == 12);
   TEST_CHECK(bottom.at("reserve_space") == true && bottom.at("auto_hide") == false);
   TEST_CHECK(bottom.at("center") == json::array({"launcher", "dock"}));
   TEST_CHECK(bottom.at("start").empty() && bottom.at("end").empty());

@@ -10,7 +10,7 @@ references:
 
 # Lock, suspend or sign out
 
-Open Control Center and choose the power button, or use the **Session** button on the bar. Save your work before signing out, restarting or shutting down.
+Open Control Center and choose the power button. Save your work before signing out, restarting or shutting down.
 
 Use the arrow keys to choose an action and press **Enter**, or press the shortcut shown on its button. If a countdown starts, press **Esc** to stop it. Choose the same action again to run it immediately.
 

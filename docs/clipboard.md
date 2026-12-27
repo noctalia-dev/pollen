@@ -15,7 +15,7 @@ When you copy a second item, the first one can still be in your clipboard histor
 ## Pick an earlier item
 
 1. Click where you want the item to go.
-2. Open **Clipboard** from the bar or Control Center.
+2. Open **Clipboard** from Control Center.
 3. Use the search field or arrow keys to find the item. Check the preview on the right.
 4. Press **Enter** or choose **Paste** below the preview.
 

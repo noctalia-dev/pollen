@@ -306,9 +306,10 @@ int main(int argc, char** argv) {
 
   // The first sparse edit must leave the implicit layout intact.
   TEST_CHECK(model.bars().size() == 2 && model.surfaceProfile().name == "default");
-  TEST_CHECK((model.get("bar.start") == Value{StringList{"wallpaper", "workspaces"}}));
+  const auto initialStart = model.get("bar.start");
   TEST_CHECK(model.set(setting("bar.thickness"), 40));
   save();
+  TEST_CHECK(model.get("bar.start") == initialStart);
   TEST_CHECK(store.read()->overrides.at("bar") == nlohmann::json::parse(R"({"default":{"thickness":40}})"));
   model.selectBar(1);
   TEST_CHECK(model.surfaceProfile().name == "bottom" && model.get("bar.position") == Value{"Bottom"});
@@ -643,7 +644,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.resetPage("bars"));
   save();
   TEST_CHECK(model.bars().size() == 1 && model.get("bar.thickness") == Value{34});
-  TEST_CHECK((model.get("bar.start") == Value{StringList{"wallpaper", "workspaces"}}));
+  TEST_CHECK(model.get("bar.start") == initialStart);
 
   TEST_CHECK(model.set(setting("shell.panel.transparency_mode"), std::string("Glass")));
   save();

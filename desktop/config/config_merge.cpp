@@ -273,14 +273,19 @@ namespace pollen::desktop::config {
   const toml::table& defaultBars() {
     static const toml::table bars{
         {"order", toml::array{"default", "bottom"}},
-        {"default", toml::table{{"start", toml::array{"wallpaper", "workspaces"}}}},
+        {"default",
+         toml::table{
+             {"margin_ends", "5%"},
+             {"widget_spacing", 10},
+             {"start", toml::array{"workspaces", "active_window"}},
+             {"end", toml::array{"tray", "privacy", "notifications", "network", "volume", "battery", "control-center"}},
+         }},
         {"bottom",
          toml::table{
              {"position", "bottom"},
              {"thickness", 56},
              {"scale", 1.75},
              {ipc::kFitContent, true},
-             {"margin_edge", 8},
              {"margin_ends", 12},
              {"start", toml::array{}},
              {"center", toml::array{"launcher", "dock"}},
