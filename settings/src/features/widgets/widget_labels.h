@@ -144,8 +144,10 @@ namespace pollen {
           const auto& detail = std::get<std::string>(value ? *value : field.initial);
           if (!detail.empty() && !(field.widget->dynamicChoices && field.initial == Value{detail})) {
             const auto choice = std::ranges::find(field.choices, detail);
-            option.label +=
-                " · " + (choice == field.choices.end() ? detail : field.widget->labels[choice - field.choices.begin()]);
+            option.label += " · "
+                + (choice == field.choices.end()
+                       ? detail
+                       : field.widget->labels[static_cast<std::size_t>(choice - field.choices.begin())]);
           }
         }
       }
