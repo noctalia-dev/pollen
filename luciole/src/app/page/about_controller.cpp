@@ -91,9 +91,9 @@ void AboutController::open() {
   body->content()->addChild(
       ui::row(
           {.justify = FlexJustify::Center, .gap = Style::spaceSm, .paddingV = Style::spaceSm},
-          linkButton(i18n::tr("about.link.website"), "world", "https://noctalia.dev"),
-          linkButton(i18n::tr("about.link.source-code"), "brand-github", "https://github.com/noctalia-dev/luciole"),
-          linkButton(i18n::tr("about.link.report-issue"), "bug", "https://github.com/noctalia-dev/luciole/issues"),
+          linkButton(i18n::tr("about.link.website"), "world", "https://pollendesktop.com"),
+          linkButton(i18n::tr("about.link.source-code"), "brand-github", "https://github.com/noctalia-dev/pollen"),
+          linkButton(i18n::tr("about.link.report-issue"), "bug", "https://github.com/noctalia-dev/pollen/discussions"),
           linkButton("Discord", "brand-discord", "https://discord.noctalia.dev")
       )
   );
