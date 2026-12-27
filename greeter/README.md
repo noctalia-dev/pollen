@@ -20,6 +20,14 @@ command = "env UMBRIEL_GREETER_OUTPUTS=/var/lib/pollen-login-appearance/outputs.
 
 greetd starts a separate Umbriel instance that runs only `pollen-greeter --login`. Choose a local account or enter a username, then choose an installed Wayland session. If no sessions are available, install a session entry under a system `wayland-sessions/` directory. greetd handles authentication and starts the chosen session after the login screen closes.
 
+## Test the login manager prototype
+
+Build `pollen-login` explicitly with `ninja -C build-release greeter/pollen-login`. The normal build and install skip this privileged prototype. Test it only in a disposable guest with a dedicated greeter account and an active VT free of other login services.
+
+The guest needs separate PAM services in `/etc/pam.d/`. The `pollen-login-greeter` service opens the greeter account’s session. The `pollen-login` service authenticates the user, checks the account and opens the selected Wayland session. The manager runs both sessions in sequence on the configured `greeter_vt`. It returns to a new greeter after logout or a failed launch.
+
+The manager sets `POLLEN_LOGIN_SOCKET` for the greeter and passes the same path as `GREETD_SOCK` for Umbriel’s startup check. The prototype uses its own protocol and runs without a greetd daemon.
+
 ## Customize the login screen
 
 Greeter reads `/etc/pollen-greeter/config.toml` when the login screen starts. All accounts share the same appearance. The lock screen continues to use the signed-in user’s desktop settings.

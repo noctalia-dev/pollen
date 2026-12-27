@@ -23,13 +23,32 @@ subdir('service')
 if _greeter_state != ''
   _greeter_login_args += ['-DPOLLEN_GREETER_STATE_DIR="' + _greeter_state + '"']
 endif
-_greeter_helper = executable('pollen-pam-helper', 'src/auth/pam_helper.cpp',
+_greeter_helper = executable('pollen-pam-helper', 'src/auth/pam_helper.cpp', 'src/auth/pam_conversation.cpp',
   include_directories: _greeter_inc,
   dependencies: greeter_pam_dep,
   cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_SERVICE="' + pam_service + '"'],
   install: true,
   install_tag: 'pollen-greeter',
 )
+# Prototype only. Build explicitly with ninja -C build-release greeter/pollen-login.
+_login_bindir = get_option('prefix') / get_option('bindir')
+_login_umbriel = get_option('greeter_umbriel')
+_login_umbriel = _login_umbriel == '' ? _login_bindir / 'umbriel' : _login_umbriel
+executable('pollen-login',
+  'src/manager/main.cpp', 'src/manager/worker.cpp', 'src/manager/session.cpp',
+  'src/login/sessions.cpp', 'src/auth/pam_conversation.cpp',
+  include_directories: [_greeter_inc, include_directories('../toolkit')],
+  dependencies: [greeter_pam_dep, dependency('glib-2.0')],
+  cpp_args: pollen_cpp_args + [
+    '-DPOLLEN_LOGIN_BINDIR="' + _login_bindir + '"',
+    '-DPOLLEN_LOGIN_ACCOUNT="' + get_option('greeter_user') + '"',
+    '-DPOLLEN_LOGIN_UMBRIEL="' + _login_umbriel + '"',
+    '-DPOLLEN_LOGIN_UI="' + _login_bindir / 'pollen-greeter' + '"',
+    '-DPOLLEN_LOGIN_VT=' + get_option('greeter_vt').to_string(),
+  ],
+  build_by_default: false,
+)
+
 pollen_greeter_exe = executable('pollen-greeter',
   'src/main.cpp', 'src/lock/lock_surface.cpp', 'src/prompt/prompt.cpp',
   'src/auth/pam_client.cpp', _greeter_login, greeter_protocol_headers, _greeter_lock_source,
@@ -82,7 +101,18 @@ if build_tests
     cpp_args: pollen_cpp_args,
     build_by_default: false,
   )
-  _greeter_auth_helper = executable('greeter-auth-test-helper', 'tests/auth_helper.cpp', 'src/auth/pam_helper.cpp',
+  test('greeter-manager',
+    executable('greeter-manager-test', 'tests/manager.cpp', 'src/manager/session.cpp', 'src/auth/pam_conversation.cpp',
+      include_directories: _greeter_test_inc,
+      dependencies: greeter_pam_dep,
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    args: [_greeter_auth_module.full_path()],
+    depends: [_greeter_auth_module],
+    suite: 'greeter',
+  )
+  _greeter_auth_helper = executable('greeter-auth-test-helper', 'tests/auth_helper.cpp', 'src/auth/pam_helper.cpp', 'src/auth/pam_conversation.cpp',
     include_directories: _greeter_test_inc,
     dependencies: greeter_pam_dep,
     cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_SERVICE="pollen-test"'],

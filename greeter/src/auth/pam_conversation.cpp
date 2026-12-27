@@ -1,0 +1,76 @@
+#include "auth/pam_conversation.h"
+
+#include "auth/pam_protocol.h"
+
+#include <cstdlib>
+
+namespace greeter::pam {
+  int SessionConversation::exchange(const pam_message& message, pam_response& reply) {
+    Kind kind;
+    switch (message.msg_style) {
+    case PAM_PROMPT_ECHO_OFF:
+      kind = Kind::Secret;
+      break;
+    case PAM_PROMPT_ECHO_ON:
+      kind = Kind::Visible;
+      break;
+    case PAM_TEXT_INFO:
+      kind = Kind::Info;
+      break;
+    case PAM_ERROR_MSG:
+      kind = Kind::Error;
+      break;
+    default:
+      return PAM_CONV_ERR;
+    }
+    if (fd < 0) {
+      return kind == Kind::Info || kind == Kind::Error ? PAM_SUCCESS : PAM_CONV_ERR;
+    }
+    if (!awaitingPeer(fd) || !sendFrame(fd, kind, message.msg ? message.msg : "")) {
+      return PAM_CONV_ERR;
+    }
+    if (kind == Kind::Info || kind == Kind::Error) {
+      return PAM_SUCCESS;
+    }
+    Frame answer;
+    if (answer.receive(fd) != Read::Packet || answer.kind() != Kind::Answer) {
+      return PAM_CONV_ERR;
+    }
+    reply.resp = ::strndup(answer.text().data(), answer.text().size());
+    return reply.resp ? PAM_SUCCESS : PAM_BUF_ERR;
+  }
+
+  int SessionConversation::converse(int count, const pam_message** messages, pam_response** responses, void* data) {
+    // A module can ignore PAM_CONV_ERR. Never let a broken conversation turn into a successful result.
+    auto& channel = *static_cast<SessionConversation*>(data);
+    auto& failed = channel.failed;
+    if (failed) {
+      return PAM_CONV_ERR;
+    }
+    failed = true;
+    if (!messages || !responses || count <= 0 || count > PAM_MAX_NUM_MSG) {
+      return PAM_CONV_ERR;
+    }
+    auto* replies = static_cast<pam_response*>(std::calloc(static_cast<std::size_t>(count), sizeof(pam_response)));
+    if (!replies) {
+      return PAM_BUF_ERR;
+    }
+    for (int i = 0; i < count; ++i) {
+      const int rc = messages[i] ? channel.exchange(*messages[i], replies[i]) : PAM_CONV_ERR;
+      if (rc != PAM_SUCCESS) {
+        for (int j = 0; j < i; ++j) {
+          if (char* response = replies[j].resp) {
+            ::explicit_bzero(response, std::strlen(response));
+            std::free(response);
+          }
+        }
+        std::free(replies);
+        return rc;
+      }
+    }
+    *responses = replies; // Ownership of the allocated responses passes to PAM.
+    failed = false;
+    return PAM_SUCCESS;
+  }
+
+} // namespace greeter::pam

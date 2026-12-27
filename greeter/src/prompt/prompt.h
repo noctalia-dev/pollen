@@ -78,6 +78,7 @@ namespace greeter {
     InputDispatcher m_dispatcher;
     Stage m_stage = Stage::Ready;
     std::uint64_t m_revision = 0;
+    const Mode m_mode;
     Auth m_auth;
 
     const SessionPreferences& m_preferences;

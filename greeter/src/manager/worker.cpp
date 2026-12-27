@@ -1,0 +1,200 @@
+#include "manager/worker.h"
+
+#include "auth/pam_protocol.h"
+#include "login/discovery.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <fcntl.h>
+#include <grp.h>
+#include <linux/vt.h>
+#include <print>
+#include <sys/ioctl.h>
+#include <sys/prctl.h>
+#include <sys/wait.h>
+
+namespace greeter::manager {
+  bool activeVT() {
+    // A logout hangs up descriptors for the old controlling terminal. Always open it afresh.
+    const int fd = ::open("/dev/tty0", O_RDWR | O_CLOEXEC | O_NOCTTY);
+    if (fd < 0) {
+      return false;
+    }
+    vt_stat state{};
+    const bool active = ::ioctl(fd, VT_GETSTATE, &state) == 0 && state.v_active == kVT;
+    ::close(fd);
+    return active;
+  }
+
+  namespace {
+    const auto tty = "tty" + std::to_string(kVT);
+
+    bool prepare(const Identity& user, char** environment, const char* socket) {
+      if (!environment || ::clearenv() != 0 || ::setenv("PATH", "/usr/local/bin:/usr/bin:/bin", 1) != 0) {
+        return false;
+      }
+      for (auto** item = environment; *item; ++item) {
+        if (::putenv(*item) != 0) {
+          return false;
+        }
+      }
+      // A PAM-generated PATH can omit the installation prefix needed by pollen-session.
+      std::string path = ::getenv("PATH");
+      if (!(":" + path + ":").contains(":" POLLEN_LOGIN_BINDIR ":")
+          && ::setenv("PATH", (path + ":" POLLEN_LOGIN_BINDIR).c_str(), 1) != 0) {
+        return false;
+      }
+      for (const auto* key :
+           {"GREETD_SOCK", pam::kLoginSocket, "WAYLAND_SOCKET", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY",
+            "UMBRIEL_SOCKET", "NOTIFY_SOCKET"}) {
+        if (::unsetenv(key) != 0) {
+          return false;
+        }
+      }
+      // Umbriel --greeter currently checks GREETD_SOCK before launching the UI.
+      if (socket
+          && (::setenv(pam::kLoginSocket, socket, 1)
+              || ::setenv("GREETD_SOCK", socket, 1)
+              || ::setenv("UMBRIEL_GREETER_OUTPUTS", "/var/lib/pollen-login-appearance/outputs.toml", 1))) {
+        return false;
+      }
+      return ::setenv("USER", user.name.c_str(), 1) == 0
+          && ::setenv("LOGNAME", user.name.c_str(), 1) == 0
+          && ::setenv("HOME", user.home.c_str(), 1) == 0
+          && ::setenv("SHELL", user.shell.c_str(), 1) == 0;
+    }
+
+    [[noreturn]] void
+    launch(pid_t parent, const Identity& user, const Session& session, char** environment, const char* socket) {
+      ::signal(SIGTERM, SIG_DFL);
+      ::signal(SIGINT, SIG_DFL);
+      const int terminal = ::open(("/dev/" + tty).c_str(), O_NOCTTY | O_RDWR | O_CLOEXEC);
+      if (terminal < 0
+          || ::setsid() < 0
+          || !activeVT()
+          || ::ioctl(terminal, TIOCSCTTY, 0) < 0
+          || ::dup2(terminal, STDIN_FILENO) < 0
+          || ::close_range(3, ~0U, 0) < 0
+          || ::setresgid(user.gid, user.gid, user.gid) != 0
+          || ::setresuid(user.uid, user.uid, user.uid) != 0
+          || ::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0
+          || ::getppid() != parent
+          || ::chdir(user.home.c_str()) != 0
+          || !prepare(user, environment, socket)) {
+        ::_exit(126);
+      }
+      std::vector<char*> args;
+      args.reserve(session.cmd.size() + 1);
+      for (const auto& arg : session.cmd) {
+        args.push_back(const_cast<char*>(arg.c_str()));
+      }
+      args.push_back(nullptr);
+      ::execv(args[0], args.data());
+      ::_exit(127);
+    }
+
+    bool run(PamSession& pam, const Identity& user, const Session& session, int control, const char* socket = nullptr) {
+      const pid_t supervisor = ::getppid();
+      const auto current = identity(user.name);
+      if (stopping
+          || !activeVT()
+          || !current
+          || current->uid != user.uid
+          || current->gid != user.gid
+          || ::setgid(user.gid) != 0
+          || ::initgroups(user.name.c_str(), user.gid) != 0
+          || ::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0
+          || ::getppid() != supervisor
+          || !pam.open(session, kVT)
+          || stopping) {
+        std::fputs("pollen-login: session setup failed\n", stderr);
+        return false;
+      }
+      const pid_t parent = ::getpid();
+      const pid_t child = ::fork();
+      if (child == 0) {
+        launch(parent, user, session, pam.environment(), socket);
+      }
+      if (child < 0) {
+        return false;
+      }
+      if (socket && ::send(control, &child, sizeof(child), MSG_NOSIGNAL) != sizeof(child)) {
+        stopping = 1;
+      }
+      ::close(control);
+      int status = 0;
+      for (;;) {
+        if (stopping) {
+          ::kill(child, SIGKILL);
+        }
+        if (::waitpid(child, &status, 0) == child) {
+          if (WIFSIGNALED(status)) {
+            std::println(stderr, "pollen-login: session terminated by signal {}", WTERMSIG(status));
+          } else if (WIFEXITED(status) && WEXITSTATUS(status) != 0) {
+            std::println(stderr, "pollen-login: session exited with status {}", WEXITSTATUS(status));
+          }
+          return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+        }
+        if (errno != EINTR) {
+          return false;
+        }
+      }
+    }
+  } // namespace
+
+  bool runGreeter(int control, const Identity& user, const std::string& path) {
+    const Session greeter{
+        .cmd = {POLLEN_LOGIN_UMBRIEL, "--greeter", POLLEN_LOGIN_UI}, .env = {"XDG_SESSION_TYPE=wayland"}
+    };
+    PamSession pam(PamSession::Role::Greeter, -1);
+    return pam.authorize(user, tty) && run(pam, user, greeter, control, path.c_str());
+  }
+
+  bool runLogin(int control, uid_t greeter, int client) {
+    using namespace greeter::pam;
+    Frame account;
+    if (account.receive(client) != Read::Packet || account.kind() != Kind::Account) {
+      return false;
+    }
+    const auto user = identity(account.text());
+    PamSession transaction(PamSession::Role::User, client);
+    if (!user
+        || user->uid == greeter
+        || !transaction.authorize(*user, tty)
+        || !activeVT()
+        || !awaitingPeer(client)
+        || !sendFrame(client, Kind::Ready, {})) {
+      return false;
+    }
+    Frame choice;
+    if (choice.receive(client) != Read::Packet || choice.kind() != Kind::Session || choice.text().empty()) {
+      return false;
+    }
+    // Only the ID crosses the trust boundary. Never accept argv or environment from the greeter.
+    auto installed = sessions();
+    const auto selected = std::ranges::find(installed, choice.text(), &Session::id);
+    if (selected == installed.end()) {
+      return false;
+    }
+    const auto executable = discovery::executable(selected->cmd.front());
+    if (!executable) {
+      return false;
+    }
+    selected->cmd.front() = executable->string();
+    const auto authorized = Control::Authorized;
+    if (!activeVT()
+        || !awaitingPeer(client)
+        || ::send(control, &authorized, sizeof(authorized), MSG_NOSIGNAL) != sizeof(authorized)
+        || !sendFrame(client, Kind::Result, kSuccess)) {
+      return false;
+    }
+    ::close(client);
+    Control go{};
+    // The supervisor releases this worker only once the greeter and its PAM session have exited.
+    if (::recv(control, &go, sizeof(go), 0) != sizeof(go) || go != Control::Launch) {
+      return false;
+    }
+    return run(transaction, *user, *selected, control);
+  }
+} // namespace greeter::manager

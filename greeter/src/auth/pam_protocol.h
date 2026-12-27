@@ -9,13 +9,14 @@
 #include <unistd.h>
 
 namespace greeter::pam {
+  inline constexpr auto kLoginSocket = "POLLEN_LOGIN_SOCKET";
   inline constexpr int kSocket = 3;
   inline constexpr std::uint16_t kVersion = 1;
   inline constexpr std::size_t kMaxPayload = 64 * 1024;
   inline constexpr std::string_view kSuccess = "ok";
   inline constexpr std::string_view kFailure = "failed";
 
-  enum class Kind : std::uint16_t { Secret = 1, Visible, Info, Error, Answer, Result };
+  enum class Kind : std::uint16_t { Secret = 1, Visible, Info, Error, Answer, Result, Account, Ready, Session };
 
   // One native-order packet per message on the private SOCK_SEQPACKET pair.
   struct Header {
@@ -90,7 +91,7 @@ namespace greeter::pam {
           || m_header.version != kVersion
           || m_header.length != m_used
           || kind() < Kind::Secret
-          || kind() > Kind::Result
+          || kind() > Kind::Session
           || text().contains('\0')) {
         return Read::Invalid;
       }

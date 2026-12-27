@@ -1,6 +1,7 @@
 #include "auth/pam_protocol.h"
 
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <security/pam_modules.h>
 #include <sys/wait.h>
@@ -81,11 +82,11 @@ namespace {
   }
 } // namespace
 
-extern "C" int pam_sm_authenticate(pam_handle_t* handle, int flags, int argc, const char** argv) {
+extern "C" int pam_sm_authenticate(pam_handle_t* pamh, int flags, int argc, const char** argv) {
   const void* item = nullptr;
   if (argc != 1
       || !(static_cast<unsigned>(flags) & PAM_DISALLOW_NULL_AUTHTOK)
-      || ::pam_get_item(handle, PAM_CONV, &item) != PAM_SUCCESS
+      || ::pam_get_item(pamh, PAM_CONV, &item) != PAM_SUCCESS
       || !item) {
     return PAM_SYSTEM_ERR;
   }
@@ -116,13 +117,13 @@ extern "C" int pam_sm_authenticate(pam_handle_t* handle, int flags, int argc, co
   invalidHelper(mode);
 }
 
-extern "C" int pam_sm_acct_mgmt(pam_handle_t* handle, int, int argc, const char** argv) {
+extern "C" int pam_sm_acct_mgmt(pam_handle_t* pamh, int, int argc, const char** argv) {
   if (argc != 1) {
     return PAM_SERVICE_ERR;
   }
   const std::string_view mode(argv[0]);
   if (mode == "identity") {
-    return ::pam_set_item(handle, PAM_USER, ::getuid() == 0 ? "nobody" : "root");
+    return ::pam_set_item(pamh, PAM_USER, ::getuid() == 0 ? "nobody" : "root");
   }
   if (mode == "expired") {
     return PAM_ACCT_EXPIRED;
@@ -132,3 +133,40 @@ extern "C" int pam_sm_acct_mgmt(pam_handle_t* handle, int, int argc, const char*
   }
   return mode == "account-deny" ? PAM_PERM_DENIED : PAM_SUCCESS;
 }
+
+namespace {
+  int record(char event) {
+    auto* out = std::fopen("events", "a");
+    if (!out) {
+      return PAM_SYSTEM_ERR;
+    }
+    const int written = std::fputc(event, out);
+    return std::fclose(out) == 0 && written == event ? PAM_SUCCESS : PAM_SYSTEM_ERR;
+  }
+} // namespace
+
+extern "C" int pam_sm_setcred(pam_handle_t*, int flags, int, const char**) {
+  if (flags == PAM_ESTABLISH_CRED) {
+    return record('+');
+  }
+  if (flags == PAM_DELETE_CRED) {
+    return record('-');
+  }
+  return PAM_CRED_ERR;
+}
+
+extern "C" int pam_sm_open_session(pam_handle_t* pamh, int, int argc, const char** argv) {
+  const void* tty = nullptr;
+  if (argc != 1
+      || ::pam_get_item(pamh, PAM_TTY, &tty) != PAM_SUCCESS
+      || !tty
+      || std::string_view(static_cast<const char*>(tty)) != "tty1"
+      || !::pam_getenv(pamh, "XDG_VTNR")
+      || std::string_view(::pam_getenv(pamh, "XDG_VTNR")) != "1"
+      || record('O') != PAM_SUCCESS) {
+    return PAM_SYSTEM_ERR;
+  }
+  return std::string_view(argv[0]) == "allow" ? PAM_SUCCESS : PAM_SESSION_ERR;
+}
+
+extern "C" int pam_sm_close_session(pam_handle_t*, int, int, const char**) { return record('C'); }

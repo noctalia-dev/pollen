@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <spawn.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <utility>
 
@@ -78,7 +79,7 @@ namespace greeter {
 
   bool PamClient::start() {
     int sockets[2];
-    if (m_child > 0 || ::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) < 0) {
+    if (m_socket >= 0 || ::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) < 0) {
       return false;
     }
     m_socket = sockets[0];
@@ -97,7 +98,40 @@ namespace greeter {
     return true;
   }
 
+  bool PamClient::login(std::string_view username, std::string_view session) {
+    const auto* path = std::getenv(pam::kLoginSocket);
+    sockaddr_un address{.sun_family = AF_UNIX};
+    if (m_socket >= 0
+        || !path
+        || *path != '/'
+        || std::strlen(path) >= sizeof(address.sun_path)
+        || username.empty()
+        || session.empty()) {
+      return false;
+    }
+    std::memcpy(address.sun_path, path, std::strlen(path) + 1);
+    m_socket = ::socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    ucred peer{};
+    socklen_t size = sizeof(peer);
+    const auto now = bootMs();
+    if (now < 0
+        || m_socket < 0
+        || ::connect(m_socket, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0
+        || ::getsockopt(m_socket, SOL_SOCKET, SO_PEERCRED, &peer, &size) != 0
+        || size != sizeof(peer)
+        || peer.uid != 0
+        || !pam::sendFrame(m_socket, pam::Kind::Account, username)) {
+      cancel();
+      return false;
+    }
+    m_session = session;
+    m_state = State::Messages;
+    m_deadline = now + kTimeoutMs;
+    return true;
+  }
+
   void PamClient::cancel() {
+    m_session.clear();
     if (m_socket >= 0) {
       ::close(std::exchange(m_socket, -1));
     }
@@ -118,7 +152,7 @@ namespace greeter {
   }
 
   void PamClient::activity() {
-    if (m_child > 0 && m_state == State::Question) {
+    if (m_socket >= 0 && m_state == State::Question) {
       const auto now = bootMs();
       if (now >= 0 && now < m_deadline) {
         m_deadline = now + kTimeoutMs;
@@ -128,7 +162,7 @@ namespace greeter {
 
   bool PamClient::answer(std::string_view value) {
     const auto now = bootMs();
-    if (m_child < 0
+    if (m_socket < 0
         || m_state != State::Question
         || now < 0
         || now >= m_deadline
@@ -143,7 +177,7 @@ namespace greeter {
   }
 
   int PamClient::pollTimeoutMs() const {
-    if (m_child < 0) {
+    if (m_socket < 0) {
       return -1;
     }
     const auto now = bootMs();
@@ -151,7 +185,7 @@ namespace greeter {
   }
 
   void PamClient::doAddPollFds(std::vector<pollfd>& fds) {
-    if (m_child > 0) {
+    if (m_socket >= 0) {
       fds.push_back({.fd = m_state == State::Exit ? m_pidFd : m_socket, .events = POLLIN});
     }
   }
@@ -162,7 +196,7 @@ namespace greeter {
   }
 
   void PamClient::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
-    if (m_child < 0) {
+    if (m_socket < 0) {
       return;
     }
     const auto now = bootMs();
@@ -187,9 +221,12 @@ namespace greeter {
           && frame.receive(m_socket, child) == pam::Read::Closed;
       return finish(success ? Message::Success : Message::Failed);
     }
-    const auto read = frame.receive(m_socket, m_child);
+    const auto read = frame.receive(m_socket, m_child > 0 ? m_child : 0);
     if (read == pam::Read::NotReady) {
       return; // A key event can replace the attempt after poll returned.
+    }
+    if (read == pam::Read::Packet && m_state == State::Starting && frame.kind() == pam::Kind::Result) {
+      return finish(frame.text() == pam::kSuccess ? Message::Success : Message::Failed);
     }
     if (read != pam::Read::Packet || m_state != State::Messages) {
       return finish(Message::Failed);
@@ -204,10 +241,22 @@ namespace greeter {
       return m_conversation(Message::Info, frame.text());
     case pam::Kind::Error:
       return m_conversation(Message::Error, frame.text());
+    case pam::Kind::Ready:
+      // Only a live login attempt may commit the selected session. Closing the socket cancels it.
+      if (m_session.empty()
+          || !frame.text().empty()
+          || !pam::awaitingPeer(m_socket)
+          || !pam::sendFrame(m_socket, pam::Kind::Session, m_session)) {
+        return finish(Message::Failed);
+      }
+      m_state = State::Starting;
+      return;
+    case pam::Kind::Account:
+    case pam::Kind::Session:
     case pam::Kind::Answer:
       return finish(Message::Failed);
     case pam::Kind::Result:
-      if (frame.text() != pam::kSuccess) {
+      if (m_child < 0 || frame.text() != pam::kSuccess) {
         return finish(Message::Failed);
       }
       m_state = State::Exit;

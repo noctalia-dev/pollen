@@ -1,5 +1,6 @@
 #include "prompt/prompt.h"
 
+#include "auth/pam_protocol.h"
 #include "auth/session_user.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <functional>
 #include <glib.h>
 #include <optional>
@@ -48,10 +50,11 @@ namespace greeter {
   } // namespace
 
   Prompt::Prompt(Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences)
-      : m_wayland(wayland), m_detachedRenderer(render, 1),
+      : m_wayland(wayland), m_detachedRenderer(render, 1), m_mode(mode),
         m_auth(
-            mode == Mode::Lock ? Auth{std::in_place_type<PamClient>, std::bind_front(&Prompt::message, this)}
-                               : Auth{std::in_place_type<GreetdClient>, std::bind_front(&Prompt::message, this)}
+            mode == Mode::Lock || std::getenv(pam::kLoginSocket)
+                ? Auth{std::in_place_type<PamClient>, std::bind_front(&Prompt::message, this)}
+                : Auth{std::in_place_type<GreetdClient>, std::bind_front(&Prompt::message, this)}
         ),
         m_preferences(preferences) {
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
@@ -300,7 +303,7 @@ namespace greeter {
     const bool waiting = m_stage == Stage::Waiting;
     const bool question = m_stage == Stage::Question;
     const bool starting = m_stage == Stage::Starting;
-    const bool login = std::holds_alternative<GreetdClient>(m_auth);
+    const bool login = m_mode == Mode::Login;
     const bool unavailable = login && m_sessions.empty();
     if (login) {
       const bool manual = m_account == m_accounts.size();
@@ -338,7 +341,7 @@ namespace greeter {
   }
 
   void Prompt::syncStart() {
-    if (auto* client = std::get_if<GreetdClient>(&m_auth); client && client->starting() && m_stage != Stage::Starting) {
+    if (m_stage != Stage::Starting && std::visit([](const auto& client) { return client.starting(); }, m_auth)) {
       m_stage = Stage::Starting;
       refresh();
     }
@@ -382,12 +385,10 @@ namespace greeter {
       m_answerTimeout.stop();
       m_answer->setValue({});
       m_stage = Stage::Failed;
-      status(
-          i18n::tr(std::holds_alternative<PamClient>(m_auth) ? "greeter.unlock-failed" : "greeter.login-failed"), true
-      );
+      status(i18n::tr(m_mode == Mode::Lock ? "greeter.unlock-failed" : "greeter.login-failed"), true);
       break;
     case Message::Success:
-      if (std::holds_alternative<GreetdClient>(m_auth)
+      if (m_mode == Mode::Login
           && m_account < m_accounts.size()
           && !m_preferences.remember(m_accounts[m_account].uid, m_sessions[m_session].id)) {
         logWarn("Could not save the greeter session preference");
@@ -410,8 +411,8 @@ namespace greeter {
     if (answer) {
       accepted = std::visit([this](auto& client) { return client.answer(m_answer->value()); }, m_auth);
       m_answer->setValue({});
-    } else if (auto* pam = std::get_if<PamClient>(&m_auth)) {
-      accepted = pam->start();
+    } else if (m_mode == Mode::Lock) {
+      accepted = std::get<PamClient>(m_auth).start();
     } else {
       const auto& username = m_account == m_accounts.size() ? m_username->value() : m_accounts[m_account].name;
       if (username.empty()) {
@@ -419,7 +420,11 @@ namespace greeter {
         focus();
         return;
       }
-      accepted = std::get<GreetdClient>(m_auth).start(username, m_sessions[m_session]);
+      if (auto* pam = std::get_if<PamClient>(&m_auth)) {
+        accepted = pam->login(username, m_sessions[m_session].id);
+      } else {
+        accepted = std::get<GreetdClient>(m_auth).start(username, m_sessions[m_session]);
+      }
     }
     if (!accepted) {
       message(Message::Failed, {});
