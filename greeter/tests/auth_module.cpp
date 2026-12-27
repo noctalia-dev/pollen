@@ -156,17 +156,18 @@ extern "C" int pam_sm_setcred(pam_handle_t*, int flags, int, const char**) {
 }
 
 extern "C" int pam_sm_open_session(pam_handle_t* pamh, int, int argc, const char** argv) {
+  const bool alternate = argc == 1 && std::string_view(argv[0]) == "alternate";
   const void* tty = nullptr;
   if (argc != 1
       || ::pam_get_item(pamh, PAM_TTY, &tty) != PAM_SUCCESS
       || !tty
-      || std::string_view(static_cast<const char*>(tty)) != "tty1"
+      || std::string_view(static_cast<const char*>(tty)) != (alternate ? "tty7" : "tty1")
       || !::pam_getenv(pamh, "XDG_VTNR")
-      || std::string_view(::pam_getenv(pamh, "XDG_VTNR")) != "1"
+      || std::string_view(::pam_getenv(pamh, "XDG_VTNR")) != (alternate ? "7" : "1")
       || record('O') != PAM_SUCCESS) {
     return PAM_SYSTEM_ERR;
   }
-  return std::string_view(argv[0]) == "allow" ? PAM_SUCCESS : PAM_SESSION_ERR;
+  return alternate || std::string_view(argv[0]) == "allow" ? PAM_SUCCESS : PAM_SESSION_ERR;
 }
 
 extern "C" int pam_sm_close_session(pam_handle_t*, int, int, const char**) { return record('C'); }

@@ -24,7 +24,11 @@ greetd starts a separate Umbriel instance that runs only `pollen-greeter --login
 
 Build `pollen-login` explicitly with `ninja -C build-release greeter/pollen-login`. The normal build and install skip this privileged prototype. Test it only in a disposable guest with a dedicated greeter account and an active VT free of other login services.
 
-The guest needs separate PAM services in `/etc/pam.d/`. The `pollen-login-greeter` service opens the greeter account’s session. The `pollen-login` service authenticates the user, checks the account and opens the selected Wayland session. The manager runs both sessions in sequence on the configured `greeter_vt`. It returns to a new greeter after logout or a failed launch.
+The guest needs separate PAM services in `/etc/pam.d/`. The `pollen-login-greeter` service opens the greeter account’s session. The `pollen-login` service authenticates the user, checks the account and opens the selected Wayland session. Reserve `greeter_vt` for the login screen. The desktop uses a second free VT on seat0. Switching away from the prompt cancels the current attempt.
+
+Use a matching Umbriel build for the greeter and Pollen desktop. The manager sets `UMBRIEL_HANDOFF_SOCKET` for each session. Umbriel displays the public login background while the next session takes over. The greeter account decodes a fresh copy at logout. Other Wayland sessions can run without this protocol and may show the console during transitions.
+
+After logout, failed startup or a missing Pollen readiness signal, the manager starts a fresh greeter. A crash or timeout can interrupt the picture. Check both directions in the guest and verify that the returned prompt accepts input.
 
 The manager sets `POLLEN_LOGIN_SOCKET` for the greeter and passes the same path as `GREETD_SOCK` for Umbriel’s startup check. The prototype uses its own protocol and runs without a greetd daemon.
 

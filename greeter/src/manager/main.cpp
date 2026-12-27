@@ -1,9 +1,11 @@
+#include "manager/handoff.h"
 #include "manager/worker.h"
 
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <fcntl.h>
+#include <memory>
 #include <poll.h>
 #include <sys/file.h>
 #include <sys/prctl.h>
@@ -60,14 +62,35 @@ namespace greeter::manager {
       std::string m_path;
     };
 
+    bool unchanged(int watch) {
+      pollfd event{.fd = watch, .events = POLLPRI};
+      return watch < 0 || ::poll(&event, 1, 0) == 0;
+    }
+
+    template <typename T> bool receive(int fd, T& value, int timeout) {
+      pollfd event{.fd = fd, .events = POLLIN};
+      return fd >= 0
+          && ::poll(&event, 1, timeout) == 1
+          && (event.revents & POLLIN)
+          && ::recv(fd, &value, sizeof(value), MSG_TRUNC | MSG_DONTWAIT) == sizeof(value);
+    }
+
     class Worker {
     public:
       Worker() = default;
       Worker(const Worker&) = delete;
       Worker& operator=(const Worker&) = delete;
       ~Worker() {
+        terminate();
+        if (m_pidFd >= 0) {
+          ::close(m_pidFd);
+        }
+      }
+
+      void terminate() {
+        release();
         if (m_control >= 0) {
-          ::close(m_control);
+          ::close(std::exchange(m_control, -1));
         }
         if (m_child > 0) {
           ::kill(m_child, SIGTERM);
@@ -76,24 +99,28 @@ namespace greeter::manager {
             reap();
           }
         }
-        if (m_pidFd >= 0) {
-          ::close(m_pidFd);
-        }
       }
 
-      template <typename Function> bool start(Function task) {
+      template <typename Function> bool start(Function task, int client = -1) {
         int fds[2];
-        if (::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, fds) != 0) {
+        if (!m_transition.open(0) || ::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, fds) != 0) {
           return false;
         }
         const pid_t parent = ::getpid();
         m_child = ::fork();
         if (m_child == 0) {
-          ::close(fds[0]);
+          // The incoming session must not keep the retiring worker or its sockets alive.
+          const auto control = static_cast<unsigned>(fds[1]);
+          const auto first = client < 0 ? control : static_cast<unsigned>(client);
+          if ((first > 3 && ::close_range(3, first - 1, 0) != 0)
+              || (control > first + 1 && ::close_range(first + 1, control - 1, 0) != 0)
+              || ::close_range(control + 1, ~0U, 0) != 0) {
+            ::_exit(1);
+          }
           if (::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || ::getppid() != parent) {
             ::_exit(1);
           }
-          ::_exit(task(fds[1]) ? 0 : 1);
+          ::_exit(task(fds[1], m_transition.path()) ? 0 : 1);
         }
         ::close(fds[1]);
         m_control = fds[0];
@@ -103,12 +130,96 @@ namespace greeter::manager {
       int control() const { return m_control; }
       int pidFd() const { return m_pidFd; }
 
-      bool wait(int timeout) {
+      pid_t launch(int from, int vt, const Identity& greeter, int watch = -1) {
+        Prepared prepared{};
+        const auto launch = Control::Launch;
+        pid_t child = 0;
+        if (!receive(m_control, prepared, 15000)
+            || !prepared.owner
+            || stopping
+            || !unchanged(watch)
+            || !Terminal::activate(from, vt)
+            || ::send(m_control, &launch, sizeof(launch), MSG_NOSIGNAL) != sizeof(launch)
+            || !receive(m_control, child, 3000)
+            || child <= 0) {
+          return -1;
+        }
+        // Only the private PAM worker can authorize a session. This socket coordinates timing.
+        pollfd events[]{{m_transition.fd(), POLLIN, 0}, {m_pidFd, POLLIN, 0}};
+        const int ready = ::poll(events, 2, 4000);
+        if (ready == 0 && !prepared.requiresHandoff) {
+          std::fputs("pollen-login: session started without handoff support\n", stderr);
+          return child;
+        }
+        if (ready == 0) {
+          std::fputs("pollen-login: timed out waiting for the compositor\n", stderr);
+        }
+        if (ready <= 0 || events[1].revents || !(events[0].revents & POLLIN)) {
+          return -1;
+        }
+        m_peer = ::accept4(m_transition.fd(), nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
+        ucred peer{};
+        socklen_t size = sizeof(peer);
+        char tag{};
+        if (m_peer < 0
+            || ::getsockopt(m_peer, SOL_SOCKET, SO_PEERCRED, &peer, &size) != 0
+            || size != sizeof(peer)
+            || peer.uid != prepared.owner
+            || (prepared.owner == greeter.uid && peer.pid != child)
+            || !sendFrame(m_peer, greeter)
+            || !receive(m_peer, tag, 3000)
+            || tag != 'R'
+            || activeTerminal() != vt) {
+          std::fputs("pollen-login: compositor did not take over the terminal\n", stderr);
+          return -1;
+        }
+        return child;
+      }
+
+      bool ending(int timeout, const Identity& greeter) {
+        if (m_peer < 0) {
+          return wait(timeout);
+        }
+        pollfd events[]{{m_peer, POLLIN, 0}, {m_pidFd, POLLIN, 0}};
+        if (::poll(events, 2, timeout) <= 0) {
+          return false;
+        }
+        if (events[1].revents || !(events[0].revents & POLLIN)) {
+          return wait(timeout);
+        }
+        char tag{};
+        return receive(m_peer, tag, 0)
+            && tag == 'P'
+            && sendFrame(m_peer, greeter)
+            && receive(m_peer, tag, 3000)
+            && tag == 'E';
+      }
+
+      bool running() const {
         pollfd child{.fd = m_pidFd, .events = POLLIN};
-        return m_pidFd >= 0 && ::poll(&child, 1, timeout) == 1 && reap();
+        return m_child > 0 && ::poll(&child, 1, 0) == 0;
+      }
+
+      void retire() {
+        release();
+        if (m_child > 0 && !wait(3000)) {
+          std::fputs("pollen-login: outgoing session did not exit cleanly\n", stderr);
+        }
       }
 
     private:
+      void release() {
+        if (m_peer >= 0) {
+          ::send(m_peer, "D", 1, MSG_NOSIGNAL);
+          ::close(std::exchange(m_peer, -1));
+        }
+      }
+
+      bool wait(int timeout) {
+        pollfd child{.fd = m_pidFd, .events = POLLIN};
+        return m_child > 0 && m_pidFd >= 0 && ::poll(&child, 1, timeout) == 1 && reap();
+      }
+
       bool reap() {
         int status = 0;
         const pid_t child = std::exchange(m_child, -1);
@@ -120,14 +231,24 @@ namespace greeter::manager {
         return result == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
       }
 
+      Listener m_transition;
+      int m_peer = -1;
       int m_control = -1;
       int m_pidFd = -1;
       pid_t m_child = -1;
     };
 
+    struct Desktop {
+      Terminal terminal;
+      Worker worker;
+    };
+
     enum class Attempt { Retry, Finished, Failed };
 
-    Attempt attempt(int watch, const Identity& greeter, pid_t compositor, Worker& screen, int client) {
+    Attempt attempt(
+        int watch, const Identity& greeter, pid_t compositor, Worker& screen, int client, int previous,
+        std::unique_ptr<Desktop>& desktop
+    ) {
       ucred peer{};
       socklen_t size = sizeof(peer);
       char active[32];
@@ -136,11 +257,21 @@ namespace greeter::manager {
           || peer.uid != greeter.uid
           || ::getsid(peer.pid) != compositor
           || ::pread(watch, active, sizeof(active), 0) <= 0
-          || !activeVT()) {
+          || activeTerminal() != kVT) {
         return Attempt::Retry;
       }
-      Worker worker;
-      if (!worker.start([&](int control) { return runLogin(control, greeter.uid, client); })) {
+      auto candidate = std::make_unique<Desktop>();
+      auto& worker = candidate->worker;
+      if (!candidate->terminal.reserve(previous)) {
+        std::fputs("pollen-login: no free terminal for the desktop\n", stderr);
+        return Attempt::Retry;
+      }
+      if (!worker.start(
+              [&](int control, const std::string& path) {
+                return runLogin(control, greeter.uid, client, {candidate->terminal.number(), path});
+              },
+              client
+          )) {
         return Attempt::Failed;
       }
       // A VT change invalidates this attempt even if the user switches back before PAM finishes.
@@ -152,35 +283,79 @@ namespace greeter::manager {
           || !(events[0].revents & POLLIN)
           || ::recv(worker.control(), &result, sizeof(result), 0) != sizeof(result)
           || result != Control::Authorized
-          || !activeVT()) {
+          || activeTerminal() != kVT) {
         return Attempt::Retry;
       }
-      const auto launch = Control::Launch;
-      pollfd switched{.fd = watch, .events = POLLPRI};
-      if (!screen.wait(10000)
+      const auto prepare = Control::Prepare;
+      if (!screen.ending(10000, greeter)
           || stopping
-          || ::poll(&switched, 1, 0) != 0
-          || !activeVT()
-          || ::send(worker.control(), &launch, sizeof(launch), MSG_NOSIGNAL) != sizeof(launch)) {
+          || !unchanged(watch)
+          || activeTerminal() != kVT
+          || ::send(worker.control(), &prepare, sizeof(prepare), MSG_NOSIGNAL) != sizeof(prepare)) {
         std::fputs("pollen-login: handoff failed\n", stderr);
         return Attempt::Failed;
       }
-      return worker.wait(-1) ? Attempt::Finished : Attempt::Failed;
+      const auto vt = candidate->terminal.number();
+      const auto started = worker.launch(kVT, vt, greeter, watch) > 0;
+      // An application that never acquired the seat can leave our new VT in
+      // unmanaged graphics mode. The kernel refuses to switch away in that state.
+      if (!started) {
+        worker.terminate();
+        Terminal::restore(vt);
+      }
+      screen.retire();
+      Terminal::restore(kVT);
+      if (!started) {
+        std::fputs("pollen-login: desktop failed to start\n", stderr);
+        if (activeTerminal() == vt) {
+          desktop = std::move(candidate);
+        }
+        return Attempt::Failed;
+      }
+      desktop = std::move(candidate);
+      return Attempt::Finished;
     }
 
-    bool cycle(int watch, const Identity& greeter) {
+    // Leave other terminals alone, including a manual switch during logout.
+    int awaitTerminal(int watch, int previous) {
+      while (!stopping) {
+        char active[32];
+        if (::pread(watch, active, sizeof(active), 0) <= 0) {
+          break;
+        }
+        const int current = activeTerminal();
+        if (current == kVT || current == previous) {
+          return current;
+        }
+        pollfd event{.fd = watch, .events = POLLPRI};
+        if (::poll(&event, 1, -1) <= 0) {
+          break;
+        }
+      }
+      return -1;
+    }
+
+    bool cycle(int watch, const Identity& greeter, std::unique_ptr<Desktop>& desktop) {
+      const auto previous = desktop ? desktop->terminal.number() : kVT;
+      if (desktop && !desktop->worker.running()) {
+        Terminal::restore(previous);
+      }
+      const int from = awaitTerminal(watch, previous);
       Listener listener;
       Worker screen;
-      if (!listener.open(greeter.uid)
-          || !screen.start([&](int control) { return runGreeter(control, greeter, listener.path()); })) {
+      if (from < 0 || !listener.open(greeter.uid) || !screen.start([&](int control, const std::string& path) {
+            return runGreeter(control, greeter, listener.path(), {kVT, path});
+          })) {
         return false;
       }
-      pid_t compositor = 0;
-      pollfd boot{.fd = screen.control(), .events = POLLIN};
-      if (::poll(&boot, 1, 15000) != 1
-          || ::recv(screen.control(), &compositor, sizeof(compositor), 0) != sizeof(compositor)
-          || compositor <= 0) {
+      const auto compositor = screen.launch(from, kVT, greeter, watch);
+      if (compositor <= 0) {
         return false;
+      }
+      if (desktop) {
+        desktop->worker.retire();
+        desktop.reset();
+        Terminal::restore(previous);
       }
       while (!stopping) {
         pollfd events[]{{listener.fd(), POLLIN, 0}, {screen.pidFd(), POLLIN, 0}};
@@ -191,7 +366,7 @@ namespace greeter::manager {
         if (client < 0) {
           return false;
         }
-        auto result = attempt(watch, greeter, compositor, screen, client);
+        auto result = attempt(watch, greeter, compositor, screen, client, previous, desktop);
         ::close(client);
         if (result != Attempt::Retry) {
           return result == Attempt::Finished;
@@ -218,20 +393,26 @@ int main(int argc, char*[]) {
   const auto greeter = identity(POLLEN_LOGIN_ACCOUNT);
   const int lock = ::open("/run/pollen-login.lock", O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
   const int watch = ::open("/sys/class/tty/tty0/active", O_RDONLY | O_CLOEXEC);
-  if (!greeter || lock < 0 || watch < 0 || ::flock(lock, LOCK_EX | LOCK_NB) != 0 || !activeVT()) {
+  if (!greeter || lock < 0 || watch < 0 || ::flock(lock, LOCK_EX | LOCK_NB) != 0 || activeTerminal() != kVT) {
     std::fputs("pollen-login: expected a dedicated account and an available active VT\n", stderr);
     return EXIT_FAILURE;
   }
+  std::unique_ptr<Desktop> desktop;
   int failures = 0;
   while (!stopping) {
-    if (cycle(watch, *greeter)) {
+    if (cycle(watch, *greeter, desktop)) {
+      if (!desktop->worker.ending(-1, *greeter) && !stopping) {
+        std::fputs("pollen-login: desktop ended without a handoff\n", stderr);
+      }
       failures = 0;
     } else if (!stopping) {
       std::fputs("pollen-login: could not complete the session\n", stderr);
       if (++failures >= 3) {
         return EXIT_FAILURE;
       }
-      ::sleep(1);
+      if (!desktop || failures > 1) {
+        ::sleep(1);
+      }
     }
   }
   return EXIT_SUCCESS;

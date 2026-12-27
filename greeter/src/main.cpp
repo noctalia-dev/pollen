@@ -1,4 +1,5 @@
 #include "appearance.h"
+#include "auth/pam_protocol.h"
 #include "core/application_identity.h"
 #include "core/deferred_call.h"
 #include "core/files/resource_paths.h"
@@ -7,6 +8,7 @@
 #include "i18n/i18n_service.h"
 #include "lock/lock_surface.h"
 #include "login/config.h"
+#include "login/handoff.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/palette.h"
 #include "prompt/prompt.h"
@@ -328,6 +330,15 @@ namespace greeter {
       std::optional<Prompt> m_prompt;
     };
 
+    LoginConfig loadConfig(Mode mode) {
+      auto login = mode == Mode::Login ? LoginConfig::load() : LoginConfig{};
+      if (!login.appearance.colors) {
+        std::ifstream colors(paths::assetPath("pollen.json"));
+        login.appearance.colors = ipc::loadPalette(nlohmann::json::parse(colors), login.appearance.light);
+      }
+      return login;
+    }
+
     int run(Mode mode) {
       StopSignals stop;
       WaylandConnection wayland;
@@ -338,18 +349,15 @@ namespace greeter {
       lock.request();
       i18n::Service::instance().init();
       Style::setRtl(i18n::Service::instance().rtl());
-      auto login = mode == Mode::Login ? LoginConfig::load() : LoginConfig{};
-      if (!login.appearance.colors) {
-        std::ifstream colors(paths::assetPath("pollen.json"));
-        login.appearance.colors = ipc::loadPalette(nlohmann::json::parse(colors), login.appearance.light);
-      }
+      auto login = loadConfig(mode);
       std::atomic_bool graphicsLost = false;
       GlSharedContext shared;
       shared.setGraphicsResetCallback([&](auto) { graphicsLost = true; });
       std::optional<AsyncTextureCache> images;
+      std::size_t pendingImages = 0;
       std::vector<AsyncTextureCache::ReadySubscription> preloads;
       // Decode only connected displays' login backgrounds while EGL and fonts start up.
-      // Each surface takes its own reference. A slow image must never delay the prompt.
+      // Each surface takes its own reference.
       if (mode == Mode::Login) {
         for (const auto& output : wayland.outputs()) {
           const auto& path = login.appearance.wallpaper(output.connectorName).image;
@@ -361,7 +369,11 @@ namespace greeter {
           }
           const ImageDecodeRequest request{.path = path};
           images->acquire(request);
-          preloads.push_back(images->subscribeReady(request, [&images, request](TextureHandle) {
+          ++pendingImages;
+          preloads.push_back(images->subscribeReady(request, [&images, &pendingImages, request](TextureHandle) {
+            if (pendingImages) {
+              --pendingImages;
+            }
             images->release(request);
           }));
         }
@@ -406,6 +418,10 @@ namespace greeter {
         });
       }
 
+      // Keep the manager's public background in place until the first login frame has its
+      // wallpaper. Slow or broken images must never block sign-in or the lock screen.
+      const auto imageDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(180);
+      const bool nativeLogin = mode == Mode::Login && std::getenv(pam::kLoginSocket);
       using State = SessionLock::State;
       std::vector<pollfd> fds;
       for (;;) {
@@ -441,7 +457,10 @@ namespace greeter {
         wayland.repeatTick();
         screen.update();
         Surface::drainPendingFrameWork();
-        Surface::drainPendingRenders();
+        const bool loading = nativeLogin && pendingImages && std::chrono::steady_clock::now() < imageDeadline;
+        if (!loading) {
+          Surface::drainPendingRenders();
+        }
         if (graphicsLost) {
           return EXIT_FAILURE;
         }
@@ -464,7 +483,15 @@ namespace greeter {
             timeout = std::min(timeout, t);
           }
         }
-        if (Surface::hasPendingFrameWork() || Surface::hasPendingRenders()) {
+        if (loading) {
+          timeout = std::min(
+              timeout,
+              static_cast<int>(
+                  std::max<std::int64_t>(0, ceil<milliseconds>(imageDeadline - steady_clock::now()).count())
+              )
+          );
+        }
+        if (Surface::hasPendingFrameWork() || (!loading && Surface::hasPendingRenders())) {
           timeout = 0;
         }
         if (wl_display_prepare_read(display) != 0) {
@@ -512,7 +539,7 @@ namespace greeter {
 int main(int argc, char** argv) {
   using namespace greeter;
   const std::string_view arg = argc == 2 ? argv[1] : "";
-  if ((arg != "--lock" && arg != "--login") || !inheritedConnection()) {
+  if (arg == "--handoff" ? ::geteuid() == 0 : ((arg != "--lock" && arg != "--login") || !inheritedConnection())) {
     std::fputs("Usage: pollen-greeter (--lock | --login) on an inherited Wayland connection\n", stderr);
     return EXIT_FAILURE;
   }
@@ -526,6 +553,9 @@ int main(int argc, char** argv) {
   std::signal(SIGPIPE, SIG_IGN);
   try {
     setApplicationIdentity({.name = "pollen-greeter", .envPrefix = "POLLEN_GREETER"});
+    if (arg == "--handoff") {
+      return writeHandoff(loadConfig(Mode::Login).appearance, stdout) ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
     return run(arg == "--lock" ? Mode::Lock : Mode::Login);
   } catch (const std::exception&) {
     std::fputs("pollen-greeter: Cannot display the secure prompt.\n", stderr);

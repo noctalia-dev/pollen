@@ -15,7 +15,7 @@ _greeter_lock_source = custom_target('greeter-session-lock-source',
 _greeter_inc = include_directories('src')
 _greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads'), dependency('tomlplusplus')]
 _greeter_login = files(
-  'src/appearance.cpp', 'src/login/config.cpp', 'src/login/greetd_client.cpp',
+  'src/appearance.cpp', 'src/login/config.cpp', 'src/login/greetd_client.cpp', 'src/login/handoff.cpp',
   'src/login/sessions.cpp', 'src/login/session_preferences.cpp', 'src/login/shared.cpp',
 )
 _greeter_login_args = []
@@ -35,6 +35,7 @@ _login_bindir = get_option('prefix') / get_option('bindir')
 _login_umbriel = get_option('greeter_umbriel')
 _login_umbriel = _login_umbriel == '' ? _login_bindir / 'umbriel' : _login_umbriel
 executable('pollen-login',
+  'src/manager/terminal.cpp', 'src/manager/handoff.cpp',
   'src/manager/main.cpp', 'src/manager/worker.cpp', 'src/manager/session.cpp',
   'src/login/sessions.cpp', 'src/auth/pam_conversation.cpp',
   include_directories: [_greeter_inc, include_directories('../toolkit')],

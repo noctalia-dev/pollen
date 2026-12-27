@@ -32,15 +32,15 @@ namespace {
         << '\n';
   }
 
-  void checkSession(const char* mode, bool accepted, bool opened, std::string_view expected) {
+  void checkSession(const char* mode, bool accepted, bool opened, std::string_view expected, int vt = 1) {
     std::ofstream("events").close();
     int sockets[2];
     TEST_CHECK(::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) == 0);
     {
       PamSession login(PamSession::Role::User, sockets[0]);
-      TEST_CHECK(login.authorize(user, "tty1", ".") == accepted);
-      TEST_CHECK(login.open(session, 1) == opened);
-      TEST_CHECK(!login.open(session, 1));
+      TEST_CHECK(login.authorize(user, "tty" + std::to_string(vt), ".") == accepted);
+      TEST_CHECK(login.open(session, vt) == opened);
+      TEST_CHECK(!login.open(session, vt));
       if (accepted) {
         pam::Frame info;
         TEST_CHECK(info.receive(sockets[1]) == pam::Read::Packet);
@@ -86,6 +86,9 @@ int main(int argc, char** argv) {
   checkSession("permit", true, false, "+O-");
   policy("permit");
   checkSession("permit", true, true, "+OC-");
+
+  policy("permit", "alternate");
+  checkSession("permit", true, true, "+OC-", 7);
 
   // A cancelled channel cannot authorize a session even when the PAM stack otherwise permits it.
   int sockets[2];

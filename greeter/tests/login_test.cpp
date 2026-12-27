@@ -1,6 +1,7 @@
 #include "login/config.h"
 #include "login/discovery.h"
 #include "login/greetd_client.h"
+#include "login/handoff.h"
 #include "login/shared.h"
 #include "pollen-desktop-ipc/login.h"
 #include "render/codecs/image_encoder.h"
@@ -81,6 +82,39 @@ namespace {
     g_autoptr(GMappedFile) mapping = g_mapped_file_new_from_fd(fd, FALSE, nullptr);
     TEST_CHECK(mapping);
     return g_mapped_file_get_bytes(mapping);
+  }
+
+  void handoffFrames() {
+    greeter::Appearance appearance;
+    appearance.colors.emplace().surface = rgba(0, 0, 0, 1);
+    appearance.fallback.color = rgba(1, 0, 0, 1);
+    const std::uint8_t rgbaBytes[] = {0, 255, 0, 128, 255, 0, 0, 0};
+    auto data = std::shared_ptr<GBytes>(g_bytes_new(rgbaBytes, sizeof(rgbaBytes)), g_bytes_unref);
+    appearance.wallpapers["DP-1"].pixels = std::make_shared<greeter::Pixels>(2, 1, data);
+    appearance.wallpapers["HDMI-A-1"].image = "/missing-wallpaper";
+    appearance.wallpapers[std::string(64, 'x')].color = rgba(1, 1, 1, 1);
+    auto* out = std::tmpfile();
+    TEST_CHECK(out && greeter::writeHandoff(appearance, out));
+    std::rewind(out);
+    const auto read = [out](std::string_view connector, std::initializer_list<std::uint32_t> expected) {
+      char name[64]{};
+      std::uint32_t dimensions[2]{};
+      TEST_CHECK(std::fread(name, sizeof(name), 1, out) == 1 && name[63] == 0 && connector == name);
+      TEST_CHECK(
+          std::fread(dimensions, sizeof(dimensions), 1, out) == 1
+          && dimensions[0] == expected.size()
+          && dimensions[1] == 1
+      );
+      for (const auto pixel : expected) {
+        std::uint32_t value{};
+        TEST_CHECK(std::fread(&value, sizeof(value), 1, out) == 1 && value == pixel);
+      }
+    };
+    read("", {0xffff0000U});
+    read("DP-1", {0xff008000U, 0xff000000U});
+    read("HDMI-A-1", {0xff000000U});
+    TEST_CHECK(std::fgetc(out) == EOF && std::feof(out));
+    TEST_CHECK(std::fclose(out) == 0);
   }
 
   void sharedAppearance(const fs::path& root) {
@@ -730,6 +764,7 @@ int main() {
   char root[] = "/tmp/pollen-login-XXXXXX";
   TEST_CHECK(::mkdtemp(root));
   TEST_CHECK(::setenv("XDG_DATA_DIRS", root, 1) == 0);
+  handoffFrames();
   sharedAppearance(root);
   loginAppearance(root);
   accounts();

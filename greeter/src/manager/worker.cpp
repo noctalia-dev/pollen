@@ -8,28 +8,14 @@
 #include <cstdlib>
 #include <fcntl.h>
 #include <grp.h>
-#include <linux/vt.h>
 #include <print>
 #include <sys/ioctl.h>
 #include <sys/prctl.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 
 namespace greeter::manager {
-  bool activeVT() {
-    // A logout hangs up descriptors for the old controlling terminal. Always open it afresh.
-    const int fd = ::open("/dev/tty0", O_RDWR | O_CLOEXEC | O_NOCTTY);
-    if (fd < 0) {
-      return false;
-    }
-    vt_stat state{};
-    const bool active = ::ioctl(fd, VT_GETSTATE, &state) == 0 && state.v_active == kVT;
-    ::close(fd);
-    return active;
-  }
-
   namespace {
-    const auto tty = "tty" + std::to_string(kVT);
-
     bool prepare(const Identity& user, char** environment, const char* socket) {
       if (!environment || ::clearenv() != 0 || ::setenv("PATH", "/usr/local/bin:/usr/bin:/bin", 1) != 0) {
         return false;
@@ -65,14 +51,16 @@ namespace greeter::manager {
           && ::setenv("SHELL", user.shell.c_str(), 1) == 0;
     }
 
-    [[noreturn]] void
-    launch(pid_t parent, const Identity& user, const Session& session, char** environment, const char* socket) {
+    [[noreturn]] void launch(
+        pid_t parent, const Identity& user, const Session& session, char** environment, const char* socket,
+        const Target& target
+    ) {
       ::signal(SIGTERM, SIG_DFL);
       ::signal(SIGINT, SIG_DFL);
-      const int terminal = ::open(("/dev/" + tty).c_str(), O_NOCTTY | O_RDWR | O_CLOEXEC);
+      const int terminal = ::open(("/dev/" + target.tty()).c_str(), O_NOCTTY | O_RDWR | O_CLOEXEC);
       if (terminal < 0
           || ::setsid() < 0
-          || !activeVT()
+          || activeTerminal() != target.vt
           || ::ioctl(terminal, TIOCSCTTY, 0) < 0
           || ::dup2(terminal, STDIN_FILENO) < 0
           || ::close_range(3, ~0U, 0) < 0
@@ -81,7 +69,8 @@ namespace greeter::manager {
           || ::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0
           || ::getppid() != parent
           || ::chdir(user.home.c_str()) != 0
-          || !prepare(user, environment, socket)) {
+          || !prepare(user, environment, socket)
+          || ::setenv("UMBRIEL_HANDOFF_SOCKET", target.handoff.c_str(), 1) != 0) {
         ::_exit(126);
       }
       std::vector<char*> args;
@@ -94,11 +83,12 @@ namespace greeter::manager {
       ::_exit(127);
     }
 
-    bool run(PamSession& pam, const Identity& user, const Session& session, int control, const char* socket = nullptr) {
+    bool
+    run(PamSession& pam, const Identity& user, const Session& session, int control, const Target& target,
+        const char* socket = nullptr) {
       const pid_t supervisor = ::getppid();
       const auto current = identity(user.name);
       if (stopping
-          || !activeVT()
           || !current
           || current->uid != user.uid
           || current->gid != user.gid
@@ -106,20 +96,29 @@ namespace greeter::manager {
           || ::initgroups(user.name.c_str(), user.gid) != 0
           || ::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0
           || ::getppid() != supervisor
-          || !pam.open(session, kVT)
+          || ::chown(target.handoff.c_str(), user.uid, static_cast<gid_t>(-1)) != 0
+          || !pam.open(session, target.vt)
           || stopping) {
         std::fputs("pollen-login: session setup failed\n", stderr);
+        return false;
+      }
+      Control go{};
+      const Prepared prepared{user.uid, socket != nullptr || session.id == "pollen"};
+      if (::send(control, &prepared, sizeof(prepared), MSG_NOSIGNAL) != sizeof(prepared)
+          || ::recv(control, &go, sizeof(go), 0) != sizeof(go)
+          || go != Control::Launch
+          || stopping) {
         return false;
       }
       const pid_t parent = ::getpid();
       const pid_t child = ::fork();
       if (child == 0) {
-        launch(parent, user, session, pam.environment(), socket);
+        launch(parent, user, session, pam.environment(), socket, target);
       }
       if (child < 0) {
         return false;
       }
-      if (socket && ::send(control, &child, sizeof(child), MSG_NOSIGNAL) != sizeof(child)) {
+      if (::send(control, &child, sizeof(child), MSG_NOSIGNAL) != sizeof(child)) {
         stopping = 1;
       }
       ::close(control);
@@ -143,15 +142,15 @@ namespace greeter::manager {
     }
   } // namespace
 
-  bool runGreeter(int control, const Identity& user, const std::string& path) {
+  bool runGreeter(int control, const Identity& user, const std::string& path, const Target& target) {
     const Session greeter{
         .cmd = {POLLEN_LOGIN_UMBRIEL, "--greeter", POLLEN_LOGIN_UI}, .env = {"XDG_SESSION_TYPE=wayland"}
     };
     PamSession pam(PamSession::Role::Greeter, -1);
-    return pam.authorize(user, tty) && run(pam, user, greeter, control, path.c_str());
+    return pam.authorize(user, target.tty()) && run(pam, user, greeter, control, target, path.c_str());
   }
 
-  bool runLogin(int control, uid_t greeter, int client) {
+  bool runLogin(int control, uid_t greeter, int client, const Target& target) {
     using namespace greeter::pam;
     Frame account;
     if (account.receive(client) != Read::Packet || account.kind() != Kind::Account) {
@@ -161,8 +160,8 @@ namespace greeter::manager {
     PamSession transaction(PamSession::Role::User, client);
     if (!user
         || user->uid == greeter
-        || !transaction.authorize(*user, tty)
-        || !activeVT()
+        || !transaction.authorize(*user, target.tty())
+        || activeTerminal() != kVT
         || !awaitingPeer(client)
         || !sendFrame(client, Kind::Ready, {})) {
       return false;
@@ -183,7 +182,7 @@ namespace greeter::manager {
     }
     selected->cmd.front() = executable->string();
     const auto authorized = Control::Authorized;
-    if (!activeVT()
+    if (activeTerminal() != kVT
         || !awaitingPeer(client)
         || ::send(control, &authorized, sizeof(authorized), MSG_NOSIGNAL) != sizeof(authorized)
         || !sendFrame(client, Kind::Result, kSuccess)) {
@@ -191,10 +190,10 @@ namespace greeter::manager {
     }
     ::close(client);
     Control go{};
-    // The supervisor releases this worker only once the greeter and its PAM session have exited.
-    if (::recv(control, &go, sizeof(go), 0) != sizeof(go) || go != Control::Launch) {
+    // Only the supervisor can advance a verified attempt into PAM session setup.
+    if (::recv(control, &go, sizeof(go), 0) != sizeof(go) || go != Control::Prepare) {
       return false;
     }
-    return run(transaction, *user, *selected, control);
+    return run(transaction, *user, *selected, control, target);
   }
 } // namespace greeter::manager
