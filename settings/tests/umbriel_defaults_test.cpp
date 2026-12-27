@@ -10,6 +10,56 @@ namespace {
   using namespace pollen;
   using umbriel::Json;
 
+  void environmentOverrides() {
+    Model model;
+    const auto& field = setting(kEnvironment);
+    TEST_CHECK(std::ranges::contains(search("environment variables"), field.id, &SearchHit::settingId));
+    const VariableMap base{{"BROWSER", "firefox"}, {"EDITOR", "kate"}};
+    const VariableMap saved{{"EDITOR", "micro"}, {"EXTRA", "one=two"}};
+    const Json config{{field.id, base}}, overrides{{field.id, saved}};
+    const auto inherited = umbriel::readValue(config, field.id, field);
+    const auto local = umbriel::readValue(overrides, field.id, field);
+    TEST_CHECK(inherited && local && model.state.load(field.id, *inherited, *local));
+    const auto* state = model.state.find(field.id);
+    TEST_CHECK(state->inherited == ConfigValue{base} && model.get(field) == Value{saved});
+
+    // Reset EDITOR, remove EXTRA and add two literal strings without copying BROWSER into the override.
+    VariableMap edited;
+    edited["_EMPTY"] = "";
+    edited["TEST_2"] = "  a=b '$HOME'\nline two  ";
+    TEST_CHECK(model.set(field, edited));
+    TEST_CHECK(state->pending() && state->overrideValue);
+    const auto patch = encode(*state->overrideValue);
+    TEST_CHECK((patch == Json{{"_EMPTY", ""}, {"TEST_2", edited.at("TEST_2")}}));
+    auto set = Json::object(), unset = Json::array();
+    auto concurrent = overrides;
+    concurrent[field.id]["OTHER"] = "kept";
+    TEST_CHECK(umbriel::changes(overrides, Json{{field.id, patch}}, concurrent, set, unset));
+    TEST_CHECK((set == Json{{"environment._EMPTY", ""}, {"environment.TEST_2", edited.at("TEST_2")}}));
+    TEST_CHECK(unset == Json::array({"environment.EDITOR", "environment.EXTRA"}));
+    model.state.discard(Storage::Compositor);
+    TEST_CHECK(model.get(field) == Value{saved} && !state->pending());
+    TEST_CHECK(model.resetPage(field.page) && model.get(field) == field.initial && !state->overrideValue);
+    TEST_CHECK(state->inherited == ConfigValue{base});
+    model.state.discard(Storage::Compositor);
+    TEST_CHECK(model.state.load(field.id, base, base));
+    TEST_CHECK(model.set(field, VariableMap{{"BROWSER", "firefox"}}));
+    TEST_CHECK((state->overrideValue == ConfigValue{VariableMap{{"BROWSER", "firefox"}}}));
+    TEST_CHECK(model.set(field, VariableMap{}) && !state->overrideValue);
+
+    for (const auto* name : {"", "1INVALID", "A.B", "HAS SPACE", "A=B", "DISPLAY", "UMBRIEL_SOCKET"}) {
+      auto invalid = base;
+      invalid[name] = "test";
+      TEST_CHECK(!model.set(field, invalid));
+    }
+    TEST_CHECK(!umbriel::readValue(Json{{field.id, {{"NOT_TEXT", 1}}}}, field.id, field));
+    TEST_CHECK(!model.set(field, VariableMap{{"BROWSER", std::string("a\0b", 3)}, {"EDITOR", "kate"}}));
+    TEST_CHECK(model.get(field) == field.initial);
+    Model fresh;
+    TEST_CHECK(fresh.set(field, saved) && fresh.set(field, VariableMap{}));
+    TEST_CHECK(!fresh.changed(field) && !fresh.state.pending(Storage::Compositor));
+  }
+
   std::size_t keybindIndex(const KeybindStore& store, std::string_view keys) {
     const auto& items = store.items();
     const auto it = std::ranges::find(items, keys, &Keybind::trigger);
@@ -296,6 +346,7 @@ int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
   loadActions(umbrielActions());
+  environmentOverrides();
   checkKeybinds();
   checkScratchpads();
   checkNamedScratchpads();

@@ -5,6 +5,7 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <format>
 #include <map>
 
 namespace pollen {
@@ -110,7 +111,7 @@ namespace pollen {
         for (std::size_t i = 0; i < field.choices.size(); ++i) {
           const auto& detail = field.widget->labels[i];
           if (matches(detail) || matches(field.choices[i])) {
-            options.push_back({widget.type, label + " · " + detail, widget.icon, field.choices[i]});
+            options.push_back({widget.type, std::format("{} · {}", label, detail), widget.icon, field.choices[i]});
           }
         }
       }

@@ -5,6 +5,7 @@
 #include "core/input/keybind_matcher.h"
 #include "dialogs/dialogs.h"
 #include "features/apps/startup_view.h"
+#include "features/environment/view.h"
 #include "features/widgets/widget_labels.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/bluetooth.h"
@@ -15,6 +16,8 @@
 #include "test_check.h"
 #include "ui/controls/drag_source.h"
 #include "ui/controls/drop_zone.h"
+#include "ui/controls/scroll_view.h"
+#include "ui/controls/selectable_label.h"
 #include "ui/drag_drop_controller.h"
 #include "ui/font_control.h"
 #include "ui/option_section.h"
@@ -22,6 +25,7 @@
 #include "ui_test_renderer.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 using namespace pollen;
@@ -229,6 +233,62 @@ namespace {
     TEST_CHECK(!reorderMove("move-widget", "bar.start", "bar.end|0"));
     TEST_CHECK(!reorderMove("move-widget", "bar.start|1x", "bar.end|0"));
     TEST_CHECK(!reorderMove("move-widget", "bar.start|", "bar.end|0"));
+  }
+
+  void environmentControls() {
+    UiTestRenderer renderer;
+    InputDispatcher input;
+    Dialogs dialogs({input, [] {}, [] {}, [] {}});
+    auto root = ui::box({.width = 740, .height = 640});
+    SettingsState state;
+    const VariableMap base{{"BROWSER", "firefox"}, {"EDITOR", "kate"}};
+    const VariableMap local{{"EDITOR", "micro"}, {"LONG_VARIABLE_NAME_FOR_TESTING", "one=two words"}};
+    TEST_CHECK(state.load(kEnvironment, base, local));
+    const auto build = [&] {
+      auto block = parts::column();
+      environment::addControls(*block, dialogs, *state.find(kEnvironment), [&](VariableMap next) {
+        TEST_CHECK(state.set(kEnvironment, next));
+      });
+      block->setSize(420, 400);
+      block->layout(renderer);
+      return block;
+    };
+    const auto activate = [](Node& row, std::size_t index) {
+      child<Button>(row, index).inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+    };
+    auto view = build();
+    const auto value = [&](std::size_t row) -> Label& { return child<Label>(child<Flex>(*view, row), 1); };
+    TEST_CHECK(value(0).x() == value(1).x() && value(1).x() == value(3).x());
+    TEST_CHECK(value(1).text() == "firefox" && value(2).text() == "micro");
+    activate(child<Flex>(child<Flex>(*view, 2), 2), 1);
+    view = build();
+    TEST_CHECK(value(2).text() == "kate" && value(3).text() == "one=two words");
+    activate(child<Flex>(child<Flex>(*view, 3), 2), 1);
+    view = build();
+    TEST_CHECK(!state.find(kEnvironment)->overrideValue && view->children().size() == 4);
+
+    TEST_CHECK(setenv("POLLEN_VIEWER_TEST_ONLY", "sample value", 1) == 0);
+    activate(*view->children().back(), 1);
+    dialogs.sync(*root, renderer);
+    TEST_CHECK(dialogs.visible() && input.focusedArea());
+    for (const auto key : std::u32string_view(U"pollen_viewer_test_only")) {
+      input.focusedArea()->dispatchKey(key, key, 0, true);
+    }
+    dialogs.sync(*root, renderer);
+    const auto& rows = dialogs.body()->content()->children();
+    TEST_CHECK(rows.size() == 2);
+    auto& line = *rows.back();
+    auto& detail = child<SelectableLabel>(child<Flex>(line, 0), 1);
+    TEST_CHECK(!detail.visible() && detail.label().text().empty());
+    input.focusedArea()->dispatchKey(XKB_KEY_Return, '\r', 0, true);
+    TEST_CHECK(!detail.visible());
+    activate(line, 1);
+    TEST_CHECK(detail.visible() && detail.label().text() == "sample value");
+    activate(line, 1);
+    TEST_CHECK(!detail.visible() && detail.label().text().empty());
+    dialogs.close();
+    dialogs.sync(*root, renderer);
+    TEST_CHECK(unsetenv("POLLEN_VIEWER_TEST_ONLY") == 0);
   }
 
   void startupControls() {
@@ -631,6 +691,7 @@ int main() {
   sectionNavigation();
   reorderChips();
   startupControls();
+  environmentControls();
   reorderDrops();
   dragDisplay();
   workspaceTiles();

@@ -6,6 +6,21 @@
 #include <stdexcept>
 
 namespace pollen {
+  namespace {
+    std::optional<Value> resolved(
+        const Setting& field, const std::optional<ConfigValue>& inherited, const std::optional<ConfigValue>& local
+    ) {
+      auto base = inherited ? displayValue(field, *inherited) : std::optional(field.initial);
+      if (!base) {
+        return base;
+      }
+      if (local) {
+        return displayValue(field, *local);
+      }
+      // The variable table overlays each edited name separately, even when both layers agree (environmentOverrides).
+      return field.id == kEnvironment ? std::optional(field.initial) : base;
+    }
+  } // namespace
 
   SettingsState::SettingsState() {
     for (const auto& field : settings()) {
@@ -31,15 +46,9 @@ namespace pollen {
       return false;
     }
     auto& [field, state] = it->second;
-    auto display = inherited ? displayValue(field, *inherited) : std::optional(field.initial);
+    auto display = resolved(field, inherited, overrideValue);
     if (!display) {
       return false;
-    }
-    if (overrideValue) {
-      display = displayValue(field, *overrideValue);
-      if (!display) {
-        return false;
-      }
     }
     state = {
         .inherited = std::move(inherited),
@@ -64,6 +73,7 @@ namespace pollen {
     // Umbriel includes its defaults in the inherited layer. The desktop drops redundant overrides itself.
     if (inherits(field, value)
         || (field.storage == Storage::Compositor
+            && field.id != kEnvironment
             && state.inherited
             && displayValue(field, *state.inherited) == value)) {
       return reset(id);
@@ -86,8 +96,7 @@ namespace pollen {
   void SettingsState::Entry::restore(const std::optional<ConfigValue>& value) {
     state.overrideValue = value;
     // Both layers were validated on load. A reset always follows the inherited layer.
-    const auto& effective = value ? value : state.inherited;
-    state.displayed = effective ? displayValue(field, *effective).value() : field.initial;
+    state.displayed = resolved(field, state.inherited, value).value();
   }
 
   bool SettingsState::reset(std::string_view id) {

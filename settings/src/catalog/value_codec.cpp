@@ -1,5 +1,6 @@
 #include "catalog/value_codec.h"
 
+#include "features/environment/variables.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/plugin_id.h"
 #include "render/core/color.h"
@@ -128,6 +129,9 @@ namespace pollen {
   }
 
   bool inherits(const Setting& field, const Value& value) {
+    if (const auto* variables = std::get_if<VariableMap>(&value)) {
+      return field.id == kEnvironment && variables->empty();
+    }
     if (field.storage == Storage::Desktop) {
       return value == Value{""}
       && (field.control == Control::FontFamily
@@ -154,6 +158,12 @@ namespace pollen {
 
   std::optional<ConfigValue> configValue(const Setting& field, const Value& value) {
     if (value.index() != field.initial.index() && !(field.rulePattern() && std::holds_alternative<StringList>(value))) {
+      return {};
+    }
+    if (const auto* variables = std::get_if<VariableMap>(&value)) {
+      if (environment::valid(*variables)) {
+        return *variables;
+      }
       return {};
     }
     if (const auto* flag = std::get_if<bool>(&value)) {
@@ -235,6 +245,12 @@ namespace pollen {
   }
 
   std::optional<Value> displayValue(const Setting& field, const ConfigValue& value) {
+    if (field.id == kEnvironment) {
+      if (const auto* variables = std::get_if<VariableMap>(&value); variables && environment::valid(*variables)) {
+        return *variables;
+      }
+      return {};
+    }
     if (field.storage == Storage::Desktop && std::holds_alternative<std::string>(field.initial)) {
       const auto* text = std::get_if<std::string>(&value);
       if (!text) {

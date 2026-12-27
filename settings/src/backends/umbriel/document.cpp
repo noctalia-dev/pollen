@@ -20,6 +20,12 @@ namespace pollen::umbriel {
         || (field.umbriel.emptyAbsent && node.is_string() && node.get_ref<const std::string&>().empty())) {
       return std::nullopt;
     }
+    if (field.id == kEnvironment) {
+      if (!node.is_object() || !std::ranges::all_of(node, &Json::is_string)) {
+        return std::unexpected("Invalid environment table");
+      }
+      return node.get<VariableMap>();
+    }
     if (node.is_boolean()) {
       return node.get<bool>();
     }

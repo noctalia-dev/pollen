@@ -10,6 +10,7 @@
 #include "features/apps/app_icon.h"
 #include "features/apps/startup_view.h"
 #include "features/cursors/picker.h"
+#include "features/environment/view.h"
 #include "features/scratchpads/scratchpad_controls.h"
 #include "features/widgets/widget_labels.h"
 #include "i18n/i18n.h"
@@ -204,6 +205,12 @@ namespace pollen {
         m_templates.addBuiltinControls(*block, s, [this, &s](StringList next) { change(s, std::move(next)); });
       } else if (home) {
         m_host.addHomeLayout(*block, s);
+      } else if (s.id == kEnvironment) {
+        environment::addControls(*block, m_page.dialogs, *m_page.model.state.find(s.id), [this, &s](VariableMap next) {
+          if (controlEnabled(s)) {
+            change(s, std::move(next));
+          }
+        });
       } else if (s.id == kAutostart) {
         startup::addControls(
             *block, std::get<StringList>(m_page.model.get(s)),

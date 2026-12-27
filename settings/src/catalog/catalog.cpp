@@ -459,6 +459,8 @@ namespace pollen {
               toggle("general.focus_on_activate", "layout", "window-behavior", O::Compositor, false),
               list(kAutostart, "startup", "when-you-sign-in", O::Compositor, {}).effect(Effect::Rebuild),
               toggle("general.show_cheatsheet", "startup", "when-you-sign-in", O::Compositor, true),
+              Setting(kEnvironment, "startup", "when-you-sign-in", O::Compositor, Control::List, VariableMap{})
+                  .effect(Effect::Rebuild),
               toggle("general.xwayland", "startup", "compatibility", O::Compositor, true),
               toggle("input.cursor.hide_when_typing", "pointer", "cursor", O::Compositor, false),
               choice("input.keyboard.track_layout", "keyboard", "layout", O::Compositor, {"Global", "Window"}, 0),

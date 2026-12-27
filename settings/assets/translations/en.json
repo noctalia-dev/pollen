@@ -75,6 +75,26 @@
       "error": "Could not change the audio device. Check the connection and try again.",
       "preset-error": "Could not load the preset. Check that EasyEffects is running."
     },
+    "environment": {
+      "add": "Add variable",
+      "edit": "Edit variable",
+      "remove": "Remove variable",
+      "name": "Name",
+      "value": "Value",
+      "hint": "Values are stored as plain text. Shell expressions like $HOME are kept literally.",
+      "invalid-name": "Use A–Z, a–z, digits and underscores. Start with a letter or underscore.",
+      "reserved": "Umbriel manages this variable.",
+      "duplicate": "This variable already exists. Edit it in the table.",
+      "view": "View inherited variables",
+      "inherited": "Inherited variables",
+      "inherited-hint": "These are the values Settings received when it started. Other apps may have different values.",
+      "search": "Search by variable name",
+      "no-results": "No matching variables.",
+      "show": "Show value",
+      "hide": "Hide value",
+      "empty": "Empty value",
+      "unset": "No longer set"
+    },
     "startup": {
       "add-command": "Add command",
       "edit-command": "Edit command",
@@ -1183,7 +1203,7 @@
           "title": "Sound"
         },
         "startup": {
-          "summary": "Manage startup apps, custom commands, lid actions and session options.",
+          "summary": "Manage startup apps, environment variables, lid actions and session options.",
           "title": "Startup & Session"
         },
         "tablet": {
@@ -2032,6 +2052,10 @@
           "description": "Display clocks and other widgets on the wallpaper.",
           "label": "Show desktop widgets"
         }
+      },
+      "environment": {
+        "label": "Environment variables",
+        "description": "Set variables for apps in your session. Sign out and back in to apply changes."
       },
       "events": {
         "lid-close": {

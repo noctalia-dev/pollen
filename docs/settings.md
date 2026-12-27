@@ -46,6 +46,14 @@ Apps can also install XDG autostart entries. These run independently of the list
 
 To disable a system entry for your account, copy its `.desktop` file from `/etc/xdg/autostart/` to `~/.config/autostart/` and set `Hidden=true` under `[Desktop Entry]`. Keep the same filename so your copy takes precedence. Remove your copy to use the system entry again.
 
+## Set environment variables
+
+Open **Settings → System → Startup & Session** and choose **Add variable**. Sign out and back in to apply changes. The table shows values in plain text, so keep secrets out of it. Apps receive the text exactly as entered, including `$HOME` or `~`.
+
+Editing a variable from [Umbriel’s configuration](reference/configuration.md#environment) creates an override. **Reset** restores the original value. **Remove** deletes a variable added in Settings.
+
+To check what Settings received at launch, choose **View inherited variables**. Search by name and use the eye button to reveal a value. Other apps may have different values.
+
 ## Manage local users
 
 Open **Settings → System → Users** or select your name in the sidebar. Under **Your account**, choose **Edit name**, **Change picture** or **Change password**. Your username stays the same when you edit your full name.

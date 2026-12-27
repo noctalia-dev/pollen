@@ -52,7 +52,8 @@ _settings_model = static_library('settings-model',
 
 _settings_controls = files('src/dialogs/dialog.cpp', 'src/dialogs/dialogs.cpp',
   'src/ui/slider_control.cpp', 'src/ui/font_control.cpp', 'src/ui/display_map.cpp',
-  'src/ui/reorder_chip.cpp', 'src/features/apps/startup_view.cpp', 'src/app/navigation.cpp')
+  'src/ui/reorder_chip.cpp', 'src/features/apps/startup_view.cpp', 'src/features/environment/view.cpp',
+  'src/app/navigation.cpp')
 
 pollen_settings_exe = executable('pollen-settings',
   'src/main.cpp',
