@@ -142,6 +142,8 @@ Provide the matching toolkit, Umbriel, an unprivileged greeter account and [both
 
 Use the target’s actual service names for local mounts, D-Bus and seat management. For runit, supply absolute paths to already enabled services. Provide a private `XDG_RUNTIME_DIR` for each account through PAM or the session manager. With seatd alone the distribution also needs to arrange session accounting and a user bus.
 
+The runit service retries after one second on the first failure. Further failures incur a five-second delay until the manager runs for 30 seconds. Time spent waiting for prerequisites does not count. A clean stop clears the retry history in the service’s `supervise` directory.
+
 ### Other supervisors
 
 With `-Dgreeter_init=custom`, provide a service that runs `<bindir>/pollen-login` in the foreground as root with no arguments. Keep the executable root-owned without setuid. The manager takes an exclusive lock in `/run/pollen-login.lock` and needs access to the Linux VTs, `/proc` and `/sys/class/tty/tty0/active`. It manages one local seat, `seat0`.

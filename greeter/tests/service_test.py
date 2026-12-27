@@ -112,8 +112,8 @@ class GreeterService(unittest.TestCase):
                     self.assertIn('exec /bin/logger', (service / 'log/run').read_text())
                     service = service / 'run'
                     for status in (0, 1):
-                        result = subprocess.run([service], env=dict(CHECK_STATUS=str(status)), text=True,
-                                                capture_output=True)
+                        result = subprocess.run([service], cwd=service.parent, env=dict(CHECK_STATUS=str(status)),
+                                                text=True, capture_output=True)
                         self.assertEqual(result.returncode, status)
                         self.assertIn('-w 30 check /run/service/dbus', result.stdout)
                         self.assertEqual('started' in result.stdout, status == 0)
@@ -134,6 +134,36 @@ depend
                     self.assertIn('depends-on: login.target', service.read_text())
                     self.assertIn(f'command = {stub}', service.read_text().splitlines())
                 self.assertNotIn('greetd', service.read_text())
+
+    def test_runit_retries(self):
+        self.meson('setup', 'build', '-Dgreeter_init=runit', '-Dgreeter_service_dir=/etc/sv',
+                   f'--bindir={self.root}')
+        self.install()
+        service = self.stage / 'etc/sv/pollen-login'
+        (service / 'supervise').mkdir()
+        # Give the staged hooks a deterministic clock and record delays without sleeping.
+        for script in (service / 'run', service / 'finish'):
+            script.write_text(script.read_text().replace('/proc/uptime', './uptime'))
+        for name, body in [('pollen-login', 'exit 1'), ('sleep', 'echo "$1"')]:
+            stub = self.root / name
+            stub.write_text('#!/bin/sh\n' + body + '\n')
+            stub.chmod(0o755)
+        env = dict(os.environ, PATH=f'{self.root}:{os.environ["PATH"]}')
+
+        def attempt(start, stop, delay, code=1, signal=0):
+            (service / 'uptime').write_text(f'{start} 0.00\n')
+            self.assertEqual(subprocess.run(['./run'], cwd=service, env=env).returncode, 1)
+            (service / 'uptime').write_text(f'{stop} 0.00\n')
+            result = subprocess.run(['./finish', str(code), str(signal)], cwd=service, env=env,
+                                    check=True, capture_output=True, text=True)
+            self.assertEqual(result.stdout.strip(), delay, result.stderr)
+
+        attempt('1.00', '2.00', '1', -1, 9)
+        attempt('3.50', '33.49', '5')
+        attempt('38.50', '39.00', '5', -1, 9)
+        attempt('44.00', '74.00', '1')
+        attempt('75.00', '76.00', '', 0)
+        attempt('77.00', '78.00', '1')
 
     def test_invalid_options(self):
         for option, message in [('user=root', 'unprivileged'), ('group=root', 'unprivileged'),
