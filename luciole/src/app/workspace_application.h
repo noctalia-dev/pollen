@@ -7,7 +7,7 @@
 #include "app/operation_hub.h"
 #include "app/page/browser_page.h"
 #include "app/palette_watcher.h"
-#include "app/window_move_gesture.h"
+#include "app/tab_strip.h"
 #include "browser/tab_workspace.h"
 #include "config/state_store.h"
 #include "core/timer_manager.h"
@@ -24,19 +24,8 @@
 // Set by SIGHUP, SIGINT, SIGTERM and Ctrl+Q; every window closes and the main loop stops once it is non-zero.
 extern volatile std::sig_atomic_t g_stopRequested;
 
-class WorkspaceApplication {
+class WorkspaceApplication : private TabStripHost {
   static constexpr std::size_t pageLimit = 64;
-  struct TabBar {
-    ScrollView* scroll = nullptr;
-    Button* newTabButton = nullptr;
-    std::vector<std::pair<luciole::TabId, Button*>> buttons;
-    std::map<luciole::TabId, Button*> closeButtons;
-    luciole::TabId selected = 0;
-    // The selected tab while the other pane has focus.
-    luciole::TabId unfocused = 0;
-    float revealedWidth = 0;
-    std::vector<std::pair<luciole::TabId, std::string>> labels;
-  };
   struct Host {
     luciole::WindowId id;
     luciole::WindowSurface surface;
@@ -47,11 +36,6 @@ class WorkspaceApplication {
     double backgroundOpacity = -1.0;
     std::unique_ptr<Node> toolbar;
     Node* toolbarNode = nullptr;
-    Flex* strip = nullptr;
-    std::array<TabBar, 2> bars;
-    bool refreshStrip = true;
-    Flex* stripActions = nullptr;
-    Button* splitButton = nullptr;
     InputArea* divider = nullptr;
     InputArea* previewDivider = nullptr;
     Box* previewResizeLine = nullptr;
@@ -59,6 +43,7 @@ class WorkspaceApplication {
     Box* dialogBackdrop = nullptr;
     // The window's only scene input: tab strip, chrome and every mounted page share it.
     InputDispatcher dispatcher;
+    TabStrip tabs;
     // Page that took the last pointer event outside the tab strip, 0 for the strip; a held button stays with it.
     luciole::TabId pointerPage = 0;
     TooltipPresenter* tooltip = nullptr;
@@ -66,27 +51,10 @@ class WorkspaceApplication {
     std::string title = "Luciole";
     std::vector<luciole::TabId> mounted;
     luciole::TabId chromeOwner = 0;
-    std::optional<luciole::TabId> pressedTab;
-    float pressX = 0, pressY = 0;
-    // Where the press landed inside the pressed tab, so its dragged copy keeps that point under the pointer.
-    float grabX = 0, grabY = 0;
-    // A dragged tab's copy that follows the pointer, and the marker where it will land.
-    Flex* tabGhost = nullptr;
-    Label* tabGhostLabel = nullptr;
-    Box* tabDropMarker = nullptr;
-    // Scrolls the tab bar while a dragged tab or hovered pointer is held near either end of it.
-    Timer tabEdgeScroll;
-    Timer tabHoverDelay;
-    int tabHoverDirection = 0;
-    // A left press on empty tab strip, until it becomes a window move.
-    WindowMoveGesture stripMove;
     // The xdg_toplevel resize edges under the pointer while it rests on the window's resize border, 0 elsewhere.
     std::uint32_t resizeEdges = 0;
-    bool tabDrag = false, resizing = false, closed = false;
+    bool resizing = false, closed = false;
     bool visibleOnOutput = true;
-    bool decorated = false;
-    bool stripVisible = true;
-    bool paneTabs = false;
     float pointerX = 0, pointerY = 0;
     float resizeStart = 0.5F;
     std::optional<int> previewDragWidth;
@@ -96,7 +64,11 @@ class WorkspaceApplication {
     Node* chooserFooter = nullptr;
     std::unique_ptr<Node> pendingFooter;
     std::unique_ptr<FileChooserSession> chooser;
-    Host(luciole::WindowId value, WaylandConnection& connection) : id(value), surface(connection) {}
+    Host(
+        luciole::WindowId value, WaylandConnection& connection, TabStripHost& tabHost, luciole::TabWorkspace& model,
+        const luciole::BrowserSettings& settings
+    )
+        : id(value), surface(connection), tabs(tabHost, model, settings, value, surface, dispatcher) {}
   };
 
 public:
@@ -126,7 +98,6 @@ public:
 
 private:
   void clearExternalDrops();
-  static void dispatch(InputDispatcher& dispatcher, const PointerEvent& event);
   luciole::WindowId newWindow(std::unique_ptr<FileChooserSession> chooser = nullptr);
   // A detached tab already owns its page and can skip the capacity check in newWindow().
   luciole::WindowId createNativeWindow(std::unique_ptr<FileChooserSession> chooser = nullptr);
@@ -143,11 +114,11 @@ private:
       luciole::WindowId window, luciole::TabId id, std::optional<luciole::Location> location, luciole::TabId previous,
       PageSource source
   );
-  void select(luciole::WindowId window, luciole::TabId tab);
-  void defer(
+  void selectTab(luciole::WindowId window, luciole::TabId tab) override;
+  void deferTab(
       luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command,
       std::optional<luciole::Location> location = std::nullopt
-  );
+  ) override;
   void execute(
       luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command,
       const std::optional<luciole::Location>& destination
@@ -162,36 +133,10 @@ private:
   // Tracks the pointer on the resize border of a window Luciole decorates; a left press there resizes the window.
   // True when it consumed the event.
   bool resizeBorderPointer(Host& host, BrowserPage& active, const PointerEvent& event);
-  // A pending move from an empty tab strip press; true when it consumed the event.
-  bool stripMovePointer(Host& host, const PointerEvent& event);
-  // Motion and release of a press held on a tab: reorders it, or detaches it into a new window. True when handled.
-  bool tabDragPointer(Host& host, const PointerEvent& event, float x, float y);
-  static TabBar* barAt(Host& host, float x, float y);
-  static TabBar* dragBar(Host& host);
-  std::optional<std::pair<luciole::Location, LayoutRect>>
-  tabDestination(Host& host, float x, float y, luciole::TabId source = 0) const;
-  // The position a dropped tab takes among the target pane's tabs.
-  static std::size_t tabDropIndex(const TabBar& bar, luciole::TabId tab, float x);
-  // True when a tab of `host` dropped at `y` opens in a new window rather than moving within the strip.
-  bool tabDetaches(const Host& host, float y) const;
-  // How far the tab bar scrolls per step while a dragged tab or hovered pointer is held near its ends; 0 elsewhere.
-  float tabEdgeScrollSpeed(Host& host) const;
-  // Starts or stops scrolling the tab bar for the dragged tab's or the resting pointer's position.
-  void updateTabEdgeScroll(Host& host);
-  // Starts the dwell timer for edge-hover scrolling.
-  void updateTabHoverScroll(Host& host);
-  // Cancels pending dwell delay or active edge-hover scroll.
-  void cancelTabHoverScroll(Host& host);
-  // Handles pointer events over the tab strip. Returns true when consumed.
-  bool stripPointer(Host& host, const PointerEvent& event, float x, float y);
-  // Adds the dragged tab's copy and its drop marker to the window's scene.
-  static void buildTabDrag(Host& host);
-  // Shows the dragged tab's copy under the pointer and, while it would reorder, the marker where it lands.
-  void layoutTabDrag(Host& host, Renderer& renderer) const;
-  void tabMenu(Host& host, luciole::TabId tab, float x, float y);
-  void rebuildStrip(Host& host, const luciole::TabWindow& window);
-  void rebuildBar(Host& host, TabBar& bar, const luciole::TabPane& pane);
-  void layoutBars(Host& host, Renderer& renderer, const luciole::TabWindow& window) const;
+  void showTabMenu(luciole::WindowId window, luciole::TabId tab, float x, float y) override;
+  std::string tabTitle(luciole::TabId tab) const override;
+  std::optional<luciole::Location> tabLocation(luciole::TabId tab) const override;
+  LayoutRect paneTabBounds(luciole::TabId page) const override;
   // With browser.show_folder_in_title, names the window after its active pane's tab label; otherwise "Luciole".
   // FileChooser windows keep the title their request asked for.
   void syncWindowTitle(Host& host);
