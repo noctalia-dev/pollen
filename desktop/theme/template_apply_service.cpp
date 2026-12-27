@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <ranges>
@@ -627,7 +628,7 @@ namespace pollen::desktop::theme {
     for (const auto& gtk : gtkTemplates) {
       std::vector<std::filesystem::path> files;
       for (const auto& manifest : manifests) {
-        files.append_range(gtkExtensionFiles(manifest, gtk));
+        std::ranges::copy(gtkExtensionFiles(manifest, gtk), std::back_inserter(files));
       }
       if (!syncGtkExtensions(gtk, files)) {
         kLog.warn("cannot update the {} extensions", gtk);

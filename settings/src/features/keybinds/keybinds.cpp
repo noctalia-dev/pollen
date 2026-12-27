@@ -10,6 +10,7 @@
 #include <cctype>
 #include <format>
 #include <initializer_list>
+#include <iterator>
 #include <map>
 #include <ranges>
 #include <set>
@@ -179,7 +180,7 @@ namespace pollen {
 
   void loadActions(std::vector<ActionInfo> umbriel) {
     catalog = std::move(umbriel);
-    catalog.append_range(desktopActions());
+    std::ranges::copy(desktopActions(), std::back_inserter(catalog));
     catalogLoaded = true;
   }
 

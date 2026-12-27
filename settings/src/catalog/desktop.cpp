@@ -335,8 +335,9 @@ namespace pollen {
           .shape(WireShape::StringOrList)
           .effect(Effect::Rebuild);
     }
-    out.append_range(
-        std::vector<Setting>{
+    out.insert(
+        out.end(),
+        {
             toggle("theme.sync_color_scheme", "appearance", "color-style", O::Shell, true),
             colorPicker("shell.app_icon_color", "appearance", "interface", O::Shell, ""),
             choice("shell.icon_theme", "appearance", "interface", O::Shell, {""})

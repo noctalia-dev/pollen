@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <iterator>
 #include <memory>
 #include <set>
 
@@ -152,7 +153,7 @@ namespace pollen::cursors {
           return result;
         }
         if (g_file_test((directory / "index.theme").c_str(), G_FILE_TEST_IS_REGULAR)) {
-          pending.append_range(icon_theme::parseIndexTheme(directory.string()).second);
+          std::ranges::copy(icon_theme::parseIndexTheme(directory.string()).second, std::back_inserter(pending));
         }
       }
     }

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <ranges>
 
 namespace pollen {
@@ -167,7 +168,7 @@ namespace pollen {
       if (!target) {
         return false;
       }
-      target->members.append_range(group.members | std::views::as_rvalue);
+      std::ranges::move(group.members, std::back_inserter(target->members));
     } else {
       editableGroups().push_back(std::move(group));
     }
@@ -193,7 +194,7 @@ namespace pollen {
       target->members.erase(target->members.begin() + static_cast<std::ptrdiff_t>(*member));
     } else {
       const auto token = items[index];
-      items.insert_range(items.erase(pos), group->members);
+      items.insert(items.erase(pos), group->members.begin(), group->members.end());
       if (!set(setting(lane), std::move(items))) {
         return false;
       }
@@ -431,7 +432,7 @@ namespace pollen {
         resetField(id);
       }
     }
-    actionEdits.insert_range(actions | std::views::keys);
+    std::ranges::copy(actions | std::views::keys, std::inserter(actionEdits, actionEdits.end()));
     actions.clear();
   }
 

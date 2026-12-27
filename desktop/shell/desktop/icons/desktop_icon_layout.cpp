@@ -267,7 +267,7 @@ void DesktopIconLayout::arrange(
   if (grid.m_output == m_preferred) {
     m_automatic.clear();
   }
-  unplaced.append_range(displaced);
+  unplaced.insert(unplaced.end(), displaced.begin(), displaced.end());
   Cell next;
   const auto nextFree = [&] {
     while (grid.m_slots.contains(next)) {
@@ -537,7 +537,7 @@ bool DesktopIconLayout::combine(
     m_groups.push_back({std::move(name), {anchor}});
     it = std::prev(m_groups.end());
   }
-  it->members.append_range(incoming);
+  it->members.insert(it->members.end(), incoming.begin(), incoming.end());
   reconcileFiles(files);
   saveCurrent(files);
   return true;

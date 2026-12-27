@@ -63,8 +63,9 @@ namespace pollen {
     static const auto all = [] {
       std::vector<Setting> result;
       addPaletteSettings(result);
-      result.append_range(
-          std::vector<Setting>{
+      result.insert(
+          result.end(),
+          {
               range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%")
                   .effect(Effect::Theme)
                   .desktopPercent()
@@ -136,7 +137,7 @@ namespace pollen {
               toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true),
           }
       );
-      result.append_range(inStorage(
+      auto bar = inStorage(
           Storage::Bar,
           {
               list("bar.start", "bars", "widget-sections", O::Shell, {"launcher", "wallpaper", "workspaces"}),
@@ -184,9 +185,11 @@ namespace pollen {
               range("bar.widget_background.padding", "bars", "widget-backgrounds", O::Shell, 6, 0, 48, 1, " px"),
               range("bar.widget_background.opacity", "bars", "widget-backgrounds", O::Shell, 100, 0, 100, 1, "%"),
           }
-      ));
-      result.append_range(
-          std::vector<Setting>{
+      );
+      result.insert(result.end(), bar.begin(), bar.end());
+      result.insert(
+          result.end(),
+          {
 
               toggle("desktop_icons.enabled", "desktop-icons", "desktop-icons", O::Shell, false).asEssential(),
               segmented(
