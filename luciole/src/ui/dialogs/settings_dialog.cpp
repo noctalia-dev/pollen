@@ -49,7 +49,7 @@ namespace {
     }
     return choices;
   }
-  // Like Noctalia's settings rows: every row is at least one control tall, so toggle, slider, dropdown and stepper
+  // Every row is at least one control tall, so toggle, slider, dropdown and stepper
   // rows share one height whatever their control measures; descriptions grow a row past it.
   constexpr float kRowPaddingV = 2.0F;
   std::vector<int> widths(int minimum, int maximum, bool automatic = false) {
@@ -710,20 +710,25 @@ template <class T>
 Select* SettingsDialog::addChoice(
     luciole::PreferenceKey<T> key, const std::string& title, const Choices<T>& choices, const std::string& subtitle
 ) {
-  auto control = std::make_unique<Select>();
-  auto* select = control.get();
   std::vector<std::string> options;
   options.reserve(choices.size());
   for (const auto& choice : choices) {
     options.push_back(choice.first);
   }
-  select->setOptions(std::move(options));
-  select->setMinWidth(180.0F);
-  select->setMaxWidth(180.0F);
-  select->setFontSize(Style::fontSizeCaption);
-  select->setOnSelectionChanged([this, key, choices](std::size_t index, std::string_view) {
-    send(key, std::optional<T>(choices[index].second));
-  });
+  Select* select = nullptr;
+  auto control = ui::select(
+      {.out = &select,
+       .options = std::move(options),
+       .fontSize = Style::fontSizeCaption,
+       .onSelectionChanged = [this, key, choices](
+                                 std::size_t index, std::string_view
+                             ) { send(key, std::optional<T>(choices[index].second)); },
+       .configure =
+           [](Select& item) {
+             item.setMinWidth(180.0F);
+             item.setMaxWidth(180.0F);
+           }}
+  );
   const auto show = [select, choices](const T& value) {
     const auto found = std::ranges::find(choices, value, &Choices<T>::value_type::second);
     select->setSelectedIndexSilently(static_cast<std::size_t>(found - choices.begin()));
@@ -764,11 +769,13 @@ void SettingsDialog::addToolbar() {
 }
 
 void SettingsDialog::addTerminal() {
-  auto control = std::make_unique<Input>();
+  auto control = ui::input(
+      {.placeholder = i18n::tr("settings.option.automatic"),
+       .minLayoutWidth = 180.0F,
+       .width = 180.0F,
+       .height = Style::controlHeight}
+  );
   auto* input = control.get();
-  input->setMinLayoutWidth(180.0F);
-  input->setSize(180.0F, Style::controlHeight);
-  input->setPlaceholder(i18n::tr("settings.option.automatic"));
   const auto commit = [this, input] {
     const auto value = input->value();
     if (value != m_current.terminalCommand) {
@@ -976,13 +983,19 @@ void SettingsDialog::addNumber(
     luciole::PreferenceKey<int> key, const std::string& title, const std::vector<int>& values, std::string suffix,
     const std::string& subtitle
 ) {
-  auto control = std::make_unique<Stepper>();
+  auto control = ui::stepper(
+      {.minValue = values.front(),
+       .maxValue = values.back(),
+       .step = 16,
+       .valueSuffix = std::move(suffix),
+       .onValueCommitted = [this, key](int value) { send(key, std::optional(value)); },
+       .configure =
+           [](Stepper& item) {
+             item.setMinWidth(180.0F);
+             item.setMaxWidth(180.0F);
+           }}
+  );
   auto* stepper = control.get();
-  stepper->setMinWidth(180.0F);
-  stepper->setMaxWidth(180.0F);
-  stepper->setRange(values.front(), values.back());
-  stepper->setStep(16);
-  stepper->setValueSuffix(std::move(suffix));
   stepper->setOnValueChanged([this, key, stepper, values](int value) {
     const int previous = luciole::preferenceValue(m_current, key);
     if (key == P::GridIconSize && !std::ranges::contains(values, value)) {
@@ -996,7 +1009,6 @@ void SettingsDialog::addNumber(
       stepper->setValue(value > previous ? 160 : 0);
     }
   });
-  stepper->setOnValueCommitted([this, key](int value) { send(key, std::optional(value)); });
   const auto show = [stepper](int value) {
     if (stepper->value() != value || !stepper->valueField()->inputArea()->focused()) {
       stepper->setValue(value);
@@ -1010,11 +1022,8 @@ void SettingsDialog::addFraction(
     const std::string& subtitle, std::function<void(double)> onPreview
 ) {
   Label* percent = nullptr;
-  auto slider = std::make_unique<Slider>();
+  auto slider = ui::slider({.minValue = 0.0, .maxValue = maximum, .step = step, .flexGrow = 1.0F});
   auto* control = slider.get();
-  control->setRange(0.0, maximum);
-  control->setStep(step);
-  control->setFlexGrow(1.0F);
   const auto showPercent = [](Label* label, double value) {
     label->setText(std::format("{}%", std::lround(value * 100)));
   };

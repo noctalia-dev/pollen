@@ -191,13 +191,17 @@ public:
     );
     row->addChild(std::move(topRow));
 
-    auto bar = std::make_unique<ProgressBar>();
-    bar->setFrameSize(0.0F, kProgressHeight);
-    bar->setTrack(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
-    bar->setRadius(kProgressHeight * 0.5F);
-    bar->setHitTestVisible(false);
-    state->bar = bar.get();
-    row->addChild(std::move(bar));
+    row->addChild(
+        ui::progressBar(
+            {.out = &state->bar,
+             .track = colorSpecFromRole(ColorRole::SurfaceContainerHigh),
+             .radius = kProgressHeight * 0.5F,
+             .configure = [](ProgressBar& bar) {
+               bar.setFrameSize(0.0F, kProgressHeight);
+               bar.setHitTestVisible(false);
+             }}
+        )
+    );
     return row;
   }
 
@@ -280,18 +284,20 @@ luciole::DiskUsageView::DiskUsageView(FileIconCache& icons, DiskUsageChartMode i
   m_focusArea = focusArea.get();
   addChild(std::move(focusArea));
 
-  auto modeSwitch = std::make_unique<Segmented>();
-  modeSwitch->addOption(i18n::tr("disk-usage.chart.sunburst"), "chart-donut");
-  modeSwitch->addOption(i18n::tr("disk-usage.chart.treemap"), "chart-treemap");
-  modeSwitch->setSelectedIndex(initialMode == DiskUsageChartMode::Treemap ? 1U : 0U);
-  modeSwitch->setOnChange([this](std::size_t idx) {
-    const auto mode = idx == 1U ? DiskUsageChartMode::Treemap : DiskUsageChartMode::Sunburst;
-    m_chart->setMode(mode);
-    if (m_callbacks.chartModeChanged) {
-      m_callbacks.chartModeChanged(mode);
-    }
-  });
-  m_modeSwitch = modeSwitch.get();
+  auto modeSwitch = ui::segmented(
+      {.out = &m_modeSwitch,
+       .options =
+           {{{.label = i18n::tr("disk-usage.chart.sunburst"), .glyph = "chart-donut", .tooltip = {}},
+             {.label = i18n::tr("disk-usage.chart.treemap"), .glyph = "chart-treemap", .tooltip = {}}}},
+       .selectedIndex = initialMode == DiskUsageChartMode::Treemap ? 1U : 0U,
+       .onChange = [this](std::size_t idx) {
+         const auto mode = idx == 1U ? DiskUsageChartMode::Treemap : DiskUsageChartMode::Sunburst;
+         m_chart->setMode(mode);
+         if (m_callbacks.chartModeChanged) {
+           m_callbacks.chartModeChanged(mode);
+         }
+       }}
+  );
 
   auto header = ui::row(
       {.align = FlexAlign::Center, .gap = Style::spaceSm, .padding = Style::spaceMd},
@@ -399,12 +405,6 @@ luciole::DiskUsageView::DiskUsageView(FileIconCache& icons, DiskUsageChartMode i
       )
   );
 
-  auto list = std::make_unique<VirtualListView>();
-  list->setAdapter(m_adapter.get());
-  list->setItemGap(2.0F);
-  list->setFlexGrow(1.0F);
-  m_list = list.get();
-
   auto listPane = ui::column(
       {.out = &m_listPane,
        .align = FlexAlign::Stretch,
@@ -413,9 +413,9 @@ luciole::DiskUsageView::DiskUsageView(FileIconCache& icons, DiskUsageChartMode i
        .styleRadius = Style::radiusMd,
        .border = colorSpecFromRole(ColorRole::OutlineVariant),
        .borderWidth = Style::borderWidth,
-       .width = 320.0F}
+       .width = 320.0F},
+      ui::virtualListView({.out = &m_list, .itemGap = 2.0F, .adapter = m_adapter.get(), .flexGrow = 1.0F})
   );
-  listPane->addChild(std::move(list));
 
   auto chart = std::make_unique<DiskUsageChart>(DiskUsageChart::Callbacks{
       .onHover =
@@ -457,10 +457,6 @@ luciole::DiskUsageView::DiskUsageView(FileIconCache& icons, DiskUsageChartMode i
 }
 
 void luciole::DiskUsageView::buildFooter() {
-  auto spinner = std::make_unique<Spinner>();
-  spinner->setSpinnerSize(20.0F);
-  m_spinner = spinner.get();
-
   auto emptyPane = ui::column(
       {.out = &m_emptyPane,
        .align = FlexAlign::Center,
@@ -496,7 +492,7 @@ void luciole::DiskUsageView::buildFooter() {
   );
   // Constant height whether or not Move to Trash shows, so selecting never resizes and reflows the chart.
   statusBar->setMinHeight(kFooterButtonHeight + Style::spaceSm * 2.0F);
-  statusBar->addChild(std::move(spinner));
+  statusBar->addChild(ui::spinner({.out = &m_spinner, .spinnerSize = 20.0F}));
   statusBar->addChild(
       ui::label(
           {.out = &m_statusText,

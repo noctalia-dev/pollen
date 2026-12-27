@@ -141,14 +141,15 @@ luciole::SidebarTreeView::SidebarTreeView() : m_adapter(std::make_unique<Adapter
            .height = 24}
       )
   );
-  auto grid = std::make_unique<VirtualGridView>();
-  m_grid = grid.get();
-  grid->setFlexGrow(1);
-  grid->setColumns(1);
-  grid->setSquareCells(false);
-  grid->setCellHeight(luciole::kSideListRowHeight);
-  grid->setRowGap(4);
-  grid->setAdapter(m_adapter.get());
+  auto grid = ui::virtualGridView(
+      {.out = &m_grid,
+       .columns = 1,
+       .cellHeight = luciole::kSideListRowHeight,
+       .squareCells = false,
+       .rowGap = 4.0F,
+       .adapter = m_adapter.get(),
+       .flexGrow = 1.0F}
+  );
   grid->focusArea()->setTabFocusKey("sidebar-tree");
   grid->focusArea()->setRetainsFocusOnPointerRelease(true);
   grid->scrollView().setScrollbarInside(true);
