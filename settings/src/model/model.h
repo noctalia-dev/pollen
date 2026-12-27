@@ -242,7 +242,8 @@ namespace pollen {
     BarGroup* editGroup(std::string_view token);
     std::string_view selectWidgetLayout(std::string_view bar, std::string_view name, const std::string& monitor);
     std::string widgetType(std::string_view name) const;
-    std::string addWidget(std::string type);
+    std::string addWidget(std::string type, std::string choice = {});
+    const Value* widgetOverride(std::string_view name, const std::string& id, bool underlying) const;
     void selectWidget(std::string name) { m_selectedWidget = std::move(name); }
     const std::string& selectedWidget() const { return m_selectedWidget; }
     bool canSelectWidgetScope(const std::string& scope) const;
@@ -298,6 +299,7 @@ namespace pollen {
     struct WidgetType {
       std::string type, label, icon;
       bool text, iconCapable, actions;
+      std::string detailId;
     };
     std::vector<WidgetType> widgetTypes;
     struct HomeControl {
@@ -334,7 +336,6 @@ namespace pollen {
     std::string_view widgetLane(std::string_view name, const std::string& scope) const;
     const BarWidget* scopedWidget(std::string_view name) const;
     BarWidget& editWidget();
-    const Value* widgetOverride(std::string_view name, const std::string& id, bool underlying) const;
     const Value& widgetValue(const Setting& field, bool underlying) const;
     void resetWidgetField(const Setting& field);
     void resetSurfaceField(const Setting& field);

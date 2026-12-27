@@ -2,6 +2,7 @@
 
 #include "i18n/i18n.h"
 #include "model/model.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <map>
@@ -73,6 +74,51 @@ namespace pollen {
     return widget.label.empty() || widget.label == widget.type ? i18n::tr("settings.widgets.unknown") : widget.label;
   }
 
+  struct PickerOption {
+    std::string value, label, icon, choice;
+  };
+
+  inline std::vector<PickerOption>
+  matchingPickerOptions(const Model& model, std::string_view target, std::string_view search) {
+    const auto query = StringUtils::normalizeForSearch(search);
+    std::vector<PickerOption> options;
+    const auto matches = [&](std::string_view text) { return StringUtils::normalizeForSearch(text).contains(query); };
+    if (Model::isHomeColumn(target)) {
+      for (const auto& entry : model.homeControls) {
+        if (model.canAddHomeControl(entry)) {
+          const auto kind = i18n::tr(entry.tile ? "settings.control-center.tile" : "settings.control-center.card");
+          auto label = entry.label + " · " + kind;
+          if (query.empty() || matches(label) || matches(entry.id)) {
+            options.push_back({entry.id, std::move(label), entry.icon});
+          }
+        }
+      }
+    } else {
+      options.reserve(model.widgetTypes.size());
+      for (const auto& widget : model.widgetTypes) {
+        const auto label = widgetLabel(widget);
+        if (query.empty() || matches(label) || matches(widget.type)) {
+          options.push_back({widget.type, label, widget.icon});
+        }
+        if (query.empty() || widget.detailId.empty()) {
+          continue;
+        }
+        const auto& field = setting(widget.detailId);
+        if (field.widget->dynamicChoices) {
+          continue;
+        }
+        for (std::size_t i = 0; i < field.choices.size(); ++i) {
+          const auto& detail = field.widget->labels[i];
+          if (matches(detail) || matches(field.choices[i])) {
+            options.push_back({widget.type, label + " · " + detail, widget.icon, field.choices[i]});
+          }
+        }
+      }
+    }
+    std::ranges::sort(options, {}, &PickerOption::label);
+    return options;
+  }
+
   struct WidgetOption {
     std::string label, icon;
   };
@@ -80,12 +126,30 @@ namespace pollen {
   // Number distinct instances in the visible layout, including members of groups.
   inline auto widgetOptions(const Model& model) {
     std::map<std::string_view, WidgetOption> options;
-    std::map<std::string, std::vector<WidgetOption*>> byType;
+    std::map<std::string, std::vector<WidgetOption*>> byLabel;
     const auto add = [&](const std::string& name) {
       auto [it, inserted] = options.try_emplace(name);
-      if (inserted) {
-        byType[model.widgetType(name)].push_back(&it->second);
+      if (!inserted) {
+        return;
       }
+      const auto type = std::ranges::find(model.widgetTypes, model.widgetType(name), &Model::WidgetType::type);
+      auto& option = it->second;
+      if (type == model.widgetTypes.end()) {
+        option = {i18n::tr("settings.widgets.unknown"), "apps"};
+      } else {
+        option = {widgetLabel(*type), type->icon};
+        if (!type->detailId.empty()) {
+          const auto& field = setting(type->detailId);
+          const auto* value = model.widgetOverride(name, field.id, false);
+          const auto& detail = std::get<std::string>(value ? *value : field.initial);
+          if (!detail.empty() && !(field.widget->dynamicChoices && field.initial == Value{detail})) {
+            const auto choice = std::ranges::find(field.choices, detail);
+            option.label +=
+                " · " + (choice == field.choices.end() ? detail : field.widget->labels[choice - field.choices.begin()]);
+          }
+        }
+      }
+      byLabel[option.label].push_back(&option);
     };
     for (const auto& slot : barSlots) {
       for (const auto& name : std::get<StringList>(model.get(slot.id))) {
@@ -98,14 +162,11 @@ namespace pollen {
         }
       }
     }
-    for (const auto& [type, instances] : byType) {
-      const auto it = std::ranges::find(model.widgetTypes, type, &Model::WidgetType::type);
-      const bool known = it != model.widgetTypes.end();
-      const auto label = known ? widgetLabel(*it) : i18n::tr("settings.widgets.unknown");
-      for (std::size_t i = 0; i < instances.size(); ++i) {
-        *instances[i] = {
-            instances.size() == 1 ? label : label + " " + std::to_string(i + 1), known ? it->icon : "apps"
-        };
+    for (const auto& [label, instances] : byLabel) {
+      if (instances.size() > 1) {
+        for (std::size_t i = 0; i < instances.size(); ++i) {
+          instances[i]->label = label + " " + std::to_string(i + 1);
+        }
       }
     }
     return options;

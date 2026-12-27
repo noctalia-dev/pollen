@@ -52,7 +52,7 @@ namespace pollen {
 
   private:
     Dialog pickerDialog(const std::string& target);
-    void selectType(const std::string& target, std::string type);
+    void selectType(const std::string& target, std::string type, std::string choice);
     void showEditor();
     void addMouseActions(Flex& content, bool primaryOnly = false);
     void addDisplayScope(Flex& content, float contentWidth, bool widget);

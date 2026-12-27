@@ -1,6 +1,7 @@
 #include "backends/config_document.h"
 #include "backends/desktop/bar_value.h"
 #include "backends/desktop/bars.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -179,6 +180,11 @@ namespace pollen {
       for (const auto& spec : type.at("fields")) {
         try {
           if (auto field = widgetField(name, spec)) {
+            if (lookup(type, ipc::kWidgetDetail) == field->widgetKey
+                && std::holds_alternative<std::string>(field->initial)
+                && !field->widget->secret) {
+              model.widgetTypes.back().detailId = field->id;
+            }
             fields->push_back(std::move(*field));
           }
         } catch (const Json::exception&) {

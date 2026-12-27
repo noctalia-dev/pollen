@@ -92,6 +92,7 @@ namespace settings {
       std::string_view icon;
       std::array<std::string_view, 5> essential;
       WidgetCapabilities capabilities;
+      std::string_view detailField;
       std::string_view (*type)();
       schema::WidgetSettingSchema (*schemaFields)();
       std::vector<WidgetSettingSpec> (*presentedSettingSpecs)();
@@ -111,12 +112,14 @@ namespace settings {
 
     template <auto DefinitionAccessor>
     constexpr TypedWidgetDefinitionProjection projectWidgetDefinition(
-        std::string_view icon, std::array<std::string_view, 5> essential, WidgetCapabilities capabilities = {}
+        std::string_view icon, std::array<std::string_view, 5> essential, WidgetCapabilities capabilities = {},
+        std::string_view detailField = {}
     ) {
       return TypedWidgetDefinitionProjection{
           .icon = icon,
           .essential = essential,
           .capabilities = capabilities,
+          .detailField = detailField,
           .type = [] { return DefinitionAccessor().type; },
           .schemaFields = [] { return DefinitionAccessor().schemaFields(); },
           .presentedSettingSpecs = [] { return DefinitionAccessor().presentedSettingSpecs(); },
@@ -142,7 +145,7 @@ namespace settings {
             "wave-sine", {"width", "bands", "show_wave"}, {.text = false, .icon = false}
         ),
         projectWidgetDefinition<batteryWidgetDefinition>(
-            "battery", {"device", "display_mode", "show_label", "label_content"}
+            "battery", {"device", "display_mode", "show_label", "label_content"}, {}, "device"
         ),
         projectWidgetDefinition<bluetoothWidgetDefinition>(
             "bluetooth", {"show_label", "hide_when_no_connected_device"}
@@ -153,7 +156,7 @@ namespace settings {
         projectWidgetDefinition<caffeineWidgetDefinition>("coffee", indicatorFields),
         projectWidgetDefinition<clipboardWidgetDefinition>("clipboard", buttonFields),
         projectWidgetDefinition<clockWidgetDefinition>(
-            "clock", {"format", "timezone", "vertical_format"}, {.icon = false}
+            "clock", {"format", "timezone", "vertical_format"}, {.icon = false}, "timezone"
         ),
         projectWidgetDefinition<colorPickerWidgetDefinition>("color-picker", buttonFields),
         projectWidgetDefinition<controlCenterWidgetDefinition>("adjustments-horizontal", buttonFields),
@@ -184,7 +187,7 @@ namespace settings {
             "space", {"length", "expand"}, {.text = false, .icon = false, .actions = false}
         ),
         projectWidgetDefinition<sysmonWidgetDefinition>(
-            "chart-line", {"stat", "visualization", "show_value", "show_glyph"}
+            "chart-line", {"stat", "visualization", "show_value", "show_glyph"}, {}, "stat"
         ),
         projectWidgetDefinition<dockWidgetDefinition>(
             "layout-bottombar", {"pinned", "show_running", "combine_by_app", "appearance"}
@@ -194,7 +197,7 @@ namespace settings {
         projectWidgetDefinition<trayWidgetDefinition>(
             "dots", {"drawer", "pinned", "hidden", "hide_passive"}, {.text = false}
         ),
-        projectWidgetDefinition<volumeWidgetDefinition>("volume", {"device", "show_glyph", "show_label"}),
+        projectWidgetDefinition<volumeWidgetDefinition>("volume", {"device", "show_glyph", "show_label"}, {}, "device"),
         projectWidgetDefinition<wallpaperWidgetDefinition>("photo", buttonFields),
         projectWidgetDefinition<weatherWidgetDefinition>("cloud", {"show_condition", "show_temperature", "max_length"}),
         projectWidgetDefinition<workspacesWidgetDefinition>(
@@ -339,6 +342,7 @@ namespace settings {
           .label = tr("settings.widgets.names." + i18n::keySegment(type)),
           .icon = std::string(widget.icon),
           .capabilities = widget.capabilities,
+          .detailField = widget.detailField,
       });
     }
     for (const auto& entry : registry.entriesOfKind(scripting::PluginEntryKind::Widget)) {

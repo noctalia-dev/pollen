@@ -8,7 +8,6 @@
 #include "ui/controls/collapsible.h"
 #include "ui/controls/drop_zone.h"
 #include "ui/controls/input.h"
-#include "ui/controls/list_editor.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
 #include "ui/item_state.h"
@@ -280,31 +279,6 @@ namespace pollen {
         return i18n::tr("settings.widgets.disabled-caption", "name", caption);
       }
       return caption;
-    }
-
-    std::vector<ListEditorOption>
-    matchingPickerOptions(const Model& model, std::string_view target, std::string_view search) {
-      const auto query = StringUtils::normalizeForSearch(search);
-      std::vector<ListEditorOption> options;
-      if (Model::isHomeColumn(target)) {
-        for (const auto& entry : model.homeControls) {
-          if (model.canAddHomeControl(entry)) {
-            const auto kind = i18n::tr(entry.tile ? "settings.control-center.tile" : "settings.control-center.card");
-            options.push_back({entry.id, entry.label + " · " + kind, entry.icon});
-          }
-        }
-      } else {
-        options.reserve(model.widgetTypes.size());
-        for (const auto& widget : model.widgetTypes) {
-          options.push_back({widget.type, widgetLabel(widget), widget.icon});
-        }
-      }
-      std::erase_if(options, [&](const ListEditorOption& option) {
-        return !StringUtils::normalizeForSearch(option.label).contains(query)
-            && !StringUtils::normalizeForSearch(option.value).contains(query);
-      });
-      std::ranges::sort(options, {}, &ListEditorOption::label);
-      return options;
     }
   } // namespace
 
@@ -773,7 +747,10 @@ namespace pollen {
                     }
                     list.addChild(
                         ui::actionItem(
-                            std::move(tile), [this, target, type = option.value] { selectType(target, type); },
+                            std::move(tile),
+                            [this, target, type = option.value, choice = option.choice] {
+                              selectType(target, type, choice);
+                            },
                             std::move(actions)
                         )
                     );
@@ -783,7 +760,7 @@ namespace pollen {
             .submit =
                 [this, target](std::string_view query) {
                   if (const auto options = matchingPickerOptions(m_host.model, target, query); !options.empty()) {
-                    selectType(target, options.front().value);
+                    selectType(target, options.front().value, options.front().choice);
                   }
                 },
             .gap = Style::spaceXs,
@@ -793,7 +770,7 @@ namespace pollen {
     };
   }
 
-  void WidgetsEditor::selectType(const std::string& target, std::string type) {
+  void WidgetsEditor::selectType(const std::string& target, std::string type, std::string choice) {
     if (!m_host.canEditDesktop()) {
       return;
     }
@@ -822,7 +799,7 @@ namespace pollen {
     }
     if (target.starts_with(desktop::ipc::kGroupTokenPrefix)) {
       if (auto* group = m_host.model.editGroup(target)) {
-        group->members.push_back(m_host.model.addWidget(std::move(type)));
+        group->members.push_back(m_host.model.addWidget(std::move(type), std::move(choice)));
         saveGroup();
         openGroup();
       }
@@ -830,7 +807,7 @@ namespace pollen {
     }
     const auto& field = setting(target);
     auto items = std::get<StringList>(m_host.model.get(field));
-    items.push_back(m_host.model.addWidget(std::move(type)));
+    items.push_back(m_host.model.addWidget(std::move(type), std::move(choice)));
     if (m_host.model.set(field, std::move(items))) {
       m_host.dialogs.close();
       m_host.config.commit(field);

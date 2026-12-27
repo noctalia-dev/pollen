@@ -23,6 +23,8 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 
 You can also middle-click a widget on the bar to open its settings directly. On a Dock icon, middle-click closes a window instead, so use a workspace label or an empty spot in the dock.
 
+Search **Add widget** for a reading such as `RAM` or `CPU temperature`, or for `microphone`. Choose a result to add a System monitor or Volume widget with that option already selected.
+
 Changes apply immediately. Turn off **Enabled** to hide a widget without losing its place or settings. To turn it back on, click it under **Widgets**. The reset arrow beside its name restores that instance’s settings without removing it from the bar.
 
 Removing the last copy of a widget created in Settings discards its settings. Widgets defined in configuration files are preserved.

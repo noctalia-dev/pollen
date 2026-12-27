@@ -776,6 +776,9 @@ namespace {
           {"plugin", widget.plugin},
           {"capabilities", {{"text", caps.text}, {"icon", caps.icon}, {"actions", caps.actions}}},
       };
+      if (!widget.detailField.empty()) {
+        row[pollen::desktop::ipc::kWidgetDetail] = widget.detailField;
+      }
       row["fields"] = std::move(fields);
       if (cacheable) {
         cached[type] = row;

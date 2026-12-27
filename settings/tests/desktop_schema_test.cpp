@@ -1,4 +1,5 @@
 #include "backends/desktop/store.h"
+#include "features/widgets/widget_labels.h"
 #include "model/model.h"
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/client.h"
@@ -26,6 +27,29 @@ int main(int argc, char** argv) {
   }
   Model model;
   TEST_CHECK(store.load(model));
+  {
+    auto layout = model;
+    const auto all = matchingPickerOptions(layout, "bar.end", "");
+    TEST_CHECK(std::ranges::none_of(all, [](const auto& item) { return !item.choice.empty(); }));
+    const auto ram = matchingPickerOptions(layout, "bar.end", "RAM");
+    const auto used = std::ranges::find(ram, "ram_used", &PickerOption::choice);
+    TEST_CHECK(used != ram.end());
+    const auto mic = matchingPickerOptions(layout, "bar.end", "microphone");
+    TEST_CHECK(mic.size() == 1 && mic.front().choice == "input");
+    const auto first = layout.addWidget(used->value, used->choice);
+    const auto second = layout.addWidget(used->value, used->choice);
+    const auto input = layout.addWidget(mic.front().value, mic.front().choice);
+    TEST_CHECK(layout.set(setting("bar.end"), StringList{first, second, input}));
+    const auto labels = widgetOptions(layout);
+    TEST_CHECK(labels.at(first).label == used->label + " 1");
+    TEST_CHECK(labels.at(second).label == used->label + " 2");
+    TEST_CHECK(labels.at(input).label == mic.front().label);
+    layout.selectWidget(second);
+    TEST_CHECK(layout.set(setting("widget.sysmon.stat"), std::string("cpu_temp")));
+    const auto changed = widgetOptions(layout);
+    TEST_CHECK(changed.at(first).label == used->label);
+    TEST_CHECK(changed.at(second).label.contains("CPU Temperature"));
+  }
   TEST_CHECK(model.builtinTemplates.size() == 1 && model.builtinTemplates.front().id == "gtk3");
   TEST_CHECK(model.builtinTemplates.front().name == "GTK 3");
   {

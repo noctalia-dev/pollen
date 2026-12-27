@@ -6,6 +6,7 @@ namespace pollen::desktop::ipc {
   inline constexpr std::string_view kGroupTokenPrefix = "group:";
   inline constexpr char kMonitorWidget[] = "widget";
   inline constexpr char kBarBaseline[] = "bar_baseline";
+  inline constexpr char kWidgetDetail[] = "detail_field";
   namespace group {
     inline constexpr char groups[] = "group";
     inline constexpr char id[] = "id";

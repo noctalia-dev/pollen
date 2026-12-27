@@ -26,6 +26,7 @@ namespace settings {
     std::string label;
     std::string icon;
     WidgetCapabilities capabilities;
+    std::string_view detailField;
     bool plugin = false;
   };
 

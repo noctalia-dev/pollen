@@ -284,13 +284,21 @@ namespace pollen {
     return false;
   }
 
-  std::string Model::addWidget(std::string type) {
+  std::string Model::addWidget(std::string type, std::string choice) {
     const auto base = barWidgetBase(type);
     std::string name = base;
     for (int i = 2; m_barWidgets.contains(name) || barReferencesWidget(m_bars, name); ++i) {
       name = base + "_" + std::to_string(i);
     }
-    m_barWidgets.emplace(name, BarWidget{.type = std::move(type), .added = true});
+    BarWidget widget{.type = std::move(type), .added = true};
+    if (!choice.empty()) {
+      const auto& id = std::ranges::find(widgetTypes, widget.type, &WidgetType::type)->detailId;
+      if (choice != std::get<std::string>(setting(id).initial)) {
+        widget.fields[id] = BarEdit::Set;
+        widget.values.emplace(id, std::move(choice));
+      }
+    }
+    m_barWidgets.emplace(name, std::move(widget));
     m_barsPending = true;
     return name;
   }
