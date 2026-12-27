@@ -5,7 +5,6 @@
 #include "fs/session/entry_reader.h"
 
 #include <gio/gio.h>
-#include <string>
 
 namespace {
   constexpr std::size_t kMaxRequests = 1024;
@@ -51,6 +50,19 @@ void luciole::CatalogueFacts::refresh(const std::vector<std::size_t>& indices) {
   if (!m_listing.rowsFrozen()) {
     queue();
   }
+}
+
+bool luciole::CatalogueFacts::refresh(const std::vector<std::string>& names, bool network) {
+  std::vector<std::size_t> rows;
+  for (const auto& name : names) {
+    const auto row = m_listing.findRow(name);
+    if (!row || (!network && m_listing.listing().entries.brief(*row).type == FileType::Directory)) {
+      return false;
+    }
+    rows.push_back(*row);
+  }
+  refresh(rows);
+  return true;
 }
 
 void luciole::CatalogueFacts::queue() {

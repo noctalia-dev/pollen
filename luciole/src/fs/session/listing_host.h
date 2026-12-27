@@ -22,8 +22,8 @@ namespace luciole {
     virtual void publishContentTypes(DirectoryEntries entries, bool pending) = 0;
     // Rows must not change under an active drag or an open menu.
     virtual bool rowsFrozen() const = 0;
-    // Rescans once the rows may change again.
-    virtual void refreshWhenUnfrozen() = 0;
+    // Rescans once the rows may change again; `invalidateFacts` also reads known facts of catalogue rows again.
+    virtual void refreshWhenUnfrozen(bool invalidateFacts) = 0;
 
   protected:
     ~ListingHost() = default;

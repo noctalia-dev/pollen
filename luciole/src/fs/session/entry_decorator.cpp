@@ -179,7 +179,7 @@ bool luciole::EntryDecorator::differs(const FollowedLinks& followed) const {
 void luciole::EntryDecorator::linksFollowed(FollowedLinks followed) {
   if (m_host.rowsFrozen()) {
     if (differs(followed)) {
-      m_host.refreshWhenUnfrozen();
+      m_host.refreshWhenUnfrozen(false);
     }
     return;
   }

@@ -10,6 +10,7 @@
 #include <glib.h>
 #include <memory>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -46,6 +47,9 @@ namespace luciole {
     // Reads the facts of these rows again if they have any.
     void refresh(const std::vector<std::size_t>& indices);
     void refreshAll() { refresh({m_recent.begin(), m_recent.end()}); }
+    // The same by name. Returns false, reading nothing, when one is not listed, or is a folder off the network,
+    // whose icon may have changed too.
+    bool refresh(const std::vector<std::string>& names, bool network);
     // Continues waiting requests when the loop is idle.
     void queue();
     // Continues requests to read facts again, which wait while the rows are frozen.
