@@ -12,6 +12,7 @@
 #include "browser/tab_workspace.h"
 #include "config/state_store.h"
 #include "core/timer_manager.h"
+#include "fs/drive_monitor.h"
 #include "fs/recent_files.h"
 #include "thumbnails/thumbnail_service.h"
 #include "ui/palette.h"

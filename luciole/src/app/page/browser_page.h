@@ -11,6 +11,7 @@
 #include "app/page/disk_usage_controller.h"
 #include "app/page/drag_drop_controller.h"
 #include "app/page/file_keyboard_controller.h"
+#include "app/page/file_pane.h"
 #include "app/page/folder_icon_controller.h"
 #include "app/page/folder_updates.h"
 #include "app/page/folder_view_controller.h"
@@ -19,9 +20,12 @@
 #include "app/page/mount_controller.h"
 #include "app/page/open_controller.h"
 #include "app/page/operations_controller.h"
+#include "app/page/page_actions.h"
 #include "app/page/page_context.h"
+#include "app/page/page_keyboard.h"
 #include "app/page/page_pointer.h"
 #include "app/page/page_popup.h"
+#include "app/page/page_settings.h"
 #include "app/page/pattern_controller.h"
 #include "app/page/preview_controller.h"
 #include "app/page/program_controller.h"
@@ -41,18 +45,14 @@
 #include "app/page/view_controller.h"
 #include "app/page/zoom_controller.h"
 #include "app/workspace_command.h"
-#include "app/workspace_layout.h"
 #include "browser/action_registry.h"
 #include "browser/browser_controller.h"
 #include "browser/folder_views.h"
 #include "browser/path_completion.h"
-#include "browser/selection_tools.h"
 #include "browser/tab_workspace.h"
 #include "clipboard/text_clipboard.h"
 #include "config/settings.h"
 #include "config/view_preference_writer.h"
-#include "core/timer_manager.h"
-#include "model/details_columns.h"
 #include "operations/template_catalog.h"
 #include "platform/desktop_integration.h"
 #include "platform/file_launcher.h"
@@ -65,23 +65,18 @@
 #include "ui/browser/file_icon.h"
 #include "ui/browser/file_tooltip.h"
 #include "ui/browser/file_view.h"
-#include "ui/browser/places_sidebar.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/input.h"
 #include "ui/controls/miller_view.h"
 #include "ui/controls/scroll_view.h"
-#include "ui/controls/separator.h"
 #include "ui/controls/tooltip_presenter.h"
 #include "wayland/text_input_service.h"
 #include "wayland/toplevel_surface.h"
 #include "wayland/wayland_connection.h"
 #include "xdg-shell-client-protocol.h"
 
-#include <array>
-#include <chrono>
 #include <cstdlib>
 #include <functional>
-#include <initializer_list>
 #include <memory>
 #include <string>
 #include <utility>
@@ -105,19 +100,14 @@ public:
   const luciole::BrowserController& browser() const;
   luciole::BrowserController& locationBrowser() override;
   const luciole::BrowserController& locationBrowser() const;
-  void focusMiller(std::size_t index, bool reveal = true) override;
-  // A FileChooser portal page: `open` receives every Open but a single folder, which still navigates; `cancel`
-  // receives an Escape nothing else consumed. Set before the scene is built.
-  struct ChooserHooks {
-    std::function<void(const std::vector<luciole::DirectoryEntry>&)> open;
-    std::function<void()> cancel;
-  };
+  void focusMiller(std::size_t index, bool reveal = true) override { m_pane.focusColumn(index, reveal); }
+  // Makes this a file picker page. Call it before the scene is built.
   void setChooser(ChooserHooks hooks);
   // Adds files a file picker returned to the shared recent list, as GTK's picker does.
   void rememberChosen(const std::vector<luciole::Location>& files);
   // Filters the page's browser and every Miller column; new columns copy their parent's filter.
   void setEntryFilter(const luciole::DirectoryModel::EntryFilter& filter);
-  bool choosing() const override;
+  bool choosing() const override { return m_keyboard.choosing(); }
 
   ~BrowserPage();
 
@@ -240,33 +230,30 @@ public:
   RevealController& reveals() override;
 
 private:
-  // The preview preference of this window kind: file picker windows remember theirs separately.
-  bool previewEnabled() const;
-  void togglePreview();
-  luciole::ActionContext actionContext() const;
-  luciole::ActionContext actionContextExcluding(const OperationJob* ignoreJob) const;
-  luciole::ActionRequest actionRequest(bool withTargets) const override;
-  luciole::ActionRequest requestFor(const std::vector<luciole::DirectoryEntry>& entries) const override;
+  luciole::ActionRequest actionRequest(bool withTargets) const override { return m_actions.request(withTargets); }
+  luciole::ActionRequest requestFor(const std::vector<luciole::DirectoryEntry>& entries) const override {
+    return m_actions.requestFor(entries);
+  }
   void openDiskUsage(const luciole::Location& location) override;
-  luciole::ActionState actionState(Action action, const luciole::ActionRequest& request) const override;
-  void dispatchAction(Action action) override;
-  void dispatchAction(Action action, const luciole::ActionRequest& request) override;
-  void
-  runAction(Action action, const luciole::ActionRequest& request, const std::vector<luciole::DirectoryEntry>& targets);
-  void copyFiles(Action action, const std::vector<luciole::DirectoryEntry>& targets);
-  void
-  copyPaths(Action action, const luciole::ActionRequest& request, const std::vector<luciole::DirectoryEntry>& targets);
-  void openTerminal(const luciole::Location& target);
-  void pinTargets(const std::vector<luciole::DirectoryEntry>& targets);
-  void unpinTargets(const std::vector<luciole::DirectoryEntry>& targets);
+  luciole::ActionState actionState(Action action, const luciole::ActionRequest& request) const override {
+    return m_actions.state(action, request);
+  }
+  void dispatchAction(Action action) override { m_actions.dispatch(action); }
+  void dispatchAction(Action action, const luciole::ActionRequest& request) override {
+    m_actions.dispatch(action, request);
+  }
 
   void actionError(std::string message) override;
   void setActionMessage(std::string message) override;
   void restorePlaceFocus(luciole::Location location) override;
 
-  bool targetsCurrent(const std::vector<luciole::DirectoryEntry>& targets) override;
-  bool requestCurrent(const luciole::ActionRequest& request, luciole::ActionScope scope) const override;
-  bool operationsBusy() const override;
+  bool targetsCurrent(const std::vector<luciole::DirectoryEntry>& targets) override {
+    return m_actions.targetsCurrent(targets);
+  }
+  bool requestCurrent(const luciole::ActionRequest& request, luciole::ActionScope scope) const override {
+    return m_actions.current(request, scope);
+  }
+  bool operationsBusy() const override { return m_actions.operationsBusy(); }
   std::vector<std::string> runningJobTitles() const override;
   PageJobs& jobs() override;
   bool visible() const override;
@@ -275,7 +262,7 @@ private:
   void prepareOverlay() override;
   Node& sceneRoot() override;
   ToolbarController& toolbar() override;
-  const luciole::BrowserSettings& settings() const override;
+  const luciole::BrowserSettings& settings() const override { return m_settings.value(); }
   bool hasOtherPane() const override;
   void requestWorkspace(
       WorkspaceCommand command, std::optional<luciole::Location> location, std::optional<luciole::ActionRequest> pending
@@ -283,17 +270,23 @@ private:
   void requestSync() override;
   float pointerX() const override;
   float pointerY() const override;
-  VirtualGridView* fileList() override;
-  Flex& filePane() override;
-  MillerView& millerView() override;
+  VirtualGridView* fileList() override { return m_pane.list(); }
+  Flex& filePane() override { return m_pane.root(); }
+  MillerView& millerView() override { return m_pane.columns(); }
   ViewController& view() override;
   float gridIconSize() const override;
   float rowIconSize() const override;
   void setRenamingEntry(std::optional<luciole::EntryId> entry, bool cancelGesture = false) override;
-  std::optional<LayoutRect> entryNameRect(luciole::EntryId id, float singleLineHeight) const override;
+  std::optional<LayoutRect> entryNameRect(luciole::EntryId id, float singleLineHeight) const override {
+    return m_pane.entryNameRect(id, singleLineHeight);
+  }
   void ensureNameColumnVisible() override;
-  bool canInlineRenameInCurrentFolder(const OperationJob* ignoreJob) const override;
-  bool canInlineRename(const luciole::DirectoryEntry& entry, const OperationJob* ignoreJob) const override;
+  bool canInlineRenameInCurrentFolder(const OperationJob* ignoreJob) const override {
+    return m_actions.canRenameInFolder(ignoreJob);
+  }
+  bool canInlineRename(const luciole::DirectoryEntry& entry, const OperationJob* ignoreJob) const override {
+    return m_actions.canRename(entry, ignoreJob);
+  }
   void refreshAfterRename(
       const luciole::Location& source, std::optional<luciole::Location> revealDestination = std::nullopt
   ) override;
@@ -306,20 +299,6 @@ private:
 
   void cancelDrag() override;
 
-  // Input: keyboard() runs these hooks and the controllers' hooks in a fixed order.
-  bool escapeGesture(const KeyboardEvent& event);
-  // Dispatches the first of `actions` whose table shortcut matches the key.
-  bool dispatchShortcut(const KeyboardEvent& event, std::initializer_list<Action> actions);
-  bool shortcutKey(const KeyboardEvent& event);
-  bool windowKey(const KeyboardEvent& event);
-  bool navigationKey(const KeyboardEvent& event, bool editing);
-  bool millerKey(const KeyboardEvent& event);
-  // Parent folder: the parent Miller column, a new column for the first column's parent, otherwise the parent
-  // folder, selecting the folder just left once it loads.
-  void leaveFolder();
-  // Back or forward through the column history in Column view, otherwise the folder history.
-  void navigateHistory(bool back);
-
   // Frame: prepareFrame() syncs the page and its controllers, then layoutFrame() lays them out.
   void syncBrowser();
   void prepareFrame(bool, bool layout);
@@ -327,8 +306,6 @@ private:
 
   // Scene.
   void buildScene();
-  void syncClockRefresh();
-  std::unique_ptr<Flex> buildFilePane();
 
   luciole::WindowSurface& popupParent() override;
   InputDispatcher& popupParentDispatcher() override;
@@ -350,7 +327,7 @@ private:
   luciole::WaylandTextClipboard& clipboard() override;
   luciole::WindowSurface& surface() override;
   InputDispatcher& dispatcher() override;
-  void focusFileList() override;
+  void focusFileList() override { m_pane.focus(); }
   void reportLocation();
 
   WaylandConnection& m_connection;
@@ -364,32 +341,22 @@ private:
   std::optional<luciole::Location> m_reportedLocation;
   bool m_launchPending = false;
   std::function<void()> m_locationChanged;
-  MillerView* m_millerView = nullptr;
-  VirtualGridView* m_regularList = nullptr;
-  bool m_millerFocusPending = false;
-  bool m_restartMiller = false;
   // The focused view's folder and model; a folder change within the same view resets the file view.
   std::optional<luciole::Location> m_viewLocation;
   const luciole::DirectoryModel* m_viewModel = nullptr;
-  const luciole::BrowserController* m_lastBrowser = nullptr;
-  luciole::ActivationMode m_activationMode = luciole::ActivationMode::DoubleClick;
   luciole::FileIconCache& m_icons;
   luciole::ThumbnailService& m_thumbnails;
   luciole::PreviewService m_preview{m_thumbnails};
   std::optional<luciole::Location> m_retiringPreview;
   bool m_thumbnailClearing = false;
   std::string m_thumbnailError;
-  std::uint64_t m_thumbnailRevision = 0;
-  std::uint64_t m_thumbnailContext = 0;
   luciole::FileViewAdapter m_listAdapter;
   luciole::FileViewAdapter m_gridAdapter;
   luciole::ViewPreferenceWriter& m_preferences;
-  luciole::BrowserSettings m_savedSettings;
   luciole::PinService& m_pins;
   luciole::FolderViewService* m_folderViews; // nullptr in file pickers, which keep their own sort and view mode.
   luciole::DriveMonitor& m_drives;
   luciole::FileLauncher m_launcher;
-  Flex* m_filePane = nullptr;
   OperationHub& m_hub;
   PageJobs m_jobs;
   DialogDropdown m_dialogDropdown{*this, m_connection, m_renderer};
@@ -458,8 +425,6 @@ private:
   luciole::WaylandTextClipboard& m_clipboard;
   luciole::TerminalLauncher m_terminal;
   luciole::PathCompletion m_siblingCompletion;
-  std::uint64_t m_visitSerial = 0;
-  Timer m_clockRefresh;
   Node* m_root = nullptr;
   std::unique_ptr<Node> m_detachedRoot;
   Flex* m_body = nullptr;
@@ -476,10 +441,7 @@ private:
   std::optional<luciole::ActionRequest> m_pendingWorkspaceRequest;
   std::function<void(luciole::JobId, bool)> m_operationRequest;
   std::optional<std::pair<luciole::JobId, bool>> m_pendingOperation;
-  ChooserHooks m_chooser;
-
   Flex* m_paneContentFrame = nullptr;
-  VirtualGridView* m_list = nullptr;
   Button* m_closePaneButton = nullptr;
   bool m_browserDirty = true;
   PagePopup m_popup{*this, m_connection, m_renderer, m_textInput, m_animations};
@@ -501,5 +463,81 @@ private:
        .textMenu = m_textMenu,
        .zoom = m_zoom}
   };
-  std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
+  FilePane m_pane{
+      *this,
+      m_connection,
+      m_browser,
+      m_miller,
+      {.list = m_listAdapter, .grid = m_gridAdapter},
+      m_icons,
+      m_thumbnails,
+      m_preferences,
+      {.header = m_detailsHeader,
+       .drags = m_dragDrop,
+       .keys = m_fileKeys,
+       .menus = m_menuController,
+       .renamer = m_renameController,
+       .statusBar = m_statusBar,
+       .view = m_view,
+       .zoom = m_zoom}
+  };
+  PageSettings m_settings;
+  PageActions m_actions{
+      *this,
+      m_workspaceId,
+      {.browser = m_browser, .miller = m_miller, .hub = m_hub, .pins = m_pins, .terminal = m_terminal},
+      {.about = m_aboutController,
+       .applicationChooser = m_applicationChooser,
+       .archive = m_archiveController,
+       .batchRename = m_batchRename,
+       .create = m_createController,
+       .diskUsage = m_diskUsageController,
+       .folderView = m_folderView,
+       .keys = m_fileKeys,
+       .locationBar = m_locationBar,
+       .menus = m_menuController,
+       .opener = m_opener,
+       .operations = m_operations,
+       .pane = m_pane,
+       .pattern = m_pattern,
+       .preview = m_previewController,
+       .programs = m_programs,
+       .properties = m_propertiesController,
+       .recent = m_recentController,
+       .renamer = m_renameController,
+       .settings = m_settings,
+       .settingsDialog = m_settingsController,
+       .shortcuts = m_shortcutsController,
+       .sidebar = m_sidebar,
+       .statusBar = m_statusBar,
+       .submenus = m_submenus,
+       .transfers = m_transferController,
+       .trash = m_trashController,
+       .view = m_view}
+  };
+  PageKeyboard m_keyboard{
+      *this,
+      m_connection,
+      m_miller,
+      {.archive = m_archiveController,
+       .dropdown = m_dialogDropdown,
+       .diskUsage = m_diskUsageController,
+       .drags = m_dragDrop,
+       .folderIcon = m_folderIconController,
+       .header = m_detailsHeader,
+       .keys = m_fileKeys,
+       .locationBar = m_locationBar,
+       .menus = m_menuController,
+       .pane = m_pane,
+       .pointer = m_pointer,
+       .preview = m_previewController,
+       .properties = m_propertiesController,
+       .renamer = m_renameController,
+       .settings = m_settingsController,
+       .shortcuts = m_shortcutsController,
+       .sidebar = m_sidebar,
+       .textMenu = m_textMenu,
+       .trash = m_trashController,
+       .zoom = m_zoom}
+  };
 };
