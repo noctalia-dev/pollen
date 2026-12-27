@@ -136,6 +136,11 @@ void luciole::FolderMeasures::watchedChanged(EntryId id) {
       slot.service.cancel();
     }
   }
+  // A running count may predate the change, and would be kept under the folder's new facts.
+  if (m_itemsJob.running && m_itemsJob.id == id) {
+    cancelItemsJob();
+    pumpItems();
+  }
   folderChanged(folder);
   if (!lifetime.expired()) {
     // The row, if it is in view, asks for its totals again.
@@ -412,6 +417,10 @@ bool luciole::FolderMeasures::syncItems() {
 
 void luciole::FolderMeasures::cancelItems() {
   m_itemsQueue.clear();
+  cancelItemsJob();
+}
+
+void luciole::FolderMeasures::cancelItemsJob() {
   if (m_itemsJob.running) {
     // The serial drops the cancelled count's late reply.
     ++m_itemsJob.serial;

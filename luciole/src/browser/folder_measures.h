@@ -102,6 +102,8 @@ namespace luciole {
     // As syncSizes(), for item counts.
     bool syncItems();
     void cancelItems();
+    // Stops the running count only; queued folders stay.
+    void cancelItemsJob();
     void requestSortItems();
     // Arriving totals re-sort at most every 250 ms.
     void scheduleSort();
