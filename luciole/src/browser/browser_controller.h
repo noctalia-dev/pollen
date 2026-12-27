@@ -2,6 +2,7 @@
 
 #include "browser/directory_model.h"
 #include "browser/folder_measures.h"
+#include "browser/visit_history.h"
 #include "fs/background_job.h"
 #include "fs/cancel_token.h"
 #include "fs/location_mount.h"
@@ -16,15 +17,6 @@ namespace luciole {
   class DriveMonitor;
   class FolderViewService;
   struct TreeRowInfo;
-  struct BrowseViewport {
-    ViewMode mode = ViewMode::Grid;
-    int iconSize = kDefaultGridIconSize;
-    float vertical = 0;
-    float horizontal = 0;
-    float withinRow = 0;
-    std::optional<EntryId> first = std::nullopt;
-    bool grouped = false;
-  };
 
   class BrowserController {
   public:
@@ -55,12 +47,7 @@ namespace luciole {
     void setDefaultViewMode(ViewMode mode) {
       m_defaults.mode = mode;
       m_viewport.mode = mode;
-      if (!m_history.empty()) {
-        m_history[m_historyIndex].viewport.mode = mode;
-      }
-      if (m_restoredViewport) {
-        m_restoredViewport->mode = mode;
-      }
+      m_history.setViewMode(mode);
       applyFolderView(true);
     }
     ViewMode defaultViewMode() const { return m_defaults.mode; }
@@ -81,12 +68,11 @@ namespace luciole {
     void reapplyFolderView();
     void setDefaultIconSize(int size) {
       m_defaults.iconSize = size;
-      m_restoring = false;
-      m_restoredViewport.reset();
+      m_history.cancelRestore();
     }
     const BrowseViewport& viewport() const { return m_viewport; }
-    std::uint64_t visitSerial() const { return m_visitSerial; }
-    [[nodiscard]] std::optional<BrowseViewport> takeRestoredViewport();
+    std::uint64_t visitSerial() const { return m_history.serial(); }
+    [[nodiscard]] std::optional<BrowseViewport> takeRestoredViewport() { return m_history.takeRestoredViewport(); }
     void duplicateFrom(BrowserController& source);
     void home();
     bool back();
@@ -135,11 +121,11 @@ namespace luciole {
     const FolderMeasures& folderMeasures() const { return *m_folderMeasures; }
 
     std::uint64_t contextSerial() const { return m_contextSerial; }
-    bool canBack() const;
-    bool canForward() const;
+    bool canBack() const { return m_history.canBack(); }
+    bool canForward() const { return m_history.canForward(); }
     bool canUp() const;
     // The visited folders up to the current one, oldest first.
-    std::vector<Location> visitedLocations() const;
+    std::vector<Location> visitedLocations() const { return m_history.locations(); }
     const std::string& message() const { return m_message; }
     const std::string& searchQuery() const { return m_query; }
     std::size_t skippedSearchFolders() const { return m_searchActive ? m_search.skippedFolders() : 0; }
@@ -168,10 +154,7 @@ namespace luciole {
     void updateMetadataPolicy();
     bool waitForVisitMetadata(std::function<void()> callback);
     bool m_updatingMetadata = false;
-    bool m_restoreBulkMetadata = false;
-    CancelToken m_duplicateToken;
     CancelToken m_locationToken;
-    bool m_duplicateFactsPending = false;
     struct PendingMetadata {
       std::uint64_t context;
       std::vector<EntryId> ids;
@@ -199,24 +182,9 @@ namespace luciole {
     std::vector<EntryId> m_visibleEntries;
     std::uint64_t m_revision = 0;
     std::uint64_t m_contextSerial = 0;
-    struct Reference {
-      std::string uri;
-      FileIdentity identity;
-    };
-    struct Visit {
-      Location location;
-      std::string query;
-      BrowseViewport viewport;
-      std::vector<Reference> selected;
-      std::optional<Reference> focus;
-      std::optional<Reference> anchor;
-      std::optional<Reference> first;
-    };
-    void saveVisit();
     void loadVisit();
     void applyFolderView(bool viewMode);
-    std::optional<Reference> reference(std::optional<EntryId> id) const;
-    std::vector<Visit> m_history;
+    VisitHistory m_history;
     BrowseViewport m_defaults;
     // The sort of the current location when it has none of its own.
     const SortOptions& fallbackSort() const;
@@ -227,13 +195,9 @@ namespace luciole {
     };
     const FolderViewService* m_folderViews = nullptr;
     BrowseViewport m_viewport;
-    std::optional<BrowseViewport> m_restoredViewport;
     std::function<BrowseViewport()> m_captureViewport;
-    std::uint64_t m_visitSerial = 0;
-    bool m_restoring = false;
     bool m_publishing = false;
     bool m_switchingSources = false;
-    std::size_t m_historyIndex = 0;
     std::string m_message;
     std::function<void()> m_changed;
     std::function<void(const Location&)> m_fileActivated;

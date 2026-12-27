@@ -79,8 +79,8 @@ void luciole::BrowserController::mountLocation(const Location& location, bool mo
           snapshot.error = std::move(result.error());
           publish(std::move(snapshot));
         } else {
-          if (m_history[m_historyIndex].location != *result) {
-            m_history[m_historyIndex].location = *result;
+          if (m_history.current().location != *result) {
+            m_history.current().location = *result;
             m_session.open(*result);
           } else {
             m_session.refresh();
