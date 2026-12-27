@@ -34,6 +34,7 @@ class PageJobs;
 class RevealController;
 class TextInputClient;
 class ToolbarController;
+class ViewController;
 class VirtualGridView;
 
 // The part of BrowserPage that feature controllers use. BrowserPage implements it.
@@ -146,7 +147,8 @@ public:
   virtual MillerView& millerView() = 0;
   // Focuses a Miller column; `reveal` scrolls it into view.
   virtual void focusMiller(std::size_t index, bool reveal = true) = 0;
-  virtual luciole::ViewMode viewMode() const = 0;
+  // The view mode, sort order and scroll position.
+  virtual ViewController& view() = 0;
   virtual float gridIconSize() const = 0;
   virtual float rowIconSize() const = 0;
   // Marks `entry` as being renamed inline so its underlying filename label stays hidden while the editor overlays it.
@@ -167,14 +169,6 @@ public:
   ) = 0;
   // Notifies Wayland text-input of an immediate surrounding-text or preedit-reset change on `client`.
   virtual void notifyTextInputChanged(TextInputClient& client) = 0;
-  // Keeps the first visible item in view across the next layout change.
-  virtual void captureViewAnchor() = 0;
-  // Shows `mode` without saving it anywhere.
-  virtual void showViewMode(luciole::ViewMode mode) = 0;
-  // The visible order changed: show the beginning of the new order.
-  virtual void sortChanged() = 0;
-  // Cancels file pointer gestures, drops the view anchor and scrolls the file list to the top.
-  virtual void resetFileView() = 0;
 
   // The page's menu, popover or dialog.
   virtual PagePopup& popups() = 0;

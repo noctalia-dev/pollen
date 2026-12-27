@@ -5,6 +5,7 @@
 #include "app/page/operations_controller.h"
 #include "app/page/page_context.h"
 #include "app/page/sidebar_controller.h"
+#include "app/page/view_controller.h"
 #include "app/workspace_layout.h"
 #include "browser/browser_controller.h"
 #include "config/settings.h"
@@ -134,9 +135,9 @@ std::unique_ptr<Flex> ToolbarController::build() {
                     .glyph = "columns-3",
                     .tooltip = luciole::shortcutTooltip(i18n::tr("view.mode.column"), luciole::BrowserAction::Miller)}
                },
-           .selectedIndex = m_page.viewMode() == luciole::ViewMode::Grid ? 0U
-               : m_page.viewMode() == luciole::ViewMode::List            ? 1U
-                                                                         : 2U,
+           .selectedIndex = m_page.view().mode() == luciole::ViewMode::Grid ? 0U
+               : m_page.view().mode() == luciole::ViewMode::List            ? 1U
+                                                                            : 2U,
            // The segments are glyph-only, so the font size is the glyph size.
            .fontSize = Style::baseGlyphSize,
            .compact = true,
@@ -205,8 +206,8 @@ void ToolbarController::sync(bool folderSort) {
     viewOptions += " · " + i18n::tr("view.menu.this-folder");
   }
   m_menuButton->setTooltip(std::move(viewOptions));
-  const bool grid = m_page.viewMode() == luciole::ViewMode::Grid;
-  m_viewSwitch->setSelectedIndex(grid ? 0 : m_page.viewMode() == luciole::ViewMode::List ? 1 : 2);
+  const bool grid = m_page.view().mode() == luciole::ViewMode::Grid;
+  m_viewSwitch->setSelectedIndex(grid ? 0 : m_page.view().mode() == luciole::ViewMode::List ? 1 : 2);
   const auto request = m_page.actionRequest(false);
   for (const auto& [button, action] : std::array{
            std::pair{m_back, luciole::BrowserAction::Back}, std::pair{m_forward, luciole::BrowserAction::Forward},

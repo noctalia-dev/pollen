@@ -4,6 +4,7 @@
 #include "app/page/active_popup.h"
 #include "app/page/dialog_dropdown.h"
 #include "app/page/page_context.h"
+#include "app/page/view_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/places.h"
 #include "browser/selection_tools.h"
@@ -195,7 +196,7 @@ void RenameController::ensureTargetVisible() {
   if (index && m_page.fileList() != nullptr) {
     m_page.fileList()->scrollToIndex(*index);
   }
-  if (m_page.viewMode() == luciole::ViewMode::Miller) {
+  if (m_page.view().mode() == luciole::ViewMode::Miller) {
     m_page.millerView().revealFocused();
   }
   m_page.ensureNameColumnVisible();
@@ -252,7 +253,7 @@ void RenameController::beginInlineRename(luciole::DirectoryEntry target) {
   m_revealPending = true;
   m_inlineClipped = false;
 
-  const bool grid = m_page.viewMode() == luciole::ViewMode::Grid;
+  const bool grid = m_page.view().mode() == luciole::ViewMode::Grid;
   m_inlineInput->setTextAlign(grid ? TextAlign::Center : TextAlign::Start);
   m_inlineInput->setPlaceholder(validText ? "" : i18n::tr("common.name"));
   m_inlineInput->setValue(validText ? m_fileRenameTarget->name : "");
@@ -792,7 +793,7 @@ void RenameController::layoutInline(Renderer& renderer) {
   const float singleLine = renderer.fontRowExtent({.size = Style::fontSizeBody});
   const auto labelRect = m_page.entryNameRect(m_fileRenameTarget->id, singleLine);
   auto viewport = fileList->scrollView().contentViewportRect();
-  if (m_page.viewMode() == luciole::ViewMode::Miller) {
+  if (m_page.view().mode() == luciole::ViewMode::Miller) {
     const auto millerViewport = m_page.millerView().viewportRect();
     const float left = std::max(viewport.x, millerViewport.x);
     const float top = std::max(viewport.y, millerViewport.y);
@@ -861,7 +862,7 @@ void RenameController::layoutInline(Renderer& renderer) {
   const float bannerW = std::min(bannerSize.width, maxBannerW);
   const float bannerH = bannerSize.height;
 
-  const float preferredX = m_page.viewMode() == luciole::ViewMode::Grid
+  const float preferredX = m_page.view().mode() == luciole::ViewMode::Grid
       ? labelRect->x + (labelRect->width - bannerW) * 0.5F
       : (Style::rtl() ? labelRect->x + labelRect->width - bannerW : labelRect->x);
   const float minX = paneScene.x + kInlineErrorEdgeMargin;

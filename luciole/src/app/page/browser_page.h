@@ -37,7 +37,7 @@
 #include "app/page/toolbar_controller.h"
 #include "app/page/transfer_controller.h"
 #include "app/page/trash_controller.h"
-#include "app/page/view_position.h"
+#include "app/page/view_controller.h"
 #include "app/page/zoom_controller.h"
 #include "app/workspace_command.h"
 #include "app/workspace_layout.h"
@@ -256,7 +256,6 @@ private:
   void
   copyPaths(Action action, const luciole::ActionRequest& request, const std::vector<luciole::DirectoryEntry>& targets);
   void openTerminal(const luciole::Location& target);
-  void sortAction(Action action);
   void pinTargets(const std::vector<luciole::DirectoryEntry>& targets);
   void unpinTargets(const std::vector<luciole::DirectoryEntry>& targets);
 
@@ -286,11 +285,9 @@ private:
   VirtualGridView* fileList() override;
   Flex& filePane() override;
   MillerView& millerView() override;
-  luciole::ViewMode viewMode() const override;
+  ViewController& view() override;
   float gridIconSize() const override;
   float rowIconSize() const override;
-  void captureViewAnchor() override;
-  void resetFileView() override;
   void setRenamingEntry(std::optional<luciole::EntryId> entry, bool cancelGesture = false) override;
   std::optional<LayoutRect> entryNameRect(luciole::EntryId id, float singleLineHeight) const override;
   void ensureNameColumnVisible() override;
@@ -307,16 +304,6 @@ private:
   void setSearchRecursive(bool recursive) override;
 
   void cancelDrag() override;
-
-  void setViewMode(luciole::ViewMode mode);
-  void showViewMode(luciole::ViewMode mode) override;
-  void applyViewMode();
-  float gridHeight() const;
-  // Sets the default sort of every controller; folders with their own keep it.
-  void applySort(luciole::SortOptions options);
-  void sortChanged() override;
-  void changeSort(luciole::SortOptions options);
-  void toggleHidden();
 
   // Input: pointer() and keyboard() run these hooks and the controllers' hooks in a fixed order.
   bool openInNewTab(float x, float y);
@@ -475,12 +462,11 @@ private:
   RevealController m_reveal{*this};
   OpenController m_opener{*this, m_launcher, m_miller, m_programs, m_recentController};
   FolderUpdates m_updates{*this, m_browser, m_miller, m_sidebar, m_dragDrop, m_renameController};
-  ViewPosition m_position;
-  luciole::ViewMode m_viewMode;
+  ViewController m_view{*this,        m_browser, m_miller,        m_preferences,      m_listAdapter, m_gridAdapter,
+                        m_folderView, m_zoom,    m_detailsHeader, m_renameController, m_fileKeys,    m_locationBar};
   luciole::WaylandTextClipboard& m_clipboard;
   luciole::TerminalLauncher m_terminal;
   luciole::PathCompletion m_siblingCompletion;
-  std::optional<luciole::ViewMode> m_appliedViewMode;
   std::uint64_t m_visitSerial = 0;
   Timer m_clockRefresh;
   Node* m_root = nullptr;

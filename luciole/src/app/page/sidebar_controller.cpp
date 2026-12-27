@@ -8,6 +8,7 @@
 #include "app/page/page_context.h"
 #include "app/page/properties_controller.h"
 #include "app/page/rename_controller.h"
+#include "app/page/view_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/places.h"
 #include "config/keybinds.h"
@@ -132,7 +133,7 @@ void SidebarController::setVisible(bool visible, bool persist) {
   if (m_drags.dragging()) {
     m_drags.cancelDrag();
   }
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   m_state.setPreferred(visible);
   revealDrawer();
   if (!visible) {
@@ -175,7 +176,7 @@ void SidebarController::resize(int width, bool persist) {
   if (bounded == m_sidebarWidth) {
     return;
   }
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   m_sidebarWidth = bounded;
   if (persist) {
     m_preferences.saveSidebarWidth(m_sidebarWidth);
@@ -760,7 +761,7 @@ void SidebarController::prepareWidth(float width) {
   m_drags.clearExternalDrop();
   m_animations.cancelForOwner(this);
   m_focusDrawer = false;
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   if (m_places && !visible()) {
     for (const Node* node = m_page.dispatcher().focusedArea(); node; node = node->parent()) {
       if (node == m_sidebarBundle) {
