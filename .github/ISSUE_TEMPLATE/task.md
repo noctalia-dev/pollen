@@ -14,4 +14,4 @@ about: Track planned work for the Pollen team with a checklist.
 ## Verification
 
 <!-- How will we know the work is done? -->
-<!-- Assign the task to whoever will open the PR. With Triage access you can assign it to yourself. -->
+<!-- Assign the task to whoever will open the PR. You can assign it to yourself. -->

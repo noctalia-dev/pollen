@@ -1,6 +1,6 @@
 <!-- Please agree on the change in https://github.com/noctalia-dev/pollen/discussions first.
-     Add your assigned task number after # below, e.g. Fixes #123.
-     PRs without an assigned task close automatically unless you have Write, Maintain or Admin access. -->
+     With Triage, Write, Maintain or Admin access, you can remove the Fixes line if there is no task.
+     Everyone else must link an open task assigned to them, e.g. Fixes #123. -->
 
 Fixes #
 
