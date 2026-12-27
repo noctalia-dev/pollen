@@ -6,7 +6,6 @@
 #include "welcome/window.h"
 
 #include <algorithm>
-#include <linux/input-event-codes.h>
 
 namespace pollen {
   namespace {
@@ -67,12 +66,15 @@ namespace pollen {
     skip->addChild(button(i18n::tr("settings.welcome.skip"), "", [this] { finish(true); }, ButtonVariant::Ghost, 32));
     body->addChild(std::move(skip));
     place(*m_root, std::move(body), 0, banner);
+    addWindowDragArea(*m_root, m_surface, top + banner);
   }
 
   void WelcomeWindow::build(Renderer& renderer, float w, float h) {
     if (m_step == Step::Welcome) {
       welcome(renderer, w, h);
     } else {
+      constexpr float headerHeight = 68;
+      addWindowDragArea(*m_root, m_surface, headerHeight);
       auto previous = button(i18n::tr("settings.welcome.back"), "chevron-left", [this] {
         go(static_cast<Step>(static_cast<int>(m_step) - 1));
       });
@@ -93,7 +95,8 @@ namespace pollen {
       }
       place(*m_root, std::move(dots), 0, 16);
       const float width = std::min(w - 64, 562.F);
-      auto scroll = ui::scrollView({.viewportPaddingH = 0, .viewportPaddingV = 0, .width = w, .height = footer - 68});
+      auto scroll =
+          ui::scrollView({.viewportPaddingH = 0, .viewportPaddingV = 0, .width = w, .height = footer - headerHeight});
       auto& content = *scroll->content();
       content.setAlign(FlexAlign::Stretch);
       content.setGap(14);
@@ -102,13 +105,13 @@ namespace pollen {
       if (!m_error.empty()) {
         content.addChild(caption(m_error, 14, ColorRole::Error));
       }
-      auto* panel = place(*m_root, std::move(scroll), 0, 68);
+      auto* panel = place(*m_root, std::move(scroll), 0, headerHeight);
       if (m_transition) {
         m_animations.animate(
             0, 1, 240, Easing::EaseOutCubic,
             [panel](float t) {
               panel->setOpacity(t);
-              panel->setPosition(0, 68 + 12 * (1 - t));
+              panel->setPosition(0, headerHeight + 12 * (1 - t));
             },
             {}, panel
         );
@@ -128,13 +131,6 @@ namespace pollen {
       );
       place(*m_root, std::move(actions), 28, footer + 6);
     }
-    auto drag = ui::inputArea({.width = w - 212, .height = 56});
-    drag->setOnPress([this](const InputArea::PointerData& p) {
-      if (p.pressed && p.button == BTN_LEFT) {
-        m_surface.beginMove(p.serial);
-      }
-    });
-    place(*m_root, std::move(drag), 106, 0);
     auto close = button("", "x", [this] { m_surface.close(); }, ButtonVariant::Ghost, 32);
     close->setTooltip(i18n::tr("common.close"));
     place(*m_root, std::move(close), w - 48, 16);

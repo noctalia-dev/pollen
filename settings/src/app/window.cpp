@@ -6,6 +6,7 @@
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/select_dropdown_popup.h"
 #include "ui/ui_parts.h"
+#include "wayland/toplevel_surface.h"
 #include "wayland/wayland_connection.h"
 
 namespace pollen {
@@ -28,6 +29,20 @@ namespace pollen {
       );
       render.setTextScale(static_cast<float>(std::get<int>(model.get(fonts::id(fonts::size)))) / Style::fontSizeBody);
     }
+  }
+
+  void addWindowDragArea(Node& parent, ToplevelSurface& surface, float height) {
+    parent.addChild(
+        ui::inputArea({
+            .width = parent.width(),
+            .height = height,
+            .onPress = [&surface](const InputArea::PointerData& press) {
+              if (press.pressed) {
+                surface.beginMove(press.serial);
+              }
+            },
+        })
+    );
   }
 
   bool dropdownPointer(SelectDropdownPopup& dropdown, const PointerEvent& e) {

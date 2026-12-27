@@ -1,6 +1,7 @@
 #include "app/header.h"
 
 #include "app/navigation.h"
+#include "app/window.h"
 #include "features/pages/preview.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
@@ -9,7 +10,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <linux/input-event-codes.h>
 
 namespace pollen {
   using namespace parts;
@@ -68,6 +68,7 @@ namespace pollen {
     const float side = std::max(leftControls + title->width(), w - modeX + Style::spaceMd);
     const float titleY = (kHeight - title->height()) * .5F;
     place(*header, std::move(title), titleX, titleY);
+    addWindowDragArea(*header, m_host.surface, kHeight);
     const float searchW = std::min(460.F, w - 2 * side);
     const float searchX = (w - searchW) * .5F;
     const float arrowsX = std::min(rail + Style::spaceSm, searchX - arrowWidth - Style::spaceMd);
@@ -144,15 +145,6 @@ namespace pollen {
       place(*header, std::move(minimize), w - 116, 17);
       place(*header, std::move(maximize), w - 80, 17);
       place(*header, std::move(close), w - 44, 17);
-      // A free area of the header doubles as the client-side title bar.
-      auto drag = std::make_unique<InputArea>();
-      drag->setSize(std::min(rail, arrowsX), kHeight);
-      drag->setOnPress([this](const InputArea::PointerData& press) {
-        if (press.pressed && press.button == BTN_LEFT) {
-          m_host.surface.beginMove(press.serial);
-        }
-      });
-      place(*header, std::move(drag), 0, 0);
     }
     return header;
   }
