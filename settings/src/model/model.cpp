@@ -217,6 +217,30 @@ namespace pollen {
     return (get(l) == nextLeft || state.set(l.id, nextLeft)) && (get(r) == nextRight || state.set(r.id, nextRight));
   }
 
+  bool Model::setCommunityTemplate(const std::string& id, bool selected, std::string_view approval) {
+    const auto& apps = setting("theme.templates.community_ids");
+    const auto& reloads = setting("theme.templates.reload_approvals");
+    const auto prefix = id + ":";
+    if (!supported(apps) || !supported(reloads) || id.empty() || (!approval.empty() && !approval.starts_with(prefix))) {
+      return false;
+    }
+    auto ids = std::get<StringList>(get(apps));
+    auto tokens = std::get<StringList>(get(reloads));
+    std::erase_if(tokens, [&](const auto& token) { return token.starts_with(prefix); });
+    if (!selected) {
+      std::erase(ids, id);
+    } else {
+      if (!std::ranges::contains(ids, id)) {
+        ids.push_back(id);
+      }
+      if (!approval.empty()) {
+        tokens.emplace_back(approval);
+      }
+    }
+    return (std::get<StringList>(get(reloads)) == tokens || set(reloads, std::move(tokens)))
+        && (std::get<StringList>(get(apps)) == ids || set(apps, std::move(ids)));
+  }
+
   bool Model::set(const Setting& s, Value value) {
     if (s.storage == Storage::AppDefault) {
       return false;

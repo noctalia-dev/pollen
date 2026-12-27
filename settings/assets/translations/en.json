@@ -3445,7 +3445,7 @@
             "label": "Applications"
           },
           "community-ids": {
-            "description": "Review the files and commands a template uses before adding it.",
+            "description": "Review the files a template writes and choose whether to reload the app.",
             "label": "Selected community templates"
           },
           "enable-builtin-templates": {
@@ -3453,8 +3453,12 @@
             "label": "Apply desktop colors"
           },
           "enable-community-templates": {
-            "description": "Apply the selected templates and their scripts. Turning this off keeps your selections.",
+            "description": "Apply the selected templates. Turning this off keeps your selections.",
             "label": "Allow community templates"
+          },
+          "reload-approvals": {
+            "description": "Allow selected templates to reload apps after writing their theme files.",
+            "label": "Approved app reloads"
           }
         },
         "terminal-colors": {
@@ -3907,10 +3911,8 @@
       "all-added": "All community templates are already added.",
       "builtin": "Only while this built-in template is on",
       "catalog-failed": "Couldn’t load the community catalog.",
-      "config-dir": "{folder} refers to this template’s downloaded folder.",
+      "allow-reload": "Allow the reload actions shown above after applying this template",
       "empty": "Desktop returned no built-in templates.",
-      "firefox": "Requires the Firefox native messaging host",
-      "input-command": "Command to find the input file",
       "link-failed": "Couldn’t open the link in your browser.",
       "qt-empty": "Enable the Qt template to generate a Pollen color scheme, or install a color scheme.",
       "qt-changed": "Another app changed your KDE colors. Choose System default, then select a scheme again to resume updates.",
@@ -3928,9 +3930,7 @@
       "no-matches": "No templates match.",
       "offline": "Turn off Offline mode to browse community templates.",
       "output": "Writes to",
-      "output-command": "Command to find the output path",
-      "post-hook": "Runs after applying",
-      "pre-hook": "Runs before applying",
+      "reload": "Optional app reload",
       "remove": "Remove",
       "requires": "Only if this path exists",
       "review": "Review template",
@@ -3939,9 +3939,7 @@
       "search": "Search apps or categories",
       "selected": "{count} selected",
       "setup": "Setup instructions",
-      "trust": "Updates from the community repository are applied automatically, including changes to scripts.",
-      "undo-hook": "Runs when removed or turned off",
-      "unsupported": "This template requires an unsupported feature."
+      "trust": "Template updates apply automatically. Reloads are optional. If the reload instructions change, you’ll need to approve them again."
     },
     "widgets": {
       "edit-desktop": "Edit desktop widgets",

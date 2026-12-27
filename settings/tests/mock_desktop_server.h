@@ -51,7 +51,10 @@ namespace pollen {
           {"wallpaper_scheme", "m3-rainbow"},
           {"builtin", "Pollen"},
           {"pure_black_dark", true},
-          {"templates", {{"enable_builtin_templates", false}, {"community_ids", {"tern", "unknown_app"}}}}}},
+          {"templates",
+           {{"enable_builtin_templates", false},
+            {"community_ids", {"tern", "unknown_app"}},
+            {"reload_approvals", {R"(tern:{"colors":{"command":["tern","reload"]}})"}}}}}},
         {"wallpaper",
          {{"enabled", true},
           {"fill_mode", "fit"},
@@ -238,19 +241,12 @@ namespace pollen {
         json review = community::TemplateReview{
             community::State::Ready,
             "Test App",
-            "",
-            {{"colors",
-              {"dark.css", "light.css"},
-              "~/.config/test",
-              "get-input",
-              "get-output",
-              "prepare",
-              "{{ config_dir }}/reload",
-              "restore"}},
-            {"README.md", "template.toml", "reload"}
+            {{"colors", {"dark.css", "light.css"}, "~/.config/test", R"({"process":"test-app","signal":"SIGUSR1"})"}},
+            {"README.md", "template.toml"},
+            R"(test-app:{"colors":{"process":"test-app","signal":"SIGUSR1"}})"
         };
         if (templateReply == TemplateReply::Malformed) {
-          review["entries"][0].erase("undoHook");
+          review["entries"][0].erase("reload");
         }
         return {{"ok", std::move(review)}};
       }

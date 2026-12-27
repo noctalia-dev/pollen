@@ -96,6 +96,7 @@ namespace pollen {
       templates.group = "community-templates";
       templates.flag("enable_community_templates", true);
       templates.checks("community_ids", {}, {}).showWhen("theme.templates.enable_community_templates");
+      templates.checks("reload_approvals", {}, {}).unlisted();
       const StringList transitions{"Fade",   "Wipe",  "Disc",    "Stripes", "Zoom", "Honeycomb",
                                    "Vortex", "Pixel", "Diamond", "Golden",  "Melt", "CRT"};
       Section{out, desktop, "wallpaper", "transitions", "wallpaper."}.checks("transition", transitions, transitions);

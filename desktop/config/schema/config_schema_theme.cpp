@@ -223,6 +223,7 @@ namespace pollen::desktop::config::schema {
           field(&ThemeConfig::TemplatesConfig::builtinIds, "builtin_ids"),
           field(&ThemeConfig::TemplatesConfig::enableCommunityTemplates, "enable_community_templates"),
           field(&ThemeConfig::TemplatesConfig::communityIds, "community_ids"),
+          field(&ThemeConfig::TemplatesConfig::reloadApprovals, "reload_approvals"),
           customColorsField(),
           namedMap<ThemeConfig::TemplatesConfig, UserTemplate>(
               &ThemeConfig::TemplatesConfig::userTemplates, "user", userTemplateSchema(),

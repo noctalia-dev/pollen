@@ -149,10 +149,6 @@ namespace pollen::desktop::theme {
         kLog.warn("cannot load manifest for '{}' (http={})", app.id, response.status);
         return;
       }
-      if (!item->review.unsupported.empty()) {
-        kLog.info("template '{}' requires {}", app.id, item->review.unsupported);
-        return;
-      }
       item->manifest = std::move(response.body);
       if (selected(app.id) && !m_cache.current(app)) {
         install(item);

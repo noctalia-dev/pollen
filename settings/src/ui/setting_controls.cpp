@@ -190,11 +190,7 @@ namespace pollen {
       }
       const bool home = s.id == "control_center.home_left";
       if (community) {
-        m_templates.addControls(*block, s, [this, &s](StringList next) {
-          if (controlEnabled(s) && m_page.model.isVisible(s)) {
-            change(s, std::move(next));
-          }
-        });
+        m_templates.addControls(*block, s);
       } else if (!controlEnabled(s) || (home && !controlEnabled(setting("control_center.home_right")))) {
         if (!s.placeholder()) {
           block->addChild(

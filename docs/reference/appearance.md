@@ -93,9 +93,10 @@ The Pollen launcher uses new defaults immediately. Sign out and back in to updat
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `builtin_ids` | string array | `[]` | Built-in templates to apply. |
-| `community_ids` | string array | `[]` | IDs of community templates you trust. Pollen downloads and applies them, including their scripts and future updates. |
+| `community_ids` | string array | `[]` | IDs of community templates to download, update and apply. |
+| `reload_approvals` | string array | `[]` | Automatic reload instructions you approved in Settings. If the instructions change, review them again to resume automatic reloads. |
 | `enable_builtin_templates` | bool | `true` | Allow built-in templates to run. |
-| `enable_community_templates` | bool | `true` | Apply the selected community templates. Turning this off runs any cleanup commands and keeps your selection. |
+| `enable_community_templates` | bool | `true` | Apply the selected community templates. Turning this off stops updates and keeps your selection and generated files. |
 
 ## `[theme.templates.user.<name>]`
 

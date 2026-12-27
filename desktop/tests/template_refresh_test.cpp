@@ -13,8 +13,10 @@
 #include "theme/qt_environment.h"
 #include "theme/qt_widget_style.h"
 #include "theme/template_apply_service.h"
+#include "theme/template_reload.h"
 
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -23,7 +25,9 @@
 #include <nlohmann/json.hpp>
 #include <sdbus-c++/sdbus-c++.h>
 #include <string>
+#include <sys/prctl.h>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 namespace {
@@ -412,6 +416,54 @@ namespace {
     TEST_CHECK(merged->file.value("Other", "Key") == "1" && read(file) == "# keep");
   }
 
+  void testTemplateReload(const fs::path& root, const fs::path& generator) {
+    for (const auto* invalid :
+         {R"(signal = "SIGUSR1")", R"(process = "kitty", signal = "SIGTERM")",
+          R"(process = "kitty", signal = "SIGUSR2", command = ["kitty"])", R"(command = [])", R"(command = ["app", 1])",
+          R"(command = ["app"], process = "")", R"(command = ["../script"])",
+          R"(command = ["app", "reload\u0000extra"])", R"(command = ["app"], extra = true)"}) {
+      const auto config = toml::parse(std::string("reload = {") + invalid + "}");
+      TEST_CHECK(!parseTemplateReload(*config.get("reload")));
+    }
+    const auto manifest = root / "reload.toml";
+    const auto marker = root / "literal $HOME";
+    const auto command = "command = ['touch', '" + marker.string() + "']";
+    const auto render = [&](const char* text, const std::string& reload, bool broken = false) {
+      std::ofstream(root / "reload.in") << text;
+      std::ofstream(manifest)
+          << "[templates.example]\ninput_path = 'reload.in'\noutput_path = ['reload.out'"
+          << (broken ? ", 'reload.in/invalid'" : "")
+          << "]\nreload = { "
+          << reload
+          << " }\n";
+      return process::runSync(
+          std::vector<std::string>{generator.string(), "--builtin", "Pollen", "--config", manifest.string()}
+      );
+    };
+    TEST_CHECK(render("first", command));
+    TEST_CHECK(fs::remove(marker));
+    TEST_CHECK(render("first", command));
+    TEST_CHECK(!fs::exists(marker));
+    TEST_CHECK(!render("second", command, true));
+    TEST_CHECK(!fs::exists(marker));
+    TEST_CHECK(render("third", "command = ['false']"));
+    TEST_CHECK(read(root / "reload.out") == "third");
+    char original[16]{};
+    const auto name = "prld" + std::to_string(::getpid());
+    TEST_CHECK(::prctl(PR_GET_NAME, original) == 0);
+    TEST_CHECK(::prctl(PR_SET_NAME, name.c_str()) == 0);
+    TEST_CHECK(render("fourth", command + ", process = '" + name + "x'"));
+    TEST_CHECK(!fs::exists(marker));
+    TEST_CHECK(render("fifth", command + ", process = '" + name + "'"));
+    TEST_CHECK(fs::remove(marker));
+    static volatile std::sig_atomic_t received = 0;
+    const auto previous = std::signal(SIGUSR1, [](int sig) { received = sig; });
+    TEST_CHECK(previous != SIG_ERR);
+    TEST_CHECK(render("sixth", "process = '" + name + "', signal = 'SIGUSR1'"));
+    TEST_CHECK(received == SIGUSR1);
+    TEST_CHECK(std::signal(SIGUSR1, previous) != SIG_ERR);
+    TEST_CHECK(::prctl(PR_SET_NAME, original) == 0);
+  }
   void testAppearanceRefresh(const fs::path& dir) {
     std::ofstream(dir / "font.in") << "{{ font.family }}|{{ font.monospace }}|{{ font.size }}|{{ font.size_pt }}|{{ "
                                       "cursor.theme }}|{{ cursor.size }}";
@@ -537,6 +589,7 @@ int main(int argc, char** argv) {
     fs::remove_all(root);
     return 0;
   }
+  testTemplateReload(root, fs::absolute(argv[1]));
   testQtWidgetStyles(root);
   testQtColorSchemes(root, fs::absolute(argv[1]));
   testAppearanceRefresh(root / "pollen");

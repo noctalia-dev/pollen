@@ -37,14 +37,12 @@ int main() {
     TEST_CHECK(catalog() == community::TemplateCatalog{State::Ready, {{"test-app", "Terminal"}}});
     const auto details = review();
     TEST_CHECK(details && details->state == State::Ready && details->name == "Test App");
-    TEST_CHECK(details->files == pollen::StringList{"README.md", "template.toml", "reload"});
+    TEST_CHECK(details->files == pollen::StringList{"README.md", "template.toml"});
     TEST_CHECK(details->entries.size() == 1);
     const auto& entry = details->entries.front();
     TEST_CHECK(entry.outputs == pollen::StringList{"dark.css", "light.css"});
-    TEST_CHECK(entry.inputPathDynamic == "get-input" && entry.outputPathDynamic == "get-output");
-    TEST_CHECK(
-        entry.preHook == "prepare" && entry.postHook == "{{ config_dir }}/reload" && entry.undoHook == "restore"
-    );
+    TEST_CHECK(entry.reload == R"({"process":"test-app","signal":"SIGUSR1"})");
+    TEST_CHECK(details->reloadApproval == R"(test-app:{"colors":{"process":"test-app","signal":"SIGUSR1"}})");
     const auto unknown = ipc::communityTemplate(server.socketPath, "missing", deadline());
     TEST_CHECK(!unknown && unknown.error() == "unknown template");
     server.templateReply = TemplateReply::Offline;
@@ -147,11 +145,26 @@ int main() {
     const pollen::StringList inherited{"tern", "unknown_app"};
     TEST_CHECK(reopened.get(field) == pollen::Value{inherited});
     const pollen::StringList added{"tern", "unknown_app", "test-app"};
-    TEST_CHECK(reopened.set(field, added) && reopenedStore.save(reopened));
+    const auto& approvals = setting("theme.templates.reload_approvals");
+    const std::string tern = R"(tern:{"colors":{"command":["tern","reload"]}})";
+    const std::string current = R"(test-app:{"colors":{"process":"test-app","signal":"SIGUSR1"}})";
+    TEST_CHECK(reopened.setCommunityTemplate("test-app", true) && reopenedStore.save(reopened));
     TEST_CHECK(store.load(model) && model.get(field) == pollen::Value{added});
+    TEST_CHECK(model.get(approvals) == pollen::Value{pollen::StringList{tern}});
+    TEST_CHECK(!model.setCommunityTemplate("test-app", true, tern));
+    TEST_CHECK(
+        model.setCommunityTemplate("test-app", true, R"(test-app:{"colors":{"command":["test-app","reload"]}})")
+    );
+    TEST_CHECK(model.setCommunityTemplate("test-app", true, current) && store.save(model));
+    TEST_CHECK(
+        reopenedStore.load(reopened) && reopened.get(approvals) == pollen::Value{pollen::StringList{tern, current}}
+    );
+    TEST_CHECK(reopened.setCommunityTemplate("test-app", true) && reopenedStore.save(reopened));
+    TEST_CHECK(store.load(model) && model.get(approvals) == pollen::Value{pollen::StringList{tern}});
     const pollen::StringList removed{"unknown_app", "test-app"};
-    TEST_CHECK(model.set(field, removed) && store.save(model));
+    TEST_CHECK(model.setCommunityTemplate("tern", false) && store.save(model));
     TEST_CHECK(reopenedStore.load(reopened) && reopened.get(field) == pollen::Value{removed});
+    TEST_CHECK(std::get<pollen::StringList>(reopened.get(approvals)).empty());
     TEST_CHECK(reopened.resetPage("templates") && reopenedStore.save(reopened));
     TEST_CHECK(reopened.get(field) == pollen::Value{inherited} && server.overrides.empty());
   }

@@ -58,7 +58,7 @@ namespace pollen::desktop::theme {
     void registerIpc(IpcService& ipc);
 
   private:
-    // Template ids of one source (built-in or community) whose output Pollen Desktop has put on
+    // Built-in template ids whose output Pollen Desktop has put on
     // disk: the enabled ones plus the ones still owing an undo. Mirrors one key of
     // [theme_templates] in state.toml, so a disable survives a restart between queueing the
     // request and running its undo hook. Main thread only.
@@ -87,11 +87,9 @@ namespace pollen::desktop::theme {
       std::string schemeType;
       // Immutable generation paths keep downloads from changing a queued or running application.
       std::vector<CommunityManifest> community;
-      std::set<std::string> forceCommunity;
       // Templates Pollen Desktop has applied and that are no longer enabled: their undo hooks
       // run before this request's templates.
       std::vector<std::string> undoBuiltinIds;
-      std::vector<CommunityManifest> undoCommunity;
       std::uint64_t generation = 0;
       // Forced requests run hooks even for entries whose outputs did not change.
       bool force = false;
@@ -123,7 +121,6 @@ namespace pollen::desktop::theme {
     mutable std::optional<ApplyRequest> m_pendingRequest;
     mutable std::optional<ApplyRequest> m_lastAppliedRequest;
     mutable AppliedTemplateIds m_builtinIds{.stateKey = "applied_builtin_ids"};
-    mutable AppliedTemplateIds m_communityIds{.stateKey = "applied_community_ids"};
     mutable std::thread m_worker;
     mutable std::uint64_t m_nextGeneration = 0;
     mutable bool m_shutdown = false;

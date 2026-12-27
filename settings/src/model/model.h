@@ -202,6 +202,7 @@ namespace pollen {
     bool hasDependents(std::string_view id) const;
     bool set(const Setting& s, Value value);
     bool setHomeLayout(StringList left, StringList right);
+    bool setCommunityTemplate(const std::string& id, bool selected, std::string_view approval = {});
     bool supported(const Setting& s) const;
     StringList scratchpadTargets(bool inherited = false) const;
     std::optional<std::string> scratchpadNameError(std::string_view name) const;

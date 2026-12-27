@@ -34,19 +34,18 @@ namespace pollen::desktop::theme {
       return result;
     }
 
-    bool writeFile(const fs::path& path, std::string_view body, bool executable = false) {
+    bool writeFile(const fs::path& path, std::string_view body) {
       std::error_code ec;
       fs::create_directories(path.parent_path(), ec);
       return !ec
           && g_file_set_contents_full(
-              path.c_str(), body.data(), static_cast<gssize>(body.size()), G_FILE_SET_CONTENTS_NONE,
-              executable ? 0700 : 0600, nullptr
+              path.c_str(), body.data(), static_cast<gssize>(body.size()), G_FILE_SET_CONTENTS_NONE, 0600, nullptr
           );
     }
 
     bool supported(const CommunityApp& app, std::string_view manifest) {
       const auto review = reviewCommunityTemplate(app, manifest);
-      return review.state == ipc::community::State::Ready && review.unsupported.empty();
+      return review.state == ipc::community::State::Ready;
     }
 
     void discard(const fs::path& path) {
@@ -162,7 +161,7 @@ namespace pollen::desktop::theme {
       if (it == files.end()
           || !matchesCommunityFile(file, it->second)
           || (file.name == "template.toml" && !supported(app, it->second))
-          || !writeFile(payload / file.name, it->second, file.executable)) {
+          || !writeFile(payload / file.name, it->second)) {
         discard(bundle);
         return false;
       }

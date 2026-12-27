@@ -20,7 +20,7 @@ namespace pollen {
 
     const char* styleNotice(const Setting& field) const;
     void addBuiltinControls(Flex& block, const Setting& field, const std::function<void(StringList)>& change);
-    void addControls(Flex& block, const Setting& field, std::function<void(StringList)> change);
+    void addControls(Flex& block, const Setting& field);
 
   private:
     struct Option {
@@ -33,12 +33,12 @@ namespace pollen {
     void review(std::string id);
     Dialog reviewDialog();
     void fillReview(Flex& body);
-    void add();
+    void apply(const std::string& id, bool selected);
     void openFile(std::string_view file);
 
     PageHost m_page;
     const Setting* m_field = nullptr;
-    std::function<void(StringList)> m_change;
+    bool m_editing = false, m_reload = false;
     desktop::ipc::community::State m_state = desktop::ipc::community::State::Loading;
     std::vector<Option> m_options;
     std::string m_id;

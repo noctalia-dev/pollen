@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config/toml.h"
 #include "pollen-desktop-ipc/community_templates.h"
 
 #include <string>
@@ -10,7 +11,6 @@ namespace pollen::desktop::theme {
   struct CommunityFile {
     std::string name;
     std::string md5;
-    bool executable = false;
     bool operator==(const CommunityFile&) const = default;
   };
 
@@ -22,6 +22,7 @@ namespace pollen::desktop::theme {
   };
 
   bool safeTemplateId(std::string_view id);
+  bool prepareCommunityTemplate(toml::table& root, std::string_view id, const std::vector<std::string>& approvals);
   std::vector<CommunityApp> parseCommunityTemplates(std::string_view json);
   std::string communityInventory(const CommunityApp& app);
   std::string communityFileUrl(std::string_view id, std::string_view name);

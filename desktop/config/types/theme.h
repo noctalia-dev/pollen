@@ -113,6 +113,7 @@ struct ThemeConfig {
     std::vector<std::string> builtinIds;
     bool enableCommunityTemplates = true;
     std::vector<std::string> communityIds;
+    std::vector<std::string> reloadApprovals;
     std::vector<TemplateColorConfig> customColors;
     std::vector<UserTemplateConfig> userTemplates;
 

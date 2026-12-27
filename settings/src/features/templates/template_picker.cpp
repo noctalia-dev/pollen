@@ -74,11 +74,7 @@ namespace pollen {
       for (const auto& output : entry.outputs) {
         detail("settings.templates.output", path(output));
       }
-      detail("settings.templates.input-command", entry.inputPathDynamic);
-      detail("settings.templates.output-command", entry.outputPathDynamic);
-      detail("settings.templates.pre-hook", entry.preHook);
-      detail("settings.templates.post-hook", entry.postHook);
-      detail("settings.templates.undo-hook", entry.undoHook);
+      detail("settings.templates.reload", entry.reload);
       body.addChild(std::move(details));
     }
   } // namespace
@@ -189,7 +185,8 @@ namespace pollen {
     }
   }
 
-  void TemplatePicker::addControls(Flex& block, const Setting& field, std::function<void(StringList)> change) {
+  void TemplatePicker::addControls(Flex& block, const Setting& field) {
+    m_field = &field;
     const auto& selected = std::get<StringList>(m_page.model.get(field));
     const bool enabled =
         m_page.config.canEditDesktop() && m_page.model.isVisible(field) && m_page.model.isEnabled(field);
@@ -198,9 +195,8 @@ namespace pollen {
       header->addChild(text(i18n::tr("settings.templates.selected", "count", std::to_string(selected.size()))));
     }
     header->addChild(ui::spacer());
-    auto browse = addButton(i18n::tr("settings.templates.add"), [this, &field, change] {
-      m_field = &field;
-      m_change = change;
+    auto browse = addButton(i18n::tr("settings.templates.add"), [this] {
+      m_editing = false;
       loadCatalog();
       m_page.dialogs.open([this] { return catalogDialog(); });
     });
@@ -213,15 +209,20 @@ namespace pollen {
       auto label = text(displayName(id), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
       label->setFlexGrow(1);
       line->addChild(std::move(label));
-      auto remove = button(
-          i18n::tr("settings.templates.remove"), "trash",
-          [this, &field, id, change] {
-            auto next = std::get<StringList>(m_page.model.get(field));
-            if (std::erase(next, id)) {
-              change(std::move(next));
-            }
+      auto edit = button(
+          i18n::tr("settings.templates.review"), "file",
+          [this, id] {
+            m_editing = true;
+            review(id);
           },
           ButtonVariant::Ghost, Style::controlHeightSm
+      );
+      edit->setEnabled(enabled);
+      edit->inputArea()->setTabFocusKey(field.id + ".review." + id);
+      line->addChild(std::move(edit));
+      auto remove = button(
+          i18n::tr("settings.templates.remove"), "trash", [this, id] { apply(id, false); }, ButtonVariant::Ghost,
+          Style::controlHeightSm
       );
       remove->setEnabled(enabled);
       remove->setTooltip(id);
@@ -329,6 +330,12 @@ namespace pollen {
         },
         [this](community::TemplateReview result) {
           m_review = std::move(result);
+          m_reload =
+              m_editing
+              && !m_review.reloadApproval.empty()
+              && std::ranges::contains(
+                  std::get<StringList>(m_page.model.get("theme.templates.reload_approvals")), m_review.reloadApproval
+              );
           m_page.dialogs.rebuild();
         }
     );
@@ -336,7 +343,7 @@ namespace pollen {
   }
 
   Dialog TemplatePicker::reviewDialog() {
-    return {
+    Dialog dialog{
         .title = i18n::tr("settings.templates.review"),
         .width = kFormWidth,
         .height = kFormHeight,
@@ -349,13 +356,15 @@ namespace pollen {
                       fillReview(*body.content());
                     }
             },
-        .back =
-            [this] {
-              m_request.reset();
-              m_page.dialogs.open([this] { return catalogDialog(); });
-            },
         .onClose = [this] { m_request.reset(); },
     };
+    if (!m_editing) {
+      dialog.back = [this] {
+        m_request.reset();
+        m_page.dialogs.open([this] { return catalogDialog(); });
+      };
+    }
+    return dialog;
   }
 
   void TemplatePicker::fillReview(Flex& body) {
@@ -369,67 +378,63 @@ namespace pollen {
       return;
     }
     body.addChild(text(m_review.name, Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold, 0));
-    if (!m_review.unsupported.empty()) {
-      const auto reason = m_review.unsupported == community::kFirefoxTheme ? "settings.templates.firefox"
-                                                                           : "settings.templates.unsupported";
-      body.addChild(infoBox(i18n::tr(reason)));
-    } else {
-      body.addChild(infoBox(i18n::tr("settings.templates.trust")));
-    }
-    const bool commands = std::ranges::any_of(m_review.entries, [](const auto& entry) {
-      return !entry.inputPathDynamic.empty()
-          || !entry.outputPathDynamic.empty()
-          || !entry.preHook.empty()
-          || !entry.postHook.empty()
-          || !entry.undoHook.empty();
-    });
-    if (commands) {
-      body.addChild(text(
-          i18n::tr("settings.templates.config-dir", "folder", "{{ config_dir }}"), Style::fontSizeCaption,
-          ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
-      ));
-    }
+    body.addChild(infoBox(i18n::tr("settings.templates.trust")));
     for (const auto& entry : m_review.entries) {
-      if (!entry.outputs.empty() || !entry.outputPathDynamic.empty()) {
-        addEntry(body, entry, m_page.model);
-      }
+      addEntry(body, entry, m_page.model);
     }
     auto files = card(Style::spaceXs, 0);
     files->addChild(optionItem(
         i18n::tr("settings.templates.setup"), {}, [this] { openFile("README.md"); }, {}, icon("external-link")
     ));
     for (const auto& file : m_review.files) {
-      if (commands && file != "README.md" && !file.ends_with(".png") && !file.ends_with(".jpg")) {
+      if (file != "README.md" && !file.ends_with(".png") && !file.ends_with(".jpg")) {
         files->addChild(optionItem(file, {}, [this, file] { openFile(file); }, {}, icon("external-link")));
       }
     }
     body.addChild(std::move(files));
-    if (m_review.unsupported.empty()) {
-      auto actions = row();
-      actions->addChild(ui::spacer());
-      actions->addChild(button(i18n::tr("common.add"), "plus", [this] { add(); }, ButtonVariant::Primary));
-      body.addChild(std::move(actions));
+    if (!m_review.reloadApproval.empty()) {
+      auto reload = row();
+      auto label = text(
+          i18n::tr("settings.templates.allow-reload"), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0
+      );
+      label->setFlexGrow(1);
+      reload->addChild(std::move(label));
+      reload->addChild(ui::toggle({.checkedImmediate = m_reload, .onChange = [this](bool value) {
+                                     m_reload = value;
+                                   }}));
+      body.addChild(std::move(reload));
     }
+    auto actions = row();
+    actions->addChild(ui::spacer());
+    actions->addChild(button(
+        i18n::tr(m_editing ? "common.apply" : "common.add"), m_editing ? "check" : "plus",
+        [this] { apply(m_id, true); }, ButtonVariant::Primary
+    ));
+    body.addChild(std::move(actions));
   }
 
-  void TemplatePicker::add() {
-    if (m_review.state != State::Ready
-        || !m_review.unsupported.empty()
+  void TemplatePicker::apply(const std::string& id, bool selected) {
+    if ((selected && m_review.state != State::Ready)
         || !m_page.config.canEditDesktop()
         || !m_page.model.isVisible(*m_field)
         || !m_page.model.isEnabled(*m_field)) {
       return;
     }
-    auto next = std::get<StringList>(m_page.model.get(*m_field));
-    m_page.dialogs.close();
-    if (!std::ranges::contains(next, m_id)) {
-      next.push_back(m_id);
-      m_change(std::move(next));
+    const std::string_view approval =
+        selected && m_reload ? std::string_view(m_review.reloadApproval) : std::string_view{};
+    if (!m_page.model.setCommunityTemplate(id, selected, approval)) {
+      m_page.toast.show(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+      return;
     }
+    if (selected) {
+      m_page.dialogs.close();
+    }
+    m_page.config.commit(*m_field);
+    m_page.refreshActions();
   }
 
   void TemplatePicker::openFile(std::string_view file) {
-    auto uri = "https://github.com/noctalia-dev/community-templates/blob/main/" + StringUtils::urlEncode(m_id);
+    auto uri = "https://github.com/noctalia-dev/pollen-templates/blob/main/" + StringUtils::urlEncode(m_id);
     for (auto part : StringUtils::split(file, '/')) {
       uri += "/" + StringUtils::urlEncode(part);
     }
