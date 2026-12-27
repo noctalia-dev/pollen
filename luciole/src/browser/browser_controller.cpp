@@ -19,43 +19,11 @@ namespace {
 
 } // namespace
 
-struct luciole::BrowserController::ActivationState {
-  CancelToken token;
-  std::function<void(EntryId, const Location&, std::uint64_t, const std::expected<FileType, FileError>&)> resolved;
-};
-
 luciole::BrowserController::BrowserController(
     SortOptions sort, bool showHidden, bool showBackups, DirectorySession::MediaFactsCheck mediaFacts,
     const FolderTotalsService::NetworkFilesystemCheck& networkCheck
 )
-    : m_activation(std::make_shared<ActivationState>()), m_mediaFacts(std::move(mediaFacts)),
-      m_session(0, {}, {}, m_mediaFacts) {
-  m_activation->resolved = [this](
-                               EntryId id, const Location& target, std::uint64_t context,
-                               const std::expected<FileType, FileError>& type
-                           ) {
-    const auto* entry = m_model.entry(id);
-    if (context != m_contextSerial
-        || !entry
-        || entry->location() != target
-        || !std::ranges::contains(m_model.rows(), id)) {
-      return;
-    }
-    if (!type) {
-      showMessage(type.error().message);
-      return;
-    }
-    if (*type == FileType::Directory) {
-      open(target);
-      return;
-    }
-    if (m_fileActivated) {
-      const auto callback = m_fileActivated;
-      callback(target);
-    } else {
-      showMessage(i18n::tr("location.open.files-unsupported"));
-    }
-  };
+    : m_mediaFacts(std::move(mediaFacts)), m_session(0, {}, {}, m_mediaFacts) {
   m_defaultSort = sort;
   m_model.setSort(sort);
   m_model.setFilter({.showHidden = showHidden, .text = {}, .showBackups = showBackups});
@@ -122,8 +90,7 @@ luciole::BrowserController::~BrowserController() {
   m_locationToken.cancel();
   cancelSearchTimeout();
   m_folderMeasures.reset();
-  m_activation->resolved = {};
-  m_activation->token.cancel();
+  m_activation.cancel();
   m_session.setChangedCallback({});
   m_search.setChangedCallback({});
   m_model.setChangedCallback({});
@@ -139,14 +106,10 @@ void luciole::BrowserController::advanceContext() {
   m_folderMeasures->cancelSort();
   m_contextSerial = ++nextContext;
   m_locationToken.cancel();
-  m_activation->token.cancel();
-  m_activation->token = CancelToken{};
+  m_activation.cancel();
 }
 
 void luciole::BrowserController::setChangedCallback(std::function<void()> callback) { m_changed = std::move(callback); }
-void luciole::BrowserController::setFileActivatedCallback(std::function<void(const Location&)> callback) {
-  m_fileActivated = std::move(callback);
-}
 
 void luciole::BrowserController::setCaptureViewport(std::function<BrowseViewport()> callback) {
   m_captureViewport = std::move(callback);
@@ -253,8 +216,8 @@ void luciole::BrowserController::openDrive(
   });
 }
 
-void luciole::BrowserController::activateMountable(const Location& location) {
-  if (waitForVisitMetadata([this, location] { activateMountable(location); })) {
+void luciole::BrowserController::openMountable(const Location& location) {
+  if (waitForVisitMetadata([this, location] { openMountable(location); })) {
     return;
   }
   open(location);
@@ -898,57 +861,6 @@ bool luciole::BrowserController::treeKey(bool expand) {
     m_model.select(*parent);
   }
   return true;
-}
-
-void luciole::BrowserController::activate(EntryId id) {
-  const auto* entry = m_model.entry(id);
-  if (entry == nullptr || std::ranges::find(m_model.rows(), id) == m_model.rows().end()) {
-    return;
-  }
-  const auto location = entry->location();
-  if (location.isTrash()) {
-    if (entry->type == FileType::Directory && !entry->symlink) {
-      open(location);
-    } else {
-      showMessage(i18n::tr("location.open.trashed-item"));
-    }
-  } else if (location.isRecent()) {
-    // A Recent item opens its file, or enters its folder.
-    if (const auto* target = entry->recentTarget(); target && entry->type == FileType::Directory) {
-      open(*target);
-    } else if (target && m_fileActivated) {
-      const auto callback = m_fileActivated;
-      callback(*target);
-    } else {
-      showMessage(i18n::tr("location.open.recent-not-file"));
-    }
-  } else if (entry->symlink) {
-    queryFileType(
-        location, m_activation->token,
-        [state = m_activation, id, target = location,
-         context = m_contextSerial](std::expected<FileType, FileError> type) {
-          const auto callback = state->resolved;
-          if (callback && (type || type.error().kind != FileErrorKind::Cancelled)) {
-            callback(id, target, context, type);
-          }
-        }
-    );
-  } else if (entry->type == FileType::Shortcut) {
-    if (const auto* target = entry->shortcutTarget(); target && *target != location) {
-      open(*target);
-    } else {
-      showMessage(i18n::tr("location.open.network-no-target"));
-    }
-  } else if (entry->type == FileType::Mountable) {
-    activateMountable(location);
-  } else if (entry->type == FileType::Directory) {
-    open(location);
-  } else if (m_fileActivated) {
-    const auto callback = m_fileActivated;
-    callback(location);
-  } else {
-    showMessage(i18n::tr("location.open.files-unsupported"));
-  }
 }
 
 void luciole::BrowserController::showMessage(std::string message) {

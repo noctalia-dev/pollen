@@ -1,6 +1,7 @@
 #pragma once
 
 #include "browser/directory_model.h"
+#include "browser/entry_activation.h"
 #include "browser/folder_measures.h"
 #include "browser/folder_mount.h"
 #include "browser/visit_history.h"
@@ -18,7 +19,7 @@ namespace luciole {
   class FolderViewService;
   struct TreeRowInfo;
 
-  class BrowserController final : FolderMountHost {
+  class BrowserController final : FolderMountHost, EntryActivationHost {
   public:
     BrowserController(
         SortOptions sort, bool showHidden, bool showBackups = true, DirectorySession::MediaFactsCheck mediaFacts = {},
@@ -31,8 +32,10 @@ namespace luciole {
     BrowserController& operator=(const BrowserController&) = delete;
 
     void setChangedCallback(std::function<void()> callback);
-    void setFileActivatedCallback(std::function<void(const Location&)> callback);
-    void open(const Location& location);
+    void setFileActivatedCallback(std::function<void(const Location&)> callback) {
+      m_activation.setFileCallback(std::move(callback));
+    }
+    void open(const Location& location) override;
     // Keeps the current folder while a device unlocks. Navigation cancels the pending request.
     void openDrive(DriveMonitor& drives, const std::string& key, std::function<void(std::string)> done);
     bool openText(const std::string& text);
@@ -106,7 +109,7 @@ namespace luciole {
     void setSearchComposing(bool composing);
     void setSearchOrderHeld(bool held);
     bool searchPending() const { return m_searchPending; }
-    void activate(EntryId id);
+    void activate(EntryId id) { m_activation.activate(id); }
     // Returns true when the callback was deferred. Retired browsing contexts discard it.
     bool whenMetadataReady(std::vector<EntryId> ids, std::function<void()> callback, std::uint8_t details = 0);
     void setExpandableFolders(bool enabled);
@@ -133,19 +136,17 @@ namespace luciole {
     const DirectoryModel& model() const { return m_model; }
 
   private:
-    struct ActivationState;
-    std::shared_ptr<ActivationState> m_activation;
     guint m_groupDateTimer = 0;
     void advanceContext();
     void sessionChanged();
-    void activateMountable(const Location& location);
+    void openMountable(const Location& location) override;
     void mountPromptChanged() override { notify(); }
     void mountStarted() override;
     void mountFinished(std::expected<Location, FileError> result) override;
     FolderMount m_mount{*this};
     void notify() const;
     void publish(DirectorySnapshot snapshot);
-    void showMessage(std::string message);
+    void showMessage(std::string message) override;
     std::optional<Location> resolveText(const std::string& text);
     void cancelSearchTimeout();
     void scheduleSearch();
@@ -166,6 +167,7 @@ namespace luciole {
     std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
     DirectorySession::MediaFactsCheck m_mediaFacts;
     DirectoryModel m_model;
+    EntryActivation m_activation{m_model, *this};
     std::unique_ptr<FolderMeasures> m_folderMeasures; // Reads m_model.
     std::unique_ptr<DirectoryTree> m_tree;
     DirectorySession m_session;
@@ -201,6 +203,5 @@ namespace luciole {
     bool m_switchingSources = false;
     std::string m_message;
     std::function<void()> m_changed;
-    std::function<void(const Location&)> m_fileActivated;
   };
 } // namespace luciole
