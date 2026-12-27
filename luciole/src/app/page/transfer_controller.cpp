@@ -670,6 +670,12 @@ void TransferController::transferChanged(OperationJob& job) {
   }
   if (const auto error = std::ranges::find_if(results, [](const auto& item) { return item.error.has_value(); });
       error != results.end()) {
+    // Undo covers whole jobs only, so what did succeed stays.
+    if (job.historyReplay() == HistoryReplay::None
+        && (done > 0
+            || std::ranges::contains(results, luciole::TransferOutcome::Partial, &luciole::TransferResult::outcome))) {
+      message += " · " + i18n::tr("transfer.toast.no-undo");
+    }
     message += std::format(
         " · {}: {}", error->source.displayName().value_or(i18n::tr("transfer.conflict.kind-item")),
         luciole::fileErrorText(*error->error)

@@ -136,9 +136,9 @@ struct luciole::ProviderTransfer::State {
       g_error_free(error);
       return false;
     }
+    // The rename is all there is to do; from here on nothing may report the item as unfinished.
     node.result.destination = target;
     node.published = true;
-    node.destinationStamp = info(target, token);
     if (operationHistory) {
       operationHistory->published(operation);
     }
@@ -289,7 +289,12 @@ struct luciole::ProviderTransfer::State {
       complete &= child->result.outcome == TransferOutcome::Moved
           || child->result.outcome == TransferOutcome::Copied
           || (request.action == TransferAction::Copy && child->result.outcome == TransferOutcome::Skipped);
-      if (child->result.outcome == TransferOutcome::Partial && !partialError && child->result.error) {
+      // A finished child can carry an error too: one that names files left behind.
+      if ((child->result.outcome == TransferOutcome::Partial
+           || child->result.outcome == TransferOutcome::Moved
+           || child->result.outcome == TransferOutcome::Copied)
+          && !partialError
+          && child->result.error) {
         partialError = child->result.error;
       }
     }
@@ -324,14 +329,14 @@ struct luciole::ProviderTransfer::State {
     }
     node.result.outcome = complete ? (action == TransferAction::Move ? TransferOutcome::Moved : TransferOutcome::Copied)
                                    : TransferOutcome::Partial;
-    node.result.error = complete ? std::nullopt
-        : partialError           ? partialError
-                                 : std::optional(
-                                       FileError{
-                                           FileErrorKind::Other,
-                                           i18n::tr(node.mergeSource ? Node::kRetainedMergeSourceKey : Node::kIncompleteMergeKey)
-                                       }
-                                   );
+    node.result.error = partialError ? partialError
+        : complete                   ? std::nullopt
+                                     : std::optional(
+                                           FileError{
+                                               FileErrorKind::Other,
+                                               i18n::tr(node.mergeSource ? Node::kRetainedMergeSourceKey : Node::kIncompleteMergeKey)
+                                           }
+                                       );
   }
 
   bool resolveConflict(
@@ -500,7 +505,13 @@ struct luciole::ProviderTransfer::State {
           : action == TransferAction::Link                 ? TransferOutcome::Linked
                                                            : TransferOutcome::Copied;
       node.result.error.reset();
-      stage.discard();
+      try {
+        stage.discard();
+      } catch (const FileErrorException& error) {
+        // The item itself is done, so the leftovers are only a note.
+        node.result.error =
+            FileError{error.error().kind, i18n::tr("transfer.provider.leftovers-remain", "path", stage.folder.uri())};
+      }
       if (volume && (action == TransferAction::Move || existing)) {
         writeback.markDirty(*volume, node.result);
       }
