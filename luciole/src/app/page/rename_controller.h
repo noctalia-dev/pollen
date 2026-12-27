@@ -10,27 +10,21 @@
 #include <optional>
 #include <string>
 
-namespace luciole {
-  class PinService;
-} // namespace luciole
-
 struct KeyboardEvent;
 class Box;
 class Flex;
-class PlaceIconDialog;
 class Input;
 class Label;
-class NameDialog;
 class Node;
 class OperationJob;
 class PageContext;
 class Renderer;
 class TextInputClient;
 
-// Single-item inline rename of a file or folder, and renaming a place or heading in the sidebar.
+// Single-item inline rename of a file or folder.
 class RenameController {
 public:
-  RenameController(PageContext& page, luciole::PinService& pins);
+  explicit RenameController(PageContext& page) : m_page(page) {}
 
   // Attaches the inline editor and its error note to `filePane`.
   void buildInlineEditor(Node& filePane);
@@ -63,16 +57,10 @@ public:
   // BrowserPage::layoutFrame() hook: places the inline field and error note over the target label.
   void layoutInline(Renderer& renderer);
 
-  void openPlaceRename(const luciole::Bookmark& bookmark);
-  void openPlaceIconPicker(const luciole::Bookmark& bookmark);
-  // Adds or renames the heading of the Places separator in front of row `before`.
-  void openSeparatorHeading(std::size_t before);
   // Owned rename job change: sync the editor on the next frame, or report a job whose editor closed.
   void changed(OperationJob& job);
   // Frame slot in BrowserPage::prepareFrame().
   void onFrame();
-  // BrowserPage::prepareFrame() hook before syncBrowser(): applies completed place edits to their dialogs.
-  void syncPlaceEditors();
 
 private:
   struct PendingNextTarget {
@@ -109,12 +97,8 @@ private:
   void syncInlineErrorVisual();
   void ensureTargetVisible();
   void syncFileRename(OperationJob& job);
-  void submitPlaceRename(std::string label);
-  void submitPlaceIcon(std::string iconName);
-  bool refreshPlaceIconTarget();
 
   PageContext& m_page;
-  luciole::PinService& m_pins;
   // The inline editor's job: checks the target, then renames it.
   std::shared_ptr<OperationJob> m_job;
   Node* m_inlineClip = nullptr;
@@ -138,11 +122,4 @@ private:
   bool m_revealPending = false;
   bool m_inlineClipped = false;
   bool m_dirty = false;
-  NameDialog* m_placeEditor = nullptr;
-  PlaceIconDialog* m_placeIconPicker = nullptr;
-  std::optional<luciole::Bookmark> m_placeRenameTarget;
-  std::optional<std::string> m_pendingPlaceLabel;
-  std::optional<luciole::Bookmark> m_placeIconTarget;
-  std::optional<std::string> m_pendingPlaceIcon;
-  NameDialog* m_headingEditor = nullptr;
 };

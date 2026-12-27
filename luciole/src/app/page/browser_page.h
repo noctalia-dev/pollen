@@ -27,6 +27,7 @@
 #include "app/page/page_popup.h"
 #include "app/page/page_settings.h"
 #include "app/page/pattern_controller.h"
+#include "app/page/place_edit_controller.h"
 #include "app/page/preview_controller.h"
 #include "app/page/program_controller.h"
 #include "app/page/properties_controller.h"
@@ -363,7 +364,7 @@ private:
   TrashController m_trashController{*this};
   RecentController m_recentController;
   FolderViewController m_folderView{*this, m_folderViews, m_browser, m_miller};
-  RenameController m_renameController{*this, m_pins};
+  RenameController m_renameController{*this};
   FolderIconController m_folderIconController{*this, m_icons};
   PropertiesController m_propertiesController{
       *this, m_icons, [this](const luciole::Location& folder, std::function<void()> onCancel) {
@@ -385,20 +386,10 @@ private:
                                       }
                                     }};
   MenuController m_menuController{
-      *this,
-      m_pins,
-      m_preferences,
-      m_transferController,
-      m_terminal,
-      m_siblingCompletion,
-      m_createController,
-      m_submenus,
-      m_renameController,
-      m_propertiesController,
-      m_detailsHeader,
-      m_locationBar,
-      m_programs
+      *this,      m_pins,          m_transferController, m_terminal, m_siblingCompletion, m_createController,
+      m_submenus, m_detailsHeader, m_locationBar,        m_programs
   };
+  PlaceEditController m_placeEditor{*this, m_pins, m_preferences, m_menuController, m_propertiesController};
   SettingsController m_settingsController{*this, m_preferences, m_thumbnails, [this] { m_thumbnails.clearCache(); }};
   AboutController m_aboutController{*this, m_launcher};
   ShortcutsController m_shortcutsController{*this};
@@ -406,8 +397,8 @@ private:
   PreviewController m_previewController{*this, m_preview, m_thumbnails, m_icons, m_renderer, m_applicationChooser};
   DetailsHeaderController m_detailsHeader{*this, m_preferences, m_listAdapter, m_gridAdapter, m_menuController};
   LocationBarController m_locationBar{*this, m_connection, m_fileKeys, m_menuController};
-  SidebarController m_sidebar{*this,        m_pins,           m_drives,           m_preferences,
-                              m_animations, m_menuController, m_renameController, m_propertiesController,
+  SidebarController m_sidebar{*this,        m_pins,           m_drives,      m_preferences,
+                              m_animations, m_menuController, m_placeEditor, m_propertiesController,
                               m_dragDrop};
   DragDropController m_dragDrop{*this,   m_connection, m_pins,    m_transferController, m_thumbnails,
                                 m_icons, m_miller,     m_sidebar, m_locationBar};
@@ -415,7 +406,7 @@ private:
   FileKeyboardController m_fileKeys{*this, m_textInput, m_miller, m_menuController, m_locationBar, m_statusBar};
   StatusBarController m_statusBar{*this, m_animations, m_pins, m_settingsController, m_fileKeys};
   ZoomController m_zoom{*this, m_preferences, m_listAdapter, m_gridAdapter};
-  ToolbarController m_toolbar{*this, m_sidebar, m_locationBar, m_operations, m_menuController};
+  ToolbarController m_toolbar{*this, m_sidebar, m_locationBar, m_operations, m_menuController, m_preferences};
   PatternController m_pattern{*this};
   RevealController m_reveal{*this};
   OpenController m_opener{*this, m_launcher, m_miller, m_programs, m_recentController};

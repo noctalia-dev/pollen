@@ -983,7 +983,7 @@ void BrowserPage::prepareFrame(bool, bool layout) {
   m_pointer.syncSearchOrder();
   if (m_browserDirty) {
     m_browserDirty = false;
-    m_renameController.syncPlaceEditors();
+    m_placeEditor.sync();
     syncBrowser();
     layout = true;
   }

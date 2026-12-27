@@ -9,6 +9,7 @@
 #include "app/workspace_layout.h"
 #include "browser/browser_controller.h"
 #include "config/settings.h"
+#include "config/view_preference_writer.h"
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
 #include "ui/browser/action_shortcuts.h"
@@ -39,9 +40,10 @@ namespace {
 
 ToolbarController::ToolbarController(
     PageContext& page, SidebarController& sidebar, LocationBarController& locationBar, OperationsController& operations,
-    MenuController& menus
+    MenuController& menus, luciole::ViewPreferenceWriter& preferences
 )
-    : m_page(page), m_sidebar(sidebar), m_locationBar(locationBar), m_operations(operations), m_menus(menus) {}
+    : m_page(page), m_sidebar(sidebar), m_locationBar(locationBar), m_operations(operations), m_menus(menus),
+      m_preferences(preferences) {}
 
 std::unique_ptr<Flex> ToolbarController::build() {
   auto clicks = std::make_unique<FallbackClickArea>();
@@ -291,10 +293,75 @@ void ToolbarController::openMenuAt(float sceneX, float sceneY) {
   for (const auto item : luciole::kDefaultToolbarOrder) {
     auto* node = m_items[static_cast<std::size_t>(item)];
     if (node->visible() && node->containsScenePoint(sceneX, sceneY)) {
-      m_menus.openToolbarMenu({sceneX, sceneY, 1.0F, 1.0F}, item);
+      openMenu({sceneX, sceneY, 1.0F, 1.0F}, item);
       return;
     }
   }
+}
+
+void ToolbarController::openMenu(const LayoutRect& anchor, luciole::ToolbarItem item) {
+  using luciole::ToolbarItem;
+  using P = luciole::BrowserPreference;
+  constexpr int kMoveLeft = 1, kMoveRight = 2, kResetOrder = 3, kFirstToggle = 10;
+  const auto& settings = m_page.settings();
+  const int left = Style::rtl() ? 1 : -1;
+  const auto moved = [this, &settings, item](int direction) {
+    return luciole::moveToolbarItem(settings.toolbarOrder, item, direction, [this](ToolbarItem candidate) {
+      return itemShown(candidate);
+    });
+  };
+  // The items Settings can hide, each with its Settings label key and the preference that shows it.
+  const std::array<std::pair<std::string_view, luciole::PreferenceKey<bool>>, 6> toggles{
+      {{"actions.menu.sidebar-button", P::ShowSidebarButton},
+       {"actions.menu.parent-folder-button", P::ShowParentButton},
+       {"actions.menu.search-field", P::ShowSearchField},
+       {"actions.menu.new-folder-button", P::ShowNewFolderButton},
+       {"actions.menu.sort-button", P::ShowSortButton},
+       {"actions.menu.view-switch", P::ShowViewSwitch}}
+  };
+  std::vector<ContextMenuControlEntry> entries{
+      {.id = kMoveLeft,
+       .label = i18n::tr("actions.menu.move-left"),
+       .enabled = moved(left).has_value(),
+       .glyph = "arrow-left"},
+      {.id = kMoveRight,
+       .label = i18n::tr("actions.menu.move-right"),
+       .enabled = moved(-left).has_value(),
+       .glyph = "arrow-right"},
+      {.label = "", .separator = true}
+  };
+  for (std::size_t index = 0; index < toggles.size(); ++index) {
+    const auto& [labelKey, key] = toggles[index];
+    entries.push_back(
+        {.id = kFirstToggle + static_cast<int>(index),
+         .label = i18n::tr(labelKey),
+         .checkmark = true,
+         .toggleState = luciole::preferenceValue(settings, key) ? 1 : 0}
+    );
+  }
+  entries.push_back({.label = "", .separator = true});
+  entries.push_back(
+      {.id = kResetOrder,
+       .label = i18n::tr("actions.menu.reset-button-order"),
+       .enabled = settings.toolbarOrder != luciole::kDefaultToolbarOrder,
+       .glyph = "refresh"}
+  );
+  m_menus.showContextMenu(
+      std::move(entries),
+      [this, toggles, moved, left](int id) {
+        if (id == kMoveLeft || id == kMoveRight) {
+          if (const auto order = moved(id == kMoveLeft ? left : -left)) {
+            m_preferences.submit({{P::ToolbarOrder, *order}});
+          }
+        } else if (id == kResetOrder) {
+          m_preferences.submit({{P::ToolbarOrder, luciole::kDefaultToolbarOrder}});
+        } else if (id >= kFirstToggle && id < kFirstToggle + static_cast<int>(toggles.size())) {
+          const auto key = toggles[static_cast<std::size_t>(id - kFirstToggle)].second;
+          m_preferences.submit({{key, !luciole::preferenceValue(m_page.settings(), key)}});
+        }
+      },
+      anchor
+  );
 }
 
 Node& ToolbarController::upButton() { return *m_up; }
