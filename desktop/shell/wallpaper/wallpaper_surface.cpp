@@ -2,6 +2,7 @@
 
 #include "config/config_service.h"
 #include "core/log.h"
+#include "core/timer_manager.h"
 #include "render/animation/animation.h"
 #include "render/backend/render_backend.h"
 #include "render/core/render_styles.h"
@@ -15,7 +16,9 @@
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -82,10 +85,37 @@ WallpaperSurface::WallpaperSurface(
   });
   m_surface.setAnimationManager(&m_animations);
   m_surface.setUpdateCallback([this] { syncNodes(); });
-  m_surface.holdFirstFrameUntil([this] { return !m_queued; });
+  m_surface.holdFirstFrameUntil([this] {
+    if (m_queued) {
+      return false;
+    }
+    // Redraw requests made here run after this background render, even when the dock queued its frame first.
+    m_firstFrameReady->emit();
+    m_firstFrameReady.reset();
+    return true;
+  });
 }
 
 WallpaperSurface::~WallpaperSurface() = default;
+
+void WallpaperSurface::holdUntilReady(Surface& foreground) {
+  if (!m_firstFrameReady) {
+    return;
+  }
+  // The foreground owns both wakeups until it maps or goes away. A slow or missing
+  // background must never leave the desktop without a usable bar.
+  struct Wait {
+    Timer timeout;
+    Signal<>::ScopedConnection ready;
+  };
+  auto wait = std::make_shared<Wait>();
+  wait->timeout.start(std::chrono::milliseconds(250), [&foreground] { foreground.requestRedraw(); });
+  wait->ready = m_firstFrameReady->connect([&foreground, &timeout = wait->timeout] {
+    timeout.stop();
+    foreground.requestRedraw();
+  });
+  foreground.holdFirstFrameUntil([wait] { return !wait->timeout.active(); });
+}
 
 bool WallpaperSurface::initialize() {
   if (!m_surface.initialize(m_output)) {

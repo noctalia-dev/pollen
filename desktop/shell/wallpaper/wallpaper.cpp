@@ -55,6 +55,15 @@ Wallpaper::Preview Wallpaper::preview(wl_output* output) const {
   return {};
 }
 
+void Wallpaper::holdUntilReady(wl_output* output, Surface& foreground) {
+  for (const auto& surface : m_surfaces) {
+    if (surface->output() == output) {
+      surface->holdUntilReady(foreground);
+      return;
+    }
+  }
+}
+
 bool Wallpaper::changeInProgress() const {
   return std::ranges::any_of(m_surfaces, [](const auto& surface) { return surface->changeInProgress(); });
 }

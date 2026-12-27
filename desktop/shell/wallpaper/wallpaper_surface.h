@@ -44,6 +44,7 @@ public:
 
   // Start loading immediately and wait for the layer's size before starting any transition.
   [[nodiscard]] bool initialize();
+  void holdUntilReady(Surface& foreground);
 
   std::uint32_t outputName() const noexcept { return m_outputName; }
   wl_output* output() const noexcept { return m_output; }
@@ -97,6 +98,7 @@ private:
   const std::string m_connectorName;
 
   LayerSurface m_surface;
+  std::optional<Signal<>> m_firstFrameReady{std::in_place};
   AnimationManager m_animations;
   std::unique_ptr<Node> m_sceneRoot;
   Box* m_fillNode = nullptr;

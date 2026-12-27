@@ -98,6 +98,9 @@ void Application::initUi() {
   // Wiring is complete and outputs are enumerated; build every per-output layer
   // surface once in canonical order. initialize() above only wired dependencies.
   reconcileOutputSurfaces();
+  for (const auto& bar : m_bar.instances()) {
+    m_wallpaper.holdUntilReady(bar->output, *bar->surface);
+  }
 }
 
 void Application::initUiRenderSurfacesAndSettings() {

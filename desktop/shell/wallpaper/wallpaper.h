@@ -36,6 +36,8 @@ public:
   // Follows the config from here on and applies startup automation. Outputs must be enumerated; their surfaces are
   // created by the next onOutputChange(), which does nothing before this.
   void initialize();
+  // Let the background draw before a foreground layer first maps on this output.
+  void holdUntilReady(wl_output* output, Surface& foreground);
   void onOutputChange();
   // Mark an output as driven by an external wallpaper source (e.g. an mpvpaper plugin):
   // its Background surface is torn down so the external surface shows through. Runtime-only
