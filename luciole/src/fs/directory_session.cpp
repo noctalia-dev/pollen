@@ -7,6 +7,7 @@
 #include "fs/folder_media.h"
 #include "fs/gio_interop.h"
 #include "fs/heap_trim.h"
+#include "fs/listing_passes.h"
 #include "fs/name_hash.h"
 #include "fs/name_ids.h"
 #include "fs/native_listing.h"
@@ -104,11 +105,10 @@ namespace {
   // one, up to the maximum, so a large folder republishes only a few times.
   constexpr std::chrono::milliseconds kSniffPublishInterval{100};
   constexpr std::chrono::milliseconds kMaxSniffPublishInterval{1600};
-  // The icon pass publishes and gives up its link worker after this long or this many entries, then queues again
+  // The icon pass publishes and gives up its link worker after this long or a slice of entries, then queues again
   // behind the other passes; each later slice may run twice as long, up to the maximum.
   constexpr std::chrono::milliseconds kIconSliceInterval{100};
   constexpr std::chrono::milliseconds kMaxIconSliceInterval{1600};
-  constexpr std::size_t kIconSliceEntries = 4096;
   // Bounds incremental single-entry patching and visible-child in-place edit probes.
   constexpr std::size_t kMaxIncrementalBatch = 32;
   constexpr std::size_t kMaxVisibleProbeEntries = 32;
@@ -1545,21 +1545,12 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
   }
 
   void followLinks() {
-    struct Job {
-      std::string folder;
-      std::shared_ptr<const std::vector<std::pair<std::size_t, std::string>>> links;
-      LinkTargetCheck linksToDirectory;
-      std::unordered_set<std::size_t> directoryLinks;
-      std::vector<std::pair<std::string, FileIconSource>> icons;
-      std::uint64_t pass = 0;
-      bool complete = false;
-    };
     auto* task = g_task_new(
         nullptr, scan->cancellable.get(),
         [](GObject*, GAsyncResult* result, gpointer data) {
           const std::unique_ptr<Request> request(static_cast<Request*>(data));
           BlockingWorkers::links().finished();
-          auto& job = *static_cast<Job*>(g_task_get_task_data(G_TASK(result)));
+          auto& job = *static_cast<LinkPass*>(g_task_get_task_data(G_TASK(result)));
           if (const auto state = request->state.lock();
               state && state->scan == request->scan && job.pass == request->scan->linkPass && job.complete) {
             state->linksFollowed(std::move(job.directoryLinks), std::move(job.icons));
@@ -1569,7 +1560,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     );
     g_task_set_task_data(
         task,
-        new Job{
+        new LinkPass{
             .folder = scan->path,
             .links = scan->links,
             .linksToDirectory = linksToDirectory,
@@ -1578,36 +1569,10 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
             .pass = scan->linkPass,
             .complete = false
         },
-        [](gpointer data) { delete static_cast<Job*>(data); }
+        [](gpointer data) { delete static_cast<LinkPass*>(data); }
     );
     g_task_run_in_thread(task, [](GTask* workerTask, gpointer, gpointer data, GCancellable* cancellable) {
-      auto& job = *static_cast<Job*>(data);
-      const std::string_view separator = job.folder.ends_with('/') ? "" : "/";
-      // Over the network every target icon would cost requests; such links keep their listing's icons.
-      const bool readIcons = !networkFilesystem(job.folder);
-      const auto mounts = configuredSystemMounts();
-      const auto mounted = mounts.empty() ? std::vector<MountedFilesystem>{} : readMountedFilesystems();
-      job.complete = true;
-      for (const auto& [index, name] : *job.links) {
-        if (g_cancellable_is_cancelled(cancellable) != FALSE) {
-          job.complete = false;
-          break;
-        }
-        const auto path = std::string(job.folder).append(separator).append(name);
-        // Following a link strictly inside an idle automount would activate it just by listing this folder.
-        if (!mounts.empty() && symlinkEntersUnmountedAutomount(path, mounts, mounted)) {
-          continue;
-        }
-        if (job.linksToDirectory(path)) {
-          job.directoryLinks.insert(index);
-        }
-        // The target just answered, so following it again for its icon does not risk a second hung worker.
-        if (readIcons) {
-          if (auto icon = linkTargetIcon(path, mounts)) {
-            job.icons.emplace_back(name, std::move(*icon));
-          }
-        }
-      }
+      luciole::followLinks(*static_cast<LinkPass*>(data), cancellable);
       g_task_return_boolean(workerTask, TRUE);
     });
     g_object_unref(task);
@@ -1708,21 +1673,12 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
   }
 
   void readIcons() {
-    struct Job {
-      std::string folder;
-      std::shared_ptr<const std::vector<std::string>> candidates;
-      std::size_t begin = 0;
-      std::chrono::milliseconds interval{0};
-      std::size_t end = 0;
-      std::vector<std::pair<std::string, FileIconSource>> icons;
-      bool complete = false;
-    };
     auto* task = g_task_new(
         nullptr, scan->cancellable.get(),
         [](GObject*, GAsyncResult* result, gpointer data) {
           const std::unique_ptr<Request> request(static_cast<Request*>(data));
           BlockingWorkers::links().finished();
-          auto& job = *static_cast<Job*>(g_task_get_task_data(G_TASK(result)));
+          auto& job = *static_cast<IconPass*>(g_task_get_task_data(G_TASK(result)));
           if (const auto state = request->state.lock(); state && state->scan == request->scan && job.complete) {
             state->iconsRead(job.end, std::move(job.icons));
           }
@@ -1731,7 +1687,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     );
     g_task_set_task_data(
         task,
-        new Job{
+        new IconPass{
             .folder = scan->path,
             .candidates = scan->iconCandidates,
             .begin = scan->iconsChecked,
@@ -1740,39 +1696,10 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
             .icons = {},
             .complete = false
         },
-        [](gpointer data) { delete static_cast<Job*>(data); }
+        [](gpointer data) { delete static_cast<IconPass*>(data); }
     );
     g_task_run_in_thread(task, [](GTask* workerTask, gpointer, gpointer data, GCancellable* cancellable) {
-      auto& job = *static_cast<Job*>(data);
-      job.complete = true;
-      // Over the network every folder would cost requests; such folders keep their listing's icons.
-      if (job.begin == 0 && networkFilesystem(job.folder)) {
-        job.end = job.candidates->size();
-        g_task_return_boolean(workerTask, TRUE);
-        return;
-      }
-      const auto mounts = configuredSystemMounts();
-      const auto deadline = std::chrono::steady_clock::now() + job.interval;
-      const std::string_view separator = job.folder.ends_with('/') ? "" : "/";
-      for (job.end = job.begin; job.end < job.candidates->size(); ++job.end) {
-        if (g_cancellable_is_cancelled(cancellable) != FALSE) {
-          job.complete = false;
-          break;
-        }
-        if (job.end > job.begin
-            && (job.end - job.begin >= kIconSliceEntries || std::chrono::steady_clock::now() >= deadline)) {
-          break;
-        }
-        const auto& name = (*job.candidates)[job.end];
-        const auto path = std::string(job.folder).append(separator).append(name);
-        // Opening .directory inside a configured automount would activate it while browsing its parent.
-        if (automountFor(Location::fromPath(path), mounts)) {
-          continue;
-        }
-        if (auto icon = customFolderIcon(path)) {
-          job.icons.emplace_back(name, std::move(*icon));
-        }
-      }
+      luciole::readFolderIcons(*static_cast<IconPass*>(data), cancellable);
       g_task_return_boolean(workerTask, TRUE);
     });
     g_object_unref(task);
@@ -1915,18 +1842,11 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
 
   // Reads the contents of uncertain entries on a worker, publishing GIO's sniffed types about every 100 ms.
   void sniffContents() {
-    struct Job {
-      std::string folder;
-      std::shared_ptr<const std::vector<std::string>> names;
-      std::size_t begin = 0;
-      std::chrono::milliseconds interval{0};
-      std::vector<std::optional<std::string>> types;
-    };
     auto* task = g_task_new(
         nullptr, scan->cancellable.get(),
         [](GObject*, GAsyncResult* result, gpointer data) {
           const std::unique_ptr<Request> request(static_cast<Request*>(data));
-          auto& job = *static_cast<Job*>(g_task_get_task_data(G_TASK(result)));
+          auto& job = *static_cast<SniffPass*>(g_task_get_task_data(G_TASK(result)));
           if (const auto state = request->state.lock(); state && state->scan == request->scan) {
             state->sniffed(job.begin, job.types);
           }
@@ -1935,25 +1855,17 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     );
     g_task_set_task_data(
         task,
-        new Job{
+        new SniffPass{
             .folder = scan->path,
             .names = scan->sniff,
             .begin = scan->sniffed,
             .interval = std::exchange(scan->sniffInterval, std::min(2 * scan->sniffInterval, kMaxSniffPublishInterval)),
             .types = {}
         },
-        [](gpointer data) { delete static_cast<Job*>(data); }
+        [](gpointer data) { delete static_cast<SniffPass*>(data); }
     );
     g_task_run_in_thread(task, [](GTask* workerTask, gpointer, gpointer data, GCancellable* cancellable) {
-      auto& job = *static_cast<Job*>(data);
-      const auto deadline = std::chrono::steady_clock::now() + job.interval;
-      const std::string_view separator = job.folder.ends_with('/') ? "" : "/";
-      for (auto i = job.begin; i < job.names->size() && g_cancellable_is_cancelled(cancellable) == FALSE; ++i) {
-        job.types.push_back(sniffContentType(std::string(job.folder).append(separator).append((*job.names)[i])));
-        if (std::chrono::steady_clock::now() >= deadline) {
-          break;
-        }
-      }
+      luciole::sniffTypes(*static_cast<SniffPass*>(data), cancellable);
       g_task_return_boolean(workerTask, TRUE);
     });
     g_object_unref(task);

@@ -7,6 +7,7 @@
 #include "app/operation_hub.h"
 #include "app/page/browser_page.h"
 #include "app/palette_watcher.h"
+#include "app/session_saver.h"
 #include "app/tab_strip.h"
 #include "browser/tab_workspace.h"
 #include "config/state_store.h"
@@ -127,9 +128,6 @@ private:
   std::optional<luciole::SavedWindow> savedWindow(luciole::WindowId window) const;
   bool restoreLastWindow(luciole::WindowId window);
   void sessionChanged(luciole::WindowId window);
-  void saveWindow(luciole::WindowId window);
-  void cancelSessionSave();
-  void saveFinalSession(luciole::WindowId window);
   // Tracks the pointer on the resize border of a window Luciole decorates; a left press there resizes the window.
   // True when it consumed the event.
   bool resizeBorderPointer(Host& host, BrowserPage& active, const PointerEvent& event);
@@ -162,10 +160,6 @@ private:
   // Declared before m_pages, which read it.
   luciole::FolderViewService m_folderViews;
   luciole::RecentFiles m_recentFiles;
-  // Unconsumed startup or last-closed window for one-shot restore; m_preserveSaved keeps disk safe until edited.
-  std::optional<luciole::SavedWindow> m_restoreWindow;
-  bool m_preserveSaved = false;
-  bool m_suppressSession = false;
   luciole::DriveMonitor m_drives;
   bool m_drivesStarted = false;
   luciole::FileIconCache m_icons;
@@ -176,13 +170,11 @@ private:
   // One thumbnail pipeline for every page.
   luciole::ThumbnailService m_thumbnails;
   luciole::TabWorkspace m_model;
+  SessionSaver m_session{m_model, m_pins, [this](auto window) { return savedWindow(window); }};
   // File jobs outlive the page that started them; pages must go before the hub.
   OperationHub m_hub{m_model};
   std::map<luciole::TabId, std::unique_ptr<BrowserPage>> m_pages;
   std::map<luciole::WindowId, std::unique_ptr<Host>> m_hosts;
   luciole::WindowId m_focused = 0;
-  Timer m_sessionTimer;
-  std::chrono::steady_clock::time_point m_sessionDeadline;
-  luciole::WindowId m_dirtyWindow = 0;
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
 };
