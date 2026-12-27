@@ -1,5 +1,6 @@
 #include "theme/custom_palettes.h"
 
+#include "core/log.h"
 #include "theme/fixed_palette.h"
 #include "theme/fixed_palette_json.h"
 #include "util/file_utils.h"
@@ -22,6 +23,7 @@
 namespace pollen::desktop::theme {
 
   namespace {
+    constexpr auto kLog = Logger("custom-palettes");
 
     std::string stringField(const nlohmann::json& obj, std::string_view key) {
       auto it = obj.find(std::string(key));
@@ -31,7 +33,7 @@ namespace pollen::desktop::theme {
       return it->get<std::string>();
     }
 
-    AvailablePalette::PreviewMode palettePreviewFromModeJson(const nlohmann::json& modeJson) {
+    ipc::community::Preview palettePreviewFromModeJson(const nlohmann::json& modeJson) {
       if (!modeJson.is_object()) {
         return {};
       }
@@ -43,7 +45,7 @@ namespace pollen::desktop::theme {
           "error",
       });
 
-      AvailablePalette::PreviewMode preview;
+      ipc::community::Preview preview;
       preview.accents.reserve(kPreviewFields.size());
       preview.surface = stringField(modeJson, "surface");
       for (const auto field : kPreviewFields) {
@@ -55,12 +57,8 @@ namespace pollen::desktop::theme {
       return preview;
     }
 
-    struct PaletteFileMetadata {
-      AvailablePalette::Preview preview;
-      std::string base;
-    };
-
-    PaletteFileMetadata paletteMetadataFromFile(const std::filesystem::path& path) {
+    // Has no colors when the file cannot be used.
+    ipc::community::Palette readCustomPalette(const std::filesystem::path& path) {
       std::ifstream in(path);
       if (!in) {
         return {};
@@ -77,9 +75,12 @@ namespace pollen::desktop::theme {
           return {};
         }
 
-        PaletteFileMetadata meta;
-        meta.base = StringUtils::trim(stringField(root, "base"));
-        AvailablePalette::Preview& preview = meta.preview;
+        ipc::community::Palette preview{
+            .name = path.stem().string(),
+            .family = StringUtils::trim(stringField(root, "base")),
+            .dark = {},
+            .light = {}
+        };
         if (auto it = root.find("dark"); it != root.end() && it->is_object()) {
           preview.dark = palettePreviewFromModeJson(*it);
         }
@@ -92,7 +93,7 @@ namespace pollen::desktop::theme {
         } else if (preview.light.accents.empty()) {
           preview.light = preview.dark;
         }
-        return meta;
+        return preview;
       } catch (const std::exception&) {
         return {};
       }
@@ -199,13 +200,11 @@ namespace pollen::desktop::theme {
     return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir) / "palettes";
   }
 
-  std::filesystem::path customPalettePath(std::string_view nameOrPath) {
-    // Settings stores the path of the chosen file; a bare name refers to the palettes directory.
-    auto path = FileUtils::expandUserPath(std::string(nameOrPath));
-    return path.is_absolute() ? path : customPaletteDir() / (std::string(nameOrPath) + ".json");
+  std::filesystem::path customPalettePath(std::string_view name) {
+    return customPaletteDir() / (std::filesystem::path(name).filename().string() + ".json");
   }
 
-  std::vector<AvailablePalette> availableCustomPalettes() {
+  std::vector<ipc::community::Palette> availableCustomPalettes() {
     const auto dir = customPaletteDir();
     if (dir.empty()) {
       return {};
@@ -214,7 +213,7 @@ namespace pollen::desktop::theme {
     if (!std::filesystem::is_directory(dir, ec) || ec) {
       return {};
     }
-    std::vector<AvailablePalette> out;
+    std::vector<ipc::community::Palette> out;
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
       if (ec || !entry.is_regular_file(ec) || ec) {
         continue;
@@ -223,14 +222,13 @@ namespace pollen::desktop::theme {
       if (path.extension() != ".json") {
         continue;
       }
-      auto meta = paletteMetadataFromFile(path);
-      out.push_back(
-          AvailablePalette{
-              .name = path.stem().string(), .base = std::move(meta.base), .preview = std::move(meta.preview)
-          }
-      );
+      if (auto palette = readCustomPalette(path); !palette.dark.accents.empty() || !palette.light.accents.empty()) {
+        out.push_back(std::move(palette));
+      } else {
+        kLog.warn("cannot use custom palette '{}'", path.string());
+      }
     }
-    std::ranges::sort(out, {}, &AvailablePalette::name);
+    std::ranges::sort(out, {}, &ipc::community::Palette::name);
     return out;
   }
 
@@ -322,7 +320,7 @@ namespace pollen::desktop::theme {
       return fail("failed to write custom palette file");
     }
 
-    const auto preview = paletteMetadataFromFile(path).preview;
+    const auto preview = readCustomPalette(path);
     if (preview.dark.accents.empty() && preview.light.accents.empty()) {
       std::filesystem::remove(path, ec);
       return fail("saved custom palette failed validation");

@@ -91,7 +91,8 @@ static void testCommunityCatalog() {
   // A name from the configuration cannot leave the palette directory.
   TEST_CHECK(communityPalettePath("../../x").parent_path() == communityPalettePath("Ayu Blue").parent_path());
   TEST_CHECK(customPalettePath("mine") == customPaletteDir() / "mine.json");
-  TEST_CHECK(customPalettePath("/tmp/mine.json") == "/tmp/mine.json");
+  TEST_CHECK(customPalettePath("/tmp/mine").parent_path() == customPaletteDir());
+  TEST_CHECK(customPalettePath("../mine").parent_path() == customPaletteDir());
 }
 
 static void testCommunityTemplateCatalog() {

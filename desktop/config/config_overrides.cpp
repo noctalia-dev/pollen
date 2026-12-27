@@ -246,7 +246,7 @@ bool ConfigService::setThemeColorScheme(PaletteSource source, std::string_view v
   case PaletteSource::Community:
     break;
   case PaletteSource::Custom:
-    if (!std::filesystem::exists(pollen::desktop::theme::customPalettePath(value))) {
+    if (value.contains('/') || !std::filesystem::exists(pollen::desktop::theme::customPalettePath(value))) {
       return false;
     }
     break;

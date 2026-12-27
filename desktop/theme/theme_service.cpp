@@ -545,6 +545,51 @@ namespace pollen::desktop::theme {
     return true;
   }
 
+  void ThemeService::setPalettesLoadedCallback(std::function<void()> callback) {
+    m_palettesLoaded = std::move(callback);
+    m_communityPalettes.setLoadedCallback(m_palettesLoaded);
+  }
+
+  const ipc::community::Catalog& ThemeService::communityCatalog() {
+    static const ipc::community::Catalog kOffline{.state = ipc::community::State::Offline, .palettes = {}};
+    return m_config.config().shell.offlineMode ? kOffline : m_communityPalettes.catalog();
+  }
+
+  const std::vector<ipc::community::Palette>& ThemeService::schemePreviews() {
+    auto wallpaper = m_config.wallpaper().palettePath();
+    if (wallpaper == m_previewedWallpaper) {
+      return m_schemePreviews;
+    }
+    m_previewedWallpaper = wallpaper;
+    m_schemePreviews.clear();
+    if (wallpaper.empty() || wallpaper.starts_with("color:")) {
+      return m_schemePreviews;
+    }
+    const std::vector<std::string> args{
+        process::resolveSiblingExecutable("pollen-theme"), wallpaper, "--preview-schemes"
+    };
+    process::RunCallbacks callbacks;
+    callbacks.onExit = [this, alive = std::weak_ptr(m_alive), wallpaper](process::RunResult result) {
+      DeferredCall::callLater([this, alive, wallpaper, result = std::move(result)] {
+        if (alive.expired() || wallpaper != m_previewedWallpaper) {
+          return;
+        }
+        if (!result) {
+          kLog.warn("cannot preview the color schemes of '{}': {}", wallpaper, result.err);
+          return;
+        }
+        m_schemePreviews = parseCommunityCatalog(result.out);
+        if (m_palettesLoaded) {
+          m_palettesLoaded();
+        }
+      });
+    };
+    if (!process::runAsync(args, std::move(callbacks), {.timeout = std::chrono::seconds(10)})) {
+      kLog.warn("cannot start pollen-theme to preview the color schemes");
+    }
+    return m_schemePreviews;
+  }
+
   void ThemeService::registerIpc(IpcService& ipc) {
     ipc.bind(pollen::desktop::cli::msg::themeModeToggle, [this](const IpcService::Args&) -> IpcService::Result {
       toggleLightDark();
@@ -573,13 +618,11 @@ namespace pollen::desktop::theme {
           {pollen::desktop::ipc::kPaletteColors, std::move(colors)}
       };
     });
+    ipc.bindRequest(pollen::desktop::ipc::cmd::customPalettes, [](const nlohmann::json&) -> IpcService::Result {
+      return ipc::community::Catalog{.state = ipc::community::State::Ready, .palettes = availableCustomPalettes()};
+    });
     ipc.bindRequest(pollen::desktop::ipc::cmd::communityPalettes, [this](const nlohmann::json&) -> IpcService::Result {
-      if (m_config.config().shell.offlineMode) {
-        return pollen::desktop::ipc::community::Catalog{
-            .state = pollen::desktop::ipc::community::State::Offline, .palettes = {}
-        };
-      }
-      return m_communityPalettes.catalog();
+      return communityCatalog();
     });
     ipc.bind(pollen::desktop::cli::msg::colorSchemeSet, [this](const IpcService::Args& args) -> IpcService::Result {
       const auto source = *enumFromKey(kPaletteSources, args.positionals.front());

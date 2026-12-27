@@ -1467,12 +1467,16 @@
     },
     "palettes": {
       "browse": "Choose a community palette",
+      "browse-custom": "Choose a custom palette",
       "empty": "No palettes match.",
+      "empty-custom": "No custom palettes yet. Add palette files to ~/.config/pollen/palettes.",
       "failed": "Couldn’t load the palettes. Check your internet connection and try again.",
+      "failed-custom": "Couldn’t load your palettes. Try again.",
       "loading": "Loading palettes…",
       "offline": "Turn off Offline mode to browse community palettes.",
       "search": "Search palettes",
-      "title": "Community palettes"
+      "title": "Community palettes",
+      "title-custom": "Custom palettes"
     },
     "picker": {
       "browse": "Browse…",
@@ -3375,8 +3379,8 @@
           "label": "Community palette"
         },
         "custom-palette": {
-          "description": "Path to your own color palette.",
-          "label": "Palette file"
+          "description": "Choose a palette from ~/.config/pollen/palettes.",
+          "label": "Custom palette"
         },
         "mode": {
           "description": "Change the look of the desktop and compatible apps.",

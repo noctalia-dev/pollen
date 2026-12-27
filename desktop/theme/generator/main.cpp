@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -125,6 +126,40 @@ namespace {
     return 0;
   }
 
+  // Printed like the community catalog, so the desktop reads both the same way.
+  int previewSchemes(const std::string& imagePath) {
+    json out = json::array();
+    std::vector<std::uint8_t> rgb;
+    bool material = false;
+    for (const auto& [name, scheme] : kSchemeEntries) {
+      // Schemes of one family share the resized image.
+      if (rgb.empty() || material != isMaterialScheme(scheme)) {
+        auto loaded = loadAndResize(imagePath, scheme);
+        if (!loaded) {
+          std::println(stderr, "pollen-theme: {}", loaded.error());
+          return 1;
+        }
+        rgb = std::move(loaded->rgb);
+        material = isMaterialScheme(scheme);
+      }
+      const auto generated = generate(rgb, scheme);
+      if (!generated) {
+        std::println(stderr, "pollen-theme: {}", generated.error());
+        return 1;
+      }
+      const auto colors = [](const TokenMap& tokens) {
+        json mode = json::object();
+        for (const auto* token : {"surface", "primary", "secondary", "tertiary", "error"}) {
+          mode[token] = std::format("#{:06x}", tokens.at(token) & 0xFFFFFFU);
+        }
+        return mode;
+      };
+      out.push_back({{"name", name}, {"dark", colors(generated->dark)}, {"light", colors(generated->light)}});
+    }
+    std::println("{}", out.dump(2));
+    return 0;
+  }
+
   int listTemplates() {
     std::string err;
     const auto entries = loadBuiltinTemplateInfo(&err);
@@ -187,6 +222,13 @@ int main(int argc, char* argv[]) {
   std::optional<std::string> imagePath;
   if (!args->positionals.empty()) {
     imagePath.emplace(args->positionals.front());
+  }
+  if (args->has("--preview-schemes")) {
+    if (!imagePath) {
+      std::println(stderr, "pollen-theme: --preview-schemes needs an image");
+      return 1;
+    }
+    return previewSchemes(*imagePath);
   }
   const auto imagePathMeta = option("--image-path");
   const auto schemeTypeMeta = option("--scheme-type");

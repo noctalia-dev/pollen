@@ -148,8 +148,6 @@ namespace pollen::parts {
     };
     if (field.path == PathKind::File) {
       options.extensions = field.widget->extensions;
-    } else if (field.path == PathKind::Palette) {
-      options.extensions = {".json"};
     }
     return options;
   }

@@ -18,6 +18,7 @@ namespace pollen::desktop::cli {
       Flag{"--list-palettes", {}, {}, "List built-in and custom palettes"},
       Flag{"--list-templates", {}, {}, "List built-in templates"},
       Flag{"--scheme", {}, "<name>", "Color scheme", theme::kSchemeNames, theme::kDefaultSchemeName},
+      Flag{"--preview-schemes", {}, {}, "List the main colors of every scheme for the image"},
       Flag{"--dark", {}, {}, "Emit only the dark variant"},
       Flag{"--light", {}, {}, "Emit only the light variant"},
       Flag{"--both", {}, {}, "Emit both variants (default)"},

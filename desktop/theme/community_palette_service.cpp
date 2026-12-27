@@ -23,17 +23,17 @@ namespace pollen::desktop::theme {
     constexpr auto kFailureLifetime = std::chrono::seconds(2);
   } // namespace
 
-  community::Catalog CommunityPaletteService::catalog() {
-    if (m_loading) {
-      return {.state = community::State::Loading, .palettes = {}};
-    }
+  const community::Catalog& CommunityPaletteService::catalog() {
     if (m_catalog) {
+      if (m_catalog->state == community::State::Loading) {
+        return *m_catalog;
+      }
       const bool ready = m_catalog->state == community::State::Ready;
       if (Clock::now() - m_loadedAt < (ready ? Clock::duration(kCatalogLifetime) : Clock::duration(kFailureLifetime))) {
         return *m_catalog;
       }
     }
-    m_loading = true;
+    m_catalog = community::Catalog{.state = community::State::Loading, .palettes = {}};
     HttpRequest request;
     // The version names the newest format this build reads. The service may answer with an older one.
     request.url = std::format("{}/palettes?version={}", kApiUrl, kPaletteFormatVersion);
@@ -41,7 +41,6 @@ namespace pollen::desktop::theme {
       if (alive.expired()) {
         return;
       }
-      m_loading = false;
       m_loadedAt = Clock::now();
       auto& catalog = m_catalog.emplace();
       if (response.transportOk && response.status == 200) {
@@ -52,8 +51,11 @@ namespace pollen::desktop::theme {
       } else {
         catalog.state = community::State::Ready;
       }
+      if (m_loaded) {
+        m_loaded();
+      }
     });
-    return {.state = community::State::Loading, .palettes = {}};
+    return *m_catalog;
   }
 
   void CommunityPaletteService::download(const std::string& name, std::function<void(bool success)> done) {

@@ -259,6 +259,10 @@ namespace pollen::desktop::ipc {
     );
   }
 
+  std::expected<community::Catalog, std::string> customPalettes(std::string_view socket, Deadline deadline) {
+    return queryObject<community::Catalog>(socket, {{"cmd", cmd::customPalettes}}, deadline, "Invalid custom palettes");
+  }
+
   std::expected<community::TemplateCatalog, std::string>
   communityTemplates(std::string_view socket, Deadline deadline) {
     return queryObject<community::TemplateCatalog>(

@@ -44,6 +44,7 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view calendarRemove = "calendar-remove";
   inline constexpr std::string_view calendarRefresh = "calendar-refresh";
   inline constexpr std::string_view communityPalettes = "community-palettes";
+  inline constexpr std::string_view customPalettes = "custom-palettes";
   inline constexpr std::string_view communityTemplates = "community-templates";
   inline constexpr std::string_view communityTemplate = "community-template";
   inline constexpr std::string_view configDump = "config-dump";

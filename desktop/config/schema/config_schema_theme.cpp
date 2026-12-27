@@ -232,6 +232,21 @@ namespace pollen::desktop::config::schema {
       };
       return s;
     }
+
+    // Names a file in the palettes directory, so a path is never valid.
+    Field<ThemeConfig> customPaletteField() {
+      auto result = field(&ThemeConfig::customPalette, "custom_palette");
+      result.read = [read = std::move(result.read)](
+                        const toml::table& tbl, ThemeConfig& out, std::string_view parentPath, Diagnostics& diag
+                    ) {
+        read(tbl, out, parentPath, diag);
+        if (out.customPalette.contains('/')) {
+          diag.warn(joinPath(parentPath, "custom_palette"), "expected the name of a palette, found a path");
+          out.customPalette.clear();
+        }
+      };
+      return result;
+    }
   } // namespace
 
   void parseCustomColorsMap(
@@ -269,7 +284,7 @@ namespace pollen::desktop::config::schema {
         enumField(&ThemeConfig::source, "source", kPaletteSources),
         field(&ThemeConfig::builtinPalette, "builtin"),
         field(&ThemeConfig::communityPalette, "community_palette"),
-        field(&ThemeConfig::customPalette, "custom_palette"),
+        customPaletteField(),
         field(&ThemeConfig::wallpaperScheme, "wallpaper_scheme"),
         enumField(&ThemeConfig::mode, "mode", kThemeModes),
         enumField(&ThemeConfig::shellMode, "shell_mode", kShellThemeModes),

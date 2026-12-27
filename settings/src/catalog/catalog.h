@@ -46,6 +46,7 @@ namespace pollen {
     Verbatim,
     Palettes,
     CommunityPalettes,
+    CustomPalettes,
     RecordingInputs,
     RecordingVideoCodecs,
     Languages,
@@ -60,7 +61,7 @@ namespace pollen {
     DisplayModes,
     Applications
   };
-  enum class PathKind { None, Image, Directory, Palette, File };
+  enum class PathKind { None, Image, Directory, File };
   // How a value is laid out in Umbriel's config when it is not a plain scalar.
   enum class WireShape { Scalar, ExtentPresets, StringOrList };
 

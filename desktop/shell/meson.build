@@ -271,6 +271,7 @@ _desktop_shell_sources = files(
   'visuals/audio_visualizer.cpp',
   'visuals/fancy_audio_visualizer.cpp',
   'visuals/graph.cpp',
+  'wallpaper/panel/palette_picker.cpp',
   'wallpaper/panel/wallpaper_panel.cpp',
   'wallpaper/panel/wallpaper_scanner.cpp',
   'wallpaper/panel/wallpaper_tile.cpp',

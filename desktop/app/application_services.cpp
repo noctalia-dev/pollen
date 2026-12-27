@@ -435,6 +435,7 @@ void Application::initAuxServicesAndHooks() {
     }
   });
 
+  m_themeService.setPalettesLoadedCallback([this] { m_panelManager.refresh(); });
   m_themeService.setChangeCallback([this] {
     requestAllSurfacesRedraw();
     m_bar.refresh();

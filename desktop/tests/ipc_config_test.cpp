@@ -649,7 +649,8 @@ int main(int argc, char** argv) {
 
   writeFile(
       configHome / "pollen" / "00-base.toml",
-      "[theme]\nmode = \"dark\"\nbuiltin = \"Pollen\"\n\n[theme.templates]\nbuiltin_ids = [\"gtk3\", \"qt\"]\n"
+      "[theme]\nmode = \"dark\"\nbuiltin = \"Pollen\"\ncustom_palette = \"/tmp/mine.json\"\n\n"
+      "[theme.templates]\nbuiltin_ids = [\"gtk3\", \"qt\"]\n"
   );
 
   writeFile(
@@ -664,6 +665,7 @@ int main(int argc, char** argv) {
   );
   config.forceReload();
   {
+    TEST_CHECK(config.config().theme.customPalette.empty());
     TEST_CHECK(config.config().bars.size() == 1);
     auto bar = config.config().bars.front();
     TEST_CHECK(!bar.fitContent && bar.startWidgets == BarConfig{}.startWidgets);

@@ -15,10 +15,12 @@ You can use one image across your displays or choose a separate picture for each
 ## Use one of your photos
 
 1. In **Control Center**, click the picture above the clock or the crossed-out photo icon. You can also use the wallpaper button on the bar.
-2. Open **Gallery options** to choose a folder, include subfolders or change the sort order. Inside a subfolder, press **Alt + Up** or select the first tile to go up one level. **Backspace** also works when the search field isn't focused.
+2. Open **Gallery options** to include subfolders or change the sort order. Inside a subfolder, press **Alt + Up** or select the first tile to go up one level. **Backspace** also works when the search field isn't focused.
 3. If you have multiple screens, choose one or **All displays**. Click a picture to apply it. For a plain background, choose **Solid color** in **Gallery options**.
 
-The gallery remembers the folder you choose, even after you sign out. Choosing a folder here leaves automatic rotation unchanged.
+To show pictures from another folder, change it in **Settings → Wallpaper → Folders**.
+
+To change the [desktop colors](colors.md) while you browse, open **Gallery options**. Pick a palette source and a color mode, then click the palette name to see the choices with their colors. For **Wallpaper**, these are the ways to generate colors from the current picture. Click the palette name again to go back to your pictures.
 
 You can also type **/wall** in the launcher to change the picture on every display.
 

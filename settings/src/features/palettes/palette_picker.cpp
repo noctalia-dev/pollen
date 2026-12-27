@@ -33,18 +33,23 @@ namespace pollen {
   } // namespace
 
   std::unique_ptr<Node>
-  PalettePicker::field(const std::string& id, const std::string& current, bool active, Choose choose) {
+  PalettePicker::field(const Setting& setting, const std::string& current, bool active, Choose choose) {
+    const bool custom = setting.source == ChoiceSource::CustomPalettes;
+    const auto browse = i18n::tr(custom ? "settings.palettes.browse-custom" : "settings.palettes.browse");
     auto control = button(
-        current, "palette", [this, current, choose = std::move(choose)] { open(current, choose); },
-        ButtonVariant::Outline
+        current.empty() ? browse : current, "palette",
+        [this, custom, current, choose = std::move(choose)] { open(custom, current, choose); }, ButtonVariant::Outline
     );
-    control->setTooltip(i18n::tr("settings.palettes.browse"));
-    control->inputArea()->setTabFocusKey(id);
+    control->setTooltip(browse);
+    control->inputArea()->setTabFocusKey(setting.id);
     control->setEnabled(active);
     return control;
   }
 
-  void PalettePicker::open(std::string current, Choose choose) {
+  void PalettePicker::open(bool custom, std::string current, Choose choose) {
+    if (std::exchange(m_custom, custom) != custom) {
+      m_catalog = {};
+    }
     m_current = std::move(current);
     m_choose = std::move(choose);
     m_open = true;
@@ -66,7 +71,11 @@ namespace pollen {
       m_catalog.state = community::State::Loading;
     }
     m_job.start(
-        [](GCancellable* cancel) { return pollDesktop<community::Catalog>(cancel, desktop::ipc::communityPalettes); },
+        [custom = m_custom](GCancellable* cancel) {
+          return pollDesktop<community::Catalog>(
+              cancel, custom ? desktop::ipc::customPalettes : desktop::ipc::communityPalettes
+          );
+        },
         [this](community::Catalog catalog) {
           if (catalog == m_catalog) {
             return;
@@ -82,7 +91,9 @@ namespace pollen {
   Dialog PalettePicker::describe() {
     return {
         .glyph = "palette",
-        .title = m_family.empty() ? i18n::tr("settings.palettes.title") : m_family,
+        .title = !m_family.empty() ? m_family
+            : m_custom             ? i18n::tr("settings.palettes.title-custom")
+                                   : i18n::tr("settings.palettes.title"),
         .content =
             OptionContent{
                 .placeholder = i18n::tr("settings.palettes.search"),
@@ -104,13 +115,15 @@ namespace pollen {
   std::string PalettePicker::emptyMessage() const {
     switch (m_catalog.state) {
     case community::State::Failed:
-      return i18n::tr("settings.palettes.failed");
+      return i18n::tr(m_custom ? "settings.palettes.failed-custom" : "settings.palettes.failed");
     case community::State::Loading:
       return i18n::tr("settings.palettes.loading");
     case community::State::Offline:
       return i18n::tr("settings.palettes.offline");
     case community::State::Ready:
-      return i18n::tr("settings.palettes.empty");
+      return i18n::tr(
+          m_catalog.palettes.empty() && m_custom ? "settings.palettes.empty-custom" : "settings.palettes.empty"
+      );
     }
     return {};
   }

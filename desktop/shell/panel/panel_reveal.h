@@ -24,8 +24,6 @@ public:
     // Set once the bar the panel is joined to stands still; the compositor then joins both surfaces.
     const LayerSurface* settledHost = nullptr;
     bool joinsBar = false;
-    // Keeps the scene in place without its material.
-    bool hidden = false;
   };
 
   // Unset for a floating panel.

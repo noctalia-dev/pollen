@@ -107,8 +107,6 @@ public:
   // Popups with this panel's surface as parent.
   void beginAttachedPopup();
   void endAttachedPopup();
-  // Lets a portal window receive input without tearing down the panel or its view.
-  void setExternalDialogActive(bool active);
 
 private:
   void measureOutput();
@@ -165,7 +163,6 @@ private:
   bool m_pointerInside = false;
   bool m_animatedLayout = false;
   bool m_attachedOpenAnimationPending = false;
-  bool m_externalDialogActive = false;
   bool m_clearedForCapture = false;
   // Set while closing. The deferred end of a close holds it weakly, so reopening the panel, closing it another way or
   // destroying it cancels that end.

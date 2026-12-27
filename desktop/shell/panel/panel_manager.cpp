@@ -227,12 +227,6 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   }
 }
 
-void PanelManager::setExternalDialogActive(bool active) {
-  if (m_open != nullptr) {
-    m_open->setExternalDialogActive(active);
-  }
-}
-
 void PanelManager::closePanel(bool animateClose) {
   // An opaque overlay can starve a closing panel of frame callbacks while it still holds keyboard focus.
   if (m_open == nullptr || m_inTransition || (m_open->closing() && (animateClose || m_afterCaptureClose))) {

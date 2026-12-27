@@ -302,7 +302,7 @@ namespace pollen {
     theme.text("custom_palette")
         .asEssential()
         .effect(Effect::Theme)
-        .withPath(PathKind::Palette)
+        .labels(ChoiceSource::CustomPalettes)
         .showWhen("theme.source", std::string("Custom"));
     StringList schemes;
     for (auto name : pollen::desktop::theme::kSchemeNames) {

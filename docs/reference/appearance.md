@@ -56,7 +56,7 @@ Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colo
 | --- | --- | --- | --- |
 | `builtin` | string | `"Pollen"` | Name of a bundled palette. |
 | `community_palette` | string | `"Oxocarbon"` | Name of a downloaded community palette. |
-| `custom_palette` | string | `""` | Path to a palette file, or the name of a file in `~/.config/pollen/palettes` without its extension. |
+| `custom_palette` | string | `""` | Name of a file in `~/.config/pollen/palettes` without its extension. |
 | `gtk_theme` | string | `""` | Installed GTK theme name or empty to leave the shared preference unmanaged. See [app theming](../colors.md#help-apps-match-the-desktop). |
 | `qt_widget_style` | string | `""` | `"Fusion"` or the `WidgetStyle` key in the `[KDE]` group of an installed `kstyle/themes/*.themerc` file in an XDG data directory. Leave empty for the system default. |
 | `qt_color_scheme` | string | `""` | Filename without `.colors` from an XDG `color-schemes/` data directory. Use `"pollen-theme"` for the [Qt template](../colors.md#help-apps-match-the-desktop) or leave empty for system defaults. |

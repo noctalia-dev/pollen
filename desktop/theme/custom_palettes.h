@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pollen-desktop-ipc/community_palettes.h"
+
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -7,28 +9,13 @@
 
 namespace pollen::desktop::theme {
 
-  struct AvailablePalette {
-    struct PreviewMode {
-      std::string surface;
-      std::vector<std::string> accents;
-    };
-
-    struct Preview {
-      PreviewMode dark;
-      PreviewMode light;
-    };
-
-    std::string name;
-    std::string md5;
-    std::string base;
-    Preview preview = {};
-  };
-
   struct GeneratedPalette;
 
   std::filesystem::path customPaletteDir();
-  std::filesystem::path customPalettePath(std::string_view nameOrPath);
-  std::vector<AvailablePalette> availableCustomPalettes();
+  // A name from the configuration cannot leave the palette directory.
+  std::filesystem::path customPalettePath(std::string_view name);
+  // The palettes in the directory, named after their files and sorted by name. Files that do not load are skipped.
+  std::vector<ipc::community::Palette> availableCustomPalettes();
 
   std::string suggestCustomPaletteName(std::string_view wallpaperPath, std::string_view scheme);
   std::string allocateCustomPaletteName(std::string_view wallpaperPath, std::string_view scheme);

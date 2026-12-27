@@ -26,6 +26,10 @@ Set **Palette source** to **From wallpaper**. Use **Color extraction** to try di
 
 For more choices, set **Palette source** to **Community** and pick one under **Community palette**. Browsing needs an internet connection. A palette you’ve used stays available offline.
 
+## Use your own palette
+
+Put your palette files in `~/.config/pollen/palettes`. Set **Palette source** to **Custom** and pick one under **Custom palette**.
+
 ## Customize interaction colors
 
 Pollen uses the text color to highlight the item under the pointer. Selected items keep a tint of the primary color. A ring in the secondary color marks the keyboard target.

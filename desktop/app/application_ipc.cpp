@@ -55,7 +55,6 @@
 #include "system/terminal_launch.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
-#include "theme/custom_palettes.h"
 #include "umbriel-ipc/client.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
@@ -610,9 +609,6 @@ void Application::initIpc() {
     nlohmann::json out = nlohmann::json::array();
     for (const auto& entry : pollen::desktop::theme::builtinPalettes()) {
       out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "builtin"}});
-    }
-    for (const auto& entry : pollen::desktop::theme::availableCustomPalettes()) {
-      out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "custom"}});
     }
     return out;
   });

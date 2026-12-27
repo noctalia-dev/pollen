@@ -475,8 +475,8 @@ namespace pollen {
         change(s, name);
       });
     case Control::Text: {
-      if (s.source == ChoiceSource::CommunityPalettes) {
-        return m_palettes.field(s.id, std::get<std::string>(value), active, [this, &s](const std::string& name) {
+      if (s.source == ChoiceSource::CommunityPalettes || s.source == ChoiceSource::CustomPalettes) {
+        return m_palettes.field(s, std::get<std::string>(value), active, [this, &s](const std::string& name) {
           applyPicked(s, name);
         });
       }

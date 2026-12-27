@@ -62,6 +62,13 @@ namespace pollen::desktop::theme {
     void setChangeCallback(ChangeCallback callback);
     void setResolvedCallback(ResolvedCallback callback);
 
+    // Runs when a community catalog or the scheme previews finish loading.
+    void setPalettesLoadedCallback(std::function<void()> callback);
+    // Starts loading when there is no recent catalog.
+    const ipc::community::Catalog& communityCatalog();
+    // The colors each wallpaper scheme gives the current wallpaper, named by scheme. Empty while loading.
+    const std::vector<ipc::community::Palette>& schemePreviews();
+
     void registerIpc(IpcService& ipc);
 
     // Writes the current wallpaper-generated palette to ~/.config/pollen/palettes/
@@ -102,6 +109,9 @@ namespace pollen::desktop::theme {
 
     ConfigService& m_config;
     CommunityPaletteService m_communityPalettes;
+    std::function<void()> m_palettesLoaded;
+    std::string m_previewedWallpaper;
+    std::vector<ipc::community::Palette> m_schemePreviews;
     std::string m_communityDownload; // Being downloaded.
     std::string m_communityUpdated;  // Downloaded last.
     std::optional<GeneratedPalette> m_cachedPalette;

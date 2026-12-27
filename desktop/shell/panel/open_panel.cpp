@@ -254,7 +254,6 @@ bool OpenPanel::canReopen(const PanelOpenRequest& request, std::string_view sour
     return m_card.clickX() == request.anchorX || m_card.clickY() == request.anchorY;
   };
   return closing()
-      && !m_externalDialogActive
       && request.output == m_output
       && sourceBar == m_sourceBar
       && sameAnchor()
@@ -314,7 +313,6 @@ void OpenPanel::close() {
   m_clickShield.deactivate();
   m_keyboardRelaxTimer.stop();
   m_animations.cancelAll();
-  m_externalDialogActive = false;
   m_closing.reset();
   m_pointerInside = false;
   m_attachedPopupCount = 0;
@@ -408,10 +406,7 @@ bool OpenPanel::onPointerEvent(const PointerEvent& event) {
     break;
   }
   case PointerEvent::Type::Button: {
-    if (!ignorePointer
-        && !closing()
-        && !m_externalDialogActive
-        && m_panel.handleGlobalButton(event.button, event.pressed)) {
+    if (!ignorePointer && !closing() && m_panel.handleGlobalButton(event.button, event.pressed)) {
       return true;
     }
     if (!m_pointerInside) {
@@ -581,7 +576,7 @@ void OpenPanel::refresh() {
 }
 
 float OpenPanel::shade() const noexcept {
-  return m_externalDialogActive || m_clearedForCapture ? 0.0F : std::lerp(m_shadeFrom, 1.0F, m_reveal.progress());
+  return m_clearedForCapture ? 0.0F : std::lerp(m_shadeFrom, 1.0F, m_reveal.progress());
 }
 
 void OpenPanel::updateBackdrop() { m_context.backdrop.apply(m_output, shade()); }
@@ -627,25 +622,6 @@ void OpenPanel::endAttachedPopup() {
     if (!ignorePointer) {
       m_input.pointerLeave();
     }
-  }
-  m_surface->requestRedraw();
-}
-
-void OpenPanel::setExternalDialogActive(bool active) {
-  if (m_externalDialogActive == active || !m_sceneRoot || closing()) {
-    return;
-  }
-  m_externalDialogActive = active;
-  m_sceneRoot->setOpacity(active ? 0.0F : 1.0F);
-  if (active) {
-    updateBackdrop();
-    m_keyboardRelaxTimer.stop();
-    m_clickShield.hide();
-    m_surface->setKeyboardInteractivity(LayerShellKeyboard::None);
-    m_surface->setInputRegion({});
-    m_surface->clearMaterial();
-  } else {
-    restoreInput();
   }
   m_surface->requestRedraw();
 }
@@ -856,14 +832,11 @@ void OpenPanel::applyReveal() {
       .backgroundOpacity = m_detachedBackgroundOpacity,
       .settledHost = host && m_context.bars.settled(m_output, m_hostBar) ? host : nullptr,
       .joinsBar = !m_hostBar.empty(),
-      .hidden = m_externalDialogActive,
   });
 }
 
 void OpenPanel::onCardMoved() {
-  if (!m_externalDialogActive) {
-    m_surface->setInputRegion({InputRect::fromLayout(m_card.rect())});
-  }
+  m_surface->setInputRegion({InputRect::fromLayout(m_card.rect())});
   if (m_dismissOutside) {
     m_clickShield.setPanelInputRect(m_output, m_card.outputRect());
   }

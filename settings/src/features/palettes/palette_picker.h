@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/page_host.h"
+#include "catalog/catalog.h"
 #include "dialogs/dialog.h"
 #include "platform/service_job.h"
 #include "pollen-desktop-ipc/community_palettes.h"
@@ -14,8 +15,8 @@
 class Node;
 
 namespace pollen {
-  // Chooses a community palette, and stays open to try several. Palettes of one family share a row that opens the
-  // family.
+  // Chooses a community or custom palette, and stays open to try several. Palettes of one family share a row that opens
+  // the family.
   class PalettePicker {
   public:
     using Choose = std::function<void(const std::string& name)>;
@@ -23,12 +24,12 @@ namespace pollen {
     explicit PalettePicker(PageHost page) : m_page(std::move(page)) {}
 
     // A button that shows the chosen palette and opens the picker.
-    std::unique_ptr<Node> field(const std::string& id, const std::string& current, bool active, Choose choose);
+    std::unique_ptr<Node> field(const Setting& setting, const std::string& current, bool active, Choose choose);
 
   private:
     using Palette = desktop::ipc::community::Palette;
 
-    void open(std::string current, Choose choose);
+    void open(bool custom, std::string current, Choose choose);
     void openFamily(std::string family);
     void load();
     Dialog describe();
@@ -43,6 +44,7 @@ namespace pollen {
 
     PageHost m_page;
     desktop::ipc::community::Catalog m_catalog;
+    bool m_custom = false; // Lists the palettes in the user's directory instead of the community ones.
     std::string m_current;
     std::string m_family; // The open family, empty for the whole catalog.
     float m_catalogScroll = 0;

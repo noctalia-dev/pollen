@@ -98,7 +98,7 @@ void PanelReveal::applyAttached(const Frame& frame) const {
     m_content->setPosition(snapToBufferPixel(contentX, scale), snapToBufferPixel(contentY, scale));
     m_content->setFrameSize(w, h);
   }
-  if (frame.hidden || !frame.panel.hasDecoration()) {
+  if (!frame.panel.hasDecoration()) {
     return;
   }
   const bool vertical = *m_edge == AttachedRevealDirection::Right || *m_edge == AttachedRevealDirection::Left;
@@ -126,9 +126,6 @@ void PanelReveal::applyAttached(const Frame& frame) const {
 }
 
 void PanelReveal::applyDetached(const Frame& frame) const {
-  if (frame.hidden) {
-    return;
-  }
   // The fitted card can be off-center within its surface. Scale both layers about the card center.
   const float scale = std::lerp(0.92F, 1.0F, m_progress);
   const auto& card = frame.card;

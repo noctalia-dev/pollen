@@ -3,7 +3,6 @@
 #include "config/config_service.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
-#include "core/log.h"
 #include "core/random.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
@@ -14,6 +13,7 @@
 #include "shell/panel/panel_manager.h"
 #include "shell/wallpaper/panel/wallpaper_tile.h"
 #include "shell/wallpaper/wallpaper_paths.h"
+#include "theme/custom_palettes.h"
 #include "theme/theme_service.h"
 #include "ui/builders.h"
 #include "ui/controls/scroll_view.h"
@@ -28,9 +28,9 @@
 #include <string_view>
 
 namespace {
-  constexpr Logger kLog("wallpaper-picker");
   constexpr float kTileMinWidth = Style::controlHeightLg * 4;
   constexpr float kTileHeight = kTileMinWidth * 2 / 3;
+  constexpr float kPaletteMinWidth = Style::controlHeightLg * 5.5F;
 
   struct SortOption {
     std::string_view key;
@@ -47,8 +47,8 @@ WallpaperPicker::WallpaperPicker(
     WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
     pollen::desktop::theme::ThemeService* themeService
 )
-    : m_wayland(wayland), m_config(config), m_thumbnails(thumbnails), m_scanner(scanner), m_themeService(themeService) {
-}
+    : m_wayland(wayland), m_config(config), m_thumbnails(thumbnails), m_scanner(scanner), m_themeService(themeService),
+      m_palettes(*config, *themeService) {}
 
 std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
   auto actions = ui::row(
@@ -65,6 +65,7 @@ std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
            .onChange = [this](const std::string&) { updateEntries(); }}
       )
   );
+  actions->setPadding(0.0F, 0.0F, 0.0F, scaled(Style::spaceSm));
   m_connector.clear();
   auto displays = allMonitorConnectors();
   if (displays.size() > 1) {
@@ -79,7 +80,7 @@ std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
              .width = scaled(Style::fontSizeBody * 11),
              .onSelectionChanged = [this](std::size_t idx, std::string_view connector) {
                m_connector = idx ? std::string(connector) : std::string{};
-               restoreFolder();
+               openRoot();
              }}
         )
     );
@@ -101,6 +102,9 @@ std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
 void WallpaperPicker::toggleOptions() {
   const bool open = !m_optionsButton->selected();
   m_optionsButton->setSelected(open);
+  if (!open) {
+    showPalettes(false);
+  }
   m_options->setHitTestVisible(open);
   m_options->setExcludeSubtreeFromTabOrder(!open);
   PanelManager::instance().animateLayout(
@@ -130,45 +134,52 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
     }
     fills.emplace_back(i18n::tr(option.labelKey));
   }
+  const auto& theme = m_config->config().theme;
+  std::vector<ui::SegmentedOption> sources;
+  for (const auto& option : kPaletteSources) {
+    if (option.value != PaletteSource::Custom
+        || theme.source == option.value
+        || !pollen::desktop::theme::availableCustomPalettes().empty()) {
+      sources.push_back({.label = i18n::tr(option.labelKey)});
+    }
+  }
+  std::vector<ui::SegmentedOption> modes;
+  for (const auto& option : kThemeModes) {
+    modes.push_back({.label = i18n::tr(option.labelKey)});
+  }
   const float height = scaled(Style::controlHeightSm);
-  auto source = ui::row(
-      {.align = FlexAlign::Center, .justify = FlexJustify::SpaceBetween},
-      ui::row(
-          {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
-          ui::button(
-              {.out = &m_folder,
-               .glyph = "folder",
-               .font = TextFont{.size = scaled(Style::fontSizeBody)},
-               .glyphSize = scaled(control_center::kActionGlyphSize),
-               .controlHeight = height,
-               .variant = ButtonVariant::Ghost,
-               .tooltip = i18n::tr("wallpaper.panel.choose-folder"),
-               .maxWidth = scaled(Style::fontSizeBody * 17),
-               .onClick = [this] { openFolder(); }}
-          ),
-          ui::button(
-              {.glyph = "refresh",
-               .glyphSize = scaled(Style::baseGlyphSize),
-               .controlHeight = height,
-               .variant = ButtonVariant::Ghost,
-               .tooltip = i18n::tr("wallpaper.panel.refresh"),
-               .onClick =
-                   [this] {
-                     if (m_scanner) {
-                       m_scanner->invalidate();
-                     }
-                     scan();
-                   }}
-          )
+  auto colors = ui::row(
+      {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
+      ui::segmented(
+          {.out = &m_paletteSource,
+           .options = std::move(sources),
+           .selectedIndex = static_cast<std::size_t>(theme.source),
+           .scale = contentScale(),
+           .compact = true,
+           .surfaceOpacity = panelCardOpacity(),
+           .onChange = [this](std::size_t index) { applyPaletteSource(kPaletteSources[index].value); }}
       ),
       ui::button(
-          {.text = i18n::tr("wallpaper.panel.choose-color"),
-           .glyph = "color-picker",
+          {.out = &m_paletteButton,
+           .text = m_palettes.currentLabel(),
+           .glyph = "palette",
            .font = TextFont{.size = scaled(Style::fontSizeBody)},
            .glyphSize = scaled(Style::baseGlyphSize),
            .controlHeight = height,
-           .variant = ButtonVariant::Ghost,
-           .onClick = [this] { applyColorWallpaper(); }}
+           .contentAlign = ButtonContentAlign::Start,
+           .variant = ButtonVariant::Outline,
+           .tooltip = i18n::tr("wallpaper.panel.choose-palette"),
+           .flexGrow = 1.0F,
+           .onClick = [this] { showPalettes(!palettesShown()); }}
+      ),
+      ui::segmented(
+          {.out = &m_themeMode,
+           .options = std::move(modes),
+           .selectedIndex = static_cast<std::size_t>(theme.mode),
+           .scale = contentScale(),
+           .compact = true,
+           .surfaceOpacity = panelCardOpacity(),
+           .onChange = [this](std::size_t index) { m_config->setThemeMode(kThemeModes[index].value); }}
       )
   );
   auto choices = ui::row(
@@ -204,13 +215,39 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
                }}
       ),
       ui::label({.text = i18n::tr("wallpaper.panel.flatten"), .font = {.size = scaled(Style::fontSizeBody)}}),
-      ui::toggle({.checked = m_flatten, .onChange = [this](bool checked) {
-                    m_flatten = checked;
-                    if (m_config) {
-                      m_config->setStateBool("wallpaper_panel", "flatten", checked);
-                    }
-                    scan();
-                  }})
+      ui::toggle(
+          {.checked = m_flatten,
+           .onChange =
+               [this](bool checked) {
+                 m_flatten = checked;
+                 if (m_config) {
+                   m_config->setStateBool("wallpaper_panel", "flatten", checked);
+                 }
+                 scan();
+               }}
+      ),
+      ui::button(
+          {.glyph = "refresh",
+           .glyphSize = scaled(Style::baseGlyphSize),
+           .controlHeight = height,
+           .variant = ButtonVariant::Ghost,
+           .tooltip = i18n::tr("wallpaper.panel.refresh"),
+           .onClick =
+               [this] {
+                 if (m_scanner) {
+                   m_scanner->invalidate();
+                 }
+                 scan();
+               }}
+      ),
+      ui::button(
+          {.glyph = "color-picker",
+           .glyphSize = scaled(Style::baseGlyphSize),
+           .controlHeight = height,
+           .variant = ButtonVariant::Ghost,
+           .tooltip = i18n::tr("wallpaper.panel.choose-color"),
+           .onClick = [this] { applyColorWallpaper(); }}
+      )
   );
   return ui::column(
       {.out = &m_options,
@@ -218,12 +255,13 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
        .gap = scaled(Style::spaceSm),
        .visible = false,
        .participatesInLayout = false},
-      std::move(source), std::move(choices)
+      std::move(colors), std::move(choices)
   );
 }
 
 std::unique_ptr<Flex> WallpaperPicker::create() {
   m_flatten = m_config && m_config->stateBool("wallpaper_panel", "flatten").value_or(false);
+  m_palettes.setContentScale(contentScale());
   auto root = ui::column({.out = &m_root, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceMd)});
   root->setClipChildren(true, scaled(Style::panelPadding));
   root->addChild(createOptions());
@@ -260,8 +298,6 @@ std::unique_ptr<Flex> WallpaperPicker::create() {
 
 void WallpaperPicker::setActive(bool active) {
   if (!active) {
-    m_chooser.cancel();
-    PanelManager::instance().setExternalDialogActive(false);
     if (m_scanner) {
       m_scanner->setOnComplete(nullptr);
     }
@@ -277,7 +313,7 @@ void WallpaperPicker::setActive(bool active) {
       PanelManager::instance().refresh();
     });
   }
-  restoreFolder();
+  openRoot();
 }
 
 void WallpaperPicker::onClose() {
@@ -286,7 +322,8 @@ void WallpaperPicker::onClose() {
   m_status = nullptr;
   m_filter = nullptr;
   m_options = nullptr;
-  m_optionsButton = m_folder = nullptr;
+  m_paletteSource = m_themeMode = nullptr;
+  m_optionsButton = m_paletteButton = nullptr;
   m_renderer = nullptr;
   m_root = nullptr;
   m_navStack.clear();
@@ -307,6 +344,17 @@ void WallpaperPicker::doLayout(Renderer& renderer, float width, float height) {
 
 void WallpaperPicker::doUpdate(Renderer& renderer) {
   m_renderer = &renderer;
+  const auto& theme = m_config->config().theme;
+  m_paletteSource->setSelectedIndexSilently(static_cast<std::size_t>(theme.source));
+  m_themeMode->setSelectedIndexSilently(static_cast<std::size_t>(theme.mode));
+  m_paletteButton->setText(m_palettes.currentLabel());
+  if (palettesShown()) {
+    updatePalettes();
+  }
+  // Light and dark mode can have their own folders.
+  if (!m_navStack.empty() && m_navStack.front() != rootDirectoryForSelection()) {
+    openRoot();
+  }
   const auto current = FileUtils::normalizeWallpaperPath(currentWallpaperPathForSelection());
   if (m_pendingUpload || current != m_current) {
     if (m_pendingUpload && m_thumbnails) {
@@ -357,15 +405,17 @@ void WallpaperPicker::onActivate(std::size_t index) {
 InputArea* WallpaperPicker::initialFocusArea() const { return m_filter ? m_filter->inputArea() : nullptr; }
 
 bool WallpaperPicker::handleKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit) {
-  if (!pressed || preedit || !itemCount()) {
+  VirtualGridAdapter& items = palettesShown() ? static_cast<VirtualGridAdapter&>(m_palettes) : *this;
+  if (!pressed || preedit || !items.itemCount()) {
     return false;
   }
   auto& dispatcher = PanelManager::instance().inputDispatcher();
   const auto* focus = dispatcher.focusedArea();
   const auto matches = [&](KeybindAction action) { return KeybindMatcher::matches(action, sym, modifiers); };
   const bool backspace = KeySymbol::isBackspace(sym) && modifiers == 0;
-  if (isParentTile(0) && (backspace ? focus != initialFocusArea() : matches(KeybindAction::ParentFolder))) {
-    onActivate(0);
+  if ((palettesShown() ? m_palettes.isParentTile(0) : isParentTile(0))
+      && (backspace ? focus != initialFocusArea() : matches(KeybindAction::ParentFolder))) {
+    items.onActivate(0);
     return true;
   }
   if (focus && focus != m_grid->focusArea()) {
@@ -379,13 +429,13 @@ bool WallpaperPicker::handleKey(std::uint32_t sym, std::uint32_t modifiers, bool
   const auto selected = m_grid->selectedIndex();
   auto index = selected.value_or(0);
   if (matches(KeybindAction::Validate)) {
-    onActivate(index);
+    items.onActivate(index);
     return true;
   }
   if (matches(KeybindAction::Left)) {
     index = index > 0 ? index - 1 : 0;
   } else if (matches(KeybindAction::Right)) {
-    index = std::min(index + 1, itemCount() - 1);
+    index = std::min(index + 1, items.itemCount() - 1);
   } else if (matches(KeybindAction::Up)) {
     index = m_grid->verticalIndex(index, -1);
   } else if (matches(KeybindAction::Down)) {
@@ -398,60 +448,80 @@ bool WallpaperPicker::handleKey(std::uint32_t sym, std::uint32_t modifiers, bool
   return true;
 }
 
-void WallpaperPicker::openFolder() {
-  PanelManager::instance().setExternalDialogActive(true);
-  m_chooser.open(
-      {.title = i18n::tr("wallpaper.panel.choose-folder"),
-       .startDirectory = activeDirectoryForSelection(),
-       .directory = true},
-      [this](FileChooser::Result result) {
-        PanelManager::instance().setExternalDialogActive(false);
-        if (result.status == FileChooser::Status::Selected) {
-          if (m_config
-              && !m_config->setStateStringArray(
-                  "wallpaper_panel", "folder", {rootDirectoryForSelection().string(), result.path.string()}
-              )) {
-            kLog.warn("could not save the selected wallpaper folder");
-          }
-          m_navStack = {std::move(result.path)};
-          scan();
-        } else if (result.status == FileChooser::Status::Failed) {
-          m_status->setText(i18n::tr("wallpaper.panel.folder-error"));
-          m_status->setVisible(true);
-          PanelManager::instance().refresh();
-        }
-      }
-  );
-}
-
-void WallpaperPicker::restoreFolder() {
+void WallpaperPicker::openRoot() {
   m_navStack = {rootDirectoryForSelection()};
-  // A different configured folder (for example on a second monitor) takes precedence.
-  if (m_config) {
-    const auto saved = m_config->stateStringArray("wallpaper_panel", "folder");
-    std::error_code ec;
-    if (saved
-        && saved->size() == 2
-        && saved->front() == m_navStack.front()
-        && std::filesystem::path(saved->back()).is_absolute()
-        && std::filesystem::is_directory(saved->back(), ec)) {
-      m_navStack.front() = saved->back();
-    }
-  }
   scan();
 }
 
 void WallpaperPicker::scan() {
   const auto dir = activeDirectoryForSelection();
-  const auto name = dir.filename().string();
-  m_folder->setText(name.empty() ? i18n::tr("wallpaper.panel.choose-folder") : name);
   if (m_scanner && !dir.empty()) {
     m_scanner->requestScan(dir, m_flatten);
   }
   updateEntries();
 }
 
+bool WallpaperPicker::palettesShown() const { return m_paletteButton && m_paletteButton->selected(); }
+
+void WallpaperPicker::showPalettes(bool show) {
+  if (show == palettesShown()) {
+    return;
+  }
+  m_paletteButton->setSelected(show);
+  m_filter->setPlaceholder(
+      i18n::tr(show ? "wallpaper.panel.palette-filter-placeholder" : "wallpaper.panel.filter-placeholder")
+  );
+  m_grid->setAdapter(show ? static_cast<VirtualGridAdapter*>(&m_palettes) : this);
+  m_grid->setMinCellWidth(scaled(show ? kPaletteMinWidth : kTileMinWidth));
+  m_grid->setCellHeight(scaled(show ? Style::controlHeightLg : kTileHeight));
+  m_palettes.reset();
+  m_filter->setValue({});
+  updateEntries();
+}
+
+void WallpaperPicker::updatePalettes() {
+  const auto previousCount = m_palettes.itemCount();
+  if (!m_palettes.sync(m_filter->value())) {
+    return;
+  }
+  // Picking a palette keeps the list, and with it the keyboard and scroll positions.
+  if (m_palettes.itemCount() != previousCount) {
+    m_grid->setSelectedIndex(std::nullopt);
+    m_grid->scrollView().setScrollOffset(0);
+  }
+  const bool empty = m_palettes.itemCount() == 0;
+  if (empty) {
+    m_status->setText(i18n::tr(m_palettes.statusKey()));
+  }
+  m_status->setVisible(empty);
+  m_grid->notifyDataChanged();
+  if (m_filter->value().empty()) {
+    m_grid->scrollToIndex(m_palettes.anchorIndex());
+  }
+  PanelManager::instance().refresh();
+}
+
+void WallpaperPicker::applyPaletteSource(PaletteSource source) {
+  if (palettesShown()) {
+    m_filter->setValue({});
+  }
+  if (source == PaletteSource::Custom) {
+    const auto palettes = pollen::desktop::theme::availableCustomPalettes();
+    const auto& current = m_config->config().theme.customPalette;
+    if (!palettes.empty()) {
+      const bool found = std::ranges::contains(palettes, current, &pollen::desktop::ipc::community::Palette::name);
+      (void)m_config->setThemeColorScheme(source, std::string(found ? current : palettes.front().name));
+    }
+    return;
+  }
+  (void)m_config->setOverride({"theme", "source"}, std::string{enumToKey(kPaletteSources, source)});
+}
+
 void WallpaperPicker::updateEntries() {
+  if (palettesShown()) {
+    updatePalettes();
+    return;
+  }
   const auto dir = activeDirectoryForSelection();
   const auto* result = m_scanner ? m_scanner->cached(dir, m_flatten) : nullptr;
   const auto query = StringUtils::toLower(m_filter->value());

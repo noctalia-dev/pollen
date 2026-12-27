@@ -1,9 +1,9 @@
 #pragma once
 
-#include "core/files/file_chooser.h"
 #include "render/codecs/thumbnail_service.h"
 #include "shell/control_center/tab.h"
 #include "shell/panel/panel.h"
+#include "shell/wallpaper/panel/palette_picker.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
 #include "ui/controls/virtual_grid_view.h"
 
@@ -12,6 +12,7 @@ class ConfigService;
 class Flex;
 class Input;
 class Label;
+class Segmented;
 class WaylandConnection;
 
 namespace pollen::desktop::theme {
@@ -52,8 +53,12 @@ private:
   std::string itemTooltip(std::size_t index) const override;
   std::unique_ptr<Flex> createOptions();
   void toggleOptions();
-  void openFolder();
-  void restoreFolder();
+  void openRoot();
+  // The palettes take the place of the pictures while they are being chosen.
+  bool palettesShown() const;
+  void showPalettes(bool show);
+  void updatePalettes();
+  void applyPaletteSource(PaletteSource source);
   void scan();
   void updateEntries();
   void applyColorWallpaper();
@@ -69,15 +74,17 @@ private:
   ThumbnailService* m_thumbnails;
   WallpaperScanner* m_scanner;
   pollen::desktop::theme::ThemeService* m_themeService;
+  PalettePicker m_palettes;
   Renderer* m_renderer = nullptr;
   Flex* m_root = nullptr;
   Flex* m_options = nullptr;
-  Button* m_folder = nullptr;
+  Segmented* m_paletteSource = nullptr;
+  Segmented* m_themeMode = nullptr;
   Button* m_optionsButton = nullptr;
+  Button* m_paletteButton = nullptr;
   Input* m_filter = nullptr;
   VirtualGridView* m_grid = nullptr;
   Label* m_status = nullptr;
-  FileChooser m_chooser;
   std::string m_connector;
   std::string m_current;
   std::vector<std::filesystem::path> m_navStack;
