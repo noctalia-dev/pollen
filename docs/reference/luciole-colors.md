@@ -8,7 +8,7 @@ label: File manager colors
 
 # File manager colors
 
-Luciole reads your palette from `colors.toml`. Your colors take priority over the generated `pollen-theme.toml` in the same folder.
+Luciole reads its palette from `colors.toml`. The `luciole` [desktop template](appearance.md#theme-templates) writes this same file and replaces your changes, so turn that template off to keep a palette of your own.
 
 ## Choose a palette
 
