@@ -1775,6 +1775,29 @@ namespace {
     TEST_CHECK(linksToDirectory(session, "folder-link"));
   }
 
+  // The observer of a link pass's first publication may end the session before the pass applies its icons.
+  void testLinkObserverEndsSession(Pump& pump, bool destroy) {
+    Fixture fixture;
+    fs::create_directory(fixture.path / "folder");
+    fs::create_directory_symlink("folder", fixture.path / "folder-link");
+    auto session = std::make_unique<DirectorySession>();
+    bool ended = false;
+    session->setChangedCallback([&] {
+      if (ended || !linksToDirectory(*session, "folder-link")) {
+        return;
+      }
+      ended = true;
+      if (destroy) {
+        session.reset();
+      } else {
+        session->cancel();
+      }
+    });
+    session->open(fixture.location());
+    pump.until([&] { return ended; });
+    TEST_CHECK(destroy ? !session : session->snapshot().status == DirectoryStatus::Cancelled);
+  }
+
   void testNetworkFilesystem() {
     const Fixture fixture;
     TEST_CHECK(!luciole::networkFilesystem(fixture.path.native()));
@@ -2824,6 +2847,8 @@ int main() {
     testAutomountPatchAndRetry(pump);
     testSlowLinkTarget(pump);
     testLateLinkPassIsDropped(pump);
+    testLinkObserverEndsSession(pump, false);
+    testLinkObserverEndsSession(pump, true);
     testDeferredSniffing(pump);
     testBrowseCatalogue(pump);
     testCatalogueContinuity();

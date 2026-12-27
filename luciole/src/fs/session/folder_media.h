@@ -1,8 +1,8 @@
 #pragma once
 
 #include "fs/cancel_token.h"
-#include "fs/directory_session.h"
 #include "fs/name_hash.h"
+#include "fs/session/listing_host.h"
 
 #include <chrono>
 #include <cstddef>
@@ -16,23 +16,11 @@
 #include <vector>
 
 namespace luciole {
-  // The listing whose rows want media facts. It owns its FolderMedia and stops it before going away.
-  class FolderMediaHost {
-  public:
-    virtual const DirectorySnapshot& mediaListing() const = 0;
-    // The same rows with more facts filled in. May navigate or destroy the session.
-    virtual void publishMedia(DirectoryEntries entries) = 0;
-
-  protected:
-    ~FolderMediaHost() = default;
-  };
-
   // Probes the media facts of a folder's files on a worker thread and keeps them across rescans. Requests and probes
   // outlive scan generations, so churn cannot stall publication. Main thread only.
   class FolderMedia : public std::enable_shared_from_this<FolderMedia> {
   public:
-    FolderMedia(FolderMediaHost& host, DirectorySession::MediaFactsCheck probe)
-        : m_host(host), m_probe(std::move(probe)) {}
+    FolderMedia(ListingHost& host, DirectorySession::MediaFactsCheck probe) : m_host(host), m_probe(std::move(probe)) {}
 
     void request(std::size_t index, std::uint64_t id);
     // Continues waiting requests when the loop is idle.
@@ -93,7 +81,7 @@ namespace luciole {
     void publish();
     void schedulePublish();
 
-    FolderMediaHost& m_host;
+    ListingHost& m_host;
     DirectorySession::MediaFactsCheck m_probe;
     // Probed facts by name; a rescan keeps them while the file's stamp is unchanged.
     Facts m_byName;

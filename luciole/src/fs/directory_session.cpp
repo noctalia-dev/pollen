@@ -1,27 +1,26 @@
 #include "fs/directory_session.h"
 
 #include "fs/background_job.h"
-#include "fs/blocking_workers.h"
-#include "fs/custom_icons.h"
-#include "fs/filename.h"
-#include "fs/folder_media.h"
 #include "fs/gio_interop.h"
 #include "fs/heap_trim.h"
-#include "fs/listing_passes.h"
-#include "fs/name_hash.h"
-#include "fs/name_ids.h"
 #include "fs/native_listing.h"
 #include "fs/network_listing.h"
 #include "fs/probe/folder_probe.h"
+#include "fs/session/catalogue_facts.h"
+#include "fs/session/content_types.h"
+#include "fs/session/entry_decorator.h"
+#include "fs/session/entry_reader.h"
+#include "fs/session/folder_media.h"
+#include "fs/session/folder_monitor.h"
+#include "fs/session/folder_patch.h"
+#include "fs/session/name_ids.h"
 #include "fs/system_mounts.h"
 #include "i18n/i18n.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
-#include <deque>
 #include <functional>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -40,53 +39,6 @@ namespace {
       "," G_FILE_ATTRIBUTE_UNIX_INODE "," G_FILE_ATTRIBUTE_UNIX_NLINK;
   constexpr const char* kFilesystemAttributes = G_FILE_ATTRIBUTE_FILESYSTEM_READONLY
       "," G_FILE_ATTRIBUTE_FILESYSTEM_REMOTE "," G_FILE_ATTRIBUTE_FILESYSTEM_TYPE "," G_FILE_ATTRIBUTE_FILESYSTEM_FREE;
-  constexpr const char* kAttributes = G_FILE_ATTRIBUTE_STANDARD_NAME
-      "," G_FILE_ATTRIBUTE_STANDARD_DISPLAY_NAME "," G_FILE_ATTRIBUTE_STANDARD_TYPE
-      "," G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN "," G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK
-      "," G_FILE_ATTRIBUTE_STANDARD_SIZE "," G_FILE_ATTRIBUTE_TIME_MODIFIED "," G_FILE_ATTRIBUTE_TIME_ACCESS
-      "," G_FILE_ATTRIBUTE_TIME_CREATED "," G_FILE_ATTRIBUTE_OWNER_USER "," G_FILE_ATTRIBUTE_OWNER_GROUP
-      "," G_FILE_ATTRIBUTE_UNIX_MODE "," G_FILE_ATTRIBUTE_TIME_CHANGED
-      ",time::changed-nsec," G_FILE_ATTRIBUTE_TIME_CHANGED_USEC "," G_FILE_ATTRIBUTE_ETAG_VALUE
-      "," G_FILE_ATTRIBUTE_ACCESS_CAN_RENAME "," G_FILE_ATTRIBUTE_ACCESS_CAN_TRASH
-      "," G_FILE_ATTRIBUTE_ACCESS_CAN_DELETE "," G_FILE_ATTRIBUTE_STANDARD_FAST_CONTENT_TYPE
-      "," G_FILE_ATTRIBUTE_ID_FILE "," G_FILE_ATTRIBUTE_ID_FILESYSTEM;
-  // Mounted network shares omit per-child access(R/W/X) and content sniffing: on NFS/SMB those send synchronous
-  // ACCESS and OPEN/READ RPCs per entry instead of letting READDIRPLUS satisfy enumeration.
-  constexpr const char* kProbeAttributes =
-      "," G_FILE_ATTRIBUTE_ACCESS_CAN_READ "," G_FILE_ATTRIBUTE_ACCESS_CAN_WRITE "," G_FILE_ATTRIBUTE_ACCESS_CAN_EXECUTE
-      "," G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE;
-  std::string browseAttributes(std::uint8_t details, bool network) {
-    std::string attributes = G_FILE_ATTRIBUTE_STANDARD_NAME
-        "," G_FILE_ATTRIBUTE_STANDARD_DISPLAY_NAME "," G_FILE_ATTRIBUTE_STANDARD_TYPE
-        "," G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN "," G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK
-        "," G_FILE_ATTRIBUTE_STANDARD_SIZE "," G_FILE_ATTRIBUTE_TIME_MODIFIED "," G_FILE_ATTRIBUTE_TIME_CHANGED
-        ",time::changed-nsec," G_FILE_ATTRIBUTE_TIME_CHANGED_USEC "," G_FILE_ATTRIBUTE_ETAG_VALUE
-        "," G_FILE_ATTRIBUTE_ACCESS_CAN_RENAME "," G_FILE_ATTRIBUTE_ACCESS_CAN_TRASH
-        "," G_FILE_ATTRIBUTE_ACCESS_CAN_DELETE "," G_FILE_ATTRIBUTE_STANDARD_FAST_CONTENT_TYPE
-        "," G_FILE_ATTRIBUTE_ID_FILE "," G_FILE_ATTRIBUTE_ID_FILESYSTEM;
-    if (network) {
-      // Without access::can-execute, the context menu's Run entry falls back to the mode's execute bits.
-      details |= luciole::EntryDetails::Permissions;
-    } else {
-      attributes.append(kProbeAttributes);
-    }
-    for (const auto& [flag, attribute] :
-         {std::pair{luciole::EntryDetails::Accessed, G_FILE_ATTRIBUTE_TIME_ACCESS},
-          std::pair{luciole::EntryDetails::Created, G_FILE_ATTRIBUTE_TIME_CREATED},
-          std::pair{luciole::EntryDetails::Owner, G_FILE_ATTRIBUTE_OWNER_USER},
-          std::pair{luciole::EntryDetails::Group, G_FILE_ATTRIBUTE_OWNER_GROUP},
-          std::pair{luciole::EntryDetails::Permissions, G_FILE_ATTRIBUTE_UNIX_MODE}}) {
-      if ((details & flag) != 0) {
-        attributes.append(",").append(attribute);
-      }
-    }
-    return attributes;
-  }
-  // Local folders derive icons from the content type instead; see FileIconPool::getLocal.
-  constexpr const char* kIconAttribute = G_FILE_ATTRIBUTE_STANDARD_ICON;
-  constexpr const char* kTrashAttributes = G_FILE_ATTRIBUTE_TRASH_ORIG_PATH "," G_FILE_ATTRIBUTE_TRASH_DELETION_DATE;
-  // When a Recent item was last used; GVfs's recent backend reports it.
-  constexpr const char* kRecentModified = "recent::modified";
   constexpr int kBatchSize = 64;
   // Delay between a change notification and its rescan; slow scans extend it up to the maximum.
   constexpr std::chrono::milliseconds kMonitorDelay{80};
@@ -101,21 +53,9 @@ namespace {
   constexpr std::chrono::seconds kChurnPublishInterval{1};
   // Publishing at least this many entries, or replacing that many, frees enough heap to return it to the system.
   constexpr std::size_t kHeapTrimEntries = 10'000;
-  // The first sniffed content types publish after this long; each later batch waits twice as long as the previous
-  // one, up to the maximum, so a large folder republishes only a few times.
-  constexpr std::chrono::milliseconds kSniffPublishInterval{100};
-  constexpr std::chrono::milliseconds kMaxSniffPublishInterval{1600};
-  // The icon pass publishes and gives up its link worker after this long or a slice of entries, then queues again
-  // behind the other passes; each later slice may run twice as long, up to the maximum.
-  constexpr std::chrono::milliseconds kIconSliceInterval{100};
-  constexpr std::chrono::milliseconds kMaxIconSliceInterval{1600};
   // Bounds incremental single-entry patching and visible-child in-place edit probes.
   constexpr std::size_t kMaxIncrementalBatch = 32;
   constexpr std::size_t kMaxVisibleProbeEntries = 32;
-
-  bool supportsProviderMonitor(const luciole::Location& location) {
-    return location.isNetworkDiscovery() || location.isRecent() || location.isTrash();
-  }
 
   bool sameEntry(const luciole::DirectoryEntry& left, const luciole::DirectoryEntry& right) {
     return left.name == right.name
@@ -182,92 +122,13 @@ namespace {
 
 } // namespace
 
-namespace {
-  // A Recent item stands for its target file. Its folder is shown as context, and the time it was last used, which
-  // Recent sorts by, is its access time.
-  void readRecentItem(GFileInfo* info, luciole::DirectoryEntry& entry) {
-    if (const auto used = luciole::infoUint64(info, kRecentModified)) {
-      entry.details.accessedSeconds = used;
-    }
-    const char* target = luciole::infoString(info, G_FILE_ATTRIBUTE_STANDARD_TARGET_URI);
-    if (target == nullptr) {
-      return;
-    }
-    try {
-      auto location = luciole::Location::fromUri(target);
-      const auto parent = location.parent();
-      const auto path = parent ? parent->nativePath() : std::nullopt;
-      entry.setParentDisplayName(path ? luciole::filenameDisplayText(*path) : "");
-      entry.setShortcutTarget(std::move(location));
-    } catch (const std::invalid_argument&) {
-      // A malformed target leaves the item without a file to open; it is never guessed from its name.
-    }
-  }
-} // namespace
-
-namespace luciole {
-  luciole::DirectoryEntry readEntry(
-      GFileInfo* info, const std::shared_ptr<const luciole::Location>& folder, luciole::FileIconPool& icons, bool local,
-      bool trashFolder
-  ) {
-    const char* name = g_file_info_get_name(info);
-    DirectoryEntry entry{
-        .id = 0,
-        .place = EntryPlace::inFolder(folder),
-        .name = name,
-        .type = fileType(g_file_info_get_file_type(info)),
-        .hidden = infoBoolean(info, G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN).value_or(false) || name[0] == '.',
-        .symlink = readIsSymlink(info) != FALSE,
-        .size = std::nullopt,
-        .modifiedSeconds = std::nullopt,
-        .access = readFileAccess(info),
-    };
-    entry.setDisplayName(g_file_info_get_display_name(info));
-    if (entry.type == FileType::Shortcut) {
-      if (const char* target = infoString(info, G_FILE_ATTRIBUTE_STANDARD_TARGET_URI)) {
-        try {
-          entry.setShortcutTarget(Location::fromUri(target));
-        } catch (const std::invalid_argument&) {
-          // A malformed provider target stays non-navigable; it is never guessed from display text.
-        }
-      }
-    }
-    entry.contentType = readContentType(info);
-    entry.icon = local
-        ? icons.getLocal(
-              name, g_file_info_get_file_type(info), entry.contentType ? entry.contentType->c_str() : nullptr, *folder
-          )
-        : icons.get(info, *folder);
-    if (trashFolder) {
-      auto trash = readTrashInfo(info);
-      entry.setParentDisplayName(trashOriginalParentText(trash));
-      entry.setTrash(std::move(trash));
-    }
-    entry.details = readEntryMetadata(info);
-    if (folder->isRecent()) {
-      readRecentItem(info, entry);
-    }
-    entry.setIdentity(readFileIdentity(info));
-    if (const auto size = infoUint64(info, G_FILE_ATTRIBUTE_STANDARD_SIZE); size && *size <= G_MAXINT64) {
-      entry.size = size;
-    }
-    entry.contentRevision = readChangeRevision(info);
-    entry.modifiedSeconds = infoUint64(info, G_FILE_ATTRIBUTE_TIME_MODIFIED);
-    // Unlike g_file_info_get_etag, absent on children GIO could not stat is not a programming error here.
-    if (const char* etag = infoString(info, G_FILE_ATTRIBUTE_ETAG_VALUE); etag != nullptr) {
-      entry.setEtag(etag);
-    }
-    return entry;
-  }
-} // namespace luciole
-
-struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost, std::enable_shared_from_this<State> {
+struct luciole::DirectorySession::State final : FolderProbeHost,
+                                                FolderMonitorHost,
+                                                ListingHost,
+                                                CatalogueFactsHost,
+                                                std::enable_shared_from_this<State> {
   std::size_t entryLimit = 0;
   bool catalogueEnabled = false;
-  guint factsIdle = 0;
-  std::unordered_map<std::size_t, std::uint8_t> factsRequested;
-  std::unordered_set<std::size_t> factsForced;
-  std::deque<std::size_t> factsOrder;
   FileIconPool icons;
   struct Scan {
     CancelToken preparation;
@@ -276,37 +137,15 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     GioPtr<GFileEnumerator> enumerator;
     std::vector<DirectoryEntry> entries;
     std::optional<BrowseCatalogue> catalogue;
-    bool factsRunning = false;
-    std::unordered_map<std::size_t, std::uint8_t> factsInFlight;
     GioPtr<GFile> parent;
     // Shared by every entry of the scan; each entry's location is this folder's child.
     std::shared_ptr<const Location> folder;
-    // Local path of a native listing, and the names whose contents its sniffing pass still has to read.
-    std::string path;
-    std::shared_ptr<const std::vector<std::string>> sniff = std::make_shared<const std::vector<std::string>>();
-    std::size_t sniffed = 0;
-    std::chrono::milliseconds sniffInterval = kSniffPublishInterval;
-    // A native listing's symlinks by index, and the indices of those that lead to folders.
-    std::shared_ptr<const std::vector<std::pair<std::size_t, std::string>>> links =
-        std::make_shared<const std::vector<std::pair<std::size_t, std::string>>>();
-    std::unordered_set<std::size_t> directoryLinks;
-    // The newest link pass; older ones may still wait or run, and their results are dropped.
-    std::uint64_t linkPass = 0;
-    // A local listing's folders by name, for the icon pass. Links get their icons from the link pass, which already
-    // follows them, so a link to a hung mount blocks one worker rather than both.
-    std::shared_ptr<const std::vector<std::string>> iconCandidates = std::make_shared<const std::vector<std::string>>();
-    // How many candidates the icon pass has read, the names among them with an icon, and those icons, shared between
-    // entries with equal ones.
-    std::size_t iconsChecked = 0;
-    std::unordered_set<std::string, NameHash, std::equal_to<>> iconNames;
-    std::vector<SharedFileIcon> iconShared;
-    std::chrono::milliseconds iconInterval = kIconSliceInterval;
+    std::string path; // Of a local folder; empty otherwise.
     // Identities of this scan's entries by name; the published entries replace State::identities, and this table
     // is dropped then.
     std::unordered_map<std::string, std::uint64_t> identities;
     bool local = false;
     bool network = false;
-    bool trash = false;
     bool silent = false;
     bool background = false;
     bool invalidateCatalogueFacts = false;
@@ -332,25 +171,18 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
   DirectorySnapshot snapshot;
   std::function<void()> changed;
   std::shared_ptr<Scan> scan;
-  GioPtr<GFileMonitor> monitor;
+  FolderMonitor monitor{*this};
   std::unique_ptr<NetworkListing> network;
-  std::optional<CancelToken> monitorToken;
-  bool monitorPending = false;
   NameIds identities;
   // A refresh can discover a new entry before its first addition notification arrives.
   std::unordered_set<std::uint64_t> unannouncedIds;
   bool haveListing = false;
-  // Names in the published entries whose content type is still the name-based guess.
-  std::unordered_set<std::string> unsniffed;
   std::uint64_t nextId = 1;
   IdResolver resolveId;
-  LinkTargetCheck linksToDirectory;
+  std::shared_ptr<CatalogueFacts> facts = std::make_shared<CatalogueFacts>(*this, *this);
+  std::shared_ptr<ContentTypes> contentTypes = std::make_shared<ContentTypes>(*this);
+  std::shared_ptr<EntryDecorator> decorator;
   std::shared_ptr<FolderMedia> media;
-  // Names of the published links that lead to folders. A rescan keeps them there until its own pass checks again.
-  std::unordered_set<std::string, NameHash, std::equal_to<>> directoryLinkNames;
-  // Icons that replace the listing's own: a link's target icon, a folder's custom icon. A rescan keeps them until its
-  // own icon pass checks again.
-  std::unordered_map<std::string, SharedFileIcon, NameHash, std::equal_to<>> iconOverrides;
   guint timer = 0;
   bool dirty = false;
   bool entriesAccessInvalidated = false;
@@ -369,18 +201,19 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
   std::vector<std::uint64_t> visibleEntries;
   bool deferredRefresh = false;
   bool deferredInvalidateFacts = false;
-  bool patchRunning = false;
-  std::uint64_t patchSerial = 0;
-  GioPtr<GCancellable> patchCancellable;
+  FolderPatch patch;
   std::optional<NameFingerprint> namesFingerprint;
   FolderProbe folderProbe;
   std::chrono::steady_clock::time_point scanStarted;
   std::chrono::steady_clock::time_point lastPublished;
   std::chrono::milliseconds lastScanDuration{0};
 
+  State(LinkTargetCheck linksToDirectory, MediaFactsCheck mediaFacts)
+      : decorator(std::make_shared<EntryDecorator>(*this, std::move(linksToDirectory))),
+        media(std::make_shared<FolderMedia>(*this, std::move(mediaFacts))) {}
   ~State() { stop(); }
 
-  bool monitored() const { return monitor != nullptr && !networkFs && !automount; }
+  bool monitored() const { return monitor.active() && !networkFs && !automount; }
 
   bool needsProbe() const {
     if (!snapshot.location || network || snapshot.location->isAdmin() || snapshot.location->isNetworkDiscovery()) {
@@ -393,17 +226,17 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     if (snapshot.status != DirectoryStatus::Ready || snapshot.entries.empty()) {
       return false;
     }
-    return !snapshot.entries.isCatalogue() || !visibleEntries.empty() || !factsOrder.empty();
+    return !snapshot.entries.isCatalogue() || !visibleEntries.empty() || !facts->recent().empty();
   }
 
   bool canProbe() const override {
     return pollingActive
         && !updatesDeferred
-        && !monitorPending
+        && !monitor.pending()
         && needsProbe()
         && snapshot.status == DirectoryStatus::Ready
         && (!scan || !scan->enumerating)
-        && !patchRunning;
+        && !patch.running();
   }
 
   FolderProbe& probe() override { return folderProbe; }
@@ -465,7 +298,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       }
     }
     if (snapshot.entries.isCatalogue()) {
-      for (const auto index : factsOrder) {
+      for (const auto index : facts->recent()) {
         if (names.size() >= kMaxVisibleProbeEntries) {
           break;
         }
@@ -481,11 +314,71 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     return names;
   }
 
-  const DirectorySnapshot& mediaListing() const override { return snapshot; }
-  void publishMedia(DirectoryEntries entries) override {
+  const DirectorySnapshot& listing() const override { return snapshot; }
+  std::optional<std::size_t> findRow(std::string_view name) const override {
+    const auto row = identities.findIndex(name);
+    return row && *row < snapshot.entries.size() ? row : std::nullopt;
+  }
+  SharedFileIcon typeIcon(const DirectoryEntry& entry) override {
+    if (entry.symlink && entry.linksToDirectory) {
+      return localFolderIcon();
+    }
+    const auto type = entry.symlink         ? G_FILE_TYPE_SYMBOLIC_LINK
+        : entry.type == FileType::Directory ? G_FILE_TYPE_DIRECTORY
+                                            : G_FILE_TYPE_REGULAR;
+    return icons.getLocal(
+        entry.name.c_str(), type, entry.contentType ? entry.contentType->c_str() : nullptr, *scan->folder
+    );
+  }
+  void publishRows(DirectoryEntries entries) override {
     snapshot.entries = std::move(entries);
     identities.rebase(snapshot.entries);
     notify();
+  }
+  void publishContentTypes(DirectoryEntries entries, bool pending) override {
+    snapshot.contentTypesPending = pending;
+    publishRows(std::move(entries));
+  }
+  bool rowsFrozen() const override { return updatesDeferred; }
+  void refreshWhenUnfrozen() override { deferredRefresh = true; }
+
+  std::optional<Source> factsSource() const override {
+    if (!scan || dirty || scan->enumerating) {
+      return std::nullopt;
+    }
+    return Source{.folder = scan->folder, .network = scan->network};
+  }
+  void completeRow(DirectoryEntry& entry) const override {
+    media->retain(entry);
+    decorator->applyIcon(entry);
+  }
+  void publishFacts(DirectoryEntries entries) override {
+    const auto self = shared_from_this();
+    const auto current = scan;
+    publishRows(std::move(entries));
+    // The observer may have navigated away.
+    if (scan == current) {
+      media->prepare();
+    }
+  }
+  void catalogueOutdated(const CatalogueValidation& validation, bool forced) override {
+    if (updatesDeferred) {
+      if (validation.parentChanged) {
+        dirty = true;
+      } else {
+        deferredRefresh = true;
+      }
+      deferredInvalidateFacts = deferredInvalidateFacts || forced;
+      return;
+    }
+    if (validation.parentChanged) {
+      identities.clear();
+    } else {
+      for (const auto index : validation.changed) {
+        identities.set(snapshot.entries.brief(index).name, std::nullopt);
+      }
+    }
+    begin();
   }
 
   bool probeUnmounted() override {
@@ -514,7 +407,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       begin(true);
       return {.changed = true, .stampChanged = true};
     }
-    if (snapshot.status != DirectoryStatus::Ready || (scan && scan->enumerating) || patchRunning) {
+    if (snapshot.status != DirectoryStatus::Ready || (scan && scan->enumerating) || patch.running()) {
       return {};
     }
     const bool canCompareFingerprint = result.enumerated
@@ -553,26 +446,6 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     return {.changed = true};
   }
 
-  void forceRefreshFacts(const std::vector<std::size_t>& indices) {
-    if (!scan || scan->enumerating || snapshot.status != DirectoryStatus::Ready || !snapshot.entries.isCatalogue()) {
-      return;
-    }
-    for (const auto index : indices) {
-      if (index >= snapshot.entries.size()) {
-        continue;
-      }
-      const auto* known = snapshot.entries.known(index);
-      if (!known) {
-        continue;
-      }
-      factsForced.insert(index);
-      factsRequested[index] |= known->queriedDetails;
-    }
-    if (!updatesDeferred) {
-      scheduleFacts();
-    }
-  }
-
   void flushDeferredUpdates() {
     if (updatesDeferred) {
       return;
@@ -596,9 +469,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       }
       return;
     }
-    if (!factsForced.empty()) {
-      prepareFacts();
-    }
+    facts->resumeRefresh();
     syncProbe();
   }
 
@@ -619,258 +490,18 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       }
       details = static_cast<std::uint8_t>(details & ~EntryDetails::Media);
     }
-    if (snapshot.status != DirectoryStatus::Ready
-        || !snapshot.entries.isCatalogue()
-        || index >= snapshot.entries.size()
-        || snapshot.entries.brief(index).id != id
-        || factsRequested.size() >= 1024) {
-      return;
-    }
-    const auto* known = snapshot.entries.known(index);
-    if (known && (known->metadataFailed || (known->queriedDetails & details) == details)) {
-      return;
-    }
-    if (scan) {
-      const auto inFlight = scan->factsInFlight.find(index);
-      if (inFlight != scan->factsInFlight.end() && (inFlight->second & details) == details) {
-        return;
-      }
-    }
-    factsRequested[index] |= details;
-    scheduleFacts();
-  }
-
-  void scheduleFacts() {
-    if (factsRequested.empty() || factsIdle != 0 || !scan || dirty || scan->enumerating || scan->factsRunning) {
-      return;
-    }
-    factsIdle = g_idle_add_full(
-        G_PRIORITY_DEFAULT_IDLE,
-        [](gpointer data) -> gboolean {
-          if (const auto state = static_cast<std::weak_ptr<State>*>(data)->lock()) {
-            state->factsIdle = 0;
-            state->prepareFacts();
-          }
-          return G_SOURCE_REMOVE;
-        },
-        new std::weak_ptr<State>(weak_from_this()),
-        [](gpointer data) { delete static_cast<std::weak_ptr<State>*>(data); }
-    );
-  }
-
-  void prepareFacts() {
-    if (!scan
-        || dirty
-        || scan->enumerating
-        || scan->factsRunning
-        || factsRequested.empty()
-        || !snapshot.entries.isCatalogue()) {
-      return;
-    }
-    struct Job {
-      DirectoryEntries entries;
-      std::shared_ptr<const Location> folder;
-      bool network = false;
-      std::vector<std::pair<std::size_t, std::uint8_t>> requests;
-      std::unordered_map<std::size_t, std::uint8_t> forcedRequests;
-      std::vector<std::pair<std::size_t, DirectoryEntry>> facts;
-      CatalogueValidation validation;
-    };
-    auto job = std::make_unique<Job>();
-    job->entries = snapshot.entries;
-    job->folder = scan->folder;
-    job->network = scan->network;
-    for (auto it = factsRequested.begin(); it != factsRequested.end() && job->requests.size() < 128;) {
-      if (updatesDeferred && factsForced.contains(it->first)) {
-        ++it;
-        continue;
-      }
-      auto [index, details] = *it;
-      it = factsRequested.erase(it);
-      const bool forced = factsForced.erase(index) != 0;
-      if (index >= snapshot.entries.size()) {
-        continue;
-      }
-      if (const auto* known = snapshot.entries.known(index)) {
-        if (!forced && (known->metadataFailed || (known->queriedDetails & details) == details)) {
-          continue;
-        }
-        details |= known->queriedDetails;
-      }
-      if (forced) {
-        job->forcedRequests[index] = details;
-      }
-      job->requests.emplace_back(index, details);
-      scan->factsInFlight[index] = details;
-    }
-    if (job->requests.empty()) {
-      return;
-    }
-    scan->factsRunning = true;
-    auto* task = g_task_new(
-        nullptr, scan->cancellable.get(),
-        [](GObject*, GAsyncResult* result, gpointer data) {
-          const std::unique_ptr<Request> request(static_cast<Request*>(data));
-          auto& pendingJob = *static_cast<Job*>(g_task_get_task_data(G_TASK(result)));
-          if (const auto state = request->state.lock(); state && state->scan == request->scan) {
-            request->scan->factsRunning = false;
-            if (state->dirty) {
-              state->requeueFacts();
-              return;
-            }
-            request->scan->factsInFlight.clear();
-            if (state->snapshot.entries.sameCatalogue(pendingJob.entries)) {
-              if (pendingJob.validation.parentChanged || !pendingJob.validation.changed.empty()) {
-                if (state->updatesDeferred) {
-                  if (pendingJob.validation.parentChanged) {
-                    state->dirty = true;
-                  } else {
-                    state->deferredRefresh = true;
-                  }
-                  if (!pendingJob.forcedRequests.empty()) {
-                    state->deferredInvalidateFacts = true;
-                  }
-                  return;
-                }
-                if (pendingJob.validation.parentChanged) {
-                  state->identities.clear();
-                } else {
-                  for (const auto index : pendingJob.validation.changed) {
-                    state->identities.set(pendingJob.entries.brief(index).name, std::nullopt);
-                  }
-                }
-                state->begin();
-                return;
-              }
-              if (state->updatesDeferred && !pendingJob.forcedRequests.empty()) {
-                for (const auto& [index, details] : pendingJob.forcedRequests) {
-                  state->factsForced.insert(index);
-                  state->factsRequested[index] |= details;
-                }
-                std::erase_if(pendingJob.facts, [&](const auto& pair) {
-                  return pendingJob.forcedRequests.contains(pair.first);
-                });
-                if (pendingJob.facts.empty()) {
-                  return;
-                }
-              }
-              for (const auto& [index, entry] : pendingJob.facts) {
-                std::erase(state->factsOrder, index);
-                state->factsOrder.push_back(index);
-              }
-              while (state->factsOrder.size() > 1024) {
-                state->factsOrder.pop_front();
-              }
-              std::unordered_map<std::size_t, DirectoryEntry> fresh;
-              for (auto& [index, entry] : pendingJob.facts) {
-                state->media->retain(entry);
-                const auto icon = state->iconOverrides.find(entry.name);
-                if (icon != state->iconOverrides.end() && (entry.symlink || entry.type == FileType::Directory)) {
-                  entry.icon = icon->second;
-                }
-                fresh.emplace(index, std::move(entry));
-              }
-              std::vector<std::pair<std::size_t, DirectoryEntry>> retained;
-              retained.reserve(state->factsOrder.size());
-              for (const auto index : state->factsOrder) {
-                if (auto found = fresh.find(index); found != fresh.end()) {
-                  retained.emplace_back(index, std::move(found->second));
-                } else if (const auto* entry = state->snapshot.entries.known(index)) {
-                  retained.emplace_back(index, *entry);
-                }
-              }
-              state->snapshot.entries = state->snapshot.entries.withFacts(std::move(retained));
-              state->identities.rebase(state->snapshot.entries);
-              state->notify();
-            }
-            // The observer can navigate, replace the scan or destroy its session.
-            if (state->scan == request->scan) {
-              state->prepareFacts();
-              state->media->prepare();
-            }
-          }
-        },
-        new Request{.state = weak_from_this(), .scan = scan}
-    );
-    g_task_set_task_data(task, job.release(), [](gpointer data) { delete static_cast<Job*>(data); });
-    g_task_run_in_thread(task, [](GTask* workerTask, gpointer, gpointer data, GCancellable* cancellable) {
-      auto& pendingJob = *static_cast<Job*>(data);
-      FileIconPool iconNames;
-      const auto path = pendingJob.folder->nativePath();
-      iconNames.setLocalFolder(path ? path->c_str() : nullptr);
-      for (const auto& [index, details] : pendingJob.requests) {
-        if (g_cancellable_is_cancelled(cancellable) != FALSE) {
-          break;
-        }
-        const auto brief = pendingJob.entries.brief(index);
-        const auto file = gioFile(pendingJob.folder->child(std::string(brief.name)));
-        const auto attributes = browseAttributes(details, pendingJob.network);
-        const GioPtr<GFileInfo> info(
-            g_file_query_info(file.get(), attributes.c_str(), G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancellable, nullptr)
-        );
-        DirectoryEntry entry;
-        if (info) {
-          entry = readEntry(info.get(), pendingJob.folder, iconNames, true, false);
-        } else {
-          entry.place = EntryPlace::inFolder(pendingJob.folder);
-          entry.name = brief.name;
-          entry.setDisplayName(std::string(brief.displayName));
-          entry.type = brief.type;
-          entry.symlink = brief.symlink;
-          entry.hidden = brief.hidden;
-        }
-        entry.id = brief.id;
-        entry.metadataPending = false;
-        entry.metadataFailed = !info;
-        entry.queriedDetails = info ? details : EntryDetails::All;
-        pendingJob.facts.emplace_back(index, std::move(entry));
-      }
-      std::vector<std::size_t> rows;
-      rows.reserve(pendingJob.requests.size());
-      for (const auto& [index, details] : pendingJob.requests) {
-        rows.push_back(index);
-      }
-      pendingJob.validation = validateCatalogueRows(*pendingJob.entries.catalogue(), rows, cancellable);
-      if (pendingJob.validation.unavailable) {
-        for (auto& [index, entry] : pendingJob.facts) {
-          entry.metadataFailed = true;
-          entry.queriedDetails = EntryDetails::All;
-        }
-      }
-      g_task_return_boolean(workerTask, TRUE);
-    });
-    g_object_unref(task);
-  }
-
-  // Row indices still refer to the published catalogue until a different listing replaces it.
-  void requeueFacts() {
-    for (const auto& [index, details] : scan->factsInFlight) {
-      factsRequested[index] |= details;
-      factsForced.insert(index);
-    }
-    scan->factsInFlight.clear();
+    facts->request(index, id, details);
   }
 
   void stopScan(bool preserveFacts = false) {
     if (scan) {
       scan->preparation.cancel();
     }
-    ++patchSerial;
-    patchRunning = false;
-    if (patchCancellable) {
-      g_cancellable_cancel(patchCancellable.get());
-      patchCancellable.reset();
-    }
-    if (factsIdle != 0) {
-      g_source_remove(std::exchange(factsIdle, 0));
-    }
-    if (!preserveFacts) {
-      factsRequested.clear();
-      factsForced.clear();
-      factsOrder.clear();
-    } else if (scan) {
-      requeueFacts();
-    }
+    patch.cancel();
+    // Row indices still refer to the published catalogue until a different listing replaces it.
+    facts->stop(preserveFacts);
+    contentTypes->stop();
+    decorator->stop();
     // Media requests and probes intentionally survive: a rescan keeps the location, and pending cells must not
     // wait on a pipeline a churn cycle wiped. stop() ends them.
     if (timer != 0) {
@@ -895,14 +526,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     unannouncedIds.clear();
     haveListing = false;
     media->stop();
-    if (monitorToken) {
-      monitorToken->cancel();
-    }
-    monitorPending = false;
-    if (monitor) {
-      g_file_monitor_cancel(monitor.get());
-      monitor.reset();
-    }
+    monitor.stop();
   }
 
   void invalidateMetadata(bool loading) {
@@ -1055,7 +679,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
   }
 
   void patchChangedChildren() {
-    if (patchRunning) {
+    if (patch.running()) {
       return; // applyInPlacePatch() schedules the waiting names.
     }
     // Writes also change the free space, which a rescan would have refreshed.
@@ -1070,7 +694,8 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     beginPatch(std::move(names), true);
   }
 
-  void monitorChanged(GFile* file, GFile* other, GFileMonitorEvent event) {
+  void monitorChanged(GFile* file, GFile* other, GFileMonitorEvent event) override {
+    const auto self = shared_from_this();
     // Identities are keyed by child name; events about the folder itself or other locations name no child.
     const auto folder = gioFile(*snapshot.location);
     const auto childName = [&](GFile* child) {
@@ -1168,87 +793,25 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     }
   }
 
-  void connectMonitor() {
-    g_signal_connect(
-        monitor.get(), "changed",
-        G_CALLBACK(+[](GFileMonitor*, GFile* file, GFile* other, GFileMonitorEvent event, gpointer data) {
-          const auto state = static_cast<State*>(data)->shared_from_this();
-          state->monitorChanged(file, other, event);
-        }),
-        this
-    );
+  void monitorStarted(std::optional<FileError> error) override {
+    const auto self = shared_from_this();
+    if (error) {
+      snapshot.monitorError = std::move(error);
+      syncProbe();
+    } else {
+      // Cover changes between the initial enumeration and monitor attachment.
+      dirty = true;
+      if (!scan || !scan->enumerating) {
+        schedule();
+      }
+    }
+    notify();
   }
+
   void watch() {
-    if (monitorPending) {
-      return;
+    if (auto error = monitor.start(*snapshot.location)) {
+      snapshot.monitorError = std::move(error);
     }
-    const auto file = gioFile(*snapshot.location);
-    // Non-native providers that support change monitors are attached asynchronously on a worker.
-    if (supportsProviderMonitor(*snapshot.location)) {
-      monitorPending = true;
-      monitorToken = CancelToken{};
-      runJob<GioPtr<GFileMonitor>>(
-          *monitorToken,
-          [file = gioFile(*snapshot.location), token = *monitorToken] {
-            GError* error = nullptr;
-            GioPtr<GFileMonitor> result(
-                g_file_monitor_directory(file.get(), G_FILE_MONITOR_WATCH_MOVES, gioCancellable(token), &error)
-            );
-            if (const GErrorPtr owned(error); owned) {
-              throw FileErrorException(fileError(*owned));
-            }
-            return result;
-          },
-          [weak = weak_from_this(), token = *monitorToken](JobResult<GioPtr<GFileMonitor>> result) {
-            if (const auto owner = weak.lock(); owner && !token.cancelled()) {
-              owner->monitorPending = false;
-              if (result && *result) {
-                owner->monitor = std::move(*result);
-                owner->connectMonitor();
-                // Cover changes between the initial enumeration and monitor attachment.
-                owner->dirty = true;
-                if (!owner->scan || !owner->scan->enumerating) {
-                  owner->schedule();
-                }
-              } else {
-                owner->snapshot.monitorError = !result && result.error().kind != FileErrorKind::Unsupported
-                    ? result.error()
-                    : owner->snapshot.location->isRecent()
-                    ? FileError{FileErrorKind::Unsupported, i18n::tr("location.monitor.recent-unsupported")}
-                    : owner->snapshot.location->isTrash()
-                    ? FileError{FileErrorKind::Unsupported, i18n::tr("location.monitor.trash-refresh")}
-                    : owner->snapshot.location->isNetworkDiscovery()
-                    ? FileError{FileErrorKind::Unsupported, i18n::tr("location.monitor.network-unsupported")}
-                    : FileError{FileErrorKind::Unsupported, i18n::tr("location.monitor.remote-unsupported")};
-                owner->syncProbe();
-              }
-              owner->notify();
-            } else if (result && *result) {
-              g_file_monitor_cancel(result->get());
-            }
-          }
-      );
-      return;
-    }
-    if (!g_file_is_native(file.get())) {
-      snapshot.monitorError = FileError{
-          .kind = FileErrorKind::Unsupported,
-          .message = snapshot.location->isTrash() ? i18n::tr("location.monitor.trash-refresh")
-                                                  : i18n::tr("location.monitor.remote-unsupported")
-      };
-      return;
-    }
-    if (folderProbe.policy().skipLocalMonitor) {
-      return;
-    }
-    GError* error = nullptr;
-    monitor.reset(g_file_monitor_directory(file.get(), G_FILE_MONITOR_WATCH_MOVES, nullptr, &error));
-    if (error != nullptr) {
-      snapshot.monitorError = fileError(*error);
-      g_error_free(error);
-      return;
-    }
-    connectMonitor();
   }
 
   void publishNetwork() {
@@ -1320,12 +883,13 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     scan->folder = std::make_shared<const Location>(*snapshot.location);
     scan->local =
         g_file_is_native(scan->parent.get()) != FALSE && g_file_has_uri_scheme(scan->parent.get(), "file") != FALSE;
-    scan->trash = snapshot.location->isTrash();
     const GString localPath(scan->local ? g_file_get_path(scan->parent.get()) : nullptr);
     scan->local = scan->local && localPath;
+    scan->path = localPath ? localPath.get() : "";
     icons.setLocalFolder(localPath.get());
+    contentTypes->begin(scan->path);
+    decorator->begin(scan->path);
     if (scan->local) {
-      scan->path = localPath.get();
       runJob<OpenedSystemMount>(
           scan->preparation,
           [location = *snapshot.location, token = scan->preparation] {
@@ -1346,13 +910,10 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
             if (state->automount) {
               state->networkFs = true;
               pending->matchByIdentity = true;
-              if (state->monitor) {
-                g_file_monitor_cancel(state->monitor.get());
-                state->monitor.reset();
-              }
+              state->monitor.stop();
               state->snapshot.monitorError =
                   FileError{FileErrorKind::Unsupported, i18n::tr("location.monitor.network-refresh")};
-            } else if (!state->monitor) {
+            } else if (!state->monitor.active() && !state->folderProbe.policy().skipLocalMonitor) {
               state->watch();
             }
             state->queryMetadata();
@@ -1360,7 +921,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
           }
       );
     } else {
-      if (!monitor) {
+      if (!monitor.active()) {
         watch();
       }
       // Each administrator request can authorize separately, so listing must succeed before metadata starts.
@@ -1480,11 +1041,14 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
         entry.id = nextId++;
       }
     }
-    if (!listing.uncertain.empty()) {
-      keepSniffedTypes(listing);
-    }
+    contentTypes->collect(listing);
     scan->entries = std::move(listing.entries);
-    collectLinks();
+    // The listing never follows links.
+    if (scan->catalogue) {
+      decorator->collectLinks(*scan->catalogue);
+    } else {
+      decorator->collectLinks(scan->entries);
+    }
     const auto listedScan = scan;
     const bool accepted = listing.limited
         ? complete(FileError{FileErrorKind::Unsupported, i18n::tr("location.listing.tree-limit")})
@@ -1493,430 +1057,8 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       return;
     }
     // An unchanged listing may have interrupted an unfinished content or link pass.
-    if (!scan->sniff->empty()) {
-      sniffContents();
-    }
-    if (!scan->links->empty()) {
-      resolveLinks();
-    }
-  }
-
-  // The listing never follows links. Until resolveLinks() checks them, a link keeps its published target kind.
-  void collectLinks() {
-    auto links = std::make_shared<std::vector<std::pair<std::size_t, std::string>>>();
-    const auto add = [&](std::size_t index, std::string_view name) {
-      links->emplace_back(index, name);
-      const bool known = directoryLinkNames.contains(name);
-      if (known) {
-        scan->directoryLinks.insert(index);
-      }
-      return known;
-    };
-    if (scan->catalogue) {
-      for (std::size_t i = 0; i < scan->catalogue->items.size(); ++i) {
-        if (scan->catalogue->items[i].symlink) {
-          add(i, scan->catalogue->brief(i).name);
-        }
-      }
-    } else {
-      for (std::size_t i = 0; i < scan->entries.size(); ++i) {
-        auto& entry = scan->entries[i];
-        if (entry.symlink) {
-          entry.setLinksToDirectory(add(i, entry.name));
-        }
-      }
-    }
-    scan->links = std::move(links);
-  }
-
-  // Follows the published links on a shared link worker; see BlockingWorkers::links().
-  void resolveLinks() {
-    BlockingWorkers::links().run([weak = weak_from_this(), listed = scan, pass = ++scan->linkPass] {
-      const auto state = weak.lock();
-      if (!state
-          || state->scan != listed
-          || listed->linkPass != pass
-          || g_cancellable_is_cancelled(listed->cancellable.get()) != FALSE) {
-        return false;
-      }
-      state->followLinks();
-      return true;
-    });
-  }
-
-  void followLinks() {
-    auto* task = g_task_new(
-        nullptr, scan->cancellable.get(),
-        [](GObject*, GAsyncResult* result, gpointer data) {
-          const std::unique_ptr<Request> request(static_cast<Request*>(data));
-          BlockingWorkers::links().finished();
-          auto& job = *static_cast<LinkPass*>(g_task_get_task_data(G_TASK(result)));
-          if (const auto state = request->state.lock();
-              state && state->scan == request->scan && job.pass == request->scan->linkPass && job.complete) {
-            state->linksFollowed(std::move(job.directoryLinks), std::move(job.icons));
-          }
-        },
-        new Request{.state = weak_from_this(), .scan = scan}
-    );
-    g_task_set_task_data(
-        task,
-        new LinkPass{
-            .folder = scan->path,
-            .links = scan->links,
-            .linksToDirectory = linksToDirectory,
-            .directoryLinks = {},
-            .icons = {},
-            .pass = scan->linkPass,
-            .complete = false
-        },
-        [](gpointer data) { delete static_cast<LinkPass*>(data); }
-    );
-    g_task_run_in_thread(task, [](GTask* workerTask, gpointer, gpointer data, GCancellable* cancellable) {
-      luciole::followLinks(*static_cast<LinkPass*>(data), cancellable);
-      g_task_return_boolean(workerTask, TRUE);
-    });
-    g_object_unref(task);
-  }
-
-  void linksFollowed(
-      std::unordered_set<std::size_t> directoryLinks, std::vector<std::pair<std::string, FileIconSource>> read
-  ) {
-    if (updatesDeferred) {
-      bool changedWhileDeferred = directoryLinks != scan->directoryLinks;
-      if (!changedWhileDeferred) {
-        std::unordered_set<std::string_view> withIcon;
-        for (const auto& [name, source] : read) {
-          withIcon.insert(name);
-          const auto existing = iconOverrides.find(name);
-          if (existing == iconOverrides.end() || !existing->second || *existing->second != source) {
-            changedWhileDeferred = true;
-            break;
-          }
-        }
-        if (!changedWhileDeferred) {
-          for (const auto& [index, name] : *scan->links) {
-            if (!withIcon.contains(name) && iconOverrides.contains(name)) {
-              changedWhileDeferred = true;
-              break;
-            }
-          }
-        }
-      }
-      if (changedWhileDeferred) {
-        deferredRefresh = true;
-      }
-      return;
-    }
-    directoryLinkNames.clear();
-    for (const auto& [index, name] : *scan->links) {
-      if (directoryLinks.contains(index)) {
-        directoryLinkNames.emplace(name);
-      }
-    }
-    if (directoryLinks != scan->directoryLinks) {
-      scan->directoryLinks = std::move(directoryLinks);
-      snapshot.entries = snapshot.entries.withDirectoryLinks(scan->directoryLinks);
-      identities.rebase(snapshot.entries);
-      notify();
-    }
-    std::unordered_set<std::string, NameHash, std::equal_to<>> onChange;
-    std::unordered_set<std::string, NameHash, std::equal_to<>> withIcon;
-    for (auto& [name, source] : read) {
-      withIcon.insert(name);
-      setIconOverride(std::move(name), std::move(source), onChange);
-    }
-    // This pass owns the links' icons: those it found none for, a dangling link's, go.
-    for (const auto& [index, name] : *scan->links) {
-      if (!withIcon.contains(name) && iconOverrides.erase(name) != 0) {
-        onChange.insert(name);
-      }
-    }
-    if (!onChange.empty()) {
-      applyIcons(onChange);
-    }
-  }
-
-  // Folders get their icons from the icon pass; until it runs, folders and links keep the previous passes'.
-  void collectIconCandidates() {
-    auto candidates = std::make_shared<std::vector<std::string>>();
-    if (scan->catalogue) {
-      for (std::size_t i = 0; i < scan->catalogue->items.size(); ++i) {
-        const auto brief = scan->catalogue->brief(i);
-        if (!brief.symlink && brief.type == FileType::Directory) {
-          candidates->emplace_back(brief.name);
-        }
-      }
-    } else {
-      for (auto& entry : scan->entries) {
-        if (!entry.symlink && entry.type == FileType::Directory) {
-          candidates->emplace_back(entry.name);
-        }
-        const auto icon = iconOverrides.find(entry.name);
-        if (icon != iconOverrides.end() && (entry.symlink || entry.type == FileType::Directory)) {
-          entry.icon = icon->second;
-        }
-      }
-    }
-    scan->iconCandidates = std::move(candidates);
-  }
-
-  // Reads custom folder icons on a shared link worker; see BlockingWorkers::links().
-  void resolveIcons() {
-    BlockingWorkers::links().run([weak = weak_from_this(), listed = scan] {
-      const auto state = weak.lock();
-      if (!state || state->scan != listed || g_cancellable_is_cancelled(listed->cancellable.get()) != FALSE) {
-        return false;
-      }
-      state->readIcons();
-      return true;
-    });
-  }
-
-  void readIcons() {
-    auto* task = g_task_new(
-        nullptr, scan->cancellable.get(),
-        [](GObject*, GAsyncResult* result, gpointer data) {
-          const std::unique_ptr<Request> request(static_cast<Request*>(data));
-          BlockingWorkers::links().finished();
-          auto& job = *static_cast<IconPass*>(g_task_get_task_data(G_TASK(result)));
-          if (const auto state = request->state.lock(); state && state->scan == request->scan && job.complete) {
-            state->iconsRead(job.end, std::move(job.icons));
-          }
-        },
-        new Request{.state = weak_from_this(), .scan = scan}
-    );
-    g_task_set_task_data(
-        task,
-        new IconPass{
-            .folder = scan->path,
-            .candidates = scan->iconCandidates,
-            .begin = scan->iconsChecked,
-            .interval = std::exchange(scan->iconInterval, std::min(2 * scan->iconInterval, kMaxIconSliceInterval)),
-            .end = scan->iconsChecked,
-            .icons = {},
-            .complete = false
-        },
-        [](gpointer data) { delete static_cast<IconPass*>(data); }
-    );
-    g_task_run_in_thread(task, [](GTask* workerTask, gpointer, gpointer data, GCancellable* cancellable) {
-      luciole::readFolderIcons(*static_cast<IconPass*>(data), cancellable);
-      g_task_return_boolean(workerTask, TRUE);
-    });
-    g_object_unref(task);
-  }
-
-  // Shares `source` between entries with equal icons, as the listing's own icons do, and records a changed name.
-  void setIconOverride(
-      std::string name, FileIconSource source, std::unordered_set<std::string, NameHash, std::equal_to<>>& onChange
-  ) {
-    auto found = std::ranges::find_if(scan->iconShared, [&](const auto& icon) { return *icon == source; });
-    if (found == scan->iconShared.end()) {
-      scan->iconShared.push_back(std::make_shared<const FileIconSource>(std::move(source)));
-      found = std::prev(scan->iconShared.end());
-    }
-    auto [previous, inserted] = iconOverrides.try_emplace(name, *found);
-    if (inserted || !sameIcon(previous->second, *found)) {
-      previous->second = *found;
-      onChange.insert(std::move(name));
-    }
-  }
-
-  // Applies one slice of the icon pass: its icons at once, and once the pass is done, the removal of icons whose
-  // folders no longer set one. Links' icons are linksFollowed()'s. A pass that isn't done queues its next slice.
-  void iconsRead(std::size_t end, std::vector<std::pair<std::string, FileIconSource>> read) {
-    std::unordered_set<std::string, NameHash, std::equal_to<>> onChange;
-    for (auto& [name, source] : read) {
-      scan->iconNames.insert(name);
-      setIconOverride(std::move(name), std::move(source), onChange);
-    }
-    scan->iconsChecked = end;
-    const bool done = end >= scan->iconCandidates->size();
-    if (done) {
-      std::unordered_set<std::string_view> links;
-      for (const auto& [index, name] : *scan->links) {
-        links.insert(name);
-      }
-      for (auto it = iconOverrides.begin(); it != iconOverrides.end();) {
-        if (scan->iconNames.contains(it->first) || links.contains(it->first)) {
-          ++it;
-        } else {
-          onChange.insert(it->first);
-          it = iconOverrides.erase(it);
-        }
-      }
-    }
-    const auto current = scan;
-    if (!onChange.empty()) {
-      applyIcons(onChange);
-    }
-    // The observer may have navigated away.
-    if (!done && scan == current) {
-      resolveIcons();
-    }
-  }
-
-  // The icon `entry` shows: its override, or the one its listing derives from its type.
-  SharedFileIcon iconFor(const DirectoryEntry& entry) {
-    if (const auto icon = iconOverrides.find(entry.name); icon != iconOverrides.end()) {
-      return icon->second;
-    }
-    if (entry.symlink && entry.linksToDirectory) {
-      return localFolderIcon();
-    }
-    const auto type = entry.symlink         ? G_FILE_TYPE_SYMBOLIC_LINK
-        : entry.type == FileType::Directory ? G_FILE_TYPE_DIRECTORY
-                                            : G_FILE_TYPE_REGULAR;
-    return icons.getLocal(
-        entry.name.c_str(), type, entry.contentType ? entry.contentType->c_str() : nullptr, *scan->folder
-    );
-  }
-
-  void applyIcons(const std::unordered_set<std::string, NameHash, std::equal_to<>>& names) {
-    bool touched = false;
-    if (snapshot.entries.isCatalogue()) {
-      // Rows without facts yet take their icon when their facts arrive.
-      std::vector<std::pair<std::size_t, DirectoryEntry>> facts;
-      for (std::size_t i = 0; i < snapshot.entries.size(); ++i) {
-        if (const auto* known = snapshot.entries.known(i)) {
-          auto entry = *known;
-          if (names.contains(entry.name)) {
-            entry.icon = iconFor(entry);
-            touched = true;
-          }
-          facts.emplace_back(i, std::move(entry));
-        }
-      }
-      if (touched) {
-        snapshot.entries = snapshot.entries.withFacts(std::move(facts));
-      }
-    } else {
-      if (std::ranges::none_of(names, [this](const auto& name) { return identities.findIndex(name).has_value(); })) {
-        return;
-      }
-      std::vector<DirectoryEntry> entries(snapshot.entries.begin(), snapshot.entries.end());
-      for (auto& entry : entries) {
-        if (names.contains(entry.name)) {
-          entry.icon = iconFor(entry);
-          touched = true;
-        }
-      }
-      if (touched) {
-        snapshot.entries = std::move(entries);
-      }
-    }
-    if (touched) {
-      identities.rebase(snapshot.entries);
-      notify();
-    }
-  }
-
-  // Uncertain entries reuse the published type of an unchanged file; the others wait for sniffContents().
-  void keepSniffedTypes(NativeListing& listing) {
-    std::unordered_map<std::string_view, const DirectoryEntry*> previous;
-    previous.reserve(
-        snapshot.entries.isCatalogue() ? std::min<std::size_t>(snapshot.entries.size(), 1024) : snapshot.entries.size()
-    );
-    for (std::size_t i = 0; i < snapshot.entries.size(); ++i) {
-      if (const auto* entry = snapshot.entries.known(i)) {
-        previous.emplace(entry->name, entry);
-      }
-    }
-    auto names = std::make_shared<std::vector<std::string>>();
-    for (const auto index : listing.uncertain) {
-      auto& entry = listing.entries[index];
-      const auto found = previous.find(entry.name);
-      if (found != previous.end()
-          && !unsniffed.contains(entry.name)
-          && found->second->type == entry.type
-          && found->second->size == entry.size
-          && found->second->modifiedSeconds == entry.modifiedSeconds
-          && found->second->contentRevision == entry.contentRevision) {
-        entry.contentType = found->second->contentType;
-        entry.icon = found->second->icon;
-      } else {
-        names->push_back(entry.name);
-      }
-    }
-    scan->sniff = std::move(names);
-  }
-
-  // Reads the contents of uncertain entries on a worker, publishing GIO's sniffed types about every 100 ms.
-  void sniffContents() {
-    auto* task = g_task_new(
-        nullptr, scan->cancellable.get(),
-        [](GObject*, GAsyncResult* result, gpointer data) {
-          const std::unique_ptr<Request> request(static_cast<Request*>(data));
-          auto& job = *static_cast<SniffPass*>(g_task_get_task_data(G_TASK(result)));
-          if (const auto state = request->state.lock(); state && state->scan == request->scan) {
-            state->sniffed(job.begin, job.types);
-          }
-        },
-        new Request{.state = weak_from_this(), .scan = scan}
-    );
-    g_task_set_task_data(
-        task,
-        new SniffPass{
-            .folder = scan->path,
-            .names = scan->sniff,
-            .begin = scan->sniffed,
-            .interval = std::exchange(scan->sniffInterval, std::min(2 * scan->sniffInterval, kMaxSniffPublishInterval)),
-            .types = {}
-        },
-        [](gpointer data) { delete static_cast<SniffPass*>(data); }
-    );
-    g_task_run_in_thread(task, [](GTask* workerTask, gpointer, gpointer data, GCancellable* cancellable) {
-      luciole::sniffTypes(*static_cast<SniffPass*>(data), cancellable);
-      g_task_return_boolean(workerTask, TRUE);
-    });
-    g_object_unref(task);
-  }
-
-  void sniffed(std::size_t begin, const std::vector<std::optional<std::string>>& types) {
-    std::unordered_map<std::string_view, const std::string*> found;
-    for (std::size_t i = 0; i < types.size(); ++i) {
-      const auto& name = (*scan->sniff)[begin + i];
-      unsniffed.erase(name);
-      if (types[i]) {
-        found.emplace(name, &*types[i]);
-      }
-    }
-    std::vector<std::pair<std::size_t, const std::string*>> updates;
-    if (!found.empty()) {
-      updates.reserve(found.size());
-      for (const auto& [name, newType] : found) {
-        if (const auto idx = identities.findIndex(name); idx && *idx < snapshot.entries.size()) {
-          const auto* existing = snapshot.entries.known(*idx);
-          if (existing && (!existing->contentType || *existing->contentType != *newType)) {
-            updates.emplace_back(*idx, newType);
-          }
-        }
-      }
-    }
-    const bool onChange = !updates.empty();
-    const auto current = scan;
-    current->sniffed = begin + types.size();
-    const bool done = types.empty() || current->sniffed >= current->sniff->size();
-    if (onChange || done) {
-      if (onChange) {
-        std::vector<DirectoryEntry> entries(snapshot.entries.begin(), snapshot.entries.end());
-        for (const auto& [idx, newType] : updates) {
-          auto& entry = entries[idx];
-          entry.contentType = InternedText(*newType);
-          // The guessed type decided whether to probe.
-          entry.media = nullptr;
-          entry.queriedDetails = static_cast<std::uint8_t>(entry.queriedDetails & ~EntryDetails::Media);
-          entry.icon = icons.getLocal(entry.name.c_str(), G_FILE_TYPE_REGULAR, newType->c_str(), *scan->folder);
-        }
-        snapshot.entries = std::move(entries);
-        identities.rebase(snapshot.entries);
-      }
-      snapshot.contentTypesPending = !done;
-      notify();
-    }
-    // The observer may have navigated away.
-    if (!done && scan == current) {
-      sniffContents();
-    }
+    contentTypes->sniff();
+    decorator->checkLinks();
   }
 
   // A name keeps its previous ID within this session; new names get new ones.
@@ -1936,19 +1078,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
   }
 
   void enumerate() {
-    std::string attributes = kAttributes;
-    if (!scan->network) {
-      attributes.append(kProbeAttributes);
-    }
-    if (!scan->local) {
-      attributes.append(",").append(kIconAttribute).append(",").append(G_FILE_ATTRIBUTE_STANDARD_TARGET_URI);
-    }
-    if (scan->trash) {
-      attributes.append(",").append(kTrashAttributes);
-    }
-    if (scan->folder->isRecent()) {
-      attributes.append(",").append(kRecentModified);
-    }
+    const auto attributes = listingAttributes(*scan->folder, scan->local, scan->network);
     g_file_enumerate_children_async(
         scan->parent.get(), attributes.c_str(), G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, G_PRIORITY_DEFAULT,
         scan->cancellable.get(),
@@ -1970,7 +1100,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
   }
 
   void enumerationFailed(FileError error) {
-    if (error.kind != FileErrorKind::Unsupported || scan->local || scan->trash) {
+    if (error.kind != FileErrorKind::Unsupported || scan->local || scan->folder->isTrash()) {
       complete(std::move(error));
       return;
     }
@@ -1985,7 +1115,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
   }
 
   void append(GFileInfo* info) {
-    auto entry = readEntry(info, scan->folder, icons, scan->local, scan->trash);
+    auto entry = readEntry(info, scan->folder, icons, scan->local);
     entry.id = identify(entry);
     media->retain(entry);
     scan->entries.push_back(std::move(entry));
@@ -2083,7 +1213,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
         || !snapshot.location
         || snapshot.status != DirectoryStatus::Ready
         || scan->enumerating
-        || patchRunning
+        || patch.running()
         || names.empty()) {
       return;
     }
@@ -2106,9 +1236,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
           }
         }
         if (allPresent) {
-          if (!matched.empty()) {
-            forceRefreshFacts(matched);
-          }
+          facts->refresh(matched);
           return;
         }
       }
@@ -2129,127 +1257,34 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       }
     }
 
-    patchRunning = true;
-    const auto serial = ++patchSerial;
-    patchCancellable.reset(g_cancellable_new());
     folderProbe.stop();
+    patch.start(
+        {.folder = scan->folder,
+         .localPath = scan->path,
+         .names = std::move(names),
+         .network = scan->network || networkFs,
+         .automountConfig = automount ? automountConfig : std::nullopt,
+         .automountMountedCheck = automount ? folderProbe.policy().automountMountedCheck : nullptr},
+        [weak = weak_from_this(), invalidateMetadata](FolderPatch::Result result) {
+          if (const auto state = weak.lock()) {
+            state->patchRead(std::move(result), invalidateMetadata);
+          }
+        }
+    );
+  }
 
-    struct PatchRequest {
-      std::weak_ptr<State> state;
-      std::shared_ptr<Scan> scan;
-      std::uint64_t serial = 0;
-      bool invalidateMetadata = false;
-    };
-    struct PatchJob {
-      std::shared_ptr<const Location> folder;
-      std::string localPath;
-      std::vector<std::string> names;
-      bool local = false;
-      bool network = false;
-      bool trash = false;
-      std::optional<MountConfiguration> automountConfig;
-      std::function<bool()> automountMountedCheck;
-      bool fallbackToFull = false;
-      bool unmounted = false;
-      std::vector<DirectoryEntry> entries;
-    };
-    auto* task = g_task_new(
-        nullptr, patchCancellable.get(),
-        [](GObject*, GAsyncResult* result, gpointer data) {
-          const std::unique_ptr<PatchRequest> request(static_cast<PatchRequest*>(data));
-          auto& job = *static_cast<PatchJob*>(g_task_get_task_data(G_TASK(result)));
-          if (const auto state = request->state.lock();
-              state && state->scan == request->scan && state->patchSerial == request->serial) {
-            state->patchRunning = false;
-            state->patchCancellable.reset();
-            if (job.unmounted) {
-              state->sawUnmounted = true;
-              state->syncProbe();
-              return;
-            }
-            if (state->updatesDeferred && state->snapshot.status == DirectoryStatus::Ready) {
-              state->deferredRefresh = true;
-              state->deferredInvalidateFacts = state->deferredInvalidateFacts || request->invalidateMetadata;
-              return;
-            }
-            if (job.fallbackToFull) {
-              state->begin(true, request->invalidateMetadata);
-            } else {
-              state->applyInPlacePatch(std::move(job.entries), request->invalidateMetadata);
-            }
-          }
-        },
-        new PatchRequest{
-            .state = weak_from_this(), .scan = scan, .serial = serial, .invalidateMetadata = invalidateMetadata
-        }
-    );
-    g_task_set_task_data(
-        task,
-        new PatchJob{
-            .folder = scan->folder,
-            .localPath = scan->path,
-            .names = std::move(names),
-            .local = scan->local,
-            .network = scan->network || networkFs,
-            .trash = scan->trash,
-            .automountConfig = automount ? automountConfig : std::nullopt,
-            .automountMountedCheck = automount ? folderProbe.policy().automountMountedCheck : std::function<bool()>{},
-            .fallbackToFull = false,
-            .unmounted = false,
-            .entries = {}
-        },
-        [](gpointer data) { delete static_cast<PatchJob*>(data); }
-    );
-    g_task_run_in_thread(task, [](GTask* workerTask, gpointer, gpointer data, GCancellable* cancellable) {
-      auto& job = *static_cast<PatchJob*>(data);
-      const bool unmounted = job.automountMountedCheck
-          ? !job.automountMountedCheck()
-          : (job.automountConfig
-             && mountState(*job.automountConfig, readMountedFilesystems()) != SystemMountState::Mounted);
-      if (unmounted) {
-        job.unmounted = true;
-        g_task_return_boolean(workerTask, TRUE);
-        return;
-      }
-      std::string attributes = kAttributes;
-      if (!job.network) {
-        attributes.append(kProbeAttributes);
-      }
-      if (!job.local) {
-        attributes.append(",").append(kIconAttribute).append(",").append(G_FILE_ATTRIBUTE_STANDARD_TARGET_URI);
-      }
-      if (job.trash) {
-        attributes.append(",").append(kTrashAttributes);
-      }
-      FileIconPool iconNames;
-      if (job.local && !job.localPath.empty()) {
-        iconNames.setLocalFolder(job.localPath.c_str());
-      }
-      job.entries.reserve(job.names.size());
-      for (const auto& name : job.names) {
-        if (g_cancellable_is_cancelled(cancellable) != FALSE) {
-          g_task_return_boolean(workerTask, TRUE);
-          return;
-        }
-        const auto child = gioFile(job.folder->child(name));
-        GError* error = nullptr;
-        const GioPtr<GFileInfo> info(
-            g_file_query_info(child.get(), attributes.c_str(), G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancellable, &error)
-        );
-        if (!info) {
-          const bool cancelled = error != nullptr && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED);
-          g_clear_error(&error);
-          if (!cancelled) {
-            job.fallbackToFull = true;
-          }
-          g_task_return_boolean(workerTask, TRUE);
-          return;
-        }
-        job.entries.push_back(readEntry(info.get(), job.folder, iconNames, job.local, job.trash));
-      }
-      g_task_return_boolean(workerTask, TRUE);
-    });
-    g_object_unref(task);
+  void patchRead(FolderPatch::Result result, bool invalidateMetadata) {
+    if (!result && result.error() == FolderPatch::Failure::Unmounted) {
+      sawUnmounted = true;
+      syncProbe();
+    } else if (updatesDeferred && snapshot.status == DirectoryStatus::Ready) {
+      deferredRefresh = true;
+      deferredInvalidateFacts = deferredInvalidateFacts || invalidateMetadata;
+    } else if (result) {
+      applyInPlacePatch(std::move(*result), invalidateMetadata);
+    } else {
+      begin(true, invalidateMetadata);
+    }
   }
 
   void applyInPlacePatch(std::vector<DirectoryEntry> patched, bool invalidateMetadata) {
@@ -2288,12 +1323,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       } else {
         entry.id = prev.id;
       }
-      if (entry.type == FileType::Directory) {
-        if (const auto icon = iconOverrides.find(entry.name); icon != iconOverrides.end()) {
-          entry.icon = icon->second;
-        }
-      }
-      media->retain(entry);
+      completeRow(entry);
       if (!sameEntry(prev, entry) || prev.id != entry.id || !sameIcon(prev.icon, entry.icon)) {
         nextEntries[*idx] = std::move(entry);
         onChange = true;
@@ -2380,7 +1410,11 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     }
     // Local GIO enumeration needs the same custom icons as the native listing.
     if (scan->local && !scan->network) {
-      collectIconCandidates();
+      if (scan->catalogue) {
+        decorator->collectFolders(*scan->catalogue);
+      } else {
+        decorator->collectFolders(scan->entries);
+      }
     }
     for (auto& entry : scan->entries) {
       media->retain(entry);
@@ -2388,8 +1422,8 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     auto nextEntries =
         scan->catalogue ? DirectoryEntries(std::move(*scan->catalogue)) : DirectoryEntries(std::move(scan->entries));
     // Native entries already carry the known link kinds; a catalogue keeps them in an overlay.
-    if (nextEntries.isCatalogue() && !scan->directoryLinks.empty()) {
-      nextEntries = nextEntries.withDirectoryLinks(scan->directoryLinks);
+    if (nextEntries.isCatalogue() && !decorator->directoryLinks().empty()) {
+      nextEntries = nextEntries.withDirectoryLinks(decorator->directoryLinks());
     }
     if (!error) {
       sawUnmounted = false;
@@ -2405,18 +1439,13 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       entriesAccessInvalidated = false;
       const auto currentScan = scan;
       lastPublished = now;
-      if (scan->invalidateCatalogueFacts && snapshot.entries.isCatalogue() && !factsOrder.empty()) {
-        std::vector<std::size_t> cached(factsOrder.begin(), factsOrder.end());
-        forceRefreshFacts(cached);
+      if (scan->invalidateCatalogueFacts && snapshot.entries.isCatalogue() && !facts->recent().empty()) {
+        facts->refreshAll();
       } else {
-        scheduleFacts();
+        facts->queue();
       }
       if (scan->invalidateCatalogueFacts && scan->local && !scan->network) {
-        if (scan->iconCandidates->empty()) {
-          iconsRead(0, {});
-        } else {
-          resolveIcons();
-        }
+        decorator->readIcons();
       }
       if (scan == currentScan) {
         metadataCompleted();
@@ -2437,7 +1466,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
     const auto replaced = snapshot.entries.size();
     snapshot.entries = std::move(nextEntries);
     namesFingerprint.reset();
-    const bool acknowledgeAdditions = haveListing && monitor && !error;
+    const bool acknowledgeAdditions = haveListing && monitor.active() && !error;
     if (!unannouncedIds.empty() || acknowledgeAdditions) {
       auto pending = std::move(unannouncedIds);
       unannouncedIds.clear();
@@ -2450,12 +1479,9 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       }
     }
     haveListing = !error;
-    factsRequested.clear();
-    factsForced.clear();
-    factsOrder.clear();
+    facts->clear();
     media->prune();
-    unsniffed = {scan->sniff->begin(), scan->sniff->end()};
-    snapshot.contentTypesPending = !error && !scan->sniff->empty();
+    snapshot.contentTypesPending = contentTypes->published() && !error;
     const bool trim = std::max(replaced, snapshot.entries.size()) >= kHeapTrimEntries;
     entriesAccessInvalidated = false;
     identities.index(snapshot.entries);
@@ -2506,11 +1532,7 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
       }
     }
     if (scan == published && !snapshot.error && scan->local) {
-      if (scan->iconCandidates->empty()) {
-        iconsRead(0, {}); // Nothing to read: drop the previous listing's icons.
-      } else {
-        resolveIcons();
-      }
+      decorator->readIcons();
     }
     return true;
   }
@@ -2519,13 +1541,14 @@ struct luciole::DirectorySession::State final : FolderProbeHost, FolderMediaHost
 luciole::DirectorySession::DirectorySession(
     std::size_t entryLimit, IdResolver resolveId, LinkTargetCheck linksToDirectory, MediaFactsCheck mediaFacts
 )
-    : m_state(std::make_shared<State>()) {
+    : m_state(
+          std::make_shared<State>(
+              linksToDirectory ? std::move(linksToDirectory) : LinkTargetCheck(luciole::linksToDirectory),
+              std::move(mediaFacts)
+          )
+      ) {
   m_state->entryLimit = entryLimit;
   m_state->resolveId = std::move(resolveId);
-  m_state->linksToDirectory = linksToDirectory ? std::move(linksToDirectory) : [](const std::string& path) {
-    return luciole::linksToDirectory(path);
-  };
-  m_state->media = std::make_shared<FolderMedia>(*m_state, std::move(mediaFacts));
 }
 
 luciole::DirectorySession::~DirectorySession() {
@@ -2537,8 +1560,7 @@ void luciole::DirectorySession::open(const Location& location) {
   const auto state = m_state;
   state->stop();
   state->identities.clear();
-  state->directoryLinkNames.clear();
-  state->iconOverrides.clear();
+  state->decorator->forget();
   state->networkFs = false;
   state->automount = false;
   state->sawUnmounted = false;
@@ -2567,7 +1589,7 @@ void luciole::DirectorySession::refresh() {
     return;
   }
   if (state->snapshot.location) {
-    if (!state->monitor) {
+    if (!state->monitor.active()) {
       state->snapshot.monitorError.reset();
     }
     state->deferredRefresh = false;
@@ -2609,14 +1631,14 @@ void luciole::DirectorySession::recheckLinks() {
   if (state->network || !state->snapshot.location || state->snapshot.status != DirectoryStatus::Ready) {
     return;
   }
-  if (!state->scan || state->scan->enumerating || state->scan->links->empty()) {
+  if (!state->scan || state->scan->enumerating || !state->decorator->hasLinks()) {
     return;
   }
   if (state->updatesDeferred) {
     state->deferredRefresh = true;
     return;
   }
-  state->resolveLinks();
+  state->decorator->checkLinks();
 }
 
 void luciole::DirectorySession::revalidateChildren(std::vector<std::string> names, bool invalidateMetadata) {
@@ -2649,7 +1671,7 @@ void luciole::DirectorySession::revalidateChildren(std::vector<std::string> name
       || state->snapshot.status != DirectoryStatus::Ready
       || state->dirty
       || (state->scan && state->scan->enumerating)
-      || state->patchRunning
+      || state->patch.running()
       || (state->entryLimit > 0 && state->snapshot.entries.size() >= state->entryLimit)
       || state->snapshot.location->isRecent()
       || state->snapshot.location->isAdmin()
