@@ -156,7 +156,7 @@ void PaneDividers::drag(const PointerEvent& event, BrowserPage& active) {
     m_model.resize(m_window, (x - m_panes.x) / std::max(1.0F, m_panes.width));
     m_surface.requestLayout();
   }
-  if (event.type == PointerEvent::Type::Button && !event.pressed) {
+  if (event.type == PointerEvent::Type::Button && !event.pressed && event.button == BTN_LEFT) {
     m_splitStart.reset();
   }
 }
