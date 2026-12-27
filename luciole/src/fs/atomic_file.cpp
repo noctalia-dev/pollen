@@ -206,7 +206,7 @@ namespace {
     return std::format(".{}.tmp.{:016x}", target, nonce);
   }
 
-  // Adapted from Noctalia's writeAll helper; handle short writes and EINTR.
+  // Handles short writes and EINTR.
   bool writeAll(int fd, std::string_view content) {
     while (!content.empty()) {
       const auto count = ::write(fd, content.data(), content.size());

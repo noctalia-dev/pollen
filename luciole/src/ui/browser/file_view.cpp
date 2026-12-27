@@ -72,7 +72,6 @@ namespace {
     }
     return size;
   }
-  // Adapted from Noctalia's FileEntryRow, with URI-backed entries and model selection.
   class FileRow final : public InputArea {
   public:
     FileRow(luciole::FileIconCache& icons, luciole::ThumbnailService& thumbnails, bool miller = false)
@@ -264,7 +263,6 @@ namespace {
     luciole::DetailsColumnOrder m_appliedColumnOrder = luciole::kDefaultDetailsColumnOrder;
   };
 
-  // Adapted from Noctalia's FileEntryTile without its picker or thumbnail service.
   class FileTile final : public InputArea {
   public:
     FileTile(luciole::FileIconCache& icons, luciole::ThumbnailService& thumbnails) {

@@ -11,7 +11,7 @@
 class InputArea;
 class Label;
 
-// Window-local adaptation of Noctalia's shell/tooltip/tooltip_manager.
+// Shows tooltips inside the window that owns the hovered control.
 // The overlay borrows no control callbacks or lifetime-sensitive tooltip providers.
 class TooltipPresenter final : public Flex {
 public:

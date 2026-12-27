@@ -365,7 +365,6 @@ namespace {
     if (state.chooserFolder) {
       document.insert("chooser_folder_uri", state.chooserFolder->uri());
     }
-    // Adapted from Noctalia StateStore's canonical TOML formatting.
     std::ostringstream output;
     output << toml::toml_formatter{
         document, toml::toml_formatter::default_flags & ~toml::format_flags::allow_literal_strings

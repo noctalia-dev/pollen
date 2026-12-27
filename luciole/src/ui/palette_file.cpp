@@ -95,7 +95,7 @@ luciole::parsePalette(std::string_view text, std::string_view source, ColorSchem
   for (const auto& [key, node] : *colors) {
     const auto role = colorRoleFromToken(key.str());
     if (!role) {
-      continue; // Noctalia exposes more tokens than the toolkit uses.
+      continue; // Generated palettes have more tokens than the toolkit uses.
     }
     const auto* value = node.as_string();
     Color color;

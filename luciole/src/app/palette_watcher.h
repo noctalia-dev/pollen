@@ -10,7 +10,7 @@ namespace luciole {
   class DirectoryWatch;
 
   // Applies the color scheme's table of $XDG_CONFIG_HOME/luciole/colors.toml and re-applies it whenever it is
-  // written, so a Noctalia template keeps the window in sync with the desktop theme. A missing file restores the
+  // written, so a theme template keeps the window in sync with the desktop theme. A missing file restores the
   // scheme's built-in palette; an invalid one is logged and leaves the current palette in place.
   class PaletteWatcher {
   public:

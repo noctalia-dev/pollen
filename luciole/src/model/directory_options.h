@@ -57,7 +57,7 @@ namespace luciole {
   enum class DropAction : std::uint8_t { Menu, Copy, Move };
   // Where a file picker opens when the requesting application suggests no folder.
   enum class ChooserStartFolder : std::uint8_t { Home, Last };
-  // Which colors.toml table the palette comes from; Auto follows Noctalia's current mode.
+  // Which colors.toml table the palette comes from; Auto follows the desktop theme's current mode.
   enum class ColorScheme : std::uint8_t { Auto, Dark, Light };
   // When the toolbar shows the File Operations button; Busy keeps it while a job runs or a failed one is listed.
   enum class OperationsButton : std::uint8_t { Always, Busy, Never };

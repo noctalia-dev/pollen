@@ -55,7 +55,7 @@ void MainLoop::run() {
     }
 
     // Every successful prepare_read is paired with read_events or cancel_read.
-    // Noctalia's poll loop uses this ordering to avoid sleeping on queued events.
+    // Preparing before the poll avoids sleeping on events that are already queued.
     if (wl_display_prepare_read(display) != 0) {
       continue;
     }

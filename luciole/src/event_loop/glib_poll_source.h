@@ -4,7 +4,6 @@
 
 #include <glib.h>
 
-// Adapted from Noctalia's WirePlumber poll integration, without audio services.
 // The application owns the default GLib context on this thread.
 class GlibPollSource final : public PollSource {
 public:
