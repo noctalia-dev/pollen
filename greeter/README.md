@@ -34,7 +34,9 @@ Use a matching Umbriel build for the greeter and Pollen desktop. The manager set
 
 If the sign-in prompt crashes, the private Umbriel instance keeps the public background on screen and restarts the prompt. A successful sign-in explicitly completes the handoff. Older login managers and greetd still end their private compositor when the prompt exits.
 
-After logout, failed startup or a missing Pollen readiness signal, the manager starts a fresh greeter. A compositor or manager crash can interrupt the picture. Check both directions in the guest and verify that the returned prompt accepts input.
+After logout, failed startup or a missing Pollen readiness signal, the manager starts a fresh greeter. Each session clears its own console and hides the text cursor after claiming its VT. If the manager or PAM worker dies and the kernel returns to text mode, the screen can briefly go black before the login wallpaper returns.
+
+Test both directions in the guest. Check that the returned prompt accepts input, that a locked session stays covered during recovery and that text on a separate recovery VT stays intact.
 
 The manager sets `POLLEN_LOGIN_SOCKET` for the greeter and passes the same path as `GREETD_SOCK` for Umbriel’s startup check. The prototype uses its own protocol and runs without a greetd daemon.
 

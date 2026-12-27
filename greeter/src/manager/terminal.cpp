@@ -1,5 +1,6 @@
 #include "manager/terminal.h"
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstdio>
@@ -7,10 +8,12 @@
 #include <fcntl.h>
 #include <glib.h>
 #include <glib/gstdio.h>
+#include <initializer_list>
 #include <linux/kd.h>
 #include <linux/vt.h>
 #include <poll.h>
 #include <sstream>
+#include <string_view>
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -18,9 +21,16 @@
 
 namespace greeter::manager {
   namespace {
-    int openTerminal(int number) {
+    int openTerminal(int number, int flags = 0) {
       // A hung-up controlling terminal invalidates old descriptors on logout.
-      return ::open(("/dev/tty" + std::to_string(number)).c_str(), O_RDWR | O_CLOEXEC | O_NOCTTY);
+      return ::open(("/dev/tty" + std::to_string(number)).c_str(), O_RDWR | O_CLOEXEC | O_NOCTTY | flags);
+    }
+
+    void consoleWrite(int fd, std::string_view sequence) {
+      // Stopped terminal output must never block session startup or recovery.
+      if (::write(fd, sequence.data(), sequence.size()) != static_cast<ssize_t>(sequence.size())) {
+        std::fputs("pollen-login: could not update the console display\n", stderr);
+      }
     }
 
     bool available(int fd, bool reused) {
@@ -35,7 +45,7 @@ namespace greeter::manager {
 
     // TIOCGSID reports ENOTTY for another process's controlling terminal.
     // VT_GETSTATE only has occupancy bits for tty1 through tty15.
-    bool occupied(dev_t current, dev_t login) {
+    bool occupied(std::initializer_list<dev_t> terminals) {
       g_autoptr(GDir) processes = g_dir_open("/proc", 0, nullptr);
       if (!processes) {
         return true;
@@ -57,8 +67,7 @@ namespace greeter::manager {
         int parent{}, group{}, session{}, tty{};
         if (!end
             || !(std::istringstream(end + 1) >> state >> parent >> group >> session >> tty)
-            || static_cast<dev_t>(tty) == current
-            || static_cast<dev_t>(tty) == login) {
+            || std::ranges::contains(terminals, static_cast<dev_t>(tty))) {
           return true;
         }
       }
@@ -78,7 +87,7 @@ namespace greeter::manager {
       pollfd event{watch, POLLPRI, 0};
       if (!available(login, true)
           || (from != kVT && !available(current, reserved))
-          || occupied(source.st_rdev, target.st_rdev)
+          || occupied({source.st_rdev, target.st_rdev})
           || (cancelled && *cancelled)
           || ::poll(&event, 1, 0) != 0
           || activeTerminal() != from) {
@@ -130,6 +139,32 @@ namespace greeter::manager {
     return false;
   }
 
+  bool Terminal::claim(int vt) {
+    g_autofd int fd = openTerminal(vt, O_NONBLOCK);
+    if (fd < 0 || ::setsid() < 0 || activeTerminal() != vt || ::ioctl(fd, TIOCSCTTY, 0) < 0) {
+      return false;
+    }
+    // Both VTs can briefly return to text mode on supervisor loss. Clear only
+    // our controlling terminal, without erasing scrollback or resetting input.
+    consoleWrite(fd, "\033[0;40m\033[H\033[2J\033[?25l\033[0m");
+    if (::fcntl(fd, F_SETFL, 0) < 0) {
+      return false;
+    }
+    if (fd == STDIN_FILENO) {
+      fd = -1;
+      return ::fcntl(STDIN_FILENO, F_SETFD, 0) == 0;
+    }
+    return ::dup2(fd, STDIN_FILENO) >= 0;
+  }
+
+  void Terminal::restoreCursor(int vt) {
+    g_autofd int fd = openTerminal(vt, O_NONBLOCK);
+    struct stat info{};
+    if (fd >= 0 && available(fd, true) && ::fstat(fd, &info) == 0 && !occupied({info.st_rdev})) {
+      consoleWrite(fd, "\033[?25h");
+    }
+  }
+
   void Terminal::release(int vt, int watch) {
     // seatd restores text mode asynchronously after the compositor disconnects.
     // Only return from this session's desktop VT, and abandon a manual switch.
@@ -139,6 +174,7 @@ namespace greeter::manager {
         break;
       }
     }
+    restoreCursor(vt);
   }
 
   Terminal::~Terminal() {

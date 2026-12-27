@@ -16,6 +16,8 @@ namespace greeter::manager {
     ~Terminal();
     static bool start(int watch, const volatile sig_atomic_t& cancelled);
     bool reserve(int previous);
+    static bool claim(int vt);
+    static void restoreCursor(int vt);
     static void release(int vt, int watch);
     int number() const { return m_number; }
     static bool activate(int from, int to);

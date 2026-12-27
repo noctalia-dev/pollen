@@ -13,7 +13,6 @@
 #include <grp.h>
 #include <poll.h>
 #include <print>
-#include <sys/ioctl.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
@@ -66,12 +65,7 @@ namespace greeter::manager {
     ) {
       ::signal(SIGTERM, SIG_DFL);
       ::signal(SIGINT, SIG_DFL);
-      const int terminal = ::open(("/dev/" + target.tty()).c_str(), O_NOCTTY | O_RDWR | O_CLOEXEC);
-      if (terminal < 0
-          || ::setsid() < 0
-          || activeTerminal() != target.vt
-          || ::ioctl(terminal, TIOCSCTTY, 0) < 0
-          || ::dup2(terminal, STDIN_FILENO) < 0
+      if (!Terminal::claim(target.vt)
           || ::close_range(3, ~0U, 0) < 0
           || ::setresgid(user.gid, user.gid, user.gid) != 0
           || ::setresuid(user.uid, user.uid, user.uid) != 0

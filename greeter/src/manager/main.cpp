@@ -418,8 +418,9 @@ namespace greeter::manager {
       }
       if (desktop) {
         desktop->worker->retire();
-        desktop.reset();
         Terminal::restore(previous);
+        Terminal::restoreCursor(previous);
+        desktop.reset();
       }
       while (!stopping) {
         // An unsolicited shutdown must not leave the compositor waiting for
@@ -489,12 +490,14 @@ int main(int argc, char*[]) {
     } else if (!stopping) {
       std::fputs("pollen-login: could not complete the session\n", stderr);
       if (++failures >= 3) {
-        return EXIT_FAILURE;
+        break;
       }
       if (!desktop || failures > 1) {
         ::sleep(1);
       }
     }
   }
-  return EXIT_SUCCESS;
+  desktop.reset();
+  Terminal::restoreCursor(kVT);
+  return stopping ? EXIT_SUCCESS : EXIT_FAILURE;
 }
