@@ -30,7 +30,7 @@ const luciole::OwnedOutputs::Item* luciole::OwnedOutputs::owner(const Location& 
 void luciole::OwnedOutputs::checkOwner(const Location& location, std::size_t& remaining) {
   if (auto found = std::ranges::find_if(m_items, covers(location)); found != m_items.end()) {
     found->proof.verify(found->location, m_token, *m_revisions);
-    if (!found->proof.recursive && found->location != location) {
+    if (!found->proof.recursive && !transferLocationsEqual(found->location, location)) {
       const auto parent =
           checkedFd(::open(found->location.parent()->nativePath()->c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC));
       found->proof = OutputProof::capture(parent.get(), *found->location.basename(), remaining, m_token);
@@ -45,20 +45,18 @@ luciole::OutputProof* luciole::OwnedOutputs::proofAt(const Location& location) {
     return nullptr;
   }
   auto* result = &found->proof;
-  if (found->location != location) {
-    std::vector<std::string> names;
-    auto current = location;
-    while (current != found->location) {
-      names.push_back(*current.basename());
-      current = *current.parent();
+  std::vector<std::string> names;
+  auto current = location;
+  while (!transferLocationsEqual(current, found->location)) {
+    names.push_back(*current.basename());
+    current = *current.parent();
+  }
+  for (const auto& name : std::views::reverse(names)) {
+    const auto child = std::ranges::find(result->children, name, &OutputProof::name);
+    if (child == result->children.end()) {
+      return nullptr;
     }
-    for (const auto& name : std::views::reverse(names)) {
-      const auto child = std::ranges::find(result->children, name, &OutputProof::name);
-      if (child == result->children.end()) {
-        return nullptr;
-      }
-      result = &*child;
-    }
+    result = &*child;
   }
   return result;
 }
@@ -72,7 +70,7 @@ void luciole::OwnedOutputs::edit(const Location& location, std::optional<OutputP
     }
     return;
   }
-  if (found->location == location) {
+  if (transferLocationsEqual(found->location, location)) {
     if (value) {
       found->proof = std::move(*value);
     } else {
@@ -82,7 +80,7 @@ void luciole::OwnedOutputs::edit(const Location& location, std::optional<OutputP
   }
   std::vector<std::string> names;
   auto current = location;
-  while (current != found->location) {
+  while (!transferLocationsEqual(current, found->location)) {
     names.push_back(*current.basename());
     current = *current.parent();
   }
