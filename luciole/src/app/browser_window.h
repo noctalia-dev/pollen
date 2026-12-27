@@ -23,6 +23,7 @@ class BrowserPage;
 class FileChooserSession;
 class InputArea;
 class RenderContext;
+class TabCommands;
 class TextInputService;
 class TooltipPresenter;
 class WaylandConnection;
@@ -51,7 +52,7 @@ public:
   // cannot be created.
   BrowserWindow(
       luciole::WindowId id, WaylandConnection& connection, RenderContext& renderer, AnimationManager& animations,
-      TextInputService& input, BrowserWindowHost& host, luciole::TabWorkspace& model,
+      TextInputService& input, BrowserWindowHost& host, TabCommands& commands, luciole::TabWorkspace& model,
       const luciole::BrowserSettings& settings, std::unique_ptr<FileChooserSession> chooser
   );
   ~BrowserWindow();
@@ -128,6 +129,7 @@ private:
   AnimationManager& m_animations;
   TextInputService& m_input;
   BrowserWindowHost& m_host;
+  TabCommands& m_commands;
   luciole::TabWorkspace& m_model;
   const luciole::BrowserSettings& m_settings;
   luciole::WindowSurface m_surface;

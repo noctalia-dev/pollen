@@ -9,6 +9,7 @@
 #include "app/page/browser_page.h"
 #include "app/palette_watcher.h"
 #include "app/session_saver.h"
+#include "app/tab_commands.h"
 #include "browser/tab_workspace.h"
 #include "config/state_store.h"
 #include "core/timer_manager.h"
@@ -26,7 +27,7 @@
 // Set by SIGHUP, SIGINT, SIGTERM and Ctrl+Q; every window closes and the main loop stops once it is non-zero.
 extern volatile std::sig_atomic_t g_stopRequested;
 
-class WorkspaceApplication : private BrowserWindowHost {
+class WorkspaceApplication : private BrowserWindowHost, private TabCommandHost {
   static constexpr std::size_t pageLimit = 64;
 
 public:
@@ -56,40 +57,33 @@ public:
 
 private:
   void clearExternalDrops();
-  std::size_t freePages() const { return pageLimit - m_pages.size(); }
-  luciole::WindowId newWindow(std::unique_ptr<FileChooserSession> chooser = nullptr);
-  // A detached tab already owns its page and can skip the capacity check in newWindow().
-  luciole::WindowId createNativeWindow(std::unique_ptr<FileChooserSession> chooser = nullptr);
+  std::size_t freePages() const override { return pageLimit - m_pages.size(); }
+  bool canOpenWindow() const;
+  luciole::WindowId newWindow(bool detached = false) override;
+  luciole::WindowId createNativeWindow(std::unique_ptr<FileChooserSession> chooser);
   // The window external opens reuse in single-window mode: the focused one, else the first browser window.
   luciole::WindowId browsingWindow(bool includeClosing = false) const;
-  enum class PageSource { Folder, Launch, Duplicate };
+  luciole::WindowId nextBrowsingWindow(luciole::WindowId window) const override;
   luciole::TabId newTab(
       luciole::WindowId window, std::optional<luciole::Location> location, PageSource source = PageSource::Folder,
       luciole::TabId origin = 0, bool activate = true
-  );
-  luciole::TabId
-  newPane(luciole::WindowId window, std::optional<luciole::Location> location, PageSource source = PageSource::Folder);
+  ) override;
+  luciole::TabId newPane(
+      luciole::WindowId window, std::optional<luciole::Location> location, PageSource source = PageSource::Folder
+  ) override;
   luciole::TabId createPage(
       luciole::WindowId window, luciole::TabId id, std::optional<luciole::Location> location, luciole::TabId previous,
       PageSource source
-  );
-  void selectTab(luciole::WindowId window, luciole::TabId tab) override;
-  void deferTab(
-      luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command,
-      std::optional<luciole::Location> location = std::nullopt
   ) override;
-  void execute(
-      luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command,
-      const std::optional<luciole::Location>& destination
-  );
+  void selectTab(luciole::WindowId window, luciole::TabId tab) override;
   std::optional<luciole::SavedWindow> savedWindow(luciole::WindowId window) const;
-  bool restoreLastWindow(luciole::WindowId window);
+  bool restoreLastWindow(luciole::WindowId window) override;
   void sessionChanged(luciole::WindowId window);
-  void showTabMenu(luciole::WindowId window, luciole::TabId tab, float x, float y) override;
   std::string tabTitle(luciole::TabId tab) const override;
   std::optional<luciole::Location> tabLocation(luciole::TabId tab) const override;
   LayoutRect paneTabBounds(luciole::TabId page) const override;
   BrowserPage& page(luciole::TabId tab) override;
+  BrowserWindow& window(luciole::WindowId id) override;
   BrowserPage* popupOn(const luciole::WindowSurface& surface) override;
   void windowConfigured(const luciole::WindowSurface& surface) override;
   void windowPresented() override;
@@ -122,6 +116,8 @@ private:
   SessionSaver m_session{m_model, m_pins, [this](auto window) { return savedWindow(window); }};
   // File jobs outlive the page that started them; pages must go before the hub.
   OperationHub m_hub{m_model};
+  // Windows refer to it.
+  TabCommands m_commands{*this, m_model, m_defaults};
   std::map<luciole::TabId, std::unique_ptr<BrowserPage>> m_pages;
   std::map<luciole::WindowId, std::unique_ptr<BrowserWindow>> m_windows;
   luciole::WindowId m_focused = 0;

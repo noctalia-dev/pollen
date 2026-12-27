@@ -8,21 +8,17 @@
 #include "config/state_store.h"
 #include "config/view_preference_writer.h"
 #include "core/deferred_call.h"
-#include "i18n/i18n.h"
 #include "icons/icon_resolver.h"
 #include "platform/desktop_integration.h"
 #include "render/animation/motion_service.h"
 #include "render/render_context.h"
-#include "ui/controls/context_menu.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
-#include <array>
 #include <csignal>
-#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -273,8 +269,9 @@ void WorkspaceApplication::choose(
       folder = state.state().chooserFolder;
     }
   }
-  const auto window =
-      newWindow(std::make_unique<FileChooserSession>(std::move(request), call, m_connection, m_renderer));
+  const auto window = canOpenWindow()
+      ? createNativeWindow(std::make_unique<FileChooserSession>(std::move(request), call, m_connection, m_renderer))
+      : luciole::WindowId{0};
   if (!window) {
     call->fail();
     throw std::runtime_error("Cannot create a Luciole window.");
@@ -527,6 +524,8 @@ void WorkspaceApplication::pointer(const PointerEvent& event) {
 
 BrowserPage& WorkspaceApplication::page(luciole::TabId tab) { return *m_pages.at(tab); }
 
+BrowserWindow& WorkspaceApplication::window(luciole::WindowId id) { return *m_windows.at(id); }
+
 BrowserPage* WorkspaceApplication::popupOn(const luciole::WindowSurface& surface) {
   for (auto& [id, page] : m_pages) {
     (void)id;
@@ -562,12 +561,13 @@ void WorkspaceApplication::clearExternalDrops() {
   }
 }
 
-luciole::WindowId WorkspaceApplication::newWindow(std::unique_ptr<FileChooserSession> chooser) {
+bool WorkspaceApplication::canOpenWindow() const {
+  return m_model.openTabCount() < luciole::TabWorkspace::tabLimit && freePages() > 0;
+}
+
+luciole::WindowId WorkspaceApplication::newWindow(bool detached) {
   // Check the shared limits before creating a Wayland surface.
-  if (m_model.openTabCount() >= luciole::TabWorkspace::tabLimit || freePages() == 0) {
-    return 0;
-  }
-  return createNativeWindow(std::move(chooser));
+  return detached || canOpenWindow() ? createNativeWindow(nullptr) : 0;
 }
 
 luciole::WindowId WorkspaceApplication::createNativeWindow(std::unique_ptr<FileChooserSession> chooser) {
@@ -575,8 +575,8 @@ luciole::WindowId WorkspaceApplication::createNativeWindow(std::unique_ptr<FileC
   m_windows.emplace(
       id,
       std::make_unique<BrowserWindow>(
-          id, m_connection, m_renderer, m_animations, m_input, static_cast<BrowserWindowHost&>(*this), m_model,
-          m_defaults, std::move(chooser)
+          id, m_connection, m_renderer, m_animations, m_input, static_cast<BrowserWindowHost&>(*this), m_commands,
+          m_model, m_defaults, std::move(chooser)
       )
   );
   m_focused = id;
@@ -593,6 +593,22 @@ luciole::WindowId WorkspaceApplication::browsingWindow(bool includeClosing) cons
       continue;
     }
     if (id == m_focused) {
+      return id;
+    }
+    if (!first) {
+      first = id;
+    }
+  }
+  return first;
+}
+
+luciole::WindowId WorkspaceApplication::nextBrowsingWindow(luciole::WindowId window) const {
+  luciole::WindowId first = 0;
+  for (const auto& [id, candidate] : m_windows) {
+    if (id == window || candidate->closed() || candidate->chooser()) {
+      continue;
+    }
+    if (id > window) {
       return id;
     }
     if (!first) {
@@ -655,7 +671,7 @@ luciole::TabId WorkspaceApplication::createPage(
   });
   page->setWorkspaceRequest([this, id](WorkspaceCommand command, std::optional<luciole::Location> destination) {
     if (auto owner = m_model.owner(id)) {
-      deferTab(*owner, id, command, std::move(destination));
+      m_commands.defer(*owner, id, command, std::move(destination));
     }
   });
   page->setOperationRequest([this](luciole::JobId target, bool retry) {
@@ -725,179 +741,6 @@ void WorkspaceApplication::selectTab(luciole::WindowId window, luciole::TabId ta
   if (m_model.select(window, tab)) {
     m_windows.at(window)->surface().requestLayout();
     m_focused = window;
-  }
-}
-
-void WorkspaceApplication::deferTab(
-    luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command, std::optional<luciole::Location> location
-) {
-  if (m_windows.at(window)->chooser()) {
-    return;
-  }
-  if ((command == WorkspaceCommand::CopyOther || command == WorkspaceCommand::MoveOther) && !location) {
-    if (auto other = m_model.other(window)) {
-      location = m_pages.at(*other)->location();
-    }
-  }
-  const std::weak_ptr<int> lifetime = m_lifetime;
-  DeferredCall::callLater([this, lifetime, window, tab, command, location = std::move(location)] {
-    if (!lifetime.expired() && m_model.owner(tab) == window) {
-      execute(window, tab, command, location);
-    }
-  });
-}
-
-void WorkspaceApplication::execute(
-    luciole::WindowId window, luciole::TabId tab, WorkspaceCommand command,
-    const std::optional<luciole::Location>& destination
-) {
-  auto& host = *m_windows.at(window);
-  auto& page = *m_pages.at(tab);
-  const auto limitError = [&] {
-    page.workspaceError(freePages() == 0 ? i18n::tr("app.limit.pages") : i18n::tr("app.limit.tabs"));
-  };
-  switch (command) {
-  case WorkspaceCommand::ClosePane:
-    m_model.closePane(window, tab);
-    break;
-  case WorkspaceCommand::NewTab:
-  case WorkspaceCommand::OpenTab:
-  case WorkspaceCommand::NewBackgroundTab: {
-    const bool activate =
-        command == WorkspaceCommand::NewTab || (command == WorkspaceCommand::OpenTab && page.options().switchToNewTab);
-    if (!newTab(window, destination ? destination : page.location(), PageSource::Folder, tab, activate)) {
-      limitError();
-    }
-    break;
-  }
-  case WorkspaceCommand::Duplicate: {
-    const auto source = m_model.layout(tab);
-    if (source.secondary && freePages() < 2) {
-      page.workspaceError(i18n::tr("app.limit.pages"));
-      break;
-    }
-    const auto clone = newTab(window, m_pages.at(source.primary)->location(), PageSource::Duplicate, source.primary);
-    if (!clone) {
-      limitError();
-    } else if (source.secondary) {
-      const auto secondary = m_model.addPane(window);
-      createPage(window, secondary, m_pages.at(source.secondary)->location(), source.secondary, PageSource::Duplicate);
-      m_model.resize(window, source.fraction);
-      if (source.active == source.primary) {
-        m_model.focus(window, clone);
-      }
-    }
-    break;
-  }
-  case WorkspaceCommand::Close:
-    m_model.close(tab);
-    break;
-  case WorkspaceCommand::Reopen:
-    if (m_model.reopen(window, tab)) {
-      for (auto id : m_model.layout(m_model.windows().at(window).active).pages()) {
-        m_pages.at(id)->rebind(host.surface(), host.dispatcher());
-      }
-    } else if (!m_model.closed().empty()) {
-      page.workspaceError(i18n::tr("app.limit.tabs"));
-    }
-    break;
-  case WorkspaceCommand::NewWindow: {
-    if (freePages() == 0) {
-      page.workspaceError(i18n::tr("app.limit.pages"));
-      break;
-    }
-    // Single-window mode turns an explicit new window into a tab of the current one.
-    if (m_defaults.singleWindow) {
-      if (!newTab(window, destination ? destination : page.location())) {
-        page.workspaceError(i18n::tr("app.limit.tabs"));
-      }
-      break;
-    }
-    if (auto id = newWindow()) {
-      const bool restored = !destination && restoreLastWindow(id);
-      if (!restored && !newTab(id, destination ? destination : page.location())) {
-        m_windows.at(id)->surface().close();
-        page.workspaceError(i18n::tr("app.limit.tabs-window"));
-      }
-    } else {
-      page.workspaceError(i18n::tr("app.limit.tabs-window"));
-    }
-    break;
-  }
-  case WorkspaceCommand::CloseWindow:
-    host.surface().close();
-    return;
-  case WorkspaceCommand::Detach:
-  case WorkspaceCommand::MoveWindow: {
-    luciole::WindowId destinationWindow = 0;
-    if (command == WorkspaceCommand::Detach) {
-      destinationWindow = m_defaults.singleWindow ? luciole::WindowId{0} : createNativeWindow();
-    } else {
-      for (const auto& [id, target] : m_windows) {
-        if (id > window && !target->closed() && !target->chooser()) {
-          destinationWindow = id;
-          break;
-        }
-      }
-      if (!destinationWindow) {
-        for (const auto& [id, target] : m_windows) {
-          if (id != window && !target->closed() && !target->chooser()) {
-            destinationWindow = id;
-            break;
-          }
-        }
-      }
-    }
-    if (destinationWindow) {
-      const auto pages = m_model.layout(tab).pages();
-      for (auto id : pages) {
-        host.releasePage(id);
-      }
-      if (m_model.move(tab, destinationWindow, m_model.windows().at(destinationWindow).activePane().tabs.size())) {
-        auto& target = *m_windows.at(destinationWindow);
-        for (auto id : pages) {
-          m_pages.at(id)->rebind(target.surface(), target.dispatcher());
-        }
-        target.surface().requestLayout();
-      }
-    }
-    break;
-  }
-  case WorkspaceCommand::Split:
-    m_model.select(window, tab);
-    if (m_model.other(window)) {
-      m_model.unsplit(window);
-    } else if (!newPane(window, page.location(), PageSource::Duplicate)) {
-      limitError();
-    }
-    break;
-  case WorkspaceCommand::SwitchArea:
-    if (auto other = m_model.other(window)) {
-      m_model.focus(window, *other);
-    }
-    break;
-  case WorkspaceCommand::Swap:
-    m_model.swapPanes(tab);
-    break;
-  case WorkspaceCommand::OpenOther:
-    if (auto other = m_model.other(window)) {
-      if (destination) {
-        m_pages.at(*other)->open(*destination);
-      }
-    } else if (!newPane(window, destination ? destination : page.location())) {
-      limitError();
-    }
-    break;
-  case WorkspaceCommand::CopyOther:
-  case WorkspaceCommand::MoveOther:
-    if (destination) {
-      page.transferTo(*destination, command == WorkspaceCommand::CopyOther);
-    }
-    break;
-  }
-  host.surface().requestLayout();
-  if (!m_model.windows().at(window).active) {
-    host.surface().close();
   }
 }
 
@@ -982,47 +825,3 @@ std::optional<luciole::Location> WorkspaceApplication::tabLocation(luciole::TabI
 }
 
 LayoutRect WorkspaceApplication::paneTabBounds(luciole::TabId page) const { return m_pages.at(page)->paneTabBounds(); }
-
-void WorkspaceApplication::showTabMenu(luciole::WindowId window, luciole::TabId tab, float x, float y) {
-  auto& page = *m_pages.at(m_model.windows().at(window).active);
-  std::vector<ContextMenuControlEntry> entries{
-      {.id = 0,
-       .label = i18n::tr("app.tab-menu.new"),
-       .glyph = "plus",
-       .shortcut = luciole::keybindShortcutOptionalLabel(luciole::KeybindCommand::NewTab)},
-      {.id = 1,
-       .label = i18n::tr("app.tab-menu.duplicate"),
-       .glyph = "copy",
-       .shortcut = luciole::keybindShortcutOptionalLabel(luciole::KeybindCommand::DuplicateTab)},
-      {.id = 2,
-       .label = i18n::tr("app.tab-menu.close"),
-       .glyph = "x",
-       .shortcut = luciole::keybindShortcutOptionalLabel(luciole::KeybindCommand::CloseTab)},
-      {.id = 3,
-       .label = i18n::tr("app.tab-menu.reopen-closed"),
-       .glyph = "history",
-       .shortcut = luciole::keybindShortcutOptionalLabel(luciole::KeybindCommand::ReopenTab)},
-      {.label = "", .separator = true},
-      {.id = 4,
-       .label = i18n::tr("app.tab-menu.split-view"),
-       .glyph = "columns",
-       .shortcut = luciole::keybindShortcutOptionalLabel(luciole::KeybindCommand::SplitView)},
-      {.id = 5, .label = i18n::tr("app.tab-menu.swap-panes"), .glyph = "arrows-cross"}
-  };
-  if (!m_defaults.singleWindow) {
-    entries.push_back({.id = 6, .label = i18n::tr("app.tab-menu.move-new-window"), .glyph = "device-desktop"});
-    entries.push_back({.id = 7, .label = i18n::tr("app.tab-menu.move-next-window"), .glyph = "arrow-right"});
-  }
-  page.workspaceMenu(
-      std::move(entries),
-      [this, window, tab](int id) {
-        const std::array commands{WorkspaceCommand::NewTab, WorkspaceCommand::Duplicate, WorkspaceCommand::Close,
-                                  WorkspaceCommand::Reopen, WorkspaceCommand::Split,     WorkspaceCommand::Swap,
-                                  WorkspaceCommand::Detach, WorkspaceCommand::MoveWindow};
-        if (id >= 0 && static_cast<std::size_t>(id) < commands.size()) {
-          deferTab(window, m_model.layout(tab).active, commands[static_cast<std::size_t>(id)]);
-        }
-      },
-      x, y
-  );
-}

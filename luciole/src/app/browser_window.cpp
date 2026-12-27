@@ -4,7 +4,9 @@
 #include "app/page/browser_page.h"
 #include "app/pointer_dispatch.h"
 #include "app/startup_trace.h"
+#include "app/tab_commands.h"
 #include "app/window_resize_border.h"
+#include "app/workspace_command.h"
 #include "app/workspace_layout.h"
 #include "config/settings.h"
 #include "core/input/key_symbols.h"
@@ -51,12 +53,12 @@ namespace {
 
 BrowserWindow::BrowserWindow(
     luciole::WindowId id, WaylandConnection& connection, RenderContext& renderer, AnimationManager& animations,
-    TextInputService& input, BrowserWindowHost& host, luciole::TabWorkspace& model,
+    TextInputService& input, BrowserWindowHost& host, TabCommands& commands, luciole::TabWorkspace& model,
     const luciole::BrowserSettings& settings, std::unique_ptr<FileChooserSession> chooser
 )
     : m_id(id), m_connection(connection), m_renderer(renderer), m_animations(animations), m_input(input), m_host(host),
-      m_model(model), m_settings(settings), m_surface(connection),
-      m_tabs(host, model, settings, id, m_surface, m_dispatcher), m_dividers(host, model, id, m_surface),
+      m_commands(commands), m_model(model), m_settings(settings), m_surface(connection),
+      m_tabs(host, commands, model, settings, id, m_surface, m_dispatcher), m_dividers(host, model, id, m_surface),
       m_chooser(std::move(chooser)) {
   if (m_chooser) {
     m_surface.setParent(m_chooser->request().parentWindow, m_chooser->request().modal);
@@ -241,7 +243,7 @@ void BrowserWindow::keyboard(const KeyboardEvent& event) {
       }
     }
     if (command) {
-      m_host.deferTab(m_id, record->second.active, *command);
+      m_commands.defer(m_id, record->second.active, *command);
       return;
     }
     if (!page.overlay() && page.sidebarKey(event)) {

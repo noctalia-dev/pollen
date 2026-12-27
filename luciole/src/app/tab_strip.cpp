@@ -1,6 +1,7 @@
 #include "app/tab_strip.h"
 
 #include "app/pointer_dispatch.h"
+#include "app/tab_commands.h"
 #include "app/workspace_layout.h"
 #include "config/settings.h"
 #include "i18n/i18n.h"
@@ -46,10 +47,10 @@ namespace {
 } // namespace
 
 TabStrip::TabStrip(
-    TabStripHost& host, luciole::TabWorkspace& model, const luciole::BrowserSettings& settings,
+    TabStripHost& host, TabCommands& commands, luciole::TabWorkspace& model, const luciole::BrowserSettings& settings,
     luciole::WindowId window, luciole::WindowSurface& surface, InputDispatcher& dispatcher
 )
-    : m_host(host), m_model(model), m_settings(settings), m_window(window), m_surface(surface),
+    : m_host(host), m_commands(commands), m_model(model), m_settings(settings), m_window(window), m_surface(surface),
       m_dispatcher(dispatcher) {}
 
 void TabStrip::build(Node& root) {
@@ -114,7 +115,7 @@ void TabStrip::rebuild(const luciole::TabWindow& window, bool overlay, bool hold
            .variant = ButtonVariant::Ghost,
            .tooltip = luciole::shortcutTooltip(i18n::tr("app.toolbar.split-view"), luciole::KeybindCommand::SplitView),
            .onClick = [this, windowId] {
-             m_host.deferTab(windowId, m_model.windows().at(windowId).active, WorkspaceCommand::Split);
+             m_commands.defer(windowId, m_model.windows().at(windowId).active, WorkspaceCommand::Split);
            }}
       )
   );
@@ -242,7 +243,7 @@ void TabStrip::rebuildBar(TabBar& bar, const luciole::TabPane& pane, bool holdsP
              .maxWidth = kTabCloseSize,
              .padding = 0.0F,
              .radius = kTabCloseSize / 2.0F,
-             .onClick = [this, windowId, id] { m_host.deferTab(windowId, id, WorkspaceCommand::Close); },
+             .onClick = [this, windowId, id] { m_commands.defer(windowId, id, WorkspaceCommand::Close); },
              .configure = [](Button& actionButton) { actionButton.setZIndex(2); }}
         )
     );
@@ -258,7 +259,7 @@ void TabStrip::rebuildBar(TabBar& bar, const luciole::TabPane& pane, bool holdsP
            .variant = ButtonVariant::Ghost,
            .tooltip = luciole::shortcutTooltip(i18n::tr("app.tab.new-tooltip"), luciole::KeybindCommand::NewTab),
            .onClick = [this, windowId, &bar] {
-             m_host.deferTab(windowId, m_model.layout(bar.selected).active, WorkspaceCommand::NewTab);
+             m_commands.defer(windowId, m_model.layout(bar.selected).active, WorkspaceCommand::NewTab);
            }}
       )
   );
@@ -372,11 +373,11 @@ void TabStrip::pointer(const PointerEvent& event, float x, float y) {
         break;
       }
       if (event.button == BTN_MIDDLE) {
-        m_host.deferTab(m_window, tab, WorkspaceCommand::Close);
+        m_commands.defer(m_window, tab, WorkspaceCommand::Close);
         return;
       }
       if (event.button == BTN_RIGHT) {
-        m_host.showTabMenu(m_window, tab, x, y);
+        m_commands.showTabMenu(m_window, tab, x, y);
         return;
       }
       if (event.button == BTN_LEFT) {
@@ -459,7 +460,7 @@ bool TabStrip::dragPointer(const PointerEvent& event, float x, float y) {
     return true;
   }
   if (detaches(y)) {
-    m_host.deferTab(m_window, tab, WorkspaceCommand::Detach);
+    m_commands.defer(m_window, tab, WorkspaceCommand::Detach);
   } else if (target && m_model.owner(tab) == m_window) {
     m_model.move(tab, m_window, dropIndex(*target, tab, x), target->selected);
   }
