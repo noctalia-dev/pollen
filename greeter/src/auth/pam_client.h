@@ -1,5 +1,6 @@
 #pragma once
 
+#include "auth/attempt.h"
 #include "conversation.h"
 #include "core/poll_source.h"
 
@@ -15,9 +16,9 @@ namespace greeter {
     PamClient(const PamClient&) = delete;
     PamClient& operator=(const PamClient&) = delete;
 
-    bool start();
+    bool start(bool fingerprint = false);
     bool login(std::string_view username, std::string_view session);
-    bool starting() const { return m_state == State::Starting && m_socket >= 0; }
+    bool starting() const { return m_primary.starting(); }
     void activity();
     bool answer(std::string_view value);
     void cancel();
@@ -26,16 +27,39 @@ namespace greeter {
     void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) override;
 
   private:
-    enum class State { Messages, Question, Starting, Exit };
     void doAddPollFds(std::vector<pollfd>& fds) override;
-    void finish(Message result);
+
+    class Channel {
+    public:
+      explicit Channel(Conversation conversation);
+      bool start(bool fingerprint);
+      bool login(std::string_view username, std::string_view session);
+      bool starting() const { return m_state == State::Starting && m_socket >= 0; }
+      void activity();
+      bool answer(std::string_view value);
+      void cancel();
+      int pollTimeoutMs() const;
+      void addPollFds(std::vector<pollfd>& fds);
+      void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx);
+
+    private:
+      enum class State { Messages, Question, Starting, Exit };
+      void finish(Message result);
+
+      Conversation m_conversation;
+      std::string m_session;
+      State m_state = State::Messages;
+      pid_t m_child = -1;
+      int m_socket = -1;
+      int m_pidFd = -1;
+      std::int64_t m_deadline = 0;
+    };
 
     Conversation m_conversation;
-    std::string m_session;
-    State m_state = State::Messages;
-    pid_t m_child = -1;
-    int m_socket = -1;
-    int m_pidFd = -1;
-    std::int64_t m_deadline = 0;
+    Channel m_primary;
+    Channel m_scan;
+    pam::AttemptClock m_clock;
+    int m_terminal = -1;
+    void closeTerminal();
   };
 } // namespace greeter

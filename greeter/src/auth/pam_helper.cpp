@@ -1,5 +1,6 @@
 #include "auth/pam_conversation.h"
 #include "auth/pam_protocol.h"
+#include "auth/policy.h"
 #include "auth/session_user.h"
 
 #include <csignal>
@@ -11,16 +12,24 @@
 namespace {
   using namespace greeter::pam;
 
-  bool authenticate() {
+  bool authenticate(bool fingerprint) {
     const uid_t uid = ::getuid();
     const std::string owner = greeter::sessionUser();
     if (owner.empty()) {
       return false;
     }
-    SessionConversation channel{kSocket};
+    if (fingerprint
+        && (!installed(kUnlockFingerprint)
+            || ::access((std::string(kPolicyDir) + "/" + kUnlockFingerprint).c_str(), R_OK) != 0)) {
+      return false;
+    }
+    SessionConversation channel{
+        kSocket, fingerprint ? SessionConversation::Mode::Fingerprint : SessionConversation::Mode::Interactive
+    };
     const auto conversation = channel.callback();
     pam_handle_t* handle = nullptr;
-    if (::pam_start(POLLEN_PAM_SERVICE, owner.c_str(), &conversation, &handle) != PAM_SUCCESS) {
+    if (::pam_start(fingerprint ? kUnlockFingerprint : POLLEN_PAM_SERVICE, owner.c_str(), &conversation, &handle)
+        != PAM_SUCCESS) {
       return false;
     }
     int rc = ::pam_authenticate(handle, PAM_DISALLOW_NULL_AUTHTOK);
@@ -43,9 +52,10 @@ namespace {
   }
 } // namespace
 
-int main(int argc, char*[]) {
+int main(int argc, char* argv[]) {
   using namespace greeter::pam;
-  if (argc != 1
+  const bool fingerprint = argc == 2 && std::string_view(argv[1]) == kScanOption;
+  if ((argc != 1 && !fingerprint)
       || ::fcntl(kSocket, F_SETFD, FD_CLOEXEC) < 0
       || ::prctl(PR_SET_DUMPABLE, 0) != 0
       || ::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0) {
@@ -58,6 +68,6 @@ int main(int argc, char*[]) {
       || peer.uid != ::getuid()) {
     return EXIT_FAILURE;
   }
-  const bool success = authenticate() && awaitingPeer(kSocket);
+  const bool success = authenticate(fingerprint) && awaitingPeer(kSocket);
   return sendFrame(kSocket, Kind::Result, success ? kSuccess : kFailure) && success ? EXIT_SUCCESS : EXIT_FAILURE;
 }

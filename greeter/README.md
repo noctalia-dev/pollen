@@ -32,6 +32,19 @@ After logout, failed startup or a missing Pollen readiness signal, the manager s
 
 The manager sets `POLLEN_LOGIN_SOCKET` for the greeter and passes the same path as `GREETD_SOCK` for Umbriel’s startup check. The prototype uses its own protocol and runs without a greetd daemon.
 
+## Fingerprint authentication
+
+If a fingerprint may replace a password, administrators can install either of these independent PAM services. Pollen installs neither by default.
+
+| Service under `/etc/pam.d/` | When it runs |
+| --- | --- |
+| `pollen-login-fingerprint` | On account selection in the native login prototype. For **Other user**, enter the username first. |
+| `pollen-unlock-fingerprint` | On the lock screen for the signed-in user. |
+
+Use the distribution’s fingerprint module and account checks. The login service must also support credential and session setup. The unlock service runs without elevated privileges. Use root-owned files with no group or other write access. The greeter needs to see these files and the unlock helper needs to read its policy.
+
+Each service is a complete alternative to the interactive policy. The first successful transaction that passes account checks can proceed. The scan service cannot ask for typed answers. Keep mandatory combinations such as fingerprint followed by password in the interactive policy alone. Check which modules start automatically before enabling a camera or a second reader in that policy.
+
 ## Customize the login screen
 
 Greeter reads `/etc/pollen-greeter/config.toml` when the login screen starts. All accounts share the same appearance. The lock screen continues to use the signed-in user’s desktop settings.

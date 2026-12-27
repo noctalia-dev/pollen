@@ -22,6 +22,12 @@ Pollen Greeter remembers the session you last signed in to for each listed accou
 
 The login screen uses the same colors and wallpaper for every account. Once you sign in, the lock screen uses your desktop appearance.
 
+### Use a fingerprint
+
+If your administrator allows either a password or a fingerprint, you can scan your finger while the password field is open. If a scan fails, keep typing. **Cancel** or **Esc** stops both attempts.
+
+Some computers require both methods. Follow each prompt in order. If you sign in with a fingerprint alone, your keyring may still ask for its password.
+
 ### First sign-in
 
 Pollen offers setup the first time you sign in with a new profile. Choose your language, keyboard layout, location, temperature unit, color mode and wallpaper. Location is optional. **Find my location** uses your IP address to estimate your city.

@@ -17,6 +17,7 @@ namespace {
   using namespace greeter;
   namespace fs = std::filesystem;
   time_t elapsed = 0;
+  time_t suspended = 0;
 
   struct Event {
     Message kind;
@@ -140,6 +141,13 @@ namespace {
     f.client.dispatch(queued, 0);
     f.expect(Message::Failed);
     f.idle();
+    // A verification result queued before a short suspend must not unlock after resume.
+    f.start("permit");
+    const auto pending = f.ready();
+    suspended += 2;
+    f.client.dispatch(pending, 0);
+    f.expect(Message::Failed);
+    f.idle();
     f.batch("second", Message::Success);
   }
 
@@ -205,8 +213,8 @@ namespace {
 extern "C" int __real_clock_gettime(clockid_t clock, timespec* time);
 extern "C" int __wrap_clock_gettime(clockid_t clock, timespec* time) {
   const int rc = __real_clock_gettime(clock, time);
-  if (rc == 0 && clock == CLOCK_BOOTTIME) {
-    time->tv_sec += elapsed;
+  if (rc == 0 && (clock == CLOCK_BOOTTIME || clock == CLOCK_MONOTONIC)) {
+    time->tv_sec += elapsed + (clock == CLOCK_BOOTTIME ? suspended : 0);
   }
   return rc;
 }

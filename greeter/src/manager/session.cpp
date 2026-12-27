@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <pwd.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 namespace greeter::manager {
@@ -38,15 +37,10 @@ namespace greeter::manager {
 
   bool PamSession::authorize(const Identity& user, const std::string& tty, const char* policyDir) {
     const bool greeter = m_role == Role::Greeter;
-    const auto* service = greeter ? "pollen-login-greeter" : "pollen-login";
-    // A missing service must never silently select PAM's "other" policy.
-    struct stat policy{};
-    if (m_handle
-        || (!greeter && m_channel.fd < 0)
-        || ::stat((std::string(policyDir) + "/" + service).c_str(), &policy) != 0
-        || !S_ISREG(policy.st_mode)
-        || policy.st_uid != ::getuid()
-        || (policy.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+    const auto* service = greeter     ? "pollen-login-greeter"
+        : m_role == Role::Fingerprint ? pam::kLoginFingerprint
+                                      : pam::kLogin;
+    if (m_handle || (!greeter && m_channel.fd < 0) || !pam::installed(service, policyDir, ::getuid())) {
       return false;
     }
     m_name = user.name;
@@ -62,7 +56,7 @@ namespace greeter::manager {
       return false;
     }
     int status = ::pam_acct_mgmt(handle, 0);
-    if (!greeter && status == PAM_NEW_AUTHTOK_REQD && !m_channel.failed && matches()) {
+    if (m_role == Role::User && status == PAM_NEW_AUTHTOK_REQD && !m_channel.failed && matches()) {
       status = ::pam_chauthtok(handle, PAM_CHANGE_EXPIRED_AUTHTOK);
     }
     if (!check(status) || !matches()) {

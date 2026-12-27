@@ -268,6 +268,9 @@ namespace greeter {
           updateClock(now);
         }
         focus();
+        if (m_prompt) {
+          m_prompt->updateActive(active());
+        }
       }
 
       void close() {
@@ -276,6 +279,15 @@ namespace greeter {
       }
 
       Prompt* prompt() { return m_prompt ? &*m_prompt : nullptr; }
+
+      void dispatchAuth(const std::vector<pollfd>& fds, std::size_t index) {
+        // A keyboard leave can arrive alongside a completed scan in this poll.
+        if (!active()) {
+          m_prompt->updateActive(false);
+        }
+        m_prompt->auth().dispatch(fds, index);
+        m_prompt->syncStart();
+      }
 
     private:
       void updateClock(std::time_t now) {
@@ -525,8 +537,7 @@ namespace greeter {
         }
         // Give Escape and account changes priority. A replacement attempt can reuse the old fd number.
         if (prompt && lock.state() == State::Locked && prompt->revision() == revision) {
-          prompt->auth().dispatch(fds, authIndex);
-          prompt->syncStart();
+          screen.dispatchAuth(fds, authIndex);
         }
         if (images) {
           images->dispatch(fds, imageIndex);

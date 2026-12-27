@@ -36,7 +36,7 @@ _login_umbriel = get_option('greeter_umbriel')
 _login_umbriel = _login_umbriel == '' ? _login_bindir / 'umbriel' : _login_umbriel
 executable('pollen-login',
   'src/manager/terminal.cpp', 'src/manager/handoff.cpp',
-  'src/manager/main.cpp', 'src/manager/worker.cpp', 'src/manager/session.cpp',
+  'src/manager/main.cpp', 'src/manager/authorization.cpp', 'src/manager/worker.cpp', 'src/manager/session.cpp',
   'src/login/sessions.cpp', 'src/auth/pam_conversation.cpp',
   include_directories: [_greeter_inc, include_directories('../toolkit')],
   dependencies: [greeter_pam_dep, dependency('glib-2.0')],
@@ -103,7 +103,7 @@ if build_tests
     build_by_default: false,
   )
   test('greeter-manager',
-    executable('greeter-manager-test', 'tests/manager.cpp', 'src/manager/session.cpp', 'src/auth/pam_conversation.cpp',
+    executable('greeter-manager-test', 'tests/manager.cpp', 'src/manager/authorization.cpp', 'src/manager/session.cpp', 'src/auth/pam_conversation.cpp',
       include_directories: _greeter_test_inc,
       dependencies: greeter_pam_dep,
       cpp_args: pollen_cpp_args,

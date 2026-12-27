@@ -36,6 +36,7 @@ namespace greeter {
 
     PollSource& auth();
     std::uint64_t revision() const { return m_revision; }
+    void updateActive(bool active);
     void syncStart();
     bool complete() const { return m_stage == Stage::Done; }
     void attach(LockSurface* surface);
@@ -68,6 +69,7 @@ namespace greeter {
     std::unique_ptr<Node> m_detached;
     Flex* m_root = nullptr;
     Flex* m_form = nullptr;
+    Label* m_scan = nullptr;
     Label* m_notice = nullptr;
     Label* m_question = nullptr;
     Input* m_answer = nullptr;
@@ -76,6 +78,7 @@ namespace greeter {
     Label* m_layout = nullptr;
     Label* m_caps = nullptr;
     InputDispatcher m_dispatcher;
+    bool m_initial = true;
     Stage m_stage = Stage::Ready;
     std::uint64_t m_revision = 0;
     const Mode m_mode;

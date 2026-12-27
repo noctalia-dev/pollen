@@ -150,24 +150,35 @@ namespace greeter::manager {
     return pam.authorize(user, target.tty()) && run(pam, user, greeter, control, target, path.c_str());
   }
 
-  bool runLogin(int control, uid_t greeter, int client, const Target& target) {
+  bool runLogin(int control, uid_t greeter, int client, std::string_view account, Method method, const Target& target) {
     using namespace greeter::pam;
-    Frame account;
-    if (account.receive(client) != Read::Packet || account.kind() != Kind::Account) {
-      return false;
-    }
-    const auto user = identity(account.text());
-    PamSession transaction(PamSession::Role::User, client);
+    const bool scan = method == Method::Fingerprint;
+    const auto user = identity(account);
+    PamSession transaction(scan ? PamSession::Role::Fingerprint : PamSession::Role::User, client);
+    const auto authenticated = Control::Authenticated;
+    Control selection{};
     if (!user
         || user->uid == greeter
         || !transaction.authorize(*user, target.tty())
+        || ::send(control, &authenticated, sizeof(authenticated), MSG_NOSIGNAL) != sizeof(authenticated)
+        || ::recv(control, &selection, sizeof(selection), MSG_TRUNC) != sizeof(selection)
+        || selection != Control::Select
+        || stopping
         || activeTerminal() != kVT
-        || !awaitingPeer(client)
-        || !sendFrame(client, Kind::Ready, {})) {
+        || (!scan && !awaitingPeer(client))
+        || !sendFrame(client, scan ? Kind::ScanReady : Kind::Ready, {})) {
       return false;
     }
     Frame choice;
-    if (choice.receive(client) != Read::Packet || choice.kind() != Kind::Session || choice.text().empty()) {
+    if (choice.receive(client) != Read::Packet) {
+      return false;
+    }
+    // A password sent just as a scan won belongs to the retired worker. Discard it without
+    // forwarding it to PAM. Only the subsequent explicit session selection can commit login.
+    if (scan && choice.kind() == Kind::Answer && choice.receive(client) != Read::Packet) {
+      return false;
+    }
+    if (choice.kind() != Kind::Session || choice.text().empty()) {
       return false;
     }
     // Only the ID crosses the trust boundary. Never accept argv or environment from the greeter.

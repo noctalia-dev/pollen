@@ -5,6 +5,8 @@
 namespace greeter::pam {
   struct SessionConversation {
     int fd;
+    enum class Mode { Interactive, Fingerprint };
+    Mode mode = Mode::Interactive;
     bool failed = false;
     pam_conv callback() { return {.conv = converse, .appdata_ptr = this}; }
 

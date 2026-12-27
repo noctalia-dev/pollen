@@ -1,6 +1,7 @@
 #include "prompt/prompt.h"
 
 #include "auth/pam_protocol.h"
+#include "auth/policy.h"
 #include "auth/session_user.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
@@ -100,6 +101,7 @@ namespace greeter {
              .onSubmit = [this](const auto&) { submit(); }}
         )
     );
+    m_form->addChild(ui::label({.out = &m_scan, .maxLines = 3, .textAlign = TextAlign::Center, .visible = false}));
     m_form->addChild(
         ui::label(
             {.out = &m_caps,
@@ -130,7 +132,22 @@ namespace greeter {
     );
     indicators();
     refresh();
-    if (mode == Mode::Lock) {
+  }
+
+  void Prompt::updateActive(bool active) {
+    if (!active) {
+      if (m_stage == Stage::Waiting || m_stage == Stage::Question) {
+        cancel();
+      }
+      return;
+    }
+    if (!std::exchange(m_initial, false)) {
+      return;
+    }
+    if (m_mode == Mode::Lock
+        || (m_account < m_accounts.size()
+            && std::holds_alternative<PamClient>(m_auth)
+            && pam::installed(pam::kLoginFingerprint))) {
       submit();
     }
   }
@@ -273,6 +290,7 @@ namespace greeter {
       m_session = index;
     }
     m_picker = Picker::None;
+    m_initial = true;
     refresh();
   }
 
@@ -342,6 +360,8 @@ namespace greeter {
 
   void Prompt::syncStart() {
     if (m_stage != Stage::Starting && std::visit([](const auto& client) { return client.starting(); }, m_auth)) {
+      m_answer->setValue({});
+      m_scan->setVisible(false);
       m_stage = Stage::Starting;
       refresh();
     }
@@ -355,6 +375,14 @@ namespace greeter {
 
   void Prompt::message(Message kind, std::string_view text) {
     switch (kind) {
+    case Message::ScanInfo:
+    case Message::ScanError:
+      // A scan retry must not steal focus or reset a partially typed password.
+      text = displayText(text);
+      m_scan->setColor(colorSpecFromRole(kind == Message::ScanError ? ColorRole::Error : ColorRole::OnSurface));
+      m_scan->setText(text);
+      m_scan->setVisible(!text.empty());
+      return;
     case Message::Secret:
     case Message::Visible:
       m_answer->setValue({});
@@ -382,12 +410,14 @@ namespace greeter {
       return;
     }
     case Message::Failed:
+      m_scan->setVisible(false);
       m_answerTimeout.stop();
       m_answer->setValue({});
       m_stage = Stage::Failed;
       status(i18n::tr(m_mode == Mode::Lock ? "greeter.unlock-failed" : "greeter.login-failed"), true);
       break;
     case Message::Success:
+      m_answer->setValue({});
       if (m_mode == Mode::Login
           && m_account < m_accounts.size()
           && !m_preferences.remember(m_accounts[m_account].uid, m_sessions[m_session].id)) {
@@ -412,7 +442,7 @@ namespace greeter {
       accepted = std::visit([this](auto& client) { return client.answer(m_answer->value()); }, m_auth);
       m_answer->setValue({});
     } else if (m_mode == Mode::Lock) {
-      accepted = std::get<PamClient>(m_auth).start();
+      accepted = std::get<PamClient>(m_auth).start(pam::installed(pam::kUnlockFingerprint));
     } else {
       const auto& username = m_account == m_accounts.size() ? m_username->value() : m_accounts[m_account].name;
       if (username.empty()) {
@@ -442,6 +472,8 @@ namespace greeter {
     m_answerTimeout.stop();
     m_answer->setValue({});
     std::visit([](auto& client) { client.cancel(); }, m_auth);
+    m_initial = false;
+    m_scan->setVisible(false);
     m_stage = Stage::Ready;
     m_picker = Picker::None;
     status({});

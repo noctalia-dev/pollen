@@ -26,6 +26,14 @@ namespace greeter::pam {
     if (fd < 0) {
       return kind == Kind::Info || kind == Kind::Error ? PAM_SUCCESS : PAM_CONV_ERR;
     }
+    if (mode == Mode::Fingerprint) {
+      // Only the foreground conversation may consume answers, even for a misconfigured scan service.
+      if (kind != Kind::Info && kind != Kind::Error) {
+        return PAM_CONV_ERR;
+      }
+      const auto status = kind == Kind::Info ? Kind::ScanInfo : Kind::ScanError;
+      return sendFrame(fd, status, message.msg ? message.msg : "") ? PAM_SUCCESS : PAM_CONV_ERR;
+    }
     if (!awaitingPeer(fd) || !sendFrame(fd, kind, message.msg ? message.msg : "")) {
       return PAM_CONV_ERR;
     }

@@ -1,3 +1,5 @@
+#include "auth/attempt.h"
+#include "auth/pam_protocol.h"
 #include "manager/handoff.h"
 #include "manager/worker.h"
 
@@ -87,14 +89,14 @@ namespace greeter::manager {
         }
       }
 
-      void terminate() {
+      void terminate(int timeout = 2000) {
         release();
         if (m_control >= 0) {
           ::close(std::exchange(m_control, -1));
         }
         if (m_child > 0) {
           ::kill(m_child, SIGTERM);
-          if (!wait(2000) && m_child > 0) {
+          if (!wait(timeout) && m_child > 0) {
             ::kill(m_child, SIGKILL);
             reap();
           }
@@ -240,7 +242,7 @@ namespace greeter::manager {
 
     struct Desktop {
       Terminal terminal;
-      Worker worker;
+      std::unique_ptr<Worker> worker;
     };
 
     enum class Attempt { Retry, Finished, Failed };
@@ -260,28 +262,82 @@ namespace greeter::manager {
           || activeTerminal() != kVT) {
         return Attempt::Retry;
       }
+      const pam::AttemptClock clock;
       auto candidate = std::make_unique<Desktop>();
-      auto& worker = candidate->worker;
+      pollfd request{client, POLLIN, 0};
+      pam::Frame account;
+      if (::poll(&request, 1, 3000) != 1
+          || request.revents != POLLIN
+          || account.receive(client) != pam::Read::Packet
+          || account.kind() != pam::Kind::Account
+          || account.text().empty()
+          || account.text().size() > 256
+          || !pam::awaitingPeer(client)
+          || !unchanged(watch)
+          || !pam::installed(pam::kLogin)) {
+        return Attempt::Retry;
+      }
       if (!candidate->terminal.reserve(previous)) {
         std::fputs("pollen-login: no free terminal for the desktop\n", stderr);
         return Attempt::Retry;
       }
-      if (!worker.start(
-              [&](int control, const std::string& path) {
-                return runLogin(control, greeter.uid, client, {candidate->terminal.number(), path});
-              },
-              client
-          )) {
+      const auto start = [&](Method method) {
+        auto worker = std::make_unique<Worker>();
+        if (!worker->start(
+                [&](int control, const std::string& path) {
+                  return runLogin(
+                      control, greeter.uid, client, account.text(), method, {candidate->terminal.number(), path}
+                  );
+                },
+                client
+            )) {
+          worker.reset();
+        }
+        return worker;
+      };
+      auto primary = start(Method::Interactive);
+      if (!primary) {
         return Attempt::Failed;
       }
+      auto scan = pam::installed(pam::kLoginFingerprint) ? start(Method::Fingerprint) : nullptr;
+      const auto selected =
+          awaitAuthentication(primary->control(), scan ? scan->control() : -1, client, watch, screen.pidFd());
+      if (selected == Method::Interactive) {
+        candidate->worker.swap(primary);
+      } else if (selected == Method::Fingerprint) {
+        candidate->worker.swap(scan);
+      }
+      // Close the grant channel first so a finished worker can end PAM normally.
+      // Bound the wait for a driver or password prompt that is still blocked.
+      if (primary) {
+        primary->terminate(50);
+      }
+      if (scan) {
+        scan->terminate(50);
+      }
+      if (!candidate->worker
+          || !clock.awake()
+          || stopping
+          || !unchanged(watch)
+          || activeTerminal() != kVT
+          || !screen.running()) {
+        return Attempt::Retry;
+      }
+      auto& worker = *candidate->worker;
+      const auto select = Control::Select;
+      if (::send(worker.control(), &select, sizeof(select), MSG_NOSIGNAL) != sizeof(select)) {
+        return Attempt::Retry;
+      }
       // A VT change invalidates this attempt even if the user switches back before PAM finishes.
-      pollfd events[]{{worker.control(), POLLIN, 0}, {watch, POLLPRI, 0}, {screen.pidFd(), POLLIN, 0}, {client, 0, 0}};
-      const int ready = ::poll(events, 4, 120000);
+      pollfd events[]{{worker.control(), POLLIN, 0}, {watch, POLLPRI, 0}, {screen.pidFd(), POLLIN, 0}};
+      const int ready = ::poll(events, 3, 5000);
       Control result{};
       if (ready <= 0
           || events[1].revents
+          || events[2].revents
           || !(events[0].revents & POLLIN)
           || ::recv(worker.control(), &result, sizeof(result), 0) != sizeof(result)
+          || !clock.awake()
           || result != Control::Authorized
           || activeTerminal() != kVT) {
         return Attempt::Retry;
@@ -289,6 +345,7 @@ namespace greeter::manager {
       const auto prepare = Control::Prepare;
       if (!screen.ending(10000, greeter)
           || stopping
+          || !clock.awake()
           || !unchanged(watch)
           || activeTerminal() != kVT
           || ::send(worker.control(), &prepare, sizeof(prepare), MSG_NOSIGNAL) != sizeof(prepare)) {
@@ -337,7 +394,7 @@ namespace greeter::manager {
 
     bool cycle(int watch, const Identity& greeter, std::unique_ptr<Desktop>& desktop) {
       const auto previous = desktop ? desktop->terminal.number() : kVT;
-      if (desktop && !desktop->worker.running()) {
+      if (desktop && !desktop->worker->running()) {
         Terminal::restore(previous);
       }
       const int from = awaitTerminal(watch, previous);
@@ -353,7 +410,7 @@ namespace greeter::manager {
         return false;
       }
       if (desktop) {
-        desktop->worker.retire();
+        desktop->worker->retire();
         desktop.reset();
         Terminal::restore(previous);
       }
@@ -392,7 +449,7 @@ int main(int argc, char*[]) {
   }
   const auto greeter = identity(POLLEN_LOGIN_ACCOUNT);
   const int lock = ::open("/run/pollen-login.lock", O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
-  const int watch = ::open("/sys/class/tty/tty0/active", O_RDONLY | O_CLOEXEC);
+  const int watch = ::open(greeter::pam::kActiveTerminal, O_RDONLY | O_CLOEXEC);
   if (!greeter || lock < 0 || watch < 0 || ::flock(lock, LOCK_EX | LOCK_NB) != 0 || activeTerminal() != kVT) {
     std::fputs("pollen-login: expected a dedicated account and an available active VT\n", stderr);
     return EXIT_FAILURE;
@@ -401,7 +458,7 @@ int main(int argc, char*[]) {
   int failures = 0;
   while (!stopping) {
     if (cycle(watch, *greeter, desktop)) {
-      if (!desktop->worker.ending(-1, *greeter) && !stopping) {
+      if (!desktop->worker->ending(-1, *greeter) && !stopping) {
         std::fputs("pollen-login: desktop ended without a handoff\n", stderr);
       }
       failures = 0;

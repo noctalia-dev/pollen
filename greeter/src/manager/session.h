@@ -1,6 +1,7 @@
 #pragma once
 
 #include "auth/pam_conversation.h"
+#include "auth/policy.h"
 #include "login/sessions.h"
 
 #include <optional>
@@ -21,13 +22,18 @@ namespace greeter::manager {
   // The worker retains the same PAM transaction from the first prompt until logout.
   class PamSession {
   public:
-    enum class Role { Greeter, User };
-    PamSession(Role role, int fd) : m_role(role), m_channel{fd} {}
+    enum class Role { Greeter, User, Fingerprint };
+    PamSession(Role role, int fd)
+        : m_role(role), m_channel{
+                            fd,
+                            role == Role::Fingerprint ? pam::SessionConversation::Mode::Fingerprint
+                                                      : pam::SessionConversation::Mode::Interactive
+                        } {}
     PamSession(const PamSession&) = delete;
     PamSession& operator=(const PamSession&) = delete;
     ~PamSession();
 
-    bool authorize(const Identity& user, const std::string& tty, const char* policyDir = "/etc/pam.d");
+    bool authorize(const Identity& user, const std::string& tty, const char* policyDir = pam::kPolicyDir);
     bool open(const Session& session, int vt);
     char** environment() const { return ::pam_getenvlist(m_handle); }
 
