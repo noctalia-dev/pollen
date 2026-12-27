@@ -131,8 +131,8 @@ BrowserPage::BrowserPage(
   );
   browser().setViewDefaults(settings.viewMode, settings.gridIconSize);
   m_browser.setFolderViews(m_folderViews);
-  m_browser.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
-  m_browser.setFolderSizeEnabled(settings.calculateFolderSizes);
+  m_browser.folderMeasures().setSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
+  m_browser.folderMeasures().setSizesEnabled(settings.calculateFolderSizes);
   m_preview.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
   m_preview.setTimeFormat(settings.presentation.timeFormat);
   m_listIconSize = settings.listIconSize;
@@ -2580,9 +2580,9 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
   if (force || before.calculateFolderSizes != settings.calculateFolderSizes) {
     m_listAdapter.setFolderSizeEnabled(settings.calculateFolderSizes);
     m_preview.setFolderTotals(settings.calculateFolderSizes);
-    m_browser.setFolderSizeEnabled(settings.calculateFolderSizes);
+    m_browser.folderMeasures().setSizesEnabled(settings.calculateFolderSizes);
     for (const auto& column : m_miller.columns()) {
-      column->browser->setFolderSizeEnabled(settings.calculateFolderSizes);
+      column->browser->folderMeasures().setSizesEnabled(settings.calculateFolderSizes);
     }
   }
   if (force || before.millerColumnWidth != settings.millerColumnWidth) {
@@ -2605,9 +2605,9 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
     m_body->setFill(colorSpecFromRole(ColorRole::Surface, static_cast<float>(settings.backgroundOpacity)));
   }
   if (force || before.folderSizeLimit != settings.folderSizeLimit) {
-    m_browser.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
+    m_browser.folderMeasures().setSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
     for (const auto& column : m_miller.columns()) {
-      column->browser->setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
+      column->browser->folderMeasures().setSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
     }
     m_preview.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
   }

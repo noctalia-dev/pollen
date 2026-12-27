@@ -442,7 +442,7 @@ namespace {
       Fixture fixture;
       Pump pump;
       BrowserController source({.field = field}, false);
-      source.setFolderSizeEnabled(true);
+      source.folderMeasures().setSizesEnabled(true);
       source.open(Location::fromPath((fixture.path / "a").native()));
       pump.ready(source);
       MillerColumns columns;
@@ -451,8 +451,8 @@ namespace {
       const auto& column = columns.active();
       const auto nested = entry(column, "nested");
       pump.until([&] {
-        return field == luciole::SortField::Size ? column.folderSize(nested) != nullptr
-                                                 : column.folderItems(nested) != nullptr;
+        return field == luciole::SortField::Size ? column.folderMeasures().size(nested) != nullptr
+                                                 : column.folderMeasures().items(nested) != nullptr;
       });
     }
   }

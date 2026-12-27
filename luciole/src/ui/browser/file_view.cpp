@@ -608,14 +608,14 @@ void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, ItemState
       std::string folderItems;
       const bool folder = entry->type == luciole::FileType::Directory && !entry->symlink;
       if (folder && m_folderSizes && m_columns.visible(luciole::DetailsColumn::Size)) {
-        m_browser.requestFolderSize(id);
-        if (const auto* totals = m_browser.folderSize(id)) {
+        m_browser.folderMeasures().requestSize(id);
+        if (const auto* totals = m_browser.folderMeasures().size(id)) {
           folderSize = entryFolderSizeText(*totals);
         }
       }
       if (folder && m_columns.visible(luciole::DetailsColumn::Items)) {
-        m_browser.requestFolderItems(id);
-        if (const auto* count = m_browser.folderItems(id)) {
+        m_browser.folderMeasures().requestItems(id);
+        if (const auto* count = m_browser.folderMeasures().items(id)) {
           folderItems = entryFolderItemsText(*count);
         }
       }

@@ -485,7 +485,7 @@ namespace {
 
     // Queue a size re-sort during the first batch without depending on the search publication timer.
     browser.setSearchOrderHeld(true);
-    browser.setFolderSizeEnabled(true);
+    browser.folderMeasures().setSizesEnabled(true);
     int updates = 0;
     browser.setChangedCallback([&] { ++updates; });
     browser.setSearchOrderHeld(false);
@@ -1173,57 +1173,59 @@ namespace {
     const auto childId = id(browser, "child");
     int changes = 0;
     browser.setChangedCallback([&] { ++changes; });
-    browser.setFolderSizeEnabled(true);
+    browser.folderMeasures().setSizesEnabled(true);
     // Two walks at once; the third waits for a slot.
-    browser.requestFolderSize(emptyId);
-    browser.requestFolderSize(sizedId);
-    browser.requestFolderSize(childId);
+    browser.folderMeasures().requestSize(emptyId);
+    browser.folderMeasures().requestSize(sizedId);
+    browser.folderMeasures().requestSize(childId);
     pump.until([&] {
-      return browser.folderSize(emptyId) != nullptr
-          && browser.folderSize(sizedId) != nullptr
-          && browser.folderSize(childId) != nullptr;
+      return browser.folderMeasures().size(emptyId) != nullptr
+          && browser.folderMeasures().size(sizedId) != nullptr
+          && browser.folderMeasures().size(childId) != nullptr;
     });
     pump.drainFor(150ms);
     TEST_CHECK(
-        browser.folderSize(emptyId)->bytes == 0
-        && browser.folderSize(sizedId)->bytes == 8
-        && browser.folderSize(sizedId)->files == 2
-        && browser.folderSize(childId)->bytes == 13
+        browser.folderMeasures().size(emptyId)->bytes == 0
+        && browser.folderMeasures().size(sizedId)->bytes == 8
+        && browser.folderMeasures().size(sizedId)->files == 2
+        && browser.folderMeasures().size(childId)->bytes == 13
     );
     TEST_CHECK(changes > 0);
-    TEST_CHECK(luciole::entryFolderSizeText(*browser.folderSize(emptyId)) == "0 bytes");
+    TEST_CHECK(luciole::entryFolderSizeText(*browser.folderMeasures().size(emptyId)) == "0 bytes");
     // Ineligible: a file and a folder symlink.
-    browser.requestFolderSize(fileId);
-    browser.requestFolderSize(linkId);
+    browser.folderMeasures().requestSize(fileId);
+    browser.folderMeasures().requestSize(linkId);
     pump.drainFor(150ms);
-    TEST_CHECK(!browser.folderSize(fileId) && !browser.folderSize(linkId));
+    TEST_CHECK(!browser.folderMeasures().size(fileId) && !browser.folderMeasures().size(linkId));
     // Cached ids never re-walk.
-    browser.requestFolderSize(childId);
+    browser.folderMeasures().requestSize(childId);
     pump.drainFor(150ms);
-    TEST_CHECK(browser.folderSize(sizedId) != nullptr);
+    TEST_CHECK(browser.folderMeasures().size(sizedId) != nullptr);
     // Changed facts drop the cache; the next bind walks again.
     std::ofstream(fixture.path / "sized" / "three") << "xy";
     browser.refresh();
     pump.ready(browser);
-    TEST_CHECK(!browser.folderSize(sizedId));
-    browser.requestFolderSize(sizedId);
-    pump.until([&] { return browser.folderSize(sizedId) != nullptr; });
-    TEST_CHECK(browser.folderSize(sizedId)->bytes == 10);
+    TEST_CHECK(!browser.folderMeasures().size(sizedId));
+    browser.folderMeasures().requestSize(sizedId);
+    pump.until([&] { return browser.folderMeasures().size(sizedId) != nullptr; });
+    TEST_CHECK(browser.folderMeasures().size(sizedId)->bytes == 10);
     // A new limit drops cached sizes; the next walk stops at it and is marked partial.
-    browser.setFolderSizeLimit(1);
-    TEST_CHECK(!browser.folderSize(sizedId));
-    browser.requestFolderSize(sizedId);
-    pump.until([&] { return browser.folderSize(sizedId) != nullptr; });
-    TEST_CHECK(browser.folderSize(sizedId)->partial());
-    TEST_CHECK(luciole::entryFolderSizeText(*browser.folderSize(sizedId)).starts_with("≥"));
-    browser.setFolderSizeLimit(luciole::folderSizeItemLimit(0));
-    browser.requestFolderSize(sizedId);
-    pump.until([&] { return browser.folderSize(sizedId) != nullptr; });
-    TEST_CHECK(!browser.folderSize(sizedId)->partial() && browser.folderSize(sizedId)->bytes == 10);
+    browser.folderMeasures().setSizeLimit(1);
+    TEST_CHECK(!browser.folderMeasures().size(sizedId));
+    browser.folderMeasures().requestSize(sizedId);
+    pump.until([&] { return browser.folderMeasures().size(sizedId) != nullptr; });
+    TEST_CHECK(browser.folderMeasures().size(sizedId)->partial());
+    TEST_CHECK(luciole::entryFolderSizeText(*browser.folderMeasures().size(sizedId)).starts_with("≥"));
+    browser.folderMeasures().setSizeLimit(luciole::folderSizeItemLimit(0));
+    browser.folderMeasures().requestSize(sizedId);
+    pump.until([&] { return browser.folderMeasures().size(sizedId) != nullptr; });
+    TEST_CHECK(
+        !browser.folderMeasures().size(sizedId)->partial() && browser.folderMeasures().size(sizedId)->bytes == 10
+    );
     // Navigation retires ids and drops their sizes.
     browser.open(Location::fromPath((fixture.path / "child").native()));
     pump.ready(browser);
-    TEST_CHECK(!browser.folderSize(sizedId));
+    TEST_CHECK(!browser.folderMeasures().size(sizedId));
   }
 
   void testFolderSizeNetworkRefusal() {
@@ -1238,16 +1240,16 @@ namespace {
     browser.open(Location::fromPath(fixture.path.native()));
     pump.ready(browser);
     const auto refusalId = id(browser, "remote-ish");
-    browser.setFolderSizeEnabled(true);
-    browser.requestFolderSize(refusalId);
-    pump.until([&] { return browser.folderSize(refusalId) != nullptr; });
-    TEST_CHECK(browser.folderSize(refusalId)->phase == luciole::FolderTotalsPhase::Unsupported);
-    TEST_CHECK(luciole::entryFolderSizeText(*browser.folderSize(refusalId)).empty());
+    browser.folderMeasures().setSizesEnabled(true);
+    browser.folderMeasures().requestSize(refusalId);
+    pump.until([&] { return browser.folderMeasures().size(refusalId) != nullptr; });
+    TEST_CHECK(browser.folderMeasures().size(refusalId)->phase == luciole::FolderTotalsPhase::Unsupported);
+    TEST_CHECK(luciole::entryFolderSizeText(*browser.folderMeasures().size(refusalId)).empty());
     TEST_CHECK(probeCalls == 1);
     const int settle = probeCalls;
-    browser.requestFolderSize(refusalId);
+    browser.folderMeasures().requestSize(refusalId);
     pump.drainFor(150ms);
-    TEST_CHECK(probeCalls == settle && browser.folderSize(refusalId) != nullptr);
+    TEST_CHECK(probeCalls == settle && browser.folderMeasures().size(refusalId) != nullptr);
   }
 
   void testFolderSizeSort() {
@@ -1277,33 +1279,43 @@ namespace {
       return std::ranges::find(rows, entry) - rows.begin();
     };
     const auto totals = [&] {
-      return browser.folderSize(bulkyId) && browser.folderSize(childId) && browser.folderSize(crowdedId);
+      return browser.folderMeasures().size(bulkyId)
+          && browser.folderMeasures().size(childId)
+          && browser.folderMeasures().size(crowdedId);
     };
     // Sorting by name walks nothing until a view binds a row.
-    browser.setFolderSizeEnabled(true);
+    browser.folderMeasures().setSizesEnabled(true);
     pump.drainFor(150ms);
-    TEST_CHECK(!browser.folderSize(bulkyId) && !browser.folderSize(childId) && !browser.folderSize(crowdedId));
+    TEST_CHECK(
+        !browser.folderMeasures().size(bulkyId)
+        && !browser.folderMeasures().size(childId)
+        && !browser.folderMeasures().size(crowdedId)
+    );
     // Nor does sorting by Size while folder sizes are disabled.
-    browser.setFolderSizeEnabled(false);
+    browser.folderMeasures().setSizesEnabled(false);
     browser.setDefaultSort({.field = luciole::SortField::Size, .descending = true});
     pump.drainFor(150ms);
-    TEST_CHECK(!browser.folderSize(bulkyId) && !browser.folderSize(childId) && !browser.folderSize(crowdedId));
+    TEST_CHECK(
+        !browser.folderMeasures().size(bulkyId)
+        && !browser.folderMeasures().size(childId)
+        && !browser.folderMeasures().size(crowdedId)
+    );
     // Enabled, sorting by Size alone walks every listed folder, then re-sorts by the totals.
-    browser.setFolderSizeEnabled(true);
+    browser.folderMeasures().setSizesEnabled(true);
     pump.until(totals);
     TEST_CHECK(
-        browser.folderSize(bulkyId)->bytes == 5000
-        && browser.folderSize(childId)->bytes == 13
-        && browser.folderSize(crowdedId)->bytes == 0
+        browser.folderMeasures().size(bulkyId)->bytes == 5000
+        && browser.folderMeasures().size(childId)->bytes == 13
+        && browser.folderMeasures().size(crowdedId)->bytes == 0
     );
     pump.until([&] { return position(bulkyId) < position(childId) && position(childId) < position(crowdedId); });
     TEST_CHECK(position(crowdedId) < position(fileId));
     // A hidden folder is walked once it is listed.
     const auto stashId = id(browser, ".stash");
-    TEST_CHECK(!browser.folderSize(stashId));
+    TEST_CHECK(!browser.folderMeasures().size(stashId));
     browser.toggleHidden();
     pump.until([&] { return browser.model().rows().front() == stashId; });
-    TEST_CHECK(browser.folderSize(stashId)->bytes == 9000);
+    TEST_CHECK(browser.folderMeasures().size(stashId)->bytes == 9000);
     // Cached totals order the other direction at once.
     browser.setDefaultSort({.field = luciole::SortField::Size});
     TEST_CHECK(position(crowdedId) < position(childId) && position(childId) < position(bulkyId));
@@ -1313,24 +1325,26 @@ namespace {
     std::ofstream(fixture.path / "child" / "grown") << std::string(6000, 'z');
     browser.refresh();
     pump.until([&] {
-      const auto* size = browser.folderSize(childId);
+      const auto* size = browser.folderMeasures().size(childId);
       return !size || size->bytes != 13;
     });
     TEST_CHECK(browser.model().snapshot().status == DirectoryStatus::Ready);
     TEST_CHECK(position(bulkyId) < position(crowdedId) && position(crowdedId) < position(childId));
-    pump.until([&] { return browser.folderSize(childId) && browser.folderSize(childId)->bytes == 6013; });
+    pump.until([&] {
+      return browser.folderMeasures().size(childId) && browser.folderMeasures().size(childId)->bytes == 6013;
+    });
     pump.until([&] { return position(childId) < position(bulkyId) && position(bulkyId) < position(crowdedId); });
     // Turned off, sizes counted earlier no longer order folders, which fall back to name order (here descending);
     // back on, they order them again.
-    browser.setFolderSizeEnabled(false);
+    browser.folderMeasures().setSizesEnabled(false);
     TEST_CHECK(position(crowdedId) < position(childId) && position(childId) < position(bulkyId));
-    browser.setFolderSizeEnabled(true);
+    browser.folderMeasures().setSizesEnabled(true);
     TEST_CHECK(position(childId) < position(bulkyId) && position(bulkyId) < position(crowdedId));
     // A new limit drops every total; sorting by Size counts every listed folder again.
-    browser.setFolderSizeLimit(1);
+    browser.folderMeasures().setSizeLimit(1);
     TEST_CHECK(!totals());
     pump.until(totals);
-    TEST_CHECK(browser.folderSize(bulkyId)->limited);
+    TEST_CHECK(browser.folderMeasures().size(bulkyId)->limited);
     // Back to names: the totals no longer order anything.
     browser.setDefaultSort({});
     TEST_CHECK(position(bulkyId) < position(childId) && position(childId) < position(crowdedId));
@@ -1354,7 +1368,7 @@ namespace {
     const auto fileId = id(browser, "file");
     const auto linkId = id(browser, "folder-link");
     const auto items = [&](EntryId entry) -> std::optional<std::uint64_t> {
-      const auto* count = browser.folderItems(entry);
+      const auto* count = browser.folderMeasures().items(entry);
       return count ? std::optional(count->items) : std::nullopt;
     };
     const auto position = [&](EntryId entry) {
@@ -1365,23 +1379,23 @@ namespace {
     pump.drainFor(150ms);
     TEST_CHECK(!items(manyId) && !items(childId));
     // A folder counts what it directly holds as its listing would show it: hidden files are hidden here.
-    browser.requestFolderItems(manyId);
+    browser.folderMeasures().requestItems(manyId);
     pump.until([&] { return items(manyId).has_value(); });
-    TEST_CHECK(items(manyId) == 5 && !browser.folderItems(manyId)->changed);
+    TEST_CHECK(items(manyId) == 5 && !browser.folderMeasures().items(manyId)->changed);
     // Files and links to folders hold nothing to count.
-    browser.requestFolderItems(fileId);
-    browser.requestFolderItems(linkId);
-    browser.requestFolderItems(childId);
+    browser.folderMeasures().requestItems(fileId);
+    browser.folderMeasures().requestItems(linkId);
+    browser.folderMeasures().requestItems(childId);
     pump.until([&] { return items(childId).has_value(); });
     TEST_CHECK(items(childId) == 1 && !items(fileId) && !items(linkId));
     // Counts follow the listing's rules: showing hidden files and hiding backups count every folder again.
     browser.toggleHidden();
     TEST_CHECK(!items(manyId));
-    browser.requestFolderItems(manyId);
+    browser.folderMeasures().requestItems(manyId);
     pump.until([&] { return items(manyId).has_value(); });
     TEST_CHECK(items(manyId) == 6);
     browser.setShowBackups(false);
-    browser.requestFolderItems(manyId);
+    browser.folderMeasures().requestItems(manyId);
     pump.until([&] { return items(manyId) == 5; });
     // Sorting by Items counts every listed folder and orders folders by their counts; files have none and come
     // last in either direction, even mixed with folders.
@@ -1400,7 +1414,7 @@ namespace {
     pump.until([&] { return items(childId) == 10; });
     pump.until([&] { return position(manyId) < position(childId); });
     // Counts are apart from sizes: turning sizes off leaves them.
-    browser.setFolderSizeEnabled(false);
+    browser.folderMeasures().setSizesEnabled(false);
     TEST_CHECK(items(childId) == 10);
   }
   void testTreeMediaFacts() {

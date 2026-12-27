@@ -1,16 +1,14 @@
 #pragma once
 
 #include "browser/directory_model.h"
+#include "browser/folder_measures.h"
 #include "fs/background_job.h"
 #include "fs/cancel_token.h"
-#include "fs/folder_item_count.h"
-#include "fs/folder_totals.h"
 #include "fs/location_mount.h"
 #include "fs/native_listing.h"
 #include "fs/recursive_search.h"
 #include "fs/transfer_types.h"
 
-#include <array>
 #include <glib.h>
 
 namespace luciole {
@@ -133,23 +131,8 @@ namespace luciole {
     bool treeKey(bool expand);
     TreeRowInfo treeRow(EntryId id) const;
 
-    // Folder sizes for the list view's bound rows, and for every listed folder while sorting by Size (the model then
-    // orders folders by these totals and re-sorts as they arrive): lazily walked, cached per entry, invalidated on
-    // publication. A bound row goes ahead of folders queued only for the sort. Nothing is walked while disabled.
-    void requestFolderSize(EntryId id);
-    // Disabling drops queued walks and stops running ones; cached sizes stay but no longer order rows.
-    void setFolderSizeEnabled(bool enabled);
-    bool folderSizeEnabled() const { return m_folderSizeEnabled; }
-    // Drops cached sizes and running walks so visible rows count again under the new limit.
-    void setFolderSizeLimit(std::size_t items);
-    std::size_t folderSizeLimit() const { return m_folderSizeLimit; }
-    const FolderTotalsSnapshot* folderSize(EntryId id) const;
-    // Item counts for the Items column's bound rows, and for every listed folder while sorting by Items: what each
-    // folder directly holds under the listing's hidden and backup rules, read one folder at a time apart from the size
-    // walks so both columns fill independently. Cached per entry; dropped when the folder or those rules change.
-    void requestFolderItems(EntryId id);
-    // Null until counted, and for a folder that could not be counted.
-    const FolderItemCount* folderItems(EntryId id) const;
+    FolderMeasures& folderMeasures() { return *m_folderMeasures; }
+    const FolderMeasures& folderMeasures() const { return *m_folderMeasures; }
 
     std::uint64_t contextSerial() const { return m_contextSerial; }
     bool canBack() const;
@@ -184,46 +167,6 @@ namespace luciole {
     void applyQueryFilter();
     void updateMetadataPolicy();
     bool waitForVisitMetadata(std::function<void()> callback);
-    // At most two concurrent walks for visible list rows; a finished walk only warms the cache.
-    struct FolderSizeSlot {
-      FolderTotalsService service;
-      EntryId id = 0;
-      bool running = false;
-    };
-    struct FolderSizeCache {
-      FolderTotalsSnapshot totals;
-      std::optional<std::string> etag;
-    };
-    bool folderSizeEligible(const DirectoryEntry& entry) const;
-    void pumpFolderSizes();
-    void folderSizeSlotChanged(std::size_t index);
-    // Drops the totals of folders that changed or left. True when a listed folder lost the total it was sorted by.
-    bool syncFolderSizes();
-    void cancelFolderSizes();
-    void releaseFolderSizesUnder(const Location& root);
-    // Sorting by Size: queue every listed folder without a total (on each publication, a switch to Size or more
-    // rows); arriving totals re-sort at most every 250 ms.
-    void requestSortFolderSizes();
-    void scheduleFolderSort();
-    // Re-sorts by the current totals; like a publication, it keeps a pending viewport restore.
-    void resortFolderTotals();
-    void cancelFolderSort();
-    bool sortsByFolderSize() const;
-    // Null count: the folder could not be counted (refused, unreadable or replaced); kept so it is not retried.
-    struct FolderItemsCache {
-      std::optional<FolderItemCount> count;
-      std::optional<std::string> etag;
-    };
-    FolderItemRules folderItemRules() const;
-    void pumpFolderItems();
-    void folderItemsCounted(std::uint64_t serial, JobResult<FolderItemCount> result);
-    // As syncFolderSizes(), for item counts.
-    bool syncFolderItems();
-    void cancelFolderItems();
-    void requestSortFolderItems();
-    GSource* m_folderSortTimeout = nullptr;
-    bool m_sortingBySize = false;
-    std::size_t m_sortRowCount = 0;
     bool m_updatingMetadata = false;
     bool m_restoreBulkMetadata = false;
     CancelToken m_duplicateToken;
@@ -236,26 +179,10 @@ namespace luciole {
       std::function<void()> callback;
     };
     std::vector<PendingMetadata> m_pendingMetadata;
-    std::array<FolderSizeSlot, 2> m_folderSizeSlots;
-    std::vector<EntryId> m_folderSizeQueue;
-    std::unordered_map<EntryId, FolderSizeCache> m_folderSizeCache;
-    std::size_t m_folderSizeLimit = folderSizeItemLimit(kDefaultFolderSizeLimit);
-    bool m_folderSizeEnabled = false;
-    FolderTotalsService::NetworkFilesystemCheck m_networkCheck;
-    // One count at a time: a names-only read is quick, so the queue drains fast without a second worker.
-    struct {
-      EntryId id = 0;
-      CancelToken token;
-      std::uint64_t serial = 0;
-      bool running = false;
-    } m_folderItemsJob;
-    std::vector<EntryId> m_folderItemsQueue;
-    std::unordered_map<EntryId, FolderItemsCache> m_folderItemsCache;
-    FolderItemRules m_folderItemRules; // What m_folderItemsCache was counted under.
-    bool m_sortingByItems = false;
     std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
     DirectorySession::MediaFactsCheck m_mediaFacts;
     DirectoryModel m_model;
+    std::unique_ptr<FolderMeasures> m_folderMeasures; // Reads m_model.
     std::unique_ptr<DirectoryTree> m_tree;
     DirectorySession m_session;
     RecursiveSearch m_search;

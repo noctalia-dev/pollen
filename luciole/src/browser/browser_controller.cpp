@@ -17,11 +17,6 @@
 namespace {
   std::uint64_t nextContext = 0;
 
-  // Same containment check as DirectoryTree::releaseLocation.
-  bool locationWithin(const std::string& uri, const luciole::Location& root) {
-    const std::string& rootUri = root.uri();
-    return uri == rootUri || uri.starts_with(rootUri + (rootUri.ends_with('/') ? "" : "/"));
-  }
 } // namespace
 
 struct luciole::BrowserController::ActivationState {
@@ -33,8 +28,8 @@ luciole::BrowserController::BrowserController(
     SortOptions sort, bool showHidden, bool showBackups, DirectorySession::MediaFactsCheck mediaFacts,
     const FolderTotalsService::NetworkFilesystemCheck& networkCheck
 )
-    : m_activation(std::make_shared<ActivationState>()), m_networkCheck(networkCheck),
-      m_mediaFacts(std::move(mediaFacts)), m_session(0, {}, {}, m_mediaFacts) {
+    : m_activation(std::make_shared<ActivationState>()), m_mediaFacts(std::move(mediaFacts)),
+      m_session(0, {}, {}, m_mediaFacts) {
   m_activation->resolved = [this](
                                EntryId id, const Location& target, std::uint64_t context,
                                const std::expected<FileType, FileError>& type
@@ -63,9 +58,17 @@ luciole::BrowserController::BrowserController(
   };
   m_defaultSort = sort;
   m_model.setSort(sort);
-  m_sortingBySize = sort.field == SortField::Size;
   m_model.setFilter({.showHidden = showHidden, .text = {}, .showBackups = showBackups});
-  m_folderItemRules = folderItemRules();
+  m_folderMeasures = std::make_unique<FolderMeasures>(
+      m_model, networkCheck,
+      [this] {
+        m_publishing = true;
+        m_model.folderSizesChanged();
+        m_model.folderItemsChanged();
+        m_publishing = false;
+      },
+      [this] { notify(); }
+  );
   m_model.setChangedCallback([this] {
     if (m_model.grouping() == Grouping::Modified && m_groupDateTimer == 0) {
       m_groupDateTimer = g_timeout_add_seconds(
@@ -87,31 +90,7 @@ luciole::BrowserController::BrowserController(
       if (lifetime.expired()) {
         return;
       }
-      const bool bySize = m_model.sort().field == SortField::Size;
-      const bool byItems = m_model.sort().field == SortField::Items;
-      const auto rowCount = m_model.rows().size();
-      const bool grew = rowCount > m_sortRowCount;
-      if (bySize && (!m_sortingBySize || grew)) {
-        // A switch to Size, or a wider filter (hidden files shown), can list folders without a total.
-        requestSortFolderSizes();
-      } else if (!bySize && m_sortingBySize) {
-        // Bound rows queue themselves again on the next bind.
-        m_folderSizeQueue.clear();
-      }
-      if (folderItemRules() != m_folderItemRules) {
-        // Showing or hiding hidden or backup files changes what every folder holds.
-        cancelFolderItems();
-        m_folderItemsCache.clear();
-        m_folderItemRules = folderItemRules();
-        requestSortFolderItems();
-      } else if (byItems && (!m_sortingByItems || grew)) {
-        requestSortFolderItems();
-      } else if (!byItems && m_sortingByItems) {
-        m_folderItemsQueue.clear();
-      }
-      m_sortingBySize = bySize;
-      m_sortingByItems = byItems;
-      m_sortRowCount = rowCount;
+      m_folderMeasures->projectionChanged();
       notify();
     }
   });
@@ -131,21 +110,6 @@ luciole::BrowserController::BrowserController(
     }
     m_session.requestMetadata(index, id, details);
   });
-  m_model.setFolderSizeLookup([this](EntryId id) -> std::optional<std::uint64_t> {
-    const auto* totals = folderSize(id);
-    return sortsByFolderSize() && totals && totals->phase == FolderTotalsPhase::Complete ? std::optional(totals->bytes)
-                                                                                         : std::nullopt;
-  });
-  m_model.setFolderItemsLookup([this](EntryId id) -> std::optional<std::uint64_t> {
-    const auto* count = folderItems(id);
-    return count ? std::optional(count->items) : std::nullopt;
-  });
-  for (std::size_t index = 0; index < m_folderSizeSlots.size(); ++index) {
-    m_folderSizeSlots[index].service.setChangedCallback([this, index] { folderSizeSlotChanged(index); });
-    m_folderSizeSlots[index].service.setNetworkFilesystemCheck(networkCheck);
-    m_folderSizeSlots[index].service.setSameDeviceOnly(true);
-    m_folderSizeSlots[index].service.setItemLimit(m_folderSizeLimit);
-  }
   updateMetadataPolicy();
 }
 
@@ -158,16 +122,13 @@ luciole::BrowserController::~BrowserController() {
   m_duplicateToken.cancel();
   m_locationToken.cancel();
   cancelSearchTimeout();
-  cancelFolderSort();
+  m_folderMeasures.reset();
   m_activation->resolved = {};
   m_activation->token.cancel();
   m_session.setChangedCallback({});
   m_search.setChangedCallback({});
   m_model.setChangedCallback({});
   m_model.setMetadataRequestedCallback({});
-  m_model.setFolderSizeLookup({});
-  m_model.setFolderItemsLookup({});
-  cancelFolderItems();
   m_tree.reset();
 }
 
@@ -181,7 +142,7 @@ void luciole::BrowserController::advanceContext() {
   m_duplicateFactsPending = false;
   m_restoreBulkMetadata = false;
   cancelSearchTimeout();
-  cancelFolderSort();
+  m_folderMeasures->cancelSort();
   m_contextSerial = ++nextContext;
   m_locationToken.cancel();
   m_activation->token.cancel();
@@ -944,17 +905,7 @@ void luciole::BrowserController::publish(DirectorySnapshot snapshot) {
     ready.push_back(std::move(request));
     return true;
   });
-  const bool sizesDropped = syncFolderSizes();
-  const bool itemsDropped = syncFolderItems();
-  if (sizesDropped || itemsDropped) {
-    // The snapshot was sorted by totals counted before these folders changed; they wait after the counted ones.
-    resortFolderTotals();
-  }
-  m_sortingBySize = m_model.sort().field == SortField::Size;
-  m_sortingByItems = m_model.sort().field == SortField::Items;
-  m_sortRowCount = m_model.rows().size();
-  requestSortFolderSizes();
-  requestSortFolderItems();
+  m_folderMeasures->listingPublished();
   notify();
   for (auto& request : ready) {
     if (lifetime.expired()) {
@@ -968,368 +919,9 @@ void luciole::BrowserController::publish(DirectorySnapshot snapshot) {
 
 void luciole::BrowserController::releaseLocation(const Location& root) {
   // Before the tree drops expanded rows under root, so their walks are still found and cancelled.
-  releaseFolderSizesUnder(root);
-  std::erase_if(m_folderItemsCache, [this, &root](const auto& item) {
-    const auto* entry = m_model.entry(item.first);
-    return entry && locationWithin(entry->location().uri(), root);
-  });
-  if (const auto* entry = m_folderItemsJob.running ? m_model.entry(m_folderItemsJob.id) : nullptr;
-      entry && locationWithin(entry->location().uri(), root)) {
-    // Only the running count holds the drive; queued folders are skipped once the listing drops them.
-    cancelFolderItems();
-    pumpFolderItems();
-  }
+  m_folderMeasures->release(root);
   if (m_tree) {
     m_tree->releaseLocation(root);
-  }
-}
-
-bool luciole::BrowserController::folderSizeEligible(const DirectoryEntry& entry) const {
-  if (entry.type != FileType::Directory || entry.symlink) {
-    return false;
-  }
-  const auto location = entry.location();
-  return location.isNative() && !location.isTrash();
-}
-
-void luciole::BrowserController::requestFolderSize(EntryId id) {
-  const bool claimed =
-      m_folderSizeCache.contains(id) || std::ranges::any_of(m_folderSizeSlots, [id](const FolderSizeSlot& slot) {
-        return slot.running && slot.id == id;
-      });
-  if (!m_folderSizeEnabled || claimed || (!m_folderSizeQueue.empty() && m_folderSizeQueue.back() == id)) {
-    return;
-  }
-  // The queue runs newest first: a bound row moves ahead of folders queued for the sort.
-  if (const auto queued = std::ranges::find(m_folderSizeQueue, id); queued != m_folderSizeQueue.end()) {
-    m_folderSizeQueue.erase(queued);
-  }
-  m_folderSizeQueue.push_back(id);
-  pumpFolderSizes();
-}
-
-void luciole::BrowserController::setFolderSizeEnabled(bool enabled) {
-  if (enabled == m_folderSizeEnabled) {
-    return;
-  }
-  m_folderSizeEnabled = enabled;
-  if (enabled) {
-    requestSortFolderSizes();
-  } else {
-    cancelFolderSizes();
-  }
-  // Sizes counted before the switch no longer order folders, and order them again once it is back on.
-  resortFolderTotals();
-  notify();
-}
-
-bool luciole::BrowserController::sortsByFolderSize() const {
-  return m_folderSizeEnabled && m_model.sort().field == SortField::Size;
-}
-
-void luciole::BrowserController::setFolderSizeLimit(std::size_t items) {
-  if (items == m_folderSizeLimit) {
-    return;
-  }
-  m_folderSizeLimit = items;
-  for (auto& slot : m_folderSizeSlots) {
-    slot.service.setItemLimit(items);
-  }
-  cancelFolderSizes();
-  m_folderSizeCache.clear();
-  resortFolderTotals();
-  requestSortFolderSizes();
-  notify();
-}
-
-const luciole::FolderTotalsSnapshot* luciole::BrowserController::folderSize(EntryId id) const {
-  const auto found = m_folderSizeCache.find(id);
-  return found == m_folderSizeCache.end() ? nullptr : &found->second.totals;
-}
-
-void luciole::BrowserController::cancelFolderSizes() {
-  m_folderSizeQueue.clear();
-  for (auto& slot : m_folderSizeSlots) {
-    if (slot.running) {
-      slot.id = 0;
-      slot.service.cancel();
-    }
-  }
-}
-
-bool luciole::BrowserController::syncFolderSizes() {
-  bool resort = false;
-  for (auto iterator = m_folderSizeCache.begin(); iterator != m_folderSizeCache.end();) {
-    const auto* entry = m_model.entry(iterator->first);
-    const auto& cached = iterator->second;
-    if (!entry || (cached.etag && (!entry->etag() || *entry->etag() != *cached.etag))) {
-      if (entry && cached.totals.phase == FolderTotalsPhase::Complete && m_model.visible(iterator->first)) {
-        resort = true;
-      }
-      iterator = m_folderSizeCache.erase(iterator);
-    } else {
-      ++iterator;
-    }
-  }
-  for (auto& slot : m_folderSizeSlots) {
-    if (slot.running && slot.id != 0 && m_model.entry(slot.id) == nullptr) {
-      slot.id = 0;
-      slot.service.cancel();
-    }
-  }
-  // Rows that left the listing (navigation, a filter) no longer wait for a walk.
-  std::erase_if(m_folderSizeQueue, [this](EntryId id) { return !m_model.visible(id); });
-  return resort;
-}
-
-void luciole::BrowserController::requestSortFolderSizes() {
-  if (!sortsByFolderSize()) {
-    return;
-  }
-  // Once every listed folder has its total, this is one cache lookup per row.
-  std::vector<EntryId> wanted;
-  for (const auto id : m_model.rows()) {
-    if (m_folderSizeCache.contains(id)) {
-      continue;
-    }
-    const auto* entry = m_model.knownEntry(id);
-    if (entry && folderSizeEligible(*entry)) {
-      wanted.push_back(id);
-    }
-  }
-  if (wanted.empty()) {
-    return;
-  }
-  std::unordered_set<EntryId> claimed(m_folderSizeQueue.begin(), m_folderSizeQueue.end());
-  for (const auto& slot : m_folderSizeSlots) {
-    if (slot.running) {
-      claimed.insert(slot.id);
-    }
-  }
-  std::erase_if(wanted, [&](EntryId id) { return claimed.contains(id); });
-  if (wanted.empty()) {
-    return;
-  }
-  // Queued under the bound rows: the queue runs newest first.
-  m_folderSizeQueue.insert(m_folderSizeQueue.begin(), wanted.begin(), wanted.end());
-  pumpFolderSizes();
-}
-
-void luciole::BrowserController::requestFolderItems(EntryId id) {
-  const bool claimed = m_folderItemsCache.contains(id) || (m_folderItemsJob.running && m_folderItemsJob.id == id);
-  if (claimed || (!m_folderItemsQueue.empty() && m_folderItemsQueue.back() == id)) {
-    return;
-  }
-  // Newest first, as for sizes: a bound row moves ahead of folders queued for the sort.
-  if (const auto queued = std::ranges::find(m_folderItemsQueue, id); queued != m_folderItemsQueue.end()) {
-    m_folderItemsQueue.erase(queued);
-  }
-  m_folderItemsQueue.push_back(id);
-  pumpFolderItems();
-}
-
-const luciole::FolderItemCount* luciole::BrowserController::folderItems(EntryId id) const {
-  const auto found = m_folderItemsCache.find(id);
-  return found == m_folderItemsCache.end() || !found->second.count ? nullptr : &*found->second.count;
-}
-
-luciole::FolderItemRules luciole::BrowserController::folderItemRules() const {
-  return {.hidden = m_model.filter().showHidden, .backups = m_model.filter().showBackups};
-}
-
-void luciole::BrowserController::pumpFolderItems() {
-  while (!m_folderItemsJob.running && !m_folderItemsQueue.empty()) {
-    const auto id = m_folderItemsQueue.back();
-    m_folderItemsQueue.pop_back();
-    const auto* entry = m_model.entry(id);
-    if (!entry || !folderSizeEligible(*entry)) {
-      continue;
-    }
-    m_folderItemsJob.id = id;
-    m_folderItemsJob.running = true;
-    m_folderItemsJob.token = CancelToken{};
-    runJob<FolderItemCount>(
-        m_folderItemsJob.token,
-        [folder = *entry, rules = m_folderItemRules, token = m_folderItemsJob.token, check = m_networkCheck] {
-          const auto path = folder.location().nativePath();
-          if (check && path && check(*path)) {
-            // Network folders stay blank, as their sizes do.
-            throwFileError(FileErrorKind::Unsupported, i18n::tr("properties.count.network-folder"));
-          }
-          return countFolderItems(folder, rules, token);
-        },
-        [this, lifetime = std::weak_ptr(m_lifetime), serial = m_folderItemsJob.serial](auto result) {
-          if (!lifetime.expired()) {
-            folderItemsCounted(serial, std::move(result));
-          }
-        }
-    );
-  }
-}
-
-void luciole::BrowserController::folderItemsCounted(std::uint64_t serial, JobResult<FolderItemCount> result) {
-  if (serial != m_folderItemsJob.serial) {
-    return;
-  }
-  const auto id = std::exchange(m_folderItemsJob.id, 0);
-  m_folderItemsJob.running = false;
-  const auto* entry = m_model.entry(id);
-  if (entry && (result || result.error().kind != FileErrorKind::Cancelled)) {
-    m_folderItemsCache.insert_or_assign(
-        id, FolderItemsCache{result ? std::optional(*result) : std::nullopt, entry->etag()}
-    );
-    if (result) {
-      scheduleFolderSort();
-    }
-  }
-  pumpFolderItems();
-  notify();
-}
-
-bool luciole::BrowserController::syncFolderItems() {
-  bool resort = false;
-  for (auto iterator = m_folderItemsCache.begin(); iterator != m_folderItemsCache.end();) {
-    const auto* entry = m_model.entry(iterator->first);
-    const auto& cached = iterator->second;
-    if (!entry || (cached.etag && (!entry->etag() || *entry->etag() != *cached.etag))) {
-      resort |= entry && cached.count && m_model.visible(iterator->first);
-      iterator = m_folderItemsCache.erase(iterator);
-    } else {
-      ++iterator;
-    }
-  }
-  if (m_folderItemsJob.running && m_model.entry(m_folderItemsJob.id) == nullptr) {
-    cancelFolderItems();
-  }
-  std::erase_if(m_folderItemsQueue, [this](EntryId id) { return !m_model.visible(id); });
-  return resort;
-}
-
-void luciole::BrowserController::cancelFolderItems() {
-  m_folderItemsQueue.clear();
-  if (m_folderItemsJob.running) {
-    // The serial drops the cancelled count's late reply.
-    ++m_folderItemsJob.serial;
-    m_folderItemsJob.token.cancel();
-    m_folderItemsJob.running = false;
-    m_folderItemsJob.id = 0;
-  }
-}
-
-void luciole::BrowserController::requestSortFolderItems() {
-  if (m_model.sort().field != SortField::Items) {
-    return;
-  }
-  std::unordered_set<EntryId> claimed(m_folderItemsQueue.begin(), m_folderItemsQueue.end());
-  if (m_folderItemsJob.running) {
-    claimed.insert(m_folderItemsJob.id);
-  }
-  std::vector<EntryId> wanted;
-  for (const auto id : m_model.rows()) {
-    if (m_folderItemsCache.contains(id) || claimed.contains(id)) {
-      continue;
-    }
-    const auto* entry = m_model.knownEntry(id);
-    if (entry && folderSizeEligible(*entry)) {
-      wanted.push_back(id);
-    }
-  }
-  // Queued under the bound rows: the queue runs newest first.
-  m_folderItemsQueue.insert(m_folderItemsQueue.begin(), wanted.begin(), wanted.end());
-  pumpFolderItems();
-}
-
-void luciole::BrowserController::cancelFolderSort() {
-  if (auto* source = std::exchange(m_folderSortTimeout, nullptr)) {
-    g_source_destroy(source);
-    g_source_unref(source);
-  }
-}
-
-void luciole::BrowserController::scheduleFolderSort() {
-  // Not restarted by later totals: a long run of walks still re-sorts every 250 ms.
-  if (m_folderSortTimeout || (!sortsByFolderSize() && m_model.sort().field != SortField::Items)) {
-    return;
-  }
-  m_folderSortTimeout = g_timeout_source_new(250);
-  g_source_set_callback(
-      m_folderSortTimeout,
-      [](gpointer data) -> gboolean {
-        auto* owner = static_cast<BrowserController*>(data);
-        auto* source = std::exchange(owner->m_folderSortTimeout, nullptr);
-        g_source_unref(source);
-        owner->resortFolderTotals();
-        // notify may reach an observer that destroys the controller.
-        owner->notify();
-        return G_SOURCE_REMOVE;
-      },
-      this, nullptr
-  );
-  g_source_attach(m_folderSortTimeout, g_main_context_default());
-}
-
-void luciole::BrowserController::resortFolderTotals() {
-  m_publishing = true;
-  m_model.folderSizesChanged();
-  m_model.folderItemsChanged();
-  m_publishing = false;
-}
-
-void luciole::BrowserController::pumpFolderSizes() {
-  for (auto& slot : m_folderSizeSlots) {
-    while (!slot.running && !m_folderSizeQueue.empty()) {
-      const auto id = m_folderSizeQueue.back();
-      m_folderSizeQueue.pop_back();
-      const auto* entry = m_model.entry(id);
-      if (!entry || !folderSizeEligible(*entry)) {
-        continue;
-      }
-      const std::array<DirectoryEntry, 1> root{*entry};
-      slot.id = id;
-      slot.running = true;
-      (void)slot.service.start(root);
-    }
-  }
-}
-
-void luciole::BrowserController::folderSizeSlotChanged(std::size_t index) {
-  auto& slot = m_folderSizeSlots[index];
-  if (!slot.running) {
-    return;
-  }
-  const auto& totals = slot.service.snapshot();
-  if (totals.phase == FolderTotalsPhase::Running) {
-    return;
-  }
-  slot.running = false;
-  const bool cacheable = totals.phase == FolderTotalsPhase::Complete || totals.phase == FolderTotalsPhase::Unsupported;
-  if (cacheable && slot.id != 0) {
-    if (const auto* entry = m_model.entry(slot.id)) {
-      m_folderSizeCache.insert_or_assign(slot.id, FolderSizeCache{totals, entry->etag()});
-      if (totals.phase == FolderTotalsPhase::Complete) {
-        scheduleFolderSort();
-      }
-    }
-  }
-  slot.id = 0;
-  pumpFolderSizes();
-  notify();
-}
-
-void luciole::BrowserController::releaseFolderSizesUnder(const Location& root) {
-  std::erase_if(m_folderSizeCache, [this, &root](const auto& item) {
-    const auto* entry = m_model.entry(item.first);
-    return entry && locationWithin(entry->location().uri(), root);
-  });
-  for (auto& slot : m_folderSizeSlots) {
-    if (!slot.running || slot.id == 0) {
-      continue;
-    }
-    const auto* entry = m_model.entry(slot.id);
-    if (entry && locationWithin(entry->location().uri(), root)) {
-      slot.id = 0;
-      slot.service.cancel();
-    }
   }
 }
 
