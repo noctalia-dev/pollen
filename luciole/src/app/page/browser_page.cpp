@@ -1974,35 +1974,9 @@ void BrowserPage::runAction(
       {Action::OpenWith,
        [](BrowserPage& page, const Call& call) { page.m_applicationChooser.show(call.targets); }},
       {Action::SortName, sort},
-      {Action::SortType, sort},
-      {Action::SortSize, sort},
-      {Action::SortModified, sort},
-      {Action::SortAccessed, sort},
-      {Action::SortCreated, sort},
-      {Action::SortOwner, sort},
-      {Action::SortGroup, sort},
-      {Action::SortPermissions, sort},
-      {Action::SortLocation, sort},
-      {Action::SortItems, sort},
-      {Action::SortDimensions, sort},
-      {Action::SortDuration, sort},
-      {Action::SortBitRate, sort},
-      {Action::SortAudioCodec, sort},
-      {Action::SortVideoCodec, sort},
-      {Action::SortDatePhotographed, sort},
-      {Action::SortWidth, sort},
-      {Action::SortHeight, sort},
-      {Action::SortOrientation, sort},
-      {Action::SortAlbum, sort},
-      {Action::SortArtist, sort},
-      {Action::SortGenre, sort},
-      {Action::SortReleaseYear, sort},
-      {Action::SortTrack, sort},
-      {Action::SortAspectRatio, sort},
-      {Action::SortColorSpace, sort},
-      {Action::SortFrameRate, sort},
-      {Action::SortPixelFormat, sort},
-
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) {Action::Sort##Kind, sort},
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
       {Action::Ascending, sort},
       {Action::Descending, sort},
       {Action::FoldersFirst, sort},
@@ -2184,8 +2158,8 @@ void BrowserPage::sortAction(Action action) {
     options.grouping = action == Action::GroupType ? luciole::Grouping::Type
         : action == Action::GroupModified          ? luciole::Grouping::Modified
                                                    : luciole::Grouping::None;
-  } else if (options.field != field) {
-    options.field = field;
+  } else if (field && options.field != *field) {
+    options.field = *field;
     options.descending = false;
   }
   changeSort(options);

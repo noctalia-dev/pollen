@@ -1021,12 +1021,11 @@ void MenuController::openToolbarMenu(const LayoutRect& anchor, luciole::ToolbarI
 
 void MenuController::openColumnsMenu(const LayoutRect& anchor, std::optional<luciole::DetailsColumn> column) {
   // The filesystem columns stay flat; the media columns group under their kind.
-  const auto isMedia = [](luciole::DetailsColumn candidate) { return candidate >= luciole::DetailsColumn::Dimensions; };
   std::vector<ContextMenuControlEntry> entries{
       {.label = i18n::tr("common.name"), .enabled = false, .checkmark = true, .toggleState = 1, .glyph = "text-caption"}
   };
   for (const auto candidate : m_columns.columnOrder()) {
-    if (isMedia(candidate)) {
+    if (luciole::mediaColumn(candidate)) {
       continue;
     }
     entries.push_back(
@@ -1154,12 +1153,15 @@ std::vector<ContextMenuControlEntry>
 MenuController::sortEntries(const luciole::ActionRequest& request, const bool groupMedia) const {
   std::vector<ContextMenuControlEntry> entries;
   const auto add = [&](Action action, bool radio) { entries.push_back(actionEntry(action, request, radio)); };
-  for (const auto action :
-       {Action::SortName, Action::SortType, Action::SortSize, Action::SortModified, Action::SortAccessed,
-        Action::SortCreated, Action::SortOwner, Action::SortGroup, Action::SortPermissions, Action::SortLocation,
-        Action::SortItems}) {
-    add(action, true);
-  }
+  const auto addColumns = [&](bool media) {
+    for (const auto column : luciole::kDefaultDetailsColumnOrder) {
+      if (luciole::mediaColumn(column) == media) {
+        add(luciole::sortFieldAction(luciole::detailsColumnSort(column)), true);
+      }
+    }
+  };
+  add(Action::SortName, true);
+  addColumns(false);
   addSeparator(entries);
   if (groupMedia) {
     for (std::size_t index = 0; index < kMediaColumnGroups.size(); ++index) {
@@ -1170,14 +1172,7 @@ MenuController::sortEntries(const luciole::ActionRequest& request, const bool gr
       );
     }
   } else {
-    for (const auto action :
-         {Action::SortDimensions, Action::SortDuration, Action::SortBitRate, Action::SortAudioCodec,
-          Action::SortVideoCodec, Action::SortDatePhotographed, Action::SortWidth, Action::SortHeight,
-          Action::SortOrientation, Action::SortAlbum, Action::SortArtist, Action::SortGenre, Action::SortReleaseYear,
-          Action::SortTrack, Action::SortAspectRatio, Action::SortColorSpace, Action::SortFrameRate,
-          Action::SortPixelFormat}) {
-      add(action, true);
-    }
+    addColumns(true);
   }
   addSeparator(entries);
   add(Action::Ascending, true);

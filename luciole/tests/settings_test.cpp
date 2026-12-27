@@ -1592,32 +1592,8 @@ namespace {
     const std::array edit{luciole::OverrideEdit{P::ColumnOrder, order}};
     TEST_CHECK(config.saveOverrides(edit) == luciole::AtomicWriteState::Durable);
     TEST_CHECK(luciole::loadSettings(fixture.paths())->browser.columnOrder == order);
-    for (const auto field :
-         {luciole::SortField::Accessed,
-          luciole::SortField::Created,
-          luciole::SortField::Owner,
-          luciole::SortField::Group,
-          luciole::SortField::Permissions,
-          luciole::SortField::Location,
-          luciole::SortField::Items,
-          luciole::SortField::Dimensions,
-          luciole::SortField::Duration,
-          luciole::SortField::BitRate,
-          luciole::SortField::AudioCodec,
-          luciole::SortField::VideoCodec,
-          luciole::SortField::DatePhotographed,
-          luciole::SortField::Width,
-          luciole::SortField::Height,
-          luciole::SortField::Orientation,
-          luciole::SortField::Album,
-          luciole::SortField::Artist,
-          luciole::SortField::Genre,
-          luciole::SortField::ReleaseYear,
-          luciole::SortField::Track,
-          luciole::SortField::AspectRatio,
-          luciole::SortField::ColorSpace,
-          luciole::SortField::FrameRate,
-          luciole::SortField::PixelFormat}) {
+    for (const auto column : luciole::kDefaultDetailsColumnOrder) {
+      const auto field = luciole::detailsColumnSort(column);
       const std::array sort{luciole::OverrideEdit{P::SortBy, field}};
       TEST_CHECK(config.saveOverrides(sort) == luciole::AtomicWriteState::Durable);
       TEST_CHECK(luciole::loadSettings(fixture.paths())->browser.sort.field == field);

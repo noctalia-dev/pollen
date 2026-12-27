@@ -1,5 +1,7 @@
 #pragma once
 
+#include "model/details_column_table.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -61,47 +63,25 @@ namespace luciole {
   enum class ColorScheme : std::uint8_t { Auto, Dark, Light };
   // When the toolbar shows the File Operations button; Busy keeps it while a job runs or a failed one is listed.
   enum class OperationsButton : std::uint8_t { Always, Busy, Never };
+  inline constexpr std::size_t kDetailsColumnCount = 0
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) +1
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
+      ;
   // Complete column allocations, including the gap after their contents. Zero
   // is the automatic Name width; metadata always has an explicit allocation.
-  inline constexpr std::size_t kDetailsColumnCount = 28;
   using DetailsColumnWidths = std::array<int, kDetailsColumnCount + 1>;
   inline constexpr DetailsColumnWidths kDefaultDetailsColumnWidths{
-      0,   152, 118, 156, 156, 156, 128, 128, 112, 260, 96, // name, filesystem columns, items
-      128, 112, 112, 120, 120, 156,                         // dimensions, duration, bit rate, codecs, photo date
-      96,  96,  152,                                        // width, height, orientation
-      148, 132, 120, 96,  80,                               // album, artist, genre, release year, track
-      104, 112, 104, 120                                    // aspect ratio, color space, frame rate, pixel format
+      0, // Name
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) defaultWidth,
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
   };
   inline constexpr std::array<std::string_view, kDetailsColumnCount + 1> kDetailsColumnWidthKeys{
       "name_column_width",
-      "type_column_width",
-      "size_column_width",
-      "modified_column_width",
-      "accessed_column_width",
-      "created_column_width",
-      "owner_column_width",
-      "group_column_width",
-      "permissions_column_width",
-      "location_column_width",
-      "items_column_width",
-      "dimensions_column_width",
-      "duration_column_width",
-      "bit_rate_column_width",
-      "audio_codec_column_width",
-      "video_codec_column_width",
-      "date_photographed_column_width",
-      "width_column_width",
-      "height_column_width",
-      "orientation_column_width",
-      "album_column_width",
-      "artist_column_width",
-      "genre_column_width",
-      "release_year_column_width",
-      "track_column_width",
-      "aspect_ratio_column_width",
-      "color_space_column_width",
-      "frame_rate_column_width",
-      "pixel_format_column_width"
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) name "_column_width",
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
   };
   inline int minimumDetailsColumnWidth(std::size_t index) { return index == 0 ? 160 : 64; }
   inline int maximumDetailsColumnWidth(std::size_t index) { return index == 0 ? 16384 : 2048; }
@@ -111,94 +91,41 @@ namespace luciole {
             || (width >= minimumDetailsColumnWidth(index) && width <= maximumDetailsColumnWidth(index)));
   }
   struct DetailsColumnVisibility {
-    bool type = true;
-    bool size = true;
-    bool modified = true;
-    bool accessed = false, created = false, owner = false, group = false, permissions = false, location = false;
-    bool items = false;
-    bool dimensions = false, duration = false, bitRate = false;
-    bool audioCodec = false, videoCodec = false, datePhotographed = false;
-    bool width = false, height = false, orientation = false;
-    bool album = false, artist = false, genre = false, releaseYear = false, track = false;
-    bool aspectRatio = false, colorSpace = false, frameRate = false, pixelFormat = false;
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) bool field = shown;
+    LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
     bool operator==(const DetailsColumnVisibility&) const = default;
   };
   enum class DetailsColumn : std::uint8_t {
-    Type,
-    Size,
-    Modified,
-    Accessed,
-    Created,
-    Owner,
-    Group,
-    Permissions,
-    Location,
-    // How many items a folder directly holds; blank for files.
-    Items,
-    Dimensions,
-    Duration,
-    BitRate,
-    AudioCodec,
-    VideoCodec,
-    DatePhotographed,
-    Width,
-    Height,
-    Orientation,
-    Album,
-    Artist,
-    Genre,
-    ReleaseYear,
-    Track,
-    AspectRatio,
-    ColorSpace,
-    FrameRate,
-    PixelFormat
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) Kind,
+    LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
   };
+  constexpr bool mediaColumn(DetailsColumn column) { return column >= DetailsColumn::Dimensions; }
   using DetailsColumnOrder = std::array<DetailsColumn, kDetailsColumnCount>;
   inline constexpr DetailsColumnOrder kDefaultDetailsColumnOrder{
-      DetailsColumn::Type,        DetailsColumn::Size,
-      DetailsColumn::Modified,    DetailsColumn::Accessed,
-      DetailsColumn::Created,     DetailsColumn::Owner,
-      DetailsColumn::Group,       DetailsColumn::Permissions,
-      DetailsColumn::Location,    DetailsColumn::Items,
-      DetailsColumn::Dimensions,  DetailsColumn::Duration,
-      DetailsColumn::BitRate,     DetailsColumn::AudioCodec,
-      DetailsColumn::VideoCodec,  DetailsColumn::DatePhotographed,
-      DetailsColumn::Width,       DetailsColumn::Height,
-      DetailsColumn::Orientation, DetailsColumn::Album,
-      DetailsColumn::Artist,      DetailsColumn::Genre,
-      DetailsColumn::ReleaseYear, DetailsColumn::Track,
-      DetailsColumn::AspectRatio, DetailsColumn::ColorSpace,
-      DetailsColumn::FrameRate,   DetailsColumn::PixelFormat
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) DetailsColumn::Kind,
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
   };
   inline bool validDetailsColumnOrder(DetailsColumnOrder order) {
     std::ranges::sort(order);
     return order == kDefaultDetailsColumnOrder;
   }
   inline constexpr std::array<std::string_view, kDetailsColumnCount> kDetailsColumnNames{
-      "type",         "size",        "modified",     "accessed",
-      "created",      "owner",       "group",        "permissions",
-      "location",     "items",       "dimensions",   "duration",
-      "bit_rate",     "audio_codec", "video_codec",  "date_photographed",
-      "width",        "height",      "orientation",  "album",
-      "artist",       "genre",       "release_year", "track",
-      "aspect_ratio", "color_space", "frame_rate",   "pixel_format"
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) name,
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
   };
   inline constexpr std::array<std::string_view, kDetailsColumnCount> kDetailsColumnLabelKeys{
-      "common.type",         "common.size",        "common.modified",     "common.accessed",
-      "common.created",      "common.owner",       "common.group",        "common.permissions",
-      "common.location",     "common.items",       "common.dimensions",   "common.duration",
-      "common.bit-rate",     "common.audio-codec", "common.video-codec",  "common.date-photographed",
-      "common.width",        "common.height",      "common.orientation",  "common.album",
-      "common.artist",       "common.genre",       "common.release-year", "common.track",
-      "common.aspect-ratio", "common.color-space", "common.frame-rate",   "common.pixel-format"
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) label,
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
   };
   inline constexpr std::array<std::string_view, kDetailsColumnCount> kDetailsColumnGlyphs{
-      "category",  "scale",   "pencil",     "eye",      "calendar-plus",     "user",
-      "users",     "lock",    "map-pin",    "files",    "dimensions",        "clock",
-      "wave-sine", "music",   "movie",      "camera",   "arrows-horizontal", "arrows-vertical",
-      "rotate",    "disc",    "microphone", "tag",      "calendar-event",    "list-numbers",
-      "crop",      "palette", "video",      "grid-dots"
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) glyph,
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
   };
   inline std::string_view detailsColumnName(DetailsColumn column) {
     const auto index = static_cast<std::size_t>(column);
@@ -222,62 +149,11 @@ namespace luciole {
   }
   inline bool& detailsColumnFlag(DetailsColumnVisibility& visibility, DetailsColumn column) {
     switch (column) {
-    case DetailsColumn::Type:
-      return visibility.type;
-    case DetailsColumn::Size:
-      return visibility.size;
-    case DetailsColumn::Modified:
-      return visibility.modified;
-    case DetailsColumn::Accessed:
-      return visibility.accessed;
-    case DetailsColumn::Created:
-      return visibility.created;
-    case DetailsColumn::Owner:
-      return visibility.owner;
-    case DetailsColumn::Group:
-      return visibility.group;
-    case DetailsColumn::Permissions:
-      return visibility.permissions;
-    case DetailsColumn::Location:
-      return visibility.location;
-    case DetailsColumn::Items:
-      return visibility.items;
-    case DetailsColumn::Dimensions:
-      return visibility.dimensions;
-    case DetailsColumn::Duration:
-      return visibility.duration;
-    case DetailsColumn::BitRate:
-      return visibility.bitRate;
-    case DetailsColumn::AudioCodec:
-      return visibility.audioCodec;
-    case DetailsColumn::VideoCodec:
-      return visibility.videoCodec;
-    case DetailsColumn::DatePhotographed:
-      return visibility.datePhotographed;
-    case DetailsColumn::Width:
-      return visibility.width;
-    case DetailsColumn::Height:
-      return visibility.height;
-    case DetailsColumn::Orientation:
-      return visibility.orientation;
-    case DetailsColumn::Album:
-      return visibility.album;
-    case DetailsColumn::Artist:
-      return visibility.artist;
-    case DetailsColumn::Genre:
-      return visibility.genre;
-    case DetailsColumn::ReleaseYear:
-      return visibility.releaseYear;
-    case DetailsColumn::Track:
-      return visibility.track;
-    case DetailsColumn::AspectRatio:
-      return visibility.aspectRatio;
-    case DetailsColumn::ColorSpace:
-      return visibility.colorSpace;
-    case DetailsColumn::FrameRate:
-      return visibility.frameRate;
-    case DetailsColumn::PixelFormat:
-      return visibility.pixelFormat;
+#define X(Kind, field, name, label, glyph, defaultWidth, shown)                                                        \
+  case DetailsColumn::Kind:                                                                                            \
+    return visibility.field;
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
     }
     std::unreachable();
   }
@@ -338,67 +214,29 @@ namespace luciole {
     }
     return result;
   }
+  // Name, then every column in table order.
   enum class SortField : std::uint8_t {
     Name,
-    Size,
-    Modified,
-    Type,
-    Accessed,
-    Created,
-    Owner,
-    Group,
-    Permissions,
-    Location,
-    Items,
-    Dimensions,
-    Duration,
-    BitRate,
-    AudioCodec,
-    VideoCodec,
-    DatePhotographed,
-    Width,
-    Height,
-    Orientation,
-    Album,
-    Artist,
-    Genre,
-    ReleaseYear,
-    Track,
-    AspectRatio,
-    ColorSpace,
-    FrameRate,
-    PixelFormat
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) Kind,
+    LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
   };
   enum class Grouping : std::uint8_t { None, Type, Modified };
-  inline constexpr std::array<SortField, kDetailsColumnCount> kColumnSortFields{
-      SortField::Type,        SortField::Size,       SortField::Modified,    SortField::Accessed,
-      SortField::Created,     SortField::Owner,      SortField::Group,       SortField::Permissions,
-      SortField::Location,    SortField::Items,      SortField::Dimensions,  SortField::Duration,
-      SortField::BitRate,     SortField::AudioCodec, SortField::VideoCodec,  SortField::DatePhotographed,
-      SortField::Width,       SortField::Height,     SortField::Orientation, SortField::Album,
-      SortField::Artist,      SortField::Genre,      SortField::ReleaseYear, SortField::Track,
-      SortField::AspectRatio, SortField::ColorSpace, SortField::FrameRate,   SortField::PixelFormat
-  };
-  inline SortField detailsColumnSort(DetailsColumn column) {
-    return kColumnSortFields[static_cast<std::size_t>(column)];
+  constexpr SortField detailsColumnSort(DetailsColumn column) {
+    return static_cast<SortField>(std::to_underlying(column) + 1);
+  }
+  // The column a field sorts; nullopt for Name.
+  constexpr std::optional<DetailsColumn> sortFieldColumn(SortField field) {
+    return field == SortField::Name ? std::nullopt
+                                    : std::optional(static_cast<DetailsColumn>(std::to_underlying(field) - 1));
   }
   inline std::string_view sortFieldLabelKey(SortField field) {
-    if (field == SortField::Name) {
-      return "common.name";
-    }
-    const auto* const found = std::ranges::find(kColumnSortFields, field);
-    return found == kColumnSortFields.end()
-        ? "common.unknown"
-        : kDetailsColumnLabelKeys[static_cast<std::size_t>(found - kColumnSortFields.begin())];
+    const auto column = sortFieldColumn(field);
+    return column ? detailsColumnLabelKey(*column) : "common.name";
   }
   constexpr std::string_view sortFieldGlyph(SortField field) {
-    if (field == SortField::Name) {
-      return "text-caption";
-    }
-    const auto* const found = std::ranges::find(kColumnSortFields, field);
-    return found == kColumnSortFields.end()
-        ? std::string_view{}
-        : kDetailsColumnGlyphs[static_cast<std::size_t>(found - kColumnSortFields.begin())];
+    const auto column = sortFieldColumn(field);
+    return column ? detailsColumnGlyph(*column) : "text-caption";
   }
   struct SortOptions {
     SortField field = SortField::Name;

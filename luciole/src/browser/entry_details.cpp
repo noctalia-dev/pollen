@@ -8,6 +8,7 @@
 #include <array>
 #include <chrono>
 #include <format>
+#include <utility>
 
 namespace {
   std::string mediaDuration(std::uint64_t micros) {
@@ -34,6 +35,9 @@ namespace {
 } // namespace
 
 std::uint8_t luciole::entryColumnDetails(DetailsColumn column) {
+  if (mediaColumn(column)) {
+    return EntryDetails::Media;
+  }
   switch (column) {
   case DetailsColumn::Accessed:
     return EntryDetails::Accessed;
@@ -45,27 +49,8 @@ std::uint8_t luciole::entryColumnDetails(DetailsColumn column) {
     return EntryDetails::Group;
   case DetailsColumn::Permissions:
     return EntryDetails::Permissions;
-  case DetailsColumn::Dimensions:
-  case DetailsColumn::Duration:
-  case DetailsColumn::BitRate:
-  case DetailsColumn::AudioCodec:
-  case DetailsColumn::VideoCodec:
-  case DetailsColumn::DatePhotographed:
-  case DetailsColumn::Width:
-  case DetailsColumn::Height:
-  case DetailsColumn::Orientation:
-  case DetailsColumn::Album:
-  case DetailsColumn::Artist:
-  case DetailsColumn::Genre:
-  case DetailsColumn::ReleaseYear:
-  case DetailsColumn::Track:
-  case DetailsColumn::AspectRatio:
-  case DetailsColumn::ColorSpace:
-  case DetailsColumn::FrameRate:
-  case DetailsColumn::PixelFormat:
-    return EntryDetails::Media;
   default:
-    return 0;
+    return 0; // Listed with every entry.
   }
 }
 
@@ -259,7 +244,21 @@ std::optional<std::uint64_t> luciole::entrySortNumber(const DirectoryEntry& entr
     }
     return entry.media->track;
   }
-  default:
+  // DirectoryModel sorts these by name, text or its own counts.
+  case SortField::Name:
+  case SortField::Type:
+  case SortField::Owner:
+  case SortField::Group:
+  case SortField::Location:
+  case SortField::Items:
+  case SortField::AudioCodec:
+  case SortField::VideoCodec:
+  case SortField::Album:
+  case SortField::Artist:
+  case SortField::Genre:
+  case SortField::ColorSpace:
+  case SortField::PixelFormat:
     return {};
   }
+  std::unreachable();
 }

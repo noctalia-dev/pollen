@@ -486,9 +486,7 @@ namespace {
       TEST_CHECK(!luciole::detailsColumnName(column).empty());
       TEST_CHECK(!luciole::detailsColumnLabelKey(column).empty());
       TEST_CHECK(!luciole::detailsColumnGlyph(column).empty());
-    }
-    for (const auto field : luciole::kColumnSortFields) {
-      TEST_CHECK(!luciole::sortFieldGlyph(field).empty());
+      TEST_CHECK(!luciole::sortFieldGlyph(luciole::detailsColumnSort(column)).empty());
     }
   }
 

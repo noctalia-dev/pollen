@@ -1440,7 +1440,8 @@ namespace {
     TEST_CHECK(
         luciole::sortActionField(luciole::sortFieldAction(luciole::SortField::Name)) == luciole::SortField::Name
     );
-    for (const auto field : luciole::kColumnSortFields) {
+    for (const auto column : luciole::kDefaultDetailsColumnOrder) {
+      const auto field = luciole::detailsColumnSort(column);
       const auto action = luciole::sortFieldAction(field);
       TEST_CHECK(luciole::sortActionField(action) == field);
       const auto& definition = luciole::ActionRegistry::definition(action);

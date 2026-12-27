@@ -33,36 +33,10 @@ namespace luciole {
     QuickPreview,
     OpenWith,
     SortName,
-    SortType,
-    SortSize,
-    SortModified,
-    SortAccessed,
-    SortCreated,
-    SortOwner,
-    SortGroup,
-    SortPermissions,
-    SortLocation,
-    SortItems,
-    SortDimensions,
-    SortDuration,
-    SortBitRate,
-    SortAudioCodec,
-    SortVideoCodec,
-    SortDatePhotographed,
-    SortWidth,
-    SortHeight,
-    SortOrientation,
-    SortAlbum,
-    SortArtist,
-    SortGenre,
-    SortReleaseYear,
-    SortTrack,
-    SortAspectRatio,
-    SortColorSpace,
-    SortFrameRate,
-    SortPixelFormat,
-
-    Ascending,
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) Sort##Kind,
+    LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
+        Ascending,
     Descending,
     FoldersFirst,
     HiddenLast,
@@ -135,9 +109,16 @@ namespace luciole {
   inline constexpr std::size_t kBrowserActionCount =
       std::size_t{std::to_underlying(BrowserAction::KeyboardShortcuts)} + 1;
   enum class ActionScope : std::uint8_t { Global, Location, Targets, Selection };
-  // Every sort field, media fields included, owns an action; headers and menus resolve fields through these.
-  BrowserAction sortFieldAction(SortField field);
-  SortField sortActionField(BrowserAction action);
+  // Sort actions follow SortField order; headers and menus resolve fields through these.
+  constexpr BrowserAction sortFieldAction(SortField field) {
+    return static_cast<BrowserAction>(std::to_underlying(BrowserAction::SortName) + std::to_underlying(field));
+  }
+  // nullopt for actions that do not pick a sort field.
+  constexpr std::optional<SortField> sortActionField(BrowserAction action) {
+    const auto index = std::to_underlying(action) - std::to_underlying(BrowserAction::SortName);
+    return index >= 0 && index <= static_cast<int>(kDetailsColumnCount) ? std::optional(static_cast<SortField>(index))
+                                                                        : std::nullopt;
+  }
   struct ActionTarget {
     EntryId id;
     Location location;

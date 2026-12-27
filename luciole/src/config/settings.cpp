@@ -60,34 +60,10 @@ namespace {
   );
   constexpr auto kSortFields = std::to_array<Named<luciole::SortField>>(
       {{luciole::SortField::Name, "name"},
-       {luciole::SortField::Size, "size"},
-       {luciole::SortField::Modified, "modified"},
-       {luciole::SortField::Type, "type"},
-       {luciole::SortField::Accessed, "accessed"},
-       {luciole::SortField::Created, "created"},
-       {luciole::SortField::Owner, "owner"},
-       {luciole::SortField::Group, "group"},
-       {luciole::SortField::Permissions, "permissions"},
-       {luciole::SortField::Location, "location"},
-       {luciole::SortField::Items, "items"},
-       {luciole::SortField::Dimensions, "dimensions"},
-       {luciole::SortField::Duration, "duration"},
-       {luciole::SortField::BitRate, "bit_rate"},
-       {luciole::SortField::AudioCodec, "audio_codec"},
-       {luciole::SortField::VideoCodec, "video_codec"},
-       {luciole::SortField::DatePhotographed, "date_photographed"},
-       {luciole::SortField::Width, "width"},
-       {luciole::SortField::Height, "height"},
-       {luciole::SortField::Orientation, "orientation"},
-       {luciole::SortField::Album, "album"},
-       {luciole::SortField::Artist, "artist"},
-       {luciole::SortField::Genre, "genre"},
-       {luciole::SortField::ReleaseYear, "release_year"},
-       {luciole::SortField::Track, "track"},
-       {luciole::SortField::AspectRatio, "aspect_ratio"},
-       {luciole::SortField::ColorSpace, "color_space"},
-       {luciole::SortField::FrameRate, "frame_rate"},
-       {luciole::SortField::PixelFormat, "pixel_format"}}
+#define X(Kind, field, name, label, glyph, defaultWidth, shown) {luciole::SortField::Kind, name},
+       LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
+      }
   );
   constexpr auto kGroupings = std::to_array<Named<luciole::Grouping>>(
       {{luciole::Grouping::None, "none"}, {luciole::Grouping::Type, "type"}, {luciole::Grouping::Modified, "modified"}}
@@ -380,6 +356,8 @@ namespace {
     return {.preference = preference, .key = key, .field = field, .rule = rule};
   }
   template <int Minimum, int Maximum> bool between(int value) { return value >= Minimum && value <= Maximum; }
+  // Name has the first width.
+  constexpr std::size_t columnWidthIndex(luciole::DetailsColumn column) { return std::to_underlying(column) + 1U; }
   template <std::size_t Index> bool columnWidth(int value) { return luciole::validDetailsColumnWidth(Index, value); }
   // List and Columns icon sizes; 0 keeps the view's default size.
   bool rowIconSize(int value) { return value == 0 || std::ranges::contains(luciole::kRowIconSizes, value); }
@@ -545,179 +523,27 @@ namespace {
           {between<180, 800>, "expected integer column width from 180 to 800"}
       ),
       describe(P::MillerShowParents, "miller_show_parents", [](S& s) -> auto& { return s.millerShowParents; }),
-      describe(P::ShowTypeColumn, "show_type_column", [](S& s) -> auto& { return s.columns.type; }),
-      describe(P::ShowSizeColumn, "show_size_column", [](S& s) -> auto& { return s.columns.size; }),
-      describe(P::ShowModifiedColumn, "show_modified_column", [](S& s) -> auto& { return s.columns.modified; }),
-      describe(P::ShowAccessedColumn, "show_accessed_column", [](S& s) -> auto& { return s.columns.accessed; }),
-      describe(P::ShowCreatedColumn, "show_created_column", [](S& s) -> auto& { return s.columns.created; }),
-      describe(P::ShowOwnerColumn, "show_owner_column", [](S& s) -> auto& { return s.columns.owner; }),
-      describe(P::ShowGroupColumn, "show_group_column", [](S& s) -> auto& { return s.columns.group; }),
+#define X(Kind, field, name, label, glyph, defaultWidth, shown)                                                        \
+  describe(P::Show##Kind##Column, "show_" name "_column", [](S& s) -> auto& { return s.columns.field; }),
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
+          describe(P::ColumnOrder, "column_order", [](S& s) -> auto& { return s.columnOrder; }),
       describe(
-          P::ShowPermissionsColumn, "show_permissions_column", [](S& s) -> auto& { return s.columns.permissions; }
-      ),
-      describe(P::ShowLocationColumn, "show_location_column", [](S& s) -> auto& { return s.columns.location; }),
-      describe(P::ShowItemsColumn, "show_items_column", [](S& s) -> auto& { return s.columns.items; }),
-      describe(P::ShowDimensionsColumn, "show_dimensions_column", [](S& s) -> auto& { return s.columns.dimensions; }),
-      describe(P::ShowDurationColumn, "show_duration_column", [](S& s) -> auto& { return s.columns.duration; }),
-      describe(P::ShowBitRateColumn, "show_bit_rate_column", [](S& s) -> auto& { return s.columns.bitRate; }),
-      describe(P::ShowAudioCodecColumn, "show_audio_codec_column", [](S& s) -> auto& { return s.columns.audioCodec; }),
-      describe(P::ShowVideoCodecColumn, "show_video_codec_column", [](S& s) -> auto& { return s.columns.videoCodec; }),
-      describe(
-          P::ShowDatePhotographedColumn, "show_date_photographed_column",
-          [](S& s) -> auto& { return s.columns.datePhotographed; }
-      ),
-      describe(P::ShowWidthColumn, "show_width_column", [](S& s) -> auto& { return s.columns.width; }),
-      describe(P::ShowHeightColumn, "show_height_column", [](S& s) -> auto& { return s.columns.height; }),
-      describe(
-          P::ShowOrientationColumn, "show_orientation_column", [](S& s) -> auto& { return s.columns.orientation; }
-      ),
-      describe(P::ShowAlbumColumn, "show_album_column", [](S& s) -> auto& { return s.columns.album; }),
-      describe(P::ShowArtistColumn, "show_artist_column", [](S& s) -> auto& { return s.columns.artist; }),
-      describe(P::ShowGenreColumn, "show_genre_column", [](S& s) -> auto& { return s.columns.genre; }),
-      describe(
-          P::ShowReleaseYearColumn, "show_release_year_column", [](S& s) -> auto& { return s.columns.releaseYear; }
-      ),
-      describe(P::ShowTrackColumn, "show_track_column", [](S& s) -> auto& { return s.columns.track; }),
-      describe(
-          P::ShowAspectRatioColumn, "show_aspect_ratio_column", [](S& s) -> auto& { return s.columns.aspectRatio; }
-      ),
-      describe(P::ShowColorSpaceColumn, "show_color_space_column", [](S& s) -> auto& { return s.columns.colorSpace; }),
-      describe(P::ShowFrameRateColumn, "show_frame_rate_column", [](S& s) -> auto& { return s.columns.frameRate; }),
-      describe(
-          P::ShowPixelFormatColumn, "show_pixel_format_column", [](S& s) -> auto& { return s.columns.pixelFormat; }
-      ),
-      describe(P::ColumnOrder, "column_order", [](S& s) -> auto& { return s.columnOrder; }),
-      describe(
-          P::NameColumnWidth, luciole::kDetailsColumnWidthKeys[0], [](S& s) -> auto& { return s.columnWidths[0]; },
+          P::NameColumnWidth, "name_column_width", [](S& s) -> auto& { return s.columnWidths[0]; },
           {columnWidth<0>, "expected 0 (automatic) or an integer width from 160 to 16384"}
       ),
-      describe(
-          P::TypeColumnWidth, luciole::kDetailsColumnWidthKeys[1], [](S& s) -> auto& { return s.columnWidths[1]; },
-          {columnWidth<1>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::SizeColumnWidth, luciole::kDetailsColumnWidthKeys[2], [](S& s) -> auto& { return s.columnWidths[2]; },
-          {columnWidth<2>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::ModifiedColumnWidth, luciole::kDetailsColumnWidthKeys[3], [](S& s) -> auto& { return s.columnWidths[3]; },
-          {columnWidth<3>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::AccessedColumnWidth, luciole::kDetailsColumnWidthKeys[4], [](S& s) -> auto& { return s.columnWidths[4]; },
-          {columnWidth<4>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::CreatedColumnWidth, luciole::kDetailsColumnWidthKeys[5], [](S& s) -> auto& { return s.columnWidths[5]; },
-          {columnWidth<5>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::OwnerColumnWidth, luciole::kDetailsColumnWidthKeys[6], [](S& s) -> auto& { return s.columnWidths[6]; },
-          {columnWidth<6>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::GroupColumnWidth, luciole::kDetailsColumnWidthKeys[7], [](S& s) -> auto& { return s.columnWidths[7]; },
-          {columnWidth<7>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::PermissionsColumnWidth, luciole::kDetailsColumnWidthKeys[8],
-          [](S& s) -> auto& { return s.columnWidths[8]; }, {columnWidth<8>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::LocationColumnWidth, luciole::kDetailsColumnWidthKeys[9], [](S& s) -> auto& { return s.columnWidths[9]; },
-          {columnWidth<9>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::ItemsColumnWidth, luciole::kDetailsColumnWidthKeys[10], [](S& s) -> auto& { return s.columnWidths[10]; },
-          {columnWidth<10>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::DimensionsColumnWidth, luciole::kDetailsColumnWidthKeys[11],
-          [](S& s) -> auto& { return s.columnWidths[11]; },
-          {columnWidth<11>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::DurationColumnWidth, luciole::kDetailsColumnWidthKeys[12],
-          [](S& s) -> auto& { return s.columnWidths[12]; },
-          {columnWidth<12>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::BitRateColumnWidth, luciole::kDetailsColumnWidthKeys[13], [](S& s) -> auto& { return s.columnWidths[13]; },
-          {columnWidth<13>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::AudioCodecColumnWidth, luciole::kDetailsColumnWidthKeys[14],
-          [](S& s) -> auto& { return s.columnWidths[14]; },
-          {columnWidth<14>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::VideoCodecColumnWidth, luciole::kDetailsColumnWidthKeys[15],
-          [](S& s) -> auto& { return s.columnWidths[15]; },
-          {columnWidth<15>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::DatePhotographedColumnWidth, luciole::kDetailsColumnWidthKeys[16],
-          [](S& s) -> auto& { return s.columnWidths[16]; },
-          {columnWidth<16>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::WidthColumnWidth, luciole::kDetailsColumnWidthKeys[17], [](S& s) -> auto& { return s.columnWidths[17]; },
-          {columnWidth<17>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::HeightColumnWidth, luciole::kDetailsColumnWidthKeys[18], [](S& s) -> auto& { return s.columnWidths[18]; },
-          {columnWidth<18>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::OrientationColumnWidth, luciole::kDetailsColumnWidthKeys[19],
-          [](S& s) -> auto& { return s.columnWidths[19]; },
-          {columnWidth<19>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::AlbumColumnWidth, luciole::kDetailsColumnWidthKeys[20], [](S& s) -> auto& { return s.columnWidths[20]; },
-          {columnWidth<20>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::ArtistColumnWidth, luciole::kDetailsColumnWidthKeys[21], [](S& s) -> auto& { return s.columnWidths[21]; },
-          {columnWidth<21>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::GenreColumnWidth, luciole::kDetailsColumnWidthKeys[22], [](S& s) -> auto& { return s.columnWidths[22]; },
-          {columnWidth<22>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::ReleaseYearColumnWidth, luciole::kDetailsColumnWidthKeys[23],
-          [](S& s) -> auto& { return s.columnWidths[23]; },
-          {columnWidth<23>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::TrackColumnWidth, luciole::kDetailsColumnWidthKeys[24], [](S& s) -> auto& { return s.columnWidths[24]; },
-          {columnWidth<24>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::AspectRatioColumnWidth, luciole::kDetailsColumnWidthKeys[25],
-          [](S& s) -> auto& { return s.columnWidths[25]; },
-          {columnWidth<25>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::ColorSpaceColumnWidth, luciole::kDetailsColumnWidthKeys[26],
-          [](S& s) -> auto& { return s.columnWidths[26]; },
-          {columnWidth<26>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::FrameRateColumnWidth, luciole::kDetailsColumnWidthKeys[27],
-          [](S& s) -> auto& { return s.columnWidths[27]; },
-          {columnWidth<27>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::PixelFormatColumnWidth, luciole::kDetailsColumnWidthKeys[28],
-          [](S& s) -> auto& { return s.columnWidths[28]; },
-          {columnWidth<28>, "expected an integer width from 64 to 2048"}
-      ),
-      describe(
-          P::ThumbnailPolicy, "thumbnail_policy", [](S& s) -> auto& { return s.thumbnails.policy; },
-          {kThumbnailPolicies}
-      ),
+#define X(Kind, field, name, label, glyph, defaultWidth, shown)                                                        \
+  describe(                                                                                                            \
+      P::Kind##ColumnWidth, name "_column_width",                                                                      \
+      [](S& s) -> auto& { return s.columnWidths[columnWidthIndex(luciole::DetailsColumn::Kind)]; },                    \
+      {columnWidth<columnWidthIndex(luciole::DetailsColumn::Kind)>, "expected an integer width from 64 to 2048"}       \
+  ),
+      LUCIOLE_DETAILS_COLUMNS(X)
+#undef X
+          describe(
+              P::ThumbnailPolicy, "thumbnail_policy", [](S& s) -> auto& { return s.thumbnails.policy; },
+              {kThumbnailPolicies}
+          ),
       describe(
           P::ThumbnailMaxFileMib, "thumbnail_max_file_mib", [](S& s) -> auto& { return s.thumbnails.maxFileMiB; },
           {between<1, 1024>, "expected an integer from 1 to 1024"}
