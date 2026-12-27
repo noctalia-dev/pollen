@@ -2,10 +2,10 @@
 
 #include "browser/directory_model.h"
 #include "browser/folder_measures.h"
+#include "browser/folder_mount.h"
 #include "browser/visit_history.h"
 #include "fs/background_job.h"
 #include "fs/cancel_token.h"
-#include "fs/location_mount.h"
 #include "fs/native_listing.h"
 #include "fs/recursive_search.h"
 #include "fs/transfer_types.h"
@@ -18,7 +18,7 @@ namespace luciole {
   class FolderViewService;
   struct TreeRowInfo;
 
-  class BrowserController {
+  class BrowserController final : FolderMountHost {
   public:
     BrowserController(
         SortOptions sort, bool showHidden, bool showBackups = true, DirectorySession::MediaFactsCheck mediaFacts = {},
@@ -92,7 +92,7 @@ namespace luciole {
     void refreshIfStale();
     // Rechecks local symlink targets in the current folder and expanded tree branches after mounts change.
     void recheckLinks();
-    MountInteraction* mountInteraction() const;
+    MountInteraction* mountInteraction() const { return m_mount.interaction(); }
     void stop();
     void toggleHidden();
     void setShowBackups(bool showBackups);
@@ -138,10 +138,11 @@ namespace luciole {
     guint m_groupDateTimer = 0;
     void advanceContext();
     void sessionChanged();
-    void mountLocation(const Location& location, bool mountable = false);
     void activateMountable(const Location& location);
-    std::unique_ptr<LocationMount> m_mount;
-    bool m_mountAttempted = false;
+    void mountPromptChanged() override { notify(); }
+    void mountStarted() override;
+    void mountFinished(std::expected<Location, FileError> result) override;
+    FolderMount m_mount{*this};
     void notify() const;
     void publish(DirectorySnapshot snapshot);
     void showMessage(std::string message);

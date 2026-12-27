@@ -117,7 +117,7 @@ luciole::BrowserController::~BrowserController() {
     g_source_remove(m_groupDateTimer);
   }
   m_lifetime.reset();
-  m_mount.reset();
+  m_mount.cancel();
   m_history.cancelRequests();
   m_locationToken.cancel();
   cancelSearchTimeout();
@@ -132,10 +132,7 @@ luciole::BrowserController::~BrowserController() {
 }
 
 void luciole::BrowserController::advanceContext() {
-  if (m_mount) {
-    m_mount->cancel();
-  }
-  m_mountAttempted = false;
+  m_mount.cancel();
   m_pendingMetadata.clear();
   m_history.cancelRequests();
   cancelSearchTimeout();
@@ -240,6 +237,71 @@ void luciole::BrowserController::open(const Location& location) {
   m_history.save(m_model, m_query, m_captureViewport);
   m_history.add(destination, m_defaults);
   loadVisit();
+}
+
+void luciole::BrowserController::openDrive(
+    DriveMonitor& drives, const std::string& key, std::function<void(std::string)> done
+) {
+  m_mount.openDrive(drives, key, [this, done = std::move(done)](std::expected<Location, FileError> result) {
+    if (result) {
+      open(*result);
+      done({});
+    } else {
+      notify();
+      done(result.error().kind == FileErrorKind::Cancelled ? std::string{} : result.error().message);
+    }
+  });
+}
+
+void luciole::BrowserController::activateMountable(const Location& location) {
+  if (waitForVisitMetadata([this, location] { activateMountable(location); })) {
+    return;
+  }
+  open(location);
+  m_switchingSources = true;
+  m_session.cancel();
+  m_switchingSources = false;
+  m_mount.start(location, true);
+}
+
+void luciole::BrowserController::mountStarted() {
+  auto snapshot = m_session.snapshot();
+  snapshot.status = DirectoryStatus::Loading;
+  snapshot.error.reset();
+  publish(std::move(snapshot));
+}
+
+void luciole::BrowserController::mountFinished(std::expected<Location, FileError> result) {
+  if (!result) {
+    auto snapshot = m_session.snapshot();
+    snapshot.status =
+        result.error().kind == FileErrorKind::Cancelled ? DirectoryStatus::Cancelled : DirectoryStatus::Error;
+    snapshot.error = std::move(result.error());
+    publish(std::move(snapshot));
+    return;
+  }
+  if (m_history.current().location != *result) {
+    m_history.current().location = *result;
+    m_session.open(*result);
+  } else {
+    m_session.refresh();
+  }
+  if (!m_query.empty() && m_searchRecursive) {
+    startSearch();
+  }
+}
+
+void luciole::BrowserController::sessionChanged() {
+  if (m_switchingSources) {
+    return;
+  }
+  const auto& snapshot = m_session.snapshot();
+  if (m_mount.mountUnlisted(snapshot)) {
+    return;
+  }
+  if (m_query.empty() || !m_searchRecursive) {
+    publish(snapshot);
+  }
 }
 
 std::optional<luciole::Location> luciole::BrowserController::resolveText(const std::string& text) {
@@ -372,10 +434,7 @@ bool luciole::BrowserController::up() {
 }
 
 void luciole::BrowserController::refresh() {
-  if (m_mount) {
-    m_mount->cancel();
-  }
-  m_mountAttempted = false;
+  m_mount.cancel();
   m_stale = false;
   m_staleMetadata = false;
   m_message.clear();
