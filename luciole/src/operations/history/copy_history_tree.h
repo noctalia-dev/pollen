@@ -1,14 +1,21 @@
 #pragma once
 
+#include "fs/location.h"
 #include "operations/history/history_revisions.h"
 #include "operations/transfer/transfer_copy.h"
 
+#include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace luciole {
+  // The names leading from `ancestor` to `location`, empty for `ancestor` itself. Nothing when
+  // `location` is elsewhere or too deep.
+  std::optional<std::vector<std::string>> pathBelow(const Location& ancestor, Location location);
   // Compose and reverse recorded child publications in bounded tree proofs.
   class CopyHistoryTree {
   public:
@@ -43,5 +50,11 @@ namespace luciole {
     );
     transfer::Tree m_tree;
     ChangedFolders m_changedFolders;
+  };
+  // A folder's contents when it arrived and after the job's later effects inside it.
+  struct MoveTrees {
+    std::shared_ptr<const transfer::Tree> before, after;
+    CopyHistoryTree::ChangedFolders changed;
+    bool complete = false;
   };
 } // namespace luciole

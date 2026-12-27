@@ -1,68 +1,185 @@
+#include "operations/history/move_sequence.h"
+
+#include "fs/file_error.h"
+#include "fs/posix_fd.h"
 #include "i18n/i18n.h"
+#include "operations/history/copy_history_tree.h"
 #include "operations/history/copy_receipt.h"
 #include "operations/history/history_revisions.h"
-#include "operations/history/move_history_internal.h"
 
 #include <algorithm>
-#include <cerrno>
 #include <fcntl.h>
-#include <optional>
+#include <map>
 #include <set>
-#include <unistd.h>
+#include <string>
+#include <utility>
 
 namespace {
-  void check(const luciole::CancelToken& token) {
+  using namespace luciole;
+  void check(const CancelToken& token) {
     if (token.cancelled()) {
-      luciole::throwFileError(luciole::FileErrorKind::Cancelled, i18n::tr("transfer.move-sequence.cancelled"));
+      throwFileError(FileErrorKind::Cancelled, i18n::tr("transfer.move-sequence.cancelled"));
     }
   }
-  std::optional<std::vector<std::string>> relative(const luciole::Location& root, luciole::Location child) {
-    std::vector<std::string> path;
-    for (unsigned depth = 0; depth <= 64; ++depth) {
-      if (root == child) {
-        std::ranges::reverse(path);
-        return path;
-      }
-      const auto parent = child.parent();
-      const auto name = child.basename();
-      if (!parent || !name) {
-        break;
-      }
-      path.push_back(*name);
-      child = *parent;
+  void checkReplay(const CancelToken& token) {
+    if (token.cancelled()) {
+      throwFileError(FileErrorKind::Cancelled, i18n::tr("transfer.move-undo.cancelled"));
     }
-    return {};
   }
-  void countTree(
-      const luciole::transfer::Tree& tree, std::size_t& remaining, const luciole::CancelToken& token, unsigned depth = 0
-  ) {
+  void countTree(const transfer::Tree& tree, std::size_t& remaining, const CancelToken& token, unsigned depth = 0) {
     check(token);
     if (!remaining || depth > 64) {
-      luciole::throwFileError(luciole::FileErrorKind::Unsupported, i18n::tr("transfer.move-sequence.tree-limit"));
+      throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.move-sequence.tree-limit"));
     }
     --remaining;
     for (const auto& child : tree.children) {
       countTree(child, remaining, token, depth + 1);
     }
   }
-  luciole::Fd directory(int item) {
-    return luciole::checkedFd(
-        ::open(("/proc/self/fd/" + std::to_string(item)).c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC)
-    );
+  Fd directory(int item) {
+    return checkedFd(::open(("/proc/self/fd/" + std::to_string(item)).c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+  }
+  // Finds the folders around `effect` inside the job's own moved, displaced and merged folders, wherever those are now.
+  MoveParents sequenceParents(
+      const move_sequence::Effects& effects, const MoveEffect& effect, const MoveParents& folderParents,
+      const CancelToken& token
+  ) {
+    auto result = folderParents;
+    const auto bind = [&](const Location& location, int held) {
+      const auto logical = *location.parent();
+      const auto tryRoot = [&](const Location& root, int item) {
+        check(token);
+        const auto path = pathBelow(root, logical);
+        if (!path) {
+          return false;
+        }
+        try {
+          auto actual = directory(item);
+          for (const auto& name : *path) {
+            check(token);
+            actual = transfer::directory(actual.get(), name);
+          }
+          if (sameIdentity(statFd(actual.get()), statFd(held))) {
+            result[logical.uri()] = held;
+            return true;
+          }
+        } catch (const FileErrorException& error) {
+          if (error.error().kind != FileErrorKind::Missing && error.error().kind != FileErrorKind::NotDirectory) {
+            throw;
+          }
+        }
+        return false;
+      };
+      for (const auto& other : effects) {
+        if (S_ISDIR(other->revision().st_mode)
+            && tryRoot(other->reversed() ? other->source() : other->destination(), other->item())) {
+          return;
+        }
+        if (other->previous()
+            && S_ISDIR(other->previous()->tree()->metadata.st_mode)
+            && tryRoot(other->previous()->destination(), other->previous()->item())) {
+          return;
+        }
+      }
+    };
+    bind(effect.source(), effect.sourceParent());
+    bind(effect.destination(), effect.destinationParent());
+    if (effect.previous()) {
+      bind(effect.previous()->destination(), effect.previous()->parent());
+    }
+    return result;
+  }
+  // The displaced item of `effect` with its contents from before or after the job's effects inside it.
+  std::shared_ptr<const CopyEffect> displacedVersion(
+      const MoveEffect& effect, bool before, HistoryRevisions& revisions, const CancelToken& token,
+      const MoveParents& bindings
+  ) {
+    const auto& previous = effect.previous();
+    if (!effect.previousTrees()) {
+      previous->validate(token, bindings);
+      return previous;
+    }
+    const auto& trees = *effect.previousTrees();
+    CopyHistoryTree draft(*(before ? trees.before : trees.after), trees.changed);
+    auto fd = directory(previous->item());
+    auto tree = std::make_shared<const transfer::Tree>(draft.finish(fd.get(), ".", revisions, token));
+    return previous->withTree(std::move(tree), token, bindings);
   }
 } // namespace
 
-bool luciole::MoveReceipt::needsSequence(
-    const std::vector<std::shared_ptr<const MoveEffect>>& effects, const CancelToken& token
+luciole::move_sequence::Effects luciole::move_sequence::compose(
+    const Effects& effects, bool refresh, const CancelToken& token,
+    const std::vector<std::shared_ptr<const CopyEffect>>& copies
 ) {
+  auto result = effects;
+  std::size_t remaining = 16384;
+  for (std::size_t i = 0; i < effects.size(); ++i) {
+    const auto& effect = effects[i];
+    if (!effect->trees() || (effect->trees()->complete && !refresh && copies.empty())) {
+      continue;
+    }
+    CopyHistoryTree draft(*effect->trees()->before);
+    for (std::size_t j = i + 1; j < effects.size(); ++j) {
+      const auto& child = effects[j];
+      const auto path = pathBelow(effect->destination(), child->destination());
+      checkReplay(token);
+      if (!path) {
+        if (pathBelow(child->destination(), effect->destination())) {
+          break; // A later replacement carries this version into retained storage.
+        }
+        continue;
+      }
+      if (path->empty() && child->previous()) {
+        break;
+      }
+      if (path->empty() || child->retained() || child->reversed()) {
+        throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.move-undo.ancestor-no-history"));
+      }
+      const transfer::Tree leaf{.name = "item", .metadata = child->revision(), .children = {}};
+      if (S_ISDIR(child->revision().st_mode) && !child->trees()) {
+        throwFileError(FileErrorKind::Changed, i18n::tr("transfer.move-undo.overlap-no-proof"));
+      }
+      // Physical predecessors validate in whole-action preflight, including retained-parent bindings.
+      draft.replace(
+          *path, child->trees() ? *child->trees()->before : leaf,
+          child->previous() ? child->previous()->tree().get() : nullptr, *effect->revisions(), token
+      );
+    }
+    for (const auto& copied : copies) {
+      checkReplay(token);
+      const auto path = pathBelow(effect->destination(), copied->destination());
+      if (!path) {
+        continue;
+      }
+      if (path->empty()) {
+        throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.move-undo.mixed-parent"));
+      }
+      draft.replace(
+          *path, *copied->tree(), copied->previous() ? copied->previous()->tree().get() : nullptr, *effect->revisions(),
+          token
+      );
+    }
+    auto trees = std::make_shared<MoveTrees>(*effect->trees());
+    trees->changed = draft.changedFolders();
+    const auto folder = directory(effect->item());
+    trees->after = std::make_shared<const transfer::Tree>(
+        draft.finish(folder.get(), ".", *effect->revisions(), token, &remaining)
+    );
+    trees->complete = true;
+    result[i] = effect->withTrees(std::move(trees));
+  }
+  return result;
+}
+
+bool luciole::move_sequence::needed(const Effects& effects, const CancelToken& token) {
   for (std::size_t i = 0; i < effects.size(); ++i) {
     check(token);
     const auto& effect = effects[i];
-    if (effect->m_reversed || !effect->m_previous || !S_ISDIR(effect->m_previous->m_tree->metadata.st_mode)) {
+    if (effect->reversed() || !effect->previous() || !S_ISDIR(effect->previous()->tree()->metadata.st_mode)) {
       continue;
     }
     for (std::size_t j = 0; j < i; ++j) {
-      if (const auto path = relative(effect->m_destination, effects[j]->m_destination); path && !path->empty()) {
+      if (const auto path = pathBelow(effect->destination(), effects[j]->destination()); path && !path->empty()) {
         return true;
       }
     }
@@ -70,38 +187,36 @@ bool luciole::MoveReceipt::needsSequence(
   return false;
 }
 
-std::vector<std::shared_ptr<const luciole::MoveEffect>> luciole::MoveReceipt::checkpoint(
-    const std::vector<std::shared_ptr<const MoveEffect>>& effects, const Location& destination, std::size_t& remaining,
-    const CancelToken& token, const std::vector<std::shared_ptr<const MoveFolder>>& folders
+luciole::move_sequence::Effects luciole::move_sequence::checkpoint(
+    const Effects& effects, const Location& destination, std::size_t& remaining, const CancelToken& token,
+    const std::vector<std::shared_ptr<const MoveFolder>>& folders
 ) {
   const bool affected = std::ranges::any_of(effects, [&](const auto& effect) {
-    const auto path = relative(destination, effect->m_destination);
+    const auto path = pathBelow(destination, effect->destination());
     return path && !path->empty();
   });
   if (!affected) {
     return effects;
   }
-  MoveReceipt proof;
-  proof.m_effects = effects;
-  proof.m_folders = folders;
+  MoveParents folderParents;
+  for (const auto& folder : folders) {
+    folder->addTo(folderParents);
+  }
   auto result = effects;
   for (auto& effect : result) {
-    const auto path = relative(destination, effect->m_destination);
-    if (!path || effect->m_trees || !S_ISDIR(effect->m_revision.st_mode)) {
+    const auto path = pathBelow(destination, effect->destination());
+    if (!path || effect->trees() || !S_ISDIR(effect->revision().st_mode)) {
       continue;
     }
-    const auto bindings = proof.sequenceParents(*effect, token);
+    const auto bindings = sequenceParents(effects, *effect, folderParents, token);
     const auto retained = std::ranges::find_if(effects, [&](const auto& other) {
-      return other->m_previous
-          && sameIdentity(statFd(other->m_previous->item()), statFd(effect->m_identity->item.get()));
+      return other->previous() && sameIdentity(statFd(other->previous()->item()), statFd(effect->item()));
     });
     if (retained != effects.end()) {
-      (*retained)->m_previous->validate(token, bindings);
+      (*retained)->previous()->validate(token, bindings);
       auto trees = std::make_shared<MoveTrees>();
-      trees->before = trees->after = (*retained)->m_previous->m_tree;
-      auto next = std::shared_ptr<MoveEffect>(new MoveEffect(*effect));
-      next->m_trees = std::move(trees);
-      effect = std::move(next);
+      trees->before = trees->after = (*retained)->previous()->tree();
+      effect = effect->withTrees(std::move(trees));
     } else {
       effect = effect->captureContents(remaining, token, bindings);
     }
@@ -109,160 +224,90 @@ std::vector<std::shared_ptr<const luciole::MoveEffect>> luciole::MoveReceipt::ch
   return compose(result, true, token);
 }
 
-std::vector<std::shared_ptr<const luciole::MoveEffect>> luciole::MoveReceipt::prepareSequence(
-    const std::vector<std::shared_ptr<const MoveEffect>>& effects, const CancelToken& token
-) {
+luciole::move_sequence::Effects luciole::move_sequence::prepare(const Effects& effects, const CancelToken& token) {
   auto result = compose(effects, true, token);
   std::size_t remaining = 16384;
   for (std::size_t i = 0; i < result.size(); ++i) {
     check(token);
     const auto& effect = result[i];
-    if (!effect->m_previous || !S_ISDIR(effect->m_previous->m_tree->metadata.st_mode)) {
+    if (!effect->previous() || !S_ISDIR(effect->previous()->tree()->metadata.st_mode)) {
       continue;
     }
-    CopyHistoryTree draft(*effect->m_previous->m_tree);
+    CopyHistoryTree draft(*effect->previous()->tree());
     for (std::size_t j = i; j > 0; --j) {
       check(token);
       const auto& earlier = result[j - 1];
-      if (relative(earlier->m_destination, effect->m_destination)) {
+      if (pathBelow(earlier->destination(), effect->destination())) {
         break; // This version arrived with that earlier ancestor, not with the job's initial destination.
       }
-      const auto path = relative(effect->m_destination, earlier->m_destination);
+      const auto path = pathBelow(effect->destination(), earlier->destination());
       if (!path || path->empty()) {
         continue;
       }
-      const transfer::Tree leaf{.name = "item", .metadata = earlier->m_revision, .children = {}};
-      if (S_ISDIR(earlier->m_revision.st_mode) && !earlier->m_trees) {
+      const transfer::Tree leaf{.name = "item", .metadata = earlier->revision(), .children = {}};
+      if (S_ISDIR(earlier->revision().st_mode) && !earlier->trees()) {
         throwFileError(FileErrorKind::Changed, i18n::tr("transfer.move-sequence.no-ancestor-proof"));
       }
       draft.rewind(
-          *path, earlier->m_trees ? *earlier->m_trees->before : leaf,
-          earlier->m_previous ? earlier->m_previous->m_tree.get() : nullptr, *effect->m_identity->revisions, token
+          *path, earlier->trees() ? *earlier->trees()->before : leaf,
+          earlier->previous() ? earlier->previous()->tree().get() : nullptr, *effect->revisions(), token
       );
     }
     countTree(draft.tree(), remaining, token);
     auto trees = std::make_shared<MoveTrees>();
     trees->before = std::make_shared<const transfer::Tree>(draft.tree());
-    trees->after = effect->m_previous->m_tree;
+    trees->after = effect->previous()->tree();
     trees->changed = draft.changedFolders();
     trees->complete = true;
-    auto next = std::shared_ptr<MoveEffect>(new MoveEffect(*effect));
-    next->m_previousTrees = std::move(trees);
-    result[i] = std::move(next);
+    result[i] = effect->withPreviousTrees(std::move(trees));
   }
   return result;
 }
 
-luciole::MoveParents luciole::MoveReceipt::sequenceParents(const MoveEffect& effect, const CancelToken& token) const {
-  auto result = parents(token);
-  const auto bind = [&](const Location& location, int held) {
-    const auto logical = *location.parent();
-    const auto tryRoot = [&](const Location& root, int item) {
-      check(token);
-      const auto path = relative(root, logical);
-      if (!path) {
-        return false;
-      }
-      try {
-        auto actual = directory(item);
-        for (const auto& name : *path) {
-          check(token);
-          actual = transfer::directory(actual.get(), name);
-        }
-        if (sameIdentity(statFd(actual.get()), statFd(held))) {
-          result[logical.uri()] = held;
-          return true;
-        }
-      } catch (const FileErrorException& error) {
-        if (error.error().kind != FileErrorKind::Missing && error.error().kind != FileErrorKind::NotDirectory) {
-          throw;
-        }
-      }
-      return false;
-    };
-    for (const auto& other : m_effects) {
-      if (S_ISDIR(other->m_revision.st_mode)
-          && tryRoot(other->m_reversed ? other->m_source : other->m_destination, other->m_identity->item.get())) {
-        return;
-      }
-      if (other->m_previous
-          && S_ISDIR(other->m_previous->m_tree->metadata.st_mode)
-          && tryRoot(other->m_previous->m_destination, other->m_previous->item())) {
-        return;
-      }
-    }
-  };
-  bind(effect.m_source, effect.sourceParent());
-  bind(effect.m_destination, effect.destinationParent());
-  if (effect.m_previous) {
-    bind(effect.m_previous->m_destination, effect.m_previous->parent());
-  }
-  return result;
+std::shared_ptr<const luciole::MoveEffect> luciole::move_sequence::replayed(
+    const std::shared_ptr<const MoveEffect>& effect, HistoryRevisions& revisions, const CancelToken& token
+) {
+  return effect->previous() ? effect->withPrevious(displacedVersion(*effect, false, revisions, token, {})) : effect;
 }
 
-std::shared_ptr<const luciole::CopyEffect> luciole::MoveReceipt::sequencePrevious(
-    const MoveEffect& effect, bool before, const CancelToken& token, const MoveParents& bindings
-) const {
-  const auto& previous = effect.m_previous;
-  if (!effect.m_previousTrees) {
-    previous->validate(token, bindings);
-    return previous;
-  }
-  const auto& trees = *effect.m_previousTrees;
-  CopyHistoryTree draft(*(before ? trees.before : trees.after), trees.changed);
-  auto fd = directory(previous->item());
-  auto tree = std::make_shared<const transfer::Tree>(draft.finish(fd.get(), ".", *m_revisions, token));
-  return previous->withTree(std::move(tree), token, bindings);
-}
-
-std::shared_ptr<const luciole::MoveEffect>
-luciole::MoveReceipt::replayEffect(const std::shared_ptr<const MoveEffect>& effect, const CancelToken& token) const {
-  if (!m_sequence || !effect->m_previous) {
-    return effect;
-  }
-  auto next = std::shared_ptr<MoveEffect>(new MoveEffect(*effect));
-  next->m_previous = sequencePrevious(*effect, false, token, {});
-  return next;
-}
-
-void luciole::MoveReceipt::validateSequence(const CancelToken& token) const {
-  validateFolders(parents(token), token);
+void luciole::move_sequence::validate(
+    const Effects& effects, const MoveParents& folderParents, bool undone, HistoryRevisions& revisions,
+    const CancelToken& token
+) {
   std::set<HistoryRevisions::Key> incoming;
   std::map<HistoryRevisions::Key, std::shared_ptr<const CopyEffect>> hidden;
-  for (const auto& effect : m_effects) {
-    const auto stamp = statFd(effect->m_identity->item.get());
+  for (const auto& effect : effects) {
+    const auto stamp = statFd(effect->item());
     incoming.emplace(stamp.st_dev, stamp.st_ino);
-    if (effect->m_previous && effect->m_previous->m_hidden) {
-      const auto previous = statFd(effect->m_previous->item());
-      hidden[{previous.st_dev, previous.st_ino}] = effect->m_previous;
+    if (effect->previous() && effect->previous()->hidden()) {
+      const auto previous = statFd(effect->previous()->item());
+      hidden[{previous.st_dev, previous.st_ino}] = effect->previous();
     }
   }
-  for (const auto& effect : m_effects) {
+  for (const auto& effect : effects) {
     check(token);
-    const auto bindings = sequenceParents(*effect, token);
-    const auto stamp = statFd(effect->m_identity->item.get());
+    const auto bindings = sequenceParents(effects, *effect, folderParents, token);
+    const auto stamp = statFd(effect->item());
     const auto retained = hidden.find({stamp.st_dev, stamp.st_ino});
     if (retained != hidden.end()) {
       retained->second->validate(token, bindings);
-      if (effect->m_trees) {
-        CopyHistoryTree proof(*effect->m_trees->after, effect->m_trees->changed);
-        auto fd = directory(effect->m_identity->item.get());
-        (void)proof.finish(fd.get(), ".", *m_revisions, token);
+      if (effect->trees()) {
+        CopyHistoryTree proof(*effect->trees()->after, effect->trees()->changed);
+        auto fd = directory(effect->item());
+        (void)proof.finish(fd.get(), ".", revisions, token);
       } else {
-        m_revisions->validate(effect->m_revision, stamp);
+        revisions.validate(effect->revision(), stamp);
       }
     } else {
-      auto standalone = *effect;
-      standalone.m_previous.reset();
-      standalone.validate(effect->m_revision, bindings, false, token);
+      effect->withPrevious({})->validate(effect->revision(), bindings, false, token);
     }
-    if (effect->m_previous) {
-      const auto previous = statFd(effect->m_previous->item());
+    if (effect->previous()) {
+      const auto previous = statFd(effect->previous()->item());
       if (!incoming.contains({previous.st_dev, previous.st_ino})) {
-        (void)sequencePrevious(*effect, m_undone, token, bindings);
+        (void)displacedVersion(*effect, undone, revisions, token, bindings);
       }
     }
-    if (!effect->m_reversed || !effect->m_previous) {
+    if (!effect->reversed() || !effect->previous()) {
       effect->requireVacant(bindings);
     }
   }

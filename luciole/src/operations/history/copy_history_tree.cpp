@@ -17,6 +17,28 @@ namespace {
   }
 } // namespace
 
+std::optional<std::vector<std::string>> luciole::pathBelow(const Location& ancestor, Location location) {
+  // Cheap rejection first: the walk below builds a GFile per level and callers run it pairwise.
+  if (location != ancestor && !location.isInside(ancestor)) {
+    return std::nullopt;
+  }
+  std::vector<std::string> path;
+  while (path.size() <= 64) {
+    if (location == ancestor) {
+      std::ranges::reverse(path);
+      return path;
+    }
+    const auto parent = location.parent();
+    const auto name = location.basename();
+    if (!parent || !name) {
+      break;
+    }
+    path.push_back(*name);
+    location = *parent;
+  }
+  return std::nullopt;
+}
+
 void luciole::CopyHistoryTree::metadata(
     const struct stat& expected, const struct stat& actual, const HistoryRevisions& revisions
 ) const {

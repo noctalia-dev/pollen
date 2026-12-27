@@ -13,6 +13,7 @@
 #include "operations/history/copy_receipt.h"
 #include "operations/history/history_revisions.h"
 #include "operations/history/move_receipt.h"
+#include "operations/history/move_sequence.h"
 #include "operations/history/operation_history.h"
 #include "operations/transfer/provider_transfer.h"
 #include "operations/transfer/transfer_copy.h"
@@ -1166,7 +1167,7 @@ namespace {
               for (const auto& folder : retainedFolders) {
                 folders.push_back(folder.effect);
               }
-              moves = MoveReceipt::checkpoint(moves, targetLocation, remaining, token, folders);
+              moves = move_sequence::checkpoint(moves, targetLocation, remaining, token, folders);
               auto proof = MoveEffect::prepareReplacement(
                   source.location, targetLocation, source.parent.get(), target, remaining, token, revisions,
                   retention(*targetLocation.parent(), target)

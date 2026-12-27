@@ -31,27 +31,6 @@ namespace {
       luciole::throwFileError(luciole::FileErrorKind::Cancelled, i18n::tr("transfer.copy-undo.cancelled"));
     }
   }
-  std::optional<std::vector<std::string>> relativePath(const luciole::Location& ancestor, luciole::Location location) {
-    // Cheap rejection first: the walk below builds a GFile per level and callers run it pairwise.
-    if (location != ancestor && !location.isInside(ancestor)) {
-      return std::nullopt;
-    }
-    std::vector<std::string> path;
-    while (path.size() <= 64) {
-      if (location == ancestor) {
-        std::ranges::reverse(path);
-        return path;
-      }
-      const auto parent = location.parent();
-      const auto name = location.basename();
-      if (!parent || !name) {
-        break;
-      }
-      path.push_back(*name);
-      location = *parent;
-    }
-    return std::nullopt;
-  }
   bool invalidates(const luciole::FileError& error) {
     return error.kind == luciole::FileErrorKind::Changed
         || error.kind == luciole::FileErrorKind::Missing
@@ -452,7 +431,7 @@ std::vector<std::shared_ptr<const luciole::CopyEffect>> luciole::CopyReceipt::ch
                                   if (!effect->m_destination.uri().starts_with(prefix)) {
                                     return false;
                                   }
-                                  const auto path = relativePath(destination, effect->m_destination);
+                                  const auto path = pathBelow(destination, effect->m_destination);
                                   return path && !path->empty();
                                 });
   if (!replacesChildren) {
@@ -479,7 +458,7 @@ std::shared_ptr<const luciole::CopyEffect> luciole::CopyReceipt::restoreParent(
     std::map<std::string, int> parents;
     for (const auto& child : children) {
       check(token);
-      const auto path = relativePath(effect->m_destination, child->m_destination);
+      const auto path = pathBelow(effect->m_destination, child->m_destination);
       if (!path || path->empty() || child->m_hidden) {
         throwFileError(FileErrorKind::Changed, i18n::tr("transfer.copy-undo.invalid-child"));
       }
@@ -605,7 +584,7 @@ std::shared_ptr<const luciole::CopyReceipt> luciole::CopyReceipt::capture(
       std::vector<bool> removed(result->m_effects.size(), false);
       for (std::size_t index = 0; index < result->m_effects.size(); ++index) {
         auto& child = result->m_effects[index];
-        const auto targetPath = relativePath(effect->m_destination, child->m_destination);
+        const auto targetPath = pathBelow(effect->m_destination, child->m_destination);
         if (!targetPath || targetPath->empty()) {
           continue;
         }
