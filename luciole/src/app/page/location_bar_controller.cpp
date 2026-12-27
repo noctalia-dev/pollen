@@ -4,6 +4,7 @@
 #include "app/page/location_bar_controller.h"
 #include "app/page/menu_controller.h"
 #include "app/page/page_context.h"
+#include "app/page/reveal_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/location_presentation.h"
 #include "config/keybinds.h"
@@ -86,7 +87,7 @@ std::unique_ptr<Flex> LocationBarController::buildLocationArea() {
                [this](const std::string& text) {
                  m_locationInvalid =
                      !m_page.locationBrowser().openTypedText(text, [this](const luciole::Location& file) {
-                       m_page.revealOnReload({file});
+                       m_page.reveals().onReload({file});
                      });
                  if (!m_locationInvalid) {
                    endLocationEdit(true);

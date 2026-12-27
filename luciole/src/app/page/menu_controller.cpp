@@ -10,6 +10,7 @@
 #include "app/page/properties_controller.h"
 #include "app/page/rename_controller.h"
 #include "app/page/submenu_controller.h"
+#include "app/page/toolbar_controller.h"
 #include "app/page/transfer_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/location_presentation.h"
@@ -964,7 +965,7 @@ void MenuController::openToolbarMenu(const LayoutRect& anchor, luciole::ToolbarI
   constexpr int kMoveLeft = 1, kMoveRight = 2, kResetOrder = 3, kFirstToggle = 10;
   const auto& settings = m_page.settings();
   const int left = Style::rtl() ? 1 : -1;
-  const auto shown = [this](ToolbarItem candidate) { return m_page.toolbarItemShown(candidate); };
+  const auto shown = [this](ToolbarItem candidate) { return m_page.toolbar().itemShown(candidate); };
   const auto moved = [&settings, item, shown](int direction) {
     return luciole::moveToolbarItem(settings.toolbarOrder, item, direction, shown);
   };
@@ -1230,7 +1231,7 @@ void MenuController::showActionMenu(
           m_page.focusFileList();
         }
       },
-      anchor.value_or(m_page.menuAnchor()), true
+      anchor.value_or(m_page.toolbar().menuAnchor()), true
   );
 }
 
@@ -1335,6 +1336,6 @@ void MenuController::openMenu() {
           m_page.dispatchAction(*action, request);
         }
       },
-      m_page.menuAnchor(), true
+      m_page.toolbar().menuAnchor(), true
   );
 }

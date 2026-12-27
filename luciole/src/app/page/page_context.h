@@ -31,7 +31,9 @@ class InputDispatcher;
 class MillerView;
 class OperationJob;
 class PageJobs;
+class RevealController;
 class TextInputClient;
+class ToolbarController;
 class VirtualGridView;
 
 // The part of BrowserPage that feature controllers use. BrowserPage implements it.
@@ -82,8 +84,8 @@ public:
   virtual void actionError(std::string message) = 0;
   // Replaces the status bar message without scheduling a page sync, for code that runs before one anyway.
   virtual void setActionMessage(std::string message) = 0;
-  // Selects `targets` once the current folder reloads.
-  virtual void revealOnReload(std::vector<luciole::Location> targets) = 0;
+  // Selects files once their folder has loaded.
+  virtual RevealController& reveals() = 0;
   // The file jobs this page starts and owns.
   virtual PageJobs& jobs() = 0;
   // Cancels a file or place drag in progress.
@@ -129,12 +131,7 @@ public:
   virtual void requestWorkspace(
       WorkspaceCommand command, std::optional<luciole::Location> location, std::optional<luciole::ActionRequest> pending
   ) = 0;
-  // Scene rectangle of the view options button.
-  virtual LayoutRect menuAnchor() const = 0;
-  // The toolbar's parent folder button.
-  virtual Node& upButton() = 0;
-  // True while the toolbar shows `item`.
-  virtual bool toolbarItemShown(luciole::ToolbarItem item) const = 0;
+  virtual ToolbarController& toolbar() = 0;
   // Syncs the page to its browser on the next frame.
   virtual void requestSync() = 0;
   // Last pointer position on the page surface.

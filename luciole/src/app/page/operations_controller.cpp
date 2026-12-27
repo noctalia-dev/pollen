@@ -3,6 +3,7 @@
 #include "app/operation_hub.h"
 #include "app/page/active_popup.h"
 #include "app/page/page_context.h"
+#include "app/page/toolbar_controller.h"
 #include "clipboard/text_clipboard.h"
 #include "i18n/i18n.h"
 #include "platform/desktop_integration.h"
@@ -56,7 +57,7 @@ void OperationsController::setButtonMode(luciole::OperationsButton mode) {
 }
 
 LayoutRect OperationsController::popupAnchor() const {
-  return m_button->visible() ? sceneRect(*m_button) : m_page.menuAnchor();
+  return m_button->visible() ? sceneRect(*m_button) : m_page.toolbar().menuAnchor();
 }
 
 void OperationsController::markDirty() {

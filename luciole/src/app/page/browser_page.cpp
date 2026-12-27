@@ -75,22 +75,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace {
-
-  // Hosts one child at its own size and catches the clicks the child leaves, including those on disabled buttons,
-  // whose own input is off.
-  class FallbackClickArea final : public InputArea {
-  protected:
-    LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override {
-      return children().front()->measure(renderer, constraints);
-    }
-    void doArrange(Renderer& renderer, const LayoutRect& rect) override {
-      setPosition(rect.x, rect.y);
-      setSize(rect.width, rect.height);
-      children().front()->arrange(renderer, {0.0F, 0.0F, rect.width, rect.height});
-    }
-  };
-} // namespace
+namespace {} // namespace
 
 BrowserPage::BrowserPage(
     WaylandConnection& connection, RenderContext& renderer, TextInputService& textInput,
@@ -118,17 +103,13 @@ BrowserPage::BrowserPage(
     m_savedSettings = m_preferences.settings()->browser;
   }
   m_miller.setMediaFactsCheck(&luciole::probeEntryMediaFacts);
-  m_gridZoom = static_cast<std::size_t>(
-      std::ranges::find(luciole::kGridIconSizes, settings.gridIconSize) - luciole::kGridIconSizes.begin()
-  );
+  m_zoom.load(settings);
   browser().setViewDefaults(settings.viewMode, settings.gridIconSize);
   m_browser.setFolderViews(m_folderViews);
   m_browser.folderMeasures().setSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
   m_browser.folderMeasures().setSizesEnabled(settings.calculateFolderSizes);
   m_preview.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
   m_preview.setTimeFormat(settings.presentation.timeFormat);
-  m_listIconSize = settings.listIconSize;
-  m_millerIconSize = settings.millerIconSize;
   m_preview.setChangedCallback([this] {
     m_surface->requestLayout();
     m_popup.requestLayout();
@@ -136,7 +117,7 @@ BrowserPage::BrowserPage(
   m_thumbnailClearing = m_thumbnails.clearing();
   m_thumbnailError = m_thumbnails.error();
   m_browser.setCaptureViewport([this] {
-    luciole::BrowseViewport viewport{.mode = m_viewMode, .iconSize = static_cast<int>(gridIconSize())};
+    luciole::BrowseViewport viewport{.mode = m_viewMode, .iconSize = static_cast<int>(m_zoom.gridIconSize())};
     viewport.grouped = !browser().model().groupStarts().empty();
     if (m_list) {
       viewport.vertical = m_list->scrollView().scrollOffset();
@@ -244,7 +225,7 @@ void BrowserPage::focusMiller(std::size_t index, bool reveal) {
   if (changed) {
     m_fileKeys.clearTypeahead();
     m_visitSerial = 0;
-    m_pendingHistoryViewport.reset();
+    m_position.restore(std::nullopt);
     m_fileKeys.resetReveal();
     m_thumbnailContext = 0;
     m_browserDirty = true;
@@ -290,13 +271,6 @@ void BrowserPage::openLaunchLocation(const luciole::Location& location) {
   browser().openLaunchLocation(location, [this](const luciole::Location& archive) {
     m_archiveController.browse(archive);
   });
-}
-
-void BrowserPage::revealItems(std::vector<luciole::Location> items, bool properties) {
-  m_revealTargets = std::move(items);
-  m_revealScannedGeneration.reset();
-  m_revealProperties = properties;
-  focusFileList();
 }
 
 bool BrowserPage::busy() const {
@@ -581,9 +555,9 @@ bool BrowserPage::wantsNativeAliases() const {
 luciole::BrowserSettings BrowserPage::options() const {
   auto value = m_savedSettings;
   value.viewMode = m_viewMode;
-  value.gridIconSize = static_cast<int>(gridIconSize());
-  value.listIconSize = m_listIconSize;
-  value.millerIconSize = m_millerIconSize;
+  value.gridIconSize = static_cast<int>(m_zoom.gridIconSize());
+  value.listIconSize = m_zoom.listSize();
+  value.millerIconSize = m_zoom.millerSize();
   value.columns = m_detailsHeader.columnVisibility();
   value.columnOrder = m_detailsHeader.columnOrder();
   value.columnWidths = m_detailsHeader.columnWidths();
@@ -723,7 +697,7 @@ void BrowserPage::workspaceError(const std::string& message) { actionError(messa
 
 bool BrowserPage::owns(const Node* node) const {
   for (; node; node = node->parent()) {
-    if (node == m_root || node == m_toolbar || node == m_sidebar.bundle()) {
+    if (node == m_root || node == m_toolbar.root() || node == m_sidebar.bundle()) {
       return true;
     }
   }
@@ -915,10 +889,11 @@ void BrowserPage::savePreviewWidth(int width) {
 void BrowserPage::setPreviewBounds(std::optional<LayoutRect> bounds) { m_previewController.setBounds(bounds); }
 
 void BrowserPage::layoutNavigation(Renderer& renderer) {
-  if (!m_toolbar->visible()) {
+  if (!m_toolbar.root()->visible()) {
     return;
   }
-  m_toolbar->arrange(renderer, {m_toolbar->x(), m_toolbar->y(), m_toolbar->width(), m_toolbar->height()});
+  auto& toolbar = *m_toolbar.root();
+  toolbar.arrange(renderer, {toolbar.x(), toolbar.y(), toolbar.width(), toolbar.height()});
   if (m_locationBar.layoutBreadcrumbs(renderer)) {
     m_dragDrop.requestDropRefresh();
   }
@@ -950,7 +925,7 @@ void BrowserPage::prepare(LayoutRect bounds, bool active, bool roundCorner, bool
     m_visible = true;
     syncClockRefresh();
     m_appliedViewMode.reset();
-    m_pendingHistoryViewport = m_inactiveViewport;
+    m_position.restore(m_inactiveViewport);
   }
   if (m_windowVisible && !overlay()) {
     refreshIfStale();
@@ -963,7 +938,7 @@ void BrowserPage::prepare(LayoutRect bounds, bool active, bool roundCorner, bool
   m_paneTitle->setColor(colorSpecFromRole(active ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
   prepareFrame(true, true);
   stampFocusKeys(*m_root);
-  stampFocusKeys(*m_toolbar);
+  stampFocusKeys(*m_toolbar.root());
   stampFocusKeys(*m_sidebar.bundle());
   // Panes are part of the flush content plane; the split view marks the active pane with the window's top bar.
   m_body->clearBorder();
@@ -1014,7 +989,7 @@ void BrowserPage::hide() {
   if (m_visible && m_list) {
     m_inactiveViewport = luciole::BrowseViewport{
         m_viewMode,
-        static_cast<int>(gridIconSize()),
+        static_cast<int>(m_zoom.gridIconSize()),
         m_list->scrollView().scrollOffset(),
         m_detailsHeader.offset(),
         m_list->firstVisibleOffset(),
@@ -1050,7 +1025,7 @@ void BrowserPage::unmount() {
 
 Node* BrowserPage::root() const { return m_root; }
 
-std::unique_ptr<Node> BrowserPage::takeToolbar() { return m_toolbar->parent()->removeChild(m_toolbar); }
+std::unique_ptr<Node> BrowserPage::takeToolbar() { return m_toolbar.root()->parent()->removeChild(m_toolbar.root()); }
 
 void BrowserPage::returnToolbar(std::unique_ptr<Node> node) {
   if (node) {
@@ -1449,7 +1424,7 @@ void BrowserPage::dispatchPointer(InputDispatcher& input, const PointerEvent& ev
       m_detailsHeader.scrollWheel(event);
       break;
     }
-    if (page && zoomFromScroll(event)) {
+    if (page && m_zoom.scroll(event, m_connection.keyboardModifiers())) {
       break;
     }
     input.pointerAxis(
@@ -1699,7 +1674,7 @@ bool BrowserPage::navigationKey(const KeyboardEvent& event, bool editing) {
   if (!editing && m_detailsHeader.widthKey(event)) {
     return true;
   }
-  if (!editing && zoomFromKey(event)) {
+  if (!editing && m_zoom.key(event)) {
     return true;
   }
   if (!editing
@@ -1967,13 +1942,13 @@ void BrowserPage::runAction(
       {Action::GroupModified, sort},
       {Action::ResetFolderView,
        [](BrowserPage& page, const Call& call) { page.m_folderView.reset(*call.request.folder); }},
-      {Action::Open, [](BrowserPage& page, const Call& call) { page.openTargets(call.targets); }},
+      {Action::Open, [](BrowserPage& page, const Call& call) { page.m_millerFocusPending = page.m_opener.open(call.targets) || page.m_millerFocusPending; }},
       {Action::ContainingFolder,
-       [](BrowserPage& page, const Call& call) { page.showContaining(call.targets.front().location()); }},
+       [](BrowserPage& page, const Call& call) { page.m_reveal.showContaining(call.targets.front().location()); }},
       {Action::OriginalLocation,
-       [](BrowserPage& page, const Call& call) { page.showContaining(*call.targets.front().trashInfo().original); }},
+       [](BrowserPage& page, const Call& call) { page.m_reveal.showContaining(*call.targets.front().trashInfo().original); }},
       {Action::ShowLinkTarget,
-       [](BrowserPage& page, const Call& call) { page.showLinkTarget(call.targets.front().location()); }},
+       [](BrowserPage& page, const Call& call) { page.m_reveal.showLinkTarget(call.targets.front().location()); }},
       {Action::Pin, [](BrowserPage& page, const Call& call) { page.pinTargets(call.targets); }},
       {Action::Unpin, [](BrowserPage& page, const Call& call) { page.unpinTargets(call.targets); }},
       {Action::CutFiles, fileClipboard},
@@ -2022,7 +1997,7 @@ void BrowserPage::runAction(
       {Action::ClearRecent, [](BrowserPage& page, const Call&) { page.m_recentController.openClear(); }},
       {Action::SelectAll, [](BrowserPage& page, const Call&) { page.browser().model().selectAll(); }},
       {Action::InvertSelection, [](BrowserPage& page, const Call&) { (void)page.browser().model().invertSelection(); }},
-      {Action::SelectPattern, [](BrowserPage& page, const Call& call) { page.openPatternSelection(call.request); }},
+      {Action::SelectPattern, [](BrowserPage& page, const Call& call) { page.m_pattern.open(call.request); }},
       {Action::ClearSelection,
        [](BrowserPage& page, const Call&) {
          page.m_list->cancelPointerGesture();
@@ -2146,63 +2121,9 @@ void BrowserPage::sortAction(Action action) {
   changeSort(options);
 }
 
-void BrowserPage::recordUse(const luciole::DirectoryEntry& file) {
-  if (file.type == luciole::FileType::Regular && !file.symlink) {
-    m_recentController.recordUse(file.location(), file.contentType ? *file.contentType : std::string{});
-  }
-}
-
 void BrowserPage::rememberChosen(const std::vector<luciole::Location>& files) {
   for (const auto& file : files) {
     m_recentController.recordUse(file);
-  }
-}
-
-void BrowserPage::openTargets(const std::vector<luciole::DirectoryEntry>& targets) {
-  if (m_miller.enabled()
-      && targets.size() == 1
-      && targets.front().type == luciole::FileType::Directory
-      && !targets.front().symlink
-      && browser().searchQuery().empty()) {
-    (void)browser().model().select(targets.front().id);
-    if (m_miller.enter()) {
-      m_millerFocusPending = true;
-    }
-  } else if (choosing()) {
-    if (targets.size() == 1
-        && (targets.front().type == luciole::FileType::Directory
-            || targets.front().type == luciole::FileType::Mountable)) {
-      browser().activate(targets.front().id);
-    } else {
-      m_chooser.open(targets);
-    }
-  } else if (
-      targets.size() == 1
-      && targets.front().location().isNative()
-      && !targets.front().location().isTrash()
-      && (targets.front().type == luciole::FileType::Regular || targets.front().symlink)
-  ) {
-    m_programs.open(requestFor(targets), [this, target = targets.front()] {
-      if (target.type == luciole::FileType::Regular && !target.symlink) {
-        recordUse(target);
-        m_launcher.open(target.location());
-      } else {
-        browser().activate(target.id);
-      }
-    });
-  } else {
-    std::vector<luciole::Location> files;
-    for (const auto& target : targets) {
-      if (target.type == luciole::FileType::Regular) {
-        recordUse(target);
-        files.push_back(target.location());
-      } else {
-        browser().activate(target.id);
-      }
-    }
-    if (!files.empty()) {
-      m_launcher.open(files);
-    }
   }
 }
 
@@ -2225,37 +2146,6 @@ void BrowserPage::unpinTargets(const std::vector<luciole::DirectoryEntry>& targe
   m_pins.removeMany(locations);
 }
 
-void BrowserPage::openPatternSelection(const luciole::ActionRequest& request) {
-  auto editor = std::make_unique<NameDialog>(
-      m_popup.dialogWidth(DialogWidth::Small), i18n::tr("view.select-pattern.title"), "cursor-text", m_selectionPattern,
-      i18n::tr("view.select-pattern.hint"), luciole::selectionPatternProblem,
-      [this, request](std::string pattern) {
-        const auto state = actionState(Action::SelectPattern, request);
-        if (!state.enabled) {
-          m_patternEditor->showError(i18n::tr(state.reasonKey));
-          return;
-        }
-        if (const auto error = browser().model().selectPattern(pattern)) {
-          m_patternEditor->showError(*error);
-          return;
-        }
-        m_selectionPattern = std::move(pattern);
-        m_popup.dismiss();
-        dispatcher().setFocus(m_list->focusArea());
-      },
-      [this] { m_popup.dismiss(); }, i18n::tr("view.select-pattern.confirm"), i18n::tr("view.select-pattern.progress")
-  );
-  auto* control = editor.get();
-  control->input()->setPlaceholder(i18n::tr("view.select-pattern.field"));
-  m_popup.showDialog(std::move(editor), DialogWidth::Small);
-  if (m_popup.surface()) {
-    m_popup.content().bind(ActivePopup::Kind::PatternSelection, [this] { m_patternEditor = nullptr; });
-    m_patternEditor = control;
-    m_popup.dispatcher().setFocus(control->input()->inputArea());
-    control->input()->selectAll();
-  }
-}
-
 void BrowserPage::actionError(std::string message) {
   // The Disk Usage overlay hides the status bar, so it shows the message itself.
   if (m_diskUsageController.open()) {
@@ -2271,11 +2161,6 @@ void BrowserPage::setActionMessage(std::string message) {
     m_diskUsageController.notice(message);
   }
   m_statusBar.setMessage(std::move(message));
-}
-
-void BrowserPage::revealOnReload(std::vector<luciole::Location> targets) {
-  m_revealTargets = std::move(targets);
-  m_revealScannedGeneration.reset();
 }
 
 void BrowserPage::navigateHistory(bool back) {
@@ -2305,7 +2190,7 @@ void BrowserPage::leaveFolder() {
     return;
   }
   if (auto current = browser().model().snapshot().location; browser().up()) {
-    revealOnReload({std::move(*current)});
+    m_reveal.onReload({std::move(*current)});
     focusFileList();
   }
 }
@@ -2323,8 +2208,6 @@ float BrowserPage::pointerX() const { return m_pointerX; }
 
 float BrowserPage::pointerY() const { return m_pointerY; }
 
-Node& BrowserPage::upButton() { return *m_up; }
-
 VirtualGridView* BrowserPage::fileList() { return m_list; }
 
 Flex& BrowserPage::filePane() { return *m_filePane; }
@@ -2336,7 +2219,7 @@ luciole::ViewMode BrowserPage::viewMode() const { return m_viewMode; }
 void BrowserPage::resetFileView() {
   m_listAdapter.onPointerCancel();
   m_gridAdapter.onPointerCancel();
-  m_viewAnchor.reset();
+  m_position.forgetAnchor();
   m_list->scrollView().requestScrollToOffset(0);
 }
 
@@ -2411,7 +2294,7 @@ void BrowserPage::refreshAfterRename(
     return descendants && source.isInside(*current);
   };
   if (revealDestination && matches(browser(), !m_miller.enabled())) {
-    revealOnReload({std::move(*revealDestination)});
+    m_reveal.onReload({std::move(*revealDestination)});
   }
   if (m_miller.enabled()) {
     for (const auto& column : m_miller.columns()) {
@@ -2465,34 +2348,6 @@ void BrowserPage::operationProgressTick() {
   m_surface->requestUpdate();
 }
 
-void BrowserPage::showContaining(const luciole::Location& location) {
-  const auto parent = location.parent();
-  if (!parent) {
-    return;
-  }
-  browser().open(*parent);
-  revealItems({location}, false);
-}
-
-void BrowserPage::showLinkTarget(const luciole::Location& link) {
-  const auto context = browser().contextSerial();
-  const std::weak_ptr<int> lifetime = m_lifetime;
-  luciole::runJob<luciole::Location>(
-      [link] { return luciole::linkTarget(link); },
-      [this, lifetime, context](luciole::JobResult<luciole::Location> result) {
-        // Navigating away meanwhile cancels the jump.
-        if (lifetime.expired() || context != browser().contextSerial()) {
-          return;
-        }
-        if (result) {
-          showContaining(*result);
-        } else {
-          actionError(result.error().message);
-        }
-      }
-  );
-}
-
 void BrowserPage::setSearchRecursive(bool recursive) {
   m_browser.setSearchRecursive(recursive);
   for (const auto& column : m_miller.columns()) {
@@ -2529,20 +2384,8 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
     // A folder with its own Grid/List choice keeps it; only folders without one follow the new default.
     m_viewMode = browser().viewport().mode;
   }
-  if (m_settingsController.open() && (force || before.gridIconSize != settings.gridIconSize)) {
-    m_gridZoom = static_cast<std::size_t>(
-        std::ranges::find(luciole::kGridIconSizes, settings.gridIconSize) - luciole::kGridIconSizes.begin()
-    );
-    m_zoomScroll = 0;
-    browser().setDefaultIconSize(settings.gridIconSize);
-  }
-  if (m_settingsController.open() && (force || before.listIconSize != settings.listIconSize)) {
-    m_listIconSize = settings.listIconSize;
-    m_zoomScroll = 0;
-  }
-  if (m_settingsController.open() && (force || before.millerIconSize != settings.millerIconSize)) {
-    m_millerIconSize = settings.millerIconSize;
-    m_zoomScroll = 0;
+  if (m_settingsController.open()) {
+    m_zoom.applySettings(before, settings, force);
   }
   if (m_settingsController.open() && (force || before.sort != settings.sort)) {
     applySort(settings.sort);
@@ -2612,30 +2455,9 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
       || before.presentation.timeFormat != settings.presentation.timeFormat) {
     m_archiveController.refreshFormatting();
   }
-  if (m_toolbar) {
-    if (before.toolbarOrder != settings.toolbarOrder) {
-      arrangeToolbar();
-    }
-    if (before.showSearchField && !settings.showSearchField) {
-      m_locationBar.hideUnusedSearch();
-    }
-    showToolbarButtons();
-  }
+  m_toolbar.applySettings(before);
   m_browserDirty = true;
   m_surface->requestLayout();
-}
-
-void BrowserPage::showToolbarButtons() {
-  for (const auto& [node, show] : std::array<std::pair<Node*, bool>, 4>{
-           {{m_up, m_savedSettings.showParentButton},
-            {m_newFolderButton, choosing() || m_savedSettings.showNewFolderButton},
-            {m_sortButton, m_savedSettings.showSortButton},
-            {m_viewSwitch, m_savedSettings.showViewSwitch}}
-       }) {
-    node->setVisible(show);
-    node->setParticipatesInLayout(show);
-  }
-  m_locationBar.syncSearchVisibility();
 }
 
 void BrowserPage::syncClockRefresh() {
@@ -2667,22 +2489,15 @@ void BrowserPage::captureViewAnchor() {
   if (m_list == nullptr) {
     return;
   }
-  const auto first = m_list->firstVisibleIndex();
-  const auto& rows = browser().model().rows();
-  if (first && *first < rows.size()) {
-    m_viewAnchor = rows[*first];
-    m_viewAnchorHeaderOffset = std::min(0.0F, m_list->firstVisibleOffset());
-  }
+  m_position.capture(*m_list, browser().model());
 }
 
 void BrowserPage::sortChanged() {
   // An explicit reorder starts at the new beginning, rather than following the old first visible item.
-  m_viewAnchor.reset();
-  m_pendingHistoryViewport.reset();
+  m_position.showStart();
   m_fileKeys.resetReveal();
   m_listAdapter.onPointerCancel();
   m_gridAdapter.onPointerCancel();
-  m_sortScrollPending = true;
 }
 
 void BrowserPage::applySort(luciole::SortOptions options) {
@@ -2734,7 +2549,7 @@ void BrowserPage::showViewMode(luciole::ViewMode mode) {
     return;
   }
   m_renameController.commitOrCancelInline();
-  m_viewAnchor.reset();
+  m_position.forgetAnchor();
   if (m_list != nullptr) {
     captureViewAnchor();
   }
@@ -2784,10 +2599,12 @@ void BrowserPage::applyViewMode() {
   const bool grid = m_viewMode == luciole::ViewMode::Grid;
   m_list->setAdapter(grid ? &m_gridAdapter : &m_listAdapter);
   m_list->setColumns(grid ? 0 : 1);
-  m_list->setMinCellWidth(luciole::gridMetrics(gridIconSize(), m_savedSettings.presentation, false).minWidth);
+  m_list->setMinCellWidth(luciole::gridMetrics(m_zoom.gridIconSize(), m_savedSettings.presentation, false).minWidth);
   m_list->setCellHeight(gridHeight());
-  m_list->setColumnGap(grid ? luciole::gridMetrics(gridIconSize(), m_savedSettings.presentation, false).gap : 0.0F);
-  m_list->setRowGap(grid ? luciole::gridMetrics(gridIconSize(), m_savedSettings.presentation, false).gap : 2.0F);
+  m_list->setColumnGap(
+      grid ? luciole::gridMetrics(m_zoom.gridIconSize(), m_savedSettings.presentation, false).gap : 0.0F
+  );
+  m_list->setRowGap(grid ? luciole::gridMetrics(m_zoom.gridIconSize(), m_savedSettings.presentation, false).gap : 2.0F);
   m_appliedViewMode = m_viewMode;
 }
 
@@ -2797,144 +2614,10 @@ float BrowserPage::gridHeight() const {
       || (location && (location->isTrash() || location->isRecent()));
   return m_viewMode == luciole::ViewMode::Grid
       ? luciole::gridMetrics(
-            m_surface->renderTarget().renderer(), gridIconSize(), m_savedSettings.presentation, context
+            m_surface->renderTarget().renderer(), m_zoom.gridIconSize(), m_savedSettings.presentation, context
         )
             .height
-      : luciole::fileRowHeight(m_savedSettings.presentation, context, rowIconSize());
-}
-
-float BrowserPage::gridIconSize() const { return static_cast<float>(luciole::kGridIconSizes[m_gridZoom]); }
-float BrowserPage::rowIconSize() const {
-  return m_viewMode == luciole::ViewMode::Miller
-      ? luciole::millerRowIconSize(m_savedSettings.presentation, m_millerIconSize)
-      : luciole::fileRowIconSize(m_listIconSize);
-}
-
-void BrowserPage::changeGridZoom(int requested) {
-  const auto zoom =
-      static_cast<std::size_t>(std::clamp(requested, 0, static_cast<int>(luciole::kGridIconSizes.size()) - 1));
-  if (zoom == m_gridZoom) {
-    return;
-  }
-  captureViewAnchor();
-  m_listAdapter.onPointerCancel();
-  m_gridAdapter.onPointerCancel();
-  m_gridZoom = zoom;
-  if (choosing()) {
-    m_preferences.submit({{luciole::BrowserPreference::ChooserGridIconSize, luciole::kGridIconSizes[m_gridZoom]}});
-  } else {
-    m_preferences.saveGridIconSize(luciole::kGridIconSizes[m_gridZoom]);
-  }
-  browser().setDefaultIconSize(static_cast<int>(gridIconSize()));
-  m_browserDirty = true;
-  m_surface->requestUpdate();
-}
-
-void BrowserPage::changeRowIconSize(int size) {
-  if (size == (m_viewMode == luciole::ViewMode::Miller ? m_millerIconSize : m_listIconSize)) {
-    return;
-  }
-  captureViewAnchor();
-  m_listAdapter.onPointerCancel();
-  m_gridAdapter.onPointerCancel();
-  if (m_viewMode == luciole::ViewMode::Miller) {
-    m_millerIconSize = size;
-    m_preferences.saveMillerIconSize(size);
-  } else {
-    m_listIconSize = size;
-    if (choosing()) {
-      m_preferences.submit({{luciole::BrowserPreference::ChooserListIconSize, size}});
-    } else {
-      m_preferences.saveListIconSize(size);
-    }
-  }
-  m_browserDirty = true;
-  m_surface->requestUpdate();
-}
-
-int BrowserPage::zoomStep() const {
-  if (m_viewMode == luciole::ViewMode::Grid) {
-    return static_cast<int>(m_gridZoom);
-  }
-  const auto size = static_cast<int>(rowIconSize());
-  return static_cast<int>(std::ranges::find(luciole::kRowIconSizes, size) - luciole::kRowIconSizes.begin());
-}
-
-void BrowserPage::changeZoomStep(int requested) {
-  if (m_viewMode == luciole::ViewMode::Grid) {
-    changeGridZoom(requested);
-    return;
-  }
-  const auto step = std::clamp(requested, 0, static_cast<int>(luciole::kRowIconSizes.size()) - 1);
-  // Staying on the default size keeps the view on automatic sizing.
-  if (step != zoomStep()) {
-    changeRowIconSize(luciole::kRowIconSizes[static_cast<std::size_t>(step)]);
-  }
-}
-
-void BrowserPage::resetZoom() {
-  if (m_viewMode == luciole::ViewMode::Grid) {
-    changeGridZoom(
-        static_cast<int>(
-            std::ranges::find(luciole::kGridIconSizes, luciole::kDefaultGridIconSize) - luciole::kGridIconSizes.begin()
-        )
-    );
-    return;
-  }
-  changeRowIconSize(0);
-}
-
-bool BrowserPage::zoomFromKey(const KeyboardEvent& event) {
-  if (m_list == nullptr) {
-    return false;
-  }
-  int zoom = zoomStep();
-  if (luciole::keybindMatches(luciole::KeybindCommand::ZoomIn, event.sym, event.modifiers)) {
-    ++zoom;
-  } else if (luciole::keybindMatches(luciole::KeybindCommand::ZoomOut, event.sym, event.modifiers)) {
-    --zoom;
-  } else if (luciole::keybindMatches(luciole::KeybindCommand::ZoomReset, event.sym, event.modifiers)) {
-    m_zoomScroll = 0;
-    resetZoom();
-    return true;
-  } else {
-    return false;
-  }
-  m_zoomScroll = 0;
-  changeZoomStep(zoom);
-  return true;
-}
-
-bool BrowserPage::zoomFromScroll(const PointerEvent& event) {
-  // Columns zoom from anywhere over the columns, not only the focused one.
-  Node* area = m_viewMode == luciole::ViewMode::Miller ? static_cast<Node*>(m_millerView) : m_list;
-  if (area == nullptr
-      || !area->visible()
-      || m_connection.keyboardModifiers() != KeyMod::Ctrl
-      || event.axis != WL_POINTER_AXIS_VERTICAL_SCROLL) {
-    m_zoomScroll = 0;
-    return false;
-  }
-  float localX = 0, localY = 0;
-  if (!Node::mapFromScene(area, static_cast<float>(event.sx), static_cast<float>(event.sy), localX, localY)
-      || localX < 0
-      || localY < 0
-      || localX >= area->width()
-      || localY >= area->height()) {
-    return false;
-  }
-  const double steps = event.axisValue120 != 0 ? event.axisValue120 / 120.0
-      : event.axisDiscrete != 0                ? static_cast<double>(event.axisDiscrete)
-                                               : event.axisValue / 15.0;
-  if (!std::isfinite(steps)) {
-    return true;
-  }
-  const auto limit = static_cast<double>(luciole::kGridIconSizes.size());
-  m_zoomScroll = std::clamp(m_zoomScroll - steps, -limit, limit);
-  const auto delta = static_cast<int>(m_zoomScroll);
-  m_zoomScroll -= delta;
-  changeZoomStep(zoomStep() + delta);
-  return true;
+      : luciole::fileRowHeight(m_savedSettings.presentation, context, m_zoom.rowIconSize());
 }
 
 void BrowserPage::syncBrowser() {
@@ -2944,9 +2627,7 @@ void BrowserPage::syncBrowser() {
     m_visitSerial = browser().visitSerial();
     const auto& viewport = browser().viewport();
     m_viewMode = m_miller.enabled() ? luciole::ViewMode::Miller : viewport.mode;
-    m_gridZoom = static_cast<std::size_t>(
-        std::ranges::find(luciole::kGridIconSizes, viewport.iconSize) - luciole::kGridIconSizes.begin()
-    );
+    m_zoom.showGridSize(viewport.iconSize);
     m_detailsHeader.setOffset(0);
     m_fileKeys.resetReveal();
   }
@@ -2975,77 +2656,26 @@ void BrowserPage::syncBrowser() {
         restored->withinRow = -m_listAdapter.sectionHeaderHeight();
       }
     }
-    m_pendingHistoryViewport = restored;
-    m_viewAnchor.reset();
+    m_position.restore(restored);
+    m_position.forgetAnchor();
   }
   m_locationBar.sync();
   m_list->setCellHeight(gridHeight());
-  m_list->setMinCellWidth(luciole::gridMetrics(gridIconSize(), m_savedSettings.presentation, false).minWidth);
-  m_gridAdapter.setGridIconSize(gridIconSize());
-  m_listAdapter.setRowIconSize(m_listIconSize);
+  m_list->setMinCellWidth(luciole::gridMetrics(m_zoom.gridIconSize(), m_savedSettings.presentation, false).minWidth);
+  m_gridAdapter.setGridIconSize(m_zoom.gridIconSize());
+  m_listAdapter.setRowIconSize(m_zoom.listSize());
   for (auto* adapter : {&m_listAdapter, &m_gridAdapter}) {
     adapter->setPresentation(m_savedSettings.presentation, snapshot.metadata.filesystem.readOnly);
   }
   const bool gridMode = m_viewMode == luciole::ViewMode::Grid;
-  const auto metrics = luciole::gridMetrics(gridIconSize(), m_savedSettings.presentation, false);
+  const auto metrics = luciole::gridMetrics(m_zoom.gridIconSize(), m_savedSettings.presentation, false);
   m_list->setColumnGap(gridMode ? metrics.gap : 0.0F);
   m_list->setRowGap(gridMode ? metrics.gap : m_viewMode == luciole::ViewMode::Miller ? 0.0F : 2.0F);
   const auto& sort = model.sort();
   m_detailsHeader.sync(sort);
-  const auto field = i18n::tr(luciole::sortFieldLabelKey(sort.field));
-  const bool byDate = sort.field == luciole::SortField::Modified
-      || sort.field == luciole::SortField::Accessed
-      || sort.field == luciole::SortField::Created;
-  const std::string direction = byDate
-      ? (sort.descending ? i18n::tr("view.sort.newest-first") : i18n::tr("view.sort.oldest-first"))
-      : sort.field == luciole::SortField::Size
-      ? (sort.descending ? i18n::tr("view.sort.largest-first") : i18n::tr("view.sort.smallest-first"))
-      : (sort.descending ? i18n::tr("view.sort.z-to-a") : i18n::tr("view.sort.a-to-z"));
-  std::string viewOptions = i18n::tr("view.options.tooltip", "field", field, "direction", direction);
-  if (sort.directoriesFirst) {
-    viewOptions += " · " + i18n::tr("view.sort.folders-first");
-  }
-  if (sort.hiddenLast) {
-    viewOptions += " · " + i18n::tr("view.sort.hidden-last");
-  }
-  if (m_folderView.sortCustomized()) {
-    viewOptions += " · " + i18n::tr("view.menu.this-folder");
-  }
-  m_menuButton->setTooltip(std::move(viewOptions));
-  const bool grid = m_viewMode == luciole::ViewMode::Grid;
-  m_viewSwitch->setSelectedIndex(grid ? 0 : m_viewMode == luciole::ViewMode::List ? 1 : 2);
-  const auto request = actionRequest(false);
-  for (const auto& [button, action] : std::array{
-           std::pair{m_back, Action::Back}, std::pair{m_forward, Action::Forward}, std::pair{m_up, Action::Up},
-           std::pair{m_newFolderButton, Action::CreateFolder}
-       }) {
-    const auto state = actionState(action, request);
-    button->setEnabled(state.enabled);
-    const auto& definition = luciole::ActionRegistry::definition(action);
-    const auto shortcut = luciole::actionShortcutLabel(action);
-    std::string tooltip = i18n::tr(definition.labelKey);
-    if (!shortcut.empty()) {
-      tooltip += std::format(" ({})", shortcut);
-    }
-    if (!state.enabled) {
-      tooltip += "\n" + i18n::tr(state.reasonKey);
-    }
-    button->setTooltip(std::move(tooltip));
-  }
+  m_toolbar.sync(m_folderView.sortCustomized());
   m_closePaneButton->setTooltip(
       luciole::shortcutTooltip(i18n::tr("view.pane.close"), luciole::KeybindCommand::ClosePane)
-  );
-  m_viewSwitch->setOptionTooltip(0, luciole::shortcutTooltip(i18n::tr("view.mode.grid"), Action::Grid));
-  m_viewSwitch->setOptionTooltip(1, luciole::shortcutTooltip(i18n::tr("view.mode.list"), Action::List));
-  m_viewSwitch->setOptionTooltip(2, luciole::shortcutTooltip(i18n::tr("view.mode.column"), Action::Miller));
-  const bool showEmptyTrash = !choosing() && snapshot.location && snapshot.location->isTrash();
-  m_emptyTrashButton->setVisible(showEmptyTrash);
-  m_emptyTrashButton->setParticipatesInLayout(showEmptyTrash);
-  const auto emptyTrashState = actionState(Action::EmptyTrash, request);
-  const std::string emptyTrashLabel = i18n::tr(luciole::ActionRegistry::definition(Action::EmptyTrash).labelKey);
-  m_emptyTrashButton->setEnabled(emptyTrashState.enabled);
-  m_emptyTrashButton->setTooltip(
-      emptyTrashState.enabled ? emptyTrashLabel : emptyTrashLabel + "\n" + i18n::tr(emptyTrashState.reasonKey)
   );
   m_sidebar.sync(snapshot.location);
   m_statusBar.sync(m_miller.enabled());
@@ -3071,46 +2701,7 @@ void BrowserPage::syncBrowser() {
     }
   }
   m_batchRename.revealRenamed(*m_list);
-  revealPendingTargets();
-}
-
-void BrowserPage::revealPendingTargets() {
-  const auto& model = browser().model();
-  const auto& snapshot = model.snapshot();
-  if (m_revealTargets.empty() || snapshot.status == luciole::DirectoryStatus::Loading) {
-    return;
-  }
-  const bool treeLoading = browser().treeLoading();
-  if (treeLoading && m_revealScannedGeneration == snapshot.generation) {
-    return;
-  }
-  m_revealScannedGeneration = snapshot.generation;
-  std::vector<luciole::EntryId> ids;
-  for (const auto id : model.rows()) {
-    if (const auto location = model.location(id); location && std::ranges::contains(m_revealTargets, *location)) {
-      ids.push_back(id);
-    }
-  }
-  if (ids.size() < m_revealTargets.size() && treeLoading) {
-    return;
-  }
-  m_revealTargets.clear();
-  m_revealScannedGeneration.reset();
-  const bool properties = std::exchange(m_revealProperties, false);
-  if (!ids.empty() && browser().model().replaceSelection(ids)) {
-    const auto found = std::ranges::find(model.rows(), ids.front());
-    if (found != model.rows().end()) {
-      m_list->scrollToIndex(static_cast<std::size_t>(found - model.rows().begin()));
-    }
-    if (properties) {
-      const std::weak_ptr<int> lifetime = m_lifetime;
-      DeferredCall::callLater([this, lifetime] {
-        if (!lifetime.expired()) {
-          dispatchAction(Action::Properties);
-        }
-      });
-    }
-  }
+  m_reveal.sync();
 }
 
 void BrowserPage::prepareFrame(bool, bool layout) {
@@ -3160,7 +2751,7 @@ void BrowserPage::prepareFrame(bool, bool layout) {
     UiPhaseScope phase(UiPhase::Layout);
     m_millerView->activationMode = m_activationMode;
     m_millerView->presentation = m_savedSettings.presentation;
-    m_millerView->iconSize = m_millerIconSize;
+    m_millerView->iconSize = m_zoom.millerSize();
     m_millerView->synchronize();
     if (auto* grid = m_millerView->focusedView()) {
       m_list = grid;
@@ -3169,7 +2760,7 @@ void BrowserPage::prepareFrame(bool, bool layout) {
       m_lastBrowser = &browser();
       m_visitSerial = 0;
       m_fileKeys.resetReveal();
-      m_pendingHistoryViewport.reset();
+      m_position.restore(std::nullopt);
       m_thumbnailContext = 0;
       m_fileKeys.clearTypeahead();
     }
@@ -3236,44 +2827,11 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
   if (m_appliedViewMode != m_viewMode) {
     applyViewMode();
   }
-  if (std::exchange(m_sortScrollPending, false)) {
-    // Apply after preference notifications and view switches can capture another anchor.
-    m_viewAnchor.reset();
-    m_pendingHistoryViewport.reset();
-    m_list->setSelectedIndex(m_list->selectedIndex(), false);
-    m_list->scrollView().requestScrollToOffset(0);
+  const float groupHeader = m_viewMode != luciole::ViewMode::Miller ? m_listAdapter.sectionHeaderHeight() : 0.0F;
+  if (const auto horizontal = m_position.apply(*m_list, browser().model(), groupHeader)) {
+    m_detailsHeader.setOffset(*horizontal);
   }
-  if (m_viewAnchor) {
-    const auto& rows = browser().model().rows();
-    const auto found = std::ranges::find(rows, *m_viewAnchor);
-    if (found != rows.end()) {
-      const auto index = static_cast<std::size_t>(std::distance(rows.begin(), found));
-      auto offset = m_viewAnchorHeaderOffset;
-      if (offset == 0
-          && m_viewMode != luciole::ViewMode::Miller
-          && std::ranges::contains(browser().model().groupStarts(), index)) {
-        offset = -m_listAdapter.sectionHeaderHeight();
-      }
-      m_list->scrollToIndex(index, true, offset);
-    }
-    m_viewAnchor.reset();
-  }
-  if (m_pendingHistoryViewport) {
-    const auto viewport = *m_pendingHistoryViewport;
-    m_pendingHistoryViewport.reset();
-    m_detailsHeader.setOffset(viewport.horizontal);
-    const auto& rows = browser().model().rows();
-    const auto found = viewport.first ? std::ranges::find(rows, *viewport.first) : rows.end();
-    if (found != rows.end()) {
-      m_list->scrollToIndex(static_cast<std::size_t>(found - rows.begin()), true, viewport.withinRow);
-    } else {
-      m_list->scrollView().requestScrollToOffset(viewport.vertical);
-    }
-  }
-  const bool clientHeader = false;
   const bool columnOrderChanged = m_detailsHeader.applyOrder();
-  m_titlebar->setVisible(clientHeader);
-  m_titlebar->setParticipatesInLayout(clientHeader);
   const bool details = m_viewMode == luciole::ViewMode::List && !browser().model().rows().empty();
   // List headers own their vertical insets so their labels and resize
   // markers are centered between the pane edge and the header rule.
@@ -3323,7 +2881,6 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
 
 void BrowserPage::buildScene() {
   uiAssertNotRendering("Window::buildScene");
-  m_titlebar = nullptr;
   // Every page root spans the whole window (pages share one surface and one dispatcher), so the root itself must
   // not be a hit target: otherwise the active page's root would sit over the other pane and swallow its hover,
   // presses and tooltips. Only its children are hit-tested.
@@ -3336,9 +2893,7 @@ void BrowserPage::buildScene() {
   root->setAlign(FlexAlign::Stretch);
   root->setFillWidth(true);
   root->setFillHeight(true);
-  root->addChild(buildTitlebar());
-  root->addChild(buildToolbar());
-  showToolbarButtons();
+  root->addChild(m_toolbar.build());
   root->addChild(
       ui::column(
           {.out = &m_body,
@@ -3401,220 +2956,8 @@ void BrowserPage::buildScene() {
   m_sidebar.detach();
   m_detailsHeader.attach(*m_root);
   m_dragDrop.buildOverlay(m_animations);
-  m_locationBar.buildCompletion(*m_toolbar);
+  m_locationBar.buildCompletion(*m_toolbar.root());
   m_root->setAnimationManager(&m_animations);
-}
-
-std::unique_ptr<Flex> BrowserPage::buildTitlebar() {
-  auto title = ui::inputArea(
-      {
-          .acceptedButtons = InputArea::buttonMask(BTN_LEFT) | InputArea::buttonMask(BTN_RIGHT),
-          .flexGrow = 1.0F,
-          .onLeave = [this] { m_titlebarMove.cancel(); },
-          .onMotion =
-              [this](const InputArea::PointerData& data) {
-                if (const auto serial = m_titlebarMove.motion(data.localX, data.localY)) {
-                  m_surface->beginMove(*serial);
-                }
-              },
-          // InputArea reports releases through onPress too.
-          .onPress =
-              [this](const InputArea::PointerData& data) {
-                if (!data.pressed) {
-                  m_titlebarMove.cancel();
-                  return;
-                }
-                if (data.button == BTN_LEFT) {
-                  m_titlebarMove.press(data.serial, data.localX, data.localY);
-                } else {
-                  m_surface->showWindowMenu(data.serial, static_cast<int>(data.sceneX), static_cast<int>(data.sceneY));
-                }
-              },
-      },
-      ui::label({.text = "Luciole", .font = {.size = Style::fontSizeTitle, .weight = FontWeight::SemiBold}})
-  );
-  return ui::row(
-      {.out = &m_titlebar,
-       .align = FlexAlign::Center,
-       .gap = Style::spaceSm,
-       .padding = Style::spaceSm,
-       .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
-       .height = 48.0F},
-      std::move(title),
-      ui::button(
-          {.glyph = "minus",
-           .glyphSize = Style::baseGlyphSize,
-           .variant = ButtonVariant::Ghost,
-           .onClick = [this] { m_surface->minimize(); }}
-      ),
-      ui::button(
-          {.glyph = "square",
-           .glyphSize = Style::baseGlyphSize,
-           .variant = ButtonVariant::Ghost,
-           .onClick = [this] { m_surface->toggleMaximized(); }}
-      ),
-      ui::button({.glyph = "x", .glyphSize = Style::baseGlyphSize, .variant = ButtonVariant::Ghost, .onClick = [this] {
-                    m_surface->close();
-                  }})
-  );
-}
-
-std::unique_ptr<Flex> BrowserPage::buildToolbar() {
-  auto clicks = std::make_unique<FallbackClickArea>();
-  clicks->setFlexGrow(1.0F);
-  clicks->addChild(ui::row({.out = &m_toolbarContent, .align = FlexAlign::Center, .gap = Style::spaceSm}));
-  // A file picker has no menus.
-  if (!choosing()) {
-    clicks->setAcceptedButtons(InputArea::buttonMask(BTN_RIGHT));
-    clicks->setOnPress([this](const InputArea::PointerData& data) {
-      if (data.pressed) {
-        openToolbarMenuAt(data.sceneX, data.sceneY);
-      }
-    });
-  }
-  // Hidden until the window takes it, so a pane that was never active (a restored split) shows no stray copy.
-  auto toolbar = ui::row(
-      {.out = &m_toolbar,
-       .align = FlexAlign::Center,
-       .paddingV = (kNavigationToolbarHeight - Style::controlHeight) * 0.5F,
-       .paddingH = kWorkspaceInset,
-       .visible = false},
-      std::move(clicks)
-  );
-  // In ToolbarItem order; arrangeToolbar() places them in the saved order.
-  std::array<std::unique_ptr<Node>, luciole::kToolbarItemCount> items{
-      m_sidebar.buildToggle(),
-      ui::button(
-          {.out = &m_back,
-           .glyph = "arrow-left",
-           .glyphSize = Style::baseGlyphSize,
-           .variant = ButtonVariant::Ghost,
-           .tooltip = luciole::shortcutTooltip(i18n::tr("common.back"), Action::Back),
-           .onClick = [this] { dispatchAction(Action::Back); }}
-      ),
-      ui::button(
-          {.out = &m_forward,
-           .glyph = "arrow-right",
-           .glyphSize = Style::baseGlyphSize,
-           .variant = ButtonVariant::Ghost,
-           .tooltip = luciole::shortcutTooltip(i18n::tr("common.forward"), Action::Forward),
-           .onClick = [this] { dispatchAction(Action::Forward); }}
-      ),
-      ui::button(
-          {.out = &m_up,
-           .glyph = "arrow-up",
-           .glyphSize = Style::baseGlyphSize,
-           .variant = ButtonVariant::Ghost,
-           .tooltip = luciole::shortcutTooltip(i18n::tr("view.menu.parent-folder"), Action::Up),
-           .onClick = [this] { dispatchAction(Action::Up); }}
-      ),
-      m_locationBar.buildLocationArea(),
-      m_locationBar.buildSearchArea(),
-      ui::button(
-          {.out = &m_newFolderButton,
-           .glyph = "folder-plus",
-           .glyphSize = Style::baseGlyphSize,
-           .variant = ButtonVariant::Ghost,
-           .tooltip = luciole::shortcutTooltip(i18n::tr("view.menu.new-folder"), Action::CreateFolder),
-           .visible = choosing(),
-           .participatesInLayout = choosing(),
-           .onClick = [this] { dispatchAction(Action::CreateFolder); }}
-      ),
-      ui::button(
-          {.out = &m_emptyTrashButton,
-           .glyph = "trash-x",
-           .glyphSize = Style::baseGlyphSize,
-           .variant = ButtonVariant::Ghost,
-           .visible = false,
-           .participatesInLayout = false,
-           .onClick = [this] { dispatchAction(Action::EmptyTrash); }}
-      ),
-      ui::button(
-          {.out = &m_sortButton,
-           .glyph = "arrows-sort",
-           .glyphSize = Style::baseGlyphSize,
-           .variant = ButtonVariant::Ghost,
-           .tooltip = i18n::tr("view.sort.title"),
-           .onClick = [this] { m_menuController.openSortMenu(sceneRect(*m_sortButton)); }}
-      ),
-      ui::segmented(
-          {.out = &m_viewSwitch,
-           .options =
-               std::vector<ui::SegmentedOption>{
-                   {.label = "",
-                    .glyph = "layout-grid",
-                    .tooltip = luciole::shortcutTooltip(i18n::tr("view.mode.grid"), Action::Grid)},
-                   {.label = "",
-                    .glyph = "list",
-                    .tooltip = luciole::shortcutTooltip(i18n::tr("view.mode.list"), Action::List)},
-                   {.label = "",
-                    .glyph = "columns-3",
-                    .tooltip = luciole::shortcutTooltip(i18n::tr("view.mode.column"), Action::Miller)}
-               },
-           .selectedIndex = m_viewMode == luciole::ViewMode::Grid ? 0U
-               : m_viewMode == luciole::ViewMode::List            ? 1U
-                                                                  : 2U,
-           // The segments are glyph-only, so the font size is the glyph size.
-           .fontSize = Style::baseGlyphSize,
-           .compact = true,
-           .onChange =
-               [this](std::size_t index) {
-                 dispatchAction(index == 0 ? Action::Grid : index == 1 ? Action::List : Action::Miller);
-               }}
-      ),
-      m_operations.buildButton(),
-      ui::button(
-          {.out = &m_menuButton,
-           .glyph = "dots-vertical",
-           .glyphSize = Style::baseGlyphSize,
-           .variant = ButtonVariant::Ghost,
-           .visible = !choosing(),
-           .onClick = [this] { m_menuController.openMenu(); }}
-      )
-  };
-  for (std::size_t index = 0; index < items.size(); ++index) {
-    m_toolbarItems[index] = m_toolbarContent->addChild(std::move(items[index]));
-  }
-  arrangeToolbar();
-  return toolbar;
-}
-
-void BrowserPage::arrangeToolbar() {
-  std::array<std::unique_ptr<Node>, luciole::kToolbarItemCount> items;
-  for (std::size_t index = 0; index < items.size(); ++index) {
-    items[index] = m_toolbarItems[index]->parent()->removeChild(m_toolbarItems[index]);
-  }
-  while (!m_toolbarContent->children().empty()) {
-    (void)m_toolbarContent->removeChild(m_toolbarContent->children().back().get());
-  }
-  // Neighbouring buttons share a tight group; the location and search fields stand alone.
-  Flex* group = nullptr;
-  for (const auto item : m_savedSettings.toolbarOrder) {
-    auto node = std::move(items[static_cast<std::size_t>(item)]);
-    if (item == luciole::ToolbarItem::Location || item == luciole::ToolbarItem::Search) {
-      group = nullptr;
-      m_toolbarContent->addChild(std::move(node));
-      continue;
-    }
-    if (group == nullptr) {
-      m_toolbarContent->addChild(ui::row({.out = &group, .align = FlexAlign::Center, .gap = Style::spaceXs}));
-    }
-    group->addChild(std::move(node));
-  }
-}
-
-void BrowserPage::openToolbarMenuAt(float sceneX, float sceneY) {
-  for (const auto item : luciole::kDefaultToolbarOrder) {
-    auto* node = m_toolbarItems[static_cast<std::size_t>(item)];
-    if (node->visible() && node->containsScenePoint(sceneX, sceneY)) {
-      m_menuController.openToolbarMenu({sceneX, sceneY, 1.0F, 1.0F}, item);
-      return;
-    }
-  }
-}
-
-bool BrowserPage::toolbarItemShown(luciole::ToolbarItem item) const {
-  return m_toolbarItems[static_cast<std::size_t>(item)]->visible();
 }
 
 std::unique_ptr<Flex> BrowserPage::buildFilePane() {
@@ -3694,6 +3037,14 @@ std::unique_ptr<Flex> BrowserPage::buildFilePane() {
   m_renameController.buildInlineEditor(*content);
   return content;
 }
+
+ToolbarController& BrowserPage::toolbar() { return m_toolbar; }
+
+RevealController& BrowserPage::reveals() { return m_reveal; }
+
+float BrowserPage::gridIconSize() const { return m_zoom.gridIconSize(); }
+
+float BrowserPage::rowIconSize() const { return m_zoom.rowIconSize(); }
 
 PagePopup& BrowserPage::popups() { return m_popup; }
 
@@ -3809,6 +3160,7 @@ bool BrowserPage::choosing() const { return static_cast<bool>(m_chooser.open); }
 
 void BrowserPage::setChooser(ChooserHooks hooks) {
   m_chooser = std::move(hooks);
+  m_opener.setChoose(m_chooser.open);
   // A chooser returns files; it never launches them.
   m_browser.setFileActivatedCallback([](const luciole::Location&) {});
   m_miller.setFileActivatedCallback([](const luciole::Location&) {});
@@ -3829,8 +3181,6 @@ void BrowserPage::requestWorkspace(
   }
   m_workspaceRequest(command, std::move(location));
 }
-
-LayoutRect BrowserPage::menuAnchor() const { return sceneRect(*m_menuButton); }
 
 void BrowserPage::showContextMenu(
     std::vector<ContextMenuControlEntry> entries, std::function<void(int)> action, LayoutRect anchor

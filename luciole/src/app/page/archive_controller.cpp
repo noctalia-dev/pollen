@@ -4,6 +4,7 @@
 #include "app/page/active_popup.h"
 #include "app/page/drag_drop_controller.h"
 #include "app/page/page_context.h"
+#include "app/page/reveal_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/location_presentation.h"
 #include "config/keybinds.h"
@@ -315,7 +316,7 @@ void ArchiveController::changed(OperationJob& job) {
         }
       }
       if (!reveal.empty()) {
-        m_page.revealOnReload(std::move(reveal));
+        m_page.reveals().onReload(std::move(reveal));
       }
     }
     std::string message = luciole::fileErrorText(archives.error());

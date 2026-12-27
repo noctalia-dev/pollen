@@ -4,6 +4,7 @@
 #include "app/page/location_bar_controller.h"
 #include "app/page/page_context.h"
 #include "app/page/sidebar_controller.h"
+#include "app/page/toolbar_controller.h"
 #include "app/page/transfer_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/directory_tree.h"
@@ -510,15 +511,15 @@ bool DragDropController::validDropFolder(const luciole::Location& destination) c
 std::optional<DragDropController::DropTarget> DragDropController::upTarget() const {
   const auto& shown = m_page.browser().model().snapshot().location;
   if (!shown
-      || !m_page.upButton().visible()
-      || !m_page.upButton().containsScenePoint(m_page.pointerX(), m_page.pointerY())) {
+      || !m_page.toolbar().upButton().visible()
+      || !m_page.toolbar().upButton().containsScenePoint(m_page.pointerX(), m_page.pointerY())) {
     return std::nullopt;
   }
   auto parent = shown->parent();
   if (!parent) {
     return std::nullopt;
   }
-  return DropTarget{std::move(*parent), sceneRect(m_page.upButton()), std::nullopt, true};
+  return DropTarget{std::move(*parent), sceneRect(m_page.toolbar().upButton()), std::nullopt, true};
 }
 
 std::optional<DragDropController::DropTarget> DragDropController::dropTarget() const {

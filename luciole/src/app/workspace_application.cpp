@@ -334,7 +334,9 @@ void WorkspaceApplication::show(const luciole::FileManagerRequest& request) {
     }
     first = first ? first : tab;
     if (!items.empty()) {
-      m_pages.at(tab)->revealItems(std::move(items), request.kind == luciole::FileManagerRequest::Kind::ItemProperties);
+      m_pages.at(tab)->reveals().show(
+          std::move(items), request.kind == luciole::FileManagerRequest::Kind::ItemProperties
+      );
     }
   }
   if (first) {

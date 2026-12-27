@@ -1,6 +1,7 @@
 #include "app/page/disk_usage_controller.h"
 
 #include "app/page/page_context.h"
+#include "app/page/reveal_controller.h"
 #include "app/page/trash_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/location_presentation.h"
@@ -74,7 +75,7 @@ void DiskUsageController::revealFile(const luciole::Location& location) {
     return;
   }
   m_page.browser().open(*parent);
-  m_page.revealOnReload({location});
+  m_page.reveals().onReload({location});
   deferClose();
 }
 

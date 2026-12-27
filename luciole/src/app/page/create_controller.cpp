@@ -3,6 +3,7 @@
 #include "app/operation_hub.h"
 #include "app/page/active_popup.h"
 #include "app/page/page_context.h"
+#include "app/page/reveal_controller.h"
 #include "app/page/submenu_controller.h"
 #include "browser/action_registry.h"
 #include "browser/browser_controller.h"
@@ -296,7 +297,7 @@ void CreateController::sync(const OperationJob& job) {
       if (snapshot.destination && !snapshot.removed) {
         reveal.push_back(*snapshot.destination);
       }
-      m_page.revealOnReload(std::move(reveal));
+      m_page.reveals().onReload(std::move(reveal));
       browser.refresh();
     }
     if (createEditor != nullptr || linkDialog != nullptr) {

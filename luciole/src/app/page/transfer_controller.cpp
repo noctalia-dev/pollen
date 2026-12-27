@@ -4,6 +4,7 @@
 #include "app/page/active_popup.h"
 #include "app/page/create_controller.h"
 #include "app/page/page_context.h"
+#include "app/page/reveal_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/location_presentation.h"
 #include "browser/time_format.h"
@@ -653,7 +654,7 @@ void TransferController::transferChanged(OperationJob& job) {
       }
     }
     if (!reveal.empty()) {
-      m_page.revealOnReload(std::move(reveal));
+      m_page.reveals().onReload(std::move(reveal));
     }
   }
   const auto done = std::ranges::count_if(results, arrived);
