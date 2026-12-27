@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -35,7 +36,18 @@ luciole::BrowserController::BrowserController(
         m_model.folderItemsChanged();
         m_publishing = false;
       },
-      [this] { notify(); }
+      [this] { notify(); },
+      [this](const Location& folder) {
+        // Reads the folder's row again. Search results carry no live facts, and this would start the search over.
+        if (!m_searchActive) {
+          notifyLocationsChanged(
+              [&folder](const Location& location, const DirectorySession&, bool recursive) {
+                return locationsImpactOnLocation(std::span(&folder, 1), location, recursive);
+              },
+              true, false, true
+          );
+        }
+      }
   );
   m_model.setChangedCallback([this] {
     if (m_model.grouping() == Grouping::Modified && m_groupDateTimer == 0) {
@@ -170,13 +182,19 @@ void luciole::BrowserController::loadVisit() {
   m_switchingSources = true;
   m_search.cancel();
   m_switchingSources = false;
-  if (query.empty() || !m_searchRecursive) {
-    m_session.open(destination);
-  } else {
+  // Opening notifies, and an observer may destroy this controller.
+  const std::weak_ptr<int> lifetime = m_lifetime;
+  m_session.open(destination);
+  if (lifetime.expired()) {
+    return;
+  }
+  if (!query.empty() && m_searchRecursive) {
     // Browse metadata continues loading independently of the search projection.
-    m_session.open(destination);
     m_searchActive = true;
     m_search.start(destination, query, m_model.filter().showHidden, m_model.filter().showBackups);
+    if (lifetime.expired()) {
+      return;
+    }
   }
   setPollingActive(m_pollingActive);
 }
@@ -220,7 +238,11 @@ void luciole::BrowserController::openMountable(const Location& location) {
   if (waitForVisitMetadata([this, location] { openMountable(location); })) {
     return;
   }
+  const std::weak_ptr<int> lifetime = m_lifetime;
   open(location);
+  if (lifetime.expired()) {
+    return;
+  }
   m_switchingSources = true;
   m_session.cancel();
   m_switchingSources = false;
@@ -243,13 +265,14 @@ void luciole::BrowserController::mountFinished(std::expected<Location, FileError
     publish(std::move(snapshot));
     return;
   }
+  const std::weak_ptr<int> lifetime = m_lifetime;
   if (m_history.current().location != *result) {
     m_history.current().location = *result;
     m_session.open(*result);
   } else {
     m_session.refresh();
   }
-  if (!m_query.empty() && m_searchRecursive) {
+  if (!lifetime.expired() && !m_query.empty() && m_searchRecursive) {
     startSearch();
   }
 }
@@ -344,7 +367,9 @@ bool luciole::BrowserController::openTypedText(
           return;
         }
         open(*parent);
-        revealFile(target);
+        if (!lifetime.expired()) {
+          revealFile(target);
+        }
       }
   );
   return true;

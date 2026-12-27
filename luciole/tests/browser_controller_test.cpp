@@ -1228,6 +1228,71 @@ namespace {
     TEST_CHECK(!browser.folderMeasures().size(sizedId));
   }
 
+  void testFolderSizeFollowsChanges() {
+    Fixture fixture;
+    fs::create_directories(fixture.path / "sized/deep");
+    std::ofstream(fixture.path / "sized/one") << "abc";
+    Pump pump;
+    BrowserController browser({}, false);
+    browser.open(Location::fromPath(fixture.path.native()));
+    pump.ready(browser);
+    const auto sized = id(browser, "sized");
+    auto& measures = browser.folderMeasures();
+    // A shown row asks again on every change, as binding it does.
+    browser.setChangedCallback([&] {
+      measures.requestSize(sized);
+      measures.requestItems(sized);
+    });
+    measures.setSizesEnabled(true);
+    const auto shows = [&](std::uint64_t bytes, std::uint64_t items) {
+      return measures.size(sized)
+          && measures.size(sized)->bytes == bytes
+          && measures.items(sized)
+          && measures.items(sized)->items == items;
+    };
+    pump.until([&] { return shows(3, 2); });
+    const auto modified = browser.model().entry(sized)->modifiedSeconds;
+    fs::last_write_time(fixture.path / "sized", fs::file_time_type::clock::now() - std::chrono::hours(48));
+    // A new file, then one that grows without changing the folder's own facts.
+    std::ofstream(fixture.path / "sized/two") << "abcde";
+    pump.until([&] { return shows(8, 3); });
+    std::ofstream(fixture.path / "sized/two", std::ios::app) << "fg";
+    pump.until([&] { return shows(10, 3); });
+    TEST_CHECK(browser.model().entry(sized)->modifiedSeconds >= modified);
+    // Deeper changes wait for a refresh by the user.
+    std::ofstream(fixture.path / "sized/deep/three") << "h";
+    pump.drainFor(1500ms);
+    TEST_CHECK(shows(10, 3));
+    measures.remeasure();
+    pump.until([&] { return shows(11, 3); });
+  }
+
+  // An observer may close the tab as soon as a folder starts to load.
+  void testObserverDestroysController() {
+    Fixture fixture;
+    Pump pump;
+    const auto child = Location::fromPath((fixture.path / "child").native());
+    const auto destroyedBy = [&](const std::function<void(BrowserController&)>& act) {
+      auto browser = std::make_unique<BrowserController>(luciole::SortOptions{}, false);
+      browser->open(Location::fromPath(fixture.path.native()));
+      pump.ready(*browser);
+      browser->setChangedCallback([&] {
+        if (browser->model().snapshot().location == child) {
+          browser.reset();
+        }
+      });
+      act(*browser);
+      pump.until([&] { return browser == nullptr; });
+      pump.drainFor(50ms);
+    };
+    destroyedBy([&](BrowserController& browser) { browser.open(child); });
+    destroyedBy([&](BrowserController& browser) {
+      TEST_CHECK(browser.openTypedText((fixture.path / "child/inside").native(), [](const Location&) {
+        TEST_CHECK(false);
+      }));
+    });
+  }
+
   void testFolderSizeNetworkRefusal() {
     Fixture fixture;
     fs::create_directory(fixture.path / "remote-ish");
@@ -1481,6 +1546,8 @@ int main() {
     testSearchLifetimeAndPartialFailure();
     testSortActionMapping();
     testFolderSizes();
+    testFolderSizeFollowsChanges();
+    testObserverDestroysController();
     testFolderSizeNetworkRefusal();
     testFolderSizeSort();
     testFolderItems();

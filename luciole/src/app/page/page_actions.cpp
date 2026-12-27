@@ -273,7 +273,11 @@ void PageActions::run(const Call& requested) {
       {Action::Up, [](auto& self, const Call&) { self.leaveFolder(); }},
       {Action::Home, [](auto& self, const Call&) { self.m_page.browser().home(); }},
       {Action::Root, [](auto& self, const Call&) { self.m_page.browser().open(luciole::Location::fromPath("/")); }},
-      {Action::Refresh, [](auto& self, const Call&) { self.m_page.browser().refresh(); }},
+      {Action::Refresh, [](auto& self, const Call&) {
+         // Changes deep inside a folder leave no trace in the listing, so only this measures it again.
+         self.m_page.browser().folderMeasures().remeasure();
+         self.m_page.browser().refresh();
+       }},
       {Action::Stop, [](auto& self, const Call&) { self.m_page.browser().stop(); }},
       {Action::EditLocation, [](auto& self, const Call&) { self.m_features.locationBar.beginLocationEdit(); }},
       {Action::Search, [](auto& self, const Call&) { self.m_features.locationBar.openFilter(); }},
