@@ -87,6 +87,12 @@ bool luciole::FolderTotalsService::start(std::span<const DirectoryEntry> entries
   // and cancels the old worker, so only the newest walk can publish.
   clear();
   std::vector<DirectoryEntry> roots(entries.begin(), entries.first(std::min<std::size_t>(4096, entries.size())).end());
+  for (auto& root : roots) {
+    // The total describes the item as it is now. A listing does not notice changes inside its folders, so its tag can
+    // be out of date; the identity still refuses a replaced item (serviceStaleListing).
+    root.setEtag(std::nullopt);
+    root.contentRevision.reset();
+  }
   state->snapshot.phase = FolderTotalsPhase::Running;
   state->snapshot.limited = roots.size() != entries.size();
   state->cancel = CancelToken{};
