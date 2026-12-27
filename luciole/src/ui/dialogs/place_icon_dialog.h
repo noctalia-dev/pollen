@@ -13,7 +13,9 @@ class Label;
 
 class PlaceIconDialog : public Flex {
 public:
-  PlaceIconDialog(std::string_view initialGlyph, std::function<void(std::string)> submit, std::function<void()> cancel);
+  PlaceIconDialog(
+      std::string_view initialGlyph, const std::function<void(std::string)>& submit, std::function<void()> cancel
+  );
 
   InputArea* initialFocusArea() const noexcept;
   void setEnabled(bool enabled);

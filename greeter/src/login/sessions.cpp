@@ -37,12 +37,8 @@ namespace greeter {
       if (program.empty() || program.has_parent_path()) {
         return false;
       }
-      for (const auto* dir : {"/usr/local/bin", "/usr/bin", "/bin", "/run/current-system/sw/bin"}) {
-        if (usable(dir / program)) {
-          return true;
-        }
-      }
-      return false;
+      constexpr std::array dirs{"/usr/local/bin", "/usr/bin", "/bin", "/run/current-system/sw/bin"};
+      return std::ranges::any_of(dirs, [&](const auto* dir) { return usable(dir / program); });
     }
 
     // GLib also accepts shell syntax. Desktop entry arguments instead use whole-argument double quotes.

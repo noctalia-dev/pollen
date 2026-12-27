@@ -25,9 +25,11 @@ namespace luciole {
     std::shared_ptr<const AclInfo> aclView;
 
     // Opens the entry's native path without following a final link.
-    explicit PermissionTarget(DirectoryEntry entry);
+    explicit PermissionTarget(DirectoryEntry itemEntry);
     // Adopts a descriptor opened below an ancestor; the descriptor identifies the item.
-    PermissionTarget(DirectoryEntry entry, int descriptor, std::vector<std::shared_ptr<PermissionTarget>> ancestors);
+    PermissionTarget(
+        DirectoryEntry itemEntry, int descriptor, std::vector<std::shared_ptr<PermissionTarget>> parentEntries
+    );
 
     // The path still names the held inode.
     bool current() const;

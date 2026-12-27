@@ -33,7 +33,7 @@ namespace greeter {
     void layout();
     void render() override;
     void onFrameCallbackDone() override { m_frameStarted = {}; }
-    std::chrono::steady_clock::time_point m_frameStarted{};
+    std::chrono::steady_clock::time_point m_frameStarted;
 
     ext_session_lock_v1* m_lock;
     wl_output* m_output;

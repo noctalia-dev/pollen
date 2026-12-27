@@ -27,7 +27,7 @@ namespace {
 } // namespace
 
 PlaceIconDialog::PlaceIconDialog(
-    std::string_view initialGlyph, std::function<void(std::string)> submit, std::function<void()> cancel
+    std::string_view initialGlyph, const std::function<void(std::string)>& submit, std::function<void()> cancel
 ) {
   setDirection(FlexDirection::Vertical);
   setAlign(FlexAlign::Stretch);

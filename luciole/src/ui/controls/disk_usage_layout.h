@@ -14,11 +14,11 @@ namespace luciole {
   // Number of distinct chart colors; top-level item `i` uses slot `i % kDiskUsageSlotCount`.
   inline constexpr std::uint8_t kDiskUsageSlotCount = 3;
   // Fill for chart segment `colorSlot` at nesting `depth`: an accent color, nudged toward its text color per level.
-  Color diskUsageSlotColor(const Palette& palette, std::uint8_t colorSlot, std::uint8_t depth);
+  Color diskUsageSlotColor(const Palette& colors, std::uint8_t colorSlot, std::uint8_t depth);
   // Text color matching every depth of `colorSlot`.
-  Color diskUsageSlotTextColor(const Palette& palette, std::uint8_t colorSlot);
+  Color diskUsageSlotTextColor(const Palette& colors, std::uint8_t colorSlot);
   // Label color for a `colorSlot` tile filled with `fill`: the slot's text or accent color, whichever contrasts more.
-  Color diskUsageTileTextColor(const Palette& palette, std::uint8_t colorSlot, const Color& fill);
+  Color diskUsageTileTextColor(const Palette& colors, std::uint8_t colorSlot, const Color& fill);
 
   struct TreemapRect {
     std::uint32_t nodeIndex = 0;

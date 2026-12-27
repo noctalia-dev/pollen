@@ -26,7 +26,7 @@ namespace luciole {
     void setTileVisible(Node& tile, bool visible) override;
     void releaseTile(Node& tile, Renderer& renderer) override;
     void destroyTile(Node& tile) override;
-    void bindTile(Node& tile, std::size_t index, ItemState state) override;
+    void bindTile(Node& tile, std::size_t index, ItemState item) override;
     // Record the listing presented by this view after all visible tiles have been bound.
     void finishLayout();
     bool onPointerPress(std::size_t index, float, float, float, float) override;
