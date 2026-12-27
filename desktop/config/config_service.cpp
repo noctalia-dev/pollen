@@ -16,7 +16,6 @@
 #include "config/schema/engine.h"
 #include "config/schema/ranges.h"
 #include "config/toml_json.h"
-#include "config/widget_config.h"
 #include "config/widget_settings_registry.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -263,7 +262,6 @@ bool ConfigService::clearStateOwner(std::string_view owner) { return m_stateStor
 
 Config ConfigService::makeDefaultConfig() {
   Config config;
-  pollen::desktop::config::seedBuiltinWidgets(config);
   pollen::desktop::config::parseConfigTable({}, config, false, false);
   return config;
 }
@@ -401,7 +399,6 @@ void ConfigService::loadAll() {
   refreshInterfaceSettings();
 
   Config nextConfig;
-  pollen::desktop::config::seedBuiltinWidgets(nextConfig);
 
   auto mergeResult =
       pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
@@ -901,7 +898,6 @@ nlohmann::json ConfigService::configDumpJson(const UPowerService* upower) const 
       {pollen::desktop::ipc::control_center::kControls, homeControlsJson(m_config)},
   };
   Config baseline;
-  pollen::desktop::config::seedBuiltinWidgets(baseline);
   try {
     pollen::desktop::config::parseConfigTable(mergeResult.merged, baseline, false, false);
     dump[pollen::desktop::ipc::kBarBaseline] =

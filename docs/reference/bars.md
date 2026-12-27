@@ -210,6 +210,14 @@ foreground = "on_primary"
 
 Use a widget’s name in a bar’s `start`, `center` or `end` list. For individual controls see [bar widget keys](bar-widgets.md).
 
+The name doubles as the widget type unless you set `type`. For example, to put `ram` in a bar, define it as a system monitor:
+
+```toml
+[widget.ram]
+type = "sysmon"
+stat = "ram_used"
+```
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `anchor` | bool | `false` | Pin this widget as the center lane's alignment anchor. |
@@ -226,7 +234,7 @@ Use a widget’s name in a bar’s `start`, `center` or `end` list. For individu
 | `scroll_repeat` | string | `"auto"` | Choose `gesture` for one action per scroll gesture, `steps` for each step or `auto` to follow the action. |
 | `show_glyph` | bool | `true` | Show the widget icon. |
 | `show_tooltip` | bool |  | Show this widget's hover tooltips. |
-| `type` | string | `"active_window"` | Built-in widget type or plugin entry to use. |
+| `type` | string | Widget name | Built-in widget type or plugin entry to use. |
 
 ## `[widget.<name>.font]`
 

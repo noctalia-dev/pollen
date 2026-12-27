@@ -115,12 +115,11 @@ namespace pollen::desktop::config {
         }
 
         const std::string widgetName(name.str());
-        WidgetConfig wc = readBarWidgetConfig(widgetName, *entryTbl, config);
+        WidgetConfig wc = readBarWidgetConfig(widgetName, *entryTbl);
         try {
           validateWidgetSettings(widgetName, wc, *entryTbl);
           config.widgets[widgetName] = std::move(wc);
         } catch (const std::exception& e) {
-          config.widgets.erase(widgetName);
           kLog.warn("widget.{}: {}", widgetName, e.what());
         }
       }

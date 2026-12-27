@@ -11,7 +11,6 @@
 #include "config/config_parse.h"
 #include "config/config_service.h"
 #include "config/config_validate.h"
-#include "config/widget_config.h"
 #include "system/xdg_autostart.h"
 #include "theme/app_theme_sync.h"
 #include "theme/qt_environment.h"
@@ -55,7 +54,6 @@ namespace pollen::desktop::cli {
         return 1;
       }
       Config effective{};
-      config::seedBuiltinWidgets(effective);
       config::parseConfigTable(sources.merged, effective, false, false);
       if (command.name == "export") {
         const auto table = config_export::serialize(effective);

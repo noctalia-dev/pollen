@@ -7,7 +7,6 @@
 #include "config/override_table.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/engine.h"
-#include "config/widget_config.h"
 #include "config/widget_setting_overrides.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/bar.h"
@@ -503,7 +502,6 @@ toml::table ConfigService::mergedConfigFiles() const {
 
 std::optional<Config> ConfigService::configForOverrides(const toml::table& files, const toml::table& overrides) const {
   Config parsed;
-  pollen::desktop::config::seedBuiltinWidgets(parsed);
   toml::table merged = files;
   pollen::desktop::config::mergeSettings(merged, overrides);
 

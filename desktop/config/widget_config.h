@@ -10,8 +10,6 @@
 
 namespace pollen::desktop::config {
 
-  void seedBuiltinWidgets(Config& config);
-
   WidgetConfig readWidgetFields(const toml::table& entryTable);
   WidgetConfig resolveBarWidget(const Config& config, const std::string& name, const WidgetConfig* fields);
 
@@ -27,10 +25,6 @@ namespace pollen::desktop::config {
   // Writes a value under `key` as is.
   void insertSettingValue(toml::table& table, std::string_view key, const WidgetSettingValue& value);
 
-  // Resolves one `[widget.<name>]` table against the config parsed so far. This
-  // is the canonical bar-widget instance resolution used by runtime loading and
-  // `config validate`.
-  WidgetConfig
-  readBarWidgetConfig(std::string_view widgetName, const toml::table& entryTable, const Config& baseConfig);
+  WidgetConfig readBarWidgetConfig(std::string_view widgetName, const toml::table& entryTable);
 
 } // namespace pollen::desktop::config

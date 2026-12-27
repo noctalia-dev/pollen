@@ -472,7 +472,7 @@ namespace pollen::desktop::config {
         }
         WidgetConfig wc;
         if (monitor.empty()) {
-          wc = readBarWidgetConfig(nameStr, *tbl, resolvedConfig);
+          wc = readBarWidgetConfig(nameStr, *tbl);
         } else {
           if (tbl->contains("type")) {
             diag.componentError(base + ".type", base, "widget type is shared across monitors");
@@ -577,7 +577,6 @@ namespace pollen::desktop::config {
 
     void validateBars(const toml::table& root, schema::Diagnostics& diag, scripting::PluginRegistry& pluginRegistry) {
       Config resolvedConfig;
-      seedBuiltinWidgets(resolvedConfig);
       validateBarWidgets(root, diag, pluginRegistry, resolvedConfig);
       const auto* bars = root["bar"].as_table();
       if (bars == nullptr) {
