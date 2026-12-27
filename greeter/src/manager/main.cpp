@@ -1,5 +1,6 @@
 #include "auth/attempt.h"
 #include "auth/pam_protocol.h"
+#include "login/config_file.h"
 #include "manager/handoff.h"
 #include "manager/worker.h"
 
@@ -467,11 +468,20 @@ int main(int argc, char*[]) {
     );
     return EXIT_FAILURE;
   }
-  const auto greeter = identity(POLLEN_LOGIN_ACCOUNT);
+  const auto config = greeter::ConfigFile::read();
+  if (!config) {
+    std::println(stderr, "pollen-login: {}: {}", greeter::files::configPath, config.error());
+    return EXIT_FAILURE;
+  }
+  const auto greeter = identity(config->user.empty() ? POLLEN_LOGIN_ACCOUNT : config->user);
+  if (!greeter) {
+    std::fputs("pollen-login: greeter.user must name an existing unprivileged account\n", stderr);
+    return EXIT_FAILURE;
+  }
   const int lock = ::open("/run/pollen-login.lock", O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
   const int watch = ::open(greeter::pam::kActiveTerminal, O_RDONLY | O_CLOEXEC);
-  if (!greeter || lock < 0 || watch < 0 || ::flock(lock, LOCK_EX | LOCK_NB) != 0) {
-    std::fputs("pollen-login: expected a dedicated account and exclusive access to seat0\n", stderr);
+  if (lock < 0 || watch < 0 || ::flock(lock, LOCK_EX | LOCK_NB) != 0) {
+    std::fputs("pollen-login: expected exclusive access to seat0\n", stderr);
     return EXIT_FAILURE;
   }
   if (!Terminal::start(watch, stopping)) {

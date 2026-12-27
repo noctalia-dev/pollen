@@ -13,10 +13,11 @@ _greeter_lock_source = custom_target('greeter-session-lock-source',
 )
 
 _greeter_inc = include_directories('src')
-_greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads'), dependency('tomlplusplus')]
+_greeter_toml = dependency('tomlplusplus', include_type: 'system')
+_greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads'), _greeter_toml]
 _greeter_login = files(
-  'src/appearance.cpp', 'src/login/config.cpp', 'src/login/greetd_client.cpp', 'src/login/handoff.cpp',
-  'src/login/sessions.cpp', 'src/login/session_preferences.cpp', 'src/login/shared.cpp',
+  'src/appearance.cpp', 'src/login/config.cpp', 'src/login/config_file.cpp', 'src/login/greetd_client.cpp',
+  'src/login/handoff.cpp', 'src/login/sessions.cpp', 'src/login/session_preferences.cpp', 'src/login/shared.cpp',
 )
 _greeter_login_args = []
 subdir('service')
@@ -39,9 +40,9 @@ _login_pam_args = [
 executable('pollen-login',
   'src/manager/terminal.cpp', 'src/manager/handoff.cpp',
   'src/manager/main.cpp', 'src/manager/authorization.cpp', 'src/manager/worker.cpp', 'src/manager/session.cpp',
-  'src/login/sessions.cpp', 'src/auth/pam_conversation.cpp',
+  'src/login/config_file.cpp', 'src/login/sessions.cpp', 'src/auth/pam_conversation.cpp',
   include_directories: [_greeter_inc, include_directories('../toolkit')],
-  dependencies: [greeter_pam_dep, dependency('glib-2.0')],
+  dependencies: [greeter_pam_dep, dependency('glib-2.0'), _greeter_toml],
   cpp_args: pollen_cpp_args + _login_pam_args + [
     '-DPOLLEN_LOGIN_BINDIR="' + _greeter_bin + '"',
     '-DPOLLEN_LOGIN_ACCOUNT="' + _greeter_names['USER'] + '"',

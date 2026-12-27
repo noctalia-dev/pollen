@@ -1,46 +1,77 @@
-# Greeter
+# Pollen Greeter
 
-Build the login and lock screen with `just component=greeter build` from the repository root. Install the PAM development files first. Use a matching Umbriel build with `session-lock` and `--greeter` support.
+`pollen-greeter` displays the sign-in and unlock forms. Installing it lets you [lock an existing session](#lock-an-existing-session) and leaves your current display manager in place.
+
+To show Pollen’s sign-in screen at boot, [package a login service](#package-a-login-service) and [prepare the target system](#prepare-the-target-system). The experimental display manager, `pollen-login`, is opt-in. It handles authentication and session startup through PAM.
+
+To build Greeter from source, install the Linux-PAM and toml++ development files and run `just component=greeter build` from the repository root. This builds the default package without the login manager.
+
+## Sign in with Pollen
+
+Choose an account or select **Other User** and enter a username. Select **Pollen** for the full desktop, **Umbriel** for the compositor alone, or another installed Wayland session. You can [set a default session](#choose-a-default-session) for first sign-in.
+
+Every active display shows the same form at sign-in and unlock. Click the password field on another display to continue there. Only the focused display shows password feedback.
+
+The system service runs `pollen-login` as root. It starts a private Umbriel instance and `pollen-greeter --login` under the dedicated greeter account. After authentication, the selected session starts under the user’s account on a second virtual terminal (VT). Logging out returns to a fresh greeter.
 
 ## Lock an existing session
 
-Put `pollen-greeter` on Umbriel’s `PATH`. Press **Super + Ctrl + L** or run `umbriel msg session-lock`. Umbriel starts `pollen-greeter --lock` on a private Wayland connection. Do not start it from an autostart entry. The lock screen uses the session owner’s account and can show the desktop wallpaper and colors. Each connected display shows the unlock form. Click another screen to continue the same attempt there. Only the active screen shows password feedback.
+Install `pollen-greeter` and `pollen-pam-helper` together in a directory on Umbriel’s `PATH`, both without setuid. Use matching versions of the Pollen toolkit and Umbriel.
 
-The sign-in and unlock cards follow the panel transparency and blur settings. The greeter blurs only the wallpaper underneath the card. The lock surface stays opaque and the wallpaper used during handoff stays sharp.
+Press **Super + Ctrl + L** or run `umbriel lock`. Umbriel starts `pollen-greeter --lock` on a private Wayland connection. Leave it out of autostart. The lock screen uses the signed-in user’s account and appearance. It works independently of `pollen-login`.
 
-Install `pollen-pam-helper` next to `pollen-greeter`, without setuid. Unlocking uses the `login` PAM service by default. To use another system policy, pass a service name such as `-Dpam_service=pollen-greeter` at build time, not a file path. Check that the service supports both authentication and account checks for an unprivileged session owner.
+Unlocking uses the `login` PAM service by default. To choose another policy, pass a service name such as `-Dpam_service=pollen-greeter` at build time. The policy must support authentication and account checks for the unprivileged session owner.
 
-## Sign in with greetd
+After a minute of inactivity or when all displays turn off, the lock screen clears any unfinished answer. If you see only **Unlock** when you return, move the pointer on either display or press **Enter** to reopen the prompt.
 
-If you already use greetd, you can configure it separately to run the Pollen login screen. For a dedicated, unprivileged `greeter` account, the `[default_session]` section in `/etc/greetd/config.toml` can look like this. Adjust both absolute paths to the installation prefix.
+## Prepare the target system
 
-```toml
-[default_session]
-user = "greeter"
-command = "env UMBRIEL_GREETER_OUTPUTS=/var/lib/pollen-login-appearance/outputs.toml /usr/bin/umbriel --greeter /usr/bin/pollen-greeter"
+1. Install a matching Umbriel build with login handoff support and the Pollen toolkit. Install `pollen-session` to offer **Pollen** in the session selector.
+2. Provide a [dedicated greeter account](#configure-the-greeter-account) (default `greeter`). Its home directory must exist and the account must be able to enter it. If the home is read-only, configure a private history directory to remember session choices.
+3. Reserve `greeter_vt` (default `tty1`) for the login screen. Leave a second VT free for the desktop and keep a separate console available for recovery. Only one display manager should manage `seat0`.
+4. Provide the two PAM policies below in `/etc/pam.d/`. Use the names configured at build time if they differ from the defaults.
+
+| Default PAM service | Purpose |
+| --- | --- |
+| `pollen-login-greeter` | Check the greeter account and open its session without an interactive prompt. |
+| `pollen-login` | Authenticate the user, check the account and open the selected Wayland session. |
+
+Before taking the VT, `pollen-login` checks that both policies are nonempty regular files owned by root with no group or other write access. If either check fails, it logs the path and exits. The supervisor controls retries. These checks cover file metadata only. Test the distribution’s PAM configuration with a real sign-in.
+
+### Display handoff and recovery
+
+At startup the manager can switch to its reserved VT when both terminals are free and in text mode. It waits while another session owns either terminal. A manual switch while it waits cancels automatic activation. Switching away during sign-in cancels the current attempt. Return to the reserved VT to try again.
+
+During sign-in and logout, Umbriel keeps the public login background visible while the next session takes over. At logout the greeter account decodes a fresh copy. The manager sets up the handoff automatically. Other Wayland sessions can start without handoff support and may show the console during transitions.
+
+If the sign-in prompt crashes, Umbriel keeps the background visible and restarts the prompt. When the manager launches `pollen-session`, it waits up to 15 seconds for the compositor to connect before returning to a fresh greeter. A manager or PAM worker crash can briefly leave the screen black before the wallpaper returns.
+
+## Configure the greeter account
+
+Use `/etc/pollen-greeter/config.toml` for the greeter account, [default session](#choose-a-default-session) and [login appearance](#customize-the-login-screen). The file is optional. Each omitted key in `[greeter]` keeps its package default.
+
+```sh
+sudo mkdir -p /etc/pollen-greeter
+sudo nano /etc/pollen-greeter/config.toml
 ```
 
-greetd starts a separate Umbriel instance that runs only `pollen-greeter --login`. Choose a local account or enter a username, then choose an installed Wayland session. If no sessions are available, install a session entry under a system `wayland-sessions/` directory. greetd handles authentication and starts the chosen session after the login screen closes.
+For example, to run the sign-in screen as the existing unprivileged account `greeter` and store session choices outside its home, add this section.
 
-## Test the login manager prototype
+```toml
+[greeter]
+user = "greeter"
+state_dir = "/var/lib/pollen-greeter"
+```
 
-Build `pollen-login` explicitly with `ninja -C build-release greeter/pollen-login` or [stage a login service](#package-a-login-service). The normal build and install skip this privileged prototype. Test it in a disposable guest with a dedicated greeter account and a separate recovery console.
+Use a dedicated account with a nonzero UID and primary GID. For `state_dir`, provision a private directory at an absolute path, owned by that account and its primary group with mode `0700`. Greeter never creates this directory, changes its ownership or moves old history. If the directory is missing or has the wrong permissions, sign-in still works without history.
 
-The guest needs separate PAM services in `/etc/pam.d/`. The `pollen-login-greeter` service opens the greeter account’s session. The `pollen-login` service authenticates the user, checks the account and opens the selected Wayland session. Reserve `greeter_vt` for the login screen. The desktop uses a second free VT on seat0. Switching away from the prompt cancels the current attempt.
+Root must own the configuration directory and file. Give the greeter account read access and reserve write access for root. A directory with mode `0755` and a regular file with mode `0644` work. Neither may be a symlink. Check both with
 
-Before taking the VT, the manager checks that both policies are nonempty regular files owned by root with no group or other write access. If either check fails, it logs the path and exits. The supervisor controls retries. These checks cover file metadata only. Test the distribution’s PAM configuration with a real sign-in.
+```sh
+stat -c '%U:%G %a %n' /etc/pollen-greeter /etc/pollen-greeter/config.toml
+```
 
-At startup the manager can switch to its reserved VT when both terminals are free and in text mode. It waits while another session owns either terminal. A manual switch while it waits cancels automatic activation. Return to the reserved VT to bring up the login screen.
-
-Use a matching Umbriel build for the greeter and Pollen desktop. The manager sets `UMBRIEL_HANDOFF_SOCKET` for each session. Umbriel displays the public login background while the next session takes over. The greeter account decodes a fresh copy at logout. Other Wayland sessions can run without this protocol and may show the console during transitions.
-
-If the sign-in prompt crashes, the private Umbriel instance keeps the public background on screen and restarts the prompt. A successful sign-in explicitly completes the handoff. Older login managers and greetd still end their private compositor when the prompt exits.
-
-After logout, failed startup or a missing Pollen readiness signal, the manager starts a fresh greeter. Each session clears its own console and hides the text cursor after claiming its VT. If the manager or PAM worker dies and the kernel returns to text mode, the screen can briefly go black before the login wallpaper returns.
-
-Test both directions in the guest. Check that the returned prompt accepts input, that a locked session stays covered during recovery and that text on a separate recovery VT stays intact.
-
-The manager sets `POLLEN_LOGIN_SOCKET` for the greeter and passes the same path as `GREETD_SOCK` for Umbriel’s startup check. The prototype uses its own protocol and runs without a greetd daemon.
+At startup, `pollen-login` logs an error and exits before taking the VT if the file fails these checks, exceeds 64 KiB, contains invalid TOML or has invalid `[greeter]` options. It also checks that the account exists. Correct the problem from a recovery console. To apply an account change, reboot or log out before restarting the manager. Stopping it ends the session it started.
 
 ## Fingerprint authentication
 
@@ -48,7 +79,7 @@ If a fingerprint may replace a password, administrators can install either of th
 
 | Service under `/etc/pam.d/` | When it runs |
 | --- | --- |
-| `pollen-login-fingerprint` | On account selection in the native login prototype. For **Other user**, enter the username first. |
+| `pollen-login-fingerprint` | On account selection in `pollen-login`. For **Other User**, enter the username first. |
 | `pollen-unlock-fingerprint` | On the lock screen for the signed-in user. |
 
 Use the distribution’s fingerprint module and account checks. The login service must also support credential and session setup. The unlock service runs without elevated privileges. Use root-owned files with no group or other write access. The greeter needs to see these files and the unlock helper needs to read its policy.
@@ -57,9 +88,9 @@ Each service is a complete alternative to the interactive policy. The first succ
 
 ## Customize the login screen
 
-Greeter reads `/etc/pollen-greeter/config.toml` when the login screen starts. All accounts share the same appearance. The lock screen continues to use the signed-in user’s desktop settings.
+Greeter reads `/etc/pollen-greeter/config.toml` when the login screen starts. All accounts share the same appearance. The sign-in and unlock cards follow the panel transparency and blur settings. Only the wallpaper underneath the card is blurred. The lock surface stays opaque and the handoff wallpaper stays sharp.
 
-Create the directory and file as root. Give the greeter account read access and reserve write access for root. You can combine the following sections with the [default session](#choose-a-default-session) in the same file.
+Add the following sections to the [greeter configuration](#configure-the-greeter-account).
 
 ```toml
 [appearance]
@@ -82,7 +113,9 @@ All settings are optional. The defaults are the dark Pollen palette, the system 
 
 ### Match desktop appearance
 
-The [Login Screen setting](../docs/settings.md#match-the-login-screen-to-your-desktop) supplies values for fields the administrator leaves unset. Setting `theme_mode` selects the built-in palette unless you supply a custom one. Setting `wallpaper.path` overrides all shared wallpapers. Individual administrator connector settings still take precedence. Only system-wide fonts are available before login.
+Turn on **Match desktop appearance** in [Settings → Power & Security → Login Screen](../docs/settings.md#match-the-login-screen-to-your-desktop). An administrator approves one account at a time. While that account is active locally, it can update the public login appearance without another prompt. Switching accounts or turning off sharing requires administrator approval.
+
+Shared values apply to fields the administrator leaves unset. Setting `theme_mode` selects the built-in palette unless you supply a custom one. Setting `wallpaper.path` overrides all shared wallpapers. Individual administrator connector settings still take precedence. Only system-wide fonts are available before login.
 
 Install the `pollen-greeter` tag including the `pollen-login-appearance` executable in `libexecdir`, its system D-Bus service and policy under `dbus-1/{system-services,system.d}` and the Polkit actions under `polkit-1/actions` in the system data directory. The system bus starts the helper as root on demand. No setuid bit or systemd unit is needed. Polkit must recognize the active local session, for example through logind or elogind. If authorization is unavailable, the shared copy stays unchanged.
 
@@ -92,7 +125,7 @@ Settings also publishes a `pointer` file in the same directory. It contains one 
 
 The same approval covers `outputs.toml` in that directory. This publicly readable file includes connector names, monitor identifiers (including serial numbers when reported) and display settings. Pollen replaces it when the approved account confirms a display change. Switching accounts or turning sharing off removes the previous layout.
 
-`pollen-login` sets `UMBRIEL_GREETER_OUTPUTS` to the shared layout. With greetd, add the variable to the [greeter command](#sign-in-with-greetd) to use the shared layout, omit it for automatic placement or use a separate root-owned layout. Umbriel checks the displays and their modes before starting the login screen. A missing or incompatible layout leaves automatic placement in effect.
+`pollen-login` passes the shared layout to Umbriel automatically. Umbriel checks the connected displays and their modes before starting the login screen. A missing or incompatible layout leaves automatic placement in effect.
 
 ### Wallpapers
 
@@ -134,7 +167,7 @@ meson compile -C build
 meson install -C build --destdir "$PWD/stage" --tags pollen-greeter
 ```
 
-Provide the matching toolkit, Umbriel, an unprivileged greeter account and [both PAM policies](#test-the-login-manager-prototype) on the target. Installation creates no accounts, installs no PAM policies and starts or enables no services. It leaves existing greetd configuration untouched.
+Installation creates no accounts, installs no PAM policies and starts or enables no services. [Prepare the target system](#prepare-the-target-system) before selecting `pollen-login` as its display manager.
 
 | `greeter_init` | `greeter_service_dir` | Service | Example `greeter_dependencies` |
 | --- | --- | --- | --- |
@@ -158,23 +191,29 @@ Route output to the service log, away from the graphical terminal. Send `SIGTERM
 
 | Meson option | Default and purpose |
 | --- | --- |
-| `greeter_user` | `greeter`. The dedicated account that runs the login screen. |
+| `greeter_user` | `greeter`. Package default for `greeter.user`. |
 | `greeter_vt` | `1`. Reserve this VT for the login screen. The systemd unit conflicts with its getty. |
 | `greeter_umbriel` | `<bindir>/umbriel`. Set the absolute target path if installed elsewhere. |
 | `greeter_pam_service`, `greeter_user_pam_service` | `pollen-login-greeter` for starting the greeter and `pollen-login` for signing in. Use distinct lowercase service names. The separate `pam_service` controls screen unlock. |
 | `greeter_openrc_run`, `greeter_runit_sv`, `greeter_logger` | `/sbin/openrc-run`, `/usr/bin/sv` and `/usr/bin/logger`. OpenRC and runit use the logger. |
-| `greeter_state_dir`, `greeter_group` | Optional private history directory and the account’s primary group. The group defaults to the account name. |
+| `greeter_state_dir`, `greeter_group` | Optional default for `greeter.state_dir` and the primary group for its tmpfiles rule. The group defaults to the package account name. |
 | `greeter_tmpfiles_dir` | With a private history directory, install its creation rule here. Defaults to `<prefix>/lib/tmpfiles.d`. |
 
-Before selecting the service at boot, check that the account and VT match the package. Keep another console available for recovery. Only one display manager should run on the seat, and no getty should use the reserved VT. To switch back, log out, stop and disable `pollen-login`, then restore the previous service.
+### Verify the installation
 
-When testing an upgrade, log out before stopping the service. Update the greeter and toolkit together and verify the configured PAM service names. Start the service, sign in, log out and sign in again. If startup fails, check the supervisor log from the recovery console. Stop the service and restore the previous packages and policies before retrying.
+Test in a disposable guest first. Check the configured account and confirm that no getty uses the reserved VT. Select `pollen-login` as the display manager through the target’s init system.
+
+Sign in, lock and unlock, log out, then sign in again. Check both transitions on every display for a black frame or visible console. Verify that a locked session stays covered during prompt recovery and that text on a separate recovery VT stays intact.
+
+If the session list is empty, check the `.desktop` files in `/usr/local/share/wayland-sessions`, `/usr/share/wayland-sessions` or `/run/current-system/sw/share/wayland-sessions`. The directory and entries must be root-owned with no group or other write access. Check that the session command and any `TryExec` program are installed.
+
+Log out before stopping the service for an upgrade. Update the greeter and toolkit together and verify the configured PAM service names. If startup fails, check the supervisor log from the recovery console. To switch back, stop and disable `pollen-login` and restore the previous display manager.
 
 ## Choose a default session
 
 Greeter selects the last session accepted for the listed local account. Otherwise it tries the administrator’s default, **Pollen**, **Umbriel**, then the first available session. **Other User** skips login history. You can always choose another session.
 
-To prefer Umbriel on first login, create `/etc/pollen-greeter/config.toml` as root. Use the session filename without `.desktop`, not its display name. The directory and file must be root-owned, readable by the greeter and not writable by group or others.
+To prefer Umbriel on first login, add this section to [`/etc/pollen-greeter/config.toml`](#configure-the-greeter-account). Use the session filename without `.desktop`.
 
 ```toml
 [session]
@@ -183,4 +222,4 @@ default = "umbriel"
 
 By default, Greeter stores the session ID in `.local/state/pollen-greeter/<uid>.session` under the greeter account’s home. Failed and cancelled logins and screen unlocks never change the saved choice.
 
-For accounts without a writable home, packagers can set `-Dgreeter_state_dir=/var/lib/pollen-greeter` and `-Dgreeter_group=greeter`. Provision this directory before starting the manager using the included creation-only tmpfiles rule or an equivalent native package hook. It must belong to the configured account and its primary group with mode `0700`. Greeter writes `<uid>.session` directly there. Existing permissions and ownership stay intact. If storage is unavailable or unsafe, login still works without history.
+With a [private history directory](#configure-the-greeter-account), Greeter writes `<uid>.session` directly there. Packagers can set `-Dgreeter_state_dir=/var/lib/pollen-greeter` and `-Dgreeter_group=greeter` to install a creation-only tmpfiles rule. The rule uses the build-time account, group and directory. Provision any runtime override separately.

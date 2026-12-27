@@ -1,6 +1,7 @@
 #pragma once
 
 #include "appearance.h"
+#include "login/files.h"
 
 #include <filesystem>
 #include <glib.h>
@@ -8,8 +9,6 @@
 #include <vector>
 
 namespace greeter {
-  inline constexpr auto sharedDirectory = "/var/lib/pollen-login-appearance";
-
   struct PointerFrame {
     unsigned width, height, x, y;
     std::shared_ptr<GBytes> pixels;

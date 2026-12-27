@@ -5,6 +5,8 @@
 #include "login/shared.h"
 
 namespace greeter {
+  struct ConfigFile;
+
   struct LoginConfig {
     SessionPreferences sessions;
     Appearance appearance;
@@ -17,6 +19,6 @@ namespace greeter {
     );
 
   private:
-    void parse(std::string_view contents, uid_t owner);
+    void apply(const ConfigFile& file, uid_t owner);
   };
 } // namespace greeter

@@ -1,5 +1,6 @@
 #include "login/config.h"
 
+#include "login/config_file.h"
 #include "pollen-desktop-ipc/lock_appearance.h"
 #include "pollen-desktop-ipc/palette.h"
 
@@ -7,13 +8,6 @@
 #include <filesystem>
 #include <glib.h>
 #include <utility>
-
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wshadow"
-#pragma GCC diagnostic ignored "-Wconversion"
-#pragma GCC diagnostic ignored "-Wsign-conversion"
-#include <toml++/toml.hpp>
-#pragma GCC diagnostic pop
 
 namespace greeter {
   namespace ipc = pollen::desktop::ipc;
@@ -66,16 +60,8 @@ namespace greeter {
     }
   } // namespace
 
-  void LoginConfig::parse(std::string_view contents, uid_t owner) {
-    toml::table config;
-    if (!contents.empty()) {
-      try {
-        config = toml::parse(contents);
-      } catch (const toml::parse_error&) {
-        // Keep login available with the built-in appearance and session order.
-      }
-    }
-    const auto& table = std::as_const(config);
+  void LoginConfig::apply(const ConfigFile& file, uid_t owner) {
+    const auto& table = file.settings;
     if (const auto id = table["session"]["default"].value<std::string_view>(); id && SessionPreferences::validId(*id)) {
       sessions.m_default = *id;
     }

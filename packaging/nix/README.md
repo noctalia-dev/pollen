@@ -102,7 +102,11 @@ in the greeter’s Meson flags and provide the greeter account and both PAM
 policies. For appearance sharing, register the greeter package with
 `services.dbus.packages` and set `security.polkit.enable = true`.
 
-For login through greetd, follow the
-[Greeter setup](../../greeter/README.md#sign-in-with-greetd) with absolute
-paths to the Umbriel and Greeter binaries. Greeter looks for session files
-and `start-umbriel-desktop` in the system profile.
+When packaging `pollen-login`, set `-Dgreeter_umbriel` to the absolute path
+of the matching Umbriel executable. Keep the Wayland session entries in the
+system profile so Greeter can [offer the installed sessions](../../greeter/README.md#verify-the-installation).
+
+To supply the optional [greeter configuration](../../greeter/README.md#configure-the-greeter-account)
+through NixOS, set `environment.etc."pollen-greeter/config.toml".mode = "0644";`
+alongside its `text` or `source`. This installs a regular file. The login
+manager rejects symlinks for both the file and its containing directory.

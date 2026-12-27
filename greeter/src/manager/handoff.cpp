@@ -22,7 +22,7 @@ extern "C" {
 
 namespace greeter::manager {
   namespace {
-    // Only the unprivileged greeter reads login settings and decodes the public wallpaper.
+    // Only the unprivileged greeter decodes the public wallpaper.
     bool render(int fd, const Identity& user) {
       const auto parent = ::getpid();
       const auto child = ::fork();

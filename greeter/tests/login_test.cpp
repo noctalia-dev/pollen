@@ -1,4 +1,5 @@
 #include "login/config.h"
+#include "login/config_file.h"
 #include "login/discovery.h"
 #include "login/greetd_client.h"
 #include "login/handoff.h"
@@ -415,6 +416,79 @@ namespace {
     TEST_CHECK(found[1].env == std::vector<std::string>{"XDG_SESSION_TYPE=wayland", "XDG_SESSION_DESKTOP=same-name"});
   }
 
+  void greeterConfig(const fs::path& root) {
+    const auto config = root / "greeter-etc/config.toml";
+    const auto state = root / "runtime-state";
+    const auto packaged = root / "package-state";
+    const auto home = root / "greeter-home";
+    const auto uid = ::getuid();
+    const auto read = [&] { return greeter::ConfigFile::read(config, uid); };
+    const auto load = [&] { return LoginConfig::load(config, uid, home, packaged); };
+    const Session available[]{{.id = "pollen"}, {.id = "umbriel"}};
+    TEST_CHECK(read().has_value());
+    for (const auto& dir : {config.parent_path(), packaged, home}) {
+      TEST_CHECK(fs::create_directory(dir));
+      fs::permissions(dir, fs::perms::owner_all);
+    }
+    const auto defaults = read();
+    TEST_CHECK(defaults && defaults->user.empty() && defaults->stateDir.empty());
+    writePrivate(config, "[appearance]\nfont_size = 16\n");
+    TEST_CHECK(load().sessions.remember(1000, "pollen"));
+    TEST_CHECK(fs::exists(packaged / "1000.session"));
+
+    writePrivate(
+        config,
+        "[greeter]\nuser = '_login-ui'\nstate_dir = '"
+            + state.string()
+            + "/'\n[session]\ndefault = 'umbriel'\n[appearance]\nfont_size = 18\n"
+    );
+    fs::permissions(config, fs::perms::group_read | fs::perms::others_read, fs::perm_options::add);
+    const auto overrides = read();
+    TEST_CHECK(overrides && overrides->user == "_login-ui" && overrides->stateDir == state);
+    const auto login = load();
+    TEST_CHECK(login.appearance.fontSize == 18 && login.sessions.select(available, 1000) == 1);
+    TEST_CHECK(!login.sessions.remember(1000, "pollen") && !fs::exists(state));
+    TEST_CHECK(fs::create_directory(state));
+    fs::permissions(state, fs::perms::owner_all);
+    TEST_CHECK(login.sessions.remember(1000, "pollen"));
+    TEST_CHECK(fs::exists(state / "1000.session") && load().sessions.select(available, 1000) == 0);
+    fs::permissions(state, fs::perms::group_read, fs::perm_options::add);
+    TEST_CHECK(!load().sessions.remember(1001, "umbriel") && !fs::exists(packaged / "1001.session"));
+    TEST_CHECK(fs::is_empty(home));
+
+    for (const auto* invalid : {
+             "[greeter",
+             "greeter = 1",
+             "greeter.usr = 'typo'",
+             "greeter.user = 1",
+             "greeter.user = ''",
+             "greeter.user = 'root'",
+             "greeter.user = 'a/b'",
+             "greeter.user = '123'",
+             "greeter.state_dir = 1",
+             "greeter.state_dir = 'relative'",
+             "greeter.state_dir = '/tmp/../other'",
+             "greeter.state_dir = '/'",
+             "greeter.state_dir = '/var/lib/pollen-login-appearance/'",
+         }) {
+      writePrivate(config, invalid);
+      TEST_CHECK(!read());
+    }
+    writePrivate(config, std::string(65537, ' '));
+    TEST_CHECK(!read());
+    writePrivate(config, "greeter.user = 'other'\n");
+    TEST_CHECK(!greeter::ConfigFile::read(config, uid + 1));
+    fs::permissions(config, fs::perms::group_write, fs::perm_options::add);
+    TEST_CHECK(!read() && !load().sessions.remember(1001, "pollen"));
+    fs::permissions(config, kPrivateFile);
+    fs::permissions(config.parent_path(), fs::perms::others_write, fs::perm_options::add);
+    TEST_CHECK(!read());
+    fs::permissions(config.parent_path(), fs::perms::owner_all);
+    fs::rename(config, root / "saved-config");
+    fs::create_symlink(root / "saved-config", config);
+    TEST_CHECK(!read());
+  }
+
   void preferences(const fs::path& root) {
     const auto uid = ::getuid();
     const auto home = root / "home";
@@ -827,6 +901,7 @@ int main() {
   loginAppearance(root);
   accounts();
   sessions(root);
+  greeterConfig(root);
   preferences(root);
   unsafePreferences(root);
   const auto path = fs::path(root) / "greetd";
