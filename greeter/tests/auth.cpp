@@ -132,7 +132,27 @@ namespace {
     elapsed += 31;
     f.client.activity();
     f.client.dispatch({}, 0);
-    f.expect(Message::Failed);
+    f.expect(Message::Expired);
+    f.idle();
+
+    // Suspending while the password field is open also abandons the question.
+    f.start("batch");
+    f.expect(Message::Secret, "Password");
+    suspended += 2;
+    f.client.dispatch({}, 0);
+    f.expect(Message::Expired);
+    f.idle();
+
+    // The restarted conversation must still report a real rejection.
+    f.batch("wrong", Message::Failed);
+    f.start("batch");
+    f.expect(Message::Secret, "Password");
+    TEST_CHECK(f.client.answer("first"));
+    f.expect(Message::Error, "Use a new code");
+    f.expect(Message::Visible, "Device");
+    elapsed += 61;
+    f.client.dispatch({}, 0);
+    f.expect(Message::Expired);
     f.idle();
 
     f.start("permit");

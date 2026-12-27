@@ -165,12 +165,18 @@ namespace greeter {
     if (!active) {
       if (m_stage == Stage::Waiting || m_stage == Stage::Question) {
         cancel();
+        if (m_mode == Mode::Lock) {
+          m_autoStart = AutoStart::OnFocus;
+        }
+      } else if (m_autoStart == AutoStart::OnPointer) {
+        m_autoStart = AutoStart::OnFocus;
       }
       return;
     }
-    if (!std::exchange(m_initial, false)) {
+    if (m_autoStart != AutoStart::OnFocus) {
       return;
     }
+    m_autoStart = AutoStart::None;
     if (m_mode == Mode::Lock
         || (m_account < m_accounts.size()
             && std::holds_alternative<PamClient>(m_auth)
@@ -349,7 +355,7 @@ namespace greeter {
       m_session = index;
     }
     m_picker = Picker::None;
-    m_initial = true;
+    m_autoStart = AutoStart::OnFocus;
     refresh();
   }
 
@@ -502,6 +508,11 @@ namespace greeter {
       }
       return;
     }
+    case Message::Expired:
+      // Avoid starting new helpers every minute while the user is away.
+      cancel();
+      m_autoStart = AutoStart::OnPointer;
+      return;
     case Message::Failed:
       m_live.scan->setVisible(false);
       m_answerTimeout.stop();
@@ -527,6 +538,7 @@ namespace greeter {
     if (!m_live.submit->enabled() || m_picker != Picker::None || complete()) {
       return;
     }
+    m_autoStart = AutoStart::None;
     ++m_revision;
     m_answerTimeout.stop();
     status({});
@@ -565,7 +577,7 @@ namespace greeter {
     m_answerTimeout.stop();
     m_live.answer->setValue({});
     std::visit([](auto& client) { client.cancel(); }, m_auth);
-    m_initial = false;
+    m_autoStart = AutoStart::None;
     m_live.scan->setVisible(false);
     m_stage = Stage::Ready;
     m_picker = Picker::None;
@@ -627,6 +639,12 @@ namespace greeter {
     m_dispatcher.keyEvent(key, event.utf32, event.modifiers, true);
   }
 
+  void Prompt::pointerMoved() {
+    if (m_autoStart == AutoStart::OnPointer) {
+      submit();
+    }
+  }
+
   void Prompt::pointer(const PointerEvent& e) {
     if (complete() || m_stage == Stage::Starting) {
       return;
@@ -644,6 +662,11 @@ namespace greeter {
       break;
     case PointerEvent::Type::Button:
       if (e.pressed) {
+        if (m_autoStart == AutoStart::OnPointer) {
+          // Consume the wake click before it can answer the new question.
+          submit();
+          return;
+        }
         activity();
         if (m_picker != Picker::None && !m_surface->card().containsScenePoint(x, y)) {
           cancel();

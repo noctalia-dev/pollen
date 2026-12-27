@@ -35,6 +35,7 @@ namespace greeter {
       bool start(bool fingerprint);
       bool login(std::string_view username, std::string_view session);
       bool starting() const { return m_state == State::Starting && m_socket >= 0; }
+      bool unlockQuestion() const { return m_child > 0 && m_state == State::Question; }
       void activity();
       bool answer(std::string_view value);
       void cancel();

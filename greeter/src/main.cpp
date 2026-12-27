@@ -196,10 +196,18 @@ namespace greeter {
           if (event.type == PointerEvent::Type::Button || event.type == PointerEvent::Type::Leave) {
             m_pendingPress.reset();
           }
-          if (active() && event.surface == m_prompt->surface()->wlSurface()) {
+          if (!active()) {
+            return;
+          }
+          // Movement on either display can wake the shared question. Only the
+          // focused display receives input for its controls.
+          if (event.type == PointerEvent::Type::Enter || event.type == PointerEvent::Type::Motion) {
+            m_prompt->pointerMoved();
+          }
+          if (event.surface == m_prompt->surface()->wlSurface()) {
             m_prompt->surface()->resumeIfStalled();
             m_prompt->pointer(event);
-          } else if (active() && event.type == PointerEvent::Type::Button && event.pressed) {
+          } else if (event.type == PointerEvent::Type::Button && event.pressed) {
             // Umbriel sends the press before the keyboard enter on another output.
             m_pendingPress = event;
           }

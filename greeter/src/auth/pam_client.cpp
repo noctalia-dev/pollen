@@ -76,7 +76,7 @@ namespace greeter {
 
   PamClient::PamClient(Conversation conversation)
       : m_conversation(std::move(conversation)), m_primary([this](Message kind, std::string_view text) {
-          if (kind == Message::Failed || kind == Message::Success) {
+          if (kind == Message::Expired || kind == Message::Failed || kind == Message::Success) {
             m_scan.cancel();
             closeTerminal();
           }
@@ -166,8 +166,9 @@ namespace greeter {
   void PamClient::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
     const bool switched = m_terminal >= 0 && startIdx < fds.size() && fds[startIdx].revents != 0;
     if (m_primary.pollTimeoutMs() >= 0 && (switched || !m_clock.awake())) {
+      const auto result = m_primary.unlockQuestion() ? Message::Expired : Message::Failed;
       cancel();
-      return m_conversation(Message::Failed, {});
+      return m_conversation(result, {});
     }
     if (m_terminal >= 0) {
       ++startIdx;
@@ -304,7 +305,9 @@ namespace greeter {
     }
     const auto now = bootMs();
     if (now < 0 || now >= m_deadline) {
-      return finish(Message::Failed);
+      // Only an unanswered unlock question can expire quietly. Discard late
+      // verification results even when the helper has already replied (greeter-auth).
+      return finish(now >= 0 && unlockQuestion() ? Message::Expired : Message::Failed);
     }
     if (startIdx >= fds.size() || !fds[startIdx].revents) {
       return;

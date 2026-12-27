@@ -150,7 +150,9 @@ namespace greeter::manager {
         }
         // Only the private PAM worker can authorize a session. This socket coordinates timing.
         pollfd events[]{{m_transition.fd(), POLLIN, 0}, {m_pidFd, POLLIN, 0}};
-        const int ready = ::poll(events, 2, 4000);
+        // This includes the session launcher and user services before Umbriel starts.
+        // Keep the shorter probe for desktops that can start without a handoff.
+        const int ready = ::poll(events, 2, prepared.requiresHandoff ? 15000 : 4000);
         if (ready == 0 && !prepared.requiresHandoff) {
           std::fputs("pollen-login: session started without handoff support\n", stderr);
           return child;

@@ -48,12 +48,14 @@ namespace greeter {
     void removeDisplay(LockSurface& surface);
     void attach(LockSurface* surface);
     LockSurface* surface() const { return m_surface; }
+    void pointerMoved();
     void pointer(const PointerEvent& event);
     void keyboard(const KeyboardEvent& event);
     void indicators();
 
   private:
     enum class Stage { Ready, Waiting, Question, Failed, Starting, Done };
+    enum class AutoStart { OnFocus, OnPointer, None };
     enum class Picker { None, Account, Session };
     using Auth = std::variant<PamClient, GreetdClient>;
 
@@ -101,7 +103,7 @@ namespace greeter {
     std::map<LockSurface*, Form> m_displays;
     std::unique_ptr<Node> m_detached;
     InputDispatcher m_dispatcher;
-    bool m_initial = true;
+    AutoStart m_autoStart = AutoStart::OnFocus;
     Stage m_stage = Stage::Ready;
     std::uint64_t m_revision = 0;
     const Mode m_mode;
