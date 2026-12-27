@@ -3,6 +3,7 @@
 #include "appearance.h"
 #include "ext-session-lock-v1-client-protocol.h"
 #include "render/core/damage_region.h"
+#include "render/core/texture_manager.h"
 #include "render/render_context.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
@@ -86,7 +87,11 @@ namespace greeter {
   void LockSurface::updateOutput(const WaylandOutput& output, const Wallpaper& wallpaper) {
     updateOutputScale(output.scale, static_cast<std::uint32_t>(output.configuredScaleNumerator));
     m_background->setFill(wallpaper.color ? fixedColorSpec(*wallpaper.color) : colorSpecFromRole(ColorRole::Surface));
-    m_imagePath = wallpaper.image;
+    if (m_imagePath != wallpaper.image || m_pixels != wallpaper.pixels) {
+      m_imagePath = wallpaper.image;
+      m_pixels = wallpaper.pixels;
+      m_backgroundChanged = true;
+    }
     wake();
   }
 
@@ -134,8 +139,19 @@ namespace greeter {
     const bool resized = m_background->width() != w || m_background->height() != h;
     m_background->setSize(w, h);
     m_image->setSize(w, h);
-    if (m_imagePath != m_image->sourcePath()) {
-      m_image->setSourceFile(renderer, m_imagePath);
+    if (m_backgroundChanged) {
+      m_backgroundChanged = false;
+      if (m_pixels) {
+        gsize size = 0;
+        const auto* rgba = static_cast<const std::uint8_t*>(g_bytes_get_data(m_pixels->rgba.get(), &size));
+        m_image->setSourceRaw(
+            renderer, rgba, size, m_pixels->width, m_pixels->height, 4 * m_pixels->width, PixmapFormat::RGBA
+        );
+      } else if (!m_imagePath.empty()) {
+        m_image->setSourceFile(renderer, m_imagePath);
+      } else {
+        m_image->clear(renderer);
+      }
     }
     m_image->layout(renderer);
 

@@ -1,5 +1,6 @@
 #include "auth/session_user.h"
 #include "login/config.h"
+#include "login/shared.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -94,17 +95,18 @@ namespace greeter {
   LoginConfig LoginConfig::load() {
     constexpr auto config = "/etc/pollen-greeter/config.toml";
     if (::getuid() == 0) {
-      return load(config, 0, {});
+      return load(config, 0, {}, {}, sharedDirectory);
     }
 #ifdef POLLEN_GREETER_STATE_DIR
-    return load(config, 0, {}, POLLEN_GREETER_STATE_DIR);
+    return load(config, 0, {}, POLLEN_GREETER_STATE_DIR, sharedDirectory);
 #else
-    return load(config, 0, sessionUser(nullptr, UserField::Home));
+    return load(config, 0, sessionUser(nullptr, UserField::Home), {}, sharedDirectory);
 #endif
   }
 
-  LoginConfig
-  LoginConfig::load(const fs::path& config, uid_t configOwner, const fs::path& home, const fs::path& state) {
+  LoginConfig LoginConfig::load(
+      const fs::path& config, uid_t configOwner, const fs::path& home, const fs::path& state, const fs::path& shared
+  ) {
     LoginConfig result;
     result.sessions.m_dedicated = !state.empty();
     const auto& root = result.sessions.m_dedicated ? state : home;
@@ -121,6 +123,11 @@ namespace greeter {
     std::optional<std::string> contents;
     if (directory >= 0) {
       contents = readFile(directory, config.filename().c_str(), configOwner, File::Config);
+    }
+    if (!shared.empty()) {
+      if (auto copy = Shared::read(shared, configOwner)) {
+        result.appearance = std::move(copy->appearance);
+      }
     }
     result.parse(contents ? std::string_view(*contents) : std::string_view{}, configOwner);
     return result;

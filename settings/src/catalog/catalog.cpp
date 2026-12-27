@@ -228,10 +228,6 @@ namespace pollen {
               toggle("osd.kinds.brightness", "notifications", "osd", O::Shell, true),
               stepper("osd.hide_delay_ms", "notifications", "osd", O::Shell, 1400, 250, 10000, 50, "ms"),
 
-              toggle("greeter.sync_appearance", "login", "sign-in-screen", O::Greeter, true),
-              toggle("appearance.hide_logo", "login", "sign-in-screen", O::Greeter, false),
-              choice("appearance.password_style", "login", "sign-in-screen", O::Greeter, {"Default", "Random"}, 0),
-
               choice(
                   "layout.mode", "layout", "default-layout", O::Compositor,
                   {"Stacking", "Scrolling", "Dwindle", "Master"}, 0, "tiling tiled floating split layout arrangement"

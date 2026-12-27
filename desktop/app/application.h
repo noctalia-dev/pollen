@@ -81,6 +81,7 @@
 #include "system/weather_poll_source.h"
 #include "system/weather_service.h"
 #include "theme/app_theme_sync.h"
+#include "theme/login_sync.h"
 #include "theme/template_apply_service.h"
 #include "theme/theme_service.h"
 #include "time/time_poll_source.h"
@@ -364,6 +365,7 @@ private:
   Timer m_launcherAutoPasteTimer;
   Timer m_pluginAutoUpdateTimer;
   Timer m_graphicsRecoveryTimer;
+  pollen::desktop::theme::LoginSync m_loginSync{m_configService, m_themeService, m_wayland};
   pollen::desktop::theme::AppThemeSync m_appThemeSync{
       m_configService, m_themeService, m_templateApplyService, m_hookManager,
       [this] { return m_wallpaper.changeInProgress(); }

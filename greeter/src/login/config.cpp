@@ -80,11 +80,16 @@ namespace greeter {
       sessions.m_default = *id;
     }
     const auto style = table["appearance"];
-    appearance.light = text(style["theme_mode"]) == "light";
+    if (style["theme_mode"]) {
+      appearance.light = text(style["theme_mode"]) == "light";
+      appearance.colors.reset();
+    }
     if (const auto* colors = style["palette"].as_table()) {
       appearance.colors = customPalette(*colors, appearance.light);
     }
-    appearance.fontFamily = text(style["font_family"]);
+    if (style["font_family"]) {
+      appearance.fontFamily = text(style["font_family"]);
+    }
     if (const auto size = style["font_size"].value<int>();
         size && *size >= ipc::fonts::minSize && *size <= ipc::fonts::maxSize) {
       appearance.fontSize = *size;
@@ -94,14 +99,23 @@ namespace greeter {
       appearance.cornerRadiusScale = static_cast<float>(*scale);
     }
     appearance.randomMask = text(style[ipc::appearance::passwordStyle]) == ipc::appearance::randomStyle;
-    appearance.timeFormat = text(style[ipc::appearance::timeFormat]);
-    appearance.dateFormat = text(style[ipc::appearance::dateFormat]);
-    appearance.fallback = Wallpaper::parse(text(style["wallpaper"]["path"]), owner);
+    if (style[ipc::appearance::timeFormat]) {
+      appearance.timeFormat = text(style[ipc::appearance::timeFormat]);
+    }
+    if (style[ipc::appearance::dateFormat]) {
+      appearance.dateFormat = text(style[ipc::appearance::dateFormat]);
+    }
+    // Administrator backgrounds take priority even over a shared per-output image (sharedAppearance).
+    if (style["wallpaper"]["path"]) {
+      appearance.wallpapers.clear();
+      appearance.fallback = Wallpaper::parse(text(style["wallpaper"]["path"]), owner);
+    }
     if (appearance.fallback.empty()) {
       appearance.fallback = installedWallpaper(appearance.light, owner);
     }
     if (const auto* monitors = style[ipc::appearance::wallpapers].as_table()) {
       for (const auto& [connector, entry] : *monitors) {
+        appearance.wallpapers.erase(std::string(connector.str()));
         auto wallpaper = Wallpaper::parse(text(toml::node_view{entry}["path"]), owner);
         if (!connector.str().empty() && !wallpaper.empty()) {
           appearance.wallpapers.emplace(connector.str(), std::move(wallpaper));

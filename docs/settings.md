@@ -36,6 +36,14 @@ The palette, border toggles and text size also apply to Settings and the desktop
 
 In **Night Light & Color**, the day temperature stays at least 100 K above the night temperature. Moving one slider past that limit moves the other one too.
 
+## Match the login screen to your desktop
+
+Open **Settings → Power & Security → Login Screen** and turn on **Match desktop appearance**. Anyone at the computer can see a copy of your wallpapers before signing in. This includes new wallpapers you choose while sharing is on.
+
+An administrator approves which account shares its appearance. While that account is active locally, Pollen updates the copy automatically. The login screen uses the wallpaper for each display, colors, interface font and size, corner rounding, and date and time formats. Administrator settings take priority. Password masking stays under administrator control.
+
+To switch accounts, turn on matching from the new account. To remove the shared copy, turn matching off or choose **Stop sharing** from another account. Both changes require administrator approval. Your original images stay in place.
+
 ## Start applications at sign-in
 
 Open **Settings → System → Startup & Session**. Choose **Add application** to search installed apps or **Add command** to enter a shell command. Drag entries or use the arrows to change the order. Umbriel starts the entries in that order at your next sign-in, without waiting for each app to finish.

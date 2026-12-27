@@ -597,7 +597,7 @@ namespace {
     InputDispatcher input;
     Dialogs dialogs({input, [] {}, [] {}, [] {}});
     const auto apply = [&](const Setting& field) {
-      return [&](Value next) { TEST_CHECK(model.set(field, std::move(next))); };
+      return [&model, &field](const Value& next) { TEST_CHECK(model.set(field, next)); };
     };
     for (const auto* key : {"shell.font.family", "shell.font.monospace", "bar.font.family"}) {
       const auto& field = setting(key);

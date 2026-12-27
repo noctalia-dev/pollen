@@ -36,21 +36,12 @@ namespace {
 
 } // namespace
 
-nlohmann::json wallpaper::lockAppearance(const ConfigService& config, std::span<const WaylandOutput> outputs) {
-  namespace wire = pollen::desktop::ipc::appearance;
-  const auto& shell = config.config().shell;
+std::map<std::string, std::string>
+wallpaper::backgrounds(const ConfigService& config, std::span<const WaylandOutput> outputs) {
   const auto& settings = config.config().wallpaper;
   const auto& paths = config.wallpaper();
-  nlohmann::json reply{
-      {wire::timeFormat, shell.timeFormat},
-      {wire::cornerRadiusScale, shell.cornerRadiusScale},
-      {wire::dateFormat, shell.dateFormat},
-      {wire::passwordStyle, enumToKey(kPasswordMaskStyles, shell.passwordMaskStyle)},
-      {wire::defaultPath, settings.enabled ? paths.defaultPath() : std::string{}},
-      {wire::wallpapers, nlohmann::json::object()}
-  };
+  std::map<std::string, std::string> wallpapers{{"", settings.enabled ? paths.defaultPath() : std::string{}}};
   if (settings.enabled) {
-    auto& wallpapers = reply.at(wire::wallpapers);
     for (const auto& output : outputs) {
       const auto& name = output.connectorName;
       if (!name.empty()) {
@@ -58,7 +49,22 @@ nlohmann::json wallpaper::lockAppearance(const ConfigService& config, std::span<
       }
     }
   }
-  return reply;
+  return wallpapers;
+}
+
+nlohmann::json wallpaper::lockAppearance(const ConfigService& config, std::span<const WaylandOutput> outputs) {
+  namespace wire = pollen::desktop::ipc::appearance;
+  const auto& shell = config.config().shell;
+  auto paths = backgrounds(config, outputs);
+  auto fallback = paths.extract("");
+  return {
+      {wire::timeFormat, shell.timeFormat},
+      {wire::cornerRadiusScale, shell.cornerRadiusScale},
+      {wire::dateFormat, shell.dateFormat},
+      {wire::passwordStyle, enumToKey(kPasswordMaskStyles, shell.passwordMaskStyle)},
+      {wire::defaultPath, std::move(fallback.mapped())},
+      {wire::wallpapers, std::move(paths)}
+  };
 }
 
 void wallpaper::registerIpc(

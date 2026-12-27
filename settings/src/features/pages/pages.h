@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/page_host.h"
+#include "features/login/login_page.h"
 #include "features/pages/layout_picker.h"
 #include "model/model.h"
 #include "render/scene/node.h"
@@ -73,6 +74,7 @@ namespace pollen {
     PageHost m_page;
     PagesHost m_host;
     LayoutPicker m_layouts;
+    LoginPage m_login{m_page};
     std::vector<std::pair<const Page*, Button*>> m_resetButtons;
   };
 } // namespace pollen

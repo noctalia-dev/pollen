@@ -16,6 +16,7 @@ class ScrollView;
 
 namespace greeter {
   struct Clock;
+  struct Pixels;
   struct Wallpaper;
 
   class LockSurface final : public Surface {
@@ -41,6 +42,8 @@ namespace greeter {
     std::unique_ptr<Box> m_background;
     Image* m_image = nullptr;
     std::string m_imagePath;
+    std::shared_ptr<const Pixels> m_pixels;
+    bool m_backgroundChanged = false;
     ScrollView* m_card = nullptr;
     Label* m_time = nullptr;
     Label* m_date = nullptr;

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Pollen</vendor>
+  <action id="dev.noctalia.pollen.greeter.configure">
+    <description>Change which account sets the login screen appearance</description>
+    <message>Allow $(account) to keep the login screen updated with their wallpapers and appearance without further approval?</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+  <action id="dev.noctalia.pollen.greeter.disable">
+    <description>Stop sharing the login screen appearance</description>
+    <message>Stop automatic updates and remove the shared login screen appearance?</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+  <action id="dev.noctalia.pollen.greeter.update">
+    <description>Refresh the login screen from the approved account</description>
+    <message>Update the shared login screen appearance</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

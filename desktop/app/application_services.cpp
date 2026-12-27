@@ -242,9 +242,12 @@ void Application::initStyleThemeAndWayland() {
         m_scriptApi.setDarkMode(!m_themeService.isLightMode());
         script_api_wiring::publishWallpaperDirectory(m_scriptApi, m_configService, m_themeService);
         m_appThemeSync.onThemeResolved(generated, mode);
+        m_loginSync.schedule();
       }
   );
   m_themeService.apply();
+  m_loginSync.schedule();
+  m_configService.addReloadCallback([this] { m_loginSync.schedule(); }, "login-appearance");
   m_configService.addReloadCallback([this] { m_appThemeSync.onConfigReload(); }, "theme-color-scheme-sync");
   script_api_wiring::publishWallpaperDirectory(m_scriptApi, m_configService, m_themeService);
   script_api_wiring::publishTimeFormats(m_scriptApi, m_configService);
@@ -328,6 +331,7 @@ void Application::initWaylandCallbacks() {
     }
     m_gammaService.onOutputsChanged();
     m_pluginServiceHost.onOutputChange();
+    m_loginSync.schedule();
     reconcileOutputSurfaces();
   });
   m_clipboardService.history().setChangeCallback([this] { m_panelManager.refreshPanel("clipboard"); });
@@ -411,6 +415,7 @@ void Application::initAuxServicesAndHooks() {
   m_configService.setWallpaperChangeCallback([this] {
     const auto wallpaperChanges = m_wallpaper.onStateChange();
     m_appThemeSync.onWallpaperChange();
+    m_loginSync.schedule();
     script_api_wiring::publishOutputs(
         m_scriptApi, m_wayland.outputs(), m_desktopState.preferredInteractiveOutputInfo(), m_configService
     );

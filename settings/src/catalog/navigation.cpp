@@ -91,7 +91,7 @@ namespace pollen {
          .extra = PageExtra::Bluetooth},
         {.id = "online-accounts", .domain = "online-accounts", .icon = "cloud", .extra = PageExtra::CalendarAccounts},
         {"power", "security", "battery-charging"},
-        {"login", "security", "lock"},
+        {.id = "login", .domain = "security", .icon = "lock", .extra = PageExtra::Login},
         {"privacy", "security", "shield-lock"},
         {.id = "profile", .domain = "system", .icon = "user-circle", .view = PageView::Profile},
         {"accessibility", "system", "accessible"},
@@ -197,6 +197,10 @@ namespace pollen {
     };
     for (const auto& p : pages()) {
       auto context = p.summary() + " " + domain(p.domain).title();
+      if (p.extra == PageExtra::Login) {
+        context +=
+            " greeter wallpaper " + i18n::tr("settings.login.match") + " " + i18n::tr("settings.login.description");
+      }
       if (p.id == "online-accounts") {
         context += " add calendar account accounts google icloud caldav ics ical subscription vdir local";
       }

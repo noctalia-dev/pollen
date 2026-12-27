@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -53,6 +54,7 @@ namespace pollen::desktop::theme {
     ThemeMode configuredMode() const noexcept;
     // Pollen Desktop's own resolved mode ([theme].shell_mode, or [theme].mode when it follows).
     bool isLightMode() const noexcept;
+    std::map<std::string, std::string> resolvedColors() const;
     std::string_view resolvedShellMode() const noexcept;
     // The resolved [theme].mode, which drives apps.
     std::string_view resolvedMode() const noexcept;

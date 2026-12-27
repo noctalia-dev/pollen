@@ -12,7 +12,7 @@
 #include <vector>
 
 namespace pollen {
-  enum class Owner { Shell, Compositor, Greeter, Portal, Service };
+  enum class Owner { Shell, Compositor, Portal, Service };
   using StringList = std::vector<std::string>;
   using VariableMap = std::map<std::string, std::string, std::less<>>;
   struct Terminal {};
@@ -125,6 +125,7 @@ namespace pollen {
     DesktopWidgets,
     CalendarAccounts,
     SystemClock,
+    Login,
     Sound,
     Network,
     Bluetooth

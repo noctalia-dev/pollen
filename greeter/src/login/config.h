@@ -11,7 +11,7 @@ namespace greeter {
     static LoginConfig load();
     static LoginConfig load(
         const std::filesystem::path& config, uid_t configOwner, const std::filesystem::path& home,
-        const std::filesystem::path& state = {}
+        const std::filesystem::path& state = {}, const std::filesystem::path& shared = {}
     );
 
   private:

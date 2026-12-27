@@ -152,6 +152,16 @@ namespace pollen::desktop::theme {
 
   bool ThemeService::isLightMode() const noexcept { return m_isShellLightMode; }
 
+  std::map<std::string, std::string> ThemeService::resolvedColors() const {
+    // The live palette is mid-fade during a transition. Publish its destination.
+    const Palette& target = m_transitionAnimId != 0 ? m_targetPalette : palette;
+    std::map<std::string, std::string> colors;
+    for (const auto& [role, token] : kColorRoleTokens) {
+      colors[std::string(token)] = formatRgbaHex(colorForRole(target, role));
+    }
+    return colors;
+  }
+
   std::string_view ThemeService::resolvedShellMode() const noexcept { return m_isShellLightMode ? "light" : "dark"; }
 
   std::string_view ThemeService::resolvedMode() const noexcept { return m_isLightMode ? "light" : "dark"; }
@@ -607,15 +617,9 @@ namespace pollen::desktop::theme {
       return nlohmann::json{{"source", enumToKey(kPaletteSources, theme.source)}, {"name", colorSchemeValue(theme)}};
     });
     ipc.bindRequest(pollen::desktop::ipc::cmd::themePalette, [this](const nlohmann::json&) -> IpcService::Result {
-      // The live palette is mid-fade during a transition; report where it is going.
-      const Palette& target = m_transitionAnimId != 0 ? m_targetPalette : palette;
-      nlohmann::json colors = nlohmann::json::object();
-      for (const auto& [role, token] : kColorRoleTokens) {
-        colors[std::string(token)] = formatRgbaHex(colorForRole(target, role));
-      }
       return nlohmann::json{
           {pollen::desktop::ipc::kPaletteLight, m_isShellLightMode},
-          {pollen::desktop::ipc::kPaletteColors, std::move(colors)}
+          {pollen::desktop::ipc::kPaletteColors, resolvedColors()}
       };
     });
     ipc.bindRequest(pollen::desktop::ipc::cmd::customPalettes, [](const nlohmann::json&) -> IpcService::Result {

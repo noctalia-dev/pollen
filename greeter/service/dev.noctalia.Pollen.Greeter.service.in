@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=dev.noctalia.Pollen.Greeter
+Exec=@helper@
+User=root

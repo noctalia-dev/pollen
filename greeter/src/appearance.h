@@ -4,7 +4,9 @@
 #include "ui/palette.h"
 
 #include <ctime>
+#include <glib.h>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -15,9 +17,15 @@ namespace pollen::desktop::ipc {
 }
 
 namespace greeter {
+  struct Pixels {
+    int width, height;
+    std::shared_ptr<GBytes> rgba;
+  };
+
   struct Wallpaper {
     static Wallpaper parse(std::string path, std::optional<uid_t> owner = {});
-    bool empty() const { return !color && image.empty(); }
+    bool empty() const { return !color && image.empty() && !pixels; }
+    std::shared_ptr<const Pixels> pixels;
     std::optional<Color> color;
     std::string image;
   };

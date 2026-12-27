@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import tomllib
 import unittest
+import xml.etree.ElementTree as ET
 
 
 class GreeterService(unittest.TestCase):
@@ -33,6 +34,27 @@ class GreeterService(unittest.TestCase):
 
     def install(self, tag='pollen-greeter'):
         self.meson('install', '-C', 'build', '--no-rebuild', '--destdir', self.stage, '--tags', tag)
+
+    def test_appearance_service(self):
+        self.meson('setup', 'build', '--prefix=/usr', '--libexecdir=lib/pollen')
+        self.install()
+        share = self.stage / 'usr/share'
+        name = 'dev.noctalia.Pollen.Greeter'
+        entry = (share / 'dbus-1/system-services' / (name + '.service')).read_text().splitlines()
+        self.assertIn('Name=' + name, entry)
+        self.assertIn('User=root', entry)
+        self.assertIn('Exec=/usr/lib/pollen/pollen-login-appearance', entry)
+        bus = ET.parse(share / 'dbus-1/system.d' / (name + '.conf'))
+        owners = [p.get('user') for p in bus.findall('policy') if p.find(f"allow[@own='{name}']") is not None]
+        self.assertEqual(owners, ['root'])
+        policy = ET.parse(share / 'polkit-1/actions/dev.noctalia.pollen.greeter.policy')
+        for action, active in [('configure', 'auth_admin'), ('disable', 'auth_admin'), ('update', 'yes')]:
+            defaults = policy.find(f"action[@id='dev.noctalia.pollen.greeter.{action}']/defaults")
+            self.assertEqual(defaults.findtext('allow_any'), 'no')
+            self.assertEqual(defaults.findtext('allow_inactive'), 'no')
+            self.assertEqual(defaults.findtext('allow_active'), active)
+        self.meson('setup', 'build', '--reconfigure', '-Dgreeter_init=custom',
+                   '-Dgreeter_state_dir=/var/lib/pollen-login-appearance', error='private session history')
 
     def test_opt_in_and_preservation(self):
         self.meson('setup', 'build', '--prefix=/usr')

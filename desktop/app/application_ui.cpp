@@ -129,6 +129,7 @@ bool Application::syncShellAppearance() {
   }
   kLog.info("shell font: family='{}' monospace='{}' text scale {:.2f}", families.regular, families.monospace, scale);
   m_renderContext.setTextScale(scale);
+  m_loginSync.schedule();
   return true;
 }
 

@@ -694,9 +694,11 @@ _desktop_dependencies = [
 ]
 
 pollen_desktop_exe = executable('pollen-desktop',
+  login_client,
   _desktop_revision,
   files(
     'app/application.cpp',
+    'theme/login_sync.cpp',
     'app/application_events.cpp',
     'app/application_ipc.cpp',
     'app/application_plugins.cpp',

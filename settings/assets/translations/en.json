@@ -75,6 +75,21 @@
       "error": "Could not change the audio device. Check the connection and try again.",
       "preset-error": "Could not load the preset. Check that EasyEffects is running."
     },
+    "login": {
+      "match": "Match desktop appearance",
+      "description": "Keep the login screen up to date with your wallpapers, colors, font, corner rounding and clock formats.",
+      "shared": "Anyone at this computer can see your wallpapers before signing in. Turning this off removes the shared copy. Administrator settings take priority.",
+      "enabled": "The login screen now follows your desktop.",
+      "disabled": "Removed the shared appearance.",
+      "other": "Another account supplies the login screen",
+      "replace": "Turn on matching to use this account instead.",
+      "stop": "Stop sharing",
+      "denied": "The change wasn’t authorized. The login screen is unchanged.",
+      "failed": "Could not update the login screen. The previous appearance is still in use.",
+      "wallpaper": "Could not copy the wallpaper. Choose an available image and try again.",
+      "desktop": "Start Pollen Desktop to share its appearance.",
+      "unavailable": "Could not reach Pollen Greeter. Check that the greeter and its system service are installed."
+    },
     "environment": {
       "add": "Add variable",
       "edit": "Edit variable",
@@ -980,7 +995,6 @@
         "shadow": "Shadow",
         "shape": "Shape",
         "shell-material": "Bars, frame and attached panels",
-        "sign-in-screen": "Sign-in screen",
         "size-position": "Size & Position",
         "slideshow": "Slideshow",
         "sources-updates": "Sources & Updates",
@@ -1656,14 +1670,6 @@
           "description": "How solid a window looks while you drag it.",
           "label": "Drag opacity"
         },
-        "hide-logo": {
-          "description": "Keep the login screen minimal.",
-          "label": "Hide sign-in logo"
-        },
-        "password-style": {
-          "description": "Choose the password field presentation.",
-          "label": "Password mask"
-        },
         "shadow": {
           "enabled": {
             "description": "Draw shadows around windows, bars, panels and popups.",
@@ -2091,12 +2097,6 @@
         "xwayland": {
           "description": "Run apps that don’t support Wayland. Changes apply after you sign in again.",
           "label": "X11 app support"
-        }
-      },
-      "greeter": {
-        "sync-appearance": {
-          "description": "Use the desktop colors and background at sign-in.",
-          "label": "Match desktop appearance"
         }
       },
       "hot-corners": {

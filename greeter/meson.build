@@ -16,7 +16,7 @@ _greeter_inc = include_directories('src')
 _greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads'), dependency('tomlplusplus')]
 _greeter_login = files(
   'src/appearance.cpp', 'src/login/config.cpp', 'src/login/greetd_client.cpp',
-  'src/login/sessions.cpp', 'src/login/session_preferences.cpp',
+  'src/login/sessions.cpp', 'src/login/session_preferences.cpp', 'src/login/shared.cpp',
 )
 _greeter_login_args = []
 subdir('service')
@@ -42,6 +42,17 @@ pollen_greeter_exe = executable('pollen-greeter',
   install_tag: 'pollen-greeter',
 )
 
+executable('pollen-login-appearance',
+  'src/login/service.cpp', 'src/login/shared.cpp', 'src/appearance.cpp',
+  include_directories: _greeter_inc,
+  dependencies: _greeter_dependencies,
+  cpp_args: pollen_cpp_args,
+  install: true,
+  install_dir: get_option('libexecdir'),
+  install_rpath: toolkit_install_dir,
+  install_tag: 'pollen-greeter',
+)
+
 _greeter_assets = get_option('datadir') / 'pollen-greeter/assets'
 install_subdir('assets/translations', install_dir: _greeter_assets, install_tag: 'pollen-greeter')
 install_data('../brand/colors/pollen.json', install_dir: _greeter_assets, install_tag: 'pollen-greeter')
@@ -52,7 +63,7 @@ meson.add_devenv(_greeter_env)
 if build_tests
   test('greeter-service', find_program('python3'), args: files('tests/service_test.py'), suite: 'greeter')
   _greeter_test_inc = [_greeter_inc, include_directories('../toolkit/tests')]
-  foreach _greeter_name, _greeter_sources : {'login': _greeter_login, 'appearance': files('src/appearance.cpp')}
+  foreach _greeter_name, _greeter_sources : {'login': _greeter_login + login_client, 'appearance': files('src/appearance.cpp')}
     test('greeter-' + _greeter_name,
       executable('greeter-' + _greeter_name + '-test', 'tests/' + _greeter_name + '_test.cpp', _greeter_sources,
         include_directories: _greeter_test_inc,

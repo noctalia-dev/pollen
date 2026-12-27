@@ -1,0 +1,108 @@
+#include "features/login/login_page.h"
+
+#include "app/config_sync.h"
+#include "app/toast.h"
+#include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/fonts.h"
+#include "pollen-desktop-ipc/palette.h"
+#include "ui/ui_parts.h"
+
+namespace pollen {
+  namespace {
+    using namespace parts;
+    using login::State;
+    namespace ipc = desktop::ipc;
+
+    State enableSync(const std::string& family, int size, GCancellable* cancel) {
+      const auto socket = ipc::socketPath();
+      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+      auto lock = ipc::lockAppearance(socket, deadline);
+      auto palette = ipc::themePalette(socket, deadline);
+      if (!lock || !palette || !ipc::parsePalette(*palette)) {
+        return State::Failed;
+      }
+      login::Source source{
+          .light = palette->at(ipc::kPaletteLight).get<bool>(),
+          .family = family,
+          .size = size,
+          .rounding = lock->cornerRadiusScale,
+          .time = lock->timeFormat,
+          .date = lock->dateFormat,
+          .colors = palette->at(ipc::kPaletteColors).get<std::map<std::string, std::string>>(),
+          .wallpapers = std::move(lock->wallpapers)
+      };
+      source.wallpapers[""] = std::move(lock->defaultPath);
+      return login::request(login::enable, &source, cancel);
+    }
+  } // namespace
+
+  void LoginPage::start(const char* method) {
+    if (m_job.pending()) {
+      return;
+    }
+    const bool read = std::string_view(method) == login::status;
+    const auto family = m_page.model.fontFamily(setting(ipc::fonts::id(ipc::fonts::family)));
+    const int size = std::get<int>(m_page.model.get(ipc::fonts::id(ipc::fonts::size)));
+    m_job.start(
+        [method, family, size](GCancellable* cancel) {
+          if (std::string_view(method) == login::enable) {
+            return enableSync(family, size, cancel);
+          }
+          return login::request(method, nullptr, cancel);
+        },
+        [this, read](State result) {
+          if (read || result == State::Mine || result == State::Off || result == State::Unavailable) {
+            m_state = result;
+          }
+          if (!read) {
+            const auto* key = result == State::Mine ? "settings.login.enabled"
+                : result == State::Off              ? "settings.login.disabled"
+                : result == State::Denied           ? "settings.login.denied"
+                : result == State::Wallpaper        ? "settings.login.wallpaper"
+                                                    : "settings.login.failed";
+            m_page.toast.show(
+                i18n::tr(key), result == State::Mine || result == State::Off ? Notice::Success : Notice::Warning
+            );
+          }
+          if (m_page.navigation.location().page == "login") {
+            m_page.requestBody(true);
+          }
+        }
+    );
+    if (!read) {
+      m_page.requestBody(true);
+    }
+  }
+
+  void LoginPage::build(Flex& content, bool refreshed) {
+    if (!refreshed || !m_state) {
+      start(login::status);
+    }
+    auto& group = optionGroup(content, i18n::tr("settings.navigation.groups.appearance"));
+    const bool mine = m_state == State::Mine;
+    const bool unavailable = m_state == State::Unavailable || m_state == State::Failed;
+    const bool busy = m_job.pending();
+    auto line = fieldRow(i18n::tr("settings.login.match"), i18n::tr("settings.login.description"));
+    line->addChild(
+        ui::toggle(
+            {.checkedImmediate = mine,
+             .enabled = !busy && !unavailable && (mine || m_page.config.canEditDesktop()),
+             .onChange = [this](bool on) { start(on ? login::enable : login::disable); },
+             .configure = [](Toggle& control) { control.setTabFocusKey("login.match"); }}
+        )
+    );
+    group.addChild(std::move(line));
+    if (unavailable || (!mine && !m_page.config.canEditDesktop())) {
+      content.addChild(infoBox(i18n::tr(unavailable ? "settings.login.unavailable" : "settings.login.desktop")));
+    }
+    if (m_state == State::Other) {
+      auto other = fieldRow(i18n::tr("settings.login.other"), i18n::tr("settings.login.replace"));
+      auto reset =
+          button(i18n::tr("settings.login.stop"), "restore", [this] { start(login::disable); }, ButtonVariant::Outline);
+      reset->setEnabled(!busy);
+      other->addChild(std::move(reset));
+      group.addChild(std::move(other));
+    }
+    content.addChild(infoBox(i18n::tr("settings.login.shared")));
+  }
+} // namespace pollen

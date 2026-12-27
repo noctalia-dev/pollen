@@ -1,3 +1,16 @@
+# D-Bus activates the appearance service independently of the distribution's greetd setup.
+configure_file(
+  input: 'dev.noctalia.Pollen.Greeter.service.in',
+  output: 'dev.noctalia.Pollen.Greeter.service',
+  configuration: {'helper': get_option('prefix') / get_option('libexecdir') / 'pollen-login-appearance'},
+  install: true, install_dir: get_option('datadir') / 'dbus-1/system-services',
+  install_tag: 'pollen-greeter',
+)
+install_data('dev.noctalia.Pollen.Greeter.conf',
+  install_dir: get_option('datadir') / 'dbus-1/system.d', install_tag: 'pollen-greeter')
+install_data('dev.noctalia.pollen.greeter.policy',
+  install_dir: get_option('datadir') / 'polkit-1/actions', install_tag: 'pollen-greeter')
+
 _greeter_init = get_option('greeter_init')
 _greeter_service_dir = get_option('greeter_service_dir')
 _greeter_state = get_option('greeter_state_dir')
@@ -64,6 +77,9 @@ _greeter_paths = {
   'SV': get_option('greeter_runit_sv'),
 }
 if _greeter_state != ''
+  if _greeter_state == '/var/lib/pollen-login-appearance'
+    error('The shared login appearance directory must be separate from private session history')
+  endif
   _greeter_paths += {'STATE': _greeter_state, 'TMPFILES': _greeter_tmpfiles}
 endif
 # The same paths are read by init, TOML and the greeter account's shell.

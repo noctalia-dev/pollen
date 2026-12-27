@@ -456,7 +456,7 @@ namespace pollen {
     if (p.id == p.domain) {
       content.addChild(categoryBanner(m_page.renderer(), domain(p.domain), m_page.layout.width - 2));
     } else {
-      const bool resettable = !explanationOnly && p.extra != PageExtra::DefaultApps;
+      const bool resettable = !explanationOnly && p.extra != PageExtra::DefaultApps && p.extra != PageExtra::Login;
       const auto summary = explanationOnly ? std::string{}
           : p.view == PageView::Keybinds
           ? i18n::tr(m_host.keybinds.desktop ? "settings.keybinds.desktop-hint" : "settings.keybinds.global-hint")
@@ -508,6 +508,9 @@ namespace pollen {
       break;
     }
     switch (p.extra) {
+    case PageExtra::Login:
+      m_login.build(content, refreshed);
+      return;
     case PageExtra::DisplayMap: {
       if (m_page.model.monitors().empty()) {
         content.addChild(infoBox(i18n::tr("settings.displays.empty")));

@@ -1,6 +1,9 @@
 #include "login/config.h"
 #include "login/discovery.h"
 #include "login/greetd_client.h"
+#include "login/shared.h"
+#include "pollen-desktop-ipc/login.h"
+#include "render/codecs/image_encoder.h"
 #include "tests/test_check.h"
 
 #include <array>
@@ -12,6 +15,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <glib/gstdio.h>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -68,6 +72,90 @@ namespace {
     stream.close();
     TEST_CHECK(stream.good());
     fs::permissions(file, kPrivateFile);
+  }
+
+  GBytes* snapshotBytes(const pollen::login::Source& source) {
+    g_autofd int fd = pollen::login::snapshot(source, nullptr);
+    TEST_CHECK(fd >= 0);
+    TEST_CHECK((fcntl(fd, F_GET_SEALS) & pollen::login::seals) == pollen::login::seals);
+    g_autoptr(GMappedFile) mapping = g_mapped_file_new_from_fd(fd, FALSE, nullptr);
+    TEST_CHECK(mapping);
+    return g_mapped_file_get_bytes(mapping);
+  }
+
+  void sharedAppearance(const fs::path& root) {
+    using greeter::Shared;
+    const auto owner = getuid();
+    const auto dir = root / "published";
+    const auto config = root / "admin.toml";
+    const auto original = root / "personal.png";
+    const std::array<std::uint8_t, 4> pixel{37, 91, 42, 255};
+    const auto image = encodePng(pixel.data(), 1, 1);
+    writePrivate(original, {reinterpret_cast<const char*>(image.data()), image.size()});
+    pollen::login::Source input{
+        .light = true,
+        .family = "DejaVu Serif",
+        .size = 17,
+        .rounding = 0.5,
+        .time = "%H:%M",
+        .date = "%A",
+        .wallpapers = {{"", original}, {"DP-1", original}, {"DP-2", "color:#123456"}, {"DP-3", ""}}
+    };
+    for (const auto& [role, token] : kColorRoleTokens) {
+      input.colors[std::string(token)] =
+          role == ColorRole::OnPrimary || role == ColorRole::OnSurface ? "#FFFFFFFF" : "#000000FF";
+    }
+    g_autoptr(GBytes) bytes = snapshotBytes(input);
+    const auto size = g_bytes_get_size(bytes);
+    TEST_CHECK(
+        !std::string_view(static_cast<const char*>(g_bytes_get_data(bytes, nullptr)), size).contains(original.string())
+    );
+    g_autoptr(GBytes) truncated = g_bytes_new_from_bytes(bytes, 0, size - 1);
+    TEST_CHECK(!Shared::parse(truncated));
+    TEST_CHECK(Shared::replace(dir, owner, bytes));
+    fs::remove(original);
+    TEST_CHECK(pollen::login::snapshot(input, nullptr) < 0);
+    writePrivate(original, "invalid");
+    TEST_CHECK(pollen::login::snapshot(input, nullptr) < 0);
+    const auto load = [&] { return LoginConfig::load(config, owner, {}, {}, dir).appearance; };
+    const auto shared = load();
+    TEST_CHECK(shared.light && shared.colors && !shared.randomMask);
+    TEST_CHECK(shared.fontFamily == input.family && shared.fontSize == 17 && shared.cornerRadiusScale == 0.5F);
+    TEST_CHECK(shared.timeFormat == input.time && shared.dateFormat == input.date);
+    const auto pixels = shared.wallpaper("other").pixels;
+    TEST_CHECK(pixels && pixels == shared.wallpaper("DP-1").pixels && pixels->width == 1 && pixels->height == 1);
+    TEST_CHECK(std::memcmp(g_bytes_get_data(pixels->rgba.get(), nullptr), pixel.data(), pixel.size()) == 0);
+    TEST_CHECK(shared.wallpaper("DP-2").color == hex("#123456") && shared.wallpaper("DP-3").empty());
+
+    writePrivate(config, R"([appearance]
+      password_style="random"
+      theme_mode="dark"
+      font_size=16
+      time_format="%H"
+      wallpaper.path="color:#342516"
+      wallpapers.DP-1.path="color:#eeeeee"
+    )");
+    const auto admin = load();
+    TEST_CHECK(!admin.light && !admin.colors && admin.randomMask);
+    TEST_CHECK(admin.fontSize == 16 && admin.fontFamily == input.family && admin.timeFormat == "%H");
+    TEST_CHECK(admin.wallpaper("DP-2").color == hex("#342516") && admin.wallpaper("DP-1").color == hex("#eeeeee"));
+
+    input.wallpapers = {{"", "color:#333333"}};
+    input.colors["primary"] = "#FFFFFFFF";
+    g_autoptr(GBytes) unreadable = snapshotBytes(input);
+    TEST_CHECK(!Shared::parse(unreadable));
+    input.colors["primary"] = "#000000FF";
+    input.size = 1000;
+    g_autoptr(GBytes) invalid = snapshotBytes(input);
+    TEST_CHECK(!Shared::parse(invalid));
+    TEST_CHECK(!Shared::read(dir, owner + 1));
+    fs::permissions(dir / "appearance", fs::perms::others_write, fs::perm_options::add);
+    TEST_CHECK(!Shared::read(dir, owner));
+    fs::permissions(dir, fs::perms::others_write, fs::perm_options::add);
+    TEST_CHECK(!Shared::replace(dir, owner, bytes));
+    fs::permissions(dir, fs::perms::owner_all);
+    TEST_CHECK(Shared::replace(dir, owner, nullptr));
+    TEST_CHECK(!fs::exists(dir / "appearance") && load().fontFamily.empty());
   }
 
   void loginAppearance(const fs::path& root) {
@@ -618,6 +706,7 @@ int main() {
   char root[] = "/tmp/pollen-login-XXXXXX";
   TEST_CHECK(::mkdtemp(root));
   TEST_CHECK(::setenv("XDG_DATA_DIRS", root, 1) == 0);
+  sharedAppearance(root);
   loginAppearance(root);
   accounts();
   sessions(root);
