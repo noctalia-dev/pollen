@@ -279,6 +279,30 @@ namespace {
     TEST_CHECK(adapter.activations == 0);
   }
 
+  void insideScrollbarNarrowsCells(Renderer& renderer) {
+    Adapter adapter;
+    VirtualGridView grid;
+    grid.setAdapter(&adapter);
+    grid.setColumns(2);
+    grid.setSquareCells(false);
+    grid.setCellHeight(30);
+    grid.scrollView().setScrollbarInside(true);
+    const auto rightEdge = [&] {
+      layout(grid, renderer);
+      float right = 0;
+      for (const auto& [tile, shown] : adapter.visible) {
+        if (shown) {
+          right = std::max(right, tile->x() + tile->width());
+        }
+      }
+      return right;
+    };
+    TEST_NEAR(rightEdge(), 340 - grid.scrollView().scrollbarGutter(), 0.1F);
+    adapter.count = 4;
+    grid.notifyDataChanged();
+    TEST_NEAR(rightEdge(), 340, 0.1F);
+  }
+
   void horizontalReveal(Renderer& renderer) {
     ScrollView scroll;
     scroll.setOrientation(ScrollOrientation::Horizontal);
@@ -321,6 +345,7 @@ int main() {
     wheelStep(renderer);
     targetAndHover(renderer);
     areaAndDrag(renderer);
+    insideScrollbarNarrowsCells(renderer);
     horizontalReveal(renderer);
   } catch (const std::exception& error) {
     Style::setRtl(false);

@@ -78,6 +78,8 @@ std::unique_ptr<Flex> FilePane::build() {
            .adapter = &m_adapters.list,
            .flexGrow = 1.0F,
            .configure = [this](VirtualGridView& list) {
+             // The pane has no margin wide enough for the scrollbar.
+             list.scrollView().setScrollbarInside(true);
              list.setContentInsetH(luciole::fileListInset(false));
              list.focusArea()->setRetainsFocusOnPointerRelease(true);
              list.focusArea()->setTextInputClient(&m_features.keys);

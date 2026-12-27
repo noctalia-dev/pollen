@@ -372,8 +372,12 @@ void VirtualGridView::doLayout(Renderer& renderer) {
 
   // The horizontal extent changes cell geometry, not the vertical viewport or
   // its scrollbar. Input coordinates remain relative to the translated canvas.
-  const float viewportW = std::max(innerW, m_horizontalWidth);
+  float viewportW = std::max(innerW, m_horizontalWidth);
   GridMetrics metrics = resolveMetrics(viewportW);
+  if (m_scroll->scrollbarInside() && metrics.virtualHeight > viewportH + 0.5F) {
+    viewportW = std::max({0.0F, innerW - m_scroll->scrollbarGutter(), m_horizontalWidth});
+    metrics = resolveMetrics(viewportW);
+  }
   const std::size_t previousLayoutColumns = m_layoutColumns;
   const std::size_t columns = metrics.columns;
   const float cellW = metrics.cellW;
