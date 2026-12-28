@@ -139,6 +139,8 @@ namespace greeter::manager {
           || ::getppid() != supervisor
           || ::chown(target.handoff.c_str(), user.uid, static_cast<gid_t>(-1)) != 0
           || !pam.open(session, target.vt)
+          // Credential changes above reset this, and PAM still holds the password.
+          || ::prctl(PR_SET_DUMPABLE, 0) != 0
           || stopping) {
         std::fputs("pollen-login: session setup failed\n", stderr);
         return false;

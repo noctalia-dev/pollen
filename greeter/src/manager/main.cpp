@@ -13,7 +13,6 @@
 #include <print>
 #include <sys/file.h>
 #include <sys/prctl.h>
-#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -451,11 +450,12 @@ int main(int argc, char*[]) {
   using namespace greeter::manager;
   struct sigaction action{};
   action.sa_handler = [](int) { stopping = 1; };
-  const rlimit noCore{};
+  // No core dumps of the manager or its workers. Unlike RLIMIT_CORE this also
+  // covers piped core handlers, and exec resets it for the user's session.
   if (argc != 1
       || ::getuid() != 0
       || ::geteuid() != 0
-      || ::setrlimit(RLIMIT_CORE, &noCore) != 0
+      || ::prctl(PR_SET_DUMPABLE, 0) != 0
       || ::sigaction(SIGTERM, &action, nullptr) != 0
       || ::sigaction(SIGINT, &action, nullptr) != 0) {
     return EXIT_FAILURE;
