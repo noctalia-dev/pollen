@@ -172,9 +172,9 @@ If you used `[[control_center.shortcuts]]`, add those tiles to the columns yours
 | `border` | bool | `true` | Outline around popup cards. |
 | `border_color` | color | `"outline_variant"` | Outline color as a palette name or hex value. |
 | `border_width` | float | `1.0` | Outline width in logical pixels (`0` to `6`). |
-| `follow_focused_output` | bool | `false` | Show each popup on the focused output and keep it there until it hides. |
+| `follow_focused_output` | bool | `false` | Show each popup on the focused output and keep it there until it hides. Ignores `monitors`. |
 | `hide_delay_ms` | int | `1400` | Time after each show before the popup starts hiding (`250` to `10000`). |
-| `monitors` | string array | `[]` | Connector names that show the OSD. |
+| `monitors` | string array | `[]` | Displays that show the OSD, by connector name or a whole word from the description, make, model or serial number. The OSD appears on every display if the list is empty or none are connected. |
 | `offset_x` | int | `20` | Horizontal margin from the screen edge. |
 | `offset_y` | int | `8` | Vertical margin from the screen edge. |
 | `orientation` | string | `"horizontal"` | `vertical` gives a taller gauge for volume, brightness and keyboard backlight. |

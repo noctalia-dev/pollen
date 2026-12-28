@@ -155,9 +155,42 @@ namespace pollen {
   }
 
   void SettingControls::addSettingRows(Flex& rows, const std::vector<const Setting*>& fields) {
-    for (const auto* field : fields) {
-      rows.addChild(settingRow(*field));
+    for (std::span rest(fields); !rest.empty();) {
+      const auto& key = rest.front()->togglesKey;
+      if (key.empty()) {
+        rows.addChild(settingRow(*rest.front()));
+        rest = rest.subspan(1);
+        continue;
+      }
+      const auto end = std::ranges::find_if(rest, [&](const auto* field) { return field->togglesKey != key; });
+      const auto count = static_cast<std::size_t>(end - rest.begin());
+      rows.addChild(toggleRow(rest.first(count)));
+      rest = rest.subspan(count);
     }
+  }
+
+  std::unique_ptr<Node> SettingControls::toggleRow(std::span<const Setting* const> fields) {
+    auto block = column(Style::spaceSm);
+    padRow(*block);
+    const auto& key = fields.front()->togglesKey;
+    block->addChild(copyBlock(i18n::tr(key + ".label"), i18n::tr(key + ".description"), Style::fontSizeBody));
+    auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceXs, .fillWidth = true});
+    for (const auto* field : fields) {
+      auto item = button(field->title(), {}, {}, ButtonVariant::Outline, Style::controlHeightSm);
+      item->setFontSize(Style::fontSizeCaption);
+      item->setTooltip(field->description());
+      item->setSelected(std::get<bool>(m_page.model.get(*field)));
+      item->setEnabled(controlEnabled(*field));
+      item->inputArea()->setTabFocusKey(field->id);
+      item->setOnClick([this, field, ptr = item.get()] {
+        ptr->setSelected(!ptr->selected());
+        change(*field, ptr->selected());
+      });
+      group->addChild(std::move(item));
+      markHighlight(*block, *field);
+    }
+    block->addChild(std::move(group));
+    return block;
   }
 
   // Marks the row a search result opened. A neutral fill keeps its text and controls readable.
@@ -304,6 +337,9 @@ namespace pollen {
     case Control::MultiSelect:
       return toggleChoices(m_page.model, s, [this, &s](StringList next) { change(s, std::move(next)); });
     case Control::Toggle: {
+      if (!s.displayList.empty()) {
+        return displayTargetControl(s, width, active);
+      }
       auto toggle = ui::toggle({
           .checkedImmediate = std::get<bool>(value),
           .enabled = active,
@@ -660,6 +696,32 @@ namespace pollen {
         .height = Style::controlHeight,
         .onSelectionChanged = [this, &s, choices = std::move(options.values)](std::size_t i, std::string_view) {
           change(s, choices.at(i));
+        },
+    });
+  }
+
+  std::unique_ptr<Node> SettingControls::displayTargetControl(const Setting& s, float width, bool active) {
+    // In DisplayTarget order.
+    StringList labels{
+        i18n::tr("settings.displays.show-on.all"), i18n::tr("settings.displays.show-on.active"),
+        i18n::tr("settings.displays.show-on.selected")
+    };
+    const auto fitted = selectWidth(m_page.renderer(), labels, width);
+    return ui::select({
+        .options = std::move(labels),
+        .selectedIndex = static_cast<std::size_t>(m_page.model.displayTarget(s)),
+        .fontSize = Style::fontSizeCaption,
+        .enabled = active,
+        .width = fitted,
+        .height = Style::controlHeight,
+        .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
+          if (!m_page.config.canEditDesktop() || !m_page.model.setDisplayTarget(s, static_cast<DisplayTarget>(i))) {
+            m_page.requestBody(true);
+            m_page.toast.show(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+            return;
+          }
+          m_page.config.commit(s);
+          m_page.refreshActions();
         },
     });
   }

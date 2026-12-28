@@ -320,9 +320,80 @@ namespace pollen {
         .desktopToken("Standard", "standard");
   }
 
+  namespace {
+    Setting showOn(const std::string& prefix, std::string group) {
+      return fields::toggle(
+                 prefix + "follow_focused_output", "notifications", std::move(group), Owner::Shell, false,
+                 "all active focused selected monitor output screen"
+      )
+          .orDisplaysIn(prefix + "monitors");
+    }
+
+    Setting shownDisplays(const std::string& prefix, std::string group) {
+      Setting field{prefix + "monitors", "notifications",      std::move(group),
+                    Owner::Shell,        Control::MultiSelect, StringList{}};
+      field.keywords = "monitor output screen";
+      field.enabledWhen = {Condition::equal(prefix + "follow_focused_output", false)};
+      return std::move(field)
+          .labels(ChoiceSource::Outputs)
+          .showWhen(prefix + "follow_focused_output", false)
+          .showUnless(field.id, StringList{});
+    }
+
+    // In page order.
+    void notificationSettings(std::vector<Setting>& out) {
+      using namespace fields;
+      const auto indicator = [](const char* kind) {
+        return toggle(std::string("osd.kinds.") + kind, "notifications", "osd", O::Shell, true, "indicator osd")
+            .shareRow("settings.controls.indicators");
+      };
+      out.insert(
+          out.end(),
+          {
+              choice(
+                  "notification.position", "notifications", "alerts", O::Shell,
+                  {"Top right", "Top left", "Top center", "Bottom right", "Bottom left", "Bottom center"}
+              )
+                  .desktopChoices()
+                  .asEssential(),
+              showOn("notification.", "alerts"),
+              shownDisplays("notification.", "alerts"),
+              range("notification.scale", "notifications", "alerts", O::Shell, 100, 50, 250, 5, "%").desktopPercent(),
+              stepper("notification.max_visible", "notifications", "alerts", O::Shell, 0, 0, 20, 1, ""),
+              toggle("notification.show_app_name", "notifications", "alerts", O::Shell, true),
+              toggle("notification.show_actions", "notifications", "alerts", O::Shell, true),
+              toggle("notification.enable_daemon", "notifications", "alerts", O::Shell, true),
+
+              toggle("notification.group_by_app", "notifications", "history", O::Shell, true),
+              toggle("notification.keep_dismissed_in_history", "notifications", "history", O::Shell, true),
+              stepper("notification.history_retention_hours", "notifications", "history", O::Shell, 0, 0, 8760, 1, "h"),
+
+              toggle("osd.enabled", "notifications", "osd", O::Shell, true),
+              choice(
+                  "osd.position", "notifications", "osd", O::Shell,
+                  {"Top Right", "Top Left", "Top Center", "Bottom Right", "Bottom Left", "Bottom Center",
+                   "Center Right", "Center Left", "Center"},
+                  2
+              )
+                  .desktopChoices(),
+              showOn("osd.", "osd"),
+              shownDisplays("osd.", "osd"),
+              range("osd.scale", "notifications", "osd", O::Shell, 100, 50, 250, 5, "%").desktopPercent(),
+              stepper("osd.hide_delay_ms", "notifications", "osd", O::Shell, 1400, 250, 10000, 50, "ms"),
+              indicator("volume"),
+              indicator("brightness"),
+              indicator("media"),
+              indicator("keyboard_layout"),
+              indicator("lock_keys"),
+          }
+      );
+    }
+  } // namespace
+
   void addDesktopSettings(std::vector<Setting>& out) {
     using namespace fields;
     launcherSettings(out);
+    notificationSettings(out);
     namespace keys = pollen::desktop::ipc::keybinds;
     Section shortcuts{out, O::Shell, "keybinds", "desktop-shortcuts", "keybinds."};
     for (const auto& entry : keys::actions) {
@@ -382,24 +453,6 @@ namespace pollen {
                 .desktopPercent(),
             range("brightness.scheduled_night_brightness", "nightlight", "brightness", O::Shell, 50, 0, 100, 1, "%")
                 .desktopPercent(),
-            choice(
-                "osd.position", "notifications", "osd", O::Shell,
-                {"Top Right", "Top Left", "Top Center", "Bottom Right", "Bottom Left", "Bottom Center", "Center Right",
-                 "Center Left", "Center"},
-                2
-            )
-                .desktopChoices(),
-            range("osd.scale", "notifications", "osd", O::Shell, 100, 50, 250, 5, "%").desktopPercent(),
-            toggle("osd.follow_focused_output", "notifications", "osd", O::Shell, false),
-            toggle("osd.kinds.lock_keys", "notifications", "osd", O::Shell, true),
-            toggle("osd.kinds.keyboard_layout", "notifications", "osd", O::Shell, true),
-            toggle("osd.kinds.media", "notifications", "osd", O::Shell, true),
-            toggle("notification.show_app_name", "notifications", "alerts", O::Shell, true),
-            toggle("notification.show_actions", "notifications", "alerts", O::Shell, true),
-            range("notification.scale", "notifications", "alerts", O::Shell, 100, 50, 250, 5, "%").desktopPercent(),
-            stepper("notification.max_visible", "notifications", "alerts", O::Shell, 0, 0, 20, 1, ""),
-            toggle("notification.follow_focused_output", "notifications", "alerts", O::Shell, false),
-            stepper("notification.history_retention_hours", "notifications", "history", O::Shell, 0, 0, 8760, 1, "h"),
             range(
                 "shell.material.background_opacity", "shared-appearance", "shell-material", O::Shell, 100, 0, 100, 1,
                 "%"

@@ -508,6 +508,27 @@ namespace {
     TEST_CHECK(edit.updated.ipv4.addresses == "192.0.2.10/24");
   }
 
+  void displayTargets() {
+    Model model;
+    const auto& follow = setting("notification.follow_focused_output");
+    const auto& list = setting("notification.monitors");
+    const auto displays = [&] { return std::get<StringList>(model.get(list)); };
+    TEST_CHECK(model.displayTarget(follow) == DisplayTarget::All && !model.isVisible(list));
+    TEST_CHECK(!model.setDisplayTarget(follow, DisplayTarget::Selected));
+
+    model.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});
+    TEST_CHECK(model.setDisplayTarget(follow, DisplayTarget::Selected));
+    TEST_CHECK(model.displayTarget(follow) == DisplayTarget::Selected && model.isVisible(list));
+    TEST_CHECK(displays() == StringList{"DP-1", "DP-2"});
+
+    // Following the active display keeps the selection for later.
+    TEST_CHECK(model.set(list, StringList{"DP-2"}) && model.setDisplayTarget(follow, DisplayTarget::Active));
+    TEST_CHECK(model.displayTarget(follow) == DisplayTarget::Active && !model.isVisible(list));
+    TEST_CHECK(model.setDisplayTarget(follow, DisplayTarget::Selected) && displays() == StringList{"DP-2"});
+    TEST_CHECK(model.setDisplayTarget(follow, DisplayTarget::All) && displays().empty());
+    TEST_CHECK(model.displayTarget(follow) == DisplayTarget::All);
+  }
+
   void declaredVisibility() {
     Model m;
     TEST_CHECK(m.set(setting("input.touchpad.enabled"), false));
@@ -532,6 +553,7 @@ int main() {
   undoReset();
   storageDeclarations();
   declaredVisibility();
+  displayTargets();
   declarationInvariants();
   choiceOptions();
   unusedTranslations();

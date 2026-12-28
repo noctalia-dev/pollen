@@ -22,12 +22,12 @@ Look up settings for [pop-ups](../notifications.md), [screenshots](../screenshot
 | `colorize_icons` | bool | `false` | Tint application icons in pop-ups. |
 | `enable_daemon` | bool | `true` | Handle app notifications. |
 | `filter_order` | string array |  | Apply the first matching filter in this list. |
-| `follow_focused_output` | bool | `false` | Send pop-ups to the active display. |
+| `follow_focused_output` | bool | `false` | Send pop-ups to the active display and ignore `monitors`. |
 | `group_by_app` | bool | `true` | Group history by app and app icon. Sender avatars stay on individual messages. |
 | `history_retention_hours` | int | `0` | Hours to keep a message. |
 | `keep_dismissed_in_history` | bool | `true` | Keep dismissed messages in history. |
 | `max_visible` | int | `0` | Limit simultaneous pop-ups. |
-| `monitors` | string array | `[]` | Displays that can show notifications. |
+| `monitors` | string array | `[]` | Displays that show pop-ups, by connector name or a whole word from the description, make, model or serial number. Pop-ups appear on every display if the list is empty or none are connected. |
 | `offset_x` | int | `20` | Horizontal distance from the edge. |
 | `offset_y` | int | `8` | Vertical distance from the edge. |
 | `position` | string | `"top_right"` | Screen edge or corner for pop-ups. |

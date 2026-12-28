@@ -209,6 +209,8 @@ namespace pollen {
     std::string pairedWith, pairLabelKey;            // Shown as one row or summary with this setting.
     std::string inheritsFrom;                        // Falls back to this setting while unset.
     std::string fontFamilyFrom;                      // Font weight: the family setting it applies to.
+    std::string togglesKey;                          // Adjacent toggles with the same key share a row of buttons.
+    std::string displayList;                         // Follows the active display unless this list names others.
     std::string widgetType, widgetKey, sectionLabel; // A plugin setting's type is the plugin ID.
     std::shared_ptr<const WidgetField> widget;
     UmbrielCodec umbriel;
@@ -355,6 +357,16 @@ namespace pollen {
 
     template <class Self> Self&& weightOf(this Self&& self, std::string family) {
       self.fontFamilyFrom = std::move(family);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& shareRow(this Self&& self, std::string labelKey) {
+      self.togglesKey = std::move(labelKey);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& orDisplaysIn(this Self&& self, std::string list) {
+      self.displayList = std::move(list);
       return std::forward<Self>(self);
     }
 

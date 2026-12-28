@@ -191,6 +191,8 @@ namespace pollen {
     bool operator==(const Displays&) const = default;
   };
 
+  enum class DisplayTarget { All, Active, Selected };
+
   class Model {
   public:
     Model();
@@ -202,6 +204,9 @@ namespace pollen {
     bool hasDependents(std::string_view id) const;
     bool set(const Setting& s, Value value);
     bool setHomeLayout(StringList left, StringList right);
+    // Where a pop-up shows, from the setting that follows the active display and its display list.
+    DisplayTarget displayTarget(const Setting& follow) const;
+    bool setDisplayTarget(const Setting& follow, DisplayTarget target);
     bool setCommunityTemplate(const std::string& id, bool selected, std::string_view approval = {});
     bool supported(const Setting& s) const;
     StringList scratchpadTargets(bool inherited = false) const;

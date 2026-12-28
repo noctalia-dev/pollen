@@ -27,6 +27,10 @@ Messages from the same app stay together across different senders and subjects. 
 
 To read all messages in time order, turn off **Group notifications by app** in **Settings → Notifications → History**.
 
+## Choose where pop-ups appear
+
+Pop-ups appear on every display. To change that, open **Settings → Notifications** and set **Show notifications on** to **Active display** or **Selected displays**. **Show indicators on** does the same for volume and brightness.
+
 ## Quiet just one app
 
 Open **Settings → Notifications → Filtering**. Add a filter for the app. You can silence its sound or hide its pop-ups while keeping its messages in history.

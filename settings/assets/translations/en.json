@@ -811,6 +811,10 @@
       },
       "inherit": "Inherit",
       "inherited": "Inherited",
+      "indicators": {
+        "description": "Choose which changes show an indicator.",
+        "label": "Indicators"
+      },
       "only-on-display": "Only on {name}",
       "press": "Press keys…",
       "reorder": "Drag to reorder",
@@ -852,6 +856,11 @@
       "runtime-conflict": "Clear temporary display overrides in Umbriel before previewing a layout.",
       "scanout-rejected": "The graphics driver rejected direct scanout. Umbriel is composing the image.",
       "settings-for": "Settings for {name}",
+      "show-on": {
+        "active": "Active display",
+        "all": "All displays",
+        "selected": "Selected displays"
+      },
       "tearing-rejected": "The graphics driver couldn’t present frames between refreshes. Frames are synchronized.",
       "timeout": "Display preview timed out. Previous layout restored.",
       "vrr-unreported": "This connection doesn’t report support for variable refresh rates."
@@ -2861,8 +2870,8 @@
           "label": "Enable notification daemon"
         },
         "follow-focused-output": {
-          "description": "Show new notification toasts on the focused monitor.",
-          "label": "Follow focused output"
+          "description": "Choose which displays show new notifications.",
+          "label": "Show notifications on"
         },
         "group-by-app": {
           "description": "Keep messages together when the app icon is the same, even across different senders.",
@@ -2879,6 +2888,10 @@
         "max-visible": {
           "description": "Maximum number of notification toasts visible on screen at once (0 to fill all available space).",
           "label": "Max visible toasts"
+        },
+        "monitors": {
+          "description": "If none of these are connected, notifications appear on every display.",
+          "label": "Notification displays"
         },
         "position": {
           "description": "Choose where notification banners appear.",
@@ -2903,8 +2916,8 @@
           "label": "Enable OSD"
         },
         "follow-focused-output": {
-          "description": "Show new OSD popups on the focused monitor; visible popups stay where they appeared.",
-          "label": "Follow focused output"
+          "description": "Choose which displays show volume, brightness and other indicators.",
+          "label": "Show indicators on"
         },
         "hide-delay-ms": {
           "description": "How long feedback remains visible.",
@@ -2913,7 +2926,7 @@
         "kinds": {
           "brightness": {
             "description": "Show an indicator when brightness changes.",
-            "label": "Brightness indicator"
+            "label": "Brightness"
           },
           "keyboard-layout": {
             "description": "Show an OSD popup when the input keyboard layout changes.",
@@ -2929,8 +2942,12 @@
           },
           "volume": {
             "description": "Show an indicator when volume changes.",
-            "label": "Volume indicator"
+            "label": "Volume"
           }
+        },
+        "monitors": {
+          "description": "If none of these are connected, indicators appear on every display.",
+          "label": "Indicator displays"
         },
         "position": {
           "description": "Screen position for OSD popups.",

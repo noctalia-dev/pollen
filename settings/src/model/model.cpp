@@ -217,6 +217,32 @@ namespace pollen {
     return (get(l) == nextLeft || state.set(l.id, nextLeft)) && (get(r) == nextRight || state.set(r.id, nextRight));
   }
 
+  DisplayTarget Model::displayTarget(const Setting& follow) const {
+    if (std::get<bool>(get(follow))) {
+      return DisplayTarget::Active;
+    }
+    return std::get<StringList>(get(follow.displayList)).empty() ? DisplayTarget::All : DisplayTarget::Selected;
+  }
+
+  bool Model::setDisplayTarget(const Setting& follow, DisplayTarget target) {
+    const auto& list = setting(follow.displayList);
+    if (!supported(follow) || !supported(list)) {
+      return false;
+    }
+    auto displays = std::get<StringList>(get(list));
+    if (target == DisplayTarget::All) {
+      displays.clear();
+    } else if (target == DisplayTarget::Selected && displays.empty()) {
+      // An empty list means every display, so start with all of them turned on.
+      displays = outputNames();
+      if (displays.empty()) {
+        return false;
+      }
+    }
+    const Value active = target == DisplayTarget::Active, next = std::move(displays);
+    return (get(list) == next || state.set(list.id, next)) && (get(follow) == active || state.set(follow.id, active));
+  }
+
   bool Model::setCommunityTemplate(const std::string& id, bool selected, std::string_view approval) {
     const auto& apps = setting("theme.templates.community_ids");
     const auto& reloads = setting("theme.templates.reload_approvals");

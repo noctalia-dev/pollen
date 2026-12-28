@@ -222,20 +222,6 @@ namespace pollen {
               )
                   .asEssential(),
 
-              toggle("notification.enable_daemon", "notifications", "alerts", O::Shell, true),
-              choice(
-                  "notification.position", "notifications", "alerts", O::Shell,
-                  {"Top right", "Top left", "Top center", "Bottom right", "Bottom left", "Bottom center"}
-              )
-                  .desktopChoices()
-                  .asEssential(),
-              toggle("notification.group_by_app", "notifications", "history", O::Shell, true),
-              toggle("notification.keep_dismissed_in_history", "notifications", "history", O::Shell, true),
-              toggle("osd.enabled", "notifications", "osd", O::Shell, true).asEssential(),
-              toggle("osd.kinds.volume", "notifications", "osd", O::Shell, true),
-              toggle("osd.kinds.brightness", "notifications", "osd", O::Shell, true),
-              stepper("osd.hide_delay_ms", "notifications", "osd", O::Shell, 1400, 250, 10000, 50, "ms"),
-
               choice(
                   "layout.mode", "layout", "default-layout", O::Compositor,
                   {"Stacking", "Scrolling", "Dwindle", "Master"}, 0, "tiling tiled floating split layout arrangement"
