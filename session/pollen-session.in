@@ -180,6 +180,12 @@ case "${XDG_STATE_HOME:-}" in
       *) fail 'no absolute XDG_STATE_HOME or HOME' ;;
     esac ;;
 esac
+# Umbriel expands variables in include paths but has no fallback for an unset one.
+case "${XDG_CONFIG_HOME:-}" in
+  /*) POLLEN_CONFIG_HOME=$XDG_CONFIG_HOME ;;
+  *) POLLEN_CONFIG_HOME=${HOME:-}/.config ;;
+esac
+export POLLEN_CONFIG_HOME
 export UMBRIEL_DESKTOP_CONFIG="$profile"
 mode=$1
 POLLEN_SESSION_APPEARANCE=$("$desktop" --session-appearance) || {

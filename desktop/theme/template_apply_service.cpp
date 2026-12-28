@@ -170,11 +170,15 @@ namespace pollen::desktop::theme {
     // state.toml owner holding the template ids Pollen Desktop has applied, one key per source.
     constexpr std::string_view kStateOwner = "theme_templates";
 
-    std::set<std::string> enabledBuiltinIds(const ThemeConfig::TemplatesConfig& templates) {
+    // The compositor is part of the desktop, so its colors do not depend on the template settings.
+    ThemeConfig::TemplatesConfig effectiveTemplates(ThemeConfig::TemplatesConfig templates) {
       if (!templates.enableBuiltinTemplates) {
-        return {};
+        templates.builtinIds.clear();
       }
-      return {templates.builtinIds.begin(), templates.builtinIds.end()};
+      if (!std::ranges::contains(templates.builtinIds, "umbriel")) {
+        templates.builtinIds.emplace_back("umbriel");
+      }
+      return templates;
     }
 
   } // namespace
@@ -276,8 +280,9 @@ namespace pollen::desktop::theme {
       } else {
         request.generation = ++m_nextGeneration;
         std::set<std::string> newBuiltins;
-        request.undoBuiltinIds =
-            syncAppliedIds(m_builtinIds, enabledBuiltinIds(request.templates), request.generation, newBuiltins);
+        request.undoBuiltinIds = syncAppliedIds(
+            m_builtinIds, {std::from_range, request.templates.builtinIds}, request.generation, newBuiltins
+        );
 
         // A new community bundle alone should not force built-in or user hooks.
         const bool bundlesChanged = m_lastAppliedRequest && request.community != m_lastAppliedRequest->community;
@@ -400,7 +405,7 @@ namespace pollen::desktop::theme {
     }
     return ApplyRequest{
         .palette = palette,
-        .templates = theme.templates,
+        .templates = effectiveTemplates(theme.templates),
         .inputs = TemplateInputs::capture(m_config),
         .defaultMode = std::string(defaultMode),
         .imagePath = m_config.wallpaper().palettePath(),
@@ -410,13 +415,11 @@ namespace pollen::desktop::theme {
   }
 
   void TemplateApplyService::applyRequest(ApplyRequest& request, TemplateHistory& history) const {
-    const bool wantBuiltin = request.templates.enableBuiltinTemplates && !request.templates.builtinIds.empty();
     const bool wantUser = !request.templates.userTemplates.empty() || !request.templates.customColors.empty();
-    const bool wantApply = wantBuiltin || wantUser || !request.community.empty();
     if (!request.selective) {
       history = {};
     }
-    if ((!wantApply && request.undoBuiltinIds.empty()) || requestSuperseded(request.generation)) {
+    if (requestSuperseded(request.generation)) {
       return;
     }
 
@@ -519,17 +522,15 @@ namespace pollen::desktop::theme {
         }
       });
     }
-    if (!wantApply || requestSuperseded(request.generation)) {
+    if (requestSuperseded(request.generation)) {
       return;
     }
 
     const auto commonArgs = args.size();
-    if (wantBuiltin) {
-      args.emplace_back("--apply-templates");
-      for (const auto& id : request.templates.builtinIds) {
-        args.emplace_back("--builtin-id");
-        args.push_back(id);
-      }
+    args.emplace_back("--apply-templates");
+    for (const auto& id : request.templates.builtinIds) {
+      args.emplace_back("--builtin-id");
+      args.push_back(id);
     }
     if (wantUser) {
       const auto userTomlPath = tmp.path / "user-templates.toml";
@@ -566,11 +567,9 @@ namespace pollen::desktop::theme {
       }
       args.resize(commonArgs);
     };
-    if (wantBuiltin || wantUser) {
-      render("built-in/user", request.force);
-    }
+    render("built-in/user", request.force);
     // GTK extensions load through the built-in GTK templates, so they follow the same switch.
-    auto gtkTemplates = enabledBuiltinIds(request.templates);
+    std::set<std::string> gtkTemplates{std::from_range, request.templates.builtinIds};
     std::erase_if(gtkTemplates, [](const auto& id) { return !isGtkTemplate(id); });
     std::vector<toml::table> manifests;
     for (const auto& [id, path] : request.community) {

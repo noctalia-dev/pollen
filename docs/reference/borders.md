@@ -8,7 +8,12 @@ label: Borders and colors
 
 # Window borders, colors and shadows
 
-Umbriel reads `pollen-theme.toml` from its configuration folder. Colors you set in `config.toml` take priority. See [desktop colors](appearance.md#theme) for the palette Pollen generates.
+Pollen writes its [desktop colors](appearance.md#theme) to `pollen-theme.toml` in Umbriel’s configuration folder. The Pollen session loads them by default. If you have your own `config.toml`, include the file there. Colors you set in `config.toml` take priority.
+
+```toml
+[include.optional]
+files = ["pollen-theme.toml"]
+```
 
 ## `[appearance]`
 

@@ -72,7 +72,7 @@ Run `pollen-theme --help` to see how to generate palettes and render templates f
 
 ## `[theme.templates]`
 
-Most built-in templates write a separate theme file. Umbriel reads `pollen-theme.toml` in its configuration folder, and your [Umbriel colors](borders.md#colors) take priority over it. The `luciole` template writes [`colors.toml`](luciole-colors.md) itself and replaces any changes you made there.
+Most built-in templates write a separate theme file. Pollen always writes [Umbriel’s colors](borders.md), whichever templates you choose. The `luciole` template writes [`colors.toml`](luciole-colors.md) itself and replaces any changes you made there.
 
 The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Enabling it leaves the selected scheme unchanged. An empty `theme.qt_color_scheme` inherits the scheme from `kdeglobals` in the XDG configuration directories.
 
@@ -95,7 +95,7 @@ The Pollen launcher uses new defaults immediately. Sign out and back in to updat
 | `builtin_ids` | string array | `[]` | Built-in templates to apply. |
 | `community_ids` | string array | `[]` | IDs of community templates to download, update and apply. |
 | `reload_approvals` | string array | `[]` | Automatic reload instructions you approved in Settings. If the instructions change, review them again to resume automatic reloads. |
-| `enable_builtin_templates` | bool | `true` | Allow built-in templates to run. |
+| `enable_builtin_templates` | bool | `true` | Allow the templates in `builtin_ids` to run. |
 | `enable_community_templates` | bool | `true` | Apply the selected community templates. Turning this off stops updates and keeps your selection and generated files. |
 
 ## `[theme.templates.user.<name>]`

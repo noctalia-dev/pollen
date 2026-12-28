@@ -115,6 +115,12 @@ fi
         self.launch('direct', 'umbriel', status=2)
         self.launch('unknown', self.compositor, status=2)
 
+    def test_theme_location(self):
+        self.program(self.compositor, '#!/bin/sh\necho "$POLLEN_CONFIG_HOME"\n')
+        custom = str(self.root / 'custom config')
+        for config, expected in (('', f'{self.root}/.config'), ('relative', f'{self.root}/.config'), (custom, custom)):
+            self.assertEqual(self.launch('systemd', self.compositor, XDG_CONFIG_HOME=config), expected + '\n')
+
     def test_session_appearance(self):
         defaults = dict(QT_STYLE_OVERRIDE='Style $HOME', QT_QPA_PLATFORMTHEME='kde', KDE_SESSION_VERSION='6')
         lines = '\n'.join(f'{key}={value}' for key, value in defaults.items())

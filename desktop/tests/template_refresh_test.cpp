@@ -490,6 +490,9 @@ namespace {
       [shell.font]
       family = "Test Sans"
       monospace = "Test Mono"
+      [theme.templates]
+      enable_builtin_templates = false
+      builtin_ids = ["qt"]
       [theme.templates.user.config]
       input_path = "color.in"
       post_hook = "printf '{{ config.shell.font.size }} ' >> $HOME/size-hooks"
@@ -539,6 +542,8 @@ namespace {
     TEST_CHECK(read(dir / "font.out") == "Test Sans|Test Mono|14|10.5|TestCursor|24");
     TEST_CHECK(read(dir / "icon.out") == "First");
     TEST_CHECK(read(dir / "color.out").starts_with('#'));
+    // Compositor colors do not depend on the template settings.
+    TEST_CHECK(read(home / "umbriel/pollen-theme.toml") == "[colors]");
     const auto colorTime = fs::last_write_time(dir / "color.out");
 
     const auto set = [&](const nlohmann::json& changes) {
