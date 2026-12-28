@@ -44,7 +44,7 @@ namespace pollen {
   } // namespace
 
   Pages::Pages(PageHost page, PagesHost host)
-      : m_page(std::move(page)), m_host(host), m_layouts(m_page, m_host.controls) {}
+      : m_page(std::move(page)), m_host(host), m_layouts(m_page, m_host.controls), m_panels(m_page, m_host.controls) {}
 
   void Pages::build(Flex& content, bool refreshed) {
     const auto& location = m_page.navigation.location();
@@ -77,6 +77,7 @@ namespace pollen {
 
   void Pages::forget() {
     m_layouts.forget();
+    m_panels.forget();
     m_host.sound.forget();
     m_resetButtons.clear();
   }
@@ -556,6 +557,10 @@ namespace pollen {
     case PageExtra::BarManager:
       m_host.widgets.addSurfaceManagement(content, m_page.layout.width);
       break;
+    case PageExtra::Panels:
+      m_panels.add(content);
+      content.addChild(sharedAppearanceRow());
+      break;
     default:
       break;
     }
@@ -573,9 +578,6 @@ namespace pollen {
       }
     }
     const bool surface = p.extra == PageExtra::BarManager;
-    if (p.id == "panels") {
-      content.addChild(sharedAppearanceRow());
-    }
     std::vector<const Setting*> fieldsToShow;
     for (const auto& field : settings()) {
       if (field.page != p.id || !field.listed || field.id == "output.enabled" || field.id == "plugins.source") {

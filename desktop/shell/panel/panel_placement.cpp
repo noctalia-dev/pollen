@@ -149,13 +149,13 @@ namespace panel_placement {
           return bar.joinable && bar.config->name == request.sourceBar;
         });
         m_opener = source != bars.end() ? &*source : nullptr;
-        const bool followsClick = m_attached && m_opener && request.anchor;
-        m_pinned = !followsClick && (!m_sideEdge.empty() || !m_mainEdge.empty());
+        m_followsClick = m_opener && request.anchor;
+        m_pinned = !m_followsClick && (!m_sideEdge.empty() || !m_mainEdge.empty());
       }
 
       Placement run() const {
         if (!m_attached) {
-          return m_pinned || m_request.position == "center" ? onScreen() : byEdge(m_opener);
+          return m_pinned || (m_request.position == "center" && !m_followsClick) ? onScreen() : byEdge(m_opener);
         }
         if (!m_pinned) {
           return m_opener ? byEdge(m_opener) : onScreen();
@@ -343,6 +343,7 @@ namespace panel_placement {
       Area m_output;
       Area m_inner; // inside the screen frame
       bool m_attached;
+      bool m_followsClick = false;
       bool m_pinned = false;
       const BarSlot* m_opener = nullptr;
       std::string_view m_mainEdge; // "top" or "bottom" when the position names one

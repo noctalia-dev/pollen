@@ -1,3 +1,4 @@
+#include "catalog/panels.h"
 #include "catalog/setting_fields.h"
 #include "catalog/theme_index.h"
 #include "icons/icon_theme_config.h"
@@ -134,25 +135,20 @@ namespace pollen {
       Section backdrop{out, desktop, "panels", "backdrop", "backdrop."};
       backdrop.flag("enabled");
       backdrop.percent("tint_intensity", 50).showWhen("backdrop.enabled").desktopPercent();
-      for (const auto& [key, label] : std::initializer_list<std::pair<std::string, std::string>>{
-               {"control_center", "control-center"},
-               {"launcher", "launcher"},
-               {"session", "session-menu"},
-               {"clipboard", "clipboard"},
-               {"wallpaper", "wallpaper-picker"}
-           }) {
-        Section panel{out, desktop, "panels", label, "shell.panel."};
-        const bool attached = key == "control_center" || key == "session" || key == "wallpaper";
-        panel.segments(key + "_placement", {"Floating", "Attached"}, attached ? 1 : 0).desktopChoices();
+      for (const auto& info : panelInfos) {
+        Section panel{out, desktop, "panels", std::string(info.group)};
+        panel.segments(info.placement(), {"Floating", "Attached"}, info.attached ? 1 : 0).desktopChoices().unlisted();
         panel
             .select(
-                key + "_position",
+                info.position(),
                 {"Automatic", "Center", "Top left", "Top center", "Top right", "Center left", "Center right",
                  "Bottom left", "Bottom center", "Bottom right"},
-                attached ? 0 : 1
+                info.attached ? 0 : 1
             )
             .desktopChoices()
-            .desktopToken("Automatic", "auto");
+            .desktopToken("Automatic", "auto")
+            .unlisted();
+        panel.flag(info.nearClick()).unlisted();
       }
       Section center{out, desktop, "control-center", "control-center", "control_center."};
       namespace home = pollen::desktop::ipc::control_center;

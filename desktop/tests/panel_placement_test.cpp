@@ -108,6 +108,15 @@ namespace {
     follow.anchor = {{1900, 1040}};
     const auto clicked = resolve(follow, bars);
     TEST_CHECK(clicked.hostBar == "dock" && right(clicked.rect) == kWidth - 21 && clicked.clickX == 1900.0F);
+    for (const auto* position : {"top_left", "center"}) {
+      auto floating = request(PanelPlacement::Floating, position, "dock");
+      const auto placed = resolve(floating, bars);
+      TEST_CHECK(!placed.clickX);
+      floating.anchor = {{960, 1040}};
+      const auto followed = resolve(floating, bars);
+      TEST_CHECK(!followed.attached() && followed.clickX == 960.0F && followed.rect != placed.rect);
+      TEST_CHECK(followed.rect.x == 960 - 380 && bottom(followed.rect) == kHeight - 72 - 8);
+    }
 
     // A bar hidden for the session cannot host. Nothing to follow opens in the center.
     bars[0].joinable = bars[0].reserves = false;

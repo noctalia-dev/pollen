@@ -53,7 +53,7 @@ namespace pollen {
          .rebuildOnChange = true,
          .extra = PageExtra::BarManager},
         {"control-center", "bars-panels", "adjustments"},
-        {"panels", "bars-panels", "layout-sidebar"},
+        {.id = "panels", .domain = "bars-panels", .icon = "layout-sidebar", .extra = PageExtra::Panels},
         {"launcher", "bars-panels", "apps"},
         {"shared-appearance", "bars-panels", "palette"},
         {"screen-frame", "bars-panels", "frame"},

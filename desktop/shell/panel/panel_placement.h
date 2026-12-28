@@ -39,7 +39,7 @@ namespace panel_placement {
     int frame = 0; // screen frame thickness
     int gap = 0;   // between a floating panel and the edge or bar it sits by
     float radius = 0.0F;
-    // Clicked point on the source bar. An attached panel follows it instead of its position.
+    // Clicked point on the source bar. The panel follows it instead of its position.
     struct Point {
       float x, y;
     };

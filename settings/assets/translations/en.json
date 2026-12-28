@@ -1523,6 +1523,13 @@
       "title": "Community palettes",
       "title-custom": "Custom palettes"
     },
+    "panels": {
+      "click": "Click",
+      "hint": "Choose a panel, then click a spot on the screen or its bar.",
+      "on-bar": "On its bar",
+      "shortcut": "Shortcut",
+      "title": "Where panels open"
+    },
     "plugins": {
       "all": "All",
       "available": "Available",
@@ -3312,34 +3319,54 @@
           },
           "clipboard-placement": {
             "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
-            "label": "Placement"
+            "label": "Style"
           },
           "clipboard-position": {
-            "description": "Where it opens on the screen. Automatic follows the bar.",
+            "description": "Where it opens on the screen, or on the bar.",
             "label": "Position"
           },
           "control-center-placement": {
             "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
-            "label": "Placement"
+            "label": "Style"
           },
           "control-center-position": {
-            "description": "Where it opens on the screen. Automatic follows the bar.",
+            "description": "Where it opens on the screen, or on the bar.",
             "label": "Position"
           },
           "launcher-placement": {
             "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
-            "label": "Placement"
+            "label": "Style"
           },
           "launcher-position": {
-            "description": "Where it opens on the screen. Automatic follows the bar.",
+            "description": "Where it opens on the screen, or on the bar.",
             "label": "Position"
+          },
+          "open-near-click-clipboard": {
+            "description": "Click its widget on the bar and the clipboard opens right there. Shortcuts still use the spot above.",
+            "label": "Open near the clicked widget"
+          },
+          "open-near-click-control-center": {
+            "description": "Click its widget on the bar and Control Center opens right there. Shortcuts still use the spot above.",
+            "label": "Open near the clicked widget"
+          },
+          "open-near-click-launcher": {
+            "description": "Click its widget on the bar and the launcher opens right there. Shortcuts still use the spot above.",
+            "label": "Open near the clicked widget"
+          },
+          "open-near-click-session": {
+            "description": "Click its widget on the bar and the session menu opens right there. Shortcuts still use the spot above.",
+            "label": "Open near the clicked widget"
+          },
+          "open-near-click-wallpaper": {
+            "description": "Click its widget on the bar and the wallpaper picker opens right there. Shortcuts still use the spot above.",
+            "label": "Open near the clicked widget"
           },
           "session-placement": {
             "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
-            "label": "Placement"
+            "label": "Style"
           },
           "session-position": {
-            "description": "Where it opens on the screen. Automatic follows the bar.",
+            "description": "Where it opens on the screen, or on the bar.",
             "label": "Position"
           },
           "shadow": {
@@ -3352,10 +3379,10 @@
           },
           "wallpaper-placement": {
             "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
-            "label": "Placement"
+            "label": "Style"
           },
           "wallpaper-position": {
-            "description": "Where it opens on the screen. Automatic follows the bar.",
+            "description": "Where it opens on the screen, or on the bar.",
             "label": "Position"
           }
         },
