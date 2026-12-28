@@ -66,7 +66,8 @@ namespace luciole::transfer {
     void published(Volume& volume, TransferResult& result, bool copiedMove = false);
     // Re-registers a result when post-flush cleanup mutates a healthy removable volume.
     void markDirty(Volume& volume, TransferResult& result);
-    void markDirty(dev_t device, TransferResult& result);
+    // The same for the volume of `directory`, if the job has seen it; it may not have written there yet.
+    void markDirty(int directory, dev_t device, TransferResult& result);
     void flush(Volume& volume, bool final = false);
     void flushPublished(dev_t device);
     void flushAllPublished();

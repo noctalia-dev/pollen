@@ -207,11 +207,12 @@ namespace luciole::transfer {
     }
   }
 
-  void Writeback::markDirty(dev_t device, TransferResult& result) {
+  void Writeback::markDirty(int directory, dev_t device, TransferResult& result) {
     if (const auto alias = m_aliases.find(device); alias != m_aliases.end()) {
       device = alias->second;
     }
-    if (const auto it = m_volumes.find(device); it != m_volumes.end()) {
+    if (const auto it = m_volumes.find(device); it != m_volumes.end() && it->second.removable) {
+      pin(it->second, directory);
       markDirty(it->second, result);
     }
   }

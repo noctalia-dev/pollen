@@ -731,7 +731,7 @@ namespace luciole::transfer {
             if (work.operationHistory) {
               work.operationHistory->removedMerge(source.location);
             }
-            work.writeback.markDirty(source.metadata.st_dev, node.result);
+            work.writeback.markDirty(source.parent.get(), source.metadata.st_dev, node.result);
             result.outcome = Moved;
           } else {
             requireUnchanged(source.metadata, statFd(input.get()));

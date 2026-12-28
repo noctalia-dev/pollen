@@ -460,6 +460,29 @@ namespace {
       TEST_CHECK(!entry.path().filename().native().starts_with(".luciole-transfer-"));
     }
   }
+  // Merging folders with nothing to move writes only to the source drive, by removing the source.
+  void testEmptyMerge(Pump& pump) {
+    Fixture fixture;
+    fs::create_directories(fixture.source("tree/empty"));
+    fs::create_directories(fixture.destination("tree/empty"));
+    unsigned syncs = 0;
+    luciole::TransferService service(
+        {.removable = [](int, dev_t) { return true; },
+         .sync =
+             [&](int fd) {
+               ++syncs;
+               luciole::transfer::synchronize(fd);
+             }}
+    );
+    pump.run(
+        service, {location(fixture.source("tree"))}, fixture.destination(""), TransferAction::Move,
+        [](const auto&) { return TransferConflictChoice::Merge; }
+    );
+    const auto& result = service.results().front();
+    TEST_CHECK(!fs::exists(fixture.source("tree")) && fs::exists(fixture.destination("tree/empty")));
+    TEST_CHECK(result.outcome == TransferOutcome::Moved && !result.error);
+    TEST_CHECK(syncs > 0);
+  }
   void testRcloneMount(Pump& pump) {
     Fixture target;
     struct statx mount{};
@@ -668,6 +691,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(argc == 1);
   return runTransferChecks("Transfer writeback", [](Pump& pump) {
     testRcloneMount(pump);
+    testEmptyMerge(pump);
     testWriteback(pump);
   });
 }
