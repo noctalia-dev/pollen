@@ -130,6 +130,14 @@ namespace pollen {
       }
       for (const auto& strip : m_bars) {
         fit(*strip.button, body(strip));
+        // A full bar fills the screen's corners. A short one stands on the edge with its free corners rounded.
+        const float outer = strip.fitted ? 0 : Style::radiusMd, inner = Style::radiusMd - outer;
+        const auto at = [&](std::string_view side, std::string_view end) {
+          return strip.edge == side || strip.edge == end ? outer : inner;
+        };
+        strip.button->setStyleRadii(
+            {at("Top", "Left"), at("Top", "Right"), at("Bottom", "Right"), at("Bottom", "Left")}
+        );
       }
       m_home = addPanel(ColorRole::PrimaryContainer, 1);
       m_click = addPanel(ColorRole::SecondaryContainer, 2);
