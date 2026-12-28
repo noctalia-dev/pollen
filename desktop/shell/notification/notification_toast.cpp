@@ -92,23 +92,18 @@ void NotificationToast::onConfigReload() {
   ensureSurfaces();
   std::vector<bool> wasPlaced(m_entries.size(), false);
   for (std::size_t i = 0; i < m_entries.size(); ++i) {
-    wasPlaced[i] = hasPlacement(m_entries[i]);
-    if (!m_entries[i].exiting) {
-      refreshEntryGeometry(m_entries[i]);
-    }
-  }
-
-  for (std::size_t i = 0; i < m_entries.size(); ++i) {
-    if (wasPlaced[i]) {
-      m_entries[i].slot.y = kQueuedY;
-    }
-  }
-
-  const bool newestOnEdge = isNewestOnEdge();
-  for (std::size_t n = 0; n < m_entries.size(); ++n) {
-    const std::size_t i = newestOnEdge ? m_entries.size() - 1 - n : n;
     auto& entry = m_entries[i];
-    if (entry.exiting || (!newestOnEdge && !wasPlaced[i])) {
+    wasPlaced[i] = hasPlacement(entry);
+    if (!entry.exiting) {
+      refreshEntryGeometry(entry);
+      entry.slot.y = kQueuedY;
+    }
+  }
+
+  // Newest first, so the oldest are the ones left waiting when room runs out.
+  for (std::size_t i = m_entries.size(); i-- > 0;) {
+    auto& entry = m_entries[i];
+    if (entry.exiting) {
       continue;
     }
     if (const auto placement = findPlacementY(entry); placement.has_value()) {
@@ -126,7 +121,7 @@ void NotificationToast::onConfigReload() {
   }
   revealQueuedEntries();
   enforceMaxVisible();
-  reflowNewestOnEdge();
+  reflowStack();
   requestLayout();
 }
 
@@ -140,7 +135,7 @@ void NotificationToast::onOutputChange() {
   }
   revealQueuedEntries();
   enforceMaxVisible();
-  reflowNewestOnEdge();
+  reflowStack();
   requestLayout();
 }
 
@@ -210,7 +205,6 @@ void NotificationToast::updatePopup(const Notification& n) {
 
   const ToastContent previous = std::exchange(entry.content, ToastContent(n));
   const float previousHeight = entry.slot.height;
-  const bool previouslyPlaced = hasPlacement(entry);
   entry.dndPolicy = n.dndPolicy;
   m_timeouts.reset(n.id, entry.content.displayDurationMs);
   refreshEntryGeometry(entry);
@@ -226,10 +220,6 @@ void NotificationToast::updatePopup(const Notification& n) {
       || previous.urgency != n.urgency
       || heightChanged
       || m_cards.showsProgress(previous) != m_cards.showsProgress(entry.content);
-
-  if (previouslyPlaced && !isNewestOnEdge() && !canKeepPlacement(entry)) {
-    queueEntry(entry);
-  }
 
   if (layoutChanged) {
     // The new cards start without hover or reply focus, and report it again if the pointer is still on them.
@@ -265,7 +255,7 @@ void NotificationToast::updatePopup(const Notification& n) {
   if (!hasPlacement(entry) || heightChanged) {
     syncEntryVisibility(i);
     revealQueuedEntries();
-    reflowNewestOnEdge();
+    reflowStack();
   }
 }
 
@@ -311,7 +301,7 @@ void NotificationToast::addPopup(const Notification& n) {
   m_timeouts.reset(n.id, entry.content.displayDurationMs);
   const auto area = stackArea(entry.targetOutput);
   // The newest toast takes the edge itself; the others make room.
-  const auto placement = isNewestOnEdge() ? toast_stack::findFreeY({}, entry.slot.height, area) : findPlacementY(entry);
+  const auto placement = toast_stack::findFreeY({}, entry.slot.height, area);
   if (placement >= 0.0F) {
     entry.slot.y = *placement;
   } else {
@@ -319,11 +309,11 @@ void NotificationToast::addPopup(const Notification& n) {
     queueEntry(entry);
   }
   m_entries.push_back(std::move(entry));
-  reflowNewestOnEdge();
+  reflowStack();
   syncEntryVisibility(m_entries.size() - 1);
   revealQueuedEntries();
   enforceMaxVisible();
-  reflowNewestOnEdge();
+  reflowStack();
 
   kLog.debug("notification toast: showing #{}", n.id);
 }
@@ -395,7 +385,7 @@ void NotificationToast::restack() {
     collapseStack();
   }
   if (revealQueuedEntries()) {
-    reflowNewestOnEdge();
+    reflowStack();
   }
   // A placed entry can overflow a shorter monitor and stay absent there while it fits a
   // taller one. Now that there is room (and any collapse repacked the stack), re-check
@@ -556,7 +546,6 @@ void NotificationToast::enforceMaxVisible() {
     }
   }
 
-  bool evicted = false;
   for (const auto& placedIndices : placedGroups) {
     if (static_cast<int>(placedIndices.size()) <= max) {
       continue;
@@ -566,16 +555,6 @@ void NotificationToast::enforceMaxVisible() {
       const std::size_t i = placedIndices[j];
       queueEntry(m_entries[i]);
       syncEntryVisibility(i);
-      evicted = true;
-    }
-  }
-
-  // Close the slots left by evicted toasts, as a dismissal would, so new toasts stack after the rest.
-  if (evicted && m_config.config().notification.collapseOnDismiss) {
-    collapseStack();
-    // The repacked stack may now fit on shorter monitors where some cards were skipped.
-    for (std::size_t i = 0; i < m_entries.size(); ++i) {
-      syncEntryVisibility(i);
     }
   }
 }
@@ -583,17 +562,6 @@ void NotificationToast::enforceMaxVisible() {
 ToastStyle NotificationToast::style() const { return ToastStyle(m_config.config()); }
 
 bool NotificationToast::hasPlacement(const PopupEntry& entry) const { return !entry.exiting && entry.slot.y >= 0.0F; }
-
-bool NotificationToast::canKeepPlacement(const PopupEntry& entry) const {
-  const auto area = stackArea(entry.targetOutput);
-  return hasPlacement(entry)
-      && entry.slot.bottom() <= area.bottom + toast_stack::kSlack
-      && std::ranges::none_of(m_entries, [&](const PopupEntry& other) {
-           return &other != &entry
-               && isPlacedOn(other, entry.targetOutput)
-               && toast_stack::overlaps(entry.slot, other.slot, area.gap);
-         });
-}
 
 bool NotificationToast::shouldShowOn(const PopupEntry& entry, const ToastSurface& surface) const {
   const auto surfaceHeight = static_cast<float>(surface.layer().height());
@@ -630,8 +598,6 @@ std::vector<toast_stack::Slot> NotificationToast::occupiedSlots(wl_output* outpu
   }
   return slots;
 }
-
-bool NotificationToast::isNewestOnEdge() const { return m_config.config().notification.newestOnEdge; }
 
 void NotificationToast::refreshEntryGeometry(PopupEntry& entry) const {
   ScaledRenderer measureRenderer(m_renderContext, m_surfaces.renderScale());
@@ -705,7 +671,7 @@ void NotificationToast::collapseStackOn(wl_output* targetOutput) {
     return;
   }
 
-  const auto positions = toast_stack::collapse(toasts, stackArea(targetOutput), isNewestOnEdge());
+  const auto positions = toast_stack::collapse(toasts, stackArea(targetOutput));
   for (std::size_t k = 0; k < placed.size(); ++k) {
     if (positions[k].has_value()) {
       m_entries[placed[k]].slot.y = *positions[k];
@@ -733,10 +699,7 @@ void NotificationToast::collapseStackOn(wl_output* targetOutput) {
   }
 }
 
-void NotificationToast::reflowNewestOnEdge() {
-  if (!isNewestOnEdge()) {
-    return;
-  }
+void NotificationToast::reflowStack() {
   collapseStack();
   for (std::size_t i = 0; i < m_entries.size(); ++i) {
     syncEntryVisibility(i);

@@ -87,18 +87,17 @@ private:
   void enforceMaxVisible();
   void collapseStack();
   void collapseStackOn(wl_output* targetOutput);
-  void reflowNewestOnEdge();
+  // Packs the stack with the newest toast at the edge and refreshes which cards each surface shows.
+  void reflowStack();
   // Uses the room a toast left behind.
   void restack();
   bool hasPlacement(const PopupEntry& entry) const;
-  bool canKeepPlacement(const PopupEntry& entry) const;
   bool shouldShowOn(const PopupEntry& entry, const ToastSurface& surface) const;
   float cardSurfaceY(const ToastSurface& surface, std::size_t entryIndex) const;
   bool entryTargetsOutput(const PopupEntry& entry, wl_output* output) const;
   bool isPlacedOn(const PopupEntry& entry, wl_output* output) const;
   toast_stack::Area stackArea(wl_output* output) const;
   std::vector<toast_stack::Slot> occupiedSlots(wl_output* output) const;
-  bool isNewestOnEdge() const;
   ToastStyle style() const;
   void refreshEntryGeometry(PopupEntry& entry) const;
   void alignBottomStackToPlacementBottom(wl_output* output);

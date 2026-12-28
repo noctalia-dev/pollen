@@ -14,21 +14,18 @@ int main() {
 
   // A toast that only fits thanks to the rounding slack still starts inside the area.
   TEST_CHECK(findFreeY({}, 400.3F, bottom) == 0.0F);
-  TEST_CHECK(collapse({{{0, 400.3F}}}, bottom, false) == (std::vector<std::optional<float>>{0}));
-
-  TEST_CHECK(!overlaps({0, 100}, {110, 50}, 10) && overlaps({0, 100}, {105, 50}, 10));
+  TEST_CHECK(collapse({{{0, 400.3F}}}, bottom) == (std::vector<std::optional<float>>{0}));
   TEST_CHECK(shiftToBottom({{100, 100}, {210, 100}}, bottom) == 90.0F);
 
-  // Closing the middle toast moves the last one up, unless the pointer holds it.
-  TEST_CHECK(collapse({{{0, 100}}, {{220, 100}}}, top, false) == (std::vector<std::optional<float>>{0, 110}));
-  TEST_CHECK(collapse({{{0, 100}}, {{220, 100}, true}}, top, false) == (std::vector<std::optional<float>>{0, 220}));
-  TEST_CHECK(collapse({{{300, 100}}, {{80, 100}}}, bottom, false) == (std::vector<std::optional<float>>{300, 190}));
-  // Newest on edge: older toasts go around a pinned one, and off the end when there is no room.
+  // The newest toast takes the edge, unless the pointer holds it elsewhere.
+  TEST_CHECK(collapse({{{0, 100}}, {{220, 100}}}, top) == (std::vector<std::optional<float>>{110, 0}));
+  TEST_CHECK(collapse({{{0, 100}}, {{220, 100}, true}}, top) == (std::vector<std::optional<float>>{0, 220}));
+  TEST_CHECK(collapse({{{300, 100}}, {{80, 100}}}, bottom) == (std::vector<std::optional<float>>{190, 300}));
+  // Older toasts go around a pinned one, and off the end when there is no room.
   TEST_CHECK(
-      collapse({{{0, 150}}, {{110, 100}, true}, {{0, 100}}}, top, true)
-      == (std::vector<std::optional<float>>{220, 110, 0})
+      collapse({{{0, 150}}, {{110, 100}, true}, {{0, 100}}}, top) == (std::vector<std::optional<float>>{220, 110, 0})
   );
-  TEST_CHECK(collapse({{{0, 350}}, {{0, 100}}}, top, true) == (std::vector<std::optional<float>>{std::nullopt, 0}));
+  TEST_CHECK(collapse({{{0, 350}}, {{0, 100}}}, top) == (std::vector<std::optional<float>>{std::nullopt, 0}));
 
   // Cards taller than their slot push the next one along on this surface only.
   const std::vector<Card> cards{{{0, 100}, 104}, {{110, 100}, 100}};

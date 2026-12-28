@@ -28,7 +28,6 @@ Look up settings for [pop-ups](../notifications.md), [screenshots](../screenshot
 | `keep_dismissed_in_history` | bool | `true` | Keep dismissed messages in history. |
 | `max_visible` | int | `0` | Limit simultaneous pop-ups. |
 | `monitors` | string array | `[]` | Displays that can show notifications. |
-| `newest_on_edge` | bool | `false` | Place the newest pop-up nearest the screen edge. |
 | `offset_x` | int | `20` | Horizontal distance from the edge. |
 | `offset_y` | int | `8` | Vertical distance from the edge. |
 | `position` | string | `"top_right"` | Screen edge or corner for pop-ups. |

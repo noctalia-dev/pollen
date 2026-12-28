@@ -20,10 +20,6 @@ namespace toast_stack {
 
   } // namespace
 
-  bool overlaps(const Slot& a, const Slot& b, float gap) {
-    return a.bottom() + gap > b.y + kSlack && b.bottom() + gap > a.y + kSlack;
-  }
-
   std::optional<float> findFreeY(std::vector<Slot> occupied, float height, const Area& area) {
     if (area.fromBottom) {
       std::ranges::sort(occupied, std::ranges::greater{}, &Slot::bottom);
@@ -59,68 +55,41 @@ namespace toast_stack {
     return std::abs(shift) <= kSlack ? 0.0F : shift;
   }
 
-  std::vector<std::optional<float>> collapse(const std::vector<Toast>& toasts, const Area& area, bool newestOnEdge) {
-    std::vector<float> distances;
-    distances.reserve(toasts.size());
+  std::vector<std::optional<float>> collapse(const std::vector<Toast>& toasts, const Area& area) {
+    struct ReservedSlot {
+      float start;
+      float end;
+    };
+    std::vector<ReservedSlot> reserved;
     for (const auto& toast : toasts) {
-      distances.push_back(edgeDistance(toast.slot.y, toast.slot.height, area));
-    }
-    std::vector<std::size_t> order(toasts.size());
-    std::iota(order.begin(), order.end(), std::size_t{0});
-
-    float cursor = 0.0F;
-    if (newestOnEdge) {
-      std::ranges::reverse(order);
-
-      struct ReservedSlot {
-        float start;
-        float end;
-      };
-      std::vector<ReservedSlot> reserved;
-      for (const std::size_t i : order) {
-        if (toasts[i].pinned) {
-          reserved.push_back({distances[i], distances[i] + toasts[i].slot.height});
-        }
+      if (toast.pinned) {
+        const float start = edgeDistance(toast.slot.y, toast.slot.height, area);
+        reserved.push_back({start, start + toast.slot.height});
       }
-      for (const std::size_t i : order) {
-        if (toasts[i].pinned) {
-          continue;
-        }
-        const float height = toasts[i].slot.height;
-        bool shifted = true;
-        while (shifted) {
-          shifted = false;
-          for (const auto& slot : reserved) {
-            if (cursor < slot.end + area.gap && cursor + height + area.gap > slot.start) {
-              cursor = slot.end + area.gap;
-              shifted = true;
-            }
+    }
+
+    std::vector<std::optional<float>> positions(toasts.size());
+    float cursor = 0.0F;
+    for (std::size_t i = toasts.size(); i-- > 0;) {
+      const float height = toasts[i].slot.height;
+      if (toasts[i].pinned) {
+        positions[i] = std::max(toasts[i].slot.y, 0.0F);
+        continue;
+      }
+      bool shifted = true;
+      while (shifted) {
+        shifted = false;
+        for (const auto& slot : reserved) {
+          if (cursor < slot.end + area.gap && cursor + height + area.gap > slot.start) {
+            cursor = slot.end + area.gap;
+            shifted = true;
           }
         }
-        distances[i] = cursor;
-        cursor = cursor + height + area.gap;
       }
-    } else {
-      std::ranges::sort(order, {}, [&distances](std::size_t i) { return distances[i]; });
-      for (const std::size_t i : order) {
-        const float height = toasts[i].slot.height;
-        if (toasts[i].pinned) {
-          cursor = std::max(cursor, distances[i] + height + area.gap);
-          continue;
-        }
-        distances[i] = cursor;
-        cursor = cursor + height + area.gap;
+      if (cursor + height <= area.bottom + kSlack) {
+        positions[i] = std::max(yAtEdgeDistance(cursor, height, area), 0.0F);
       }
-    }
-
-    std::vector<std::optional<float>> positions;
-    positions.reserve(toasts.size());
-    for (std::size_t i = 0; i < toasts.size(); ++i) {
-      const float height = toasts[i].slot.height;
-      const bool fits = !newestOnEdge || toasts[i].pinned || distances[i] + height <= area.bottom + kSlack;
-      positions.push_back(
-          fits ? std::optional(std::max(yAtEdgeDistance(distances[i], height, area), 0.0F)) : std::nullopt
-      );
+      cursor += height + area.gap;
     }
     return positions;
   }
