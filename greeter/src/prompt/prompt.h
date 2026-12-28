@@ -1,8 +1,6 @@
 #pragma once
 
 #include "auth/pam_client.h"
-#include "core/timer_manager.h"
-#include "login/greetd_client.h"
 #include "login/session_preferences.h"
 #include "login/sessions.h"
 #include "render/render_target.h"
@@ -14,7 +12,6 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 class Button;
@@ -39,7 +36,7 @@ namespace greeter {
     );
     ~Prompt();
 
-    PollSource& auth();
+    PollSource& auth() { return m_auth; }
     std::uint64_t revision() const { return m_revision; }
     void updateActive(bool active);
     void syncStart();
@@ -57,7 +54,6 @@ namespace greeter {
     enum class Stage { Ready, Waiting, Question, Failed, Starting, Done };
     enum class AutoStart { OnFocus, OnPointer, None };
     enum class Picker { None, Account, Session };
-    using Auth = std::variant<PamClient, GreetdClient>;
 
     struct Form {
       Flex* root = nullptr;
@@ -93,7 +89,6 @@ namespace greeter {
     void focus();
     void submit();
     void cancel();
-    void activity();
 
     WaylandConnection& m_wayland;
     ScaledRenderer m_detachedRenderer;
@@ -107,7 +102,7 @@ namespace greeter {
     Stage m_stage = Stage::Ready;
     std::uint64_t m_revision = 0;
     const Mode m_mode;
-    Auth m_auth;
+    PamClient m_auth;
 
     const SessionPreferences& m_preferences;
     std::vector<Account> m_accounts;
@@ -115,6 +110,5 @@ namespace greeter {
     std::size_t m_account = 0;
     std::size_t m_session = 0;
     Picker m_picker = Picker::None;
-    Timer m_answerTimeout;
   };
 } // namespace greeter

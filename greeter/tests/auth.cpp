@@ -5,12 +5,14 @@
 #include <algorithm>
 #include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <string>
+#include <sys/un.h>
 #include <sys/wait.h>
 
 namespace {
@@ -93,6 +95,25 @@ namespace {
       idle();
     }
   };
+
+  void loginSocket() {
+    Fixture f;
+    TEST_CHECK(::unsetenv(pam::kLoginSocket) == 0);
+    TEST_CHECK(!PamClient::loginSocket());
+    TEST_CHECK(!f.client.login("user", "pollen"));
+    const std::string tooLong(sizeof(sockaddr_un::sun_path), '/');
+    for (const char* path : {"", "relative", tooLong.c_str()}) {
+      TEST_CHECK(::setenv(pam::kLoginSocket, path, 1) == 0);
+      TEST_CHECK(!PamClient::loginSocket());
+      TEST_CHECK(!f.client.login("user", "pollen"));
+    }
+    const auto path = fs::current_path() / "socket";
+    TEST_CHECK(::setenv(pam::kLoginSocket, path.c_str(), 1) == 0);
+    TEST_CHECK(PamClient::loginSocket() && path == PamClient::loginSocket());
+    TEST_CHECK(!f.client.login("user", "pollen"));
+    f.idle();
+    TEST_CHECK(::unsetenv(pam::kLoginSocket) == 0);
+  }
 
   void cancellation() {
     Fixture f;
@@ -251,6 +272,7 @@ int main(int argc, char** argv) {
   ::sigaddset(&mask, SIGTERM);
   TEST_CHECK(::sigprocmask(SIG_BLOCK, &mask, nullptr) == 0);
 
+  loginSocket();
   Fixture f;
   f.batch("second", Message::Success);
   f.batch("first", Message::Failed);

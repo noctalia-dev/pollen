@@ -17,6 +17,7 @@ namespace greeter {
     PamClient& operator=(const PamClient&) = delete;
 
     bool start(bool fingerprint = false);
+    static const char* loginSocket();
     bool login(std::string_view username, std::string_view session);
     bool starting() const { return m_primary.starting(); }
     void activity();

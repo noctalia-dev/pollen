@@ -18,6 +18,8 @@ Use the arrow keys to choose an action and press **Enter**, or press the shortcu
 
 Choose **Pollen** on the login screen to start the desktop and save compositor settings. **Umbriel** starts the compositor on its own.
 
+Pollen’s sign-in screen requires `pollen-login` and a matching version of Umbriel. You can also start the Pollen desktop from another display manager.
+
 Pollen Greeter remembers the session you last signed in to for each listed account. To switch desktops, choose another session before signing in. **Other User** uses the computer’s default and doesn’t remember your choice.
 
 On multiple displays, you can sign in or unlock from any screen. Click the password field on another screen to continue typing there. Only the active screen shows password feedback.

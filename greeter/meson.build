@@ -16,7 +16,7 @@ _greeter_inc = include_directories('src')
 _greeter_toml = dependency('tomlplusplus', include_type: 'system')
 _greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads'), _greeter_toml]
 _greeter_login = files(
-  'src/appearance.cpp', 'src/login/config.cpp', 'src/login/config_file.cpp', 'src/login/greetd_client.cpp',
+  'src/appearance.cpp', 'src/login/config.cpp', 'src/login/config_file.cpp',
   'src/login/handoff.cpp', 'src/login/sessions.cpp', 'src/login/session_preferences.cpp', 'src/login/shared.cpp',
 )
 _greeter_login_args = []

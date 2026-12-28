@@ -39,17 +39,14 @@ namespace greeter::manager {
         return false;
       }
       for (const auto* key :
-           {"GREETD_SOCK", pam::kLoginSocket, "WAYLAND_SOCKET", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY",
-            "UMBRIEL_SOCKET", "UMBRIEL_GREETER_RECOVERY", "NOTIFY_SOCKET"}) {
+           {pam::kLoginSocket, "WAYLAND_SOCKET", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "UMBRIEL_SOCKET",
+            "UMBRIEL_GREETER_OUTPUTS", "NOTIFY_SOCKET"}) {
         if (::unsetenv(key) != 0) {
           return false;
         }
       }
-      // Umbriel --greeter currently checks GREETD_SOCK before launching the UI.
       if (socket
           && (::setenv(pam::kLoginSocket, socket, 1)
-              || ::setenv("GREETD_SOCK", socket, 1)
-              || ::setenv("UMBRIEL_GREETER_RECOVERY", "1", 1)
               || ::setenv("UMBRIEL_GREETER_OUTPUTS", "/var/lib/pollen-login-appearance/outputs.toml", 1))) {
         return false;
       }

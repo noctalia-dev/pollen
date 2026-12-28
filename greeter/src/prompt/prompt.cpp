@@ -1,6 +1,5 @@
 #include "prompt/prompt.h"
 
-#include "auth/pam_protocol.h"
 #include "auth/policy.h"
 #include "auth/session_user.h"
 #include "core/input/key_symbols.h"
@@ -15,8 +14,6 @@
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
-#include <chrono>
-#include <cstdlib>
 #include <functional>
 #include <glib.h>
 #include <optional>
@@ -56,12 +53,7 @@ namespace greeter {
       LoginPointer& pointer
   )
       : m_wayland(wayland), m_detachedRenderer(render, 1), m_mode(mode),
-        m_auth(
-            mode == Mode::Lock || std::getenv(pam::kLoginSocket)
-                ? Auth{std::in_place_type<PamClient>, std::bind_front(&Prompt::message, this)}
-                : Auth{std::in_place_type<GreetdClient>, std::bind_front(&Prompt::message, this)}
-        ),
-        m_preferences(preferences) {
+        m_auth(std::bind_front(&Prompt::message, this)), m_preferences(preferences) {
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return !mods && KeySymbol::isEnterOrSpace(key);
     });
@@ -177,10 +169,7 @@ namespace greeter {
       return;
     }
     m_autoStart = AutoStart::None;
-    if (m_mode == Mode::Lock
-        || (m_account < m_accounts.size()
-            && std::holds_alternative<PamClient>(m_auth)
-            && pam::installed(pam::kLoginFingerprint))) {
+    if (m_mode == Mode::Lock || (m_account < m_accounts.size() && pam::installed(pam::kLoginFingerprint))) {
       submit();
     }
   }
@@ -188,10 +177,6 @@ namespace greeter {
   Prompt::~Prompt() {
     m_live.answer->setValue({});
     attach(nullptr);
-  }
-
-  PollSource& Prompt::auth() {
-    return std::visit([](auto& client) -> PollSource& { return client; }, m_auth);
   }
 
   void Prompt::addDisplay(LockSurface& surface) {
@@ -456,7 +441,7 @@ namespace greeter {
   }
 
   void Prompt::syncStart() {
-    if (m_stage != Stage::Starting && std::visit([](const auto& client) { return client.starting(); }, m_auth)) {
+    if (m_stage != Stage::Starting && m_auth.starting()) {
       m_live.answer->setValue({});
       m_live.scan->setVisible(false);
       m_stage = Stage::Starting;
@@ -491,7 +476,7 @@ namespace greeter {
           text.empty() ? i18n::tr(kind == Message::Secret ? "greeter.password" : "greeter.response") : text
       );
       m_stage = Stage::Question;
-      activity();
+      m_auth.activity();
       break;
     case Message::Info:
     case Message::Error: {
@@ -515,7 +500,6 @@ namespace greeter {
       return;
     case Message::Failed:
       m_live.scan->setVisible(false);
-      m_answerTimeout.stop();
       m_live.answer->setValue({});
       m_stage = Stage::Failed;
       status(i18n::tr(m_mode == Mode::Lock ? "greeter.unlock-failed" : "greeter.login-failed"), true);
@@ -540,14 +524,13 @@ namespace greeter {
     }
     m_autoStart = AutoStart::None;
     ++m_revision;
-    m_answerTimeout.stop();
     status({});
     bool accepted;
     if (answer) {
-      accepted = std::visit([this](auto& client) { return client.answer(m_live.answer->value()); }, m_auth);
+      accepted = m_auth.answer(m_live.answer->value());
       m_live.answer->setValue({});
     } else if (m_mode == Mode::Lock) {
-      accepted = std::get<PamClient>(m_auth).start(pam::installed(pam::kUnlockFingerprint));
+      accepted = m_auth.start(pam::installed(pam::kUnlockFingerprint));
     } else {
       const auto& username = m_account == m_accounts.size() ? m_live.username->value() : m_accounts[m_account].name;
       if (username.empty()) {
@@ -555,11 +538,7 @@ namespace greeter {
         focus();
         return;
       }
-      if (auto* pam = std::get_if<PamClient>(&m_auth)) {
-        accepted = pam->login(username, m_sessions[m_session].id);
-      } else {
-        accepted = std::get<GreetdClient>(m_auth).start(username, m_sessions[m_session]);
-      }
+      accepted = m_auth.login(username, m_sessions[m_session].id);
     }
     if (!accepted) {
       message(Message::Failed, {});
@@ -574,29 +553,14 @@ namespace greeter {
       return;
     }
     ++m_revision;
-    m_answerTimeout.stop();
     m_live.answer->setValue({});
-    std::visit([](auto& client) { client.cancel(); }, m_auth);
+    m_auth.cancel();
     m_autoStart = AutoStart::None;
     m_live.scan->setVisible(false);
     m_stage = Stage::Ready;
     m_picker = Picker::None;
     status({});
     refresh();
-  }
-
-  void Prompt::activity() {
-    if (m_stage != Stage::Question) {
-      return;
-    }
-    if (auto* pam = std::get_if<PamClient>(&m_auth)) {
-      pam->activity();
-    } else {
-      m_answerTimeout.start(std::chrono::seconds(60), [this] {
-        std::get<GreetdClient>(m_auth).cancel();
-        message(Message::Failed, {});
-      });
-    }
   }
 
   void Prompt::keyboard(const KeyboardEvent& event) {
@@ -626,7 +590,7 @@ namespace greeter {
       }
       return;
     }
-    activity();
+    m_auth.activity();
     if (KeySymbol::isTab(key) || KeySymbol::isUp(key) || KeySymbol::isDown(key)) {
       m_dispatcher.cycleTabFocus(
           KeySymbol::isUp(key) || (event.modifiers & KeyMod::Shift) || key == XKB_KEY_ISO_Left_Tab
@@ -667,7 +631,7 @@ namespace greeter {
           submit();
           return;
         }
-        activity();
+        m_auth.activity();
         if (m_picker != Picker::None && !m_surface->card().containsScenePoint(x, y)) {
           cancel();
           return;

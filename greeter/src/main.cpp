@@ -1,5 +1,5 @@
 #include "appearance.h"
-#include "auth/pam_protocol.h"
+#include "auth/pam_client.h"
 #include "core/application_identity.h"
 #include "core/deferred_call.h"
 #include "core/files/resource_paths.h"
@@ -467,7 +467,6 @@ namespace greeter {
       // Keep the manager's public background in place until the first login frame has its
       // wallpaper. Slow or broken images must never block sign-in or the lock screen.
       const auto imageDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(180);
-      const bool nativeLogin = mode == Mode::Login && std::getenv(pam::kLoginSocket);
       using State = SessionLock::State;
       std::vector<pollfd> fds;
       for (;;) {
@@ -485,11 +484,7 @@ namespace greeter {
           if (stop.requested()) {
             return EXIT_FAILURE;
           }
-          // The native login host keeps the screen covered on disconnect.
-          // Only a completed login explicitly asks it to finish the handoff.
-          if (mode == Mode::Login && !nativeLogin) {
-            return EXIT_SUCCESS;
-          }
+          // A disconnect triggers prompt recovery. Only an explicit unlock completes sign-in.
           lock.unlock();
           screen.close();
         }
@@ -505,7 +500,7 @@ namespace greeter {
         wayland.repeatTick();
         screen.update();
         Surface::drainPendingFrameWork();
-        const bool loading = nativeLogin && pendingImages && std::chrono::steady_clock::now() < imageDeadline;
+        const bool loading = mode == Mode::Login && pendingImages && std::chrono::steady_clock::now() < imageDeadline;
         if (!loading) {
           Surface::drainPendingRenders();
         }
@@ -586,6 +581,10 @@ namespace greeter {
 int main(int argc, char** argv) {
   using namespace greeter;
   const std::string_view arg = argc == 2 ? argv[1] : "";
+  if (arg == "--login" && !PamClient::loginSocket()) {
+    std::fputs("pollen-greeter: --login requires a socket path from pollen-login.\n", stderr);
+    return EXIT_FAILURE;
+  }
   if (arg == "--handoff" ? ::geteuid() == 0 : ((arg != "--lock" && arg != "--login") || !inheritedConnection())) {
     std::fputs("Usage: pollen-greeter (--lock | --login) on an inherited Wayland connection\n", stderr);
     return EXIT_FAILURE;

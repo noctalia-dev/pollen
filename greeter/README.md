@@ -12,7 +12,9 @@ Choose an account or select **Other User** and enter a username. Select **Pollen
 
 Every active display shows the same form at sign-in and unlock. Click the password field on another display to continue there. Only the focused display shows password feedback.
 
-The system service runs `pollen-login` as root. It starts a private Umbriel instance and `pollen-greeter --login` under the dedicated greeter account. After authentication, the selected session starts under the user’s account on a second virtual terminal (VT). Logging out returns to a fresh greeter.
+The system service runs `pollen-login` as root. It starts a private Umbriel instance and `pollen-greeter --login` under the dedicated greeter account. Umbriel passes `POLLEN_LOGIN_SOCKET` to the prompt so it can contact the manager directly. The manager sets this variable automatically.
+
+After authentication, the selected session starts under the user’s account on a second virtual terminal (VT). Logging out returns to a fresh greeter.
 
 ## Lock an existing session
 
@@ -26,7 +28,7 @@ After a minute of inactivity or when all displays turn off, the lock screen clea
 
 ## Prepare the target system
 
-1. Install a matching Umbriel build with login handoff support and the Pollen toolkit. Install `pollen-session` to offer **Pollen** in the session selector.
+1. Install a matching Umbriel build with `POLLEN_LOGIN_SOCKET` and login handoff support, plus the Pollen toolkit. Install `pollen-session` to offer **Pollen** in the session selector.
 2. Provide a [dedicated greeter account](#configure-the-greeter-account) (default `greeter`). Its home directory must exist and the account must be able to enter it. If the home is read-only, configure a private history directory to remember session choices.
 3. Reserve `greeter_vt` (default `tty1`) for the login screen. Leave a second VT free for the desktop and keep a separate console available for recovery. Only one display manager should manage `seat0`.
 4. Provide the two PAM policies below in `/etc/pam.d/`. Use the names configured at build time if they differ from the defaults.

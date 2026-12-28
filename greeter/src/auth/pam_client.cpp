@@ -122,6 +122,11 @@ namespace greeter {
     return true;
   }
 
+  const char* PamClient::loginSocket() {
+    const auto* path = std::getenv(pam::kLoginSocket);
+    return path && path[0] == '/' && std::strlen(path) < sizeof(sockaddr_un::sun_path) ? path : nullptr;
+  }
+
   bool PamClient::login(std::string_view username, std::string_view session) {
     m_clock = {};
     return m_primary.login(username, session);
@@ -201,16 +206,11 @@ namespace greeter {
   }
 
   bool PamClient::Channel::login(std::string_view username, std::string_view session) {
-    const auto* path = std::getenv(pam::kLoginSocket);
-    sockaddr_un address{.sun_family = AF_UNIX};
-    if (m_socket >= 0
-        || !path
-        || *path != '/'
-        || std::strlen(path) >= sizeof(address.sun_path)
-        || username.empty()
-        || session.empty()) {
+    const auto* path = loginSocket();
+    if (m_socket >= 0 || !path || username.empty() || session.empty()) {
       return false;
     }
+    sockaddr_un address{.sun_family = AF_UNIX};
     std::memcpy(address.sun_path, path, std::strlen(path) + 1);
     m_socket = ::socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     ucred peer{};

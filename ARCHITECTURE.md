@@ -26,7 +26,7 @@ The project maintains Arch and Nix packages. Other distributions package Pollen 
 
 ## Session and authentication
 
-- At login, `pollen-login` or greetd starts Umbriel under the greeter account. That compositor runs only `pollen-greeter`. Locking uses the same greeter on the user's already running compositor.
+- At login, `pollen-login` starts Umbriel under the greeter account. That compositor runs only `pollen-greeter`, which talks directly to the login manager over a private socket. Locking uses the same greeter on the user's already running compositor.
 - `pollen-session` starts `pollen-desktop` and `pollen-polkit` once Umbriel is ready and restarts them independently. The session works with systemd, dinit or neither.
 - Umbriel owns the session lock and the lock shortcut. The desktop can request a lock but cannot unlock the session. If the greeter crashes, Umbriel keeps every output covered, blocks input and restarts the greeter.
 - Neither the greeter nor the polkit agent loads plugins. Password prompts stay outside the desktop process.
