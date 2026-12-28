@@ -12,6 +12,10 @@ label: Title bars and tabs
 
 ## `[appearance.title_bar]`
 
+Settings and Welcome keep window controls in their headers when Umbriel's title bars are off.
+In Luciole, turn off **Use System Title Bar and Borders** to show the buttons in the tab strip.
+The `forced` mode can add a second set of controls to apps that draw their own.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `button_background` | bool | `true` | Draw colored button backgrounds. `false` leaves only the symbols. |

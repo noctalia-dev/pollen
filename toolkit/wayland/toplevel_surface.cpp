@@ -2,16 +2,52 @@
 
 #include "core/log.h"
 #include "wayland/wayland_connection.h"
+#include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 #include <algorithm>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 namespace {
 
   constexpr Logger kLog("wayland");
+
+  class DecorationManager final : public WaylandExtension {
+  public:
+    explicit DecorationManager(WaylandConnection&) {}
+
+    void onGlobal(wl_registry* registry, std::uint32_t name, std::string_view interface, std::uint32_t) override {
+      if (!m_manager && interface == zxdg_decoration_manager_v1_interface.name) {
+        m_manager = static_cast<zxdg_decoration_manager_v1*>(
+            wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 1)
+        );
+        m_name = name;
+      }
+    }
+
+    void onGlobalRemove(std::uint32_t name) override {
+      if (name == m_name) {
+        releaseGlobals();
+      }
+    }
+
+    void releaseGlobals() override {
+      if (m_manager) {
+        zxdg_decoration_manager_v1_destroy(m_manager);
+        m_manager = nullptr;
+        m_name = 0;
+      }
+    }
+
+    zxdg_decoration_manager_v1* manager() const { return m_manager; }
+
+  private:
+    zxdg_decoration_manager_v1* m_manager = nullptr;
+    std::uint32_t m_name = 0;
+  };
 
   const xdg_surface_listener kXdgSurfaceListener = {
       .configure = &ToplevelSurface::handleXdgSurfaceConfigure,
@@ -60,6 +96,7 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
   m_pendingHeight = std::max<std::uint32_t>(1, config.height);
   m_maximized = m_fullscreen = m_activated = m_suspended = false;
   m_pendingMaximized = m_pendingFullscreen = m_pendingActivated = m_pendingSuspended = false;
+  m_capabilities = m_pendingCapabilities = {};
 
   m_xdgSurface = xdg_wm_base_get_xdg_surface(m_connection.xdgWmBase(), m_surface);
   if (m_xdgSurface == nullptr) {
@@ -76,6 +113,22 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
   }
 
   xdg_toplevel_add_listener(m_toplevel, &kToplevelListener, this);
+  if (auto* manager = m_connection.extension<DecorationManager>().manager()) {
+    m_decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(manager, m_toplevel);
+    if (!m_decoration) {
+      destroyRoleObjects();
+      destroySurface();
+      return false;
+    }
+    static const zxdg_toplevel_decoration_v1_listener listener{
+        .configure = [](void* data, zxdg_toplevel_decoration_v1*, std::uint32_t mode) {
+          static_cast<ToplevelSurface*>(data)->m_pendingServerDecorated =
+              mode == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
+        }
+    };
+    zxdg_toplevel_decoration_v1_add_listener(m_decoration, &listener, this);
+    requestDecorationMode();
+  }
   if (!config.title.empty()) {
     xdg_toplevel_set_title(m_toplevel, config.title.c_str());
   }
@@ -121,6 +174,22 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
 }
 
 void ToplevelSurface::setClosedCallback(std::function<void()> callback) { m_closedCallback = std::move(callback); }
+
+void ToplevelSurface::setUseSSD(bool enabled) {
+  if (m_useSSD != enabled) {
+    m_useSSD = enabled;
+    requestDecorationMode();
+  }
+}
+
+void ToplevelSurface::requestDecorationMode() {
+  if (m_decoration) {
+    zxdg_toplevel_decoration_v1_set_mode(
+        m_decoration,
+        m_useSSD ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE : ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE
+    );
+  }
+}
 
 void ToplevelSurface::setMinSize(std::uint32_t minWidth, std::uint32_t minHeight) {
   if (m_toplevel != nullptr) {
@@ -212,6 +281,8 @@ void ToplevelSurface::handleXdgSurfaceConfigure(void* data, xdg_surface* surface
   self->m_fullscreen = self->m_pendingFullscreen;
   self->m_activated = self->m_pendingActivated;
   self->m_suspended = self->m_pendingSuspended;
+  self->m_serverDecorated = self->m_pendingServerDecorated;
+  self->m_capabilities = self->m_pendingCapabilities;
   self->Surface::onConfigure(self->m_pendingWidth, self->m_pendingHeight);
 }
 
@@ -241,10 +312,21 @@ void ToplevelSurface::handleToplevelConfigureBounds(
     void* /*data*/, xdg_toplevel* /*toplevel*/, std::int32_t /*width*/, std::int32_t /*height*/
 ) {}
 
-void ToplevelSurface::
-    handleToplevelWmCapabilities(void* /*data*/, xdg_toplevel* /*toplevel*/, wl_array* /*capabilities*/) {}
+void ToplevelSurface::handleToplevelWmCapabilities(void* data, xdg_toplevel*, wl_array* capabilities) {
+  const auto values =
+      std::span(static_cast<const std::uint32_t*>(capabilities->data), capabilities->size / sizeof(std::uint32_t));
+  static_cast<ToplevelSurface*>(data)->m_pendingCapabilities = {
+      .minimize = std::ranges::contains(values, XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE),
+      .maximize = std::ranges::contains(values, XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE),
+  };
+}
 
 void ToplevelSurface::destroyRoleObjects() {
+  if (m_decoration) {
+    zxdg_toplevel_decoration_v1_destroy(m_decoration);
+    m_decoration = nullptr;
+    m_serverDecorated = m_pendingServerDecorated = false;
+  }
   if (m_toplevel != nullptr) {
     if (const auto callback = m_roleDestroyingCallback) {
       callback();

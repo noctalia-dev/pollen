@@ -39,6 +39,8 @@ foreach _toolkit_p : [
     wayland_protocols_dir / 'unstable/xdg-output/xdg-output-unstable-v1.xml'],
   ['xdg-shell',
     wayland_protocols_dir / 'stable/xdg-shell/xdg-shell.xml'],
+  ['xdg-decoration-unstable-v1',
+    wayland_protocols_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml'],
   ['xdg-activation-v1',
     wayland_protocols_dir / 'staging/xdg-activation/xdg-activation-v1.xml'],
   ['fractional-scale-v1',

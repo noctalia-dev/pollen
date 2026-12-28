@@ -20,6 +20,7 @@ namespace pollen {
   void Header::detach() {
     m_search = nullptr;
     m_backButton = nullptr;
+    m_minimize = m_maximize = m_close = nullptr;
     m_logo = nullptr;
   }
 
@@ -31,7 +32,12 @@ namespace pollen {
     }
   }
 
-  void Header::syncLogo(Renderer& renderer, float bufferScale) {
+  void Header::sync(Renderer& renderer, float bufferScale) {
+    // Floating or tiling the window can change its controls without resizing it.
+    const bool client = !m_host.surface.serverDecorated();
+    m_minimize->setVisible(client && m_host.surface.canMinimize());
+    m_maximize->setVisible(client && m_host.surface.canMaximize());
+    m_close->setVisible(client);
     if (m_logoDirty) {
       const auto size = static_cast<int>(std::lround(m_logo->width() * bufferScale));
       setIllustration(renderer, *m_logo, "pollen-mark.svg", size);
@@ -39,7 +45,7 @@ namespace pollen {
     }
   }
 
-  std::unique_ptr<Node> Header::build(Renderer& renderer, float w, float rail, bool serverDecorated) {
+  std::unique_ptr<Node> Header::build(Renderer& renderer, float w, float rail) {
     auto header = ui::node({.width = w, .height = kHeight});
     m_logo = place(*header, ui::image({.width = 34, .height = 34}), 18, 16);
     m_logoDirty = true;
@@ -64,8 +70,8 @@ namespace pollen {
     title->setMaxWidth((w - minSearchWidth) * .5F - leftControls);
     title->setEllipsize(TextEllipsize::End);
     title->measure(renderer);
-    const float modeX = w - (serverDecorated ? 54 : 165);
-    const float side = std::max(leftControls + title->width(), w - modeX + Style::spaceMd);
+    constexpr float actionWidth = Style::controlHeight + 3 * (Style::spaceXs + Style::controlHeightSm);
+    const float side = std::max(leftControls + title->width(), actionWidth + 2 * Style::spaceMd);
     const float titleY = (kHeight - title->height()) * .5F;
     place(*header, std::move(title), titleX, titleY);
     addWindowDragArea(*header, m_host.surface, kHeight);
@@ -129,23 +135,25 @@ namespace pollen {
     auto mode = button("", light ? "moon" : "sun", [this, light] { m_host.chooseTheme(!light); });
     mode->setEnabled(m_host.canChooseTheme());
     mode->setTooltip(light ? i18n::tr("settings.window.dark-mode") : i18n::tr("settings.window.light-mode"));
-    place(*header, std::move(mode), modeX, controlY);
-
-    if (!serverDecorated) {
-      auto minimize = button("", "minus", [this] { m_host.surface.minimize(); });
-      auto maximize = button("", "square", [this] { m_host.surface.toggleMaximized(); });
-      auto close = button("", "x", [this] { m_host.surface.close(); });
-      minimize->setTooltip(i18n::tr("settings.window.minimize"));
-      maximize->setTooltip(i18n::tr("settings.window.maximize"));
-      close->setTooltip(i18n::tr("common.close"));
-      for (auto* b : {minimize.get(), maximize.get(), close.get()}) {
-        b->setControlHeight(Style::controlHeightSm);
-        b->setSize(Style::controlHeightSm, Style::controlHeightSm);
-      }
-      place(*header, std::move(minimize), w - 116, 17);
-      place(*header, std::move(maximize), w - 80, 17);
-      place(*header, std::move(close), w - 44, 17);
-    }
+    auto actions = ui::row(
+        {.align = FlexAlign::Center,
+         .justify = FlexJustify::End,
+         .gap = Style::spaceXs,
+         .width = actionWidth,
+         .height = kHeight},
+        std::move(mode)
+    );
+    const auto addControl = [&](const char* glyph, const char* tooltip, std::function<void()> run) {
+      auto control = button("", glyph, std::move(run), ButtonVariant::Ghost, Style::controlHeightSm);
+      control->setTooltip(i18n::tr(tooltip));
+      auto* result = control.get();
+      actions->addChild(std::move(control));
+      return result;
+    };
+    m_minimize = addControl("minus", "settings.window.minimize", [this] { m_host.surface.minimize(); });
+    m_maximize = addControl("square", "settings.window.maximize", [this] { m_host.surface.toggleMaximized(); });
+    m_close = addControl("x", "common.close", [this] { m_host.surface.close(); });
+    place(*header, std::move(actions), w - actionWidth - Style::spaceMd, 0);
     return header;
   }
 } // namespace pollen

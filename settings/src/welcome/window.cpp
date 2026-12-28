@@ -149,6 +149,7 @@ namespace pollen {
     } else if (layout || m_root->layoutDirty()) {
       m_root->layout(renderer);
     }
+    m_close->setVisible(!m_surface.serverDecorated());
     m_dialogs.sync(*m_root, renderer);
     if (m_root->layoutDirty()) {
       m_root->layout(renderer);

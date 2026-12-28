@@ -133,7 +133,7 @@ namespace pollen {
     }
     auto close = button("", "x", [this] { m_surface.close(); }, ButtonVariant::Ghost, 32);
     close->setTooltip(i18n::tr("common.close"));
-    place(*m_root, std::move(close), w - 48, 16);
+    m_close = place(*m_root, std::move(close), w - 48, 16);
   }
 
   std::unique_ptr<Box>

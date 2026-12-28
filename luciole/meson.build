@@ -25,7 +25,6 @@ endif
 _luciole_protocol_sources = []
 luciole_protocol_headers = []
 foreach _luciole_name, _luciole_folder : {
-  'xdg-decoration-unstable-v1': 'unstable/xdg-decoration',
   'xdg-dialog-v1': 'staging/xdg-dialog',
   'xdg-foreign-unstable-v2': 'unstable/xdg-foreign',
 }

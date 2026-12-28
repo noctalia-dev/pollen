@@ -14,6 +14,7 @@
 #include <thread>
 
 class Box;
+class Button;
 class Flex;
 class Renderer;
 class TextInputService;
@@ -77,6 +78,7 @@ namespace pollen {
     SelectDropdownPopup m_dropdown;
     Dialogs m_dialogs;
     std::unique_ptr<Box> m_root;
+    Button* m_close = nullptr;
     FileChooser m_chooser;
   };
 } // namespace pollen

@@ -35,7 +35,7 @@ namespace pollen {
     explicit Header(HeaderHost host);
 
     // `rail` is the width of the sidebar below.
-    std::unique_ptr<Node> build(Renderer& renderer, float width, float rail, bool serverDecorated);
+    std::unique_ptr<Node> build(Renderer& renderer, float width, float rail);
     // Call before the scene is destroyed.
     void detach();
     void setCanGoBack(bool enabled);
@@ -44,12 +44,15 @@ namespace pollen {
 
     // The logo follows the palette, so it is drawn again after a change.
     void invalidateLogo() { m_logoDirty = true; }
-    void syncLogo(Renderer& renderer, float bufferScale);
+    void sync(Renderer& renderer, float bufferScale);
 
   private:
     HeaderHost m_host;
     Input* m_search = nullptr;
     Button* m_backButton = nullptr;
+    Button* m_minimize = nullptr;
+    Button* m_maximize = nullptr;
+    Button* m_close = nullptr;
     Image* m_logo = nullptr;
     bool m_logoDirty = true;
   };

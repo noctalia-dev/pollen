@@ -1,22 +1,16 @@
-# The toolkit provides xdg-shell. Settings binds these additional globals.
-settings_protocol_headers = []
-_settings_protocol_sources = []
-foreach _settings_protocol : ['xdg-decoration', 'keyboard-shortcuts-inhibit']
-  _settings_name = _settings_protocol + '-unstable-v1'
-  _settings_xml = wayland_protocols_dir / 'unstable' / _settings_protocol / (_settings_name + '.xml')
-  _settings_header = custom_target(_settings_name + '-client-header',
-    input: _settings_xml,
-    output: _settings_name + '-client-protocol.h',
-    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
-  )
-  settings_protocol_headers += _settings_header
-  _settings_protocol_sources += custom_target(_settings_name + '-client-source',
-    input: _settings_xml,
-    output: _settings_name + '-client-protocol.c',
-    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
-    depends: _settings_header,
-  )
-endforeach
+_settings_name = 'keyboard-shortcuts-inhibit-unstable-v1'
+_settings_xml = wayland_protocols_dir / 'unstable/keyboard-shortcuts-inhibit' / (_settings_name + '.xml')
+settings_protocol_headers = [custom_target(_settings_name + '-client-header',
+  input: _settings_xml,
+  output: _settings_name + '-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+)]
+_settings_protocol_sources = custom_target(_settings_name + '-client-source',
+  input: _settings_xml,
+  output: _settings_name + '-client-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  depends: settings_protocol_headers,
+)
 
 _settings_dependencies = [
   toolkit_dep,
@@ -59,7 +53,7 @@ pollen_settings_exe = executable('pollen-settings',
   login_client,
   'src/main.cpp',
   'src/welcome/window.cpp', 'src/welcome/pages.cpp', 'src/welcome/appearance.cpp', 'src/welcome/layouts.cpp',
-  'src/platform/clipboard.cpp', 'src/platform/decoration.cpp', 'src/platform/shortcut_inhibit.cpp', 'src/platform/keybind_capture.cpp',
+  'src/platform/clipboard.cpp', 'src/platform/shortcut_inhibit.cpp', 'src/platform/keybind_capture.cpp',
   'src/platform/single_instance.cpp',
   'src/app/window.cpp', 'src/app/settings_window.cpp', 'src/app/config_sync.cpp',
   'src/app/toast.cpp', 'src/app/tooltip.cpp',

@@ -11,6 +11,7 @@ struct wl_array;
 struct wl_output;
 struct xdg_surface;
 struct xdg_toplevel;
+struct zxdg_toplevel_decoration_v1;
 
 struct ToplevelSurfaceConfig {
   std::uint32_t width = 720;
@@ -40,6 +41,10 @@ public:
   void toggleMaximized();
   void toggleFullscreen();
   void setTitle(const std::string& title);
+  // Prefer client-side controls by default. The compositor's decision takes
+  // effect with xdg_surface.configure, including changes while mapped.
+  void setUseSSD(bool enabled);
+  bool supportsSSD() const noexcept { return m_decoration != nullptr; }
   void showWindowMenu(std::uint32_t serial, std::int32_t x, std::int32_t y);
   // Unless the close request is refused, stops the window and notifies its owner once; does not destroy this object.
   void close();
@@ -55,6 +60,9 @@ public:
   bool fullscreen() const noexcept { return m_fullscreen; }
   bool activated() const noexcept { return m_activated; }
   bool suspended() const noexcept { return m_suspended; }
+  bool serverDecorated() const noexcept { return m_serverDecorated; }
+  bool canMinimize() const noexcept { return m_capabilities.minimize; }
+  bool canMaximize() const noexcept { return m_capabilities.maximize; }
 
   xdg_surface* xdgSurface() const noexcept { return m_xdgSurface; }
 
@@ -68,10 +76,22 @@ public:
   static void handleToplevelWmCapabilities(void* data, xdg_toplevel* toplevel, wl_array* capabilities);
 
 private:
+  // Older xdg-shell versions do not send wm_capabilities.
+  struct Capabilities {
+    bool minimize = true;
+    bool maximize = true;
+  };
   void destroyRoleObjects();
+  void requestDecorationMode();
 
   xdg_surface* m_xdgSurface = nullptr;
   xdg_toplevel* m_toplevel = nullptr;
+  zxdg_toplevel_decoration_v1* m_decoration = nullptr;
+  bool m_useSSD = false;
+  bool m_serverDecorated = false;
+  bool m_pendingServerDecorated = false;
+  Capabilities m_capabilities;
+  Capabilities m_pendingCapabilities;
   std::function<void()> m_closedCallback;
   std::function<bool()> m_closeRequestCallback;
   std::function<void(xdg_toplevel*)> m_roleCreatedCallback;

@@ -148,9 +148,9 @@ editing and resetting settings over a private socket, without a compositor.
   supported modes. Drag the numbered screens to arrange them, then
   [preview the layout](#display-preview).
 
-Settings respects the negotiated xdg-decoration mode and does not draw its
-own minimize, maximize or close buttons when the compositor chooses
-server-side decorations.
+Settings and Welcome request client-side decorations so their window controls
+remain available when system title bars are off. Both hide their own buttons
+when the compositor selects server-side decorations through xdg-decoration.
 
 ## Source layout
 

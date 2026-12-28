@@ -5,7 +5,6 @@
 #include "platform/modal_dialog.h"
 #include "wayland/wayland_connection.h"
 #include "xdg-activation-v1-client-protocol.h"
-#include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-dialog-v1-client-protocol.h"
 #include "xdg-foreign-unstable-v2-client-protocol.h"
 
@@ -42,11 +41,6 @@ void luciole::DesktopIntegration::onGlobal(
         wl_registry_bind(registry, name, &wl_data_device_manager_interface, std::min(version, 3U))
     );
     m_dataGlobal = name;
-  } else if (interface == "zxdg_decoration_manager_v1" && !m_decorations) {
-    m_decorations = static_cast<zxdg_decoration_manager_v1*>(
-        wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 1)
-    );
-    m_decorationGlobal = name;
   } else if (interface == "zxdg_importer_v2" && !m_importer) {
     m_importer = static_cast<zxdg_importer_v2*>(wl_registry_bind(registry, name, &zxdg_importer_v2_interface, 1));
     m_importerGlobal = name;
@@ -70,11 +64,6 @@ void luciole::DesktopIntegration::onGlobalRemove(std::uint32_t name) {
     wl_data_device_manager_destroy(m_dataDeviceManager);
     m_dataDeviceManager = nullptr;
     m_dataGlobal = 0;
-  }
-  if (name == m_decorationGlobal) {
-    zxdg_decoration_manager_v1_destroy(m_decorations);
-    m_decorations = nullptr;
-    m_decorationGlobal = 0;
   }
   if (name == m_importerGlobal) {
     zxdg_importer_v2_destroy(m_importer);
@@ -104,10 +93,6 @@ void luciole::DesktopIntegration::releaseGlobals() {
   if (m_dataDeviceManager) {
     wl_data_device_manager_destroy(m_dataDeviceManager);
     m_dataDeviceManager = nullptr;
-  }
-  if (m_decorations) {
-    zxdg_decoration_manager_v1_destroy(m_decorations);
-    m_decorations = nullptr;
   }
   if (m_importer) {
     zxdg_importer_v2_destroy(m_importer);
@@ -197,22 +182,6 @@ void luciole::DesktopIntegration::setCursorShape(std::uint32_t serial, std::uint
   wl_surface_commit(m_cursorSurface);
 }
 
-struct luciole::WindowSurface::Decoration {
-  zxdg_toplevel_decoration_v1* role = nullptr;
-  WindowSurface* surface = nullptr;
-  bool server = false;
-  bool desired = true; // What Luciole asks for: server-side when set.
-  std::uint32_t mode() const {
-    return desired ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE : ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
-  }
-  void release() {
-    if (role) {
-      zxdg_toplevel_decoration_v1_destroy(role);
-      role = nullptr;
-    }
-    server = false;
-  }
-};
 struct luciole::WindowSurface::Parent {
   std::string handle;
   bool modal = false;
@@ -244,52 +213,19 @@ struct luciole::WindowSurface::Parent {
   }
 };
 luciole::WindowSurface::WindowSurface(WaylandConnection& connection)
-    : ToplevelSurface(connection), m_decoration(std::make_shared<Decoration>()), m_parent(std::make_shared<Parent>()) {
-  m_decoration->surface = this;
+    : ToplevelSurface(connection), m_parent(std::make_shared<Parent>()) {
   m_parent->surface = this;
   auto& desktop = connection.extension<DesktopIntegration>();
   setRoleLifecycleCallbacks(
-      [state = m_decoration, parent = m_parent, &desktop, &connection](xdg_toplevel* role) {
-        if (auto* manager = desktop.decorationManager()) {
-          state->role = zxdg_decoration_manager_v1_get_toplevel_decoration(manager, role);
-          static const zxdg_toplevel_decoration_v1_listener listener{
-              .configure = [](void* data, zxdg_toplevel_decoration_v1*, std::uint32_t mode) {
-                auto& currentState = *static_cast<Decoration*>(data);
-                currentState.server = mode == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
-                if (currentState.surface) {
-                  currentState.surface->requestLayout();
-                }
-              }
-          };
-          zxdg_toplevel_decoration_v1_add_listener(state->role, &listener, state.get());
-          zxdg_toplevel_decoration_v1_set_mode(state->role, state->mode());
-        }
+      [parent = m_parent, &desktop, &connection](xdg_toplevel* role) {
         parent->attach(desktop, role, connection.display());
       },
-      [state = m_decoration, parent = m_parent] {
-        parent->release();
-        state->release();
-      }
+      [parent = m_parent] { parent->release(); }
   );
 }
 luciole::WindowSurface::~WindowSurface() {
-  m_decoration->surface = nullptr;
   m_parent->surface = nullptr;
   m_parent->release();
-  m_decoration->release();
-}
-bool luciole::WindowSurface::serverDecorated() const { return m_decoration->desired && m_decoration->server; }
-
-bool luciole::WindowSurface::supportsSSD() const { return m_decoration->role != nullptr; }
-
-void luciole::WindowSurface::setUseSSD(bool enabled) {
-  if (m_decoration->desired == enabled) {
-    return;
-  }
-  m_decoration->desired = enabled;
-  if (m_decoration->role) {
-    zxdg_toplevel_decoration_v1_set_mode(m_decoration->role, m_decoration->mode());
-  }
 }
 
 void luciole::WindowSurface::setParent(std::string handle, bool modal) {

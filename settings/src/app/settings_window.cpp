@@ -85,10 +85,6 @@ namespace pollen {
                 },
             .applyEffects = [this](std::uint16_t effects) { applyEffects(effects); },
         }),
-        m_decoration([this] {
-          m_chromeDirty = true;
-          m_surface.requestLayout();
-        }),
         m_keybindCapture({
             .wayland = m_wayland,
             .surface = m_surface,
@@ -314,15 +310,7 @@ namespace pollen {
       m_config.refresh();
     });
     m_wayland.outputs().setChangeCallback([this] { m_config.refresh(); });
-    // Match the compositor's negotiated decoration mode, not a guessed desktop
-    // environment name. Umbriel only advertises the manager in prefer_no_csd mode.
-    m_surface.setRoleLifecycleCallbacks(
-        [this](xdg_toplevel* role) { m_decoration.attach(m_wayland.extension<DecorationManager>(), role); },
-        [this] {
-          m_keybindCapture.stop();
-          m_decoration.detach();
-        }
-    );
+    m_surface.setRoleLifecycleCallbacks({}, [this] { m_keybindCapture.stop(); });
     m_widgetDrag.setPreviewAbovePointer(true);
     m_widgetDrag.setDropCallback(
         [this](const std::string& callback, const std::string& payload, const std::string& target) {
@@ -479,7 +467,7 @@ namespace pollen {
         m_root->layout(renderer);
       }
     }
-    m_header.syncLogo(renderer, m_surface.effectiveBufferScale());
+    m_header.sync(renderer, m_surface.effectiveBufferScale());
     m_dialogs.sync(*m_root, renderer);
     m_pickerDialog.sync(*m_root, renderer);
     // A failed save can reopen an editor in this frame. Its body anchors the feedback above it.
@@ -700,7 +688,7 @@ namespace pollen {
     m_dropdown.setParent(
         m_surface.xdgSurface(), m_surface.wlSurface(), m_wayland.outputForSurface(m_surface.wlSurface())
     );
-    auto header = m_header.build(renderer, w, rail, m_decoration.active());
+    auto header = m_header.build(renderer, w, rail);
     place(*m_root, std::move(header), 0, 0);
 
     m_bodyWidth = w - rail;

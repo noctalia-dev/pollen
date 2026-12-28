@@ -27,7 +27,6 @@
 #include "features/users/users_page.h"
 #include "features/widgets/widgets_editor.h"
 #include "model/model.h"
-#include "platform/decoration.h"
 #include "platform/keybind_capture.h"
 #include "pollen-desktop-ipc/widget_link.h"
 #include "render/animation/animation_manager.h"
@@ -109,7 +108,6 @@ namespace pollen {
     AnimationManager m_animations;
     DragDropController m_widgetDrag;
     InputDispatcher m_dispatcher;
-    ServerDecoration m_decoration;
     KeybindCapture m_keybindCapture;
     ToplevelSurface m_surface;
     SelectDropdownPopup m_dropdown;
