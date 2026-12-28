@@ -1,33 +1,34 @@
 #pragma once
 
 #include "config/toml.h"
+#include "config/types/template_reload.h"
 
-#include <csignal>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
+#include <utility>
 
 namespace pollen::desktop::theme {
 
-  struct TemplateReload {
-    std::string process;
-    std::string signal;
-    std::vector<std::string> command;
-
-    int signalNumber() const {
-      if (signal == "SIGUSR1") {
-        return SIGUSR1;
-      }
-      if (signal == "SIGUSR2") {
-        return SIGUSR2;
-      }
-      if (signal == "SIGHUP") {
-        return SIGHUP;
-      }
-      return 0;
+  inline void writeTemplateReload(toml::table& entry, const std::optional<TemplateReload>& reload) {
+    if (!reload) {
+      return;
     }
-  };
+    toml::table table;
+    if (!reload->process.empty()) {
+      table.insert("process", reload->process);
+    }
+    if (!reload->signal.empty()) {
+      table.insert("signal", reload->signal);
+    } else {
+      toml::array args;
+      for (const auto& arg : reload->command) {
+        args.push_back(arg);
+      }
+      table.insert("command", std::move(args));
+    }
+    entry.insert_or_assign("reload", std::move(table));
+  }
 
   inline std::optional<TemplateReload> parseTemplateReload(const toml::node& node) {
     const auto* table = node.as_table();

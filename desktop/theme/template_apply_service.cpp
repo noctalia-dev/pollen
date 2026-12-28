@@ -10,6 +10,7 @@
 #include "theme/gtk_extensions.h"
 #include "theme/json_output.h"
 #include "theme/scheme.h"
+#include "theme/template_reload.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
@@ -150,9 +151,7 @@ namespace pollen::desktop::theme {
         if (!userTemplate.postHook.empty()) {
           templateTable.insert_or_assign("post_hook", userTemplate.postHook);
         }
-        if (!userTemplate.postAction.empty()) {
-          templateTable.insert_or_assign("post_action", userTemplate.postAction);
-        }
+        writeTemplateReload(templateTable, userTemplate.reload);
         if (userTemplate.index != 0) {
           templateTable.insert_or_assign("index", static_cast<std::int64_t>(userTemplate.index));
         }

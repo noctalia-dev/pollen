@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/types/enum_option.h"
+#include "config/types/template_reload.h"
 #include "config/widget_setting_value.h"
 #include "pollen-desktop-ipc/scheme.h"
 
@@ -100,7 +101,7 @@ struct ThemeConfig {
     std::vector<TemplateCompareColorConfig> colorsToCompare;
     std::string preHook;
     std::string postHook;
-    std::string postAction;
+    std::optional<pollen::desktop::theme::TemplateReload> reload;
     int index = 0;
     // False runs post_hook inline, serialized against other hooks of the same run.
     bool hookAsync = true;

@@ -1,12 +1,10 @@
 #include "theme/generator/template/template_config_runner.h"
 
-#include "config/atomic_file.h"
 #include "config/toml.h" // IWYU pragma: keep
 #include "core/log.h"
 #include "system/process/process.h"
 #include "theme/generator/color.h"
 #include "theme/generator/hook_runner.h"
-#include "theme/generator/kde_color_scheme.h"
 #include "theme/generator/material/dynamic_scheme.h"
 #include "theme/generator/template/template_filters.h"
 #include "theme/gtk_extensions.h"
@@ -57,7 +55,6 @@ namespace pollen::desktop::theme {
       std::vector<filters::CompareColorEntry> colorsToCompare;
       std::string preHook;
       std::string postHook;
-      std::string postAction;
       std::optional<TemplateReload> reload;
       // When set, skip outputs if this path does not exist (explicit install check).
       std::string requiresPath;
@@ -260,9 +257,6 @@ namespace pollen::desktop::theme {
       }
       if (const auto* postHook = tpl.get_as<std::string>("post_hook")) {
         entry.postHook = postHook->get();
-      }
-      if (const auto* postAction = tpl.get_as<std::string>("post_action")) {
-        entry.postAction = postAction->get();
       }
       if (const auto* reload = tpl.get("reload")) {
         entry.reload = parseTemplateReload(*reload);
@@ -600,33 +594,6 @@ namespace pollen::desktop::theme {
         }
       };
 
-      auto runPostAction = [&] {
-        if (entry.postAction.empty()) {
-          return true;
-        }
-        if (entry.postAction != "kde-color-scheme") {
-          kLog.warn("unknown post action '{}' for template {}", entry.postAction, entry.name);
-          return false;
-        }
-        if (effectiveOutputs.size() != 1) {
-          kLog.warn(
-              "post action '{}' for template {} requires exactly one output, got {}", entry.postAction, entry.name,
-              effectiveOutputs.size()
-          );
-          return false;
-        }
-
-        const KdeColorSchemeApplyResult result = applyKdeColorScheme(effectiveOutputs.front());
-        if (!result.success) {
-          kLog.warn("post action '{}' for template {} failed: {}", entry.postAction, entry.name, result.error);
-          return false;
-        }
-        if (!result.notificationError.empty()) {
-          kLog.warn("applied KDE color scheme but failed to notify applications: {}", result.notificationError);
-        }
-        return true;
-      };
-
       const bool hasOutputs = !effectiveOutputs.empty();
       if (hasOutputs) {
         runHook(entry.preHook, /*async=*/false);
@@ -670,10 +637,8 @@ namespace pollen::desktop::theme {
         continue;
       }
 
-      if ((hasOutputs && outputsOk) || (!hasOutputs && (!entry.postHook.empty() || !entry.postAction.empty()))) {
-        if (!runPostAction()) {
-          ok = false;
-        } else if (anyWrote && entry.reload) {
+      if (outputsOk && (hasOutputs || !entry.postHook.empty())) {
+        if (anyWrote && entry.reload) {
           runReload(*entry.reload, entry.name, commandOptions);
         }
         // An inline post_hook is a barrier: it must not overlap with a background hook

@@ -106,6 +106,7 @@ Use a separate name for each template. Check `output_path` before enabling it. A
 | --- | --- | --- | --- |
 | `input_path` | string |  | File containing the template. |
 | `output_path` | string or string array |  | Where to write the result. |
+| `reload` | table |  | Reload the app after successful writes change the output, before `post_hook`. |
 | `post_hook` | string |  | Command to run after writing the file. |
 
 For the [Kitty example](../colors.md#use-the-desktop-font-and-colors-in-kitty), save `kitty.in` next to Pollen’s `config.toml` and add this entry to `config.toml`.
@@ -115,6 +116,10 @@ For the [Kitty example](../colors.md#use-the-desktop-font-and-colors-in-kitty), 
 input_path = "kitty.in"
 output_path = "$XDG_CONFIG_HOME/kitty/pollen.conf"
 ```
+
+To reload running Kitty instances, add `reload = { process = "kitty", signal = "SIGUSR1" }` to that entry. Only use `SIGUSR1`, `SIGUSR2` or `SIGHUP` when the app documents that signal for reloading. Pollen signals all your processes with that exact name.
+
+For apps with a reload command, use `reload = { process = "example", command = ["example", "reload"] }`. Omit `process` to run the command even when the app is closed. Pollen passes arguments literally without a shell. User templates run without the community approval prompt.
 
 ### Template variables
 

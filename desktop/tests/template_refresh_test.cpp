@@ -8,7 +8,6 @@
 #include "system/desktop_entry_launch.h"
 #include "test_check.h"
 #include "theme/builtin_palettes.h"
-#include "theme/generator/kde_color_scheme.h"
 #include "theme/generator/palette_generator.h"
 #include "theme/qt_color_scheme.h"
 #include "theme/qt_environment.h"
@@ -179,7 +178,8 @@ namespace {
     TEST_CHECK(qt.catalog().failed);
     expectUpdates(3);
     fs::remove(file);
-    TEST_CHECK(applyKdeColorScheme(scheme).success);
+    qt.apply("pollen-theme");
+    TEST_CHECK(!qt.catalog().failed);
     expectUpdates(4);
     const auto plugins = root / "plugins";
     fs::create_directories(plugins / "platformthemes");
@@ -206,7 +206,7 @@ namespace {
     TEST_CHECK(scoped && scoped->file.value("Icons", "Theme[$i]") == "First");
     qt.apply("");
     expectUpdates(8, 2);
-    TEST_CHECK(fs::exists(file) && !fs::exists(root / "pollen-qt/kdeglobals"));
+    TEST_CHECK(!fs::exists(file) && !fs::exists(root / "pollen-qt/kdeglobals"));
   }
 
   void testQtColorSchemes(const fs::path& root, const fs::path& generator) {
@@ -408,13 +408,6 @@ namespace {
     restarted.apply("Other");
     TEST_CHECK(restarted.catalog().failed && fs::is_symlink(file) && !fs::exists(linked));
     fs::remove(file);
-
-    // A user template can still request the KDE post action independently.
-    std::ofstream(file) << "# keep\n[General]\nName=Previous\n[Other]\nKey=1\n";
-    TEST_CHECK(mergeKdeColorScheme(schemes / "NightSky.colors", file, nullptr));
-    const auto merged = freedesktop::parseKeyFile(file);
-    TEST_CHECK(merged && merged->file.value("General", "Name") == "Night Sky");
-    TEST_CHECK(merged->file.value("Other", "Key") == "1" && read(file) == "# keep");
   }
 
   void testCatalogRetry() {
@@ -489,7 +482,8 @@ namespace {
                                       "cursor.theme }}|{{ cursor.size }}";
     std::ofstream(dir / "icon.in") << "{{ icon_theme }}";
     std::ofstream(dir / "color.in") << "{{ colors.primary.default.hex }}";
-    std::ofstream(dir / "config.toml") << R"(
+    std::ofstream(dir / "config.toml")
+        << R"(
       [shell]
       offline_mode = true
       icon_theme = "First"
@@ -504,6 +498,9 @@ namespace {
       index = 10
       input_path = "font.in"
       output_path = "font.out"
+      reload = { command = ["touch", ")"
+        << (dir / "font-reloaded").string()
+        << R"("] }
       pre_hook = "printf P >> $HOME/font-hooks"
       post_hook = "printf F >> $HOME/font-hooks"
       [theme.templates.user.icon]
@@ -537,6 +534,7 @@ namespace {
     service.apply(palette, "dark");
     waitFor("icon-hooks", "DI");
     waitFor("font-hooks", "PF");
+    TEST_CHECK(fs::remove(dir / "font-reloaded"));
     waitFor("size-hooks", "14 ");
     TEST_CHECK(read(dir / "font.out") == "Test Sans|Test Mono|14|10.5|TestCursor|24");
     TEST_CHECK(read(dir / "icon.out") == "First");
@@ -553,6 +551,7 @@ namespace {
     set({{"shell.icon_theme", "Second"}});
     service.setHeld(false);
     waitFor("font-hooks", "PFPF");
+    TEST_CHECK(fs::remove(dir / "font-reloaded"));
     waitFor("icon-hooks", "DIDI");
     waitFor("size-hooks", "14 16 ");
     TEST_CHECK(read(dir / "font.out") == "Test Sans|Test Mono|16|12|TestCursor|24");
@@ -560,6 +559,7 @@ namespace {
 
     set({{"shell.font.monospace", "Other Mono"}});
     waitFor("font-hooks", "PFPFPF");
+    TEST_CHECK(fs::remove(dir / "font-reloaded"));
     TEST_CHECK(read(dir / "font.out") == "Test Sans|Other Mono|16|12|TestCursor|24");
     TEST_CHECK(read(home / "size-hooks") == "14 16 ");
     TEST_CHECK(read(home / "icon-hooks") == "DIDI");
@@ -570,6 +570,7 @@ namespace {
     service.apply(palette, "dark", true);
     waitFor("icon-hooks", "DIDIDI");
     waitFor("font-hooks", "PFPFPFPF");
+    TEST_CHECK(!fs::exists(dir / "font-reloaded"));
     waitFor("size-hooks", "14 16 16 ");
     TEST_CHECK(read(home / "color-hooks") == "CC");
     TEST_CHECK(fs::last_write_time(dir / "color.out") == colorTime);

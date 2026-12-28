@@ -19,7 +19,7 @@ namespace pollen::desktop::theme {
   };
 
   // Parses TOML template configs, applies [config.custom_colors], renders outputs through
-  // TemplateEngine, and executes pre/post hooks and post-actions.
+  // TemplateEngine, and executes hooks and reloads.
   class TemplateConfigRunner {
   public:
     explicit TemplateConfigRunner(TemplateEngine::ThemeData themeData);
