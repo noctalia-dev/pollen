@@ -240,6 +240,7 @@ namespace {
     InputDispatcher input;
     Dialogs dialogs({input, [] {}, [] {}, [] {}});
     auto root = ui::box({.width = 740, .height = 640});
+    input.setSceneRoot(root.get());
     SettingsState state;
     const VariableMap base{{"BROWSER", "firefox"}, {"EDITOR", "kate"}};
     const VariableMap local{{"EDITOR", "micro"}, {"LONG_VARIABLE_NAME_FOR_TESTING", "one=two words"}};
@@ -260,6 +261,36 @@ namespace {
     const auto value = [&](std::size_t row) -> Label& { return child<Label>(child<Flex>(*view, row), 1); };
     TEST_CHECK(value(0).x() == value(1).x() && value(1).x() == value(3).x());
     TEST_CHECK(value(1).text() == "firefox" && value(2).text() == "micro");
+
+    const auto edit = [&](std::size_t row) {
+      activate(child<Flex>(child<Flex>(*view, row), 2), 0);
+      dialogs.sync(*root, renderer);
+      TEST_CHECK(dialogs.visible());
+    };
+    const auto clear = [&](const std::string& key) {
+      input.restoreTabFocus({.key = key});
+      TEST_CHECK(input.focusedArea() && input.focusedArea()->tabFocusKey() == key);
+      input.focusedArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+      dialogs.sync(*root, renderer);
+      TEST_CHECK(!dialogs.isOpen());
+      view = build();
+    };
+    // An unsaved rename must never remove another variable, even if the draft name collides.
+    edit(3);
+    auto& name = dynamic_cast<Input&>(*dialogs.body()->content()->children().at(1));
+    name.selectAll();
+    for (const auto key : std::u32string_view(U"EDITOR")) {
+      name.inputArea()->dispatchKey(key, key, 0, true);
+    }
+    TEST_CHECK(name.value() == "EDITOR");
+    clear("environment.remove");
+    TEST_CHECK(view->children().size() == 4 && value(2).text() == "micro");
+    edit(2);
+    clear("environment.reset");
+    TEST_CHECK(!state.find(kEnvironment)->overrideValue && value(2).text() == "kate");
+
+    state.discard(Storage::Compositor);
+    view = build();
     activate(child<Flex>(child<Flex>(*view, 2), 2), 1);
     view = build();
     TEST_CHECK(value(2).text() == "kate" && value(3).text() == "one=two words");

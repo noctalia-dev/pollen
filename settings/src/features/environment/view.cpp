@@ -22,6 +22,12 @@ namespace pollen::environment {
         result.insert(base.begin(), base.end());
         return result;
       }
+
+      VariableMap withoutOverride(const std::string& name) const {
+        auto next = overrides;
+        next.erase(name);
+        return next;
+      }
     };
     using Variables = std::shared_ptr<const Table>;
 
@@ -153,9 +159,10 @@ namespace pollen::environment {
 
     void buildEditor(
         Flex& form, Flex& footer, const std::shared_ptr<Draft>& draft, const std::function<void()>& submit,
-        std::function<void()> cancel
+        Dialogs& dialogs, const Save& save
     ) {
       const bool adding = draft->original.empty();
+      const bool fromConfig = draft->variables->base.contains(draft->original);
       auto apply = button(i18n::tr(adding ? "common.add" : "common.apply"), "check", submit, ButtonVariant::Primary);
       auto hint = text({}, Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
       const auto validate = [draft, control = apply.get(), label = hint.get()] {
@@ -171,7 +178,7 @@ namespace pollen::environment {
           ui::input({
               .value = draft->name,
               .placeholder = "EDITOR",
-              .enabled = !draft->variables->base.contains(draft->original),
+              .enabled = !fromConfig,
               .onChange =
                   [draft, validate](const auto& value) {
                     draft->name = value;
@@ -180,6 +187,12 @@ namespace pollen::environment {
               .configure = [](Input& input) { input.inputArea()->setTabFocusKey("environment.name"); },
           })
       );
+      if (fromConfig) {
+        form.addChild(text(
+            i18n::tr("settings.environment.from-config"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant,
+            FontWeight::Normal, 0
+        ));
+      }
       form.addChild(text(i18n::tr("settings.environment.value")));
       form.addChild(
           ui::input({
@@ -196,8 +209,20 @@ namespace pollen::environment {
           })
       );
       form.addChild(std::move(hint));
+      if (draft->variables->overrides.contains(draft->original)) {
+        auto clear = button(
+            i18n::tr(fromConfig ? "settings.environment.reset" : "settings.environment.remove"),
+            fromConfig ? "refresh" : "trash", [&dialogs, draft, save] {
+              auto next = draft->variables->withoutOverride(draft->original);
+              dialogs.close();
+              save(std::move(next));
+            }
+        );
+        clear->inputArea()->setTabFocusKey(fromConfig ? "environment.reset" : "environment.remove");
+        footer.addChild(std::move(clear));
+      }
       footer.addChild(ui::spacer());
-      footer.addChild(button(i18n::tr("common.cancel"), {}, std::move(cancel), ButtonVariant::Outline));
+      footer.addChild(button(i18n::tr("common.cancel"), {}, [&dialogs] { dialogs.close(); }, ButtonVariant::Outline));
       footer.addChild(std::move(apply));
     }
 
@@ -207,8 +232,7 @@ namespace pollen::environment {
         if (draft->error()) {
           return;
         }
-        auto next = draft->variables->overrides;
-        next.erase(draft->original);
+        auto next = draft->variables->withoutOverride(draft->original);
         auto base = draft->variables->base.find(draft->name);
         if (base == draft->variables->base.end() || base->second != draft->value) {
           next[draft->name] = draft->value;
@@ -216,18 +240,15 @@ namespace pollen::environment {
         dialogs.close();
         save(std::move(next));
       };
+      const auto fill = [&dialogs, draft, submit, save](ScrollView& body, Flex& footer) {
+        buildEditor(*body.content(), footer, draft, submit, dialogs, save);
+      };
       dialogs.open(
-          [&dialogs, draft, submit] {
+          [draft, submit, fill] {
             return Dialog{
                 .glyph = "variable",
                 .title = i18n::tr(draft->original.empty() ? "settings.environment.add" : "settings.environment.edit"),
-                .content =
-                    DraftContent{
-                        .fill =
-                            [&dialogs, draft, submit](ScrollView& body, Flex& footer) {
-                              buildEditor(*body.content(), footer, draft, submit, [&dialogs] { dialogs.close(); });
-                            }
-                    },
+                .content = DraftContent{.fill = fill},
                 .submit = submit,
             };
           },
@@ -251,11 +272,7 @@ namespace pollen::environment {
         openEditor(dialogs, {variables, name, name, value}, save);
       }));
       if (variables->overrides.contains(name)) {
-        const auto remove = [variables, save, name] {
-          auto next = variables->overrides;
-          next.erase(name);
-          save(std::move(next));
-        };
+        const auto remove = [variables, save, name] { save(variables->withoutOverride(name)); };
         actions.addChild(
             variables->base.contains(name) ? resetButton(name, "environment." + name + ".reset", remove)
                                            : action(name, "trash", "settings.environment.remove", remove)

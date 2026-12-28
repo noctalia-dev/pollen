@@ -95,6 +95,8 @@
       "add": "Add variable",
       "edit": "Edit variable",
       "remove": "Remove variable",
+      "reset": "Reset variable",
+      "from-config": "Umbriel sets this variable in [environment]. To remove it, edit config.toml or the included file that defines it.",
       "name": "Name",
       "value": "Value",
       "hint": "Values are stored as plain text. Shell expressions like $HOME are kept literally.",

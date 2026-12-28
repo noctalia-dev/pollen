@@ -60,7 +60,7 @@ To disable a system entry for your account, copy its `.desktop` file from `/etc/
 
 Open **Settings → System → Startup & Session** and choose **Add variable**. Sign out and back in to apply changes. The table shows values in plain text, so keep secrets out of it. Apps receive the text exactly as entered, including `$HOME` or `~`.
 
-Editing a variable from [Umbriel’s configuration](reference/configuration.md#environment) creates an override. **Reset** restores the original value. **Remove** deletes a variable added in Settings.
+Open **Edit variable** and choose **Remove variable** to delete a variable added in Settings. For a variable defined in [Umbriel’s configuration](reference/configuration.md#environment), **Reset variable** restores the original value. To remove it entirely, delete its entry from `[environment]` in that configuration.
 
 To check what Settings received at launch, choose **View inherited variables**. Search by name and use the eye button to reveal a value. Other apps may have different values.
 
