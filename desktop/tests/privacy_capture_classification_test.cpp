@@ -14,7 +14,9 @@ namespace {
 
   void testCaptureKinds() {
     const auto mic = node("Audio/Source", "alsa_input.usb");
-    const auto recorder = node("Stream/Input/Audio", "obs");
+    auto recorder = node("Stream/Input/Audio", "obs");
+    TEST_CHECK(!classifyPrivacyCapture(mic, recorder).has_value());
+    recorder.running = true;
     TEST_CHECK(classifyPrivacyCapture(mic, recorder) == PrivacyCaptureKind::Microphone);
 
     // A loopback or filter capture stream is plumbing, not an application listening.

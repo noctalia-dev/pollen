@@ -119,6 +119,8 @@ If your files or [saved Settings overrides](README.md#which-file-wins) set these
 
 ## `[shell.privacy]`
 
+Microphone indicators appear while an app's input stream is running. Paused streams used to check device formats do not trigger alerts.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `cam_filter_regex` | string | `""` | Ignore camera clients whose process name matches. |

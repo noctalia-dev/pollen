@@ -57,6 +57,7 @@ struct PipeWireNodeData {
   bool nodePassive = false;
   bool nodeVirtual = false;
   bool streamCaptureSink = false;
+  bool running = false;
   bool streamClassificationReady = false;
   bool hasReadablePropsParam = false;
   bool hasReadableRouteParam = false;

@@ -102,6 +102,7 @@ namespace pollen::desktop::pipewire {
 
   bool isPrivacyAudioCaptureConsumer(const PrivacyAudioConsumerProperties& properties) {
     return properties.mediaClass == "Stream/Input/Audio"
+        && properties.running
         && properties.linkGroup.empty()
         && !properties.nodePassive
         && !properties.streamCaptureSink;
@@ -118,6 +119,7 @@ namespace pollen::desktop::pipewire {
         .linkGroup = nd.linkGroup,
         .nodePassive = nd.nodePassive,
         .streamCaptureSink = nd.streamCaptureSink,
+        .running = nd.running,
     });
   }
 

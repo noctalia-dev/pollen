@@ -49,21 +49,27 @@ namespace {
     const std::string defaultSource = "mic";
     const std::vector<std::string> none;
 
+    const pipewire_state::GraphView graph{
+        .nodes = nodes,
+        .devices = devices,
+        .links = links,
+        .metadataTargetObjects = targets,
+        .defaultSinkName = defaultSink,
+        .defaultSourceName = defaultSource,
+        .applicationVolumeSinks = none,
+        .cameraApps = none,
+    };
+
+    // The link stays in place while the client probes formats or pauses recording.
+    AudioState pausedAudio;
+    PrivacyState pausedPrivacy;
+    pipewire_state::buildState(graph, pausedAudio, pausedPrivacy);
+    TEST_CHECK(pausedPrivacy.captures.empty());
+
+    nodes[5]->running = true;
     AudioState audio;
     PrivacyState privacy;
-    pipewire_state::buildState(
-        {
-            .nodes = nodes,
-            .devices = devices,
-            .links = links,
-            .metadataTargetObjects = targets,
-            .defaultSinkName = defaultSink,
-            .defaultSourceName = defaultSource,
-            .applicationVolumeSinks = none,
-            .cameraApps = none,
-        },
-        audio, privacy
-    );
+    pipewire_state::buildState(graph, audio, privacy);
 
     TEST_CHECK(audio.sinks.size() == 2 && audio.sinks[0].id == 1);
     TEST_CHECK(audio.defaultSinkId == 2 && audio.defaultSourceId == 3);

@@ -14,6 +14,7 @@ namespace pollen::desktop::pipewire {
     std::string_view linkGroup;
     bool nodePassive = false;
     bool streamCaptureSink = false;
+    bool running = false;
   };
 
   // Privacy indicators represent application capture, not the internal streams used to connect
