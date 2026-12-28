@@ -7,8 +7,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdlib>
-#include <fontconfig/fontconfig.h>
 #include <numeric>
 #include <string>
 #include <string_view>
@@ -250,8 +248,6 @@ namespace {
 } // namespace
 
 int main() {
-  // Frees the registered font once the thread's font map is gone; leak checkers cannot see through fontconfig.
-  std::atexit(FcFini);
   CairoTextRenderer renderer;
   renderer.initialize(nullptr, nullptr);
 

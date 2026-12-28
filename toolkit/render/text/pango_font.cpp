@@ -18,7 +18,7 @@ namespace text {
     if (const auto generation = fontConfigGeneration(); generation != syncedGeneration) {
       syncedGeneration = generation;
       if (PANGO_IS_FC_FONT_MAP(map.get())) {
-        pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(map.get()));
+        pango_fc_font_map_set_config(PANGO_FC_FONT_MAP(map.get()), fontConfig().get());
       }
     }
     return map.get();

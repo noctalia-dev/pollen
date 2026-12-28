@@ -2,10 +2,12 @@
 
 #include "core/log.h"
 
+#include <algorithm>
 #include <atomic>
 #include <fontconfig/fontconfig.h>
 #include <mutex>
-#include <unordered_set>
+#include <utility>
+#include <vector>
 
 namespace text {
 
@@ -13,9 +15,35 @@ namespace text {
 
     constexpr Logger kLog("font-registry");
 
-    std::unordered_set<std::string>& registeredFontFiles() {
-      static std::unordered_set<std::string> s;
-      return s;
+    struct Registry {
+      std::mutex registering; // held while building, so registrations cannot drop each other's font
+      std::vector<std::string> files;
+      std::mutex publishing; // guards config only, so readers never wait for a build
+      std::shared_ptr<FcConfig> config;
+    };
+
+    Registry& registry() {
+      static Registry r;
+      return r;
+    }
+
+    std::shared_ptr<FcConfig> buildConfig(const std::vector<std::string>& files) {
+      std::shared_ptr<FcConfig> config(FcInitLoadConfigAndFonts(), [](FcConfig* c) {
+        if (c != nullptr) {
+          FcConfigDestroy(c);
+        }
+      });
+      if (config == nullptr) {
+        return nullptr;
+      }
+      for (const auto& file : files) {
+        // An earlier font whose file has since gone must not block the new one, which is last.
+        if (!FcConfigAppFontAddFile(config.get(), reinterpret_cast<const FcChar8*>(file.c_str()))
+            && &file == &files.back()) {
+          return nullptr;
+        }
+      }
+      return config;
     }
 
     std::atomic<std::uint64_t>& generation() {
@@ -26,17 +54,23 @@ namespace text {
   } // namespace
 
   std::string registerFontFile(const std::filesystem::path& path) {
-    static std::mutex mutex;
-    const std::scoped_lock lock(mutex);
+    auto& fonts = registry();
+    const std::scoped_lock lock(fonts.registering);
     const auto pathStr = path.string();
-    const bool firstTime = !registeredFontFiles().contains(pathStr);
-    if (firstTime) {
-      if (!FcConfigAppFontAddFile(nullptr, reinterpret_cast<const FcChar8*>(pathStr.c_str()))) {
+    if (!std::ranges::contains(fonts.files, pathStr)) {
+      fonts.files.push_back(pathStr);
+      auto config = buildConfig(fonts.files);
+      if (config == nullptr) {
+        fonts.files.pop_back();
         kLog.warn("failed to register font file: {}", pathStr);
         return {};
       }
-      registeredFontFiles().insert(pathStr);
-      generation().fetch_add(1, std::memory_order_relaxed);
+      {
+        const std::scoped_lock publish(fonts.publishing);
+        fonts.config = std::move(config);
+      }
+      // Release: whoever reads the new generation also gets the new config.
+      generation().fetch_add(1, std::memory_order_release);
     }
 
     FcFontSet* fontSet = FcFontSetCreate();
@@ -68,6 +102,12 @@ namespace text {
     return result;
   }
 
-  std::uint64_t fontConfigGeneration() { return generation().load(std::memory_order_relaxed); }
+  std::shared_ptr<FcConfig> fontConfig() {
+    auto& fonts = registry();
+    const std::scoped_lock lock(fonts.publishing);
+    return fonts.config;
+  }
+
+  std::uint64_t fontConfigGeneration() { return generation().load(std::memory_order_acquire); }
 
 } // namespace text
