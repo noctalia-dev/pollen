@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <memory>
-#include <pango/pango.h>
 
 namespace pollen::desktop::config {
   namespace fs = std::filesystem;
@@ -32,11 +31,7 @@ namespace pollen::desktop::config {
       return {};
     }
 
-    std::string family(const std::string& value) {
-      g_autoptr(PangoFontDescription) desc = pango_font_description_from_string(value.c_str());
-      const char* name = desc ? pango_font_description_get_family(desc) : nullptr;
-      return name ? StringUtils::trim(name) : std::string{};
-    }
+    std::string family(const std::string& value) { return text::parseFontName(value).family; }
 
     std::string accountFont(const ConfigService& config, InterfacePreference pref) {
       g_autoptr(GSettings) settings = interfaceSettings(pref.key);
@@ -110,14 +105,6 @@ namespace pollen::desktop::config {
       }
     }
     return gtkPreference("gtk-icon-theme-name", installed);
-  }
-
-  std::string fontName(const std::string& family, int pixels) {
-    g_autoptr(PangoFontDescription) desc = pango_font_description_new();
-    pango_font_description_set_family(desc, family.c_str());
-    pango_font_description_set_size(desc, static_cast<int>(ipc::fonts::points(pixels) * PANGO_SCALE));
-    g_autofree char* name = pango_font_description_to_string(desc);
-    return name;
   }
 
   text::FontFamilies systemFonts(const ConfigService& config) {

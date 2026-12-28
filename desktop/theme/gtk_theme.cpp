@@ -219,7 +219,7 @@ namespace pollen::desktop::theme {
       // Changing an inherited family in another desktop is not a request to publish it at Pollen's size.
       const auto selection = selected ? FontChoice{configured, fonts.size} : FontChoice{};
       if (changedChoice(m_config, pref, last, selection)
-          && !sync(m_config, pref, selected ? config::fontName(family, fonts.size) : std::string{}, startup)) {
+          && !sync(m_config, pref, selected ? text::fontName(family, fonts.size) : std::string{}, startup)) {
         kLog.warn("Could not synchronize {}", pref.key);
       }
     };

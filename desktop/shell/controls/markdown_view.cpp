@@ -7,6 +7,7 @@
 #include "ui/controls/separator.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -50,25 +51,6 @@ namespace {
     std::string imageAlt; // Pango-escaped
     std::size_t imageAltWidth = 0;
   };
-
-  void escapeForPango(std::string& out, const char* text, unsigned size) {
-    for (unsigned i = 0; i < size; ++i) {
-      switch (text[i]) {
-      case '&':
-        out += "&amp;";
-        break;
-      case '<':
-        out += "&lt;";
-        break;
-      case '>':
-        out += "&gt;";
-        break;
-      default:
-        out += text[i];
-        break;
-      }
-    }
-  }
 
   const char* spanOpenTag(MD_SPANTYPE type) {
     switch (type) {
@@ -549,7 +531,7 @@ namespace {
         ++ctx->imageAltWidth;
         break;
       default:
-        escapeForPango(ctx->imageAlt, text, size);
+        ctx->imageAlt += StringUtils::escapeMarkup({text, size});
         ctx->imageAltWidth += codepointCount(text, size);
         break;
       }
@@ -571,7 +553,7 @@ namespace {
     }
     auto& buf = ctx->inTable ? ctx->tableCellBuf : ctx->textBuf;
     const auto appendEscaped = [&] {
-      escapeForPango(buf, text, size);
+      buf += StringUtils::escapeMarkup({text, size});
       if (ctx->inTable) {
         ctx->tableCellWidth += codepointCount(text, size);
       }

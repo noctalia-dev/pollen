@@ -32,7 +32,7 @@ namespace pollen::desktop::theme {
                      {ipc::fonts::family, families.regular},
                      {ipc::fonts::monospace, families.monospace},
                      {ipc::fonts::size, size},
-                     {"size_pt", ipc::fonts::points(size)}
+                     {"size_pt", text::pointsFromPixels(size)}
                  }},
                 {"gtk", toml::table{{"theme", config::systemGtkTheme()}}},
             },

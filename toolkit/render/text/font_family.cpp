@@ -12,6 +12,25 @@
 
 namespace text {
 
+  NamedFont parseFontName(const std::string& name) {
+    g_autoptr(PangoFontDescription) desc = pango_font_description_from_string(name.c_str());
+    NamedFont font;
+    if (const char* family = pango_font_description_get_family(desc)) {
+      font.family = StringUtils::trim(family);
+    }
+    const double size = static_cast<double>(pango_font_description_get_size(desc)) / PANGO_SCALE;
+    font.pixels = static_cast<float>(pango_font_description_get_size_is_absolute(desc) ? size : pixelsFromPoints(size));
+    return font;
+  }
+
+  std::string fontName(const std::string& family, int pixels) {
+    g_autoptr(PangoFontDescription) desc = pango_font_description_new();
+    pango_font_description_set_family(desc, family.c_str());
+    pango_font_description_set_size(desc, static_cast<int>(pointsFromPixels(pixels) * PANGO_SCALE));
+    g_autofree char* name = pango_font_description_to_string(desc);
+    return name;
+  }
+
   std::string resolveFontFamily(std::string_view configured, FontRole role) {
     std::string family = StringUtils::trim(configured);
     if (family.empty()) {

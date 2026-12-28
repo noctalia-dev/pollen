@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
+#include <fontconfig/fontconfig.h>
 #include <numeric>
 #include <string>
 #include <string_view>
@@ -217,6 +219,20 @@ namespace {
     TEST_CHECK(wrapped.lineCount > 1);
   }
 
+  // Desktop font settings give sizes in points unless they say px, and may leave out either part.
+  void fontNameCase() {
+    const auto check = [](const std::string& name, std::string_view family, float pixels) {
+      const auto font = text::parseFontName(name);
+      TEST_CHECK(font.family == family);
+      TEST_NEAR(font.pixels, pixels, 0.01F);
+    };
+    check("Noto Sans Bold 12", "Noto Sans", 16.0F);
+    check("Noto Sans 14px", "Noto Sans", 14.0F);
+    check("Noto Sans", "Noto Sans", 0.0F);
+    check("", "", 0.0F);
+    check(text::fontName("Noto Sans", 15), "Noto Sans", 15.0F);
+  }
+
   // A font registered while running replaces the fallback in the family list and in every cached measurement.
   void registeredFontCase(CairoTextRenderer& renderer) {
     const std::string family = "noctalia-tabler-icons";
@@ -234,6 +250,8 @@ namespace {
 } // namespace
 
 int main() {
+  // Frees the registered font once the thread's font map is gone; leak checkers cannot see through fontconfig.
+  std::atexit(FcFini);
   CairoTextRenderer renderer;
   renderer.initialize(nullptr, nullptr);
 
@@ -247,6 +265,7 @@ int main() {
   inlineCodePaddingCase(renderer);
   fontFamiliesCase(renderer);
   registeredFontCase(renderer);
+  fontNameCase();
   fractionalScaleResizeStabilityCase();
   return 0;
 }
