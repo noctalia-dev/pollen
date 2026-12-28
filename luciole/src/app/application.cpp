@@ -37,7 +37,6 @@
 #include "xdg-shell-client-protocol.h"
 
 #include <cmath>
-#include <pango/pango.h>
 
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -97,14 +96,9 @@ namespace {
   }
 
   bool applySystemFont(RenderContext& renderer) {
-    g_autoptr(PangoFontDescription) font = pango_font_description_from_string(preferredFont().c_str());
-    const char* family = font ? pango_font_description_get_family(font) : nullptr;
-    const bool changed = renderer.setTextFontFamily(text::resolveFontFamily(family ? family : ""));
-    float scale = 1.0F;
-    if (font && pango_font_description_get_size(font) > 0) {
-      const float size = static_cast<float>(pango_font_description_get_size(font)) / PANGO_SCALE;
-      scale = size * (pango_font_description_get_size_is_absolute(font) ? 1.0F : 96.0F / 72.0F) / Style::fontSizeBody;
-    }
+    const auto font = text::parseFontName(preferredFont());
+    const bool changed = renderer.setTextFontFamily(font.family);
+    float scale = font.pixels > 0 ? font.pixels / Style::fontSizeBody : 1.0F;
     g_autoptr(GSettings) settings = luciole::createInterfaceSettings("text-scaling-factor", G_VARIANT_TYPE_DOUBLE);
     if (settings) {
       const auto factor = static_cast<float>(g_settings_get_double(settings, "text-scaling-factor"));

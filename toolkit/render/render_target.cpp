@@ -93,12 +93,6 @@ std::uint64_t ScaledRenderer::textMetricsGeneration() const noexcept {
   return m_context->textMetricsGeneration() + (m_target != nullptr ? m_target->textScaleGeneration() : 0);
 }
 
-void ScaledRenderer::notifyFontConfigChanged() {
-  if (m_context != nullptr) {
-    m_context->notifyFontConfigChanged();
-  }
-}
-
 // ── RenderTarget ────────────────────────────────────────────────────────────
 
 RenderTarget::RenderTarget() : m_damageState(std::make_unique<TargetDamageState>()) { m_renderer.attachTarget(*this); }

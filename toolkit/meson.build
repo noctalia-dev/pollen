@@ -187,6 +187,7 @@ _toolkit_sources = files(
   'render/text/glyph_registry.cpp',
   'render/text/inline_code.cpp',
   'render/text/pango_cursor_stops.cpp',
+  'render/text/pango_font.cpp',
   'render/text/text_rasterizer.cpp',
   'ui/action_overlay.cpp',
   'ui/app_icon_colorization.cpp',

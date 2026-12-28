@@ -8,19 +8,18 @@
 #include "render/text/font_weight_catalog.h"
 #include "render/text/inline_code.h"
 #include "render/text/pango_cursor_stops.h"
+#include "render/text/pango_font.h"
 #include "ui/style.h"
 
 #include <algorithm>
 #include <bit>
 #include <cairo.h>
 #include <cmath>
-#include <fontconfig/fontconfig.h>
 #include <functional>
 #include <hb-ot.h>
 #include <limits>
 #include <pango/pango-attributes.h>
 #include <pango/pangocairo.h>
-#include <pango/pangofc-fontmap.h>
 #include <utility>
 #include <vector>
 
@@ -124,17 +123,17 @@ namespace {
     if (attrs == nullptr) {
       return false;
     }
-    PangoAttrIterator* iterator = pango_attr_list_get_iterator(attrs);
-    bool found = false;
+    g_autoptr(PangoAttrIterator) iterator = pango_attr_list_get_iterator(attrs);
     do {
       for (const auto type :
            {PANGO_ATTR_FOREGROUND, PANGO_ATTR_BACKGROUND, PANGO_ATTR_UNDERLINE_COLOR, PANGO_ATTR_STRIKETHROUGH_COLOR,
             PANGO_ATTR_OVERLINE_COLOR}) {
-        found = found || pango_attr_iterator_get(iterator, type) != nullptr;
+        if (pango_attr_iterator_get(iterator, type) != nullptr) {
+          return true;
+        }
       }
-    } while (!found && pango_attr_iterator_next(iterator));
-    pango_attr_iterator_destroy(iterator);
-    return found;
+    } while (pango_attr_iterator_next(iterator));
+    return false;
   }
 
   int pangoIndex(std::size_t offset, std::size_t size) {
@@ -183,7 +182,7 @@ namespace {
     }
 
     VerticalExtents out;
-    PangoLayoutIter* iter = pango_layout_get_iter(layout);
+    g_autoptr(PangoLayoutIter) iter = pango_layout_get_iter(layout);
     if (iter == nullptr) {
       return {};
     }
@@ -207,7 +206,6 @@ namespace {
       }
     } while (pango_layout_iter_next_run(iter));
 
-    pango_layout_iter_free(iter);
     return out;
   }
 
@@ -239,7 +237,7 @@ namespace {
       if (begin >= end || end > text().size()) {
         return result;
       }
-      auto* iterator = pango_layout_get_iter(m_layout);
+      g_autoptr(PangoLayoutIter) iterator = pango_layout_get_iter(m_layout);
       do {
         auto* line = pango_layout_iter_get_line_readonly(iterator);
         if (begin >= static_cast<std::size_t>(line->start_index + line->length)
@@ -262,7 +260,6 @@ namespace {
         }
         g_free(ranges);
       } while (pango_layout_iter_next_line(iterator));
-      pango_layout_iter_free(iterator);
       return result;
     }
 
@@ -329,31 +326,13 @@ void CairoTextRenderer::initialize(RenderBackend* backend, TextureManager* textu
   m_backend = backend;
   m_textureManager = textures;
 
-  if (FcInit()) {
-    m_fontConfigInitialized = true;
-  } else {
-    kLog.warn("fontconfig initialization failed");
-  }
-
   if (cairo_version() < CAIRO_VERSION_ENCODE(1, 18, 0)) {
     kLog.warn("cairo version {} (<1.18): COLR v1 color emoji will not render", cairo_version_string());
   }
 
-  m_fontMap = pango_cairo_font_map_new();
-  m_pangoContext = pango_font_map_create_context(m_fontMap);
+  // measure() and draw() stay consistent because both load fonts from this context.
+  m_pangoContext = text::newFontContext();
   pango_context_set_base_dir(m_pangoContext, m_baseDirRtl ? PANGO_DIRECTION_RTL : PANGO_DIRECTION_LTR);
-
-  // Force grayscale AA only. The tinted fast path rasterizes to A8 coverage and
-  // tints in the shader (u_tint), which cannot carry per-channel subpixel/LCD
-  // coverage, so subpixel AA can't be honored regardless of Fontconfig.
-  // hint_style and hint_metrics are left at DEFAULT so the user's Fontconfig
-  // hinting settings apply. measure() and draw() stay consistent because both
-  // load fonts from this same shared PangoContext, not because of any specific
-  // option value.
-  cairo_font_options_t* fontOptions = cairo_font_options_create();
-  cairo_font_options_set_antialias(fontOptions, CAIRO_ANTIALIAS_GRAY);
-  pango_cairo_context_set_font_options(m_pangoContext, fontOptions);
-  cairo_font_options_destroy(fontOptions);
 
   // Reserve bucket count up front so CacheMap iterators remain stable for the
   // lifetime of every entry; we rely on that stability to keep LRU list
@@ -375,14 +354,6 @@ void CairoTextRenderer::cleanup() {
     g_object_unref(m_pangoContext);
     m_pangoContext = nullptr;
   }
-  if (m_fontMap != nullptr) {
-    g_object_unref(m_fontMap);
-    m_fontMap = nullptr;
-  }
-  if (m_fontConfigInitialized) {
-    FcFini();
-    m_fontConfigInitialized = false;
-  }
   m_backend = nullptr;
   m_textureManager = nullptr;
 }
@@ -394,6 +365,7 @@ void CairoTextRenderer::clearCaches() {
 }
 
 void CairoTextRenderer::invalidateGlyphTextures() {
+  m_glyphTexturesStale = false;
   for (auto& [key, entry] : m_cache) {
     for (auto& tile : entry.tiles) {
       if (m_textureManager != nullptr) {
@@ -432,38 +404,21 @@ void CairoTextRenderer::setBaseDirection(bool rtl) {
   clearCaches();
 }
 
-void CairoTextRenderer::notifyFontConfigChanged() {
-  text::invalidateFontWeightCatalogCache();
-  if (m_fontMap != nullptr && PANGO_IS_FC_FONT_MAP(m_fontMap)) {
-    // PangoFcFontMap caches its fontconfig view; this forces it to re-read the
-    // current FcConfig (which is where FcConfigAppFontAddFile added the font).
-    pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(m_fontMap));
-  }
-  clearCaches();
-}
-
 void CairoTextRenderer::maybeSyncFontConfig() {
   const std::uint64_t generation = text::fontConfigGeneration();
   if (generation == m_syncedFontGeneration) {
     return;
   }
   m_syncedFontGeneration = generation;
-  notifyFontConfigChanged();
+  // Refreshes the map m_pangoContext is on.
+  text::fontMap();
+  text::invalidateFontWeightCatalogCache();
+  m_metricsCache.clear();
+  m_fontMetricsCache.clear();
+  m_glyphTexturesStale = true;
 }
 
 // ── Layout construction ─────────────────────────────────────────────────────
-
-PangoFontDescription* CairoTextRenderer::newFontDescription(TextRasterScale scale, const TextFont& font) const {
-  PangoFontDescription* desc = pango_font_description_new();
-  const auto& family = font.family.empty() ? m_fontFamilies.regular
-      : font.family == "monospace"         ? m_fontFamilies.monospace
-                                           : font.family;
-  pango_font_description_set_family(desc, family.c_str());
-  pango_font_description_set_weight(desc, static_cast<PangoWeight>(font.weight));
-  pango_font_description_set_style(desc, font.italic ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL);
-  pango_font_description_set_absolute_size(desc, static_cast<double>(rasterFontSize(scale, font)) * PANGO_SCALE);
-  return desc;
-}
 
 PangoLayout* CairoTextRenderer::buildLayout(
     TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
@@ -475,9 +430,8 @@ PangoLayout* CairoTextRenderer::buildLayout(
                                                                               : PANGO_ELLIPSIZE_END;
   PangoLayout* layout = pango_layout_new(m_pangoContext);
 
-  PangoFontDescription* desc = newFontDescription(scale, font);
+  g_autoptr(PangoFontDescription) desc = text::newFontDescription(font, m_fontFamilies, rasterFontSize(scale, font));
   pango_layout_set_font_description(layout, desc);
-  pango_font_description_free(desc);
 
   if (useMarkup) {
     pango_layout_set_markup(layout, text.data(), static_cast<int>(text.size()));
@@ -502,7 +456,8 @@ PangoLayout* CairoTextRenderer::buildLayout(
   constexpr int kHardMaxLines = 500;
   if (!font.features.empty() || maxWidthPxScaled > 0.0F) {
     PangoAttrList* existingAttrs = pango_layout_get_attributes(layout);
-    PangoAttrList* attrs = existingAttrs != nullptr ? pango_attr_list_copy(existingAttrs) : pango_attr_list_new();
+    g_autoptr(PangoAttrList) attrs =
+        existingAttrs != nullptr ? pango_attr_list_copy(existingAttrs) : pango_attr_list_new();
     if (!font.features.empty()) {
       PangoAttribute* featureAttr = pango_attr_font_features_new(font.features.c_str());
       featureAttr->start_index = 0;
@@ -517,7 +472,6 @@ PangoLayout* CairoTextRenderer::buildLayout(
       pango_attr_list_insert(attrs, hyphens);
     }
     pango_layout_set_attributes(layout, attrs);
-    pango_attr_list_unref(attrs);
   }
 
   if (maxWidthPxScaled > 0.0F) {
@@ -602,9 +556,8 @@ TextMetrics CairoTextRenderer::measure(
     return it->second;
   }
 
-  PangoLayout* layout = buildLayout(scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
+  g_autoptr(PangoLayout) layout = buildLayout(scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
   const auto metrics = metricsFromLayout(scale.content, layout);
-  g_object_unref(layout);
 
   if (m_metricsCache.size() >= kMaxMetricsEntries) {
     m_metricsCache.clear();
@@ -613,7 +566,8 @@ TextMetrics CairoTextRenderer::measure(
   return metrics;
 }
 
-TextMetrics CairoTextRenderer::measureFont(TextRasterScale scale, const TextFont& font) const {
+TextMetrics CairoTextRenderer::measureFont(TextRasterScale scale, const TextFont& font) {
+  maybeSyncFontConfig();
   if (m_pangoContext == nullptr) {
     return {};
   }
@@ -623,11 +577,10 @@ TextMetrics CairoTextRenderer::measureFont(TextRasterScale scale, const TextFont
     return it->second;
   }
 
-  PangoFontDescription* desc = newFontDescription(scale, font);
+  g_autoptr(PangoFontDescription) desc = text::newFontDescription(font, m_fontFamilies, rasterFontSize(scale, font));
 
   PangoFontMetrics* metrics = pango_context_get_metrics(m_pangoContext, desc, pango_language_get_default());
   if (metrics == nullptr) {
-    pango_font_description_free(desc);
     return {};
   }
 
@@ -641,19 +594,18 @@ TextMetrics CairoTextRenderer::measureFont(TextRasterScale scale, const TextFont
   out.top = -ascent;
   out.bottom = descent;
 
-  PangoFont* pangoFont = pango_context_load_font(m_pangoContext, desc);
+  g_autoptr(PangoFont) pangoFont = pango_context_load_font(m_pangoContext, desc);
   if (pangoFont != nullptr) {
     const auto stableExtents = clippingExtentsFromFont(pangoFont, pscale * invScale);
     if (stableExtents.valid) {
       out.top = stableExtents.top;
       out.bottom = stableExtents.bottom;
     }
-    g_object_unref(pangoFont);
   }
 
   // Cap height = measured ink of a flat-topped capital, not the font's declared
   // OS/2 value (which is unreliable across fonts).
-  PangoLayout* capLayout = pango_layout_new(m_pangoContext);
+  g_autoptr(PangoLayout) capLayout = pango_layout_new(m_pangoContext);
   pango_layout_set_font_description(capLayout, desc);
   pango_layout_set_text(capLayout, "H", 1);
   PangoRectangle capInk;
@@ -661,9 +613,6 @@ TextMetrics CairoTextRenderer::measureFont(TextRasterScale scale, const TextFont
   const int capBaseline = pango_layout_get_baseline(capLayout);
   const float capHeight = static_cast<float>(capBaseline - capInk.y) * pscale * invScale;
   out.capHeight = std::isfinite(capHeight) && capHeight > 0.0F ? capHeight : 0.0F;
-  g_object_unref(capLayout);
-
-  pango_font_description_free(desc);
 
   if (m_fontMetricsCache.size() >= kMaxFontMetricsEntries) {
     m_fontMetricsCache.clear();
@@ -819,7 +768,7 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
     return &it->second;
   }
 
-  PangoLayout* layout = buildLayout(scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
+  g_autoptr(PangoLayout) layout = buildLayout(scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
   const bool tinted = !(useMarkup && containsColorAttribute(layout)) && !containsColorGlyph(layout);
   if (tinted) {
     key.colorRgba = 0U;
@@ -835,7 +784,6 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
       {}
   };
   const auto metrics = metricsFromLayout(scale.content, layout);
-  g_object_unref(layout);
 
   if (m_metricsCache.size() >= kMaxMetricsEntries) {
     m_metricsCache.clear();
@@ -863,6 +811,9 @@ void CairoTextRenderer::draw(
     return;
   }
 
+  if (m_glyphTexturesStale) {
+    invalidateGlyphTextures();
+  }
   CacheEntry* entry = lookupOrRasterize(scale, text, font, maxWidth, maxLines, align, color, ellipsize, useMarkup);
   if (entry == nullptr || entry->tiles.empty()) {
     return;

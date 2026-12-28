@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "render/text/font_family.h"
+#include "render/text/font_registry.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -55,14 +56,15 @@ namespace text {
       return best;
     }
 
-    [[nodiscard]] FcFontSet* listFontsForFamilyPattern(FcPattern* pattern, FcObjectSet* objectSet) {
+    [[nodiscard]] FcFontSet* listFontsForFamilyPattern(FcConfig* config, FcPattern* pattern, FcObjectSet* objectSet) {
       if (pattern == nullptr || objectSet == nullptr) {
         return nullptr;
       }
-      return FcFontList(nullptr, pattern, objectSet);
+      return FcFontList(config, pattern, objectSet);
     }
 
-    [[nodiscard]] FcFontSet* listFontsForFamilyName(const std::string& family, FcObjectSet* objectSet) {
+    [[nodiscard]] FcFontSet*
+    listFontsForFamilyName(FcConfig* config, const std::string& family, FcObjectSet* objectSet) {
       if (family.empty() || objectSet == nullptr) {
         return nullptr;
       }
@@ -72,7 +74,7 @@ namespace text {
         return nullptr;
       }
 
-      FcFontSet* fonts = listFontsForFamilyPattern(pattern, objectSet);
+      FcFontSet* fonts = listFontsForFamilyPattern(config, pattern, objectSet);
       if (fonts != nullptr && fonts->nfont > 0) {
         FcPatternDestroy(pattern);
         return fonts;
@@ -84,9 +86,9 @@ namespace text {
 
       // Generic aliases such as sans-serif need pattern substitution, but FcMatchFont
       // collapses the pattern to a single face and must not run before FcFontList.
-      FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
+      FcConfigSubstitute(config, pattern, FcMatchPattern);
       FcResult matchResult;
-      FcPattern* matched = FcFontMatch(nullptr, pattern, &matchResult);
+      FcPattern* matched = FcFontMatch(config, pattern, &matchResult);
       if (matched != nullptr) {
         FcChar8* resolvedFamily = nullptr;
         if (FcPatternGetString(matched, FC_FAMILY, 0, &resolvedFamily) == FcResultMatch
@@ -95,7 +97,7 @@ namespace text {
           FcPattern* resolvedPattern =
               FcPatternBuild(nullptr, FC_FAMILY, FcTypeString, reinterpret_cast<const char*>(resolvedFamily), nullptr);
           if (resolvedPattern != nullptr) {
-            fonts = listFontsForFamilyPattern(resolvedPattern, objectSet);
+            fonts = listFontsForFamilyPattern(config, resolvedPattern, objectSet);
             FcPatternDestroy(resolvedPattern);
           }
         }
@@ -116,7 +118,8 @@ namespace text {
         return allPresetLabelFontWeights();
       }
 
-      FcFontSet* fonts = listFontsForFamilyName(family, objectSet);
+      const auto config = fontConfig();
+      FcFontSet* fonts = listFontsForFamilyName(config.get(), family, objectSet);
       FcObjectSetDestroy(objectSet);
 
       if (fonts == nullptr || fonts->nfont == 0) {

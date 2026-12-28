@@ -1,26 +1,22 @@
 #include "screenshot/annotate/text_layout.h"
 
+#include "render/text/font_registry.h"
+#include "render/text/pango_font.h"
+
 #include <algorithm>
+#include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <tuple>
 
 namespace screenshot::annotate {
   namespace {
 
-    constexpr const char* kTextFontFamily = "Sans Bold";
-
-    [[nodiscard]] PangoFontDescription* makeTextFont(double sizePx) {
-      PangoFontDescription* font = pango_font_description_from_string(kTextFontFamily);
-      pango_font_description_set_absolute_size(font, std::max(1.0, sizePx) * PANGO_SCALE);
-      return font;
-    }
-
     TextMetrics measureTextUncached(const Annotation& annotation, std::size_t cursor) {
       cairo_surface_t* surface = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1);
       cairo_t* cr = cairo_create(surface);
-      PangoLayout* layout = pango_cairo_create_layout(cr);
-      applyTextLayout(layout, annotation);
+      g_autoptr(PangoLayout) layout = newTextLayout(cr, annotation);
 
       int layoutWidth = 0;
       int layoutHeight = 0;
@@ -31,7 +27,6 @@ namespace screenshot::annotate {
       PangoRectangle strong{};
       pango_layout_get_cursor_pos(layout, static_cast<int>(cursor), &strong, nullptr);
 
-      g_object_unref(layout);
       cairo_destroy(cr);
       cairo_surface_destroy(surface);
 
@@ -49,25 +44,33 @@ namespace screenshot::annotate {
     }
   } // namespace
 
-  void applyTextLayout(PangoLayout* layout, const Annotation& annotation) {
-    PangoFontDescription* font = makeTextFont(annotation.width);
+  PangoLayout* newTextLayout(cairo_t* cr, const Annotation& annotation) {
+    // Pango 1.56 has no g_autoptr cleanup for PangoContext.
+    const std::unique_ptr<PangoContext, decltype(&g_object_unref)> context(text::newFontContext(), g_object_unref);
+    pango_cairo_update_context(cr, context.get());
+    PangoLayout* layout = pango_layout_new(context.get());
+    // Bold keeps marks readable over any picture.
+    g_autoptr(PangoFontDescription) font = text::newFontDescription(
+        {.weight = FontWeight::Bold, .family = annotation.fontFamily}, {}, std::max(1.0, annotation.width)
+    );
     pango_layout_set_font_description(layout, font);
-    pango_font_description_free(font);
     pango_layout_set_single_paragraph_mode(layout, TRUE);
     pango_layout_set_text(layout, annotation.text.c_str(), -1);
+    return layout;
   }
 
   TextMetrics textMetrics(const Annotation& annotation, std::optional<std::size_t> cursor) {
     // Pango measurement dominates hit testing and dirty-rect math during a text edit,
-    // so results are memoized per content, font size, and caret position.
+    // so results are memoized per content, font, and caret position.
     std::size_t offset = std::min(cursor.value_or(annotation.text.size()), annotation.text.size());
     while (offset > 0
            && offset < annotation.text.size()
            && (static_cast<unsigned char>(annotation.text[offset]) & 0xC0U) == 0x80U) {
       --offset;
     }
-    static std::map<std::tuple<std::string, double, std::size_t>, TextMetrics> cache;
-    const auto key = std::tuple{annotation.text, annotation.width, offset};
+    static std::map<std::tuple<std::string, std::string, double, std::size_t, std::uint64_t>, TextMetrics> cache;
+    const auto key =
+        std::tuple{annotation.text, annotation.fontFamily, annotation.width, offset, text::fontConfigGeneration()};
     const auto it = cache.find(key);
     if (it != cache.end()) {
       return it->second;
@@ -79,6 +82,7 @@ namespace screenshot::annotate {
     cache.emplace(key, metrics);
     return metrics;
   }
+
   AnnotationRect measureText(const Annotation& annotation) {
     if (annotation.points.empty()) {
       return AnnotationRect{};

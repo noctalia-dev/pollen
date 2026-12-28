@@ -123,9 +123,7 @@ bool Application::syncShellAppearance() {
   const auto& font = m_configService.config().shell.font;
   const float scale = static_cast<float>(font.size) / Style::fontSizeBody;
   const auto families = m_configService.fontFamilies();
-  m_umbrielEvents.setXwaylandSettings(
-      pollen::desktop::config::fontName(families.regular, font.size), m_configService.iconTheme()
-  );
+  m_umbrielEvents.setXwaylandSettings(text::fontName(families.regular, font.size), m_configService.iconTheme());
   const bool changed = m_renderContext.setTextFontFamily(families.regular, families.monospace);
   if (!changed && scale == m_renderContext.textScale()) {
     return false;

@@ -43,11 +43,15 @@ namespace StringUtils {
     return composed.get();
   }
 
+  std::string escapeMarkup(std::string_view text) {
+    if (text.empty()) {
+      return {};
+    }
+    const OwnedGStr escaped(g_markup_escape_text(text.data(), static_cast<gssize>(text.size())));
+    return escaped.get();
+  }
+
   std::string inlineCodeMarkup(std::string_view text) {
-    const auto escape = [](std::string_view part) {
-      const OwnedGStr escaped(g_markup_escape_text(part.data(), static_cast<gssize>(part.size())));
-      return std::string(escaped.get());
-    };
     std::string markup;
     std::size_t pos = 0;
     while (pos < text.size()) {
@@ -56,11 +60,11 @@ namespace StringUtils {
       if (close == std::string_view::npos) {
         break;
       }
-      markup += escape(text.substr(pos, open - pos));
-      markup += "<tt>" + escape(text.substr(open + 1, close - open - 1)) + "</tt>";
+      markup += escapeMarkup(text.substr(pos, open - pos));
+      markup += "<tt>" + escapeMarkup(text.substr(open + 1, close - open - 1)) + "</tt>";
       pos = close + 1;
     }
-    return markup + escape(text.substr(pos));
+    return markup + escapeMarkup(text.substr(pos));
   }
 
 } // namespace StringUtils

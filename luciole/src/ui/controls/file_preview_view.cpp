@@ -15,6 +15,7 @@
 #include "ui/dialogs/dialog_chrome.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -362,21 +363,17 @@ void FilePreviewView::updateTextHighlights() {
 
   const std::string_view text = m_sourceText;
   std::string markup;
-  const auto appendEscaped = [&markup](std::string_view part) {
-    const luciole::GString escaped(g_markup_escape_text(part.data(), static_cast<gssize>(part.size())));
-    markup += escaped.get();
-  };
   std::size_t offset = 0;
   for (const auto& span : *m_highlights) {
-    appendEscaped(text.substr(offset, span.begin - offset));
+    markup += StringUtils::escapeMarkup(text.substr(offset, span.begin - offset));
     markup += "<span foreground=\"";
     markup += colors[span.color];
     markup += "\">";
-    appendEscaped(text.substr(span.begin, span.end - span.begin));
+    markup += StringUtils::escapeMarkup(text.substr(span.begin, span.end - span.begin));
     markup += "</span>";
     offset = span.end;
   }
-  appendEscaped(text.substr(offset));
+  markup += StringUtils::escapeMarkup(text.substr(offset));
   m_text->setText(markup, true);
 }
 

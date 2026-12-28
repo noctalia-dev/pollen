@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <string>
 
 namespace screenshot::annotate {
 
@@ -21,9 +22,11 @@ namespace screenshot::annotate {
 
     explicit CanvasGesture(RedrawCallback redrawActive);
 
-    // Returns the index of a new Text annotation that still needs its caret.
-    std::optional<std::size_t>
-    press(OutputSurface& surface, Document& document, const AnnotationToolState& tools, AnnotationPoint point);
+    // Text and numbers are set in `fontFamily`. Returns the index of a new Text annotation that still needs its caret.
+    std::optional<std::size_t> press(
+        OutputSurface& surface, Document& document, const AnnotationToolState& tools, const std::string& fontFamily,
+        AnnotationPoint point
+    );
     // `shiftHeld` snaps shapes to 45 degrees or a square.
     void motion(
         OutputSurface& surface, Document& document, const AnnotationToolState& tools, AnnotationPoint point,

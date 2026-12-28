@@ -1,7 +1,10 @@
+#include "core/files/resource_paths.h"
 #include "render/core/render_math.h"
 #include "render/text/cairo_text_renderer.h"
+#include "render/text/font_registry.h"
 #include "tests/test_check.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <numeric>
@@ -23,6 +26,11 @@ namespace {
   // Wrapping-boundary cache correctness: a cached measurement at one width must
   // not reuse metrics computed for a different width.
   void wrappingBoundaryCase(CairoTextRenderer& renderer) {
+    const auto uncached = [](std::string_view text, const TextFont& font, float maxWidth) {
+      CairoTextRenderer fresh;
+      fresh.initialize(nullptr, nullptr);
+      return fresh.measure({}, text, font, maxWidth, 3);
+    };
     constexpr std::string_view text =
         "Error: Error while parsing table header: expected a comment or whitespace, saw 't'";
     const TextFont font;
@@ -31,15 +39,12 @@ namespace {
 
     bool boundaryFound = false;
     for (const float delta : deltas) {
-      renderer.notifyFontConfigChanged();
-      const auto above = renderer.measure({}, text, font, naturalWidth + delta, 3);
-      renderer.notifyFontConfigChanged();
-      const auto expectedBelow = renderer.measure({}, text, font, naturalWidth - delta, 3);
+      const auto above = uncached(text, font, naturalWidth + delta);
+      const auto expectedBelow = uncached(text, font, naturalWidth - delta);
       if (above.lineCount == expectedBelow.lineCount) {
         continue;
       }
 
-      renderer.notifyFontConfigChanged();
       [[maybe_unused]] const auto cachedAbove = renderer.measure({}, text, font, naturalWidth + delta, 3);
       const auto cachedBelow = renderer.measure({}, text, font, naturalWidth - delta, 3);
       // The cached measurement below the boundary must not reuse metrics from above it.
@@ -211,6 +216,35 @@ namespace {
     );
     TEST_CHECK(wrapped.lineCount > 1);
   }
+
+  // Desktop font settings give sizes in points unless they say px, and may leave out either part.
+  void fontNameCase() {
+    const auto check = [](const std::string& name, std::string_view family, float pixels) {
+      const auto font = text::parseFontName(name);
+      TEST_CHECK(font.family == family);
+      TEST_NEAR(font.pixels, pixels, 0.01F);
+    };
+    check("Noto Sans Bold 12", "Noto Sans", 16.0F);
+    check("Noto Sans 14px", "Noto Sans", 14.0F);
+    check("Noto Sans", "Noto Sans", 0.0F);
+    check("", "", 0.0F);
+    check(text::fontName("Noto Sans", 15), "Noto Sans", 15.0F);
+  }
+
+  // A font registered while running replaces the fallback in the family list and in every cached measurement.
+  void registeredFontCase(CairoTextRenderer& renderer) {
+    const std::string family = "noctalia-tabler-icons";
+    const TextFont font{.size = 40.0F, .family = family};
+    const std::string icon = "\uea01";
+    TEST_CHECK(!std::ranges::contains(text::installedFontFamilies(), family));
+    const auto fontBefore = renderer.measureFont({}, font);
+    const auto textBefore = renderer.measure({}, icon, font);
+
+    TEST_CHECK(text::registerFontFile(paths::libraryAssetPath("fonts/pollen-tabler.ttf")) == family);
+    TEST_CHECK(std::ranges::contains(text::installedFontFamilies(), family));
+    TEST_CHECK(!sameMetrics(renderer.measureFont({}, font), fontBefore));
+    TEST_CHECK(!sameMetrics(renderer.measure({}, icon, font), textBefore));
+  }
 } // namespace
 
 int main() {
@@ -226,6 +260,8 @@ int main() {
   middleEllipsisSpacingCase(renderer, {.family = "Noto Sans"});
   inlineCodePaddingCase(renderer);
   fontFamiliesCase(renderer);
+  registeredFontCase(renderer);
+  fontNameCase();
   fractionalScaleResizeStabilityCase();
   return 0;
 }

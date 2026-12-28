@@ -110,7 +110,7 @@ namespace text {
       TilePlan current;
       current.yTopPx = 0;
 
-      PangoLayoutIter* iter = pango_layout_get_iter(layout);
+      g_autoptr(PangoLayoutIter) iter = pango_layout_get_iter(layout);
       do {
         PangoRectangle logical;
         pango_layout_iter_get_line_extents(iter, nullptr, &logical);
@@ -134,7 +134,6 @@ namespace text {
         slot.bottomPx = lineBottomPx;
         current.lines.push_back(slot);
       } while (pango_layout_iter_next_line(iter));
-      pango_layout_iter_free(iter);
 
       if (!current.lines.empty()) {
         plan.push_back(std::move(current));

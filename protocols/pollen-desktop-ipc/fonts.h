@@ -12,8 +12,5 @@ namespace pollen::desktop::ipc::fonts {
   inline constexpr int maxSize = 24;
   inline constexpr int defaultSize = 14;
 
-  // Logical pixels are independent of output scale.
-  constexpr double points(int pixels) { return pixels * 72.0 / 96.0; }
-
   inline std::string id(const char* key) { return std::string("shell.font.") + key; }
 } // namespace pollen::desktop::ipc::fonts

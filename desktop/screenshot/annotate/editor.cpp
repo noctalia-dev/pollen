@@ -621,7 +621,8 @@ namespace screenshot::annotate {
     }
 
     Document& doc = documentFor(inst);
-    if (const auto textIndex = m_gesture.press(inst, doc, m_tools.state(), point); textIndex.has_value()) {
+    const auto textIndex = m_gesture.press(inst, doc, m_tools.state(), m_renderContext->fontFamilies().regular, point);
+    if (textIndex.has_value()) {
       m_text.begin(inst, doc, *textIndex, m_wayland->textInputService());
       redrawActive(inst);
     }

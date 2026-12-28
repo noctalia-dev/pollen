@@ -49,6 +49,7 @@ public:
   // best-effort callers may ignore it, render paths must skip the frame.
   bool makeCurrent(RenderTarget& target);
   bool setTextFontFamily(std::string_view family, std::string_view monospace = {});
+  const text::FontFamilies& fontFamilies() const noexcept { return m_textRenderer.fontFamilies(); }
   // Default multiplier for every text size, for targets without their own (RenderTarget::setTextScale).
   // Clamped by clampTextScale(). Bumps the text metrics generation.
   void setTextScale(float scale);
@@ -56,7 +57,6 @@ public:
   // Clamps a text scale to [0.5, 3]; non-finite values become 1.
   static float clampTextScale(float scale) noexcept;
   void setTextBaseDirection(bool rtl);
-  void notifyFontConfigChanged();
 
   // Request that uploaded text- and icon-glyph textures be dropped and
   // re-rasterized. The drop is deferred to the next renderScene so it runs with
@@ -72,7 +72,8 @@ public:
   TextureManager& textureManager();
   void setAsyncTextureCache(AsyncTextureCache* cache) noexcept { m_asyncTextureCache = cache; }
   AsyncTextureCache* asyncTextureCache() const noexcept { return m_asyncTextureCache; }
-  std::uint64_t textMetricsGeneration() const noexcept { return m_textMetricsGeneration; }
+  // Changes whenever cached text measurements stop being valid, registerFontFile() included.
+  std::uint64_t textMetricsGeneration() const noexcept;
 
 private:
   friend class ScaledRenderer;

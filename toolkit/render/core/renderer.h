@@ -127,5 +127,4 @@ public:
     return {scale, scale};
   }
   virtual std::uint64_t textMetricsGeneration() const noexcept { return 0; }
-  virtual void notifyFontConfigChanged() {}
 };

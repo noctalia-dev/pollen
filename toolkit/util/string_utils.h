@@ -122,6 +122,9 @@ namespace StringUtils {
   // and "epaisseur" match. Turkish İ/ı become "i". Invalid UTF-8 falls back to toLower().
   std::string normalizeForSearch(std::string_view s);
 
+  // Plain text as Pango markup that shows it unchanged.
+  std::string escapeMarkup(std::string_view text);
+
   // Pango markup for plain text where `backticked` runs are code: the text is escaped and each pair of backticks
   // becomes `<tt>`, which labels draw as inline code. An unpaired backtick stays literal.
   std::string inlineCodeMarkup(std::string_view text);

@@ -54,7 +54,7 @@ namespace text {
       return;
     }
     std::ranges::sort(runs);
-    PangoAttrList* attrs = pango_attr_list_copy(parsed);
+    g_autoptr(PangoAttrList) attrs = pango_attr_list_copy(parsed);
     std::string text = pango_layout_get_text(layout);
     const int edge = static_cast<int>(kCodeEdge.size());
     // Replace the family after identifying <tt> runs and before inserting their padding.
@@ -84,7 +84,6 @@ namespace text {
     }
     pango_layout_set_text(layout, text.data(), static_cast<int>(text.size()));
     pango_layout_set_attributes(layout, attrs);
-    pango_attr_list_unref(attrs);
   }
 
   std::vector<std::pair<int, int>> inlineCodeRanges(PangoLayout* layout) {
