@@ -180,7 +180,7 @@ namespace pollen {
       plugins.checks("source", {}, {});
       plugins.page = "plugins";
       plugins.group = "enabled-plugins";
-      plugins.items("enabled", {});
+      plugins.items("enabled", {}).unlisted();
     }
 
     void recordingSettings(std::vector<Setting>& out) {

@@ -12,7 +12,7 @@ To use a plugin, start with [Add a plugin](../plugins.md). This page covers plug
 
 ## `[plugins]`
 
-To add a local plugin folder, open **Settings → Plugins → Add source**. You can update a Git source from its row. Local folders stay as you left them.
+Open **Settings → Plugins → Sources & Updates** to turn sources on or off and choose which Git sources update automatically. To add a local folder, run `pollen-msg plugin-source-add my-plugins path /absolute/path`. Pollen does not update local folders.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

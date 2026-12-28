@@ -14,11 +14,11 @@ Plugins give the desktop extra features. For example, a world clock lets you che
 
 ## Turn on a plugin
 
-1. Open **Settings → Plugins** and browse the **Plugin Store**.
-2. Open a plugin to read what it does and check its source. Only enable plugins from authors you trust.
-3. Turn on the plugin’s switch. If you see a gear beside the plugin, click it to change its settings.
+1. Open **Settings → Plugins** and search for a plugin or browse **All**.
+2. Select a plugin to read what it does and check its source. Plugins run code in your desktop session. Only enable plugins from authors you trust.
+3. Choose **Install and enable**. For a plugin already on your computer, choose **Enable**.
 
-If the switch is unavailable, the plugin may need a different version of Pollen.
+Pollen uses Git to download plugins. Choose **Refresh** to look for newly published plugins.
 
 ## Show it on the bar
 
@@ -26,4 +26,4 @@ Enabling a plugin makes its features available. If it provides a bar widget, ope
 
 ## Turn it off again
 
-Return to **Settings → Plugins** and turn off the switch. You can leave the source in place if you plan to use the plugin again.
+Open **Settings → Plugins → Installed**, select the plugin and choose **Disable**. Its files and settings stay on your computer so you can enable it again.

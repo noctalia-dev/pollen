@@ -1,0 +1,287 @@
+#include "app/shell_identity.h"
+#include "config/config_service.h"
+#include "core/application_identity.h"
+#include "core/deferred_call.h"
+#include "i18n/i18n_service.h"
+#include "ipc/ipc_service.h"
+#include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/community_plugins_json.h"
+#include "pollen-desktop-ipc/community_templates.h"
+#include "scripting/plugin_browser.h"
+#include "scripting/plugin_catalog.h"
+#include "scripting/plugin_manager.h"
+#include "scripting/plugin_registry.h"
+#include "scripting/plugin_source_paths.h"
+#include "test_check.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <expected>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <poll.h>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+  namespace fs = std::filesystem;
+  namespace cmd = pollen::desktop::ipc::cmd;
+  namespace wire = pollen::desktop::ipc::community;
+  using nlohmann::json;
+  using wire::State;
+
+  void writeFile(const fs::path& path, std::string_view text) {
+    fs::create_directories(path.parent_path());
+    std::ofstream file(path);
+    file << text;
+    file.close();
+    TEST_CHECK(file);
+  }
+
+  void recorder(const fs::path& root, std::string_view id = "test/recorder", std::string_view version = "1.0.0") {
+    writeFile(root / "recorder/tile.luau", "");
+    writeFile(
+        root / "recorder/plugin.toml",
+        std::format(
+            R"(
+id = "{}"
+name = "Recorder"
+version = "{}"
+plugin_api = 1
+author = "test"
+tags = []
+icon = "video"
+[[widget]]
+id = "tile"
+entry = "tile.luau"
+)",
+            id, version
+        )
+    );
+  }
+
+  const std::string future = R"(
+[[plugin]]
+id = "test/future"
+name = "Future"
+version = "2.0.0"
+plugin_api = 2
+)";
+
+  void checkRelease() {
+    const std::string revision(40, 'a');
+    const auto release = std::format(
+        R"(
+[[plugin.release]]
+plugin_api = 1
+version = "1.4.0"
+rev = "{}"
+)",
+        revision
+    );
+    const auto entries = scripting::parseCatalogToml(future + release, std::string(40, 'b'));
+    TEST_CHECK(entries.size() == 1);
+    const auto& entry = entries.front();
+    TEST_CHECK(entry.compatible && entry.heldBack && entry.version == "2.0.0");
+    TEST_CHECK(
+        entry.resolvedVersion == "1.4.0" && entry.resolvedRevision == revision && entry.resolvedPluginApiVersion == 1
+    );
+  }
+
+  wire::PluginCatalog catalog(IpcService& ipc, std::optional<bool> refresh = {}) {
+    json request{{"cmd", cmd::pluginCatalog}};
+    if (refresh) {
+      request[wire::kRefreshCatalog] = *refresh;
+    }
+    const auto reply = ipc.dispatch(request);
+    TEST_CHECK(reply);
+    return reply->get<wire::PluginCatalog>();
+  }
+
+  wire::PluginCatalog complete(IpcService& ipc) {
+    using namespace std::chrono;
+    const auto deadline = steady_clock::now() + seconds(3);
+    pollfd wake{DeferredCall::wakeFd(), POLLIN, 0};
+    auto result = catalog(ipc);
+    while (result.state == State::Loading) {
+      const auto remaining = ceil<milliseconds>(deadline - steady_clock::now()).count();
+      TEST_CHECK(remaining > 0 && poll(&wake, 1, static_cast<int>(remaining)) == 1);
+      DeferredCall::drainWakeFd();
+      for (auto& callback : DeferredCall::takePending()) {
+        callback();
+      }
+      result = catalog(ipc);
+    }
+    TEST_CHECK(!result.catalogId.empty());
+    return result;
+  }
+
+  const wire::PluginStatus& plugin(const wire::PluginCatalog& result, std::string_view id) {
+    const auto it = std::ranges::find(result.plugins, id, &wire::PluginStatus::id);
+    TEST_CHECK(it != result.plugins.end());
+    return *it;
+  }
+
+  void checkBrowser(const fs::path& root) {
+    const auto settings = root / "config/pollen/00-plugins.toml";
+    const auto selected = root / "selected";
+    recorder(root / "base", "test/recorder", "0.9.0");
+    recorder(selected);
+    recorder(root / "disabled", "test/hidden");
+    writeFile(root / "future/catalog.toml", future);
+    writeFile(settings, R"(
+[plugins]
+enabled = ["test/missing"]
+[[plugins.source]]
+name = "base"
+kind = "path"
+location = "~/base"
+[[plugins.source]]
+name = "local"
+kind = "path"
+location = "~/selected"
+[[plugins.source]]
+name = "future"
+kind = "path"
+location = "~/future"
+[[plugins.source]]
+name = "disabled"
+kind = "path"
+location = "~/disabled"
+enabled = false
+)");
+    ConfigService config;
+    config.forceReload();
+    const auto& sources = config.config().plugins.sources;
+    TEST_CHECK(sources.size() == 4 && std::ranges::all_of(sources, [](const auto& source) {
+                 return source.kind == PluginSourceKind::Path;
+               }));
+    scripting::PluginManager manager(config);
+    config.addReloadCallback([&] { manager.refresh(); });
+    manager.refresh();
+    scripting::PluginBrowser browser(config, manager);
+    IpcService ipc;
+    browser.registerIpc(ipc);
+    const auto& registry = scripting::PluginRegistry::instance();
+    const auto change = [&](const wire::PluginCatalog& snapshot, bool enabled,
+                            const std::string& id = "test/recorder") {
+      json request = wire::PluginChange{id, snapshot.catalogId, enabled};
+      request["cmd"] = cmd::pluginSetEnabled;
+      return ipc.dispatch(request);
+    };
+
+    TEST_CHECK(catalog(ipc, false).state == State::Loading);
+    const auto first = complete(ipc);
+    TEST_CHECK(first.state == State::Ready && first.plugins.size() == 2 && first.failedSources.empty());
+    const auto& row = plugin(first, "test/recorder");
+    TEST_CHECK(row.source == "local" && !row.local && !row.official && !row.git);
+    TEST_CHECK(row.author == "test" && row.version == "1.0.0" && row.resolvedVersion == row.version);
+    TEST_CHECK(row.compatible && row.materialized && !row.enabled && !registry.hasEntry("test/recorder:tile"));
+    const auto& incompatible = plugin(first, "test/future");
+    TEST_CHECK(!incompatible.compatible && !incompatible.heldBack && !incompatible.materialized);
+    TEST_CHECK(change(first, true, "test/future") == std::unexpected(wire::kPluginUnavailable));
+    TEST_CHECK(change(first, true, "../bad") == std::unexpected(wire::kInvalidPluginChange));
+    TEST_CHECK(
+        ipc.dispatch(
+            {{"cmd", cmd::pluginSetEnabled}, {"id", row.id}, {"catalogId", first.catalogId}, {"enabled", "true"}}
+        )
+        == std::unexpected(wire::kInvalidPluginChange)
+    );
+    TEST_CHECK(!ipc.dispatch({{"cmd", cmd::pluginCatalog}, {wire::kRefreshCatalog, 1}}));
+
+    fs::remove_all(root / "future");
+    TEST_CHECK(catalog(ipc, true).state == State::Loading);
+    const auto reviewed = complete(ipc);
+    TEST_CHECK(reviewed.state == State::Ready && reviewed.plugins.size() == 1);
+    TEST_CHECK(reviewed.failedSources == std::vector<std::string>{"future"});
+    TEST_CHECK(change(first, true) == std::unexpected(wire::kPluginCatalogChanged));
+    TEST_CHECK(change(reviewed, true) == true);
+    TEST_CHECK(catalog(ipc).state == State::Loading && !registry.hasEntry("test/recorder:tile"));
+    TEST_CHECK(change(reviewed, true) == std::unexpected(wire::kPluginBusy));
+    const auto enabled = complete(ipc);
+    TEST_CHECK(plugin(enabled, row.id).enabled && plugin(enabled, row.id).materialized);
+    TEST_CHECK(registry.hasEntry("test/recorder:tile") && registry.findPluginDir(row.id) == selected / "recorder");
+    config.forceReload();
+    TEST_CHECK(std::ranges::contains(config.config().plugins.enabled, row.id));
+    TEST_CHECK(std::ranges::contains(config.config().plugins.enabled, "test/missing"));
+    TEST_CHECK(change(enabled, false) == true);
+    const auto disabled = complete(ipc);
+    config.forceReload();
+    TEST_CHECK(config.config().plugins.enabled == std::vector<std::string>{"test/missing"});
+    TEST_CHECK(!registry.hasEntry("test/recorder:tile") && fs::exists(selected / "recorder/plugin.toml"));
+    TEST_CHECK(!plugin(disabled, row.id).enabled && plugin(disabled, row.id).materialized);
+
+    // A lower-priority copy must not become a fallback when the reviewed manifest changes.
+    recorder(selected, "other/recorder");
+    TEST_CHECK(change(disabled, true) == true);
+    const auto failed = complete(ipc);
+    TEST_CHECK(!plugin(failed, row.id).enabled && !registry.hasEntry("test/recorder:tile"));
+    TEST_CHECK(config.config().plugins.enabled == std::vector<std::string>{"test/missing"});
+    TEST_CHECK(change(failed, false, "test/missing") == true);
+    const auto removed = complete(ipc);
+    config.forceReload();
+    TEST_CHECK(config.config().plugins.enabled.empty());
+
+    const auto local = scripting::plugin_paths::localSourceRoot();
+    TEST_CHECK(scripting::plugin_paths::pathIsInside(local, root));
+    recorder(local);
+    TEST_CHECK(change(removed, true) == true);
+    const auto shadowed = complete(ipc);
+    TEST_CHECK(plugin(shadowed, row.id).local && config.config().plugins.enabled.empty());
+    fs::remove_all(local);
+    TEST_CHECK(catalog(ipc, true).state == State::Loading);
+    const auto original = complete(ipc);
+    TEST_CHECK(change(original, true) == true);
+    writeFile(settings, R"(
+[[plugins.source]]
+name = "base"
+kind = "path"
+location = "~/base"
+)");
+    config.forceReload();
+    const auto changed = complete(ipc);
+    TEST_CHECK(!plugin(changed, row.id).enabled && config.config().plugins.enabled.empty());
+    TEST_CHECK(change(original, true) == std::unexpected(wire::kPluginCatalogChanged));
+    writeFile(root / "base/catalog.toml", "# Empty catalog\n");
+    TEST_CHECK(catalog(ipc, true).state == State::Loading);
+    const auto empty = complete(ipc);
+    TEST_CHECK(empty.state == State::Ready && empty.plugins.empty() && empty.failedSources.empty());
+    fs::remove_all(root / "base");
+    TEST_CHECK(catalog(ipc, true).state == State::Loading);
+    const auto missing = complete(ipc);
+    TEST_CHECK(missing.state == State::Failed && missing.failedSources == std::vector<std::string>{"base"});
+
+    recorder(local);
+    recorder(root / "base", "test/recorder", "0.9.0");
+    writeFile(root / "config/pollen/01-offline.toml", "[shell]\noffline_mode = true\n");
+    config.forceReload();
+    const auto offline = complete(ipc);
+    TEST_CHECK(offline.state == State::Offline && offline.plugins.size() == 1 && plugin(offline, row.id).local);
+    TEST_CHECK(plugin(offline, row.id).version == "1.0.0");
+  }
+} // namespace
+
+int main() {
+  auto tmp = (fs::temp_directory_path() / "pollen-plugin-browser-XXXXXX").string();
+  TEST_CHECK(::mkdtemp(tmp.data()));
+  const fs::path root(tmp);
+  ::setenv("GSETTINGS_BACKEND", "memory", 1);
+  ::setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/dev/null", 1);
+  ::setenv("HOME", root.c_str(), 1);
+  ::setenv("XDG_RUNTIME_DIR", root.c_str(), 1);
+  ::setenv("XDG_CONFIG_HOME", (root / "config").c_str(), 1);
+  ::setenv("XDG_CONFIG_DIRS", (root / "sys").c_str(), 1);
+  ::setenv("XDG_CACHE_HOME", (root / "cache").c_str(), 1);
+  ::setenv("XDG_DATA_HOME", (root / "data").c_str(), 1);
+  ::setenv("XDG_STATE_HOME", (root / "state").c_str(), 1);
+  setApplicationIdentity(shellApplicationIdentity());
+  i18n::Service::instance().init("en");
+  checkRelease();
+  checkBrowser(root);
+  fs::remove_all(root);
+}

@@ -402,6 +402,7 @@ void Application::initIpc() {
         );
       }
   );
+  m_pluginBrowser.registerIpc(m_ipcService);
   m_ipcService.bind(pollen::desktop::cli::msg::pluginList, [this](const IpcService::Args&) -> IpcService::Result {
     auto plugins = nlohmann::json::array();
     // IPC runs on the main loop, so do not clone or lazy-fetch catalog entries.

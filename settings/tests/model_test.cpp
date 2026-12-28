@@ -909,6 +909,12 @@ int main() {
   TEST_CHECK(setting("bar.position").control == Control::Segmented);
   TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
   TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);
+  TEST_CHECK(page("plugins").inlineSection());
+  for (const auto* query : {"install plugins", "get plugins"}) {
+    const auto hits = search(query, {}, false);
+    TEST_CHECK(!hits.empty() && hits.front().pageId == "plugins" && hits.front().settingId.empty());
+    TEST_CHECK(!std::ranges::contains(hits, "plugins.enabled", &SearchHit::settingId));
+  }
   const auto homeHits = search("Home layout");
   TEST_CHECK(std::ranges::contains(homeHits, "control_center.home_left", &SearchHit::settingId));
   TEST_CHECK(!std::ranges::contains(homeHits, "control_center.home_right", &SearchHit::settingId));

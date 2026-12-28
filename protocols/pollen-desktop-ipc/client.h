@@ -3,6 +3,7 @@
 #include "audio.h"
 #include "bluetooth.h"
 #include "community_palettes.h"
+#include "community_plugins.h"
 #include "community_templates.h"
 #include "gtk.h"
 #include "lock_appearance.h"
@@ -78,6 +79,10 @@ namespace pollen::desktop::ipc {
   communityTemplates(std::string_view socket, Deadline deadline, bool refresh = false);
   std::expected<community::TemplateReview, std::string>
   communityTemplate(std::string_view socket, std::string_view id, Deadline deadline);
+  // Send false on open, true for an explicit refresh, and omit while polling.
+  std::expected<community::PluginCatalog, std::string>
+  pluginCatalog(std::string_view socket, Deadline deadline, std::optional<bool> refresh = {});
+  Reply pluginSetEnabled(std::string_view socket, const community::PluginChange& change, Deadline deadline);
   Reply syncPointer(std::string_view socket, gtk::PointerChanges changes, Deadline deadline);
   std::expected<gtk::Catalog, std::string> gtkThemes(std::string_view socket, Deadline deadline);
   std::expected<qt::Catalog, std::string> qtColorSchemes(std::string_view socket, Deadline deadline);

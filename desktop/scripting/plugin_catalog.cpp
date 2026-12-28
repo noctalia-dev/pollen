@@ -309,7 +309,7 @@ namespace scripting {
     // Browse the freshest catalog: when a prior fetch left FETCH_HEAD ahead of the
     // applied HEAD, read the catalog there so newly published plugins are listed.
     // Return the exact chosen revision so later file reads/exports use the same tree.
-    // The fetch itself is throttled and off-thread in PluginManager::fetchStaleCatalogs.
+    // The browser throttles fetches and performs them off the main thread.
     const auto head = plugin_git::headRevision(dest);
     if (!head || head.out.empty()) {
       return {

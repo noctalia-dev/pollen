@@ -879,7 +879,7 @@
           "title": "Connections"
         },
         "extensions": {
-          "summary": "Turn plugins on or off and choose where they come from.",
+          "summary": "Browse, install and manage desktop plugins.",
           "title": "Plugins"
         },
         "input": {
@@ -1169,13 +1169,9 @@
           "summary": "Choose where plugins come from and when they update.",
           "title": "Sources & Updates"
         },
-        "plugin-store": {
-          "summary": "Not available yet. Plugins will be listed here once the Pollen desktop provides a plugin catalog.",
-          "title": "Get plugins"
-        },
         "plugins": {
-          "summary": "Turn installed plugins on or off.",
-          "title": "Installed"
+          "summary": "Browse, install and manage desktop plugins.",
+          "title": "Plugins"
         },
         "pointer": {
           "summary": "Pointer speed, buttons, scrolling and focus.",
@@ -1513,6 +1509,60 @@
       "search": "Search palettes",
       "title": "Community palettes",
       "title-custom": "Custom palettes"
+    },
+    "plugins": {
+      "all": "All",
+      "available": "Available",
+      "busy": "Desktop is busy with another plugin. Try again shortly.",
+      "by": "By {author}",
+      "change-failed": "The plugin change didn’t take effect. Try again.",
+      "changed": "The plugin catalog changed. Review the plugin again.",
+      "custom": "Custom source: {name}",
+      "dependencies": "Dependencies",
+      "deprecated": "The author has marked this plugin as deprecated.",
+      "details": "Plugin details",
+      "disable": "Disable",
+      "disabled": "Disabled",
+      "disabled-notice": "Plugin disabled.",
+      "disabling": "Disabling…",
+      "disconnected": "Could not reach Pollen Desktop.",
+      "empty": "No plugins in the enabled sources",
+      "enable": "Enable",
+      "enabled": "Enabled",
+      "enabled-notice": "Plugin enabled.",
+      "enabling": "Enabling…",
+      "failed": "Could not load the plugin catalog.",
+      "failed-sources": "Could not refresh these sources: {sources}",
+      "get": "Get plugins",
+      "git-missing": "Install Git to download plugins",
+      "held-back": "Version {latest} needs a newer plugin API ({api}). Desktop can use version {version} instead.",
+      "id": "Plugin ID",
+      "incompatible": "Incompatible",
+      "install": "Install and enable",
+      "installed": "Installed",
+      "installed-version": "Installed version",
+      "installing": "Installing…",
+      "invalid": "Desktop rejected the plugin change.",
+      "license": "License",
+      "loading": "Loading plugins…",
+      "local": "Local",
+      "missing": "This enabled plugin is missing from the available sources. You can still disable it.",
+      "no-longer-available": "This plugin is no longer available.",
+      "no-matches": "No matching plugins",
+      "none-installed": "No plugins installed",
+      "official": "Official",
+      "offline": "Offline mode is on. Git downloads are paused.",
+      "refresh": "Refresh",
+      "retained": "Disabling this plugin keeps its files and settings.",
+      "save-failed": "Desktop could not save the plugin selection.",
+      "search": "Search plugins",
+      "source": "Source",
+      "target": "Version to enable",
+      "trust": "Plugins run code in your desktop session. Only enable plugins from authors you trust.",
+      "unavailable": "Unavailable",
+      "unconfirmed": "Could not confirm the change. Refresh to check the plugin.",
+      "unsupported": "No release of this plugin supports the plugin API in this version of Pollen Desktop.",
+      "version": "Version"
     },
     "picker": {
       "browse": "Browse…",

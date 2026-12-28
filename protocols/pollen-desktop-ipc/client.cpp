@@ -5,10 +5,12 @@
 #include "calendar.h"
 #include "commands.h"
 #include "community_palettes_json.h"
+#include "community_plugins_json.h"
 #include "community_templates_json.h"
 #include "gtk_json.h"
 #include "ipc/exchange.h"
 #include "network_json.h"
+#include "plugin_id.h"
 #include "qt_json.h"
 #include "request.h"
 
@@ -21,6 +23,7 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <unordered_set>
 
 namespace pollen::desktop::ipc {
   namespace {
@@ -276,6 +279,35 @@ namespace pollen::desktop::ipc {
     return queryObject<community::TemplateReview>(
         socket, {{"cmd", cmd::communityTemplate}, {community::kTemplateId, id}}, deadline, "Invalid community template"
     );
+  }
+
+  std::expected<community::PluginCatalog, std::string>
+  pluginCatalog(std::string_view socket, Deadline deadline, std::optional<bool> refresh) {
+    json request{{"cmd", cmd::pluginCatalog}};
+    if (refresh) {
+      request[community::kRefreshCatalog] = *refresh;
+    }
+    constexpr auto invalid = "Invalid plugin catalog";
+    auto result = queryObject<community::PluginCatalog>(socket, request, deadline, invalid);
+    if (result) {
+      if ((result->state == community::State::Ready || result->state == community::State::Offline)
+          && result->catalogId.empty()) {
+        return std::unexpected(invalid);
+      }
+      std::unordered_set<std::string_view> ids;
+      for (const auto& plugin : result->plugins) {
+        if (!isValidPluginId(plugin.id) || plugin.name.empty() || !ids.insert(plugin.id).second) {
+          return std::unexpected(invalid);
+        }
+      }
+    }
+    return result;
+  }
+
+  Reply pluginSetEnabled(std::string_view socket, const community::PluginChange& change, Deadline deadline) {
+    json request = change;
+    request["cmd"] = cmd::pluginSetEnabled;
+    return query(socket, request, deadline, json::value_t::boolean, true);
   }
 
   Reply syncPointer(std::string_view socket, gtk::PointerChanges changes, Deadline deadline) {

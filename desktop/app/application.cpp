@@ -194,9 +194,7 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
       reloadPluginPanels();
       reloadPluginLayers();
     });
-    // A git-source enable exports on a worker thread; redraw the plugins list so the
-    // row swaps between its spinner and toggle as the export starts and finishes.
-    m_pluginManager.setOnSourceUpdated([](const std::string& /*sourceName*/) {});
+    m_pluginManager.setOnSourceUpdated([this](const std::string&) { m_pluginBrowser.invalidate(); });
     m_pluginManager.setOnEnabled([this](std::string_view pluginId) { m_pluginServiceHost.enablePlugin(pluginId); });
   });
   runStartupPhase("initIpc", [this] { initIpc(); });

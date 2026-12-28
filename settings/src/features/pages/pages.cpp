@@ -47,6 +47,13 @@ namespace pollen {
       : m_page(std::move(page)), m_host(host), m_layouts(m_page, m_host.controls) {}
 
   void Pages::build(Flex& content, bool refreshed) {
+    const auto& location = m_page.navigation.location();
+    m_plugins.setVisible(
+        location.domain == page("plugins").domain
+        && location.page.empty()
+        && m_page.navigation.query().empty()
+        && !m_host.appPicker.isOpen()
+    );
     if (!m_page.navigation.query().empty()) {
       results(content);
     } else if (m_host.appPicker.isOpen()) {
@@ -55,7 +62,6 @@ namespace pollen {
       domainHub(content);
     } else {
       detail(content, refreshed);
-      const auto& location = m_page.navigation.location();
       if (location.page == location.domain) {
         for (const auto& p : pages()) {
           if (p.domain == location.domain && p.id != location.page && p.inlineSection()) {
@@ -269,6 +275,10 @@ namespace pollen {
   }
 
   void Pages::addInlineSection(Flex& content, const Page& p) {
+    if (p.extra == PageExtra::Plugins) {
+      m_plugins.build(content);
+      return;
+    }
     std::vector<const Setting*> fields;
     for (const auto& s : settings()) {
       if (s.page == p.id && s.listed) {

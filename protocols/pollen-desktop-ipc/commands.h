@@ -47,6 +47,8 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view customPalettes = "custom-palettes";
   inline constexpr std::string_view communityTemplates = "community-templates";
   inline constexpr std::string_view communityTemplate = "community-template";
+  inline constexpr std::string_view pluginCatalog = "plugin-catalog";
+  inline constexpr std::string_view pluginSetEnabled = "plugin-set-enabled";
   inline constexpr std::string_view configDump = "config-dump";
   inline constexpr std::string_view configOverrides = "config-overrides";
   inline constexpr std::string_view configReload = "config-reload";

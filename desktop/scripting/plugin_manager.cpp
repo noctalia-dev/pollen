@@ -6,6 +6,7 @@
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
 #include "scripting/plugin_api.h"
+#include "scripting/plugin_browser.h"
 #include "scripting/plugin_catalog.h"
 #include "scripting/plugin_exit_reason.h"
 #include "scripting/plugin_git.h"
@@ -205,7 +206,7 @@ namespace scripting {
 
     MaterializeResult materializeGitPlugin(
         const PluginSourceConfig& source, const std::filesystem::path& repoRoot, std::string_view rev,
-        std::string_view pluginId, bool requireCompatible = false
+        std::string_view pluginId, bool requireCompatible = false, std::string_view expectedVersion = {}
     ) {
       const auto subdir = pluginSubdirFromId(pluginId);
       if (!subdir.has_value()) {
@@ -244,6 +245,10 @@ namespace scripting {
       if (manifest->id != pluginId) {
         cleanupTmp();
         return materializeFailure("manifest id '" + manifest->id + "' does not match requested id");
+      }
+      if (!expectedVersion.empty() && manifest->version != expectedVersion) {
+        cleanupTmp();
+        return materializeFailure("manifest version does not match reviewed release");
       }
       if (requireCompatible && !supportsPluginApiVersion(manifest->pluginApiVersion)) {
         std::string error = "plugin '"
@@ -315,12 +320,6 @@ namespace scripting {
       );
     }
 
-    // Version string of the exported (installed) copy on disk, or empty if absent.
-    std::string materializedPluginVersion(const PluginSourceConfig& source, std::string_view pluginId) {
-      std::string error;
-      const auto manifest = parsePluginManifest(materializedPluginDir(source, pluginId) / "plugin.toml", &error);
-      return manifest.has_value() ? manifest->version : std::string{};
-    }
   } // namespace
 
   void applyPluginSourcesToRegistry(PluginRegistry& registry, const PluginsConfig& plugins) {
@@ -500,7 +499,8 @@ namespace scripting {
     }
   }
 
-  EnableResult PluginManager::enable(std::string_view pluginId) {
+  EnableResult
+  PluginManager::enable(std::string_view pluginId, const pollen::desktop::ipc::community::PluginStatus* reviewed) {
     const std::string id(pluginId);
     if (!isValidPluginId(id)) {
       return {.ok = false, .error = "invalid plugin id '" + id + "' (expected author/plugin)"};
@@ -510,35 +510,53 @@ namespace scripting {
       return {.ok = false, .error = "invalid plugin id '" + id + "' (expected author/plugin)"};
     }
 
-    // Resolving the offering source can clone a git source's catalog, and a git export
-    // lazy-fetches blobs from the blobless clone — both network-bound. Do ALL of it on a
-    // worker so the UI thread never blocks; isEnabling(id) drives the row spinner until
-    // it lands, then persist + refresh on the main thread. Path / local-dev plugins go
-    // through the same worker (fast, no network).
+    struct Offering {
+      PluginSourceConfig source;
+      CatalogEntry entry;
+    };
+    std::optional<Offering> offering;
+    if (reviewed) {
+      auto source = reviewed->local
+          ? std::optional{PluginSourceConfig{
+                .kind = PluginSourceKind::Path, .name = "local", .location = plugin_paths::localSourceRoot().string()
+            }}
+          : findSource(reviewed->source);
+      if (!source || !source->enabled || reviewed->id != id || !reviewed->compatible) {
+        return {.error = pollen::desktop::ipc::community::kPluginUnavailable};
+      }
+      offering = Offering{
+          .source = std::move(*source),
+          .entry = {
+              .id = id,
+              .version = reviewed->latestVersion,
+              .pluginApiVersion = reviewed->latestPluginApiVersion,
+              .resolvedRevision = reviewed->resolvedRevision,
+              .resolvedVersion = reviewed->resolvedVersion,
+              .heldBack = reviewed->heldBack
+          }
+      };
+    }
     if (!m_enabling.insert(id).second) {
-      return {.ok = true, .error = {}}; // already in flight
+      return {.ok = true, .error = {}};
     }
     if (m_onEnablingChanged) {
       m_onEnablingChanged();
     }
 
     auto sources = m_config.config().plugins.sources;
-    std::thread([this, id, subdir = *subdir, sources = std::move(sources)] mutable {
+    std::thread([this, id, subdir = *subdir, sources = std::move(sources), offering = std::move(offering)] mutable {
       const auto started = std::chrono::steady_clock::now();
-      // Highest precedence wins; skip disabled sources — the registry never scans them.
-      struct Offering {
-        PluginSourceConfig source;
-        CatalogEntry entry;
-      };
-      std::optional<Offering> offering;
-      for (const auto& source : std::views::reverse(sources)) {
-        if (!source.enabled) {
-          continue;
-        }
-        const auto catalog = discoverCatalog(source, CatalogAccess::Network);
-        if (const auto* entry = findCatalogEntry(catalog.entries, id); entry != nullptr) {
-          offering = Offering{.source = source, .entry = *entry};
-          break;
+      const bool pinned = offering.has_value();
+      if (!pinned) {
+        for (const auto& source : std::views::reverse(sources)) {
+          if (!source.enabled) {
+            continue;
+          }
+          const auto catalog = discoverCatalog(source, CatalogAccess::Network);
+          if (const auto* entry = findCatalogEntry(catalog.entries, id); entry != nullptr) {
+            offering = Offering{.source = source, .entry = *entry};
+            break;
+          }
         }
       }
 
@@ -558,8 +576,10 @@ namespace scripting {
             error = "cannot prepare source cache: " + prepared.err;
           } else {
             logHeldBack(offering->source, offering->entry);
-            auto materialized =
-                materializeGitPlugin(offering->source, repoRoot, offering->entry.resolvedRevision, id, true);
+            auto materialized = materializeGitPlugin(
+                offering->source, repoRoot, offering->entry.resolvedRevision, id, true,
+                pinned ? std::string_view(offering->entry.resolvedVersion) : std::string_view{}
+            );
             ok = materialized && materialized.manifest.id == id;
             incompatible = materialized.incompatible;
             timedOut = materialized.timedOut;
@@ -571,6 +591,8 @@ namespace scripting {
         const auto manifest = parsePluginManifest(sourceRootFor(offering->source) / subdir / "plugin.toml", &error);
         if (manifest.has_value() && manifest->id != id) {
           error = "manifest id '" + manifest->id + "' does not match requested id";
+        } else if (manifest && pinned && manifest->version != offering->entry.resolvedVersion) {
+          error = "manifest version does not match reviewed release";
         } else if (manifest.has_value() && !supportsPluginApiVersion(manifest->pluginApiVersion)) {
           incompatible = true;
           pluginApiVersion = manifest->pluginApiVersion;
@@ -583,12 +605,29 @@ namespace scripting {
         error = "no plugin '" + id + "' found in any source";
       }
 
+      if (ok && pinned) {
+        // A higher-priority copy can shadow the reviewed source even if its catalog omits this ID.
+        PluginRegistry preview;
+        PluginsConfig selection;
+        selection.sources = std::move(sources);
+        selection.enabled.push_back(id);
+        applyPluginSourcesToRegistry(preview, selection);
+        sources = std::move(selection.sources);
+        if (preview.findPluginDir(id) != sourceRootFor(offering->source) / subdir) {
+          ok = false;
+          error = pollen::desktop::ipc::community::kPluginCatalogChanged;
+        }
+      }
       const double elapsedMs =
           std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
 
       DeferredCall::callLater([this, id, ok, incompatible, timedOut, elapsedMs, pluginApiVersion,
-                               error = std::move(error)] mutable {
+                               sources = std::move(sources), pinned, error = std::move(error)] mutable {
         m_enabling.erase(id);
+        if (ok && pinned && sources != m_config.config().plugins.sources) {
+          ok = false;
+          error = pollen::desktop::ipc::community::kPluginCatalogChanged;
+        }
         if (ok) {
           kLog.info("enabling plugin '{}' (resolved + exported in {:.0F}ms)", id, elapsedMs);
           const bool wasEnabled = std::ranges::contains(m_config.config().plugins.enabled, id);
@@ -692,89 +731,8 @@ namespace scripting {
     refresh();
   }
 
-  std::vector<PluginStatus> PluginManager::list(CatalogAccess access) const {
-    return list(m_config.config().plugins, access);
-  }
-
-  std::vector<PluginStatus> PluginManager::list(const PluginsConfig& plugins, CatalogAccess access) const {
-    const std::unordered_set<std::string> enabledSet(plugins.enabled.begin(), plugins.enabled.end());
-
-    std::vector<PluginStatus> out;
-    // A plugin id is canonical: if the same id ships from more than one source, only
-    // the highest-precedence copy runs (local data dir > later user source > earlier
-    // > built-in default), so the catalog shows one row per id from that same source.
-    // Visit highest precedence first and keep the first seen; the GUI re-sorts anyway.
-    std::unordered_set<std::string> seen;
-    const auto collect = [&](const std::string& sourceName, const CatalogResult& catalog,
-                             const PluginSourceConfig& source) {
-      for (const auto& entry : catalog.entries) {
-        if (!seen.insert(entry.id).second) {
-          continue;
-        }
-        bool onDisk = source.kind == PluginSourceKind::Path;
-        if (source.kind == PluginSourceKind::Git) {
-          const auto subdir = pluginSubdirFromId(entry.id);
-          if (subdir.has_value()) {
-            const auto root = plugin_paths::gitMaterializedRoot(source);
-            onDisk = !root.empty() && std::filesystem::exists(root / *subdir);
-          }
-        }
-        const bool isEnabled = enabledSet.contains(entry.id);
-        // For git sources, `entry` reflects the fetched catalog (FETCH_HEAD); an
-        // enabled+exported plugin whose on-disk manifest no longer matches it has a
-        // newer release waiting to be applied via update().
-        const bool updateAvailable = source.kind == PluginSourceKind::Git
-            && isEnabled
-            && onDisk
-            && entry.compatible
-            && !materializedPluginMatchesCatalog(source, entry.id, entry);
-        // Show the installed version on the row; the resolved version is the target we'd
-        // update to. Not-yet-installed rows have no exported copy, so fall back to the
-        // resolved version.
-        std::string installedVersion;
-        if (source.kind == PluginSourceKind::Git && onDisk) {
-          installedVersion = materializedPluginVersion(source, entry.id);
-        }
-        out.push_back(
-            PluginStatus{
-                .id = entry.id,
-                .name = entry.name,
-                .version = installedVersion.empty() ? entry.resolvedVersion : installedVersion,
-                .availableVersion = updateAvailable ? entry.resolvedVersion : std::string{},
-                .icon = entry.icon,
-                .description = entry.description,
-                .license = entry.license,
-                .dependencies = entry.dependencies,
-                .source = sourceName,
-                .compatible = entry.compatible,
-                .deprecated = entry.deprecated,
-                .enabled = isEnabled,
-                .materialized = onDisk,
-                .updateAvailable = updateAvailable,
-                .heldBack = entry.heldBack,
-                .latestVersion = entry.heldBack ? entry.version : std::string{},
-                .latestPluginApiVersion = entry.heldBack ? entry.pluginApiVersion : 0,
-            }
-        );
-      }
-    };
-
-    if (const std::string data = FileUtils::dataDir(); !data.empty()) {
-      PluginSourceConfig localSource{
-          .kind = PluginSourceKind::Path,
-          .name = "local",
-          .location = (std::filesystem::path(data) / "plugins").string()
-      };
-      collect("local", discoverCatalog(localSource, access), localSource);
-    }
-    // Reverse config order: a later user source outranks earlier ones and the defaults.
-    for (const auto& source : std::views::reverse(plugins.sources)) {
-      if (!source.enabled) {
-        continue;
-      }
-      collect(source.name, discoverCatalog(source, access), source);
-    }
-    return out;
+  std::vector<pollen::desktop::ipc::community::PluginStatus> PluginManager::list(CatalogAccess access) const {
+    return buildPluginCatalog(m_config.config().plugins, access).plugins;
   }
 
   void PluginManager::addSource(const PluginSourceConfig& source) {
@@ -956,7 +914,7 @@ namespace scripting {
         if (sourceRevisionChanged) {
           kLog.info("updated source '{}' -> {}", sourceName, newRev);
           if (m_onSourceUpdated) {
-            m_onSourceUpdated(sourceName); // stale store thumbnails/READMEs re-fetch at the new HEAD
+            m_onSourceUpdated(sourceName);
           }
         } else if (materialized) {
           kLog.info("reconciled source '{}' at {}", sourceName, newRev);
@@ -972,39 +930,6 @@ namespace scripting {
         }
       });
     }).detach();
-  }
-
-  void PluginManager::fetchStaleCatalogs(const PluginsConfig& plugins) {
-    // Newly published plugins only become browsable after a fetch advances FETCH_HEAD;
-    // throttle so repeated store opens don't hit the network every time.
-    constexpr auto kThrottle = std::chrono::minutes(15);
-    const auto now = std::chrono::steady_clock::now();
-    std::error_code ec;
-    for (const auto& source : plugins.sources) {
-      if (source.kind != PluginSourceKind::Git || !source.enabled) {
-        continue;
-      }
-      {
-        const std::scoped_lock lock(m_browseFetchMutex);
-        const auto it = m_lastBrowseFetch.find(source.name);
-        if (it != m_lastBrowseFetch.end() && now - it->second < kThrottle) {
-          continue;
-        }
-        m_lastBrowseFetch[source.name] = now;
-      }
-      const std::filesystem::path repoRoot = plugin_paths::gitRepoRoot(source);
-      if (repoRoot.empty() || !std::filesystem::exists(repoRoot / ".git", ec)) {
-        continue; // nothing cloned yet; discoverCatalog clones on first browse
-      }
-      auto sourceLock = plugin_source_locks::acquire(source.name);
-      if (const auto prepared = plugin_git::ensureRepo(repoRoot, source.location); !prepared) {
-        kLog.warn("browse fetch '{}': cannot prepare source cache: {}", source.name, prepared.err);
-        continue;
-      }
-      if (const auto fetched = plugin_git::fetch(repoRoot); !fetched) {
-        kLog.warn("browse fetch '{}' failed: {}", source.name, fetched.err);
-      }
-    }
   }
 
   void PluginManager::updateAutoUpdateScope(PluginAutoUpdateMode mode) {

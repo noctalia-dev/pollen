@@ -128,7 +128,8 @@ namespace pollen {
     Login,
     Sound,
     Network,
-    Bluetooth
+    Bluetooth,
+    Plugins
   };
 
   struct Page {

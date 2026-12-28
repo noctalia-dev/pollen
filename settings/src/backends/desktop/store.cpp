@@ -208,8 +208,12 @@ namespace pollen::desktop {
       model.palettes = paletteNames(m_socket);
       model.builtinTemplates = builtinTemplates(m_socket);
     }
+    const auto& sources = atPath(snapshot.effective, "plugins.source");
+    if (sources != atPath(m_snapshot.effective, "plugins.source")) {
+      ++m_pluginSourceRevision;
+    }
     model.pluginSources.clear();
-    for (const auto& source : atPath(snapshot.effective, "plugins.source")) {
+    for (const auto& source : sources) {
       const auto& name = lookup(source, "name");
       if (name.is_string()) {
         model.pluginSources.push_back(name.get<std::string>());
@@ -349,6 +353,9 @@ namespace pollen::desktop {
           }
           // Keep unrelated edits visible to the next refresh (desktop_store_test).
           for (const auto& [key, _] : edits) {
+            if (key == "plugins.source") {
+              ++m_pluginSourceRevision;
+            }
             patch(m_snapshot.overrides, key, atPath(current->overrides, key));
             patch(m_snapshot.effective, key, atPath(current->effective, key));
             saved.push_back(key);

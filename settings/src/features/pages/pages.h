@@ -3,6 +3,7 @@
 #include "app/page_host.h"
 #include "features/login/login_page.h"
 #include "features/pages/layout_picker.h"
+#include "features/plugins/plugins_page.h"
 #include "model/model.h"
 #include "render/scene/node.h"
 
@@ -75,6 +76,7 @@ namespace pollen {
     PagesHost m_host;
     LayoutPicker m_layouts;
     LoginPage m_login{m_page};
+    PluginsPage m_plugins{m_page};
     std::vector<std::pair<const Page*, Button*>> m_resetButtons;
   };
 } // namespace pollen

@@ -37,6 +37,7 @@
 #include "render/gl_shared_context.h"
 #include "render/render_context.h"
 #include "screenshot/screenshot_service.h"
+#include "scripting/plugin_browser.h"
 #include "scripting/plugin_manager.h"
 #include "scripting/plugin_recommendations.h"
 #include "scripting/plugin_service_host.h"
@@ -222,6 +223,7 @@ private:
   pollen::desktop::theme::TemplateApplyService m_templateApplyService{m_configService, m_httpClient};
   scripting::ScriptApiContext m_scriptApi;
   scripting::PluginManager m_pluginManager{m_configService};
+  scripting::PluginBrowser m_pluginBrowser{m_configService, m_pluginManager};
   scripting::PluginRecommendations m_pluginRecommendations{m_configService, m_httpClient, m_pluginManager};
   scripting::PluginServiceHost m_pluginServiceHost{m_scriptApi, &m_httpClient, &m_clipboardService, &m_fileWatcher};
   TimeService m_timeService;

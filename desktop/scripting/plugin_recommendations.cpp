@@ -329,7 +329,7 @@ namespace scripting {
     const auto& sources = m_config.config().plugins.sources;
     const bool currentSource = std::ranges::any_of(sources, [&](const auto& current) { return current == source; });
     const auto plugins = m_manager.list(CatalogAccess::LocalOnly);
-    const auto plugin = std::ranges::find(plugins, id, &PluginStatus::id);
+    const auto plugin = std::ranges::find(plugins, id, &pollen::desktop::ipc::community::PluginStatus::id);
     const bool owned = plugin == plugins.end() || plugin->source == source.name;
     bool installed = false;
     if (plugin != plugins.end()
