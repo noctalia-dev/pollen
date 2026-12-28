@@ -3,22 +3,25 @@
 #include "render/text/font_registry.h"
 
 #include <cstdint>
+#include <memory>
 #include <pango/pangocairo.h>
 #include <pango/pangofc-fontmap.h>
 
 namespace text {
 
   PangoFontMap* fontMap() {
-    // Pango keeps one default map per thread, so each tracks the generation it has read.
+    // A font map is not thread-safe. Pango's own per-thread default is never freed, which leak checkers report.
+    thread_local const std::unique_ptr<PangoFontMap, decltype(&g_object_unref)> map(
+        pango_cairo_font_map_new(), g_object_unref
+    );
     thread_local std::uint64_t syncedGeneration = 0;
-    PangoFontMap* map = pango_cairo_font_map_get_default();
     if (const auto generation = fontConfigGeneration(); generation != syncedGeneration) {
       syncedGeneration = generation;
-      if (PANGO_IS_FC_FONT_MAP(map)) {
-        pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(map));
+      if (PANGO_IS_FC_FONT_MAP(map.get())) {
+        pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(map.get()));
       }
     }
-    return map;
+    return map.get();
   }
 
   PangoContext* newFontContext() {
