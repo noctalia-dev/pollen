@@ -173,6 +173,10 @@ pollen_msg_exe = executable('pollen-msg',
 
 subdir('cli/completions')
 
+install_data('assets/pollen.portal',
+  install_dir: get_option('datadir') / 'xdg-desktop-portal' / 'portals',
+  install_tag: 'pollen-desktop',
+)
 install_subdir('assets/templates',
   install_dir: get_option('datadir') / 'pollen-desktop' / 'assets',
   install_tag: 'pollen-desktop',

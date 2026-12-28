@@ -53,5 +53,5 @@ The project maintains Arch and Nix packages. Other distributions package Pollen 
 - Umbriel owns display previews and rolls back unconfirmed changes even if Settings exits.
 - Each control socket has one client shared by all callers, including command-line tools: [Umbriel IPC](protocols/umbriel-ipc/) and [desktop IPC](protocols/pollen-desktop-ipc/). Umbriel's socket is public. Renamed or removed commands remain compatible for one release.
 - Wayland protocols used by multiple programs belong in [protocols/wayland/](protocols/wayland/). Protocol definitions are build inputs, not runtime dependencies.
-- Settings and the desktop use the file chooser portal. The desktop provides `org.freedesktop.Notifications` on the session bus.
+- Settings and the desktop use the file chooser portal. The desktop provides `org.freedesktop.Notifications` on the session bus and publishes the Qt color scheme through the Settings portal. GTK handles the other portal settings.
 - The desktop sends no startup usage reports. Plugin votes use per-plugin tokens, not a shared installation identifier.

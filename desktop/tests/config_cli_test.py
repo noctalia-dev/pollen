@@ -236,6 +236,54 @@ class DesktopConfig(unittest.TestCase):
         self.assertIn('Theme=External', account.read_text())
         self.assertIn('BackgroundNormal=9,8,7', account.read_text())
 
+    def test_session_qt_fonts(self):
+        self.env.update(GSETTINGS_BACKEND='memory', QT_QPA_PLATFORMTHEME='')
+        account = self.root / 'CONFIG_HOME/kdeglobals'
+        original = '[General]\nfont=Original,10\nfixed=Original Mono,11\nmenuFont=Personal,12\n'
+        account.write_text(original)
+        scheme = self.root / 'DATA_HOME/color-schemes/Sky.colors'
+        scheme.parent.mkdir()
+        scheme.write_text('[General]\nfont=Injected,8\n[Colors:View]\nBackgroundNormal=12,23,34\n')
+        self.overrides.parent.mkdir()
+
+        def select(size):
+            self.overrides.write_text('[theme]\nqt_color_scheme="Sky"\n[shell.font]\n'
+                                      f'family="Test UI"\nmonospace="Test Mono"\nsize={size}\n')
+            self.cli('--session-appearance')
+            return account.read_text()
+
+        colors = select(14)
+        self.assertIn('font=Test UI,10.5,', colors)
+        self.assertIn('fixed=Test Mono,10.5,', colors)
+        self.assertIn('menuFont=Personal,12', colors)
+        colors = select(16)
+        self.assertIn('font=Test UI,12,', colors)
+        self.assertIn('fixed=Test Mono,12,', colors)
+        account.write_text(colors.replace('font=Test UI,12,', 'font=External,12,'))
+        scheme.write_text('[Colors:View]\nBackgroundNormal=42,43,44\n')
+        updated = select(16)
+        self.assertIn('font=External,12,', updated)
+        self.assertIn('BackgroundNormal=42,43,44', updated)
+        self.overrides.unlink()
+        self.cli('--session-appearance')
+        restored = account.read_text()
+        self.assertIn('font=External,12,', restored)
+        self.assertIn('fixed=Original Mono,11', restored)
+        self.assertNotIn('ColorScheme=', restored)
+
+        plugins = self.root / 'plugins'
+        (plugins / 'platformthemes').mkdir(parents=True)
+        (plugins / 'platformthemes/KDEPlasmaPlatformTheme6.so').touch()
+        self.env['QT_PLUGIN_PATH'] = str(plugins)
+        self.assertEqual(select(15), restored)
+        scoped = self.root / 'RUNTIME_DIR/pollen-qt/kdeglobals'
+        self.assertIn('font[$i]=Test UI,11.25,', scoped.read_text())
+        self.assertIn('fixed[$i]=Test Mono,11.25,', scoped.read_text())
+        self.env['QT_QPA_PLATFORMTHEME'] = 'gtk3'
+        self.cli('--session-appearance')
+        self.assertNotIn('font[$i]', scoped.read_text())
+        self.assertNotIn('fixed[$i]', scoped.read_text())
+
     def test_session_qt_upgrade(self):
         self.env.update(GSETTINGS_BACKEND='memory', QT_QPA_PLATFORMTHEME='', KDE_SESSION_VERSION='',
                         QT_STYLE_OVERRIDE='')

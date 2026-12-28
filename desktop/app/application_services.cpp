@@ -862,6 +862,7 @@ void Application::initEarlySessionBusAndTray() {
     return;
   }
 
+  m_appThemeSync.qtColorScheme().startPortal(m_bus->connection());
   m_trayService = std::make_unique<TrayService>(*m_bus);
   m_trayService->setChangeCallback([this] {
     m_bar.refresh();

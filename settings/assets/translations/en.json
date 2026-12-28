@@ -3592,7 +3592,7 @@
           "label": "Qt widget style"
         },
         "qt-color-scheme": {
-          "description": "Without Plasma integration, this also changes KDE colors on other desktops.",
+          "description": "Also applies desktop fonts. Without Plasma integration, colors and fonts are shared across desktops.",
           "label": "Qt color scheme"
         },
         "pure-black-dark": {
@@ -4088,7 +4088,7 @@
       "link-failed": "Couldn’t open the link in your browser.",
       "qt-empty": "Enable the Qt template to generate a Pollen color scheme, or install a color scheme.",
       "qt-changed": "Another app changed your KDE colors. Choose System default, then select a scheme again to resume updates.",
-      "qt-failed": "Pollen couldn’t update Qt colors. Check that the color settings and Pollen’s state are writable.",
+      "qt-failed": "Pollen couldn’t update Qt appearance. Check that the settings and Pollen’s state are writable.",
       "qt-external": "Your Qt platform theme may prevent some apps from using these colors.",
       "qt-missing": "The selected color scheme is unavailable.",
       "qt-style-external": "Your session’s QT_STYLE_OVERRIDE takes precedence.",

@@ -5,6 +5,7 @@
 #include "config/interface_settings.h"
 #include "core/log.h"
 #include "icons/freedesktop_key_file.h"
+#include "render/text/font_family.h"
 #include "theme/kde_color_notify.h"
 #include "theme/qt_environment.h"
 #include "theme/qt_widget_style.h"
@@ -13,7 +14,9 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
+#include <format>
 #include <glib.h>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -91,11 +94,25 @@ namespace pollen::desktop::theme {
     using Values = KdeConfig::Values;
 
     void recordChanges(KdeChanges& changed, const Values& before, const Values& after) {
-      const auto differs = [&](auto include) {
-        return !std::ranges::equal(before | std::views::filter(include), after | std::views::filter(include));
+      const auto general = [](const Values& values, const std::string& key) -> std::optional<std::string_view> {
+        const auto group = values.find("General");
+        if (group != values.end()) {
+          if (auto entry = group->second.find(key); entry != group->second.end()) {
+            return entry->second;
+          }
+        }
+        return {};
       };
-      changed.icons |= differs([](const auto& entry) { return entry.first == "Icons"; });
-      changed.colors |= differs([](const auto& entry) { return entry.first != "Icons"; });
+      const auto differs = [&](const std::string& key) {
+        return general(before, key) != general(after, key)
+            || general(before, key + "[$i]") != general(after, key + "[$i]");
+      };
+      const auto icons = std::views::filter([](const auto& entry) { return entry.first == "Icons"; });
+      const auto colors =
+          std::views::filter([](const auto& entry) { return entry.first != "Icons" && entry.first != "General"; });
+      changed.icons |= !std::ranges::equal(before | icons, after | icons);
+      changed.fonts |= differs("font") || differs("fixed");
+      changed.colors |= differs("ColorScheme") || !std::ranges::equal(before | colors, after | colors);
     }
 
     bool hasPlasmaTheme() {
@@ -184,23 +201,58 @@ namespace pollen::desktop::theme {
       return {};
     }
 
+    void addFonts(Values& values, const ConfigService& config) {
+      const auto families = config.fontFamilies();
+      const auto points = text::pointsFromPixels(config.config().shell.font.size);
+      const auto add = [&](const char* key, const std::string& family) {
+        // QFont's comma-separated format has no escape for a comma in the family.
+        if (!family.empty() && family.find_first_of(",\\\"\r\n") == std::string::npos && !family.contains('\0')) {
+          values["General"][key] = std::format("{},{},-1,5,50,0,0,0,0,0", family, points);
+        }
+      };
+      add("font", families.regular);
+      add("fixed", families.monospace);
+    }
+
     struct Selection {
       bool existed = false;
       Values before;
       Values applied;
 
-      Selection takeIcons() {
+      Selection takeFont(const std::string& key) {
+        Selection part;
+        if (applied.contains("General") && applied.at("General").contains(key)) {
+          part.applied["General"].insert(applied.at("General").extract(key));
+          if (before.contains("General") && before.at("General").contains(key)) {
+            part.before["General"].insert(before.at("General").extract(key));
+          }
+        }
+        return part;
+      }
+
+      auto takePreferences() {
         Selection icons;
         icons.before.insert(before.extract("Icons"));
         icons.applied.insert(applied.extract("Icons"));
-        return icons;
+        return std::array{takeFont("font"), takeFont("fixed"), std::move(icons)};
+      }
+
+      void merge(Selection& part) {
+        for (auto& [group, entries] : part.before) {
+          before[group].merge(entries);
+        }
+        for (auto& [group, entries] : part.applied) {
+          applied[group].merge(entries);
+        }
       }
     };
 
     bool validSettings(const Values& entries) {
       for (const auto& [group, keys] : entries) {
         for (const auto& [key, value] : keys) {
-          if (!(colorEntry(group, key) || (group == "Icons" && key == "Theme"))
+          if (!(colorEntry(group, key)
+                || (group == "Icons" && key == "Theme")
+                || (group == "General" && (key == "font" || key == "fixed")))
               || group.find_first_of("\r\n") != std::string::npos
               || key.find_first_of("\r\n=") != std::string::npos
               || value.find_first_of("\r\n") != std::string::npos) {
@@ -403,11 +455,10 @@ namespace pollen::desktop::theme {
       saved = std::move(*decoded);
     }
 
-    // Keep ownership independent. A later icon edit must survive palette
-    // refreshes, and a paused palette must still allow an icon reset.
+    // Keep each font and the icons independent of palette ownership (test_session_qt_fonts).
     Selection next{.existed = saved.existed, .applied = std::move(values)};
-    auto oldIcons = saved.takeIcons();
-    auto newIcons = next.takeIcons();
+    auto oldPreferences = saved.takePreferences();
+    auto newPreferences = next.takePreferences();
     const auto reconcile = [&](Selection& old, Selection& desired, bool sameChoice) {
       if (old.applied.empty() && desired.applied.empty()) {
         return Result::Ready;
@@ -428,10 +479,16 @@ namespace pollen::desktop::theme {
         && (!m_choice || *m_choice == id)
         && saved.applied.contains("General")
         && saved.applied.at("General").at("ColorScheme") == id;
-    const auto colors = reconcile(saved, next, sameScheme);
-    const auto icons = reconcile(oldIcons, newIcons, oldIcons.applied == newIcons.applied);
-    next.before.merge(newIcons.before);
-    next.applied.merge(newIcons.applied);
+    const auto paletteResult = reconcile(saved, next, sameScheme);
+    auto result = paletteResult;
+    for (auto [old, desired] : std::views::zip(oldPreferences, newPreferences)) {
+      if (paletteResult == Result::Failed && desired.applied.contains("General")) {
+        desired = std::move(old);
+      } else if (reconcile(old, desired, old.applied == desired.applied) == Result::Failed) {
+        result = Result::Failed;
+      }
+      next.merge(desired);
+    }
     if (!validSettings(next.applied) || !validSettings(next.before)) {
       return Result::Failed;
     }
@@ -460,7 +517,7 @@ namespace pollen::desktop::theme {
     if (!active && previous && !m_config.clearStateOwner(kOwner)) {
       return Result::Failed;
     }
-    return icons == Result::Failed ? Result::Failed : colors;
+    return result;
   }
 
   ipc::qt::Catalog QtColorScheme::catalog() const {
@@ -494,12 +551,23 @@ namespace pollen::desktop::theme {
     return result;
   }
 
+  void QtColorScheme::startPortal(sdbus::IConnection& connection) {
+    try {
+      m_portal = std::make_unique<QtSettingsPortal>(connection);
+    } catch (const std::exception& error) {
+      kLog.warn("Qt Settings portal unavailable: {}", error.what());
+    }
+  }
+
   void QtColorScheme::apply(const std::string& id) {
     auto values = palette(id);
     const bool hasColors = !values.empty();
     const char* platform = g_getenv(kQtPlatformTheme);
     // An icon choice alone must never switch the app's Qt platform theme.
     const bool usesKde = platform && *platform ? !qtPlatformOverridden(platform) : hasColors;
+    if (hasColors && usesKde) {
+      addFonts(values, m_config);
+    }
     const auto& icons = m_config.config().shell.iconTheme;
     if (usesKde
         && m_config.hasOverride({"shell", "icon_theme"})
@@ -535,7 +603,11 @@ namespace pollen::desktop::theme {
     if (m_result == Result::Failed) {
       kLog.warn("Could not update Qt appearance in kdeglobals");
     }
-    if (changed.colors || changed.icons) {
+    if (m_portal && (hasColors || changed.colors || changed.fonts)) {
+      const bool applied = hasColors && (target == QtThemeSource::Session || m_result == Result::Ready);
+      m_portal->publish(applied ? id : inheritedScheme(), changed.colors || changed.fonts);
+    }
+    if (changed.colors || changed.icons || changed.fonts) {
       if (const auto error = notifyKdeAppearanceChanged(changed); !error.empty()) {
         kLog.warn("Applied Qt appearance but could not notify applications: {}", error);
       }

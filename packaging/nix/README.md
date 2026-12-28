@@ -75,17 +75,20 @@ in
   services.displayManager.sessionPackages = [ session ];
   systemd.packages = [ session ];
   xdg.portal.configPackages = [ session ];
+  xdg.portal.extraPortals = [ packages.pollen-desktop ];
   services.pipewire.enable = true;
 }
 ```
 
-Umbriel’s module registers the Umbriel and GTK portal backends.
+Umbriel’s module registers the Umbriel and GTK portal backends. Pollen Desktop
+provides live Qt color updates through the Settings portal.
 To use Luciole for Open and Save dialogs, add its package to the
 system portal list, even if you installed Luciole in your user profile.
 Use the in-tree package and enable GVfs and UDisks2 for remote files and drives:
 
 ```nix
 xdg.portal.extraPortals = [
+  pollen.packages.${pkgs.stdenv.hostPlatform.system}.pollen-desktop
   pollen.packages.${pkgs.stdenv.hostPlatform.system}.luciole
 ];
 services.gvfs.enable = true;

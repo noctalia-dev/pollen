@@ -19,6 +19,11 @@ namespace pollen::desktop::theme {
         constexpr std::string_view key = "ColorScheme";
         changes["General"].emplace_back(key.begin(), key.end());
       }
+      if (changed.fonts) {
+        for (const std::string_view key : {"font", "fixed"}) {
+          changes["General"].emplace_back(key.begin(), key.end());
+        }
+      }
       if (changed.icons) {
         constexpr std::string_view key = "Theme";
         changes["Icons"].emplace_back(key.begin(), key.end());
@@ -29,6 +34,10 @@ namespace pollen::desktop::theme {
         settings->emitSignal("notifyChange")
             .onInterface("org.kde.KGlobalSettings")
             .withArguments(std::int32_t{0}, std::int32_t{0});
+      }
+      if (changed.fonts) {
+        auto platform = sdbus::createObject(*connection, sdbus::ObjectPath{"/KDEPlatformTheme"});
+        platform->emitSignal("refreshFonts").onInterface("org.kde.KDEPlatformTheme");
       }
       if (changed.icons) {
         auto loader = sdbus::createObject(*connection, sdbus::ObjectPath{"/KIconLoader"});

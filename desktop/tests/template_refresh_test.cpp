@@ -95,8 +95,29 @@ namespace {
     auto bus = sdbus::createSessionBusConnection();
     unsigned updates = 0;
     unsigned iconUpdates = 0;
+    unsigned fontUpdates = 0;
+    unsigned portalUpdates = 0;
+    std::string portalScheme;
     std::string sender;
     std::string iconSender;
+    std::string fontSender;
+    bus->addMatch("type='signal',interface='org.freedesktop.impl.portal.Settings'", [&](sdbus::Message msg) {
+      TEST_CHECK(std::string_view(msg.getPath()) == "/org/freedesktop/portal/desktop");
+      TEST_CHECK(std::string_view(msg.getMemberName()) == "SettingChanged");
+      std::string group, key;
+      sdbus::Variant value;
+      msg >> group >> key >> value;
+      TEST_CHECK(group == "org.kde.kdeglobals.General" && key == "ColorScheme");
+      portalScheme = value.get<std::string>();
+      ++portalUpdates;
+    });
+    bus->addMatch("type='signal',interface='org.kde.KDEPlatformTheme'", [&](const sdbus::Message& msg) {
+      TEST_CHECK(fontSender == msg.getSender());
+      fontSender.clear();
+      TEST_CHECK(std::string_view(msg.getPath()) == "/KDEPlatformTheme");
+      TEST_CHECK(std::string_view(msg.getMemberName()) == "refreshFonts");
+      ++fontUpdates;
+    });
     bus->addMatch("type='signal',interface='org.kde.kconfig.notify'", [&](sdbus::Message msg) {
       TEST_CHECK(sender.empty());
       TEST_CHECK(std::string_view(msg.getPath()) == "/kdeglobals");
@@ -110,10 +131,15 @@ namespace {
         iconSender = msg.getSender();
       }
       if (changes.contains("General")) {
-        TEST_CHECK(changes.at("General").size() == 1);
-        const auto& key = changes.at("General").front();
-        TEST_CHECK(std::string(key.begin(), key.end()) == "ColorScheme");
-        sender = msg.getSender();
+        for (const auto& key : changes.at("General")) {
+          const std::string name(key.begin(), key.end());
+          if (name == "ColorScheme") {
+            sender = msg.getSender();
+          } else {
+            TEST_CHECK(name == "font" || name == "fixed");
+            fontSender = msg.getSender();
+          }
+        }
       }
     });
     bus->addMatch("type='signal',interface='org.kde.KIconLoader'", [&](sdbus::Message msg) {
@@ -143,11 +169,21 @@ namespace {
     auto marker = sdbus::createObject(*bus, sdbus::ObjectPath{"/test"});
     bool received = false;
     bus->addMatch("type='signal',interface='org.pollen.Test'", [&](const sdbus::Message&) { received = true; });
-    const auto expectUpdates = [&](unsigned count, unsigned icons = 0) {
+    struct Expected {
+      unsigned colors, fonts;
+      unsigned icons = 0;
+      unsigned fontOnly = 0;
+    };
+    const auto expectUpdates = [&](Expected expected) {
+      const auto [count, fonts, icons, fontOnly] = expected;
       received = false;
       marker->emitSignal("Flush").onInterface("org.pollen.Test");
       const auto deadline = std::chrono::steady_clock::now() + 3s;
-      while (!received || updates < count || iconUpdates < icons * 6) {
+      while (!received
+             || updates < count
+             || iconUpdates < icons * 6
+             || portalUpdates < count + fontOnly
+             || fontUpdates < fonts) {
         TEST_CHECK(std::chrono::steady_clock::now() < deadline);
         if (!bus->processPendingEvent()) {
           std::this_thread::sleep_for(1ms);
@@ -155,6 +191,8 @@ namespace {
       }
       TEST_CHECK(updates == count && sender.empty());
       TEST_CHECK(iconUpdates == icons * 6 && iconSender.empty());
+      TEST_CHECK(fontUpdates == fonts && fontSender.empty());
+      TEST_CHECK(portalUpdates == count + fontOnly);
     };
 
     fs::create_directories(root / "color-schemes");
@@ -163,49 +201,56 @@ namespace {
     std::ofstream(scheme) << "[Colors:Window]\nBackgroundNormal=12,23,34\n";
     ConfigService config;
     QtColorScheme qt(config);
+    qt.startPortal(*bus);
     qt.apply("pollen-theme");
-    expectUpdates(1);
+    expectUpdates({1, 1});
+    TEST_CHECK(portalScheme == "pollen-theme");
     qt.apply("pollen-theme"); // Unchanged on a config reload.
-    expectUpdates(1);
+    expectUpdates({1, 1});
     std::ofstream(scheme) << "[Colors:Window]\nBackgroundNormal=34,45,56\n";
     qt.apply("pollen-theme"); // Same ID, new palette.
-    expectUpdates(2);
+    expectUpdates({2, 1});
+    TEST_CHECK(portalScheme == "pollen-theme");
     qt.apply("");
     TEST_CHECK(!fs::exists(file));
-    expectUpdates(3);
+    expectUpdates({3, 2});
+    TEST_CHECK(portalScheme.empty());
     std::ofstream(file) << "[General]\nColorScheme[$i]=Keep\n";
     qt.apply("pollen-theme");
     TEST_CHECK(qt.catalog().failed);
-    expectUpdates(3);
+    expectUpdates({3, 2});
     fs::remove(file);
     qt.apply("pollen-theme");
     TEST_CHECK(!qt.catalog().failed);
-    expectUpdates(4);
+    expectUpdates({4, 3});
     const auto plugins = root / "plugins";
     fs::create_directories(plugins / "platformthemes");
     std::ofstream(plugins / "platformthemes/KDEPlasmaPlatformTheme6.so");
     setenv("QT_PLUGIN_PATH", plugins.c_str(), 1);
     qt.apply("pollen-theme");
-    expectUpdates(5);
+    expectUpdates({5, 4});
     qt.apply("pollen-theme");
-    expectUpdates(5);
+    expectUpdates({5, 4});
     std::ofstream(scheme) << "[Colors:Window]\nBackgroundNormal=56,67,78\n";
     qt.apply("pollen-theme");
-    expectUpdates(6);
+    expectUpdates({6, 4});
     fs::create_directories(root / "icons/First");
     std::ofstream(root / "icons/First/index.theme") << "[Icon Theme]\nName=First\n";
     TEST_CHECK(config.applyOverridesJson(nlohmann::json{{"shell.icon_theme", "First"}}, nullptr, false));
     qt.apply("pollen-theme");
-    expectUpdates(6, 1);
+    expectUpdates({6, 4, 1});
     qt.apply("pollen-theme");
-    expectUpdates(6, 1);
+    expectUpdates({6, 4, 1});
     std::ofstream(scheme) << "[Colors:Window]\nBackgroundNormal=78,89,90\n";
     qt.apply("pollen-theme");
-    expectUpdates(7, 1);
+    expectUpdates({7, 4, 1});
+    TEST_CHECK(config.applyOverridesJson(nlohmann::json{{"shell.font.size", 16}}, nullptr, false));
+    qt.apply("pollen-theme");
+    expectUpdates({7, 5, 1, 1});
     const auto scoped = freedesktop::parseKeyFile(root / "pollen-qt/kdeglobals");
     TEST_CHECK(scoped && scoped->file.value("Icons", "Theme[$i]") == "First");
     qt.apply("");
-    expectUpdates(8, 2);
+    expectUpdates({8, 6, 2, 1});
     TEST_CHECK(!fs::exists(file) && !fs::exists(root / "pollen-qt/kdeglobals"));
   }
 

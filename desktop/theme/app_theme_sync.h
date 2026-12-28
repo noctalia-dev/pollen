@@ -35,7 +35,7 @@ namespace pollen::desktop::theme {
     void onThemeResolved(const GeneratedPalette& generated, std::string_view mode);
     void onConfigReload();
     const GtkThemeSync& gtkThemes() const { return m_gtk; }
-    const QtColorScheme& qtColorScheme() const { return m_qt; }
+    QtColorScheme& qtColorScheme() { return m_qt; }
     // Holds template application while a wallpaper change is decoding or transitioning.
     void onWallpaperChange();
 

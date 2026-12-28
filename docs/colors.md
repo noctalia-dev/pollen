@@ -56,13 +56,13 @@ Choose **Qt widget style** to change how Qt apps draw buttons, menus and other c
 
 **Qt color scheme** controls colors independently of the widget style. It shows your inherited KDE color scheme until you choose one in Pollen. To follow the desktop palette, enable **Qt** under **Built-in templates**, then select **Pollen** in the picker, even if it already appears as the inherited scheme. Turning off the template leaves the last generated colors available.
 
-With Plasma’s Qt 6 integration installed, Pollen keeps its colors separate from your Plasma desktop. Compatible apps can pick up changes while they’re open. If an app or its menus keep the old colors, reopen it from the Pollen launcher. In apps with their own color scheme setting, choose the system default to follow Pollen.
+Choosing a scheme also applies your **Interface font**, **Monospace font** and **Text size** to compatible Qt apps. In apps with their own color scheme setting, choose the system default to follow Pollen. Many Qt 6 apps update their colors while open. If an app keeps its old colors or fonts, reopen it from the Pollen launcher.
 
-Without Plasma integration, choosing a scheme changes KDE colors across desktops on this account. If another app changes those colors, Pollen pauses updates. To resume, choose **System default** in Pollen, then select your scheme again.
+With Plasma’s Qt 6 integration installed, Pollen keeps its choices separate from your Plasma desktop. Otherwise, they also affect KDE colors and fonts on other desktops on this account.
 
 Reopen apps after changing the widget style. Sign out and back in to update the launch defaults for terminals, compositor shortcuts, startup apps and D-Bus services.
 
-Choose **System default** to restore your previous colors. If another app changes those colors, Pollen pauses updates and keeps the edits when you reset.
+Choose **System default** to restore your previous colors and fonts. Pollen keeps edits made by other apps. If another app changes your KDE colors, choose **System default** and select your scheme again to resume color updates.
 
 Under **Built-in templates**, select the apps that should follow your palette. Hover over an app to see which files Pollen writes. Some apps need you to select the new theme in their own settings.
 
