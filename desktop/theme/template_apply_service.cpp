@@ -280,9 +280,10 @@ namespace pollen::desktop::theme {
       } else {
         request.generation = ++m_nextGeneration;
         std::set<std::string> newBuiltins;
-        request.undoBuiltinIds = syncAppliedIds(
-            m_builtinIds, {std::from_range, request.templates.builtinIds}, request.generation, newBuiltins
-        );
+        const auto& builtinIds = request.templates.builtinIds;
+        // GCC 14 has no std::from_range constructor for std::set.
+        request.undoBuiltinIds =
+            syncAppliedIds(m_builtinIds, {builtinIds.begin(), builtinIds.end()}, request.generation, newBuiltins);
 
         // A new community bundle alone should not force built-in or user hooks.
         const bool bundlesChanged = m_lastAppliedRequest && request.community != m_lastAppliedRequest->community;
@@ -569,7 +570,8 @@ namespace pollen::desktop::theme {
     };
     render("built-in/user", request.force);
     // GTK extensions load through the built-in GTK templates, so they follow the same switch.
-    std::set<std::string> gtkTemplates{std::from_range, request.templates.builtinIds};
+    const auto& builtinIds = request.templates.builtinIds;
+    std::set<std::string> gtkTemplates{builtinIds.begin(), builtinIds.end()};
     std::erase_if(gtkTemplates, [](const auto& id) { return !isGtkTemplate(id); });
     std::vector<toml::table> manifests;
     for (const auto& [id, path] : request.community) {

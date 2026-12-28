@@ -17,6 +17,9 @@ namespace text {
   // Empty families use the corresponding fontconfig alias.
   [[nodiscard]] std::string resolveFontFamily(std::string_view configured, FontRole role = FontRole::Interface);
 
+  // The installed family the role's fontconfig alias selects at this pixel size.
+  [[nodiscard]] std::string matchedFontFamily(FontRole role, int pixels);
+
   // Installed families sorted case-insensitively, listed once per process.
   [[nodiscard]] const std::vector<std::string>& installedFontFamilies(FontRole role = FontRole::Interface);
 

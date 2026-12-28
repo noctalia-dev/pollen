@@ -3,6 +3,7 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <memory>
 #include <pango/pangocairo.h>
 
 namespace text {
@@ -17,6 +18,21 @@ namespace text {
       family += ",monospace";
     }
     return family;
+  }
+
+  std::string matchedFontFamily(FontRole role, int pixels) {
+    std::string alias = resolveFontFamily({}, role);
+    // Pango 1.56 has no g_autoptr cleanup for PangoContext.
+    const std::unique_ptr<PangoContext, decltype(&g_object_unref)> context(
+        pango_font_map_create_context(pango_cairo_font_map_get_default()), g_object_unref
+    );
+    g_autoptr(PangoFontDescription) desc = pango_font_description_new();
+    pango_font_description_set_family(desc, alias.c_str());
+    pango_font_description_set_absolute_size(desc, pixels * PANGO_SCALE);
+    g_autoptr(PangoFont) font = pango_context_load_font(context.get(), desc);
+    g_autoptr(PangoFontDescription) actual = font ? pango_font_describe(font) : nullptr;
+    const char* name = actual ? pango_font_description_get_family(actual) : nullptr;
+    return name ? name : alias;
   }
 
   const std::vector<std::string>& installedFontFamilies(FontRole role) {

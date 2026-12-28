@@ -7,7 +7,7 @@
 
 #include <algorithm>
 #include <memory>
-#include <pango/pangocairo.h>
+#include <pango/pango.h>
 
 namespace pollen::desktop::config {
   namespace fs = std::filesystem;
@@ -51,17 +51,6 @@ namespace pollen::desktop::config {
         return saved->size() == 2 ? family(saved->back()) : std::string{};
       }
       return family(current);
-    }
-
-    std::string matchedFamily(const char* alias) {
-      g_autoptr(PangoContext) context = pango_font_map_create_context(pango_cairo_font_map_get_default());
-      g_autoptr(PangoFontDescription) desc = pango_font_description_new();
-      pango_font_description_set_family(desc, alias);
-      pango_font_description_set_absolute_size(desc, ipc::fonts::defaultSize * PANGO_SCALE);
-      g_autoptr(PangoFont) font = pango_context_load_font(context, desc);
-      g_autoptr(PangoFontDescription) actual = font ? pango_font_describe(font) : nullptr;
-      const char* name = actual ? pango_font_description_get_family(actual) : nullptr;
-      return name ? name : alias;
     }
   } // namespace
 
@@ -137,6 +126,10 @@ namespace pollen::desktop::config {
       regular = gtkPreference("gtk-font-name", family);
     }
     auto mono = accountFont(config, kMonospaceFont);
-    return {regular.empty() ? matchedFamily("sans-serif") : regular, mono.empty() ? matchedFamily("monospace") : mono};
+    using text::FontRole;
+    return {
+        regular.empty() ? text::matchedFontFamily(FontRole::Interface, ipc::fonts::defaultSize) : regular,
+        mono.empty() ? text::matchedFontFamily(FontRole::Monospace, ipc::fonts::defaultSize) : mono,
+    };
   }
 } // namespace pollen::desktop::config
