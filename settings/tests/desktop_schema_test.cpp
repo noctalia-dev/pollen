@@ -504,6 +504,8 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.set(setting("bar.position"), std::string("Left")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("12%")));
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("Smart")));
+  TEST_CHECK(model.get("bar.layer") == Value{"Never"});
+  TEST_CHECK(model.set(setting("bar.layer"), std::string("With panels")));
   TEST_CHECK(model.set(setting("shell.material.background_opacity"), 61));
   TEST_CHECK(model.set(setting("shell.material.outline_width"), 15));
   TEST_CHECK(model.set(setting("shell.screen_frame.thickness"), 8));
@@ -520,6 +522,7 @@ int main(int argc, char** argv) {
   const auto& side = savedLayout->effective.at("bar").at("side");
   TEST_CHECK(side.at("position") == "left" && side.at("margin_ends") == "12%");
   TEST_CHECK(side.at("smart_auto_hide") == true && side.at("auto_hide") == false);
+  TEST_CHECK(side.at("layer") == "auto" && model.get("bar.layer") == Value{"With panels"});
   TEST_CHECK(
       !side.contains("background_opacity") && !side.contains("border_width") && !side.contains("frame_thickness")
   );
@@ -535,6 +538,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.widget_background.radius") == Value{std::optional<int>{8}});
   model.selectMonitorScope("DP-1");
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("On")));
+  TEST_CHECK(model.set(setting("bar.layer"), std::string("Always")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("24px")));
   TEST_CHECK(model.set(setting("bar.font.weight"), 700));
   TEST_CHECK(model.set(setting("bar.font.italic"), true));
@@ -543,6 +547,8 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"On"} && model.get("bar.font.weight") == Value{700});
   TEST_CHECK(model.get("bar.font.italic") == Value{true});
   TEST_CHECK(store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("margin_ends") == 24);
+  TEST_CHECK(store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("layer") == "overlay");
+  TEST_CHECK(model.get("bar.layer") == Value{"Always"});
   model.resetField(setting("bar.auto_hide_mode"));
   save();
   TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"Smart"} && model.inherited(setting("bar.auto_hide_mode")));

@@ -75,7 +75,7 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `fit_content` | bool | `false` | Size the bar to its widgets, keeping `margin_ends` as a minimum at each end. |
 | `hover_highlight` | bool | `true` | Highlight the widget under the pointer. Turning this off leaves click targets and accordion behavior unchanged. |
 | `icon_color` | color |  | Overrides `color` for icons only on this bar or hex value. |
-| `layer` | string | `"top"` | `top`, `overlay` (above fullscreen apps) or `auto`. |
+| `layer` | string | `"top"` | `top`, `overlay` (above fullscreen apps) or `auto` (above them only while an attached panel is open). |
 | `margin_edge` | int | `0` | Distance from the nearest screen edge. |
 | `margin_ends` | int or string | `100` | Space at each end in logical pixels or a percentage such as `"10%"`. Each end is limited to 49% of the display width, or height for vertical bars. |
 | `margin_opposite_edge` | int | `0` | Extra reserved space on the inward side of the bar. |

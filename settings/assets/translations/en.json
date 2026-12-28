@@ -1459,6 +1459,7 @@
       "window-overview": "Window overview",
       "windows": "Windows",
       "wipe": "Wipe",
+      "with-panels": "With panels",
       "workspace-overview": "Workspace overview",
       "workspaces": "Workspaces",
       "yes": "Yes",
@@ -1854,6 +1855,10 @@
         "icon-color": {
           "description": "Widget icon color for this bar.",
           "label": "Widget icon color"
+        },
+        "layer": {
+          "description": "Choose whether the bar stays above fullscreen apps. With panels shows it there only while one of its panels is open.",
+          "label": "Show over fullscreen apps"
         },
         "margin-edge": {
           "description": "Edge margin for this bar.",
