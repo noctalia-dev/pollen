@@ -46,6 +46,8 @@ def run_suites(root, commands):
     for name in ("run", "home", "local"):
         (root / name).mkdir(mode=0o700, exist_ok=True)
     env = dict(os.environ, HOME=str(root / "home"), XDG_RUNTIME_DIR=str(root / "run"), GVFS_DISABLE_FUSE="1")
+    for name in ("CONFIG", "CACHE", "DATA", "STATE"):
+        env[f"XDG_{name}_HOME"] = str(root / "home" / name.lower())
     env["PATH"] = f"{root}/bin:{env['PATH']}"
     env["TMPDIR"] = str(root / "local")
     for name in ("DISPLAY", "WAYLAND_DISPLAY", "SSH_AUTH_SOCK", "GIO_USE_VFS", "DBUS_SESSION_BUS_ADDRESS"):
