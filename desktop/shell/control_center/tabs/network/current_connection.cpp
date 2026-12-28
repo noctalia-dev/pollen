@@ -110,13 +110,13 @@ void CurrentConnectionCard::reset() {
   m_actionPendingTimer.stop();
 }
 
-void CurrentConnectionCard::sync() {
+void CurrentConnectionCard::sync(bool listEmpty) {
   if (m_group == nullptr) {
     return;
   }
   const bool available = m_network != nullptr && m_network->available();
-  m_group->setVisible(available);
   if (!available) {
+    m_group->setVisible(false);
     return;
   }
   const NetworkState& s = m_network->state();
@@ -140,7 +140,9 @@ void CurrentConnectionCard::sync() {
   m_title->setText(currentTitle(s, modem));
   m_detail->setText(currentDetail(s, m_externalIp.externalIp(), modem));
   const bool canReconnectWired = !s.connected && m_network->canActivateWiredConnection();
-  m_actionButton->setVisible(s.connected || canReconnectWired || m_actionPending);
+  const bool hasAction = s.connected || canReconnectWired || m_actionPending;
+  m_actionButton->setVisible(hasAction);
+  m_group->setVisible(!listEmpty || hasAction || s.portal.has_value());
   m_actionButton->setText(
       s.connected ? i18n::tr("control-center.connections.disconnect") : i18n::tr("control-center.connections.connect")
   );

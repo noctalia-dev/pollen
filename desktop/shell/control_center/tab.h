@@ -29,6 +29,8 @@ namespace control_center {
 
   // Shared logical sizes. Each host applies its content scale once.
   inline constexpr float kBaseWidth = 700.0F;
+  // Bluetooth and Network list short names, so they use a narrower view.
+  inline constexpr float kConnectionsWidth = kBaseWidth - 3 * Style::controlHeightLg;
   // Side gutter of every view, on top of the panel padding.
   inline constexpr float kViewInset = Style::spaceXs;
   inline constexpr float kCompactTextGap = Style::spaceXs * 0.5F;
@@ -78,6 +80,16 @@ namespace control_center {
   std::unique_ptr<Button>
   makeRowActionButton(std::string text, float scale, std::function<void()> onClick, Button** out = nullptr);
   std::unique_ptr<Flex> makeForgetRow(float scale, std::function<void()> onForget);
+
+  struct EmptyState {
+    const char* glyph;
+    std::string title;
+    std::string detail;
+    std::string action;
+    std::function<void()> onAction;
+  };
+  // Centered icon and message for a list without rows, with an optional button.
+  std::unique_ptr<Flex> makeEmptyState(EmptyState state, float scale);
 
 } // namespace control_center
 

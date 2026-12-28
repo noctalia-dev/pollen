@@ -20,9 +20,9 @@ public:
   // Forgets both.
   void reset();
   void sync();
+  void requestEnabled(bool enabled);
 
 private:
-  void requestEnabled(bool enabled);
   void handleCompletion(std::uint64_t generation, bool success);
 
   INetworkService* m_network = nullptr;

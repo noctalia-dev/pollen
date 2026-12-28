@@ -111,7 +111,7 @@ void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
   rebuildApList(renderer);
   syncApRows();
   m_cellular.sync();
-  m_current.sync();
+  m_current.sync(m_listEmpty);
   m_wifiRadio.sync();
   m_rootLayout->layout(renderer);
 }
@@ -126,7 +126,7 @@ void NetworkTab::doUpdate(Renderer& renderer) {
   if (listChanged && m_list != nullptr) {
     m_list->layout(renderer);
   }
-  m_current.sync();
+  m_current.sync(m_listEmpty);
   m_wifiRadio.sync();
 }
 
@@ -184,6 +184,7 @@ NetworkTab::structureKey(const std::vector<AccessPointInfo>& aps, const std::vec
   key += m_vpn.rowsVisible() ? '1' : '0';
   key += "\nwifi:";
   key += wirelessEnabled ? '1' : '0';
+  key += aps.empty() && m_network != nullptr && m_network->state().scanning ? '1' : '0';
   if (m_network != nullptr) {
     key += m_network->state().connected ? "\nconnected" : "\noffline";
     key += "\nactive:" + currentWifiSsid(m_network->state());
@@ -254,22 +255,17 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
   }
 
   m_current.rebuildDetails(scale, expandedSsids);
+  m_listEmpty = aps.empty();
 
   if (!networkAvailable()) {
-    m_list->addChild(
-        ui::label({
-            .text = i18n::tr("control-center.network.unavailable-title"),
-            .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
-            .color = colorSpecFromRole(ColorRole::OnSurface),
-        })
-    );
-    m_list->addChild(
-        ui::label({
-            .text = i18n::tr("control-center.network.unavailable-detail"),
-            .font = {.size = Style::fontSizeCaption * scale},
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-        })
-    );
+    m_list->addChild(makeEmptyState(
+        {.glyph = "wifi-off",
+         .title = i18n::tr("control-center.network.unavailable-title"),
+         .detail = i18n::tr("control-center.network.unavailable-detail"),
+         .action = {},
+         .onAction = {}},
+        scale
+    ));
     m_list->layout(renderer);
     return;
   }
@@ -289,30 +285,25 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
   auto& wifi = section(i18n::tr("control-center.network.wifi"), m_wifiRadio.createControls(scale));
 
   if (aps.empty()) {
-    // When offline the connection summary already reports whether Wi-Fi is off.
-    std::string emptyText;
-    if (state.wirelessEnabled && m_current.ssid().empty()) {
-      emptyText = i18n::tr("control-center.network.no-networks");
-    }
+    EmptyState empty{.glyph = "wifi", .title = {}, .detail = {}, .action = {}, .onAction = {}};
     if (state.hotspotActive) {
-      emptyText = i18n::tr("control-center.network.hotspot-active");
-    } else if (!state.wirelessEnabled && state.connected) {
-      emptyText = i18n::tr("control-center.network.wifi-off");
+      empty.glyph = "access-point";
+      empty.title = i18n::tr("control-center.network.hotspot-active");
+    } else if (!state.wirelessEnabled) {
+      empty.glyph = "wifi-off";
+      empty.title = i18n::tr("control-center.network.wifi-off");
+      empty.action = i18n::tr("control-center.connections.turn-on");
+      empty.onAction = [this] { m_wifiRadio.requestEnabled(true); };
+    } else if (state.scanning) {
+      empty.title = i18n::tr("control-center.network.searching");
+    } else {
+      empty.title = i18n::tr("control-center.network.no-networks");
+      empty.action = i18n::tr("control-center.connections.scan");
+      empty.onAction = [this] { m_network->requestScan(); };
     }
-    if (!emptyText.empty()) {
-      wifi.addChild(
-          ui::row(
-              {.align = FlexAlign::Center,
-               .paddingH = Style::spaceSm * scale,
-               .minHeight = Style::controlHeight * scale},
-              ui::label({
-                  .text = std::move(emptyText),
-                  .font = {.size = Style::fontSizeBody * scale},
-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                  .flexGrow = 1.0F,
-              })
-          )
-      );
+    // A connected network can be missing from the list for a moment.
+    if (m_current.ssid().empty()) {
+      wifi.addChild(makeEmptyState(std::move(empty), scale));
     }
   } else {
     std::vector<AccessPointInfo> active;
