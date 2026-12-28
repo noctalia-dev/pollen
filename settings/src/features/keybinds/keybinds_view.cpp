@@ -214,7 +214,9 @@ namespace pollen {
     m_index = index;
     m_draft = index ? m_host.model.keybinds.items().at(*index) : Keybind{};
     m_showAdvanced = m_draft.usesAdvancedOptions();
-    m_view = View::Recorder;
+    m_view = View::Editor;
+    m_typeTrigger = false;
+    m_typeCommands = false;
     m_host.clearFeedback();
     m_host.dialogs.open([this] { return dialog(); }, "keybind-trigger");
   }
@@ -518,13 +520,13 @@ namespace pollen {
     }
     if (m_showAdvanced) {
       auto fields = card(3, 0);
-      optionRow(*fields, i18n::tr("settings.keybinds.manual"), i18n::tr("settings.keybinds.manual-hint"))
+      optionRow(*fields, i18n::tr("settings.keybinds.type-commands"), i18n::tr("settings.keybinds.type-commands-hint"))
           ->addChild(
               ui::toggle({
-                  .checkedImmediate = m_view == View::Text,
-                  .onChange = [this](bool manual) {
-                    m_view = manual ? View::Text : View::Recorder;
-                    m_host.dialogs.rebuild("keybind-trigger");
+                  .checkedImmediate = m_typeCommands,
+                  .onChange = [this](bool typed) {
+                    m_typeCommands = typed;
+                    m_host.dialogs.rebuild("keybind-press");
                   },
               })
           );
@@ -544,42 +546,51 @@ namespace pollen {
   }
 
   void KeybindsEditor::addFields(ScrollView& body, float width) {
-    const bool manual = m_view == View::Text;
     auto& group = optionGroup(*body.content(), i18n::tr("settings.keybinds.shortcut"));
     auto* trigger = optionRow(
-        group, i18n::tr("settings.keybinds.trigger"), manual ? i18n::tr("settings.keybinds.trigger-hint") : ""
+        group, i18n::tr("settings.keybinds.trigger"), m_typeTrigger ? i18n::tr("settings.keybinds.trigger-hint") : ""
     );
-    if (manual) {
-      auto field = [&](Flex& line, const std::string& key, std::string& value, std::string placeholder) {
-        auto input = ui::input(
-            {.value = value,
-             .placeholder = std::move(placeholder),
-             .controlHeight = Style::controlHeight,
-             .clearButtonEnabled = true,
-             .width = width,
-             .height = Style::controlHeight,
-             .onChange = [&value](const auto& next) { value = next; }}
-        );
-        if (key == "keybind-trigger") {
-          input->setOnChange([this, triggerInput = input.get()](const std::string& next) {
-            m_draft.trigger = next;
-            auto conflict = m_host.model.keybinds.conflict(next, m_draft.context, m_index);
-            triggerInput->setInvalid(conflict.has_value());
-            m_host.clearFeedback();
-            m_host.feedback(conflict.value_or(""), Notice::Warning);
-          });
-        }
-        input->inputArea()->setTabFocusKey(key);
-        line.addChild(std::move(input));
-      };
-      field(*trigger, "keybind-trigger", m_draft.trigger, "Mod+Return");
-      field(*optionRow(group, i18n::tr("settings.keybinds.press")), "keybind-press", m_draft.action, "window-close");
-      field(
-          *optionRow(group, i18n::tr("settings.keybinds.release")), "keybind-release", m_draft.release,
-          i18n::tr("settings.keybinds.none")
-      );
-      return;
+    const float triggerWidth = width - Style::controlHeight - trigger->gap();
+    if (m_typeTrigger) {
+      addTriggerInput(*trigger, triggerWidth);
+    } else {
+      addTriggerRecorder(*trigger, triggerWidth);
     }
+    auto mode = button(
+        "", m_typeTrigger ? "keyboard" : "pencil",
+        [this] {
+          m_typeTrigger = !m_typeTrigger;
+          m_host.dialogs.rebuild("keybind-trigger");
+        },
+        ButtonVariant::Ghost, Style::controlHeight
+    );
+    mode->setTooltip(i18n::tr(m_typeTrigger ? "settings.keybinds.record" : "settings.keybinds.type-shortcut"));
+    trigger->addChild(std::move(mode));
+    addActionField(body, group, false, width);
+    addActionField(body, group, true, width);
+  }
+
+  void KeybindsEditor::addTriggerInput(Flex& line, float width) {
+    auto input = ui::input(
+        {.value = m_draft.trigger,
+         .placeholder = "Mod+Return",
+         .controlHeight = Style::controlHeight,
+         .clearButtonEnabled = true,
+         .width = width,
+         .height = Style::controlHeight}
+    );
+    input->setOnChange([this, triggerInput = input.get()](const std::string& next) {
+      m_draft.trigger = next;
+      auto conflict = m_host.model.keybinds.conflict(next, m_draft.context, m_index);
+      triggerInput->setInvalid(conflict.has_value());
+      m_host.clearFeedback();
+      m_host.feedback(conflict.value_or(""), Notice::Warning);
+    });
+    input->inputArea()->setTabFocusKey("keybind-trigger");
+    line.addChild(std::move(input));
+  }
+
+  void KeybindsEditor::addTriggerRecorder(Flex& line, float width) {
     auto record = std::make_unique<KeybindRecorder>();
     record->setAllowSuper(true);
     record->setModifierPolicy(ModifierPolicy::Optional);
@@ -607,77 +618,91 @@ namespace pollen {
       m_draft.trigger = spec;
       recorder->setUnsetPlaceholder(keybindLabel(spec));
     });
-    trigger->addChild(std::move(record));
-    auto actionField = [&](bool release, std::string& command) {
-      const auto* action = findAction(actionName(command));
-      const auto* key = release ? "keybind-release" : "keybind-press";
-      auto* line = optionRow(group, i18n::tr(release ? "settings.keybinds.release" : "settings.keybinds.press"));
-      const bool arguments = action && action->arguments.starts_with('<') && !command.starts_with(kDesktopCommand);
-      const auto target = scratchpadTarget(command);
-      const auto option = action ? action->toggle() : std::nullopt;
-      const auto title = command.empty()  ? i18n::tr(release ? "settings.keybinds.none" : "settings.keybinds.choose")
-          : arguments || target || option ? action->title()
-                                          : actionLabel(command);
-      auto choose = button(
-          title, "list-details",
-          [this, release] {
-            m_actionCategory = "All";
-            m_view = release ? View::ReleaseActions : View::PressActions;
-            m_host.dialogs.rebuild();
-          },
-          ButtonVariant::Outline, Style::controlHeight
+    line.addChild(std::move(record));
+  }
+
+  void KeybindsEditor::addActionField(ScrollView& body, Flex& group, bool release, float width) {
+    auto& command = release ? m_draft.release : m_draft.action;
+    const auto* key = release ? "keybind-release" : "keybind-press";
+    auto* line = optionRow(group, i18n::tr(release ? "settings.keybinds.release" : "settings.keybinds.press"));
+    if (m_typeCommands) {
+      auto input = ui::input(
+          {.value = command,
+           .placeholder = release ? i18n::tr("settings.keybinds.none") : "window-close",
+           .controlHeight = Style::controlHeight,
+           .clearButtonEnabled = true,
+           .width = width,
+           .height = Style::controlHeight,
+           .onChange = [&command](const auto& next) { command = next; }}
       );
-      choose->setContentAlign(ButtonContentAlign::Start);
-      const auto* base = m_index ? m_host.model.keybinds.defaultFor(*m_index) : nullptr;
-      const bool canClear = !command.empty() && (release || !base || !base->requiresPress);
-      choose->setSize(canClear ? width - Style::controlHeightSm - line->gap() : width, Style::controlHeight);
-      choose->inputArea()->setTabFocusKey(key);
-      if (!command.empty()) {
-        choose->setTooltip(command);
-      }
-      auto* actionButton = choose.get();
-      line->addChild(std::move(choose));
-      if (canClear) {
-        auto clear = button(
-            "", "x",
-            [this, &command, key] {
-              command.clear();
-              m_host.dialogs.rebuild(key);
-            },
-            ButtonVariant::Ghost, Style::controlHeightSm
-        );
-        clear->setTooltip(i18n::tr("settings.keybinds.clear-action"));
-        line->addChild(std::move(clear));
-      }
-      if (option) {
-        optionRow(group, i18n::tr(option->labelKey), i18n::tr(option->hintKey))
-            ->addChild(
-                ui::toggle({
-                    .checkedImmediate = option->checked(command).value_or(option->defaultChecked),
-                    .onChange = [&command, actionButton, toggle = *option](bool enabled) {
-                      command = toggle.command(enabled, command);
-                      actionButton->setTooltip(command);
-                    },
-                })
-            );
-      } else if (target) {
-        optionRow(group, i18n::tr("settings.collections.scratchpad"))
-            ->addChild(scratchpadSelect(m_host.model, *target, width, false, [&command](const auto& name) {
-              command = scratchpadCommand(command, name);
-            }));
-      } else if (arguments && action->name == "submap") {
-        addSubmapChoice(
-            *optionRow(group, i18n::tr("settings.keybinds.target-submap")), SubmapField::Action, command, width
-        );
-      } else if (arguments) {
-        addActionArguments(group, *action, command, width, key);
-      }
-      if (m_host.dialogs.focus() == key) {
-        body.requestScrollIntoView(group.children().back().get());
-      }
-    };
-    actionField(false, m_draft.action);
-    actionField(true, m_draft.release);
+      input->inputArea()->setTabFocusKey(key);
+      line->addChild(std::move(input));
+      return;
+    }
+    const auto* action = findAction(actionName(command));
+    const bool arguments = action && action->arguments.starts_with('<') && !command.starts_with(kDesktopCommand);
+    const auto target = scratchpadTarget(command);
+    const auto option = action ? action->toggle() : std::nullopt;
+    const auto title = command.empty()  ? i18n::tr(release ? "settings.keybinds.none" : "settings.keybinds.choose")
+        : arguments || target || option ? action->title()
+                                        : actionLabel(command);
+    auto choose = button(
+        title, "list-details",
+        [this, release] {
+          m_actionCategory = "All";
+          m_view = release ? View::ReleaseActions : View::PressActions;
+          m_host.dialogs.rebuild();
+        },
+        ButtonVariant::Outline, Style::controlHeight
+    );
+    choose->setContentAlign(ButtonContentAlign::Start);
+    const auto* base = m_index ? m_host.model.keybinds.defaultFor(*m_index) : nullptr;
+    const bool canClear = !command.empty() && (release || !base || !base->requiresPress);
+    choose->setSize(canClear ? width - Style::controlHeightSm - line->gap() : width, Style::controlHeight);
+    choose->inputArea()->setTabFocusKey(key);
+    if (!command.empty()) {
+      choose->setTooltip(command);
+    }
+    auto* actionButton = choose.get();
+    line->addChild(std::move(choose));
+    if (canClear) {
+      auto clear = button(
+          "", "x",
+          [this, &command, key] {
+            command.clear();
+            m_host.dialogs.rebuild(key);
+          },
+          ButtonVariant::Ghost, Style::controlHeightSm
+      );
+      clear->setTooltip(i18n::tr("settings.keybinds.clear-action"));
+      line->addChild(std::move(clear));
+    }
+    if (option) {
+      optionRow(group, i18n::tr(option->labelKey), i18n::tr(option->hintKey))
+          ->addChild(
+              ui::toggle({
+                  .checkedImmediate = option->checked(command).value_or(option->defaultChecked),
+                  .onChange = [&command, actionButton, toggle = *option](bool enabled) {
+                    command = toggle.command(enabled, command);
+                    actionButton->setTooltip(command);
+                  },
+              })
+          );
+    } else if (target) {
+      optionRow(group, i18n::tr("settings.collections.scratchpad"))
+          ->addChild(scratchpadSelect(m_host.model, *target, width, false, [&command](const auto& name) {
+            command = scratchpadCommand(command, name);
+          }));
+    } else if (arguments && action->name == "submap") {
+      addSubmapChoice(
+          *optionRow(group, i18n::tr("settings.keybinds.target-submap")), SubmapField::Action, command, width
+      );
+    } else if (arguments) {
+      addActionArguments(group, *action, command, width, key);
+    }
+    if (m_host.dialogs.focus() == key) {
+      body.requestScrollIntoView(group.children().back().get());
+    }
   }
 
   void KeybindsEditor::returnFromPicker(const ActionInfo* action) {
@@ -697,7 +722,7 @@ namespace pollen {
         command += " --index 1";
       }
     }
-    m_view = View::Recorder;
+    m_view = View::Editor;
     m_host.dialogs.rebuild(release ? "keybind-release" : "keybind-press");
   }
 

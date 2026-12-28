@@ -55,7 +55,7 @@ namespace pollen {
     }
 
   private:
-    enum class View { Recorder, Text, PressActions, ReleaseActions };
+    enum class View { Editor, PressActions, ReleaseActions };
 
     void addGlobalShortcuts(
         Flex& content, float contentWidth, const ShortcutGroup& group, std::span<const std::size_t> indices
@@ -67,6 +67,9 @@ namespace pollen {
     void returnFromPicker(const ActionInfo* action = nullptr);
     void addEditor(ScrollView& body, float width);
     void addFields(ScrollView& body, float width);
+    void addTriggerInput(Flex& line, float width);
+    void addTriggerRecorder(Flex& line, float width);
+    void addActionField(ScrollView& body, Flex& group, bool release, float width);
     void addSubmapChoice(Flex& line, SubmapField field, std::string& value, float width);
 
     KeybindsHost m_host;
@@ -75,7 +78,9 @@ namespace pollen {
     std::string m_filter;
     std::optional<std::size_t> m_index;
     Keybind m_draft;
-    View m_view = View::Recorder;
+    View m_view = View::Editor;
+    bool m_typeTrigger = false;
+    bool m_typeCommands = false;
     bool m_showAdvanced = false;
     std::string m_actionCategory;
   };
