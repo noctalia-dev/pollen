@@ -158,12 +158,20 @@ foreach _luciole_entry : _luciole_test_table
   endif
 endforeach
 
-# The provider suites once more, over a real SFTP connection. Skipped where sshd or GVfs is missing.
+# The provider suites once more, over real connections. Skipped where the server or GVfs is missing.
 test('sftp-provider', _luciole_python, suite: 'luciole',
   args: [
     files('sftp_provider_test.py'),
     _luciole_provider_exes['provider-copy-history'],
     _luciole_provider_exes['provider-move-history'],
+    _luciole_provider_exes['provider-transfer'],
+  ],
+  timeout: 120,
+)
+test('webdav-provider', _luciole_python, suite: 'luciole',
+  args: [
+    files('webdav_provider_test.py'),
+    _luciole_provider_exes['provider-copy-history'],
     _luciole_provider_exes['provider-transfer'],
   ],
   timeout: 120,
