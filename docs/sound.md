@@ -48,6 +48,8 @@ To send an app to a different output, click the headphones icon beside its name.
 
 For playback controls, open **Control Center → Media**. If several players are running, find the one showing the song or video you want to pause.
 
+To keep an app out of the media controls, add it to **Settings → Sound → Hidden media players**. It can still play sound.
+
 ## Turn off desktop sounds
 
 Open **Settings → Sound**. You can silence individual events, such as taking a screenshot or changing the volume, or turn off desktop sounds together. Apps can still play their own sounds.

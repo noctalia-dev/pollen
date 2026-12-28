@@ -969,6 +969,7 @@
         "master-layout": "Master layout",
         "match-layers": "Match layers",
         "match-windows": "Match windows",
+        "media-controls": "Media controls",
         "mouse": "Mouse",
         "night-light": "Night light",
         "open-on": "Open on",
@@ -3247,6 +3248,12 @@
           "shadow": {
             "description": "Cast a single shadow around surfaces that touch.",
             "label": "Shadow"
+          }
+        },
+        "mpris": {
+          "blacklist": {
+            "description": "Apps that never appear in media controls or Now playing.",
+            "label": "Hidden media players"
           }
         },
         "offline-mode": {

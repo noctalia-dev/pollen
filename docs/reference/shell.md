@@ -115,7 +115,7 @@ If your files or [saved Settings overrides](README.md#which-file-wins) set these
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `blacklist` | string array | `[]` | Players to exclude from media controls. |
+| `blacklist` | string array | `[]` | Players to exclude from media controls. Use an app ID, a player name or part of its D-Bus name. Case is ignored. |
 
 ## `[shell.privacy]`
 

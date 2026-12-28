@@ -439,6 +439,11 @@ namespace pollen {
             toggle("audio.enable_overdrive", "sound", "volume-limit", O::Shell, false)
                 .effect(Effect::Rebuild)
                 .unlisted(),
+            list(
+                "shell.mpris.blacklist", "sound", "media-controls", O::Shell, {},
+                "mpris blacklist ignore exclude now playing music"
+            )
+                .labels(ChoiceSource::Applications),
             range("brightness.minimum_brightness", "nightlight", "brightness", O::Shell, 0, 0, 100, 1, "%")
                 .desktopPercent(),
             toggle("brightness.sync_all_monitors", "nightlight", "brightness", O::Shell, false),
