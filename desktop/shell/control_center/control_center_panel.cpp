@@ -12,7 +12,6 @@
 #include "render/scene/node.h"
 #include "shell/bar/widget_gesture.h"
 #include "shell/panel/panel_manager.h"
-#include "shell/wallpaper/panel/wallpaper_panel.h"
 #include "system/dependency_service.h"
 #include "system/easyeffects_service.h"
 #include "ui/builders.h"
@@ -47,9 +46,6 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
     const auto* const tab = std::ranges::find(kTabs, key, &TabMeta::key);
     return tab != kTabs.end() && isTabFeatureAvailable(tab->id) ? tab->titleKey : "";
   });
-  m_tabs[tabIndex(TabId::Wallpaper)] = std::make_unique<WallpaperPicker>(
-      services.wayland, services.config, services.thumbnails, services.wallpaperScanner, services.theme
-  );
   m_tabs[tabIndex(TabId::Media)] = std::make_unique<MediaTab>(
       services.mpris, services.httpClient, services.spectrum, services.config, services.wayland,
       PanelManager::instance().renderContext()
@@ -80,8 +76,6 @@ LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
     const auto& home = static_cast<const HomeTab&>(*m_tabs[tabIndex(tab)]);
     return size(home.compact() ? (kBaseWidth - Style::borderWidth) * 0.5F : kBaseWidth, 10 * row);
   }
-  case TabId::Wallpaper:
-    return size(kBaseWidth + WallpaperPicker::kExtraWidth, WallpaperPicker::kMaxHeight);
   case TabId::Calendar:
     return size(wide, 11.5F * row);
   case TabId::Weather:
@@ -109,13 +103,7 @@ float ControlCenterPanel::preferredHeight() const {
   return std::ranges::max(kTabs | std::views::transform([this](auto tab) { return viewSize(tab.id).height; }));
 }
 
-std::optional<LayoutSize> ControlCenterPanel::fittedCardSize() const {
-  auto size = viewSize(m_activeTab);
-  if (m_activeTab == TabId::Wallpaper) {
-    size.height = static_cast<const WallpaperPicker&>(*m_tabs[tabIndex(m_activeTab)]).cardHeightLimit();
-  }
-  return size;
-}
+std::optional<LayoutSize> ControlCenterPanel::fittedCardSize() const { return viewSize(m_activeTab); }
 
 bool ControlCenterPanel::fitsContentHeight() const noexcept {
   return m_body && m_tabs[tabIndex(m_activeTab)]->sizingScroll();
@@ -130,10 +118,7 @@ float ControlCenterPanel::measureContentHeight(Renderer&, float) {
   } else if (m_activeTab == TabId::Monitor) {
     minHeight = 3 * Style::controlHeightLg;
   }
-  float minimum = scaled(minHeight - 2 * Style::panelPadding);
-  if (m_activeTab == TabId::Wallpaper) {
-    minimum += static_cast<const WallpaperPicker&>(view).optionsHeight();
-  }
+  const float minimum = scaled(minHeight - 2 * Style::panelPadding);
   // A virtual list may be hidden behind its empty state. Ignore the previous list's cached rows.
   for (const Node* node = scroll; node && node != m_body; node = node->parent()) {
     if (!node->visible()) {
@@ -200,7 +185,6 @@ void ControlCenterPanel::createContent() {
 
   if (m_activeTab != TabId::Home) {
     const auto* const meta = std::ranges::find(kTabs, m_activeTab, &TabMeta::id);
-    const bool gallery = m_activeTab == TabId::Wallpaper;
     auto header = ui::row(
         {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
         ui::button({
@@ -214,18 +198,15 @@ void ControlCenterPanel::createContent() {
             .text = i18n::tr(m_activeTab == TabId::Media ? "control-center.media.now-playing" : meta->titleKey),
             .font = {.size = Style::fontSizeHeader * scale, .weight = FontWeight::Bold},
             .color = colorSpecFromRole(ColorRole::OnSurface),
-            .maxWidth = gallery ? scaled(Style::fontSizeHeader * 8) : 0.0F,
             .maxLines = 1,
-            .flexGrow = gallery ? 0.0F : 1.0F,
+            .flexGrow = 1.0F,
         })
     );
     if (auto actions = m_tabs[tabIndex(m_activeTab)]->createHeaderActions()) {
       header->addChild(std::move(actions));
     }
     content->addChild(std::move(header));
-    if (!gallery) {
-      content->addChild(ui::separator({}));
-    }
+    content->addChild(ui::separator({}));
   }
 
   auto bodies = ui::column({
@@ -389,8 +370,7 @@ std::vector<ControlCenterPanel::LauncherTabEntry> ControlCenterPanel::tabsForLau
   std::vector<LauncherTabEntry> out;
   out.reserve(kTabCount - 1);
   for (const auto& meta : kTabs) {
-    // The launcher already lists the standalone wallpaper picker.
-    if (meta.id == TabId::Home || meta.id == TabId::Wallpaper || !isTabFeatureAvailable(meta.id)) {
+    if (meta.id == TabId::Home || !isTabFeatureAvailable(meta.id)) {
       continue;
     }
     out.push_back({.key = meta.key, .titleKey = meta.titleKey, .glyph = meta.glyph});

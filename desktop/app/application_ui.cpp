@@ -366,13 +366,11 @@ void Application::initPanelManagerAndPanels() {
       .wayland = &m_wayland,
       .ipc = &m_ipcService,
       .wallpaper = &m_wallpaper,
-      .wallpaperScanner = &m_wallpaperScanner,
       .calendar = &m_calendarService,
       .scriptApi = &m_scriptApi,
       .fileWatcher = &m_fileWatcher,
       .clipboard = &m_clipboardService,
       .accounts = m_accountsService.get(),
-      .thumbnails = &m_thumbnailService,
       .session = &m_sessionActionRunner,
   });
   ControlCenterPanel* controlCenterPanelPtr = controlCenterPanel.get();

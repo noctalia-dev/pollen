@@ -19,30 +19,33 @@ namespace pollen::desktop::theme {
   class ThemeService;
 }
 
-// The bar and Control Center host the same gallery. Scans and thumbnail
-// decoding belong to the desktop, while the active gallery owns its bindings.
-class WallpaperPicker final : public Tab, private VirtualGridAdapter {
+// Scans and thumbnail decoding belong to the desktop, while the open gallery owns its bindings.
+class WallpaperPanel final : public Panel, private VirtualGridAdapter {
 public:
-  static constexpr float kExtraWidth = 5 * Style::controlHeightSm;
-  static constexpr float kMaxHeight = 13 * Style::controlHeightLg;
-  static constexpr float kOptionsHeight = 2 * Style::controlHeightSm + Style::spaceSm + Style::spaceMd;
-  float optionsHeight() const noexcept { return m_root ? m_root->paddingTop() : 0.0F; }
-  float cardHeightLimit() const noexcept { return scaled(kMaxHeight - kOptionsHeight) + optionsHeight(); }
-
-  WallpaperPicker(
+  WallpaperPanel(
       WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
       pollen::desktop::theme::ThemeService* themeService
   );
-  std::unique_ptr<Flex> createHeaderActions() override;
-  std::unique_ptr<Flex> create() override;
-  const ScrollView* sizingScroll() const noexcept override { return m_grid ? &m_grid->scrollView() : nullptr; }
-  float scrollContentHeight() const noexcept override { return m_grid ? m_grid->virtualHeight() : 0.0F; }
-  void setActive(bool active) override;
+  void create() override;
+  void onOpen(std::string_view) override;
   void onClose() override;
-  bool handleKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit) override;
-  InputArea* initialFocusArea() const;
+  bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool) override;
+  float preferredWidth() const override { return scaled(control_center::kBaseWidth + 5 * Style::controlHeightSm); }
+  float preferredHeight() const override { return scaled(kMaxHeight); }
+  std::optional<LayoutSize> fittedCardSize() const override {
+    return LayoutSize{preferredWidth(), scaled(kMaxHeight - kOptionsHeight) + optionsHeight()};
+  }
+  bool fitsContentHeight() const noexcept override { return true; }
+  float measureContentHeight(Renderer&, float) override;
+  PanelPlacement panelPlacement() const noexcept override;
+  LayerShellKeyboard keyboardMode() const override { return LayerShellKeyboard::Exclusive; }
+  InputArea* initialFocusArea() const override;
 
 private:
+  static constexpr float kMaxHeight = 13 * Style::controlHeightLg;
+  static constexpr float kOptionsHeight = 2 * Style::controlHeightSm + Style::spaceSm + Style::spaceMd;
+  float optionsHeight() const noexcept { return m_gallery ? m_gallery->paddingTop() : 0.0F; }
+
   void doLayout(Renderer& renderer, float width, float height) override;
   void doUpdate(Renderer& renderer) override;
   std::size_t itemCount() const override { return m_visibleEntries.size(); }
@@ -51,6 +54,7 @@ private:
   void onActivate(std::size_t index) override;
   bool isParentTile(std::size_t index) const noexcept { return index == 0 && m_navStack.size() > 1; }
   std::string itemTooltip(std::size_t index) const override;
+  std::unique_ptr<Flex> createHeaderActions();
   std::unique_ptr<Flex> createOptions();
   void toggleOptions();
   void openRoot();
@@ -76,7 +80,7 @@ private:
   pollen::desktop::theme::ThemeService* m_themeService;
   PalettePicker m_palettes;
   Renderer* m_renderer = nullptr;
-  Flex* m_root = nullptr;
+  Flex* m_gallery = nullptr;
   Flex* m_options = nullptr;
   Segmented* m_paletteSource = nullptr;
   Segmented* m_themeMode = nullptr;
@@ -93,36 +97,4 @@ private:
   bool m_flatten = false;
   bool m_pendingUpload = false;
   ThumbnailService::Subscription m_thumbnailPendingSub;
-};
-
-class WallpaperPanel final : public Panel {
-public:
-  WallpaperPanel(
-      WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
-      pollen::desktop::theme::ThemeService* themeService
-  )
-      : m_config(config), m_picker(wayland, config, thumbnails, scanner, themeService) {}
-  void create() override;
-  void onOpen(std::string_view) override { m_picker.setActive(true); }
-  void onClose() override;
-  bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool) override {
-    return m_picker.handleKey(sym, modifiers, pressed, preedit);
-  }
-  float preferredWidth() const override { return scaled(control_center::kBaseWidth + WallpaperPicker::kExtraWidth); }
-  float preferredHeight() const override { return scaled(WallpaperPicker::kMaxHeight); }
-  std::optional<LayoutSize> fittedCardSize() const override {
-    return LayoutSize{preferredWidth(), m_picker.cardHeightLimit()};
-  }
-  bool fitsContentHeight() const noexcept override { return true; }
-  float measureContentHeight(Renderer&, float) override;
-  PanelPlacement panelPlacement() const noexcept override;
-  LayerShellKeyboard keyboardMode() const override { return LayerShellKeyboard::Exclusive; }
-  InputArea* initialFocusArea() const override { return m_picker.initialFocusArea(); }
-
-private:
-  void doLayout(Renderer& renderer, float width, float height) override;
-  void doUpdate(Renderer& renderer) override { m_picker.update(renderer); }
-  ConfigService* m_config;
-  WallpaperPicker m_picker;
-  Flex* m_host = nullptr;
 };

@@ -43,14 +43,14 @@ namespace {
   };
 } // namespace
 
-WallpaperPicker::WallpaperPicker(
+WallpaperPanel::WallpaperPanel(
     WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
     pollen::desktop::theme::ThemeService* themeService
 )
     : m_wayland(wayland), m_config(config), m_thumbnails(thumbnails), m_scanner(scanner), m_themeService(themeService),
       m_palettes(*config, *themeService) {}
 
-std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
+std::unique_ptr<Flex> WallpaperPanel::createHeaderActions() {
   auto actions = ui::row(
       {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm), .flexGrow = 1.0F},
       ui::input(
@@ -99,7 +99,7 @@ std::unique_ptr<Flex> WallpaperPicker::createHeaderActions() {
   return actions;
 }
 
-void WallpaperPicker::toggleOptions() {
+void WallpaperPanel::toggleOptions() {
   const bool open = !m_optionsButton->selected();
   m_optionsButton->setSelected(open);
   if (!open) {
@@ -109,14 +109,14 @@ void WallpaperPicker::toggleOptions() {
   m_options->setExcludeSubtreeFromTabOrder(!open);
   PanelManager::instance().animateLayout(
       *m_options, optionsHeight(), open ? scaled(kOptionsHeight) : 0.0F,
-      [root = m_root, options = m_options](float height) {
+      [root = m_gallery, options = m_options](float height) {
         options->setVisible(height > 0);
         root->setPadding(height, 0, 0, 0);
       }
   );
 }
 
-std::unique_ptr<Flex> WallpaperPicker::createOptions() {
+std::unique_ptr<Flex> WallpaperPanel::createOptions() {
   std::vector<std::string> sorts;
   const auto saved = m_config ? m_config->stateString("wallpaper_panel", "sort").value_or("") : "";
   m_sort = 0;
@@ -259,13 +259,24 @@ std::unique_ptr<Flex> WallpaperPicker::createOptions() {
   );
 }
 
-std::unique_ptr<Flex> WallpaperPicker::create() {
+void WallpaperPanel::create() {
   m_flatten = m_config && m_config->stateBool("wallpaper_panel", "flatten").value_or(false);
   m_palettes.setContentScale(contentScale());
-  auto root = ui::column({.out = &m_root, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceMd)});
-  root->setClipChildren(true, scaled(Style::panelPadding));
-  root->addChild(createOptions());
-  root->addChild(
+  auto header = ui::row(
+      {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
+      ui::label(
+          {.text = i18n::tr("wallpaper.panel.title"),
+           .font = {.size = scaled(Style::fontSizeHeader), .weight = FontWeight::Bold},
+           .maxWidth = scaled(Style::fontSizeHeader * 8),
+           .maxLines = 1}
+      ),
+      createHeaderActions()
+  );
+  auto gallery =
+      ui::column({.out = &m_gallery, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceMd), .flexGrow = 1.0F});
+  gallery->setClipChildren(true, scaled(Style::panelPadding));
+  gallery->addChild(createOptions());
+  gallery->addChild(
       ui::label(
           {.out = &m_status,
            .font = {.size = scaled(Style::fontSizeBody)},
@@ -273,7 +284,7 @@ std::unique_ptr<Flex> WallpaperPicker::create() {
            .visible = false}
       )
   );
-  root->addChild(
+  gallery->addChild(
       ui::virtualGridView(
           {.out = &m_grid,
            .contentScale = contentScale(),
@@ -293,17 +304,12 @@ std::unique_ptr<Flex> WallpaperPicker::create() {
            }}
       )
   );
-  return root;
+  setRoot(
+      ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceMd)}, std::move(header), std::move(gallery))
+  );
 }
 
-void WallpaperPicker::setActive(bool active) {
-  if (!active) {
-    if (m_scanner) {
-      m_scanner->setOnComplete(nullptr);
-    }
-    m_thumbnailPendingSub.disconnect();
-    return;
-  }
+void WallpaperPanel::onOpen(std::string_view) {
   if (m_scanner) {
     m_scanner->setOnComplete([this] { updateEntries(); });
   }
@@ -316,7 +322,11 @@ void WallpaperPicker::setActive(bool active) {
   openRoot();
 }
 
-void WallpaperPicker::onClose() {
+void WallpaperPanel::onClose() {
+  if (m_scanner) {
+    m_scanner->setOnComplete(nullptr);
+  }
+  m_thumbnailPendingSub.disconnect();
   m_grid->setAdapter(nullptr);
   m_grid = nullptr;
   m_status = nullptr;
@@ -325,24 +335,33 @@ void WallpaperPicker::onClose() {
   m_paletteSource = m_themeMode = nullptr;
   m_optionsButton = m_paletteButton = nullptr;
   m_renderer = nullptr;
-  m_root = nullptr;
+  m_gallery = nullptr;
   m_navStack.clear();
   m_visibleEntries.clear();
   m_pendingUpload = false;
+  clearReleasedRoot();
 }
 
-void WallpaperPicker::doLayout(Renderer& renderer, float width, float height) {
+void WallpaperPanel::doLayout(Renderer& renderer, float width, float height) {
   m_renderer = &renderer;
-  m_root->setSize(width, height);
-  m_root->layout(renderer);
+  root()->setSize(width, height);
+  root()->layout(renderer);
   if (m_options->visible()) {
     // Slide the full-size controls under the header, keeping the grid at the same distance below them.
     const float full = scaled(kOptionsHeight);
-    m_options->arrange(renderer, {0, optionsHeight() - full, width, full - scaled(Style::spaceMd)});
+    m_options->arrange(renderer, {0, optionsHeight() - full, m_gallery->width(), full - scaled(Style::spaceMd)});
   }
 }
 
-void WallpaperPicker::doUpdate(Renderer& renderer) {
+float WallpaperPanel::measureContentHeight(Renderer&, float) {
+  const float fixed = root()->height() - m_grid->scrollView().contentViewportHeight();
+  return std::max(
+      scaled(control_center::kMinPanelHeight - 2 * Style::panelPadding) + optionsHeight(),
+      fixed + m_grid->virtualHeight()
+  );
+}
+
+void WallpaperPanel::doUpdate(Renderer& renderer) {
   m_renderer = &renderer;
   const auto& theme = m_config->config().theme;
   m_paletteSource->setSelectedIndexSilently(static_cast<std::size_t>(theme.source));
@@ -366,13 +385,13 @@ void WallpaperPicker::doUpdate(Renderer& renderer) {
   }
 }
 
-std::unique_ptr<Node> WallpaperPicker::createTile() {
+std::unique_ptr<Node> WallpaperPanel::createTile() {
   auto tile = std::make_unique<WallpaperTile>(0, 0, contentScale());
   tile->setThumbnailService(m_thumbnails);
   return tile;
 }
 
-void WallpaperPicker::bindTile(Node& node, std::size_t index, ItemState state) {
+void WallpaperPanel::bindTile(Node& node, std::size_t index, ItemState state) {
   auto& tile = static_cast<WallpaperTile&>(node);
   const auto& entry = m_visibleEntries[index];
   tile.setCellSize(tile.width(), tile.height());
@@ -381,11 +400,11 @@ void WallpaperPicker::bindTile(Node& node, std::size_t index, ItemState state) {
   tile.setItemState(state);
 }
 
-std::string WallpaperPicker::itemTooltip(std::size_t index) const {
+std::string WallpaperPanel::itemTooltip(std::size_t index) const {
   return isParentTile(index) ? i18n::tr("wallpaper.panel.navigate-up") : std::string{};
 }
 
-void WallpaperPicker::onActivate(std::size_t index) {
+void WallpaperPanel::onActivate(std::size_t index) {
   if (index >= itemCount()) {
     return;
   }
@@ -402,9 +421,9 @@ void WallpaperPicker::onActivate(std::size_t index) {
   }
 }
 
-InputArea* WallpaperPicker::initialFocusArea() const { return m_filter ? m_filter->inputArea() : nullptr; }
+InputArea* WallpaperPanel::initialFocusArea() const { return m_filter ? m_filter->inputArea() : nullptr; }
 
-bool WallpaperPicker::handleKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit) {
+bool WallpaperPanel::handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool) {
   VirtualGridAdapter& items = palettesShown() ? static_cast<VirtualGridAdapter&>(m_palettes) : *this;
   if (!pressed || preedit || !items.itemCount()) {
     return false;
@@ -448,12 +467,12 @@ bool WallpaperPicker::handleKey(std::uint32_t sym, std::uint32_t modifiers, bool
   return true;
 }
 
-void WallpaperPicker::openRoot() {
+void WallpaperPanel::openRoot() {
   m_navStack = {rootDirectoryForSelection()};
   scan();
 }
 
-void WallpaperPicker::scan() {
+void WallpaperPanel::scan() {
   const auto dir = activeDirectoryForSelection();
   if (m_scanner && !dir.empty()) {
     m_scanner->requestScan(dir, m_flatten);
@@ -461,9 +480,9 @@ void WallpaperPicker::scan() {
   updateEntries();
 }
 
-bool WallpaperPicker::palettesShown() const { return m_paletteButton && m_paletteButton->selected(); }
+bool WallpaperPanel::palettesShown() const { return m_paletteButton && m_paletteButton->selected(); }
 
-void WallpaperPicker::showPalettes(bool show) {
+void WallpaperPanel::showPalettes(bool show) {
   if (show == palettesShown()) {
     return;
   }
@@ -479,7 +498,7 @@ void WallpaperPicker::showPalettes(bool show) {
   updateEntries();
 }
 
-void WallpaperPicker::updatePalettes() {
+void WallpaperPanel::updatePalettes() {
   const auto previousCount = m_palettes.itemCount();
   if (!m_palettes.sync(m_filter->value())) {
     return;
@@ -501,7 +520,7 @@ void WallpaperPicker::updatePalettes() {
   PanelManager::instance().refresh();
 }
 
-void WallpaperPicker::applyPaletteSource(PaletteSource source) {
+void WallpaperPanel::applyPaletteSource(PaletteSource source) {
   if (palettesShown()) {
     m_filter->setValue({});
   }
@@ -517,7 +536,7 @@ void WallpaperPicker::applyPaletteSource(PaletteSource source) {
   (void)m_config->setOverride({"theme", "source"}, std::string{enumToKey(kPaletteSources, source)});
 }
 
-void WallpaperPicker::updateEntries() {
+void WallpaperPanel::updateEntries() {
   if (palettesShown()) {
     updatePalettes();
     return;
@@ -574,7 +593,7 @@ void WallpaperPicker::updateEntries() {
   PanelManager::instance().refresh();
 }
 
-std::filesystem::path WallpaperPicker::rootDirectoryForSelection() const {
+std::filesystem::path WallpaperPanel::rootDirectoryForSelection() const {
   if (m_config == nullptr) {
     return {};
   }
@@ -597,14 +616,14 @@ std::filesystem::path WallpaperPicker::rootDirectoryForSelection() const {
   return std::filesystem::path(wallpaper::resolveGlobalWallpaperDirectory(wp, mode));
 }
 
-std::filesystem::path WallpaperPicker::activeDirectoryForSelection() const {
+std::filesystem::path WallpaperPanel::activeDirectoryForSelection() const {
   if (!m_navStack.empty()) {
     return m_navStack.back();
   }
   return rootDirectoryForSelection();
 }
 
-std::string WallpaperPicker::currentWallpaperPathForSelection() const {
+std::string WallpaperPanel::currentWallpaperPathForSelection() const {
   if (m_config == nullptr) {
     return {};
   }
@@ -612,7 +631,7 @@ std::string WallpaperPicker::currentWallpaperPathForSelection() const {
   return m_connector.empty() ? m_config->wallpaper().defaultPath() : m_config->wallpaper().pathFor(m_connector);
 }
 
-std::optional<Color> WallpaperPicker::selectedFillColor() const {
+std::optional<Color> WallpaperPanel::selectedFillColor() const {
   if (m_config == nullptr) {
     return std::nullopt;
   }
@@ -638,7 +657,7 @@ std::optional<Color> WallpaperPicker::selectedFillColor() const {
   return std::nullopt;
 }
 
-std::vector<std::string> WallpaperPicker::allMonitorConnectors() const {
+std::vector<std::string> WallpaperPanel::allMonitorConnectors() const {
   std::vector<std::string> connectors;
   if (m_wayland == nullptr) {
     return connectors;
@@ -651,7 +670,7 @@ std::vector<std::string> WallpaperPicker::allMonitorConnectors() const {
   return connectors;
 }
 
-void WallpaperPicker::applyWallpaperPath(const std::string& path) {
+void WallpaperPanel::applyWallpaperPath(const std::string& path) {
   if (!m_config) {
     return;
   }
@@ -660,7 +679,7 @@ void WallpaperPicker::applyWallpaperPath(const std::string& path) {
   PanelManager::instance().refresh();
 }
 
-void WallpaperPicker::applyColorWallpaper() {
+void WallpaperPanel::applyColorWallpaper() {
   ColorPickerDialogOptions options;
   options.title = i18n::tr("wallpaper.panel.color-title");
   if (auto color = selectedFillColor()) {
@@ -669,7 +688,7 @@ void WallpaperPicker::applyColorWallpaper() {
     options.initialColor = *last;
   }
   (void)ColorPickerDialog::open(std::move(options), [this](std::optional<Color> color) {
-    if (m_root && color) {
+    if (m_gallery && color) {
       applyWallpaperPath("color:" + formatRgbHex(*color));
     }
   });
@@ -677,45 +696,4 @@ void WallpaperPicker::applyColorWallpaper() {
 
 PanelPlacement WallpaperPanel::panelPlacement() const noexcept {
   return m_config ? m_config->config().shell.panel.wallpaperPlacement : PanelPlacement::Attached;
-}
-
-void WallpaperPanel::create() {
-  m_picker.setContentScale(contentScale());
-  m_picker.setPanelCardOpacity(panelCardOpacity());
-  auto header = ui::row(
-      {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
-      ui::label(
-          {.text = i18n::tr("wallpaper.panel.title"),
-           .font = {.size = scaled(Style::fontSizeHeader), .weight = FontWeight::Bold},
-           .maxWidth = scaled(Style::fontSizeHeader * 8),
-           .maxLines = 1}
-      ),
-      m_picker.createHeaderActions()
-  );
-  auto host = ui::column({.out = &m_host, .flexGrow = 1.0F});
-  auto body = m_picker.create();
-  body->setParticipatesInLayout(false);
-  host->addChild(std::move(body));
-  setRoot(ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceMd)}, std::move(header), std::move(host)));
-}
-
-void WallpaperPanel::doLayout(Renderer& renderer, float width, float height) {
-  root()->setSize(width, height);
-  root()->layout(renderer);
-  m_picker.layout(renderer, m_host->width(), m_host->height());
-}
-
-float WallpaperPanel::measureContentHeight(Renderer&, float) {
-  const float fixed = root()->height() - m_picker.sizingScroll()->contentViewportHeight();
-  return std::max(
-      scaled(control_center::kMinPanelHeight - 2 * Style::panelPadding) + m_picker.optionsHeight(),
-      fixed + m_picker.scrollContentHeight()
-  );
-}
-
-void WallpaperPanel::onClose() {
-  m_picker.setActive(false);
-  m_picker.onClose();
-  m_host = nullptr;
-  clearReleasedRoot();
 }

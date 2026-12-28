@@ -108,7 +108,7 @@ public:
 
   // The host can fit a list to its measured rows while keeping the surrounding controls in place.
   virtual const ScrollView* sizingScroll() const noexcept { return nullptr; }
-  virtual float scrollContentHeight() const noexcept;
+  float scrollContentHeight() const noexcept;
 
   // Called by ControlCenterPanel::layout() with the available content dimensions.
   void layout(Renderer& renderer, float contentWidth, float bodyHeight) {

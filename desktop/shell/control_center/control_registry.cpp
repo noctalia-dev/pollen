@@ -13,6 +13,7 @@
 #include "notification/notifications.h"
 #include "pipewire/pipewire_service.h"
 #include "pollen-desktop-ipc/audio.h"
+#include "pollen-desktop-ipc/commands.h"
 #include "recording/recorder_indicator.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
@@ -606,7 +607,9 @@ namespace {
     static constexpr std::string_view kIcon = "wallpaper-selector";
     std::string_view iconOn() const override { return kIcon; }
     std::string_view iconOff() const override { return kIcon; }
-    void onClick() override { openTab("wallpaper"); }
+    void onClick() override {
+      PanelManager::instance().togglePanel(std::string(pollen::desktop::ipc::cmd::wallpaperPanel));
+    }
   };
 
   class SessionTile final : public ControlTile {

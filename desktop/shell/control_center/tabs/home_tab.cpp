@@ -8,6 +8,7 @@
 #include "i18n/i18n.h"
 #include "pipewire/pipewire_service.h"
 #include "pollen-desktop-ipc/audio.h"
+#include "pollen-desktop-ipc/commands.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
@@ -56,21 +57,22 @@ namespace {
   std::string percent(double value) { return std::format("{:.0f}%", value); }
 } // namespace
 
-// Put one focusable hit target over the whole summary, including its chevron.
 InputArea* HomeTab::link(Flex& row, std::string_view tab, std::vector<ItemPart> parts, ColorSpec restFill) {
-  if (!visible(tab)) {
-    return nullptr;
-  }
+  return visible(tab) ? &link(row, [tab] { openView(tab); }, std::move(parts), restFill) : nullptr;
+}
+
+// Put one focusable hit target over the whole summary, including its chevron.
+InputArea& HomeTab::link(Flex& row, std::function<void()> open, std::vector<ItemPart> parts, ColorSpec restFill) {
   row.setStyleRadius(Style::radiusLg, contentScale());
   auto& area = addActionOverlay(
-      row, [tab] { openView(tab); },
+      row, std::move(open),
       {.style = {.restFill = restFill, .scale = contentScale()}, .parts = std::move(parts), .requestRedraw = [] {
          PanelManager::instance().requestRedraw();
        }}
   );
   area.setZIndex(3);
   m_view.links.emplace_back(&row, &area);
-  return &area;
+  return area;
 }
 
 std::unique_ptr<Flex> HomeTab::picture(Picture& slot, const char* fallback, float size, float radius) {
@@ -173,7 +175,10 @@ std::unique_ptr<Flex> HomeTab::clockCard() {
       })
   );
   frame->addChild(std::move(preview));
-  m_view.wallpaperLink = link(*frame, "wallpaper", {}, colorSpecFromRole(ColorRole::Surface));
+  m_view.wallpaperLink = &link(
+      *frame, [] { PanelManager::instance().togglePanel(std::string(pollen::desktop::ipc::cmd::wallpaperPanel)); }, {},
+      colorSpecFromRole(ColorRole::Surface)
+  );
   return frame;
 }
 

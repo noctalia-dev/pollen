@@ -112,6 +112,7 @@ private:
   std::unique_ptr<Flex> picture(Picture& slot, const char* fallback, float size, float radius);
   bool visible(std::string_view tab) const { return !m_tabTitle(tab).empty(); }
   InputArea* link(Flex& row, std::string_view tab, std::vector<ItemPart> parts, ColorSpec restFill = clearColorSpec());
+  InputArea& link(Flex& row, std::function<void()> open, std::vector<ItemPart> parts, ColorSpec restFill);
   void syncGlance();
   void syncUptime();
   void syncMedia(Renderer& renderer);

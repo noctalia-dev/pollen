@@ -61,7 +61,6 @@ namespace scripting {
 }
 
 class AccountsService;
-class ThumbnailService;
 
 class ControlCenterPanel : public Panel {
 public:
@@ -100,7 +99,6 @@ private:
 
   enum class TabId : std::uint8_t {
     Home,
-    Wallpaper,
     Media,
     Audio,
     Monitor,
@@ -124,7 +122,6 @@ private:
   static constexpr std::size_t kTabCount = static_cast<std::size_t>(TabId::Count);
   static constexpr std::array<TabMeta, kTabCount> kTabs{{
       {TabId::Home, "home", "control-center.tabs.home", "home"},
-      {TabId::Wallpaper, "wallpaper", "wallpaper.panel.title", "photo"},
       {TabId::Media, "media", "control-center.tabs.media", "disc"},
       {TabId::Audio, pollen::desktop::ipc::audio::tab, "control-center.tabs.audio", "volume"},
       {TabId::Monitor, "monitor", "control-center.tabs.monitor", "device-desktop"},
