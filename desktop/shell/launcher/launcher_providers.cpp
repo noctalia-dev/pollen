@@ -95,8 +95,7 @@ LauncherProviders::Matches LauncherProviders::query(const Query& query) {
     }
     if (const LauncherProvider* applications = find(kApplicationsId)) {
       matches.categories = applications->categories();
-      matches.hasRecentlyUsed =
-          m_config.config().shell.launcher.trackUsage && m_usage.getRecentlyUsedCount(applications->id()) > 0;
+      matches.hasRecentlyUsed = m_usage.getRecentlyUsedCount(applications->id()) > 0;
     }
   }
 
@@ -105,8 +104,8 @@ LauncherProviders::Matches LauncherProviders::query(const Query& query) {
 }
 
 void LauncherProviders::recordActivation(const LauncherProvider& provider, std::string_view resultId) {
-  if (m_config.config().shell.launcher.trackUsage && provider.trackUsage()) {
-    m_usage.record(provider.id(), resultId);
+  if (provider.trackUsage()) {
+    m_usage.record(provider.id(), resultId, m_config.config().shell.launcher.sortByUsage);
   }
 }
 
@@ -205,10 +204,10 @@ std::vector<LauncherResult>
 LauncherProviders::ask(const LauncherProvider& provider, std::string_view text, bool prefixed, Matches& matches) {
   auto results = prefixed ? provider.queryPrefixed(text) : provider.query(text);
   matches.loading |= provider.isLoading();
-  const auto& launcher = m_config.config().shell.launcher;
-  if (launcher.trackUsage && provider.trackUsage()) {
+  if (provider.trackUsage()) {
+    const bool sortByUsage = m_config.config().shell.launcher.sortByUsage;
     for (auto& result : results) {
-      if (launcher.sortByUsage) {
+      if (sortByUsage) {
         const int usageCount = m_usage.getCount(provider.id(), result.id);
         result.score += usageBoostForScore(result.score, usageCount, !text.empty());
       }

@@ -95,7 +95,6 @@ private:
   void applyActiveCategory();
   LauncherResultsView::Presentation presentation(const std::vector<LauncherResult>& results) const;
   bool showingStartMenuPins() const;
-  bool shouldSortByUsage() const;
   void showProviderOverview();
   void showSessionActions();
   bool usesBrowserLayout() const;

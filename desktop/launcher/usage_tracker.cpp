@@ -16,9 +16,11 @@ UsageTracker::UsageTracker() {
   m_recentlyUsedPath = (dir.empty() ? "." : dir) + "/recently_used.json";
 }
 
-void UsageTracker::record(std::string_view providerId, std::string_view resultId) {
+void UsageTracker::record(std::string_view providerId, std::string_view resultId, bool countUse) {
   ensureLoaded();
-  ++m_counts[std::string(providerId)][std::string(resultId)];
+  if (countUse) {
+    ++m_counts[std::string(providerId)][std::string(resultId)];
+  }
 
   auto& recentlyUsedList = m_recentlyUsed[std::string(providerId)];
   const auto id = std::string(resultId);

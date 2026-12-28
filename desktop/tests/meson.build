@@ -147,6 +147,19 @@ test('desktop-clipboard-history',
   env: _desktop_env,
 )
 
+test('desktop-launcher-usage',
+  executable('desktop-launcher-usage-test',
+    'launcher_usage_test.cpp',
+    '../launcher/usage_tracker.cpp',
+    include_directories: _desktop_test_include,
+    dependencies: [toolkit_dep, _desktop_json_dep],
+    cpp_args: pollen_cpp_args,
+    build_by_default: false,
+  ),
+  suite: 'desktop',
+  env: _desktop_env,
+)
+
 test('desktop-launcher-categories',
   executable('desktop-launcher-categories-test',
     'launcher_categories_test.cpp',

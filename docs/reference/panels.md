@@ -75,8 +75,7 @@ Full, Simple and Start Menu keep the same panel size while you switch categories
 | `show_navigation_labels` | bool | `true` | Show tab names in the Full layout when there is room. |
 | `show_session_button` | bool | `true` | Show the session shortcut. |
 | `show_settings_button` | bool | `true` | Show the Settings shortcut in Full and Start Menu layouts. |
-| `sort_by_usage` | bool | `true` | While tracking, boost frequent applications, emoji, panels, wallpapers, and custom list items. |
-| `track_usage` | bool | `true` | Record local history for Recent and usage ordering. |
+| `sort_by_usage` | bool | `true` | Count how often applications, emoji, panels, wallpapers and custom list items are opened, and boost frequent ones. When off, new uses are not counted. Recent still updates. |
 | `width` | int | `760` | Width in pixels for the Full and Start Menu layouts, from 560 to 1100. |
 
 ## `[shell.launcher.providers.<name>]`
