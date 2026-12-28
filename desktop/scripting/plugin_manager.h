@@ -65,6 +65,7 @@ namespace scripting {
     // config and manifests leave the registry and running entries alone.
     void refresh();
 
+    // Installs and enables a plugin, or replaces the copy of one that is already enabled.
     // The browser supplies the exact offering reviewed by the user. The CLI resolves by ID.
     // Both complete asynchronously, including validation of path sources.
     EnableResult
@@ -82,8 +83,8 @@ namespace scripting {
     // Disable a plugin by id and persist. Code stays on disk; settings are retained.
     void disable(std::string_view pluginId);
 
-    // Disable and remove a plugin's materialized files from disk.
-    void remove(std::string_view pluginId);
+    // Disable a plugin and delete its downloaded files. Its settings and data are retained.
+    EnableResult remove(std::string_view pluginId);
 
     // Every plugin offered by the local dev source + each configured source, with
     // its compatibility and active state. For the management CLI / settings browser.

@@ -82,7 +82,7 @@ namespace pollen::desktop::ipc {
   // Send false on open, true for an explicit refresh, and omit while polling.
   std::expected<community::PluginCatalog, std::string>
   pluginCatalog(std::string_view socket, Deadline deadline, std::optional<bool> refresh = {});
-  Reply pluginSetEnabled(std::string_view socket, const community::PluginChange& change, Deadline deadline);
+  Reply pluginChange(std::string_view socket, const community::PluginChange& change, Deadline deadline);
   // An empty reviewId starts a check. Only the resulting reviewId can commit it.
   std::expected<community::SourceReview, std::string> pluginSourcePreview(
       std::string_view socket, std::string_view action, const community::PluginSource& source,

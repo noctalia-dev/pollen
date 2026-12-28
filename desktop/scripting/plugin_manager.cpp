@@ -388,7 +388,6 @@ namespace scripting {
       const PluginSourceConfig& source, const std::filesystem::path& repoRoot, const std::vector<std::string>& enabled
   ) const {
     bool materialized = false;
-    std::error_code ec;
     const auto catalogResult = readGitCatalog(repoRoot);
     if (!catalogResult.ok) {
       kLog.warn("plugin source '{}': cannot read applied catalog: {}", source.name, catalogResult.error);
@@ -405,19 +404,18 @@ namespace scripting {
       if (catalogEntry == nullptr) {
         continue; // this exact canonical id is not owned by this source
       }
-      const bool hasMaterialized = std::filesystem::exists(materializedPluginDir(source, id) / "plugin.toml", ec);
-      if (!catalogEntry->compatible) {
-        if (!hasMaterialized) {
-          kLog.warn(
-              "plugin source '{}': cannot export enabled plugin '{}'; it targets plugin API {} (supported range {}-{})",
-              source.name, id, catalogEntry->pluginApiVersion, kOldestSupportedPluginApiVersion,
-              kCurrentPluginApiVersion
-          );
-        }
+      const auto installed = parsePluginManifest(materializedPluginDir(source, id) / "plugin.toml", nullptr);
+      // An install or update can come from a newer revision than the applied one, so a usable copy
+      // that differs is not stale. Only update() replaces it.
+      if (installed && installed->id == id && supportsPluginApiVersion(installed->pluginApiVersion)) {
         continue;
       }
-      if (hasMaterialized && materializedPluginMatchesCatalog(source, id, *catalogEntry)) {
-        continue; // already materialized at the revision this host resolves to
+      if (!catalogEntry->compatible) {
+        kLog.warn(
+            "plugin source '{}': cannot export enabled plugin '{}'; it targets plugin API {} (supported range {}-{})",
+            source.name, id, catalogEntry->pluginApiVersion, kOldestSupportedPluginApiVersion, kCurrentPluginApiVersion
+        );
+        continue;
       }
       if (!plugin_git::hasPath(repoRoot, *sub + "/plugin.toml", catalogEntry->resolvedRevision)) {
         kLog.warn("plugin source '{}': catalog entry '{}' has no {}/plugin.toml", source.name, id, *sub);
@@ -632,9 +630,10 @@ namespace scripting {
           ok = false;
           error = pollen::desktop::ipc::community::kPluginCatalogChanged;
         }
+        const bool wasEnabled = std::ranges::contains(m_config.config().plugins.enabled, id);
+        const auto failure = wasEnabled ? "plugins.update-failed.title" : "plugins.enable-failed.title";
         if (ok) {
           kLog.info("enabling plugin '{}' (resolved + exported in {:.0F}ms)", id, elapsedMs);
-          const bool wasEnabled = std::ranges::contains(m_config.config().plugins.enabled, id);
           m_config.setPluginEnabled(id, true);
           if (!wasEnabled && std::ranges::contains(m_config.config().plugins.enabled, id) && m_onEnabled) {
             m_onEnabled(id);
@@ -646,7 +645,7 @@ namespace scripting {
               kOldestSupportedPluginApiVersion, kCurrentPluginApiVersion
           );
           notify::error(
-              "Pollen Desktop", i18n::tr("plugins.enable-failed.title"),
+              "Pollen Desktop", i18n::tr(failure),
               i18n::tr(
                   "plugins.enable-failed.body-incompatible", "plugin", id, "version", pluginApiVersion, "oldest",
                   kOldestSupportedPluginApiVersion, "current", kCurrentPluginApiVersion
@@ -655,14 +654,13 @@ namespace scripting {
         } else if (timedOut) {
           kLog.warn("cannot enable '{}': export timed out", id);
           notify::error(
-              "Pollen Desktop", i18n::tr("plugins.enable-failed.title"),
-              i18n::tr("plugins.enable-failed.body-timeout", "plugin", id)
+              "Pollen Desktop", i18n::tr(failure), i18n::tr("plugins.enable-failed.body-timeout", "plugin", id)
           );
         } else {
           const std::string reason = error.empty() ? "export failed" : error;
           kLog.warn("cannot enable '{}': {}", id, reason);
           notify::error(
-              "Pollen Desktop", i18n::tr("plugins.enable-failed.title"),
+              "Pollen Desktop", i18n::tr(failure),
               i18n::tr("plugins.enable-failed.body-error", "plugin", id, "error", reason)
           );
         }
@@ -705,34 +703,39 @@ namespace scripting {
     refresh();
   }
 
-  void PluginManager::remove(std::string_view pluginId) {
-    const auto subdir = pluginSubdirFromId(pluginId);
-    if (!subdir.has_value()) {
-      return;
+  EnableResult PluginManager::remove(std::string_view pluginId) {
+    namespace wire = pollen::desktop::ipc::community;
+    std::vector<std::pair<plugin_source_locks::SourceLock, std::filesystem::path>> copies;
+    for (const auto& source : m_config.config().plugins.sources) {
+      if (!source.enabled || source.kind != PluginSourceKind::Git) {
+        continue;
+      }
+      auto pluginDir = materializedPluginDir(source, pluginId);
+      if (pluginDir.empty() || !dirHoldsPlugin(pluginDir, pluginId)) {
+        continue;
+      }
+      // This runs on the main thread, and a download can hold the lock for a minute.
+      auto lock = plugin_source_locks::tryAcquire(source.name);
+      if (!lock) {
+        return {.error = wire::kPluginBusy};
+      }
+      copies.emplace_back(std::move(*lock), std::move(pluginDir));
     }
     kLog.info("removing plugin '{}'", pluginId);
     std::optional<PluginExitReasonScope> exitScope;
     if (std::ranges::contains(m_config.config().plugins.enabled, pluginId)) {
       exitScope.emplace(pluginId, ScriptExitReason::Uninstall);
       m_config.setPluginEnabled(pluginId, false);
+      if (std::ranges::contains(m_config.config().plugins.enabled, pluginId)) {
+        return {.error = wire::kPluginSaveFailed};
+      }
     }
-
-    const auto& plugins = m_config.config().plugins;
-    for (const auto& source : plugins.sources) {
-      if (!source.enabled || source.kind != PluginSourceKind::Git) {
-        continue;
-      }
-      const auto materializedRoot = plugin_paths::gitMaterializedRoot(source);
-      if (materializedRoot.empty()) {
-        continue;
-      }
-      const auto pluginDir = materializedRoot / *subdir;
-      if (dirHoldsPlugin(pluginDir, pluginId)) {
-        auto sourceLock = plugin_source_locks::acquire(source.name);
-        plugin_paths::removeTreeUnder(pluginDir, materializedRoot);
-      }
+    bool removed = true;
+    for (const auto& [lock, pluginDir] : copies) {
+      removed &= plugin_paths::removeTreeUnder(pluginDir, pluginDir.parent_path());
     }
     refresh();
+    return removed ? EnableResult{.ok = true} : EnableResult{.error = wire::kPluginRemoveFailed};
   }
 
   std::vector<pollen::desktop::ipc::community::PluginStatus> PluginManager::list(CatalogAccess access) const {

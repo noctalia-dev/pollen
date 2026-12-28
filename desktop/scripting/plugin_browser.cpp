@@ -232,14 +232,15 @@ namespace scripting {
       }
       return nlohmann::json(catalog(refresh));
     });
-    service.bindRequest(ipc::cmd::pluginSetEnabled, [this](const nlohmann::json& request) -> IpcService::Result {
+    service.bindRequest(ipc::cmd::pluginChange, [this](const nlohmann::json& request) -> IpcService::Result {
+      using enum wire::PluginAction;
       wire::PluginChange change;
       try {
         request.get_to(change);
       } catch (const nlohmann::json::exception&) {
         return std::unexpected(wire::kInvalidPluginChange);
       }
-      if (!isValidPluginId(change.id) || change.catalogId.empty()) {
+      if (!isValidPluginId(change.id) || change.catalogId.empty() || change.action == Invalid) {
         return std::unexpected(wire::kInvalidPluginChange);
       }
       if (!m_pending.empty() || m_manager.isEnabling(change.id)) {
@@ -248,13 +249,22 @@ namespace scripting {
       if (!current() || change.catalogId != m_snapshot->result.catalogId) {
         return std::unexpected(wire::kPluginCatalogChanged);
       }
-      if (change.enabled) {
-        const auto& rows = m_snapshot->result.plugins;
-        const auto row = std::ranges::find(rows, change.id, &wire::PluginStatus::id);
-        if (row == rows.end() || !row->compatible || (row->git && m_snapshot->offline) || row->enabled) {
+      const auto& rows = m_snapshot->result.plugins;
+      const auto row = std::ranges::find(rows, change.id, &wire::PluginStatus::id);
+      if (change.action == Enable || change.action == Update) {
+        // Enabling an enabled plugin installs the reviewed release over the current copy.
+        const bool applies = row != rows.end() && (change.action == Update ? row->updateAvailable : !row->enabled);
+        if (!applies || !row->compatible || (row->git && m_snapshot->offline)) {
           return std::unexpected(wire::kPluginUnavailable);
         }
         if (auto result = m_manager.enable(change.id, &*row); !result.ok) {
+          return std::unexpected(std::move(result.error));
+        }
+      } else if (change.action == Uninstall) {
+        if (row == rows.end() || !row->git || !row->materialized) {
+          return std::unexpected(wire::kPluginUnavailable);
+        }
+        if (auto result = m_manager.remove(change.id); !result.ok) {
           return std::unexpected(std::move(result.error));
         }
       } else {

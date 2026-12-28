@@ -1101,6 +1101,9 @@
       "body-incompatible": "{plugin} targets plugin API {version}; this Pollen Desktop supports API {oldest}–{current}.",
       "body-timeout": "{plugin} took too long to install.",
       "title": "Plugin not enabled"
+    },
+    "update-failed": {
+      "title": "Plugin not updated"
     }
   },
   "polkit": {

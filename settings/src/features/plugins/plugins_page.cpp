@@ -22,6 +22,7 @@ namespace pollen {
 
   namespace {
     namespace wire = desktop::ipc::community;
+    using wire::PluginAction;
     using wire::PluginStatus;
     using wire::State;
     using Clock = std::chrono::steady_clock;
@@ -48,13 +49,15 @@ namespace pollen {
       ColorRole role = ColorRole::OnSurfaceVariant;
     };
 
-    Status status(const PluginStatus& plugin, bool unavailable, bool pending) {
-      if (pending) {
+    Status status(const PluginStatus& plugin, bool unavailable, PluginAction pending) {
+      if (pending != PluginAction::Invalid) {
         return {
             "clock",
-            plugin.enabled            ? "settings.plugins.disabling"
-                : plugin.materialized ? "settings.plugins.enabling"
-                                      : "settings.plugins.installing",
+            pending == PluginAction::Uninstall     ? "settings.plugins.uninstalling"
+                : pending == PluginAction::Update  ? "settings.plugins.updating"
+                : pending == PluginAction::Disable ? "settings.plugins.disabling"
+                : plugin.materialized              ? "settings.plugins.enabling"
+                                                   : "settings.plugins.installing",
             ColorRole::Primary
         };
       }
@@ -64,6 +67,9 @@ namespace pollen {
       if (!plugin.compatible) {
         return {"alert-circle", "settings.plugins.incompatible", ColorRole::Error};
       }
+      if (plugin.updateAvailable) {
+        return {"download", "settings.plugins.update-available", ColorRole::Primary};
+      }
       if (plugin.enabled) {
         return {"circle-check", "settings.plugins.enabled", ColorRole::Primary};
       }
@@ -71,6 +77,35 @@ namespace pollen {
         return {"power", "settings.plugins.disabled"};
       }
       return {"download", "settings.plugins.available"};
+    }
+
+    // Whether Desktop's new catalog shows that the action took effect.
+    bool finished(PluginAction action, const PluginStatus* plugin) {
+      const bool active = plugin && plugin->enabled;
+      const bool present = plugin && plugin->materialized;
+      switch (action) {
+      case PluginAction::Enable:
+        return active && present;
+      case PluginAction::Update:
+        return active && present && !plugin->updateAvailable;
+      case PluginAction::Uninstall:
+        return !active && !present;
+      default:
+        return !active;
+      }
+    }
+
+    std::string_view successNotice(PluginAction action) {
+      switch (action) {
+      case PluginAction::Enable:
+        return "settings.plugins.enabled-notice";
+      case PluginAction::Update:
+        return "settings.plugins.updated-notice";
+      case PluginAction::Uninstall:
+        return "settings.plugins.uninstalled-notice";
+      default:
+        return "settings.plugins.disabled-notice";
+      }
     }
 
     bool hasBarWidget(const Model& model, const std::string& id) {
@@ -91,6 +126,9 @@ namespace pollen {
       }
       if (error == wire::kPluginSaveFailed) {
         return "settings.plugins.save-failed";
+      }
+      if (error == wire::kPluginRemoveFailed) {
+        return "settings.plugins.uninstall-failed";
       }
       if (error == wire::kInvalidPluginChange) {
         return "settings.plugins.invalid";
@@ -145,13 +183,11 @@ namespace pollen {
             if (confirmed) {
               const auto& plugins = m_catalog->plugins;
               const auto found = std::ranges::find(plugins, m_pending->id, &PluginStatus::id);
-              success = m_pending->enabled ? found != plugins.end() && found->enabled && found->materialized
-                                           : found == plugins.end() || !found->enabled;
+              success = finished(m_pending->action, found == plugins.end() ? nullptr : &*found);
             }
-            const auto message = !confirmed ? "settings.plugins.unconfirmed"
-                : !success                  ? "settings.plugins.change-failed"
-                : m_pending->enabled        ? "settings.plugins.enabled-notice"
-                                            : "settings.plugins.disabled-notice";
+            const std::string_view message = !confirmed ? "settings.plugins.unconfirmed"
+                : !success                              ? "settings.plugins.change-failed"
+                                                        : successNotice(m_pending->action);
             m_page.toast.show(i18n::tr(message), success ? Notice::Success : Notice::Error);
             m_page.config.desktopChanged();
           }
@@ -179,7 +215,7 @@ namespace pollen {
     m_pending = change;
     m_job.start(
         [change](GCancellable*) {
-          return desktop::ipc::pluginSetEnabled(desktop::ipc::socketPath(), change, Clock::now() + 2s);
+          return desktop::ipc::pluginChange(desktop::ipc::socketPath(), change, Clock::now() + 2s);
         },
         [this](desktop::ipc::Reply reply) {
           if (reply && *reply == true) {
@@ -209,7 +245,9 @@ namespace pollen {
     const auto discovered = plugins.size();
     for (const auto& id : m_enabled) {
       // Desktop acknowledged removal before ConfigSync could read the new enabled list.
-      if (m_pending && !m_pending->enabled && m_pending->id == id) {
+      if (m_pending
+          && m_pending->id == id
+          && (m_pending->action == Action::Disable || m_pending->action == Action::Uninstall)) {
         continue;
       }
       if (!std::ranges::contains(plugins, id, &PluginStatus::id)) {
@@ -405,7 +443,8 @@ namespace pollen {
     description->setMaxWidth(inner);
     description->setEllipsize(TextEllipsize::End);
     auto footer = row(Style::spaceXs);
-    const auto state = status(p, entry.unavailable, m_pending && m_pending->id == p.id);
+    const auto state =
+        status(p, entry.unavailable, m_pending && m_pending->id == p.id ? m_pending->action : Action::Invalid);
     auto glyph = icon(state.glyph, Style::fontSizeTitle, state.role);
     auto label = text(i18n::tr(state.label), Style::fontSizeCaption, state.role, FontWeight::Medium);
     auto arrow = icon("chevron-right", Style::fontSizeTitle, ColorRole::OnSurfaceVariant);
@@ -445,6 +484,29 @@ namespace pollen {
     // A refresh may finish while a read-only review is open. Never retarget its action.
     m_page.dialogs.open([this, id, catalogId] {
       return review(m_catalog && m_catalog->catalogId == catalogId ? id : std::string{});
+    });
+  }
+
+  void PluginsPage::confirmUninstall(const std::string& id, const std::string& name) {
+    const auto back = [this, id, catalogId = m_catalog->catalogId] { openReview(id, catalogId); };
+    m_page.dialogs.open([this, name, back, change = Change{id, m_catalog->catalogId, Action::Uninstall}] {
+      return Dialog{
+          .title = i18n::tr("settings.plugins.uninstall-title", "name", name),
+          .content =
+              DraftContent{
+                  .fill =
+                      [this, back, change](ScrollView& view, Flex& footer) {
+                        view.content()->addChild(infoBox(i18n::tr("settings.plugins.uninstall-hint")));
+                        footer.addChild(ui::spacer());
+                        footer.addChild(button(i18n::tr("common.cancel"), {}, back, ButtonVariant::Outline));
+                        footer.addChild(button(
+                            i18n::tr("settings.plugins.uninstall"), "trash", [this, change] { apply(change); },
+                            ButtonVariant::Destructive
+                        ));
+                      }
+              },
+          .back = back,
+      };
     });
   }
 
@@ -507,17 +569,33 @@ namespace pollen {
         .height = kFormHeight,
         .content = DraftContent{.fill = [this, id = std::move(id)](ScrollView& view, Flex& footer) {
           auto& body = *view.content();
-          footer.addChild(ui::spacer());
-          footer.addChild(
-              button(i18n::tr("common.cancel"), {}, [this] { m_page.dialogs.close(); }, ButtonVariant::Outline)
-          );
           const auto entry =
               std::ranges::find_if(m_rows, [&](const Row& item) { return m_catalog->plugins[item.index].id == id; });
+          const auto addCancel = [&] {
+            footer.addChild(ui::spacer());
+            footer.addChild(
+                button(i18n::tr("common.cancel"), {}, [this] { m_page.dialogs.close(); }, ButtonVariant::Outline)
+            );
+          };
           if (entry == m_rows.end()) {
+            addCancel();
             body.addChild(infoBox(i18n::tr("settings.plugins.changed")));
             return;
           }
           const auto& p = m_catalog->plugins[entry->index];
+          const bool idle = m_writable && !m_sourceCommit.pending() && !busy();
+          // Local folders belong to the user, so Desktop only turns those plugins off.
+          if (p.git && p.materialized) {
+            auto uninstall = button(
+                i18n::tr("settings.plugins.uninstall"), "trash",
+                [this, id, name = p.name] { confirmUninstall(id, name); }, ButtonVariant::Ghost
+            );
+            uninstall->setEnabled(idle);
+            footer.addChild(std::move(uninstall));
+            footer.addChild(ui::spacer());
+          } else {
+            addCancel();
+          }
           auto heading = row(Style::spaceMd);
           heading->addChild(pluginIcon(p));
           heading->addChild(copyBlock(
@@ -543,7 +621,9 @@ namespace pollen {
           detail("settings.plugins.id", p.id);
           detail("settings.plugins.source", entry->source);
           detail(p.materialized ? "settings.plugins.installed-version" : "settings.plugins.version", p.version);
-          if (!p.enabled && p.materialized && p.resolvedVersion != p.version) {
+          if (p.updateAvailable) {
+            detail("settings.plugins.available-version", p.availableVersion);
+          } else if (!p.enabled && p.materialized && p.resolvedVersion != p.version) {
             detail("settings.plugins.target", p.resolvedVersion);
           }
           detail("settings.plugins.license", p.license);
@@ -564,12 +644,14 @@ namespace pollen {
           }
           const bool configurable =
               p.enabled && std::ranges::contains(m_page.model.pluginTypes, id, &Model::WidgetType::type);
+          const bool downloads = !p.git || (!m_offline && m_catalog->state != State::Offline && !m_catalog->gitMissing);
           if (p.enabled) {
             if (!configurable && hasBarWidget(m_page.model, id)) {
               body.addChild(infoBox(i18n::tr("settings.plugins.widget-settings")));
             }
             body.addChild(infoBox(i18n::tr("settings.plugins.retained")));
-          } else if (p.git && (m_offline || m_catalog->state == State::Offline || m_catalog->gitMissing)) {
+          }
+          if (!downloads && (!p.enabled || p.updateAvailable)) {
             body.addChild(
                 infoBox(i18n::tr(m_catalog->gitMissing ? "settings.plugins.git-missing" : "settings.plugins.offline"))
             );
@@ -587,15 +669,12 @@ namespace pollen {
                 p.enabled            ? "power"
                     : p.materialized ? "check"
                                      : "download",
-                [this, change = Change{id, m_catalog->catalogId, !p.enabled}] { apply(change); },
-                configurable ? ButtonVariant::Outline : ButtonVariant::Primary
+                [this, change = Change{id, m_catalog->catalogId, p.enabled ? Action::Disable : Action::Enable}] {
+                  apply(change);
+                },
+                configurable || p.updateAvailable ? ButtonVariant::Outline : ButtonVariant::Primary
             );
-            action->setEnabled(
-                m_writable
-                && !m_sourceCommit.pending()
-                && !busy()
-                && (p.enabled || !p.git || (!m_offline && m_catalog->state != State::Offline && !m_catalog->gitMissing))
-            );
+            action->setEnabled(idle && (p.enabled || downloads));
             footer.addChild(std::move(action));
           }
           if (configurable) {
@@ -604,8 +683,17 @@ namespace pollen {
                 [this, id, catalogId = m_catalog->catalogId] {
                   openSettings(id, [this, id, catalogId] { openReview(id, catalogId); });
                 },
-                ButtonVariant::Primary
+                p.updateAvailable ? ButtonVariant::Outline : ButtonVariant::Primary
             ));
+          }
+          if (p.updateAvailable) {
+            auto update = button(
+                i18n::tr("settings.plugins.update"), "download",
+                [this, change = Change{id, m_catalog->catalogId, Action::Update}] { apply(change); },
+                ButtonVariant::Primary
+            );
+            update->setEnabled(idle && downloads);
+            footer.addChild(std::move(update));
           }
         }},
     };

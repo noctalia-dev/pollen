@@ -31,6 +31,7 @@ namespace pollen {
 
   private:
     using Change = desktop::ipc::community::PluginChange;
+    using Action = desktop::ipc::community::PluginAction;
     using Catalog = desktop::ipc::community::PluginCatalog;
     struct Row {
       std::size_t index;
@@ -45,6 +46,7 @@ namespace pollen {
     void addCard(Flex& band, const Row& row, float width);
     void openReview(const std::string& id, const std::string& catalogId);
     Dialog review(std::string id);
+    void confirmUninstall(const std::string& id, const std::string& name);
     void fillSettings(Flex& body, const std::string& id);
     bool busy() const { return m_job.pending() || m_poll.active(); }
 

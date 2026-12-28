@@ -304,9 +304,9 @@ namespace pollen::desktop::ipc {
     return result;
   }
 
-  Reply pluginSetEnabled(std::string_view socket, const community::PluginChange& change, Deadline deadline) {
+  Reply pluginChange(std::string_view socket, const community::PluginChange& change, Deadline deadline) {
     json request = change;
-    request["cmd"] = cmd::pluginSetEnabled;
+    request["cmd"] = cmd::pluginChange;
     return query(socket, request, deadline, json::value_t::boolean, true);
   }
 

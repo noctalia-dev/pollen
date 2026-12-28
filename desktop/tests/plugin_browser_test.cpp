@@ -11,6 +11,7 @@
 #include "scripting/plugin_catalog.h"
 #include "scripting/plugin_manager.h"
 #include "scripting/plugin_registry.h"
+#include "scripting/plugin_source_locks.h"
 #include "scripting/plugin_source_paths.h"
 #include "test_check.h"
 
@@ -24,8 +25,10 @@
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <poll.h>
+#include <semaphore>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -33,6 +36,7 @@ namespace {
   namespace cmd = pollen::desktop::ipc::cmd;
   namespace wire = pollen::desktop::ipc::community;
   using nlohmann::json;
+  using wire::PluginAction;
   using wire::State;
 
   void writeFile(const fs::path& path, std::string_view text) {
@@ -151,6 +155,115 @@ rev = "{}"
       }
       return result;
     });
+  }
+
+  IpcService::Result
+  request(IpcService& ipc, const wire::PluginCatalog& snapshot, PluginAction action, const std::string& id) {
+    json change = wire::PluginChange{id, snapshot.catalogId, action};
+    change["cmd"] = cmd::pluginChange;
+    return ipc.dispatch(change);
+  }
+
+  void publish(const fs::path& repo, std::string_view version) {
+    std::string catalog;
+    for (const auto* name : {"alpha", "beta"}) {
+      const auto manifest = std::format(
+          "id = \"test/{0}\"\nname = \"{0}\"\nversion = \"{1}\"\nplugin_api = 1\nauthor = \"test\"\ntags = []\n", name,
+          version
+      );
+      writeFile(repo / name / "plugin.toml", manifest);
+      catalog += "[[plugin]]\n" + manifest;
+    }
+    writeFile(repo / "catalog.toml", catalog);
+    const auto git = std::format("git -C '{}' ", repo.string());
+    const auto commit = git
+        + "init -q && "
+        + git
+        + "add . && "
+        + git
+        + "-c user.name=Test -c user.email=test@example.invalid commit -qm "
+        + std::string(version);
+    TEST_CHECK(std::system(commit.c_str()) == 0);
+  }
+
+  void checkInstalled(const fs::path& root) {
+    const auto repo = root / "remote";
+    publish(repo, "1.0.0");
+    writeFile(
+        root / "config/pollen/00-plugins.toml",
+        std::format(
+            "[plugins]\nauto_update = \"none\"\n[[plugins.source]]\nname = \"remote\"\nkind = \"git\"\n"
+            "location = \"file://{}\"\n[plugin_settings.\"test/alpha\"]\nkept = true\n",
+            repo.string()
+        )
+    );
+    ConfigService config;
+    config.forceReload();
+    scripting::PluginManager manager(config);
+    config.addReloadCallback([&] { manager.refresh(); });
+    manager.refresh();
+    scripting::PluginBrowser browser(config, manager);
+    IpcService ipc;
+    browser.registerIpc(ipc);
+    const auto source = config.config().plugins.sources.at(0);
+    const auto installed = scripting::plugin_paths::gitMaterializedRoot(source);
+    const auto version = [&](const char* name) {
+      const auto manifest = scripting::parsePluginManifest(installed / name / "plugin.toml", nullptr);
+      return manifest ? manifest->version : std::string{};
+    };
+
+    auto snapshot = complete(ipc);
+    TEST_CHECK(
+        request(ipc, snapshot, PluginAction::Uninstall, "test/alpha") == std::unexpected(wire::kPluginUnavailable)
+    );
+    for (const auto* id : {"test/alpha", "test/beta"}) {
+      TEST_CHECK(request(ipc, snapshot, PluginAction::Enable, id) == true);
+      snapshot = complete(ipc);
+    }
+    TEST_CHECK(version("alpha") == "1.0.0" && version("beta") == "1.0.0");
+    TEST_CHECK(!plugin(snapshot, "test/alpha").updateAvailable);
+
+    publish(repo, "2.0.0");
+    TEST_CHECK(catalog(ipc, true).state == State::Loading);
+    snapshot = complete(ipc);
+    TEST_CHECK(plugin(snapshot, "test/alpha").updateAvailable);
+    TEST_CHECK(plugin(snapshot, "test/alpha").availableVersion == "2.0.0" && version("alpha") == "1.0.0");
+    TEST_CHECK(request(ipc, snapshot, PluginAction::Update, "test/alpha") == true);
+    snapshot = complete(ipc);
+    TEST_CHECK(version("alpha") == "2.0.0" && !plugin(snapshot, "test/alpha").updateAvailable);
+    TEST_CHECK(version("beta") == "1.0.0" && plugin(snapshot, "test/beta").updateAvailable);
+
+    // The next login restores missing files from the applied revision. It must keep the newer copy.
+    fs::remove_all(installed / "beta");
+    scripting::PluginManager next(config);
+    bool restored = false;
+    next.setOnChanged([&] { restored = true; });
+    next.refresh();
+    awaitResult([&] { return wire::PluginCatalog{.state = restored ? State::Ready : State::Loading}; });
+    TEST_CHECK(version("beta") == "1.0.0" && version("alpha") == "2.0.0");
+
+    // A busy source or an unwritable config leaves the plugin alone.
+    TEST_CHECK(catalog(ipc, false).state == State::Loading);
+    snapshot = complete(ipc);
+    {
+      std::binary_semaphore ready(0), release(0);
+      std::jthread download([&] {
+        const auto lock = scripting::plugin_source_locks::acquire(source.name);
+        ready.release();
+        release.acquire();
+      });
+      ready.acquire();
+      TEST_CHECK(request(ipc, snapshot, PluginAction::Uninstall, "test/alpha") == std::unexpected(wire::kPluginBusy));
+      release.release();
+    }
+    TEST_CHECK(version("alpha") == "2.0.0" && std::ranges::contains(config.config().plugins.enabled, "test/alpha"));
+    TEST_CHECK(request(ipc, snapshot, PluginAction::Uninstall, "test/alpha") == true);
+    snapshot = complete(ipc);
+    TEST_CHECK(!plugin(snapshot, "test/alpha").enabled && !plugin(snapshot, "test/alpha").materialized);
+    TEST_CHECK(!fs::exists(installed / "alpha") && version("beta") == "1.0.0");
+    TEST_CHECK(config.config().plugins.enabled == std::vector<std::string>{"test/beta"});
+    TEST_CHECK(config.config().plugins.pluginSettings.contains("test/alpha"));
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
   }
 
   void checkSources(const fs::path& root) {
@@ -291,9 +404,7 @@ enabled = false
     const auto& registry = scripting::PluginRegistry::instance();
     const auto change = [&](const wire::PluginCatalog& snapshot, bool enabled,
                             const std::string& id = "test/recorder") {
-      json request = wire::PluginChange{id, snapshot.catalogId, enabled};
-      request["cmd"] = cmd::pluginSetEnabled;
-      return ipc.dispatch(request);
+      return request(ipc, snapshot, enabled ? PluginAction::Enable : PluginAction::Disable, id);
     };
 
     TEST_CHECK(catalog(ipc, false).state == State::Loading);
@@ -308,9 +419,7 @@ enabled = false
     TEST_CHECK(change(first, true, "test/future") == std::unexpected(wire::kPluginUnavailable));
     TEST_CHECK(change(first, true, "../bad") == std::unexpected(wire::kInvalidPluginChange));
     TEST_CHECK(
-        ipc.dispatch(
-            {{"cmd", cmd::pluginSetEnabled}, {"id", row.id}, {"catalogId", first.catalogId}, {"enabled", "true"}}
-        )
+        ipc.dispatch({{"cmd", cmd::pluginChange}, {"id", row.id}, {"catalogId", first.catalogId}, {"action", "erase"}})
         == std::unexpected(wire::kInvalidPluginChange)
     );
     TEST_CHECK(!ipc.dispatch({{"cmd", cmd::pluginCatalog}, {wire::kRefreshCatalog, 1}}));
@@ -327,6 +436,9 @@ enabled = false
     const auto enabled = complete(ipc);
     TEST_CHECK(plugin(enabled, row.id).enabled && plugin(enabled, row.id).materialized);
     TEST_CHECK(registry.hasEntry("test/recorder:tile") && registry.findPluginDir(row.id) == selected / "recorder");
+    // The user owns a path source, and its plugins are always current.
+    TEST_CHECK(request(ipc, enabled, PluginAction::Uninstall, row.id) == std::unexpected(wire::kPluginUnavailable));
+    TEST_CHECK(request(ipc, enabled, PluginAction::Update, row.id) == std::unexpected(wire::kPluginUnavailable));
     config.forceReload();
     TEST_CHECK(std::ranges::contains(config.config().plugins.enabled, row.id));
     TEST_CHECK(std::ranges::contains(config.config().plugins.enabled, "test/missing"));
@@ -404,6 +516,7 @@ int main() {
   i18n::Service::instance().init("en");
   checkRelease();
   checkSources(root);
+  checkInstalled(root);
   checkBrowser(root);
   fs::remove_all(root);
 }

@@ -8,6 +8,7 @@ namespace pollen::desktop::ipc::community {
   inline constexpr auto kPluginBusy = "plugin busy";
   inline constexpr auto kPluginUnavailable = "plugin unavailable";
   inline constexpr auto kPluginSaveFailed = "failed to save plugin selection";
+  inline constexpr auto kPluginRemoveFailed = "failed to delete plugin files";
   inline constexpr auto kOfficialSourceName = "official";
   inline constexpr auto kSourceGit = "git";
   inline constexpr auto kSourcePath = "path";
@@ -62,8 +63,10 @@ namespace pollen::desktop::ipc::community {
     bool gitMissing = false;
   };
 
+  enum class PluginAction : std::uint8_t { Invalid, Enable, Disable, Update, Uninstall };
+
   struct PluginChange {
     std::string id, catalogId;
-    bool enabled = false;
+    PluginAction action = PluginAction::Invalid;
   };
 } // namespace pollen::desktop::ipc::community

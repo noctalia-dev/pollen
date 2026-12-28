@@ -26,6 +26,12 @@ Enabling a plugin makes its features available. If it provides a bar widget, ope
 
 For settings shared by the whole plugin, select the plugin in **Settings → Plugins** and choose **Settings**. The button appears once the plugin is enabled, if it has any.
 
+## Update a plugin
+
+Plugins with a new version show **Update available** in **Settings → Plugins**. Choose **Refresh** to check now, then select the plugin and choose **Update**. To update without asking, change **Sources & Updates → Automatic updates**.
+
 ## Turn it off again
 
 Open **Settings → Plugins → Installed**, select the plugin and choose **Disable**. Its files and settings stay on your computer so you can enable it again.
+
+To delete a downloaded plugin, choose **Uninstall** instead. Your settings for it stay. Plugins from a local folder have no **Uninstall** button; delete their folder yourself.
