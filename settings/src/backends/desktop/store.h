@@ -32,6 +32,7 @@ namespace pollen::desktop {
     bool writable() const { return !m_snapshot.path.empty(); }
     // A source can change location without changing its name in the model.
     std::size_t pluginSourceRevision() const { return m_pluginSourceRevision; }
+    const Json& pluginSources() const;
     const Json& palette() const { return m_snapshot.palette; }
     const std::string& wallpaper() const { return m_snapshot.wallpaper; }
     const std::string& systemIconTheme() const { return m_snapshot.systemIconTheme; }

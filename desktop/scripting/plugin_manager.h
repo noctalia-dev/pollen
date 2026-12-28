@@ -72,6 +72,7 @@ namespace scripting {
 
     // Whether a git-source plugin's background export is currently in flight.
     bool isEnabling(std::string_view pluginId) const;
+    bool activationPending() const { return !m_enabling.empty(); }
 
     // Whether the plugin's files are present on disk under one of the enabled sources
     // (a git source's export root or a path source's tree). Filesystem-only, no network,

@@ -103,11 +103,11 @@ rev = "{}"
     return reply->get<wire::PluginCatalog>();
   }
 
-  wire::PluginCatalog complete(IpcService& ipc) {
+  template <typename Read> auto awaitResult(Read read) {
     using namespace std::chrono;
     const auto deadline = steady_clock::now() + seconds(3);
     pollfd wake{DeferredCall::wakeFd(), POLLIN, 0};
-    auto result = catalog(ipc);
+    auto result = read();
     while (result.state == State::Loading) {
       const auto remaining = ceil<milliseconds>(deadline - steady_clock::now()).count();
       TEST_CHECK(remaining > 0 && poll(&wake, 1, static_cast<int>(remaining)) == 1);
@@ -115,8 +115,13 @@ rev = "{}"
       for (auto& callback : DeferredCall::takePending()) {
         callback();
       }
-      result = catalog(ipc);
+      result = read();
     }
+    return result;
+  }
+
+  wire::PluginCatalog complete(IpcService& ipc) {
+    auto result = awaitResult([&] { return catalog(ipc); });
     TEST_CHECK(!result.catalogId.empty());
     return result;
   }
@@ -125,6 +130,122 @@ rev = "{}"
     const auto it = std::ranges::find(result.plugins, id, &wire::PluginStatus::id);
     TEST_CHECK(it != result.plugins.end());
     return *it;
+  }
+
+  wire::SourceReview review(IpcService& ipc, std::string_view action, const wire::PluginSource& source) {
+    json request{
+        {"cmd", cmd::pluginSourcePreview},
+        {wire::kSourceAction, action},
+        {wire::kSourceRecord, source},
+        {wire::kSourceReviewId, ""}
+    };
+    return awaitResult([&] {
+      const auto reply = ipc.dispatch(request);
+      if (!reply) {
+        return wire::SourceReview{.state = State::Failed, .error = reply.error()};
+      }
+      auto result = reply->get<wire::SourceReview>();
+      if (result.state != State::Failed) {
+        TEST_CHECK(!result.reviewId.empty());
+        request[wire::kSourceReviewId] = result.reviewId;
+      }
+      return result;
+    });
+  }
+
+  void checkSources(const fs::path& root) {
+    const auto settings = root / "config/pollen/00-plugins.toml";
+    recorder(root / "original");
+    writeFile(settings, R"(
+[shell]
+offline_mode = true
+[plugins]
+enabled = ["test/recorder", "test/other"]
+[[plugins.source]]
+name = "original"
+kind = "path"
+location = "~/original"
+[[plugins.source]]
+name = "inactive"
+kind = "git"
+location = "https://example.invalid/inactive"
+enabled = false
+)");
+    ConfigService config;
+    config.forceReload();
+    scripting::PluginManager manager(config);
+    config.addReloadCallback([&] { manager.refresh(); });
+    manager.refresh();
+    scripting::PluginBrowser browser(config, manager);
+    IpcService ipc;
+    browser.registerIpc(ipc);
+    const auto commit = [&](const wire::SourceReview& result) {
+      TEST_CHECK(result.state == State::Ready);
+      return ipc.dispatch({{"cmd", cmd::pluginSourceCommit}, {wire::kSourceReviewId, result.reviewId}});
+    };
+    const auto& registry = scripting::PluginRegistry::instance();
+    const auto original = config.config().plugins;
+    const wire::PluginSource custom{"custom", wire::kSourcePath, (root / "custom").string()};
+    const wire::PluginSource git{"inactive", wire::kSourceGit, "https://example.invalid/inactive", false};
+    TEST_CHECK(original.sources.size() == 2 && registry.hasEntry("test/recorder:tile"));
+    TEST_CHECK(!ipc.dispatch({{"cmd", cmd::pluginSourceCommit}, {wire::kSourceReviewId, ""}}));
+    TEST_CHECK(!ipc.dispatch({{"cmd", cmd::pluginSourcePreview}, {wire::kSourceRecord, 7}}));
+    TEST_CHECK(
+        review(ipc, wire::kSourceAdd, {"inactive", wire::kSourcePath, custom.location}).error == wire::kDuplicateSource
+    );
+    TEST_CHECK(review(ipc, wire::kSourceAdd, {"official", wire::kSourcePath, custom.location}).state == State::Failed);
+    TEST_CHECK(review(ipc, wire::kSourceAdd, {"bad", wire::kSourceGit, "--upload-pack=bad"}).state == State::Failed);
+    TEST_CHECK(
+        review(ipc, wire::kSourceAdd, {"remote", wire::kSourceGit, "https://example.invalid/remote"}).error
+        == wire::kSourceOffline
+    );
+    TEST_CHECK(review(ipc, wire::kSourceAdd, custom).error == wire::kSourceUnavailable);
+    recorder(root / "custom", "test/recorder", "2.0.0");
+    const auto first = review(ipc, wire::kSourceAdd, custom);
+    TEST_CHECK(first.ids == std::vector<std::string>{"test/recorder"});
+    TEST_CHECK(first.conflicts == first.ids && first.affected == first.ids);
+    TEST_CHECK(
+        config.config().plugins == original && registry.findPluginDir("test/recorder") == root / "original/recorder"
+    );
+    config.setPluginEnabled("test/extra", true);
+    TEST_CHECK(!commit(first));
+    config.setPluginEnabled("test/extra", false);
+    const auto addition = review(ipc, wire::kSourceAdd, custom);
+    TEST_CHECK(commit(addition) == true && !commit(addition));
+    config.forceReload();
+    const auto& sources = config.config().plugins.sources;
+    TEST_CHECK(sources.size() == 3 && sources[0] == original.sources[0] && sources[1] == original.sources[1]);
+    TEST_CHECK(sources.back().name == "custom" && sources.back().enabled);
+    TEST_CHECK(registry.findPluginDir("test/recorder") == root / "custom/recorder");
+
+    // A base source which loses to another provider must not switch off that provider.
+    const auto base = review(ipc, wire::kSourceRemove, {"original", wire::kSourcePath, "~/original"});
+    TEST_CHECK(base.affected.empty() && commit(base) == true);
+    TEST_CHECK(registry.hasEntry("test/recorder:tile"));
+    const auto removal = review(ipc, wire::kSourceRemove, custom);
+    TEST_CHECK(removal.affected == first.ids && commit(removal) == true);
+    config.forceReload();
+    TEST_CHECK(config.config().plugins.enabled == std::vector<std::string>{"test/other"});
+    TEST_CHECK(fs::exists(root / "custom/recorder/plugin.toml") && fs::exists(root / "original/recorder/plugin.toml"));
+    TEST_CHECK(config.config().plugins.sources == std::vector<PluginSourceConfig>{original.sources[1]});
+
+    const auto cache = scripting::plugin_paths::sourceStorageRoot(original.sources[1]) / "sentinel";
+    const auto download = scripting::plugin_paths::gitMaterializedRoot(original.sources[1]) / "sentinel";
+    writeFile(cache, "cached");
+    writeFile(download, "installed");
+    const auto overrides = fs::path(config.configDumpJson().at("overrides_path").get<std::string>());
+    TEST_CHECK(scripting::plugin_paths::pathIsInside(overrides, root));
+    const auto failed = review(ipc, wire::kSourceRemove, git);
+    fs::rename(overrides, root / "saved");
+    fs::create_directory(overrides);
+    TEST_CHECK(!commit(failed));
+    TEST_CHECK(fs::exists(cache) && fs::exists(download) && config.config().plugins.sources.size() == 1);
+    fs::remove(overrides);
+    fs::rename(root / "saved", overrides);
+    TEST_CHECK(commit(review(ipc, wire::kSourceRemove, git)) == true);
+    config.forceReload();
+    TEST_CHECK(config.config().plugins.sources.empty() && !fs::exists(cache) && !fs::exists(download));
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
   }
 
   void checkBrowser(const fs::path& root) {
@@ -282,6 +403,7 @@ int main() {
   setApplicationIdentity(shellApplicationIdentity());
   i18n::Service::instance().init("en");
   checkRelease();
+  checkSources(root);
   checkBrowser(root);
   fs::remove_all(root);
 }

@@ -48,6 +48,9 @@ namespace pollen {
 
   void Pages::build(Flex& content, bool refreshed) {
     const auto& location = m_page.navigation.location();
+    m_plugins.setSourcesVisible(
+        location.page == "plugin-sources" && m_page.navigation.query().empty() && !m_host.appPicker.isOpen()
+    );
     m_plugins.setVisible(
         location.domain == page("plugins").domain
         && location.page.empty()
@@ -575,7 +578,7 @@ namespace pollen {
     }
     std::vector<const Setting*> fieldsToShow;
     for (const auto& field : settings()) {
-      if (field.page != p.id || !field.listed || field.id == "output.enabled") {
+      if (field.page != p.id || !field.listed || field.id == "output.enabled" || field.id == "plugins.source") {
         continue;
       }
       const bool workspaceOutput = p.extra == PageExtra::WorkspaceOutput && field.storage == Storage::Output;
@@ -597,5 +600,8 @@ namespace pollen {
     }
     std::ranges::stable_partition(fieldsToShow, [](const Setting* field) { return !field->placeholder(); });
     m_host.controls.addSections(content, fieldsToShow, false, p.extra == PageExtra::Sound ? resetButton(p) : nullptr);
+    if (p.id == "plugin-sources") {
+      m_plugins.buildSources(content);
+    }
   }
 } // namespace pollen

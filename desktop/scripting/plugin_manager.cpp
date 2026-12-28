@@ -450,9 +450,13 @@ namespace scripting {
   ) const {
     // `this` is an Application member and outlives the worker; the registry rescan and
     // bar rebuild marshal back to the main thread via DeferredCall.
-    std::thread([this, source = std::move(source), repoRoot = std::move(repoRoot),
+    const auto generation = plugin_source_locks::generation(source.name);
+    std::thread([this, generation, source = std::move(source), repoRoot = std::move(repoRoot),
                  enabled = std::move(enabled)] mutable {
       auto sourceLock = plugin_source_locks::acquire(source.name);
+      if (generation.expired()) {
+        return;
+      }
       if (const auto prepared = plugin_git::ensureRepo(repoRoot, source.location); !prepared) {
         if (prepared.timedOut) {
           kLog.warn("plugin source '{}': preparing the source cache timed out", source.name);
@@ -781,8 +785,12 @@ namespace scripting {
     // The whole git sequence runs off-thread; only the final registry rescan marshals
     // back to the main thread. `this` is an Application member, so it outlives the worker.
     const std::string sourceName = source.name;
-    std::thread([this, source, repoRoot, sourceName, enabled = std::move(enabled)] mutable {
+    std::thread([this, source, repoRoot, sourceName, generation = plugin_source_locks::generation(sourceName),
+                 enabled = std::move(enabled)] mutable {
       auto sourceLock = plugin_source_locks::acquire(source.name);
+      if (generation.expired()) {
+        return;
+      }
       if (const auto prepared = plugin_git::ensureRepo(repoRoot, source.location); !prepared) {
         DeferredCall::callLater([sourceName, err = prepared.err] {
           kLog.warn("update '{}': cannot prepare source cache: {}", sourceName, err);

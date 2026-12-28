@@ -28,13 +28,15 @@ namespace scripting {
   using wire::PluginCatalog;
   using wire::State;
 
-  PluginCatalog buildPluginCatalog(const PluginsConfig& plugins, CatalogAccess access) {
+  PluginCatalog
+  buildPluginCatalog(const PluginsConfig& plugins, CatalogAccess access, const SourceGenerations& generations) {
     PluginCatalog out{.state = State::Ready};
     std::unordered_set<std::string> seen;
     const std::unordered_set<std::string> enabled(plugins.enabled.begin(), plugins.enabled.end());
     bool readable = false;
     const auto collect = [&](const PluginSourceConfig& source, bool local) {
-      auto catalog = discoverCatalog(source, access);
+      const auto it = generations.find(source.name);
+      auto catalog = discoverCatalog(source, access, it == generations.end() ? nullptr : &it->second);
       if (!catalog.ok) {
         if (!local) {
           out.failedSources.push_back(source.name);
@@ -148,7 +150,16 @@ namespace scripting {
     }
     m_snapshot = next;
     // The worker reads immutable inputs. Only publish to the snapshot it started with.
-    const bool queued = ScriptIoPool::instance().post([next, reconcile, fetched = std::move(fetched)]() mutable {
+    SourceGenerations generations;
+    if (!next->offline && !reconcile) {
+      for (const auto& source : next->plugins.sources) {
+        if (source.enabled && source.kind == PluginSourceKind::Git) {
+          generations.emplace(source.name, plugin_source_locks::generation(source.name));
+        }
+      }
+    }
+    const bool queued = ScriptIoPool::instance().post([next, reconcile, generations = std::move(generations),
+                                                       fetched = std::move(fetched)]() mutable {
       using Clock = Snapshot::Clock;
       const auto now = Clock::now();
       Snapshot::Freshness fresh;
@@ -168,6 +179,9 @@ namespace scripting {
         const auto repo = plugin_paths::gitRepoRoot(source);
         std::error_code ec;
         auto lock = plugin_source_locks::acquire(source.name);
+        if (generations.at(source.name).expired()) {
+          continue;
+        }
         // Discovery clones missing sources. Fetch only moves FETCH_HEAD, not the installed revision.
         if (!repo.empty()
             && std::filesystem::exists(repo / ".git", ec)
@@ -178,7 +192,7 @@ namespace scripting {
         }
       }
       auto result = buildPluginCatalog(
-          next->plugins, next->offline || reconcile ? CatalogAccess::LocalOnly : CatalogAccess::Network
+          next->plugins, next->offline || reconcile ? CatalogAccess::LocalOnly : CatalogAccess::Network, generations
       );
       if (next->offline) {
         result.state = State::Offline;
@@ -207,6 +221,7 @@ namespace scripting {
   }
 
   void PluginBrowser::registerIpc(IpcService& service) {
+    registerSourceIpc(service);
     service.bindRequest(ipc::cmd::pluginCatalog, [this](const nlohmann::json& request) -> IpcService::Result {
       std::optional<bool> refresh;
       if (auto it = request.find(wire::kRefreshCatalog); it != request.end()) {

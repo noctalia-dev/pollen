@@ -8,6 +8,34 @@ namespace pollen::desktop::ipc::community {
   inline constexpr auto kPluginBusy = "plugin busy";
   inline constexpr auto kPluginUnavailable = "plugin unavailable";
   inline constexpr auto kPluginSaveFailed = "failed to save plugin selection";
+  inline constexpr auto kOfficialSourceName = "official";
+  inline constexpr auto kSourceGit = "git";
+  inline constexpr auto kSourcePath = "path";
+  inline constexpr auto kSourceAdd = "add";
+  inline constexpr auto kSourceRemove = "remove";
+  inline constexpr auto kSourceAction = "action";
+  inline constexpr auto kSourceRecord = "source";
+  inline constexpr auto kSourceReviewId = "reviewId";
+  inline constexpr auto kInvalidSource = "invalid source";
+  inline constexpr auto kDuplicateSource = "duplicate source";
+  inline constexpr auto kSourceOffline = "source offline";
+  inline constexpr auto kSourceUnavailable = "source unavailable";
+  inline constexpr auto kSourceChanged = "source changed";
+  inline constexpr auto kSourceSaveFailed = "source save failed";
+  inline constexpr auto kSourceCleanupFailed = "source cleanup failed";
+
+  struct PluginSource {
+    std::string name, kind, location;
+    bool enabled = true;
+    bool operator==(const PluginSource&) const = default;
+  };
+
+  struct SourceReview {
+    State state = State::Loading;
+    std::string reviewId;
+    std::vector<std::string> ids, conflicts, affected;
+    std::string error;
+  };
 
   struct PluginStatus {
     std::string id, name, author, icon, description, license;

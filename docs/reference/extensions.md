@@ -12,7 +12,11 @@ To use a plugin, start with [Add a plugin](../plugins.md). This page covers plug
 
 ## `[plugins]`
 
-Open **Settings → Plugins → Sources & Updates** to turn sources on or off and choose which Git sources update automatically. To add a local folder, run `pollen-msg plugin-source-add my-plugins path /absolute/path`. Pollen does not update local folders.
+Open **Settings → Plugins → Sources & Updates → Add source**. Give the source a unique name and enter an HTTPS Git repository URL or a local folder containing plugin directories. Git repositories need a `catalog.toml` at the root. Pollen does not update local folders.
+
+Check the plugin IDs before adding a source. A later source can override a plugin you already have enabled. Only add sources you trust.
+
+Turn a source off to keep its downloads for later. Removing a custom source deletes its managed downloads, not your local folders or plugin preferences. You can turn off the official source but cannot remove it.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

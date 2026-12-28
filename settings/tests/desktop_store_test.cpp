@@ -501,18 +501,24 @@ int main() {
   server.base["shell"]["session"]["actions"] =
       json::parse(R"([{"action":"lock","shortcut":"L"},{"action":"logout","countdown_seconds":7}])");
   server.base["plugins"]["source"] = json::parse(
-      R"([{"name":"official","enabled":true,"location":"one"},{"name":"local","enabled":false,"location":"two"}])"
+      R"([{"name":"official","kind":"git","location":"one"},
+          {"name":"local","kind":"path","enabled":false,"location":"two"}])"
   );
   TEST_CHECK(store.load(model));
   TEST_CHECK(model.get("plugins.source") == pollen::Value{pollen::StringList{"official"}});
+  auto expectedSources = server.base["plugins"]["source"];
+  TEST_CHECK(store.pluginSources() == expectedSources);
   TEST_CHECK(model.set(setting("shell.session.actions"), pollen::StringList{"Log out", "Lock"}));
   TEST_CHECK(model.set(setting("plugins.source"), pollen::StringList{"local"}));
   TEST_CHECK(store.save(model));
   TEST_CHECK(server.overrides["shell"]["session"]["actions"][1]["shortcut"] == "L");
   TEST_CHECK(server.overrides["shell"]["session"]["actions"][0]["countdown_seconds"] == 7);
-  TEST_CHECK(server.overrides["plugins"]["source"][0]["enabled"] == false);
-  TEST_CHECK(server.overrides["plugins"]["source"][1]["location"] == "two");
+  expectedSources[0]["enabled"] = false;
+  expectedSources[1]["enabled"] = true;
+  TEST_CHECK(server.overrides["plugins"]["source"] == expectedSources);
+  TEST_CHECK(store.pluginSources() == expectedSources);
   TEST_CHECK(reopenedStore.load(reopened));
+  TEST_CHECK(reopenedStore.pluginSources() == expectedSources);
   TEST_CHECK(reopened.get("plugins.source") == pollen::Value{pollen::StringList{"local"}});
   TEST_CHECK(reopened.get("shell.session.actions") == model.get("shell.session.actions"));
 

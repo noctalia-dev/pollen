@@ -152,7 +152,7 @@ namespace pollen {
             indexCatalog();
           }
           m_pending.reset();
-          if (m_visible) {
+          if (m_visible || m_sourceStatus) {
             m_page.requestBody(true);
           }
         }
@@ -161,6 +161,7 @@ namespace pollen {
 
   void PluginsPage::apply(const Change& change) {
     if (busy()
+        || m_sourceCommit.pending()
         || !m_writable
         || !m_page.config.canEditDesktop()
         || !m_catalog
@@ -186,6 +187,8 @@ namespace pollen {
             m_rows.clear();
             m_catalog.reset();
             m_reload = !reason.empty();
+          }
+          if (m_visible || m_sourceStatus) {
             m_page.requestBody(true);
           }
         }
@@ -522,6 +525,7 @@ namespace pollen {
             );
             action->setEnabled(
                 m_writable
+                && !m_sourceCommit.pending()
                 && !busy()
                 && (p.enabled || !p.git || (!m_offline && m_catalog->state != State::Offline && !m_catalog->gitMissing))
             );

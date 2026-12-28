@@ -151,6 +151,8 @@ namespace pollen::desktop {
 
   Store::Store(std::string socket) : m_socket(socket.empty() ? ipc::socketPath() : std::move(socket)) {}
 
+  const Json& Store::pluginSources() const { return atPath(m_snapshot.effective, "plugins.source"); }
+
   std::string Store::iconTheme(const Model& model) const {
     const auto& id = std::get<std::string>(model.get("shell.icon_theme"));
     return id.empty() ? systemIconTheme() : id;
@@ -209,7 +211,7 @@ namespace pollen::desktop {
       model.builtinTemplates = builtinTemplates(m_socket);
     }
     const auto& sources = atPath(snapshot.effective, "plugins.source");
-    if (sources != atPath(m_snapshot.effective, "plugins.source")) {
+    if (sources != pluginSources()) {
       ++m_pluginSourceRevision;
     }
     model.pluginSources.clear();

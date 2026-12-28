@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -75,6 +76,8 @@ namespace scripting {
     // Local git data only: never clone, never lazy-fetch. A missing repo or blob is a
     // failed result, not a network round-trip, so this is safe on the main thread.
     LocalOnly,
+    // Like LocalOnly, also include direct manifests omitted by a path catalog.
+    Review,
   };
 
   // Discover the plugins a source offers. git sources read `catalog.toml` from a repo
@@ -82,12 +85,15 @@ namespace scripting {
   // it straight from disk, falling back to scanning `*/plugin.toml`. Compatibility is
   // computed against the supported plugin API range so the list can badge incompatible
   // plugins before any detail fetch.
-  CatalogResult discoverCatalog(const PluginSourceConfig& source, CatalogAccess access);
+  CatalogResult discoverCatalog(
+      const PluginSourceConfig& source, CatalogAccess access, const std::weak_ptr<void>* generation = nullptr
+  );
 
   // Parse a `catalog.toml` body and resolve every row against the supported plugin API
   // range. `headRevision` is the commit the body was read from; pass an empty string for
   // a path source, which disables `[[plugin.release]]` rows since it cannot export a
   // revision. Exposed for testing + the git-source path.
-  std::vector<CatalogEntry> parseCatalogToml(const std::string& body, std::string_view headRevision);
+  std::vector<CatalogEntry>
+  parseCatalogToml(const std::string& body, std::string_view headRevision, bool* valid = nullptr);
 
 } // namespace scripting

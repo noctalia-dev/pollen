@@ -5,6 +5,7 @@
 #include "platform/service_job.h"
 #include "pollen-desktop-ipc/community_plugins.h"
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -19,6 +20,8 @@ namespace pollen {
     explicit PluginsPage(PageHost page);
     void setVisible(bool visible);
     void build(Flex& content);
+    void setSourcesVisible(bool visible);
+    void buildSources(Flex& content);
 
   private:
     using Change = desktop::ipc::community::PluginChange;
@@ -37,6 +40,14 @@ namespace pollen {
     Dialog review(std::string id);
     bool busy() const { return m_job.pending() || m_poll.active(); }
 
+    struct SourceDraft;
+    bool canEditSources() const;
+    void loadSourceStatus(std::optional<bool> refresh);
+    void openSource(std::optional<desktop::ipc::community::PluginSource> source);
+    void fillSourceDialog(const std::shared_ptr<SourceDraft>& draft, Flex& body, Flex& footer);
+    void checkSource(const std::shared_ptr<SourceDraft>& draft);
+    void commitSource(const std::shared_ptr<SourceDraft>& draft);
+
     PageHost m_page;
     bool m_visible = false, m_reload = false;
     bool m_installed = false;
@@ -49,5 +60,15 @@ namespace pollen {
     std::optional<Change> m_pending;
     Timer m_poll;
     ServiceJob m_job;
+
+    struct SourceStatus {
+      std::size_t revision;
+      bool offline;
+      std::string error;
+      Timer poll;
+      ServiceJob job;
+    };
+    std::optional<SourceStatus> m_sourceStatus;
+    ServiceJob m_sourcePreview, m_sourceCommit;
   };
 } // namespace pollen

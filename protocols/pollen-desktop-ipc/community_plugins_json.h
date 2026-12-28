@@ -14,5 +14,7 @@ namespace pollen::desktop::ipc::community {
   )
   NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PluginCatalog, state, catalogId, plugins, failedSources, gitMissing)
   NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PluginChange, id, catalogId, enabled)
+  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PluginSource, name, kind, location, enabled)
+  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SourceReview, state, reviewId, ids, conflicts, affected, error)
   // NOLINTEND(modernize-use-constraints)
 } // namespace pollen::desktop::ipc::community

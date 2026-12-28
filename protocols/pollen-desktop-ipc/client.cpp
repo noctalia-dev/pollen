@@ -310,6 +310,34 @@ namespace pollen::desktop::ipc {
     return query(socket, request, deadline, json::value_t::boolean, true);
   }
 
+  std::expected<community::SourceReview, std::string> pluginSourcePreview(
+      std::string_view socket, std::string_view action, const community::PluginSource& source,
+      std::string_view reviewId, Deadline deadline
+  ) {
+    constexpr auto invalid = "Invalid plugin source review";
+    auto result = queryObject<community::SourceReview>(
+        socket,
+        {{"cmd", cmd::pluginSourcePreview},
+         {community::kSourceAction, action},
+         {community::kSourceRecord, source},
+         {community::kSourceReviewId, reviewId}},
+        deadline, invalid
+    );
+    if (result
+        && result->state != community::State::Failed
+        && (result->reviewId.empty() || (!reviewId.empty() && result->reviewId != reviewId))) {
+      return std::unexpected(invalid);
+    }
+    return result;
+  }
+
+  Reply pluginSourceCommit(std::string_view socket, std::string_view reviewId, Deadline deadline) {
+    return query(
+        socket, {{"cmd", cmd::pluginSourceCommit}, {community::kSourceReviewId, reviewId}}, deadline,
+        json::value_t::boolean, true
+    );
+  }
+
   Reply syncPointer(std::string_view socket, gtk::PointerChanges changes, Deadline deadline) {
     json request = changes;
     request["cmd"] = cmd::syncPointer;
