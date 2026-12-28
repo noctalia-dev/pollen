@@ -22,6 +22,7 @@ namespace pollen::desktop::theme {
         .light = m_theme.isLightMode(),
         .family = m_config.fontFamilies().regular,
         .size = shell.font.size,
+        .panel = wallpaper::lockPanel(m_config),
         .rounding = shell.cornerRadiusScale,
         .time = shell.timeFormat,
         .date = shell.dateFormat,

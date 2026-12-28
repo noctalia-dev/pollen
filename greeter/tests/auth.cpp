@@ -5,18 +5,21 @@
 #include <algorithm>
 #include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <string>
+#include <sys/un.h>
 #include <sys/wait.h>
 
 namespace {
   using namespace greeter;
   namespace fs = std::filesystem;
   time_t elapsed = 0;
+  time_t suspended = 0;
 
   struct Event {
     Message kind;
@@ -93,6 +96,25 @@ namespace {
     }
   };
 
+  void loginSocket() {
+    Fixture f;
+    TEST_CHECK(::unsetenv(pam::kLoginSocket) == 0);
+    TEST_CHECK(!PamClient::loginSocket());
+    TEST_CHECK(!f.client.login("user", "pollen"));
+    const std::string tooLong(sizeof(sockaddr_un::sun_path), '/');
+    for (const char* path : {"", "relative", tooLong.c_str()}) {
+      TEST_CHECK(::setenv(pam::kLoginSocket, path, 1) == 0);
+      TEST_CHECK(!PamClient::loginSocket());
+      TEST_CHECK(!f.client.login("user", "pollen"));
+    }
+    const auto path = fs::current_path() / "socket";
+    TEST_CHECK(::setenv(pam::kLoginSocket, path.c_str(), 1) == 0);
+    TEST_CHECK(PamClient::loginSocket() && path == PamClient::loginSocket());
+    TEST_CHECK(!f.client.login("user", "pollen"));
+    f.idle();
+    TEST_CHECK(::unsetenv(pam::kLoginSocket) == 0);
+  }
+
   void cancellation() {
     Fixture f;
     f.start("permit");
@@ -131,13 +153,40 @@ namespace {
     elapsed += 31;
     f.client.activity();
     f.client.dispatch({}, 0);
-    f.expect(Message::Failed);
+    f.expect(Message::Expired);
+    f.idle();
+
+    // Suspending while the password field is open also abandons the question.
+    f.start("batch");
+    f.expect(Message::Secret, "Password");
+    suspended += 2;
+    f.client.dispatch({}, 0);
+    f.expect(Message::Expired);
+    f.idle();
+
+    // The restarted conversation must still report a real rejection.
+    f.batch("wrong", Message::Failed);
+    f.start("batch");
+    f.expect(Message::Secret, "Password");
+    TEST_CHECK(f.client.answer("first"));
+    f.expect(Message::Error, "Use a new code");
+    f.expect(Message::Visible, "Device");
+    elapsed += 61;
+    f.client.dispatch({}, 0);
+    f.expect(Message::Expired);
     f.idle();
 
     f.start("permit");
     const auto queued = f.ready();
     elapsed += 61;
     f.client.dispatch(queued, 0);
+    f.expect(Message::Failed);
+    f.idle();
+    // A verification result queued before a short suspend must not unlock after resume.
+    f.start("permit");
+    const auto pending = f.ready();
+    suspended += 2;
+    f.client.dispatch(pending, 0);
     f.expect(Message::Failed);
     f.idle();
     f.batch("second", Message::Success);
@@ -205,8 +254,8 @@ namespace {
 extern "C" int __real_clock_gettime(clockid_t clock, timespec* time);
 extern "C" int __wrap_clock_gettime(clockid_t clock, timespec* time) {
   const int rc = __real_clock_gettime(clock, time);
-  if (rc == 0 && clock == CLOCK_BOOTTIME) {
-    time->tv_sec += elapsed;
+  if (rc == 0 && (clock == CLOCK_BOOTTIME || clock == CLOCK_MONOTONIC)) {
+    time->tv_sec += elapsed + (clock == CLOCK_BOOTTIME ? suspended : 0);
   }
   return rc;
 }
@@ -223,6 +272,7 @@ int main(int argc, char** argv) {
   ::sigaddset(&mask, SIGTERM);
   TEST_CHECK(::sigprocmask(SIG_BLOCK, &mask, nullptr) == 0);
 
+  loginSocket();
   Fixture f;
   f.batch("second", Message::Success);
   f.batch("first", Message::Failed);

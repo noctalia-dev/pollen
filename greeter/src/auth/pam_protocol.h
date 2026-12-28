@@ -9,13 +9,29 @@
 #include <unistd.h>
 
 namespace greeter::pam {
+  inline constexpr auto kLoginSocket = "POLLEN_LOGIN_SOCKET";
+  inline constexpr char kScanOption[] = "--fingerprint";
   inline constexpr int kSocket = 3;
   inline constexpr std::uint16_t kVersion = 1;
   inline constexpr std::size_t kMaxPayload = 64 * 1024;
   inline constexpr std::string_view kSuccess = "ok";
   inline constexpr std::string_view kFailure = "failed";
 
-  enum class Kind : std::uint16_t { Secret = 1, Visible, Info, Error, Answer, Result };
+  enum class Kind : std::uint16_t {
+    Secret = 1,
+    Visible,
+    Info,
+    Error,
+    Answer,
+    Result,
+    Account,
+    Ready,
+    Session,
+    ScanInfo,
+    ScanError,
+    ScanStopped,
+    ScanReady
+  };
 
   // One native-order packet per message on the private SOCK_SEQPACKET pair.
   struct Header {
@@ -65,6 +81,10 @@ namespace greeter::pam {
 
     // The UI requires kernel credentials on each packet, not the socketpair creator's SO_PEERCRED.
     Read receive(int fd, pid_t child = 0) {
+      if (m_used) {
+        ::explicit_bzero(m_data, m_used);
+        m_used = 0;
+      }
       iovec parts[]{{&m_header, sizeof(m_header)}, {m_data, sizeof(m_data)}};
       alignas(cmsghdr) char control[CMSG_SPACE(sizeof(ucred))];
       msghdr message{.msg_iov = parts, .msg_iovlen = 2};
@@ -90,7 +110,7 @@ namespace greeter::pam {
           || m_header.version != kVersion
           || m_header.length != m_used
           || kind() < Kind::Secret
-          || kind() > Kind::Result
+          || kind() > Kind::ScanReady
           || text().contains('\0')) {
         return Read::Invalid;
       }

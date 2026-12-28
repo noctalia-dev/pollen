@@ -5,5 +5,6 @@
 
 namespace pollen::login {
   // Worker only. The caller captures the actual output state before starting another preview.
+  bool syncPointer(GCancellable* cancel);
   bool syncDisplays(const nlohmann::json& outputs, GCancellable* cancel);
 } // namespace pollen::login

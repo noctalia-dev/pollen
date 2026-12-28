@@ -166,7 +166,7 @@ if build_tests
       suite: 'settings', env: toolkit_env + _settings_env)
   endif
   test('settings-config-sync',
-    executable('settings-config-sync-test', 'tests/config_sync_test.cpp', 'src/app/config_sync.cpp', 'src/app/navigation.cpp',
+    executable('settings-config-sync-test', login_client, 'src/features/login/display_sync.cpp', 'tests/config_sync_test.cpp', 'src/app/config_sync.cpp', 'src/app/navigation.cpp',
       include_directories: include_directories('src', '../toolkit/tests'),
       link_with: _settings_model,
       dependencies: _settings_dependencies,

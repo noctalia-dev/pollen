@@ -1,2 +1,2 @@
 #!/bin/sh
-exec @LOGGER@ -t pollen-greeter
+exec @LOGGER@ -t pollen-login

@@ -27,20 +27,6 @@ namespace greeter {
           && !(status.st_mode & (S_IWGRP | S_IWOTH));
     }
 
-    bool executable(const fs::path& program) {
-      const auto usable = [](const fs::path& path) {
-        return g_file_test(path.c_str(), G_FILE_TEST_IS_REGULAR) && ::access(path.c_str(), X_OK) == 0;
-      };
-      if (program.is_absolute()) {
-        return usable(program);
-      }
-      if (program.empty() || program.has_parent_path()) {
-        return false;
-      }
-      constexpr std::array dirs{"/usr/local/bin", "/usr/bin", "/bin", "/run/current-system/sw/bin"};
-      return std::ranges::any_of(dirs, [&](const auto* dir) { return usable(dir / program); });
-    }
-
     // GLib also accepts shell syntax. Desktop entry arguments instead use whole-argument double quotes.
     bool validQuoting(std::string_view exec) {
       bool quoted = false;
@@ -128,7 +114,7 @@ namespace greeter {
           session.cmd.push_back(std::move(value));
         }
       }
-      return !session.cmd.empty() && !session.cmd.front().contains('=') && executable(session.cmd.front());
+      return !session.cmd.empty() && !session.cmd.front().contains('=') && discovery::executable(session.cmd.front());
     }
 
     std::optional<Session> readEntry(const fs::path& path, const std::string& id) {
@@ -150,7 +136,7 @@ namespace greeter {
       }
       if (g_key_file_has_key(key, kGroup, "TryExec", nullptr)) {
         g_autofree char* test = g_key_file_get_string(key, kGroup, "TryExec", nullptr);
-        if (!test || !executable(test)) {
+        if (!test || !discovery::executable(test)) {
           return std::nullopt;
         }
       }
@@ -177,6 +163,25 @@ namespace greeter {
       return session;
     }
   } // namespace
+
+  std::optional<fs::path> discovery::executable(const fs::path& program) {
+    const auto usable = [](const fs::path& path) {
+      return g_file_test(path.c_str(), G_FILE_TEST_IS_REGULAR) && ::access(path.c_str(), X_OK) == 0;
+    };
+    if (program.is_absolute()) {
+      return usable(program) ? std::optional{program} : std::nullopt;
+    }
+    if (program.empty() || program.has_parent_path()) {
+      return {};
+    }
+    constexpr std::array dirs{"/usr/local/bin", "/usr/bin", "/bin", "/run/current-system/sw/bin"};
+    for (const auto* dir : dirs) {
+      if (usable(dir / program)) {
+        return dir / program;
+      }
+    }
+    return {};
+  }
 
   std::vector<Session> discovery::scan(std::span<const fs::path> directories, uid_t owner) {
     std::vector<Session> result;

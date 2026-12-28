@@ -1,6 +1,7 @@
 #include "login/config.h"
+#include "login/config_file.h"
 #include "login/discovery.h"
-#include "login/greetd_client.h"
+#include "login/handoff.h"
 #include "login/shared.h"
 #include "pollen-desktop-ipc/login.h"
 #include "render/codecs/image_encoder.h"
@@ -16,33 +17,17 @@
 #include <filesystem>
 #include <fstream>
 #include <glib/gstdio.h>
-#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/un.h>
 #include <unistd.h>
-#include <utility>
 #include <vector>
 
 namespace {
   using greeter::LoginConfig;
-  using greeter::Message;
   using greeter::Session;
-  using nlohmann::json;
   namespace fs = std::filesystem;
-
-  constexpr auto kSuccess = R"({"type":"success"})";
-  constexpr auto kSecret = R"({"type":"auth_message","auth_message_type":"secret","auth_message":"Password:"})";
-  constexpr auto kCancel = R"({"type":"cancel_session"})";
-  const Session kSession{
-      .id = "one",
-      .name = "One",
-      .cmd = {"wm", "two words"},
-      .env = {"XDG_SESSION_TYPE=wayland", "XDG_SESSION_DESKTOP=one"}
-  };
 
   void accounts() {
     char passwd[] = "root:x:0:0::/:/bin/sh\nservice:x:999:42::/:/bin/sh\n"
@@ -83,6 +68,62 @@ namespace {
     return g_mapped_file_get_bytes(mapping);
   }
 
+  void handoffFrames() {
+    greeter::Appearance appearance;
+    appearance.colors.emplace().surface = rgba(0, 0, 0, 1);
+    appearance.fallback.color = rgba(1, 0, 0, 1);
+    const std::uint8_t rgbaBytes[] = {0, 255, 0, 128, 255, 0, 0, 0};
+    auto data = std::shared_ptr<GBytes>(g_bytes_new(rgbaBytes, sizeof(rgbaBytes)), g_bytes_unref);
+    appearance.wallpapers["DP-1"].pixels = std::make_shared<greeter::Pixels>(2, 1, data);
+    appearance.wallpapers["HDMI-A-1"].image = "/missing-wallpaper";
+    appearance.wallpapers[std::string(64, 'x')].color = rgba(1, 1, 1, 1);
+    auto* out = std::tmpfile();
+    TEST_CHECK(out && greeter::writeHandoff(appearance, out));
+    std::rewind(out);
+    const auto read = [out](std::string_view connector, std::initializer_list<std::uint32_t> expected) {
+      char name[64]{};
+      std::uint32_t dimensions[2]{};
+      TEST_CHECK(std::fread(name, sizeof(name), 1, out) == 1 && name[63] == 0 && connector == name);
+      TEST_CHECK(
+          std::fread(dimensions, sizeof(dimensions), 1, out) == 1
+          && dimensions[0] == expected.size()
+          && dimensions[1] == 1
+      );
+      for (const auto pixel : expected) {
+        std::uint32_t value{};
+        TEST_CHECK(std::fread(&value, sizeof(value), 1, out) == 1 && value == pixel);
+      }
+    };
+    read("", {0xffff0000U});
+    read("DP-1", {0xff008000U, 0xff000000U});
+    read("HDMI-A-1", {0xff000000U});
+    TEST_CHECK(std::fgetc(out) == EOF && std::feof(out));
+    TEST_CHECK(std::fclose(out) == 0);
+  }
+
+  void checkLegacyAppearance(GBytes* bytes) {
+    // The first field of the current metadata is the entire original snapshot metadata.
+    namespace wire = pollen::login;
+    wire::Header header{};
+    const auto* raw = static_cast<const std::uint8_t*>(g_bytes_get_data(bytes, nullptr));
+    std::memcpy(&header, raw, sizeof(header));
+    g_autoptr(GBytes) metadata = g_bytes_new_from_bytes(bytes, sizeof(header), header.metadataSize);
+    g_autoptr(GVariant) packet =
+        g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(wire::signature), metadata, FALSE));
+    g_autoptr(GVariant) old = g_variant_get_child_value(packet, 0);
+    const auto start = sizeof(header) + header.metadataSize;
+    const auto length = g_bytes_get_size(bytes) - start;
+    header = {.version = 1, .metadataSize = static_cast<std::uint32_t>(g_variant_get_size(old))};
+    std::vector<std::uint8_t> original(sizeof(header) + header.metadataSize + length);
+    std::memcpy(original.data(), &header, sizeof(header));
+    g_variant_store(old, original.data() + sizeof(header));
+    std::memcpy(original.data() + sizeof(header) + header.metadataSize, raw + start, length);
+    g_autoptr(GBytes) legacy = g_bytes_new_static(original.data(), original.size());
+    const auto parsed = greeter::Shared::parse(legacy);
+    TEST_CHECK(parsed && parsed->uid == getuid() && parsed->appearance.panel.opacity == 1.0F);
+    TEST_CHECK(parsed->appearance.wallpaper("DP-1").pixels);
+  }
+
   void sharedAppearance(const fs::path& root) {
     using greeter::Shared;
     const auto owner = getuid();
@@ -96,6 +137,7 @@ namespace {
         .light = true,
         .family = "DejaVu Serif",
         .size = 17,
+        .panel = {0.55F, false},
         .rounding = 0.5,
         .time = "%H:%M",
         .date = "%A",
@@ -106,6 +148,7 @@ namespace {
           role == ColorRole::OnPrimary || role == ColorRole::OnSurface ? "#FFFFFFFF" : "#000000FF";
     }
     g_autoptr(GBytes) bytes = snapshotBytes(input);
+    checkLegacyAppearance(bytes);
     const auto size = g_bytes_get_size(bytes);
     TEST_CHECK(
         !std::string_view(static_cast<const char*>(g_bytes_get_data(bytes, nullptr)), size).contains(original.string())
@@ -113,6 +156,34 @@ namespace {
     g_autoptr(GBytes) truncated = g_bytes_new_from_bytes(bytes, 0, size - 1);
     TEST_CHECK(!Shared::parse(truncated));
     TEST_CHECK(Shared::replace(dir, owner, bytes));
+    auto invalidPanel = input;
+    invalidPanel.panel.opacity = 1.1F;
+    g_autoptr(GBytes) invalidOpacity = snapshotBytes(invalidPanel);
+    TEST_CHECK(!Shared::parse(invalidOpacity));
+
+    const auto frames = [](unsigned count, unsigned width, unsigned hot) {
+      g_autoptr(GVariantBuilder) rows = g_variant_builder_new(G_VARIANT_TYPE(pollen::login::pointerSignature));
+      for (unsigned i = 0; i < count; ++i) {
+        const std::uint32_t argb = 0xff123456;
+        auto* pixels = g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, &argb, sizeof(argb), 1);
+        g_variant_builder_add(rows, "(uuuu@ay)", width, 1U, hot, 0U, pixels);
+      }
+      return g_variant_ref_sink(g_variant_builder_end(rows));
+    };
+    g_autoptr(GVariant) pointer = frames(3, 1, 0);
+    g_autoptr(GVariant) wrongHotspot = frames(3, 1, 1);
+    g_autoptr(GVariant) wrongLength = frames(3, 2, 0);
+    g_autoptr(GVariant) wrongCount = frames(2, 1, 0);
+    g_autoptr(GVariant) empty = frames(0, 0, 0);
+    TEST_CHECK(!Shared::writePointer(dir, owner + 1, pointer));
+    TEST_CHECK(Shared::writePointer(dir, owner, pointer));
+    TEST_CHECK(!Shared::writePointer(dir, owner, wrongHotspot));
+    TEST_CHECK(!Shared::writePointer(dir, owner, wrongLength));
+    TEST_CHECK(!Shared::writePointer(dir, owner, wrongCount));
+    TEST_CHECK(Shared::readPointer(dir, owner + 1).empty());
+    TEST_CHECK(LoginConfig::load(config, owner, {}, {}, dir).pointer.size() == 3);
+    TEST_CHECK(Shared::writePointer(dir, owner, empty) && Shared::readPointer(dir, owner).empty());
+    TEST_CHECK(Shared::writePointer(dir, owner, pointer));
     const auto displays = [](bool enabled, double scale, const char* second = "HDMI-A-1") {
       GVariantBuilder rows;
       g_variant_builder_init(&rows, G_VARIANT_TYPE(pollen::login::displaySignature));
@@ -135,7 +206,10 @@ namespace {
     std::string contents{std::istreambuf_iterator<char>(layoutFile), {}};
     TEST_CHECK(contents.contains("refresh_mhz = 59940") && contents.contains("scale = 1.25"));
     TEST_CHECK(contents.contains("HDMI-A-1") && contents.contains("enabled = false"));
+    TEST_CHECK(Shared::readPointer(dir, owner).size() == 3);
     TEST_CHECK(Shared::replace(dir, owner, bytes, true) && !fs::exists(layout));
+    TEST_CHECK(!fs::exists(dir / "pointer"));
+    TEST_CHECK(Shared::writePointer(dir, owner, pointer));
     TEST_CHECK(Shared::writeDisplays(dir, owner, saved));
     fs::remove(original);
     TEST_CHECK(pollen::login::snapshot(input, nullptr) < 0);
@@ -143,6 +217,7 @@ namespace {
     TEST_CHECK(pollen::login::snapshot(input, nullptr) < 0);
     const auto load = [&] { return LoginConfig::load(config, owner, {}, {}, dir).appearance; };
     const auto shared = load();
+    TEST_CHECK(shared.panel == input.panel);
     TEST_CHECK(shared.light && shared.colors && !shared.randomMask);
     TEST_CHECK(shared.fontFamily == input.family && shared.fontSize == 17 && shared.cornerRadiusScale == 0.5F);
     TEST_CHECK(shared.timeFormat == input.time && shared.dateFormat == input.date);
@@ -179,6 +254,7 @@ namespace {
     TEST_CHECK(!Shared::replace(dir, owner, bytes));
     fs::permissions(dir, fs::perms::owner_all);
     TEST_CHECK(Shared::replace(dir, owner, nullptr));
+    TEST_CHECK(!fs::exists(dir / "pointer"));
     TEST_CHECK(!fs::exists(dir / "appearance") && !fs::exists(layout) && load().fontFamily.empty());
   }
 
@@ -321,6 +397,79 @@ namespace {
     found = greeter::discovery::scan(dirs, ::getuid());
     TEST_CHECK(found.size() == 2 && found[1].id == "same-name");
     TEST_CHECK(found[1].env == std::vector<std::string>{"XDG_SESSION_TYPE=wayland", "XDG_SESSION_DESKTOP=same-name"});
+  }
+
+  void greeterConfig(const fs::path& root) {
+    const auto config = root / "greeter-etc/config.toml";
+    const auto state = root / "runtime-state";
+    const auto packaged = root / "package-state";
+    const auto home = root / "greeter-home";
+    const auto uid = ::getuid();
+    const auto read = [&] { return greeter::ConfigFile::read(config, uid); };
+    const auto load = [&] { return LoginConfig::load(config, uid, home, packaged); };
+    const Session available[]{{.id = "pollen"}, {.id = "umbriel"}};
+    TEST_CHECK(read().has_value());
+    for (const auto& dir : {config.parent_path(), packaged, home}) {
+      TEST_CHECK(fs::create_directory(dir));
+      fs::permissions(dir, fs::perms::owner_all);
+    }
+    const auto defaults = read();
+    TEST_CHECK(defaults && defaults->user.empty() && defaults->stateDir.empty());
+    writePrivate(config, "[appearance]\nfont_size = 16\n");
+    TEST_CHECK(load().sessions.remember(1000, "pollen"));
+    TEST_CHECK(fs::exists(packaged / "1000.session"));
+
+    writePrivate(
+        config,
+        "[greeter]\nuser = '_login-ui'\nstate_dir = '"
+            + state.string()
+            + "/'\n[session]\ndefault = 'umbriel'\n[appearance]\nfont_size = 18\n"
+    );
+    fs::permissions(config, fs::perms::group_read | fs::perms::others_read, fs::perm_options::add);
+    const auto overrides = read();
+    TEST_CHECK(overrides && overrides->user == "_login-ui" && overrides->stateDir == state);
+    const auto login = load();
+    TEST_CHECK(login.appearance.fontSize == 18 && login.sessions.select(available, 1000) == 1);
+    TEST_CHECK(!login.sessions.remember(1000, "pollen") && !fs::exists(state));
+    TEST_CHECK(fs::create_directory(state));
+    fs::permissions(state, fs::perms::owner_all);
+    TEST_CHECK(login.sessions.remember(1000, "pollen"));
+    TEST_CHECK(fs::exists(state / "1000.session") && load().sessions.select(available, 1000) == 0);
+    fs::permissions(state, fs::perms::group_read, fs::perm_options::add);
+    TEST_CHECK(!load().sessions.remember(1001, "umbriel") && !fs::exists(packaged / "1001.session"));
+    TEST_CHECK(fs::is_empty(home));
+
+    for (const auto* invalid : {
+             "[greeter",
+             "greeter = 1",
+             "greeter.usr = 'typo'",
+             "greeter.user = 1",
+             "greeter.user = ''",
+             "greeter.user = 'root'",
+             "greeter.user = 'a/b'",
+             "greeter.user = '123'",
+             "greeter.state_dir = 1",
+             "greeter.state_dir = 'relative'",
+             "greeter.state_dir = '/tmp/../other'",
+             "greeter.state_dir = '/'",
+             "greeter.state_dir = '/var/lib/pollen-login-appearance/'",
+         }) {
+      writePrivate(config, invalid);
+      TEST_CHECK(!read());
+    }
+    writePrivate(config, std::string(65537, ' '));
+    TEST_CHECK(!read());
+    writePrivate(config, "greeter.user = 'other'\n");
+    TEST_CHECK(!greeter::ConfigFile::read(config, uid + 1));
+    fs::permissions(config, fs::perms::group_write, fs::perm_options::add);
+    TEST_CHECK(!read() && !load().sessions.remember(1001, "pollen"));
+    fs::permissions(config, kPrivateFile);
+    fs::permissions(config.parent_path(), fs::perms::others_write, fs::perm_options::add);
+    TEST_CHECK(!read());
+    fs::permissions(config.parent_path(), fs::perms::owner_all);
+    fs::rename(config, root / "saved-config");
+    fs::create_symlink(root / "saved-config", config);
+    TEST_CHECK(!read());
   }
 
   void preferences(const fs::path& root) {
@@ -493,264 +642,19 @@ namespace {
     fs::rename(home / "target", file);
     TEST_CHECK(prefs.select(available, 1000) == 0);
   }
-
-  struct Peer {
-    std::vector<std::pair<Message, std::string>> events;
-    greeter::GreetdClient client{[this](Message kind, std::string_view text) { events.emplace_back(kind, text); }};
-    int fd = -1;
-
-    explicit Peer(int listener) {
-      TEST_CHECK(client.start("manual@example", kSession));
-      fd = ::accept4(listener, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
-      TEST_CHECK(fd >= 0);
-      TEST_CHECK(request() == json{{"type", "create_session"}, {"username", "manual@example"}});
-      TEST_CHECK(client.pollTimeoutMs() > 0 && client.pollTimeoutMs() <= 60000);
-    }
-    ~Peer() {
-      if (fd >= 0) {
-        ::close(fd);
-      }
-    }
-
-    pollfd interests() {
-      std::vector<pollfd> fds;
-      client.addPollFds(fds);
-      TEST_CHECK(fds.size() == 1);
-      return fds.front();
-    }
-
-    void step() {
-      std::vector<pollfd> fds{{-1, 0, 0}};
-      const auto start = client.addPollFds(fds);
-      TEST_CHECK(::poll(fds.data(), fds.size(), 1000) == 1);
-      client.dispatch(fds, start);
-    }
-
-    json request() {
-      std::string frame;
-      std::array<char, 65536> bytes;
-      do {
-        TEST_CHECK(interests().events & POLLOUT);
-        step();
-        for (;;) {
-          const auto n = ::recv(fd, bytes.data(), bytes.size(), 0);
-          if (n <= 0) {
-            break;
-          }
-          frame.append(bytes.data(), static_cast<std::size_t>(n));
-        }
-      } while (interests().events & POLLOUT);
-      std::uint32_t length;
-      TEST_CHECK(frame.size() >= sizeof(length));
-      std::memcpy(&length, frame.data(), sizeof(length));
-      TEST_CHECK(frame.size() == sizeof(length) + length);
-      return json::parse(std::string_view(frame).substr(sizeof(length)), nullptr, false);
-    }
-
-    void send(std::string_view bytes) {
-      TEST_CHECK(::send(fd, bytes.data(), bytes.size(), MSG_NOSIGNAL) == static_cast<ssize_t>(bytes.size()));
-      step();
-    }
-    void header(std::uint32_t length) {
-      const std::string_view bytes(reinterpret_cast<const char*>(&length), sizeof(length));
-      send(bytes.substr(0, 1));
-      send(bytes.substr(1));
-    }
-    void reply(std::string_view payload) {
-      header(static_cast<std::uint32_t>(payload.size()));
-      send(payload.substr(0, 1));
-      if (payload.size() > 1) {
-        send(payload.substr(1));
-      }
-    }
-    void expect(Message kind, std::string_view text = {}) {
-      TEST_CHECK(events.size() == 1 && events[0].first == kind && events[0].second == text);
-      events.clear();
-    }
-  };
-
-  void conversation(int listener) {
-    Peer peer(listener);
-    TEST_CHECK(!peer.client.answer("early"));
-    peer.reply(R"({"type":"auth_message","auth_message_type":"info","auth_message":"Welcome"})");
-    peer.expect(Message::Info, "Welcome");
-    TEST_CHECK(peer.request() == json{{"type", "post_auth_message_response"}});
-    peer.reply(R"({"type":"auth_message","auth_message_type":"error","auth_message":"Notice"})");
-    peer.expect(Message::Error, "Notice");
-    TEST_CHECK(peer.request() == json{{"type", "post_auth_message_response"}});
-    peer.reply(R"({"type":"auth_message","auth_message_type":"visible","auth_message":"OTP:"})");
-    peer.expect(Message::Visible, "OTP:");
-    TEST_CHECK(peer.client.answer({}));
-    TEST_CHECK(peer.request() == json{{"type", "post_auth_message_response"}, {"response", ""}});
-    peer.reply(kSecret);
-    peer.expect(Message::Secret, "Password:");
-    TEST_CHECK(peer.client.pollTimeoutMs() == -1 && !(peer.interests().events & POLLOUT));
-    const int small = 4096;
-    TEST_CHECK(::setsockopt(peer.interests().fd, SOL_SOCKET, SO_SNDBUF, &small, sizeof(small)) == 0);
-    const auto answer = std::string(65536, 'a') + "\"\\\n\tést";
-    TEST_CHECK(peer.client.answer(answer));
-    TEST_CHECK(!peer.client.answer("duplicate"));
-    TEST_CHECK(peer.request() == json{{"type", "post_auth_message_response"}, {"response", answer}});
-    peer.reply(kSuccess);
-    TEST_CHECK(peer.events.empty());
-    TEST_CHECK(peer.request() == json{{"type", "start_session"}, {"cmd", kSession.cmd}, {"env", kSession.env}});
-    TEST_CHECK(peer.client.starting() && peer.events.empty());
-    peer.client.cancel();
-    TEST_CHECK(!peer.client.start("second", kSession));
-    peer.reply(kSuccess);
-    peer.expect(Message::Success);
-    TEST_CHECK(peer.client.pollTimeoutMs() == -1);
-  }
-
-  void cancellation(int listener) {
-    {
-      Peer pending(listener);
-      pending.reply(kSuccess);
-      TEST_CHECK(pending.events.empty() && !pending.client.starting());
-      pending.client.cancel();
-      TEST_CHECK(pending.request() == json::parse(kCancel));
-      pending.reply(kSuccess);
-      TEST_CHECK(pending.events.empty());
-    }
-    Peer peer(listener);
-    peer.client.cancel();
-    const Session other{.id = "other", .cmd = {"other"}, .env = {"XDG_SESSION_DESKTOP=other"}};
-    TEST_CHECK(peer.client.start("another", other));
-    TEST_CHECK(!(peer.interests().events & POLLOUT));
-    peer.reply(kSuccess);
-    TEST_CHECK(peer.events.empty() && peer.request() == json::parse(kCancel));
-    peer.reply(kSuccess);
-    TEST_CHECK(peer.request() == json{{"type", "create_session"}, {"username", "another"}});
-    peer.reply(kSecret);
-    peer.expect(Message::Secret, "Password:");
-    TEST_CHECK(peer.client.answer("unsent"));
-    peer.client.cancel();
-    TEST_CHECK(peer.request() == json::parse(kCancel));
-    TEST_CHECK(peer.client.start("another", other));
-    peer.reply(kSuccess);
-    TEST_CHECK(peer.request() == json{{"type", "create_session"}, {"username", "another"}});
-    peer.reply(kSuccess);
-    TEST_CHECK(peer.request() == json{{"type", "start_session"}, {"cmd", other.cmd}, {"env", other.env}});
-    peer.reply(R"({"type":"error","error_type":"error","description":"cannot start"})");
-    peer.expect(Message::Failed);
-    TEST_CHECK(peer.request() == json::parse(kCancel));
-    peer.reply(kSuccess);
-    TEST_CHECK(peer.events.empty() && peer.client.pollTimeoutMs() == -1);
-  }
-
-  void retry(int listener) {
-    Peer peer(listener);
-    peer.reply(kSecret);
-    peer.expect(Message::Secret, "Password:");
-    // A peer can also echo an answer in a failure description. Neither direction may be logged.
-    int capture[2];
-    TEST_CHECK(::pipe2(capture, O_CLOEXEC | O_NONBLOCK) == 0);
-    const int out = ::dup(STDOUT_FILENO);
-    const int err = ::dup(STDERR_FILENO);
-    TEST_CHECK(out >= 0 && err >= 0);
-    TEST_CHECK(::dup2(capture[1], STDOUT_FILENO) >= 0 && ::dup2(capture[1], STDERR_FILENO) >= 0);
-    const bool sent = peer.client.answer("sensitive-marker") && peer.request().at("response") == "sensitive-marker";
-    peer.reply(R"({"type":"error","error_type":"auth_error","description":"sensitive-marker"})");
-    std::fflush(nullptr);
-    TEST_CHECK(::dup2(out, STDOUT_FILENO) >= 0 && ::dup2(err, STDERR_FILENO) >= 0);
-    ::close(out);
-    ::close(err);
-    ::close(capture[1]);
-    std::string log;
-    char bytes[1024];
-    for (;;) {
-      const auto n = ::read(capture[0], bytes, sizeof(bytes));
-      TEST_CHECK(n >= 0);
-      if (!n) {
-        break;
-      }
-      log.append(bytes, static_cast<std::size_t>(n));
-    }
-    ::close(capture[0]);
-    TEST_CHECK(sent && !log.contains("sensitive-marker"));
-    peer.expect(Message::Failed);
-    TEST_CHECK(peer.client.start("retry", kSession));
-    TEST_CHECK(peer.request() == json::parse(kCancel));
-    peer.reply(kSuccess);
-    TEST_CHECK(peer.request().at("username") == "retry");
-    peer.reply(kSuccess);
-    TEST_CHECK(peer.request().at("type") == "start_session");
-    ::close(std::exchange(peer.fd, -1));
-    peer.step();
-    peer.expect(Message::Failed);
-    TEST_CHECK(peer.client.start("retry", kSession));
-    peer.fd = ::accept4(listener, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
-    TEST_CHECK(peer.fd >= 0 && peer.request().at("type") == "create_session");
-    peer.reply(kSecret);
-    peer.expect(Message::Secret, "Password:");
-    peer.client.cancel();
-    TEST_CHECK(peer.request() == json::parse(kCancel));
-    peer.reply(kSuccess);
-    TEST_CHECK(peer.events.empty());
-  }
-
-  void invalidFrames(int listener) {
-    for (const auto* data :
-         {"{", "null", "{\"type\":\"\xff\"}", R"({"type":"error","type":"success"})",
-          R"({"type":"success","extra":true})",
-          R"({"type":"auth_message","auth_message_type":"unknown","auth_message":"Password:"})"}) {
-      Peer peer(listener);
-      peer.reply(data);
-      peer.expect(Message::Failed);
-    }
-    for (const auto size : {0U, 1024U * 1024U + 1}) {
-      Peer peer(listener);
-      peer.header(size);
-      peer.expect(Message::Failed);
-    }
-    {
-      Peer peer(listener);
-      peer.reply(kSecret);
-      peer.expect(Message::Secret, "Password:");
-      TEST_CHECK(!peer.client.answer(std::string_view("abc\0def", 7)));
-      TEST_CHECK(peer.request() == json::parse(kCancel));
-    }
-    {
-      Peer peer(listener);
-      peer.reply(kSuccess);
-      peer.send("x");
-      peer.expect(Message::Failed);
-    }
-    {
-      Peer peer(listener);
-      peer.reply(kSuccess);
-      TEST_CHECK(peer.request().at("type") == "start_session");
-      peer.reply(kSecret);
-      peer.expect(Message::Failed);
-    }
-  }
 } // namespace
 
 int main() {
   char root[] = "/tmp/pollen-login-XXXXXX";
   TEST_CHECK(::mkdtemp(root));
   TEST_CHECK(::setenv("XDG_DATA_DIRS", root, 1) == 0);
+  handoffFrames();
   sharedAppearance(root);
   loginAppearance(root);
   accounts();
   sessions(root);
+  greeterConfig(root);
   preferences(root);
   unsafePreferences(root);
-  const auto path = fs::path(root) / "greetd";
-  TEST_CHECK(::setenv("GREETD_SOCK", path.c_str(), 1) == 0);
-  greeter::GreetdClient unavailable([](Message, std::string_view) { TEST_CHECK(false); });
-  TEST_CHECK(!unavailable.start("user", kSession));
-  const int listener = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-  TEST_CHECK(listener >= 0);
-  sockaddr_un addr{.sun_family = AF_UNIX};
-  TEST_CHECK(path.native().size() < sizeof(addr.sun_path));
-  std::memcpy(addr.sun_path, path.c_str(), path.native().size() + 1);
-  TEST_CHECK(::bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0 && ::listen(listener, 1) == 0);
-  TEST_CHECK(!unavailable.start("user", {}) && !unavailable.start("", kSession));
-  conversation(listener);
-  cancellation(listener);
-  retry(listener);
-  invalidFrames(listener);
-  ::close(listener);
   fs::remove_all(root);
 }

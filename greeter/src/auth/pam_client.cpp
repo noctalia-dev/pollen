@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <spawn.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <utility>
 
@@ -28,7 +29,7 @@ namespace greeter {
       return time.tv_sec * 1000 + time.tv_nsec / 1'000'000;
     }
 
-    pid_t launchHelper(int fd) {
+    pid_t launchHelper(int fd, bool fingerprint) {
       std::error_code error;
       auto path = std::filesystem::read_symlink("/proc/self/exe", error);
       if (error || !path.is_absolute()) {
@@ -36,7 +37,7 @@ namespace greeter {
       }
       char name[] = POLLEN_PAM_HELPER;
       path.replace_filename(name);
-      char* args[]{name, nullptr};
+      char* args[]{name, fingerprint ? const_cast<char*>(pam::kScanOption) : nullptr, nullptr};
       char* env[]{nullptr};
       posix_spawn_file_actions_t files;
       if (::posix_spawn_file_actions_init(&files) != 0) {
@@ -73,18 +74,125 @@ namespace greeter {
     }
   } // namespace
 
-  PamClient::PamClient(Conversation conversation) : m_conversation(std::move(conversation)) {}
+  PamClient::PamClient(Conversation conversation)
+      : m_conversation(std::move(conversation)), m_primary([this](Message kind, std::string_view text) {
+          if (kind == Message::Expired || kind == Message::Failed || kind == Message::Success) {
+            m_scan.cancel();
+            closeTerminal();
+          }
+          m_conversation(kind, text);
+        }),
+        m_scan([this](Message kind, std::string_view text) {
+          if (kind == Message::Success) {
+            m_primary.cancel();
+            closeTerminal();
+            m_conversation(kind, {});
+          } else if (kind == Message::ScanInfo || kind == Message::ScanError) {
+            m_conversation(kind, text);
+          } else {
+            m_scan.cancel();
+            m_conversation(Message::ScanInfo, {});
+          }
+        }) {}
+
   PamClient::~PamClient() { cancel(); }
 
-  bool PamClient::start() {
+  bool PamClient::start(bool fingerprint) {
+    if (!m_primary.start(false)) {
+      return false;
+    }
+    m_clock = {};
+    // The manager watches its own VT at login. For unlock, observe the kernel's VT
+    // notification even if focus is unchanged while a reader is verifying a finger.
+    m_terminal = ::open(pam::kActiveTerminal, O_RDONLY | O_CLOEXEC);
+    if (m_terminal >= 0) {
+      char name[32];
+      const auto n = ::read(m_terminal, name, sizeof(name));
+      const auto* vt = std::getenv("XDG_VTNR");
+      if (n <= 0
+          || (vt && *vt && std::string_view(name, static_cast<std::size_t>(n)) != "tty" + std::string(vt) + "\n")) {
+        cancel();
+        return false;
+      }
+    }
+    if (fingerprint && !m_scan.start(true)) {
+      // The interactive helper remains available if the reader cannot start.
+      m_conversation(Message::ScanInfo, {});
+    }
+    return true;
+  }
+
+  const char* PamClient::loginSocket() {
+    const auto* path = std::getenv(pam::kLoginSocket);
+    return path && path[0] == '/' && std::strlen(path) < sizeof(sockaddr_un::sun_path) ? path : nullptr;
+  }
+
+  bool PamClient::login(std::string_view username, std::string_view session) {
+    m_clock = {};
+    return m_primary.login(username, session);
+  }
+
+  void PamClient::activity() { m_primary.activity(); }
+
+  bool PamClient::answer(std::string_view value) {
+    if (m_clock.awake() && m_primary.answer(value)) {
+      return true;
+    }
+    cancel();
+    return false;
+  }
+
+  void PamClient::closeTerminal() {
+    if (m_terminal >= 0) {
+      ::close(std::exchange(m_terminal, -1));
+    }
+  }
+
+  void PamClient::cancel() {
+    closeTerminal();
+    m_primary.cancel();
+    m_scan.cancel();
+  }
+
+  int PamClient::pollTimeoutMs() const {
+    const auto primary = m_primary.pollTimeoutMs();
+    const auto scan = m_scan.pollTimeoutMs();
+    return scan < 0 || primary < scan ? primary : scan;
+  }
+
+  void PamClient::doAddPollFds(std::vector<pollfd>& fds) {
+    if (m_terminal >= 0) {
+      fds.push_back({.fd = m_terminal, .events = POLLPRI});
+    }
+    m_primary.addPollFds(fds);
+    m_scan.addPollFds(fds);
+  }
+
+  void PamClient::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
+    const bool switched = m_terminal >= 0 && startIdx < fds.size() && fds[startIdx].revents != 0;
+    if (m_primary.pollTimeoutMs() >= 0 && (switched || !m_clock.awake())) {
+      const auto result = m_primary.unlockQuestion() ? Message::Expired : Message::Failed;
+      cancel();
+      return m_conversation(result, {});
+    }
+    if (m_terminal >= 0) {
+      ++startIdx;
+    }
+    m_primary.dispatch(fds, startIdx);
+    m_scan.dispatch(fds, startIdx + 1);
+  }
+
+  PamClient::Channel::Channel(Conversation conversation) : m_conversation(std::move(conversation)) {}
+
+  bool PamClient::Channel::start(bool fingerprint) {
     int sockets[2];
-    if (m_child > 0 || ::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) < 0) {
+    if (m_socket >= 0 || ::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) < 0) {
       return false;
     }
     m_socket = sockets[0];
     const int enabled = 1;
     if (::setsockopt(m_socket, SOL_SOCKET, SO_PASSCRED, &enabled, sizeof(enabled)) == 0) {
-      m_child = launchHelper(sockets[1]);
+      m_child = launchHelper(sockets[1], fingerprint);
     }
     ::close(sockets[1]);
     const auto now = bootMs();
@@ -97,7 +205,35 @@ namespace greeter {
     return true;
   }
 
-  void PamClient::cancel() {
+  bool PamClient::Channel::login(std::string_view username, std::string_view session) {
+    const auto* path = loginSocket();
+    if (m_socket >= 0 || !path || username.empty() || session.empty()) {
+      return false;
+    }
+    sockaddr_un address{.sun_family = AF_UNIX};
+    std::memcpy(address.sun_path, path, std::strlen(path) + 1);
+    m_socket = ::socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    ucred peer{};
+    socklen_t size = sizeof(peer);
+    const auto now = bootMs();
+    if (now < 0
+        || m_socket < 0
+        || ::connect(m_socket, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0
+        || ::getsockopt(m_socket, SOL_SOCKET, SO_PEERCRED, &peer, &size) != 0
+        || size != sizeof(peer)
+        || peer.uid != 0
+        || !pam::sendFrame(m_socket, pam::Kind::Account, username)) {
+      cancel();
+      return false;
+    }
+    m_session = session;
+    m_state = State::Messages;
+    m_deadline = now + kTimeoutMs;
+    return true;
+  }
+
+  void PamClient::Channel::cancel() {
+    m_session.clear();
     if (m_socket >= 0) {
       ::close(std::exchange(m_socket, -1));
     }
@@ -117,8 +253,8 @@ namespace greeter {
     }
   }
 
-  void PamClient::activity() {
-    if (m_child > 0 && m_state == State::Question) {
+  void PamClient::Channel::activity() {
+    if (m_socket >= 0 && m_state == State::Question) {
       const auto now = bootMs();
       if (now >= 0 && now < m_deadline) {
         m_deadline = now + kTimeoutMs;
@@ -126,13 +262,15 @@ namespace greeter {
     }
   }
 
-  bool PamClient::answer(std::string_view value) {
+  bool PamClient::Channel::answer(std::string_view value) {
     const auto now = bootMs();
-    if (m_child < 0
+    if (m_socket < 0
         || m_state != State::Question
         || now < 0
         || now >= m_deadline
-        || !pam::awaitingPeer(m_socket)
+        // A login scan can post status while the password is being typed. The unlock
+        // helper has a separate channel and must still wait for every answer.
+        || (m_session.empty() && !pam::awaitingPeer(m_socket))
         || !pam::sendFrame(m_socket, pam::Kind::Answer, value)) {
       cancel();
       return false;
@@ -142,32 +280,34 @@ namespace greeter {
     return true;
   }
 
-  int PamClient::pollTimeoutMs() const {
-    if (m_child < 0) {
+  int PamClient::Channel::pollTimeoutMs() const {
+    if (m_socket < 0) {
       return -1;
     }
     const auto now = bootMs();
     return now < 0 || now >= m_deadline ? 0 : static_cast<int>(m_deadline - now);
   }
 
-  void PamClient::doAddPollFds(std::vector<pollfd>& fds) {
-    if (m_child > 0) {
+  void PamClient::Channel::addPollFds(std::vector<pollfd>& fds) {
+    if (m_socket >= 0) {
       fds.push_back({.fd = m_state == State::Exit ? m_pidFd : m_socket, .events = POLLIN});
     }
   }
 
-  void PamClient::finish(Message result) {
+  void PamClient::Channel::finish(Message result) {
     cancel();
     m_conversation(result, {});
   }
 
-  void PamClient::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
-    if (m_child < 0) {
+  void PamClient::Channel::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
+    if (m_socket < 0) {
       return;
     }
     const auto now = bootMs();
     if (now < 0 || now >= m_deadline) {
-      return finish(Message::Failed);
+      // Only an unanswered unlock question can expire quietly. Discard late
+      // verification results even when the helper has already replied (greeter-auth).
+      return finish(now >= 0 && unlockQuestion() ? Message::Expired : Message::Failed);
     }
     if (startIdx >= fds.size() || !fds[startIdx].revents) {
       return;
@@ -187,11 +327,23 @@ namespace greeter {
           && frame.receive(m_socket, child) == pam::Read::Closed;
       return finish(success ? Message::Success : Message::Failed);
     }
-    const auto read = frame.receive(m_socket, m_child);
+    const auto read = frame.receive(m_socket, m_child > 0 ? m_child : 0);
     if (read == pam::Read::NotReady) {
       return; // A key event can replace the attempt after poll returned.
     }
-    if (read != pam::Read::Packet || m_state != State::Messages) {
+    if (read == pam::Read::Packet && m_state == State::Starting && frame.kind() == pam::Kind::Result) {
+      return finish(frame.text() == pam::kSuccess ? Message::Success : Message::Failed);
+    }
+    if (read != pam::Read::Packet || (m_state != State::Messages && m_state != State::Question)) {
+      return finish(Message::Failed);
+    }
+    if (frame.kind() == pam::Kind::ScanInfo || frame.kind() == pam::Kind::ScanError) {
+      return m_conversation(frame.kind() == pam::Kind::ScanInfo ? Message::ScanInfo : Message::ScanError, frame.text());
+    }
+    if (frame.kind() == pam::Kind::ScanStopped && !m_session.empty() && frame.text().empty()) {
+      return m_conversation(Message::ScanInfo, {});
+    }
+    if (m_state == State::Question && frame.kind() != pam::Kind::ScanReady) {
       return finish(Message::Failed);
     }
     m_deadline = now + kTimeoutMs;
@@ -204,10 +356,26 @@ namespace greeter {
       return m_conversation(Message::Info, frame.text());
     case pam::Kind::Error:
       return m_conversation(Message::Error, frame.text());
+    case pam::Kind::ScanReady:
+    case pam::Kind::Ready:
+      // Only a live login attempt may commit the selected session. Closing the socket cancels it.
+      if (m_session.empty()
+          || !frame.text().empty()
+          || !pam::awaitingPeer(m_socket)
+          || !pam::sendFrame(m_socket, pam::Kind::Session, m_session)) {
+        return finish(Message::Failed);
+      }
+      m_state = State::Starting;
+      return;
+    case pam::Kind::ScanInfo:
+    case pam::Kind::ScanError:
+    case pam::Kind::ScanStopped:
+    case pam::Kind::Account:
+    case pam::Kind::Session:
     case pam::Kind::Answer:
       return finish(Message::Failed);
     case pam::Kind::Result:
-      if (frame.text() != pam::kSuccess) {
+      if (m_child < 0 || frame.text() != pam::kSuccess) {
         return finish(Message::Failed);
       }
       m_state = State::Exit;

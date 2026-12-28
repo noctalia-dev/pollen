@@ -58,9 +58,10 @@ namespace pollen::login {
       frames.push_back(std::move(*image));
     }
     g_autoptr(GVariant) data = g_variant_ref_sink(g_variant_new(
-        "(usbsidss@a{ss}@a{ss}@a(ii))", getuid(), g_get_user_name(), source.light, source.family.c_str(), source.size,
-        source.rounding, source.time.c_str(), source.date.c_str(), strings(source.colors), strings(backgrounds),
-        g_variant_builder_end(images)
+        "((usbsidss@a{ss}@a{ss}@a(ii))db)", getuid(), g_get_user_name(), source.light, source.family.c_str(),
+        source.size, source.rounding, source.time.c_str(), source.date.c_str(), strings(source.colors),
+        strings(backgrounds), g_variant_builder_end(images), static_cast<double>(source.panel.opacity),
+        source.panel.blur
     ));
     const auto metadata = g_variant_get_size(data);
     if (metadata > maxMetadata) {
@@ -94,7 +95,7 @@ namespace pollen::login {
     return std::exchange(fd, -1);
   }
 
-  State request(const char* method, const Source* source, GCancellable* cancel, GVariant* displays) {
+  State request(const char* method, const Source* source, GCancellable* cancel, GVariant* payload) {
     g_autoptr(GDBusConnection) bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, cancel, nullptr);
     if (!bus) {
       return State::Unavailable;
@@ -112,7 +113,7 @@ namespace pollen::login {
     }
     const bool interactive = std::string_view(method) == enable || std::string_view(method) == disable;
     g_autoptr(GError) error = nullptr;
-    auto* args = displays ? g_variant_new_tuple(&displays, 1) : source ? g_variant_new("(h)", 0) : nullptr;
+    auto* args = payload ? g_variant_new_tuple(&payload, 1) : source ? g_variant_new("(h)", 0) : nullptr;
     g_autoptr(GVariant) reply = g_dbus_connection_call_with_unix_fd_list_sync(
         bus, service, object, service, method, args, G_VARIANT_TYPE("(u)"),
         interactive ? G_DBUS_CALL_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION : G_DBUS_CALL_FLAGS_NONE,

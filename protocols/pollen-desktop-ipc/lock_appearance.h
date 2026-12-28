@@ -1,6 +1,14 @@
 #pragma once
 
 namespace pollen::desktop::ipc::appearance {
+  struct Panel {
+    float opacity = 1.0F;
+    bool blur = true;
+    bool operator==(const Panel&) const = default;
+  };
+
+  inline constexpr auto panelOpacity = "panel_opacity";
+  inline constexpr auto panelBlur = "panel_blur";
   inline constexpr auto wallpapers = "wallpapers";
   inline constexpr auto defaultPath = "default_path";
   inline constexpr auto timeFormat = "time_format";

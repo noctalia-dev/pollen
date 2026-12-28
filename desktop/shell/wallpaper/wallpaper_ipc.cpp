@@ -52,12 +52,22 @@ wallpaper::backgrounds(const ConfigService& config, std::span<const WaylandOutpu
   return wallpapers;
 }
 
+pollen::desktop::ipc::appearance::Panel wallpaper::lockPanel(const ConfigService& config) {
+  const auto& shell = config.config().shell;
+  return {
+      detachedPanelBackgroundOpacityForTransparencyMode(shell.panel.transparencyMode), shell.material.compositorBlur
+  };
+}
+
 nlohmann::json wallpaper::lockAppearance(const ConfigService& config, std::span<const WaylandOutput> outputs) {
   namespace wire = pollen::desktop::ipc::appearance;
   const auto& shell = config.config().shell;
+  const auto panel = lockPanel(config);
   auto paths = backgrounds(config, outputs);
   auto fallback = paths.extract("");
   return {
+      {wire::panelOpacity, panel.opacity},
+      {wire::panelBlur, panel.blur},
       {wire::timeFormat, shell.timeFormat},
       {wire::cornerRadiusScale, shell.cornerRadiusScale},
       {wire::dateFormat, shell.dateFormat},

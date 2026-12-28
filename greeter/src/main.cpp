@@ -1,4 +1,5 @@
 #include "appearance.h"
+#include "auth/pam_client.h"
 #include "core/application_identity.h"
 #include "core/deferred_call.h"
 #include "core/files/resource_paths.h"
@@ -7,6 +8,8 @@
 #include "i18n/i18n_service.h"
 #include "lock/lock_surface.h"
 #include "login/config.h"
+#include "login/handoff.h"
+#include "login/pointer.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/palette.h"
 #include "prompt/prompt.h"
@@ -169,11 +172,9 @@ namespace greeter {
 
     class Screen {
     public:
-      Screen(
-          Mode mode, WaylandConnection& wayland, SessionLock& lock, RenderContext& render,
-          const SessionPreferences& preferences
-      )
-          : m_mode(mode), m_wayland(wayland), m_lock(lock), m_render(render), m_preferences(preferences) {
+      Screen(Mode mode, WaylandConnection& wayland, SessionLock& lock, RenderContext& render, const LoginConfig& login)
+          : m_mode(mode), m_wayland(wayland), m_lock(lock), m_render(render), m_preferences(login.sessions),
+            m_pointer(wayland, login.pointer) {
         m_wayland.outputs().setChangeCallback([this] { m_outputsDirty = true; });
         m_wayland.setKeyboardFocusCallback([this](wl_surface*, bool) { focus(); });
         m_wayland.setKeyboardEventCallback([this](const KeyboardEvent& event) {
@@ -187,9 +188,28 @@ namespace greeter {
           }
         });
         m_wayland.setPointerEventCallback([this](const PointerEvent& event) {
-          if (active() && event.surface == m_prompt->surface()->wlSurface()) {
+          if (event.type == PointerEvent::Type::Enter) {
+            m_pointer.enter(event.serial);
+          } else if (event.type == PointerEvent::Type::Leave) {
+            m_pointer.leave();
+          }
+          if (event.type == PointerEvent::Type::Button || event.type == PointerEvent::Type::Leave) {
+            m_pendingPress.reset();
+          }
+          if (!active()) {
+            return;
+          }
+          // Movement on either display can wake the shared question. Only the
+          // focused display receives input for its controls.
+          if (event.type == PointerEvent::Type::Enter || event.type == PointerEvent::Type::Motion) {
+            m_prompt->pointerMoved();
+          }
+          if (event.surface == m_prompt->surface()->wlSurface()) {
             m_prompt->surface()->resumeIfStalled();
             m_prompt->pointer(event);
+          } else if (event.type == PointerEvent::Type::Button && event.pressed) {
+            // Umbriel sends the press before the keyboard enter on another output.
+            m_pendingPress = event;
           }
         });
         m_wayland.setKeyboardLayoutChangeCallback([this] {
@@ -238,8 +258,11 @@ namespace greeter {
             if (std::ranges::find(outputs, entry.first, &WaylandOutput::name) != outputs.end()) {
               return false;
             }
-            if (m_prompt && m_prompt->surface() == &entry.second) {
-              m_prompt->attach(nullptr);
+            if (m_pendingPress && m_pendingPress->surface == entry.second.wlSurface()) {
+              m_pendingPress.reset();
+            }
+            if (m_prompt) {
+              m_prompt->removeDisplay(entry.second);
             }
             return true;
           });
@@ -252,7 +275,15 @@ namespace greeter {
                 throw std::runtime_error("Cannot create lock surface");
               }
             }
-            surface.updateOutput(output, m_appearance.wallpaper(output.connectorName));
+            surface.updateOutput(output, m_appearance.wallpaper(output.connectorName), m_appearance.panel);
+          }
+          if (m_surfaces.size() > 1) {
+            if (!m_prompt) {
+              m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences, m_pointer);
+            }
+            for (auto& [id, surface] : m_surfaces) {
+              m_prompt->addDisplay(surface);
+            }
           }
           updateClock(now);
         } else if (now != m_lastTick) {
@@ -266,6 +297,9 @@ namespace greeter {
           updateClock(now);
         }
         focus();
+        if (m_prompt) {
+          m_prompt->updateActive(active());
+        }
       }
 
       void close() {
@@ -274,6 +308,15 @@ namespace greeter {
       }
 
       Prompt* prompt() { return m_prompt ? &*m_prompt : nullptr; }
+
+      void dispatchAuth(const std::vector<pollfd>& fds, std::size_t index) {
+        // A keyboard leave can arrive alongside a completed scan in this poll.
+        if (!active()) {
+          m_prompt->updateActive(false);
+        }
+        m_prompt->auth().dispatch(fds, index);
+        m_prompt->syncStart();
+      }
 
     private:
       void updateClock(std::time_t now) {
@@ -295,7 +338,7 @@ namespace greeter {
         // With a single login output the destination is known before the first buffer
         // earns keyboard focus. Draw the whole card now. Input still requires active().
         if (m_mode == Mode::Login && !m_prompt && m_surfaces.size() == 1) {
-          m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences);
+          m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences, m_pointer);
           m_prompt->attach(&m_surfaces.begin()->second);
           return;
         }
@@ -305,9 +348,12 @@ namespace greeter {
         for (auto& [id, surface] : m_surfaces) {
           if (surface.wlSurface() == m_wayland.lastKeyboardSurface()) {
             if (!m_prompt) {
-              m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences);
+              m_prompt.emplace(m_mode, m_wayland, m_render, m_preferences, m_pointer);
             }
             m_prompt->attach(&surface);
+            if (auto press = std::exchange(m_pendingPress, {}); press && press->surface == surface.wlSurface()) {
+              m_prompt->pointer(*press);
+            }
             return;
           }
         }
@@ -321,12 +367,23 @@ namespace greeter {
       SessionLock& m_lock;
       RenderContext& m_render;
       const SessionPreferences& m_preferences;
+      LoginPointer m_pointer;
       Appearance m_appearance;
       bool m_outputsDirty = true;
       std::time_t m_lastTick = 0;
       std::map<std::uint32_t, LockSurface> m_surfaces;
+      std::optional<PointerEvent> m_pendingPress;
       std::optional<Prompt> m_prompt;
     };
+
+    LoginConfig loadConfig(Mode mode) {
+      auto login = mode == Mode::Login ? LoginConfig::load() : LoginConfig{};
+      if (!login.appearance.colors) {
+        std::ifstream colors(paths::assetPath("pollen.json"));
+        login.appearance.colors = ipc::loadPalette(nlohmann::json::parse(colors), login.appearance.light);
+      }
+      return login;
+    }
 
     int run(Mode mode) {
       StopSignals stop;
@@ -338,18 +395,15 @@ namespace greeter {
       lock.request();
       i18n::Service::instance().init();
       Style::setRtl(i18n::Service::instance().rtl());
-      auto login = mode == Mode::Login ? LoginConfig::load() : LoginConfig{};
-      if (!login.appearance.colors) {
-        std::ifstream colors(paths::assetPath("pollen.json"));
-        login.appearance.colors = ipc::loadPalette(nlohmann::json::parse(colors), login.appearance.light);
-      }
+      auto login = loadConfig(mode);
       std::atomic_bool graphicsLost = false;
       GlSharedContext shared;
       shared.setGraphicsResetCallback([&](auto) { graphicsLost = true; });
       std::optional<AsyncTextureCache> images;
+      std::size_t pendingImages = 0;
       std::vector<AsyncTextureCache::ReadySubscription> preloads;
       // Decode only connected displays' login backgrounds while EGL and fonts start up.
-      // Each surface takes its own reference. A slow image must never delay the prompt.
+      // Each surface takes its own reference.
       if (mode == Mode::Login) {
         for (const auto& output : wayland.outputs()) {
           const auto& path = login.appearance.wallpaper(output.connectorName).image;
@@ -361,7 +415,11 @@ namespace greeter {
           }
           const ImageDecodeRequest request{.path = path};
           images->acquire(request);
-          preloads.push_back(images->subscribeReady(request, [&images, request](TextureHandle) {
+          ++pendingImages;
+          preloads.push_back(images->subscribeReady(request, [&images, &pendingImages, request](TextureHandle) {
+            if (pendingImages) {
+              --pendingImages;
+            }
             images->release(request);
           }));
         }
@@ -371,7 +429,7 @@ namespace greeter {
       render.initialize(shared);
       render.setTextBaseDirection(Style::rtl());
       std::jthread loader;
-      Screen screen(mode, wayland, lock, render, login.sessions);
+      Screen screen(mode, wayland, lock, render, login);
       const auto applyAppearance = [&](Appearance appearance) {
         if (!appearance.fallback.image.empty() || std::ranges::any_of(appearance.wallpapers, [](const auto& entry) {
               return !entry.second.image.empty();
@@ -406,6 +464,9 @@ namespace greeter {
         });
       }
 
+      // Keep the manager's public background in place until the first login frame has its
+      // wallpaper. Slow or broken images must never block sign-in or the lock screen.
+      const auto imageDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(180);
       using State = SessionLock::State;
       std::vector<pollfd> fds;
       for (;;) {
@@ -423,9 +484,7 @@ namespace greeter {
           if (stop.requested()) {
             return EXIT_FAILURE;
           }
-          if (mode == Mode::Login) {
-            return EXIT_SUCCESS;
-          }
+          // A disconnect triggers prompt recovery. Only an explicit unlock completes sign-in.
           lock.unlock();
           screen.close();
         }
@@ -441,7 +500,10 @@ namespace greeter {
         wayland.repeatTick();
         screen.update();
         Surface::drainPendingFrameWork();
-        Surface::drainPendingRenders();
+        const bool loading = mode == Mode::Login && pendingImages && std::chrono::steady_clock::now() < imageDeadline;
+        if (!loading) {
+          Surface::drainPendingRenders();
+        }
         if (graphicsLost) {
           return EXIT_FAILURE;
         }
@@ -464,7 +526,15 @@ namespace greeter {
             timeout = std::min(timeout, t);
           }
         }
-        if (Surface::hasPendingFrameWork() || Surface::hasPendingRenders()) {
+        if (loading) {
+          timeout = std::min(
+              timeout,
+              static_cast<int>(
+                  std::max<std::int64_t>(0, ceil<milliseconds>(imageDeadline - steady_clock::now()).count())
+              )
+          );
+        }
+        if (Surface::hasPendingFrameWork() || (!loading && Surface::hasPendingRenders())) {
           timeout = 0;
         }
         if (wl_display_prepare_read(display) != 0) {
@@ -498,8 +568,7 @@ namespace greeter {
         }
         // Give Escape and account changes priority. A replacement attempt can reuse the old fd number.
         if (prompt && lock.state() == State::Locked && prompt->revision() == revision) {
-          prompt->auth().dispatch(fds, authIndex);
-          prompt->syncStart();
+          screen.dispatchAuth(fds, authIndex);
         }
         if (images) {
           images->dispatch(fds, imageIndex);
@@ -512,7 +581,11 @@ namespace greeter {
 int main(int argc, char** argv) {
   using namespace greeter;
   const std::string_view arg = argc == 2 ? argv[1] : "";
-  if ((arg != "--lock" && arg != "--login") || !inheritedConnection()) {
+  if (arg == "--login" && !PamClient::loginSocket()) {
+    std::fputs("pollen-greeter: --login requires a socket path from pollen-login.\n", stderr);
+    return EXIT_FAILURE;
+  }
+  if (arg == "--handoff" ? ::geteuid() == 0 : ((arg != "--lock" && arg != "--login") || !inheritedConnection())) {
     std::fputs("Usage: pollen-greeter (--lock | --login) on an inherited Wayland connection\n", stderr);
     return EXIT_FAILURE;
   }
@@ -526,6 +599,9 @@ int main(int argc, char** argv) {
   std::signal(SIGPIPE, SIG_IGN);
   try {
     setApplicationIdentity({.name = "pollen-greeter", .envPrefix = "POLLEN_GREETER"});
+    if (arg == "--handoff") {
+      return writeHandoff(loadConfig(Mode::Login).appearance, stdout) ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
     return run(arg == "--lock" ? Mode::Lock : Mode::Login);
   } catch (const std::exception&) {
     std::fputs("pollen-greeter: Cannot display the secure prompt.\n", stderr);

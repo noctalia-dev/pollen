@@ -13,25 +13,50 @@ _greeter_lock_source = custom_target('greeter-session-lock-source',
 )
 
 _greeter_inc = include_directories('src')
-_greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads'), dependency('tomlplusplus')]
+_greeter_toml = dependency('tomlplusplus', include_type: 'system')
+_greeter_dependencies = [toolkit_dep, pollen_desktop_ipc_dep, dependency('threads'), _greeter_toml]
 _greeter_login = files(
-  'src/appearance.cpp', 'src/login/config.cpp', 'src/login/greetd_client.cpp',
-  'src/login/sessions.cpp', 'src/login/session_preferences.cpp', 'src/login/shared.cpp',
+  'src/appearance.cpp', 'src/login/config.cpp', 'src/login/config_file.cpp',
+  'src/login/handoff.cpp', 'src/login/sessions.cpp', 'src/login/session_preferences.cpp', 'src/login/shared.cpp',
 )
 _greeter_login_args = []
 subdir('service')
 if _greeter_state != ''
   _greeter_login_args += ['-DPOLLEN_GREETER_STATE_DIR="' + _greeter_state + '"']
 endif
-_greeter_helper = executable('pollen-pam-helper', 'src/auth/pam_helper.cpp',
+_greeter_helper = executable('pollen-pam-helper', 'src/auth/pam_helper.cpp', 'src/auth/pam_conversation.cpp',
   include_directories: _greeter_inc,
   dependencies: greeter_pam_dep,
   cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_SERVICE="' + pam_service + '"'],
   install: true,
   install_tag: 'pollen-greeter',
 )
+# Keep the privileged manager out of lock-only installations.
+_install_login = _greeter_init != 'none'
+_login_pam_args = [
+  '-DPOLLEN_GREETER_PAM="' + _greeter_names['GREETER_PAM'] + '"',
+  '-DPOLLEN_LOGIN_PAM="' + _greeter_names['USER_PAM'] + '"',
+]
+executable('pollen-login',
+  'src/manager/terminal.cpp', 'src/manager/handoff.cpp',
+  'src/manager/main.cpp', 'src/manager/authorization.cpp', 'src/manager/worker.cpp', 'src/manager/session.cpp',
+  'src/login/config_file.cpp', 'src/login/sessions.cpp', 'src/auth/pam_conversation.cpp',
+  include_directories: [_greeter_inc, include_directories('../toolkit')],
+  dependencies: [greeter_pam_dep, dependency('glib-2.0'), _greeter_toml],
+  cpp_args: pollen_cpp_args + _login_pam_args + [
+    '-DPOLLEN_LOGIN_BINDIR="' + _greeter_bin + '"',
+    '-DPOLLEN_LOGIN_ACCOUNT="' + _greeter_names['USER'] + '"',
+    '-DPOLLEN_LOGIN_UMBRIEL="' + _greeter_paths['UMBRIEL'] + '"',
+    '-DPOLLEN_LOGIN_UI="' + _greeter_bin / 'pollen-greeter' + '"',
+    '-DPOLLEN_LOGIN_VT=' + get_option('greeter_vt').to_string(),
+  ],
+  build_by_default: _install_login,
+  install: _install_login,
+  install_tag: 'pollen-greeter',
+)
+
 pollen_greeter_exe = executable('pollen-greeter',
-  'src/main.cpp', 'src/lock/lock_surface.cpp', 'src/prompt/prompt.cpp',
+  'src/main.cpp', 'src/login/pointer.cpp', 'src/lock/lock_surface.cpp', 'src/prompt/prompt.cpp',
   'src/auth/pam_client.cpp', _greeter_login, greeter_protocol_headers, _greeter_lock_source,
   include_directories: _greeter_inc,
   dependencies: _greeter_dependencies,
@@ -82,7 +107,18 @@ if build_tests
     cpp_args: pollen_cpp_args,
     build_by_default: false,
   )
-  _greeter_auth_helper = executable('greeter-auth-test-helper', 'tests/auth_helper.cpp', 'src/auth/pam_helper.cpp',
+  test('greeter-manager',
+    executable('greeter-manager-test', 'tests/manager.cpp', 'src/manager/authorization.cpp', 'src/manager/session.cpp', 'src/auth/pam_conversation.cpp',
+      include_directories: _greeter_test_inc,
+      dependencies: greeter_pam_dep,
+      cpp_args: pollen_cpp_args + _login_pam_args,
+      build_by_default: false,
+    ),
+    args: [_greeter_auth_module.full_path()],
+    depends: [_greeter_auth_module],
+    suite: 'greeter',
+  )
+  _greeter_auth_helper = executable('greeter-auth-test-helper', 'tests/auth_helper.cpp', 'src/auth/pam_helper.cpp', 'src/auth/pam_conversation.cpp',
     include_directories: _greeter_test_inc,
     dependencies: greeter_pam_dep,
     cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_SERVICE="pollen-test"'],

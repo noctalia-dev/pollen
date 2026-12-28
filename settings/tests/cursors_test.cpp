@@ -2,6 +2,7 @@
 #include "test_check.h"
 
 #include <X11/Xcursor/Xcursor.h>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <glib.h>
@@ -52,6 +53,17 @@ int main() {
   fs::create_directories(system / "Empty/cursors");
   std::ofstream(user / "my-theme/cursors/wait") << "invalid";
 
+  g_autoptr(GVariant) frames = loginFrames("my-theme", 24);
+  TEST_CHECK(g_variant_n_children(frames) == 3);
+  unsigned width, height, x, y;
+  g_autoptr(GVariant) pixels = nullptr;
+  g_variant_get_child(frames, 0, "(uuuu@ay)", &width, &height, &x, &y, &pixels);
+  TEST_CHECK(width == 2 && height == 1 && x == 0 && y == 0);
+  TEST_CHECK(g_variant_get_size(pixels) == 8);
+  const std::uint32_t words[] = {0xff102030, 0x80804000};
+  TEST_CHECK(std::memcmp(g_variant_get_data(pixels), words, sizeof(words)) == 0);
+  g_autoptr(GVariant) invalid = loginFrames("../my-theme", 24);
+  TEST_CHECK(g_variant_n_children(invalid) == 0);
   const auto themes = installed("");
   const std::set<int> stops{24, 28, 32};
   TEST_CHECK(sizes("") == stops);

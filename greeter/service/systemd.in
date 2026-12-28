@@ -2,16 +2,15 @@
 Description=Pollen login screen
 After=systemd-user-sessions.service plymouth-quit-wait.service
 After=getty@TTY_INSTANCE@.service kmsconvt@TTY_INSTANCE@.service
-Conflicts=getty@TTY_INSTANCE@.service kmsconvt@TTY_INSTANCE@.service greetd.service
+Conflicts=getty@TTY_INSTANCE@.service kmsconvt@TTY_INSTANCE@.service
 @DEPENDENCIES@
 StartLimitIntervalSec=30
 StartLimitBurst=5
 
 [Service]
-ExecStart=@GREETD@ --config @CONFIG@
-IgnoreSIGPIPE=no
-SendSIGHUP=yes
-KeyringMode=shared
+ExecStart=@MANAGER@
+KillMode=mixed
+TimeoutStopSec=15s
 Restart=always
 RestartSec=1
 

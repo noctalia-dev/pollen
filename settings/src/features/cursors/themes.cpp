@@ -2,6 +2,7 @@
 
 #include "catalog/theme_index.h"
 #include "icons/icon_theme_config.h"
+#include "pollen-desktop-ipc/login.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
@@ -83,24 +84,33 @@ namespace pollen::cursors {
       return result;
     }
 
+    using Cursor = std::unique_ptr<XcursorImage, decltype(&XcursorImageDestroy)>;
+    Cursor load(const fs::path& directory, const char* system, const auto& names, int size) {
+      for (const char* name : names) {
+        if (!directory.empty() && !g_file_test((directory / name).c_str(), G_FILE_TEST_IS_REGULAR)) {
+          continue;
+        }
+        Cursor image(
+            directory.empty() ? XcursorLibraryLoadImage(name, system, size)
+                              : XcursorFilenameLoadImage((directory / name).c_str(), size),
+            XcursorImageDestroy
+        );
+        if (image
+            && image->width <= login::maxPointerEdge
+            && image->height <= login::maxPointerEdge
+            && image->xhot < image->width
+            && image->yhot < image->height) {
+          return image;
+        }
+      }
+      return Cursor(nullptr, XcursorImageDestroy);
+    }
+
     std::vector<RgbaImage> samples(const fs::path& directory, const char* system) {
       std::vector<RgbaImage> images;
       for (const auto& names : shapes) {
-        for (const char* name : names) {
-          // Only the system default may fall back to another theme.
-          constexpr int size = 32;
-          if (!directory.empty() && !g_file_test((directory / name).c_str(), G_FILE_TEST_IS_REGULAR)) {
-            continue;
-          }
-          std::unique_ptr<XcursorImage, decltype(&XcursorImageDestroy)> image(
-              directory.empty() ? XcursorLibraryLoadImage(name, system, size)
-                                : XcursorFilenameLoadImage((directory / name).c_str(), size),
-              XcursorImageDestroy
-          );
-          if (image && image->width && image->height && image->width <= 512 && image->height <= 512) {
-            images.push_back(decode(*image));
-            break;
-          }
+        if (auto image = load(directory, system, names, 32)) {
+          images.push_back(decode(*image));
         }
         if (images.size() == 4) {
           break;
@@ -137,6 +147,37 @@ namespace pollen::cursors {
       return {};
     }
   } // namespace
+
+  GVariant* loginFrames(std::string_view selected, int size) {
+    g_autoptr(GVariantBuilder) frames = g_variant_builder_new(G_VARIANT_TYPE(login::pointerSignature));
+    const auto theme = selected.empty() ? std::string(systemTheme()) : std::string(selected);
+    if (size > 0
+        && size <= static_cast<int>(login::maxPointerEdge)
+        && theme != "."
+        && theme != ".."
+        && !theme.contains('/')) {
+      const auto roots = searchPath();
+      auto frame = [&](unsigned index) {
+        for (const auto& root : roots) {
+          if (auto image = load(root / theme / "cursors", nullptr, shapes[index], size)) {
+            return image;
+          }
+        }
+        // Resolve inherited shapes through Xcursor, including the default theme.
+        return load({}, theme.c_str(), shapes[index], size);
+      };
+      auto arrow = frame(0);
+      if (arrow) {
+        for (unsigned index = 0; index < login::pointerCount; ++index) {
+          auto image = index == 0 ? Cursor(nullptr, XcursorImageDestroy) : frame(index);
+          const auto& src = image ? *image : *arrow;
+          auto* bytes = g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, src.pixels, src.width * src.height * 4, 1);
+          g_variant_builder_add(frames, "(uuuu@ay)", src.width, src.height, src.xhot, src.yhot, bytes);
+        }
+      }
+    }
+    return g_variant_ref_sink(g_variant_builder_end(frames));
+  }
 
   std::set<int> sizes(std::string_view selected) {
     const auto roots = searchPath();

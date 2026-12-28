@@ -1,18 +1,19 @@
 #include "prompt/prompt.h"
 
+#include "auth/policy.h"
 #include "auth/session_user.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "lock/lock_surface.h"
+#include "login/pointer.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
-#include <chrono>
 #include <functional>
 #include <glib.h>
 #include <optional>
@@ -47,33 +48,46 @@ namespace greeter {
     }
   } // namespace
 
-  Prompt::Prompt(Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences)
-      : m_wayland(wayland), m_detachedRenderer(render, 1),
-        m_auth(
-            mode == Mode::Lock ? Auth{std::in_place_type<PamClient>, std::bind_front(&Prompt::message, this)}
-                               : Auth{std::in_place_type<GreetdClient>, std::bind_front(&Prompt::message, this)}
-        ),
-        m_preferences(preferences) {
+  Prompt::Prompt(
+      Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences,
+      LoginPointer& pointer
+  )
+      : m_wayland(wayland), m_detachedRenderer(render, 1), m_mode(mode),
+        m_auth(std::bind_front(&Prompt::message, this)), m_preferences(preferences) {
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return !mods && KeySymbol::isEnterOrSpace(key);
     });
     Input::setValidateKeyMatcher([](auto key, auto mods) { return !mods && KeySymbol::isEnter(key); });
-    m_dispatcher.setCursorShapeCallback([this](auto serial, auto shape) { m_wayland.setCursorShape(serial, shape); });
+    m_dispatcher.setCursorShapeCallback([&pointer](auto serial, auto shape) { pointer.setShape(serial, shape); });
     m_dispatcher.setFocusChangeCallback([this](InputArea*, InputArea* area) {
       if (area && m_surface) {
         m_surface->card().requestScrollIntoView(area, Style::spaceSm);
       }
     });
 
-    m_detached = ui::flex(FlexDirection::Vertical, {.out = &m_root, .align = FlexAlign::Stretch});
-    m_root->addChild(
-        ui::flex(FlexDirection::Vertical, {.out = &m_form, .align = FlexAlign::Stretch, .gap = Style::spaceSm})
+    if (m_mode == Mode::Login) {
+      m_accounts = users();
+      m_sessions = sessions();
+      selectSession();
+    }
+    m_detached = buildForm(m_live);
+    if (m_live.username) {
+      m_live.username->setOnChange([this](const auto&) { syncDisplays(); });
+    }
+    indicators();
+    refresh();
+  }
+
+  std::unique_ptr<Node> Prompt::buildForm(Form& view) {
+    auto root = ui::flex(FlexDirection::Vertical, {.out = &view.root, .align = FlexAlign::Stretch});
+    view.root->addChild(
+        ui::flex(FlexDirection::Vertical, {.out = &view.form, .align = FlexAlign::Stretch, .gap = Style::spaceSm})
     );
-    if (mode == Mode::Login) {
-      buildSelectors();
+    if (m_mode == Mode::Login) {
+      buildSelectors(view);
     } else {
       auto owner = sessionUser();
-      m_form->addChild(
+      view.form->addChild(
           ui::label(
               {.text = owner.empty() ? std::to_string(getuid()) : owner,
                .font = {.size = Style::fontSizeHeader, .weight = FontWeight::SemiBold},
@@ -82,63 +96,109 @@ namespace greeter {
           )
       );
     }
-    m_form->addChild(ui::label({.out = &m_notice, .maxLines = 3, .textAlign = TextAlign::Center, .visible = false}));
-    m_form->addChild(
+    view.form->addChild(
+        ui::label({.out = &view.notice, .maxLines = 3, .textAlign = TextAlign::Center, .visible = false})
+    );
+    view.form->addChild(
         ui::label(
-            {.out = &m_question, .font = {.weight = FontWeight::Medium}, .maxLines = 3, .textAlign = TextAlign::Center}
+            {.out = &view.question,
+             .font = {.weight = FontWeight::Medium},
+             .maxLines = 3,
+             .textAlign = TextAlign::Center}
         )
     );
-    m_form->addChild(
+    view.form->addChild(
         ui::input(
-            {.out = &m_answer,
+            {.out = &view.answer,
              .controlHeight = Style::controlHeightLg,
              .passwordMode = true,
              .surfaceRole = ColorRole::Surface,
              .onSubmit = [this](const auto&) { submit(); }}
         )
     );
-    m_form->addChild(
+    view.form->addChild(
+        ui::label({.out = &view.scan, .maxLines = 3, .textAlign = TextAlign::Center, .visible = false})
+    );
+    view.form->addChild(
         ui::label(
-            {.out = &m_caps,
+            {.out = &view.caps,
              .text = i18n::tr("greeter.caps-lock"),
              .font = {.weight = FontWeight::SemiBold},
              .textAlign = TextAlign::Center}
         )
     );
-    m_form->addChild(
+    view.form->addChild(
         ui::row(
             {.gap = Style::spaceSm},
             ui::button(
-                {.out = &m_cancel,
+                {.out = &view.cancel,
                  .text = i18n::tr("greeter.cancel"),
                  .variant = ButtonVariant::Outline,
                  .flexGrow = 1,
                  .onClick = [this] { cancel(); }}
             ),
-            ui::button({.out = &m_submit, .variant = ButtonVariant::Primary, .flexGrow = 2, .onClick = [this] {
+            ui::button({.out = &view.submit, .variant = ButtonVariant::Primary, .flexGrow = 2, .onClick = [this] {
                           submit();
                         }})
         )
     );
-    m_form->addChild(
+    view.form->addChild(
         ui::label(
-            {.out = &m_layout, .font = {.size = Style::fontSizeCaption}, .maxLines = 1, .textAlign = TextAlign::Center}
+            {.out = &view.layout,
+             .font = {.size = Style::fontSizeCaption},
+             .maxLines = 1,
+             .textAlign = TextAlign::Center}
         )
     );
-    indicators();
-    refresh();
-    if (mode == Mode::Lock) {
+    return root;
+  }
+
+  void Prompt::updateActive(bool active) {
+    if (!active) {
+      if (m_stage == Stage::Waiting || m_stage == Stage::Question) {
+        cancel();
+        if (m_mode == Mode::Lock) {
+          m_autoStart = AutoStart::OnFocus;
+        }
+      } else if (m_autoStart == AutoStart::OnPointer) {
+        m_autoStart = AutoStart::OnFocus;
+      }
+      return;
+    }
+    if (m_autoStart != AutoStart::OnFocus) {
+      return;
+    }
+    m_autoStart = AutoStart::None;
+    if (m_mode == Mode::Lock || (m_account < m_accounts.size() && pam::installed(pam::kLoginFingerprint))) {
       submit();
     }
   }
 
   Prompt::~Prompt() {
-    m_answer->setValue({});
+    m_live.answer->setValue({});
     attach(nullptr);
   }
 
-  PollSource& Prompt::auth() {
-    return std::visit([](auto& client) -> PollSource& { return client; }, m_auth);
+  void Prompt::addDisplay(LockSurface& surface) {
+    auto [it, added] = m_displays.try_emplace(&surface);
+    if (!added) {
+      return;
+    }
+    auto& view = it->second;
+    surface.card().content()->addChild(buildForm(view));
+    view.root->setVisible(&surface != m_surface);
+    updateIndicators(view);
+    refreshForm(view);
+    if (m_picker != Picker::None) {
+      showPicker(view);
+    }
+  }
+
+  void Prompt::removeDisplay(LockSurface& surface) {
+    m_displays.erase(&surface);
+    if (&surface == m_surface) {
+      attach(nullptr);
+    }
   }
 
   void Prompt::attach(LockSurface* surface) {
@@ -149,14 +209,20 @@ namespace greeter {
     m_dispatcher.pointerLeave();
     m_dispatcher.setSceneRoot(nullptr);
     if (m_surface) {
-      m_detached = m_surface->card().content()->removeChild(m_root);
+      m_detached = m_surface->card().content()->removeChild(m_live.root);
+      if (m_displays.contains(m_surface)) {
+        m_surface->wake();
+      }
+    }
+    for (auto& [display, view] : m_displays) {
+      view.root->setVisible(display != surface);
     }
     m_surface = surface;
     if (!surface) {
-      m_root->rebindRenderer(m_detachedRenderer);
+      m_live.root->rebindRenderer(m_detachedRenderer);
       return;
     }
-    m_root->rebindRenderer(surface->renderTarget().renderer());
+    m_live.root->rebindRenderer(surface->renderTarget().renderer());
     surface->card().content()->addChild(std::move(m_detached));
     m_dispatcher.setSceneRoot(&surface->card());
     surface->wake();
@@ -164,52 +230,49 @@ namespace greeter {
     focus();
   }
 
-  void Prompt::buildSelectors() {
-    m_accounts = users();
-    m_sessions = sessions();
-    selectSession();
-    m_form->addChild(
+  void Prompt::buildSelectors(Form& view) {
+    view.form->addChild(
         ui::button(
-            {.out = &m_accountButton,
+            {.out = &view.accountButton,
              .glyph = "chevron-down",
              .variant = ButtonVariant::Outline,
              .visible = !m_accounts.empty(),
              .onClick = [this] { open(Picker::Account); }}
         )
     );
-    m_form->addChild(
+    view.form->addChild(
         ui::input(
-            {.out = &m_username,
+            {.out = &view.username,
              .placeholder = i18n::tr("greeter.username"),
              .surfaceRole = ColorRole::Surface,
              .onSubmit = [this](const auto&) { submit(); }}
         )
     );
-    m_form->addChild(
+    view.form->addChild(
         ui::button(
-            {.out = &m_sessionButton,
+            {.out = &view.sessionButton,
              .glyph = "chevron-down",
              .variant = ButtonVariant::Outline,
              .visible = !m_sessions.empty(),
              .onClick = [this] { open(Picker::Session); }}
         )
     );
-    m_root->addChild(
+    view.root->addChild(
         ui::flex(
             FlexDirection::Vertical,
-            {.out = &m_choices, .align = FlexAlign::Stretch, .gap = Style::spaceSm, .visible = false}
+            {.out = &view.choices, .align = FlexAlign::Stretch, .gap = Style::spaceSm, .visible = false}
         )
     );
-    m_choices->addChild(
-        ui::label({.out = &m_heading, .font = {.weight = FontWeight::SemiBold}, .textAlign = TextAlign::Center})
+    view.choices->addChild(
+        ui::label({.out = &view.heading, .font = {.weight = FontWeight::SemiBold}, .textAlign = TextAlign::Center})
     );
     auto menu = std::make_unique<PickerMenu>();
-    m_menu = menu.get();
-    m_menu->setCompact(false);
-    m_menu->setBodyText(true);
-    m_menu->setOnActivate([this](const auto& entry) { choose(static_cast<std::size_t>(entry.id)); });
-    m_choices->addChild(std::move(menu));
-    m_choices->addChild(
+    view.menu = menu.get();
+    view.menu->setCompact(false);
+    view.menu->setBodyText(true);
+    view.menu->setOnActivate([this](const auto& entry) { choose(static_cast<std::size_t>(entry.id)); });
+    view.choices->addChild(std::move(menu));
+    view.choices->addChild(
         ui::button({.text = i18n::tr("greeter.back"), .variant = ButtonVariant::Outline, .onClick = [this] {
                       cancel();
                     }})
@@ -228,11 +291,21 @@ namespace greeter {
     // Do not let a pending success start the old session while choosing its replacement.
     cancel();
     m_picker = picker;
-    m_form->setVisible(false);
-    m_choices->setVisible(true);
     m_dispatcher.setFocus(nullptr);
-    const bool account = picker == Picker::Account;
-    m_heading->setText(i18n::tr(account ? "greeter.choose-account" : "greeter.choose-session"));
+    showPicker(m_live);
+    for (auto& [surface, view] : m_displays) {
+      showPicker(view);
+    }
+    m_live.menu->setMenuWidth(m_surface->card().contentViewportWidth());
+    m_live.menu->layout(m_surface->renderTarget().renderer());
+    revealChoice();
+  }
+
+  void Prompt::showPicker(Form& view) {
+    view.form->setVisible(false);
+    view.choices->setVisible(true);
+    const bool account = m_picker == Picker::Account;
+    view.heading->setText(i18n::tr(account ? "greeter.choose-account" : "greeter.choose-session"));
     const auto count = account ? m_accounts.size() + 1 : m_sessions.size();
     const auto selected = account ? m_account : m_session;
     std::vector<ContextMenuControlEntry> entries;
@@ -247,37 +320,42 @@ namespace greeter {
            .toggleState = selected == i ? 1 : 0}
       );
     }
-    m_menu->setMaxVisible(count);
-    m_menu->setEntries(std::move(entries));
-    m_menu->setMenuWidth(m_surface->card().contentViewportWidth());
-    m_menu->layout(m_surface->renderTarget().renderer());
-    revealChoice();
+    view.menu->setMaxVisible(count);
+    view.menu->setEntries(std::move(entries));
   }
 
   void Prompt::revealChoice() {
-    const auto index = m_menu->highlightedIndex();
-    if (index < m_menu->children().size()) {
-      m_surface->card().requestScrollIntoView(m_menu->children()[index].get());
+    const auto index = m_live.menu->highlightedIndex();
+    if (index < m_live.menu->children().size()) {
+      m_surface->card().requestScrollIntoView(m_live.menu->children()[index].get());
     }
   }
 
   void Prompt::choose(std::size_t index) {
     if (m_picker == Picker::Account && m_account != index) {
       m_account = index;
-      m_username->setValue({});
+      m_live.username->setValue({});
       selectSession();
     } else if (m_picker == Picker::Session) {
       m_session = index;
     }
     m_picker = Picker::None;
+    m_autoStart = AutoStart::OnFocus;
     refresh();
   }
 
   void Prompt::indicators() {
+    updateIndicators(m_live);
+    for (auto& [surface, view] : m_displays) {
+      updateIndicators(view);
+    }
+  }
+
+  void Prompt::updateIndicators(Form& view) {
     const auto layout = m_wayland.currentKeyboardLayoutName();
-    m_layout->setText(layout);
-    m_layout->setVisible(!layout.empty());
-    m_caps->setVisible(m_wayland.keyboardLockKeysState().capsLock);
+    view.layout->setText(layout);
+    view.layout->setVisible(!layout.empty());
+    view.caps->setVisible(m_wayland.keyboardLockKeysState().capsLock);
   }
 
   void Prompt::focus() {
@@ -287,44 +365,70 @@ namespace greeter {
     if (m_picker != Picker::None) {
       revealChoice();
     } else if (m_stage == Stage::Question) {
-      m_dispatcher.setFocus(m_answer->inputArea());
-    } else if (m_username && m_username->visible() && m_username->enabled()) {
-      m_dispatcher.setFocus(m_username->inputArea());
+      m_dispatcher.setFocus(m_live.answer->inputArea());
+    } else if (m_live.username && m_live.username->visible() && m_live.username->enabled()) {
+      m_dispatcher.setFocus(m_live.username->inputArea());
     } else {
-      m_dispatcher.setFocus(m_submit->inputArea());
+      m_dispatcher.setFocus(m_live.submit->inputArea());
     }
   }
 
   void Prompt::refresh() {
     m_wayland.stopKeyRepeat();
+    if (m_mode == Mode::Login && m_sessions.empty()) {
+      status(i18n::tr("greeter.no-session"), true);
+    }
+    refreshForm(m_live);
+    syncDisplays();
+    focus();
+  }
+
+  void Prompt::syncDisplays() {
+    for (auto& [surface, view] : m_displays) {
+      refreshForm(view);
+    }
+  }
+
+  void Prompt::refreshForm(Form& view) {
+    if (&view != &m_live) {
+      // Copy public details only. Even visible PAM responses belong to the focused output.
+      view.question->setText(m_live.question->text());
+      if (view.username && view.username->value() != m_live.username->value()) {
+        view.username->setValue(m_live.username->value());
+      }
+      view.notice->setColor(m_live.notice->color());
+      view.notice->setText(m_live.notice->text());
+      view.notice->setVisible(m_live.notice->visible());
+      view.scan->setColor(m_live.scan->color());
+      view.scan->setText(m_live.scan->text());
+      view.scan->setVisible(m_live.scan->visible());
+    }
     const bool waiting = m_stage == Stage::Waiting;
     const bool question = m_stage == Stage::Question;
     const bool starting = m_stage == Stage::Starting;
-    const bool login = std::holds_alternative<GreetdClient>(m_auth);
+    const bool login = m_mode == Mode::Login;
     const bool unavailable = login && m_sessions.empty();
     if (login) {
       const bool manual = m_account == m_accounts.size();
-      m_form->setVisible(m_picker == Picker::None);
-      m_choices->setVisible(m_picker != Picker::None);
-      m_accountButton->setText(
+      view.form->setVisible(m_picker == Picker::None);
+      view.choices->setVisible(m_picker != Picker::None);
+      view.accountButton->setText(
           i18n::tr("greeter.account", "name", manual ? i18n::tr("greeter.other-user") : m_accounts[m_account].name)
       );
-      m_accountButton->setEnabled(!starting);
-      m_username->setVisible(manual);
-      m_username->setEnabled(!waiting && !question && !starting && !unavailable);
-      m_sessionButton->setEnabled(!starting);
-      if (unavailable) {
-        status(i18n::tr("greeter.no-session"), true);
-      } else {
-        m_sessionButton->setText(i18n::tr("greeter.session", "name", m_sessions[m_session].name));
+      view.accountButton->setEnabled(!starting);
+      view.username->setVisible(manual);
+      view.username->setEnabled(!waiting && !question && !starting && !unavailable);
+      view.sessionButton->setEnabled(!starting);
+      if (!unavailable) {
+        view.sessionButton->setText(i18n::tr("greeter.session", "name", m_sessions[m_session].name));
       }
     }
-    m_question->setVisible(question);
-    m_answer->setVisible(question);
-    m_answer->setEnabled(question);
-    m_cancel->setVisible(waiting || question);
-    m_submit->setEnabled(!waiting && !starting && !unavailable);
-    m_submit->setText(
+    view.question->setVisible(question);
+    view.answer->setVisible(question);
+    view.answer->setEnabled(question);
+    view.cancel->setVisible(waiting || question);
+    view.submit->setEnabled(!waiting && !starting && !unavailable);
+    view.submit->setText(
         i18n::tr(
             starting                       ? "greeter.starting"
                 : waiting                  ? "greeter.busy"
@@ -334,41 +438,52 @@ namespace greeter {
                                            : "greeter.continue"
         )
     );
-    focus();
   }
 
   void Prompt::syncStart() {
-    if (auto* client = std::get_if<GreetdClient>(&m_auth); client && client->starting() && m_stage != Stage::Starting) {
+    if (m_stage != Stage::Starting && m_auth.starting()) {
+      m_live.answer->setValue({});
+      m_live.scan->setVisible(false);
       m_stage = Stage::Starting;
       refresh();
     }
   }
 
   void Prompt::status(std::string_view text, bool error) {
-    m_notice->setColor(colorSpecFromRole(error ? ColorRole::Error : ColorRole::OnSurface));
-    m_notice->setText(text);
-    m_notice->setVisible(!text.empty());
+    m_live.notice->setColor(colorSpecFromRole(error ? ColorRole::Error : ColorRole::OnSurface));
+    m_live.notice->setText(text);
+    m_live.notice->setVisible(!text.empty());
+    syncDisplays();
   }
 
   void Prompt::message(Message kind, std::string_view text) {
     switch (kind) {
+    case Message::ScanInfo:
+    case Message::ScanError:
+      // A scan retry must not steal focus or reset a partially typed password.
+      text = displayText(text);
+      m_live.scan->setColor(colorSpecFromRole(kind == Message::ScanError ? ColorRole::Error : ColorRole::OnSurface));
+      m_live.scan->setText(text);
+      m_live.scan->setVisible(!text.empty());
+      syncDisplays();
+      return;
     case Message::Secret:
     case Message::Visible:
-      m_answer->setValue({});
-      m_answer->setPasswordMode(kind == Message::Secret);
+      m_live.answer->setValue({});
+      m_live.answer->setPasswordMode(kind == Message::Secret);
       text = displayText(text);
-      m_question->setText(
+      m_live.question->setText(
           text.empty() ? i18n::tr(kind == Message::Secret ? "greeter.password" : "greeter.response") : text
       );
       m_stage = Stage::Question;
-      activity();
+      m_auth.activity();
       break;
     case Message::Info:
     case Message::Error: {
       const auto clean = displayText(text);
       if (!clean.empty()) {
-        if (m_notice->visible()) {
-          auto combined = m_notice->text();
+        if (m_live.notice->visible()) {
+          auto combined = m_live.notice->text();
           combined += '\n';
           combined += clean;
           status(displayText(combined), kind == Message::Error);
@@ -378,16 +493,20 @@ namespace greeter {
       }
       return;
     }
+    case Message::Expired:
+      // Avoid starting new helpers every minute while the user is away.
+      cancel();
+      m_autoStart = AutoStart::OnPointer;
+      return;
     case Message::Failed:
-      m_answerTimeout.stop();
-      m_answer->setValue({});
+      m_live.scan->setVisible(false);
+      m_live.answer->setValue({});
       m_stage = Stage::Failed;
-      status(
-          i18n::tr(std::holds_alternative<PamClient>(m_auth) ? "greeter.unlock-failed" : "greeter.login-failed"), true
-      );
+      status(i18n::tr(m_mode == Mode::Lock ? "greeter.unlock-failed" : "greeter.login-failed"), true);
       break;
     case Message::Success:
-      if (std::holds_alternative<GreetdClient>(m_auth)
+      m_live.answer->setValue({});
+      if (m_mode == Mode::Login
           && m_account < m_accounts.size()
           && !m_preferences.remember(m_accounts[m_account].uid, m_sessions[m_session].id)) {
         logWarn("Could not save the greeter session preference");
@@ -400,26 +519,26 @@ namespace greeter {
 
   void Prompt::submit() {
     const bool answer = m_stage == Stage::Question;
-    if (!m_submit->enabled() || m_picker != Picker::None || complete()) {
+    if (!m_live.submit->enabled() || m_picker != Picker::None || complete()) {
       return;
     }
+    m_autoStart = AutoStart::None;
     ++m_revision;
-    m_answerTimeout.stop();
     status({});
     bool accepted;
     if (answer) {
-      accepted = std::visit([this](auto& client) { return client.answer(m_answer->value()); }, m_auth);
-      m_answer->setValue({});
-    } else if (auto* pam = std::get_if<PamClient>(&m_auth)) {
-      accepted = pam->start();
+      accepted = m_auth.answer(m_live.answer->value());
+      m_live.answer->setValue({});
+    } else if (m_mode == Mode::Lock) {
+      accepted = m_auth.start(pam::installed(pam::kUnlockFingerprint));
     } else {
-      const auto& username = m_account == m_accounts.size() ? m_username->value() : m_accounts[m_account].name;
+      const auto& username = m_account == m_accounts.size() ? m_live.username->value() : m_accounts[m_account].name;
       if (username.empty()) {
         status(i18n::tr("greeter.missing-username"), true);
         focus();
         return;
       }
-      accepted = std::get<GreetdClient>(m_auth).start(username, m_sessions[m_session]);
+      accepted = m_auth.login(username, m_sessions[m_session].id);
     }
     if (!accepted) {
       message(Message::Failed, {});
@@ -434,27 +553,14 @@ namespace greeter {
       return;
     }
     ++m_revision;
-    m_answerTimeout.stop();
-    m_answer->setValue({});
-    std::visit([](auto& client) { client.cancel(); }, m_auth);
+    m_live.answer->setValue({});
+    m_auth.cancel();
+    m_autoStart = AutoStart::None;
+    m_live.scan->setVisible(false);
     m_stage = Stage::Ready;
     m_picker = Picker::None;
     status({});
     refresh();
-  }
-
-  void Prompt::activity() {
-    if (m_stage != Stage::Question) {
-      return;
-    }
-    if (auto* pam = std::get_if<PamClient>(&m_auth)) {
-      pam->activity();
-    } else {
-      m_answerTimeout.start(std::chrono::seconds(60), [this] {
-        std::get<GreetdClient>(m_auth).cancel();
-        message(Message::Failed, {});
-      });
-    }
   }
 
   void Prompt::keyboard(const KeyboardEvent& event) {
@@ -464,27 +570,27 @@ namespace greeter {
     }
     const auto key = event.sym;
     if (KeySymbol::isEscape(key)) {
-      if (m_username && m_stage == Stage::Ready && m_picker == Picker::None) {
-        m_username->setValue({});
+      if (m_live.username && m_stage == Stage::Ready && m_picker == Picker::None) {
+        m_live.username->setValue({});
       }
       cancel();
       return;
     }
     if (m_picker != Picker::None) {
       if (KeySymbol::isEnterOrSpace(key)) {
-        m_menu->activateHighlighted();
+        m_live.menu->activateHighlighted();
       } else if (KeySymbol::isTab(key)) {
         cancel();
       } else if (KeySymbol::isUp(key) || KeySymbol::isDown(key)) {
-        m_menu->moveHighlight(KeySymbol::isUp(key) ? -1 : 1);
+        m_live.menu->moveHighlight(KeySymbol::isUp(key) ? -1 : 1);
         revealChoice();
       } else if (KeySymbol::isHome(key) || KeySymbol::isEnd(key)) {
-        m_menu->setHighlightedIndex(KeySymbol::isHome(key) ? 0 : m_menu->entryCount() - 1);
+        m_live.menu->setHighlightedIndex(KeySymbol::isHome(key) ? 0 : m_live.menu->entryCount() - 1);
         revealChoice();
       }
       return;
     }
-    activity();
+    m_auth.activity();
     if (KeySymbol::isTab(key) || KeySymbol::isUp(key) || KeySymbol::isDown(key)) {
       m_dispatcher.cycleTabFocus(
           KeySymbol::isUp(key) || (event.modifiers & KeyMod::Shift) || key == XKB_KEY_ISO_Left_Tab
@@ -495,6 +601,12 @@ namespace greeter {
       focus();
     }
     m_dispatcher.keyEvent(key, event.utf32, event.modifiers, true);
+  }
+
+  void Prompt::pointerMoved() {
+    if (m_autoStart == AutoStart::OnPointer) {
+      submit();
+    }
   }
 
   void Prompt::pointer(const PointerEvent& e) {
@@ -514,7 +626,12 @@ namespace greeter {
       break;
     case PointerEvent::Type::Button:
       if (e.pressed) {
-        activity();
+        if (m_autoStart == AutoStart::OnPointer) {
+          // Consume the wake click before it can answer the new question.
+          submit();
+          return;
+        }
+        m_auth.activity();
         if (m_picker != Picker::None && !m_surface->card().containsScenePoint(x, y)) {
           cancel();
           return;

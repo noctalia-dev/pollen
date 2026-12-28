@@ -18,9 +18,21 @@ Use the arrow keys to choose an action and press **Enter**, or press the shortcu
 
 Choose **Pollen** on the login screen to start the desktop and save compositor settings. **Umbriel** starts the compositor on its own.
 
+Pollen’s sign-in screen requires `pollen-login` and a matching version of Umbriel. You can also start the Pollen desktop from another display manager.
+
 Pollen Greeter remembers the session you last signed in to for each listed account. To switch desktops, choose another session before signing in. **Other User** uses the computer’s default and doesn’t remember your choice.
 
+On multiple displays, you can sign in or unlock from any screen. Click the password field on another screen to continue typing there. Only the active screen shows password feedback.
+
 The login screen uses the same colors and wallpaper for every account. Once you sign in, the lock screen uses your desktop appearance.
+
+If you switch to a text console while signing in with Pollen’s login manager, it cancels the attempt. Switch back to the login terminal to try again. The default is **Ctrl + Alt + F1**, but your administrator can reserve a different terminal.
+
+### Use a fingerprint
+
+If your administrator allows either a password or a fingerprint, you can scan your finger while the password field is open. If a scan fails, keep typing. **Cancel** or **Esc** stops both attempts.
+
+Some computers require both methods. Follow each prompt in order. If you sign in with a fingerprint alone, your keyring may still ask for its password.
 
 ### First sign-in
 
@@ -49,6 +61,8 @@ Locking the screen cancels pending requests. Pollen declines new requests while 
 If Pollen can’t confirm a required lock within five seconds, it cancels the suspend request. If locking fails, don’t leave the computer unattended. Check that Greeter and a matching version of Umbriel are installed.
 
 To lock the screen when you’ve been away for a while, open **Settings → Power & Security → Power & Idle**. Turn on **Lock automatically** and choose how long to wait. Turning the display off is a separate action.
+
+The lock screen clears unfinished answers after a minute of inactivity or when all displays turn off. When you return, move the pointer or press **Enter** if you see only the **Unlock** button.
 
 ## Restart Desktop
 

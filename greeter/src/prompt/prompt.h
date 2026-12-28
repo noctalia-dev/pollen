@@ -1,8 +1,6 @@
 #pragma once
 
 #include "auth/pam_client.h"
-#include "core/timer_manager.h"
-#include "login/greetd_client.h"
 #include "login/session_preferences.h"
 #include "login/sessions.h"
 #include "render/render_target.h"
@@ -10,10 +8,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 class Button;
@@ -26,30 +24,61 @@ struct KeyboardEvent;
 struct PointerEvent;
 
 namespace greeter {
+  class LoginPointer;
   class LockSurface;
   enum class Mode { Lock, Login };
 
   class Prompt {
   public:
-    Prompt(Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences);
+    Prompt(
+        Mode mode, WaylandConnection& wayland, RenderContext& render, const SessionPreferences& preferences,
+        LoginPointer& pointer
+    );
     ~Prompt();
 
-    PollSource& auth();
+    PollSource& auth() { return m_auth; }
     std::uint64_t revision() const { return m_revision; }
+    void updateActive(bool active);
     void syncStart();
     bool complete() const { return m_stage == Stage::Done; }
+    void addDisplay(LockSurface& surface);
+    void removeDisplay(LockSurface& surface);
     void attach(LockSurface* surface);
     LockSurface* surface() const { return m_surface; }
+    void pointerMoved();
     void pointer(const PointerEvent& event);
     void keyboard(const KeyboardEvent& event);
     void indicators();
 
   private:
     enum class Stage { Ready, Waiting, Question, Failed, Starting, Done };
+    enum class AutoStart { OnFocus, OnPointer, None };
     enum class Picker { None, Account, Session };
-    using Auth = std::variant<PamClient, GreetdClient>;
 
-    void buildSelectors();
+    struct Form {
+      Flex* root = nullptr;
+      Flex* form = nullptr;
+      Label* scan = nullptr;
+      Label* notice = nullptr;
+      Label* question = nullptr;
+      Input* answer = nullptr;
+      Button* submit = nullptr;
+      Button* cancel = nullptr;
+      Label* layout = nullptr;
+      Label* caps = nullptr;
+      Input* username = nullptr;
+      Button* accountButton = nullptr;
+      Button* sessionButton = nullptr;
+      Flex* choices = nullptr;
+      Label* heading = nullptr;
+      ContextMenuControl* menu = nullptr;
+    };
+    std::unique_ptr<Node> buildForm(Form& view);
+    void buildSelectors(Form& view);
+    void showPicker(Form& view);
+    void refreshForm(Form& view);
+    void updateIndicators(Form& view);
+    void syncDisplays();
     void selectSession();
     void open(Picker picker);
     void choose(std::size_t index);
@@ -60,38 +89,26 @@ namespace greeter {
     void focus();
     void submit();
     void cancel();
-    void activity();
 
     WaylandConnection& m_wayland;
     ScaledRenderer m_detachedRenderer;
     LockSurface* m_surface = nullptr;
+    // Only the live form is connected to input. The others never receive PAM answers.
+    Form m_live;
+    std::map<LockSurface*, Form> m_displays;
     std::unique_ptr<Node> m_detached;
-    Flex* m_root = nullptr;
-    Flex* m_form = nullptr;
-    Label* m_notice = nullptr;
-    Label* m_question = nullptr;
-    Input* m_answer = nullptr;
-    Button* m_submit = nullptr;
-    Button* m_cancel = nullptr;
-    Label* m_layout = nullptr;
-    Label* m_caps = nullptr;
     InputDispatcher m_dispatcher;
+    AutoStart m_autoStart = AutoStart::OnFocus;
     Stage m_stage = Stage::Ready;
     std::uint64_t m_revision = 0;
-    Auth m_auth;
+    const Mode m_mode;
+    PamClient m_auth;
 
     const SessionPreferences& m_preferences;
     std::vector<Account> m_accounts;
     std::vector<Session> m_sessions;
     std::size_t m_account = 0;
     std::size_t m_session = 0;
-    Input* m_username = nullptr;
-    Button* m_accountButton = nullptr;
-    Button* m_sessionButton = nullptr;
     Picker m_picker = Picker::None;
-    Flex* m_choices = nullptr;
-    Label* m_heading = nullptr;
-    ContextMenuControl* m_menu = nullptr;
-    Timer m_answerTimeout;
   };
 } // namespace greeter
