@@ -286,6 +286,7 @@ struct luciole::DriveMonitor::State : std::enable_shared_from_this<State> {
   std::vector<Drive> drives;
   std::map<std::string, Handle> handles;
   std::function<void()> changed;
+  std::function<void(const Location&)> unmounting;
   std::function<void()> usageChanged;
   // Drives with a usage query in flight; true when its answer may be out of date and the drive is queried once more.
   std::map<std::string, bool> usagePending;
@@ -637,6 +638,7 @@ luciole::DriveMonitor::~DriveMonitor() {
     g_signal_handlers_disconnect_by_data(m_state->monitor.get(), m_state.get());
   }
   m_state->changed = {};
+  m_state->unmounting = {};
   m_state->usageChanged = {};
 }
 
@@ -653,6 +655,15 @@ void luciole::DriveMonitor::start() {
         m_state.get()
     );
   }
+  g_signal_connect_swapped(
+      m_state->monitor.get(), "mount-pre-unmount", G_CALLBACK(+[](gpointer data, GMount* mount) {
+        if (const auto& unmounting = static_cast<State*>(data)->unmounting) {
+          const GioPtr<GFile> root(g_mount_get_root(mount));
+          unmounting(locationFromFile(root.get()));
+        }
+      }),
+      m_state.get()
+  );
   m_state->refresh();
   m_state->systemMounts.start([weak = std::weak_ptr(m_state)] {
     if (const auto state = weak.lock()) {
@@ -674,6 +685,10 @@ const luciole::Drive* luciole::DriveMonitor::find(const std::string& key) const 
 
 void luciole::DriveMonitor::setChangedCallback(std::function<void()> callback) {
   m_state->changed = std::move(callback);
+}
+
+void luciole::DriveMonitor::setUnmountingCallback(std::function<void(const Location&)> callback) {
+  m_state->unmounting = std::move(callback);
 }
 
 void luciole::DriveMonitor::setUsageChangedCallback(std::function<void()> callback) {

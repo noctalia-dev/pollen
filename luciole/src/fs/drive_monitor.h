@@ -112,6 +112,9 @@ namespace luciole {
     const std::vector<Drive>& drives() const;
     const Drive* find(const std::string& key) const;
     void setChangedCallback(std::function<void()> callback);
+    // Runs on the main context when a program using GIO, this one included, is about to unmount `root`. The unmount
+    // does not wait, so let go of the drive at once. Must not throw.
+    void setUnmountingCallback(std::function<void(const Location& root)> callback);
     // Re-queries usage of the mounted drives in `scope` asynchronously. For a drive with a query in flight, All queries
     // it once more afterwards and Local skips it.
     void refreshUsage(DriveUsageScope scope = DriveUsageScope::All);

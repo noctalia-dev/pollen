@@ -115,6 +115,10 @@ WorkspaceApplication::WorkspaceApplication(
       page->drivesChanged();
     }
   });
+  // Undo history would keep the drive busy for the program ejecting it.
+  m_drives.setUnmountingCallback([this](const luciole::Location& root) {
+    m_hub.prepareDriveRemoval(root, [](const auto&) {});
+  });
   m_drives.setUsageChangedCallback([this] {
     for (auto& [id, page] : m_pages) {
       (void)id;
@@ -156,6 +160,7 @@ WorkspaceApplication::~WorkspaceApplication() {
   m_preferences.setChangedCallback({});
   m_pins.setChangedCallback({});
   m_drives.setChangedCallback({});
+  m_drives.setUnmountingCallback({});
   m_drives.setUsageChangedCallback({});
   m_icons.setChangedCallback({});
   m_thumbnails.setChangedCallback({});
