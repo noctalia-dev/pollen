@@ -610,8 +610,7 @@ void Application::initBarAndLayout() {
         if (m_trayMenu.isOpen()) {
           return true;
         }
-        return m_panelManager.attachedPanelOutput() == instance.output
-            && m_panelManager.hostBarName() == instance.barConfig.name;
+        return m_panelManager.isJoinedToBar(instance.output, instance.barConfig.name);
       }
   );
   m_screenFrame.setRightClickCallback([this](wl_output* output, float x, float y) {

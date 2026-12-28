@@ -30,10 +30,65 @@ void PanelCard::mount(Panel& panel, Node& root, Node& content) {
 }
 
 InputRect PanelCard::outputRect() const {
-  auto rect = InputRect::fromLayout(m_rect);
+  auto rect = InputRect::fromLayout(shownRect());
   rect.x += m_x.origin;
   rect.y += m_y.origin;
   return rect;
+}
+
+LayoutRect PanelCard::shownRect() const {
+  return {
+      std::lerp(m_morphFrom.x, m_rect.x, m_morph), std::lerp(m_morphFrom.y, m_rect.y, m_morph),
+      std::lerp(m_morphFrom.width, m_rect.width, m_morph), std::lerp(m_morphFrom.height, m_rect.height, m_morph)
+  };
+}
+
+PanelCard::Previous PanelCard::handOver(LayoutRect shown, std::unique_ptr<Node> content) const {
+  Previous previous{.card = shown, .content = std::move(content)};
+  Node::absolutePosition(m_content, previous.contentX, previous.contentY);
+  const auto x = static_cast<float>(m_x.origin), y = static_cast<float>(m_y.origin);
+  previous.card.x += x;
+  previous.card.y += y;
+  previous.contentX += x;
+  previous.contentY += y;
+  return previous;
+}
+
+void PanelCard::morphFrom(Previous previous) {
+  if (m_animation && !m_panel->viewTransition()) {
+    m_animations.cancel(std::exchange(m_animation, 0));
+    finishCollapse();
+    resize(m_x.target, m_y.target);
+  }
+  const auto x = static_cast<float>(m_x.origin), y = static_cast<float>(m_y.origin);
+  m_morphFrom = previous.card;
+  m_morphFrom.x -= x;
+  m_morphFrom.y -= y;
+  Node* old = nullptr;
+  if (previous.content) {
+    old = m_content->parent()->addChild(std::move(previous.content));
+    old->setPosition(previous.contentX - x, previous.contentY - y);
+  }
+  const auto apply = [this, old](float t) {
+    m_morph = t;
+    // One after the other, so text never shows through text.
+    constexpr float kOldGone = 0.3F;
+    m_content->setOpacity(std::max(0.0F, (t - kOldGone) / (1.0F - kOldGone)));
+    if (old) {
+      old->setOpacity(std::max(0.0F, 1.0F - t / kOldGone));
+    }
+    m_onMoved();
+  };
+  apply(0.0F);
+  m_animations.animate(
+      0.0F, 1.0F, Style::animNormal + Style::animFast, Easing::CriticallyDampedSpring, apply,
+      [this, old] {
+        if (old) {
+          m_content->parent()->removeChild(old);
+        }
+      },
+      m_root
+  );
 }
 
 void PanelCard::resize(float width, float height) {
@@ -123,6 +178,16 @@ void PanelCard::fitContent(Renderer& renderer, bool contentUpdated, std::unique_
       };
       if (views) {
         m_animation = panel_resize::animateViewChange(m_animations, *views, applySize, m_onContentChanged);
+      } else if (animate && m_morph < 0.5F) {
+        // Content that arrives early redirects the morph from where it is. A second animation would pull against it.
+        const auto shown = shownRect();
+        m_rect = bounds(w, h);
+        const auto rebase = [t = m_morph](float now, float to) { return (now - to * t) / (1.0F - t); };
+        m_morphFrom = {
+            rebase(shown.x, m_rect.x), rebase(shown.y, m_rect.y), rebase(shown.width, m_rect.width),
+            rebase(shown.height, m_rect.height)
+        };
+        resize(w, h);
       } else if (animate) {
         if (previous && w == fromW && h < fromH) {
           m_collapse = panel_resize::Collapse::attach(*m_content, *m_panel->root(), std::move(previous));

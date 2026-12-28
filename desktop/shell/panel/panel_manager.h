@@ -92,6 +92,8 @@ public:
   std::string_view attachedSourceBarName() const noexcept;
   // Bar the active panel is joined to. Empty when it floats or grows from the frame or display edge.
   std::string_view hostBarName() const noexcept;
+  // Whether the active panel, or the one it is replacing, is joined to this bar.
+  bool isJoinedToBar(wl_output* output, std::string_view barName) const noexcept;
   std::string_view activePanelId() const noexcept;
   // True when a panel is open and it reports the given context as active (e.g. control-center tab).
   bool isActivePanelContext(std::string_view context) const noexcept;
@@ -143,7 +145,10 @@ private:
   bool ownsSurface(wl_surface* surface) const noexcept;
   void closeActivePopup();
   void destroyPanel();
-  void retireOpenPanel();
+  void destroyLeavingPanel();
+  // Closes a panel already taken out of its slot.
+  void finishClose(std::unique_ptr<OpenPanel> closed);
+  void retire(std::unique_ptr<OpenPanel> closed);
 
   umbriel::DesktopState* m_platform = nullptr;
   WaylandConnection* m_wayland = nullptr;
@@ -163,8 +168,10 @@ private:
   // Set while OpenPanel::show() runs.
   bool m_inTransition = false;
 
-  // m_panels must be destroyed before m_open: they may own nodes that refer to its animations.
+  // m_panels must be destroyed before these: they may own nodes that refer to their animations.
   std::unique_ptr<OpenPanel> m_open;
+  // The panel m_open replaced, while its close animation runs. Only visual: it takes no input and no updates.
+  std::unique_ptr<OpenPanel> m_leaving;
   // Closed panels whose handlers may still be on the stack; destroyed from the main loop.
   std::vector<std::unique_ptr<OpenPanel>> m_retired;
   std::unordered_map<std::string, std::unique_ptr<Panel>> m_panels;

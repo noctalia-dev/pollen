@@ -26,6 +26,7 @@ class ConfigService;
 class Panel;
 class PanelBackdrop;
 class RenderContext;
+class RenderTarget;
 class SelectDropdownPopup;
 struct KeyboardEvent;
 struct PanelBarHooks;
@@ -48,8 +49,12 @@ public:
     // The user dismissed the panel.
     std::function<void()> dismiss;
     // The close animation or the clear frame is over: call close().
-    std::function<void()> closeFinished;
+    std::function<void(OpenPanel&)> closeFinished;
     std::function<void()> closeContextMenu;
+    // Closes the panel this one replaces in place. Unset when there is none.
+    std::function<std::optional<PanelCard::Previous>(const RenderTarget&)> takeOver;
+    // Whether the panel this one replaces is still joined to the same bar.
+    std::function<bool(const OpenPanel&)> hostTaken;
   };
 
   // The output must have usable geometry. Places the panel, but sends nothing to the compositor yet. inheritedShade is
@@ -67,6 +72,17 @@ public:
   [[nodiscard]] bool show();
   // Starts the close animation. False when there is nothing to animate and the panel can close right away.
   [[nodiscard]] bool animateClose();
+  // Like animateClose(), but another panel opens meanwhile: this one stops updating and ignores all input. When the
+  // other one opens on the same output, it also takes over the shade.
+  [[nodiscard]] bool leave(bool handOverShade);
+  // Whether this panel can continue the shape of the open one, because both hang off the same bar in the same spot.
+  [[nodiscard]] bool replacesInPlace(const OpenPanel& previous) const;
+  // Like leave(), but stays as it is until the other panel calls handOver() for its first frame.
+  void waitForHandOver();
+  // An attached panel normally asks for the keyboard a moment after it opens. Needs a mapped surface.
+  void takeKeyboard();
+  [[nodiscard]] bool waitingForHandOver() const noexcept { return m_waitingForHandOver; }
+  [[nodiscard]] PanelCard::Previous handOver(const RenderTarget& target) const;
   // Whether the request shows this closing panel in the same place, so it can turn around.
   [[nodiscard]] bool canReopen(const PanelOpenRequest& request, std::string_view sourceBar) const;
   void reopen();
@@ -112,6 +128,7 @@ private:
   void measureOutput();
   void setPlacement(const panel_placement::Placement& placement);
   void setLayer(LayerShellLayer layer);
+  void giveUpInput(bool handOverShade);
   [[nodiscard]] LayerSurface* hostSurface() const;
   void activateClickShield();
   void restoreInput();
@@ -164,6 +181,9 @@ private:
   bool m_animatedLayout = false;
   bool m_attachedOpenAnimationPending = false;
   bool m_clearedForCapture = false;
+  bool m_left = false;
+  bool m_shadeHandedOver = false;
+  bool m_waitingForHandOver = false;
   // Set while closing. The deferred end of a close holds it weakly, so reopening the panel, closing it another way or
   // destroying it cancels that end.
   std::shared_ptr<void> m_closing;

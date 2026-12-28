@@ -277,10 +277,7 @@ void MediaTab::onClose() {
   m_rootLayout = nullptr;
   m_toggleVisualizerButton = nullptr;
   m_playerMenuButton = nullptr;
-  if (m_playerMenuPopup != nullptr) {
-    PanelManager::instance().clearActivePopup();
-    m_playerMenuPopup->close();
-  }
+  (void)dismissTransientUi();
   m_playerBusNames.clear();
 }
 

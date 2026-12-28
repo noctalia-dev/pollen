@@ -29,6 +29,14 @@ public:
     bool fillHeight = false;
   };
 
+  // What a panel leaves to the one that replaces it in the same spot, in output coordinates.
+  struct Previous {
+    LayoutRect card;
+    std::unique_ptr<Node> content;
+    float contentX = 0.0F;
+    float contentY = 0.0F;
+  };
+
   // onMoved: the card has a new rect; its input and material have to follow.
   // onContentChanged: a view change needs the panel updated again.
   PanelCard(AnimationManager& animations, std::function<void()> onMoved, std::function<void()> onContentChanged);
@@ -42,6 +50,9 @@ public:
 
   // Surface-local.
   [[nodiscard]] const LayoutRect& rect() const noexcept { return m_rect; }
+  // Differs from rect() while the card grows out of the previous panel's.
+  [[nodiscard]] LayoutRect shownRect() const;
+  [[nodiscard]] float morphProgress() const noexcept { return m_morph; }
   [[nodiscard]] InputRect outputRect() const;
   [[nodiscard]] std::optional<float> clickX() const noexcept { return m_x.anchor; }
   [[nodiscard]] std::optional<float> clickY() const noexcept { return m_y.anchor; }
@@ -49,6 +60,10 @@ public:
   [[nodiscard]] const Node& content() const noexcept { return *m_content; }
 
   void resize(float width, float height);
+  // Starts from the previous panel's card and fades from its content to this panel's.
+  void morphFrom(Previous previous);
+  // shown: surface-local.
+  [[nodiscard]] Previous handOver(LayoutRect shown, std::unique_ptr<Node> content) const;
   // Fills the configured extent or shrinks a fixed card to fit a smaller surface.
   void fitSurface(int width, int height);
   void placeContent();
@@ -85,6 +100,8 @@ private:
   Axis m_x;
   Axis m_y;
   LayoutRect m_rect;
+  LayoutRect m_morphFrom;
+  float m_morph = 1.0F;
   float m_contentWidth = 0.0F;
   float m_contentHeight = 0.0F;
   Panel* m_panel = nullptr;

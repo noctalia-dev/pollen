@@ -23,6 +23,22 @@ Node& PanelReveal::mount(Node& root) {
   return *m_content;
 }
 
+LayoutRect PanelReveal::revealed(LayoutRect card) const {
+  if (!attached()) {
+    return card;
+  }
+  const bool vertical = *m_edge == AttachedRevealDirection::Right || *m_edge == AttachedRevealDirection::Left;
+  float& extent = vertical ? card.width : card.height;
+  const float hidden = extent * (1.0F - m_progress);
+  extent -= hidden;
+  if (*m_edge == AttachedRevealDirection::Up) {
+    card.y += hidden;
+  } else if (*m_edge == AttachedRevealDirection::Left) {
+    card.x += hidden;
+  }
+  return card;
+}
+
 void PanelReveal::animate(
     AnimationManager& animations, Node& owner, float target, std::function<void()> onChange,
     std::function<void()> onFinished
@@ -89,13 +105,15 @@ void PanelReveal::applyAttached(const Frame& frame) const {
     break;
   }
 
-  m_clip->setPosition(0.0F, 0.0F);
-  m_clip->setFrameSize(w, h);
+  m_clip->setPosition(frame.card.x, frame.card.y);
+  m_clip->setFrameSize(panelW, panelH);
 
   if (m_content != nullptr) {
     // Snap travel, not the resting layout: a half-pixel origin can otherwise jump on the last frame.
     const float scale = frame.surface.effectiveBufferScale();
-    m_content->setPosition(snapToBufferPixel(contentX, scale), snapToBufferPixel(contentY, scale));
+    m_content->setPosition(
+        snapToBufferPixel(contentX, scale) - frame.card.x, snapToBufferPixel(contentY, scale) - frame.card.y
+    );
     m_content->setFrameSize(w, h);
   }
   if (!frame.panel.hasDecoration()) {
@@ -104,14 +122,14 @@ void PanelReveal::applyAttached(const Frame& frame) const {
   const bool vertical = *m_edge == AttachedRevealDirection::Right || *m_edge == AttachedRevealDirection::Left;
   const float depth = (vertical ? panelW : panelH) * m_progress;
   const float radius = Style::scaledRadiusXl(frame.panel.contentScale());
-  if (frame.settledHost) {
+  if (frame.settledHost && !frame.hostTaken) {
     frame.surface.setPanelMaterial(
         frame.settledHost->wlSurface(), frame.card.x, frame.card.y, panelW, panelH, radius, depth
     );
   } else if (depth > 0) {
     auto material = shell::sharedMaterial(frame.config.config().shell.material);
-    // The compositor joins a body that touches the screen frame or the display edge, as it does for bars.
-    material.detached = frame.joinsBar;
+    // The compositor joins a body to the bar, screen frame or display edge it touches. A moving bar would come apart.
+    material.detached = frame.joinsBar && !frame.settledHost;
     material.concave = true;
     material.edge = static_cast<int>(*m_edge);
     material.x = frame.card.x + std::max(0.0F, contentX);

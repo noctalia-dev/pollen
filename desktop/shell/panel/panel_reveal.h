@@ -19,10 +19,12 @@ public:
     LayerSurface& surface;
     const Panel& panel;
     const ConfigService& config;
-    const LayoutRect& card;
+    LayoutRect card;
     float backgroundOpacity = 1.0F;
     // Set once the bar the panel is joined to stands still; the compositor then joins both surfaces.
     const LayerSurface* settledHost = nullptr;
+    // Another panel is still joined to the host, and the compositor joins only one.
+    bool hostTaken = false;
     bool joinsBar = false;
   };
 
@@ -30,6 +32,10 @@ public:
   void setEdge(std::optional<AttachedRevealDirection> edge) { m_edge = edge; }
   [[nodiscard]] bool attached() const noexcept { return m_edge.has_value(); }
   [[nodiscard]] float progress() const noexcept { return m_progress; }
+  // The part of the card that has grown out of the edge.
+  [[nodiscard]] LayoutRect revealed(LayoutRect card) const;
+  // For a panel that takes over a shape already on screen.
+  void skip() noexcept { m_progress = 1.0F; }
 
   // Adds the clip an attached panel slides in. Returns the parent for the panel's content.
   Node& mount(Node& root);

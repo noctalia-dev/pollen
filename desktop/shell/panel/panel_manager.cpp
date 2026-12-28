@@ -53,6 +53,7 @@ void PanelManager::initialize(
 }
 
 void PanelManager::onOutputChange() {
+  destroyLeavingPanel();
   m_backdrop.onOutputChange();
   if (m_open != nullptr) {
     m_open->updateBackdrop();
@@ -99,6 +100,9 @@ void PanelManager::onAttachedBarLayerChanged(
   if (m_open != nullptr) {
     m_open->onBarLayerChanged(output, barName, layerPolicy);
   }
+  if (m_leaving != nullptr) {
+    m_leaving->onBarLayerChanged(output, barName, layerPolicy);
+  }
 }
 
 void PanelManager::registerPanel(const std::string& id, std::unique_ptr<Panel> content) {
@@ -117,6 +121,9 @@ void PanelManager::unregisterPanel(const std::string& id) {
   auto it = m_panels.find(id);
   if (it == m_panels.end()) {
     return;
+  }
+  if (m_leaving != nullptr && m_leaving->id() == id) {
+    destroyLeavingPanel();
   }
   if (m_open != nullptr && m_open->id() == id) {
     if (m_inTransition) {
@@ -180,15 +187,6 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     return;
   }
 
-  // A different panel or placement needs a new surface. On the same output the shade carries over.
-  float shade = 0.0F;
-  if (m_open != nullptr) {
-    if (m_open->output() == request.output) {
-      shade = m_open->shade();
-    }
-    destroyPanel();
-  }
-
   auto it = m_panels.find(panelId);
   if (it == m_panels.end()) {
     kLog.warn("panel manager: unknown panel \"{}\"", panelId);
@@ -200,7 +198,11 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     return;
   }
 
-  m_open = std::make_unique<OpenPanel>(
+  // A different panel or placement needs a new surface. On the same output the shade carries over.
+  destroyLeavingPanel();
+  const bool sameOutput = m_open != nullptr && m_open->output() == request.output;
+  const float shade = sameOutput ? m_open->shade() : 0.0F;
+  auto next = std::make_unique<OpenPanel>(
       OpenPanel::Context{
           .wayland = *m_wayland,
           .config = *m_config,
@@ -208,17 +210,56 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
           .backdrop = m_backdrop,
           .bars = m_bars,
           .dismiss = [this] { closePanel(); },
-          .closeFinished = [this] { destroyPanel(); },
+          .closeFinished =
+              [this](OpenPanel& closed) {
+                if (&closed == m_leaving.get()) {
+                  destroyLeavingPanel();
+                } else {
+                  destroyPanel();
+                }
+              },
           .closeContextMenu = [this] { closeActivePopup(); },
+          .takeOver = [this](const RenderTarget& target) -> std::optional<PanelCard::Previous> {
+            if (m_leaving == nullptr || !m_leaving->waitingForHandOver()) {
+              return std::nullopt;
+            }
+            m_open->takeKeyboard();
+            auto previous = m_leaving->handOver(target);
+            destroyLeavingPanel();
+            return previous;
+          },
+          .hostTaken =
+              [this](const OpenPanel& panel) {
+                return m_leaving != nullptr
+                    && m_leaving.get() != &panel
+                    && m_leaving->output() == panel.output()
+                    && m_leaving->hostBar() == panel.hostBar();
+              },
       },
       panelId, *it->second, request, std::move(sourceBar), bars, shade
   );
+  if (m_open != nullptr) {
+    // The same panel cannot be on both surfaces.
+    const bool other = m_open->id() != panelId;
+    const bool inPlace = other && next->replacesInPlace(*m_open);
+    if (inPlace) {
+      m_open->waitForHandOver();
+    }
+    if (inPlace || (other && m_open->leave(sameOutput))) {
+      m_leaving = std::move(m_open);
+      m_wayland->stopKeyRepeat();
+    } else {
+      destroyPanel();
+    }
+  }
+  m_open = std::move(next);
   // Guard against re-entrancy: show can process queued Wayland events.
   m_inTransition = true;
   const bool shown = m_open->show();
   m_inTransition = false;
   if (!shown) {
-    retireOpenPanel();
+    retire(std::move(m_open));
+    destroyLeavingPanel();
     return;
   }
   kLog.debug("panel manager: opened \"{}\"", panelId);
@@ -228,6 +269,9 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
 }
 
 void PanelManager::closePanel(bool animateClose) {
+  if (!animateClose) {
+    destroyLeavingPanel();
+  }
   // An opaque overlay can starve a closing panel of frame callbacks while it still holds keyboard focus.
   if (m_open == nullptr || m_inTransition || (m_open->closing() && (animateClose || m_afterCaptureClose))) {
     return;
@@ -249,6 +293,7 @@ void PanelManager::closePanelForCapture(std::function<void()> afterClose) {
     return;
   }
 
+  destroyLeavingPanel();
   m_afterCaptureClose = std::move(afterClose);
   if (!m_open->clearForCapture()) {
     destroyPanel();
@@ -256,17 +301,12 @@ void PanelManager::closePanelForCapture(std::function<void()> afterClose) {
 }
 
 void PanelManager::destroyPanel() {
-  wl_output* const output = m_open->output();
-  const std::string hostBar = m_open->hostBar();
   // m_open stays in place meanwhile: the panel's onClose() calls back into this class.
   m_open->close();
-  retireOpenPanel();
   m_wayland->stopKeyRepeat();
-  if (!hostBar.empty()) {
-    m_bars.setPanelOpen(output, hostBar, false);
-  }
-  if (m_panelClosedCallback) {
-    m_panelClosedCallback();
+  finishClose(std::move(m_open));
+  if (m_leaving != nullptr && m_leaving->waitingForHandOver()) {
+    destroyLeavingPanel(); // The panel it waited for never showed.
   }
   if (m_afterCaptureClose) {
     m_afterCaptureClose();
@@ -274,9 +314,36 @@ void PanelManager::destroyPanel() {
   }
 }
 
-void PanelManager::retireOpenPanel() {
+void PanelManager::destroyLeavingPanel() {
+  if (m_leaving == nullptr) {
+    return;
+  }
+  wl_output* const output = m_leaving->output();
+  const std::string hostBar = m_leaving->hostBar();
+  m_leaving->close();
+  finishClose(std::move(m_leaving));
+  // The bar is free to host the new panel.
+  if (m_open != nullptr) {
+    m_open->onBarRevealSettled(output, hostBar);
+  }
+}
+
+void PanelManager::finishClose(std::unique_ptr<OpenPanel> closed) {
+  wl_output* const output = closed->output();
+  const std::string hostBar = closed->hostBar();
+  retire(std::move(closed));
+  // Two panels can be joined to the same bar while one replaces the other.
+  if (!hostBar.empty() && !isJoinedToBar(output, hostBar)) {
+    m_bars.setPanelOpen(output, hostBar, false);
+  }
+  if (m_panelClosedCallback) {
+    m_panelClosedCallback();
+  }
+}
+
+void PanelManager::retire(std::unique_ptr<OpenPanel> closed) {
   // An input, animation or frame handler of the panel may be what closed it.
-  m_retired.push_back(std::move(m_open));
+  m_retired.push_back(std::move(closed));
   DeferredCall::callLater([this] { m_retired.clear(); });
 }
 
@@ -372,6 +439,13 @@ std::string_view PanelManager::attachedSourceBarName() const noexcept {
 
 std::string_view PanelManager::hostBarName() const noexcept {
   return m_open != nullptr ? std::string_view(m_open->hostBar()) : std::string_view();
+}
+
+bool PanelManager::isJoinedToBar(wl_output* output, std::string_view barName) const noexcept {
+  const auto joined = [&](const auto& panel) {
+    return panel != nullptr && panel->output() == output && panel->hostBar() == barName;
+  };
+  return joined(m_open) || joined(m_leaving);
 }
 
 std::string_view PanelManager::activePanelId() const noexcept {
@@ -532,6 +606,7 @@ bool PanelManager::onKeyboardEvent(const KeyboardEvent& event) {
 }
 
 void PanelManager::onConfigReloaded() {
+  destroyLeavingPanel();
   m_persistentHost.onConfigReloaded();
   if (m_open != nullptr) {
     m_open->onConfigReloaded();

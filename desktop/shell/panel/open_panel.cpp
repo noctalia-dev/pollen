@@ -137,7 +137,7 @@ OpenPanel::OpenPanel(
 OpenPanel::~OpenPanel() = default;
 
 bool OpenPanel::show() {
-  // The replaced panel's close() cleared the shade. Put it back before anything can commit that.
+  // The replaced panel's close() may have cleared the shade. Put it back before anything can commit that.
   updateBackdrop();
   if (!m_hostBar.empty()) {
     // Promote an Auto host bar before either surface commits, so the bar and its
@@ -165,7 +165,7 @@ bool OpenPanel::show() {
     }
     m_clickShield.setPanelInputRect(m_output, m_card.outputRect());
   }
-  m_surface->setInputRegion({InputRect::fromLayout(m_card.rect())});
+  m_surface->setInputRegion({InputRect::fromLayout(m_card.shownRect())});
   m_surface->requestRedraw();
   if (const auto plan = panel_policy::keyboardPlan(m_panel.keyboardMode(), m_reveal.attached()); plan.relaxed) {
     m_keyboardRelaxTimer.start(kKeyboardRelaxDelay, [this, relaxed = *plan.relaxed] {
@@ -243,6 +243,66 @@ bool OpenPanel::animateClose() {
   return true;
 }
 
+bool OpenPanel::leave(bool handOverShade) {
+  if (!closing() && !animateClose()) {
+    return false;
+  }
+  giveUpInput(handOverShade);
+  return true;
+}
+
+bool OpenPanel::replacesInPlace(const OpenPanel& previous) const {
+  const auto a = m_card.outputRect(), b = previous.m_card.outputRect();
+  return MotionService::instance().enabled()
+      && previous.m_sceneRoot
+      && !previous.m_attachedOpenAnimationPending
+      && previous.m_output == m_output
+      && !m_hostBar.empty()
+      && previous.m_hostBar == m_hostBar
+      && previous.m_panel.hasDecoration()
+      && m_panel.hasDecoration()
+      && a.x < b.x + b.width
+      && b.x < a.x + a.width
+      && a.y < b.y + b.height
+      && b.y < a.y + a.height;
+}
+
+void OpenPanel::waitForHandOver() {
+  m_waitingForHandOver = true;
+  m_clickShield.deactivate();
+  m_closing.reset();
+  m_animations.cancelAll();
+  m_input.setSceneRoot(nullptr);
+  giveUpInput(true);
+}
+
+PanelCard::Previous OpenPanel::handOver(const RenderTarget& target) const {
+  return m_card.handOver(
+      m_reveal.revealed(m_card.shownRect()), m_context.renderContext.snapshot(target, m_card.content())
+  );
+}
+
+void OpenPanel::giveUpInput(bool handOverShade) {
+  m_left = true;
+  m_shadeHandedOver = handOverShade;
+  m_keyboardRelaxTimer.stop();
+  closeSelectDropdown();
+  TooltipManager::instance().forceDestroy();
+  m_context.closeContextMenu();
+  // The content reaches its host through PanelManager, which now means the other panel.
+  m_surface->setPrepareFrameCallback({});
+  m_surface->setFrameTickCallback({});
+  m_surface->setInputRegion({});
+  // Keep the keyboard until this surface goes. Otherwise a window gets the focus before the other panel can take it.
+}
+
+void OpenPanel::takeKeyboard() {
+  m_keyboardRelaxTimer.stop();
+  if (const auto plan = panel_policy::keyboardPlan(m_panel.keyboardMode(), m_reveal.attached()); plan.relaxed) {
+    m_surface->setKeyboardInteractivity(*plan.relaxed);
+  }
+}
+
 bool OpenPanel::canReopen(const PanelOpenRequest& request, std::string_view sourceBar) const {
   const auto sameAnchor = [&] {
     if (!panel_policy::opensNearClick(m_context.config.config(), m_id, m_panel)) {
@@ -295,7 +355,7 @@ bool OpenPanel::clearForCapture() {
 
   if (!m_captureClear.start(m_surface->wlSurface(), [this, closing = std::weak_ptr(m_closing)] {
         if (!closing.expired()) {
-          m_context.closeFinished();
+          m_context.closeFinished(*this);
         }
       })) {
     kLog.warn("could not wait for the panel's clear frame; closing before capture");
@@ -320,19 +380,23 @@ void OpenPanel::close() {
   // Hover leave only fades tooltips asynchronously. Destroy them (and any
   // open context menu) before the layer surface: xdg_popup must die first.
   TooltipManager::instance().restoreBarTooltipsForPanel(m_id);
-  TooltipManager::instance().forceDestroy();
-  m_context.closeContextMenu();
+  if (!m_left) {
+    TooltipManager::instance().forceDestroy();
+    m_context.closeContextMenu();
+  }
   m_panel.onClose();
   m_panel.setAnimationManager(nullptr);
   m_paletteConn = {};
-  m_context.backdrop.apply(m_output, 0.0F);
+  if (!m_shadeHandedOver) {
+    m_context.backdrop.apply(m_output, 0.0F);
+  }
   m_selectPopup.reset();
   m_sceneRoot.reset();
   m_surface.reset();
 }
 
 bool OpenPanel::transitionActive() const noexcept {
-  return closing() || m_attachedOpenAnimationPending || m_reveal.progress() < 0.999F;
+  return closing() || m_attachedOpenAnimationPending || m_reveal.progress() * m_card.morphProgress() < 0.999F;
 }
 
 std::optional<LayerPopupParentContext> OpenPanel::popupParentContext() const {
@@ -576,10 +640,18 @@ void OpenPanel::refresh() {
 }
 
 float OpenPanel::shade() const noexcept {
-  return m_clearedForCapture ? 0.0F : std::lerp(m_shadeFrom, 1.0F, m_reveal.progress());
+  if (m_clearedForCapture) {
+    return 0.0F;
+  }
+  const float shown = closing() ? m_reveal.progress() : m_reveal.progress() * m_card.morphProgress();
+  return std::lerp(m_shadeFrom, 1.0F, shown);
 }
 
-void OpenPanel::updateBackdrop() { m_context.backdrop.apply(m_output, shade()); }
+void OpenPanel::updateBackdrop() {
+  if (!m_shadeHandedOver) {
+    m_context.backdrop.apply(m_output, shade());
+  }
+}
 
 void OpenPanel::focusArea(InputArea* area) {
   if (m_sceneRoot != nullptr) {
@@ -748,7 +820,7 @@ void OpenPanel::buildScene(std::uint32_t width, std::uint32_t height) {
 
   if (!m_reveal.attached()) {
     m_card.fitSurface(static_cast<int>(width), static_cast<int>(height));
-    m_surface->setInputRegion({InputRect::fromLayout(m_card.rect())});
+    m_surface->setInputRegion({InputRect::fromLayout(m_card.shownRect())});
   }
 
   applyReveal();
@@ -798,6 +870,15 @@ void OpenPanel::startAttachedOpenAnimation() {
   }
 
   m_attachedOpenAnimationPending = false;
+  const auto& target = m_surface->renderTarget();
+  if (m_context.renderContext.makeCurrent(m_surface->renderTarget())) {
+    if (auto previous = m_context.takeOver(target)) {
+      m_reveal.skip();
+      m_card.morphFrom(std::move(*previous));
+      m_surface->requestRedraw();
+      return;
+    }
+  }
   animateReveal();
 }
 
@@ -808,7 +889,7 @@ void OpenPanel::animateReveal() {
         if (closing()) {
           DeferredCall::callLater([this, closing = std::weak_ptr(m_closing)] {
             if (!closing.expired()) {
-              m_context.closeFinished();
+              m_context.closeFinished(*this);
             }
           });
         }
@@ -828,17 +909,20 @@ void OpenPanel::applyReveal() {
       .surface = *m_surface,
       .panel = m_panel,
       .config = m_context.config,
-      .card = m_card.rect(),
+      .card = m_card.shownRect(),
       .backgroundOpacity = m_detachedBackgroundOpacity,
       .settledHost = host && m_context.bars.settled(m_output, m_hostBar) ? host : nullptr,
+      .hostTaken = m_context.hostTaken(*this),
       .joinsBar = !m_hostBar.empty(),
   });
 }
 
 void OpenPanel::onCardMoved() {
-  m_surface->setInputRegion({InputRect::fromLayout(m_card.rect())});
-  if (m_dismissOutside) {
-    m_clickShield.setPanelInputRect(m_output, m_card.outputRect());
+  if (!m_left) {
+    m_surface->setInputRegion({InputRect::fromLayout(m_card.shownRect())});
+    if (m_dismissOutside) {
+      m_clickShield.setPanelInputRect(m_output, m_card.outputRect());
+    }
   }
   applyReveal();
 }
