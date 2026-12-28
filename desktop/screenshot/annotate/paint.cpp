@@ -58,11 +58,9 @@ namespace screenshot::annotate {
         return;
       }
       const TextMetrics metrics = textMetrics(annotation);
-      PangoLayout* layout = pango_cairo_create_layout(cr);
-      applyTextLayout(layout, annotation);
+      g_autoptr(PangoLayout) layout = newTextLayout(cr, annotation);
       cairo_move_to(cr, annotation.points.front().x + metrics.left, annotation.points.front().y + metrics.top);
       pango_cairo_show_layout(cr, layout);
-      g_object_unref(layout);
     }
 
     void renderNumbering(cairo_t* cr, const Annotation& annotation) {
@@ -80,11 +78,9 @@ namespace screenshot::annotate {
           readableTextColorForBackground(rgba(annotation.stroke.r, annotation.stroke.g, annotation.stroke.b));
       cairo_set_source_rgba(cr, shade.r, shade.g, shade.b, annotation.stroke.a);
 
-      PangoLayout* layout = pango_cairo_create_layout(cr);
-      applyTextLayout(layout, label);
+      g_autoptr(PangoLayout) layout = newTextLayout(cr, label);
       cairo_move_to(cr, anchor.x - (metrics.width / 2.0), anchor.y - (metrics.height / 2.0));
       pango_cairo_show_layout(cr, layout);
-      g_object_unref(layout);
     }
   } // namespace
 

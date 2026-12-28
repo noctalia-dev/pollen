@@ -51,7 +51,8 @@ namespace screenshot::annotate {
   }
 
   std::optional<std::size_t> CanvasGesture::press(
-      OutputSurface& surface, Document& document, const AnnotationToolState& tools, AnnotationPoint point
+      OutputSurface& surface, Document& document, const AnnotationToolState& tools, const std::string& fontFamily,
+      AnnotationPoint point
   ) {
     const AnnotationTool tool = tools.tool;
     const std::size_t index = annotationToolIndex(tool);
@@ -106,6 +107,7 @@ namespace screenshot::annotate {
               .fill = kNoFill,
               .points = {point},
               .text = {},
+              .fontFamily = fontFamily,
           }
       );
       textIndex = document.annotations().size() - 1;
@@ -123,6 +125,7 @@ namespace screenshot::annotate {
               .fill = kNoFill,
               .points = {point},
               .text = std::to_string(count + 1),
+              .fontFamily = fontFamily,
           }
       );
       surface.layers().foldIntoCommitted(added);
@@ -155,6 +158,7 @@ namespace screenshot::annotate {
               .fill = fill,
               .points = std::move(points),
               .text = {},
+              .fontFamily = {},
           }
       );
       m_redrawActive(surface);

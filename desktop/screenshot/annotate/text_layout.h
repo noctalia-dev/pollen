@@ -17,8 +17,8 @@ namespace screenshot::annotate {
     bool rtl = false;
   };
 
-  // Sets the Text font, single-paragraph mode and text of `layout` for `annotation`.
-  void applyTextLayout(PangoLayout* layout, const Annotation& annotation);
+  // The one-paragraph layout of `annotation` for drawing on `cr`. The caller owns it (g_object_unref).
+  PangoLayout* newTextLayout(cairo_t* cr, const Annotation& annotation);
 
   // Memoized metrics of a Text annotation, with the caret at a UTF-8 byte offset (default: end).
   TextMetrics textMetrics(const Annotation& annotation, std::optional<std::size_t> cursor = std::nullopt);
