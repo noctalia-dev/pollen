@@ -582,7 +582,7 @@ namespace luciole::transfer {
           );
         }
         if (published && replace) {
-          work.writeback.markDirty(*volume, node.result);
+          work.writeback.markDirty(volume, node.result);
         }
         if (work.metadataIncomplete && published) {
           appendError(result.error, FileErrorKind::Unsupported, " " + i18n::tr("transfer.staging.xattrs-unsupported"));
@@ -732,9 +732,7 @@ namespace luciole::transfer {
             if (work.operationHistory) {
               work.operationHistory->removedMerge(source.location);
             }
-            if (sourceVolume) {
-              work.writeback.markDirty(*sourceVolume, node.result);
-            }
+            work.writeback.markDirty(sourceVolume, node.result);
             result.outcome = Moved;
           } else {
             requireUnchanged(source.metadata, statFd(input.get()));
@@ -746,8 +744,7 @@ namespace luciole::transfer {
         result.error = FileError{.kind = FileErrorKind::Cancelled, .message = i18n::tr("transfer.merge.cancelled")};
       } catch (const std::exception&) {
         result.error = currentFileError();
-        // Only an empty source-folder cleanup can be retried here. Publication or
-        // source-removal partials of individual files are never replayed.
+        // Only removing the emptied source folder can be retried here; single files are never replayed.
         result.retryable = finishedChildren
             && action == TransferAction::Move
             && std::ranges::all_of(node.children, [](const auto& child) { return child->result.outcome == Moved; });

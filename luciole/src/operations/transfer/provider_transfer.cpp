@@ -513,7 +513,7 @@ struct luciole::ProviderTransfer::State {
             FileError{error.error().kind, i18n::tr("transfer.provider.leftovers-remain", "path", stage.folder.uri())};
       }
       if (volume && (action == TransferAction::Move || existing)) {
-        writeback.markDirty(*volume, node.result);
+        writeback.markDirty(volume, node.result);
       }
     } catch (...) {
       if (remoteProof && action == TransferAction::Move) {

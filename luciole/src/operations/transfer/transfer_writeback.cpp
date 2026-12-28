@@ -201,9 +201,9 @@ namespace luciole::transfer {
     }
   }
 
-  void Writeback::markDirty(Volume& volume, TransferResult& result) {
-    if (volume.removable && !volume.failure) {
-      volume.published.push_back(&result);
+  void Writeback::markDirty(Volume* volume, TransferResult& result) {
+    if (volume && volume->removable && !volume->failure) {
+      volume->published.push_back(&result);
     }
   }
 

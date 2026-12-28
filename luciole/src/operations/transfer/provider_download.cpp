@@ -103,7 +103,7 @@ void luciole::downloadItem(
       );
     }
     if (previous) {
-      work.writeback.markDirty(volume, node.result);
+      work.writeback.markDirty(&volume, node.result);
     }
     node.result.outcome = TransferOutcome::Copied;
     node.result.error.reset();
