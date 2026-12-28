@@ -21,6 +21,7 @@ class Input;
 class InputArea;
 class Label;
 class Renderer;
+class Separator;
 class ConfigService;
 class ClipboardListAdapter;
 class VirtualGridView;
@@ -78,6 +79,7 @@ private:
   Button* m_clearHistoryButton = nullptr;
   Input* m_filterInput = nullptr;
   VirtualGridView* m_listGrid = nullptr;
+  Separator* m_listSeparator = nullptr;
   Flex* m_emptyState = nullptr;
   Glyph* m_emptyGlyph = nullptr;
   Label* m_emptyTitle = nullptr;

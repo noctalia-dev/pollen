@@ -11,7 +11,6 @@ std::unique_ptr<Button> clipboardActionButton(
   ui::ButtonProps props{
       .out = out,
       .glyph = std::move(glyph),
-      .font = TextFont{.size = Style::fontSizeBody * scale},
       .glyphSize = Style::fontSizeHeader * scale,
       .controlHeight = Style::controlHeightSm * scale,
       .variant = ButtonVariant::Ghost,
@@ -27,6 +26,7 @@ std::unique_ptr<Button> clipboardActionButton(
     props.tooltip = std::move(label);
   } else {
     props.text = std::move(label);
+    props.font = TextFont{.size = Style::fontSizeBody * scale};
   }
   return ui::button(std::move(props));
 }
