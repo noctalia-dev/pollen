@@ -276,7 +276,6 @@ struct ShellConfig {
   bool externalIpEnabled = false;
   bool umbrielOverviewTypeToLaunchEnabled = true;
   bool umbrielAudioProviderEnabled = false;
-  bool umbrielOverviewCloseOnLaunchEnabled = false;
   PasswordMaskStyle passwordMaskStyle = PasswordMaskStyle::CircleFilled;
   /// Readline-style editing shortcuts in every text input (Ctrl+A moves to the start instead of selecting all).
   bool readlineShortcuts = false;

@@ -81,10 +81,6 @@ namespace {
       return report("session.errors.wake-title", "session.errors.wake-body");
     }
   }
-
-  bool overviewCloseOnLaunchEnabled(const ConfigService& configService) {
-    return configService.config().shell.umbrielOverviewCloseOnLaunchEnabled;
-  }
 } // namespace
 
 void Application::initUi() {
@@ -399,10 +395,9 @@ void Application::initPanelManagerAndPanels() {
       });
     });
     launcherPanel->setOnAppLaunchCallback([this] {
-      if (!overviewCloseOnLaunchEnabled(m_configService)) {
-        return;
+      if (m_desktopState.isOverviewOpen()) {
+        m_desktopState.closeOverview();
       }
-      m_desktopState.closeOverview();
     });
     m_launcherPanel = launcherPanel.get();
     m_panelManager.registerPanel("launcher", std::move(launcherPanel));

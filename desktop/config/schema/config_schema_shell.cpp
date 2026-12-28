@@ -395,7 +395,6 @@ namespace pollen::desktop::config::schema {
         field(&ShellConfig::externalIpEnabled, "external_ip_enabled"),
         field(&ShellConfig::umbrielOverviewTypeToLaunchEnabled, "umbriel_overview_type_to_launch_enabled"),
         field(&ShellConfig::umbrielAudioProviderEnabled, "umbriel_audio_provider_enabled"),
-        field(&ShellConfig::umbrielOverviewCloseOnLaunchEnabled, "umbriel_overview_close_on_launch_enabled"),
         enumField(&ShellConfig::passwordMaskStyle, "password_style", kPasswordMaskStyles),
         field(&ShellConfig::readlineShortcuts, "readline_shortcuts"),
         field(&ShellConfig::settingsAlwaysExpanded, "settings_always_expanded"),
