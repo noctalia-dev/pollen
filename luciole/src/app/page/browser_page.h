@@ -246,7 +246,6 @@ private:
 
   void actionError(std::string message) override;
   void setActionMessage(std::string message) override;
-  void restorePlaceFocus(luciole::Location location) override;
 
   bool targetsCurrent(const std::vector<luciole::DirectoryEntry>& targets) override {
     return m_actions.targetsCurrent(targets);
@@ -255,11 +254,9 @@ private:
     return m_actions.current(request, scope);
   }
   bool operationsBusy() const override { return m_actions.operationsBusy(); }
-  std::vector<std::string> runningJobTitles() const override;
   PageJobs& jobs() override;
   bool visible() const override;
   bool active() const override;
-  bool thumbnailsPaused() const override;
   void prepareOverlay() override;
   Node& sceneRoot() override;
   ToolbarController& toolbar() override;
@@ -272,30 +269,12 @@ private:
   float pointerX() const override;
   float pointerY() const override;
   VirtualGridView* fileList() override { return m_pane.list(); }
-  Flex& filePane() override { return m_pane.root(); }
   MillerView& millerView() override { return m_pane.columns(); }
   ViewController& view() override;
-  float gridIconSize() const override;
-  float rowIconSize() const override;
-  void setRenamingEntry(std::optional<luciole::EntryId> entry, bool cancelGesture = false) override;
-  std::optional<LayoutRect> entryNameRect(luciole::EntryId id, float singleLineHeight) const override {
-    return m_pane.entryNameRect(id, singleLineHeight);
-  }
-  void ensureNameColumnVisible() override;
-  bool canInlineRenameInCurrentFolder(const OperationJob* ignoreJob) const override {
-    return m_actions.canRenameInFolder(ignoreJob);
-  }
-  bool canInlineRename(const luciole::DirectoryEntry& entry, const OperationJob* ignoreJob) const override {
-    return m_actions.canRename(entry, ignoreJob);
-  }
-  void refreshAfterRename(
-      const luciole::Location& source, std::optional<luciole::Location> revealDestination = std::nullopt
-  ) override;
-  void notifyTextInputChanged(TextInputClient& client) override;
 
   void operationProgressTick();
 
-  void applySettings(const luciole::BrowserSettings& settings, bool force) override;
+  void applySettings(const luciole::BrowserSettings& settings, bool force);
   void setSearchRecursive(bool recursive) override;
 
   void cancelDrag() override;
@@ -364,7 +343,12 @@ private:
   TrashController m_trashController{*this};
   RecentController m_recentController;
   FolderViewController m_folderView{*this, m_folderViews, m_browser, m_miller};
-  RenameController m_renameController{*this};
+  RenameController m_renameController{
+      *this,
+      m_textInput,
+      m_miller,
+      {.actions = m_actions, .header = m_detailsHeader, .pane = m_pane, .updates = m_updates}
+  };
   FolderIconController m_folderIconController{*this, m_icons};
   PropertiesController m_propertiesController{
       *this, m_icons, [this](const luciole::Location& folder, std::function<void()> onCancel) {
@@ -389,8 +373,12 @@ private:
       *this,      m_pins,          m_transferController, m_terminal, m_siblingCompletion, m_createController,
       m_submenus, m_detailsHeader, m_locationBar,        m_programs
   };
-  PlaceEditController m_placeEditor{*this, m_pins, m_preferences, m_menuController, m_propertiesController};
-  SettingsController m_settingsController{*this, m_preferences, m_thumbnails, [this] { m_thumbnails.clearCache(); }};
+  PlaceEditController m_placeEditor{*this, m_pins, m_preferences, m_menuController, m_propertiesController, m_sidebar};
+  SettingsController m_settingsController{
+      *this, m_preferences, m_thumbnails,
+      [this](const luciole::BrowserSettings& settings, bool force) { applySettings(settings, force); },
+      [this] { m_thumbnails.clearCache(); }
+  };
   AboutController m_aboutController{*this, m_launcher};
   ShortcutsController m_shortcutsController{*this};
   ApplicationChooserController m_applicationChooser{*this, m_launcher, m_icons};
@@ -400,8 +388,9 @@ private:
   SidebarController m_sidebar{*this,        m_pins,           m_drives,      m_preferences,
                               m_animations, m_menuController, m_placeEditor, m_propertiesController,
                               m_dragDrop};
-  DragDropController m_dragDrop{*this,   m_connection, m_pins,    m_transferController, m_thumbnails,
-                                m_icons, m_miller,     m_sidebar, m_locationBar};
+  DragDropController m_dragDrop{*this,         m_connection, m_pins,   m_transferController,
+                                m_thumbnails,  m_icons,      m_miller, m_sidebar,
+                                m_locationBar, m_pane,       m_zoom};
   ArchiveController m_archiveController{*this, m_launcher, m_icons, m_connection, m_dragDrop, m_preferences};
   FileKeyboardController m_fileKeys{*this, m_textInput, m_miller, m_menuController, m_locationBar, m_statusBar};
   StatusBarController m_statusBar{*this, m_animations, m_pins, m_settingsController, m_fileKeys};
@@ -447,6 +436,7 @@ private:
        .keys = m_fileKeys,
        .locationBar = m_locationBar,
        .menus = m_menuController,
+       .pane = m_pane,
        .renamer = m_renameController,
        .sidebar = m_sidebar,
        .statusBar = m_statusBar,

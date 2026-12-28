@@ -807,8 +807,6 @@ void BrowserPage::setActionMessage(std::string message) {
   m_statusBar.setMessage(std::move(message));
 }
 
-void BrowserPage::restorePlaceFocus(luciole::Location location) { m_sidebar.focusPlace(std::move(location)); }
-
 PageJobs& BrowserPage::jobs() { return m_jobs; }
 
 void BrowserPage::requestSync() {
@@ -821,40 +819,6 @@ float BrowserPage::pointerX() const { return m_pointer.x(); }
 float BrowserPage::pointerY() const { return m_pointer.y(); }
 
 ViewController& BrowserPage::view() { return m_view; }
-
-void BrowserPage::setRenamingEntry(std::optional<luciole::EntryId> entry, bool cancelGesture) {
-  m_pane.setRenamingEntry(entry, cancelGesture);
-  m_updates.sync();
-}
-
-void BrowserPage::ensureNameColumnVisible() {
-  if (!m_miller.enabled()) {
-    m_detailsHeader.revealNameColumn();
-  }
-}
-
-void BrowserPage::refreshAfterRename(
-    const luciole::Location& source, std::optional<luciole::Location> revealDestination
-) {
-  if (revealDestination && FolderUpdates::shows(browser(), source, !m_miller.enabled())) {
-    m_reveal.onReload({std::move(*revealDestination)});
-  }
-  m_updates.refreshRenamed(source);
-}
-
-void BrowserPage::notifyTextInputChanged(TextInputClient& client) {
-  m_textInput.notifyClientStateChanged(&client, TextInputChangeCause::Other);
-}
-
-std::vector<std::string> BrowserPage::runningJobTitles() const {
-  std::vector<std::string> titles;
-  for (const auto& activity : m_hub.activities()) {
-    if (!activity.finished) {
-      titles.push_back(activity.title);
-    }
-  }
-  return titles;
-}
 
 bool BrowserPage::visible() const { return m_visible; }
 
@@ -1139,10 +1103,6 @@ ToolbarController& BrowserPage::toolbar() { return m_toolbar; }
 
 RevealController& BrowserPage::reveals() { return m_reveal; }
 
-float BrowserPage::gridIconSize() const { return m_zoom.gridIconSize(); }
-
-float BrowserPage::rowIconSize() const { return m_zoom.rowIconSize(); }
-
 PagePopup& BrowserPage::popups() { return m_popup; }
 
 luciole::WindowSurface& BrowserPage::popupParent() { return *m_surface; }
@@ -1225,8 +1185,6 @@ void BrowserPage::prepareOverlay() {
 Node& BrowserPage::sceneRoot() { return *m_root; }
 
 bool BrowserPage::active() const { return m_active; }
-
-bool BrowserPage::thumbnailsPaused() const { return m_thumbnails.clearing(); }
 
 bool BrowserPage::hasOtherPane() const { return m_hasOther && m_hasOther(); }
 

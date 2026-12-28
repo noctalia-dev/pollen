@@ -7,7 +7,8 @@ NEW and OLD are luciole binaries, each in a build folder inside its own source t
 screenshots. Scenarios are the names in scenarios/; the default is all of them. Each run makes a new folder in DIR and
 prints its name. There, <scenario>/sheet.png has every screenshot of NEW, and <scenario>/diff-<n>.png shows old and new
 side by side for each one that differs.
-A fading tooltip or status line can differ between two runs of one build: look at the pictures, or run it again.
+A fading tooltip, a status line or the spinner of a running job can differ between two runs of one build: look at the
+pictures, or run it again.
 
 Each session runs in a headless Umbriel inside a sandbox: the system is read-only, and home, /tmp, the session bus and
 the processes are private. There is no system bus, so no drive shows up, and Trash starts empty.

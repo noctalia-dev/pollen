@@ -5,6 +5,7 @@
 #include "app/page/menu_controller.h"
 #include "app/page/page_context.h"
 #include "app/page/properties_controller.h"
+#include "app/page/sidebar_controller.h"
 #include "browser/browser_controller.h"
 #include "config/settings.h"
 #include "config/view_preference_writer.h"
@@ -288,7 +289,7 @@ void PlaceEditController::openRename(const luciole::Bookmark& bookmark) {
   if (m_page.popups().surface() != nullptr) {
     m_page.popups().content().bind(ActivePopup::Kind::PlaceRename, [this] {
       if (m_renameTarget) {
-        m_page.restorePlaceFocus(m_renameTarget->location);
+        m_sidebar.focusPlace(m_renameTarget->location);
       }
       m_nameEditor = nullptr;
       m_renameTarget.reset();
@@ -373,7 +374,7 @@ void PlaceEditController::openIconPicker(const luciole::Bookmark& bookmark) {
       m_iconTarget.reset();
       m_pendingIcon.reset();
       if (m_page.visible()) {
-        m_page.restorePlaceFocus(location);
+        m_sidebar.focusPlace(location);
       }
     });
     m_iconPicker = control;

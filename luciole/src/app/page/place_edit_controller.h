@@ -14,6 +14,7 @@ class NameDialog;
 class PageContext;
 class PlaceIconDialog;
 class PropertiesController;
+class SidebarController;
 namespace luciole {
   class ViewPreferenceWriter;
 } // namespace luciole
@@ -24,9 +25,10 @@ class PlaceEditController {
 public:
   PlaceEditController(
       PageContext& page, luciole::PinService& pins, luciole::ViewPreferenceWriter& preferences, MenuController& menus,
-      PropertiesController& properties
+      PropertiesController& properties, SidebarController& sidebar
   )
-      : m_page(page), m_pins(pins), m_preferences(preferences), m_menus(menus), m_properties(properties) {}
+      : m_page(page), m_pins(pins), m_preferences(preferences), m_menus(menus), m_properties(properties),
+        m_sidebar(sidebar) {}
 
   void openMenu(const luciole::Bookmark& bookmark, float x, float y);
   // The menu of the separator line in front of Places row `before`.
@@ -51,6 +53,7 @@ private:
   luciole::ViewPreferenceWriter& m_preferences;
   MenuController& m_menus;
   PropertiesController& m_properties;
+  SidebarController& m_sidebar;
   luciole::TrashAvailability m_trashAvailability;
   NameDialog* m_nameEditor = nullptr;
   std::optional<luciole::Bookmark> m_renameTarget;

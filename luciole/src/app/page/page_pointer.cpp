@@ -5,6 +5,7 @@
 #include "app/page/dialog_dropdown.h"
 #include "app/page/drag_drop_controller.h"
 #include "app/page/file_keyboard_controller.h"
+#include "app/page/file_pane.h"
 #include "app/page/location_bar_controller.h"
 #include "app/page/menu_controller.h"
 #include "app/page/page_context.h"
@@ -216,7 +217,7 @@ void PagePointer::handle(const PointerEvent& event) {
     }
     if (rightPress
         && m_features.statusBar.noticeShown()
-        && m_page.filePane().containsScenePoint(x, y)
+        && m_features.pane.root().containsScenePoint(x, y)
         && !header.headerContains(x, y)) {
       m_features.menus.openFileMenu(std::nullopt, x, y);
       return;
@@ -299,7 +300,7 @@ bool PagePointer::millerPointer(const PointerEvent& event, float x, float y) {
     }
   }
   if (event.type != PointerEvent::Type::Axis
-      || !m_page.filePane().containsScenePoint(x, y)
+      || !m_features.pane.root().containsScenePoint(x, y)
       || (event.axis != WL_POINTER_AXIS_HORIZONTAL_SCROLL && m_connection.keyboardModifiers() != KeyMod::Shift)) {
     return false;
   }
@@ -324,7 +325,7 @@ void PagePointer::dispatch(InputDispatcher& input, const PointerEvent& event, fl
     }
     if (page
         && m_page.view().mode() == luciole::ViewMode::List
-        && m_page.filePane().containsScenePoint(x, y)
+        && m_features.pane.root().containsScenePoint(x, y)
         && (event.axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL
             || (event.axis == WL_POINTER_AXIS_VERTICAL_SCROLL && modifiers == KeyMod::Shift))) {
       m_features.header.scrollWheel(event);

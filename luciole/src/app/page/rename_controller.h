@@ -12,19 +12,35 @@
 
 struct KeyboardEvent;
 class Box;
+class DetailsHeaderController;
+class FilePane;
 class Flex;
+class FolderUpdates;
 class Input;
 class Label;
 class Node;
 class OperationJob;
+class PageActions;
 class PageContext;
 class Renderer;
 class TextInputClient;
+class TextInputService;
+namespace luciole {
+  class MillerColumns;
+} // namespace luciole
 
 // Single-item inline rename of a file or folder.
 class RenameController {
 public:
-  explicit RenameController(PageContext& page) : m_page(page) {}
+  // The features it works with. The page owns them.
+  struct Features {
+    PageActions& actions;
+    DetailsHeaderController& header;
+    FilePane& pane;
+    FolderUpdates& updates;
+  };
+  RenameController(PageContext& page, TextInputService& textInput, luciole::MillerColumns& miller, Features features)
+      : m_page(page), m_textInput(textInput), m_miller(miller), m_features(features) {}
 
   // Attaches the inline editor and its error note to `filePane`.
   void buildInlineEditor(Node& filePane);
@@ -97,8 +113,17 @@ private:
   void syncInlineErrorVisual();
   void ensureTargetVisible();
   void syncFileRename(OperationJob& job);
+  // Hides the filename of `entry` under the editor. `cancelGesture` when the target is new, to end a pointer gesture.
+  void setRenamingEntry(std::optional<luciole::EntryId> entry, bool cancelGesture = false);
+  // Drops the preedit, and tells the input method.
+  void resetPreedit();
+  // Refreshes every view showing `source`, and selects `reveal` in the active one.
+  void refreshAfterRename(const luciole::Location& source, std::optional<luciole::Location> reveal = std::nullopt);
 
   PageContext& m_page;
+  TextInputService& m_textInput;
+  luciole::MillerColumns& m_miller;
+  Features m_features;
   // The inline editor's job: checks the target, then renames it.
   std::shared_ptr<OperationJob> m_job;
   Node* m_inlineClip = nullptr;

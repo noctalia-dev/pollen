@@ -1,10 +1,16 @@
 #include "app/page/rename_controller.h"
 
 #include "app/operation_hub.h"
+#include "app/page/details_header_controller.h"
 #include "app/page/dialog_dropdown.h"
+#include "app/page/file_pane.h"
+#include "app/page/folder_updates.h"
+#include "app/page/page_actions.h"
 #include "app/page/page_context.h"
+#include "app/page/reveal_controller.h"
 #include "app/page/view_controller.h"
 #include "browser/browser_controller.h"
+#include "browser/miller_columns.h"
 #include "browser/selection_tools.h"
 #include "config/keybinds.h"
 #include "core/input/key_modifiers.h"
@@ -30,6 +36,7 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "wayland/popup_surface.h"
+#include "wayland/text_input_service.h"
 #include "wayland/toplevel_surface.h"
 #include "wayland/wayland_seat.h"
 
@@ -193,7 +200,26 @@ void RenameController::ensureTargetVisible() {
   if (m_page.view().mode() == luciole::ViewMode::Miller) {
     m_page.millerView().revealFocused();
   }
-  m_page.ensureNameColumnVisible();
+  if (!m_miller.enabled()) {
+    m_features.header.revealNameColumn();
+  }
+}
+
+void RenameController::setRenamingEntry(std::optional<luciole::EntryId> entry, bool cancelGesture) {
+  m_features.pane.setRenamingEntry(entry, cancelGesture);
+  m_features.updates.sync();
+}
+
+void RenameController::resetPreedit() {
+  m_inlineInput->textInputResetPreedit();
+  m_textInput.notifyClientStateChanged(m_inlineInput, TextInputChangeCause::Other);
+}
+
+void RenameController::refreshAfterRename(const luciole::Location& source, std::optional<luciole::Location> reveal) {
+  if (reveal && FolderUpdates::shows(m_page.browser(), source, !m_miller.enabled())) {
+    m_page.reveals().onReload({std::move(*reveal)});
+  }
+  m_features.updates.refreshRenamed(source);
 }
 
 void RenameController::applyPendingReveal() {
@@ -215,7 +241,7 @@ void RenameController::openFileRename(luciole::DirectoryEntry target) {
       || (m_page.popups().surface() != nullptr && m_page.contextMenu() == nullptr)) {
     return;
   }
-  if (!m_page.canInlineRename(target, nullptr) || !m_page.targetsCurrent({target})) {
+  if (!m_features.actions.canRename(target, nullptr) || !m_page.targetsCurrent({target})) {
     m_page.actionError(i18n::tr("rename.error.not-renamable"));
     return;
   }
@@ -256,7 +282,7 @@ void RenameController::beginInlineRename(luciole::DirectoryEntry target) {
   m_inlineClip->setVisible(true);
   syncInlineErrorVisual();
 
-  m_page.setRenamingEntry(m_fileRenameTarget->id, true);
+  setRenamingEntry(m_fileRenameTarget->id, true);
   m_page.dispatcher().setFocus(m_inlineInput->inputArea());
   const bool directory = m_fileRenameTarget->type == luciole::FileType::Directory && !m_fileRenameTarget->symlink;
   const auto& value = m_inlineInput->value();
@@ -292,8 +318,7 @@ bool RenameController::key(const KeyboardEvent& event) {
   }
   if (m_inlineInput->composing()) {
     if (cancel) {
-      m_inlineInput->textInputResetPreedit();
-      m_page.notifyTextInputChanged(*m_inlineInput);
+      resetPreedit();
       return true;
     }
     if (!m_xkbPreedit) {
@@ -306,8 +331,7 @@ bool RenameController::key(const KeyboardEvent& event) {
       return false;
     }
     // WaylandSeat already completed or cancelled XKB compose before sending this non-preedit key.
-    m_inlineInput->textInputResetPreedit();
-    m_page.notifyTextInputChanged(*m_inlineInput);
+    resetPreedit();
   }
   if (cancel) {
     cancelFileRename(true);
@@ -349,8 +373,7 @@ bool RenameController::tabKey(bool reverse) {
       return true;
     }
     // XKB compose already cancelled on Tab; clear the stale preedit and step cleanly.
-    m_inlineInput->textInputResetPreedit();
-    m_page.notifyTextInputChanged(*m_inlineInput);
+    resetPreedit();
   }
   navigateInlineRename(reverse ? -1 : 1, false);
   return true;
@@ -364,7 +387,7 @@ std::optional<luciole::EntryId> RenameController::findAdjacentTarget(
   return luciole::adjacentRenameTarget(
       model.rows(), rowIndex, direction, stride, [this, &model, ignoreJob](luciole::EntryId id) {
         if (const auto* known = model.knownEntry(id); known != nullptr && !known->metadataPending) {
-          return m_page.canInlineRename(*known, ignoreJob);
+          return m_features.actions.canRename(*known, ignoreJob);
         }
         const auto location = model.location(id);
         return location && (location->nativePath().has_value() || location->isAdmin());
@@ -376,7 +399,7 @@ void RenameController::navigateInlineRename(int direction, bool byRow) {
   if (!editingFile() || m_fileRenameSubmitting || m_inlineInput == nullptr || m_inlineInput->composing()) {
     return;
   }
-  if (!m_page.canInlineRenameInCurrentFolder(m_job.get())) {
+  if (!m_features.actions.canRenameInFolder(m_job.get())) {
     return;
   }
   auto& model = m_page.browser().model();
@@ -424,7 +447,7 @@ void RenameController::navigateInlineRename(int direction, bool byRow) {
 }
 
 void RenameController::resumeSteppingFrom(std::size_t rowIndex, int direction, std::size_t stride) {
-  if (direction == 0 || !m_page.canInlineRenameInCurrentFolder(nullptr)) {
+  if (direction == 0 || !m_features.actions.canRenameInFolder(nullptr)) {
     return;
   }
   auto& model = m_page.browser().model();
@@ -470,7 +493,7 @@ void RenameController::submitInlineRename(std::string name, std::optional<Pendin
     return;
   }
   if (m_fileRenameTarget->id != previousId) {
-    m_page.setRenamingEntry(m_fileRenameTarget->id);
+    setRenamingEntry(m_fileRenameTarget->id);
   }
   auto& renamer = m_job->service<luciole::RenameService>();
   if (renamer.busy()) {
@@ -563,8 +586,7 @@ void RenameController::commitOrCancelInline() {
     return;
   }
   if (m_inlineInput != nullptr && m_inlineInput->composing()) {
-    m_inlineInput->textInputResetPreedit();
-    m_page.notifyTextInputChanged(*m_inlineInput);
+    resetPreedit();
   }
   const std::string name = m_inlineInput != nullptr ? m_inlineInput->value() : std::string{};
   const bool unchanged = m_fileRenameValidUtf8 && name == m_fileRenameTarget->name;
@@ -622,7 +644,7 @@ void RenameController::closeInlineUi(bool restoreFocus, bool preserveResume) {
   m_xkbPreedit = false;
   m_revealPending = false;
   m_inlineClipped = false;
-  m_page.setRenamingEntry(std::nullopt);
+  setRenamingEntry(std::nullopt);
   if (m_inlineInput != nullptr) {
     m_inlineInput->setInvalid(false);
     m_inlineInput->setEnabled(true);
@@ -722,7 +744,7 @@ void RenameController::advancePendingResume() {
       return;
     }
     const auto resume = *std::exchange(m_resumeNextTarget, std::nullopt);
-    if (m_page.canInlineRename(*known, nullptr)) {
+    if (m_features.actions.canRename(*known, nullptr)) {
       auto copy = *known;
       beginInlineRename(std::move(copy));
     } else if (const auto row = model.rowOf(*matched)) {
@@ -748,7 +770,7 @@ void RenameController::syncInlineTarget() {
     if (id != previousId && !model.selection().selected.contains(id)) {
       (void)model.select(id);
     }
-    m_page.setRenamingEntry(id);
+    setRenamingEntry(id);
     const auto row = model.rowOf(id);
     if (id != previousId || row != m_inlineRowIndex) {
       m_inlineRowIndex = row;
@@ -758,7 +780,7 @@ void RenameController::syncInlineTarget() {
   }
   if (m_fileRenameSubmitting || (snapshot.status == luciole::DirectoryStatus::Loading && snapshot.incrementalResults)) {
     // Wait without hiding an unrelated entry that reused the numeric EntryId.
-    m_page.setRenamingEntry(std::nullopt);
+    setRenamingEntry(std::nullopt);
     return;
   }
   cancelFileRename(true);
@@ -785,7 +807,7 @@ void RenameController::layoutInline(Renderer& renderer) {
     return;
   }
   const float singleLine = renderer.fontRowExtent({.size = Style::fontSizeBody});
-  const auto labelRect = m_page.entryNameRect(m_fileRenameTarget->id, singleLine);
+  const auto labelRect = m_features.pane.entryNameRect(m_fileRenameTarget->id, singleLine);
   auto viewport = fileList->scrollView().contentViewportRect();
   if (m_page.view().mode() == luciole::ViewMode::Miller) {
     const auto millerViewport = m_page.millerView().viewportRect();
@@ -915,7 +937,7 @@ void RenameController::syncFileRename(OperationJob& job) {
       m_job.reset();
       if (next) {
         if (snapshot.source) {
-          m_page.refreshAfterRename(*snapshot.source);
+          refreshAfterRename(*snapshot.source);
         }
         m_resumeNextTarget = PendingResume{
             .id = next->id,
@@ -929,12 +951,12 @@ void RenameController::syncFileRename(OperationJob& job) {
         advancePendingResume();
       } else {
         if (snapshot.source) {
-          m_page.refreshAfterRename(*snapshot.source, snapshot.destination);
+          refreshAfterRename(*snapshot.source, snapshot.destination);
         }
         closeInlineUi(true);
       }
     } else if (snapshot.source) {
-      m_page.refreshAfterRename(
+      refreshAfterRename(
           *snapshot.source, job.historyReplay() != HistoryReplay::None ? snapshot.destination : std::nullopt
       );
     }

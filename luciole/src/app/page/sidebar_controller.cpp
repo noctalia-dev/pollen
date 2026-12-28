@@ -375,7 +375,7 @@ void SidebarController::beginDriveRemoval(const luciole::Drive& selected) {
         std::vector<std::string> users;
         for (const auto& blocker : result.blockers) {
           if (blocker.pid == getpid()) {
-            const auto jobs = m_page.runningJobTitles();
+            const auto jobs = m_page.jobs().runningTitles();
             users.insert(users.end(), jobs.begin(), jobs.end());
             if (jobs.empty()) {
               users.emplace_back("Luciole");

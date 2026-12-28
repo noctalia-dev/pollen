@@ -14,6 +14,7 @@ class DetailsHeaderController;
 class DialogDropdown;
 class DragDropController;
 class FileKeyboardController;
+class FilePane;
 class InputDispatcher;
 class LocationBarController;
 class MenuController;
@@ -42,6 +43,7 @@ public:
     FileKeyboardController& keys;
     LocationBarController& locationBar;
     MenuController& menus;
+    FilePane& pane;
     RenameController& renamer;
     SidebarController& sidebar;
     StatusBarController& statusBar;

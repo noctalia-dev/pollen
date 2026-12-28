@@ -35,7 +35,7 @@ PreviewController::PreviewController(
 void PreviewController::sync() {
   auto* surface = m_page.popups().surface();
   const bool quick = m_quickPreview && surface;
-  if ((!m_bounds && !quick) || !m_page.active() || m_page.overlay() || m_page.thumbnailsPaused()) {
+  if ((!m_bounds && !quick) || !m_page.active() || m_page.overlay() || m_thumbnails.clearing()) {
     m_preview.clear();
     return;
   }
