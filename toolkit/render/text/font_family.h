@@ -20,7 +20,7 @@ namespace text {
   // The installed family the role's fontconfig alias selects at this pixel size.
   [[nodiscard]] std::string matchedFontFamily(FontRole role, int pixels);
 
-  // Installed families sorted case-insensitively, listed once per process.
+  // Installed families sorted case-insensitively, listed again after registerFontFile(). Main thread only.
   [[nodiscard]] const std::vector<std::string>& installedFontFamilies(FontRole role = FontRole::Interface);
 
 } // namespace text

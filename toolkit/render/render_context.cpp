@@ -19,6 +19,7 @@
 #include "render/scene/snapshot_node.h"
 #include "render/scene/spinner_node.h"
 #include "render/scene/text_node.h"
+#include "render/text/font_registry.h"
 #include "util/sys_utils.h"
 
 #include <algorithm>
@@ -635,9 +636,9 @@ void RenderContext::setTextBaseDirection(bool rtl) {
   ++m_textMetricsGeneration;
 }
 
-void RenderContext::notifyFontConfigChanged() {
-  m_textRenderer.notifyFontConfigChanged();
-  ++m_textMetricsGeneration;
+std::uint64_t RenderContext::textMetricsGeneration() const noexcept {
+  // Both counters only grow, so the sum changes whenever either does.
+  return m_textMetricsGeneration + text::fontConfigGeneration();
 }
 
 std::unique_ptr<Node> RenderContext::snapshot(const RenderTarget& target, const Node& root) {
@@ -683,6 +684,8 @@ RenderFrameResult RenderContext::renderScene(RenderTarget& target, Node* sceneRo
   const float renderScale = target.contentScale();
   const float safeScale = renderScale > 0.0F ? renderScale : 1.0F;
   m_frameTextScale = target.textScale().value_or(m_textScale);
+  // Read once: another thread may register a font during the frame, which the next frame must still notice.
+  const std::uint64_t metricsGeneration = textMetricsGeneration();
 
   auto& damageState = target.damageState();
   std::uint32_t bw = target.bufferWidth();
@@ -700,7 +703,7 @@ RenderFrameResult RenderContext::renderScene(RenderTarget& target, Node* sceneRo
 
   bool forceFullDamage = !m_damageTrackingEnabled
       || needsGpuInvalidation
-      || damageState.needsFullDamage(bw, bh, safeScale, m_frameTextScale, m_textMetricsGeneration);
+      || damageState.needsFullDamage(bw, bh, safeScale, m_frameTextScale, metricsGeneration);
 
   auto& visEntries = damageState.visualizerEntries();
   std::erase_if(visEntries, [totalStart](const DamageVisualizerEntry& entry) {
@@ -857,7 +860,7 @@ RenderFrameResult RenderContext::renderScene(RenderTarget& target, Node* sceneRo
   const bool presented = m_backend->endFrame(target, swapDamage);
   if (presented) {
     damageState.recordPresentedFrame(
-        surfaceDamage, std::move(currSnapshot), bw, bh, safeScale, m_frameTextScale, m_textMetricsGeneration
+        surfaceDamage, std::move(currSnapshot), bw, bh, safeScale, m_frameTextScale, metricsGeneration
     );
   } else {
     damageState.invalidateAll();

@@ -15,8 +15,6 @@
 
 // Forward declarations to avoid dragging Pango headers into every TU.
 using PangoContext = struct _PangoContext;
-using PangoFontDescription = struct _PangoFontDescription;
-using PangoFontMap = struct _PangoFontMap;
 using PangoLayout = struct _PangoLayout;
 
 class RenderBackend;
@@ -51,7 +49,6 @@ public:
   const text::FontFamilies& fontFamilies() const noexcept { return m_fontFamilies; }
   void setFontFamilies(text::FontFamilies families);
   void setBaseDirection(bool rtl);
-  void notifyFontConfigChanged();
 
   // Drops the uploaded glyph textures (keeping CPU-side metrics) so they are
   // re-rasterized on the next draw. Used to recover from GPU memory loss across
@@ -65,7 +62,7 @@ public:
       TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
   );
   // Metrics of `font` (an empty family = the active family set by setFontFamilies()).
-  TextMetrics measureFont(TextRasterScale scale, const TextFont& font = {}) const;
+  TextMetrics measureFont(TextRasterScale scale, const TextFont& font = {});
   void measureCursorStops(
       TextRasterScale scale, std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
       std::vector<float>& outStops
@@ -156,9 +153,6 @@ private:
   using MetricsMap = std::unordered_map<MetricsKey, TextMetrics, MetricsKeyHash>;
   using FontMetricsMap = std::unordered_map<FontMetricsKey, TextMetrics, FontMetricsKeyHash>;
 
-  // Font description for `font` at its raster pixel size; an empty family resolves to
-  // the active family. Caller owns it (pango_font_description_free).
-  PangoFontDescription* newFontDescription(TextRasterScale scale, const TextFont& font) const;
   // Build a PangoLayout at the given scaled size. Caller owns the layout (g_object_unref).
   PangoLayout* buildLayout(
       TextRasterScale scale, std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
@@ -179,12 +173,12 @@ private:
   // last measure/draw, so newly loaded fonts become resolvable here.
   void maybeSyncFontConfig();
 
-  bool m_fontConfigInitialized = false;
   std::uint64_t m_syncedFontGeneration = 0;
+  // Measuring has no current context to delete textures in, so the next draw drops them.
+  bool m_glyphTexturesStale = false;
   text::FontFamilies m_fontFamilies;
   bool m_baseDirRtl = false;
 
-  PangoFontMap* m_fontMap = nullptr;      // owned
   PangoContext* m_pangoContext = nullptr; // owned
   RenderBackend* m_backend = nullptr;
   TextureManager* m_textureManager = nullptr;
@@ -194,7 +188,7 @@ private:
   std::size_t m_cacheBytes = 0;
 
   MetricsMap m_metricsCache;
-  mutable FontMetricsMap m_fontMetricsCache;
+  FontMetricsMap m_fontMetricsCache;
 
   static constexpr std::size_t kMaxCacheEntries = 512;
   static constexpr std::size_t kMaxCacheBytes = 32 * 1024 * 1024;

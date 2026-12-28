@@ -1,10 +1,14 @@
 #include "render/text/font_family.h"
 
+#include "render/text/font_registry.h"
+#include "render/text/pango_font.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
-#include <pango/pangocairo.h>
+#include <optional>
+#include <utility>
 
 namespace text {
 
@@ -23,12 +27,8 @@ namespace text {
   std::string matchedFontFamily(FontRole role, int pixels) {
     std::string alias = resolveFontFamily({}, role);
     // Pango 1.56 has no g_autoptr cleanup for PangoContext.
-    const std::unique_ptr<PangoContext, decltype(&g_object_unref)> context(
-        pango_font_map_create_context(pango_cairo_font_map_get_default()), g_object_unref
-    );
-    g_autoptr(PangoFontDescription) desc = pango_font_description_new();
-    pango_font_description_set_family(desc, alias.c_str());
-    pango_font_description_set_absolute_size(desc, pixels * PANGO_SCALE);
+    const std::unique_ptr<PangoContext, decltype(&g_object_unref)> context(newFontContext(), g_object_unref);
+    g_autoptr(PangoFontDescription) desc = newFontDescription({.family = alias}, {}, pixels);
     g_autoptr(PangoFont) font = pango_context_load_font(context.get(), desc);
     g_autoptr(PangoFontDescription) actual = font ? pango_font_describe(font) : nullptr;
     const char* name = actual ? pango_font_description_get_family(actual) : nullptr;
@@ -39,10 +39,13 @@ namespace text {
     struct Families {
       std::vector<std::string> all, monospace;
     };
-    static const auto families = [] {
+    static Families families;
+    static std::optional<std::uint64_t> listedGeneration;
+    if (const auto generation = fontConfigGeneration(); listedGeneration != generation) {
+      listedGeneration = generation;
       PangoFontFamily** fonts = nullptr;
       int count = 0;
-      pango_font_map_list_families(pango_cairo_font_map_get_default(), &fonts, &count);
+      pango_font_map_list_families(fontMap(), &fonts, &count);
       Families names;
       names.all.reserve(static_cast<std::size_t>(count));
       for (int i = 0; i < count; ++i) {
@@ -56,8 +59,8 @@ namespace text {
       auto folded = [](const auto& name) { return StringUtils::toLower(name); };
       std::ranges::sort(names.all, {}, folded);
       std::ranges::sort(names.monospace, {}, folded);
-      return names;
-    }();
+      families = std::move(names);
+    }
     return role == FontRole::Monospace ? families.monospace : families.all;
   }
 

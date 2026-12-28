@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <fontconfig/fontconfig.h>
+#include <mutex>
 #include <unordered_set>
 
 namespace text {
@@ -25,6 +26,8 @@ namespace text {
   } // namespace
 
   std::string registerFontFile(const std::filesystem::path& path) {
+    static std::mutex mutex;
+    const std::scoped_lock lock(mutex);
     const auto pathStr = path.string();
     const bool firstTime = !registeredFontFiles().contains(pathStr);
     if (firstTime) {
