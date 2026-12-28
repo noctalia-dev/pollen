@@ -41,9 +41,9 @@ public:
   void toggleMaximized();
   void toggleFullscreen();
   void setTitle(const std::string& title);
-  // Prefer client-side controls by default. The compositor's decision takes
-  // effect with xdg_surface.configure, including changes while mapped.
-  void setUseSSD(bool enabled);
+  // Off by default: the compositor chooses who draws the window controls. On asks to draw them here. The
+  // compositor's decision takes effect with xdg_surface.configure, including changes while mapped.
+  void setPreferCSD(bool enabled);
   bool supportsSSD() const noexcept { return m_decoration != nullptr; }
   void showWindowMenu(std::uint32_t serial, std::int32_t x, std::int32_t y);
   // Unless the close request is refused, stops the window and notifies its owner once; does not destroy this object.
@@ -87,7 +87,7 @@ private:
   xdg_surface* m_xdgSurface = nullptr;
   xdg_toplevel* m_toplevel = nullptr;
   zxdg_toplevel_decoration_v1* m_decoration = nullptr;
-  bool m_useSSD = false;
+  bool m_preferCSD = false;
   bool m_serverDecorated = false;
   bool m_pendingServerDecorated = false;
   Capabilities m_capabilities;

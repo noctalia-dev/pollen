@@ -148,9 +148,9 @@ editing and resetting settings over a private socket, without a compositor.
   supported modes. Drag the numbered screens to arrange them, then
   [preview the layout](#display-preview).
 
-Settings and Welcome request client-side decorations so their window controls
-remain available when system title bars are off. Both hide their own buttons
-when the compositor selects server-side decorations through xdg-decoration.
+Settings and Welcome let the compositor choose who draws the window controls
+through xdg-decoration. Both hide their own buttons when it selects
+server-side decorations.
 
 ## Source layout
 

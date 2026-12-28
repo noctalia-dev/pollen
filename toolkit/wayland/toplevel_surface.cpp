@@ -175,19 +175,22 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
 
 void ToplevelSurface::setClosedCallback(std::function<void()> callback) { m_closedCallback = std::move(callback); }
 
-void ToplevelSurface::setUseSSD(bool enabled) {
-  if (m_useSSD != enabled) {
-    m_useSSD = enabled;
+void ToplevelSurface::setPreferCSD(bool enabled) {
+  if (m_preferCSD != enabled) {
+    m_preferCSD = enabled;
     requestDecorationMode();
   }
 }
 
 void ToplevelSurface::requestDecorationMode() {
-  if (m_decoration) {
-    zxdg_toplevel_decoration_v1_set_mode(
-        m_decoration,
-        m_useSSD ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE : ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE
-    );
+  if (!m_decoration) {
+    return;
+  }
+  if (m_preferCSD) {
+    zxdg_toplevel_decoration_v1_set_mode(m_decoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+  } else {
+    // Asking for server-side would hide our controls even when the compositor draws no title bar.
+    zxdg_toplevel_decoration_v1_unset_mode(m_decoration);
   }
 }
 

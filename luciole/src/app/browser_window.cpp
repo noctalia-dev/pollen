@@ -104,7 +104,7 @@ BrowserWindow::BrowserWindow(
     }
   });
   const bool choosing = m_chooser != nullptr;
-  m_surface.setUseSSD(m_settings.useSSD);
+  m_surface.setPreferCSD(!m_settings.useSSD);
   if (!m_surface.initialize(
           nullptr,
           {.width = choosing ? 900U : 1080U,

@@ -169,7 +169,7 @@ directories_first = true
 | `track_column_width` | int | `80` | Width of the track column. |
 | `type_column_width` | int | `152` | Width of the type column. |
 | `typing_mode` | enum | `"search"` | `"search"` searches filenames recursively. `"filter"` filters the current folder only. `"typeahead"` selects names. |
-| `use_ssd` | bool | `true` | Ask the compositor to draw the title bar and borders. Set to `false` to request buttons in Luciole's tab strip. Open windows follow the compositor's reply. |
+| `use_ssd` | bool | `true` | Use the compositor's title bar and borders. When its title bars are off, the buttons appear in Luciole's tab strip. Set to `false` to always ask for them there. |
 | `video_codec_column_width` | int | `120` | Width of the video codec column. |
 | `view_mode` | enum | `"list"` | Start in `list`, `grid` or `miller` (columns) view. |
 | `width_column_width` | int | `96` | Width of the width column. |
