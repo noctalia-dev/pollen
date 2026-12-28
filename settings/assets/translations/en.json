@@ -1557,6 +1557,7 @@
       "retained": "Disabling this plugin keeps its files and settings.",
       "save-failed": "Desktop could not save the plugin selection.",
       "search": "Search plugins",
+      "settings": "Settings",
       "source": "Source",
       "source-add": "Add source",
       "source-affected": "Already enabled",
@@ -1594,7 +1595,8 @@
       "unavailable": "Unavailable",
       "unconfirmed": "Could not confirm the change. Refresh to check the plugin.",
       "unsupported": "No release of this plugin supports the plugin API in this version of Pollen Desktop.",
-      "version": "Version"
+      "version": "Version",
+      "widget-settings": "Each of this plugin’s bar widgets has its own settings. Open them from Bars, or middle-click the widget on the bar."
     },
     "picker": {
       "browse": "Browse…",

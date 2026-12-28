@@ -36,7 +36,7 @@ Turn a source off to keep its downloads for later. Removing a custom source dele
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `<setting>` | string |  | A setting declared by the plugin for all its entries. |
+| `<setting>` | string |  | A setting declared by the plugin for all its entries or for one of its panels. |
 
 ## Widget settings
 

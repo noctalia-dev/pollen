@@ -68,7 +68,7 @@ namespace pollen {
   }
 
   inline std::string displayException(const Model& model, const Setting& field) {
-    return field.surface() || field.widget ? displayException(model, &field, {}) : std::string{};
+    return field.surface() || field.storage == Storage::Widget ? displayException(model, &field, {}) : std::string{};
   }
 
   inline std::string widgetLabel(const Model::WidgetType& widget) {

@@ -14,15 +14,16 @@ namespace pollen {
     // A dialog retains the generation it rendered, including its callbacks' field references.
     std::shared_ptr<const std::vector<Setting>> catalog = std::make_shared<const std::vector<Setting>>();
 
-    std::optional<Setting> widgetField(const std::string& type, const Json& spec) {
+    std::optional<Setting> widgetField(const std::string& type, const Json& spec, Storage storage) {
       const auto key = spec.at("key").get<std::string>();
       const auto kind = spec.at("control").get<std::string>();
-      if (key.empty() || key == "type" || key == "actions" || key.starts_with("actions.")) {
+      const bool plugin = storage == Storage::Plugin;
+      if (key.empty() || (!plugin && (key == "type" || key == "actions" || key.starts_with("actions.")))) {
         return {};
       }
-      const auto prefix = "widget." + type + ".";
+      const auto prefix = (plugin ? "plugin_settings." : "widget.") + type + ".";
       Setting s(prefix + key, "widget", spec.value("section", "essential"), Owner::Shell, Control::Text, std::string{});
-      s.storage = Storage::Widget;
+      s.storage = storage;
       s.widgetType = type;
       s.widgetKey = key;
       s.sectionLabel = spec.value("section_label", s.group);
@@ -43,7 +44,7 @@ namespace pollen {
       };
       conditions("any", metadata->any);
       conditions("all", metadata->all);
-      if (spec.value("inherits_from_bar", false)) {
+      if (!plugin && spec.value("inherits_from_bar", false)) {
         s.inheritsFrom = key == "background" ? "bar.widget_background.enabled" : "bar." + key;
       }
       if (key == "font.family") {
@@ -159,40 +160,44 @@ namespace pollen {
   std::shared_ptr<const std::vector<Setting>> widgetCatalog() { return catalog; }
   const std::vector<Setting>& widgetSettings() { return *catalog; }
 
-  void desktop::loadWidgetCatalog(Model& model, const Json& types) {
+  void desktop::loadWidgetCatalog(Model& model, const Json& widgets, const Json& plugins) {
     auto fields = std::make_shared<std::vector<Setting>>();
-    model.widgetTypes.clear();
-    for (const auto& type : types) {
-      const auto& id = lookup(type, "type");
-      if (!id.is_string()
-          || id.get_ref<const std::string&>().empty()
-          || !lookup(type, "fields").is_array()
-          || (type.contains("label") && !type.at("label").is_string())
-          || (type.contains("icon") && !type.at("icon").is_string())) {
-        continue;
-      }
-      const auto& name = id.get_ref<const std::string&>();
-      const auto& caps = lookup(type, "capabilities");
-      model.widgetTypes.push_back(
-          {name, type.value("label", name), type.value("icon", "apps"), lookup(caps, "text") == true,
-           lookup(caps, "icon") == true, lookup(caps, "actions") == true}
-      );
-      for (const auto& spec : type.at("fields")) {
-        try {
-          if (auto field = widgetField(name, spec)) {
-            if (lookup(type, ipc::kWidgetDetail) == field->widgetKey
-                && std::holds_alternative<std::string>(field->initial)
-                && !field->widget->secret) {
-              model.widgetTypes.back().detailId = field->id;
-            }
-            fields->push_back(std::move(*field));
-          }
-        } catch (const Json::exception&) {
-          // A malformed plugin field must not hide the rest of its widget.
+    const auto load = [&fields](const Json& types, Storage storage, std::vector<Model::WidgetType>& out) {
+      out.clear();
+      for (const auto& type : types) {
+        const auto& id = lookup(type, "type");
+        if (!id.is_string()
+            || id.get_ref<const std::string&>().empty()
+            || !lookup(type, "fields").is_array()
+            || (type.contains("label") && !type.at("label").is_string())
+            || (type.contains("icon") && !type.at("icon").is_string())) {
           continue;
         }
+        const auto& name = id.get_ref<const std::string&>();
+        const auto& caps = lookup(type, "capabilities");
+        out.push_back(
+            {name, type.value("label", name), type.value("icon", "apps"), lookup(caps, "text") == true,
+             lookup(caps, "icon") == true, lookup(caps, "actions") == true}
+        );
+        for (const auto& spec : type.at("fields")) {
+          try {
+            if (auto field = widgetField(name, spec, storage)) {
+              if (lookup(type, ipc::kWidgetDetail) == field->widgetKey
+                  && std::holds_alternative<std::string>(field->initial)
+                  && !field->widget->secret) {
+                out.back().detailId = field->id;
+              }
+              fields->push_back(std::move(*field));
+            }
+          } catch (const Json::exception&) {
+            // A malformed plugin field must not hide the rest of its widget.
+            continue;
+          }
+        }
       }
-    }
+    };
+    load(widgets, Storage::Widget, model.widgetTypes);
+    load(plugins, Storage::Plugin, model.pluginTypes);
     catalog = std::move(fields);
   }
 } // namespace pollen

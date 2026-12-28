@@ -535,7 +535,7 @@ void Application::initIpc() {
         if (!scripting::isValidPluginId(pluginId)) {
           return std::unexpected(std::format("\"{}\" is not a plugin id (expected author/plugin)", pluginId));
         }
-        m_panelManager.openSettingsWindow("plugins");
+        m_panelManager.openSettingsWindow(pollen::desktop::ipc::PluginLink{pluginId}.page());
         return {};
       }
   );

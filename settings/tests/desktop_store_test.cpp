@@ -355,6 +355,53 @@ int main() {
     TEST_CHECK(precision.title() == "Decimals" && generation != pollen::widgetCatalog());
   }
 
+  {
+    server.pluginTypes = json::parse(R"([
+      {"type":"pollen/translator","label":"Translator","icon":"language","fields":[
+        {"key":"provider","control":"select","default":"google","options":[{"value":"google"},{"value":"deepl"}]},
+        {"key":"deepl_api_key","control":"string","secret":true,"default":"",
+         "visible_when":{"any":[{"key":"provider","values":["deepl"]}]}},
+        {"key":"type","control":"string","default":"plain"},
+        {"key":"color","control":"color","default":"primary","inherits_from_bar":true},
+        {"key":"debounce","control":"int","min":0,"max":900,"default":300}]},
+      {"type":"local.tools/power","fields":[{"key":"unit","control":"string","default":"W"}]}])");
+    server.base["plugin_settings"]["pollen/translator"]["debounce"] = 200;
+    server.overrides["plugin_settings"]["pollen/other"]["kept"] = true;
+    TEST_CHECK(store.load(model) && model.pluginTypes.size() == 2 && model.pluginTypes[0].label == "Translator");
+    const auto field = [](std::string_view key) -> const pollen::Setting& {
+      return setting("plugin_settings.pollen/translator." + std::string(key));
+    };
+    const auto saved = [&]() -> const json& { return server.overrides.at("plugin_settings"); };
+    TEST_CHECK(!model.isVisible(field("deepl_api_key")) && !model.changed(field("debounce")));
+    TEST_CHECK(model.get(field("debounce")) == pollen::Value{200} && field("color").inheritsFrom.empty());
+    TEST_CHECK(!model.set(field("provider"), std::string("bing")) && !model.set(field("debounce"), 901));
+    TEST_CHECK(model.set(field("provider"), std::string("deepl")) && model.isVisible(field("deepl_api_key")));
+    TEST_CHECK(model.set(field("deepl_api_key"), std::string("k")) && model.set(field("type"), std::string("rich")));
+    TEST_CHECK(model.set(field("debounce"), 250) && store.save(model) && store.load(model));
+    TEST_CHECK(
+        saved().at("pollen/translator")
+        == json::parse(R"({"provider":"deepl","deepl_api_key":"k","type":"rich","debounce":250})")
+    );
+    TEST_CHECK(model.get(field("debounce")) == pollen::Value{250} && model.changed(field("debounce")));
+    model.resetField(field("debounce"));
+    TEST_CHECK(model.get(field("debounce")) == pollen::Value{200} && store.save(model));
+    TEST_CHECK(!saved().at("pollen/translator").contains("debounce") && !model.changed(field("debounce")));
+
+    // Another program's edit to the same setting wins until the user reloads.
+    TEST_CHECK(model.set(field("type"), std::string("mine")));
+    server.overrides["plugin_settings"]["pollen/translator"]["type"] = "theirs";
+    TEST_CHECK(!store.save(model) && saved().at("pollen/translator").at("type") == "theirs");
+    TEST_CHECK(store.load(model) && model.get(field("type")) == pollen::Value{"theirs"});
+
+    const auto& dotted = setting("plugin_settings.local.tools/power.unit");
+    TEST_CHECK(!model.supported(dotted) && !model.set(dotted, std::string("kW")));
+    TEST_CHECK(saved().at("pollen/other").at("kept") == true);
+    server.pluginTypes = json::array();
+    server.base.erase("plugin_settings");
+    server.overrides.erase("plugin_settings");
+    TEST_CHECK(store.load(model) && model.pluginTypes.empty());
+  }
+
   // A named monitor can use a different match. Never materialize the daemon's inherited fields.
   server.base["bar"] = json::parse(R"({
     "order":["top","work"],"top":{},"work":{"thickness":42,"monitor":{"desk":{"match":"DP-1","enabled":false}}}

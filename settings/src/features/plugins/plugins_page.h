@@ -5,6 +5,7 @@
 #include "platform/service_job.h"
 #include "pollen-desktop-ipc/community_plugins.h"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,15 +14,20 @@
 class Flex;
 
 namespace pollen {
+  class SettingControls;
   struct Dialog;
+  struct Setting;
 
   class PluginsPage {
   public:
-    explicit PluginsPage(PageHost page);
+    PluginsPage(PageHost page, SettingControls& controls);
     void setVisible(bool visible);
     void build(Flex& content);
     void setSourcesVisible(bool visible);
     void buildSources(Flex& content);
+    // Does nothing for a plugin that is off or has no settings of its own.
+    void openSettings(const std::string& id, std::function<void()> back = {});
+    bool editing() const { return m_fields != nullptr; }
 
   private:
     using Change = desktop::ipc::community::PluginChange;
@@ -37,7 +43,9 @@ namespace pollen {
     void indexCatalog();
     void toolbar(Flex& content, bool wide);
     void addCard(Flex& band, const Row& row, float width);
+    void openReview(const std::string& id, const std::string& catalogId);
     Dialog review(std::string id);
+    void fillSettings(Flex& body, const std::string& id);
     bool busy() const { return m_job.pending() || m_poll.active(); }
 
     struct SourceDraft;
@@ -49,6 +57,8 @@ namespace pollen {
     void commitSource(const std::shared_ptr<SourceDraft>& draft);
 
     PageHost m_page;
+    SettingControls& m_controls;
+    std::shared_ptr<const std::vector<Setting>> m_fields; // Set while plugin settings are open.
     bool m_visible = false, m_reload = false;
     bool m_installed = false;
     std::string m_query;

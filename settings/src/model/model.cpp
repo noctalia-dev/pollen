@@ -46,7 +46,7 @@ namespace pollen {
     if (s.storage == Storage::Output) {
       return outputValue(s);
     }
-    if (s.storage == Storage::Widget) {
+    if (s.widget) {
       return widgetValue(s, false);
     }
     if (s.surface()) {
@@ -166,7 +166,7 @@ namespace pollen {
     if ((s.surface() || (s.storage == Storage::Widget && !m_barScope.empty())) && !editableScope()) {
       return false;
     }
-    if (s.surface() || s.storage == Storage::Widget) {
+    if (s.surface() || s.widget) {
       return barEdit(s) != BarEdit::Unsupported;
     }
     if (s.storage == Storage::Motion) {
@@ -340,8 +340,10 @@ namespace pollen {
     if (s.storage == Storage::Output) {
       return setOutput(s, std::move(value));
     }
-    if (s.storage == Storage::Widget) {
-      if (m_selectedWidget.empty() || s.widgetType != widgetType(m_selectedWidget) || !supported(s)) {
+    if (s.widget) {
+      if (!supported(s)
+          || (s.storage == Storage::Widget
+              && (m_selectedWidget.empty() || s.widgetType != widgetType(m_selectedWidget)))) {
         return false;
       }
       if (s.widget->input != WidgetField::Input::Plain && !s.widget->accepts(std::get<std::string>(value))) {
@@ -353,7 +355,7 @@ namespace pollen {
         resetWidgetField(s);
         return true;
       }
-      auto& widget = editWidget();
+      auto& widget = editWidget(s);
       widget.values[s.id] = std::move(value);
       widget.fields[s.id] = BarEdit::Set;
       return true;
@@ -412,7 +414,7 @@ namespace pollen {
     if (auto it = collections.find(s.page); it != collections.end()) {
       return it->second.changed();
     }
-    if (s.surface() || s.storage == Storage::Widget) {
+    if (s.surface() || s.widget) {
       const auto edit = barEdit(s);
       return edit == BarEdit::Saved || edit == BarEdit::Set;
     }
@@ -429,7 +431,7 @@ namespace pollen {
     if (s.scalar()) {
       state.reset(s.id);
       applyEffects(s);
-    } else if (s.storage == Storage::Widget) {
+    } else if (s.widget) {
       resetWidgetField(s);
     } else if (s.surface()) {
       resetSurfaceField(s);

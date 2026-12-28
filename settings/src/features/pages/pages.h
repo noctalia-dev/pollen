@@ -59,6 +59,7 @@ namespace pollen {
     // Enables the actions that apply to the current values.
     void updateActions();
     void redrawPreviews() { m_layouts.redraw(); }
+    PluginsPage& plugins() { return m_plugins; }
 
   private:
     void domainHub(Flex& content);
@@ -76,7 +77,7 @@ namespace pollen {
     PagesHost m_host;
     LayoutPicker m_layouts;
     LoginPage m_login{m_page};
-    PluginsPage m_plugins{m_page};
+    PluginsPage m_plugins{m_page, m_host.controls};
     std::vector<std::pair<const Page*, Button*>> m_resetButtons;
   };
 } // namespace pollen

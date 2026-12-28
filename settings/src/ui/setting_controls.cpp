@@ -89,8 +89,9 @@ namespace pollen {
       ));
     }
     // Dropdowns outside widgets list their default as an option. The font picker has no such entry.
-    const bool resettable = widget ? (display || !s.inheritsFrom.empty()) && s.control != Control::Color
-                                   : s.control == Control::FontFamily || (display && s.surface());
+    const bool resettable = s.storage == Storage::Plugin
+        || (widget ? (display || !s.inheritsFrom.empty()) && s.control != Control::Color
+                   : s.control == Control::FontFamily || (display && s.surface()));
     if (!resettable || !model.changed(s)) {
       return copy;
     }
@@ -240,7 +241,7 @@ namespace pollen {
       markHighlight(*block, s);
       return block;
     }
-    const auto* form = s.storage == Storage::Widget ? m_page.dialogs.body() : nullptr;
+    const auto* form = s.widget ? m_page.dialogs.body() : nullptr;
     const float rowWidth = form ? form->width() : m_page.layout.width;
     auto line = rowWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
     padRow(*line);
@@ -294,7 +295,7 @@ namespace pollen {
   std::unique_ptr<Node> SettingControls::control(const Setting& s) {
     const Value& value = m_page.model.get(s);
     const bool active = controlEnabled(s);
-    const auto* form = s.storage == Storage::Widget ? m_page.dialogs.body() : nullptr;
+    const auto* form = s.widget ? m_page.dialogs.body() : nullptr;
     const float rowWidth = form ? form->width() : m_page.layout.width;
     const auto width = m_page.model.editingRule(s) ? 310.F : std::clamp(rowWidth * .43F, 232.F, 310.F);
     switch (s.control) {

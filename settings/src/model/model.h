@@ -218,9 +218,11 @@ namespace pollen {
     std::size_t changedCount(std::string_view pageId = {}) const;
 
     static SurfaceProfile defaultSurface(std::string name);
-    void loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets);
+    // Plugin settings share the storage and save path of bar widgets, keyed by plugin ID.
+    void loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets, BarWidgets plugins = {});
     bool barsPending() const { return m_barsPending; }
     const BarWidgets& barWidgets() const { return m_barWidgets; }
+    const BarWidgets& pluginSettings() const { return m_pluginSettings; }
     const std::vector<SurfaceProfile>& bars() const { return m_bars; }
     std::size_t selectedBar() const { return m_bar; }
     void selectBar(std::size_t index);
@@ -302,7 +304,7 @@ namespace pollen {
       bool text, iconCapable, actions;
       std::string detailId;
     };
-    std::vector<WidgetType> widgetTypes;
+    std::vector<WidgetType> widgetTypes, pluginTypes;
     struct HomeControl {
       std::string id, label, icon;
       bool tile, available;
@@ -329,7 +331,7 @@ namespace pollen {
     std::vector<Values> m_workspaceOutputs;
     std::size_t m_workspaceOutput = 0;
     std::vector<SurfaceProfile> m_bars;
-    BarWidgets m_barWidgets;
+    BarWidgets m_barWidgets, m_pluginSettings;
     bool m_barsPending = false;
     std::string m_selectedWidget;
     std::size_t m_bar = 0;
@@ -337,6 +339,7 @@ namespace pollen {
     std::string_view widgetLane(std::string_view name, const std::string& scope) const;
     const BarWidget* scopedWidget(std::string_view name) const;
     BarWidget& editWidget();
+    BarWidget& editWidget(const Setting& field);
     const Value& widgetValue(const Setting& field, bool underlying) const;
     void resetWidgetField(const Setting& field);
     void resetSurfaceField(const Setting& field);

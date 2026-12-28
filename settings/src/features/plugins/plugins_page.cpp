@@ -8,6 +8,7 @@
 #include "ui/controls/input.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/segmented.h"
+#include "ui/setting_controls.h"
 #include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
@@ -72,6 +73,12 @@ namespace pollen {
       return {"download", "settings.plugins.available"};
     }
 
+    bool hasBarWidget(const Model& model, const std::string& id) {
+      return std::ranges::any_of(model.widgetTypes, [prefix = id + ":"](const auto& widget) {
+        return widget.type.starts_with(prefix);
+      });
+    }
+
     std::string_view rejection(std::string_view error) {
       if (error == wire::kPluginCatalogChanged) {
         return "settings.plugins.changed";
@@ -92,7 +99,7 @@ namespace pollen {
     }
   } // namespace
 
-  PluginsPage::PluginsPage(PageHost page) : m_page(std::move(page)) {}
+  PluginsPage::PluginsPage(PageHost page, SettingControls& controls) : m_page(std::move(page)), m_controls(controls) {}
 
   void PluginsPage::setVisible(bool visible) {
     if (m_visible == visible) {
@@ -427,17 +434,71 @@ namespace pollen {
     footer->addChild(std::move(arrow));
     tile->addChild(std::move(footer));
     auto item = ui::actionItem(
-        std::move(tile),
-        [this, id = p.id, catalogId = m_catalog->catalogId] {
-          // A refresh may finish while a read-only review is open. Never retarget its action.
-          m_page.dialogs.open([this, id, catalogId] {
-            return review(m_catalog && m_catalog->catalogId == catalogId ? id : std::string{});
-          });
-        },
+        std::move(tile), [this, id = p.id, catalogId = m_catalog->catalogId] { openReview(id, catalogId); },
         std::move(options)
     );
     item->setTabFocusKey("plugin." + p.id);
     band.addChild(std::move(item));
+  }
+
+  void PluginsPage::openReview(const std::string& id, const std::string& catalogId) {
+    // A refresh may finish while a read-only review is open. Never retarget its action.
+    m_page.dialogs.open([this, id, catalogId] {
+      return review(m_catalog && m_catalog->catalogId == catalogId ? id : std::string{});
+    });
+  }
+
+  void PluginsPage::openSettings(const std::string& id, std::function<void()> back) {
+    const auto& types = m_page.model.pluginTypes;
+    const auto type = std::ranges::find(types, id, &Model::WidgetType::type);
+    if (type == types.end()) {
+      return;
+    }
+    if (back) {
+      back = [this, back = std::move(back)] {
+        m_fields.reset();
+        back();
+      };
+    }
+    m_page.dialogs.open([this, id, title = type->label, icon = type->icon, back = std::move(back)] {
+      return Dialog{
+          .glyph = GlyphRegistry::contains(icon) ? icon : "puzzle",
+          .title = title,
+          .width = kFormWidth,
+          .height = kFormHeight,
+          .content = FormContent{.fill = [this, id](ScrollView& view) { fillSettings(*view.content(), id); }},
+          .back = back,
+          .onClose = [this] {
+            m_controls.closeListPicker();
+            m_fields.reset();
+          },
+      };
+    });
+  }
+
+  void PluginsPage::fillSettings(Flex& body, const std::string& id) {
+    // Rows retain references while the desktop can publish a new catalog.
+    m_fields = widgetCatalog();
+    std::vector<std::vector<const Setting*>> groups;
+    for (const auto& field : *m_fields) {
+      if (field.storage != Storage::Plugin || field.widgetType != id || !m_page.model.isVisible(field)) {
+        continue;
+      }
+      auto group = std::ranges::find_if(groups, [&](const auto& rows) { return rows.front()->group == field.group; });
+      (group == groups.end() ? groups.emplace_back() : *group).push_back(&field);
+    }
+    if (groups.empty()) {
+      body.addChild(infoBox(i18n::tr("settings.controls.unavailable")));
+      return;
+    }
+    for (const auto& rows : groups) {
+      // Fields without a section need no heading.
+      const auto& first = *rows.front();
+      m_controls.addSettingRows(optionGroup(body, first.group == "content" ? "" : first.sectionLabel), rows);
+    }
+    if (hasBarWidget(m_page.model, id)) {
+      body.addChild(infoBox(i18n::tr("settings.plugins.widget-settings")));
+    }
   }
 
   Dialog PluginsPage::review(std::string id) {
@@ -501,7 +562,12 @@ namespace pollen {
           if (p.deprecated) {
             body.addChild(infoBox(i18n::tr("settings.plugins.deprecated")));
           }
+          const bool configurable =
+              p.enabled && std::ranges::contains(m_page.model.pluginTypes, id, &Model::WidgetType::type);
           if (p.enabled) {
+            if (!configurable && hasBarWidget(m_page.model, id)) {
+              body.addChild(infoBox(i18n::tr("settings.plugins.widget-settings")));
+            }
             body.addChild(infoBox(i18n::tr("settings.plugins.retained")));
           } else if (p.git && (m_offline || m_catalog->state == State::Offline || m_catalog->gitMissing)) {
             body.addChild(
@@ -521,7 +587,8 @@ namespace pollen {
                 p.enabled            ? "power"
                     : p.materialized ? "check"
                                      : "download",
-                [this, change = Change{id, m_catalog->catalogId, !p.enabled}] { apply(change); }, ButtonVariant::Primary
+                [this, change = Change{id, m_catalog->catalogId, !p.enabled}] { apply(change); },
+                configurable ? ButtonVariant::Outline : ButtonVariant::Primary
             );
             action->setEnabled(
                 m_writable
@@ -530,6 +597,15 @@ namespace pollen {
                 && (p.enabled || !p.git || (!m_offline && m_catalog->state != State::Offline && !m_catalog->gitMissing))
             );
             footer.addChild(std::move(action));
+          }
+          if (configurable) {
+            footer.addChild(button(
+                i18n::tr("settings.plugins.settings"), "settings",
+                [this, id, catalogId = m_catalog->catalogId] {
+                  openSettings(id, [this, id, catalogId] { openReview(id, catalogId); });
+                },
+                ButtonVariant::Primary
+            ));
           }
         }},
     };

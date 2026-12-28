@@ -327,6 +327,14 @@ namespace pollen {
     return bar.widgets[m_barScope][m_selectedWidget];
   }
 
+  BarWidget& Model::editWidget(const Setting& field) {
+    if (field.storage == Storage::Plugin) {
+      m_barsPending = true;
+      return m_pluginSettings.at(field.widgetType);
+    }
+    return editWidget();
+  }
+
   const Value* Model::widgetOverride(std::string_view name, const std::string& id, bool underlying) const {
     if (auto* widget = scopedWidget(name)) {
       const auto& values = underlying ? widget->fileValues : widget->values;
@@ -346,6 +354,15 @@ namespace pollen {
   }
 
   const Value& Model::widgetValue(const Setting& field, bool underlying) const {
+    if (field.storage == Storage::Plugin) {
+      if (auto it = m_pluginSettings.find(field.widgetType); it != m_pluginSettings.end()) {
+        const auto& values = underlying ? it->second.fileValues : it->second.values;
+        if (auto value = values.find(field.id); value != values.end()) {
+          return value->second;
+        }
+      }
+      return field.initial;
+    }
     if (auto* value = widgetOverride(m_selectedWidget, field.id, underlying)) {
       return *value;
     }
@@ -445,8 +462,8 @@ namespace pollen {
   }
 
   void Model::resetWidgetField(const Setting& field) {
-    if (field.storage == Storage::Widget && supported(field) && changed(field)) {
-      editWidget().resetField(field.id);
+    if (field.widget && supported(field) && changed(field)) {
+      editWidget(field).resetField(field.id);
     }
   }
 
@@ -507,12 +524,13 @@ namespace pollen {
     return {};
   }
 
-  void Model::loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets) {
+  void Model::loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets, BarWidgets plugins) {
     const auto selected = std::ranges::find(bars, surfaceProfile().name, &SurfaceProfile::name);
     const bool missing = selected == bars.end();
     m_bar = missing ? 0 : static_cast<std::size_t>(selected - bars.begin());
     m_bars = std::move(bars);
     m_barWidgets = std::move(widgets);
+    m_pluginSettings = std::move(plugins);
     m_barsPending = false;
     if (missing || !canSelectMonitorScope(m_barScope)) {
       m_barScope.clear();
@@ -527,6 +545,11 @@ namespace pollen {
       auto it = fields.find(field.id);
       return it == fields.end() ? std::nullopt : std::optional(it->second);
     };
+    if (field.storage == Storage::Plugin) {
+      auto it = m_pluginSettings.find(field.widgetType);
+      // A plugin disabled while its settings are open has nothing to edit.
+      return it == m_pluginSettings.end() ? BarEdit::Unsupported : find(it->second.fields);
+    }
     if (field.storage == Storage::Widget) {
       auto* widget = scopedWidget(m_selectedWidget);
       return widget ? find(widget->fields) : std::nullopt;

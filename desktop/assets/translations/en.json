@@ -1427,7 +1427,8 @@
         "position": {
           "description": "Where the panel opens on the screen. Follow Bar opens it at the bar",
           "label": "Position"
-        }
+        },
+        "title": "Panel"
       }
     },
     "schema": {

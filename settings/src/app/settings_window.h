@@ -60,6 +60,7 @@ namespace pollen {
     ~SettingsWindow();
     bool open(std::uint32_t width, std::uint32_t height, Location initial);
     void openWidget(desktop::ipc::WidgetLink link);
+    void openPlugin(const std::string& id) { m_pages.plugins().openSettings(id); }
     bool running() const { return m_surface.isRunning(); }
     int desktopEventFd() const { return m_config.eventFd(); }
     void processDesktopEvents() { m_config.processEvents(); }

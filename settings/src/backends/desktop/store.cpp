@@ -181,6 +181,7 @@ namespace pollen::desktop {
         .palette = themePalette(m_socket),
         .magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]),
         .widgetTypes = std::move((*result)["widget_types"]),
+        .pluginTypes = std::move((*result)["plugin_types"]),
         .homeControls = std::move((*result)[ipc::control_center::kControls]),
         .widgetActions = std::move((*result)[ipc::widget_actions::root]),
         .barBaseline = std::move((*result)[ipc::kBarBaseline]),
@@ -221,8 +222,10 @@ namespace pollen::desktop {
         model.pluginSources.push_back(name.get<std::string>());
       }
     }
-    if (snapshot.widgetTypes != m_snapshot.widgetTypes || model.widgetTypes.empty()) {
-      loadWidgetCatalog(model, snapshot.widgetTypes);
+    if (snapshot.widgetTypes != m_snapshot.widgetTypes
+        || snapshot.pluginTypes != m_snapshot.pluginTypes
+        || model.widgetTypes.empty()) {
+      loadWidgetCatalog(model, snapshot.widgetTypes, snapshot.pluginTypes);
     }
     namespace home = ipc::control_center;
     model.homeControls.clear();
@@ -344,7 +347,7 @@ namespace pollen::desktop {
             for (auto [before, after] :
                  {std::pair{&m_snapshot.base, &current->base}, std::pair{&m_snapshot.overrides, &current->overrides},
                   std::pair{&m_snapshot.effective, &current->effective}}) {
-              for (const auto* key : {"bar", "widget"}) {
+              for (const auto* key : {"bar", "widget", "plugin_settings"}) {
                 if (after->contains(key)) {
                   (*before)[key] = std::move(after->at(key));
                 } else {

@@ -24,6 +24,8 @@ Pollen uses Git to download plugins. Choose **Refresh** to look for newly publis
 
 Enabling a plugin makes its features available. If it provides a bar widget, open **Settings → Bars & Panels → Bars** and [add the new item](bar.md). Middle-click the item on the bar to change its individual settings.
 
+For settings shared by the whole plugin, select the plugin in **Settings → Plugins** and choose **Settings**. The button appears once the plugin is enabled, if it has any.
+
 ## Turn it off again
 
 Open **Settings → Plugins → Installed**, select the plugin and choose **Disable**. Its files and settings stay on your computer so you can enable it again.

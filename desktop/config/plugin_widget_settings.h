@@ -6,7 +6,7 @@
 
 namespace scripting {
   struct ManifestField;
-  struct PluginEntry;
+  struct PluginManifest;
   class PluginTranslationCatalog;
 } // namespace scripting
 
@@ -17,6 +17,9 @@ namespace settings {
       const std::vector<scripting::ManifestField>& fields,
       const scripting::PluginTranslationCatalog* translations = nullptr
   );
-  std::vector<WidgetSettingSpec> pluginPanelShellSettingSpecs(const scripting::PluginEntry& entry);
+  // Every key [plugin_settings."author/plugin"] accepts: the plugin's own settings, then each panel's.
+  std::vector<WidgetSettingSpec> pluginSettingSpecs(
+      const scripting::PluginManifest& manifest, const scripting::PluginTranslationCatalog* translations = nullptr
+  );
 
 } // namespace settings

@@ -32,7 +32,7 @@ namespace pollen {
     std::atomic<bool> rejectTemplates{false};
     std::atomic<int> writes{0};
     std::atomic<TemplateReply> templateReply{TemplateReply::Ready};
-    json homeControls;
+    json homeControls, pluginTypes;
     json widgetTypes = json::parse(R"([
       {"type":"screen_recorder","fields":[{"key":"show_tooltip","control":"bool","default":true,"inherits_from_bar":true}]},
       {"type":"clock","fields":[{"key":"format","control":"string","default":"%H:%M"}]},
@@ -190,6 +190,7 @@ namespace pollen {
               {"monitors", json::parse(R"({"work":{"DP-1":{"local":{"scroll_up":"volume-down"}}}})")}}},
             {"control_center_controls", homeControls},
             {"widget_types", widgetTypes},
+            {"plugin_types", pluginTypes},
             {"overrides_path", (dir / "pollen.toml").string()}}}
       };
     }

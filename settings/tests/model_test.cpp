@@ -56,6 +56,9 @@ namespace {
     TEST_CHECK(model.selectWidgetLayout("secondary", "group:tools", scope).empty());
     TEST_CHECK(!WidgetLink::parse("bars:[1,2,3]"));
     TEST_CHECK(!WidgetLink::parse("bars:["));
+    using desktop::ipc::PluginLink;
+    TEST_CHECK(PluginLink::parse(PluginLink{"a.b/recorder"}.page())->id == "a.b/recorder");
+    TEST_CHECK(!PluginLink::parse("plugins") && !PluginLink::parse("plugins:recorder"));
   }
 
   void widgetOverrides() {
