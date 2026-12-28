@@ -370,6 +370,7 @@
       "unknown-resolution": "Unknown resolution"
     },
     "home": {
+      "account-settings": "Account settings",
       "cards": {
         "battery": "Battery",
         "brightness": "Brightness",

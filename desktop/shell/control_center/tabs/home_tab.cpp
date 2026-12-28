@@ -664,6 +664,24 @@ std::unique_ptr<Flex> HomeTab::profileCard() {
   // The avatar stays circular whatever the interface rounding.
   avatar->setRadius(scaled(kAvatarSize) / 2);
   m_view.avatar.image->setRadius(scaled(kAvatarSize) / 2);
+  auto colors = Button::defaultPalette(ButtonVariant::Ghost);
+  colors.normal.label = clearColorSpec();
+  colors.hover.bg = colors.pressed.bg = fixedColorSpec({0, 0, 0, 0.5F});
+  colors.hover.label = colors.pressed.label = fixedColorSpec({1, 1, 1, 1});
+  auto edit = ui::button(
+      {.out = &m_view.avatarEdit,
+       .glyph = "pencil",
+       .glyphSize = scaled(control_center::kActionGlyphSize),
+       .customPalette = colors,
+       .tooltip = i18n::tr("control-center.home.account-settings"),
+       .padding = 0,
+       .width = scaled(kAvatarSize),
+       .height = scaled(kAvatarSize),
+       .onClick = [] { PanelManager::instance().openSettingsWindow("profile"); }}
+  );
+  edit->setRadius(scaled(kAvatarSize) / 2);
+  edit->setParticipatesInLayout(false);
+  avatar->addChild(std::move(edit));
   auto profile = ui::row(
       {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)}, std::move(avatar),
       ui::column(
@@ -793,6 +811,9 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
       const float inset = (level.slider->height() - level.icon->height()) * 0.5F;
       level.icon->setPosition(Style::rtl() ? level.slider->width() - inset - level.icon->width() : inset, inset);
     }
+  }
+  if (view.avatarEdit) {
+    view.avatarEdit->layout(renderer);
   }
   if (view.preview) {
     layoutClock(renderer);

@@ -82,6 +82,7 @@ private:
     Label* uptime = nullptr;
     std::array<Label*, 3> usage{};
     Picture avatar;
+    Button* avatarEdit = nullptr;
     Picture art;
     Label* title = nullptr;
     Label* artist = nullptr;
