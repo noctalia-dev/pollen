@@ -22,6 +22,8 @@ namespace greeter::manager {
   };
 
   std::optional<Identity> identity(std::string_view name);
+  // A well-formed name that belongs to no account (greeter-manager).
+  bool unknownAccount(std::string_view name);
 
   // The worker retains the same PAM transaction from the first prompt until logout.
   class PamSession {

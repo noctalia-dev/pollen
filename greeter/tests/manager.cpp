@@ -156,6 +156,9 @@ int main(int argc, char** argv) {
   TEST_CHECK(!manager::identity("../account"));
   TEST_CHECK(!manager::identity("user\nname"));
   TEST_CHECK(!manager::identity(std::string_view{"user\0other", 10}));
+  TEST_CHECK(manager::unknownAccount("pollen-no-such-account"));
+  TEST_CHECK(!manager::unknownAccount("root"));
+  TEST_CHECK(!manager::unknownAccount("../account"));
 
   requiredPolicies();
   // Even a permissive fallback must not authorize a missing or writable login policy.
