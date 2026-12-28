@@ -119,6 +119,7 @@ _toolkit_sources = files(
   'core/files/file_watcher.cpp',
   'core/files/resource_paths.cpp',
   'core/files/xdg_data_dirs.cpp',
+  'core/glib_poll_source.cpp',
   'core/inotify/inotify.cpp',
   'core/input/key_chord.cpp',
   'core/input/keybind_matcher.cpp',

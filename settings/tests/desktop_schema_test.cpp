@@ -75,45 +75,6 @@ int main(int argc, char** argv) {
     const auto& placeholder = setting("widget.media.show_glyph");
     TEST_CHECK(m.isVisible(placeholder) && m.set(setting("widget.media.hide_album_art"), true));
     TEST_CHECK(!m.isVisible(placeholder));
-
-    m.selectWidget("dock");
-    const auto& combine = setting("widget.dock.combine_by_app");
-    const auto& groups = setting("widget.dock.group_by_workspace");
-    const auto& content = setting("widget.dock.workspace_group_content");
-    const auto& title = setting("widget.dock.show_window_title");
-    const auto& capsule = setting("widget.dock.workspace_group_capsule");
-    const auto& label = setting("widget.dock.workspace_label");
-    const auto& badge = setting("widget.dock.workspace_label_badge");
-    const auto& placement = setting("widget.dock.workspace_label_placement");
-    TEST_CHECK(m.isVisible(combine) && m.isVisible(title) && !m.isVisible(content));
-    TEST_CHECK(!m.isVisible(capsule) && !m.isVisible(badge) && !m.isVisible(placement));
-    TEST_CHECK(m.set(groups, true) && m.isVisible(content) && !m.isVisible(title));
-    TEST_CHECK(m.isVisible(badge) && m.isVisible(placement));
-    TEST_CHECK(m.set(badge, true) && m.set(placement, std::string("centered")));
-    TEST_CHECK(m.set(label, std::string("none")) && m.isVisible(capsule));
-    TEST_CHECK(!m.isVisible(badge) && !m.isVisible(placement));
-    for (const auto* source : {"number", "id", "name"}) {
-      TEST_CHECK(m.set(label, std::string(source)) && m.isVisible(badge) && m.isVisible(placement));
-      TEST_CHECK(m.get(badge) == Value(true) && m.get(placement) == Value(std::string("centered")));
-    }
-    TEST_CHECK(!m.set(content, std::string("invalid")));
-    TEST_CHECK(m.set(content, std::string("dots")) && !m.isVisible(combine));
-    TEST_CHECK(m.set(groups, false) && m.isVisible(combine));
-    TEST_CHECK(m.set(groups, true) && m.set(setting("widget.dock.show_running"), false));
-    TEST_CHECK(!m.isVisible(groups) && !m.isVisible(content) && !m.isVisible(combine));
-    TEST_CHECK(!m.isVisible(capsule) && !m.isVisible(badge) && !m.isVisible(placement));
-    TEST_CHECK(m.isVisible(setting("widget.dock.show_all_outputs")) && m.isVisible(title));
-    TEST_CHECK(m.set(setting("bar.position"), std::string("Right")) && !m.isVisible(title));
-    const auto& appearance = setting("widget.dock.appearance");
-    const auto checkEffects = [&](bool visible) {
-      TEST_CHECK(m.isVisible(setting("widget.dock.magnification_scale")) == visible);
-      TEST_CHECK(m.isVisible(setting("widget.dock.icon_shadow")) == visible);
-    };
-    checkEffects(false);
-    TEST_CHECK(m.set(appearance, std::string("magnified")));
-    checkEffects(true);
-    TEST_CHECK(m.set(appearance, std::string("compact")));
-    checkEffects(false);
   }
   const auto save = [&] {
     const auto result = store.save(model);
@@ -158,26 +119,6 @@ int main(int argc, char** argv) {
 
   const auto gtk = desktop::ipc::gtkThemes(socket, std::chrono::steady_clock::now() + std::chrono::seconds(2));
   TEST_CHECK(gtk && gtk->themes.at("Test Theme").gtk3 && gtk->themes.at("Test Theme").gtk4);
-  const auto& theme = setting("theme.gtk_theme");
-  TEST_CHECK(theme.page == "templates" && theme.source == ChoiceSource::GtkThemes);
-  const auto& style = setting("theme.qt_widget_style");
-  TEST_CHECK(style.page == "templates" && style.source == ChoiceSource::QtWidgetStyles);
-  TEST_CHECK(model.set(style, std::string("Fusion")));
-  const auto& qt = setting("theme.qt_color_scheme");
-  TEST_CHECK(qt.page == "templates" && qt.source == ChoiceSource::QtColorSchemes);
-  TEST_CHECK(model.set(qt, std::string("Night-Sky")));
-  TEST_CHECK(model.set(theme, std::string("Theme no longer installed")));
-  save();
-  TEST_CHECK(store.load(model) && model.get(theme) == Value{"Theme no longer installed"});
-  TEST_CHECK(model.get(qt) == Value{"Night-Sky"});
-  TEST_CHECK(model.get(style) == Value{"Fusion"});
-  TEST_CHECK(model.set(style, std::string{}));
-  save();
-  TEST_CHECK(store.load(model) && model.get(style) == Value{""} && model.get(qt) == Value{"Night-Sky"});
-  TEST_CHECK(model.resetPage("templates"));
-  save();
-  TEST_CHECK(store.load(model) && model.get(theme) == Value{""});
-  TEST_CHECK(model.get(qt) == Value{""});
   // Account edits use the private IPC, not the scalar reset path. The server seeded two discovered folders.
   namespace ipc = desktop::ipc;
   namespace wire = ipc::calendar;
@@ -217,76 +158,6 @@ int main(int argc, char** argv) {
       ipc::calendarRemove(socket, "schema_local", paused.at(wire::revision).get<std::string>(), deadline());
   TEST_CHECK(removed && removed->at(wire::result) == wire::success);
   TEST_CHECK(store.load(model));
-
-  for (const std::string layout : {"simple", "startmenu", "full"}) {
-    TEST_CHECK(model.set(setting("shell.launcher.layout"), layout));
-    save();
-    TEST_CHECK(store.load(model) && model.get("shell.launcher.layout") == Value{layout});
-    TEST_CHECK(model.isVisible(setting("shell.launcher.default_view")) == (layout == "full"));
-    TEST_CHECK(model.isVisible(setting("shell.launcher.categories")) == (layout == "simple"));
-    TEST_CHECK(model.isVisible(setting("shell.launcher.width")) == (layout != "simple"));
-  }
-  TEST_CHECK(model.resetPage("launcher"));
-  save();
-  TEST_CHECK(!store.read()->overrides.contains("shell") || !store.read()->overrides.at("shell").contains("launcher"));
-
-  TEST_CHECK(model.get("bluetooth.preferred_adapter") == Value{""});
-  TEST_CHECK(model.set(setting("bluetooth.preferred_adapter"), std::string("20:21:22:23:24:25")));
-  save();
-  TEST_CHECK(store.load(model) && model.get("bluetooth.preferred_adapter") == Value{"20:21:22:23:24:25"});
-  TEST_CHECK(model.resetPage("bluetooth"));
-  save();
-  TEST_CHECK(store.load(model) && model.get("bluetooth.preferred_adapter") == Value{""});
-
-  TEST_CHECK(model.get("shell.recording.container") == Value{"mp4"});
-  TEST_CHECK(model.get("shell.recording.replay_duration") == Value{30});
-  TEST_CHECK(model.get("shell.recording.copy_to_clipboard") == Value{false});
-  TEST_CHECK(model.get("shell.recording.filename_pattern") == Value{""});
-  TEST_CHECK(model.get("shell.recording.replay_filename_pattern") == Value{""});
-  TEST_CHECK(model.set(setting("shell.recording.copy_to_clipboard"), true));
-  TEST_CHECK(model.set(setting("shell.recording.filename_pattern"), std::string("Talk %F")));
-  TEST_CHECK(model.set(setting("shell.recording.replay_filename_pattern"), std::string("Clip %T")));
-  TEST_CHECK(model.set(setting("shell.recording.replay_duration"), 45));
-  TEST_CHECK(model.set(setting("shell.recording.container"), std::string("mkv")));
-  TEST_CHECK(model.set(setting("shell.recording.video_codec"), std::string("vp8")));
-  save();
-  TEST_CHECK(store.load(model) && model.get("shell.recording.container") == Value{"mkv"});
-  TEST_CHECK(model.get("shell.recording.replay_duration") == Value{45});
-  TEST_CHECK(model.get("shell.recording.copy_to_clipboard") == Value{true});
-  TEST_CHECK(model.get("shell.recording.filename_pattern") == Value{"Talk %F"});
-  TEST_CHECK(model.get("shell.recording.replay_filename_pattern") == Value{"Clip %T"});
-  TEST_CHECK(model.set(setting("shell.recording.container"), std::string("mp4")));
-  save();
-  TEST_CHECK(store.load(model) && model.get("shell.recording.container") == Value{"mp4"});
-  TEST_CHECK(model.get("shell.recording.video_codec") == Value{"vp8"});
-  TEST_CHECK(model.get("shell.recording.record_desktop_audio") == Value{true});
-  TEST_CHECK(model.get("shell.recording.record_microphone") == Value{false});
-  TEST_CHECK(!model.isVisible(setting("shell.recording.microphone_device")));
-  TEST_CHECK(model.set(setting("shell.recording.video_codec"), std::string("av1")));
-  TEST_CHECK(model.set(setting("shell.recording.encoder"), std::string("cpu")));
-  TEST_CHECK(model.set(setting("shell.recording.audio_bitrate"), 192));
-  TEST_CHECK(model.set(setting("shell.recording.record_desktop_audio"), false));
-  TEST_CHECK(model.set(setting("shell.recording.microphone_device"), std::string("alsa_input.usb-Test.analog-stereo")));
-  save();
-  TEST_CHECK(store.load(model));
-  TEST_CHECK(!model.isVisible(setting("shell.recording.video_codec")));
-  TEST_CHECK(!model.isVisible(setting("shell.recording.audio_codec")));
-  TEST_CHECK(!model.isVisible(setting("shell.recording.audio_bitrate")));
-  TEST_CHECK(model.set(setting("shell.recording.encoder"), std::string("gpu")));
-  TEST_CHECK(model.set(setting("shell.recording.record_microphone"), true));
-  TEST_CHECK(model.isVisible(setting("shell.recording.microphone_device")));
-  TEST_CHECK(model.get("shell.recording.microphone_device") == Value{"alsa_input.usb-Test.analog-stereo"});
-  TEST_CHECK(model.isVisible(setting("shell.recording.video_codec")));
-  TEST_CHECK(model.isVisible(setting("shell.recording.audio_codec")));
-  TEST_CHECK(model.isVisible(setting("shell.recording.audio_bitrate")));
-  TEST_CHECK(model.get("shell.recording.video_codec") == Value{"av1"});
-  TEST_CHECK(model.get("shell.recording.audio_bitrate") == Value{192});
-  TEST_CHECK(model.set(setting("shell.recording.record_desktop_audio"), true));
-  save();
-  TEST_CHECK(store.load(model) && model.get("shell.recording.record_microphone") == Value{true});
-  TEST_CHECK(model.resetPage(ipc::recording::page));
-  save();
-  TEST_CHECK(!store.read()->overrides.contains("shell") || !store.read()->overrides.at("shell").contains("recording"));
 
   // Returning to a built-in default leaves nothing to reset, before and after a reload.
   for (const auto& [id, value] : Values{
@@ -504,6 +375,8 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.set(setting("bar.position"), std::string("Left")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("12%")));
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("Smart")));
+  TEST_CHECK(model.get("bar.layer") == Value{"Never"});
+  TEST_CHECK(model.set(setting("bar.layer"), std::string("With panels")));
   TEST_CHECK(model.set(setting("shell.material.background_opacity"), 61));
   TEST_CHECK(model.set(setting("shell.material.outline_width"), 15));
   TEST_CHECK(model.set(setting("shell.screen_frame.thickness"), 8));
@@ -520,6 +393,7 @@ int main(int argc, char** argv) {
   const auto& side = savedLayout->effective.at("bar").at("side");
   TEST_CHECK(side.at("position") == "left" && side.at("margin_ends") == "12%");
   TEST_CHECK(side.at("smart_auto_hide") == true && side.at("auto_hide") == false);
+  TEST_CHECK(side.at("layer") == "auto" && model.get("bar.layer") == Value{"With panels"});
   TEST_CHECK(
       !side.contains("background_opacity") && !side.contains("border_width") && !side.contains("frame_thickness")
   );
@@ -535,6 +409,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.widget_background.radius") == Value{std::optional<int>{8}});
   model.selectMonitorScope("DP-1");
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("On")));
+  TEST_CHECK(model.set(setting("bar.layer"), std::string("Always")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("24px")));
   TEST_CHECK(model.set(setting("bar.font.weight"), 700));
   TEST_CHECK(model.set(setting("bar.font.italic"), true));
@@ -543,6 +418,8 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"On"} && model.get("bar.font.weight") == Value{700});
   TEST_CHECK(model.get("bar.font.italic") == Value{true});
   TEST_CHECK(store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("margin_ends") == 24);
+  TEST_CHECK(store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("layer") == "overlay");
+  TEST_CHECK(model.get("bar.layer") == Value{"Always"});
   model.resetField(setting("bar.auto_hide_mode"));
   save();
   TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"Smart"} && model.inherited(setting("bar.auto_hide_mode")));

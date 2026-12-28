@@ -11,6 +11,7 @@
 #include "config/interface_settings.h"
 #include "config/output_config_resolve.h"
 #include "config/override_table.h"
+#include "config/plugin_widget_settings.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/config_sections.h"
 #include "config/schema/engine.h"
@@ -30,8 +31,10 @@
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/gtk.h"
+#include "scripting/plugin_i18n.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_manifest.h"
+#include "scripting/plugin_registry.h"
 #include "shell/bar/widget_gesture_defaults.h"
 #include "shell/bar/widgets/dock/definition.h"
 #include "shell/bar/widgets/dock/geometry.h"
@@ -788,6 +791,31 @@ namespace {
     return result;
   }
 
+  // What [plugin_settings] accepts for each enabled plugin, in the shape of widgetTypesJson.
+  json pluginTypesJson(const Config& config) {
+    auto result = json::array();
+    const auto& registry = scripting::PluginRegistry::instance();
+    for (const auto& id : config.plugins.enabled) {
+      const auto* manifest = registry.findManifest(id);
+      const auto dir = registry.findPluginDir(id);
+      if (manifest == nullptr || !dir) {
+        continue;
+      }
+      scripting::PluginTranslationCatalog translations;
+      translations.load(*dir);
+      auto fields = json::array();
+      for (const auto& spec : settings::pluginSettingSpecs(*manifest, &translations)) {
+        fields.push_back(widgetFieldJson(spec, config, nullptr));
+      }
+      if (!fields.empty()) {
+        result.push_back(
+            {{"type", id}, {"label", manifest->name}, {"icon", manifest->icon}, {"fields", std::move(fields)}}
+        );
+      }
+    }
+    return result;
+  }
+
   namespace actions = pollen::desktop::ipc::widget_actions;
 
   nlohmann::json widgetActionsJson(const Config& config, const std::vector<settings::WidgetTypeInfo>& widgets) {
@@ -909,6 +937,7 @@ nlohmann::json ConfigService::configDumpJson(const UPowerService* upower) const 
     kLog.warn("cannot resolve bar settings before overrides: {}", e.what());
   }
   dump["widget_types"] = widgetTypesJson(widgetTypes, m_config, upower);
+  dump["plugin_types"] = pluginTypesJson(m_config);
   return dump;
 }
 

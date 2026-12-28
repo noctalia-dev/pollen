@@ -1,7 +1,7 @@
 #include "browser/directory_model.h"
 #include "browser/entry_details.h"
+#include "core/glib_poll_source.h"
 #include "directory_fixture.h"
-#include "event_loop/glib_poll_source.h"
 #include "fs/gio_interop.h"
 #include "model/details_columns.h"
 #include "tests/test_check.h"

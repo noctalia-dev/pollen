@@ -5,10 +5,12 @@
 #include "calendar.h"
 #include "commands.h"
 #include "community_palettes_json.h"
+#include "community_plugins_json.h"
 #include "community_templates_json.h"
 #include "gtk_json.h"
 #include "ipc/exchange.h"
 #include "network_json.h"
+#include "plugin_id.h"
 #include "qt_json.h"
 #include "request.h"
 
@@ -22,6 +24,7 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <unordered_set>
 
 namespace pollen::desktop::ipc {
   namespace {
@@ -269,9 +272,10 @@ namespace pollen::desktop::ipc {
   }
 
   std::expected<community::TemplateCatalog, std::string>
-  communityTemplates(std::string_view socket, Deadline deadline) {
+  communityTemplates(std::string_view socket, Deadline deadline, bool refresh) {
     return queryObject<community::TemplateCatalog>(
-        socket, {{"cmd", cmd::communityTemplates}}, deadline, "Invalid community templates"
+        socket, {{"cmd", cmd::communityTemplates}, {community::kRefreshCatalog, refresh}}, deadline,
+        "Invalid community templates"
     );
   }
 
@@ -279,6 +283,63 @@ namespace pollen::desktop::ipc {
   communityTemplate(std::string_view socket, std::string_view id, Deadline deadline) {
     return queryObject<community::TemplateReview>(
         socket, {{"cmd", cmd::communityTemplate}, {community::kTemplateId, id}}, deadline, "Invalid community template"
+    );
+  }
+
+  std::expected<community::PluginCatalog, std::string>
+  pluginCatalog(std::string_view socket, Deadline deadline, std::optional<bool> refresh) {
+    json request{{"cmd", cmd::pluginCatalog}};
+    if (refresh) {
+      request[community::kRefreshCatalog] = *refresh;
+    }
+    constexpr auto invalid = "Invalid plugin catalog";
+    auto result = queryObject<community::PluginCatalog>(socket, request, deadline, invalid);
+    if (result) {
+      if ((result->state == community::State::Ready || result->state == community::State::Offline)
+          && result->catalogId.empty()) {
+        return std::unexpected(invalid);
+      }
+      std::unordered_set<std::string_view> ids;
+      for (const auto& plugin : result->plugins) {
+        if (!isValidPluginId(plugin.id) || plugin.name.empty() || !ids.insert(plugin.id).second) {
+          return std::unexpected(invalid);
+        }
+      }
+    }
+    return result;
+  }
+
+  Reply pluginChange(std::string_view socket, const community::PluginChange& change, Deadline deadline) {
+    json request = change;
+    request["cmd"] = cmd::pluginChange;
+    return query(socket, request, deadline, json::value_t::boolean, true);
+  }
+
+  std::expected<community::SourceReview, std::string> pluginSourcePreview(
+      std::string_view socket, std::string_view action, const community::PluginSource& source,
+      std::string_view reviewId, Deadline deadline
+  ) {
+    constexpr auto invalid = "Invalid plugin source review";
+    auto result = queryObject<community::SourceReview>(
+        socket,
+        {{"cmd", cmd::pluginSourcePreview},
+         {community::kSourceAction, action},
+         {community::kSourceRecord, source},
+         {community::kSourceReviewId, reviewId}},
+        deadline, invalid
+    );
+    if (result
+        && result->state != community::State::Failed
+        && (result->reviewId.empty() || (!reviewId.empty() && result->reviewId != reviewId))) {
+      return std::unexpected(invalid);
+    }
+    return result;
+  }
+
+  Reply pluginSourceCommit(std::string_view socket, std::string_view reviewId, Deadline deadline) {
+    return query(
+        socket, {{"cmd", cmd::pluginSourceCommit}, {community::kSourceReviewId, reviewId}}, deadline,
+        json::value_t::boolean, true
     );
   }
 

@@ -5,6 +5,7 @@
 #include "dbus/mpris/mpris_service.h"
 #include "idle/plugin_idle_watches.h"
 #include "pipewire/sound_player.h"
+#include "pollen-desktop-ipc/widget_link.h"
 #include "scripting/script_api_context.h"
 #include "scripting/umbriel_subscriptions.h"
 #include "shell/desktop/desktop_widgets_controller.h"
@@ -91,8 +92,8 @@ namespace script_api_wiring {
                                 const scripting::PluginLayerConfigPatch& patch
                             ) { layers.command(command, entryId, patch); });
 
-    api.setOpenPluginSettingsHook([&panels = shell.panels](const std::string&) {
-      panels.openSettingsWindow("plugins");
+    api.setOpenPluginSettingsHook([&panels = shell.panels](const std::string& pluginId) {
+      panels.openSettingsWindow(pollen::desktop::ipc::PluginLink{pluginId}.page());
     });
   }
 

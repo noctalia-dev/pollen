@@ -19,9 +19,9 @@
 
 SettingsController::SettingsController(
     PageContext& page, luciole::ViewPreferenceWriter& preferences, luciole::ThumbnailService& thumbnails,
-    std::function<void()> clearThumbnails
+    std::function<void(const luciole::BrowserSettings&, bool)> apply, std::function<void()> clearThumbnails
 )
-    : m_page(page), m_preferences(preferences), m_thumbnails(thumbnails),
+    : m_page(page), m_preferences(preferences), m_thumbnails(thumbnails), m_apply(std::move(apply)),
       m_clearThumbnails(std::move(clearThumbnails)) {}
 
 void SettingsController::preferencesChanged(const std::string& error) {
@@ -33,7 +33,7 @@ void SettingsController::preferencesChanged(const std::string& error) {
 void SettingsController::onFrame() {
   if (std::exchange(m_dirty, false)) {
     if (m_pending) {
-      m_page.applySettings(m_pending->browser, !m_error.empty());
+      m_apply(m_pending->browser, !m_error.empty());
     }
     if (m_view) {
       sync();

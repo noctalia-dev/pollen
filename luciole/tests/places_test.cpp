@@ -1,6 +1,6 @@
 #include "browser/places.h"
+#include "core/glib_poll_source.h"
 #include "core/timer_manager.h"
-#include "event_loop/glib_poll_source.h"
 #include "fs/atomic_file.h"
 #include "fs/gio_interop.h"
 #include "tests/test_check.h"

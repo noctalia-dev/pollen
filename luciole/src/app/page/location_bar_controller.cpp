@@ -5,6 +5,7 @@
 #include "app/page/menu_controller.h"
 #include "app/page/page_context.h"
 #include "app/page/reveal_controller.h"
+#include "app/page/view_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/location_presentation.h"
 #include "config/keybinds.h"
@@ -924,11 +925,11 @@ void LocationBarController::changeNameFilter(const std::string& text) {
   if (text == m_page.browser().searchQuery()) {
     return;
   }
-  m_page.resetFileView();
+  m_page.view().reset();
   m_page.browser().editSearchQuery(text);
 }
 void LocationBarController::toggleSearchScope() {
-  m_page.resetFileView();
+  m_page.view().reset();
   m_page.setSearchRecursive(!m_page.browser().searchRecursive());
   m_page.requestSync();
 }

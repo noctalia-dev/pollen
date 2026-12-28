@@ -100,7 +100,7 @@ namespace pollen {
   };
 
   // Where the model keeps a setting's value.
-  enum class Storage { Local, AppDefault, Desktop, Compositor, Motion, Entry, Output, Bar, Widget };
+  enum class Storage { Local, AppDefault, Desktop, Compositor, Motion, Entry, Output, Bar, Widget, Plugin };
 
   struct Domain {
     std::string id, icon;
@@ -128,7 +128,8 @@ namespace pollen {
     Login,
     Sound,
     Network,
-    Bluetooth
+    Bluetooth,
+    Plugins
   };
 
   struct Page {
@@ -205,10 +206,12 @@ namespace pollen {
     bool scratchpadName = false;  // Renaming retargets scratchpad references.
     bool bareSummary = false;     // Rule summaries show the value without the title.
     std::string placeholderKey;
-    std::string pairedWith, pairLabelKey; // Shown as one row or summary with this setting.
-    std::string inheritsFrom;             // Falls back to this setting while unset.
-    std::string fontFamilyFrom;           // Font weight: the family setting it applies to.
-    std::string widgetType, widgetKey, sectionLabel;
+    std::string pairedWith, pairLabelKey;            // Shown as one row or summary with this setting.
+    std::string inheritsFrom;                        // Falls back to this setting while unset.
+    std::string fontFamilyFrom;                      // Font weight: the family setting it applies to.
+    std::string togglesKey;                          // Adjacent toggles with the same key share a row of buttons.
+    std::string displayList;                         // Follows the active display unless this list names others.
+    std::string widgetType, widgetKey, sectionLabel; // A plugin setting's type is the plugin ID.
     std::shared_ptr<const WidgetField> widget;
     UmbrielCodec umbriel;
     DesktopCodec desktop;
@@ -357,6 +360,16 @@ namespace pollen {
       return std::forward<Self>(self);
     }
 
+    template <class Self> Self&& shareRow(this Self&& self, std::string labelKey) {
+      self.togglesKey = std::move(labelKey);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& orDisplaysIn(this Self&& self, std::string list) {
+      self.displayList = std::move(list);
+      return std::forward<Self>(self);
+    }
+
     template <class Self> Self&& showWhen(this Self&& self, std::string key) {
       self.visibleWhen.push_back(Condition::whenTrue(std::move(key)));
       return std::forward<Self>(self);
@@ -380,7 +393,7 @@ namespace pollen {
           || storage == Storage::Motion;
     }
     bool usesDesktop() const {
-      return storage == Storage::Desktop || storage == Storage::Motion || surface() || storage == Storage::Widget;
+      return storage == Storage::Desktop || storage == Storage::Motion || surface() || widget;
     }
     bool persistent() const { return usesDesktop() || usesUmbriel(); }
     bool placeholder() const { return storage == Storage::Local; }

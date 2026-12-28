@@ -1,4 +1,4 @@
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/gio_interop.h"
 #include "operations/history/copy_receipt.h"
 #include "operations/history/move_receipt.h"
@@ -718,6 +718,31 @@ namespace {
       TEST_CHECK(provider.retryable() == 0);
     }
   }
+  // Temporary data that cannot be removed does not make a finished move look unfinished.
+  void leftovers(const Location& root, const fs::path& path) {
+    if (!root.isNative() || ::geteuid() == 0) {
+      return;
+    }
+    fs::create_directories(path / "source");
+    fs::create_directories(path / "destination/item/locked");
+    write(path / "source/item", "incoming");
+    write(path / "destination/item/locked/file", "previous");
+    fs::permissions(path / "destination/item/locked", fs::perms::owner_read | fs::perms::owner_exec);
+    ProviderTransfer provider({{root.child("source").child("item")}, root.child("destination"), TransferAction::Move});
+    std::atomic<std::uint64_t> bytes{0};
+    std::atomic<std::size_t> completed{0};
+    const auto result = provider.run({}, bytes, completed, [](const auto&) { return Replace; }, nullptr, false);
+    for (const auto& entry : fs::directory_iterator(path / "destination")) {
+      if (entry.path().filename() != "item") {
+        TEST_CHECK(result.front().error && result.front().error->message.contains(entry.path().filename().native()));
+        fs::permissions(entry.path() / "previous/locked", fs::perms::owner_all);
+        fs::remove_all(entry.path());
+      }
+    }
+    TEST_CHECK(result.front().outcome == Moved && result.front().error);
+    TEST_CHECK(!fs::exists(path / "source/item") && read(path / "destination/item") == "incoming");
+    TEST_CHECK(provider.retryable() == 0);
+  }
   void lostMergeReply(const Location& remote, const fs::path& backend, const fs::path& arm, unsigned variant) {
     TEST_CHECK(variant < 5);
     fs::create_directories(backend / "source/tree");
@@ -793,6 +818,7 @@ namespace {
     mergeGuards(remote.child("merge-guards"), backend / "merge-guards");
     mergeRetry(remote.child("merge-retry"), backend / "merge-retry");
     mergeDiscard(remote.child("merge-discard"), backend / "merge-discard");
+    leftovers(remote.child("leftovers"), backend / "leftovers");
   }
 } // namespace
 int main(int argc, char* argv[]) {

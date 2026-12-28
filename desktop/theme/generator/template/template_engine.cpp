@@ -6,7 +6,6 @@
 #include "system/process/process.h"
 #include "theme/generator/color.h"
 #include "theme/generator/hook_runner.h"
-#include "theme/generator/kde_color_scheme.h"
 #include "theme/generator/material/dynamic_scheme.h"
 #include "theme/generator/template/template_filters.h"
 #include "theme/palette.h"

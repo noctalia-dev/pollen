@@ -18,10 +18,6 @@ category = "system"
 name = "Qt"
 category = "system"
 
-[catalog.umbriel]
-name = "Umbriel"
-category = "system"
-
 [templates.gtk3]
 input_path = "./gtk/gtk3.css"
 output_path = "$XDG_CONFIG_HOME/gtk-3.0/pollen-theme.css"
@@ -42,6 +38,7 @@ output_path = "$XDG_CONFIG_HOME/luciole/colors.toml"
 input_path = "./qt/kcolorscheme.colors"
 output_path = "$XDG_DATA_HOME/color-schemes/pollen-theme.colors"
 
+# Always applied, so the catalog of optional templates leaves it out.
 [templates.umbriel]
 input_path = "./umbriel/umbriel.toml"
 output_path = "$XDG_CONFIG_HOME/umbriel/pollen-theme.toml"

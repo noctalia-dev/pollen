@@ -34,7 +34,8 @@ function fail(message) {
 }
 
 async function confirm(question) {
-  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  // stderr keeps stdout clean for pipes such as `| jq`.
+  const prompt = createInterface({ input: process.stdin, output: process.stderr });
   const aborted = () => fail('\nAborted.');
   prompt.once('close', aborted);
   const answer = await prompt.question(`${question} [y/N] `);
@@ -45,11 +46,19 @@ async function confirm(question) {
   }
 }
 
+function formatJson(body) {
+  try {
+    return JSON.stringify(JSON.parse(body), null, 2);
+  } catch {
+    return body;
+  }
+}
+
 async function request(url, options) {
   const response = await fetch(url, options).catch((error) => fail(`error: ${error.cause?.message ?? error.message}`));
   const body = await response.text();
   if (!response.ok) {
-    fail(`error: HTTP ${response.status}\n${body}`);
+    fail(`error: HTTP ${response.status}\n${formatJson(body)}`);
   }
   return body;
 }
@@ -85,11 +94,12 @@ async function push(name, project, { lang, overwrite }) {
   }
   const target = `${server}/api/projects/${name}/push${overwrite ? '?overwrite=true' : ''}`;
   await confirm(`Push ${Object.keys(locales).sort().join(', ')} to ${target}?`);
-  console.log(await request(target, {
+  const body = await request(target, {
     method: 'POST',
     headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(locales),
-  }));
+  });
+  console.log(formatJson(body));
 }
 
 // The server's keys become file names, so the whole response is checked before anything is written.

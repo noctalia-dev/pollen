@@ -5,6 +5,7 @@
 #include "config/schema/engine.h"
 #include "pollen-desktop-ipc/gtk.h"
 #include "pollen-desktop-ipc/qt.h"
+#include "theme/template_reload.h"
 
 #include <algorithm>
 #include <string>
@@ -210,7 +211,21 @@ namespace pollen::desktop::config::schema {
           ),
           field(&UserTemplate::preHook, "pre_hook"),
           field(&UserTemplate::postHook, "post_hook"),
-          field(&UserTemplate::postAction, "post_action"),
+          custom<UserTemplate>(
+              "reload",
+              [](const toml::table& tbl, UserTemplate& out, std::string_view parentPath, Diagnostics& diag) {
+                if (const auto* node = tbl.get("reload")) {
+                  out.reload = theme::parseTemplateReload(*node);
+                  if (!out.reload) {
+                    diag.error(
+                        joinPath(parentPath, "reload"),
+                        "expected a process and reload signal or a command array with an optional process"
+                    );
+                  }
+                }
+              },
+              [](toml::table& tbl, const UserTemplate& in) { theme::writeTemplateReload(tbl, in.reload); }
+          ),
           field(&UserTemplate::index, "index"),
           field(&UserTemplate::hookAsync, "hook_async"),
       };
@@ -223,6 +238,7 @@ namespace pollen::desktop::config::schema {
           field(&ThemeConfig::TemplatesConfig::builtinIds, "builtin_ids"),
           field(&ThemeConfig::TemplatesConfig::enableCommunityTemplates, "enable_community_templates"),
           field(&ThemeConfig::TemplatesConfig::communityIds, "community_ids"),
+          field(&ThemeConfig::TemplatesConfig::reloadApprovals, "reload_approvals"),
           customColorsField(),
           namedMap<ThemeConfig::TemplatesConfig, UserTemplate>(
               &ThemeConfig::TemplatesConfig::userTemplates, "user", userTemplateSchema(),

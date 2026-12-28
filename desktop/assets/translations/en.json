@@ -244,8 +244,8 @@
       "copy": "Copy",
       "cut": "Cut",
       "delete-item": "Delete item",
-      "image-action": "Open image in external tool",
       "keep-pinned": "Keep pinned",
+      "open-image": "Open image",
       "paste": "Paste",
       "pin": "Pin item",
       "unpin": "Unpin item"
@@ -269,6 +269,7 @@
       "title": "Clipboard item"
     },
     "filter-placeholder": "Search clipboard…",
+    "open-image-failed": "Could not open the image",
     "preview": {
       "color-title": "Color",
       "empty-text-payload": "No text to preview",
@@ -316,7 +317,7 @@
       "address": "Address",
       "auto-reconnect": "Auto-reconnect",
       "enter-code": "Enter code",
-      "no-devices": "No devices found. Start scanning to discover nearby Bluetooth devices.",
+      "no-devices": "No devices found",
       "off": "Bluetooth is off",
       "pair": "Pair",
       "pair-title": "Pair {device}",
@@ -331,6 +332,7 @@
       },
       "reject": "Reject",
       "rfkill-blocked": "Bluetooth is blocked by the system. Turn it on to clear the block.",
+      "searching": "Looking for devices…",
       "sections": {
         "available": "Available",
         "paired": "Paired"
@@ -357,7 +359,8 @@
       "connected": "Connected",
       "disconnect": "Disconnect",
       "forget": "Forget",
-      "scan": "Scan again"
+      "scan": "Scan again",
+      "turn-on": "Turn on"
     },
     "display": {
       "no-displays": "No active displays",
@@ -367,6 +370,7 @@
       "unknown-resolution": "Unknown resolution"
     },
     "home": {
+      "account-settings": "Account settings",
       "cards": {
         "battery": "Battery",
         "brightness": "Brightness",
@@ -435,7 +439,8 @@
       "phase2-auth": "Inner authentication",
       "priority": "Priority",
       "saved": "Saved",
-      "unavailable-detail": "Install and enable NetworkManager, wpa_supplicant, or iwd to manage networks from here.",
+      "searching": "Looking for networks…",
+      "unavailable-detail": "Install and enable NetworkManager, wpa_supplicant, or iwd to manage networks.",
       "unavailable-title": "Network service unavailable",
       "vpns": "VPNs",
       "wifi": "Wi-Fi",
@@ -1100,6 +1105,9 @@
       "body-incompatible": "{plugin} targets plugin API {version}; this Pollen Desktop supports API {oldest}–{current}.",
       "body-timeout": "{plugin} took too long to install.",
       "title": "Plugin not enabled"
+    },
+    "update-failed": {
+      "title": "Plugin not updated"
     }
   },
   "polkit": {
@@ -1426,7 +1434,8 @@
         "position": {
           "description": "Where the panel opens on the screen. Follow Bar opens it at the bar",
           "label": "Position"
-        }
+        },
+        "title": "Panel"
       }
     },
     "schema": {

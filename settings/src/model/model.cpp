@@ -46,7 +46,7 @@ namespace pollen {
     if (s.storage == Storage::Output) {
       return outputValue(s);
     }
-    if (s.storage == Storage::Widget) {
+    if (s.widget) {
       return widgetValue(s, false);
     }
     if (s.surface()) {
@@ -166,7 +166,7 @@ namespace pollen {
     if ((s.surface() || (s.storage == Storage::Widget && !m_barScope.empty())) && !editableScope()) {
       return false;
     }
-    if (s.surface() || s.storage == Storage::Widget) {
+    if (s.surface() || s.widget) {
       return barEdit(s) != BarEdit::Unsupported;
     }
     if (s.storage == Storage::Motion) {
@@ -215,6 +215,56 @@ namespace pollen {
       return false;
     }
     return (get(l) == nextLeft || state.set(l.id, nextLeft)) && (get(r) == nextRight || state.set(r.id, nextRight));
+  }
+
+  DisplayTarget Model::displayTarget(const Setting& follow) const {
+    if (std::get<bool>(get(follow))) {
+      return DisplayTarget::Active;
+    }
+    return std::get<StringList>(get(follow.displayList)).empty() ? DisplayTarget::All : DisplayTarget::Selected;
+  }
+
+  bool Model::setDisplayTarget(const Setting& follow, DisplayTarget target) {
+    const auto& list = setting(follow.displayList);
+    if (!supported(follow) || !supported(list)) {
+      return false;
+    }
+    auto displays = std::get<StringList>(get(list));
+    if (target == DisplayTarget::All) {
+      displays.clear();
+    } else if (target == DisplayTarget::Selected && displays.empty()) {
+      // An empty list means every display, so start with all of them turned on.
+      displays = outputNames();
+      if (displays.empty()) {
+        return false;
+      }
+    }
+    const Value active = target == DisplayTarget::Active, next = std::move(displays);
+    return (get(list) == next || state.set(list.id, next)) && (get(follow) == active || state.set(follow.id, active));
+  }
+
+  bool Model::setCommunityTemplate(const std::string& id, bool selected, std::string_view approval) {
+    const auto& apps = setting("theme.templates.community_ids");
+    const auto& reloads = setting("theme.templates.reload_approvals");
+    const auto prefix = id + ":";
+    if (!supported(apps) || !supported(reloads) || id.empty() || (!approval.empty() && !approval.starts_with(prefix))) {
+      return false;
+    }
+    auto ids = std::get<StringList>(get(apps));
+    auto tokens = std::get<StringList>(get(reloads));
+    std::erase_if(tokens, [&](const auto& token) { return token.starts_with(prefix); });
+    if (!selected) {
+      std::erase(ids, id);
+    } else {
+      if (!std::ranges::contains(ids, id)) {
+        ids.push_back(id);
+      }
+      if (!approval.empty()) {
+        tokens.emplace_back(approval);
+      }
+    }
+    return (std::get<StringList>(get(reloads)) == tokens || set(reloads, std::move(tokens)))
+        && (std::get<StringList>(get(apps)) == ids || set(apps, std::move(ids)));
   }
 
   bool Model::set(const Setting& s, Value value) {
@@ -316,8 +366,10 @@ namespace pollen {
     if (s.storage == Storage::Output) {
       return setOutput(s, std::move(value));
     }
-    if (s.storage == Storage::Widget) {
-      if (m_selectedWidget.empty() || s.widgetType != widgetType(m_selectedWidget) || !supported(s)) {
+    if (s.widget) {
+      if (!supported(s)
+          || (s.storage == Storage::Widget
+              && (m_selectedWidget.empty() || s.widgetType != widgetType(m_selectedWidget)))) {
         return false;
       }
       if (s.widget->input != WidgetField::Input::Plain && !s.widget->accepts(std::get<std::string>(value))) {
@@ -329,7 +381,7 @@ namespace pollen {
         resetWidgetField(s);
         return true;
       }
-      auto& widget = editWidget();
+      auto& widget = editWidget(s);
       widget.values[s.id] = std::move(value);
       widget.fields[s.id] = BarEdit::Set;
       return true;
@@ -388,7 +440,7 @@ namespace pollen {
     if (auto it = collections.find(s.page); it != collections.end()) {
       return it->second.changed();
     }
-    if (s.surface() || s.storage == Storage::Widget) {
+    if (s.surface() || s.widget) {
       const auto edit = barEdit(s);
       return edit == BarEdit::Saved || edit == BarEdit::Set;
     }
@@ -405,7 +457,7 @@ namespace pollen {
     if (s.scalar()) {
       state.reset(s.id);
       applyEffects(s);
-    } else if (s.storage == Storage::Widget) {
+    } else if (s.widget) {
       resetWidgetField(s);
     } else if (s.surface()) {
       resetSurfaceField(s);

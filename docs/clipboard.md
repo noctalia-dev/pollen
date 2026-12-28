@@ -19,6 +19,8 @@ When you copy a second item, the first one can still be in your clipboard histor
 3. Use the search field or arrow keys to find the item. Check the preview on the right.
 4. Press **Enter** or choose **Paste** below the preview.
 
+To see a picture at full size, select it and choose **Open image** below the preview. It opens in your default image app.
+
 Choose **Copy** to put the item on the clipboard for later. When automatic paste is off, **Enter** copies the item and the panel hides **Paste**. Use the app’s **Paste** command when you’re ready.
 
 ## Keep a useful entry

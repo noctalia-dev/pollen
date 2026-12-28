@@ -72,7 +72,7 @@ Run `pollen-theme --help` to see how to generate palettes and render templates f
 
 ## `[theme.templates]`
 
-Most built-in templates write a separate theme file. Umbriel reads `pollen-theme.toml` in its configuration folder, and your [Umbriel colors](borders.md#colors) take priority over it. The `luciole` template writes [`colors.toml`](luciole-colors.md) itself and replaces any changes you made there.
+Most built-in templates write a separate theme file. Pollen always writes [Umbriel’s colors](borders.md), whichever templates you choose. The `luciole` template writes [`colors.toml`](luciole-colors.md) itself and replaces any changes you made there.
 
 The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Enabling it leaves the selected scheme unchanged. An empty `theme.qt_color_scheme` inherits the scheme from `kdeglobals` in the XDG configuration directories.
 
@@ -93,9 +93,10 @@ The Pollen launcher uses new defaults immediately. Sign out and back in to updat
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `builtin_ids` | string array | `[]` | Built-in templates to apply. |
-| `community_ids` | string array | `[]` | IDs of community templates you trust. Pollen downloads and applies them, including their scripts and future updates. |
-| `enable_builtin_templates` | bool | `true` | Allow built-in templates to run. |
-| `enable_community_templates` | bool | `true` | Apply the selected community templates. Turning this off runs any cleanup commands and keeps your selection. |
+| `community_ids` | string array | `[]` | IDs of community templates to download, update and apply. |
+| `reload_approvals` | string array | `[]` | Automatic reload instructions you approved in Settings. If the instructions change, review them again to resume automatic reloads. |
+| `enable_builtin_templates` | bool | `true` | Allow the templates in `builtin_ids` to run. |
+| `enable_community_templates` | bool | `true` | Apply the selected community templates. Turning this off stops updates and keeps your selection and generated files. |
 
 ## `[theme.templates.user.<name>]`
 
@@ -105,6 +106,7 @@ Use a separate name for each template. Check `output_path` before enabling it. A
 | --- | --- | --- | --- |
 | `input_path` | string |  | File containing the template. |
 | `output_path` | string or string array |  | Where to write the result. |
+| `reload` | table |  | Reload the app after successful writes change the output, before `post_hook`. |
 | `post_hook` | string |  | Command to run after writing the file. |
 
 For the [Kitty example](../colors.md#use-the-desktop-font-and-colors-in-kitty), save `kitty.in` next to Pollen’s `config.toml` and add this entry to `config.toml`.
@@ -114,6 +116,10 @@ For the [Kitty example](../colors.md#use-the-desktop-font-and-colors-in-kitty), 
 input_path = "kitty.in"
 output_path = "$XDG_CONFIG_HOME/kitty/pollen.conf"
 ```
+
+To reload running Kitty instances, add `reload = { process = "kitty", signal = "SIGUSR1" }` to that entry. Only use `SIGUSR1`, `SIGUSR2` or `SIGHUP` when the app documents that signal for reloading. Pollen signals all your processes with that exact name.
+
+For apps with a reload command, use `reload = { process = "example", command = ["example", "reload"] }`. Omit `process` to run the command even when the app is closed. Pollen passes arguments literally without a shell. User templates run without the community approval prompt.
 
 ### Template variables
 

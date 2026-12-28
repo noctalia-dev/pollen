@@ -279,6 +279,61 @@ presentation = "card"
       };
       TEST_CHECK(std::ranges::contains(controls, expected));
     }
+    TEST_CHECK(dump.at("plugin_types").empty());
+    TEST_CHECK(parse(R"(
+[[setting]]
+key = "mode"
+type = "select"
+label_key = "mode"
+default = "remote"
+options = [{value = "remote", label_key = "remote"}, {value = "local", label_key = "mode"}]
+[[panel]]
+id = "panel"
+entry = "tile.luau"
+width = 300
+height = 200
+position = "center"
+[[panel.setting]]
+key = "mode"
+type = "string"
+label_key = "token"
+[[panel.setting]]
+key = "size"
+type = "int"
+label_key = "token"
+default = 2
+min = 1
+max = 4
+)"));
+    registry.scan();
+    // Writes are validated against the configured sources, not this registry.
+    config.addPluginSource({.kind = PluginSourceKind::Path, .name = "fixture", .location = root.string()});
+    config.setPluginEnabled("test/recorder", true);
+    const auto pluginTypes = config.configDumpJson().at("plugin_types");
+    TEST_CHECK(pluginTypes.size() == 1 && pluginTypes[0].at("type") == "test/recorder");
+    auto keys = json::array();
+    for (const auto& row : pluginTypes[0].at("fields")) {
+      TEST_CHECK(!row.at("label").get_ref<const std::string&>().starts_with("!!"));
+      TEST_CHECK(!row.at("section_label").get_ref<const std::string&>().starts_with("!!"));
+      keys.push_back(row.at("key"));
+    }
+    TEST_CHECK(
+        keys == json({"mode", "size", "panel_placement", "panel_position", "panel_layer", "panel_open_near_click"})
+    );
+    TEST_CHECK(pluginTypes[0].at("fields")[0].at("control") == "select");
+    TEST_CHECK(pluginTypes[0].at("fields")[3].at("default") == "center");
+    const auto write = [&](const json& set, const json& unset = nullptr) {
+      return config.applyOverridesJson(set, unset, false).has_value();
+    };
+    const auto& stored = config.config().plugins.pluginSettings;
+    TEST_CHECK(write({{"plugin_settings.test/recorder.mode", "local"}, {"plugin_settings.test/recorder.size", 3}}));
+    TEST_CHECK(std::get<std::string>(stored.at("test/recorder").at("mode")) == "local");
+    TEST_CHECK(!write({{"plugin_settings.test/recorder.size", 9}}));
+    TEST_CHECK(write({{"plugin_settings.test/recorder.size", 2}}));
+    TEST_CHECK(!stored.at("test/recorder").contains("size"));
+    TEST_CHECK(write(nullptr, json::array({"plugin_settings.test/recorder.mode"})));
+    TEST_CHECK(!stored.contains("test/recorder") || stored.at("test/recorder").empty());
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
     registry.setEnabledFilter(std::unordered_set<std::string>{});
     const auto disabled = config.configDumpJson();
     TEST_CHECK(std::ranges::none_of(disabled.at("widget_types"), isTile));

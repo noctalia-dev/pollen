@@ -309,6 +309,16 @@ public:
     m_hub.prepareDriveRemoval(root, std::move(done));
   }
   bool removalReady(const luciole::Location& root) const { return m_hub.removalReady(root); }
+  // Titles of the file jobs running anywhere in the application.
+  std::vector<std::string> runningTitles() const {
+    std::vector<std::string> titles;
+    for (auto& activity : m_hub.activities()) {
+      if (!activity.finished) {
+        titles.push_back(std::move(activity.title));
+      }
+    }
+    return titles;
+  }
   bool owns(const OperationJob& job) const { return m_hub.owner(job) == m_page; }
   // False once the page left its window (closed tab or pane, closed window): its dialogs close for good.
   bool attached() const { return m_hub.attached(m_page); }

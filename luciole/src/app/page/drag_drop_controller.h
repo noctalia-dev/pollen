@@ -27,6 +27,7 @@ namespace luciole {
 struct PointerEvent;
 class AnimationManager;
 class Box;
+class FilePane;
 class Flex;
 class Label;
 class LocationBarController;
@@ -36,6 +37,7 @@ class SidebarController;
 class TransferController;
 class VirtualGridView;
 class WaylandConnection;
+class ZoomController;
 
 // Dragging files and places: file drags handed to the compositor, place drags inside the page, the drag icon and
 // count, folder and pin drop targets, autoscroll near the edges, and drops that arrive from other windows or pages.
@@ -44,7 +46,8 @@ public:
   DragDropController(
       PageContext& page, WaylandConnection& connection, luciole::PinService& pins,
       TransferController& transferController, luciole::ThumbnailService& thumbnails, luciole::FileIconCache& icons,
-      luciole::MillerColumns& miller, SidebarController& sidebar, LocationBarController& locationBar
+      luciole::MillerColumns& miller, SidebarController& sidebar, LocationBarController& locationBar, FilePane& pane,
+      ZoomController& zoom
   );
 
   // True while a file or place drag runs.
@@ -136,6 +139,8 @@ private:
   luciole::MillerColumns& m_miller;
   SidebarController& m_sidebar;
   LocationBarController& m_locationBar;
+  FilePane& m_pane;
+  ZoomController& m_zoom;
   std::function<std::optional<std::pair<luciole::Location, LayoutRect>>(float, float)> m_foreignDrop;
   std::optional<Drag> m_drag;
   std::shared_ptr<const luciole::FileIconImage> m_dragArtwork;

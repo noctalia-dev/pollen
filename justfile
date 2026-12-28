@@ -89,9 +89,29 @@ run *args:
 banners:
     node settings/tools/generate-banners.js
 
-# Build and run the unit tests. Extra arguments go to meson test: `just test debug --suite desktop`.
-test m=mode *args: (_configured m)
-    shift; meson test -C "{{build_prefix}}{{m}}" --print-errorlogs "$@"
+# Build and run tests by suite or name: just test, just test desktop settings-model, just test asan session -v.
+test *args:
+    #!/usr/bin/env python3
+    import itertools, json, os, subprocess, sys
+    args = sys.argv[1:]
+    mode = args.pop(0) if args and args[0] in ("debug", "release", "asan") else {{quote(mode)}}
+    build = {{quote(build_prefix)}} + mode
+    # Regenerating first makes the test list include suites added since the last build.
+    for command in (["just", "_configured", mode], ["ninja", "-C", build, "--quiet", "build.ninja"]):
+        if code := subprocess.call(command):
+            sys.exit(code)
+    suites = {}
+    with open(f"{build}/meson-info/intro-tests.json") as file:
+        for test in json.load(file):
+            for suite in test["suite"]:
+                project, _, name = suite.partition(":")
+                suites.setdefault(name, []).append(f"{project}:{test['name']}")
+    # Meson runs the intersection of --suite and test names, and accepts unknown suites.
+    # Passing names runs every selection and rejects typos.
+    names = list(itertools.takewhile(lambda arg: not arg.startswith("-"), args))
+    options = args[len(names):]
+    selected = [test for name in names for test in suites.get(name, [name])]
+    os.execlp("meson", "meson", "test", "-C", build, "--print-errorlogs", *options, *selected)
 
 # clang-tidy over every component, or only the given files: `just lint toolkit/ui/style.cpp`.
 lint *files: (_configured mode)

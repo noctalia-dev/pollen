@@ -100,10 +100,8 @@ namespace pollen {
         {.id = "apps", .domain = "system", .icon = "folder", .extra = PageExtra::DefaultApps},
         {"startup", "system", "power"},
         {"clipboard", "system", "clipboard"},
-        {"plugins", "extensions", "puzzle"},
+        {.id = "plugins", .domain = "extensions", .icon = "puzzle", .extra = PageExtra::Plugins},
         {"plugin-sources", "extensions", "git-branch"},
-        // TODO: placeholder. The store lists nothing until pollen-desktop provides a plugin catalog.
-        {"plugin-store", "extensions", "building-store"},
     };
     return all;
   }
@@ -144,8 +142,8 @@ namespace pollen {
   }
 
   bool Page::inlineSection() const {
-    // Saved profiles supply the Network rows rather than catalog settings.
-    if (extra == PageExtra::Network) {
+    // These sections get their rows from Desktop rather than catalog settings.
+    if (extra == PageExtra::Network || extra == PageExtra::Plugins) {
       return true;
     }
     // Conditional rows may all disappear without changing the page's destination (model_test).
@@ -197,6 +195,9 @@ namespace pollen {
     };
     for (const auto& p : pages()) {
       auto context = p.summary() + " " + domain(p.domain).title();
+      if (p.extra == PageExtra::Plugins) {
+        context += " " + i18n::tr("settings.plugins.get");
+      }
       if (p.extra == PageExtra::Login) {
         context +=
             " greeter wallpaper " + i18n::tr("settings.login.match") + " " + i18n::tr("settings.login.description");
@@ -255,7 +256,7 @@ namespace pollen {
       }
     }
     for (const auto& s : settings()) {
-      if (s.id == "control_center.home_right" || (!umbrielEditable && s.usesUmbriel())) {
+      if (s.id == "control_center.home_right" || s.id == "plugins.enabled" || (!umbrielEditable && s.usesUmbriel())) {
         continue;
       }
       const auto& p = page(s.page);

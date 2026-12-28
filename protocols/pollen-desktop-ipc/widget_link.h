@@ -1,5 +1,7 @@
 #pragma once
 
+#include "plugin_id.h"
+
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -30,6 +32,20 @@ namespace pollen::desktop::ipc {
         return {};
       }
       return link;
+    }
+  };
+
+  struct PluginLink {
+    std::string id;
+    static constexpr std::string_view prefix = "plugins:";
+
+    std::string page() const { return std::string(prefix) + id; }
+
+    static std::optional<PluginLink> parse(std::string_view page) {
+      if (!page.starts_with(prefix) || !isValidPluginId(page.substr(prefix.size()))) {
+        return {};
+      }
+      return PluginLink{std::string(page.substr(prefix.size()))};
     }
   };
 } // namespace pollen::desktop::ipc

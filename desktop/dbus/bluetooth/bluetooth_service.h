@@ -108,6 +108,8 @@ public:
   bool rename(const std::string& devicePath, const std::string& name);
   void startDiscovery();
   void stopDiscovery();
+  // Also true between our request and BlueZ reporting the scan.
+  bool searching() const noexcept { return state().discovering || m_discoveryTimer.active(); }
 
   bool connect(const std::string& devicePath);
   bool disconnectDevice(const std::string& devicePath);

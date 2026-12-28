@@ -4,6 +4,7 @@
 #include "core/log.h"
 #include "net/api.h"
 #include "theme/gtk_extensions.h"
+#include "theme/template_reload.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -54,10 +55,10 @@ namespace pollen::desktop::theme {
             || md5.find_first_not_of("0123456789abcdefABCDEF") != std::string_view::npos
             || mode.size() != 4
             || mode.front() != '0'
-            || mode.find_first_not_of("01234567") != std::string_view::npos) {
+            || mode.find_first_not_of("0246") != std::string_view::npos) {
           return false;
         }
-        app.files.push_back({std::string(name), StringUtils::toLower(md5), ((mode[1] - '0') & 1) != 0});
+        app.files.push_back({std::string(name), StringUtils::toLower(md5)});
       }
       for (auto name : names) {
         for (auto pos = name.find('/'); pos != std::string_view::npos; pos = name.find('/', pos + 1)) {
@@ -75,33 +76,10 @@ namespace pollen::desktop::theme {
       return table[key].value_or(std::string_view{});
     }
 
-    bool validCommand(std::string_view command, const std::vector<std::string>& files) {
-      while (true) {
-        const auto start = command.find("{{");
-        if (start == std::string_view::npos) {
-          return true;
-        }
-        command.remove_prefix(start + 2);
-        const auto end = command.find("}}");
-        if (end == std::string_view::npos) {
-          return false;
-        }
-        const auto expr = StringUtils::trimView(command.substr(0, end));
-        command.remove_prefix(end + 2);
-        if (expr == "config_dir" && command.starts_with('/')) {
-          command.remove_prefix(1);
-          const auto name = command.substr(0, command.find_first_of("'\" \t\n\r;|&<>"));
-          if (!std::ranges::contains(files, name)) {
-            return false;
-          }
-        }
-      }
-    }
-
-    bool validFields(const toml::table& table, const std::vector<std::string>& files) {
+    bool validFields(const toml::table& table) {
       for (auto&& [key, value] : table) {
         const auto fieldName = key.str();
-        if (fieldName == "enabled" || fieldName == "hook_async") {
+        if (fieldName == "enabled") {
           if (!value.is_boolean()) {
             return false;
           }
@@ -120,29 +98,9 @@ namespace pollen::desktop::theme {
               return false;
             }
           }
-        } else if (fieldName == "input_path_modes" || fieldName == "output_path") {
+        } else if (fieldName == "input_path_modes" || fieldName == "output_path" || fieldName == "reload") {
           continue;
-        } else if (
-            fieldName == "pre_hook"
-            || fieldName == "post_hook"
-            || fieldName == "undo_hook"
-            || fieldName == "input_path_dynamic"
-            || fieldName == "output_path_dynamic"
-        ) {
-          const auto command = text(table, fieldName);
-          if (fieldName.ends_with("_hook") && value.is_string() && command.empty()) {
-            continue;
-          }
-          if (!nonempty(command) || !validCommand(command, files)) {
-            return false;
-          }
-        } else if (
-            fieldName == "requires_path"
-            || fieldName == "compare_to"
-            || fieldName == "input_path"
-            || fieldName == "post_action"
-            || fieldName == kGtkExtension
-        ) {
+        } else if (fieldName == "requires_path" || fieldName == "input_path" || fieldName == kGtkExtension) {
           if (!nonempty(text(table, fieldName))) {
             return false;
           }
@@ -156,7 +114,7 @@ namespace pollen::desktop::theme {
     bool readEntry(
         const toml::table& table, ipc::community::TemplateReview& review, std::string_view app, std::string_view id
     ) {
-      if (!nonempty(id) || !validFields(table, review.files)) {
+      if (!nonempty(id)) {
         return false;
       }
       const auto shipped = [&](std::string_view path) {
@@ -171,7 +129,7 @@ namespace pollen::desktop::theme {
         if (!modes || modes->size() != 2 || !shipped(text(*modes, "dark")) || !shipped(text(*modes, "light"))) {
           return false;
         }
-      } else if (input.empty() && !table.contains("input_path_dynamic")) {
+      } else if (input.empty()) {
         return false;
       }
 
@@ -182,9 +140,7 @@ namespace pollen::desktop::theme {
         if (!isGtkTemplate(toolkit) || !safeTemplateId(id) || !input.ends_with(".css")) {
           return false;
         }
-        for (auto field :
-             {"output_path", "output_path_dynamic", "pre_hook", "post_hook", "undo_hook", "post_action",
-              "requires_path", "hook_async"}) {
+        for (auto field : {"output_path", "requires_path", "reload"}) {
           if (table.contains(field)) {
             return false;
           }
@@ -204,25 +160,66 @@ namespace pollen::desktop::theme {
       } else if (table.contains("output_path")) {
         entry.outputs.emplace_back(text(table, "output_path"));
       }
-      if (!std::ranges::all_of(entry.outputs, nonempty)
-          || (entry.outputs.empty() && !table.contains("output_path_dynamic"))) {
+      if (entry.outputs.empty() || !std::ranges::all_of(entry.outputs, nonempty)) {
         return false;
       }
-      if (table.contains("post_action")) {
-        if (text(table, "post_action") != ipc::community::kFirefoxTheme || entry.outputs.size() != 1) {
+      entry.requiresPath = text(table, "requires_path");
+      return true;
+    }
+    // Bind permission to the exact process, signal and argument boundaries, not the downloaded revision.
+    bool reviewReloads(const toml::table& entries, std::string_view id, ipc::community::TemplateReview& review) {
+      nlohmann::json actions = nlohmann::json::object();
+      for (const auto& [name, node] : entries) {
+        const auto* table = node.as_table();
+        if (!table || !validFields(*table)) {
           return false;
         }
-        review.unsupported = ipc::community::kFirefoxTheme;
+        const auto* reload = table->get("reload");
+        if (!reload) {
+          continue;
+        }
+        const auto parsed = parseTemplateReload(*reload);
+        if (!parsed || table->contains(kGtkExtension)) {
+          return false;
+        }
+        if (!(*table)["enabled"].value_or(true)) {
+          continue;
+        }
+        auto& action = actions[name.str()];
+        if (!parsed->process.empty()) {
+          action["process"] = parsed->process;
+        }
+        if (!parsed->signal.empty()) {
+          action["signal"] = parsed->signal;
+        } else {
+          action["command"] = parsed->command;
+        }
       }
-      entry.requiresPath = text(table, "requires_path");
-      entry.inputPathDynamic = text(table, "input_path_dynamic");
-      entry.outputPathDynamic = text(table, "output_path_dynamic");
-      entry.preHook = text(table, "pre_hook");
-      entry.postHook = text(table, "post_hook");
-      entry.undoHook = text(table, "undo_hook");
+      if (!actions.empty()) {
+        review.reloadApproval = std::string(id) + ":" + actions.dump();
+        for (auto& entry : review.entries) {
+          if (auto it = actions.find(entry.id); it != actions.end()) {
+            entry.reload = it->dump();
+          }
+        }
+      }
       return true;
     }
   } // namespace
+
+  bool prepareCommunityTemplate(toml::table& root, std::string_view id, const std::vector<std::string>& approvals) {
+    auto* entries = root["templates"].as_table();
+    ipc::community::TemplateReview review;
+    if (!entries || !reviewReloads(*entries, id, review)) {
+      return false;
+    }
+    if (!std::ranges::contains(approvals, review.reloadApproval)) {
+      for (auto&& [key, node] : *entries) {
+        node.as_table()->erase("reload");
+      }
+    }
+    return true;
+  }
 
   bool safeTemplateId(std::string_view id) {
     return !id.empty()
@@ -265,7 +262,7 @@ namespace pollen::desktop::theme {
   std::string communityInventory(const CommunityApp& app) {
     nlohmann::json files = nlohmann::json::array();
     for (const auto& file : app.files) {
-      files.push_back({{"name", file.name}, {"md5", file.md5}, {"mode", file.executable ? "0700" : "0600"}});
+      files.push_back({{"name", file.name}, {"md5", file.md5}, {"mode", "0600"}});
     }
     nlohmann::json inventory = nlohmann::json::array();
     inventory.push_back({{"name", app.id}, {"category", app.category}, {"files", std::move(files)}});
@@ -323,7 +320,7 @@ namespace pollen::desktop::theme {
         return {};
       }
     }
-    if (review.entries.empty()) {
+    if (review.entries.empty() || !reviewReloads(*entries, app.id, review)) {
       return {};
     }
     std::ranges::stable_sort(review.entries, {}, [&](const auto& entry) {

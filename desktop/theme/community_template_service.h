@@ -18,7 +18,7 @@ namespace pollen::desktop::theme {
   public:
     CommunityTemplateService(HttpClient& http, const ConfigService& config, std::function<void()> changed);
 
-    ipc::community::TemplateCatalog catalog();
+    ipc::community::TemplateCatalog catalog(bool refresh);
     ipc::community::TemplateReview review(std::string_view id);
     void sync();
     // Also used for undo after removal, when the catalog may be unavailable.
@@ -27,7 +27,7 @@ namespace pollen::desktop::theme {
   private:
     struct Entry;
     using Clock = std::chrono::steady_clock;
-    ipc::community::State loadCatalog();
+    ipc::community::State loadCatalog(bool refresh = false);
     void loadManifest(const std::shared_ptr<Entry>& entry);
     void install(const std::shared_ptr<Entry>& entry);
     bool selected(std::string_view id) const;

@@ -8,7 +8,7 @@
 
 namespace pollen::desktop::ipc::community {
   inline constexpr std::string_view kTemplateId = "id";
-  inline constexpr std::string_view kFirefoxTheme = "firefox-theme";
+  inline constexpr std::string_view kRefreshCatalog = "refresh";
 
   struct TemplateSummary {
     std::string id, category;
@@ -24,8 +24,7 @@ namespace pollen::desktop::ipc::community {
   struct TemplateEntry {
     std::string id;
     std::vector<std::string> outputs;
-    std::string requiresPath, inputPathDynamic, outputPathDynamic;
-    std::string preHook, postHook, undoHook;
+    std::string requiresPath, reload;
     // Built-in template this entry applies with, or empty.
     std::string builtinTemplate;
     bool operator==(const TemplateEntry&) const = default;
@@ -33,9 +32,10 @@ namespace pollen::desktop::ipc::community {
 
   struct TemplateReview {
     State state = State::Failed;
-    std::string name, unsupported;
+    std::string name;
     std::vector<TemplateEntry> entries;
     std::vector<std::string> files;
+    std::string reloadApproval;
     bool operator==(const TemplateReview&) const = default;
   };
 } // namespace pollen::desktop::ipc::community

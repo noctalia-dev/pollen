@@ -85,7 +85,8 @@ namespace pollen::desktop {
           }
           return {};
         }
-        const auto it = std::ranges::find(field.choices, token, [](const auto& choice) { return choiceToken(choice); });
+        const auto it =
+            std::ranges::find(field.choices, token, [&](const auto& choice) { return desktopToken(field, choice); });
         if (it != field.choices.end()) {
           return *it;
         }
@@ -143,7 +144,7 @@ namespace pollen::desktop {
         if (field.widget) {
           return field.widget->integerChoice ? Json::parse(*text) : Json(*text);
         }
-        return choiceToken(*text);
+        return desktopToken(field, *text);
       }
       if (text->empty() && field.control != Control::Text) {
         return nullptr;

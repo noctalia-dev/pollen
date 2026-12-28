@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fs/cancel_token.h"
+#include "fs/file_error.h"
 #include "fs/gio_interop.h"
 #include "fs/location.h"
 
@@ -23,6 +24,15 @@ namespace luciole::provider_history {
     bool directory = false;
     bool operator==(const Tree&) const = default;
   };
+  // A folder by identity, mode and owner. Its entries and modification time may change.
+  struct DirectoryProof {
+    Location location;
+    std::map<std::string, std::string> attributes;
+  };
+  // Takes ownership of `raw`.
+  [[noreturn]] void fail(GError* raw);
+  // Whether a failure means the recorded state is gone, so the history cannot be replayed again.
+  bool invalidates(const FileError& error);
   void check(const CancelToken& token);
   GioPtr<GFileInfo> info(const Location& location, const CancelToken& token, bool missing = false);
   std::vector<std::string> children(const Location& location, const CancelToken& token, std::size_t limit);
@@ -31,4 +41,11 @@ namespace luciole::provider_history {
   void remove(const Location& location, const Tree& tree, const CancelToken& token);
   void erase(const Location& location, const CancelToken& token);
   void move(const Location& from, const Location& to, const CancelToken& token);
+  void createDirectory(const Location& location, const CancelToken& token);
+  // Throws when something has this name.
+  void vacant(const Location& location, const CancelToken& token);
+  DirectoryProof directoryProof(const Location& location, const CancelToken& token);
+  // Compares types, link targets and file contents, but no other attributes.
+  bool sameContents(const Tree& first, const Tree& second, bool compareName = true);
+  bool overlaps(const Location& first, const Location& second);
 } // namespace luciole::provider_history

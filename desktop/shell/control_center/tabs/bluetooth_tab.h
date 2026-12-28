@@ -34,6 +34,8 @@ private:
   void doUpdate(Renderer& renderer) override;
   void onPanelCardOpacityChanged(float opacity) override;
 
+  // Looks for devices once per visit, and again when Bluetooth is turned back on.
+  void syncScan();
   void syncHeader();
   void syncPairingPrompt();
   void rebuildDeviceList(Renderer& renderer);
@@ -59,6 +61,7 @@ private:
   ScrollView* m_listScroll = nullptr;
   Flex* m_list = nullptr;
   control_center::RadioControls m_radio;
+  bool m_scanned = false;
 
   std::unordered_map<std::string, BluetoothDeviceRow*> m_deviceRows;
 

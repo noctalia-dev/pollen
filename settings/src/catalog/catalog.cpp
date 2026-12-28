@@ -149,6 +149,7 @@ namespace pollen {
               ),
               toggle("bar.enabled", "bars", "behavior", O::Shell, true).asEssential(),
               segmented("bar.position", "bars", "behavior", O::Shell, {"Top", "Bottom", "Left", "Right"}, 0)
+                  .desktopChoices()
                   .asEssential(),
               segmented("bar.auto_hide_mode", "bars", "behavior", O::Shell, {"Off", "On", "Smart"}, 0).asEssential(),
               stepper("bar.auto_hide_delay_ms", "bars", "behavior", O::Shell, 0, 0, 600000, 1000, "ms")
@@ -156,6 +157,13 @@ namespace pollen {
               toggle("bar.show_on_workspace_switch", "bars", "behavior", O::Shell, true)
                   .showUnless("bar.auto_hide_mode", std::string("Off")),
               toggle("bar.reserve_space", "bars", "behavior", O::Shell, true),
+              segmented(
+                  "bar.layer", "bars", "behavior", O::Shell, {"Never", "With panels", "Always"}, 0,
+                  "top overlay auto above games video"
+              )
+                  .desktopToken("Never", "top")
+                  .desktopToken("With panels", "auto")
+                  .desktopToken("Always", "overlay"),
               range("bar.thickness", "bars", "layout-spacing", O::Shell, 34, 10, 120, 1, " px").asEssential(),
               toggle("bar." + std::string(desktop::ipc::kFitContent), "bars", "layout-spacing", O::Shell, false),
               range("bar.scale", "bars", "layout-spacing", O::Shell, 100, 50, 400, 5, "%"),
@@ -213,20 +221,6 @@ namespace pollen {
                   "edit widgets widget editor"
               )
                   .asEssential(),
-
-              toggle("notification.enable_daemon", "notifications", "alerts", O::Shell, true),
-              choice(
-                  "notification.position", "notifications", "alerts", O::Shell,
-                  {"Top right", "Top left", "Top center", "Bottom right", "Bottom left", "Bottom center"}
-              )
-                  .desktopChoices()
-                  .asEssential(),
-              toggle("notification.group_by_app", "notifications", "history", O::Shell, true),
-              toggle("notification.keep_dismissed_in_history", "notifications", "history", O::Shell, true),
-              toggle("osd.enabled", "notifications", "osd", O::Shell, true).asEssential(),
-              toggle("osd.kinds.volume", "notifications", "osd", O::Shell, true),
-              toggle("osd.kinds.brightness", "notifications", "osd", O::Shell, true),
-              stepper("osd.hide_delay_ms", "notifications", "osd", O::Shell, 1400, 250, 10000, 50, "ms"),
 
               choice(
                   "layout.mode", "layout", "default-layout", O::Compositor,
@@ -436,15 +430,24 @@ namespace pollen {
                   .desktopToken("Fahrenheit", "imperial")
                   .asEssential(),
               toggle("appearance.blur.enabled", "effects", "blur", O::Compositor, true).asEssential(),
-              range("appearance.blur.radius", "effects", "blur", O::Compositor, 5, 0, 12, 1, " px").readRange(0, 100),
+              toggle("appearance.blur.optimized", "effects", "blur", O::Compositor, true)
+                  .showWhen("appearance.blur.enabled"),
+              range("appearance.blur.radius", "effects", "blur", O::Compositor, 5, 1, 12, 1, " px")
+                  .readRange(0, 100)
+                  .showWhen("appearance.blur.enabled"),
+              range("appearance.blur.passes", "effects", "blur", O::Compositor, 2, 1, 4, 1)
+                  .readRange(0, 8)
+                  .showWhen("appearance.blur.enabled"),
+              range("appearance.blur.saturation", "effects", "blur", O::Compositor, 110, 0, 200, 1, "%")
+                  .showWhen("appearance.blur.enabled"),
               toggle("appearance.shadow.enabled", "effects", "shadow", O::Compositor, true).asEssential(),
               // Below 4 px the shadow turns into a hard edge.
               range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 4, 200, 1, " px")
                   .readRange(0, 200),
               toggle("shell.animation.enabled", "effects", "desktop-motion", O::Shell, true),
-              toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
               range("shell.animation.speed", "effects", "desktop-motion", O::Shell, 100, 50, 200, 10, "%")
                   .desktopPercent(),
+              toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
               toggle("appearance.tab_bar.hide_when_single", "decorations", "tab-bar", O::Compositor, false),
               choice(
                   "appearance.tab_bar.position", "decorations", "tab-bar", O::Compositor,

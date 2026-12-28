@@ -145,7 +145,6 @@ struct ShellConfig {
     bool compact = false;
     bool appGrid = false;
     bool showAppActions = false;
-    bool trackUsage = true;
     bool sortByUsage = true;
     bool ignoreMouse = false;
     // Desktop entry IDs shown in manual order in the Pinned view.

@@ -167,11 +167,12 @@ namespace scripting {
     }
 
     // Scan a directory of plugins (each `<dir>/<plugin>/plugin.toml`).
-    std::vector<CatalogEntry> scanDir(const std::filesystem::path& dir) {
-      std::vector<CatalogEntry> out;
+    bool scanDir(const std::filesystem::path& dir, std::vector<CatalogEntry>& out) {
       std::error_code ec;
-      for (const auto& sub : std::filesystem::directory_iterator(dir, ec)) {
-        if (!sub.is_directory()) {
+      for (std::filesystem::directory_iterator it(dir, ec); !ec && it != std::filesystem::directory_iterator{};
+           it.increment(ec)) {
+        const auto& sub = *it;
+        if (!sub.is_directory(ec)) {
           continue;
         }
         const auto manifestPath = sub.path() / "plugin.toml";
@@ -185,16 +186,22 @@ namespace scripting {
           kLog.warn("catalog scan: {}", error);
         }
       }
-      return out;
+      return !ec;
     }
   } // namespace
 
-  std::vector<CatalogEntry> parseCatalogToml(const std::string& body, std::string_view headRevision) {
+  std::vector<CatalogEntry> parseCatalogToml(const std::string& body, std::string_view headRevision, bool* valid) {
     std::vector<CatalogEntry> out;
     toml::table root;
     try {
       root = toml::parse(body);
+      if (valid) {
+        *valid = true;
+      }
     } catch (const toml::parse_error& err) {
+      if (valid) {
+        *valid = false;
+      }
       kLog.warn("catalog parse error: {}", std::string(err.description()));
       return out;
     }
@@ -257,7 +264,8 @@ namespace scripting {
     return out;
   }
 
-  CatalogResult discoverCatalog(const PluginSourceConfig& source, CatalogAccess access) {
+  CatalogResult
+  discoverCatalog(const PluginSourceConfig& source, CatalogAccess access, const std::weak_ptr<void>* generation) {
     if (!isValidPluginSourceName(source.name)) {
       return {.ok = false, .error = "invalid plugin source name: " + source.name, .entries = {}, .revision = {}};
     }
@@ -269,15 +277,22 @@ namespace scripting {
             .ok = false, .error = "path source directory not found: " + dir.string(), .entries = {}, .revision = {}
         };
       }
+      CatalogResult result{.ok = true};
       const auto catalogPath = dir / "catalog.toml";
       if (std::filesystem::exists(catalogPath, ec)) {
         std::string body;
         if (readFileToString(catalogPath, body)) {
-          return {.ok = true, .error = {}, .entries = parseCatalogToml(body, ""), .revision = {}};
+          result.entries = parseCatalogToml(body, "");
+          if (access != CatalogAccess::Review) {
+            return result;
+          }
         }
       }
-      // No catalog.toml — path sources are on disk, so scan straight away.
-      return {.ok = true, .error = {}, .entries = scanDir(dir), .revision = {}};
+      if (!scanDir(dir, result.entries)) {
+        result.ok = false;
+        result.error = "cannot scan path source";
+      }
+      return result;
     }
 
     // Git source: clone-if-needed (blobless, no-checkout), then read the catalog
@@ -290,7 +305,10 @@ namespace scripting {
       return {.ok = false, .error = "empty plugin source repo path", .entries = {}, .revision = {}};
     }
     auto sourceLock = plugin_source_locks::acquire(source.name);
-    const bool localOnly = access == CatalogAccess::LocalOnly;
+    if (generation && generation->expired()) {
+      return {.error = "source changed"};
+    }
+    const bool localOnly = access != CatalogAccess::Network;
     std::error_code ec;
     if (localOnly) {
       // Local-only reads never touch the remote, so they need a checkout, not a
@@ -309,7 +327,7 @@ namespace scripting {
     // Browse the freshest catalog: when a prior fetch left FETCH_HEAD ahead of the
     // applied HEAD, read the catalog there so newly published plugins are listed.
     // Return the exact chosen revision so later file reads/exports use the same tree.
-    // The fetch itself is throttled and off-thread in PluginManager::fetchStaleCatalogs.
+    // The browser throttles fetches and performs them off the main thread.
     const auto head = plugin_git::headRevision(dest);
     if (!head || head.out.empty()) {
       return {

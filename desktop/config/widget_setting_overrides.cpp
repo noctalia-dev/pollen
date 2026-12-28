@@ -50,38 +50,14 @@ namespace settings {
       );
     }
 
-    // The manifest-declared default for a plugin-level setting key, mirroring the
-    // plugin settings editor's spec assembly: plugin [[setting]] fields first, then
-    // each [[panel]] entry's shell placement specs and panel-declared fields.
     std::optional<WidgetSettingValue> pluginSettingDefault(std::string_view pluginId, std::string_view settingKey) {
       const auto* manifest = scripting::PluginRegistry::instance().findManifest(pluginId);
       if (manifest == nullptr) {
         return std::nullopt;
       }
-      const auto fieldDefault =
-          [&](const std::vector<scripting::ManifestField>& fields) -> std::optional<WidgetSettingValue> {
-        const auto it = std::ranges::find_if(fields, [&](const scripting::ManifestField& field) {
-          return field.key == settingKey;
-        });
-        if (it == fields.end()) {
-          return std::nullopt;
-        }
-        return it->defaultValue();
-      };
-      if (auto value = fieldDefault(manifest->settings)) {
-        return value;
-      }
-      for (const auto& entry : manifest->entries) {
-        if (entry.kind != scripting::PluginEntryKind::Panel) {
-          continue;
-        }
-        for (const auto& spec : pluginPanelShellSettingSpecs(entry)) {
-          if (spec.schema.key == settingKey) {
-            return spec.schema.defaultValue;
-          }
-        }
-        if (auto value = fieldDefault(entry.settings)) {
-          return value;
+      for (auto& spec : pluginSettingSpecs(*manifest)) {
+        if (spec.schema.key == settingKey) {
+          return std::move(spec.schema.defaultValue);
         }
       }
       return std::nullopt;

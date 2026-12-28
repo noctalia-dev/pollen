@@ -59,7 +59,7 @@ CI builds and tests affected components in parallel on Fedora 44. Changes to the
 
 Nightly and manual branch runs cover the full repository and add an Arch Linux build. A component tag such as `desktop/v0.1.0` checks that component and the toolkit. A tag such as `v0.1.0` checks the whole project. Tag checks do not publish releases.
 
-Run `just test debug --suite desktop` to test one suite. The other suites are `settings`, `toolkit`, `session`, `greeter` and `integration`. The integration suite needs both apps enabled. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
+Run `just test desktop` to test one suite. The other suites are `settings`, `toolkit`, `session`, `greeter`, `luciole` and `integration`. The integration suite needs both apps enabled. You can combine suites and test names, as in `just test session settings-model`. Put a build mode first and Meson options last, as in `just test asan desktop -v`. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
 
 ## Contribution rules
 
@@ -69,6 +69,7 @@ Run `just test debug --suite desktop` to test one suite. The other suites are `s
 - User documentation is short. Lead with what the reader wants to do, keep paragraphs to a few sentences, and leave out what the interface already makes obvious. Pages are written for the docs site; see [website/README.md](website/README.md#documentation).
 - Update [ARCHITECTURE.md](ARCHITECTURE.md) in the same commit only when a decision changes which programs or packages exist, who owns a responsibility, or how components communicate. Revise the relevant sentence or table row. A new config key, command or message on an existing interface does not by itself change the architecture.
 - Code, comments, tests, documentation and commit messages describe Pollen's behavior and the protocol requirements directly, so they read on their own without knowledge of other projects.
+- Tests earn their place. Add one for logic that can break without anyone noticing: parsing, state transitions, data loss, or a bug that must not come back. Do not test defaults, labels, ranges, simple wiring, or behavior another test already covers.
 - Prose does not use em dashes or double hyphens as sentence punctuation.
 - A commit belongs to the person who submits it. They have read and understood every line, and they answer for it in review.
 - Author and `Co-authored-by` fields name people. Tools used along the way, from editors and code generators to AI assistants, are not listed as authors.

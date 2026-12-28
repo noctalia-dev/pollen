@@ -459,6 +459,7 @@ void BluetoothTab::doLayout(Renderer& renderer, float contentWidth, float bodyHe
   }
   m_rootLayout->setSize(contentWidth, bodyHeight);
   m_rootLayout->layout(renderer);
+  syncScan();
   syncPairingPrompt();
   rebuildDeviceList(renderer);
   syncDeviceRows();
@@ -467,6 +468,7 @@ void BluetoothTab::doLayout(Renderer& renderer, float contentWidth, float bodyHe
 }
 
 void BluetoothTab::doUpdate(Renderer& renderer) {
+  syncScan();
   syncPairingPrompt();
   rebuildDeviceList(renderer);
   // A metric pill's text changes its width, so the list has to be laid out again.
@@ -477,6 +479,7 @@ void BluetoothTab::doUpdate(Renderer& renderer) {
 }
 
 void BluetoothTab::setActive(bool active) {
+  m_scanned = false;
   if (!active && m_service) {
     m_service->stopDiscovery();
   }
@@ -505,12 +508,26 @@ void BluetoothTab::onClose() {
   m_lastListWidth = -1.0F;
 }
 
+void BluetoothTab::syncScan() {
+  if (m_service == nullptr || m_service->state().powered == m_scanned) {
+    return;
+  }
+  if (m_scanned) {
+    // Turning Bluetooth off ends the scan. Drop its window too, or the next request would only renew it.
+    m_service->stopDiscovery();
+    m_scanned = false;
+  } else if (m_agent == nullptr || !m_agent->hasPendingRequest()) {
+    m_service->startDiscovery();
+    m_scanned = true;
+  }
+}
+
 void BluetoothTab::syncHeader() {
   if (m_service == nullptr) {
     return;
   }
   const BluetoothState& s = m_service->state();
-  m_radio.sync(s.powered, s.adapterPresent, s.discovering);
+  m_radio.sync(s.powered, s.adapterPresent, m_service->searching());
 }
 
 void BluetoothTab::syncPairingPrompt() {
@@ -603,7 +620,7 @@ void BluetoothTab::syncPairingPrompt() {
 // each carries. Live metric values (battery percent, RSSI) are absent by design —
 // they refresh in place through syncDeviceRows(), so an advertisement no longer tears
 // down the list. Devices arrive sorted, so a change in row order changes the key.
-// Discovering is absent too: the scan spinner lives in the panel header.
+// Searching only counts for an empty list: otherwise the panel header shows it.
 // Available devices come last, after kAvailableKeySeparator, so callers can tell scan churn apart.
 std::string BluetoothTab::structureKey(const std::vector<BluetoothDeviceInfo>& devices) const {
   if (m_service == nullptr) {
@@ -615,6 +632,7 @@ std::string BluetoothTab::structureKey(const std::vector<BluetoothDeviceInfo>& d
   key += s.powered ? '1' : '0';
   key += s.discoverable ? '1' : '0';
   key += s.rfkillSoftBlocked ? '1' : '0';
+  key += devices.empty() && m_service->searching() ? '1' : '0';
   key.push_back('|');
   bool inAvailable = false;
   for (const auto& d : devices) {
@@ -736,13 +754,14 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
   }
 
   if (m_service == nullptr || !m_service->state().adapterPresent) {
-    m_list->addChild(
-        ui::label({
-            .text = i18n::tr("control-center.bluetooth.unavailable"),
-            .font = {.size = Style::fontSizeCaption * scale},
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-        })
-    );
+    m_list->addChild(makeEmptyState(
+        {.glyph = "bluetooth-off",
+         .title = i18n::tr("control-center.bluetooth.unavailable"),
+         .detail = {},
+         .action = {},
+         .onAction = {}},
+        scale
+    ));
     m_list->layout(renderer);
     return;
   }
@@ -750,14 +769,14 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
   const auto& s = m_service->state();
 
   if (!s.powered) {
-    m_list->addChild(
-        ui::label({
-            .text = s.rfkillSoftBlocked ? i18n::tr("control-center.bluetooth.rfkill-blocked")
-                                        : i18n::tr("control-center.bluetooth.off"),
-            .font = {.size = Style::fontSizeBody * scale},
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-        })
-    );
+    m_list->addChild(makeEmptyState(
+        {.glyph = "bluetooth-off",
+         .title = i18n::tr("control-center.bluetooth.off"),
+         .detail = s.rfkillSoftBlocked ? i18n::tr("control-center.bluetooth.rfkill-blocked") : std::string{},
+         .action = i18n::tr("control-center.connections.turn-on"),
+         .onAction = [this] { m_service->setPowered(true); }},
+        scale
+    ));
     m_list->layout(renderer);
     return;
   }
@@ -773,13 +792,19 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
   }
 
   if (devices.empty()) {
-    m_list->addChild(
-        ui::label({
-            .text = i18n::tr("control-center.bluetooth.no-devices"),
-            .font = {.size = Style::fontSizeBody * scale},
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-        })
-    );
+    const bool searching = m_service->searching();
+    m_list->addChild(makeEmptyState(
+        {.glyph = "bluetooth",
+         .title = i18n::tr(searching ? "control-center.bluetooth.searching" : "control-center.bluetooth.no-devices"),
+         .detail = {},
+         .action = searching ? std::string{} : i18n::tr("control-center.connections.scan"),
+         .onAction =
+             [this] {
+               m_service->startDiscovery();
+               PanelManager::instance().refresh();
+             }},
+        scale
+    ));
     m_list->layout(renderer);
     return;
   }

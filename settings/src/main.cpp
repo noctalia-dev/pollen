@@ -189,8 +189,9 @@ int main(int argc, char** argv) {
     });
     pollen::Location initial{"personal", {}};
     auto widget = pollen::desktop::ipc::WidgetLink::parse(initialPage);
+    const auto plugin = pollen::desktop::ipc::PluginLink::parse(initialPage);
     if (!initialPage.empty()) {
-      if (const auto* page = pollen::findPage(widget ? "bars" : initialPage)) {
+      if (const auto* page = pollen::findPage(widget ? "bars" : plugin ? "plugins" : initialPage)) {
         initial = {page->domain, page->id};
       } else {
         logWarn("settings", "Unknown --page '{}'; opening default page", initialPage);
@@ -262,6 +263,8 @@ int main(int argc, char** argv) {
       }
       if (widget) {
         window.openWidget(std::move(*widget));
+      } else if (plugin) {
+        window.openPlugin(plugin->id);
       }
       instance.onActivate = [&window](const std::string& page, const std::string& activationToken) {
         window.present(page, activationToken);

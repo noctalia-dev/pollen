@@ -41,7 +41,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `clipboard_confirm_clear_history` | bool | `true` | Ask before Clear history and before deleting an unpinned entry. |
 | `clipboard_enabled` | bool | `true` | Record copies in clipboard history. |
 | `clipboard_history_max_entries` | int | `100` | Maximum unpinned entries (`10` to `10000`). |
-| `clipboard_image_action_command` | string | `""` | Command for opening a copied image. |
+| `clipboard_image_action_command` | string | `""` | Command run by **Open image** in the clipboard panel. `{path}` is replaced with the image file. Without it, the image is sent to standard input. Empty opens the default image app. |
 | `clipboard_keep_from_closed_apps` | bool | `true` | Keep the last copy available after closing the source app. |
 | `corner_radius_scale` | float | `1.0` | Scales interface corners from square (0) to twice their base radius (2). Includes bars and media covers. Profile pictures stay circular. |
 | `date_format` | string | `"%A, %x"` | Date format for the calendar, Home tab and lock screen. |
@@ -115,7 +115,7 @@ If your files or [saved Settings overrides](README.md#which-file-wins) set these
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `blacklist` | string array | `[]` | Players to exclude from media controls. |
+| `blacklist` | string array | `[]` | Players to exclude from media controls. Use an app ID, a player name or part of its D-Bus name. Case is ignored. |
 
 ## `[shell.privacy]`
 

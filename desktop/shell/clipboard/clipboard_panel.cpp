@@ -224,7 +224,7 @@ void ClipboardPanel::create() {
       })
   );
 
-  contentRow->addChild(ui::separator({}));
+  contentRow->addChild(ui::separator({.out = &m_listSeparator}));
 
   contentRow->addChild(m_preview.create(scale));
   rootLayout->addChild(std::move(contentRow));
@@ -254,6 +254,9 @@ void ClipboardPanel::doLayout(Renderer& renderer, float width, float height) {
     }
     m_pendingScrollToSelected = false;
   }
+
+  // The scrollbar already divides the panes. Opacity keeps their widths steady while filtering.
+  m_listSeparator->setOpacity(m_listGrid->scrollView().scrollable() ? 0.0F : 1.0F);
 }
 
 void ClipboardPanel::doUpdate(Renderer& renderer) {
@@ -298,6 +301,7 @@ void ClipboardPanel::onClose() {
   m_clearHistoryButton = nullptr;
   m_filterInput = nullptr;
   m_listGrid = nullptr;
+  m_listSeparator = nullptr;
   m_emptyState = nullptr;
   m_emptyGlyph = nullptr;
   m_emptyTitle = nullptr;

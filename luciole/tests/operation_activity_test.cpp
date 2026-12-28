@@ -1,6 +1,6 @@
 #include "app/job_activity.h"
 #include "app/operation_hub.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/directory_session.h"
 #include "fs/gio_interop.h"
 #include "fs/gio_ptr.h"

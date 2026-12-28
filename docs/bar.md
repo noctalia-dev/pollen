@@ -75,6 +75,8 @@ In **Settings → Bars & Panels → Bars**, choose the **Screen edge** you want 
 
 Choose **Smart** to keep the bar visible on an empty workspace. To hide the [dock](dock.md) and launcher together, change auto-hide on the bottom bar.
 
+Fullscreen apps cover the bar by default. Set **Show over fullscreen apps** to **Always** to keep it visible, or **With panels** to show it only while one of its panels is open.
+
 Select the **Bar options** heading to change spacing, shape, fonts and widget colors. **Fit to contents** centers the bar around its widgets, as on the bottom bar. Even a short bar reserves space along the whole edge. Turn off **Reserve screen space** to let windows use that area.
 
 ## Join the dock to a screen frame

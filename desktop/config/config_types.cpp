@@ -2,6 +2,7 @@
 
 #include "core/input/key_chord.h"
 #include "pollen-desktop-ipc/bar.h"
+#include "pollen-desktop-ipc/community_plugins.h"
 #include "render/core/color.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
@@ -54,7 +55,9 @@ namespace {
 
 std::vector<PluginSourceConfig> defaultPluginSources() {
   return {
-      {.kind = PluginSourceKind::Git, .name = "official", .location = "https://github.com/noctalia-dev/pollen-plugins"},
+      {.kind = PluginSourceKind::Git,
+       .name = pollen::desktop::ipc::community::kOfficialSourceName,
+       .location = "https://github.com/noctalia-dev/pollen-plugins"},
   };
 }
 

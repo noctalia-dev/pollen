@@ -2,6 +2,7 @@
 
 #include "app/page/menu_controller.h"
 #include "app/page/page_context.h"
+#include "app/page/view_controller.h"
 #include "browser/action_registry.h"
 #include "browser/browser_controller.h"
 #include "config/settings.h"
@@ -133,7 +134,7 @@ void DetailsHeaderController::attach(Node& root) {
     handle->setAcceptedButtons(InputArea::buttonMask(BTN_LEFT));
     handle->setOnPress([this, index](const InputArea::PointerData& data) {
       if (data.pressed) {
-        m_page.captureViewAnchor();
+        m_page.view().captureAnchor();
         m_page.fileList()->cancelPointerGesture();
         m_columnResize =
             ColumnResize{index,          data.sceneX,     headerWidth(index),
@@ -204,7 +205,7 @@ void DetailsHeaderController::attach(Node& root) {
 }
 
 void DetailsHeaderController::focusChanged(InputArea* focused) {
-  if (m_nameHeader == nullptr || m_page.viewMode() != luciole::ViewMode::List) {
+  if (m_nameHeader == nullptr || m_page.view().mode() != luciole::ViewMode::List) {
     return;
   }
   for (std::size_t index = 0; index < m_columnWidths.size(); ++index) {
@@ -230,7 +231,7 @@ void DetailsHeaderController::sync(const luciole::SortOptions& sort) {
     header->glyph()->setParticipatesInLayout(active);
   }
   // An empty list shows only the empty-state notice; headers there would sort nothing.
-  const bool shown = m_page.viewMode() == luciole::ViewMode::List && !m_page.browser().model().rows().empty();
+  const bool shown = m_page.view().mode() == luciole::ViewMode::List && !m_page.browser().model().rows().empty();
   m_listHeader->setVisible(shown);
   m_listHeader->setParticipatesInLayout(shown);
 }
@@ -293,7 +294,7 @@ bool DetailsHeaderController::headerContains(float x, float y) const {
 }
 
 bool DetailsHeaderController::widthKey(const KeyboardEvent& event) {
-  if (m_page.viewMode() == luciole::ViewMode::List
+  if (m_page.view().mode() == luciole::ViewMode::List
       && event.modifiers == KeyMod::Ctrl
       && (event.sym == XKB_KEY_Left || event.sym == XKB_KEY_Right)) {
     for (std::size_t index = 0; index < m_columnWidths.size(); ++index) {
@@ -344,7 +345,7 @@ void DetailsHeaderController::setDetailsColumnVisibility(luciole::DetailsColumnV
   if (visibility == m_columnVisibility) {
     return;
   }
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   m_page.dispatcher().cancelPointerCapture();
   m_listAdapter.onPointerCancel();
   m_gridAdapter.onPointerCancel();
@@ -374,7 +375,7 @@ void DetailsHeaderController::setDetailsColumnWidths(luciole::DetailsColumnWidth
   if (m_columnWidths == widths) {
     return;
   }
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   m_page.dispatcher().cancelPointerCapture();
   m_page.fileList()->cancelPointerGesture();
   m_columnWidths = widths;
@@ -383,7 +384,7 @@ void DetailsHeaderController::setDetailsColumnWidths(luciole::DetailsColumnWidth
 }
 
 void DetailsHeaderController::scrollDetails(float offset) {
-  if (m_page.viewMode() != luciole::ViewMode::List || m_columnResize || m_columnDrag) {
+  if (m_page.view().mode() != luciole::ViewMode::List || m_columnResize || m_columnDrag) {
     return;
   }
   const float maximum = std::max(0.0F, m_detailsColumns.contentWidth - m_detailsHeaderViewport->width());
@@ -403,7 +404,7 @@ bool DetailsHeaderController::layoutColumns(bool miller) {
     m_detailsScrollHost->setParticipatesInLayout(false);
     return false;
   }
-  const bool list = m_page.viewMode() == luciole::ViewMode::List;
+  const bool list = m_page.view().mode() == luciole::ViewMode::List;
   auto* fileList = m_page.fileList();
   // The header remains laid out when the file grid is hidden for an empty
   // folder or an error. Do not derive its width from that stale grid.
@@ -440,7 +441,7 @@ bool DetailsHeaderController::layoutColumns(bool miller) {
 }
 
 void DetailsHeaderController::layoutHeader(Renderer& renderer) {
-  const bool list = m_page.viewMode() == luciole::ViewMode::List;
+  const bool list = m_page.view().mode() == luciole::ViewMode::List;
   const float viewport = m_viewport;
   const auto& columns = m_detailsColumns;
   m_detailsHeaderRow->arrange(
@@ -608,7 +609,7 @@ void DetailsHeaderController::setDetailsColumnOrder(luciole::DetailsColumnOrder 
   if (order == m_columnOrder || !luciole::validDetailsColumnOrder(order)) {
     return;
   }
-  m_page.captureViewAnchor();
+  m_page.view().captureAnchor();
   m_page.dispatcher().cancelPointerCapture();
   m_listAdapter.onPointerCancel();
   m_gridAdapter.onPointerCancel();
@@ -630,7 +631,7 @@ void DetailsHeaderController::sortBy(luciole::SortField field) {
 }
 
 void DetailsHeaderController::revealNameColumn() {
-  if (m_page.viewMode() != luciole::ViewMode::List) {
+  if (m_page.view().mode() != luciole::ViewMode::List) {
     return;
   }
   const float target = Style::rtl() ? std::max(0.0F, m_detailsColumns.contentWidth - m_viewport) : 0.0F;

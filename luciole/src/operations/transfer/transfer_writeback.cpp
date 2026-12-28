@@ -201,19 +201,22 @@ namespace luciole::transfer {
     }
   }
 
-  void Writeback::markDirty(Volume& volume, TransferResult& result) {
-    if (volume.removable && !volume.failure) {
-      volume.published.push_back(&result);
+  void Writeback::markDirty(Volume* volume, TransferResult& result) {
+    if (volume && volume->removable && !volume->failure) {
+      volume->published.push_back(&result);
     }
   }
 
-  void Writeback::markDirty(dev_t device, TransferResult& result) {
+  Writeback::Volume* Writeback::pinSeen(int directory, dev_t device) {
     if (const auto alias = m_aliases.find(device); alias != m_aliases.end()) {
       device = alias->second;
     }
-    if (const auto it = m_volumes.find(device); it != m_volumes.end()) {
-      markDirty(it->second, result);
+    const auto it = m_volumes.find(device);
+    if (it == m_volumes.end() || !it->second.removable) {
+      return nullptr;
     }
+    pin(it->second, directory);
+    return &it->second;
   }
 
   void Writeback::flush(Volume& volume, bool final) {

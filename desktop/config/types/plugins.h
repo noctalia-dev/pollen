@@ -2,6 +2,7 @@
 
 #include "config/types/enum_option.h"
 #include "config/widget_setting_value.h"
+#include "pollen-desktop-ipc/community_plugins.h"
 
 #include <cstdint>
 #include <string>
@@ -14,8 +15,8 @@ enum class PluginSourceKind : std::uint8_t {
 };
 
 constexpr EnumOption<PluginSourceKind> kPluginSourceKinds[] = {
-    {PluginSourceKind::Git, "git", "settings.options.plugins.source.git"},
-    {PluginSourceKind::Path, "path", "settings.options.plugins.source.path"},
+    {PluginSourceKind::Git, pollen::desktop::ipc::community::kSourceGit, "settings.options.plugins.source.git"},
+    {PluginSourceKind::Path, pollen::desktop::ipc::community::kSourcePath, "settings.options.plugins.source.path"},
 };
 
 // Background auto-update scope for git plugin sources.

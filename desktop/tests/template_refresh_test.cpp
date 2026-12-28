@@ -1,5 +1,6 @@
 #include "app/shell_identity.h"
 #include "config/config_service.h"
+#include "core/deferred_call.h"
 #include "icons/desktop_entry.h"
 #include "icons/freedesktop_key_file.h"
 #include "net/http_client.h"
@@ -7,14 +8,15 @@
 #include "system/desktop_entry_launch.h"
 #include "test_check.h"
 #include "theme/builtin_palettes.h"
-#include "theme/generator/kde_color_scheme.h"
 #include "theme/generator/palette_generator.h"
 #include "theme/qt_color_scheme.h"
 #include "theme/qt_environment.h"
 #include "theme/qt_widget_style.h"
 #include "theme/template_apply_service.h"
+#include "theme/template_reload.h"
 
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -23,7 +25,9 @@
 #include <nlohmann/json.hpp>
 #include <sdbus-c++/sdbus-c++.h>
 #include <string>
+#include <sys/prctl.h>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 namespace {
@@ -174,7 +178,8 @@ namespace {
     TEST_CHECK(qt.catalog().failed);
     expectUpdates(3);
     fs::remove(file);
-    TEST_CHECK(applyKdeColorScheme(scheme).success);
+    qt.apply("pollen-theme");
+    TEST_CHECK(!qt.catalog().failed);
     expectUpdates(4);
     const auto plugins = root / "plugins";
     fs::create_directories(plugins / "platformthemes");
@@ -201,7 +206,7 @@ namespace {
     TEST_CHECK(scoped && scoped->file.value("Icons", "Theme[$i]") == "First");
     qt.apply("");
     expectUpdates(8, 2);
-    TEST_CHECK(fs::exists(file) && !fs::exists(root / "pollen-qt/kdeglobals"));
+    TEST_CHECK(!fs::exists(file) && !fs::exists(root / "pollen-qt/kdeglobals"));
   }
 
   void testQtColorSchemes(const fs::path& root, const fs::path& generator) {
@@ -403,27 +408,91 @@ namespace {
     restarted.apply("Other");
     TEST_CHECK(restarted.catalog().failed && fs::is_symlink(file) && !fs::exists(linked));
     fs::remove(file);
-
-    // A user template can still request the KDE post action independently.
-    std::ofstream(file) << "# keep\n[General]\nName=Previous\n[Other]\nKey=1\n";
-    TEST_CHECK(mergeKdeColorScheme(schemes / "NightSky.colors", file, nullptr));
-    const auto merged = freedesktop::parseKeyFile(file);
-    TEST_CHECK(merged && merged->file.value("General", "Name") == "Night Sky");
-    TEST_CHECK(merged->file.value("Other", "Key") == "1" && read(file) == "# keep");
   }
 
+  void testCatalogRetry() {
+    using pollen::desktop::ipc::community::State;
+    ConfigService config;
+    HttpClient http;
+    http.setOfflineMode(true);
+    CommunityTemplateService service(http, config, [] {});
+    TEST_CHECK(service.catalog(false).state == State::Loading);
+    for (auto& callback : DeferredCall::takePending()) {
+      callback();
+    }
+    TEST_CHECK(service.catalog(false).state == State::Failed);
+    TEST_CHECK(service.catalog(true).state == State::Loading);
+    TEST_CHECK(service.catalog(true).state == State::Loading);
+    auto callbacks = DeferredCall::takePending();
+    TEST_CHECK(callbacks.size() == 1);
+    callbacks.front()();
+    TEST_CHECK(service.catalog(false).state == State::Failed);
+  }
+
+  void testTemplateReload(const fs::path& root, const fs::path& generator) {
+    for (const auto* invalid :
+         {R"(signal = "SIGUSR1")", R"(process = "kitty", signal = "SIGTERM")",
+          R"(process = "kitty", signal = "SIGUSR2", command = ["kitty"])", R"(command = [])", R"(command = ["app", 1])",
+          R"(command = ["app"], process = "")", R"(command = ["../script"])",
+          R"(command = ["app", "reload\u0000extra"])", R"(command = ["app"], extra = true)"}) {
+      const auto config = toml::parse(std::string("reload = {") + invalid + "}");
+      TEST_CHECK(!parseTemplateReload(*config.get("reload")));
+    }
+    const auto manifest = root / "reload.toml";
+    const auto marker = root / "literal $HOME";
+    const auto command = "command = ['touch', '" + marker.string() + "']";
+    const auto render = [&](const char* text, const std::string& reload, bool broken = false) {
+      std::ofstream(root / "reload.in") << text;
+      std::ofstream(manifest)
+          << "[templates.example]\ninput_path = 'reload.in'\noutput_path = ['reload.out'"
+          << (broken ? ", 'reload.in/invalid'" : "")
+          << "]\nreload = { "
+          << reload
+          << " }\n";
+      return process::runSync(
+          std::vector<std::string>{generator.string(), "--builtin", "Pollen", "--config", manifest.string()}
+      );
+    };
+    TEST_CHECK(render("first", command));
+    TEST_CHECK(fs::remove(marker));
+    TEST_CHECK(render("first", command));
+    TEST_CHECK(!fs::exists(marker));
+    TEST_CHECK(!render("second", command, true));
+    TEST_CHECK(!fs::exists(marker));
+    TEST_CHECK(render("third", "command = ['false']"));
+    TEST_CHECK(read(root / "reload.out") == "third");
+    char original[16]{};
+    const auto name = "prld" + std::to_string(::getpid());
+    TEST_CHECK(::prctl(PR_GET_NAME, original) == 0);
+    TEST_CHECK(::prctl(PR_SET_NAME, name.c_str()) == 0);
+    TEST_CHECK(render("fourth", command + ", process = '" + name + "x'"));
+    TEST_CHECK(!fs::exists(marker));
+    TEST_CHECK(render("fifth", command + ", process = '" + name + "'"));
+    TEST_CHECK(fs::remove(marker));
+    static volatile std::sig_atomic_t received = 0;
+    const auto previous = std::signal(SIGUSR1, [](int sig) { received = sig; });
+    TEST_CHECK(previous != SIG_ERR);
+    TEST_CHECK(render("sixth", "process = '" + name + "', signal = 'SIGUSR1'"));
+    TEST_CHECK(received == SIGUSR1);
+    TEST_CHECK(std::signal(SIGUSR1, previous) != SIG_ERR);
+    TEST_CHECK(::prctl(PR_SET_NAME, original) == 0);
+  }
   void testAppearanceRefresh(const fs::path& dir) {
     std::ofstream(dir / "font.in") << "{{ font.family }}|{{ font.monospace }}|{{ font.size }}|{{ font.size_pt }}|{{ "
                                       "cursor.theme }}|{{ cursor.size }}";
     std::ofstream(dir / "icon.in") << "{{ icon_theme }}";
     std::ofstream(dir / "color.in") << "{{ colors.primary.default.hex }}";
-    std::ofstream(dir / "config.toml") << R"(
+    std::ofstream(dir / "config.toml")
+        << R"(
       [shell]
       offline_mode = true
       icon_theme = "First"
       [shell.font]
       family = "Test Sans"
       monospace = "Test Mono"
+      [theme.templates]
+      enable_builtin_templates = false
+      builtin_ids = ["qt"]
       [theme.templates.user.config]
       input_path = "color.in"
       post_hook = "printf '{{ config.shell.font.size }} ' >> $HOME/size-hooks"
@@ -432,6 +501,9 @@ namespace {
       index = 10
       input_path = "font.in"
       output_path = "font.out"
+      reload = { command = ["touch", ")"
+        << (dir / "font-reloaded").string()
+        << R"("] }
       pre_hook = "printf P >> $HOME/font-hooks"
       post_hook = "printf F >> $HOME/font-hooks"
       [theme.templates.user.icon]
@@ -465,10 +537,13 @@ namespace {
     service.apply(palette, "dark");
     waitFor("icon-hooks", "DI");
     waitFor("font-hooks", "PF");
+    TEST_CHECK(fs::remove(dir / "font-reloaded"));
     waitFor("size-hooks", "14 ");
     TEST_CHECK(read(dir / "font.out") == "Test Sans|Test Mono|14|10.5|TestCursor|24");
     TEST_CHECK(read(dir / "icon.out") == "First");
     TEST_CHECK(read(dir / "color.out").starts_with('#'));
+    // Compositor colors do not depend on the template settings.
+    TEST_CHECK(read(home / "umbriel/pollen-theme.toml") == "[colors]");
     const auto colorTime = fs::last_write_time(dir / "color.out");
 
     const auto set = [&](const nlohmann::json& changes) {
@@ -481,6 +556,7 @@ namespace {
     set({{"shell.icon_theme", "Second"}});
     service.setHeld(false);
     waitFor("font-hooks", "PFPF");
+    TEST_CHECK(fs::remove(dir / "font-reloaded"));
     waitFor("icon-hooks", "DIDI");
     waitFor("size-hooks", "14 16 ");
     TEST_CHECK(read(dir / "font.out") == "Test Sans|Test Mono|16|12|TestCursor|24");
@@ -488,6 +564,7 @@ namespace {
 
     set({{"shell.font.monospace", "Other Mono"}});
     waitFor("font-hooks", "PFPFPF");
+    TEST_CHECK(fs::remove(dir / "font-reloaded"));
     TEST_CHECK(read(dir / "font.out") == "Test Sans|Other Mono|16|12|TestCursor|24");
     TEST_CHECK(read(home / "size-hooks") == "14 16 ");
     TEST_CHECK(read(home / "icon-hooks") == "DIDI");
@@ -498,6 +575,7 @@ namespace {
     service.apply(palette, "dark", true);
     waitFor("icon-hooks", "DIDIDI");
     waitFor("font-hooks", "PFPFPFPF");
+    TEST_CHECK(!fs::exists(dir / "font-reloaded"));
     waitFor("size-hooks", "14 16 16 ");
     TEST_CHECK(read(home / "color-hooks") == "CC");
     TEST_CHECK(fs::last_write_time(dir / "color.out") == colorTime);
@@ -537,6 +615,8 @@ int main(int argc, char** argv) {
     fs::remove_all(root);
     return 0;
   }
+  testCatalogRetry();
+  testTemplateReload(root, fs::absolute(argv[1]));
   testQtWidgetStyles(root);
   testQtColorSchemes(root, fs::absolute(argv[1]));
   testAppearanceRefresh(root / "pollen");

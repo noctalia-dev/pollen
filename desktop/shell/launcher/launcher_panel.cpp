@@ -261,9 +261,7 @@ void LauncherPanel::create() {
     }
     // Reserve the toolbar width so changing the available actions cannot toggle tab labels.
     const bool showSettings = m_config.config().shell.launcher.showSettingsButton;
-    const int slots = m_config.config().shell.launcher.trackUsage
-        + m_config.config().shell.launcher.showIcons
-        + (showSettings && !startMenu);
+    const int slots = 1 + m_config.config().shell.launcher.showIcons + (showSettings && !startMenu);
     const float actionWidth = static_cast<float>(slots) * (Style::controlHeightSm + Style::spaceXs);
     auto navigationActions = ui::row(
         {.align = FlexAlign::Center,
@@ -403,8 +401,9 @@ LauncherResultsView::Presentation LauncherPanel::presentation(const std::vector<
                   ? std::ranges::all_of(results, providerSupportsGrid, &LauncherResult::providerId)
                   : providerSupportsGrid(m_resultProviderId)),
       .wallpaper = m_resultProviderId == kWallpaperProviderId,
-      .reorderable =
-          browsingPins && m_resultProviderId.empty() && (m_startMenuSidebar == nullptr || !shouldSortByUsage()),
+      .reorderable = browsingPins
+          && m_resultProviderId.empty()
+          && (m_startMenuSidebar == nullptr || !m_config.config().shell.launcher.sortByUsage),
       .showPinMarker = !browsingPins,
       .singleRowItems = m_showingProviderOverview || m_resultProviderId == kSessionProviderId ? m_allResults.size() : 0,
       .emptyState = m_query.empty() ? EmptyState::TypeToSearch
@@ -418,10 +417,6 @@ bool LauncherPanel::showingStartMenuPins() const {
       && m_categories.selection().view == View::Pinned
       && m_query.empty()
       && m_resultProviderId.empty();
-}
-
-bool LauncherPanel::shouldSortByUsage() const {
-  return m_config.config().shell.launcher.trackUsage && m_config.config().shell.launcher.sortByUsage;
 }
 
 void LauncherPanel::onPanelCardOpacityChanged(float opacity) {
@@ -885,8 +880,7 @@ void LauncherPanel::updateLauncherOptionButtons() {
   const auto& launcher = m_config.config().shell.launcher;
   if (m_launcherUsageButton != nullptr) {
     const bool startMenuPins = showingStartMenuPins();
-    const bool orderingAvailable = launcher.trackUsage
-        && !m_showingProviderOverview
+    const bool orderingAvailable = !m_showingProviderOverview
         && m_launcherProviderViewId.empty()
         && (!m_query.empty()
             || m_categories.selection().view == View::All
@@ -950,7 +944,7 @@ void LauncherPanel::applyActiveCategory() {
           .searching = !m_query.empty(),
           .scoped = !m_scopedProviderId.empty(),
           .singleProvider = !m_resultProviderId.empty(),
-          .sortPinsByUsage = showingStartMenuPins() && shouldSortByUsage(),
+          .sortPinsByUsage = showingStartMenuPins() && m_config.config().shell.launcher.sortByUsage,
       }
   );
   updateCategorySelectionChrome();

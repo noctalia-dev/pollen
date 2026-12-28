@@ -1,5 +1,5 @@
 #include "browser/miller_columns.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/gio_interop.h"
 #include "tests/test_check.h"
 

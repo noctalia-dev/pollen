@@ -1,7 +1,7 @@
 #include "browser/browser_controller.h"
 #include "browser/folder_views.h"
 #include "config/folder_view_store.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/gio_ptr.h"
 #include "tests/test_check.h"
 

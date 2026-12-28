@@ -36,13 +36,14 @@ namespace pollen::desktop::theme {
 
   std::filesystem::path CommunityTemplateService::installed(std::string_view id) const { return m_cache.manifest(id); }
 
-  State CommunityTemplateService::loadCatalog() {
+  State CommunityTemplateService::loadCatalog(bool refresh) {
     const auto& config = m_config.config();
     if (config.shell.offlineMode || !config.theme.templates.enableCommunityTemplates) {
       return State::Offline;
     }
     if (m_state == State::Loading
-        || (m_loadedAt != Clock::time_point{}
+        || (!refresh
+            && m_loadedAt != Clock::time_point{}
             && Clock::now() - m_loadedAt < (m_state == State::Ready ? kCatalogLifetime : kFailureLifetime))) {
       return m_state;
     }
@@ -77,8 +78,8 @@ namespace pollen::desktop::theme {
     return m_state;
   }
 
-  community::TemplateCatalog CommunityTemplateService::catalog() {
-    community::TemplateCatalog result{.state = loadCatalog()};
+  community::TemplateCatalog CommunityTemplateService::catalog(bool refresh) {
+    community::TemplateCatalog result{.state = loadCatalog(refresh)};
     if (result.state == State::Ready) {
       result.templates.reserve(m_entries.size());
       for (const auto& [id, entry] : m_entries) {
@@ -147,10 +148,6 @@ namespace pollen::desktop::theme {
       if (item->review.state != State::Ready) {
         item->retryAfter = Clock::now() + kFailureLifetime;
         kLog.warn("cannot load manifest for '{}' (http={})", app.id, response.status);
-        return;
-      }
-      if (!item->review.unsupported.empty()) {
-        kLog.info("template '{}' requires {}", app.id, item->review.unsupported);
         return;
       }
       item->manifest = std::move(response.body);

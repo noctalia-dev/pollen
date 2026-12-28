@@ -1,10 +1,12 @@
 #pragma once
 
 #include "browser/directory_model.h"
+#include "browser/entry_activation.h"
 #include "browser/folder_measures.h"
+#include "browser/folder_mount.h"
+#include "browser/visit_history.h"
 #include "fs/background_job.h"
 #include "fs/cancel_token.h"
-#include "fs/location_mount.h"
 #include "fs/native_listing.h"
 #include "fs/recursive_search.h"
 #include "fs/transfer_types.h"
@@ -16,17 +18,8 @@ namespace luciole {
   class DriveMonitor;
   class FolderViewService;
   struct TreeRowInfo;
-  struct BrowseViewport {
-    ViewMode mode = ViewMode::Grid;
-    int iconSize = kDefaultGridIconSize;
-    float vertical = 0;
-    float horizontal = 0;
-    float withinRow = 0;
-    std::optional<EntryId> first = std::nullopt;
-    bool grouped = false;
-  };
 
-  class BrowserController {
+  class BrowserController final : FolderMountHost, EntryActivationHost {
   public:
     BrowserController(
         SortOptions sort, bool showHidden, bool showBackups = true, DirectorySession::MediaFactsCheck mediaFacts = {},
@@ -39,8 +32,10 @@ namespace luciole {
     BrowserController& operator=(const BrowserController&) = delete;
 
     void setChangedCallback(std::function<void()> callback);
-    void setFileActivatedCallback(std::function<void(const Location&)> callback);
-    void open(const Location& location);
+    void setFileActivatedCallback(std::function<void(const Location&)> callback) {
+      m_activation.setFileCallback(std::move(callback));
+    }
+    void open(const Location& location) override;
     // Keeps the current folder while a device unlocks. Navigation cancels the pending request.
     void openDrive(DriveMonitor& drives, const std::string& key, std::function<void(std::string)> done);
     bool openText(const std::string& text);
@@ -55,12 +50,7 @@ namespace luciole {
     void setDefaultViewMode(ViewMode mode) {
       m_defaults.mode = mode;
       m_viewport.mode = mode;
-      if (!m_history.empty()) {
-        m_history[m_historyIndex].viewport.mode = mode;
-      }
-      if (m_restoredViewport) {
-        m_restoredViewport->mode = mode;
-      }
+      m_history.setViewMode(mode);
       applyFolderView(true);
     }
     ViewMode defaultViewMode() const { return m_defaults.mode; }
@@ -81,12 +71,11 @@ namespace luciole {
     void reapplyFolderView();
     void setDefaultIconSize(int size) {
       m_defaults.iconSize = size;
-      m_restoring = false;
-      m_restoredViewport.reset();
+      m_history.cancelRestore();
     }
     const BrowseViewport& viewport() const { return m_viewport; }
-    std::uint64_t visitSerial() const { return m_visitSerial; }
-    [[nodiscard]] std::optional<BrowseViewport> takeRestoredViewport();
+    std::uint64_t visitSerial() const { return m_history.serial(); }
+    [[nodiscard]] std::optional<BrowseViewport> takeRestoredViewport() { return m_history.takeRestoredViewport(); }
     void duplicateFrom(BrowserController& source);
     void home();
     bool back();
@@ -106,7 +95,7 @@ namespace luciole {
     void refreshIfStale();
     // Rechecks local symlink targets in the current folder and expanded tree branches after mounts change.
     void recheckLinks();
-    MountInteraction* mountInteraction() const;
+    MountInteraction* mountInteraction() const { return m_mount.interaction(); }
     void stop();
     void toggleHidden();
     void setShowBackups(bool showBackups);
@@ -120,7 +109,7 @@ namespace luciole {
     void setSearchComposing(bool composing);
     void setSearchOrderHeld(bool held);
     bool searchPending() const { return m_searchPending; }
-    void activate(EntryId id);
+    void activate(EntryId id) { m_activation.activate(id); }
     // Returns true when the callback was deferred. Retired browsing contexts discard it.
     bool whenMetadataReady(std::vector<EntryId> ids, std::function<void()> callback, std::uint8_t details = 0);
     void setExpandableFolders(bool enabled);
@@ -135,11 +124,11 @@ namespace luciole {
     const FolderMeasures& folderMeasures() const { return *m_folderMeasures; }
 
     std::uint64_t contextSerial() const { return m_contextSerial; }
-    bool canBack() const;
-    bool canForward() const;
+    bool canBack() const { return m_history.canBack(); }
+    bool canForward() const { return m_history.canForward(); }
     bool canUp() const;
     // The visited folders up to the current one, oldest first.
-    std::vector<Location> visitedLocations() const;
+    std::vector<Location> visitedLocations() const { return m_history.locations(); }
     const std::string& message() const { return m_message; }
     const std::string& searchQuery() const { return m_query; }
     std::size_t skippedSearchFolders() const { return m_searchActive ? m_search.skippedFolders() : 0; }
@@ -147,18 +136,17 @@ namespace luciole {
     const DirectoryModel& model() const { return m_model; }
 
   private:
-    struct ActivationState;
-    std::shared_ptr<ActivationState> m_activation;
     guint m_groupDateTimer = 0;
     void advanceContext();
     void sessionChanged();
-    void mountLocation(const Location& location, bool mountable = false);
-    void activateMountable(const Location& location);
-    std::unique_ptr<LocationMount> m_mount;
-    bool m_mountAttempted = false;
+    void openMountable(const Location& location) override;
+    void mountPromptChanged() override { notify(); }
+    void mountStarted() override;
+    void mountFinished(std::expected<Location, FileError> result) override;
+    FolderMount m_mount{*this};
     void notify() const;
     void publish(DirectorySnapshot snapshot);
-    void showMessage(std::string message);
+    void showMessage(std::string message) override;
     std::optional<Location> resolveText(const std::string& text);
     void cancelSearchTimeout();
     void scheduleSearch();
@@ -168,10 +156,7 @@ namespace luciole {
     void updateMetadataPolicy();
     bool waitForVisitMetadata(std::function<void()> callback);
     bool m_updatingMetadata = false;
-    bool m_restoreBulkMetadata = false;
-    CancelToken m_duplicateToken;
     CancelToken m_locationToken;
-    bool m_duplicateFactsPending = false;
     struct PendingMetadata {
       std::uint64_t context;
       std::vector<EntryId> ids;
@@ -182,6 +167,7 @@ namespace luciole {
     std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
     DirectorySession::MediaFactsCheck m_mediaFacts;
     DirectoryModel m_model;
+    EntryActivation m_activation{m_model, *this};
     std::unique_ptr<FolderMeasures> m_folderMeasures; // Reads m_model.
     std::unique_ptr<DirectoryTree> m_tree;
     DirectorySession m_session;
@@ -199,24 +185,9 @@ namespace luciole {
     std::vector<EntryId> m_visibleEntries;
     std::uint64_t m_revision = 0;
     std::uint64_t m_contextSerial = 0;
-    struct Reference {
-      std::string uri;
-      FileIdentity identity;
-    };
-    struct Visit {
-      Location location;
-      std::string query;
-      BrowseViewport viewport;
-      std::vector<Reference> selected;
-      std::optional<Reference> focus;
-      std::optional<Reference> anchor;
-      std::optional<Reference> first;
-    };
-    void saveVisit();
     void loadVisit();
     void applyFolderView(bool viewMode);
-    std::optional<Reference> reference(std::optional<EntryId> id) const;
-    std::vector<Visit> m_history;
+    VisitHistory m_history;
     BrowseViewport m_defaults;
     // The sort of the current location when it has none of its own.
     const SortOptions& fallbackSort() const;
@@ -227,15 +198,10 @@ namespace luciole {
     };
     const FolderViewService* m_folderViews = nullptr;
     BrowseViewport m_viewport;
-    std::optional<BrowseViewport> m_restoredViewport;
     std::function<BrowseViewport()> m_captureViewport;
-    std::uint64_t m_visitSerial = 0;
-    bool m_restoring = false;
     bool m_publishing = false;
     bool m_switchingSources = false;
-    std::size_t m_historyIndex = 0;
     std::string m_message;
     std::function<void()> m_changed;
-    std::function<void(const Location&)> m_fileActivated;
   };
 } // namespace luciole

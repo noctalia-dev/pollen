@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -57,11 +58,14 @@ namespace pollen {
     void closeListPicker(std::string_view field = {});
 
   private:
+    std::unique_ptr<Node> toggleRow(std::span<const Setting* const> fields);
     // The title and description of a setting, with a reset button when its own value can be dropped.
     std::unique_ptr<Flex> settingCopy(const Setting& s);
     // An installed theme, with the system default first.
     std::unique_ptr<Node> themeControl(const Setting& s, float width, bool active);
     std::unique_ptr<Node> choiceControl(const Setting& s, float rowWidth, float width, bool active);
+    // All displays, the active one or a selection, stored in two settings.
+    std::unique_ptr<Node> displayTargetControl(const Setting& s, float width, bool active);
     // Rebuilds the row or rule field that shows `field`.
     void refreshControl(const Setting& field);
     void setColor(const Setting& field, const std::string& value);

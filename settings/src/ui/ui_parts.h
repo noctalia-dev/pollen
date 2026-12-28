@@ -295,15 +295,25 @@ namespace pollen::parts {
   inline auto toggleChoices(const Model& model, const Setting& field, const std::function<void(StringList)>& onChange) {
     auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceXs, .fillWidth = true});
     const auto& stored = std::get<StringList>(model.get(field));
-    for (const auto& option : field.id == "plugins.source" ? model.pluginSources : field.choices) {
+    const bool displays = field.source == ChoiceSource::Outputs;
+    auto options = displays ? model.outputNames() : field.id == "plugins.source" ? model.pluginSources : field.choices;
+    if (displays) {
+      // The config can also name a disconnected display, or match one by its make or model.
+      std::ranges::copy_if(stored, std::back_inserter(options), [connected = options](const auto& name) {
+        return !std::ranges::contains(connected, name);
+      });
+    }
+    for (const auto& option : options) {
       auto item = button(optionLabel(option), {}, {}, ButtonVariant::Outline, Style::controlHeightSm);
       item->setFontSize(Style::fontSizeCaption);
       item->setSelected(std::ranges::contains(stored, option));
-      item->setOnClick([&model, &field, option, onChange, ptr = item.get()] {
+      // Clearing the last display would show the pop-up on all of them.
+      item->setEnabled(!displays || stored.size() != 1 || stored.front() != option);
+      item->setOnClick([&model, &field, options, option, onChange, ptr = item.get()] {
         ptr->setSelected(!ptr->selected());
         const auto& current = std::get<StringList>(model.get(field));
         StringList next;
-        for (const auto& value : field.id == "plugins.source" ? model.pluginSources : field.choices) {
+        for (const auto& value : options) {
           if (std::ranges::contains(current, value) != (value == option)) {
             next.push_back(value);
           }

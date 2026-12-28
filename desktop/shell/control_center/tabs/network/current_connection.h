@@ -25,7 +25,8 @@ public:
   std::unique_ptr<Flex> create(float scale);
   // Forgets the freed nodes and the pending action.
   void reset();
-  void sync();
+  // An empty list already says there is no connection, so the summary hides unless it offers an action.
+  void sync(bool listEmpty);
 
   // Follows the connected Wi-Fi network. The details stay open if they were, or if its list row was.
   void rebuildDetails(float scale, const std::unordered_set<std::string>& expandedSsids);

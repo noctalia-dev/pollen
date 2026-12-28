@@ -15,7 +15,7 @@ Every package is built from one source release at one version. Programs that are
 | `pollen-greeter` | Login and lock screen, optional `pollen-login` manager, PAM helper, `pollen-login-appearance`, polkit policy | `pollen-toolkit (= version)`, `umbriel`, PAM |
 | `pollen-settings` | Settings app, onboarding | `pollen-toolkit (= version)`, `pollen-desktop` |
 | `pollen-printers` | Printer management (CUPS front end) | `pollen-toolkit (= version)`, CUPS |
-| `luciole` | File manager, `luciole-drives` | `pollen-toolkit (= version)`, GVfs, UDisks2 |
+| `luciole` | File manager | `pollen-toolkit (= version)`, GVfs, UDisks2 |
 | `pinentry-pollen` | Pinentry, if it lands | `pollen-toolkit (= version)` |
 | `pollen-session` | Session entry (`wayland-sessions/*.desktop`), start script, portal configuration, systemd and dinit units | `umbriel`, `pollen-desktop`, `xdg-desktop-portal-umbriel` |
 | `pollen` | Meta package | `pollen-session`, `pollen-greeter`, `pollen-settings`; recommends `pollen-printers`, `luciole`, `pollen-wallpapers` |
@@ -30,7 +30,7 @@ The project maintains Arch and Nix packages. Other distributions package Pollen 
 - `pollen-session` starts `pollen-desktop` and `pollen-polkit` once Umbriel is ready and restarts them independently. The session works with systemd, dinit or neither.
 - Umbriel owns the session lock and the lock shortcut. The desktop can request a lock but cannot unlock the session. If the greeter crashes, Umbriel keeps every output covered, blocks input and restarts the greeter.
 - Neither the greeter nor the polkit agent loads plugins. Password prompts stay outside the desktop process.
-- A compositor crash ends the session. Logout returns to the display manager. D-Bus activates the portal, Luciole and `luciole-drives` on demand.
+- A compositor crash ends the session. Logout returns to the display manager. D-Bus activates the portal and Luciole on demand.
 
 ## Ownership
 
@@ -39,9 +39,10 @@ The project maintains Arch and Nix packages. Other distributions package Pollen 
 - `pollen-desktop` chooses which bar a panel joins and owns contents, placement and focus requests. Umbriel draws the requested backgrounds, borders and shadows through `umbriel-shell-material-v1`. Joining a panel to a bar does not merge their input surfaces.
 - `pollen-desktop` owns idle timers, including when to request a lock. Its services run independently of the views that control them.
 - Umbriel selects and captures screen content through `umbriel-screen-capture-v1`. Only the requester receives the result. While the desktop is running, it also receives the captures started by Umbriel's own screenshot actions, except those piped to a command. The desktop handles annotation and delivery.
+- `xdg-desktop-portal-umbriel` handles applications' portal requests for screen sharing, screenshots, global shortcuts and input capture. It owns the share picker and the PipeWire streams, and captures from Umbriel over Wayland. Umbriel owns approval and enforcement for global shortcuts and input capture.
 - The desktop edits the lock screen layout as data. The greeter renders it with built-in widgets only. User preferences cannot override the administrator's login settings.
 - The system bus activates `pollen-login-appearance` on demand. It owns the shared login appearance. Settings requests administrator approval through the service to choose one account or stop sharing. Desktop and Settings can publish updates from that account’s active local session.
-- `luciole-drives` owns drive monitoring, mounting and safe removal. The desktop activates it over D-Bus when drive integration is enabled, since plugging in a drive does not start it. Luciole also works outside Pollen.
+- Luciole owns drive monitoring, mounting and safe removal. It also works outside Pollen.
 - `pollen-theme` computes colors and renders templates on demand. The desktop owns the active palette and publishes it to Settings.
 - Built-in templates write dedicated theme files. The GTK templates also add an import to the user's `gtk.css` while enabled. Handwritten colors in Umbriel and Luciole take precedence. Before enabling a user or community template, users must see its output path or the command that computes it, and any scripts it runs. Nothing runs before opt-in.
 

@@ -433,22 +433,8 @@ namespace pollen::desktop::config {
           continue;
         }
         schema::WidgetSettingSchema fields;
-        for (const auto& spec : settings::manifestSettingSpecs(manifest->settings)) {
-          fields.push_back(spec.schema);
-        }
-        for (const auto& entry : manifest->entries) {
-          if (entry.kind != scripting::PluginEntryKind::Panel) {
-            continue;
-          }
-          for (const auto& spec : settings::pluginPanelShellSettingSpecs(entry)) {
-            fields.push_back(spec.schema);
-          }
-          for (const auto& spec : settings::manifestSettingSpecs(entry.settings)) {
-            if (scripting::isPanelShellSettingKey(entry.id, spec.schema.key)) {
-              continue;
-            }
-            fields.push_back(spec.schema);
-          }
+        for (auto& spec : settings::pluginSettingSpecs(*manifest)) {
+          fields.push_back(std::move(spec.schema));
         }
         validateSettingsMap(*perPlugin, fields, base, /*flagUnknown=*/true, diag, {}, {}, /*flat=*/true);
       }

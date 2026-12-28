@@ -619,8 +619,6 @@
       "keep-submap": "Stay in current submap",
       "launch": "Launch {name}",
       "locked": "Allow on the lock screen",
-      "manual": "Enter manually",
-      "manual-hint": "Type shortcuts and commands, including mouse and wheel bindings.",
       "missing-action": "Choose what happens when you press or release the shortcut.",
       "missing-keybind": "This shortcut no longer exists.",
       "move": "Move window to workspace {index}",
@@ -642,7 +640,7 @@
       "remove": "Remove shortcut",
       "removed": "Shortcut removed.",
       "repeat": "Repeat while held",
-      "reserved": "If a shortcut is reserved, open Advanced and turn on Enter manually.",
+      "reserved": "If a shortcut is reserved, use Type shortcut to enter it.",
       "save": "Save shortcut",
       "save-hint": "Save shortcut (Ctrl+Enter)",
       "saved": "Shortcut saved.",
@@ -663,6 +661,9 @@
       "terminal": "Open terminal",
       "trigger": "Shortcut",
       "trigger-hint": "For example, Mod+Return or Mod+WheelUp.",
+      "type-commands": "Type commands",
+      "type-commands-hint": "Enter actions as text, including optional arguments.",
+      "type-shortcut": "Type shortcut",
       "value": "Option",
       "workspace": "Switch to workspace {index}",
       "workspace-number": "Workspace"
@@ -810,6 +811,10 @@
       },
       "inherit": "Inherit",
       "inherited": "Inherited",
+      "indicators": {
+        "description": "Choose which changes show an indicator.",
+        "label": "Indicators"
+      },
       "only-on-display": "Only on {name}",
       "press": "Press keys…",
       "reorder": "Drag to reorder",
@@ -851,6 +856,11 @@
       "runtime-conflict": "Clear temporary display overrides in Umbriel before previewing a layout.",
       "scanout-rejected": "The graphics driver rejected direct scanout. Umbriel is composing the image.",
       "settings-for": "Settings for {name}",
+      "show-on": {
+        "active": "Active display",
+        "all": "All displays",
+        "selected": "Selected displays"
+      },
       "tearing-rejected": "The graphics driver couldn’t present frames between refreshes. Frames are synchronized.",
       "timeout": "Display preview timed out. Previous layout restored.",
       "vrr-unreported": "This connection doesn’t report support for variable refresh rates."
@@ -879,7 +889,7 @@
           "title": "Connections"
         },
         "extensions": {
-          "summary": "Turn plugins on or off and choose where they come from.",
+          "summary": "Browse, install and manage desktop plugins.",
           "title": "Plugins"
         },
         "input": {
@@ -969,6 +979,7 @@
         "master-layout": "Master layout",
         "match-layers": "Match layers",
         "match-windows": "Match windows",
+        "media-controls": "Media controls",
         "mouse": "Mouse",
         "night-light": "Night light",
         "open-on": "Open on",
@@ -1169,13 +1180,9 @@
           "summary": "Choose where plugins come from and when they update.",
           "title": "Sources & Updates"
         },
-        "plugin-store": {
-          "summary": "Not available yet. Plugins will be listed here once the Pollen desktop provides a plugin catalog.",
-          "title": "Get plugins"
-        },
         "plugins": {
-          "summary": "Turn installed plugins on or off.",
-          "title": "Installed"
+          "summary": "Browse, install and manage desktop plugins.",
+          "title": "Plugins"
         },
         "pointer": {
           "summary": "Pointer speed, buttons, scrolling and focus.",
@@ -1459,6 +1466,7 @@
       "window-overview": "Window overview",
       "windows": "Windows",
       "wipe": "Wipe",
+      "with-panels": "With panels",
       "workspace-overview": "Workspace overview",
       "workspaces": "Workspaces",
       "yes": "Yes",
@@ -1512,6 +1520,104 @@
       "search": "Search palettes",
       "title": "Community palettes",
       "title-custom": "Custom palettes"
+    },
+    "plugins": {
+      "all": "All",
+      "available": "Available",
+      "available-version": "Available version",
+      "busy": "Desktop is busy with another plugin. Try again shortly.",
+      "by": "By {author}",
+      "change-failed": "The plugin change didn’t take effect. Try again.",
+      "changed": "The plugin catalog changed. Review the plugin again.",
+      "custom": "Custom source: {name}",
+      "dependencies": "Dependencies",
+      "deprecated": "The author has marked this plugin as deprecated.",
+      "details": "Plugin details",
+      "disable": "Disable",
+      "disabled": "Disabled",
+      "disabled-notice": "Plugin disabled.",
+      "disabling": "Disabling…",
+      "disconnected": "Could not reach Pollen Desktop.",
+      "empty": "No plugins in the enabled sources",
+      "enable": "Enable",
+      "enabled": "Enabled",
+      "enabled-notice": "Plugin enabled.",
+      "enabling": "Enabling…",
+      "failed": "Could not load the plugin catalog.",
+      "failed-sources": "Could not refresh these sources: {sources}",
+      "get": "Get plugins",
+      "git-missing": "Install Git to download plugins",
+      "held-back": "Version {latest} needs a newer plugin API ({api}). Desktop can use version {version} instead.",
+      "id": "Plugin ID",
+      "incompatible": "Incompatible",
+      "install": "Install and enable",
+      "installed": "Installed",
+      "installed-version": "Installed version",
+      "installing": "Installing…",
+      "invalid": "Desktop rejected the plugin change.",
+      "license": "License",
+      "loading": "Loading plugins…",
+      "local": "Local",
+      "missing": "This enabled plugin is missing from the available sources. You can still disable it.",
+      "no-longer-available": "This plugin is no longer available.",
+      "no-matches": "No matching plugins",
+      "none-installed": "No plugins installed",
+      "official": "Official",
+      "offline": "Offline mode is on. Git downloads are paused.",
+      "refresh": "Refresh",
+      "retained": "Disabling this plugin keeps its files and settings.",
+      "save-failed": "Desktop could not save the plugin selection.",
+      "search": "Search plugins",
+      "settings": "Settings",
+      "source": "Source",
+      "source-add": "Add source",
+      "source-affected": "Already enabled",
+      "source-back": "Back",
+      "source-changed": "The source or your plugin settings changed. Check the source again.",
+      "source-check": "Check source",
+      "source-checking": "Checking source…",
+      "source-cleanup-failed": "Source removed, but Desktop could not delete all of its downloads.",
+      "source-confirm": "Add and enable",
+      "source-conflicts": "Known conflicts with other sources",
+      "source-count": "{count} plugin found",
+      "source-count-plural": "{count} plugins found",
+      "source-delete-git": "Removing this source deletes its managed downloads and keeps your plugin settings.",
+      "source-delete-path": "Removing this source keeps the local folder, its files and your plugin settings.",
+      "source-disable": "Plugins that will be disabled",
+      "source-duplicate": "This name or location is already in use. Choose a different source.",
+      "source-empty": "No sources configured. Add a Git repository or a local folder.",
+      "source-folder": "Folder path",
+      "source-git": "Git repository",
+      "source-hidden": "Repository address hidden",
+      "source-invalid": "Start the name with a letter or number and use only letters, numbers, dots, hyphens or underscores. Enter an HTTPS repository URL without credentials, query or fragment, or a folder starting with / or ~/.",
+      "source-name": "Source name",
+      "source-path": "Local folder",
+      "source-remove": "Remove",
+      "source-remove-title": "Remove source",
+      "source-save-failed": "Desktop could not save your plugin sources. Check the source again before retrying.",
+      "source-saving": "Saving plugin sources…",
+      "source-trust": "Only add sources you trust. Plugins run code in your desktop session. This source comes last and can override already enabled plugins with the same ID. Adding it does not enable new plugins.",
+      "source-unavailable": "Could not read this source. Check the folder or repository address and try again.",
+      "source-unconfirmed": "Could not confirm the change. Check the refreshed source list before trying again.",
+      "source-undiscovered": "Plugins Desktop can’t identify may stay selected. Desktop won’t automatically switch to another source.",
+      "source-url": "HTTPS repository URL",
+      "target": "Version to enable",
+      "trust": "Plugins run code in your desktop session. Only enable plugins from authors you trust.",
+      "unavailable": "Unavailable",
+      "unconfirmed": "Could not confirm the change. Refresh to check the plugin.",
+      "uninstall": "Uninstall",
+      "uninstall-failed": "Plugin disabled, but Desktop could not delete its files.",
+      "uninstall-hint": "This turns the plugin off and deletes its downloaded files. Your settings for it stay, so you can install it again later.",
+      "uninstall-title": "Uninstall {name}?",
+      "uninstalled-notice": "Plugin uninstalled.",
+      "uninstalling": "Uninstalling…",
+      "unsupported": "No release of this plugin supports the plugin API in this version of Pollen Desktop.",
+      "update": "Update",
+      "update-available": "Update available",
+      "updated-notice": "Plugin updated.",
+      "updating": "Updating…",
+      "version": "Version",
+      "widget-settings": "Each of this plugin’s bar widgets has its own settings. Open them from Bars, or middle-click the widget on the bar."
     },
     "picker": {
       "browse": "Browse…",
@@ -1654,9 +1760,21 @@
             "description": "Soften the desktop behind translucent surfaces.",
             "label": "Background blur"
           },
+          "optimized": {
+            "description": "Reuse a blurred wallpaper to save GPU time. Turn off to blur windows behind each surface. Window and layer rules can override this.",
+            "label": "Optimized blur"
+          },
+          "passes": {
+            "description": "More passes spread the blur farther and use more GPU time. Start with 2.",
+            "label": "Blur passes"
+          },
           "radius": {
-            "description": "Strength of compositor blur.",
+            "description": "Higher values soften more detail.",
             "label": "Blur radius"
+          },
+          "saturation": {
+            "description": "Adjust the colors in the blur. 0% is grayscale and 100% keeps the original saturation.",
+            "label": "Saturation"
           }
         },
         "border-width": {
@@ -1854,6 +1972,10 @@
         "icon-color": {
           "description": "Widget icon color for this bar.",
           "label": "Widget icon color"
+        },
+        "layer": {
+          "description": "Choose whether the bar stays above fullscreen apps. With panels shows it there only while one of its panels is open.",
+          "label": "Show over fullscreen apps"
         },
         "margin-edge": {
           "description": "Edge margin for this bar.",
@@ -2748,8 +2870,8 @@
           "label": "Enable notification daemon"
         },
         "follow-focused-output": {
-          "description": "Show new notification toasts on the focused monitor.",
-          "label": "Follow focused output"
+          "description": "Choose which displays show new notifications.",
+          "label": "Show notifications on"
         },
         "group-by-app": {
           "description": "Keep messages together when the app icon is the same, even across different senders.",
@@ -2766,6 +2888,10 @@
         "max-visible": {
           "description": "Maximum number of notification toasts visible on screen at once (0 to fill all available space).",
           "label": "Max visible toasts"
+        },
+        "monitors": {
+          "description": "If none of these are connected, notifications appear on every display.",
+          "label": "Notification displays"
         },
         "position": {
           "description": "Choose where notification banners appear.",
@@ -2790,8 +2916,8 @@
           "label": "Enable OSD"
         },
         "follow-focused-output": {
-          "description": "Show new OSD popups on the focused monitor; visible popups stay where they appeared.",
-          "label": "Follow focused output"
+          "description": "Choose which displays show volume, brightness and other indicators.",
+          "label": "Show indicators on"
         },
         "hide-delay-ms": {
           "description": "How long feedback remains visible.",
@@ -2800,7 +2926,7 @@
         "kinds": {
           "brightness": {
             "description": "Show an indicator when brightness changes.",
-            "label": "Brightness indicator"
+            "label": "Brightness"
           },
           "keyboard-layout": {
             "description": "Show an OSD popup when the input keyboard layout changes.",
@@ -2816,8 +2942,12 @@
           },
           "volume": {
             "description": "Show an indicator when volume changes.",
-            "label": "Volume indicator"
+            "label": "Volume"
           }
+        },
+        "monitors": {
+          "description": "If none of these are connected, indicators appear on every display.",
+          "label": "Indicator displays"
         },
         "position": {
           "description": "Screen position for OSD popups.",
@@ -3163,6 +3293,12 @@
             "label": "Shadow"
           }
         },
+        "mpris": {
+          "blacklist": {
+            "description": "Apps that never appear in media controls or Now playing.",
+            "label": "Hidden media players"
+          }
+        },
         "offline-mode": {
           "description": "Block desktop shell HTTP requests.",
           "label": "Offline mode"
@@ -3445,7 +3581,7 @@
             "label": "Applications"
           },
           "community-ids": {
-            "description": "Review the files and commands a template uses before adding it.",
+            "description": "Review the files a template writes and choose whether to reload the app.",
             "label": "Selected community templates"
           },
           "enable-builtin-templates": {
@@ -3453,8 +3589,12 @@
             "label": "Apply desktop colors"
           },
           "enable-community-templates": {
-            "description": "Apply the selected templates and their scripts. Turning this off keeps your selections.",
+            "description": "Apply the selected templates. Turning this off keeps your selections.",
             "label": "Allow community templates"
+          },
+          "reload-approvals": {
+            "description": "Allow selected templates to reload apps after writing their theme files.",
+            "label": "Approved app reloads"
           }
         },
         "terminal-colors": {
@@ -3907,10 +4047,8 @@
       "all-added": "All community templates are already added.",
       "builtin": "Only while this built-in template is on",
       "catalog-failed": "Couldn’t load the community catalog.",
-      "config-dir": "{folder} refers to this template’s downloaded folder.",
+      "allow-reload": "Allow the reload actions shown above after applying this template",
       "empty": "Desktop returned no built-in templates.",
-      "firefox": "Requires the Firefox native messaging host",
-      "input-command": "Command to find the input file",
       "link-failed": "Couldn’t open the link in your browser.",
       "qt-empty": "Enable the Qt template to generate a Pollen color scheme, or install a color scheme.",
       "qt-changed": "Another app changed your KDE colors. Choose System default, then select a scheme again to resume updates.",
@@ -3928,9 +4066,8 @@
       "no-matches": "No templates match.",
       "offline": "Turn off Offline mode to browse community templates.",
       "output": "Writes to",
-      "output-command": "Command to find the output path",
-      "post-hook": "Runs after applying",
-      "pre-hook": "Runs before applying",
+      "refresh": "Refresh",
+      "reload": "Optional app reload",
       "remove": "Remove",
       "requires": "Only if this path exists",
       "review": "Review template",
@@ -3939,9 +4076,7 @@
       "search": "Search apps or categories",
       "selected": "{count} selected",
       "setup": "Setup instructions",
-      "trust": "Updates from the community repository are applied automatically, including changes to scripts.",
-      "undo-hook": "Runs when removed or turned off",
-      "unsupported": "This template requires an unsupported feature."
+      "trust": "Template updates apply automatically. Reloads are optional. If the reload instructions change, you’ll need to approve them again."
     },
     "widgets": {
       "edit-desktop": "Edit desktop widgets",

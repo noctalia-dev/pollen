@@ -76,16 +76,6 @@ namespace pollen {
           && field.source != ChoiceSource::RecordingInputs;
     }
 
-    std::string desktopToken(const Setting& field, const std::string& value) {
-      for (const auto& [label, wire] : field.desktop.tokens) {
-        if (label == value) {
-          return wire;
-        }
-      }
-      return field.desktop.normalizedChoices || std::holds_alternative<StringList>(field.initial) ? choiceToken(value)
-                                                                                                  : value;
-    }
-
     bool validList(const Setting& field, const StringList& items) {
       std::set<std::string_view> seen;
       for (const auto& item : items) {
@@ -113,6 +103,16 @@ namespace pollen {
       return n >= field.umbriel.readMin.value_or(field.minimum) && n <= field.umbriel.readMax.value_or(field.maximum);
     }
   } // namespace
+
+  std::string desktopToken(const Setting& field, const std::string& value) {
+    for (const auto& [label, wire] : field.desktop.tokens) {
+      if (label == value) {
+        return wire;
+      }
+    }
+    return field.desktop.normalizedChoices || std::holds_alternative<StringList>(field.initial) ? choiceToken(value)
+                                                                                                : value;
+  }
 
   std::optional<int> parseLengthValue(std::string_view spec) {
     const bool percent = spec.ends_with('%');

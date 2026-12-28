@@ -24,8 +24,6 @@ namespace toast_stack {
     float bottom() const { return y + height; }
   };
 
-  bool overlaps(const Slot& a, const Slot& b, float gap);
-
   // Position closest to the anchored edge with room for `height` between the occupied slots.
   std::optional<float> findFreeY(std::vector<Slot> occupied, float height, const Area& area);
 
@@ -36,9 +34,9 @@ namespace toast_stack {
     Slot slot;
     bool pinned = false; // stays where it is, others go around it
   };
-  // Closes the gaps between toasts, given oldest first. Returns the new position of each; empty when
-  // newer toasts left it no room, which only happens with `newestOnEdge`.
-  std::vector<std::optional<float>> collapse(const std::vector<Toast>& toasts, const Area& area, bool newestOnEdge);
+  // Packs toasts, given oldest first, with the newest at the anchored edge. Returns the new position of
+  // each; empty when newer toasts left it no room.
+  std::vector<std::optional<float>> collapse(const std::vector<Toast>& toasts, const Area& area);
 
   struct Card {
     Slot slot;

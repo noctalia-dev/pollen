@@ -1,4 +1,4 @@
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/drive_monitor.h"
 #include "fs/gio_interop.h"
 #include "fs/location.h"
@@ -470,6 +470,14 @@ int main() {
 
     luciole::DriveMonitor drives;
     drives.start();
+
+    // An unmount started by another program is reported before it happens.
+    std::vector<std::string> unmounting;
+    drives.setUnmountingCallback([&](const luciole::Location& location) { unmounting.push_back(location.uri()); });
+    g_signal_emit_by_name(activeMonitor, "mount-pre-unmount", standaloneBtrfs.get());
+    waitUntil([&] { return !unmounting.empty(); });
+    TEST_CHECK(unmounting == std::vector{btrfsUri});
+    drives.setUnmountingCallback({});
 
     const std::string btrfsKey = "mount:" + btrfsUri;
     const std::string multiKey = "mount:" + multiUri;

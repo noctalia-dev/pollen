@@ -1,6 +1,6 @@
 #include "browser/browser_controller.h"
 #include "browser/chooser_policy.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/directory_entries.h"
 #include "fs/recent_files.h"
 #include "tests/test_check.h"

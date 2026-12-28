@@ -3066,6 +3066,7 @@
       "linked-plural": "{count} items linked",
       "moved": "{count} item moved",
       "moved-plural": "{count} items moved",
+      "no-undo": "cannot be undone",
       "redone": "{count} item redone.",
       "redone-plural": "{count} items redone.",
       "undone": "{count} item undone.",

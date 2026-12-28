@@ -55,6 +55,7 @@ private:
   Flex* m_rootLayout = nullptr;
   ScrollView* m_listScroll = nullptr;
   Flex* m_list = nullptr;
+  bool m_listEmpty = false;
 
   std::unordered_map<std::string, AccessPointRow*> m_apRows;
 

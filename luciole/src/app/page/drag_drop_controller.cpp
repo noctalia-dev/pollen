@@ -1,11 +1,14 @@
 #include "app/page/drag_drop_controller.h"
 
 #include "app/operation_hub.h"
+#include "app/page/file_pane.h"
 #include "app/page/location_bar_controller.h"
 #include "app/page/page_context.h"
 #include "app/page/sidebar_controller.h"
 #include "app/page/toolbar_controller.h"
 #include "app/page/transfer_controller.h"
+#include "app/page/view_controller.h"
+#include "app/page/zoom_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/directory_tree.h"
 #include "browser/miller_columns.h"
@@ -68,10 +71,11 @@ namespace {
 DragDropController::DragDropController(
     PageContext& page, WaylandConnection& connection, luciole::PinService& pins, TransferController& transferController,
     luciole::ThumbnailService& thumbnails, luciole::FileIconCache& icons, luciole::MillerColumns& miller,
-    SidebarController& sidebar, LocationBarController& locationBar
+    SidebarController& sidebar, LocationBarController& locationBar, FilePane& pane, ZoomController& zoom
 )
     : m_page(page), m_connection(connection), m_pins(pins), m_transferController(transferController),
-      m_thumbnails(thumbnails), m_icons(icons), m_miller(miller), m_sidebar(sidebar), m_locationBar(locationBar) {}
+      m_thumbnails(thumbnails), m_icons(icons), m_miller(miller), m_sidebar(sidebar), m_locationBar(locationBar),
+      m_pane(pane), m_zoom(zoom) {}
 
 void DragDropController::setForeignDrop(
     std::function<std::optional<std::pair<luciole::Location, LayoutRect>>(float, float)> callback
@@ -397,7 +401,7 @@ luciole::FileDropTarget DragDropController::externalDestination(const luciole::L
 }
 
 std::optional<std::pair<luciole::Location, LayoutRect>> DragDropController::foreignTarget(float x, float y) const {
-  if (!m_page.visible() || !m_page.filePane().containsScenePoint(x, y) || m_page.overlay()) {
+  if (!m_page.visible() || !m_pane.root().containsScenePoint(x, y) || m_page.overlay()) {
     return std::nullopt;
   }
   // A file row drops into the shown folder, like empty space.
@@ -417,7 +421,7 @@ std::optional<std::pair<luciole::Location, LayoutRect>> DragDropController::fore
   }
   const auto& location = m_page.browser().model().snapshot().location;
   if (location && luciole::transferDestinationSupported(*location) && m_page.browser().searchQuery().empty()) {
-    return std::pair(*location, sceneRect(m_page.filePane()));
+    return std::pair(*location, sceneRect(m_pane.root()));
   }
   return std::nullopt;
 }
@@ -554,7 +558,7 @@ std::optional<DragDropController::DropTarget> DragDropController::dropTarget() c
       return DropTarget{target->first, target->second};
     }
   }
-  if (!m_page.filePane().containsScenePoint(m_page.pointerX(), m_page.pointerY())) {
+  if (!m_pane.root().containsScenePoint(m_page.pointerX(), m_page.pointerY())) {
     return std::nullopt;
   }
   if (m_miller.enabled()) {
@@ -595,7 +599,7 @@ std::optional<DragDropController::DropTarget> DragDropController::dropTarget() c
   }
   const auto& location = m_page.browser().model().snapshot().location;
   if (location && validDropFolder(*location)) {
-    return DropTarget{*location, sceneRect(m_page.filePane())};
+    return DropTarget{*location, sceneRect(m_pane.root())};
   }
   return std::nullopt;
 }
@@ -660,7 +664,7 @@ void DragDropController::startFileDrag(const std::vector<luciole::EntryId>& ids)
       m_dragArtwork = m_icons.request(
           luciole::iconSource(entry->icon),
           static_cast<int>(std::ceil(
-              (m_page.viewMode() == luciole::ViewMode::Grid ? m_page.gridIconSize() : m_page.rowIconSize())
+              (m_page.view().mode() == luciole::ViewMode::Grid ? m_zoom.gridIconSize() : m_zoom.rowIconSize())
               * m_page.surface().effectiveBufferScale()
           ))
       );

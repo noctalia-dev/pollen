@@ -7,6 +7,7 @@
 #include "util/file_utils.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <limits>
 #include <memory>
@@ -210,6 +211,16 @@ void ClipboardHistory::setChangeCallback(ChangeCallback callback) { m_changeCall
 
 void ClipboardHistory::publishChange() {
   ++m_changeSerial;
+  std::erase_if(m_exports, [this](const auto& exported) {
+    if (std::ranges::contains(m_entries, exported.first, &ClipboardEntry::storageId)) {
+      return false;
+    }
+    std::error_code ec;
+    if (!std::filesystem::remove(exported.second, ec) && ec) {
+      kLog.warn("failed to delete exported clipboard image: {}", ec.message());
+    }
+    return true;
+  });
   if (m_changeCallback) {
     m_changeCallback();
   }
@@ -513,6 +524,8 @@ void ClipboardHistory::syncPersistence() {
     kLog.warn("clipboard storage is in use by another pollen-desktop; keeping this session's history in memory");
     return;
   }
+  // Earlier versions left plaintext exports next to the encrypted history.
+  std::filesystem::remove_all(stateDirectory() + "/exports", ec);
   m_dataKey = m_storageKeyProvider.deriveKey(security::StorageKeyPurpose::ClipboardHistory);
   if (m_dataKey.has_value()) {
     loadPersisted();
@@ -832,20 +845,26 @@ std::optional<std::string> ClipboardHistory::exportForExternalTool(std::size_t i
     return std::nullopt;
   }
 
+  const char* runtime = std::getenv("XDG_RUNTIME_DIR");
+  if (runtime == nullptr || *runtime == '\0') {
+    kLog.warn("failed to export clipboard image: XDG_RUNTIME_DIR is not set");
+    return std::nullopt;
+  }
+
   const bool wasLoaded = entry.payloadLoaded;
   if (!loadPayload(entry)) {
     return std::nullopt;
   }
 
   try {
-    const fs::path exportDir = fs::path(stateDirectory()) / "exports";
-    ensurePrivateDirectory(stateDirectory());
+    const fs::path exportDir = fs::path(runtime) / "pollen-desktop-clipboard";
     ensurePrivateDirectory(exportDir);
     const fs::path exportPath = exportDir / (entry.storageId + exportExtensionForEntry(entry));
 
     if (!writeTextFileAtomic(exportPath, binaryView(entry.data), FileUtils::privateFileMode())) {
       throw std::runtime_error("failed to write exported clipboard image");
     }
+    m_exports.insert_or_assign(entry.storageId, exportPath.string());
 
     if (!wasLoaded) {
       evictPayload(entry);

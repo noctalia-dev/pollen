@@ -1,6 +1,6 @@
 #include "archive_rar_fixtures.h"
 #include "archive_sevenzip_fixtures.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/gio_ptr.h"
 #include "operations/archive/archive_input.h"
 #include "operations/archive/archive_service.h"

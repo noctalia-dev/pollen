@@ -51,6 +51,7 @@ public:
   // or in the host's margin when the padding is narrower than scrollbarGutter(). A host without a margin, such as
   // a menu, keeps the bar inside instead, where it narrows the content while it shows.
   void setScrollbarInside(bool inside);
+  bool scrollbarInside() const noexcept { return m_scrollbarInside; }
   // Vertical clearance at both track ends (e.g. the host card's corner radius).
   void setScrollbarInsetV(float inset);
   // Layout scale of the surface hosting this view (1.0 = base logical px). Scales the

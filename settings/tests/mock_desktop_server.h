@@ -32,7 +32,7 @@ namespace pollen {
     std::atomic<bool> rejectTemplates{false};
     std::atomic<int> writes{0};
     std::atomic<TemplateReply> templateReply{TemplateReply::Ready};
-    json homeControls;
+    json homeControls, pluginTypes;
     json widgetTypes = json::parse(R"([
       {"type":"screen_recorder","fields":[{"key":"show_tooltip","control":"bool","default":true,"inherits_from_bar":true}]},
       {"type":"clock","fields":[{"key":"format","control":"string","default":"%H:%M"}]},
@@ -51,7 +51,10 @@ namespace pollen {
           {"wallpaper_scheme", "m3-rainbow"},
           {"builtin", "Pollen"},
           {"pure_black_dark", true},
-          {"templates", {{"enable_builtin_templates", false}, {"community_ids", {"tern", "unknown_app"}}}}}},
+          {"templates",
+           {{"enable_builtin_templates", false},
+            {"community_ids", {"tern", "unknown_app"}},
+            {"reload_approvals", {R"(tern:{"colors":{"command":["tern","reload"]}})"}}}}}},
         {"wallpaper",
          {{"enabled", true},
           {"fill_mode", "fit"},
@@ -187,6 +190,7 @@ namespace pollen {
               {"monitors", json::parse(R"({"work":{"DP-1":{"local":{"scroll_up":"volume-down"}}}})")}}},
             {"control_center_controls", homeControls},
             {"widget_types", widgetTypes},
+            {"plugin_types", pluginTypes},
             {"overrides_path", (dir / "pollen.toml").string()}}}
       };
     }
@@ -238,19 +242,12 @@ namespace pollen {
         json review = community::TemplateReview{
             community::State::Ready,
             "Test App",
-            "",
-            {{"colors",
-              {"dark.css", "light.css"},
-              "~/.config/test",
-              "get-input",
-              "get-output",
-              "prepare",
-              "{{ config_dir }}/reload",
-              "restore"}},
-            {"README.md", "template.toml", "reload"}
+            {{"colors", {"dark.css", "light.css"}, "~/.config/test", R"({"process":"test-app","signal":"SIGUSR1"})"}},
+            {"README.md", "template.toml"},
+            R"(test-app:{"colors":{"process":"test-app","signal":"SIGUSR1"}})"
         };
         if (templateReply == TemplateReply::Malformed) {
-          review["entries"][0].erase("undoHook");
+          review["entries"][0].erase("reload");
         }
         return {{"ok", std::move(review)}};
       }

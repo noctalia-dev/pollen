@@ -1,5 +1,6 @@
 #include "operations/history/provider_copy_proof.h"
 
+#include "fs/transfer_types.h"
 #include "i18n/i18n.h"
 
 #include <algorithm>
@@ -11,10 +12,6 @@ namespace {
   constexpr auto kAttributes = "standard::type,standard::is-symlink,standard::size,standard::symlink-target,"
                                "id::file,id::filesystem,etag::value,time::modified,time::modified-usec,"
                                "unix::mode,unix::uid,unix::gid";
-  [[noreturn]] void fail(GError* raw) {
-    const GErrorPtr error(raw);
-    throw FileErrorException(error ? fileError(*error) : FileError{FileErrorKind::Other, "Provider history failed."});
-  }
   std::map<std::string, std::string> attributes(GFileInfo* value) {
     std::map<std::string, std::string> result;
     for (const char* name :
@@ -36,7 +33,16 @@ namespace {
       throwFileError(FileErrorKind::Changed, i18n::tr("transfer.remote-proof.metadata-changed"));
     }
   }
+  std::string_view attribute(const luciole::provider_history::Tree& tree, const char* name) {
+    const auto found = tree.attributes.find(name);
+    return found == tree.attributes.end() ? std::string_view{} : found->second;
+  }
 } // namespace
+
+void luciole::provider_history::fail(GError* raw) {
+  const GErrorPtr error(raw);
+  throw FileErrorException(error ? fileError(*error) : FileError{FileErrorKind::Other, "Provider history failed."});
+}
 
 void luciole::provider_history::check(const CancelToken& token) {
   if (token.cancelled()) {
@@ -203,6 +209,68 @@ void luciole::provider_history::move(const Location& from, const Location& to, c
           static_cast<GFileCopyFlags>(G_FILE_COPY_NOFOLLOW_SYMLINKS | G_FILE_COPY_NO_FALLBACK_FOR_MOVE),
           gioCancellable(token), nullptr, nullptr, &error
       )) {
+    fail(error);
+  }
+}
+
+bool luciole::provider_history::sameContents(const Tree& first, const Tree& second, bool compareName) {
+  if ((compareName && first.name != second.name)
+      || first.directory != second.directory
+      || first.digest != second.digest
+      || first.children.size() != second.children.size()
+      || attribute(first, G_FILE_ATTRIBUTE_STANDARD_TYPE) != attribute(second, G_FILE_ATTRIBUTE_STANDARD_TYPE)
+      || attribute(first, G_FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET)
+          != attribute(second, G_FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET)) {
+    return false;
+  }
+  for (std::size_t i = 0; i < first.children.size(); ++i) {
+    if (!sameContents(first.children[i], second.children[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+luciole::provider_history::DirectoryProof
+luciole::provider_history::directoryProof(const Location& location, const CancelToken& token) {
+  const auto value = info(location, token);
+  if (readIsSymlink(value.get()) || g_file_info_get_file_type(value.get()) != G_FILE_TYPE_DIRECTORY) {
+    throwFileError(FileErrorKind::Changed, i18n::tr("transfer.remote-undo.parent-changed"));
+  }
+  DirectoryProof proof{location, {}};
+  // Membership and modification times change through our own effects and unrelated sibling additions.
+  for (const char* attribute :
+       {G_FILE_ATTRIBUTE_ID_FILE, G_FILE_ATTRIBUTE_ID_FILESYSTEM, G_FILE_ATTRIBUTE_UNIX_MODE, G_FILE_ATTRIBUTE_UNIX_UID,
+        G_FILE_ATTRIBUTE_UNIX_GID}) {
+    if (g_file_info_has_attribute(value.get(), attribute)) {
+      const luciole::GString text(g_file_info_get_attribute_as_string(value.get(), attribute));
+      proof.attributes.emplace(attribute, text.get());
+    }
+  }
+  return proof;
+}
+
+void luciole::provider_history::vacant(const Location& location, const CancelToken& token) {
+  if (info(location, token, true)) {
+    throwFileError(FileErrorKind::Exists, i18n::tr("transfer.remote-undo.name-occupied", "path", location.uri()));
+  }
+}
+
+bool luciole::provider_history::overlaps(const Location& first, const Location& second) {
+  const auto a = transferLinkTarget(first, second), b = transferLinkTarget(second, first);
+  return a && b && (*a == *b || a->starts_with(*b + "/") || b->starts_with(*a + "/"));
+}
+
+bool luciole::provider_history::invalidates(const FileError& error) {
+  return error.kind == FileErrorKind::Changed
+      || error.kind == FileErrorKind::Missing
+      || error.kind == FileErrorKind::NotDirectory
+      || error.kind == FileErrorKind::Unsupported;
+}
+
+void luciole::provider_history::createDirectory(const Location& location, const CancelToken& token) {
+  GError* error = nullptr;
+  if (!g_file_make_directory(gioFile(location).get(), gioCancellable(token), &error)) {
     fail(error);
   }
 }

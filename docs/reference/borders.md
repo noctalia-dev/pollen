@@ -8,7 +8,12 @@ label: Borders and colors
 
 # Window borders, colors and shadows
 
-Umbriel reads `pollen-theme.toml` from its configuration folder. Colors you set in `config.toml` take priority. See [desktop colors](appearance.md#theme) for the palette Pollen generates.
+Pollen writes its [desktop colors](appearance.md#theme) to `pollen-theme.toml` in Umbriel’s configuration folder. The Pollen session loads them by default. If you have your own `config.toml`, include the file there. Colors you set in `config.toml` take priority.
+
+```toml
+[include.optional]
+files = ["pollen-theme.toml"]
+```
 
 ## `[appearance]`
 
@@ -23,6 +28,10 @@ Umbriel reads `pollen-theme.toml` from its configuration folder. Colors you set 
 | `prefer_no_csd` | bool | `true` | Ask applications to leave decorations to Umbriel. The title bar is set separately. |
 
 ## `[appearance.blur]`
+
+In **Look & Feel → Motion & Effects**, turn on **Background blur** and choose **Show more**. Keep **Optimized blur** on to reuse a blurred wallpaper. To blur live windows behind just one app or panel, turn off **Optimize blur** in its [window or layer rule](rules.md) instead of turning it off everywhere.
+
+More passes spread the blur farther and cost more GPU time. Settings offers 1 to 4 passes. You can set 0 to 8 in `config.toml`. A pass count or radius of 0 disables blur.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

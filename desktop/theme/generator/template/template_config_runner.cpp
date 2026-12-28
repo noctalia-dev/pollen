@@ -1,26 +1,32 @@
 #include "theme/generator/template/template_config_runner.h"
 
-#include "config/atomic_file.h"
 #include "config/toml.h" // IWYU pragma: keep
 #include "core/log.h"
 #include "system/process/process.h"
 #include "theme/generator/color.h"
 #include "theme/generator/hook_runner.h"
-#include "theme/generator/kde_color_scheme.h"
 #include "theme/generator/material/dynamic_scheme.h"
 #include "theme/generator/template/template_filters.h"
 #include "theme/gtk_extensions.h"
 #include "theme/palette.h"
+#include "theme/template_reload.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
+#include <charconv>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -49,7 +55,7 @@ namespace pollen::desktop::theme {
       std::vector<filters::CompareColorEntry> colorsToCompare;
       std::string preHook;
       std::string postHook;
-      std::string postAction;
+      std::optional<TemplateReload> reload;
       // When set, skip outputs if this path does not exist (explicit install check).
       std::string requiresPath;
       // When true, skip each output whose inferred client config root is missing.
@@ -252,8 +258,11 @@ namespace pollen::desktop::theme {
       if (const auto* postHook = tpl.get_as<std::string>("post_hook")) {
         entry.postHook = postHook->get();
       }
-      if (const auto* postAction = tpl.get_as<std::string>("post_action")) {
-        entry.postAction = postAction->get();
+      if (const auto* reload = tpl.get("reload")) {
+        entry.reload = parseTemplateReload(*reload);
+        if (!entry.reload) {
+          kLog.warn("invalid reload for template {}; skipping reload", name);
+        }
       }
       if (const auto* opd = tpl.get_as<std::string>("output_path_dynamic")) {
         entry.outputPathDynamic = opd->get();
@@ -270,6 +279,69 @@ namespace pollen::desktop::theme {
       return entry;
     }
 
+    void runReload(const TemplateReload& reload, std::string_view name, process::RunOptions options) {
+      if (!reload.process.empty()) {
+        std::error_code ec;
+        const auto uid = ::getuid();
+        const auto self = ::getpid();
+        const auto expected = reload.process + '\n';
+        bool found = false;
+        for (std::filesystem::directory_iterator it("/proc", ec), end; !ec && it != end; it.increment(ec)) {
+          const auto& path = it->path();
+          const auto number = path.filename().string();
+          pid_t pid;
+          const auto parsed = std::from_chars(number.data(), number.data() + number.size(), pid);
+          if (parsed.ec != std::errc{} || parsed.ptr != number.data() + number.size() || pid == self) {
+            continue;
+          }
+          const auto matches = [&] {
+            struct stat info{};
+            if (::stat(path.c_str(), &info) != 0 || info.st_uid != uid) {
+              return false;
+            }
+            std::ifstream comm(path / "comm");
+            std::string value;
+            return std::getline(comm, value, '\0') && value == expected;
+          };
+          if (!matches()) {
+            continue;
+          }
+          found = true;
+          if (!reload.command.empty()) {
+            break;
+          }
+          // Pin the target and recheck its identity in case the PID was reused.
+          const int fd = static_cast<int>(::syscall(SYS_pidfd_open, pid, 0U));
+          if (fd < 0) {
+            if (errno != ESRCH) {
+              kLog.warn("cannot open pid {} for template {} reload: errno {}", pid, name, errno);
+            }
+            continue;
+          }
+          if (matches()
+              && ::syscall(SYS_pidfd_send_signal, fd, reload.signalNumber(), nullptr, 0U) < 0
+              && errno != ESRCH) {
+            kLog.warn("cannot send {} to pid {} for template {}: errno {}", reload.signal, pid, name, errno);
+          }
+          ::close(fd);
+        }
+        if (ec) {
+          kLog.warn("cannot scan processes for template {} reload: {}", name, ec.message());
+        }
+        if (!found || reload.command.empty()) {
+          return;
+        }
+      }
+      options.timeout = std::chrono::seconds(5);
+      options.maxOutputBytes = 4096;
+      const auto result = process::runSync(reload.command, options);
+      if (!result) {
+        kLog.warn(
+            "reload for template {} failed (exit {}): {}", name, result.exitCode,
+            result.timedOut ? "timeout" : result.err
+        );
+      }
+    }
     bool shouldSkipTemplateOutput(const ParsedTemplateEntry& entry, const std::string& outputPath) {
       if (!entry.requiresPath.empty() || !entry.gateOutputsByClientRoot) {
         return false;
@@ -522,33 +594,6 @@ namespace pollen::desktop::theme {
         }
       };
 
-      auto runPostAction = [&] {
-        if (entry.postAction.empty()) {
-          return true;
-        }
-        if (entry.postAction != "kde-color-scheme") {
-          kLog.warn("unknown post action '{}' for template {}", entry.postAction, entry.name);
-          return false;
-        }
-        if (effectiveOutputs.size() != 1) {
-          kLog.warn(
-              "post action '{}' for template {} requires exactly one output, got {}", entry.postAction, entry.name,
-              effectiveOutputs.size()
-          );
-          return false;
-        }
-
-        const KdeColorSchemeApplyResult result = applyKdeColorScheme(effectiveOutputs.front());
-        if (!result.success) {
-          kLog.warn("post action '{}' for template {} failed: {}", entry.postAction, entry.name, result.error);
-          return false;
-        }
-        if (!result.notificationError.empty()) {
-          kLog.warn("applied KDE color scheme but failed to notify applications: {}", result.notificationError);
-        }
-        return true;
-      };
-
       const bool hasOutputs = !effectiveOutputs.empty();
       if (hasOutputs) {
         runHook(entry.preHook, /*async=*/false);
@@ -592,9 +637,9 @@ namespace pollen::desktop::theme {
         continue;
       }
 
-      if ((hasOutputs && outputsOk) || (!hasOutputs && (!entry.postHook.empty() || !entry.postAction.empty()))) {
-        if (!runPostAction()) {
-          ok = false;
+      if (outputsOk && (hasOutputs || !entry.postHook.empty())) {
+        if (anyWrote && entry.reload) {
+          runReload(*entry.reload, entry.name, commandOptions);
         }
         // An inline post_hook is a barrier: it must not overlap with a background hook
         // started earlier in this run.

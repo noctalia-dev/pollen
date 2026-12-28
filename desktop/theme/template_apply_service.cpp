@@ -10,6 +10,7 @@
 #include "theme/gtk_extensions.h"
 #include "theme/json_output.h"
 #include "theme/scheme.h"
+#include "theme/template_reload.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
@@ -150,9 +151,7 @@ namespace pollen::desktop::theme {
         if (!userTemplate.postHook.empty()) {
           templateTable.insert_or_assign("post_hook", userTemplate.postHook);
         }
-        if (!userTemplate.postAction.empty()) {
-          templateTable.insert_or_assign("post_action", userTemplate.postAction);
-        }
+        writeTemplateReload(templateTable, userTemplate.reload);
         if (userTemplate.index != 0) {
           templateTable.insert_or_assign("index", static_cast<std::int64_t>(userTemplate.index));
         }
@@ -171,11 +170,15 @@ namespace pollen::desktop::theme {
     // state.toml owner holding the template ids Pollen Desktop has applied, one key per source.
     constexpr std::string_view kStateOwner = "theme_templates";
 
-    std::set<std::string> enabledBuiltinIds(const ThemeConfig::TemplatesConfig& templates) {
+    // The compositor is part of the desktop, so its colors do not depend on the template settings.
+    ThemeConfig::TemplatesConfig effectiveTemplates(ThemeConfig::TemplatesConfig templates) {
       if (!templates.enableBuiltinTemplates) {
-        return {};
+        templates.builtinIds.clear();
       }
-      return {templates.builtinIds.begin(), templates.builtinIds.end()};
+      if (!std::ranges::contains(templates.builtinIds, "umbriel")) {
+        templates.builtinIds.emplace_back("umbriel");
+      }
+      return templates;
     }
 
   } // namespace
@@ -260,7 +263,7 @@ namespace pollen::desktop::theme {
       m_paletteChangedOwed = m_paletteChangedOwed || paletteChanged;
 
       const bool busy = m_inFlight || m_pendingRequest.has_value();
-      const bool retryUndo = !busy && (!m_communityIds.owed.empty() || !m_builtinIds.owed.empty());
+      const bool retryUndo = !busy && !m_builtinIds.owed.empty();
       if (!force && !retryUndo && m_lastAppliedRequest && sameRenderPlan(request, *m_lastAppliedRequest)) {
         queued = queueRefresh(std::move(request.inputs), false);
         // The applied mode already matches, so only an owed palette change is still worth
@@ -277,25 +280,11 @@ namespace pollen::desktop::theme {
       } else {
         request.generation = ++m_nextGeneration;
         std::set<std::string> newBuiltins;
-        request.undoBuiltinIds =
-            syncAppliedIds(m_builtinIds, enabledBuiltinIds(request.templates), request.generation, newBuiltins);
+        request.undoBuiltinIds = syncAppliedIds(
+            m_builtinIds, {std::from_range, request.templates.builtinIds}, request.generation, newBuiltins
+        );
 
-        std::set<std::string> ready;
-        for (const auto& manifest : request.community) {
-          ready.insert(manifest.id);
-          if (m_lastAppliedRequest
-              && (!std::ranges::contains(m_lastAppliedRequest->community, manifest)
-                  || (busy && m_lastAppliedRequest->forceCommunity.contains(manifest.id)))) {
-            request.forceCommunity.insert(manifest.id);
-          }
-        }
-        auto undoCommunityIds = syncAppliedIds(m_communityIds, ready, request.generation, request.forceCommunity);
-        for (auto& id : undoCommunityIds) {
-          auto path = m_community.installed(id);
-          request.undoCommunity.push_back({std::move(id), std::move(path)});
-        }
-
-        // Carry forced hooks across coalescing, but a fresh bundle alone only forces its own hooks.
+        // A new community bundle alone should not force built-in or user hooks.
         const bool bundlesChanged = m_lastAppliedRequest && request.community != m_lastAppliedRequest->community;
         request.force = request.force
             || !newBuiltins.empty()
@@ -357,9 +346,7 @@ namespace pollen::desktop::theme {
       m_pendingRequest = *m_lastAppliedRequest;
       m_pendingRequest->selective = true;
       m_pendingRequest->force = false;
-      m_pendingRequest->forceCommunity.clear();
       m_pendingRequest->undoBuiltinIds.clear();
-      m_pendingRequest->undoCommunity.clear();
     }
     m_pendingRequest->generation = ++m_nextGeneration;
     return true;
@@ -375,9 +362,15 @@ namespace pollen::desktop::theme {
   }
 
   void TemplateApplyService::registerIpc(IpcService& ipc) {
-    ipc.bindRequest(pollen::desktop::ipc::cmd::communityTemplates, [this](const nlohmann::json&) -> IpcService::Result {
-      return m_community.catalog();
-    });
+    ipc.bindRequest(
+        pollen::desktop::ipc::cmd::communityTemplates, [this](const nlohmann::json& request) -> IpcService::Result {
+          const auto refresh = request.find(pollen::desktop::ipc::community::kRefreshCatalog);
+          if (refresh != request.end() && !refresh->is_boolean()) {
+            return std::unexpected("invalid catalog refresh flag");
+          }
+          return m_community.catalog(refresh != request.end() && refresh->get<bool>());
+        }
+    );
     ipc.bindRequest(
         pollen::desktop::ipc::cmd::communityTemplate, [this](const nlohmann::json& request) -> IpcService::Result {
           const auto id = request.find(pollen::desktop::ipc::community::kTemplateId);
@@ -412,7 +405,7 @@ namespace pollen::desktop::theme {
     }
     return ApplyRequest{
         .palette = palette,
-        .templates = theme.templates,
+        .templates = effectiveTemplates(theme.templates),
         .inputs = TemplateInputs::capture(m_config),
         .defaultMode = std::string(defaultMode),
         .imagePath = m_config.wallpaper().palettePath(),
@@ -422,14 +415,11 @@ namespace pollen::desktop::theme {
   }
 
   void TemplateApplyService::applyRequest(ApplyRequest& request, TemplateHistory& history) const {
-    const bool wantBuiltin = request.templates.enableBuiltinTemplates && !request.templates.builtinIds.empty();
     const bool wantUser = !request.templates.userTemplates.empty() || !request.templates.customColors.empty();
-    const bool wantApply = wantBuiltin || wantUser || !request.community.empty();
     if (!request.selective) {
       history = {};
     }
-    if ((!wantApply && request.undoBuiltinIds.empty() && request.undoCommunity.empty())
-        || requestSuperseded(request.generation)) {
+    if (requestSuperseded(request.generation)) {
       return;
     }
 
@@ -508,58 +498,39 @@ namespace pollen::desktop::theme {
     runOptions.maxOutputBytes = 256U * 1024U;
 
     std::vector<std::string> resolvedBuiltins;
-    std::vector<std::string> resolvedCommunity;
-    auto undo = [&](std::string_view option, const std::string& id, const std::string& argument) {
-      args.emplace_back(option);
-      args.push_back(argument);
-      const auto result = process::runSync(args, runOptions);
-      args.pop_back();
-      args.pop_back();
-      if (!result || !result.err.empty()) {
-        kLog.warn("{} for template '{}' exited with code {}: {}", option, id, result.exitCode, result.err);
-      }
-      return static_cast<bool>(result);
-    };
     for (const auto& id : request.undoBuiltinIds) {
       if (requestSuperseded(request.generation)) {
         break;
       }
-      if (undo("--undo-builtin", id, id)) {
+      args.emplace_back("--undo-builtin");
+      args.push_back(id);
+      const auto result = process::runSync(args, runOptions);
+      args.pop_back();
+      args.pop_back();
+      if (!result || !result.err.empty()) {
+        kLog.warn("undo for template '{}' exited with code {}: {}", id, result.exitCode, result.err);
+      }
+      if (result) {
         resolvedBuiltins.push_back(id);
       }
     }
-    for (const auto& [id, path] : request.undoCommunity) {
-      if (requestSuperseded(request.generation)) {
-        break;
-      }
-      if (path.empty()) {
-        kLog.warn("cannot undo community template '{}': installed manifest unavailable", id);
-        continue;
-      }
-      if (undo("--undo-config", id, path.native())) {
-        resolvedCommunity.push_back(id);
-      }
-    }
-    if (!resolvedBuiltins.empty() || !resolvedCommunity.empty()) {
+    if (!resolvedBuiltins.empty()) {
       DeferredCall::callLater([this, alive = std::weak_ptr(m_hookCancel), generation = request.generation,
-                               builtins = std::move(resolvedBuiltins), community = std::move(resolvedCommunity)] {
+                               builtins = std::move(resolvedBuiltins)] {
         if (!alive.expired()) {
           forgetAppliedIds(m_builtinIds, builtins, generation);
-          forgetAppliedIds(m_communityIds, community, generation);
         }
       });
     }
-    if (!wantApply || requestSuperseded(request.generation)) {
+    if (requestSuperseded(request.generation)) {
       return;
     }
 
     const auto commonArgs = args.size();
-    if (wantBuiltin) {
-      args.emplace_back("--apply-templates");
-      for (const auto& id : request.templates.builtinIds) {
-        args.emplace_back("--builtin-id");
-        args.push_back(id);
-      }
+    args.emplace_back("--apply-templates");
+    for (const auto& id : request.templates.builtinIds) {
+      args.emplace_back("--builtin-id");
+      args.push_back(id);
     }
     if (wantUser) {
       const auto userTomlPath = tmp.path / "user-templates.toml";
@@ -596,34 +567,52 @@ namespace pollen::desktop::theme {
       }
       args.resize(commonArgs);
     };
-    if (wantBuiltin || wantUser) {
-      render("built-in/user", request.force);
-    }
+    render("built-in/user", request.force);
     // GTK extensions load through the built-in GTK templates, so they follow the same switch.
-    auto gtkTemplates = enabledBuiltinIds(request.templates);
+    std::set<std::string> gtkTemplates{std::from_range, request.templates.builtinIds};
     std::erase_if(gtkTemplates, [](const auto& id) { return !isGtkTemplate(id); });
+    std::vector<toml::table> manifests;
     for (const auto& [id, path] : request.community) {
       if (requestSuperseded(request.generation)) {
         return;
       }
+      if (request.selective && !selected.contains(id)) {
+        continue;
+      }
+      toml::table manifest;
+      try {
+        manifest = toml::parse_file(path.native());
+      } catch (const toml::parse_error& err) {
+        kLog.warn("cannot read community template '{}': {}", id, err.what());
+        continue;
+      }
+      if (!prepareCommunityTemplate(manifest, id, request.templates.reloadApprovals)) {
+        kLog.warn("invalid community template '{}'", id);
+        continue;
+      }
+      const auto configPath = tmp.path / "community.toml";
+      std::ofstream out(configPath);
+      out << manifest;
+      out.close();
+      if (!out) {
+        kLog.warn("cannot prepare community template '{}'", id);
+        continue;
+      }
+      args.emplace_back("--base-dir");
+      args.push_back(path.parent_path().native());
       for (const auto& gtk : gtkTemplates) {
         args.emplace_back("--gtk-extension");
         args.push_back(gtk);
       }
       args.emplace_back("--config");
-      args.push_back(path.native());
-      render(id, request.force || request.forceCommunity.contains(id));
+      args.push_back(configPath.native());
+      render(id, false);
+      if (!request.selective && !gtkTemplates.empty()) {
+        manifests.push_back(std::move(manifest));
+      }
     }
     if (request.selective || gtkTemplates.empty() || requestSuperseded(request.generation)) {
       return;
-    }
-    std::vector<toml::table> manifests;
-    for (const auto& manifest : request.community) {
-      try {
-        manifests.push_back(toml::parse_file(manifest.path.native()));
-      } catch (const toml::parse_error& err) {
-        kLog.warn("cannot read community template '{}': {}", manifest.id, err.what());
-      }
     }
     for (const auto& gtk : gtkTemplates) {
       std::vector<std::filesystem::path> files;
@@ -643,11 +632,6 @@ namespace pollen::desktop::theme {
     if (!ids.loaded) {
       if (const auto encoded = m_config.stateString(kStateOwner, ids.stateKey)) {
         for (std::string& id : StringUtils::splitWhitespace(*encoded)) {
-          // Older state files tracked selections even when no bundle had ever been installed.
-          if (&ids == &m_communityIds
-              && (!safeTemplateId(id) || (!enabled.contains(id) && m_community.installed(id).empty()))) {
-            continue;
-          }
           ids.applied.emplace(std::move(id));
         }
       }

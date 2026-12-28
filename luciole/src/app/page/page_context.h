@@ -26,14 +26,12 @@ namespace luciole {
 
 class ContextMenuControl;
 class DialogDropdown;
-class Flex;
 class InputDispatcher;
 class MillerView;
-class OperationJob;
 class PageJobs;
 class RevealController;
-class TextInputClient;
 class ToolbarController;
+class ViewController;
 class VirtualGridView;
 
 // The part of BrowserPage that feature controllers use. BrowserPage implements it.
@@ -76,8 +74,6 @@ public:
   // True while a job the page owns runs or waits (see PageJobs::busy()), or a paste waits for the clipboard;
   // actions that start a job are disabled meanwhile.
   virtual bool operationsBusy() const = 0;
-  // Titles of the file jobs running anywhere in the application.
-  virtual std::vector<std::string> runningJobTitles() const = 0;
   // True while the page is shown in its window.
   virtual bool visible() const = 0;
   // Shows `message` in the status bar.
@@ -96,8 +92,6 @@ public:
   virtual InputDispatcher& dispatcher() = 0;
   // Gives keyboard focus back to the file list, if there is one and the page is the active pane.
   virtual void focusFileList() = 0;
-  // Focuses the sidebar entry for `location` once the page is active and no popup or overlay is open.
-  virtual void restorePlaceFocus(luciole::Location location) = 0;
   // Closes the active dialog, drags and location editing before a full-page overlay opens.
   virtual void prepareOverlay() = 0;
   // Hosts full-page overlays.
@@ -105,16 +99,12 @@ public:
 
   // The page's saved browser settings, which Settings edits.
   virtual const luciole::BrowserSettings& settings() const = 0;
-  // Applies changed settings to the page; `force` reapplies fields that did not change.
-  virtual void applySettings(const luciole::BrowserSettings& settings, bool force) = 0;
   // Switches the page's browser and every Miller column between recursive search and current-folder filtering.
   virtual void setSearchRecursive(bool recursive) = 0;
   // True while the page is the focused pane of its window.
   virtual bool active() const = 0;
   // True while Settings or the archive browser covers the page.
   virtual bool overlay() const = 0;
-  // True while thumbnail work is paused for this page.
-  virtual bool thumbnailsPaused() const = 0;
 
   // The current folder, and the selected items when `withTargets`.
   virtual luciole::ActionRequest actionRequest(bool withTargets) const = 0;
@@ -141,40 +131,11 @@ public:
   // File view.
   // The focused file grid; null before the scene is built.
   virtual VirtualGridView* fileList() = 0;
-  // The pane that holds the file grid or the Miller columns.
-  virtual Flex& filePane() = 0;
   virtual MillerView& millerView() = 0;
   // Focuses a Miller column; `reveal` scrolls it into view.
   virtual void focusMiller(std::size_t index, bool reveal = true) = 0;
-  virtual luciole::ViewMode viewMode() const = 0;
-  virtual float gridIconSize() const = 0;
-  virtual float rowIconSize() const = 0;
-  // Marks `entry` as being renamed inline so its underlying filename label stays hidden while the editor overlays it.
-  // Pass `cancelGesture` when starting or switching inline targets to cancel any active file-list pointer capture.
-  virtual void setRenamingEntry(std::optional<luciole::EntryId> entry, bool cancelGesture = false) = 0;
-  // Scene bounds of `id`'s filename label in the active file view, if currently bound to a visible tile.
-  virtual std::optional<LayoutRect> entryNameRect(luciole::EntryId id, float singleLineHeight = 0.0F) const = 0;
-  // Resets horizontal list scrolling when needed so the Name column is visible for inline rename.
-  virtual void ensureNameColumnVisible() = 0;
-  // True when inline rename can act on items in the current folder (excluding `ignoreJob` from busy checks).
-  virtual bool canInlineRenameInCurrentFolder(const OperationJob* ignoreJob) const = 0;
-  // True when `entry` satisfies ActionRegistry's single-item Rename rules (excluding `ignoreJob` from busy checks).
-  virtual bool canInlineRename(const luciole::DirectoryEntry& entry, const OperationJob* ignoreJob) const = 0;
-  // Refreshes every view showing `source` (including inactive Miller columns, search views, and expanded tree
-  // folders), optionally scheduling `revealDestination` in the active view before refreshing.
-  virtual void refreshAfterRename(
-      const luciole::Location& source, std::optional<luciole::Location> revealDestination = std::nullopt
-  ) = 0;
-  // Notifies Wayland text-input of an immediate surrounding-text or preedit-reset change on `client`.
-  virtual void notifyTextInputChanged(TextInputClient& client) = 0;
-  // Keeps the first visible item in view across the next layout change.
-  virtual void captureViewAnchor() = 0;
-  // Shows `mode` without saving it anywhere.
-  virtual void showViewMode(luciole::ViewMode mode) = 0;
-  // The visible order changed: show the beginning of the new order.
-  virtual void sortChanged() = 0;
-  // Cancels file pointer gestures, drops the view anchor and scrolls the file list to the top.
-  virtual void resetFileView() = 0;
+  // The view mode, sort order and scroll position.
+  virtual ViewController& view() = 0;
 
   // The page's menu, popover or dialog.
   virtual PagePopup& popups() = 0;

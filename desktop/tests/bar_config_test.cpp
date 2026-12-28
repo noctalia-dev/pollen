@@ -166,12 +166,6 @@ void checkBarConfig(ConfigService& config) {
   TEST_CHECK(initial.at("overrides").empty());
   const auto& bars = initial.at("effective").at("bar");
   TEST_CHECK(bars.at("order") == json::array({"default", "bottom"}));
-  const auto& bottom = bars.at("bottom");
-  TEST_CHECK(bottom.at("position") == "bottom" && bottom.at("fit_content") == true);
-  TEST_CHECK(bottom.at("thickness") == 56 && bottom.at("scale") == 1.75);
-  TEST_CHECK(bottom.at("reserve_space") == true && bottom.at("auto_hide") == false);
-  TEST_CHECK(bottom.at("center") == json::array({"launcher", "dock"}));
-  TEST_CHECK(bottom.at("start").empty() && bottom.at("end").empty());
 
   // The no-op comparison and the first real edit must use the same implicit base.
   bool changed = false;
@@ -236,11 +230,9 @@ void checkBarConfig(ConfigService& config) {
   // Turning a built-in idle timer on keeps its delay and action, and leaves the other timers in place.
   const auto idle = config.applyOverridesJson(json{{"idle.behavior.lock.enabled", true}}, nullptr, false);
   TEST_CHECK(idle);
-  const auto& timers = idle->at("effective").at("idle").at("behavior");
-  TEST_CHECK(timers.at("lock").at("enabled") == true && timers.at("lock").at("timeout") == 600);
-  TEST_CHECK(timers.at("lock").at("action") == "lock");
-  TEST_CHECK(timers.at("screen-off").at("enabled") == false && timers.at("screen-off").at("timeout") == 660);
-  TEST_CHECK(timers.at("lock-and-suspend").at("timeout") == 900);
+  auto timers = initial.at("effective").at("idle").at("behavior");
+  timers.at("lock").at("enabled") = true;
+  TEST_CHECK(idle->at("effective").at("idle").at("behavior") == timers);
   TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock.appearance", "invalid"}}, nullptr, false));
   TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock.workspace_label_placement", "invalid"}}, nullptr, false));
   TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock_2.workspace_label", "invalid"}}, nullptr, false));

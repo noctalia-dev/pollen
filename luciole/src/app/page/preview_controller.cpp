@@ -3,6 +3,7 @@
 #include "app/page/active_popup.h"
 #include "app/page/application_chooser_controller.h"
 #include "app/page/page_context.h"
+#include "app/page/view_controller.h"
 #include "browser/browser_controller.h"
 #include "config/settings.h"
 #include "core/deferred_call.h"
@@ -34,7 +35,7 @@ PreviewController::PreviewController(
 void PreviewController::sync() {
   auto* surface = m_page.popups().surface();
   const bool quick = m_quickPreview && surface;
-  if ((!m_bounds && !quick) || !m_page.active() || m_page.overlay() || m_page.thumbnailsPaused()) {
+  if ((!m_bounds && !quick) || !m_page.active() || m_page.overlay() || m_thumbnails.clearing()) {
     m_preview.clear();
     return;
   }
@@ -182,7 +183,7 @@ bool PreviewController::quickPreviewKey(const KeyboardEvent& event) {
     if (selected.size() == 1) {
       const auto found = std::ranges::find(rows, selected.front());
       if (found != rows.end()) {
-        const auto stride = vertical && m_page.viewMode() == luciole::ViewMode::Grid && m_page.fileList()
+        const auto stride = vertical && m_page.view().mode() == luciole::ViewMode::Grid && m_page.fileList()
             ? static_cast<std::ptrdiff_t>(std::max<std::size_t>(1, m_page.fileList()->layoutColumnCount()))
             : 1;
         // Clamped like the grid: Down from the last full row lands on the last item.

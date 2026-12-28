@@ -12,7 +12,8 @@ class UsageTracker {
 public:
   UsageTracker();
 
-  void record(std::string_view providerId, std::string_view resultId);
+  // Always updates the recent list; `countUse` also raises the usage count.
+  void record(std::string_view providerId, std::string_view resultId, bool countUse);
   int getCount(std::string_view providerId, std::string_view resultId);
   int getRecentlyUsedIndex(std::string_view providerId, std::string_view resultId);
   std::size_t getRecentlyUsedCount(std::string_view providerId);

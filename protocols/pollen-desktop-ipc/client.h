@@ -3,6 +3,7 @@
 #include "audio.h"
 #include "bluetooth.h"
 #include "community_palettes.h"
+#include "community_plugins.h"
 #include "community_templates.h"
 #include "gtk.h"
 #include "lock_appearance.h"
@@ -74,9 +75,20 @@ namespace pollen::desktop::ipc {
   std::expected<community::Catalog, std::string> communityPalettes(std::string_view socket, Deadline deadline);
   // The palettes in the user's palette directory. Always ready.
   std::expected<community::Catalog, std::string> customPalettes(std::string_view socket, Deadline deadline);
-  std::expected<community::TemplateCatalog, std::string> communityTemplates(std::string_view socket, Deadline deadline);
+  std::expected<community::TemplateCatalog, std::string>
+  communityTemplates(std::string_view socket, Deadline deadline, bool refresh = false);
   std::expected<community::TemplateReview, std::string>
   communityTemplate(std::string_view socket, std::string_view id, Deadline deadline);
+  // Send false on open, true for an explicit refresh, and omit while polling.
+  std::expected<community::PluginCatalog, std::string>
+  pluginCatalog(std::string_view socket, Deadline deadline, std::optional<bool> refresh = {});
+  Reply pluginChange(std::string_view socket, const community::PluginChange& change, Deadline deadline);
+  // An empty reviewId starts a check. Only the resulting reviewId can commit it.
+  std::expected<community::SourceReview, std::string> pluginSourcePreview(
+      std::string_view socket, std::string_view action, const community::PluginSource& source,
+      std::string_view reviewId, Deadline deadline
+  );
+  Reply pluginSourceCommit(std::string_view socket, std::string_view reviewId, Deadline deadline);
   Reply syncPointer(std::string_view socket, gtk::PointerChanges changes, Deadline deadline);
   std::expected<gtk::Catalog, std::string> gtkThemes(std::string_view socket, Deadline deadline);
   std::expected<qt::Catalog, std::string> qtColorSchemes(std::string_view socket, Deadline deadline);

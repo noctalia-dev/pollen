@@ -64,9 +64,11 @@ namespace luciole::transfer {
     Volume& observe(int directory, dev_t device, bool requireSync = false);
     void pin(Volume& volume, int directory);
     void published(Volume& volume, TransferResult& result, bool copiedMove = false);
-    // Re-registers a result when post-flush cleanup mutates a healthy removable volume.
-    void markDirty(Volume& volume, TransferResult& result);
-    void markDirty(dev_t device, TransferResult& result);
+    // Re-registers a result when post-flush cleanup mutates a healthy removable volume. Does nothing for null.
+    void markDirty(Volume* volume, TransferResult& result);
+    // The removable volume of `directory`, ready for markDirty(), or null if the job has not seen it or it is not
+    // removable. Can fail, so call it before the change.
+    Volume* pinSeen(int directory, dev_t device);
     void flush(Volume& volume, bool final = false);
     void flushPublished(dev_t device);
     void flushAllPublished();

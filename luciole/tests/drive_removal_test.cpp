@@ -1,6 +1,6 @@
 #include "app/drive_removal.h"
 #include "app/operation_hub.h"
-#include "event_loop/glib_poll_source.h"
+#include "core/glib_poll_source.h"
 #include "fs/gio_interop.h"
 #include "operations/history/copy_receipt.h"
 #include "tests/test_check.h"
@@ -239,6 +239,32 @@ namespace {
     }
     std::println("history {}: {} descriptors released; normal unmount passed", static_cast<int>(kind), descriptors);
   }
+  // A job that failed in part leaves nothing to undo, not even the job before it.
+  void partialCopyHistory() {
+    if (::geteuid() == 0) {
+      return;
+    }
+    Fixture fixture;
+    Workspace workspace;
+    fixture.write("first");
+    fixture.write("second");
+    fixture.write("unreadable");
+    fs::permissions(fixture.root / "unreadable", fs::perms::none);
+    fs::create_directory(fixture.root / "outside");
+    const auto copy = [&](const std::vector<luciole::Location>& sources) {
+      auto job = workspace.hub.create<luciole::TransferService>(workspace.page);
+      auto& service = job->service<luciole::TransferService>();
+      TEST_CHECK(service.start({sources, fixture.at("outside"), luciole::TransferAction::Copy}));
+      until([&] { return !workspace.hub.busy(); });
+      return service.results();
+    };
+    (void)copy({fixture.at("first")});
+    TEST_CHECK(workspace.hub.canUndo());
+    const auto results = copy({fixture.at("second"), fixture.at("unreadable")});
+    TEST_CHECK(results.front().outcome == luciole::TransferOutcome::Copied && results.back().error);
+    TEST_CHECK(!workspace.hub.canUndo() && !workspace.hub.canRedo());
+    TEST_CHECK(fs::exists(fixture.root / "outside/first") && fs::exists(fixture.root / "outside/second"));
+  }
   void unrelatedHistory() {
     Fixture fixture;
     Workspace workspace;
@@ -390,6 +416,7 @@ int main(int argc, char** argv) {
         History::CrossMoveRedo, History::Create, History::Rename, History::BatchRename}) {
     retainedHistory(kind);
   }
+  partialCopyHistory();
   unrelatedHistory();
   bindMountHistory();
   obsoletePreparation();

@@ -226,6 +226,42 @@ namespace control_center {
     );
   }
 
+  std::unique_ptr<Flex> makeEmptyState(EmptyState state, float scale) {
+    auto column = ui::column(
+        {.align = FlexAlign::Center,
+         .justify = FlexJustify::Center,
+         .gap = Style::spaceSm * scale,
+         .minHeight = 3.5F * Style::controlHeightLg * scale},
+        ui::glyph(
+            {.glyph = state.glyph,
+             .glyphSize = Style::controlHeight * scale,
+             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
+        ),
+        ui::label(
+            {.text = std::move(state.title),
+             .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
+             .color = colorSpecFromRole(ColorRole::OnSurface),
+             .textAlign = TextAlign::Center}
+        )
+    );
+    if (!state.detail.empty()) {
+      column->addChild(
+          ui::label(
+              {.text = std::move(state.detail),
+               .font = {.size = Style::fontSizeCaption * scale},
+               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+               .textAlign = TextAlign::Center}
+          )
+      );
+    }
+    if (!state.action.empty()) {
+      auto button = makeRowActionButton(std::move(state.action), scale, std::move(state.onAction));
+      button->setVariant(ButtonVariant::Outline);
+      column->addChild(std::move(button));
+    }
+    return column;
+  }
+
 } // namespace control_center
 
 std::unique_ptr<Flex> Tab::createHeaderActions() { return nullptr; }

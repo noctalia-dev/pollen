@@ -151,6 +151,8 @@ namespace pollen::desktop {
 
   Store::Store(std::string socket) : m_socket(socket.empty() ? ipc::socketPath() : std::move(socket)) {}
 
+  const Json& Store::pluginSources() const { return atPath(m_snapshot.effective, "plugins.source"); }
+
   std::string Store::iconTheme(const Model& model) const {
     const auto& id = std::get<std::string>(model.get("shell.icon_theme"));
     return id.empty() ? systemIconTheme() : id;
@@ -179,6 +181,7 @@ namespace pollen::desktop {
         .palette = themePalette(m_socket),
         .magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]),
         .widgetTypes = std::move((*result)["widget_types"]),
+        .pluginTypes = std::move((*result)["plugin_types"]),
         .homeControls = std::move((*result)[ipc::control_center::kControls]),
         .widgetActions = std::move((*result)[ipc::widget_actions::root]),
         .barBaseline = std::move((*result)[ipc::kBarBaseline]),
@@ -208,15 +211,21 @@ namespace pollen::desktop {
       model.palettes = paletteNames(m_socket);
       model.builtinTemplates = builtinTemplates(m_socket);
     }
+    const auto& sources = atPath(snapshot.effective, "plugins.source");
+    if (sources != pluginSources()) {
+      ++m_pluginSourceRevision;
+    }
     model.pluginSources.clear();
-    for (const auto& source : atPath(snapshot.effective, "plugins.source")) {
+    for (const auto& source : sources) {
       const auto& name = lookup(source, "name");
       if (name.is_string()) {
         model.pluginSources.push_back(name.get<std::string>());
       }
     }
-    if (snapshot.widgetTypes != m_snapshot.widgetTypes || model.widgetTypes.empty()) {
-      loadWidgetCatalog(model, snapshot.widgetTypes);
+    if (snapshot.widgetTypes != m_snapshot.widgetTypes
+        || snapshot.pluginTypes != m_snapshot.pluginTypes
+        || model.widgetTypes.empty()) {
+      loadWidgetCatalog(model, snapshot.widgetTypes, snapshot.pluginTypes);
     }
     namespace home = ipc::control_center;
     model.homeControls.clear();
@@ -338,7 +347,7 @@ namespace pollen::desktop {
             for (auto [before, after] :
                  {std::pair{&m_snapshot.base, &current->base}, std::pair{&m_snapshot.overrides, &current->overrides},
                   std::pair{&m_snapshot.effective, &current->effective}}) {
-              for (const auto* key : {"bar", "widget"}) {
+              for (const auto* key : {"bar", "widget", "plugin_settings"}) {
                 if (after->contains(key)) {
                   (*before)[key] = std::move(after->at(key));
                 } else {
@@ -349,6 +358,9 @@ namespace pollen::desktop {
           }
           // Keep unrelated edits visible to the next refresh (desktop_store_test).
           for (const auto& [key, _] : edits) {
+            if (key == "plugins.source") {
+              ++m_pluginSourceRevision;
+            }
             patch(m_snapshot.overrides, key, atPath(current->overrides, key));
             patch(m_snapshot.effective, key, atPath(current->effective, key));
             saved.push_back(key);

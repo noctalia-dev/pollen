@@ -35,6 +35,8 @@ namespace {
   constexpr float kAvatarSize = Style::controlHeightLg;
   constexpr float kColumnInset = Style::panelPadding * 0.5F;
   constexpr float kArtworkSize = Style::controlHeightLg + Style::spaceLg;
+  // The link rows and the media card share this inset, so their icons line up with the artwork.
+  constexpr float kCardInset = Style::spaceMd;
 
   void openView(std::string_view tab) { PanelManager::instance().showPanel("control-center", {.context = tab}); }
 
@@ -181,7 +183,7 @@ std::unique_ptr<Node> HomeTab::createCard(control_center::HomeCard card) {
     auto row = ui::row(
         {.align = FlexAlign::Center,
          .gap = scaled(Style::spaceMd),
-         .paddingH = scaled(Style::spaceXs),
+         .paddingH = scaled(kCardInset),
          .minHeight = scaled(Style::controlHeightLg)},
         ui::glyph(
             {.out = &glyph,
@@ -243,7 +245,7 @@ std::unique_ptr<Flex> HomeTab::calendarCard() {
       {.align = FlexAlign::Center,
        .gap = scaled(Style::spaceMd),
        .paddingV = scaled(Style::spaceSm),
-       .paddingH = scaled(Style::spaceXs),
+       .paddingH = scaled(kCardInset),
        .minHeight = scaled(Style::controlHeightLg)},
       ui::glyph(
           {.out = &calendar,
@@ -292,7 +294,8 @@ std::unique_ptr<Flex> HomeTab::systemSummary() {
   auto metrics = ui::row(
       {.align = FlexAlign::Center,
        .justify = FlexJustify::SpaceBetween,
-       .paddingH = scaled(Style::spaceXs),
+       // Centers the icon under those of the level bars.
+       .paddingH = scaled(Style::spaceSm),
        .minHeight = scaled(Style::controlHeightSm)},
       ui::glyph(
           {.out = &activity,
@@ -537,8 +540,8 @@ std::unique_ptr<Flex> HomeTab::media() {
       {.out = &m_view.mediaCard,
        .align = FlexAlign::Center,
        .gap = scaled(Style::spaceMd),
-       .paddingH = scaled(Style::spaceMd),
-       .height = scaled(kArtworkSize + 2 * Style::spaceMd)}
+       .paddingH = scaled(kCardInset),
+       .height = scaled(kArtworkSize + 2 * kCardInset)}
   );
   card->addChild(picture(m_view.art, "music", kArtworkSize, Style::radiusLg));
   auto info = ui::column(
@@ -661,6 +664,24 @@ std::unique_ptr<Flex> HomeTab::profileCard() {
   // The avatar stays circular whatever the interface rounding.
   avatar->setRadius(scaled(kAvatarSize) / 2);
   m_view.avatar.image->setRadius(scaled(kAvatarSize) / 2);
+  auto colors = Button::defaultPalette(ButtonVariant::Ghost);
+  colors.normal.label = clearColorSpec();
+  colors.hover.bg = colors.pressed.bg = fixedColorSpec({0, 0, 0, 0.5F});
+  colors.hover.label = colors.pressed.label = fixedColorSpec({1, 1, 1, 1});
+  auto edit = ui::button(
+      {.out = &m_view.avatarEdit,
+       .glyph = "pencil",
+       .glyphSize = scaled(control_center::kActionGlyphSize),
+       .customPalette = colors,
+       .tooltip = i18n::tr("control-center.home.account-settings"),
+       .padding = 0,
+       .width = scaled(kAvatarSize),
+       .height = scaled(kAvatarSize),
+       .onClick = [] { PanelManager::instance().openSettingsWindow("profile"); }}
+  );
+  edit->setRadius(scaled(kAvatarSize) / 2);
+  edit->setParticipatesInLayout(false);
+  avatar->addChild(std::move(edit));
   auto profile = ui::row(
       {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)}, std::move(avatar),
       ui::column(
@@ -790,6 +811,9 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
       const float inset = (level.slider->height() - level.icon->height()) * 0.5F;
       level.icon->setPosition(Style::rtl() ? level.slider->width() - inset - level.icon->width() : inset, inset);
     }
+  }
+  if (view.avatarEdit) {
+    view.avatarEdit->layout(renderer);
   }
   if (view.preview) {
     layoutClock(renderer);

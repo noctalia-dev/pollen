@@ -56,6 +56,9 @@ namespace {
     TEST_CHECK(model.selectWidgetLayout("secondary", "group:tools", scope).empty());
     TEST_CHECK(!WidgetLink::parse("bars:[1,2,3]"));
     TEST_CHECK(!WidgetLink::parse("bars:["));
+    using desktop::ipc::PluginLink;
+    TEST_CHECK(PluginLink::parse(PluginLink{"a.b/recorder"}.page())->id == "a.b/recorder");
+    TEST_CHECK(!PluginLink::parse("plugins") && !PluginLink::parse("plugins:recorder"));
   }
 
   void widgetOverrides() {
@@ -505,6 +508,27 @@ namespace {
     TEST_CHECK(edit.updated.ipv4.addresses == "192.0.2.10/24");
   }
 
+  void displayTargets() {
+    Model model;
+    const auto& follow = setting("notification.follow_focused_output");
+    const auto& list = setting("notification.monitors");
+    const auto displays = [&] { return std::get<StringList>(model.get(list)); };
+    TEST_CHECK(model.displayTarget(follow) == DisplayTarget::All && !model.isVisible(list));
+    TEST_CHECK(!model.setDisplayTarget(follow, DisplayTarget::Selected));
+
+    model.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});
+    TEST_CHECK(model.setDisplayTarget(follow, DisplayTarget::Selected));
+    TEST_CHECK(model.displayTarget(follow) == DisplayTarget::Selected && model.isVisible(list));
+    TEST_CHECK(displays() == StringList{"DP-1", "DP-2"});
+
+    // Following the active display keeps the selection for later.
+    TEST_CHECK(model.set(list, StringList{"DP-2"}) && model.setDisplayTarget(follow, DisplayTarget::Active));
+    TEST_CHECK(model.displayTarget(follow) == DisplayTarget::Active && !model.isVisible(list));
+    TEST_CHECK(model.setDisplayTarget(follow, DisplayTarget::Selected) && displays() == StringList{"DP-2"});
+    TEST_CHECK(model.setDisplayTarget(follow, DisplayTarget::All) && displays().empty());
+    TEST_CHECK(model.displayTarget(follow) == DisplayTarget::All);
+  }
+
   void declaredVisibility() {
     Model m;
     TEST_CHECK(m.set(setting("input.touchpad.enabled"), false));
@@ -529,6 +553,7 @@ int main() {
   undoReset();
   storageDeclarations();
   declaredVisibility();
+  displayTargets();
   declarationInvariants();
   choiceOptions();
   unusedTranslations();
@@ -909,6 +934,12 @@ int main() {
   TEST_CHECK(setting("bar.position").control == Control::Segmented);
   TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
   TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);
+  TEST_CHECK(page("plugins").inlineSection());
+  for (const auto* query : {"install plugins", "get plugins"}) {
+    const auto hits = search(query, {}, false);
+    TEST_CHECK(!hits.empty() && hits.front().pageId == "plugins" && hits.front().settingId.empty());
+    TEST_CHECK(!std::ranges::contains(hits, "plugins.enabled", &SearchHit::settingId));
+  }
   const auto homeHits = search("Home layout");
   TEST_CHECK(std::ranges::contains(homeHits, "control_center.home_left", &SearchHit::settingId));
   TEST_CHECK(!std::ranges::contains(homeHits, "control_center.home_right", &SearchHit::settingId));

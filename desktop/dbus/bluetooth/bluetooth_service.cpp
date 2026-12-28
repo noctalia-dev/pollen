@@ -458,6 +458,7 @@ void BluetoothService::startDiscovery() {
             kLog.warn("StartDiscovery failed: {}", err->what());
             if (m_impl->adapterPath == path) {
               m_discoveryTimer.stop();
+              emitState();
             }
           }
         });

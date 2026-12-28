@@ -18,9 +18,10 @@ class PageContext;
 // Settings: the settings dialog and applying saved preference changes to the page.
 class SettingsController final {
 public:
+  // `apply` applies changed settings to the page; with its flag set, also fields that did not change.
   SettingsController(
       PageContext& page, luciole::ViewPreferenceWriter& preferences, luciole::ThumbnailService& thumbnails,
-      std::function<void()> clearThumbnails
+      std::function<void(const luciole::BrowserSettings&, bool)> apply, std::function<void()> clearThumbnails
   );
 
   // Opens the Settings dialog, or closes it when it is already open.
@@ -48,6 +49,7 @@ private:
   PageContext& m_page;
   luciole::ViewPreferenceWriter& m_preferences;
   luciole::ThumbnailService& m_thumbnails;
+  std::function<void(const luciole::BrowserSettings&, bool)> m_apply;
   std::function<void()> m_clearThumbnails;
   SettingsDialog* m_view = nullptr;
   std::optional<luciole::Settings> m_pending;

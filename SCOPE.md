@@ -65,7 +65,6 @@ Anyone curious about a fresh, good-looking desktop that works out of the box: Li
 ### Files
 
 - Luciole file manager
-- `luciole-drives`, a small daemon that mounts drives
 
 ## Maybe in scope
 

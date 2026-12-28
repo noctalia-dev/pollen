@@ -1,6 +1,7 @@
 #include "app/page/folder_view_controller.h"
 
 #include "app/page/page_context.h"
+#include "app/page/view_controller.h"
 #include "browser/browser_controller.h"
 #include "browser/folder_views.h"
 #include "browser/miller_columns.h"
@@ -38,7 +39,7 @@ bool FolderViewController::saveSort(const luciole::SortOptions& sort) {
 }
 
 bool FolderViewController::saveViewMode(luciole::ViewMode mode) {
-  if (mode == luciole::ViewMode::Miller || m_page.viewMode() == luciole::ViewMode::Miller) {
+  if (mode == luciole::ViewMode::Miller || m_page.view().mode() == luciole::ViewMode::Miller) {
     return false;
   }
   const auto folder = target();
@@ -61,10 +62,10 @@ void FolderViewController::apply() {
     column->browser->reapplyFolderView();
   }
   if (m_page.browser().model().sort() != before) {
-    m_page.sortChanged();
+    m_page.view().orderChanged();
   }
   if (!m_miller.enabled()) {
-    m_page.showViewMode(m_page.browser().viewport().mode);
+    m_page.view().show(m_page.browser().viewport().mode);
   }
   m_page.requestSync();
 }

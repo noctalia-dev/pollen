@@ -497,7 +497,7 @@ namespace pollen {
   }
 
   void SettingsWindow::requestBody(bool keepScroll) {
-    if (m_widgets.editing()) {
+    if (m_widgets.editing() || m_pages.plugins().editing()) {
       m_dialogs.rebuild();
     }
     m_restoreScroll = keepScroll && m_scroll ? m_scroll->scrollOffset() : 0;
@@ -589,14 +589,24 @@ namespace pollen {
 
   void SettingsWindow::present(const std::string& page, const std::string& activationToken) {
     auto widget = desktop::ipc::WidgetLink::parse(page);
-    if (widget && m_widgets.editing() && !m_pickerDialog.isOpen() && !m_dialogs.editsDraft()) {
+    const auto plugin = desktop::ipc::PluginLink::parse(page);
+    // Plugin settings apply at once, so their way back to the details holds no draft.
+    if ((widget || plugin)
+        && ((m_widgets.editing() && !m_dialogs.editsDraft()) || m_pages.plugins().editing())
+        && !m_pickerDialog.isOpen()) {
       m_dialogs.close();
     }
-    if (const auto* target = findPage(widget ? "bars" : std::string_view(page));
+    if (const auto* target = findPage(
+            widget       ? "bars"
+                : plugin ? "plugins"
+                         : std::string_view(page)
+        );
         target && !m_dialogs.isOpen() && !m_pickerDialog.isOpen()) {
       navigate({target->domain, target->id});
       if (widget) {
         openWidget(std::move(*widget));
+      } else if (plugin) {
+        openPlugin(plugin->id);
       }
     }
     m_wayland.activateSurface(m_surface.wlSurface(), activationToken);
@@ -625,7 +635,7 @@ namespace pollen {
       m_appPicker.cancel();
       return;
     }
-    if (m_widgets.editing()) {
+    if (m_widgets.editing() || m_pages.plugins().editing()) {
       m_dialogs.close();
       return;
     }

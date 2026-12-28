@@ -10,8 +10,8 @@
 namespace pollen::desktop {
   namespace {
     std::string_view keyOf(const Setting& field) {
-      return field.storage == Storage::Widget ? std::string_view(field.widgetKey)
-                                              : std::string_view(field.id).substr(field.id.find('.') + 1);
+      return field.widget ? std::string_view(field.widgetKey)
+                          : std::string_view(field.id).substr(field.id.find('.') + 1);
     }
 
     bool present(const Json& table, const Setting& field) {
@@ -480,10 +480,33 @@ namespace pollen::desktop {
         }
       }
     }
-    model.loadBars(std::move(bars), std::move(widgets));
+    BarWidgets plugins;
+    const auto settingsOf = [](const Json& document, std::string_view id) -> const Json& {
+      return lookup(lookup(document, "plugin_settings"), id);
+    };
+    for (const auto& field : widgetSettings()) {
+      if (field.storage != Storage::Plugin) {
+        continue;
+      }
+      const auto& id = field.widgetType;
+      auto& plugin = plugins[id];
+      // shortcut: config paths split at dots, so such names stay read-only until the IPC accepts path segments.
+      if (id.contains('.') || field.widgetKey.contains('.')) {
+        plugin.fields[field.id] = BarEdit::Unsupported;
+        continue;
+      }
+      loadField(
+          field, settingsOf(snapshot.effective, id), settingsOf(snapshot.base, id), settingsOf(snapshot.overrides, id),
+          plugin.values, plugin.fileValues, plugin.fields
+      );
+    }
+    model.loadBars(std::move(bars), std::move(widgets), std::move(plugins));
   }
 
   Result appendBarEdits(const Model& model, const Store::Snapshot& saved, const Store::Snapshot& current, Json& edits) {
+    for (const auto& [id, plugin] : model.pluginSettings()) {
+      writeFields(edits, "plugin_settings." + id + ".", plugin.fields, plugin.values);
+    }
     const auto& oldBars = lookup(saved.effective, "bar");
     const auto& liveBars = lookup(current.effective, "bar");
     const auto& stored = lookup(saved.overrides, "bar");

@@ -4,6 +4,7 @@
 #include "fs/gio_interop.h"
 #include "tests/test_check.h"
 
+#include <array>
 #include <chrono>
 #include <fcntl.h>
 #include <filesystem>
@@ -256,6 +257,24 @@ namespace {
     drain();
   }
 
+  // A folder's size counts what it holds now, even when the listing it was selected in is older.
+  void serviceStaleListing(const fs::path& root) {
+    const auto tree = root / "stale-listing";
+    fs::create_directory(tree);
+    auto listed = entry(tree);
+    listed.contentRevision = luciole::ChangeRevision{.seconds = 1, .nanoseconds = 1};
+    listed.setEtag("1:1");
+    std::ofstream(tree / "later") << "abc";
+    luciole::FolderTotalsService service;
+    TEST_CHECK(service.start(std::array{listed}));
+    pumpUntil([&] { return !service.busy(); });
+    TEST_CHECK(service.snapshot().bytes == 3 && service.snapshot().files == 1 && !service.snapshot().partial());
+    listed.setIdentity(luciole::FileIdentity{"wrong", "wrong"});
+    TEST_CHECK(service.start(std::array{listed}));
+    pumpUntil([&] { return !service.busy(); });
+    TEST_CHECK(service.snapshot().changed == 1 && service.snapshot().partial());
+  }
+
   void serviceNetworkRefusal(const fs::path& root) {
     const auto tree = root / "refused";
     fs::create_directory(tree);
@@ -316,6 +335,7 @@ int main() {
   parallelTree(root);
   unreadable(root);
   lifecycle(root);
+  serviceStaleListing(root);
   serviceNetworkRefusal(root);
   sameDeviceContainment(root);
   fs::remove_all(root);

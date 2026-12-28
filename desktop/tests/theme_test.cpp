@@ -1,7 +1,6 @@
 #include "core/application_identity.h"
 #include "test_check.h"
 #include "theme/builtin_palettes.h"
-#include "theme/builtin_templates.h"
 #include "theme/community_palettes.h"
 #include "theme/community_templates.h"
 #include "theme/custom_palettes.h"
@@ -28,30 +27,6 @@
 using namespace pollen::desktop::theme;
 
 void testCommunityCache();
-
-static void testBuiltinTemplates() {
-  std::string err;
-  const auto templates = loadBuiltinTemplateInfo(&err);
-  TEST_CHECK(err.empty());
-  TEST_CHECK(templates.size() == 5);
-  bool foundQt = false;
-  for (const auto& t : templates) {
-    if (t.id == "qt") {
-      foundQt = true;
-      TEST_CHECK(t.outputPaths == std::vector<std::string>{"$XDG_DATA_HOME/color-schemes/pollen-theme.colors"});
-    }
-    TEST_CHECK(!t.outputDynamic);
-    TEST_CHECK(!t.outputPaths.empty());
-    for (const auto& out : t.outputPaths) {
-      if (t.id == "luciole") {
-        TEST_CHECK(out == "$XDG_CONFIG_HOME/luciole/colors.toml");
-      } else if (!out.ends_with("/gtk.css")) {
-        TEST_CHECK(out.contains("pollen-theme."));
-      }
-    }
-  }
-  TEST_CHECK(foundQt);
-}
 
 static void checkPaletteRoles(const GeneratedPalette& colors) {
   for (const auto* mode : {&colors.dark, &colors.light}) {
@@ -107,11 +82,11 @@ static void testCommunityTemplateCatalog() {
   auto catalog = nlohmann::json::parse(R"([{"name":"my-app","category":"editor","files":[
     {"name":"template.toml","md5":"0123456789abcdef0123456789abcdef","mode":"0664"},
     {"name":"README.md","md5":"0123456789abcdef0123456789abcdef","mode":"0644"},
-    {"name":"bin/tool","md5":"0123456789ABCDEF0123456789ABCDEF","mode":"0755"}
+    {"name":"bin/tool","md5":"0123456789ABCDEF0123456789ABCDEF","mode":"0644"}
   ]}])");
   const auto apps = parseCommunityTemplates(catalog.dump());
   TEST_CHECK(apps.size() == 1 && apps[0].id == "my-app" && apps[0].category == "editor");
-  TEST_CHECK(apps[0].files.size() == 3 && !apps[0].files[0].executable && apps[0].files[2].executable);
+  TEST_CHECK(apps[0].files.size() == 3);
   TEST_CHECK(apps[0].files[2].md5 == "0123456789abcdef0123456789abcdef");
   TEST_CHECK(parseCommunityTemplates(communityInventory(apps[0])) == apps);
   auto invalid = catalog;
@@ -124,7 +99,7 @@ static void testCommunityTemplateCatalog() {
   invalid[0]["files"][1]["name"] = "other";
   TEST_CHECK(parseCommunityTemplates(invalid.dump()).empty());
   invalid = catalog;
-  invalid[0]["files"][0]["mode"] = "4755";
+  invalid[0]["files"][0]["mode"] = "0755";
   TEST_CHECK(parseCommunityTemplates(invalid.dump()).empty());
   invalid = catalog;
   invalid[0]["files"][2]["md5"] = "bad";
@@ -139,9 +114,7 @@ static void testCommunityTemplateCatalog() {
 static void testCommunityTemplateReview() {
   using namespace pollen::desktop::ipc::community;
   const CommunityApp app{
-      "my-app",
-      "editor",
-      {{"template.toml", {}}, {"README.md", {}}, {"dark.css", {}}, {"light.css", {}}, {"helper", {}, true}}
+      "my-app", "editor", {{"template.toml", {}}, {"README.md", {}}, {"dark.css", {}}, {"light.css", {}}}
   };
   const std::string head = R"(
     [catalog.my-app]
@@ -154,45 +127,76 @@ static void testCommunityTemplateReview() {
     output_path = ["~/one", "$XDG_CONFIG_HOME/two"]
     index = 2
   )";
-  TEST_CHECK(reviewCommunityTemplate(app, base + "post_hook=''").state == State::Ready);
-  const auto review = reviewCommunityTemplate(app, base + R"(
+  const auto manifest = base + R"(
+    reload = { command = ["editor", "reload"] }
     [templates.extra]
-    input_path_dynamic = "printf dark.css"
-    output_path_dynamic = "'{{ config_dir }}/helper' paths"
+    input_path = "light.css"
+    output_path = "~/extra"
     requires_path = "~/installed"
-    pre_hook = "echo before"
-    post_hook = "echo after"
-    undo_hook = "{{config_dir}}/helper undo"
+    reload = { process = "editor", signal = "SIGUSR1" }
     [templates.disabled]
     enabled = false
     input_path = "light.css"
     gtk_extension = "gtk4"
-  )");
-  TEST_CHECK(review.state == State::Ready && review.unsupported.empty() && review.name == "Editor");
-  TEST_CHECK(review.files.back() == "helper" && review.entries.size() == 2);
+  )";
+  const auto review = reviewCommunityTemplate(app, manifest);
+  TEST_CHECK(review.state == State::Ready && review.name == "Editor");
+  TEST_CHECK(review.entries.size() == 2 && !review.reloadApproval.empty());
   const auto& extra = review.entries.front();
-  TEST_CHECK(extra.id == "extra" && extra.outputs.empty() && extra.requiresPath == "~/installed");
-  TEST_CHECK(
-      extra.inputPathDynamic == "printf dark.css" && extra.outputPathDynamic == "'{{ config_dir }}/helper' paths"
-  );
-  TEST_CHECK(
-      extra.preHook == "echo before" && extra.postHook == "echo after" && extra.undoHook == "{{config_dir}}/helper undo"
-  );
+  TEST_CHECK(extra.id == "extra" && extra.requiresPath == "~/installed");
+  TEST_CHECK(extra.reload.contains("SIGUSR1") && review.entries.back().reload.contains("editor"));
   TEST_CHECK((review.entries.back().outputs == std::vector<std::string>{"~/one", "$XDG_CONFIG_HOME/two"}));
+  const auto explicitShell = base + "reload = { command = ['sh', '-c', 'true'] }";
+  const auto shellReview = reviewCommunityTemplate(app, explicitShell);
+  TEST_CHECK(shellReview.state == State::Ready);
+  auto shellRoot = toml::parse(explicitShell);
+  TEST_CHECK(prepareCommunityTemplate(shellRoot, app.id, {review.reloadApproval}));
+  TEST_CHECK(!shellRoot["templates"]["main"]["reload"]);
+  shellRoot = toml::parse(explicitShell);
+  TEST_CHECK(prepareCommunityTemplate(shellRoot, app.id, {shellReview.reloadApproval}));
+  TEST_CHECK(shellRoot["templates"]["main"]["reload"]);
+  auto root = toml::parse(manifest);
+  TEST_CHECK(prepareCommunityTemplate(root, app.id, {review.reloadApproval}));
+  TEST_CHECK(root["templates"]["main"]["reload"] && root["templates"]["extra"]["reload"]);
+  root["templates"]["main"]["reload"].as_table()->insert_or_assign("command", toml::array{"editor", "other"});
+  TEST_CHECK(prepareCommunityTemplate(root, app.id, {review.reloadApproval}));
+  TEST_CHECK(!root["templates"]["main"]["reload"] && !root["templates"]["extra"]["reload"]);
+  TEST_CHECK(root["templates"]["main"]["output_path"]);
+  root = toml::parse(manifest);
+  TEST_CHECK(prepareCommunityTemplate(root, app.id, {}));
+  TEST_CHECK(!root["templates"]["extra"]["reload"]);
   const auto gtk =
       reviewCommunityTemplate(app, base + "\n[templates.other]\ninput_path='dark.css'\ngtk_extension='gtk3'");
-  TEST_CHECK(gtk.state == State::Ready && gtk.unsupported.empty() && gtk.entries.front().builtinTemplate == "gtk3");
+  TEST_CHECK(gtk.state == State::Ready && gtk.entries.front().builtinTemplate == "gtk3");
   TEST_CHECK(gtk.entries.front().outputs.front() == "$XDG_CONFIG_HOME/gtk-3.0/pollen-extensions/my-app.other.css");
   for (const auto* invalid : {"gtk_extension='qt'", "gtk_extension='gtk3'\npost_hook='true'"}) {
     TEST_CHECK(reviewCommunityTemplate(app, head + "input_path='dark.css'\n" + invalid).state == State::Failed);
   }
   const auto firefox =
       reviewCommunityTemplate(app, head + "input_path='dark.css'\noutput_path='out'\npost_action='firefox-theme'");
-  TEST_CHECK(firefox.state == State::Ready && firefox.unsupported == kFirefoxTheme);
+  TEST_CHECK(firefox.state == State::Failed);
   for (const auto* invalid :
-       {"enabled=false", "enabled=0", "pre_hook=1", "undo_hook=' '", "post_hook='{{ config_dir }}/missing'",
-        "post_action='unknown'", "unknown=true", "hook_async='no'", "requires_path=[]",
-        "[templates.other]\ninput_path='dark.css'", "[catalog.other]", "[unexpected]", "[bad"}) {
+       {"enabled=false",
+        "enabled=0",
+        "pre_hook=1",
+        "undo_hook=' '",
+        "post_hook='{{ config_dir }}/missing'",
+        "post_action='unknown'",
+        "unknown=true",
+        "hook_async=false",
+        "requires_path=[]",
+        "pre_hook='true'",
+        "post_hook='true'",
+        "undo_hook='true'",
+        "input_path_dynamic='true'",
+        "output_path_dynamic='true'",
+        "reload={command='hello'}",
+        "reload={process='app',signal='SIGKILL'}",
+        "[templates.off]\nenabled=false\npost_hook='true'",
+        "[templates.other]\ninput_path='dark.css'",
+        "[catalog.other]",
+        "[unexpected]",
+        "[bad"}) {
     TEST_CHECK(reviewCommunityTemplate(app, base + invalid) == TemplateReview{});
   }
   for (const auto* invalid :
@@ -232,7 +236,8 @@ static void testCommunityTemplateExecution() {
         "post_hook = 'printf A >> "
       + marker
       + "'\n";
-  TEST_CHECK(reviewCommunityTemplate(app, manifest).state == pollen::desktop::ipc::community::State::Ready);
+  TEST_CHECK(reviewCommunityTemplate(app, manifest).state == pollen::desktop::ipc::community::State::Failed);
+  // A local config can still run hooks and dynamic path commands.
   TEST_CHECK(!std::filesystem::exists(marker) && !std::filesystem::exists(bundle / "output"));
   const auto colors = expandBuiltinPalette(*findBuiltinPalette("Pollen"));
   auto run = [&](const std::string& config, const char* mode) {
@@ -351,7 +356,6 @@ static void testTemplateSyntax() {
 
 int main() {
   setApplicationIdentity({.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"});
-  testBuiltinTemplates();
   testPaletteFormat();
   testCommunityCatalog();
   testCommunityTemplateCatalog();

@@ -4,6 +4,7 @@
 #include "app/page/menu_controller.h"
 #include "app/page/page_context.h"
 #include "app/page/status_bar_controller.h"
+#include "app/page/view_controller.h"
 #include "browser/action_registry.h"
 #include "browser/browser_controller.h"
 #include "browser/miller_columns.h"
@@ -40,6 +41,13 @@ FileKeyboardController::FileKeyboardController(
 
 bool FileKeyboardController::listFocused() const {
   return m_page.fileList() != nullptr && m_page.dispatcher().focusedArea() == m_page.fileList()->focusArea();
+}
+
+bool FileKeyboardController::showsCursor() const {
+  return m_fileKeyboardFocus
+      && InputDispatcher::keyboardModality()
+      && m_page.fileList() != nullptr
+      && m_page.fileList()->focusArea()->focused();
 }
 
 void FileKeyboardController::syncContext() {
@@ -335,7 +343,7 @@ bool FileKeyboardController::folderKey(const KeyboardEvent& event) {
   const auto focused = model.selection().focused;
   const bool left = luciole::keybindMatches(K::MoveLeft, event.sym, event.modifiers);
   const bool right = luciole::keybindMatches(K::MoveRight, event.sym, event.modifiers);
-  if ((left || right) && m_page.viewMode() == luciole::ViewMode::List) {
+  if ((left || right) && m_page.view().mode() == luciole::ViewMode::List) {
     if (right != Style::rtl()) {
       if (!event.repeat) {
         enterCursorFolder();
@@ -436,7 +444,7 @@ bool FileKeyboardController::listKey(const KeyboardEvent& event) {
   std::array<K, luciole::kMovementCommandCount> commands{};
   std::size_t commandCount = 0;
   for (const K command : luciole::keybindMovementCommands()) {
-    if ((command == K::MoveLeft || command == K::MoveRight) && m_page.viewMode() != luciole::ViewMode::Grid) {
+    if ((command == K::MoveLeft || command == K::MoveRight) && m_page.view().mode() != luciole::ViewMode::Grid) {
       continue;
     }
     commands[commandCount++] = command;

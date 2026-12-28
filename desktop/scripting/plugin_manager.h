@@ -1,18 +1,16 @@
 #pragma once
 
 #include "config/config_types.h"
+#include "pollen-desktop-ipc/community_plugins.h"
 #include "scripting/plugin_catalog.h"
 
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -34,35 +32,10 @@ namespace scripting {
     std::string error;
   };
 
-  struct PluginStatus {
-    std::string id;
-    std::string name;
-    std::string version;          // installed version when materialized, else the resolved version
-    std::string availableVersion; // resolved version offered when updateAvailable (else empty)
-    std::string icon;
-    std::string description;
-    std::string license = "MIT";
-    std::vector<std::string> dependencies;
-    std::string source; // source name ("local" for the implicit dev source)
-    bool compatible = true;
-    bool deprecated = false;
-    bool enabled = false;
-    bool materialized = false;
-    // An enabled+materialized git-source plugin whose fetched catalog version differs
-    // from the exported copy on disk — a newer release is available to apply via update().
-    bool updateAvailable = false;
-    // The source's newest version targets an unsupported plugin API, so an older release
-    // is installed instead. `latestVersion` / `latestPluginApiVersion` describe that
-    // newest version, so the UI can name what a Pollen Desktop upgrade would unlock.
-    bool heldBack = false;
-    std::string latestVersion;
-    std::uint32_t latestPluginApiVersion = 0;
-  };
-
   // Owns the plugin distribution lifecycle: resolves the configured sources into
   // registry source roots + an enabled gate, and drives enable/disable. The
-  // implicit local dev source (the user data dir) is always active; managed git /
-  // path sources are gated by [plugins].enabled. Construct one as an Application
+  // implicit local dev source (the user data dir) is always scanned. All plugins
+  // are gated by [plugins].enabled. Construct one as an Application
   // member and subscribe refresh() as an early config-reload callback so the
   // registry updates before bar / control-center rebuilds.
   class PluginManager {
@@ -79,9 +52,7 @@ namespace scripting {
     // set queried by isEnabling() changed). Lets the settings UI redraw the row spinner.
     void setOnEnablingChanged(std::function<void()> cb) { m_onEnablingChanged = std::move(cb); }
 
-    // Called when update() advances a git source to a new revision. Lets the plugin store
-    // drop its cached thumbnail/README copies for that source so they re-fetch at the new
-    // HEAD instead of showing the previous revision's files.
+    // An applied source update invalidates the browser's last review.
     void setOnSourceUpdated(std::function<void(const std::string& sourceName)> cb) {
       m_onSourceUpdated = std::move(cb);
     }
@@ -94,17 +65,15 @@ namespace scripting {
     // config and manifests leave the registry and running entries alone.
     void refresh();
 
-    // Enable a plugin by id ("author/plugin"). For a git source the runtime export
-    // lazy-fetches blobs from the blobless clone (seconds, network-bound), so it runs
-    // on a worker thread: enable() returns immediately, isEnabling(id) is true until
-    // the export lands, then it persists + refreshes on the main thread. Path / local
-    // dev plugins are validated and persisted inline (no network). The synchronous
-    // result reports only the inline-validation outcome; a git export reports ok and
-    // surfaces later failures via the log.
-    EnableResult enable(std::string_view pluginId);
+    // Installs and enables a plugin, or replaces the copy of one that is already enabled.
+    // The browser supplies the exact offering reviewed by the user. The CLI resolves by ID.
+    // Both complete asynchronously, including validation of path sources.
+    EnableResult
+    enable(std::string_view pluginId, const pollen::desktop::ipc::community::PluginStatus* reviewed = nullptr);
 
     // Whether a git-source plugin's background export is currently in flight.
     bool isEnabling(std::string_view pluginId) const;
+    bool activationPending() const { return !m_enabling.empty(); }
 
     // Whether the plugin's files are present on disk under one of the enabled sources
     // (a git source's export root or a path source's tree). Filesystem-only, no network,
@@ -114,22 +83,14 @@ namespace scripting {
     // Disable a plugin by id and persist. Code stays on disk; settings are retained.
     void disable(std::string_view pluginId);
 
-    // Disable and remove a plugin's materialized files from disk.
-    void remove(std::string_view pluginId);
+    // Disable a plugin and delete its downloaded files. Its settings and data are retained.
+    EnableResult remove(std::string_view pluginId);
 
     // Every plugin offered by the local dev source + each configured source, with
     // its compatibility and active state. For the management CLI / settings browser.
     // `access` gates git catalog reads: Network (clone / lazy-fetch, worker threads
     // only) or LocalOnly (safe on the main thread, e.g. the IPC handler).
-    std::vector<PluginStatus> list(CatalogAccess access) const;
-    std::vector<PluginStatus> list(const PluginsConfig& plugins, CatalogAccess access) const;
-
-    // Throttled `git fetch` of the enabled git sources in `plugins`, so the settings
-    // browser / store show newly published plugins on open without waiting for the
-    // 6h auto-update. A source fetched within the throttle window is skipped. Blocking
-    // git/IO — call off the UI thread with a main-thread config snapshot. Only advances
-    // FETCH_HEAD (browsable catalog); it never advances HEAD or exports files.
-    void fetchStaleCatalogs(const PluginsConfig& plugins);
+    std::vector<pollen::desktop::ipc::community::PluginStatus> list(CatalogAccess access) const;
 
     // Update enabled git sources scoped by the background auto-update mode
     // (None = nothing, Official = only the built-in official source, All = every
@@ -194,11 +155,6 @@ namespace scripting {
     // deferred completions of const source-materialization operations.
     mutable std::map<std::string, std::pair<std::filesystem::path, std::string>> m_lastManifests;
     bool m_applied = false;
-
-    // Wall-clock of the last browse fetch per git source name; throttles store-open
-    // fetches. Touched from worker threads (settings refresh / store open), so guarded.
-    std::mutex m_browseFetchMutex;
-    std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastBrowseFetch;
   };
 
 } // namespace scripting

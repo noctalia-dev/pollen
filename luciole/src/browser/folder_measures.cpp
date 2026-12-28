@@ -1,5 +1,6 @@
 #include "browser/folder_measures.h"
 
+#include "fs/session/folder_monitor.h"
 #include "i18n/i18n.h"
 
 #include <algorithm>
@@ -23,12 +24,57 @@ namespace {
   }
 } // namespace
 
+class luciole::FolderMeasures::Watch final : FolderMonitorHost {
+public:
+  Watch(FolderMeasures& owner, EntryId id, const Location& folder) : m_owner(owner), m_id(id) {
+    // A folder that cannot be watched is measured again on a refresh.
+    (void)m_monitor.start(folder);
+  }
+  ~Watch() { stopTimer(); }
+  Watch(const Watch&) = delete;
+  Watch& operator=(const Watch&) = delete;
+
+  void setDuration(std::chrono::milliseconds duration) { m_duration = duration; }
+
+private:
+  void monitorChanged(GFile*, GFile*, GFileMonitorEvent event) override {
+    if (event == G_FILE_MONITOR_EVENT_ATTRIBUTE_CHANGED) {
+      return;
+    }
+    // Waits until the folder is quiet, longer when measuring is expensive, so a busy folder is not read all the time.
+    stopTimer();
+    const auto delay = std::max(std::chrono::milliseconds(1000), 20 * m_duration);
+    m_timer = g_timeout_add(
+        static_cast<guint>(delay.count()),
+        [](gpointer data) -> gboolean {
+          auto* watch = static_cast<Watch*>(data);
+          watch->m_timer = 0;
+          watch->m_owner.watchedChanged(watch->m_id);
+          return G_SOURCE_REMOVE;
+        },
+        this
+    );
+  }
+  void monitorStarted(std::optional<FileError>) override {}
+  void stopTimer() {
+    if (m_timer != 0) {
+      g_source_remove(std::exchange(m_timer, 0));
+    }
+  }
+
+  FolderMeasures& m_owner;
+  EntryId m_id;
+  FolderMonitor m_monitor{*this};
+  std::chrono::milliseconds m_duration{0};
+  guint m_timer = 0;
+};
+
 luciole::FolderMeasures::FolderMeasures(
     DirectoryModel& model, FolderTotalsService::NetworkFilesystemCheck networkCheck, std::function<void()> resort,
-    std::function<void()> changed
+    std::function<void()> changed, std::function<void(const Location&)> folderChanged
 )
     : m_model(model), m_networkCheck(std::move(networkCheck)), m_resort(std::move(resort)),
-      m_changed(std::move(changed)), m_itemRules(currentRules()) {
+      m_changed(std::move(changed)), m_folderChanged(std::move(folderChanged)), m_itemRules(currentRules()) {
   m_model.setFolderSizeLookup([this](EntryId id) -> std::optional<std::uint64_t> {
     const auto* totals = size(id);
     return sortsBySize() && totals && totals->phase == FolderTotalsPhase::Complete ? std::optional(totals->bytes)
@@ -53,6 +99,63 @@ luciole::FolderMeasures::~FolderMeasures() {
   m_model.setFolderSizeLookup({});
   m_model.setFolderItemsLookup({});
   cancelItems();
+}
+
+void luciole::FolderMeasures::watch(EntryId id, std::chrono::milliseconds duration) {
+  // Far more than the rows in view, so binding them does not replace each other's watches.
+  constexpr std::size_t kMaxWatches = 256;
+  auto found = m_watches.find(id);
+  if (found == m_watches.end()) {
+    const auto* entry = m_model.entry(id);
+    if (!entry) {
+      return;
+    }
+    if (m_watches.size() >= kMaxWatches) {
+      m_watches.clear();
+    }
+    found = m_watches.emplace(id, std::make_unique<Watch>(*this, id, entry->location())).first;
+  }
+  if (duration.count() > 0) {
+    found->second->setDuration(duration);
+  }
+}
+
+void luciole::FolderMeasures::watchedChanged(EntryId id) {
+  const auto* entry = m_model.entry(id);
+  if (!entry) {
+    return;
+  }
+  const auto folder = entry->location();
+  const auto folderChanged = m_folderChanged;
+  const std::weak_ptr<int> lifetime = m_lifetime;
+  m_sizes.erase(id);
+  m_items.erase(id);
+  for (auto& slot : m_sizeSlots) {
+    if (slot.running && slot.id == id) {
+      slot.id = 0;
+      slot.service.cancel();
+    }
+  }
+  // A running count may predate the change, and would be kept under the folder's new facts.
+  if (m_itemsJob.running && m_itemsJob.id == id) {
+    cancelItemsJob();
+    pumpItems();
+  }
+  folderChanged(folder);
+  if (!lifetime.expired()) {
+    // The row, if it is in view, asks for its totals again.
+    notify();
+  }
+}
+
+void luciole::FolderMeasures::remeasure() {
+  m_sizes.clear();
+  m_items.clear();
+  cancelItems();
+  cancelSizes();
+  requestSortSizes();
+  requestSortItems();
+  notify();
 }
 
 void luciole::FolderMeasures::projectionChanged() {
@@ -84,6 +187,7 @@ void luciole::FolderMeasures::projectionChanged() {
 }
 
 void luciole::FolderMeasures::listingPublished() {
+  std::erase_if(m_watches, [this](const auto& item) { return m_model.entry(item.first) == nullptr; });
   const bool sizesDropped = syncSizes();
   const bool itemsDropped = syncItems();
   if (sizesDropped || itemsDropped) {
@@ -98,6 +202,10 @@ void luciole::FolderMeasures::listingPublished() {
 }
 
 void luciole::FolderMeasures::requestSize(EntryId id) {
+  if (const auto found = m_sizes.find(id);
+      found != m_sizes.end() && found->second.totals.phase == FolderTotalsPhase::Complete) {
+    watch(id, found->second.duration);
+  }
   const bool claimed = m_sizes.contains(id)
       || std::ranges::any_of(m_sizeSlots, [id](const SizeSlot& slot) { return slot.running && slot.id == id; });
   if (!m_sizesEnabled || claimed || (!m_sizeQueue.empty() && m_sizeQueue.back() == id)) {
@@ -217,6 +325,9 @@ void luciole::FolderMeasures::requestSortSizes() {
 }
 
 void luciole::FolderMeasures::requestItems(EntryId id) {
+  if (items(id) != nullptr) {
+    watch(id);
+  }
   const bool claimed = m_items.contains(id) || (m_itemsJob.running && m_itemsJob.id == id);
   if (claimed || (!m_itemsQueue.empty() && m_itemsQueue.back() == id)) {
     return;
@@ -306,6 +417,10 @@ bool luciole::FolderMeasures::syncItems() {
 
 void luciole::FolderMeasures::cancelItems() {
   m_itemsQueue.clear();
+  cancelItemsJob();
+}
+
+void luciole::FolderMeasures::cancelItemsJob() {
   if (m_itemsJob.running) {
     // The serial drops the cancelled count's late reply.
     ++m_itemsJob.serial;
@@ -379,6 +494,7 @@ void luciole::FolderMeasures::pumpSizes() {
       const std::array<DirectoryEntry, 1> root{*entry};
       slot.id = id;
       slot.running = true;
+      slot.started = std::chrono::steady_clock::now();
       (void)slot.service.start(root);
     }
   }
@@ -397,7 +513,10 @@ void luciole::FolderMeasures::sizeSlotChanged(std::size_t index) {
   const bool cacheable = totals.phase == FolderTotalsPhase::Complete || totals.phase == FolderTotalsPhase::Unsupported;
   if (cacheable && slot.id != 0) {
     if (const auto* entry = m_model.entry(slot.id)) {
-      m_sizes.insert_or_assign(slot.id, Size{totals, entry->etag()});
+      const auto duration = std::chrono::steady_clock::now() - slot.started;
+      m_sizes.insert_or_assign(
+          slot.id, Size{totals, entry->etag(), std::chrono::duration_cast<std::chrono::milliseconds>(duration)}
+      );
       if (totals.phase == FolderTotalsPhase::Complete) {
         scheduleSort();
       }
@@ -409,6 +528,10 @@ void luciole::FolderMeasures::sizeSlotChanged(std::size_t index) {
 }
 
 void luciole::FolderMeasures::release(const Location& root) {
+  std::erase_if(m_watches, [this, &root](const auto& item) {
+    const auto* entry = m_model.entry(item.first);
+    return entry && locationWithin(entry->location().uri(), root);
+  });
   std::erase_if(m_sizes, [this, &root](const auto& item) {
     const auto* entry = m_model.entry(item.first);
     return entry && locationWithin(entry->location().uri(), root);

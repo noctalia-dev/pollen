@@ -94,8 +94,11 @@ namespace pollen::fields {
   inline Setting colorPicker(std::string id, std::string page, std::string group, O owner, std::string initial) {
     return {std::move(id), std::move(page), std::move(group), owner, Control::Color, std::move(initial)};
   }
-  inline Setting list(std::string id, std::string page, std::string group, O owner, StringList initial) {
-    return {std::move(id), std::move(page), std::move(group), owner, Control::List, std::move(initial)};
+  inline Setting
+  list(std::string id, std::string page, std::string group, O owner, StringList initial, std::string keywords = {}) {
+    Setting s{std::move(id), std::move(page), std::move(group), owner, Control::List, std::move(initial)};
+    s.keywords = std::move(keywords);
+    return s;
   }
 
   inline std::vector<Setting> inStorage(Storage where, std::vector<Setting> list) {

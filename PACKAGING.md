@@ -31,6 +31,9 @@ selected in Startup & Session.
 On glibc, Desktop links jemalloc when it is found; builds with
 `-Dauto_features=disabled` need `-Djemalloc=enabled` to keep it.
 
+Recommend `git` at runtime for `pollen-desktop` to browse, install and update
+plugins from Git repositories. Local plugin folders work without Git.
+
 List `ddcutil` as an optional or recommended dependency of `pollen-desktop`.
 It controls the brightness of external displays and needs access to
 `/dev/i2c-*`, which its own udev rule normally grants.
