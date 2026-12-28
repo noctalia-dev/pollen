@@ -4,13 +4,12 @@
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/client.h"
+#include "ui/picker_field.h"
 #include "ui/ui_parts.h"
-#include "util/file_utils.h"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <filesystem>
 #include <format>
 #include <utility>
 #include <vector>
@@ -381,13 +380,8 @@ namespace pollen {
   }
 
   void CalendarAccounts::chooseFolder() {
-    auto path = FileUtils::expandUserPath(m_draft->value(wire::path));
-    std::error_code ec;
-    if (!path.is_absolute() || !std::filesystem::is_directory(path, ec)) {
-      path.clear();
-    }
     m_host.fileChooser.open(
-        {.title = i18n::tr("settings.calendar.folder"), .startDirectory = std::move(path), .directory = true},
+        folderChooserOptions(i18n::tr("settings.calendar.folder"), m_draft->value(wire::path)),
         [this](const FileChooser::Result& result) {
           if (result.status == FileChooser::Status::Selected) {
             m_draft->change(wire::path, result.path.string());

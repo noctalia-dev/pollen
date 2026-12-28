@@ -127,6 +127,15 @@ namespace pollen::parts {
     };
   }
 
+  FileChooser::Options folderChooserOptions(std::string title, const std::string& path) {
+    auto start = FileUtils::expandUserPath(path);
+    std::error_code ec;
+    if (!start.is_absolute() || !fs::is_directory(start, ec)) {
+      start.clear();
+    }
+    return {.title = std::move(title), .startDirectory = std::move(start), .directory = true};
+  }
+
   FileChooser::Options pathChooserOptions(const Setting& field, const std::string& path) {
     fs::path start = path;
     if (field.path != PathKind::Directory) {

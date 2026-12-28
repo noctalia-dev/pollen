@@ -12,7 +12,10 @@ To use a plugin, start with [Add a plugin](../plugins.md). This page covers plug
 
 ## `[plugins]`
 
-Open **Settings → Plugins → Sources & Updates → Add source**. Give the source a unique name and enter an HTTPS Git repository URL or a local folder containing plugin directories. Git repositories need a `catalog.toml` at the root. Pollen does not update local folders.
+Open **Settings → Plugins → Sources & Updates → Add source** and give the source a unique name.
+
+- For **Git repository**, enter the HTTPS URL. The repository needs a `catalog.toml` at the root.
+- For **Local folder**, type the path or use the folder button to choose the directory containing your plugins. Pollen does not update local folders.
 
 Check the plugin IDs before adding a source. A later source can override a plugin you already have enabled. Only add sources you trust.
 

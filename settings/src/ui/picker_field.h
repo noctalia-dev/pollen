@@ -34,6 +34,7 @@ namespace pollen {
         std::function<void(const std::string&)> apply, std::function<void()> pick
     );
     FileChooser::Options imageChooserOptions(std::string title, std::filesystem::path start);
+    FileChooser::Options folderChooserOptions(std::string title, const std::string& path);
     // What a file chooser for `field` offers, starting from its current `path`.
     FileChooser::Options pathChooserOptions(const Setting& field, const std::string& path);
   } // namespace parts

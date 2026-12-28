@@ -5,8 +5,10 @@
 #include "features/plugins/plugins_page.h"
 #include "pollen-desktop-ipc/client.h"
 #include "ui/controls/input.h"
+#include "ui/controls/picker_field.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/segmented.h"
+#include "ui/picker_field.h"
 #include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
@@ -231,6 +233,7 @@ namespace pollen {
 
   struct PluginsPage::SourceDraft {
     PluginSource source{.kind = wire::kSourceGit};
+    FileChooser chooser;
     bool remove = false;
     std::optional<wire::SourceReview> review;
     Timer poll;
@@ -271,6 +274,7 @@ namespace pollen {
         return;
       }
       if (!draft->remove) {
+        draft->chooser.cancel();
         draft->source.name = StringUtils::trim(draft->source.name);
         draft->source.location = StringUtils::trim(draft->source.location);
       }
@@ -374,6 +378,7 @@ namespace pollen {
               .onChange =
                   [this, weak](std::size_t index) {
                     if (auto edit = weak.lock()) {
+                      edit->chooser.cancel();
                       edit->source.kind = index == 0 ? wire::kSourceGit : wire::kSourcePath;
                       edit->source.location.clear();
                       edit->review.reset();
@@ -383,28 +388,66 @@ namespace pollen {
               .configure = [](Segmented& control) { control.focusArea()->setTabFocusKey("plugin-source.kind"); },
           })
       );
+      static constexpr auto locationKey = "plugin-source.location";
+      const auto pickFolder = [this, weak](const std::string& path) {
+        auto edit = weak.lock();
+        if (!edit) {
+          return;
+        }
+        edit->chooser.open(
+            folderChooserOptions(i18n::tr("settings.plugins.source-path"), path),
+            [this, weak](const FileChooser::Result& result) {
+              auto current = weak.lock();
+              if (!current) {
+                return;
+              }
+              if (result.status == FileChooser::Status::Selected) {
+                current->source.location = result.path.string();
+                current->review.reset();
+                m_page.dialogs.rebuild(locationKey);
+              } else if (result.status == FileChooser::Status::Failed) {
+                m_page.toast.show(i18n::tr("settings.picker.open-error"), Notice::Error);
+              }
+            }
+        );
+      };
       const auto field = [&](std::string_view label, std::string_view placeholder, std::string PluginSource::* member,
                              const char* key) {
         auto group = column(Style::spaceXs);
         group->addChild(text(i18n::tr(label), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium));
-        auto input = ui::input(
-            {.value = source.*member,
-             .placeholder = std::string(placeholder),
-             .controlHeight = Style::controlHeight,
-             .onChange = [weak, member](const std::string& value) {
-               if (auto edit = weak.lock()) {
-                 edit->source.*member = value;
-               }
-             }}
-        );
-        input->inputArea()->setTabFocusKey(key);
-        group->addChild(std::move(input));
+        ui::InputProps props{
+            .value = source.*member,
+            .placeholder = std::string(placeholder),
+            .controlHeight = Style::controlHeight,
+            .onChange = [weak, member](const std::string& value) {
+              if (auto edit = weak.lock()) {
+                if (member == &PluginSource::location) {
+                  edit->chooser.cancel();
+                }
+                edit->source.*member = value;
+              }
+            },
+        };
+        if (!git && member == &PluginSource::location) {
+          group->addChild(
+              ui::pickerField({
+                  .input = std::move(props),
+                  .tooltip = i18n::tr("settings.picker.browse"),
+                  .focusKey = key,
+                  .pick = pickFolder,
+              })
+          );
+        } else {
+          auto input = ui::input(std::move(props));
+          input->inputArea()->setTabFocusKey(key);
+          group->addChild(std::move(input));
+        }
         body.addChild(std::move(group));
       };
       field("settings.plugins.source-name", "my-plugins", &PluginSource::name, "plugin-source.name");
       field(
           git ? "settings.plugins.source-url" : "settings.plugins.source-folder",
-          git ? "https://github.com/author/plugins" : "~/plugins", &PluginSource::location, "plugin-source.location"
+          git ? "https://github.com/author/plugins" : "~/plugins", &PluginSource::location, locationKey
       );
     }
     if (loading || saving) {
