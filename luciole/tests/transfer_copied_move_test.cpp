@@ -493,7 +493,7 @@ namespace {
         if (partial) {
           TEST_CHECK(service.results().front().outcome == TransferOutcome::Partial);
           TEST_CHECK(read(source.source("tree/b")) == "incoming" && read(target.destination("tree/b")) == "existing");
-          TEST_CHECK(!fs::exists(source.source("tree/a")) && service.report().contains("Retained item for inspection"));
+          TEST_CHECK(!fs::exists(source.source("tree/a")) && !service.report().contains(".luciole-create-"));
         } else {
           TEST_CHECK(!fs::exists(source.source("tree")));
           pump.replay(service, receipt);
@@ -505,7 +505,7 @@ namespace {
       }();
       drainHistoryCleanup();
       const auto errors = luciole::CopyReceipt::takeCleanupErrors();
-      TEST_CHECK(errors.empty() == !partial);
+      TEST_CHECK(errors.empty());
     }
   }
   void testCrossFilesystem(Pump& pump) {

@@ -275,9 +275,10 @@ void luciole::NativeMoveHistory::preserve(std::vector<TransferResult>& outcomes)
   retainHistoryRecovery(
       m_copied, outcomes, i18n::tr("transfer.service.move-history-missing"), "transfer.service.inspect-retained"
   );
-  const auto incomplete = i18n::tr("transfer.service.undo-incomplete-move");
-  retainHistoryRecovery(m_prepared, outcomes, incomplete, "transfer.service.item-retained");
-  retainHistoryRecovery(m_folders, outcomes, incomplete, "transfer.service.item-retained");
+  // Merged source folders are kept empty for Undo only, so their cleanup may remove them.
+  retainHistoryRecovery(
+      m_prepared, outcomes, i18n::tr("transfer.service.undo-incomplete-move"), "transfer.service.item-retained"
+  );
 }
 
 luciole::NativeCopyHistory::NativeCopyHistory(

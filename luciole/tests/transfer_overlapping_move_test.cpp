@@ -477,12 +477,17 @@ namespace {
           TransferAction::Move, [](const auto&) { return TransferConflictChoice::Merge; }
       );
       TEST_CHECK(!service.receipt());
+      TEST_CHECK(std::ranges::all_of(service.results(), [](const auto& result) {
+        return result.outcome == TransferOutcome::Moved && !result.error;
+      }));
       TEST_CHECK(!fs::exists(f.source("one/tree")) && !fs::exists(f.source("two/tree")));
       TEST_CHECK(read(f.destination("tree/fresh/0")) == "0" && read(f.destination("tree/fresh/8191")) == "8191");
-      TEST_CHECK(service.report().contains(".luciole-create-"));
     }
-    drainHistoryCleanup();
-    TEST_CHECK(!luciole::CopyReceipt::takeCleanupErrors().empty());
+    f.clean();
+    TEST_CHECK(luciole::CopyReceipt::takeCleanupErrors().empty());
+    TEST_CHECK(std::ranges::none_of(fs::recursive_directory_iterator(f.root), [](const auto& entry) {
+      return entry.path().filename().native().starts_with(".luciole-create-");
+    }));
   }
   void testOverlappingEmptyMoves(Pump& pump) {
     Fixture f;

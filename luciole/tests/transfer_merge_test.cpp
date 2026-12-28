@@ -109,6 +109,34 @@ namespace {
       f.clean();
     }
   }
+  // Skipping one item rules out Undo; what it kept of the merged folders must go.
+  void testMoveMergeSkipLeavesNothing(Pump& pump) {
+    Fixture fixture;
+    for (const auto* branch : {"tree/a", "tree/b"}) {
+      fs::create_directories(fixture.source(branch));
+      fs::create_directories(fixture.destination(branch));
+    }
+    write(fixture.source("tree/a/leaf"), "incoming");
+    write(fixture.destination("tree/a/leaf"), "existing");
+    write(fixture.source("tree/b/leaf"), "moved");
+    luciole::TransferService service;
+    service.useOperationHistory();
+    pump.run(
+        service, {location(fixture.source("tree"))}, fixture.destination(""), TransferAction::Move,
+        [](const auto& conflict) {
+          return conflict.canMerge ? TransferConflictChoice::Merge : TransferConflictChoice::Skip;
+        }
+    );
+    TEST_CHECK(service.results().front().outcome == TransferOutcome::Partial && !service.receipt());
+    TEST_CHECK(read(fixture.source("tree/a/leaf")) == "incoming" && !fs::exists(fixture.source("tree/b")));
+    TEST_CHECK(read(fixture.destination("tree/a/leaf")) == "existing");
+    TEST_CHECK(read(fixture.destination("tree/b/leaf")) == "moved");
+    drainHistoryCleanup();
+    for (const auto& entry : fs::recursive_directory_iterator(fixture.root)) {
+      TEST_CHECK(!entry.path().filename().native().starts_with(".luciole-"));
+    }
+    TEST_CHECK(luciole::CopyReceipt::takeCleanupErrors().empty());
+  }
   void testMergeSkipAndCancel(Pump& pump) {
     for (const auto choice : {TransferConflictChoice::Skip, TransferConflictChoice::Cancel}) {
       Fixture f;
@@ -351,6 +379,7 @@ int main() {
   return runTransferChecks("Transfer merge", [](Pump& pump) {
     testConflicts(pump);
     testMerge(pump);
+    testMoveMergeSkipLeavesNothing(pump);
     testMergeSkipAndCancel(pump);
     testScopedChoices(pump);
     testMergeBindings(pump);
