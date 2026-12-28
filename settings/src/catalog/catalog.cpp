@@ -459,9 +459,9 @@ namespace pollen {
               range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 4, 200, 1, " px")
                   .readRange(0, 200),
               toggle("shell.animation.enabled", "effects", "desktop-motion", O::Shell, true),
-              toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
               range("shell.animation.speed", "effects", "desktop-motion", O::Shell, 100, 50, 200, 10, "%")
                   .desktopPercent(),
+              toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
               toggle("appearance.tab_bar.hide_when_single", "decorations", "tab-bar", O::Compositor, false),
               choice(
                   "appearance.tab_bar.position", "decorations", "tab-bar", O::Compositor,
