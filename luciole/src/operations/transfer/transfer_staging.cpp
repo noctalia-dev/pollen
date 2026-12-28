@@ -724,6 +724,7 @@ namespace luciole::transfer {
             if (!children(input.get()).empty()) {
               throwFileError(FileErrorKind::Changed, i18n::tr("transfer.merge.new-entries"));
             }
+            auto* sourceVolume = work.writeback.pinSeen(source.parent.get(), source.metadata.st_dev);
             if ((!work.recordMerge || !work.recordMerge(source, *result.destination, output.get()))
                 && ::unlinkat(source.parent.get(), source.name.c_str(), AT_REMOVEDIR) != 0) {
               fail("transfer.staging.remove-merged-failed");
@@ -731,7 +732,9 @@ namespace luciole::transfer {
             if (work.operationHistory) {
               work.operationHistory->removedMerge(source.location);
             }
-            work.writeback.markDirty(source.parent.get(), source.metadata.st_dev, node.result);
+            if (sourceVolume) {
+              work.writeback.markDirty(*sourceVolume, node.result);
+            }
             result.outcome = Moved;
           } else {
             requireUnchanged(source.metadata, statFd(input.get()));
