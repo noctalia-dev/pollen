@@ -1751,9 +1751,21 @@
             "description": "Soften the desktop behind translucent surfaces.",
             "label": "Background blur"
           },
+          "optimized": {
+            "description": "Reuse a blurred wallpaper to save GPU time. Turn off to blur windows behind each surface. Window and layer rules can override this.",
+            "label": "Optimized blur"
+          },
+          "passes": {
+            "description": "More passes spread the blur farther and use more GPU time. Start with 2.",
+            "label": "Blur passes"
+          },
           "radius": {
-            "description": "Strength of compositor blur.",
+            "description": "Higher values soften more detail.",
             "label": "Blur radius"
+          },
+          "saturation": {
+            "description": "Adjust the colors in the blur. 0% is grayscale and 100% keeps the original saturation.",
+            "label": "Saturation"
           }
         },
         "border-width": {

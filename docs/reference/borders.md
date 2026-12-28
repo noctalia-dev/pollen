@@ -24,6 +24,10 @@ Umbriel reads `pollen-theme.toml` from its configuration folder. Colors you set 
 
 ## `[appearance.blur]`
 
+In **Look & Feel → Motion & Effects**, turn on **Background blur** and choose **Show more**. Keep **Optimized blur** on to reuse a blurred wallpaper. To blur live windows behind just one app or panel, turn off **Optimize blur** in its [window or layer rule](rules.md) instead of turning it off everywhere.
+
+More passes spread the blur farther and cost more GPU time. Settings offers 1 to 4 passes. You can set 0 to 8 in `config.toml`. A pass count or radius of 0 disables blur.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `brightness` | float | `0.9` | Brightness multiplier from 0.0 to 2.0. |

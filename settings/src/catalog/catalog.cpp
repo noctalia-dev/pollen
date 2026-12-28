@@ -444,7 +444,16 @@ namespace pollen {
                   .desktopToken("Fahrenheit", "imperial")
                   .asEssential(),
               toggle("appearance.blur.enabled", "effects", "blur", O::Compositor, true).asEssential(),
-              range("appearance.blur.radius", "effects", "blur", O::Compositor, 5, 0, 12, 1, " px").readRange(0, 100),
+              toggle("appearance.blur.optimized", "effects", "blur", O::Compositor, true)
+                  .showWhen("appearance.blur.enabled"),
+              range("appearance.blur.radius", "effects", "blur", O::Compositor, 5, 1, 12, 1, " px")
+                  .readRange(0, 100)
+                  .showWhen("appearance.blur.enabled"),
+              range("appearance.blur.passes", "effects", "blur", O::Compositor, 2, 1, 4, 1)
+                  .readRange(0, 8)
+                  .showWhen("appearance.blur.enabled"),
+              range("appearance.blur.saturation", "effects", "blur", O::Compositor, 110, 0, 200, 1, "%")
+                  .showWhen("appearance.blur.enabled"),
               toggle("appearance.shadow.enabled", "effects", "shadow", O::Compositor, true).asEssential(),
               // Below 4 px the shadow turns into a hard edge.
               range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 4, 200, 1, " px")
