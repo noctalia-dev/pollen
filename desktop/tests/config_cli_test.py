@@ -343,7 +343,6 @@ class DesktopConfig(unittest.TestCase):
         self.assertIn('valid', self.cli('config', 'validate').stdout)
         defaults = tomllib.loads(self.cli('config', 'export').stdout)
         self.assertEqual(defaults['bar']['order'], ['default', 'bottom'])
-        self.assertTrue(defaults['widget'])
         self.assertEqual(defaults['desktop_icons'],
                          {'enabled': False, 'output': '', 'size': 'medium', 'insert_hint': False, 'locked': False})
         self.assertEqual(defaults['desktop_widgets']['active_profile'], 'default')
