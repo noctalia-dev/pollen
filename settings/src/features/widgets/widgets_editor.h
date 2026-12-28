@@ -43,6 +43,8 @@ namespace pollen {
 
     void addSurfaceManagement(Flex& content, float contentWidth);
     void addWidgetSections(Flex& content, float contentWidth);
+    // The mouse actions of the selected widget, or of the bar around its widgets.
+    void addMouseActions(Flex& content, ActionTarget target, bool primaryOnly = false);
     void openPicker(std::string target);
     void openEditor(std::string name);
 
@@ -54,7 +56,6 @@ namespace pollen {
     Dialog pickerDialog(const std::string& target);
     void selectType(const std::string& target, std::string type, std::string choice);
     void showEditor();
-    void addMouseActions(Flex& content, bool primaryOnly = false);
     void addDisplayScope(Flex& content, float contentWidth, bool widget);
     void addResetAction(Flex& header, const std::string& name);
     void buildEditor(Flex& content);

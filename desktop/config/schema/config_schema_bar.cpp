@@ -163,18 +163,18 @@ namespace pollen::desktop::config::schema {
       );
     }
 
-    const Schema<BarDeadZoneConfig>& barDeadZoneSchema() {
-      static const Schema<BarDeadZoneConfig> s = {
-          field(&BarDeadZoneConfig::actions, "actions"),
-          field(&BarDeadZoneConfig::clickThrough, "click_through"),
+    const Schema<BarEmptySpaceConfig>& barEmptySpaceSchema() {
+      static const Schema<BarEmptySpaceConfig> s = {
+          field(&BarEmptySpaceConfig::actions, "actions"),
+          field(&BarEmptySpaceConfig::clickThrough, "click_through"),
       };
       return s;
     }
 
-    const Schema<BarDeadZoneOverride>& barDeadZoneOverrideSchema() {
-      static const Schema<BarDeadZoneOverride> s = {
-          field(&BarDeadZoneOverride::actions, "actions"),
-          optionalBoolField(&BarDeadZoneOverride::clickThrough, "click_through"),
+    const Schema<BarEmptySpaceOverride>& barEmptySpaceOverrideSchema() {
+      static const Schema<BarEmptySpaceOverride> s = {
+          field(&BarEmptySpaceOverride::actions, "actions"),
+          optionalBoolField(&BarEmptySpaceOverride::clickThrough, "click_through"),
       };
       return s;
     }
@@ -230,7 +230,7 @@ namespace pollen::desktop::config::schema {
         ),
         field(&BarConfig::hoverHighlight, "hover_highlight"),
         field(&BarConfig::showTooltip, "show_tooltip"),
-        subTable(&BarConfig::deadZone, "dead_zone", barDeadZoneSchema()),
+        subTable(&BarConfig::emptySpace, ipc::kEmptySpace, barEmptySpaceSchema()),
         field(&BarConfig::actions, "actions"),
     };
     return s;
@@ -319,7 +319,7 @@ namespace pollen::desktop::config::schema {
             &BarMonitorOverride::groups, ipc::group::groups, barGroupSchema(),
             [](const BarGroup& g) { return !g.id.empty(); }
         ),
-        subTable(&BarMonitorOverride::deadZone, "dead_zone", barDeadZoneOverrideSchema()),
+        subTable(&BarMonitorOverride::emptySpace, ipc::kEmptySpace, barEmptySpaceOverrideSchema()),
     };
     return s;
   }

@@ -5,6 +5,8 @@
 #include "pollen-desktop-ipc/fonts.h"
 #include "util/string_utils.h"
 
+#include <format>
+
 namespace pollen {
   using namespace fields;
 
@@ -164,6 +166,10 @@ namespace pollen {
                   .desktopToken("Never", "top")
                   .desktopToken("With panels", "auto")
                   .desktopToken("Always", "overlay"),
+              toggle(
+                  std::format("bar.{}.click_through", desktop::ipc::kEmptySpace), "bars", "empty-space", O::Shell,
+                  false, "dead zone mouse actions left right middle click scroll"
+              ),
               range("bar.thickness", "bars", "layout-spacing", O::Shell, 34, 10, 120, 1, " px").asEssential(),
               toggle("bar." + std::string(desktop::ipc::kFitContent), "bars", "layout-spacing", O::Shell, false),
               range("bar.scale", "bars", "layout-spacing", O::Shell, 100, 50, 400, 5, "%"),

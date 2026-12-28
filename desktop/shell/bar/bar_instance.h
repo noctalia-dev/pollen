@@ -5,7 +5,7 @@
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
-#include "shell/bar/bar_dead_zone.h"
+#include "shell/bar/bar_empty_space.h"
 #include "shell/bar/bar_hover.h"
 #include "shell/bar/bar_lane.h"
 #include "shell/dialogs/layer_popup_host.h"
@@ -107,7 +107,7 @@ struct BarInstance {
   AnimationManager animations;
   std::unique_ptr<Node> sceneRoot;
   InputDispatcher inputDispatcher;
-  BarDeadZone deadZone;
+  BarEmptySpace emptySpace;
   BarPointer pointer;
   std::size_t attachedPopupCount = 0;
   InputRect body{};

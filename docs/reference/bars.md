@@ -111,11 +111,24 @@ These settings style widget and group backgrounds, not the bar itself. The style
 | `radius` | float |  | Base radius in logical pixels, 0 to 80. Interface rounding scales this value and the automatic radius. |
 | `thickness` | float | `0.76` | Background size across the bar as a fraction of bar thickness. |
 
-## `[bar.<name>.dead_zone]`
+## `[bar.<name>.empty_space]`
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `click_through` | bool | `false` | Let clicks in empty bar space reach the window below. |
+| `click_through` | bool | `false` | Let clicks in empty bar space reach the window below. Its actions then stop working. |
+
+## `[bar.<name>.empty_space.actions]`
+
+Choose what clicking or scrolling does where no widget covers the bar, or use **Settings → Bars & Panels → Bars → Empty bar space**. By default, a right click opens Control Center.
+
+Use the same keys and commands as [widget actions](#widget-name-actions). Use `none` to turn off a default. On a display with its own table, the gestures you list there override the bar’s, and the rest still apply.
+
+```toml
+[bar.main.empty_space.actions]
+left = "panel-toggle launcher"
+scroll_up = "volume-up"
+scroll_down = "volume-down"
+```
 
 ## `[bar.<name>.font]`
 

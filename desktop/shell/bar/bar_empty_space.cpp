@@ -1,4 +1,4 @@
-#include "shell/bar/bar_dead_zone.h"
+#include "shell/bar/bar_empty_space.h"
 
 #include "config/config_types.h"
 #include "core/log.h"
@@ -16,14 +16,14 @@ namespace {
   constexpr Logger kLog("bar");
 } // namespace
 
-void BarDeadZone::resolve(const BarConfig& config) {
+void BarEmptySpace::resolve(const BarConfig& config) {
   m_bindings.resolve(
       pollen::desktop::bar::WidgetActionBindings::Inputs{
-          .widgetDefaults = pollen::desktop::bar::deadZoneGestureDefaults(),
-          .widgetActions = &config.deadZone.actions,
-          .widgetContext = "bar." + config.name + ".dead_zone",
+          .widgetDefaults = pollen::desktop::bar::emptySpaceGestureDefaults(),
+          .widgetActions = &config.emptySpace.actions,
+          .widgetContext = "bar." + config.name + ".empty_space",
           .widgetName = config.name,
-          .widgetType = "dead zone",
+          .widgetType = "empty space",
       }
   );
   {
@@ -39,12 +39,12 @@ void BarDeadZone::resolve(const BarConfig& config) {
       summary += std::format("{}={}", gestureConfigKey(gesture), action->commandLine());
     }
     // Runs once per bar per reload, mirroring the per-widget line: the first thing to check when a
-    // dead zone binding does not fire.
-    kLog.debug("bar.{}.dead_zone: {}", config.name, summary.empty() ? "no bindings" : summary);
+    // empty space binding does not fire.
+    kLog.debug("bar.{}.empty_space: {}", config.name, summary.empty() ? "no bindings" : summary);
   }
 }
 
-bool BarDeadZone::run(
+bool BarEmptySpace::run(
     BarInstance& instance, pollen::desktop::bar::Gesture gesture, float sx, float sy,
     const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
 ) const {
@@ -58,7 +58,7 @@ bool BarDeadZone::run(
     const auto args = pollen::desktop::bar::parsePanelVerbArgs(action->args);
     if (args.panelId.empty()) {
       kLog.error(
-          "bar.{}.dead_zone.actions.{}: \"{}\" needs a panel id", instance.barConfig.name, gestureConfigKey(gesture),
+          "bar.{}.empty_space.actions.{}: \"{}\" needs a panel id", instance.barConfig.name, gestureConfigKey(gesture),
           action->verb
       );
       return false;
@@ -72,11 +72,11 @@ bool BarDeadZone::run(
   return dispatcher.run(*action, IpcInvocationContext{.barName = instance.barConfig.name, .output = instance.output});
 }
 
-bool BarDeadZone::handleButton(
+bool BarEmptySpace::handleButton(
     BarInstance& instance, float sx, float sy, std::uint32_t button,
     const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
 ) const {
-  if (!isBarDeadZone(instance, sx, sy)) {
+  if (!isBarEmptySpace(instance, sx, sy)) {
     return false;
   }
   const auto gesture = pollen::desktop::bar::gestureForButton(button);
@@ -86,12 +86,12 @@ bool BarDeadZone::handleButton(
   return run(instance, *gesture, sx, sy, dispatcher);
 }
 
-bool BarDeadZone::handleAxis(
+bool BarEmptySpace::handleAxis(
     BarInstance& instance, const PointerEvent& event, const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
 ) {
   const auto sx = static_cast<float>(event.sx);
   const auto sy = static_cast<float>(event.sy);
-  if (!isBarDeadZone(instance, sx, sy)) {
+  if (!isBarEmptySpace(instance, sx, sy)) {
     return false;
   }
 

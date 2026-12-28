@@ -21,7 +21,7 @@ namespace pollen::desktop::bar {
 
   // What the parts of a bar no widget covers do out of the box. Separate from the widget layers:
   // there is no widget there, so `settings-open-widget` has nothing to open.
-  std::span<const GestureBinding> deadZoneGestureDefaults() noexcept;
+  std::span<const GestureBinding> emptySpaceGestureDefaults() noexcept;
 
   // Layer 2: what a widget type declares for itself, empty when it declares none. For a plugin
   // [[widget]] type this is the manifest's `actions` table, so plugin widgets get defaults the same

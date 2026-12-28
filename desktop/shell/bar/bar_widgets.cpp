@@ -53,7 +53,7 @@ namespace {
 } // namespace
 
 void createBarWidgets(BarInstance& instance, const BarContext& context) {
-  instance.deadZone.resolve(instance.barConfig);
+  instance.emptySpace.resolve(instance.barConfig);
 
   auto createWidget = [&](const std::string& name, const BarGroup* group, std::vector<std::unique_ptr<Widget>>& dest) {
     const auto config = pollen::desktop::config::resolveBarWidget(context.config.config(), instance.barConfig, name);

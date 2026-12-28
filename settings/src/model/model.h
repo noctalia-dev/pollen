@@ -77,6 +77,9 @@ namespace pollen {
     bool operator==(const BarGroupScope&) const = default;
   };
 
+  // What a mouse action belongs to: the selected widget, or the parts of the bar no widget covers.
+  enum class ActionTarget { Widget, EmptySpace };
+
   struct SurfaceProfile {
     std::string name;
     Values base;
@@ -90,6 +93,7 @@ namespace pollen {
     std::map<std::string, BarFields> fields;
     std::map<std::string, BarGroupScope> groups;
     std::map<std::string, BarWidgets> widgets;
+    std::map<std::string, BarWidget> emptySpace; // Mouse actions by display. Only the action members apply.
     std::map<std::string, Values> fileValues;
     const Value& value(const std::string& scope, const std::string& id) const;
     const Value* fileValue(const std::string& scope, const std::string& id) const;
@@ -260,8 +264,8 @@ namespace pollen {
     void resetWidget();
     std::optional<BarEdit> barEdit(const Setting& field) const;
     WidgetActions widgetActions;
-    MouseBinding mouseBinding(std::string_view gesture) const;
-    bool setMouseAction(const std::string& gesture, std::string action);
+    MouseBinding mouseBinding(std::string_view gesture, ActionTarget target = ActionTarget::Widget) const;
+    bool setMouseAction(const std::string& gesture, std::string action, ActionTarget target = ActionTarget::Widget);
     void setMonitors(std::vector<Monitor> monitors);
     const std::vector<Monitor>& monitors() const { return m_monitors; }
     StringList outputNames() const;
@@ -343,6 +347,7 @@ namespace pollen {
     std::string m_barScope;
     std::string_view widgetLane(std::string_view name, const std::string& scope) const;
     const BarWidget* scopedWidget(std::string_view name) const;
+    const BarWidget* scopedEmptySpace() const;
     BarWidget& editWidget();
     BarWidget& editWidget(const Setting& field);
     const Value& widgetValue(const Setting& field, bool underlying) const;

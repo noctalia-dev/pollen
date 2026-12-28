@@ -240,6 +240,8 @@ namespace pollen {
                       m_dispatcher.setFocus(nullptr);
                     },
                 .addBarSections = [this](Flex& content) { m_widgets.addWidgetSections(content, m_layout.width); },
+                .addEmptySpaceActions =
+                    [this](Flex& rows) { m_widgets.addMouseActions(rows, ActionTarget::EmptySpace); },
                 .addHomeLayout = [this](Flex& block, const Setting& field) { m_homeLayout.add(block, field); },
                 .appIcon = [this](const auto& app, float size) { return appIcon(app, size); },
                 .chooseApp = [this](

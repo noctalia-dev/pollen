@@ -962,6 +962,7 @@
         "device": "Device",
         "display-features": "Display features",
         "dwindle-layout": "Dwindle layout",
+        "empty-space": "Empty bar space",
         "enabled-plugins": "Enabled plugins",
         "file-type-associations": "Common file types",
         "floating-panels": "Floating panels",
@@ -1890,6 +1891,12 @@
         }
       },
       "bar": {
+        "empty-space": {
+          "click-through": {
+            "description": "Clicks and scrolling reach the window behind the bar, so empty space has no actions of its own.",
+            "label": "Let clicks through"
+          }
+        },
         "auto-hide-delay-ms": {
           "description": "Hide delay for this bar.",
           "label": "Hide delay"

@@ -10,7 +10,7 @@ class Node;
 bool pointInsideNode(const Node* node, float sceneX, float sceneY);
 
 // True on the parts of the bar no widget covers.
-bool isBarDeadZone(const BarInstance& instance, float sceneX, float sceneY);
+bool isBarEmptySpace(const BarInstance& instance, float sceneX, float sceneY);
 
 // Surface-local rects the bar takes pointer input on.
 // The trigger spans the screen edge. Only the actual bar bridges the rest of the edge gap.

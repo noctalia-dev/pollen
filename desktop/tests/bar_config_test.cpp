@@ -185,6 +185,9 @@ void checkBarConfig(ConfigService& config) {
       json{
           {"bar.order", json::array({"bottom", "extra", "default"})},
           {"bar.extra.position", "left"},
+          {"bar.bottom.empty_space.actions.left", "panel-toggle launcher"},
+          {"bar.bottom.empty_space.actions.right", "none"},
+          {"bar.bottom.monitor.desk.empty_space.actions.left", "panel-toggle wallpaper"},
           {"bar.bottom.monitor.desk.fit_content", false}
       },
       nullptr, false
@@ -196,6 +199,9 @@ void checkBarConfig(ConfigService& config) {
   TEST_CHECK(resolved.fitContent && resolved.monitorOverrides.size() == 1);
   pollen::desktop::config::applyBarMonitorOverride(resolved, resolved.monitorOverrides.front());
   TEST_CHECK(!resolved.fitContent);
+  // A display overrides single gestures and keeps the bar's other ones.
+  TEST_CHECK(resolved.emptySpace.actions.at("left") == "panel-toggle wallpaper");
+  TEST_CHECK(resolved.emptySpace.actions.at("right") == "none");
 
   TEST_CHECK(
       config.applyOverridesJson(json{{"bar.order", json::array({"bottom"})}}, json::array({"bar.extra"}), false)

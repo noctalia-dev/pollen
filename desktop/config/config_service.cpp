@@ -861,6 +861,13 @@ namespace {
           {actions::defaults, defaultActionsForType(widget.type)}, {actions::reserved, std::move(reserved)}
       };
     }
+    auto emptySpace = nlohmann::json::object();
+    for (const auto& binding : emptySpaceGestureDefaults()) {
+      emptySpace[gestureConfigKey(binding.gesture)] = binding.action;
+    }
+    types[pollen::desktop::ipc::kEmptySpace] = {
+        {actions::defaults, std::move(emptySpace)}, {actions::reserved, nlohmann::json::array()}
+    };
     auto result = instanceActionsJson(config);
     result[actions::gestures] = std::move(gestures);
     result[actions::commands] = std::move(commands);

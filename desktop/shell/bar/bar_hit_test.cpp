@@ -24,7 +24,7 @@ namespace {
       }
       // Bounds only, never Node::hitTest: hit outsets deliberately extend a widget's clickable
       // band past its ink (section_layout.cpp applies the hover pill padding that way), and treating that
-      // band as "on a widget" would carve unreachable holes out of the dead zone.
+      // band as "on a widget" would carve unreachable holes out of the empty space.
       if (pointInsideNode(widget->outerNode(), sceneX, sceneY)) {
         return widget;
       }
@@ -87,7 +87,7 @@ bool pointInsideNode(const Node* node, float sceneX, float sceneY) {
   return localX >= 0.0F && localX < node->width() && localY >= 0.0F && localY < node->height();
 }
 
-bool isBarDeadZone(const BarInstance& instance, float sceneX, float sceneY) {
+bool isBarEmptySpace(const BarInstance& instance, float sceneX, float sceneY) {
   const auto& body = instance.body;
   const bool vertical = instance.barConfig.position == "left" || instance.barConfig.position == "right";
   const double along = vertical ? sceneY : sceneX;
@@ -140,7 +140,7 @@ void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& r
   }
 
   const bool overflow = instance.inwardOutset > 0 && instance.attachedPopupCount == 0;
-  if (!cfg.deadZone.clickThrough) {
+  if (!cfg.emptySpace.clickThrough) {
     rects.push_back(body);
     if (!overflow) {
       return;
@@ -175,7 +175,7 @@ void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& r
           || node->height() <= 0.0F) {
         continue;
       }
-      if (cfg.deadZone.clickThrough) {
+      if (cfg.emptySpace.clickThrough) {
         const auto rect = intersectInput(inputBand(*node), lane);
         if (rect.width > 0 && rect.height > 0) {
           rects.push_back(rect);

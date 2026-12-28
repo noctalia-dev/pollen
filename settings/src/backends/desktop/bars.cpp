@@ -377,6 +377,16 @@ namespace pollen::desktop {
       }
     }
 
+    void readEmptySpace(
+        SurfaceProfile& bar, const std::string& scope, const Json& file, const Json& saved, const WidgetActions& catalog
+    ) {
+      BarWidget space;
+      readWidget(space, ipc::kEmptySpace, {}, lookup(file, ipc::kEmptySpace), lookup(saved, ipc::kEmptySpace), catalog);
+      if (!space.fileActions.empty() || !space.actions.empty()) {
+        bar.emptySpace.emplace(scope, std::move(space));
+      }
+    }
+
     bool writeSurface(Json& edits, const std::string& path, const SurfaceProfile& profile) {
       bool layoutChanged = false;
       for (const auto& [scope, key] : profile.monitorKeys) {
@@ -404,6 +414,11 @@ namespace pollen::desktop {
         const auto& key = profile.monitorKeys.contains(scope) ? profile.monitorKeys.at(scope) : scope;
         const auto prefix = scope.empty() ? path + "." : std::format("{}.monitor.{}.", path, key);
         writeFields(edits, prefix, fields, scope.empty() ? profile.base : profile.overrides.at(scope));
+      }
+      for (const auto& [scope, space] : profile.emptySpace) {
+        const auto& key = profile.monitorKeys.contains(scope) ? profile.monitorKeys.at(scope) : scope;
+        const auto prefix = scope.empty() ? path + "." : std::format("{}.monitor.{}.", path, key);
+        writeWidget(edits, std::format("{}{}.", prefix, ipc::kEmptySpace), space);
       }
       return layoutChanged || std::ranges::any_of(profile.fields, [](const auto& scope) {
                return std::ranges::any_of(barSlots, [&](const BarSlot& slot) {
@@ -461,11 +476,18 @@ namespace pollen::desktop {
       );
     }
     for (auto& bar : bars) {
+      const auto profileOf = [&](const Json& document) -> const Json& {
+        return lookup(lookup(document, "bar"), bar.name);
+      };
+      readEmptySpace(bar, "", profileOf(snapshot.barBaseline), profileOf(snapshot.overrides), model.widgetActions);
       const auto& monitors = lookup(lookup(root, bar.name), "monitor");
       for (const auto& [scope, key] : bar.monitorKeys) {
+        const auto monitorOf = [&](const Json& document) -> const Json& {
+          return lookup(lookup(profileOf(document), "monitor"), key);
+        };
+        readEmptySpace(bar, scope, monitorOf(snapshot.base), monitorOf(snapshot.overrides), model.widgetActions);
         const auto layer = [&](const Json& document) -> const Json& {
-          const auto& profile = lookup(lookup(document, "bar"), bar.name);
-          return lookup(lookup(lookup(profile, "monitor"), key), ipc::kMonitorWidget);
+          return lookup(monitorOf(document), ipc::kMonitorWidget);
         };
         for (const auto& [name, table] : lookup(lookup(monitors, scope), ipc::kMonitorWidget).items()) {
           const auto shared = widgets.find(name);
@@ -591,7 +613,7 @@ namespace pollen::desktop {
       const auto& monitors = lookup(lookup(stored, bar.sourceName), "monitor");
       for (const auto& [scope, _] : bar.overrides) {
         const auto local = bar.widgets.find(scope);
-        if (!layoutChanged && local == bar.widgets.end()) {
+        if (!layoutChanged && local == bar.widgets.end() && !bar.emptySpace.contains(scope)) {
           continue;
         }
         const auto& key = bar.monitorKeys.contains(scope) ? bar.monitorKeys.at(scope) : scope;

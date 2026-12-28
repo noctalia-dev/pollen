@@ -500,6 +500,11 @@ namespace pollen {
           }
         }
       }
+      if (auto space = profile.emptySpace.find(scope);
+          space != profile.emptySpace.end() && editableScope() && space->second.canReset()) {
+        space->second.reset();
+        m_barsPending = true;
+      }
       if (auto fields = profile.fields.find(scope); fields != profile.fields.end()) {
         for (const auto& [key, edit] : fields->second) {
           resetSurfaceField(setting(key));
@@ -569,6 +574,9 @@ namespace pollen {
           widgets != surfaceProfile().widgets.end() && editableScope()) {
         count +=
             static_cast<std::size_t>(std::ranges::count_if(widgets->second | std::views::values, &BarWidget::canReset));
+      }
+      if (const auto* space = scopedEmptySpace(); space && space->canReset() && editableScope()) {
+        ++count;
       }
       const auto& scopes = surfaceProfile().groups;
       if (auto it = scopes.find(m_barScope);

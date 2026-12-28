@@ -26,6 +26,7 @@ namespace pollen {
     // Closes an open menu and drops focus before another window takes over.
     std::function<void()> releaseInput;
     std::function<void(Flex&)> addBarSections;
+    std::function<void(Flex&)> addEmptySpaceActions;
     std::function<void(Flex&, const Setting&)> addHomeLayout;
     std::function<std::unique_ptr<Node>(const apps::Application&, float size)> appIcon;
     std::function<void(std::string key, std::string title, Association target)> chooseApp;

@@ -23,7 +23,7 @@ namespace pollen::desktop::bar {
         GestureBinding{Gesture::Middle, cli::msg::settingsOpenWidget.name},
     };
 
-    constexpr std::array<GestureBinding, 1> kDeadZoneDefaults{
+    constexpr std::array<GestureBinding, 1> kEmptySpaceDefaults{
         GestureBinding{Gesture::Right, "panel-toggle control-center home"},
     };
 
@@ -187,7 +187,7 @@ namespace pollen::desktop::bar {
 
   std::span<const GestureBinding> builtinGestureDefaults() noexcept { return kBuiltinDefaults; }
 
-  std::span<const GestureBinding> deadZoneGestureDefaults() noexcept { return kDeadZoneDefaults; }
+  std::span<const GestureBinding> emptySpaceGestureDefaults() noexcept { return kEmptySpaceDefaults; }
 
   std::vector<GestureBinding> gestureDefaultsForType(std::string_view type, const WidgetConfig* config) {
     const auto collect = [](std::span<const GestureBinding> bindings) {

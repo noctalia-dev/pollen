@@ -13,7 +13,7 @@ namespace pollen::desktop::bar {
 }
 
 // Gestures for the parts of one bar no widget covers. Positions are surface-local.
-class BarDeadZone {
+class BarEmptySpace {
 public:
   void resolve(const BarConfig& config);
   // Runs the gesture's action wherever the point is. False when none ran.
@@ -31,7 +31,7 @@ public:
 
 private:
   pollen::desktop::bar::WidgetActionBindings m_bindings;
-  // Never mounted in the scene; it is used only for its scroll-detent accumulator, so dead-zone
+  // Never mounted in the scene; it is used only for its scroll-detent accumulator, so empty-space
   // scrolling quantizes like a widget.
   InputArea m_axisSink;
 };

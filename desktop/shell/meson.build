@@ -1,7 +1,7 @@
 _desktop_shell_sources = files(
   'app_icon_colorization_settings.cpp',
   'bar/bar.cpp',
-  'bar/bar_dead_zone.cpp',
+  'bar/bar_empty_space.cpp',
   'bar/bar_hit_test.cpp',
   'bar/bar_hover.cpp',
   'bar/bar_instance.cpp',

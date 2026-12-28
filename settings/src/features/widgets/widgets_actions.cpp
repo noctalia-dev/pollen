@@ -58,8 +58,8 @@ namespace pollen {
     };
 
     // The daemon supplies both the command catalog and concrete examples such as the launcher panel.
-    std::vector<ActionChoice> choices(const Model& model, const std::string& gesture) {
-      const auto binding = model.mouseBinding(gesture);
+    std::vector<ActionChoice> choices(const Model& model, const std::string& gesture, ActionTarget target) {
+      const auto binding = model.mouseBinding(gesture, target);
       std::vector<ActionChoice> result{
           {{},
            i18n::tr(model.monitorScope().empty() ? "settings.keybinds.default" : "settings.controls.inherit"),
@@ -89,10 +89,16 @@ namespace pollen {
     struct ActionPicker {
       WidgetsHost& host;
       std::string gesture;
+      ActionTarget target;
       std::function<void()> back;
+      // A refresh can select another bar while the picker is open.
+      std::string bar = host.model.surfaceProfile().name, scope = host.model.monitorScope();
 
       void apply(std::string action) const {
-        if (host.canEditDesktop() && host.model.setMouseAction(gesture, std::move(action))) {
+        if (host.canEditDesktop()
+            && bar == host.model.surfaceProfile().name
+            && scope == host.model.monitorScope()
+            && host.model.setMouseAction(gesture, std::move(action), target)) {
           host.saveDesktop();
           host.requestBody();
         }
@@ -114,7 +120,7 @@ namespace pollen {
         const bool required = shell || command->second.required;
         const auto hint = shell ? i18n::tr("settings.widgets.command-hint") : command->second.arguments;
         const auto title = actionTitle(host.model, value);
-        const auto binding = host.model.mouseBinding(gesture);
+        const auto binding = host.model.mouseBinding(gesture, target);
         const auto current = StringUtils::trimView(binding.custom.empty() ? binding.inherited : binding.custom);
         auto args = std::make_shared<std::string>(
             verbOf(current) == value ? StringUtils::trimView(current.substr(value.size())) : std::string_view{}
@@ -154,7 +160,7 @@ namespace pollen {
       }
 
       void open() const {
-        auto options = std::make_shared<std::vector<ActionChoice>>(choices(host.model, gesture));
+        auto options = std::make_shared<std::vector<ActionChoice>>(choices(host.model, gesture, target));
         host.dialogs.open([picker = *this, options] {
           const auto filter = [picker, options](Flex* list, std::string_view query, std::size_t limit) {
             const auto terms = StringUtils::splitWhitespace(StringUtils::normalizeForSearch(query));
@@ -201,9 +207,10 @@ namespace pollen {
     };
   } // namespace
 
-  void WidgetsEditor::addMouseActions(Flex& content, bool primaryOnly) {
+  void WidgetsEditor::addMouseActions(Flex& content, ActionTarget target, bool primaryOnly) {
     auto& model = m_host.model;
-    const auto type = model.widgetType(model.selectedWidget());
+    const bool emptySpace = target == ActionTarget::EmptySpace;
+    const auto type = emptySpace ? std::string{} : model.widgetType(model.selectedWidget());
     const bool editable = m_host.canEditDesktop();
     const auto add = [&](const std::string& gesture, MouseBinding binding) {
       const auto title = gestureTitle(gesture);
@@ -214,17 +221,25 @@ namespace pollen {
         return;
       }
       auto line = row(Style::spaceSm);
-      auto hint = displayException(model, nullptr, gesture);
+      auto hint = displayException(model, nullptr, gesture, target);
       auto item = linkRow(
           hint.empty() ? std::unique_ptr<Node>(text(title)) : copyBlock(title, hint, Style::fontSizeBody), label,
-          [this, gesture] { ActionPicker{m_host, gesture, [this] { showEditor(); }}.open(); }
+          [this, gesture, target, emptySpace] {
+            ActionPicker{
+                .host = m_host,
+                .gesture = gesture,
+                .target = target,
+                .back = [this, emptySpace] { emptySpace ? m_host.dialogs.close() : showEditor(); },
+            }
+                .open();
+          }
       );
       item->setTooltip(label);
       item->setFlexGrow(1);
       line->addChild(std::move(item));
       if (!binding.custom.empty()) {
-        line->addChild(resetButton(title, "action-" + gesture + ".reset", [this, gesture] {
-          if (m_host.canEditDesktop() && m_host.model.setMouseAction(gesture, {})) {
+        line->addChild(resetButton(title, "action-" + gesture + ".reset", [this, gesture, target] {
+          if (m_host.canEditDesktop() && m_host.model.setMouseAction(gesture, {}, target)) {
             m_host.saveDesktop();
             m_host.requestBody();
           }
@@ -237,7 +252,7 @@ namespace pollen {
       if (primaryOnly != (type == "custom_button" && gesture == "left")) {
         continue;
       }
-      const auto binding = model.mouseBinding(gesture);
+      const auto binding = model.mouseBinding(gesture, target);
       const bool main = gesture == "left"
           || gesture == "right"
           || gesture == "middle"
@@ -251,14 +266,15 @@ namespace pollen {
     }
     if (!extra.empty()) {
       content.addChild(button(
-          i18n::tr("settings.widgets.additional-buttons"), m_moreMouseActions ? "chevron-up" : "chevron-down", [this] {
+          i18n::tr("settings.widgets.additional-buttons"), m_moreMouseActions ? "chevron-up" : "chevron-down",
+          [this, emptySpace] {
             m_moreMouseActions = !m_moreMouseActions;
-            m_host.dialogs.rebuild();
+            emptySpace ? m_host.requestBody() : m_host.dialogs.rebuild();
           }
       ));
       if (m_moreMouseActions) {
         for (const auto* gesture : extra) {
-          add(*gesture, model.mouseBinding(*gesture));
+          add(*gesture, model.mouseBinding(*gesture, target));
         }
       }
     }

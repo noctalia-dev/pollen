@@ -142,6 +142,10 @@ namespace pollen {
       }
       auto& section = nested ? subgroup(content, title) : optionGroup(content, title, {}, nullptr, std::move(reset));
       addSettingRows(section, rows);
+      // Clicks that pass through the bar never reach its actions.
+      if (group == "empty-space" && !std::get<bool>(m_page.model.get(*rows.front()))) {
+        m_host.addEmptySpaceActions(section);
+      }
       if (group == "file-type-associations") {
         auto browse = linkRow(icon("search"), i18n::tr("settings.apps.browse"), [this] {
           apps::openTypePicker(m_page.dialogs, [this](const std::string& type) {

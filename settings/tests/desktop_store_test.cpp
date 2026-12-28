@@ -504,6 +504,38 @@ int main() {
   model.selectMonitorScope("");
   TEST_CHECK(model.get(format) == pollen::Value{"%H"} && model.mouseBinding("left").custom == "none");
 
+  // Empty bar space has its own defaults and ignores the actions of widgets and of the whole bar.
+  {
+    constexpr auto space = pollen::ActionTarget::EmptySpace;
+    const auto binding = [&](std::string_view gesture) { return model.mouseBinding(gesture, space); };
+    server.base["bar"]["work"]["empty_space"]["actions"]["middle"] = "panel-toggle clipboard";
+    TEST_CHECK(store.load(model));
+    TEST_CHECK(binding("left").inherited.empty() && binding("right").inherited == "panel-toggle control-center home");
+    TEST_CHECK(binding("middle").inherited == "panel-toggle clipboard");
+    TEST_CHECK(model.setMouseAction("left", "volume-up", space) && model.setMouseAction("right", "none", space));
+    TEST_CHECK(store.save(model) && store.load(model) && binding("right").custom == "none");
+    const auto& work = server.overrides.at("bar").at("work");
+    TEST_CHECK(work.at("empty_space").at("actions") == json::parse(R"({"left":"volume-up","right":"none"})"));
+
+    model.selectMonitorScope("DP-1");
+    TEST_CHECK(binding("left").inherited == "volume-up" && binding("left").custom.empty());
+    TEST_CHECK(model.setMouseAction("left", "none", space) && store.save(model) && store.load(model));
+    TEST_CHECK(work.at("monitor").at("desk").at("empty_space").at("actions") == json::parse(R"({"left":"none"})"));
+    TEST_CHECK(binding("left").custom == "none" && model.changedCount("bars") > 0);
+    TEST_CHECK(model.resetPage("bars") && store.save(model) && binding("left").custom.empty());
+
+    // A display that Settings added goes away with its last action.
+    model.selectMonitorScope("DP-2");
+    TEST_CHECK(model.setMouseAction("middle", "none", space) && store.save(model) && store.load(model));
+    TEST_CHECK(work.at("monitor").at("DP-2").at("match") == "DP-2");
+    TEST_CHECK(model.setMouseAction("middle", {}, space) && store.save(model));
+    TEST_CHECK(!work.contains("monitor") || !work.at("monitor").contains("DP-2"));
+
+    model.selectMonitorScope("");
+    TEST_CHECK(model.resetPage("bars") && store.save(model) && store.load(model));
+    TEST_CHECK(binding("left").custom.empty() && binding("right").inherited == "panel-toggle control-center home");
+  }
+
   constexpr auto left = "control_center.home_left", right = "control_center.home_right";
   server.base["control_center"]["home_left"] = {"media", "test/missing:control"};
   server.base["control_center"]["home_right"] = {"volume", "tile:media"};

@@ -905,7 +905,7 @@ namespace pollen {
     m_host.addSettingRows(main, header);
     m_host.addSettingRows(main, essentials);
     if (actions && type == "custom_button") {
-      addMouseActions(main, true);
+      addMouseActions(main, ActionTarget::Widget, true);
     }
 
     auto addSection = [this, &content](Fields fields, bool mouse = false) {
@@ -918,7 +918,7 @@ namespace pollen {
         auto& group = optionGroup(rows, heading);
         m_host.addSettingRows(group, fields);
         if (mouse) {
-          addMouseActions(group);
+          addMouseActions(group, ActionTarget::Widget);
         }
       };
       if (alwaysExpanded(m_host.model)) {

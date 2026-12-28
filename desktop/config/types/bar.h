@@ -87,11 +87,11 @@ std::optional<LengthSpec> parsePercentLength(std::string_view text);
 // Pixels as the bare number ("100"), percentages with a trailing '%' ("10%").
 std::string formatLength(const LengthSpec& length);
 
-struct BarDeadZoneOverride {
+struct BarEmptySpaceOverride {
   std::optional<std::unordered_map<std::string, std::string>> actions;
   std::optional<bool> clickThrough;
 
-  bool operator==(const BarDeadZoneOverride&) const = default;
+  bool operator==(const BarEmptySpaceOverride&) const = default;
 };
 
 // The `font` table of a bar, shared by its widgets.
@@ -177,7 +177,7 @@ struct BarMonitorOverride {
   std::optional<float> widgetBackgroundBorderWidth;
   std::optional<bool> hoverHighlight;
   std::optional<bool> showTooltip;
-  BarDeadZoneOverride deadZone;
+  BarEmptySpaceOverride emptySpace;
 
   bool isAutoHideEnabled(bool baseAutoHide, bool baseSmartAutoHide) const noexcept {
     return autoHide.value_or(baseAutoHide) || smartAutoHide.value_or(baseSmartAutoHide);
@@ -186,15 +186,15 @@ struct BarMonitorOverride {
   bool operator==(const BarMonitorOverride&) const = default;
 };
 
-struct BarDeadZoneConfig {
+struct BarEmptySpaceConfig {
   // Gesture -> action bindings for the parts of the bar no widget covers. Same grammar as widget
   // actions; see widget_action.h.
   std::unordered_map<std::string, std::string> actions;
   // Shrink the bar's input region to its widget sections so clicks on the rest of the bar reach
-  // the window below. The dead zone then takes no input, so its actions never fire.
+  // the window below. The empty space then takes no input, so its actions never fire.
   bool clickThrough = false;
 
-  bool operator==(const BarDeadZoneConfig&) const = default;
+  bool operator==(const BarEmptySpaceConfig&) const = default;
 };
 
 struct BarConfig {
@@ -270,7 +270,7 @@ struct BarConfig {
   bool hoverHighlight = true;
   // Default for the per-widget `show_tooltip`; widgets on this bar show hover tooltips unless overridden.
   bool showTooltip = true;
-  BarDeadZoneConfig deadZone;
+  BarEmptySpaceConfig emptySpace;
   std::vector<BarMonitorOverride> monitorOverrides;
   // Only populated on a resolved bar. Widget types and unset fields stay shared.
   std::string monitorName;

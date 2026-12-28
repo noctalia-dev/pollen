@@ -25,11 +25,14 @@ namespace pollen {
     const auto values = bar.overrides.find(scope);
     return (values != bar.overrides.end() && !values->second.empty())
         || bar.groups.contains(scope)
+        || (bar.emptySpace.contains(scope) && hasOverrides(bar.emptySpace.at(scope)))
         || (widgets != bar.widgets.end()
             && std::ranges::any_of(widgets->second, [](const auto& item) { return hasOverrides(item.second); }));
   }
 
-  inline std::string displayException(const Model& model, const Setting* field, std::string_view gesture) {
+  inline std::string displayException(
+      const Model& model, const Setting* field, std::string_view gesture, ActionTarget target = ActionTarget::Widget
+  ) {
     if (!model.monitorScope().empty()) {
       return {};
     }
@@ -39,6 +42,12 @@ namespace pollen {
     for (const auto& [scope, values] : bar.overrides) {
       if (field && field->surface()) {
         if (!values.contains(field->id)) {
+          continue;
+        }
+      } else if (target == ActionTarget::EmptySpace) {
+        const auto space = bar.emptySpace.find(scope);
+        if (space == bar.emptySpace.end()
+            || (!space->second.actions.contains(gesture) && !space->second.fileActions.contains(gesture))) {
           continue;
         }
       } else {

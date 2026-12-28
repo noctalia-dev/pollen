@@ -37,13 +37,13 @@ namespace pollen::desktop::bar {
 
   namespace {
 
-    // Not every gesture surface is a widget: the bar dead zone dispatches with no widget name.
+    // Not every gesture surface is a widget: the bar empty space dispatches with no widget name.
     std::string sourceLabel(const IpcInvocationContext& context) {
       if (!context.widgetName.empty()) {
         return std::format("widget '{}'", context.widgetName);
       }
       if (!context.barName.empty()) {
-        return std::format("bar '{}' dead zone", context.barName);
+        return std::format("bar '{}' empty space", context.barName);
       }
       return "bar gesture";
     }

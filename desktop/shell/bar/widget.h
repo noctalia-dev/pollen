@@ -92,7 +92,7 @@ public:
   bool barOverflowAllowed() const noexcept { return m_barOverflowAllowed; }
   void setBarBackgroundThickness(float fraction) noexcept { m_barBackgroundThickness = fraction; }
   float barBackgroundThickness() const noexcept { return m_barBackgroundThickness; }
-  // Layout-only or non-interactive bar widgets: clicks pass through to bar dead-zone handlers.
+  // Layout-only or non-interactive bar widgets: clicks pass through to bar empty-space handlers.
   virtual bool isBarClickThrough() const noexcept { return m_nonInteractive; }
   // Widgets with interactive sub-items (workspaces, dock, tray) manage hover per item and
   // opt out of the bar's generic whole-widget hover highlight.

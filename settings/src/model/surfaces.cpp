@@ -374,20 +374,45 @@ namespace pollen {
     return !enabled || *enabled != Value{false};
   }
 
-  MouseBinding Model::mouseBinding(std::string_view gesture) const {
+  const BarWidget* Model::scopedEmptySpace() const {
+    const auto& layers = surfaceProfile().emptySpace;
+    const auto it = layers.find(m_barScope);
+    return it == layers.end() ? nullptr : &it->second;
+  }
+
+  MouseBinding Model::mouseBinding(std::string_view gesture, ActionTarget target) const {
+    const bool emptySpace = target == ActionTarget::EmptySpace;
     MouseBinding binding;
     const auto apply = [&](const MouseActions& actions) {
       if (auto it = actions.find(gesture); it != actions.end()) {
         binding.inherited = it->second;
       }
     };
-    if (auto it = widgetActions.types.find(widgetType(m_selectedWidget)); it != widgetActions.types.end()) {
+    if (auto it = widgetActions.types.find(emptySpace ? desktop::ipc::kEmptySpace : widgetType(m_selectedWidget));
+        it != widgetActions.types.end()) {
       if (std::ranges::contains(it->second.reserved, gesture)) {
         return {.reserved = true};
       }
       apply(it->second.defaults);
     }
     const auto& bar = surfaceProfile();
+    const auto applyLayers = [&](const BarWidget* shared, const BarWidget* scoped) {
+      if (shared && !m_barScope.empty()) {
+        apply(shared->fileActions);
+        apply(shared->actions);
+      }
+      if (scoped) {
+        apply(scoped->fileActions);
+        if (auto custom = scoped->actions.find(gesture); custom != scoped->actions.end()) {
+          binding.custom = custom->second;
+        }
+      }
+    };
+    if (emptySpace) {
+      const auto shared = bar.emptySpace.find("");
+      applyLayers(shared == bar.emptySpace.end() ? nullptr : &shared->second, scopedEmptySpace());
+      return binding;
+    }
     const auto* defaults = &widgetActions.instances;
     if (auto scopes = widgetActions.monitors.find(bar.sourceName.empty() ? bar.name : bar.sourceName);
         scopes != widgetActions.monitors.end()) {
@@ -400,33 +425,30 @@ namespace pollen {
       apply(it->second);
     }
     apply(bar.actions);
-    if (!m_barScope.empty()) {
-      if (auto it = m_barWidgets.find(m_selectedWidget); it != m_barWidgets.end()) {
-        apply(it->second.fileActions);
-        apply(it->second.actions);
-      }
-    }
-    if (auto* widget = scopedWidget(m_selectedWidget)) {
-      apply(widget->fileActions);
-      if (auto custom = widget->actions.find(gesture); custom != widget->actions.end()) {
-        binding.custom = custom->second;
-      }
-    }
+    const auto shared = m_barWidgets.find(m_selectedWidget);
+    applyLayers(shared == m_barWidgets.end() ? nullptr : &shared->second, scopedWidget(m_selectedWidget));
     return binding;
   }
 
-  bool Model::setMouseAction(const std::string& gesture, std::string action) {
-    if (m_selectedWidget.empty() || !std::ranges::contains(widgetActions.gestures, gesture)) {
+  bool Model::setMouseAction(const std::string& gesture, std::string action, ActionTarget target) {
+    const bool emptySpace = target == ActionTarget::EmptySpace;
+    if ((!emptySpace && m_selectedWidget.empty()) || !std::ranges::contains(widgetActions.gestures, gesture)) {
       return false;
     }
-    const auto binding = mouseBinding(gesture);
+    const auto binding = mouseBinding(gesture, target);
     if (binding.inherited == action) {
       action.clear();
     }
     if (binding.reserved || binding.custom == action || (!m_barScope.empty() && !editableScope())) {
       return false;
     }
-    auto& widget = editWidget();
+    if (emptySpace) {
+      m_barsPending = true;
+      if (!m_barScope.empty()) {
+        m_bars[m_bar].overrides.try_emplace(m_barScope);
+      }
+    }
+    auto& widget = emptySpace ? m_bars[m_bar].emptySpace[m_barScope] : editWidget();
     if (action.empty()) {
       widget.actions.erase(gesture);
     } else {
@@ -605,6 +627,7 @@ namespace pollen {
     profile.fields.erase(scope);
     profile.groups.erase(scope);
     profile.widgets.erase(scope);
+    profile.emptySpace.erase(scope);
     m_barsPending = true;
     m_barScope.clear();
   }

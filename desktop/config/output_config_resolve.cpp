@@ -156,11 +156,13 @@ namespace pollen::desktop::config {
     if (ovr.showTooltip) {
       resolved.showTooltip = *ovr.showTooltip;
     }
-    if (ovr.deadZone.actions) {
-      resolved.deadZone.actions = *ovr.deadZone.actions;
+    if (ovr.emptySpace.actions) {
+      for (const auto& [gesture, action] : *ovr.emptySpace.actions) {
+        resolved.emptySpace.actions.insert_or_assign(gesture, action);
+      }
     }
-    if (ovr.deadZone.clickThrough) {
-      resolved.deadZone.clickThrough = *ovr.deadZone.clickThrough;
+    if (ovr.emptySpace.clickThrough) {
+      resolved.emptySpace.clickThrough = *ovr.emptySpace.clickThrough;
     }
   }
 

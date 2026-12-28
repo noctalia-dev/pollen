@@ -812,7 +812,7 @@ bool BarInstance::pointerButton(const PointerEvent& event) {
   pointer.x = sx;
   pointer.y = sy;
   return inputDispatcher.pointerButton(sx, sy, event.button, event.pressed, event.serial, event.time, event.touch)
-      || (event.pressed && deadZone.handleButton(*this, sx, sy, event.button, m_context.actions));
+      || (event.pressed && emptySpace.handleButton(*this, sx, sy, event.button, m_context.actions));
 }
 
 void BarInstance::pointerAxis(const PointerEvent& event) {
@@ -822,7 +822,7 @@ void BarInstance::pointerAxis(const PointerEvent& event) {
           pointer.x, pointer.y, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120,
           event.axisLines, event.axisGestureSerial
       )) {
-    deadZone.handleAxis(*this, event, m_context.actions);
+    emptySpace.handleAxis(*this, event, m_context.actions);
   }
 }
 

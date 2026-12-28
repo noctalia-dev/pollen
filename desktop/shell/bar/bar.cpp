@@ -406,7 +406,7 @@ bool Bar::rightClickNearest(wl_output* output, float x, float y) {
   if (nearest == nullptr) {
     return false;
   }
-  nearest->deadZone.run(
+  nearest->emptySpace.run(
       *nearest, pollen::desktop::bar::Gesture::Right, x - nearestOrigin.first, y - nearestOrigin.second,
       m_actionDispatcher
   );
@@ -644,7 +644,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
       if (event.button == BTN_RIGHT && event.pressed) {
         const auto sx = static_cast<float>(event.sx);
         const auto sy = static_cast<float>(event.sy);
-        if (!target->deadZone.handleButton(*target, sx, sy, event.button, m_actionDispatcher)) {
+        if (!target->emptySpace.handleButton(*target, sx, sy, event.button, m_actionDispatcher)) {
           target->openPanelAt(sx, sy, "control-center", "home", true);
         }
         return true;
