@@ -95,6 +95,19 @@ extern "C" int pam_sm_authenticate(pam_handle_t* pamh, int flags, int argc, cons
   if (mode == "batch") {
     return batch(conversation);
   }
+  if (mode == "delayed") {
+    const pam_message info{PAM_TEXT_INFO, "delayed"};
+    const pam_message password{PAM_PROMPT_ECHO_OFF, "Password"};
+    const pam_message* messages[]{&info, &password};
+    pam_response* replies = nullptr;
+    if (conversation.conv(2, messages, &replies, conversation.appdata_ptr) != PAM_SUCCESS || !replies) {
+      return PAM_CONV_ERR;
+    }
+    std::free(replies[1].resp);
+    std::free(replies);
+    ::pam_fail_delay(pamh, 1'000'000);
+    return PAM_AUTH_ERR;
+  }
   const pam_message info{PAM_TEXT_INFO, argv[0]};
   const pam_message* message = &info;
   pam_response* reply = nullptr;

@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <spawn.h>
+#include <sys/mman.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <utility>
@@ -27,6 +28,19 @@ namespace greeter {
         return -1;
       }
       return time.tv_sec * 1000 + time.tv_nsec / 1'000'000;
+    }
+
+    // Above the descriptors the helper receives, so that setting those up cannot clobber it.
+    int authLock() {
+      static const int lock = [] {
+        const int file = ::memfd_create("pollen-auth-lock", MFD_CLOEXEC);
+        const int moved = file < 0 ? -1 : ::fcntl(file, F_DUPFD_CLOEXEC, 10);
+        if (file >= 0) {
+          ::close(file);
+        }
+        return moved;
+      }();
+      return lock;
     }
 
     pid_t launchHelper(int fd, bool fingerprint) {
@@ -55,10 +69,11 @@ namespace greeter {
           && ::posix_spawnattr_setsigmask(&attr, &empty) == 0
           && ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK) == 0
           && ::posix_spawn_file_actions_adddup2(&files, fd, pam::kSocket) == 0
+          && ::posix_spawn_file_actions_adddup2(&files, authLock(), pam::kLock) == 0
           && ::posix_spawn_file_actions_addopen(&files, STDIN_FILENO, "/dev/null", O_RDWR, 0) == 0
           && ::posix_spawn_file_actions_adddup2(&files, STDIN_FILENO, STDOUT_FILENO) == 0
           && ::posix_spawn_file_actions_adddup2(&files, STDIN_FILENO, STDERR_FILENO) == 0
-          && ::posix_spawn_file_actions_addclosefrom_np(&files, pam::kSocket + 1) == 0
+          && ::posix_spawn_file_actions_addclosefrom_np(&files, pam::kLock + 1) == 0
           && ::posix_spawn(&child, path.c_str(), &files, &attr, args, env) == 0;
       ::posix_spawnattr_destroy(&attr);
       ::posix_spawn_file_actions_destroy(&files);
@@ -184,7 +199,15 @@ namespace greeter {
 
   PamClient::Channel::Channel(Conversation conversation) : m_conversation(std::move(conversation)) {}
 
+  void PamClient::Channel::reapRetired() {
+    std::erase_if(m_retired, [](pid_t child) {
+      int status;
+      return waitFor(child, status, WNOHANG) != 0;
+    });
+  }
+
   bool PamClient::Channel::start(bool fingerprint) {
+    reapRetired();
     int sockets[2];
     if (m_socket >= 0 || ::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) < 0) {
       return false;
@@ -237,15 +260,23 @@ namespace greeter {
     if (m_socket >= 0) {
       ::close(std::exchange(m_socket, -1));
     }
+    const bool verifying = std::exchange(m_verifying, false);
     if (m_child > 0) {
       const pid_t child = std::exchange(m_child, -1);
       int status;
       if (waitFor(child, status, WNOHANG) == 0) {
+        if (verifying) {
+          // Killing it would skip PAM's failure delay (greeter-auth). It sees the
+          // closed socket and exits once pam_authenticate returns.
+          m_retired.push_back(child);
+        }
         // The freshly spawned, unreaped child is ours even if pidfd_open failed.
-        if (m_pidFd < 0 || (::pidfd_send_signal(m_pidFd, SIGKILL, nullptr, 0) < 0 && errno != ESRCH)) {
+        else if (m_pidFd < 0 || (::pidfd_send_signal(m_pidFd, SIGKILL, nullptr, 0) < 0 && errno != ESRCH)) {
           ::kill(child, SIGKILL);
         }
-        waitFor(child, status, 0);
+        if (!verifying) {
+          waitFor(child, status, 0);
+        }
       }
     }
     if (m_pidFd >= 0) {
@@ -275,6 +306,7 @@ namespace greeter {
       cancel();
       return false;
     }
+    m_verifying = m_child > 0;
     m_state = State::Messages;
     m_deadline = now + kTimeoutMs;
     return true;
@@ -375,6 +407,7 @@ namespace greeter {
     case pam::Kind::Answer:
       return finish(Message::Failed);
     case pam::Kind::Result:
+      m_verifying = false;
       if (m_child < 0 || frame.text() != pam::kSuccess) {
         return finish(Message::Failed);
       }

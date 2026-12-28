@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include <sys/types.h>
+#include <vector>
 
 namespace greeter {
   class PamClient final : public PollSource {
@@ -47,6 +48,7 @@ namespace greeter {
     private:
       enum class State { Messages, Question, Starting, Exit };
       void finish(Message result);
+      void reapRetired();
 
       Conversation m_conversation;
       std::string m_session;
@@ -55,6 +57,9 @@ namespace greeter {
       int m_socket = -1;
       int m_pidFd = -1;
       std::int64_t m_deadline = 0;
+      // An answer went to the helper and PAM has not returned a verdict yet.
+      bool m_verifying = false;
+      std::vector<pid_t> m_retired;
     };
 
     Conversation m_conversation;

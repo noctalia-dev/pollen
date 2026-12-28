@@ -3,6 +3,7 @@
 #include "tests/test_check.h"
 
 #include <algorithm>
+#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -82,6 +83,15 @@ namespace {
       TEST_CHECK(::waitid(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == -1 && errno == ECHILD);
     }
 
+    // An answered helper is left to finish on its own. Wait for it, unless cancel() already
+    // found it gone, then expect nothing else.
+    void drain() {
+      int status;
+      while (::waitpid(-1, &status, 0) < 0 && errno == EINTR) {
+      }
+      idle();
+    }
+
     void batch(std::string_view code, Message result) {
       start("batch");
       expect(Message::Secret, "Password");
@@ -129,7 +139,7 @@ namespace {
     f.expect(Message::Error, "Use a new code");
     f.expect(Message::Visible, "Device");
     f.client.cancel();
-    f.idle();
+    f.drain();
     f.batch("second", Message::Success);
 
     bool called = false;
@@ -139,6 +149,21 @@ namespace {
     }
     TEST_CHECK(!called);
     f.idle();
+  }
+
+  // Cancelling right after an answer must not let the next attempt skip PAM's failure delay.
+  void failureDelay() {
+    Fixture f;
+    f.start("delayed");
+    f.expect(Message::Secret, "Password");
+    TEST_CHECK(f.client.answer("guess"));
+    f.client.cancel();
+    const auto cancelled = std::chrono::steady_clock::now();
+    f.start("delayed");
+    // PAM varies the requested second by up to half.
+    TEST_CHECK(std::chrono::steady_clock::now() - cancelled >= std::chrono::milliseconds(400));
+    f.client.cancel();
+    f.drain();
   }
 
   void inactivity() {
@@ -174,7 +199,7 @@ namespace {
     elapsed += 61;
     f.client.dispatch({}, 0);
     f.expect(Message::Expired);
-    f.idle();
+    f.drain();
 
     f.start("permit");
     const auto queued = f.ready();
@@ -289,6 +314,7 @@ int main(int argc, char** argv) {
   f.expect(Message::Failed);
   f.idle();
   cancellation();
+  failureDelay();
   inactivity();
   invalidAnswers();
   fs::current_path("/tmp");
