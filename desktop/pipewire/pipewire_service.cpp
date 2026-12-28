@@ -205,8 +205,7 @@ bool PipeWireService::connectRemote() {
   m_reconnectAt = {};
   m_reconnectDelay = kReconnectInitialDelay;
 
-  while (pw_loop_iterate(m_loop, 0) > 0) {
-  }
+  drainEvents();
   if (m_connectionLossPending) {
     disconnectRemote(true);
     return false;
@@ -409,6 +408,22 @@ void PipeWireService::dispatch() {
     return;
   }
 
+  drainEvents();
+  if (!m_connectionLossPending && m_graph.takePendingDeviceParamsEnum()) {
+    m_graph.enumDefaultAudioDeviceParams();
+    drainEvents();
+  }
+  if (m_connectionLossPending) {
+    handleConnectionLoss();
+  } else if (m_rebuildPending) {
+    rebuildState();
+  }
+}
+
+void PipeWireService::drainEvents() {
+  // A paused format probe can briefly report RUNNING before the next event in the same batch.
+  // Publish the settled graph once, without delaying short recordings with a timer.
+  m_drainingEvents = true;
   int result = 0;
   do {
     result = pw_loop_iterate(m_loop, 0);
@@ -417,24 +432,7 @@ void PipeWireService::dispatch() {
     kLog.warn("PipeWire dispatch failed: {}", spa_strerror(result));
     m_connectionLossPending = true;
   }
-  if (m_connectionLossPending) {
-    handleConnectionLoss();
-    return;
-  }
-
-  if (m_graph.takePendingDeviceParamsEnum()) {
-    m_graph.enumDefaultAudioDeviceParams();
-    do {
-      result = pw_loop_iterate(m_loop, 0);
-    } while (result > 0 && !m_connectionLossPending);
-    if (result < 0 && result != -EINTR) {
-      kLog.warn("PipeWire parameter dispatch failed: {}", spa_strerror(result));
-      m_connectionLossPending = true;
-    }
-    if (m_connectionLossPending) {
-      handleConnectionLoss();
-    }
-  }
+  m_drainingEvents = false;
 }
 
 void PipeWireService::scheduleReconnect() {
@@ -479,6 +477,12 @@ void PipeWireService::setApplicationVolumeSinks(const std::vector<std::string>& 
 }
 
 void PipeWireService::rebuildState() {
+  if (m_drainingEvents) {
+    m_rebuildPending = true;
+    return;
+  }
+  m_rebuildPending = false;
+
   AudioState next;
   PrivacyState nextPrivacy;
   pipewire_state::buildState(

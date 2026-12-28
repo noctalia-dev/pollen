@@ -168,6 +168,7 @@ private:
   void handleConnectionLoss();
   void announceConnection();
 
+  void drainEvents();
   void rebuildState();
   void requestCameraScan(std::chrono::steady_clock::time_point now);
   void pollCameraApps();
@@ -203,6 +204,8 @@ private:
   std::string m_serverVersion;
   bool m_serverSupportsPassiveFollow = false;
   int m_initialSyncSequence = -1;
+  bool m_drainingEvents = false;
+  bool m_rebuildPending = false;
   bool m_connectionLossPending = false;
   bool m_connectionAnnouncementPending = false;
   bool m_reconnecting = false;

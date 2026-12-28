@@ -486,17 +486,16 @@ void PipeWireGraph::onRegistryGlobalRemove(std::uint32_t id) {
 }
 
 void PipeWireGraph::onNodeInfo(std::uint32_t id, const pw_node_info* info) {
-  if (info == nullptr) {
+  const auto it = m_nodes.find(id);
+  if (info == nullptr || it == m_nodes.end()) {
     return;
   }
 
-  auto it = m_nodes.find(id);
-  if (it == m_nodes.end()) {
-    return;
-  }
-
-  // Update name/description from props if available
   auto& nd = *it->second;
+  if ((info->change_mask & PW_NODE_CHANGE_MASK_STATE) != 0) {
+    nd.running = info->state == PW_NODE_STATE_RUNNING;
+  }
+
   const bool wasProgramStream = pipewire_state::isProgramStreamClass(nd.mediaClass);
   const bool wasPrivacyCandidate = pollen::desktop::pipewire::isPrivacyCandidateClass(nd.mediaClass);
   bool filterPropsChanged = false;
