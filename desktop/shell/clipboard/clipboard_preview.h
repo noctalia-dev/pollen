@@ -50,7 +50,8 @@ private:
   void addColor(const Color& color, float width, float height);
   void addText(float width);
   bool showLoadedImage();
-  void runImageAction();
+  // Opens the image with the configured command, or in the default app without one.
+  void openImage();
 
   ClipboardHistory& m_history;
   const ConfigService& m_config;
@@ -63,7 +64,7 @@ private:
   Image* m_image = nullptr;
   Glyph* m_placeholder = nullptr;
   Button* m_pinButton = nullptr;
-  Button* m_imageActionButton = nullptr;
+  Button* m_openImageButton = nullptr;
   Button* m_deleteButton = nullptr;
   Button* m_pasteButton = nullptr;
 

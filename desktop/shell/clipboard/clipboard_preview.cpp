@@ -4,6 +4,8 @@
 #include "core/log.h"
 #include "core/ui_phase.h"
 #include "i18n/i18n.h"
+#include "net/url_open.h"
+#include "notification/notifications.h"
 #include "render/core/color.h"
 #include "render/core/renderer.h"
 #include "shell/clipboard/clipboard_action_button.h"
@@ -16,6 +18,7 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <cctype>
@@ -50,6 +53,8 @@ namespace {
     }
     return command;
   }
+
+  void openImageFailed() { notify::error("Pollen Desktop", i18n::tr("clipboard.open-image-failed"), ""); }
 
   std::string formatBytes(std::size_t bytes) {
     const char* units[] = {"B", "KB", "MB", "GB"};
@@ -161,8 +166,8 @@ std::unique_ptr<Flex> ClipboardPreview::create(float scale) {
               scale, &m_pinButton, "pinned", i18n::tr("clipboard.actions.pin"), m_callbacks.togglePin, true
           ),
           clipboardActionButton(
-              scale, &m_imageActionButton, "photo-edit", i18n::tr("clipboard.actions.image-action"),
-              [this] { runImageAction(); }, true
+              scale, &m_openImageButton, "external-link", i18n::tr("clipboard.actions.open-image"),
+              [this] { openImage(); }, true
           ),
           clipboardActionButton(
               scale, &m_deleteButton, "trash", i18n::tr("clipboard.actions.delete-item"), m_callbacks.requestDelete,
@@ -189,7 +194,7 @@ void ClipboardPreview::onClose() {
   m_image = nullptr;
   m_placeholder = nullptr;
   m_pinButton = nullptr;
-  m_imageActionButton = nullptr;
+  m_openImageButton = nullptr;
   m_deleteButton = nullptr;
   m_pasteButton = nullptr;
 }
@@ -228,9 +233,7 @@ void ClipboardPreview::updateActions(bool deleteArmed) {
 
   m_pasteButton->setVisible(shown != nullptr && shell.clipboardAutoPaste != ClipboardAutoPasteMode::Off);
   m_deleteButton->setSelected(deleteArmed);
-  m_imageActionButton->setVisible(
-      shown != nullptr && shown->isImage() && !StringUtils::isBlank(shell.clipboardImageActionCommand)
-  );
+  m_openImageButton->setVisible(shown != nullptr && shown->isImage());
   m_pinButton->setGlyph(pinned ? "pinned-off" : "pinned");
   m_pinButton->setTooltip(pinned ? i18n::tr("clipboard.actions.unpin") : i18n::tr("clipboard.actions.pin"));
   m_pinButton->setSelected(pinned);
@@ -410,12 +413,7 @@ void ClipboardPreview::addText(float width) {
   }
 }
 
-void ClipboardPreview::runImageAction() {
-  const std::string configuredCommand = StringUtils::trim(m_config.config().shell.clipboardImageActionCommand);
-  if (configuredCommand.empty()) {
-    return;
-  }
-
+void ClipboardPreview::openImage() {
   const ClipboardEntry* shown = entry();
   if (shown == nullptr || !shown->isImage()) {
     return;
@@ -423,13 +421,26 @@ void ClipboardPreview::runImageAction() {
 
   const std::optional<std::string> exportedPath = m_history.exportForExternalTool(*m_historyIndex);
   if (!exportedPath.has_value()) {
-    kLog.warn("clipboard image action failed: selected image could not be exported");
+    openImageFailed();
+    return;
+  }
+
+  const std::string configuredCommand = StringUtils::trim(m_config.config().shell.clipboardImageActionCommand);
+  if (configuredCommand.empty()) {
+    const WaylandConnection* wayland = PanelManager::instance().wayland();
+    const std::string token = wayland->requestActivationToken(wayland->lastPointerSurface());
+    if (!net::openFile(*exportedPath, token, openImageFailed)) {
+      openImageFailed();
+      return;
+    }
+    PanelManager::instance().close();
     return;
   }
 
   const std::string command = buildImageActionCommand(configuredCommand, *exportedPath);
   if (!process::runAsync(command)) {
-    kLog.warn("clipboard image action failed to launch: {}", configuredCommand);
+    kLog.warn("clipboard image command failed to launch: {}", configuredCommand);
+    openImageFailed();
     return;
   }
   PanelManager::instance().close();

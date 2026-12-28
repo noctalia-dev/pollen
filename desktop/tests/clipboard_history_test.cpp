@@ -37,6 +37,7 @@ int main() {
   auto dir = (std::filesystem::temp_directory_path() / "pollen-clipboard-XXXXXX").string();
   TEST_CHECK(::mkdtemp(dir.data()));
   ::setenv("XDG_STATE_HOME", dir.c_str(), 1);
+  ::setenv("XDG_RUNTIME_DIR", dir.c_str(), 1);
   const auto keyFile = std::filesystem::path(dir) / "key";
   std::ofstream(keyFile) << std::string(64, 'a');
   std::filesystem::permissions(keyFile, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
@@ -134,6 +135,15 @@ int main() {
   ClipboardHistory fresh(otherKeys);
   fresh.syncPersistence();
   TEST_CHECK(previews(fresh) == (Texts{"fresh"}));
+
+  // A plaintext export lives exactly as long as its entry.
+  fresh.add("image/png", {"image/png"}, bytes("image"));
+  const auto exported = fresh.exportForExternalTool(0);
+  TEST_CHECK(exported.has_value() && std::filesystem::exists(*exported));
+  addText(fresh, "after");
+  TEST_CHECK(std::filesystem::exists(*exported));
+  fresh.clear();
+  TEST_CHECK(!std::filesystem::exists(*exported));
 
   std::filesystem::remove_all(dir);
 }

@@ -244,8 +244,8 @@
       "copy": "Copy",
       "cut": "Cut",
       "delete-item": "Delete item",
-      "image-action": "Open image in external tool",
       "keep-pinned": "Keep pinned",
+      "open-image": "Open image",
       "paste": "Paste",
       "pin": "Pin item",
       "unpin": "Unpin item"
@@ -269,6 +269,7 @@
       "title": "Clipboard item"
     },
     "filter-placeholder": "Search clipboard…",
+    "open-image-failed": "Could not open the image",
     "preview": {
       "color-title": "Color",
       "empty-text-payload": "No text to preview",

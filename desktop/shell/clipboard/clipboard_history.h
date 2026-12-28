@@ -14,6 +14,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 struct ClipboardEntry {
@@ -84,6 +85,7 @@ public:
   // supported set and no thumbnail; the thumbnail-ready callback fires once it lands.
   ImageThumbnailLookup imageThumbnail(std::size_t index, int targetPx);
   void setThumbnailReadyCallback(std::function<void()> callback);
+  // Writes a plaintext copy to the runtime directory, deleted once the entry leaves the history.
   std::optional<std::string> exportForExternalTool(std::size_t index);
 
 private:
@@ -107,6 +109,8 @@ private:
   std::optional<security::SecureKey> m_dataKey;
   // The stored history was read, or there is none, so saving cannot lose it.
   bool m_writable = false;
+  // Plaintext copies made for other apps, by storage id.
+  std::unordered_map<std::string, std::string> m_exports;
   ClipboardThumbnailer m_thumbnailer;
   ChangeCallback m_changeCallback;
 };
