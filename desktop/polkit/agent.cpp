@@ -12,6 +12,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <list>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <memory>
 #include <optional>
 #include <polkitagent/polkitagent.h>
@@ -291,12 +294,20 @@ namespace {
     if (!connection.connect()) {
       throw std::runtime_error("Cannot connect to Wayland");
     }
+    bool dialogOpen = false;
     pollen::desktop::prompt::run(
         connection,
         [&] {
           requests.pending.remove_if([](const auto& request) { return request.finished(); });
           if (!requests.pending.empty()) {
             requests.pending.front().update(connection);
+            dialogOpen = true;
+          } else if (dialogOpen) {
+            dialogOpen = false;
+#ifdef __GLIBC__
+            // Return unused renderer pages once the last dialog is gone, including after a session lock.
+            malloc_trim(0);
+#endif
           }
           return true;
         },
