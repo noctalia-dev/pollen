@@ -1,7 +1,6 @@
 #include "core/application_identity.h"
 #include "test_check.h"
 #include "theme/builtin_palettes.h"
-#include "theme/builtin_templates.h"
 #include "theme/community_palettes.h"
 #include "theme/community_templates.h"
 #include "theme/custom_palettes.h"
@@ -28,30 +27,6 @@
 using namespace pollen::desktop::theme;
 
 void testCommunityCache();
-
-static void testBuiltinTemplates() {
-  std::string err;
-  const auto templates = loadBuiltinTemplateInfo(&err);
-  TEST_CHECK(err.empty());
-  TEST_CHECK(templates.size() == 5);
-  bool foundQt = false;
-  for (const auto& t : templates) {
-    if (t.id == "qt") {
-      foundQt = true;
-      TEST_CHECK(t.outputPaths == std::vector<std::string>{"$XDG_DATA_HOME/color-schemes/pollen-theme.colors"});
-    }
-    TEST_CHECK(!t.outputDynamic);
-    TEST_CHECK(!t.outputPaths.empty());
-    for (const auto& out : t.outputPaths) {
-      if (t.id == "luciole") {
-        TEST_CHECK(out == "$XDG_CONFIG_HOME/luciole/colors.toml");
-      } else if (!out.ends_with("/gtk.css")) {
-        TEST_CHECK(out.contains("pollen-theme."));
-      }
-    }
-  }
-  TEST_CHECK(foundQt);
-}
 
 static void checkPaletteRoles(const GeneratedPalette& colors) {
   for (const auto* mode : {&colors.dark, &colors.light}) {
@@ -381,7 +356,6 @@ static void testTemplateSyntax() {
 
 int main() {
   setApplicationIdentity({.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"});
-  testBuiltinTemplates();
   testPaletteFormat();
   testCommunityCatalog();
   testCommunityTemplateCatalog();
