@@ -96,7 +96,7 @@ for a toolkit-only build.
 
 ### Check the Umbriel client
 
-`just test debug settings-umbriel settings-umbriel-defaults` tests loading,
+`just test settings-umbriel settings-umbriel-defaults` tests loading,
 editing and resetting settings over a private socket, without a compositor.
 
 ## Explore the prototype

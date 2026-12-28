@@ -85,7 +85,7 @@ jobs:
       - name: Test ${{ inputs.suite }}
         env:
           SUITE: ${{ inputs.suite }}
-        run: just test debug --suite "$SUITE"
+        run: just test "$SUITE"
       - if: always()
         run: ccache -s
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
