@@ -269,7 +269,7 @@ Add `"instant_replay"` to a bar section to [save recent clips](../screenshots.md
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `hide_inactive` | bool | `false` | Show the widget only while Instant Replay is active. |
+| `hide_inactive` | bool | `false` | Show the widget only while instant replay is active. |
 
 ## `[widget.screen_recorder]`
 
@@ -402,6 +402,15 @@ Middle-click to edit the recorder’s [widget settings](bars.md#widget-name). Ch
 | `peek_delay_ms` | int | `100` | Delay in milliseconds before revealing hidden items. |
 | `show_condition` | bool | `true` | Show condition text like `Overcast` next to temperature, or weather glyph. |
 | `show_temperature` | bool | `true` | Show temperature text like `38°C` next to weather glyph. |
+
+## `[widget.workspace_layout]`
+
+Click to open the layout panel or scroll to cycle layouts on the focused workspace. You can also open the panel with `pollen-msg panel-toggle workspace-layout`.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `show_layout_name` | bool | `false` | Show the layout name on horizontal bars. An active submap always takes its place. |
+| `show_workspace_name` | bool | `false` | Show the focused workspace name on horizontal bars. |
 
 ## `[widget.workspaces]`
 

@@ -41,6 +41,7 @@
 #include "shell/bar/widgets/wallpaper_widget_definition.h"
 #include "shell/bar/widgets/weather_widget_definition.h"
 #include "shell/bar/widgets/workspaces/definition.h"
+#include "shell/workspace_layout/widget.h"
 #include "system/directory_scanner.h"
 
 #include <algorithm>
@@ -200,6 +201,9 @@ namespace settings {
         projectWidgetDefinition<volumeWidgetDefinition>("volume", {"device", "show_glyph", "show_label"}, {}, "device"),
         projectWidgetDefinition<wallpaperWidgetDefinition>("photo", buttonFields),
         projectWidgetDefinition<weatherWidgetDefinition>("cloud", {"show_condition", "show_temperature", "max_length"}),
+        projectWidgetDefinition<workspaceLayoutWidgetDefinition>(
+            "layout-columns", {"show_layout_name", "show_workspace_name"}
+        ),
         projectWidgetDefinition<workspacesWidgetDefinition>(
             "layers-subtract", {"style", "show_labels", "show_icons", "hide_when_empty"}
         ),

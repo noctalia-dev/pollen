@@ -293,6 +293,8 @@ _desktop_shell_sources = files(
   'wayland/shell_globals.cpp',
   'wayland/virtual_keyboard_service.cpp',
   'wayland/wayland_toplevels.cpp',
+  'workspace_layout/panel.cpp',
+  'workspace_layout/widget.cpp',
 )
 
 _desktop_shell_lib = static_library('pollen-desktop-shell',

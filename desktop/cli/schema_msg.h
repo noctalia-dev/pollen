@@ -792,6 +792,14 @@ namespace pollen::desktop::cli {
         {},
         false
     };
+    inline constexpr Command workspaceLayoutCycle{"workspace-layout-cycle",
+                                                  "Cycle the focused workspace layout",
+                                                  {},
+                                                  {},
+                                                  {},
+                                                  kMsgWorkspaceCyclePositionals,
+                                                  {},
+                                                  false};
   } // namespace msg
 
   inline constexpr std::array kMsgSubcommands{
@@ -931,6 +939,7 @@ namespace pollen::desktop::cli {
       msg::wifiGet,
       msg::wifiToggle,
       msg::workspaceCycle,
+      msg::workspaceLayoutCycle,
   };
 
   inline constexpr Command kMsgCmd{

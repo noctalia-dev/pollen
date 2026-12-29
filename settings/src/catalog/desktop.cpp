@@ -327,21 +327,21 @@ namespace pollen {
     }
 
     Setting shownDisplays(const std::string& prefix, std::string group) {
-      Setting field{prefix + "monitors", "notifications",      std::move(group),
-                    Owner::Shell,        Control::MultiSelect, StringList{}};
+      const auto monitors = prefix + "monitors";
+      Setting field{monitors, "notifications", std::move(group), Owner::Shell, Control::MultiSelect, StringList{}};
       field.keywords = "monitor output screen";
       field.enabledWhen = {Condition::equal(prefix + "follow_focused_output", false)};
       return std::move(field)
           .labels(ChoiceSource::Outputs)
           .showWhen(prefix + "follow_focused_output", false)
-          .showUnless(field.id, StringList{});
+          .showUnless(monitors, StringList{});
     }
 
     // In page order.
     void notificationSettings(std::vector<Setting>& out) {
       using namespace fields;
-      const auto indicator = [](const char* kind) {
-        return toggle(std::string("osd.kinds.") + kind, "notifications", "osd", O::Shell, true, "indicator osd")
+      const auto indicator = [](const char* kind, bool enabled = true) {
+        return toggle(std::string("osd.kinds.") + kind, "notifications", "osd", O::Shell, enabled, "indicator osd")
             .shareRow("settings.controls.indicators");
       };
       out.insert(
@@ -381,6 +381,7 @@ namespace pollen {
               indicator("brightness"),
               indicator("media"),
               indicator("keyboard_layout"),
+              indicator("submap", false),
               indicator("lock_keys"),
           }
       );

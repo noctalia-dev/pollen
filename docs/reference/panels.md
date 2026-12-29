@@ -8,7 +8,7 @@ label: Panels and launcher
 
 # Panels, launcher and clipboard
 
-The launcher, the clipboard and Control Center share panel controls. For clipboard history, see the [shell table](shell.md#shell).
+The launcher, clipboard, Control Center, session menu, wallpaper picker and workspace layout panel share placement controls. For clipboard history, see the [shell table](shell.md#shell).
 
 Toggle a panel again while it closes to reopen it in place. In the launcher, you can keep typing your search where you left off.
 
@@ -47,12 +47,15 @@ When bars stack on the same edge, the panel opens on the desktop side of the sta
 | `open_near_click_launcher` | bool | `false` | Open the launcher panel near the clicked widget. |
 | `open_near_click_session` | bool | `false` | Open the session panel near the clicked widget. |
 | `open_near_click_wallpaper` | bool | `false` | Open the wallpaper panel near the clicked widget. |
+| `open_near_click_workspace_layout` | bool | `false` | Open the workspace layout panel near the clicked widget. |
 | `session_placement` | enum | `"attached"` | Attach the session panel to a bar or let it float. |
 | `session_position` | string | `"auto"` | Screen position of the session panel. |
 | `shadow` | bool | `true` | Use the window shadow on floating panels. |
 | `transparency_mode` | enum | `"solid"` | Choose `solid`, `soft` or `glass` for floating panel backgrounds and cards in Settings → Bars & Panels → Panels. |
 | `wallpaper_placement` | enum | `"attached"` | Attach the wallpaper panel to a bar or let it float. |
 | `wallpaper_position` | string | `"auto"` | Screen position of the wallpaper panel. |
+| `workspace_layout_placement` | enum | `"attached"` | Attach the workspace layout panel to a bar or let it float. |
+| `workspace_layout_position` | string | `"auto"` | Screen position of the workspace layout panel. |
 
 ## `[shell.launcher]`
 
@@ -205,6 +208,7 @@ Switch individual on-screen indicators on or off.
 | `nightlight` | bool | `true` | Night light toggle. |
 | `power_profile` | bool | `true` | Power profile changes, including external and IPC changes. |
 | `privacy` | bool | `true` | Microphone, camera or screen share capture starting or stopping. |
+| `submap` | bool | `false` | Entering, switching or leaving an Umbriel shortcut submap. |
 | `volume` | bool | `true` | Master volume toggle for both output and input popups. |
 | `volume_input` | bool | `true` | Input (microphone) volume. |
 | `volume_output` | bool | `true` | Output (speaker) volume. |

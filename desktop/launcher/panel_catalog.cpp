@@ -30,6 +30,7 @@ namespace panel_catalog {
         BuiltinPanelMeta{"session", "launcher.providers.panel.builtin.session", "power"},
         BuiltinPanelMeta{"tray-drawer", "launcher.providers.panel.builtin.tray-drawer", "apps"},
         BuiltinPanelMeta{"wallpaper", "launcher.providers.panel.builtin.wallpaper", "wallpaper-selector"},
+        BuiltinPanelMeta{"workspace-layout", "settings.widgets.names.workspace-layout", "layout-columns"},
     };
 
   } // namespace

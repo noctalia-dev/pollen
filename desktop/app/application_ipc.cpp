@@ -288,6 +288,14 @@ void Application::initIpc() {
   );
 
   m_ipcService.bindCycle(
+      pollen::desktop::cli::msg::workspaceLayoutCycle, [this](const IpcService::Args& args) -> IpcService::Result {
+        if (!m_desktopState.cycleWorkspaceLayout(args.positionals[0] == "next")) {
+          return std::unexpected("failed to cycle the workspace layout");
+        }
+        return {};
+      }
+  );
+  m_ipcService.bindCycle(
       pollen::desktop::cli::msg::keyboardLayoutNext, [this](const IpcService::Args&) -> IpcService::Result {
         if (!m_desktopState.cycleKeyboardLayout()) {
           return std::unexpected("failed to cycle the keyboard layout");

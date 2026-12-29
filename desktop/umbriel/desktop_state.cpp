@@ -74,6 +74,20 @@ namespace umbriel {
     }
   } // namespace
 
+  std::string_view layoutName(Layout layout) {
+    switch (layout) {
+    case Layout::Scrolling:
+      return "scrolling";
+    case Layout::Dwindle:
+      return "dwindle";
+    case Layout::Master:
+      return "master";
+    case Layout::Stacking:
+      return "stacking";
+    }
+    std::unreachable();
+  }
+
   DesktopState::DesktopState(WaylandConnection& wayland)
       : m_wayland(wayland), m_toplevels(wayland.extension<ForeignToplevels>()) {}
 
@@ -110,6 +124,7 @@ namespace umbriel {
     m_focusedWindowId.reset();
     m_overviewOpen.reset();
     m_keyboardLayout.reset();
+    m_submap.reset();
     if (m_workspaceChangeCallback) {
       m_workspaceChangeCallback();
     }
@@ -127,6 +142,20 @@ namespace umbriel {
       updateWorkspaces(data);
     } else if (event == "windows") {
       updateWindows(data);
+    } else if (event == "submap") {
+      if (!data.is_null() && !data.is_string()) {
+        kLog.warn("invalid submap snapshot");
+        return;
+      }
+      auto name = data.is_null() ? std::string{} : data.get<std::string>();
+      if (m_submap != name) {
+        // The first event after (re)connecting is a snapshot, not a shortcut change.
+        const bool changed = m_submap.has_value();
+        m_submap = std::move(name);
+        if (m_submapChangeCallback) {
+          m_submapChangeCallback(changed);
+        }
+      }
     } else if (event == "keyboard_layout") {
       auto layout = parseLayout(data);
       if (!layout && !data.is_null()) {
@@ -166,7 +195,7 @@ namespace umbriel {
       Workspace workspace;
       workspace.id = jsonString(entry, "id");
       if (!output.is_string()
-          || output == ""
+          || output.get_ref<const std::string&>().empty()
           || !index.is_number_integer()
           || index == 0
           || index.get<std::uint64_t>() > std::numeric_limits<std::uint32_t>::max()
@@ -185,6 +214,11 @@ namespace umbriel {
       workspace.urgent = entry.at("urgent").get<bool>();
       workspace.occupied = entry.at("occupied").get<bool>();
       workspace.focused = entry.at("focused").get<bool>();
+      workspace.named = field(entry, "named") == true;
+      if (const auto* match = std::ranges::find(layouts, jsonString(entry, "layout"), layoutName);
+          match != layouts.end()) {
+        workspace.layout = *match;
+      }
       const auto& connector = output.get_ref<const std::string&>();
       if (workspace.focused) {
         focused = connector;
@@ -238,6 +272,13 @@ namespace umbriel {
       const auto tab = std::max(coordinate(entry, "tab_index"), 0);
       window.y = std::min(coordinate(entry, "y"), std::numeric_limits<std::int32_t>::max() - tab) + tab;
       window.minimizeState = parseMinimizeState(entry);
+      window.focused = field(entry, "focused") == true;
+      window.floating = field(entry, "floating") == true;
+      window.pinned = field(entry, "pinned") == true;
+      window.fullscreen = field(entry, "fullscreen") == true;
+      window.maximized = field(entry, "maximized") == true;
+      window.width = coordinate(entry, "w");
+      window.height = coordinate(entry, "h");
       if (!focused && field(entry, "active") == true) {
         focused = window.windowId;
       }
@@ -291,6 +332,86 @@ namespace umbriel {
     }
     const auto it = m_workspaces.find(info->connectorName);
     return it == m_workspaces.end() ? empty : it->second;
+  }
+
+  const Workspace* DesktopState::focusedWorkspace() const {
+    const auto it = m_workspaces.find(m_focusedOutput);
+    if (it == m_workspaces.end()) {
+      return nullptr;
+    }
+    const auto focused = std::ranges::find(it->second, true, &Workspace::focused);
+    return focused == it->second.end() ? nullptr : &*focused;
+  }
+
+  const Window* DesktopState::workspaceWindow() const {
+    // The panel may have keyboard focus. Umbriel remembers a focused window per workspace.
+    if (const auto* workspace = focusedWorkspace()) {
+      for (const auto& entry : m_windows) {
+        if (entry.window.focused && entry.window.workspaceId == workspace->id) {
+          return &entry.window;
+        }
+      }
+    }
+    return nullptr;
+  }
+
+  bool DesktopState::setWorkspaceLayout(Layout layout) const {
+    return focusedWorkspace() && action({{"action", "workspace-set-layout"}, {"layout", layoutName(layout)}});
+  }
+
+  bool DesktopState::cycleWorkspaceLayout(bool forward) const {
+    const auto* workspace = focusedWorkspace();
+    if (!workspace || !workspace->layout) {
+      return false;
+    }
+    const auto* const current = std::ranges::find(layouts, *workspace->layout);
+    const auto index = static_cast<std::size_t>(current - layouts.begin());
+    return setWorkspaceLayout(layouts[(index + (forward ? 1 : layouts.size() - 1)) % layouts.size()]);
+  }
+
+  bool DesktopState::runLayoutAction(LayoutAction command) const {
+    switch (command) {
+    case LayoutAction::MoreMasters:
+      return action({{"action", "layout-master-count-increase"}});
+    case LayoutAction::FewerMasters:
+      return action({{"action", "layout-master-count-decrease"}});
+    case LayoutAction::CenterColumn:
+      return action({{"action", "column-center"}});
+    case LayoutAction::ToggleFloating:
+      return action({{"action", "window-toggle-floating"}});
+    case LayoutAction::TogglePinned:
+      return action({{"action", "window-toggle-pinned"}});
+    case LayoutAction::ToggleFullscreen:
+      return action({{"action", "window-toggle-fullscreen"}});
+    case LayoutAction::ToggleMaximize:
+      return action({{"action", "window-toggle-maximize"}});
+    case LayoutAction::CenterWindow:
+      return action({{"action", "window-center"}});
+    }
+    std::unreachable();
+  }
+
+  bool DesktopState::setPrimaryExtent(double fraction) const {
+    return action({{"action", "window-set-primary-extent"}, {"fraction", fraction}});
+  }
+
+  bool DesktopState::moveToWorkspace(wl_output* output, const Workspace& workspace, WorkspaceMove target) const {
+    const auto* info = m_wayland.outputs().find(output);
+    if (!info || info->connectorName.empty() || !workspaceWindow()) {
+      return false;
+    }
+    // Workspace indices can change between drawing the row and clicking it.
+    const auto& live = workspaces(output);
+    const auto destination = std::ranges::find(live, workspace.id, &Workspace::id);
+    if (destination == live.end()) {
+      return false;
+    }
+    const auto* command = target == WorkspaceMove::Window ? "window-move-to-workspace" : "column-move-to-workspace";
+    // Umbriel resolves names globally. Only positions take an output.
+    if (destination->named) {
+      return action({{"action", command}, {"workspace", destination->name}});
+    }
+    return action({{"action", command}, {"workspace", destination->index}, {"output", info->connectorName}});
   }
 
   bool DesktopState::activateWorkspace(wl_output* output, const Workspace& workspace) const {

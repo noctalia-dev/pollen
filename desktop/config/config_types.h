@@ -434,6 +434,7 @@ struct OsdKindsConfig {
   bool dnd = true;
   bool lockKeys = true;
   bool keyboardLayout = true;
+  bool submap = false;
   bool media = true;
   bool mediaVolume = true;
   bool privacy = true;

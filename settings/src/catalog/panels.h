@@ -17,11 +17,12 @@ namespace pollen {
     std::string nearClick() const { return "shell.panel.open_near_click_" + std::string(key); }
   };
 
-  inline constexpr std::array<PanelInfo, 5> panelInfos{{
+  inline constexpr std::array<PanelInfo, 6> panelInfos{{
       {"control_center", "control-center", "control-center", "adjustments", true},
       {"launcher", "launcher", "launcher", "apps", false},
       {"session", "session-menu", "session", "power", true},
       {"clipboard", "clipboard", "clipboard", "clipboard", false},
       {"wallpaper", "wallpaper-picker", "wallpaper", "photo", true},
+      {"workspace_layout", "workspace-layout", "workspace_layout", "layout-columns", true},
   }};
 } // namespace pollen

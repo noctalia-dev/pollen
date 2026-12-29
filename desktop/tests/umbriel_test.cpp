@@ -88,6 +88,15 @@ namespace {
     state.handleEvent("workspaces", workspaces);
     TEST_CHECK(changes == 2 && observedFocus == second);
     TEST_CHECK(!state.workspaces(first).at(0).focused && state.workspaces(second).at(0).focused);
+    workspaces[1]["layout"] = "master";
+    workspaces[1]["named"] = true;
+    state.handleEvent("workspaces", workspaces);
+    TEST_CHECK(changes == 3 && state.focusedWorkspace() && state.focusedWorkspace()->id == "43");
+    TEST_CHECK(state.focusedWorkspace()->named && !state.workspaces(first).at(0).named);
+    TEST_CHECK(state.focusedWorkspace()->layout == umbriel::Layout::Master);
+    workspaces[1]["layout"] = "unknown";
+    state.handleEvent("workspaces", workspaces);
+    TEST_CHECK(!state.focusedWorkspace()->layout && !state.cycleWorkspaceLayout(true));
     TEST_CHECK(!smartWantsPinnedVisible(state, first));
 
     json windows = {
@@ -115,6 +124,17 @@ namespace {
     windows[1] = {{"id", "c"}, {"workspace", "43"}, {"output", "DP-2"}, {"minimized", false}, {"minimizable", true}};
     state.handleEvent("windows", windows);
     TEST_CHECK(state.windows(second).at(0).windowId == "c");
+    // Both workspaces remember a window after the panel takes keyboard focus.
+    windows[0]["focused"] = true;
+    windows[1]["focused"] = true;
+    windows[1]["floating"] = true;
+    windows[1]["maximized"] = true;
+    state.handleEvent("windows", windows);
+    TEST_CHECK(!state.focusedWindowId() && state.workspaceWindow() && state.workspaceWindow()->windowId == "c");
+    TEST_CHECK(state.workspaceWindow()->floating && state.workspaceWindow()->maximized);
+    windows[1]["focused"] = false;
+    state.handleEvent("windows", windows);
+    TEST_CHECK(!state.workspaceWindow());
     outputs.removeGlobal(outputs[1].name);
     TEST_CHECK(state.preferredInteractiveOutput() == first);
     TEST_CHECK(state.windows(second).empty());
@@ -166,8 +186,24 @@ namespace {
     auto publish = [](int peer, std::string_view data) {
       TEST_CHECK(send(peer, data.data(), data.size(), MSG_NOSIGNAL) == static_cast<ssize_t>(data.size()));
     };
+    std::vector<std::string> announced;
+    state.setSubmapChangeCallback([&](bool changed) {
+      if (changed) {
+        announced.emplace_back(state.submap());
+      }
+    });
     umbriel::EventStream desktop(state);
     int peer = acceptRequest("subscribe");
+    publish(peer, R"({"event":"submap","data":null}
+{"event":"submap","data":"resize"}
+{"event":"submap","data":"resize"}
+{"event":"submap","data":"move"}
+{"event":"submap","data":null}
+{"event":"submap","data":"resize"}
+)");
+    dispatchDesktop(desktop);
+    TEST_CHECK(state.submap() == "resize");
+    TEST_CHECK((announced == std::vector<std::string>{"resize", "move", "", "resize"}));
     bool refused = false;
     pollen::umbriel::ipc::EventConnection slow({"windows"}, [&](std::string_view event, json&&) {
       refused = event == "windows";
@@ -190,6 +226,7 @@ namespace {
     TEST_CHECK(state.keyboardLayout() && state.keyboardLayout()->currentName() == "French");
     close(peer);
     dispatchDesktop(desktop);
+    TEST_CHECK(state.submap().empty() && announced.size() == 4);
     TEST_CHECK(
         !state.focusedWindowId() && state.windows().empty() && !state.isOverviewOpen() && !state.keyboardLayout()
     );
@@ -208,11 +245,14 @@ namespace {
         peer,
         R"({"event":"windows","data":[{"id":"b","workspace":"43","active":true,"minimized":false,"minimizable":true}]}
 {"event":"keyboard_layout","data":{"names":["English","French"],"current_index":0}}
+{"event":"submap","data":"resize"}
 )"
     );
     dispatchDesktop(desktop);
     TEST_CHECK(state.focusedWindowId() == "b" && state.windows().at(0).workspaceId == "43");
     TEST_CHECK(state.keyboardLayout() && state.keyboardLayout()->currentName() == "English");
+    TEST_CHECK(state.submap() == "resize" && announced.size() == 4);
+    state.setSubmapChangeCallback({});
     close(peer);
     close(listener);
     TEST_CHECK(unlink(path.c_str()) == 0 && rmdir(dir) == 0);

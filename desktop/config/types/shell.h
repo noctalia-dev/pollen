@@ -92,6 +92,7 @@ struct ShellConfig {
     PanelPlacement controlCenterPlacement = PanelPlacement::Attached;
     PanelPlacement wallpaperPlacement = PanelPlacement::Attached;
     PanelPlacement sessionPlacement = PanelPlacement::Attached;
+    PanelPlacement workspaceLayoutPlacement = PanelPlacement::Attached;
     // Screen position per panel (one of kPanelPositions). An attached panel touches the bar,
     // screen frame or display edge there; a floating one keeps a gap. "auto" follows the bar,
     // and so does "center" for an attached panel.
@@ -100,12 +101,14 @@ struct ShellConfig {
     std::string controlCenterPosition = "auto";
     std::string wallpaperPosition = "auto";
     std::string sessionPosition = "auto";
+    std::string workspaceLayoutPosition = "auto";
     std::int32_t floatingOffset = 8; // logical px gap between a floating/detached panel and the bar edge
     bool openNearClickControlCenter = false;
     bool openNearClickLauncher = false;
     bool openNearClickClipboard = false;
     bool openNearClickWallpaper = false;
     bool openNearClickSession = false;
+    bool openNearClickWorkspaceLayout = false;
 
     bool operator==(const PanelConfig&) const = default;
   };

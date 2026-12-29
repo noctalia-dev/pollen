@@ -20,6 +20,13 @@ namespace umbriel {
     std::string iconName;
     std::shared_ptr<const ToplevelIconPixels> iconPixels;
     std::optional<WindowMinimizeState> minimizeState;
+    bool focused = false;
+    bool floating = false;
+    bool pinned = false;
+    bool fullscreen = false;
+    bool maximized = false;
+    std::int32_t width = 0;
+    std::int32_t height = 0;
 
     bool operator==(const Window&) const = default;
   };

@@ -70,6 +70,8 @@ namespace {
       return kinds.lockKeys;
     case OsdKind::KeyboardLayout:
       return kinds.keyboardLayout;
+    case OsdKind::Submap:
+      return kinds.submap;
     case OsdKind::Media:
       return kinds.media;
     case OsdKind::MediaVolume:

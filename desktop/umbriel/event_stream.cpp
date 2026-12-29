@@ -15,7 +15,7 @@ namespace umbriel {
 
   EventStream::EventStream(DesktopState& state)
       : m_connection(
-            {"windows", "overview", "keyboard_layout", "workspaces"},
+            {"windows", "overview", "keyboard_layout", "workspaces", "submap"},
             [&state](std::string_view event, nlohmann::json&& data) {
               if (event == "reset") {
                 state.reset();

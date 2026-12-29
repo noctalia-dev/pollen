@@ -584,9 +584,9 @@
         "recording-stop": "Stop screen recording",
         "recording-toggle": "Start or stop screen recording",
         "replay-save": "Save replay clip",
-        "replay-start": "Start Instant Replay",
-        "replay-stop": "Stop Instant Replay",
-        "replay-toggle": "Start or stop Instant Replay",
+        "replay-start": "Start instant replay",
+        "replay-stop": "Stop instant replay",
+        "replay-toggle": "Start or stop instant replay",
         "screenshot-annotate": "Freeze and annotate all displays",
         "screenshot-output---annotate": "Capture a display and annotate",
         "screenshot-region---annotate": "Capture a region and annotate",
@@ -998,7 +998,7 @@
         "privacy-blur": "Privacy & Blur",
         "readability": "Readability",
         "scratchpad": "Scratchpad",
-        "instant-replay": "Instant Replay",
+        "instant-replay": "Instant replay",
         "recording-audio": "Audio encoding",
         "recording-files": "Saved videos",
         "recording-video": "Video encoding",
@@ -1045,6 +1045,7 @@
         "window-switcher": "Window switcher",
         "workspace": "Workspace",
         "workspace-behavior": "All monitors",
+        "workspace-layout": "Workspace layout",
         "workspace-overview": "Workspace overview",
         "calendar": "Sync",
         "calendar-reminders": "Reminders",
@@ -2950,6 +2951,10 @@
             "description": "Show an OSD popup when the input keyboard layout changes.",
             "label": "Keyboard layout"
           },
+          "submap": {
+            "description": "Show the active shortcut submap when you enter, switch or leave one.",
+            "label": "Submap"
+          },
           "lock-keys": {
             "description": "Show OSD popups for Caps Lock, Num Lock, and Scroll Lock changes.",
             "label": "Lock keys"
@@ -3374,6 +3379,10 @@
             "description": "Click its widget on the bar and the wallpaper picker opens right there. Shortcuts still use the spot above.",
             "label": "Open near the clicked widget"
           },
+          "open-near-click-workspace-layout": {
+            "description": "Open the workspace layout panel beside its bar widget. Shortcuts still use the chosen position.",
+            "label": "Open near the clicked widget"
+          },
           "session-placement": {
             "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
             "label": "Style"
@@ -3395,6 +3404,14 @@
             "label": "Style"
           },
           "wallpaper-position": {
+            "description": "Where it opens on the screen, or on the bar.",
+            "label": "Position"
+          },
+          "workspace-layout-placement": {
+            "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
+            "label": "Style"
+          },
+          "workspace-layout-position": {
             "description": "Where it opens on the screen, or on the bar.",
             "label": "Position"
           }

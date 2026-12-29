@@ -30,6 +30,7 @@ namespace pollen::desktop::config::schema {
           field(&OsdKindsConfig::dnd, "dnd"),
           field(&OsdKindsConfig::lockKeys, "lock_keys"),
           field(&OsdKindsConfig::keyboardLayout, "keyboard_layout"),
+          field(&OsdKindsConfig::submap, "submap"),
           field(&OsdKindsConfig::media, "media"),
           field(&OsdKindsConfig::mediaVolume, "media_volume"),
           field(&OsdKindsConfig::privacy, "privacy"),

@@ -189,7 +189,7 @@ namespace {
     bottomBar.startWidgets = bottomBar.endWidgets = {};
     bottomBar.centerWidgets = {"launcher", "dock"};
     auto top = bar("top", "top");
-    top.startWidgets = {"my-wallpaper"};
+    top.startWidgets = {"my-wallpaper", "workspace_layout"};
     top.endWidgets = {makeGroupToken("g")};
     top.groups = {{.id = "g", .members = {"session"}}};
     std::unordered_map<std::string, WidgetConfig> widgets;
@@ -200,6 +200,7 @@ namespace {
     };
     // Opened without a bar: the one with the panel's widget, renamed or grouped, else the first.
     TEST_CHECK(source("wallpaper") == "top" && source("session") == "top");
+    TEST_CHECK(source("workspace-layout") == "top");
     top.widgetOverrides["my-wallpaper"].settings["enabled"] = false;
     TEST_CHECK(source("wallpaper") == "bottom");
     widgets["my-wallpaper"].settings["enabled"] = false;

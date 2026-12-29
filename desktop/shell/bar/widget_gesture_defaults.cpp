@@ -86,6 +86,11 @@ namespace pollen::desktop::bar {
     constexpr std::array<GestureBinding, 2> kWorkspaces{
         {{Gesture::ScrollUp, "workspace-cycle previous"}, {Gesture::ScrollDown, "workspace-cycle next"}}
     };
+    constexpr std::array<GestureBinding, 3> kWorkspaceLayout{
+        {{Gesture::Left, "panel-toggle workspace-layout"},
+         {Gesture::ScrollUp, "workspace-layout-cycle previous"},
+         {Gesture::ScrollDown, "workspace-layout-cycle next"}}
+    };
     constexpr std::array<GestureBinding, 1> kSettings{{{Gesture::Left, "settings-open"}}};
     constexpr std::array<GestureBinding, 1> kSysmon{{{Gesture::Left, "panel-toggle control-center system"}}};
     constexpr std::array<GestureBinding, 1> kWallpaper{{{Gesture::Left, "panel-toggle wallpaper"}}};
@@ -130,6 +135,7 @@ namespace pollen::desktop::bar {
         {"theme_mode", kThemeMode},
         {"wallpaper", kWallpaper},
         {"weather", kWeather},
+        {"workspace_layout", kWorkspaceLayout},
         {"workspaces", kWorkspaces},
     });
 

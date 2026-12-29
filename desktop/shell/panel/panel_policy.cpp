@@ -27,6 +27,9 @@ namespace panel_policy {
       if (panelId == "wallpaper") {
         return BuiltinPanel{pc.wallpaperPosition, pc.openNearClickWallpaper};
       }
+      if (panelId == "workspace-layout") {
+        return BuiltinPanel{pc.workspaceLayoutPosition, pc.openNearClickWorkspaceLayout};
+      }
       if (panelId == "session") {
         return BuiltinPanel{pc.sessionPosition, pc.openNearClickSession};
       }

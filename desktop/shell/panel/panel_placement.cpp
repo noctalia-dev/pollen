@@ -113,7 +113,7 @@ namespace panel_placement {
 
     int fit(int size, int room) { return std::max(1, std::min(size, room)); }
 
-    // Built-in panels share their id with the type of the widget that opens them.
+    // Match the widget type even when the instance has been renamed or grouped.
     bool showsWidget(
         const BarConfig& bar, const std::unordered_map<std::string, WidgetConfig>& widgets, std::string_view type
     ) {
@@ -363,7 +363,8 @@ namespace panel_placement {
     };
     auto it = find([&](const BarConfig& bar) { return bar.name == wanted; });
     if (it == bars.end()) {
-      it = find([&](const BarConfig& bar) { return showsWidget(bar, widgets, panelId); });
+      const auto type = panelId == "workspace-layout" ? "workspace_layout" : panelId;
+      it = find([&](const BarConfig& bar) { return showsWidget(bar, widgets, type); });
     }
     if (it == bars.end()) {
       it = find([](const BarConfig&) { return true; });

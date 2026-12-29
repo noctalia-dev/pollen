@@ -340,6 +340,7 @@ void Application::initWaylandCallbacks() {
     // Workspace switches follow focus moves across outputs.
     script_api_wiring::publishFocusedOutput(m_scriptApi, m_desktopState.preferredInteractiveOutputInfo());
     m_bar.onWorkspaceChanged();
+    m_panelManager.refreshPanel("workspace-layout");
     m_bar.refresh();
   });
   m_desktopState.setKeyboardLayoutChangeCallback([this] {
@@ -350,6 +351,7 @@ void Application::initWaylandCallbacks() {
     }
   });
   m_desktopState.setToplevelChangeCallback([this] {
+    m_panelManager.refreshPanel("workspace-layout");
     m_bar.scheduleSmartAutoHideReevaluation();
     m_bar.refresh();
   });

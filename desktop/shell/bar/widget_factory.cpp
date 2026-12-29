@@ -76,6 +76,7 @@
 #include "shell/bar/widgets/weather_widget_definition.h"
 #include "shell/bar/widgets/workspaces/definition.h"
 #include "shell/bar/widgets/workspaces/widget.h"
+#include "shell/workspace_layout/widget.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -113,10 +114,10 @@ WidgetFactory::WidgetFactory(const BarServices& services)
 }
 
 std::unique_ptr<Widget> WidgetFactory::create(
-    const std::string& name, const WidgetConfig* wc, wl_output* output, float contentScale, const BarConfig& bar,
+    const std::string& name, const WidgetConfig* config, wl_output* output, float contentScale, const BarConfig& bar,
     bool enableScroll
 ) const {
-  const auto& type = wc && !wc->type.empty() ? wc->type : name;
+  const auto& type = config && !config->type.empty() ? config->type : name;
 
   // Config path prefix used when a widget definition reports a bad setting value.
   const std::string settingContext = std::format("widget.{}", name);
@@ -364,6 +365,11 @@ std::unique_ptr<Widget> WidgetFactory::create(
                 weatherWidgetDefinition().resolve(context.config, context.settingContext)
             );
           }},
+      {"workspace_layout", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
+            return createWidget<WorkspaceLayoutWidget>(
+                context.contentScale, f.m_platform, workspaceLayoutWidgetDefinition().resolve(context.config, context.settingContext)
+            );
+          }},
       {"workspaces", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
             return createWidget<WorkspacesWidget>(
                 context.contentScale, f.m_platform, f.m_wayland, f.m_configService, context.output,
@@ -373,7 +379,7 @@ std::unique_ptr<Widget> WidgetFactory::create(
   });
 
   const BuiltinWidgetContext context{
-      .config = wc,
+      .config = config,
       .output = output,
       .contentScale = contentScale,
       .settingContext = settingContext,
@@ -394,13 +400,13 @@ std::unique_ptr<Widget> WidgetFactory::create(
     const auto* outputInfo = m_wayland.outputs().find(output);
     const std::string outputName = outputInfo != nullptr ? outputInfo->connectorName : std::string{};
     std::unordered_map<std::string, WidgetSettingValue> overrides;
-    if (wc != nullptr) {
-      overrides = wc->settings;
+    if (config != nullptr) {
+      overrides = config->settings;
       for (const auto& field : pluginEntry->entry->settings) {
         if (field.type != scripting::ManifestFieldType::StringMap) {
           continue;
         }
-        if (const auto tableIt = wc->tables.find(field.key); tableIt != wc->tables.end()) {
+        if (const auto tableIt = config->tables.find(field.key); tableIt != config->tables.end()) {
           overrides.insert_or_assign(field.key, tableIt->second);
         }
       }

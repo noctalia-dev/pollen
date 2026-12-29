@@ -48,6 +48,7 @@
 #include "shell/wayland/file_drag.h"
 #include "shell/wayland/foreign_toplevels.h"
 #include "shell/wayland/shell_globals.h"
+#include "shell/workspace_layout/panel.h"
 #include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
 #include "system/process/process.h"
@@ -441,6 +442,9 @@ void Application::initPanelManagerAndPanels() {
       )
   );
   m_panelManager.registerPanel("tray-drawer", std::make_unique<TrayDrawerPanel>(m_trayService.get(), &m_configService));
+  m_panelManager.registerPanel(
+      "workspace-layout", std::make_unique<WorkspaceLayoutPanel>(m_desktopState, m_wayland, m_configService)
+  );
 }
 
 void Application::initNotificationAndOsd() {
@@ -546,6 +550,18 @@ void Application::initNotificationAndOsd() {
     m_lockKeysOsd.primeFromService(m_lockKeysService);
   }
   m_keyboardLayoutOsd.bindOverlay(m_osdOverlay);
+  m_desktopState.setSubmapChangeCallback([this](bool changed) {
+    m_bar.refresh();
+    if (changed) {
+      const auto name = m_desktopState.submap();
+      m_osdOverlay.show({
+          .kind = OsdKind::Submap,
+          .icon = "keyboard",
+          .value = name.empty() ? i18n::tr("workspace-layout.default-submap") : std::string(name),
+          .showProgress = false,
+      });
+    }
+  });
 
   m_mediaOsd.bindOverlay(m_osdOverlay);
   m_privacyOsd.bindOverlay(m_osdOverlay);

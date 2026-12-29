@@ -18,6 +18,18 @@
 class ForeignToplevels;
 
 namespace umbriel {
+  enum class WorkspaceMove { Window, Column };
+  enum class LayoutAction {
+    MoreMasters,
+    FewerMasters,
+    CenterColumn,
+    ToggleFloating,
+    TogglePinned,
+    ToggleFullscreen,
+    ToggleMaximize,
+    CenterWindow
+  };
+
   class DesktopState {
   public:
     using ChangeCallback = std::function<void()>;
@@ -34,10 +46,19 @@ namespace umbriel {
     void setToplevelChangeCallback(ChangeCallback callback);
     void setOverviewChangeCallback(ChangeCallback callback) { m_overviewChangeCallback = std::move(callback); }
     void setKeyboardLayoutChangeCallback(ChangeCallback callback) { m_keyboardChangeCallback = std::move(callback); }
+    void setSubmapChangeCallback(std::function<void(bool)> callback) { m_submapChangeCallback = std::move(callback); }
 
     const WaylandOutput* preferredInteractiveOutputInfo() const;
     wl_output* preferredInteractiveOutput() const;
     const std::vector<Workspace>& workspaces(wl_output* output) const;
+    const Workspace* focusedWorkspace() const;
+    const Window* workspaceWindow() const;
+    std::string_view submap() const { return m_submap ? std::string_view(*m_submap) : std::string_view{}; }
+    bool setWorkspaceLayout(Layout layout) const;
+    bool cycleWorkspaceLayout(bool forward) const;
+    bool runLayoutAction(LayoutAction command) const;
+    bool setPrimaryExtent(double fraction) const;
+    bool moveToWorkspace(wl_output* output, const Workspace& workspace, WorkspaceMove target) const;
     bool activateWorkspace(wl_output* output, const Workspace& workspace) const;
     bool hasVisibleScratchpad(wl_output* output = nullptr) const;
     const std::optional<std::string>& focusedWindowId() const noexcept { return m_focusedWindowId; }
@@ -75,11 +96,13 @@ namespace umbriel {
     std::vector<WindowEntry> m_windows;
     std::optional<std::string> m_focusedWindowId;
     std::optional<KeyboardLayoutState> m_keyboardLayout;
+    std::optional<std::string> m_submap;
     std::optional<bool> m_overviewOpen;
     ChangeCallback m_workspaceChangeCallback;
     ChangeCallback m_toplevelChangeCallback;
     ChangeCallback m_overviewChangeCallback;
     ChangeCallback m_keyboardChangeCallback;
+    std::function<void(bool)> m_submapChangeCallback;
     bool m_toplevelNotifyPending = false;
     std::shared_ptr<int> m_lifetime = std::make_shared<int>();
   };

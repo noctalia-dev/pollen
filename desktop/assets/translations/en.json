@@ -143,19 +143,19 @@
       },
       "recorder": {
         "cancel": "Cancel",
-        "idle": "Screen Recorder",
+        "idle": "Screen recorder",
         "left": "Left-click",
         "pause": "Pause",
         "paused": "Recording paused",
         "recording": "Recording",
-        "replaying": "Instant Replay",
-        "replay-blocked": "Stop recording to start Instant Replay.",
-        "recording-blocked": "Stop Instant Replay to record the screen.",
+        "replaying": "Instant replay",
+        "replay-blocked": "Stop recording to start instant replay.",
+        "recording-blocked": "Stop instant replay to record the screen.",
         "replay-save": "Save clip",
         "replay-saving": "Saving clip…",
-        "replay-start": "Start Instant Replay",
-        "replay-stop": "Stop Instant Replay",
-        "replay-stopping": "Stopping Instant Replay…",
+        "replay-start": "Start instant replay",
+        "replay-stop": "Stop instant replay",
+        "replay-stopping": "Stopping instant replay…",
         "stop-short": "Stop",
         "resume": "Resume",
         "right": "Right-click",
@@ -1045,7 +1045,7 @@
       "network-connect-failed-title": "Could not connect to {ssid}",
       "recording-failed": "Screen recording failed",
       "recording-saved": "Screen recording saved",
-      "replay-failed": "Instant Replay failed",
+      "replay-failed": "Instant replay failed",
       "replay-saved": "Replay saved",
       "session-bus-unavailable": "Session bus unavailable"
     }
@@ -1467,7 +1467,7 @@
         "control-center": "Control center",
         "custom-button": "Custom button",
         "dock": "Dock",
-        "instant-replay": "Instant Replay",
+        "instant-replay": "Instant replay",
         "keyboard-layout": "Keyboard layout",
         "launcher": "Launcher",
         "lock-keys": "Lock keys",
@@ -1477,7 +1477,7 @@
         "notifications": "Notifications",
         "power-profile": "Power profile",
         "privacy": "Privacy",
-        "screen-recorder": "Screen Recorder",
+        "screen-recorder": "Screen recorder",
         "screenshot": "Screenshot",
         "session": "Session",
         "settings": "Settings",
@@ -1489,6 +1489,7 @@
         "volume": "Volume",
         "wallpaper": "Wallpaper",
         "weather": "Weather",
+        "workspace-layout": "Workspace layout",
         "workspaces": "Workspaces"
       },
       "actions": {
@@ -1890,16 +1891,16 @@
             "label": "Save replay"
           },
           "replay-start": {
-            "description": "Choose a source and start Instant Replay",
-            "label": "Start Instant Replay"
+            "description": "Choose a source and start instant replay",
+            "label": "Start instant replay"
           },
           "replay-stop": {
-            "description": "Stop Instant Replay without saving another clip",
-            "label": "Stop Instant Replay"
+            "description": "Stop instant replay without saving another clip",
+            "label": "Stop instant replay"
           },
           "replay-toggle": {
-            "description": "Start or stop Instant Replay",
-            "label": "Toggle Instant Replay"
+            "description": "Start or stop instant replay",
+            "label": "Toggle instant replay"
           },
           "screenshot-all": {
             "description": "Capture all monitors in one image",
@@ -2032,6 +2033,10 @@
           "workspace-cycle": {
             "description": "Switch to the adjacent workspace on the target monitor (stops at both ends)",
             "label": "Cycle workspaces"
+          },
+          "workspace-layout-cycle": {
+            "description": "Switch between layouts on the focused workspace",
+            "label": "Cycle workspace layouts"
           }
         }
       },
@@ -2627,6 +2632,14 @@
           "description": "Show text labels on workspaces",
           "label": "Show Labels"
         },
+        "show-layout-name": {
+          "description": "Show the layout name on horizontal bars when no submap is active",
+          "label": "Show Layout Name"
+        },
+        "show-workspace-name": {
+          "description": "Show the focused workspace name on horizontal bars",
+          "label": "Show Workspace Name"
+        },
         "show-num-lock": {
           "description": "Show Num Lock state",
           "label": "Show Num Lock"
@@ -2946,6 +2959,30 @@
       "sort-random": "Shuffle",
       "title": "Wallpaper"
     }
+  },
+  "workspace-layout": {
+    "center-column": "Center column",
+    "center-window": "Center floating window",
+    "default-submap": "Default shortcuts",
+    "dwindle": "Dwindle",
+    "extent": "Size",
+    "failed": "Umbriel couldn’t apply that change.",
+    "fewer-masters": "Move a master window to the stack",
+    "float": "Toggle floating",
+    "fullscreen": "Toggle fullscreen",
+    "master": "Master",
+    "masters": "Master windows",
+    "maximize": "Toggle maximize",
+    "minimize": "Minimize",
+    "more-masters": "Move a stacked window to master",
+    "move-column": "Move column here",
+    "move-window": "Move window here",
+    "no-window": "No focused window",
+    "no-workspace": "No focused workspace",
+    "pin": "Toggle pin",
+    "scrolling": "Scrolling",
+    "stacking": "Stacking",
+    "workspaces": "Workspaces"
   },
   "weather": {
     "conditions": {
