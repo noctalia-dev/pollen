@@ -132,8 +132,34 @@ namespace shell::dock {
     };
   }
 
+  Vec2 PreviewGrid::position(std::size_t index) const {
+    const float pitchX = cardWidth + Style::spaceSm;
+    const float pitchY = cardHeight + Style::spaceSm;
+    if (flow == PreviewFlow::Rows) {
+      const auto column = index % columns;
+      const auto rowCount = std::min(columns, count - (index - column));
+      const float inset = static_cast<float>(columns - rowCount) * .5F;
+      return {std::round((inset + static_cast<float>(column)) * pitchX), static_cast<float>(index / columns) * pitchY};
+    }
+
+    // Fill the tallest columns nearest the bar. Center each shorter column vertically.
+    const auto rows = 1 + (count - 1) / columns;
+    const auto fullColumns = 1 + (count - 1) % columns;
+    const auto fullCount = fullColumns * rows;
+    const bool shorter = index >= fullCount;
+    const auto offset = shorter ? index - fullCount : index;
+    const auto length = shorter ? rows - 1 : rows;
+    auto column = (shorter ? fullColumns : 0) + offset / length;
+    if (flow == PreviewFlow::ColumnsFromRight) {
+      column = columns - 1 - column;
+    }
+    const float row = static_cast<float>(offset % length) + (shorter ? .5F : 0.F);
+    return {static_cast<float>(column) * pitchX, std::round(row * pitchY)};
+  }
+
   PreviewGrid previewGrid(
-      std::size_t count, float width, float height, float aspect, pollen::desktop::ipc::dock::PreviewSize size
+      std::size_t count, float width, float height, float aspect, pollen::desktop::ipc::dock::PreviewSize size,
+      PreviewFlow flow
   ) {
     using pollen::desktop::ipc::dock::PreviewSize;
     constexpr float gap = Style::spaceSm;
@@ -143,20 +169,29 @@ namespace shell::dock {
     const float imageHeight = size == PreviewSize::Small ? 100.F : size == PreviewSize::Large ? 180.F : 136.F;
     const float cardHeight = std::min(height - 2 * gap, imageHeight + PreviewGrid::headerHeight + gap);
     const float target = std::max(152.F, std::round(imageHeight * std::clamp(aspect, 1.15F, 1.8F)) + 2 * gap);
-    // Keep the popup close to its icon on wide displays. Grow beyond four columns
-    // only when the extra space saves scrolling (see dock_geometry_test).
-    constexpr std::size_t preferredColumns = 4;
+    // Prefer four previews along the bar. Use more space when it saves scrolling.
+    constexpr std::size_t preferred = 4;
     const auto fit = [](float extent, float cell) {
       return std::max<std::size_t>(1, static_cast<std::size_t>((extent - gap) / (cell + gap)));
     };
     const auto divideUp = [count](std::size_t slots) { return 1 + (count - 1) / slots; };
-    const auto capacity = std::min(fit(width, target), std::max(preferredColumns, divideUp(fit(height, cardHeight))));
-    const auto rows = divideUp(capacity);
-    const auto columns = divideUp(rows);
+    const auto maxColumns = fit(width, target);
+    const auto maxRows = fit(height, cardHeight);
+    std::size_t columns;
+    std::size_t rows;
+    if (flow == PreviewFlow::Rows) {
+      rows = divideUp(std::min(maxColumns, std::max(preferred, divideUp(maxRows))));
+      columns = divideUp(rows);
+    } else {
+      columns = std::min(maxColumns, divideUp(std::min(preferred, maxRows)));
+      rows = divideUp(columns);
+    }
     const float contentHeight = static_cast<float>(rows) * (cardHeight + gap) - gap;
     const float gutter = contentHeight + 2 * gap > height ? Style::scrollbarWidth + Style::scrollbarGap : 0.F;
     const float cardWidth = std::min(target, std::floor((width - gap - gutter) / static_cast<float>(columns)) - gap);
     return {
+        flow,
+        count,
         columns,
         cardWidth,
         cardHeight,

@@ -30,6 +30,24 @@ int main() {
   TEST_CHECK(grid.columns == 2 && grid.height > row.height && grid.width < row.width);
   const auto wideGrid = previewGrid(7, 2560, 1440, 1.8F, PreviewSize::Large);
   TEST_CHECK(wideGrid.columns == 4 && wideGrid.contentHeight < wideGrid.height);
+  TEST_CHECK(wideGrid.position(4).x * 2 == wideGrid.position(1).x && wideGrid.position(4).y > 0);
+  const auto left = previewGrid(7, 2560, 1440, 1.8F, PreviewSize::Large, PreviewFlow::ColumnsFromLeft);
+  const auto right = previewGrid(7, 2560, 1440, 1.8F, PreviewSize::Large, PreviewFlow::ColumnsFromRight);
+  TEST_CHECK(left.columns == 2 && left.contentHeight < left.height && left.width < wideGrid.width);
+  TEST_CHECK(left.position(3).x == 0 && left.position(3).y + left.cardHeight == left.contentHeight);
+  TEST_CHECK(left.position(4).x > 0 && left.position(4).y * 2 == left.position(1).y);
+  TEST_CHECK(left.position(6).y + left.cardHeight + left.position(4).y == left.contentHeight);
+  for (std::size_t i = 0; i < left.count; ++i) {
+    TEST_CHECK(left.position(i).x + right.position(i).x == left.position(4).x);
+    TEST_CHECK(left.position(i).y == right.position(i).y);
+  }
+  const auto column = previewGrid(4, 1280, 800, 1.8F, PreviewSize::Medium, PreviewFlow::ColumnsFromRight);
+  TEST_CHECK(column.columns == 1 && column.position(3).y + column.cardHeight == column.contentHeight);
+  const auto shortGrid = previewGrid(7, 1200, 780, 1.8F, PreviewSize::Large, PreviewFlow::ColumnsFromLeft);
+  TEST_CHECK(shortGrid.columns == 3 && shortGrid.contentHeight < shortGrid.height);
+  TEST_CHECK(shortGrid.position(3).y == shortGrid.position(5).y && shortGrid.position(3).x < shortGrid.position(5).x);
+  const auto overflow = previewGrid(7, 720, 600, 1.8F, PreviewSize::Large, PreviewFlow::ColumnsFromRight);
+  TEST_CHECK(overflow.columns == 2 && overflow.contentHeight > overflow.height && overflow.width <= 720);
   const auto balanced = previewGrid(5, 2560, 1440, 1.8F, PreviewSize::Medium);
   TEST_CHECK(balanced.columns == 3 && balanced.height == grid.height);
   const auto shortDisplay = previewGrid(10, 1920, 400, 1.75F, PreviewSize::Medium);

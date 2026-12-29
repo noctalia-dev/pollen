@@ -68,7 +68,13 @@ namespace shell::dock {
 
     bool open(InputArea& area, const LayerSurface& parent, const WaylandOutput& output) {
       auto cfg = tooltip::anchorConfig(&area);
-      const bool vertical = cfg.anchor == XDG_POSITIONER_ANCHOR_LEFT || cfg.anchor == XDG_POSITIONER_ANCHOR_RIGHT;
+      auto flow = PreviewFlow::Rows;
+      if (cfg.anchor == XDG_POSITIONER_ANCHOR_RIGHT) {
+        flow = PreviewFlow::ColumnsFromLeft;
+      } else if (cfg.anchor == XDG_POSITIONER_ANCHOR_LEFT) {
+        flow = PreviewFlow::ColumnsFromRight;
+      }
+      const bool vertical = flow != PreviewFlow::Rows;
       const float width = static_cast<float>(output.effectiveLogicalWidth())
           - (vertical ? static_cast<float>(parent.width()) : 0.F)
           - 2 * Style::spaceSm;
@@ -82,7 +88,7 @@ namespace shell::dock {
           aspect = std::max(aspect, static_cast<float>(win.width) / static_cast<float>(win.height));
         }
       }
-      grid = previewGrid(members().size(), width, height, aspect, owner.m_options.previewSize);
+      grid = previewGrid(members().size(), width, height, aspect, owner.m_options.previewSize, flow);
       if (!grid.columns) {
         return false;
       }
@@ -149,11 +155,8 @@ namespace shell::dock {
       cards.resize(members().size());
       for (std::size_t i = 0; i < cards.size(); ++i) {
         auto& card = cards[i];
-        const auto column = i % grid.columns;
-        const auto rowCount = std::min(grid.columns, cards.size() - (i - column));
-        const auto inset = static_cast<float>(grid.columns - rowCount) * .5F;
-        const float x = std::round((inset + static_cast<float>(column)) * (grid.cardWidth + kGap));
-        card.y = static_cast<float>(i / grid.columns) * (grid.cardHeight + kGap);
+        const auto [x, y] = grid.position(i);
+        card.y = y;
         auto box = ui::box({.styleRadius = Style::radiusMd, .width = grid.cardWidth, .height = grid.cardHeight});
         box->setPosition(x, card.y);
         auto* icon = art.add(

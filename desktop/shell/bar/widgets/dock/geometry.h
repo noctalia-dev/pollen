@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/core/mat3.h"
 #include "shell/bar/widgets/dock/options.h"
 
 #include <optional>
@@ -60,18 +61,26 @@ namespace shell::dock {
   };
   SpanState interpolateSpan(std::optional<SpanState> from, SpanState target, float progress);
 
+  enum class PreviewFlow { Rows, ColumnsFromLeft, ColumnsFromRight };
+
   struct PreviewGrid {
     static constexpr float headerHeight = 36.F;
+    PreviewFlow flow;
+    std::size_t count;
     std::size_t columns;
     float cardWidth;
     float cardHeight;
     float contentHeight;
     float width;
     float height;
+
+    Vec2 position(std::size_t index) const;
   };
 
-  PreviewGrid
-  previewGrid(std::size_t count, float width, float height, float aspect, pollen::desktop::ipc::dock::PreviewSize size);
+  PreviewGrid previewGrid(
+      std::size_t count, float width, float height, float aspect, pollen::desktop::ipc::dock::PreviewSize size,
+      PreviewFlow flow = PreviewFlow::Rows
+  );
 
   struct Viewport {
     float width;

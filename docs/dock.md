@@ -24,7 +24,7 @@ Release outside the dock to cancel. Only pinned icons move. The [launcher](apps.
 
 Hover over an app to see its open windows. Click a preview to switch to that window or restore it. Click **×** beside the title to close just that window.
 
-The dock normally shows up to four previews per row. Larger groups wrap into a grid and use extra columns when that saves scrolling. Scroll to see any windows that don’t fit.
+Previews follow the dock’s edge. Top and bottom docks show rows. Left and right docks fill the column nearest the dock first, then add columns toward the center of the screen. Previews usually wrap after four windows. Scroll to see any windows that don’t fit.
 
 Previews update while you’re looking at them. If a window can’t be captured, you can still use its title to pick it.
 
