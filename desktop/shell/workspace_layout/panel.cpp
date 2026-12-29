@@ -48,6 +48,7 @@ void WorkspaceLayoutPanel::create() {
   m_rows.clear();
   const float gap = scaled(Style::spaceSm);
   const TextFont heading{.size = scaled(Style::fontSizeBody), .weight = FontWeight::SemiBold};
+  const TextFont headerValue{.size = heading.size};
   auto rootLayout = ui::row({.out = &m_rootLayout, .align = FlexAlign::Stretch, .gap = scaled(Style::panelPadding)});
   auto pane = [&](ScrollView** view, std::unique_ptr<Flex> header) {
     header->setMinHeight(scaled(Style::controlHeightSm));
@@ -72,7 +73,7 @@ void WorkspaceLayoutPanel::create() {
           ui::label({.text = i18n::tr("settings.widgets.names.workspace-layout"), .font = heading}),
           ui::label(
               {.out = &m_target,
-               .font = {.size = scaled(Style::fontSizeCaption)},
+               .font = headerValue,
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .textAlign = TextAlign::End,
                .ellipsize = TextEllipsize::End,
@@ -86,11 +87,7 @@ void WorkspaceLayoutPanel::create() {
       ui::row(
           {.align = FlexAlign::Center, .gap = gap},
           ui::label({.text = i18n::tr("workspace-layout.workspaces"), .font = heading, .flexGrow = 1.0F}),
-          ui::label(
-              {.out = &m_count,
-               .font = {.size = scaled(Style::fontSizeCaption)},
-               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
-          )
+          ui::label({.out = &m_count, .font = headerValue, .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)})
       )
   );
   m_workspaces->content()->setGap(scaled(Style::spaceXs));
