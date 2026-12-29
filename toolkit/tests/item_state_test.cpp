@@ -26,6 +26,27 @@ namespace {
     TEST_CHECK(fill(*ghost).a == 1.0F && ghost->label()->color().a == 1.0F);
   }
 
+  // Off tracks are neutral already, so disabled must differ by more than a fade.
+  void disabledTogglesAreHollow(const Palette& colors) {
+    for (const bool checked : {false, true}) {
+      auto toggle = ui::toggle({.checked = checked, .enabled = false});
+      std::vector<const RectNode*> rects;
+      for (const auto& child : toggle->children()) {
+        if (const auto* rect = dynamic_cast<const RectNode*>(child.get())) {
+          rects.push_back(rect);
+        }
+      }
+      TEST_CHECK(rects.size() == 2);
+      const auto& track = rects.front()->style();
+      const auto& thumb = rects.back()->style();
+      const Color& accent = checked ? colors.primary : colors.outlineVariant;
+      const Color faded = lerpColor(accent, colors.surface, 1.0F - Style::disabledAlpha);
+      TEST_CHECK(track.fill.a == 0.0F && track.border == faded && thumb.fill == faded);
+      toggle->setEnabled(true);
+      TEST_CHECK(track.fill == accent && thumb.fill == colors.onPrimary);
+    }
+  }
+
   void checkOpaque(const Node& node) {
     const auto solid = [](const Color& color) { return color.a == 0.0F || color.a == 1.0F; };
     TEST_CHECK(node.opacity() == 1.0F);
@@ -254,6 +275,7 @@ int main() {
   setPalette(colors);
   controlsFollowRounding();
   disabledButtonsStayOpaque(colors);
+  disabledTogglesAreHollow(colors);
   disabledControlsStayOpaque(colors);
   mixedRow(colors);
   cardStates();

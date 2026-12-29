@@ -188,9 +188,10 @@ void Toggle::applyAnimatedState(float t) {
   const Color trackColor = lerpColor(
       track(ColorRole::OutlineVariant, ColorRole::OnSurface), track(ColorRole::Primary, ColorRole::OnPrimary), t
   );
-  const Color thumbColor = track(ColorRole::OnPrimary, ColorRole::OnPrimary);
+  // Hollow when disabled: a faded off track alone reads as a regular off track.
+  const Color thumbColor = m_enabled ? track(ColorRole::OnPrimary, ColorRole::OnPrimary) : trackColor;
   const float thumbX = m_inset + m_travel * (Style::rtl() ? 1.0F - t : t);
-  setFill(trackColor);
+  setFill(m_enabled ? trackColor : clearColor());
   setBorder(
       focused ? focusRingColorSpec() : fixedColorSpec(trackColor),
       (focused ? Style::focusRingWidth : Style::borderWidth) * m_scale
