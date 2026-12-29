@@ -18,7 +18,7 @@ Use the arrow keys to choose an action and press **Enter**, or press the shortcu
 
 Choose **Pollen** on the login screen to start the desktop and save compositor settings. **Umbriel** starts the compositor on its own.
 
-Pollen’s sign-in screen requires `pollen-login` and a matching version of Umbriel. You can also start the Pollen desktop from another display manager.
+You can start Pollen from your current display manager. To use Pollen’s sign-in screen at boot, [install Pollen Greeter](https://github.com/noctalia-dev/pollen/blob/main/greeter/README.md#installation) with `pollen-login` and a matching version of Umbriel.
 
 Pollen Greeter remembers the session you last signed in to for each listed account. To switch desktops, choose another session before signing in. **Other User** uses the computer’s default and doesn’t remember your choice.
 
