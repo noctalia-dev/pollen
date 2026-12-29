@@ -9,6 +9,8 @@
 
 namespace pollen::umbriel {
   namespace {
+    ipc::Deadline deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(1); }
+
     Result
     populate(Model& model, const Json& base, const Json& saved, bool editable, const std::vector<Monitor>& outputs) {
       model.state.discard(Storage::Compositor);
@@ -95,7 +97,8 @@ namespace pollen::umbriel {
     }
   } // namespace
 
-  ipc::Deadline deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(1); }
+  // Umbriel replies to a write after applying it. A modeset can outlast the normal query timeout.
+  ipc::Deadline writeDeadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(5); }
 
   bool Store::matchesDisplays(const Snapshot& snapshot) const {
     return snapshot.socket == m_socket
@@ -252,7 +255,7 @@ namespace pollen::umbriel {
             return result;
           }
           if (!set.empty() || !unset.empty()) {
-            auto result = ipc::configOverrides(m_socket, set, unset, deadline());
+            auto result = ipc::configOverrides(m_socket, set, unset, writeDeadline());
             if (!result) {
               return std::unexpected(result.error());
             }

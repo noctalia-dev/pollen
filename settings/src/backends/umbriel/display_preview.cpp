@@ -12,12 +12,11 @@ namespace pollen::umbriel {
       logError("Umbriel display preview: {}", error);
       return std::unexpected(Error::Failed);
     };
-    if (!m_store.writable()
-        || !model.displayDirty()
-        || model.displayPreviewing()
-        || m_id
-        || model.displayLayout().empty()) {
+    if (!m_store.writable() || !model.displayDirty() || model.displayPreviewing() || m_id) {
       return fail("Display preview unavailable");
+    }
+    if (model.displayLayout().empty()) {
+      return std::unexpected(Error::NoDisplay);
     }
     auto snapshot = Store::read(true);
     if (!snapshot) {
@@ -48,13 +47,26 @@ namespace pollen::umbriel {
     if (auto result = changes(before, after, before, set, unset); !result) {
       return fail(result.error());
     }
-    auto preview = ipc::previewOutputs(snapshot->socket, set, unset, deadline());
+    const auto until = writeDeadline();
+    auto preview = ipc::previewOutputs(snapshot->socket, set, unset, until);
     if (!preview) {
       if (preview.error() == "unknown command: output-preview") {
         return std::unexpected(Error::Unsupported);
       }
       if (preview.error() == "an output preview is already active") {
         return std::unexpected(Error::Busy);
+      }
+      if (preview.error() == "at least one display must remain on") {
+        return std::unexpected(Error::NoDisplay);
+      }
+      if (preview.error() == "failed to apply the output preview") {
+        return std::unexpected(Error::Rejected);
+      }
+      if (preview.error() == "failed to restore the previous output layout") {
+        return std::unexpected(Error::RollbackFailed);
+      }
+      if (std::chrono::steady_clock::now() >= until) {
+        return std::unexpected(Error::TimedOut);
       }
       return fail(preview.error());
     }
@@ -80,7 +92,7 @@ namespace pollen::umbriel {
     if (!model.displayPreviewing() || !m_id) {
       return std::unexpected("No display preview to keep");
     }
-    if (auto result = ipc::confirmOutputs(m_socket, *m_id, deadline()); !result) {
+    if (auto result = ipc::confirmOutputs(m_socket, *m_id, writeDeadline()); !result) {
       return std::unexpected(result.error());
     }
     m_id.reset();
@@ -101,7 +113,7 @@ namespace pollen::umbriel {
     if (!m_id) {
       return {};
     }
-    auto result = ipc::revertOutputs(m_socket, *m_id, deadline());
+    auto result = ipc::revertOutputs(m_socket, *m_id, writeDeadline());
     m_id.reset();
     // Timeout, hotplug and reload can all end a preview before the dialog closes.
     if (!result && result.error() != "unknown output preview") {

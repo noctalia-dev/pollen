@@ -10,7 +10,17 @@ namespace pollen::umbriel {
   class Store;
   class DisplayPreview {
   public:
-    enum class Error { RuntimeConflict, Outdated, Unsupported, Busy, Failed };
+    enum class Error {
+      RuntimeConflict,
+      Outdated,
+      Unsupported,
+      Busy,
+      NoDisplay,
+      Rejected,
+      TimedOut,
+      RollbackFailed,
+      Failed
+    };
     explicit DisplayPreview(Store& store) : m_store(store) {}
     DisplayPreview(const DisplayPreview&) = delete;
     DisplayPreview& operator=(const DisplayPreview&) = delete;

@@ -10,7 +10,7 @@
 namespace pollen::umbriel {
   using Result = SettingsState::SaveResult;
   using Json = nlohmann::json;
-  std::chrono::steady_clock::time_point deadline();
+  std::chrono::steady_clock::time_point writeDeadline();
 
   class Store {
   public:

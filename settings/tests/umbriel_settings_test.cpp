@@ -8,6 +8,7 @@
 #include "test_check.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <glib.h>
@@ -40,7 +41,7 @@ namespace {
     Peer(const Peer&) = delete;
     Peer& operator=(const Peer&) = delete;
 
-    Json request(const Json& reply) const {
+    Json request(const Json& reply, std::chrono::milliseconds delay = {}) const {
       pollfd fd{.fd = m_fd, .events = POLLIN};
       TEST_CHECK(poll(&fd, 1, 2000) == 1);
       const int client = accept(m_fd, nullptr, nullptr);
@@ -52,8 +53,9 @@ namespace {
         TEST_CHECK(n > 0);
         input.append(buffer, static_cast<std::size_t>(n));
       }
+      std::this_thread::sleep_for(delay);
       const auto line = reply.dump() + "\n";
-      TEST_CHECK(write(client, line.data(), line.size()) == static_cast<ssize_t>(line.size()));
+      TEST_CHECK(send(client, line.data(), line.size(), MSG_NOSIGNAL) == static_cast<ssize_t>(line.size()));
       close(client);
       return Json::parse(input);
     }
@@ -716,7 +718,7 @@ namespace {
         }
       });
       TEST_CHECK(session.begin(model) == std::unexpected(error));
-      TEST_CHECK(!model.displayPreviewing() && model.displayDirty());
+      TEST_CHECK(!session.active() && !model.displayPreviewing() && model.displayDirty());
       TEST_CHECK(session.cancel());
     };
     const auto preview = [&](int id, const Json& set, const Json& unset = Json::array()) {
@@ -737,6 +739,27 @@ namespace {
       TEST_CHECK(session.cancel());
     };
 
+    // A rejected mode stays editable. Retrying a slow modeset must still obtain the ID needed to revert it.
+    const auto original = model.displays();
+    TEST_CHECK(model.set(setting("output.bit_depth"), std::string("10 bit")));
+    reject(Error::Rejected, {{"err", "failed to apply the output preview"}});
+    TEST_CHECK(model.displays() == original && model.get("output.bit_depth") == Value{"10 bit"});
+    {
+      std::jthread server([&] {
+        inventory();
+        const auto request =
+            peer.request({{"ok", {{"id", 40}, {"timeout_ms", 15000}}}}, std::chrono::milliseconds(1200));
+        TEST_CHECK(request.at("cmd") == "output-preview");
+        TEST_CHECK((request.at("set") == Json{{"output.DP-1.bit_depth", 10}}));
+        TEST_CHECK((peer.request({{"ok", nullptr}}) == Json{{"cmd", "output-revert"}, {"id", 40}}));
+      });
+      TEST_CHECK(session.begin(model) == std::chrono::seconds(15));
+      TEST_CHECK(session.active() && model.displayPreviewing() && model.displays() == original);
+      model.revertDisplays();
+      TEST_CHECK(session.cancel() && !session.active() && !model.displayDirty());
+      TEST_CHECK(model.get("output.bit_depth") == Value{"8 bit"} && saved.empty());
+    }
+
     TEST_CHECK(model.set(setting("output.scale"), 113));
     runtime["output"]["DP-1"]["scale"] = 1.2;
     reject(Error::RuntimeConflict);
@@ -746,6 +769,8 @@ namespace {
     peer.outputs[0]["scale"] = 1.0;
     reject(Error::Unsupported, {{"err", "unknown command: output-preview"}});
     reject(Error::Busy, {{"err", "an output preview is already active"}});
+    reject(Error::NoDisplay, {{"err", "at least one display must remain on"}});
+    reject(Error::RollbackFailed, {{"err", "failed to restore the previous output layout"}});
     reject(Error::Failed, {{"err", "bad mode"}});
     reject(Error::Failed, {{"ok", {{"id", 1}, {"timeout_ms", -1}}}});
     const auto& scanout = setting("output.direct_scanout");
@@ -763,6 +788,18 @@ namespace {
     TEST_CHECK(saved.empty() && runtime.at("layout").at("gap") == 9);
     TEST_CHECK(model.get("output.scale") == Value{100});
     TEST_CHECK(model.get(scanout) == Value{true} && model.get(tearing) == Value{false});
+
+    // A failed automatic rollback must reach Settings even when its timer fires second.
+    TEST_CHECK(model.set(setting("output.scale"), 150));
+    preview(51, {{"output.DP-1.scale", 1.5}});
+    {
+      std::jthread server([&] {
+        const auto request = peer.request({{"err", "failed to restore the previous output layout"}});
+        TEST_CHECK((request == Json{{"cmd", "output-revert"}, {"id", 51}}));
+      });
+      model.revertDisplays();
+      TEST_CHECK(!session.cancel() && !session.active() && !model.displayPreviewing());
+    }
 
     // Drag the second screen left, keep it, then immediately put it back on the right.
     model.selectDisplay(1);

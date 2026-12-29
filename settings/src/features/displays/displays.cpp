@@ -227,6 +227,18 @@ namespace pollen {
       case Error::Busy:
         m_host.feedback(i18n::tr("settings.displays.preview-busy"), Notice::Warning);
         break;
+      case Error::NoDisplay:
+        m_host.feedback(i18n::tr("settings.displays.keep-one"), Notice::Warning);
+        break;
+      case Error::Rejected:
+        m_host.feedback(i18n::tr("settings.displays.preview-rejected"), Notice::Error);
+        break;
+      case Error::TimedOut:
+        m_host.feedback(i18n::tr("settings.displays.preview-no-reply"), Notice::Error);
+        break;
+      case Error::RollbackFailed:
+        m_host.feedback(i18n::tr("settings.displays.rollback-failed"), Notice::Error);
+        break;
       case Error::Failed:
         m_host.feedback(i18n::tr("settings.displays.preview-failed"), Notice::Error);
         break;
