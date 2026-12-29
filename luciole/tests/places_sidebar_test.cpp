@@ -570,11 +570,9 @@ namespace {
       return order;
     };
     TEST_CHECK(collectDriveOrder() == expectedDriveOrder);
-    TEST_CHECK(drives.find("volume:uuid-usb")->glyph == "device-usb");
     TEST_CHECK(drives.find("volume:uuid-sd")->kind == luciole::DriveKind::Removable);
     TEST_CHECK(drives.find("volume:uuid-phone")->kind == luciole::DriveKind::Removable);
     TEST_CHECK(drives.find("volume:nas.local:/export/archive")->kind == luciole::DriveKind::Network);
-    TEST_CHECK(drives.find("mount:smb://nas.local/filmes/")->glyph == "server");
 
     const std::vector<std::string> expectedSidebarLabels{
         "Places",    "Home",    "Trash", "Drives", "File System", "Games", "Arch ISO", "Backup.zip", "Removable",

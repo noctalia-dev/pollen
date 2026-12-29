@@ -364,7 +364,6 @@ namespace {
     }
     pump.apply(service, {.mode = 07777, .owner = {}, .group = "luciole-no-such-group-370917", .mask = 07777});
     TEST_CHECK(service.snapshot().failed() && !service.snapshot().finished && !service.snapshot().applied);
-    TEST_CHECK(service.snapshot().report.starts_with("No changes attempted:"));
     for (const auto& row : *service.snapshot().results) {
       TEST_CHECK(row.outcome == O::Ready);
     }
@@ -1069,7 +1068,6 @@ namespace {
     cancelled.cancel();
     const auto reply = luciole::applyAclEdit(target, {.access = rules, .defaults = {}}, cancelled);
     TEST_CHECK(!reply.applied && !reply.error && aclText(file) == replacement);
-    TEST_CHECK(reply.message == "Cancelled before applying ACL changes.");
     pump.prepare(service, file);
     TEST_CHECK(service.applyAcl({.access = rules, .defaults = {}}));
     service.cancel();

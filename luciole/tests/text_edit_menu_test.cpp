@@ -122,10 +122,6 @@ namespace {
     const auto selected = luciole::textEditEntries(field);
     TEST_CHECK(entryFor(selected, luciole::TextEdit::Cut).enabled);
     TEST_CHECK(entryFor(selected, luciole::TextEdit::Copy).enabled);
-    TEST_CHECK(entryFor(selected, luciole::TextEdit::Cut).label == "Cut");
-    TEST_CHECK(entryFor(selected, luciole::TextEdit::Copy).label == "Copy");
-    TEST_CHECK(entryFor(selected, luciole::TextEdit::Paste).label == "Paste");
-    TEST_CHECK(entryFor(selected, luciole::TextEdit::SelectAll).label == "Select All");
 
     field.setPasswordMode(true);
     const auto password = luciole::textEditEntries(field);

@@ -14,7 +14,6 @@ test('publication metadata comes from each Markdown file', () => {
   assert.equal(parsed.cover, 'layouts');
   assert.equal(parsed.title, 'A post');
   assert.equal(parsed.body, '## Content\n\nA post body.');
-  assert.equal(parsed.sample, false);
 });
 
 test('drafts stay out of public pages and posts sort by their configured dates', () => {

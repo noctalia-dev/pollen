@@ -132,7 +132,7 @@ namespace {
   }
 
   std::vector<std::uint8_t> buildIcoMultiEntry() {
-    // Two entries: 1x1 16bpp, then 1x1 32bpp PNG. The decoder should pick 32bpp.
+    // Two entries of equal size: 16bpp BMP, then 32bpp PNG. The decoder should pick 32bpp.
     std::vector<std::uint8_t> ico;
 
     // Build a small 1x1 BMP DIB for the 16bpp entry
@@ -141,25 +141,15 @@ namespace {
     const int andRow = 4;
     const int dibSize = dibHeaderSize + pixelRow + andRow;
 
-    const std::uint32_t pngOffset = 6 + 2 * 16;
-    const std::uint32_t bmpOffset = pngOffset + static_cast<std::uint32_t>(sizeof(kPng1x1));
+    const std::uint32_t bmpOffset = 6 + 2 * 16;
+    const std::uint32_t pngOffset = bmpOffset + static_cast<std::uint32_t>(dibSize);
 
     // ICONDIR
     writeU16LE(ico, 0);
     writeU16LE(ico, 1);
     writeU16LE(ico, 2);
 
-    // Entry 0: 1x1 32bpp PNG (should be selected)
-    ico.push_back(1);
-    ico.push_back(1);
-    ico.push_back(0);
-    ico.push_back(0);
-    writeU16LE(ico, 1);
-    writeU16LE(ico, 32);
-    writeU32LE(ico, static_cast<std::uint32_t>(sizeof(kPng1x1)));
-    writeU32LE(ico, pngOffset);
-
-    // Entry 1: 1x1 16bpp BMP (should not be selected)
+    // Entry 0: 1x1 16bpp BMP (should not be selected)
     ico.push_back(1);
     ico.push_back(1);
     ico.push_back(0);
@@ -169,10 +159,17 @@ namespace {
     writeU32LE(ico, static_cast<std::uint32_t>(dibSize));
     writeU32LE(ico, bmpOffset);
 
-    // PNG data
-    ico.insert(ico.end(), kPng1x1, kPng1x1 + sizeof(kPng1x1));
+    // Entry 1: 1x1 32bpp PNG (should be selected)
+    ico.push_back(1);
+    ico.push_back(1);
+    ico.push_back(0);
+    ico.push_back(0);
+    writeU16LE(ico, 1);
+    writeU16LE(ico, 32);
+    writeU32LE(ico, static_cast<std::uint32_t>(sizeof(kPng1x1)));
+    writeU32LE(ico, pngOffset);
 
-    // BMP DIB data (dummy)
+    // BMP DIB data: one black pixel
     std::size_t dibStart = ico.size();
     ico.resize(dibStart + dibSize, 0);
     // Fill BITMAPINFOHEADER
@@ -183,16 +180,10 @@ namespace {
     dib[12] = 1;  // biPlanes
     dib[14] = 16; // biBitCount
 
-    return ico;
-  }
+    // PNG data
+    ico.insert(ico.end(), kPng1x1, kPng1x1 + sizeof(kPng1x1));
 
-  void testPngSubImage() {
-    auto ico = buildIcoWithPng(1, 1);
-    auto result = codecs::decodeRasterImage(ico.data(), ico.size());
-    checkDecoded(result);
-    TEST_CHECK(result->width == 1);
-    TEST_CHECK(result->height == 1);
-    TEST_CHECK(result->rgba.size() == 4);
+    return ico;
   }
 
   void testBmpSubImage() {
@@ -252,8 +243,8 @@ namespace {
     auto ico = buildIcoMultiEntry();
     auto result = codecs::decodeRasterImage(ico.data(), ico.size());
     checkDecoded(result);
-    TEST_CHECK(result->width == 1);
-    TEST_CHECK(result->height == 1);
+    // The PNG's red pixel, not the BMP's black one.
+    TEST_CHECK(result->rgba == std::vector<std::uint8_t>{0xFF, 0x00, 0x00, 0xFF});
   }
 
   void testEmptyIco() {
@@ -295,12 +286,12 @@ namespace {
     // The actual decoded size comes from the embedded PNG (1x1), not the directory
     TEST_CHECK(result->width == 1);
     TEST_CHECK(result->height == 1);
+    TEST_CHECK(result->rgba.size() == 4);
   }
 
 } // namespace
 
 int main() {
-  testPngSubImage();
   testBmpSubImage();
   testBmpAlphaPreserved();
   testAndMask();

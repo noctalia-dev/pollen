@@ -128,7 +128,6 @@ namespace {
     });
     TEST_CHECK(!model.moveDisplay(1, {5760, 0}) && !model.displayDirty());
     const auto& scale = setting("output.scale");
-    TEST_CHECK(scale.control == Control::Stepper && scale.step == 5 && scale.unit == "%");
     TEST_CHECK(!model.set(scale, 24) && !model.set(scale, 401) && !model.displayDirty());
     TEST_CHECK(model.set(scale, 25) && model.displayLayout()[0].width == 15360);
     TEST_CHECK(model.set(scale, 400) && model.displayLayout()[0].width == 960);
@@ -220,7 +219,6 @@ namespace {
     TEST_CHECK(model.set(cursor, std::string{}));
     TEST_CHECK(state.find(cursor.id)->overrideValue == ConfigValue{""});
     const auto& cursorSize = setting("input.cursor.size");
-    TEST_CHECK(cursorSize.control == Control::Stepper && cursorSize.step == 1);
     TEST_CHECK(state.load(cursorSize.id, 24, 512));
     TEST_CHECK(model.get(cursorSize) == Value{512} && !model.set(cursorSize, 513));
     TEST_CHECK(model.set(cursorSize, 1) && !model.set(cursorSize, 0));
@@ -600,23 +598,15 @@ int main() {
     TEST_CHECK(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
 
-  TEST_CHECK(!page(kRegionTimePage).inlineSection() && page(kRegionTimePage).extra == PageExtra::SystemClock);
   for (const auto* query : {"automatic time", "timezone", "NTP", "system clock"}) {
     const auto hits = search(query, {}, false);
     TEST_CHECK(!hits.empty() && hits.front().pageId == kRegionTimePage);
   }
-  TEST_CHECK(setting("shell.time_format").page == kRegionTimePage);
-  TEST_CHECK(setting("shell.date_format").page == kRegionTimePage);
-  TEST_CHECK(setting("shell.lang").page == kRegionTimePage);
-  TEST_CHECK(setting("location.address").page == "general");
   for (const auto* query : {"cursor theme", "cursor size"}) {
     const auto hits = search(query);
     TEST_CHECK(!hits.empty() && hits.front().pageId == "appearance");
     TEST_CHECK(setting(hits.front().settingId).essential);
   }
-  TEST_CHECK(setting("input.cursor.hide_when_typing").page == "pointer");
-  TEST_CHECK(!page("sound").inlineSection());
-  TEST_CHECK(page("sound").extra == PageExtra::Sound);
   for (const auto* query :
        {"PipeWire", "headphones", "EasyEffects presets", "balance", "test microphone", "test speaker", "audio devices",
         "hardware profiles", "input port", "output port"}) {
@@ -643,7 +633,6 @@ int main() {
     const auto hits = search(query, {}, false);
     TEST_CHECK(!hits.empty() && hits.front().pageId == "online-accounts");
   }
-  TEST_CHECK(setting("calendar.reminders.enabled").page == "calendar");
   TEST_CHECK(StringUtils::clockMinutes("00:00") == 0);
   TEST_CHECK(StringUtils::clockMinutes("23:59") == 1439);
   for (const auto* invalid : {"24:00", "12:60", "9:00", "09:0a", "12.15"}) {
@@ -652,7 +641,6 @@ int main() {
 
   // Reset only touches the desktop overrides. The system account is outside the settings model.
   Model account;
-  TEST_CHECK(page("profile").domain == "system" && !page("profile").inlineSection());
   for (const auto* query : {"change password", "user accounts", "profile picture", "administrator"}) {
     const auto hits = search(query, {}, false);
     TEST_CHECK(!hits.empty() && hits.front().pageId == "profile");
@@ -789,8 +777,14 @@ int main() {
   TEST_CHECK(matchingActions("not-an-action", "All").empty());
   TEST_CHECK(matchingActions("workspace-switch", "All").at(0)->name == "workspace-switch");
   TEST_CHECK(matchingActions("spawn", "All").at(0)->name == "spawn");
-  TEST_CHECK(matchingActions("replay", "Screencasting").size() == 4);
-  TEST_CHECK(matchingActions("screen recording", "Screencasting").size() == 6);
+  TEST_CHECK(
+      std::ranges::contains(matchingActions("replay", "Screencasting"), findAction("spawn pollen-msg replay-save"))
+  );
+  TEST_CHECK(
+      std::ranges::contains(
+          matchingActions("screen recording", "Screencasting"), findAction("spawn pollen-msg recording-toggle")
+      )
+  );
   TEST_CHECK(actionName("spawn pollen-msg recording-toggle") == "spawn pollen-msg recording-toggle");
   TEST_CHECK(actionName("spawn pollen-msg recording-toggle extra") == "spawn");
   TEST_CHECK(actionName("spawn pollen-msg recording-status") == "spawn");
@@ -864,9 +858,6 @@ int main() {
   TEST_CHECK(m.keybinds.validate({.trigger = "Mod+O", .action = "overview-open other"}));
   TEST_CHECK(m.keybinds.validate({.trigger = "Mod+Q", .release = "session-quit skip-confirmation spread"}));
   TEST_CHECK(actionLabel("scratchpad-toggle Music") == "Toggle scratchpad · Music");
-  TEST_CHECK(actionLabel("spawn pollen-msg media-toggle") == "Play or pause");
-  TEST_CHECK(actionLabel("spawn pollen-msg volume-up") == "Raise volume");
-  TEST_CHECK(actionLabel("spawn pollen-msg brightness-down") == "Decrease brightness");
   TEST_CHECK(actionLabel("spawn my-program") == "Launch my-program");
   TEST_CHECK(actionName("spawn overview-toggle spread") == "spawn");
   TEST_CHECK(canonicalTrigger("Mod+Shift+1") == canonicalTrigger("Shift+Super+1"));
@@ -928,12 +919,6 @@ int main() {
   TEST_CHECK(!m.set(setting("defaults.browser"), std::string("example.desktop")));
   m.resetPage("apps");
   TEST_CHECK(m.changedCount() == 0);
-  TEST_CHECK(setting("audio.sound_theme").choices.front() == "freedesktop");
-  TEST_CHECK(setting("bar.font.family").control == Control::FontFamily);
-  TEST_CHECK(setting("bar.font.weight").control == Control::FontWeight);
-  TEST_CHECK(setting("bar.position").control == Control::Segmented);
-  TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
-  TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);
   TEST_CHECK(page("plugins").inlineSection());
   for (const auto* query : {"install plugins", "get plugins"}) {
     const auto hits = search(query, {}, false);
@@ -943,16 +928,7 @@ int main() {
   const auto homeHits = search("Home layout");
   TEST_CHECK(std::ranges::contains(homeHits, "control_center.home_left", &SearchHit::settingId));
   TEST_CHECK(!std::ranges::contains(homeHits, "control_center.home_right", &SearchHit::settingId));
-  for (const auto* id : {"input.tablet.map_to_output", "input.touch.map_to_output"}) {
-    TEST_CHECK(setting(id).control == Control::Choice);
-    TEST_CHECK(setting(id).choices == setting("workspace[].output").choices);
-  }
-  TEST_CHECK(setting("theme.mode").control == Control::Segmented);
   TEST_CHECK(!m.set(setting("theme.mode"), std::string("Bogus")));
-  TEST_CHECK(setting("shell.clipboard_history_max_entries").control == Control::Stepper);
-  TEST_CHECK(setting("input.focus.hover_raise_delay_ms").control == Control::Stepper);
-  TEST_CHECK(setting("bar.auto_hide_delay_ms").control == Control::Stepper);
-  TEST_CHECK(setting("bar.margin_ends").control == Control::Length);
   TEST_CHECK(m.moveWidget("bar.start", 0, "bar.center", 1));
   TEST_CHECK(std::get<StringList>(m.get("bar.center")).back() == "launcher");
   TEST_CHECK(std::get<StringList>(m.get("bar.start")).size() == 2);

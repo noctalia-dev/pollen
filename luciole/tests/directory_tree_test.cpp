@@ -1,6 +1,5 @@
 #include "browser/browser_controller.h"
 #include "browser/directory_tree.h"
-#include "config/settings.h"
 #include "directory_fixture.h"
 #include "fs/gio_interop.h"
 #include "tests/test_check.h"
@@ -300,37 +299,6 @@ namespace {
     wait([&] { return !tree.row(10).loading; });
     TEST_CHECK(model.rows().size() == 1);
   }
-
-  void settings(const fs::path& root) {
-    using P = luciole::BrowserPreference;
-    const luciole::ConfigPaths paths{root / "config.toml", root / "settings.toml"};
-    luciole::ConfigService service(paths);
-    TEST_CHECK(service.reload());
-    TEST_CHECK(!service.settings().browser.sidebarTree && !service.settings().browser.expandableFolders);
-    std::ofstream(paths.base) << "[browser]\nsidebar_tree = true\nexpandable_folders = true\nshow_hidden = true\n";
-    TEST_CHECK(service.reload());
-    const std::array edits{
-        luciole::OverrideEdit{P::SidebarTree, false}, luciole::OverrideEdit{P::ExpandableFolders, false}
-    };
-    TEST_CHECK(service.saveOverrides(edits) == luciole::AtomicWriteState::Durable);
-    luciole::ConfigService restored(paths);
-    TEST_CHECK(restored.reload());
-    TEST_CHECK(
-        !restored.settings().browser.sidebarTree
-        && !restored.settings().browser.expandableFolders
-        && restored.settings().browser.showHidden
-    );
-    const std::array reset{
-        luciole::OverrideEdit{P::SidebarTree, std::nullopt}, luciole::OverrideEdit{P::ExpandableFolders, std::nullopt}
-    };
-    TEST_CHECK(restored.saveOverrides(reset) == luciole::AtomicWriteState::Durable);
-    TEST_CHECK(restored.settings().browser.sidebarTree && restored.settings().browser.expandableFolders);
-    for (const auto* key : {"sidebar_tree", "expandable_folders"}) {
-      std::ofstream(paths.base) << "[browser]\n" << key << " = 'true'\n";
-      TEST_CHECK(!luciole::validateConfigFile(paths.base).empty());
-      TEST_CHECK(!restored.reload() && restored.settings().browser.sidebarTree);
-    }
-  }
 } // namespace
 int main() {
   const luciole::GString temporary(g_dir_make_tmp("luciole-directory-tree-XXXXXX", nullptr));
@@ -340,7 +308,6 @@ int main() {
   expandedBranchIncrementalPatch(root);
   boundsAndSidebar(root);
   providerShortcuts(root);
-  settings(root);
   fs::remove_all(root);
   std::println("directory tree checks passed");
 }

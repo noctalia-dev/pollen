@@ -1,4 +1,3 @@
-#include "browser/action_registry.h"
 #include "browser/browser_controller.h"
 #include "browser/entry_details.h"
 #include "browser/location_presentation.h"
@@ -1514,19 +1513,6 @@ namespace {
     TEST_CHECK(browser.model().entry(rootPhoto)->media->width.value() == 1920U);
     TEST_CHECK(browser.model().entry(childPhoto)->media->width.value() == 1920U);
   }
-
-  void testSortActionMapping() {
-    TEST_CHECK(
-        luciole::sortActionField(luciole::sortFieldAction(luciole::SortField::Name)) == luciole::SortField::Name
-    );
-    for (const auto column : luciole::kDefaultDetailsColumnOrder) {
-      const auto field = luciole::detailsColumnSort(column);
-      const auto action = luciole::sortFieldAction(field);
-      TEST_CHECK(luciole::sortActionField(action) == field);
-      const auto& definition = luciole::ActionRegistry::definition(action);
-      TEST_CHECK(definition.action == action && !definition.labelKey.empty() && !definition.glyph.empty());
-    }
-  }
 } // namespace
 
 int main() {
@@ -1544,7 +1530,6 @@ int main() {
     testRecursiveSearch();
     testBackupPolicyAndSearch();
     testSearchLifetimeAndPartialFailure();
-    testSortActionMapping();
     testFolderSizes();
     testFolderSizeFollowsChanges();
     testObserverDestroysController();

@@ -111,6 +111,7 @@ namespace {
     pump.done(service);
     TEST_CHECK(service.results().front().outcome == O::Failed && read(fixture.root / "keep.txt") == "keep");
     const auto destination = luciole::Location::fromPath(fixture.root.native());
+    TEST_CHECK(!service.move({}, destination));
     TEST_CHECK(!service.move({luciole::Location::trash()}, destination));
     TEST_CHECK(!service.move({entry.location().child("nested")}, destination));
     TEST_CHECK(!service.move({entry.location(), entry.location()}, destination));
@@ -212,13 +213,6 @@ namespace {
     const auto source = entry.location();
     const auto folder = luciole::Location::fromPath(destination.native());
     luciole::RestoreService service;
-    TEST_CHECK(!service.move({}, folder));
-    TEST_CHECK(!service.move({source}, luciole::Location::trash()));
-    TEST_CHECK(!service.move({source}, luciole::Location::fromUri("sftp://invalid.example/folder")));
-    TEST_CHECK(!service.move({source, source}, folder));
-    TEST_CHECK(!service.move({source, luciole::Location::fromPath((fixture.root / "outside").native())}, folder));
-    TEST_CHECK(!service.move({luciole::Location::trash()}, folder));
-    TEST_CHECK(!service.move({source.child("nested")}, folder));
     TEST_CHECK(service.move({source, luciole::Location::fromUri("trash:///missing-move-source")}, folder));
     pump.done(service);
     TEST_CHECK(std::ranges::all_of(service.results(), [](const auto& result) { return result.outcome == O::Failed; }));

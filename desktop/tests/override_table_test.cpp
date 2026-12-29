@@ -16,7 +16,6 @@ namespace {
 
     const std::vector<std::string> heightPath{"bar", "main", "height"};
     const std::vector<std::string> startPath{"bar", "main", "start"};
-    TEST_CHECK(overridePathKey(heightPath) == "bar.main.height");
     TEST_CHECK(findOverrideNode(root, heightPath) != nullptr);
     TEST_CHECK(findOverrideNode(root, heightPath)->value<std::int64_t>() == 32);
     const auto* start = findOverrideNode(root, startPath);

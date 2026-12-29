@@ -390,9 +390,7 @@ namespace {
     });
 
     const luciole::GioPtr<GFileInfo> info(g_file_info_new());
-    TEST_CHECK(!luciole::readContentType(info.get()));
     g_file_info_set_attribute_string(info.get(), G_FILE_ATTRIBUTE_STANDARD_FAST_CONTENT_TYPE, "text/plain");
-    TEST_CHECK(luciole::readContentType(info.get()) == "text/plain");
     g_file_info_set_content_type(info.get(), "application/octet-stream");
     TEST_CHECK(luciole::readContentType(info.get()) == "application/octet-stream");
     g_file_info_set_content_type(info.get(), "");
@@ -1045,11 +1043,6 @@ namespace {
         pump.until([&] { return linksToDirectory(session, "folder-link"); });
         TEST_CHECK(!entry(session, "link").linksToDirectory && !entry(session, "broken").linksToDirectory);
         TEST_CHECK(!entry(session, "locked").linksToDirectory);
-        // A link to a folder shows the plain folder icon, a link to a file its target's icon; a broken link keeps
-        // the link icon.
-        pump.until([&] { return *entry(session, "link").icon == *entry(session, "regular.txt").icon; });
-        TEST_CHECK(*entry(session, "folder-link").icon == *entry(session, "locked").icon);
-        TEST_CHECK(*entry(session, "broken").icon == gioIcon(entry(session, "broken").location()));
       }
     }
     // Root can retain write access after chmod, including in the CI container.

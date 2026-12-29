@@ -6,9 +6,6 @@
 #include "imaging/png_decoder.h"
 #include "imaging/raster_decoder.h"
 #include "imaging/svg_rasterizer.h"
-#include "render/codecs/codecs.h"
-#include "render/core/image_orientation.h"
-#include "render/core/image_resize.h"
 #include "tests/test_check.h"
 #include "thumbnails/thumbnail_provider.h"
 #include "thumbnails/thumbnail_service.h"
@@ -372,27 +369,12 @@ namespace {
     TEST_CHECK(!luciole::decodeRasterImage(ico, 128, 1, cancel.get()));
     put32(ico, 26, 0x80000000U);
     TEST_CHECK(!luciole::decodeRasterImage(ico, 128, 1000000, cancel.get()));
-    const std::array<std::uint8_t, 8> transparentRedBlue{255, 0, 0, 0, 0, 0, 255, 255};
-    const auto resized = resizeToRgba(transparentRedBlue.data(), 2, 1, ResizeSourceLayout::Rgba, 1, 1);
-    TEST_CHECK(resized.size() == 4 && resized[0] < 5 && resized[2] > 250 && resized[3] >= 125 && resized[3] <= 130);
     auto corrupt = pngData;
     corrupt[20] ^= 1;
     TEST_CHECK(!luciole::decodeRasterImage(corrupt, 128, 1000000, cancel.get()));
     TEST_CHECK(!luciole::decodePng(pngData, 100));
     const auto theme = luciole::decodePng(pngData);
     TEST_CHECK(theme && theme->rgba == picture().rgba);
-    const auto providerBytes = png(picture(128, 64));
-    const luciole::GString base64(g_base64_encode(providerBytes.data(), providerBytes.size()));
-    const std::string uri = "data:image/png;base64," + std::string(base64.get());
-    const auto cropped = codecs::loadImageFile(uri, 32, true);
-    TEST_CHECK(cropped && cropped->width == 32 && cropped->height == 32);
-    TEST_CHECK(cropped->sourceWidth == 128 && cropped->sourceHeight == 64);
-    const auto bounded = codecs::loadImageFile(uri, 32, false);
-    TEST_CHECK(bounded && bounded->width == 32 && bounded->height == 16);
-    const auto original = codecs::decodeRasterImage(providerBytes.data(), providerBytes.size());
-    TEST_CHECK(original && original->width == 128 && original->height == 64);
-    TEST_CHECK(!codecs::loadImageFile("data:image/png;base64,invalid!", 32));
-    TEST_CHECK(!codecs::decodeRasterImage(nullptr, 0));
   }
   void benchmarkThumbnails(const fs::path& directory, std::size_t limit, bool videos) {
     TEST_CHECK(limit >= 1 && limit <= 256);

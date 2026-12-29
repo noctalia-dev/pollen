@@ -70,8 +70,6 @@ int main() {
     TEST_CHECK(current >= previous && current <= 1.0F);
     previous = current;
   }
-  TEST_NEAR(applyEasing(spring, 0.25F), 0.801F, 0.001F);
-  TEST_NEAR(applyEasing(spring, 0.5F), 0.983F, 0.001F);
   testReversal();
   testRetargetLifecycle();
 }

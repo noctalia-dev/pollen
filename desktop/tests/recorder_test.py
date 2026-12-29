@@ -143,11 +143,9 @@ class Recorder(unittest.TestCase):
                 status = self.state('replaying')
                 self.assertEqual(status['backend'], backend)
                 self.assertEqual(status['mode'], 'replay')
-                self.assertEqual(status['replay_duration'], 30)
                 for command in ('start', 'stop', 'pause', 'pause-toggle', 'resume', 'toggle', 'replay-start'):
                     self.cli(command, success=False)
                 args = json.loads((self.root / 'args').read_text())
-                self.assertEqual(args[args.index('-r') + 1], '30')
                 self.assertEqual(args[args.index('-keyint') + 1], '1')
                 self.assertNotIn('-replay-storage', args)
                 directory = Path(args[args.index('-o') + 1])

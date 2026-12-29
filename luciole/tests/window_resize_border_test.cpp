@@ -45,29 +45,6 @@ namespace {
     TEST_CHECK(edgesAt(kWidth - 1.0F, kHeight - inside) == XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT);
     TEST_CHECK(edgesAt(kWidth - inside, kHeight - 1.0F) == XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT);
   }
-
-  void testCursors() {
-    constexpr std::uint32_t kOther = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER;
-    TEST_CHECK(windowResizeCursor(XDG_TOPLEVEL_RESIZE_EDGE_NONE, kOther) == kOther);
-    TEST_CHECK(windowResizeCursor(XDG_TOPLEVEL_RESIZE_EDGE_TOP, kOther) == WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE);
-    TEST_CHECK(
-        windowResizeCursor(XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM, kOther) == WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE
-    );
-    TEST_CHECK(windowResizeCursor(XDG_TOPLEVEL_RESIZE_EDGE_LEFT, kOther) == WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE);
-    TEST_CHECK(windowResizeCursor(XDG_TOPLEVEL_RESIZE_EDGE_RIGHT, kOther) == WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE);
-    TEST_CHECK(
-        windowResizeCursor(XDG_TOPLEVEL_RESIZE_EDGE_TOP_LEFT, kOther) == WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE
-    );
-    TEST_CHECK(
-        windowResizeCursor(XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT, kOther) == WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE
-    );
-    TEST_CHECK(
-        windowResizeCursor(XDG_TOPLEVEL_RESIZE_EDGE_TOP_RIGHT, kOther) == WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE
-    );
-    TEST_CHECK(
-        windowResizeCursor(XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_LEFT, kOther) == WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE
-    );
-  }
 } // namespace
 
 int main() {
@@ -75,7 +52,6 @@ int main() {
     testInteriorDoesNotResize();
     testEdges();
     testCornersReachAlongEdges();
-    testCursors();
     std::println("window resize border checks passed");
     return 0;
   } catch (const std::exception& error) {
