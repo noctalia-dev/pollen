@@ -166,6 +166,19 @@ namespace {
     f.drain();
   }
 
+  // Messages sent while PAM verifies must not lift the helper's time limit.
+  void verificationLimit() {
+    Fixture f;
+    f.start("status");
+    f.expect(Message::Secret, "Password");
+    TEST_CHECK(f.client.answer("guess"));
+    f.expect(Message::Info, "Working");
+    f.expect(Message::Error, "Still working");
+    // The module succeeds only if the limit is still armed.
+    f.expect(Message::Success);
+    f.idle();
+  }
+
   void inactivity() {
     Fixture f;
     f.start("batch");
@@ -315,6 +328,7 @@ int main(int argc, char** argv) {
   f.idle();
   cancellation();
   failureDelay();
+  verificationLimit();
   inactivity();
   invalidAnswers();
   fs::current_path("/tmp");
