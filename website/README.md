@@ -89,6 +89,14 @@ The Pollen and GitHub links live in `src/lib/links.ts`. While `pollenRepositoryU
 
 Run `just screenshots website` from the repository root to regenerate `static/images/control-center-{dark,light}.webp`. The captures use a clean profile and the Sculpted Drift wallpapers from a `pollen-wallpapers` checkout next to this one. The account, hardware, music and weather are made up in `tools/screenshots/`.
 
+### Link preview
+
+Every page shares `static/images/og.png` as its preview image in chats and social posts. To change it, edit `og-image.html` and run this from `website/` with any Chromium browser:
+
+```sh
+chromium --headless --allow-file-access-from-files --force-device-scale-factor=1 --window-size=1200,630 --screenshot=static/images/og.png og-image.html
+```
+
 ### Colors
 
 Site colors are in `src/colors.css`. The swatches under Customization show the light or dark palette from `brand/colors/pollen.json`.

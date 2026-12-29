@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Source of static/images/og.png, the link preview card. See "Link preview" in README.md. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: Inter;
+        font-weight: 100 900;
+        src: url('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2');
+      }
+      * { margin: 0; }
+      body {
+        display: flex;
+        align-items: center;
+        gap: 56px;
+        box-sizing: border-box;
+        width: 1200px;
+        height: 630px;
+        padding-inline: 80px;
+        overflow: hidden;
+        font-family: Inter;
+        color: #f0f0f0;
+        background: linear-gradient(90deg, #1b1b1bf2 35%, #1b1b1b99), url('static/images/drift-dark.webp') center / cover;
+      }
+      img { width: 250px; flex: none; }
+      .site { font-size: 22px; font-weight: 500; color: #ababab; }
+      h1 { margin-top: 10px; font-size: 112px; font-weight: 600; line-height: 1.1; letter-spacing: -.03em; }
+      h2 { margin-top: 10px; font-size: 42px; font-weight: 600; letter-spacing: -.01em; color: #fd9900; }
+      .description { margin-top: 24px; font-size: 28px; line-height: 1.5; color: #c8c8c8; text-wrap: balance; }
+    </style>
+  </head>
+  <body>
+    <img src="../brand/logo/pollen-mark.svg" alt="" />
+    <div>
+      <p class="site">pollendesktop.com</p>
+      <h1>Pollen</h1>
+      <h2>A Wayland desktop for Linux</h2>
+      <p class="description">Window management, panels, a file manager and settings, together in one desktop environment.</p>
+    </div>
+  </body>
+</html>

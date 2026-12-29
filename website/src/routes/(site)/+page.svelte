@@ -27,10 +27,9 @@
 <svelte:head>
   <title>Pollen | Desktop environment for Linux</title>
   <meta name="description" content="Explore Pollen, a Wayland desktop for Linux in early development." />
-  <meta property="og:title" content="Pollen | Desktop environment for Linux" />
+  <meta property="og:title" content="A Wayland desktop for Linux" />
   <meta property="og:description" content="Take a tour of Pollen, a Wayland desktop for Linux, and explore the desktop guides." />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Pollen" />
 </svelte:head>
 
 <main id="main">
