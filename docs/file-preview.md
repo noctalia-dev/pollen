@@ -16,7 +16,7 @@ Select a file and press **Space** to take a quick look. Press **Space** again or
 
 Press **F8** to show the preview beside your files. Move through the list with the arrow keys to see each selection. Drag the divider to give the preview more room.
 
-![A selected image with its preview and details on the right.](assets/preview-side.webp)
+![A selected image with its preview and details on the right.](assets/luciole-preview.webp)
 
 If the pane is missing, try widening the window. To copy part of a text preview, select the words and press **Ctrl + C**.
 

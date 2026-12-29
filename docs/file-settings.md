@@ -13,7 +13,7 @@ references:
 
 Open the main menu in Luciole and choose **Settings**, or press **Ctrl + ,**. Changes apply as you make them.
 
-![Luciole Settings open on the General page.](assets/settings.webp)
+![Luciole Settings open on the General page.](assets/luciole-settings.webp)
 
 ## Find a preference
 
