@@ -130,6 +130,7 @@ private:
   void holdSeek(double seconds);
   void commitSeek();
   void pullSpectrum();
+  void setBadApple(bool enabled);
   void syncVisualizer();
 
   MprisService* m_mpris;
@@ -143,6 +144,7 @@ private:
   bool m_visualizerEnabled = true;
   // Faded in, or on the way there.
   bool m_visualizerShown = false;
+  bool m_badApple = false;
   std::uint64_t m_spectrumListenerId = 0;
 
   View m_view;

@@ -14,6 +14,7 @@
 #include "ui/controls/glyph.h"
 #include "ui/controls/image.h"
 #include "ui/style.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -244,7 +245,7 @@ void MediaPlayer::applyScale() {
   m_view.artist->setFontSize(Style::fontSizeHeader * m_scale);
   m_view.album->setFontSize(Style::fontSizeTitle * m_scale);
   m_view.progress->setTrackHeight(kSliderTrackHeight * m_scale);
-  m_view.progress->setThumbSize(kSliderThumbSize * m_scale);
+  m_view.progress->setThumbSize((m_badApple ? kSeekBarHeight : kSliderThumbSize) * m_scale);
   m_view.progress->setControlHeight(kSeekBarHeight * m_scale);
   m_view.elapsed->setFontSize(Style::fontSizeCaption * m_scale);
   m_view.duration->setFontSize(Style::fontSizeCaption * m_scale);
@@ -295,6 +296,7 @@ void MediaPlayer::reset() {
   setActive(false);
   m_view = {};
   m_visualizerShown = false;
+  m_badApple = false;
   m_displayed = {};
   m_seek.reset();
   m_artUrl.clear();
@@ -339,6 +341,7 @@ void MediaPlayer::update(Renderer& renderer) {
 
   const auto now = Clock::now();
   const auto player = currentPlayer(now);
+  setBadApple(player && StringUtils::containsInsensitive(player->title, "bad apple"));
   if (player) {
     showPlayer(renderer, *player, now);
   } else {
@@ -562,6 +565,19 @@ bool MediaPlayer::onFrameTick(float deltaMs) {
   syncVisualizer();
   pullSpectrum();
   return m_view.visualizer->advance(deltaMs, !m_spectrum->idle()) || m_visualizerShown != wasShown;
+}
+
+void MediaPlayer::setBadApple(bool enabled) {
+  if (enabled == m_badApple) {
+    return;
+  }
+  m_badApple = enabled;
+  m_view.progress->setThumbGlyph(enabled ? "apple-filled" : "");
+  m_view.progress->setThumbSize((enabled ? kSeekBarHeight : kSliderThumbSize) * m_scale);
+  // The transport buttons use OnSurface too. Keep them legible over both wave layers.
+  const auto wave = enabled ? colorSpecFromRole(ColorRole::OnSurface, 0.6F) : colorSpecFromRole(ColorRole::Primary);
+  m_view.visualizer->setGradient(wave, wave);
+  m_host.requestLayout();
 }
 
 void MediaPlayer::pullSpectrum() {

@@ -23,6 +23,8 @@ public:
   void setEnabled(bool enabled);
   void setTrackHeight(float height);
   void setThumbSize(float size);
+  // An empty name restores the standard thumb.
+  void setThumbGlyph(std::string_view name);
   void setControlHeight(float height);
   // Paint a full-height bar without a thumb, filled like a selected ui::splitButton(). Its icon sits in the leading
   // square and its text at the far end, which is square to join ui::splitDetails(). Call once.
@@ -61,6 +63,7 @@ private:
   Node* m_fillClip = nullptr;
   RectNode* m_fill = nullptr;
   RectNode* m_thumb = nullptr;
+  Glyph* m_thumbGlyph = nullptr;
   InputArea* m_inputArea = nullptr;
   Signal<>::ScopedConnection m_roundingConn;
 

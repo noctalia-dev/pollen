@@ -7,6 +7,7 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/rect_node.h"
+#include "render/text/glyph_registry.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
@@ -239,6 +240,23 @@ void Slider::setThumbSize(float size) {
   markLayoutDirty();
 }
 
+void Slider::setThumbGlyph(std::string_view name) {
+  const char32_t glyph = name.empty() ? 0 : GlyphRegistry::lookup(name);
+  if (m_filledScale || (!m_thumbGlyph && !glyph)) {
+    return;
+  }
+  if (!m_thumbGlyph) {
+    m_thumb->addChild(ui::glyph({.out = &m_thumbGlyph}));
+    m_thumbGlyph->setHitTestVisible(false);
+  }
+  m_thumbGlyph->setVisible(glyph != 0);
+  if (glyph) {
+    m_thumbGlyph->setCodepoint(glyph);
+  }
+  applyVisualState();
+  markLayoutDirty();
+}
+
 void Slider::setControlHeight(float height) {
   m_controlHeightPx = std::max(1.0F, height);
   updateGeometry();
@@ -246,6 +264,7 @@ void Slider::setControlHeight(float height) {
 }
 
 void Slider::setFilled(float scale) {
+  setThumbGlyph({});
   m_filledScale = scale;
   m_fillClip->setClipChildren(true);
   m_inputArea->addChild(ui::glyph({.out = &m_glyph, .glyphSize = Style::baseGlyphSize * 1.25F * scale}));
@@ -291,6 +310,13 @@ void Slider::doLayout(Renderer& renderer) {
   if (m_filledScale) {
     m_glyph->measure(renderer);
     m_label->measure(renderer);
+  } else if (m_thumbGlyph && m_thumbGlyph->visible()) {
+    m_thumbGlyph->setGlyphSize(m_thumbSizePx);
+    m_thumbGlyph->setSize(m_thumbSizePx, m_thumbSizePx);
+    m_thumbGlyph->measure(renderer);
+    m_thumbGlyph->setPosition(
+        (m_thumbSizePx - m_thumbGlyph->width()) * 0.5F, (m_thumbSizePx - m_thumbGlyph->height()) * 0.5F
+    );
   }
   updateGeometry();
   applyVisualState();
@@ -403,6 +429,13 @@ void Slider::applyVisualState() {
   auto thumbStyle = solidStyle(thumbColor, Style::scaledRadius(m_thumbSizePx * 0.5F));
   thumbStyle.border = thumbBorder;
   thumbStyle.borderWidth = focused ? Style::focusRingWidth : Style::borderWidth;
+  if (m_thumbGlyph && m_thumbGlyph->visible()) {
+    thumbStyle.fill = clearColor();
+    thumbStyle.borderWidth = focused ? Style::focusRingWidth : 0.0F;
+    m_thumbGlyph->setColor(interactionFill(
+        colorSpecFromRole(ColorRole::OnSurface), interaction(hovering || focused, pressing), ColorRole::Primary
+    ));
+  }
   m_thumb->setStyle(thumbStyle);
 }
 
