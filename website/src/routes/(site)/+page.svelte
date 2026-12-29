@@ -3,7 +3,7 @@
   import PollenLogo from '#lib/PollenLogo.svelte';
   import PluginPreview from '#lib/PluginPreview.svelte';
   import Icon from '#lib/Icon.svelte';
-  import { githubUrl } from '#lib/links.js';
+  import { githubUrl, pollenRepositoryUrl } from '#lib/links.js';
 
   const modes = ['dark', 'light'] as const;
   const components = [
@@ -26,9 +26,9 @@
 
 <svelte:head>
   <title>Pollen | Desktop environment for Linux</title>
-  <meta name="description" content="Pollen is an open source desktop environment for Linux, built around Wayland." />
+  <meta name="description" content="Explore Pollen, a Wayland desktop for Linux in early development." />
   <meta property="og:title" content="Pollen | Desktop environment for Linux" />
-  <meta property="og:description" content="An open source Linux desktop: window management, panels, a file manager, and settings, designed together." />
+  <meta property="og:description" content="Take a tour of Pollen, a Wayland desktop for Linux, and explore the desktop guides." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Pollen" />
 </svelte:head>
@@ -37,10 +37,16 @@
   <section class="hero container" aria-labelledby="hero-title">
     <div class="hero-copy">
       <h1 id="hero-title">A Wayland desktop for Linux</h1>
-      <p class="hero-description">Pollen is an open source desktop environment with its own window manager, panels, file manager and settings.</p>
+      <p class="hero-description">Pollen brings window management, panels, a file manager and settings together in one desktop environment.</p>
+      <div class="early-access">
+        <h2>Early access</h2>
+        <p>Pollen is under active development. Features may change and you may encounter bugs. We recommend trying it in a virtual machine before using it as your daily desktop.</p>
+      </div>
       <div class="hero-actions">
         <a class="action button button-primary" href="/docs/tour/">Take a tour<IconChevronRight size={16} aria-hidden="true" /></a>
-        <a class="action button button-secondary" href={githubUrl} target="_blank" rel="noreferrer"><Icon name="github" size={18} /> Source code</a>
+        {#if pollenRepositoryUrl}
+          <a class="action button button-secondary" href={pollenRepositoryUrl} target="_blank" rel="noreferrer"><Icon name="github" size={18} /> Source code</a>
+        {/if}
       </div>
     </div>
     <div class="desktop-preview" role="img" aria-label="Pollen’s default Control Center with the clock, weather and music on the left and wireless, audio and brightness controls on the right"></div>
@@ -106,9 +112,9 @@
     <div class="container open-content">
       <div class="open-mark" aria-hidden="true"><PollenLogo animated /></div>
       <div class="open-copy">
-        <h2 id="project-title">Open source</h2>
-        <p>Pollen uses standard Linux system services and open desktop protocols. The source code and development discussions are available on GitHub.</p>
-        <a class="action button button-primary open-button" href={githubUrl} target="_blank" rel="noreferrer"><Icon name="github" size={19} /> View on GitHub</a>
+        <h2 id="project-title">The Pollen project</h2>
+        <p>The noctalia-dev team builds Pollen, the Umbriel compositor and the Luciole file manager.</p>
+        <a class="action button button-primary open-button" href={githubUrl} target="_blank" rel="noreferrer"><Icon name="github" size={19} /> Meet the team on GitHub</a>
       </div>
     </div>
   </section>
@@ -124,6 +130,9 @@
   }
   .hero h1 { font-size: clamp(2.125rem, 3.7vw, 3.25rem); }
   .hero-description { max-width: 26rem; margin-top: 1rem; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; }
+  .early-access { max-width: 28rem; margin-top: 1.25rem; padding-left: 1rem; border-left: 2px solid var(--icon-border); }
+  .early-access h2 { color: var(--accent); font-size: .875rem; letter-spacing: normal; }
+  .early-access p { margin-top: .375rem; color: var(--muted); font-size: .875rem; line-height: 1.55; text-wrap: pretty; }
   .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
   .desktop-preview {
     aspect-ratio: 16 / 9;
@@ -176,7 +185,7 @@
   }
   @media (max-width: 48rem) {
     .hero, .feature-section { grid-template-columns: 1fr; gap: 1.5rem; }
-    .hero-description { max-width: 34rem; }
+    .hero-description, .early-access { max-width: 34rem; }
     .hero-actions { margin-top: 1rem; }
     .open-content { grid-template-columns: 1fr 2fr; }
   }

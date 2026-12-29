@@ -26,11 +26,7 @@
       {#if data.release.prerelease}<span class="label">Pre-release</span>{/if}
     </div>
     <h1>{data.release.name || data.release.tagName}</h1>
-    {#if data.release.sample}
-      <p class="sample-note"><strong>Sample release.</strong> These changes are placeholder content. This version is not available to download.</p>
-    {:else}
-      <a class="github-link" href={data.release.htmlUrl} target="_blank" rel="noreferrer"><Icon name="github" size={19} />View on GitHub</a>
-    {/if}
+    <a class="github-link" href={data.release.htmlUrl} target="_blank" rel="noreferrer"><Icon name="github" size={19} />View on GitHub</a>
   </header>
 
   <article class="release-body prose" aria-label="Release notes">
@@ -54,8 +50,6 @@
   .version { color: var(--accent); font-weight: 550; overflow-wrap: anywhere; }
   .label { padding: .2rem .55rem; border: 1px solid var(--line); border-radius: .25rem; line-height: 1.4; }
   h1 { margin-top: .875rem; overflow-wrap: anywhere; }
-  .sample-note { margin-top: 1.5rem; padding-left: 1rem; border-left: 2px solid var(--icon-border); color: var(--muted); font-size: .875rem; line-height: 1.8; }
-  .sample-note strong { color: var(--text); font-weight: 550; }
   .github-link { display: inline-flex; align-items: center; gap: .6rem; margin-top: 1.5rem; color: var(--link-text); font-size: .875rem; }
   .github-link:hover { color: var(--accent); }
   .release-body { padding-block: 1.75rem; color: var(--muted); font-size: 1rem; line-height: 1.8; overflow-wrap: anywhere; }

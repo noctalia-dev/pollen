@@ -29,12 +29,11 @@ async function releaseItems(projects: ReleaseProject[]): Promise<FeedItem[]> {
     (await getChangelogReleases(project.id)).map(release => {
       const name = descriptiveReleaseName(release.name, release.tagName, project.name);
       const path = releaseHref(release.tagName, project.id);
-      const sample = release.sample ? 'Sample release. ' : '';
       return {
         title: `${project.name} ${release.tagName}${name ? `: ${name}` : ''}`,
-        path, description: `${sample}${summarizeRelease(release.body, project.name)}`,
+        path, description: summarizeRelease(release.body, project.name),
         publishedAt: release.publishedAt, category: project.name,
-        contentHtml: `${release.sample ? '<p>This is sample release content, not an available download.</p>' : ''}${renderMarkdown(release.body || 'No release notes were provided for this version.', new URL(path, SITE_URL).href)}`
+        contentHtml: renderMarkdown(release.body || 'No release notes were provided for this version.', new URL(path, SITE_URL).href)
       };
     })
   ))).flat();

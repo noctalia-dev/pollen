@@ -4,7 +4,7 @@
   import { page } from '$app/state';
   import PollenLogo from './PollenLogo.svelte';
   import Icon from './Icon.svelte';
-  import { githubUrl } from './links';
+  import { githubUrl, pollenRepositoryUrl } from './links';
 
   let { docsHome, children }: { docsHome?: string; children?: Snippet } = $props();
   let lightTheme = $state(false);
@@ -61,7 +61,7 @@
       <a class="action" href="/releases" aria-current={onReleases ? 'page' : undefined}>Releases</a>
       <a class="action" href="/blog" aria-current={onBlog ? 'page' : undefined}>Blog</a>
       <a class="action" href={docsHome ?? '/docs/'} aria-current={docsHome ? 'page' : undefined}>Docs</a>
-      <a href={docsHome ? `${githubUrl}/pollen` : githubUrl} target="_blank" rel="noreferrer" class="action nav-github" aria-label="GitHub" title="GitHub"><Icon name="github" size={19} /></a>
+      <a href={pollenRepositoryUrl ?? githubUrl} target="_blank" rel="noreferrer" class="action nav-github" aria-label="GitHub" title="GitHub"><Icon name="github" size={19} /></a>
       <button class="action theme-toggle" type="button" aria-label="Light mode" aria-pressed={lightTheme} title="Toggle light and dark mode" onclick={toggleTheme}>
         <span class="sun-icon"><Icon name="sun" size={18} /></span>
         <span class="moon-icon"><Icon name="moon" size={18} /></span>

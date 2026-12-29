@@ -83,7 +83,7 @@ The two 1600 px wide banner images come from `pollen-wallpapers/2027/sculpted_dr
 
 ## Pollen site
 
-The Pollen and GitHub links live in `src/lib/links.ts`.
+The Pollen and GitHub links live in `src/lib/links.ts`. While `pollenRepositoryUrl` is `null`, the site links to the team on GitHub and skips Pollen releases, including cached entries. When the repository opens, set it to the public repository URL and rebuild to show the source link and fetch Pollen releases. The early access notice on the homepage is independent of repository visibility.
 
 ### Control Center screenshots
 
@@ -97,7 +97,7 @@ Site colors are in `src/colors.css`. The swatches under Customization show the l
 
 The release index is at `/releases`, with project archives at `/releases/[project]` and notes at `/releases/[project]/[tag]`. Projects are defined in `RELEASE_PROJECTS` in `src/lib/releases.ts`.
 
-GitHub releases are fetched during development and builds. Successful fetches refresh `src/lib/data/releases-[project]-cache.json`; keep these in version control so builds work when GitHub is unavailable. An optional `GITHUB_TOKEN` raises the API rate limit and stays server-side. When no Pollen release exists, the page shows the labeled example in `src/lib/data/sample-release.json`.
+GitHub releases are fetched during development and builds. Successful fetches refresh `src/lib/data/releases-[project]-cache.json`. Keep these in version control so builds work when GitHub is unavailable. An optional `GITHUB_TOKEN` raises the API rate limit and stays server-side.
 
 ### Blog
 

@@ -4,7 +4,7 @@ date: "2026-12-02"
 excerpt: "Window layouts, shared themes, and a desktop that leaves room for your preferences."
 category: "Design"
 cover: "layouts"
-draft: false
+draft: true
 sample: true
 ---
 

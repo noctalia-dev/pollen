@@ -3,7 +3,6 @@
   import { descriptiveReleaseName, formatReleaseDate, releaseHref, releaseProjectHref, type ReleaseIndexData } from '#lib/releases.js';
 
   let { data }: { data: ReleaseIndexData } = $props();
-  const sampleOnly = $derived(data.releases.length > 0 && data.releases.every(release => release.sample));
 </script>
 
 <svelte:head>
@@ -22,9 +21,11 @@
       <p>Updates to Pollen and the projects behind it.</p>
     </div>
     <div class="intro-links">
-      <a class="github-link" href={sampleOnly ? 'https://github.com/noctalia-dev' : `https://github.com/${data.project.repository}${data.releases.length ? '/releases' : ''}`} target="_blank" rel="noreferrer">
-        <Icon name="github" size={19} />{sampleOnly || !data.releases.length ? 'Follow development' : 'Releases on GitHub'}
-      </a>
+      {#if data.releases.length}
+        <a class="github-link" href="https://github.com/{data.project.repository}/releases" target="_blank" rel="noreferrer">
+          <Icon name="github" size={19} />Releases on GitHub
+        </a>
+      {/if}
       <a class="feed-link" href="/releases/rss.xml" data-sveltekit-reload><Icon name="rss" size={18} />All releases RSS</a>
     </div>
   </header>
@@ -41,38 +42,45 @@
       </nav>
     </aside>
     <div class="project-releases">
-      <div class="project-heading"><h2>{data.project.name}</h2><div class="project-actions"><span>{sampleOnly ? 'Preview' : `${data.releases.length} ${data.releases.length === 1 ? 'release' : 'releases'}`}</span><a class="feed-link" href="/releases/{data.project.id}/rss.xml" aria-label="Subscribe to {data.project.name} releases" data-sveltekit-reload><Icon name="rss" size={16} />RSS</a></div></div>
-      {#if sampleOnly}
-    <p class="sample-note"><strong>Sample release</strong> An example of how release notes will appear. This version is not available to download.</p>
-      {/if}
+      <div class="project-heading">
+        <h2>{data.project.name}</h2>
+        <div class="project-actions">
+          {#if data.releases.length}
+            <span>{data.releases.length} {data.releases.length === 1 ? 'release' : 'releases'}</span>
+          {/if}
+          <a class="feed-link" href="/releases/{data.project.id}/rss.xml" aria-label="Subscribe to {data.project.name} releases" data-sveltekit-reload><Icon name="rss" size={16} />RSS</a>
+        </div>
+      </div>
 
-  <section aria-label="Release history">
-    <ol class="release-list">
-      {#each data.releases as release, index (release.tagName)}
-        <li>
-          <article>
-            <a class="action release-entry" href={releaseHref(release.tagName, data.project.id)} aria-label="Read release notes for {data.project.name} {release.tagName}">
-              <div class="entry-copy">
-                <div class="entry-title">
-                  <h3>{release.tagName}</h3>
-                  {#if release.sample}<span class="label">Sample</span>
-                  {:else if index === 0}<span class="label label-accent">Latest</span>{/if}
-                  {#if release.prerelease}<span class="label">Pre-release</span>{/if}
-                </div>
-                {#if descriptiveReleaseName(release.name, release.tagName, data.project.name)}
-                  <p>{descriptiveReleaseName(release.name, release.tagName, data.project.name)}</p>
-                {/if}
-              </div>
-              <time datetime={release.publishedAt}>{formatReleaseDate(release.publishedAt)}</time>
-              <span class="read-notes">Read notes</span>
-            </a>
-          </article>
-        </li>
-      {:else}
-        <li class="empty-state"><h3>No releases to show yet.</h3><p>Release notes will appear here when they become available.</p></li>
-      {/each}
-    </ol>
-  </section>
+      <section aria-label="Release history">
+        <ol class="release-list">
+          {#each data.releases as release, index (release.tagName)}
+            <li>
+              <article>
+                <a class="action release-entry" href={releaseHref(release.tagName, data.project.id)} aria-label="Read release notes for {data.project.name} {release.tagName}">
+                  <div class="entry-copy">
+                    <div class="entry-title">
+                      <h3>{release.tagName}</h3>
+                      {#if index === 0}<span class="label label-accent">Latest</span>{/if}
+                      {#if release.prerelease}<span class="label">Pre-release</span>{/if}
+                    </div>
+                    {#if descriptiveReleaseName(release.name, release.tagName, data.project.name)}
+                      <p>{descriptiveReleaseName(release.name, release.tagName, data.project.name)}</p>
+                    {/if}
+                  </div>
+                  <time datetime={release.publishedAt}>{formatReleaseDate(release.publishedAt)}</time>
+                  <span class="read-notes">Read notes</span>
+                </a>
+              </article>
+            </li>
+          {:else}
+            <li class="empty-state">
+              <h3>No releases yet</h3>
+              <p>Subscribe via RSS to get release notes for {data.project.name}.</p>
+            </li>
+          {/each}
+        </ol>
+      </section>
     </div>
   </div>
 </main>
@@ -94,11 +102,6 @@
   .project-navigation a:is([aria-current], :hover, :focus-visible) small { color: var(--text); }
   .project-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1rem; }
   .project-heading h2 { font-size: 1.25rem; }
-  .empty-state { padding-block: 3rem; border-bottom: 1px solid var(--line); }
-  .empty-state h3 { font-size: 1.25rem; }
-  .empty-state p { margin-top: .75rem; color: var(--muted); line-height: 1.8; }
-  .sample-note { margin-top: 2rem; padding-left: 1rem; border-left: 2px solid var(--icon-border); color: var(--muted); font-size: .875rem; line-height: 1.8; }
-  .sample-note strong { margin-right: .55rem; color: var(--text); font-weight: 550; }
   .release-list { display: grid; gap: .5rem; margin: 1rem 0 0; padding: 0; list-style: none; }
   .release-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 1rem 2rem; padding: 1rem; --rest: var(--surface); border-radius: var(--radius-card); border: 1px solid var(--line); }
   .entry-title { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
@@ -118,5 +121,4 @@
     .project-navigation nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
     .project-navigation a { padding-block: .6rem; }
   }
-  @media (max-width: 520px) { .sample-note strong { display: block; } }
 </style>

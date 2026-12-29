@@ -2,9 +2,9 @@ import { error } from '@sveltejs/kit';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { githubFetch } from './github.server';
+import { pollenRepositoryUrl } from './links';
 import { decodeReleaseSnapshot, fetchReleasePages, prepareReleases, RELEASE_PROJECTS, type GithubRelease, type ReleaseRepo, type ReleaseIndexData } from './releases';
 import { renderMarkdown } from './markdown';
-import sampleRelease from './data/sample-release.json';
 
 // A build-time GitHub fetch, an hourly memory cache,
 // and a checked-in snapshot so a failed request cannot erase the release archive.
@@ -35,6 +35,8 @@ function writeSnapshot(repo: ReleaseRepo, releases: GithubRelease[]): void {
 }
 
 export async function getAllReleases(repo: ReleaseRepo = 'pollen'): Promise<GithubRelease[]> {
+  // An authenticated build may see releases that visitors cannot access.
+  if (repo === 'pollen' && !pollenRepositoryUrl) return [];
   const cached = cache[repo];
   if (cached && Date.now() - cached.timestamp < CACHE_TTL) return cached.releases;
   if (pending[repo]) return pending[repo];
@@ -60,8 +62,7 @@ export async function getAllReleases(repo: ReleaseRepo = 'pollen'): Promise<Gith
 }
 
 export async function getChangelogReleases(repo: ReleaseRepo = 'pollen'): Promise<GithubRelease[]> {
-  const releases = await getAllReleases(repo);
-  return prepareReleases(repo === 'pollen' && !releases.length ? [sampleRelease] : releases);
+  return prepareReleases(await getAllReleases(repo));
 }
 
 export async function releaseEntries() {

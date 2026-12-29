@@ -42,7 +42,13 @@ export default defineConfig({
   plugins: [
     pollenPalette(),
     sveltekit({
-      adapter: adapter()
+      adapter: adapter(),
+      prerender: {
+        handleUnseenRoutes({ routes, message }) {
+          // A blog with only drafts has no article pages to prerender.
+          if (routes.some(route => route !== '/(site)/blog/[slug]')) throw new Error(message);
+        }
+      }
     })
   ],
   server: { fs: { allow: ['../brand', '../docs'] } }

@@ -5,7 +5,6 @@ export interface GithubRelease {
   htmlUrl: string;
   body: string;
   prerelease: boolean;
-  sample?: boolean;
 }
 
 export type ReleaseRepo = 'pollen' | 'luciole' | 'umbriel';
@@ -53,11 +52,11 @@ function isRelease(value: unknown): value is GithubRelease {
     && typeof value.htmlUrl === 'string' && /^https:\/\/github\.com\//.test(value.htmlUrl)
     && typeof value.body === 'string'
     && typeof value.prerelease === 'boolean'
-    && (value.sample === undefined || typeof value.sample === 'boolean');
+    && (value.sample === undefined || value.sample === false);
 }
 
 export function decodeReleaseSnapshot(value: unknown): GithubRelease[] {
-  return Array.isArray(value) ? value.filter(isRelease).filter(release => !release.sample) : [];
+  return Array.isArray(value) ? value.filter(isRelease) : [];
 }
 
 function mapRelease(raw: unknown): GithubRelease | null {

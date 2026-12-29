@@ -32,6 +32,11 @@
           </div>
         </a>
       </article>
+    {:else}
+      <div class="empty-state">
+        <h2>No posts yet</h2>
+        <p>Subscribe via RSS to get the first post when it’s published.</p>
+      </div>
     {/each}
   </section>
 </main>

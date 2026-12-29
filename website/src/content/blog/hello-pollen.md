@@ -4,7 +4,7 @@ date: "2026-12-06"
 excerpt: "A place for the ideas, decisions, and work behind the Pollen desktop."
 category: "Project notes"
 cover: "brand"
-draft: false
+draft: true
 sample: true
 ---
 
