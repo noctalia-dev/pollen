@@ -110,6 +110,7 @@ struct BarInstance {
   BarEmptySpace emptySpace;
   BarPointer pointer;
   std::size_t attachedPopupCount = 0;
+  std::size_t hoverPopupCount = 0;
   InputRect body{};
   int inwardOutset = 0;
   // The region the surface last published.

@@ -11,6 +11,8 @@ struct DockWidgetOptions {
   bool combineByApp = true;
   bool showInstanceCount = true;
   bool showWindowTitle = false;
+  bool liveWindowPreviews = true;
+  pollen::desktop::ipc::dock::PreviewSize previewSize = pollen::desktop::ipc::dock::PreviewSize::Medium;
   bool showAllOutputs = false;
   bool onlyActiveWorkspace = false;
   std::vector<std::string> hiddenWorkspaces;

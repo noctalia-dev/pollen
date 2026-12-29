@@ -89,6 +89,11 @@ namespace shell::dock {
     }
   }
 
+  void Actions::actOnMember(std::size_t tile, std::size_t member, WindowAction action) {
+    const auto& current = m_model.tiles[tile];
+    act(current, action, current.members[member]);
+  }
+
   void Actions::act(const Tile& tile, WindowAction action, std::optional<std::size_t> member) {
     if (!m_wayland.outputs().find(m_host)) {
       return;
@@ -372,10 +377,7 @@ namespace shell::dock {
       }
       for (std::size_t i = 0; i < tile.members.size(); ++i) {
         const auto& window = m_model.windows[tile.members[i]];
-        const auto run = [this, index, i](WindowAction operation) {
-          const auto& current = m_model.tiles[index];
-          act(current, operation, current.members[i]);
-        };
+        const auto run = [this, index, i](WindowAction operation) { actOnMember(index, i, operation); };
         const auto state = window.minimizeState;
         auto label = window.title.empty() ? tile.appId : window.title;
         if (label.empty()) {

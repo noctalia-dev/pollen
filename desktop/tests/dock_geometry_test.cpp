@@ -1,6 +1,7 @@
 #include "config/config_types.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widgets/dock/pin_drag.h"
+#include "shell/wayland/capture_scale.h"
 #include "test_check.h"
 
 #include <array>
@@ -8,6 +9,38 @@
 int main() {
   using namespace shell::dock;
   using pollen::desktop::ipc::dock::Appearance;
+  using pollen::desktop::ipc::dock::PreviewSize;
+  using window_capture::scaleFor;
+  TEST_CHECK(scaleFor(1920, 1080, {178, 100}) == 95);
+  TEST_CHECK(scaleFor(1080, 1920, {240, 135}) == 72);
+  TEST_CHECK(scaleFor(1920, 1080, {242, 136}) == 128);
+  TEST_CHECK(scaleFor(900, 500, {324, 180}) == 185);
+  TEST_CHECK(scaleFor(651, 362, {324, 180}, 185) == 185);
+  // The same window moves to a 2x display, then returns. Constraints
+  // already include the previous factor. Rescaling must settle both ways.
+  TEST_CHECK(scaleFor(1920, 1080, {178, 100}, 128) == 48);
+  TEST_CHECK(scaleFor(720, 405, {178, 100}, 48) == 48);
+  TEST_CHECK(scaleFor(360, 203, {178, 100}, 48) == 95);
+  TEST_CHECK(scaleFor(713, 401, {178, 100}, 95) == 95);
+  TEST_CHECK(scaleFor(48, 36, {240, 135}) == window_capture::native);
+  TEST_CHECK(scaleFor(8192, 4096, {1, 1}) == 1);
+  const auto row = previewGrid(4, 1920, 900, 1.75F, PreviewSize::Medium);
+  TEST_CHECK(row.columns == 4 && row.contentHeight == row.cardHeight);
+  const auto grid = previewGrid(4, row.width - 1, 900, 1.75F, PreviewSize::Medium);
+  TEST_CHECK(grid.columns == 2 && grid.height > row.height && grid.width < row.width);
+  const auto wideGrid = previewGrid(7, 2560, 1440, 1.8F, PreviewSize::Large);
+  TEST_CHECK(wideGrid.columns == 4 && wideGrid.contentHeight < wideGrid.height);
+  const auto balanced = previewGrid(5, 2560, 1440, 1.8F, PreviewSize::Medium);
+  TEST_CHECK(balanced.columns == 3 && balanced.height == grid.height);
+  const auto shortDisplay = previewGrid(10, 1920, 400, 1.75F, PreviewSize::Medium);
+  TEST_CHECK(shortDisplay.columns == 5 && shortDisplay.contentHeight < shortDisplay.height);
+  const auto narrow = previewGrid(10, 180, 400, 1.75F, PreviewSize::Large);
+  TEST_CHECK(narrow.width <= 180 && narrow.columns == 1 && narrow.contentHeight > narrow.height);
+  TEST_CHECK(previewGrid(6, 1920, 900, 1.75F, PreviewSize::Small).cardHeight < row.cardHeight);
+  TEST_CHECK(previewGrid(6, 1920, 900, 1.75F, PreviewSize::Large).cardHeight > row.cardHeight);
+  TEST_CHECK(previewGrid(1, 900, 600, .5F, PreviewSize::Medium).cardWidth < row.cardWidth);
+  TEST_CHECK(previewGrid(0, 900, 600, 1.F, PreviewSize::Medium).columns == 0);
+
   DockWidgetOptions options;
   WidgetBackgroundSpec background{.enabled = true};
   const auto slim = metrics(options, 34, 1, .76F, {});

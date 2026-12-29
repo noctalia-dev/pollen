@@ -10,6 +10,8 @@ namespace pollen::desktop::ipc::dock {
   inline constexpr char kCombineByApp[] = "combine_by_app";
   inline constexpr char kShowInstanceCount[] = "show_instance_count";
   inline constexpr char kShowWindowTitle[] = "show_window_title";
+  inline constexpr char kLiveWindowPreviews[] = "live_window_previews";
+  inline constexpr char kPreviewSize[] = "preview_size";
   inline constexpr char kShowAllOutputs[] = "show_all_outputs";
   inline constexpr char kOnlyActiveWorkspace[] = "only_active_workspace";
   inline constexpr char kHiddenWorkspaces[] = "hidden_workspaces";
@@ -27,10 +29,16 @@ namespace pollen::desktop::ipc::dock {
   inline constexpr char kColorizeIcons[] = "colorize_icons";
 
   enum class Appearance { Auto, Compact, Magnified };
+  enum class PreviewSize { Small, Medium, Large };
   enum class WorkspaceLabel { None, Name, Number, Id };
   enum class WorkspaceLabelPlacement { Inside, Corner, Centered };
   enum class WorkspaceGroupContent { Icons, Count, Dots };
 
+  inline constexpr EnumOption<PreviewSize> kPreviewSizes[] = {
+      {PreviewSize::Small, "small", "settings.options.dock.preview-size.small"},
+      {PreviewSize::Medium, "medium", "settings.options.dock.preview-size.medium"},
+      {PreviewSize::Large, "large", "settings.options.dock.preview-size.large"},
+  };
   inline constexpr EnumOption<Appearance> kAppearances[] = {
       {Appearance::Auto, "auto", "settings.options.dock.appearance.auto"},
       {Appearance::Compact, "compact", "settings.options.dock.appearance.compact"},

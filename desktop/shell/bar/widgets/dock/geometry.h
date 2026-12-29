@@ -60,6 +60,19 @@ namespace shell::dock {
   };
   SpanState interpolateSpan(std::optional<SpanState> from, SpanState target, float progress);
 
+  struct PreviewGrid {
+    static constexpr float headerHeight = 36.F;
+    std::size_t columns;
+    float cardWidth;
+    float cardHeight;
+    float contentHeight;
+    float width;
+    float height;
+  };
+
+  PreviewGrid
+  previewGrid(std::size_t count, float width, float height, float aspect, pollen::desktop::ipc::dock::PreviewSize size);
+
   struct Viewport {
     float width;
     float button;

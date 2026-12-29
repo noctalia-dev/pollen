@@ -7,6 +7,7 @@
 #include "pipewire/pipewire_poll_source.h"
 #include "pipewire/pipewire_spectrum_poll_source.h"
 #include "pipewire/wireplumber_mixer.h"
+#include "shell/wayland/capture_globals.h"
 #include "shell/wayland/file_drag.h"
 #include "system/brightness/brightness_poll_source.h"
 #include "umbriel/effect_audio.h"
@@ -60,6 +61,7 @@ std::vector<PollSource*> Application::currentPollSources() {
   sources.push_back(&m_fileWatchPollSource);
   sources.push_back(&m_desktopIcons.pollSource());
   sources.push_back(&m_wayland.extension<FileDrag>());
+  sources.push_back(&m_wayland.extension<ImageCaptureGlobals>());
   if (m_desktopIpcPollSource != nullptr) {
     sources.push_back(m_desktopIpcPollSource.get());
   }

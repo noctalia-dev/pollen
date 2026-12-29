@@ -125,10 +125,18 @@ public:
   void setRedrawCallback(RedrawCallback callback);
   void setFrameTickRequestCallback(FrameTickRequestCallback callback);
   void setPanelToggleCallback(PanelToggleCallback callback);
-  void setAttachedPopupCallback(std::function<void(bool)> callback) { m_attachedPopupCallback = std::move(callback); }
-  void setAttachedPopupOpen(bool open) {
-    if (m_attachedPopupCallback && std::exchange(m_attachedPopupOpen, open) != open) {
-      m_attachedPopupCallback(open);
+  enum class PopupKind { Hover, Grab };
+  void setAttachedPopupCallback(std::function<void(PopupKind, bool)> callback) {
+    m_attachedPopupCallback = std::move(callback);
+  }
+  void setAttachedPopup(std::optional<PopupKind> kind) {
+    if (m_attachedPopupCallback && m_attachedPopup != kind) {
+      if (const auto previous = std::exchange(m_attachedPopup, kind)) {
+        m_attachedPopupCallback(*previous, false);
+      }
+      if (kind) {
+        m_attachedPopupCallback(*kind, true);
+      }
     }
   }
   void setContentScale(float scale) noexcept { m_contentScale = scale; }
@@ -254,8 +262,8 @@ protected:
   Box* m_hoverBox = nullptr;
 
 private:
-  std::function<void(bool)> m_attachedPopupCallback;
-  bool m_attachedPopupOpen = false;
+  std::function<void(PopupKind, bool)> m_attachedPopupCallback;
+  std::optional<PopupKind> m_attachedPopup;
   void installGestureHandlers();
   bool bindingRepeatsEveryScrollStep(pollen::desktop::bar::Gesture gesture) const;
   // An enabled InputArea captures hover (and the highlight) even with no accepted buttons, so the

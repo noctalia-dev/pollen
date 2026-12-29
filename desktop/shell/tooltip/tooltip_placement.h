@@ -4,6 +4,13 @@
 
 #include <string_view>
 
+class InputArea;
+struct PopupSurfaceConfig;
+
+namespace shell::tooltip {
+  PopupSurfaceConfig anchorConfig(const InputArea* area);
+}
+
 // Place tooltips on the outward side of a screen-edge surface (bar/dock).
 // `edge` is "top" | "bottom" | "left" | "right"; unknown values open below.
 inline TooltipPlacement tooltipPlacementAwayFromEdge(std::string_view edge) noexcept {

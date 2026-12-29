@@ -180,8 +180,16 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
 
     for (auto& widget : widgets) {
       widget->setAnimationManager(&instance.animations);
-      widget->setAttachedPopupCallback([&context, surface = instance.surface.get()](bool open) {
-        context.attachedPopupChanged(surface->wlSurface(), open);
+      widget->setAttachedPopupCallback([&context, &instance](Widget::PopupKind kind, bool open) {
+        // Hover popups keep the bar visible without blocking motion or clicks on adjacent widgets.
+        if (kind == Widget::PopupKind::Grab) {
+          context.attachedPopupChanged(instance.surface->wlSurface(), open);
+        } else if (open) {
+          ++instance.hoverPopupCount;
+        } else if (instance.hoverPopupCount > 0) {
+          --instance.hoverPopupCount;
+          instance.hideIfIdle();
+        }
       });
       widget->setUpdateCallback([surface = instance.surface.get()] { surface->requestUpdate(); });
       widget->setRedrawCallback([surface = instance.surface.get()] { surface->requestRedraw(); });

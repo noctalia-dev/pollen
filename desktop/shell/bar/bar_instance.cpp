@@ -117,7 +117,7 @@ void BarInstance::rebuildContents(const BarConfig& newConfig) {
 
   for (const auto& lane : lanes) {
     for (const auto& widget : lane.widgets) {
-      widget->setAttachedPopupOpen(false);
+      widget->setAttachedPopup(std::nullopt);
     }
   }
   // Drop any pointer hover/capture state pointing into the widgets we're about
@@ -485,7 +485,7 @@ bool BarInstance::pointerHideAllowed() const noexcept {
   return barConfig.smartAutoHide ? !m_smartPinnedVisible : barConfig.autoHide;
 }
 
-bool BarInstance::autoHideSuppressed() const { return m_context.autoHideSuppressed(*this); }
+bool BarInstance::autoHideSuppressed() const { return hoverPopupCount > 0 || m_context.autoHideSuppressed(*this); }
 
 void BarInstance::hideIfIdle() {
   if (pointerHideAllowed()

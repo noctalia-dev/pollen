@@ -77,13 +77,15 @@ DockWidget::DockWidget(
     : m_platform(platform), m_wayland(wayland), m_config(config), m_output(output), m_options(std::move(options)),
       m_position(std::move(position)), m_vertical(m_position == "left" || m_position == "right"),
       m_reverse(m_position == "bottom" || m_position == "right"),
-      m_actions(platform, wayland, config, m_model, m_options, *this, output) {
+      m_actions(platform, wayland, config, m_model, m_options, *this, output),
+      m_previews(wayland, output, *this, m_model, m_actions, m_options, m_config) {
   m_actions.onOpen = [this] {
+    m_previews.dismiss();
     cancelTooltip();
     resetLens();
-    setAttachedPopupOpen(true);
+    setAttachedPopup(PopupKind::Grab);
   };
-  m_actions.onDismiss = [this] { setAttachedPopupOpen(false); };
+  m_actions.onDismiss = [this] { setAttachedPopup(std::nullopt); };
   m_actions.onReorderFailed = [this] {
     m_drag.cancel();
     resetLens();
@@ -126,9 +128,11 @@ void DockWidget::doUpdate(Renderer&) {
     m_art.clear();
   }
   if (m_rebuild) {
+    m_previews.dismiss();
     root()->markLayoutDirty();
   } else if (revision != m_model.revision) {
     updateState();
+    m_previews.refresh();
     m_actions.refresh();
     if (m_reveal || m_options.showWindowTitle || m_options.grouped()) {
       root()->markLayoutDirty();
@@ -275,6 +279,7 @@ void DockWidget::transition(std::vector<Item>& items, std::vector<WorkspaceGroup
 }
 
 void DockWidget::build(Renderer& renderer, bool animate) {
+  m_previews.dismiss();
   m_drag.cancel();
   m_edgeSpeed = 0;
   m_hover.reset();
@@ -374,9 +379,12 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
   auto area = std::make_unique<TileArea>(m_vertical);
   item.area = area.get();
   area->setAcceptedButtons(InputArea::buttonMask({BTN_LEFT, BTN_RIGHT, BTN_MIDDLE}));
-  area->setTooltipProvider([this, index, valid] -> TooltipContent {
-    return valid() ? TooltipContent{tooltip(index)} : TooltipContent{std::monostate{}};
-  });
+  const bool preview = m_options.liveWindowPreviews && !tile.members.empty();
+  if (!preview) {
+    area->setTooltipProvider([this, index, valid] -> TooltipContent {
+      return valid() ? TooltipContent{tooltip(index)} : TooltipContent{std::monostate{}};
+    });
+  }
   area->setTooltipPlacement(tooltipPlacementAwayFromEdge(m_position));
   const auto foreground = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
   area->addChild(
@@ -445,13 +453,19 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
     view.hover->setFill(interactionOverlay(foreground, view.area->pressed() ? Interaction::Press : Interaction::Hover));
     requestRedraw();
   };
-  area->setOnEnter([this, index, valid, hover](const auto& data) {
+  area->setOnEnter([this, index, valid, hover, preview](const auto& data) {
     if (valid()) {
       hover();
       point(index, data.localX, data.localY);
+      if (preview && !m_actions.open() && !m_drag.dragging() && !m_items[index].area->pressed()) {
+        m_previews.enter(index, *m_items[index].area);
+      } else {
+        m_previews.dismiss();
+      }
     }
   });
   area->setOnLeave([this, index, hover] {
+    m_previews.leave(index);
     hover();
     if (m_hover == index) {
       m_hover.reset();
@@ -472,6 +486,7 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
     }
     hover();
     if (data.pressed && !m_drag.dragging()) {
+      m_previews.dismiss();
       m_drag.cancel();
       if (data.button == BTN_LEFT && index < m_model.favorites && m_model.favorites > 1) {
         m_drag.press(index, m_pointer);

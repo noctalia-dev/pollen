@@ -132,6 +132,40 @@ namespace shell::dock {
     };
   }
 
+  PreviewGrid previewGrid(
+      std::size_t count, float width, float height, float aspect, pollen::desktop::ipc::dock::PreviewSize size
+  ) {
+    using pollen::desktop::ipc::dock::PreviewSize;
+    constexpr float gap = Style::spaceSm;
+    if (count == 0 || width < 160.F || height < 96.F) {
+      return {};
+    }
+    const float imageHeight = size == PreviewSize::Small ? 100.F : size == PreviewSize::Large ? 180.F : 136.F;
+    const float cardHeight = std::min(height - 2 * gap, imageHeight + PreviewGrid::headerHeight + gap);
+    const float target = std::max(152.F, std::round(imageHeight * std::clamp(aspect, 1.15F, 1.8F)) + 2 * gap);
+    // Keep the popup close to its icon on wide displays. Grow beyond four columns
+    // only when the extra space saves scrolling (see dock_geometry_test).
+    constexpr std::size_t preferredColumns = 4;
+    const auto fit = [](float extent, float cell) {
+      return std::max<std::size_t>(1, static_cast<std::size_t>((extent - gap) / (cell + gap)));
+    };
+    const auto divideUp = [count](std::size_t slots) { return 1 + (count - 1) / slots; };
+    const auto capacity = std::min(fit(width, target), std::max(preferredColumns, divideUp(fit(height, cardHeight))));
+    const auto rows = divideUp(capacity);
+    const auto columns = divideUp(rows);
+    const float contentHeight = static_cast<float>(rows) * (cardHeight + gap) - gap;
+    const float gutter = contentHeight + 2 * gap > height ? Style::scrollbarWidth + Style::scrollbarGap : 0.F;
+    const float cardWidth = std::min(target, std::floor((width - gap - gutter) / static_cast<float>(columns)) - gap);
+    return {
+        columns,
+        cardWidth,
+        cardHeight,
+        contentHeight,
+        gap + static_cast<float>(columns) * (cardWidth + gap) + gutter,
+        std::min(height, contentHeight + 2 * gap)
+    };
+  }
+
   Viewport viewport(float natural, float available, float pitch) {
     if (natural <= available) {
       return {natural, 0, false, 0};

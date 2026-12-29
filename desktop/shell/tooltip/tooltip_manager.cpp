@@ -9,6 +9,7 @@
 #include "render/render_target.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
+#include "shell/tooltip/tooltip_placement.h"
 #include "shell/wayland/layer_shell.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
@@ -96,7 +97,10 @@ namespace {
     return widths;
   }
 
-  PopupSurfaceConfig buildTooltipAnchorConfig(const InputArea* area) {
+} // namespace
+
+namespace shell::tooltip {
+  PopupSurfaceConfig anchorConfig(const InputArea* area) {
     const Node* anchorNode = area->tooltipAnchorNode();
     const Node* boundsNode = anchorNode != nullptr ? anchorNode : area;
     float absX, absY, right, bottom;
@@ -186,7 +190,7 @@ namespace {
     return config;
   }
 
-} // namespace
+} // namespace shell::tooltip
 
 TooltipManager& TooltipManager::instance() {
   static TooltipManager inst;
@@ -396,7 +400,7 @@ void TooltipManager::syncAnchor(InputArea* area) {
     return;
   }
 
-  auto anchorConfig = buildTooltipAnchorConfig(area);
+  auto anchorConfig = shell::tooltip::anchorConfig(area);
   anchorConfig.width = m_surface->width();
   anchorConfig.height = m_surface->height();
   m_surface->repositionAnchor(anchorConfig, false);
@@ -426,7 +430,7 @@ void TooltipManager::showPopup() {
     return;
   }
 
-  auto config = buildTooltipAnchorConfig(m_pendingArea);
+  auto config = shell::tooltip::anchorConfig(m_pendingArea);
   config.width = contentW;
   config.height = contentH;
   config.grab = false;
@@ -617,7 +621,7 @@ void TooltipManager::refreshPopupContent() {
     return;
   }
 
-  auto anchorConfig = buildTooltipAnchorConfig(m_pendingArea);
+  auto anchorConfig = shell::tooltip::anchorConfig(m_pendingArea);
   anchorConfig.width = contentW;
   anchorConfig.height = contentH;
   // Leave the new size and position pending on the surface. Committing them now, while the

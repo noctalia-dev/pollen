@@ -20,6 +20,16 @@ Open an app from the launcher at the bottom of the screen. Its icon appears besi
 
 Release outside the dock to cancel. Only pinned icons move. The [launcher](apps.md) keeps its own favorites.
 
+## Preview open windows
+
+Hover over an app to see its open windows. Click a preview to switch to that window or restore it. Click **×** beside the title to close just that window.
+
+The dock normally shows up to four previews per row. Larger groups wrap into a grid and use extra columns when that saves scrolling. Scroll to see any windows that don’t fit.
+
+Previews update while you’re looking at them. If a window can’t be captured, you can still use its title to pick it.
+
+Open **Settings → Bars & Panels → Bars**, select the bar and choose **Dock** under **Widgets**. Set **Preview Size** to **Small**, **Medium** or **Large**. Turn off **Live Window Previews** to keep text tooltips on that dock.
+
 ## Bring back a minimized window
 
 Look for a small dash under the app. It means all its windows are minimized. Click the icon to bring one back. If the app has several windows, click again to cycle through them or right-click and choose **Restore** for a specific window.

@@ -7,6 +7,7 @@
 #include "shell/bar/widgets/dock/group_header.h"
 #include "shell/bar/widgets/dock/model.h"
 #include "shell/bar/widgets/dock/pin_drag.h"
+#include "shell/bar/widgets/dock/previews.h"
 
 class Glyph;
 
@@ -19,7 +20,9 @@ public:
   ~DockWidget() override;
   void create() override;
   bool wantsBarHoverHighlight() const noexcept override { return false; }
-  bool onPointerEvent(const PointerEvent& event) override { return m_actions.onPointerEvent(event); }
+  bool onPointerEvent(const PointerEvent& event) override {
+    return m_previews.onPointerEvent(event) || m_actions.onPointerEvent(event);
+  }
   bool canShrinkInLane() const noexcept override { return true; }
   bool constrainMain(Renderer& renderer, float available) override;
   int inwardOutset(const BarConfig& bar) const noexcept override;
@@ -78,6 +81,7 @@ private:
   bool m_reverse;
   shell::dock::DockModel m_model;
   shell::dock::Actions m_actions;
+  shell::dock::Previews m_previews;
   shell::dock::Art m_art;
   shell::dock::PinDrag m_drag;
   AppIconState m_iconState;

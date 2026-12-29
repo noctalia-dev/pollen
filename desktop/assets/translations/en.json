@@ -1284,6 +1284,11 @@
           "compact": "Compact",
           "magnified": "Magnified"
         },
+        "preview-size": {
+          "large": "Large",
+          "medium": "Medium",
+          "small": "Small"
+        },
         "workspace-group-content": {
           "count": "Count",
           "dots": "Dots",
@@ -2472,6 +2477,10 @@
           "description": "Spacer length in pixels",
           "label": "Length"
         },
+        "live-window-previews": {
+          "description": "Hover over an app to see its windows and switch to one or close it",
+          "label": "Live Window Previews"
+        },
         "match-adjacent-spacing": {
           "description": "Widen gaps between tray icons to match neighboring widgets, including background padding",
           "label": "Match Adjacent Widget Spacing"
@@ -2559,6 +2568,10 @@
         "prefer-symbolic-icons": {
           "description": "Prefer -symbolic variants from the active icon theme when available, falling back to regular application icons",
           "label": "Prefer Symbolic Icons"
+        },
+        "preview-size": {
+          "description": "Choose the size of window thumbnails on this Dock",
+          "label": "Preview Size"
         },
         "reversed": {
           "description": "Reverse the low-to-high frequency order of the bars",

@@ -146,6 +146,8 @@ By default, a favorite also represents its open windows. With individual windows
 | `combine_by_app` | bool | `true` | Show one icon per app instead of one per window, within each group if grouped. |
 | `show_instance_count` | bool | `true` | Show a badge when an icon represents several windows. |
 | `show_window_title` | bool | `false` | Show titles where space allows on horizontal bars without workspace groups. |
+| `live_window_previews` | bool | `true` | Show live thumbnails on hover. Click a window to focus or restore it, or use its close button. |
+| `preview_size` | enum | `"medium"` | Size of live window previews. Choose `small`, `medium` or `large`. |
 
 **Scope**
 

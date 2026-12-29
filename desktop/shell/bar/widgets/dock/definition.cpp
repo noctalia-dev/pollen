@@ -48,6 +48,15 @@ const pollen::desktop::bar::WidgetDefinition<DockWidgetOptions>& dockWidgetDefin
                 {.key = kShowWindowTitle,
                  .presentation = Presentation{.group = "dock.apps", .visibleWhen = titles, .horizontalBarOnly = true}}
             ),
+            field<&Options::liveWindowPreviews>(
+                {.key = kLiveWindowPreviews, .presentation = Presentation{.group = "dock.apps"}}
+            ),
+            field<&Options::previewSize>(
+                {.key = kPreviewSize,
+                 .choices = choices(kPreviewSizes),
+                 .presentation =
+                     Presentation{.group = "dock.apps", .visibleWhen = Visibility{kLiveWindowPreviews, {"true"}}}}
+            ),
             field<&Options::showAllOutputs>(
                 {.key = kShowAllOutputs, .presentation = Presentation{.group = "dock.scope"}}
             ),
