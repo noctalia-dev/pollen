@@ -1,6 +1,7 @@
 #pragma once
 
 #include "icons/app_icon.h"
+#include "shell/wayland/minimize_target.h"
 
 #include <cstdint>
 #include <functional>
@@ -42,6 +43,7 @@ public:
   std::optional<ActiveToplevel> current() const;
   wl_output* currentOutput() const;
   bool anyFullscreen() const;
+  void setMinimizeTargets(wl_surface* surface, wl_output* output, MinimizeTargets targets);
 
   // Listener entrypoints called by C callbacks
   void onToplevelCreated(zwlr_foreign_toplevel_handle_v1* handle);
@@ -55,6 +57,12 @@ public:
   void onHandleOutputLeave(zwlr_foreign_toplevel_handle_v1* handle, wl_output* output);
 
 private:
+  struct Rectangle {
+    wl_surface* surface = nullptr;
+    InputRect icon;
+    bool operator==(const Rectangle&) const = default;
+  };
+
   struct ToplevelState {
     std::string title;
     std::string appId;
@@ -66,6 +74,9 @@ private:
     bool fullscreen = false;
     bool dirty = false;
     std::uint64_t generation = 0;
+    std::vector<Rectangle> rectangles;
+
+    ToplevelIdentity identity() const { return {appId, title, activated, minimized}; }
   };
 
   bool notifyIfChanged(const std::optional<ActiveToplevel>& before);

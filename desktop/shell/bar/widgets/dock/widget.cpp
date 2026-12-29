@@ -8,6 +8,7 @@
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/tooltip/tooltip_placement.h"
+#include "shell/wayland/minimize_target.h"
 #include "ui/builders.h"
 #include "ui/style.h"
 #include "umbriel/desktop_state.h"
@@ -938,22 +939,44 @@ void DockWidget::appendOverflowInput(std::vector<InputRect>& rects) const {
       || barPointerSuppressed()) {
     return;
   }
-  float left, top, right, bottom;
-  Node::transformedBounds(m_view, left, top, right, bottom);
   for (const auto& item : m_items) {
     if (!item.icon || item.icon->scale() <= 1) {
       continue;
     }
-    float x, y, x2, y2;
-    Node::transformedBounds(item.icon, x, y, x2, y2);
-    if (m_view->clipChildren()) {
-      x = std::max(x, left);
-      y = std::max(y, top);
-      x2 = std::min(x2, right);
-      y2 = std::min(y2, bottom);
+    const auto icon = shell::dock::visibleIconBounds(*item.icon);
+    if (icon.width > 0 && icon.height > 0) {
+      rects.push_back(icon);
     }
-    if (x2 > x && y2 > y) {
-      rects.push_back(InputRect::fromLayout({x, y, x2 - x, y2 - y}));
+  }
+}
+
+void DockWidget::appendMinimizeTargets(MinimizeTargets& targets) const {
+  if (m_rebuild || !m_view || !m_view->visible()) {
+    return;
+  }
+  // A separate running icon takes precedence over its pin. Keep the first
+  // visible representation when the same window appears twice on this bar.
+  for (auto i = m_items.size(); i-- > 0;) {
+    const auto* node = m_items[i].icon;
+    const auto& tile = m_model.tiles[i];
+    if (!node || tile.members.empty()) {
+      continue;
+    }
+    const auto icon = shell::dock::visibleIconBounds(*node);
+    if (icon.width <= 0 || icon.height <= 0) {
+      continue;
+    }
+    for (const auto member : tile.members) {
+      const auto& window = m_model.windows[member];
+      if (m_model.windowOutputs[member] != m_output) {
+        continue;
+      }
+      targets.add(
+          window.windowId,
+          {window.appId, window.title, window.windowId == m_model.focused,
+           window.minimizeState && window.minimizeState->minimized},
+          icon
+      );
     }
   }
 }

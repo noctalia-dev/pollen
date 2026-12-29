@@ -32,6 +32,7 @@ public:
   std::optional<ActiveToplevel> activeToplevel() const;
   wl_output* activeToplevelOutput() const;
   bool hasFullscreenToplevel() const;
+  WaylandToplevels& management() { return m_wlr; }
   ext_foreign_toplevel_handle_v1* extHandleForIdentifier(std::string_view identifier) const;
   std::pair<std::string, std::shared_ptr<const ToplevelIconPixels>>
   iconForIdentifier(std::string_view identifier) const;

@@ -23,6 +23,7 @@ class AnimationManager;
 class Box;
 class InputArea;
 class Label;
+class MinimizeTargets;
 struct PointerEvent;
 
 namespace pollen::desktop::bar {
@@ -88,6 +89,7 @@ public:
   virtual int inwardOutset(const BarConfig&) const noexcept { return 0; }
   // Surface coordinates, after widget-local clipping. Only actual targets belong here, not shadow pixels.
   virtual void appendOverflowInput(std::vector<InputRect>&) const {}
+  virtual void appendMinimizeTargets(MinimizeTargets&) const {}
   void setBarOverflowAllowed(bool allowed) noexcept { m_barOverflowAllowed = allowed; }
   bool barOverflowAllowed() const noexcept { return m_barOverflowAllowed; }
   void setBarBackgroundThickness(float fraction) noexcept { m_barBackgroundThickness = fraction; }

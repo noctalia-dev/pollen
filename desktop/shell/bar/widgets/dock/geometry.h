@@ -7,8 +7,12 @@
 #include <span>
 
 struct WidgetBackgroundSpec;
+class Node;
+struct InputRect;
 
 namespace shell::dock {
+  InputRect visibleIconBounds(const Node& icon);
+
   struct Metrics {
     float cross;
     float icon;

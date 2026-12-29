@@ -3,12 +3,35 @@
 #include "config/config_types.h"
 #include "shell/bar/widgets/dock/icon_shadow.h"
 #include "ui/style.h"
+#include "wayland/surface.h"
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
 namespace shell::dock {
+  InputRect visibleIconBounds(const Node& icon) {
+    float left, top, right, bottom;
+    Node::transformedBounds(&icon, left, top, right, bottom);
+    for (const Node* node = &icon; node; node = node->parent()) {
+      if (!node->visible() || node->opacity() <= 0.F) {
+        return {};
+      }
+      if (node->clipChildren() || !node->parent()) {
+        float x, y, x2, y2;
+        Node::transformedBounds(node, x, y, x2, y2);
+        left = std::max(left, x - node->clipOutsetH());
+        top = std::max(top, y - node->clipOutsetV());
+        right = std::min(right, x2 + node->clipOutsetH());
+        bottom = std::min(bottom, y2 + node->clipOutsetV());
+      }
+    }
+    if (right <= left || bottom <= top) {
+      return {};
+    }
+    return InputRect::fromLayout({left, top, right - left, bottom - top});
+  }
+
   Metrics metrics(
       const DockWidgetOptions& options, float thickness, float scale, float backgroundFraction,
       const WidgetBackgroundSpec& background

@@ -96,10 +96,11 @@ std::optional<ActiveToplevel> WaylandToplevels::current() const {
   if (it == m_handles.end()) {
     return std::nullopt;
   }
+  const auto title = StringUtils::windowTitleSingleLine(it->second.title);
   return ActiveToplevel{
-      .title = it->second.title,
+      .title = title,
       .appId = it->second.appId,
-      .identifier = it->second.appId + ":" + it->second.title,
+      .identifier = it->second.appId + ":" + title,
       .handle = m_currentHandle,
   };
 }
@@ -164,7 +165,7 @@ void WaylandToplevels::onHandleTitle(zwlr_foreign_toplevel_handle_v1* handle, co
   if (it == m_handles.end()) {
     return;
   }
-  it->second.title = StringUtils::windowTitleSingleLine(title != nullptr ? title : "");
+  it->second.title = title != nullptr ? title : "";
   it->second.dirty = true;
   it->second.generation = ++m_generation;
 }
@@ -223,6 +224,40 @@ bool WaylandToplevels::anyFullscreen() const {
   return std::ranges::any_of(m_handles, [](const auto& entry) {
     return entry.second.fullscreen && !entry.second.minimized;
   });
+}
+
+void WaylandToplevels::setMinimizeTargets(wl_surface* surface, wl_output* output, MinimizeTargets targets) {
+  for (const auto& [_, state] : m_handles) {
+    if (state.output == output) {
+      targets.countHandle(state.identity());
+    }
+  }
+  for (auto& [handle, state] : m_handles) {
+    const auto icon = state.output == output ? targets.iconFor(state.identity()) : InputRect{};
+
+    // A window can appear on several bars. Keep one stable target until it
+    // disappears, then promote the next visible bar without waiting for a redraw.
+    auto& rectangles = state.rectangles;
+    const auto previous = rectangles.empty() ? Rectangle{} : rectangles.front();
+    const auto it = std::ranges::find(rectangles, surface, &Rectangle::surface);
+    if (icon.width <= 0 || icon.height <= 0) {
+      if (it == rectangles.end()) {
+        continue;
+      }
+      rectangles.erase(it);
+    } else if (it == rectangles.end()) {
+      rectangles.push_back({surface, icon});
+    } else {
+      it->icon = icon;
+    }
+    const auto next = rectangles.empty() ? Rectangle{} : rectangles.front();
+    if (previous != next) {
+      const auto& box = next.icon;
+      zwlr_foreign_toplevel_handle_v1_set_rectangle(
+          handle, next.surface ? next.surface : surface, box.x, box.y, box.width, box.height
+      );
+    }
+  }
 }
 
 wl_output* WaylandToplevels::currentOutput() const {

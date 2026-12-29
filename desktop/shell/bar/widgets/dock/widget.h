@@ -27,6 +27,7 @@ public:
   bool constrainMain(Renderer& renderer, float available) override;
   int inwardOutset(const BarConfig& bar) const noexcept override;
   void appendOverflowInput(std::vector<InputRect>& rects) const override;
+  void appendMinimizeTargets(MinimizeTargets& targets) const override;
   bool needsFrameTick() const override { return m_moving; }
   void onFrameTick(float deltaMs) override;
   void cycleAdjacent(int direction);

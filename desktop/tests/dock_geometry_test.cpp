@@ -2,7 +2,9 @@
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widgets/dock/pin_drag.h"
 #include "shell/wayland/capture_scale.h"
+#include "shell/wayland/minimize_target.h"
 #include "test_check.h"
+#include "ui/builders.h"
 
 #include <array>
 
@@ -11,6 +13,49 @@ int main() {
   using pollen::desktop::ipc::dock::Appearance;
   using pollen::desktop::ipc::dock::PreviewSize;
   using window_capture::scaleFor;
+  {
+    auto bar = ui::node({.width = 300, .height = 100});
+    auto* viewport = bar->addChild(ui::node({.x = 40, .y = 20, .width = 60, .height = 40, .clipChildren = true}));
+    auto* icon = viewport->addChild(ui::node({.x = 10, .y = 10, .width = 20, .height = 20}));
+    icon->setScale(2);
+    TEST_CHECK((visibleIconBounds(*icon) == InputRect{40, 20, 40, 40}));
+    icon->setTranslate(45, 0);
+    TEST_CHECK((visibleIconBounds(*icon) == InputRect{85, 20, 15, 40}));
+    icon->setTranslate(65, 0);
+    TEST_CHECK(visibleIconBounds(*icon) == InputRect{});
+    icon->setTranslate(0, 0);
+    viewport->setVisible(false);
+    TEST_CHECK(visibleIconBounds(*icon) == InputRect{});
+    viewport->setVisible(true);
+    viewport->setOpacity(0);
+    TEST_CHECK(visibleIconBounds(*icon) == InputRect{});
+  }
+  {
+    const ToplevelIdentity window{"foot", "Terminal", false, false};
+    const ToplevelIdentity minimized{"foot", "Terminal", false, true};
+    const InputRect first{10, 4, 32, 32};
+    const InputRect second{50, 4, 32, 32};
+    MinimizeTargets grouped;
+    grouped.add("a", window, first);
+    grouped.add("a", window, second); // The pin duplicates the running icon.
+    grouped.countHandle(window);
+    TEST_CHECK(grouped.iconFor(window) == first);
+    grouped.countHandle(window);
+    TEST_CHECK(grouped.iconFor(window) == InputRect{}); // One icon is filtered out.
+    grouped.add("b", window, first);
+    TEST_CHECK(grouped.iconFor(window) == first);
+
+    MinimizeTargets split;
+    split.add("a", window, first);
+    split.add("b", window, second);
+    split.add("c", minimized, second);
+    split.countHandle(window);
+    split.countHandle(window);
+    split.countHandle(minimized);
+    TEST_CHECK(split.iconFor(window) == InputRect{});
+    TEST_CHECK(split.iconFor(minimized) == second);
+  }
+
   TEST_CHECK(scaleFor(1920, 1080, {178, 100}) == 95);
   TEST_CHECK(scaleFor(1080, 1920, {240, 135}) == 72);
   TEST_CHECK(scaleFor(1920, 1080, {242, 136}) == 128);

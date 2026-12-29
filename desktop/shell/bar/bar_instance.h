@@ -131,6 +131,7 @@ private:
   void applySurfaceSpec();
   void syncExclusiveZone();
   void syncInputRegion();
+  void syncMinimizeTargets();
   void syncSlide();
   void setHideOpacity(float opacity);
   void finishAutoLayerTransition();
@@ -147,6 +148,7 @@ private:
   float m_hideOpacity = 1.0F;
   // IPC hide also removes the edge trigger and releases the zone until shown again.
   bool m_released = false;
+  bool m_hasMinimizeTargets = false;
   Timer m_autoHideDelayTimer;
   // smart_auto_hide: active workspace empty (or overview open), keep the bar visible.
   bool m_smartPinnedVisible = false;

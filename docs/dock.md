@@ -32,6 +32,8 @@ Open **Settings → Bars & Panels → Bars**, select the bar and choose **Dock**
 
 ## Bring back a minimized window
 
+When you minimize a floating window, it shrinks into its Dock icon on the same display. Restoring it plays the animation in reverse. If the icon is out of view, Umbriel uses the bottom center of the display.
+
 Look for a small dash under the app. It means all its windows are minimized. Click the icon to bring one back. If the app has several windows, click again to cycle through them or right-click and choose **Restore** for a specific window.
 
 ## See windows by workspace

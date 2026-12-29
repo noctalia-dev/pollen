@@ -16,6 +16,7 @@
 #include "shell/smart_auto_hide.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/tooltip/tooltip_placement.h"
+#include "shell/wayland/foreign_toplevels.h"
 #include "shell/wayland/layer_shell.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
@@ -63,6 +64,9 @@ BarInstance::BarInstance(const BarContext& context, const WaylandOutput& onOutpu
 }
 
 BarInstance::~BarInstance() {
+  if (m_hasMinimizeTargets) {
+    m_context.wayland.extension<ForeignToplevels>().management().setMinimizeTargets(surface->wlSurface(), output, {});
+  }
   // The dispatcher dies before the scene, so it cannot report the hovered area's destruction.
   if (surface) {
     TooltipManager::instance().forceDestroyForParent(surface->layerSurface());
@@ -560,6 +564,7 @@ void BarInstance::tick(float deltaMs) {
   if (inwardOutset > 0) {
     syncInputRegion();
   }
+  syncMinimizeTargets();
   if (m_autoLayerSettledGeneration != m_autoLayerTransitionGeneration) {
     return;
   }
@@ -617,6 +622,23 @@ void BarInstance::syncInputRegion() {
       inputRegion.emplace();
     }
     inputRegion->swap(next);
+  }
+}
+
+void BarInstance::syncMinimizeTargets() {
+  MinimizeTargets targets;
+  if (!m_released && contentVisuallyShown()) {
+    for (const auto& lane : lanes) {
+      for (const auto& widget : lane.widgets) {
+        widget->appendMinimizeTargets(targets);
+      }
+    }
+  }
+  if (m_hasMinimizeTargets || !targets.empty()) {
+    m_hasMinimizeTargets = !targets.empty();
+    m_context.wayland.extension<ForeignToplevels>().management().setMinimizeTargets(
+        surface->wlSurface(), output, std::move(targets)
+    );
   }
 }
 
@@ -778,6 +800,7 @@ void BarInstance::prepareFrame(bool needsUpdate, bool needsLayout) {
     inputDispatcher.syncPointerHover();
   }
   syncInputRegion();
+  syncMinimizeTargets();
 }
 
 bool BarInstance::routeToWidgets(const PointerEvent& event) {
