@@ -12,7 +12,7 @@
     { name: 'Files', description: 'Browse files in tabs or split views.', icon: 'folder', guide: 'files' },
     { name: 'Settings', description: 'Find a setting or undo a change.', icon: 'settings', guide: 'settings' },
     { name: 'Login and lock screen', description: 'Choose a session or lock your screen.', icon: 'lock', guide: 'session' },
-    { name: 'Control Center', description: 'Adjust sound, networks and Bluetooth.', icon: 'globe', guide: 'controls' }
+    { name: 'Control Center', description: 'Adjust sound, networks and Bluetooth.', icon: 'adjustments', guide: 'controls' }
   ] as const;
 
   // Mirror the window arrangements and focused tile in Settings' layout picker.

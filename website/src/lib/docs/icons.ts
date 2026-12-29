@@ -12,7 +12,7 @@ import monitor from '@tabler/icons-svelte-runes/icons/device-desktop';
 import mouse from '@tabler/icons-svelte-runes/icons/mouse';
 import palette from '@tabler/icons-svelte-runes/icons/palette';
 import apps from '@tabler/icons-svelte-runes/icons/apps';
-import adjustments from '@tabler/icons-svelte-runes/icons/adjustments';
+import adjustments from '@tabler/icons-svelte-runes/icons/adjustments-horizontal';
 import clipboard from '@tabler/icons-svelte-runes/icons/clipboard';
 import folder from '@tabler/icons-svelte-runes/icons/folder';
 import columns from '@tabler/icons-svelte-runes/icons/layout-columns';

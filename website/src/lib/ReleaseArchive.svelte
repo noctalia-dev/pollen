@@ -85,7 +85,7 @@
   .feed-link:hover { color: var(--accent); }
   .project-actions { display: flex; align-items: center; gap: 1.25rem; color: var(--muted); font-size: .875rem; }
   .archive-layout { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 2rem; padding-top: 2rem; }
-  .project-navigation { align-self: start; position: sticky; top: 2rem; }
+  .project-navigation { align-self: start; position: sticky; top: calc(var(--header-offset) + 2rem); transition: top var(--header-motion); }
   .projects-label { margin-bottom: 1rem; color: var(--muted); font-size: .875rem; }
   .project-navigation nav { display: flex; flex-direction: column; gap: .35rem; }
   .project-navigation a { display: flex; flex-direction: column; gap: .25rem; padding: .75rem; }

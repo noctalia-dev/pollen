@@ -5,7 +5,7 @@
   import IconFolder from '@tabler/icons-svelte-runes/icons/folder';
   import IconFileCode from '@tabler/icons-svelte-runes/icons/file-code';
   import IconAdjustmentsHorizontal from '@tabler/icons-svelte-runes/icons/adjustments-horizontal';
-  import IconWorld from '@tabler/icons-svelte-runes/icons/world';
+  import IconSettings from '@tabler/icons-svelte-runes/icons/settings';
   import IconSun from '@tabler/icons-svelte-runes/icons/sun';
   import IconMoon from '@tabler/icons-svelte-runes/icons/moon';
   import IconLock from '@tabler/icons-svelte-runes/icons/lock';
@@ -18,8 +18,8 @@
     windows: IconLayoutDashboard,
     folder: IconFolder,
     'file-code': IconFileCode,
-    settings: IconAdjustmentsHorizontal,
-    globe: IconWorld,
+    settings: IconSettings,
+    adjustments: IconAdjustmentsHorizontal,
     sun: IconSun,
     moon: IconMoon,
     lock: IconLock,

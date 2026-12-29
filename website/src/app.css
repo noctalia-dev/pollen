@@ -18,6 +18,8 @@
   --control-height: 2.375rem;
   --control-large: 2.75rem;
   --header: 4.125rem;
+  --header-offset: calc(var(--header) + 1px);
+  --header-motion: 180ms ease-out;
   --selected: color-mix(in srgb, var(--accent) 20%, var(--background));
 }
 

@@ -6,20 +6,14 @@
 
 @media (height > 28rem) {
   :root:has(.docs .config-file) { scroll-padding-top: calc(var(--header) + 4.5rem); }
-  .docs .config-file { position: sticky; top: var(--sticky); z-index: 1; }
-}
-
-@media (max-height: 28rem) {
-  :root:has(.docs) { scroll-padding-top: 1rem; }
+  .docs .config-file { position: sticky; top: var(--header-offset); transition: top var(--header-motion); z-index: 1; }
 }
 
 .docs {
   --gap: clamp(1.75rem, 3.25vw, 3.25rem);
   --top: 1.25rem;
-  --sticky: calc(var(--header) + 1px);
 
   svg { flex-shrink: 0; }
-  .docs-header { position: sticky; top: 0; z-index: 3; background: var(--surface); border-bottom: 1px solid var(--line); }
   .icon { display: grid; place-items: center; width: var(--control-height); height: var(--control-height); }
   .frame { width: min(88rem, 95%); margin-inline: auto; }
   .layout {
@@ -44,14 +38,15 @@
   }
   .sidebar, .rail {
     position: sticky;
-    top: var(--sticky);
+    top: var(--header-offset);
+    transition: top var(--header-motion), height var(--header-motion), max-height var(--header-motion);
     overflow-y: auto;
-    max-height: calc(100dvh - var(--sticky));
+    max-height: calc(100dvh - var(--header-offset));
     padding-block: var(--top) 2rem;
     scrollbar-width: thin;
     scrollbar-color: var(--grid-line) transparent;
   }
-  .sidebar { padding: .875rem .75rem 1rem .25rem; margin-left: -.75rem; height: calc(100dvh - var(--sticky)); }
+  .sidebar { padding: .875rem .75rem 1rem .25rem; margin-left: -.75rem; height: calc(100dvh - var(--header-offset)); }
   .rail { padding-inline: .25rem; margin-inline: -.25rem; }
   .rail-title { display: flex; align-items: center; gap: .5rem; min-height: var(--control-small); font-size: .875rem; font-weight: 600; margin: 0 .625rem .5rem; }
   .mobile { display: none; }
@@ -207,10 +202,6 @@
     .prose th, .prose td { padding: .55rem; }
     .guides { grid-template-columns: 1fr; }
     main { padding-bottom: 2.5rem; }
-  }
-  @media (max-height: 28rem) {
-    --sticky: 0px;
-    .docs-header { position: static; }
   }
   @media (scripting: none) {
     button { display: none !important; }

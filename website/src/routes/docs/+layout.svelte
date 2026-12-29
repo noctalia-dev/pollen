@@ -8,12 +8,8 @@
 
 <div class="docs">
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="docs-header">
-    <div class="frame">
-      <SiteHeader docsHome={data.home}>
-        <Search url="{data.home}search.json" />
-      </SiteHeader>
-    </div>
-  </div>
+  <SiteHeader docsHome={data.home}>
+    <Search url="{data.home}search.json" />
+  </SiteHeader>
   {@render children()}
 </div>

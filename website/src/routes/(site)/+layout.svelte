@@ -12,9 +12,9 @@
   <link rel="alternate" type="application/rss+xml" title="All project releases" href="/releases/rss.xml" />
 </svelte:head>
 
-<div class="site">
+<div class="site" id="top">
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="top-bar"><SiteHeader /></div>
+  <SiteHeader />
   {@render children()}
   <SiteFooter />
   <BackToTop />
