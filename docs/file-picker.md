@@ -1,5 +1,5 @@
 ---
-section: Files and folders
+section: Browse files
 order: 8
 icon: folder
 label: Open and save dialogs

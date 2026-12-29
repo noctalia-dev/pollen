@@ -1,5 +1,5 @@
 ---
-section: Files and folders
+section: Browse files
 order: 5
 icon: columns
 label: Use tabs and split view

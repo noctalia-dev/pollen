@@ -36,7 +36,7 @@ The sidebar is built from front matter, so adding a page never means editing the
 
 ```yaml
 ---
-section: Files and folders
+section: Browse files
 order: 2
 icon: folder
 ---

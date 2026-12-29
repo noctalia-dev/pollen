@@ -1,5 +1,5 @@
 ---
-section: Working with files
+section: Manage files
 order: 4
 icon: chart
 label: Find large files

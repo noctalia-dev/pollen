@@ -1,5 +1,5 @@
 ---
-section: Working with files
+section: Manage files
 order: 2
 icon: folder
 label: Restore deleted files

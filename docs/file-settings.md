@@ -1,5 +1,5 @@
 ---
-section: Files and folders
+section: Browse files
 order: 7
 icon: settings
 label: Customize Luciole

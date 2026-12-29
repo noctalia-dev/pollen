@@ -1,5 +1,5 @@
 ---
-section: Files and folders
+section: Browse files
 order: 1
 icon: folder
 label: Open the file manager

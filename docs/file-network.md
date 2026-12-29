@@ -1,5 +1,5 @@
 ---
-section: Working with files
+section: Manage files
 order: 5
 icon: monitor
 label: Connect to a server

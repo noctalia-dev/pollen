@@ -1,5 +1,5 @@
 ---
-section: Files and folders
+section: Browse files
 order: 6
 icon: eye
 label: Preview and inspect files

@@ -1,5 +1,5 @@
 ---
-section: Files and folders
+section: Browse files
 order: 3
 icon: grid
 label: Change the folder view

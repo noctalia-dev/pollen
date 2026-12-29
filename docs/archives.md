@@ -1,5 +1,5 @@
 ---
-section: Working with files
+section: Manage files
 order: 3
 icon: folder
 label: Zip and extract files

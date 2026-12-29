@@ -1,5 +1,5 @@
 ---
-section: Files and folders
+section: Browse files
 order: 4
 icon: bar
 label: Pin a folder

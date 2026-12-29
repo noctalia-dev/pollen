@@ -1,5 +1,5 @@
 ---
-section: Files and folders
+section: Browse files
 order: 2
 icon: folder
 label: Find a file

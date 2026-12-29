@@ -11,7 +11,7 @@ configFiles:
   umbriel: ~/.config/umbriel/config.toml
   luciole: ~/.config/luciole/config.toml
   luciole-colors: ~/.config/luciole/colors.toml
-sections: [Getting started, Apps and windows, Everyday tasks, Files and folders, Working with files, Devices and power, Personalize]
+sections: [Getting started, Apps and windows, Everyday tasks, Browse files, Manage files, Devices and power, Personalize]
 reference: [Pollen, Umbriel, Luciole]
 ---
 

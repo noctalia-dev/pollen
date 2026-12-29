@@ -1,5 +1,5 @@
 ---
-section: Working with files
+section: Manage files
 order: 1
 icon: clipboard
 label: Copy, move and rename
