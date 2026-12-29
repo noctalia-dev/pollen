@@ -10,6 +10,7 @@
   import IconList from '@tabler/icons-svelte-runes/icons/list';
   import IconMenu from '@tabler/icons-svelte-runes/icons/menu-2';
   import { markUrl as mark } from '#lib/brand.js';
+  import { discordUrl, githubUrl, pollenRepositoryUrl, redditUrl } from '#lib/links.js';
   import NavIcon from '#lib/docs/NavIcon.svelte';
   import Sidebar from '#lib/docs/Sidebar.svelte';
   import Outline from '#lib/docs/Outline.svelte';
@@ -166,6 +167,13 @@
         {/if}
       </nav>
     {/if}
+    <nav class="site-links" aria-label="Pollen">
+      <a href="/privacy">Privacy</a>
+      <a href="/ethos">Our ethos</a>
+      <a href={pollenRepositoryUrl ?? githubUrl} target="_blank" rel="noreferrer">GitHub</a>
+      <a href={discordUrl} target="_blank" rel="noreferrer">Discord</a>
+      <a href={redditUrl} target="_blank" rel="noreferrer">Reddit</a>
+    </nav>
   </main>
 
   <aside class="rail" aria-label="Page links">
