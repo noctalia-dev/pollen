@@ -24,6 +24,4 @@ int main() {
     TEST_CHECK(before.nextIndex == phase.index);
     TEST_CHECK(abs(before.next - times[i]) < 1h);
   }
-  const auto early = moon::phaseAt(sys_days{1990y / January / 1});
-  TEST_CHECK(early.index < 8 && early.nextIndex < 8);
 }

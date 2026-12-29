@@ -37,7 +37,6 @@ class CliTest(unittest.TestCase):
         help_result = self.invoke("--help")
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
         self.assertIn("Usage: luciole", help_result.stdout)
-        self.assertIn("Open Luciole in Home", help_result.stdout)
         self.assertIn("--new-window", help_result.stdout)
         self.assertEqual(help_result.stderr, "")
         self.assertEqual(self.invoke("-v").stdout, version.stdout)

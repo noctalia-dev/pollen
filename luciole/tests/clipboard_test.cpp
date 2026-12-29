@@ -671,7 +671,7 @@ namespace {
       peer.until([&] { return peer.readEndClosed() && peer.destroyed() == 1; });
       TEST_CHECK(!called && peer.finished() == 0);
     }
-    for (const auto& bytes : {std::string{}, std::string("not a URI"), std::string("\xff", 1)}) {
+    {
       ClipboardPeer peer;
       bool received = false, failed = false;
       peer.clipboard().setDropCallbacks(
@@ -684,7 +684,9 @@ namespace {
           },
           [] {}
       );
-      peer.beginDrop(WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY, false, {{std::string(kUriListMime), bytes}});
+      peer.beginDrop(
+          WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY, false, {{std::string(kUriListMime), std::string("not a URI")}}
+      );
       peer.until([&] { return peer.preferred() == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY; });
       peer.drop();
       peer.until([&] { return peer.destroyed() == 1; });

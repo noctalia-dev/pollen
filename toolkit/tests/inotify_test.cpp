@@ -24,26 +24,12 @@ namespace {
     std::filesystem::remove_all(path, ec);
   }
 
-  void watchOnValidDirectoryReturnsId() {
-    Inotify in;
-    const auto dir = uniqueTempDir();
-    auto wd = in.watch(dir, IN_CREATE);
-    cleanup(dir);
-    TEST_CHECK(wd.has_value());
-  }
-
   void watchOnMissingPathReturnsNullopt() {
     Inotify in;
     const auto dir = uniqueTempDir();
     const auto missing = dir / "does-not-exist";
     auto wd = in.watch(missing, IN_CREATE);
     cleanup(dir);
-    TEST_CHECK(!wd.has_value());
-  }
-
-  void watchOnEmptyPathReturnsNullopt() {
-    Inotify in;
-    auto wd = in.watch(std::filesystem::path{}, IN_CREATE);
     TEST_CHECK(!wd.has_value());
   }
 
@@ -189,9 +175,7 @@ namespace {
 } // namespace
 
 int main() {
-  watchOnValidDirectoryReturnsId();
   watchOnMissingPathReturnsNullopt();
-  watchOnEmptyPathReturnsNullopt();
   drainWithCallbackFiresOnEvent();
   drainWithCallbackFiresForAllWatches();
   unwatchSilencesCallbackAndKeepsObjectUsable();

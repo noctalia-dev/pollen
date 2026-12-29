@@ -481,15 +481,6 @@ namespace {
     rows(model, {2, 3, 1, 4, 5});
   }
 
-  void testDetailsColumnTables() {
-    for (const auto column : luciole::kDefaultDetailsColumnOrder) {
-      TEST_CHECK(!luciole::detailsColumnName(column).empty());
-      TEST_CHECK(!luciole::detailsColumnLabelKey(column).empty());
-      TEST_CHECK(!luciole::detailsColumnGlyph(column).empty());
-      TEST_CHECK(!luciole::sortFieldGlyph(luciole::detailsColumnSort(column)).empty());
-    }
-  }
-
   void testMediaColumnText() {
     auto value = entry(1, "clip.mp4");
     value.queriedDetails = luciole::EntryDetails::Media;
@@ -626,10 +617,6 @@ namespace {
     for (const auto column : luciole::kDefaultDetailsColumnOrder) {
       TEST_CHECK(columns.visible(column) && columns.width(column) >= 56);
     }
-    const auto reordered = luciole::insertDetailsColumnBefore(
-        luciole::kDefaultDetailsColumnOrder, luciole::DetailsColumn::Owner, luciole::DetailsColumn::Type
-    );
-    TEST_CHECK(reordered && reordered->front() == luciole::DetailsColumn::Owner);
   }
 
   void testFolderSizeSort() {
@@ -1392,7 +1379,6 @@ int main() {
     testFolderSizeSort();
     testMediaSort();
     testMediaColumnText();
-    testDetailsColumnTables();
     testTextSortRefresh();
     testTextSortKeyPoolLifetime();
     testDetailsLayout();

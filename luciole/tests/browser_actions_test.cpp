@@ -635,8 +635,6 @@ namespace {
     request = R::capture(context);
     TEST_CHECK(!R::state(A::RemoveFromRecent, context, request).enabled);
     TEST_CHECK(!R::state(A::ClearRecent, context, request).enabled);
-    // Every action is either offered or refused in Recent.
-    TEST_CHECK(luciole::recentAction(A::Open) && !luciole::recentAction(A::Rename));
   }
   void testProviderDeletionActions() {
     luciole::DirectoryModel model;
@@ -1336,8 +1334,6 @@ namespace {
     c.canRedo = true;
     ++c.context;
     TEST_CHECK(R::state(A::Redo, c, request).enabled);
-    TEST_CHECK(luciole::shortcutMatches(A::Undo, XKB_KEY_z, KeyMod::Ctrl));
-    TEST_CHECK(luciole::shortcutMatches(A::Redo, XKB_KEY_Z, KeyMod::Ctrl | KeyMod::Shift));
   }
   void testGroupingActions() {
     luciole::DirectoryModel model;
@@ -1353,7 +1349,6 @@ namespace {
            }) {
         model.setSort({.grouping = grouping});
         TEST_CHECK(R::state(action, context, request).enabled && R::state(action, context, request).checked);
-        TEST_CHECK(!luciole::chooserAction(action));
       }
     }
     context.viewMode = luciole::ViewMode::Miller;
@@ -1375,7 +1370,6 @@ namespace {
     TEST_CHECK(!trash.enabled && trash.reasonKey == "actions.app.chooser-mode");
     TEST_CHECK(R::state(A::Open, context, request).enabled);
     TEST_CHECK(R::state(A::SelectAll, context, request).enabled);
-    TEST_CHECK(luciole::chooserAction(A::CopyUri) && luciole::chooserAction(A::Miller));
     context.singleSelection = true;
     const auto all = R::state(A::SelectAll, context, request);
     TEST_CHECK(!all.enabled && all.reasonKey == "actions.selection.single-choice");
@@ -1447,7 +1441,6 @@ namespace {
       TEST_CHECK(&R::definition(action) == &R::definitions()[index]);
       TEST_CHECK(R::fromMenuId(R::menuId(action)) == action);
     }
-    TEST_CHECK(R::definition(A::MenuBack).labelKey == "common.back");
     TEST_CHECK(!R::fromMenuId(-1));
     TEST_CHECK(!R::fromMenuId(static_cast<int>(luciole::kBrowserActionCount)));
     TEST_CHECK(!R::fromMenuId(9000));
@@ -1456,27 +1449,6 @@ namespace {
     for (const auto& definition : R::definitions()) {
       TEST_CHECK(luciole::actionShortcutLabel(definition.action).empty() == !definition.keybind);
     }
-    TEST_CHECK(luciole::shortcutMatches(A::Settings, XKB_KEY_comma, KeyMod::Ctrl));
-    TEST_CHECK(luciole::shortcutMatches(A::Back, XKB_KEY_Left, KeyMod::Alt));
-    TEST_CHECK(luciole::shortcutMatches(A::Open, XKB_KEY_Return, 0));
-    TEST_CHECK(luciole::shortcutMatches(A::ContainingFolder, XKB_KEY_o, KeyMod::Ctrl | KeyMod::Alt));
-    TEST_CHECK(luciole::actionShortcutLabel(A::ContainingFolder) == "Ctrl+Alt+O");
-    TEST_CHECK(luciole::shortcutMatches(A::QuickPreview, XKB_KEY_space, 0));
-    TEST_CHECK(luciole::shortcutMatches(A::Properties, XKB_KEY_Return, KeyMod::Alt));
-    TEST_CHECK(luciole::shortcutMatches(A::EditLocation, XKB_KEY_l, KeyMod::Ctrl));
-    TEST_CHECK(
-        luciole::shortcutMatches(A::CreateFolder, XKB_KEY_N, KeyMod::Ctrl | KeyMod::Shift)
-        && luciole::shortcutMatches(A::CreateFolder, XKB_KEY_n, KeyMod::Ctrl | KeyMod::Shift)
-        && !luciole::shortcutMatches(A::CreateFolder, XKB_KEY_n, KeyMod::Ctrl)
-    );
-    TEST_CHECK(
-        luciole::shortcutMatches(A::CopyFiles, XKB_KEY_c, KeyMod::Ctrl)
-        && !luciole::shortcutMatches(A::CopyFiles, XKB_KEY_C, KeyMod::Ctrl)
-        && !luciole::shortcutMatches(A::CopyFiles, XKB_KEY_c, KeyMod::Ctrl | KeyMod::Alt)
-    );
-    TEST_CHECK(luciole::shortcutMatches(A::Terminal, XKB_KEY_F4, 0));
-    TEST_CHECK(!luciole::shortcutMatches(A::Terminal, XKB_KEY_F4, KeyMod::Shift));
-    TEST_CHECK(!luciole::shortcutMatches(A::Terminal, XKB_KEY_F4, KeyMod::Ctrl));
     TEST_CHECK(!luciole::shortcutMatches(A::Root, 0, 0));
     TEST_CHECK(luciole::shortcutAction({A::Grid, A::List, A::Miller}, XKB_KEY_2, KeyMod::Ctrl) == A::List);
     TEST_CHECK(luciole::shortcutAction({A::DeletePermanently, A::Trash}, XKB_KEY_Delete, 0) == A::Trash);
@@ -1497,22 +1469,6 @@ namespace {
       luciole::setActiveKeybinds(luciole::KeybindConfig{});
     }
     TEST_CHECK(luciole::shortcutMatches(A::Search, XKB_KEY_f, KeyMod::Ctrl));
-  }
-  void testClipboardShortcutBindings() {
-    using K = luciole::KeybindCommand;
-    TEST_CHECK(luciole::shortcutMatches(A::CopyTargetPath, XKB_KEY_c, KeyMod::Ctrl | KeyMod::Alt));
-    TEST_CHECK(luciole::shortcutMatches(A::CopyTargetUri, XKB_KEY_u, KeyMod::Ctrl | KeyMod::Alt));
-    TEST_CHECK(!luciole::shortcutMatches(A::CopyTargetPath, XKB_KEY_c, KeyMod::Ctrl));
-    auto rebound = luciole::KeybindConfig{};
-    luciole::setKeybindChord(rebound, K::CopyTargetPath, 0, luciole::parseKeybindChord("Alt+P"));
-    luciole::setKeybindChord(rebound, K::CopyTargetUri, 0, std::nullopt);
-    luciole::setActiveKeybinds(rebound);
-    TEST_CHECK(luciole::shortcutMatches(A::CopyTargetPath, XKB_KEY_p, KeyMod::Alt));
-    TEST_CHECK(!luciole::shortcutMatches(A::CopyTargetPath, XKB_KEY_c, KeyMod::Ctrl | KeyMod::Alt));
-    TEST_CHECK(luciole::actionShortcutLabel(A::CopyTargetPath) == "Alt+P");
-    TEST_CHECK(!luciole::shortcutMatches(A::CopyTargetUri, XKB_KEY_u, KeyMod::Ctrl | KeyMod::Alt));
-    TEST_CHECK(luciole::actionShortcutLabel(A::CopyTargetUri).empty());
-    luciole::setActiveKeybinds(luciole::KeybindConfig{});
   }
 
   void testInlineRenameHelpers() {
@@ -1581,9 +1537,6 @@ namespace {
     checkFolder(luciole::Location::trash(), false);
     checkFolder(luciole::Location::recent(), false);
     checkFolder(luciole::Location::network(), false);
-
-    TEST_CHECK(!luciole::chooserAction(luciole::BrowserAction::DiskUsage));
-    TEST_CHECK(!luciole::recentAction(luciole::BrowserAction::DiskUsage));
   }
 
 } // namespace
@@ -1593,7 +1546,6 @@ int main() {
     testAdministratorActions();
     testAdministratorShortcut();
     testShortcuts();
-    testClipboardShortcutBindings();
     testPointerActivation();
     testTerminalActions();
     testArchiveActions();

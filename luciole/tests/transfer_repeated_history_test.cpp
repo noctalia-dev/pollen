@@ -161,6 +161,7 @@ namespace {
             std::println(stderr, "{}", service.report());
           }
           TEST_CHECK(hasTransferHistory(service, action));
+          TEST_CHECK(action == TransferAction::Move || service.copyReceipt()->size() == 1);
           const auto checkForward = [&] {
             TEST_CHECK(
                 fs::read_symlink(f.destination("item"))

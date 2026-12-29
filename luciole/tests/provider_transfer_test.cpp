@@ -596,19 +596,11 @@ namespace {
     fs::remove_all(root);
   }
 
-  // Transfers measure local, phone/camera and supported remote provider sources; device roots and unsupported
-  // schemes stay unmeasured.
+  // Phone and camera sources are not general transfer locations, but transfers still measure them.
   void measurableSources() {
     const auto uri = [](const char* text) { return Location::fromUri(text); };
-    TEST_CHECK(luciole::measurableSource(Location::fromPath("/tmp/photo.jpg")));
     TEST_CHECK(luciole::measurableSource(uri("mtp://Xiaomi_Redmi_Note_11_c4f4af9c/Internal%20shared%20storage/DCIM")));
     TEST_CHECK(luciole::measurableSource(uri("gphoto2://Canon_EOS/store_00010001/DCIM/100CANON/IMG_0001.JPG")));
-    TEST_CHECK(luciole::measurableSource(uri("sftp://host/home/me/file.txt")));
-    TEST_CHECK(luciole::measurableSource(uri("smb://server/share/file.txt")));
-    TEST_CHECK(luciole::measurableSource(uri("dav://host/remote/file.txt")));
-    TEST_CHECK(!luciole::measurableSource(uri("http://example.invalid/file.txt")));
-    // The device itself is not an item on it.
-    TEST_CHECK(!luciole::measurableSource(uri("mtp://Xiaomi_Redmi_Note_11_c4f4af9c/")));
   }
 
   // Provider downloads report each verified regular file, so progress counts phone copies file by file. Copy

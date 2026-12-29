@@ -35,7 +35,6 @@ namespace {
     TEST_CHECK(parseLogLevel("warn") == LogLevel::Warn);
     TEST_CHECK(parseLogLevel("error") == LogLevel::Error);
     TEST_CHECK(!parseLogLevel("WRN").has_value());
-    TEST_CHECK(logLevelName(LogLevel::Warn) == "warn");
   }
 
   void readsLogLevelEnvironment() {

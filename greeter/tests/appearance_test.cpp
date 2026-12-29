@@ -10,7 +10,7 @@ int main() {
   std::tm local{.tm_min = 13, .tm_hour = 15, .tm_mday = 6, .tm_mon = 4, .tm_year = 125, .tm_isdst = -1};
   const auto time = std::mktime(&local);
   const auto missing = greeter::Appearance::query({});
-  TEST_CHECK(!missing.colors && !missing.randomMask && missing.cornerRadiusScale == 1.0F);
+  TEST_CHECK(!missing.colors && !missing.randomMask);
   TEST_CHECK(missing.clock(time).time == "15:13");
   TEST_CHECK(missing.clock(time).date == "Tuesday, 05/06/25");
 

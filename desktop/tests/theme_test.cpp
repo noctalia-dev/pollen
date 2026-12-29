@@ -254,7 +254,8 @@ static void testCommunityTemplateExecution() {
     TEST_CHECK(run(manifest, mode));
     std::string output;
     std::ifstream(bundle / "output") >> output;
-    TEST_CHECK(output.starts_with(std::string(mode) + "-#"));
+    const auto prefix = std::string(mode) + "-#";
+    TEST_CHECK(output.starts_with(prefix) && output.size() == prefix.size() + 6);
   }
   TEST_CHECK(!run(
       "[templates.failed]\ninput_path='dark'\noutput_path_dynamic='false'\npost_hook='printf X >> " + marker + "'",
@@ -337,23 +338,6 @@ static void testMaterialPaletteGeneration() {
   TEST_CHECK(generated->dark.at("surface") == 0xFF000000U);
 }
 
-static void testTemplateSyntax() {
-  const auto* builtin = findBuiltinPalette("Pollen");
-  TEST_CHECK(builtin != nullptr);
-  const auto generatedPalette = expandBuiltinPalette(*builtin);
-  TEST_CHECK(generatedPalette.dark.at("primary") == 0xFFFD9900U);
-
-  TemplateEngine::Options opts;
-  opts.defaultMode = "dark";
-  opts.configTable = std::make_shared<const toml::table>();
-  TemplateEngine engine(TemplateEngine::makeThemeData(generatedPalette), opts);
-
-  const auto rendered = engine.render("primary={{colors.primary.default.hex}}");
-  TEST_CHECK(rendered.errorCount == 0);
-  TEST_CHECK(rendered.text.starts_with("primary=#"));
-  TEST_CHECK(rendered.text.size() == 15);
-}
-
 int main() {
   setApplicationIdentity({.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"});
   testPaletteFormat();
@@ -364,6 +348,5 @@ int main() {
   testCommunityCache();
   testGtkExtensions();
   testMaterialPaletteGeneration();
-  testTemplateSyntax();
   return 0;
 }

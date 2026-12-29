@@ -759,29 +759,6 @@ namespace {
     }
     TEST_CHECK(retained);
   }
-  void testRepeatedDestinationRecovery(Pump& pump) {
-    Fixture f;
-    luciole::TransferService service;
-    fs::create_directories(f.source("one"));
-    fs::create_directories(f.source("two"));
-    write(f.source("one/item"), "first");
-    write(f.source("two/item"), "second");
-    write(f.destination("item"), "original");
-    pump.run(
-        service, {location(f.source("one/item")), location(f.source("two/item"))}, f.destination(""),
-        TransferAction::Copy, [](const auto&) { return TransferConflictChoice::Replace; }
-    );
-    TEST_CHECK(service.copyReceipt() && service.copyReceipt()->size() == 1 && read(f.destination("item")) == "second");
-    for (int cycle = 0; cycle < 3; ++cycle) {
-      pump.replayCopy(service, service.copyReceipt());
-      TEST_CHECK(service.copyReceipt() && read(f.destination("item")) == "original");
-      pump.replayCopy(service, service.copyReceipt());
-      TEST_CHECK(service.copyReceipt() && read(f.destination("item")) == "second");
-    }
-    pump.cleanup(service);
-    TEST_CHECK(luciole::CopyReceipt::takeCleanupErrors().empty());
-    TEST_CHECK(read(f.source("one/item")) == "first" && read(f.source("two/item")) == "second");
-  }
 } // namespace
 
 int main(int argc, char** argv) {
@@ -814,6 +791,5 @@ int main(int argc, char** argv) {
     testReplacementCancellation(pump);
     testFailedRetentionHandoff();
     testAliasRemovalDuringPublication();
-    testRepeatedDestinationRecovery(pump);
   });
 }

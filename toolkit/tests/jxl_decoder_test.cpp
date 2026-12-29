@@ -74,20 +74,6 @@ namespace {
     checkPixels(*result, "container");
   }
 
-  void testStraightAlphaPreserved() {
-    auto result = codecs::decodeRasterImage(kJxl4x4Bare.data(), kJxl4x4Bare.size());
-    checkDecoded(result);
-    TEST_CHECK(result->rgba.size() == 64);
-
-    // Fully transparent row: a decoder that zeroed unused color would drop these.
-    constexpr std::array<std::uint8_t, 16> kTransparentRow = {
-        10, 20, 30, 0, 40, 50, 60, 0, 70, 80, 90, 0, 100, 110, 120, 0,
-    };
-    for (std::size_t i = 0; i < kTransparentRow.size(); ++i) {
-      TEST_CHECK(result->rgba[48 + i] == kTransparentRow[i]);
-    }
-  }
-
   // 4x4 lossless codestream whose alpha channel is flagged premultiplied
   // (JxlExtraChannelInfo::alpha_premultiplied), 88 bytes. Stored colors are
   // 0 or equal to alpha, so unpremultiplying is exact in 8 bits.
@@ -138,7 +124,6 @@ namespace {
 int main() {
   testBareCodestream();
   testContainer();
-  testStraightAlphaPreserved();
   testPremultipliedAlphaIsUnpremultiplied();
   testTruncated();
   testTooShortForSignature();

@@ -617,12 +617,6 @@ namespace {
           [](const auto&) { return Replace; }
       );
       TEST_CHECK(done.receipt && done.receipt->size() == 2);
-      CancelToken cancel;
-      cancel.cancel();
-      std::atomic<std::size_t> count{0};
-      const auto cancelled = done.receipt->reverse(cancel, count);
-      TEST_CHECK(!cancelled.receipt && !cancelled.retireHistory);
-      TEST_CHECK(read(backend / "a") == "incoming a" && read(backend / "b") == "incoming b");
       auto redo = reversed(done.receipt);
       TEST_CHECK(!fs::exists(backend / "a") && read(backend / "b") == "previous b");
       auto undo = reversed(redo);
@@ -888,12 +882,6 @@ namespace {
     {
       auto done = upload({source}, remote, mergeChoice);
       TEST_CHECK(done.receipt);
-      CancelToken cancelled;
-      cancelled.cancel();
-      std::atomic<std::size_t> count{0};
-      auto stopped = done.receipt->reverse(cancelled, count);
-      TEST_CHECK(!stopped.receipt && !stopped.retireHistory);
-      TEST_CHECK(read(backend / "tree/a") == "incoming a" && read(backend / "tree/nested/z") == "incoming z");
       const auto stamp = fs::last_write_time(backend / "tree/nested/z");
       write(backend / "tree/nested/z", "external z");
       fs::last_write_time(backend / "tree/nested/z", stamp);

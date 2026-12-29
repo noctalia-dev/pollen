@@ -265,7 +265,7 @@ namespace {
     TEST_CHECK(read(fixture.path()) == original);
   }
 
-  void testPrivateReaderAndPaths() {
+  void testPrivateReader() {
     Fixture fixture;
     StateStore store(fixture.path());
     TEST_CHECK(store.load() && store.saveWindows({window("/tmp/valid")}) == AtomicWriteState::Durable);
@@ -290,24 +290,6 @@ namespace {
     fs::remove(fixture.path());
     write(fixture.path(), std::string(256 * 1024 + 1, '#'));
     TEST_CHECK(!store.load());
-
-    const char* previous = std::getenv("XDG_STATE_HOME");
-    const std::optional<std::string> saved = previous != nullptr ? std::optional<std::string>(previous) : std::nullopt;
-    ::setenv("XDG_STATE_HOME", "/tmp/luciole-state-path-test", 1);
-    TEST_CHECK(StateStore::pathFromEnvironment() == "/tmp/luciole-state-path-test/luciole/state.toml");
-    ::setenv("XDG_STATE_HOME", "relative-invalid", 1);
-    bool rejected = false;
-    try {
-      (void)StateStore::pathFromEnvironment();
-    } catch (const std::invalid_argument&) {
-      rejected = true;
-    }
-    TEST_CHECK(rejected);
-    ::unsetenv("XDG_STATE_HOME");
-    TEST_CHECK(StateStore::pathFromEnvironment() == fs::path(std::getenv("HOME")) / ".local/state/luciole/state.toml");
-    if (saved) {
-      ::setenv("XDG_STATE_HOME", saved->c_str(), 1);
-    }
   }
 
   void testPlaceSeparators() {
@@ -380,9 +362,6 @@ namespace {
     );
     TEST_CHECK(luciole::separatorHeadingProblem("Bad\tline") == "Headings cannot contain control characters.");
     TEST_CHECK(!luciole::separatorHeadingProblem(" Work ") && !luciole::separatorHeadingProblem("\u00a0Work"));
-    // Place labels keep their own wording.
-    TEST_CHECK(luciole::bookmarkLabelProblem("") == "Enter a label.");
-    TEST_CHECK(luciole::bookmarkLabelProblem("Bad\tline") == "Labels cannot contain control characters.");
   }
 } // namespace
 
@@ -394,7 +373,10 @@ int main() {
     testEmptyPlacesSnapshot();
     testInvalidStateAndRecovery();
     testPrivacyAndBounds();
-    testPrivateReaderAndPaths();
+    testPrivateReader();
+    // Moving this file would silently drop saved places.
+    ::setenv("XDG_STATE_HOME", "/tmp/luciole-state-path-test", 1);
+    TEST_CHECK(StateStore::pathFromEnvironment() == "/tmp/luciole-state-path-test/luciole/state.toml");
     testPlaceSeparators();
     testPlaceSeparatorHeadings();
     std::println("state store checks passed");

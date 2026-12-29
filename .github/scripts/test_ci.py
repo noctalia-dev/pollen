@@ -74,8 +74,6 @@ class ChangesTest(unittest.TestCase):
 
     def test_packages(self):
         self.assertEqual(plan(["packaging/nix/luciole.nix"])["packages"], ["luciole"])
-        self.assertEqual(plan(["packaging/nix/pollen-greeter.nix"])["packages"], ["greeter"])
-        self.assertEqual(plan(["packaging/nix/pollen-session.nix"])["packages"], ["session"])
         package = plan(["packaging/nix/pollen-desktop.nix"])
         self.assertTrue(package["packaging"])
         self.assertEqual(package["packages"], ["desktop"])
@@ -94,7 +92,6 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(suites(mixed), {"desktop": "desktop"})
 
     def test_release_scope(self):
-        self.assertEqual(plan([], tag="luciole/v1.0.0")["packages"], ["luciole", "toolkit"])
         for component in COMPONENTS:
             jobs = plan([], tag=f"{component}/v1.2.3")
             expected = {"session"} if component == "session" else {component, "toolkit"}

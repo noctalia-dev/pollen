@@ -1,9 +1,11 @@
 #include "render/codecs/codecs.h"
 #include "tests/test_check.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <print>
 #include <string>
+#include <vector>
 
 int main() {
   // A 1x1 PNG deliberately declared as image/jpeg. The loader should trust the
@@ -35,6 +37,17 @@ int main() {
   TEST_CHECK(image->width == 1);
   TEST_CHECK(image->height == 1);
   TEST_CHECK(image->rgba.size() == 4);
+
+  // A 4x2 PNG with white outer columns. Cropping happens before sizing, so the
+  // 2x2 center keeps its red, green, blue and red pixels exactly.
+  image = codecs::loadImageFile(
+      "data:image/png;base64,"
+      "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAFklEQVR42mP4DwQMDAz/GUA0mA3B/wHQSQ/xVFjWZgAAAABJRU5ErkJggg==",
+      2, true
+  );
+  TEST_CHECK(image && image->width == 2 && image->height == 2);
+  TEST_CHECK(image->sourceWidth == 4 && image->sourceHeight == 2);
+  TEST_CHECK(image->rgba == std::vector<std::uint8_t>{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 0, 0, 255});
 
   image = codecs::loadImageFile("data:image/png;base64,not_base64!");
   TEST_CHECK(!image);

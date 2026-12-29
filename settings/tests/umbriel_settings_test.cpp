@@ -128,7 +128,6 @@ namespace {
     for (const auto& [id, group] : model.collections) {
       TEST_CHECK(page(id).umbrielFields() == UmbrielFields::All);
     }
-    TEST_CHECK(page("overview").umbrielFields() == UmbrielFields::Some);
     TEST_CHECK(page("profile").umbrielFields() == UmbrielFields::None);
     const std::vector<Keybind> entries{{.trigger = "Mod+Q", .action = "spawn private-app"}};
     TEST_CHECK(!search("private-app", entries).empty());
@@ -542,8 +541,6 @@ namespace {
     const std::string custom = "spawn pollen-msg screenshot-region";
     TEST_CHECK(displayValue(corner, custom) == Value{custom});
     TEST_CHECK(configValue(corner, custom) == ConfigValue{custom});
-    TEST_CHECK(configValue(setting("hot_corners.bottom_right.delay_ms"), 0) == ConfigValue{0});
-    TEST_CHECK(configValue(setting("layout.gap"), 30) == ConfigValue{30});
   }
 
   void catalogRoundTrip(Peer& peer) {

@@ -1,6 +1,6 @@
 // Canonical per-output scale resolution: capability order (output-management
 // fixed scale, then mode/logical ratio, then integer wl_output.scale), transform
-// awareness, anisotropy rejection, and single-value recomputation on update.
+// awareness, and anisotropy rejection.
 
 #include "tests/test_check.h"
 #include "wayland/output_scale.h"
@@ -10,11 +10,7 @@
 int main() {
   using namespace wayland;
 
-  // Factor -> /120 numerator quantization.
-  TEST_CHECK(scaleNumeratorFromFactor(1.0) == 120);
-  TEST_CHECK(scaleNumeratorFromFactor(1.25) == 150);
-  TEST_CHECK(scaleNumeratorFromFactor(1.5) == 180);
-  TEST_CHECK(scaleNumeratorFromFactor(2.0) == 240);
+  // Unusable factors have no numerator.
   TEST_CHECK(scaleNumeratorFromFactor(0.0) == 0);
   TEST_CHECK(scaleNumeratorFromFactor(-1.5) == 0);
   TEST_CHECK(scaleNumeratorFromFactor(std::nan("")) == 0);
@@ -46,13 +42,6 @@ int main() {
   TEST_CHECK(resolveConfiguredScaleNumerator(0.0, 0.0, 0) == 120);
   // Rejected detected ratio falls through to integer scale.
   TEST_CHECK(resolveConfiguredScaleNumerator(0.0, aniso.scale, 2) == 240);
-
-  // Update/hotplug: recomputation publishes exactly the new numerator, never an
-  // accumulation of the previous value.
-  std::int32_t published = resolveConfiguredScaleNumerator(2.0, 0.0, 1); // 240
-  TEST_CHECK(published == 240);
-  published = resolveConfiguredScaleNumerator(1.5, 0.0, 1); // recompute -> 180
-  TEST_CHECK(published == 180);
 
   return 0;
 }

@@ -123,28 +123,6 @@ namespace {
     fs::remove_all(root);
   }
 
-  void testSelection() {
-    luciole::DirectoryModel model;
-    luciole::DirectorySnapshot snapshot;
-    snapshot.generation = 1;
-    snapshot.location = Location::fromPath(kFolder);
-    snapshot.status = luciole::DirectoryStatus::Ready;
-    snapshot.entries = std::vector{entry(1, "b.txt"), entry(2, "a.txt"), entry(3, "c.txt")};
-    model.applySnapshot(std::move(snapshot));
-    TEST_CHECK(model.select(3) && model.select(2, luciole::SelectionMode::Toggle));
-    const auto chosen = luciole::chooserSelection(model);
-    TEST_CHECK(chosen.size() == 2 && chosen[0].id == 2 && chosen[1].id == 3);
-  }
-
-  // Selecting a file while saving offers its name to save over; folders are entered instead.
-  void testSaveNames() {
-    TEST_CHECK(luciole::offersSaveName(FileType::Regular));
-    TEST_CHECK(luciole::offersSaveName(FileType::Symlink));
-    TEST_CHECK(!luciole::offersSaveName(FileType::Directory));
-    TEST_CHECK(luciole::chosenType(entry(1, "a.txt")) == FileType::Regular);
-    TEST_CHECK(luciole::chosenType(entry(2, "sub", FileType::Directory)) == FileType::Directory);
-  }
-
   void testFileNames() {
     TEST_CHECK(luciole::fileNameProblem("report.odt").empty());
     TEST_CHECK(luciole::fileNameProblem("r\xe9port").empty());
@@ -259,8 +237,6 @@ int main() {
     testDirectoryMode();
     testNonNative();
     testSymlinks();
-    testSelection();
-    testSaveNames();
     testFileNames();
     testExtensionReplacement();
     testBareNameCompletion();

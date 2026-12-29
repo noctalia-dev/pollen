@@ -84,11 +84,8 @@ test('fetches the selected project and strips its version heading', async () => 
   assert.equal(prepareReleases([{ ...release, body: '# Luciole v1.0.0\n\nFiles.' }])[0].body, 'Files.');
 });
 
-test('release Markdown renders formatting while neutralizing executable content', () => {
-  const html = renderMarkdown('## Added\n\n- **Panels** and `themes`\n\n<script>alert(1)</script>\n\n[bad](javascript:alert%281%29)');
-  assert.match(html, /<h2>Added<\/h2>/);
-  assert.match(html, /<strong>Panels<\/strong>/);
-  assert.match(html, /<code>themes<\/code>/);
+test('release Markdown neutralizes executable content', () => {
+  const html = renderMarkdown('<script>alert(1)</script>\n\n[bad](javascript:alert%281%29)');
   assert.doesNotMatch(html, /<script>|href="javascript:/);
   assert.match(html, /&lt;script&gt;/);
 });

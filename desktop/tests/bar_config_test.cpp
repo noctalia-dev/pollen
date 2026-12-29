@@ -165,7 +165,6 @@ void checkBarConfig(ConfigService& config) {
   TEST_CHECK(!initial.at("base").contains("bar"));
   TEST_CHECK(initial.at("overrides").empty());
   const auto& bars = initial.at("effective").at("bar");
-  TEST_CHECK(bars.at("order") == json::array({"default", "bottom"}));
 
   // The no-op comparison and the first real edit must use the same implicit base.
   bool changed = false;

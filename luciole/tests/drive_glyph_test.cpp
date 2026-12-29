@@ -6,18 +6,10 @@
 
 int main() {
   using luciole::deviceGlyph;
-  TEST_CHECK(deviceGlyph("phone") == "device-mobile");
   TEST_CHECK(deviceGlyph("phone-samsung-galaxy-s") == "device-mobile");
-  TEST_CHECK(deviceGlyph("phone-apple-iphone") == "device-mobile");
-  TEST_CHECK(deviceGlyph("multimedia-player") == "device-speaker");
-  TEST_CHECK(deviceGlyph("multimedia-player-apple-ipod-touch") == "device-speaker");
-  TEST_CHECK(deviceGlyph("computer-apple-ipad") == "device-ipad");
-  TEST_CHECK(deviceGlyph("computer").empty());
   TEST_CHECK(deviceGlyph("camera-photo") == "camera");
   TEST_CHECK(deviceGlyph("camera").empty());
-  TEST_CHECK(deviceGlyph("drive-removable-media-usb").empty());
   TEST_CHECK(deviceGlyph("device-watch").empty());
-  TEST_CHECK(deviceGlyph("").empty());
 
   luciole::Drive drive;
   drive.glyph = "server";

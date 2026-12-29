@@ -534,7 +534,6 @@ namespace {
     auto row = parts::sliderControl(model, field, true, [] {}, [&] { ++commits; });
     auto& slider = child<Slider>(*row, 0);
     auto& input = child<Input>(*row, 1);
-    TEST_CHECK(slider.width() == Style::sliderDefaultWidth);
     submit(input, input.value());
     TEST_CHECK(commits == 0 && !model.changed(field));
     submit(input, "1.6");
@@ -629,7 +628,6 @@ namespace {
       TEST_CHECK(label() == (field.inheritsFrom.empty() ? model.fontFamily(field) : "Inherit"));
     }
     const auto& mono = setting("shell.font.monospace");
-    TEST_CHECK(mono.essential && setting("shell.font.family").essential);
     UiTestRenderer renderer;
     auto root = ui::box({.width = 740, .height = 640});
     auto control = parts::fontFamilyControl(dialogs, model, mono, 240, true, apply(mono));

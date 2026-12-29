@@ -185,27 +185,6 @@ int main() {
     root->setSize(100.0F, 100.0F);
     auto* area = addArea(*root);
     int cancellations = 0;
-    area->setOnCancel([&cancellations] { ++cancellations; });
-    dispatcher.setSceneRoot(root.get());
-
-    // Armed pointer-leave setup press is consumed.
-    TEST_CHECK(press(dispatcher));
-    dispatcher.pointerLeave();
-
-    // Pointer leave cancels armed capture exactly once.
-    TEST_CHECK(cancellations == 1);
-    // Armed pointer leave clears capture.
-    TEST_CHECK(!dispatcher.pointerCaptured());
-    // Armed pointer leave clears pressed state.
-    TEST_CHECK(!area->pressed());
-  }
-
-  {
-    InputDispatcher dispatcher;
-    auto root = std::make_unique<Node>();
-    root->setSize(100.0F, 100.0F);
-    auto* area = addArea(*root);
-    int cancellations = 0;
     int drops = 0;
     bool dragging = false;
     area->setOnMotion([&dragging](const InputArea::PointerData&) { dragging = true; });

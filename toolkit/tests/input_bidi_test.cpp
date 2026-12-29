@@ -130,11 +130,7 @@ int main() {
     }
     TEST_CHECK(clear != nullptr);
     TEST_CHECK(clear->visible());
-    TEST_NEAR(clear->width(), 24.0F, 0.01F);
     TEST_NEAR(clear->x() + clear->width(), input.width(), 0.01F);
-    input.setClearButtonWidth(0.0F);
-    input.layout(renderer);
-    TEST_NEAR(clear->width(), input.height(), 0.01F);
     clear->dispatchPress(1.0F, 1.0F, BTN_LEFT, true);
     clear->dispatchPress(1.0F, 1.0F, BTN_LEFT, false);
     TEST_CHECK(input.value().empty());

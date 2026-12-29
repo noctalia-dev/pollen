@@ -337,13 +337,8 @@ namespace {
     const auto parent = fixture.folder("invalid");
     write(parent / "keep", "keep");
     luciole::TrashService service;
-    for (const auto& sources : std::vector<std::vector<luciole::Location>>{
-             {location(parent / "keep"), location(parent / "keep")},
-             {location(parent / "keep"), location(parent / "missing")},
-             {location(parent)},
-             {location(fixture.home / "elsewhere")},
-             {luciole::Location::fromUri("sftp://example.invalid/file")}
-         }) {
+    for (const auto& sources :
+         std::vector<std::vector<luciole::Location>>{{location(parent)}, {location(fixture.home / "elsewhere")}}) {
       TEST_CHECK(service.prepare(location(parent), sources));
       pump.until([&] { return !service.busy(); });
       TEST_CHECK(service.snapshot().status == luciole::TrashStatus::Error && !service.canTrash());

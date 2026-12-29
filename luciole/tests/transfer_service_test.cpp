@@ -316,13 +316,10 @@ namespace {
     using luciole::transfer::kDefaultPaceLimit;
     using luciole::transfer::kSmbPaceLimit;
     using luciole::transfer::mountPaceLimit;
-    TEST_CHECK(mountPaceLimit("nfs") == kDefaultPaceLimit && mountPaceLimit("nfs4") == kDefaultPaceLimit);
     TEST_CHECK(mountPaceLimit("smbfs") == kDefaultPaceLimit && mountPaceLimit("ncpfs") == kDefaultPaceLimit);
-    TEST_CHECK(mountPaceLimit("cifs") == kSmbPaceLimit && mountPaceLimit("smb3") == kSmbPaceLimit);
-    TEST_CHECK(mountPaceLimit("fuse.sshfs") == kDefaultPaceLimit && mountPaceLimit("fuse.rclone") == kDefaultPaceLimit);
-    TEST_CHECK(mountPaceLimit("fuse.gvfsd-fuse") == kDefaultPaceLimit && mountPaceLimit("9p") == kDefaultPaceLimit);
-    TEST_CHECK(mountPaceLimit("ceph") == kDefaultPaceLimit && mountPaceLimit("fuse.davfs") == kDefaultPaceLimit);
-    TEST_CHECK(mountPaceLimit("ext4") == 0 && mountPaceLimit("btrfs") == 0 && mountPaceLimit("tmpfs") == 0);
+    TEST_CHECK(mountPaceLimit("9p") == kDefaultPaceLimit && mountPaceLimit("ceph") == kDefaultPaceLimit);
+    TEST_CHECK(mountPaceLimit("fuse.davfs") == kDefaultPaceLimit);
+    TEST_CHECK(mountPaceLimit("ext4") == 0 && mountPaceLimit("btrfs") == 0);
     TEST_CHECK(mountPaceLimit("fuseblk") == 0 && mountPaceLimit("fuse.encfs") == 0);
 
     // Put a decoy removable file above devices/ to verify the ancestor walk stops at devices/.

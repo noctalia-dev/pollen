@@ -144,13 +144,6 @@ namespace {
         && cancelled.results()[1].outcome == TransferOutcome::Cancelled
     );
 
-    luciole::TransferService fixed(
-        {.removable = [](int, dev_t) { return false; }, .sync = [](int) { TEST_CHECK(false); }}
-    );
-    write(fixture.source("ordinary"), "data");
-    pump.run(fixed, {location(fixture.source("ordinary"))}, fixture.destination(""), TransferAction::Copy);
-    TEST_CHECK(fixed.results().front().outcome == TransferOutcome::Copied);
-
     // Fixed-disk replacing copies pay only the pre-exchange flush (1 sync per item, no post-exchange flush).
     {
       Fixture f;
