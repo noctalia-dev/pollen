@@ -192,7 +192,7 @@ def bluetooth(bus):
         path(ADAPTER): {
             "org.bluez.Adapter1": {
                 "Address": "00:00:5E:00:53:01",
-                "Alias": "pollen",
+                "Alias": "Pollen",
                 "Powered": True,
                 "Discoverable": False,
                 "Pairable": True,

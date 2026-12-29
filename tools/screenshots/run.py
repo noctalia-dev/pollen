@@ -58,7 +58,7 @@ def capture(args, group, out):
         env[f"XDG_{name}"] = str(SCRATCH / name)
     # The desktop shows the account and host names.
     (out / "passwd").write_text(f"talia:x:{os.getuid()}:{os.getgid()}:Talia:{HOME}:/bin/sh\n")
-    command = ["bwrap", "--die-with-parent", "--unshare-pid", "--unshare-net", "--unshare-uts", "--hostname", "pollen"]
+    command = ["bwrap", "--die-with-parent", "--unshare-pid", "--unshare-net", "--unshare-uts", "--hostname", "Pollen"]
     command += ["--ro-bind", "/", "/", "--ro-bind", out / "passwd", "/etc/passwd"]
     command += ["--dev", "/dev", "--dev-bind-try", "/dev/dri", "/dev/dri", "--proc", "/proc"]
     # Only a made-up screen backlight at 42 % instead of this computer's devices.
