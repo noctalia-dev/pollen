@@ -131,8 +131,8 @@
   .hero h1 { font-size: clamp(2.125rem, 3.7vw, 3.25rem); }
   .hero-description { max-width: 26rem; margin-top: 1rem; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; }
   .early-access { max-width: 28rem; margin-top: 1.25rem; padding-left: 1rem; border-left: 2px solid var(--icon-border); }
-  .early-access h2 { color: var(--accent); font-size: .875rem; letter-spacing: normal; }
-  .early-access p { margin-top: .375rem; color: var(--muted); font-size: .875rem; line-height: 1.55; text-wrap: pretty; }
+  .early-access h2 { color: var(--accent); font-size: .9375rem; letter-spacing: normal; }
+  .early-access p { margin-top: .375rem; color: var(--muted); line-height: 1.55; text-wrap: pretty; }
   .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
   .desktop-preview {
     aspect-ratio: 16 / 9;
@@ -144,7 +144,7 @@
 
   .desktop-section { padding-bottom: 2rem; }
   .components { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .625rem; margin-top: 1rem; }
-  .feature-copy p, .open-copy p { margin-top: .75rem; color: var(--muted); font-size: .9375rem; line-height: 1.6; }
+  .feature-copy p, .open-copy p { margin-top: .75rem; color: var(--muted); line-height: 1.6; }
   .feature-section { display: grid; grid-template-columns: .9fr 1.1fr; gap: 4rem; align-items: center; padding-block: 2.5rem; border-top: 1px solid var(--line); }
   .feature-copy p { max-width: 30rem; text-wrap: pretty; }
   .feature-section strong { color: var(--text); font-weight: 600; }

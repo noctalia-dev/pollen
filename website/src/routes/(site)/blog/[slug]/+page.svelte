@@ -37,7 +37,7 @@
   .post-meta { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; color: var(--muted); font-size: .875rem; line-height: 1.5; }
   .post-meta > span:first-child { color: var(--accent); }
   h1 { margin-top: .875rem; }
-  .post-excerpt { margin-top: 1.5rem; color: var(--muted); font-size: 1.0625rem; line-height: 1.8; }
+  .post-excerpt { margin-top: 1.5rem; color: var(--muted); line-height: 1.8; }
   .sample-note { margin-top: 1.5rem; padding-left: 1rem; border-left: 2px solid var(--icon-border); color: var(--muted); font-size: .875rem; line-height: 1.8; }
   .post-body { padding-block: 1.75rem; }
   .post-cover { height: 22rem; margin-top: 1.75rem; border: 1px solid var(--line); border-radius: var(--radius-panel); overflow: hidden; }

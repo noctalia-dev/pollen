@@ -109,7 +109,7 @@
   .label { padding: .2rem .55rem; border: 1px solid var(--line); border-radius: .25rem; color: var(--muted); font-size: .875rem; line-height: 1.4; }
   .label-accent { color: var(--accent); border-color: var(--icon-border); }
   h3 { font-size: 1rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-  .entry-copy p { margin-top: .6rem; color: var(--muted); font-size: .9375rem; line-height: 1.6; }
+  .entry-copy p { margin-top: .6rem; color: var(--muted); line-height: 1.6; }
   .read-notes { color: var(--accent); font-size: .875rem; font-weight: 500; }
   .release-entry:hover .read-notes { text-decoration: underline; text-underline-offset: .3em; }
 

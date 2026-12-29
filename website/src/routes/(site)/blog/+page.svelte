@@ -56,7 +56,7 @@
   .post-meta > span:first-child { color: var(--accent); }
   h2 { margin-top: .75rem; font-size: 1.375rem; }
   .featured h2 { font-size: clamp(1.5rem, 2.5vw, 2rem); }
-  article p { max-width: 39rem; margin-top: .625rem; color: var(--muted); font-size: 1rem; line-height: 1.6; }
+  article p { max-width: 39rem; margin-top: .625rem; color: var(--muted); line-height: 1.6; }
   .post-card:is(:hover, :focus-visible) :is(p, .post-meta, .read-post) { color: var(--text); }
   .read-post { display: inline-block; margin-top: 1.5rem; padding-block: .25rem; color: var(--accent); font-size: .875rem; font-weight: 500; text-decoration: underline; text-underline-offset: .3em; text-decoration-color: var(--icon-border); }
   .post-card:hover .read-post { text-decoration-color: currentColor; }

@@ -52,7 +52,7 @@
   h1 { margin-top: .875rem; overflow-wrap: anywhere; }
   .github-link { display: inline-flex; align-items: center; gap: .6rem; margin-top: 1.5rem; color: var(--link-text); font-size: .875rem; }
   .github-link:hover { color: var(--accent); }
-  .release-body { padding-block: 1.75rem; color: var(--muted); font-size: 1rem; line-height: 1.8; overflow-wrap: anywhere; }
+  .release-body { padding-block: 1.75rem; color: var(--muted); line-height: 1.8; overflow-wrap: anywhere; }
   .release-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.5rem; padding-top: 1.75rem; border-top: 1px solid var(--line); }
   .release-pagination a { display: flex; flex-direction: column; gap: .4rem; font-size: .875rem; }
   .release-pagination span { color: var(--muted); }

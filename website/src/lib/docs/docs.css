@@ -89,7 +89,7 @@
   .context > button { flex-shrink: 0; }
   .context a:hover, .context [aria-current] { color: var(--accent); }
   h1 { font-size: clamp(1.75rem, 2.25vw, 2rem); line-height: 1.2; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; }
-  .lead { color: var(--muted); font-size: 1rem; line-height: 1.6; margin-top: .625rem; text-wrap: pretty; }
+  .lead { color: var(--muted); line-height: 1.6; margin-top: .625rem; text-wrap: pretty; }
   .config-file { display: flex; padding-block: .85rem; background: var(--background); }
   .config-file + .lead { margin-top: .15rem; }
   .cover {
@@ -113,7 +113,7 @@
   }
   .seal img { width: 76%; height: auto; }
 
-  .prose { font-size: 1rem; color: var(--link-text); line-height: 1.7; }
+  .prose { color: var(--link-text); line-height: 1.7; }
   /* Blocks changed since the latest release. */
   .unreleased { border-left: 3px solid var(--accent); padding-left: 1rem; }
   .unreleased::before { content: 'Coming in the next release'; display: block; color: var(--accent); font-size: .8rem; font-weight: 600; }
@@ -163,7 +163,7 @@
     &.operator, &.tag { color: var(--pollen-terminal-normal-red); }
   }
   .table-scroll { overflow-x: auto; margin-block: 1.3rem; border: 1px solid var(--line); border-radius: var(--radius-panel); }
-  .prose table { border-spacing: 0; width: 100%; overflow-wrap: normal; font-size: .94rem; line-height: 1.65; }
+  .prose table { border-spacing: 0; width: 100%; overflow-wrap: normal; line-height: 1.65; }
   .prose th, .prose td { text-align: left; vertical-align: top; padding: .7rem .95rem; }
   .prose th + th, .prose td + td { border-inline-start: 1px solid var(--line); }
   .prose td { border-top: 1px solid var(--line); }
