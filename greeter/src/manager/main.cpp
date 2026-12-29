@@ -13,7 +13,6 @@
 #include <print>
 #include <sys/file.h>
 #include <sys/prctl.h>
-#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -27,6 +26,9 @@ extern "C" {
 
 namespace greeter::manager {
   namespace {
+    // Bounds a PAM module that never returns. Far above any failure delay.
+    constexpr int kPamExitMs = 15000;
+
     class Listener {
     public:
       bool open(uid_t uid) {
@@ -44,7 +46,7 @@ namespace greeter::manager {
             && ::chmod(m_path.c_str(), 0600) == 0
             && ::chown(m_path.c_str(), uid, static_cast<gid_t>(-1)) == 0
             && ::chmod(directory, 0711) == 0
-            && ::listen(m_fd, 1) == 0;
+            && ::listen(m_fd, 16) == 0;
       }
 
       int fd() const { return m_fd; }
@@ -102,6 +104,18 @@ namespace greeter::manager {
             ::kill(m_child, SIGKILL);
             reap();
           }
+        }
+      }
+
+      // Ends a transaction that did not succeed on PAM's terms. The worker must
+      // return from pam_authenticate by itself: a signal would cut PAM's failure
+      // delay short and let the next guess start at once.
+      void conclude() {
+        if (m_control >= 0) {
+          ::close(std::exchange(m_control, -1));
+        }
+        if (m_child > 0 && !wait(kPamExitMs)) {
+          terminate(50);
         }
       }
 
@@ -317,12 +331,19 @@ namespace greeter::manager {
         candidate->worker.swap(scan);
       }
       // Close the grant channel first so a finished worker can end PAM normally.
-      // Bound the wait for a driver or password prompt that is still blocked.
-      if (primary) {
-        primary->terminate(50);
-      }
+      // A scan takes no typed guesses, and a reader may block for a long time.
       if (scan) {
         scan->terminate(50);
+      }
+      if (primary) {
+        if (selected) {
+          primary->terminate(50);
+        } else {
+          // Wake a worker that waits for an answer. The next attempt is not
+          // accepted until this one has ended.
+          ::shutdown(client, SHUT_RDWR);
+          primary->conclude();
+        }
       }
       if (!candidate->worker
           || !clock.awake()
@@ -451,11 +472,12 @@ int main(int argc, char*[]) {
   using namespace greeter::manager;
   struct sigaction action{};
   action.sa_handler = [](int) { stopping = 1; };
-  const rlimit noCore{};
+  // No core dumps of the manager or its workers. Unlike RLIMIT_CORE this also
+  // covers piped core handlers, and exec resets it for the user's session.
   if (argc != 1
       || ::getuid() != 0
       || ::geteuid() != 0
-      || ::setrlimit(RLIMIT_CORE, &noCore) != 0
+      || ::prctl(PR_SET_DUMPABLE, 0) != 0
       || ::sigaction(SIGTERM, &action, nullptr) != 0
       || ::sigaction(SIGINT, &action, nullptr) != 0) {
     return EXIT_FAILURE;

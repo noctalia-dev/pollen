@@ -34,7 +34,13 @@ namespace {
     return uid;
   }
 
-  bool authorized(GDBusConnection* bus, const char* sender, std::string_view method, const std::string& account) {
+  struct Verdict {
+    bool allowed = false;
+    bool challenge = false;
+  };
+
+  Verdict
+  check(GDBusConnection* bus, const char* sender, std::string_view method, const std::string& account, bool interact) {
     GVariantBuilder subject;
     g_variant_builder_init(&subject, G_VARIANT_TYPE_VARDICT);
     g_variant_builder_add(&subject, "{sv}", "name", g_variant_new_string(sender));
@@ -49,16 +55,21 @@ namespace {
     g_autoptr(GVariant) reply = g_dbus_connection_call_sync(
         bus, authority, "/org/freedesktop/PolicyKit1/Authority", "org.freedesktop.PolicyKit1.Authority",
         "CheckAuthorization",
-        g_variant_new("((sa{sv})sa{ss}us)", "system-bus-name", &subject, action, &details, automatic ? 0U : 1U, ""),
+        g_variant_new("((sa{sv})sa{ss}us)", "system-bus-name", &subject, action, &details, interact ? 1U : 0U, ""),
         G_VARIANT_TYPE("((bba{ss}))"), G_DBUS_CALL_FLAGS_NONE,
         static_cast<int>(pollen::ipc::authorizationTimeout.count()), nullptr, nullptr
     );
     if (!reply) {
-      return false;
+      return {};
     }
     gboolean allowed = FALSE;
-    g_variant_get(reply, "((bb@a{ss}))", &allowed, nullptr, nullptr);
-    return allowed;
+    gboolean challenge = FALSE;
+    g_variant_get(reply, "((bb@a{ss}))", &allowed, &challenge, nullptr);
+    return {allowed != FALSE, challenge != FALSE};
+  }
+
+  bool authorized(GDBusConnection* bus, const char* sender, std::string_view method, const std::string& account) {
+    return check(bus, sender, method, account, !automaticUpdate(method)).allowed;
   }
 
   GBytes* incoming(GDBusMethodInvocation* invocation, GVariant* args) {
@@ -107,6 +118,14 @@ namespace {
     }
     if (!automatic && method != enable && method != disable) {
       return State::Denied;
+    }
+    // Enable is open to any bus peer. Turn away those polkit would refuse before
+    // parsing their payload as root.
+    if (method == enable) {
+      const auto verdict = check(bus, sender, method, name, false);
+      if (!verdict.allowed && !verdict.challenge) {
+        return State::Denied;
+      }
     }
     g_autoptr(GBytes) bytes = nullptr;
     if (method == enable || method == update) {

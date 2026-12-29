@@ -3,6 +3,7 @@
 #include "auth/pam_protocol.h"
 
 #include <cstdlib>
+#include <unistd.h>
 
 namespace greeter::pam {
   int SessionConversation::exchange(const pam_message& message, pam_response& reply) {
@@ -34,6 +35,10 @@ namespace greeter::pam {
       const auto status = kind == Kind::Info ? Kind::ScanInfo : Kind::ScanError;
       return sendFrame(fd, status, message.msg ? message.msg : "") ? PAM_SUCCESS : PAM_CONV_ERR;
     }
+    // The limit pauses only while the user is asked for input. Status messages do not.
+    if (verifyLimit && (kind == Kind::Secret || kind == Kind::Visible)) {
+      ::alarm(0);
+    }
     if (!awaitingPeer(fd) || !sendFrame(fd, kind, message.msg ? message.msg : "")) {
       return PAM_CONV_ERR;
     }
@@ -43,6 +48,9 @@ namespace greeter::pam {
     Frame answer;
     if (answer.receive(fd) != Read::Packet || answer.kind() != Kind::Answer) {
       return PAM_CONV_ERR;
+    }
+    if (verifyLimit) {
+      ::alarm(verifyLimit);
     }
     reply.resp = ::strndup(answer.text().data(), answer.text().size());
     return reply.resp ? PAM_SUCCESS : PAM_BUF_ERR;

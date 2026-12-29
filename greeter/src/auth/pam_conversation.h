@@ -8,6 +8,9 @@ namespace greeter::pam {
     enum class Mode { Interactive, Fingerprint };
     Mode mode = Mode::Interactive;
     bool failed = false;
+    // Seconds a verification may take after an answer before SIGALRM ends the
+    // process. Zero sets no limit.
+    unsigned verifyLimit = 0;
     pam_conv callback() { return {.conv = converse, .appdata_ptr = this}; }
 
   private:

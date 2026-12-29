@@ -139,6 +139,8 @@ namespace greeter::manager {
           || ::getppid() != supervisor
           || ::chown(target.handoff.c_str(), user.uid, static_cast<gid_t>(-1)) != 0
           || !pam.open(session, target.vt)
+          // Credential changes above reset this, and PAM still holds the password.
+          || ::prctl(PR_SET_DUMPABLE, 0) != 0
           || stopping) {
         std::fputs("pollen-login: session setup failed\n", stderr);
         return false;
@@ -208,8 +210,15 @@ namespace greeter::manager {
     PamSession transaction(scan ? PamSession::Role::Fingerprint : PamSession::Role::User, client);
     const auto authenticated = Control::Authenticated;
     Control selection{};
-    if (!user
-        || user->uid == greeter
+    if (!user) {
+      // Unknown names get the same prompts and failure delay as real ones, so the
+      // login screen cannot be used to discover accounts. The result is ignored.
+      if (unknownAccount(account)) {
+        static_cast<void>(transaction.authorize({.name = std::string(account)}, target.tty()));
+      }
+      return false;
+    }
+    if (user->uid == greeter
         || !transaction.authorize(*user, target.tty())
         || ::send(control, &authenticated, sizeof(authenticated), MSG_NOSIGNAL) != sizeof(authenticated)
         || ::recv(control, &selection, sizeof(selection), MSG_TRUNC) != sizeof(selection)

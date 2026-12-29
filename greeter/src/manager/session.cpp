@@ -15,10 +15,21 @@ namespace greeter::manager {
     return nullptr;
   }
 
+  namespace {
+    bool wellFormed(std::string_view name) {
+      return !name.empty()
+          && name.size() <= 256
+          && name.front() != '-'
+          && std::ranges::none_of(name, [](unsigned char ch) {
+               return ch <= ' ' || ch == ':' || ch == '/' || ch == 127;
+             });
+    }
+  } // namespace
+
+  bool unknownAccount(std::string_view name) { return wellFormed(name) && !::getpwnam(std::string(name).c_str()); }
+
   std::optional<Identity> identity(std::string_view name) {
-    if (name.empty() || name.size() > 256 || name.front() == '-' || std::ranges::any_of(name, [](unsigned char ch) {
-          return ch <= ' ' || ch == ':' || ch == '/' || ch == 127;
-        })) {
+    if (!wellFormed(name)) {
       return {};
     }
     const auto* entry = ::getpwnam(std::string(name).c_str());

@@ -26,6 +26,18 @@ namespace {
     SessionConversation channel{
         kSocket, fingerprint ? SessionConversation::Mode::Fingerprint : SessionConversation::Mode::Interactive
     };
+    if (!fingerprint) {
+      // Wait for an abandoned helper to finish, including PAM's failure delay.
+      // The kernel drops the lock when its owner exits.
+      struct flock lock{};
+      lock.l_type = F_WRLCK;
+      lock.l_whence = SEEK_SET;
+      if (::fcntl(kLock, F_SETLKW, &lock) != 0) {
+        return false;
+      }
+      // An abandoned helper must not hold the lock forever.
+      channel.verifyLimit = 60;
+    }
     const auto conversation = channel.callback();
     pam_handle_t* handle = nullptr;
     if (::pam_start(fingerprint ? kUnlockFingerprint : POLLEN_PAM_SERVICE, owner.c_str(), &conversation, &handle)
@@ -36,6 +48,7 @@ namespace {
     if (rc == PAM_SUCCESS && !channel.failed) {
       rc = ::pam_acct_mgmt(handle, 0);
     }
+    ::alarm(0);
     if (channel.failed) {
       rc = PAM_CONV_ERR;
     }
@@ -57,6 +70,7 @@ int main(int argc, char* argv[]) {
   const bool fingerprint = argc == 2 && std::string_view(argv[1]) == kScanOption;
   if ((argc != 1 && !fingerprint)
       || ::fcntl(kSocket, F_SETFD, FD_CLOEXEC) < 0
+      || (!fingerprint && ::fcntl(kLock, F_SETFD, FD_CLOEXEC) < 0)
       || ::prctl(PR_SET_DUMPABLE, 0) != 0
       || ::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0) {
     return EXIT_FAILURE;

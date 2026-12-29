@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <security/pam_modules.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
 namespace {
   using namespace greeter::pam;
@@ -94,6 +95,35 @@ extern "C" int pam_sm_authenticate(pam_handle_t* pamh, int flags, int argc, cons
   const std::string_view mode(argv[0]);
   if (mode == "batch") {
     return batch(conversation);
+  }
+  if (mode == "delayed") {
+    const pam_message info{PAM_TEXT_INFO, "delayed"};
+    const pam_message password{PAM_PROMPT_ECHO_OFF, "Password"};
+    const pam_message* messages[]{&info, &password};
+    pam_response* replies = nullptr;
+    if (conversation.conv(2, messages, &replies, conversation.appdata_ptr) != PAM_SUCCESS || !replies) {
+      return PAM_CONV_ERR;
+    }
+    std::free(replies[1].resp);
+    std::free(replies);
+    ::pam_fail_delay(pamh, 1'000'000);
+    return PAM_AUTH_ERR;
+  }
+  if (mode == "status") {
+    const pam_message info{PAM_TEXT_INFO, "status"};
+    const pam_message password{PAM_PROMPT_ECHO_OFF, "Password"};
+    const pam_message working{PAM_TEXT_INFO, "Working"};
+    const pam_message still{PAM_ERROR_MSG, "Still working"};
+    const pam_message* messages[]{&info, &password, &working, &still};
+    pam_response* replies = nullptr;
+    if (conversation.conv(4, messages, &replies, conversation.appdata_ptr) != PAM_SUCCESS || !replies) {
+      return PAM_CONV_ERR;
+    }
+    std::free(replies[1].resp);
+    std::free(replies);
+    const unsigned left = ::alarm(0);
+    ::alarm(left);
+    return left > 0 ? PAM_SUCCESS : PAM_AUTH_ERR;
   }
   const pam_message info{PAM_TEXT_INFO, argv[0]};
   const pam_message* message = &info;

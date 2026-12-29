@@ -12,6 +12,8 @@ namespace greeter::pam {
   inline constexpr auto kLoginSocket = "POLLEN_LOGIN_SOCKET";
   inline constexpr char kScanOption[] = "--fingerprint";
   inline constexpr int kSocket = 3;
+  // Shared by a greeter's password helpers so that only one verifies at a time.
+  inline constexpr int kLock = 4;
   inline constexpr std::uint16_t kVersion = 1;
   inline constexpr std::size_t kMaxPayload = 64 * 1024;
   inline constexpr std::string_view kSuccess = "ok";
