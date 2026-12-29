@@ -3,7 +3,7 @@
   import PollenLogo from '#lib/PollenLogo.svelte';
   import PluginPreview from '#lib/PluginPreview.svelte';
   import Icon from '#lib/Icon.svelte';
-  import { githubUrl, pollenRepositoryUrl } from '#lib/links.js';
+  import { discordUrl, githubUrl, pollenRepositoryUrl, redditUrl } from '#lib/links.js';
 
   const modes = ['dark', 'light'] as const;
   const components = [
@@ -39,8 +39,13 @@
       <h1 id="hero-title">A Wayland desktop for Linux</h1>
       <p class="hero-description">Pollen brings window management, panels, a file manager and settings together in one desktop environment.</p>
       <div class="early-access">
-        <h2>Early access</h2>
-        <p>Pollen is under active development. Features may change and you may encounter bugs. We recommend trying it in a virtual machine before using it as your daily desktop.</p>
+        {#if pollenRepositoryUrl}
+          <h2>Early access</h2>
+          <p>Pollen is under active development. Features may change and you may encounter bugs. We recommend trying it in a virtual machine before using it as your daily desktop.</p>
+        {:else}
+          <h2>Coming soon</h2>
+          <p>You can’t download Pollen just yet. Until then, take the tour to see how it works, and follow along on <a href={discordUrl} target="_blank" rel="noreferrer">Discord</a> or <a href={redditUrl} target="_blank" rel="noreferrer">Reddit</a> to hear when it’s out.</p>
+        {/if}
       </div>
       <div class="hero-actions">
         <a class="action button button-primary" href="/docs/tour/">Take a tour<IconChevronRight size={16} aria-hidden="true" /></a>
@@ -133,6 +138,7 @@
   .early-access { max-width: 28rem; margin-top: 1.25rem; padding-left: 1rem; border-left: 2px solid var(--icon-border); }
   .early-access h2 { color: var(--accent); font-size: .9375rem; letter-spacing: normal; }
   .early-access p { margin-top: .375rem; color: var(--muted); line-height: 1.55; text-wrap: pretty; }
+  .early-access a { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
   .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
   .desktop-preview {
     aspect-ratio: 16 / 9;

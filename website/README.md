@@ -83,7 +83,7 @@ The two 1600 px wide banner images come from `pollen-wallpapers/2027/sculpted_dr
 
 ## Pollen site
 
-The Pollen and GitHub links live in `src/lib/links.ts`. While `pollenRepositoryUrl` is `null`, the site links to the team on GitHub and skips Pollen releases, including cached entries. When the repository opens, set it to the public repository URL and rebuild to show the source link and fetch Pollen releases. The early access notice on the homepage is independent of repository visibility.
+The Pollen and GitHub links live in `src/lib/links.ts`. While `pollenRepositoryUrl` is `null`, the site links to the team on GitHub and skips Pollen releases, including cached entries. When the repository opens, set it to the public repository URL and rebuild to show the source link, fetch Pollen releases and replace the homepage's coming soon notice with the early access one.
 
 ### Control Center screenshots
 
