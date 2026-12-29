@@ -3250,6 +3250,10 @@
             "description": "Browse groups of applications in simple layout.",
             "label": "Show category chips"
           },
+          "category-icons-only": {
+            "description": "Hide labels in the Start Menu sidebar and category filters. Hover over an icon to see its name.",
+            "label": "Category icons only"
+          },
           "compact": {
             "description": "Use smaller icons and tighter result rows.",
             "label": "Compact rows"

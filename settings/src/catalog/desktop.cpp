@@ -109,6 +109,7 @@ namespace pollen {
       launcher.select("default_view", enumChoices(pollen::desktop::ipc::kLauncherDefaultViews))
           .showWhen("shell.launcher.layout", std::string("full"));
       launcher.flag("categories", true).showWhen("shell.launcher.layout", std::string("simple"));
+      launcher.flag("category_icons_only");
       launcher.slider("width", 760, 560, 1100, 10, " px").showUnless("shell.launcher.layout", std::string("simple"));
       launcher.segments("search_position", {"Bottom", "Top"})
           .showWhen("shell.launcher.layout", std::string("full"))

@@ -41,6 +41,8 @@ Open **Settings → Bars & Panels → Launcher** and choose a **Launcher layout*
 - Choose **Simple** for a search box and a short list of results.
 - Choose **Full** to switch between recent apps, favorites and the whole list.
 
+Turn on **Category icons only** to narrow the Start Menu sidebar in both grid and list views. This also hides labels in category filters. Hover over an icon to see its name.
+
 ## Do more from the search box
 
 Type **/** to see the available searches. Select one to fill in its shortcut. Try **/emo heart** to copy a heart emoji, or **/wall** to [choose a background](wallpaper.md).
