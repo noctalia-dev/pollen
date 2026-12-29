@@ -393,6 +393,19 @@ namespace greeter {
         return EXIT_FAILURE;
       }
       lock.request();
+      std::jthread loader;
+      std::shared_ptr<std::optional<Appearance>> loaded;
+      if (mode == Mode::Lock) {
+        // Fetch the desktop appearance while EGL and fonts start up. Umbriel confirms
+        // the lock only after presenting our first frame, so waiting for it is too late.
+        loaded = std::make_shared<std::optional<Appearance>>();
+        loader = std::jthread([loaded] {
+          DeferredCall::callLater([loaded, result = Appearance::query(ipc::socketPath())] mutable {
+            loaded->emplace(std::move(result));
+          });
+        });
+      }
+
       i18n::Service::instance().init();
       Style::setRtl(i18n::Service::instance().rtl());
       auto login = loadConfig(mode);
@@ -402,11 +415,11 @@ namespace greeter {
       std::optional<AsyncTextureCache> images;
       std::size_t pendingImages = 0;
       std::vector<AsyncTextureCache::ReadySubscription> preloads;
-      // Decode only connected displays' login backgrounds while EGL and fonts start up.
-      // Each surface takes its own reference.
-      if (mode == Mode::Login) {
+      // Only connected displays count towards first-frame readiness. Each surface
+      // takes its own reference when it lays out the wallpaper.
+      const auto preload = [&](const Appearance& appearance) {
         for (const auto& output : wayland.outputs()) {
-          const auto& path = login.appearance.wallpaper(output.connectorName).image;
+          const auto& path = appearance.wallpaper(output.connectorName).image;
           if (path.empty()) {
             continue;
           }
@@ -423,12 +436,14 @@ namespace greeter {
             images->release(request);
           }));
         }
+      };
+      if (mode == Mode::Login) {
+        preload(login.appearance);
       }
       shared.initialize(wayland.display());
       RenderContext render;
       render.initialize(shared);
       render.setTextBaseDirection(Style::rtl());
-      std::jthread loader;
       Screen screen(mode, wayland, lock, render, login);
       const auto applyAppearance = [&](Appearance appearance) {
         if (!appearance.fallback.image.empty() || std::ranges::any_of(appearance.wallpapers, [](const auto& entry) {
@@ -454,18 +469,9 @@ namespace greeter {
       if (wl_display_flush(display) < 0 && errno != EAGAIN) {
         return EXIT_FAILURE;
       }
-      std::shared_ptr<std::optional<Appearance>> loaded;
-      if (mode == Mode::Lock) {
-        loaded = std::make_shared<std::optional<Appearance>>();
-        loader = std::jthread([loaded] {
-          DeferredCall::callLater([loaded, result = Appearance::query(ipc::socketPath())] mutable {
-            loaded->emplace(std::move(result));
-          });
-        });
-      }
 
-      // Keep the manager's public background in place until the first login frame has its
-      // wallpaper. Slow or broken images must never block sign-in or the lock screen.
+      // Share one deadline across wallpaper decodes. Never hold a lock frame
+      // waiting for desktop IPC. A late reply can still update the mapped surfaces.
       const auto imageDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(180);
       using State = SessionLock::State;
       std::vector<pollfd> fds;
@@ -492,7 +498,10 @@ namespace greeter {
         for (auto& task : DeferredCall::takePending()) {
           task();
         }
-        if (lock.state() == State::Locked && loaded && *loaded) {
+        if (loaded && *loaded) {
+          if (lock.state() == State::Pending) {
+            preload(**loaded);
+          }
           applyAppearance(std::move(**loaded));
           loaded.reset();
         }
@@ -500,7 +509,7 @@ namespace greeter {
         wayland.repeatTick();
         screen.update();
         Surface::drainPendingFrameWork();
-        const bool loading = mode == Mode::Login && pendingImages && std::chrono::steady_clock::now() < imageDeadline;
+        const bool loading = pendingImages && std::chrono::steady_clock::now() < imageDeadline;
         if (!loading) {
           Surface::drainPendingRenders();
         }
