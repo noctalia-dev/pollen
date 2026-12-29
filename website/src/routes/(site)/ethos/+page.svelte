@@ -19,7 +19,7 @@
   </header>
   <div class="prose">
     <h2>What you can expect</h2>
-    <p>You should be able to find your way around Pollen without reading a manual. That’s why windows open in a familiar stack and the settings you’re most likely to need come first. If you prefer tiling or want to write your own configuration, you can go deeper.</p>
+    <p>You should be able to find your way around Pollen without reading a manual. That’s why windows open in a familiar stack and the settings you’re most likely to need come first. Prefer tiling? Switch it on. Rather edit a text file than click through Settings? You can do that too.</p>
     <p>Tell us when something gets in your way. We’ll consider how a change would fit the desktop as a whole and be honest about what we can maintain. Sometimes that means saying no, even to a good idea.</p>
 
     <h2>Working together</h2>
