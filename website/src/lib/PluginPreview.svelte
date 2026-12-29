@@ -23,9 +23,9 @@
 <div class="preview">
   <div class="toolbar">
     <span class="filename"><Icon name="file-code" size={19} />clock.luau</span>
-    <div class="formats" role="group" aria-label="Clock format">
-      <button type="button" aria-pressed={hour12} onclick={() => hour12 = true}>12h</button>
-      <button type="button" aria-pressed={!hour12} onclick={() => hour12 = false}>24h</button>
+    <div class="segments" role="group" aria-label="Clock format">
+      <button class="action" type="button" aria-pressed={hour12} onclick={() => hour12 = true}>12h</button>
+      <button class="action" type="button" aria-pressed={!hour12} onclick={() => hour12 = false}>24h</button>
     </div>
   </div>
   <div class="demo">
@@ -42,16 +42,12 @@
 </div>
 
 <style>
-  .preview { container-type: inline-size; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--visual-background); overflow: hidden; }
-  .toolbar, .filename, .formats { display: flex; align-items: center; }
-  .toolbar { justify-content: space-between; padding: .8rem 1.5rem; border-bottom: 1px solid var(--line); }
-  .filename { gap: .55rem; font-size: .875rem; font-weight: 550; color: var(--visual-heading); }
-  .filename :global(svg), code span { color: var(--accent-text); }
-  .formats { padding: .15rem; background: var(--diagram-background); border-radius: var(--radius-control); }
-  button { color: var(--muted); font-size: .75rem; font-weight: 550; padding: .4rem .8rem; border-radius: .25rem; }
-  button:hover { color: var(--text); }
-  button[aria-pressed='true'] { background: var(--diagram-window); color: var(--text); }
-  button:focus-visible { outline-offset: 1px; }
+  .preview { container-type: inline-size; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; }
+  .toolbar, .filename { display: flex; align-items: center; }
+  .toolbar { justify-content: space-between; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
+  .filename { gap: .55rem; font-size: .875rem; font-weight: 550; color: var(--text); }
+  .filename :global(svg), code span { color: var(--accent); }
+  button { font-size: .8125rem; }
   .demo { display: grid; grid-template-columns: 1.4fr 1fr; }
   pre { margin: 0; padding: 1.5rem; font-size: min(2.45cqi, .875rem); line-height: 1.6; white-space: pre-wrap; }
   code .format { color: var(--muted); }
@@ -59,14 +55,13 @@
     display: grid;
     place-content: center;
     text-align: center;
-    font-weight: 550;
+    font-weight: 300;
     --shade: color-mix(in srgb, var(--background) 54%, transparent);
     background: radial-gradient(ellipse, var(--shade) 40%, transparent), var(--surface) var(--wallpaper) center / cover;
   }
   :global(html[data-theme='light']) .clock { --shade: transparent; }
-  time { font-size: clamp(2rem, 7cqi, 2.5rem); font-variant-numeric: tabular-nums; letter-spacing: -.05em; }
+  time { font-size: clamp(2rem, 7cqi, 2.5rem); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
   @container (max-width: 36rem) {
-    .toolbar { padding: .75rem 1rem; }
     pre { padding: 1rem; }
   }
   @container (max-width: 30rem) {

@@ -50,16 +50,18 @@
 </script>
 
 <svelte:window onkeydown={keydown} />
-<button class="trigger" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog" onclick={openSearch}>
+<button class="action trigger" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog" onclick={openSearch}>
   <IconSearch size={19} stroke={1.8} aria-hidden="true" />
   <span>Search documentation</span>
   <kbd>Ctrl K</kbd>
 </button>
 <dialog bind:this={dialog} aria-label="Search documentation" closedby="any">
-  <div class="field">
-    <IconSearch size={21} stroke={1.7} aria-hidden="true" />
-    <input type="search" bind:this={input} bind:value={query} aria-label="Search documentation" placeholder="Search documentation" />
-    <button class="icon" aria-label="Close search" onclick={() => dialog.close()}><IconX size={20} aria-hidden="true" /></button>
+  <div class="search-bar">
+    <div class="field">
+      <IconSearch size={21} stroke={1.7} aria-hidden="true" />
+      <input type="search" bind:this={input} bind:value={query} aria-label="Search documentation" placeholder="Search documentation" />
+    </div>
+    <button class="action icon" aria-label="Close search" onclick={() => dialog.close()}><IconX size={20} aria-hidden="true" /></button>
   </div>
   <p role="status">
     {#if failed}Couldn’t load search. Close and reopen to retry.
@@ -71,7 +73,7 @@
   <ul>
     {#each hits as hit (hit.href)}
       <li>
-        <a href={hit.href} onclick={() => dialog.close()}>
+        <a class="action" href={hit.href} onclick={() => dialog.close()}>
           {#if hit.heading}<IconHash size={18} aria-hidden="true" />
           {:else}<IconFile size={18} stroke={1.7} aria-hidden="true" />{/if}
           <span>{hit.heading || hit.page}
@@ -84,24 +86,26 @@
 </dialog>
 
 <style>
-  .trigger { display: flex; align-items: center; gap: .68rem; width: 24rem; padding: 0 .7rem 0 .85rem; height: 2.65rem; color: var(--muted); font-size: .875rem; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
-  .trigger:hover { color: var(--text); border-color: var(--muted); }
-  kbd { font: inherit; font-size: .75rem; white-space: nowrap; margin-left: auto; padding: .18rem .4rem; border: 1px solid var(--line); border-radius: .32rem; }
-  dialog { background: var(--background); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: 0; width: min(36rem, 94vw); max-height: 77dvh; margin: 12dvh auto auto; box-shadow: 0 1.5rem 5rem #0005; }
+  .trigger { display: flex; align-items: center; gap: .75rem; width: min(28.75rem, 34vw); padding: 0 .75rem; height: var(--control-height); color: var(--muted); font-size: .875rem; border-radius: var(--radius-card); }
+  .trigger:hover { color: var(--text); }
+  kbd { font: inherit; font-size: .6875rem; white-space: nowrap; margin-left: auto; padding: .25rem .5rem; background: var(--surface); border-radius: var(--radius-control); }
+  dialog { background: var(--surface); color: var(--text); border: 1px solid var(--grid-line); border-radius: var(--radius-panel); padding: .875rem; width: min(36rem, 94vw); max-height: 77dvh; margin: 12dvh auto auto; box-shadow: 0 1.5rem 5rem var(--floating-shadow); }
   dialog[open] { display: flex; flex-direction: column; }
-  dialog::backdrop { background: #080706a8; backdrop-filter: blur(4px); }
-  .field { display: flex; align-items: center; gap: .75rem; padding: .65rem 1rem; border-bottom: 1px solid var(--line); color: var(--nav-text); }
-  input { flex: 1; min-width: 0; padding: .65rem .25rem; background: transparent; color: var(--text); border: 0; font: inherit; }
+  dialog::backdrop { background: color-mix(in srgb, var(--pollen-shadow) 60%, transparent); backdrop-filter: blur(4px); }
+  .search-bar { display: flex; gap: .5rem; }
+  .search-bar button { --rest: var(--surface); }
+  .field { flex: 1; min-width: 0; display: flex; align-items: center; gap: .75rem; padding-inline: .75rem; background: var(--background); border-radius: var(--radius-card); color: var(--muted); }
+  input { flex: 1; min-width: 0; height: var(--control-height); background: transparent; color: var(--text); border: 0; font-size: .9375rem; }
   input::placeholder { color: var(--muted); }
-  input:focus-visible { outline-offset: 0; border-radius: .3rem; }
-  p { color: var(--muted); padding: 1rem 1.25rem .4rem; font-size: .85rem; }
-  ul { overflow: auto; list-style: none; margin: 0; padding: .5rem; }
-  a { display: flex; align-items: center; gap: .75rem; padding: .8rem; font-size: .925rem; border-radius: .45rem; outline-offset: -2px; }
-  a:hover, a:focus-visible { background: var(--selected); color: var(--accent-text); }
-  small { display: block; margin-top: .2rem; color: var(--nav-text); }
+  .field:has(input:focus-visible) { outline: 2px solid var(--focus); }
+  input:focus-visible { outline: none; }
+  p { color: var(--muted); padding: 1rem .75rem .5rem; font-size: .8125rem; }
+  ul { overflow: auto; list-style: none; margin: 0; padding: 0; }
+  a { --rest: var(--surface); display: flex; align-items: center; gap: .75rem; padding: .625rem .75rem; font-size: .875rem; font-weight: 550; outline-offset: -2px; }
+  small { display: block; margin-top: .25rem; font-size: .8125rem; font-weight: 400; color: var(--muted); }
   @media (max-width: 50rem) { kbd { display: none; } }
   @media (max-width: 760px) {
-    .trigger { width: 2.5rem; justify-content: center; padding: 0; border: 0; background: transparent; color: var(--nav-text); }
+    .trigger { width: var(--control-height); flex-shrink: 0; justify-content: center; padding: 0; --rest: var(--surface); color: var(--text); }
     .trigger span { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
   }
 </style>

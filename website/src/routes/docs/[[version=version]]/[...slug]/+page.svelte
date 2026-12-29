@@ -64,12 +64,12 @@
 
   <div class="mobile">
     <details class="menu" name="navigation" bind:this={menu}>
-      <summary><IconMenu size={18} aria-hidden="true" />Menu</summary>
+      <summary class="action"><IconMenu size={18} aria-hidden="true" />Menu</summary>
       {@render sidebar()}
     </details>
     {#if article.headings.length}
       <details class="contents" name="navigation" bind:this={outline}>
-        <summary><IconList size={18} aria-hidden="true" />On this page</summary>
+        <summary class="action"><IconList size={18} aria-hidden="true" />On this page</summary>
         <Outline headings={article.headings} />
       </details>
     {/if}
@@ -108,7 +108,7 @@
             <div class="prose" class:unreleased={block.unreleased}>
               <div class="section-heading">
                 {@html block.html}
-                <a class="permalink" href="#{block.heading.id}" aria-label="Link to {block.heading.title}">
+                <a class="action permalink" href="#{block.heading.id}" aria-label="Link to {block.heading.title}">
                   <IconLink size={20} stroke={1.8} aria-hidden="true" />
                 </a>
               </div>
@@ -128,11 +128,11 @@
           {:else}
             <div class="guides">
               {#each block.links as link}
-                <a href={link.href}>
-                  <span class="guide-icon"><NavIcon name={link.icon} size={22} /></span>
-                  <strong>{link.label}</strong>
-                  <IconArrowRight size={18} stroke={1.7} aria-hidden="true" />
-                  <span class="description">{link.description}</span>
+                <a class="action tile" href={link.href}>
+                  <span class="tile-icon"><NavIcon name={link.icon} size={20} /></span>
+                  <strong class="tile-title">{link.label}</strong>
+                  <IconChevronRight size={16} stroke={1.7} aria-hidden="true" />
+                  <span class="tile-description">{link.description}</span>
                 </a>
               {/each}
             </div>

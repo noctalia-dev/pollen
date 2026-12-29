@@ -1,23 +1,26 @@
 <script lang="ts">
+  import IconChevronRight from '@tabler/icons-svelte-runes/icons/chevron-right';
   import PollenLogo from '#lib/PollenLogo.svelte';
   import PluginPreview from '#lib/PluginPreview.svelte';
   import Icon from '#lib/Icon.svelte';
+  import { githubUrl } from '#lib/links.js';
 
   const modes = ['dark', 'light'] as const;
-  const projectUrl = 'https://github.com/noctalia-dev';
   const components = [
-    { name: 'Panels', description: 'Bars, dock, app launcher, notifications, control center, and desktop widgets.', icon: 'shell' },
-    { name: 'Windows and workspaces', description: 'Stacking, scrolling, and tiling layouts, with workspaces for each display.', icon: 'windows' },
-    { name: 'Files', description: 'Tabs, split views, file previews, and an integrated file picker.', icon: 'folder' },
-    { name: 'Settings', description: 'Displays, input, appearance, and system preferences in a single place.', icon: 'settings' },
-    { name: 'Login and lock screen', description: 'Session selection, authentication, and screen locking.', icon: 'lock' },
-    { name: 'Desktop integration', description: 'Screen sharing, screenshots, networking, sound, and Bluetooth.', icon: 'globe' }
+    { name: 'Panels', description: 'Arrange your bars, dock and launcher.', icon: 'shell', guide: 'bar' },
+    { name: 'Windows and workspaces', description: 'Stack, tile or scroll through windows.', icon: 'windows', guide: 'layouts' },
+    { name: 'Files', description: 'Browse files in tabs or split views.', icon: 'folder', guide: 'files' },
+    { name: 'Settings', description: 'Find a setting or undo a change.', icon: 'settings', guide: 'settings' },
+    { name: 'Login and lock screen', description: 'Choose a session or lock your screen.', icon: 'lock', guide: 'session' },
+    { name: 'Control Center', description: 'Adjust sound, networks and Bluetooth.', icon: 'globe', guide: 'controls' }
   ] as const;
 
+  // Mirror the window arrangements and focused tile in Settings' layout picker.
   const layouts = [
-    { name: 'Stacked', areas: ['3 / 3 / 7 / 7', '1 / 1 / 5 / 5', '2 / 2 / 6 / 6'] },
-    { name: 'Tiled', areas: ['1 / 1 / 3 / 2', '1 / 2 / 2 / 3', '2 / 2 / 3 / 3'] },
-    { name: 'Scrolling', areas: ['1 / 1 / 3 / 2', '1 / 2 / 3 / 3', '1 / 3 / 3 / 4'] }
+    { name: 'Stacking', areas: ['1 / 3 / 5 / 7', '3 / 1 / 7 / 5', '2 / 2 / 6 / 6'], focus: 2 },
+    { name: 'Scrolling', areas: ['1 / 1', '1 / 2', '1 / 3'], focus: 1 },
+    { name: 'Dwindle', areas: ['1 / 1 / 3 / 3', '1 / 3 / 2 / 5', '2 / 3', '2 / 4'], focus: 3 },
+    { name: 'Master', areas: ['1 / 1 / 3 / 2', '1 / 2', '2 / 2'], focus: 0 }
   ];
 </script>
 
@@ -34,33 +37,26 @@
   <section class="hero container" aria-labelledby="hero-title">
     <div class="hero-copy">
       <h1 id="hero-title">A Wayland desktop for Linux</h1>
-      <p class="hero-description">Pollen is an open source desktop environment: window management, panels, a file manager, and a settings app, designed together.</p>
+      <p class="hero-description">Pollen is an open source desktop environment with its own window manager, panels, file manager and settings.</p>
       <div class="hero-actions">
-        <a class="button button-primary" href="#desktop">See the components</a>
-        <a class="source-link" href={projectUrl} target="_blank" rel="noreferrer"><Icon name="github" size={19} /> Source code</a>
+        <a class="action button button-primary" href="/docs/tour/">Take a tour<IconChevronRight size={16} aria-hidden="true" /></a>
+        <a class="action button button-secondary" href={githubUrl} target="_blank" rel="noreferrer"><Icon name="github" size={18} /> Source code</a>
       </div>
     </div>
-
-    <div class="mark-field">
-      <div class="hero-mark"><PollenLogo animated label="Pollen" /></div>
-    </div>
+    <div class="desktop-preview" role="img" aria-label="Pollen’s default Control Center with the clock, weather and music on the left and wireless, audio and brightness controls on the right"></div>
   </section>
 
-  <section class="desktop-section" id="desktop" aria-labelledby="desktop-title">
-    <div class="container">
-      <div class="section-heading">
-        <h2 id="desktop-title">Components</h2>
-        <p>Pollen includes the core components of a desktop session, with shared themes and system settings.</p>
-      </div>
-      <div class="components">
-        {#each components as component (component.name)}
-          <article class="component">
-            <span class="component-icon"><Icon name={component.icon} size={27} /></span>
-            <h3>{component.name}</h3>
-            <p>{component.description}</p>
-          </article>
-        {/each}
-      </div>
+  <section class="desktop-section container" id="desktop" aria-labelledby="desktop-title">
+    <h2 id="desktop-title">Components</h2>
+    <div class="components">
+      {#each components as component (component.name)}
+        <a class="action tile" href="/docs/{component.guide}/">
+          <span class="tile-icon"><Icon name={component.icon} size={21} /></span>
+          <span class="tile-title">{component.name}</span>
+          <span class="tile-description">{component.description}</span>
+          <IconChevronRight size={16} aria-hidden="true" />
+        </a>
+      {/each}
     </div>
   </section>
 
@@ -86,9 +82,9 @@
       <div class="layouts">
         {#each layouts as layout (layout.name)}
           <div class="layout">
-            <div class="layout-diagram" class:scrolling={layout.name === 'Scrolling'} class:stacked={layout.name === 'Stacked'} aria-hidden="true">
+            <div class="layout-diagram" data-layout={layout.name} aria-hidden="true">
               {#each layout.areas as area, index}
-                <div class:focused={index === 0} style:grid-area={area}></div>
+                <div class:focused={index === layout.focus} style:grid-area={area}></div>
               {/each}
             </div>
             <span>{layout.name}</span>
@@ -108,102 +104,88 @@
 
   <section class="open-section" id="project" aria-labelledby="project-title">
     <div class="container open-content">
-      <div class="open-mark" aria-hidden="true"><PollenLogo /></div>
+      <div class="open-mark" aria-hidden="true"><PollenLogo animated /></div>
       <div class="open-copy">
         <h2 id="project-title">Open source</h2>
         <p>Pollen uses standard Linux system services and open desktop protocols. The source code and development discussions are available on GitHub.</p>
-        <a class="button open-button" href={projectUrl} target="_blank" rel="noreferrer"><Icon name="github" size={19} /> View on GitHub</a>
+        <a class="action button button-primary open-button" href={githubUrl} target="_blank" rel="noreferrer"><Icon name="github" size={19} /> View on GitHub</a>
       </div>
     </div>
   </section>
 </main>
 
 <style>
-  .source-link:hover { color: var(--accent-text); }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    gap: clamp(2rem, 4vw, 4rem);
+    align-items: center;
+    padding-block: clamp(2rem, 4vw, 3.5rem);
+  }
+  .hero h1 { font-size: clamp(2.125rem, 3.7vw, 3.25rem); }
+  .hero-description { max-width: 26rem; margin-top: 1rem; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; }
+  .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+  .desktop-preview {
+    aspect-ratio: 16 / 9;
+    background: var(--surface) url('/images/control-center-dark.webp') center / cover;
+    border-radius: var(--radius-panel);
+    box-shadow: 0 .5rem 1.5rem var(--floating-shadow);
+  }
+  :global(html[data-theme='light']) .desktop-preview { background-image: url('/images/control-center-light.webp'); }
 
-  .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 3rem 4rem; align-items: center; padding-block: 5.5rem 3rem; }
-  .hero-copy { padding-bottom: 1.5rem; }
-  h1 { text-wrap: balance; font-size: clamp(3rem, 5.15vw, 4.75rem); font-weight: 600; line-height: 1.075; letter-spacing: -.065em; }
-  .hero-description { max-width: 30rem; margin-top: 1.75rem; color: var(--muted); font-size: 1.0625rem; line-height: 1.8; }
-  .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1.65rem; margin-top: 2rem; }
-  .source-link { display: inline-flex; align-items: center; gap: .6rem; color: var(--link-text); font-size: .875rem; font-weight: 500; transition: color 160ms; }
-  .mark-field { position: relative; display: grid; place-items: center; width: 100%; max-width: 31rem; aspect-ratio: 1; justify-self: end; isolation: isolate; }
-  .hero-mark { width: 86%; --logo-frame: var(--hero-frame); }
-
-  .desktop-section { padding-block: 5rem; background: var(--section-background); border-block: 1px solid var(--section-line); }
-  .section-heading { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: end; margin-bottom: 3.5rem; }
-  h2 { font-size: clamp(2.2rem, 3.7vw, 3.2rem); font-weight: 550; letter-spacing: -.055em; line-height: 1.12; }
-  .section-heading p, .feature-copy p, .open-copy p { color: var(--muted); font-size: 1rem; line-height: 1.8; }
-  .section-heading p { max-width: 32rem; }
-  .components { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--grid-line); border-radius: var(--radius-panel); overflow: hidden; background: var(--grid-line); }
-  .component { min-height: 13.5rem; padding: 1.8rem; background: var(--section-background); }
-  .component-icon { display: inline-grid; place-items: center; width: 2.8rem; height: 2.8rem; border: 1px solid var(--icon-border); color: var(--accent-text); margin-bottom: 1.35rem; border-radius: var(--radius-control); }
-  .component h3 { font-size: 1.1rem; font-weight: 600; letter-spacing: -.02em; }
-  .component p { margin-top: .6rem; color: var(--muted); font-size: .9375rem; line-height: 1.7; }
-
-  .feature-section { display: grid; grid-template-columns: .9fr 1.1fr; gap: 4.5rem; align-items: center; padding-block: 5rem; }
-  .feature-section + .feature-section { border-top: 1px solid var(--line); }
-  .feature-copy p { margin-top: 1.35rem; max-width: 30rem; text-wrap: pretty; }
-  .feature-section strong { color: var(--text); font-weight: 550; }
-  .feature-visual { padding: 1.65rem; border: 1px solid var(--line); background: var(--visual-background); border-radius: var(--radius-panel); }
-  .feature-visual h3 { font-size: .875rem; font-weight: 550; color: var(--visual-heading); }
+  .desktop-section { padding-bottom: 2rem; }
+  .components { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .625rem; margin-top: 1rem; }
+  .feature-copy p, .open-copy p { margin-top: .75rem; color: var(--muted); font-size: .9375rem; line-height: 1.6; }
+  .feature-section { display: grid; grid-template-columns: .9fr 1.1fr; gap: 4rem; align-items: center; padding-block: 2.5rem; border-top: 1px solid var(--line); }
+  .feature-copy p { max-width: 30rem; text-wrap: pretty; }
+  .feature-section strong { color: var(--text); font-weight: 600; }
+  .feature-visual { container-type: inline-size; padding: 1.25rem; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-card); }
+  .feature-visual h3 { font-size: .875rem; font-weight: 600; color: var(--text); }
   .palette { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .85rem; margin: 1.3rem 0 0; font-size: .8rem; }
   .palette.light, :global(html[data-theme='light']) .palette { display: none; }
   :global(html[data-theme='light']) .palette.light { display: flex; }
-  .palette figcaption { font-weight: 550; }
+  .palette figcaption { font-weight: 600; }
   .dots { display: flex; align-items: center; gap: .35rem; }
   .dots span { width: .95rem; height: .95rem; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); }
-  .layouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin-top: 1.4rem; }
+  .layouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-top: 1rem; }
   .layout { min-width: 0; display: flex; flex-direction: column; gap: .7rem; text-align: center; font-size: .75rem; color: var(--muted); }
-  .layout-diagram { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, 1fr); gap: .28rem; aspect-ratio: 1.4; background: var(--diagram-background); border: 1px solid var(--diagram-border); padding: .32rem; border-radius: .32rem; overflow: hidden; }
-  .layout-diagram > div { border: 1px solid var(--diagram-window-border); background: var(--diagram-window); border-radius: .15rem; }
-  .layout-diagram > div.focused { border-color: var(--diagram-focus-border); background: var(--diagram-focus); }
-  .layout-diagram.stacked { grid-template: repeat(6, 1fr) / repeat(6, 1fr); gap: 0; }
-  .layout-diagram.stacked > div { box-shadow: 0 .15rem .4rem var(--floating-shadow); }
-  .layout-diagram.stacked > .focused { z-index: 1; }
-  .layout-diagram.scrolling { grid-template-columns: repeat(3, 43%); }
-
-  .open-section { background: var(--project-background); color: var(--project-text); overflow: hidden; border-block: 1px solid var(--section-line); }
-  .open-content { min-height: 20rem; display: grid; grid-template-columns: 1fr 1.05fr; align-items: center; gap: 4rem; position: relative; padding-block: 3.5rem; }
-  .open-mark { width: 19rem; max-width: 100%; justify-self: center; --logo-frame: var(--project-logo-frame); --logo-petals: var(--project-logo-petals); }
-  .open-copy h2 { color: var(--project-text); }
-  .open-copy p { color: var(--project-muted); margin-top: 1.1rem; max-width: 32rem; }
-  .open-button { margin-top: 1.75rem; color: var(--project-button-text); background: var(--project-button-background); }
-  .open-button:hover { background: var(--project-button-hover); }
-
-
-  @media (max-width: 960px) {
-    .hero { gap: 3rem 2rem; padding-top: 3.5rem; }
-    .component { padding: 1.4rem; }
-    .feature-section { gap: 2.5rem; }
-    .feature-visual { padding: 1.25rem; }
+  .layout-diagram { display: grid; gap: .25rem; aspect-ratio: 1.4; background: var(--background); border: 1px solid var(--pollen-outline-variant); padding: .375rem; border-radius: var(--radius-control); overflow: hidden; }
+  .layout-diagram > div { border: 1px solid var(--pollen-outline-variant); background: var(--diagram-window); border-radius: var(--radius-small); }
+  .layout-diagram > .focused { border-color: var(--accent); background: var(--diagram-focus); }
+  [data-layout="Stacking"] { grid-template: repeat(6, 1fr) / repeat(6, 1fr); gap: 0; }
+  [data-layout="Stacking"] > div { box-shadow: 0 .15rem .4rem var(--floating-shadow); }
+  [data-layout="Scrolling"] { grid-template-columns: repeat(3, 40%); }
+  [data-layout="Dwindle"] { grid-template: repeat(2, 1fr) / repeat(4, 1fr); }
+  [data-layout="Master"] { grid-template: repeat(2, 1fr) / 55fr 45fr; }
+  @container (max-width: 26rem) {
+    .layouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  @media (max-width: 720px) {
-    .hero { gap: 2rem; grid-template-columns: 1.25fr .75fr; }
-    h1 { font-size: clamp(2.65rem, 5.8vw, 3.5rem); }
+
+  .open-section { background: var(--surface); border-block: 1px solid var(--line); }
+  .open-content { display: grid; grid-template-columns: 1fr 1.05fr; align-items: center; gap: 4rem; padding-block: 3rem; }
+  .open-mark { width: 10rem; max-width: 100%; justify-self: center; --logo-frame: var(--hero-frame); }
+  .open-copy p { margin-top: 1rem; max-width: 32rem; }
+  .open-button { margin-top: 1.5rem; }
+
+  @media (max-width: 62rem) {
+    .hero { grid-template-columns: 1fr 1.25fr; }
     .hero-description { font-size: 1rem; }
-    .section-heading { grid-template-columns: 1fr; gap: 1.2rem; margin-bottom: 2rem; }
+    .hero-actions { gap: .5rem; }
     .components { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .component { min-height: 12.5rem; }
-    .feature-section { grid-template-columns: 1fr; padding-block: 4rem; gap: 2rem; }
-    .open-content { gap: 2rem; }
+    .feature-section, .open-content { gap: 2rem; }
   }
-  @media (max-width: 520px) {
-    .hero { display: flex; flex-direction: column; align-items: stretch; gap: 1.5rem; padding-top: 2rem; }
-    .mark-field { order: -1; align-self: center; width: min(65%, 15rem); }
-    .hero-copy { padding-bottom: 0; }
-    h1 { font-size: clamp(2.9rem, 9vw, 3.7rem); }
-    .hero-description { margin-top: 1.05rem; }
-    .hero-actions { margin-top: 1.5rem; gap: 1rem; }
-    .desktop-section { padding-block: 3rem; }
+  @media (max-width: 48rem) {
+    .hero, .feature-section { grid-template-columns: 1fr; gap: 1.5rem; }
+    .hero-description { max-width: 34rem; }
+    .hero-actions { margin-top: 1rem; }
+    .open-content { grid-template-columns: 1fr 2fr; }
+  }
+  @media (max-width: 38rem) {
     .components { grid-template-columns: 1fr; }
-    .component { min-height: auto; padding: 1.3rem; display: grid; column-gap: 1rem; grid-template-columns: 2.8rem 1fr; }
-    .component-icon { grid-row: span 2; margin-bottom: 0; }
-    .component p { margin-top: .4rem; }
-    .feature-section { padding-block: 3.5rem; }
-    .feature-visual { padding: 1rem; }
+    .feature-section { padding-block: 2rem; }
+    .feature-visual { padding: .875rem; }
     .layouts { gap: .5rem; }
-    .open-content { grid-template-columns: 1fr; gap: 1.5rem; padding-block: 3rem; }
-    .open-mark { width: 8rem; justify-self: start; }
+    .open-content { grid-template-columns: 1fr; gap: 1.25rem; padding-block: 2rem; }
+    .open-mark { width: 5rem; justify-self: start; }
   }
 </style>

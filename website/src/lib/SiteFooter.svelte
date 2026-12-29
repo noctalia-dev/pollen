@@ -23,14 +23,14 @@
 
 <style>
   .site-footer { display: flex; align-items: center; justify-content: space-between; gap: 2rem; min-height: 7rem; padding-block: 1.6rem; }
-  .wordmark { display: flex; align-items: center; gap: .55rem; font-size: 1.4rem; font-weight: 600; letter-spacing: -.065em; }
+  .wordmark { display: flex; align-items: center; gap: .55rem; font-size: 1.25rem; font-weight: 600; }
   .brand-symbol { width: 2rem; --logo-frame: var(--brand-frame); }
   .footer-brand { display: grid; gap: .35rem; }
   .maker { font-size: .8rem; color: var(--muted); }
   .maker a { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .2em; }
-  .maker a:hover { color: var(--accent-text); }
+  .maker a:hover { color: var(--accent); }
   .footer-links { display: flex; flex-wrap: wrap; gap: 1.5rem; font-size: .875rem; color: var(--muted); }
-  .footer-links a:hover { color: var(--accent-text); }
+  .footer-links a:hover { color: var(--accent); }
   @media (max-width: 720px) { .site-footer { flex-wrap: wrap; } }
   @media (max-width: 520px) { .site-footer { gap: 1.2rem; padding-block: 1.7rem; } .footer-links { gap: 1rem; } }
 </style>

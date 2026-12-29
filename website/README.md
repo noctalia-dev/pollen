@@ -85,6 +85,12 @@ The two 1600 px wide banner images come from `pollen-wallpapers/2027/sculpted_dr
 
 The Pollen and GitHub links live in `src/lib/links.ts`.
 
+### Control Center screenshots
+
+Capture the full 1280 × 720 desktop in a clean Pollen profile on Umbriel. Keep the default bars, Control Center layout, scale, fonts, date format and avatar. For each color mode, choose the matching Sculpted Drift wallpaper and set the location to Tokyo.
+
+Use the Pollen demo account and [Lofi Girl radio](https://www.youtube.com/watch?v=rFZHOHl-L8A). The headless captures use sample weather and media data, virtual audio devices and simulated hardware services. Open Control Center with `pollen-msg panel-toggle control-center` and save the two captures as `static/images/control-center-{dark,light}.webp`.
+
 ### Colors
 
 Site colors are in `src/colors.css`. The swatches under Customization show the light or dark palette from `brand/colors/pollen.json`.

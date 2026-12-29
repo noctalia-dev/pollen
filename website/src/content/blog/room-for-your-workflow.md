@@ -12,11 +12,12 @@ A desktop needs to accommodate different ways of working. Some people arrange wi
 
 ## Different window layouts
 
-Pollen includes tiled, stacked, and scrolling layouts. Each offers a different way to organize the same applications:
+Pollen offers four [window layouts](/docs/layouts/). Two of them tile windows in different ways.
 
-- **Tiled layouts** keep windows visible alongside one another.
-- **Stacked layouts** let a focused window take the available space.
-- **Scrolling layouts** arrange windows along a continuous workspace.
+- **Stacking** lets you move and overlap windows freely.
+- **Scrolling** places windows in columns that can extend beyond the screen.
+- **Dwindle** splits the active window’s space each time you open another window.
+- **Master** keeps a main window on one side and stacks the others alongside it.
 
 ## A consistent appearance
 

@@ -38,32 +38,30 @@
   </a>
   {@render children?.()}
   <nav aria-label="Main navigation">
-    <a class="desktop-link" href="/#desktop">Components</a>
-    <a class="customization-link" href="/#customization">Customization</a>
-    <a class="plugins-link" href="/#plugins">Plugins</a>
-    <a class="releases-link" href="/releases" aria-current={onReleases ? 'page' : undefined}>Releases</a>
-    <a class="blog-link" href="/blog" aria-current={onBlog ? 'page' : undefined}>Blog</a>
-    <a href={docsHome ?? '/docs/'} aria-current={docsHome ? 'page' : undefined}>Docs</a>
-    <a href={docsHome ? `${githubUrl}/pollen` : githubUrl} target="_blank" rel="noreferrer" class="nav-github" aria-label="GitHub"><Icon name="github" size={19} /><span>GitHub</span></a>
-    <button class="theme-toggle" type="button" aria-label="Light mode" aria-pressed={lightTheme} title="Toggle light and dark mode" onclick={toggleTheme}>
-      <span class="sun-icon"><Icon name="sun" size={21} /></span>
-      <span class="moon-icon"><Icon name="moon" size={21} /></span>
+    <a class="action desktop-link" href="/#desktop">Components</a>
+    <a class="action customization-link" href="/#customization">Customization</a>
+    <a class="action plugins-link" href="/#plugins">Plugins</a>
+    <a class="action releases-link" href="/releases" aria-current={onReleases ? 'page' : undefined}>Releases</a>
+    <a class="action blog-link" href="/blog" aria-current={onBlog ? 'page' : undefined}>Blog</a>
+    <a class="action" href={docsHome ?? '/docs/'} aria-current={docsHome ? 'page' : undefined}>Docs</a>
+    <a href={docsHome ? `${githubUrl}/pollen` : githubUrl} target="_blank" rel="noreferrer" class="action nav-github" aria-label="GitHub"><Icon name="github" size={19} /><span>GitHub</span></a>
+    <button class="action theme-toggle" type="button" aria-label="Light mode" aria-pressed={lightTheme} title="Toggle light and dark mode" onclick={toggleTheme}>
+      <span class="sun-icon"><Icon name="sun" size={18} /></span>
+      <span class="moon-icon"><Icon name="moon" size={18} /></span>
     </button>
   </nav>
 </header>
 
 <style>
-  .site-header { display: flex; align-items: center; justify-content: space-between; gap: 2rem; height: 5.5rem; }
-  .site-header.with-search { height: var(--header); }
-  .with-search .wordmark, .with-search nav { flex-shrink: 0; }
-  .wordmark { display: flex; align-items: center; gap: .55rem; font-size: 1.85rem; font-weight: 600; letter-spacing: -.065em; }
-  .brand-symbol { width: 2.65rem; --logo-frame: var(--brand-frame); }
-  nav { display: flex; gap: 2.15rem; align-items: center; }
-  nav a { display: flex; align-items: center; gap: .55rem; font-size: .875rem; color: var(--nav-text); transition: color 160ms; }
-  nav a:hover, nav a[aria-current] { color: var(--accent-text); }
-  .nav-github { border-left: 1px solid var(--line); padding-left: 1.65rem; }
-  .theme-toggle { display: grid; place-items: center; flex-shrink: 0; width: 2.65rem; height: 2.65rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--nav-text); background: transparent; transition: background 160ms, color 160ms; }
-  .theme-toggle:hover { background: var(--control-hover); color: var(--accent-text); }
+  .site-header { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; height: var(--header); }
+  .wordmark, nav { display: flex; align-items: center; flex-shrink: 0; }
+  .wordmark { gap: .5rem; font-size: 1.25rem; font-weight: 600; }
+  .brand-symbol { width: 2.125rem; --logo-frame: var(--brand-frame); }
+  nav { gap: .25rem; }
+  nav :where(.action) { --rest: var(--surface); display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: var(--control-height); font-size: .875rem; }
+  nav :where(a) { padding-inline: .75rem; }
+  .nav-github { margin-left: .5rem; }
+  .theme-toggle { width: var(--control-height); }
   .moon-icon { display: none; }
   :global(html[data-theme='light']) .moon-icon { display: block; }
   :global(html[data-theme='light']) .sun-icon { display: none; }
@@ -76,14 +74,13 @@
   }
   @media (max-width: 64rem) {
     .site-header { gap: 1rem; }
-    nav { gap: 1.2rem; }
-    .nav-github { padding-left: 1rem; }
+    nav { gap: .125rem; }
+    nav :where(a) { padding-inline: .5rem; }
   }
   @media (max-width: 60rem) {
     .plugins-link, .nav-github span { display: none; }
   }
   @media (max-width: 760px) {
-    .site-header { height: 4.8rem; }
     .with-search .wordmark { margin-right: auto; }
     .customization-link { display: none; }
   }
@@ -91,12 +88,12 @@
     .nav-github { display: none; }
   }
   @media (max-width: 520px) {
-    .site-header { gap: .75rem; height: 4.5rem; }
-    .wordmark { font-size: 1.5rem; }
-    .brand-symbol { width: 2.1rem; }
-    nav { gap: .8rem; }
+    .site-header { gap: .5rem; }
+    .wordmark { font-size: 1.2rem; gap: .375rem; }
+    .brand-symbol { width: 1.875rem; }
+    nav { gap: 0; }
     .desktop-link, .with-search .releases-link { display: none; }
-    .theme-toggle { width: 2.4rem; height: 2.4rem; }
+    nav :where(a) { padding-inline: .375rem; }
   }
   @media (max-width: 23rem) {
     .blog-link { display: none; }

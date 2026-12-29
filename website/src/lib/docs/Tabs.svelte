@@ -22,9 +22,9 @@
 </script>
 
 <div class="tabs">
-  <div class="list" role="tablist" tabindex="-1" bind:this={list} onkeydown={keydown}>
+  <div class="segments" role="tablist" tabindex="-1" bind:this={list} onkeydown={keydown}>
     {#each tabs as tab, i}
-      <button role="tab" id="{id}-tab-{i}" aria-controls="{id}-panel-{i}" aria-selected={tab.label === selected}
+      <button class="action" role="tab" id="{id}-tab-{i}" aria-controls="{id}-panel-{i}" aria-selected={tab.label === selected}
         tabindex={tab.label === selected ? 0 : -1} onclick={() => choose(tab.label)}>{tab.label}</button>
     {/each}
   </div>
@@ -37,9 +37,6 @@
 
 <style>
   .tabs { margin-block: 1.3rem; }
-  .list { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--line); }
-  button { padding: .5rem .8rem; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-size: .92rem; font-weight: 520; }
-  button:hover { color: var(--text); }
-  button[aria-selected='true'] { color: var(--accent-text); border-bottom-color: var(--accent-text); }
+  button { min-height: var(--control-height); }
   [role='tabpanel'] > :global(:first-child) { margin-top: 1rem; }
 </style>

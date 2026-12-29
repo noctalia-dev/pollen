@@ -1,71 +1,38 @@
-/* Every color comes from brand/colors/pollen.json as --pollen-* (see vite.config.ts).
-   --pollen-<role> follows the active theme; --pollen-dark-<role> and --pollen-light-<role> are fixed.
-   Site shades are mixes of palette roles: a percentage of text or accent into the background. */
-
-/* Colors shared by both themes; mixes adapt because their inputs switch with the theme. */
+/* Vite exposes brand/colors/pollen.json as --pollen-* for the active theme. */
 :root {
+  color-scheme: dark;
+  --wallpaper: url('/images/drift-dark.webp');
   --brand-orange: var(--pollen-dark-primary);
   --brand-charcoal: var(--pollen-light-on-surface);
-  --accent: var(--brand-orange);
-  --on-accent: var(--pollen-dark-on-primary);
-  --accent-hover: color-mix(in srgb, var(--on-accent) 10%, var(--accent));
-  --selection-text: var(--pollen-terminal-selection-fg);
   --logo-default-frame: var(--pollen-dark-outline-variant);
   --logo-petals: var(--brand-orange);
+  --brand-frame: color-mix(in srgb, var(--text) 52%, var(--background));
+  --hero-frame: color-mix(in srgb, var(--text) 36%, var(--background));
 
   --background: var(--pollen-surface);
   --text: var(--pollen-on-surface);
   --muted: var(--pollen-on-surface-variant);
-  --accent-text: var(--pollen-primary);
-  --nav-text: var(--pollen-secondary);
-  --link-text: color-mix(in srgb, var(--pollen-on-surface) 91%, var(--pollen-surface));
-  --visual-heading: color-mix(in srgb, var(--pollen-on-surface) 96%, var(--pollen-surface));
+  --accent: var(--pollen-primary);
+  --on-accent: var(--pollen-on-primary);
+  --focus: var(--pollen-secondary);
+  --link-text: color-mix(in srgb, var(--text) 91%, var(--background));
 
-  --section-background: color-mix(in srgb, var(--pollen-on-surface) 3%, var(--pollen-surface));
-  --control-hover: color-mix(in srgb, var(--pollen-on-surface) 10%, var(--pollen-surface));
-  --section-line: color-mix(in srgb, var(--pollen-on-surface) 15%, var(--pollen-surface));
-  --line: color-mix(in srgb, var(--pollen-on-surface) 16%, var(--pollen-surface));
-  --grid-line: color-mix(in srgb, var(--pollen-on-surface) 21%, var(--pollen-surface));
-  --project-background: color-mix(in srgb, var(--pollen-primary) 6%, var(--pollen-surface));
-  --icon-border: color-mix(in srgb, var(--pollen-primary) 42%, var(--pollen-surface));
+  /* SurfaceContainerLow in desktop/theme/generator/fixed_palette.cpp. */
+  --surface: color-mix(in srgb, var(--pollen-surface-container) 50%, var(--background));
+  --line: color-mix(in srgb, var(--pollen-outline-variant) 16%, var(--surface));
+  --grid-line: color-mix(in srgb, var(--pollen-outline-variant) 42%, var(--surface));
+  --icon-border: color-mix(in srgb, var(--accent) 42%, var(--background));
+  --floating-shadow: color-mix(in srgb, var(--pollen-shadow) 20%, transparent);
 
-  /* Diagrams: a sunken frame holding windows. */
-  --diagram-background: color-mix(in srgb, black 6%, var(--pollen-surface));
-  --diagram-window: color-mix(in srgb, var(--pollen-on-surface) 17%, var(--pollen-surface));
-  --diagram-border: color-mix(in srgb, var(--pollen-on-surface) 26%, var(--pollen-surface));
-  --diagram-window-border: color-mix(in srgb, var(--pollen-on-surface) 34%, var(--pollen-surface));
-  --diagram-focus-border: var(--pollen-primary);
-
-  /* Project section */
-  --project-text: var(--text);
-  --project-muted: var(--muted);
-  --project-logo-frame: var(--hero-frame);
-  --project-logo-petals: var(--brand-orange);
-  --project-button-background: var(--accent);
-  --project-button-text: var(--on-accent);
-  --project-button-hover: var(--accent-hover);
-
-  --floating-shadow: #0002;
+  --diagram-window: color-mix(in srgb, var(--text) 17%, var(--background));
+  --diagram-window-border: color-mix(in srgb, var(--text) 34%, var(--background));
+  --diagram-focus: color-mix(in srgb, var(--accent) 30%, var(--background));
+  --project-background: color-mix(in srgb, var(--accent) 6%, var(--background));
 }
 
-/* Dark theme (default): raised surfaces are lighter than the background. */
-:root {
-  color-scheme: dark;
-  --wallpaper: url('/images/drift-dark.webp');
-  --surface: color-mix(in srgb, var(--pollen-on-surface) 4%, var(--pollen-surface));
-  --visual-background: color-mix(in srgb, var(--pollen-on-surface) 2%, var(--pollen-surface));
-  --brand-frame: color-mix(in srgb, var(--pollen-on-surface) 52%, var(--pollen-surface));
-  --hero-frame: color-mix(in srgb, var(--pollen-on-surface) 36%, var(--pollen-surface));
-  --diagram-focus: var(--pollen-light-tertiary);
-}
-
-/* Light theme: raised surfaces move toward white. */
 :root[data-theme='light'] {
   color-scheme: light;
   --wallpaper: url('/images/drift-light.webp');
-  --surface: white;
-  --visual-background: color-mix(in srgb, white 70%, var(--pollen-surface));
   --brand-frame: var(--brand-charcoal);
   --hero-frame: var(--brand-charcoal);
-  --diagram-focus: var(--pollen-dark-tertiary);
 }
