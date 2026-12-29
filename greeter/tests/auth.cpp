@@ -83,11 +83,14 @@ namespace {
       TEST_CHECK(::waitid(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == -1 && errno == ECHILD);
     }
 
-    // An answered helper is left to finish on its own. Wait for it, unless cancel() already
-    // found it gone, then expect nothing else.
-    void drain() {
-      int status;
-      while (::waitpid(-1, &status, 0) < 0 && errno == EINTR) {
+    // An answered helper is left to finish on its own. Drive the client's poll loop until it
+    // has collected every helper, then expect nothing else.
+    void settle() {
+      std::vector<pollfd> fds;
+      for (client.addPollFds(fds); !fds.empty(); fds.clear(), client.addPollFds(fds)) {
+        TEST_CHECK(::poll(fds.data(), fds.size(), 3000) > 0);
+        client.dispatch(fds, 0);
+        TEST_CHECK(!event);
       }
       idle();
     }
@@ -139,7 +142,7 @@ namespace {
     f.expect(Message::Error, "Use a new code");
     f.expect(Message::Visible, "Device");
     f.client.cancel();
-    f.drain();
+    f.settle();
     f.batch("second", Message::Success);
 
     bool called = false;
@@ -163,7 +166,7 @@ namespace {
     // PAM varies the requested second by up to half.
     TEST_CHECK(std::chrono::steady_clock::now() - cancelled >= std::chrono::milliseconds(400));
     f.client.cancel();
-    f.drain();
+    f.settle();
   }
 
   // Messages sent while PAM verifies must not lift the helper's time limit.
@@ -176,6 +179,37 @@ namespace {
     f.expect(Message::Error, "Still working");
     // The module succeeds only if the limit is still armed.
     f.expect(Message::Success);
+    f.idle();
+  }
+
+  // An abandoned helper is reaped when it exits, with or without another attempt.
+  void abandonedHelper() {
+    Fixture f;
+    f.start("delayed");
+    f.expect(Message::Secret, "Password");
+    TEST_CHECK(f.client.answer("guess"));
+    f.client.cancel();
+    f.settle();
+
+    f.start("delayed");
+    f.expect(Message::Secret, "Password");
+    std::vector<pollfd> fds;
+    f.client.addPollFds(fds);
+    const auto live = fds.size();
+    TEST_CHECK(f.client.answer("guess"));
+    f.client.cancel();
+    f.start("delayed");
+    f.expect(Message::Secret, "Password");
+    // Only the new attempt may remain, and nothing may be left unreaped.
+    for (fds.clear(), f.client.addPollFds(fds); fds.size() > live; fds.clear(), f.client.addPollFds(fds)) {
+      // Abandoned helpers come last.
+      TEST_CHECK(::poll(&fds.back(), 1, 3000) > 0);
+      f.client.dispatch(fds, 0);
+      TEST_CHECK(!f.event);
+    }
+    siginfo_t info{};
+    TEST_CHECK(::waitid(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == 0 && info.si_pid == 0);
+    f.client.cancel();
     f.idle();
   }
 
@@ -212,7 +246,7 @@ namespace {
     elapsed += 61;
     f.client.dispatch({}, 0);
     f.expect(Message::Expired);
-    f.drain();
+    f.settle();
 
     f.start("permit");
     const auto queued = f.ready();
@@ -329,6 +363,7 @@ int main(int argc, char** argv) {
   cancellation();
   failureDelay();
   verificationLimit();
+  abandonedHelper();
   inactivity();
   invalidAnswers();
   fs::current_path("/tmp");

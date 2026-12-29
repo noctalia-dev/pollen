@@ -181,9 +181,14 @@ namespace greeter {
     }
     m_primary.addPollFds(fds);
     m_scan.addPollFds(fds);
+    // Last, so that the positions dispatch() relies on do not move.
+    m_primary.addRetiredFds(fds);
+    m_scan.addRetiredFds(fds);
   }
 
   void PamClient::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
+    m_primary.reapRetired();
+    m_scan.reapRetired();
     const bool switched = m_terminal >= 0 && startIdx < fds.size() && fds[startIdx].revents != 0;
     if (m_primary.pollTimeoutMs() >= 0 && (switched || !m_clock.awake())) {
       const auto result = m_primary.unlockQuestion() ? Message::Expired : Message::Failed;
@@ -199,15 +204,30 @@ namespace greeter {
 
   PamClient::Channel::Channel(Conversation conversation) : m_conversation(std::move(conversation)) {}
 
+  PamClient::Channel::~Channel() {
+    for (const auto& retired : m_retired) {
+      ::close(retired.pidFd);
+    }
+  }
+
+  void PamClient::Channel::addRetiredFds(std::vector<pollfd>& fds) const {
+    for (const auto& retired : m_retired) {
+      fds.push_back({.fd = retired.pidFd, .events = POLLIN});
+    }
+  }
+
   void PamClient::Channel::reapRetired() {
-    std::erase_if(m_retired, [](pid_t child) {
+    std::erase_if(m_retired, [](const Retired& retired) {
       int status;
-      return waitFor(child, status, WNOHANG) != 0;
+      if (waitFor(retired.child, status, WNOHANG) == 0) {
+        return false;
+      }
+      ::close(retired.pidFd);
+      return true;
     });
   }
 
   bool PamClient::Channel::start(bool fingerprint) {
-    reapRetired();
     int sockets[2];
     if (m_socket >= 0 || ::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) < 0) {
       return false;
@@ -268,7 +288,7 @@ namespace greeter {
         if (verifying) {
           // Killing it would skip PAM's failure delay (greeter-auth). It sees the
           // closed socket and exits once pam_authenticate returns.
-          m_retired.push_back(child);
+          m_retired.push_back({.child = child, .pidFd = std::exchange(m_pidFd, -1)});
         }
         // The freshly spawned, unreaped child is ours even if pidfd_open failed.
         else if (m_pidFd < 0 || (::pidfd_send_signal(m_pidFd, SIGKILL, nullptr, 0) < 0 && errno != ESRCH)) {
