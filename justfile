@@ -85,6 +85,10 @@ run *args:
     ninja -C "$build" "$build_target"
     exec meson devenv -C "$build" "$PWD/$build/$executable" "$@"
 
+# Regenerate guide images, or preview with just screenshots --out /tmp/shots [group ...].
+screenshots *args:
+    python3 tools/screenshots/run.py "$@"
+
 # Regenerate the Settings category illustrations.
 banners:
     node settings/tools/generate-banners.js
