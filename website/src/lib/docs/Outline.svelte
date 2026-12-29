@@ -57,14 +57,18 @@
 
 <nav aria-label="On this page">
   {#each headings as heading (heading.id)}
-    <a class="action" class:sub={heading.depth === 3} href="#{heading.id}" onclick={closeMenu}
+    <a class:sub={heading.depth === 3} href="#{heading.id}" onclick={closeMenu}
       aria-current={heading.id === active ? 'location' : undefined}>{heading.title}</a>
   {/each}
 </nav>
 
 <style>
-  a { display: block; padding: .5rem .625rem; color: var(--muted); line-height: 1.4; font-size: .875rem; overflow-wrap: anywhere; }
+  nav { border-left: 1px solid var(--grid-line); }
+  a { display: block; margin-left: -1px; border-left: 2px solid transparent; padding: .3rem 0 .3rem 1rem; color: var(--muted); line-height: 1.5; font-size: .875rem; overflow-wrap: anywhere; }
   a:is(:hover, :focus-visible) { color: var(--text); }
-  a.sub { padding-left: 1.625rem; }
-  a[aria-current] { font-weight: 500; }
+  a.sub { padding-left: 2rem; }
+  a[aria-current] { color: var(--accent); border-color: currentColor; font-weight: 500; }
+  @media (pointer: coarse) {
+    a { padding-block: .5rem; }
+  }
 </style>

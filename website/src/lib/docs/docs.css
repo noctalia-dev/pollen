@@ -10,17 +10,46 @@
 }
 
 .docs {
+  --sidebar-width: 15.5rem;
   --gap: clamp(1.75rem, 3.25vw, 3.25rem);
   --top: 1.25rem;
 
   svg { flex-shrink: 0; }
   .icon { display: grid; place-items: center; width: var(--control-height); height: var(--control-height); }
   .frame { width: min(88rem, 95%); margin-inline: auto; }
+  /* Join the header and sidebar around the content, as in Settings. */
+  @media (width > 54rem) {
+    --header-overhang: calc(2 * var(--radius-panel));
+    .site-header { position: relative; }
+    .site-header::before, .site-header::after {
+      content: '';
+      position: absolute;
+      box-sizing: border-box;
+      top: 100%;
+      right: calc(100% - var(--sidebar-width) + 1px - var(--header-overhang));
+      height: var(--header-overhang);
+      pointer-events: none;
+    }
+    .site-header::before {
+      /* Overlap the two straight borders so fractional scaling leaves no seam. */
+      width: 50vw;
+      margin-top: -1px;
+      border-top: 3px solid var(--surface);
+      border-right: calc(var(--header-overhang) + 1px) solid var(--surface);
+    }
+    .site-header::after {
+      width: var(--header-overhang);
+      background: var(--background);
+      border: solid var(--line);
+      border-width: 1px 0 0 1px;
+      border-top-left-radius: 100%;
+    }
+  }
   .layout {
     position: relative;
     isolation: isolate;
     display: grid;
-    grid-template-columns: 15.5rem minmax(0, 1fr) 13.25rem;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 13.25rem;
     gap: var(--gap);
     align-items: start;
   }
@@ -48,7 +77,7 @@
   }
   .sidebar { padding: .875rem .75rem 1rem .25rem; margin-left: -.75rem; height: calc(100dvh - var(--header-offset)); }
   .rail { padding-inline: .25rem; margin-inline: -.25rem; }
-  .rail-title { display: flex; align-items: center; gap: .5rem; min-height: var(--control-small); font-size: .875rem; font-weight: 600; margin: 0 .625rem .5rem; }
+  .rail-title { display: flex; align-items: center; gap: .5rem; min-height: var(--control-small); font-size: .875rem; font-weight: 600; margin-bottom: .5rem; }
   .mobile { display: none; }
 
   main { min-width: 0; padding-block: var(--top) 4rem; overflow-wrap: anywhere; }
@@ -170,10 +199,11 @@
   .pagination a:hover { color: var(--accent); }
 
   @media (max-width: 82rem) {
-    .layout { grid-template-columns: 14.5rem minmax(0, 1fr) 11.5rem; }
+    --sidebar-width: 14.5rem;
+    .layout { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 11.5rem; }
   }
   @media (max-width: 69rem) {
-    .layout { grid-template-columns: 14.5rem minmax(0, 1fr); gap: var(--gap); }
+    .layout { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); gap: var(--gap); }
     .rail { display: none; }
     .mobile { display: block; grid-row: 1; grid-column: 2; border-bottom: 1px solid var(--line); }
     .mobile .menu { display: none; }

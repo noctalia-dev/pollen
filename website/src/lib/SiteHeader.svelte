@@ -54,7 +54,7 @@
 <header class:retracted bind:clientHeight={height}>
   <div class="site-header {docsHome ? 'frame' : 'container'}" class:with-search={!!children}>
     <a class="wordmark" href="/#top" aria-label="Pollen home">
-      <span class="brand-symbol"><PollenLogo /></span><span class="brand-name">pollen</span>
+      <span class="brand-symbol"><PollenLogo /></span><span class="brand-name">Pollen</span>
     </a>
     {@render children?.()}
     <nav aria-label="Main navigation">
@@ -73,7 +73,7 @@
 <style>
   header { position: sticky; top: 0; z-index: 3; background: var(--surface); border-bottom: 1px solid var(--line); transition: transform var(--header-motion); }
   header.retracted:not(:has(:global(:focus-visible))) {
-    transform: translateY(-100%);
+    transform: translateY(calc(-100% - var(--header-overhang, 0px)));
     & ~ :global(*) { --header-offset: 0px; }
   }
   .site-header { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; height: var(--header); }
