@@ -55,6 +55,7 @@ namespace luciole {
     OperationsButton operationsButton = OperationsButton::Always;
     ToolbarOrder toolbarOrder = kDefaultToolbarOrder;
     bool reduceAnimations = false;
+    bool showWindowControls = true;
     bool useSSD = true;
     bool showFolderInTitle = true; // Browser windows title themselves after the shown folder.
     ColorScheme colorScheme = ColorScheme::Auto;
@@ -143,6 +144,7 @@ namespace luciole {
     OperationsButton,
     ToolbarLayout,
     ReduceAnimations,
+    ShowWindowControls,
     UseSSD,
     ShowFolderInTitle,
     ColorScheme,
@@ -263,6 +265,7 @@ namespace luciole {
     static constexpr PreferenceKey<luciole::OperationsButton> OperationsButton{Id::OperationsButton};
     static constexpr PreferenceKey<luciole::ToolbarOrder> ToolbarOrder{Id::ToolbarLayout};
     static constexpr PreferenceKey<bool> ReduceAnimations{Id::ReduceAnimations};
+    static constexpr PreferenceKey<bool> ShowWindowControls{Id::ShowWindowControls};
     static constexpr PreferenceKey<bool> UseSSD{Id::UseSSD};
     static constexpr PreferenceKey<bool> ShowFolderInTitle{Id::ShowFolderInTitle};
     static constexpr PreferenceKey<luciole::ColorScheme> ColorScheme{Id::ColorScheme};

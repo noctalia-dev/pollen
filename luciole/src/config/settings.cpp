@@ -104,8 +104,7 @@ namespace {
        {luciole::ThumbnailPolicy::All, "all"}}
   );
 
-  // How a preference is spelled in TOML and which values it accepts. Enums
-  // are strings from `names`.
+  // TOML spelling and accepted values. Enums use strings from `names`.
   template <class T> struct Rule {
     std::span<const Named<T>> names;
   };
@@ -419,6 +418,7 @@ namespace {
       ),
       describe(P::ToolbarOrder, "toolbar_order", [](S& s) -> auto& { return s.toolbarOrder; }),
       describe(P::ReduceAnimations, "reduce_animations", [](S& s) -> auto& { return s.reduceAnimations; }),
+      describe(P::ShowWindowControls, "show_window_controls", [](S& s) -> auto& { return s.showWindowControls; }),
       describe(P::UseSSD, "use_ssd", [](S& s) -> auto& { return s.useSSD; }),
       describe(P::ShowFolderInTitle, "show_folder_in_title", [](S& s) -> auto& { return s.showFolderInTitle; }),
       describe(P::ColorScheme, "color_scheme", [](S& s) -> auto& { return s.colorScheme; }, {kColorSchemes}),

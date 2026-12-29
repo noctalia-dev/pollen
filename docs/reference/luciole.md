@@ -149,6 +149,7 @@ directories_first = true
 | `show_type_column` | bool | `true` | Show the type column in list view. |
 | `show_video_codec_column` | bool | `false` | Show the video codec column in list view. |
 | `show_view_switch` | bool | `true` | Show the Grid/List/Columns switch in the toolbar. The main menu and `Ctrl+1`/`2`/`3` still switch views. |
+| `show_window_controls` | bool | `true` | Show Luciole’s window buttons. Turn off to hide them and request no title bar. Tab and pane close buttons have their own setting. |
 | `show_width_column` | bool | `false` | Show the width column in list view. |
 | `sidebar_tree` | bool | `false` | Sidebar folder tree. |
 | `sidebar_width` | int | `206` | Integer `160` through `400`. |
@@ -169,7 +170,7 @@ directories_first = true
 | `track_column_width` | int | `80` | Width of the track column. |
 | `type_column_width` | int | `152` | Width of the type column. |
 | `typing_mode` | enum | `"search"` | `"search"` searches filenames recursively. `"filter"` filters the current folder only. `"typeahead"` selects names. |
-| `use_ssd` | bool | `true` | Use the compositor's title bar and borders. When its title bars are off, the buttons appear in Luciole's tab strip. Set to `false` to always ask for them there. |
+| `use_ssd` | bool | `true` | Let the compositor choose who draws the frame when window controls are on. Set to `false` to request buttons in the tab strip. |
 | `video_codec_column_width` | int | `120` | Width of the video codec column. |
 | `view_mode` | enum | `"list"` | Start in `list`, `grid` or `miller` (columns) view. |
 | `width_column_width` | int | `96` | Width of the width column. |

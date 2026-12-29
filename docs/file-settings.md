@@ -21,6 +21,7 @@ Press **Ctrl + F** and type a word such as **preview**. You’ll see matches fro
 
 - In **General**, choose whether one click or two opens an item.
 - In **Appearance → Theme**, choose the color scheme.
+- In **Appearance → Window**, turn off **Show Window Controls** to hide Luciole’s window buttons. This leaves tab and pane close buttons alone.
 - In **Keybinds**, change the file manager shortcuts. Press **F1** in the file browser to see the current list.
 
 ## Rearrange the toolbar

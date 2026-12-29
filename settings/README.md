@@ -150,7 +150,10 @@ editing and resetting settings over a private socket, without a compositor.
 
 Settings and Welcome let the compositor choose who draws the window controls
 through xdg-decoration. Both hide their own buttons when it selects
-server-side decorations.
+server-side decorations. Turning off **Show window controls in Settings**
+under **Look & Feel → Window style → Show more** hides the buttons in Settings
+and requests client-side decorations. Welcome keeps its usual close button
+when the compositor leaves it undecorated.
 
 ## Source layout
 

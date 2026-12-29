@@ -6,6 +6,7 @@
 #include "config/schema/ranges.h"
 #include "core/input/key_chord.h"
 #include "pollen-desktop-ipc/fonts.h"
+#include "pollen-desktop-ipc/window_controls.h"
 
 #include <optional>
 #include <string>
@@ -380,6 +381,7 @@ namespace pollen::desktop::config::schema {
   const Schema<ShellConfig>& shellSchema() {
     static const Schema<ShellConfig> s = {
         field(&ShellConfig::cornerRadiusScale, "corner_radius_scale", kCornerRadiusScaleRange),
+        field(&ShellConfig::windowControls, ipc::windowControls::key),
         field(&ShellConfig::buttonBorders, "button_borders"),
         field(&ShellConfig::inputBorders, "input_borders"),
         field(&ShellConfig::popupBorders, "popup_borders"),

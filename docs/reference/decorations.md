@@ -12,8 +12,11 @@ label: Title bars and tabs
 
 ## `[appearance.title_bar]`
 
-Pollen's own windows use Umbriel's title bar when there is one, and show their own window controls when `mode` is `off`.
-The `forced` mode can add a second set of controls to other apps that draw their own.
+Settings, Welcome and Luciole show their own buttons when Umbriel leaves the window undecorated. Minimize appears only when the window can be minimized.
+
+In Settings, open **Look & Feel → Window style → Show more** and turn off **Show window controls in Settings**.
+In Luciole, turn off **Show Window Controls** under **Settings → Appearance → Window**. The two preferences are independent.
+Both ask the compositor to omit its title bar. Umbriel still draws a title bar in `forced` mode.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

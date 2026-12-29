@@ -3,6 +3,7 @@
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/bluetooth.h"
 #include "pollen-desktop-ipc/fonts.h"
+#include "pollen-desktop-ipc/window_controls.h"
 #include "util/string_utils.h"
 
 #include <format>
@@ -95,6 +96,8 @@ namespace pollen {
                   {"On", "Negotiated", "Forced", "Off"}, 1
               )
                   .asEssential(),
+              toggle(desktop::ipc::windowControls::id(), "decorations", "title-bar", O::Shell, true)
+                  .effect(Effect::Chrome),
               choice(
                   "appearance.title_bar.button_position", "decorations", "title-bar", O::Compositor, {"Right", "Left"}
               )

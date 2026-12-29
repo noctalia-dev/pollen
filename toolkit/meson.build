@@ -251,6 +251,7 @@ _toolkit_sources = files(
   'ui/scroll_into_view.cpp',
   'ui/split_pane_focus.cpp',
   'ui/style.cpp',
+  'ui/window_controls.cpp',
   'util/clamp.cpp',
   'util/string_utils.cpp',
   'util/uri.cpp',

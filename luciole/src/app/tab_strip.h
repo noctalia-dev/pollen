@@ -5,6 +5,7 @@
 #include "core/timer_manager.h"
 #include "fs/location.h"
 #include "render/scene/node.h"
+#include "ui/window_controls.h"
 
 #include <array>
 #include <cstddef>
@@ -134,7 +135,7 @@ private:
   bool m_refresh = true;
   bool m_visible = true;
   bool m_paneTabs = false;
-  bool m_decorated = false;
+  ui::WindowControls m_windowControls;
   std::optional<luciole::TabId> m_pressedTab;
   bool m_dragging = false;
   float m_pointerX = 0, m_pointerY = 0;

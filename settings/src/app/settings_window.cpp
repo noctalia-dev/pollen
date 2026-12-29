@@ -8,6 +8,7 @@
 #include "features/apps/app_icon.h"
 #include "features/displays/monitors.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/window_controls.h"
 #include "render/core/async_texture_cache.h"
 #include "render/render_context.h"
 #include "ui/controls/input.h"
@@ -544,6 +545,7 @@ namespace pollen {
 
   void SettingsWindow::applyEffects(std::uint16_t effects) {
     applyWindowStyle(m_model, m_render, effects);
+    m_surface.setWindowControlsEnabled(enabled(m_model, desktop::ipc::windowControls::id()));
     if (effects & Effect::Theme) {
       m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
     }

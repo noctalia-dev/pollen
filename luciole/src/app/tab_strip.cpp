@@ -86,15 +86,14 @@ void TabStrip::build(Node& root) {
 
 void TabStrip::rebuild(const luciole::TabWindow& window, bool overlay, bool holdsPointer) {
   const bool paneTabs = window.hasPaneTabs() && !overlay;
-  const bool decorated = !m_surface.serverDecorated() && !m_surface.fullscreen();
-  m_refresh |= paneTabs != m_paneTabs || decorated != m_decorated;
+  m_refresh |= paneTabs != m_paneTabs;
   m_paneTabs = paneTabs;
-  m_decorated = decorated;
   const luciole::TabPane emptyPane;
   rebuildBar(m_bars[0], paneTabs ? window.panes[0] : window.activePane(), holdsPointer);
   rebuildBar(m_bars[1], paneTabs ? window.panes[1] : emptyPane, holdsPointer);
-  m_visible = decorated || (!paneTabs && m_bars[0].scroll);
+  m_visible = m_surface.showsWindowControls() || (!paneTabs && m_bars[0].scroll);
   if (m_strip && !m_refresh) {
+    m_windowControls.sync(m_surface);
     m_strip->setVisible(m_visible);
     m_splitButton->setVisible(paneTabs || m_bars[0].scroll);
     return;
@@ -119,38 +118,12 @@ void TabStrip::rebuild(const luciole::TabWindow& window, bool overlay, bool hold
            }}
       )
   );
-  if (decorated) {
-    actions->addChild(
-        ui::button(
-            {.glyph = "minus",
-             .glyphSize = Style::baseGlyphSize,
-             .controlHeight = Style::controlHeightSm,
-             .variant = ButtonVariant::Ghost,
-             .tooltip = i18n::tr("app.window.minimize"),
-             .onClick = [this] { m_surface.minimize(); }}
-        )
-    );
-    actions->addChild(
-        ui::button(
-            {.glyph = "square",
-             .glyphSize = Style::baseGlyphSize,
-             .controlHeight = Style::controlHeightSm,
-             .variant = ButtonVariant::Ghost,
-             .tooltip = i18n::tr("app.window.toggle-maximized"),
-             .onClick = [this] { m_surface.toggleMaximized(); }}
-        )
-    );
-    actions->addChild(
-        ui::button(
-            {.glyph = "x",
-             .glyphSize = Style::baseGlyphSize,
-             .controlHeight = Style::controlHeightSm,
-             .variant = ButtonVariant::Ghost,
-             .tooltip = luciole::shortcutTooltip(i18n::tr("app.window.close"), luciole::KeybindCommand::CloseWindow),
-             .onClick = [this] { m_surface.close(); }}
-        )
-    );
-  }
+  m_windowControls.appendTo(
+      *actions, m_surface,
+      {.minimize = i18n::tr("app.window.minimize"),
+       .maximize = i18n::tr("app.window.toggle-maximized"),
+       .close = luciole::shortcutTooltip(i18n::tr("app.window.close"), luciole::KeybindCommand::CloseWindow)}
+  );
   auto strip = ui::row(
       {.out = &m_strip,
        .align = FlexAlign::Center,

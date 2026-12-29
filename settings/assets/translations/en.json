@@ -3405,6 +3405,10 @@
           "description": "Keep every section in Settings open instead of using Show more.",
           "label": "Always show all settings"
         },
+        "settings-window-controls": {
+          "description": "Turn off to hide the buttons in this window. Forced title bars still apply.",
+          "label": "Show window controls in Settings"
+        },
         "screen-corners": {
           "enabled": {
             "description": "Round the screen corners with a black overlay.",

@@ -2283,8 +2283,12 @@
       "hint": "Otherwise keep browsing the current tab",
       "label": "Switch to New Folder Tabs"
     },
+    "window-controls": {
+      "hint": "Turn off to request a window without a title bar",
+      "label": "Show Window Controls"
+    },
     "system-decorations": {
-      "hint": "Let the compositor draw the window frame",
+      "hint": "Let the compositor draw the frame when window controls are on",
       "label": "Use System Title Bar and Borders"
     },
     "tab-bar": {

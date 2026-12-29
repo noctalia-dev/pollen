@@ -63,10 +63,8 @@ WorkspaceApplication::WorkspaceApplication(
       (void)id;
       page->preferencesChanged(error);
     }
-    // Unchanged windows ignore the request; changed ones rebuild their strips when the compositor answers.
     for (auto& [id, window] : m_windows) {
       (void)id;
-      window->surface().setPreferCSD(!m_defaults.useSSD);
       window->syncTitle();
     }
   });

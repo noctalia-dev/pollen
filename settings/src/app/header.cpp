@@ -20,7 +20,7 @@ namespace pollen {
   void Header::detach() {
     m_search = nullptr;
     m_backButton = nullptr;
-    m_minimize = m_maximize = m_close = nullptr;
+    m_windowControls = {};
     m_logo = nullptr;
   }
 
@@ -33,11 +33,7 @@ namespace pollen {
   }
 
   void Header::sync(Renderer& renderer, float bufferScale) {
-    // Floating or tiling the window can change its controls without resizing it.
-    const bool client = !m_host.surface.serverDecorated();
-    m_minimize->setVisible(client && m_host.surface.canMinimize());
-    m_maximize->setVisible(client && m_host.surface.canMaximize());
-    m_close->setVisible(client);
+    m_windowControls.sync(m_host.surface);
     if (m_logoDirty) {
       const auto size = static_cast<int>(std::lround(m_logo->width() * bufferScale));
       setIllustration(renderer, *m_logo, "pollen-mark.svg", size);
@@ -143,16 +139,12 @@ namespace pollen {
          .height = kHeight},
         std::move(mode)
     );
-    const auto addControl = [&](const char* glyph, const char* tooltip, std::function<void()> run) {
-      auto control = button("", glyph, std::move(run), ButtonVariant::Ghost, Style::controlHeightSm);
-      control->setTooltip(i18n::tr(tooltip));
-      auto* result = control.get();
-      actions->addChild(std::move(control));
-      return result;
-    };
-    m_minimize = addControl("minus", "settings.window.minimize", [this] { m_host.surface.minimize(); });
-    m_maximize = addControl("square", "settings.window.maximize", [this] { m_host.surface.toggleMaximized(); });
-    m_close = addControl("x", "common.close", [this] { m_host.surface.close(); });
+    m_windowControls.appendTo(
+        *actions, m_host.surface,
+        {.minimize = i18n::tr("settings.window.minimize"),
+         .maximize = i18n::tr("settings.window.maximize"),
+         .close = i18n::tr("common.close")}
+    );
     place(*header, std::move(actions), w - actionWidth - Style::spaceMd, 0);
     return header;
   }

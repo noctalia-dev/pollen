@@ -34,6 +34,11 @@ namespace {
       luciole::KeybindCommand::SelectTab7, luciole::KeybindCommand::SelectTab8, luciole::KeybindCommand::SelectTab9,
   };
 
+  void applyWindowControls(ToplevelSurface& surface, const luciole::BrowserSettings& settings) {
+    surface.setWindowControlsEnabled(settings.showWindowControls);
+    surface.setPreferCSD(!settings.useSSD);
+  }
+
   struct WorkspaceKey {
     luciole::KeybindCommand key;
     WorkspaceCommand command;
@@ -104,7 +109,7 @@ BrowserWindow::BrowserWindow(
     }
   });
   const bool choosing = m_chooser != nullptr;
-  m_surface.setPreferCSD(!m_settings.useSSD);
+  applyWindowControls(m_surface, m_settings);
   if (!m_surface.initialize(
           nullptr,
           {.width = choosing ? 900U : 1080U,
@@ -136,6 +141,7 @@ void BrowserWindow::attachChooser(BrowserPage& page) {
 }
 
 void BrowserWindow::settingsChanged() {
+  applyWindowControls(m_surface, m_settings);
   // Strip tooltips embed shortcut labels; rebuild them.
   m_tabs.refresh();
   m_surface.requestLayout();

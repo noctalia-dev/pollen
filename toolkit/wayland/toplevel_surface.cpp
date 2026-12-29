@@ -182,11 +182,23 @@ void ToplevelSurface::setPreferCSD(bool enabled) {
   }
 }
 
+void ToplevelSurface::setWindowControlsEnabled(bool enabled) {
+  if (m_windowControlsEnabled == enabled) {
+    return;
+  }
+  m_windowControlsEnabled = enabled;
+  requestDecorationMode();
+  if (m_toplevel) {
+    // The visibility change also applies when the compositor has no decoration protocol.
+    requestLayout();
+  }
+}
+
 void ToplevelSurface::requestDecorationMode() {
   if (!m_decoration) {
     return;
   }
-  if (m_preferCSD) {
+  if (!m_windowControlsEnabled || m_preferCSD) {
     zxdg_toplevel_decoration_v1_set_mode(m_decoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
   } else {
     // Asking for server-side would hide our controls even when the compositor draws no title bar.

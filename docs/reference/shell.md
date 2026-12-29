@@ -59,6 +59,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `popup_shadows` | bool | `true` | Use the window shadow behind popups, dropdowns and tooltips. |
 | `readline_shortcuts` | bool | `false` | Use Readline editing shortcuts in text fields. |
 | `settings_always_expanded` | bool | `false` | Keep every section in Settings open instead of using **Show more**. |
+| `settings_window_controls` | bool | `true` | Show window buttons in Settings. Turn off to hide them and ask the compositor to omit its title bar. |
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
 | `show_location` | bool | `true` | When `false`, hide the weather location and coordinates on the desktop. |
 | `time_format` | string | `"%H:%M"` | Time format for the calendar, Home tab and lock screen. |

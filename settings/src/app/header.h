@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/scene/node.h"
+#include "ui/window_controls.h"
 
 #include <functional>
 #include <memory>
@@ -50,9 +51,7 @@ namespace pollen {
     HeaderHost m_host;
     Input* m_search = nullptr;
     Button* m_backButton = nullptr;
-    Button* m_minimize = nullptr;
-    Button* m_maximize = nullptr;
-    Button* m_close = nullptr;
+    ui::WindowControls m_windowControls;
     Image* m_logo = nullptr;
     bool m_logoDirty = true;
   };

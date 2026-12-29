@@ -302,10 +302,10 @@ void SettingsDialog::addAppearancePage(bool compositorSupportsSSD) {
       i18n::tr("settings.corner-radius.hint"),
       [](double value) { Style::setCornerRadiusScale(static_cast<float>(value)); }
   );
-  addBool(
-      P::ReduceAnimations, i18n::tr("settings.reduce-animations.label"), i18n::tr("settings.reduce-animations.hint")
-  );
+  const auto reduceHint = i18n::tr("settings.reduce-animations.hint");
+  addBool(P::ReduceAnimations, i18n::tr("settings.reduce-animations.label"), reduceHint);
   card(i18n::tr("settings.card.window"));
+  addBool(P::ShowWindowControls, i18n::tr("settings.window-controls.label"), i18n::tr("settings.window-controls.hint"));
   if (compositorSupportsSSD) {
     addBool(P::UseSSD, i18n::tr("settings.system-decorations.label"), i18n::tr("settings.system-decorations.hint"));
   }
