@@ -35,7 +35,6 @@ public:
   void setTheme(std::string theme);
   void setShellSoundsEnabled(bool enabled);
   void setEventEnabled(std::string_view event, bool enabled);
-  void setVolume(float volume);
 
   [[nodiscard]] std::optional<std::string>
   loadPluginSound(std::uint64_t ownerId, const std::string& name, const std::filesystem::path& path);
@@ -88,7 +87,6 @@ private:
   pw_loop* m_loop = nullptr;
   spa_source* m_streamCloseTimer = nullptr;
   spa_source* m_startTimeoutTimer = nullptr;
-  float m_volume = 1.0F;
   std::string m_theme;
   bool m_shellSoundsEnabled = true;
   std::set<std::string, std::less<>> m_disabledEvents;

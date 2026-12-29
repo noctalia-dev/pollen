@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstring>
 #include <map>
 #include <pipewire/pipewire.h>
@@ -22,7 +21,6 @@
 namespace {
 
   constexpr Logger kLog("sound");
-  constexpr float kUiSoundGamma = 2.2F;
   // A stream that WirePlumber never links to a sink gets no callbacks at all; give up on it after this long.
   constexpr auto kStreamStartTimeout = std::chrono::seconds(5);
 
@@ -357,7 +355,7 @@ void SoundPlayer::playPluginSound(std::uint64_t ownerId, const std::string& name
 }
 
 void SoundPlayer::playBuffer(const std::string& name, const std::shared_ptr<const SoundBuffer>& buffer) {
-  if (m_loop == nullptr || m_volume <= 0.0F || buffer->samples.empty()) {
+  if (m_loop == nullptr || buffer->samples.empty()) {
     return;
   }
 
@@ -377,6 +375,7 @@ void SoundPlayer::playBuffer(const std::string& name, const std::shared_ptr<cons
   active->buffer = buffer;
   active->createdAt = std::chrono::steady_clock::now();
 
+  // WirePlumber applies the System Sounds volume to every stream with the Notification role.
   // pw_stream_new_simple() creates a private context from a copy of these properties.
   pw_properties* props = pw_properties_new(
       PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Playback", PW_KEY_MEDIA_ROLE, "Notification", PW_KEY_APP_NAME,
@@ -428,16 +427,6 @@ void SoundPlayer::setEventEnabled(std::string_view event, bool enabled) {
   } else {
     m_disabledEvents.insert(std::string(event));
   }
-}
-
-void SoundPlayer::setVolume(float volume) {
-  const float clamped = std::clamp(volume, 0.0F, 1.0F);
-  if (m_threadLoop == nullptr) {
-    m_volume = clamped;
-    return;
-  }
-  const ThreadLoopLock lock(m_threadLoop);
-  m_volume = clamped;
 }
 
 void SoundPlayer::onProcess(void* userdata) {
@@ -505,11 +494,8 @@ void SoundPlayer::processStream(ActiveStream& streamState) {
   const std::size_t remaining =
       (streamState.cursor < sampleCount && !streamState.draining) ? (sampleCount - streamState.cursor) : 0;
   const std::size_t copySamples = std::min(capacitySamples, remaining);
-  const float playbackGain = std::pow(m_volume, kUiSoundGamma);
 
-  for (std::size_t i = 0; i < copySamples; ++i) {
-    dst[i] = src[streamState.cursor + i] * playbackGain;
-  }
+  std::copy_n(src + streamState.cursor, copySamples, dst);
 
   if (copySamples < capacitySamples) {
     std::memset(dst + copySamples, 0, (capacitySamples - copySamples) * sizeof(float));

@@ -80,4 +80,10 @@ namespace pipewire_props {
   // string; empty when neither form yields a name.
   [[nodiscard]] std::string defaultMetadataNodeName(std::string_view value);
 
+  // WirePlumber's saved stream volume as JSON, e.g. {"mute":false,"volumes":[0.125,0.125]}. The result is
+  // perceptual (cube root) and 0 while muted. Without saved volumes WirePlumber starts streams at full volume.
+  [[nodiscard]] float savedStreamVolume(const char* json);
+  // The same record for a perceptual volume, unmuted. WirePlumber applies its one channel to every channel.
+  [[nodiscard]] std::string savedStreamVolumeJson(float volume);
+
 } // namespace pipewire_props

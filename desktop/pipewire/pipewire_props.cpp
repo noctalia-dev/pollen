@@ -6,6 +6,7 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <nlohmann/json.hpp>
 #include <pipewire/keys.h>
 #include <spa/param/audio/raw.h>
 #include <spa/param/props.h>
@@ -405,6 +406,36 @@ namespace pipewire_props {
       }
     }
     return out;
+  }
+
+  float savedStreamVolume(const char* json) {
+    const auto saved = nlohmann::json::parse(json != nullptr ? json : "", nullptr, false);
+    if (!saved.is_object()) {
+      return 1.0F;
+    }
+    if (const auto mute = saved.find("mute"); mute != saved.end() && *mute == true) {
+      return 0.0F;
+    }
+    const auto volumes = saved.find("volumes");
+    if (volumes == saved.end() || !volumes->is_array() || volumes->empty()) {
+      return 1.0F;
+    }
+    float loudest = 0.0F;
+    for (const auto& volume : *volumes) {
+      if (volume.is_number()) {
+        loudest = std::max(loudest, volume.get<float>());
+      }
+    }
+    return std::cbrt(loudest);
+  }
+
+  std::string savedStreamVolumeJson(float volume) {
+    return nlohmann::json{
+        {"volume", 1.0},
+        {"mute", false},
+        {"channels", nlohmann::json::array({"MONO"})},
+        {"volumes", nlohmann::json::array({volume * volume * volume})}
+    }.dump();
   }
 
   std::string defaultMetadataNodeName(std::string_view val) {

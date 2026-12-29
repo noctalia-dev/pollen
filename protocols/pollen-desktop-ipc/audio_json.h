@@ -18,7 +18,7 @@ namespace pollen::desktop::ipc::audio {
   NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
       Endpoint, devices, defaultId, serial, speakers, balance, muted, presets, activePreset, ports
   )
-  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Status, output, input, cards)
+  NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Status, output, input, cards, systemSounds)
   // NOLINTEND(modernize-use-constraints)
 
   inline void to_json(nlohmann::json& j, const Request& request) {
@@ -37,6 +37,8 @@ namespace pollen::desktop::ipc::audio {
         {change.selector == Selector::Port ? "port" : "profile", change.index}
     };
   }
+
+  inline void to_json(nlohmann::json& j, const SystemSounds& sounds) { j = {{"system-sounds", sounds.percent}}; }
 
   inline std::optional<Request> parseRequest(const nlohmann::json& j) {
     const auto mic = j.find("input");
@@ -70,6 +72,15 @@ namespace pollen::desktop::ipc::audio {
   }
 
   inline std::optional<Action> parseAction(const nlohmann::json& j) {
+    if (const auto sounds = j.find("system-sounds"); sounds != j.end()) {
+      if (j.size() != 1 + j.count("cmd")
+          || !sounds->is_number_integer()
+          || sounds->get<double>() < 0
+          || sounds->get<double>() > 100) {
+        return std::nullopt;
+      }
+      return SystemSounds{sounds->get<int>()};
+    }
     if (!j.contains("port") && !j.contains("profile") && !j.contains("serial")) {
       return parseRequest(j);
     }

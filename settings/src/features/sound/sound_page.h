@@ -26,7 +26,7 @@ namespace pollen {
     bool visible() const;
     using Endpoint = desktop::ipc::audio::Endpoint;
     using Device = desktop::ipc::audio::Device;
-    using Request = desktop::ipc::audio::Request;
+    using Action = desktop::ipc::audio::Action;
 
     Flex& addField(Flex& group, std::string_view title, std::string_view hint = {});
     // Returns the selected device if it is available for testing.
@@ -37,20 +37,21 @@ namespace pollen {
     );
     void addPresets(Flex& group, bool input, const Endpoint& endpoint);
     void addBalance(Flex& group, const Endpoint& endpoint, const Device& device);
+    void addSystemSounds(Flex& group, int percent);
     void addSpeakers(Flex& group, const Endpoint& endpoint, const Device& device);
     void addMicrophoneTest(Flex& group, const Endpoint& endpoint);
     void startTest(AudioTest::Kind kind, std::uint64_t serial);
     void stopTest();
     void updateTest();
-    void send(const Request& request);
-    void queueSlider(Request request);
+    void send(const Action& action);
+    void queueSlider(Action action);
     void flushSlider();
 
     PageHost m_page;
     ServiceState<std::optional<desktop::ipc::audio::Status>> m_state;
     std::optional<desktop::ipc::audio::Status> m_status; // As shown.
     bool m_loading = true;
-    std::optional<Request> m_pendingSlider;
+    std::optional<Action> m_pendingSlider;
     Timer m_sliderTimer;
     std::optional<AudioTest> m_test;
     ProgressBar* m_meter = nullptr;

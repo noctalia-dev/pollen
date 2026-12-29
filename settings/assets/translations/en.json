@@ -54,6 +54,8 @@
       "right": "Right",
       "speakers": "Speakers",
       "center": "Center balance",
+      "system-sounds": "System sounds volume",
+      "system-sounds-hint": "Used by desktop sounds and other apps' notification sounds.",
       "output-device": "Output device",
       "output-device-hint": "Choose where apps play sound by default.",
       "input-device": "Microphone",
@@ -1877,10 +1879,6 @@
         "sound-theme": {
           "description": "Name of the desktop sound theme.",
           "label": "Sound theme"
-        },
-        "sound-volume": {
-          "description": "Volume of desktop feedback.",
-          "label": "Sound effects volume"
         }
       },
       "backdrop": {

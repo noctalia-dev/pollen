@@ -126,6 +126,10 @@ public:
   pollen::desktop::ipc::audio::Choices portsFor(std::uint32_t nodeId) const;
   bool changeHardware(const pollen::desktop::ipc::audio::HardwareChange& change);
 
+  // Shared by every app's notification sounds and saved by WirePlumber; empty when it is unavailable.
+  std::optional<float> systemSoundsVolume() const noexcept { return m_graph.systemSoundsVolume(); }
+  bool setSystemSoundsVolume(float volume) { return m_graph.setSystemSoundsVolume(volume); }
+
   // Control
   bool setSinkBalance(std::uint32_t id, float balance);
   void setSinkVolume(std::uint32_t id, float volume);

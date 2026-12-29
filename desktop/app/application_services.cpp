@@ -804,7 +804,6 @@ void Application::initBrightnessAndPipewire() {
 
       const auto& audio = m_configService.config().audio;
       m_soundPlayer->setShellSoundsEnabled(audio.enableSounds);
-      m_soundPlayer->setVolume(audio.soundVolume);
       m_soundPlayer->setTheme(audio.soundTheme.empty() ? "freedesktop" : audio.soundTheme);
       m_soundPlayer->setEventEnabled(SoundPlayer::kEventVolumeChange, audio.enableVolumeSounds);
       m_soundPlayer->setEventEnabled(SoundPlayer::kEventNotification, audio.enableNotificationSounds);

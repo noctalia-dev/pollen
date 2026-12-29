@@ -23,6 +23,7 @@
 namespace {
 
   constexpr auto kVolumeWriteGuardDuration = std::chrono::milliseconds(400);
+  constexpr auto kSystemSoundsKey = "restore.stream.Output/Audio.media.role:Notification";
 
   // Registry events.
   void onRegistryGlobal(
@@ -87,13 +88,14 @@ namespace {
       .param = onNodeParam,
   };
 
-  // Default sink/source metadata.
   struct MetadataData {
     PipeWireGraph* graph = nullptr;
     struct pw_metadata* proxy = nullptr;
+    struct pw_metadata** slot = nullptr;
     spa_hook* listener = nullptr;
   };
 
+  // Default sink/source metadata.
   int onMetadataProperty(void* data, std::uint32_t subject, const char* key, const char*, const char* value) {
     auto* md = static_cast<MetadataData*>(data);
     if (key == nullptr) {
@@ -127,6 +129,20 @@ namespace {
   const pw_metadata_events kMetadataEvents = {
       .version = PW_VERSION_METADATA_EVENTS,
       .property = onMetadataProperty,
+  };
+
+  // WirePlumber's saved stream volumes.
+  int onRouteSettingsProperty(void* data, std::uint32_t, const char* key, const char*, const char* value) {
+    // A null key clears every key.
+    if (key == nullptr || std::strcmp(key, kSystemSoundsKey) == 0) {
+      static_cast<MetadataData*>(data)->graph->onSystemSoundsMetadata(key != nullptr ? value : nullptr);
+    }
+    return 0;
+  }
+
+  const pw_metadata_events kRouteSettingsEvents = {
+      .version = PW_VERSION_METADATA_EVENTS,
+      .property = onRouteSettingsProperty,
   };
 
 } // namespace
@@ -194,6 +210,8 @@ void PipeWireGraph::detach() {
   }
   m_metadataCleanups.clear();
   m_defaultMetadata = nullptr;
+  m_routeSettings = nullptr;
+  m_systemSoundsVolume.reset();
   m_defaultSinkName.clear();
   m_defaultSourceName.clear();
   if (m_registryListener != nullptr) {
@@ -393,37 +411,66 @@ void PipeWireGraph::onRegistryGlobal(std::uint32_t id, const char* type, std::ui
     // Stream/Output/Audio nodes wait for pw_node_info before appearing in Application Volumes.
   }
 
-  // Track metadata for default sink/source names
   if (std::strcmp(type, PW_TYPE_INTERFACE_Metadata) == 0) {
     std::string name = pipewire_props::dictGet(props, PW_KEY_METADATA_NAME);
     if (name == "default") {
-      auto* proxy =
-          static_cast<pw_metadata*>(pw_registry_bind(m_registry, id, type, PW_VERSION_METADATA, sizeof(void*)));
-      if (proxy != nullptr) {
-        m_defaultMetadata = proxy;
-        auto* md = new MetadataData{this, proxy, new spa_hook{}};
-        spa_zero(*md->listener);
-        pw_metadata_add_listener(proxy, md->listener, &kMetadataEvents, md);
-        pw_core_sync(m_core, PW_ID_CORE, 0);
-        m_metadataCleanups.emplace_back([md] {
-          if (md->listener != nullptr) {
-            spa_hook_remove(md->listener);
-            delete md->listener;
-          }
-          if (md->proxy != nullptr) {
-            pw_proxy_destroy(reinterpret_cast<pw_proxy*>(md->proxy));
-          }
-          if (md->graph != nullptr && md->graph->m_defaultMetadata == md->proxy) {
-            md->graph->m_defaultMetadata = nullptr;
-          }
-          delete md;
-        });
+      bindMetadata(id, type, kMetadataEvents, m_defaultMetadata);
+    } else if (name == "route-settings") {
+      bindMetadata(id, type, kRouteSettingsEvents, m_routeSettings);
+      if (m_routeSettings != nullptr) {
+        m_routeSettingsId = id;
+        // The key is absent until a volume has been saved.
+        onSystemSoundsMetadata(nullptr);
       }
     }
   }
 }
 
+void PipeWireGraph::bindMetadata(
+    std::uint32_t id, const char* type, const pw_metadata_events& events, pw_metadata*& slot
+) {
+  auto* proxy = static_cast<pw_metadata*>(pw_registry_bind(m_registry, id, type, PW_VERSION_METADATA, sizeof(void*)));
+  if (proxy == nullptr) {
+    return;
+  }
+  slot = proxy;
+  auto* md = new MetadataData{this, proxy, &slot, new spa_hook{}};
+  spa_zero(*md->listener);
+  pw_metadata_add_listener(proxy, md->listener, &events, md);
+  pw_core_sync(m_core, PW_ID_CORE, 0);
+  m_metadataCleanups.emplace_back([md] {
+    spa_hook_remove(md->listener);
+    delete md->listener;
+    pw_proxy_destroy(reinterpret_cast<pw_proxy*>(md->proxy));
+    if (*md->slot == md->proxy) {
+      *md->slot = nullptr;
+    }
+    delete md;
+  });
+}
+
+void PipeWireGraph::onSystemSoundsMetadata(const char* value) {
+  m_systemSoundsVolume = pipewire_props::savedStreamVolume(value);
+}
+
+bool PipeWireGraph::setSystemSoundsVolume(float volume) {
+  if (m_routeSettings == nullptr) {
+    return false;
+  }
+  const auto value = pipewire_props::savedStreamVolumeJson(volume);
+  if (pw_metadata_set_property(m_routeSettings, PW_ID_CORE, kSystemSoundsKey, "Spa:String:JSON", value.c_str()) < 0) {
+    return false;
+  }
+  m_systemSoundsVolume = volume;
+  return true;
+}
+
 void PipeWireGraph::onRegistryGlobalRemove(std::uint32_t id) {
+  if (m_routeSettings != nullptr && id == m_routeSettingsId) {
+    m_routeSettings = nullptr;
+    m_systemSoundsVolume.reset();
+    return;
+  }
   if (auto it = m_clients.find(id); it != m_clients.end()) {
     if (it->second.listener != nullptr) {
       spa_hook_remove(it->second.listener);

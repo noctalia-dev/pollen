@@ -13,7 +13,6 @@ struct AudioConfig {
   bool enableNotificationSounds = true;
   bool enablePowerSounds = true;
   bool enableScreenshotSounds = true;
-  float soundVolume = 0.5F;
   std::string soundTheme = "freedesktop";
   std::int32_t spectrumFrameRate = 60;
 

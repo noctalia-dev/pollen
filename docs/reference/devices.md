@@ -23,7 +23,6 @@ Device options depend on what the computer and connected displays support. For q
 | `enable_sounds` | bool | `true` | Play desktop sounds. |
 | `enable_volume_sounds` | bool | `true` | Play a sound when the output volume changes. |
 | `sound_theme` | string | `"freedesktop"` | Name of the installed sound theme. |
-| `sound_volume` | float | `0.5` | Volume of desktop sounds, from 0 to 1. |
 | `spectrum_frame_rate` | int | `60` | Audio visualizer updates per second. |
 
 ## `[battery]`

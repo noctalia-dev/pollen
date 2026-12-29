@@ -227,6 +227,8 @@ namespace pollen {
             + " "
             + i18n::tr("settings.sound.output-port")
             + " "
+            + i18n::tr("settings.sound.system-sounds")
+            + " "
             + i18n::tr("settings.sound.balance")
             + " "
             + i18n::tr("settings.sound.test-mic")

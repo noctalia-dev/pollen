@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <spa/param/param.h>
 #include <string>
 #include <unordered_map>
@@ -18,6 +19,7 @@ struct pw_client_info;
 struct pw_core;
 struct pw_device_info;
 struct pw_metadata;
+struct pw_metadata_events;
 struct pw_node_info;
 struct pw_registry;
 struct spa_dict;
@@ -165,6 +167,10 @@ public:
     return m_applicationVolumeSinks;
   }
   [[nodiscard]] pw_metadata* defaultMetadata() const noexcept { return m_defaultMetadata; }
+  // Perceptual volume WirePlumber gives every media.role=Notification stream, shown as "System Sounds" by
+  // pavucontrol. Empty while WirePlumber does not publish it.
+  [[nodiscard]] std::optional<float> systemSoundsVolume() const noexcept { return m_systemSoundsVolume; }
+  bool setSystemSoundsVolume(float volume);
 
   // Called from the C listener callbacks.
   void onRegistryGlobal(std::uint32_t id, const char* type, std::uint32_t version, const spa_dict* props);
@@ -178,8 +184,10 @@ public:
   onNodeParam(std::uint32_t id, std::uint32_t paramId, std::uint32_t index, std::uint32_t next, const spa_pod* param);
   void parseDefaultNodes(const spa_dict* props);
   void onTargetObjectMetadata(std::uint32_t subject, const std::string& target);
+  void onSystemSoundsMetadata(const char* value);
 
 private:
+  void bindMetadata(std::uint32_t id, const char* type, const pw_metadata_events& events, pw_metadata*& slot);
   void refreshNodeIdentity(PipeWireNodeData& nd);
   void applyVolumePropsFromDict(PipeWireNodeData& nd, const spa_dict* props, bool applyMixerFieldsFromDict = true);
 
@@ -188,6 +196,9 @@ private:
   pw_registry* m_registry = nullptr;
   spa_hook* m_registryListener = nullptr;
   pw_metadata* m_defaultMetadata = nullptr;
+  pw_metadata* m_routeSettings = nullptr;
+  std::uint32_t m_routeSettingsId = 0;
+  std::optional<float> m_systemSoundsVolume;
   bool m_pendingDefaultAudioDevicePropsEnum = false;
   std::unordered_map<std::uint32_t, std::unique_ptr<PipeWireNodeData>> m_nodes;
   std::unordered_map<std::uint32_t, PipeWireClientData> m_clients;

@@ -321,6 +321,27 @@ namespace {
     }
   }
 
+  void testSystemSounds() {
+    namespace audio = pollen::desktop::ipc::audio;
+    using nlohmann::json;
+    using pipewire_props::savedStreamVolume;
+    TEST_NEAR(savedStreamVolume(R"({"mute":false,"channels":["UNK","UNK"],"volumes":[0.125,0.064]})"), 0.5F, 0.0001F);
+    TEST_CHECK(savedStreamVolume(R"({"mute":true,"volumes":[0.125]})") == 0.F);
+    for (const char* unset : {static_cast<const char*>(nullptr), "", "[]", "{}", R"({"volumes":[]})"}) {
+      TEST_CHECK(savedStreamVolume(unset) == 1.F);
+    }
+    for (int percent = 0; percent <= 100; percent += 5) {
+      const float volume = static_cast<float>(percent) / 100.F;
+      TEST_NEAR(savedStreamVolume(pipewire_props::savedStreamVolumeJson(volume).c_str()), volume, 0.0001F);
+      const auto decoded = audio::parseAction(json::parse(json(audio::SystemSounds{percent}).dump()));
+      TEST_CHECK(decoded && std::get<audio::SystemSounds>(*decoded).percent == percent);
+    }
+    for (const auto& invalid : json::array({-1, 101, 0.5, true, "50", 18446744073709551615ULL})) {
+      TEST_CHECK(!audio::parseAction({{"system-sounds", invalid}}));
+    }
+    TEST_CHECK(!audio::parseAction({{"system-sounds", 50}, {"serial", 1}}));
+  }
+
   void testAudioRequests() {
     namespace audio = pollen::desktop::ipc::audio;
     using nlohmann::json;
@@ -362,6 +383,7 @@ int main() {
   testStereoLevels();
   testSpeakerMap();
   testAudioRequests();
+  testSystemSounds();
   testCardSelection();
   testHardwareRequests();
   return 0;

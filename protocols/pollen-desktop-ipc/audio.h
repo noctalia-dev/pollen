@@ -66,6 +66,7 @@ namespace pollen::desktop::ipc::audio {
     Endpoint output;
     Endpoint input;
     std::vector<Card> cards;
+    int systemSounds = -1; // Percent, or -1 when WirePlumber does not provide it.
 
     bool operator==(const Status&) const = default;
   };
@@ -92,6 +93,10 @@ namespace pollen::desktop::ipc::audio {
     std::string name;
   };
 
-  using Action = std::variant<Request, HardwareChange>;
+  struct SystemSounds {
+    int percent;
+  };
+
+  using Action = std::variant<Request, HardwareChange, SystemSounds>;
 
 } // namespace pollen::desktop::ipc::audio

@@ -134,8 +134,10 @@ namespace pipewire_ipc {
               effects->refreshActiveEffectsProfiles();
             }
           }
+          const auto systemSounds = service.systemSoundsVolume();
           return audio::Status{
-              describe(service, kSpeaker, effects), describe(service, kMic, effects), service.audioCards()
+              describe(service, kSpeaker, effects), describe(service, kMic, effects), service.audioCards(),
+              systemSounds ? static_cast<int>(std::lround(*systemSounds * 100.F)) : -1
           };
         }
     );
@@ -146,6 +148,9 @@ namespace pipewire_ipc {
       }
       if (const auto* hardware = std::get_if<audio::HardwareChange>(&*action)) {
         return service.changeHardware(*hardware);
+      }
+      if (const auto* sounds = std::get_if<audio::SystemSounds>(&*action)) {
+        return service.setSystemSoundsVolume(static_cast<float>(sounds->percent) / 100.F);
       }
       const auto& request = std::get<audio::Request>(*action);
       if (!matchesAudioDevice(service.state(), request)) {

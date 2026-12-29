@@ -13,6 +13,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <format>
 #include <utility>
 
 namespace pollen {
@@ -56,16 +57,21 @@ namespace pollen {
     return current && current->extra == PageExtra::Sound && m_page.navigation.query().empty();
   }
 
-  void SoundPage::send(const Request& request) {
-    if (std::holds_alternative<wire::Select>(request.change)) {
+  void SoundPage::send(const Action& action) {
+    const auto* request = std::get_if<wire::Request>(&action);
+    if (request && std::holds_alternative<wire::Select>(request->change)) {
       stopTest();
     }
-    const bool applied = applyAudio(request);
+    const bool applied = applyAudio(action);
     m_state.reread();
     if (!applied) {
       m_page.toast.show(i18n::tr("settings.sound.error"), Notice::Error);
     } else if (m_status) {
-      if (const auto* balance = std::get_if<wire::Balance>(&request.change)) {
+      if (const auto* sounds = std::get_if<wire::SystemSounds>(&action)) {
+        m_status->systemSounds = sounds->percent;
+        return;
+      }
+      if (const auto* balance = request ? std::get_if<wire::Balance>(&request->change) : nullptr) {
         m_status->output.balance = balance->percent;
         return;
       }
@@ -73,8 +79,8 @@ namespace pollen {
     m_page.requestBody(true);
   }
 
-  void SoundPage::queueSlider(Request request) {
-    m_pendingSlider = std::move(request);
+  void SoundPage::queueSlider(Action action) {
+    m_pendingSlider = std::move(action);
     if (!m_sliderTimer.active()) {
       m_sliderTimer.start(16ms, [this] { flushSlider(); });
     }
@@ -82,8 +88,8 @@ namespace pollen {
 
   void SoundPage::flushSlider() {
     m_sliderTimer.stop();
-    if (auto request = std::exchange(m_pendingSlider, std::nullopt)) {
-      send(*request);
+    if (auto action = std::exchange(m_pendingSlider, std::nullopt)) {
+      send(*action);
     }
   }
 
@@ -113,6 +119,9 @@ namespace pollen {
     const auto output = addEndpoint(*summary, false, m_status->output);
     const auto input = addEndpoint(*summary, true, m_status->input);
     summary->addChild(std::move(volumeLimit));
+    if (m_status->systemSounds >= 0) {
+      addSystemSounds(*summary, m_status->systemSounds);
+    }
     const bool speakers = output && m_status->output.speakers != wire::Speakers::Other;
     const bool mic = input && m_status->input.serial != 0;
     const bool presets = !m_status->output.presets.empty() || !m_status->input.presets.empty();
@@ -201,7 +210,7 @@ namespace pollen {
             .height = Style::controlHeight,
             .onSelectionChanged = [this, input, devices](std::size_t index, std::string_view) {
               const auto& device = devices.at(index);
-              send({input, device.id, device.name, wire::Select{}});
+              send(wire::Request{input, device.id, device.name, wire::Select{}});
             },
         })
     );
@@ -284,7 +293,9 @@ namespace pollen {
         .flexGrow = 1.F,
         .onValueChanged =
             [this, device](double value) {
-              queueSlider({false, device.id, device.name, wire::Balance{static_cast<int>(std::lround(value))}});
+              queueSlider(
+                  wire::Request{false, device.id, device.name, wire::Balance{static_cast<int>(std::lround(value))}}
+              );
             },
         .onDragEnd = [this] { flushSlider(); },
     });
@@ -302,6 +313,32 @@ namespace pollen {
     controls.addChild(std::move(balance));
     controls.addChild(text(i18n::tr("settings.sound.right"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
     controls.addChild(std::move(center));
+  }
+
+  void SoundPage::addSystemSounds(Flex& group, int percent) {
+    auto& controls =
+        addField(group, i18n::tr("settings.sound.system-sounds"), i18n::tr("settings.sound.system-sounds-hint"));
+    auto amount = text(std::format("{}%", percent), Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
+    amount->setMinWidth(Style::controlHeight);
+    controls.addChild(
+        ui::slider({
+            .minValue = 0,
+            .maxValue = 100,
+            .step = 1,
+            .value = static_cast<double>(std::min(percent, 100)),
+            .wheelAdjustEnabled = false,
+            .height = Style::controlHeightSm,
+            .flexGrow = 1.F,
+            .onValueChanged =
+                [this, label = amount.get()](double value) {
+                  const int chosen = static_cast<int>(std::lround(value));
+                  label->setText(std::format("{}%", chosen));
+                  queueSlider(wire::SystemSounds{chosen});
+                },
+            .onDragEnd = [this] { flushSlider(); },
+        })
+    );
+    controls.addChild(std::move(amount));
   }
 
   void SoundPage::addMicrophoneTest(Flex& group, const Endpoint& endpoint) {
