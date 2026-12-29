@@ -8,19 +8,16 @@ import shutil
 import subprocess
 import sys
 import time
+from typing import NamedTuple
 
 from PIL import Image, ImageChops, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 OUTPUT = "HEADLESS-1"
-SIZE = (1280, 800)
 CORNER = 12
-UMBRIEL_CONFIG = f"""
+UMBRIEL_CONFIG = """
 [general]
 show_cheatsheet = false
-[output.{OUTPUT}]
-mode = "{SIZE[0]}x{SIZE[1]}"
-scale = 1.0
 [layout]
 mode = "stacking"
 [hot_corners.top_left]
@@ -38,7 +35,7 @@ enabled = false
 """
 TEXTS = {
     "session.txt": "$ ls\nDesktop    Downloads  Pictures  Reports\nDocuments  Music      Projects  Videos\n$ \n",
-    "notes.txt": "Weekend\n\n- Water the plants\n- Return the library books\n- Call Ada about the trip\n",
+    "notes.txt": "Weekend\n\n- Water the plants\n- Return the library books\n- Call Sam about the trip\n",
     "Documents/notes.txt": "Notes\n",
     "Documents/budget.csv": "month,total\nJanuary,1200\n",
     "Documents/Notes/groceries.md": "# Groceries\n\n- Bread\n- Apples\n",
@@ -69,9 +66,18 @@ def differs(old, new):
     return changed.histogram()[255] > 200
 
 
+FOOT_TEMPLATE = """font=monospace:size=11
+pad=12x12
+[colors-dark]
+background={{ colors.terminal_background.default.hex_stripped }}
+foreground={{ colors.terminal_foreground.default.hex_stripped }}
+"""
+
+
 class Session:
-    def __init__(self, build, umbriel, picker):
-        self.build, self.umbriel, self.picker = build, umbriel, picker
+    def __init__(self, size, build, umbriel, picker, wallpapers):
+        self.size, self.build, self.umbriel, self.picker = size, build, umbriel, picker
+        self.wallpapers = wallpapers
         self.home = Path(os.environ["HOME"])
         self.config = Path(os.environ["XDG_CONFIG_HOME"])
         self.pictures = self.home / "Pictures"
@@ -96,10 +102,21 @@ class Session:
         bookmarks = "".join(f"file://{self.home}/{name} {name}\n" for name in ("Projects", "Reports"))
         (self.config / "gtk-3.0/bookmarks").write_text(bookmarks)
 
+    def write_theme(self):
+        """Give every program Pollen's default palette, which Pollen Desktop only does once a user enables it."""
+        template = Path("foot.ini.in").resolve()
+        template.write_text(FOOT_TEMPLATE)
+        theme = [self.build / "desktop/pollen-theme", "--builtin", "Pollen", "--default-mode", "dark"]
+        self.run(*theme, "--apply-templates", "--builtin-id", "luciole", "--builtin-id", "umbriel")
+        self.run(*theme, "--render", f"{template}:{self.config / 'foot/foot.ini'}")
+
     def start(self, bare):
         self.seed_home()
+        self.write_theme()
         config = Path("umbriel.toml").resolve()
-        config.write_text(UMBRIEL_CONFIG + (BARE_WINDOWS if bare else ""))
+        output = f'[output.{OUTPUT}]\nmode = "{self.size[0]}x{self.size[1]}"\nscale = 1.0\n'
+        theme = f'"{self.config / "umbriel/pollen-theme.toml"}"'
+        config.write_text(f"[include]\nfiles = [{theme}]\n" + UMBRIEL_CONFIG + output + (BARE_WINDOWS if bare else ""))
         overrides = Path(os.environ["XDG_STATE_HOME"]) / "pollen/umbriel.toml"
         overrides.parent.mkdir()
         self.spawn(self.umbriel, "-c", config, "--overrides", overrides)
@@ -173,7 +190,7 @@ class Session:
         if crop:
             (window,) = self.query("windows")
             x, y, width, height = (window[key] for key in "xywh")
-            if x < 0 or y < 0 or x + width > SIZE[0] or y + height > SIZE[1]:
+            if x < 0 or y < 0 or x + width > self.size[0] or y + height > self.size[1]:
                 raise RuntimeError(f"{name}: the window is not fully on screen")
             image = image.crop((x, y, x + width, y + height))
             # Drawn at four times the size for smooth corners.
@@ -219,9 +236,20 @@ class Session:
         return self.open("foot", "-T", title, "-W", size, "sh", "-c", f"cat '{self.home / file}'; exec cat")
 
     def desktop(self):
+        """Start Pollen Desktop on the laptop that services.py makes up."""
+        bus = Path(os.environ["XDG_RUNTIME_DIR"]) / "system_bus"
+        self.spawn("dbus-daemon", "--session", "--nofork", f"--address=unix:path={bus}")
+        self.until("the system bus", bus.exists)
+        os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = f"unix:path={bus}"
+        services = self.spawn(sys.executable, "-B", HERE / "services.py", stdout=subprocess.PIPE)
+        if services.stdout.readline() != b"ready\n":
+            raise RuntimeError("services.py did not start")
         self.spawn(self.build / "desktop/pollen-desktop")
         self.until("Pollen Desktop", lambda: self.pollen("status"))
-        picture = self.pictures / "panoramic-landscape.jpg"
+        self.wallpaper("dark")
+
+    def wallpaper(self, mode):
+        picture = self.wallpapers / f"2027/sculpted_drift_{mode}.webp"
         self.pollen("wallpaper-set", picture)
         self.until("the wallpaper", lambda: str(picture) in self.pollen("wallpaper-get").decode())
         self.settle()
@@ -278,16 +306,21 @@ def umbriel(session):
 
     session.desktop()
     session.run(session.umbriel, "config", "set", "appearance.title_bar.mode", '"forced"')
-    apps = windows("70x18", "50x14")
+    apps = windows("54x14", "38x11")
     session.shot("layout-stacking.webp")
-    session.changes(session.msg, "window-switcher-cycle")
+    # From an empty workspace the switcher opens over the wallpaper instead of blending into a dark window.
+    apps.insert(2, session.open(session.build / "settings/pollen-settings"))
+    session.msg("workspace-switch", "--index", "2")
+    for _ in range(2):  # to the second window
+        session.changes(session.msg, "window-switcher-cycle")
     session.shot("window-switcher-icons.png")
     session.msg("window-switcher-close")
+    session.msg("workspace-switch", "--index", "1")
     session.close(*apps)
     session.run(session.umbriel, "config", "unset", "appearance.title_bar.mode")
 
     session.msg("workspace-set-layout", "scrolling")
-    apps = windows("100x18", "70x14")
+    apps = windows("76x18", "54x14")
     session.msg("column-focus-first")
     session.msg("window-focus-right")
     session.msg("column-center")
@@ -299,7 +332,7 @@ def umbriel(session):
 
     # A small window on a second workspace gives the overviews something to tell apart.
     session.msg("workspace-switch", "--index", "2")
-    session.msg("spawn-floating", f"foot -T Shell -W 46x9 sh -c 'cat {session.home}/session.txt; exec cat'")
+    session.msg("spawn-floating", f"foot -T Shell -W 40x7 sh -c 'cat {session.home}/session.txt; exec cat'")
     session.until("the floating window", lambda: len(session.query("windows")) == len(apps) + 1)
     session.msg("window-move-to", "top_right", "56", "56")
     session.msg("workspace-switch", "--index", "1")
@@ -330,7 +363,8 @@ def portal(session):
         {"identifier": window["id"], "app_id": window["app_id"], "title": window["title"]}
         for window in session.query("windows")
     ]
-    output = {"name": OUTPUT, "title": "Desktop", "width": SIZE[0], "height": SIZE[1], "focused": True}
+    width, height = session.size
+    output = {"name": OUTPUT, "title": "Desktop", "width": width, "height": height, "focused": True}
     request = {"types": ["monitor", "window"], "region": True, "outputs": [output], "windows": windows}
     os.environ["UMBRIEL_PICKER_ASSETS_DIR"] = str(session.picker.parents[1] / "lib/assets")
 
@@ -343,19 +377,38 @@ def portal(session):
     session.shot("portal-share-picker.webp")
 
 
-APPS = ("desktop/pollen-desktop", "desktop/pollen-msg")
-# The function of each group, and the programs it needs from the build folder.
+def website(session):
+    session.desktop()
+    for mode in ("dark", "light"):
+        session.pollen("theme-mode-set", mode)
+        session.wallpaper(mode)
+        session.changes(session.pollen, "panel-toggle", "control-center")
+        session.shot(f"control-center-{mode}.webp")
+        session.changes(session.pollen, "panel-toggle", "control-center")
+
+
+class Group(NamedTuple):
+    scene: object
+    programs: tuple  # from the build folder
+    folder: str = "docs/assets"
+    size: tuple = (1280, 800)
+    bare: bool = False
+
+
+DESKTOP = ("desktop/pollen-desktop", "desktop/pollen-msg", "desktop/pollen-theme")
 GROUPS = {
-    "luciole": (luciole, ("luciole/luciole",)),
-    "umbriel": (umbriel, (*APPS, "luciole/luciole")),
-    "desktop": (desktop, APPS),
-    "settings": (settings, (*APPS, "settings/pollen-settings")),
-    "portal": (portal, (*APPS, "luciole/luciole")),
+    "luciole": Group(luciole, ("luciole/luciole", "desktop/pollen-theme"), bare=True),
+    "umbriel": Group(umbriel, (*DESKTOP, "luciole/luciole", "settings/pollen-settings")),
+    "desktop": Group(desktop, DESKTOP),
+    "settings": Group(settings, (*DESKTOP, "settings/pollen-settings")),
+    "portal": Group(portal, (*DESKTOP, "luciole/luciole")),
+    "website": Group(website, DESKTOP, folder="website/static/images", size=(1280, 720)),
 }
 
 if __name__ == "__main__":
-    group, *paths = sys.argv[1:]
+    name, *paths = sys.argv[1:]
+    group = GROUPS[name]
     # The sandbox ends every process that is still running when this one exits.
-    session = Session(*map(Path, paths))
-    session.start(bare=group == "luciole")
-    GROUPS[group][0](session)
+    session = Session(group.size, *map(Path, paths))
+    session.start(group.bare)
+    group.scene(session)

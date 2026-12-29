@@ -85,7 +85,7 @@ run *args:
     ninja -C "$build" "$build_target"
     exec meson devenv -C "$build" "$PWD/$build/$executable" "$@"
 
-# Regenerate guide images, or preview with just screenshots --out /tmp/shots [group ...].
+# Regenerate guide and home page images, or preview with just screenshots --out /tmp/shots [group ...].
 screenshots *args:
     python3 tools/screenshots/run.py "$@"
 

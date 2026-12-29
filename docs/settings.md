@@ -20,6 +20,8 @@ You can search for a setting without knowing which page it’s on. For example, 
 
 If a translation is missing, you may still see some words in English.
 
+![Settings open on Look & Feel, with the search field at the top and the categories on the left.](assets/settings-appearance.webp)
+
 Each category opens on the settings most people need. Select a heading with a down arrow to reveal the rest of that section. Select it again to hide them. To keep every section open, turn on **Always show all settings** under **Look & Feel → Appearance**.
 
 Use the arrows at the top, your mouse’s **Back** and **Forward** buttons, or **Alt + Left** and **Alt + Right** to revisit pages.
