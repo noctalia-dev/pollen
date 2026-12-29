@@ -30,6 +30,9 @@ stdenv.mkDerivation {
   ];
   mesonInstallTags = [ "pollen-session" ];
   postInstall = ''
+    # Restarting the compositor during a NixOS switch ends the user's session.
+    substituteInPlace "$out/lib/systemd/user/umbriel@pollen.service" \
+      --replace-fail '[Service]' $'[Service]\nX-RestartIfChanged=false'
     substituteInPlace "$out/bin/pollen-session" \
       "$out/lib/systemd/user/pollen-polkit.service" \
       "$out/lib/dinit.d/user/pollen-polkit" \

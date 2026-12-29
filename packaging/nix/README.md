@@ -80,6 +80,9 @@ in
 }
 ```
 
+The session package keeps the running compositor alive during a NixOS
+switch. Sign out and back in to use the updated compositor and session launcher.
+
 Umbriel’s module registers the Umbriel and GTK portal backends. Pollen Desktop
 provides live Qt color updates through the Settings portal.
 To use Luciole for Open and Save dialogs, add its package to the
@@ -106,7 +109,10 @@ policies. For appearance sharing, register the greeter package with
 `services.dbus.packages` and set `security.polkit.enable = true`.
 
 When packaging `pollen-login`, set `-Dgreeter_umbriel` to the absolute path
-of the matching Umbriel executable. Keep the Wayland session entries in the
+of the matching Umbriel executable. Set
+`systemd.services.pollen-login.restartIfChanged = false;` in your NixOS
+configuration to keep the login manager running across switches.
+Keep the Wayland session entries in the
 system profile so Greeter can [offer the installed sessions](../../greeter/README.md#verify-the-installation).
 
 To supply the optional [greeter configuration](../../greeter/README.md#configure-the-greeter-account)
