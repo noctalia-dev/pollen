@@ -18,7 +18,7 @@ Split a tab to see where files will go before you move them. Use separate tabs w
 2. Click the second pane and browse to the other folder. You can also select a folder and press **Ctrl + Alt + Enter** to open it in the other pane.
 3. Click inside a pane or press **F6** to choose which side gets the next command.
 
-![Two folders open in one Luciole tab.](assets/tabs-split-view.webp)
+![Two folders open in one Luciole tab.](assets/luciole-split-view.webp)
 
 For example, select files on the left and press **Ctrl + C**, then **F6**, then **Ctrl + V** to [copy them](file-operations.md) to the right. Press **F3** again to return to one pane.
 

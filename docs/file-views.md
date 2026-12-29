@@ -18,15 +18,15 @@ Try different views from the toolbar or the main menu. You can switch views with
 == Grid
 Press **Ctrl + 1** to browse pictures by their thumbnails.
 
-![A grid of image thumbnails.](assets/views-grid.webp)
+![A grid of image thumbnails.](assets/luciole-view-grid.webp)
 == List
 Press **Ctrl + 2** to compare sizes, types and dates in columns.
 
-![Files in rows with their sizes and dates.](assets/views-list.webp)
+![Files in rows with their sizes and dates.](assets/luciole-view-list.webp)
 == Columns
 Press **Ctrl + 3** to keep a parent folder in view. Select a folder to see its contents in the next column.
 
-![Three levels of folders side by side.](assets/views-columns.webp)
+![Three levels of folders side by side.](assets/luciole-view-columns.webp)
 :::
 
 Hold **Ctrl** and scroll to change the icon size. Press **Ctrl + 0** to reset it. Each view remembers its own size.

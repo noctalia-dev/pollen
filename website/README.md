@@ -87,9 +87,7 @@ The Pollen and GitHub links live in `src/lib/links.ts`.
 
 ### Control Center screenshots
 
-Capture the full 1280 × 720 desktop in a clean Pollen profile on Umbriel. Keep the default bars, Control Center layout, scale, fonts, date format and avatar. For each color mode, choose the matching Sculpted Drift wallpaper and set the location to Tokyo.
-
-Use the Pollen demo account and [Lofi Girl radio](https://www.youtube.com/watch?v=rFZHOHl-L8A). The headless captures use sample weather and media data, virtual audio devices and simulated hardware services. Open Control Center with `pollen-msg panel-toggle control-center` and save the two captures as `static/images/control-center-{dark,light}.webp`.
+Run `just screenshots website` from the repository root to regenerate `static/images/control-center-{dark,light}.webp`. The captures use a clean profile and the Sculpted Drift wallpapers from a `pollen-wallpapers` checkout next to this one. The account, hardware, music and weather are made up in `tools/screenshots/`.
 
 ### Colors
 

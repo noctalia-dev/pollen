@@ -12,7 +12,7 @@ references:
 
 Open the [launcher](apps.md), type **Luciole** and press **Enter**. Luciole is Pollen’s file manager. It opens your home folder, where you’ll usually find Downloads, Documents and Pictures.
 
-![Luciole with places on the left, files in the middle and a preview on the right.](assets/getting-started-window.webp)
+![Luciole with places on the left, files in the middle and a preview on the right.](assets/luciole-window.webp)
 
 ## Open a folder
 

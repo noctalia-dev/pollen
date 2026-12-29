@@ -12,7 +12,7 @@ references:
 
 Drag a folder you use often into **Places**. You can open it in one click, even when you’re browsing somewhere else.
 
-![Places with two pinned folders.](assets/sidebar-places.webp)
+![Places with two pinned folders.](assets/luciole-places.webp)
 
 ## Rearrange your places
 

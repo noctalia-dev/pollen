@@ -11,6 +11,8 @@ references:
 
 Click the Control Center button on the bar or right-click an empty part of the bar or the screen frame. On **Home**, use the sun slider to [adjust screen brightness](display.md). Use the speaker and microphone sliders to change their levels. Click either audio icon to mute it.
 
+![Control Center with the clock, weather and music on the left, and tiles and sliders on the right.](assets/desktop-control-center.webp)
+
 Click the arrow at the end of an audio slider to [switch speakers or headphones](sound.md). Hover over the current track or use **Tab** to reveal the playback controls.
 
 ## Customize Home
