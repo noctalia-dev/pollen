@@ -19,6 +19,11 @@ test('desktop-config-cli', find_program('python3'),
   suite: 'desktop',
 )
 
+test('desktop-recovery', find_program('python3'),
+  args: [files('recovery_test.py'), _desktop_recovery],
+  suite: 'desktop',
+)
+
 test('desktop-gtk-templates', find_program('python3'),
   args: [files('gtk_templates_test.py'), pollen_theme_exe],
   suite: 'desktop',

@@ -13,9 +13,6 @@
 namespace {
   constexpr Logger kLog("app");
 
-  // A reset that outlives this many retries is not a transient GPU hiccup. Back off between
-  // attempts so a dead GPU does not spin the loop, and give up rather than retry forever.
-  constexpr int kMaxGraphicsRecoveryAttempts = 8;
   constexpr std::chrono::milliseconds kGraphicsRecoveryBaseDelay{250};
   constexpr std::chrono::milliseconds kGraphicsRecoveryMaxDelay{5000};
 } // namespace
@@ -47,7 +44,7 @@ bool Application::updateIconColorScheme() {
 
 void Application::onGraphicsReset(RenderGraphicsResetStatus status) {
   (void)status;
-  if (m_graphicsRecoveryScheduled) {
+  if (m_graphicsRecoveryScheduled || s_shutdownRequested) {
     return;
   }
   m_graphicsRecoveryScheduled = true;
@@ -81,10 +78,11 @@ void Application::recoverGraphicsAfterReset() {
   } catch (const std::exception& e) {
     ++m_graphicsRecoveryAttempts;
     if (m_graphicsRecoveryAttempts >= kMaxGraphicsRecoveryAttempts) {
+      // The session supervisor can restart Desktop only after the event loop exits.
       kLog.error(
-          "graphics context recovery failed after {} attempts; rendering stays disabled: {}",
-          m_graphicsRecoveryAttempts, e.what()
+          "graphics context recovery failed after {} attempts, exiting: {}", m_graphicsRecoveryAttempts, e.what()
       );
+      s_shutdownRequested = true;
       return;
     }
 

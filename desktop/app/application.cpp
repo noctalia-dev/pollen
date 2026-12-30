@@ -56,6 +56,7 @@
 #include "umbriel/effect_audio.h"
 
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <malloc.h>
 #ifdef POLLEN_USE_JEMALLOC
@@ -145,8 +146,7 @@ Application::~Application() {
   notify::setInstance(nullptr);
 }
 
-void Application::run(const std::function<void()>& startupReadyCallback) {
-  initLogFile();
+int Application::run(const std::function<void()>& startupReadyCallback) {
   initLogLevelFromEnvironment();
   kLog.info("pollen-desktop {}", pollen::desktop::build_info::displayVersion());
   // Claim the tray watcher name first. The tray UI itself is wired up later.
@@ -227,4 +227,5 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
   }
   m_mainLoop->run();
   kLog.info("shutdown");
+  return m_graphicsRecoveryAttempts >= kMaxGraphicsRecoveryAttempts ? EXIT_FAILURE : EXIT_SUCCESS;
 }

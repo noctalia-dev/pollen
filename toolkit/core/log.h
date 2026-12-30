@@ -2,6 +2,7 @@
 
 #include <format>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -61,3 +62,6 @@ LogLevel currentLogLevel();
 void setLogLevel(LogLevel level);
 void initLogLevelFromEnvironment();
 void initLogFile();
+void initLogFile(std::string_view run);
+// Retrieve complete lines for one launch, including lines in the rotated file.
+std::string recentLogLines(std::string_view run, std::size_t maxBytes);

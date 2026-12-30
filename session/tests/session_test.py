@@ -42,6 +42,7 @@ class Session(unittest.TestCase):
                      .replace('@DESKTOP@', str(self.desktop)).replace('@PROFILE@', str(self.profile))
                      .replace('@POLKIT@', str(self.agent)).replace('@RECOVERY@', str(self.recovery)))
         self.program(self.agent, '#!/bin/sh\nexit 0\n')
+        self.program(self.recovery, '#!/bin/sh\nexit 1\n')
         self.program(self.desktop, '#!/bin/sh\nexit 0\n')
         self.program(self.compositor, f'''#!{sys.executable}
 import json, os, sys
@@ -219,7 +220,7 @@ echo "$*" > "$HOME/activation"
 
     def test_direct_agent(self):
         self.program(self.session, self.session.read_text().replace('command -p sleep 1', ':')
-                     .replace('command -p date +%s', 'echo 100'))
+                     .replace('now=$(session_seconds)', 'now=100'))
         self.program(self.agent, '#!/bin/sh\necho agent\nexit "$STATUS"\n')
         self.program(self.desktop, '#!/bin/sh\necho desktop\n')
         self.program(self.recovery, '#!/bin/sh\necho unexpected\nexit 1\n')
@@ -238,10 +239,17 @@ echo "$*" > "$HOME/activation"
         self.launch('--restart-desktop', 'extra', status=2)
 
     def test_desktop_restart(self):
-        # No real delays, and a fixed clock so the burst check cannot race a slow worker.
+        # Advance the clock at each failure without depending on worker speed.
         self.program(self.session, self.session.read_text().replace('command -p sleep 1', ':')
-                     .replace('command -p date +%s', 'echo 100'))
+                     .replace('now=$(session_seconds)', 'read -r now < "$HOME/clock"'))
         self.program(self.recovery, '''#!/bin/sh
+if [ "$1" = --record ]; then
+    read -r run pid < "$HOME/run"
+    [ "$2" = "$run" ] && [ "$3" = "$pid" ] && [ "$4" = 42 ] || exit 2
+    echo "report $5"
+    if [ "$STOP" = disk-full ]; then exit 1; fi
+    exit 0
+fi
 [ "$#" = 0 ] || exit 2
 echo recovery
 if [ "$STOP" = retry ] && [ ! -f "$HOME/restarted" ]; then
@@ -250,26 +258,42 @@ if [ "$STOP" = retry ] && [ ! -f "$HOME/restarted" ]; then
 fi
 exit 1
 ''')
-        self.program(self.desktop, f'''#!{sys.executable}
+        self.program(self.desktop, rf'''#!{sys.executable}
 import os, sys
+from pathlib import Path
 print('started')
+root = Path(os.environ['HOME'])
+(root / 'run').write_text(os.environ['POLLEN_DESKTOP_LOG_RUN'] + ' ' + str(os.getpid()) + '\n')
+times = (root / 'times').read_text().split()
+if not times:
+    sys.exit(0)
+(root / 'clock').write_text(times.pop(0) + '\n')
+(root / 'times').write_text(' '.join(times))
 if os.environ['STOP'] == 'logout':
     os.unlink(os.environ['UMBRIEL_SOCKET'])
-marker = os.environ['HOME'] + '/retry'
-if os.environ['STOP'] == 'clean' and os.path.exists(marker):
+if os.environ['STOP'] == 'clean' and not times:
     sys.exit(0)
-open(marker, 'w').close()
-sys.exit(1)
+sys.exit(42)
 ''')
         with socket.socket(socket.AF_UNIX) as sock:
             path = str(self.root / 'ipc')
             sock.bind(path)
-            burst = ['started'] * 5 + ['recovery']
-            for stop, expected in [('clean', ['started'] * 2), ('crash', burst),
-                                   ('retry', burst * 2), ('logout', ['started'])]:
-                with self.subTest(stop=stop):
-                    out = self.launch('--desktop', STOP=stop, UMBRIEL_SOCKET=path)
-                    self.assertEqual(out.splitlines(), expected)
+            burst = ['started', 'report 1', 'started', 'report 2', 'started', 'report 3', 'recovery']
+            for mode in ('--desktop', '--direct'):
+                (self.root / 'restarted').unlink(missing_ok=True)
+                for stop, times, expected in [
+                    ('clean', '100 101', ['started', 'report 1', 'started']),
+                    ('crash', '100 103 106', burst),
+                    ('retry', '100 101 102 103 104 105', burst * 2),
+                    ('disk-full', '100 101 102', burst),
+                    ('rolling', '100 103 160 163 165', burst[:4] + ['started', 'report 2'] * 2 + burst[4:]),
+                ]:
+                    with self.subTest(mode=mode, stop=stop):
+                        (self.root / 'times').write_text(times)
+                        out = self.launch(mode, STOP=stop, UMBRIEL_SOCKET=path)
+                        self.assertEqual(out.splitlines(), expected)
+            (self.root / 'times').write_text('100')
+            self.assertEqual(self.launch('--desktop', STOP='logout', UMBRIEL_SOCKET=path), 'started\n')
 
 
 if __name__ == '__main__':

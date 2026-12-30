@@ -143,7 +143,7 @@ public:
   Application();
   ~Application();
 
-  void run(const std::function<void()>& startupReadyCallback = {});
+  [[nodiscard]] int run(const std::function<void()>& startupReadyCallback = {});
 
   // Public for signal handler
   static std::atomic<bool> s_shutdownRequested;
@@ -372,6 +372,7 @@ private:
       m_configService, m_themeService, m_templateApplyService, m_hookManager,
       [this] { return m_wallpaper.changeInProgress(); }
   };
+  static constexpr int kMaxGraphicsRecoveryAttempts = 8;
   int m_graphicsRecoveryAttempts = 0;
   bool m_graphicsRecoveryScheduled = false;
 

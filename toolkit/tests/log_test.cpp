@@ -73,6 +73,35 @@ namespace {
     TEST_CHECK(log.contains("truncated, original=10000 bytes"));
   }
 
+  void readsOnlyTheFailedRun() {
+    const auto cache = makeTempRoot("pollen-toolkit-log-runs");
+    TEST_CHECK(useCacheHome(cache));
+    const auto path = cache / "pollen-toolkit-test" / "pollen-toolkit-test.log";
+    initLogFile();
+    std::filesystem::permissions(path, std::filesystem::perms::others_read, std::filesystem::perm_options::add);
+    initLogFile("failed");
+    TEST_CHECK(
+        std::filesystem::status(path).permissions()
+        == (std::filesystem::perms::owner_read | std::filesystem::perms::owner_write)
+    );
+    logInfo("startup");
+    TEST_CHECK(recentLogLines("failed", 512).contains("startup"));
+    std::filesystem::rename(path, path.string() + ".1");
+    initLogFile("concurrent");
+    logWarn("another session");
+    initLogFile("failed");
+    logWarn("last warning");
+    std::ofstream(path, std::ios::app) << "[failed] partial";
+    const auto lines = recentLogLines("failed", 512);
+    TEST_CHECK(lines.contains("startup"));
+    TEST_CHECK(lines.ends_with("last warning\n"));
+    TEST_CHECK(!lines.contains("another session"));
+    const auto last = recentLogLines("failed", lines.size() - 1);
+    TEST_CHECK(last == lines.substr(lines.find('\n') + 1));
+    TEST_CHECK(recentLogLines("failed", 1).empty());
+    std::filesystem::remove_all(cache);
+  }
+
   void rotatesWhileRunning() {
     const auto cacheRoot = makeTempRoot("pollen-toolkit-log-rotate");
     const bool cacheHomeSet = useCacheHome(cacheRoot);
@@ -121,6 +150,7 @@ int main() {
   parsesLogLevels();
   readsLogLevelEnvironment();
   writesCappedLogLines();
+  readsOnlyTheFailedRun();
   rotatesWhileRunning();
   return 0;
 }

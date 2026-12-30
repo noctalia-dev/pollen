@@ -1,6 +1,7 @@
 #include "app/shell_identity.h"
 #include "prompt/loop.h"
 #include "recovery/dialog.h"
+#include "recovery/report.h"
 #include "wayland/wayland_connection.h"
 
 #include <cerrno>
@@ -11,6 +12,7 @@
 #include <format>
 #include <glib-unix.h>
 #include <glib/gstdio.h>
+#include <limits>
 #include <memory>
 #include <poll.h>
 #include <print>
@@ -23,6 +25,14 @@
 
 namespace {
   using namespace pollen::desktop::recovery;
+
+  int positiveNumber(const char* text, int maximum = std::numeric_limits<int>::max()) {
+    guint64 value = 0;
+    if (!g_ascii_string_to_unsigned(text, 10, 1, static_cast<guint64>(maximum), &value, nullptr)) {
+      throw std::invalid_argument("Invalid Desktop failure details");
+    }
+    return static_cast<int>(value);
+  }
 
   // Only a stopped Desktop accepts retries. An abstract address disappears on
   // exit, and the Wayland socket identity keeps nested sessions independent.
@@ -90,6 +100,11 @@ namespace {
 
 int main(int argc, char** argv) {
   try {
+    if (argc == 6 && std::string_view(argv[1]) == "--record") {
+      setApplicationIdentity(shellApplicationIdentity());
+      recordFailure(argv[2], positiveNumber(argv[3]), positiveNumber(argv[4], 255), positiveNumber(argv[5]));
+      return 0;
+    }
     if (argc > 2 || (argc == 2 && std::string_view(argv[1]) != "--restart")) {
       return 2;
     }

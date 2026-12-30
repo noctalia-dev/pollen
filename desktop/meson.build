@@ -147,19 +147,6 @@ _desktop_polkit = executable('pollen-polkit',
   install_tag: 'pollen-desktop',
 )
 
-_desktop_recovery = executable('pollen-desktop-recovery',
-  'recovery/main.cpp',
-  'recovery/dialog.cpp',
-  include_directories: _desktop_include,
-  link_with: _desktop_prompt_lib,
-  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
-  cpp_args: pollen_cpp_args,
-  install: true,
-  install_dir: get_option('libexecdir'),
-  install_rpath: toolkit_install_dir,
-  install_tag: 'pollen-desktop',
-)
-
 pollen_msg_exe = executable('pollen-msg',
   'msg/main.cpp',
   'msg/dmenu.cpp',
@@ -667,6 +654,22 @@ else
     configuration: {'VCS_TAG': 'unknown'},
   )
 endif
+
+_desktop_recovery = executable('pollen-desktop-recovery',
+  _desktop_revision,
+  'app/build_info.cpp',
+  'recovery/main.cpp',
+  'recovery/dialog.cpp',
+  'recovery/report.cpp',
+  include_directories: _desktop_include,
+  link_with: _desktop_prompt_lib,
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
+  cpp_args: _desktop_cpp_args,
+  install: true,
+  install_dir: get_option('libexecdir'),
+  install_rpath: toolkit_install_dir,
+  install_tag: 'pollen-desktop',
+)
 
 _desktop_libraries = [
   _desktop_shell_lib,

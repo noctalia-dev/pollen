@@ -23,7 +23,7 @@ appearance() {
       QT_STYLE_OVERRIDE=?*) current=${QT_STYLE_OVERRIDE-} ;;
       QT_QPA_PLATFORMTHEME=kde) current=${QT_QPA_PLATFORMTHEME-} ;;
       KDE_SESSION_VERSION=6) current=${KDE_SESSION_VERSION-} ;;
-      unset-XDG_CONFIG_DIRS) config_dirs=unset; continue ;;
+      unset-XDG_CONFIG_DIRS) config_dirs='unset'; continue ;;
       empty-XDG_CONFIG_DIRS) config_dirs=empty; continue ;;
       XDG_CONFIG_DIRS=/*:?*)
         current=${XDG_CONFIG_DIRS-}
@@ -99,42 +99,72 @@ EOF
   fi
 }
 
+session_seconds() {
+  # Avoid clock adjustments during login. Fall back on systems without procfs.
+  if [ -r /proc/uptime ] && read -r uptime _ < /proc/uptime; then
+    echo "${uptime%%.*}"
+  else
+    command -p date +%s
+  fi
+}
+
 # User managers supervise the agent themselves. Direct sessions use a
 # separate restart budget for each child.
 supervise() {
   program=$1
   shift
+  limit=3
+  window=60
+  if [ "$program" = "$agent" ]; then
+    limit=5
+    window=10
+  fi
   parent=$PPID
   child=
   trap 'if [ -n "$child" ]; then kill "$child" 2>/dev/null || :; wait "$child" || :; fi; exit 0' HUP INT TERM
   while [ -S "${UMBRIEL_SOCKET:-}" ] && kill -0 "$parent" 2>/dev/null; do
-    # A user manager can start us with a minimal or overridden PATH.
-    now=$(command -p date +%s)
-    if [ "$#" -eq 5 ]; then
-      if [ "$((now - $1))" -lt 10 ]; then
-        if [ "$program" = "$agent" ]; then
-          echo 'pollen-session: Authentication agent stopped repeatedly' >&2
-          return 0
-        fi
-        echo 'pollen-session: Desktop stopped repeatedly. Run pollen-session --restart-desktop to retry.' >&2
-        "$recovery" &
-        child=$!
-        if ! wait "$child"; then
-          echo 'pollen-session: Desktop recovery ended without a retry' >&2
-          return 0
-        fi
-        child=
-        set --
-        continue
-      fi
-      shift
+    if [ "$program" = "$desktop" ]; then
+      run=$(command -p date +%s)
+      POLLEN_DESKTOP_LOG_RUN=$run "$program" &
+    else
+      "$program" &
     fi
-    set -- "$@" "$now"
-    "$program" &
     child=$!
-    if wait "$child"; then return; fi
+    if wait "$child"; then
+      return 0
+    else
+      status=$?
+    fi
+    pid=$child
     child=
-    command -p sleep 1
+    if [ ! -S "${UMBRIEL_SOCKET:-}" ] || ! kill -0 "$parent" 2>/dev/null; then return 0; fi
+
+    # Count failures, including the first after a long healthy run (test_desktop_restart).
+    now=$(session_seconds)
+    while [ "$#" -gt 0 ] && [ "$((now - $1))" -ge "$window" ]; do shift; done
+    set -- "$@" "$now"
+    if [ "$program" = "$desktop" ]; then
+      echo "pollen-session: Desktop exited with status $status ($#/$limit failures in $window seconds)" >&2
+      "$recovery" --record "$run" "$pid" "$status" "$#" ||
+        echo 'pollen-session: Could not save Desktop failure report' >&2
+    fi
+    if [ "$#" -lt "$limit" ]; then
+      command -p sleep 1
+      continue
+    fi
+    if [ "$program" = "$agent" ]; then
+      echo 'pollen-session: Authentication agent stopped repeatedly' >&2
+      return 0
+    fi
+    echo 'pollen-session: Desktop stopped repeatedly. Run pollen-session --restart-desktop to retry.' >&2
+    "$recovery" &
+    child=$!
+    if ! wait "$child"; then
+      echo 'pollen-session: Desktop recovery ended without a retry' >&2
+      return 0
+    fi
+    child=
+    set --
   done
 }
 

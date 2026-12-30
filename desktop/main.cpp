@@ -2,6 +2,9 @@
 #include "app/shell_library.h"
 #include "cli/desktop.h"
 #include "config/file_lock.h"
+#include "core/application_identity.h"
+#include "core/log.h"
+#include "recovery/report.h"
 
 #include <chrono>
 #include <clocale>
@@ -9,6 +12,7 @@
 #include <filesystem>
 #include <print>
 #include <string>
+#include <unistd.h>
 #ifdef POLLEN_USE_JEMALLOC
 #include <jemalloc/jemalloc.h>
 #elifdef __GLIBC__
@@ -49,7 +53,10 @@ int main(int argc, char* argv[]) {
     std::println(stderr, "pollen-desktop is already running in this Wayland session");
     return 1;
   }
+  const auto logRunVariable = applicationEnvVar("LOG_RUN");
+  const char* start = std::getenv(logRunVariable.c_str());
+  initLogFile(pollen::desktop::recovery::logRun(start ? start : "", getpid()));
+  unsetenv(logRunVariable.c_str());
   Application app;
-  app.run();
-  return 0;
+  return app.run();
 }

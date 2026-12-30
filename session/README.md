@@ -6,7 +6,7 @@ Once Umbriel is ready, the session starts Desktop and its Polkit authentication 
 
 With systemd, check `systemctl --user status umbriel@pollen.service pollen-desktop.service pollen-polkit.service`. With dinit, use `dinitctl --user status pollen-desktop pollen-polkit`. The session starts these services automatically. Without a user manager, the launcher supervises both programs directly.
 
-If Desktop would start a sixth time in ten seconds, the session pauses automatic restarts and shows a [recovery panel](../docs/session.md#restart-desktop). The same limit applies with and without a user manager.
+If Desktop fails three times within a minute, the session pauses automatic restarts and shows a [recovery panel](../docs/session.md#restart-desktop). The same limit applies with and without a user manager. A manual restart resets the count. The Polkit agent has its own restart limit.
 
 If you previously started `pollen-desktop` from Umbriel's autostart list, remove that entry when switching to the Pollen session. Otherwise both launchers try to start Desktop.
 

@@ -8,10 +8,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <fcntl.h>
 #include <filesystem>
+#include <glib/gstdio.h>
 #include <mutex>
 #include <string>
+#include <sys/stat.h>
 #include <system_error>
+#include <unistd.h>
 
 namespace {
 
@@ -20,6 +24,7 @@ namespace {
   std::mutex gLogMutex;
   std::string gLogPath;
   std::string gBackupLogPath;
+  std::string gRunPrefix;
   std::uintmax_t gLogSizeBytes = 0;
   std::size_t gBufferedFileLogLines = 0;
   std::chrono::steady_clock::time_point gLastFileFlushAt = std::chrono::steady_clock::now();
@@ -37,6 +42,19 @@ namespace {
 
     std::string_view text() const noexcept { return capped ? std::string_view(storage) : original; }
   };
+
+  std::string logPath() {
+    const auto& name = applicationIdentity().name;
+    if (const char* cache = std::getenv("XDG_CACHE_HOME"); cache && *cache == '/') {
+      return std::string(cache) + "/" + name + "/" + name + ".log";
+    }
+    if (const char* home = std::getenv("HOME"); home && *home == '/') {
+      return std::string(home) + "/.cache/" + name + "/" + name + ".log";
+    }
+    return {};
+  }
+
+  std::string runPrefix(std::string_view run) { return run.empty() ? std::string{} : std::format("[{}] ", run); }
 
   const char* levelTagAnsi(LogLevel level) {
     switch (level) {
@@ -143,7 +161,8 @@ namespace {
         tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, ts.tv_nsec / 1'000'000, levelTagPlain(level)
     );
 
-    std::string prefix(buffer, formattedPrefixLength(length, sizeof(buffer)));
+    std::string prefix = gRunPrefix;
+    prefix.append(buffer, formattedPrefixLength(length, sizeof(buffer)));
     if (section != nullptr && section[0] != '\0') {
       prefix += " [";
       prefix += section;
@@ -221,8 +240,28 @@ namespace {
       return;
     }
 
-    // "e" sets O_CLOEXEC so child processes do not inherit the log.
-    gLogFile = std::fopen(gLogPath.c_str(), "ae");
+    // Keep the source of a private report private too, including a log from
+    // an older installation. Never change permissions through a link.
+    if (!gRunPrefix.empty()) {
+      g_autofd int fd =
+          ::open(gLogPath.c_str(), O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
+      struct stat info{};
+      if (fd < 0
+          || ::fstat(fd, &info) != 0
+          || !S_ISREG(info.st_mode)
+          || info.st_nlink != 1
+          || info.st_uid != getuid()
+          || ::fchmod(fd, 0600) != 0) {
+        return;
+      }
+      gLogFile = ::fdopen(fd, "a");
+      if (gLogFile) {
+        fd = -1; // Owned by the stream.
+      }
+    } else {
+      // "e" sets O_CLOEXEC so child processes do not inherit the log.
+      gLogFile = std::fopen(gLogPath.c_str(), "ae");
+    }
     gLogSizeBytes = gLogFile == nullptr ? 0 : currentLogFileSizeUnlocked();
     gBufferedFileLogLines = 0;
     gLastFileFlushAt = std::chrono::steady_clock::now();
@@ -274,33 +313,24 @@ std::optional<LogLevel> parseLogLevel(std::string_view value) {
   return std::nullopt;
 }
 
-void initLogFile() {
-  const char* cacheHome = std::getenv("XDG_CACHE_HOME");
-  const char* home = std::getenv("HOME");
-  const std::string& name = applicationIdentity().name;
+void initLogFile() { initLogFile({}); }
 
-  std::string dir;
-  if (cacheHome != nullptr && cacheHome[0] != '\0') {
-    dir = std::string(cacheHome) + "/" + name;
-  } else if (home != nullptr && home[0] != '\0') {
-    dir = std::string(home) + "/.cache/" + name;
-  } else {
-    return; // no writable location available
+void initLogFile(std::string_view run) {
+  const auto path = logPath();
+  if (path.empty()) {
+    return;
   }
-
   std::error_code ec;
-  std::filesystem::create_directories(dir, ec);
+  std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
   if (ec) {
     return;
   }
 
-  const std::string logPath = dir + "/" + name + ".log";
-  const std::string backupPath = logPath + ".1";
-
   std::scoped_lock lock(gLogMutex);
   closeLogFileUnlocked();
-  gLogPath = logPath;
-  gBackupLogPath = backupPath;
+  gLogPath = path;
+  gBackupLogPath = path + ".1";
+  gRunPrefix = runPrefix(run);
 
   const auto size = std::filesystem::file_size(gLogPath, ec);
   if (!ec && size > kMaxLogBytes) {
@@ -309,10 +339,51 @@ void initLogFile() {
     openLogFileUnlocked();
   }
 
+  if (!gRunPrefix.empty()) {
+    // Preserve the first startup message even if the process dies immediately.
+    gLastFileFlushAt -= kBufferedFileLogFlushInterval;
+  }
   if (gLogFile != nullptr && !gRegisteredExitFlush) {
     std::atexit(flushLogFileAtExit);
     gRegisteredExitFlush = true;
   }
+}
+
+std::string recentLogLines(std::string_view run, std::size_t maxBytes) {
+  const auto path = logPath();
+  if (run.empty() || !maxBytes || path.empty()) {
+    return {};
+  }
+
+  // Sessions can share the same rotating file. Only keep complete records
+  // from the requested launch, even when it crashed during a write.
+  const auto prefix = runPrefix(run);
+  std::string result;
+  for (const auto& file : {path + ".1", path}) {
+    g_autofd int fd = ::open(file.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    struct stat status{};
+    if (fd < 0 || ::fstat(fd, &status) != 0 || !S_ISREG(status.st_mode) || status.st_size <= 0) {
+      continue;
+    }
+    const auto size = std::min(static_cast<std::size_t>(status.st_size), kMaxLogBytes);
+    std::string bytes(size, '\0');
+    const auto count = ::pread(fd, bytes.data(), size, status.st_size - static_cast<off_t>(size));
+    if (count <= 0) {
+      continue;
+    }
+    std::string_view lines(bytes.data(), static_cast<std::size_t>(count));
+    for (auto end = lines.find('\n'); end != std::string_view::npos; end = lines.find('\n')) {
+      const auto line = lines.substr(0, end + 1);
+      if (line.starts_with(prefix)) {
+        result.append(line.substr(prefix.size()));
+      }
+      lines.remove_prefix(line.size());
+    }
+  }
+  if (result.size() > maxBytes) {
+    result.erase(0, result.find('\n', result.size() - maxBytes - 1) + 1);
+  }
+  return result;
 }
 
 namespace detail {

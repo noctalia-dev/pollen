@@ -66,9 +66,13 @@ The lock screen clears unfinished answers after a minute of inactivity or when a
 
 ## Restart Desktop
 
-If Desktop stops repeatedly, Pollen pauses automatic restarts. Choose **Restart** to bring back the bar, launcher and panels. Your apps stay open.
+If Desktop fails three times within a minute, Pollen pauses automatic restarts. Choose **Restart** to bring back the bar, launcher and panels. Your apps stay open.
 
 Choose **Dismiss** or press **Esc** to leave Desktop stopped. To retry later, run `pollen-session --restart-desktop` in a terminal in the same session.
+
+Pollen keeps the three most recent failure reports in `$XDG_STATE_HOME/pollen/crashes/` (usually `~/.local/state/pollen/crashes/`). The newest is `desktop-1.txt`. Each report includes exit details and up to 64 KiB from the end of that run’s log.
+
+Only your account can read these reports. Pollen never uploads them automatically. Check for personal details such as file paths and network names before sharing a report.
 
 ## End your session
 

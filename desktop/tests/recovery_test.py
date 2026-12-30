@@ -1,0 +1,67 @@
+"""Exercise the failure reporter without starting a compositor or Desktop."""
+
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+class Recovery(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.env = dict(HOME=temp.name, XDG_STATE_HOME=str(root / 'state'), XDG_CACHE_HOME=str(root / 'cache'))
+        self.reports = root / 'state/pollen/crashes'
+        self.log = root / 'cache/pollen-desktop/pollen-desktop.log'
+
+    def record(self, pid, success=True):
+        result = subprocess.run([helper, '--record', '100', str(pid), '137', '2'],
+                                env=self.env, capture_output=True, timeout=5)
+        self.assertEqual(result.returncode == 0, success, result.stderr)
+
+    def test_reports(self):
+        # A startup failure can precede log initialization.
+        self.record(1)
+        latest = self.reports / 'desktop-1.txt'
+        self.assertIn('Wait status: 137', latest.read_text())
+        self.assertEqual(stat.S_IMODE(self.reports.stat().st_mode), 0o700)
+        self.log.parent.mkdir(parents=True)
+        self.log.write_bytes(b'[100-4] ' + b'x' * 1023 + b'\n' + (b'[100-4] ' + b'y' * 1023 + b'\n') * 64
+                             + b'[101-4] different launch\n[100-5] different process\n')
+        for pid in (2, 3, 4):
+            self.record(pid)
+        self.assertEqual(len(list(self.reports.iterdir())), 3)
+        for slot, pid in enumerate((4, 3, 2), 1):
+            path = self.reports / f'desktop-{slot}.txt'
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+            header, log = path.read_bytes().split(b'\n\n', 1)
+            self.assertIn(f'PID: {pid}\n'.encode(), header)
+            self.assertEqual(log, (b'y' * 1023 + b'\n') * 64 if pid == 4 else b'')
+
+        before = {path: path.read_bytes() for path in self.reports.iterdir()}
+        (self.reports / 'pending').mkdir()
+        self.record(5, success=False)
+        self.assertEqual(before, {path: path.read_bytes() for path in before})
+
+    def test_symlinks(self):
+        self.reports.parent.mkdir(parents=True)
+        target = self.reports.parent / 'other'
+        target.mkdir()
+        self.reports.symlink_to(target)
+        self.record(1, success=False)
+        self.assertFalse(list(target.iterdir()))
+        self.reports.unlink()
+        self.log.parent.mkdir(parents=True)
+        private = target / 'private'
+        private.write_text('[100-1] private\n')
+        self.log.symlink_to(private)
+        self.record(1)
+        self.assertNotIn('private', (self.reports / 'desktop-1.txt').read_text())
+
+
+if __name__ == '__main__':
+    helper = Path(sys.argv.pop(1))
+    unittest.main()
