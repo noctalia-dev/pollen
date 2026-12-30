@@ -63,6 +63,33 @@ class Recovery(unittest.TestCase):
         self.record(5, success=False)
         self.assertEqual(before, {path: path.read_bytes() for path in before})
 
+    def test_report_privacy(self):
+        self.log.parent.mkdir(parents=True)
+        messages = [
+            'file error /home/alex/Documents/private project',
+            f'avatar {self.env["HOME"]}/private avatar.png',
+            'GET https://private.test/query',
+            'GetSecrets prompt ssid="private network"',
+            'Connect failed for private network: timeout',
+            'Connect dispatch failed for private network: timeout',
+            'ActivateConnection(vpn) failed name=private office path=/network',
+            'google account private-id refresh token lookup failed',
+            'command failed to launch: echo private',
+            'Authorization: Bearer private',
+            '{"access_token":"private"}',
+            'api_token=private',
+            'address private@test.example 192.168.10.1 00:11:22:33:44:55 2001:db8::1',
+            'renderer failed to initialize',
+        ]
+        original = ''.join(f'[100-1] {line}\n' for line in messages)
+        self.log.write_text(original)
+        self.record(1)
+        report = (self.reports / 'desktop-1.txt').read_text()
+        for value in ('private', 'alex', '192.168', '00:11:22', '2001:db8'):
+            self.assertNotIn(value, report)
+        self.assertIn('renderer failed to initialize', report)
+        self.assertEqual(self.log.read_text(), original)
+
     def test_symlinks(self):
         self.reports.parent.mkdir(parents=True)
         target = self.reports.parent / 'other'

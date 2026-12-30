@@ -24,6 +24,17 @@ test('desktop-recovery', find_program('python3'),
   suite: 'desktop',
 )
 
+test('desktop-reports',
+  executable('desktop-reports-test', 'report_test.cpp', '../recovery/report.cpp',
+    _desktop_revision, '../app/build_info.cpp',
+    include_directories: _desktop_test_include,
+    dependencies: toolkit_dep,
+    cpp_args: _desktop_cpp_args,
+    build_by_default: false,
+  ),
+  suite: 'desktop',
+)
+
 test('desktop-gtk-templates', find_program('python3'),
   args: [files('gtk_templates_test.py'), pollen_theme_exe],
   suite: 'desktop',

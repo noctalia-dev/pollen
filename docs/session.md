@@ -74,9 +74,15 @@ If Desktop stops three times within a minute, Pollen pauses automatic restarts. 
 
 To try Desktop with your plugins off, choose **Troubleshooting → Restart without plugins**. Automatic retries keep plugins off. Your saved settings stay intact. Run `pollen-session --restart-desktop` or sign in again to load your plugins.
 
-Pollen keeps the three most recent failure reports in `$XDG_STATE_HOME/pollen/crashes/` (usually `~/.local/state/pollen/crashes/`). The newest is `desktop-1.txt`. Each report includes exit details and up to 64 KiB from the end of that run’s log.
+### Review a failure report
 
-Only your account can read these reports. Pollen never uploads them automatically. Check for personal details such as file paths and network names before sharing a report.
+Choose **Troubleshooting → View reports** or run `pollen-session --reports` in a terminal. You can open the viewer even when Desktop is stopped. Use the arrows to browse reports, newest first.
+
+Choose **Copy** to copy the displayed report or **Save…** to pick a folder. Pollen saves a private text file named `pollen-desktop.txt` and adds a number if the name is taken. If the folder picker is unavailable, you can still copy the text.
+
+Pollen filters common personal details such as home paths, network names and addresses when it creates a report and when it opens older reports. Check the text before sharing it. Apps and plugins can include personal information that the filter misses. Pollen doesn’t upload reports.
+
+Pollen keeps the three most recent reports in `$XDG_STATE_HOME/pollen/crashes/` (usually `~/.local/state/pollen/crashes/`). Only your account can read them. The newest is `desktop-1.txt`. Each report includes exit details and up to 64 KiB from the end of that run’s log.
 
 ## End your session
 

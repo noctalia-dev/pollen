@@ -255,6 +255,7 @@ _toolkit_sources = files(
   'util/clamp.cpp',
   'util/string_utils.cpp',
   'util/uri.cpp',
+  'wayland/clipboard.cpp',
   'wayland/popup_surface.cpp',
   'wayland/subsurface.cpp',
   'wayland/surface.cpp',

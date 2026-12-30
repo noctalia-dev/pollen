@@ -7,17 +7,22 @@ class Button;
 namespace pollen::desktop::recovery {
 
   enum class Problem { Stopped, StoppedWithoutPlugins, Unresponsive };
-  enum class Choice { Waiting, Restart, RestartWithoutPlugins, Dismiss };
+  enum class Choice { Waiting, Restart, RestartWithoutPlugins, Reports, Dismiss };
 
   bool askToRestart();
 
-  class Dialog final : public prompt::Panel {
+  class RecoveryPanel : public prompt::Panel {
+  protected:
+    RecoveryPanel(WaylandConnection& connection, LayerSurfaceConfig config);
+    void keyboard(const KeyboardEvent& event) override;
+  };
+
+  class Dialog final : public RecoveryPanel {
   public:
     Dialog(WaylandConnection& connection, Problem problem);
     [[nodiscard]] Choice choice() const { return m_choice; }
 
   private:
-    void keyboard(const KeyboardEvent& event) override;
     void close() override { m_choice = Choice::Dismiss; }
 
     Button* m_troubleshooting = nullptr;

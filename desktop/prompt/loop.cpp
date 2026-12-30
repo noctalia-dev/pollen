@@ -2,6 +2,7 @@
 
 #include "core/deferred_call.h"
 #include "core/glib_poll_source.h"
+#include "core/poll_source.h"
 #include "core/timer_manager.h"
 #include "umbriel-ipc/event_connection.h"
 #include "wayland/surface.h"
@@ -16,7 +17,8 @@
 
 namespace pollen::desktop::prompt {
   void
-  run(WaylandConnection& connection, const std::function<bool()>& keepRunning, umbriel::ipc::EventConnection* events) {
+  run(WaylandConnection& connection, const std::function<bool()>& keepRunning, umbriel::ipc::EventConnection* events,
+      PollSource* extra) {
     auto* display = connection.display();
     GlibPollSource glib;
     std::vector<pollfd> fds;
@@ -39,12 +41,13 @@ namespace pollen::desktop::prompt {
       if (events) {
         fds.push_back({events->fd(), POLLIN, 0});
       }
+      const auto extraStart = extra ? extra->addPollFds(fds) : 0;
       // Registration, request cancellation and authentication all dispatch on the default context.
       const auto glibStart = glib.addPollFds(fds);
       int timeout = glib.pollTimeoutMs();
       for (int delay :
            {TimerManager::instance().pollTimeoutMs(), connection.repeatPollTimeoutMs(),
-            events ? events->pollTimeoutMs() : -1}) {
+            events ? events->pollTimeoutMs() : -1, extra ? extra->pollTimeoutMs() : -1}) {
         if (delay >= 0 && (timeout < 0 || delay < timeout)) {
           timeout = delay;
         }
@@ -85,6 +88,9 @@ namespace pollen::desktop::prompt {
       // Process lock transitions before handling new requests or dispatching queued keyboard input.
       if (events) {
         events->dispatch(fds[2].revents);
+      }
+      if (extra) {
+        extra->dispatch(fds, extraStart);
       }
       glib.dispatch(fds, glibStart);
     }

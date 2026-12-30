@@ -44,7 +44,8 @@ namespace pollen::desktop::recovery {
     return !responded && dialog.choice() == Choice::Restart;
   }
 
-  Dialog::Dialog(WaylandConnection& connection, Problem problem) : Panel(connection, kRecoveryPanel) {
+  RecoveryPanel::RecoveryPanel(WaylandConnection& connection, LayerSurfaceConfig config)
+      : Panel(connection, std::move(config)) {
     // Desktop may have crashed while loading a plugin or applying a user theme.
     i18n::Service::instance().init();
     const auto* colors = theme::findBuiltinPalette("Pollen");
@@ -55,6 +56,9 @@ namespace pollen::desktop::recovery {
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return !mods && KeySymbol::isEnterOrSpace(key);
     });
+  }
+
+  Dialog::Dialog(WaylandConnection& connection, Problem problem) : RecoveryPanel(connection, kRecoveryPanel) {
     const bool frozen = problem == Problem::Unresponsive;
     auto root = ui::column(
         {.align = FlexAlign::Stretch,
@@ -154,11 +158,22 @@ namespace pollen::desktop::recovery {
                    .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                    .maxLines = 5}
               ),
-              ui::button(
-                  {.text = i18n::tr("recovery.restart-without-plugins"),
-                   .controlHeight = 36.F,
-                   .variant = ButtonVariant::Outline,
-                   .onClick = [this] { m_choice = Choice::RestartWithoutPlugins; }}
+              ui::row(
+                  {.align = FlexAlign::Center, .gap = Style::spaceSm},
+                  ui::button(
+                      {.text = i18n::tr("recovery.restart-without-plugins"),
+                       .controlHeight = 36.F,
+                       .variant = ButtonVariant::Outline,
+                       .onClick = [this] { m_choice = Choice::RestartWithoutPlugins; }}
+                  ),
+                  ui::spacer(),
+                  ui::button(
+                      {.text = i18n::tr("recovery.view-reports"),
+                       .glyph = "file-text",
+                       .controlHeight = 36.F,
+                       .variant = ButtonVariant::Ghost,
+                       .onClick = [this] { m_choice = Choice::Reports; }}
+                  )
               )
           )
       );
@@ -166,14 +181,14 @@ namespace pollen::desktop::recovery {
     show(std::move(root), primary->inputArea(), kRecoveryPanel.width);
   }
 
-  void Dialog::keyboard(const KeyboardEvent& event) {
+  void RecoveryPanel::keyboard(const KeyboardEvent& event) {
     if (!event.pressed || event.repeat || event.preedit) {
       return;
     }
     if (KeySymbol::isTab(event.sym) && (event.modifiers == 0 || event.modifiers == KeyMod::Shift)) {
       m_input.cycleTabFocus(event.modifiers == KeyMod::Shift || event.sym == XKB_KEY_ISO_Left_Tab);
     } else if (event.modifiers == 0 && KeySymbol::isEscape(event.sym)) {
-      m_choice = Choice::Dismiss;
+      close();
     } else if (event.modifiers == 0 && KeySymbol::isEnterOrSpace(event.sym)) {
       m_input.keyEvent(event.sym, event.utf32, event.modifiers, true);
     }

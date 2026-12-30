@@ -211,6 +211,9 @@ fi
 if [ "$#" -eq 1 ] && [ "$1" = --restart-desktop ]; then
   exec "$recovery" --restart
 fi
+if [ "$#" -eq 1 ] && [ "$1" = @POLLEN_DESKTOP_REPORTS@ ]; then
+  exec "$recovery" "$1"
+fi
 
 # The launcher reenters here with the login profile loaded.
 [ "$#" -eq 2 ] || exit 2

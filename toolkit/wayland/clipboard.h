@@ -12,6 +12,8 @@
 class WaylandConnection;
 
 namespace pollen {
+  // Register this extension with the application's poll loop. As with other
+  // Wayland data sources, a recipient can close the pipe early (SIGPIPE).
   class Clipboard final : public WaylandExtension, public TextClipboard, public PollSource {
   public:
     explicit Clipboard(WaylandConnection& connection) : m_connection(connection) {}
