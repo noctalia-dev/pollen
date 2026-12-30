@@ -1,5 +1,6 @@
 #include "app/build_info.h"
 #include "app/shell_identity.h"
+#include "recovery/controller.h"
 #include "recovery/diagnostics.h"
 #include "recovery/report.h"
 #include "test_check.h"
@@ -16,6 +17,37 @@
 namespace {
   namespace fs = std::filesystem;
   using namespace pollen::desktop::recovery;
+
+  void testRecoveryLifecycle(const fs::path& runtime) {
+    fs::create_directory(runtime);
+    TEST_CHECK(setenv("XDG_RUNTIME_DIR", runtime.c_str(), 1) == 0);
+    TEST_CHECK(setenv("POLLEN_DESKTOP_LOG_RUN", "invalid", 1) == 0);
+    TEST_CHECK(setenv("POLLEN_DESKTOP_SKIP_PLUGINS", "1", 1) == 0);
+    TEST_CHECK(setenv("POLLEN_DESKTOP_RECOVERY", "/unused", 1) == 0);
+    {
+      RecoveryController standalone;
+      TEST_CHECK(!standalone.skipPlugins() && fs::is_empty(runtime));
+      TEST_CHECK(!std::getenv("POLLEN_DESKTOP_LOG_RUN"));
+      TEST_CHECK(!std::getenv("POLLEN_DESKTOP_SKIP_PLUGINS"));
+      TEST_CHECK(!std::getenv("POLLEN_DESKTOP_RECOVERY"));
+    }
+
+    TEST_CHECK(setenv("POLLEN_DESKTOP_LOG_RUN", "100", 1) == 0);
+    TEST_CHECK(setenv("POLLEN_DESKTOP_SKIP_PLUGINS", "1", 1) == 0);
+    {
+      RecoveryController failed;
+      TEST_CHECK(failed.skipPlugins());
+      failed.stopMonitoring();
+      TEST_CHECK(failed.finish(EXIT_FAILURE) == EXIT_FAILURE);
+    }
+    TEST_CHECK(takeDiagnostics(logRun("100", getpid()), EXIT_FAILURE).contains("Plugins: Temporarily disabled"));
+
+    TEST_CHECK(setenv("POLLEN_DESKTOP_LOG_RUN", "101", 1) == 0);
+    RecoveryController clean;
+    TEST_CHECK(!clean.skipPlugins() && !fs::is_empty(runtime));
+    TEST_CHECK(clean.finish(EXIT_SUCCESS) == EXIT_SUCCESS);
+    TEST_CHECK(fs::is_empty(runtime));
+  }
 
   void testRunDiagnostics(const fs::path& runtime) {
     fs::create_directory(runtime);
@@ -49,10 +81,6 @@ namespace {
     }
     const auto unrelated = takeDiagnostics(run, 137);
     TEST_CHECK(!unrelated.contains("Restart requested") && unrelated.contains("Waiting for events"));
-    {
-      RunDiagnostics diagnostics(run, false);
-      diagnostics.discard();
-    }
     TEST_CHECK(fs::is_empty(runtime));
 
     // Ignore a replaced file, even one the right size.
@@ -86,6 +114,8 @@ int main() {
   g_autofree char* temp = g_dir_make_tmp("pollen-reports-XXXXXX", nullptr);
   TEST_CHECK(temp);
   TEST_CHECK(setenv("POLLEN_DESKTOP_STATE_HOME", temp, 1) == 0);
+  TEST_CHECK(setenv("XDG_CACHE_HOME", temp, 1) == 0);
+  testRecoveryLifecycle(fs::path(temp) / "controller");
   testRunDiagnostics(fs::path(temp) / "runtime");
   const auto dir = fs::path(temp) / "pollen/crashes";
   auto reports = readReports();

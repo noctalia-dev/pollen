@@ -25,7 +25,7 @@ test('desktop-recovery', find_program('python3'),
 )
 
 test('desktop-reports',
-  executable('desktop-reports-test', 'report_test.cpp', '../recovery/report.cpp', '../recovery/diagnostics.cpp',
+  executable('desktop-reports-test', 'report_test.cpp', '../recovery/report.cpp', _desktop_recovery_sources,
     _desktop_revision, '../app/build_info.cpp',
     include_directories: _desktop_test_include,
     dependencies: toolkit_dep,

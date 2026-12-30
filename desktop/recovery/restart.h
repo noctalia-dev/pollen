@@ -26,6 +26,5 @@ namespace pollen::desktop::recovery {
   };
 
   void requestRestart();
-  [[nodiscard]] bool takeSkipPlugins();
 
 } // namespace pollen::desktop::recovery

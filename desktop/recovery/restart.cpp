@@ -1,7 +1,5 @@
 #include "recovery/restart.h"
 
-#include "core/application_identity.h"
-
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
@@ -9,7 +7,6 @@
 #include <format>
 #include <glib/gstdio.h>
 #include <stdexcept>
-#include <string_view>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -87,11 +84,4 @@ namespace pollen::desktop::recovery {
     }
   }
 
-  bool takeSkipPlugins() {
-    const auto name = applicationEnvVar("SKIP_PLUGINS");
-    const char* value = std::getenv(name.c_str());
-    const bool skip = value && std::string_view(value) == "1";
-    ::unsetenv(name.c_str());
-    return skip;
-  }
 } // namespace pollen::desktop::recovery

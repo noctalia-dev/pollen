@@ -2,13 +2,7 @@
 #include "app/shell_library.h"
 #include "cli/desktop.h"
 #include "config/file_lock.h"
-#include "core/application_identity.h"
-#include "core/log.h"
-#include "pollen_recovery.h"
-#include "recovery/diagnostics.h"
-#include "recovery/heartbeat.h"
-#include "recovery/report.h"
-#include "recovery/restart.h"
+#include "recovery/controller.h"
 #include "scripting/plugin_registry.h"
 
 #include <chrono>
@@ -17,7 +11,6 @@
 #include <filesystem>
 #include <print>
 #include <string>
-#include <unistd.h>
 #ifdef POLLEN_USE_JEMALLOC
 #include <jemalloc/jemalloc.h>
 #elifdef __GLIBC__
@@ -58,31 +51,11 @@ int main(int argc, char* argv[]) {
     std::println(stderr, "pollen-desktop is already running in this Wayland session");
     return 1;
   }
-  const auto logRunVariable = applicationEnvVar("LOG_RUN");
-  const char* start = std::getenv(logRunVariable.c_str());
-  const auto run = pollen::desktop::recovery::logRun(start ? start : "", getpid());
-  initLogFile(run);
-  unsetenv(logRunVariable.c_str());
-  if (pollen::desktop::recovery::takeSkipPlugins() && !run.empty()) {
+  pollen::desktop::recovery::RecoveryController recovery;
+  if (recovery.skipPlugins()) {
     scripting::PluginRegistry::instance().disableForRun();
   }
-  const auto helperVariable = applicationEnvVar("RECOVERY");
-  const char* helper = std::getenv(helperVariable.c_str());
-  const std::string recoveryProgram = helper ? helper : "";
-  unsetenv(helperVariable.c_str());
-  pollen::desktop::recovery::RunDiagnostics diagnostics(run, scripting::PluginRegistry::instance().disabled());
-  int status = EXIT_FAILURE;
-  {
-    Application app;
-    pollen::desktop::recovery::Heartbeat heartbeat;
-    status = app.run(!run.empty(), diagnostics, [&] {
-      if (!run.empty() && !recoveryProgram.empty()) {
-        heartbeat.start(recoveryProgram, diagnostics);
-      }
-    });
-  }
-  if (status == EXIT_SUCCESS || status == POLLEN_RESTART_DESKTOP) {
-    diagnostics.discard();
-  }
-  return status;
+  // Keep the run snapshot until Application has finished tearing down.
+  const int status = Application(recovery).run();
+  return recovery.finish(status);
 }

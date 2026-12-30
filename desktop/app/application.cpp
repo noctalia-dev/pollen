@@ -33,7 +33,7 @@
 #include "pipewire/pipewire_spectrum.h"
 #include "pipewire/pipewire_spectrum_poll_source.h"
 #include "pipewire/wireplumber_mixer.h"
-#include "pollen_recovery.h"
+#include "recovery/controller.h"
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_registry.h"
 #include "scripting/plugin_runtime_context.h"
@@ -97,8 +97,8 @@ namespace {
   }
 } // namespace
 
-Application::Application()
-    : m_lockKeysService(m_wayland),
+Application::Application(pollen::desktop::recovery::RecoveryController& recovery)
+    : m_recovery(recovery), m_lockKeysService(m_wayland),
       m_calendarService(m_configService, m_httpClient, m_secretStore, m_storageKeyProvider, &m_notificationManager),
       m_gammaService(m_wayland), m_locationService(m_configService, m_httpClient),
       m_weatherService(m_configService, m_httpClient) {
@@ -132,6 +132,7 @@ Application::Application()
 }
 
 Application::~Application() {
+  m_recovery.stopMonitoring();
   m_scriptApi.setReaders({});
   ColorPickerDialog::setPresenter(nullptr);
   GlyphPickerDialog::setPresenter(nullptr);
@@ -148,10 +149,7 @@ Application::~Application() {
   notify::setInstance(nullptr);
 }
 
-int Application::run(
-    bool supervised, pollen::desktop::recovery::RunDiagnostics& diagnostics,
-    const std::function<void()>& startupReadyCallback
-) {
+int Application::run() {
   initLogLevelFromEnvironment();
   kLog.info("pollen-desktop {}", pollen::desktop::build_info::displayVersion());
   // Claim the tray watcher name first. The tray UI itself is wired up later.
@@ -207,16 +205,7 @@ int Application::run(
     m_pluginManager.setOnEnabled([this](std::string_view pluginId) { m_pluginServiceHost.enablePlugin(pluginId); });
   });
   runStartupPhase("initIpc", [this] { initIpc(); });
-  if (supervised) {
-    try {
-      m_restartListener.emplace([this] {
-        m_restartRequested = true;
-        s_shutdownRequested = true;
-      });
-    } catch (const std::exception& e) {
-      kLog.warn("Manual Desktop restart unavailable: {}", e.what());
-    }
-  }
+  m_recovery.listenForRestart([] { s_shutdownRequested = true; });
   runStartupPhase("buildPollSources", [this] { (void)buildPollSources(); });
 
   runStartupPhase("startup hooks", [this] {
@@ -241,13 +230,8 @@ int Application::run(
 
   m_mainLoop = std::make_unique<MainLoop>(m_wayland, m_bar, [this] { return currentPollSources(); });
   SettingsLauncher::openWelcome(m_configService);
-  if (startupReadyCallback) {
-    startupReadyCallback();
-  }
-  m_mainLoop->run(diagnostics);
+  m_recovery.startMonitoring();
+  m_mainLoop->run(m_recovery.diagnostics());
   kLog.info("shutdown");
-  if (m_graphicsRecoveryAttempts >= kMaxGraphicsRecoveryAttempts) {
-    return EXIT_FAILURE;
-  }
-  return m_restartRequested ? POLLEN_RESTART_DESKTOP : EXIT_SUCCESS;
+  return m_graphicsRecoveryAttempts >= kMaxGraphicsRecoveryAttempts ? EXIT_FAILURE : EXIT_SUCCESS;
 }

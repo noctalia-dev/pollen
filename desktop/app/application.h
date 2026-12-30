@@ -31,7 +31,6 @@
 #include "net/http_client_poll_source.h"
 #include "notification/notification_manager.h"
 #include "recording/recorder_service.h"
-#include "recovery/restart.h"
 #include "render/codecs/thumbnail_service.h"
 #include "render/core/async_texture_cache.h"
 #include "render/core/shared_texture_cache.h"
@@ -97,13 +96,12 @@
 
 #include <atomic>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
 
 namespace pollen::desktop::recovery {
-  class RunDiagnostics;
+  class RecoveryController;
 }
 
 class LauncherPanel;
@@ -145,12 +143,10 @@ class UPowerService;
 
 class Application {
 public:
-  Application();
+  explicit Application(pollen::desktop::recovery::RecoveryController& recovery);
   ~Application();
 
-  [[nodiscard]] int
-  run(bool supervised, pollen::desktop::recovery::RunDiagnostics& diagnostics,
-      const std::function<void()>& startupReadyCallback = {});
+  [[nodiscard]] int run();
 
   // Public for signal handler
   static std::atomic<bool> s_shutdownRequested;
@@ -213,6 +209,7 @@ private:
   std::vector<PollSource*> currentPollSources();
   std::vector<PollSource*> buildPollSources();
 
+  pollen::desktop::recovery::RecoveryController& m_recovery;
   WaylandConnection m_wayland;
   umbriel::DesktopState m_desktopState{m_wayland};
   umbriel::EventStream m_umbrielEvents{m_desktopState};
@@ -343,8 +340,6 @@ private:
   GlyphPickerDialogPopup m_glyphPickerDialogPopup;
 
   // Poll sources (must outlive MainLoop)
-  std::optional<pollen::desktop::recovery::RestartListener> m_restartListener;
-  bool m_restartRequested = false;
   std::unique_ptr<SessionBusPollSource> m_busPollSource;
   std::unique_ptr<SystemBusPollSource> m_systemBusPollSource;
   NotificationPollSource m_notificationPollSource{m_notificationManager};

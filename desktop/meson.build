@@ -657,6 +657,13 @@ endif
 
 configure_file(output: 'pollen_recovery.h', configuration: desktop_recovery_codes)
 
+_desktop_recovery_sources = files(
+  'recovery/controller.cpp',
+  'recovery/diagnostics.cpp',
+  'recovery/heartbeat.cpp',
+  'recovery/restart.cpp',
+)
+
 _desktop_recovery = executable('pollen-desktop-recovery',
   _desktop_revision,
   'app/build_info.cpp',
@@ -712,6 +719,7 @@ _desktop_dependencies = [
 pollen_desktop_exe = executable('pollen-desktop',
   login_client,
   _desktop_revision,
+  _desktop_recovery_sources,
   files(
     'app/application.cpp',
     'theme/login_sync.cpp',
@@ -730,9 +738,6 @@ pollen_desktop_exe = executable('pollen-desktop',
     'app/xdg_paths.cpp',
     'cli/desktop.cpp',
     'main.cpp',
-    'recovery/diagnostics.cpp',
-    'recovery/heartbeat.cpp',
-    'recovery/restart.cpp',
     'system/xdg_autostart.cpp',
   ),
   desktop_protocol_headers,

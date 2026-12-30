@@ -7,6 +7,7 @@
 #include "pipewire/pipewire_poll_source.h"
 #include "pipewire/pipewire_spectrum_poll_source.h"
 #include "pipewire/wireplumber_mixer.h"
+#include "recovery/controller.h"
 #include "shell/wayland/capture_globals.h"
 #include "shell/wayland/file_drag.h"
 #include "system/brightness/brightness_poll_source.h"
@@ -14,8 +15,8 @@
 
 std::vector<PollSource*> Application::currentPollSources() {
   std::vector<PollSource*> sources;
-  if (m_restartListener) {
-    sources.push_back(&*m_restartListener);
+  if (auto* restart = m_recovery.restartSource()) {
+    sources.push_back(restart);
   }
   if (m_busPollSource != nullptr) {
     sources.push_back(m_busPollSource.get());

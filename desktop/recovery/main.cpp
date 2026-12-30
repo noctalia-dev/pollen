@@ -2,6 +2,7 @@
 #include "pollen_recovery.h"
 #include "prompt/loop.h"
 #include "recovery/dialog.h"
+#include "recovery/environment.h"
 #include "recovery/report.h"
 #include "recovery/restart.h"
 #include "recovery/viewer.h"
