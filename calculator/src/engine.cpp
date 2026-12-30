@@ -1,6 +1,6 @@
 #include "engine.h"
 
-#include "operators.h"
+#include "expression/operators.h"
 #include "programmer/expression.h"
 
 #include <libqalculate/BuiltinFunctions.h>

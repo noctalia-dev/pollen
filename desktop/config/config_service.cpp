@@ -28,6 +28,7 @@
 #include "notification/notification_manager.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/config_keys.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/gtk.h"
@@ -68,6 +69,7 @@
 #include <variant>
 #include <vector>
 
+namespace wire = pollen::desktop::ipc;
 namespace schema = pollen::desktop::config::schema;
 
 namespace {
@@ -548,31 +550,27 @@ bool ConfigService::matchesKeybind(KeybindAction action, std::uint32_t sym, std:
 }
 
 void ConfigService::registerIpc(IpcService& ipc, const UPowerService* upower) {
-  ipc.bindRequest(pollen::desktop::ipc::cmd::configDump, [this, upower](const nlohmann::json&) -> IpcService::Result {
+  ipc.bindRequest(wire::cmd::configDump, [this, upower](const nlohmann::json&) -> IpcService::Result {
     return configDumpJson(upower);
   });
 
-  ipc.bindRequest(pollen::desktop::ipc::cmd::iconTheme, [this](const nlohmann::json&) -> IpcService::Result {
-    return iconTheme();
-  });
+  ipc.bindRequest(wire::cmd::iconTheme, [this](const nlohmann::json&) -> IpcService::Result { return iconTheme(); });
 
-  ipc.bindRequest(
-      pollen::desktop::ipc::cmd::configOverrides, [this](const nlohmann::json& request) -> IpcService::Result {
-        const auto unsetAll = request.find("unset_all");
-        if (unsetAll != request.end() && !unsetAll->is_boolean()) {
-          return std::unexpected("'unset_all' must be a boolean");
-        }
-        const nlohmann::json empty;
-        return applyOverridesJson(
-            request.contains("set") ? request["set"] : empty, request.contains("unset") ? request["unset"] : empty,
-            unsetAll != request.end() && unsetAll->get<bool>()
-        );
-      }
-  );
+  ipc.bindRequest(wire::cmd::configOverrides, [this](const nlohmann::json& request) -> IpcService::Result {
+    const auto unsetAll = request.find("unset_all");
+    if (unsetAll != request.end() && !unsetAll->is_boolean()) {
+      return std::unexpected("'unset_all' must be a boolean");
+    }
+    const nlohmann::json empty;
+    return applyOverridesJson(
+        request.contains("set") ? request["set"] : empty, request.contains("unset") ? request["unset"] : empty,
+        unsetAll != request.end() && unsetAll->get<bool>()
+    );
+  });
 
   ipc.bind(pollen::desktop::cli::msg::configReload, [this](const IpcService::Args&) -> IpcService::Result {
     forceReload();
-    return nlohmann::json{{"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)}};
+    return nlohmann::json{{wire::configKey::effective, pollen::desktop::config::tomlTableToJson(*m_configTable)}};
   });
 
   ipc.bind(pollen::desktop::cli::msg::configGet, [this](const IpcService::Args& args) -> IpcService::Result {
@@ -604,7 +602,7 @@ void ConfigService::registerIpc(IpcService& ipc, const UPowerService* upower) {
 
 namespace {
   nlohmann::json homeControlsJson(const Config& config) {
-    namespace home = pollen::desktop::ipc::control_center;
+    namespace home = wire::control_center;
     auto controls = nlohmann::json::array();
     for (const auto& entry : ControlRegistry::catalog(config)) {
       controls.push_back({
@@ -780,7 +778,7 @@ namespace {
           {"capabilities", {{"text", caps.text}, {"icon", caps.icon}, {"actions", caps.actions}}},
       };
       if (!widget.detailField.empty()) {
-        row[pollen::desktop::ipc::kWidgetDetail] = widget.detailField;
+        row[wire::kWidgetDetail] = widget.detailField;
       }
       row["fields"] = std::move(fields);
       if (cacheable) {
@@ -816,7 +814,7 @@ namespace {
     return result;
   }
 
-  namespace actions = pollen::desktop::ipc::widget_actions;
+  namespace actions = wire::widget_actions;
 
   nlohmann::json widgetActionsJson(const Config& config, const std::vector<settings::WidgetTypeInfo>& widgets) {
     using namespace pollen::desktop::bar;
@@ -865,7 +863,7 @@ namespace {
     for (const auto& binding : emptySpaceGestureDefaults()) {
       emptySpace[gestureConfigKey(binding.gesture)] = binding.action;
     }
-    types[pollen::desktop::ipc::kEmptySpace] = {
+    types[wire::kEmptySpace] = {
         {actions::defaults, std::move(emptySpace)}, {actions::reserved, nlohmann::json::array()}
     };
     auto result = instanceActionsJson(config);
@@ -919,27 +917,26 @@ namespace {
 } // namespace
 
 nlohmann::json ConfigService::configDumpJson(const UPowerService* upower) const {
-  namespace fonts = pollen::desktop::ipc::fonts;
   const auto widgetTypes = settings::widgetTypes();
   auto mergeResult =
       pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
   nlohmann::json dump{
-      {"base", pollen::desktop::config::tomlTableToJson(mergeResult.merged)},
-      {"overrides", pollen::desktop::config::tomlTableToJson(m_overridesTable)},
-      {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
-      {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
+      {wire::configKey::base, pollen::desktop::config::tomlTableToJson(mergeResult.merged)},
+      {wire::configKey::overrides, pollen::desktop::config::tomlTableToJson(m_overridesTable)},
+      {wire::configKey::effective, pollen::desktop::config::tomlTableToJson(*m_configTable)},
+      {wire::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
       {actions::root, widgetActionsJson(m_config, widgetTypes)},
-      {"overrides_path", m_overridesPath},
+      {wire::configKey::overridesPath, m_overridesPath},
       {"wallpaper_path", m_wallpaperState.palettePath()},
-      {pollen::desktop::ipc::gtk::systemIconTheme, m_systemIconTheme},
-      {fonts::system, {{fonts::family, m_systemFonts.regular}, {fonts::monospace, m_systemFonts.monospace}}},
-      {pollen::desktop::ipc::control_center::kControls, homeControlsJson(m_config)},
+      {wire::gtk::systemIconTheme, m_systemIconTheme},
+      {wire::fonts::system,
+       {{wire::fonts::family, m_systemFonts.regular}, {wire::fonts::monospace, m_systemFonts.monospace}}},
+      {wire::control_center::kControls, homeControlsJson(m_config)},
   };
   Config baseline;
   try {
     pollen::desktop::config::parseConfigTable(mergeResult.merged, baseline, false, false);
-    dump[pollen::desktop::ipc::kBarBaseline] =
-        pollen::desktop::config::tomlTableToJson(config_export::serializeBars(baseline));
+    dump[wire::kBarBaseline] = pollen::desktop::config::tomlTableToJson(config_export::serializeBars(baseline));
   } catch (const std::exception& e) {
     kLog.warn("cannot resolve bar settings before overrides: {}", e.what());
   }
@@ -989,9 +986,9 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
     return std::unexpected(std::move(result.error()));
   }
   return nlohmann::json{
-      {"overrides", pollen::desktop::config::tomlTableToJson(m_overridesTable)},
-      {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
-      {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
+      {wire::configKey::overrides, pollen::desktop::config::tomlTableToJson(m_overridesTable)},
+      {wire::configKey::effective, pollen::desktop::config::tomlTableToJson(*m_configTable)},
+      {wire::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
       {actions::root, pollen::desktop::bar::instanceActionsJson(m_config)},
   };
 }

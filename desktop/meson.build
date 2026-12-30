@@ -629,8 +629,10 @@ subdir('shell')
 # The calculator's libqalculate side, loaded by MathProvider only while the launcher calculates (launcher/calc_engine.h).
 # It installs in the desktop's own private directory: the toolkit's may belong to a separately installed package.
 _desktop_module_dir = get_option('prefix') / get_option('libdir') / 'pollen-desktop'
-_desktop_calc_module = shared_module('pollen-calc',
+# Keep the private filename while reserving the pollen-calc target for the app.
+_desktop_calc_module = shared_module('calc',
   'launcher/calc_engine.cpp',
+  name_prefix: 'libpollen-',
   include_directories: _desktop_include,
   dependencies: _desktop_qalculate_dep,
   cpp_args: pollen_cpp_args,

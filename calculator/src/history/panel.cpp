@@ -6,6 +6,20 @@
 #include "util/file_utils.h"
 
 namespace calc {
+  namespace {
+    struct ContextLabel {
+      std::string operator()(std::monostate) const { return {}; }
+      std::string operator()(Angle angle) const { return angle == Angle::Degrees ? "Deg · " : "Rad · "; }
+      std::string operator()(programmer::Format format) const {
+        return std::string(programmer::name(format.base))
+            + " · "
+            + (format.isSigned ? "i" : "u")
+            + std::to_string(format.bits)
+            + " · ";
+      }
+    };
+  } // namespace
+
   HistoryPanel::HistoryPanel() : m_history(FileUtils::stateDir()) {}
 
   std::unique_ptr<Flex> HistoryPanel::build(std::function<void(const std::string&)> recall) {
@@ -95,25 +109,14 @@ namespace calc {
     while (!rows.children().empty()) {
       rows.removeChild(rows.children().back().get());
     }
-    for (const auto& [expression, answer, angle, format] : entries) {
-      std::string prefix;
-      if (angle) {
-        prefix = *angle == Angle::Degrees ? "Deg · " : "Rad · ";
-      }
-      if (format) {
-        prefix = std::string(programmer::name(format->base))
-            + " · "
-            + (format->isSigned ? "i" : "u")
-            + std::to_string(format->bits)
-            + " · ";
-      }
+    for (const auto& [expression, answer, context] : entries) {
       Label* formula = nullptr;
       Label* result = nullptr;
       auto item = ui::column(
           {.align = FlexAlign::Stretch, .gap = 4.F, .paddingV = 9.F, .paddingH = 12.F, .styleRadius = Style::radiusLg},
           ui::label(
               {.out = &formula,
-               .text = prefix + expression,
+               .text = std::visit(ContextLabel{}, context) + expression,
                .font = {.size = Style::fontSizeBody},
                .maxLines = 1,
                .textAlign = TextAlign::End,

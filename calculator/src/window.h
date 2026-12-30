@@ -2,8 +2,10 @@
 
 #include "core/timer_manager.h"
 #include "evaluator.h"
+#include "expression/editor.h"
 #include "history/panel.h"
 #include "keypad.h"
+#include "memory_bar.h"
 #include "mode_picker.h"
 #include "programmer/panel.h"
 #include "render/animation/animation_manager.h"
@@ -12,7 +14,7 @@
 #include "ui/window_controls.h"
 #include "wayland/toplevel_surface.h"
 
-#include <array>
+#include <map>
 
 class Box;
 class Flex;
@@ -45,17 +47,13 @@ namespace calc {
     bool acceptInsertion(std::string_view text);
     void switchMode(Mode mode);
     void openScientific();
-    void applyFunction(const std::string& key);
     void build();
     void prepare(bool layout);
     void press(const std::string& key);
     void toggleHistory();
-    void updateMemory(MemoryAction action);
-    void memoryChanged(Result result);
     void recall(std::string value, bool replace = false);
     void resumeEditing();
     void showAnswer();
-    void negate();
     void changed(const std::string& expression, DraftRef id = {});
     void submit();
     void evaluated(Result result);
@@ -85,10 +83,7 @@ namespace calc {
     Flex* m_panel = nullptr;
     bool m_historyOpen = false;
     bool m_sideBySide = false;
-    Label* m_memoryLabel = nullptr;
-    std::array<Button*, 5> m_memoryKeys{};
-    std::optional<Answer> m_memory;
-    bool m_memoryBusy = false;
+    MemoryBar m_memory;
     Keypad m_keypad;
     ModePicker m_modes;
     Segmented* m_angles = nullptr;
@@ -97,14 +92,12 @@ namespace calc {
       std::string expression;
       DraftRef id;
     };
-    std::array<Draft, 3> m_drafts;
+    std::map<Mode, Draft> m_drafts;
     DraftRef m_draftId;
-    Mode m_mode = Mode::Basic;
     programmer::Panel m_programmer;
     Button* m_openScientific = nullptr;
     Button* m_dismiss = nullptr;
     std::string m_offer;
-    std::size_t m_ansPrefix = 0;
     Timer m_debounce;
     Timer m_copied;
     enum class State { Editing, Submitting, Accepted };
@@ -113,6 +106,6 @@ namespace calc {
     std::string m_text = "0";
     bool m_error = false;
     Evaluator m_evaluator;
-    std::string m_decimal;
+    ExpressionEditor m_editor;
   };
 } // namespace calc

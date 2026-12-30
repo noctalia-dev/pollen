@@ -2,7 +2,7 @@
 
 #include "core/input/key_chord.h"
 #include "core/input/key_symbols.h"
-#include "expression_input.h"
+#include "expression/input.h"
 #include "i18n/i18n.h"
 #include "text_fit.h"
 #include "ui/builders.h"

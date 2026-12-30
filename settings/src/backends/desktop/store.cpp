@@ -6,6 +6,7 @@
 #include "core/log.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/config_keys.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/dock.h"
 #include "pollen-desktop-ipc/fonts.h"
@@ -183,16 +184,16 @@ namespace pollen::desktop {
     }
     const auto& fonts = lookup(*result, ipc::fonts::system);
     return Snapshot{
-        .path = result->at("overrides_path").get<std::string>(),
+        .path = result->at(ipc::configKey::overridesPath).get<std::string>(),
         .wallpaper = result->value("wallpaper_path", ""),
         .systemIconTheme = result->value(ipc::gtk::systemIconTheme, ""),
         .systemFonts = fonts.is_object()
             ? text::
                   FontFamilies{fonts.value(ipc::fonts::family, "sans-serif"), fonts.value(ipc::fonts::monospace, "monospace")}
             : text::FontFamilies{},
-        .base = std::move(result->at("base")),
-        .overrides = std::move(result->at("overrides")),
-        .effective = std::move(result->at("effective")),
+        .base = std::move(result->at(ipc::configKey::base)),
+        .overrides = std::move(result->at(ipc::configKey::overrides)),
+        .effective = std::move(result->at(ipc::configKey::effective)),
         .palette = themePalette(m_socket),
         .magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]),
         .widgetTypes = std::move((*result)["widget_types"]),
@@ -350,8 +351,8 @@ namespace pollen::desktop {
             if (!result) {
               return std::unexpected(result.error());
             }
-            current->overrides = std::move(result->at("overrides"));
-            current->effective = std::move(result->at("effective"));
+            current->overrides = std::move(result->at(ipc::configKey::overrides));
+            current->effective = std::move(result->at(ipc::configKey::effective));
             current->magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]);
             for (const auto* key : {ipc::widget_actions::instances, ipc::widget_actions::monitors}) {
               auto& defaults = (*result)[ipc::widget_actions::root][key];

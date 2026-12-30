@@ -3,10 +3,10 @@
 #include "core/input/key_chord.h"
 #include "core/input/key_symbols.h"
 #include "core/text_clipboard.h"
+#include "expression/input.h"
 #include "i18n/i18n.h"
 #include "programmer/expression.h"
 #include "render/render_context.h"
-#include "scientific/input.h"
 #include "text_fit.h"
 #include "ui/builders.h"
 #include "ui/style.h"
@@ -19,24 +19,20 @@
 #include <utility>
 
 namespace calc {
-  namespace {
-    using namespace std::chrono_literals;
-
-    EditRange selection(const TextInputState& state) {
-      return {
-          static_cast<std::size_t>(std::min(state.cursor, state.anchor)),
-          static_cast<std::size_t>(std::max(state.cursor, state.anchor))
-      };
-    }
-  } // namespace
+  using namespace std::chrono_literals;
 
   Window::Window(WaylandConnection& connection, RenderContext& render, TextInputService& textInput)
       : m_connection(connection), m_render(render), m_surface(connection),
         m_evaluator(
             [this](Result answer) { evaluated(std::move(answer)); },
-            [this](Result result) { memoryChanged(std::move(result)); }
+            [this](Result result) {
+              if (auto error = m_memory.complete(std::move(result))) {
+                show(message(*error), true);
+              }
+              refresh();
+            }
         ),
-        m_decimal(m_evaluator.decimalPoint()) {
+        m_editor(m_evaluator.decimalPoint()) {
     m_surface.setRenderContext(&render);
     m_surface.setAnimationManager(&m_animations);
     m_surface.setOpaque(true);
@@ -54,7 +50,7 @@ namespace calc {
     connection.setKeyboardEventCallback([this](const auto& event) { keyboard(event); });
     connection.setKeyboardFocusCallback([this](wl_surface* surface, bool entered) {
       if (!entered && surface == m_surface.wlSurface()) {
-        m_ansPrefix = 0;
+        m_editor.resetPrefix();
         m_dispatcher.cancelPointerCapture();
         m_keypad.release();
       }
@@ -104,7 +100,7 @@ namespace calc {
       break;
     case PointerEvent::Type::Button:
       m_tooltip.hide();
-      m_ansPrefix = 0;
+      m_editor.resetPrefix();
       m_dispatcher.pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
       if (event.pressed && m_input && m_dispatcher.focusedArea() == m_input->inputArea()) {
         resumeEditing();
@@ -129,7 +125,7 @@ namespace calc {
       m_hintFromKeyboard = true;
       m_tooltip.hide();
       if (e.modifiers == KeyMod::Ctrl) {
-        m_ansPrefix = 0;
+        m_editor.resetPrefix();
         if (const auto mode = ModePicker::shortcut(e.sym)) {
           switchMode(*mode);
           m_dispatcher.setFocus(m_input->inputArea());
@@ -142,46 +138,11 @@ namespace calc {
           return;
         }
       }
-      auto value = Keypad::valueFor(e, m_decimal);
-      const bool printable = isPlainPrintableKey(e.utf32, e.modifiers, e.preedit);
-      if (scientific() && printable && (e.utf32 == '^' || e.utf32 == '!')) {
-        value = static_cast<char>(e.utf32);
+      const auto key = m_editor.keyValue(*m_input, e, m_programmer.format.base);
+      if (!key) {
+        return;
       }
-      if (programming() && printable && e.utf32 < 128) {
-        const auto ch = static_cast<char>(std::toupper(static_cast<unsigned char>(e.utf32)));
-        if (ch == '<' || ch == '>') {
-          value = std::string(2, ch);
-        } else if (
-            std::string_view("&|^~").contains(ch) || (m_programmer.format.base == 16 && ch >= 'A' && ch <= 'F')
-        ) {
-          value = ch;
-        }
-        if (!value.empty() && value != "=" && !programmer::validInput(value, m_programmer.format.base)) {
-          return;
-        }
-      }
-      // In HEX the A is also a digit. Insert it immediately, then replace it
-      // only if the user finishes typing Ans.
-      if (!scientific() && printable && value.empty() && !KeySymbol::isSpace(e.sym)) {
-        if (m_ansPrefix != 2 || (e.utf32 != 's' && e.utf32 != 'S')) {
-          const bool start = e.utf32 == 'a' || e.utf32 == 'A';
-          const bool middle = m_ansPrefix == 1 && (e.utf32 == 'n' || e.utf32 == 'N');
-          m_ansPrefix = start ? 1 : middle ? 2 : 0;
-          return;
-        }
-        if (programming() && m_programmer.format.base == 16) {
-          const auto state = m_input->textInputState();
-          const auto cursor = selection(state).start;
-          if (cursor == 0 || state.surroundingText[cursor - 1] != 'A') {
-            return;
-          }
-          m_input->selectRange(cursor - 1, cursor);
-        }
-        value = "Ans";
-      }
-      if (!KeySymbol::isModifier(e.sym)) {
-        m_ansPrefix = value == "A" ? 1 : 0;
-      }
+      const auto& value = *key;
       if (KeySymbol::isEscape(e.sym) && !m_offer.empty()) {
         m_offer.clear();
         m_dispatcher.setFocus(m_input->inputArea());
@@ -234,7 +195,7 @@ namespace calc {
       if (m_dispatcher.focusedArea() == m_output && m_output->selectionKey(e.sym, e.modifiers)) {
         return;
       }
-      if ((printable && !KeySymbol::isSpace(e.sym))
+      if ((isPlainPrintableKey(e.utf32, e.modifiers, e.preedit) && !KeySymbol::isSpace(e.sym))
           || KeySymbol::isBackspaceOrDelete(e.sym)
           || e.modifiers == KeyMod::Ctrl
           || (e.modifiers == KeyMod::Shift && KeySymbol::isInsert(e.sym))) {
@@ -329,15 +290,6 @@ namespace calc {
         )
     );
     m_display->addChild(
-        ui::label(
-            {.out = &m_memoryLabel,
-             .font = {.size = Style::fontSizeCaption, .weight = FontWeight::Medium},
-             .color = colorSpecFromRole(ColorRole::Primary),
-             .maxLines = 1,
-             .ellipsize = TextEllipsize::End}
-        )
-    );
-    m_display->addChild(
         ui::input(
             {.out = &m_input,
              .placeholder = i18n::tr("calculator.expression"),
@@ -390,32 +342,19 @@ namespace calc {
              .onClick = [this] { toggleHistory(); }}
         )
     );
-    auto memoryButton = [this](std::size_t index, const char* text, const char* tooltip, std::function<void()> action) {
-      m_root->addChild(
-          ui::button(
-              {.out = &m_memoryKeys[index],
-               .text = text,
-               .font = TextFont{.size = 13.F, .weight = FontWeight::Medium},
-               .controlHeight = 32.F,
-               .variant = ButtonVariant::Ghost,
-               .tooltip = i18n::tr(tooltip),
-               .padding = 0.F,
-               .onClick = std::move(action)}
-          )
-      );
-    };
-    memoryButton(0, "MC", "calculator.memory-clear", [this] { updateMemory(MemoryAction::Clear); });
-    memoryButton(1, "MR", "calculator.memory-recall", [this] {
-      if (m_memory) {
-        recall(m_memory->recall);
-      }
-    });
-    memoryButton(2, "M+", "calculator.memory-add", [this] { updateMemory(MemoryAction::Add); });
-    memoryButton(3, "M−", "calculator.memory-subtract", [this] { updateMemory(MemoryAction::Subtract); });
-    memoryButton(4, "MS", "calculator.memory-store", [this] { updateMemory(MemoryAction::Store); });
-
+    m_memory.build(
+        *m_root, *m_display,
+        [this](MemoryAction action) {
+          if (m_memory.begin(action, m_preview && m_preview->has_value())) {
+            m_dispatcher.setFocus(m_input->inputArea());
+            m_evaluator.updateMemory(action);
+            refresh();
+          }
+        },
+        [this](const std::string& value) { recall(value); }
+    );
     m_programmer.build(*m_root, *m_display, [this](programmer::Format next) { changeFormat(next); });
-    m_keypad.build(*m_root, m_decimal, [this](const std::string& value) { press(value); });
+    m_keypad.build(*m_root, m_editor.decimal, [this](const std::string& value) { press(value); });
     m_tooltip.build(*m_root);
     m_surface.setSceneRoot(m_root.get());
     m_dispatcher.setSceneRoot(m_root.get());
@@ -445,7 +384,7 @@ namespace calc {
     m_drag->setVisible(header);
     m_controlsRow->setVisible(header);
     const float toolbarY = header ? 48.F : inset;
-    m_modes.arrange(renderer, m_mode, {inset, toolbarY, w - 2 * inset, Style::controlHeightSm});
+    m_modes.arrange(renderer, m_editor.mode, {inset, toolbarY, w - 2 * inset, Style::controlHeightSm});
     float historyX = inset + 8;
     if (header) {
       m_drag->setSize(width, toolbarY);
@@ -472,18 +411,9 @@ namespace calc {
     float inputX = header ? 14.F : 52.F;
     const float inputRight = w - 2 * inset - 14.F;
     const auto hintText = i18n::tr("calculator.expression");
-    m_memoryLabel->setVisible(m_memory.has_value());
-    if (m_memory) {
-      const auto& value = m_memory->recall.size() < m_memory->text.size() ? m_memory->recall : m_memory->text;
-      const auto caption = "M  " + value;
-      const float available = inputRight - inputX - (programming() ? 32.F : 0.F) - 10.F;
-      const float reserve = renderer.measureText(hintText, {.size = 14.F}).width + Style::spaceSm;
-      const float limit = std::min(w * 0.28F, available - reserve);
-      m_memoryLabel->setText(renderer.measureText(caption, m_memoryLabel->font()).width <= limit ? caption : "M");
-      const auto label = m_memoryLabel->Node::measure(renderer, {});
-      m_memoryLabel->arrange(renderer, {inputX, 6 + (inputH - label.height) / 2, label.width, label.height});
-      inputX += label.width + 10;
-    }
+    inputX += m_memory.arrangeLabel(
+        renderer, {inputX, 6, inputRight - inputX - (programming() ? 32.F : 0.F), inputH}, hintText, w * 0.28F
+    );
     m_output->setVisible(!programming());
     if (programming()) {
       m_copy->arrange(renderer, {inputX - 6, 6, 34, 34});
@@ -522,13 +452,9 @@ namespace calc {
       m_openScientific->arrange(renderer, {inset, memoryY, w - 2 * inset - 38.F, 32.F});
       m_dismiss->arrange(renderer, {w - inset - 32.F, memoryY, 32.F, 32.F});
     }
-    const float memoryStep = (w - 2 * inset) / static_cast<float>(m_memoryKeys.size());
-    for (std::size_t i = 0; i < m_memoryKeys.size(); ++i) {
-      auto* button = m_memoryKeys[i];
-      button->setVisible(keypad && !offer);
-      button->setEnabled(!m_memoryBusy && (i < 2 ? m_memory.has_value() : m_preview && m_preview->has_value()));
-      button->arrange(renderer, {inset + std::round(static_cast<float>(i) * memoryStep), memoryY, memoryStep, 32});
-    }
+    m_memory.arrange(
+        renderer, {inset, memoryY, w - 2 * inset, 32}, keypad && !offer, m_preview && m_preview->has_value()
+    );
     const float top = memoryY + 36;
     m_angles->setVisible(keypad && scientific());
     m_keypad.arrange(
@@ -540,9 +466,9 @@ namespace calc {
     m_tooltip.sync(renderer, m_dispatcher.pointerCaptured() ? nullptr : m_modes.hintFor(area));
   }
 
-  bool Window::scientific() const { return m_mode == Mode::Scientific; }
+  bool Window::scientific() const { return m_editor.mode == Mode::Scientific; }
 
-  bool Window::programming() const { return m_mode == Mode::Programmer; }
+  bool Window::programming() const { return m_editor.mode == Mode::Programmer; }
 
   std::string Window::draft() const {
     // After accepting a calculation, Ans refers to its result. Restore the
@@ -595,7 +521,7 @@ namespace calc {
     } else {
       // Scientific function names can arrive one letter at a time.
       const bool letter = scientific() && text.size() == 1 && std::isalpha(static_cast<unsigned char>(text.front()));
-      const auto type = inputType(text, m_decimal);
+      const auto type = inputType(text, m_editor.decimal);
       if (!letter && (type == InputType::Invalid || (!scientific() && type == InputType::Scientific))) {
         m_offer.clear();
         if (!scientific() && type == InputType::Scientific) {
@@ -608,37 +534,21 @@ namespace calc {
         return false;
       }
     }
-    // Clipboard reads are asynchronous. Only replace a confirmed calculation
-    // once the actual insertion is known to be supported in the current mode.
-    if (m_state == State::Accepted) {
-      if (text.find_first_not_of(' ') == text.npos) {
-        return false;
-      }
-      m_input->selectAll();
-    } else if (!programming() && text.contains(m_decimal)) {
-      const auto state = m_input->textInputState();
-      const auto [start, end] = selection(state);
-      auto combined = state.surroundingText;
-      combined.replace(start, end - start, text);
-      if (inputType(combined, m_decimal) == InputType::Invalid) {
-        return false;
-      }
-    }
-    return true;
+    return m_editor.prepareInsertion(*m_input, text, m_state == State::Accepted);
   }
 
   void Window::switchMode(Mode mode) {
-    if (m_mode == mode) {
+    if (m_editor.mode == mode) {
       return;
     }
-    m_ansPrefix = 0;
+    m_editor.resetPrefix();
     if (m_dispatcher.focusedArea() != m_modes.focusArea()) {
       m_dispatcher.setFocus(m_input->inputArea());
     }
-    m_drafts[static_cast<std::size_t>(m_mode)] = {draft(), std::move(m_draftId)};
-    m_mode = mode;
-    const auto& saved = m_drafts[static_cast<std::size_t>(m_mode)];
-    const auto& next = scientific() && saved.expression.empty() ? m_drafts.front() : saved;
+    m_drafts[m_editor.mode] = {draft(), std::move(m_draftId)};
+    m_editor.mode = mode;
+    const auto& saved = m_drafts[m_editor.mode];
+    const auto& next = scientific() && saved.expression.empty() ? m_drafts[Mode::Basic] : saved;
     m_input->setValue(next.expression);
     changed(m_input->value(), next.id);
   }
@@ -655,34 +565,6 @@ namespace calc {
     m_historyOpen = !m_historyOpen;
     m_historyButton->setSelected(m_historyOpen);
     m_dispatcher.setFocus(m_input->inputArea());
-    refresh();
-  }
-
-  void Window::updateMemory(MemoryAction action) {
-    if (m_memoryBusy || (action != MemoryAction::Clear && !(m_preview && m_preview->has_value()))) {
-      return;
-    }
-    m_dispatcher.setFocus(m_input->inputArea());
-    m_memoryBusy = true;
-    m_evaluator.updateMemory(action);
-    refresh();
-  }
-
-  void Window::memoryChanged(Result result) {
-    m_memoryBusy = false;
-    if (result) {
-      if (result->recall.empty()) {
-        m_memory.reset();
-        m_memoryLabel->clearTooltip();
-        m_memoryKeys[1]->setTooltip(i18n::tr("calculator.memory-recall"));
-      } else {
-        m_memory = std::move(*result);
-        m_memoryLabel->setTooltip(m_memory->text);
-        m_memoryKeys[1]->setTooltip(m_memory->text);
-      }
-    } else {
-      show(message(result.error()), true);
-    }
     refresh();
   }
 
@@ -711,73 +593,6 @@ namespace calc {
     }
   }
 
-  void Window::negate() {
-    if (m_state == State::Accepted) {
-      m_input->selectAll();
-      m_input->insertText("−Ans");
-      return;
-    }
-    const auto state = m_input->textInputState();
-    const auto& text = state.surroundingText;
-    const auto [start, end] = operandRange(text, selection(state), programming());
-    const auto prefix = std::string_view(text).substr(0, start);
-    const std::string_view sign = prefix.ends_with('-') ? "-" : "−";
-    if (prefix.ends_with(sign)) {
-      const auto before = prefix.substr(0, start - sign.size());
-      if (before.empty()
-          || before.ends_with('(')
-          || before.ends_with("×")
-          || before.ends_with("÷")
-          || before.ends_with('+')
-          || before.ends_with("−")
-          || before.ends_with('*')
-          || before.ends_with('^')
-          || (programming()
-              && std::ranges::any_of(integerOperators, [before](auto op) { return before.ends_with(op); }))
-          || before.ends_with('/')) {
-        m_input->selectRange(start - sign.size(), end);
-        m_input->insertText(text.substr(start, end - start));
-        return;
-      }
-    }
-    m_input->selectRange(start, end);
-    m_input->insertText("−" + text.substr(start, end - start));
-  }
-
-  void Window::applyFunction(const std::string& key) {
-    if (m_state == State::Accepted) {
-      m_input->selectAll();
-    }
-    const auto state = m_input->textInputState();
-    const auto& text = state.surroundingText;
-    const auto [start, end] = operandRange(text, selection(state), programming());
-    const auto operand = m_state == State::Accepted ? "Ans" : text.substr(start, end - start);
-    if (key == "~") {
-      m_input->selectRange(start, end);
-      m_input->insertText(
-          state.cursor != state.anchor && m_state != State::Accepted ? "~(" + operand + ")" : "~" + operand
-      );
-      return;
-    }
-    const bool suffix = key == "²" || key == "³" || key == "!";
-    if (suffix && (operand.empty() || (key == "!" && operand.ends_with('!')))) {
-      return;
-    }
-    m_input->selectRange(start, end);
-    if (suffix) {
-      m_input->insertText(postfix(operand, key, state.cursor != state.anchor && m_state != State::Accepted));
-      return;
-    }
-    // A reciprocal acts as a single operand even on the right of a division.
-    const bool reciprocal = key == "1÷(";
-    const auto prefix = reciprocal ? "(" + key : key;
-    m_input->insertText(prefix + operand + (reciprocal ? "))" : ")"));
-    if (operand.empty()) {
-      const auto caret = start + prefix.size();
-      m_input->selectRange(caret, caret);
-    }
-  }
-
   void Window::press(const std::string& key) {
     m_dispatcher.setFocus(m_input->inputArea());
     if (key == "=") {
@@ -785,48 +600,8 @@ namespace calc {
     } else if (key == "backspace") {
       m_dispatcher.keyEvent(XKB_KEY_BackSpace, 0, 0, true, false);
       m_dispatcher.keyEvent(XKB_KEY_BackSpace, 0, 0, false, false);
-    } else if (key == "AC") {
-      m_input->selectAll();
-      m_input->insertText("");
-    } else if (programming() && key == ".") {
-      return;
-    } else if (programming() && key == "~") {
-      applyFunction(key);
-    } else if (key == "±") {
-      negate();
     } else {
-      if (key == ")" && scientific()) {
-        const auto state = m_input->textInputState();
-        const auto cursor = static_cast<std::size_t>(state.cursor);
-        if (state.cursor == state.anchor
-            && cursor < state.surroundingText.size()
-            && state.surroundingText[cursor] == ')') {
-          m_input->selectRange(cursor + 1, cursor + 1);
-          return;
-        }
-      }
-      if ((key.size() > 1 && key.ends_with('(')) || key == "²" || key == "³" || key == "!") {
-        applyFunction(key);
-        return;
-      }
-      const bool chain = programming() ? std::ranges::contains(integerOperators, key) : isOperation(key) || key == "%";
-      const bool accepted = m_state == State::Accepted;
-      if (accepted) {
-        m_input->selectAll();
-      } else if (chain || key == ".") {
-        const auto state = m_input->textInputState();
-        if (scientific() && key == "^" && state.cursor != state.anchor) {
-          const auto [start, end] = selection(state);
-          m_input->insertText("(" + state.surroundingText.substr(start, end - start) + ")^");
-          return;
-        }
-        const auto range = keypadRange(state.surroundingText, selection(state), key, m_decimal, programming());
-        if (!range) {
-          return;
-        }
-        m_input->selectRange(range->start, range->end);
-      }
-      m_input->insertText((accepted && chain ? "Ans" : "") + (key == "." ? m_decimal : key));
+      m_editor.insert(*m_input, key, m_state == State::Accepted);
     }
   }
 
@@ -839,7 +614,7 @@ namespace calc {
     m_preview.reset();
     show(expression.empty() ? "0" : "");
     if (!expression.empty()) {
-      if (scientific() && inputType(expression, m_decimal) == InputType::Invalid) {
+      if (scientific() && inputType(expression, m_editor.decimal) == InputType::Invalid) {
         m_preview = std::unexpected(Problem{Problem::Kind::Invalid});
         return;
       }
@@ -871,10 +646,9 @@ namespace calc {
       const auto& expression = m_input->value();
       Entry entry{expression, m_preview->value()};
       if (scientific() && (expression.contains("sin") || expression.contains("cos") || expression.contains("tan"))) {
-        entry.angle = m_angle;
-      }
-      if (programming()) {
-        entry.format = m_programmer.format;
+        entry.context = m_angle;
+      } else if (programming()) {
+        entry.context = m_programmer.format;
       }
       m_history.record(std::move(entry));
       m_state = State::Accepted;

@@ -12,6 +12,15 @@ namespace calc {
     constexpr std::size_t kLimit = 100;
     using Json = nlohmann::json;
 
+    struct SaveContext {
+      Json& item;
+      void operator()(std::monostate) const {}
+      void operator()(Angle angle) const { item["angle"] = angle == Angle::Degrees ? "deg" : "rad"; }
+      void operator()(programmer::Format format) const {
+        item["word"] = {{"base", format.base}, {"bits", format.bits}, {"signed", format.isSigned}};
+      }
+    };
+
     bool valid(const std::string& field) { return !field.empty() && field.size() <= 4096 && !field.contains('\0'); }
   } // namespace
 
@@ -51,9 +60,9 @@ namespace calc {
         }
         if (const auto angle = item.find("angle"); angle != item.end()) {
           if (*angle == "deg") {
-            entry.angle = Angle::Degrees;
+            entry.context = Angle::Degrees;
           } else if (*angle == "rad") {
-            entry.angle = Angle::Radians;
+            entry.context = Angle::Radians;
           } else {
             return;
           }
@@ -61,14 +70,15 @@ namespace calc {
         if (const auto word = item.find("word"); word != item.end()) {
           const auto& base = word->at("base");
           const auto& bits = word->at("bits");
-          if (entry.angle
+          // An entry can only describe one mode (calculator-history).
+          if (item.contains("angle")
               || !base.is_number_integer()
               || !bits.is_number_integer()
               || !std::ranges::any_of(programmer::widths, [&](auto n) { return bits == n; })
-              || !std::ranges::any_of(programmer::bases, [&](auto n) { return base == n; })) {
+              || !std::ranges::any_of(programmer::bases, [&](const auto& option) { return base == option.value; })) {
             return;
           }
-          entry.format = programmer::Format{base.get<int>(), bits.get<unsigned>(), word->at("signed").get<bool>()};
+          entry.context = programmer::Format{base.get<int>(), bits.get<unsigned>(), word->at("signed").get<bool>()};
         }
         entries.push_back(std::move(entry));
       }
@@ -84,19 +94,14 @@ namespace calc {
       return false;
     }
     auto data = Json::array();
-    for (const auto& [expression, answer, angle, format] : m_entries) {
+    for (const auto& [expression, answer, context] : m_entries) {
       data.push_back(
           {{"expression", expression},
            {"result", answer.text},
            {"approximate", answer.approximate},
            {"recall", answer.recall}}
       );
-      if (format) {
-        data.back()["word"] = {{"base", format->base}, {"bits", format->bits}, {"signed", format->isSigned}};
-      }
-      if (angle) {
-        data.back()["angle"] = *angle == Angle::Degrees ? "deg" : "rad";
-      }
+      std::visit(SaveContext{data.back()}, context);
     }
     const auto bytes = data.dump();
     return g_file_set_contents_full(

@@ -5,6 +5,7 @@
 #include "config/schema/engine.h"
 #include "config/schema/ranges.h"
 #include "core/input/key_chord.h"
+#include "pollen-desktop-ipc/config_keys.h"
 #include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/window_controls.h"
 
@@ -392,7 +393,7 @@ namespace pollen::desktop::config::schema {
         field(&ShellConfig::popupBorders, "popup_borders"),
         field(&ShellConfig::popupShadows, "popup_shadows"),
         field(&ShellConfig::cardBorders, "card_borders"),
-        subTable(&ShellConfig::font, "font", shellFontSchema()),
+        subTable(&ShellConfig::font, ipc::configKey::font, shellFontSchema()),
         stringIfNonEmptyField(&ShellConfig::iconTheme, "icon_theme"),
         stringIfNonEmptyField(&ShellConfig::lang, "lang"),
         field(&ShellConfig::timeFormat, "time_format"),

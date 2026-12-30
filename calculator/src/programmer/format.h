@@ -8,21 +8,19 @@
 namespace calc::programmer {
   using Word = std::uint64_t;
   inline constexpr std::array widths{8U, 16U, 32U, 64U};
-  inline constexpr std::array bases{16, 10, 8, 2};
+  struct Base {
+    int value;
+    std::string_view label;
+  };
+  inline constexpr std::array bases{Base{16, "HEX"}, Base{10, "DEC"}, Base{8, "OCT"}, Base{2, "BIN"}};
 
   constexpr std::string_view name(int base) {
-    switch (base) {
-    case 16:
-      return "HEX";
-    case 10:
-      return "DEC";
-    case 8:
-      return "OCT";
-    case 2:
-      return "BIN";
-    default:
-      return {};
+    for (const auto& option : bases) {
+      if (option.value == base) {
+        return option.label;
+      }
     }
+    return {};
   }
 
   struct Format {

@@ -5,6 +5,7 @@
 #include "i18n/i18n.h"
 #include "palette_watcher.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/config_keys.h"
 #include "pollen-desktop-ipc/fonts.h"
 #include "render/gl_shared_context.h"
 #include "render/render_context.h"
@@ -38,8 +39,8 @@ namespace {
       return;
     }
     try {
-      const auto& shell = config->at("effective").at("shell");
-      const auto& font = shell.at("font");
+      const auto& shell = config->at(ipc::configKey::effective).at(ipc::configKey::shell);
+      const auto& font = shell.at(ipc::configKey::font);
       const auto& system = config->at(fonts::system);
       auto family = [&](const char* key) {
         auto name = font.value(key, "");

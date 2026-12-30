@@ -1,5 +1,7 @@
 #pragma once
 
+#include "config_keys.h"
+
 #include <string>
 
 namespace pollen::desktop::ipc::fonts {
@@ -13,5 +15,5 @@ namespace pollen::desktop::ipc::fonts {
   inline constexpr float maxSize = 18.0F;
   inline constexpr float defaultSize = 10.0F;
 
-  inline std::string id(const char* key) { return std::string("shell.font.") + key; }
+  inline std::string id(const char* key) { return std::string(configKey::shell) + "." + configKey::font + "." + key; }
 } // namespace pollen::desktop::ipc::fonts

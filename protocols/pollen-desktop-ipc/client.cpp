@@ -7,6 +7,7 @@
 #include "community_palettes_json.h"
 #include "community_plugins_json.h"
 #include "community_templates_json.h"
+#include "config_keys.h"
 #include "gtk_json.h"
 #include "ipc/exchange.h"
 #include "network_json.h"
@@ -87,10 +88,10 @@ namespace pollen::desktop::ipc {
     Reply configLayers(std::string_view socket, const json& request, Deadline deadline) {
       auto reply = query(socket, request, deadline);
       if (reply
-          && (!reply->contains("overrides")
-              || !reply->at("overrides").is_object()
-              || !reply->contains("effective")
-              || !reply->at("effective").is_object())) {
+          && (!reply->contains(configKey::overrides)
+              || !reply->at(configKey::overrides).is_object()
+              || !reply->contains(configKey::effective)
+              || !reply->at(configKey::effective).is_object())) {
         return std::unexpected("Invalid pollen-desktop config reply");
       }
       return reply;
@@ -194,10 +195,10 @@ namespace pollen::desktop::ipc {
   Reply configDump(std::string_view socket, Deadline deadline) {
     auto reply = configLayers(socket, {{"cmd", cmd::configDump}}, deadline);
     if (reply
-        && (!reply->contains("base")
-            || !reply->at("base").is_object()
-            || !reply->contains("overrides_path")
-            || !reply->at("overrides_path").is_string())) {
+        && (!reply->contains(configKey::base)
+            || !reply->at(configKey::base).is_object()
+            || !reply->contains(configKey::overridesPath)
+            || !reply->at(configKey::overridesPath).is_string())) {
       return std::unexpected("Invalid pollen-desktop config-dump reply");
     }
     return reply;
@@ -219,7 +220,7 @@ namespace pollen::desktop::ipc {
 
   Reply configReload(std::string_view socket, Deadline deadline) {
     auto reply = query(socket, {{"cmd", cmd::configReload}}, deadline);
-    if (reply && (!reply->contains("effective") || !reply->at("effective").is_object())) {
+    if (reply && (!reply->contains(configKey::effective) || !reply->at(configKey::effective).is_object())) {
       return std::unexpected("Invalid pollen-desktop config-reload reply");
     }
     return reply;

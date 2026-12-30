@@ -13,7 +13,6 @@ namespace calc::programmer {
     root.addChild(
         ui::segmented(
             {.out = &m_widths,
-             .options = {{{"8"}, {"16"}, {"32"}, {"64"}}},
              .fontSize = 13.F,
              .compact = true,
              .equalSegmentWidths = true,
@@ -31,6 +30,7 @@ namespace calc::programmer {
         )
     );
     for (std::size_t i = 0; i < widths.size(); ++i) {
+      m_widths->addOption(std::to_string(widths[i]));
       m_widths->segmentButton(i)->setPadding(0.F, 2.F);
       m_widths->segmentButton(i)->setMinHeight(0.F);
     }
@@ -41,11 +41,13 @@ namespace calc::programmer {
     for (std::size_t i = 0; i < bases.size(); ++i) {
       auto& row = m_rows[i];
       Label* label = nullptr;
-      const auto base = bases[i];
+      const auto base = bases[i].value;
       auto content = ui::row(
           {.align = FlexAlign::Center, .paddingH = 8.F, .styleRadius = Style::radiusMd},
           ui::label(
-              {.out = &label, .text = std::string(name(base)), .font = {.size = 12.F, .weight = FontWeight::SemiBold}}
+              {.out = &label,
+               .text = std::string(bases[i].label),
+               .font = {.size = 12.F, .weight = FontWeight::SemiBold}}
           ),
           ui::label(
               {.out = &row.value,
@@ -67,7 +69,7 @@ namespace calc::programmer {
 
   void Panel::show(std::optional<Word> value, std::string_view status) {
     for (std::size_t i = 0; i < bases.size(); ++i) {
-      const Format target{bases[i], format.bits, format.isSigned};
+      const Format target{bases[i].value, format.bits, format.isSigned};
       m_rows[i].text = value ? target.print(*value) : target == format ? status : "";
       m_rows[i].value->setFont({.size = 14.F, .family = value ? "monospace" : ""});
     }
@@ -89,7 +91,7 @@ namespace calc::programmer {
     m_sign->setSelectedIndexSilently(format.isSigned ? 0 : 1);
     const auto signWidth = std::clamp(std::round(width * 0.47F), 148.F, 200.F);
     const float widthsWidth = std::min(218.F, width - signWidth - 8);
-    const auto metrics = renderer.measureText("64", {.size = Style::fontSizeCaption});
+    const auto metrics = renderer.measureText(std::to_string(widths.back()), {.size = Style::fontSizeCaption});
     const float controlsH =
         std::clamp(std::ceil(metrics.bottom - metrics.top) + 2 * Style::spaceXs, 24.F, Style::controlHeightSm);
     const auto caption = [&](std::string_view text, float available) {
@@ -101,20 +103,25 @@ namespace calc::programmer {
             caption(i18n::tr("calculator.unsigned"), signWidth / 2 - 8)
         )
     );
-    m_widths->setFontSize(caption("64", widthsWidth / 4 - 6));
+    const float segmentWidth = widthsWidth / static_cast<float>(widths.size()) - 6;
+    float size = Style::fontSizeCaption;
+    for (std::size_t i = 0; i < widths.size(); ++i) {
+      size = std::min(size, caption(m_widths->segmentButton(i)->label()->text(), segmentWidth));
+    }
+    m_widths->setFontSize(size);
     m_widths->arrange(renderer, {12, toolbarY, widthsWidth, controlsH});
     m_sign->arrange(renderer, {12 + width - signWidth, toolbarY, signWidth, controlsH});
 
     const float top = 43.F;
-    const auto rowH = std::floor((height - top - 6) / 4.F);
+    const auto rowH = std::floor((height - top - 6) / static_cast<float>(bases.size()));
     for (std::size_t i = 0; i < bases.size(); ++i) {
       auto& row = m_rows[i];
-      row.item->setChosen(format.base == bases[i]);
+      row.item->setChosen(format.base == bases[i].value);
       auto text = row.text;
       auto font = row.value->font().sized(14.F);
       const auto maxWidth =
-          width - 40.F - renderer.measureText("HEX", {.size = 12.F, .weight = FontWeight::SemiBold}).width;
-      if (bases[i] == 2 && text.find_first_not_of("01") == text.npos) {
+          width - 40.F - renderer.measureText(bases[i].label, {.size = 12.F, .weight = FontWeight::SemiBold}).width;
+      if (bases[i].value == 2 && text.find_first_not_of("01") == text.npos) {
         const auto count = text.size();
         const bool split = count > 32 && renderer.measureText(text, font).width + 48.F > maxWidth;
         const auto group = count > 32 ? 8U : 4U;

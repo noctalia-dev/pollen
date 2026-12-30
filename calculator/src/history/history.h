@@ -4,14 +4,13 @@
 
 #include <deque>
 #include <filesystem>
-#include <optional>
+#include <variant>
 
 namespace calc {
   struct Entry {
     std::string expression;
     Answer answer;
-    std::optional<Angle> angle;
-    std::optional<programmer::Format> format;
+    std::variant<std::monostate, Angle, programmer::Format> context;
   };
 
   class History {

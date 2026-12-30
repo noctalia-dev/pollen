@@ -34,20 +34,25 @@ int main() {
   loaded.add({"sin(π÷2)", {"1", false, "1"}, calc::Angle::Radians});
   calc::History angles(root);
   TEST_CHECK(!angles.failed() && angles.entries().size() == 2);
-  TEST_CHECK(angles.entries().front().angle == calc::Angle::Radians);
-  TEST_CHECK(!angles.entries().back().angle);
+  TEST_CHECK(std::get<calc::Angle>(angles.entries().front().context) == calc::Angle::Radians);
+  TEST_CHECK(std::holds_alternative<std::monostate>(angles.entries().back().context));
   constexpr calc::programmer::Format hex{16, 8, false};
-  loaded.add({"FA | 5", {"FF", false, "255"}, {}, hex});
+  loaded.add({"FA | 5", {"FF", false, "255"}, hex});
   calc::History words(root);
   TEST_CHECK(!words.failed() && words.entries().size() == 3);
-  TEST_CHECK(words.entries().front().format == hex);
+  TEST_CHECK(std::get<calc::programmer::Format>(words.entries().front().context) == hex);
   TEST_CHECK(words.entries().front().answer.recall == "255");
-  TEST_CHECK(!words.entries().back().format);
+  TEST_CHECK(std::holds_alternative<std::monostate>(words.entries().back().context));
   loaded.setRemember(false);
   TEST_CHECK(loaded.entries().size() == 3 && !loaded.remember());
   history.add({"1 + 1", {"2", false, "2"}});
   TEST_CHECK(!fs::exists(file));
   TEST_CHECK(calc::History(root).entries().empty());
+
+  std::ofstream(file) << R"([{"expression":"A","result":"A","recall":"10","approximate":false,
+                              "angle":"deg","word":{"base":16,"bits":8,"signed":false}}])";
+  calc::History conflicting(root);
+  TEST_CHECK(conflicting.failed() && conflicting.entries().empty());
 
   std::ofstream(file) << "[{}]";
   calc::History damaged(root);
