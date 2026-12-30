@@ -205,12 +205,14 @@ struct BarConfig {
   std::string position = "top";
   bool enabled = true;
   bool autoHide = false;             // slide out when the pointer leaves; reveal on edge approach
-  std::int32_t autoHideDelayMs = 0;  // wait after pointer leaves before hiding; 0 hides immediately
+  std::int32_t autoHideDelayMs = 0;  // wait before hiding; pointer exits use pointerHideDelayMs()
   bool smartAutoHide = false;        // hide while the active workspace has windows; show when it is empty
   bool autoHideReserveSpace = false; // with auto_hide/smart_auto_hide: reserve layout only while the bar is visible
   bool showOnWorkspaceSwitch = true; // with auto_hide: briefly reveal when the active workspace changes
 
   constexpr bool isAutoHideEnabled() const noexcept { return autoHide || smartAutoHide; }
+  // The floor lets a pointer travelling along the screen edge drift off it without reversing the slide.
+  constexpr std::int32_t pointerHideDelayMs() const noexcept { return autoHideDelayMs > 120 ? autoHideDelayMs : 120; }
   bool reserveSpace = true;  // reserve compositor exclusive zone; applies with or without auto_hide
   std::string layer = "top"; // top | overlay | auto; auto promotes while an attached panel is open
   std::int32_t thickness = Style::barThicknessDefault;

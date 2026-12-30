@@ -65,7 +65,7 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `auto_hide` | bool | `false` | Slide the bar out of view when the pointer leaves. |
-| `auto_hide_delay_ms` | int | `0` | Wait this many milliseconds before hiding. |
+| `auto_hide_delay_ms` | int | `0` | Wait this many milliseconds before hiding after the pointer leaves, at least 120. Also applies to `smart_auto_hide`. |
 | `auto_hide_reserve_space` | bool | `false` | Apply `reserve_space` only while the auto-hiding bar is visible. |
 | `center` | string array | `["clock"]` | Ordered list of widgets in the center area. |
 | `color` | color |  | Default icon + label color role for every widget on this bar or hex value. |

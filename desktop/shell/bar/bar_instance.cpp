@@ -162,7 +162,7 @@ void BarInstance::rebuildContents(const BarConfig& newConfig) {
     surface->requestRedraw();
   }
   if (restartHideDelay && !pointer.inside && attachedPopupCount == 0 && pointerHideAllowed()) {
-    hide();
+    scheduleHide(barConfig.pointerHideDelayMs());
   }
 }
 
@@ -268,6 +268,8 @@ bool BarInstance::waitsForEdgeTrigger() const noexcept {
       && !pointer.inside
       && attachedPopupCount == 0
       && m_hideOpacity <= 0.5F
+      // The pointer may return to the body, not just the edge, while a hide is pending.
+      && !m_autoHideDelayTimer.active()
       && !m_smartPinnedVisible;
 }
 
@@ -454,19 +456,29 @@ void BarInstance::reveal() {
   surface->requestRedraw();
 }
 
+void BarInstance::scheduleHide(std::int32_t delayMs) {
+  if (m_autoHideDelayTimer.active()) {
+    return;
+  }
+  m_autoHideDelayTimer.start(std::chrono::milliseconds(delayMs), [this] {
+    if (!pointer.inside && attachedPopupCount == 0 && pointerHideAllowed() && !autoHideSuppressed()) {
+      hide(true);
+    }
+  });
+}
+
 void BarInstance::hide(bool immediate) {
   if (!m_released && m_smartPinnedVisible) {
     return;
   }
-  if (!immediate && barConfig.autoHide && !barConfig.smartAutoHide && barConfig.autoHideDelayMs > 0) {
-    if (!m_autoHideDelayTimer.active()) {
-      m_autoHideDelayTimer.start(std::chrono::milliseconds(barConfig.autoHideDelayMs), [this] {
-        if (!pointer.inside && attachedPopupCount == 0 && pointerHideAllowed() && !autoHideSuppressed()) {
-          hide(true);
-        }
-      });
+  if (!immediate) {
+    if (m_autoHideDelayTimer.active()) {
+      return;
     }
-    return;
+    if (barConfig.autoHide && !barConfig.smartAutoHide && barConfig.autoHideDelayMs > 0) {
+      scheduleHide(barConfig.autoHideDelayMs);
+      return;
+    }
   }
   m_autoHideDelayTimer.stop();
   ++m_autoLayerTransitionGeneration;
@@ -525,7 +537,8 @@ void BarInstance::syncSmartAutoHide(bool workspacePeekActive) {
       && (m_hideOpacity > 0.0F || pinnedChanged)
       && (!barConfig.showOnWorkspaceSwitch || !workspacePeekActive)
   ) {
-    hide();
+    // A repeated evaluation must not cut a pending pointer delay short.
+    hide(pinnedChanged);
     needsRedraw = true;
   }
 
@@ -816,11 +829,12 @@ void BarInstance::pointerEnter(const PointerEvent& event) {
 
 void BarInstance::pointerLeave() {
   clearPointerState();
-  syncInputRegion();
   hover.collapse();
   if (pointerHideAllowed() && !autoHideSuppressed()) {
-    hide();
+    scheduleHide(barConfig.pointerHideDelayMs());
   }
+  // After scheduling: a pending hide keeps the body in the input region.
+  syncInputRegion();
 }
 
 void BarInstance::pointerMotion(const PointerEvent& event) {
