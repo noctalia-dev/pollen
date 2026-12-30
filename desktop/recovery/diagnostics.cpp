@@ -5,6 +5,7 @@
 
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cerrno>
 #include <csignal>
 #include <cstdlib>
@@ -113,8 +114,10 @@ namespace pollen::desktop::recovery {
       Activity current = Activity::Startup;
       Activity previous = Activity::Unknown;
     };
+    static_assert(sizeof(Steps) == sizeof(std::uint16_t));
     std::array<char, 4> signature = kSignature;
-    alignas(std::atomic_ref<Steps>::required_alignment) Steps steps;
+    alignas(std::atomic_ref<std::uint16_t>::required_alignment) std::uint16_t steps =
+        std::bit_cast<std::uint16_t>(Steps{});
     std::uint8_t skipPlugins = 0;
     std::uint32_t unresponsiveSeconds = 0;
     Build build;
@@ -169,9 +172,9 @@ namespace pollen::desktop::recovery {
     // A fatal signal can interrupt the update. Publish both steps together.
     std::atomic_ref steps(m_snapshot->steps);
     static_assert(decltype(steps)::is_always_lock_free);
-    const auto last = steps.load(std::memory_order_relaxed).current;
+    const auto last = std::bit_cast<RunSnapshot::Steps>(steps.load(std::memory_order_relaxed)).current;
     if (last != activity) {
-      steps.store({activity, last}, std::memory_order_relaxed);
+      steps.store(std::bit_cast<std::uint16_t>(RunSnapshot::Steps{activity, last}), std::memory_order_relaxed);
     }
   }
 
@@ -217,10 +220,11 @@ namespace pollen::desktop::recovery {
     if (status == 128 + SIGKILL && snapshot.unresponsiveSeconds > 0) {
       details += std::format("Restart requested after {} s without a response\n", snapshot.unresponsiveSeconds);
     }
-    if (const auto current = describe(snapshot.steps.current); !current.empty()) {
+    const auto steps = std::bit_cast<RunSnapshot::Steps>(snapshot.steps);
+    if (const auto current = describe(steps.current); !current.empty()) {
       details += std::format("Last activity: {}\n", current);
     }
-    if (const auto previous = describe(snapshot.steps.previous); !previous.empty()) {
+    if (const auto previous = describe(steps.previous); !previous.empty()) {
       details += std::format("Previous activity: {}\n", previous);
     }
     details += snapshot.skipPlugins ? "Plugins: Temporarily disabled\n" : "Plugins: Normal startup\n";
