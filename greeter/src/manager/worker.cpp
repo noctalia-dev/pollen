@@ -5,14 +5,17 @@
 #include "login/discovery.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fcntl.h>
 #include <glib/gstdio.h>
 #include <grp.h>
 #include <poll.h>
 #include <print>
+#include <string_view>
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
@@ -23,37 +26,58 @@ extern "C" {
 
 namespace greeter::manager {
   namespace {
-    bool prepare(const Identity& user, char** environment, const char* socket) {
-      if (!environment || ::clearenv() != 0 || ::setenv("PATH", "/usr/local/bin:/usr/bin:/bin", 1) != 0) {
-        return false;
+    [[noreturn]] void launchError(const char* operation, const char* subject = nullptr, int status = 126) {
+      const char* reason = std::strerror(errno);
+      if (subject) {
+        std::println(stderr, "pollen-login: cannot {} {:?}: {}", operation, std::string_view(subject), reason);
+      } else {
+        std::fprintf(stderr, "pollen-login: cannot %s: %s\n", operation, reason);
       }
+      ::_exit(status);
+    }
+
+    void setVariable(const char* key, const char* value) {
+      if (::setenv(key, value, 1) != 0) {
+        launchError("set session variable", key);
+      }
+    }
+
+    void prepare(const Identity& user, char** environment, const char* socket) {
+      if (!environment) {
+        std::fputs("pollen-login: PAM did not return a session environment\n", stderr);
+        ::_exit(126);
+      }
+      if (::clearenv() != 0) {
+        std::fputs("pollen-login: cannot clear the inherited environment\n", stderr);
+        ::_exit(126);
+      }
+      setVariable("PATH", "/usr/local/bin:/usr/bin:/bin");
       for (auto** item = environment; *item; ++item) {
         if (::putenv(*item) != 0) {
-          return false;
+          // PAM entries can contain secrets. Never include the entry in the diagnostic.
+          launchError("import the PAM session environment");
         }
       }
       // A PAM-generated PATH can omit the installation prefix needed by pollen-session.
-      std::string path = ::getenv("PATH");
-      if (!(":" + path + ":").contains(":" POLLEN_LOGIN_BINDIR ":")
-          && ::setenv("PATH", (path + ":" POLLEN_LOGIN_BINDIR).c_str(), 1) != 0) {
-        return false;
+      const std::string path = ::getenv("PATH");
+      if (!(":" + path + ":").contains(":" POLLEN_LOGIN_BINDIR ":")) {
+        setVariable("PATH", (path + ":" POLLEN_LOGIN_BINDIR).c_str());
       }
       for (const auto* key :
            {pam::kLoginSocket, "WAYLAND_SOCKET", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "UMBRIEL_SOCKET",
             "UMBRIEL_GREETER_OUTPUTS", "NOTIFY_SOCKET"}) {
         if (::unsetenv(key) != 0) {
-          return false;
+          launchError("unset session variable", key);
         }
       }
-      if (socket
-          && (::setenv(pam::kLoginSocket, socket, 1)
-              || ::setenv("UMBRIEL_GREETER_OUTPUTS", "/var/lib/pollen-login-appearance/outputs.toml", 1))) {
-        return false;
+      if (socket) {
+        setVariable(pam::kLoginSocket, socket);
+        setVariable("UMBRIEL_GREETER_OUTPUTS", "/var/lib/pollen-login-appearance/outputs.toml");
       }
-      return ::setenv("USER", user.name.c_str(), 1) == 0
-          && ::setenv("LOGNAME", user.name.c_str(), 1) == 0
-          && ::setenv("HOME", user.home.c_str(), 1) == 0
-          && ::setenv("SHELL", user.shell.c_str(), 1) == 0;
+      setVariable("USER", user.name.c_str());
+      setVariable("LOGNAME", user.name.c_str());
+      setVariable("HOME", user.home.c_str());
+      setVariable("SHELL", user.shell.c_str());
     }
 
     [[noreturn]] void launch(
@@ -62,18 +86,31 @@ namespace greeter::manager {
     ) {
       ::signal(SIGTERM, SIG_DFL);
       ::signal(SIGINT, SIG_DFL);
-      if (!Terminal::claim(target.vt)
-          || ::close_range(3, ~0U, 0) < 0
-          || ::setresgid(user.gid, user.gid, user.gid) != 0
-          || ::setresuid(user.uid, user.uid, user.uid) != 0
-          // Pollen's session launcher must run its exit trap to stop user services.
-          || ::prctl(PR_SET_PDEATHSIG, session.id == "pollen" ? SIGTERM : SIGKILL) != 0
-          || ::getppid() != parent
-          || ::chdir(user.home.c_str()) != 0
-          || !prepare(user, environment, socket)
-          || ::setenv("UMBRIEL_HANDOFF_SOCKET", target.handoff.c_str(), 1) != 0) {
+      if (!Terminal::claim(target.vt)) {
         ::_exit(126);
       }
+      if (::close_range(3, ~0U, 0) < 0) {
+        launchError("close inherited file descriptors");
+      }
+      if (::setresgid(user.gid, user.gid, user.gid) != 0) {
+        launchError("set the session group ID");
+      }
+      if (::setresuid(user.uid, user.uid, user.uid) != 0) {
+        launchError("set the session user ID");
+      }
+      // Pollen's session launcher must run its exit trap to stop user services.
+      if (::prctl(PR_SET_PDEATHSIG, session.id == "pollen" ? SIGTERM : SIGKILL) != 0) {
+        launchError("set the parent death signal");
+      }
+      if (::getppid() != parent) {
+        std::fputs("pollen-login: PAM worker exited during session launch\n", stderr);
+        ::_exit(126);
+      }
+      if (::chdir(user.home.c_str()) != 0) {
+        launchError("enter home directory", user.home.c_str());
+      }
+      prepare(user, environment, socket);
+      setVariable("UMBRIEL_HANDOFF_SOCKET", target.handoff.c_str());
       std::vector<char*> args;
       args.reserve(session.cmd.size() + 1);
       for (const auto& arg : session.cmd) {
@@ -81,7 +118,7 @@ namespace greeter::manager {
       }
       args.push_back(nullptr);
       ::execv(args[0], args.data());
-      ::_exit(127);
+      launchError("execute", args[0], 127);
     }
 
     bool waitForExit(int pidFd) {

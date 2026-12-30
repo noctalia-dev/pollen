@@ -140,21 +140,43 @@ namespace greeter::manager {
   }
 
   bool Terminal::claim(int vt) {
-    g_autofd int fd = openTerminal(vt, O_NONBLOCK);
-    if (fd < 0 || ::setsid() < 0 || activeTerminal() != vt || ::ioctl(fd, TIOCSCTTY, 0) < 0) {
+    const auto failed = [vt](const char* operation) {
+      std::fprintf(stderr, "pollen-login: tty%d: %s: %s\n", vt, operation, std::strerror(errno));
       return false;
+    };
+    g_autofd int fd = openTerminal(vt, O_NONBLOCK);
+    if (fd < 0) {
+      return failed("cannot open terminal");
+    }
+    if (::setsid() < 0) {
+      return failed("cannot create session");
+    }
+    const int active = activeTerminal();
+    if (active < 0) {
+      return failed("cannot query active terminal");
+    }
+    if (active != vt) {
+      std::fprintf(stderr, "pollen-login: cannot claim tty%d while tty%d is active\n", vt, active);
+      return false;
+    }
+    if (::ioctl(fd, TIOCSCTTY, 0) < 0) {
+      return failed("cannot acquire controlling terminal");
     }
     // Both VTs can briefly return to text mode on supervisor loss. Clear only
     // our controlling terminal, without erasing scrollback or resetting input.
     consoleWrite(fd, "\033[0;40m\033[H\033[2J\033[?25l\033[0m");
     if (::fcntl(fd, F_SETFL, 0) < 0) {
-      return false;
+      return failed("cannot restore blocking mode");
     }
     if (fd == STDIN_FILENO) {
       fd = -1;
-      return ::fcntl(STDIN_FILENO, F_SETFD, 0) == 0;
+      if (::fcntl(STDIN_FILENO, F_SETFD, 0) < 0) {
+        return failed("cannot clear close-on-exec on standard input");
+      }
+    } else if (::dup2(fd, STDIN_FILENO) < 0) {
+      return failed("cannot attach terminal to standard input");
     }
-    return ::dup2(fd, STDIN_FILENO) >= 0;
+    return true;
   }
 
   void Terminal::restoreCursor(int vt) {
