@@ -81,7 +81,7 @@ In **Settings → Look & Feel → Appearance**, select the interface or monospac
 
 With no family selected, Pollen uses the account's explicit `font-name` and `monospace-font-name` preferences in `org.gnome.desktop.interface`. For the interface font it also checks `gtk-font-name` in GTK 3 and then GTK 4 `settings.ini`. Otherwise it uses the fontconfig defaults. Pollen takes only the family from these preferences.
 
-Changing a family also sets that font for compatible apps on this account, including on other desktops. Changing the size shares both fonts. Pollen converts logical pixels to points at 96 dpi, so 14 px becomes 10.5 pt at any display scale. Use the reset button beside a font to inherit its family again. Resetting the page restores previous preferences unless another app changed them.
+Changing a family also sets that font for compatible apps on this account, including on other desktops. Changing the size shares both fonts. Sizes are points at 96 dpi, as in GTK and Qt, so 12 pt is 16 logical pixels at any display scale. Use the reset button beside a font to inherit its family again. Resetting the page restores previous preferences unless another app changed them.
 
 Pollen sends the current interface font, size and icon theme to Umbriel. With XSETTINGS enabled, Umbriel shares them with compatible X11 apps through Xwayland. Native Wayland apps use their toolkit settings or the Settings portal.
 
@@ -89,7 +89,7 @@ Pollen sends the current interface font, size and icon theme to Umbriel. With XS
 | --- | --- | --- | --- |
 | `family` | string | `""` | Name of the font for desktop panels and controls. Leave empty to inherit the interface font. |
 | `monospace` | string | `""` | Family used for code and aligned values. Leave empty to inherit the monospace font. |
-| `size` | int | `14` | Base size of both fonts in logical pixels, `10` to `24`. |
+| `size` | float | `11.0` | Base size of both fonts in points, `7.5` to `18`. |
 
 ## `[shell.keyboard_layout.custom_labels]`
 

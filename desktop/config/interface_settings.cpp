@@ -114,9 +114,10 @@ namespace pollen::desktop::config {
     }
     auto mono = accountFont(config, kMonospaceFont);
     using text::FontRole;
+    constexpr double pixels = text::pixelsFromPoints(ipc::fonts::defaultSize);
     return {
-        regular.empty() ? text::matchedFontFamily(FontRole::Interface, ipc::fonts::defaultSize) : regular,
-        mono.empty() ? text::matchedFontFamily(FontRole::Monospace, ipc::fonts::defaultSize) : mono,
+        regular.empty() ? text::matchedFontFamily(FontRole::Interface, pixels) : regular,
+        mono.empty() ? text::matchedFontFamily(FontRole::Monospace, pixels) : mono,
     };
   }
 } // namespace pollen::desktop::config

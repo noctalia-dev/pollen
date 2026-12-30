@@ -46,7 +46,7 @@ namespace greeter {
       return {};
     }
     std::memcpy(&header, g_bytes_get_data(bytes, nullptr), sizeof(header));
-    if ((header.version != 1 && header.version != 2)
+    if (header.version != wire::Header{}.version
         || header.metadataSize == 0
         || header.metadataSize > wire::maxMetadata
         || header.metadataSize > size - sizeof(header)) {
@@ -54,36 +54,22 @@ namespace greeter {
     }
     auto offset = sizeof(header) + header.metadataSize;
     g_autoptr(GBytes) metadata = g_bytes_new_from_bytes(bytes, sizeof(header), header.metadataSize);
-    const auto* signature = header.version == 1 ? wire::legacySignature : wire::signature;
-    g_autoptr(GVariant) packet =
-        g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(signature), metadata, FALSE));
-    if (!g_variant_is_normal_form(packet)) {
+    g_autoptr(GVariant) data =
+        g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(wire::signature), metadata, FALSE));
+    if (!g_variant_is_normal_form(data)) {
       return {};
     }
     Shared result{};
     auto& style = result.appearance;
-    // A previous installation may still own the shared appearance. Keep its opaque card until the next sync.
-    g_autoptr(GVariant) data = nullptr;
-    if (header.version == 1) {
-      data = g_variant_ref(packet);
-    } else {
-      double opacity;
-      gboolean blur;
-      g_variant_get(packet, "(@(usbsidssa{ss}a{ss}a(ii))db)", &data, &opacity, &blur);
-      if (!std::isfinite(opacity) || opacity < 0 || opacity > 1) {
-        return {};
-      }
-      style.panel = {static_cast<float>(opacity), blur != 0};
-    }
-    gboolean light;
-    double rounding;
+    gboolean light, blur;
+    double rounding, opacity;
     const char *account, *font, *time, *date;
     g_autoptr(GVariant) colors = nullptr;
     g_autoptr(GVariant) backgrounds = nullptr;
     g_autoptr(GVariant) images = nullptr;
     g_variant_get(
-        data, "(u&sb&sid&s&s@a{ss}@a{ss}@a(ii))", &result.uid, &account, &light, &font, &style.fontSize, &rounding,
-        &time, &date, &colors, &backgrounds, &images
+        data, "(u&sb&sdd&s&s@a{ss}@a{ss}@a(ii)db)", &result.uid, &account, &light, &font, &style.fontSize, &rounding,
+        &time, &date, &colors, &backgrounds, &images, &opacity, &blur
     );
     namespace fonts = pollen::desktop::ipc::fonts;
     if (!*account
@@ -91,17 +77,22 @@ namespace greeter {
         || !valid(font)
         || !valid(time)
         || !valid(date)
+        || !std::isfinite(style.fontSize)
         || style.fontSize < fonts::minSize
         || style.fontSize > fonts::maxSize
         || !std::isfinite(rounding)
         || rounding < 0
         || rounding > 2
+        || !std::isfinite(opacity)
+        || opacity < 0
+        || opacity > 1
         || g_variant_n_children(colors) != kColorRoleTokens.size()
         || g_variant_n_children(backgrounds) > 65
         || g_variant_n_children(images) > 65) {
       return {};
     }
     result.account = account;
+    style.panel = {static_cast<float>(opacity), blur != 0};
     style.light = light != 0;
     style.fontFamily = font;
     style.timeFormat = time;

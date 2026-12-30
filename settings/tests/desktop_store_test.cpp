@@ -68,7 +68,7 @@ int main() {
       model.builtinTemplates[1].name == "gtk4" && model.builtinTemplates[1].outputs == pollen::StringList{"gtk.css"}
   );
   TEST_CHECK(std::get<int>(model.get("shell.corner_radius_scale")) == 125);
-  TEST_CHECK(std::get<int>(model.get("shell.font.size")) == 16);
+  TEST_CHECK(std::get<int>(model.get("shell.font.size")) == 160);
   TEST_CHECK(store.palette().at("colors").at("primary") == "#112233ff");
   TEST_CHECK(std::get<std::string>(model.get("wallpaper.fill_mode")) == "Fit");
   TEST_CHECK(std::get<std::string>(model.get("wallpaper.automation.order")) == "Alphabetical");

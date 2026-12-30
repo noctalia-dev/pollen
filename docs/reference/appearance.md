@@ -131,8 +131,8 @@ Use these variables for the active desktop preferences, including inherited choi
 | --- | --- |
 | `{{ font.family }}` | Interface font family |
 | `{{ font.monospace }}` | Monospace font family |
-| `{{ font.size }}` | Shared text size in logical pixels |
-| `{{ font.size_pt }}` | Shared text size in points at 96 dpi, such as 10.5 for 14 px |
+| `{{ font.size }}` | Shared text size in logical pixels, rounded to a whole number |
+| `{{ font.size_pt }}` | Shared text size in points, such as 11 |
 | `{{ icon_theme }}` | Desktop icon theme name |
 | `{{ cursor.theme }}` | Umbriel’s pointer theme or the session default |
 | `{{ cursor.size }}` | Pointer size in logical pixels |

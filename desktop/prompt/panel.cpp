@@ -1,5 +1,8 @@
 #include "prompt/panel.h"
 
+#include "pollen-desktop-ipc/fonts.h"
+#include "render/text/font_family.h"
+#include "ui/style.h"
 #include "wayland/wayland_connection.h"
 
 #include <cmath>
@@ -12,6 +15,7 @@ namespace pollen::desktop::prompt {
     m_shared.initialize(connection.display());
     m_render.initialize(m_shared);
     m_render.setTextBaseDirection(Style::rtl());
+    m_render.setTextScale(static_cast<float>(text::pixelsFromPoints(ipc::fonts::defaultSize)) / Style::fontSizeBody);
   }
 
   void Panel::show(std::unique_ptr<Flex> root, InputArea* focus, std::uint32_t fitWidth) {

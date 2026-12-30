@@ -101,29 +101,6 @@ namespace {
     TEST_CHECK(std::fclose(out) == 0);
   }
 
-  void checkLegacyAppearance(GBytes* bytes) {
-    // The first field of the current metadata is the entire original snapshot metadata.
-    namespace wire = pollen::login;
-    wire::Header header{};
-    const auto* raw = static_cast<const std::uint8_t*>(g_bytes_get_data(bytes, nullptr));
-    std::memcpy(&header, raw, sizeof(header));
-    g_autoptr(GBytes) metadata = g_bytes_new_from_bytes(bytes, sizeof(header), header.metadataSize);
-    g_autoptr(GVariant) packet =
-        g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(wire::signature), metadata, FALSE));
-    g_autoptr(GVariant) old = g_variant_get_child_value(packet, 0);
-    const auto start = sizeof(header) + header.metadataSize;
-    const auto length = g_bytes_get_size(bytes) - start;
-    header = {.version = 1, .metadataSize = static_cast<std::uint32_t>(g_variant_get_size(old))};
-    std::vector<std::uint8_t> original(sizeof(header) + header.metadataSize + length);
-    std::memcpy(original.data(), &header, sizeof(header));
-    g_variant_store(old, original.data() + sizeof(header));
-    std::memcpy(original.data() + sizeof(header) + header.metadataSize, raw + start, length);
-    g_autoptr(GBytes) legacy = g_bytes_new_static(original.data(), original.size());
-    const auto parsed = greeter::Shared::parse(legacy);
-    TEST_CHECK(parsed && parsed->uid == getuid() && parsed->appearance.panel.opacity == 1.0F);
-    TEST_CHECK(parsed->appearance.wallpaper("DP-1").pixels);
-  }
-
   void sharedAppearance(const fs::path& root) {
     using greeter::Shared;
     const auto owner = getuid();
@@ -136,7 +113,7 @@ namespace {
     pollen::login::Source input{
         .light = true,
         .family = "DejaVu Serif",
-        .size = 17,
+        .size = 12.5,
         .panel = {0.55F, false},
         .rounding = 0.5,
         .time = "%H:%M",
@@ -148,7 +125,6 @@ namespace {
           role == ColorRole::OnPrimary || role == ColorRole::OnSurface ? "#FFFFFFFF" : "#000000FF";
     }
     g_autoptr(GBytes) bytes = snapshotBytes(input);
-    checkLegacyAppearance(bytes);
     const auto size = g_bytes_get_size(bytes);
     TEST_CHECK(
         !std::string_view(static_cast<const char*>(g_bytes_get_data(bytes, nullptr)), size).contains(original.string())
@@ -219,7 +195,7 @@ namespace {
     const auto shared = load();
     TEST_CHECK(shared.panel == input.panel);
     TEST_CHECK(shared.light && shared.colors && !shared.randomMask);
-    TEST_CHECK(shared.fontFamily == input.family && shared.fontSize == 17 && shared.cornerRadiusScale == 0.5F);
+    TEST_CHECK(shared.fontFamily == input.family && shared.fontSize == 12.5 && shared.cornerRadiusScale == 0.5F);
     TEST_CHECK(shared.timeFormat == input.time && shared.dateFormat == input.date);
     const auto pixels = shared.wallpaper("other").pixels;
     TEST_CHECK(pixels && pixels == shared.wallpaper("DP-1").pixels && pixels->width == 1 && pixels->height == 1);

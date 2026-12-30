@@ -22,7 +22,7 @@ namespace pollen::desktop::theme {
   private:
     struct FontChoice {
       std::string family;
-      int size = 0;
+      float size = 0;
       bool operator==(const FontChoice&) const = default;
     };
     ConfigService& m_config;

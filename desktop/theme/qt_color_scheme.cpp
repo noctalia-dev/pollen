@@ -5,7 +5,6 @@
 #include "config/interface_settings.h"
 #include "core/log.h"
 #include "icons/freedesktop_key_file.h"
-#include "render/text/font_family.h"
 #include "theme/kde_color_notify.h"
 #include "theme/qt_environment.h"
 #include "theme/qt_widget_style.h"
@@ -203,7 +202,7 @@ namespace pollen::desktop::theme {
 
     void addFonts(Values& values, const ConfigService& config) {
       const auto families = config.fontFamilies();
-      const auto points = text::pointsFromPixels(config.config().shell.font.size);
+      const auto points = config.config().shell.font.size;
       const auto add = [&](const char* key, const std::string& family) {
         // QFont's comma-separated format has no escape for a comma in the family.
         if (!family.empty() && family.find_first_of(",\\\"\r\n") == std::string::npos && !family.contains('\0')) {

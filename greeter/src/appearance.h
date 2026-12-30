@@ -50,7 +50,7 @@ namespace greeter {
     pollen::desktop::ipc::appearance::Panel panel;
     float cornerRadiusScale = 1.0F;
     std::string fontFamily;
-    int fontSize = pollen::desktop::ipc::fonts::defaultSize;
+    double fontSize = pollen::desktop::ipc::fonts::defaultSize; // points
     std::string timeFormat;
     std::string dateFormat;
     Wallpaper fallback;

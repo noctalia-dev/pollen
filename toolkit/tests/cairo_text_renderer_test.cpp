@@ -195,7 +195,7 @@ namespace {
     check("Noto Sans 14px", "Noto Sans", 14.0F);
     check("Noto Sans", "Noto Sans", 0.0F);
     check("", "", 0.0F);
-    check(text::fontName("Noto Sans", 15), "Noto Sans", 15.0F);
+    check(text::fontName("Noto Sans", 11.25), "Noto Sans", 15.0F);
   }
 
   // A font registered while running replaces the fallback in the family list and in every cached measurement.

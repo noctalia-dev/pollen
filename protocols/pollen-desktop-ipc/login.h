@@ -29,11 +29,10 @@ namespace pollen::login {
   // Keep the variable-length metadata separate so the privileged reader can validate
   // it in bounded time without walking millions of individual color channels.
   struct Header {
-    std::uint32_t version = 2;
+    std::uint32_t version = 3;
     std::uint32_t metadataSize = 0;
   };
-  inline constexpr auto legacySignature = "(usbsidssa{ss}a{ss}a(ii))";
-  inline constexpr auto signature = "((usbsidssa{ss}a{ss}a(ii))db)";
+  inline constexpr auto signature = "(usbsddssa{ss}a{ss}a(ii)db)";
   inline constexpr std::size_t maxMetadata = 64 * 1024;
   inline constexpr std::size_t maxBytes = 128 * 1024 * 1024;
   inline constexpr int maxEdge = 4096;
@@ -43,7 +42,7 @@ namespace pollen::login {
   struct Source {
     bool light = false;
     std::string family;
-    int size = 0;
+    double size = 0; // points
     desktop::ipc::appearance::Panel panel;
     double rounding = 1;
     std::string time, date;

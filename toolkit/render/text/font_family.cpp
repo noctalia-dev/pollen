@@ -23,10 +23,10 @@ namespace text {
     return font;
   }
 
-  std::string fontName(const std::string& family, int pixels) {
+  std::string fontName(const std::string& family, double points) {
     g_autoptr(PangoFontDescription) desc = pango_font_description_new();
     pango_font_description_set_family(desc, family.c_str());
-    pango_font_description_set_size(desc, static_cast<int>(pointsFromPixels(pixels) * PANGO_SCALE));
+    pango_font_description_set_size(desc, static_cast<int>(points * PANGO_SCALE));
     g_autofree char* name = pango_font_description_to_string(desc);
     return name;
   }
@@ -43,7 +43,7 @@ namespace text {
     return family;
   }
 
-  std::string matchedFontFamily(FontRole role, int pixels) {
+  std::string matchedFontFamily(FontRole role, double pixels) {
     std::string alias = resolveFontFamily({}, role);
     // Pango 1.56 has no g_autoptr cleanup for PangoContext.
     const std::unique_ptr<PangoContext, decltype(&g_object_unref)> context(newFontContext(), g_object_unref);

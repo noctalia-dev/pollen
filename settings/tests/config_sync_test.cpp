@@ -112,7 +112,7 @@ int main() {
   server.rejectWrites = true;
   edit("Dark");
   TEST_CHECK(sync.desktopFailed() && !sync.canEditDesktop());
-  server.overrides["shell"]["font"]["size"] = 18;
+  server.overrides["shell"]["font"]["size"] = 13.5;
   sync.desktopChanged();
   TEST_CHECK(!snapshotReady(200ms));
   sync.applyRefresh();
@@ -125,7 +125,7 @@ int main() {
   edit("Light");
   sync.problems().front().discard();
   TEST_CHECK(!sync.desktopFailed() && model.get(mode) == Value{"Dark"});
-  TEST_CHECK(model.get("shell.font.size") == Value{18});
+  TEST_CHECK(model.get("shell.font.size") == Value{135});
 
   // App theming asks again for the templates that the first connection missed.
   navigation.start({page("templates").domain, "templates"});

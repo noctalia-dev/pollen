@@ -58,10 +58,9 @@ namespace pollen::login {
       frames.push_back(std::move(*image));
     }
     g_autoptr(GVariant) data = g_variant_ref_sink(g_variant_new(
-        "((usbsidss@a{ss}@a{ss}@a(ii))db)", getuid(), g_get_user_name(), source.light, source.family.c_str(),
-        source.size, source.rounding, source.time.c_str(), source.date.c_str(), strings(source.colors),
-        strings(backgrounds), g_variant_builder_end(images), static_cast<double>(source.panel.opacity),
-        source.panel.blur
+        "(usbsddss@a{ss}@a{ss}@a(ii)db)", getuid(), g_get_user_name(), source.light, source.family.c_str(), source.size,
+        source.rounding, source.time.c_str(), source.date.c_str(), strings(source.colors), strings(backgrounds),
+        g_variant_builder_end(images), static_cast<double>(source.panel.opacity), source.panel.blur
     ));
     const auto metadata = g_variant_get_size(data);
     if (metadata > maxMetadata) {

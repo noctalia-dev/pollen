@@ -81,9 +81,11 @@ namespace pollen {
                   .effect(Effect::Font)
                   .asEssential(),
               range(
-                  fonts::id(fonts::size), "appearance", "typography", O::Shell, fonts::defaultSize, fonts::minSize,
-                  fonts::maxSize, 1, " px"
+                  fonts::id(fonts::size), "appearance", "typography", O::Shell,
+                  static_cast<int>(fonts::defaultSize * 10), static_cast<int>(fonts::minSize * 10),
+                  static_cast<int>(fonts::maxSize * 10), 5, " × 0.1 pt"
               )
+                  .desktopTenths()
                   .effect(Effect::Font)
                   .asEssential(),
               entry("input.cursor.theme", "appearance", "cursor", O::Compositor, "")

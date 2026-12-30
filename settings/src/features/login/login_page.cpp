@@ -16,7 +16,7 @@ namespace pollen {
     using login::State;
     namespace ipc = desktop::ipc;
 
-    State enableSync(const std::string& family, int size, GCancellable* cancel) {
+    State enableSync(const std::string& family, double size, GCancellable* cancel) {
       const auto socket = ipc::socketPath();
       const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
       auto lock = ipc::lockAppearance(socket, deadline);
@@ -51,7 +51,7 @@ namespace pollen {
     }
     const bool read = std::string_view(method) == login::status;
     const auto family = m_page.model.fontFamily(setting(ipc::fonts::id(ipc::fonts::family)));
-    const int size = std::get<int>(m_page.model.get(ipc::fonts::id(ipc::fonts::size)));
+    const double size = std::get<int>(m_page.model.get(ipc::fonts::id(ipc::fonts::size))) / 10.0;
     m_job.start(
         [method, family, size](GCancellable* cancel) {
           const auto result = std::string_view(method) == login::enable ? enableSync(family, size, cancel)

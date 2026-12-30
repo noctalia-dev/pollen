@@ -255,7 +255,7 @@ struct ShellConfig {
     FontConfig() = default; // as an aggregate, GCC 16 reports `family` as maybe-uninitialized in release builds
     std::string family;     // Empty families follow the account preferences.
     std::string monospace;
-    std::int32_t size = pollen::desktop::ipc::fonts::defaultSize; // Logical pixels for both families.
+    float size = pollen::desktop::ipc::fonts::defaultSize; // Points for both families.
 
     bool operator==(const FontConfig&) const = default;
   };

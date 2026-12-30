@@ -16,6 +16,7 @@
 #include "render/core/async_texture_cache.h"
 #include "render/gl_shared_context.h"
 #include "render/render_context.h"
+#include "render/text/font_family.h"
 #include "ui/controls/input.h"
 #include "ui/style.h"
 #include "wayland/wayland_connection.h"
@@ -457,12 +458,10 @@ namespace greeter {
         }
         screen.setAppearance(std::move(appearance));
       };
-      if (mode == Mode::Login) {
-        if (!login.appearance.fontFamily.empty()) {
-          render.setTextFontFamily(login.appearance.fontFamily);
-        }
-        render.setTextScale(static_cast<float>(login.appearance.fontSize) / Style::fontSizeBody);
+      if (mode == Mode::Login && !login.appearance.fontFamily.empty()) {
+        render.setTextFontFamily(login.appearance.fontFamily);
       }
+      render.setTextScale(static_cast<float>(text::pixelsFromPoints(login.appearance.fontSize)) / Style::fontSizeBody);
       applyAppearance(std::move(login.appearance));
       screen.update();
       auto* display = wayland.display();

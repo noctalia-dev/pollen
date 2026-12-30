@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -22,7 +23,7 @@ namespace pollen::desktop::theme {
 
   TemplateInputs TemplateInputs::capture(const ConfigService& config) {
     const auto families = config.fontFamilies();
-    const int size = config.config().shell.font.size;
+    const double points = config.config().shell.font.size;
     return {
         .config = config.configTable(),
         .appearance =
@@ -31,8 +32,8 @@ namespace pollen::desktop::theme {
                  toml::table{
                      {ipc::fonts::family, families.regular},
                      {ipc::fonts::monospace, families.monospace},
-                     {ipc::fonts::size, size},
-                     {"size_pt", text::pointsFromPixels(size)}
+                     {ipc::fonts::size, std::lround(text::pixelsFromPoints(points))},
+                     {"size_pt", points}
                  }},
                 {"gtk", toml::table{{"theme", config::systemGtkTheme()}}},
             },

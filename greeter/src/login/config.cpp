@@ -76,7 +76,7 @@ namespace greeter {
     if (style["font_family"]) {
       appearance.fontFamily = text(style["font_family"]);
     }
-    if (const auto size = style["font_size"].value<int>();
+    if (const auto size = style["font_size"].value<double>();
         size && *size >= ipc::fonts::minSize && *size <= ipc::fonts::maxSize) {
       appearance.fontSize = *size;
     }

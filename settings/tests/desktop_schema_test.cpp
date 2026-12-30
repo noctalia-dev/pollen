@@ -93,15 +93,15 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.fontFamily(setting("shell.font.family")) == "Test Four");
   TEST_CHECK(!model.fontFamily(setting("shell.font.monospace")).empty());
   TEST_CHECK(model.set(setting("shell.font.monospace"), std::string("Unlisted Mono")));
-  TEST_CHECK(model.set(setting("shell.font.size"), 15));
+  TEST_CHECK(model.set(setting("shell.font.size"), 115));
   save();
   TEST_CHECK(store.load(model) && model.get("shell.font.monospace") == Value{"Unlisted Mono"});
   TEST_CHECK(model.fontFamily(setting("shell.font.monospace")) == "Unlisted Mono");
-  TEST_CHECK(model.get("shell.font.size") == Value{15} && model.get("shell.font.family") == Value{""});
+  TEST_CHECK(model.get("shell.font.size") == Value{115} && model.get("shell.font.family") == Value{""});
   TEST_CHECK(model.resetPage("appearance"));
   save();
   TEST_CHECK(
-      store.load(model) && model.get("shell.font.monospace") == Value{""} && model.get("shell.font.size") == Value{14}
+      store.load(model) && model.get("shell.font.monospace") == Value{""} && model.get("shell.font.size") == Value{110}
   );
 
   const auto& icons = setting("shell.icon_theme");

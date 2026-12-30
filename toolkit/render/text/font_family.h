@@ -20,8 +20,8 @@ namespace text {
     float pixels = 0;   // logical px; 0 when the name has no size
   };
   [[nodiscard]] NamedFont parseFontName(const std::string& name);
-  // The font setting for a family at a logical pixel size.
-  [[nodiscard]] std::string fontName(const std::string& family, int pixels);
+  // The font setting for a family at a point size.
+  [[nodiscard]] std::string fontName(const std::string& family, double points);
 
   // Logical pixels are independent of output scale.
   constexpr double pointsFromPixels(double pixels) { return pixels * 72.0 / 96.0; }
@@ -31,7 +31,7 @@ namespace text {
   [[nodiscard]] std::string resolveFontFamily(std::string_view configured, FontRole role = FontRole::Interface);
 
   // The installed family the role's fontconfig alias selects at this pixel size.
-  [[nodiscard]] std::string matchedFontFamily(FontRole role, int pixels);
+  [[nodiscard]] std::string matchedFontFamily(FontRole role, double pixels);
 
   // Installed families sorted case-insensitively, listed again after registerFontFile(). Main thread only.
   [[nodiscard]] const std::vector<std::string>& installedFontFamilies(FontRole role = FontRole::Interface);

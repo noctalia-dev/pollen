@@ -523,10 +523,10 @@ max = 4
       fonts.apply();
     };
     change({{"shell.font.family", "Inter"}});
-    TEST_CHECK(value("font-name") == "Inter 10.5" && value("monospace-font-name") == initialMono);
+    TEST_CHECK(value("font-name") == "Inter 11" && value("monospace-font-name") == initialMono);
     change({{"shell.font.monospace", "Fira Code"}});
-    TEST_CHECK(value("monospace-font-name") == "Fira Code 10.5");
-    change({{"shell.font.size", 15}});
+    TEST_CHECK(value("monospace-font-name") == "Fira Code 11");
+    change({{"shell.font.size", 11.25}});
     TEST_CHECK(value("font-name") == "Inter 11.25" && value("monospace-font-name") == "Fira Code 11.25");
     TEST_CHECK(g_settings_set_string(prefs, "font-name", "External 12"));
     change({{"bar.default.font.family", "Local"}});
@@ -538,7 +538,7 @@ max = 4
     restarted.apply();
     TEST_CHECK(value("font-name") == "External 12" && value("monospace-font-name") == initialMono);
     TEST_CHECK(config.fontFamilies().regular == "External" && config.fontFamilies().monospace == "Before Mono");
-    TEST_CHECK(config.applyOverridesJson(json{{"shell.font.size", 16}}, nullptr, false));
+    TEST_CHECK(config.applyOverridesJson(json{{"shell.font.size", 12}}, nullptr, false));
     restarted.apply();
     TEST_CHECK(value("font-name") == "External 12" && value("monospace-font-name") == "Before Mono 12");
     TEST_CHECK(config.applyOverridesJson(json{{"shell.font.monospace", "Fira Code"}}, nullptr, false));

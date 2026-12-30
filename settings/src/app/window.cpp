@@ -27,7 +27,8 @@ namespace pollen {
       render.setTextFontFamily(
           model.fontFamily(setting(fonts::id(fonts::family))), model.fontFamily(setting(fonts::id(fonts::monospace)))
       );
-      render.setTextScale(static_cast<float>(std::get<int>(model.get(fonts::id(fonts::size)))) / Style::fontSizeBody);
+      const double points = std::get<int>(model.get(fonts::id(fonts::size))) / 10.0;
+      render.setTextScale(static_cast<float>(text::pixelsFromPoints(points)) / Style::fontSizeBody);
     }
   }
 
