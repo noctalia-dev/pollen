@@ -13,14 +13,16 @@ PanelCard::PanelCard(
     : m_animations(animations), m_onMoved(std::move(onMoved)), m_onContentChanged(std::move(onContentChanged)) {}
 
 void PanelCard::setPlacement(const panel_placement::Placement& placement) {
-  const auto adopt = [](Axis& axis, int origin, int extent, Axis::Align align, std::optional<float> anchor) {
+  const auto adopt = [](Axis& axis, int origin, int extent, Axis::Align align, std::optional<float> anchor,
+                        panel_placement::Snap snap) {
     axis.origin = origin;
     axis.extent = extent;
     axis.align = align;
     axis.anchor = anchor;
+    axis.snap = snap;
   };
-  adopt(m_x, placement.rect.x, placement.rect.width, placement.alignX, placement.clickX);
-  adopt(m_y, placement.rect.y, placement.rect.height, placement.alignY, placement.clickY);
+  adopt(m_x, placement.rect.x, placement.rect.width, placement.alignX, placement.clickX, placement.snapX);
+  adopt(m_y, placement.rect.y, placement.rect.height, placement.alignY, placement.clickY, placement.snapY);
 }
 
 void PanelCard::mount(Panel& panel, Node& root, Node& content) {

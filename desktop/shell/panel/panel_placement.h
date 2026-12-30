@@ -46,6 +46,23 @@ namespace panel_placement {
     std::optional<Point> anchor;
   };
 
+  // Closes a gap beside an attached panel that is too narrow for the curves on both sides of it.
+  struct Snap {
+    // Gaps below these close. 0 leaves that side alone.
+    float start = 0.0F;
+    float end = 0.0F;
+
+    // offset: gap at the start. slack: the gaps at both sides together.
+    float apply(float offset, float slack) const noexcept {
+      const bool toStart = offset < start;
+      const bool toEnd = slack - offset < end;
+      if (toStart && (!toEnd || offset <= slack - offset)) {
+        return 0.0F;
+      }
+      return toEnd ? slack : offset;
+    }
+  };
+
   struct Placement {
     InputRect rect; // output-local
     // Bar, frame or display edge an attached panel grows from. Empty when it floats.
@@ -56,6 +73,9 @@ namespace panel_placement {
     // Clicked point the panel centers on as its size changes, on the axis along its edge.
     std::optional<float> clickX;
     std::optional<float> clickY;
+    // Applies to a card smaller than the panel, on the sides where the panel is flush.
+    Snap snapX;
+    Snap snapY;
     std::uint32_t anchor = 0; // LayerShellAnchor bits
     int marginTop = 0;
     int marginRight = 0;

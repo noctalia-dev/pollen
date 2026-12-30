@@ -289,12 +289,38 @@ namespace panel_placement {
         }
         along = limit.clamp(along, length);
 
+        Snap snap;
+        if (m_attached && host) {
+          // Only where the bar runs on into the screen frame or display edge. The clearance kept above always closes.
+          const Span wall = m_inner.*cross;
+          const auto reach = [&](int clearance) {
+            return std::max(static_cast<float>(clearance + 1), 2.0F * m_request.radius);
+          };
+          if (limit.start == wall.start && over.start <= wall.start) {
+            snap.start = reach(range.start - limit.start);
+          }
+          if (limit.end == wall.end && over.end >= wall.end) {
+            snap.end = reach(limit.end - range.end);
+          }
+          const int slack = limit.size() - length;
+          const int offset =
+              static_cast<int>(snap.apply(static_cast<float>(along - limit.start), static_cast<float>(slack)));
+          along = limit.start + offset;
+          if (offset != 0) {
+            snap.start = 0.0F;
+          }
+          if (offset != slack) {
+            snap.end = 0.0F;
+          }
+        }
+
         Placement result;
         result.rect =
             vertical ? InputRect{nearCorner, along, depth, length} : InputRect{along, nearCorner, length, depth};
         (vertical ? result.alignX : result.alignY) = far ? Align::End : Align::Start;
         (vertical ? result.alignY : result.alignX) = align;
         (vertical ? result.clickY : result.clickX) = click;
+        (vertical ? result.snapY : result.snapX) = snap;
         if (m_attached) {
           result.edge = edge;
           if (joinsBar) {

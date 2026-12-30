@@ -220,6 +220,40 @@ namespace {
     TEST_CHECK(sourceBar({}, widgets, "wallpaper", "", "").empty());
   }
 
+  void testNarrowGapCloses() {
+    const auto open = [](const BarConfig& host, float click, int frame) {
+      auto r = request(PanelPlacement::Attached, "auto", host.name, frame);
+      r.anchor = {click, click};
+      return resolve(r, std::array{slot(host)});
+    };
+    for (const int frame : {0, 21}) {
+      auto full = bar("full", "top", 34, 0);
+      full.radiusBottomLeft = full.radiusBottomRight = 0;
+      const auto left = open(full, 60, frame);
+      TEST_CHECK(left.hostBar == "full" && left.rect.x == frame && left.snapX.end == 0.0F);
+      TEST_CHECK(right(open(full, kWidth - 60, frame).rect) == kWidth - frame);
+      // A gap with room for both curves stays, and the panel stays centered on the click.
+      TEST_CHECK(open(full, static_cast<float>(frame + 380 + 23), frame).rect.x == frame);
+      TEST_CHECK(open(full, static_cast<float>(frame + 380 + 24), frame).rect.x == frame + 24);
+      // A smaller card closes a narrow gap too, but still follows the click past it.
+      TEST_CHECK(left.snapX.apply(23, 200) == 0.0F && left.snapX.apply(24, 200) == 24.0F);
+      TEST_CHECK(left.snapX.apply(199, 200) == 199.0F);
+
+      const auto side = bar("side", "left", 34, 0);
+      TEST_CHECK(open(side, 60, frame).rect.y == frame);
+      TEST_CHECK(bottom(open(side, kHeight - 60, frame).rect) == kHeight - frame);
+
+      auto pinned = request(PanelPlacement::Attached, "top_right", "", frame);
+      TEST_CHECK(right(resolve(pinned, std::array{slot(full)}).rect) == kWidth - frame);
+    }
+    // Large bar corners keep the panel further in, which must not leave a gap either.
+    auto round = bar("round", "top", 34, 0);
+    round.radiusBottomLeft = 40;
+    TEST_CHECK(open(round, 60, 0).rect.x == 0);
+    // A bar that ends short of the edge keeps its own corner.
+    TEST_CHECK(open(bar("short", "top", 34, 30), 60, 21).rect.x > 30);
+  }
+
   void testFill() {
     const auto top = bar("top", "top");
     const std::array bars{slot(top)};
@@ -239,6 +273,7 @@ int main() {
   testStackedAndCrossingBars();
   testFloatingClearsFrameAndBars();
   testSourceBar();
+  testNarrowGapCloses();
   testFill();
   return 0;
 }
