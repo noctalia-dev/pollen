@@ -31,6 +31,10 @@ namespace scripting {
     // factory and the settings GUI read the same catalog.
     static PluginRegistry& instance();
 
+    // Recovery applies to this runtime only. Settings and catalog previews keep their own registries.
+    void disableForRun();
+    [[nodiscard]] bool disabled() const { return m_disabled; }
+
     // Scan once on first use (idempotent). Call scan() directly to force a rescan.
     void ensureScanned();
 
@@ -75,6 +79,7 @@ namespace scripting {
     std::vector<std::filesystem::path> m_sourceRoots;
     std::optional<std::unordered_set<std::string>> m_enabledFilter;
     bool m_scanned = false;
+    bool m_disabled = false;
   };
 
 } // namespace scripting

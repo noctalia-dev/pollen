@@ -1,6 +1,7 @@
 #include "recovery/dialog.h"
 
 #include "core/input/key_symbols.h"
+#include "core/input/keybind_matcher.h"
 #include "i18n/i18n.h"
 #include "theme/generator/palette_generator.h"
 #include "ui/builders.h"
@@ -13,14 +14,14 @@ namespace pollen::desktop::recovery {
     const LayerSurfaceConfig kRecoveryPanel{
         .nameSpace = "pollen-desktop-recovery",
         .layer = LayerShellLayer::Overlay,
-        .width = 428,
+        .width = 456,
         .height = 178,
         .exclusiveZone = -1,
         .keyboard = LayerShellKeyboard::Exclusive,
     };
   } // namespace
 
-  Dialog::Dialog(WaylandConnection& connection) : Panel(connection, kRecoveryPanel) {
+  Dialog::Dialog(WaylandConnection& connection, bool pluginsSkipped) : Panel(connection, kRecoveryPanel) {
     // Desktop may have crashed while loading a plugin or applying a user theme.
     i18n::Service::instance().init();
     const auto* colors = theme::findBuiltinPalette("Pollen");
@@ -28,12 +29,21 @@ namespace pollen::desktop::recovery {
       throw std::runtime_error("Missing built-in palette");
     }
     setPalette(theme::mapGeneratedPaletteMode(theme::expandBuiltinPalette(*colors).dark));
-    const auto title = i18n::tr("recovery.title");
+    KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
+      return !mods && KeySymbol::isEnterOrSpace(key);
+    });
+    const auto description = i18n::tr(pluginsSkipped ? "recovery.plugins-skipped" : "recovery.plugins-description");
+    const auto toggleTroubleshooting = [this] {
+      const bool open = !m_options->visible();
+      m_options->setVisible(open);
+      m_troubleshooting->setGlyph(open ? "chevron-up" : "chevron-down");
+      surface().requestLayout();
+    };
     Button* restart = nullptr;
     auto root = ui::column(
         {.align = FlexAlign::Stretch,
          .justify = FlexJustify::Center,
-         .gap = 22.F,
+         .gap = 18.F,
          .padding = 24.F,
          .fill = m_connection.materials() ? clearColorSpec() : colorSpecFromRole(ColorRole::Surface),
          .styleRadius = Style::radiusXl},
@@ -55,7 +65,7 @@ namespace pollen::desktop::recovery {
             ui::column(
                 {.align = FlexAlign::Stretch, .gap = Style::spaceSm, .flexGrow = 1.F},
                 ui::label(
-                    {.text = title,
+                    {.text = i18n::tr("recovery.title"),
                      .font = {.size = 19.F, .weight = FontWeight::Bold},
                      .color = colorSpecFromRole(ColorRole::OnSurface)}
                 ),
@@ -70,6 +80,16 @@ namespace pollen::desktop::recovery {
         ui::row(
             {.align = FlexAlign::Center, .justify = FlexJustify::End, .gap = Style::spaceSm},
             ui::button(
+                {.out = &m_troubleshooting,
+                 .text = i18n::tr("recovery.troubleshooting"),
+                 .glyph = "chevron-down",
+                 .controlHeight = 36.F,
+                 .variant = ButtonVariant::Ghost,
+                 .paddingH = Style::spaceSm,
+                 .onClick = toggleTroubleshooting}
+            ),
+            ui::spacer(),
+            ui::button(
                 {.text = i18n::tr("recovery.dismiss"),
                  .controlHeight = 36.F,
                  .variant = ButtonVariant::Outline,
@@ -83,10 +103,30 @@ namespace pollen::desktop::recovery {
                  .variant = ButtonVariant::Primary,
                  .onClick = [this] { m_choice = Choice::Restart; }}
             )
+        ),
+        ui::column(
+            {.out = &m_options,
+             .align = FlexAlign::Stretch,
+             .gap = Style::spaceMd,
+             .padding = Style::spaceLg,
+             .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
+             .styleRadius = Style::radiusLg,
+             .visible = false},
+            ui::label(
+                {.text = description,
+                 .font = {.size = 14.F},
+                 .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+                 .maxLines = 5}
+            ),
+            ui::button(
+                {.text = i18n::tr("recovery.restart-without-plugins"),
+                 .controlHeight = 36.F,
+                 .variant = ButtonVariant::Outline,
+                 .onClick = [this] { m_choice = Choice::RestartWithoutPlugins; }}
+            )
         )
     );
-    m_restart = restart->inputArea();
-    show(std::move(root), m_restart);
+    show(std::move(root), restart->inputArea(), kRecoveryPanel.width);
   }
 
   void Dialog::keyboard(const KeyboardEvent& event) {
@@ -98,7 +138,7 @@ namespace pollen::desktop::recovery {
     } else if (event.modifiers == 0 && KeySymbol::isEscape(event.sym)) {
       m_choice = Choice::Dismiss;
     } else if (event.modifiers == 0 && KeySymbol::isEnterOrSpace(event.sym)) {
-      m_choice = m_input.focusedArea() == m_restart ? Choice::Restart : Choice::Dismiss;
+      m_input.keyEvent(event.sym, event.utf32, event.modifiers, true);
     }
   }
 } // namespace pollen::desktop::recovery

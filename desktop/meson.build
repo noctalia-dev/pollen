@@ -655,12 +655,15 @@ else
   )
 endif
 
+configure_file(output: 'pollen_recovery.h', configuration: desktop_recovery_codes)
+
 _desktop_recovery = executable('pollen-desktop-recovery',
   _desktop_revision,
   'app/build_info.cpp',
   'recovery/main.cpp',
   'recovery/dialog.cpp',
   'recovery/report.cpp',
+  'recovery/restart.cpp',
   include_directories: _desktop_include,
   link_with: _desktop_prompt_lib,
   dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
@@ -724,6 +727,7 @@ pollen_desktop_exe = executable('pollen-desktop',
     'app/xdg_paths.cpp',
     'cli/desktop.cpp',
     'main.cpp',
+    'recovery/restart.cpp',
     'system/xdg_autostart.cpp',
   ),
   desktop_protocol_headers,

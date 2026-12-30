@@ -1146,9 +1146,13 @@
   },
   "recovery": {
     "dismiss": "Dismiss",
-    "message": "Pollen Desktop stopped several times.\nYour apps are still open.",
+    "message": "Pollen Desktop stopped three times in a minute.\nYour apps are still open.",
+    "plugins-description": "Plugins stay off until you restart Desktop normally or sign in again. Your settings won’t change.",
+    "plugins-skipped": "Plugins were already off when Desktop stopped. Choose Restart to use your usual plugins again.",
     "restart": "Restart",
-    "title": "Restart Desktop?"
+    "restart-without-plugins": "Restart without plugins",
+    "title": "Restart Desktop?",
+    "troubleshooting": "Troubleshooting"
   },
   "session": {
     "actions": {

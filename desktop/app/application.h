@@ -31,6 +31,7 @@
 #include "net/http_client_poll_source.h"
 #include "notification/notification_manager.h"
 #include "recording/recorder_service.h"
+#include "recovery/restart.h"
 #include "render/codecs/thumbnail_service.h"
 #include "render/core/async_texture_cache.h"
 #include "render/core/shared_texture_cache.h"
@@ -143,7 +144,7 @@ public:
   Application();
   ~Application();
 
-  [[nodiscard]] int run(const std::function<void()>& startupReadyCallback = {});
+  [[nodiscard]] int run(bool supervised, const std::function<void()>& startupReadyCallback = {});
 
   // Public for signal handler
   static std::atomic<bool> s_shutdownRequested;
@@ -336,6 +337,8 @@ private:
   GlyphPickerDialogPopup m_glyphPickerDialogPopup;
 
   // Poll sources (must outlive MainLoop)
+  std::optional<pollen::desktop::recovery::RestartListener> m_restartListener;
+  bool m_restartRequested = false;
   std::unique_ptr<SessionBusPollSource> m_busPollSource;
   std::unique_ptr<SystemBusPollSource> m_systemBusPollSource;
   NotificationPollSource m_notificationPollSource{m_notificationManager};

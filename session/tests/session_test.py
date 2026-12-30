@@ -38,6 +38,10 @@ class Session(unittest.TestCase):
         self.env = dict(HOME=temp.name, PATH=str(bindir), UMBRIEL_DEFAULT_CONFIG=str(self.root / 'base.toml'))
         (self.root / 'base.toml').touch()
         template = self.profile.with_name('pollen-session.in').read_text()
+        codes = self.profile.parents[1] / 'protocols/pollen-desktop-ipc/recovery.ini'
+        self.codes = dict(line.split('=', 1) for line in codes.read_text().splitlines())
+        for name, code in self.codes.items():
+            template = template.replace(f'@{name}@', code)
         self.program(self.session, template.replace('@SESSION@', str(self.session))
                      .replace('@DESKTOP@', str(self.desktop)).replace('@PROFILE@', str(self.profile))
                      .replace('@POLKIT@', str(self.agent)).replace('@RECOVERY@', str(self.recovery)))
@@ -228,7 +232,7 @@ echo "$*" > "$HOME/activation"
             path = str(self.root / 'ipc')
             sock.bind(path)
             # A competing agent exits cleanly. Only a crash should consume retries.
-            for status, starts in [('0', 1), ('1', 5)]:
+            for status, starts in [('0', 1), ('1', 5), (self.codes['POLLEN_RESTART_DESKTOP'], 5)]:
                 out = self.launch('--direct', STATUS=status, UMBRIEL_SOCKET=path)
                 self.assertCountEqual(out.splitlines(), ['desktop'] + ['agent'] * starts)
             self.assertEqual(self.launch('--desktop', UMBRIEL_SOCKET=path), 'desktop\n')
@@ -242,7 +246,7 @@ echo "$*" > "$HOME/activation"
         # Advance the clock at each failure without depending on worker speed.
         self.program(self.session, self.session.read_text().replace('command -p sleep 1', ':')
                      .replace('now=$(session_seconds)', 'read -r now < "$HOME/clock"'))
-        self.program(self.recovery, '''#!/bin/sh
+        self.program(self.recovery, f'''#!/bin/sh
 if [ "$1" = --record ]; then
     read -r run pid < "$HOME/run"
     [ "$2" = "$run" ] && [ "$3" = "$pid" ] && [ "$4" = 42 ] || exit 2
@@ -251,7 +255,12 @@ if [ "$1" = --record ]; then
     exit 0
 fi
 [ "$#" = 0 ] || exit 2
+if [ "$POLLEN_DESKTOP_SKIP_PLUGINS" = 1 ]; then
+    echo "recovery without plugins"
+    exit 0
+fi
 echo recovery
+if [ "$STOP" = plugins ] || [ "$STOP" = plugins-retry ]; then exit {self.codes['POLLEN_RESTART_WITHOUT_PLUGINS']}; fi
 if [ "$STOP" = retry ] && [ ! -f "$HOME/restarted" ]; then
     : > "$HOME/restarted"
     exit 0
@@ -261,14 +270,17 @@ exit 1
         self.program(self.desktop, rf'''#!{sys.executable}
 import os, sys
 from pathlib import Path
-print('started')
+print('started without plugins' if os.environ['POLLEN_DESKTOP_SKIP_PLUGINS'] == '1' else 'started')
 root = Path(os.environ['HOME'])
 (root / 'run').write_text(os.environ['POLLEN_DESKTOP_LOG_RUN'] + ' ' + str(os.getpid()) + '\n')
 times = (root / 'times').read_text().split()
 if not times:
     sys.exit(0)
-(root / 'clock').write_text(times.pop(0) + '\n')
+event = times.pop(0)
+(root / 'clock').write_text(event + '\n')
 (root / 'times').write_text(' '.join(times))
+if event == 'restart':
+    sys.exit({self.codes['POLLEN_RESTART_DESKTOP']})
 if os.environ['STOP'] == 'logout':
     os.unlink(os.environ['UMBRIEL_SOCKET'])
 if os.environ['STOP'] == 'clean' and not times:
@@ -279,11 +291,15 @@ sys.exit(42)
             path = str(self.root / 'ipc')
             sock.bind(path)
             burst = ['started', 'report 1', 'started', 'report 2', 'started', 'report 3', 'recovery']
+            skipped = [line + ' without plugins' if line in ('started', 'recovery') else line for line in burst]
             for mode in ('--desktop', '--direct'):
                 (self.root / 'restarted').unlink(missing_ok=True)
                 for stop, times, expected in [
                     ('clean', '100 101', ['started', 'report 1', 'started']),
                     ('crash', '100 103 106', burst),
+                    ('manual', '100 101 restart 103 104 105', burst[:4] + ['started'] + burst),
+                    ('plugins', '100 101 102 103 restart', burst + skipped[:3] + ['started']),
+                    ('plugins-retry', '100 101 102 103 104 105', burst + skipped + ['started']),
                     ('retry', '100 101 102 103 104 105', burst * 2),
                     ('disk-full', '100 101 102', burst),
                     ('rolling', '100 103 160 163 165', burst[:4] + ['started', 'report 2'] * 2 + burst[4:]),

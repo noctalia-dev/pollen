@@ -15,6 +15,7 @@ stdenv.mkDerivation {
       ../../VERSION
       ../../meson.build
       ../../meson.options
+      ../../protocols/pollen-desktop-ipc
       ../../session
     ];
   };

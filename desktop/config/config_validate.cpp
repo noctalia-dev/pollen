@@ -471,7 +471,9 @@ namespace pollen::desktop::config {
         const bool isPluginWidget =
             pluginEntry.has_value() && pluginEntry->entry->kind == scripting::PluginEntryKind::Widget;
         if (!settings::isBuiltInWidgetType(type) && !isPluginWidget) {
-          diag.warn(base, "unrecognized widget type \"" + type + "\"");
+          if (!pluginRegistry.disabled() || !scripting::isValidPluginEntryId(type)) {
+            diag.warn(base, "unrecognized widget type \"" + type + "\"");
+          }
           if (monitor.empty()) {
             resolvedConfig.widgets[nameStr] = std::move(wc);
           }
@@ -519,7 +521,9 @@ namespace pollen::desktop::config {
         const bool isPluginWidget =
             pluginEntry.has_value() && pluginEntry->entry->kind == scripting::PluginEntryKind::DesktopWidget;
         if (!isBuiltIn && !isPluginWidget) {
-          diag.warn(base, "unrecognized desktop widget type \"" + type + "\"");
+          if (!pluginRegistry.disabled() || !scripting::isValidPluginEntryId(type)) {
+            diag.warn(base, "unrecognized desktop widget type \"" + type + "\"");
+          }
           continue;
         }
         const auto* settingsTbl = (*tbl)["settings"].as_table();
@@ -642,11 +646,17 @@ namespace pollen::desktop::config {
 
       // Resolve the candidate's plugin catalog without mutating the live registry.
       scripting::PluginRegistry pluginRegistry;
-      scripting::applyPluginSourcesToRegistry(pluginRegistry, schema::readPluginsSection(merged));
+      if (scripting::PluginRegistry::instance().disabled()) {
+        pluginRegistry.disableForRun();
+      } else {
+        scripting::applyPluginSourcesToRegistry(pluginRegistry, schema::readPluginsSection(merged));
+      }
 
       validateLocation(merged, diag);
       validateBars(merged, diag, pluginRegistry);
-      validatePluginSettings(merged, diag, pluginRegistry);
+      if (!pluginRegistry.disabled()) {
+        validatePluginSettings(merged, diag, pluginRegistry);
+      }
       validateDesktopWidgets(merged, diag, pluginRegistry);
       validateIncludeShape(merged, diag);
 

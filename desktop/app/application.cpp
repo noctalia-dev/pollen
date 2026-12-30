@@ -33,7 +33,9 @@
 #include "pipewire/pipewire_spectrum.h"
 #include "pipewire/pipewire_spectrum_poll_source.h"
 #include "pipewire/wireplumber_mixer.h"
+#include "pollen_recovery.h"
 #include "scripting/plugin_ipc.h"
+#include "scripting/plugin_registry.h"
 #include "scripting/plugin_runtime_context.h"
 #include "shell/clipboard/clipboard_panel.h"
 #include "shell/control_center/control_center_panel.h"
@@ -146,7 +148,7 @@ Application::~Application() {
   notify::setInstance(nullptr);
 }
 
-int Application::run(const std::function<void()>& startupReadyCallback) {
+int Application::run(bool supervised, const std::function<void()>& startupReadyCallback) {
   initLogLevelFromEnvironment();
   kLog.info("pollen-desktop {}", pollen::desktop::build_info::displayVersion());
   // Claim the tray watcher name first. The tray UI itself is wired up later.
@@ -155,6 +157,10 @@ int Application::run(const std::function<void()>& startupReadyCallback) {
   initEarlySessionBusAndTray();
   runStartupPhase("initServices", [this] { initServices(); });
   runStartupPhase("initPlugins", [this] {
+    if (scripting::PluginRegistry::instance().disabled()) {
+      kLog.info("Starting Desktop without plugins until a normal restart");
+      return;
+    }
     // Configure the plugin registry from [plugins] before any UI consumes it, and
     // re-apply on reload. Registered first so the registry updates ahead of bar /
     // control-center rebuilds when a plugin is enabled or disabled.
@@ -198,6 +204,16 @@ int Application::run(const std::function<void()>& startupReadyCallback) {
     m_pluginManager.setOnEnabled([this](std::string_view pluginId) { m_pluginServiceHost.enablePlugin(pluginId); });
   });
   runStartupPhase("initIpc", [this] { initIpc(); });
+  if (supervised) {
+    try {
+      m_restartListener.emplace([this] {
+        m_restartRequested = true;
+        s_shutdownRequested = true;
+      });
+    } catch (const std::exception& e) {
+      kLog.warn("Manual Desktop restart unavailable: {}", e.what());
+    }
+  }
   runStartupPhase("buildPollSources", [this] { (void)buildPollSources(); });
 
   runStartupPhase("startup hooks", [this] {
@@ -227,5 +243,8 @@ int Application::run(const std::function<void()>& startupReadyCallback) {
   }
   m_mainLoop->run();
   kLog.info("shutdown");
-  return m_graphicsRecoveryAttempts >= kMaxGraphicsRecoveryAttempts ? EXIT_FAILURE : EXIT_SUCCESS;
+  if (m_graphicsRecoveryAttempts >= kMaxGraphicsRecoveryAttempts) {
+    return EXIT_FAILURE;
+  }
+  return m_restartRequested ? POLLEN_RESTART_DESKTOP : EXIT_SUCCESS;
 }

@@ -2,20 +2,23 @@
 
 #include "prompt/panel.h"
 
+class Button;
+
 namespace pollen::desktop::recovery {
 
-  enum class Choice { Waiting, Restart, Dismiss };
+  enum class Choice { Waiting, Restart, RestartWithoutPlugins, Dismiss };
 
   class Dialog final : public prompt::Panel {
   public:
-    explicit Dialog(WaylandConnection& connection);
+    Dialog(WaylandConnection& connection, bool pluginsSkipped);
     [[nodiscard]] Choice choice() const { return m_choice; }
 
   private:
     void keyboard(const KeyboardEvent& event) override;
     void close() override { m_choice = Choice::Dismiss; }
 
-    InputArea* m_restart = nullptr;
+    Button* m_troubleshooting = nullptr;
+    Flex* m_options = nullptr;
     Choice m_choice = Choice::Waiting;
   };
 

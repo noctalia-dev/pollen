@@ -5,6 +5,8 @@
 #include "core/application_identity.h"
 #include "core/log.h"
 #include "recovery/report.h"
+#include "recovery/restart.h"
+#include "scripting/plugin_registry.h"
 
 #include <chrono>
 #include <clocale>
@@ -55,8 +57,12 @@ int main(int argc, char* argv[]) {
   }
   const auto logRunVariable = applicationEnvVar("LOG_RUN");
   const char* start = std::getenv(logRunVariable.c_str());
-  initLogFile(pollen::desktop::recovery::logRun(start ? start : "", getpid()));
+  const auto run = pollen::desktop::recovery::logRun(start ? start : "", getpid());
+  initLogFile(run);
   unsetenv(logRunVariable.c_str());
+  if (pollen::desktop::recovery::takeSkipPlugins() && !run.empty()) {
+    scripting::PluginRegistry::instance().disableForRun();
+  }
   Application app;
-  return app.run();
+  return app.run(!run.empty());
 }

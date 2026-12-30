@@ -25,6 +25,11 @@ namespace scripting {
     return registry;
   }
 
+  void PluginRegistry::disableForRun() {
+    m_disabled = true;
+    m_plugins.clear();
+  }
+
   void PluginRegistry::ensureScanned() {
     if (!m_scanned) {
       scan();
@@ -43,6 +48,11 @@ namespace scripting {
 
   void PluginRegistry::scan() {
     m_plugins.clear();
+    // A settings reload or source update must not start plugins in recovery (checkRecovery).
+    if (m_disabled) {
+      m_scanned = true;
+      return;
+    }
     std::vector<std::filesystem::path> roots = m_sourceRoots;
     if (roots.empty()) {
       // Implicit local source: the user data dir (honoring XDG_DATA_HOME). When

@@ -1,5 +1,6 @@
 #include "app/shell_identity.h"
 #include "config/config_service.h"
+#include "config/config_validate.h"
 #include "core/application_identity.h"
 #include "core/deferred_call.h"
 #include "i18n/i18n_service.h"
@@ -67,6 +68,36 @@ entry = "tile.luau"
             id, version
         )
     );
+  }
+
+  void checkRecovery(const fs::path& root) {
+    using pollen::desktop::config::validateConfigFile;
+    recorder(root);
+    auto& runtime = scripting::PluginRegistry::instance();
+    runtime.setEnabledFilter(std::nullopt);
+    runtime.setSources({root});
+    runtime.ensureScanned();
+    TEST_CHECK(runtime.hasEntry("test/recorder:tile"));
+    // Validation builds a separate catalog. It must also respect the temporary choice.
+    const auto config = (root / "settings.toml").string();
+    writeFile(
+        config, "[plugin_settings.\"test/recorder\"]\ncustom = true\n[widget.tile]\ntype = \"test/recorder:tile\"\n"
+    );
+    TEST_CHECK(!validateConfigFile(config).entries.empty());
+    runtime.disableForRun();
+    TEST_CHECK(!runtime.hasEntry("test/recorder:tile"));
+    runtime.setEnabledFilter(std::nullopt);
+    runtime.setSources({root});
+    runtime.ensureScanned();
+    runtime.scan();
+    TEST_CHECK(runtime.entriesOfKind(scripting::PluginEntryKind::Widget).empty());
+    TEST_CHECK(validateConfigFile(config).entries.empty());
+    writeFile(config, "[widget.tile]\ntype = \"invalid-widget\"\n");
+    TEST_CHECK(!validateConfigFile(config).entries.empty());
+    scripting::PluginRegistry fresh;
+    fresh.setSources({root});
+    fresh.ensureScanned();
+    TEST_CHECK(fresh.hasEntry("test/recorder:tile"));
   }
 
   const std::string future = R"(
@@ -518,5 +549,6 @@ int main() {
   checkSources(root);
   checkInstalled(root);
   checkBrowser(root);
+  checkRecovery(root / "recovery");
   fs::remove_all(root);
 }

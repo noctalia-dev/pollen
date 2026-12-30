@@ -115,6 +115,7 @@ supervise() {
   shift
   limit=3
   window=60
+  skip_plugins=0
   if [ "$program" = "$agent" ]; then
     limit=5
     window=10
@@ -125,7 +126,7 @@ supervise() {
   while [ -S "${UMBRIEL_SOCKET:-}" ] && kill -0 "$parent" 2>/dev/null; do
     if [ "$program" = "$desktop" ]; then
       run=$(command -p date +%s)
-      POLLEN_DESKTOP_LOG_RUN=$run "$program" &
+      POLLEN_DESKTOP_LOG_RUN=$run POLLEN_DESKTOP_SKIP_PLUGINS=$skip_plugins "$program" &
     else
       "$program" &
     fi
@@ -138,6 +139,13 @@ supervise() {
     pid=$child
     child=
     if [ ! -S "${UMBRIEL_SOCKET:-}" ] || ! kill -0 "$parent" 2>/dev/null; then return 0; fi
+
+    # A user-requested restart begins a new budget without a failure report (test_desktop_restart).
+    if [ "$program" = "$desktop" ] && [ "$status" = '@POLLEN_RESTART_DESKTOP@' ]; then
+      skip_plugins=0
+      set --
+      continue
+    fi
 
     # Count failures, including the first after a long healthy run (test_desktop_restart).
     now=$(session_seconds)
@@ -157,13 +165,20 @@ supervise() {
       return 0
     fi
     echo 'pollen-session: Desktop stopped repeatedly. Run pollen-session --restart-desktop to retry.' >&2
-    "$recovery" &
+    POLLEN_DESKTOP_SKIP_PLUGINS=$skip_plugins "$recovery" &
     child=$!
-    if ! wait "$child"; then
-      echo 'pollen-session: Desktop recovery ended without a retry' >&2
-      return 0
-    fi
+    status=0
+    wait "$child" || status=$?
     child=
+    # Keep the choice across automatic retries only. Never change the saved plugin list.
+    case "$status" in
+      0) skip_plugins=0 ;;
+      @POLLEN_RESTART_WITHOUT_PLUGINS@) skip_plugins=1 ;;
+      *)
+        echo 'pollen-session: Desktop recovery ended without a retry' >&2
+        return 0
+        ;;
+    esac
     set --
   done
 }

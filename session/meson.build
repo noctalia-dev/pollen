@@ -27,7 +27,7 @@ _session_paths = {
 configure_file(
   input: 'pollen-session.in',
   output: 'pollen-session',
-  configuration: _session_paths,
+  configuration: _session_paths + desktop_recovery_codes,
   install_dir: get_option('bindir'),
   install_mode: 'rwxr-xr-x',
   install_tag: 'pollen-session',

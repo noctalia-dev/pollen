@@ -61,6 +61,9 @@ build_tests = get_option('tests').allowed()
 
 build_settings = get_option('settings').allowed()
 build_desktop = get_option('desktop').allowed()
+if build_desktop or get_option('session').allowed()
+  desktop_recovery_codes = import('keyval').load('protocols/pollen-desktop-ipc/recovery.ini')
+endif
 build_luciole = get_option('luciole').allowed()
 greeter_pam_dep = dependency('pam', required: get_option('greeter'))
 build_greeter = greeter_pam_dep.found()

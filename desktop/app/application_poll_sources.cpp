@@ -14,6 +14,9 @@
 
 std::vector<PollSource*> Application::currentPollSources() {
   std::vector<PollSource*> sources;
+  if (m_restartListener) {
+    sources.push_back(&*m_restartListener);
+  }
   if (m_busPollSource != nullptr) {
     sources.push_back(m_busPollSource.get());
   }
