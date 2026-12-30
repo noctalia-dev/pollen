@@ -209,6 +209,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
           .renderContext = *m_renderContext,
           .backdrop = m_backdrop,
           .bars = m_bars,
+          .fullscreenShown = [this](wl_output* target) { return m_platform->hasVisibleFullscreen(target); },
           .dismiss = [this] { closePanel(); },
           .closeFinished =
               [this](OpenPanel& closed) {

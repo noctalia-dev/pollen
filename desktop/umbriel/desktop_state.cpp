@@ -435,6 +435,13 @@ namespace umbriel {
     });
   }
 
+  bool DesktopState::hasVisibleFullscreen(wl_output* output) const {
+    const auto* info = m_wayland.outputs().find(output);
+    return info && std::ranges::any_of(m_windows, [&](const WindowEntry& row) {
+             return row.visible && row.window.fullscreen && row.output == info->connectorName;
+           });
+  }
+
   std::vector<Window> DesktopState::windows(wl_output* output) const {
     const auto* info = m_wayland.outputs().find(output);
     if (output && (!info || info->connectorName.empty())) {

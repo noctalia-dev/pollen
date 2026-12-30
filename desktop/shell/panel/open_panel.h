@@ -46,6 +46,8 @@ public:
     RenderContext& renderContext;
     PanelBackdrop& backdrop;
     const PanelBarHooks& bars;
+    // Whether a fullscreen window hides the Top layer on this output.
+    std::function<bool(wl_output*)> fullscreenShown;
     // The user dismissed the panel.
     std::function<void()> dismiss;
     // The close animation or the clear frame is over: call close().
@@ -129,6 +131,8 @@ private:
   void measureOutput();
   void setPlacement(const panel_placement::Placement& placement);
   void refreshPlacement(std::span<const panel_placement::BarSlot> bars);
+  // Layer while the panel has no host bar.
+  [[nodiscard]] LayerShellLayer unhostedLayer(std::span<const panel_placement::BarSlot> bars) const;
   void setLayer(LayerShellLayer layer);
   void giveUpInput(bool handOverShade);
   [[nodiscard]] LayerSurface* hostSurface() const;

@@ -61,6 +61,7 @@ namespace umbriel {
     bool moveToWorkspace(wl_output* output, const Workspace& workspace, WorkspaceMove target) const;
     bool activateWorkspace(wl_output* output, const Workspace& workspace) const;
     bool hasVisibleScratchpad(wl_output* output = nullptr) const;
+    bool hasVisibleFullscreen(wl_output* output) const;
     const std::optional<std::string>& focusedWindowId() const noexcept { return m_focusedWindowId; }
     std::vector<Window> windows(wl_output* output = nullptr) const;
     bool focusWindow(const std::string& windowId, bool warpPointer = false) const;

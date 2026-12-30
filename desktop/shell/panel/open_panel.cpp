@@ -92,8 +92,9 @@ OpenPanel::OpenPanel(
   const auto& rect = placement.rect;
   m_card.setInitialSize(static_cast<float>(rect.width), static_cast<float>(rect.height));
 
-  m_layer = panel_policy::floatingLayer(config, m_id, m_panel);
-  if (!m_hostBar.empty()) {
+  if (m_hostBar.empty()) {
+    m_layer = unhostedLayer(bars);
+  } else {
     const auto host = std::ranges::find(bars, m_hostBar, [](const auto& bar) { return bar.config->name; });
     m_layer = panel_policy::attachedLayer(host->config->layer);
   }
@@ -190,6 +191,16 @@ void OpenPanel::setPlacement(const panel_placement::Placement& placement) {
   m_reveal.setEdge(
       placement.attached() ? std::optional(attached_panel::revealDirection(placement.edge)) : std::nullopt
   );
+}
+
+LayerShellLayer OpenPanel::unhostedLayer(std::span<const panel_placement::BarSlot> bars) const {
+  // The compositor draws one backing per layer, so only a panel on the screen frame's layer blends into it. A
+  // fullscreen window or an Overlay bar would cover the panel there.
+  const bool joinsFrame = m_reveal.attached()
+      && m_placementRequest.frame > 0
+      && !m_context.fullscreenShown(m_output)
+      && std::ranges::none_of(bars, [](const auto& bar) { return bar.layer == LayerShellLayer::Overlay; });
+  return joinsFrame ? LayerShellLayer::Top : panel_policy::floatingLayer(m_context.config.config(), m_id, m_panel);
 }
 
 void OpenPanel::setLayer(LayerShellLayer layer) {
@@ -617,12 +628,8 @@ void OpenPanel::onConfigReloaded() {
   if (m_clearedForCapture) {
     return; // The panel is about to go, and restyling it would put its material back in the capture.
   }
-  if (m_hostBar.empty()) {
-    setLayer(panel_policy::floatingLayer(m_context.config.config(), m_id, m_panel));
-  }
-
+  const auto bars = m_context.bars.slots(m_output);
   if (m_reveal.attached()) {
-    const auto bars = m_context.bars.slots(m_output);
     const auto host = std::ranges::find(bars, m_hostBar, [](const auto& bar) { return bar.config->name; });
     if (host != bars.end()) {
       // The reload may have replaced the bar's surface.
@@ -633,6 +640,10 @@ void OpenPanel::onConfigReloaded() {
   } else {
     m_detachedBackgroundOpacity = detachedBackgroundOpacity();
     applyReveal();
+  }
+  if (m_hostBar.empty()) {
+    // refreshPlacement() has measured the reloaded frame.
+    setLayer(unhostedLayer(bars));
   }
   updateCardOpacity();
   m_surface->requestUpdate();
