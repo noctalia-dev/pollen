@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "core/poll_source.h"
 #include "core/scoped_timer.h"
+#include "recovery/diagnostics.h"
 #include "shell/bar/bar.h"
 #include "wayland/surface.h"
 #include "wayland/surface_idle_profile.h"
@@ -307,7 +308,8 @@ namespace {
 MainLoop::MainLoop(WaylandConnection& wayland, Bar& bar, PollSourcesProvider sourcesProvider)
     : m_wayland(wayland), m_bar(bar), m_sourcesProvider(std::move(sourcesProvider)) {}
 
-void MainLoop::run() {
+void MainLoop::run(pollen::desktop::recovery::RunDiagnostics& diagnostics) {
+  using pollen::desktop::recovery::Activity;
   if (idleProfileEnabled()) {
     kLog.info(
         "POLLEN_DESKTOP_IDLE_PROFILE enabled; logging idle wake/render profile every {}s",
@@ -323,6 +325,7 @@ void MainLoop::run() {
 
     // Process deferred callbacks from the previous iteration
     auto opStart = std::chrono::steady_clock::now();
+    diagnostics.enter(Activity::Deferred);
     auto pending = DeferredCall::takePending();
     if (!pending.empty()) {
       const std::size_t count = pending.size();
@@ -342,6 +345,7 @@ void MainLoop::run() {
     }
 
     opStart = std::chrono::steady_clock::now();
+    diagnostics.enter(Activity::WaylandDispatch);
     while (wl_display_prepare_read(m_wayland.display()) != 0) {
       opStart = std::chrono::steady_clock::now();
       if (dispatchPendingGuarded(m_wayland.display()) < 0) {
@@ -360,6 +364,7 @@ void MainLoop::run() {
     // EAGAIN; that is the standard Wayland backpressure signal, not a fatal
     // error. In that case ask poll() to also wake us when the fd is writable
     // and retry the flush before dispatching anything else.
+    diagnostics.enter(Activity::WaylandFlush);
     short waylandPollEvents = POLLIN;
     int flushRet = 0;
     opStart = std::chrono::steady_clock::now();
@@ -393,6 +398,7 @@ void MainLoop::run() {
     // fetched fresh each iteration so config reloads can add/remove poll sources
     // (e.g. polkit/brightness) without leaving stale pointers in the loop.
     opStart = std::chrono::steady_clock::now();
+    diagnostics.enter(Activity::PreparePoll);
     const std::vector<PollSource*> sources = m_sourcesProvider ? m_sourcesProvider() : std::vector<PollSource*>{};
     std::vector<pollfd> pollFds;
     pollFds.push_back({.fd = wl_display_get_fd(m_wayland.display()), .events = waylandPollEvents, .revents = 0});
@@ -500,6 +506,7 @@ void MainLoop::run() {
     }
 #endif
 
+    diagnostics.enter(Activity::Poll);
     const auto pollStart = std::chrono::steady_clock::now();
     opStart = pollStart;
     const int pollResult = ::poll(pollFds.data(), pollFds.size(), pollTimeout);
@@ -540,6 +547,7 @@ void MainLoop::run() {
     // If we were waiting for the wayland fd to become writable, retry the
     // flush now. A persistent EAGAIN just defers to the next iteration.
     if ((waylandPollEvents & POLLOUT) != 0 && (pollFds[0].revents & POLLOUT) != 0) {
+      diagnostics.enter(Activity::WaylandFlush);
       opStart = std::chrono::steady_clock::now();
       do {
         flushRet = wl_display_flush(m_wayland.display());
@@ -565,6 +573,7 @@ void MainLoop::run() {
     // callback dispatch so stalls identify which half is actually slow.
     const bool waylandReadable = (pollFds[0].revents & (POLLIN | POLLERR | POLLHUP)) != 0;
     if (waylandReadable) {
+      diagnostics.enter(Activity::WaylandRead);
       opStart = std::chrono::steady_clock::now();
       if (wl_display_read_events(m_wayland.display()) < 0) {
         const int readErrno = errno;
@@ -584,6 +593,7 @@ void MainLoop::run() {
       wl_display_cancel_read(m_wayland.display());
     }
 
+    diagnostics.enter(Activity::WaylandDispatch);
     opStart = std::chrono::steady_clock::now();
     if (dispatchPendingGuarded(m_wayland.display()) < 0) {
       const int dispatchErrno = errno;
@@ -618,6 +628,7 @@ void MainLoop::run() {
     // optional poll sources (e.g. polkit) mid-iteration. Re-check liveness
     // before each dispatch to avoid dereferencing a pointer that was valid when
     // we built `sources` but was freed by an earlier source in this same pass.
+    diagnostics.enter(Activity::DispatchSource);
     const auto nowAfterPoll = std::chrono::steady_clock::now();
     for (std::size_t i = 0; i < sources.size(); ++i) {
       const bool fdReady = sourceHasReadyFd(pollFds, sourceStartIndices[i], sourceFdCounts[i]);
@@ -657,6 +668,7 @@ void MainLoop::run() {
       logSlowMainLoopOperation(ms, "poll source {} dispatch took {:.1F}ms", typeid(*source).name(), ms);
     }
 
+    diagnostics.enter(Activity::FrameWork);
     const bool hadFrameWork = Surface::hasPendingFrameWork();
     opStart = std::chrono::steady_clock::now();
     Surface::drainPendingFrameWork();
@@ -668,6 +680,7 @@ void MainLoop::run() {
     }
     logSlowMainLoopOperation(ms, "queued surface frame work took {:.1F}ms", ms);
 
+    diagnostics.enter(Activity::Render);
     const bool hadRenders = Surface::hasPendingRenders();
     opStart = std::chrono::steady_clock::now();
     Surface::drainPendingRenders();
@@ -683,6 +696,7 @@ void MainLoop::run() {
   }
 
   // Close all UI surfaces immediately and flush Wayland to make them disappear
+  diagnostics.enter(Activity::Shutdown);
   kLog.debug("closing bar surfaces for clean shutdown");
   m_bar.closeAllInstances();
 

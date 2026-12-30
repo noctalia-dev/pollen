@@ -18,8 +18,8 @@ class Recovery(unittest.TestCase):
         self.reports = root / 'state/pollen/crashes'
         self.log = root / 'cache/pollen-desktop/pollen-desktop.log'
 
-    def record(self, pid, success=True):
-        result = subprocess.run([helper, '--record', '100', str(pid), '137', '2'],
+    def record(self, pid, success=True, start='100'):
+        result = subprocess.run([helper, '--record', start, str(pid), '137', '2'],
                                 env=self.env, capture_output=True, timeout=5)
         self.assertEqual(result.returncode == 0, success, result.stderr)
 
@@ -41,8 +41,12 @@ class Recovery(unittest.TestCase):
 
     def test_reports(self):
         # A startup failure can precede log initialization.
+        self.record(1, success=False, start='9999999999999999999')
+        self.assertFalse(self.reports.exists())
         self.record(1)
         latest = self.reports / 'desktop-1.txt'
+        self.assertIn('Started: 1970-01-01 00:01:40 UTC', latest.read_text())
+        self.assertNotIn('Restart requested', latest.read_text())
         self.assertIn('Wait status: 137', latest.read_text())
         self.assertEqual(stat.S_IMODE(self.reports.stat().st_mode), 0o700)
         self.log.parent.mkdir(parents=True)

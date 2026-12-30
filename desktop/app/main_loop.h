@@ -5,6 +5,10 @@
 #include <unordered_map>
 #include <vector>
 
+namespace pollen::desktop::recovery {
+  class RunDiagnostics;
+}
+
 class Bar;
 class PollSource;
 class WaylandConnection;
@@ -15,7 +19,7 @@ public:
 
   MainLoop(WaylandConnection& wayland, Bar& bar, PollSourcesProvider sourcesProvider);
 
-  void run();
+  void run(pollen::desktop::recovery::RunDiagnostics& diagnostics);
 
 private:
   WaylandConnection& m_wayland;

@@ -148,7 +148,10 @@ Application::~Application() {
   notify::setInstance(nullptr);
 }
 
-int Application::run(bool supervised, const std::function<void()>& startupReadyCallback) {
+int Application::run(
+    bool supervised, pollen::desktop::recovery::RunDiagnostics& diagnostics,
+    const std::function<void()>& startupReadyCallback
+) {
   initLogLevelFromEnvironment();
   kLog.info("pollen-desktop {}", pollen::desktop::build_info::displayVersion());
   // Claim the tray watcher name first. The tray UI itself is wired up later.
@@ -241,7 +244,7 @@ int Application::run(bool supervised, const std::function<void()>& startupReadyC
   if (startupReadyCallback) {
     startupReadyCallback();
   }
-  m_mainLoop->run();
+  m_mainLoop->run(diagnostics);
   kLog.info("shutdown");
   if (m_graphicsRecoveryAttempts >= kMaxGraphicsRecoveryAttempts) {
     return EXIT_FAILURE;

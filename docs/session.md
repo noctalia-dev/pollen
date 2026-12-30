@@ -78,6 +78,8 @@ To try Desktop with your plugins off, choose **Troubleshooting → Restart witho
 
 Choose **Troubleshooting → View reports** or run `pollen-session --reports` in a terminal. You can open the viewer even when Desktop is stopped. Use the arrows to browse reports, newest first.
 
+When available, the report shows the Desktop build ID, whether plugins were disabled at startup and the last two activities on the main thread. These activities can help narrow down where Desktop stopped responding. If you choose **Restart** after a freeze, the report also shows how long Desktop was unresponsive.
+
 Choose **Copy** to copy the displayed report or **Save…** to pick a folder. Pollen saves a private text file named `pollen-desktop.txt` and adds a number if the name is taken. If the folder picker is unavailable, you can still copy the text.
 
 Pollen filters common personal details such as home paths, network names and addresses when it creates a report and when it opens older reports. Check the text before sharing it. Apps and plugins can include personal information that the filter misses. Pollen doesn’t upload reports.

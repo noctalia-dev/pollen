@@ -1,6 +1,7 @@
 #include "recovery/watch.h"
 
 #include "pollen_recovery.h"
+#include "recovery/diagnostics.h"
 #include "system/process/pid_fd.h"
 
 #include <cerrno>
@@ -48,7 +49,7 @@ namespace pollen::desktop::recovery {
     }
   } // namespace
 
-  void watchDesktop() {
+  void watchDesktop(bool withDiagnostics) {
     ucred peer{};
     socklen_t size = sizeof(peer);
     if (::getsockopt(STDIN_FILENO, SOL_SOCKET, SO_PEERCRED, &peer, &size) < 0
@@ -67,6 +68,7 @@ namespace pollen::desktop::recovery {
     // Linux poll uses monotonic time. Allow one heartbeat interval first so
     // the full timeout elapses after the first missed heartbeat.
     auto timeout = kTimeout;
+    auto lastResponse = std::chrono::steady_clock::now();
     while (true) {
       if (activity(timeout)) {
         char buffer[256];
@@ -80,6 +82,7 @@ namespace pollen::desktop::recovery {
         if (count == 0) {
           return;
         }
+        lastResponse = std::chrono::steady_clock::now();
         timeout = kTimeout;
         continue;
       }
@@ -90,6 +93,10 @@ namespace pollen::desktop::recovery {
       // A late heartbeat or shutdown wins over a click. Only the session
       // supervisor starts a replacement and applies the usual failure budget.
       if (!activity(250ms)) {
+        if (withDiagnostics) {
+          const auto elapsed = std::chrono::steady_clock::now() - lastResponse - kHeartbeatInterval;
+          markUnresponsive(kMonitorFd, std::chrono::duration_cast<std::chrono::seconds>(elapsed));
+        }
         std::println(stderr, "pollen-session: Restart requested for unresponsive Desktop (PID {})", peer.pid);
         if (process::signalPidFd(desktop, SIGKILL) < 0 && errno != ESRCH) {
           throw std::system_error(errno, std::generic_category(), "Cannot stop unresponsive Desktop");

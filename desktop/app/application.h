@@ -102,6 +102,10 @@
 #include <optional>
 #include <vector>
 
+namespace pollen::desktop::recovery {
+  class RunDiagnostics;
+}
+
 class LauncherPanel;
 class AccountsService;
 class BluetoothAgent;
@@ -144,7 +148,9 @@ public:
   Application();
   ~Application();
 
-  [[nodiscard]] int run(bool supervised, const std::function<void()>& startupReadyCallback = {});
+  [[nodiscard]] int
+  run(bool supervised, pollen::desktop::recovery::RunDiagnostics& diagnostics,
+      const std::function<void()>& startupReadyCallback = {});
 
   // Public for signal handler
   static std::atomic<bool> s_shutdownRequested;

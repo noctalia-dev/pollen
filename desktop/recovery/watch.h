@@ -7,5 +7,8 @@ namespace pollen::desktop::recovery {
   inline constexpr char kWatchOption[] = "--watch";
   inline constexpr char kPromptOption[] = "--unresponsive";
 
-  void watchDesktop();
+  inline constexpr int kMonitorFd = 3;
+  inline constexpr char kMonitorOption[] = "--diagnostics";
+
+  void watchDesktop(bool withDiagnostics);
 } // namespace pollen::desktop::recovery

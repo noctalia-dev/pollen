@@ -1,4 +1,6 @@
+#include "app/build_info.h"
 #include "app/shell_identity.h"
+#include "recovery/diagnostics.h"
 #include "recovery/report.h"
 #include "test_check.h"
 
@@ -6,12 +8,66 @@
 #include <filesystem>
 #include <fstream>
 #include <glib.h>
+#include <glib/gstdio.h>
 #include <string>
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
   namespace fs = std::filesystem;
   using namespace pollen::desktop::recovery;
+
+  void testRunDiagnostics(const fs::path& runtime) {
+    fs::create_directory(runtime);
+    TEST_CHECK(setenv("XDG_RUNTIME_DIR", runtime.c_str(), 1) == 0);
+    const auto run = logRun("100", getpid());
+    {
+      RunDiagnostics diagnostics(run, true);
+      diagnostics.enter(Activity::WaylandDispatch);
+      diagnostics.enter(Activity::Render);
+      diagnostics.enter(Activity::Render);
+      g_autofd int fd = diagnostics.takeMonitorFd();
+      TEST_CHECK(fd >= 0);
+      struct stat info{};
+      TEST_CHECK(::fstat(fd, &info) == 0 && (info.st_mode & 0777) == 0600);
+      markUnresponsive(fd, std::chrono::seconds(46));
+    }
+    TEST_CHECK(takeDiagnostics(logRun("101", getpid()), 137).empty());
+    const auto text = takeDiagnostics(run, 137);
+    TEST_CHECK(text.starts_with("Pollen Desktop " + pollen::desktop::build_info::displayVersion() + "\n"));
+    TEST_CHECK(text.contains("Restart requested after 46 s"));
+    TEST_CHECK(text.contains("Last activity: Rendering surfaces"));
+    TEST_CHECK(text.contains("Previous activity: Dispatching Wayland events"));
+    TEST_CHECK(text.contains("Plugins: Temporarily disabled"));
+    TEST_CHECK(takeDiagnostics(run, 137).empty());
+    TEST_CHECK(fs::is_empty(runtime));
+
+    // The same status can be an unrelated kill or an explicit exit.
+    {
+      RunDiagnostics diagnostics(run, false);
+      diagnostics.enter(Activity::Poll);
+    }
+    const auto unrelated = takeDiagnostics(run, 137);
+    TEST_CHECK(!unrelated.contains("Restart requested") && unrelated.contains("Waiting for events"));
+    {
+      RunDiagnostics diagnostics(run, false);
+      diagnostics.discard();
+    }
+    TEST_CHECK(fs::is_empty(runtime));
+
+    // Ignore a replaced file, even one the right size.
+    {
+      RunDiagnostics diagnostics(run, false);
+    }
+    const auto path = fs::directory_iterator(runtime)->path();
+    const auto size = fs::file_size(path);
+    std::ofstream(path) << std::string(size, 'x');
+    TEST_CHECK(takeDiagnostics(run, 137).empty() && fs::file_size(path) == size);
+    const auto other = runtime / "other";
+    fs::rename(path, other);
+    fs::create_symlink(other, path);
+    TEST_CHECK(takeDiagnostics(run, 137).empty() && fs::is_symlink(path));
+  }
 
   void testReportExport(const fs::path& directory) {
     const auto first = saveReport(directory, "first");
@@ -30,6 +86,7 @@ int main() {
   g_autofree char* temp = g_dir_make_tmp("pollen-reports-XXXXXX", nullptr);
   TEST_CHECK(temp);
   TEST_CHECK(setenv("POLLEN_DESKTOP_STATE_HOME", temp, 1) == 0);
+  testRunDiagnostics(fs::path(temp) / "runtime");
   const auto dir = fs::path(temp) / "pollen/crashes";
   auto reports = readReports();
   TEST_CHECK(!reports.incomplete && reports.newestFirst.empty() && !fs::exists(dir));

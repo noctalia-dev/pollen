@@ -5,10 +5,12 @@
 #include <string>
 
 namespace pollen::desktop::recovery {
+  class RunDiagnostics;
+
   class Heartbeat {
   public:
     ~Heartbeat();
-    void start(const std::string& helper);
+    void start(const std::string& helper, RunDiagnostics& diagnostics);
 
   private:
     Timer m_timer;

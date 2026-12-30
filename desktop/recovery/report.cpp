@@ -2,10 +2,12 @@
 
 #include "app/build_info.h"
 #include "core/log.h"
+#include "recovery/diagnostics.h"
 #include "util/file_utils.h"
 
 #include <array>
 #include <cerrno>
+#include <charconv>
 #include <chrono>
 #include <fcntl.h>
 #include <filesystem>
@@ -82,18 +84,26 @@ namespace pollen::desktop::recovery {
 
   void recordFailure(std::string_view start, pid_t pid, int status, int failures) {
     const auto run = logRun(start, pid);
-    if (run.empty()) {
+    std::chrono::seconds::rep seconds = 0;
+    if (run.empty()
+        || std::from_chars(start.data(), start.data() + start.size(), seconds).ec != std::errc{}
+        || seconds > 253402300799LL) { // Last UTC second of year 9999.
       throw std::invalid_argument("Invalid Desktop start time");
     }
+    const std::chrono::sys_seconds started{std::chrono::seconds{seconds}};
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    auto header = takeDiagnostics(run, status);
+    if (header.empty()) {
+      header = std::format("Pollen Desktop {}\n", build_info::displayVersion());
+    }
     auto log = filter(recentLogLines(run, kMaxLogBytes));
     if (log.size() > kMaxLogBytes) {
       const auto end = log.find('\n', log.size() - kMaxLogBytes - 1);
       log.erase(0, end == std::string::npos ? log.size() : end + 1);
     }
     const auto report = std::format(
-        "Pollen Desktop {}\nExited: {:%F %T} UTC\nPID: {}\nWait status: {}\nRecent failures: {}\n\n{}",
-        build_info::displayVersion(), now, pid, status, failures, log
+        "{}Started: {:%F %T} UTC\nExited: {:%F %T} UTC\nPID: {}\nWait status: {}\nRecent failures: {}\n\n{}", header,
+        started, now, pid, status, failures, log
     );
 
     const auto path = reportDirectory();

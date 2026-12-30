@@ -4,6 +4,8 @@
 #include "config/file_lock.h"
 #include "core/application_identity.h"
 #include "core/log.h"
+#include "pollen_recovery.h"
+#include "recovery/diagnostics.h"
 #include "recovery/heartbeat.h"
 #include "recovery/report.h"
 #include "recovery/restart.h"
@@ -68,11 +70,19 @@ int main(int argc, char* argv[]) {
   const char* helper = std::getenv(helperVariable.c_str());
   const std::string recoveryProgram = helper ? helper : "";
   unsetenv(helperVariable.c_str());
-  Application app;
-  pollen::desktop::recovery::Heartbeat heartbeat;
-  return app.run(!run.empty(), [&] {
-    if (!run.empty() && !recoveryProgram.empty()) {
-      heartbeat.start(recoveryProgram);
-    }
-  });
+  pollen::desktop::recovery::RunDiagnostics diagnostics(run, scripting::PluginRegistry::instance().disabled());
+  int status = EXIT_FAILURE;
+  {
+    Application app;
+    pollen::desktop::recovery::Heartbeat heartbeat;
+    status = app.run(!run.empty(), diagnostics, [&] {
+      if (!run.empty() && !recoveryProgram.empty()) {
+        heartbeat.start(recoveryProgram, diagnostics);
+      }
+    });
+  }
+  if (status == EXIT_SUCCESS || status == POLLEN_RESTART_DESKTOP) {
+    diagnostics.discard();
+  }
+  return status;
 }

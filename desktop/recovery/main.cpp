@@ -95,8 +95,9 @@ int main(int argc, char** argv) {
       requestRestart();
       return 0;
     }
-    if (argc == 2 && std::string_view(argv[1]) == kWatchOption) {
-      watchDesktop();
+    if ((argc == 2 || (argc == 3 && std::string_view(argv[2]) == kMonitorOption))
+        && std::string_view(argv[1]) == kWatchOption) {
+      watchDesktop(argc == 3);
       return 0;
     }
     std::setlocale(LC_ALL, "");
