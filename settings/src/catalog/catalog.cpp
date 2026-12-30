@@ -160,7 +160,7 @@ namespace pollen {
                   .asEssential(),
               segmented("bar.auto_hide_mode", "bars", "behavior", O::Shell, {"Off", "On", "Smart"}, 0).asEssential(),
               stepper("bar.auto_hide_delay_ms", "bars", "behavior", O::Shell, 0, 0, 600000, 1000, "ms")
-                  .showWhen("bar.auto_hide_mode", std::string("On")),
+                  .showUnless("bar.auto_hide_mode", std::string("Off")),
               toggle("bar.show_on_workspace_switch", "bars", "behavior", O::Shell, true)
                   .showUnless("bar.auto_hide_mode", std::string("Off")),
               toggle("bar.reserve_space", "bars", "behavior", O::Shell, true),

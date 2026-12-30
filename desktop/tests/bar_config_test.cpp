@@ -5,10 +5,19 @@
 
 #include <algorithm>
 #include <nlohmann/json.hpp>
+#include <utility>
 
 using nlohmann::json;
 
 namespace {
+  void checkPointerHideDelay() {
+    BarConfig bar;
+    for (const auto& [configured, effective] : {std::pair{0, 120}, {60, 120}, {500, 500}}) {
+      bar.autoHideDelayMs = configured;
+      TEST_CHECK(bar.pointerHideDelayMs() == effective);
+    }
+  }
+
   void checkIdleSuspend(ConfigService& config) {
     for (bool global : {false, true}) {
       const auto changed = config.applyOverridesJson(
@@ -158,6 +167,7 @@ namespace {
 } // namespace
 
 void checkBarConfig(ConfigService& config) {
+  checkPointerHideDelay();
   checkIdleSuspend(config);
   checkWidgetBackgrounds(config);
   checkMonitorWidgets(config);

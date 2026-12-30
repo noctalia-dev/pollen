@@ -70,7 +70,7 @@ struct BarInstance {
 
   // No-ops on a bar without auto-hide.
   void reveal();
-  // Hides after auto_hide_delay unless `immediate`.
+  // Keeps a pending delayed hide, or waits auto_hide_delay_ms outside smart mode, unless `immediate`.
   void hide(bool immediate = false);
   // Whether auto-hide applies now that the pointer is elsewhere.
   bool pointerHideAllowed() const noexcept;
@@ -133,6 +133,8 @@ private:
   void syncInputRegion();
   void syncMinimizeTargets();
   void syncSlide();
+  // Keeps the deadline of a hide that is already pending.
+  void scheduleHide(std::int32_t delayMs);
   void setHideOpacity(float opacity);
   void finishAutoLayerTransition();
   void showTooltipFor(InputArea* hoveredArea);
