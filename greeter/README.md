@@ -43,7 +43,7 @@ Use a matching Umbriel build with `POLLEN_LOGIN_SOCKET` and login handoff suppor
 
 ### Greeter account
 
-Use a [dedicated account](#configure-the-greeter-account) (default `greeter`). Its home directory must exist and the account must be able to enter it. If the home is read-only, configure a private history directory to remember session choices.
+Use a [dedicated account](#configure-the-greeter-account) (default `greeter`). Before starting Umbriel, `pollen-login` switches to that account and enters the home directory listed by `getent passwd greeter`. If the directory is missing or inaccessible, the session exits with status 126. Setting `greeter.state_dir` changes only where Greeter remembers session choices.
 
 If you need to create the account, this example uses [useradd](https://man7.org/linux/man-pages/man8/useradd.8.html). Check the path to `nologin` on your distribution first.
 
@@ -65,6 +65,7 @@ Check the account and both policies before switching display managers. These com
 
 ```sh
 getent passwd greeter
+sudo -H -u greeter /bin/sh -c 'cd "$HOME" && pwd'
 stat -Lc '%F %U:%G %a %s %n' /etc/pam.d/pollen-login-greeter /etc/pam.d/pollen-login
 ```
 
@@ -142,7 +143,7 @@ user = "greeter"
 state_dir = "/var/lib/pollen-greeter"
 ```
 
-Use a dedicated account with a nonzero UID and primary GID. For `state_dir`, provision a private directory at an absolute path, owned by that account and its primary group with mode `0700`. Greeter never creates this directory, changes its ownership or moves old history. If the directory is missing or has the wrong permissions, sign-in still works without history.
+Use a dedicated account with a nonzero UID and primary GID. For `state_dir`, provision a private directory at an absolute path, owned by that account and its primary group with mode `0700`. Greeter never creates this directory, changes its ownership or moves old history. If a separate history directory is unavailable, sign-in still works without history.
 
 Root must own the configuration directory and file. Give the greeter account read access and reserve write access for root. A directory with mode `0755` and a regular file with mode `0644` work. Neither may be a symlink. Check both with
 
@@ -278,6 +279,10 @@ Route output to the service log, away from the graphical terminal. Send `SIGTERM
 | `greeter_state_dir`, `greeter_group` | Optional default for `greeter.state_dir` and the primary group for its tmpfiles rule. The group defaults to the package account name. |
 | `greeter_tmpfiles_dir` | With a private history directory, install its creation rule here. Defaults to `<prefix>/lib/tmpfiles.d`. |
 
+To use one directory for the [greeter account](#greeter-account) and its session history, set the account’s home to `/var/lib/greeter` and build with `-Dgreeter_state_dir=/var/lib/greeter`. Apply the tmpfiles rule after creating the account and before starting `pollen-login`. It creates the directory with mode `0700` and leaves existing permissions and ownership unchanged.
+
+To keep history outside the home, for example when the home is read-only, build with `-Dgreeter_state_dir=/var/lib/pollen-greeter` and create the home separately. The tmpfiles rule uses the build-time path, account and group. If you override `state_dir` in `/etc/pollen-greeter/config.toml`, provision that directory separately.
+
 ## Choose a default session
 
 Greeter selects the last session accepted for the listed local account. Otherwise it tries the administrator’s default, **Pollen**, **Umbriel**, then the first available session. **Other User** skips login history. You can always choose another session.
@@ -291,4 +296,4 @@ default = "umbriel"
 
 By default, Greeter stores the session ID in `.local/state/pollen-greeter/<uid>.session` under the greeter account’s home. Failed and cancelled logins and screen unlocks never change the saved choice.
 
-With a [private history directory](#configure-the-greeter-account), Greeter writes `<uid>.session` directly there. Packagers can set `-Dgreeter_state_dir=/var/lib/pollen-greeter` and `-Dgreeter_group=greeter` to install a creation-only tmpfiles rule. The rule uses the build-time account, group and directory. Provision any runtime override separately.
+With a [private history directory](#configure-the-greeter-account), Greeter writes `<uid>.session` directly there. See [package options](#package-options) for the tmpfiles rule.

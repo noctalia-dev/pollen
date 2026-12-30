@@ -83,8 +83,11 @@ Settings uses its existing Xcursor dependency to publish the login pointer.
 The greeter needs no cursor theme package for a shared pointer.
 
 Require a matching Umbriel build for locking. The default package omits
-the experimental login manager. See [Greeter](greeter/README.md#package-a-login-service)
-for the opt-in services, dedicated account and PAM requirements.
+the experimental login manager. If you [package a login service](greeter/README.md#package-a-login-service),
+install both [PAM policies](greeter/README.md#pam-policies) and create the
+[greeter account’s home directory](greeter/README.md#greeter-account) before
+the service starts. The [tmpfiles rule](greeter/README.md#package-options)
+creates the home only if `greeter_state_dir` points to it.
 Leave the active login manager unchanged during installation.
 
 ## GPU Screen Recorder compatibility
