@@ -126,7 +126,8 @@ supervise() {
   while [ -S "${UMBRIEL_SOCKET:-}" ] && kill -0 "$parent" 2>/dev/null; do
     if [ "$program" = "$desktop" ]; then
       run=$(command -p date +%s)
-      POLLEN_DESKTOP_LOG_RUN=$run POLLEN_DESKTOP_SKIP_PLUGINS=$skip_plugins "$program" &
+      POLLEN_DESKTOP_LOG_RUN=$run POLLEN_DESKTOP_SKIP_PLUGINS=$skip_plugins \
+        POLLEN_DESKTOP_RECOVERY="$recovery" "$program" &
     else
       "$program" &
     fi

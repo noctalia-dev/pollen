@@ -2,6 +2,7 @@
 
 #include "config/config_service.h"
 #include "core/log.h"
+#include "system/process/pid_fd.h"
 #include "system/process/process.h"
 #include "util/file_utils.h"
 
@@ -11,7 +12,6 @@
 #include <filesystem>
 #include <poll.h>
 #include <string>
-#include <sys/syscall.h>
 #include <unistd.h>
 #include <vector>
 
@@ -39,12 +39,6 @@ namespace {
       }
     }
     return true;
-  }
-
-  int pidfdOpen(pid_t pid) { return static_cast<int>(::syscall(SYS_pidfd_open, pid, 0U)); }
-
-  int pidfdSendSignal(int pidfd, int sig) {
-    return static_cast<int>(::syscall(SYS_pidfd_send_signal, pidfd, sig, nullptr, 0U));
   }
 } // namespace
 
@@ -113,7 +107,7 @@ void SettingsLauncher::open(std::string_view page, const std::string& activation
   if (running) {
     return; // That launch only hands over to the window we already track, then exits.
   }
-  const int fd = pidfdOpen(static_cast<pid_t>(*pid));
+  const int fd = process::openPidFd(static_cast<pid_t>(*pid));
   if (fd < 0) {
     kLog.warn("pidfd_open failed for pollen-settings pid {}", *pid);
     return;
@@ -125,7 +119,7 @@ void SettingsLauncher::close() {
   if (!isRunning()) {
     return;
   }
-  if (pidfdSendSignal(m_pidfd, SIGTERM) < 0 && errno != ESRCH) {
+  if (process::signalPidFd(m_pidfd, SIGTERM) < 0 && errno != ESRCH) {
     kLog.warn("failed to signal pollen-settings: errno={}", errno);
   }
   clear();

@@ -6,11 +6,14 @@ class Button;
 
 namespace pollen::desktop::recovery {
 
+  enum class Problem { Stopped, StoppedWithoutPlugins, Unresponsive };
   enum class Choice { Waiting, Restart, RestartWithoutPlugins, Dismiss };
+
+  bool askToRestart();
 
   class Dialog final : public prompt::Panel {
   public:
-    Dialog(WaylandConnection& connection, bool pluginsSkipped);
+    Dialog(WaylandConnection& connection, Problem problem);
     [[nodiscard]] Choice choice() const { return m_choice; }
 
   private:

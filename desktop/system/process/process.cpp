@@ -1,6 +1,7 @@
 #include "system/process/process.h"
 
 #include "core/log.h"
+#include "system/process/pid_fd.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -25,7 +26,6 @@
 #include <string>
 #include <string_view>
 #include <sys/socket.h>
-#include <sys/syscall.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <system_error>
@@ -253,19 +253,6 @@ namespace {
     return static_cast<int>(bounded.count());
   }
 
-  // A pidfd becomes readable when the child exits (Linux 5.3+), so the wait loop can sleep until
-  // output, exit, or its deadline instead of waking every kProcessPollInterval to call
-  // waitpid(WNOHANG). Returns -1 where unavailable; callers then keep the timed wake-ups.
-  int openPidFd(pid_t pid) {
-#ifdef SYS_pidfd_open
-    const long fd = ::syscall(SYS_pidfd_open, pid, 0);
-    if (fd >= 0) {
-      return static_cast<int>(fd);
-    }
-#endif
-    return -1;
-  }
-
   // How long the wait loop may sleep. Event-driven (pidfd) waits block until the deadline, or
   // indefinitely; the fallback keeps the original kProcessPollInterval cadence for exit checks,
   // which already bounds how long cancellation goes unnoticed.
@@ -385,7 +372,7 @@ namespace {
     closeFd(errPipe[1]);
     setNonBlocking(outPipe[0]);
     setNonBlocking(errPipe[0]);
-    int pidFd = openPidFd(pid);
+    int pidFd = process::openPidFd(pid);
     const bool exitIsEvent = pidFd >= 0;
 
     std::string out;

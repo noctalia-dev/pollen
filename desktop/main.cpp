@@ -4,6 +4,7 @@
 #include "config/file_lock.h"
 #include "core/application_identity.h"
 #include "core/log.h"
+#include "recovery/heartbeat.h"
 #include "recovery/report.h"
 #include "recovery/restart.h"
 #include "scripting/plugin_registry.h"
@@ -63,6 +64,15 @@ int main(int argc, char* argv[]) {
   if (pollen::desktop::recovery::takeSkipPlugins() && !run.empty()) {
     scripting::PluginRegistry::instance().disableForRun();
   }
+  const auto helperVariable = applicationEnvVar("RECOVERY");
+  const char* helper = std::getenv(helperVariable.c_str());
+  const std::string recoveryProgram = helper ? helper : "";
+  unsetenv(helperVariable.c_str());
   Application app;
-  return app.run(!run.empty());
+  pollen::desktop::recovery::Heartbeat heartbeat;
+  return app.run(!run.empty(), [&] {
+    if (!run.empty() && !recoveryProgram.empty()) {
+      heartbeat.start(recoveryProgram);
+    }
+  });
 }

@@ -4,6 +4,7 @@
 #include "recovery/dialog.h"
 #include "recovery/report.h"
 #include "recovery/restart.h"
+#include "recovery/watch.h"
 #include "wayland/wayland_connection.h"
 
 #include <clocale>
@@ -34,7 +35,7 @@ namespace {
     }
     std::unique_ptr<Dialog> dialog;
     try {
-      dialog = std::make_unique<Dialog>(connection, pluginsSkipped);
+      dialog = std::make_unique<Dialog>(connection, pluginsSkipped ? Problem::StoppedWithoutPlugins : Problem::Stopped);
     } catch (const std::exception& e) {
       std::println(stderr, "Cannot show Desktop recovery: {}", e.what());
     }
@@ -69,16 +70,20 @@ int main(int argc, char** argv) {
       recordFailure(argv[2], positiveNumber(argv[3]), positiveNumber(argv[4], 255), positiveNumber(argv[5]));
       return 0;
     }
-    if (argc > 2 || (argc == 2 && std::string_view(argv[1]) != "--restart")) {
-      return 2;
-    }
-    if (argc == 2) {
+    if (argc == 2 && std::string_view(argv[1]) == "--restart") {
       requestRestart();
+      return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == kWatchOption) {
+      watchDesktop();
       return 0;
     }
     std::setlocale(LC_ALL, "");
     setApplicationIdentity(shellApplicationIdentity());
-    return waitForRestart(takeSkipPlugins());
+    if (argc == 2 && std::string_view(argv[1]) == kPromptOption) {
+      return askToRestart() ? POLLEN_RESTART_DESKTOP : 0;
+    }
+    return argc == 1 ? waitForRestart(takeSkipPlugins()) : 2;
   } catch (const std::exception& e) {
     std::println(stderr, "pollen-session: {}", e.what());
     return 1;

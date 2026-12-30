@@ -1152,7 +1152,10 @@
     "restart": "Restart",
     "restart-without-plugins": "Restart without plugins",
     "title": "Restart Desktop?",
-    "troubleshooting": "Troubleshooting"
+    "troubleshooting": "Troubleshooting",
+    "unresponsive-message": "Wait another minute or restart the desktop now.\nYour apps will stay open.",
+    "unresponsive-title": "Desktop isn’t responding",
+    "wait": "Wait"
   },
   "session": {
     "actions": {

@@ -1,6 +1,7 @@
-"""Exercise the failure reporter without starting a compositor or Desktop."""
+"""Exercise Desktop recovery without starting a compositor or Desktop."""
 
 from pathlib import Path
+import socket
 import stat
 import subprocess
 import sys
@@ -21,6 +22,22 @@ class Recovery(unittest.TestCase):
         result = subprocess.run([helper, '--record', '100', str(pid), '137', '2'],
                                 env=self.env, capture_output=True, timeout=5)
         self.assertEqual(result.returncode == 0, success, result.stderr)
+
+    def test_watch_session_end(self):
+        # A closed heartbeat socket ends monitoring, even with unread beats.
+        desktop, monitor = socket.socketpair()
+        with desktop, monitor:
+            desktop.sendall(b'...')
+            desktop.shutdown(socket.SHUT_WR)
+            result = subprocess.run([helper, '--watch'], stdin=monitor, env=self.env,
+                                    capture_output=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.reports.exists())
+
+    def test_watch_requires_parent_socket(self):
+        result = subprocess.run([helper, '--watch'], stdin=subprocess.DEVNULL, env=self.env,
+                                capture_output=True, timeout=5)
+        self.assertNotEqual(result.returncode, 0)
 
     def test_reports(self):
         # A startup failure can precede log initialization.

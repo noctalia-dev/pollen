@@ -68,6 +68,8 @@ The lock screen clears unfinished answers after a minute of inactivity or when a
 
 Run `pollen-session --restart-desktop` in a terminal to restart the bar, launcher and panels. Your apps stay open.
 
+If the desktop stops responding for about 30 seconds, Pollen offers to restart it. Choose **Wait** or press **Esc** to give it another minute. The prompt closes automatically if the desktop responds. Time asleep doesn’t count.
+
 If Desktop stops three times within a minute, Pollen pauses automatic restarts. Choose **Restart** to try again, or **Dismiss** to leave Desktop stopped and use the command later in the same session.
 
 To try Desktop with your plugins off, choose **Troubleshooting → Restart without plugins**. Automatic retries keep plugins off. Your saved settings stay intact. Run `pollen-session --restart-desktop` or sign in again to load your plugins.
