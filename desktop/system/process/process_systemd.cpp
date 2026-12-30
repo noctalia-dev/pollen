@@ -1,15 +1,20 @@
 #include "core/log.h"
+#include "system/process/application_scope.h"
 #include "system/process/process.h"
 #include "util/string_utils.h"
 
 #include <cerrno>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <poll.h>
+#include <sdbus-c++/sdbus-c++.h>
 #include <string>
 #include <string_view>
 #include <sys/socket.h>
@@ -20,6 +25,20 @@
 namespace {
 
   constexpr Logger kLog("process");
+  constexpr auto kCompositor = "umbriel@pollen.service";
+  constexpr auto kSession = "umbriel-session.target";
+
+  const std::string& ownCgroup() {
+    static const std::string contents = [] {
+#ifdef __linux__
+      std::ifstream file("/proc/self/cgroup");
+      return std::string{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+#else
+      return std::string{};
+#endif
+    }();
+    return contents;
+  }
 
   // Only alphanum, ':', '_' and '.' allowed in systemd unit names
   std::string escapeSystemdUnitName(const std::string& input) {
@@ -48,6 +67,12 @@ namespace {
     systemdArgs.emplace_back("systemd-run");
     systemdArgs.emplace_back("--user");
     systemdArgs.emplace_back("--slice=app.slice");
+    if (process::app_scope::inDesktopService()) {
+      systemdArgs.push_back(std::format("--property=PartOf={}", kSession));
+      systemdArgs.push_back(std::format("--property=BindsTo={}", kCompositor));
+      systemdArgs.push_back(std::format("--property=After={}", kCompositor));
+      systemdArgs.emplace_back("--property=TimeoutStopSec=5s");
+    }
     // Only end the service when all subprocesses have exited. Otherwise, apps using a launcher
     // script, e.g. vscode, would end prematurely when the script exits, and the actual app process
     // is still running.
@@ -133,21 +158,87 @@ namespace process {
   }
 
   bool runningUnderSystemdUserManager() {
-#ifdef __linux__
-    // A process cannot migrate between the login session scope and the user manager, so probe once.
-    static const bool managed = [] {
-      std::ifstream file("/proc/self/cgroup");
-      if (!file) {
-        return false;
-      }
-      const std::string contents{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-      return cgroupIndicatesSystemdUserManager(contents, ::getuid());
-    }();
+    static const bool managed = cgroupIndicatesSystemdUserManager(ownCgroup(), ::getuid());
     return managed;
-#else
-    return false;
-#endif
   }
+
+  namespace app_scope {
+    bool inDesktopService(std::string_view cgroup, unsigned int uid) {
+      for (const auto line : StringUtils::split(cgroup, '\n')) {
+        if (line.ends_with("/pollen-desktop.service") && cgroupIndicatesSystemdUserManager(line, uid)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    bool inDesktopService() {
+      static const bool managed = inDesktopService(ownCgroup(), ::getuid());
+      return managed;
+    }
+
+    bool start(pid_t pid) {
+      using namespace std::chrono_literals;
+      using Properties = std::vector<sdbus::Struct<std::string, sdbus::Variant>>;
+      constexpr auto manager = "org.freedesktop.systemd1.Manager";
+      constexpr auto timeout = 500ms;
+      try {
+        const auto unit = std::format("app-pollen-{}.scope", StringUtils::generateUuid());
+        const Properties properties{
+            {"Slice", sdbus::Variant{std::string("app.slice")}},
+            {"PartOf", sdbus::Variant{std::vector<std::string>{kSession}}},
+            {"BindsTo", sdbus::Variant{std::vector<std::string>{kCompositor}}},
+            {"After", sdbus::Variant{std::vector<std::string>{kCompositor}}},
+            {"TimeoutStopUSec", sdbus::Variant{std::uint64_t{5000000}}},
+            {"CollectMode", sdbus::Variant{std::string("inactive-or-failed")}},
+            {"PIDs", sdbus::Variant{std::vector<std::uint32_t>{static_cast<std::uint32_t>(pid)}}},
+        };
+        auto bus = sdbus::createSessionBusConnection();
+        sdbus::ObjectPath job;
+        std::string result;
+        auto proxy = sdbus::createProxy(
+            *bus, sdbus::ServiceName{"org.freedesktop.systemd1"}, sdbus::ObjectPath{"/org/freedesktop/systemd1"}
+        );
+        // StartTransientUnit only queues the move. Match this job even when other jobs
+        // finish first (desktop-application-scope). A private connection avoids UI reentry.
+        proxy->uponSignal("JobRemoved")
+            .onInterface(manager)
+            .call([&](std::uint32_t, const sdbus::ObjectPath& path, const std::string& name,
+                      const std::string& status) {
+              if (job == path && name == unit) {
+                result = status;
+              }
+            });
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        proxy->callMethod("StartTransientUnit")
+            .onInterface(manager)
+            .withTimeout(timeout)
+            .withArguments(unit, "fail", properties, std::vector<sdbus::Struct<std::string, Properties>>{})
+            .storeResultsTo(job);
+        while (result.empty()) {
+          const auto left = std::chrono::ceil<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+          if (left <= 0ms) {
+            break;
+          }
+          if (!bus->processPendingEvent()) {
+            const auto data = bus->getEventLoopPollData();
+            pollfd fd{.fd = data.fd, .events = data.events};
+            if (::poll(&fd, 1, static_cast<int>(left.count())) < 0 && errno != EINTR) {
+              break;
+            }
+          }
+        }
+        if (result == "done") {
+          return true;
+        }
+        kLog.warn("could not start {}: {}", unit, result.empty() ? "no job result" : result);
+      } catch (const std::exception& error) {
+        kLog.warn("could not create application scope: {}", error.what());
+      }
+      return false;
+    }
+
+  } // namespace app_scope
 
   bool runAsyncAsSystemdService(
       const std::vector<std::string>& args, const std::string& appName, const std::string& activationToken,

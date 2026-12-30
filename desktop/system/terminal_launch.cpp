@@ -198,7 +198,7 @@ namespace terminal_launch {
   bool launch(std::string_view command, const Options& options) {
     auto prepared = prepareCommand(command, options);
     return prepared.has_value()
-        && process::runAsync(*prepared, std::string{}, {}, pollen::desktop::theme::qtLaunchEnvironment());
+        && process::launchApplication(*prepared, {}, {}, pollen::desktop::theme::qtLaunchEnvironment());
   }
 
 } // namespace terminal_launch

@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "icons/desktop_entry.h"
+#include "system/process/gio_launch.h"
 #include "system/process/process.h"
 #include "system/terminal_launch.h"
 #include "theme/qt_environment.h"
@@ -237,7 +238,7 @@ namespace {
           args, appNameOrDefault(appName), options.activationToken, std::string(workingDir), env
       );
     }
-    return process::runAsync(args, options.activationToken, std::string(workingDir), env);
+    return process::launchApplication(args, options.activationToken, std::string(workingDir), env).has_value();
   }
 
 } // namespace
@@ -341,9 +342,7 @@ namespace desktop_entry_launch {
     }
 
     GError* error = nullptr;
-    g_autoptr(GAppLaunchContext) context = g_app_launch_context_new();
-    pollen::desktop::theme::applyQtEnvironment(context);
-    const bool launched = g_app_info_launch(appInfo, nullptr, context, &error) == TRUE;
+    const bool launched = process::gio::launch(appInfo, {}, {}, &error);
     if (!launched) {
       if (error != nullptr) {
         kLog.warn("failed to launch default application for MIME type '{}': {}", mimeType, error->message);

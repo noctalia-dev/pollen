@@ -54,7 +54,7 @@ namespace scripting {
       try {
         std::thread([args = std::move(args)] mutable {
           try {
-            (void)process::runAsync(args);
+            (void)process::launchApplication(args);
           } catch (...) {
           }
           g_detachedSlots.release();

@@ -259,14 +259,14 @@ bool ListProvider::activate(const LauncherResult& result) {
     }
     if (m_list.onPick.has_value() && !m_list.onPick->empty()) {
       const std::string command = substitutePickTokens(*m_list.onPick, line.raw, result.query.value_or(""));
-      return process::runAsync(command);
+      return process::launchApplicationCommand(command);
     }
     return m_clipboard != nullptr && m_clipboard->copyText(line.raw);
   }
   if (m_list.allowTyped && result.query.has_value() && result.id == *result.query && !result.id.empty()) {
     if (m_list.onPick.has_value() && !m_list.onPick->empty()) {
       const std::string command = substitutePickTokens(*m_list.onPick, result.id, *result.query);
-      return process::runAsync(command);
+      return process::launchApplicationCommand(command);
     }
     return m_clipboard != nullptr && m_clipboard->copyText(result.id);
   }

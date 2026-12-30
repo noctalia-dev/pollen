@@ -1,6 +1,7 @@
 #include "system/process/process.h"
 
 #include "core/log.h"
+#include "system/process/application_scope.h"
 #include "system/process/pid_fd.h"
 #include "util/string_utils.h"
 
@@ -472,18 +473,19 @@ namespace {
   // execStatusPipe reports execvp failure: CLOEXEC write-end closes on success (EOF), or the
   // grandchild writes errno before exiting.
   bool doubleForkExecDetached(
-      const std::vector<std::string>& args, pid_t* reportPid, const std::string& activationToken,
+      const std::vector<std::string>& args, pid_t* applicationPid, const std::string& activationToken,
       const std::string& workingDir = {}, const std::vector<process::EnvOverride>& env = {}
   ) {
     // O_CLOEXEC atomically so concurrent forks on other threads cannot inherit the write ends
     // and hold the handshake open. The grandchild's exec closes its copy, signalling success.
-    int reportPipe[2] = {-1, -1};
+    int appSocket[2] = {-1, -1};
     int execStatusPipe[2] = {-1, -1};
-    const bool needPid = reportPid != nullptr;
+    const bool application = applicationPid != nullptr;
+    const bool scoped = application && process::app_scope::inDesktopService();
     if (::pipe2(execStatusPipe, O_CLOEXEC) != 0) {
       return false;
     }
-    if (needPid && ::pipe2(reportPipe, O_CLOEXEC) != 0) {
+    if (application && ::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, appSocket) != 0) {
       closePipe(execStatusPipe);
       return false;
     }
@@ -491,45 +493,55 @@ namespace {
     const pid_t intermediate = ::fork();
     if (intermediate < 0) {
       closePipe(execStatusPipe);
-      if (needPid) {
-        closePipe(reportPipe);
+      if (application) {
+        closePipe(appSocket);
       }
       return false;
     }
 
     if (intermediate > 0) {
       closeFd(execStatusPipe[1]);
-      if (needPid) {
-        ::close(reportPipe[1]);
-      }
-
       pid_t reported = -1;
-      if (needPid) {
-        const auto n = ::read(reportPipe[0], &reported, sizeof(reported));
-        ::close(reportPipe[0]);
-        if (n != sizeof(reported) || reported <= 0) {
-          closeFd(execStatusPipe[0]);
-          int status = 0;
-          while (::waitpid(intermediate, &status, 0) < 0 && errno == EINTR) {
+      if (application) {
+        ::close(appSocket[1]);
+        // Move the unreaped child before it forks. Even a launcher that immediately exits
+        // leaves all descendants in the app scope. Only the parent may use D-Bus here.
+        ssize_t n;
+        if (scoped) {
+          if (process::app_scope::start(intermediate)) {
+            do {
+              n = ::send(appSocket[0], "1", 1, MSG_NOSIGNAL);
+            } while (n < 0 && errno == EINTR);
           }
-          return false;
+          // On failure the child sees EOF instead of a go-ahead and exits without launching.
+          ::shutdown(appSocket[0], SHUT_WR);
+        }
+        do {
+          n = ::recv(appSocket[0], &reported, sizeof(reported), MSG_WAITALL);
+        } while (n < 0 && errno == EINTR);
+        ::close(appSocket[0]);
+        if (n != sizeof(reported)) {
+          reported = -1;
         }
       }
 
       int status = 0;
       while (::waitpid(intermediate, &status, 0) < 0 && errno == EINTR) {
       }
-      if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+      if (!WIFEXITED(status) || WEXITSTATUS(status) != 0 || (application && reported <= 0)) {
         closeFd(execStatusPipe[0]);
         return false;
       }
 
       int execErrno = 0;
-      const auto n = ::read(execStatusPipe[0], &execErrno, sizeof(execErrno));
+      ssize_t n;
+      do {
+        n = ::read(execStatusPipe[0], &execErrno, sizeof(execErrno));
+      } while (n < 0 && errno == EINTR);
       closeFd(execStatusPipe[0]);
       if (n == 0) {
-        if (needPid) {
-          *reportPid = reported;
+        if (application) {
+          *applicationPid = reported;
         }
         return true;
       }
@@ -543,33 +555,31 @@ namespace {
 
     // Intermediate child: new session, then fork again so the grandchild reparents away.
     closeFd(execStatusPipe[0]);
-    if (needPid) {
-      ::close(reportPipe[0]);
+    if (application) {
+      ::close(appSocket[0]);
+      if (scoped) {
+        char ready;
+        ssize_t n;
+        do {
+          n = ::read(appSocket[1], &ready, 1);
+        } while (n < 0 && errno == EINTR);
+        if (n != 1) {
+          ::_exit(1);
+        }
+      }
     }
 
     if (::setsid() < 0) {
-      if (needPid) {
-        const pid_t err = -1;
-        writePipeOrIgnore(reportPipe[1], &err, sizeof(err));
-        ::close(reportPipe[1]);
-      }
-      closeFd(execStatusPipe[1]);
       ::_exit(1);
     }
 
     const pid_t worker = ::fork();
     if (worker < 0) {
-      if (needPid) {
-        const pid_t err = -1;
-        writePipeOrIgnore(reportPipe[1], &err, sizeof(err));
-        ::close(reportPipe[1]);
-      }
-      closeFd(execStatusPipe[1]);
       ::_exit(1);
     }
     if (worker > 0) {
-      if (needPid) {
-        ::close(reportPipe[1]);
+      if (application) {
+        ::close(appSocket[1]);
       }
       // Drop our write end so only the worker holds it (parent sees EOF on successful exec).
       closeFd(execStatusPipe[1]);
@@ -577,10 +587,10 @@ namespace {
     }
 
     // Grandchild
-    if (needPid) {
+    if (application) {
       const pid_t self = ::getpid();
-      writePipeOrIgnore(reportPipe[1], &self, sizeof(self));
-      ::close(reportPipe[1]);
+      writePipeOrIgnore(appSocket[1], &self, sizeof(self));
+      ::close(appSocket[1]);
     }
 
     if (!workingDir.empty() && ::chdir(workingDir.c_str()) != 0) {
@@ -727,23 +737,22 @@ namespace process {
     return runAsync(std::vector<std::string>{"/bin/sh", "-lc", command}, std::move(callbacks), std::move(options));
   }
 
-  std::optional<int> launchDetachedTracked(const std::vector<std::string>& args, const std::string& activationToken) {
+  std::optional<pid_t> launchApplication(
+      const std::vector<std::string>& args, const std::string& activationToken, const std::string& workingDir,
+      const std::vector<EnvOverride>& env
+  ) {
     if (args.empty() || args.front().empty()) {
       return std::nullopt;
     }
     pid_t reported = -1;
-    if (!doubleForkExecDetached(args, &reported, activationToken)) {
+    if (!doubleForkExecDetached(args, &reported, activationToken, workingDir, env)) {
       return std::nullopt;
     }
-    return static_cast<int>(reported);
+    return reported;
   }
 
-  std::optional<int> launchDetachedTracked(std::initializer_list<const char*> args) {
-    const auto command = makeCommand(args);
-    if (!command.has_value()) {
-      return std::nullopt;
-    }
-    return launchDetachedTracked(*command);
+  bool launchApplicationCommand(const std::string& command) {
+    return !command.empty() && launchApplication({"/bin/sh", "-lc", command}).has_value();
   }
 
   RunResult runSync(const std::vector<std::string>& args) { return runSyncProcess(args, {}); }

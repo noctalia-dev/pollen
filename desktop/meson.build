@@ -87,12 +87,14 @@ _desktop_wlr_ls_c = custom_target('desktop-wlr-layer-shell-unstable-v1-client-so
 _desktop_protocol_sources += _desktop_wlr_ls_c
 desktop_protocol_headers += _desktop_wlr_ls_h
 
+_desktop_gio_unix_dep = dependency('gio-unix-2.0', include_type: 'system')
 _desktop_process_lib = static_library('pollen-desktop-process',
+  'system/process/gio_launch.cpp',
   'system/process/process.cpp',
   'system/process/process_discovery.cpp',
   'system/process/process_systemd.cpp',
   include_directories: _desktop_include,
-  dependencies: [toolkit_dep, _desktop_sdbus_dep],
+  dependencies: [toolkit_dep, _desktop_sdbus_dep, _desktop_gio_unix_dep],
   cpp_args: pollen_cpp_args,
 )
 
@@ -260,7 +262,7 @@ _desktop_services_lib = static_library('pollen-desktop-services',
     'time/time_format.cpp',
     'time/time_service.cpp',
   ),
-  link_with: _desktop_cli,
+  link_with: [_desktop_cli, _desktop_process_lib],
   include_directories: _desktop_include,
   dependencies: [
     toolkit_dep,
@@ -746,7 +748,7 @@ pollen_desktop_exe = executable('pollen-desktop',
   include_directories: _desktop_include,
   link_with: [_desktop_cli] + _desktop_libraries,
   link_args: cpp.get_supported_link_arguments('-Wl,--build-id'),
-  dependencies: _desktop_dependencies + [_desktop_jemalloc_dep, dependency('gio-unix-2.0', include_type: 'system')],
+  dependencies: _desktop_dependencies + [_desktop_jemalloc_dep, _desktop_gio_unix_dep],
   cpp_args: _desktop_cpp_args
     + (_desktop_jemalloc_dep.found() ? ['-DPOLLEN_USE_JEMALLOC=1'] : []),
   # libpollen-calc.so is dlopen()ed, not linked: build it with the program and find it through the run path.

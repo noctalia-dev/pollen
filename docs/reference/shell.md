@@ -50,7 +50,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `icon_theme` | string | `""` | Icon theme directory name, such as `Papirus`, for the desktop and the window switcher. Choose or preview a theme in **Settings → Look & Feel → Appearance**. Leave empty to use the first installed theme from GSettings (`org.gnome.desktop.interface icon-theme`), GTK 3 or GTK 4 (`gtk-icon-theme-name` in `settings.ini`), in that order. Missing icons come from inherited themes, then `hicolor` and `Adwaita`. |
 | `input_borders` | bool | `true` | Resting outline on text fields and select triggers. |
 | `lang` | string | `""` | Language tag such as `pt-BR`. Leave empty to follow the system. |
-| `launch_apps_as_systemd_services` | bool | `false` | Start applications in separate systemd user services. |
+| `launch_apps_as_systemd_services` | bool | `false` | Launch desktop entries as systemd user services. By default, the systemd session uses separate scopes for apps. |
 | `launch_apps_custom_command` | string | `""` | Command used to start applications. Use `$CMD` for the app command. |
 | `offline_mode` | bool | `false` | Stop the desktop from making HTTP requests. |
 | `panel_anchor_bar` | string | `""` | Bar that panels follow when their position is `auto`, even when opened from another bar. Leave empty to follow the opening widget. |

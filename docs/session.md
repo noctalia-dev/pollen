@@ -68,6 +68,8 @@ The lock screen clears unfinished answers after a minute of inactivity or when a
 
 Run `pollen-session --restart-desktop` in a terminal to restart the bar, launcher and panels. Your apps stay open.
 
+On systemd, you can also stop or restart `pollen-desktop.service` without closing apps you opened from Desktop. Those apps run separately until you close them or sign out.
+
 If the desktop stops responding for about 30 seconds, Pollen offers to restart it. Choose **Wait** or press **Esc** to give it another minute. The prompt closes automatically if the desktop responds. Time asleep doesn’t count.
 
 If Desktop stops three times within a minute, Pollen pauses automatic restarts. Choose **Restart** to try again, or **Dismiss** to leave Desktop stopped and use the command later in the same session.

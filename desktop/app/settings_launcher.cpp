@@ -60,7 +60,7 @@ void SettingsLauncher::openWelcome(ConfigService& config) {
     kLog.warn("could not record first-login setup");
     return;
   }
-  if (!process::launchDetachedTracked({process::resolveSiblingExecutable("pollen-settings"), "--welcome"}, {})) {
+  if (!process::launchApplication({process::resolveSiblingExecutable("pollen-settings"), "--welcome"}, {})) {
     kLog.warn("could not launch first-login setup");
   }
 }
@@ -99,7 +99,7 @@ void SettingsLauncher::open(std::string_view page, const std::string& activation
     args.emplace_back("--page");
     args.emplace_back(page);
   }
-  const auto pid = process::launchDetachedTracked(args, activationToken);
+  const auto pid = process::launchApplication(args, activationToken);
   if (!pid || *pid <= 0) {
     kLog.warn("failed to launch pollen-settings");
     return;

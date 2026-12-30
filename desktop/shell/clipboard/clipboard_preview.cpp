@@ -438,7 +438,7 @@ void ClipboardPreview::openImage() {
   }
 
   const std::string command = buildImageActionCommand(configuredCommand, *exportedPath);
-  if (!process::runAsync(command)) {
+  if (!process::launchApplicationCommand(command)) {
     kLog.warn("clipboard image command failed to launch: {}", configuredCommand);
     openImageFailed();
     return;

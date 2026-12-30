@@ -103,10 +103,12 @@ namespace process {
   bool desktopPortalAvailable();
   bool flatpakAppInstalled(std::string_view appId);
 
-  // Like runAsync(args), but returns the grandchild pid.
-  [[nodiscard]] std::optional<int>
-  launchDetachedTracked(const std::vector<std::string>& args, const std::string& activationToken = {});
-  [[nodiscard]] std::optional<int> launchDetachedTracked(std::initializer_list<const char*> args);
+  // User applications outlive Desktop. Returns the actual application pid for callers that track it.
+  [[nodiscard]] std::optional<pid_t> launchApplication(
+      const std::vector<std::string>& args, const std::string& activationToken = {}, const std::string& workingDir = {},
+      const std::vector<EnvOverride>& env = {}
+  );
+  [[nodiscard]] bool launchApplicationCommand(const std::string& command);
 
   [[nodiscard]] bool launchFirstAvailable(std::initializer_list<std::initializer_list<const char*>> commandVariants);
 

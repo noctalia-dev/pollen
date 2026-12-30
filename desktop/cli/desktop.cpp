@@ -11,6 +11,7 @@
 #include "config/config_parse.h"
 #include "config/config_service.h"
 #include "config/config_validate.h"
+#include "system/process/gio_launch.h"
 #include "system/xdg_autostart.h"
 #include "theme/app_theme_sync.h"
 #include "theme/qt_environment.h"
@@ -72,6 +73,9 @@ namespace pollen::desktop::cli {
 
   int runDesktopCommand(std::span<char* const> args) {
     const std::string_view first = args.front();
+    if (first == process::gio::kOption) {
+      return process::gio::runScoped(args.subspan(1));
+    }
     if (args.size() == 1 && first == "--session-autostart") {
       launchXdgAutostart();
       return 0;

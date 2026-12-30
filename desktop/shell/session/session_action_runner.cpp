@@ -154,7 +154,7 @@ namespace {
       if (hook && !hook()) {
         kLog.warn("{}: a configured hook failed, continuing", actionName);
       }
-      if (!process::runAsync(command)) {
+      if (!process::launchApplicationCommand(command)) {
         kLog.warn("{}: command failed", actionName);
       }
     }).detach();

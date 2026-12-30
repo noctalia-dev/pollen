@@ -60,7 +60,7 @@ namespace pollen::desktop::bar {
       return false;
 
     case WidgetAction::Kind::Exec:
-      if (!process::runAsync(action.args.front())) {
+      if (!process::launchApplicationCommand(action.args.front())) {
         kLog.warn("{}: failed to launch \"{}\"", sourceLabel(context), action.args.front());
         return false;
       }

@@ -3,13 +3,12 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "icons/app_identity.h"
-#include "theme/qt_environment.h"
+#include "system/process/gio_launch.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
 #include <gio/gio.h>
 #include <optional>
-#include <ranges>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -18,53 +17,12 @@ namespace {
   constexpr Logger kLog("url-open");
   constexpr int kFileManagerTimeoutMs = 5000;
 
-  struct BrowserLaunchContext {
-    GAppLaunchContext parent;
-    char* activationToken;
-  };
-
-  struct BrowserLaunchContextClass {
-    GAppLaunchContextClass parent;
-  };
-
-  G_DEFINE_TYPE(BrowserLaunchContext, browser_launch_context, G_TYPE_APP_LAUNCH_CONTEXT)
-
-  void browser_launch_context_init(BrowserLaunchContext* self) { self->activationToken = nullptr; }
-
-  void browser_launch_context_class_init(BrowserLaunchContextClass* klass) {
-    G_APP_LAUNCH_CONTEXT_CLASS(klass)->get_startup_notify_id = [](GAppLaunchContext* context, GAppInfo*,
-                                                                  GList*) -> char* {
-      return g_strdup(reinterpret_cast<BrowserLaunchContext*>(context)->activationToken);
-    };
-    G_OBJECT_CLASS(klass)->finalize = [](GObject* object) {
-      g_free(reinterpret_cast<BrowserLaunchContext*>(object)->activationToken);
-      G_OBJECT_CLASS(browser_launch_context_parent_class)->finalize(object);
-    };
-  }
-
-  GAppLaunchContext* createLaunchContext(const std::string& activationToken) {
-    auto* context = static_cast<BrowserLaunchContext*>(g_object_new(browser_launch_context_get_type(), nullptr));
-    auto* launchContext = G_APP_LAUNCH_CONTEXT(context);
-    pollen::desktop::theme::applyQtEnvironment(launchContext);
-    g_app_launch_context_unsetenv(launchContext, "XDG_ACTIVATION_TOKEN");
-    g_app_launch_context_unsetenv(launchContext, "DESKTOP_STARTUP_ID");
-    if (!activationToken.empty()) {
-      context->activationToken = g_strdup(activationToken.c_str());
-      g_app_launch_context_setenv(launchContext, "XDG_ACTIVATION_TOKEN", activationToken.c_str());
-      g_app_launch_context_setenv(launchContext, "DESKTOP_STARTUP_ID", activationToken.c_str());
-    }
-
-    return launchContext;
-  }
-
   // Blocking; callers run it on a detached thread.
   void launchDefaultForUri(
       const std::string& uri, const std::string& activationToken, std::function<void()> onFailure = {}
   ) {
-    g_autoptr(GAppLaunchContext) launchContext = createLaunchContext(activationToken);
-    // GIO passes the context token to portal and D-Bus launches as well as child processes.
     GError* error = nullptr;
-    if (!g_app_info_launch_default_for_uri(uri.c_str(), launchContext, &error)) {
+    if (!process::gio::launch(nullptr, {&uri, 1}, activationToken, &error)) {
       if (onFailure) {
         DeferredCall::callLater(std::move(onFailure));
       } else {
@@ -123,13 +81,8 @@ namespace {
             && (std::ranges::contains(categories, "TextEditor") || std::ranges::contains(categories, "IDE")))) {
       return false;
     }
-    g_autoptr(GAppLaunchContext) context = createLaunchContext(activationToken);
     g_autoptr(GError) error = nullptr;
-    g_autoptr(GList) locations = nullptr;
-    for (auto& uri : std::views::reverse(uris)) {
-      locations = g_list_prepend(locations, uri.data());
-    }
-    if (g_app_info_launch_uris(app, locations, context, &error)) {
+    if (process::gio::launch(app, uris, activationToken, &error)) {
       return true;
     }
     kLog.warn("folder launch failed: {}", error->message);
