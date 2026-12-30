@@ -109,6 +109,7 @@ void LayerSurface::setMaterial(const LayerMaterial& m) {
     return;
   }
   m_alphaBlur = false;
+  m_materialCleared = false;
   m_lastMaterial = m;
   const auto fixed = wl_fixed_from_double;
   if (m.frame > 0.0F) {
@@ -133,6 +134,7 @@ void LayerSurface::setPanelMaterial(
 ) {
   if (auto* state = material()) {
     m_alphaBlur = false;
+    m_materialCleared = false;
     m_lastMaterial.reset();
     umbriel_shell_material_v1_set_panel(
         state, bar, wl_fixed_from_double(x), wl_fixed_from_double(y), wl_fixed_from_double(width),
@@ -142,11 +144,14 @@ void LayerSurface::setPanelMaterial(
 }
 
 void LayerSurface::clearMaterial() {
-  if (m_material) {
+  if (m_materialCleared) {
+    return;
+  }
+  if (auto* state = material()) {
     m_alphaBlur = false;
+    m_materialCleared = true;
     m_lastMaterial.reset();
-    umbriel_shell_material_v1_clear(m_material);
-    requestRedraw();
+    umbriel_shell_material_v1_clear(state);
   }
 }
 
@@ -237,6 +242,7 @@ void LayerSurface::setAlphaBlur(bool enabled) {
   } else if (auto* state = material()) {
     m_lastMaterial.reset();
     m_alphaBlur = true;
+    m_materialCleared = false;
     umbriel_shell_material_v1_set_alpha_blur(state);
   }
 }

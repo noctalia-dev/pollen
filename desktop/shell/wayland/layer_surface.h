@@ -99,6 +99,7 @@ public:
   void setAlphaBlur(bool enabled);
   void setMaterial(const LayerMaterial& material);
   void setPanelMaterial(wl_surface* bar, float x, float y, float width, float height, float radius, float depth);
+  // Also tells the compositor that this surface needs no backing, so materials around it can join.
   void clearMaterial();
   LayerShellKeyboard keyboardInteractivity() const noexcept { return m_config.keyboard; }
   std::uint32_t anchor() const noexcept { return m_config.anchor; }
@@ -117,6 +118,7 @@ private:
   umbriel_shell_material_v1* material();
   umbriel_shell_material_v1* m_material = nullptr;
   std::optional<LayerMaterial> m_lastMaterial;
+  bool m_materialCleared = false;
 
   LayerShell& m_layerShell;
   LayerSurfaceConfig m_config;
