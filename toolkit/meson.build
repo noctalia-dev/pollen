@@ -72,6 +72,16 @@ _toolkit_inc = include_directories('.')  # toolkit/ and its build dir, where pro
 toolkit_env = {'POLLEN_TOOLKIT_ASSETS_DIR': meson.current_source_dir() / 'assets'}
 meson.add_devenv(toolkit_env)
 
+# Only apps that use colors.toml need a TOML reader, including in split builds.
+if build_calculator or build_luciole
+  _toolkit_palette_file = static_library('pollen-palette-file', 'ui/toml_palette.cpp',
+    include_directories: _toolkit_inc,
+    dependencies: [dependency('tomlplusplus', version: '>=3.4', include_type: 'system')],
+    cpp_args: pollen_cpp_args,
+  )
+  toolkit_palette_file_dep = declare_dependency(link_with: _toolkit_palette_file)
+endif
+
 # A split build still uses this checkout's private headers and protocol definitions.
 toolkit_install_dir = get_option('toolkit_libdir')
 if toolkit_install_dir != ''

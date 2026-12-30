@@ -24,4 +24,27 @@ int main() {
   TEST_CHECK(!engine.evaluate(std::string(5000, '9')));
   TEST_CHECK(!engine.evaluate(std::string(150, '(') + "0" + std::string(150, ')')));
   check("sqrt(144)", "12");
+
+  using enum calc::MemoryAction;
+  auto saved = engine.updateMemory(Store);
+  TEST_CHECK(saved && saved->text == "12");
+  check("3", "3");
+  auto added = engine.updateMemory(Add);
+  TEST_CHECK(added && added->text == "15");
+  auto subtracted = engine.updateMemory(Subtract);
+  TEST_CHECK(subtracted && subtracted->text == "12");
+  check("Ans", "1");
+  TEST_CHECK(engine.updateMemory(Clear));
+  TEST_CHECK(engine.updateMemory(Subtract)->text == "−1");
+  TEST_CHECK(!engine.evaluate("1/0"));
+  TEST_CHECK(!engine.updateMemory(Store));
+  check("1", "1");
+  TEST_CHECK(engine.updateMemory(Add)->text == "0");
+
+  TEST_CHECK(engine.evaluate("1/3"));
+  engine.accept();
+  auto fraction = engine.updateMemory(Store);
+  TEST_CHECK(fraction && fraction->approximate);
+  check("(" + fraction->recall + ") × 3", "1");
+  check("Ans × 3", "1");
 }

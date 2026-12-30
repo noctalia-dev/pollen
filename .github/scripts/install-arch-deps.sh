@@ -6,7 +6,7 @@ packages=(
     freetype2 fontconfig noto-fonts cairo pango harfbuzz glib2
     librsvg libwebp libjxl lcms2 nlohmann-json stb
 )
-if [[ $1 == desktop || $1 == greeter || $1 == luciole || $1 == all ]]; then
+if [[ $1 == calculator || $1 == desktop || $1 == greeter || $1 == luciole || $1 == all ]]; then
     packages+=(tomlplusplus)
 fi
 if [[ $1 == greeter || $1 == all ]]; then

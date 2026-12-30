@@ -2,6 +2,7 @@
   lib,
   libqalculate,
   stdenv,
+  tomlplusplus,
   pollen-toolkit,
 }:
 stdenv.mkDerivation {
@@ -17,13 +18,13 @@ stdenv.mkDerivation {
       ../../protocols/ipc
       ../../protocols/wayland
       ../../protocols/pollen-desktop-ipc
-      ../../brand/colors/pollen.json
       ../../calculator
     ];
   };
   buildInputs = [
     pollen-toolkit
     libqalculate
+    tomlplusplus
   ]
   ++ pollen-toolkit.uiDependencies;
   mesonFlags = [

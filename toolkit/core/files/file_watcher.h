@@ -17,6 +17,8 @@ public:
   enum class WatchTrigger : std::uint8_t {
     Modified,
     WriteCompleted,
+    // A settled write, replacement or removal, including creation of a watched folder.
+    PathChanged,
   };
 
   FileWatcher() = default;

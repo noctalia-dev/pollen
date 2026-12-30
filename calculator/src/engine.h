@@ -12,7 +12,9 @@ namespace calc {
   struct Answer {
     std::string text;
     bool approximate;
+    std::string recall;
   };
+  enum class MemoryAction { Store, Add, Subtract, Clear };
   struct Problem {
     enum class Kind { Parentheses, Invalid, Timeout, TooLong };
     Kind kind;
@@ -28,11 +30,14 @@ namespace calc {
 
     Result evaluate(const std::string& expression);
     void accept();
+    Result updateMemory(MemoryAction action);
     std::string decimalPoint() const;
 
   private:
+    Result format(const MathStructure& value);
     std::unique_ptr<Calculator> m_calculator;
     KnownVariable* m_answer;
     std::unique_ptr<MathStructure> m_preview;
+    std::unique_ptr<MathStructure> m_memory;
   };
 } // namespace calc

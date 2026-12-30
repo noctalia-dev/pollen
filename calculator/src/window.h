@@ -2,17 +2,20 @@
 
 #include "core/timer_manager.h"
 #include "evaluator.h"
+#include "history/panel.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/window_controls.h"
 #include "wayland/toplevel_surface.h"
 
+#include <array>
 #include <vector>
 
 class Box;
 class Flex;
 class Input;
 class Button;
+class Label;
 class InputArea;
 class SelectableLabel;
 class TextInputService;
@@ -41,7 +44,10 @@ namespace calc {
     void build();
     void prepare(bool layout);
     void press(const std::string& key);
-    void insert(std::string text);
+    void toggleHistory();
+    void updateMemory(MemoryAction action);
+    void memoryChanged(Result result);
+    void recall(const std::string& value);
     void resumeEditing();
     void showAnswer();
     void negate();
@@ -65,7 +71,17 @@ namespace calc {
     Input* m_input = nullptr;
     SelectableLabel* m_output = nullptr;
     Button* m_copy = nullptr;
+    Button* m_historyButton = nullptr;
+    HistoryPanel m_history;
+    Flex* m_panel = nullptr;
+    bool m_historyOpen = false;
+    bool m_sideBySide = false;
+    Label* m_memoryLabel = nullptr;
+    std::array<Button*, 5> m_memoryKeys{};
+    std::string m_memory;
+    bool m_memoryBusy = false;
     std::vector<Key> m_keys;
+    std::size_t m_ansPrefix = 0;
     Timer m_debounce;
     Timer m_copied;
     enum class State { Editing, Submitting, Accepted };

@@ -57,14 +57,36 @@ namespace calc {
     if (!calculator.calculate(value.get(), input, 750, options) || value->isAborted()) {
       return std::unexpected(Problem{Problem::Kind::Timeout});
     }
+    auto answer = format(*value);
+    if (answer) {
+      m_preview = std::move(value);
+    }
+    return answer;
+  }
+
+  Result Engine::format(const MathStructure& value) {
+    auto& calculator = *m_calculator;
     bool approximate = false;
     auto format = default_print_options;
     format.use_unicode_signs = true;
     format.is_approximate = &approximate;
     format.interval_display = INTERVAL_DISPLAY_SIGNIFICANT_DIGITS;
-    auto text = calculator.print(*value, 500, format);
+    auto text = calculator.print(value, 500, format);
     if (calculator.aborted()) {
       return std::unexpected(Problem{Problem::Kind::Timeout});
+    }
+    // Keep repeating fractions editable without feeding a rounded decimal back to the parser.
+    auto recall = text;
+    if (approximate && value.isNumber() && value.number().isRational()) {
+      format.is_approximate = nullptr;
+      format.number_fraction_format = FRACTION_DECIMAL_EXACT;
+      auto exact = calculator.print(value, 500, format);
+      if (calculator.aborted()) {
+        return std::unexpected(Problem{Problem::Kind::Timeout});
+      }
+      if (!exact.empty() && exact.size() <= 4096) {
+        recall = std::move(exact);
+      }
     }
     // Division by zero and ignored trailing operators are warnings, even with a printable value.
     for (auto* message = calculator.message(); message; message = calculator.nextMessage()) {
@@ -72,21 +94,51 @@ namespace calc {
         return std::unexpected(Problem{Problem::Kind::Invalid, message->message()});
       }
     }
-    if (value->isUndefined() || text.empty()) {
+    if (value.isUndefined() || text.empty()) {
       return std::unexpected(Problem{Problem::Kind::Invalid});
     }
     if (text.size() > 4096) {
       return std::unexpected(Problem{Problem::Kind::TooLong});
     }
-    m_preview = std::move(value);
-    return Answer{std::move(text), approximate};
+    return Answer{std::move(text), approximate, std::move(recall)};
   }
 
   void Engine::accept() {
     // Use the unrounded value, including exact fractions (calculator-engine).
     if (m_preview) {
       m_answer->set(*m_preview);
-      m_preview.reset();
     }
+  }
+
+  Result Engine::updateMemory(MemoryAction action) {
+    if (action == MemoryAction::Clear) {
+      m_memory.reset();
+      return Answer{};
+    }
+    if (!m_preview) {
+      return std::unexpected(Problem{Problem::Kind::Invalid});
+    }
+    m_calculator->clearMessages();
+    auto next = std::make_unique<MathStructure>(*m_preview);
+    if (action != MemoryAction::Store) {
+      if (m_memory) {
+        next->set(*m_memory);
+      } else {
+        next->set(0);
+      }
+      if (action == MemoryAction::Add) {
+        *next += *m_preview;
+      } else {
+        *next -= *m_preview;
+      }
+      if (!m_calculator->calculate(next.get(), 750) || next->isAborted()) {
+        return std::unexpected(Problem{Problem::Kind::Timeout});
+      }
+    }
+    auto result = format(*next);
+    if (result) {
+      m_memory = std::move(next);
+    }
+    return result;
   }
 } // namespace calc

@@ -1,18 +1,18 @@
 #include "core/application_identity.h"
 #include "core/deferred_call.h"
-#include "core/files/resource_paths.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
 #include "i18n/i18n.h"
+#include "palette_watcher.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/fonts.h"
-#include "pollen-desktop-ipc/palette.h"
 #include "render/gl_shared_context.h"
 #include "render/render_context.h"
 #include "render/text/font_family.h"
 #include "ui/controls/input.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "ui/toml_palette.h"
 #include "wayland/clipboard.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
@@ -21,7 +21,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <csignal>
-#include <fstream>
 #include <iostream>
 #include <poll.h>
 #include <stdexcept>
@@ -31,13 +30,6 @@ namespace {
   namespace ipc = pollen::desktop::ipc;
 
   auto deadline() { return std::chrono::steady_clock::now() + std::chrono::milliseconds(150); }
-
-  void applyPalette(const nlohmann::json& reply) {
-    if (auto palette = ipc::parsePalette(reply)) {
-      setResolvedThemeLight(reply.at(ipc::kPaletteLight).get<bool>());
-      setPalette(*palette);
-    }
-  }
 
   void applyAppearance(RenderContext& render, const std::string& socket) {
     namespace fonts = ipc::fonts;
@@ -70,12 +62,11 @@ namespace {
     ipc::Subscription subscription;
     if (!socket.empty()) {
       subscription.start(socket);
-      if (auto reply = ipc::themePalette(socket, deadline())) {
-        applyPalette(*reply);
-      }
       applyAppearance(render, socket);
     }
+    calc::PaletteWatcher colors;
     calc::Window window(connection, render, input);
+    auto refreshColors = paletteChanged().connect([&window] { window.refresh(); });
     while (window.running()) {
       if (wl_display_dispatch_pending(display) < 0) {
         throw std::runtime_error("Wayland dispatch failed");
@@ -95,7 +86,10 @@ namespace {
         continue;
       }
       std::vector<pollfd> fds{
-          {wl_display_get_fd(display), POLLIN, 0}, {DeferredCall::wakeFd(), POLLIN, 0}, {subscription.fd(), POLLIN, 0}
+          {wl_display_get_fd(display), POLLIN, 0},
+          {DeferredCall::wakeFd(), POLLIN, 0},
+          {subscription.fd(), POLLIN, 0},
+          {colors.fd(), POLLIN, 0}
       };
       const auto clipboardFds = clipboard.addPollFds(fds);
       if (wl_display_flush(display) < 0) {
@@ -131,13 +125,12 @@ namespace {
         throw std::runtime_error("Wayland connection closed");
       }
       clipboard.dispatch(fds, clipboardFds);
-      if (fds[2].revents) {
-        const auto changes = subscription.drain();
-        applyPalette(changes.palette);
-        if (changes.config) {
-          applyAppearance(render, socket);
-        }
+      if (fds[2].revents && subscription.drain().config) {
+        applyAppearance(render, socket);
         window.refresh();
+      }
+      if (fds[3].revents & POLLIN) {
+        colors.dispatch();
       }
     }
   }
@@ -156,8 +149,7 @@ int main(int argc, char** argv) {
     }
     std::signal(SIGPIPE, SIG_IGN);
     i18n::Service::instance().init();
-    std::ifstream file(paths::assetPath("pollen.json"));
-    setPalette(ipc::loadPalette(nlohmann::json::parse(file), false));
+    setPalette(ui::defaultDarkPalette());
     Input::setValidateKeyMatcher([](auto key, auto mods) { return !mods && KeySymbol::isEnter(key); });
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return !mods && KeySymbol::isEnterOrSpace(key);

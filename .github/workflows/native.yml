@@ -40,8 +40,11 @@ jobs:
             libjxl-devel lcms2-devel json-devel stb_image_resize2-devel stb_image_write-devel
             google-noto-sans-fonts
           )
+          if [[ $COMPONENT == greeter || $COMPONENT == calculator ]]; then
+            packages+=(tomlplusplus-devel)
+          fi
           if [[ $COMPONENT == greeter ]]; then
-            packages+=(pam-devel tomlplusplus-devel)
+            packages+=(pam-devel)
           fi
           if [[ $COMPONENT == settings || -z $POLLEN_COMPONENT ]]; then
             packages+=(libxcrypt-devel libXcursor-devel pipewire-devel)

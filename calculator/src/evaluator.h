@@ -12,10 +12,11 @@ namespace calc {
   class Evaluator {
   public:
     using Callback = std::function<void(Result)>;
-    explicit Evaluator(Callback callback);
+    Evaluator(Callback callback, Callback memoryChanged);
     void preview(std::string expression);
     void cancel();
     void accept();
+    void updateMemory(MemoryAction action);
     std::string decimalPoint() const { return m_engine.decimalPoint(); }
 
   private:
@@ -23,9 +24,12 @@ namespace calc {
 
     Engine m_engine;
     Callback m_callback;
+    Callback m_memoryChanged;
+    std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
     std::mutex m_mutex;
     std::condition_variable_any m_work;
     std::optional<std::string> m_pending;
+    std::optional<MemoryAction> m_memory;
     bool m_accept = false;
     std::shared_ptr<int> m_ticket;
     std::jthread m_worker;

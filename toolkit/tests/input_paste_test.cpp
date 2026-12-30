@@ -65,6 +65,25 @@ namespace {
 int main() {
   {
     Fixture fixture;
+    auto& input = *fixture.input;
+    input.setInsertFilter([](std::string_view text) { return text.find_first_not_of("0123456789") == text.npos; });
+    input.selectAll();
+    int changes = 0;
+    input.setOnChange([&](const std::string&) { ++changes; });
+    key(input, 'x', 'x', 0);
+    paste(input);
+    fixture.clipboard.complete(0, "12x");
+    input.textInputApplyEdit({.preeditText = "abc", .hasPreedit = true});
+    input.textInputApplyEdit({.commitText = "abc", .hasCommitText = true});
+    TEST_CHECK(!input.composing() && input.value() == "original" && changes == 0);
+    paste(input);
+    fixture.clipboard.complete(1, "123");
+    TEST_CHECK(input.value() == "123" && changes == 1);
+    key(input, 'z', 'z', KeyMod::Ctrl);
+    TEST_CHECK(input.value() == "original");
+  }
+  {
+    Fixture fixture;
     fixture.input->selectAll();
     int changes = 0;
     fixture.input->setOnChange([&](const std::string&) { ++changes; });

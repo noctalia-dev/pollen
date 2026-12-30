@@ -51,6 +51,16 @@ Type **/** to see the available searches. Select one to fill in its shortcut. Tr
 
 Open **Calculator** from the launcher or run `pollen-calc`. Type an expression or use the keypad to see the result as you go. Press **Enter** or **=** to store the result as **Ans**.
 
+If you press the wrong operator, press another to replace it. After **×** or **÷**, **−** starts a negative number. You can paste numbers, operators, parentheses, spaces and **Ans**. If the paste includes unsupported text, Calculator leaves your expression unchanged.
+
 For example, enter `1 ÷ 3` and press **Enter**. Multiply **Ans** by **3** to get exactly **1**. Calculator keeps the full value even when the display rounds it.
 
 Press **Ctrl+C** to copy the selected text or, if nothing is selected, the result. Press **Esc** to clear the expression and keep **Ans**.
+
+Use **MS** to store the current result. **M+** adds to the stored value and **M−** subtracts from it. **MR** recalls the value and **MC** clears it. Memory and **Ans** last until you close the window.
+
+Open **History** to reuse a result. In a narrow window, press **Esc** to return to the keypad. Only calculations you confirm with **Enter** or **=** appear in history.
+
+Turn on **Remember history** to keep the last 100 calculations between launches. Turning it off deletes the saved copy and keeps the entries in the current window. **Clear history** removes both copies.
+
+To match your desktop colors, select **Calculator** under **Settings → Look & Feel → App theming → [Built-in templates](colors.md#help-apps-match-the-desktop)**. Calculator updates while it’s open.

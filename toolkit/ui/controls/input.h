@@ -57,6 +57,10 @@ public:
   void setWidthSample(std::string sample);
   void setTextAlign(TextAlign align);
   void setOnChange(std::function<void(const std::string&)> callback);
+  // Accept or reject each user insertion (typing, paste or input method) as a whole.
+  void setInsertFilter(std::function<bool(std::string_view)> filter);
+  // Replace the selection with application-provided text as a single undoable edit.
+  void insertText(std::string_view text);
   void setOnCompositionChange(std::function<void(bool)> callback);
   void setOnSubmit(std::function<void(const std::string&)> callback);
   void setOnKeyEvent(std::function<bool(std::uint32_t sym, std::uint32_t modifiers)> callback);
@@ -134,6 +138,7 @@ private:
   GlyphNode* m_clearButtonGlyph = nullptr;
 
   std::function<void(const std::string&)> m_onChange;
+  std::function<bool(std::string_view)> m_insertFilter;
   std::function<void(bool)> m_onCompositionChange;
   bool m_reportedComposing = false;
   std::function<void(const std::string&)> m_onSubmit;

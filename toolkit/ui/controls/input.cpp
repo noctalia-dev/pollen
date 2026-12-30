@@ -446,8 +446,27 @@ TextInputState Input::textInputState() const {
   };
 }
 
+void Input::setInsertFilter(std::function<bool(std::string_view)> filter) { m_insertFilter = std::move(filter); }
+
+void Input::insertText(std::string_view text) {
+  if (!m_inputArea->enabled() || !cancelPreedit()) {
+    return;
+  }
+  m_buffer.insert(text, EditKind::Discrete);
+  refreshEditedText();
+  const auto onChange = m_onChange;
+  if (onChange) {
+    const std::string value = m_buffer.text();
+    onChange(value);
+  }
+}
+
 void Input::textInputApplyEdit(const TextInputEdit& edit) {
   if (!m_inputArea->enabled()) {
+    return;
+  }
+  if (edit.hasCommitText && !edit.commitText.empty() && m_insertFilter && !m_insertFilter(edit.commitText)) {
+    textInputResetPreedit();
     return;
   }
   const std::weak_ptr<int> alive = m_aliveToken;
@@ -672,12 +691,8 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
             || !text.has_value()) {
           return;
         }
-        m_buffer.insert(*text, EditKind::Discrete);
-        refreshEditedText();
-        const auto onChange = m_onChange;
-        if (onChange) {
-          const std::string value = m_buffer.text();
-          onChange(value);
+        if (!m_insertFilter || m_insertFilter(*text)) {
+          insertText(*text);
         }
       });
       return;
@@ -747,7 +762,7 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     if (preedit) {
       m_buffer.setPreedit(bytes, -1, -1);
       insertedPreedit = true;
-    } else {
+    } else if (!m_insertFilter || m_insertFilter(bytes)) {
       m_buffer.insert(bytes, EditKind::Typing);
       changed = true;
     }

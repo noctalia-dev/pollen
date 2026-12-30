@@ -31,7 +31,7 @@ void luciole::PaletteWatcher::setScheme(ColorScheme scheme) {
 }
 
 void luciole::PaletteWatcher::reload() {
-  auto colors = loadPalette(m_path, m_scheme);
+  auto colors = paletteFile(m_scheme).load(m_path);
   if (!colors) {
     kLog.warn("{}", colors.error());
     return;

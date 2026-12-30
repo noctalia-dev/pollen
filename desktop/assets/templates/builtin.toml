@@ -1,5 +1,9 @@
 [config]
 
+[catalog.calculator]
+name = "Calculator"
+category = "system"
+
 [catalog.gtk3]
 name = "GTK 3"
 category = "system"
@@ -18,6 +22,10 @@ category = "system"
 name = "Qt"
 category = "system"
 
+[templates.calculator]
+input_path = "./colors.toml"
+output_path = "$XDG_CONFIG_HOME/pollen-calc/colors.toml"
+
 [templates.gtk3]
 input_path = "./gtk/gtk3.css"
 output_path = "$XDG_CONFIG_HOME/gtk-3.0/pollen-theme.css"
@@ -31,7 +39,7 @@ post_hook = "bash '{{ config_dir }}/gtk/gtk.sh' apply gtk-4.0"
 undo_hook = "bash '{{ config_dir }}/gtk/gtk.sh' undo gtk-4.0"
 
 [templates.luciole]
-input_path = "./luciole/colors.toml"
+input_path = "./colors.toml"
 output_path = "$XDG_CONFIG_HOME/luciole/colors.toml"
 
 [templates.qt]
