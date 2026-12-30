@@ -385,9 +385,9 @@ namespace pollen::desktop::config::schema {
 
   const Schema<ShellConfig>& shellSchema() {
     static const Schema<ShellConfig> s = {
-        field(&ShellConfig::cornerRadiusScale, "corner_radius_scale", kCornerRadiusScaleRange),
+        field(&ShellConfig::cornerRadiusScale, ipc::appearance::cornerRadiusScale, kCornerRadiusScaleRange),
         field(&ShellConfig::windowControls, ipc::windowControls::key),
-        field(&ShellConfig::buttonBorders, "button_borders"),
+        field(&ShellConfig::buttonBorders, ipc::appearance::buttonBorders),
         field(&ShellConfig::inputBorders, "input_borders"),
         field(&ShellConfig::popupBorders, "popup_borders"),
         field(&ShellConfig::popupShadows, "popup_shadows"),

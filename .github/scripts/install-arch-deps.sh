@@ -21,10 +21,13 @@ if [[ $1 == luciole || $1 == all ]]; then
         libpng acl libarchive xz curl libxml2 ffmpeg ffmpegthumbnailer poppler 7zip bat
     )
 fi
+if [[ $1 == calculator || $1 == desktop || $1 == all ]]; then
+    packages+=(libqalculate)
+fi
 if [[ $1 == desktop || $1 == all ]]; then
     packages+=(
         sdbus-cpp polkit curl libical libsecret libsodium libpipewire wireplumber
-        libsndfile libqalculate libxml2 md4c jemalloc
+        libsndfile libxml2 md4c jemalloc
     )
 fi
 pacman -S --noconfirm --needed "${packages[@]}"

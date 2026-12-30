@@ -59,6 +59,7 @@ sanitize = get_option('b_sanitize') != 'none'
 # so a plain build compiles just the programs and libraries.
 build_tests = get_option('tests').allowed()
 
+build_calculator = get_option('calculator').allowed()
 build_settings = get_option('settings').allowed()
 build_desktop = get_option('desktop').allowed()
 if build_desktop or get_option('session').allowed()
@@ -77,7 +78,7 @@ if pam_service in ['', '.', '..'] or _pam_name != _pam_name.underscorify()
 endif
 
 generated_headers = []
-if get_option('toolkit') or build_settings or build_desktop or build_greeter or build_luciole
+if get_option('toolkit') or build_settings or build_desktop or build_greeter or build_luciole or build_calculator
   wayland_scanner = find_program('wayland-scanner')
   wayland_protocols_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
   if get_option('toolkit_libdir') == '' or build_desktop
@@ -91,6 +92,10 @@ endif
 
 if build_settings or build_desktop
   subdir('protocols/umbriel-ipc')
+endif
+
+if build_calculator
+  subdir('calculator')
 endif
 
 if build_settings

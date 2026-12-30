@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 UMBRIEL_CLIENTS = {"desktop", "settings"}
-CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter", "luciole"}
+CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter", "luciole", "calculator"}
 COMPONENTS = CPP_COMPONENTS | {"session"}
 APPS = COMPONENTS - {"toolkit"}
 BUILD_FILES = {"meson.build", "meson.options", "justfile", "VERSION", "third_party/meson.build"}
@@ -56,6 +56,8 @@ def plan(paths, *, full=False, tag=""):
                 continue
             if path in NIX_FILES or path.startswith("packaging/nix/pollen-"):
                 package = Path(path).stem.removeprefix("pollen-")
+                if package == "calc":
+                    package = "calculator"
                 packages.update({package} if package in APPS else COMPONENTS)
             if path in BUILD_FILES or path == ".github/workflows/native.yml":
                 tests.update(COMPONENTS)
@@ -66,7 +68,7 @@ def plan(paths, *, full=False, tag=""):
             elif path.startswith("third_party/luau/"):
                 tests.add("desktop")
             elif root == "brand":
-                tests.update({"settings", "greeter"})
+                tests.update({"settings", "greeter", "calculator"})
             elif root in APPS:
                 tests.add(root)
             if path.startswith(SCHEMA_INPUTS):

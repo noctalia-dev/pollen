@@ -55,11 +55,14 @@ jobs:
               libheif bubblewrap ffmpeg-free ffmpegthumbnailer poppler-utils 7zip bat
             )
           fi
+          if [[ $COMPONENT == calculator || $COMPONENT == desktop ]]; then
+            packages+=(libqalculate-devel)
+          fi
           if [[ $COMPONENT == desktop ]]; then
             packages+=(
               tomlplusplus-devel sdbus-cpp-devel polkit-devel libcurl-devel libical-devel
               libsecret-devel libsodium-devel pipewire-devel wireplumber-devel
-              libsndfile-devel libqalculate-devel libxml2-devel md4c-devel jemalloc-devel
+              libsndfile-devel libxml2-devel md4c-devel jemalloc-devel
             )
           fi
           dnf install -y --setopt=install_weak_deps=False "${packages[@]}"

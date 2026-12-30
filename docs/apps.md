@@ -46,3 +46,11 @@ Turn on **Category icons only** to narrow the Start Menu sidebar in both grid an
 ## Do more from the search box
 
 Type **/** to see the available searches. Select one to fill in its shortcut. Try **/emo heart** to copy a heart emoji, or **/wall** to [choose a background](wallpaper.md).
+
+## Use Calculator
+
+Open **Calculator** from the launcher or run `pollen-calc`. Type an expression or use the keypad to see the result as you go. Press **Enter** or **=** to store the result as **Ans**.
+
+For example, enter `1 ÷ 3` and press **Enter**. Multiply **Ans** by **3** to get exactly **1**. Calculator keeps the full value even when the display rounds it.
+
+Press **Ctrl+C** to copy the selected text or, if nothing is selected, the result. Press **Esc** to clear the expression and keep **Ans**.

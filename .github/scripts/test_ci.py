@@ -21,6 +21,7 @@ class ChangesTest(unittest.TestCase):
             ("third_party/luau/VM/src/lvmload.cpp", "desktop"),
             ("settings/src/ui/display_map.cpp", "settings"),
             ("greeter/src/main.cpp", "greeter"),
+            ("calculator/src/window.cpp", "calculator"),
             ("luciole/src/app/application.cpp", "luciole"),
             ("session/pollen-session.in", "session"),
         ):
@@ -56,7 +57,7 @@ class ChangesTest(unittest.TestCase):
             self.assertFalse(jobs["native"] or jobs["lint"])
         brand = plan(["brand/logo/pollen-mark.svg"])
         self.assertTrue(brand["website"])
-        self.assertEqual(suites(brand), {"settings": "settings", "greeter": "greeter"})
+        self.assertEqual(suites(brand), {"settings": "settings", "greeter": "greeter", "calculator": "calculator"})
 
     @patch("affected.subprocess.run")
     @patch("affected.changed_files")
@@ -74,6 +75,7 @@ class ChangesTest(unittest.TestCase):
 
     def test_packages(self):
         self.assertEqual(plan(["packaging/nix/luciole.nix"])["packages"], ["luciole"])
+        self.assertEqual(plan(["packaging/nix/pollen-calc.nix"])["packages"], ["calculator"])
         package = plan(["packaging/nix/pollen-desktop.nix"])
         self.assertTrue(package["packaging"])
         self.assertEqual(package["packages"], ["desktop"])
@@ -115,7 +117,7 @@ class QualityTest(unittest.TestCase):
     def test_component_tag_lint_scope(self):
         files = {
             "desktop/main.cpp", "settings/main.cpp", "greeter/main.cpp", "toolkit/ui/button.cpp",
-            "luciole/main.cpp", "session/README.md", "session/meson.build",
+            "calculator/main.cpp", "luciole/main.cpp", "session/README.md", "session/meson.build",
             "protocols/ipc/client.cpp", "protocols/umbriel-ipc/client.cpp",
         }
         for component in COMPONENTS:

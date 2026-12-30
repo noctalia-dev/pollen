@@ -29,6 +29,7 @@ The [Pollen session](session/README.md) starts Desktop and its authentication ag
 | `umbriel/` | `umbriel` | Umbriel, the Wayland compositor |
 | `desktop/` | `pollen-desktop` | Panels, launcher, notifications and the rest of the desktop UI |
 | `greeter/` | `pollen-greeter` | Login and lock screen |
+| `calculator/` | `pollen-calc` | Calculator |
 | `luciole/` | `luciole` | Luciole, the file manager |
 | `settings/` | `pollen-settings` | The Settings app and onboarding |
 | `session/` | `pollen-session` | Session entry, launcher, systemd and dinit services, portal configuration |

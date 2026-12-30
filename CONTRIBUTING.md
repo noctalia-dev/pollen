@@ -8,9 +8,9 @@ One Meson project builds the whole repository. Each component is a directory add
 
 `just configure && just build` builds into `build-debug/`, `just test` builds and runs the unit tests, `just lint` runs clang-tidy and `just format` runs clang-format. Unit tests live in the component they test, under its `tests/` directory. Use `TEST_CHECK()` and `TEST_NEAR()` from `toolkit/tests/test_check.h` instead of `<cassert>`/`assert()`.
 
-Run `just run desktop` or `just run settings` from the repository root.
+Run `just run calculator`, `just run desktop` or `just run settings` from the repository root.
 Running Desktop also builds Settings when enabled so it can open the matching version.
-Inside `desktop/` or `settings/`, use `just run` for the local app.
+Inside `calculator/`, `desktop/` or `settings/`, use `just run` for the local app.
 Add `release` or `asan` before any app arguments, as in
 `just run settings release --page style`. Build and run default to `debug`.
 
@@ -59,7 +59,7 @@ CI builds and tests affected components in parallel on Fedora 44. Changes to the
 
 Nightly and manual branch runs cover the full repository and add an Arch Linux build. A component tag such as `desktop/v0.1.0` checks that component and the toolkit. A tag such as `v0.1.0` checks the whole project. Tag checks do not publish releases.
 
-Run `just test desktop` to test one suite. The other suites are `settings`, `toolkit`, `session`, `greeter`, `luciole` and `integration`. The integration suite needs both apps enabled. You can combine suites and test names, as in `just test session settings-model`. Put a build mode first and Meson options last, as in `just test asan desktop -v`. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
+Run `just test desktop` to test one suite. The other suites are `calculator`, `settings`, `toolkit`, `session`, `greeter`, `luciole` and `integration`. The integration suite needs both apps enabled. You can combine suites and test names, as in `just test session settings-model`. Put a build mode first and Meson options last, as in `just test asan desktop -v`. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
 
 ## Contribution rules
 

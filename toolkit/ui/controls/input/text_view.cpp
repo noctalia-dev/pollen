@@ -190,7 +190,7 @@ const CaretStops& InputTextView::stops() {
 
 void InputTextView::updateLeadSlack(Renderer& renderer) {
   m_leadSlack = 0.0F;
-  if (m_multiline || (m_textAlign != TextAlign::Center && !Style::rtl() && !m_stops.rightToLeftLine())) {
+  if (m_multiline || (m_textAlign == TextAlign::Start && !Style::rtl() && !m_stops.rightToLeftLine())) {
     return;
   }
 

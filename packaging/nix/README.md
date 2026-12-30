@@ -7,7 +7,8 @@ All packages use the repository [version](../../VERSION).
 From the repository root, `nix build .#pollen-toolkit` builds the library
 alone. Build the apps with `nix build .#pollen-settings`,
 `nix build .#pollen-desktop`, `nix build .#luciole` or `nix build .#pollen-greeter`.
-All four link against the toolkit. Build the login session with
+Calculator builds with `nix build .#pollen-calc`.
+All five link against the toolkit. Build the login session with
 `nix build .#pollen-session`.
 
 A local flake only includes files Git knows about. Add new source files
@@ -18,6 +19,9 @@ Run Settings with `nix run .#pollen-settings` or Desktop with
 use `just run` in the component directory for incremental builds. The
 desktop-only shell uses `build-desktop-debug/` and the full shell uses
 `build-debug/`. Release builds have their own directories too.
+
+Run Calculator with `nix run .#pollen-calc`. For a Calculator-only build,
+use `nix develop .#pollen-calc` and `just run calculator`.
 
 Run the file manager with `nix run .#luciole`. For a Luciole-only build,
 use `nix develop .#luciole` and `just run luciole`.

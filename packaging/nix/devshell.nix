@@ -2,6 +2,7 @@
 let
   inherit (packages)
     luciole
+    pollen-calc
     pollen-toolkit
     pollen-settings
     pollen-desktop
@@ -41,17 +42,28 @@ let
           gdb
         ]
         ++ lib.optional (lib.elem pollen-settings inputsFrom) nodejs
-        ++ lib.optionals withLuciole ([ dbus glib.bin ] ++ luciole.helpers);
+        ++ lib.optionals withLuciole (
+          [
+            dbus
+            glib.bin
+          ]
+          ++ luciole.helpers
+        );
     };
 in
 {
   default = shell "" [
     luciole
+    pollen-calc
     pollen-toolkit
     pollen-settings
     pollen-desktop
     pollen-greeter
     pollen-session
+  ];
+  pollen-calc = shell "calculator" [
+    pollen-toolkit
+    pollen-calc
   ];
   luciole = shell "luciole" [
     pollen-toolkit
