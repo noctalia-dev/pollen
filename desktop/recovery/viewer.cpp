@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 namespace pollen::desktop::recovery {
   namespace {
@@ -39,7 +40,7 @@ namespace pollen::desktop::recovery {
 
   void Viewer::run(WaylandConnection& connection, bool standalone, const bool& restart) {
     auto& clipboard = connection.extension<Clipboard>();
-    const auto reports = readReports();
+    auto reports = readReports();
     std::size_t index = 0;
     float offset = 0.F;
     std::string feedback;
@@ -76,7 +77,7 @@ namespace pollen::desktop::recovery {
       error = false;
       if (result->status == FileChooser::Status::Selected) {
         try {
-          const auto path = saveReport(result->path, reports.newestFirst[index]);
+          const auto path = saveReport(result->path, reports.newestFirst[index].text);
           feedback = i18n::tr("recovery.saved", "file", path.filename().string());
         } catch (const std::exception&) {
           feedback = i18n::tr("recovery.save-error");
@@ -89,7 +90,7 @@ namespace pollen::desktop::recovery {
     }
   }
 
-  Viewer::Viewer(WaylandConnection& connection, const Reports& reports, std::size_t index, bool standalone)
+  Viewer::Viewer(WaylandConnection& connection, Reports& reports, std::size_t index, bool standalone)
       : RecoveryPanel(connection, viewerConfig(connection, reports.newestFirst.empty())), m_reports(reports) {
     auto heading = ui::row(
         {.align = FlexAlign::Center, .gap = Style::spaceMd},
@@ -203,8 +204,26 @@ namespace pollen::desktop::recovery {
       m_previous->setEnabled(index > 0);
       m_next->setEnabled(index + 1 < count);
     }
+    refresh();
+    m_list->scrollView().requestScrollToOffset(0.F);
+    status((m_reports.incomplete ? i18n::tr("recovery.read-error") + " " : "") + i18n::tr("recovery.review"));
+
+    if (auto crash = std::exchange(m_reports.newestFirst[index].crash, std::nullopt)) {
+      m_backtraces.request(*crash, [this, index](std::string_view trace) {
+        if (m_action != Action::Reading) {
+          return;
+        }
+        m_reports.newestFirst[index].addBacktrace(trace);
+        if (m_index == index) {
+          refresh();
+        }
+      });
+    }
+  }
+
+  void Viewer::refresh() {
     m_lines.clear();
-    std::string_view text = m_reports.newestFirst[index];
+    std::string_view text = m_reports.newestFirst[m_index].text;
     while (!text.empty()) {
       // Bound the size of one text texture even for a single very long log line.
       constexpr std::size_t chunk = 1024;
@@ -222,13 +241,11 @@ namespace pollen::desktop::recovery {
       text.remove_prefix(end + 1);
     }
     m_list->notifyDataChanged();
-    m_list->scrollView().requestScrollToOffset(0.F);
-    status((m_reports.incomplete ? i18n::tr("recovery.read-error") + " " : "") + i18n::tr("recovery.review"));
   }
 
   void Viewer::copy() {
     auto& clipboard = m_connection.extension<Clipboard>();
-    const auto& text = m_reports.newestFirst[m_index];
+    const auto& text = m_reports.newestFirst[m_index].text;
     clipboard.setClipboardText(text);
     const bool copied = clipboard.clipboardText() == text;
     status(i18n::tr(copied ? "recovery.copied" : "recovery.copy-error"), !copied);

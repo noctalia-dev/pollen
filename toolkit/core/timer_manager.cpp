@@ -1,14 +1,11 @@
 #include "core/timer_manager.h"
 
+#include "core/demangle.h"
 #include "core/log.h"
 
 #include <algorithm>
 #include <cstdint>
-#include <cstdlib>
-#include <cxxabi.h>
 #include <limits>
-#include <memory>
-#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -45,17 +42,6 @@ namespace {
   std::unordered_set<TimerManager::TimerId>& inFlightTimerIds() {
     static std::unordered_set<TimerManager::TimerId> ids;
     return ids;
-  }
-
-  std::string demangleTypeName(const char* name) {
-    int status = 0;
-    std::unique_ptr<char, decltype(&std::free)> demangled{
-        abi::__cxa_demangle(name, nullptr, nullptr, &status), &std::free
-    };
-    if (status == 0 && demangled != nullptr) {
-      return demangled.get();
-    }
-    return name != nullptr ? std::string(name) : std::string("<unknown>");
   }
 
 } // namespace
@@ -164,10 +150,10 @@ void TimerManager::tick() {
       const float callbackMs =
           std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - callbackStart).count();
       if (callbackMs >= kSlowTimerCallbackWarnMs) {
-        const auto callbackType = demangleTypeName(entry.callback.target_type().name());
+        const auto callbackType = pollen::demangle(entry.callback.target_type().name());
         kLog.warn("timer callback {} id={} took {:.1F}ms", callbackType, entry.id, callbackMs);
       } else if (callbackMs >= kSlowTimerCallbackDebugMs) {
-        const auto callbackType = demangleTypeName(entry.callback.target_type().name());
+        const auto callbackType = pollen::demangle(entry.callback.target_type().name());
         kLog.debug("timer callback {} id={} took {:.1F}ms", callbackType, entry.id, callbackMs);
       }
     }

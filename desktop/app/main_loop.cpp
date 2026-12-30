@@ -2,6 +2,7 @@
 
 #include "app/application.h"
 #include "core/deferred_call.h"
+#include "core/demangle.h"
 #include "core/log.h"
 #include "core/poll_source.h"
 #include "core/scoped_timer.h"
@@ -17,10 +18,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <ctime>
-#include <cxxabi.h>
 #include <format>
 #include <limits>
-#include <memory>
 #include <poll.h>
 #include <stdexcept>
 #include <string>
@@ -100,17 +99,6 @@ namespace {
     return static_cast<double>(ts.tv_sec) * 1000.0 + static_cast<double>(ts.tv_nsec) / 1000000.0;
   }
 
-  std::string demangleTypeName(const char* name) {
-    int status = 0;
-    std::unique_ptr<char, decltype(&std::free)> demangled{
-        abi::__cxa_demangle(name, nullptr, nullptr, &status), &std::free
-    };
-    if (status == 0 && demangled != nullptr) {
-      return demangled.get();
-    }
-    return name != nullptr ? std::string(name) : std::string("<unknown>");
-  }
-
   MainLoopIdleProfile& idleProfile() {
     static MainLoopIdleProfile profile;
     return profile;
@@ -120,7 +108,7 @@ namespace {
     const std::string rawName = typeid(source).name();
     auto& entry = profile.sources[rawName];
     if (entry.name.empty()) {
-      entry.name = demangleTypeName(rawName.c_str());
+      entry.name = pollen::demangle(rawName.c_str());
     }
     return entry;
   }

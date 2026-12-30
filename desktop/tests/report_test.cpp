@@ -1,15 +1,18 @@
 #include "app/build_info.h"
 #include "app/shell_identity.h"
+#include "recovery/backtrace.h"
 #include "recovery/controller.h"
 #include "recovery/diagnostics.h"
 #include "recovery/report.h"
 #include "test_check.h"
 
+#include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <glib.h>
 #include <glib/gstdio.h>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -97,6 +100,70 @@ namespace {
     TEST_CHECK(takeDiagnostics(run, 137).empty() && fs::is_symlink(path));
   }
 
+  void testBacktrace() {
+    const std::string header =
+        "Pollen Desktop 0.1.0\nLast activity: Rendering surfaces\n"
+        "Started: 1970-01-01 00:01:40 UTC\nExited: 1970-01-01 00:01:42 UTC\nPID: 42\nWait status: ";
+    const std::string end = "\nRecent failures: 1\n\nLog entry\n";
+    const auto report = header + "134" + end;
+    const auto crash = identifyCrash(report);
+    TEST_CHECK(crash && crash->started == 100 && crash->exited == 102 && crash->pid == 42 && crash->signal == SIGABRT);
+    TEST_CHECK(!identifyCrash(header + "137" + end));
+    TEST_CHECK(!identifyCrash(header + "1" + end));
+    TEST_CHECK(!identifyCrash("Pollen Desktop 0.1.0\n\n" + report));
+    TEST_CHECK(!identifyCrash(std::string(report).replace(report.find("01:40"), 5, "01:43")));
+
+    // The main thread need not be the one that crashed. Keep only the selected
+    // stack and never export the raw message, absolute addresses or module paths.
+    const nlohmann::json entry{
+        {"COREDUMP_UID", std::to_string(getuid())},
+        {"COREDUMP_PID", "42"},
+        {"COREDUMP_SIGNAL", "6"},
+        {"COREDUMP_EXE", "/usr/bin/pollen-desktop"},
+        {"COREDUMP_TIMESTAMP", "102999999"},
+        {"COREDUMP_TID", "55"},
+        {"MESSAGE",
+         "Private metadata\nStack trace of thread 42:\n#0  0x123 other (libc.so + 0x1)\n\n"
+         "Stack trace of thread 55:\n  #0  0xabc _ZN11Application3runEv (/home/private/pollen-desktop + 0x23)\n"
+         "#1  0xdef abort (libc.so.6 + 0x1a)\n#3  0xffff unrelated (other + 0x2)\nPrivate metadata\n"}
+    };
+    const std::string expected = "#0  Application::run() (pollen-desktop + 0x23)\n#1  abort (libc.so.6 + 0x1a)\n";
+    TEST_CHECK(extractBacktrace(*crash, entry.dump()) == expected);
+    Report displayed{report, crash};
+    displayed.addBacktrace(expected);
+    TEST_CHECK(displayed.text.ends_with("\n\nNative backtrace\n" + expected + "\nLog entry\n"));
+    auto wrapped = entry;
+    wrapped["COREDUMP_EXE"] = "/nix/store/example/bin/.pollen-desktop-wrapped";
+    TEST_CHECK(extractBacktrace(*crash, wrapped.dump()) == expected);
+    wrapped.erase("COREDUMP_TID");
+    TEST_CHECK(extractBacktrace(*crash, wrapped.dump()) == "#0  other (libc.so + 0x1)\n");
+
+    std::string stack = "Stack trace of thread 55:\n";
+    for (int i = 0; i < 40; ++i) {
+      stack += "#" + std::to_string(i) + "  0xabc n/a (pollen-desktop + 0x34)\n";
+    }
+    auto deep = entry;
+    deep["MESSAGE"] = stack;
+    TEST_CHECK(extractBacktrace(*crash, deep.dump()).ends_with("#31  n/a (pollen-desktop + 0x34)\n"));
+
+    const auto reject = [&](const char* key, const nlohmann::json& value) {
+      auto changed = entry;
+      changed[key] = value;
+      TEST_CHECK(extractBacktrace(*crash, changed.dump()).empty());
+    };
+    reject("COREDUMP_PID", "142");
+    reject("COREDUMP_UID", std::to_string(getuid() + 1));
+    reject("COREDUMP_SIGNAL", "11");
+    reject("COREDUMP_EXE", "/usr/bin/other-pollen-desktop");
+    reject("COREDUMP_TIMESTAMP", "99999999");
+    reject("COREDUMP_TIMESTAMP", "103000000");
+    reject("COREDUMP_TID", "100");
+    reject("COREDUMP_TID", nullptr);
+    reject("MESSAGE", "Stack trace of thread 55:\n#0  0xabcd /home/private (module + 0x23)\n");
+    TEST_CHECK(extractBacktrace(*crash, entry.dump() + "\n" + entry.dump()).empty());
+    TEST_CHECK(extractBacktrace(*crash, "{").empty());
+  }
+
   void testReportExport(const fs::path& directory) {
     const auto first = saveReport(directory, "first");
     fs::create_symlink(first, directory / "pollen-desktop (2).txt");
@@ -117,6 +184,7 @@ int main() {
   TEST_CHECK(setenv("XDG_CACHE_HOME", temp, 1) == 0);
   testRecoveryLifecycle(fs::path(temp) / "controller");
   testRunDiagnostics(fs::path(temp) / "runtime");
+  testBacktrace();
   const auto dir = fs::path(temp) / "pollen/crashes";
   auto reports = readReports();
   TEST_CHECK(!reports.incomplete && reports.newestFirst.empty() && !fs::exists(dir));
@@ -131,18 +199,23 @@ int main() {
   fs::create_symlink(first, second);
   TEST_CHECK(::mkfifo(third.c_str(), 0600) == 0);
   reports = readReports();
-  TEST_CHECK(reports.incomplete && reports.newestFirst == std::vector<std::string>{"new\uFFFD"});
+  TEST_CHECK(reports.incomplete && reports.newestFirst.size() == 1 && reports.newestFirst.front().text == "new\uFFFD");
 
   fs::remove(second);
   fs::remove(third);
   fs::rename(first, second);
   std::ofstream(first) << "latest";
   fs::permissions(first, fs::perms::owner_read);
-  TEST_CHECK(readReports().newestFirst == (std::vector<std::string>{"latest", "new\uFFFD"}));
-  TEST_CHECK(reports.newestFirst.front() == "new\uFFFD");
+  const auto updated = readReports();
+  TEST_CHECK(
+      updated.newestFirst.size() == 2
+      && updated.newestFirst.front().text == "latest"
+      && updated.newestFirst.back().text == "new\uFFFD"
+  );
+  TEST_CHECK(reports.newestFirst.front().text == "new\uFFFD");
   fs::permissions(first, fs::perms::owner_write, fs::perm_options::add);
   std::ofstream(first) << "old report\nSSID=Personal network\npath=/home/test/private.txt\n";
-  const auto filtered = readReports().newestFirst.front();
+  const auto filtered = readReports().newestFirst.front().text;
   TEST_CHECK(filtered == "old report\nSSID= [hidden]\npath=[path]\n");
   TEST_CHECK(fs::file_size(first) > filtered.size());
   fs::permissions(first, fs::perms::others_read, fs::perm_options::add);

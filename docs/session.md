@@ -80,6 +80,8 @@ Choose **Troubleshooting → View reports** or run `pollen-session --reports` in
 
 When available, the report shows the Desktop build ID, whether plugins were disabled at startup and the last two activities on the main thread. These activities can help narrow down where Desktop stopped responding. If you choose **Restart** after a freeze, the report also shows how long Desktop was unresponsive.
 
+After a crash, the viewer uses `journalctl` when available to look for a matching entry in the system journal. If it finds a stack trace, **Native backtrace** shows up to 32 calls from one thread. You can reopen the viewer if the system was still processing the crash. Pollen leaves the original report unchanged and never opens a memory dump.
+
 Choose **Copy** to copy the displayed report or **Save…** to pick a folder. Pollen saves a private text file named `pollen-desktop.txt` and adds a number if the name is taken. If the folder picker is unavailable, you can still copy the text.
 
 Pollen filters common personal details such as home paths, network names and addresses when it creates a report and when it opens older reports. Check the text before sharing it. Apps and plugins can include personal information that the filter misses. Pollen doesn’t upload reports.

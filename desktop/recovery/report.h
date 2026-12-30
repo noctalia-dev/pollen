@@ -1,7 +1,10 @@
 #pragma once
 
+#include "recovery/backtrace.h"
+
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <sys/types.h>
@@ -18,8 +21,15 @@ namespace pollen::desktop::recovery {
 
   void recordFailure(std::string_view start, pid_t pid, int status, int failures);
 
+  struct Report {
+    std::string text;
+    std::optional<Crash> crash;
+
+    void addBacktrace(std::string_view trace);
+  };
+
   struct Reports {
-    std::vector<std::string> newestFirst;
+    std::vector<Report> newestFirst;
     bool incomplete = false;
   };
 

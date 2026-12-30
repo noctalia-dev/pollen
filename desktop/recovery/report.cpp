@@ -148,7 +148,7 @@ namespace pollen::desktop::recovery {
     }
 
     Reports reports;
-    // Keep an immutable snapshot for preview and export. Never hold the writer's
+    // Keep a private snapshot for preview and export. Never hold the writer's
     // lock while the user is reading a report.
     for (const auto* name : kSlots) {
       g_autofd int file = ::openat(dir, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
@@ -171,9 +171,16 @@ namespace pollen::desktop::recovery {
         reports.incomplete = true;
         continue;
       }
-      reports.newestFirst.push_back(filter(bytes));
+      reports.newestFirst.push_back({filter(bytes), identifyCrash(bytes)});
     }
     return reports;
+  }
+
+  void Report::addBacktrace(std::string_view trace) {
+    const auto boundary = text.find("\n\n");
+    if (boundary != text.npos && !trace.empty()) {
+      text.insert(boundary + 2, "Native backtrace\n" + filter(trace) + "\n");
+    }
   }
 
   std::filesystem::path saveReport(const std::filesystem::path& directory, std::string_view text) {
