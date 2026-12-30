@@ -63,19 +63,21 @@ namespace pollen {
             ui::column({.align = FlexAlign::Stretch, .gap = Style::spaceXs}, std::move(heading), std::move(desc))
         );
         if (m_controls.controlEnabled(def)) {
-          addActionOverlay(
-              *tile,
-              [this, mode] {
-                m_page.navigation.clearHighlight();
-                m_controls.change(setting("layout.mode"), mode);
-              },
-              std::move(options)
+          band->addChild(
+              ui::actionItem(
+                  std::move(tile),
+                  [this, mode] {
+                    m_page.navigation.clearHighlight();
+                    m_controls.change(setting("layout.mode"), mode);
+                  },
+                  std::move(options)
+              )
           );
         } else {
           applyItemState(*tile, {.chosen = active, .enabled = false}, options.parts, options.style);
           tile->setOpacity(Style::disabledAlpha);
+          band->addChild(std::move(tile));
         }
-        band->addChild(std::move(tile));
       }
       section->addChild(std::move(band));
     }

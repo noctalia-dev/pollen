@@ -446,15 +446,16 @@ namespace pollen {
           ),
           std::move(chevron)
       );
-      addActionOverlay(
-          *line,
-          [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.keybindQuery] {
-            m_host.keybinds.setFilter(query, id);
-            m_page.navigate(loc, id);
-          },
-          std::move(options)
+      list->addChild(
+          ui::actionItem(
+              std::move(line),
+              [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.keybindQuery] {
+                m_host.keybinds.setFilter(query, id);
+                m_page.navigate(loc, id);
+              },
+              std::move(options)
+          )
       );
-      list->addChild(std::move(line));
     }
     content.addChild(std::move(list));
     if (count < hits.size()) {
