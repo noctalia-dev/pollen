@@ -36,8 +36,15 @@ int main() {
   TEST_CHECK(!angles.failed() && angles.entries().size() == 2);
   TEST_CHECK(angles.entries().front().angle == calc::Angle::Radians);
   TEST_CHECK(!angles.entries().back().angle);
+  constexpr calc::programmer::Format hex{16, 8, false};
+  loaded.add({"FA | 5", {"FF", false, "255"}, {}, hex});
+  calc::History words(root);
+  TEST_CHECK(!words.failed() && words.entries().size() == 3);
+  TEST_CHECK(words.entries().front().format == hex);
+  TEST_CHECK(words.entries().front().answer.recall == "255");
+  TEST_CHECK(!words.entries().back().format);
   loaded.setRemember(false);
-  TEST_CHECK(loaded.entries().size() == 2 && !loaded.remember());
+  TEST_CHECK(loaded.entries().size() == 3 && !loaded.remember());
   history.add({"1 + 1", {"2", false, "2"}});
   TEST_CHECK(!fs::exists(file));
   TEST_CHECK(calc::History(root).entries().empty());

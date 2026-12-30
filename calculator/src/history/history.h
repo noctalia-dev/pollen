@@ -11,6 +11,7 @@ namespace calc {
     std::string expression;
     Answer answer;
     std::optional<Angle> angle;
+    std::optional<programmer::Format> format;
   };
 
   class History {

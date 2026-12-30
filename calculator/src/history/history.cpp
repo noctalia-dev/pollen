@@ -1,5 +1,6 @@
 #include "history.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <fstream>
 #include <glib.h>
@@ -57,6 +58,18 @@ namespace calc {
             return;
           }
         }
+        if (const auto word = item.find("word"); word != item.end()) {
+          const auto& base = word->at("base");
+          const auto& bits = word->at("bits");
+          if (entry.angle
+              || !base.is_number_integer()
+              || !bits.is_number_integer()
+              || !std::ranges::any_of(programmer::widths, [&](auto n) { return bits == n; })
+              || !std::ranges::any_of(programmer::bases, [&](auto n) { return base == n; })) {
+            return;
+          }
+          entry.format = programmer::Format{base.get<int>(), bits.get<unsigned>(), word->at("signed").get<bool>()};
+        }
         entries.push_back(std::move(entry));
       }
     } catch (const Json::exception&) {
@@ -71,13 +84,16 @@ namespace calc {
       return false;
     }
     auto data = Json::array();
-    for (const auto& [expression, answer, angle] : m_entries) {
+    for (const auto& [expression, answer, angle, format] : m_entries) {
       data.push_back(
           {{"expression", expression},
            {"result", answer.text},
            {"approximate", answer.approximate},
            {"recall", answer.recall}}
       );
+      if (format) {
+        data.back()["word"] = {{"base", format->base}, {"bits", format->bits}, {"signed", format->isSigned}};
+      }
       if (angle) {
         data.back()["angle"] = *angle == Angle::Degrees ? "deg" : "rad";
       }

@@ -12,6 +12,7 @@ class Box;
 class Button;
 class InputArea;
 class Renderer;
+class Segmented;
 struct KeyboardEvent;
 struct LayoutRect;
 
@@ -19,7 +20,7 @@ namespace calc {
   class Keypad {
   public:
     void build(Box& root, std::string_view decimal, const std::function<void(const std::string&)>& press);
-    void arrange(Renderer& renderer, const LayoutRect& area, bool visible, bool scientific);
+    void arrange(Renderer& renderer, const LayoutRect& area, bool visible, Segmented* angles, int base);
     void highlight(const KeyboardEvent& event, std::string_view value, const InputArea* focus);
     void release();
 
@@ -27,6 +28,7 @@ namespace calc {
     struct Key {
       std::string value;
       Button* button;
+      float fontSize = 0;
       std::vector<std::uint32_t> held;
       Timer release;
     };

@@ -154,6 +154,12 @@ int main(int argc, char** argv) {
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return !mods && KeySymbol::isEnterOrSpace(key);
     });
+    KeybindMatcher::setMatcher(KeybindAction::Left, [](auto key, auto mods) {
+      return !mods && KeySymbol::isLeft(key);
+    });
+    KeybindMatcher::setMatcher(KeybindAction::Right, [](auto key, auto mods) {
+      return !mods && KeySymbol::isRight(key);
+    });
     WaylandConnection connection;
     if (!connection.connect()) {
       throw std::runtime_error("Cannot connect to a Wayland compositor");

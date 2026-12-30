@@ -7,13 +7,13 @@
 namespace calc {
   // Unary operations use the selection, or the operand at the caret. For a call,
   // include its name so squaring sin(30) squares the result, not the argument.
-  inline EditRange operandRange(std::string_view text, EditRange range) {
+  inline EditRange operandRange(std::string_view text, EditRange range, bool programmer = false) {
     if (range.start != range.end) {
       return range;
     }
     auto left = StringUtils::trimRightView(text.substr(0, range.start));
     const auto end = left.size();
-    while (left.ends_with('%') || left.ends_with('!') || left.ends_with("²") || left.ends_with("³")) {
+    while ((!programmer && left.ends_with('%')) || left.ends_with('!') || left.ends_with("²") || left.ends_with("³")) {
       left.remove_suffix(left.ends_with('%') || left.ends_with('!') ? 1 : 2);
     }
     if (left.ends_with(')')) {
@@ -44,6 +44,13 @@ namespace calc {
         }
       }
     } else {
+      if (programmer && !left.ends_with("Ans")) {
+        constexpr std::string_view hexadecimal = "0123456789ABCDEFabcdef";
+        while (!left.empty() && hexadecimal.contains(left.back())) {
+          left.remove_suffix(1);
+        }
+        return {left.size(), end};
+      }
       for (const std::string_view constant : {"Ans", "ans", "π", "∞", "pi", "e", "i"}) {
         if (left.ends_with(constant)) {
           return {left.size() - constant.size(), end};

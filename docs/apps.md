@@ -55,15 +55,19 @@ If you press the wrong operator, press another to replace it. After **×** or **
 
 Switch from **Basic** to **Scientific** for powers, roots, logarithms and trigonometry. Choose **Deg** (the default) for degrees or **Rad** for radians. Press **2nd** for inverse functions. Select part of a calculation to apply a function to just that part.
 
+Use **Programmer** for integer calculations. Select **HEX**, **DEC**, **OCT** or **BIN** to convert the numbers in your expression and keep editing. Choose 8, 16, 32 or 64 bits. For example, at 8 bits, hexadecimal `FF` means −1 in **Signed** mode and 255 in **Unsigned** mode.
+
+Numbers you enter must fit the selected width. Results wrap at that width, so adding 1 to 255 in unsigned 8-bit mode gives 0. Division rounds toward zero and **%** gives the remainder. Type `&`, `|`, `^` or `~` for AND, OR, XOR or NOT. Shift left with `<<` or right with `>>` by fewer bits than the selected width.
+
 Each mode keeps its own expression. If Scientific is empty, it starts with your Basic expression. Paste a formula such as `sqrt(9)` in Basic and choose **Open in Scientific** to use it there. Dismiss the offer with **Esc** to keep both expressions unchanged.
 
 For example, enter `1 ÷ 3` and press **Enter**. Multiply **Ans** by **3** to get exactly **1**. Calculator keeps the full value even when the display rounds it.
 
 Press **Ctrl+C** to copy the selected text or, if nothing is selected, the result. Press **Esc** to clear the expression and keep **Ans**.
 
-Use **MS** to store the current result. **M+** adds to the stored value and **M−** subtracts from it. **MR** recalls the value and **MC** clears it. Memory and **Ans** last until you close the window.
+Use **MS** to store the current result. **M+** adds to the stored value and **M−** subtracts from it. **MR** recalls the value and **MC** clears it. Hover over **M** to see the stored value when space is tight. Memory and **Ans** last until you close the window.
 
-Both modes share **Ans**, memory and **History**. Open History to reuse a result. Trigonometric calculations show the angle unit used. In a narrow window, press **Esc** to return to the keypad. Only calculations you confirm with **Enter** or **=** appear in history.
+All modes share **Ans**, memory and **History**. Open History to reuse a result. Trigonometric calculations show the angle unit. Programmer entries show the base, signedness and bit width. In a narrow window, press **Esc** to return to the keypad. Only calculations you confirm with **Enter** or **=** appear in history.
 
 Turn on **Remember history** to keep the last 100 calculations between launches. Turning it off deletes the saved copy and keeps the entries in the current window. **Clear history** removes both copies.
 

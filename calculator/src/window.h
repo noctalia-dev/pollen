@@ -4,8 +4,11 @@
 #include "evaluator.h"
 #include "history/panel.h"
 #include "keypad.h"
+#include "mode_picker.h"
+#include "programmer/panel.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
+#include "tooltip.h"
 #include "ui/window_controls.h"
 #include "wayland/toplevel_surface.h"
 
@@ -35,8 +38,12 @@ namespace calc {
     void pointer(const PointerEvent& event);
     void keyboard(const KeyboardEvent& event);
     bool scientific() const;
+    bool programming() const;
+    std::string draft() const;
+    void changeFormat(programmer::Format next);
+    void preview();
     bool acceptInsertion(std::string_view text);
-    void switchMode();
+    void switchMode(Mode mode);
     void openScientific();
     void applyFunction(const std::string& key);
     void build();
@@ -45,7 +52,7 @@ namespace calc {
     void toggleHistory();
     void updateMemory(MemoryAction action);
     void memoryChanged(Result result);
-    void recall(const std::string& value);
+    void recall(std::string value, bool replace = false);
     void resumeEditing();
     void showAnswer();
     void negate();
@@ -61,9 +68,12 @@ namespace calc {
     ToplevelSurface m_surface;
     InputDispatcher m_dispatcher;
     std::unique_ptr<Box> m_root;
+    Tooltip m_tooltip;
+    bool m_hintFromKeyboard = false;
     InputArea* m_drag = nullptr;
     ui::WindowControls m_controls;
     Flex* m_heading = nullptr;
+    Label* m_title = nullptr;
     Flex* m_controlsRow = nullptr;
     Box* m_display = nullptr;
     Input* m_input = nullptr;
@@ -76,13 +86,15 @@ namespace calc {
     bool m_sideBySide = false;
     Label* m_memoryLabel = nullptr;
     std::array<Button*, 5> m_memoryKeys{};
-    std::string m_memory;
+    std::optional<Answer> m_memory;
     bool m_memoryBusy = false;
     Keypad m_keypad;
-    Segmented* m_modes = nullptr;
+    ModePicker m_modes;
     Segmented* m_angles = nullptr;
     Angle m_angle = Angle::Degrees;
-    std::string m_otherDraft;
+    std::array<std::string, 3> m_drafts;
+    Mode m_mode = Mode::Basic;
+    programmer::Panel m_programmer;
     Button* m_openScientific = nullptr;
     Button* m_dismiss = nullptr;
     std::string m_offer;

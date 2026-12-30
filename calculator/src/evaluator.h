@@ -13,7 +13,7 @@ namespace calc {
   public:
     using Callback = std::function<void(Result)>;
     Evaluator(Callback callback, Callback memoryChanged);
-    void preview(std::string expression, Angle angle);
+    void preview(std::string expression, Evaluation mode);
     void cancel();
     void accept();
     void updateMemory(MemoryAction action);
@@ -30,7 +30,7 @@ namespace calc {
     std::condition_variable_any m_work;
     struct Preview {
       std::string expression;
-      Angle angle;
+      Evaluation mode;
     };
     std::optional<Preview> m_pending;
     std::optional<MemoryAction> m_memory;

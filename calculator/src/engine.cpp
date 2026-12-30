@@ -1,5 +1,7 @@
 #include "engine.h"
 
+#include "programmer/expression.h"
+
 #include <libqalculate/BuiltinFunctions.h>
 #include <libqalculate/Calculator.h>
 #include <libqalculate/Variable.h>
@@ -24,7 +26,7 @@ namespace calc {
 
   std::string Engine::decimalPoint() const { return m_calculator->getDecimalPoint(); }
 
-  Result Engine::evaluate(const std::string& expression, Angle angle) {
+  Result Engine::evaluate(const std::string& expression, Evaluation mode) {
     m_preview.reset();
     if (expression.size() > 4096) {
       return std::unexpected(Problem{Problem::Kind::TooLong});
@@ -49,10 +51,35 @@ namespace calc {
 
     auto& calculator = *m_calculator;
     calculator.clearMessages();
+    if (const auto* format = std::get_if<programmer::Format>(&mode)) {
+      programmer::Integer answer = std::unexpected(Problem{Problem::Kind::NonInteger});
+      if (expression.contains("Ans")) {
+        const auto& number = m_answer->get().number();
+        if (number.isInteger()) {
+          auto options = default_print_options;
+          options.min_exp = EXP_NONE;
+          if (number.integerLength() > 64) {
+            answer = std::unexpected(Problem{Problem::Kind::Overflow});
+          } else {
+            answer = programmer::decimal(number.print(options), *format);
+          }
+        }
+      }
+      const auto result = programmer::evaluate(expression, *format, answer);
+      if (!result) {
+        return std::unexpected(result.error());
+      }
+      const auto decimal = programmer::Format{10, format->bits, format->isSigned}.print(*result);
+      m_preview = std::make_unique<MathStructure>(
+          Number(format->negative(*result) ? "-" + std::to_string(-*result & format->mask()) : decimal)
+      );
+      return Answer{format->print(*result), false, decimal, answer ? std::optional{*answer} : std::nullopt};
+    }
     auto options = default_user_evaluation_options;
     options.parse_options.unknowns_enabled = false;
     options.parse_options.units_enabled = false;
-    options.parse_options.angle_unit = angle == Angle::Degrees ? ANGLE_UNIT_DEGREES : ANGLE_UNIT_RADIANS;
+    options.parse_options.angle_unit =
+        std::get<Angle>(mode) == Angle::Degrees ? ANGLE_UNIT_DEGREES : ANGLE_UNIT_RADIANS;
     options.parse_options.dot_as_separator = calculator.default_dot_as_separator;
     const auto input = calculator.unlocalizeExpression(expression, options.parse_options);
     auto value = std::make_unique<MathStructure>();
@@ -70,6 +97,9 @@ namespace calc {
     auto& calculator = *m_calculator;
     bool approximate = false;
     auto format = default_print_options;
+    if (value.isNumber() && value.number().isInteger() && value.number().integerLength() <= 64) {
+      format.min_exp = EXP_NONE;
+    }
     format.use_unicode_signs = true;
     format.is_approximate = &approximate;
     format.interval_display = INTERVAL_DISPLAY_SIGNIFICANT_DIGITS;

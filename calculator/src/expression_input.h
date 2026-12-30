@@ -6,10 +6,13 @@
 #include <algorithm>
 #include <cctype>
 #include <optional>
+#include <span>
 #include <string_view>
 
 namespace calc {
   inline constexpr std::string_view operators[] = {"+", "−", "×", "÷", "-", "*", "/", "∕", "^"};
+  inline constexpr std::string_view integerOperators[] = {"+", "−", "×", "÷", "-", "*",  "/",
+                                                          "∕", "^", "&", "|", "%", "<<", ">>"};
   inline bool isOperation(std::string_view key) { return std::ranges::contains(operators, key); }
 
   enum class InputType { Invalid, Basic, Scientific };
@@ -92,8 +95,12 @@ namespace calc {
     std::size_t end;
   };
 
-  inline std::optional<EditRange>
-  keypadRange(std::string_view text, EditRange selection, std::string_view key, std::string_view decimal) {
+  inline std::optional<EditRange> keypadRange(
+      std::string_view text, EditRange selection, std::string_view key, std::string_view decimal,
+      bool programmer = false
+  ) {
+    const auto binary =
+        programmer ? std::span<const std::string_view>(integerOperators) : std::span<const std::string_view>(operators);
     auto left = text.substr(0, selection.start);
     const auto right = text.substr(selection.end);
     if (key == ".") {
@@ -108,7 +115,7 @@ namespace calc {
     }
     left = StringUtils::trimRightView(left);
     auto previous = [&]() -> std::string_view {
-      for (auto op : operators) {
+      for (auto op : binary) {
         if (left.ends_with(op)) {
           return op;
         }
@@ -116,8 +123,13 @@ namespace calc {
       return {};
     };
     auto op = previous();
-    if (key == "%") {
-      if (left.empty() || left.ends_with('(') || !op.empty() || left.ends_with(key) || right.starts_with(key)) {
+    if (!programmer && key == "%") {
+      if (left.empty()
+          || left.ends_with('(')
+          || left.ends_with('~')
+          || !op.empty()
+          || left.ends_with(key)
+          || right.starts_with(key)) {
         return std::nullopt;
       }
       return selection;
@@ -133,7 +145,7 @@ namespace calc {
       selection.start = left.size();
       op = previous();
     }
-    if (left.empty() || left.ends_with('(')) {
+    if (left.empty() || left.ends_with('(') || left.ends_with('~')) {
       if (key != "−") {
         return std::nullopt;
       }
@@ -142,7 +154,7 @@ namespace calc {
         selection.start = left.size() - op.size();
       }
     }
-    for (auto next : operators) {
+    for (auto next : binary) {
       if (right.starts_with(next)) {
         selection.end += next.size();
         break;

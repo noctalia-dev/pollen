@@ -9,10 +9,10 @@ namespace calc {
       : m_callback(std::move(callback)), m_memoryChanged(std::move(memoryChanged)),
         m_worker([this](const std::stop_token& stop) { run(stop); }) {}
 
-  void Evaluator::preview(std::string expression, Angle angle) {
+  void Evaluator::preview(std::string expression, Evaluation mode) {
     std::scoped_lock lock(m_mutex);
     m_ticket = std::make_shared<int>(0);
-    m_pending = Preview{std::move(expression), angle};
+    m_pending = Preview{std::move(expression), mode};
     m_work.notify_one();
   }
 
@@ -62,7 +62,7 @@ namespace calc {
       const auto request = std::exchange(m_pending, std::nullopt);
       const std::weak_ptr<int> ticket = m_ticket;
       lock.unlock();
-      auto result = m_engine.evaluate(request->expression, request->angle);
+      auto result = m_engine.evaluate(request->expression, request->mode);
       DeferredCall::callLater([ticket, notify = m_callback, result = std::move(result)] mutable {
         if (!ticket.expired()) {
           notify(std::move(result));

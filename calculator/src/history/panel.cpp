@@ -95,14 +95,25 @@ namespace calc {
     while (!rows.children().empty()) {
       rows.removeChild(rows.children().back().get());
     }
-    for (const auto& [expression, answer, angle] : entries) {
+    for (const auto& [expression, answer, angle, format] : entries) {
+      std::string prefix;
+      if (angle) {
+        prefix = *angle == Angle::Degrees ? "Deg · " : "Rad · ";
+      }
+      if (format) {
+        prefix = std::string(programmer::name(format->base))
+            + " · "
+            + (format->isSigned ? "i" : "u")
+            + std::to_string(format->bits)
+            + " · ";
+      }
       Label* formula = nullptr;
       Label* result = nullptr;
       auto item = ui::column(
           {.align = FlexAlign::Stretch, .gap = 4.F, .paddingV = 9.F, .paddingH = 12.F, .styleRadius = Style::radiusLg},
           ui::label(
               {.out = &formula,
-               .text = angle ? (*angle == Angle::Degrees ? "Deg · " : "Rad · ") + expression : expression,
+               .text = prefix + expression,
                .font = {.size = Style::fontSizeBody},
                .maxLines = 1,
                .textAlign = TextAlign::End,
