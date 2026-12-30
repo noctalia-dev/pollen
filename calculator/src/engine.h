@@ -15,6 +15,7 @@ namespace calc {
     std::string recall;
   };
   enum class MemoryAction { Store, Add, Subtract, Clear };
+  enum class Angle { Degrees, Radians };
   struct Problem {
     enum class Kind { Parentheses, Invalid, Timeout, TooLong };
     Kind kind;
@@ -28,7 +29,7 @@ namespace calc {
     Engine();
     ~Engine();
 
-    Result evaluate(const std::string& expression);
+    Result evaluate(const std::string& expression, Angle angle = Angle::Degrees);
     void accept();
     Result updateMemory(MemoryAction action);
     std::string decimalPoint() const;

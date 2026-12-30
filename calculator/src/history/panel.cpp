@@ -95,14 +95,14 @@ namespace calc {
     while (!rows.children().empty()) {
       rows.removeChild(rows.children().back().get());
     }
-    for (const auto& [expression, answer] : entries) {
+    for (const auto& [expression, answer, angle] : entries) {
       Label* formula = nullptr;
       Label* result = nullptr;
       auto item = ui::column(
           {.align = FlexAlign::Stretch, .gap = 4.F, .paddingV = 9.F, .paddingH = 12.F, .styleRadius = Style::radiusLg},
           ui::label(
               {.out = &formula,
-               .text = expression,
+               .text = angle ? (*angle == Angle::Degrees ? "Deg · " : "Rad · ") + expression : expression,
                .font = {.size = Style::fontSizeBody},
                .maxLines = 1,
                .textAlign = TextAlign::End,

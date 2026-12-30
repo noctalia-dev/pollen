@@ -24,7 +24,7 @@ namespace calc {
 
   std::string Engine::decimalPoint() const { return m_calculator->getDecimalPoint(); }
 
-  Result Engine::evaluate(const std::string& expression) {
+  Result Engine::evaluate(const std::string& expression, Angle angle) {
     m_preview.reset();
     if (expression.size() > 4096) {
       return std::unexpected(Problem{Problem::Kind::TooLong});
@@ -51,6 +51,8 @@ namespace calc {
     calculator.clearMessages();
     auto options = default_user_evaluation_options;
     options.parse_options.unknowns_enabled = false;
+    options.parse_options.units_enabled = false;
+    options.parse_options.angle_unit = angle == Angle::Degrees ? ANGLE_UNIT_DEGREES : ANGLE_UNIT_RADIANS;
     options.parse_options.dot_as_separator = calculator.default_dot_as_separator;
     const auto input = calculator.unlocalizeExpression(expression, options.parse_options);
     auto value = std::make_unique<MathStructure>();
@@ -94,7 +96,8 @@ namespace calc {
         return std::unexpected(Problem{Problem::Kind::Invalid, message->message()});
       }
     }
-    if (value.isUndefined() || text.empty()) {
+    // At a pole libqalculate may return the original function without a warning (calculator-engine).
+    if (!value.isNumber() || text.empty()) {
       return std::unexpected(Problem{Problem::Kind::Invalid});
     }
     if (text.size() > 4096) {

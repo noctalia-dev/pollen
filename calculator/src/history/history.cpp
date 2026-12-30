@@ -48,6 +48,15 @@ namespace calc {
         if (!valid(entry.expression) || !valid(entry.answer.text) || !valid(entry.answer.recall)) {
           return;
         }
+        if (const auto angle = item.find("angle"); angle != item.end()) {
+          if (*angle == "deg") {
+            entry.angle = Angle::Degrees;
+          } else if (*angle == "rad") {
+            entry.angle = Angle::Radians;
+          } else {
+            return;
+          }
+        }
         entries.push_back(std::move(entry));
       }
     } catch (const Json::exception&) {
@@ -62,13 +71,16 @@ namespace calc {
       return false;
     }
     auto data = Json::array();
-    for (const auto& [expression, answer] : m_entries) {
+    for (const auto& [expression, answer, angle] : m_entries) {
       data.push_back(
           {{"expression", expression},
            {"result", answer.text},
            {"approximate", answer.approximate},
            {"recall", answer.recall}}
       );
+      if (angle) {
+        data.back()["angle"] = *angle == Angle::Degrees ? "deg" : "rad";
+      }
     }
     const auto bytes = data.dump();
     return g_file_set_contents_full(

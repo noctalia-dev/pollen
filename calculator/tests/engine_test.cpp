@@ -3,8 +3,9 @@
 
 int main() {
   calc::Engine engine;
-  auto check = [&](const std::string& input, const std::string& expected) {
-    const auto answer = engine.evaluate(input);
+  using enum calc::Angle;
+  auto check = [&](const std::string& input, const std::string& expected, calc::Angle angle = Degrees) {
+    const auto answer = engine.evaluate(input, angle);
     TEST_CHECK(answer && answer->text == expected);
   };
   check("1" + engine.decimalPoint() + "25 × (6 − 2)", "5");
@@ -21,6 +22,18 @@ int main() {
     engine.accept();
     check("Ans", "1");
   }
+  check("sin(30)", "0" + engine.decimalPoint() + "5");
+  check("sin(π÷2)", "1", Radians);
+  check("asin(1)", "90", Degrees);
+  check("atan(1)+acos(0)", "135");
+  TEST_CHECK(!engine.evaluate("tan(90)", Degrees));
+  TEST_CHECK(!engine.evaluate("tan(π÷2)", Radians));
+  check("log10(100)+ln(e)+log2(8)", "6");
+  check("cbrt(−27)+sqrt(81)+2^3", "14");
+  check("abs(−4)+5!", "124");
+  check("2^−3", "0" + engine.decimalPoint() + "125");
+  check("(4²)²", "256");
+  check("3÷(1÷(2))", "6");
   TEST_CHECK(!engine.evaluate(std::string(5000, '9')));
   TEST_CHECK(!engine.evaluate(std::string(150, '(') + "0" + std::string(150, ')')));
   check("sqrt(144)", "12");

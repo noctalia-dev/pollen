@@ -31,8 +31,13 @@ int main() {
   TEST_CHECK(loaded.entries().size() == 1);
   TEST_CHECK(loaded.entries().front().answer.approximate);
   TEST_CHECK(loaded.entries().front().answer.recall == "1 / 3");
+  loaded.add({"sin(π÷2)", {"1", false, "1"}, calc::Angle::Radians});
+  calc::History angles(root);
+  TEST_CHECK(!angles.failed() && angles.entries().size() == 2);
+  TEST_CHECK(angles.entries().front().angle == calc::Angle::Radians);
+  TEST_CHECK(!angles.entries().back().angle);
   loaded.setRemember(false);
-  TEST_CHECK(loaded.entries().size() == 1 && !loaded.remember());
+  TEST_CHECK(loaded.entries().size() == 2 && !loaded.remember());
   history.add({"1 + 1", {"2", false, "2"}});
   TEST_CHECK(!fs::exists(file));
   TEST_CHECK(calc::History(root).entries().empty());

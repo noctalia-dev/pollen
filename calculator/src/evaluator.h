@@ -13,7 +13,7 @@ namespace calc {
   public:
     using Callback = std::function<void(Result)>;
     Evaluator(Callback callback, Callback memoryChanged);
-    void preview(std::string expression);
+    void preview(std::string expression, Angle angle);
     void cancel();
     void accept();
     void updateMemory(MemoryAction action);
@@ -28,7 +28,11 @@ namespace calc {
     std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
     std::mutex m_mutex;
     std::condition_variable_any m_work;
-    std::optional<std::string> m_pending;
+    struct Preview {
+      std::string expression;
+      Angle angle;
+    };
+    std::optional<Preview> m_pending;
     std::optional<MemoryAction> m_memory;
     bool m_accept = false;
     std::shared_ptr<int> m_ticket;

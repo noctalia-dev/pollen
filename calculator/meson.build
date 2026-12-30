@@ -6,7 +6,7 @@ _calc_engine = static_library('calculator-engine', 'src/engine.cpp',
   cpp_args: pollen_cpp_args,
 )
 pollen_calc_exe = executable('pollen-calc',
-  'src/main.cpp', 'src/window.cpp', 'src/evaluator.cpp', 'src/palette_watcher.cpp',
+  'src/main.cpp', 'src/window.cpp', 'src/keypad.cpp', 'src/evaluator.cpp', 'src/palette_watcher.cpp',
   'src/history/history.cpp', 'src/history/panel.cpp',
   include_directories: _calc_inc,
   dependencies: [toolkit_dep, toolkit_palette_file_dep, pollen_desktop_ipc_dep] + _calc_deps + _calc_history_deps,

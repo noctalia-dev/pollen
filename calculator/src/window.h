@@ -3,13 +3,13 @@
 #include "core/timer_manager.h"
 #include "evaluator.h"
 #include "history/panel.h"
+#include "keypad.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/window_controls.h"
 #include "wayland/toplevel_surface.h"
 
 #include <array>
-#include <vector>
 
 class Box;
 class Flex;
@@ -18,6 +18,7 @@ class Button;
 class Label;
 class InputArea;
 class SelectableLabel;
+class Segmented;
 class TextInputService;
 struct KeyboardEvent;
 struct PointerEvent;
@@ -31,16 +32,13 @@ namespace calc {
     void refresh() { m_surface.requestLayout(); }
 
   private:
-    struct Key {
-      std::string value;
-      Button* button;
-      std::vector<std::uint32_t> held;
-      Timer release;
-    };
-
     void pointer(const PointerEvent& event);
     void keyboard(const KeyboardEvent& event);
-    void highlightKey(const KeyboardEvent& event, std::string_view value);
+    bool scientific() const;
+    bool acceptInsertion(std::string_view text);
+    void switchMode();
+    void openScientific();
+    void applyFunction(const std::string& key);
     void build();
     void prepare(bool layout);
     void press(const std::string& key);
@@ -80,7 +78,14 @@ namespace calc {
     std::array<Button*, 5> m_memoryKeys{};
     std::string m_memory;
     bool m_memoryBusy = false;
-    std::vector<Key> m_keys;
+    Keypad m_keypad;
+    Segmented* m_modes = nullptr;
+    Segmented* m_angles = nullptr;
+    Angle m_angle = Angle::Degrees;
+    std::string m_otherDraft;
+    Button* m_openScientific = nullptr;
+    Button* m_dismiss = nullptr;
+    std::string m_offer;
     std::size_t m_ansPrefix = 0;
     Timer m_debounce;
     Timer m_copied;
