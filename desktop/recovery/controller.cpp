@@ -39,9 +39,9 @@ namespace pollen::desktop::recovery {
     }
   }
 
-  void RecoveryController::startMonitoring() {
+  void RecoveryController::startMonitoring(int displayFd) {
     if (!m_runId.empty() && !m_helper.empty()) {
-      m_heartbeat.emplace().start(m_helper, m_diagnostics);
+      m_heartbeat.emplace().start(m_helper, displayFd, m_diagnostics);
     }
   }
 

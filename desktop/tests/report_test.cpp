@@ -214,9 +214,10 @@ int main() {
   );
   TEST_CHECK(reports.newestFirst.front().text == "new\uFFFD");
   fs::permissions(first, fs::perms::owner_write, fs::perm_options::add);
-  std::ofstream(first) << "old report\nSSID=Personal network\npath=/home/test/private.txt\n";
+  std::ofstream(first) << "old report\nSSID=Personal network\npath=/home/test/private.txt\n"
+                          "caldav account work: calendar 'Client meetings' failed to load\n";
   const auto filtered = readReports().newestFirst.front().text;
-  TEST_CHECK(filtered == "old report\nSSID= [hidden]\npath=[path]\n");
+  TEST_CHECK(filtered == "old report\nSSID= [hidden]\npath=[path]\ncaldav account [hidden]\n");
   TEST_CHECK(fs::file_size(first) > filtered.size());
   fs::permissions(first, fs::perms::others_read, fs::perm_options::add);
   TEST_CHECK(readReports().newestFirst.size() == 1);

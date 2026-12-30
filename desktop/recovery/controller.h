@@ -18,7 +18,7 @@ namespace pollen::desktop::recovery {
 
     void listenForRestart(std::function<void()> requestShutdown);
     [[nodiscard]] PollSource* restartSource() { return m_listener ? &*m_listener : nullptr; }
-    void startMonitoring();
+    void startMonitoring(int displayFd);
     [[nodiscard]] RunDiagnostics& diagnostics() { return m_diagnostics; }
     void stopMonitoring();
     [[nodiscard]] int finish(int status);

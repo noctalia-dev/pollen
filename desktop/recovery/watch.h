@@ -10,5 +10,5 @@ namespace pollen::desktop::recovery {
   inline constexpr int kMonitorFd = 3;
   inline constexpr char kMonitorOption[] = "--diagnostics";
 
-  void watchDesktop(bool withDiagnostics);
+  void watchDesktop(int displayFd, bool withDiagnostics);
 } // namespace pollen::desktop::recovery

@@ -65,6 +65,7 @@
 #include <jemalloc/jemalloc.h>
 #endif
 #include <string_view>
+#include <wayland-client.h>
 
 #ifdef POLLEN_USE_JEMALLOC
 #define POLLEN_STRINGIFY_HELPER(x) #x
@@ -230,7 +231,7 @@ int Application::run() {
 
   m_mainLoop = std::make_unique<MainLoop>(m_wayland, m_bar, [this] { return currentPollSources(); });
   SettingsLauncher::openWelcome(m_configService);
-  m_recovery.startMonitoring();
+  m_recovery.startMonitoring(wl_display_get_fd(m_wayland.display()));
   m_mainLoop->run(m_recovery.diagnostics());
   kLog.info("shutdown");
   return m_graphicsRecoveryAttempts >= kMaxGraphicsRecoveryAttempts ? EXIT_FAILURE : EXIT_SUCCESS;

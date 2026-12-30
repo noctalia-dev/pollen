@@ -247,9 +247,11 @@ echo "$*" > "$HOME/activation"
         self.program(self.session, self.session.read_text().replace('command -p sleep 1', ':')
                      .replace('now=$(session_seconds)', 'read -r now < "$HOME/clock"'))
         self.program(self.recovery, f'''#!/bin/sh
-if [ "$1" = --record ]; then
+if [ "$1" = --record ] || [ "$1" = --discard ]; then
     read -r run pid < "$HOME/run"
-    [ "$2" = "$run" ] && [ "$3" = "$pid" ] && [ "$4" = 42 ] || exit 2
+    [ "$2" = "$run" ] && [ "$3" = "$pid" ] || exit 2
+    if [ "$1" = --discard ]; then echo discard; exit 0; fi
+    [ "$4" = 42 ] || exit 2
     echo "report $5"
     if [ "$STOP" = disk-full ]; then exit 1; fi
     exit 0
@@ -309,7 +311,7 @@ sys.exit(42)
                         out = self.launch(mode, STOP=stop, UMBRIEL_SOCKET=path)
                         self.assertEqual(out.splitlines(), expected)
             (self.root / 'times').write_text('100')
-            self.assertEqual(self.launch('--desktop', STOP='logout', UMBRIEL_SOCKET=path), 'started\n')
+            self.assertEqual(self.launch('--desktop', STOP='logout', UMBRIEL_SOCKET=path), 'started\ndiscard\n')
 
 
 if __name__ == '__main__':

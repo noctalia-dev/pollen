@@ -1,6 +1,7 @@
 #include "app/shell_identity.h"
 #include "pollen_recovery.h"
 #include "prompt/loop.h"
+#include "recovery/diagnostics.h"
 #include "recovery/dialog.h"
 #include "recovery/environment.h"
 #include "recovery/report.h"
@@ -87,6 +88,11 @@ namespace {
 
 int main(int argc, char** argv) {
   try {
+    if (argc == 4 && std::string_view(argv[1]) == "--discard") {
+      // The session ended before a failed Desktop could remove its snapshot.
+      takeDiagnostics(logRun(argv[2], positiveNumber(argv[3])), 0);
+      return 0;
+    }
     if (argc == 6 && std::string_view(argv[1]) == "--record") {
       setApplicationIdentity(shellApplicationIdentity());
       recordFailure(argv[2], positiveNumber(argv[3]), positiveNumber(argv[4], 255), positiveNumber(argv[5]));
@@ -96,9 +102,9 @@ int main(int argc, char** argv) {
       requestRestart();
       return 0;
     }
-    if ((argc == 2 || (argc == 3 && std::string_view(argv[2]) == kMonitorOption))
+    if ((argc == 3 || (argc == 4 && std::string_view(argv[3]) == kMonitorOption))
         && std::string_view(argv[1]) == kWatchOption) {
-      watchDesktop(argc == 3);
+      watchDesktop(positiveNumber(argv[2]), argc == 4);
       return 0;
     }
     std::setlocale(LC_ALL, "");

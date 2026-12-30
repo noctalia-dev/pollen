@@ -46,10 +46,12 @@ namespace pollen::desktop::recovery {
       replace(
           R"((\b(?:password|passwd|passphrase|secret|(?:access|refresh|api|auth)?[_-]?token|api[_-]?key|authorization)"
           R"(|ssid|cookie|client_secret|private_key|vpn name|ActivateConnection\(vpn\) failed name)["']?\h*[:=])"
-          R"(|command failed(?: to launch)?:|(?:connect|forget)(?: dispatch)? failed for\b|RequestPassphrase path=)[^\n]*)",
+          R"(|command failed(?: to launch)?:|(?:connect|forget)(?: dispatch)? failed for\b|RequestPassphrase path=)"
+          R"(|\b(?:caldav|calendar|ics|vdir|google|for) account\b|\b(?:caldav|for) calendar\b)"
+          R"(|\bvdir collection\b|\biCalendar (?:parsing was cancelled|recurrence expansion exceeded the work limit) for\b)"
+          R"(|\bThe (?:URL for|file)(?= [^\n]* (?:returned|contains) an invalid ICS calendar))[^\n]*)",
           R"(\1 [hidden])"
       );
-      replace(R"(\b((?:google|for) account )\S+)", R"(\1[hidden])");
       replace(R"(\b(?:https?|file|ftp|smb)://[^\s]+)", "[url]");
       replace(
           R"(\b[\w.+-]{1,64}@[\w.-]+|\b(?:\d{1,3}\.){3}\d{1,3}\b|(?<![\w:])(?:[\da-f]{0,4}:){3,7}[\da-f]{0,4}(?![\w:]))",

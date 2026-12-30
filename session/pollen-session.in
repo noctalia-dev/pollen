@@ -139,7 +139,13 @@ supervise() {
     fi
     pid=$child
     child=
-    if [ ! -S "${UMBRIEL_SOCKET:-}" ] || ! kill -0 "$parent" 2>/dev/null; then return 0; fi
+    if [ ! -S "${UMBRIEL_SOCKET:-}" ] || ! kill -0 "$parent" 2>/dev/null; then
+      if [ "$program" = "$desktop" ]; then
+        "$recovery" --discard "$run" "$pid" ||
+          echo 'pollen-session: Could not discard Desktop diagnostics' >&2
+      fi
+      return 0
+    fi
 
     # A user-requested restart begins a new budget without a failure report (test_desktop_restart).
     if [ "$program" = "$desktop" ] && [ "$status" = '@POLLEN_RESTART_DESKTOP@' ]; then

@@ -10,7 +10,7 @@ namespace pollen::desktop::recovery {
   class Heartbeat {
   public:
     ~Heartbeat();
-    void start(const std::string& helper, RunDiagnostics& diagnostics);
+    void start(const std::string& helper, int displayFd, RunDiagnostics& diagnostics);
 
   private:
     Timer m_timer;

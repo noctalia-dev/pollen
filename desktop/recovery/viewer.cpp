@@ -206,7 +206,6 @@ namespace pollen::desktop::recovery {
     }
     refresh();
     m_list->scrollView().requestScrollToOffset(0.F);
-    status((m_reports.incomplete ? i18n::tr("recovery.read-error") + " " : "") + i18n::tr("recovery.review"));
 
     if (auto crash = std::exchange(m_reports.newestFirst[index].crash, std::nullopt)) {
       m_backtraces.request(*crash, [this, index](std::string_view trace) {
@@ -241,6 +240,8 @@ namespace pollen::desktop::recovery {
       text.remove_prefix(end + 1);
     }
     m_list->notifyDataChanged();
+    // A late backtrace changes the displayed text after Copy.
+    status((m_reports.incomplete ? i18n::tr("recovery.read-error") + " " : "") + i18n::tr("recovery.review"));
   }
 
   void Viewer::copy() {
