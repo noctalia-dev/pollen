@@ -188,7 +188,7 @@ path = "/usr/local/share/backgrounds/login.webp"
 path = "color:#426369"
 ```
 
-All settings are optional. The defaults are the dark Pollen palette, the system font at 11 points, a corner radius scale of 1, a 24-hour clock (`%H:%M`), the local weekday and date (`%A, %x`) and filled dots for passwords. Choose `light` or `dark` for `theme_mode`, 7.5–18 points for `font_size` and 0–2 for `corner_radius_scale`. The clock and date use `strftime` formats. Set `password_style` to `random` for varied symbols or `default` for dots.
+All settings are optional. The defaults are the dark Pollen palette, the system font at 10 points, a corner radius scale of 1, a 24-hour clock (`%H:%M`), the local weekday and date (`%A, %x`) and filled dots for passwords. Choose `light` or `dark` for `theme_mode`, 8–18 points for `font_size` and 0–2 for `corner_radius_scale`. The clock and date use `strftime` formats. Set `password_style` to `random` for varied symbols or `default` for dots.
 
 ### Match desktop appearance
 

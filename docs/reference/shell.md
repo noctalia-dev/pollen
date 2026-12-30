@@ -89,7 +89,7 @@ Pollen sends the current interface font, size and icon theme to Umbriel. With XS
 | --- | --- | --- | --- |
 | `family` | string | `""` | Name of the font for desktop panels and controls. Leave empty to inherit the interface font. |
 | `monospace` | string | `""` | Family used for code and aligned values. Leave empty to inherit the monospace font. |
-| `size` | float | `11.0` | Base size of both fonts in points, `7.5` to `18`. |
+| `size` | float | `10.0` | Base size of both fonts in points, `8` to `18`. |
 
 ## `[shell.keyboard_layout.custom_labels]`
 

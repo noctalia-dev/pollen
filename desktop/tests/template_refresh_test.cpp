@@ -583,8 +583,8 @@ namespace {
     waitFor("icon-hooks", "DI");
     waitFor("font-hooks", "PF");
     TEST_CHECK(fs::remove(dir / "font-reloaded"));
-    waitFor("size-hooks", "11 ");
-    TEST_CHECK(read(dir / "font.out") == "Test Sans|Test Mono|15|11|TestCursor|24");
+    waitFor("size-hooks", "10 ");
+    TEST_CHECK(read(dir / "font.out") == "Test Sans|Test Mono|13|10|TestCursor|24");
     TEST_CHECK(read(dir / "icon.out") == "First");
     TEST_CHECK(read(dir / "color.out").starts_with('#'));
     // Compositor colors do not depend on the template settings.
@@ -603,7 +603,7 @@ namespace {
     waitFor("font-hooks", "PFPF");
     TEST_CHECK(fs::remove(dir / "font-reloaded"));
     waitFor("icon-hooks", "DIDI");
-    waitFor("size-hooks", "11 12 ");
+    waitFor("size-hooks", "10 12 ");
     TEST_CHECK(read(dir / "font.out") == "Test Sans|Test Mono|16|12|TestCursor|24");
     TEST_CHECK(read(dir / "icon.out") == "Second");
 
@@ -611,7 +611,7 @@ namespace {
     waitFor("font-hooks", "PFPFPF");
     TEST_CHECK(fs::remove(dir / "font-reloaded"));
     TEST_CHECK(read(dir / "font.out") == "Test Sans|Other Mono|16|12|TestCursor|24");
-    TEST_CHECK(read(home / "size-hooks") == "11 12 ");
+    TEST_CHECK(read(home / "size-hooks") == "10 12 ");
     TEST_CHECK(read(home / "icon-hooks") == "DIDI");
     TEST_CHECK(read(home / "color-hooks") == "C");
     TEST_CHECK(!fs::exists(dir / "disabled.out"));
@@ -621,7 +621,7 @@ namespace {
     waitFor("icon-hooks", "DIDIDI");
     waitFor("font-hooks", "PFPFPFPF");
     TEST_CHECK(!fs::exists(dir / "font-reloaded"));
-    waitFor("size-hooks", "11 12 12 ");
+    waitFor("size-hooks", "10 12 12 ");
     TEST_CHECK(read(home / "color-hooks") == "CC");
     TEST_CHECK(fs::last_write_time(dir / "color.out") == colorTime);
   }

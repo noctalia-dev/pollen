@@ -101,7 +101,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.resetPage("appearance"));
   save();
   TEST_CHECK(
-      store.load(model) && model.get("shell.font.monospace") == Value{""} && model.get("shell.font.size") == Value{110}
+      store.load(model) && model.get("shell.font.monospace") == Value{""} && model.get("shell.font.size") == Value{100}
   );
 
   const auto& icons = setting("shell.icon_theme");

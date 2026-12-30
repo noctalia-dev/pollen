@@ -523,9 +523,9 @@ max = 4
       fonts.apply();
     };
     change({{"shell.font.family", "Inter"}});
-    TEST_CHECK(value("font-name") == "Inter 11" && value("monospace-font-name") == initialMono);
+    TEST_CHECK(value("font-name") == "Inter 10" && value("monospace-font-name") == initialMono);
     change({{"shell.font.monospace", "Fira Code"}});
-    TEST_CHECK(value("monospace-font-name") == "Fira Code 11");
+    TEST_CHECK(value("monospace-font-name") == "Fira Code 10");
     change({{"shell.font.size", 11.25}});
     TEST_CHECK(value("font-name") == "Inter 11.25" && value("monospace-font-name") == "Fira Code 11.25");
     TEST_CHECK(g_settings_set_string(prefs, "font-name", "External 12"));
