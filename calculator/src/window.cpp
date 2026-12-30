@@ -22,65 +22,11 @@ namespace calc {
   namespace {
     using namespace std::chrono_literals;
 
-    std::string message(const Problem& problem) {
-      switch (problem.kind) {
-      case Problem::Kind::Parentheses:
-        return i18n::tr("calculator.parentheses");
-      case Problem::Kind::Timeout:
-        return i18n::tr("calculator.timeout");
-      case Problem::Kind::TooLong:
-        return i18n::tr("calculator.too-long");
-      case Problem::Kind::NonInteger:
-        return i18n::tr("calculator.integer");
-      case Problem::Kind::Overflow:
-        return i18n::tr("calculator.overflow");
-      case Problem::Kind::DivisionByZero:
-        return i18n::tr("calculator.zero");
-      case Problem::Kind::Shift:
-        return i18n::tr("calculator.shift");
-      case Problem::Kind::Invalid:
-        return problem.reason.empty() ? i18n::tr("calculator.invalid") : problem.reason;
-      }
-      return {};
-    }
-
     EditRange selection(const TextInputState& state) {
       return {
           static_cast<std::size_t>(std::min(state.cursor, state.anchor)),
           static_cast<std::size_t>(std::max(state.cursor, state.anchor))
       };
-    }
-
-    std::string keypadValue(const KeyboardEvent& e, std::string_view decimal) {
-      if (KeySymbol::isEscape(e.sym)) {
-        return "AC";
-      }
-      if (e.modifiers & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) {
-        return {};
-      }
-      if (KeySymbol::isBackspace(e.sym)) {
-        return "backspace";
-      }
-      if (e.sym == XKB_KEY_KP_Decimal || e.sym == XKB_KEY_KP_Separator || (e.utf32 == ',' && decimal == ",")) {
-        return ".";
-      }
-      switch (e.utf32) {
-      case '*':
-      case U'×':
-        return "×";
-      case '-':
-      case U'−':
-        return "−";
-      case '/':
-      case U'÷':
-      case U'∕':
-        return "÷";
-      default:
-        if (e.utf32 < 128 && std::string_view("0123456789.()+%=").contains(static_cast<char>(e.utf32))) {
-          return std::string(1, static_cast<char>(e.utf32));
-        }
-        return {};
-      }
     }
   } // namespace
 
@@ -182,7 +128,21 @@ namespace calc {
     } else if (!e.preedit) {
       m_hintFromKeyboard = true;
       m_tooltip.hide();
-      auto value = keypadValue(e, m_decimal);
+      if (e.modifiers == KeyMod::Ctrl) {
+        m_ansPrefix = 0;
+        if (const auto mode = ModePicker::shortcut(e.sym)) {
+          switchMode(*mode);
+          m_dispatcher.setFocus(m_input->inputArea());
+          return;
+        }
+        if (e.sym == XKB_KEY_h || e.sym == XKB_KEY_H) {
+          if (!e.repeat) {
+            toggleHistory();
+          }
+          return;
+        }
+      }
+      auto value = Keypad::valueFor(e, m_decimal);
       const bool printable = isPlainPrintableKey(e.utf32, e.modifiers, e.preedit);
       if (scientific() && printable && (e.utf32 == '^' || e.utf32 == '!')) {
         value = static_cast<char>(e.utf32);
@@ -255,10 +215,11 @@ namespace calc {
         press(value);
         return;
       }
-      if (KeySymbol::isLeft(e.sym)
-          || KeySymbol::isRight(e.sym)
-          || KeySymbol::isHome(e.sym)
-          || KeySymbol::isEnd(e.sym)) {
+      if (m_input->inputArea()->focused()
+          && (KeySymbol::isLeft(e.sym)
+              || KeySymbol::isRight(e.sym)
+              || KeySymbol::isHome(e.sym)
+              || KeySymbol::isEnd(e.sym))) {
         resumeEditing();
       }
       if (e.modifiers == KeyMod::Ctrl && (e.sym == XKB_KEY_c || e.sym == XKB_KEY_C)) {
@@ -273,13 +234,10 @@ namespace calc {
       if (m_dispatcher.focusedArea() == m_output && m_output->selectionKey(e.sym, e.modifiers)) {
         return;
       }
-      if (printable && !KeySymbol::isSpace(e.sym)) {
-        if (m_state == State::Accepted) {
-          m_input->selectAll();
-        }
-        m_dispatcher.setFocus(m_input->inputArea());
-      }
-      if (KeySymbol::isBackspaceOrDelete(e.sym) || e.modifiers == KeyMod::Ctrl) {
+      if ((printable && !KeySymbol::isSpace(e.sym))
+          || KeySymbol::isBackspaceOrDelete(e.sym)
+          || e.modifiers == KeyMod::Ctrl
+          || (e.modifiers == KeyMod::Shift && KeySymbol::isInsert(e.sym))) {
         m_dispatcher.setFocus(m_input->inputArea());
       }
     }
@@ -323,7 +281,7 @@ namespace calc {
              .onChange = [this](std::size_t index) {
                m_angle = index == 0 ? Angle::Degrees : Angle::Radians;
                m_dispatcher.setFocus(m_input->inputArea());
-               changed(m_input->value());
+               changed(m_input->value(), m_draftId);
              }}
         )
     );
@@ -414,7 +372,7 @@ namespace calc {
              .controlHeight = 34.F,
              .enabled = false,
              .variant = ButtonVariant::Ghost,
-             .tooltip = i18n::tr("calculator.copy"),
+             .tooltip = i18n::tr("calculator.copy") + "  Ctrl+C",
              .padding = 0.F,
              .onClick = [this] { copy(); }}
         )
@@ -427,7 +385,7 @@ namespace calc {
              .glyphSize = 19.F,
              .controlHeight = 34.F,
              .variant = ButtonVariant::Ghost,
-             .tooltip = i18n::tr("calculator.history"),
+             .tooltip = i18n::tr("calculator.history") + "  Ctrl+H",
              .padding = 0.F,
              .onClick = [this] { toggleHistory(); }}
         )
@@ -540,7 +498,10 @@ namespace calc {
     if (!programming()) {
       m_copy->arrange(renderer, {8, resultY + (resultH - 34) / 2, 34, 34});
       const auto font = m_output->label().font().sized(m_error ? 15.F : 40.F);
-      m_output->label().setFont(fitText(renderer, m_text, font, resultW - 2, resultH, 12.F));
+      // The minimum is in logical pixels, even with a larger desktop text size.
+      const auto fitted = fitText(renderer, m_text, font, resultW - 2, resultH, 11.F / m_render.textScale());
+      m_output->label().setFont(fitted);
+      m_output->setTooltip(renderer.measureText(m_text, fitted).width > resultW ? m_text : "");
       m_output->label().setMaxWidth(resultW);
       const auto size = m_output->measure(renderer, {});
       m_output->arrange(renderer, {52, resultY + (resultH - size.height) / 2.F, resultW, size.height});
@@ -624,30 +585,46 @@ namespace calc {
   }
 
   bool Window::acceptInsertion(std::string_view text) {
+    if (text.empty() || text.size() > 4096) {
+      return false;
+    }
     if (programming()) {
-      return programmer::validInput(text, m_programmer.format.base);
-    }
-    // Letters arrive individually while typing a function. Validate the full
-    // expression before sending a preview to the worker.
-    if (scientific() && text.size() == 1 && std::isalpha(static_cast<unsigned char>(text.front()))) {
-      return true;
-    }
-    const auto type = inputType(text, m_decimal);
-    if (type == InputType::Basic) {
-      return true;
-    }
-    if (scientific()) {
-      return type == InputType::Scientific;
-    }
-    m_offer.clear();
-    if (type == InputType::Scientific && text.size() <= 4096) {
-      if (m_historyOpen && !m_sideBySide) {
-        toggleHistory();
+      if (!programmer::validInput(text, m_programmer.format.base)) {
+        return false;
       }
-      m_offer = text;
+    } else {
+      // Scientific function names can arrive one letter at a time.
+      const bool letter = scientific() && text.size() == 1 && std::isalpha(static_cast<unsigned char>(text.front()));
+      const auto type = inputType(text, m_decimal);
+      if (!letter && (type == InputType::Invalid || (!scientific() && type == InputType::Scientific))) {
+        m_offer.clear();
+        if (!scientific() && type == InputType::Scientific) {
+          if (m_historyOpen && !m_sideBySide) {
+            toggleHistory();
+          }
+          m_offer = text;
+        }
+        refresh();
+        return false;
+      }
     }
-    refresh();
-    return false;
+    // Clipboard reads are asynchronous. Only replace a confirmed calculation
+    // once the actual insertion is known to be supported in the current mode.
+    if (m_state == State::Accepted) {
+      if (text.find_first_not_of(' ') == text.npos) {
+        return false;
+      }
+      m_input->selectAll();
+    } else if (!programming() && text.contains(m_decimal)) {
+      const auto state = m_input->textInputState();
+      const auto [start, end] = selection(state);
+      auto combined = state.surroundingText;
+      combined.replace(start, end - start, text);
+      if (inputType(combined, m_decimal) == InputType::Invalid) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void Window::switchMode(Mode mode) {
@@ -658,11 +635,12 @@ namespace calc {
     if (m_dispatcher.focusedArea() != m_modes.focusArea()) {
       m_dispatcher.setFocus(m_input->inputArea());
     }
-    m_drafts[static_cast<std::size_t>(m_mode)] = draft();
+    m_drafts[static_cast<std::size_t>(m_mode)] = {draft(), std::move(m_draftId)};
     m_mode = mode;
-    const auto& draft = m_drafts[static_cast<std::size_t>(m_mode)];
-    m_input->setValue(scientific() && draft.empty() ? m_drafts.front() : draft);
-    changed(m_input->value());
+    const auto& saved = m_drafts[static_cast<std::size_t>(m_mode)];
+    const auto& next = scientific() && saved.expression.empty() ? m_drafts.front() : saved;
+    m_input->setValue(next.expression);
+    changed(m_input->value(), next.id);
   }
 
   void Window::openScientific() {
@@ -852,10 +830,11 @@ namespace calc {
     }
   }
 
-  void Window::changed(const std::string& expression) {
+  void Window::changed(const std::string& expression, DraftRef id) {
     m_offer.clear();
     m_debounce.stop();
     m_evaluator.cancel();
+    m_draftId = std::move(id);
     m_state = State::Editing;
     m_preview.reset();
     show(expression.empty() ? "0" : "");
@@ -869,7 +848,11 @@ namespace calc {
   }
 
   void Window::preview() {
-    m_evaluator.preview(m_input->value(), programming() ? Evaluation{m_programmer.format} : Evaluation{m_angle});
+    const auto& expression = m_input->value();
+    if (!programming() && !m_draftId && (expression.contains("Ans") || expression.contains("ans"))) {
+      m_draftId = std::make_shared<DraftId>();
+    }
+    m_evaluator.preview(expression, programming() ? Evaluation{m_programmer.format} : Evaluation{m_angle}, m_draftId);
   }
 
   void Window::submit() {
@@ -911,6 +894,30 @@ namespace calc {
     } else if (programming() && m_preview->error().kind == Problem::Kind::Overflow) {
       show(message(m_preview->error()), true);
     }
+  }
+
+  std::string Window::message(const Problem& problem) const {
+    switch (problem.kind) {
+    case Problem::Kind::Parentheses:
+      return i18n::tr("calculator.parentheses");
+    case Problem::Kind::MissingValue:
+      return i18n::tr("calculator.missing-value");
+    case Problem::Kind::Timeout:
+      return i18n::tr("calculator.timeout");
+    case Problem::Kind::TooLong:
+      return i18n::tr("calculator.too-long");
+    case Problem::Kind::NonInteger:
+      return i18n::tr("calculator.integer");
+    case Problem::Kind::Overflow:
+      return i18n::tr("calculator.overflow");
+    case Problem::Kind::DivisionByZero:
+      return i18n::tr("calculator.zero");
+    case Problem::Kind::Shift:
+      return i18n::tr("calculator.shift", "max", m_programmer.format.bits - 1);
+    case Problem::Kind::Invalid:
+      return problem.reason.empty() ? i18n::tr("calculator.invalid") : problem.reason;
+    }
+    return {};
   }
 
   void Window::showAnswer() {

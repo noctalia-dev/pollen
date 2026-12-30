@@ -57,6 +57,10 @@ int main() {
   TEST_CHECK(engine.evaluate("1/3"));
   engine.accept();
   TEST_CHECK(!engine.evaluate("Ans", signed8));
+  for (const auto* text : {"2<<", "8%", "5 & (2 | )", "~"}) {
+    const auto result = engine.evaluate(text, signed8);
+    TEST_CHECK(!result && result.error().kind == Problem::Kind::MissingValue);
+  }
   for (const auto& text : {"128", "-129", "1<<8", "1>>-1", "12/0", "1%0", "2*", "3.5", "2 4", "A", "1<3", "()", "~"}) {
     TEST_CHECK(!engine.evaluate(text, signed8));
   }

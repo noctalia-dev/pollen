@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cmath>
+#include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace calc {
   namespace {
@@ -18,14 +19,26 @@ namespace calc {
     };
   } // namespace
 
+  std::optional<Mode> ModePicker::shortcut(std::uint32_t sym) {
+    for (const auto first : {XKB_KEY_1, XKB_KEY_KP_1}) {
+      const auto index = sym - static_cast<std::uint32_t>(first);
+      if (index < choices.size()) {
+        return static_cast<Mode>(index);
+      }
+    }
+    return std::nullopt;
+  }
+
   void ModePicker::build(Box& root, const std::function<void(Mode)>& choose) {
     auto tabs =
         ui::segmented({.out = &m_tabs, .fontSize = 13.F, .compact = true, .onChange = [choose](std::size_t index) {
                          choose(static_cast<Mode>(index));
                        }});
     for (const auto& choice : choices) {
-      auto index = tabs->addOption(i18n::tr(choice.text), choice.icon);
+      const auto name = i18n::tr(choice.text);
+      const auto index = tabs->addOption(name, choice.icon);
       tabs->segmentButton(index)->setGlyphSize(18.F);
+      tabs->segmentButton(index)->setTooltip(name + "  Ctrl+" + std::to_string(index + 1));
     }
     root.addChild(std::move(tabs));
   }
@@ -53,7 +66,6 @@ namespace calc {
       if (button->glyph()->visible() != icons || button->label()->visible() == icons) {
         button->glyph()->setVisible(icons);
         button->label()->setVisible(!icons);
-        button->setTooltip(icons ? button->label()->text() : "");
       }
       button->setFlexGrow(icons ? 1.F : widths[i] + padding);
     }

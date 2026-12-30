@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
+#include <optional>
 
 class Box;
 class Renderer;
@@ -13,6 +15,7 @@ namespace calc {
 
   class ModePicker {
   public:
+    static std::optional<Mode> shortcut(std::uint32_t sym);
     void build(Box& root, const std::function<void(Mode)>& choose);
     void arrange(Renderer& renderer, Mode mode, const LayoutRect& rect);
     InputArea* focusArea() const;

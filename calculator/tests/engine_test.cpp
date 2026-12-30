@@ -9,6 +9,8 @@ int main() {
     TEST_CHECK(answer && answer->text == expected);
   };
   check("1" + engine.decimalPoint() + "25 × (6 − 2)", "5");
+  check("6*7(0)", "0");
+  check("6*7(10)", "420");
   check("200 + 10%", "220");
   check("10000000000000000 + 1", "10000000000000001");
   auto third = engine.evaluate("1 ÷ 3");
@@ -16,12 +18,26 @@ int main() {
   engine.accept();
   check("7 + 4", "11");
   check("Ans × 3", "1");
+  const auto chained = std::make_shared<calc::DraftId>();
+  const auto original = engine.evaluate("Ans × 3", Degrees, chained);
+  TEST_CHECK(original && original->text == "1");
   engine.accept();
-  for (const auto& expression : {"1/0", "5+", "(4+2", "1) + (2", "()", " ", "save(5, Ans)"}) {
+  check("Ans × 3", "3");
+  const auto restored = engine.evaluate("Ans × 3", Degrees, chained);
+  TEST_CHECK(restored && restored->text == original->text);
+  for (const auto& expression : {"1/0", "(4+2", "1) + (2", " ", "save(5, Ans)"}) {
     TEST_CHECK(!engine.evaluate(expression));
     engine.accept();
     check("Ans", "1");
   }
+  for (const auto& expression : {"5+", "42 ÷  ", "sin( )", "2×()", "cos(3− )", "2^"}) {
+    const auto answer = engine.evaluate(expression);
+    TEST_CHECK(!answer && answer.error().kind == calc::Problem::Kind::MissingValue);
+  }
+  const auto unclosed = engine.evaluate("(4+");
+  TEST_CHECK(!unclosed && unclosed.error().kind == calc::Problem::Kind::Parentheses);
+  engine.accept();
+  check("Ans", "1");
   check("sin(30)", "0" + engine.decimalPoint() + "5");
   check("sin(π÷2)", "1", Radians);
   check("asin(1)", "90", Degrees);
@@ -60,4 +76,20 @@ int main() {
   TEST_CHECK(fraction && fraction->approximate);
   check("(" + fraction->recall + ") × 3", "1");
   check("Ans × 3", "1");
+
+  TEST_CHECK(engine.evaluate("π"));
+  engine.accept();
+  const auto radians = std::make_shared<calc::DraftId>();
+  const auto unconfirmed = std::make_shared<calc::DraftId>();
+  const auto preview = engine.evaluate("Ans", Degrees, unconfirmed);
+  TEST_CHECK(preview);
+  const auto square = engine.evaluate("ans^2", Radians, radians);
+  TEST_CHECK(square);
+  engine.accept();
+  const auto again = engine.evaluate("ans^2", Radians, radians);
+  TEST_CHECK(again && again->text == square->text);
+  const auto live = engine.evaluate("Ans", Degrees, unconfirmed);
+  TEST_CHECK(live && live->text == square->text);
+  const auto fresh = engine.evaluate("ans^2", Radians);
+  TEST_CHECK(fresh && fresh->text != square->text);
 }

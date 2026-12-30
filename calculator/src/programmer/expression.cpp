@@ -138,8 +138,8 @@ namespace calc::programmer {
           return std::unexpected(Problem{TooLong});
         }
         const auto token = take();
-        if (token.empty()) {
-          return std::unexpected(Problem{Invalid});
+        if (token.empty() || token == ")") {
+          return std::unexpected(Problem{MissingValue});
         }
         if (token == "(") {
           auto value = expression(1, depth + 1);

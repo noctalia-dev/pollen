@@ -19,6 +19,7 @@ struct LayoutRect;
 namespace calc {
   class Keypad {
   public:
+    static std::string valueFor(const KeyboardEvent& event, std::string_view decimal);
     void build(Box& root, std::string_view decimal, const std::function<void(const std::string&)>& press);
     void arrange(Renderer& renderer, const LayoutRect& area, bool visible, Segmented* angles, int base);
     void highlight(const KeyboardEvent& event, std::string_view value, const InputArea* focus);

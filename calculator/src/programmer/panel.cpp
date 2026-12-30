@@ -69,6 +69,7 @@ namespace calc::programmer {
     for (std::size_t i = 0; i < bases.size(); ++i) {
       const Format target{bases[i], format.bits, format.isSigned};
       m_rows[i].text = value ? target.print(*value) : target == format ? status : "";
+      m_rows[i].value->setFont({.size = 14.F, .family = value ? "monospace" : ""});
     }
   }
 

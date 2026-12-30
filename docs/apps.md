@@ -61,9 +61,11 @@ Numbers you enter must fit the selected width. Results wrap at that width, so ad
 
 Each mode keeps its own expression. If Scientific is empty, it starts with your Basic expression. Paste a formula such as `sqrt(9)` in Basic and choose **Open in Scientific** to use it there. Dismiss the offer with **Esc** to keep both expressions unchanged.
 
-For example, enter `1 ÷ 3` and press **Enter**. Multiply **Ans** by **3** to get exactly **1**. Calculator keeps the full value even when the display rounds it.
+For example, enter `1 ÷ 3` and press **Enter**. Multiply **Ans** by **3** to get exactly **1**. Calculator keeps the full value even when the display rounds it. If you switch modes and come back, a confirmed calculation still uses its original **Ans**.
 
-Press **Ctrl+C** to copy the selected text or, if nothing is selected, the result. Press **Esc** to clear the expression and keep **Ans**.
+Press **Ctrl+1**, **Ctrl+2** or **Ctrl+3** to switch to Basic, Scientific or Programmer. **Ctrl+H** opens and closes History.
+
+Press **Ctrl+C** to copy the selected text or, if nothing is selected, the result. After **Enter** or **=**, paste to start a new calculation. To edit the previous expression instead, click in it or move the caret first. Press **Esc** to clear the expression and keep **Ans**.
 
 Use **MS** to store the current result. **M+** adds to the stored value and **M−** subtracts from it. **MR** recalls the value and **MC** clears it. Hover over **M** to see the stored value when space is tight. Memory and **Ans** last until you close the window.
 

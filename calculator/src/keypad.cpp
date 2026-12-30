@@ -1,5 +1,6 @@
 #include "keypad.h"
 
+#include "core/input/key_chord.h"
 #include "core/input/key_symbols.h"
 #include "expression_input.h"
 #include "i18n/i18n.h"
@@ -208,6 +209,38 @@ namespace calc {
       } else {
         place(key, static_cast<int>(i - basicCount), 5, {area.x, top, area.width, 3 * row - gap}, 3);
       }
+    }
+  }
+
+  std::string Keypad::valueFor(const KeyboardEvent& e, std::string_view decimal) {
+    if (KeySymbol::isEscape(e.sym)) {
+      return "AC";
+    }
+    if (e.modifiers & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) {
+      return {};
+    }
+    if (KeySymbol::isBackspace(e.sym)) {
+      return "backspace";
+    }
+    if (e.sym == XKB_KEY_KP_Decimal || e.sym == XKB_KEY_KP_Separator || (e.utf32 == ',' && decimal == ",")) {
+      return ".";
+    }
+    switch (e.utf32) {
+    case '*':
+    case U'×':
+      return "×";
+    case '-':
+    case U'−':
+      return "−";
+    case '/':
+    case U'÷':
+    case U'∕':
+      return "÷";
+    default:
+      if (e.utf32 < 128 && std::string_view("0123456789.()+%=").contains(static_cast<char>(e.utf32))) {
+        return std::string(1, static_cast<char>(e.utf32));
+      }
+      return {};
     }
   }
 

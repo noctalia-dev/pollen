@@ -56,9 +56,10 @@ namespace calc {
     void resumeEditing();
     void showAnswer();
     void negate();
-    void changed(const std::string& expression);
+    void changed(const std::string& expression, DraftRef id = {});
     void submit();
     void evaluated(Result result);
+    std::string message(const Problem& problem) const;
     void show(std::string text, bool error = false);
     void copy();
 
@@ -92,7 +93,12 @@ namespace calc {
     ModePicker m_modes;
     Segmented* m_angles = nullptr;
     Angle m_angle = Angle::Degrees;
-    std::array<std::string, 3> m_drafts;
+    struct Draft {
+      std::string expression;
+      DraftRef id;
+    };
+    std::array<Draft, 3> m_drafts;
+    DraftRef m_draftId;
     Mode m_mode = Mode::Basic;
     programmer::Panel m_programmer;
     Button* m_openScientific = nullptr;

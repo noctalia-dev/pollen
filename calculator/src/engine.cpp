@@ -1,5 +1,6 @@
 #include "engine.h"
 
+#include "operators.h"
 #include "programmer/expression.h"
 
 #include <libqalculate/BuiltinFunctions.h>
@@ -18,35 +19,52 @@ namespace calc {
         function->setActive(false);
       }
     }
-    m_answer = new KnownVariable("", "Ans", MathStructure(0));
-    m_calculator->addVariable(m_answer);
+    m_answer = std::make_shared<MathStructure>(0);
+    m_variable = new KnownVariable("", "Ans", *m_answer);
+    m_calculator->addVariable(m_variable);
   }
 
   Engine::~Engine() = default;
 
   std::string Engine::decimalPoint() const { return m_calculator->getDecimalPoint(); }
 
-  Result Engine::evaluate(const std::string& expression, Evaluation mode) {
+  Result Engine::evaluate(const std::string& expression, Evaluation mode, const DraftRef& draft) {
     m_preview.reset();
+    m_previewDraft.reset();
+    std::erase_if(m_operands, [](const auto& pair) { return pair.first.expired(); });
     if (expression.size() > 4096) {
       return std::unexpected(Problem{Problem::Kind::TooLong});
     }
     if (expression.find_first_not_of(" \t\r\n") == std::string::npos) {
       return std::unexpected(Problem{Problem::Kind::Invalid});
     }
-    // The parser silently balances parentheses. Do not commit the repaired expression.
+    // libqalculate repairs incomplete expressions. Catch the common cases here
+    // so the user gets a short diagnostic without matching translated warnings.
     int depth = 0;
-    for (char c : expression) {
+    bool missingValue = false;
+    const auto incomplete = [](std::string_view prefix) {
+      prefix = prefix.substr(0, prefix.find_last_not_of(" \t\r\n") + 1);
+      return prefix.ends_with('(')
+          || std::ranges::any_of(operators, [prefix](auto op) { return prefix.ends_with(op); });
+    };
+    for (std::size_t i = 0; i < expression.size(); ++i) {
+      const auto c = expression[i];
       if (c == '(') {
         if (++depth > 128) {
           return std::unexpected(Problem{Problem::Kind::TooLong});
         }
-      } else if (c == ')' && --depth < 0) {
-        return std::unexpected(Problem{Problem::Kind::Parentheses});
+      } else if (c == ')') {
+        if (--depth < 0) {
+          return std::unexpected(Problem{Problem::Kind::Parentheses});
+        }
+        missingValue = missingValue || incomplete(std::string_view(expression).substr(0, i));
       }
     }
     if (depth != 0) {
       return std::unexpected(Problem{Problem::Kind::Parentheses});
+    }
+    if (missingValue || incomplete(expression)) {
+      return std::unexpected(Problem{Problem::Kind::MissingValue});
     }
 
     auto& calculator = *m_calculator;
@@ -54,7 +72,7 @@ namespace calc {
     if (const auto* format = std::get_if<programmer::Format>(&mode)) {
       programmer::Integer answer = std::unexpected(Problem{Problem::Kind::NonInteger});
       if (expression.contains("Ans")) {
-        const auto& number = m_answer->get().number();
+        const auto& number = m_answer->number();
         if (number.isInteger()) {
           auto options = default_print_options;
           options.min_exp = EXP_NONE;
@@ -74,6 +92,13 @@ namespace calc {
           Number(format->negative(*result) ? "-" + std::to_string(-*result & format->mask()) : decimal)
       );
       return Answer{format->print(*result), false, decimal, answer ? std::optional{*answer} : std::nullopt};
+    }
+    // Restoring an expression after Enter must use its original Ans, including
+    // digits absent from the displayed value (calculator-engine).
+    if (expression.contains("Ans") || expression.contains("ans")) {
+      m_previewDraft = draft;
+      const auto found = m_operands.find(draft);
+      m_variable->set(found == m_operands.end() ? *m_answer : *found->second);
     }
     auto options = default_user_evaluation_options;
     options.parse_options.unknowns_enabled = false;
@@ -139,7 +164,10 @@ namespace calc {
   void Engine::accept() {
     // Use the unrounded value, including exact fractions (calculator-engine).
     if (m_preview) {
-      m_answer->set(*m_preview);
+      if (!m_previewDraft.expired()) {
+        m_operands.try_emplace(m_previewDraft, m_answer);
+      }
+      m_answer = std::make_shared<MathStructure>(*m_preview);
     }
   }
 

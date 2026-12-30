@@ -1,5 +1,6 @@
 #pragma once
 
+#include "operators.h"
 #include "scientific/keys.h"
 #include "util/string_utils.h"
 
@@ -10,11 +11,6 @@
 #include <string_view>
 
 namespace calc {
-  inline constexpr std::string_view operators[] = {"+", "−", "×", "÷", "-", "*", "/", "∕", "^"};
-  inline constexpr std::string_view integerOperators[] = {"+", "−", "×", "÷", "-", "*",  "/",
-                                                          "∕", "^", "&", "|", "%", "<<", ">>"};
-  inline bool isOperation(std::string_view key) { return std::ranges::contains(operators, key); }
-
   enum class InputType { Invalid, Basic, Scientific };
 
   inline bool isFunction(std::string_view name) {

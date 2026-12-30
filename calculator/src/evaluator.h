@@ -13,7 +13,7 @@ namespace calc {
   public:
     using Callback = std::function<void(Result)>;
     Evaluator(Callback callback, Callback memoryChanged);
-    void preview(std::string expression, Evaluation mode);
+    void preview(std::string expression, Evaluation mode, DraftRef draft);
     void cancel();
     void accept();
     void updateMemory(MemoryAction action);
@@ -31,6 +31,7 @@ namespace calc {
     struct Preview {
       std::string expression;
       Evaluation mode;
+      DraftRef draft;
     };
     std::optional<Preview> m_pending;
     std::optional<MemoryAction> m_memory;
