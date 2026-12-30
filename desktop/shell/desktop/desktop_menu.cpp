@@ -301,11 +301,17 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
   if (m_menu.onPointerEvent(event)) {
     return true;
   }
+  // A group has its own full-screen surface. Consume outside presses before routing to either parent.
+  const bool pressed = event.type == PointerEvent::Type::Button && event.pressed;
+  if (pressed && m_menu.isOpen()) {
+    m_menu.close();
+    return true;
+  }
   if (!m_menu.isOpen() && m_icons.panel().onPointerEvent(event)) {
     return true;
   }
   const bool interactive = !m_menu.isOpen() && !m_nameDialog->isOpen() && !m_widgets.isEditing();
-  if (interactive && event.type == PointerEvent::Type::Button && event.button == BTN_RIGHT && event.pressed) {
+  if (interactive && pressed && event.button == BTN_RIGHT) {
     if (auto selection = m_icons.selectForMenu(event)) {
       openIcons(std::move(*selection), event.serial);
       return true;
@@ -328,7 +334,7 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
       continue;
     }
     if (m_nameDialog->isOpen()) {
-      if (event.type == PointerEvent::Type::Button && event.pressed) {
+      if (pressed) {
         m_nameDialog->destroyPopup();
       }
       return true;
@@ -338,12 +344,8 @@ bool DesktopMenu::onPointerEvent(const PointerEvent& event) {
     }
     if (event.type == PointerEvent::Type::Enter) {
       m_wayland.setCursorShape(event.serial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
-    } else if (event.type == PointerEvent::Type::Button && event.pressed) {
-      if (m_menu.isOpen()) {
-        m_menu.close();
-      } else if (event.button == BTN_RIGHT && !m_widgets.isEditing()) {
-        openBackground(output, *input, event.serial, {static_cast<int>(event.sx), static_cast<int>(event.sy)});
-      }
+    } else if (interactive && pressed && event.button == BTN_RIGHT) {
+      openBackground(output, *input, event.serial, {static_cast<int>(event.sx), static_cast<int>(event.sy)});
     }
     return true;
   }
