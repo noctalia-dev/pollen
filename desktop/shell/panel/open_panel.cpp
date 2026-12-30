@@ -46,7 +46,7 @@ OpenPanel::OpenPanel(
       m_sourceBar(std::move(sourceBar)), m_pendingOpenContext(request.context), m_clickShield(m_context.wayland),
       m_card(m_animations, [this] { onCardMoved(); }, [this] { refresh(); }), m_shadeFrom(inheritedShade) {
   const auto& config = m_context.config.config();
-  m_panel.setContentScale(shell::panel_surface::contentScale(&m_context.config));
+  m_panel.setContentScale(shell::panel_surface::contentScale(&m_context.config), m_context.renderContext.textScale());
   m_panel.setPendingOpenContext(request.context);
   const std::string_view opener = request.sourceBarName.empty() ? std::string_view(m_sourceBar) : request.sourceBarName;
   const auto origin = std::ranges::find(bars, opener, [](const auto& slot) { return slot.config->name; });
@@ -571,6 +571,48 @@ void OpenPanel::onKeyboardFocusLost(wl_surface* surface) {
   }
 }
 
+void OpenPanel::refreshPlacement(std::span<const panel_placement::BarSlot> bars) {
+  const auto* output = m_context.wayland.outputs().find(m_output);
+  if (!output || !output->hasUsableGeometry()) {
+    return;
+  }
+  measureOutput();
+  const auto placement = panel_placement::resolve(m_placementRequest, bars);
+  // Follow the original host only. A panel does not jump to another bar while it is open.
+  if (placement.attached() != m_reveal.attached() || placement.hostBar != m_hostBar) {
+    return;
+  }
+  setPlacement(placement);
+  const auto& rect = placement.rect;
+  m_surface->setAnchorAndSize(
+      placement.anchor, m_placementRequest.fillWidth ? 0U : static_cast<std::uint32_t>(rect.width),
+      m_placementRequest.fillHeight ? 0U : static_cast<std::uint32_t>(rect.height)
+  );
+  m_surface->setMargins(placement.marginTop, placement.marginRight, placement.marginBottom, placement.marginLeft);
+  auto cardWidth = static_cast<float>(rect.width);
+  auto cardHeight = static_cast<float>(rect.height);
+  if (m_card.fitsContent()) {
+    cardWidth = std::min(cardWidth, m_card.rect().width);
+    cardHeight = std::min(cardHeight, m_card.rect().height);
+  }
+  m_card.resize(cardWidth, cardHeight);
+}
+
+void OpenPanel::requestLayout() {
+  const float scale = m_context.renderContext.textScale();
+  if (m_panel.textScale() != scale && !m_clearedForCapture && !closing()) {
+    m_panel.setContentScale(m_panel.contentScale(), scale);
+    const int width = static_cast<int>(m_panel.preferredWidth());
+    const int height = static_cast<int>(m_panel.preferredHeight());
+    if (width != m_placementRequest.width || height != m_placementRequest.height) {
+      m_placementRequest.width = width;
+      m_placementRequest.height = height;
+      refreshPlacement(m_context.bars.slots(m_output));
+    }
+  }
+  m_surface->requestLayout();
+}
+
 void OpenPanel::onConfigReloaded() {
   if (m_clearedForCapture) {
     return; // The panel is about to go, and restyling it would put its material back in the capture.
@@ -587,24 +629,7 @@ void OpenPanel::onConfigReloaded() {
       m_context.bars.setPanelOpen(m_output, m_hostBar, true);
       setLayer(panel_policy::attachedLayer(host->config->layer));
     }
-    float cardWidth = m_card.rect().width;
-    float cardHeight = m_card.rect().height;
-    if (const auto* output = m_context.wayland.outputs().find(m_output); output && output->hasUsableGeometry()) {
-      measureOutput();
-      const auto placement = panel_placement::resolve(m_placementRequest, bars);
-      // Follow the original host only. A panel does not jump to another bar while it is open.
-      if (placement.attached() && placement.hostBar == m_hostBar) {
-        setPlacement(placement);
-        const auto& rect = placement.rect;
-        cardWidth = std::min(cardWidth, static_cast<float>(rect.width));
-        cardHeight = std::min(cardHeight, static_cast<float>(rect.height));
-        m_surface->setAnchorAndSize(
-            placement.anchor, static_cast<std::uint32_t>(rect.width), static_cast<std::uint32_t>(rect.height)
-        );
-        m_surface->setMargins(placement.marginTop, placement.marginRight, placement.marginBottom, placement.marginLeft);
-      }
-    }
-    m_card.resize(cardWidth, cardHeight);
+    refreshPlacement(bars);
   } else {
     m_detachedBackgroundOpacity = detachedBackgroundOpacity();
     applyReveal();

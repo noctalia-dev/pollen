@@ -13,7 +13,7 @@
 
 class UiTestRenderer : public Renderer {
 public:
-  UiTestRenderer() {
+  explicit UiTestRenderer(float textScale = 1.0F) : m_scale{.text = textScale} {
     m_text.initialize(nullptr, nullptr);
     m_glyph.initialize(paths::libraryAssetPath("fonts/pollen-tabler.ttf").string(), nullptr, nullptr);
   }
@@ -22,37 +22,37 @@ public:
       std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
       TextEllipsize ellipsize, bool useMarkup
   ) override {
-    return m_text.measure({}, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
+    return m_text.measure(m_scale, text, font, maxWidth, maxLines, align, ellipsize, useMarkup);
   }
 
-  TextMetrics measureFont(const TextFont& font) override { return m_text.measureFont({}, font); }
+  TextMetrics measureFont(const TextFont& font) override { return m_text.measureFont(m_scale, font); }
 
   void measureTextCursorStops(
       std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
       std::vector<float>& outStops
   ) override {
-    m_text.measureCursorStops({}, text, font, byteOffsets, outStops);
+    m_text.measureCursorStops(m_scale, text, font, byteOffsets, outStops);
   }
 
   void measureTextCursorStopsWrapped(
       std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets, float maxWidth,
       std::vector<TextCursorStop>& outStops
   ) override {
-    m_text.measureCursorStopsWrapped({}, text, font, byteOffsets, maxWidth, outStops);
+    m_text.measureCursorStopsWrapped(m_scale, text, font, byteOffsets, maxWidth, outStops);
   }
 
   std::unique_ptr<TextSelectionLayout> makeTextSelectionLayout(
       std::string_view text, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
       TextEllipsize ellipsize, bool markup
   ) override {
-    return m_text.makeTextSelectionLayout({}, text, font, maxWidth, maxLines, align, ellipsize, markup);
+    return m_text.makeTextSelectionLayout(m_scale, text, font, maxWidth, maxLines, align, ellipsize, markup);
   }
 
   void measureTextCharSpans(
       std::string_view text, const TextFont& font, const std::vector<std::size_t>& byteOffsets,
       std::vector<TextCharSpan>& outSpans
   ) override {
-    m_text.measureCharSpans({}, text, font, byteOffsets, outSpans);
+    m_text.measureCharSpans(m_scale, text, font, byteOffsets, outSpans);
   }
 
   TextMetrics measureGlyph(char32_t codepoint, float fontSize) override {
@@ -62,6 +62,7 @@ public:
   float renderScale() const noexcept override { return 1.0F; }
 
 private:
+  TextRasterScale m_scale;
   CairoTextRenderer m_text;
   CairoGlyphRenderer m_glyph;
 };

@@ -29,30 +29,39 @@ namespace pollen {
     const float tileW = (width - static_cast<float>(cols - 1) * Style::spaceSm) / static_cast<float>(cols);
     for (std::size_t start = 0; start < def.choices.size(); start += cols) {
       auto band = row(Style::spaceSm);
+      band->setAlign(FlexAlign::Stretch);
       for (std::size_t i = start; i < std::min(start + cols, def.choices.size()); ++i) {
         const auto& mode = def.choices[i];
         const bool active = mode == current;
-        auto tile = box(ColorRole::SurfaceContainerLow, tileW, 161, Style::radiusLg);
+        auto tile = ui::column(
+            {.align = FlexAlign::Stretch,
+             .gap = Style::spaceSm,
+             .padding = 10,
+             .styleRadius = Style::radiusLg,
+             .minHeight = 161,
+             .width = tileW}
+        );
         auto slot = ui::box({.styleRadius = Style::radiusLg, .width = tileW - 20, .height = 89});
         slot->addChild(layoutPreview(m_page.model, mode, slot->width(), slot->height()));
         m_previews.emplace_back(slot.get(), mode);
-        place(*tile, std::move(slot), 10, 10);
-        auto* label = place(
-            *tile, text(optionLabel(mode), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold), 11, 108
-        );
-        Glyph* check = nullptr;
-        if (active) {
-          check = place(*tile, icon("circle-check-filled", Style::fontSizeTitle * 1.125F), tileW - 28, 108);
-        }
+        tile->addChild(std::move(slot));
+        auto heading = row(Style::spaceXs);
+        auto label = text(optionLabel(mode), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold, 0);
+        label->setFlexGrow(1);
         auto desc =
             text(layoutDescription(mode), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
-        desc->setMaxWidth(tileW - 22);
-        auto* detail = place(*tile, std::move(desc), 11, 132);
         ActionOverlayOptions options{
-            .chosen = active,
-            .style = kCardStyle,
-            .parts = {{label}, {detail, ColorRole::OnSurfaceVariant}, {check, ColorRole::Primary}}
+            .chosen = active, .style = kCardStyle, .parts = {{label.get()}, {desc.get(), ColorRole::OnSurfaceVariant}}
         };
+        heading->addChild(std::move(label));
+        if (active) {
+          auto check = icon("circle-check-filled", Style::fontSizeTitle * 1.125F);
+          options.parts.push_back({check.get(), ColorRole::Primary});
+          heading->addChild(std::move(check));
+        }
+        tile->addChild(
+            ui::column({.align = FlexAlign::Stretch, .gap = Style::spaceXs}, std::move(heading), std::move(desc))
+        );
         if (m_controls.controlEnabled(def)) {
           addActionOverlay(
               *tile,

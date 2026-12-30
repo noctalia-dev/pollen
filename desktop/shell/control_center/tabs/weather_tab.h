@@ -23,6 +23,7 @@ class Flex;
 class Glyph;
 class InputArea;
 class Label;
+class ScrollView;
 class Separator;
 class Segmented;
 class WeatherService;
@@ -84,6 +85,7 @@ private:
 
   struct View {
     Flex* root = nullptr;
+    ScrollView* scroll = nullptr;
     Flex* current = nullptr;
     Flex* prompt = nullptr;
     Label* promptTitle = nullptr;

@@ -320,6 +320,13 @@ void Input::setMinLayoutWidth(float width) {
   markLayoutDirty();
 }
 
+void Input::setWidthSample(std::string sample) {
+  if (m_widthSample != sample) {
+    m_widthSample = std::move(sample);
+    markLayoutDirty();
+  }
+}
+
 void Input::setOnChange(std::function<void(const std::string&)> callback) { m_onChange = std::move(callback); }
 
 void Input::setOnCompositionChange(std::function<void(bool)> callback) {
@@ -915,6 +922,9 @@ LayoutSize Input::doMeasure(Renderer& renderer, const LayoutConstraints& constra
   float assignW = width() > 0.0F ? width() : fallbackWidth;
   if (constraints.hasExactWidth()) {
     assignW = std::max(constraints.maxWidth, m_minLayoutWidth);
+  } else if (!m_widthSample.empty()) {
+    const float sample = renderer.measureText(m_widthSample, m_text->font()).width;
+    assignW = std::max(fallbackWidth, std::ceil(sample) + 2 * textInset() + Style::spaceXs);
   }
   const bool multiline = m_text->multiline();
   float assignH = multiline && height() > 0.0F ? height() : m_controlHeight;

@@ -169,7 +169,7 @@ std::unique_ptr<Flex> CalendarTab::create() {
           .text = i18n::tr("control-center.calendar.events"),
           .font = {.size = Style::fontSizeHeader * scale, .weight = FontWeight::Bold},
           .color = colorSpecFromRole(ColorRole::OnSurface),
-          .maxLines = 1,
+          .maxLines = 2,
       }),
       ui::scrollView({
           .out = &m_eventsScroll,

@@ -50,7 +50,6 @@ bool AudioDeviceCard::dragging() const noexcept {
 std::unique_ptr<Flex> AudioDeviceCard::create(float scale, float surfaceOpacity) {
   auto device = ui::button({
       .out = &m_controls.menuButton,
-      .controlHeight = Style::controlHeightLg * scale,
       .enabled = false,
       .contentAlign = ButtonContentAlign::Start,
       .variant = ButtonVariant::Ghost,
@@ -62,6 +61,7 @@ std::unique_ptr<Flex> AudioDeviceCard::create(float scale, float surfaceOpacity)
         }
       },
   });
+  device->setMinHeight(Style::controlHeightLg * scale);
   device->setHoverSuppressed(true);
   device->addChild(levelLabels(
       scale,

@@ -149,7 +149,7 @@ namespace {
     TEST_CHECK(background.borderWidth == 0 && background.fill == active);
   }
 
-  void splitActions(Renderer& renderer, bool rtl) {
+  void splitActions(Renderer& renderer, bool rtl, bool largeText = false) {
     Style::setRtl(rtl);
     // Reproduce a palette where tinting the panel surface would give the exact off color.
     const auto saved = palette;
@@ -168,10 +168,18 @@ namespace {
     tile->setLabels("Wi-Fi", "Studio");
     tile->setState(true, true);
     // A fractional width puts the join between pixels, where position snapping could separate the halves.
-    tile->setSize(220.6F, Style::controlHeightLg * scale);
+    LayoutConstraints bounds;
+    bounds.setExactWidth(220.6F);
+    const auto size = tile->measure(renderer, bounds);
+    if (largeText) {
+      TEST_CHECK(size.height > Style::controlHeightLg * scale);
+    }
+    tile->setSize(size.width, size.height);
     tile->layout(renderer);
     auto& action = tile->action();
     auto& details = *tile->details();
+    TEST_NEAR(action.height(), size.height, 0.001F);
+    TEST_NEAR(details.height(), size.height, 0.001F);
     const Separator* divider = nullptr;
     for (const auto& child : details.children()) {
       if (const auto* rule = dynamic_cast<const Separator*>(child.get())) {
@@ -359,6 +367,9 @@ int main() {
   overlayWithChildControl(renderer);
   splitActions(renderer, false);
   splitActions(renderer, true);
+  UiTestRenderer largeText(2.0F);
+  splitActions(largeText, false, true);
+  splitActions(largeText, true, true);
   radioFocus(renderer);
   shortSeparatorsStaySolid(renderer);
   segmentsTouchAtFractionalScale(false);

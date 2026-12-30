@@ -84,6 +84,7 @@ private:
   Label* m_gpuEmpty = nullptr;
   struct Disk {
     std::string path;
+    Label* mount = nullptr;
     Label* usage = nullptr;
     ProgressBar* bar = nullptr;
   };

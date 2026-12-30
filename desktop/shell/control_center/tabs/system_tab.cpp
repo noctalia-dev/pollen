@@ -253,7 +253,6 @@ std::unique_ptr<Flex> SystemTab::create() {
   if (!mounts.empty()) {
     tab->addChild(ui::separator({}));
   }
-  const float mountWidth = scaled(Style::fontSizeBody * 8);
   for (const auto& path : mounts) {
     auto& disk = m_disks.emplace_back(Disk{path});
     tab->addChild(
@@ -261,10 +260,9 @@ std::unique_ptr<Flex> SystemTab::create() {
             {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
             ui::glyph({.glyph = "storage", .glyphSize = scaled(Style::baseGlyphSize)}),
             ui::label(
-                {.text = path == "/" ? i18n::tr("control-center.system.storage") : path,
+                {.out = &disk.mount,
+                 .text = path == "/" ? i18n::tr("control-center.system.storage") : path,
                  .font = {.size = scaled(Style::fontSizeBody), .weight = FontWeight::SemiBold},
-                 .minWidth = mountWidth,
-                 .maxWidth = mountWidth,
                  .maxLines = 1,
                  .ellipsize = TextEllipsize::Start,
                  .configure = [&path](Label& label) { label.setTooltip(path); }}
@@ -414,6 +412,17 @@ void SystemTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeigh
   }
 
   const float sc = contentScale();
+
+  // Align the storage bars while leaving space for the reading even for long mount paths.
+  float mountWidth = 0;
+  for (const auto& disk : m_disks) {
+    mountWidth = std::max(mountWidth, renderer.measureText(disk.mount->text(), disk.mount->font()).width);
+  }
+  mountWidth = std::min(mountWidth, contentWidth * 0.25F);
+  for (const auto& disk : m_disks) {
+    disk.mount->setMinWidth(mountWidth);
+    disk.mount->setMaxWidth(mountWidth);
+  }
 
   m_root->setSize(contentWidth, bodyHeight);
   m_root->layout(renderer);

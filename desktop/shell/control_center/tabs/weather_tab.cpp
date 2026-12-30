@@ -15,6 +15,7 @@
 #include "ui/action_overlay.h"
 #include "ui/builders.h"
 #include "ui/controls/box.h"
+#include "ui/controls/scroll_view.h"
 
 #include <algorithm>
 #include <array>
@@ -76,11 +77,21 @@ namespace {
 WeatherTab::WeatherTab(WeatherService* weather, ConfigService* config) : m_weather(weather), m_config(config) {}
 
 std::unique_ptr<Flex> WeatherTab::create() {
-  const float gap = scaled(Style::spaceLg);
-  return ui::row(
-      {.out = &m_view.root, .align = FlexAlign::Stretch, .gap = gap}, createCurrent(),
-      ui::separator({.out = &m_view.divider, .orientation = SeparatorOrientation::VerticalRule}), createForecast()
+  auto scroll = ui::scrollView(
+      {.out = &m_view.scroll,
+       .contentScale = contentScale(),
+       .viewportPaddingH = 0,
+       .viewportPaddingV = 0,
+       .flexGrow = 1.0F}
   );
+  auto* content = scroll->content();
+  content->setDirection(FlexDirection::Horizontal);
+  content->setAlign(FlexAlign::Stretch);
+  content->setGap(scaled(Style::spaceLg));
+  content->addChild(createCurrent());
+  content->addChild(ui::separator({.out = &m_view.divider, .orientation = SeparatorOrientation::VerticalRule}));
+  content->addChild(createForecast());
+  return ui::column({.out = &m_view.root, .align = FlexAlign::Stretch}, std::move(scroll));
 }
 
 std::unique_ptr<Flex> WeatherTab::createCurrent() {
@@ -217,7 +228,7 @@ std::unique_ptr<Flex> WeatherTab::createCurrent() {
             ui::label(
                 {.out = &item.value,
                  .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::SemiBold},
-                 .maxLines = 1}
+                 .maxLines = 2}
             )
         ),
         ui::glyph(
@@ -492,15 +503,22 @@ void WeatherTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
   if (!m_view.root || m_forecastSlideAnimId != 0) {
     return;
   }
+  // Keep the two columns aligned, scrolling only when their text needs more than the available height.
+  m_view.scroll->content()->setMinHeight(bodyHeight);
+  const bool measureColumns = m_view.scroll->width() != contentWidth || m_view.current->width() <= 0.0F;
   m_view.root->setSize(contentWidth, bodyHeight);
   if (m_view.current->visible()) {
+    if (measureColumns) {
+      m_view.root->layout(renderer);
+    }
     const auto& card = *m_view.current;
     const float available =
         card.width() - card.paddingLeft() - card.paddingRight() - m_view.glyph->width() - scaled(Style::spaceMd);
     // Stack before centering so a wrapped high/low pair doesn't reserve the full row width.
     const float inlineGap = scaled(Style::spaceSm);
-    const bool stack =
-        m_view.highLow->visible() && m_view.condition->width() + inlineGap + m_view.highLow->width() > available;
+    const float conditionWidth = renderer.measureText(m_view.condition->text(), m_view.condition->font()).width;
+    const bool stack = m_view.highLow->visible()
+        && conditionWidth + inlineGap + m_view.highLow->measure(renderer, {}).width > available;
     m_view.summary->setDirection(stack ? FlexDirection::Vertical : FlexDirection::Horizontal);
     m_view.summary->setAlign(stack ? FlexAlign::Start : FlexAlign::Center);
     m_view.summary->setGap(stack ? scaled(kCompactTextGap) : inlineGap);

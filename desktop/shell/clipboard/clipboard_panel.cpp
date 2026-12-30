@@ -28,6 +28,7 @@ namespace {
 
   // Floor for the fitted height so short or empty history still leaves room for the preview.
   constexpr float kMinContentHeight = Style::controlHeightLg * 8;
+  constexpr float kSearchGrow = 2.5F;
   constexpr std::size_t kListOverscanRows = 3;
 
 } // namespace
@@ -80,7 +81,11 @@ void ClipboardPanel::setActivateCallback(std::function<void(const ClipboardEntry
   m_activateCallback = std::move(callback);
 }
 
-float ClipboardPanel::preferredWidth() const { return scaled(760.0F); }
+float ClipboardPanel::preferredWidth() const {
+  // Both side columns reserve a title's width to keep the search field centered.
+  const float columns = (2 + kSearchGrow) * textExtent(Style::fontSizeHeader * 6);
+  return std::max(scaled(760.0F), columns + scaled(2 * (Style::spaceMd + Style::panelPadding)));
+}
 
 float ClipboardPanel::preferredHeight() const { return scaled(Style::controlHeightLg * 12); }
 
@@ -113,7 +118,7 @@ void ClipboardPanel::create() {
        .fill = colorSpecFromRole(ColorRole::SurfaceContainer, panelCardOpacity()),
        .styleRadius = Style::radiusMd,
        .styleRadiusScale = scale,
-       .flexGrow = 2.5F},
+       .flexGrow = kSearchGrow},
       ui::glyph(
           {.glyph = "search",
            .glyphSize = Style::baseGlyphSize * scale,
@@ -143,7 +148,8 @@ void ClipboardPanel::create() {
                   {.text = i18n::tr("clipboard.title"),
                    .font = {.size = Style::fontSizeHeader * scale, .weight = FontWeight::Bold},
                    .color = colorSpecFromRole(ColorRole::OnSurface),
-                   .maxLines = 1}
+                   .maxLines = 1,
+                   .flexGrow = 1.0F}
               )
           ),
           std::move(search),

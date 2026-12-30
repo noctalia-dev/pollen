@@ -37,7 +37,7 @@ namespace {
   }
 } // namespace
 
-float WorkspaceLayoutPanel::preferredWidth() const { return scaled(636.0F); }
+float WorkspaceLayoutPanel::preferredWidth() const { return textExtent(636.0F); }
 float WorkspaceLayoutPanel::preferredHeight() const { return scaled(548.0F); }
 
 PanelPlacement WorkspaceLayoutPanel::panelPlacement() const noexcept {
@@ -75,6 +75,7 @@ void WorkspaceLayoutPanel::create() {
               {.out = &m_target,
                .font = headerValue,
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+               .maxLines = 1,
                .textAlign = TextAlign::End,
                .ellipsize = TextEllipsize::End,
                .flexGrow = 1.0F}
@@ -353,7 +354,7 @@ void WorkspaceLayoutPanel::report(bool ok) {
 void WorkspaceLayoutPanel::doUpdate(Renderer&) { sync(); }
 
 void WorkspaceLayoutPanel::doLayout(Renderer& renderer, float width, float height) {
-  const bool split = width >= scaled(kSplitWidth);
+  const bool split = width >= textExtent(kSplitWidth);
   m_rootLayout->setDirection(split ? FlexDirection::Horizontal : FlexDirection::Vertical);
   m_controls->parent()->setFlexGrow(split ? 1.15F : 1.65F);
   if (split) {
@@ -364,7 +365,7 @@ void WorkspaceLayoutPanel::doLayout(Renderer& renderer, float width, float heigh
 }
 
 float WorkspaceLayoutPanel::measureContentHeight(Renderer&, float width) {
-  if (width < scaled(kSplitWidth)) {
+  if (width < textExtent(kSplitWidth)) {
     return preferredHeight();
   }
   const auto naturalHeight = [this](const ScrollView* scroll) {

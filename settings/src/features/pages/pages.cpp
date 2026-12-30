@@ -410,7 +410,6 @@ namespace pollen {
     auto list = card(Style::spaceXs, 0);
     // Keep broad queries responsive while the user is still typing.
     const std::size_t count = std::min(hits.size(), 24 * m_page.navigation.searchBatches());
-    const float w = std::max(0.F, m_page.layout.width - 12);
     for (std::size_t i = 0; i < count; ++i) {
       const auto& hit = hits[i];
       const auto& p = page(hit.pageId);
@@ -421,28 +420,39 @@ namespace pollen {
               + " / "
               + p.title()
               + (s ? " / " + i18n::tr("settings.navigation.groups." + s->group) : "");
-      auto line = box(ColorRole::SurfaceContainerLow, w, 58, Style::radiusMd);
-      auto* glyph = place(*line, icon(p.icon, Style::fontSizeHeader), 12, 19);
-      auto label = text(title, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
-      label->setMaxWidth(std::max(0.F, w - 76));
-      auto* name = place(*line, std::move(label), 44, 10);
-      auto sub = text(caption, Style::fontSizeCaption);
-      sub->setMaxWidth(std::max(0.F, w - 76));
-      auto* detail = place(*line, std::move(sub), 44, 31);
-      auto* chevron = place(*line, icon("chevron-right", Style::fontSizeTitle), w - 28, 21);
+      auto glyph = icon(p.icon, Style::fontSizeHeader);
+      auto name = text(title, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold, 0);
+      auto detail = text(caption, Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
+      auto chevron = icon("chevron-right", Style::fontSizeTitle);
+      ActionOverlayOptions options{
+          .style = {.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow)},
+          .parts = {
+              {glyph.get(), ColorRole::Primary},
+              {name.get()},
+              {detail.get(), ColorRole::OnSurfaceVariant},
+              {chevron.get(), ColorRole::OnSurfaceVariant}
+          }
+      };
+      auto line = ui::row(
+          {.align = FlexAlign::Center,
+           .gap = Style::spaceMd,
+           .paddingV = Style::spaceSm,
+           .paddingH = Style::spaceMd,
+           .styleRadius = Style::radiusMd,
+           .minHeight = 58},
+          std::move(glyph),
+          ui::column(
+              {.align = FlexAlign::Stretch, .gap = Style::spaceXs, .flexGrow = 1}, std::move(name), std::move(detail)
+          ),
+          std::move(chevron)
+      );
       addActionOverlay(
           *line,
           [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.keybindQuery] {
             m_host.keybinds.setFilter(query, id);
             m_page.navigate(loc, id);
           },
-          {.style = {.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow)},
-           .parts = {
-               {glyph, ColorRole::Primary},
-               {name},
-               {detail, ColorRole::OnSurfaceVariant},
-               {chevron, ColorRole::OnSurfaceVariant}
-           }}
+          std::move(options)
       );
       list->addChild(std::move(line));
     }

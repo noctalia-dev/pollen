@@ -299,6 +299,8 @@ std::unique_ptr<Flex> HomeTab::systemSummary() {
   auto metrics = ui::row(
       {.align = FlexAlign::Center,
        .justify = FlexJustify::SpaceBetween,
+       .wrap = true,
+       .gap = scaled(Style::spaceXs),
        // Centers the icon under those of the level bars.
        .paddingH = scaled(Style::spaceSm),
        .minHeight = scaled(Style::controlHeightSm)},
@@ -692,7 +694,7 @@ std::unique_ptr<Flex> HomeTab::profileCard() {
       ui::column(
           {.align = FlexAlign::Stretch,
            .justify = FlexJustify::Center,
-           .height = scaled(kAvatarSize),
+           .minHeight = scaled(kAvatarSize),
            .flexGrow = 1.0F},
           ui::label(
               {.text = sessionDisplayName(),

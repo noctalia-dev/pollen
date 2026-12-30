@@ -97,7 +97,7 @@ std::size_t SessionPanel::columnCount(std::size_t count) const {
 float SessionPanel::preferredWidth() const {
   const auto count = effectiveActions().size();
   const auto columns = static_cast<float>(count == 0 ? 2 : columnCount(count));
-  return scaled(2.0F * Style::panelPadding + columns * kTileWidth + (columns - 1.0F) * kTileGap);
+  return scaled(2.0F * Style::panelPadding + (columns - 1.0F) * kTileGap) + columns * textExtent(kTileWidth);
 }
 
 float SessionPanel::preferredHeight() const {

@@ -111,6 +111,7 @@ public:
   bool onKeyboardEvent(const KeyboardEvent& event);
   void onKeyboardFocusLost(wl_surface* surface);
   void onConfigReloaded();
+  void requestLayout();
   void onBarRevealSettled(wl_output* output, std::string_view barName);
   void onBarLayerChanged(wl_output* output, std::string_view barName, std::string_view layerPolicy);
 
@@ -127,6 +128,7 @@ public:
 private:
   void measureOutput();
   void setPlacement(const panel_placement::Placement& placement);
+  void refreshPlacement(std::span<const panel_placement::BarSlot> bars);
   void setLayer(LayerShellLayer layer);
   void giveUpInput(bool handOverShade);
   [[nodiscard]] LayerSurface* hostSurface() const;

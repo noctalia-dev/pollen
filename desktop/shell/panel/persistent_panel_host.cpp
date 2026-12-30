@@ -135,7 +135,7 @@ void PersistentPanelHost::open(
   }
 
   Panel* panel = panelIt->second.get();
-  panel->setContentScale(shell::panel_surface::contentScale(m_config));
+  panel->setContentScale(shell::panel_surface::contentScale(m_config), m_renderContext->textScale());
   panel->setPendingOpenContext(context);
 
   const bool fillWidth = panel->fillsWidth();
@@ -521,7 +521,7 @@ void PersistentPanelHost::onConfigReloaded() {
       continue;
     }
     const float backgroundOpacity = shell::panel_surface::backgroundOpacity(m_config);
-    instance->panel->setContentScale(shell::panel_surface::contentScale(m_config));
+    instance->panel->setContentScale(shell::panel_surface::contentScale(m_config), m_renderContext->textScale());
     instance->panel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, backgroundOpacity));
     if (instance->surface != nullptr) {
       instance->surface->setLayer(resolveLayer(*instance->panel));

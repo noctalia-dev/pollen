@@ -70,7 +70,12 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
 LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
   constexpr float row = Style::controlHeightLg;
   constexpr float wide = kBaseWidth + 10 * Style::fontSizeBody;
-  const auto size = [this](float width, float height) { return LayoutSize{scaled(width), scaled(height)}; };
+  const auto size = [this](float width, float height, float line = Style::fontSizeBody) {
+    // Only the text portion of each row grows. Keep space for the controls on either side fixed.
+    const float lines = height / row * line;
+    constexpr float controls = 2 * Style::controlHeightLg;
+    return LayoutSize{scaled(controls) + textExtent(width - controls), scaled(height - lines) + textExtent(lines)};
+  };
   switch (tab) {
   case TabId::Home: {
     const auto& home = static_cast<const HomeTab&>(*m_tabs[tabIndex(tab)]);
@@ -79,8 +84,9 @@ LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
   case TabId::Calendar:
     return size(wide, 11.5F * row);
   case TabId::Weather:
-    return static_cast<const WeatherTab&>(*m_tabs[tabIndex(tab)]).hasConditions() ? size(wide, 13 * row)
-                                                                                  : size(kBaseWidth, 9 * row);
+    return static_cast<const WeatherTab&>(*m_tabs[tabIndex(tab)]).hasConditions()
+        ? size(wide, 13 * row, Style::fontSizeHeader)
+        : size(kBaseWidth, 9 * row);
   case TabId::System:
     return size(wide, 13 * row);
   case TabId::Notifications:

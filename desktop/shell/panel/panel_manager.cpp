@@ -517,7 +517,7 @@ void PanelManager::requestUpdateOnly() {
 
 void PanelManager::requestLayout() {
   if (m_open != nullptr) {
-    m_open->surface().requestLayout();
+    m_open->requestLayout();
   }
 }
 

@@ -127,6 +127,16 @@ void ClockWidget::doLayout(Renderer& renderer, float containerWidth, float conta
   float primaryFontSize = Style::fontSizeBody * fontScale() * (showSecondary ? stackedPrimaryScale : 1.0F);
   float secondaryFontSize = Style::fontSizeBody * fontScale() * stackedSecondaryScale;
 
+  if (m_isVertical && containerWidth > 0) {
+    // Measure the explicit lines without wrapping so a day or month stays on one line.
+    const auto font = m_label->font().sized(primaryFontSize);
+    const float widest = renderer.measureText(m_lastPrimaryText, font).width;
+    if (widest > containerWidth) {
+      // Leave a pixel on each side for glyph advances rounded at the new size.
+      primaryFontSize *= std::max(1.0F, containerWidth - 2.0F) / widest;
+    }
+  }
+
   // Horizontal clocks use single-line metrics unless the configured format
   // explicitly contains line breaks.
   m_label->setFontSize(primaryFontSize);

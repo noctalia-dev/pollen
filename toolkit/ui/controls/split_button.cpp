@@ -16,7 +16,6 @@ std::unique_ptr<Button> ui::splitDetails(SplitDetailsProps props) {
       .out = props.out,
       .glyph = rtl ? "chevron-left" : "chevron-right",
       .glyphSize = Style::fontSizeBody * scale,
-      .controlHeight = props.height,
       .customPalette = colors,
       .tooltip = std::move(props.tooltip),
       .padding = 0,
@@ -24,6 +23,9 @@ std::unique_ptr<Button> ui::splitDetails(SplitDetailsProps props) {
       .height = props.height,
       .onClick = std::move(props.onClick),
   });
+  if (props.height > 0) {
+    details->setControlHeight(props.height);
+  }
   details->setStyleRadii(
       rtl ? Radii{Style::radiusLg, 0, 0, Style::radiusLg} : Radii{0, Style::radiusLg, Style::radiusLg, 0}, scale
   );
@@ -35,7 +37,6 @@ std::unique_ptr<Button> ui::splitDetails(SplitDetailsProps props) {
       .thickness = thickness,
       .orientation = SeparatorOrientation::VerticalRule,
       .gradientEdges = false,
-      .height = props.height - 2 * margin,
       .participatesInLayout = false,
   });
   divider->setPosition(rtl ? width - thickness : 0.0F, margin);
@@ -51,6 +52,7 @@ void ui::joinSplit(Renderer& renderer, Node& main, Button& details, Separator& d
   const float end = detailsFirst ? width : details.x();
   main.arrange(renderer, {.x = start, .y = main.y(), .width = end - start, .height = main.height()});
   // The inset rule overlays the join so it takes no space away from either hit target.
+  divider.setSize(divider.width(), details.height() - 2 * divider.y());
   divider.layout(renderer);
   if (detailsFirst) {
     divider.setPosition(details.width() - divider.width(), divider.y());
@@ -68,22 +70,21 @@ SplitButton::SplitButton(ui::SplitButtonProps props) : m_scale(props.scale) {
   auto colors = Button::surfacePalette(fill);
   colors.disabled.bg = fill;
   setDirection(FlexDirection::Horizontal);
-  setAlign(FlexAlign::Center);
-  setSize(0, height);
+  setAlign(FlexAlign::Stretch);
+  setMinHeight(height);
 
   auto main = ui::button({
       .out = &m_action,
       .glyph = std::move(props.glyph),
       .glyphSize = Style::fontSizeHeader * scale,
-      .controlHeight = height,
       .contentAlign = props.showLabels ? ButtonContentAlign::Start : ButtonContentAlign::Center,
       .customPalette = colors,
+      .paddingV = Style::spaceXs * scale,
       .paddingRight = props.onDetails && !rtl ? innerInset : inset,
       .paddingLeft = props.onDetails && rtl ? innerInset : inset,
       .gap = gap,
       .styleRadius = Style::radiusLg,
       .styleRadiusScale = scale,
-      .height = height,
       .flexGrow = 1.0F,
       .onClick = std::move(props.onClick),
       .onRightClick = std::move(props.onRightClick),
@@ -119,7 +120,6 @@ SplitButton::SplitButton(ui::SplitButtonProps props) : m_scale(props.scale) {
           {.out = &m_details,
            .divider = &m_divider,
            .scale = scale,
-           .height = height,
            .tooltip = std::move(props.detailTooltip),
            .onClick = std::move(props.onDetails)}
       )

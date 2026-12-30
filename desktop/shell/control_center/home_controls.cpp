@@ -130,22 +130,12 @@ namespace control_center {
         // The first cell fills the row until a second adjacent tile shares it.
         auto* row = pending;
         if (!row) {
-          column->addChild(
-              ui::row(
-                  {.out = &row,
-                   .align = FlexAlign::Center,
-                   .gap = Style::spaceSm * scale,
-                   .height = Style::controlHeightLg * scale}
-              )
-          );
+          column->addChild(ui::row({.out = &row, .align = FlexAlign::Stretch, .gap = Style::spaceSm * scale}));
         }
         auto& tile = m_tiles.emplace_back(*control);
-        row->addChild(
-            ui::column(
-                {.align = FlexAlign::Stretch, .flexGrow = 1.0F},
-                tile.create(scale, config.showTileLabels, title(control->detailTab()))
-            )
-        );
+        auto button = tile.create(scale, config.showTileLabels, title(control->detailTab()));
+        button->setFlexGrow(1.0F);
+        row->addChild(std::move(button));
         pending = pending ? nullptr : row;
       }
     };

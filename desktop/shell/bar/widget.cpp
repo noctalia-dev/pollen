@@ -207,6 +207,9 @@ void Widget::layoutCustomLabel(Renderer& renderer, float containerWidth, float c
 
   const bool isVerticalBar = containerHeight > containerWidth;
   m_customLabel->setFontSize(labelFontSize(isVerticalBar));
+  m_customLabel->setTextAlign(isVerticalBar ? TextAlign::Center : TextAlign::Start);
+  m_customLabel->setMaxWidth(isVerticalBar ? containerWidth : 0.0F);
+  m_customLabel->setMaxLines(isVerticalBar ? 0 : 1);
   m_customLabel->setColor(widgetIconColorOr(colorSpecFromRole(ColorRole::OnSurface)));
   m_customLabel->measure(renderer);
 

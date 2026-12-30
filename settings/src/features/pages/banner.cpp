@@ -40,19 +40,24 @@ namespace pollen {
 
   std::unique_ptr<Box> categoryBanner(Renderer& renderer, const Domain& domain, float width) {
     using namespace parts;
-    constexpr float height = 116;
-    auto header = box(ColorRole::SurfaceContainerLow, width, height, Style::radiusXl);
+    constexpr float inset = 24.F;
     const float w = std::min(460.F, width * .54F);
+    auto title = text(domain.title(), Style::fontSizeHeader * 1.35F, ColorRole::OnSurface, FontWeight::SemiBold, 0);
+    auto description = text(domain.summary(), Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
+    for (auto* line : {title.get(), description.get()}) {
+      line->setMaxWidth(width - w * .87F - inset - Style::spaceMd);
+      line->measure(renderer);
+    }
+    const float copyHeight = title->height() + Style::spaceSm + description->height();
+    const float height = std::max(116.F, copyHeight + 2 * Style::spaceLg);
+    auto header = box(ColorRole::SurfaceContainerLow, width, height, Style::radiusXl);
     auto image = ui::image({.fit = ImageFit::Cover, .styleRadius = Style::radiusXl, .width = w, .height = height});
     if (setIllustration(renderer, *image, "banners/" + domain.id + ".svg", 920)) {
       place(*header, std::move(image), width - w, 0);
     }
-    place(
-        *header, text(domain.title(), Style::fontSizeHeader * 1.35F, ColorRole::OnSurface, FontWeight::SemiBold), 24, 23
-    );
-    auto description = text(domain.summary(), Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
-    description->setMaxWidth(width - w * .87F - 36);
-    place(*header, std::move(description), 24, 65);
+    const float top = (height - copyHeight) * .5F;
+    place(*header, std::move(description), inset, top + title->height() + Style::spaceSm);
+    place(*header, std::move(title), inset, top);
     return header;
   }
 } // namespace pollen

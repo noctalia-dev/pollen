@@ -77,7 +77,7 @@ std::unique_ptr<Flex> WallpaperPanel::createHeaderActions() {
              .fontSize = scaled(Style::fontSizeBody),
              .controlHeight = scaled(Style::controlHeightSm),
              .surfaceOpacity = panelCardOpacity(),
-             .width = scaled(Style::fontSizeBody * 11),
+             .width = textExtent(Style::fontSizeBody * 11),
              .onSelectionChanged = [this](std::size_t idx, std::string_view connector) {
                m_connector = idx ? std::string(connector) : std::string{};
                openRoot();
@@ -267,7 +267,7 @@ void WallpaperPanel::create() {
       ui::label(
           {.text = i18n::tr("wallpaper.panel.title"),
            .font = {.size = scaled(Style::fontSizeHeader), .weight = FontWeight::Bold},
-           .maxWidth = scaled(Style::fontSizeHeader * 8),
+           .maxWidth = textExtent(Style::fontSizeHeader * 8),
            .maxLines = 1}
       ),
       createHeaderActions()
@@ -529,7 +529,7 @@ void WallpaperPanel::applyPaletteSource(PaletteSource source) {
     const auto& current = m_config->config().theme.customPalette;
     if (!palettes.empty()) {
       const bool found = std::ranges::contains(palettes, current, &pollen::desktop::ipc::community::Palette::name);
-      (void)m_config->setThemeColorScheme(source, std::string(found ? current : palettes.front().name));
+      (void)m_config->setThemeColorScheme(source, found ? current : palettes.front().name);
     }
     return;
   }

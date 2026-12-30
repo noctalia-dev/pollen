@@ -2,9 +2,30 @@
 #include "tests/ui_test_renderer.h"
 #include "ui/builders.h"
 #include "ui/controls/scroll_view.h"
+#include "ui/controls/slider_field.h"
 #include "ui/controls/spacer.h"
 
 namespace {
+  void sliderReservesRoomForItsRange(Renderer& renderer) {
+    auto field = ui::sliderField({
+        .minValue = 80,
+        .maxValue = 180,
+        .step = 1,
+        .value = 80,
+        .unitsPerDisplayUnit = 10,
+        .precision = 1,
+        .suffix = "pt",
+        .sliderWidth = Style::sliderDefaultWidth,
+    });
+    field->layout(renderer);
+    auto& value = dynamic_cast<Input&>(*field->children().at(1));
+    const float width = value.width();
+    TEST_CHECK(width >= renderer.measureText("18.0", {.size = Style::fontSizeCaption}).width + 2 * Style::spaceXs);
+    value.setValue("18.0");
+    field->layout(renderer);
+    TEST_NEAR(value.width(), width, 0.01F);
+  }
+
   void minimumsComeOutOfTheSharedSpace(Renderer& renderer) {
     Flex* large = nullptr;
     Flex* medium = nullptr;
@@ -143,4 +164,6 @@ int main() {
   scrollbarSitsInTheMargin(renderer);
   spacersAddNoGapOfTheirOwn(renderer);
   sizedSpacerKeepsItsNaturalSize(renderer);
+  UiTestRenderer largeText(2.0F);
+  sliderReservesRoomForItsRange(largeText);
 }

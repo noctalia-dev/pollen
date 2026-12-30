@@ -53,6 +53,8 @@ public:
   void setInvalid(bool invalid);
   void setFrameVisible(bool visible);
   void setMinLayoutWidth(float width);
+  /// Fit a representative value without resizing as the user types.
+  void setWidthSample(std::string sample);
   void setTextAlign(TextAlign align);
   void setOnChange(std::function<void(const std::string&)> callback);
   void setOnCompositionChange(std::function<void(bool)> callback);
@@ -143,6 +145,7 @@ private:
   float m_controlHeight = Style::controlHeight;
   float m_horizontalPadding = Style::spaceMd;
   float m_minLayoutWidth = 0.0F;
+  std::string m_widthSample;
   float m_clearButtonWidth = 0.0F;
   bool m_clearButtonEnabled = false;
   bool m_passwordRevealed = false;

@@ -132,9 +132,13 @@ public:
 
   Node* root() const noexcept { return m_root ? m_root.get() : m_rootPtr; }
   float contentScale() const noexcept { return m_contentScale; }
+  float textScale() const noexcept { return m_textScale; }
   float panelCardOpacity() const noexcept { return m_panelCardOpacity; }
 
-  void setContentScale(float scale) noexcept { m_contentScale = scale; }
+  void setContentScale(float scale, float textScale) noexcept {
+    m_contentScale = scale;
+    m_textScale = textScale;
+  }
   void setPendingOpenContext(std::string_view context) { m_pendingOpenContext = std::string(context); }
   std::string_view pendingOpenContext() const noexcept { return m_pendingOpenContext; }
   void setPanelCardOpacity(float opacity) noexcept {
@@ -155,6 +159,9 @@ public:
 
 protected:
   float scaled(float value) const noexcept { return value * m_contentScale; }
+  // Reserve space for text at the renderer's scale. Keep the normal minimum for
+  // smaller fonts. Icons, padding and the font itself still use scaled().
+  float textExtent(float value) const noexcept { return scaled(value) * std::max(1.0F, m_textScale); }
   void setRoot(std::unique_ptr<Node> root) { m_root = std::move(root); }
   void clearReleasedRoot() noexcept { m_rootPtr = nullptr; }
   virtual void onPanelCardOpacityChanged(float opacity) { (void)opacity; }
@@ -167,6 +174,7 @@ protected:
   AnimationManager* m_animations = nullptr;
 
 private:
+  float m_textScale = 1.0F;
   std::unique_ptr<Node> m_root;
   Node* m_rootPtr = nullptr;
 };

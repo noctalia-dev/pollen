@@ -87,9 +87,8 @@ bool LauncherPanel::usesBrowserLayout() const {
 
 float LauncherPanel::preferredWidth() const {
   const auto browserWidth = static_cast<float>(m_config.config().shell.launcher.width);
-  return scaled(
-      usesBrowserLayout() ? browserWidth : static_cast<float>(*pollen::desktop::config::schema::kLauncherWidthRange.min)
-  );
+  const float minimum = textExtent(static_cast<float>(*pollen::desktop::config::schema::kLauncherWidthRange.min));
+  return usesBrowserLayout() ? std::max(scaled(browserWidth), minimum) : minimum;
 }
 
 float LauncherPanel::preferredHeight() const {
@@ -348,7 +347,7 @@ void LauncherPanel::create() {
     }
     if (startMenu) {
       const bool iconsOnly = m_config.config().shell.launcher.categoryIconsOnly;
-      const float sidebarWidth = (iconsOnly ? Style::controlHeightLg : kStartMenuSidebarWidth) * scale;
+      const float sidebarWidth = iconsOnly ? scaled(Style::controlHeightLg) : textExtent(kStartMenuSidebarWidth);
       auto sidebar = ui::scrollView({
           .contentScale = scale,
           .viewportPaddingV = 0.0F,

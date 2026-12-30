@@ -3,7 +3,6 @@
 #include "ui/builders.h"
 #include "util/string_utils.h"
 
-#include <algorithm>
 #include <format>
 
 namespace ui {
@@ -28,19 +27,21 @@ namespace ui {
       return precision ? StringUtils::formatFixedDotDecimal(value / scale, *precision)
                        : std::format("{:.12g}", value / scale);
     };
-    const bool wide = !stretch && std::max(format(props.minValue).size(), format(props.maxValue).size()) > 5;
+    const auto minimum = format(props.minValue);
+    const auto maximum = format(props.maxValue);
     auto box = input({
         .value = props.precision ? format(props.value)
                                  : StringUtils::formatDotDecimal(props.value / props.unitsPerDisplayUnit),
         .font = TextFont{.size = Style::fontSizeCaption},
         .controlHeight = Style::controlHeightSm,
         .horizontalPadding = Style::spaceXs,
+        .minLayoutWidth = stretch ? 62.F : 50.F,
         .textAlign = stretch ? std::optional{TextAlign::End} : std::nullopt,
         .enabled = props.enabled,
-        .width = stretch ? 62.F : (wide ? 72.F : 50.F),
         .height = Style::controlHeightSm,
         .submitOnFocusLoss = static_cast<bool>(props.read),
     });
+    box->setWidthSample(minimum.size() > maximum.size() ? minimum : maximum);
     if (!props.tabFocusKey.empty()) {
       box->inputArea()->setTabFocusKey(std::string(props.tabFocusKey));
     }
