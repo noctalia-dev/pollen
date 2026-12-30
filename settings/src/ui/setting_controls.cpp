@@ -11,6 +11,7 @@
 #include "features/apps/startup_view.h"
 #include "features/cursors/picker.h"
 #include "features/environment/view.h"
+#include "features/notifications/view.h"
 #include "features/scratchpads/scratchpad_controls.h"
 #include "features/widgets/widget_labels.h"
 #include "i18n/i18n.h"
@@ -223,13 +224,14 @@ namespace pollen {
       auto block = column(Style::spaceSm);
       padRow(*block);
       const bool community = s.id == "theme.templates.community_ids";
-      if (s.id != "theme.templates.builtin_ids" && !community) {
+      const bool enabled = controlEnabled(s);
+      if (s.id != "theme.templates.builtin_ids" && !community && (s.id != kNotificationFilters || !enabled)) {
         block->addChild(settingCopy(s));
       }
       const bool home = s.id == "control_center.home_left";
       if (community) {
         m_templates.addControls(*block, s);
-      } else if (!controlEnabled(s) || (home && !controlEnabled(setting("control_center.home_right")))) {
+      } else if (!enabled || (home && !controlEnabled(setting("control_center.home_right")))) {
         if (!s.placeholder()) {
           block->addChild(
               text(i18n::tr("settings.controls.unused"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
@@ -239,6 +241,14 @@ namespace pollen {
         m_templates.addBuiltinControls(*block, s, [this, &s](StringList next) { change(s, std::move(next)); });
       } else if (home) {
         m_host.addHomeLayout(*block, s);
+      } else if (s.id == kNotificationFilters) {
+        notifications::addControls(
+            *block, m_page.dialogs, *m_page.model.state.find(s.id), [this, &s](NotificationFilters next) {
+              if (controlEnabled(s)) {
+                change(s, std::move(next));
+              }
+            }
+        );
       } else if (s.id == kEnvironment) {
         environment::addControls(*block, m_page.dialogs, *m_page.model.state.find(s.id), [this, &s](VariableMap next) {
           if (controlEnabled(s)) {

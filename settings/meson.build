@@ -33,6 +33,7 @@ _settings_model = static_library('settings-model',
   'src/features/time/timedate.cpp',
   'src/features/users/accounts.cpp',
   'src/catalog/value_codec.cpp', 'src/backends/config_document.cpp',
+  'src/backends/desktop/notification_filters.cpp', 'src/features/notifications/rules.cpp',
   'src/backends/desktop/store.cpp', 'src/backends/desktop/bars.cpp', 'src/backends/desktop/bar_value.cpp',
   'src/backends/umbriel/store.cpp', 'src/backends/umbriel/document.cpp',
   'src/backends/umbriel/keybind_codec.cpp', 'src/backends/umbriel/collection_codec.cpp',
@@ -46,6 +47,7 @@ _settings_model = static_library('settings-model',
 
 _settings_controls = files('src/dialogs/dialog.cpp', 'src/dialogs/dialogs.cpp',
   'src/ui/slider_control.cpp', 'src/ui/font_control.cpp', 'src/ui/display_map.cpp',
+  'src/features/notifications/view.cpp', 'src/features/notifications/editor.cpp',
   'src/ui/reorder_chip.cpp', 'src/features/apps/startup_view.cpp', 'src/features/environment/view.cpp',
   'src/app/navigation.cpp')
 

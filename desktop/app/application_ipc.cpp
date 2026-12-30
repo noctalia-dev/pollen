@@ -24,6 +24,7 @@
 #include "launcher/wallpaper_provider.h"
 #include "launcher/window_provider.h"
 #include "net/url_open.h"
+#include "notification/notification_display_name.h"
 #include "notification/notifications.h"
 #include "pipewire/pipewire_ipc.h"
 #include "pipewire/pipewire_service.h"
@@ -99,6 +100,20 @@ void Application::initIpc() {
   m_ipcService.bind(pollen::desktop::cli::msg::logLevelGet, [](const IpcService::Args&) -> IpcService::Result {
     return logLevelName(currentLogLevel());
   });
+
+  m_ipcService.bindRequest(
+      pollen::desktop::ipc::cmd::notificationSenders, [this](const nlohmann::json&) -> IpcService::Result {
+        pollen::desktop::ipc::NotificationSenders senders;
+        for (const auto& entry : m_notificationManager.history() | std::views::reverse) {
+          const auto& item = entry.notification;
+          const auto& id = item.desktopEntry && !item.desktopEntry->empty() ? *item.desktopEntry : item.appName;
+          if (!StringUtils::isBlank(id) && !senders.contains(id)) {
+            senders.emplace(id, item.appName.empty() ? id : notificationDisplayAppName(item));
+          }
+        }
+        return senders;
+      }
+  );
 
   auto applyNotificationDnd = [this](bool enabled) {
     if (m_notificationManager.doNotDisturb() == enabled) {

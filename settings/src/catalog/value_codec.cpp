@@ -160,6 +160,9 @@ namespace pollen {
     if (value.index() != field.initial.index() && !(field.rulePattern() && std::holds_alternative<StringList>(value))) {
       return {};
     }
+    if (const auto* filters = std::get_if<NotificationFilters>(&value)) {
+      return *filters;
+    }
     if (const auto* variables = std::get_if<VariableMap>(&value)) {
       if (environment::valid(*variables)) {
         return *variables;
@@ -245,6 +248,12 @@ namespace pollen {
   }
 
   std::optional<Value> displayValue(const Setting& field, const ConfigValue& value) {
+    if (field.id == kNotificationFilters) {
+      if (const auto* filters = std::get_if<NotificationFilters>(&value)) {
+        return *filters;
+      }
+      return {};
+    }
     if (field.id == kEnvironment) {
       if (const auto* variables = std::get_if<VariableMap>(&value); variables && environment::valid(*variables)) {
         return *variables;

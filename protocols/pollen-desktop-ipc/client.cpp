@@ -121,6 +121,12 @@ namespace pollen::desktop::ipc {
     return queryObject<RecordingInputs>(socket, {{"cmd", cmd::recordingInputs}}, deadline, "Invalid recording inputs");
   }
 
+  std::expected<NotificationSenders, std::string> notificationSenders(std::string_view socket, Deadline deadline) {
+    return queryObject<NotificationSenders>(
+        socket, {{"cmd", cmd::notificationSenders}}, deadline, "Invalid notification senders"
+    );
+  }
+
   std::expected<audio::Status, std::string> audioStatus(std::string_view socket, Deadline deadline) {
     return queryObject<audio::Status>(socket, {{"cmd", cmd::audioStatus}}, deadline, "Invalid audio status");
   }

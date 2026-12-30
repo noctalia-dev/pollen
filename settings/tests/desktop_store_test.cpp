@@ -1,6 +1,7 @@
 #include "backends/desktop/store.h"
 #include "catalog/catalog.h"
 #include "catalog/value_codec.h"
+#include "features/notifications/rules.h"
 #include "mock_desktop_server.h"
 #include "model/model.h"
 #include "pollen-desktop-ipc/client.h"
@@ -22,9 +23,74 @@ using pollen::desktop::Store;
 namespace {
   namespace ipc = pollen::desktop::ipc;
   namespace community = ipc::community;
+
+  void notificationPatterns() {
+    pollen::notifications::Draft draft({});
+    TEST_CHECK(draft.error());
+    draft.message = R"(C++ [build] (2.0)? $5 \\)";
+    TEST_CHECK(!draft.error());
+    const auto saved = draft.result({});
+    TEST_CHECK(saved.matchContent == R"(C\+\+ \[build\] \(2\.0\)\? \$5 \\\\)");
+    pollen::notifications::Draft reopened(saved);
+    TEST_CHECK(!reopened.regex && reopened.message == draft.message);
+    TEST_CHECK(reopened.result({saved}) == saved);
+    draft.message = "[";
+    TEST_CHECK(!draft.error());
+    draft.regex = true;
+    TEST_CHECK(draft.error());
+    draft.message = R"(meeting|call\s+started)";
+    TEST_CHECK(!draft.error());
+    const auto pattern = draft.result({saved});
+    TEST_CHECK(pattern.name != saved.name);
+    pollen::notifications::Draft advanced(pattern);
+    TEST_CHECK(advanced.regex && advanced.expanded && advanced.message == draft.message);
+    TEST_CHECK(advanced.result({}) == pattern);
+    for (const int ms : {0, 2500, 5000}) {
+      auto timed = saved;
+      timed.overrideDuration = ms;
+      pollen::notifications::Draft edit(timed);
+      TEST_CHECK(!edit.expanded && edit.result({}) == timed);
+      if (ms > 0) {
+        TEST_CHECK(edit.timedDuration == ms);
+      }
+    }
+  }
+
+  void notificationOverrides() {
+    MockDesktopServer server;
+    const auto& field = setting(pollen::kNotificationFilters);
+    auto& notification = server.base["notification"];
+    notification["filter"] =
+        json::parse(R"({"chat":{"match":"Chat","override_duration":5000,"allowed_urgencies":["critical"]}})");
+    const auto original = notification;
+    Store store(server.socketPath);
+    Model model;
+    TEST_CHECK(store.load(model));
+    auto rules = std::get<pollen::NotificationFilters>(model.get(field));
+    TEST_CHECK(rules.size() == 1 && rules.front().overrideDuration == 5000);
+    rules.front().enabled = false;
+    rules.insert(rules.begin(), {.name = "quiet", .matchContent = "Music", .playSound = false, .overrideDuration = 0});
+    TEST_CHECK(model.set(field, rules) && store.save(model));
+    TEST_CHECK(server.overrides["notification"]["filter"]["chat"] == json({{"enabled", false}}));
+    TEST_CHECK(store.load(model) && model.get(field) == pollen::Value{rules});
+    rules.front().overrideDuration.reset();
+    std::ranges::reverse(rules);
+    TEST_CHECK(model.set(field, rules) && store.save(model));
+    TEST_CHECK(store.load(model) && model.get(field) == pollen::Value{rules});
+    rules.pop_back();
+    TEST_CHECK(model.set(field, rules) && store.save(model));
+    TEST_CHECK(!server.overrides["notification"]["filter"].contains("quiet"));
+    TEST_CHECK(!server.overrides["notification"].contains("filter_order"));
+    model.resetField(field);
+    TEST_CHECK(store.save(model));
+    TEST_CHECK(server.effective()["notification"] == original);
+    TEST_CHECK(server.base["notification"] == original);
+  }
 } // namespace
 
 int main() {
+  notificationPatterns();
+  notificationOverrides();
   MockDesktopServer server;
   Store store(server.socketPath);
   Model model;
@@ -371,7 +437,7 @@ int main() {
     const auto field = [](std::string_view key) -> const pollen::Setting& {
       return setting("plugin_settings.pollen/translator." + std::string(key));
     };
-    const auto saved = [&]() -> const json& { return server.overrides.at("plugin_settings"); };
+    const auto saved = [&] -> const json& { return server.overrides.at("plugin_settings"); };
     TEST_CHECK(!model.isVisible(field("deepl_api_key")) && !model.changed(field("debounce")));
     TEST_CHECK(model.get(field("debounce")) == pollen::Value{200} && field("color").inheritsFrom.empty());
     TEST_CHECK(!model.set(field("provider"), std::string("bing")) && !model.set(field("debounce"), 901));

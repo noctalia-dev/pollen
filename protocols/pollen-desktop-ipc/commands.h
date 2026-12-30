@@ -34,6 +34,7 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view replayStop = "replay-stop";
   inline constexpr std::string_view replayToggle = "replay-toggle";
   inline constexpr std::string_view recordingInputs = "recording-inputs";
+  inline constexpr std::string_view notificationSenders = "notification-senders";
   inline constexpr std::string_view audioStatus = "audio-status";
   inline constexpr std::string_view audioAction = "audio-action";
   inline constexpr std::string_view effectsProfileSet = "effects-profile-set";

@@ -6,6 +6,53 @@
     "close": "Close"
   },
   "settings": {
+    "filters": {
+      "add": "Add filter",
+      "edit": "Edit filter",
+      "remove": "Remove filter",
+      "restore": "Restore from config.toml",
+      "from-file": "{action} · From config.toml",
+      "order": "Only the first matching filter applies. Move more specific filters to the top.",
+      "app": "App name",
+      "any": "Any app",
+      "recent": "Recent apps",
+      "empty": "No apps in notification history yet. You can type an app name.",
+      "unavailable": "Couldn’t load recent apps from Pollen Desktop. You can type an app name.",
+      "search": "Search apps from notification history",
+      "contains": "Title or message contains",
+      "pattern": "Title or message matches",
+      "example": "For example, now playing",
+      "required": "Enter an app name, words to look for, or both.",
+      "hint": "This applies to all notifications from this app.",
+      "both": "Both the app and the text must match.",
+      "across-apps": "This applies to matching notifications from any app.",
+      "invalid": "Check the regular expression for errors.",
+      "match": "{app} · “{words}”",
+      "match-regex": "{app} · /{words}/",
+      "action": "What should happen?",
+      "mute": "Mute sound",
+      "mute-hint": "Show a silent pop-up",
+      "history": "History only",
+      "history-hint": "Skip the pop-up and sound",
+      "block": "Block",
+      "block-hint": "Skip pop-ups and history",
+      "allow": "Always show",
+      "allow-hint": "Even in Do Not Disturb",
+      "custom": "Custom behavior",
+      "regex": "Use a regular expression",
+      "popup": "Show a pop-up",
+      "keep": "Keep in history",
+      "sound": "Allow sound",
+      "dnd": "Show during Do Not Disturb",
+      "duration": "Pop-up duration",
+      "app-duration": "App default",
+      "inherit": "From config.toml",
+      "timed": "Custom",
+      "persistent": "Until dismissed",
+      "timed-summary": "{action} · {seconds} s",
+      "persistent-summary": "{action} · Until dismissed",
+      "permanent": "Let the app keep the pop-up open"
+    },
     "welcome": {
       "title": "Welcome to Pollen",
       "intro": "Let’s make this desktop yours.",
@@ -2882,6 +2929,10 @@
         }
       },
       "notification": {
+        "filter": {
+          "description": "Choose how to handle notifications from an app or about a topic.",
+          "label": "Notification filters"
+        },
         "enable-daemon": {
           "description": "Receive and display desktop notifications.",
           "label": "Enable notification daemon"

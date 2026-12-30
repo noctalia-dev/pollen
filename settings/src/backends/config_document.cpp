@@ -1,5 +1,7 @@
 #include "backends/config_document.h"
 
+#include "backends/desktop/notification_filters.h"
+
 namespace pollen {
   using nlohmann::json;
 
@@ -22,7 +24,16 @@ namespace pollen {
   }
 
   json encode(const ConfigValue& value) {
-    return std::visit([](const auto& item) -> json { return item; }, value);
+    return std::visit(
+        [](const auto& item) -> json {
+          if constexpr (std::is_same_v<std::decay_t<decltype(item)>, NotificationFilters>) {
+            return desktop::filterTable(item);
+          } else {
+            return item;
+          }
+        },
+        value
+    );
   }
 
   void patch(json& table, std::string_view path, const json& value) {

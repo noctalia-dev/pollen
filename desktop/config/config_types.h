@@ -24,6 +24,7 @@
 #include "core/input/key_chord.h"
 #include "core/input/keybind_action.h"
 #include "pollen-desktop-ipc/lock_appearance.h"
+#include "pollen-desktop-ipc/notification_filters.h"
 #include "render/text/text_font.h"
 #include "system/sysmon_threshold_profile.h"
 #include "ui/style.h"
@@ -104,24 +105,7 @@ struct IdleBehaviorConfig {
   bool operator==(const IdleBehaviorConfig&) const = default;
 };
 
-struct NotificationFilterConfig {
-  std::string name;
-  bool enabled = true;
-  /// Case-insensitive token matched against app name (exact/substring), desktop entry, or category.
-  std::string match;
-  /// Optional regular expression matched against the notification summary or body.
-  std::string matchContent;
-  bool showToast = true;
-  bool saveHistory = true;
-  bool playSound = true;
-  bool bypassDnd = false;
-  bool allowPermanent = true;
-  std::optional<std::int32_t> overrideDuration;
-  /// Empty = allow low, normal, and critical. Otherwise only listed urgencies pass this filter.
-  std::vector<std::string> allowedUrgencies;
-
-  bool operator==(const NotificationFilterConfig&) const = default;
-};
+using NotificationFilterConfig = pollen::desktop::ipc::notifications::Filter;
 
 struct IdleConfig {
   std::vector<IdleBehaviorConfig> behaviors;

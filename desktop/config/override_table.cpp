@@ -8,6 +8,7 @@
 #include <type_traits>
 
 namespace pollen::desktop::config {
+  namespace notify = pollen::desktop::ipc::notifications;
 
   namespace {
 
@@ -197,34 +198,34 @@ namespace pollen::desktop::config {
                 continue;
               }
               toml::table row;
-              row.insert_or_assign("enabled", item.enabled);
+              row.insert_or_assign(notify::kEnabled, item.enabled);
               if (!item.match.empty()) {
-                row.insert_or_assign("match", item.match);
+                row.insert_or_assign(notify::kMatch, item.match);
               }
               if (!item.matchContent.empty()) {
-                row.insert_or_assign("match_content", item.matchContent);
+                row.insert_or_assign(notify::kMatchContent, item.matchContent);
               }
-              row.insert_or_assign("show_toast", item.showToast);
-              row.insert_or_assign("save_history", item.saveHistory);
-              row.insert_or_assign("play_sound", item.playSound);
-              row.insert_or_assign("bypass_dnd", item.bypassDnd);
-              row.insert_or_assign("allow_permanent", item.allowPermanent);
+              row.insert_or_assign(notify::kShowToast, item.showToast);
+              row.insert_or_assign(notify::kSaveHistory, item.saveHistory);
+              row.insert_or_assign(notify::kPlaySound, item.playSound);
+              row.insert_or_assign(notify::kBypassDnd, item.bypassDnd);
+              row.insert_or_assign(notify::kAllowPermanent, item.allowPermanent);
               if (item.overrideDuration.has_value()) {
-                row.insert_or_assign("override_duration", static_cast<std::int64_t>(*item.overrideDuration));
+                row.insert_or_assign(notify::kOverrideDuration, static_cast<std::int64_t>(*item.overrideDuration));
               }
               if (!item.allowedUrgencies.empty()) {
                 toml::array urgencies;
                 for (const auto& urgency : item.allowedUrgencies) {
                   urgencies.push_back(urgency);
                 }
-                row.insert_or_assign("allowed_urgencies", std::move(urgencies));
+                row.insert_or_assign(notify::kAllowedUrgencies, std::move(urgencies));
               }
               filterTable.insert_or_assign(item.name, std::move(row));
               filterOrder.push_back(item.name);
             }
             table.insert_or_assign(key, std::move(filterTable));
-            if (key == "filter") {
-              table.insert_or_assign("filter_order", std::move(filterOrder));
+            if (key == notify::kFilter) {
+              table.insert_or_assign(notify::kFilterOrder, std::move(filterOrder));
             }
           } else if constexpr (std::is_same_v<T, std::vector<KeyChord>>) {
             toml::array array;

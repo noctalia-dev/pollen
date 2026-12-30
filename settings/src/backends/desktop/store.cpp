@@ -2,6 +2,7 @@
 
 #include "backends/config_document.h"
 #include "backends/desktop/bars.h"
+#include "backends/desktop/notification_filters.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/client.h"
@@ -139,6 +140,20 @@ namespace pollen::desktop {
 
     void loadField(Model& model, const Setting& field, const Store::Snapshot& snapshot) {
       const auto& saved = atPath(snapshot.overrides, field.id);
+      if (field.id == kNotificationFilters) {
+        try {
+          const bool overridden = !saved.is_null() || !atPath(snapshot.overrides, kFilterOrder).is_null();
+          auto effective = readFilters(snapshot.effective);
+          if (overridden) {
+            model.state.load(field.id, readFilters(snapshot.base), std::move(effective));
+          } else {
+            model.state.load(field.id, std::move(effective), std::nullopt);
+          }
+        } catch (const Json::exception&) {
+          model.state.markUnsupported(field.id);
+        }
+        return;
+      }
       const auto& effective = atPath(snapshot.effective, field.id);
       auto inherited = readValue(field.id, saved.is_null() ? effective : atPath(snapshot.base, field.id));
       auto local = readValue(field.id, saved.is_null() ? saved : effective);
@@ -275,6 +290,14 @@ namespace pollen::desktop {
           }
           auto pending = Json::object();
           for (const auto& [key, value] : edits) {
+            if (key == kNotificationFilters) {
+              const auto& inherited = model.state.find(key)->inherited;
+              if (!inherited) {
+                return std::unexpected("Notification filters have not been loaded");
+              }
+              appendFilterEdits(pending, value, std::get<NotificationFilters>(*inherited));
+              continue;
+            }
             pending[key] = value ? writeValue(key, *value, atPath(m_snapshot.effective, key)) : Json(nullptr);
           }
           if (model.barsPending()) {
@@ -313,6 +336,10 @@ namespace pollen::desktop {
               }
             }
             if (!next.is_null()) {
+              // Object writes merge. Replace the override table to drop removed rules and cleared fields.
+              if (key == kNotificationFilters && !live.is_null()) {
+                unset.push_back(key);
+              }
               set[key] = std::move(next);
             } else {
               unset.push_back(key);
@@ -360,6 +387,10 @@ namespace pollen::desktop {
           for (const auto& [key, _] : edits) {
             if (key == "plugins.source") {
               ++m_pluginSourceRevision;
+            }
+            if (key == kNotificationFilters) {
+              patch(m_snapshot.overrides, kFilterOrder, atPath(current->overrides, kFilterOrder));
+              patch(m_snapshot.effective, kFilterOrder, atPath(current->effective, kFilterOrder));
             }
             patch(m_snapshot.overrides, key, atPath(current->overrides, key));
             patch(m_snapshot.effective, key, atPath(current->effective, key));

@@ -14,6 +14,7 @@
 #include <vector>
 
 namespace pollen::desktop::config::schema {
+  namespace notify = pollen::desktop::ipc::notifications;
 
   namespace {
     const Schema<OsdKindsConfig>& osdKindsSchema() {
@@ -65,7 +66,7 @@ namespace pollen::desktop::config::schema {
   namespace {
     const Schema<NotificationFilterConfig>& notificationFilterSchema() {
       static const Schema<NotificationFilterConfig> s = {
-          field(&NotificationFilterConfig::enabled, "enabled"),
+          field(&NotificationFilterConfig::enabled, notify::kEnabled),
           custom<NotificationFilterConfig>(
               "matches",
               [](const toml::table& tbl, NotificationFilterConfig& out, std::string_view parentPath,
@@ -88,21 +89,22 @@ namespace pollen::desktop::config::schema {
               },
               [](toml::table&, const NotificationFilterConfig&) {}
           ),
-          field(&NotificationFilterConfig::match, "match"),
-          field(&NotificationFilterConfig::matchContent, "match_content"),
-          field(&NotificationFilterConfig::showToast, "show_toast"),
-          field(&NotificationFilterConfig::saveHistory, "save_history"),
-          field(&NotificationFilterConfig::playSound, "play_sound"),
-          field(&NotificationFilterConfig::bypassDnd, "bypass_dnd"),
-          field(&NotificationFilterConfig::allowPermanent, "allow_permanent"),
-          field(&NotificationFilterConfig::overrideDuration, "override_duration"),
-          field(&NotificationFilterConfig::allowedUrgencies, "allowed_urgencies"),
+          field(&NotificationFilterConfig::match, notify::kMatch),
+          field(&NotificationFilterConfig::matchContent, notify::kMatchContent),
+          field(&NotificationFilterConfig::showToast, notify::kShowToast),
+          field(&NotificationFilterConfig::saveHistory, notify::kSaveHistory),
+          field(&NotificationFilterConfig::playSound, notify::kPlaySound),
+          field(&NotificationFilterConfig::bypassDnd, notify::kBypassDnd),
+          field(&NotificationFilterConfig::allowPermanent, notify::kAllowPermanent),
+          field(&NotificationFilterConfig::overrideDuration, notify::kOverrideDuration),
+          field(&NotificationFilterConfig::allowedUrgencies, notify::kAllowedUrgencies),
           custom<NotificationFilterConfig>(
               "allow_critical", [](const toml::table&, NotificationFilterConfig&, std::string_view, Diagnostics&) {},
               [](toml::table&, const NotificationFilterConfig&) {}
           ),
           finalize<NotificationFilterConfig>([](NotificationFilterConfig& filter, std::string_view, Diagnostics&) {
-            filter.match = normalizeNotificationMatchToken(filter.match);
+            // Preserve the spelling in Settings. NotificationManager normalizes matches at dispatch setup.
+            filter.match = StringUtils::trim(filter.match);
             filter.allowedUrgencies = normalizeFilterAllowedUrgencyStrings(filter.allowedUrgencies);
           }),
       };
@@ -164,7 +166,7 @@ namespace pollen::desktop::config::schema {
             [](toml::table&, const NotificationConfig&) {}
         ),
         custom<NotificationConfig>(
-            "filter_order", [](const toml::table&, NotificationConfig&, std::string_view, Diagnostics&) {},
+            notify::kFilterOrder, [](const toml::table&, NotificationConfig&, std::string_view, Diagnostics&) {},
             [](toml::table& tbl, const NotificationConfig& in) {
               toml::array order;
               for (const auto& filter : in.filters) {
@@ -173,21 +175,21 @@ namespace pollen::desktop::config::schema {
                 }
               }
               if (!order.empty()) {
-                tbl.insert_or_assign("filter_order", std::move(order));
+                tbl.insert_or_assign(notify::kFilterOrder, std::move(order));
               }
             }
         ),
         namedMap<NotificationConfig, NotificationFilterConfig>(
-            &NotificationConfig::filters, "filter", notificationFilterSchema(),
+            &NotificationConfig::filters, notify::kFilter, notificationFilterSchema(),
             [](NotificationFilterConfig& filter, std::string_view name) { filter.name = std::string(name); },
             [](const NotificationFilterConfig& filter) { return filter.name; }
         ),
         custom<NotificationConfig>(
             "",
             [](const toml::table& tbl, NotificationConfig& out, std::string_view parentPath, Diagnostics& diag) {
-              if (const auto* arr = tbl["allowed_urgencies"].as_array()) {
+              if (const auto* arr = tbl[notify::kAllowedUrgencies].as_array()) {
                 const std::vector<std::string> global = normalizeFilterAllowedUrgencyStrings(
-                    readStringArray(*arr, joinPath(parentPath, "allowed_urgencies"), diag)
+                    readStringArray(*arr, joinPath(parentPath, notify::kAllowedUrgencies), diag)
                 );
                 if (!global.empty()) {
                   for (auto& filter : out.filters) {
@@ -197,12 +199,12 @@ namespace pollen::desktop::config::schema {
                   }
                 }
               } else {
-                warnWrongType(tbl, "allowed_urgencies", parentPath, diag, "an array of strings");
+                warnWrongType(tbl, notify::kAllowedUrgencies, parentPath, diag, "an array of strings");
               }
 
-              const auto* orderArr = tbl["filter_order"].as_array();
+              const auto* orderArr = tbl[notify::kFilterOrder].as_array();
               if (orderArr == nullptr) {
-                warnWrongType(tbl, "filter_order", parentPath, diag, "an array of strings");
+                warnWrongType(tbl, notify::kFilterOrder, parentPath, diag, "an array of strings");
               }
               if (orderArr == nullptr || out.filters.empty()) {
                 normalizeNotificationFilterNames(out.filters);
@@ -220,7 +222,7 @@ namespace pollen::desktop::config::schema {
               std::vector<NotificationFilterConfig> ordered;
               ordered.reserve(byName.size());
               std::unordered_set<std::string> placed;
-              for (const auto& name : readStringArray(*orderArr, joinPath(parentPath, "filter_order"), diag)) {
+              for (const auto& name : readStringArray(*orderArr, joinPath(parentPath, notify::kFilterOrder), diag)) {
                 const auto it = byName.find(name);
                 if (it == byName.end()) {
                   continue;

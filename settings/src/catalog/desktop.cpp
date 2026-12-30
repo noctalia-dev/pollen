@@ -353,6 +353,9 @@ namespace pollen {
               )
                   .desktopChoices()
                   .asEssential(),
+              Setting(kNotificationFilters, "notifications", "alerts", O::Shell, Control::List, NotificationFilters{})
+                  .effect(Effect::Rebuild)
+                  .asEssential(),
               showOn("notification.", "alerts"),
               shownDisplays("notification.", "alerts"),
               range("notification.scale", "notifications", "alerts", O::Shell, 100, 50, 250, 5, "%").desktopPercent(),

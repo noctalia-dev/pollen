@@ -561,6 +561,19 @@ int main(int argc, char** argv) {
         value = field.choices[pass];
       } else if (pass >= 2) {
         continue;
+      } else if (field.id == kNotificationFilters) {
+        NotificationFilters rules;
+        if (pass == 0) {
+          rules.push_back({.name = "zoom", .match = "Zoom", .matchContent = "meeting", .playSound = false});
+          rules.push_back(
+              {.name = "chat",
+               .match = "chat",
+               .showToast = false,
+               .overrideDuration = 5000,
+               .allowedUrgencies = {"normal"}}
+          );
+        }
+        value = std::move(rules);
       } else if (std::holds_alternative<bool>(field.initial)) {
         value = pass == 0;
       } else if (std::holds_alternative<int>(field.initial)) {

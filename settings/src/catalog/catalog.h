@@ -1,6 +1,7 @@
 #pragma once
 
 #include "features/keybinds/keybinds.h"
+#include "pollen-desktop-ipc/notification_filters.h"
 
 #include <cstdint>
 #include <map>
@@ -17,12 +18,14 @@ namespace pollen {
   using VariableMap = std::map<std::string, std::string, std::less<>>;
   struct Terminal {};
   using Association = std::variant<StringList, Terminal>;
-  using Value = std::variant<bool, int, std::string, StringList, std::optional<int>, VariableMap>;
+  using NotificationFilters = desktop::ipc::notifications::Filters;
+  using Value = std::variant<bool, int, std::string, StringList, std::optional<int>, VariableMap, NotificationFilters>;
   using Values = std::map<std::string, Value, std::less<>>;
 
   // Preserve exact config numbers even when the control displays a rounded percentage.
   using NumberList = std::vector<double>;
-  using ConfigValue = std::variant<bool, int, double, std::string, StringList, NumberList, VariableMap>;
+  using ConfigValue =
+      std::variant<bool, int, double, std::string, StringList, NumberList, VariableMap, NotificationFilters>;
 
   enum class Control {
     Toggle,
@@ -110,6 +113,7 @@ namespace pollen {
 
   inline constexpr auto kRegionTimePage = "region-time";
   inline constexpr auto kAutostart = "general.autostart";
+  inline constexpr auto kNotificationFilters = "notification.filter";
   inline constexpr auto kEnvironment = "environment";
   enum class UmbrielFields { None, Some, All };
   // A page that replaces the settings list with its own view.
