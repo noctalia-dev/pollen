@@ -29,7 +29,9 @@ namespace greeter::manager {
     [[noreturn]] void launchError(const char* operation, const char* subject = nullptr, int status = 126) {
       const char* reason = std::strerror(errno);
       if (subject) {
-        std::println(stderr, "pollen-login: cannot {} {:?}: {}", operation, std::string_view(subject), reason);
+        // GCC 14 has no std::format debug presentation ({:?}).
+        g_autofree char* escaped = g_strescape(subject, nullptr);
+        std::fprintf(stderr, "pollen-login: cannot %s \"%s\": %s\n", operation, escaped, reason);
       } else {
         std::fprintf(stderr, "pollen-login: cannot %s: %s\n", operation, reason);
       }
