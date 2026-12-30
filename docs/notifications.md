@@ -38,12 +38,14 @@ Pop-ups appear on every display. To change that, open **Settings → Desktop →
 3. Choose **Mute sound** for a silent pop-up, **History only** to read messages later or **Block** to skip both pop-ups and history.
 4. Select **Add**.
 
+To match a pattern, click the `.*` button at the right of the message field (**Use a regular expression**). For example, `meeting|call` matches either word. Click the button again to return to plain text.
+
 Only the first matching filter applies. Use the arrows to move specific filters above general ones. You can turn a filter off temporarily with its switch.
 
 ## Set how long a pop-up stays visible
 
 Edit a filter that shows pop-ups. Under **Pop-up duration**, keep **App default**, choose **Custom** and enter a time in seconds, or choose **Until dismissed**. Select **Apply**.
 
-If you only want to change the duration, select **Show more**, turn on **Allow sound** and leave **Show during Do Not Disturb** off. You can also enable **Use a regular expression** here to match a pattern instead of ordinary text.
+If you only want to change the duration, select **Show more** and turn off both **Mute sound** and **Always show**.
 
 For a quieter desktop overall, [change which actions make a sound](sound.md#turn-off-desktop-sounds).

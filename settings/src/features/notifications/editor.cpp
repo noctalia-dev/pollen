@@ -150,30 +150,79 @@ namespace pollen::notifications {
         form.addChild(std::move(details));
         return;
       }
-      const auto option = [&](const char* title, bool& value) {
+      const auto option = [&](const char* title, bool& value, bool inverted = false) {
         auto line = row();
         auto label = text(i18n::tr(title));
         label->setFlexGrow(1);
         line->addChild(std::move(label));
-        auto control = ui::toggle({.checkedImmediate = value, .onChange = [draft, &value, &dialogs, title](bool next) {
-                                     value = next;
-                                     dialogs.rebuild(title);
-                                   }});
-        control->setTabFocusKey(title);
+        const auto focusKey = std::string(title) + ".toggle";
+        auto control = ui::toggle({
+            .checkedImmediate = inverted ? !value : value,
+            .onChange = [draft, &value, &dialogs, focusKey, inverted](bool next) {
+              value = inverted ? !next : next;
+              dialogs.rebuild(focusKey);
+            },
+        });
+        control->setTabFocusKey(focusKey);
         line->addChild(std::move(control));
         details->addChild(std::move(line));
       };
-      option("settings.filters.regex", draft->regex);
       option("settings.filters.popup", draft->filter.showToast);
       option("settings.filters.keep", draft->filter.saveHistory);
       if (draft->filter.showToast) {
-        option("settings.filters.sound", draft->filter.playSound);
-        option("settings.filters.dnd", draft->filter.bypassDnd);
+        option("settings.filters.mute", draft->filter.playSound, /*inverted=*/true);
+        option("settings.filters.allow", draft->filter.bypassDnd);
         if (!draft->filter.overrideDuration) {
           option("settings.filters.permanent", draft->filter.allowPermanent);
         }
       }
       form.addChild(std::move(details));
+    }
+
+    void addMessageField(Flex& words, const std::shared_ptr<Draft>& draft, const std::function<void()>& validate) {
+      auto title = text({});
+      auto line = ui::row({.align = FlexAlign::Center, .paddingH = Style::spaceXs, .styleRadius = Style::radiusMd});
+      const auto focus = [frame = line.get()](bool focused) {
+        frame->setFill(colorSpecFromRole(focused ? ColorRole::Surface : ColorRole::SurfaceContainer));
+        frame->setBorder(
+            focused ? focusRingColorSpec() : colorSpecFromRole(ColorRole::OutlineVariant),
+            focused                            ? Style::focusRingWidth
+                : Style::inputBordersEnabled() ? Style::borderWidth
+                                               : 0.F
+        );
+      };
+      focus(false);
+      auto field = ui::input({
+          .value = draft->message,
+          .horizontalPadding = Style::spaceSm,
+          .frameVisible = false,
+          .flexGrow = 1,
+          .onChange = [draft, validate](const auto& value) {
+            draft->message = value;
+            validate();
+          },
+      });
+      field->inputArea()->setTabFocusKey("filters.message");
+      field->setOnFocusGain([focus] { focus(true); });
+      field->setOnFocusLoss([focus] { focus(false); });
+      auto regex = button({}, "regex", {}, ButtonVariant::Ghost, Style::controlHeightSm);
+      regex->inputArea()->setTabFocusKey("filters.regex");
+      regex->setTooltip(i18n::tr("settings.filters.regex"));
+      const auto update = [toggle = regex.get(), label = title.get(), input = field.get()](bool active) {
+        toggle->setSelected(active);
+        label->setText(i18n::tr(active ? "settings.filters.pattern" : "settings.filters.contains"));
+        input->setPlaceholder(i18n::tr(active ? "settings.filters.regex-example" : "settings.filters.example"));
+      };
+      update(draft->regex);
+      regex->setOnClick([draft, update, validate] {
+        draft->regex = !draft->regex;
+        update(draft->regex);
+        validate();
+      });
+      line->addChild(std::move(field));
+      line->addChild(std::move(regex));
+      words.addChild(std::move(title));
+      words.addChild(std::move(line));
     }
 
     void buildEditor(
@@ -191,7 +240,10 @@ namespace pollen::notifications {
             : draft->message.empty()                                    ? "settings.filters.hint"
                                                                         : "settings.filters.both";
         label->setText(i18n::tr(error ? error : hintKey));
-        label->setColor(colorSpecFromRole(error && draft->regex ? ColorRole::Error : ColorRole::OnSurfaceVariant));
+        label->setColor(colorSpecFromRole(
+            error && draft->regex && !StringUtils::isBlank(draft->message) ? ColorRole::Error
+                                                                           : ColorRole::OnSurfaceVariant
+        ));
       };
       validate();
       auto source = column(Style::spaceXs);
@@ -239,19 +291,7 @@ namespace pollen::notifications {
       source->addChild(std::move(line));
       form.addChild(std::move(source));
       auto words = column(Style::spaceXs);
-      words->addChild(text(i18n::tr(draft->regex ? "settings.filters.pattern" : "settings.filters.contains")));
-      words->addChild(
-          ui::input({
-              .value = draft->message,
-              .placeholder = i18n::tr("settings.filters.example"),
-              .onChange =
-                  [draft, validate](const auto& value) {
-                    draft->message = value;
-                    validate();
-                  },
-              .configure = [](Input& field) { field.inputArea()->setTabFocusKey("filters.message"); },
-          })
-      );
+      addMessageField(*words, draft, validate);
       words->addChild(std::move(hint));
       form.addChild(std::move(words));
       addChoices(form, dialogs, draft);

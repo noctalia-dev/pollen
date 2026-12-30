@@ -43,7 +43,7 @@ namespace {
     const auto pattern = draft.result({saved});
     TEST_CHECK(pattern.name != saved.name);
     pollen::notifications::Draft advanced(pattern);
-    TEST_CHECK(advanced.regex && advanced.expanded && advanced.message == draft.message);
+    TEST_CHECK(advanced.regex && !advanced.expanded && advanced.message == draft.message);
     TEST_CHECK(advanced.result({}) == pattern);
     for (const int ms : {0, 2500, 5000}) {
       auto timed = saved;

@@ -53,8 +53,7 @@ namespace pollen::notifications {
     if (filter.overrideDuration.value_or(0) > 0) {
       timedDuration = *filter.overrideDuration;
     }
-    expanded = regex
-        || (filter.showToast && !filter.overrideDuration && !filter.allowPermanent)
+    expanded = (filter.showToast && !filter.overrideDuration && !filter.allowPermanent)
         || std::ranges::none_of(actions, [&](const auto& action) { return action.matches(filter); });
   }
 
