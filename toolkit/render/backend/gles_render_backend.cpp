@@ -252,6 +252,13 @@ void main() {
     bool isReady() const noexcept override { return m_surface != EGL_NO_SURFACE; }
     EGLSurface eglSurface() const noexcept { return m_surface; }
 
+    bool queryDrawableSize(EGLint& width, EGLint& height) const {
+      return eglQuerySurface(m_display, m_surface, EGL_WIDTH, &width) == EGL_TRUE
+          && eglQuerySurface(m_display, m_surface, EGL_HEIGHT, &height) == EGL_TRUE
+          && width > 0
+          && height > 0;
+    }
+
     // Call with this surface current, before drawing. NVIDIA's egl-wayland 1.x applies a resize at once only to
     // the current surface; any other surface keeps its old buffer for the next frame. Repeating the resize here
     // applies it in time, and changes nothing where the first call already took effect.
@@ -405,12 +412,19 @@ bool GlesRenderBackend::beginFrame(RenderTarget& target, FrameBeginInfo* outInfo
   auto& surface = glesSurfaceTarget(target);
   EGLint drawableWidth = 0;
   EGLint drawableHeight = 0;
-  if (eglQuerySurface(m_display, surface.eglSurface(), EGL_WIDTH, &drawableWidth) != EGL_TRUE
-      || eglQuerySurface(m_display, surface.eglSurface(), EGL_HEIGHT, &drawableHeight) != EGL_TRUE
-      || drawableWidth <= 0
-      || drawableHeight <= 0) {
+  if (!surface.queryDrawableSize(drawableWidth, drawableHeight)) {
     kLog.warn("eglQuerySurface failed in beginFrame ({}); skipping frame", eglErrorDetail(eglGetError()));
     return false;
+  }
+  if (static_cast<std::uint32_t>(drawableWidth) != target.bufferWidth()
+      || static_cast<std::uint32_t>(drawableHeight) != target.bufferHeight()) {
+    // Mesa can defer a resize until the first draw. A zero mask touches no pixels but lets
+    // Mesa acquire the buffer before we set the viewport. Other drivers may keep the old size.
+    glClear(0);
+    if (!surface.queryDrawableSize(drawableWidth, drawableHeight)) {
+      kLog.warn("eglQuerySurface failed after resize ({}); skipping frame", eglErrorDetail(eglGetError()));
+      return false;
+    }
   }
 
   EGLint bufferAge = 0;
@@ -456,10 +470,7 @@ bool GlesRenderBackend::endFrame(RenderTarget& target, std::span<const RenderSci
   // wl_egl_window resize lands after the back buffer was taken; the requested size cannot vouch for it.
   EGLint drawableWidth = 0;
   EGLint drawableHeight = 0;
-  if (eglQuerySurface(m_display, surface.eglSurface(), EGL_WIDTH, &drawableWidth) != EGL_TRUE
-      || eglQuerySurface(m_display, surface.eglSurface(), EGL_HEIGHT, &drawableHeight) != EGL_TRUE
-      || drawableWidth <= 0
-      || drawableHeight <= 0) {
+  if (!surface.queryDrawableSize(drawableWidth, drawableHeight)) {
     // Without the buffer's size the crop cannot be matched to it, and the previous crop may exceed a smaller buffer.
     kLog.warn("eglQuerySurface failed ({}); skipping frame", eglErrorDetail(eglGetError()));
     return false;
