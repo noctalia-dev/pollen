@@ -19,7 +19,6 @@ namespace ui {
         .value = props.value,
         .enabled = props.enabled,
         .controlHeight = height,
-        .wheelAdjustEnabled = false,
         .width = props.sliderWidth,
         .height = height,
         .flexGrow = stretch ? 1.F : 0.F,

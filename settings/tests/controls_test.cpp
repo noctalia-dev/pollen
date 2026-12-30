@@ -26,6 +26,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <wayland-client-protocol.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 using namespace pollen;
@@ -544,8 +545,16 @@ namespace {
       submit(input, bad);
       TEST_CHECK(input.invalid() && std::get<int>(model.get(field)) == 15 && commits == 1);
     }
-    slider.setValue(20);
-    TEST_CHECK(!input.invalid() && input.value() == "2.0");
+    // Two half-notches should commit a single step and replace the invalid edit.
+    const auto halfNotch = [&] {
+      return slider.inputArea()->dispatchAxis(
+          1, 1, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, -7.5, 0, -60, -0.5F
+      );
+    };
+    TEST_CHECK(halfNotch());
+    TEST_CHECK(input.invalid() && slider.value() == 15 && commits == 1);
+    TEST_CHECK(halfNotch());
+    TEST_CHECK(!input.invalid() && input.value() == "2.0" && slider.value() == 20 && commits == 2);
     model.selectMonitorScope("");
     TEST_CHECK(model.get(radius) == radius.initial && model.get(field) == Value{20});
     auto opacity = parts::sliderControl(model, setting("shell.material.background_opacity"), true, [] {});

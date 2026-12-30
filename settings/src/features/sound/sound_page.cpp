@@ -288,7 +288,6 @@ namespace pollen {
         .maxValue = 100,
         .step = 1,
         .value = endpoint.balance,
-        .wheelAdjustEnabled = false,
         .height = Style::controlHeightSm,
         .flexGrow = 1.F,
         .onValueChanged =
@@ -326,7 +325,6 @@ namespace pollen {
             .maxValue = 100,
             .step = 1,
             .value = static_cast<double>(std::min(percent, 100)),
-            .wheelAdjustEnabled = false,
             .height = Style::controlHeightSm,
             .flexGrow = 1.F,
             .onValueChanged =

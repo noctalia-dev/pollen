@@ -26,6 +26,8 @@ Each category opens on the settings most people need. Select a heading with a do
 
 Use the arrows at the top, your mouse’s **Back** and **Forward** buttons, or **Alt + Left** and **Alt + Right** to revisit pages.
 
+Hover over a slider and turn the mouse wheel to adjust it one step at a time. To scroll the page, start scrolling outside the slider.
+
 Settings picks up desktop, Umbriel and display changes while it is open. Finish editing a field, rule or shortcut and keep or discard pending display changes to see the latest values. If another app changed the same setting, choose **Discard** to load its value before editing again.
 
 If the desktop can’t save a change or reset, choose **Retry** to try again or **Discard** to reload the saved values. Other desktop settings stay read-only until you resolve the error.

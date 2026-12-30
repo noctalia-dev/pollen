@@ -71,7 +71,6 @@ namespace control_center {
          .trackHeight = kSliderTrackHeight * scale,
          .thumbSize = kSliderThumbSize * scale,
          .controlHeight = Style::controlHeightSm * scale,
-         .wheelAdjustEnabled = true,
          .flexGrow = 1.0F,
          .onValueChanged = std::move(onChange),
          .onDragEnd = std::move(onDragEnd)}
