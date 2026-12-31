@@ -17,7 +17,7 @@
 void DesktopWidgetsEditor::choosePath(const std::string& key, FileChooser::Options options) {
   openFileChooser(
       std::move(options),
-      [this, key, id = m_selectedWidgetId, profile = m_snapshot.activeProfile](FileChooser::Result result) {
+      [this, key, id = m_selectedWidgetId, profile = m_snapshot.activeProfile](const FileChooser::Result& result) {
         if (result.status == FileChooser::Status::Selected
             && m_selectedWidgetId == id
             && m_snapshot.activeProfile == profile) {
@@ -60,7 +60,7 @@ void DesktopWidgetsEditor::applySettingChange(
     const std::string& profile, const std::string& id, const std::string& key, WidgetSettingValue value,
     bool rebuildInspector
 ) {
-  deferEditorMutation([this, profile, id, key, value = std::move(value), rebuildInspector]() mutable {
+  deferEditorMutation([this, profile, id, key, value = std::move(value), rebuildInspector] mutable {
     auto found = m_snapshot.profiles.find(profile);
     if (found == m_snapshot.profiles.end()) {
       return;

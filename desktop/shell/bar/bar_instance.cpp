@@ -556,7 +556,7 @@ std::optional<BarSlide> BarInstance::panelSlide() const noexcept {
 bool BarInstance::pointerHideAllowed() const noexcept {
   return !m_context.desktopEditing()
       && barConfig.isAutoHideEnabled()
-      && !(barConfig.autoHide == BarAutoHide::Smart && m_smartPinnedVisible);
+      && (barConfig.autoHide != BarAutoHide::Smart || !m_smartPinnedVisible);
 }
 
 bool BarInstance::autoHideSuppressed() const {

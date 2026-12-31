@@ -10,7 +10,7 @@ namespace tray {
         .barPosition = bar.position, .inlineEntryGap = static_cast<float>(bar.widgetSpacing)
     };
 
-    const auto* group = [&]() -> const BarGroup* {
+    const auto* group = [&] -> const BarGroup* {
       for (const auto* lane : {&bar.startWidgets, &bar.centerWidgets, &bar.endWidgets}) {
         for (const auto& entry : *lane) {
           if (isGroupToken(entry)) {

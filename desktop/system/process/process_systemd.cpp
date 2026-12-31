@@ -3,6 +3,7 @@
 #include "system/process/process.h"
 #include "util/string_utils.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <charconv>
 #include <chrono>
@@ -164,12 +165,9 @@ namespace process {
 
   namespace app_scope {
     bool inDesktopService(std::string_view cgroup, unsigned int uid) {
-      for (const auto line : StringUtils::split(cgroup, '\n')) {
-        if (line.ends_with("/pollen-desktop.service") && cgroupIndicatesSystemdUserManager(line, uid)) {
-          return true;
-        }
-      }
-      return false;
+      return std::ranges::any_of(StringUtils::split(cgroup, '\n'), [uid](std::string_view line) {
+        return line.ends_with("/pollen-desktop.service") && cgroupIndicatesSystemdUserManager(line, uid);
+      });
     }
 
     bool inDesktopService() {

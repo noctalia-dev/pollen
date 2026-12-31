@@ -631,7 +631,7 @@ namespace scripting {
           error = pollen::desktop::ipc::community::kPluginCatalogChanged;
         }
         const bool wasEnabled = std::ranges::contains(m_config.config().plugins.enabled, id);
-        const auto failure = wasEnabled ? "plugins.update-failed.title" : "plugins.enable-failed.title";
+        const auto* const failure = wasEnabled ? "plugins.update-failed.title" : "plugins.enable-failed.title";
         if (ok) {
           kLog.info("enabling plugin '{}' (resolved + exported in {:.0F}ms)", id, elapsedMs);
           m_config.setPluginEnabled(id, true);

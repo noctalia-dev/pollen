@@ -399,7 +399,7 @@ namespace pollen {
       }
       addCard(*band, entry, width);
       if (!wide || second) {
-        grid->addChild(std::move(band));
+        grid->addChild(std::exchange(band, nullptr));
       }
     }
     if (band) {

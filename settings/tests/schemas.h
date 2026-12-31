@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <fstream>
+#include <print>
 
 namespace pollen {
   // The desktop settings these tests use. The values are examples and need not match the real defaults.
@@ -50,7 +51,7 @@ namespace pollen {
     loadDesktopSchema();
     const auto unknown = umbriel::applySchema(umbrielSchema());
     for (const auto& id : unknown) {
-      std::fprintf(stderr, "%s does not match Umbriel\n", id.c_str());
+      std::println(stderr, "{} does not match Umbriel", id);
     }
     TEST_CHECK(unknown.empty());
   }

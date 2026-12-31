@@ -41,7 +41,7 @@ namespace {
         ->addVTable(
             sdbus::registerMethod("GetSession").implementedAs([&](const std::string& id) {
               TEST_CHECK(id == "fixture");
-              return path;
+              return sdbus::ObjectPath{path};
             }),
             sdbus::registerProperty("InhibitDelayMaxUSec").withGetter([&] {
               if (limit == 0) {
@@ -173,7 +173,7 @@ namespace {
 int main(int argc, char**) {
   char dir[] = "/tmp/pollen-lock-XXXXXX";
   TEST_CHECK(mkdtemp(dir));
-  for (auto key :
+  for (const auto* key :
        {"HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "XDG_DATA_HOME",
         "XDG_CONFIG_DIRS"}) {
     TEST_CHECK(setenv(key, dir, 1) == 0);

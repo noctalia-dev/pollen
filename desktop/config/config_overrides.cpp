@@ -66,7 +66,7 @@ namespace {
   }
 
   void replaceBarTables(toml::table& target, const toml::table& source) {
-    for (const auto key : {"bar", "widget"}) {
+    for (const auto* const key : {"bar", "widget"}) {
       if (const auto* node = source.get(key)) {
         target.insert_or_assign(key, *node);
       } else {

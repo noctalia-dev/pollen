@@ -109,7 +109,7 @@ namespace xdpu::picker {
       : m_events({"theme"}, [this](std::string_view event, json&& data) {
           if (event == "theme") {
             if (auto theme = parseThemeEvent(data); theme && theme != m_last) {
-              m_last = std::move(theme);
+              m_last = theme;
               if (m_handler) {
                 m_handler(*m_last);
               }

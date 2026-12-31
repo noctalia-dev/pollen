@@ -69,7 +69,7 @@ public:
   [[nodiscard]] std::size_t activeProviderOption() const;
   void selectProviderOption(std::size_t index);
 
-  [[nodiscard]] std::vector<LauncherResult> filter(const std::vector<LauncherResult>& results, const Filter& by) const;
+  [[nodiscard]] std::vector<LauncherResult> filter(const std::vector<LauncherResult>& all, const Filter& by) const;
 
 private:
   void rebuildSlots(View defaultView);

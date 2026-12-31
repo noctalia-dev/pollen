@@ -938,7 +938,7 @@ void CalendarService::changeCredential(
             return;
           }
 
-          auto restored = [restoring = bool(old), done = std::move(done)](Status rollback) {
+          auto restored = [restoring = static_cast<bool>(old), done = std::move(done)](Status rollback) {
             const bool cleaned = rollback == Status::Success || (!restoring && rollback == Status::NotFound);
             done(cleaned ? Result::ConfigError : Result::CleanupError);
           };

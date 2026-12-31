@@ -149,7 +149,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildBarLabels(DesktopWidgetsEditor& 
       continue;
     }
     const auto& bar = instance->barConfig;
-    const auto scope = pollen::desktop::bar::hasMonitorLayout(bar) ? "bar-editor.local" : "bar-editor.shared";
+    const auto* const scope = pollen::desktop::bar::hasMonitorLayout(bar) ? "bar-editor.local" : "bar-editor.shared";
     auto badge = ui::row(
         {.paddingV = Style::spaceXs,
          .paddingH = Style::spaceMd,

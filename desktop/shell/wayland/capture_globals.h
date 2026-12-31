@@ -20,7 +20,7 @@ public:
 
   void onGlobal(wl_registry* registry, std::uint32_t name, std::string_view interface, std::uint32_t version) override;
   void releaseGlobals() override;
-  void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) override;
+  void dispatch(const std::vector<pollfd>& fds, std::size_t index) override;
   bool resizeAsync(std::function<void()> job);
 
   struct Stream {

@@ -120,8 +120,8 @@ namespace ui {
     std::string key;
     Node* node;
     ControlBinding binding;
-    std::string revealKey = {}; // last-applied scroll revealKey, empty while no child carries it
-    std::vector<Slot> children = {};
+    std::string revealKey; // last-applied scroll revealKey, empty while no child carries it
+    std::vector<Slot> children;
   };
 
   UiTreeReconciler::UiTreeReconciler()

@@ -230,7 +230,7 @@ void PluginControl::handleResult(scripting::ScriptResult& result) {
   bool changed = false;
   const auto apply = [&changed](auto& field, auto& value) {
     if (value && field != *value) {
-      field = std::move(*value);
+      field = std::move(*value); // NOLINT(bugprone-optional-value-conversion): some fields are optional.
       changed = true;
     }
   };

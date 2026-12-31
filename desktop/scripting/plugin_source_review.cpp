@@ -203,7 +203,7 @@ namespace scripting {
         }
       }
       std::ranges::sort(out.affected);
-      out.affected.erase(std::unique(out.affected.begin(), out.affected.end()), out.affected.end());
+      out.affected.erase(std::ranges::unique(out.affected).begin(), out.affected.end());
       out.ids.assign(ids.begin(), ids.end());
       return out;
     }
@@ -339,7 +339,7 @@ namespace scripting {
       m_review = next;
       if (!ScriptIoPool::instance().post([next] {
             auto result = next->discover();
-            DeferredCall::callLater([target = std::weak_ptr(next), result = std::move(result)]() mutable {
+            DeferredCall::callLater([target = std::weak_ptr(next), result = std::move(result)] mutable {
               if (auto review = target.lock()) {
                 review->result = std::move(result);
               }
@@ -352,7 +352,10 @@ namespace scripting {
     });
     service.bindRequest(ipc::cmd::pluginSourceCommit, [this](const json& request) -> IpcService::Result {
       const auto id = request.find(wire::kSourceReviewId);
-      if (request.size() != 2 || id == request.end() || !id->is_string() || *id == "") {
+      if (request.size() != 2
+          || id == request.end()
+          || !id->is_string()
+          || *id == "") { // NOLINT(readability-container-size-empty): empty() is false for a JSON string.
         return std::unexpected(wire::kInvalidSource);
       }
       if (!m_review || *id != m_review->result.reviewId || m_review->result.state != State::Ready) {

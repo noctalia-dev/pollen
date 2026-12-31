@@ -22,7 +22,7 @@ namespace scripting {
     using Payload = std::shared_ptr<const nlohmann::json>;
     using Delivery = std::function<bool(std::string_view event, Payload data)>;
 
-    void subscribe(std::uint64_t hostId, int subscriptionId, std::vector<std::string> events, Delivery delivery);
+    void subscribe(std::uint64_t hostId, int subscriptionId, const std::vector<std::string>& events, Delivery delivery);
     void unsubscribe(std::uint64_t hostId, int subscriptionId);
     void release(std::uint64_t hostId);
 

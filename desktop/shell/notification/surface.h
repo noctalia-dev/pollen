@@ -96,7 +96,7 @@ private:
     float reveal = 0.0F;
     float baseY = 0.0F;
     std::function<void()> onDismissed;
-    Animation::Clock::time_point lastExitSample{};
+    Animation::Clock::time_point lastExitSample;
     bool replyMode = false;
   };
 

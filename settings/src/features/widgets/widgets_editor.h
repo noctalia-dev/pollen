@@ -59,7 +59,7 @@ namespace pollen {
     void addDisplayScope(Flex& content, float contentWidth, bool widget);
     void addResetAction(Flex& header, const std::string& name);
     void buildEditor(Flex& content);
-    void chooseMembers(std::string lane);
+    void chooseMembers(const std::string& lane);
     void openGroup();
     void buildGroup(Flex& content);
     void saveGroup();

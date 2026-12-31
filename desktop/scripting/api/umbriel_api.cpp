@@ -140,7 +140,7 @@ namespace scripting {
     }
     const bool queued = ScriptIoPool::instance().post([hostId = m_context.hostId, callbackRef, wantsReply,
                                                        socketPath = std::move(socketPath), request = std::move(request),
-                                                       handler = std::move(handler)]() mutable {
+                                                       handler = std::move(handler)] mutable {
       auto reply = pollen::umbriel::ipc::action(
           socketPath, std::move(request), std::chrono::steady_clock::now() + kUmbrielActionTimeout
       );

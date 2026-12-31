@@ -37,7 +37,7 @@ namespace codecs {
 
   // Reads a raster image's format and size from its header without decoding pixels. The size is as stored, before
   // exifOrientation() applies; JPEG XL and HEIF/AVIF report the already oriented size.
-  std::expected<ImageInfo, std::string> readImageInfo(std::span<const std::uint8_t> data);
+  std::expected<ImageInfo, std::string> readImageInfo(std::span<const std::uint8_t> bytes);
 
   struct DecodedRasterFrame {
     std::vector<std::uint8_t> rgba; // canvas-size, RGBA8 non-premul

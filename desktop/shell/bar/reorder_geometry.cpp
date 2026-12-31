@@ -89,7 +89,7 @@ namespace pollen::desktop::bar {
         occupied = {axisOf(items[first].hit).start, axisOf(items.back().hit).end};
       } else {
         collapsed = slot.size() <= 0.F;
-        const float size = static_cast<float>(cfg.thickness);
+        const auto size = static_cast<float>(cfg.thickness);
         const float extent = collapsed ? std::min(size, main.size()) * 0.5F : std::min(size, slot.size());
         const float alignment = static_cast<float>(i) * 0.5F;
         const float start = collapsed ? std::clamp(slot.start - extent * alignment, main.start, main.end - extent)

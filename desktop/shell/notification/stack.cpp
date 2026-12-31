@@ -97,7 +97,7 @@ namespace toast_stack {
   float surfaceY(const std::vector<Card>& cards, std::size_t target, const Area& area, float surfaceBottom) {
     const auto distance = [&](std::size_t i) { return edgeDistance(cards[i].slot.y, cards[i].slot.height, area); };
     std::vector<std::size_t> order(cards.size());
-    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::ranges::iota(order, std::size_t{0});
     std::ranges::sort(order, {}, distance);
 
     float cursor = distance(order.front());

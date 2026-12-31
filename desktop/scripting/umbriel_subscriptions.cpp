@@ -14,7 +14,7 @@ namespace scripting {
         }) {}
 
   void UmbrielSubscriptions::subscribe(
-      std::uint64_t hostId, int subscriptionId, std::vector<std::string> events, Delivery delivery
+      std::uint64_t hostId, int subscriptionId, const std::vector<std::string>& events, Delivery delivery
   ) {
     unsubscribe(hostId, subscriptionId);
     if (delivery) {
