@@ -9,6 +9,15 @@ Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CO
 
 Run `just install` from the repository root to build and install the release version of the enabled components. Meson installs under `/usr/local` by default. See [Build](CONTRIBUTING.md#build) for other build modes and staging.
 
+To skip Calculator, Pinentry or both, configure the release build first. Use one flag for each app you want to skip.
+
+```sh
+just configure release -Dcalculator=disabled -Dpinentry=disabled
+just install
+```
+
+Meson remembers these choices for `just build release` and `just install`. To restore the defaults, run `just configure release -Dcalculator=auto -Dpinentry=auto`.
+
 Desktop requires the Polkit development files. With the PAM development files installed, the build includes Greeter for screen locking and leaves your login manager unchanged. To use Pollen’s sign-in screen at boot, follow the [Greeter installation guide](greeter/README.md#installation).
 
 With the libassuan and libgpg-error development files installed, Meson also builds Pollen’s optional [GnuPG passphrase prompt](docs/session.md#respond-to-gnupg-prompts). Installing it leaves your GnuPG configuration untouched.

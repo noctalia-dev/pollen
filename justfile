@@ -13,30 +13,33 @@ sources := "toolkit protocols settings/src settings/tests desktop greeter luciol
 default:
     @just --list
 
-# Configure build-<m>: debug (default), release or asan. Warnings are errors here, not for packagers.
-configure m=mode:
+# Configure debug (default), release or asan, followed by optional Meson setup arguments.
+configure *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    case {{quote(m)}} in
-        debug|release|asan) ;;
-        *) echo "error: unknown build mode "{{quote(m)}}", expected debug, release or asan" >&2; exit 1 ;;
+    m={{quote(mode)}}
+    if [[ $# -gt 0 && "$1" != -* ]]; then m="$1"; shift; fi
+    args=(-Dwerror=true)
+    case "$m" in
+        debug|release) args+=("--buildtype=$m") ;;
+        asan) args+=(--buildtype=debug -Db_sanitize=address,undefined) ;;
+        *) echo "error: unknown build mode $m, expected debug, release or asan" >&2; exit 1 ;;
     esac
-    args=(--buildtype={{ if m == "release" { "release" } else { "debug" } }} -Dwerror=true)
-    if [[ "{{m}}" == "asan" ]]; then args+=(-Db_sanitize=address,undefined); fi
     component={{quote(component)}}
     case "$component" in
         "") ;;
         toolkit) args+=(-Dauto_features=disabled -Dtests=enabled -Dtoolkit=true) ;;
         *) args+=(-Dauto_features=disabled -Dtests=enabled "-D${component}=enabled") ;;
     esac
-    if [[ -d "{{build_prefix}}{{m}}" ]]; then
+    build="{{build_prefix}}$m"
+    if [[ -d "$build" ]]; then
         args+=(--reconfigure)
         if [[ -n "${IN_NIX_SHELL:-}" && -n "${PKG_CONFIG_PATH:-}" ]]; then
             args+=("-Dpkg_config_path=${PKG_CONFIG_PATH//:/,}")
         fi
     fi
-    meson setup "{{build_prefix}}{{m}}" "${args[@]}"
-    ln -sfn "{{build_prefix}}{{m}}/compile_commands.json" compile_commands.json
+    meson setup "$build" "${args[@]}" "$@"
+    ln -sfn "$build/compile_commands.json" compile_commands.json
 
 # Build the enabled components.
 build m=mode: (_configured m)
