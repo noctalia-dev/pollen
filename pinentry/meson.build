@@ -1,5 +1,6 @@
 _pinentry_exe = executable('pinentry-pollen',
   'main.cpp',
+  'agent.cpp',
   'dialog.cpp',
   dependencies: [toolkit_dep, pollen_desktop_ipc_dep, umbriel_ipc_dep, pinentry_assuan_dep, pinentry_error_dep],
   cpp_args: pollen_cpp_args + ['-DPINENTRY_VERSION="' + meson.project_version() + '"'],
@@ -17,5 +18,13 @@ if build_tests
   test('pinentry-protocol', find_program('python3'),
     args: [files('tests/protocol.py'), _pinentry_exe],
     suite: 'pinentry',
+  )
+  test('pinentry-quality',
+    executable('pinentry-quality-test', 'tests/quality.cpp', 'agent.cpp',
+      dependencies: [toolkit_dep, pinentry_assuan_dep, pinentry_error_dep],
+      cpp_args: pollen_cpp_args,
+    ),
+    suite: 'pinentry',
+    timeout: 5,
   )
 endif

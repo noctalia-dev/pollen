@@ -52,6 +52,12 @@ Some changes require an administrator. **Authenticate as** shows whose password 
 
 Locking the screen cancels pending requests. Pollen declines new requests while the screen is locked. To continue, unlock the screen and try the action again in the app.
 
+## Respond to GnuPG prompts
+
+If you use `pinentry-pollen`, type your passphrase directly into the masked field. You can’t paste or reveal it. When you set a new passphrase, GnuPG can ask you to repeat it and show a strength estimate. If the entries differ, type the second one again.
+
+Confirmation prompts start with **Cancel** selected. Press **Tab** to move between choices and **Enter** to choose. If you didn’t request the action, press **Esc**.
+
 ## Leave your work open
 
 - Press **Super + Ctrl + L** or choose **Lock** if you’re stepping away. Your apps keep running. Sign back in with your own account.

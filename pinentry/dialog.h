@@ -1,23 +1,29 @@
 #pragma once
 
 #include <chrono>
-#include <functional>
 #include <gpg-error.h>
+#include <optional>
 #include <string>
-#include <string_view>
 
 namespace pollen::pinentry {
+  class Agent;
+  enum class Prompt { Passphrase, Confirmation, Message };
+
   struct Request {
     std::string title;
     std::string description;
     std::string error;
     std::string prompt;
     std::string confirm;
+    std::string decline;
     std::string cancel;
+    std::optional<std::string> repeat;
+    std::string repeatError;
+    std::string repeatOk;
+    std::optional<std::string> quality;
+    std::string qualityHint;
     std::chrono::seconds timeout{60};
   };
 
-  // The view borrows the password field's buffer for the duration of the reply only.
-  using Reply = std::function<gpg_error_t(std::string_view)>;
-  gpg_error_t ask(const Request& request, const Reply& reply);
+  gpg_error_t ask(const Request& request, Prompt prompt, Agent& agent);
 } // namespace pollen::pinentry

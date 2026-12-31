@@ -1,3 +1,4 @@
+#include "agent.h"
 #include "core/application_identity.h"
 #include "core/log.h"
 #include "dialog.h"
@@ -19,6 +20,7 @@
 #include <unistd.h>
 
 namespace {
+  using pollen::pinentry::Prompt;
   using pollen::pinentry::Request;
 
   struct Session {
@@ -52,6 +54,17 @@ namespace {
   template <std::string Request::* field, bool mnemonic = false>
   gpg_error_t setField(assuan_context_t ctx, char* line) {
     return setText(session(ctx).request.*field, line, mnemonic);
+  }
+
+  // An empty label enables the control with its localized default.
+  template <std::optional<std::string> Request::* field>
+  gpg_error_t setOptionalLabel(assuan_context_t ctx, char* line) {
+    std::string label;
+    if (auto rc = setText(label, line, true)) {
+      return rc;
+    }
+    session(ctx).request.*field = std::move(label);
+    return 0;
   }
 
   gpg_error_t setTimeout(assuan_context_t ctx, char* line) {
@@ -114,10 +127,24 @@ namespace {
     return assuan_send_data(ctx, answer.data(), answer.size());
   }
 
-  gpg_error_t getPin(assuan_context_t ctx, char*) {
+  template <Prompt kind> gpg_error_t showPrompt(assuan_context_t ctx, char* line) {
+    auto prompt = kind;
+    if constexpr (kind == Prompt::Confirmation) {
+      const std::string_view option(line);
+      if (option == "--one-button") {
+        prompt = Prompt::Message;
+      } else if (!option.empty() && option != "--focus=ok" && option != "--focus=cancel") {
+        return error(GPG_ERR_ASS_PARAMETER);
+      }
+    }
     auto& state = session(ctx);
     Request request = state.request;
     state.request.error.clear();
+    state.request.quality.reset();
+    state.request.qualityHint.clear();
+    if (prompt == Prompt::Passphrase) {
+      state.request.repeat.reset();
+    }
     if (request.prompt.empty()) {
       request.prompt = state.defaultPrompt;
     }
@@ -128,15 +155,8 @@ namespace {
       request.cancel = state.defaultCancel;
     }
     try {
-      return pollen::pinentry::ask(request, [ctx](std::string_view secret) {
-        assuan_begin_confidential(ctx);
-        auto result = assuan_send_data(ctx, secret.data(), secret.size());
-        if (!result) {
-          result = assuan_send_data(ctx, nullptr, 0);
-        }
-        assuan_end_confidential(ctx);
-        return result;
-      });
+      pollen::pinentry::Agent agent(ctx);
+      return pollen::pinentry::ask(request, prompt, agent);
     } catch (...) {
       return error(GPG_ERR_NO_PIN_ENTRY);
     }
@@ -168,11 +188,19 @@ namespace {
         {"SETERROR", setField<&Request::error>},
         {"SETPROMPT", setField<&Request::prompt, true>},
         {"SETOK", setField<&Request::confirm, true>},
+        {"SETNOTOK", setField<&Request::decline, true>},
         {"SETCANCEL", setField<&Request::cancel, true>},
+        {"SETREPEAT", setOptionalLabel<&Request::repeat>},
+        {"SETREPEATERROR", setField<&Request::repeatError>},
+        {"SETREPEATOK", setField<&Request::repeatOk>},
+        {"SETQUALITYBAR", setOptionalLabel<&Request::quality>},
+        {"SETQUALITYBAR_TT", setField<&Request::qualityHint>},
         {"SETTIMEOUT", setTimeout},
         // No password cache. Discard the key identifier.
         {"SETKEYINFO", [](assuan_context_t, char*) -> gpg_error_t { return 0; }},
-        {"GETPIN", getPin},
+        {"GETPIN", showPrompt<Prompt::Passphrase>},
+        {"CONFIRM", showPrompt<Prompt::Confirmation>},
+        {"MESSAGE", showPrompt<Prompt::Message>},
     };
     for (const auto& command : commands) {
       if (assuan_register_command(ctx, command.name, command.handler, nullptr)) {

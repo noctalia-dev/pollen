@@ -39,12 +39,25 @@ class Protocol(unittest.TestCase):
         self.assertEqual(lines[-2:], [b'D pollen', b'OK'])
 
     def test_missing_display_never_returns_data(self):
-        _, lines = self.exchange(b'GETPIN', b'RESET', b'GETPIN')
-        self.assertEqual(len(lines), 3)
-        for line in (lines[0], lines[2]):
-            # GPG_ERR_SOURCE_PINENTRY and GPG_ERR_NO_PIN_ENTRY
-            self.assertEqual(line.split()[:2], [b'ERR', str((5 << 24) | 85).encode()])
-        self.assertEqual(lines[1], b'OK')
+        for action in (b'GETPIN', b'CONFIRM', b'CONFIRM --focus=ok', b'MESSAGE', b'CONFIRM --one-button'):
+            with self.subTest(action=action):
+                _, lines = self.exchange(b'SETNOTOK _No', b'SETREPEAT', b'SETREPEATOK Match',
+                                         b'SETREPEATERROR Try%20again', b'SETQUALITYBAR',
+                                         b'SETQUALITYBAR_TT A%20hint', action, b'RESET', b'GETPIN')
+                self.assertEqual(lines[:6], [b'OK'] * 6)
+                self.assertEqual(len(lines), 9)
+                for line in (lines[6], lines[8]):
+                    # GPG_ERR_SOURCE_PINENTRY and GPG_ERR_NO_PIN_ENTRY
+                    self.assertEqual(line.split()[:2], [b'ERR', str((5 << 24) | 85).encode()])
+                self.assertEqual(lines[7], b'OK')
+
+    def test_invalid_confirmation_does_not_open_a_message(self):
+        _, lines = self.exchange(b'CONFIRM --one-button-extra', b'SETREPEAT %00',
+                                 b'SETQUALITYBAR %ff', b'GETINFO flavor')
+        self.assertEqual(len(lines), 5)
+        for line in lines[:3]:
+            self.assertEqual(line.split()[:2], [b'ERR', str((5 << 24) | 280).encode()])
+        self.assertEqual(lines[3:], [b'D pollen', b'OK'])
 
 
 if __name__ == '__main__':
