@@ -22,6 +22,7 @@ jobs:
     name: Detect Changes
     # Check merges once, via the closed PR on private repos or the push on public repos.
     if: >-
+      !github.event.deleted &&
       (github.event_name != 'push' || github.ref_type == 'tag' || !github.event.repository.private) &&
       (github.event.action != 'closed' || (github.event.repository.private && github.event.pull_request.merged))
     runs-on: ubuntu-latest
@@ -33,10 +34,25 @@ jobs:
       packages: ${{ steps.plan.outputs.packages }}
       compatibility: ${{ github.ref_type != 'tag' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      # Fetch all tag objects, but run only the default branch's verifier before checking out the source.
+      - name: Check out the trusted release policy
+        if: github.ref_type == 'tag'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify the release signature and version
+        if: github.ref_type == 'tag'
+        run: python3 .github/scripts/release.py verify-tag "$GITHUB_REF_NAME" "$GITHUB_SHA"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.ref_type == 'tag' && github.sha || '' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate maintainer public keys
+        if: github.ref_type != 'tag'
+        run: python3 .github/scripts/release.py check-policy
       - id: plan
         env:
           BEFORE: ${{ github.event.before }}
@@ -117,4 +133,4 @@ jobs:
     needs: result
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Checks passed for $GITHUB_REF_NAME at $GITHUB_SHA. Publishing is disabled."
+      - run: echo "Signature, version and CI checks passed for $GITHUB_REF_NAME at $GITHUB_SHA. Publishing is disabled."

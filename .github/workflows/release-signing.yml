@@ -1,0 +1,43 @@
+name: Release Signing Policy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    name: Verify Maintainer Changes
+    if: github.event_name == 'pull_request' || (!github.event.created && !github.event.deleted)
+    runs-on: ubuntu-latest
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - name: Check out the previous policy and verifier
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.BASE }}
+          path: trusted
+          sparse-checkout: |
+            .github/scripts
+            .github/release_keys
+          persist-credentials: false
+      - name: Fetch the proposed history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: proposed
+          sparse-checkout: .github/release_keys
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require signatures from previously approved maintainers
+        working-directory: trusted
+        run: |
+          if [[ ! -e MAINTAINERS.md && ! -e .github/release_keys && ! -e .github/scripts/release.py ]]; then
+            echo "Initial signing policy. Review the first fingerprints independently."
+            exit 0
+          fi
+          python3 .github/scripts/release.py verify-changes ../proposed "$BASE"
+          python3 .github/scripts/release.py --policy ../proposed check-policy

@@ -61,6 +61,38 @@ Nightly and manual branch runs cover the full repository and add an Arch Linux b
 
 Run `just test desktop` to test one suite. The other suites are `calculator`, `settings`, `toolkit`, `session`, `greeter`, `luciole`, `pinentry` and `integration`. The integration suite needs both apps enabled. You can combine suites and test names, as in `just test session settings-model`. Put a build mode first and Meson options last, as in `just test asan desktop -v`. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
 
+## Release signing
+
+Only [listed maintainers](MAINTAINERS.md) can sign release tags. Both project
+and component tags must point directly to a commit and match its root `VERSION`.
+Sign the annotated tag itself, even when the commit is already signed.
+
+After committing `VERSION`, run these commands from the repository root.
+For a component release, use `tag="desktop/v$(cat VERSION)"` or the corresponding
+component name.
+
+```sh
+tag="v$(cat VERSION)"
+git tag -s "$tag" -m "Pollen $tag"
+python3 .github/scripts/release.py verify-tag "$tag" "$(git rev-parse HEAD)"
+git push origin "refs/tags/$tag"
+```
+
+CI checks the tag against the default branch's current keys and verifier before
+building the tagged source. To verify an existing tag locally, run the same
+verification command from a trusted checkout of `main` with the expected commit
+ID in place of `$(git rev-parse HEAD)`. Verification uses Git, GnuPG and Python 3
+with a temporary offline keyring.
+
+The separate **Verify Maintainer Changes** check runs on pull requests and
+pushes to `main`, including direct pushes while the repository is private.
+To change signers, update the table and the corresponding armored public keys in
+`.github/release_keys/<lowercase-primary-fingerprint>.asc` together. Run
+`python3 .github/scripts/release.py check-policy` and sign each policy commit
+with `git commit -S` using a previously approved key. Preserve those commits
+when merging. Squashing or rebasing replaces their signatures. Merge the policy
+into `main` before using a new key for a release.
+
 ## Contribution rules
 
 - Every config key, IPC name, path and identifier has exactly one canonical name. No aliases, fallback chains or migration readers for renamed keys.

@@ -3,6 +3,7 @@
 A lightweight desktop environment: the Umbriel compositor, the Luciole file manager, the desktop UI and the greeter, built as one cohesive desktop.
 
 Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+See [MAINTAINERS.md](MAINTAINERS.md) for trusted release signing keys.
 `toolkit/`, `settings/`, `desktop/`, `session/`, `greeter/`, `luciole/`, `calculator/` and `pinentry/` are under active development; the remaining components land one at a time.
 
 ## Install from source
