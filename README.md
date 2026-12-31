@@ -3,7 +3,7 @@
 A lightweight desktop environment: the Umbriel compositor, the Luciole file manager, the desktop UI and the greeter, built as one cohesive desktop.
 
 Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
-`toolkit/`, `settings/`, `desktop/`, `session/` and `greeter/` are under active development; the remaining components land one at a time.
+`toolkit/`, `settings/`, `desktop/`, `session/`, `greeter/`, `luciole/`, `calculator/` and `pinentry/` are under active development; the remaining components land one at a time.
 
 ## Install from source
 
@@ -39,7 +39,7 @@ The [Pollen session](session/README.md) starts Desktop and its authentication ag
 | `protocols/` | | Protocols shared between components |
 | `third_party/` | | Vendored dependencies |
 | `packaging/` | | Distribution packages, see [PACKAGING.md](PACKAGING.md) |
-| `tests/` | | Tests that span components |
+| `tests/` | | How to run the tests, which live in each component |
 | `docs/` | | User documentation, rendered by the website |
 | `brand/` | | Logo and colors |
 | `website/` | | pollendesktop.com: home page, blog, releases and docs |
