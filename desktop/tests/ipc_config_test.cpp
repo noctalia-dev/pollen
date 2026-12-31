@@ -1038,6 +1038,36 @@ static void checkClients(
   TEST_CHECK(!unset->at("overrides")["theme"].contains("mode"));
   TEST_CHECK(unset->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"umbriel"}));
 
+  // An override can hide a bad value in the config file. Removing it uncovers that value, which must not count as a new
+  // problem, or the setting could never be reset.
+  {
+    const auto broken = tmp.path / "config" / "pollen" / "99-broken.toml";
+    writeFile(broken, "[bar.default]\nauto_hide = false\n[weather]\nunit = \"kelvin\"\n");
+    TEST_CHECK(ipc::configReload(socketPath, soon()));
+    const auto set = [&](const char* mode) {
+      return ipc::configOverrides(
+          socketPath, json{{"bar.default.auto_hide", mode}, {"weather.unit", "imperial"}}, json(), false, soon()
+      );
+    };
+    TEST_CHECK(set("on") && set("smart"));
+    const auto off =
+        ipc::configOverrides(socketPath, json(), json::array({"bar.default.auto_hide", "weather.unit"}), false, soon());
+    TEST_CHECK(off && off->at("effective").at("bar").at("default").at("auto_hide") == "off");
+    TEST_CHECK(off->at("effective").at("weather").at("unit") == "metric" && !off->at("overrides").contains("weather"));
+    TEST_CHECK(!set("sideways"));
+    // Writing the very value that is wrong in the file is still a mistake, with and without an override over it.
+    const auto writeBad = [&] {
+      return ipc::configOverrides(socketPath, json{{"bar.default.auto_hide", false}}, json(), false, soon());
+    };
+    TEST_CHECK(!writeBad());
+    TEST_CHECK(set("smart") && !writeBad());
+    TEST_CHECK(
+        ipc::configOverrides(socketPath, json(), json::array({"bar.default.auto_hide", "weather.unit"}), false, soon())
+    );
+    std::filesystem::remove(broken);
+    TEST_CHECK(ipc::configReload(socketPath, soon()));
+  }
+
   // An override that changes nothing is dropped, so Settings has nothing left to reset.
   TEST_CHECK(ipc::configOverrides(socketPath, json{{"theme.mode", "light"}}, json(), false, soon()));
   auto redundant = ipc::configOverrides(

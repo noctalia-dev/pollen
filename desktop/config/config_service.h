@@ -154,6 +154,8 @@ private:
   toml::table mergedConfigFiles() const;
   std::optional<Config> configForOverrides(const toml::table& files, const toml::table& overrides) const;
   pollen::desktop::config::schema::Diagnostics diagnosticsForOverrides(const toml::table& overrides) const;
+  // Problems that replacing the saved overrides with `candidate` is not to blame for.
+  pollen::desktop::config::schema::Diagnostics existingDiagnostics(const toml::table& candidate) const;
   // Rejects a candidate that adds errors compared to the persisted overrides.
   bool validateOverrideMutation(const toml::table& candidateOverrides, const OverrideDiagnostics& known = {});
   // `parsedWith` is the configuration with every entry of `overrides` applied.

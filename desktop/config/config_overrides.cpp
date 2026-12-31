@@ -7,6 +7,7 @@
 #include "config/override_table.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/engine.h"
+#include "config/toml_json.h"
 #include "config/widget_setting_overrides.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/bar.h"
@@ -30,6 +31,27 @@
 #include <vector>
 
 namespace {
+
+  // The value at a diagnostic's dotted path, which can point inside an array. Null for a table or an unset key. Keys
+  // may contain dots themselves.
+  const toml::node* valueAt(const toml::table& table, std::string_view path) {
+    for (const auto& [key, node] : table) {
+      if (!path.starts_with(key.str())) {
+        continue;
+      }
+      const auto rest = path.substr(key.str().size());
+      if (const auto* child = node.as_table()) {
+        if (rest.starts_with('.')) {
+          if (const auto* found = valueAt(*child, rest.substr(1)); found != nullptr) {
+            return found;
+          }
+        }
+      } else if (rest.empty() || rest.front() == '.' || rest.front() == '[') {
+        return &node;
+      }
+    }
+    return nullptr;
+  }
   constexpr Logger kLog("config");
 
   const BarConfig* findBarConfig(const Config& cfg, std::string_view name) {
@@ -539,6 +561,22 @@ ConfigService::diagnosticsForOverrides(const toml::table& overrides) const {
   return diagnostics;
 }
 
+pollen::desktop::config::schema::Diagnostics ConfigService::existingDiagnostics(const toml::table& candidate) const {
+  auto existing = diagnosticsForOverrides(m_persistedOverridesTable);
+  // An override can hide a problem in the files. It is not a new one when a change uncovers it.
+  auto files = diagnosticsForOverrides({});
+  std::ranges::move(files.entries, std::back_inserter(existing.entries));
+  // Writing a bad value is always to blame, even one that equals a bad value already there.
+  std::erase_if(existing.entries, [&](const auto& entry) {
+    const auto* written = valueAt(candidate, entry.path);
+    const auto* saved = valueAt(m_persistedOverridesTable, entry.path);
+    return written != nullptr
+        && (saved == nullptr
+            || pollen::desktop::config::tomlNodeToJson(*written) != pollen::desktop::config::tomlNodeToJson(*saved));
+  });
+  return existing;
+}
+
 bool ConfigService::validateOverrideMutation(const toml::table& candidateOverrides, const OverrideDiagnostics& known) {
   using pollen::desktop::config::schema::Diagnostics;
   m_lastMutationError.clear();
@@ -563,7 +601,7 @@ bool ConfigService::validateOverrideMutation(const toml::table& candidateOverrid
     }
     std::optional<Diagnostics> computedBaseline;
     if (known.baseline == nullptr) {
-      computedBaseline = diagnosticsForOverrides(m_persistedOverridesTable);
+      computedBaseline = existingDiagnostics(candidateOverrides);
     }
     const Diagnostics& baseline = known.baseline != nullptr ? *known.baseline : *computedBaseline;
     const auto introduced = candidate.introducedErrorsComparedTo(baseline);

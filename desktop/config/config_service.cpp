@@ -1002,7 +1002,7 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
 std::expected<void, std::string>
 ConfigService::applyIpcOverrides(toml::table candidateOverrides, std::span<const std::vector<std::string>> setPaths) {
   if (candidateOverrides != m_overridesTable) {
-    const auto baselineDiagnostics = diagnosticsForOverrides(m_persistedOverridesTable);
+    const auto baselineDiagnostics = existingDiagnostics(candidateOverrides);
     const auto candidateDiagnostics = diagnosticsForOverrides(candidateOverrides);
     const auto introduced = candidateDiagnostics.introducedDiagnosticsComparedTo(baselineDiagnostics);
     if (!introduced.entries.empty()) {
