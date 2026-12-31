@@ -131,7 +131,7 @@ lint *files: (_configured mode)
         pattern="$(realpath -e -- "$@" | sed 's/[.]/\\./g' | paste -sd'|')"
     else
         dirs="{{sources}}"
-        pattern="$(realpath .)/(${dirs// /|})/.*"
+        pattern="$(realpath .)/(${dirs// /|})/.*\.cpp"
     fi
     run-clang-tidy -quiet -p "{{build_prefix}}{{mode}}" -j "$(nproc)" '-warnings-as-errors=*' "^($pattern)$"
 

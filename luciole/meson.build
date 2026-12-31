@@ -49,7 +49,14 @@ _luciole_build_config = configuration_data()
 _luciole_build_config.set_quoted('LUCIOLE_VERSION', meson.project_version())
 _luciole_build_config.set_quoted('LUCIOLE_BUILD_TYPE', get_option('buildtype'))
 _luciole_build_config.set_quoted('LUCIOLE_COMPILER', cpp.get_id() + ' ' + cpp.version())
+_luciole_revision = vcs_tag(
+  input: 'src/app/build_revision.h.in',
+  output: 'luciole_build_revision.h',
+  fallback: 'unknown',
+)
+generated_headers += _luciole_revision
 _luciole_generated_headers = [
+  _luciole_revision,
   configure_file(
     input: 'src/app/app_icon.h.in',
     output: 'luciole_app_icon.h',
@@ -68,11 +75,6 @@ _luciole_generated_headers = [
       'FISH_COMPLETIONS': _luciole_fs.read('assets/completions/luciole.fish'),
       'ZSH_COMPLETIONS': _luciole_fs.read('assets/completions/_luciole'),
     },
-  ),
-  vcs_tag(
-    input: 'src/app/build_revision.h.in',
-    output: 'luciole_build_revision.h',
-    fallback: 'unknown',
   ),
 ]
 

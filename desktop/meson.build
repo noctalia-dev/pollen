@@ -613,6 +613,7 @@ if _desktop_git.found()
     command: [_desktop_git, 'describe', '--tags', '--always', '--dirty=-dirty', '--abbrev=12'],
     fallback: 'unknown',
   )
+  generated_headers += _desktop_revision
 else
   _desktop_revision = configure_file(
     input: 'app/git_revision.h.in',

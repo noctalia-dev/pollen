@@ -56,8 +56,8 @@ Checks: >-
   readability-use-std-min-max,
 # compile_commands.json stores build-relative paths, so clang-tidy reports headers as
 # ../toolkit/...; the filter must match that form. The ../ prefix also excludes headers
-# generated into build-*/. Add each new component directory to the group.
-HeaderFilterRegex: '\.\./(toolkit|protocols|settings|desktop|greeter|luciole|pinentry)/.*'
+# generated into build-*/. Add each new component directory to the group. UmbrielFX is C in the wlroots style.
+HeaderFilterRegex: '\.\./(toolkit|protocols|settings|desktop|greeter|luciole|pinentry|calculator|portal|umbriel/(src|tests))/.*'
 CheckOptions:
   readability-identifier-naming.EnumConstantCase: CamelCase
   readability-identifier-naming.PrivateMemberCase: camelBack
