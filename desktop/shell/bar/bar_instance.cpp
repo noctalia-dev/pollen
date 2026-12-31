@@ -26,12 +26,14 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <linux/input-event-codes.h>
 #include <utility>
 
 namespace {
   constexpr Logger kLog("bar");
   constexpr float kAutoHideSlideExtraPx = 4.0F;
+  constexpr float kSettledThreshold = 0.999F;
 
   std::uint32_t positionToAnchor(const std::string& position) {
     if (position == "bottom") {
@@ -330,8 +332,7 @@ void BarInstance::setIpcVisible(bool visible) {
       hide(true);
     }
   } else if (m_slideRoot != nullptr) {
-    ++m_autoLayerTransitionGeneration;
-    animations.cancelForOwner(m_slideRoot);
+    stopSlide();
     m_slideRoot->setOpacity(1.0F);
     animations.animate(
         m_hideOpacity, visible ? 1.0F : 0.0F, Style::animNormal, visible ? Easing::EaseOutCubic : Easing::EaseInQuad,
@@ -353,9 +354,7 @@ void BarInstance::setIpcVisible(bool visible) {
 
 void BarInstance::setAutoHide(bool enabled, bool smart) {
   m_released = false;
-  ++m_autoLayerTransitionGeneration;
-  m_autoHideDelayTimer.stop();
-  animations.cancelForOwner(m_slideRoot);
+  stopSlide();
 
   barConfig.autoHide = enabled;
   barConfig.smartAutoHide = smart;
@@ -382,6 +381,9 @@ void BarInstance::setAttachedPanelOpen(bool open) {
     return;
   }
   m_attachedPanelOpen = open;
+  if (!open && m_panelLead) {
+    reveal(); // The panel went without finishing its animation.
+  }
   m_autoLayerDemotionPending = false;
   ++m_autoLayerTransitionGeneration;
   if (barConfig.layer != "auto") {
@@ -427,9 +429,7 @@ void BarInstance::reveal() {
     return;
   }
 
-  m_autoHideDelayTimer.stop();
-  ++m_autoLayerTransitionGeneration;
-  animations.cancelForOwner(m_slideRoot);
+  stopSlide();
   const auto notifyAttachedPanel = [this, bar = output, barName = barConfig.name] {
     syncInputRegion();
     if (pointer.inside && attachedPopupCount == 0) {
@@ -439,7 +439,6 @@ void BarInstance::reveal() {
     PanelManager::instance().onAttachedBarRevealSettled(bar, barName);
   };
 
-  constexpr float kSettledThreshold = 0.999F;
   if (m_hideOpacity >= kSettledThreshold) {
     syncChrome();
     surface->requestRedraw();
@@ -480,9 +479,7 @@ void BarInstance::hide(bool immediate) {
       return;
     }
   }
-  m_autoHideDelayTimer.stop();
-  ++m_autoLayerTransitionGeneration;
-  animations.cancelForOwner(m_slideRoot);
+  stopSlide();
   animations.animate(
       m_hideOpacity, 0.0F, Style::animNormal, Easing::EaseInQuad, [this](float v) { setHideOpacity(v); },
       [this] {
@@ -495,6 +492,62 @@ void BarInstance::hide(bool immediate) {
   );
   syncChrome();
   surface->requestRedraw();
+}
+
+void BarInstance::stopSlide() {
+  m_autoHideDelayTimer.stop();
+  ++m_autoLayerTransitionGeneration;
+  animations.cancelForOwner(m_slideRoot);
+  m_panelLead.reset();
+}
+
+bool BarInstance::hidesWithPanel() const noexcept {
+  const bool delayed = barConfig.autoHide && !barConfig.smartAutoHide && barConfig.autoHideDelayMs > 0;
+  return pointerHideAllowed() && !delayed && !pointer.inside && attachedPopupCount == 0 && hoverPopupCount == 0;
+}
+
+void BarInstance::followPanel(float progress, bool opening) {
+  if (m_released || !barConfig.isAutoHideEnabled() || m_slideRoot == nullptr) {
+    return;
+  }
+  if (!m_panelLead || m_panelLead->opening != opening) {
+    const bool moves = opening ? progress < 1.0F && m_hideOpacity < kSettledThreshold
+                               : progress > 0.0F && m_hideOpacity > 0.0F && hidesWithPanel();
+    if (!moves) {
+      if (m_panelLead) {
+        reveal(); // The panel turned around, but the bar has to stay.
+      }
+      return;
+    }
+    stopSlide();
+    m_panelLead = {.progress = progress, .hideOpacity = m_hideOpacity, .opening = opening};
+  }
+
+  const auto [startProgress, startOpacity, _] = *m_panelLead;
+  const float t = opening ? (progress - startProgress) / (1.0F - startProgress) : 1.0F - progress / startProgress;
+  const bool finished = progress == (opening ? 1.0F : 0.0F);
+  if (finished) {
+    m_panelLead.reset();
+  }
+  setHideOpacity(std::lerp(startOpacity, opening ? 1.0F : 0.0F, std::clamp(t, 0.0F, 1.0F)));
+  syncInputRegion();
+  if (finished) {
+    if (pointer.inside && attachedPopupCount == 0) {
+      inputDispatcher.syncPointerHover();
+    }
+    finishAutoLayerTransition();
+  }
+  surface->requestRedraw();
+}
+
+std::optional<BarSlide> BarInstance::panelSlide() const noexcept {
+  if (!m_panelLead) {
+    return std::nullopt;
+  }
+  return BarSlide{
+      .offset = std::abs(m_slideHiddenDx + m_slideHiddenDy) * (1.0F - m_hideOpacity),
+      .overlap = static_cast<float>(barConfig.bodyThickness()) * 0.5F,
+  };
 }
 
 bool BarInstance::pointerHideAllowed() const noexcept {
@@ -671,7 +724,7 @@ void BarInstance::applyMaterial() {
   if (contentClip == nullptr) {
     return;
   }
-  const bool settled = m_hideOpacity >= 0.999F;
+  const bool settled = m_hideOpacity >= kSettledThreshold;
   if (m_materialReady != settled) {
     m_materialReady = settled;
     // Let the bar commit before an open panel binds to the replacement surface.

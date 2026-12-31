@@ -84,10 +84,6 @@ void PanelManager::setPanelClosedCallback(std::function<void()> callback) {
   });
 }
 
-void PanelManager::setPanelOpenedCallback(std::function<void()> callback) {
-  m_panelOpenedCallback = std::move(callback);
-}
-
 void PanelManager::onAttachedBarRevealSettled(wl_output* output, std::string_view barName) {
   if (m_open != nullptr) {
     m_open->onBarRevealSettled(output, barName);
@@ -264,9 +260,6 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     return;
   }
   kLog.debug("panel manager: opened \"{}\"", panelId);
-  if (m_panelOpenedCallback) {
-    m_panelOpenedCallback();
-  }
 }
 
 void PanelManager::closePanel(bool animateClose) {
@@ -436,10 +429,6 @@ wl_output* PanelManager::attachedPanelOutput() const noexcept { return m_open !=
 
 std::string_view PanelManager::attachedSourceBarName() const noexcept {
   return m_open != nullptr ? std::string_view(m_open->sourceBar()) : std::string_view();
-}
-
-std::string_view PanelManager::hostBarName() const noexcept {
-  return m_open != nullptr ? std::string_view(m_open->hostBar()) : std::string_view();
 }
 
 bool PanelManager::isJoinedToBar(wl_output* output, std::string_view barName) const noexcept {

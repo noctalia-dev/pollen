@@ -81,11 +81,12 @@ void PanelReveal::applyAttached(const Frame& frame) const {
   const float h = frame.root.height();
   const float panelW = frame.card.width > 0 ? frame.card.width : w;
   const float panelH = frame.card.height > 0 ? frame.card.height : h;
+  const auto slide = frame.slide.value_or(BarSlide{});
   const float travelX = (*m_edge == AttachedRevealDirection::Left || *m_edge == AttachedRevealDirection::Right)
-      ? panelW * (1.0F - m_progress)
+      ? panelW * (1.0F - m_progress) + slide.offset
       : 0.0F;
   const float travelY = (*m_edge == AttachedRevealDirection::Up || *m_edge == AttachedRevealDirection::Down)
-      ? panelH * (1.0F - m_progress)
+      ? panelH * (1.0F - m_progress) + slide.offset
       : 0.0F;
 
   float contentX = 0.0F;
@@ -128,14 +129,31 @@ void PanelReveal::applyAttached(const Frame& frame) const {
     );
   } else if (depth > 0) {
     auto material = shell::sharedMaterial(frame.config.config().shell.material);
-    // The compositor joins a body to the bar, screen frame or display edge it touches. A moving bar would come apart.
-    material.detached = frame.joinsBar && !frame.settledHost;
+    // The compositor joins a body to the bar, screen frame or display edge it touches. A bar that moves on its own
+    // would come apart.
+    material.detached = frame.joinsBar && !frame.settledHost && !frame.slide;
     material.concave = true;
     material.edge = static_cast<int>(*m_edge);
-    material.x = frame.card.x + std::max(0.0F, contentX);
-    material.y = frame.card.y + std::max(0.0F, contentY);
-    material.width = vertical ? depth : panelW;
-    material.height = vertical ? panelH : depth;
+    // From inside the bar to the panel's leading edge.
+    const float extent = depth + slide.overlap;
+    material.x = frame.card.x;
+    material.y = frame.card.y;
+    switch (*m_edge) {
+    case AttachedRevealDirection::Down:
+      material.y -= slide.offset + slide.overlap;
+      break;
+    case AttachedRevealDirection::Up:
+      material.y += travelY;
+      break;
+    case AttachedRevealDirection::Right:
+      material.x -= slide.offset + slide.overlap;
+      break;
+    case AttachedRevealDirection::Left:
+      material.x += travelX;
+      break;
+    }
+    material.width = vertical ? extent : panelW;
+    material.height = vertical ? panelH : extent;
     material.radii = radius;
     frame.surface.setMaterial(material);
   } else {

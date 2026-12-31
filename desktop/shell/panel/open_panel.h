@@ -148,6 +148,8 @@ private:
   void requestDirtyFrame(bool deferLayout = false);
 
   void startAttachedOpenAnimation();
+  // Takes an auto-hide host bar along with the reveal.
+  void moveBar();
   void animateReveal();
   void applyReveal();
   // Move the card's input and material with it.

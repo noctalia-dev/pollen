@@ -517,6 +517,17 @@ void Bar::revealAutoHideForAttachedPanel(wl_output* output, std::string_view bar
   }
 }
 
+void Bar::followAttachedPanel(wl_output* output, std::string_view barName, float progress, bool opening) {
+  if (auto* instance = instanceForBar(output, barName); instance != nullptr) {
+    instance->followPanel(progress, opening);
+  }
+}
+
+std::optional<BarSlide> Bar::attachedPanelSlide(wl_output* output, std::string_view barName) const noexcept {
+  const BarInstance* instance = instanceForBar(output, barName);
+  return instance != nullptr ? instance->panelSlide() : std::nullopt;
+}
+
 void Bar::beginAttachedPopup(wl_surface* surface) {
   if (auto* instance = instanceForSurface(surface); instance != nullptr) {
     instance->setAttachedPopupOpen(true);

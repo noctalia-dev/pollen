@@ -295,6 +295,9 @@ PanelCard::Previous OpenPanel::handOver(const RenderTarget& target) const {
 
 void OpenPanel::giveUpInput(bool handOverShade) {
   m_left = true;
+  if (!m_hostBar.empty()) {
+    m_context.bars.reveal(m_output, m_hostBar); // It may have been following this panel.
+  }
   m_shadeHandedOver = handOverShade;
   m_keyboardRelaxTimer.stop();
   closeSelectDropdown();
@@ -901,7 +904,8 @@ void OpenPanel::startAttachedOpenAnimation() {
   if (!m_attachedOpenAnimationPending || !m_sceneRoot || closing()) {
     return;
   }
-  if (hostSurface() && !m_context.bars.settled(m_output, m_hostBar)) {
+  // The panel this one replaces no longer moves the bar, which finishes on its own.
+  if (m_context.hostTaken(*this) && hostSurface() && !m_context.bars.settled(m_output, m_hostBar)) {
     return;
   }
 
@@ -918,9 +922,20 @@ void OpenPanel::startAttachedOpenAnimation() {
   animateReveal();
 }
 
+void OpenPanel::moveBar() {
+  if (!m_hostBar.empty() && !m_left) {
+    m_context.bars.follow(m_output, m_hostBar, m_reveal.progress(), !closing());
+  }
+}
+
 void OpenPanel::animateReveal() {
+  moveBar();
   m_reveal.animate(
-      m_animations, *m_sceneRoot, closing() ? 0.0F : 1.0F, [this] { applyReveal(); },
+      m_animations, *m_sceneRoot, closing() ? 0.0F : 1.0F,
+      [this] {
+        moveBar();
+        applyReveal();
+      },
       [this] {
         if (closing()) {
           DeferredCall::callLater([this, closing = std::weak_ptr(m_closing)] {
@@ -950,6 +965,7 @@ void OpenPanel::applyReveal() {
       .settledHost = host && m_context.bars.settled(m_output, m_hostBar) ? host : nullptr,
       .hostTaken = m_context.hostTaken(*this),
       .joinsBar = !m_hostBar.empty(),
+      .slide = host ? m_context.bars.slide(m_output, m_hostBar) : std::nullopt,
   });
 }
 

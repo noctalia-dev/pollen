@@ -9,6 +9,7 @@
 #include "shell/bar/bar_hover.h"
 #include "shell/bar/bar_lane.h"
 #include "shell/dialogs/layer_popup_host.h"
+#include "shell/panel/panel_bar_hooks.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
 
@@ -76,6 +77,9 @@ struct BarInstance {
   bool pointerHideAllowed() const noexcept;
   bool autoHideSuppressed() const;
   void hideIfIdle();
+  // See PanelBarHooks::follow. Any other reveal or hide takes the bar back.
+  void followPanel(float progress, bool opening);
+  std::optional<BarSlide> panelSlide() const noexcept;
   void syncSmartAutoHide(bool workspacePeekActive);
 
   void applyMaterial();
@@ -133,6 +137,10 @@ private:
   void syncInputRegion();
   void syncMinimizeTargets();
   void syncSlide();
+  // Before another movement: drops a pending hide, the running animation and the panel the bar follows.
+  void stopSlide();
+  // Whether the bar would hide at once if its panel were gone.
+  bool hidesWithPanel() const noexcept;
   // Keeps the deadline of a hide that is already pending.
   void scheduleHide(std::int32_t delayMs);
   void setHideOpacity(float opacity);
@@ -148,6 +156,13 @@ private:
   float m_slideHiddenDx = 0.0F;
   float m_slideHiddenDy = 0.0F;
   float m_hideOpacity = 1.0F;
+  // Where the bar and its panel were when the bar started to follow.
+  struct PanelLead {
+    float progress;
+    float hideOpacity;
+    bool opening;
+  };
+  std::optional<PanelLead> m_panelLead;
   // IPC hide also removes the edge trigger and releases the zone until shown again.
   bool m_released = false;
   bool m_hasMinimizeTargets = false;

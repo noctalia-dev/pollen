@@ -424,11 +424,6 @@ void Application::initPanelManagerAndPanels() {
   };
   syncOverviewSearch();
   m_configService.addReloadCallback(syncOverviewSearch);
-  m_panelManager.setPanelOpenedCallback([this] {
-    if (!m_panelManager.hostBarName().empty()) {
-      m_bar.revealAutoHideForAttachedPanel(m_panelManager.attachedPanelOutput(), m_panelManager.hostBarName());
-    }
-  });
   m_panelManager.setPanelClosedCallback([this] {
     m_bar.rearmTooltipForHoveredWidget();
     m_bar.reevaluateAutoHide();
@@ -643,6 +638,14 @@ void Application::initBarAndLayout() {
       .settled = [this](
                      wl_output* output, std::string_view barName
                  ) { return m_bar.isAttachedPanelBarSettled(output, barName); },
+      .follow = [this](
+                    wl_output* output, std::string_view barName, float progress, bool opening
+                ) { m_bar.followAttachedPanel(output, barName, progress, opening); },
+      .slide =
+          [this](wl_output* output, std::string_view barName) { return m_bar.attachedPanelSlide(output, barName); },
+      .reveal = [this](
+                    wl_output* output, std::string_view barName
+                ) { m_bar.revealAutoHideForAttachedPanel(output, barName); },
   });
   m_configService.addReloadCallback([this] {
     const auto& change = m_configService.lastChange();

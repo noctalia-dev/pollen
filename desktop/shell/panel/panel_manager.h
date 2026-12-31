@@ -57,7 +57,6 @@ public:
   void openSettingsWindow(const std::string& page = "");
   void setBarHooks(PanelBarHooks hooks);
   void setPanelClosedCallback(std::function<void()> callback);
-  void setPanelOpenedCallback(std::function<void()> callback);
   // Called when an auto-hide bar finishes revealing for an attached panel open.
   void onAttachedBarRevealSettled(wl_output* output, std::string_view barName);
   // Keeps an open attached panel in sync with a runtime bar-layer-set change.
@@ -90,8 +89,6 @@ public:
   wl_output* attachedPanelOutput() const noexcept;
   // Bar that opened the active panel; empty when none was recorded.
   std::string_view attachedSourceBarName() const noexcept;
-  // Bar the active panel is joined to. Empty when it floats or grows from the frame or display edge.
-  std::string_view hostBarName() const noexcept;
   // Whether the active panel, or the one it is replacing, is joined to this bar.
   bool isJoinedToBar(wl_output* output, std::string_view barName) const noexcept;
   std::string_view activePanelId() const noexcept;
@@ -158,7 +155,6 @@ private:
   std::function<bool()> m_closeDesktopWidgetsEditor;
   PanelBarHooks m_bars;
   std::function<void()> m_panelClosedCallback;
-  std::function<void()> m_panelOpenedCallback;
   PanelBackdrop m_backdrop;
   PersistentPanelHost m_persistentHost;
   std::function<void()> m_afterCaptureClose;

@@ -82,6 +82,9 @@ public:
   // bars that have finished sliding into their resting position.
   bool isAttachedPanelBarSettled(wl_output* output, std::string_view barName) const noexcept;
   void revealAutoHideForAttachedPanel(wl_output* output, std::string_view barName);
+  // See PanelBarHooks::follow and PanelBarHooks::slide.
+  void followAttachedPanel(wl_output* output, std::string_view barName, float progress, bool opening);
+  std::optional<BarSlide> attachedPanelSlide(wl_output* output, std::string_view barName) const noexcept;
   void beginAttachedPopup(wl_surface* surface);
   void endAttachedPopup(wl_surface* surface);
 

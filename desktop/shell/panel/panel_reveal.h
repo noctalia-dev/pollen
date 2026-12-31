@@ -3,6 +3,7 @@
 #include "render/animation/animation_manager.h"
 #include "render/scene/node.h"
 #include "shell/panel/attached_panel_context.h"
+#include "shell/panel/panel_bar_hooks.h"
 
 #include <functional>
 #include <optional>
@@ -26,6 +27,8 @@ public:
     // Another panel is still joined to the host, and the compositor joins only one.
     bool hostTaken = false;
     bool joinsBar = false;
+    // Set while the bar slides along; the panel then rides its inner edge.
+    std::optional<BarSlide> slide;
   };
 
   // Unset for a floating panel.
