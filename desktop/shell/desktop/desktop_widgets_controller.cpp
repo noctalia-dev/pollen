@@ -233,9 +233,7 @@ bool DesktopWidgetsController::exitEdit(bool discard) {
     return true;
   }
   // Reload callbacks run synchronously. Keep the editor in charge until the commit succeeds.
-  if (!discard
-      && m_editor->original().enabled
-      && !m_config->setDesktopWidgetsState(m_editor->original(), m_editor->snapshot())) {
+  if (!discard && !m_config->setDesktopWidgetsState(m_editor->original(), m_editor->snapshot())) {
     m_editor->showSaveError(m_config->lastMutationError());
     return false;
   }

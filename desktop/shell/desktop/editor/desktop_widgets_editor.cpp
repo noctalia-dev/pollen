@@ -76,6 +76,9 @@ void DesktopWidgetsEditor::close() {
   m_choosingFile = false;
   m_surfaces.clear();
   syncEditing(false);
+  if (m_config->clearBarPreview()) {
+    m_bar->reload();
+  }
   m_activeOutput = nullptr;
   m_drag = {};
   clearSelection();

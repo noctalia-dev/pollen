@@ -226,7 +226,7 @@ output = ""
     TEST_CHECK(!reopened.hasOverride({"desktop_widgets"}));
   }
 
-  void checkIndependentSaves(const std::filesystem::path& overrides, bool failFirst) {
+  void checkCombinedSave(const std::filesystem::path& overrides, bool failFirst) {
     ConfigService config;
     using Lane = std::vector<std::string>;
     const Lane moved{"workspaces", "launcher"};
@@ -240,7 +240,8 @@ output = ""
       std::filesystem::create_directory(blocker);
       TEST_CHECK(!config.setDesktopWidgetsState(original, draft));
       ConfigService failed;
-      TEST_CHECK(failed.config().bars.front().startWidgets == moved);
+      TEST_CHECK(failed.config().bars.front().startWidgets == Lane{"launcher", "workspaces"});
+      TEST_CHECK(config.barPreview().bars.front().startWidgets == moved);
       TEST_CHECK(failed.config().desktopWidgets == original);
       std::filesystem::remove(blocker);
     }
@@ -252,8 +253,8 @@ output = ""
     TEST_CHECK(reopened.clearOverride({"bar", "default", "start"}));
   }
   void checkSave(const std::filesystem::path& file, const std::filesystem::path& overrides) {
-    checkIndependentSaves(overrides, false);
-    checkIndependentSaves(overrides, true);
+    checkCombinedSave(overrides, false);
+    checkCombinedSave(overrides, true);
     ConfigService config;
     const auto original = config.config().desktopWidgets;
     auto edited = original;

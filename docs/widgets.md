@@ -17,7 +17,7 @@ Desktop widgets sit over your wallpaper. They stay in place when you open and cl
 1. Right-click the desktop and choose **Edit Mode**, or choose **Enter edit mode** in **Settings → Desktop**. The editor covers your windows without moving them.
 2. In **Desktop**, choose a widget, such as a clock, and click **+**. If desktop widgets are disabled, only [Bars](bar.md) is available.
 3. Drag the widget into place. Drag a corner to resize it, or drag the outer ring to rotate it.
-4. Choose **Done** or press **Esc** to save and return to your windows.
+4. Choose **Done** or press **Esc** to save both desktop and bar changes. Choose **Cancel** to discard both.
 
 Click a widget to select it. Right-click or double-click it to open its settings. Click empty space to dismiss them. Leave the editor before trying to press a button on the widget.
 
@@ -49,4 +49,4 @@ You can rename or delete layouts you created in the editor, except `default`. De
 
 Select a widget and choose **Reset settings** to undo its custom styling. Press **Delete** to remove a widget you added in the editor. For widgets defined in your configuration file, **Reset settings** goes back to the file’s settings and **Reset widget** also restores its position. You can also hide them.
 
-If saving fails or the layout changed outside the editor, your edits stay visible. Retry the save or discard your desktop widget changes. Bar changes are saved immediately and won’t be undone.
+If saving fails or a layout you edited changed outside the editor, your edits stay visible. Retry the save or choose **Cancel** to discard your desktop and bar changes.

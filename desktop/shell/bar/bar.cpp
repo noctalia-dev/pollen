@@ -120,8 +120,8 @@ void Bar::initialize(
           m_lastAppIconSource = cfg.shell.appIconSource;
           refresh();
         }
-        if (cfg.bars != m_lastBars
-            || cfg.widgets != m_lastWidgets
+        if (m_config->barPreview().bars != m_lastBars
+            || m_config->barPreview().widgets != m_lastWidgets
             || cfg.plugins != m_lastPlugins
             || cfg.shell.material.outlineWidth != m_lastOutlineWidth
             || cfg.shell.screenFrame != m_lastScreenFrame) {
@@ -156,9 +156,10 @@ void Bar::reload() {
   }
   closeEditMenu();
   kLog.info("reloading config");
-  const bool recreateForOrder = barSurfaceOrderRequiresRecreate(m_lastBars, m_config->config().bars);
-  m_lastBars = m_config->config().bars;
-  m_lastWidgets = m_config->config().widgets;
+  const auto& preview = m_config->barPreview();
+  const bool recreateForOrder = barSurfaceOrderRequiresRecreate(m_lastBars, preview.bars);
+  m_lastBars = preview.bars;
+  m_lastWidgets = preview.widgets;
   m_lastPlugins = m_config->config().plugins;
   m_lastOutlineWidth = m_config->config().shell.material.outlineWidth;
   m_lastScreenFrame = m_config->config().shell.screenFrame;
@@ -569,7 +570,7 @@ void Bar::endAttachedPopup(wl_surface* surface) {
 
 void Bar::syncInstances() {
   const auto& outputs = m_wayland->outputs();
-  const auto& bars = m_config->config().bars;
+  const auto& bars = m_config->barPreview().bars;
 
   m_workspacePeek->onOutputChange();
 
@@ -639,8 +640,10 @@ bool Bar::wantsSecondTicks() const {
   return std::ranges::any_of(m_instances, [](const auto& instance) { return instance->wantsSecondTicks(); });
 }
 
-void Bar::reportEditResult(bool saved) {
-  if (!saved) {
+void Bar::reportEditResult(bool staged) {
+  if (staged) {
+    reload();
+  } else {
     notify::error("Pollen Desktop", i18n::tr("bar-editor.save-failed"), m_config->lastMutationError());
   }
 }
@@ -755,7 +758,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
       }
       const auto move = target->reorder->onPointerEvent(event);
       target->requestDirtyFrame();
-      // Saving synchronously rebuilds the input scene. Dispatch must finish first.
+      // Previewing rebuilds the input scene. Dispatch must finish first.
       if (move) {
         reportEditResult(pollen::desktop::bar::moveWidget(*m_config, target->barConfig, *move));
       }

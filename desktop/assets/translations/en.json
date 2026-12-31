@@ -215,11 +215,11 @@
   },
   "bar-editor": {
     "add": "Add widget",
-    "hint": "Drag to move. Right-click to add or remove. Bar changes save immediately.",
+    "hint": "Drag to move. Right-click to add or remove.",
     "local": "This display",
     "remove": "Remove widget",
     "remove-group": "Remove group",
-    "save-failed": "Could not save the bar layout",
+    "save-failed": "Could not preview the bar layout",
     "shared": "Shared layout"
   },
   "calendar": {
@@ -684,7 +684,7 @@
         "add": "Add",
         "cancel": "Cancel",
         "clone": "Duplicate (Ctrl+C, Ctrl+V to copy/paste)",
-        "discard": "Discard desktop widget changes",
+        "discard": "Discard desktop and bar changes",
         "done": "Done",
         "flip-horizontal": "Flip Horizontal",
         "flip-vertical": "Flip Vertical",
@@ -720,7 +720,7 @@
         "rename": "Rename this layout",
         "widgets": "Select a widget"
       },
-      "save-failed": "Could not save desktop widgets",
+      "save-failed": "Could not save changes",
       "settings": {
         "album-art-background": "Album Art Background",
         "album-art-blur": "Album Art Blur",

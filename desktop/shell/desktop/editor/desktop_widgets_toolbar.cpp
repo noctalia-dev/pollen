@@ -25,8 +25,7 @@ void DesktopWidgetsEditor::OverlaySurface::setToolbarMenu(ToolbarMenu menu) {
 void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& editor) {
   const float available = sceneRoot->width();
   const bool compact = available < 820;
-  const bool narrow = available < 760;
-  const bool tiny = available < 480;
+  const bool tiny = available < 560;
   const bool more = toolbarMenu == ToolbarMenu::More;
   const bool profiles = !more && toolbarMenu != ToolbarMenu::Closed;
   const float menuWidth = std::min(380.0F, available);
@@ -82,7 +81,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
   }
   if (editor.m_editingBars) {
     panel->layout(surface->renderTarget().renderer());
-    const float room = available - panel->width() - (tiny ? kControl : 84.F) - 2.F * Style::spaceMd;
+    const float room = available - panel->width() - 2.F * (tiny ? kControl : 84.F) - 3.F * Style::spaceMd;
     if (room > 0.F) {
       header->addChild(ui::label({.text = i18n::tr("bar-editor.hint"), .maxWidth = room, .maxLines = 4}));
     }
@@ -91,7 +90,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
       tools = panel->addChild(ui::row(groups));
     }
     const auto layout = i18n::tr("desktop-widgets.editor.profiles.label");
-    if (!narrow) {
+    if (!compact) {
       header->addChild(ui::label({.text = layout}));
     }
     header->addChild(
@@ -163,7 +162,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
       );
     };
 
-    if (!narrow || more) {
+    if (!compact || more) {
       auto types = desktop_settings::desktopWidgetTypeOptions();
       std::vector<std::string> names;
       names.reserve(types.size());
@@ -177,7 +176,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
       addWidgetType = types.at(selectedType).value;
       const auto* current = editor.m_wayland->outputs().find(output);
       const bool canAdd = current && !desktop_widgets::outputBinding(editor.m_wayland->outputs(), *current).empty();
-      auto& target = narrow ? *menu : *tools;
+      auto& target = compact ? *menu : *tools;
       target.addChild(
           ui::row(
               row,
@@ -204,8 +203,6 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
               })
           )
       );
-    }
-    if (!compact || more) {
       const auto& widgets = editor.m_snapshot.widgets();
       const auto selected = std::ranges::find(widgets, editor.m_selectedWidgetId, &DesktopWidgetState::id);
       const bool hasSelection = selected != widgets.end();
@@ -269,7 +266,6 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
             ButtonVariant::Destructive
         );
       }
-      auto& target = compact ? *menu : *tools;
       target.addChild(std::move(actions));
       if (!compact) {
         target.addChild(
@@ -295,6 +291,17 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
   if (header != tools) {
     header->addChild(ui::spacer());
   }
+  const auto cancel = i18n::tr("desktop-widgets.editor.actions.cancel");
+  header->addChild(
+      ui::button({
+          .text = tiny ? std::nullopt : std::optional(cancel),
+          .glyph = tiny ? std::optional<std::string>("x") : std::nullopt,
+          .controlHeight = kControl,
+          .tooltip = i18n::tr("desktop-widgets.editor.actions.discard"),
+          .maxWidth = 84.F,
+          .onClick = [&editor] { editor.requestExit(true); },
+      })
+  );
   const auto done =
       i18n::tr(editor.m_saveError ? "desktop-widgets.editor.actions.retry" : "desktop-widgets.editor.actions.done");
   header->addChild(
@@ -302,7 +309,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
           {.text = tiny ? std::nullopt : std::optional(done),
            .glyph = tiny ? std::optional<std::string>(editor.m_saveError ? "refresh" : "check") : std::nullopt,
            .controlHeight = kControl,
-           .variant = ButtonVariant::Secondary,
+           .variant = ButtonVariant::Primary,
            .tooltip = done,
            .maxWidth = 84.0F,
            .onClick = [&editor] { editor.requestExit(); }}
@@ -356,12 +363,6 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
              .maxWidth = menuWidth - 2 * Style::spaceMd,
              .maxLines = 4,
              .configure = [error = *editor.m_saveError](Label& label) { label.setTooltip(error); }}
-        ),
-        ui::button(
-            {.text = i18n::tr("desktop-widgets.editor.actions.discard"),
-             .controlHeight = kControl,
-             .variant = ButtonVariant::Destructive,
-             .onClick = [&editor] { editor.requestExit(true); }}
         )
     );
   }

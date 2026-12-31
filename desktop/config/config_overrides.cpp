@@ -65,6 +65,22 @@ namespace {
     return it != bar.monitorOverrides.end() ? &*it : nullptr;
   }
 
+  void replaceBarTables(toml::table& target, const toml::table& source) {
+    for (const auto key : {"bar", "widget"}) {
+      if (const auto* node = source.get(key)) {
+        target.insert_or_assign(key, *node);
+      } else {
+        target.erase(key);
+      }
+    }
+  }
+
+  toml::table barTables(const toml::table& source) {
+    toml::table result;
+    replaceBarTables(result, source);
+    return result;
+  }
+
   bool putOverride(toml::table& root, const std::vector<std::string>& path, const ConfigOverrideValue& value) {
     if (path.empty()) {
       return false;
@@ -367,7 +383,8 @@ DesktopWidgetsConfig ConfigService::desktopWidgetsBase() const {
 bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& original, const DesktopWidgetsConfig& draft) {
   using namespace pollen::desktop::config;
   m_lastMutationError.clear();
-  if (desktopWidgetLayoutsEqual(original, draft)) {
+  const bool desktopChanged = !desktopWidgetLayoutsEqual(original, draft);
+  if (!desktopChanged && !m_barDraft) {
     return true;
   }
   if (m_overridesPath.empty()) {
@@ -395,10 +412,21 @@ bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& original,
     return false;
   }
 
+  // Check both layers before replacing either. Unrelated settings stay in latest (bar_config_test).
+  if (m_barDraft && (barTables(files.merged) != m_barDraft->files || barTables(latest) != m_barDraft->original)) {
+    m_lastMutationError = "The bar layout changed outside the editor. Cancel your changes and reopen Edit Mode.";
+    return false;
+  }
   const auto base = readDesktopWidgets(files.merged);
   files.origins.record(m_overridesPath, latest);
   mergeSettings(files.merged, latest);
   const auto baseline = validateMergedConfig(files.merged, files.origins);
+  if (m_barDraft) {
+    replaceBarTables(latest, m_barDraft->overrides);
+  }
+  if (!desktopChanged) {
+    return commitOverrideTable(std::move(latest), nullptr, {.baseline = &baseline});
+  }
   auto current = readDesktopWidgets(files.merged);
   restoreInvalidDesktopWidgets(current, m_config.desktopWidgets, baseline);
   if (!desktopWidgetLayoutsEqual(current, original)) {
@@ -779,32 +807,77 @@ bool ConfigService::setOverrides(
   return mutateOverrides(overrides, {}, changed);
 }
 
-bool ConfigService::removeBarPlacement(
-    const std::vector<std::string>& path, std::vector<std::string> lane, const std::string& entry
+bool ConfigService::clearBarPreview() {
+  if (!m_barDraft) {
+    return false;
+  }
+  const bool changed = m_barDraft->preview.bars != m_config.bars || m_barDraft->preview.widgets != m_config.widgets;
+  m_barDraft.reset();
+  return changed;
+}
+
+bool ConfigService::stageBarEdits(
+    const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& changes, const std::string& removed
+) {
+  using namespace pollen::desktop::config;
+  m_lastMutationError.clear();
+  toml::table initial;
+  if (!m_barDraft) {
+    const auto files = mergeConfigWithIncludes(m_configDir, systemConfigDirs());
+    if (!files.firstError.empty()) {
+      m_lastMutationError = files.firstErrorOrigin.prefixedShort(m_configDir, files.firstError);
+      return false;
+    }
+    initial = barTables(files.merged);
+  }
+  auto next = m_barDraft ? m_barDraft->overrides : barTables(m_overridesTable);
+  for (const auto& [path, value] : changes) {
+    if (!putOverride(next, path, value)) {
+      m_lastMutationError = "Cannot update the bar layout.";
+      return false;
+    }
+  }
+  const auto& source = m_barDraft ? m_barDraft->files : initial;
+  auto edited = configForOverrides(source, next);
+  if (!edited) {
+    m_lastMutationError = "Cannot preview the bar layout.";
+    return false;
+  }
+  for (const auto& path : changes | std::views::keys) {
+    if (!overridePresenceIsSemantic(path) && !overridePathEffectiveInTable(path, next, source, *edited)) {
+      eraseOverride(next, path);
+    }
+  }
+  if (!removed.empty()) {
+    retireBarEntry(next, source, *edited, changes.front().first[1], removed);
+    edited = configForOverrides(source, next);
+    if (!edited) {
+      m_lastMutationError = "Cannot preview the bar layout.";
+      return false;
+    }
+  }
+  if (!m_barDraft) {
+    m_barDraft = std::make_unique<BarDraft>();
+    m_barDraft->files = std::move(initial);
+    m_barDraft->original = barTables(m_overridesTable);
+  }
+  if (next == m_barDraft->original) {
+    m_barDraft.reset();
+  } else {
+    m_barDraft->overrides = std::move(next);
+    m_barDraft->preview = std::move(*edited);
+  }
+  return true;
+}
+
+void ConfigService::retireBarEntry(
+    toml::table& next, const toml::table& files, Config& edited, const std::string& barName, const std::string& entry
 ) {
   using namespace pollen::desktop::config;
   namespace ipc = pollen::desktop::ipc;
-  auto next = m_overridesTable;
-  if (m_overridesPath.empty() || !putOverride(next, path, std::move(lane))) {
-    m_lastMutationError = "Cannot write the bar layout.";
-    return false;
-  }
-  const auto files = mergeConfigWithIncludes(m_configDir, systemConfigDirs());
-  if (!files.firstError.empty()) {
-    m_lastMutationError = files.firstErrorOrigin.prefixedShort(m_configDir, files.firstError);
-    return false;
-  }
-
-  auto edited = configForOverrides(files.merged, next);
-  if (!edited) {
-    return commitOverrideTable(std::move(next), nullptr);
-  }
-  if (!overridePresenceIsSemantic(path) && !overridePathEffectiveInTable(path, next, files.merged, *edited)) {
-    eraseOverride(next, path);
-  }
-  const auto base = configForOverrides(files.merged, {});
+  const auto base = configForOverrides(files, {});
   if (!base) {
-    return commitOverrideTable(std::move(next), nullptr);
+    return;
   }
 
   const auto retire = [&](const std::string& name) {
@@ -812,13 +885,13 @@ bool ConfigService::removeBarPlacement(
     if (!type
         || name.contains('.')
         || !ipc::barWidgetSuffix(name, *type)
-        || files.merged["widget"][name]
+        || files["widget"][name]
         || barReferencesWidget(*base, name)
-        || barReferencesWidget(*edited, name)) {
+        || barReferencesWidget(edited, name)) {
       return;
     }
     eraseOverride(next, {"widget", name});
-    for (const auto& bar : edited->bars) {
+    for (const auto& bar : edited.bars) {
       for (const auto& monitor : bar.monitorOverrides) {
         if (monitor.widgets.contains(name)) {
           eraseOverride(next, {"bar", bar.name, "monitor", monitor.name, ipc::kMonitorWidget, name});
@@ -827,17 +900,17 @@ bool ConfigService::removeBarPlacement(
     }
   };
   if (isGroupToken(entry)) {
-    const auto bar = std::ranges::find(edited->bars, path[1], &BarConfig::name);
-    if (bar != edited->bars.end()) {
-      const auto members = retireBarGroup(next, *bar, findBarConfig(*base, path[1]), groupTokenId(entry));
+    const auto bar = std::ranges::find(edited.bars, barName, &BarConfig::name);
+    if (bar != edited.bars.end()) {
+      const auto members = retireBarGroup(next, *bar, findBarConfig(*base, barName), groupTokenId(entry));
       for (const auto& member : members) {
         retire(member);
       }
       if (!members.empty()) {
-        std::vector<std::vector<std::string>> paths{{"bar", path[1], ipc::group::groups}};
+        std::vector<std::vector<std::string>> paths{{"bar", barName, ipc::group::groups}};
         for (const auto& monitor : bar->monitorOverrides) {
           if (monitor.groups) {
-            paths.push_back({"bar", path[1], "monitor", monitor.name, ipc::group::groups});
+            paths.push_back({"bar", barName, "monitor", monitor.name, ipc::group::groups});
           }
         }
         dropRedundantOverrides(next, paths);
@@ -846,7 +919,6 @@ bool ConfigService::removeBarPlacement(
   } else {
     retire(entry);
   }
-  return commitOverrideTable(std::move(next), nullptr);
 }
 
 bool ConfigService::mutateOverrides(

@@ -46,7 +46,7 @@ namespace pollen::desktop::bar {
     if (at.lane >= kLanes.size() || at.index > (bar.*kLanes[at.lane].widgets).size()) {
       return true;
     }
-    const auto& current = config.config();
+    const auto& current = config.barPreview();
     auto name = ipc::nextBarWidgetName(type, [&](const std::string& candidate) {
       return current.widgets.contains(candidate)
           || config::barReferencesWidget(current, candidate)
@@ -66,7 +66,7 @@ namespace pollen::desktop::bar {
     changes.reserve(2);
     changes.emplace_back(lanePath(bar, at.lane), std::move(lane));
     changes.emplace_back(std::vector<std::string>{"widget", name, "type"}, std::move(type));
-    return config.setOverrides(changes);
+    return config.stageBarEdits(changes);
   }
 
   bool removeWidget(ConfigService& config, const BarConfig& bar, shell::reorder::Position at) {
@@ -79,7 +79,9 @@ namespace pollen::desktop::bar {
     lane.reserve(original.size() - 1);
     lane.insert(lane.end(), original.begin(), item);
     lane.insert(lane.end(), item + 1, original.end());
-    return config.removeBarPlacement(lanePath(bar, at.lane), std::move(lane), *item);
+    std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>> changes;
+    changes.emplace_back(lanePath(bar, at.lane), std::move(lane));
+    return config.stageBarEdits(changes, *item);
   }
 
   bool canMoveWidget(const BarConfig& bar, shell::reorder::Move move) {
@@ -112,6 +114,6 @@ namespace pollen::desktop::bar {
     if (!sameLane) {
       changes.emplace_back(lanePath(bar, to.lane), std::move(destination));
     }
-    return config.setOverrides(changes);
+    return config.stageBarEdits(changes);
   }
 } // namespace pollen::desktop::bar

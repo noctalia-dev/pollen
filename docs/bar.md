@@ -23,7 +23,9 @@ Right-click the desktop, choose **Edit Mode**, then select **Bars** in the toolb
 - Right-click a widget and choose **Remove widget**. **Remove group** takes the whole group off the bar. To remove just one member, open the group in Settings.
 - Drag a widget or group between Start, Center and End, including an empty section. The line shows where it will land. Drop outside the bar to cancel the move.
 
-Bar changes save immediately. **Shared layout** affects displays that share this bar’s widget list. **This display** affects only the current display. Switching desktop layouts doesn’t change the bars. Choose **Done** or press **Esc** to leave.
+**Shared layout** affects displays that share this bar’s widget list. **This display** affects only the current display. Switching desktop layouts doesn’t change the bars.
+
+Choose **Done** or press **Esc** to save both bar and desktop changes. Choose **Cancel** to discard both.
 
 ## Add or move a widget
 

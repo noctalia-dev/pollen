@@ -121,8 +121,12 @@ public:
   // File-defined widgets can be reset or hidden, not removed by the editor.
   DesktopWidgetsConfig desktopWidgetsBase() const;
   bool setDesktopWidgetsState(const DesktopWidgetsConfig& original, const DesktopWidgetsConfig& draft);
-  [[nodiscard]] bool
-  removeBarPlacement(const std::vector<std::string>& path, std::vector<std::string> lane, const std::string& entry);
+  const Config& barPreview() const { return m_barDraft ? m_barDraft->preview : m_config; }
+  bool clearBarPreview();
+  [[nodiscard]] bool stageBarEdits(
+      const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& changes,
+      const std::string& removed = {}
+  );
   // Persist app-owned UI/runtime state to state.toml. This does not affect Config reloads.
   bool setStateBool(std::string_view owner, std::string_view key, bool value);
   bool setStateString(std::string_view owner, std::string_view key, std::string_view value);
@@ -199,6 +203,16 @@ private:
   bool writeOverridesToFile(const OverrideDiagnostics& known = {});
   void notifyWallpaperChange();
 
+  struct BarDraft {
+    toml::table files;
+    toml::table original;
+    toml::table overrides;
+    Config preview;
+  };
+  std::unique_ptr<BarDraft> m_barDraft;
+  void retireBarEntry(
+      toml::table& next, const toml::table& files, Config& edited, const std::string& barName, const std::string& entry
+  );
   Config m_config;
   std::string m_systemIconTheme;
   text::FontFamilies m_systemFonts;

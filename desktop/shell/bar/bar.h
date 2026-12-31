@@ -97,7 +97,7 @@ public:
 private:
   void openEditMenu(BarInstance& instance, const PointerEvent& event);
   void closeEditMenu();
-  void reportEditResult(bool saved);
+  void reportEditResult(bool staged);
   void syncInstances();
   void createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig);
   void reevaluateSmartAutoHide();

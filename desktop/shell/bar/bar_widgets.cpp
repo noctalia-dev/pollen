@@ -57,7 +57,8 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
 
   auto createWidget = [&](const std::string& name, const BarGroup* group, std::size_t laneIndex,
                           std::vector<std::unique_ptr<Widget>>& dest) {
-    const auto config = pollen::desktop::config::resolveBarWidget(context.config.config(), instance.barConfig, name);
+    const auto config =
+        pollen::desktop::config::resolveBarWidget(context.config.barPreview(), instance.barConfig, name);
     const auto& widgetType = config.type.empty() ? name : config.type;
     const CommonWidgetOptions options =
         resolveCommonWidgetOptions(instance.barConfig, &config, widgetType, instance.barConfig.scale, group);
