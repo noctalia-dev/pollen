@@ -1,3 +1,4 @@
+#include "backends/desktop/schema.h"
 #include "backends/desktop/store.h"
 #include "features/widgets/widget_labels.h"
 #include "model/model.h"
@@ -25,6 +26,12 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(theme);
     std::ofstream(theme / "index.theme") << "[Icon Theme]\nName=Pollen variant\nDirectories=scalable/apps\n";
   }
+  // Every setting in the catalog has to be a real config key.
+  const auto mismatched = desktop::applySchema(store.read().value().schema);
+  for (const auto& id : mismatched) {
+    std::println(stderr, "{} does not match the desktop", id);
+  }
+  TEST_CHECK(mismatched.empty());
   Model model;
   TEST_CHECK(store.load(model));
   {

@@ -125,7 +125,6 @@ meson.add_devenv(_settings_env)
 
 if build_tests
   _settings_test_args = pollen_cpp_args + [
-    '-DPOLLEN_DESKTOP_SCHEMA="' + meson.current_source_dir() / 'tests/desktop_schema.json' + '"',
     '-DPOLLEN_UMBRIEL_SCHEMA="' + meson.current_source_dir() / 'tests/umbriel_schema.json' + '"',
   ]
   if build_desktop
