@@ -39,6 +39,7 @@ stdenv.mkDerivation {
       ../../protocols/shell-completion
       ../../third_party/meson.build
       ../../third_party/luau
+      ../../brand
       ../../desktop
     ];
   };
