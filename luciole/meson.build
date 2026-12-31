@@ -67,15 +67,6 @@ _luciole_generated_headers = [
     output: 'luciole_build_info.h',
     configuration: _luciole_build_config,
   ),
-  configure_file(
-    input: 'src/app/completion_scripts.h.in',
-    output: 'luciole_completions.h',
-    configuration: {
-      'BASH_COMPLETIONS': _luciole_fs.read('assets/completions/luciole.bash'),
-      'FISH_COMPLETIONS': _luciole_fs.read('assets/completions/luciole.fish'),
-      'ZSH_COMPLETIONS': _luciole_fs.read('assets/completions/_luciole'),
-    },
-  ),
 ]
 
 # ── Modules ───────────────────────────────────────────────────────────────────
@@ -554,6 +545,7 @@ luciole_exe = executable('luciole',
   include_directories: include_directories('src', '.'),
   cpp_args: pollen_cpp_args,
   dependencies: [
+    shell_completion_dep,
     _luciole_app_jobs_dep,
     _luciole_ui_dep,
     _luciole_clipboard_dep,
@@ -590,8 +582,6 @@ endforeach
 
 foreach _luciole_file, _luciole_folder : {
   'LICENSE': 'licenses/luciole',
-  'assets/completions/_luciole': 'zsh/site-functions',
-  'assets/completions/luciole.fish': 'fish/vendor_completions.d',
   'assets/desktop/dev.noctalia.luciole-chooser.desktop': 'applications',
   'assets/desktop/dev.noctalia.luciole.desktop': 'applications',
   'assets/icons/dev.noctalia.luciole.svg': 'icons/hicolor/scalable/apps',
@@ -599,11 +589,6 @@ foreach _luciole_file, _luciole_folder : {
 }
   install_data(_luciole_file, install_tag: 'luciole', install_dir: _luciole_datadir / _luciole_folder)
 endforeach
-install_data('assets/completions/luciole.bash',
-  install_tag: 'luciole',
-  install_dir: _luciole_datadir / 'bash-completion/completions',
-  rename: 'luciole',
-)
 install_subdir('assets/translations', install_tag: 'luciole', install_dir: _luciole_datadir / 'luciole/assets')
 
 # The program finds its assets beside itself in the build tree.

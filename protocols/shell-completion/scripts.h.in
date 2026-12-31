@@ -1,0 +1,7 @@
+#pragma once
+
+namespace shell_completion {
+  inline constexpr char kBash[] = R"completions(@BASH@)completions";
+  inline constexpr char kZsh[] = R"completions(@ZSH@)completions";
+  inline constexpr char kFish[] = R"completions(@FISH@)completions";
+}

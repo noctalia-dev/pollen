@@ -76,7 +76,6 @@ class CliTest(unittest.TestCase):
                 result = self.invoke("completions", shell)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(marker, result.stdout)
-                self.assertIn("new-window", result.stdout)
                 self.assertEqual(result.stderr, "")
 
     def test_config_validation_is_headless_and_single_file(self):
@@ -98,37 +97,45 @@ class CliTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("missing.toml", result.stderr)
 
-    def test_bash_path_completion_preserves_spaces(self):
+    def test_complete(self):
+        for words, status, values in (
+            ((), 2, ["completions", "config"]),
+            (("comp",), 2, ["completions"]),
+            (("--n",), 0, ["--new-window"]),
+            (("completions", ""), 0, ["bash", "zsh", "fish"]),
+            (("config", ""), 0, ["validate"]),
+            (("config", "validate", ""), 2, []),
+            (("--new-window", ""), 2, []),
+            (("--new-window", "--", ""), 2, []),
+            (("folder", ""), 0, []),
+        ):
+            with self.subTest(words=words):
+                result = self.invoke("complete", "--", *words)
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual([line.split("\t")[0] for line in result.stdout.splitlines()], values)
+
+    def test_bash_offers_commands_and_paths(self):
         available = subprocess.run(
             ["bash", "-c", "type compgen complete"], capture_output=True, text=True, check=False, timeout=5,
         )
         if available.returncode != 0:
             self.skipTest("this Bash build has no programmable completion")
-        path = self.config_dir / "settings with spaces.toml"
-        path.write_text("")
+        (self.config_dir / "config folder").mkdir()
         script = r'''
 source /dev/stdin
 compopt() { :; }
-COMP_WORDS=(luciole "$@")
-COMP_CWORD=$#
+luciole() { "$BINARY" "$@"; }
+COMP_LINE='luciole conf'
+COMP_POINT=${#COMP_LINE}
 _luciole
 printf '%s\n' "${COMPREPLY[@]}"
 '''
-        folder = self.config_dir / "folder with spaces"
-        folder.mkdir()
-        for args, target in (
-            (("config", "validate", str(self.config_dir / "settings")), path),
-            (("--new-window", str(self.config_dir / "folder")), folder),
-        ):
-            with self.subTest(args=args):
-                result = subprocess.run(
-                    ["bash", "-c", script, "--", *args],
-                    input=self.invoke("completions", "bash").stdout,
-                    capture_output=True, text=True, check=False, timeout=5,
-                )
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stderr, "")
-                self.assertEqual(result.stdout.splitlines(), [str(target)], result.stderr)
+        result = subprocess.run(
+            ["bash", "-c", script], cwd=self.config_dir, env={**os.environ, "BINARY": BINARY},
+            input=self.invoke("completions", "bash").stdout, capture_output=True, text=True, check=False, timeout=5,
+        )
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(result.stdout.splitlines(), ["config", "config folder"])
 
     def test_invalid_startup_configuration_fails_before_wayland(self):
         directory = self.config_dir / "luciole"

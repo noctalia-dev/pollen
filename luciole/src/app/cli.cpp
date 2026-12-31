@@ -4,12 +4,14 @@
 #include "config/settings.h"
 #include "luciole_build_info.h"
 #include "luciole_build_revision.h"
-#include "luciole_completions.h"
+#include "luciole_completion_scripts.h"
 #include "thumbnails/preview_metadata.h"
 #include "thumbnails/thumbnail_worker.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 #include <print>
 
 namespace {
@@ -34,14 +36,57 @@ Options:
 
   int printCompletions(std::string_view shell) {
     if (shell == "bash") {
-      std::print("{}", luciole::completions::kBash);
+      std::print("{}", shell_completion::kBash);
     } else if (shell == "zsh") {
-      std::print("{}", luciole::completions::kZsh);
+      std::print("{}", shell_completion::kZsh);
     } else if (shell == "fish") {
-      std::print("{}", luciole::completions::kFish);
+      std::print("{}", shell_completion::kFish);
     } else {
       std::println(stderr, "luciole: unsupported completion shell '{}'; expected bash, zsh, or fish", shell);
       return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+  }
+
+  // Answers the shell scripts (protocols/README.md, Shell completion). The last word is the one being completed.
+  int completeWords(std::span<const std::string_view> words) {
+    constexpr int kPath = 2;
+    const auto partial = words.empty() ? std::string_view{} : words.back();
+    const auto before = words.first(words.empty() ? 0 : words.size() - 1);
+    const auto follows = [&](std::initializer_list<std::string_view> expected) {
+      return std::ranges::equal(before, expected);
+    };
+    const auto offer = [&](std::string_view value, std::string_view description = {}) {
+      if (value.starts_with(partial)) {
+        std::println("{}{}{}", value, description.empty() ? "" : "\t", description);
+      }
+    };
+    if (before.empty()) {
+      if (partial.starts_with('-')) {
+        offer("--new-window", "Open a fresh window");
+        offer("--help", "Show help");
+        offer("-h", "Show help");
+        offer("--version", "Show version");
+        offer("-v", "Show version");
+        return EXIT_SUCCESS;
+      }
+      offer("completions", "Print shell completions");
+      offer("config", "Configuration commands");
+      return kPath;
+    }
+    if (follows({"completions"})) {
+      offer("bash");
+      offer("zsh");
+      offer("fish");
+    } else if (follows({"config"})) {
+      offer("validate", "Validate a TOML file");
+    } else if (
+        follows({"config", "validate"})
+        || follows({"--new-window"})
+        || follows({"--"})
+        || follows({"--new-window", "--"})
+    ) {
+      return kPath;
     }
     return EXIT_SUCCESS;
   }
@@ -73,6 +118,9 @@ int luciole::runCli(std::span<const std::string_view> args) {
       std::println("luciole {} ({})", LUCIOLE_VERSION, LUCIOLE_BUILD_REVISION);
     }
     return EXIT_SUCCESS;
+  }
+  if (args.size() >= 2 && args[0] == "complete" && args[1] == "--") {
+    return completeWords(args.subspan(2));
   }
   if (args.size() == 2 && args.front() == "completions") {
     return printCompletions(args[1]);

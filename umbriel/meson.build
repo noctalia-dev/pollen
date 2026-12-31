@@ -1438,6 +1438,7 @@ else
 endif
 
 _umbriel_core_deps = [
+  shell_completion_dep,
   _umbriel_libeis_dep,
   umbrielfx_dep,
   umbriel_wlroots_dep,

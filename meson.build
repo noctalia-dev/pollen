@@ -113,6 +113,10 @@ if build_settings or build_desktop or build_pinentry or build_portal
   subdir('protocols/umbriel-ipc')
 endif
 
+if build_desktop or build_umbriel or build_luciole
+  subdir('protocols/shell-completion')
+endif
+
 if build_umbriel
   if meson.version().version_compare('>=1.3')
     subdir('umbriel')

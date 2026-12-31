@@ -672,15 +672,13 @@ class BashCompletion {
 public:
   struct Case {
     // `line` is the line up to the cursor (COMP_LINE), `reply` the `<value>\t<description>` lines the real binary
-    // would print, `status` the code it would exit with, and `cursorWord` the COMP_WORDS[COMP_CWORD] the
-    // command-name delegation reads.
-    Case(std::string line, std::string reply, int status = 0, std::string cursorWord = {})
-        : line(std::move(line)), reply(std::move(reply)), status(status), cursorWord(std::move(cursorWord)) {}
+    // would print, and `status` the code it would exit with.
+    Case(std::string line, std::string reply, int status = 0)
+        : line(std::move(line)), reply(std::move(reply)), status(status) {}
 
     std::string line;
     std::string reply;
     int status;
-    std::string cursorWord;
   };
 
   struct Result {
@@ -717,9 +715,6 @@ public:
     );
     std::filesystem::permissions(m_directory / "umbriel", std::filesystem::perms::owner_all);
     std::string command = "source '" + (m_directory / "completion.bash").string() + "'";
-    if (!request.cursorWord.empty()) {
-      command += std::format("; COMP_WORDS=(umbriel {}); COMP_CWORD=1", request.cursorWord);
-    }
     // The count first, so an empty `COMPREPLY` is distinct from one holding an empty candidate.
     command += R"(; _umbriel; printf '%s\n' "${#COMPREPLY[@]}"; printf '[%s]\n' "${COMPREPLY[@]}")";
     const std::vector<std::string> output = lines(shell(command, request));
@@ -883,9 +878,16 @@ UMBRIEL_TEST(bashScriptReplacesOnlyWhatReadlineDoes) {
       "[world][there]"
   );
 
+  // `=` is a break character too, so the flag stays on the line.
+  CHECK_EQ(joined(bash.complete({"umbriel x --format=jp", "--format=jpeg"}).candidates), "[jpeg]");
+  // A quote that opens inside a word leaves the part before it in place.
+  CHECK_EQ(joined(bash.complete({"umbriel x ab\"c", "abcd"}).candidates), "[cd]");
+  // Only the command under the cursor is completed, and an empty quoted word still counts as one.
+  CHECK_EQ(bash.complete({"true | umbriel '' x", ""}).words, "complete --  x");
+
   // Exit 2 leaves paths to readline, exit 3 takes the command names from the shell's own list.
   CHECK(bash.complete({"umbriel config-replace /e", "", 2}).candidates.empty());
-  CHECK(contains(bash.complete({"umbriel spawn umb", "", 3, "umb"}).candidates, "umbriel"));
+  CHECK(contains(bash.complete({"umbriel spawn umb", "", 3}).candidates, "umbriel"));
 }
 
 UMBRIEL_TEST(shellNamesRoundTrip) {

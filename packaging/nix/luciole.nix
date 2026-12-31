@@ -69,6 +69,7 @@ stdenv.mkDerivation {
       ../../meson.build
       ../../meson.options
       ../../toolkit
+      ../../protocols/shell-completion
       ../../protocols/wayland
       ../../luciole
     ];
