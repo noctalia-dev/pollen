@@ -17,7 +17,6 @@
 #include "features/time/time_section.h"
 #include "features/users/users_page.h"
 #include "features/widgets/widgets_editor.h"
-#include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "ui/action_overlay.h"
@@ -354,13 +353,6 @@ namespace pollen {
     }
     if (p.id == "wallpaper") {
       summary->addChild(wallpaperRow());
-    }
-    if (p.id == desktop::ipc::calendar::page) {
-      auto accounts = linkRow({}, i18n::tr("settings.calendar.accounts"), [this] {
-        m_page.navigate({"online-accounts", "online-accounts"}, {});
-      });
-      accounts->setTabFocusKey("calendar-accounts");
-      summary->addChild(std::move(accounts));
     }
     m_host.controls.addSettingRows(*summary, essentials);
     if (p.extra == PageExtra::DesktopWidgets) {

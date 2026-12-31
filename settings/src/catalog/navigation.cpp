@@ -43,7 +43,6 @@ namespace pollen {
   const std::vector<Page>& pages() {
     static const std::vector<Page> all{
         {"appearance", "personal", "palette"},
-        {"wallpaper", "personal", "photo"},
         {"decorations", "personal", "app-window"},
         {"effects", "personal", "sparkles"},
         {"templates", "personal", "color-swatch", true},
@@ -57,10 +56,9 @@ namespace pollen {
         {"launcher", "bars-panels", "apps"},
         {"shared-appearance", "bars-panels", "palette"},
         {"screen-frame", "bars-panels", "frame"},
-        {"notifications", "desktop", "bell"},
-        {"desktop-icons", "desktop", "layout-grid"},
+        {"wallpaper", "desktop", "photo"},
         {.id = "desktop-widgets", .domain = "desktop", .icon = "layout-dashboard", .extra = PageExtra::DesktopWidgets},
-        {desktop::ipc::calendar::page, "desktop", "calendar-event"},
+        {"notifications", "desktop", "bell"},
         {"screenshots", "desktop", "camera"},
         {desktop::ipc::recording::page, "desktop", "video"},
         {.id = "layout", .domain = "workflow", .icon = "layout-grid", .extra = PageExtra::LayoutPicker},
@@ -90,6 +88,7 @@ namespace pollen {
          .icon = "bluetooth",
          .extra = PageExtra::Bluetooth},
         {.id = "online-accounts", .domain = "online-accounts", .icon = "cloud", .extra = PageExtra::CalendarAccounts},
+        {desktop::ipc::calendar::page, "online-accounts", "calendar-event"},
         {"power", "security", "battery-charging"},
         {.id = "login", .domain = "security", .icon = "lock", .extra = PageExtra::Login},
         {"privacy", "security", "shield-lock"},
@@ -203,7 +202,7 @@ namespace pollen {
             " greeter wallpaper " + i18n::tr("settings.login.match") + " " + i18n::tr("settings.login.description");
       }
       if (p.id == "online-accounts") {
-        context += " add calendar account accounts google icloud caldav ics ical subscription vdir local";
+        context += " add calendar account online accounts google icloud caldav ics ical subscription vdir local";
       }
       if (p.extra == PageExtra::SystemClock) {
         context += " timezone time zone system clock automatic synchronization NTP manual date daylight saving "

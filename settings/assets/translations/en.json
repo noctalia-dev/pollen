@@ -949,7 +949,7 @@
           "title": "Input & Shortcuts"
         },
         "personal": {
-          "summary": "Colors, wallpaper, window style and effects.",
+          "summary": "Colors, window style, effects and templates.",
           "title": "Look & Feel"
         },
         "security": {
@@ -957,15 +957,15 @@
           "title": "Power & Security"
         },
         "online-accounts": {
-          "summary": "Connect calendars and manage sign-ins.",
-          "title": "Online Accounts"
+          "summary": "Connect accounts, sync calendars and manage event reminders.",
+          "title": "Accounts & Calendar"
         },
         "bars-panels": {
           "summary": "Customize bars, Control Center, panels and the launcher.",
           "title": "Bars & Panels"
         },
         "desktop": {
-          "summary": "Notifications, desktop icons and widgets, calendar, screenshots and screen recording.",
+          "summary": "Wallpaper, icons, widgets, notifications and screen capture.",
           "title": "Desktop"
         },
         "system": {
@@ -1142,13 +1142,9 @@
           "summary": "Title bars, window buttons, tabs and borders.",
           "title": "Window style"
         },
-        "desktop-icons": {
-          "summary": "Show files and folders from your Desktop folder. Double-click an icon to open it.",
-          "title": "Desktop icons"
-        },
         "desktop-widgets": {
-          "summary": "Show desktop widgets and edit their layout.",
-          "title": "Desktop widgets"
+          "summary": "Show desktop icons and widgets and edit their layout.",
+          "title": "Icons & widgets"
         },
         "displays": {
           "summary": "Arrange monitors and choose a mode, scale and orientation.",
@@ -1204,7 +1200,7 @@
         },
         "online-accounts": {
           "summary": "Add or edit calendar accounts and choose which calendars to sync.",
-          "title": "Online Accounts"
+          "title": "Calendar accounts"
         },
         "calendar": {
           "summary": "Sync events, set reminders and merge duplicates.",

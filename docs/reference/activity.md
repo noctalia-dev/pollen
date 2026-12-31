@@ -115,7 +115,7 @@ These settings apply when you [start a recording](../screenshots.md#record-your-
 
 ## `[calendar.account.<name>]`
 
-Use a unique ID with lowercase letters, digits and underscores for `<name>`. To [add an account](../calendar.md#connect-a-calendar) without editing a file, use **Settings → Online Accounts**. Keep passwords out of this table. For CalDAV with a password file or client certificate, change the server and username in the file, not in Settings.
+Use a unique ID with lowercase letters, digits and underscores for `<name>`. To [add an account](../calendar.md#connect-a-calendar) without editing a file, use **Settings → Accounts & Calendar**. Keep passwords out of this table. For CalDAV with a password file or client certificate, change the server and username in the file, not in Settings.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

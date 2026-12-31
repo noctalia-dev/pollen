@@ -205,20 +205,19 @@ namespace pollen {
             result.end(),
             {
 
-                toggle("desktop_icons.enabled", "desktop-icons", "desktop-icons", Owner::Shell).asEssential(),
+                toggle("desktop_icons.enabled", "desktop-widgets", "desktop-icons", Owner::Shell).asEssential(),
                 segmented(
-                    "desktop_icons.size", "desktop-icons", "desktop-icons", Owner::Shell, {"Small", "Medium", "Large"}
+                    "desktop_icons.size", "desktop-widgets", "desktop-icons", Owner::Shell, {"Small", "Medium", "Large"}
                 )
                     .desktopChoices()
                     .asEssential()
                     .showWhen("desktop_icons.enabled"),
-                choice("desktop_icons.output", "desktop-icons", "desktop-icons", Owner::Shell, {""})
+                choice("desktop_icons.output", "desktop-widgets", "desktop-icons", Owner::Shell, {""})
                     .labels(ChoiceSource::Outputs)
-                    .asEssential()
                     .showWhen("desktop_icons.enabled"),
-                toggle("desktop_icons.locked", "desktop-icons", "desktop-icons", Owner::Shell, "arrange drag move")
+                toggle("desktop_icons.locked", "desktop-widgets", "desktop-icons", Owner::Shell, "arrange drag move")
                     .showWhen("desktop_icons.enabled"),
-                toggle("desktop_icons.insert_hint", "desktop-icons", "desktop-icons", Owner::Shell, "drag drop snap")
+                toggle("desktop_icons.insert_hint", "desktop-widgets", "desktop-icons", Owner::Shell, "drag drop snap")
                     .showWhen("desktop_icons.enabled")
                     .showWhen("desktop_icons.locked", false),
 

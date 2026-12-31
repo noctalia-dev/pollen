@@ -18,7 +18,7 @@ You can use one image across your displays or choose a separate picture for each
 2. Open **Gallery options** to include subfolders or change the sort order. Inside a subfolder, press **Alt + Up** or select the first tile to go up one level. **Backspace** also works when the search field isn't focused.
 3. If you have multiple screens, choose one or **All displays**. Click a picture to apply it. For a plain background, choose **Solid color** in **Gallery options**.
 
-To show pictures from another folder, change it in **Settings → Wallpaper → Folders**.
+To show pictures from another folder, change it in **Settings → Desktop → Wallpaper → Folders**.
 
 To change the [desktop colors](colors.md) while you browse, open **Gallery options**. Pick a palette source and a color mode, then click the palette name to see the choices with their colors. For **Wallpaper**, these are the ways to generate colors from the current picture. Click the palette name again to go back to your pictures.
 
@@ -28,7 +28,7 @@ If part of a picture is missing, change the fill mode in **Gallery options**. **
 
 ## Change pictures automatically
 
-Open **Settings → Wallpaper → Automation**. Turn on **Automatic Rotation**, choose an interval and pick an order. Turn on **Pause in Fullscreen** if you want to keep the picture still while watching a film.
+Open **Settings → Desktop → Wallpaper → Automation**. Turn on **Automatic Rotation**, choose an interval and pick an order. Turn on **Pause in Fullscreen** if you want to keep the picture still while watching a film.
 
 ## Make the colors follow the picture
 
