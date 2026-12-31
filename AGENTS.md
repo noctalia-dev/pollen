@@ -14,5 +14,5 @@ The project rules live in versioned files. Read them before changing anything; t
 - Pollen grows out of `noctalia-dev/umbriel`, `noctalia-dev/noctalia`, `noctalia-dev/noctalia-greeter`, `noctalia-dev/luciole` and `noctalia-dev/xdg-desktop-portal-umbriel`. Read them for research, from a local checkout if the user has one, and quote facts with file paths. They are input, not specification; do not document how they used to work.
 - Test anything that needs a compositor, the GPU or input devices in a nested Umbriel session built from this tree. The user's own session stays untouched: no restarting it, and no killing processes by name.
 - Give isolated runs their own `XDG_RUNTIME_DIR` and throwaway `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME`. Run comparison apps under `dbus-run-session` so they cannot reach the user's running instances.
-- Run `clang-format -i` on C++ files you edit (or `just format-check` for the files you touched) before finishing.
+- Run `clang-format -i` on C++ files you edit before finishing. `just format-check` takes no file arguments and checks the whole tree.
 - Report the verification you performed and why it fits the change. A change is not incomplete merely because it adds no unit test.

@@ -89,7 +89,7 @@ for a toolkit-only build.
 | `just configure` | Configure the Meson debug build               |
 | `just build`     | Compile all enabled components                |
 | `just run settings` | Build and open Settings in a Wayland session |
-| `just test`      | Run the toolkit and Settings tests            |
+| `just test`      | Build and run all enabled test suites         |
 | `just banners`   | Regenerate the category SVGs with Node.js     |
 | `just format`    | Format the project C++ sources                |
 | `just lint`      | Run clang-tidy on the project C++ sources     |
