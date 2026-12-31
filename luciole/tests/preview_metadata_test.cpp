@@ -375,9 +375,7 @@ namespace {
          "sine=duration=0.4:sample_rate=48000",
          "-shortest",
          "-c:v",
-         "libx264",
-         "-preset",
-         "ultrafast",
+         "mpeg4",
          "-pix_fmt",
          "yuv420p",
          "-colorspace",
@@ -386,6 +384,8 @@ namespace {
          "bt709",
          "-color_trc",
          "bt709",
+         "-movflags",
+         "+write_colr",
          "-threads",
          "1",
          "-c:a",
@@ -395,7 +395,7 @@ namespace {
          clip.native()}
     );
     auto fields = inspect(clip, "video/mp4");
-    TEST_CHECK(value(fields, "Video codec") == "h264" && value(fields, "Audio codec") == "aac");
+    TEST_CHECK(value(fields, "Video codec") == "mpeg4" && value(fields, "Audio codec") == "aac");
     TEST_CHECK(value(fields, "Frame size") == "160 × 90 px" && value(fields, "Frame rate") == "25.000 fps");
     TEST_CHECK(value(fields, "Title") == "<literal> café" && value(fields, "Sample rate") == "48000 Hz");
     TEST_CHECK(!value(fields, "Duration").empty());
@@ -432,7 +432,7 @@ namespace {
     const auto clip = root / "clip café\n.mp4";
     facts = luciole::probeEntryMediaFacts(clip.native(), "video/mp4", {});
     TEST_CHECK(facts.width == 160U && facts.height == 90U);
-    TEST_CHECK(facts.videoCodec == luciole::InternedText("h264") && facts.audioCodec == luciole::InternedText("aac"));
+    TEST_CHECK(facts.videoCodec == luciole::InternedText("mpeg4") && facts.audioCodec == luciole::InternedText("aac"));
     // "16:9" rounds to the nearest milli.
     TEST_CHECK(facts.frameRateMilli == 25'000U && facts.aspectRatioPerMille == 1'778U);
     TEST_CHECK(facts.pixelFormat == luciole::InternedText("yuv420p") && facts.colorSpace);
