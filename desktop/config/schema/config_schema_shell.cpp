@@ -77,7 +77,7 @@ namespace pollen::desktop::config::schema {
 
     const Schema<ShellConfig::PanelConfig>& shellPanelSchema() {
       static const Schema<ShellConfig::PanelConfig> s = {
-          enumField(&ShellConfig::PanelConfig::transparencyMode, "transparency_mode", kPanelTransparencyModes),
+          field(&ShellConfig::PanelConfig::backgroundOpacity, "background_opacity", kUnitRange),
           field(&ShellConfig::PanelConfig::borders, "borders"),
           colorField(&ShellConfig::PanelConfig::borderColor, "border_color"),
           field(&ShellConfig::PanelConfig::borderWidth, "border_width", kShellBorderWidthRange),

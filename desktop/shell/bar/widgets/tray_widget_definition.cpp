@@ -99,9 +99,7 @@ const pollen::desktop::bar::WidgetDefinition<TrayWidget::Options, TrayWidgetDefi
                           .visibleWhen = detachedDrawerOn,
                       },
                   .defaultFromConfig = [](const Config& cfg) -> WidgetSettingValue {
-                    return static_cast<double>(
-                        detachedPanelBackgroundOpacityForTransparencyMode(cfg.shell.panel.transparencyMode)
-                    );
+                    return static_cast<double>(cfg.shell.panel.backgroundOpacity);
                   },
               }),
               field<&Options::iconOverrideBlacklist>({

@@ -996,5 +996,5 @@ float OpenPanel::detachedBackgroundOpacity() const noexcept {
 void OpenPanel::updateCardOpacity() {
   const float opacity =
       m_reveal.attached() ? m_context.config.config().shell.material.backgroundOpacity : m_detachedBackgroundOpacity;
-  m_panel.setPanelCardOpacity(shell::panel_surface::cardOpacity(&m_context.config, opacity));
+  m_panel.setPanelCardOpacity(shell::panel_surface::cardOpacity(opacity));
 }

@@ -530,10 +530,6 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.bars().size() == 1 && model.get("bar.thickness") == Value{34});
   TEST_CHECK(model.get("bar.start") == initialStart);
 
-  TEST_CHECK(model.set(setting("shell.panel.transparency_mode"), std::string("Glass")));
-  save();
-  TEST_CHECK(store.read()->effective.at("shell").at("panel").at("transparency_mode") == "glass");
-
   // Exercise units and choices in batches, checking the daemon's effective values after normalization.
   for (std::size_t pass = 0;; ++pass) {
     Values expected;

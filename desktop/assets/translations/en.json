@@ -1387,11 +1387,6 @@
           "attached": "Attached",
           "floating": "Floating"
         },
-        "panel-transparency": {
-          "glass": "Glass",
-          "soft": "Soft",
-          "solid": "Solid"
-        },
         "password-style": {
           "filled-circles": "Filled Circles",
           "random-icons": "Random Icons"

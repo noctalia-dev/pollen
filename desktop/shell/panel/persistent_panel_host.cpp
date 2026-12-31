@@ -275,7 +275,7 @@ void PersistentPanelHost::buildScene(Instance& instance, std::uint32_t width, st
   auto contentWrapper = ui::node({});
   instance.contentNode = contentWrapper.get();
   instance.panel->setAnimationManager(&instance.animations);
-  instance.panel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, backgroundOpacity));
+  instance.panel->setPanelCardOpacity(shell::panel_surface::cardOpacity(backgroundOpacity));
   instance.panel->create();
   instance.panel->onOpen(instance.panel->pendingOpenContext());
   instance.panel->setPendingOpenContext({});
@@ -522,7 +522,7 @@ void PersistentPanelHost::onConfigReloaded() {
     }
     const float backgroundOpacity = shell::panel_surface::backgroundOpacity(m_config);
     instance->panel->setContentScale(shell::panel_surface::contentScale(m_config), m_renderContext->textScale());
-    instance->panel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, backgroundOpacity));
+    instance->panel->setPanelCardOpacity(shell::panel_surface::cardOpacity(backgroundOpacity));
     if (instance->surface != nullptr) {
       instance->surface->setLayer(resolveLayer(*instance->panel));
       instance->surface->requestLayout();

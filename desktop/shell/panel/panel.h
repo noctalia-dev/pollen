@@ -119,8 +119,7 @@ public:
   // panels resolve through shell.panel.*_position in PanelManager.
   virtual std::string panelScreenPosition() const { return "auto"; }
   virtual bool panelOpenNearClick() const { return false; }
-  // For floating/detached panels: when set, overrides the global shell.panel.transparency_mode
-  // background opacity with a custom alpha.
+  // For floating/detached panels: when set, overrides shell.panel.background_opacity.
   virtual std::optional<float> detachedBackgroundOpacityOverride() const noexcept { return std::nullopt; }
   virtual bool wantsCloseAnimation() const noexcept { return true; }
   virtual bool dismissOnOutsideClick() const { return true; }

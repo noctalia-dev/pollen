@@ -81,8 +81,8 @@ struct ShellConfig {
   };
 
   struct PanelConfig {
-    PanelTransparencyMode transparencyMode = PanelTransparencyMode::Solid;
-    bool borders = true; // outline on floating panel surfaces
+    float backgroundOpacity = 1.0F; // floating panels and the lock screen panel
+    bool borders = true;            // outline on floating panel surfaces
     ColorSpec borderColor = colorSpecFromRole(ColorRole::OutlineVariant);
     float borderWidth = Style::borderWidth;
     bool shadow = true;

@@ -9,6 +9,7 @@
 #include "ui/style.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace shell::panel_surface {
 
@@ -20,9 +21,7 @@ namespace shell::panel_surface {
   }
 
   inline float backgroundOpacity(const ConfigService* configService) noexcept {
-    const auto mode =
-        configService != nullptr ? configService->config().shell.panel.transparencyMode : PanelTransparencyMode::Solid;
-    return detachedPanelBackgroundOpacityForTransparencyMode(mode);
+    return configService != nullptr ? configService->config().shell.panel.backgroundOpacity : 1.0F;
   }
 
   inline ColorSpec borderColor(const ConfigService* configService, float panelBackgroundOpacity) noexcept {
@@ -60,10 +59,9 @@ namespace shell::panel_surface {
     );
   }
 
-  inline float cardOpacity(const ConfigService* configService, float panelBackgroundOpacity) noexcept {
-    const auto mode =
-        configService != nullptr ? configService->config().shell.panel.transparencyMode : PanelTransparencyMode::Solid;
-    return panelCardOpacityForTransparencyMode(mode, panelBackgroundOpacity);
+  // Cards keep three quarters of the panel's transparency, so they stay readable and stand out from it.
+  inline float cardOpacity(float panelBackgroundOpacity) noexcept {
+    return std::lerp(0.25F, 1.0F, panelBackgroundOpacity);
   }
 
 } // namespace shell::panel_surface

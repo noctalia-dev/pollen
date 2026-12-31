@@ -54,9 +54,7 @@ wallpaper::backgrounds(const ConfigService& config, std::span<const WaylandOutpu
 
 pollen::desktop::ipc::appearance::Panel wallpaper::lockPanel(const ConfigService& config) {
   const auto& shell = config.config().shell;
-  return {
-      detachedPanelBackgroundOpacityForTransparencyMode(shell.panel.transparencyMode), shell.material.compositorBlur
-  };
+  return {shell.panel.backgroundOpacity, shell.material.compositorBlur};
 }
 
 nlohmann::json wallpaper::lockAppearance(const ConfigService& config, std::span<const WaylandOutput> outputs) {

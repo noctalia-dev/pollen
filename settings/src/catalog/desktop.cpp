@@ -456,12 +456,7 @@ namespace pollen {
             range("shell.material.outline_width", "shared-appearance", "shell-material", Owner::Shell, 5, " × 0.1 px")
                 .desktopTenths()
                 .asEssential(),
-            segmented(
-                "shell.panel.transparency_mode", "panels", "floating-panels", Owner::Shell, {"Solid", "Soft", "Glass"}
-            )
-                .desktopToken("Solid", "solid")
-                .desktopToken("Soft", "soft")
-                .desktopToken("Glass", "glass"),
+            range("shell.panel.background_opacity", "panels", "floating-panels", Owner::Shell, 1, "%").desktopPercent(),
             toggle("shell.panel.borders", "panels", "floating-panels", Owner::Shell),
             toggle("shell.panel.shadow", "panels", "floating-panels", Owner::Shell),
             range("shell.screen_frame.thickness", "screen-frame", "screen-frame", Owner::Shell, 1, " px").asEssential(),

@@ -31,6 +31,7 @@ When bars stack on the same edge, the panel opens on the desktop side of the sta
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
+| `background_opacity` | float | `1.0` | Background opacity of floating panels and the lock screen panel, from `0.0` (transparent) to `1.0` (opaque). Cards inside are slightly more opaque. |
 | `border_color` | color | `"outline_variant"` | Outline color as a palette name or hex value. |
 | `border_width` | float | `1.0` | Outline width in logical pixels (`0` to `20`). |
 | `borders` | bool | `true` | Outline floating panels. |
@@ -51,7 +52,6 @@ When bars stack on the same edge, the panel opens on the desktop side of the sta
 | `session_placement` | enum | `"attached"` | Attach the session panel to a bar or let it float. |
 | `session_position` | string | `"auto"` | Screen position of the session panel. |
 | `shadow` | bool | `true` | Use the window shadow on floating panels. |
-| `transparency_mode` | enum | `"solid"` | Choose `solid`, `soft` or `glass` for floating panel backgrounds and cards in Settings → Bars & Panels → Panels. |
 | `wallpaper_placement` | enum | `"attached"` | Attach the wallpaper panel to a bar or let it float. |
 | `wallpaper_position` | string | `"auto"` | Screen position of the wallpaper panel. |
 | `workspace_layout_placement` | enum | `"attached"` | Attach the workspace layout panel to a bar or let it float. |

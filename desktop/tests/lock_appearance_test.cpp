@@ -78,7 +78,7 @@ date_format = "%F"
 password_style = "random"
 corner_radius_scale = 0.5
 [shell.panel]
-transparency_mode = "glass"
+background_opacity = 0.55
 [shell.material]
 compositor_blur = false
 [wallpaper.default]
@@ -102,7 +102,7 @@ enabled = false
   TEST_CHECK(reply->wallpapers.at("DP-2").empty());
 
   TEST_CHECK(reply->cornerRadiusScale == 0.5F);
-  TEST_CHECK(reply->panel.opacity == detachedPanelBackgroundOpacityForTransparencyMode(PanelTransparencyMode::Glass));
+  TEST_CHECK(reply->panel.opacity == 0.55F);
   TEST_CHECK(!reply->panel.blur);
   auto legacy = snapshot;
   legacy.erase(ipc::appearance::panelOpacity);

@@ -514,21 +514,6 @@ constexpr EnumOption<PasswordMaskStyle> kPasswordMaskStyles[] = {
      "settings.options.shell.password-style.random-icons"},
 };
 
-enum class PanelTransparencyMode : std::uint8_t {
-  Solid = 0,
-  Soft = 1,
-  Glass = 2,
-};
-
-constexpr EnumOption<PanelTransparencyMode> kPanelTransparencyModes[] = {
-    {PanelTransparencyMode::Solid, "solid", "settings.options.shell.panel-transparency.solid"},
-    {PanelTransparencyMode::Soft, "soft", "settings.options.shell.panel-transparency.soft"},
-    {PanelTransparencyMode::Glass, "glass", "settings.options.shell.panel-transparency.glass"},
-};
-
-float panelCardOpacityForTransparencyMode(PanelTransparencyMode mode, float panelBackgroundOpacity) noexcept;
-float detachedPanelBackgroundOpacityForTransparencyMode(PanelTransparencyMode mode) noexcept;
-
 enum class PanelPlacement : std::uint8_t {
   Attached = 0,
   Floating = 1,

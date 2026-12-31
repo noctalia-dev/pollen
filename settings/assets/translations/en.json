@@ -1405,7 +1405,6 @@
       "game": "Game",
       "gauge": "Gauge",
       "german": "German",
-      "glass": "Glass",
       "global": "Global",
       "glow": "Glow",
       "glyph": "Glyph",
@@ -1490,8 +1489,6 @@
       "snap-to-half": "Snap to half",
       "snap-to-quarter": "Snap to quarter",
       "snappy": "Snappy",
-      "soft": "Soft",
-      "solid": "Solid",
       "space": "Space",
       "span": "Span",
       "stacking": "Stacking",
@@ -3387,6 +3384,10 @@
           "label": "Offline mode"
         },
         "panel": {
+          "background-opacity": {
+            "description": "Adjust floating panels and the lock screen panel.",
+            "label": "Background opacity"
+          },
           "borders": {
             "description": "Draw an outline on floating panels.",
             "label": "Borders"
@@ -3450,10 +3451,6 @@
           "shadow": {
             "description": "Cast a shadow behind floating panels.",
             "label": "Shadow"
-          },
-          "transparency-mode": {
-            "description": "Choose the treatment of floating desktop panels.",
-            "label": "Panel material"
           },
           "wallpaper-placement": {
             "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",

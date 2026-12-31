@@ -151,31 +151,6 @@ std::vector<IdleBehaviorConfig> defaultIdleBehaviors() {
   };
 }
 
-float panelCardOpacityForTransparencyMode(PanelTransparencyMode mode, float panelBackgroundOpacity) noexcept {
-  const float backgroundOpacity = std::clamp(panelBackgroundOpacity, 0.0F, 1.0F);
-  switch (mode) {
-  case PanelTransparencyMode::Solid:
-    return 1.0F;
-  case PanelTransparencyMode::Soft:
-    return std::clamp(backgroundOpacity + 0.08F, 0.82F, 0.92F);
-  case PanelTransparencyMode::Glass:
-    return std::clamp(backgroundOpacity + 0.10F, 0.62F, 0.75F);
-  }
-  return 1.0F;
-}
-
-float detachedPanelBackgroundOpacityForTransparencyMode(PanelTransparencyMode mode) noexcept {
-  switch (mode) {
-  case PanelTransparencyMode::Solid:
-    return 1.0F;
-  case PanelTransparencyMode::Soft:
-    return 0.80F;
-  case PanelTransparencyMode::Glass:
-    return 0.55F;
-  }
-  return 1.0F;
-}
-
 void normalizeIdleBehaviorAction(IdleBehaviorConfig& behavior) {
   if (behavior.action == "suspend" && behavior.lockBeforeSuspend) {
     behavior.action = "lock_and_suspend";
