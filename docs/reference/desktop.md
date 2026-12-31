@@ -14,7 +14,7 @@ Pollen shows the contents of your XDG Desktop folder. It skips hidden files and 
 
 Right-click an app in the launcher and choose **Add to Desktop** to copy its `.desktop` file into this folder. The shortcut takes the first free cell on the preferred display. Pollen numbers duplicate filenames and keeps the app's display name. You can rename the copy independently of the installed app.
 
-Click an icon to select it. Hold **Ctrl** and click individual icons to add them to the selection or remove them. You can also drag a rectangle from empty space to select several. Click empty space to clear the selection.
+Click an icon to select it and see its full name. Hold **Ctrl** and click individual icons to add them to the selection or remove them. You can also drag a rectangle from empty space to select several. Click empty space to clear the selection.
 
 Use the [keyboard shortcuts](../shortcuts.md#work-with-desktop-icons) to navigate and manage icons on the focused display. Press **Menu** or **Shift + F10** to open the selection’s menu. With nothing selected, the desktop background menu opens instead. Each menu shows the first shortcut assigned to each action.
 

@@ -111,7 +111,7 @@ struct DesktopIcons::Grid {
   Timer groupTimer;
   std::unique_ptr<Node> cue;
   std::unique_ptr<Node> root;
-  std::vector<Tile> tiles;
+  desktop_icon::TileLayer layer;
   std::unique_ptr<Node> preview;
   std::vector<Tile> previewTiles;
   Box* lasso = nullptr;
@@ -163,13 +163,11 @@ struct DesktopIcons::Grid {
   }
 
   void placeTiles() {
-    std::vector<InputRect> regions;
-    for (const auto& tile : tiles) {
+    for (const auto& tile : layer.tiles) {
       const auto rect = frame(tile.cell);
       tile.box->setPosition(rect.x, rect.y);
-      regions.push_back(InputRect::fromLayout(rect));
     }
-    surface.setInputRegion(regions);
+    layer.updateInputRegion(surface);
   }
 
   Tile createTile(Node& scene, Cell cell, std::size_t index) {
@@ -246,7 +244,7 @@ struct DesktopIcons::Grid {
       return;
     }
     auto& dest = *press->destination;
-    const auto candidate = dest.hit(x, y, &dest == this ? &selected : nullptr);
+    const auto candidate = dest.layer.hit(x, y, &dest == this ? &selected : nullptr);
     if (press->candidate == candidate) {
       return;
     }
@@ -275,7 +273,7 @@ struct DesktopIcons::Grid {
     selected.clear();
     hovered.reset();
     lastClick.clear();
-    tiles.clear();
+    layer = {};
     cellWidth = 0;
     surface.requestLayout();
   }
@@ -329,10 +327,10 @@ struct DesktopIcons::Grid {
     auto scene = ui::node({.width = width, .height = height});
     endPress();
     hovered.reset();
-    tiles.clear();
+    layer = {};
     const auto& slots = positions.slots();
     for (auto it = slots.lower_bound({column, 0}); it != slots.end() && it->first.column < column + columns; ++it) {
-      tiles.push_back(createTile(*scene, it->first, it->second));
+      layer.tiles.push_back(createTile(*scene, it->first, it->second));
     }
     owner.m_previews.releaseUnusedFrames();
     placeTiles();
@@ -347,7 +345,7 @@ struct DesktopIcons::Grid {
     );
     scene->setAnimationManager(&animations);
     scene->layout(renderer);
-    for (const auto& tile : tiles) {
+    for (const auto& tile : layer.tiles) {
       groupMotion.play(animations, tile, fileAt(tile.cell).path);
     }
     groupMotion = {};
@@ -358,13 +356,8 @@ struct DesktopIcons::Grid {
     }
   }
 
-  std::optional<Cell> hit(float x, float y, const DesktopIconLayout::Selection* skip = nullptr) const {
-    for (const auto& tile : tiles) {
-      if ((!skip || !skip->contains(tile.cell)) && tile.contains(x, y)) {
-        return tile.cell;
-      }
-    }
-    return std::nullopt;
+  std::optional<Cell> singleSelection() const {
+    return selected.size() == 1 && !(press && press->dragging) ? std::optional(*selected.begin()) : std::nullopt;
   }
 
   void paintHint(const Tile& tile, std::optional<Cell> offset) const {
@@ -381,7 +374,7 @@ struct DesktopIcons::Grid {
   void paint(float dx = 0, float dy = 0) {
     const bool dragging = press && press->dragging;
     lasso->setOpacity(dragging && !press->source ? 1.0F : 0.0F);
-    for (const auto& tile : tiles) {
+    for (const auto& tile : layer.tiles) {
       const bool chosen = selected.contains(tile.cell);
       const bool moving = dragging && press->source && chosen && (!press->systemDrag || press->destination);
       // Selection starts on press. Keep its fill steady through drag, drop and pointer re-entry.
@@ -390,8 +383,11 @@ struct DesktopIcons::Grid {
       if (moving || tile.box->zIndex() == 2) {
         tile.box->setTranslate(moving ? dx : 0, moving ? dy : 0);
       }
-      tile.box->setZIndex(moving ? 2 : 0);
+      tile.box->setZIndex(moving ? 2 : (chosen ? 1 : 0));
       paintHint(tile, moving && !press->armed && press->destination == this ? press->offset : std::nullopt);
+    }
+    if (layer.selection != singleSelection()) {
+      surface.requestUpdateOnly();
     }
     surface.requestRedraw();
   }
@@ -461,7 +457,7 @@ struct DesktopIcons::Grid {
 
   void motion(float x, float y) {
     if (!press) {
-      const auto cell = hit(x, y);
+      const auto cell = layer.hit(x, y);
       if (cell != hovered) {
         hovered = cell;
         paint();
@@ -502,7 +498,7 @@ struct DesktopIcons::Grid {
       lasso->setPosition(left, top);
       lasso->setFrameSize(right - left, bottom - top);
       selected.clear();
-      for (const auto& tile : tiles) {
+      for (const auto& tile : layer.tiles) {
         const auto rect = frame(tile.cell);
         if (rect.x < right && rect.x + rect.width > left && rect.y < bottom && rect.y + rect.height > top) {
           selected.insert(tile.cell);
@@ -517,7 +513,7 @@ struct DesktopIcons::Grid {
       if (otherOutput != output && !other->selected.empty()) {
         other->selected.clear();
         other->lastClick.clear();
-        if (!other->tiles.empty()) {
+        if (!other->layer.tiles.empty()) {
           other->paint();
         }
       }
@@ -560,7 +556,7 @@ struct DesktopIcons::Grid {
 
   void button(bool down, float x, float y, std::optional<Cell> cell, std::uint32_t serial) {
     if (down) {
-      for (const auto& tile : tiles) {
+      for (const auto& tile : layer.tiles) {
         animations.cancelForOwner(tile.box);
         tile.box->setScale(1);
         tile.box->setTranslate(0, 0);
@@ -600,7 +596,7 @@ struct DesktopIcons::Grid {
           target->selected = std::move(moved);
           return;
         }
-        for (auto& tile : tiles) {
+        for (auto& tile : layer.tiles) {
           if (selected.contains(tile.cell)) {
             tile.cell = tile.cell + *released.offset;
           }
@@ -655,7 +651,7 @@ struct DesktopIcons::Grid {
       break;
     case PointerEvent::Type::Button:
       if (event.button == BTN_LEFT) {
-        button(event.pressed, x, y, background ? std::nullopt : hit(x, y), event.touch ? 0 : event.serial);
+        button(event.pressed, x, y, background ? std::nullopt : layer.hit(x, y), event.touch ? 0 : event.serial);
       } else {
         lastClick.clear();
       }
@@ -746,12 +742,16 @@ void DesktopIcons::syncGrids() {
           view->layout();
         } else {
           auto& renderer = view->surface.renderTarget().renderer();
-          for (const auto& tile : view->tiles) {
+          for (const auto& tile : view->layer.tiles) {
             tile.updatePreview(renderer);
           }
           for (const auto& tile : view->previewTiles) {
             tile.updatePreview(renderer);
           }
+        }
+        if (const auto cell = view->singleSelection(); view->root && view->layer.selection != cell) {
+          view->layer.showName(*view->root, view->surface.renderTarget().renderer(), cell, view->bounds);
+          view->layer.updateInputRegion(view->surface);
         }
       });
       if (!surface.initialize(output.output)) {
@@ -940,7 +940,7 @@ std::optional<DesktopIconSelection> DesktopIcons::selectForMenu(const PointerEve
     if (grid->surface.wlSurface() != surface || grid->press) {
       continue;
     }
-    const auto cell = grid->hit(static_cast<float>(event.sx), static_cast<float>(event.sy));
+    const auto cell = grid->layer.hit(static_cast<float>(event.sx), static_cast<float>(event.sy));
     if (!cell) {
       return std::nullopt;
     }

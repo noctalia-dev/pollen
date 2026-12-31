@@ -5,6 +5,7 @@
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/style.h"
+#include "wayland/surface.h"
 
 #include <algorithm>
 #include <cmath>
@@ -84,6 +85,87 @@ namespace desktop_icon {
   bool Tile::contains(float x, float y) const {
     // The input region stays at the destination cell while its artwork moves.
     return x >= box->x() && y >= box->y() && x < box->x() + box->width() && y < box->y() + box->height();
+  }
+
+  std::optional<DesktopIconCell> TileLayer::hit(float x, float y, const DesktopIconLayout::Selection* skip) const {
+    // The full name can extend into another cell. Drag targets always use the fixed grid.
+    if (!skip && fullName && fullName->containsScenePoint(x, y)) {
+      return selection;
+    }
+    for (const auto& tile : tiles) {
+      if ((!skip || !skip->contains(tile.cell)) && tile.contains(x, y)) {
+        return tile.cell;
+      }
+    }
+    return std::nullopt;
+  }
+
+  void TileLayer::updateInputRegion(Surface& surface) const {
+    std::vector<InputRect> regions;
+    const auto include = [&](const Box& box) {
+      regions.push_back(InputRect::fromLayout({box.x(), box.y(), box.width(), box.height()}));
+    };
+    for (const auto& tile : tiles) {
+      include(*tile.box);
+    }
+    if (fullName) {
+      include(*fullName);
+    }
+    surface.setInputRegion(regions);
+  }
+
+  void TileLayer::showName(Node& scene, Renderer& renderer, std::optional<DesktopIconCell> cell, LayoutRect bounds) {
+    if (fullName) {
+      scene.removeChild(fullName);
+      fullName = nullptr;
+      compactName->setVisible(true);
+      compactName = nullptr;
+    }
+    selection = cell;
+    if (!cell) {
+      return;
+    }
+    const auto tile = std::ranges::find(tiles, *cell, &Tile::cell);
+    if (tile == tiles.end()) {
+      return;
+    }
+
+    const auto& icon = *tile->box;
+    const auto& compact = *tile->label;
+    auto label = ui::label({
+        .text = compact.text(),
+        .font = compact.font(),
+        .maxWidth = compact.maxWidth(),
+        .maxLines = 0,
+        .textAlign = TextAlign::Center,
+    });
+    label->layout(renderer);
+    if (label->height() <= compact.height()) {
+      return;
+    }
+
+    // Keep the grid fixed. At the bottom edge put the name above the artwork instead.
+    const float top = icon.y() + compact.y() - Style::spaceXs;
+    const float height = label->height() + 2 * Style::spaceXs;
+    const float bottom = bounds.y + bounds.height;
+    const bool above = top + height > bottom && icon.y() - height >= bounds.y;
+    const float y = above ? icon.y() - height : std::max(bounds.y, std::min(top, bottom - height));
+    auto background = ui::box({
+        .out = &fullName,
+        .styleRadius = Style::radiusLg,
+        .width = icon.width(),
+        .height = std::max(height, icon.y() + icon.height() - y),
+    });
+    compactName = tile->label;
+    compactName->setVisible(false);
+    background->setPosition(icon.x(), y);
+    // At the bottom the selected tile paints over the extension, keeping its artwork in place.
+    background->setZIndex(above ? 0 : 1);
+    label->setPosition((icon.width() - label->width()) / 2, Style::spaceXs);
+    const ItemPart parts[] = {{label.get()}};
+    applyItemState(*background, {.chosen = true}, parts);
+    background->addChild(std::move(label));
+    scene.addChild(std::move(background));
   }
 
   void Tile::paint(ItemState state) const {

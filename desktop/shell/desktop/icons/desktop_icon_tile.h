@@ -8,7 +8,9 @@
 class AnimationManager;
 class IconResolver;
 class Image;
+struct LayoutRect;
 class Node;
+class Surface;
 class Renderer;
 
 namespace desktop_icon {
@@ -26,6 +28,17 @@ namespace desktop_icon {
     void updatePreview(Renderer& renderer) const;
     bool contains(float x, float y) const;
     void paint(ItemState state) const;
+  };
+
+  struct TileLayer {
+    std::vector<Tile> tiles;
+    std::optional<DesktopIconCell> selection;
+    Box* fullName = nullptr;
+    Label* compactName = nullptr;
+
+    void showName(Node& scene, Renderer& renderer, std::optional<DesktopIconCell> cell, LayoutRect bounds);
+    void updateInputRegion(Surface& surface) const;
+    std::optional<DesktopIconCell> hit(float x, float y, const DesktopIconLayout::Selection* skip = nullptr) const;
   };
 
   // Consumed by the next grid layout, once the new grid cells are known.
