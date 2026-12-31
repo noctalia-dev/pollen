@@ -4,8 +4,8 @@
 #include "render/scene/input_dispatcher.h"
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/panel/panel_placement.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
+#include "wayland/layer_surface.h"
 
 #include <cstdint>
 #include <functional>

@@ -2,7 +2,7 @@
 
 #include "screenshot/annotate/geometry.h"
 #include "screenshot/annotate/output_surface.h"
-#include "shell/wayland/layer_surface.h"
+#include "wayland/layer_surface.h"
 
 #include <algorithm>
 #include <cmath>

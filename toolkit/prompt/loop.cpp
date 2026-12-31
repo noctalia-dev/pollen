@@ -4,7 +4,6 @@
 #include "core/glib_poll_source.h"
 #include "core/poll_source.h"
 #include "core/timer_manager.h"
-#include "umbriel-ipc/event_connection.h"
 #include "wayland/surface.h"
 #include "wayland/wayland_connection.h"
 
@@ -15,10 +14,8 @@
 #include <vector>
 #include <wayland-client.h>
 
-namespace pollen::desktop::prompt {
-  void
-  run(WaylandConnection& connection, const std::function<bool()>& keepRunning, umbriel::ipc::EventConnection* events,
-      PollSource* extra) {
+namespace pollen::prompt {
+  void run(WaylandConnection& connection, const std::function<bool()>& keepRunning, PollSource* extra) {
     auto* display = connection.display();
     GlibPollSource glib;
     std::vector<pollfd> fds;
@@ -38,16 +35,13 @@ namespace pollen::desktop::prompt {
       fds.clear();
       fds.push_back({wl_display_get_fd(display), POLLIN, 0});
       fds.push_back({DeferredCall::wakeFd(), POLLIN, 0});
-      if (events) {
-        fds.push_back({events->fd(), POLLIN, 0});
-      }
       const auto extraStart = extra ? extra->addPollFds(fds) : 0;
       // Registration, request cancellation and authentication all dispatch on the default context.
       const auto glibStart = glib.addPollFds(fds);
       int timeout = glib.pollTimeoutMs();
       for (int delay :
            {TimerManager::instance().pollTimeoutMs(), connection.repeatPollTimeoutMs(),
-            events ? events->pollTimeoutMs() : -1, extra ? extra->pollTimeoutMs() : -1}) {
+            extra ? extra->pollTimeoutMs() : -1}) {
         if (delay >= 0 && (timeout < 0 || delay < timeout)) {
           timeout = delay;
         }
@@ -86,13 +80,10 @@ namespace pollen::desktop::prompt {
         wl_display_cancel_read(display);
       }
       // Process lock transitions before handling new requests or dispatching queued keyboard input.
-      if (events) {
-        events->dispatch(fds[2].revents);
-      }
       if (extra) {
         extra->dispatch(fds, extraStart);
       }
       glib.dispatch(fds, glibStart);
     }
   }
-} // namespace pollen::desktop::prompt
+} // namespace pollen::prompt

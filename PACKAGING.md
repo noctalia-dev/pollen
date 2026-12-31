@@ -18,7 +18,7 @@ meson install -C build-release --no-rebuild --tags pollen-greeter --destdir "$PW
 meson install -C build-release --no-rebuild --tags pollen-session --destdir "$PWD/build-release/pkg/session"
 ```
 
-Use the root `VERSION` for all packages. Desktop, Settings, Luciole and Greeter require that
+Use the root `VERSION` for all packages. Desktop, Settings, Luciole, Greeter and Pinentry require that
 exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer
 and the Polkit agent library (`polkit-agent-1`). Ship `pollen-polkit` alongside
 `pollen-desktop` and use the system Polkit authentication helper.
@@ -41,7 +41,24 @@ It controls the brightness of external displays and needs access to
 To build the toolkit separately, use `-Dauto_features=disabled -Dtoolkit=true`.
 With the matching toolkit installed, configure each app from the same
 source release using `-Dauto_features=disabled -Dtoolkit_libdir=/usr/lib/pollen`
-and one of `-Ddesktop=enabled`, `-Dsettings=enabled`, `-Dluciole=enabled` or `-Dgreeter=enabled`.
+and one of `-Ddesktop=enabled`, `-Dsettings=enabled`, `-Dluciole=enabled`, `-Dgreeter=enabled` or `-Dpinentry=enabled`.
+
+## Pinentry
+
+Ship `pinentry-pollen` separately as an optional GnuPG prompt. Meson builds it
+when the libassuan and libgpg-error development files are present. Use
+`-Dpinentry=enabled` to require it or `-Dpinentry=disabled` to skip it.
+
+```sh
+meson install -C build-release --no-rebuild --tags pinentry-pollen --destdir "$PWD/build-release/pkg/pinentry"
+```
+
+Leave the choice of [GnuPG prompt](docs/session.md#respond-to-gnupg-prompts)
+to the user. The default build requires Wayland with layer shell. To support
+terminal-only sessions, set `-Dpinentry_terminal=/usr/bin/pinentry-curses`
+to the absolute path of a trusted terminal Pinentry and depend on its package.
+Pollen chooses the prompt at startup. Cancelling a graphical prompt or losing
+the Wayland connection never starts a second prompt.
 
 ## Luciole
 

@@ -1,10 +1,10 @@
-#include "shell/wayland/layer_surface.h"
+#include "wayland/layer_surface.h"
 
+#include "core/application_identity.h"
 #include "core/log.h"
-#include "shell/wayland/layer_shell.h"
-#include "ui/palette.h"
 #include "umbriel-shell-material-v1-client-protocol.h"
 #include "util/sys_utils.h"
+#include "wayland/layer_shell.h"
 #include "wayland/wayland_connection.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
@@ -25,7 +25,7 @@ namespace {
   };
 
   bool blurTraceEnabled() {
-    static const bool enabled = SysUtils::isEnvFlagOn("POLLEN_DESKTOP_BLUR_TRACE");
+    static const bool enabled = SysUtils::isEnvFlagOn(applicationEnvVar("BLUR_TRACE").c_str());
     return enabled;
   }
 
@@ -53,27 +53,6 @@ std::uint32_t shell::materialColor(Color color) {
   return byte(color.r) << 24U | byte(color.g) << 16U | byte(color.b) << 8U | byte(color.a);
 }
 
-LayerMaterial shell::sharedMaterial(const ShellConfig::MaterialConfig& config) {
-  LayerMaterial material{};
-  material.tint = materialColor(colorForRole(ColorRole::Surface, config.backgroundOpacity));
-  material.border = materialColor(resolveColorSpec(config.outline));
-  material.borderWidth = config.outlineWidth;
-  material.shadow = config.shadow ? 1.0F : 0.0F;
-  material.blur = config.compositorBlur;
-  return material;
-}
-
-LayerShellLayer layerShellLayerFromConfig(std::string_view layer) {
-  if (layer == "overlay") {
-    return LayerShellLayer::Overlay;
-  }
-  if (layer == "top") {
-    return LayerShellLayer::Top;
-  }
-  kLog.warn("invalid layer-shell layer '{}'; expected top or overlay", layer);
-  return LayerShellLayer::Top;
-}
-
 LayerSurface::LayerSurface(WaylandConnection& connection, LayerSurfaceConfig config)
     : Surface(connection), m_layerShell(connection.extension<LayerShell>()), m_config(std::move(config)) {
   setDebugName("layer:" + m_config.nameSpace);
@@ -92,6 +71,9 @@ LayerSurface::~LayerSurface() {
 }
 
 umbriel_shell_material_v1* LayerSurface::material() {
+  if (!m_connection.materials()) {
+    return nullptr;
+  }
   if (!m_material && m_surface) {
     m_material = umbriel_shell_material_manager_v1_get_material(m_connection.materials(), m_surface);
   }

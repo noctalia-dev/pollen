@@ -3,6 +3,7 @@
 #include "config/config_types.h"
 #include "scripting/plugin_panel_shell.h"
 #include "shell/panel/panel.h"
+#include "shell/wayland/layer_config.h"
 
 namespace panel_policy {
 

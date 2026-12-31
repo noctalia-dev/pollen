@@ -52,7 +52,7 @@ stdenv.mkDerivation {
       ../../meson.options
       ../../protocols/ipc
       ../../protocols/pollen-desktop-ipc
-      ../../protocols/wayland/umbriel-shell-material-v1.xml
+      ../../protocols/wayland
       ../../third_party
       ../../toolkit
     ];

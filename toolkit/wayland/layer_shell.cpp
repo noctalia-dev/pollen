@@ -1,6 +1,6 @@
-#include "shell/wayland/layer_shell.h"
+#include "wayland/layer_shell.h"
 
-#include "shell/wayland/layer_surface.h"
+#include "wayland/layer_surface.h"
 #include "wayland/wayland_connection.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 

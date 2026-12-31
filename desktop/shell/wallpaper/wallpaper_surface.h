@@ -7,8 +7,8 @@
 #include "render/scene/node.h"
 #include "shell/render/wallpaper_types.h"
 #include "shell/wallpaper/wallpaper_transition.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
+#include "wayland/layer_surface.h"
 
 #include <cstdint>
 #include <memory>

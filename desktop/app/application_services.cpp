@@ -38,7 +38,6 @@
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/tray/tray_activation_token.h"
 #include "shell/wayland/clipboard_globals.h"
-#include "shell/wayland/layer_shell.h"
 #include "shell/wayland/output_management_globals.h"
 #include "shell/wayland/shell_globals.h"
 #include "system/brightness/brightness_service.h"
@@ -51,6 +50,7 @@
 #include "ui/style.h"
 #include "umbriel-shell-material-v1-client-protocol.h"
 #include "umbriel/effect_audio.h"
+#include "wayland/layer_shell.h"
 
 #include <chrono>
 #include <csignal>

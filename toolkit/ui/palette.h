@@ -147,6 +147,10 @@ struct Palette {
 
 extern Palette palette;
 
+namespace ui {
+  Palette defaultDarkPalette();
+}
+
 const Color& colorForRole(const Palette& colors, ColorRole role) noexcept;
 Color& colorForRole(Palette& colors, ColorRole role) noexcept;
 const Color& colorForRole(ColorRole role) noexcept;

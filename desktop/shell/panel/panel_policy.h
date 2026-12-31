@@ -1,6 +1,6 @@
 #pragma once
 
-#include "shell/wayland/layer_surface.h"
+#include "wayland/layer_surface.h"
 
 #include <optional>
 #include <string>

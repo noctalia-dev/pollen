@@ -12,8 +12,8 @@
 #include "shell/desktop/desktop_widget_layout.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/wallpaper/wallpaper.h"
-#include "shell/wayland/layer_shell.h"
 #include "time/time_format.h"
+#include "wayland/layer_shell.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>

@@ -4,7 +4,7 @@
 #include "render/core/render_math.h"
 #include "shell/panel/panel.h"
 #include "shell/panel/panel_surface_style.h"
-#include "shell/wayland/layer_surface.h"
+#include "shell/wayland/layer_config.h"
 #include "ui/builders.h"
 #include "ui/style.h"
 

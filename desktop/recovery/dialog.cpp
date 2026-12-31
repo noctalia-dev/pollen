@@ -1,8 +1,8 @@
 #include "recovery/dialog.h"
 
 #include "core/input/key_symbols.h"
-#include "core/input/keybind_matcher.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "prompt/loop.h"
 #include "theme/generator/palette_generator.h"
 #include "ui/builders.h"
@@ -45,7 +45,7 @@ namespace pollen::desktop::recovery {
   }
 
   RecoveryPanel::RecoveryPanel(WaylandConnection& connection, LayerSurfaceConfig config)
-      : Panel(connection, std::move(config)) {
+      : Panel(connection, std::move(config), ipc::fonts::defaultSize) {
     // Desktop may have crashed while loading a plugin or applying a user theme.
     i18n::Service::instance().init();
     const auto* colors = theme::findBuiltinPalette("Pollen");
@@ -53,9 +53,6 @@ namespace pollen::desktop::recovery {
       throw std::runtime_error("Missing built-in palette");
     }
     setPalette(theme::mapGeneratedPaletteMode(theme::expandBuiltinPalette(*colors).dark));
-    KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
-      return !mods && KeySymbol::isEnterOrSpace(key);
-    });
   }
 
   Dialog::Dialog(WaylandConnection& connection, Problem problem) : RecoveryPanel(connection, kRecoveryPanel) {

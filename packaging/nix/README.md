@@ -6,8 +6,8 @@ All packages use the repository [version](../../VERSION).
 
 From the repository root, `nix build .#pollen-toolkit` builds the library
 alone. Build the apps with `nix build .#pollen-settings`,
-`nix build .#pollen-desktop`, `nix build .#luciole` or `nix build .#pollen-greeter`.
-All four link against the toolkit. Build the login session with
+`nix build .#pollen-desktop`, `nix build .#luciole`, `nix build .#pollen-greeter`
+or `nix build .#pinentry-pollen`. Each links against the toolkit. Build the login session with
 `nix build .#pollen-session`.
 
 A local flake only includes files Git knows about. Add new source files
@@ -25,6 +25,20 @@ use `nix develop .#luciole` and `just run luciole`.
 Use `nix develop .#pollen-greeter` and `just build` for a Greeter-only
 build. Umbriel launches Greeter over a private connection, so it cannot
 run directly with `nix run`.
+
+## Choose Pollen Pinentry on NixOS
+
+Pollen Pinentry is optional. If you have `programs.gnupg.agent.enable` turned
+on, select the prompt with the `pollen` flake input in scope.
+
+```nix
+programs.gnupg.agent.pinentryPackage =
+  pollen.packages.${pkgs.stdenv.hostPlatform.system}.pinentry-pollen;
+```
+
+For terminal-only sessions, use `pinentry-pollen.override { terminalPinentry = pkgs.pinentry-curses; }`
+in place of `pinentry-pollen` above. To develop the prompt on its own, run
+`nix develop .#pinentry-pollen` and `just test pinentry`.
 
 ## Install Settings on NixOS
 

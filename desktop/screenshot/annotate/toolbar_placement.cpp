@@ -2,8 +2,8 @@
 
 #include "screenshot/annotate/output_surface.h"
 #include "shell/tooltip/tooltip_manager.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/controls/flex.h"
+#include "wayland/layer_surface.h"
 #include "wayland/wayland_connection.h"
 
 #include <optional>

@@ -66,6 +66,26 @@ foreach _toolkit_p : [
   toolkit_protocol_headers += _toolkit_h
 endforeach
 
+# wlr-layer-shell: 'namespace' is a C++ keyword; rename it in the generated header only.
+_toolkit_wlr_ls_xml = files('../protocols/wayland/wlr-layer-shell-unstable-v1.xml')
+_toolkit_wlr_ls_h = custom_target('toolkit-wlr-layer-shell-unstable-v1-client-header',
+  input: _toolkit_wlr_ls_xml,
+  output: 'wlr-layer-shell-unstable-v1-client-protocol.h',
+  command: [
+    'sh', '-c',
+    '"$1" client-header "$2" "$3" && sed -i s/namespace/name_space/g "$3"',
+    '_', wayland_scanner.full_path(), '@INPUT@', '@OUTPUT@',
+  ],
+)
+_toolkit_wlr_ls_c = custom_target('toolkit-wlr-layer-shell-unstable-v1-client-source',
+  input: _toolkit_wlr_ls_xml,
+  output: 'wlr-layer-shell-unstable-v1-client-protocol.c',
+  command: [wayland_scanner, 'public-code', '@INPUT@', '@OUTPUT@'],
+  depends: _toolkit_wlr_ls_h,
+)
+_toolkit_protocol_sources += _toolkit_wlr_ls_c
+toolkit_protocol_headers += _toolkit_wlr_ls_h
+
 _toolkit_inc = include_directories('.')  # toolkit/ and its build dir, where protocol headers are generated
 
 # `meson devenv -C build-debug` runs programs from the build tree against the source assets.
@@ -115,6 +135,8 @@ _toolkit_cpp_args = [
 
 # ── Library ───────────────────────────────────────────────────────────────────
 _toolkit_sources = files(
+  'prompt/loop.cpp',
+  'prompt/panel.cpp',
   'core/application_identity.cpp',
   'core/deferred_call.cpp',
   'core/files/file_chooser.cpp',
@@ -258,6 +280,8 @@ _toolkit_sources = files(
   'wayland/clipboard.cpp',
   'wayland/popup_surface.cpp',
   'wayland/subsurface.cpp',
+  'wayland/layer_shell.cpp',
+  'wayland/layer_surface.cpp',
   'wayland/surface.cpp',
   'wayland/surface_idle_profile.cpp',
   'wayland/text_input_service.cpp',

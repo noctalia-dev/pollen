@@ -11,8 +11,8 @@
 #include "shell/bar/reorder_geometry.h"
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/panel/panel_bar_hooks.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
+#include "wayland/layer_surface.h"
 
 #include <array>
 #include <cstdint>

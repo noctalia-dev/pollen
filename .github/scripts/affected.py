@@ -3,14 +3,17 @@ import json
 import os
 import re
 import subprocess
-from pathlib import Path
 
-UMBRIEL_CLIENTS = {"desktop", "settings"}
+SCHEMA_COMPONENTS = {"desktop", "settings"}
+UMBRIEL_CLIENTS = SCHEMA_COMPONENTS | {"pinentry"}
 CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter", "luciole"}
 COMPONENTS = CPP_COMPONENTS | {"session"}
 APPS = COMPONENTS - {"toolkit"}
 BUILD_FILES = {"meson.build", "meson.options", "justfile", "VERSION", "third_party/meson.build"}
-NIX_FILES = {"flake.nix", "flake.lock", ".github/workflows/packaging.yml", "packaging/nix/luciole.nix"}
+NIX_FILES = {"flake.nix", "flake.lock", ".github/workflows/packaging.yml"}
+PACKAGE_NAMES = {name: f"pollen-{name}" for name in COMPONENTS}
+PACKAGE_NAMES.update(luciole="luciole", pinentry="pinentry-pollen")
+NIX_RECIPES = {f"packaging/nix/{package}.nix": name for name, package in PACKAGE_NAMES.items()}
 LINT_FILES = {
     ".clang-format", ".clang-tidy", ".github/workflows/lint.yml",
     ".github/scripts/lint.py", ".github/scripts/install-arch-deps.sh",
@@ -54,9 +57,9 @@ def plan(paths, *, full=False, tag=""):
                 website = True
             if path.endswith(".md"):
                 continue
-            if path in NIX_FILES or path.startswith("packaging/nix/pollen-"):
-                package = Path(path).stem.removeprefix("pollen-")
-                packages.update({package} if package in APPS else COMPONENTS)
+            if path in NIX_FILES or path in NIX_RECIPES:
+                component = NIX_RECIPES.get(path)
+                packages.update({component} if component in APPS else COMPONENTS)
             if path in BUILD_FILES or path == ".github/workflows/native.yml":
                 tests.update(COMPONENTS)
             elif path.startswith("protocols/umbriel-ipc/"):
@@ -73,7 +76,7 @@ def plan(paths, *, full=False, tag=""):
                 integration = True
             if path in LINT_FILES:
                 lint = True
-        integration |= UMBRIEL_CLIENTS <= tests
+        integration |= SCHEMA_COMPONENTS <= tests
         lint |= bool(tests & CPP_COMPONENTS)
 
     builds = tests | {"desktop"} if integration else tests
@@ -81,12 +84,14 @@ def plan(paths, *, full=False, tag=""):
     for component in sorted(builds):
         suite = component if component in tests else "integration"
         combined = integration and component == "desktop"
-        native.append({"component": component, "suite": suite, "combined": combined})
+        native.append({
+            "component": component, "package": PACKAGE_NAMES[component], "suite": suite, "combined": combined,
+        })
     workflows = full or (bool(tag) and tests == COMPONENTS) or any(path.startswith(".github/") for path in paths)
     return {
         "native": native,
         "packaging": bool(packages) or "packaging/nix/devshell.nix" in paths,
-        "packages": sorted(packages),
+        "packages": sorted(PACKAGE_NAMES[name] for name in packages),
         "website": website,
         "lint": lint,
         "workflows": workflows,

@@ -2,8 +2,8 @@
 
 #include "shell/bar/bar_reserved_zone.h"
 #include "shell/bar/widget_scope.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/style.h"
+#include "wayland/layer_surface.h"
 
 #include <algorithm>
 #include <cmath>

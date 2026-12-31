@@ -11,6 +11,8 @@ Run `just install` from the repository root to build and install the release ver
 
 Desktop requires the Polkit development files. With the PAM development files installed, the build includes Greeter for screen locking and leaves your login manager unchanged. To use Pollen’s sign-in screen at boot, follow the [Greeter installation guide](greeter/README.md#installation).
 
+With the libassuan and libgpg-error development files installed, Meson also builds Pollen’s optional [GnuPG passphrase prompt](docs/session.md#respond-to-gnupg-prompts). Installing it leaves your GnuPG configuration untouched.
+
 ## Start Pollen
 
 1. [Install Umbriel](https://docs.noctalia.dev/umbriel/installation/) with `start-umbriel-desktop` and the matching `xdg-desktop-portal-umbriel` backend. Pollen follows the development version, `umbriel-git`.
@@ -29,6 +31,7 @@ The [Pollen session](session/README.md) starts Desktop and its authentication ag
 | `umbriel/` | `umbriel` | Umbriel, the Wayland compositor |
 | `desktop/` | `pollen-desktop` | Panels, launcher, notifications and the rest of the desktop UI |
 | `greeter/` | `pollen-greeter` | Login and lock screen |
+| `pinentry/` | `pinentry-pollen` | Optional GnuPG passphrase prompt |
 | `luciole/` | `luciole` | Luciole, the file manager |
 | `settings/` | `pollen-settings` | The Settings app and onboarding |
 | `session/` | `pollen-session` | Session entry, launcher, systemd and dinit services, portal configuration |

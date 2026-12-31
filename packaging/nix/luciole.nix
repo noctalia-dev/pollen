@@ -70,7 +70,7 @@ stdenv.mkDerivation {
       ../../meson.options
       ../../toolkit
       ../../protocols/ipc
-      ../../protocols/wayland/umbriel-shell-material-v1.xml
+      ../../protocols/wayland
       ../../protocols/pollen-desktop-ipc
       ../../luciole
     ];

@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "config/output_config_resolve.h"
 #include "cursor-shape-v1-client-protocol.h"
+#include "shell/wayland/layer_config.h"
 #include "ui/palette.h"
 #include "wayland/wayland_connection.h"
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "config/config_types.h"
 #include "render/core/render_styles.h"
 #include "wayland/surface.h"
 
@@ -8,7 +7,6 @@
 #include <functional>
 #include <optional>
 #include <string>
-#include <string_view>
 
 class LayerShell;
 struct umbriel_shell_material_v1;
@@ -33,7 +31,6 @@ struct LayerMaterial {
 
 namespace shell {
   std::uint32_t materialColor(Color color);
-  LayerMaterial sharedMaterial(const ShellConfig::MaterialConfig& config);
 } // namespace shell
 
 enum class LayerShellLayer : std::uint32_t {
@@ -48,8 +45,6 @@ enum class LayerShellKeyboard : std::uint32_t {
   Exclusive = 1,
   OnDemand = 2,
 };
-
-LayerShellLayer layerShellLayerFromConfig(std::string_view layer);
 
 namespace LayerShellAnchor {
   inline constexpr std::uint32_t Top = 1;

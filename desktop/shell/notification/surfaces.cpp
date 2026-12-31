@@ -2,8 +2,8 @@
 
 #include "config/config_service.h"
 #include "config/config_types.h"
-#include "shell/wayland/layer_surface.h"
 #include "umbriel/desktop_state.h"
+#include "wayland/layer_surface.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 

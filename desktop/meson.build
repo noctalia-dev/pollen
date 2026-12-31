@@ -67,26 +67,6 @@ foreach _desktop_p : [
   desktop_protocol_headers += _desktop_h
 endforeach
 
-# wlr-layer-shell: 'namespace' is a C++ keyword; rename it in the generated header only.
-_desktop_wlr_ls_xml = files('protocols/wlr-layer-shell-unstable-v1.xml')
-_desktop_wlr_ls_h = custom_target('desktop-wlr-layer-shell-unstable-v1-client-header',
-  input: _desktop_wlr_ls_xml,
-  output: 'wlr-layer-shell-unstable-v1-client-protocol.h',
-  command: [
-    'sh', '-c',
-    '"$1" client-header "$2" "$3" && sed -i s/namespace/name_space/g "$3"',
-    '_', wayland_scanner.full_path(), '@INPUT@', '@OUTPUT@',
-  ],
-)
-_desktop_wlr_ls_c = custom_target('desktop-wlr-layer-shell-unstable-v1-client-source',
-  input: _desktop_wlr_ls_xml,
-  output: 'wlr-layer-shell-unstable-v1-client-protocol.c',
-  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
-  depends: _desktop_wlr_ls_h,
-)
-_desktop_protocol_sources += _desktop_wlr_ls_c
-desktop_protocol_headers += _desktop_wlr_ls_h
-
 _desktop_gio_unix_dep = dependency('gio-unix-2.0', include_type: 'system')
 _desktop_process_lib = static_library('pollen-desktop-process',
   'system/process/gio_launch.cpp',
@@ -118,31 +98,12 @@ pollen_theme_exe = executable('pollen-theme',
   install_tag: 'pollen-desktop',
 )
 
-_desktop_layer_lib = static_library('pollen-desktop-layer',
-  'shell/wayland/layer_shell.cpp',
-  'shell/wayland/layer_surface.cpp',
-  _desktop_wlr_ls_h,
-  include_directories: _desktop_include,
-  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
-  cpp_args: pollen_cpp_args,
-)
-
-_desktop_prompt_lib = static_library('pollen-desktop-prompt',
-  'prompt/loop.cpp',
-  'prompt/panel.cpp',
-  _desktop_wlr_ls_c,
-  include_directories: _desktop_include,
-  link_with: [_desktop_layer_lib, _theme_generator_lib],
-  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, umbriel_ipc_dep, _desktop_json_dep],
-  cpp_args: pollen_cpp_args,
-)
-
 _desktop_polkit = executable('pollen-polkit',
   'polkit/agent.cpp',
   'polkit/dialog.cpp',
   include_directories: _desktop_include,
-  link_with: _desktop_prompt_lib,
-  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep, dependency('polkit-agent-1', include_type: 'system')],
+  link_with: _theme_generator_lib,
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, umbriel_ipc_dep, _desktop_json_dep, dependency('polkit-agent-1', include_type: 'system')],
   cpp_args: pollen_cpp_args,
   install: true,
   install_rpath: toolkit_install_dir,
@@ -679,7 +640,7 @@ _desktop_recovery = executable('pollen-desktop-recovery',
   'recovery/restart.cpp',
   'recovery/watch.cpp',
   include_directories: _desktop_include,
-  link_with: [_desktop_prompt_lib, _desktop_process_lib],
+  link_with: [_theme_generator_lib, _desktop_process_lib],
   dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
   cpp_args: _desktop_cpp_args,
   install: true,

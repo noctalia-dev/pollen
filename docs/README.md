@@ -38,6 +38,7 @@ Take a quick tour of Pollen or go straight to the task you want to do. This prev
 - [Why is sound still coming from the speakers?](sound.md#switch-to-headphones)
 - [Can I paste something I copied earlier?](clipboard.md)
 - [How do I stop pop-ups while I work?](notifications.md)
+- [How do I use Pollen for GnuPG prompts?](session.md#respond-to-gnupg-prompts)
 
 ## More help
 

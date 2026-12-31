@@ -9,8 +9,8 @@
 #include "shell/panel/panel_placement.h"
 #include "shell/panel/panel_reveal.h"
 #include "shell/panel/surface_clear_wait.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
+#include "wayland/layer_surface.h"
 
 #include <cstddef>
 #include <cstdint>

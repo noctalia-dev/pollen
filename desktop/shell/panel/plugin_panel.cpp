@@ -7,14 +7,14 @@
 #include "render/scene/node.h"
 #include "scripting/plugin_runtime_context.h"
 #include "shell/panel/panel_manager.h"
-#include "shell/wayland/layer_shell.h"
-#include "shell/wayland/layer_surface.h"
+#include "shell/wayland/layer_config.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/scroll_into_view.h"
 #include "ui/style.h"
+#include "wayland/layer_shell.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>

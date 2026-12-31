@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from affected import COMPONENTS, plan, selection
+from affected import COMPONENTS, PACKAGE_NAMES, plan, selection
 from authorship import invalid_commit, invalid_title
 from lint import lint_scope, prose_errors, tidy_targets
 
@@ -22,6 +22,7 @@ class ChangesTest(unittest.TestCase):
             ("settings/src/ui/display_map.cpp", "settings"),
             ("greeter/src/main.cpp", "greeter"),
             ("luciole/src/app/application.cpp", "luciole"),
+            ("pinentry/dialog.cpp", "pinentry"),
             ("session/pollen-session.in", "session"),
         ):
             with self.subTest(path=path):
@@ -35,7 +36,7 @@ class ChangesTest(unittest.TestCase):
         for path in ("toolkit/ui/style.cpp", "meson.options", "third_party/wuffs/wuffs-v0.4.c",
                      "protocols/pollen-desktop-ipc/client.cpp", "protocols/wayland/example.xml"):
             self.assertEqual(suites(plan([path])).keys(), COMPONENTS, path)
-        self.assertEqual(suites(plan(["protocols/umbriel-ipc/client.h"])).keys(), {"desktop", "settings"})
+        self.assertEqual(suites(plan(["protocols/umbriel-ipc/client.h"])).keys(), {"desktop", "settings", "pinentry"})
 
     def test_schema_integration(self):
         pair = plan(["desktop/app/application.cpp", "settings/src/main.cpp"])
@@ -45,7 +46,9 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(suites(jobs), {"desktop": "integration", "settings": "settings"})
         self.assertTrue(next(job for job in jobs["native"] if job["component"] == "desktop")["combined"])
         desktop = plan(["desktop/config/schema/config_sections.cpp"])["native"]
-        self.assertEqual(desktop, [{"component": "desktop", "suite": "desktop", "combined": True}])
+        self.assertEqual(desktop, [
+            {"component": "desktop", "package": "pollen-desktop", "suite": "desktop", "combined": True},
+        ])
 
     def test_docs_and_brand(self):
         self.assertFalse(plan(["CONTRIBUTING.md"])["native"])
@@ -74,12 +77,14 @@ class ChangesTest(unittest.TestCase):
 
     def test_packages(self):
         self.assertEqual(plan(["packaging/nix/luciole.nix"])["packages"], ["luciole"])
+        self.assertEqual(plan(["packaging/nix/pinentry-pollen.nix"])["packages"], ["pinentry-pollen"])
+        self.assertEqual(plan(["pinentry/main.cpp"])["native"][0]["package"], "pinentry-pollen")
         package = plan(["packaging/nix/pollen-desktop.nix"])
         self.assertTrue(package["packaging"])
-        self.assertEqual(package["packages"], ["desktop"])
+        self.assertEqual(package["packages"], ["pollen-desktop"])
         self.assertFalse(package["native"])
         for path in ("packaging/nix/pollen-toolkit.nix", "flake.lock"):
-            self.assertEqual(set(plan([path])["packages"]), COMPONENTS)
+            self.assertEqual(set(plan([path])["packages"]), set(PACKAGE_NAMES.values()))
 
     def test_devshell_only_evaluates_the_flake(self):
         jobs = plan(["packaging/nix/devshell.nix"])
@@ -96,7 +101,7 @@ class ChangesTest(unittest.TestCase):
             jobs = plan([], tag=f"{component}/v1.2.3")
             expected = {"session"} if component == "session" else {component, "toolkit"}
             self.assertEqual(suites(jobs), {name: name for name in expected})
-            self.assertEqual(set(jobs["packages"]), expected)
+            self.assertEqual(set(jobs["packages"]), {PACKAGE_NAMES[name] for name in expected})
             self.assertEqual(jobs["lint"], component != "session")
             self.assertFalse(jobs["website"] or any(job["combined"] for job in jobs["native"]))
         self.assertEqual(plan([], tag="v1.2.3-rc.1"), plan([], full=True))
@@ -115,7 +120,7 @@ class QualityTest(unittest.TestCase):
     def test_component_tag_lint_scope(self):
         files = {
             "desktop/main.cpp", "settings/main.cpp", "greeter/main.cpp", "toolkit/ui/button.cpp",
-            "luciole/main.cpp", "session/README.md", "session/meson.build",
+            "luciole/main.cpp", "pinentry/main.cpp", "session/README.md", "session/meson.build",
             "protocols/ipc/client.cpp", "protocols/umbriel-ipc/client.cpp",
         }
         for component in COMPONENTS:
@@ -128,7 +133,7 @@ class QualityTest(unittest.TestCase):
                 expected = {"toolkit/ui/button.cpp", "protocols/ipc/client.cpp"}
                 if component != "toolkit":
                     expected.add(f"{component}/main.cpp")
-                if component in {"desktop", "settings"}:
+                if component in {"desktop", "settings", "pinentry"}:
                     expected.add("protocols/umbriel-ipc/client.cpp")
                 self.assertEqual(components, {component, "toolkit"})
                 self.assertEqual(scoped, expected)

@@ -1,0 +1,12 @@
+{
+  "pinentry": {
+    "title": "GnuPG",
+    "prompt": "Passphrase",
+    "repeat": "Repeat passphrase",
+    "match": "Passphrases match.",
+    "mismatch": "Passphrases don’t match. Try again.",
+    "quality": "Passphrase quality",
+    "confirm": "OK",
+    "cancel": "Cancel"
+  }
+}

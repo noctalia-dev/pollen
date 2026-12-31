@@ -52,6 +52,26 @@ Some changes require an administrator. **Authenticate as** shows whose password 
 
 Locking the screen cancels pending requests. Pollen declines new requests while the screen is locked. To continue, unlock the screen and try the action again in the app.
 
+## Respond to GnuPG prompts
+
+**Pollen Pinentry** is an optional Wayland prompt for your GnuPG passphrase when you sign or decrypt files. Switching prompts affects your account across desktops.
+
+Install `pinentry-pollen`. Run `command -v pinentry-pollen` in a terminal to find its path.
+
+Open or create `~/.gnupg/gpg-agent.conf`. Add the following line using the path you found. If you already have a `pinentry-program` line, save a copy before replacing it.
+
+```
+pinentry-program /usr/bin/pinentry-pollen
+```
+
+Run `gpgconf --reload gpg-agent` to apply the change.
+
+The prompt follows your desktop colors and uses Luciole’s default dark palette when Pollen Desktop is unavailable.
+
+Type your passphrase directly. You can’t paste or reveal it. Press **Esc** to cancel an unexpected request. If the prompt closes when you switch windows or lock the screen, try again in the app.
+
+**To switch back**, restore the previous line or remove the one you added. Run `gpgconf --reload gpg-agent` again.
+
 ## Leave your work open
 
 - Press **Super + Ctrl + L** or choose **Lock** if you’re stepping away. Your apps keep running. Sign back in with your own account.

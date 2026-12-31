@@ -5,8 +5,8 @@
 #include "core/input/keybind_matcher.h"
 #include "screenshot/annotate/output_surface.h"
 #include "screenshot/annotate/text_layout.h"
-#include "shell/wayland/layer_surface.h"
 #include "util/string_utils.h"
+#include "wayland/layer_surface.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_seat.h"
 

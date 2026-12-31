@@ -65,6 +65,9 @@ if build_desktop or get_option('session').allowed()
   desktop_recovery_codes = import('keyval').load('protocols/pollen-desktop-ipc/recovery.ini')
 endif
 build_luciole = get_option('luciole').allowed()
+pinentry_assuan_dep = dependency('libassuan', required: get_option('pinentry'), include_type: 'system')
+pinentry_error_dep = dependency('gpg-error', required: get_option('pinentry'), include_type: 'system')
+build_pinentry = pinentry_assuan_dep.found() and pinentry_error_dep.found()
 greeter_pam_dep = dependency('pam', required: get_option('greeter'))
 build_greeter = greeter_pam_dep.found()
 if not build_greeter and get_option('greeter_init') != 'none'
@@ -77,7 +80,7 @@ if pam_service in ['', '.', '..'] or _pam_name != _pam_name.underscorify()
 endif
 
 generated_headers = []
-if get_option('toolkit') or build_settings or build_desktop or build_greeter or build_luciole
+if get_option('toolkit') or build_settings or build_desktop or build_greeter or build_luciole or build_pinentry
   wayland_scanner = find_program('wayland-scanner')
   wayland_protocols_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
   if get_option('toolkit_libdir') == '' or build_desktop
@@ -89,7 +92,7 @@ if get_option('toolkit') or build_settings or build_desktop or build_greeter or 
   generated_headers += toolkit_protocol_headers
 endif
 
-if build_settings or build_desktop
+if build_settings or build_desktop or build_pinentry
   subdir('protocols/umbriel-ipc')
 endif
 
@@ -108,6 +111,10 @@ endif
 if build_greeter
   subdir('greeter')
   generated_headers += greeter_protocol_headers
+endif
+
+if build_pinentry
+  subdir('pinentry')
 endif
 
 if build_luciole
