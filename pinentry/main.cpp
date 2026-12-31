@@ -2,6 +2,8 @@
 #include "core/application_identity.h"
 #include "core/log.h"
 #include "dialog.h"
+#include "pinentry_config.h"
+#include "secret.h"
 
 #include <assuan.h>
 #include <charconv>
@@ -23,7 +25,43 @@ namespace {
   using pollen::pinentry::Prompt;
   using pollen::pinentry::Request;
 
+  bool graphicalSession(int argc, char** argv) {
+    for (const char* name : {"WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY"}) {
+      if (const char* value = std::getenv(name); value && *value) {
+        return true;
+      }
+    }
+    if (const char* type = std::getenv("XDG_SESSION_TYPE");
+        type && *type && std::string_view(type) != "tty" && std::string_view(type) != "unspecified") {
+      return true;
+    }
+    for (int i = 1; i < argc; ++i) {
+      const std::string_view arg(argv[i]);
+      if (arg == "--display" || arg.starts_with("--display=") || arg.starts_with("-D")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void startTerminal(char** argv) {
+    char path[] = PINENTRY_TERMINAL;
+    if (!*path) {
+      return;
+    }
+    // A distribution's alternatives link or wrapper may point back to this executable.
+    constexpr auto guard = "PINENTRY_POLLEN_TERMINAL_ACTIVE";
+    if (!std::getenv(guard) && setenv(guard, "1", 1) == 0) {
+      char* original = argv[0];
+      argv[0] = path;
+      execv(path, argv);
+      argv[0] = original;
+    }
+    std::println(stderr, "pinentry-pollen: could not start the configured terminal Pinentry");
+  }
+
   struct Session {
+    bool graphical;
     Request request;
     std::string defaultPrompt;
     std::string defaultOk;
@@ -138,6 +176,9 @@ namespace {
       }
     }
     auto& state = session(ctx);
+    if (!state.graphical) {
+      return error(GPG_ERR_NO_PIN_ENTRY);
+    }
     Request request = state.request;
     state.request.error.clear();
     state.request.quality.reset();
@@ -162,13 +203,12 @@ namespace {
     }
   }
 
-  bool serve(int output) {
-    assuan_set_gpg_err_source(GPG_ERR_SOURCE_PINENTRY);
+  bool serve(int output, bool graphical) {
     assuan_context_t ctx = nullptr;
-    if (assuan_new(&ctx)) {
+    if (pollen::pinentry::createContext(&ctx)) {
       return false;
     }
-    Session state;
+    Session state{.graphical = graphical};
     std::unique_ptr<assuan_context_s, decltype(&assuan_release)> server(ctx, assuan_release);
     assuan_set_pointer(ctx, &state);
     assuan_set_flag(ctx, ASSUAN_NO_LOGGING, 1);
@@ -227,6 +267,13 @@ int main(int argc, char** argv) {
 #endif
   // Protocol traces include individual key events, even for masked input.
   unsetenv("WAYLAND_DEBUG");
+  unsetenv("ASSUAN_DEBUG");
+  unsetenv("ASSUAN_FULL_LOGGING");
+  // Choose once, before the Assuan greeting. Never retry a failed or cancelled prompt on another device.
+  const bool graphical = graphicalSession(argc, argv);
+  if (!graphical && argc > 0) {
+    startTerminal(argv);
+  }
   setApplicationIdentity({.name = "pinentry-pollen", .envPrefix = "PINENTRY_POLLEN"});
   setLogLevel(LogLevel::Warn);
   std::signal(SIGPIPE, SIG_IGN);
@@ -236,5 +283,5 @@ int main(int argc, char** argv) {
     return 1;
   }
   std::setlocale(LC_ALL, "");
-  return serve(output) ? 0 : 1;
+  return serve(output, graphical) ? 0 : 1;
 }

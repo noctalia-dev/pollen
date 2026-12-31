@@ -1,4 +1,5 @@
 #include "agent.h"
+#include "secret.h"
 #include "tests/test_check.h"
 
 #include <array>
@@ -43,7 +44,7 @@ int main() {
   TEST_CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0);
   TEST_CHECK(dup2(pair[0], STDIN_FILENO) == STDIN_FILENO);
   assuan_context_t context = nullptr;
-  TEST_CHECK(!assuan_new(&context));
+  TEST_CHECK(!pollen::pinentry::createContext(&context));
   assuan_fd_t pipes[] = {STDIN_FILENO, pair[0]};
   TEST_CHECK(!assuan_init_pipe_server(context, pipes));
   assuan_set_pointer(context, &pair[1]);

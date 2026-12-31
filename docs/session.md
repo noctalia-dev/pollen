@@ -58,6 +58,10 @@ If you use `pinentry-pollen`, type your passphrase directly into the masked fiel
 
 Confirmation prompts start with **Cancel** selected. Press **Tab** to move between choices and **Enter** to choose. If you didn’t request the action, press **Esc**.
 
+If the prompt loses keyboard focus or the last display disconnects, Pinentry cancels the request. Start the action again in the app. On Umbriel, locking the screen also cancels the prompt.
+
+In a terminal-only session, your package may provide a separate terminal Pinentry. Run `export GPG_TTY="$(tty)"` in your shell so GnuPG knows which terminal to use.
+
 ## Leave your work open
 
 - Press **Super + Ctrl + L** or choose **Lock** if you’re stepping away. Your apps keep running. Sign back in with your own account.

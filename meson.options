@@ -4,6 +4,7 @@ option('settings', type: 'feature', value: 'auto', description: 'Build Pollen Se
 option('desktop', type: 'feature', value: 'auto', description: 'Build Pollen Desktop')
 option('luciole', type: 'feature', value: 'auto', description: 'Build Luciole, the file manager')
 option('pinentry', type: 'feature', value: 'auto', description: 'Build the Wayland passphrase prompt for GnuPG')
+option('pinentry_terminal', type: 'string', description: 'Absolute path to a terminal Pinentry for sessions without a display (off by default)')
 option('session', type: 'feature', value: 'auto', description: 'Install the Pollen Wayland session')
 option('greeter', type: 'feature', value: 'auto', description: 'Build Pollen Greeter and its PAM helper')
 option('greeter_init', type: 'combo', choices: ['none', 'systemd', 'openrc', 'runit', 'dinit', 'custom'], value: 'none',

@@ -10,6 +10,7 @@
 #include "pollen-desktop-ipc/palette.h"
 #include "prompt/loop.h"
 #include "prompt/panel.h"
+#include "secret.h"
 #include "ui/builders.h"
 #include "umbriel-ipc/event_poll_source.h"
 #include "wayland/layer_shell.h"
@@ -148,8 +149,8 @@ namespace pollen::pinentry {
           if (m_changed) {
             if (!m_delay.active()) {
               m_changed = false;
-              if (!m_field->value().empty()) {
-                m_agent.checkQuality(m_field->value());
+              if (!m_passphrase.value().empty()) {
+                m_agent.checkQuality(m_passphrase.value());
               }
             }
           } else if (score) {
@@ -167,7 +168,7 @@ namespace pollen::pinentry {
         if (m_state != State::Accepted || m_agent.checking()) {
           return gpg_err_make(GPG_ERR_SOURCE_PINENTRY, GPG_ERR_CANCELED);
         }
-        return m_field ? m_agent.sendSecret(m_field->value(), m_repeat != nullptr) : 0;
+        return m_field ? m_agent.sendSecret(m_passphrase.value(), m_repeat != nullptr) : 0;
       }
 
     private:
@@ -203,14 +204,13 @@ namespace pollen::pinentry {
             ui::input(
                 {.out = &m_field,
                  .controlHeight = Style::controlHeightLg,
-                 .passwordMode = true,
                  .surfaceRole = ColorRole::Surface,
                  .onChange =
                      [this](const auto&) {
                        if (m_quality) {
                          m_changed = true;
                          m_delay.start(std::chrono::milliseconds(100), [] {});
-                         if (m_field->value().empty()) {
+                         if (m_passphrase.value().empty()) {
                            m_quality->setProgress(0.F);
                          }
                        }
@@ -223,7 +223,8 @@ namespace pollen::pinentry {
                        } else {
                          submit();
                        }
-                     }}
+                     },
+                 .configure = [this](Input& input) { input.setPasswordStorage(m_passphrase); }}
             )
         );
         if (m_request.quality) {
@@ -258,10 +259,10 @@ namespace pollen::pinentry {
                   ui::input(
                       {.out = &m_repeat,
                        .controlHeight = Style::controlHeightLg,
-                       .passwordMode = true,
                        .surfaceRole = ColorRole::Surface,
                        .onChange = [this](const auto&) { updateMatch(); },
-                       .onSubmit = [this](const auto&) { submit(); }}
+                       .onSubmit = [this](const auto&) { submit(); },
+                       .configure = [this](Input& input) { input.setPasswordStorage(m_verification); }}
                   )
               )
           );
@@ -329,10 +330,10 @@ namespace pollen::pinentry {
         if (!m_repeat) {
           return;
         }
-        const bool same = m_field->value() == m_repeat->value();
+        const bool same = m_passphrase.value() == m_verification.value();
         const bool invalid = submitting && !same;
         m_repeat->setInvalid(invalid);
-        m_notice->setVisible(invalid || (same && !m_repeat->value().empty()));
+        m_notice->setVisible(invalid || (same && !m_verification.value().empty()));
         if (invalid) {
           m_notice->setColor(colorSpecFromRole(ColorRole::Error));
           m_notice->setText(m_request.repeatError.empty() ? i18n::tr("pinentry.mismatch") : m_request.repeatError);
@@ -346,7 +347,7 @@ namespace pollen::pinentry {
         if (m_state != State::Pending) {
           return;
         }
-        if (m_repeat && m_field->value() != m_repeat->value()) {
+        if (m_repeat && m_passphrase.value() != m_verification.value()) {
           updateMatch(true);
           m_input.setFocus(m_repeat->inputArea());
           m_repeat->selectAll();
@@ -368,6 +369,9 @@ namespace pollen::pinentry {
         clearFields();
       }
       void keyboard(const KeyboardEvent& event) override {
+        if (m_connection.lastKeyboardSurface() != surface().wlSurface()) {
+          return;
+        }
         if (m_hint && event.pressed) {
           hideHint();
         }
@@ -391,6 +395,8 @@ namespace pollen::pinentry {
       Agent& m_agent;
       State m_state = State::Pending;
       ScrollView* m_description = nullptr;
+      Secret m_passphrase;
+      Secret m_verification;
       Input* m_field = nullptr;
       Input* m_repeat = nullptr;
       Label* m_notice = nullptr;
@@ -404,7 +410,11 @@ namespace pollen::pinentry {
 
   gpg_error_t ask(const Request& request, Prompt prompt, Agent& agent) {
     WaylandConnection connection;
-    if (!connection.connect() || !connection.extension<LayerShell>().manager()) {
+    if (!connection.connect()
+        || !connection.compositor()
+        || !connection.seat()
+        || connection.outputs().empty()
+        || !connection.extension<LayerShell>().manager()) {
       return gpg_err_make(GPG_ERR_SOURCE_PINENTRY, GPG_ERR_NO_PIN_ENTRY);
     }
     i18n::Service::instance().init();
@@ -417,19 +427,26 @@ namespace pollen::pinentry {
       timer.start(request.timeout, [&] { expired = true; });
     }
     std::optional<Dialog> dialog;
+    bool completed = false;
     enum class Access { Waiting, Granted, Cancelled };
     auto access = connection.materials() ? Access::Waiting : Access::Granted;
     auto run = [&](PollSource* source) {
       prompt::run(
           connection,
           [&] {
-            if (expired || agent.disconnected() || access == Access::Cancelled) {
+            if (expired
+                || agent.disconnected()
+                || access == Access::Cancelled
+                || connection.outputs().empty()
+                || !connection.seat()) {
               return false;
             }
             if (access == Access::Granted && !dialog) {
               dialog.emplace(connection, request, prompt, agent);
             }
-            return !dialog || dialog->pending();
+            // The loop can also return on a broken Wayland connection, even after submission.
+            completed = dialog && !dialog->pending();
+            return !completed;
           },
           source
       );
@@ -452,7 +469,7 @@ namespace pollen::pinentry {
     if (expired) {
       return gpg_err_make(GPG_ERR_SOURCE_PINENTRY, GPG_ERR_TIMEOUT);
     }
-    if (access != Access::Granted || agent.disconnected() || !dialog) {
+    if (!completed || agent.disconnected()) {
       return gpg_err_make(GPG_ERR_SOURCE_PINENTRY, GPG_ERR_CANCELED);
     }
     return dialog->finish();

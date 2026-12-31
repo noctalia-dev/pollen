@@ -82,12 +82,22 @@ void EditBuffer::wipe(std::size_t start, std::size_t end) {
 }
 
 void EditBuffer::setSecret(bool secret) {
+  if (!secret && m_passwordStorage) {
+    setText({});
+    m_passwordStorage = nullptr;
+  }
   m_secret = secret;
   if (secret) {
     m_undo.clear();
     m_redo.clear();
     m_typingRun.reset();
   }
+}
+
+void EditBuffer::setPasswordStorage(PasswordStorage& storage) {
+  setSecret(true);
+  setText({});
+  m_passwordStorage = &storage;
 }
 
 void EditBuffer::setText(std::string_view text) {
@@ -130,6 +140,12 @@ bool EditBuffer::erase(std::size_t start, std::size_t end) {
 
 void EditBuffer::replaceRange(std::size_t start, std::size_t end, std::string_view text) {
   const auto removed = end - start;
+  if (m_passwordStorage) {
+    const auto characters = std::ranges::count_if(text, [](char c) { return !isUtf8ContinuationByte(c); });
+    m_passwordStorage->replace(start, end, text);
+    m_text.replace(start, removed, static_cast<std::size_t>(characters), '*');
+    return;
+  }
   const auto size = m_text.size() - removed + text.size();
   if (m_secret && size > m_text.capacity()) {
     // std::string growth would free the old plaintext before we could clear it.
@@ -153,8 +169,9 @@ void EditBuffer::replaceRange(std::size_t start, std::size_t end, std::string_vi
 
 void EditBuffer::replaceSelection(std::string_view text) {
   const std::size_t start = selectionStart();
+  const std::size_t suffix = m_text.size() - selectionEnd();
   replaceRange(start, selectionEnd(), text);
-  m_caret = m_anchor = start + text.size();
+  m_caret = m_anchor = m_text.size() - suffix;
 }
 
 void EditBuffer::recordUndo(EditKind kind) {
@@ -207,6 +224,10 @@ bool EditBuffer::restore(std::vector<Snapshot>& source, std::vector<Snapshot>& t
 }
 
 void EditBuffer::setPreedit(std::string_view text, std::int32_t cursorBegin, std::int32_t cursorEnd) {
+  // Restoring a covered selection would require retaining a second copy of the password.
+  if (m_passwordStorage) {
+    return;
+  }
   const std::size_t start = selectionStart();
   m_preedit = Preedit{
       .start = start,

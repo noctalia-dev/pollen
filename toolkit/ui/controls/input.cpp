@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <linux/input-event-codes.h>
@@ -245,6 +246,13 @@ void Input::setPasswordMode(bool enabled) {
   m_passwordRevealed = false;
   m_text->setMasked(enabled);
   notifyTextInputStateChanged();
+}
+
+void Input::setPasswordStorage(EditBuffer::PasswordStorage& storage) {
+  setMultiline(false);
+  setPasswordMode(true);
+  m_buffer.setPasswordStorage(storage);
+  textChanged();
 }
 
 void Input::setPasswordRevealed(bool revealed) {
@@ -743,13 +751,16 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     }
   } else if (utf32 >= 0x20U && utf32 != 0x7FU) {
     // Printable character (skip DEL = 0x7F)
-    const auto bytes = StringUtils::utf32ToUtf8(utf32);
+    auto bytes = StringUtils::utf32ToUtf8(utf32);
     if (preedit) {
       m_buffer.setPreedit(bytes, -1, -1);
       insertedPreedit = true;
     } else {
       m_buffer.insert(bytes, EditKind::Typing);
       changed = true;
+    }
+    if (m_buffer.secret()) {
+      explicit_bzero(bytes.data(), bytes.size());
     }
   }
 

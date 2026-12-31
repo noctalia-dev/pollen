@@ -8,11 +8,12 @@ import unittest
 
 
 class Protocol(unittest.TestCase):
-    def exchange(self, *commands):
+    def exchange(self, *commands, display=None, args=()):
         with tempfile.TemporaryDirectory() as home:
-            env = dict(HOME=home, XDG_RUNTIME_DIR=home, WAYLAND_DISPLAY="missing",
+            env = dict(HOME=home, XDG_RUNTIME_DIR=home,
                        XDG_CONFIG_HOME=home, XDG_DATA_HOME=home, XDG_CACHE_HOME=home, XDG_STATE_HOME=home)
-            process = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            env.update(display if display is not None else {"WAYLAND_DISPLAY": "missing"})
+            process = subprocess.Popen([binary, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                        stderr=subprocess.PIPE, env=env)
             self.addCleanup(process.kill)
             stdout, stderr = process.communicate(b'\n'.join((*commands, b'BYE', b'')), timeout=5)
@@ -21,6 +22,24 @@ class Protocol(unittest.TestCase):
         self.assertTrue(responses.pop(0).startswith(b'OK '))
         self.assertTrue(responses.pop().startswith(b'OK'))
         return process.pid, responses
+
+    def test_graphical_session_never_delegates_to_terminal(self):
+        for display, args in [
+            ({"WAYLAND_DISPLAY": "missing", "XDG_SESSION_TYPE": "tty"}, ()),
+            ({"WAYLAND_SOCKET": "7"}, ()),
+            ({"DISPLAY": ":1"}, ()),
+            ({"XDG_SESSION_TYPE": "wayland"}, ()),
+            ({"XDG_SESSION_TYPE": "x11"}, ()),
+            ({}, ("--display", ":1")),
+        ]:
+            with self.subTest(display=display, args=args):
+                _, lines = self.exchange(b'GETINFO flavor', display=display, args=args)
+                self.assertEqual(lines, [b'D pollen', b'OK'])
+
+    def test_terminal_wrapper_loop_refuses_entry(self):
+        _, lines = self.exchange(b'GETPIN', display={"XDG_SESSION_TYPE": "tty", "PINENTRY_POLLEN_TERMINAL_ACTIVE": "1"})
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0].split()[:2], [b'ERR', str((5 << 24) | 85).encode()])
 
     def test_agent_setup(self):
         pid, lines = self.exchange(b'GETINFO flavor', b'GETINFO pid', b'OPTION ttyname=/dev/tty1',

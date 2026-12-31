@@ -49,6 +49,13 @@ public:
   // A secret text (a password) is one single word, is wiped from memory when replaced, and keeps no edit
   // history, so the plaintext is never retained in a snapshot and can't be restored by an undo.
   void setSecret(bool secret);
+  // An external password store receives committed edits in character positions. The control keeps
+  // only one placeholder per code point, including in its callbacks and selection.
+  struct PasswordStorage {
+    virtual ~PasswordStorage() = default;
+    virtual void replace(std::size_t start, std::size_t end, std::string_view text) = 0;
+  };
+  void setPasswordStorage(PasswordStorage& storage);
   // Replaces everything, history included, and puts the caret at the end.
   void setText(std::string_view text);
 
@@ -120,6 +127,7 @@ private:
   std::size_t m_caret = 0;
   std::size_t m_anchor = 0;
   bool m_secret = false;
+  PasswordStorage* m_passwordStorage = nullptr;
   std::optional<Preedit> m_preedit;
   std::vector<Snapshot> m_undo;
   std::vector<Snapshot> m_redo;

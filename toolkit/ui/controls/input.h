@@ -41,6 +41,8 @@ public:
   // Positive logical width; zero restores the height-based default.
   void setClearButtonWidth(float width);
   void setPasswordMode(bool enabled);
+  // Attach an empty store before editing. The caller owns it for the duration of editing.
+  void setPasswordStorage(EditBuffer::PasswordStorage& storage);
   /// Shows a password-mode value as plain text. Display only: the field keeps password semantics (no
   /// clipboard export, no undo history, sensitive text-input hints). Ignored outside password mode;
   /// entering or leaving password mode conceals the value again.
