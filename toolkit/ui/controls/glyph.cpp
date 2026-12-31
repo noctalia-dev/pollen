@@ -126,15 +126,16 @@ LayoutSize Glyph::measureWithConstraints(Renderer& renderer, const LayoutConstra
   }
   auto metrics = renderer.measureGlyph(m_glyphNode->codepoint(), m_glyphNode->fontSize());
 
-  // Tabler icons are designed on a square viewport. Keep layout stable by
-  // exposing that square instead of each icon's ink box; only the internal
-  // glyph origin uses measured ink extents for centering.
+  // Tabler icons are designed on a square viewport, with asymmetric icons offset
+  // inside it for optical balance. Keep layout stable by exposing that square,
+  // centre each glyph's advance span inside it, and leave the font's horizontal
+  // optical offsets intact.
   const float boxSize = std::round(m_logicalFontSize);
   const float finalWidth = constraints.hasExactWidth() ? constraints.maxWidth : boxSize;
   const float finalHeight = constraints.hasExactHeight() ? constraints.maxHeight : boxSize;
   Node::setSize(std::round(finalWidth), std::round(finalHeight));
 
-  const float glyphCenterX = (metrics.left + metrics.right) * 0.5F;
+  const float glyphCenterX = metrics.width * 0.5F;
   const float glyphInkCenter = (metrics.top + metrics.bottom) * 0.5F; // relative to baseline
   m_baselineOffset = height() * 0.5F - glyphInkCenter;
   m_glyphNode->setPosition(width() * 0.5F - glyphCenterX, m_baselineOffset);
