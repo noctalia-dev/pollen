@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <protocol name="umbriel_shell_material_v1">
+  <copyright>
+    Copyright 2026 Umbriel Authors
+    SPDX-License-Identifier: MIT
+  </copyright>
   <interface name="umbriel_shell_material_manager_v1" version="3">
     <description summary="shell surface decoration">
       A client draws its contents on transparent layer surfaces. The compositor

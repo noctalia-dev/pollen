@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <protocol name="virtual_keyboard_unstable_v1">
   <copyright>
-    Copyright © 2008-2011 Kristian Høgsberg
-    Copyright © 2010-2013 Intel Corporation
-    Copyright © 2012-2013 Collabora, Ltd.
-    Copyright © 2018 Purism SPC
+    Copyright © 2008-2011  Kristian Høgsberg
+    Copyright © 2010-2013  Intel Corporation
+    Copyright © 2012-2013  Collabora, Ltd.
+    Copyright © 2018       Purism SPC
 
     Permission is hereby granted, free of charge, to any person obtaining a
     copy of this software and associated documentation files (the "Software"),
@@ -19,7 +19,7 @@
 
     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
     THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
     FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
@@ -37,8 +37,8 @@
 
     <request name="keymap">
       <description summary="keyboard mapping">
-        Provide a file descriptor to the compositor which can be memory-mapped
-        to provide a keyboard mapping description.
+        Provide a file descriptor to the compositor which can be
+        memory-mapped to provide a keyboard mapping description.
 
         Format carries a value from the keymap_format enumeration.
       </description>
@@ -48,13 +48,12 @@
     </request>
 
     <enum name="error">
-      <entry name="no_keymap" value="0" summary="no keymap was set"/>
+      <entry name="no_keymap" value="0" summary="No keymap was set"/>
     </enum>
 
     <request name="key">
       <description summary="key event">
         A key was pressed or released.
-
         The time argument is a timestamp with millisecond granularity, with an
         undefined base. All requests regarding a single object must share the
         same clock.
@@ -85,7 +84,7 @@
     </request>
 
     <request name="destroy" type="destructor" since="1">
-      <description summary="destroy the virtual keyboard object"/>
+      <description summary="destroy the virtual keyboard keyboard object"/>
     </request>
   </interface>
 
@@ -100,7 +99,7 @@
     </enum>
 
     <request name="create_virtual_keyboard">
-      <description summary="create a new virtual keyboard">
+      <description summary="Create a new virtual keyboard">
         Creates a new virtual keyboard associated to a seat.
 
         If the compositor enables a keyboard to perform arbitrary actions, it

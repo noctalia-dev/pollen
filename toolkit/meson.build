@@ -47,7 +47,8 @@ foreach _toolkit_p : [
     wayland_protocols_dir / 'staging/fractional-scale/fractional-scale-v1.xml'],
   ['viewporter',
     wayland_protocols_dir / 'stable/viewporter/viewporter.xml'],
-  ['text-input-unstable-v3', files('protocols/text-input-unstable-v3.xml')],
+  ['text-input-unstable-v3', files('../protocols/wayland/text-input-unstable-v3.xml')],
+  # Without upstream's get_tablet_tool_v2, whose generated code needs the tablet protocol.
   ['cursor-shape-v1', files('protocols/cursor-shape-v1.xml')],
 ]
   _toolkit_h = custom_target(_toolkit_p[0] + '-client-header',

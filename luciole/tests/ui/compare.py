@@ -34,7 +34,7 @@ FAILURES = re.compile(r"assert|abort|terminate|segfault|core dump|runtime error|
 
 def build_pointer(out):
     """The compositor has no real mouse, so a small client provides one."""
-    protocol = HERE / "virtual-pointer.xml"
+    protocol = HERE.parents[2] / "protocols/wayland/wlr-virtual-pointer-unstable-v1.xml"
     subprocess.run(["wayland-scanner", "client-header", protocol, out / "virtual-pointer.h"], check=True)
     subprocess.run(["wayland-scanner", "private-code", protocol, out / "virtual-pointer.c"], check=True)
     sources = [HERE / "pointer.c", out / "virtual-pointer.c"]

@@ -422,13 +422,13 @@ umbriel_pointer_warp_protocol_c = custom_target(
 
 umbriel_text_input_client_h = custom_target(
   'text-input-unstable-v3-client-protocol.h',
-  input: wayland_protocols_dir / 'unstable/text-input/text-input-unstable-v3.xml',
+  input: '../protocols/wayland/text-input-unstable-v3.xml',
   output: 'text-input-unstable-v3-client-protocol.h',
   command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
 )
 umbriel_text_input_client_c = custom_target(
   'text-input-unstable-v3-client-protocol.c',
-  input: wayland_protocols_dir / 'unstable/text-input/text-input-unstable-v3.xml',
+  input: '../protocols/wayland/text-input-unstable-v3.xml',
   output: 'text-input-unstable-v3-client-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
@@ -836,13 +836,13 @@ umbriel_output_mgmt_client_c = custom_target(
 
 umbriel_virtual_pointer_client_h = custom_target(
   'wlr-virtual-pointer-unstable-v1-client-protocol.h',
-  input: 'protocols/wlr-virtual-pointer-unstable-v1.xml',
+  input: '../protocols/wayland/wlr-virtual-pointer-unstable-v1.xml',
   output: 'wlr-virtual-pointer-unstable-v1-client-protocol.h',
   command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
 )
 umbriel_virtual_pointer_client_c = custom_target(
   'wlr-virtual-pointer-unstable-v1-protocol.c',
-  input: 'protocols/wlr-virtual-pointer-unstable-v1.xml',
+  input: '../protocols/wayland/wlr-virtual-pointer-unstable-v1.xml',
   output: 'wlr-virtual-pointer-unstable-v1-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
