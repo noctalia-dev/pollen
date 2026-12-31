@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <list>
 #include <string>
@@ -17,7 +18,7 @@ namespace umbriel {
 
   class AppIcons {
   public:
-    // `loaded` runs once an icon that a lookup had to leave out can be had.
+    // `loaded` runs after requested icons arrive or turn out to be unavailable.
     AppIcons(wl_event_loop* loop, std::function<void()> loaded);
     ~AppIcons();
     AppIcons(const AppIcons&) = delete;
@@ -38,15 +39,24 @@ namespace umbriel {
       // Set for icons from the helper, whose theme can change without notice.
       Clock::time_point requested = Clock::time_point::max();
       wlr_buffer* buffer = nullptr;
+      bool pending = false; // In m_queue or m_batch, so it must stay in m_entries.
       ~Entry();
     };
-    void start(Entry& entry);
+    enum class Read : std::uint8_t { Blocked, Partial, Finished, Ended };
+    void request(Entry& entry);
+    void schedule();
+    void start();
+    [[nodiscard]] bool launch();
     static int onReadable(int fd, uint32_t mask, void* data);
-    void finish(bool complete);
+    Read readReply();
+    void finishIcon(bool complete);
+    void stopReading();
     wl_event_loop* m_loop;
     std::function<void()> m_loaded;
     std::list<Entry> m_entries;
-    Entry* m_pending = nullptr;
+    std::deque<Entry*> m_queue; // Waiting for the next helper.
+    std::deque<Entry*> m_batch; // Requested from the running helper, in reply order.
+    wl_event_source* m_idle = nullptr;
     wl_event_source* m_source = nullptr;
     int m_pipe = -1;
     _cairo_surface* m_surface = nullptr;

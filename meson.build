@@ -85,23 +85,28 @@ endif
 
 generated_headers = []
 build_toolkit = (get_option('toolkit') or build_settings or build_desktop or build_greeter
-                 or build_luciole or build_pinentry or build_calculator or build_portal_picker)
-if build_toolkit or build_umbriel or build_portal
+                 or build_luciole or build_pinentry or build_calculator or build_portal_picker or build_umbriel)
+if build_toolkit or build_portal
   wayland_scanner = find_program('wayland-scanner')
   wayland_protocols_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
-endif
-
-if build_toolkit or build_portal
-  subdir('protocols/ipc')
 endif
 
 if build_toolkit
   if get_option('toolkit_libdir') == '' or build_desktop
     subdir('third_party')
   endif
-  subdir('protocols/pollen-desktop-ipc')
   subdir('toolkit')
   generated_headers += toolkit_protocol_headers
+endif
+
+build_desktop_ipc = (build_settings or build_desktop or build_greeter or build_pinentry or build_calculator
+                     or build_umbriel)
+if build_desktop_ipc or build_portal
+  subdir('protocols/ipc')
+endif
+
+if build_desktop_ipc
+  subdir('protocols/pollen-desktop-ipc')
 endif
 
 if build_settings or build_desktop or build_pinentry or build_portal

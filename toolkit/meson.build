@@ -323,14 +323,6 @@ toolkit_dep = declare_dependency(
   sources: toolkit_protocol_headers,
 )
 
-executable('umbriel-app-icon', 'icons/app_icon_main.cpp',
-  dependencies: [toolkit_dep, pollen_desktop_ipc_dep],
-  cpp_args: pollen_cpp_args,
-  install: true,
-  install_tag: 'pollen-toolkit',
-  install_rpath: toolkit_install_dir,
-)
-
 install_subdir('assets',
   install_dir: get_option('datadir') / 'pollen-toolkit',
   install_tag: 'pollen-toolkit',

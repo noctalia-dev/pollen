@@ -597,6 +597,7 @@ start_instance() {
     DBUS_SYSTEM_BUS_ADDRESS="unix:path=$RUNTIME_DIR/no-system-bus" \
     XDG_RUNTIME_DIR="$RUNTIME_DIR" \
     XDG_STATE_HOME="$RUNTIME_DIR/state" \
+    XDG_DATA_HOME="$RUNTIME_DIR/data" \
     WLR_BACKENDS=headless \
     UMBRIEL_CONFIG_WATCH="$config_watch" \
     WLR_LIBINPUT_NO_DEVICES=1 \
@@ -738,6 +739,7 @@ run_check_body() {
     DBUS_SYSTEM_BUS_ADDRESS="unix:path=$RUNTIME_DIR/no-system-bus" \
     XDG_RUNTIME_DIR="$RUNTIME_DIR" \
     XDG_STATE_HOME="$RUNTIME_DIR/state" \
+    XDG_DATA_HOME="$RUNTIME_DIR/data" \
     WAYLAND_DISPLAY=wayland-0 \
     bash -c 'echo $$ > "$1"; shift; exec "$@"' _ "$pgid_file" \
     timeout -k 5 "$CHECK_TIMEOUT" bash "$CHECKS_DIR/$name.sh" > "$output_file" 2>&1 &

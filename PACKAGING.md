@@ -21,7 +21,7 @@ meson install -C build-release --no-rebuild --tags pollen-greeter --destdir "$PW
 meson install -C build-release --no-rebuild --tags pollen-session --destdir "$PWD/build-release/pkg/session"
 ```
 
-Use the root `VERSION` for all packages. Calculator, Desktop, Settings, Luciole, Greeter and Pinentry require that
+Use the root `VERSION` for all packages. Umbriel, Calculator, Desktop, Settings, Luciole, Greeter and Pinentry require that
 exact version of `pollen-toolkit`. Calculator and Desktop use libqalculate and toml++. Desktop also requires sdbus-c++ 2.0 or newer
 and the Polkit agent library (`polkit-agent-1`). Ship `pollen-polkit` alongside
 `pollen-desktop` and use the system Polkit authentication helper.
@@ -44,7 +44,7 @@ It controls the brightness of external displays and needs access to
 To build the toolkit separately, use `-Dauto_features=disabled -Dtoolkit=true`.
 With the matching toolkit installed, configure each app from the same
 source release using `-Dauto_features=disabled -Dtoolkit_libdir=/usr/lib/pollen`
-and one of `-Dportal=enabled`, `-Dcalculator=enabled`, `-Ddesktop=enabled`, `-Dsettings=enabled`, `-Dluciole=enabled`, `-Dgreeter=enabled` or `-Dpinentry=enabled`.
+and one of `-Dumbriel=enabled`, `-Dportal=enabled`, `-Dcalculator=enabled`, `-Ddesktop=enabled`, `-Dsettings=enabled`, `-Dluciole=enabled`, `-Dgreeter=enabled` or `-Dpinentry=enabled`.
 
 ## Umbriel and its portal
 
@@ -55,7 +55,7 @@ Wayland server 1.24 or newer and wayland-protocols 1.47 or newer.
 For ICC profiles, pass `-Dumbriel_lcms2=enabled`. To omit X11 support, set
 `-Dumbriel_xwayland=disabled`. Keep `-Dumbriel_harness=disabled` in distribution builds.
 
-Require the matching `pollen-toolkit` at runtime for `umbriel-app-icon`.
+Require the matching `pollen-toolkit` for the private `umbriel-app-icon` helper in `libexecdir`.
 Ship `start-umbriel`, its `start-umbriel-desktop` symlink, `umbriel.desktop`,
 configuration and effects together. Use `-Dumbriel_init=systemd`, `dinit`, `all`
 (the default) or `none` to select standalone services. Leave them disabled at install time.

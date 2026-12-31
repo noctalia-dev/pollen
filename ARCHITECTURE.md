@@ -8,8 +8,8 @@ Every package is built from one source release at one version. Programs that are
 
 | Package | Contents | Depends on |
 | --- | --- | --- |
-| `pollen-toolkit` | `libpollen-toolkit.so`, private, in `/usr/lib/pollen/`; `umbriel-app-icon` and the toolkit's icon font | none from Pollen |
-| `umbriel` | Compositor, default configuration | `pollen-toolkit (= version)`, wlroots 0.20; optional: Xwayland, libsystemd, dinit |
+| `pollen-toolkit` | `libpollen-toolkit.so`, private, in `/usr/lib/pollen/`; the toolkit's icon font | none from Pollen |
+| `umbriel` | Compositor, private `umbriel-app-icon` helper, default configuration | `pollen-toolkit (= version)`, wlroots 0.20; optional: Xwayland, libsystemd, dinit |
 | `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, clipboard, inhibition, picker and shortcuts editor | `umbriel`, xdg-desktop-portal, PipeWire; for the picker: `pollen-toolkit (= version)` |
 | `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, `pollen-polkit`, `pollen-theme`, `pollen-msg`, private `pollen-desktop-recovery` helper and the launcher calculator's private `libpollen-calc.so` in `/usr/lib/pollen-desktop/` | `pollen-toolkit (= version)`, `umbriel` |
 | `pollen-greeter` | Login and lock screen, optional `pollen-login` manager, PAM helper, `pollen-login-appearance`, polkit policy | `pollen-toolkit (= version)`, `umbriel`, PAM |
@@ -36,7 +36,7 @@ The project maintains Arch and Nix packages. Other distributions package Pollen 
 ## Ownership
 
 - Umbriel owns input, hot corners, the overview, the window switcher and display configuration. It must work without `pollen-desktop`.
-- Umbriel uses window-provided pixels directly. For themed application icons it requests pixels from `umbriel-app-icon` outside the compositor process. That helper asks `pollen-desktop` for the icon theme, and uses the toolkit's fallback themes when the desktop is not running.
+- Umbriel uses window-provided pixels directly. For themed application icons it requests pixels from its `umbriel-app-icon` helper, so an icon file cannot stall or crash the compositor. The helper asks `pollen-desktop` for the icon theme, and uses the toolkit's fallback themes when the desktop is not running.
 - `pollen-desktop` chooses which bar a panel joins and owns contents, placement and focus requests. Umbriel draws the requested backgrounds, borders and shadows through `umbriel-shell-material-v1`. Joining a panel to a bar does not merge their input surfaces.
 - `pollen-desktop` owns idle timers, including when to request a lock. Its services run independently of the views that control them.
 - Umbriel selects and captures screen content through `umbriel-screen-capture-v1`. Only the requester receives the result. While the desktop is running, it also receives the captures started by Umbriel's own screenshot actions, except those piped to a command. The desktop handles annotation and delivery.

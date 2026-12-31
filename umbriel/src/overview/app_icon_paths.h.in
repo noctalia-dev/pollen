@@ -1,0 +1,6 @@
+#pragma once
+
+namespace umbriel {
+  inline constexpr char kBinDir[] = @UMBRIEL_BIN_DIR@;
+  inline constexpr char kLibexecDir[] = @UMBRIEL_LIBEXEC_DIR@;
+}
