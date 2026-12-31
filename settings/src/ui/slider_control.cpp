@@ -49,8 +49,10 @@ namespace pollen::parts {
   ) {
     const auto unit = sliderUnit(field.unit);
     return ui::sliderField({
-        .minValue = static_cast<double>(field.minimum),
-        .maxValue = static_cast<double>(field.maximum),
+        .minValue = static_cast<double>(field.controlMinimum.value_or(field.minimum)),
+        .maxValue = static_cast<double>(field.controlMaximum.value_or(field.maximum)),
+        .typedMinimum = field.minimum,
+        .typedMaximum = field.maximum,
         .step = static_cast<double>(field.step),
         .value = static_cast<double>(read()),
         .enabled = active,

@@ -1,5 +1,6 @@
 #include "actions.h"
 #include "core/application_identity.h"
+#include "desktop_schema.h"
 #include "features/keybinds/shortcut_groups.h"
 #include "i18n/i18n.h"
 #include "model/model.h"
@@ -13,6 +14,7 @@ using namespace pollen;
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  loadDesktopSchema();
   loadActions(umbrielActions());
   Model model;
   model.keybinds.load(

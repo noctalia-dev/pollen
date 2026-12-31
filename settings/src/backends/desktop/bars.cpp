@@ -14,22 +14,9 @@ namespace pollen::desktop {
                           : std::string_view(field.id).substr(field.id.find('.') + 1);
     }
 
-    bool present(const Json& table, const Setting& field) {
-      if (keyOf(field) == "auto_hide_mode" && field.surface()) {
-        return table.contains(ipc::kAutoHide) || table.contains(ipc::kSmartAutoHide);
-      }
-      return !atPath(table, keyOf(field)).is_null();
-    }
+    bool present(const Json& table, const Setting& field) { return !atPath(table, keyOf(field)).is_null(); }
 
     std::optional<Value> readField(const Setting& field, const Json& table) {
-      if (keyOf(field) == "auto_hide_mode" && field.surface()) {
-        const auto& smart = lookup(table, ipc::kSmartAutoHide);
-        const auto& hide = lookup(table, ipc::kAutoHide);
-        if ((!smart.is_null() && !smart.is_boolean()) || (!hide.is_null() && !hide.is_boolean())) {
-          return {};
-        }
-        return std::string(smart == true ? "Smart" : hide == true ? "On" : "Off");
-      }
       return decodeBarValue(field, atPath(table, keyOf(field)));
     }
 
@@ -313,12 +300,6 @@ namespace pollen::desktop {
         }
         const auto& field = setting(id);
         const auto* value = edit == BarEdit::Set ? &values.at(id) : nullptr;
-        if (keyOf(field) == "auto_hide_mode" && field.surface()) {
-          for (auto [key, mode] : {std::pair{ipc::kAutoHide, "On"}, std::pair{ipc::kSmartAutoHide, "Smart"}}) {
-            edits[prefix + std::string(key)] = value ? Json(std::get<std::string>(*value) == mode) : Json(nullptr);
-          }
-          continue;
-        }
         edits[prefix + std::string(keyOf(field))] = value ? encodeBarValue(field, *value) : Json(nullptr);
       }
     }

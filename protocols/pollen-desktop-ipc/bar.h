@@ -48,6 +48,8 @@ namespace pollen::desktop::ipc {
   // The parts of a bar no widget covers: its config table, and the type that lists its default actions.
   inline constexpr char kEmptySpace[] = "empty_space";
   inline constexpr std::string_view kAutoHide = "auto_hide";
-  inline constexpr std::string_view kSmartAutoHide = "smart_auto_hide";
+  inline constexpr std::string_view kAutoHideOff = "off";
+  inline constexpr std::string_view kAutoHideOn = "on";
+  inline constexpr std::string_view kAutoHideSmart = "smart";
   inline constexpr std::string_view kFitContent = "fit_content";
 } // namespace pollen::desktop::ipc

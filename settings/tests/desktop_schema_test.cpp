@@ -374,7 +374,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.addBar("side"));
   TEST_CHECK(model.set(setting("bar.position"), std::string("Left")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("12%")));
-  TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("Smart")));
+  TEST_CHECK(model.set(setting("bar.auto_hide"), std::string("Smart")));
   TEST_CHECK(model.get("bar.layer") == Value{"Never"});
   TEST_CHECK(model.set(setting("bar.layer"), std::string("With panels")));
   TEST_CHECK(model.set(setting("shell.material.background_opacity"), 61));
@@ -392,7 +392,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(savedLayout);
   const auto& side = savedLayout->effective.at("bar").at("side");
   TEST_CHECK(side.at("position") == "left" && side.at("margin_ends") == "12%");
-  TEST_CHECK(side.at("smart_auto_hide") == true && side.at("auto_hide") == false);
+  TEST_CHECK(side.at("auto_hide") == "smart");
   TEST_CHECK(side.at("layer") == "auto" && model.get("bar.layer") == Value{"With panels"});
   TEST_CHECK(
       !side.contains("background_opacity") && !side.contains("border_width") && !side.contains("frame_thickness")
@@ -408,21 +408,21 @@ int main(int argc, char** argv) {
   TEST_CHECK(side.at("widget_background").at("border_width") == 1.5);
   TEST_CHECK(model.get("bar.widget_background.radius") == Value{std::optional<int>{8}});
   model.selectMonitorScope("DP-1");
-  TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("On")));
+  TEST_CHECK(model.set(setting("bar.auto_hide"), std::string("On")));
   TEST_CHECK(model.set(setting("bar.layer"), std::string("Always")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("24px")));
   TEST_CHECK(model.set(setting("bar.font.weight"), 700));
   TEST_CHECK(model.set(setting("bar.font.italic"), true));
   save();
   TEST_CHECK(model.inherited(setting("bar.position")) && model.get("bar.position") == Value{"Left"});
-  TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"On"} && model.get("bar.font.weight") == Value{700});
+  TEST_CHECK(model.get("bar.auto_hide") == Value{"On"} && model.get("bar.font.weight") == Value{700});
   TEST_CHECK(model.get("bar.font.italic") == Value{true});
   TEST_CHECK(store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("margin_ends") == 24);
   TEST_CHECK(store.read()->overrides.at("bar").at("side").at("monitor").at("DP-1").at("layer") == "overlay");
   TEST_CHECK(model.get("bar.layer") == Value{"Always"});
-  model.resetField(setting("bar.auto_hide_mode"));
+  model.resetField(setting("bar.auto_hide"));
   save();
-  TEST_CHECK(model.get("bar.auto_hide_mode") == Value{"Smart"} && model.inherited(setting("bar.auto_hide_mode")));
+  TEST_CHECK(model.get("bar.auto_hide") == Value{"Smart"} && model.inherited(setting("bar.auto_hide")));
   TEST_CHECK(model.resetPage("bars"));
   save();
   TEST_CHECK(model.monitorScope() == "DP-1" && model.get("bar.margin_ends") == Value{"12%"});
@@ -527,7 +527,7 @@ int main(int argc, char** argv) {
   save();
   TEST_CHECK(store.read()->effective.at("shell").at("panel").at("transparency_mode") == "glass");
 
-  // Exercise bounds and choices in batches, checking the daemon's effective values after normalization.
+  // Exercise units and choices in batches, checking the daemon's effective values after normalization.
   for (std::size_t pass = 0;; ++pass) {
     Values expected;
     for (const auto& field : settings()) {
@@ -577,7 +577,8 @@ int main(int argc, char** argv) {
       } else if (std::holds_alternative<bool>(field.initial)) {
         value = pass == 0;
       } else if (std::holds_alternative<int>(field.initial)) {
-        value = pass == 0 ? field.minimum : field.maximum;
+        const auto initial = std::get<int>(field.initial);
+        value = pass ? initial : initial + (initial + field.step <= field.maximum ? field.step : -field.step);
       } else if (field.control == Control::Color) {
         value = pass ? std::string("#505050") : std::string("#ABCDEF");
       } else if (field.path != PathKind::None) {

@@ -64,7 +64,7 @@ struct BarInstance {
   void syncDesktopEditing();
 
   void setIpcVisible(bool visible);
-  void setAutoHide(bool enabled, bool smart);
+  void setAutoHide(BarAutoHide mode);
   void setAttachedPanelOpen(bool open);
   void setAttachedPopupOpen(bool open);
   void toggleReserveSpace();
@@ -167,7 +167,7 @@ private:
   bool m_released = false;
   bool m_hasMinimizeTargets = false;
   Timer m_autoHideDelayTimer;
-  // smart_auto_hide: active workspace empty (or overview open), keep the bar visible.
+  // Smart auto-hide: active workspace empty (or overview open), keep the bar visible.
   bool m_smartPinnedVisible = false;
   bool m_materialReady = false;
   // An Auto-layer bar is promoted to Overlay for the lifetime of its attached panel.

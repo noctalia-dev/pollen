@@ -23,6 +23,9 @@ namespace pollen::desktop::config::schema {
           .collectUnknown = [name, &schema](
                                 const toml::table& tbl, std::vector<std::string>& unknown
                             ) { collectUnknownKeys(tbl, schema, name, unknown); },
+          .describe = [name, &schema](
+                          const toml::table& defaults, std::vector<DescribedKey>& out
+                      ) { describeKeys(defaults, schema, name, out); },
           .checkAgainstDefaults =
               [name, &schema](const toml::table& tbl, Diagnostics& diag) {
                 T defaults{};

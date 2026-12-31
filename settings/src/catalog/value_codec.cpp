@@ -122,10 +122,15 @@ namespace pollen {
     spec.remove_suffix(percent ? 1 : 2);
     int n;
     const auto [end, error] = std::from_chars(spec.data(), spec.data() + spec.size(), n);
-    if (error != std::errc{} || end != spec.data() + spec.size() || n < 0 || (percent && n > 49)) {
+    if (error != std::errc{} || end != spec.data() + spec.size() || n < 0) {
       return {};
     }
     return n;
+  }
+
+  bool validLength(const Setting& field, std::string_view spec) {
+    const auto n = parseLengthValue(spec);
+    return n && *n >= field.minimum && *n <= (spec.ends_with('%') ? field.percentMaximum : field.maximum);
   }
 
   bool inherits(const Setting& field, const Value& value) {

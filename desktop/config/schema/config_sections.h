@@ -2,6 +2,7 @@
 
 #include "config/config_types.h"
 #include "config/schema/diagnostics.h"
+#include "config/schema/field.h"
 #include "config/toml.h"
 
 #include <functional>
@@ -30,6 +31,8 @@ namespace pollen::desktop::config::schema {
     std::function<toml::table(const Config& in)> write;
 
     std::function<void(const toml::table& tbl, std::vector<std::string>& unknown)> collectUnknown;
+
+    std::function<void(const toml::table& defaults, std::vector<DescribedKey>& out)> describe;
 
     // Reads into a default-constructed section struct: surfaces enum/range diagnostics
     // with no Config to mutate. Throws like read().

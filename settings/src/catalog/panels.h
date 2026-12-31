@@ -10,7 +10,6 @@ namespace pollen {
     std::string_view key, group;
     std::string_view widget; // Type of the bar widget that opens it.
     std::string_view icon;
-    bool attached; // Joins its bar by default. The others float in the center.
 
     std::string placement() const { return "shell.panel." + std::string(key) + "_placement"; }
     std::string position() const { return "shell.panel." + std::string(key) + "_position"; }
@@ -18,11 +17,11 @@ namespace pollen {
   };
 
   inline constexpr std::array<PanelInfo, 6> panelInfos{{
-      {"control_center", "control-center", "control-center", "adjustments", true},
-      {"launcher", "launcher", "launcher", "apps", false},
-      {"session", "session-menu", "session", "power", true},
-      {"clipboard", "clipboard", "clipboard", "clipboard", false},
-      {"wallpaper", "wallpaper-picker", "wallpaper", "photo", true},
-      {"workspace_layout", "workspace-layout", "workspace_layout", "layout-columns", true},
+      {"control_center", "control-center", "control-center", "adjustments"},
+      {"launcher", "launcher", "launcher", "apps"},
+      {"session", "session-menu", "session", "power"},
+      {"clipboard", "clipboard", "clipboard", "clipboard"},
+      {"wallpaper", "wallpaper-picker", "wallpaper", "photo"},
+      {"workspace_layout", "workspace-layout", "workspace_layout", "layout-columns"},
   }};
 } // namespace pollen

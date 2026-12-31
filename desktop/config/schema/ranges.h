@@ -4,10 +4,8 @@
 #include "config/schema/field.h"
 #include "pollen-desktop-ipc/fonts.h"
 
-// Numeric ranges for settings that have a UI slider. Each constant is the SINGLE
-// source for both the parser's clamp (the schema `Field`'s `Range`) and the
-// settings GUI slider bounds — so the two can never drift. `min`/`max`/`step` are
-// the curated UI range; the parser ignores `step` (GUI metadata only).
+// Numeric ranges, the only place a limit is written. The parser clamps to them and settings_schema.h publishes them to
+// Settings. `step` is for widget controls; the parser ignores it.
 namespace pollen::desktop::config::schema {
 
   // Shared ranges for concepts that recur verbatim across many settings.
@@ -52,6 +50,9 @@ namespace pollen::desktop::config::schema {
   inline constexpr Range<std::int64_t> kBatteryWarningThresholdRange{0, 100, 1};
   inline constexpr Range<float> kWallpaperTransitionDurationRange{100.0F, 30000.0F, 100.0F};
   inline constexpr Range<std::int64_t> kWallpaperAutomationIntervalRange{1, 86400, 1};
+
+  // Idle. Zero never fires; the idle protocol counts milliseconds in 32 bits.
+  inline constexpr Range<double> kIdleTimeoutSecondsRange{0.0, 4294967.0};
 
   // Audio.
   inline constexpr Range<std::int64_t> kSpectrumFrameRateRange{30, 240, 1};

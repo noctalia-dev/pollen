@@ -21,6 +21,8 @@ namespace pollen::desktop::config::schema {
     // optional BarMonitorOverride fields, declared once so the two schemas can't
     // drift apart.
     constexpr Range<std::int64_t> kBarThicknessRange{10, 300};
+    constexpr Range<std::int64_t> kBarSpacingRange{0, 4096};
+    constexpr LengthRange kBarMarginEndsRange{.pixels = kBarSpacingRange, .percent = kBarMarginEndsPercentRange};
     constexpr Range<float> kBarWidgetBackgroundThicknessRange{0.1F, 1.0F};
     constexpr Range<float> kBarScaleRange{0.5F, 4.0F};
     constexpr Range<float> kBarWidgetBackgroundPaddingRange{0.0F, 48.0F};
@@ -125,42 +127,42 @@ namespace pollen::desktop::config::schema {
     // Bar layer accepts top|overlay|auto (concrete string member); anything else warns.
     Field<BarConfig> barLayerField() {
       return custom<BarConfig>(
-          "layer",
-          [](const toml::table& tbl, BarConfig& out, std::string_view parentPath, Diagnostics& diag) {
-            if (auto v = tbl["layer"].value<std::string>()) {
-              if (*v == "top" || *v == "overlay" || *v == "auto") {
-                out.layer = *v;
-              } else {
-                diag.warn(joinPath(parentPath, "layer"), "expected top, overlay, or auto, got \"" + *v + "\"");
-              }
-            } else {
-              warnWrongType(tbl, "layer", parentPath, diag, "a string");
-            }
-          },
-          [](toml::table& tbl, const BarConfig& in) { tbl.insert_or_assign("layer", in.layer); }
-      );
+                 "layer",
+                 [](const toml::table& tbl, BarConfig& out, std::string_view parentPath, Diagnostics& diag) {
+                   if (auto v = tbl["layer"].value<std::string>()) {
+                     if (*v == "top" || *v == "overlay" || *v == "auto") {
+                       out.layer = *v;
+                     } else {
+                       diag.warn(joinPath(parentPath, "layer"), "expected top, overlay, or auto, got \"" + *v + "\"");
+                     }
+                   } else {
+                     warnWrongType(tbl, "layer", parentPath, diag, "a string");
+                   }
+                 },
+                 [](toml::table& tbl, const BarConfig& in) { tbl.insert_or_assign("layer", in.layer); }
+      ).constrained({.min = {}, .max = {}, .values = {"top", "overlay", "auto"}});
     }
 
     // radius seeds all four corners; per-corner keys below override it.
     Field<BarConfig> barRadiusField() {
       return custom<BarConfig>(
-          "radius",
-          [](const toml::table& tbl, BarConfig& out, std::string_view parentPath, Diagnostics& diag) {
-            if (auto v = tbl["radius"].value<std::int64_t>()) {
-              const auto r = static_cast<std::int32_t>(applyRange(*v, kShellRadiusRange));
-              out.radius = r;
-              out.radiusTopLeft = r;
-              out.radiusTopRight = r;
-              out.radiusBottomLeft = r;
-              out.radiusBottomRight = r;
-            } else {
-              warnWrongType(tbl, "radius", parentPath, diag, "an integer");
-            }
-          },
-          [](toml::table& tbl, const BarConfig& in) {
-            tbl.insert_or_assign("radius", static_cast<std::int64_t>(in.radius));
-          }
-      );
+                 "radius",
+                 [](const toml::table& tbl, BarConfig& out, std::string_view parentPath, Diagnostics& diag) {
+                   if (auto v = tbl["radius"].value<std::int64_t>()) {
+                     const auto r = static_cast<std::int32_t>(applyRange(*v, kShellRadiusRange));
+                     out.radius = r;
+                     out.radiusTopLeft = r;
+                     out.radiusTopRight = r;
+                     out.radiusBottomLeft = r;
+                     out.radiusBottomRight = r;
+                   } else {
+                     warnWrongType(tbl, "radius", parentPath, diag, "an integer");
+                   }
+                 },
+                 [](toml::table& tbl, const BarConfig& in) {
+                   tbl.insert_or_assign("radius", static_cast<std::int64_t>(in.radius));
+                 }
+      ).constrained(constraintOf(std::optional(kShellRadiusRange)));
     }
 
     const Schema<BarEmptySpaceConfig>& barEmptySpaceSchema() {
@@ -197,9 +199,8 @@ namespace pollen::desktop::config::schema {
     };
     static const Schema<BarConfig> s = {
         field(&BarConfig::enabled, "enabled"),
-        field(&BarConfig::autoHide, ipc::kAutoHide),
+        enumField(&BarConfig::autoHide, ipc::kAutoHide, kBarAutoHideModes),
         field(&BarConfig::autoHideDelayMs, "auto_hide_delay_ms", kBarAutoHideDelayMsRange),
-        field(&BarConfig::smartAutoHide, ipc::kSmartAutoHide),
         field(&BarConfig::showOnWorkspaceSwitch, "show_on_workspace_switch"),
         field(&BarConfig::reserveSpace, "reserve_space"),
         field(&BarConfig::autoHideReserveSpace, "auto_hide_reserve_space"),
@@ -212,11 +213,11 @@ namespace pollen::desktop::config::schema {
         field(&BarConfig::radiusBottomLeft, "radius_bottom_left", kShellRadiusRange),
         field(&BarConfig::radiusBottomRight, "radius_bottom_right", kShellRadiusRange),
         field(&BarConfig::concaveEdgeCorners, "concave_edge_corners"),
-        field(&BarConfig::marginEnds, "margin_ends", kBarMarginEndsPercentRange),
-        field(&BarConfig::marginEdge, "margin_edge"),
+        field(&BarConfig::marginEnds, "margin_ends", kBarMarginEndsRange),
+        field(&BarConfig::marginEdge, "margin_edge", kBarSpacingRange),
         field(&BarConfig::marginOppositeEdge, "margin_opposite_edge"),
-        field(&BarConfig::padding, "padding"),
-        field(&BarConfig::widgetSpacing, "widget_spacing"),
+        field(&BarConfig::padding, "padding", kBarSpacingRange),
+        field(&BarConfig::widgetSpacing, "widget_spacing", kBarSpacingRange),
         field(&BarConfig::scale, "scale", kBarScaleRange),
         subTable(&BarConfig::font, "font", barFontSchema()),
         field(&BarConfig::startWidgets, "start"),
@@ -266,9 +267,8 @@ namespace pollen::desktop::config::schema {
         field(&BarMonitorOverride::match, "match"),
         field(&BarMonitorOverride::position, "position"),
         optionalBoolField(&BarMonitorOverride::enabled, "enabled"),
-        optionalBoolField(&BarMonitorOverride::autoHide, ipc::kAutoHide),
+        optionalEnumField(&BarMonitorOverride::autoHide, ipc::kAutoHide, kBarAutoHideModes),
         optionalIntField(&BarMonitorOverride::autoHideDelayMs, "auto_hide_delay_ms", kBarAutoHideDelayMsRange),
-        optionalBoolField(&BarMonitorOverride::smartAutoHide, ipc::kSmartAutoHide),
         optionalBoolField(&BarMonitorOverride::showOnWorkspaceSwitch, "show_on_workspace_switch"),
         optionalBoolField(&BarMonitorOverride::reserveSpace, "reserve_space"),
         optionalBoolField(&BarMonitorOverride::autoHideReserveSpace, "auto_hide_reserve_space"),
@@ -300,11 +300,11 @@ namespace pollen::desktop::config::schema {
         optionalIntField(&BarMonitorOverride::radiusBottomLeft, "radius_bottom_left", kShellRadiusRange),
         optionalIntField(&BarMonitorOverride::radiusBottomRight, "radius_bottom_right", kShellRadiusRange),
         optionalBoolField(&BarMonitorOverride::concaveEdgeCorners, "concave_edge_corners"),
-        field(&BarMonitorOverride::marginEnds, "margin_ends", kBarMarginEndsPercentRange),
-        optionalIntField(&BarMonitorOverride::marginEdge, "margin_edge"),
+        field(&BarMonitorOverride::marginEnds, "margin_ends", kBarMarginEndsRange),
+        optionalIntField(&BarMonitorOverride::marginEdge, "margin_edge", kBarSpacingRange),
         optionalIntField(&BarMonitorOverride::marginOppositeEdge, "margin_opposite_edge"),
-        optionalIntField(&BarMonitorOverride::padding, "padding"),
-        optionalIntField(&BarMonitorOverride::widgetSpacing, "widget_spacing"),
+        optionalIntField(&BarMonitorOverride::padding, "padding", kBarSpacingRange),
+        optionalIntField(&BarMonitorOverride::widgetSpacing, "widget_spacing", kBarSpacingRange),
         optionalFloatField(&BarMonitorOverride::scale, "scale", kBarScaleRange),
         subTable(&BarMonitorOverride::font, "font", barFontOverrideSchema()),
         optionalStringVectorField(&BarMonitorOverride::startWidgets, "start"),

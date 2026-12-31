@@ -51,6 +51,8 @@ namespace pollen {
         s.control = Control::FontFamily;
       } else if (key == "font.weight") {
         s.control = Control::FontWeight;
+        s.minimum = spec.value("min", 1);
+        s.maximum = spec.value("max", std::numeric_limits<int>::max());
         s.fontFamilyFrom = prefix + "font.family";
       } else if (kind == "bool") {
         s.control = Control::Toggle;

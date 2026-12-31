@@ -352,14 +352,13 @@ void BarInstance::setIpcVisible(bool visible) {
   syncChrome();
 }
 
-void BarInstance::setAutoHide(bool enabled, bool smart) {
+void BarInstance::setAutoHide(BarAutoHide mode) {
   m_released = false;
   stopSlide();
 
-  barConfig.autoHide = enabled;
-  barConfig.smartAutoHide = smart;
+  barConfig.autoHide = mode;
 
-  if (enabled || smart) {
+  if (barConfig.isAutoHideEnabled()) {
     applySurfaceSpec();
     if (m_slideRoot != nullptr) {
       m_slideRoot->setOpacity(1.0F);
@@ -474,7 +473,7 @@ void BarInstance::hide(bool immediate) {
     if (m_autoHideDelayTimer.active()) {
       return;
     }
-    if (barConfig.autoHide && !barConfig.smartAutoHide && barConfig.autoHideDelayMs > 0) {
+    if (barConfig.autoHide == BarAutoHide::On && barConfig.autoHideDelayMs > 0) {
       scheduleHide(barConfig.autoHideDelayMs);
       return;
     }
@@ -502,7 +501,7 @@ void BarInstance::stopSlide() {
 }
 
 bool BarInstance::hidesWithPanel() const noexcept {
-  const bool delayed = barConfig.autoHide && !barConfig.smartAutoHide && barConfig.autoHideDelayMs > 0;
+  const bool delayed = barConfig.autoHide == BarAutoHide::On && barConfig.autoHideDelayMs > 0;
   return pointerHideAllowed() && !delayed && !pointer.inside && attachedPopupCount == 0 && hoverPopupCount == 0;
 }
 
@@ -551,7 +550,7 @@ std::optional<BarSlide> BarInstance::panelSlide() const noexcept {
 }
 
 bool BarInstance::pointerHideAllowed() const noexcept {
-  return barConfig.smartAutoHide ? !m_smartPinnedVisible : barConfig.autoHide;
+  return barConfig.isAutoHideEnabled() && !(barConfig.autoHide == BarAutoHide::Smart && m_smartPinnedVisible);
 }
 
 bool BarInstance::autoHideSuppressed() const { return hoverPopupCount > 0 || m_context.autoHideSuppressed(*this); }
@@ -567,7 +566,7 @@ void BarInstance::hideIfIdle() {
 }
 
 void BarInstance::syncSmartAutoHide(bool workspacePeekActive) {
-  if (!barConfig.enabled || !barConfig.smartAutoHide) {
+  if (!barConfig.enabled || barConfig.autoHide != BarAutoHide::Smart) {
     return;
   }
 
@@ -712,7 +711,7 @@ void BarInstance::syncSlide() {
   if (m_slideRoot == nullptr) {
     return;
   }
-  if (barConfig.autoHide || barConfig.smartAutoHide || m_released || m_hideOpacity < 0.999F) {
+  if (barConfig.isAutoHideEnabled() || m_released || m_hideOpacity < 0.999F) {
     const float t = 1.0F - m_hideOpacity;
     m_slideRoot->setPosition(m_slideHiddenDx * t, m_slideHiddenDy * t);
   } else {
@@ -829,7 +828,7 @@ void BarInstance::createScene(float width, float height) {
     hover.update(next);
   });
 
-  if (barConfig.smartAutoHide) {
+  if (barConfig.autoHide == BarAutoHide::Smart) {
     m_smartPinnedVisible = shell::smart_auto_hide::smartWantsPinnedVisible(m_context.platform, output);
   }
   m_slideRoot->setOpacity(1.0F);

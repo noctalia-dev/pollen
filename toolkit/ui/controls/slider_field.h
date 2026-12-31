@@ -11,6 +11,9 @@ namespace ui {
   struct SliderFieldProps {
     double minValue;
     double maxValue;
+    // What the text box accepts when that is more than the track covers.
+    std::optional<double> typedMinimum;
+    std::optional<double> typedMaximum;
     double step;
     double value;
     bool enabled = true;

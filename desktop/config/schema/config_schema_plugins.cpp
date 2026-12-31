@@ -58,7 +58,7 @@ namespace pollen::desktop::config::schema {
             [](toml::table& tbl, const PluginsConfig& in) {
               tbl.insert_or_assign("auto_update", std::string(enumToKey(kPluginAutoUpdateModes, in.autoUpdate)));
             }
-        ),
+        ).constrained(constraintOf(kPluginAutoUpdateModes, std::size(kPluginAutoUpdateModes))),
         finalize<PluginsConfig>([](PluginsConfig& plugins, std::string_view parentPath, Diagnostics& diag) {
           for (auto it = plugins.enabled.begin(); it != plugins.enabled.end();) {
             if (scripting::isValidPluginId(*it)) {

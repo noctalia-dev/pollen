@@ -16,6 +16,7 @@
 #include "config/schema/config_sections.h"
 #include "config/schema/engine.h"
 #include "config/schema/ranges.h"
+#include "config/settings_schema.h"
 #include "config/toml_json.h"
 #include "config/widget_settings_registry.h"
 #include "core/deferred_call.h"
@@ -31,6 +32,7 @@
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/gtk.h"
+#include "pollen-desktop-ipc/settings_schema.h"
 #include "scripting/plugin_i18n.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_manifest.h"
@@ -934,6 +936,7 @@ nlohmann::json ConfigService::configDumpJson(const UPowerService* upower) const 
       {pollen::desktop::ipc::gtk::systemIconTheme, m_systemIconTheme},
       {fonts::system, {{fonts::family, m_systemFonts.regular}, {fonts::monospace, m_systemFonts.monospace}}},
       {pollen::desktop::ipc::control_center::kControls, homeControlsJson(m_config)},
+      {pollen::desktop::ipc::settings_schema::root, pollen::desktop::config::settingsSchemaJson()},
   };
   Config baseline;
   try {

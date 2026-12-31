@@ -1,8 +1,10 @@
 #pragma once
 
 #include "backends/config_document.h"
+#include "desktop_schema.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/community_templates_json.h"
+#include "pollen-desktop-ipc/settings_schema.h"
 #include "test_check.h"
 
 #include <atomic>
@@ -193,6 +195,7 @@ namespace pollen {
             {"control_center_controls", homeControls},
             {"widget_types", widgetTypes},
             {"plugin_types", pluginTypes},
+            {ipc::settings_schema::root, desktopSchema()},
             {"overrides_path", (dir / "pollen.toml").string()}}}
       };
     }

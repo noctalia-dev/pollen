@@ -31,7 +31,7 @@ scale = 1.75
 fit_content = true
 margin_ends = 12
 reserve_space = true
-auto_hide = false
+auto_hide = "off"
 start = []
 center = ["launcher", "dock"]
 end = []
@@ -64,8 +64,8 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `auto_hide` | bool | `false` | Slide the bar out of view when the pointer leaves. |
-| `auto_hide_delay_ms` | int | `0` | Wait this many milliseconds before hiding after the pointer leaves, at least 120. Also applies to `smart_auto_hide`. |
+| `auto_hide` | enum | `"off"` | Choose `on` to hide the bar when the pointer leaves, `smart` to also keep it visible on empty workspaces, or `off`. |
+| `auto_hide_delay_ms` | int | `0` | Wait this many milliseconds before hiding after the pointer leaves, at least 120. Also applies to `smart`. |
 | `auto_hide_reserve_space` | bool | `false` | Apply `reserve_space` only while the auto-hiding bar is visible. |
 | `center` | string array | `["clock"]` | Ordered list of widgets in the center area. |
 | `color` | color |  | Default icon + label color role for every widget on this bar or hex value. |
@@ -90,7 +90,6 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `scale` | float | `1.0` | Content scale for icons, spacing and base text size. |
 | `show_on_workspace_switch` | bool | `true` | Briefly show the bar when switching workspaces. |
 | `show_tooltip` | bool | `true` | Show hover tooltips for widgets on this bar. |
-| `smart_auto_hide` | bool | `false` | Keep the bar visible on empty workspaces. |
 | `start` | string array | `["launcher", "wallpaper", "workspaces"]` | Ordered list of widgets in the start area. |
 | `thickness` | int | `34` | Bar size across its axis (height for horizontal, width for vertical), not counting the [outline](shell.md#shell-material). |
 | `widget_spacing` | int | `6` | Gap between widgets within a section. |

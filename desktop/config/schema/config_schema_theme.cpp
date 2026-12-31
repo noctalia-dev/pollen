@@ -5,6 +5,7 @@
 #include "config/schema/engine.h"
 #include "pollen-desktop-ipc/gtk.h"
 #include "pollen-desktop-ipc/qt.h"
+#include "pollen-desktop-ipc/scheme.h"
 #include "theme/template_reload.h"
 
 #include <algorithm>
@@ -301,7 +302,7 @@ namespace pollen::desktop::config::schema {
         field(&ThemeConfig::builtinPalette, "builtin"),
         field(&ThemeConfig::communityPalette, "community_palette"),
         customPaletteField(),
-        field(&ThemeConfig::wallpaperScheme, "wallpaper_scheme"),
+        keywordField(&ThemeConfig::wallpaperScheme, "wallpaper_scheme", pollen::desktop::theme::kSchemeNames),
         enumField(&ThemeConfig::mode, "mode", kThemeModes),
         enumField(&ThemeConfig::shellMode, "shell_mode", kShellThemeModes),
         field(&ThemeConfig::pureBlackDark, "pure_black_dark"),

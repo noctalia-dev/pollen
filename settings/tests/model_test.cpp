@@ -1,6 +1,9 @@
 #include "actions.h"
+#include "backends/desktop/bar_value.h"
+#include "catalog/value_codec.h"
 #include "core/application_identity.h"
 #include "core/files/resource_paths.h"
+#include "desktop_schema.h"
 #include "i18n/i18n.h"
 #include "model/model.h"
 #include "model/setting_options.h"
@@ -542,6 +545,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  loadDesktopSchema();
   loadActions(umbrielActions());
   stateValues();
   displayLayout();
@@ -742,11 +746,18 @@ int main() {
   m.selectDisplay(1);
   TEST_CHECK(std::get<int>(m.get("output.sdr_white")) == 203);
   m.selectDisplay(0);
-  for (const auto& s : settings()) {
-    if (s.control == Control::Range || s.control == Control::Stepper) {
-      const auto value = std::get<int>(s.initial);
-      TEST_CHECK(value >= s.minimum && value <= s.maximum && s.step > 0);
-    }
+  {
+    // Pixels and percentages of one length have separate limits, and a font weight has its own.
+    const auto schema = desktopSchema();
+    const auto& ends = setting("bar.margin_ends");
+    TEST_CHECK(
+        ends.maximum == schema.at(ends.id).at("max") && ends.percentMaximum == schema.at(ends.id).at("percent_max")
+    );
+    TEST_CHECK(validLength(ends, "49%") && !validLength(ends, "50%") && validLength(ends, "50px"));
+    TEST_CHECK(validLength(ends, "4096px") && !validLength(ends, "4097px"));
+    const auto& weight = setting("bar.font.weight");
+    TEST_CHECK(desktop::decodeBarValue(weight, 1000) == Value{1000} && !desktop::decodeBarValue(weight, 1001));
+    TEST_CHECK(desktop::decodeBarValue(weight, 100) == Value{100} && !desktop::decodeBarValue(weight, 99));
   }
   TEST_CHECK(m.changedCount() == 0);
   TEST_CHECK(m.set(setting("layout.mode"), std::string("Master")));

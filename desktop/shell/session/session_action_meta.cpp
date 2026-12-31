@@ -1,33 +1,19 @@
 #include "shell/session/session_action_meta.h"
 
+#include "config/config_types.h"
+
+#include <algorithm>
 #include <string_view>
 
 namespace session_action {
 
   namespace {
 
-    bool isBuiltinAction(std::string_view action) {
-      return action == "lock"
-          || action == "logout"
-          || action == "suspend"
-          || action == "lock_and_suspend"
-          || action == "reboot"
-          || action == "reboot_uefi"
-          || action == "shutdown";
-    }
+    bool isBuiltinAction(std::string_view action) { return std::ranges::contains(kSessionActions, action); }
 
   } // namespace
 
-  bool isKnown(std::string_view action) {
-    return action == "lock"
-        || action == "logout"
-        || action == "suspend"
-        || action == "lock_and_suspend"
-        || action == "reboot"
-        || action == "reboot_uefi"
-        || action == "shutdown"
-        || action == "command";
-  }
+  bool isKnown(std::string_view action) { return isBuiltinAction(action) || action == "command"; }
 
   const char* labelKey(std::string_view action) {
     if (action == "lock") {

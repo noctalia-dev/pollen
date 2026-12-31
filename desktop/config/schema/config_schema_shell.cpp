@@ -91,12 +91,14 @@ namespace pollen::desktop::config::schema {
           enumField(
               &ShellConfig::PanelConfig::workspaceLayoutPlacement, "workspace_layout_placement", kPanelPlacements
           ),
-          field(&ShellConfig::PanelConfig::launcherPosition, "launcher_position"),
-          field(&ShellConfig::PanelConfig::clipboardPosition, "clipboard_position"),
-          field(&ShellConfig::PanelConfig::controlCenterPosition, "control_center_position"),
-          field(&ShellConfig::PanelConfig::wallpaperPosition, "wallpaper_position"),
-          field(&ShellConfig::PanelConfig::sessionPosition, "session_position"),
-          field(&ShellConfig::PanelConfig::workspaceLayoutPosition, "workspace_layout_position"),
+          keywordField(&ShellConfig::PanelConfig::launcherPosition, "launcher_position", kPanelPositions),
+          keywordField(&ShellConfig::PanelConfig::clipboardPosition, "clipboard_position", kPanelPositions),
+          keywordField(&ShellConfig::PanelConfig::controlCenterPosition, "control_center_position", kPanelPositions),
+          keywordField(&ShellConfig::PanelConfig::wallpaperPosition, "wallpaper_position", kPanelPositions),
+          keywordField(&ShellConfig::PanelConfig::sessionPosition, "session_position", kPanelPositions),
+          keywordField(
+              &ShellConfig::PanelConfig::workspaceLayoutPosition, "workspace_layout_position", kPanelPositions
+          ),
           field(&ShellConfig::PanelConfig::floatingOffset, "floating_offset", Range<std::int64_t>{0, 100}),
           field(&ShellConfig::PanelConfig::openNearClickControlCenter, "open_near_click_control_center"),
           field(&ShellConfig::PanelConfig::openNearClickLauncher, "open_near_click_launcher"),
@@ -373,7 +375,7 @@ namespace pollen::desktop::config::schema {
           arrayOf<ShellSessionConfig, SessionPanelActionConfig>(
               &ShellSessionConfig::actions, "actions", sessionActionSchema(),
               [](const SessionPanelActionConfig& a) { return !a.action.empty(); }
-          ),
+          ).constrained({.min = {}, .max = {}, .values = {std::begin(kSessionActions), std::end(kSessionActions)}}),
           field(&ShellSessionConfig::grid, "grid"),
           field(&ShellSessionConfig::gridColumns, "grid_columns", kSessionGridColumnsRange),
           field(&ShellSessionConfig::showShortcuts, "show_shortcuts"),

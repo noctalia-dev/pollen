@@ -45,8 +45,8 @@ namespace pollen::desktop::config::schema {
   const Schema<OsdConfig>& osdSchema() {
     static const Schema<OsdConfig> s = {
         field(&OsdConfig::enabled, "enabled"),
-        field(&OsdConfig::position, "position"),
-        field(&OsdConfig::positionVertical, "position_vertical"),
+        keywordField(&OsdConfig::position, "position", kOsdPositions),
+        keywordField(&OsdConfig::positionVertical, "position_vertical", kOsdPositions),
         field(&OsdConfig::orientation, "orientation"),
         field(&OsdConfig::hideDelayMs, "hide_delay_ms", kOsdHideDelayMsRange),
         field(&OsdConfig::scale, "scale", kScaleRange),
@@ -120,7 +120,7 @@ namespace pollen::desktop::config::schema {
         field(&NotificationConfig::showActions, "show_actions"),
         field(&NotificationConfig::showProgressBar, "show_progress_bar"),
         field(&NotificationConfig::groupByApp, "group_by_app"),
-        field(&NotificationConfig::position, "position"),
+        keywordField(&NotificationConfig::position, "position", kNotificationPositions),
         field(&NotificationConfig::scale, "scale", kScaleRange),
         field(&NotificationConfig::width, "width", kNotificationWidthRange),
         field(&NotificationConfig::backgroundOpacity, "background_opacity", kUnitRange),

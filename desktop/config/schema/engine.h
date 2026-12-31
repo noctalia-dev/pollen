@@ -73,6 +73,21 @@ namespace pollen::desktop::config::schema {
     }
   }
 
+  // Append every key of `schema` with what it accepts. Tables contribute the keys inside them.
+  template <typename Struct>
+  void describeKeys(
+      const toml::table& defaults, const Schema<Struct>& schema, std::string_view parentPath,
+      std::vector<DescribedKey>& out
+  ) {
+    for (const auto& f : schema) {
+      if (f.describe) {
+        f.describe(defaults, parentPath, out);
+      } else if (!f.key.empty()) {
+        out.push_back({joinPath(parentPath, f.key), f.constraint});
+      }
+    }
+  }
+
   // Dynamic `[parent.<name>]` sub-tables read into a vector<Elem>. The map key
   // seeds each element's identity (setName); writing keys the sub-table by that
   // identity (getName) and skips empty-identity elements. The parent key is
@@ -127,6 +142,16 @@ namespace pollen::desktop::config::schema {
             for (const auto& [name, node] : *map) {
               if (const auto* sub = node.as_table()) {
                 collectUnknownKeys(*sub, subSchema, joinPath(joinPath(parentPath, key), name.str()), unknown);
+              }
+            }
+          }
+        },
+        {},
+        [key, &subSchema](const toml::table& tbl, std::string_view parentPath, std::vector<DescribedKey>& out) {
+          if (const auto* map = tbl[key].as_table()) {
+            for (const auto& [name, node] : *map) {
+              if (const auto* sub = node.as_table()) {
+                describeKeys(*sub, subSchema, joinPath(joinPath(parentPath, key), name.str()), out);
               }
             }
           }
@@ -221,6 +246,12 @@ namespace pollen::desktop::config::schema {
           if (const auto* sub = tbl[key].as_table()) {
             collectUnknownKeys(*sub, subSchema, joinPath(parentPath, key), unknown);
           }
+        },
+        {},
+        [key, &subSchema](const toml::table& tbl, std::string_view parentPath, std::vector<DescribedKey>& out) {
+          static const toml::table none;
+          const auto* sub = tbl[key].as_table();
+          describeKeys(sub ? *sub : none, subSchema, joinPath(parentPath, key), out);
         },
     };
   }

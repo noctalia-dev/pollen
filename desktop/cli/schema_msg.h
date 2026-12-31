@@ -3,6 +3,7 @@
 #include "cli/schema.h"
 #include "cli/schema_capture.h"
 #include "pollen-desktop-ipc/audio.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "theme/builtin_palette_names.h"
 #include "theme/scheme.h"
@@ -52,8 +53,9 @@ namespace pollen::desktop::cli {
       Positional{"name", {}, {}, true, false, false},
   };
 
-  inline constexpr std::array<std::string_view, 7> kMsgBarAutoHideSetStateChoices{"on",    "off", "smart", "true",
-                                                                                  "false", "1",   "0"};
+  inline constexpr std::array<std::string_view, 3> kMsgBarAutoHideSetStateChoices{
+      pollen::desktop::ipc::kAutoHideOff, pollen::desktop::ipc::kAutoHideOn, pollen::desktop::ipc::kAutoHideSmart
+  };
   inline constexpr std::array<std::string_view, 3> kMsgBarLayerSetLayerChoices{"top", "overlay", "auto"};
   inline constexpr std::array<std::string_view, 2> kMsgEffectsProfileSetKindChoices{
       pollen::desktop::ipc::audio::output, pollen::desktop::ipc::audio::input

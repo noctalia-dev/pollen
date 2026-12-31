@@ -37,9 +37,6 @@ namespace pollen::desktop::config {
     if (ovr.autoHideDelayMs) {
       resolved.autoHideDelayMs = *ovr.autoHideDelayMs;
     }
-    if (ovr.smartAutoHide) {
-      resolved.smartAutoHide = *ovr.smartAutoHide;
-    }
     if (ovr.autoHideReserveSpace) {
       resolved.autoHideReserveSpace = *ovr.autoHideReserveSpace;
     }

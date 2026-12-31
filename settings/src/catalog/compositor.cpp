@@ -12,7 +12,7 @@
 namespace pollen {
   namespace {
     using namespace fields;
-    constexpr auto compositor = Owner::Compositor;
+    constexpr auto compositor = O::Compositor;
     const StringList inherit{"Inherit", "Yes", "No"};
     const StringList layouts{"Inherit", "Stacking", "Scrolling", "Dwindle", "Master"};
 

@@ -6,10 +6,13 @@
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -134,6 +137,41 @@ namespace pollen::desktop::config::schema {
     return values;
   }
 
+  // What a key accepts, as published to Settings. Unset bounds are unlimited.
+  struct Constraint {
+    std::optional<double> min;
+    std::optional<double> max;
+    std::vector<std::string> values;
+    std::optional<double> percentMax = std::nullopt; // For a length, whose other bounds are pixels.
+  };
+
+  struct DescribedKey {
+    std::string path;
+    Constraint constraint;
+  };
+
+  template <typename T> Constraint constraintOf(const std::optional<Range<T>>& range) {
+    Constraint constraint;
+    // Shortest decimal of T: 0.1F must not turn into 0.10000000149. Unlike std::stod, this ignores the locale.
+    const auto exact = [](T value) { return StringUtils::parseDotDecimal<double>(std::format("{}", value)); };
+    if (range && range->min) {
+      constraint.min = exact(*range->min);
+    }
+    if (range && range->max) {
+      constraint.max = exact(*range->max);
+    }
+    return constraint;
+  }
+
+  template <typename Enum> Constraint constraintOf(const EnumOption<Enum>* opts, std::size_t n) {
+    Constraint constraint;
+    constraint.values.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+      constraint.values.emplace_back(opts[i].key);
+    }
+    return constraint;
+  }
+
   // One descriptor: binds a single TOML key in a parent table to part of a
   // Struct. read() pulls the key into `out`; write() emits it from `in`. Both
   // are no-ops when the key is absent (read) — leaving the struct default.
@@ -145,6 +183,15 @@ namespace pollen::desktop::config::schema {
     // this key and append dotted paths of unrecognized child keys. Null for leaves.
     std::function<void(const toml::table& tbl, std::string_view parentPath, std::vector<std::string>& unknown)>
         findUnknown = nullptr;
+    Constraint constraint{};
+    // Set only for tables: lists the keys inside. `tbl` holds the parent's defaults, which name a map's entries.
+    std::function<void(const toml::table& tbl, std::string_view parentPath, std::vector<DescribedKey>& out)> describe =
+        nullptr;
+
+    Field constrained(Constraint limits) && {
+      constraint = std::move(limits);
+      return std::move(*this);
+    }
   };
 
   // Ordered set of fields for one struct. Insertion order is the serialization
@@ -200,6 +247,8 @@ namespace pollen::desktop::config::schema {
         [member, key](toml::table& tbl, const Struct& in) {
           tbl.insert_or_assign(key, static_cast<std::int64_t>(in.*member));
         },
+        nullptr,
+        constraintOf(range),
     };
   }
 
@@ -221,6 +270,8 @@ namespace pollen::desktop::config::schema {
         [member, key](toml::table& tbl, const Struct& in) {
           tbl.insert_or_assign(key, static_cast<double>(in.*member));
         },
+        nullptr,
+        constraintOf(range),
     };
   }
 
@@ -241,6 +292,8 @@ namespace pollen::desktop::config::schema {
           }
         },
         [member, key](toml::table& tbl, const Struct& in) { tbl.insert_or_assign(key, in.*member); },
+        nullptr,
+        constraintOf(range),
     };
   }
 
@@ -376,22 +429,33 @@ namespace pollen::desktop::config::schema {
     };
   }
 
-  // Length: pixels as an integer, or a percentage as an "N%" string clamped to `percentRange`.
+  // Length: pixels as an integer, or a percentage as an "N%" string, each clamped to its own range.
+  struct LengthRange {
+    Range<std::int64_t> pixels;
+    Range<std::int64_t> percent;
+  };
+
+  inline Constraint constraintOf(const LengthRange& range) {
+    auto constraint = constraintOf(std::optional(range.pixels));
+    constraint.percentMax = constraintOf(std::optional(range.percent)).max;
+    return constraint;
+  }
+
   inline std::optional<LengthSpec> readLength(
       const toml::table& tbl, std::string_view key, std::string_view parentPath, Diagnostics& diag,
-      const Range<std::int64_t>& percentRange
+      const LengthRange& range
   ) {
     const toml::node* node = tbl.get(key);
     if (node == nullptr) {
       return std::nullopt;
     }
     if (auto px = node->value<std::int64_t>()) {
-      return LengthSpec::fromPixels(static_cast<std::int32_t>(*px));
+      return LengthSpec::fromPixels(static_cast<std::int32_t>(applyRange<std::int64_t>(*px, range.pixels)));
     }
     if (auto text = node->value<std::string>()) {
       if (auto percent = parsePercentLength(*text)) {
         return LengthSpec::fromPercent(
-            static_cast<std::int32_t>(applyRange<std::int64_t>(percent->value, percentRange))
+            static_cast<std::int32_t>(applyRange<std::int64_t>(percent->value, range.percent))
         );
       }
       diag.warn(joinPath(parentPath, key), R"(expected a percentage like "10%", found ")" + *text + "\"");
@@ -409,28 +473,26 @@ namespace pollen::desktop::config::schema {
     }
   }
 
-  template <typename Struct>
-  Field<Struct> field(LengthSpec Struct::* member, std::string_view key, Range<std::int64_t> percentRange) {
+  template <typename Struct> Field<Struct> field(LengthSpec Struct::* member, std::string_view key, LengthRange range) {
     return Field<Struct>{
         key,
-        [member, key,
-         percentRange](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
-          if (auto v = readLength(tbl, key, parentPath, diag, percentRange)) {
+        [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+          if (auto v = readLength(tbl, key, parentPath, diag, range)) {
             out.*member = *v;
           }
         },
         [member, key](toml::table& tbl, const Struct& in) { writeLength(tbl, key, in.*member); },
+        nullptr,
+        constraintOf(range),
     };
   }
 
   template <typename Struct>
-  Field<Struct>
-  field(std::optional<LengthSpec> Struct::* member, std::string_view key, Range<std::int64_t> percentRange) {
+  Field<Struct> field(std::optional<LengthSpec> Struct::* member, std::string_view key, LengthRange range) {
     return Field<Struct>{
         key,
-        [member, key,
-         percentRange](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
-          if (auto v = readLength(tbl, key, parentPath, diag, percentRange)) {
+        [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+          if (auto v = readLength(tbl, key, parentPath, diag, range)) {
             out.*member = v;
           }
         },
@@ -439,6 +501,8 @@ namespace pollen::desktop::config::schema {
             writeLength(tbl, key, *(in.*member));
           }
         },
+        nullptr,
+        constraintOf(range),
     };
   }
 
@@ -533,6 +597,30 @@ namespace pollen::desktop::config::schema {
     return list;
   }
 
+  // A string that has to be one of `options`, which must outlive the schema.
+  template <typename Struct>
+  Field<Struct>
+  keywordField(std::string Struct::* member, std::string_view key, std::span<const std::string_view> options) {
+    return Field<Struct>{
+        key,
+        [member, key, options](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+          if (auto v = tbl[key].value<std::string>()) {
+            std::string trimmed = StringUtils::trim(*v);
+            if (std::ranges::contains(options, trimmed)) {
+              out.*member = std::move(trimmed);
+            } else {
+              diag.warn(joinPath(parentPath, key), "unknown value \"" + *v + "\"");
+            }
+          } else {
+            warnWrongType(tbl, key, parentPath, diag, "a string");
+          }
+        },
+        [member, key](toml::table& tbl, const Struct& in) { tbl.insert_or_assign(key, in.*member); },
+        nullptr,
+        {.min = {}, .max = {}, .values = {options.begin(), options.end()}},
+    };
+  }
+
   // Optional enum: read like enumField, but written only when the optional is
   // set (mirrors `if (x.has_value()) emit`).
   template <typename Struct, typename Enum, std::size_t N>
@@ -558,6 +646,8 @@ namespace pollen::desktop::config::schema {
             tbl.insert_or_assign(key, std::string(enumKeyOf(opts, N, *(in.*member))));
           }
         },
+        nullptr,
+        constraintOf(opts, N),
     };
   }
 
@@ -583,6 +673,8 @@ namespace pollen::desktop::config::schema {
         [member, key, opts](toml::table& tbl, const Struct& in) {
           tbl.insert_or_assign(key, std::string(enumKeyOf(opts, N, in.*member)));
         },
+        nullptr,
+        constraintOf(opts, N),
     };
   }
 

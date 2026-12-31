@@ -3,6 +3,7 @@
 #include "backends/config_document.h"
 #include "backends/desktop/bars.h"
 #include "backends/desktop/notification_filters.h"
+#include "backends/desktop/schema.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/client.h"
@@ -10,49 +11,13 @@
 #include "pollen-desktop-ipc/dock.h"
 #include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/gtk.h"
+#include "pollen-desktop-ipc/settings_schema.h"
 
 #include <algorithm>
-#include <limits>
 
 namespace pollen::desktop {
   namespace {
     ipc::Deadline deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
-
-    std::expected<std::optional<ConfigValue>, std::string> readValue(const std::string& key, const Json& node) {
-      if (node.is_null()) {
-        return std::nullopt;
-      }
-      if (node.is_boolean()) {
-        return node.get<bool>();
-      }
-      if (node.is_string()) {
-        return node.get<std::string>();
-      }
-      if (node.is_number_float()) {
-        return node.get<double>();
-      }
-      if (node.is_number_integer()
-          && node >= std::numeric_limits<int>::min()
-          && node <= std::numeric_limits<int>::max()) {
-        return node.get<int>();
-      }
-      if (node.is_array()) {
-        StringList values;
-        for (const auto& item : node) {
-          const auto& id = key == "shell.session.actions" ? lookup(item, "action")
-              : key == "plugins.source"                   ? lookup(item, "name")
-                                                          : item;
-          if (!id.is_string()) {
-            return std::unexpected("Expected a list of names");
-          }
-          if (key != "plugins.source" || lookup(item, "enabled") != false) {
-            values.push_back(id.get<std::string>());
-          }
-        }
-        return values;
-      }
-      return std::unexpected("Unsupported Desktop setting");
-    }
 
     // Only the order and membership are editable. Keep each action's shortcut, command and styling.
     Json writeValue(const std::string& key, const ConfigValue& value, const Json& effective) {
@@ -200,6 +165,7 @@ namespace pollen::desktop {
         .homeControls = std::move((*result)[ipc::control_center::kControls]),
         .widgetActions = std::move((*result)[ipc::widget_actions::root]),
         .barBaseline = std::move((*result)[ipc::kBarBaseline]),
+        .schema = std::move((*result)[ipc::settings_schema::root]),
     };
   }
 
@@ -222,6 +188,12 @@ namespace pollen::desktop {
 
   void Store::apply(Model& model, Snapshot snapshot) {
     model.systemFonts = snapshot.systemFonts;
+    // First: values are read against it.
+    if (snapshot.schema != m_snapshot.schema) {
+      for (const auto& id : applySchema(snapshot.schema)) {
+        logWarn("Setting {} does not match the desktop", id);
+      }
+    }
     if (!writable()) {
       model.palettes = paletteNames(m_socket);
       model.builtinTemplates = builtinTemplates(m_socket);

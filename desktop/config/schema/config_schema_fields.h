@@ -96,49 +96,49 @@ namespace pollen::desktop::config::schema {
   ) {
     const EnumOption<Enum>* opts = options;
     return custom<Struct>(
-        key,
-        [member, key, opts,
-         fallbackIfEmpty](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
-          if (!tbl.contains(key)) {
-            return;
-          }
-          const auto* arr = tbl[key].as_array();
-          if (arr == nullptr) {
-            diag.warn(joinPath(parentPath, key), "expected an array of strings");
-            return;
-          }
-          (out.*member).clear();
-          std::size_t index = 0;
-          for (const auto& item : *arr) {
-            if (auto s = item.value<std::string>()) {
-              const std::string trimmed = StringUtils::trim(*s);
-              if (auto e = enumLookup(opts, N, trimmed)) {
-                (out.*member).push_back(*e);
-              } else {
-                diag.warn(
-                    joinPath(parentPath, key) + '[' + std::to_string(index) + ']', "unknown value \"" + *s + "\""
-                );
-              }
-            } else {
-              diag.warn(joinPath(parentPath, key) + '[' + std::to_string(index) + ']', "expected a string");
-            }
-            ++index;
-          }
-          if ((out.*member).empty() && fallbackIfEmpty) {
-            (out.*member).push_back(*fallbackIfEmpty);
-          }
-        },
-        [member, key, opts](toml::table& tbl, const Struct& in) {
-          toml::array arr;
-          for (auto e : in.*member) {
-            const std::string_view k = enumKeyOf(opts, N, e);
-            if (!k.empty()) {
-              arr.push_back(std::string(k));
-            }
-          }
-          tbl.insert_or_assign(key, std::move(arr));
-        }
-    );
+               key,
+               [member, key, opts,
+                fallbackIfEmpty](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+                 if (!tbl.contains(key)) {
+                   return;
+                 }
+                 const auto* arr = tbl[key].as_array();
+                 if (arr == nullptr) {
+                   diag.warn(joinPath(parentPath, key), "expected an array of strings");
+                   return;
+                 }
+                 (out.*member).clear();
+                 std::size_t index = 0;
+                 for (const auto& item : *arr) {
+                   if (auto s = item.value<std::string>()) {
+                     const std::string trimmed = StringUtils::trim(*s);
+                     if (auto e = enumLookup(opts, N, trimmed)) {
+                       (out.*member).push_back(*e);
+                     } else {
+                       diag.warn(
+                           joinPath(parentPath, key) + '[' + std::to_string(index) + ']', "unknown value \"" + *s + "\""
+                       );
+                     }
+                   } else {
+                     diag.warn(joinPath(parentPath, key) + '[' + std::to_string(index) + ']', "expected a string");
+                   }
+                   ++index;
+                 }
+                 if ((out.*member).empty() && fallbackIfEmpty) {
+                   (out.*member).push_back(*fallbackIfEmpty);
+                 }
+               },
+               [member, key, opts](toml::table& tbl, const Struct& in) {
+                 toml::array arr;
+                 for (auto e : in.*member) {
+                   const std::string_view k = enumKeyOf(opts, N, e);
+                   if (!k.empty()) {
+                     arr.push_back(std::string(k));
+                   }
+                 }
+                 tbl.insert_or_assign(key, std::move(arr));
+               }
+    ).constrained(constraintOf(opts, N));
   }
 
   // optional<ColorSpec>, emitted only when set, read when present. Unlike
@@ -239,21 +239,22 @@ namespace pollen::desktop::config::schema {
       std::optional<Range<std::int64_t>> range = std::nullopt
   ) {
     return custom<Struct>(
-        key,
-        [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
-          if (auto v = tbl[key].value<std::int64_t>()) {
-            const std::int64_t value = range ? applyRange(*v, *range) : *v;
-            out.*member = static_cast<std::int32_t>(value);
-          } else {
-            warnWrongType(tbl, key, parentPath, diag, "an integer");
-          }
-        },
-        [member, key](toml::table& tbl, const Struct& in) {
-          if ((in.*member).has_value()) {
-            tbl.insert_or_assign(key, static_cast<std::int64_t>(*(in.*member)));
-          }
-        }
-    );
+               key,
+               [member, key,
+                range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+                 if (auto v = tbl[key].value<std::int64_t>()) {
+                   const std::int64_t value = range ? applyRange(*v, *range) : *v;
+                   out.*member = static_cast<std::int32_t>(value);
+                 } else {
+                   warnWrongType(tbl, key, parentPath, diag, "an integer");
+                 }
+               },
+               [member, key](toml::table& tbl, const Struct& in) {
+                 if ((in.*member).has_value()) {
+                   tbl.insert_or_assign(key, static_cast<std::int64_t>(*(in.*member)));
+                 }
+               }
+    ).constrained(constraintOf(range));
   }
 
   template <typename Struct>
@@ -261,24 +262,25 @@ namespace pollen::desktop::config::schema {
       std::optional<float> Struct::* member, std::string_view key, std::optional<Range<float>> range = std::nullopt
   ) {
     return custom<Struct>(
-        key,
-        [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
-          if (auto v = finiteDouble(tbl[key])) {
-            auto value = static_cast<float>(*v);
-            if (range) {
-              value = applyRange(value, *range);
-            }
-            out.*member = value;
-          } else {
-            warnUnusableNumber(tbl, key, parentPath, diag);
-          }
-        },
-        [member, key](toml::table& tbl, const Struct& in) {
-          if ((in.*member).has_value()) {
-            tbl.insert_or_assign(key, static_cast<double>(*(in.*member)));
-          }
-        }
-    );
+               key,
+               [member, key,
+                range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+                 if (auto v = finiteDouble(tbl[key])) {
+                   auto value = static_cast<float>(*v);
+                   if (range) {
+                     value = applyRange(value, *range);
+                   }
+                   out.*member = value;
+                 } else {
+                   warnUnusableNumber(tbl, key, parentPath, diag);
+                 }
+               },
+               [member, key](toml::table& tbl, const Struct& in) {
+                 if ((in.*member).has_value()) {
+                   tbl.insert_or_assign(key, static_cast<double>(*(in.*member)));
+                 }
+               }
+    ).constrained(constraintOf(range));
   }
 
   template <typename Struct>
@@ -286,20 +288,21 @@ namespace pollen::desktop::config::schema {
       std::optional<double> Struct::* member, std::string_view key, std::optional<Range<double>> range = std::nullopt
   ) {
     return custom<Struct>(
-        key,
-        [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
-          if (auto v = finiteDouble(tbl[key])) {
-            out.*member = range ? applyRange(*v, *range) : *v;
-          } else {
-            warnUnusableNumber(tbl, key, parentPath, diag);
-          }
-        },
-        [member, key](toml::table& tbl, const Struct& in) {
-          if ((in.*member).has_value()) {
-            tbl.insert_or_assign(key, *(in.*member));
-          }
-        }
-    );
+               key,
+               [member, key,
+                range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+                 if (auto v = finiteDouble(tbl[key])) {
+                   out.*member = range ? applyRange(*v, *range) : *v;
+                 } else {
+                   warnUnusableNumber(tbl, key, parentPath, diag);
+                 }
+               },
+               [member, key](toml::table& tbl, const Struct& in) {
+                 if ((in.*member).has_value()) {
+                   tbl.insert_or_assign(key, *(in.*member));
+                 }
+               }
+    ).constrained(constraintOf(range));
   }
 
 } // namespace pollen::desktop::config::schema

@@ -17,6 +17,12 @@
 // bar lane's main axis.
 enum class BarAccordionDirection : std::uint8_t { End = 0, Start = 1 };
 
+enum class BarAutoHide : std::uint8_t {
+  Off,
+  On,    // slide out when the pointer leaves; reveal on edge approach
+  Smart, // hide while the active workspace has windows; show when it is empty
+};
+
 // Shared defaults for hover reveals in the bar (group accordion and widget peek).
 inline constexpr std::int32_t kBarRevealDelayMs = 100;
 inline constexpr std::int32_t kBarRevealDurationMs = static_cast<std::int32_t>(Style::animNormal);
@@ -137,9 +143,8 @@ struct BarMonitorOverride {
   std::map<std::string, WidgetConfig> widgets;
   std::optional<std::string> position;
   std::optional<bool> enabled;
-  std::optional<bool> autoHide;
+  std::optional<BarAutoHide> autoHide;
   std::optional<std::int32_t> autoHideDelayMs;
-  std::optional<bool> smartAutoHide;
   std::optional<bool> autoHideReserveSpace;
   std::optional<bool> showOnWorkspaceSwitch;
   std::optional<bool> reserveSpace;
@@ -179,10 +184,6 @@ struct BarMonitorOverride {
   std::optional<bool> showTooltip;
   BarEmptySpaceOverride emptySpace;
 
-  bool isAutoHideEnabled(bool baseAutoHide, bool baseSmartAutoHide) const noexcept {
-    return autoHide.value_or(baseAutoHide) || smartAutoHide.value_or(baseSmartAutoHide);
-  }
-
   bool operator==(const BarMonitorOverride&) const = default;
 };
 
@@ -204,13 +205,12 @@ struct BarConfig {
   std::string name = "default";
   std::string position = "top";
   bool enabled = true;
-  bool autoHide = false;             // slide out when the pointer leaves; reveal on edge approach
+  BarAutoHide autoHide = BarAutoHide::Off;
   std::int32_t autoHideDelayMs = 0;  // wait before hiding; pointer exits use pointerHideDelayMs()
-  bool smartAutoHide = false;        // hide while the active workspace has windows; show when it is empty
-  bool autoHideReserveSpace = false; // with auto_hide/smart_auto_hide: reserve layout only while the bar is visible
+  bool autoHideReserveSpace = false; // with auto_hide: reserve layout only while the bar is visible
   bool showOnWorkspaceSwitch = true; // with auto_hide: briefly reveal when the active workspace changes
 
-  constexpr bool isAutoHideEnabled() const noexcept { return autoHide || smartAutoHide; }
+  constexpr bool isAutoHideEnabled() const noexcept { return autoHide != BarAutoHide::Off; }
   // The floor lets a pointer travelling along the screen edge drift off it without reversing the slide.
   constexpr std::int32_t pointerHideDelayMs() const noexcept { return autoHideDelayMs > 120 ? autoHideDelayMs : 120; }
   bool reserveSpace = true;  // reserve compositor exclusive zone; applies with or without auto_hide
@@ -279,6 +279,12 @@ struct BarConfig {
   std::map<std::string, WidgetConfig> widgetOverrides;
 
   bool operator==(const BarConfig&) const = default;
+};
+
+constexpr EnumOption<BarAutoHide> kBarAutoHideModes[] = {
+    {BarAutoHide::Off, pollen::desktop::ipc::kAutoHideOff, "settings.options.off"},
+    {BarAutoHide::On, pollen::desktop::ipc::kAutoHideOn, "settings.options.on"},
+    {BarAutoHide::Smart, pollen::desktop::ipc::kAutoHideSmart, "settings.options.smart"},
 };
 
 constexpr EnumOption<BarAccordionDirection> kBarAccordionDirections[] = {

@@ -1,0 +1,1935 @@
+{
+  "accessibility.high_contrast": {
+    "default": false
+  },
+  "accessibility.ui_scale": {
+    "default": 1.0,
+    "max": 2.5,
+    "min": 0.5
+  },
+  "audio.application_volume_sinks": {
+    "default": []
+  },
+  "audio.colorize_icons": {
+    "default": false
+  },
+  "audio.enable_notification_sounds": {
+    "default": true
+  },
+  "audio.enable_overdrive": {
+    "default": false
+  },
+  "audio.enable_power_sounds": {
+    "default": true
+  },
+  "audio.enable_screenshot_sounds": {
+    "default": true
+  },
+  "audio.enable_sounds": {
+    "default": true
+  },
+  "audio.enable_volume_sounds": {
+    "default": true
+  },
+  "audio.sound_theme": {
+    "default": "freedesktop"
+  },
+  "audio.spectrum_frame_rate": {
+    "default": 60,
+    "max": 240.0,
+    "min": 30.0
+  },
+  "backdrop.enabled": {
+    "default": false
+  },
+  "backdrop.tint_intensity": {
+    "default": 0.5,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "bar.actions": {},
+  "bar.auto_hide": {
+    "default": "off",
+    "values": [
+      "off",
+      "on",
+      "smart"
+    ]
+  },
+  "bar.auto_hide_delay_ms": {
+    "default": 0,
+    "max": 600000.0,
+    "min": 0.0
+  },
+  "bar.auto_hide_reserve_space": {
+    "default": false
+  },
+  "bar.center": {
+    "default": [
+      "clock"
+    ]
+  },
+  "bar.color": {},
+  "bar.concave_edge_corners": {
+    "default": true
+  },
+  "bar.empty_space.actions": {},
+  "bar.empty_space.click_through": {
+    "default": false
+  },
+  "bar.enabled": {
+    "default": true
+  },
+  "bar.end": {
+    "default": [
+      "media",
+      "tray",
+      "notifications",
+      "clipboard",
+      "network",
+      "bluetooth",
+      "volume",
+      "brightness",
+      "battery",
+      "control-center",
+      "session"
+    ]
+  },
+  "bar.fit_content": {
+    "default": false
+  },
+  "bar.font.family": {},
+  "bar.font.italic": {
+    "default": false
+  },
+  "bar.font.scale": {
+    "default": 1.0,
+    "max": 2.5,
+    "min": 0.2
+  },
+  "bar.font.weight": {
+    "default": 500,
+    "max": 1000.0,
+    "min": 100.0
+  },
+  "bar.group": {
+    "default": []
+  },
+  "bar.hover_highlight": {
+    "default": true
+  },
+  "bar.icon_color": {},
+  "bar.layer": {
+    "default": "top",
+    "values": [
+      "top",
+      "overlay",
+      "auto"
+    ]
+  },
+  "bar.margin_edge": {
+    "default": 0,
+    "max": 4096.0,
+    "min": 0.0
+  },
+  "bar.margin_ends": {
+    "default": 100,
+    "max": 4096.0,
+    "min": 0.0,
+    "percent_max": 49.0
+  },
+  "bar.margin_opposite_edge": {
+    "default": 0
+  },
+  "bar.padding": {
+    "default": 14,
+    "max": 4096.0,
+    "min": 0.0
+  },
+  "bar.position": {
+    "default": "top",
+    "values": [
+      "top",
+      "bottom",
+      "left",
+      "right"
+    ]
+  },
+  "bar.radius": {
+    "default": 12,
+    "max": 100.0,
+    "min": 0.0
+  },
+  "bar.radius_bottom_left": {
+    "default": 12,
+    "max": 100.0,
+    "min": 0.0
+  },
+  "bar.radius_bottom_right": {
+    "default": 12,
+    "max": 100.0,
+    "min": 0.0
+  },
+  "bar.radius_top_left": {
+    "default": 12,
+    "max": 100.0,
+    "min": 0.0
+  },
+  "bar.radius_top_right": {
+    "default": 12,
+    "max": 100.0,
+    "min": 0.0
+  },
+  "bar.reserve_space": {
+    "default": true
+  },
+  "bar.scale": {
+    "default": 1.0,
+    "max": 4.0,
+    "min": 0.5
+  },
+  "bar.show_on_workspace_switch": {
+    "default": true
+  },
+  "bar.show_tooltip": {
+    "default": true
+  },
+  "bar.start": {
+    "default": [
+      "launcher",
+      "wallpaper",
+      "workspaces"
+    ]
+  },
+  "bar.thickness": {
+    "default": 34,
+    "max": 300.0,
+    "min": 10.0
+  },
+  "bar.widget_background.border_color": {},
+  "bar.widget_background.border_width": {
+    "default": 1.0,
+    "max": 8.0,
+    "min": 0.0
+  },
+  "bar.widget_background.color": {
+    "default": "surface_container"
+  },
+  "bar.widget_background.enabled": {
+    "default": false
+  },
+  "bar.widget_background.foreground": {},
+  "bar.widget_background.opacity": {
+    "default": 1.0,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "bar.widget_background.padding": {
+    "default": 6.0,
+    "max": 48.0,
+    "min": 0.0
+  },
+  "bar.widget_background.radius": {
+    "max": 80.0,
+    "min": 0.0
+  },
+  "bar.widget_background.thickness": {
+    "default": 0.7599999904632568,
+    "max": 1.0,
+    "min": 0.1
+  },
+  "bar.widget_spacing": {
+    "default": 6,
+    "max": 4096.0,
+    "min": 0.0
+  },
+  "battery.warning_threshold": {
+    "default": 10,
+    "max": 100.0,
+    "min": 0.0
+  },
+  "bluetooth.connect_when_enabled": {
+    "default": false
+  },
+  "bluetooth.connection_notifications": {
+    "default": false
+  },
+  "bluetooth.preferred_adapter": {
+    "default": ""
+  },
+  "brightness.enable_ddcutil": {
+    "default": true
+  },
+  "brightness.enable_scheduled_brightness": {
+    "default": false
+  },
+  "brightness.ignore_mmids": {
+    "default": []
+  },
+  "brightness.minimum_brightness": {
+    "default": 0.0,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "brightness.scheduled_day_brightness": {
+    "default": 1.0,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "brightness.scheduled_night_brightness": {
+    "default": 0.5,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "brightness.sync_all_monitors": {
+    "default": false
+  },
+  "calendar.dedupe_events": {
+    "default": false
+  },
+  "calendar.dedupe_ignore_patterns": {
+    "default": []
+  },
+  "calendar.enabled": {
+    "default": false
+  },
+  "calendar.event_date_format": {
+    "default": "%A %e %B"
+  },
+  "calendar.event_time_format": {
+    "default": "%H:%M"
+  },
+  "calendar.refresh_minutes": {
+    "default": 15,
+    "max": 240.0,
+    "min": 5.0
+  },
+  "calendar.reminders.all_day_digest_time": {
+    "default": "09:00"
+  },
+  "calendar.reminders.default_lead_minutes": {
+    "default": 10,
+    "max": 1440.0,
+    "min": 0.0
+  },
+  "calendar.reminders.enabled": {
+    "default": true
+  },
+  "calendar.reminders.use_event_reminders": {
+    "default": true
+  },
+  "control_center.calendar.hide_past_events": {
+    "default": false
+  },
+  "control_center.calendar.past_events_threshold_minutes": {
+    "default": 30,
+    "max": 1440.0,
+    "min": 0.0
+  },
+  "control_center.calendar.show_events_card": {
+    "default": true
+  },
+  "control_center.calendar.show_events_location": {
+    "default": false
+  },
+  "control_center.calendar.show_week_numbers": {
+    "default": false
+  },
+  "control_center.home_left": {
+    "default": [
+      "clock",
+      "battery",
+      "weather",
+      "calendar",
+      "media"
+    ]
+  },
+  "control_center.home_right": {
+    "default": [
+      "profile",
+      "spacer",
+      "tile:wifi",
+      "tile:bluetooth",
+      "tile:notification",
+      "tile:nightlight",
+      "tile:recorder",
+      "tile:power_profile",
+      "spacer",
+      "volume",
+      "microphone",
+      "brightness",
+      "spacer",
+      "system"
+    ]
+  },
+  "control_center.media.show_visualizer": {
+    "default": true
+  },
+  "control_center.show_avatar_border": {
+    "default": true
+  },
+  "control_center.show_session_button": {
+    "default": true
+  },
+  "control_center.show_tile_labels": {
+    "default": true
+  },
+  "desktop_icons.enabled": {
+    "default": false
+  },
+  "desktop_icons.insert_hint": {
+    "default": false
+  },
+  "desktop_icons.locked": {
+    "default": false
+  },
+  "desktop_icons.output": {
+    "default": ""
+  },
+  "desktop_icons.size": {
+    "default": "medium",
+    "values": [
+      "small",
+      "medium",
+      "large"
+    ]
+  },
+  "desktop_widgets.active_profile": {
+    "default": "default"
+  },
+  "desktop_widgets.enabled": {
+    "default": true
+  },
+  "desktop_widgets.grid.cell_size": {
+    "default": 16,
+    "max": 256.0,
+    "min": 8.0
+  },
+  "desktop_widgets.grid.major_interval": {
+    "default": 4,
+    "max": 16.0,
+    "min": 1.0
+  },
+  "desktop_widgets.grid.visible": {
+    "default": true
+  },
+  "desktop_widgets.profile": {
+    "default": {
+      "default": {
+        "widget_order": []
+      }
+    }
+  },
+  "hooks.battery_charging": {
+    "default": []
+  },
+  "hooks.battery_discharging": {
+    "default": []
+  },
+  "hooks.battery_percentage_changed": {
+    "default": []
+  },
+  "hooks.battery_plugged": {
+    "default": []
+  },
+  "hooks.bluetooth_disabled": {
+    "default": []
+  },
+  "hooks.bluetooth_enabled": {
+    "default": []
+  },
+  "hooks.colors_changed": {
+    "default": []
+  },
+  "hooks.logging_out": {
+    "default": []
+  },
+  "hooks.power_profile_changed": {
+    "default": []
+  },
+  "hooks.rebooting": {
+    "default": []
+  },
+  "hooks.session_locked": {
+    "default": []
+  },
+  "hooks.session_unlocked": {
+    "default": []
+  },
+  "hooks.shutting_down": {
+    "default": []
+  },
+  "hooks.started": {
+    "default": []
+  },
+  "hooks.theme_mode_changed": {
+    "default": []
+  },
+  "hooks.wallpaper_changed": {
+    "default": []
+  },
+  "hooks.wifi_disabled": {
+    "default": []
+  },
+  "hooks.wifi_enabled": {
+    "default": []
+  },
+  "idle.behavior.lock-and-suspend.action": {
+    "default": "lock_and_suspend"
+  },
+  "idle.behavior.lock-and-suspend.command": {
+    "default": ""
+  },
+  "idle.behavior.lock-and-suspend.enabled": {
+    "default": false
+  },
+  "idle.behavior.lock-and-suspend.lock_before_suspend": {},
+  "idle.behavior.lock-and-suspend.locked_timeout": {
+    "default": 0.0,
+    "max": 4294967.0,
+    "min": 0.0
+  },
+  "idle.behavior.lock-and-suspend.resume_command": {
+    "default": ""
+  },
+  "idle.behavior.lock-and-suspend.timeout": {
+    "default": 900.0,
+    "max": 4294967.0,
+    "min": 0.0
+  },
+  "idle.behavior.lock.action": {
+    "default": "lock"
+  },
+  "idle.behavior.lock.command": {
+    "default": ""
+  },
+  "idle.behavior.lock.enabled": {
+    "default": false
+  },
+  "idle.behavior.lock.lock_before_suspend": {},
+  "idle.behavior.lock.locked_timeout": {
+    "default": 0.0,
+    "max": 4294967.0,
+    "min": 0.0
+  },
+  "idle.behavior.lock.resume_command": {
+    "default": ""
+  },
+  "idle.behavior.lock.timeout": {
+    "default": 600.0,
+    "max": 4294967.0,
+    "min": 0.0
+  },
+  "idle.behavior.screen-off.action": {
+    "default": "screen_off"
+  },
+  "idle.behavior.screen-off.command": {
+    "default": ""
+  },
+  "idle.behavior.screen-off.enabled": {
+    "default": false
+  },
+  "idle.behavior.screen-off.lock_before_suspend": {},
+  "idle.behavior.screen-off.locked_timeout": {
+    "default": 0.0,
+    "max": 4294967.0,
+    "min": 0.0
+  },
+  "idle.behavior.screen-off.resume_command": {
+    "default": ""
+  },
+  "idle.behavior.screen-off.timeout": {
+    "default": 660.0,
+    "max": 4294967.0,
+    "min": 0.0
+  },
+  "idle.behavior_order": {
+    "default": [
+      "lock",
+      "screen-off",
+      "lock-and-suspend"
+    ]
+  },
+  "idle.pre_action_fade_seconds": {
+    "default": 2.0,
+    "max": 120.0,
+    "min": 0.0
+  },
+  "keybinds.cancel": {
+    "default": [
+      "Escape"
+    ]
+  },
+  "keybinds.category_next": {
+    "default": [
+      "Ctrl+Tab"
+    ]
+  },
+  "keybinds.category_previous": {
+    "default": [
+      "Ctrl+Shift+ISO_Left_Tab"
+    ]
+  },
+  "keybinds.context_menu": {
+    "default": [
+      "Menu",
+      "Shift+F10"
+    ]
+  },
+  "keybinds.copy": {
+    "default": [
+      "Ctrl+c"
+    ]
+  },
+  "keybinds.cut": {
+    "default": [
+      "Ctrl+x"
+    ]
+  },
+  "keybinds.delete": {
+    "default": [
+      "Delete"
+    ]
+  },
+  "keybinds.down": {
+    "default": [
+      "Down"
+    ]
+  },
+  "keybinds.left": {
+    "default": [
+      "Left"
+    ]
+  },
+  "keybinds.parent_folder": {
+    "default": [
+      "Alt+Up"
+    ]
+  },
+  "keybinds.paste": {
+    "default": [
+      "Ctrl+v"
+    ]
+  },
+  "keybinds.rename": {
+    "default": [
+      "F2"
+    ]
+  },
+  "keybinds.right": {
+    "default": [
+      "Right"
+    ]
+  },
+  "keybinds.save": {
+    "default": [
+      "Ctrl+s"
+    ]
+  },
+  "keybinds.select_all": {
+    "default": [
+      "Ctrl+a"
+    ]
+  },
+  "keybinds.tab_next": {
+    "default": [
+      "Tab"
+    ]
+  },
+  "keybinds.tab_previous": {
+    "default": [
+      "Shift+ISO_Left_Tab"
+    ]
+  },
+  "keybinds.up": {
+    "default": [
+      "Up"
+    ]
+  },
+  "keybinds.validate": {
+    "default": [
+      "Return",
+      "KP_Enter",
+      "space"
+    ]
+  },
+  "location.address": {
+    "default": ""
+  },
+  "location.auto_locate": {
+    "default": false
+  },
+  "location.custom_schedule": {
+    "default": false
+  },
+  "location.latitude": {},
+  "location.longitude": {},
+  "location.sunrise": {
+    "default": ""
+  },
+  "location.sunset": {
+    "default": ""
+  },
+  "lockscreen.lock_before_suspend": {
+    "default": true
+  },
+  "nightlight.enabled": {
+    "default": false
+  },
+  "nightlight.force": {
+    "default": false
+  },
+  "nightlight.temperature_day": {
+    "default": 6500,
+    "max": 10000.0,
+    "min": 1100.0
+  },
+  "nightlight.temperature_night": {
+    "default": 4000,
+    "max": 9900.0,
+    "min": 1000.0
+  },
+  "notification.background_opacity": {
+    "default": 0.9700000286102295,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "notification.blacklist": {},
+  "notification.blacklist_allow_critical": {},
+  "notification.border": {
+    "default": true
+  },
+  "notification.border_color": {
+    "default": "outline_variant"
+  },
+  "notification.border_width": {
+    "default": 1.0,
+    "max": 6.0,
+    "min": 0.0
+  },
+  "notification.collapse_on_dismiss": {
+    "default": true
+  },
+  "notification.colorize_icons": {
+    "default": false
+  },
+  "notification.enable_daemon": {
+    "default": true
+  },
+  "notification.filter_order": {},
+  "notification.follow_focused_output": {
+    "default": false
+  },
+  "notification.group_by_app": {
+    "default": true
+  },
+  "notification.history_retention_hours": {
+    "default": 0,
+    "max": 8760.0,
+    "min": 0.0
+  },
+  "notification.keep_dismissed_in_history": {
+    "default": true
+  },
+  "notification.max_visible": {
+    "default": 0,
+    "max": 20.0,
+    "min": 0.0
+  },
+  "notification.monitors": {
+    "default": []
+  },
+  "notification.offset_x": {
+    "default": 20
+  },
+  "notification.offset_y": {
+    "default": 8
+  },
+  "notification.position": {
+    "default": "top_right",
+    "values": [
+      "top_left",
+      "top_center",
+      "top_right",
+      "bottom_left",
+      "bottom_center",
+      "bottom_right"
+    ]
+  },
+  "notification.scale": {
+    "default": 1.0,
+    "max": 2.5,
+    "min": 0.5
+  },
+  "notification.show_actions": {
+    "default": true
+  },
+  "notification.show_app_name": {
+    "default": true
+  },
+  "notification.show_progress_bar": {
+    "default": true
+  },
+  "notification.width": {
+    "default": 360,
+    "max": 500.0,
+    "min": 240.0
+  },
+  "osd.background_opacity": {
+    "default": 0.9700000286102295,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "osd.border": {
+    "default": true
+  },
+  "osd.border_color": {
+    "default": "outline_variant"
+  },
+  "osd.border_width": {
+    "default": 1.0,
+    "max": 6.0,
+    "min": 0.0
+  },
+  "osd.enabled": {
+    "default": true
+  },
+  "osd.follow_focused_output": {
+    "default": false
+  },
+  "osd.hide_delay_ms": {
+    "default": 1400,
+    "max": 10000.0,
+    "min": 250.0
+  },
+  "osd.kinds.bluetooth": {
+    "default": true
+  },
+  "osd.kinds.brightness": {
+    "default": true
+  },
+  "osd.kinds.caffeine": {
+    "default": true
+  },
+  "osd.kinds.custom": {
+    "default": true
+  },
+  "osd.kinds.dnd": {
+    "default": true
+  },
+  "osd.kinds.keyboard_backlight": {
+    "default": true
+  },
+  "osd.kinds.keyboard_layout": {
+    "default": true
+  },
+  "osd.kinds.lock_keys": {
+    "default": true
+  },
+  "osd.kinds.media": {
+    "default": true
+  },
+  "osd.kinds.media_volume": {
+    "default": true
+  },
+  "osd.kinds.nightlight": {
+    "default": true
+  },
+  "osd.kinds.power_profile": {
+    "default": true
+  },
+  "osd.kinds.privacy": {
+    "default": true
+  },
+  "osd.kinds.submap": {
+    "default": false
+  },
+  "osd.kinds.volume": {
+    "default": true
+  },
+  "osd.kinds.volume_input": {
+    "default": true
+  },
+  "osd.kinds.volume_output": {
+    "default": true
+  },
+  "osd.kinds.wifi": {
+    "default": true
+  },
+  "osd.monitors": {
+    "default": []
+  },
+  "osd.offset_x": {
+    "default": 20,
+    "min": 0.0
+  },
+  "osd.offset_y": {
+    "default": 8,
+    "min": 0.0
+  },
+  "osd.orientation": {
+    "default": "horizontal"
+  },
+  "osd.position": {
+    "default": "top_center",
+    "values": [
+      "top_left",
+      "top_center",
+      "top_right",
+      "center_left",
+      "center",
+      "center_right",
+      "bottom_left",
+      "bottom_center",
+      "bottom_right"
+    ]
+  },
+  "osd.position_vertical": {
+    "default": "top_center",
+    "values": [
+      "top_left",
+      "top_center",
+      "top_right",
+      "center_left",
+      "center",
+      "center_right",
+      "bottom_left",
+      "bottom_center",
+      "bottom_right"
+    ]
+  },
+  "osd.scale": {
+    "default": 1.0,
+    "max": 2.5,
+    "min": 0.5
+  },
+  "plugins.auto_update": {
+    "default": "all",
+    "values": [
+      "all",
+      "official",
+      "none"
+    ]
+  },
+  "plugins.enabled": {
+    "default": []
+  },
+  "plugins.source": {
+    "default": [
+      {
+        "enabled": true,
+        "kind": "git",
+        "location": "https://github.com/noctalia-dev/pollen-plugins",
+        "name": "official"
+      }
+    ]
+  },
+  "shell.animation.enabled": {
+    "default": true
+  },
+  "shell.animation.speed": {
+    "default": 1.0,
+    "max": 4.0,
+    "min": 0.1
+  },
+  "shell.app_icon_color": {},
+  "shell.app_icon_source": {
+    "default": "desktop",
+    "values": [
+      "window",
+      "desktop"
+    ]
+  },
+  "shell.avatar_path": {
+    "default": ""
+  },
+  "shell.button_borders": {
+    "default": true
+  },
+  "shell.card_borders": {
+    "default": true
+  },
+  "shell.clipboard_auto_paste": {
+    "default": "auto",
+    "values": [
+      "off",
+      "auto",
+      "ctrl_v",
+      "ctrl_shift_v",
+      "shift_insert"
+    ]
+  },
+  "shell.clipboard_confirm_clear_history": {
+    "default": true
+  },
+  "shell.clipboard_enabled": {
+    "default": true
+  },
+  "shell.clipboard_history_max_entries": {
+    "default": 100,
+    "max": 10000.0,
+    "min": 10.0
+  },
+  "shell.clipboard_image_action_command": {
+    "default": ""
+  },
+  "shell.clipboard_keep_from_closed_apps": {
+    "default": true
+  },
+  "shell.corner_radius_scale": {
+    "default": 1.0,
+    "max": 2.0,
+    "min": 0.0
+  },
+  "shell.date_format": {
+    "default": "%A, %x"
+  },
+  "shell.disable_mipmaps": {
+    "default": false
+  },
+  "shell.external_ip_enabled": {
+    "default": false
+  },
+  "shell.font.family": {},
+  "shell.font.monospace": {},
+  "shell.font.size": {
+    "default": 10.0,
+    "max": 18.0,
+    "min": 8.0
+  },
+  "shell.icon_theme": {},
+  "shell.input_borders": {
+    "default": true
+  },
+  "shell.keyboard_layout.custom_labels": {},
+  "shell.lang": {},
+  "shell.launch_apps_as_systemd_services": {
+    "default": false
+  },
+  "shell.launch_apps_custom_command": {
+    "default": ""
+  },
+  "shell.launcher.app_grid": {
+    "default": false
+  },
+  "shell.launcher.auto_paste": {
+    "default": "auto",
+    "values": [
+      "off",
+      "auto",
+      "ctrl_v",
+      "ctrl_shift_v",
+      "shift_insert"
+    ]
+  },
+  "shell.launcher.categories": {
+    "default": true
+  },
+  "shell.launcher.category_icons_only": {
+    "default": false
+  },
+  "shell.launcher.colorize_icons": {
+    "default": false
+  },
+  "shell.launcher.compact": {
+    "default": false
+  },
+  "shell.launcher.default_view": {
+    "default": "recent",
+    "values": [
+      "recent",
+      "pinned",
+      "all",
+      "categories"
+    ]
+  },
+  "shell.launcher.fetch_exchange_rates": {
+    "default": true
+  },
+  "shell.launcher.ignore_mouse": {
+    "default": false
+  },
+  "shell.launcher.layout": {
+    "default": "full",
+    "values": [
+      "full",
+      "simple",
+      "startmenu"
+    ]
+  },
+  "shell.launcher.panels.ignored": {
+    "default": [
+      "polkit",
+      "launcher"
+    ]
+  },
+  "shell.launcher.pinned": {
+    "default": []
+  },
+  "shell.launcher.provider_prefix": {
+    "default": "/"
+  },
+  "shell.launcher.search_position": {
+    "default": "bottom",
+    "values": [
+      "top",
+      "bottom"
+    ]
+  },
+  "shell.launcher.show_app_actions": {
+    "default": false
+  },
+  "shell.launcher.show_app_origin_indicator": {
+    "default": true
+  },
+  "shell.launcher.show_icons": {
+    "default": true
+  },
+  "shell.launcher.show_navigation_labels": {
+    "default": true
+  },
+  "shell.launcher.show_session_button": {
+    "default": true
+  },
+  "shell.launcher.show_settings_button": {
+    "default": true
+  },
+  "shell.launcher.sort_by_usage": {
+    "default": true
+  },
+  "shell.launcher.width": {
+    "default": 760,
+    "max": 1100.0,
+    "min": 560.0
+  },
+  "shell.material.background_opacity": {
+    "default": 1.0,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "shell.material.compositor_blur": {
+    "default": true
+  },
+  "shell.material.outline": {
+    "default": "outline_variant"
+  },
+  "shell.material.outline_width": {
+    "default": 0.0,
+    "max": 20.0,
+    "min": 0.0
+  },
+  "shell.material.shadow": {
+    "default": true
+  },
+  "shell.mpris.blacklist": {
+    "default": []
+  },
+  "shell.offline_mode": {
+    "default": false
+  },
+  "shell.panel.border_color": {
+    "default": "outline_variant"
+  },
+  "shell.panel.border_width": {
+    "default": 1.0,
+    "max": 20.0,
+    "min": 0.0
+  },
+  "shell.panel.borders": {
+    "default": true
+  },
+  "shell.panel.clipboard_placement": {
+    "default": "floating",
+    "values": [
+      "attached",
+      "floating"
+    ]
+  },
+  "shell.panel.clipboard_position": {
+    "default": "center",
+    "values": [
+      "auto",
+      "center",
+      "top_left",
+      "top_center",
+      "top_right",
+      "center_left",
+      "center_right",
+      "bottom_left",
+      "bottom_center",
+      "bottom_right"
+    ]
+  },
+  "shell.panel.control_center_placement": {
+    "default": "attached",
+    "values": [
+      "attached",
+      "floating"
+    ]
+  },
+  "shell.panel.control_center_position": {
+    "default": "auto",
+    "values": [
+      "auto",
+      "center",
+      "top_left",
+      "top_center",
+      "top_right",
+      "center_left",
+      "center_right",
+      "bottom_left",
+      "bottom_center",
+      "bottom_right"
+    ]
+  },
+  "shell.panel.floating_offset": {
+    "default": 8,
+    "max": 100.0,
+    "min": 0.0
+  },
+  "shell.panel.launcher_placement": {
+    "default": "floating",
+    "values": [
+      "attached",
+      "floating"
+    ]
+  },
+  "shell.panel.launcher_position": {
+    "default": "center",
+    "values": [
+      "auto",
+      "center",
+      "top_left",
+      "top_center",
+      "top_right",
+      "center_left",
+      "center_right",
+      "bottom_left",
+      "bottom_center",
+      "bottom_right"
+    ]
+  },
+  "shell.panel.list_item_background": {
+    "default": false
+  },
+  "shell.panel.open_near_click_clipboard": {
+    "default": false
+  },
+  "shell.panel.open_near_click_control_center": {
+    "default": false
+  },
+  "shell.panel.open_near_click_launcher": {
+    "default": false
+  },
+  "shell.panel.open_near_click_session": {
+    "default": false
+  },
+  "shell.panel.open_near_click_wallpaper": {
+    "default": false
+  },
+  "shell.panel.open_near_click_workspace_layout": {
+    "default": false
+  },
+  "shell.panel.session_placement": {
+    "default": "attached",
+    "values": [
+      "attached",
+      "floating"
+    ]
+  },
+  "shell.panel.session_position": {
+    "default": "auto",
+    "values": [
+      "auto",
+      "center",
+      "top_left",
+      "top_center",
+      "top_right",
+      "center_left",
+      "center_right",
+      "bottom_left",
+      "bottom_center",
+      "bottom_right"
+    ]
+  },
+  "shell.panel.shadow": {
+    "default": true
+  },
+  "shell.panel.transparency_mode": {
+    "default": "solid",
+    "values": [
+      "solid",
+      "soft",
+      "glass"
+    ]
+  },
+  "shell.panel.wallpaper_placement": {
+    "default": "attached",
+    "values": [
+      "attached",
+      "floating"
+    ]
+  },
+  "shell.panel.wallpaper_position": {
+    "default": "auto",
+    "values": [
+      "auto",
+      "center",
+      "top_left",
+      "top_center",
+      "top_right",
+      "center_left",
+      "center_right",
+      "bottom_left",
+      "bottom_center",
+      "bottom_right"
+    ]
+  },
+  "shell.panel.workspace_layout_placement": {
+    "default": "attached",
+    "values": [
+      "attached",
+      "floating"
+    ]
+  },
+  "shell.panel.workspace_layout_position": {
+    "default": "auto",
+    "values": [
+      "auto",
+      "center",
+      "top_left",
+      "top_center",
+      "top_right",
+      "center_left",
+      "center_right",
+      "bottom_left",
+      "bottom_center",
+      "bottom_right"
+    ]
+  },
+  "shell.panel_anchor_bar": {},
+  "shell.password_style": {
+    "default": "default",
+    "values": [
+      "default",
+      "random"
+    ]
+  },
+  "shell.popup_borders": {
+    "default": true
+  },
+  "shell.popup_shadows": {
+    "default": true
+  },
+  "shell.privacy.cam_filter_regex": {
+    "default": ""
+  },
+  "shell.privacy.mic_filter_regex": {
+    "default": ""
+  },
+  "shell.privacy.screen_filter_regex": {
+    "default": ""
+  },
+  "shell.readline_shortcuts": {
+    "default": false
+  },
+  "shell.recording.audio_bitrate": {
+    "default": 0,
+    "max": 512.0,
+    "min": 0.0
+  },
+  "shell.recording.audio_codec": {
+    "default": "opus",
+    "values": [
+      "opus",
+      "aac"
+    ]
+  },
+  "shell.recording.container": {
+    "default": "mp4",
+    "values": [
+      "mp4",
+      "mkv"
+    ]
+  },
+  "shell.recording.copy_to_clipboard": {
+    "default": false
+  },
+  "shell.recording.directory": {
+    "default": ""
+  },
+  "shell.recording.encoder": {
+    "default": "gpu",
+    "values": [
+      "gpu",
+      "cpu"
+    ]
+  },
+  "shell.recording.filename_pattern": {
+    "default": ""
+  },
+  "shell.recording.frame_rate": {
+    "default": 60,
+    "max": 240.0,
+    "min": 1.0
+  },
+  "shell.recording.frame_rate_mode": {
+    "default": "vfr",
+    "values": [
+      "vfr",
+      "cfr",
+      "content"
+    ]
+  },
+  "shell.recording.microphone_device": {
+    "default": ""
+  },
+  "shell.recording.quality": {
+    "default": "very_high",
+    "values": [
+      "medium",
+      "high",
+      "very_high",
+      "ultra"
+    ]
+  },
+  "shell.recording.record_desktop_audio": {
+    "default": true
+  },
+  "shell.recording.record_microphone": {
+    "default": false
+  },
+  "shell.recording.replay_duration": {
+    "default": 30,
+    "max": 3600.0,
+    "min": 5.0
+  },
+  "shell.recording.replay_filename_pattern": {
+    "default": ""
+  },
+  "shell.recording.show_cursor": {
+    "default": true
+  },
+  "shell.recording.video_codec": {
+    "default": "h264",
+    "values": [
+      "h264",
+      "hevc",
+      "av1",
+      "vp8",
+      "vp9"
+    ]
+  },
+  "shell.screen_corners.enabled": {
+    "default": false
+  },
+  "shell.screen_corners.size": {
+    "default": 32,
+    "max": 100.0,
+    "min": 1.0
+  },
+  "shell.screen_frame.radius": {
+    "default": 12,
+    "max": 100.0,
+    "min": 0.0
+  },
+  "shell.screen_frame.thickness": {
+    "default": 0,
+    "max": 32.0,
+    "min": 0.0
+  },
+  "shell.screenshot.annotate": {
+    "default": false
+  },
+  "shell.screenshot.append_mode_suffix": {
+    "default": true
+  },
+  "shell.screenshot.confirm_region": {
+    "default": false
+  },
+  "shell.screenshot.copy_to_clipboard": {
+    "default": true
+  },
+  "shell.screenshot.delete_clears_clipboard": {
+    "default": true
+  },
+  "shell.screenshot.directory": {
+    "default": ""
+  },
+  "shell.screenshot.filename_pattern": {
+    "default": ""
+  },
+  "shell.screenshot.format": {
+    "default": "png",
+    "values": [
+      "png",
+      "jpeg",
+      "webp",
+      "jxl"
+    ]
+  },
+  "shell.screenshot.freeze_screen": {
+    "default": true
+  },
+  "shell.screenshot.pipe_command": {
+    "default": ""
+  },
+  "shell.screenshot.pipe_to_command": {
+    "default": false
+  },
+  "shell.screenshot.quality": {
+    "default": 90,
+    "max": 100.0,
+    "min": 1.0
+  },
+  "shell.screenshot.region_border_width": {
+    "default": 2.0,
+    "max": 20.0,
+    "min": 0.0
+  },
+  "shell.screenshot.region_dim_opacity": {
+    "default": 0.6499999761581421,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "shell.screenshot.region_modifier": {
+    "default": "none",
+    "values": [
+      "none",
+      "super",
+      "ctrl",
+      "alt",
+      "shift",
+      "space"
+    ]
+  },
+  "shell.screenshot.remember_last_region": {
+    "default": false
+  },
+  "shell.screenshot.save_to_file": {
+    "default": true
+  },
+  "shell.screenshot.show_cursor": {
+    "default": false
+  },
+  "shell.screenshot.show_region_dimensions": {
+    "default": true
+  },
+  "shell.screenshot.show_region_hint": {
+    "default": true
+  },
+  "shell.screenshot.skip_annotate_on_copy_save": {
+    "default": false
+  },
+  "shell.session.actions": {
+    "default": [
+      {
+        "action": "lock",
+        "command": "",
+        "countdown_seconds": 0.0,
+        "enabled": true,
+        "glyph": "",
+        "label": "",
+        "shortcut": "1",
+        "variant": "default"
+      },
+      {
+        "action": "logout",
+        "command": "",
+        "countdown_seconds": 0.0,
+        "enabled": true,
+        "glyph": "",
+        "label": "",
+        "shortcut": "2",
+        "variant": "default"
+      },
+      {
+        "action": "lock_and_suspend",
+        "command": "",
+        "countdown_seconds": 0.0,
+        "enabled": true,
+        "glyph": "",
+        "label": "",
+        "shortcut": "3",
+        "variant": "default"
+      },
+      {
+        "action": "reboot",
+        "command": "",
+        "countdown_seconds": 0.0,
+        "enabled": true,
+        "glyph": "",
+        "label": "",
+        "shortcut": "4",
+        "variant": "default"
+      },
+      {
+        "action": "shutdown",
+        "command": "",
+        "countdown_seconds": 0.0,
+        "enabled": true,
+        "glyph": "",
+        "label": "",
+        "shortcut": "5",
+        "variant": "destructive"
+      }
+    ],
+    "values": [
+      "lock",
+      "logout",
+      "suspend",
+      "lock_and_suspend",
+      "reboot",
+      "reboot_uefi",
+      "shutdown"
+    ]
+  },
+  "shell.session.grid": {
+    "default": false
+  },
+  "shell.session.grid_columns": {
+    "default": 3,
+    "max": 5.0,
+    "min": 1.0
+  },
+  "shell.session.power.reboot": {},
+  "shell.session.power.shutdown": {},
+  "shell.session.power.suspend": {},
+  "shell.session.show_shortcuts": {
+    "default": true
+  },
+  "shell.settings_always_expanded": {
+    "default": false
+  },
+  "shell.settings_window_controls": {
+    "default": true
+  },
+  "shell.shared_gl_context": {
+    "default": true
+  },
+  "shell.show_location": {
+    "default": true
+  },
+  "shell.time_format": {
+    "default": "%H:%M"
+  },
+  "shell.umbriel_audio_provider_enabled": {
+    "default": false
+  },
+  "shell.umbriel_overview_type_to_launch_enabled": {
+    "default": true
+  },
+  "storage.key_file": {
+    "default": ""
+  },
+  "storage.key_source": {
+    "default": "secret-service"
+  },
+  "system.monitor.cpu_freq_activity_threshold": {
+    "default": 2.5
+  },
+  "system.monitor.cpu_freq_critical_threshold": {
+    "default": 4.5
+  },
+  "system.monitor.cpu_poll_seconds": {
+    "default": 2.0
+  },
+  "system.monitor.cpu_temp_activity_threshold": {
+    "default": 60.0
+  },
+  "system.monitor.cpu_temp_critical_threshold": {
+    "default": 85.0
+  },
+  "system.monitor.cpu_temp_sensor_path": {
+    "default": ""
+  },
+  "system.monitor.cpu_usage_activity_threshold": {
+    "default": 50.0
+  },
+  "system.monitor.cpu_usage_critical_threshold": {
+    "default": 90.0
+  },
+  "system.monitor.disk_free_activity_threshold": {
+    "default": 80.0
+  },
+  "system.monitor.disk_free_critical_threshold": {
+    "default": 95.0
+  },
+  "system.monitor.disk_free_pct_activity_threshold": {
+    "default": 80.0
+  },
+  "system.monitor.disk_free_pct_critical_threshold": {
+    "default": 95.0
+  },
+  "system.monitor.disk_poll_seconds": {
+    "default": 10.0
+  },
+  "system.monitor.disk_used_activity_threshold": {
+    "default": 80.0
+  },
+  "system.monitor.disk_used_critical_threshold": {
+    "default": 95.0
+  },
+  "system.monitor.disk_used_pct_activity_threshold": {
+    "default": 80.0
+  },
+  "system.monitor.disk_used_pct_critical_threshold": {
+    "default": 95.0
+  },
+  "system.monitor.enabled": {
+    "default": true
+  },
+  "system.monitor.gpu_poll_seconds": {
+    "default": 5.0
+  },
+  "system.monitor.gpu_temp_activity_threshold": {
+    "default": 60.0
+  },
+  "system.monitor.gpu_temp_critical_threshold": {
+    "default": 85.0
+  },
+  "system.monitor.gpu_usage_activity_threshold": {
+    "default": 50.0
+  },
+  "system.monitor.gpu_usage_critical_threshold": {
+    "default": 95.0
+  },
+  "system.monitor.gpu_vram_activity_threshold": {
+    "default": 50.0
+  },
+  "system.monitor.gpu_vram_critical_threshold": {
+    "default": 90.0
+  },
+  "system.monitor.memory_poll_seconds": {
+    "default": 2.0
+  },
+  "system.monitor.net_rx_activity_threshold": {
+    "default": 1.0
+  },
+  "system.monitor.net_rx_critical_threshold": {
+    "default": 50.0
+  },
+  "system.monitor.net_tx_activity_threshold": {
+    "default": 1.0
+  },
+  "system.monitor.net_tx_critical_threshold": {
+    "default": 50.0
+  },
+  "system.monitor.network_poll_seconds": {
+    "default": 3.0
+  },
+  "system.monitor.ram_pct_activity_threshold": {
+    "default": 60.0
+  },
+  "system.monitor.ram_pct_critical_threshold": {
+    "default": 90.0
+  },
+  "system.monitor.swap_pct_activity_threshold": {
+    "default": 20.0
+  },
+  "system.monitor.swap_pct_critical_threshold": {
+    "default": 80.0
+  },
+  "theme.builtin": {
+    "default": "Pollen"
+  },
+  "theme.community_palette": {
+    "default": "Oxocarbon"
+  },
+  "theme.custom_palette": {
+    "default": ""
+  },
+  "theme.gtk_theme": {
+    "default": ""
+  },
+  "theme.mode": {
+    "default": "dark",
+    "values": [
+      "dark",
+      "light",
+      "auto"
+    ]
+  },
+  "theme.pure_black_dark": {
+    "default": false
+  },
+  "theme.qt_color_scheme": {
+    "default": ""
+  },
+  "theme.qt_widget_style": {
+    "default": ""
+  },
+  "theme.shell_mode": {
+    "default": "follow",
+    "values": [
+      "follow",
+      "dark",
+      "light",
+      "auto"
+    ]
+  },
+  "theme.source": {
+    "default": "builtin",
+    "values": [
+      "builtin",
+      "wallpaper",
+      "community",
+      "custom"
+    ]
+  },
+  "theme.sync_color_scheme": {
+    "default": true
+  },
+  "theme.templates.builtin_ids": {
+    "default": []
+  },
+  "theme.templates.community_ids": {
+    "default": []
+  },
+  "theme.templates.custom_colors": {},
+  "theme.templates.enable_builtin_templates": {
+    "default": true
+  },
+  "theme.templates.enable_community_templates": {
+    "default": true
+  },
+  "theme.templates.reload_approvals": {
+    "default": []
+  },
+  "theme.terminal_colors": {
+    "default": "palette",
+    "values": [
+      "palette",
+      "standard"
+    ]
+  },
+  "theme.wallpaper_scheme": {
+    "default": "m3-content",
+    "values": [
+      "m3-tonal-spot",
+      "m3-content",
+      "m3-fruit-salad",
+      "m3-rainbow",
+      "m3-monochrome",
+      "vibrant",
+      "faithful",
+      "soft",
+      "dysfunctional",
+      "muted"
+    ]
+  },
+  "wallpaper.automation.enabled": {
+    "default": false
+  },
+  "wallpaper.automation.interval_seconds": {
+    "default": 1800,
+    "max": 86400.0,
+    "min": 1.0
+  },
+  "wallpaper.automation.order": {
+    "default": "random",
+    "values": [
+      "random",
+      "alphabetical"
+    ]
+  },
+  "wallpaper.automation.pause_on_fullscreen": {
+    "default": false
+  },
+  "wallpaper.automation.recursive": {
+    "default": false
+  },
+  "wallpaper.directory": {
+    "default": ""
+  },
+  "wallpaper.directory_dark": {
+    "default": ""
+  },
+  "wallpaper.directory_light": {
+    "default": ""
+  },
+  "wallpaper.edge_smoothness": {
+    "default": 0.30000001192092896,
+    "max": 1.0,
+    "min": 0.0
+  },
+  "wallpaper.enabled": {
+    "default": true
+  },
+  "wallpaper.fill_color": {
+    "default": ""
+  },
+  "wallpaper.fill_mode": {
+    "default": "crop",
+    "values": [
+      "center",
+      "crop",
+      "fit",
+      "stretch",
+      "repeat",
+      "span"
+    ]
+  },
+  "wallpaper.per_monitor_directories": {
+    "default": false
+  },
+  "wallpaper.sync_transitions": {
+    "default": true
+  },
+  "wallpaper.transition": {
+    "default": [
+      "fade",
+      "wipe",
+      "disc",
+      "stripes",
+      "zoom",
+      "honeycomb",
+      "vortex",
+      "pixel",
+      "diamond",
+      "golden",
+      "melt",
+      "crt"
+    ],
+    "values": [
+      "crt",
+      "diamond",
+      "disc",
+      "fade",
+      "golden",
+      "honeycomb",
+      "melt",
+      "pixel",
+      "stripes",
+      "vortex",
+      "wipe",
+      "zoom"
+    ]
+  },
+  "wallpaper.transition_duration": {
+    "default": 1500.0,
+    "max": 30000.0,
+    "min": 100.0
+  },
+  "wallpaper.transition_on_startup": {
+    "default": false
+  },
+  "weather.effects": {
+    "default": true
+  },
+  "weather.enabled": {
+    "default": true
+  },
+  "weather.refresh_minutes": {
+    "default": 30,
+    "max": 240.0,
+    "min": 5.0
+  },
+  "weather.unit": {
+    "default": "metric",
+    "values": [
+      "metric",
+      "imperial"
+    ]
+  }
+}

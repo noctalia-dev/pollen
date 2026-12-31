@@ -53,7 +53,7 @@ enum class SessionActionButtonVariant : std::uint8_t {
 };
 
 struct SessionPanelActionConfig {
-  // "lock" | "logout" | "suspend" | "lock_and_suspend" | "reboot" | "reboot_uefi" | "shutdown" | "command"
+  // One of kSessionActions, or "command".
   std::string action;
   bool enabled = true;
   // When set, runs via `process::runAsync` (shell string) instead of the built-in handler.
@@ -546,6 +546,15 @@ constexpr EnumOption<PanelPlacement> kPanelPlacements[] = {
 constexpr std::string_view kPanelPositions[] = {"auto",          "center",      "top_left",     "top_center",
                                                 "top_right",     "center_left", "center_right", "bottom_left",
                                                 "bottom_center", "bottom_right"};
+
+constexpr std::string_view kOsdPositions[] = {"top_left",     "top_center",  "top_right",     "center_left", "center",
+                                              "center_right", "bottom_left", "bottom_center", "bottom_right"};
+constexpr std::string_view kNotificationPositions[] = {"top_left",    "top_center",    "top_right",
+                                                       "bottom_left", "bottom_center", "bottom_right"};
+constexpr std::string_view kWeatherUnits[] = {"metric", "imperial"};
+// Session panel actions with a handler of their own. "command" runs the user's.
+constexpr std::string_view kSessionActions[] = {"lock",   "logout",      "suspend", "lock_and_suspend",
+                                                "reboot", "reboot_uefi", "shutdown"};
 
 constexpr EnumOption<WallpaperFillMode> kWallpaperFillModes[] = {
     {WallpaperFillMode::Center, "center", "settings.options.wallpaper.fill.center"},

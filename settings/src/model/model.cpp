@@ -304,8 +304,7 @@ namespace pollen {
       return false;
     }
     if (s.control == Control::Length) {
-      const auto n = parseLengthValue(std::get<std::string>(value));
-      if (!n || *n > s.maximum) {
+      if (!validLength(s, std::get<std::string>(value))) {
         return false;
       }
     }

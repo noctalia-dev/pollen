@@ -394,11 +394,12 @@ namespace pollen {
         return choiceControl(s, rowWidth, width, active);
       }
     case Control::Stepper: {
+      const int current = std::get<int>(value);
       ui::StepperProps props{
-          .minValue = s.minimum,
-          .maxValue = s.maximum,
+          .minValue = std::min(current, s.controlMinimum.value_or(s.minimum)),
+          .maxValue = std::max(current, s.controlMaximum.value_or(s.maximum)),
           .step = s.step,
-          .value = std::get<int>(value),
+          .value = current,
           .enabled = active,
           .valueSuffix = s.unit,
           .height = Style::controlHeight,
@@ -423,7 +424,7 @@ namespace pollen {
       controls->addChild(
           ui::stepper({
               .minValue = 0,
-              .maxValue = percent ? 49 : s.maximum,
+              .maxValue = percent ? s.percentMaximum : s.maximum,
               .step = 1,
               .value = n,
               .enabled = active,
@@ -446,7 +447,7 @@ namespace pollen {
               .height = Style::controlHeight,
               .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
                 const int v = parseLengthValue(std::get<std::string>(m_page.model.get(s))).value();
-                change(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
+                change(s, std::to_string(std::min(v, i ? s.percentMaximum : s.maximum)) + (i ? "%" : "px"));
               },
           })
       );

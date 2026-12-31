@@ -1,5 +1,6 @@
 #include "config/config_types.h"
 
+#include "config/schema/ranges.h"
 #include "core/input/key_chord.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/community_plugins.h"
@@ -501,7 +502,9 @@ CommonWidgetOptions resolveCommonWidgetOptions(
   }
   if (const auto* value = widget->findSetting("font.weight"); value != nullptr) {
     if (const auto* weight = std::get_if<std::int64_t>(value)) {
-      options.font.weight = FontWeight{static_cast<int>(std::clamp<std::int64_t>(*weight, 100, 1000))};
+      options.font.weight = FontWeight{static_cast<int>(
+          pollen::desktop::config::schema::applyRange(*weight, pollen::desktop::config::schema::kFontWeightRange)
+      )};
     }
   }
   options.font.italic = widget->getBool("font.italic", options.font.italic);

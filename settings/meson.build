@@ -35,6 +35,7 @@ _settings_model = static_library('settings-model',
   'src/catalog/value_codec.cpp', 'src/backends/config_document.cpp',
   'src/backends/desktop/notification_filters.cpp', 'src/features/notifications/rules.cpp',
   'src/backends/desktop/store.cpp', 'src/backends/desktop/bars.cpp', 'src/backends/desktop/bar_value.cpp',
+  'src/backends/desktop/schema.cpp',
   'src/backends/umbriel/store.cpp', 'src/backends/umbriel/document.cpp',
   'src/backends/umbriel/keybind_codec.cpp', 'src/backends/umbriel/collection_codec.cpp',
   'src/backends/umbriel/output_codec.cpp', 'src/backends/umbriel/display_preview.cpp',
@@ -122,12 +123,13 @@ _settings_env = {'POLLEN_SETTINGS_APP_ASSETS_DIR': meson.current_source_dir() / 
 meson.add_devenv(_settings_env)
 
 if build_tests
+  _settings_test_args = pollen_cpp_args + ['-DPOLLEN_DESKTOP_SCHEMA="' + meson.current_source_dir() / 'tests/desktop_schema.json' + '"']
   if build_desktop
     _settings_schema_client = executable('settings-desktop-schema-test', 'tests/desktop_schema_test.cpp',
       include_directories: include_directories('src', '../toolkit/tests'),
       link_with: _settings_model,
       dependencies: _settings_dependencies,
-      cpp_args: pollen_cpp_args,
+      cpp_args: _settings_test_args,
       build_by_default: false,
     )
   endif
@@ -138,7 +140,7 @@ if build_tests
         include_directories: include_directories('src', '../toolkit/tests'),
         link_with: _settings_model,
         dependencies: _settings_dependencies,
-        cpp_args: pollen_cpp_args,
+        cpp_args: _settings_test_args,
         build_by_default: false,
       ),
       suite: 'settings',
@@ -149,7 +151,7 @@ if build_tests
     include_directories: include_directories('src', '../toolkit/tests'),
     link_with: _settings_model,
     dependencies: _settings_dependencies,
-    cpp_args: pollen_cpp_args,
+    cpp_args: _settings_test_args,
     build_by_default: false,
   )
   test('settings-timedate', _timedate_test, suite: 'settings', env: toolkit_env + _settings_env)
@@ -159,7 +161,7 @@ if build_tests
         include_directories: include_directories('src', '../toolkit/tests'),
         link_with: _settings_model,
         dependencies: _settings_dependencies,
-        cpp_args: pollen_cpp_args,
+        cpp_args: _settings_test_args,
         build_by_default: false,
       ),
       suite: 'settings', env: toolkit_env + _settings_env,
@@ -172,7 +174,7 @@ if build_tests
       include_directories: include_directories('src', '../toolkit/tests'),
       link_with: _settings_model,
       dependencies: _settings_dependencies,
-      cpp_args: pollen_cpp_args,
+      cpp_args: _settings_test_args,
       build_by_default: false,
     ),
     suite: 'settings',
@@ -183,7 +185,7 @@ if build_tests
       include_directories: include_directories('src', '../toolkit/tests'),
       link_with: _settings_model,
       dependencies: [toolkit_dep, pollen_desktop_ipc_dep],
-      cpp_args: pollen_cpp_args,
+      cpp_args: _settings_test_args,
       build_by_default: false,
     ),
     suite: 'settings',
@@ -194,7 +196,7 @@ if build_tests
       include_directories: include_directories('src', '../toolkit/tests'),
       link_with: _settings_model,
       dependencies: [toolkit_dep, pollen_desktop_ipc_dep],
-      cpp_args: pollen_cpp_args,
+      cpp_args: _settings_test_args,
       build_by_default: false,
     ),
     suite: 'settings',

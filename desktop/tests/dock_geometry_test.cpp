@@ -258,7 +258,7 @@ int main() {
     TEST_CHECK((vertical ? grown.height : grown.width) == 800);
     TEST_CHECK(fittedBarBody(available, vertical, 0).width == 0);
 
-    bar.autoHide = true;
+    bar.autoHide = BarAutoHide::On;
     const auto sliding = computeBarSurfaceSpec(bar, large.outset);
     TEST_CHECK((vertical ? sliding.marginTop : sliding.marginLeft) == 0);
     TEST_CHECK((vertical ? sliding.marginBottom : sliding.marginRight) == 0);
@@ -267,6 +267,6 @@ int main() {
     TEST_CHECK((vertical ? inset.height : inset.width) == 800);
     const auto dock = fittedBarBody(inset, vertical, 200);
     TEST_CHECK((vertical ? dock.y : dock.x) == 312);
-    bar.autoHide = false;
+    bar.autoHide = BarAutoHide::Off;
   }
 }

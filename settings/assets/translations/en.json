@@ -1948,7 +1948,7 @@
           "description": "Hide delay for this bar.",
           "label": "Hide delay"
         },
-        "auto-hide-mode": {
+        "auto-hide": {
           "description": "On hides when the pointer leaves. Smart hides while the active workspace has windows.",
           "label": "Auto-hide"
         },

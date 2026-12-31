@@ -385,7 +385,7 @@ namespace pollen::desktop::config::schema {
               [](toml::table& tbl, const WallpaperAutomationConfig& in) {
                 tbl.insert_or_assign("order", std::string(enumToKey(kWallpaperAutomationOrders, in.order)));
               }
-          ),
+          ).constrained(constraintOf(kWallpaperAutomationOrders, std::size(kWallpaperAutomationOrders))),
           field(&WallpaperAutomationConfig::recursive, "recursive"),
           field(&WallpaperAutomationConfig::pauseOnFullscreen, "pause_on_fullscreen"),
       };

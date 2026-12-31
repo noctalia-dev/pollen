@@ -40,7 +40,7 @@ namespace pollen::desktop::config::schema {
         field(&WeatherConfig::enabled, "enabled"),
         field(&WeatherConfig::effects, "effects"),
         field(&WeatherConfig::refreshMinutes, "refresh_minutes", kRefreshMinutesRange),
-        field(&WeatherConfig::unit, "unit"),
+        keywordField(&WeatherConfig::unit, "unit", kWeatherUnits),
     };
     return s;
   }
@@ -98,11 +98,19 @@ namespace pollen::desktop::config::schema {
   }
 
   const Schema<NightLightConfig>& nightlightSchema() {
+    // Each leaves room for the gap to the other.
+    using NightLight = NightLightConfig;
+    static constexpr Range<std::int64_t> kDayRange{
+        NightLight::kTemperatureMin + NightLight::kTemperatureGap, NightLight::kTemperatureMax
+    };
+    static constexpr Range<std::int64_t> kNightRange{
+        NightLight::kTemperatureMin, NightLight::kTemperatureMax - NightLight::kTemperatureGap
+    };
     static const Schema<NightLightConfig> s = {
         field(&NightLightConfig::enabled, "enabled"),
         field(&NightLightConfig::force, "force"),
-        field(&NightLightConfig::dayTemperature, "temperature_day", Range<std::int64_t>{1000, 25000}),
-        field(&NightLightConfig::nightTemperature, "temperature_night", Range<std::int64_t>{1000, 25000}),
+        field(&NightLightConfig::dayTemperature, "temperature_day", kDayRange),
+        field(&NightLightConfig::nightTemperature, "temperature_night", kNightRange),
         // Day must lead night by at least the gap; pull night down, bumping day up
         // only if night would fall below the floor.
         finalize<NightLightConfig>([](NightLightConfig& nl, std::string_view path, Diagnostics& diag) {
@@ -275,8 +283,8 @@ namespace pollen::desktop::config::schema {
     const Schema<IdleBehaviorConfig>& idleBehaviorSchema() {
       static const Schema<IdleBehaviorConfig> s = {
           field(&IdleBehaviorConfig::enabled, "enabled"),
-          field(&IdleBehaviorConfig::timeoutSeconds, "timeout"),
-          field(&IdleBehaviorConfig::lockedTimeoutSeconds, "locked_timeout"),
+          field(&IdleBehaviorConfig::timeoutSeconds, "timeout", kIdleTimeoutSecondsRange),
+          field(&IdleBehaviorConfig::lockedTimeoutSeconds, "locked_timeout", kIdleTimeoutSecondsRange),
           // action is trimmed on read.
           custom<IdleBehaviorConfig>(
               "action",

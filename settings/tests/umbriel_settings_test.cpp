@@ -4,6 +4,7 @@
 #include "backends/umbriel/rule_targets.h"
 #include "catalog/value_codec.h"
 #include "core/application_identity.h"
+#include "desktop_schema.h"
 #include "i18n/i18n.h"
 #include "test_check.h"
 
@@ -1007,6 +1008,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(home);
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  loadDesktopSchema();
   Peer peer(home);
   if (argc == 2) {
     loadActions(umbrielActions());

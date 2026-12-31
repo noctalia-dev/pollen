@@ -4,6 +4,7 @@
 #include "pollen-desktop-ipc/notification_filters.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -193,6 +194,10 @@ namespace pollen {
     Association association;
     std::vector<std::string_view> choiceLabelKeys;
     int minimum = 0, maximum = 100, step = 1;
+    // What the control offers when the full range is impractical. Values outside it are still shown.
+    std::optional<int> controlMinimum, controlMaximum;
+    int percentMaximum = 100; // For a length: minimum and maximum are pixels.
+    bool inGuiOnly = false;   // No config key of its own.
     std::string unit;
     std::vector<Condition> visibleWhen;
     std::vector<Condition> hiddenWhen;
@@ -265,6 +270,17 @@ namespace pollen {
     template <class Self> Self&& readRange(this Self&& self, int lo, int hi) {
       self.umbriel.readMin = lo;
       self.umbriel.readMax = hi;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& controlRange(this Self&& self, int lo, int hi) {
+      self.controlMinimum = lo;
+      self.controlMaximum = hi;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& guiOnly(this Self&& self) {
+      self.inGuiOnly = true;
       return std::forward<Self>(self);
     }
 
@@ -418,6 +434,8 @@ namespace pollen {
   const std::vector<Domain>& domains();
   const std::vector<Page>& pages();
   const std::vector<Setting>& settings();
+  // Fills in what the owner of a setting declares. Settings keep their address.
+  void defineSettings(const std::function<void(Setting&)>& define);
   void addCompositorSettings(std::vector<Setting>& out);
   const std::map<std::string, std::string>& soundThemes();
   std::map<std::string, std::string> iconThemes(std::string_view selected, std::string_view system);

@@ -39,13 +39,13 @@ namespace pollen::desktop {
     case Control::Length:
       if (node.is_number_integer() || node.is_string()) {
         auto spec = node.is_number_integer() ? node.dump() + "px" : node.get<std::string>();
-        if (parseLengthValue(spec)) {
+        if (validLength(field, spec)) {
           return spec;
         }
       }
       break;
     case Control::FontWeight:
-      if (node.is_number_integer() && node >= 100 && node <= 1000) {
+      if (node.is_number_integer() && node >= field.minimum && node <= field.maximum) {
         return node.get<int>();
       }
       break;

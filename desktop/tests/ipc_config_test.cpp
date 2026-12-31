@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "config/interface_settings.h"
 #include "config/output_config_resolve.h"
+#include "config/settings_schema.h"
 #include "core/application_identity.h"
 #include "i18n/i18n_service.h"
 #include "ipc/ipc_service.h"
@@ -29,6 +30,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <clocale>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -36,6 +38,7 @@
 #include <gio/gio.h>
 #include <nlohmann/json.hpp>
 #include <poll.h>
+#include <print>
 #include <spawn.h>
 #include <string>
 #include <sys/socket.h>
@@ -668,7 +671,28 @@ static void checkClients(
     const std::filesystem::path& overridesPath
 );
 
+namespace {
+  // Settings' own tests run on a saved copy of the schema.
+  void checkSavedSchema() {
+    // The desktop runs in the user's locale. A decimal comma must not cut limits short. Does nothing without the
+    // locale.
+    std::setlocale(LC_NUMERIC, "fr_FR.UTF-8");
+    const auto schema = pollen::desktop::config::settingsSchemaJson();
+    std::setlocale(LC_NUMERIC, "C");
+    std::ifstream file(POLLEN_DESKTOP_SCHEMA);
+    // Negated: a file that does not parse compares neither equal nor unequal.
+    if (!(json::parse(file, nullptr, false) == schema)) {
+      std::ofstream("desktop_schema.json") << schema.dump(2) << '\n';
+      std::println(
+          stderr, "copy {}/desktop_schema.json to {}", std::filesystem::current_path().string(), POLLEN_DESKTOP_SCHEMA
+      );
+      TEST_CHECK(false);
+    }
+  }
+} // namespace
+
 int main(int argc, char** argv) {
+  checkSavedSchema();
   TempDir tmp;
   const auto configHome = tmp.path / "config";
   const auto stateHome = tmp.path / "state";
@@ -714,7 +738,7 @@ int main(int argc, char** argv) {
       "[shell.screen_frame.monitor.desk]\nmatch = \"Studio\"\nthickness = 8\n"
       "[bar.default]\nposition = \"right\"\nthickness = 34\nmargin_edge = 9\n"
       "margin_ends = 16\nmargin_opposite_edge = 3\n"
-      "[bar.default.monitor.desk]\nsmart_auto_hide = true\n"
+      "[bar.default.monitor.desk]\nauto_hide = \"smart\"\n"
   );
   config.forceReload();
   {

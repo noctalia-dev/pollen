@@ -201,10 +201,10 @@ void registerBarIpc(IpcService& ipc, Bar& bar, const ConfigService& config, cons
     if (!targets) {
       return std::unexpected(std::move(targets.error()));
     }
-    const auto value = args.positionals.front();
-    const bool enabled = value == "on" || value == "true" || value == "1";
+    // The command line accepts only these keys.
+    const auto* mode = std::ranges::find(kBarAutoHideModes, args.positionals.front(), &EnumOption<BarAutoHide>::key);
     for (BarInstance* instance : *targets) {
-      instance->setAutoHide(enabled, value == "smart");
+      instance->setAutoHide(mode->value);
     }
     return {};
   });
