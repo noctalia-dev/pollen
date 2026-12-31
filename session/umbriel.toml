@@ -4,6 +4,12 @@ files = ["$UMBRIEL_DEFAULT_CONFIG"]
 [include.optional]
 files = ["${POLLEN_CONFIG_HOME}/umbriel/pollen-theme.toml"]
 
+[layout]
+mode = "stacking"
+
+[appearance.title_bar]
+mode = "negotiated"
+
 [keybinds]
 "Mod" = "spawn pollen-msg panel-toggle launcher"
 "XF86AudioRaiseVolume" = { action = "spawn pollen-msg volume-up" }

@@ -10,6 +10,8 @@ label: Window layouts
 
 Choose the layout for new workspaces here. For exceptions, set the layout for a [display](outputs.md) or an [individual workspace](workspaces.md). [Compare layouts](../layouts.md) to see how each arranges windows.
 
+A Pollen session starts with `mode = "stacking"`. If you have your own `umbriel/config.toml`, it replaces the session defaults and the values below apply.
+
 ## `[layout]`
 
 | Key | Type | Default | What it controls |

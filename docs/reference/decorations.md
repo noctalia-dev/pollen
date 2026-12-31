@@ -32,7 +32,7 @@ Both ask the compositor to omit its title bar. Umbriel still draws a title bar i
 | `buttons` | string array | `["minimize", "maximize", "close"]` | Buttons from the title outward. The last sits at the edge. Each may appear once. `[]` for none. |
 | `font` | string | `"sans 10"` | Pango font description. |
 | `height` | int | `28` | Bar height in logical pixels, 16 to 128. |
-| `mode` | enum | `"off"` | Choose `off`, `negotiated`, `on` or `forced`. Use `forced` to show a title bar even if the app asks to draw its own. |
+| `mode` | enum | `"off"` | A Pollen session without your own `umbriel/config.toml` uses `negotiated`. Choose `off`, `negotiated`, `on` or `forced`. Use `forced` to show a title bar even if the app asks to draw its own. |
 | `title_align` | enum | `"left"` | `"left"`, `"center"`, or `"right"`. Centered titles move aside only as far as needed to clear the buttons. |
 
 ## `[colors.title_bar]`

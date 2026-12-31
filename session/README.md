@@ -14,6 +14,6 @@ Run `pollen-session --reports` to [review, copy or save a failure report](../doc
 
 If you previously started `pollen-desktop` from Umbriel's autostart list, remove that entry when switching to the Pollen session. Otherwise both launchers try to start Desktop.
 
-By default, Super opens the Pollen launcher and the volume, media and brightness keys use Pollen. Your own `umbriel/config.toml` or a system configuration takes precedence over those defaults. If you copied the standalone shortcuts, change them in **Settings → Keyboard shortcuts**. Set Super to `pollen-msg panel-toggle launcher`.
+By default, windows stack freely, apps that ask for a title bar get one, Super opens the Pollen launcher, and the volume, media and brightness keys use Pollen. Your own `umbriel/config.toml` or a system configuration takes precedence over those defaults. If you copied the standalone shortcuts, change them in **Settings → Keyboard shortcuts**. Set Super to `pollen-msg panel-toggle launcher`.
 
 Settings saves changes in `$XDG_STATE_HOME/pollen/umbriel.toml`, normally `~/.local/state/pollen/umbriel.toml`. It leaves the base configuration alone. See [Configuration](../docs/reference/configuration.md).
