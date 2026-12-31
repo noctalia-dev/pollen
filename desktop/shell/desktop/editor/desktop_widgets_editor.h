@@ -19,6 +19,7 @@
 #include <unordered_set>
 #include <vector>
 
+class Bar;
 class Box;
 class Button;
 class ConfigService;
@@ -99,6 +100,7 @@ private:
     void rebuild(DesktopWidgetsEditor& editor);
     void buildSelection(DesktopWidgetsEditor& editor);
     void buildToolbar(DesktopWidgetsEditor& editor);
+    void buildBarLabels(DesktopWidgetsEditor& editor);
     void setToolbarMenu(ToolbarMenu menu);
     bool wantsSecondTicks() const;
 
@@ -165,6 +167,8 @@ private:
     void selectLasso(DesktopWidgetsEditor& editor, OverlaySurface& target) const;
   };
 
+  void setEditingBars(bool bars);
+  void syncEditing(bool open);
   void syncSurfaces();
   void createSurface(const WaylandOutput& output);
   void activateOutput(wl_output* output);
@@ -227,6 +231,8 @@ private:
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
   Wallpaper* m_wallpaper = nullptr;
+  Bar* m_bar = nullptr;
+  bool m_editingBars = false;
   std::function<void(bool)> m_setDesktopEditing;
   Signal<>::ScopedConnection m_wallpaperConnection;
   std::unique_ptr<DesktopWidgetFactory> m_factory;

@@ -9,6 +9,7 @@ struct BarConfig;
 class ConfigService;
 
 namespace pollen::desktop::bar {
+  bool hasMonitorLayout(const BarConfig& bar);
   std::string_view widgetEntry(const BarConfig& bar, shell::reorder::Position at);
   [[nodiscard]] bool
   addWidget(ConfigService& config, const BarConfig& bar, shell::reorder::Position at, std::string type);

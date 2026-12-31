@@ -15,6 +15,8 @@ namespace pollen::desktop::bar {
   class WidgetActionDispatcher;
 }
 
+enum class BarEditMode { Off, Desktop, Bars };
+
 // What Bar lends to each of its instances.
 struct BarContext {
   umbriel::DesktopState& platform;
@@ -27,5 +29,6 @@ struct BarContext {
   std::function<bool(const BarInstance& instance)> autoHideSuppressed;
   // Bar ignores a popup whose surface it no longer tracks, as when a bar being destroyed closes its popups.
   std::function<void(wl_surface* surface, bool open)> attachedPopupChanged;
-  bool desktopEditing = false;
+  BarEditMode editMode = BarEditMode::Off;
+  bool desktopEditing() const { return editMode != BarEditMode::Off; }
 };

@@ -15,7 +15,7 @@ Desktop widgets sit over your wallpaper. They stay in place when you open and cl
 ## Place a widget
 
 1. Right-click the desktop and choose **Edit Mode**, or choose **Enter edit mode** in **Settings → Desktop**. The editor covers your windows without moving them.
-2. Choose a widget, such as a clock, in the toolbar and click **+**. If desktop widgets are disabled, you can still [add, remove and move bar widgets](bar.md).
+2. In **Desktop**, choose a widget, such as a clock, and click **+**. If desktop widgets are disabled, only [Bars](bar.md) is available.
 3. Drag the widget into place. Drag a corner to resize it, or drag the outer ring to rotate it.
 4. Choose **Done** or press **Esc** to save and return to your windows.
 
@@ -31,7 +31,7 @@ To move several items together, hold **Ctrl** and click each one, then drag the 
 
 Drag a widget to another screen to move it there. The editor picks an anchor when you drop it. Choose a corner to keep a widget near those edges, or the center to keep a clock centered.
 
-Each profile remembers the logical screen size when you first place a widget on that monitor. Going from 3840×2160 to 2560×1440 scales widgets, text and distances from their anchors to two thirds of their original size. You can edit at either resolution.
+Each desktop layout remembers the logical screen size when you first place a widget on that monitor. Going from 3840×2160 to 2560×1440 scales widgets, text and distances from their anchors to two thirds of their original size. You can edit at either resolution.
 
 If you rotate the screen or change its shape, widgets keep their proportions and stay anchored. They may no longer line up with the wallpaper.
 
@@ -39,9 +39,11 @@ A new monitor starts empty. If you unplug a monitor, its widgets wait for it to 
 
 ## Switch layouts
 
-Click the profile name in the toolbar to switch layouts, create an empty profile or duplicate the current one. A profile holds the layout for all screens, including disconnected monitors. Switching keeps your unsaved edits. Changing the wallpaper doesn’t switch profiles.
+Choose **Desktop layout** to switch layouts, create an empty layout or duplicate the current one. A layout holds desktop widgets for all screens, including disconnected monitors. It doesn’t include bars. Changing the wallpaper doesn’t switch layouts.
 
-You can rename or delete profiles you created in the editor, except `default`. Deleting the active profile switches back to `default`.
+Switching layouts or selecting **Bars** keeps your unsaved edits. To return, select **Desktop** or click a desktop widget.
+
+You can rename or delete layouts you created in the editor, except `default`. Deleting the active layout switches back to `default`.
 
 ## Start over
 

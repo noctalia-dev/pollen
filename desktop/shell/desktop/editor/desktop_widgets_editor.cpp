@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
+#include "shell/bar/bar.h"
 #include "shell/desktop/desktop_widget_layout.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/wallpaper/wallpaper.h"
@@ -25,6 +26,7 @@ void DesktopWidgetsEditor::initialize(const DesktopWidgetServices& services) {
   m_wayland = &services.wayland;
   m_config = services.config;
   m_wallpaper = services.wallpaper;
+  m_bar = &services.bar;
   m_setDesktopEditing = services.setDesktopEditing;
   m_renderContext = services.renderContext;
   m_factory = std::make_unique<DesktopWidgetFactory>(services.runtime);
@@ -43,6 +45,7 @@ void DesktopWidgetsEditor::open(const DesktopWidgetsConfig& snapshot) {
   m_session = std::make_shared<int>(0);
   m_base = m_config->desktopWidgetsBase();
   m_original = snapshot;
+  m_editingBars = !snapshot.enabled;
   m_snapshot = snapshot;
   m_activeOutput = m_wayland->lastPointerOutput();
   onKeyboardModifiers(m_wayland->keyboardModifiers());
@@ -72,7 +75,7 @@ void DesktopWidgetsEditor::close() {
   m_fileChooser.cancel();
   m_choosingFile = false;
   m_surfaces.clear();
-  m_setDesktopEditing(false);
+  syncEditing(false);
   m_activeOutput = nullptr;
   m_drag = {};
   clearSelection();
@@ -100,7 +103,7 @@ void DesktopWidgetsEditor::openFileChooser(
   deferEditorMutation([this, options = std::move(options), callback = std::move(callback)] mutable {
     m_choosingFile = true;
     m_surfaces.clear();
-    m_setDesktopEditing(false);
+    syncEditing(false);
     m_fileChooser.open(
         std::move(options),
         [this, session = std::weak_ptr(m_session), callback = std::move(callback)](FileChooser::Result result) {
@@ -207,6 +210,25 @@ void DesktopWidgetsEditor::activateOutput(wl_output* output) {
   }
 }
 
+void DesktopWidgetsEditor::syncEditing(bool open) {
+  m_setDesktopEditing(open);
+  m_bar->setDesktopEditing(!open ? BarEditMode::Off : m_editingBars ? BarEditMode::Bars : BarEditMode::Desktop);
+}
+
+void DesktopWidgetsEditor::setEditingBars(bool bars) {
+  if (m_editingBars == bars || m_drag.mode != DragMode::None) {
+    return;
+  }
+  m_editingBars = bars;
+  m_inspectorOpen = false;
+  for (auto& overlay : m_surfaces) {
+    overlay->toolbarMenu = ToolbarMenu::Closed;
+    overlay->lastClickedWidget.clear();
+  }
+  syncEditing(true);
+  requestLayout();
+}
+
 void DesktopWidgetsEditor::syncSurfaces() {
   if (m_choosingFile) {
     return;
@@ -229,7 +251,7 @@ void DesktopWidgetsEditor::syncSurfaces() {
   }
   // Umbriel stacks newly created overlays above existing ones, including on hotplug.
   if (m_surfaces.size() > retained) {
-    m_setDesktopEditing(true);
+    syncEditing(true);
   }
   if (!m_surfaces.empty()
       && !std::ranges::any_of(m_surfaces, [this](const auto& overlay) { return overlay->output == m_activeOutput; })) {
@@ -446,6 +468,14 @@ bool DesktopWidgetsEditor::onPointerEvent(const PointerEvent& event) {
 
   OverlaySurface* surface = findSurface(eventSurface);
   if (surface == nullptr) {
+    if (!m_editingBars
+        && event.type == PointerEvent::Type::Button
+        && event.pressed
+        && (event.button == BTN_LEFT || event.button == BTN_RIGHT)
+        && m_bar->popupParentContextForSurface(eventSurface)) {
+      setEditingBars(true);
+      return true;
+    }
     return false;
   }
 
@@ -590,7 +620,7 @@ bool DesktopWidgetsEditor::onKeyboardEvent(const KeyboardEvent& event) {
     return true;
   }
 
-  if (!m_original.enabled || focused != nullptr || m_drag.mode != DragMode::None) {
+  if (m_editingBars || focused != nullptr || m_drag.mode != DragMode::None) {
     return true;
   }
   if (KeySymbol::isBackspaceOrDelete(event.sym)) {

@@ -266,7 +266,7 @@ bool BarInstance::contentVisuallyShown() const noexcept {
 }
 
 bool BarInstance::acceptsPointerInput() const noexcept {
-  return !m_context.desktopEditing && !m_released && body.width > 0 && body.height > 0;
+  return !m_context.desktopEditing() && !m_released && body.width > 0 && body.height > 0;
 }
 
 bool BarInstance::waitsForEdgeTrigger() const noexcept {
@@ -297,7 +297,8 @@ LayerShellLayer BarInstance::restingLayer() const {
 }
 
 LayerShellLayer BarInstance::effectiveLayer() const {
-  if (m_context.desktopEditing || (barConfig.layer == "auto" && (m_attachedPanelOpen || m_autoLayerDemotionPending))) {
+  if (m_context.desktopEditing()
+      || (barConfig.layer == "auto" && (m_attachedPanelOpen || m_autoLayerDemotionPending))) {
     return LayerShellLayer::Overlay;
   }
   return restingLayer();
@@ -305,7 +306,7 @@ LayerShellLayer BarInstance::effectiveLayer() const {
 
 void BarInstance::syncDesktopEditing() {
   reorder.reset();
-  if (m_context.desktopEditing) {
+  if (m_context.desktopEditing()) {
     clearPointerState();
     hover.collapse();
     reveal();
@@ -552,13 +553,13 @@ std::optional<BarSlide> BarInstance::panelSlide() const noexcept {
 }
 
 bool BarInstance::pointerHideAllowed() const noexcept {
-  return !m_context.desktopEditing
+  return !m_context.desktopEditing()
       && barConfig.isAutoHideEnabled()
       && !(barConfig.autoHide == BarAutoHide::Smart && m_smartPinnedVisible);
 }
 
 bool BarInstance::autoHideSuppressed() const {
-  return m_context.desktopEditing || hoverPopupCount > 0 || m_context.autoHideSuppressed(*this);
+  return m_context.desktopEditing() || hoverPopupCount > 0 || m_context.autoHideSuppressed(*this);
 }
 
 void BarInstance::hideIfIdle() {
@@ -684,7 +685,7 @@ void BarInstance::syncChrome() {
 void BarInstance::syncInputRegion() {
   auto& next = m_nextInputRegion;
   next.clear();
-  if (m_context.desktopEditing
+  if (m_context.desktopEditing()
       && !m_released
       && m_hideOpacity >= kSettledThreshold
       && body.width > 0
@@ -870,7 +871,7 @@ void BarInstance::prepareFrame(bool needsUpdate, bool needsLayout) {
     }
   }
 
-  if (m_context.desktopEditing && !reorder) {
+  if (m_context.editMode == BarEditMode::Bars && !reorder) {
     reorder = std::make_unique<shell::reorder::Overlay>(
         *sceneRoot, barConfig.scale,
         [this](auto serial, auto shape) { m_context.wayland.setCursorShape(serial, shape); },

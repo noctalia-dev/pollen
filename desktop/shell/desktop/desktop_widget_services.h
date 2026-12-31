@@ -2,6 +2,7 @@
 
 #include <functional>
 
+class Bar;
 class ClipboardService;
 class CalendarService;
 class ConfigService;
@@ -44,6 +45,7 @@ struct DesktopWidgetRuntimeServices {
 
 struct DesktopWidgetServices {
   WaylandConnection& wayland;
+  Bar& bar;
   ConfigService* config = nullptr;
   RenderContext* renderContext = nullptr;
   DesktopWidgetRuntimeServices runtime;

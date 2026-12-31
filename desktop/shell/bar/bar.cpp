@@ -360,12 +360,13 @@ bool Bar::isVisible() const noexcept {
   return std::ranges::any_of(m_instances, [](const auto& inst) { return inst->effectivelyVisible(); });
 }
 
-void Bar::setDesktopEditing(bool editing) {
-  if (!m_context || (!editing && !m_context->desktopEditing)) {
+void Bar::setDesktopEditing(BarEditMode mode) {
+  const bool editing = mode != BarEditMode::Off;
+  if (!m_context || (!editing && !m_context->desktopEditing())) {
     return;
   }
   closeEditMenu();
-  m_context->desktopEditing = editing;
+  m_context->editMode = mode;
   if (editing) {
     m_hoveredInstance = nullptr;
   }
@@ -703,7 +704,7 @@ void Bar::openEditMenu(BarInstance& instance, const PointerEvent& event) {
   m_editMenu->setOnActivate([this, surface = parent->surface, edit = *target,
                              choices = std::move(choices)](const ContextMenuControlEntry& row) {
     auto* bar = instanceForSurface(surface);
-    if (!m_context->desktopEditing || !bar || !bar->reorder || bar->released()) {
+    if (m_context->editMode != BarEditMode::Bars || !bar || !bar->reorder || bar->released()) {
       return;
     }
     if (row.id == 0) {
@@ -735,7 +736,7 @@ void Bar::openEditMenu(BarInstance& instance, const PointerEvent& event) {
 
 bool Bar::onPointerEvent(const PointerEvent& event) {
   BarInstance* target = event.surface != nullptr ? instanceForSurface(event.surface) : m_hoveredInstance;
-  if (m_context && m_context->desktopEditing) {
+  if (m_context && m_context->desktopEditing()) {
     if (!target) {
       return false;
     }

@@ -17,13 +17,13 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 
 ## Edit widgets directly on the bar
 
-Right-click the desktop and choose **Edit Mode**.
+Right-click the desktop, choose **Edit Mode**, then select **Bars** in the toolbar or click a bar. If desktop widgets are disabled, you start in **Bars**.
 
 - Right-click where you want a widget on the bar and choose it under **Add widget**. Click the first or second half of an existing widget to insert before or after it.
 - Right-click a widget and choose **Remove widget**. **Remove group** takes the whole group off the bar. To remove just one member, open the group in Settings.
 - Drag a widget or group between Start, Center and End, including an empty section. The line shows where it will land. Drop outside the bar to cancel the move.
 
-Each change saves immediately. It changes the shared layout unless this display already has its own widget list. Choose **Done** or press **Esc** to leave.
+Bar changes save immediately. **Shared layout** affects displays that share this bar’s widget list. **This display** affects only the current display. Switching desktop layouts doesn’t change the bars. Choose **Done** or press **Esc** to leave.
 
 ## Add or move a widget
 

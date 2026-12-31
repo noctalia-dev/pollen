@@ -21,14 +21,18 @@ namespace pollen::desktop::bar {
     };
 
     std::vector<std::string> lanePath(const BarConfig& bar, std::size_t lane) {
-      const auto monitor = std::ranges::find(bar.monitorOverrides, bar.monitorName, &BarMonitorOverride::name);
-      if (monitor != bar.monitorOverrides.end()
-          && (monitor->startWidgets || monitor->centerWidgets || monitor->endWidgets)) {
+      if (hasMonitorLayout(bar)) {
         return {"bar", bar.name, "monitor", bar.monitorName, kLanes[lane].key};
       }
       return {"bar", bar.name, kLanes[lane].key};
     }
   } // namespace
+
+  bool hasMonitorLayout(const BarConfig& bar) {
+    const auto monitor = std::ranges::find(bar.monitorOverrides, bar.monitorName, &BarMonitorOverride::name);
+    return monitor != bar.monitorOverrides.end()
+        && (monitor->startWidgets || monitor->centerWidgets || monitor->endWidgets);
+  }
 
   std::string_view widgetEntry(const BarConfig& bar, shell::reorder::Position at) {
     if (at.lane >= kLanes.size()) {

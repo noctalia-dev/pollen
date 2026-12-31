@@ -1,5 +1,9 @@
 #include "config/config_service.h"
+#include "i18n/i18n.h"
 #include "render/render_context.h"
+#include "shell/bar/bar.h"
+#include "shell/bar/bar_reserved_zone.h"
+#include "shell/bar/widget_reorder.h"
 #include "shell/desktop/desktop_widget_layout.h"
 #include "shell/desktop/editor/desktop_widgets_editor.h"
 #include "shell/dialogs/dialog_popup_host.h"
@@ -139,6 +143,37 @@ void DesktopWidgetsEditor::applyViewState(EditorWidgetView& view, const DesktopW
   node.setOpacity(state.enabled ? 1.0F : 0.25F);
 }
 
+void DesktopWidgetsEditor::OverlaySurface::buildBarLabels(DesktopWidgetsEditor& editor) {
+  for (const auto& instance : editor.m_bar->instances()) {
+    if (instance->output != output || instance->released()) {
+      continue;
+    }
+    const auto& bar = instance->barConfig;
+    const auto scope = pollen::desktop::bar::hasMonitorLayout(bar) ? "bar-editor.local" : "bar-editor.shared";
+    auto badge = ui::row(
+        {.paddingV = Style::spaceXs,
+         .paddingH = Style::spaceMd,
+         .fill = colorSpecFromRole(ColorRole::Surface),
+         .styleRadius = Style::radiusMd,
+         .border = colorSpecFromRole(ColorRole::Primary)},
+        ui::label({.text = bar.name + " · " + i18n::tr(scope), .maxWidth = sceneRoot->width() * 0.5F})
+    );
+    badge->layout(surface->renderTarget().renderer());
+    const float inset = static_cast<float>(barEdgeLayerMargin(bar) + bar.bodyThickness()) + Style::spaceXs;
+    const float roomX = sceneRoot->width() - badge->width();
+    const float roomY = sceneRoot->height() - badge->height();
+    const float x = bar.position == "left" ? inset : bar.position == "right" ? roomX - inset : roomX * 0.5F;
+    const float y = bar.position == "top" ? inset : bar.position == "bottom" ? roomY - inset : roomY * 0.5F;
+    if (!toolbarMoved && bar.position == "top") {
+      toolbarY = std::max(toolbarY, y + badge->height() + Style::spaceMd);
+    }
+    badge->setPosition(std::round(x), std::round(y));
+    badge->setHitTestVisible(false);
+    badge->setZIndex(110);
+    sceneRoot->addChild(std::move(badge));
+  }
+}
+
 void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor) {
   clearScene();
   const auto width = static_cast<float>(surface->width());
@@ -158,29 +193,31 @@ void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor)
     inputDispatcher.setSceneRoot(sceneRoot.get());
     return;
   }
-  sceneRoot->addChild(
-      ui::inputArea({
-          .frameWidth = width,
-          .frameHeight = height,
-          .zIndex = 1,
-          .onPress = [this, &editor](const InputArea::PointerData& data) {
-            if (data.pressed) {
-              editor.startLassoDrag(outputName);
-            }
-          },
-      })
-  );
-  addGrid(*sceneRoot, editor.m_snapshot.grid);
-  sceneRoot->addChild(
-      ui::box({
-          .out = &lassoBox,
-          .fill = colorSpecFromRole(ColorRole::Primary, 0.12F),
-          .border = colorSpecFromRole(ColorRole::Primary),
-          .visible = false,
-      })
-  );
-  lassoBox->setHitTestVisible(false);
-  lassoBox->setZIndex(150);
+  if (!editor.m_editingBars) {
+    sceneRoot->addChild(
+        ui::inputArea({
+            .frameWidth = width,
+            .frameHeight = height,
+            .zIndex = 1,
+            .onPress = [this, &editor](const InputArea::PointerData& data) {
+              if (data.pressed) {
+                editor.startLassoDrag(outputName);
+              }
+            },
+        })
+    );
+    addGrid(*sceneRoot, editor.m_snapshot.grid);
+    sceneRoot->addChild(
+        ui::box({
+            .out = &lassoBox,
+            .fill = colorSpecFromRole(ColorRole::Primary, 0.12F),
+            .border = colorSpecFromRole(ColorRole::Primary),
+            .visible = false,
+        })
+    );
+    lassoBox->setHitTestVisible(false);
+    lassoBox->setZIndex(150);
+  }
 
   for (const auto& draft : editor.m_snapshot.widgets()) {
     const auto& state = editor.m_drag.displayed(draft);
@@ -203,6 +240,11 @@ void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor)
           if (!data.pressed || editor.m_drag.mode != DragMode::None) {
             return;
           }
+          if (editor.m_editingBars) {
+            editor.setSingleSelection(id);
+            editor.setEditingBars(false);
+            return;
+          }
           if (data.button == BTN_RIGHT) {
             editor.setSingleSelection(id);
             editor.m_inspectorOpen = true;
@@ -219,7 +261,9 @@ void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor)
     body->addChild(std::move(root));
     sceneRoot->addChild(std::move(body));
   }
-  buildSelection(editor);
+  if (!editor.m_editingBars) {
+    buildSelection(editor);
+  }
   buildToolbar(editor);
   const auto* selected = editor.findWidgetState(editor.m_selectedWidgetId);
   if (!selected) {

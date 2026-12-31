@@ -724,15 +724,13 @@ void Application::initWidgetControllersAndCallbacks() {
   };
   const DesktopWidgetServices desktopWidgetServices{
       .wayland = m_wayland,
+      .bar = m_bar,
       .config = &m_configService,
       .renderContext = &m_renderContext,
       .runtime = desktopWidgetRuntime,
       .textureCache = &m_sharedTextureCache,
       .wallpaper = &m_wallpaper,
-      .setDesktopEditing = [this](bool editing) {
-        m_screenFrame.setDesktopEditing(editing);
-        m_bar.setDesktopEditing(editing);
-      },
+      .setDesktopEditing = [this](bool editing) { m_screenFrame.setDesktopEditing(editing); },
   };
   m_desktopWidgetsController.setOnEnterEditCallback([this] { m_panelManager.closePanel(false); });
   m_desktopWidgetsController.initialize(desktopWidgetServices);

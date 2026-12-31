@@ -215,10 +215,12 @@
   },
   "bar-editor": {
     "add": "Add widget",
-    "hint": "Drag widgets to move them. Right-click the bar to add or remove widgets. Changes save immediately.",
+    "hint": "Drag to move. Right-click to add or remove. Bar changes save immediately.",
+    "local": "This display",
     "remove": "Remove widget",
     "remove-group": "Remove group",
-    "save-failed": "Could not save the bar layout"
+    "save-failed": "Could not save the bar layout",
+    "shared": "Shared layout"
   },
   "calendar": {
     "sync": {
@@ -696,6 +698,8 @@
         "stack-front": "Stack In Front",
         "trash": "Delete"
       },
+      "bars": "Bars",
+      "desktop": "Desktop",
       "dialogs": {
         "select-sticker-image": "Select Sticker Image"
       },
@@ -707,13 +711,13 @@
         "unavailable": "Unavailable: {name}"
       },
       "profiles": {
-        "confirm": "Delete profile \"{name}\"?",
-        "create": "Create an empty profile",
-        "delete": "Delete this profile",
-        "duplicate": "Duplicate this profile on all displays",
-        "label": "Profile",
-        "name": "New profile name (unique, no dots)",
-        "rename": "Rename this profile",
+        "confirm": "Delete desktop layout \"{name}\"?",
+        "create": "Create an empty layout",
+        "delete": "Delete this layout",
+        "duplicate": "Duplicate this layout on all displays",
+        "label": "Desktop layout",
+        "name": "New layout name (unique, no dots)",
+        "rename": "Rename this layout",
         "widgets": "Select a widget"
       },
       "save-failed": "Could not save desktop widgets",
