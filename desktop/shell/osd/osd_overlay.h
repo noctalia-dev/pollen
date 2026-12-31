@@ -15,7 +15,6 @@ namespace umbriel {
   class DesktopState;
 }
 class IpcService;
-class Box;
 class Flex;
 class Glyph;
 class Label;
@@ -102,21 +101,17 @@ private:
     std::unique_ptr<Node> sceneRoot;
     wl_surface* wlSurface = nullptr;
 
-    Node* card = nullptr;
+    LayoutRect card; // At rest, in surface coordinates.
     Flex* row = nullptr;
-    Box* background = nullptr;
     Glyph* glyph = nullptr;
     Label* value = nullptr;
     ProgressBar* progress = nullptr;
     float progressValueMinWidth = 0.0F;
-    float rowBaseX = 0.0F;
-    float rowBaseY = 0.0F;
     AnimationManager::Id revealAnimId = 0;
     AnimationManager::Id hideTimerId = 0;
     float reveal = 0.0F;
     bool showPending = false;
     bool visible = false;
-    float appliedCornerRadiusScale = -1.0F;
 
     bool active() const { return visible || showPending || revealAnimId != 0 || hideTimerId != 0; }
   };

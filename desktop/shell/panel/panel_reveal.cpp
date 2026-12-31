@@ -163,7 +163,7 @@ void PanelReveal::applyAttached(const Frame& frame) const {
 
 void PanelReveal::applyDetached(const Frame& frame) const {
   // The fitted card can be off-center within its surface. Scale both layers about the card center.
-  const float scale = std::lerp(0.92F, 1.0F, m_progress);
+  const float scale = std::lerp(0.9F, 1.0F, m_progress);
   const auto& card = frame.card;
   frame.root.setTransformOrigin(card.x + card.width * 0.5F, card.y + card.height * 0.5F);
   frame.root.setScale(scale);

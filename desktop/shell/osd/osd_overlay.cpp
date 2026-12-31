@@ -10,6 +10,7 @@
 #include "render/core/renderer.h"
 #include "render/render_context.h"
 #include "render/scene/node.h"
+#include "shell/panel/attached_panel_context.h"
 #include "shell/surface/edge_inset.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
@@ -26,16 +27,6 @@
 namespace {
 
   constexpr Logger kLog("osd");
-
-  enum class OsdRevealDir { FromLeft, FromRight, FromTop, FromBottom };
-
-  float osdContentOpacity(float reveal) {
-    const float v = std::clamp(reveal, 0.0F, 1.0F);
-    if (v <= 0.15F) {
-      return 0.0F;
-    }
-    return std::clamp((v - 0.15F) / 0.85F, 0.0F, 1.0F);
-  }
 
   float osdUiScale(const ConfigService* config) {
     if (config == nullptr) {
@@ -88,7 +79,7 @@ namespace {
 
   float osdBackgroundOpacity(const ConfigService* config) {
     if (config == nullptr) {
-      return 0.97F;
+      return 0.85F;
     }
     return std::clamp(config->config().osd.backgroundOpacity, 0.0F, 1.0F);
   }
@@ -186,10 +177,6 @@ namespace {
 
   bool isCenterPosition(const std::string& position) { return position.starts_with("center_") || position == "center"; }
 
-  bool isLeftPosition(const std::string& position) { return position.ends_with("_left"); }
-
-  bool isRightPosition(const std::string& position) { return position.ends_with("_right"); }
-
   float cardBaseX(float surfaceWidth, float cardW, float pixelScale) {
     return snapToBufferPixel((surfaceWidth - cardW) * 0.5F, pixelScale);
   }
@@ -202,19 +189,6 @@ namespace {
       return snapToBufferPixel((surfaceHeight - cardH) * 0.5F, pixelScale);
     }
     return 0.0F;
-  }
-
-  OsdRevealDir revealDirForPosition(const std::string& position) {
-    if (isLeftPosition(position)) {
-      return OsdRevealDir::FromLeft;
-    }
-    if (isRightPosition(position)) {
-      return OsdRevealDir::FromRight;
-    }
-    if (isBottomPosition(position)) {
-      return OsdRevealDir::FromBottom;
-    }
-    return OsdRevealDir::FromTop;
   }
 
 } // namespace
@@ -327,6 +301,8 @@ void OsdOverlay::setEnabledOverride(bool enabled) {
 void OsdOverlay::requestRedraw() {
   for (auto& inst : m_instances) {
     if (inst->surface != nullptr) {
+      // The compositor paints the card, so a new palette has to be sent to it.
+      applyReveal(*inst, inst->reveal);
       inst->surface->requestRedraw();
     }
   }
@@ -622,7 +598,6 @@ void OsdOverlay::ensureSurfaces() {
         .keyboard = LayerShellKeyboard::None,
         .defaultWidth = surfaceWidth,
         .defaultHeight = surfaceHeight,
-        .alphaBlur = true,
     };
 
     inst->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(surfaceConfig));
@@ -680,21 +655,6 @@ void OsdOverlay::prepareFrame(Instance& inst, bool needsUpdate, bool needsLayout
     updateInstanceContent(inst);
   }
 
-  if (inst.sceneRoot != nullptr && inst.background != nullptr) {
-    const float corner = Style::cornerRadiusScale();
-    if (std::abs(corner - inst.appliedCornerRadiusScale) > 1.0e-4F) {
-      const float s = inst.uiLayoutScale;
-      const float cw = cardWidth(s, m_lastOrientation);
-      const float ch = cardHeight(s, m_lastOrientation, m_lastShowProgress);
-      inst.background->setRadius(osdCardRadius(cw, ch, s));
-      if (inst.progress != nullptr) {
-        inst.progress->setRadius(osdProgressRadius(s));
-      }
-      inst.appliedCornerRadiusScale = corner;
-      inst.surface->requestRedraw();
-    }
-  }
-
   if (needsUpdate && inst.showPending) {
     animateInstance(inst);
     inst.showPending = false;
@@ -719,42 +679,7 @@ void OsdOverlay::buildScene(Instance& inst, std::uint32_t width, std::uint32_t h
 
   inst.sceneRoot = ui::node({});
   inst.sceneRoot->setSize(w, h);
-  inst.sceneRoot->setOpacity(1.0F);
   inst.surface->setSceneRoot(inst.sceneRoot.get());
-
-  const float pixelScale = renderer.renderScale();
-  const float cardX = cardBaseX(w, cw, pixelScale);
-  const float cardY = cardBaseYForPosition(m_lastPosition, h, ch, pixelScale);
-  const float backgroundOpacity = osdBackgroundOpacity(m_config);
-  const ColorSpec borderColor = osdBorderColor(m_config);
-  const float border = osdBorderWidth(m_config, s);
-
-  inst.sceneRoot->addChild(
-      ui::box({
-          .out = &inst.background,
-          .width = cw,
-          .height = ch,
-          .configure = [cardX, cardY, cw, ch, s, border, borderColor, backgroundOpacity](Box& box) {
-            box.setFill(colorSpecFromRole(ColorRole::Surface, backgroundOpacity));
-            box.setBorder(borderColor, border);
-            box.setRadius(osdCardRadius(cw, ch, s));
-            box.setPosition(cardX, cardY);
-            box.setZIndex(0);
-          },
-      })
-  );
-
-  auto card = ui::box({
-      .fill = clearColorSpec(),
-      .width = cw,
-      .height = ch,
-      .configure = [cardX, cardY](Box& box) {
-        box.setPosition(cardX, cardY);
-        box.setZIndex(1);
-      },
-  });
-  card->setClipChildren(true);
-  inst.card = card.get();
 
   const auto rowProps = ui::FlexProps{
       .out = &inst.row,
@@ -807,19 +732,13 @@ void OsdOverlay::buildScene(Instance& inst, std::uint32_t width, std::uint32_t h
   } else {
     row = ui::row(rowProps, std::move(icon), std::move(progress), std::move(value));
   }
-  card->addChild(std::move(row));
-
-  inst.sceneRoot->addChild(std::move(card));
-
-  inst.appliedCornerRadiusScale = Style::cornerRadiusScale();
+  inst.sceneRoot->addChild(std::move(row));
 }
 
 void OsdOverlay::updateInstanceContent(Instance& inst) {
   if (m_renderContext == nullptr
       || inst.surface == nullptr
-      || inst.card == nullptr
       || inst.row == nullptr
-      || inst.background == nullptr
       || inst.glyph == nullptr
       || inst.value == nullptr
       || inst.progress == nullptr) {
@@ -828,11 +747,8 @@ void OsdOverlay::updateInstanceContent(Instance& inst) {
 
   const float s = inst.uiLayoutScale;
   const bool vertical = isVerticalOrientation(m_lastOrientation);
-  // Card frame size is animated during reveal; measure layout against intrinsic size.
   const float cw = cardWidth(s, m_lastOrientation);
   const float ch = cardHeight(s, m_lastOrientation, m_lastShowProgress);
-  inst.background->setFill(colorSpecFromRole(ColorRole::Surface, osdBackgroundOpacity(m_config)));
-  inst.background->setBorder(osdBorderColor(m_config), osdBorderWidth(m_config, s));
 
   const ColorRole accentRole = m_content.overLimit ? ColorRole::Error
       : m_content.inactive                         ? ColorRole::OnSurfaceVariant
@@ -874,72 +790,47 @@ void OsdOverlay::updateInstanceContent(Instance& inst) {
   const float pixelScale = renderer.renderScale();
   const float rowX = snapToBufferPixel((cw - inst.row->width()) * 0.5F, pixelScale);
   const float rowY = snapToBufferPixel((ch - inst.row->height()) * 0.5F, pixelScale);
-  inst.rowBaseX = vertical ? rowX : cardPadding(s);
-  inst.rowBaseY = rowY;
+  inst.card = {
+      .x = cardBaseX(inst.sceneRoot->width(), cw, pixelScale),
+      .y = cardBaseYForPosition(m_lastPosition, inst.sceneRoot->height(), ch, pixelScale),
+      .width = cw,
+      .height = ch,
+  };
+  inst.row->setPosition(inst.card.x + (vertical ? rowX : cardPadding(s)), inst.card.y + rowY);
   applyReveal(inst, inst.reveal);
 }
 
 void OsdOverlay::applyReveal(Instance& inst, float reveal) {
-  if (inst.card == nullptr || inst.background == nullptr || inst.sceneRoot == nullptr) {
+  if (inst.sceneRoot == nullptr) {
     return;
   }
+  inst.reveal = std::clamp(reveal, 0.0F, 1.0F);
 
+  // Fade and grow the content and the card behind it together, about the card's center.
+  const float scale = std::lerp(0.9F, 1.0F, inst.reveal);
+  const auto& card = inst.card;
+  inst.sceneRoot->setTransformOrigin(card.x + card.width * 0.5F, card.y + card.height * 0.5F);
+  inst.sceneRoot->setScale(scale);
+  inst.sceneRoot->setOpacity(inst.reveal);
+
+  // The compositor draws the card: blur behind client pixels is all or nothing, only a material's blur can fade.
+  // Keep the material when hidden, or the compositor adds its own fade as the surface maps and unmaps.
   const float s = inst.uiLayoutScale;
-  const float cw = cardWidth(s, m_lastOrientation);
-  const float ch = cardHeight(s, m_lastOrientation, m_lastShowProgress);
-  const float pixelScale = inst.surface != nullptr ? inst.surface->renderTarget().renderer().renderScale() : 1.0F;
-  const float baseX = cardBaseX(inst.sceneRoot->width(), cw, pixelScale);
-  const float baseY = cardBaseYForPosition(m_lastPosition, inst.sceneRoot->height(), ch, pixelScale);
-  const float r = std::clamp(reveal, 0.0F, 1.0F);
-  inst.reveal = r;
-
-  if (inst.row != nullptr) {
-    inst.row->setOpacity(osdContentOpacity(r));
-  }
-
-  // Grow the card from its anchored edge by clipping the visible extent; the rounded
-  // background and content stay at the resting position so nothing slides past the
-  // surface buffer (which the compositor would hard-clip into a flat edge).
-  switch (revealDirForPosition(m_lastPosition)) {
-  case OsdRevealDir::FromLeft: {
-    const float vw = std::round(cw * r);
-    inst.background->setPosition(baseX, baseY);
-    inst.background->setFrameSize(vw, ch);
-    inst.card->setPosition(baseX, baseY);
-    inst.card->setFrameSize(vw, ch);
-    inst.row->setPosition(inst.rowBaseX, inst.rowBaseY);
-    break;
-  }
-  case OsdRevealDir::FromRight: {
-    const float vw = std::round(cw * r);
-    const float hw = cw - vw;
-    inst.background->setPosition(baseX + hw, baseY);
-    inst.background->setFrameSize(vw, ch);
-    inst.card->setPosition(baseX + hw, baseY);
-    inst.card->setFrameSize(vw, ch);
-    inst.row->setPosition(inst.rowBaseX - hw, inst.rowBaseY);
-    break;
-  }
-  case OsdRevealDir::FromTop: {
-    const float vh = std::round(ch * r);
-    inst.background->setPosition(baseX, baseY);
-    inst.background->setFrameSize(cw, vh);
-    inst.card->setPosition(baseX, baseY);
-    inst.card->setFrameSize(cw, vh);
-    inst.row->setPosition(inst.rowBaseX, inst.rowBaseY);
-    break;
-  }
-  case OsdRevealDir::FromBottom: {
-    const float vh = std::round(ch * r);
-    const float hh = ch - vh;
-    inst.background->setPosition(baseX, baseY + hh);
-    inst.background->setFrameSize(cw, vh);
-    inst.card->setPosition(baseX, baseY + hh);
-    inst.card->setFrameSize(cw, vh);
-    inst.row->setPosition(inst.rowBaseX, inst.rowBaseY - hh);
-    break;
-  }
-  }
+  const float inset = (1.0F - scale) * 0.5F;
+  inst.surface->setMaterial(
+      {.edge = static_cast<int>(AttachedRevealDirection::Down),
+       .x = card.x + card.width * inset,
+       .y = card.y + card.height * inset,
+       .width = card.width * scale,
+       .height = card.height * scale,
+       .radii = osdCardRadius(card.width, card.height, s) * scale,
+       .tint = shell::materialColor(colorForRole(ColorRole::Surface, osdBackgroundOpacity(m_config))),
+       .border = shell::materialColor(resolveColorSpec(osdBorderColor(m_config))),
+       .borderWidth = osdBorderWidth(m_config, s) * scale,
+       .blur = true,
+       .detached = true,
+       .opacity = inst.reveal}
+  );
 }
 
 void OsdOverlay::animateInstance(Instance& inst) {
