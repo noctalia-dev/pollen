@@ -34,6 +34,7 @@ namespace {
   constexpr float kSliderTrackHeight = Style::sliderTrackHeight * 2.0F / 3.0F;
   constexpr float kSeekBarHeight = kSliderThumbSize + 2 * Style::spaceXs;
   constexpr float kVisualizerAlpha = 0.6F;
+  constexpr float kPanelVisualizerAlpha = 0.4F;
   // Keeps the controls clear of the wave's base.
   constexpr float kControlsLift = Style::spaceLg;
   // Height of everything under the artwork and track.
@@ -74,12 +75,14 @@ MediaPlayer::~MediaPlayer() {
   reset();
 }
 
-std::unique_ptr<Flex> MediaPlayer::create(float scale) {
+std::unique_ptr<Flex> MediaPlayer::create(float scale, Presentation presentation) {
   m_scale = scale;
+  m_presentation = presentation;
   auto root = ui::column({.out = &m_view.root, .align = FlexAlign::Stretch});
 
   auto visualizer = std::make_unique<AudioVisualizer>();
   visualizer->setWave(true);
+  visualizer->setMirrored(presentation == Presentation::Panel);
   visualizer->setValues(std::vector<float>(kAudioSpectrumWaveBands, 0.0F));
   visualizer->tick(0.0F);
   visualizer->setOpacity(0.0F);
@@ -161,7 +164,11 @@ std::unique_ptr<Flex> MediaPlayer::create(float scale) {
           )
       )
   );
-  root->addChild(createControls());
+  if (m_presentation == Presentation::Panel) {
+    m_view.track->addChild(createControls());
+  } else {
+    root->addChild(createControls());
+  }
   for (auto* label : {m_view.title, m_view.artist, m_view.album}) {
     scrollOnHover(*label);
   }
@@ -202,12 +209,16 @@ std::unique_ptr<Flex> MediaPlayer::createControls() {
 
 std::unique_ptr<Button>
 MediaPlayer::controlButton(Button** out, std::string_view glyph, std::function<void(MprisService&)> action) {
-  return ui::button({
+  auto button = ui::button({
       .out = out,
       .glyph = std::string(glyph),
       .variant = out == &m_view.play ? ButtonVariant::Primary : ButtonVariant::Ghost,
       .onClick = [this, action = std::move(action)] { defer(action); },
   });
+  if (m_presentation == Presentation::Panel && (out == &m_view.previous || out == &m_view.next)) {
+    button->setCustomPalette(Button::surfacePalette(colorSpecFromRole(ColorRole::SurfaceContainer)));
+  }
+  return button;
 }
 
 LayoutSize MediaPlayer::naturalSize(bool vertical) {
@@ -233,31 +244,32 @@ void MediaPlayer::setScale(float scale) {
 }
 
 void MediaPlayer::applyScale() {
+  const bool panel = m_presentation == Presentation::Panel;
   m_view.root->setGap(Style::spaceMd * m_scale);
-  m_view.root->setPadding(0.0F, 0.0F, kControlsLift * m_scale, 0.0F);
+  m_view.root->setPadding(0.0F, 0.0F, panel ? 0.0F : kControlsLift * m_scale, 0.0F);
   m_view.header->setGap(Style::spaceLg * m_scale);
   m_view.artworkFrame->setStyleRadius(Style::radiusXl, m_scale);
   m_view.artworkGlyph->setGlyphSize(Style::baseGlyphSize * 3 * m_scale);
   m_view.artwork->setStyleRadius(Style::radiusXl, m_scale);
   m_view.track->setGap(Style::spaceSm * m_scale);
-  m_view.names->setGap(Style::spaceSm * m_scale);
+  m_view.names->setGap((panel ? Style::spaceXs : Style::spaceSm) * m_scale);
   m_view.title->setFontSize(Style::fontSizeHeader * m_scale);
-  m_view.artist->setFontSize(Style::fontSizeHeader * m_scale);
-  m_view.album->setFontSize(Style::fontSizeTitle * m_scale);
+  m_view.artist->setFontSize((panel ? Style::fontSizeTitle : Style::fontSizeHeader) * m_scale);
+  m_view.album->setFontSize((panel ? Style::fontSizeBody : Style::fontSizeTitle) * m_scale);
   m_view.progress->setTrackHeight(kSliderTrackHeight * m_scale);
   m_view.progress->setThumbSize((m_badApple ? kSeekBarHeight : kSliderThumbSize) * m_scale);
   m_view.progress->setControlHeight(kSeekBarHeight * m_scale);
   m_view.elapsed->setFontSize(Style::fontSizeCaption * m_scale);
   m_view.duration->setFontSize(Style::fontSizeCaption * m_scale);
-  m_view.controls->setGap(Style::spaceMd * m_scale);
+  m_view.controls->setGap((panel ? Style::spaceSm : Style::spaceMd) * m_scale);
   for (auto* button : {m_view.shuffle, m_view.previous, m_view.play, m_view.next, m_view.repeat}) {
     const bool primary = button == m_view.play;
-    const float size = (primary ? kPlaySize : kControlSize) * m_scale;
+    const float size = (primary && !panel ? kPlaySize : kControlSize) * m_scale;
     button->setMinWidth(size);
     button->setMinHeight(size);
     button->setGlyphSize(Style::baseGlyphSize * (primary ? 1.5F : 1.25F) * m_scale);
     button->setPadding(Style::spaceSm * m_scale);
-    button->setStyleRadius(size / 2);
+    button->setStyleRadius(panel ? Style::radiusLg * m_scale : size / 2);
   }
 }
 
@@ -309,14 +321,19 @@ void MediaPlayer::layout(Renderer& renderer, float width, float height) {
     return;
   }
   const float trackHeight = kVerticalTrackHeight * m_scale;
+  const bool panel = m_presentation == Presentation::Panel;
   const float below = kTransportHeight * m_scale + (m_vertical ? trackHeight + Style::spaceLg * m_scale : 0.0F);
-  const float side = std::clamp(height - below, 2 * Style::controlHeight * m_scale, kArtworkSize * m_scale);
+  // The panel shares one row between the cover and the controls. Shrink the cover first on narrow outputs.
+  constexpr float panelControlsWidth = 5 * kControlSize + 4 * Style::spaceSm;
+  const float available =
+      panel ? std::min(height, width - (panelControlsWidth + Style::spaceLg) * m_scale) : height - below;
+  const float side = std::clamp(available, 2 * Style::controlHeight * m_scale, kArtworkSize * m_scale);
   m_view.artworkFrame->setSize(side, side);
   m_view.artwork->setSize(side, side);
   if (m_vertical) {
     m_view.track->setSize(width, trackHeight);
   } else {
-    m_view.track->setSize(m_view.track->width(), side);
+    m_view.track->setSize(m_view.track->width(), panel ? height : side);
   }
   m_view.root->setSize(width, height);
   m_view.root->layout(renderer);
@@ -327,7 +344,9 @@ void MediaPlayer::placeVisualizer(float x, float bottom, float width) {
   if (m_view.root == nullptr) {
     return;
   }
-  const float top = m_view.root->height() - (kPlaySize + kControlsLift) * m_scale;
+  // Let peaks rise behind the controls and cover, stopping below the timeline.
+  const float inset = m_presentation == Presentation::Panel ? kControlSize : kPlaySize + kControlsLift;
+  const float top = std::max(0.0F, m_view.root->height() - inset * m_scale);
   m_view.visualizer->setPosition(x, top);
   m_view.visualizer->setSize(std::max(0.0F, width), std::max(0.0F, bottom - top));
 }
@@ -340,7 +359,14 @@ void MediaPlayer::update(Renderer& renderer) {
   pullSpectrum();
 
   const auto now = Clock::now();
-  const auto player = currentPlayer(now);
+  auto active = m_mpris != nullptr ? m_mpris->activePlayer() : std::nullopt;
+  // Bridge brief discovery gaps. Even a paused player needs a tick to clear the view after it exits.
+  const bool inGrace = !active && m_lastPlayer && now - m_lastPlayerSeenAt < kNoActivePlayerGrace;
+  if (!inGrace) {
+    m_lastPlayer = std::move(active);
+    m_lastPlayerSeenAt = now;
+  }
+  const auto& player = m_lastPlayer;
   setBadApple(player && StringUtils::containsInsensitive(player->title, "bad apple"));
   if (player) {
     showPlayer(renderer, *player, now);
@@ -348,25 +374,13 @@ void MediaPlayer::update(Renderer& renderer) {
     showIdle(renderer);
   }
 
-  if ((player && isPlaying(*player)) || m_seek || now < m_settleUntil) {
+  if (inGrace || (player && isPlaying(*player)) || m_seek || now < m_settleUntil) {
     if (!m_progressTimer.active()) {
       m_progressTimer.startRepeating(std::chrono::milliseconds(1000), [this] { m_host.advance(); });
     }
   } else {
     m_progressTimer.stop();
   }
-}
-
-std::optional<MprisPlayerInfo> MediaPlayer::currentPlayer(Clock::time_point now) {
-  auto active = m_mpris != nullptr ? m_mpris->activePlayer() : std::nullopt;
-  if (active) {
-    m_lastPlayer = std::move(active);
-    m_lastPlayerSeenAt = now;
-  } else if (m_lastPlayer && now - m_lastPlayerSeenAt > kNoActivePlayerGrace) {
-    // Until then, keep showing the last player to hide transient MPRIS discovery gaps.
-    m_lastPlayer.reset();
-  }
-  return m_lastPlayer;
 }
 
 void MediaPlayer::showPlayer(Renderer& renderer, const MprisPlayerInfo& player, Clock::time_point now) {
@@ -619,7 +633,8 @@ void MediaPlayer::syncVisualizer() {
     return;
   }
   m_visualizerShown = show;
-  const float opacity = show ? kVisualizerAlpha : 0.0F;
+  const float alpha = m_presentation == Presentation::Panel ? kPanelVisualizerAlpha : kVisualizerAlpha;
+  const float opacity = show ? alpha : 0.0F;
   if (show) {
     wave->setVisible(true);
   }

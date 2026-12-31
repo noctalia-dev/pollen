@@ -239,35 +239,35 @@ void AudioSpectrumProgram::draw(
     const float sliceWidth = mainAxisLen / static_cast<float>(totalSlices);
     // Taper the wave into the baseline at both ends instead of ending in a vertical cliff.
     constexpr float kWaveEdgeFade = 0.18F;
-    const auto edgeFade = [pointCount](float position) {
+    const auto edgeFade = [](float u) {
       const auto smooth = [](float e0, float e1, float x) {
         const float t = std::clamp((x - e0) / (e1 - e0), 0.0F, 1.0F);
         return t * t * (3.0F - 2.0F * t);
       };
-      const float u = pointCount <= 1 ? 0.0F : position / static_cast<float>(pointCount - 1);
       return smooth(0.0F, kWaveEdgeFade, u) * smooth(1.0F, 1.0F - kWaveEdgeFade, u);
     };
 
-    auto waveCross = [&](float position, float offset, float scale) -> float {
+    const auto waveCross = [&](float t, float offset, float scale) {
+      // Sample from both edges toward the center so the echo shifts equally on each side.
+      const float u = style.mirrored ? std::min(t, 1.0F - t) : t;
+      const float position = u * static_cast<float>(pointCount - 1);
       const float raw = std::max(1.0F / crossPixelScale, sampleValue(position + offset) * scale * crossAxisLen);
-      return raw * edgeFade(position);
+      return raw * edgeFade(t);
     };
 
     const auto emitWaveLayer = [&](float offset, float scale, bool solidColor2) {
       for (int s = 0; s < totalSlices; ++s) {
-        const float pos0 = static_cast<float>(s) * static_cast<float>(pointCount) / static_cast<float>(totalSlices);
-        const float pos1 = static_cast<float>(s + 1) * static_cast<float>(pointCount) / static_cast<float>(totalSlices);
+        const float t0 = static_cast<float>(s) / static_cast<float>(totalSlices);
+        const float t1 = static_cast<float>(s + 1) / static_cast<float>(totalSlices);
         const float x0 = static_cast<float>(s) * sliceWidth;
         const float x1 = static_cast<float>(s + 1) * sliceWidth;
-        const float topY0 = crossAxisLen - waveCross(pos0, offset, scale);
-        const float topY1 = crossAxisLen - waveCross(pos1, offset, scale);
+        const float topY0 = crossAxisLen - waveCross(t0, offset, scale);
+        const float topY1 = crossAxisLen - waveCross(t1, offset, scale);
         const float bottomY = crossAxisLen;
         // The skirt must not push a flat wave's fill past the baseline.
         const float fillY0 = std::min(topY0 + aa, bottomY);
         const float fillY1 = std::min(topY1 + aa, bottomY);
 
-        const float t0 = pointCount <= 1 ? 0.0F : std::clamp(pos0 / static_cast<float>(pointCount - 1), 0.0F, 1.0F);
-        const float t1 = pointCount <= 1 ? 0.0F : std::clamp(pos1 / static_cast<float>(pointCount - 1), 0.0F, 1.0F);
         Color color0 = solidColor2 ? style.color2 : colorAt(style.color1, style.color2, t0);
         Color color1 = solidColor2 ? style.color2 : colorAt(style.color1, style.color2, t1);
         Color fade0 = color0;

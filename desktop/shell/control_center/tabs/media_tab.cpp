@@ -1,7 +1,6 @@
 #include "shell/control_center/tabs/media_tab.h"
 
 #include "config/config_service.h"
-#include "core/deferred_call.h"
 #include "dbus/mpris/mpris_service.h"
 #include "i18n/i18n.h"
 #include "render/core/render_math.h"
@@ -12,11 +11,27 @@
 #include "ui/builders.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/context_menu_popup.h"
+#include "xdg-shell-client-protocol.h"
 
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
+
+namespace {
+
+  constexpr std::int32_t kFollowPlayer = 0;
+  constexpr std::int32_t kToggleVisualizer = -1;
+
+  std::string playerName(const MprisPlayerInfo& player) {
+    if (!player.identity.empty()) {
+      return player.identity;
+    }
+    return player.desktopEntry.empty() ? player.busName : player.desktopEntry;
+  }
+
+} // namespace
 
 MediaTab::MediaTab(
     MprisService* mpris, HttpClient* httpClient, PipeWireSpectrum* spectrum, ConfigService* config,
@@ -37,89 +52,89 @@ MediaTab::MediaTab(
           }
       ) {}
 
-MediaTab::~MediaTab() { m_aliveGuard.reset(); }
+MediaTab::~MediaTab() = default;
 
 void MediaTab::openPlayerMenu() {
   if (m_playerMenuPopup == nullptr || m_mpris == nullptr || m_playerMenuButton == nullptr) {
     return;
   }
+  auto& panels = PanelManager::instance();
+  const auto parent = panels.fallbackPopupParentContext();
+  if (!parent) {
+    return;
+  }
 
-  const auto pinnedBusName = m_mpris->pinnedPlayerPreference();
+  const auto pinned = m_mpris->pinnedPlayerPreference();
   std::vector<ContextMenuControlEntry> entries;
-  entries.reserve(m_playerBusNames.size() + 1);
-  entries.push_back(
-      {.id = 0,
-       .label = i18n::tr("control-center.media.active-player"),
-       .enabled = true,
-       .separator = false,
-       .hasSubmenu = false}
-  );
-  for (std::size_t i = 0; i < m_playerBusNames.size(); ++i) {
-    const auto& busName = m_playerBusNames[i];
-    const bool selected = pinnedBusName.has_value() && busName == *pinnedBusName;
-    std::string identity;
-    if (auto it = m_mpris->players().find(busName); it != m_mpris->players().end()) {
-      identity = it->second.identity;
-    }
-    const std::string label = (selected ? "• " : "") + (identity.empty() ? busName : identity);
-    entries.push_back(
-        {.id = static_cast<std::int32_t>(i + 1),
-         .label = label,
-         .enabled = true,
-         .separator = false,
-         .hasSubmenu = false}
-    );
+  entries.push_back({
+      .id = kFollowPlayer,
+      .label = i18n::tr("control-center.media.follow-player"),
+      .radio = true,
+      .toggleState = pinned ? 0 : 1,
+  });
+  // Keep the mapping from rows to players stable if another app starts or stops while the menu is open.
+  std::vector<std::string> busNames;
+  for (const auto& player : m_mpris->listPlayers()) {
+    busNames.push_back(player.busName);
+    entries.push_back({
+        .id = static_cast<std::int32_t>(busNames.size()),
+        .label = playerName(player),
+        .radio = true,
+        .toggleState = pinned == player.busName ? 1 : 0,
+    });
   }
-
-  Flex* anchor = m_playerMenuButton->parent() != nullptr ? static_cast<Flex*>(m_playerMenuButton->parent())
-                                                         : static_cast<Flex*>(m_rootLayout);
-  if (anchor == nullptr) {
-    return;
-  }
-
-  const auto parentCtx = PanelManager::instance().fallbackPopupParentContext();
-  if (!parentCtx.has_value()) {
-    return;
-  }
-
-  float anchorAbsX = 0.0F;
-  float anchorAbsY = 0.0F;
-  Node::absolutePosition(anchor, anchorAbsX, anchorAbsY);
-
-  const float scale = contentScale();
-  // Floor at the card width so a pre-layout card (width ~0) yields a card-fitting
-  // menu instead of an inverted std::clamp range (hi < lo).
-  const float minMenuWidth = Style::fontSizeBody * 16 * scale;
-
-  PanelManager::instance().beginAttachedPopup(parentCtx->surface);
-  PanelManager::instance().setActivePopup(m_playerMenuPopup.get());
-
-  m_playerMenuPopup->setOnDismissed([parentSurface = parentCtx->surface] {
-    PanelManager::instance().clearActivePopup();
-    PanelManager::instance().endAttachedPopup(parentSurface);
+  entries.push_back({.separator = true});
+  entries.push_back({
+      .id = kToggleVisualizer,
+      .label = i18n::tr("control-center.media.show-visualizer"),
+      .checkmark = true,
+      .toggleState = m_showVisualizer ? 1 : 0,
   });
 
-  m_playerMenuPopup->open(
-      ContextMenuPopupRequest{
-          .entries = std::move(entries),
-          .minMenuWidth = minMenuWidth,
-          .maxMenuWidth = Style::menuAutoMaxWidth * scale,
-          .maxVisible = 10,
-          .anchor =
-              PopupAnchorRect{
-                  .x = static_cast<std::int32_t>(anchorAbsX),
-                  .y = static_cast<std::int32_t>(anchorAbsY),
-                  .width = static_cast<std::int32_t>(anchor->width()),
-                  .height = static_cast<std::int32_t>(anchor->height()),
-              },
-          .parent =
-              PopupSurfaceParent{
-                  .attach = parentCtx->attach,
-                  .output = parentCtx->output,
-              },
-          .pointerParentSurface = parentCtx->surface,
-      }
-  );
+  m_playerMenuPopup->setOnActivate([this, busNames = std::move(busNames)](const ContextMenuControlEntry& entry) {
+    if (entry.id == kToggleVisualizer) {
+      toggleVisualizer();
+    } else if (entry.id == kFollowPlayer) {
+      m_mpris->clearPinnedPlayerPreference();
+    } else if (entry.id > 0 && static_cast<std::size_t>(entry.id) <= busNames.size()) {
+      m_mpris->setPinnedPlayerPreference(busNames[static_cast<std::size_t>(entry.id - 1)]);
+    }
+    PanelManager::instance().refresh();
+  });
+  m_playerMenuPopup->setOnDismissed([surface = parent->surface] {
+    if (auto* manager = PanelManager::current()) {
+      manager->clearActivePopup();
+      manager->endAttachedPopup(surface);
+    }
+  });
+
+  float x = 0.0F;
+  float y = 0.0F;
+  Node::absolutePosition(m_playerMenuButton, x, y);
+  const float scale = contentScale();
+  m_playerMenuPopup->open({
+      .entries = std::move(entries),
+      .minMenuWidth = Style::fontSizeBody * 16 * scale,
+      .maxMenuWidth = Style::menuAutoMaxWidth * scale,
+      .contentScale = scale,
+      .maxVisible = 10,
+      .anchor =
+          {.x = static_cast<std::int32_t>(x),
+           .y = static_cast<std::int32_t>(y),
+           .width = static_cast<std::int32_t>(m_playerMenuButton->width()),
+           .height = static_cast<std::int32_t>(m_playerMenuButton->height())},
+      .parent = {.attach = parent->attach, .output = parent->output},
+      .pointerParentSurface = parent->surface,
+      .placement = ContextMenuPopupPlacement{
+          .anchor = Style::rtl() ? XDG_POSITIONER_ANCHOR_BOTTOM_LEFT : XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT,
+          .gravity = Style::rtl() ? XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT : XDG_POSITIONER_GRAVITY_BOTTOM_LEFT,
+          .offsetY = static_cast<std::int32_t>(scaled(Style::spaceXs)),
+      },
+  });
+  if (m_playerMenuPopup->isOpen()) {
+    panels.beginAttachedPopup(parent->surface);
+    panels.setActivePopup(m_playerMenuPopup.get());
+  }
 }
 
 std::unique_ptr<Flex> MediaTab::create() {
@@ -127,81 +142,46 @@ std::unique_ptr<Flex> MediaTab::create() {
     m_showVisualizer = m_config->config().controlCenter.mediaTab.showVisualizer;
   }
   m_player.setVisualizerEnabled(m_showVisualizer);
-  auto tab = m_player.create(contentScale());
+  auto tab = m_player.create(contentScale(), MediaPlayer::Presentation::Panel);
   m_rootLayout = tab.get();
-
   if (m_wayland != nullptr && m_renderContext != nullptr) {
     m_playerMenuPopup = std::make_unique<ContextMenuPopup>(*m_wayland, *m_renderContext);
-    m_playerMenuPopup->setOnActivate([this](const ContextMenuControlEntry& entry) {
-      const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-      DeferredCall::callLater([this, aliveGuard, entry] {
-        if (aliveGuard.expired() || m_mpris == nullptr) {
-          return;
-        }
-        if (entry.id == 0) {
-          m_mpris->clearPinnedPlayerPreference();
-        } else {
-          const auto idx = static_cast<std::size_t>(entry.id - 1);
-          if (idx < m_playerBusNames.size()) {
-            m_mpris->setPinnedPlayerPreference(m_playerBusNames[idx]);
-          }
-        }
-        PanelManager::instance().refresh();
-      });
-    });
   }
-
   return tab;
 }
 
 std::unique_ptr<Flex> MediaTab::createHeaderActions() {
   const float scale = contentScale();
-  if (m_config != nullptr) {
-    m_showVisualizer = m_config->config().controlCenter.mediaTab.showVisualizer;
-  }
-  return ui::row(
-      {
-          .align = FlexAlign::Center,
-          .gap = Style::spaceSm * scale,
+  const auto player = m_mpris != nullptr ? m_mpris->activePlayer() : std::nullopt;
+  auto button = ui::button({
+      .out = &m_playerMenuButton,
+      .text = player ? playerName(*player) : i18n::tr("control-center.media.player"),
+      .font = TextFont{.size = Style::fontSizeBody * scale},
+      .variant = ButtonVariant::Ghost,
+      .maxWidth = Style::fontSizeBody * 16 * scale,
+      .padding = Style::spaceSm * scale,
+      .gap = Style::spaceSm * scale,
+      .onClick = [this] {
+        if (!dismissTransientUi()) {
+          openPlayerMenu();
+        }
       },
-      ui::button({
-          .out = &m_playerMenuButton,
-          .glyph = "headphones",
-          .glyphSize = Style::fontSizeBody * scale,
-          .enabled = false,
-          .variant = ButtonVariant::Ghost,
-          .minWidth = Style::controlHeightSm * scale,
-          .minHeight = Style::controlHeightSm * scale,
-          .padding = Style::spaceXs * scale,
-          .onClick =
-              [this] {
-                if (m_playerBusNames.empty()) {
-                  return;
-                }
-                if (m_playerMenuPopup != nullptr && m_playerMenuPopup->isOpen()) {
-                  m_playerMenuPopup->close();
-                  PanelManager::instance().clearActivePopup();
-                } else {
-                  openPlayerMenu();
-                }
-              },
-      }),
-      ui::button({
-          .out = &m_toggleVisualizerButton,
-          .glyph = m_showVisualizer ? "chart-bar" : "chart-bar-off",
-          .selected = m_showVisualizer,
-          .tooltip = i18n::tr("control-center.media.toggle-visualizer"),
-          .onClick = [this] { toggleVisualizer(); },
-          .configure = [scale](Button& button) { control_center::configureHeaderButton(button, scale); },
+  });
+  button->addChild(
+      ui::glyph({
+          .glyph = "chevron-down",
+          .glyphSize = Style::baseGlyphSize * scale,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
       })
   );
+  return ui::row({.align = FlexAlign::Center}, std::move(button));
 }
 
 void MediaTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeight) {
   if (!m_rootLayout) {
     return;
   }
-  m_player.layout(renderer, contentWidth, bodyHeight);
+  m_player.layout(renderer, contentWidth, std::max(1.0F, bodyHeight - waveInset()));
   float outline = 0.0F;
   if (m_config != nullptr) {
     const auto& shell = m_config->config().shell;
@@ -231,24 +211,14 @@ void MediaTab::doUpdate(Renderer& renderer) {
   if (!m_active) {
     return;
   }
-  syncPlayerMenu();
   m_player.update(renderer);
-}
-
-void MediaTab::syncPlayerMenu() {
-  if (m_playerMenuButton == nullptr) {
-    return;
-  }
-  m_playerBusNames.clear();
-  if (m_mpris != nullptr) {
-    for (const auto& player : m_mpris->listPlayers()) {
-      m_playerBusNames.push_back(player.busName);
+  if (m_playerMenuButton != nullptr) {
+    const auto& player = m_player.displayedPlayer();
+    const auto name = player ? playerName(*player) : i18n::tr("control-center.media.player");
+    if (m_playerMenuButton->label()->text() != name) {
+      m_playerMenuButton->setText(name);
+      PanelManager::instance().requestLayout();
     }
-  }
-  m_playerMenuButton->setEnabled(!m_playerBusNames.empty());
-  m_playerMenuButton->setVisible(!m_playerBusNames.empty());
-  if (m_playerBusNames.empty()) {
-    dismissTransientUi();
   }
 }
 
@@ -256,10 +226,6 @@ void MediaTab::toggleVisualizer() {
   m_showVisualizer = !m_showVisualizer;
   if (m_config != nullptr) {
     m_config->setOverride({"control_center", "media", "show_visualizer"}, m_showVisualizer);
-  }
-  if (m_toggleVisualizerButton != nullptr) {
-    m_toggleVisualizerButton->setGlyph(m_showVisualizer ? "chart-bar" : "chart-bar-off");
-    m_toggleVisualizerButton->setSelected(m_showVisualizer);
   }
   m_player.setVisualizerEnabled(m_showVisualizer);
 }
@@ -275,10 +241,8 @@ void MediaTab::onClose() {
   m_player.reset();
   m_active = false;
   m_rootLayout = nullptr;
-  m_toggleVisualizerButton = nullptr;
   m_playerMenuButton = nullptr;
   (void)dismissTransientUi();
-  m_playerBusNames.clear();
 }
 
 bool MediaTab::dismissTransientUi() {
@@ -286,6 +250,5 @@ bool MediaTab::dismissTransientUi() {
     return false;
   }
   m_playerMenuPopup->close();
-  PanelManager::instance().clearActivePopup();
   return true;
 }

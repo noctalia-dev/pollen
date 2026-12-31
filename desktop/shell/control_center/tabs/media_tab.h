@@ -4,8 +4,6 @@
 #include "shell/media/media_player.h"
 
 #include <memory>
-#include <string>
-#include <vector>
 
 class Button;
 class ConfigService;
@@ -26,6 +24,7 @@ public:
 
   std::unique_ptr<Flex> create() override;
   std::unique_ptr<Flex> createHeaderActions() override;
+  float waveInset() const noexcept { return m_showVisualizer ? scaled(Style::spaceLg) : 0.0F; }
   void onFrameTick(float deltaMs, Renderer& renderer) override;
   void setActive(bool active) override;
   void onClose() override;
@@ -36,12 +35,6 @@ private:
   void doUpdate(Renderer& renderer) override;
   void toggleVisualizer();
   void openPlayerMenu();
-  void syncPlayerMenu();
-
-  // Guard token for deferred callbacks that run on the next main-loop tick.
-  // Callbacks capture a weak_ptr so they can detect destruction without
-  // relying on a raw this pointer staying valid.
-  std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);
 
   MprisService* m_mpris = nullptr;
   ConfigService* m_config = nullptr;
@@ -52,8 +45,6 @@ private:
   bool m_showVisualizer = true;
 
   Flex* m_rootLayout = nullptr;
-  Button* m_toggleVisualizerButton = nullptr;
   Button* m_playerMenuButton = nullptr;
   std::unique_ptr<ContextMenuPopup> m_playerMenuPopup;
-  std::vector<std::string> m_playerBusNames;
 };

@@ -91,8 +91,11 @@ LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
     return size(wide, 13 * row);
   case TabId::Notifications:
     return size(kBaseWidth, 11.5F * row);
-  case TabId::Media:
-    return size(kBaseWidth - 2 * row, 7.25F * row);
+  case TabId::Media: {
+    auto media = size(kBaseWidth - 3 * row, 6.25F * row);
+    media.height += static_cast<const MediaTab&>(*m_tabs[tabIndex(tab)]).waveInset();
+    return media;
+  }
   case TabId::Network:
   case TabId::Bluetooth:
     return size(kConnectionsWidth, 12 * row);

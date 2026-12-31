@@ -30,6 +30,8 @@ class Slider;
 // layout, update and frame ticks, and schedules them through Host.
 class MediaPlayer {
 public:
+  enum class Presentation { Widget, Panel };
+
   struct Host {
     // Player state changed: run update() and layout().
     std::function<void()> refresh;
@@ -45,7 +47,7 @@ public:
   MediaPlayer& operator=(const MediaPlayer&) = delete;
 
   // The caller owns the returned tree and calls reset() before destroying it.
-  std::unique_ptr<Flex> create(float scale);
+  std::unique_ptr<Flex> create(float scale, Presentation presentation = Presentation::Widget);
   void reset();
 
   // Size at scale 1 that shows the artwork in full.
@@ -59,10 +61,11 @@ public:
   std::vector<Label*> labels() const;
   // Local file of the shown artwork, or empty.
   const std::string& artworkPath() const noexcept { return m_artPath; }
+  const std::optional<MprisPlayerInfo>& displayedPlayer() const noexcept { return m_lastPlayer; }
 
   void layout(Renderer& renderer, float width, float height);
   // Place the wave in the coordinates of the created root, after layout(). It rises from `bottom`, which can lie
-  // outside the root when the host lets it bleed through its padding, to the top of the controls.
+  // outside the root when the host lets it bleed through its padding.
   void placeVisualizer(float x, float bottom, float width);
   void update(Renderer& renderer);
   // Whether the wave is still moving or waiting to fade out.
@@ -121,7 +124,6 @@ private:
   controlButton(Button** out, std::string_view glyph, std::function<void(MprisService&)> action);
   void scrollOnHover(Label& label);
   void applyScale();
-  std::optional<MprisPlayerInfo> currentPlayer(Clock::time_point now);
   void showPlayer(Renderer& renderer, const MprisPlayerInfo& player, Clock::time_point now);
   void showArtwork(Renderer& renderer, const MprisPlayerInfo& player);
   void showProgress(const MprisPlayerInfo& player, Clock::time_point now);
@@ -139,6 +141,7 @@ private:
   Host m_host;
 
   float m_scale = 1.0F;
+  Presentation m_presentation = Presentation::Widget;
   bool m_vertical = false;
   bool m_active = false;
   bool m_visualizerEnabled = true;

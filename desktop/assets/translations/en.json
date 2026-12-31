@@ -395,11 +395,12 @@
       "uptime": "Up"
     },
     "media": {
-      "active-player": "Active player",
+      "follow-player": "Follow active player",
       "nothing-playing": "Nothing Playing",
       "now-playing": "Now Playing",
-      "start-playback": "Start playback in an MPRIS app",
-      "toggle-visualizer": "Toggle visualizer"
+      "player": "Player",
+      "show-visualizer": "Show visualizer",
+      "start-playback": "Start playing music or a video"
     },
     "network": {
       "check-again": "Check again",

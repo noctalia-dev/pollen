@@ -167,6 +167,8 @@ If you used `[[control_center.shortcuts]]`, add those tiles to the columns yours
 
 ## `[control_center.media]`
 
+In **Now Playing**, open the player menu in the top right to pin a specific app or choose **Follow active player** to switch automatically. The same menu lets you turn **Show visualizer** on or off.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `show_visualizer` | bool | `true` | Show the audio visualizer wave along the bottom of the media view. |
