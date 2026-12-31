@@ -20,6 +20,7 @@ Anyone curious about a fresh, good-looking desktop that works out of the box: Li
 - Idle handling: dimming, auto-lock, suspend
 - Session menu: lock, log out, suspend, reboot, shut down
 - Polkit agent
+- Pinentry: passphrase prompts for GnuPG, optional
 - Printer management (CUPS front end)
 - Desktop portal: screen sharing, screenshots, global shortcuts, input capture
 
@@ -62,15 +63,9 @@ Anyone curious about a fresh, good-looking desktop that works out of the box: Li
 - XWayland, optional at build time
 - Session restore through `xdg_session_management_v1`, asking on exit
 
-### Files
+### Apps
 
 - Luciole file manager
-
-## Maybe in scope
-
-Wanted, but only if the effort stays small.
-
-- Pinentry
 - Calculator
 
 ## Out of scope
