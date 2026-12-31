@@ -13,7 +13,6 @@ namespace umbriel {
 
   class DesktopOutput;
   class DesktopOutputs;
-  class EffectRegistry;
   class StateEvents;
   class View;
   class ViewRegistry;
@@ -24,8 +23,8 @@ namespace umbriel {
   public:
     // `captured` tells whether a live capture reads an output as a whole, which effects.screen_cast follows.
     EffectSelections(
-        const ViewRegistry& views, const DesktopOutputs& outputs, const EffectRegistry& programs,
-        const StateEvents& events, std::function<bool(const wlr_output*)> captured
+        const ViewRegistry& views, const DesktopOutputs& outputs, const StateEvents& events,
+        std::function<bool(const wlr_output*)> captured
     );
 
     EffectSelections(const EffectSelections&) = delete;
@@ -49,7 +48,6 @@ namespace umbriel {
   private:
     const ViewRegistry& m_views;
     const DesktopOutputs& m_outputs;
-    const EffectRegistry& m_programs;
     const StateEvents& m_events;
     std::function<bool(const wlr_output*)> m_captured;
     EffectSelection m_policy;
