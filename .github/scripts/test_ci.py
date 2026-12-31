@@ -50,7 +50,7 @@ class ChangesTest(unittest.TestCase):
     def test_schema_integration(self):
         pair = plan(["desktop/app/application.cpp", "settings/src/main.cpp"])
         self.assertEqual([job["component"] for job in pair["native"] if job["combined"]], ["desktop"])
-        jobs = plan(["settings/tests/desktop_schema_test.cpp", "docs/bar.md"])
+        jobs = plan(["settings/tests/desktop_live_test.cpp", "docs/bar.md"])
         self.assertTrue(jobs["website"])
         self.assertEqual(suites(jobs), {"desktop": "integration", "settings": "settings"})
         self.assertTrue(next(job for job in jobs["native"] if job["component"] == "desktop")["combined"])

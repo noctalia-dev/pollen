@@ -25,7 +25,7 @@ LINT_FILES = {
 SCHEMA_INPUTS = (
     "desktop/config/", "desktop/ipc/", "desktop/tests/ipc_config_test.cpp",
     "settings/src/backends/desktop/", "settings/src/catalog/", "settings/src/model/",
-    "settings/tests/desktop_schema_test.cpp",
+    "settings/tests/desktop_live_test.cpp",
 )
 
 

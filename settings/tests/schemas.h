@@ -2,11 +2,8 @@
 
 #include "backends/desktop/schema.h"
 #include "backends/umbriel/schema.h"
-#include "test_check.h"
 
-#include <cstdio>
-#include <fstream>
-#include <print>
+#include <nlohmann/json.hpp>
 
 namespace pollen {
   // The desktop settings these tests use. The values are examples and need not match the real defaults.
@@ -38,21 +35,32 @@ namespace pollen {
     })");
   }
 
-  // Saved from `umbriel config schema --json`.
+  // The Umbriel settings these tests use, as in the `config-schema` reply. The values are examples and need not match
+  // the real defaults. settings-umbriel-schema checks the whole catalog against the Umbriel binary.
   inline nlohmann::json umbrielSchema() {
-    std::ifstream file(POLLEN_UMBRIEL_SCHEMA);
-    TEST_CHECK(file.good());
-    return nlohmann::json::parse(file).at("options");
+    return nlohmann::json::parse(R"([
+      {"path": "animation.duration_ms", "default": 250, "min": 1, "max": 10000},
+      {"path": "animation.enabled", "default": true},
+      {"path": "appearance.title_bar.buttons", "default": ["minimize", "maximize", "close"]},
+      {"path": "input.cursor.size", "default": 24, "min": 1, "max": 512},
+      {"path": "input.mouse.scroll_factor.vertical", "min": 0.1, "max": 10.0},
+      {"path": "input.mouse.sensitivity", "default": 0.0, "min": -1.0, "max": 1.0},
+      {"path": "input.touchpad.scroll_factor.horizontal", "min": 0.1, "max": 10.0},
+      {"path": "input.touchpad.tap", "default": true},
+      {"path": "layout.gap", "default": 8, "min": 0, "max": 100},
+      {"path": "output.<name>.direct_scanout", "default": true},
+      {"path": "output.<name>.enabled", "default": true},
+      {"path": "output.<name>.scale", "min": 0.25, "max": 4.0},
+      {"path": "output.<name>.sdr_white", "default": 203.0, "min": 80.0, "max": 1000.0},
+      {"path": "window_rule[].default_scrolling_column_order", "min": -100, "max": 100},
+      {"path": "window_rule[].title_bar_button_glyph_stroke", "min": -1.0, "max": 16.0}
+    ])");
   }
 
   // Call before creating a Model.
   inline void loadDesktopSchema() { desktop::applySchema(desktopSchema()); }
   inline void loadSchemas() {
     loadDesktopSchema();
-    const auto unknown = umbriel::applySchema(umbrielSchema());
-    for (const auto& id : unknown) {
-      std::println(stderr, "{} does not match Umbriel", id);
-    }
-    TEST_CHECK(unknown.empty());
+    umbriel::applySchema(umbrielSchema());
   }
 } // namespace pollen
