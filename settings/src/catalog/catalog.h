@@ -77,9 +77,9 @@ namespace pollen {
     StringList inheritLabels;                                // Extra labels that remove the key.
     bool raw = false;                                        // Labels are written verbatim.
     WireShape shape = WireShape::Scalar;
-    bool emptyAbsent = false;            // An empty config string reads as unset.
-    bool scalarParent = false;           // The parent table may hold one number for both.
-    std::optional<int> readMin, readMax; // Accepted on read; defaults to the control range.
+    bool emptyAbsent = false;  // An empty config string reads as unset.
+    bool scalarParent = false; // The parent table may hold one number for both.
+    std::string describedBy;   // Another key that holds this value in one of its forms, and limits it.
   };
 
   // How a setting's value maps to pollen-desktop's config over pollen-desktop-ipc.
@@ -194,10 +194,9 @@ namespace pollen {
     Association association;
     std::vector<std::string_view> choiceLabelKeys;
     int minimum = 0, maximum = 100, step = 1;
-    // What the control offers when the full range is impractical. Values outside it are still shown.
-    std::optional<int> controlMinimum, controlMaximum;
     int percentMaximum = 100; // For a length: minimum and maximum are pixels.
     bool inGuiOnly = false;   // No config key of its own.
+    bool initialWhenUnset = false;
     std::string unit;
     std::vector<Condition> visibleWhen;
     std::vector<Condition> hiddenWhen;
@@ -267,15 +266,15 @@ namespace pollen {
       return std::forward<Self>(self);
     }
 
-    template <class Self> Self&& readRange(this Self&& self, int lo, int hi) {
-      self.umbriel.readMin = lo;
-      self.umbriel.readMax = hi;
+    template <class Self> Self&& describedBy(this Self&& self, std::string key) {
+      self.umbriel.describedBy = std::move(key);
       return std::forward<Self>(self);
     }
 
-    template <class Self> Self&& controlRange(this Self&& self, int lo, int hi) {
-      self.controlMinimum = lo;
-      self.controlMaximum = hi;
+    // What to show while Umbriel has no value of its own, such as one that depends on the device.
+    template <class Self> Self&& whenUnset(this Self&& self, Value value) {
+      self.initial = std::move(value);
+      self.initialWhenUnset = true;
       return std::forward<Self>(self);
     }
 

@@ -1,8 +1,8 @@
 #include "actions.h"
 #include "backends/umbriel/document.h"
 #include "core/application_identity.h"
-#include "desktop_schema.h"
 #include "i18n/i18n.h"
+#include "schemas.h"
 #include "test_check.h"
 
 #include <algorithm>
@@ -346,7 +346,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
-  loadDesktopSchema();
+  loadSchemas();
   loadActions(umbrielActions());
   environmentOverrides();
   checkKeybinds();

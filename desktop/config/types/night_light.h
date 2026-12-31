@@ -3,10 +3,13 @@
 #include <cstdint>
 
 struct NightLightConfig {
+  static constexpr std::int32_t kNightMin = 2000;
+  static constexpr std::int32_t kNightMax = 6500;
+  static constexpr std::int32_t kDayMin = 4000;
+  static constexpr std::int32_t kDayMax = 7500;
   // Day temperature must be higher than night temperature by at least this much.
-  static constexpr std::int32_t kTemperatureMin = 1000;
-  static constexpr std::int32_t kTemperatureMax = 10000;
   static constexpr std::int32_t kTemperatureGap = 100;
+  static_assert(kDayMin - kTemperatureGap >= kNightMin);
 
   bool enabled = false;
   bool force = false;

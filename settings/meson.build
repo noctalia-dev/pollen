@@ -41,6 +41,7 @@ _settings_model = static_library('settings-model',
   'src/backends/umbriel/output_codec.cpp', 'src/backends/umbriel/display_preview.cpp',
   'src/backends/umbriel/display_feedback.cpp',
   'src/backends/umbriel/rule_targets.cpp',
+  'src/backends/umbriel/schema.cpp',
   include_directories: include_directories('src'),
   dependencies: _settings_dependencies,
   cpp_args: pollen_cpp_args,
@@ -123,7 +124,10 @@ _settings_env = {'POLLEN_SETTINGS_APP_ASSETS_DIR': meson.current_source_dir() / 
 meson.add_devenv(_settings_env)
 
 if build_tests
-  _settings_test_args = pollen_cpp_args + ['-DPOLLEN_DESKTOP_SCHEMA="' + meson.current_source_dir() / 'tests/desktop_schema.json' + '"']
+  _settings_test_args = pollen_cpp_args + [
+    '-DPOLLEN_DESKTOP_SCHEMA="' + meson.current_source_dir() / 'tests/desktop_schema.json' + '"',
+    '-DPOLLEN_UMBRIEL_SCHEMA="' + meson.current_source_dir() / 'tests/umbriel_schema.json' + '"',
+  ]
   if build_desktop
     _settings_schema_client = executable('settings-desktop-schema-test', 'tests/desktop_schema_test.cpp',
       include_directories: include_directories('src', '../toolkit/tests'),

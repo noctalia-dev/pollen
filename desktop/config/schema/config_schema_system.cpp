@@ -98,37 +98,25 @@ namespace pollen::desktop::config::schema {
   }
 
   const Schema<NightLightConfig>& nightlightSchema() {
-    // Each leaves room for the gap to the other.
-    using NightLight = NightLightConfig;
-    static constexpr Range<std::int64_t> kDayRange{
-        NightLight::kTemperatureMin + NightLight::kTemperatureGap, NightLight::kTemperatureMax
-    };
-    static constexpr Range<std::int64_t> kNightRange{
-        NightLight::kTemperatureMin, NightLight::kTemperatureMax - NightLight::kTemperatureGap
-    };
+    static constexpr Range<std::int64_t> kDayRange{NightLightConfig::kDayMin, NightLightConfig::kDayMax};
+    static constexpr Range<std::int64_t> kNightRange{NightLightConfig::kNightMin, NightLightConfig::kNightMax};
     static const Schema<NightLightConfig> s = {
         field(&NightLightConfig::enabled, "enabled"),
         field(&NightLightConfig::force, "force"),
         field(&NightLightConfig::dayTemperature, "temperature_day", kDayRange),
         field(&NightLightConfig::nightTemperature, "temperature_night", kNightRange),
-        // Day must lead night by at least the gap; pull night down, bumping day up
-        // only if night would fall below the floor.
+        // Day must lead night by at least the gap; pull night down.
         finalize<NightLightConfig>([](NightLightConfig& nl, std::string_view path, Diagnostics& diag) {
           if (nl.dayTemperature - nl.nightTemperature >= NightLightConfig::kTemperatureGap) {
             return;
           }
-          const std::int32_t origDay = nl.dayTemperature;
           const std::int32_t origNight = nl.nightTemperature;
-          nl.nightTemperature = origDay - NightLightConfig::kTemperatureGap;
-          if (nl.nightTemperature < NightLightConfig::kTemperatureMin) {
-            nl.nightTemperature = NightLightConfig::kTemperatureMin;
-            nl.dayTemperature = NightLightConfig::kTemperatureMin + NightLightConfig::kTemperatureGap;
-          }
+          nl.nightTemperature = nl.dayTemperature - NightLightConfig::kTemperatureGap;
           diag.warn(
               std::string(path),
               std::format(
-                  "temperatures must satisfy day > night (day={}K night={}K); adjusted to day={}K night={}K", origDay,
-                  origNight, nl.dayTemperature, nl.nightTemperature
+                  "temperatures must satisfy day > night (day={}K night={}K); adjusted to night={}K", nl.dayTemperature,
+                  origNight, nl.nightTemperature
               )
           );
         }),

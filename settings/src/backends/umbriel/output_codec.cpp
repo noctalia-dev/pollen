@@ -85,14 +85,15 @@ namespace pollen::umbriel {
       if (value.is_null()) {
         return {};
       }
+      const auto& count = setting("output.workspaces.count");
       if (value.is_number_integer()) {
-        if (value < 1 || value > 64) {
+        if (value < count.minimum || value > count.maximum) {
           return std::unexpected("Invalid workspace count");
         }
         fields["output.workspaces"] = "Fixed count";
-        fields["output.workspaces.count"] = value.get<int>();
+        fields[count.id] = value.get<int>();
       } else if (value.is_array()) {
-        if (value.empty() || value.size() > 64) {
+        if (value.empty() || value.size() > static_cast<std::size_t>(count.maximum)) {
           return std::unexpected("Invalid workspace count");
         }
         StringList names;

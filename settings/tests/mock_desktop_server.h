@@ -1,10 +1,10 @@
 #pragma once
 
 #include "backends/config_document.h"
-#include "desktop_schema.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/community_templates_json.h"
 #include "pollen-desktop-ipc/settings_schema.h"
+#include "schemas.h"
 #include "test_check.h"
 
 #include <atomic>

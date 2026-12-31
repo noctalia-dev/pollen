@@ -68,17 +68,17 @@ namespace pollen {
 
   namespace {
     using namespace fields;
-    constexpr auto desktop = O::Shell;
+    constexpr auto desktop = Owner::Shell;
 
     void appearance(std::vector<Setting>& out) {
-      DesktopSection theme{out, desktop, "appearance", "color-style", "theme."};
+      Section theme{out, desktop, "appearance", "color-style", "theme."};
       theme.segments("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"})
           .effect(Effect::Theme)
           .desktopToken("Follow apps", "follow")
           .desktopToken("Dark", "dark")
           .desktopToken("Light", "light")
           .desktopToken("Automatic", "auto");
-      DesktopSection styles{out, desktop, "templates", "app-styles", "theme."};
+      Section styles{out, desktop, "templates", "app-styles", "theme."};
       styles.select(pollen::desktop::ipc::gtk::key, {""})
           .labels(ChoiceSource::GtkThemes)
           .effect(Effect::Rebuild)
@@ -91,7 +91,7 @@ namespace pollen {
           .labels(ChoiceSource::QtColorSchemes)
           .effect(Effect::Rebuild)
           .keywords = "kde kcolorscheme qt palette";
-      DesktopSection templates{out, desktop, "templates", "builtin-templates", "theme.templates."};
+      Section templates{out, desktop, "templates", "builtin-templates", "theme.templates."};
       templates.flag("enable_builtin_templates");
       templates.checks("builtin_ids", {}).showWhen("theme.templates.enable_builtin_templates");
       templates.group = "community-templates";
@@ -100,11 +100,11 @@ namespace pollen {
       templates.checks("reload_approvals", {}).unlisted();
       const StringList transitions{"Fade",   "Wipe",  "Disc",    "Stripes", "Zoom", "Honeycomb",
                                    "Vortex", "Pixel", "Diamond", "Golden",  "Melt", "CRT"};
-      DesktopSection{out, desktop, "wallpaper", "transitions", "wallpaper."}.checks("transition", transitions);
+      Section{out, desktop, "wallpaper", "transitions", "wallpaper."}.checks("transition", transitions);
     }
 
     void launcherSettings(std::vector<Setting>& out) {
-      DesktopSection launcher{out, desktop, "launcher", "launcher", "shell.launcher."};
+      Section launcher{out, desktop, "launcher", "launcher", "shell.launcher."};
       launcher.segments("layout", enumChoices(pollen::desktop::ipc::kLauncherLayouts));
       launcher.select("default_view", enumChoices(pollen::desktop::ipc::kLauncherDefaultViews))
           .showWhen("shell.launcher.layout", std::string("full"));
@@ -122,7 +122,7 @@ namespace pollen {
           .desktopToken("Ctrl+V", "ctrl_v")
           .desktopToken("Ctrl+Shift+V", "ctrl_shift_v")
           .desktopToken("Shift+Insert", "shift_insert");
-      DesktopSection clipboard{out, desktop, "clipboard", "clipboard", "shell."};
+      Section clipboard{out, desktop, "clipboard", "clipboard", "shell."};
       clipboard.select("clipboard_auto_paste", paste)
           .showWhen("shell.clipboard_enabled")
           .desktopToken("Automatic", "auto")
@@ -133,11 +133,11 @@ namespace pollen {
     }
 
     void panels(std::vector<Setting>& out) {
-      DesktopSection backdrop{out, desktop, "panels", "backdrop", "backdrop."};
+      Section backdrop{out, desktop, "panels", "backdrop", "backdrop."};
       backdrop.flag("enabled");
       backdrop.percent("tint_intensity").showWhen("backdrop.enabled").desktopPercent();
       for (const auto& info : panelInfos) {
-        DesktopSection panel{out, desktop, "panels", std::string(info.group)};
+        Section panel{out, desktop, "panels", std::string(info.group)};
         panel.segments(info.placement(), {"Floating", "Attached"}).desktopChoices().unlisted();
         panel
             .select(
@@ -150,17 +150,17 @@ namespace pollen {
             .unlisted();
         panel.flag(info.nearClick()).unlisted();
       }
-      DesktopSection center{out, desktop, "control-center", "control-center", "control_center."};
+      Section center{out, desktop, "control-center", "control-center", "control_center."};
       namespace home = pollen::desktop::ipc::control_center;
       center.items(home::kHomeLeft).effect(Effect::Rebuild).keywords = "left right home_right";
       center.items(home::kHomeRight).unlisted();
-      DesktopSection shot{out, desktop, "screenshots", "capture", "shell.screenshot."};
+      Section shot{out, desktop, "screenshots", "capture", "shell.screenshot."};
       shot.select("format", {"PNG", "JPEG", "WebP", "JPEG XL"})
           .desktopToken("PNG", "png")
           .desktopToken("JPEG", "jpeg")
           .desktopToken("WebP", "webp")
           .desktopToken("JPEG XL", "jxl");
-      DesktopSection audio{out, desktop, "sound", "desktop-sounds", "audio."};
+      Section audio{out, desktop, "sound", "desktop-sounds", "audio."};
       StringList themes{"freedesktop"};
       for (const auto& [id, name] : soundThemes()) {
         if (id != "freedesktop") {
@@ -168,7 +168,7 @@ namespace pollen {
         }
       }
       audio.select("sound_theme", std::move(themes)).labels(ChoiceSource::SoundThemes).showWhen("audio.enable_sounds");
-      DesktopSection plugins{out, desktop, "plugin-sources", "sources-updates", "plugins."};
+      Section plugins{out, desktop, "plugin-sources", "sources-updates", "plugins."};
       plugins.select("auto_update", {"All sources", "Official only", "Off"})
           .desktopToken("All sources", "all")
           .desktopToken("Official only", "official")
@@ -181,7 +181,7 @@ namespace pollen {
 
     void recordingSettings(std::vector<Setting>& out) {
       namespace rec = pollen::desktop::ipc::recording;
-      DesktopSection section{out, desktop, rec::page, "capture", std::string("shell.") + rec::section + "."};
+      Section section{out, desktop, rec::page, "capture", std::string("shell.") + rec::section + "."};
       auto select = [&](const char* key, const auto& options) -> Setting& {
         auto& field = section.select(key, enumChoices(options));
         for (const auto& option : options) {
@@ -231,25 +231,25 @@ namespace pollen {
 
     void calendarSettings(std::vector<Setting>& out) {
       constexpr auto pageId = pollen::desktop::ipc::calendar::page;
-      DesktopSection sync{out, desktop, pageId, "calendar", "calendar."};
+      Section sync{out, desktop, pageId, "calendar", "calendar."};
       sync.flag("enabled").asEssential().keywords = "sync";
       sync.slider("refresh_minutes", 5, " min");
       sync.flag("dedupe_events");
-      DesktopSection reminders{out, desktop, pageId, "calendar-reminders", "calendar.reminders."};
+      Section reminders{out, desktop, pageId, "calendar-reminders", "calendar.reminders."};
       reminders.flag("enabled").asEssential();
       reminders.visibleWhen = {Condition::whenTrue("calendar.reminders.enabled")};
       reminders.flag("use_event_reminders");
       reminders.slider("default_lead_minutes", 5, " min");
       reminders.text("all_day_digest_time");
-      DesktopSection display{out, desktop, pageId, "calendar-display", "control_center.calendar."};
+      Section display{out, desktop, pageId, "calendar-display", "control_center.calendar."};
       display.flag("show_week_numbers");
     }
 
     void session(std::vector<Setting>& out) {
-      Section lid{out, O::Compositor, "startup", "laptop-lid", "events."};
+      Section lid{out, Owner::Compositor, "startup", "laptop-lid", "events."};
       lid.text("lid_close");
       lid.text("lid_open");
-      DesktopSection session{out, desktop, "power", "session-panel", "shell.session."};
+      Section session{out, desktop, "power", "session-panel", "shell.session."};
       session
           .items(
               "actions",
@@ -259,10 +259,9 @@ namespace pollen {
           .desktopToken("Restart", "reboot")
           .desktopToken("Restart to firmware", "reboot_uefi")
           .desktopToken("Shut down", "shutdown");
-      DesktopSection idle{out, desktop, "power", "when-idle", "idle.behavior."};
+      Section idle{out, desktop, "power", "when-idle", "idle.behavior."};
       idle.flag("lock-and-suspend.enabled").asEssential();
       idle.number("lock-and-suspend.timeout", " min")
-          .controlRange(1, 120)
           .showWhen("idle.behavior.lock-and-suspend.enabled")
           .desktopMinutes()
           .asEssential();
@@ -271,7 +270,7 @@ namespace pollen {
 
   void addPaletteSettings(std::vector<Setting>& out) {
     using namespace fields;
-    DesktopSection theme{out, O::Shell, "appearance", "color-style", "theme."};
+    Section theme{out, Owner::Shell, "appearance", "color-style", "theme."};
     theme.segments("mode", {"Dark", "Light", "Automatic"})
         .asEssential()
         .effect(Effect::Theme)
@@ -317,7 +316,7 @@ namespace pollen {
   namespace {
     Setting showOn(const std::string& prefix, std::string group) {
       return fields::toggle(
-                 prefix + "follow_focused_output", "notifications", std::move(group), O::Shell,
+                 prefix + "follow_focused_output", "notifications", std::move(group), Owner::Shell,
                  "all active focused selected monitor output screen"
       )
           .orDisplaysIn(prefix + "monitors");
@@ -325,7 +324,7 @@ namespace pollen {
 
     Setting shownDisplays(const std::string& prefix, std::string group) {
       const auto monitors = prefix + "monitors";
-      Setting field{monitors, "notifications", std::move(group), O::Shell, Control::MultiSelect, StringList{}};
+      Setting field{monitors, "notifications", std::move(group), Owner::Shell, Control::MultiSelect, StringList{}};
       field.keywords = "monitor output screen";
       field.enabledWhen = {Condition::equal(prefix + "follow_focused_output", false)};
       return std::move(field)
@@ -338,45 +337,47 @@ namespace pollen {
     void notificationSettings(std::vector<Setting>& out) {
       using namespace fields;
       const auto indicator = [](const char* kind) {
-        return toggle(std::string("osd.kinds.") + kind, "notifications", "osd", O::Shell, "indicator osd")
+        return toggle(std::string("osd.kinds.") + kind, "notifications", "osd", Owner::Shell, "indicator osd")
             .shareRow("settings.controls.indicators");
       };
       out.insert(
           out.end(),
           {
               choice(
-                  "notification.position", "notifications", "alerts", O::Shell,
+                  "notification.position", "notifications", "alerts", Owner::Shell,
                   {"Top right", "Top left", "Top center", "Bottom right", "Bottom left", "Bottom center"}
               )
                   .desktopChoices()
                   .asEssential(),
-              Setting(kNotificationFilters, "notifications", "alerts", O::Shell, Control::List, NotificationFilters{})
+              Setting(
+                  kNotificationFilters, "notifications", "alerts", Owner::Shell, Control::List, NotificationFilters{}
+              )
                   .guiOnly()
                   .effect(Effect::Rebuild)
                   .asEssential(),
               showOn("notification.", "alerts"),
               shownDisplays("notification.", "alerts"),
-              range("notification.scale", "notifications", "alerts", O::Shell, 5, "%").desktopPercent(),
-              stepper("notification.max_visible", "notifications", "alerts", O::Shell, 1, ""),
-              toggle("notification.show_app_name", "notifications", "alerts", O::Shell),
-              toggle("notification.show_actions", "notifications", "alerts", O::Shell),
-              toggle("notification.enable_daemon", "notifications", "alerts", O::Shell),
+              range("notification.scale", "notifications", "alerts", Owner::Shell, 5, "%").desktopPercent(),
+              stepper("notification.max_visible", "notifications", "alerts", Owner::Shell, 1, ""),
+              toggle("notification.show_app_name", "notifications", "alerts", Owner::Shell),
+              toggle("notification.show_actions", "notifications", "alerts", Owner::Shell),
+              toggle("notification.enable_daemon", "notifications", "alerts", Owner::Shell),
 
-              toggle("notification.group_by_app", "notifications", "history", O::Shell),
-              toggle("notification.keep_dismissed_in_history", "notifications", "history", O::Shell),
-              stepper("notification.history_retention_hours", "notifications", "history", O::Shell, 1, "h"),
+              toggle("notification.group_by_app", "notifications", "history", Owner::Shell),
+              toggle("notification.keep_dismissed_in_history", "notifications", "history", Owner::Shell),
+              stepper("notification.history_retention_hours", "notifications", "history", Owner::Shell, 1, "h"),
 
-              toggle("osd.enabled", "notifications", "osd", O::Shell),
+              toggle("osd.enabled", "notifications", "osd", Owner::Shell),
               choice(
-                  "osd.position", "notifications", "osd", O::Shell,
+                  "osd.position", "notifications", "osd", Owner::Shell,
                   {"Top Right", "Top Left", "Top Center", "Bottom Right", "Bottom Left", "Bottom Center",
                    "Center Right", "Center Left", "Center"}
               )
                   .desktopChoices(),
               showOn("osd.", "osd"),
               shownDisplays("osd.", "osd"),
-              range("osd.scale", "notifications", "osd", O::Shell, 5, "%").desktopPercent(),
-              stepper("osd.hide_delay_ms", "notifications", "osd", O::Shell, 50, "ms"),
+              range("osd.scale", "notifications", "osd", Owner::Shell, 5, "%").desktopPercent(),
+              stepper("osd.hide_delay_ms", "notifications", "osd", Owner::Shell, 50, "ms"),
               indicator("volume"),
               indicator("brightness"),
               indicator("media"),
@@ -393,106 +394,108 @@ namespace pollen {
     launcherSettings(out);
     notificationSettings(out);
     namespace keys = pollen::desktop::ipc::keybinds;
-    DesktopSection shortcuts{out, O::Shell, "keybinds", "desktop-shortcuts", "keybinds."};
+    Section shortcuts{out, Owner::Shell, "keybinds", "desktop-shortcuts", "keybinds."};
     for (const auto& entry : keys::actions) {
       shortcuts.items(std::string(entry.key)).unlisted().shape(WireShape::StringOrList).effect(Effect::Rebuild);
     }
     out.insert(
         out.end(),
         {
-            toggle("theme.sync_color_scheme", "appearance", "color-style", O::Shell),
-            colorPicker("shell.app_icon_color", "appearance", "interface", O::Shell),
-            choice("shell.icon_theme", "appearance", "interface", O::Shell, {""})
+            toggle("theme.sync_color_scheme", "appearance", "color-style", Owner::Shell),
+            colorPicker("shell.app_icon_color", "appearance", "interface", Owner::Shell),
+            choice("shell.icon_theme", "appearance", "interface", Owner::Shell, {""})
                 .labels(ChoiceSource::IconThemes)
                 .effect(Effect::Rebuild)
                 .asEssential(),
-            toggle("shell.settings_always_expanded", "appearance", "interface", O::Shell)
+            toggle("shell.settings_always_expanded", "appearance", "interface", Owner::Shell)
                 .effect(Effect::Rebuild)
                 .asEssential(),
-            toggle("shell.button_borders", "appearance", "borders", O::Shell).effect(Effect::Theme),
-            toggle("shell.input_borders", "appearance", "borders", O::Shell).effect(Effect::Theme),
-            toggle("shell.popup_borders", "appearance", "borders", O::Shell).effect(Effect::Theme),
-            toggle("shell.card_borders", "appearance", "borders", O::Shell).effect(Effect::Theme),
-            toggle("shell.popup_shadows", "appearance", "borders", O::Shell).effect(Effect::Theme),
-            colorPicker("wallpaper.fill_color", "wallpaper", "background", O::Shell),
-            entry("wallpaper.directory", "wallpaper", "wallpaper-details", O::Shell).withPath(PathKind::Directory),
-            entry("wallpaper.directory_light", "wallpaper", "wallpaper-details", O::Shell)
+            toggle("shell.button_borders", "appearance", "borders", Owner::Shell).effect(Effect::Theme),
+            toggle("shell.input_borders", "appearance", "borders", Owner::Shell).effect(Effect::Theme),
+            toggle("shell.popup_borders", "appearance", "borders", Owner::Shell).effect(Effect::Theme),
+            toggle("shell.card_borders", "appearance", "borders", Owner::Shell).effect(Effect::Theme),
+            toggle("shell.popup_shadows", "appearance", "borders", Owner::Shell).effect(Effect::Theme),
+            colorPicker("wallpaper.fill_color", "wallpaper", "background", Owner::Shell),
+            entry("wallpaper.directory", "wallpaper", "wallpaper-details", Owner::Shell).withPath(PathKind::Directory),
+            entry("wallpaper.directory_light", "wallpaper", "wallpaper-details", Owner::Shell)
                 .withPath(PathKind::Directory),
-            entry("wallpaper.directory_dark", "wallpaper", "wallpaper-details", O::Shell).withPath(PathKind::Directory),
-            toggle("wallpaper.per_monitor_directories", "wallpaper", "wallpaper-details", O::Shell),
-            toggle("wallpaper.automation.recursive", "wallpaper", "wallpaper-details", O::Shell),
-            toggle("shell.umbriel_overview_type_to_launch_enabled", "overview", "workspace-overview", O::Shell),
-            toggle("shell.screen_corners.enabled", "appearance", "screen-corners", O::Shell),
-            range("shell.screen_corners.size", "appearance", "screen-corners", O::Shell, 1, ""),
-            toggle("shell.launcher.app_grid", "launcher", "launcher", O::Shell),
-            toggle("shell.launcher.compact", "launcher", "launcher", O::Shell),
-            toggle("shell.launcher.show_app_actions", "launcher", "launcher", O::Shell),
-            toggle("shell.launcher.fetch_exchange_rates", "launcher", "launcher", O::Shell),
-            toggle("shell.launcher.sort_by_usage", "launcher", "launcher", O::Shell),
-            list("shell.launcher.pinned", "launcher", "launcher", O::Shell).labels(ChoiceSource::Applications),
-            entry("shell.date_format", kRegionTimePage, "date-time", O::Shell),
-            toggle("location.auto_locate", "general", "location", O::Shell).asEssential(),
-            entry("location.address", "general", "location", O::Shell).asEssential(),
-            toggle("location.custom_schedule", "general", "location", O::Shell),
-            entry("location.sunrise", "general", "location", O::Shell),
-            entry("location.sunset", "general", "location", O::Shell),
-            toggle("weather.enabled", "general", "weather", O::Shell),
-            toggle("brightness.enable_scheduled_brightness", "nightlight", "brightness", O::Shell),
-            range("brightness.scheduled_day_brightness", "nightlight", "brightness", O::Shell, 1, "%").desktopPercent(),
-            range("brightness.scheduled_night_brightness", "nightlight", "brightness", O::Shell, 1, "%")
+            entry("wallpaper.directory_dark", "wallpaper", "wallpaper-details", Owner::Shell)
+                .withPath(PathKind::Directory),
+            toggle("wallpaper.per_monitor_directories", "wallpaper", "wallpaper-details", Owner::Shell),
+            toggle("wallpaper.automation.recursive", "wallpaper", "wallpaper-details", Owner::Shell),
+            toggle("shell.umbriel_overview_type_to_launch_enabled", "overview", "workspace-overview", Owner::Shell),
+            toggle("shell.screen_corners.enabled", "appearance", "screen-corners", Owner::Shell),
+            range("shell.screen_corners.size", "appearance", "screen-corners", Owner::Shell, 1, ""),
+            toggle("shell.launcher.app_grid", "launcher", "launcher", Owner::Shell),
+            toggle("shell.launcher.compact", "launcher", "launcher", Owner::Shell),
+            toggle("shell.launcher.show_app_actions", "launcher", "launcher", Owner::Shell),
+            toggle("shell.launcher.fetch_exchange_rates", "launcher", "launcher", Owner::Shell),
+            toggle("shell.launcher.sort_by_usage", "launcher", "launcher", Owner::Shell),
+            list("shell.launcher.pinned", "launcher", "launcher", Owner::Shell).labels(ChoiceSource::Applications),
+            entry("shell.date_format", kRegionTimePage, "date-time", Owner::Shell),
+            toggle("location.auto_locate", "general", "location", Owner::Shell).asEssential(),
+            entry("location.address", "general", "location", Owner::Shell).asEssential(),
+            toggle("location.custom_schedule", "general", "location", Owner::Shell),
+            entry("location.sunrise", "general", "location", Owner::Shell),
+            entry("location.sunset", "general", "location", Owner::Shell),
+            toggle("weather.enabled", "general", "weather", Owner::Shell),
+            toggle("brightness.enable_scheduled_brightness", "nightlight", "brightness", Owner::Shell),
+            range("brightness.scheduled_day_brightness", "nightlight", "brightness", Owner::Shell, 1, "%")
                 .desktopPercent(),
-            range("shell.material.background_opacity", "shared-appearance", "shell-material", O::Shell, 1, "%")
+            range("brightness.scheduled_night_brightness", "nightlight", "brightness", Owner::Shell, 1, "%")
+                .desktopPercent(),
+            range("shell.material.background_opacity", "shared-appearance", "shell-material", Owner::Shell, 1, "%")
                 .desktopPercent()
                 .asEssential(),
-            toggle("shell.material.compositor_blur", "shared-appearance", "shell-material", O::Shell).asEssential(),
-            toggle("shell.material.shadow", "shared-appearance", "shell-material", O::Shell).asEssential(),
-            colorPicker("shell.material.outline", "shared-appearance", "shell-material", O::Shell).asEssential(),
-            range("shell.material.outline_width", "shared-appearance", "shell-material", O::Shell, 5, " × 0.1 px")
+            toggle("shell.material.compositor_blur", "shared-appearance", "shell-material", Owner::Shell).asEssential(),
+            toggle("shell.material.shadow", "shared-appearance", "shell-material", Owner::Shell).asEssential(),
+            colorPicker("shell.material.outline", "shared-appearance", "shell-material", Owner::Shell).asEssential(),
+            range("shell.material.outline_width", "shared-appearance", "shell-material", Owner::Shell, 5, " × 0.1 px")
                 .desktopTenths()
                 .asEssential(),
             segmented(
-                "shell.panel.transparency_mode", "panels", "floating-panels", O::Shell, {"Solid", "Soft", "Glass"}
+                "shell.panel.transparency_mode", "panels", "floating-panels", Owner::Shell, {"Solid", "Soft", "Glass"}
             )
                 .desktopToken("Solid", "solid")
                 .desktopToken("Soft", "soft")
                 .desktopToken("Glass", "glass"),
-            toggle("shell.panel.borders", "panels", "floating-panels", O::Shell),
-            toggle("shell.panel.shadow", "panels", "floating-panels", O::Shell),
-            range("shell.screen_frame.thickness", "screen-frame", "screen-frame", O::Shell, 1, " px").asEssential(),
-            range("shell.screen_frame.radius", "screen-frame", "screen-frame", O::Shell, 1, " px").asEssential(),
-            toggle("shell.session.grid", "power", "session-panel", O::Shell),
-            toggle("shell.session.show_shortcuts", "power", "session-panel", O::Shell),
-            stepper("idle.pre_action_fade_seconds", "power", "when-idle", O::Shell, 1, "s"),
-            toggle("audio.enable_volume_sounds", "sound", "desktop-sounds", O::Shell),
-            toggle("audio.enable_notification_sounds", "sound", "desktop-sounds", O::Shell),
-            toggle("audio.enable_power_sounds", "sound", "desktop-sounds", O::Shell),
-            toggle("audio.enable_screenshot_sounds", "sound", "desktop-sounds", O::Shell),
-            toggle("audio.enable_overdrive", "sound", "volume-limit", O::Shell).effect(Effect::Rebuild).unlisted(),
+            toggle("shell.panel.borders", "panels", "floating-panels", Owner::Shell),
+            toggle("shell.panel.shadow", "panels", "floating-panels", Owner::Shell),
+            range("shell.screen_frame.thickness", "screen-frame", "screen-frame", Owner::Shell, 1, " px").asEssential(),
+            range("shell.screen_frame.radius", "screen-frame", "screen-frame", Owner::Shell, 1, " px").asEssential(),
+            toggle("shell.session.grid", "power", "session-panel", Owner::Shell),
+            toggle("shell.session.show_shortcuts", "power", "session-panel", Owner::Shell),
+            stepper("idle.pre_action_fade_seconds", "power", "when-idle", Owner::Shell, 1, "s"),
+            toggle("audio.enable_volume_sounds", "sound", "desktop-sounds", Owner::Shell),
+            toggle("audio.enable_notification_sounds", "sound", "desktop-sounds", Owner::Shell),
+            toggle("audio.enable_power_sounds", "sound", "desktop-sounds", Owner::Shell),
+            toggle("audio.enable_screenshot_sounds", "sound", "desktop-sounds", Owner::Shell),
+            toggle("audio.enable_overdrive", "sound", "volume-limit", Owner::Shell).effect(Effect::Rebuild).unlisted(),
             list(
-                "shell.mpris.blacklist", "sound", "media-controls", O::Shell,
+                "shell.mpris.blacklist", "sound", "media-controls", Owner::Shell,
                 "mpris blacklist ignore exclude now playing music"
             )
                 .labels(ChoiceSource::Applications),
-            range("brightness.minimum_brightness", "nightlight", "brightness", O::Shell, 1, "%").desktopPercent(),
-            toggle("brightness.sync_all_monitors", "nightlight", "brightness", O::Shell),
-            entry("shell.avatar_path", "profile", "picture", O::Shell)
+            range("brightness.minimum_brightness", "nightlight", "brightness", Owner::Shell, 1, "%").desktopPercent(),
+            toggle("brightness.sync_all_monitors", "nightlight", "brightness", Owner::Shell),
+            entry("shell.avatar_path", "profile", "picture", Owner::Shell)
                 .effect(Effect::Chrome)
                 .withPath(PathKind::Image, "/var/lib/AccountsService/icons"),
-            toggle("shell.clipboard_confirm_clear_history", "clipboard", "clipboard", O::Shell),
-            toggle("shell.screenshot.freeze_screen", "screenshots", "capture", O::Shell),
-            toggle("shell.screenshot.confirm_region", "screenshots", "capture-area", O::Shell),
-            toggle("shell.screenshot.remember_last_region", "screenshots", "capture-area", O::Shell),
+            toggle("shell.clipboard_confirm_clear_history", "clipboard", "clipboard", Owner::Shell),
+            toggle("shell.screenshot.freeze_screen", "screenshots", "capture", Owner::Shell),
+            toggle("shell.screenshot.confirm_region", "screenshots", "capture-area", Owner::Shell),
+            toggle("shell.screenshot.remember_last_region", "screenshots", "capture-area", Owner::Shell),
             choice(
-                "shell.screenshot.region_modifier", "screenshots", "capture-area", O::Shell,
+                "shell.screenshot.region_modifier", "screenshots", "capture-area", Owner::Shell,
                 enumChoices(pollen::desktop::ipc::kScreenshotRegionModifiers)
             ),
-            toggle("shell.screenshot.show_cursor", "screenshots", "capture", O::Shell),
-            toggle("shell.screenshot.annotate", "screenshots", "capture", O::Shell),
-            toggle("shell.screenshot.copy_to_clipboard", "screenshots", "capture", O::Shell).asEssential(),
-            toggle("shell.screenshot.save_to_file", "screenshots", "capture", O::Shell).asEssential(),
-            entry("shell.screenshot.directory", "screenshots", "capture", O::Shell).withPath(PathKind::Directory),
-            range("shell.screenshot.quality", "screenshots", "capture", O::Shell, 1, ""),
-            range("battery.warning_threshold", "power", "battery", O::Shell, 1, ""),
+            toggle("shell.screenshot.show_cursor", "screenshots", "capture", Owner::Shell),
+            toggle("shell.screenshot.annotate", "screenshots", "capture", Owner::Shell),
+            toggle("shell.screenshot.copy_to_clipboard", "screenshots", "capture", Owner::Shell).asEssential(),
+            toggle("shell.screenshot.save_to_file", "screenshots", "capture", Owner::Shell).asEssential(),
+            entry("shell.screenshot.directory", "screenshots", "capture", Owner::Shell).withPath(PathKind::Directory),
+            range("shell.screenshot.quality", "screenshots", "capture", Owner::Shell, 1, ""),
+            range("battery.warning_threshold", "power", "battery", Owner::Shell, 1, ""),
         }
     );
     appearance(out);

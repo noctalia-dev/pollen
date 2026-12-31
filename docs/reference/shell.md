@@ -73,7 +73,7 @@ Choosing an icon theme in **Appearance** also sets the account preference for co
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `enabled` | bool | `true` | `false` disables all animated transitions. |
-| `speed` | float | `1.0` | Animation speed multiplier. Use `0.5` for half speed or `2` for double speed. |
+| `speed` | float | `1.0` | Animation speed multiplier, 0.1 to 2.0. Use `0.5` for half speed or `2` for double speed. |
 
 ## `[shell.font]`
 

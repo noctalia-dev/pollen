@@ -1,6 +1,7 @@
 #include "backends/umbriel/store.h"
 
 #include "backends/umbriel/document.h"
+#include "backends/umbriel/schema.h"
 #include "core/log.h"
 #include "umbriel-ipc/client.h"
 
@@ -55,6 +56,21 @@ namespace pollen::umbriel {
         return result;
       }
       return readOutputs(model, saved, base, outputs);
+    }
+
+    // First: values are read against it. It cannot change while this Umbriel runs, and Settings ends with it.
+    Result readSchema(const std::string& socket) {
+      if (schemaLoaded()) {
+        return {};
+      }
+      const auto options = ipc::configSchema(socket, deadline());
+      if (!options) {
+        return std::unexpected("Umbriel does not describe its settings: " + options.error());
+      }
+      for (const auto& id : applySchema(*options)) {
+        logWarn("Setting {} does not match Umbriel", id);
+      }
+      return {};
     }
 
     void readActions(const std::string& socket) {
@@ -194,6 +210,9 @@ namespace pollen::umbriel {
     auto candidate = model;
     const auto& monitors = snapshot.monitors ? *snapshot.monitors : model.monitors();
     try {
+      if (auto result = readSchema(snapshot.socket); !result) {
+        return result;
+      }
       if (auto result = populate(candidate, base, layers.at("overrides"), path.is_string(), monitors); !result) {
         return result;
       }

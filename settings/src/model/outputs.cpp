@@ -137,7 +137,8 @@ namespace pollen {
       }
       if (field.id == "output.workspaces.names") {
         const auto& names = std::get<StringList>(value);
-        if (names.size() > 64 || std::ranges::any_of(names, &std::string::empty)) {
+        if (names.size() > static_cast<std::size_t>(setting("output.workspaces.count").maximum)
+            || std::ranges::any_of(names, &std::string::empty)) {
           return false;
         }
         std::set<std::string> seen(names.begin(), names.end());

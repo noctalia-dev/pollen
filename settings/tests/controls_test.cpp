@@ -3,7 +3,6 @@
 #include "core/application_identity.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
-#include "desktop_schema.h"
 #include "dialogs/dialogs.h"
 #include "features/apps/startup_view.h"
 #include "features/environment/view.h"
@@ -14,6 +13,7 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/text/font_family.h"
+#include "schemas.h"
 #include "test_check.h"
 #include "ui/controls/drag_source.h"
 #include "ui/controls/drop_zone.h"
@@ -573,21 +573,6 @@ namespace {
     TEST_CHECK(model.get(zoom) == Value{175});
     submit(scale, "205");
     TEST_CHECK(scale.invalid() && model.get(zoom) == Value{175});
-
-    // The track covers less than the desktop accepts, but never hides or refuses a valid value.
-    const auto& ui = setting("accessibility.ui_scale");
-    TEST_CHECK(model.state.load(ui.id, 0.5, {}));
-    auto scaling = parts::sliderControl(model, ui, true, [] {});
-    auto& typed = child<Input>(*scaling, 1);
-    TEST_CHECK(typed.value() == "50");
-    submit(typed, "250");
-    const auto& track = child<Slider>(*scaling, 0);
-    TEST_CHECK(model.get(ui) == Value{250} && typed.value() == "250");
-    TEST_CHECK(track.minValue() == 75 && track.maxValue() == 175 && track.value() == 175);
-    submit(typed, "251");
-    TEST_CHECK(typed.invalid() && model.get(ui) == Value{250});
-    submit(typed, "175");
-    TEST_CHECK(model.get(ui) == Value{175} && track.value() == 175);
   }
 
   void registeredSliders() {
@@ -715,7 +700,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
-  loadDesktopSchema();
+  loadSchemas();
   Model schema;
   desktop::loadWidgetCatalog(schema, desktop::Json::parse(R"([
     {"type":"dock","fields":[

@@ -79,9 +79,9 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `margin_edge` | int | `0` | Distance from the nearest screen edge. |
 | `margin_ends` | int or string | `100` | Space at each end in logical pixels or a percentage such as `"10%"`. Each end is limited to 49% of the display width, or height for vertical bars. |
 | `margin_opposite_edge` | int | `0` | Extra reserved space on the inward side of the bar. |
-| `padding` | int | `14` | Main-axis padding from the bar ends to the start and end sections. |
+| `padding` | int | `14` | Main-axis padding from the bar ends to the start and end sections, 0 to 80. |
 | `position` | string | `"top"` | `top`, `bottom`, `left` or `right`. |
-| `radius` | int | `12` | Base radius for all corners, scaled by the interface rounding setting. |
+| `radius` | int | `12` | Base radius for all corners, 0 to 80, scaled by the interface rounding setting. |
 | `radius_bottom_left` | int | `12` | Radius of the bottom left corner. |
 | `radius_bottom_right` | int | `12` | Radius of the bottom right corner. |
 | `radius_top_left` | int | `12` | Radius of the top left corner. |
@@ -91,8 +91,8 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `show_on_workspace_switch` | bool | `true` | Briefly show the bar when switching workspaces. |
 | `show_tooltip` | bool | `true` | Show hover tooltips for widgets on this bar. |
 | `start` | string array | `["launcher", "wallpaper", "workspaces"]` | Ordered list of widgets in the start area. |
-| `thickness` | int | `34` | Bar size across its axis (height for horizontal, width for vertical), not counting the [outline](shell.md#shell-material). |
-| `widget_spacing` | int | `6` | Gap between widgets within a section. |
+| `thickness` | int | `34` | Bar size across its axis (height for horizontal, width for vertical), 10 to 120, not counting the [outline](shell.md#shell-material). |
+| `widget_spacing` | int | `6` | Gap between widgets within a section, 0 to 32. |
 
 ## `[bar.<name>.widget_background]`
 

@@ -3,8 +3,6 @@
 #include "ui/builders.h"
 #include "util/string_utils.h"
 
-#include <algorithm>
-#include <cmath>
 #include <format>
 
 namespace ui {
@@ -56,17 +54,14 @@ namespace ui {
       box->setSubmitOnFocusLoss(submitOnBlur);
       box->setValue(format(value));
     };
-    const auto moved = [sync, write = props.write](double value) {
+    thumb->setOnValueChanged([sync, write = props.write](double value) {
       if (write(value)) {
         sync(value);
       }
-    };
-    thumb->setOnValueChanged(moved);
-    box->setOnSubmit([box = box.get(), moved, step = props.step, thumb = thumb.get(), format, sync,
-                      read = std::move(props.read), write = std::move(props.write),
-                      onCommit = std::move(props.onCommit), lowest = props.typedMinimum.value_or(props.minValue),
-                      highest = props.typedMaximum.value_or(props.maxValue), scale = props.unitsPerDisplayUnit,
-                      integer = props.integerInput](const std::string& text) {
+    });
+    box->setOnSubmit([box = box.get(), thumb = thumb.get(), format, sync, read = std::move(props.read),
+                      write = std::move(props.write), onCommit = std::move(props.onCommit),
+                      scale = props.unitsPerDisplayUnit, integer = props.integerInput](const std::string& text) {
       const double before = read ? read() : thumb->value();
       // An inherited value can be outside the slider range or between steps.
       if (read && text == format(before)) {
@@ -75,25 +70,14 @@ namespace ui {
       }
       const auto parsed = StringUtils::parseDotDecimal<double>(text);
       if (!parsed
-          || *parsed < lowest / scale
-          || *parsed > highest / scale
+          || *parsed < thumb->minValue() / scale
+          || *parsed > thumb->maxValue() / scale
           || (integer && text.find_first_of(".eE") != std::string::npos)) {
         box->setInvalid(true);
         return;
       }
-      const double value = *parsed * scale;
-      double snapped;
-      if (value < thumb->minValue() || value > thumb->maxValue()) {
-        // The thumb rests at the end of its track, which is not the value to write.
-        thumb->setOnValueChanged({});
-        thumb->setValue(value);
-        thumb->setOnValueChanged(moved);
-        const double origin = thumb->minValue();
-        snapped = step > 0 ? std::clamp(origin + std::round((value - origin) / step) * step, lowest, highest) : value;
-      } else {
-        thumb->setValue(value);
-        snapped = thumb->value();
-      }
+      thumb->setValue(*parsed * scale);
+      const double snapped = thumb->value();
       // The slider skips its callback if its thumb was already at this step.
       if (read && read() != snapped) {
         write(snapped);

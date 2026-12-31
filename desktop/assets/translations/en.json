@@ -1783,7 +1783,7 @@
             "label": "Clear night light temperature"
           },
           "nightlight-temperature-set": {
-            "description": "Override the night light temperature (1000-10000 K)",
+            "description": "Override the night light temperature (2000-7500 K)",
             "label": "Set night light temperature"
           },
           "nightlight-toggle": {

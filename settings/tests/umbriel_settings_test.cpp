@@ -4,8 +4,8 @@
 #include "backends/umbriel/rule_targets.h"
 #include "catalog/value_codec.h"
 #include "core/application_identity.h"
-#include "desktop_schema.h"
 #include "i18n/i18n.h"
+#include "schemas.h"
 #include "test_check.h"
 
 #include <algorithm>
@@ -149,6 +149,31 @@ namespace {
     peer.layers["effective"].clear();
   }
 
+  // Values are read against Umbriel's own defaults and limits, so nothing loads without them. The next load asks again.
+  void schema(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    const auto load = [&](const Json& reply) {
+      std::jthread server([&] {
+        peer.dump();
+        TEST_CHECK(peer.request(reply).at("cmd") == "config-schema");
+      });
+      return store.load(model);
+    };
+    peer.layers["overrides_path"] = nullptr;
+    TEST_CHECK(!load({{"err", "unknown command: config-schema"}}) && !umbriel::schemaLoaded());
+    auto options = umbrielSchema();
+    const auto gap = std::ranges::find(options, "layout.gap", [](const Json& row) { return row.at("path"); });
+    (*gap)["max"] = 33;
+    TEST_CHECK(load({{"ok", options}}) && umbriel::schemaLoaded());
+    TEST_CHECK(setting("layout.gap").maximum == 33 && !model.set(setting("layout.gap"), 34));
+    // Unset touchpad options follow the device, which Settings has to say instead of guessing.
+    const auto pad = std::ranges::find(options, "input.touchpad.tap", [](const Json& row) { return row.at("path"); });
+    pad->erase("default");
+    TEST_CHECK(umbriel::applySchema(options) == StringList{"input.touchpad.tap"});
+    loadSchemas();
+  }
+
   // An older Umbriel cannot list its actions. The next load asks again, and a loaded list is kept.
   void actionList(Peer& peer) {
     Model model;
@@ -237,6 +262,20 @@ namespace {
     for (const auto* key : {"base", "overrides", "runtime_overrides", "effective"}) {
       peer.layers[key].clear();
     }
+  }
+
+  // Some touchpads scroll naturally by default, so an unset option is not "No".
+  void deviceDefaults(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    const auto& field = setting("input.touchpad.natural_scroll");
+    TEST_CHECK(peer.load(store, model) && model.get(field) == Value{"Device default"});
+    TEST_CHECK(model.set(field, std::string("No")));
+    TEST_CHECK((peer.save(store, model).at("set") == Json{{field.id, false}}));
+    peer.layers["overrides"]["input"]["touchpad"]["natural_scroll"] = false;
+    TEST_CHECK(model.set(field, std::string("Device default")));
+    TEST_CHECK(peer.save(store, model).at("unset") == Json::array({field.id}));
+    peer.layers["overrides"].clear();
   }
 
   void startupOverrides(Peer& peer) {
@@ -1011,6 +1050,7 @@ int main(int argc, char** argv) {
   loadDesktopSchema();
   Peer peer(home);
   if (argc == 2) {
+    loadSchemas();
     loadActions(umbrielActions());
     Model model;
     umbriel::Store store;
@@ -1030,10 +1070,12 @@ int main(int argc, char** argv) {
     );
     TEST_CHECK(!store.writable() || store.save(model));
   } else {
+    schema(peer);
     disabled(peer);
     actionList(peer);
     ruleTargets(peer);
     roundTrip(peer);
+    deviceDefaults(peer);
     startupOverrides(peer);
     refresh(peer);
     scrollFactors(peer);

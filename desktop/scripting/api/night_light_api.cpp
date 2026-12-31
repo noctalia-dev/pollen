@@ -82,11 +82,11 @@ namespace scripting {
             lua_type(L, 1) == LUA_TNUMBER ? lua_tonumber(L, 1) : std::numeric_limits<double>::quiet_NaN();
         if (!std::isfinite(value)
             || std::trunc(value) != value
-            || value < static_cast<double>(NightLightConfig::kTemperatureMin)
-            || value > static_cast<double>(NightLightConfig::kTemperatureMax)) {
+            || value < static_cast<double>(NightLightConfig::kNightMin)
+            || value > static_cast<double>(NightLightConfig::kDayMax)) {
           luaL_error(
               L, "platform.nightlight.setTemperature: kelvin must be an integer between %d and %d, or nil",
-              static_cast<int>(NightLightConfig::kTemperatureMin), static_cast<int>(NightLightConfig::kTemperatureMax)
+              static_cast<int>(NightLightConfig::kNightMin), static_cast<int>(NightLightConfig::kDayMax)
           );
         }
         kelvin = static_cast<int>(value);

@@ -98,10 +98,6 @@ namespace pollen {
       Color parsed;
       return (text.size() == 7 || text.size() == 9) && text.starts_with('#') && tryParseHexColor(text, parsed);
     }
-
-    bool validInteger(const Setting& field, int n) {
-      return n >= field.umbriel.readMin.value_or(field.minimum) && n <= field.umbriel.readMax.value_or(field.maximum);
-    }
   } // namespace
 
   std::string desktopToken(const Setting& field, const std::string& value) {
@@ -197,7 +193,10 @@ namespace pollen {
       if (field.workspaceTarget) {
         int index = 0;
         const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), index);
-        if (error == std::errc{} && end == text->data() + text->size() && index >= 1 && index <= 64) {
+        if (error == std::errc{}
+            && end == text->data() + text->size()
+            && index >= field.minimum
+            && index <= field.maximum) {
           return index;
         }
       }
@@ -212,9 +211,10 @@ namespace pollen {
       }
       if (field.umbriel.shape == WireShape::ExtentPresets) {
         NumberList numbers;
+        const auto scale = field.umbriel.scale;
         for (const auto& item : *items) {
           const auto n = StringUtils::parseDotDecimal<double>(item);
-          if (!n || !std::isfinite(*n) || *n < 0.1 || *n > 4.0) {
+          if (!n || !std::isfinite(*n) || *n * scale < field.minimum || *n * scale > field.maximum) {
             return {};
           }
           numbers.push_back(*n);
@@ -388,7 +388,7 @@ namespace pollen {
       number = static_cast<int>(std::lround(*n * scale));
     } else {
       const auto* n = std::get_if<int>(&value);
-      if (!n || !validInteger(field, *n)) {
+      if (!n || *n < field.minimum || *n > field.maximum) {
         return {};
       }
       number = *n;

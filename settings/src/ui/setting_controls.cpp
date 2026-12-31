@@ -394,12 +394,11 @@ namespace pollen {
         return choiceControl(s, rowWidth, width, active);
       }
     case Control::Stepper: {
-      const int current = std::get<int>(value);
       ui::StepperProps props{
-          .minValue = std::min(current, s.controlMinimum.value_or(s.minimum)),
-          .maxValue = std::max(current, s.controlMaximum.value_or(s.maximum)),
+          .minValue = s.minimum,
+          .maxValue = s.maximum,
           .step = s.step,
-          .value = current,
+          .value = std::get<int>(value),
           .enabled = active,
           .valueSuffix = s.unit,
           .height = Style::controlHeight,
@@ -465,9 +464,8 @@ namespace pollen {
                 .width = 132,
                 .height = Style::controlHeight,
                 .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
-                  m_page.model.set(
-                      s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{}
-                  );
+                  const int start = std::clamp(s.unit == "%" ? 50 : 12, s.minimum, s.maximum);
+                  m_page.model.set(s, i ? std::optional(start) : std::optional<int>{});
                   if (m_page.model.ruleDraft) {
                     m_page.dialogs.rebuild(s.id);
                     return;

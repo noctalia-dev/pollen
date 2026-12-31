@@ -206,6 +206,10 @@ namespace pollen::umbriel::ipc {
     return reply;
   }
 
+  Reply configSchema(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", "config-schema"}}, deadline, json::value_t::array);
+  }
+
   Reply configOverrides(std::string_view socket, const json& set, const json& unset, Deadline deadline) {
     return configLayers(socket, {{"cmd", "config-overrides"}, {"set", set}, {"unset", unset}}, deadline);
   }

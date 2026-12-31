@@ -3,7 +3,6 @@
 #include "catalog/value_codec.h"
 #include "core/application_identity.h"
 #include "core/files/resource_paths.h"
-#include "desktop_schema.h"
 #include "i18n/i18n.h"
 #include "model/model.h"
 #include "model/setting_options.h"
@@ -11,6 +10,7 @@
 #include "pollen-desktop-ipc/recording.h"
 #include "pollen-desktop-ipc/widget_link.h"
 #include "render/text/glyph_registry.h"
+#include "schemas.h"
 #include "test_check.h"
 #include "util/string_utils.h"
 
@@ -212,7 +212,7 @@ namespace {
     TEST_CHECK(!model.set(sensitivity, 101));
     TEST_CHECK(!model.changed(scroll));
     TEST_CHECK(!state.load(scroll.id, 0, {}));
-    TEST_CHECK(model.set(scroll, false) && model.changed(scroll));
+    TEST_CHECK(model.set(scroll, std::string("No")) && model.changed(scroll));
     TEST_CHECK(state.find(scroll.id)->overrideValue == ConfigValue{false});
     const auto& cursor = setting("input.cursor.theme");
     TEST_CHECK(state.load(cursor.id, std::string("Handwritten"), std::string("Unlisted")));
@@ -267,13 +267,13 @@ namespace {
     TEST_CHECK(state.save(Storage::Compositor, write) && writes == 0);
     TEST_CHECK(model.set(gap, 18) && model.set(gap, 12));
     TEST_CHECK(!state.find(gap.id)->pending());
-    TEST_CHECK(model.set(scroll, true) && state.reset(scroll.id));
+    TEST_CHECK(model.set(scroll, std::string("Yes")) && state.reset(scroll.id));
     TEST_CHECK(state.save(Storage::Compositor, write) && writes == 0);
 
     TEST_CHECK(model.resetPage("layout"));
     TEST_CHECK(!model.changed(gap) && state.find(gap.id)->pending());
     TEST_CHECK(model.set(mode, std::string("Master")));
-    TEST_CHECK(model.set(scroll, false));
+    TEST_CHECK(model.set(scroll, std::string("No")));
     TEST_CHECK(!state.load(gap.id, 18, 14));
     TEST_CHECK(state.save(Storage::Desktop, write) && writes == 0);
     state.discard(Storage::Desktop);
@@ -545,7 +545,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
-  loadDesktopSchema();
+  loadSchemas();
   loadActions(umbrielActions());
   stateValues();
   displayLayout();

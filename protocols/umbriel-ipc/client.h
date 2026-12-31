@@ -39,6 +39,8 @@ namespace pollen::umbriel::ipc {
   // An absent config section is a successful query with a null value.
   Reply configGet(std::string_view socket, std::string_view key, Deadline deadline);
   Reply configDump(std::string_view socket, Deadline deadline);
+  // Every config key: path, type, limits, accepted values and built-in default.
+  Reply configSchema(std::string_view socket, Deadline deadline);
   struct OutputPreview {
     std::uint64_t id;
     std::chrono::milliseconds timeout;

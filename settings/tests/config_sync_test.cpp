@@ -2,10 +2,10 @@
 #include "app/navigation.h"
 #include "core/application_identity.h"
 #include "core/deferred_call.h"
-#include "desktop_schema.h"
 #include "i18n/i18n.h"
 #include "mock_desktop_server.h"
 #include "platform/service_state.h"
+#include "schemas.h"
 
 #include <chrono>
 #include <glib.h>
@@ -62,7 +62,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
-  loadDesktopSchema();
+  loadSchemas();
   serviceState();
   MockDesktopServer server;
   // Never reach the user's own session.

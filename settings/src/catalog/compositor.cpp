@@ -12,7 +12,7 @@
 namespace pollen {
   namespace {
     using namespace fields;
-    constexpr auto compositor = O::Compositor;
+    constexpr auto compositor = Owner::Compositor;
     const StringList inherit{"Inherit", "Yes", "No"};
     const StringList layouts{"Inherit", "Stacking", "Scrolling", "Dwindle", "Master"};
 
@@ -26,16 +26,16 @@ namespace pollen {
           .token("Middle", std::string("MouseMiddle"))
           .token("Back", std::string("MouseBack"))
           .token("Forward", std::string("MouseForward"));
-      mouse.flag("scroll_button_lock");
+      mouse.select("scroll_button_lock", deviceDefault);
       const std::vector touchpadOn{Condition::whenTrue("input.touchpad.enabled")};
       Section pad{out, compositor, "touchpad", "touchpad", "input.touchpad.", Storage::Local, false, touchpadOn};
-      pad.percent("sensitivity", 0, -100, 100);
+      pad.percent("sensitivity").whenUnset(0);
       pad.select("accel_profile", {"Device default", "Adaptive", "Flat"});
-      pad.flag("disable_on_external_mouse");
-      pad.flag("left_handed");
+      pad.select("disable_on_external_mouse", deviceDefault);
+      pad.select("left_handed", deviceDefault);
       pad.group = "tapping-dragging";
       pad.select("click_method", {"Device default", "Button areas", "Finger count"});
-      pad.flag("tap_and_drag", true);
+      pad.select("tap_and_drag", deviceDefault);
       pad.select("drag_lock", {"Device default", "Off", "Briefly", "Until the next tap"});
       pad.group = "scrolling";
       pad.select("scroll_method", {"Device default", "Two fingers", "Edge", "Off"}).token("Off", std::string("none"));
@@ -47,15 +47,15 @@ namespace pollen {
         if (page == "touchpad") {
           scroll.visibleWhen = touchpadOn;
         }
-        scroll.percent("vertical", 100, 10, 1000).scalarParent();
-        scroll.percent("horizontal", 100, 10, 1000).scalarParent();
+        scroll.percent("vertical").whenUnset(100).scalarParent();
+        scroll.percent("horizontal").whenUnset(100).scalarParent();
       }
       const auto toggle = std::format("{}{} ", kDesktopCommand, desktop::ipc::cmd::panelToggle);
       for (const std::string edge : {"top_left", "top_right", "bottom_left", "bottom_right"}) {
         Section corner{out, compositor, "gestures", i18n::keySegment(edge) + "-corner", "hot_corners." + edge + "."};
         corner.flag("enabled");
         const auto enabled = "hot_corners." + edge + ".enabled";
-        corner.number("delay_ms", 500, 0, 10000, "ms").showWhen(enabled);
+        corner.number("delay_ms", "ms").showWhen(enabled);
         corner
             .select(
                 "action",
@@ -78,17 +78,17 @@ namespace pollen {
       device.text("name");
       device.select("enabled", inherit);
       device.group = "pointer";
-      device.optional("sensitivity", -100, 100).scale(100);
+      device.optional("sensitivity").scale(100);
       device.select("accel_profile", {"Inherit", "Adaptive", "Flat"});
       device.select("left_handed", inherit);
       device.select("natural_scroll", inherit);
-      device.select("scroll_button", {"Inherit", "Left", "Right", "Middle", "Back", "Forward"}, 0)
+      device.select("scroll_button", {"Inherit", "Left", "Right", "Middle", "Back", "Forward"})
           .token("Left", std::string("MouseLeft"))
           .token("Right", std::string("MouseRight"))
           .token("Middle", std::string("MouseMiddle"))
           .token("Back", std::string("MouseBack"))
           .token("Forward", std::string("MouseForward"));
-      device.select("scroll_button_lock", inherit, 0);
+      device.select("scroll_button_lock", inherit);
       device.group = "touchpad";
       device.select("tap", inherit);
       device.select("tap_and_drag", inherit);
@@ -99,8 +99,8 @@ namespace pollen {
       device.select("disable_while_typing", inherit);
       device.group = "keyboard";
       device.text("layout");
-      device.optional("repeat_delay", 0, 10000);
-      device.optional("repeat_rate", 0, 1000);
+      device.optional("repeat_delay");
+      device.optional("repeat_rate");
       device.text("model");
       device.text("variant");
       device.text("options");
@@ -108,28 +108,28 @@ namespace pollen {
 
     void workspaceSettings(std::vector<Setting>& out) {
       Section layout{out, compositor, "layout", "window-behavior", "layout."};
-      layout.items("extent_presets", {"0.333", "0.5", "0.667"}, {}).shape(WireShape::ExtentPresets);
+      layout.items("extent_presets").shape(WireShape::ExtentPresets).scale(100);
       Section decor{out, compositor, "decorations", "title-bar", "appearance.title_bar."};
-      decor.items("buttons", {"Minimize", "Maximize", "Close"}, {"Minimize", "Maximize", "Close"});
+      decor.items("buttons", {"Minimize", "Maximize", "Close"});
       Section workspace{out, compositor, "workspace-rules", "workspace", "workspace[].", Storage::Entry};
       workspace.text("name");
       workspace.select("output", outputChoices).labels(ChoiceSource::Outputs);
-      workspace.optional("index", 1, 64);
+      workspace.optional("index");
       workspace.select("home_output", outputChoices).labels(ChoiceSource::Outputs);
       workspace.select("persistent", inherit);
-      workspace.optional("order", -100000, 100000);
+      workspace.optional("order");
       Section pad{out, compositor, "scratchpads", "scratchpad", "scratchpad[].", Storage::Entry};
       pad.text("name").namesScratchpad();
       pad.text("spawn_when_empty");
       pad.flag("hide_when_empty");
-      pad.flag("capture_launches", true);
+      pad.flag("capture_launches");
       pad.flag("sticky");
-      pad.flag("modal", true);
-      pad.flag("proportional_size", false);
+      pad.flag("modal");
+      pad.flag("proportional_size");
       for (const auto* section : {&workspace, &pad}) {
         Section custom{out, compositor, section->page, "window-layout", section->prefix + "layout.", Storage::Entry};
         custom.select("mode", layouts);
-        custom.optional("gap", 0, 500, " px");
+        custom.optional("gap", " px");
       }
     }
 
@@ -137,15 +137,15 @@ namespace pollen {
       Section match{out, compositor, "rules", "match-windows", "window_rule[].match.", Storage::Entry, true};
       match.text("app_id").placeholder("settings.rules.example-app");
       match.text("title").placeholder("settings.rules.example-title");
-      match.checks("layout", {}, {"Stacking", "Scrolling", "Dwindle", "Master"}).shape(WireShape::StringOrList);
+      match.checks("layout", {"Stacking", "Scrolling", "Dwindle", "Master"}).shape(WireShape::StringOrList);
       match.text("output").placeholder("settings.rules.example-output");
       match.text("workspace").targetsWorkspace();
-      match.select("content_type", {"Any", "None", "Photo", "Video", "Game"}, 0);
+      match.select("content_type", {"Any", "None", "Photo", "Video", "Game"});
       match.text("xdg_tag").placeholder("settings.rules.example-tag");
       for (const std::string key :
            {"at_startup", "is_dialog", "is_floating", "is_focused", "is_fullscreen", "is_maximized", "is_pinned",
             "is_scratchpad", "is_cast_target", "is_only_window", "is_alone", "is_maximized_to_edges"}) {
-        match.select(key, {"Any", "Yes", "No"}, 0);
+        match.select(key, {"Any", "Yes", "No"});
       }
       Section rule{out, compositor, "rules", "open-on", "window_rule[].", Storage::Entry};
       rule.text("default_workspace").targetsWorkspace().inEveryRule();
@@ -158,73 +158,73 @@ namespace pollen {
       rule.select("default_maximize", inherit);
       rule.select("default_maximize_to_edges", inherit);
       rule.select("default_fullscreen", inherit);
-      rule.select("attach_to_parent", inherit, 0);
-      rule.select("default_column_display", {"Inherit", "Normal", "Tabbed"}, 0);
+      rule.select("attach_to_parent", inherit);
+      rule.select("default_column_display", {"Inherit", "Normal", "Tabbed"});
       rule.group = "scrolling-layout";
       rule.text("default_scrolling_column");
-      rule.optional("default_scrolling_column_order", std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
-      rule.percent("default_scrolling_extent", 50, 10, 400);
-      rule.optional("default_scrolling_extent_px", 1, 100000, " px");
+      rule.optional("default_scrolling_column_order");
+      rule.percent("default_scrolling_extent").whenUnset(50);
+      rule.optional("default_scrolling_extent_px", " px");
       rule.group = "size-position";
-      rule.percent("default_floating_size.width", 50, 10, 100);
-      rule.percent("default_floating_size.height", 50, 10, 100);
+      rule.percent("default_floating_size.width").whenUnset(50);
+      rule.percent("default_floating_size.height").whenUnset(50);
       rule.select(
               "default_position.anchor",
               {"Center", "Top", "Bottom", "Left", "Right", "Top left", "Top right", "Bottom left", "Bottom right"}
       )
           .bareInSummary();
-      rule.optional("default_position.x", -100000, 100000, " px")
-          .pair("window_rule[].default_position.y", "settings.rules.offset");
-      rule.optional("default_position.y", -100000, 100000, " px");
-      rule.optional("default_floating_size_px.width", 1, 100000, " px")
+      rule.optional("default_position.x", " px").pair("window_rule[].default_position.y", "settings.rules.offset");
+      rule.optional("default_position.y", " px");
+      rule.optional("default_floating_size_px.width", " px")
           .pair("window_rule[].default_floating_size_px.height", "settings.rules.size");
-      rule.optional("default_floating_size_px.height", 1, 100000, " px");
+      rule.optional("default_floating_size_px.height", " px");
       rule.group = "appearance";
-      rule.percent("opacity", 100);
+      rule.percent("opacity").whenUnset(100);
       rule.select("title_bar", {"Inherit", "On", "Negotiated", "Forced", "Off"});
       rule.select("shadow", inherit);
-      rule.optional("border_width", 0, 100, " px");
-      rule.optional("outer_border_width", 0, 100, " px");
-      rule.optional("corner_radius", 0, 100, " px");
+      rule.optional("border_width", " px");
+      rule.optional("outer_border_width", " px");
+      rule.optional("corner_radius", " px");
       rule.text("backdrop_effect");
       rule.text("border_effect");
       rule.select("border_effect_unfocused", inherit);
       rule.text("window_effect");
       rule.group = "border-colors";
       for (const auto* key : {"border_color_focused", "border_color_unfocused", "border_color_outer"}) {
-        rule.add(colorPicker(rule.prefix + key, rule.page, rule.group, compositor, ""));
+        rule.add(colorPicker(rule.prefix + key, rule.page, rule.group, compositor));
       }
       rule.group = "title-bar";
-      rule.optional("title_bar_height", 16, 128, " px");
+      rule.optional("title_bar_height", " px");
       rule.text("title_bar_font");
       rule.select("title_bar_title_align", {"Inherit", "Left", "Center", "Right"});
-      rule.items("title_bar_buttons", {"Minimize", "Maximize", "Close"}, {"Minimize", "Maximize", "Close"});
+      rule.items("title_bar_buttons", {"Minimize", "Maximize", "Close"})
+          .whenUnset(StringList{"Minimize", "Maximize", "Close"});
       rule.select("title_bar_button_position", {"Inherit", "Left", "Right"});
-      rule.optional("title_bar_button_size", -1, 128, " px");
-      rule.optional("title_bar_button_padding", -1, 100, " px");
-      rule.optional("title_bar_button_corner_radius", -1, 100, " px");
-      rule.optional("title_bar_button_gap", 0, 100, " px");
+      rule.optional("title_bar_button_size", " px");
+      rule.optional("title_bar_button_padding", " px");
+      rule.optional("title_bar_button_corner_radius", " px");
+      rule.optional("title_bar_button_gap", " px");
       rule.select("title_bar_button_glyph", {"Inherit", "Always", "Hover", "Never"});
-      rule.optional("title_bar_button_glyph_size", -1, 128, " px");
-      rule.slider("title_bar_button_glyph_stroke", -100, -100, 1600, 1, " × 0.01 px");
+      rule.optional("title_bar_button_glyph_size", " px");
+      rule.slider("title_bar_button_glyph_stroke", 1, " × 0.01 px").whenUnset(-100);
       rule.select("title_bar_button_background", inherit);
       rule.group = "title-bar-colors";
       for (const auto* key :
            {"background", "background_unfocused", "text", "text_unfocused", "close", "close_glyph", "close_glyph_hover",
             "maximize", "maximize_glyph", "maximize_glyph_hover", "minimize", "minimize_glyph",
             "minimize_glyph_hover"}) {
-        rule.add(colorPicker(rule.prefix + "title_bar_" + key, rule.page, rule.group, compositor, ""));
+        rule.add(colorPicker(rule.prefix + "title_bar_" + key, rule.page, rule.group, compositor));
       }
       rule.group = "behavior";
       rule.select("background_render", inherit);
       rule.select("windowed_fullscreen", inherit);
       rule.select("focus_on_activate", inherit);
       rule.select("allow_shortcuts_inhibit", inherit);
-      rule.select("confine_pointer", inherit, 0);
-      rule.select("tearing", inherit, 0);
-      rule.select("vrr", {"Inherit", "Disabled", "Always", "Fullscreen"}, 0);
-      rule.select("hdr", {"Inherit", "Off", "On", "Auto", "Fullscreen"}, 0);
-      rule.percent("touchpad_scroll_factor", 100, 10, 1000);
+      rule.select("confine_pointer", inherit);
+      rule.select("tearing", inherit);
+      rule.select("vrr", {"Inherit", "Disabled", "Always", "Fullscreen"});
+      rule.select("hdr", {"Inherit", "Off", "On", "Auto", "Fullscreen"});
+      rule.percent("touchpad_scroll_factor").whenUnset(100);
       rule.group = "privacy-blur";
       rule.select("blur_client_requests", inherit);
       Section layer{out, compositor, "layers", "match-layers", "layer_rule[].", Storage::Entry};
@@ -235,22 +235,22 @@ namespace pollen {
         target->group = "privacy-blur";
         target->select("block_capture", inherit).alwaysInRule = target == &layer;
         target->select("blur", inherit).alwaysInRule = target == &layer;
-        target->select("blur_popups", inherit, 0);
-        target->select("blur_optimized", inherit, 0);
-        target->percent("blur_ignore_alpha", 0, 0, 100);
-        target->percent("dim_behind", 0);
+        target->select("blur_popups", inherit);
+        target->select("blur_optimized", inherit);
+        target->percent("blur_ignore_alpha").whenUnset(0);
+        target->percent("dim_behind").whenUnset(0);
       }
     }
 
     void displaySettings(std::vector<Setting>& out) {
       Section display{out,       compositor,      "displays", "display-features",
                       "output.", Storage::Output, false,      {Condition::whenTrue("output.enabled")}};
-      display.flag("direct_scanout", true);
+      display.flag("direct_scanout");
       display.flag("tearing");
       display.group = "color";
       display.select("color_profile", {"None", "From display (EDID)"});
       display.select("bit_depth", {"8 bit", "10 bit"}).token("8 bit", 8).token("10 bit", 10);
-      display.number("sdr_white", 203, 80, 1000, " nits").scale(1);
+      display.number("sdr_white", " nits").scale(1);
     }
 
     void motionSettings(std::vector<Setting>& out) {
@@ -259,7 +259,7 @@ namespace pollen {
       motion.select("curve", {"Default", "Ease out", "Linear", "Ease", "Snappy", "Bounce", "Elastic"})
           .labels(ChoiceSource::AnimationCurves)
           .custom();
-      motion.number("duration_ms", 250, 1, 10000, "ms").showUnless("animation.curve", std::string("Default"));
+      motion.number("duration_ms", "ms").showUnless("animation.curve", std::string("Default"));
     }
   } // namespace
 
@@ -272,7 +272,7 @@ namespace pollen {
     Section switcher{out, compositor, "overview", "window-switcher", "overview.switcher."};
     switcher.select("style", {"Carousel", "Compact", "Grid", "Icons"}).asEssential();
     switcher.flag("mru");
-    switcher.flag("show_all_outputs", true);
+    switcher.flag("show_all_outputs");
     switcher.flag("current_workspace_only");
   }
 } // namespace pollen

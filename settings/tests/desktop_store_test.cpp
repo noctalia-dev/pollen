@@ -1,11 +1,11 @@
 #include "backends/desktop/store.h"
 #include "catalog/catalog.h"
 #include "catalog/value_codec.h"
-#include "desktop_schema.h"
 #include "features/notifications/rules.h"
 #include "mock_desktop_server.h"
 #include "model/model.h"
 #include "pollen-desktop-ipc/client.h"
+#include "schemas.h"
 #include "test_check.h"
 
 #include <algorithm>
@@ -90,7 +90,7 @@ namespace {
 } // namespace
 
 int main() {
-  pollen::loadDesktopSchema();
+  pollen::loadSchemas();
   notificationPatterns();
   notificationOverrides();
   MockDesktopServer server;

@@ -17,7 +17,7 @@ namespace pollen::desktop::config::schema {
   inline constexpr Range<std::int64_t> kPastEventsThresholdMinutesRange{0, 1440, 5};
 
   // Shell.
-  inline constexpr Range<float> kAnimationSpeedRange{0.1F, 4.0F, 0.05F};
+  inline constexpr Range<float> kAnimationSpeedRange{0.1F, 2.0F, 0.05F};
   inline constexpr Range<float> kCornerRadiusScaleRange{0.0F, 2.0F, 0.05F};
   inline constexpr Range<float> kFontSizeRange{ipc::fonts::minSize, ipc::fonts::maxSize, 0.5F};
   inline constexpr Range<std::int64_t> kFontWeightRange{100, 1000, 100};
@@ -39,6 +39,7 @@ namespace pollen::desktop::config::schema {
   inline constexpr Range<float> kBarFontScaleRange{0.2F, 2.5F, 0.01F};
   inline constexpr Range<float> kBarWidgetBackgroundBorderWidthRange{0.0F, 8.0F, 0.5F};
   inline constexpr Range<std::int64_t> kBarGroupAccordionMsRange{0, 2000, 25};
+  inline constexpr Range<std::int64_t> kBarRadiusRange{0, 80, 1};
   // margin_ends as a percentage of the output's main axis; 50% on both ends would leave no bar.
   inline constexpr Range<std::int64_t> kBarMarginEndsPercentRange{0, 49, 1};
 
@@ -51,8 +52,8 @@ namespace pollen::desktop::config::schema {
   inline constexpr Range<float> kWallpaperTransitionDurationRange{100.0F, 30000.0F, 100.0F};
   inline constexpr Range<std::int64_t> kWallpaperAutomationIntervalRange{1, 86400, 1};
 
-  // Idle. Zero never fires; the idle protocol counts milliseconds in 32 bits.
-  inline constexpr Range<double> kIdleTimeoutSecondsRange{0.0, 4294967.0};
+  // Idle, up to four hours. Zero never fires.
+  inline constexpr Range<double> kIdleTimeoutSecondsRange{0.0, 14400.0};
 
   // Audio.
   inline constexpr Range<std::int64_t> kSpectrumFrameRateRange{30, 240, 1};

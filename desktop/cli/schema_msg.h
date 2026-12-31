@@ -137,7 +137,7 @@ namespace pollen::desktop::cli {
       Positional{"step", {}, {}, false, false, false},
   };
   inline constexpr std::array kMsgNightlightTemperatureSetPositionals{
-      Positional{"kelvin", "Temperature in Kelvin (1000-10000)", {}, true, false, false},
+      Positional{"kelvin", "Temperature in Kelvin (2000-7500)", {}, true, false, false},
   };
   inline constexpr std::array kMsgNotificationDndSetPositionals{
       Positional{"state", {}, kMsgNotificationDndSetStateChoices, true, false, false},

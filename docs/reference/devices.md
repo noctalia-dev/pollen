@@ -86,8 +86,8 @@ Quote the device path, for example `[battery.device."/org/freedesktop/UPower/dev
 | --- | --- | --- | --- |
 | `enabled` | bool | `false` | Adjust screen color with the day and night schedule. |
 | `force` | bool | `false` | Keep the night temperature all day. |
-| `temperature_day` | int | `6500` | Daytime color temperature in kelvin. |
-| `temperature_night` | int | `4000` | Nighttime temperature in kelvin. |
+| `temperature_day` | int | `6500` | Daytime color temperature in kelvin, 4000 to 7500. |
+| `temperature_night` | int | `4000` | Nighttime temperature in kelvin, 2000 to 6500. Must stay at least 100 below `temperature_day`. |
 
 ## `[weather]`
 

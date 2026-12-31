@@ -72,13 +72,9 @@ void GammaService::notifyStateSnapshot() {
   }
 }
 
-int GammaService::dayTemperature() const {
-  return std::clamp(m_config.dayTemperature, NightLightConfig::kTemperatureMin, NightLightConfig::kTemperatureMax);
-}
+int GammaService::dayTemperature() const { return m_config.dayTemperature; }
 
-int GammaService::nightTemperature() const {
-  return std::clamp(m_config.nightTemperature, NightLightConfig::kTemperatureMin, NightLightConfig::kTemperatureMax);
-}
+int GammaService::nightTemperature() const { return m_config.nightTemperature; }
 
 void GammaService::reload(const NightLightConfig& config, const LocationConfig& location) {
   if (config.enabled != m_config.enabled) {
@@ -147,7 +143,7 @@ void GammaService::toggleForceEnabled() { setForceEnabled(!forceEnabled()); }
 
 void GammaService::setTemperatureOverride(std::optional<int> kelvin, std::optional<std::uint64_t> owner) {
   if (kelvin.has_value()) {
-    kelvin = std::clamp(*kelvin, NightLightConfig::kTemperatureMin, NightLightConfig::kTemperatureMax);
+    kelvin = std::clamp(*kelvin, NightLightConfig::kNightMin, NightLightConfig::kDayMax);
   }
   if (m_temperatureOverride.set(kelvin, owner)) {
     apply();
@@ -665,9 +661,14 @@ void GammaService::registerIpc(IpcService& ipc) {
         const auto [ptr, ec] = std::from_chars(begin, end, kelvin);
         if (ec != std::errc{}
             || ptr != end
-            || kelvin < NightLightConfig::kTemperatureMin
-            || kelvin > NightLightConfig::kTemperatureMax) {
-          return std::unexpected("nightlight-temperature-set requires <kelvin> between 1000 and 10000");
+            || kelvin < NightLightConfig::kNightMin
+            || kelvin > NightLightConfig::kDayMax) {
+          return std::unexpected(
+              std::format(
+                  "nightlight-temperature-set requires <kelvin> between {} and {}", NightLightConfig::kNightMin,
+                  NightLightConfig::kDayMax
+              )
+          );
         }
         setTemperatureOverride(kelvin, std::nullopt);
         return {};

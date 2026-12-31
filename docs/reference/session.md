@@ -31,7 +31,7 @@ For any other name, set `action` and `timeout`. It is on unless you set `enabled
 | `lock_before_suspend` | bool | `true` | For `action = "suspend"`, lock the session first (equivalent to `action = "lock_and_suspend"`). |
 | `locked_timeout` | float | `0.0` | Seconds of inactivity while locked. Set to zero to use `timeout`. |
 | `resume_command` | string | `""` | Optional shell command to run when activity resumes. |
-| `timeout` | float | `600.0` | Seconds of inactivity before the action runs. Fractions are allowed. |
+| `timeout` | float | `600.0` | Seconds of inactivity before the action runs, up to 14400 (four hours). Fractions are allowed. Zero never runs it. |
 
 When Umbriel confirms a lock, waiting timers use `locked_timeout`. Unlocking restores `timeout`. Actions that have already run don’t run again just because the lock state changed. The [hooks](extensions.md#hooks) `session_locked` and `session_unlocked` run on the corresponding changes, not when Desktop starts or requests a lock.
 

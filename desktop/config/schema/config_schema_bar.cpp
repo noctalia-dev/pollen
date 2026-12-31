@@ -20,9 +20,11 @@ namespace pollen::desktop::config::schema {
     // Clamp ranges shared by the concrete BarConfig fields and the parallel
     // optional BarMonitorOverride fields, declared once so the two schemas can't
     // drift apart.
-    constexpr Range<std::int64_t> kBarThicknessRange{10, 300};
-    constexpr Range<std::int64_t> kBarSpacingRange{0, 4096};
-    constexpr LengthRange kBarMarginEndsRange{.pixels = kBarSpacingRange, .percent = kBarMarginEndsPercentRange};
+    constexpr Range<std::int64_t> kBarThicknessRange{10, 120};
+    constexpr Range<std::int64_t> kBarMarginRange{0, 4096};
+    constexpr Range<std::int64_t> kBarPaddingRange{0, 80};
+    constexpr Range<std::int64_t> kBarWidgetSpacingRange{0, 32};
+    constexpr LengthRange kBarMarginEndsRange{.pixels = kBarMarginRange, .percent = kBarMarginEndsPercentRange};
     constexpr Range<float> kBarWidgetBackgroundThicknessRange{0.1F, 1.0F};
     constexpr Range<float> kBarScaleRange{0.5F, 4.0F};
     constexpr Range<float> kBarWidgetBackgroundPaddingRange{0.0F, 48.0F};
@@ -149,7 +151,7 @@ namespace pollen::desktop::config::schema {
                  "radius",
                  [](const toml::table& tbl, BarConfig& out, std::string_view parentPath, Diagnostics& diag) {
                    if (auto v = tbl["radius"].value<std::int64_t>()) {
-                     const auto r = static_cast<std::int32_t>(applyRange(*v, kShellRadiusRange));
+                     const auto r = static_cast<std::int32_t>(applyRange(*v, kBarRadiusRange));
                      out.radius = r;
                      out.radiusTopLeft = r;
                      out.radiusTopRight = r;
@@ -162,7 +164,7 @@ namespace pollen::desktop::config::schema {
                  [](toml::table& tbl, const BarConfig& in) {
                    tbl.insert_or_assign("radius", static_cast<std::int64_t>(in.radius));
                  }
-      ).constrained(constraintOf(std::optional(kShellRadiusRange)));
+      ).constrained(constraintOf(std::optional(kBarRadiusRange)));
     }
 
     const Schema<BarEmptySpaceConfig>& barEmptySpaceSchema() {
@@ -208,16 +210,16 @@ namespace pollen::desktop::config::schema {
         field(&BarConfig::thickness, "thickness", kBarThicknessRange),
         field(&BarConfig::fitContent, ipc::kFitContent),
         barRadiusField(),
-        field(&BarConfig::radiusTopLeft, "radius_top_left", kShellRadiusRange),
-        field(&BarConfig::radiusTopRight, "radius_top_right", kShellRadiusRange),
-        field(&BarConfig::radiusBottomLeft, "radius_bottom_left", kShellRadiusRange),
-        field(&BarConfig::radiusBottomRight, "radius_bottom_right", kShellRadiusRange),
+        field(&BarConfig::radiusTopLeft, "radius_top_left", kBarRadiusRange),
+        field(&BarConfig::radiusTopRight, "radius_top_right", kBarRadiusRange),
+        field(&BarConfig::radiusBottomLeft, "radius_bottom_left", kBarRadiusRange),
+        field(&BarConfig::radiusBottomRight, "radius_bottom_right", kBarRadiusRange),
         field(&BarConfig::concaveEdgeCorners, "concave_edge_corners"),
         field(&BarConfig::marginEnds, "margin_ends", kBarMarginEndsRange),
-        field(&BarConfig::marginEdge, "margin_edge", kBarSpacingRange),
+        field(&BarConfig::marginEdge, "margin_edge", kBarMarginRange),
         field(&BarConfig::marginOppositeEdge, "margin_opposite_edge"),
-        field(&BarConfig::padding, "padding", kBarSpacingRange),
-        field(&BarConfig::widgetSpacing, "widget_spacing", kBarSpacingRange),
+        field(&BarConfig::padding, "padding", kBarPaddingRange),
+        field(&BarConfig::widgetSpacing, "widget_spacing", kBarWidgetSpacingRange),
         field(&BarConfig::scale, "scale", kBarScaleRange),
         subTable(&BarConfig::font, "font", barFontSchema()),
         field(&BarConfig::startWidgets, "start"),
@@ -294,17 +296,17 @@ namespace pollen::desktop::config::schema {
         ),
         optionalIntField(&BarMonitorOverride::thickness, "thickness", kBarThicknessRange),
         optionalBoolField(&BarMonitorOverride::fitContent, ipc::kFitContent),
-        optionalIntField(&BarMonitorOverride::radius, "radius", kShellRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusTopLeft, "radius_top_left", kShellRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusTopRight, "radius_top_right", kShellRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusBottomLeft, "radius_bottom_left", kShellRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusBottomRight, "radius_bottom_right", kShellRadiusRange),
+        optionalIntField(&BarMonitorOverride::radius, "radius", kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusTopLeft, "radius_top_left", kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusTopRight, "radius_top_right", kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusBottomLeft, "radius_bottom_left", kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusBottomRight, "radius_bottom_right", kBarRadiusRange),
         optionalBoolField(&BarMonitorOverride::concaveEdgeCorners, "concave_edge_corners"),
         field(&BarMonitorOverride::marginEnds, "margin_ends", kBarMarginEndsRange),
-        optionalIntField(&BarMonitorOverride::marginEdge, "margin_edge", kBarSpacingRange),
+        optionalIntField(&BarMonitorOverride::marginEdge, "margin_edge", kBarMarginRange),
         optionalIntField(&BarMonitorOverride::marginOppositeEdge, "margin_opposite_edge"),
-        optionalIntField(&BarMonitorOverride::padding, "padding", kBarSpacingRange),
-        optionalIntField(&BarMonitorOverride::widgetSpacing, "widget_spacing", kBarSpacingRange),
+        optionalIntField(&BarMonitorOverride::padding, "padding", kBarPaddingRange),
+        optionalIntField(&BarMonitorOverride::widgetSpacing, "widget_spacing", kBarWidgetSpacingRange),
         optionalFloatField(&BarMonitorOverride::scale, "scale", kBarScaleRange),
         subTable(&BarMonitorOverride::font, "font", barFontOverrideSchema()),
         optionalStringVectorField(&BarMonitorOverride::startWidgets, "start"),
