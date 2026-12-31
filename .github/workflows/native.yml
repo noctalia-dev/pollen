@@ -43,6 +43,9 @@ jobs:
           if [[ $COMPONENT == greeter ]]; then
             packages+=(pam-devel tomlplusplus-devel)
           fi
+          if [[ $COMPONENT == pinentry ]]; then
+            packages+=('pkgconfig(libassuan)' 'pkgconfig(gpg-error)' python3)
+          fi
           if [[ $COMPONENT == settings || -z $POLLEN_COMPONENT ]]; then
             packages+=(libxcrypt-devel libXcursor-devel pipewire-devel)
           fi

@@ -2,6 +2,7 @@
 let
   inherit (packages)
     luciole
+    pinentry-pollen
     pollen-toolkit
     pollen-settings
     pollen-desktop
@@ -15,10 +16,6 @@ let
     in
     pkgs.mkShell {
       inherit inputsFrom;
-      buildInputs = pkgs.lib.optionals (component == "") [
-        pkgs.libassuan
-        pkgs.libgpg-error
-      ];
       POLLEN_COMPONENT = component;
       # `just run` starts the build-tree binary without the installed GIO wrapper.
       shellHook =
@@ -45,12 +42,19 @@ let
           gdb
         ]
         ++ lib.optional (lib.elem pollen-settings inputsFrom) nodejs
-        ++ lib.optionals withLuciole ([ dbus glib.bin ] ++ luciole.helpers);
+        ++ lib.optionals withLuciole (
+          [
+            dbus
+            glib.bin
+          ]
+          ++ luciole.helpers
+        );
     };
 in
 {
   default = shell "" [
     luciole
+    pinentry-pollen
     pollen-toolkit
     pollen-settings
     pollen-desktop
@@ -60,6 +64,10 @@ in
   luciole = shell "luciole" [
     pollen-toolkit
     luciole
+  ];
+  pinentry-pollen = shell "pinentry" [
+    pollen-toolkit
+    pinentry-pollen
   ];
   pollen-toolkit = shell "toolkit" [ pollen-toolkit ];
   pollen-greeter = shell "greeter" [

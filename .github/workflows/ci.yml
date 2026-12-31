@@ -49,7 +49,7 @@ jobs:
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
   native:
-    name: pollen-${{ matrix.component }}
+    name: ${{ matrix.package }}
     needs: changes
     if: needs.changes.outputs.native != '[]'
     strategy:

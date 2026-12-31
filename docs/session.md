@@ -54,13 +54,21 @@ Locking the screen cancels pending requests. Pollen declines new requests while 
 
 ## Respond to GnuPG prompts
 
-If you use `pinentry-pollen`, type your passphrase directly into the masked field. You can’t paste or reveal it. When you set a new passphrase, GnuPG can ask you to repeat it and show a strength estimate. If the entries differ, type the second one again.
+**Pollen Pinentry** is an optional Wayland prompt for your GnuPG passphrase when you sign or decrypt files. Switching prompts affects your account across desktops.
 
-Confirmation prompts start with **Cancel** selected. Press **Tab** to move between choices and **Enter** to choose. If you didn’t request the action, press **Esc**.
+Install `pinentry-pollen`. Run `command -v pinentry-pollen` in a terminal to find its path.
 
-If the prompt loses keyboard focus or the last display disconnects, Pinentry cancels the request. Start the action again in the app. On Umbriel, locking the screen also cancels the prompt.
+Open or create `~/.gnupg/gpg-agent.conf`. Add the following line using the path you found. If you already have a `pinentry-program` line, save a copy before replacing it.
 
-In a terminal-only session, your package may provide a separate terminal Pinentry. Run `export GPG_TTY="$(tty)"` in your shell so GnuPG knows which terminal to use.
+```
+pinentry-program /usr/bin/pinentry-pollen
+```
+
+Run `gpgconf --reload gpg-agent` to apply the change.
+
+Type your passphrase directly. You can’t paste or reveal it. Press **Esc** to cancel an unexpected request. If the prompt closes when you switch windows or lock the screen, try again in the app.
+
+**To switch back**, restore the previous line or remove the one you added. Run `gpgconf --reload gpg-agent` again.
 
 ## Leave your work open
 

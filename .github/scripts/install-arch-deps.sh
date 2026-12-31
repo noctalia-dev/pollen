@@ -12,6 +12,9 @@ fi
 if [[ $1 == greeter || $1 == all ]]; then
     packages+=(pam)
 fi
+if [[ $1 == pinentry || $1 == all ]]; then
+    packages+=(libassuan libgpg-error)
+fi
 if [[ $1 == settings || $1 == all ]]; then
     packages+=(libxcrypt libxcursor libpipewire)
 fi

@@ -11,9 +11,7 @@ Run `just install` from the repository root to build and install the release ver
 
 Desktop requires the Polkit development files. With the PAM development files installed, the build includes Greeter for screen locking and leaves your login manager unchanged. To use Pollen’s sign-in screen at boot, follow the [Greeter installation guide](greeter/README.md#installation).
 
-With the libassuan and libgpg-error development files installed, Meson also builds `pinentry-pollen`. Use `-Dpinentry=enabled` to require it or `-Dpinentry=disabled` to skip it. Installing it leaves your GnuPG configuration untouched.
-
-By default, Pinentry requires a Wayland compositor with layer shell. For terminal-only sessions, packagers can set `-Dpinentry_terminal=/usr/bin/pinentry-curses`. Use the absolute path to a trusted terminal Pinentry installed on the target system. Pollen chooses the prompt at startup and never switches to a terminal after a graphical prompt fails or is cancelled.
+With the libassuan and libgpg-error development files installed, Meson also builds Pollen’s optional [GnuPG passphrase prompt](docs/session.md#respond-to-gnupg-prompts). Installing it leaves your GnuPG configuration untouched.
 
 ## Start Pollen
 
