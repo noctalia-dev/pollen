@@ -24,6 +24,15 @@ test('desktop-recovery', find_program('python3'),
   suite: 'desktop',
 )
 
+test('desktop-polkit-challenge',
+  executable('desktop-polkit-challenge-test', 'polkit_challenge_test.cpp',
+    include_directories: _desktop_test_include,
+    cpp_args: pollen_cpp_args,
+    build_by_default: false,
+  ),
+  suite: 'desktop',
+)
+
 test('desktop-reports',
   executable('desktop-reports-test', 'report_test.cpp', '../recovery/report.cpp', '../recovery/backtrace.cpp',
     _desktop_recovery_sources,

@@ -1127,7 +1127,8 @@
     "authenticate": "Authenticate",
     "failed": "Authentication failed.",
     "password": "Password",
-    "title": "Authentication required"
+    "title": "Authentication required",
+    "waiting": "Waiting for authentication…"
   },
   "power": {
     "battery": {

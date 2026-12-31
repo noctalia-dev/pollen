@@ -22,6 +22,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <unistd.h>
+#include <utility>
 
 namespace {
   using namespace pollen::desktop::polkit;
@@ -123,13 +124,11 @@ namespace {
     void update(WaylandConnection& connection) {
       if (!m_dialog) {
         m_dialog = std::make_unique<Dialog>(connection, m_challenge, [this](const char* answer) {
-          if (finished() || m_state != State::Active || m_challenge.question.empty()) {
+          if (finished() || m_state != State::Active || !m_challenge.question) {
             return;
           }
           m_answered = true;
-          m_challenge.failed = false;
-          m_challenge.question.clear();
-          m_challenge.notice.clear();
+          m_challenge.answered();
           polkit_agent_session_response(m_session, answer);
         });
       }
@@ -169,33 +168,28 @@ namespace {
       m_session = polkit_agent_session_new(user, m_cookie.c_str());
       g_object_unref(user);
       g_signal_connect(m_session, "request", G_CALLBACK(question), this);
-      g_signal_connect(m_session, "show-info", G_CALLBACK(notice), this);
-      g_signal_connect(m_session, "show-error", G_CALLBACK(notice), this);
+      g_signal_connect(m_session, "show-info", G_CALLBACK(notice<false>), this);
+      g_signal_connect(m_session, "show-error", G_CALLBACK(notice<true>), this);
       g_signal_connect(m_session, "completed", G_CALLBACK(completed), this);
       polkit_agent_session_initiate(m_session);
     }
 
     static void question(PolkitAgentSession*, const char* prompt, gboolean echo, Request* self) {
-      auto& form = self->m_challenge;
-      form.echo = echo;
-      form.question = displayText(prompt);
-      if (form.question.empty() || form.question == "Password:") {
-        form.question = i18n::tr("polkit.password");
+      auto text = displayText(prompt);
+      if (text.empty() || text == "Password:") {
+        text = i18n::tr("polkit.password");
       }
+      self->m_challenge.ask(std::move(text), echo);
       self->m_dirty = true;
     }
-    static void notice(PolkitAgentSession*, const char* text, Request* self) {
-      self->m_challenge.notice = displayText(text);
+    template <bool isError> static void notice(PolkitAgentSession*, const char* text, Request* self) {
+      self->m_challenge.showNotice(displayText(text), isError);
       self->m_dirty = true;
     }
     static void completed(PolkitAgentSession*, gboolean success, Request* self) {
       self->m_state = success ? State::Authorized : State::Rejected;
-      self->m_challenge.question.clear();
       if (!success) {
-        self->m_challenge.failed = true;
-        if (self->m_challenge.notice.empty()) {
-          self->m_challenge.notice = i18n::tr("polkit.failed");
-        }
+        self->m_challenge.reject(i18n::tr("polkit.failed"));
       }
       self->m_dirty = true;
     }

@@ -10,6 +10,7 @@
 #include "theme/generator/palette_generator.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
+#include "ui/controls/spinner.h"
 #include "wayland/wayland_connection.h"
 
 #include <chrono>
@@ -91,17 +92,28 @@ namespace pollen::desktop::polkit {
                 ui::label({.text = i18n::tr("polkit.account"), .color = secondary, .flexGrow = 1.F}),
                 ui::label({.text = challenge.account, .font = {.weight = FontWeight::SemiBold}, .maxLines = 1})
             ),
-            ui::input(
-                {.out = &m_answer,
-                 .controlHeight = Style::controlHeightLg,
-                 .passwordMode = true,
-                 .surfaceRole = ColorRole::Surface,
-                 .onSubmit = [this](const auto&) { submit(); }}
+            ui::column(
+                {.align = FlexAlign::Stretch,
+                 .justify = FlexJustify::Center,
+                 .gap = Style::spaceSm,
+                 .minHeight = Style::controlHeightLg},
+                ui::row(
+                    {.out = &m_status, .align = FlexAlign::Center, .gap = Style::spaceMd},
+                    ui::spinner({.out = &m_spinner, .spinnerSize = 18.F}),
+                    ui::label({.out = &m_notice, .font = {.size = 14.F}, .maxLines = 4, .flexGrow = 1.F})
+                ),
+                ui::input(
+                    {.out = &m_answer,
+                     .controlHeight = Style::controlHeightLg,
+                     .passwordMode = true,
+                     .surfaceRole = ColorRole::Surface,
+                     .visible = false,
+                     .onSubmit = [this](const auto&) { submit(); }}
+                )
             )
         ),
         ui::row(
             {.align = FlexAlign::Center, .justify = FlexJustify::End, .gap = Style::spaceSm},
-            ui::label({.out = &m_notice, .font = {.size = 13.F}, .maxLines = 3, .flexGrow = 1.F, .visible = false}),
             ui::button(
                 {.text = i18n::tr("common.actions.cancel"),
                  .controlHeight = 36.F,
@@ -117,7 +129,7 @@ namespace pollen::desktop::polkit {
             )
         )
     );
-    show(std::move(root), m_answer->inputArea(), kPanel.width);
+    show(std::move(root), nullptr, kPanel.width);
     refresh();
   }
 
@@ -129,17 +141,34 @@ namespace pollen::desktop::polkit {
   }
 
   void Dialog::refresh() {
-    const bool ready = !m_challenge.question.empty();
+    const bool ready = m_challenge.question.has_value();
+    const bool waiting = !ready && !m_challenge.error;
+    const bool newQuestion = ready && !m_answer->visible();
+    if (!ready && (m_input.focusedArea() == m_answer->inputArea() || m_input.focusedArea() == m_confirm->inputArea())) {
+      m_input.setFocus(nullptr);
+    }
+    m_answer->setVisible(ready);
     m_answer->setEnabled(ready);
-    m_answer->setPasswordMode(!m_challenge.echo);
-    m_answer->setPlaceholder(m_challenge.question);
-    m_notice->setVisible(!m_challenge.notice.empty());
-    m_notice->setColor(colorSpecFromRole(m_challenge.failed ? ColorRole::Error : ColorRole::OnSurfaceVariant));
-    m_notice->setText(m_challenge.notice);
+    m_confirm->setVisible(ready);
     m_confirm->setEnabled(ready);
-    if (ready) {
+    if (const auto& question = m_challenge.question) {
+      m_answer->setPasswordMode(!question->echo);
+      m_answer->setPlaceholder(question->text);
+    } else {
+      m_answer->setValue({});
+    }
+    if (newQuestion) {
       m_input.setFocus(m_answer->inputArea());
     }
+    m_status->setVisible(waiting || !m_challenge.notice.empty());
+    m_spinner->setVisible(waiting);
+    if (waiting) {
+      m_spinner->start();
+    } else {
+      m_spinner->stop();
+    }
+    m_notice->setColor(colorSpecFromRole(m_challenge.error ? ColorRole::Error : ColorRole::OnSurface));
+    m_notice->setText(waiting && m_challenge.notice.empty() ? i18n::tr("polkit.waiting") : m_challenge.notice);
     surface().requestLayout();
   }
 
@@ -147,7 +176,7 @@ namespace pollen::desktop::polkit {
     if (m_cancelled) {
       return;
     }
-    if (!m_challenge.question.empty()) {
+    if (m_challenge.question) {
       m_respond(m_answer->value().c_str());
       m_answer->setValue({});
     }
