@@ -67,10 +67,9 @@ namespace greeter {
       for (auto** arg = args; *arg; ++arg) {
         const std::string_view token(*arg);
         if (arg != args && token == "%i") {
-          g_autofree char* icon = g_key_file_get_locale_string(key, kGroup, "Icon", nullptr, nullptr);
-          if (icon && *icon) {
+          if (!session.icon.empty()) {
             session.cmd.emplace_back("--icon");
-            session.cmd.emplace_back(icon);
+            session.cmd.push_back(session.icon);
           }
           continue;
         }
@@ -140,7 +139,8 @@ namespace greeter {
           return std::nullopt;
         }
       }
-      Session session{.id = id, .name = name};
+      g_autofree char* icon = g_key_file_get_locale_string(key, kGroup, "Icon", nullptr, nullptr);
+      Session session{.id = id, .name = name, .icon = icon ? icon : ""};
       if (!parseExec(key, path, session)) {
         return std::nullopt;
       }
@@ -245,6 +245,19 @@ namespace greeter {
     return result;
   }
 
+  std::string publicAvatar(const std::string& name) {
+    // Login may use the public AccountsService copy, never a path inside another user's home.
+    if (name.empty() || name == "." || name == ".." || name.contains('/') || name.contains('\0')) {
+      return {};
+    }
+    const auto path = "/var/lib/AccountsService/icons/" + name;
+    struct stat status{};
+    if (::lstat(path.c_str(), &status) != 0 || !S_ISREG(status.st_mode) || ::access(path.c_str(), R_OK) != 0) {
+      return {};
+    }
+    return path;
+  }
+
   std::vector<Account> users() {
     // Reading the local file avoids NSS enumeration of network accounts. They can still log in by name.
     auto* passwd = std::fopen("/etc/passwd", "re");
@@ -253,6 +266,9 @@ namespace greeter {
     }
     auto result = discovery::accounts(passwd, ::getuid());
     std::fclose(passwd);
+    for (auto& account : result) {
+      account.avatar = publicAvatar(account.name);
+    }
     return result;
   }
 } // namespace greeter

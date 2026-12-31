@@ -1,6 +1,7 @@
 #include "features/login/display_sync.h"
 
 #include "features/cursors/themes.h"
+#include "ipc/lock.h"
 #include "pollen-desktop-ipc/login.h"
 #include "umbriel-ipc/client.h"
 
@@ -10,6 +11,16 @@
 #include <string_view>
 
 namespace pollen::login {
+  bool syncLockOutput(GCancellable* cancel) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+    const auto output = umbriel::ipc::configGet(umbriel::ipc::socketPath(), lock::outputSetting, deadline);
+    if (!output || !output->is_string() || g_cancellable_is_cancelled(cancel)) {
+      return false;
+    }
+    g_autoptr(GVariant) value = g_variant_ref_sink(g_variant_new_string(output->get_ref<const std::string&>().c_str()));
+    return request(updateLockOutput, nullptr, cancel, value) == State::Mine;
+  }
+
   bool syncPointer(GCancellable* cancel) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
     const auto cursor = umbriel::ipc::configGet(umbriel::ipc::socketPath(), "input.cursor", deadline);

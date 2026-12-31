@@ -4,7 +4,6 @@
 #include "pollen-desktop-ipc/palette.h"
 
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -37,15 +36,6 @@ namespace greeter {
       const auto a = relativeLuminance(ink);
       const auto b = relativeLuminance(background);
       return ink.a == 1 && background.a == 1 && std::max(a, b) + 0.05F >= 4.5F * (std::min(a, b) + 0.05F);
-    }
-
-    std::string format(const std::tm& local, const std::string& pattern, const char* fallback) {
-      std::array<char, 256> buffer;
-      auto size = pattern.empty() ? 0 : std::strftime(buffer.data(), buffer.size(), pattern.c_str(), &local);
-      if (size == 0) {
-        size = std::strftime(buffer.data(), buffer.size(), fallback, &local);
-      }
-      return {buffer.data(), size};
     }
   } // namespace
 
@@ -89,11 +79,5 @@ namespace greeter {
   const Wallpaper& Appearance::wallpaper(const std::string& connector) const {
     const auto it = wallpapers.find(connector);
     return it == wallpapers.end() ? fallback : it->second;
-  }
-
-  Clock Appearance::clock(std::time_t now) const {
-    std::tm local{};
-    localtime_r(&now, &local);
-    return {format(local, timeFormat, "%H:%M"), format(local, dateFormat, "%A, %x")};
   }
 } // namespace greeter

@@ -2,7 +2,9 @@
 
 #include "auth/attempt.h"
 #include "auth/pam_protocol.h"
+#include "ipc/lock.h"
 #include "login/discovery.h"
+#include "login/files.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -67,14 +69,18 @@ namespace greeter::manager {
       }
       for (const auto* key :
            {pam::kLoginSocket, "WAYLAND_SOCKET", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "UMBRIEL_SOCKET",
-            "UMBRIEL_GREETER_OUTPUTS", "NOTIFY_SOCKET"}) {
+            pollen::lock::loginLayout, pollen::lock::loginOutput, "NOTIFY_SOCKET"}) {
         if (::unsetenv(key) != 0) {
           launchError("unset session variable", key);
         }
       }
       if (socket) {
         setVariable(pam::kLoginSocket, socket);
-        setVariable("UMBRIEL_GREETER_OUTPUTS", "/var/lib/pollen-login-appearance/outputs.toml");
+        setVariable(pollen::lock::loginLayout, "/var/lib/pollen-login-appearance/outputs.toml");
+        const auto output = files::readLockOutput(sharedDirectory, 0);
+        if (!output.empty()) {
+          setVariable(pollen::lock::loginOutput, output.c_str());
+        }
       }
       setVariable("USER", user.name.c_str());
       setVariable("LOGNAME", user.name.c_str());

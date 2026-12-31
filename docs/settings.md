@@ -42,9 +42,11 @@ In **Night Light & Color**, the day temperature stays at least 100 K above the n
 
 ## Match the login screen to your desktop
 
-Open **Settings → Power & Security → Login Screen** and turn on **Match desktop appearance**. Anyone at the computer can see a copy of your wallpapers before signing in. This includes new wallpapers you choose while sharing is on.
+In **Settings → Power & Security → Login Screen**, set **Preferred display** to choose which screen receives keyboard input when you lock. **Automatic** uses the first active display. Click any prompt to switch screens.
 
-An administrator approves which account shares its appearance. While that account is active locally, Pollen updates the copy automatically. The login screen uses the wallpaper for each display, colors, interface font and size, pointer theme and size, corner rounding, panel transparency and blur, and date and time formats. Administrator settings take priority. Password masking stays under administrator control.
+Turn on **Match desktop appearance** to use the same display at sign-in. Anyone at the computer can see a copy of your wallpapers before signing in. This includes new wallpapers you choose while sharing is on.
+
+An administrator approves which account shares its appearance. While that account is active locally, Pollen updates the copy automatically. The login screen uses the wallpaper for each display, colors, interface font and size, pointer theme and size, corner rounding, panel transparency and blur. Administrator settings take priority. Password masking stays under administrator control.
 
 Settings copies the pointer images when you turn on matching or change your pointer in Look & Feel. If matching was already on before you upgraded, open **Login Screen** once to refresh the pointer. The lock screen always uses your own session’s pointer and appearance, even when matching is off.
 

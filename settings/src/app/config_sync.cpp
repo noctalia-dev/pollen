@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "features/login/display_sync.h"
 #include "i18n/i18n.h"
+#include "ipc/lock.h"
 #include "pollen-desktop-ipc/login.h"
 
 #include <algorithm>
@@ -199,7 +200,21 @@ namespace pollen {
     if (!desktop && operation == Operation::Save) {
       pointer = {.theme = pending("input.cursor.theme"), .size = pending("input.cursor.size")};
     }
+    const bool lockOutput = !desktop && operation == Operation::Save && pending(lock::outputSetting);
     const auto result = desktop ? sync(m_desktop) : sync(m_umbriel);
+    if (result && lockOutput) {
+      m_loginOutput.start(
+          [](GCancellable* cancel) {
+            return login::request(login::status, nullptr, cancel) != login::State::Mine
+                || login::syncLockOutput(cancel);
+          },
+          [](bool ok) {
+            if (!ok) {
+              logWarn("Could not update the preferred login display");
+            }
+          }
+      );
+    }
     if (result && (pointer.theme || pointer.size)) {
       m_loginPointer.start(
           [](GCancellable* cancel) {

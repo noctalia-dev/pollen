@@ -3,6 +3,7 @@
 
 #include "config/action_parse.h"
 #include "config/fields.h"
+#include "ipc/lock.h"
 
 #include <algorithm>
 #include <array>
@@ -452,6 +453,7 @@ namespace umbriel {
           boolean("xwayland", &G::xwayland),
           boolean("xwayland_native_resolution", &G::xwaylandNativeResolution),
           boolean("xwayland_xsettings", &G::xwaylandXsettings),
+          registry::text(pollen::lock::output, &G::lockOutput),
           registry::text("xwayland_primary_output", &G::xwaylandPrimaryOutput),
           boolean("nvidia_sync_workaround", &G::nvidiaSyncWorkaround),
           boolean("show_cheatsheet", &G::showCheatsheet),

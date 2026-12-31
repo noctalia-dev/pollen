@@ -39,6 +39,7 @@ dir=$XDG_RUNTIME_DIR
 [[ $WAYLAND_SOCKET == 0 && -S /proc/self/fd/0 && ! -v DISPLAY && ! -v LIBEI_SOCKET && ! -v XDG_ACTIVATION_TOKEN ]]
 if [[ $1 == --login ]]; then
   [[ $POLLEN_LOGIN_SOCKET == "$dir/socket" && ! -v WAYLAND_DISPLAY && ! -v UMBRIEL_SOCKET && ! -v FROM_CONFIG ]]
+  [[ ! -v UMBRIEL_GREETER_LOCK_OUTPUT && ! -v UMBRIEL_GREETER_OUTPUTS ]]
 else
   [[ $1 == --lock && $WAYLAND_DISPLAY == wayland-0 && ! -v POLLEN_LOGIN_SOCKET ]]
 fi
@@ -105,7 +106,7 @@ autostart = ["touch $login/autostart"]
 FROM_CONFIG = "yes"
 EOF
 readonly -a host=("${headless[@]}" XDG_RUNTIME_DIR="$login" XDG_CONFIG_HOME="$login" POLLEN_LOGIN_SOCKET="$login/socket"
-  XDG_ACTIVATION_TOKEN=parent LIBEI_SOCKET=parent "$UMBRIEL")
+  UMBRIEL_GREETER_LOCK_OUTPUT=HEADLESS-1 XDG_ACTIVATION_TOKEN=parent LIBEI_SOCKET=parent "$UMBRIEL")
 for option in -s -c --overrides; do
   if "${host[@]}" --greeter "$locker" "$option" ignored; then
     echo "--greeter accepted $option"

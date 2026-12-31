@@ -286,17 +286,14 @@ namespace greeter {
               m_prompt->addDisplay(surface);
             }
           }
-          updateClock(now);
-        } else if (now != m_lastTick) {
+        } else if (now < m_lastTick || now - m_lastTick > 1) {
           // No output event is guaranteed after sleep. A gap also invalidates callbacks armed before sleep.
-          if (now < m_lastTick || now - m_lastTick > 1) {
-            m_render.invalidateGlyphTexturesNextFrame();
-            for (auto& [id, surface] : m_surfaces) {
-              surface.wake();
-            }
+          m_render.invalidateGlyphTexturesNextFrame();
+          for (auto& [id, surface] : m_surfaces) {
+            surface.wake();
           }
-          updateClock(now);
         }
+        m_lastTick = now;
         focus();
         if (m_prompt) {
           m_prompt->updateActive(active());
@@ -320,14 +317,6 @@ namespace greeter {
       }
 
     private:
-      void updateClock(std::time_t now) {
-        m_lastTick = now;
-        const auto clock = m_appearance.clock(now);
-        for (auto& [id, surface] : m_surfaces) {
-          surface.updateClock(clock);
-        }
-      }
-
       bool active() const {
         return m_lock.state() == SessionLock::State::Locked
             && m_prompt
@@ -413,7 +402,7 @@ namespace greeter {
       std::atomic_bool graphicsLost = false;
       GlSharedContext shared;
       shared.setGraphicsResetCallback([&](auto) { graphicsLost = true; });
-      std::optional<AsyncTextureCache> images;
+      AsyncTextureCache images;
       std::size_t pendingImages = 0;
       std::vector<AsyncTextureCache::ReadySubscription> preloads;
       // Only connected displays count towards first-frame readiness. Each surface
@@ -424,17 +413,14 @@ namespace greeter {
           if (path.empty()) {
             continue;
           }
-          if (!images) {
-            images.emplace();
-          }
           const ImageDecodeRequest request{.path = path};
-          images->acquire(request);
+          images.acquire(request);
           ++pendingImages;
-          preloads.push_back(images->subscribeReady(request, [&images, &pendingImages, request](TextureHandle) {
+          preloads.push_back(images.subscribeReady(request, [&images, &pendingImages, request](TextureHandle) {
             if (pendingImages) {
               --pendingImages;
             }
-            images->release(request);
+            images.release(request);
           }));
         }
       };
@@ -445,24 +431,14 @@ namespace greeter {
       RenderContext render;
       render.initialize(shared);
       render.setTextBaseDirection(Style::rtl());
+      images.initialize(&shared);
+      render.setAsyncTextureCache(&images);
       Screen screen(mode, wayland, lock, render, login);
-      const auto applyAppearance = [&](Appearance appearance) {
-        if (!appearance.fallback.image.empty() || std::ranges::any_of(appearance.wallpapers, [](const auto& entry) {
-              return !entry.second.image.empty();
-            })) {
-          if (!images) {
-            images.emplace();
-          }
-          images->initialize(&shared);
-          render.setAsyncTextureCache(&*images);
-        }
-        screen.setAppearance(std::move(appearance));
-      };
       if (mode == Mode::Login && !login.appearance.fontFamily.empty()) {
         render.setTextFontFamily(login.appearance.fontFamily);
       }
       render.setTextScale(static_cast<float>(text::pixelsFromPoints(login.appearance.fontSize)) / Style::fontSizeBody);
-      applyAppearance(std::move(login.appearance));
+      screen.setAppearance(std::move(login.appearance));
       screen.update();
       auto* display = wayland.display();
       if (wl_display_flush(display) < 0 && errno != EAGAIN) {
@@ -501,7 +477,7 @@ namespace greeter {
           if (lock.state() == State::Pending) {
             preload(**loaded);
           }
-          applyAppearance(std::move(**loaded));
+          screen.setAppearance(std::move(**loaded));
           loaded.reset();
         }
         TimerManager::instance().tick();
@@ -520,7 +496,7 @@ namespace greeter {
         fds.push_back({wl_display_get_fd(display), POLLIN, 0});
         fds.push_back({stop.fd, POLLIN, 0});
         fds.push_back({DeferredCall::wakeFd(), POLLIN, 0});
-        const auto imageIndex = images ? images->addPollFds(fds) : 0;
+        const auto imageIndex = images.addPollFds(fds);
         auto* prompt = lock.state() == State::Locked ? screen.prompt() : nullptr;
         const auto authIndex = prompt ? prompt->auth().addPollFds(fds) : 0;
         const auto revision = prompt ? prompt->revision() : 0;
@@ -578,9 +554,7 @@ namespace greeter {
         if (prompt && lock.state() == State::Locked && prompt->revision() == revision) {
           screen.dispatchAuth(fds, authIndex);
         }
-        if (images) {
-          images->dispatch(fds, imageIndex);
-        }
+        images.dispatch(fds, imageIndex);
       }
     }
   } // namespace

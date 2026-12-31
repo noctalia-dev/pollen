@@ -7,6 +7,7 @@
 #include <glib/gstdio.h>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -82,6 +83,21 @@ namespace greeter {
         return std::nullopt;
       }
       return contents;
+    }
+
+    inline constexpr auto lockOutputFile = "lock-output";
+
+    inline bool validText(std::string_view text) {
+      return text.size() <= 256 && std::ranges::none_of(text, [](unsigned char ch) { return ch < 32 || ch == 127; });
+    }
+
+    inline std::string readLockOutput(const std::filesystem::path& directory, uid_t owner) {
+      g_autofd int fd = openDirectory(AT_FDCWD, directory.c_str(), owner);
+      if (fd < 0) {
+        return {};
+      }
+      const auto output = readFile(fd, lockOutputFile, owner, File::Config);
+      return output && validText(*output) ? *output : std::string{};
     }
   } // namespace files
 } // namespace greeter

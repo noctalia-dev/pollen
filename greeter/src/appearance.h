@@ -4,7 +4,6 @@
 #include "pollen-desktop-ipc/lock_appearance.h"
 #include "ui/palette.h"
 
-#include <ctime>
 #include <glib.h>
 #include <map>
 #include <memory>
@@ -31,18 +30,12 @@ namespace greeter {
     std::string image;
   };
 
-  struct Clock {
-    std::string time;
-    std::string date;
-  };
-
   struct Appearance {
     static Appearance query(std::string_view socket);
     static Appearance fromDesktop(pollen::desktop::ipc::LockAppearance settings);
     static bool readablePalette(const Palette& colors);
 
     const Wallpaper& wallpaper(const std::string& connector) const;
-    Clock clock(std::time_t now) const;
 
     std::optional<Palette> colors;
     bool light = false;

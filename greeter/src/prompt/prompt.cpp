@@ -6,10 +6,13 @@
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
+#include "icons/icon_resolver.h"
 #include "lock/lock_surface.h"
 #include "login/pointer.h"
+#include "ui/action_overlay.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu.h"
+#include "ui/controls/image.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
@@ -22,6 +25,46 @@
 
 namespace greeter {
   namespace {
+    std::unique_ptr<Flex> avatar(float size, Image*& image, Glyph*& fallback) {
+      auto frame = ui::row(
+          {.align = FlexAlign::Center,
+           .justify = FlexJustify::Center,
+           .fill = selectionFill(),
+           .styleRadius = size / 2,
+           .width = size,
+           .height = size},
+          ui::glyph(
+              {.out = &fallback,
+               .glyph = "user",
+               .glyphSize = size * 0.55F,
+               .color = colorSpecFromRole(ColorRole::Primary)}
+          ),
+          ui::image(
+              {.out = &image,
+               .fit = ImageFit::Cover,
+               .styleRadius = size / 2,
+               .width = size,
+               .height = size,
+               .participatesInLayout = false}
+          )
+      );
+      image->setAsyncReadyCallback([image, fallback] { fallback->setVisible(!image->hasImage()); });
+      return frame;
+    }
+
+    void setAvatar(Renderer& renderer, Image* image, Glyph* fallback, const std::string& path) {
+      if (path == image->sourcePath()) {
+        return;
+      }
+      fallback->setVisible(!image->setSourceFile(
+          renderer, path, {.targetSize = static_cast<int>(image->width()), .centerSquareCrop = true}
+      ));
+    }
+
+    std::unique_ptr<Image> sessionImage(float size, Image** out = nullptr) {
+      return ui::image({.out = out, .fit = ImageFit::Contain, .width = size, .height = size});
+    }
+
     // The picker is a child of the lock card, not an xdg popup. Follow the card's width on rotation.
     class PickerMenu final : public ContextMenuControl {
     public:
@@ -68,6 +111,12 @@ namespace greeter {
     if (m_mode == Mode::Login) {
       m_accounts = users();
       m_sessions = sessions();
+      IconResolver icons;
+      for (auto& session : m_sessions) {
+        const auto& key = session.icon.empty() ? session.id : session.icon;
+        // Session launch arguments keep the original Icon value. Only the UI resolves artwork.
+        session.icon = key.starts_with('/') || !key.contains('/') ? icons.resolve(key, 32) : "";
+      }
       selectSession();
     }
     m_detached = buildForm(m_live);
@@ -81,32 +130,23 @@ namespace greeter {
   std::unique_ptr<Node> Prompt::buildForm(Form& view) {
     auto root = ui::flex(FlexDirection::Vertical, {.out = &view.root, .align = FlexAlign::Stretch});
     view.root->addChild(
-        ui::flex(FlexDirection::Vertical, {.out = &view.form, .align = FlexAlign::Stretch, .gap = Style::spaceSm})
+        ui::flex(FlexDirection::Vertical, {.out = &view.form, .align = FlexAlign::Stretch, .gap = Style::spaceMd})
     );
+    auto header = ui::row(
+        {.align = FlexAlign::Center, .justify = FlexJustify::SpaceBetween, .wrap = true, .gap = Style::spaceSm}
+    );
+    buildAccount(view, *header);
+    if (m_mode == Mode::Login) {
+      buildSession(view, *header);
+    }
+    view.form->addChild(std::move(header));
     if (m_mode == Mode::Login) {
       buildSelectors(view);
-    } else {
-      auto owner = sessionUser();
-      view.form->addChild(
-          ui::label(
-              {.text = owner.empty() ? std::to_string(getuid()) : owner,
-               .font = {.size = Style::fontSizeHeader, .weight = FontWeight::SemiBold},
-               .maxLines = 1,
-               .textAlign = TextAlign::Center}
-          )
-      );
     }
     view.form->addChild(
         ui::label({.out = &view.notice, .maxLines = 3, .textAlign = TextAlign::Center, .visible = false})
     );
-    view.form->addChild(
-        ui::label(
-            {.out = &view.question,
-             .font = {.weight = FontWeight::Medium},
-             .maxLines = 3,
-             .textAlign = TextAlign::Center}
-        )
-    );
+    view.form->addChild(ui::label({.out = &view.question, .font = {.weight = FontWeight::Medium}, .maxLines = 3}));
     view.form->addChild(
         ui::input(
             {.out = &view.answer,
@@ -133,21 +173,17 @@ namespace greeter {
             ui::button(
                 {.out = &view.cancel,
                  .text = i18n::tr("greeter.cancel"),
-                 .variant = ButtonVariant::Outline,
-                 .flexGrow = 1,
+                 .variant = ButtonVariant::Ghost,
+                 .paddingH = Style::spaceLg,
                  .onClick = [this] { cancel(); }}
             ),
-            ui::button({.out = &view.submit, .variant = ButtonVariant::Primary, .flexGrow = 2, .onClick = [this] {
-                          submit();
-                        }})
-        )
-    );
-    view.form->addChild(
-        ui::label(
-            {.out = &view.layout,
-             .font = {.size = Style::fontSizeCaption},
-             .maxLines = 1,
-             .textAlign = TextAlign::Center}
+            ui::button(
+                {.out = &view.submit,
+                 .font = TextFont{.weight = FontWeight::SemiBold},
+                 .variant = ButtonVariant::Primary,
+                 .flexGrow = 1,
+                 .onClick = [this] { submit(); }}
+            )
         )
     );
     return root;
@@ -230,31 +266,97 @@ namespace greeter {
     focus();
   }
 
-  void Prompt::buildSelectors(Form& view) {
-    view.form->addChild(
-        ui::button(
-            {.out = &view.accountButton,
-             .glyph = "chevron-down",
-             .variant = ButtonVariant::Outline,
-             .visible = !m_accounts.empty(),
-             .onClick = [this] { open(Picker::Account); }}
+  void Prompt::buildAccount(Form& view, Flex& top) {
+    const auto muted = colorSpecFromRole(ColorRole::OnSurfaceVariant);
+    Glyph* keyboard = nullptr;
+    Glyph* chevron = nullptr;
+    auto header = ui::row(
+        {.align = FlexAlign::Center, .gap = Style::spaceMd, .paddingV = Style::spaceXs, .styleRadius = Style::radiusLg},
+        avatar(40.F, view.avatar, view.avatarFallback),
+        ui::column(
+            {.align = FlexAlign::Stretch, .gap = Style::spaceXs},
+            ui::row(
+                {.align = FlexAlign::Center, .gap = Style::spaceXs},
+                ui::label(
+                    {.out = &view.accountName,
+                     .font = {.size = Style::fontSizeTitle, .weight = FontWeight::SemiBold},
+                     .maxWidth = 172.F,
+                     .maxLines = 1}
+                ),
+                ui::glyph(
+                    {.out = &chevron,
+                     .glyph = "chevron-down",
+                     .glyphSize = Style::baseGlyphSize,
+                     .visible = !m_accounts.empty()}
+                )
+            ),
+            ui::row(
+                {.out = &view.layoutRow, .align = FlexAlign::Center, .gap = Style::spaceXs},
+                ui::glyph({.out = &keyboard, .glyph = "keyboard", .glyphSize = Style::baseGlyphSize, .color = muted}),
+                ui::label(
+                    {.out = &view.layout,
+                     .font = {.size = Style::fontSizeCaption},
+                     .color = muted,
+                     .maxWidth = 172.F,
+                     .maxLines = 3}
+                )
+            )
         )
     );
+    if (m_accounts.empty()) {
+      if (m_mode == Mode::Lock) {
+        const auto owner = sessionUser();
+        view.accountName->setText(owner.empty() ? std::to_string(getuid()) : owner);
+        setAvatar(m_detachedRenderer, view.avatar, view.avatarFallback, publicAvatar(owner));
+      }
+      top.addChild(std::move(header));
+      return;
+    }
+
+    auto button = ui::actionItem(
+        std::move(header), [this] { open(Picker::Account); },
+        {.style = {},
+         .parts = {
+             {view.accountName},
+             {keyboard, ColorRole::OnSurfaceVariant},
+             {view.layout, ColorRole::OnSurfaceVariant},
+             {chevron, ColorRole::OnSurfaceVariant}
+         }}
+    );
+    view.accountButton = button.get();
+    top.addChild(std::move(button));
+  }
+
+  void Prompt::buildSession(Form& view, Flex& top) {
+    Glyph* chevron = nullptr;
+
+    auto row = ui::row(
+        {.align = FlexAlign::Center,
+         .gap = Style::spaceSm,
+         .paddingH = Style::spaceMd,
+         .styleRadius = Style::radiusMd,
+         .minHeight = Style::controlHeightSm},
+        sessionImage(18.F, &view.sessionIcon),
+        ui::label({.out = &view.sessionName, .font = {.weight = FontWeight::Medium}, .maxWidth = 156.F, .maxLines = 1}),
+        ui::glyph({.out = &chevron, .glyph = "chevron-down", .glyphSize = Style::baseGlyphSize})
+    );
+    auto button = ui::actionItem(
+        std::move(row), [this] { open(Picker::Session); },
+        {.style = {.restFill = colorSpecFromRole(ColorRole::SurfaceContainerHigh)},
+         .parts = {{view.sessionName}, {chevron, ColorRole::OnSurfaceVariant}}}
+    );
+    view.sessionButton = button.get();
+    button->setVisible(!m_sessions.empty());
+    top.addChild(std::move(button));
+  }
+
+  void Prompt::buildSelectors(Form& view) {
     view.form->addChild(
         ui::input(
             {.out = &view.username,
              .placeholder = i18n::tr("greeter.username"),
              .surfaceRole = ColorRole::Surface,
              .onSubmit = [this](const auto&) { submit(); }}
-        )
-    );
-    view.form->addChild(
-        ui::button(
-            {.out = &view.sessionButton,
-             .glyph = "chevron-down",
-             .variant = ButtonVariant::Outline,
-             .visible = !m_sessions.empty(),
-             .onClick = [this] { open(Picker::Session); }}
         )
     );
     view.root->addChild(
@@ -271,11 +373,16 @@ namespace greeter {
     view.menu->setCompact(false);
     view.menu->setBodyText(true);
     view.menu->setOnActivate([this](const auto& entry) { choose(static_cast<std::size_t>(entry.id)); });
-    view.choices->addChild(std::move(menu));
+    view.choices->addChild(ui::scrollView({.out = &view.list, .viewportPaddingV = 0.F}));
+    view.list->content()->setAlign(FlexAlign::Stretch);
+    view.list->content()->addChild(std::move(menu));
     view.choices->addChild(
-        ui::button({.text = i18n::tr("greeter.back"), .variant = ButtonVariant::Outline, .onClick = [this] {
-                      cancel();
-                    }})
+        ui::button(
+            {.text = i18n::tr("greeter.back"),
+             .glyph = "arrow-left",
+             .variant = ButtonVariant::Ghost,
+             .onClick = [this] { cancel(); }}
+        )
     );
   }
 
@@ -317,9 +424,26 @@ namespace greeter {
                : i == m_accounts.size() ? i18n::tr("greeter.other-user")
                                         : m_accounts[i].name,
            .radio = true,
-           .toggleState = selected == i ? 1 : 0}
+           .toggleState = selected == i ? 1 : 0,
+           .leadingVisual = [this, i, account](Renderer& renderer, float size) -> std::unique_ptr<Node> {
+             if (account) {
+               Image* image = nullptr;
+               Glyph* fallback = nullptr;
+               auto frame = avatar(size, image, fallback);
+               if (i < m_accounts.size()) {
+                 setAvatar(renderer, image, fallback, m_accounts[i].avatar);
+               }
+               return frame;
+             }
+             auto icon = sessionImage(size);
+             icon->setSourceFile(renderer, m_sessions[i].icon, {.targetSize = static_cast<int>(size)});
+             return icon;
+           }}
       );
     }
+    // Keep Back reachable when the list is longer than the prompt.
+    view.list->setMaxHeight(ContextMenuControl::preferredHeight(entries, 4, 1.F, false));
+    view.list->requestScrollToOffset(0);
     view.menu->setMaxVisible(count);
     view.menu->setEntries(std::move(entries));
   }
@@ -327,7 +451,8 @@ namespace greeter {
   void Prompt::revealChoice() {
     const auto index = m_live.menu->highlightedIndex();
     if (index < m_live.menu->children().size()) {
-      m_surface->card().requestScrollIntoView(m_live.menu->children()[index].get());
+      m_live.list->requestScrollIntoView(m_live.menu->children()[index].get(), Style::spaceSm);
+      m_surface->card().requestScrollIntoView(m_live.list);
     }
   }
 
@@ -354,7 +479,7 @@ namespace greeter {
   void Prompt::updateIndicators(Form& view) {
     const auto layout = m_wayland.currentKeyboardLayoutName();
     view.layout->setText(layout);
-    view.layout->setVisible(!layout.empty());
+    view.layoutRow->setVisible(!layout.empty());
     view.caps->setVisible(m_wayland.keyboardLockKeysState().capsLock);
   }
 
@@ -412,18 +537,28 @@ namespace greeter {
       const bool manual = m_account == m_accounts.size();
       view.form->setVisible(m_picker == Picker::None);
       view.choices->setVisible(m_picker != Picker::None);
-      view.accountButton->setText(
-          i18n::tr("greeter.account", "name", manual ? i18n::tr("greeter.other-user") : m_accounts[m_account].name)
-      );
-      view.accountButton->setEnabled(!starting);
+      view.accountName->setText(manual ? i18n::tr("greeter.other-user") : m_accounts[m_account].name);
+      setAvatar(m_detachedRenderer, view.avatar, view.avatarFallback, manual ? "" : m_accounts[m_account].avatar);
+      if (view.accountButton) {
+        view.accountButton->setEnabled(!starting);
+      }
       view.username->setVisible(manual);
       view.username->setEnabled(!waiting && !question && !starting && !unavailable);
       view.sessionButton->setEnabled(!starting);
       if (!unavailable) {
-        view.sessionButton->setText(i18n::tr("greeter.session", "name", m_sessions[m_session].name));
+        const auto& selected = m_sessions[m_session];
+        view.sessionName->setText(selected.name);
+        view.sessionIcon->setVisible(!selected.icon.empty());
+        if (view.sessionIcon->sourcePath() != selected.icon) {
+          view.sessionIcon->setSourceFile(m_detachedRenderer, selected.icon, {.targetSize = 18});
+        }
       }
     }
-    view.question->setVisible(question);
+    const auto password = i18n::tr("greeter.password");
+    const bool passwordPrompt =
+        question && (view.question->text() == password || view.question->text() == password + ":");
+    view.question->setVisible(question && !passwordPrompt);
+    view.answer->setPlaceholder(passwordPrompt ? password : "");
     view.answer->setVisible(question);
     view.answer->setEnabled(question);
     view.cancel->setVisible(waiting || question);

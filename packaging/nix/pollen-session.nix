@@ -16,6 +16,7 @@ stdenv.mkDerivation {
       ../../meson.build
       ../../meson.options
       ../../protocols/pollen-desktop-ipc
+      ../../brand/logo
       ../../session
     ];
   };
@@ -31,6 +32,8 @@ stdenv.mkDerivation {
   ];
   mesonInstallTags = [ "pollen-session" ];
   postInstall = ''
+    substituteInPlace "$out/share/wayland-sessions/pollen.desktop" \
+      --replace-fail 'Icon=pollen' "Icon=$out/share/icons/hicolor/scalable/apps/pollen.svg"
     # Restarting the compositor during a NixOS switch ends the user's session.
     substituteInPlace "$out/lib/systemd/user/umbriel@pollen.service" \
       --replace-fail '[Service]' $'[Service]\nX-RestartIfChanged=false'

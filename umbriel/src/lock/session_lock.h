@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 #include <wayland-server-core.h>
 
@@ -96,8 +97,8 @@ namespace umbriel {
     SessionLock& operator=(const SessionLock&) = delete;
 
     // Waits for the lock surfaces, up to a deadline.
-    void start();
-    void surfaceMapped(LockSurface& surface);
+    void start(std::string preferredOutput);
+    void surfaceMapped();
     void surfaceUnmapped();
     // Deletes the surface.
     void removeSurface(LockSurface& surface);
@@ -149,6 +150,7 @@ namespace umbriel {
     wlr_scene_tree* m_sceneTree = nullptr;
     wl_event_source* m_surfaceDeadline = nullptr;
     Phase m_phase = Phase::WaitingForSurfaces;
+    std::string m_preferredOutput;
     bool m_unlocked = false;
 
     wl_listener m_newSurface{};

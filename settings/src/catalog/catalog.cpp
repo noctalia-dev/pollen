@@ -1,5 +1,6 @@
 #include "catalog/setting_fields.h"
 #include "i18n/i18n.h"
+#include "ipc/lock.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/bluetooth.h"
 #include "pollen-desktop-ipc/fonts.h"
@@ -391,6 +392,11 @@ namespace pollen {
                     .desktopMinutes()
                     .showWhen("idle.behavior.screen-off.enabled")
                     .asEssential(),
+                choice(
+                    lock::outputSetting, "login", "appearance", Owner::Compositor, {""},
+                    "lock screen greeter primary monitor focus keyboard"
+                )
+                    .labels(ChoiceSource::Outputs),
                 toggle("lockscreen.lock_before_suspend", "power", "when-idle", Owner::Shell),
 
                 appDefault(

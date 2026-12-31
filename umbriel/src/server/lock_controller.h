@@ -88,6 +88,7 @@ namespace umbriel {
     Hooks m_hooks;
     wl_display* m_display = nullptr;
     GreeterProcess m_greeter;
+    std::string m_loginOutput;
     std::unique_ptr<LockedHint> m_hint;
     std::unique_ptr<SessionLock> m_session;
     wlr_scene_rect* m_blank = nullptr;

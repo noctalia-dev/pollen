@@ -5,6 +5,7 @@
 #include "core/process.h"
 #include "core/session_state.h"
 #include "core/state_events.h"
+#include "ipc/lock.h"
 #include "lock/locked_hint.h"
 #include "lock/session_lock.h"
 #include "scene/desktop_outputs.h"
@@ -14,6 +15,7 @@
 #include "server/session_isolation.h"
 #include "wlr.h"
 
+#include <cstdlib>
 #include <memory>
 #include <utility>
 
@@ -51,6 +53,10 @@ namespace umbriel {
   }
 
   bool LockController::startLogin(const char* executable) {
+    if (const char* output = std::getenv(pollen::lock::loginOutput)) {
+      m_loginOutput = output;
+      unsetenv(pollen::lock::loginOutput);
+    }
     return m_greeter.start(m_display, executable, GreeterProcess::Mode::Login, [this] { m_hooks.endCompositor(); });
   }
 
@@ -123,7 +129,7 @@ namespace umbriel {
         }
     );
     m_hooks.lockHeld(true);
-    m_session->start();
+    m_session->start(m_greeter.login() ? m_loginOutput : config().general.lockOutput);
   }
 
   void LockController::activate() {

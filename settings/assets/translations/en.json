@@ -125,7 +125,7 @@
     },
     "login": {
       "match": "Match desktop appearance",
-      "description": "Use your wallpapers, colors, font, pointer, panel appearance, clock formats and confirmed display layout at sign-in.",
+      "description": "Use your preferred display, wallpapers, colors, font, pointer, panel appearance and confirmed display layout at sign-in.",
       "displays": "Could not share the display layout. Your desktop settings are saved.",
       "shared": "Anyone at this computer can see your wallpapers before signing in. Turning this off removes the shared copy. Administrator settings take priority.",
       "enabled": "The login screen now follows your desktop.",
@@ -1187,7 +1187,7 @@
           "title": "Window layout"
         },
         "login": {
-          "summary": "Choose how the login screen looks.",
+          "summary": "Choose where to type and how the login screen looks.",
           "title": "Login Screen"
         },
         "nightlight": {
@@ -2264,6 +2264,10 @@
         "focus-on-activate": {
           "description": "Switch to an app when it requests activation.",
           "label": "Allow apps to take focus"
+        },
+        "lock-output": {
+          "description": "Start typing on this display when you lock the screen. Automatic uses the first active display.",
+          "label": "Preferred display"
         },
         "mod-key": {
           "description": "The main modifier for window and workspace shortcuts.",

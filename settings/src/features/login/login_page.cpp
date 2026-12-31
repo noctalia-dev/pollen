@@ -57,8 +57,13 @@ namespace pollen {
           const auto result = std::string_view(method) == login::enable ? enableSync(family, size, cancel)
                                                                         : login::request(method, nullptr, cancel);
           // Also refresh previously enabled profiles on upgrade, independently of display layout support.
-          if ((result == State::Mine || result == State::Displays) && !login::syncPointer(cancel)) {
-            logWarn("Could not publish the login pointer");
+          if (result == State::Mine || result == State::Displays) {
+            if (!login::syncLockOutput(cancel)) {
+              logWarn("Could not publish the preferred login display");
+            }
+            if (!login::syncPointer(cancel)) {
+              logWarn("Could not publish the login pointer");
+            }
           }
           return result;
         },
@@ -89,11 +94,12 @@ namespace pollen {
     }
   }
 
-  void LoginPage::build(Flex& content, bool refreshed) {
+  void LoginPage::build(Flex& content, bool refreshed, std::unique_ptr<Node> preferredDisplay) {
     if (!refreshed || !m_state) {
       start(login::status);
     }
     auto& group = optionGroup(content, i18n::tr("settings.navigation.groups.appearance"));
+    group.addChild(std::move(preferredDisplay));
     const bool mine = m_state == State::Mine;
     const bool unavailable = m_state == State::Unavailable || m_state == State::Failed;
     const bool busy = m_job.pending();

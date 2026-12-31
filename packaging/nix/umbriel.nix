@@ -36,7 +36,9 @@ stdenv.mkDerivation {
       ../../VERSION
       ../../meson.build
       ../../meson.options
+      ../../protocols/ipc/lock.h
       ../../protocols/wayland
+      ../../brand/logo
       ../../umbriel
     ];
   };
@@ -81,6 +83,7 @@ stdenv.mkDerivation {
   '';
   postInstall = ''
     substituteInPlace "$out/share/wayland-sessions/umbriel.desktop" \
+      --replace-fail 'Icon=umbriel' "Icon=$out/share/icons/hicolor/scalable/apps/umbriel.svg" \
       --replace-fail 'Exec=start-umbriel' "Exec=$out/bin/start-umbriel"
     $out/bin/umbriel completions bash | install -Dm644 /dev/stdin $out/share/bash-completion/completions/umbriel
     $out/bin/umbriel completions zsh | install -Dm644 /dev/stdin $out/share/zsh/site-functions/_umbriel

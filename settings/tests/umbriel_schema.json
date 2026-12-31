@@ -1434,6 +1434,11 @@
       "default": false
     },
     {
+      "path": "general.lock_output",
+      "type": "string",
+      "default": ""
+    },
+    {
       "path": "general.mod_key",
       "type": "enum",
       "values": [
