@@ -15,11 +15,15 @@ references:
 
 Each small item on the bar is a widget. You can move the clock, put battery and sound together or make space by hiding items you rarely use.
 
-## Move widgets directly on the bar
+## Edit widgets directly on the bar
 
-Right-click the desktop and choose **Edit Mode**. Drag a widget or group along its bar. The line shows where it will land. You can move it between Start, Center and End, including an empty section. Drop outside the bar to cancel the move.
+Right-click the desktop and choose **Edit Mode**.
 
-Each drop saves immediately. It changes the shared layout unless this display already has its own widget list. Choose **Done** or press **Esc** to leave.
+- Right-click where you want a widget on the bar and choose it under **Add widget**. Click the first or second half of an existing widget to insert before or after it.
+- Right-click a widget and choose **Remove widget**. **Remove group** takes the whole group off the bar. To remove just one member, open the group in Settings.
+- Drag a widget or group between Start, Center and End, including an empty section. The line shows where it will land. Drop outside the bar to cancel the move.
+
+Each change saves immediately. It changes the shared layout unless this display already has its own widget list. Choose **Done** or press **Esc** to leave.
 
 ## Add or move a widget
 
@@ -33,7 +37,7 @@ Search **Add widget** for a reading such as `RAM` or `CPU temperature`, or for `
 
 Changes apply immediately. Turn off **Enabled** to hide a widget without losing its place or settings. To turn it back on, click it under **Widgets**. The reset arrow beside its name restores that instance’s settings without removing it from the bar.
 
-Removing the last copy of a widget created in Settings discards its settings. Widgets defined in configuration files are preserved.
+Removing the last copy of a widget added in Settings or Edit Mode discards its settings. Widgets defined in configuration files are preserved.
 
 ## Change what a click does
 

@@ -121,6 +121,8 @@ public:
   // File-defined widgets can be reset or hidden, not removed by the editor.
   DesktopWidgetsConfig desktopWidgetsBase() const;
   bool setDesktopWidgetsState(const DesktopWidgetsConfig& original, const DesktopWidgetsConfig& draft);
+  [[nodiscard]] bool
+  removeBarPlacement(const std::vector<std::string>& path, std::vector<std::string> lane, const std::string& entry);
   // Persist app-owned UI/runtime state to state.toml. This does not affect Config reloads.
   bool setStateBool(std::string_view owner, std::string_view key, bool value);
   bool setStateString(std::string_view owner, std::string_view key, std::string_view value);

@@ -1,6 +1,8 @@
 #include "config/widget_config.h"
 
+#include <algorithm>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -10,6 +12,71 @@
 #include <vector>
 
 namespace pollen::desktop::config {
+
+  bool barReferencesWidget(const Config& config, std::string_view name) {
+    const auto inGroups = [&](const auto& groups) {
+      return std::ranges::any_of(groups, [&](const BarGroup& group) {
+        return std::ranges::contains(group.members, name);
+      });
+    };
+    for (const auto& bar : config.bars) {
+      if (std::ranges::contains(bar.startWidgets, name)
+          || std::ranges::contains(bar.centerWidgets, name)
+          || std::ranges::contains(bar.endWidgets, name)
+          || inGroups(bar.groups)) {
+        return true;
+      }
+      for (const auto& monitor : bar.monitorOverrides) {
+        if ((monitor.startWidgets && std::ranges::contains(*monitor.startWidgets, name))
+            || (monitor.centerWidgets && std::ranges::contains(*monitor.centerWidgets, name))
+            || (monitor.endWidgets && std::ranges::contains(*monitor.endWidgets, name))
+            || (monitor.groups && inGroups(*monitor.groups))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  std::vector<std::string>
+  retireBarGroup(toml::table& next, BarConfig& edited, const BarConfig* base, const std::string& id) {
+    namespace wire = ipc::group;
+    std::vector<std::string> members;
+    auto scope = next["bar"][edited.name];
+    const auto retire = [&](toml::array* rows, std::vector<BarGroup>& groups, const std::vector<BarGroup>* file) {
+      if (!rows || (file && std::ranges::contains(*file, id, &BarGroup::id))) {
+        return;
+      }
+      const auto group = std::ranges::find(groups, id, &BarGroup::id);
+      const auto row = std::ranges::find_if(*rows, [&](const toml::node& node) {
+        const auto* table = node.as_table();
+        return table && (*table)[wire::id].value<std::string_view>() == id;
+      });
+      if (group != groups.end() && row != rows->end()) {
+        members.append_range(std::move(group->members) | std::views::as_rvalue);
+        groups.erase(group);
+        rows->erase(row);
+      }
+    };
+    // A monitor can own its placements but still use the shared group (bar_config_test).
+    if (!groupRefsForBarScope(edited).contains(id)) {
+      retire(scope[wire::groups].as_array(), edited.groups, base ? &base->groups : nullptr);
+    }
+    for (auto& monitor : edited.monitorOverrides) {
+      if (!monitor.groups || groupRefsForMonitorScope(edited, monitor).contains(id)) {
+        continue;
+      }
+      const auto* file = base ? &base->groups : nullptr;
+      if (base) {
+        const auto it = std::ranges::find(base->monitorOverrides, monitor.name, &BarMonitorOverride::name);
+        if (it != base->monitorOverrides.end() && it->groups) {
+          file = &*it->groups;
+        }
+      }
+      retire(scope["monitor"][monitor.name][wire::groups].as_array(), *monitor.groups, file);
+    }
+    return members;
+  }
 
   std::optional<WidgetSettingValue> readWidgetSettingValue(const toml::node& node) {
     if (const auto* stringValue = node.as_string()) {

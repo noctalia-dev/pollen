@@ -15,7 +15,7 @@ Desktop widgets sit over your wallpaper. They stay in place when you open and cl
 ## Place a widget
 
 1. Right-click the desktop and choose **Edit Mode**, or choose **Enter edit mode** in **Settings → Desktop**. The editor covers your windows without moving them.
-2. Choose a widget, such as a clock, in the toolbar and click **+**. If desktop widgets are disabled, you can only [reorder bar widgets](bar.md).
+2. Choose a widget, such as a clock, in the toolbar and click **+**. If desktop widgets are disabled, you can still [add, remove and move bar widgets](bar.md).
 3. Drag the widget into place. Drag a corner to resize it, or drag the outer ring to rotate it.
 4. Choose **Done** or press **Esc** to save and return to your windows.
 
@@ -47,4 +47,4 @@ You can rename or delete profiles you created in the editor, except `default`. D
 
 Select a widget and choose **Reset settings** to undo its custom styling. Press **Delete** to remove a widget you added in the editor. For widgets defined in your configuration file, **Reset settings** goes back to the file’s settings and **Reset widget** also restores its position. You can also hide them.
 
-If saving fails or the layout changed outside the editor, your edits stay visible. Retry the save or discard your desktop widget changes. Bar moves are saved on drop and won’t be undone.
+If saving fails or the layout changed outside the editor, your edits stay visible. Retry the save or discard your desktop widget changes. Bar changes are saved immediately and won’t be undone.

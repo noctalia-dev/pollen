@@ -1,5 +1,6 @@
 #include "core/ui_phase.h"
 #include "shell/bar/interaction.h"
+#include "shell/bar/reorder_geometry.h"
 #include "shell/controls/reorder.h"
 #include "test_check.h"
 #include "wayland/wayland_seat.h"
@@ -8,6 +9,23 @@
 #include <linux/input-event-codes.h>
 
 namespace {
+  void editTargets() {
+    using shell::reorder::Position;
+    const pollen::desktop::bar::ReorderGeometry geometry{
+        .items = {{{0, 2}, {10, 0, 40, 30}, nullptr}, {{0, 2}, {10, 0, 40, 30}, nullptr}},
+        .targets = {{{0, 2}, {0, 0, 30, 30}, {}}, {{0, 3}, {30, 0, 50, 30}, {}}, {{1, 0}, {0, 30, 30, 90}, {}}},
+    };
+    const auto before = geometry.editTarget(15, 10);
+    const auto after = geometry.editTarget(30, 10);
+    TEST_CHECK(before && before->insertion == Position{0, 2} && before->item == Position{0, 2});
+    TEST_CHECK(after && after->insertion == Position{0, 3} && after->item == before->item);
+    const auto gap = geometry.editTarget(50, 10);
+    TEST_CHECK(gap && !gap->item && gap->insertion == after->insertion);
+    const auto empty = geometry.editTarget(15, 90);
+    TEST_CHECK(empty && !empty->item && empty->insertion == Position{1, 0});
+    TEST_CHECK(!geometry.editTarget(80, 10));
+  }
+
   void reorderOverlay() {
     using namespace shell::reorder;
     using Type = PointerEvent::Type;
@@ -133,6 +151,7 @@ namespace {
 int main() {
   using namespace bar_interaction;
   UiPhaseScope layout(UiPhase::Layout);
+  editTargets();
   reorderOverlay();
   Box highlightBox;
   highlightIcon(highlightBox, 16.F, 0.F, 1.F);

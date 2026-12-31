@@ -261,7 +261,7 @@ namespace pollen::desktop {
           || name.contains('.')
           || lookup(snapshot.base, "widget").contains(name)
           || !type.is_string()
-          || !barWidgetSuffix(name, type.get_ref<const std::string&>())) {
+          || !ipc::barWidgetSuffix(name, type.get_ref<const std::string&>())) {
         return false;
       }
       // A group token hides its members, and a reset can reveal a masked file placement (desktop_store_test).

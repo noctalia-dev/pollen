@@ -6,6 +6,7 @@
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
+#include "shell/bar/menu_placement.h"
 #include "shell/bar/widget.h"
 #include "shell/bar/widget_scope.h"
 #include "shell/bar/widgets/dock/model.h"
@@ -17,7 +18,6 @@
 #include "umbriel/desktop_state.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
-#include "xdg-shell-client-protocol.h"
 
 #include <algorithm>
 #include <cmath>
@@ -44,19 +44,6 @@ namespace shell::dock {
       return id && original.size() == 1 && original.front() == *id;
     }
 
-    ContextMenuPopupPlacement placement(std::uint32_t anchors) {
-      constexpr auto gap = static_cast<std::int32_t>(Style::spaceMd);
-      if (!(anchors & LayerShellAnchor::Top)) {
-        return {XDG_POSITIONER_ANCHOR_TOP, XDG_POSITIONER_GRAVITY_TOP, 0, -gap};
-      }
-      if (!(anchors & LayerShellAnchor::Left)) {
-        return {XDG_POSITIONER_ANCHOR_LEFT, XDG_POSITIONER_GRAVITY_LEFT, -gap, 0};
-      }
-      if (!(anchors & LayerShellAnchor::Right)) {
-        return {XDG_POSITIONER_ANCHOR_RIGHT, XDG_POSITIONER_GRAVITY_RIGHT, gap, 0};
-      }
-      return {XDG_POSITIONER_ANCHOR_BOTTOM, XDG_POSITIONER_GRAVITY_BOTTOM, 0, gap};
-    }
   } // namespace
 
   Actions::Actions(
@@ -300,7 +287,7 @@ namespace shell::dock {
              .output = m_host,
              .keyboardGrab = m_wayland.extension<LayerShell>().popupKeyboardGrab(surface)},
         .pointerParentSurface = surface,
-        .placement = placement(parent->anchor()),
+        .placement = barMenuPlacement(parent->anchor()),
     });
     if (weak.expired() || !open()) {
       return;

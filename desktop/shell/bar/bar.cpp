@@ -2,6 +2,7 @@
 
 #include "config/config_service.h"
 #include "config/output_config_resolve.h"
+#include "config/widget_settings_registry.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
@@ -9,8 +10,12 @@
 #include "notification/notifications.h"
 #include "scripting/plugin_registry.h"
 #include "shell/bar/bar_reserved_zone.h"
+#include "shell/bar/menu_placement.h"
 #include "shell/bar/widget_reorder.h"
 #include "shell/controls/reorder.h"
+#include "shell/wayland/layer_shell.h"
+#include "ui/controls/context_menu_popup.h"
+#include "ui/style.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -149,6 +154,7 @@ void Bar::reload() {
   if (m_config == nullptr) {
     return;
   }
+  closeEditMenu();
   kLog.info("reloading config");
   const bool recreateForOrder = barSurfaceOrderRequiresRecreate(m_lastBars, m_config->config().bars);
   m_lastBars = m_config->config().bars;
@@ -264,12 +270,14 @@ void Bar::reload() {
 }
 
 void Bar::closeAllInstances() {
+  closeEditMenu();
   m_surfaceMap.clear();
   m_hoveredInstance = nullptr;
   m_instances.clear();
 }
 
 void Bar::onOutputChange() {
+  closeEditMenu();
   if (m_hoveredInstance && m_hoveredInstance->reorder) {
     m_hoveredInstance->reorder->cancel();
     m_hoveredInstance->requestDirtyFrame();
@@ -356,6 +364,7 @@ void Bar::setDesktopEditing(bool editing) {
   if (!m_context || (!editing && !m_context->desktopEditing)) {
     return;
   }
+  closeEditMenu();
   m_context->desktopEditing = editing;
   if (editing) {
     m_hoveredInstance = nullptr;
@@ -366,6 +375,9 @@ void Bar::setDesktopEditing(bool editing) {
 }
 
 void Bar::setInstanceVisible(BarInstance& instance, bool visible) {
+  if (!visible) {
+    closeEditMenu();
+  }
   instance.setIpcVisible(visible);
   if (!visible && m_hoveredInstance == &instance) {
     m_hoveredInstance = nullptr;
@@ -626,6 +638,101 @@ bool Bar::wantsSecondTicks() const {
   return std::ranges::any_of(m_instances, [](const auto& instance) { return instance->wantsSecondTicks(); });
 }
 
+void Bar::reportEditResult(bool saved) {
+  if (!saved) {
+    notify::error("Pollen Desktop", i18n::tr("bar-editor.save-failed"), m_config->lastMutationError());
+  }
+}
+
+void Bar::closeEditMenu() {
+  if (m_editMenu) {
+    m_editMenu->close();
+  }
+}
+
+bool Bar::onEditMenuPointerEvent(const PointerEvent& event) {
+  if (!m_editMenu || !m_editMenu->isOpen()) {
+    return false;
+  }
+  if (m_editMenu->onPointerEvent(event)) {
+    return true;
+  }
+  if (event.type == PointerEvent::Type::Button && event.pressed) {
+    closeEditMenu();
+    return true;
+  }
+  return false;
+}
+
+void Bar::openEditMenu(BarInstance& instance, const PointerEvent& event) {
+  using namespace pollen::desktop::bar;
+  const auto target = instance.reorderGeometry.editTarget(static_cast<float>(event.sx), static_cast<float>(event.sy));
+  const auto parent = instance.popupParentContext();
+  if (!target || !parent) {
+    return;
+  }
+  auto types = settings::widgetTypes();
+  std::ranges::sort(types, {}, &settings::WidgetTypeInfo::label);
+  std::vector<ContextMenuControlEntry> rows;
+  rows.reserve(types.size() + 3);
+  if (target->item) {
+    const bool group = isGroupToken(widgetEntry(instance.barConfig, *target->item));
+    rows.push_back(
+        {.label = group ? i18n::tr("bar-editor.remove-group") : i18n::tr("bar-editor.remove"),
+         .glyph = "trash",
+         .destructive = true}
+    );
+    rows.push_back({.enabled = false, .separator = true});
+  }
+  rows.push_back({.label = i18n::tr("bar-editor.add"), .enabled = false, .header = true});
+  auto choices = std::make_shared<std::vector<std::string>>();
+  choices->reserve(types.size());
+  for (auto& type : types) {
+    choices->push_back(std::move(type.type));
+    rows.push_back(
+        {.id = static_cast<std::int32_t>(choices->size()),
+         .label = std::move(type.label),
+         .glyph = std::move(type.icon)}
+    );
+  }
+
+  if (!m_editMenu) {
+    m_editMenu = std::make_unique<ContextMenuPopup>(*m_wayland, m_context->renderContext);
+    m_editMenu->setOnDismissed([this] { m_editMenu->setOnActivate({}); });
+  }
+  m_editMenu->setOnActivate([this, surface = parent->surface, edit = *target,
+                             choices = std::move(choices)](const ContextMenuControlEntry& row) {
+    auto* bar = instanceForSurface(surface);
+    if (!m_context->desktopEditing || !bar || !bar->reorder || bar->released()) {
+      return;
+    }
+    if (row.id == 0) {
+      reportEditResult(removeWidget(*m_config, bar->barConfig, *edit.item));
+    } else {
+      reportEditResult(addWidget(*m_config, bar->barConfig, edit.insertion, std::move(choices->at(row.id - 1))));
+    }
+  });
+  const auto& body = instance.body;
+  const bool vertical = instance.barConfig.position == "left" || instance.barConfig.position == "right";
+  const auto noHighlight = rows.size();
+  m_editMenu->open({
+      .entries = std::move(rows),
+      .minMenuWidth = 240.F,
+      .maxMenuWidth = Style::menuAutoMaxWidth,
+      .maxVisible = 12,
+      .initialHighlight = noHighlight,
+      .anchor = vertical ? PopupAnchorRect{body.x, static_cast<int>(event.sy), body.width, 1}
+                         : PopupAnchorRect{static_cast<int>(event.sx), body.y, 1, body.height},
+      .parent =
+          {.attach = parent->attach,
+           .output = parent->output,
+           .keyboardGrab = m_wayland->extension<LayerShell>().popupKeyboardGrab(parent->surface)},
+      .pointerParentSurface = parent->surface,
+      .inputSerial = event.serial,
+      .placement = barMenuPlacement(instance.surface->anchor()),
+  });
+}
+
 bool Bar::onPointerEvent(const PointerEvent& event) {
   BarInstance* target = event.surface != nullptr ? instanceForSurface(event.surface) : m_hoveredInstance;
   if (m_context && m_context->desktopEditing) {
@@ -638,11 +745,18 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
       m_hoveredInstance = nullptr;
     }
     if (target->reorder && !target->released()) {
+      if (event.type == PointerEvent::Type::Button
+          && event.button == BTN_RIGHT
+          && event.pressed
+          && !target->reorder->active()) {
+        openEditMenu(*target, event);
+        return true;
+      }
       const auto move = target->reorder->onPointerEvent(event);
       target->requestDirtyFrame();
       // Saving synchronously rebuilds the input scene. Dispatch must finish first.
-      if (move && !pollen::desktop::bar::moveWidget(*m_config, target->barConfig, *move)) {
-        notify::error("Pollen Desktop", i18n::tr("bar-editor.save-failed"), m_config->lastMutationError());
+      if (move) {
+        reportEditResult(pollen::desktop::bar::moveWidget(*m_config, target->barConfig, *move));
       }
     }
     return true;

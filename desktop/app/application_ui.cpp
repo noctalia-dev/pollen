@@ -219,7 +219,7 @@ void Application::initInputDispatch() {
     if (m_pluginLayerHost.onPointerEvent(event)) {
       return;
     }
-    if (m_desktopWidgetsController.onPointerEvent(event)) {
+    if (m_bar.onEditMenuPointerEvent(event) || m_desktopWidgetsController.onPointerEvent(event)) {
       return;
     }
     // Tray and bar menus close on a press elsewhere, so they must see it before the desktop consumes it.

@@ -8,6 +8,7 @@
 #include "config/schema/config_schema.h"
 #include "config/schema/engine.h"
 #include "config/toml_json.h"
+#include "config/widget_config.h"
 #include "config/widget_setting_overrides.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/bar.h"
@@ -62,6 +63,21 @@ namespace {
   const BarMonitorOverride* findBarMonitorOverride(const BarConfig& bar, std::string_view match) {
     const auto it = std::ranges::find(bar.monitorOverrides, match, &BarMonitorOverride::name);
     return it != bar.monitorOverrides.end() ? &*it : nullptr;
+  }
+
+  bool putOverride(toml::table& root, const std::vector<std::string>& path, const ConfigOverrideValue& value) {
+    if (path.empty()) {
+      return false;
+    }
+    auto* table = &root;
+    for (std::size_t i = 0; i + 1 < path.size(); ++i) {
+      table = pollen::desktop::config::ensureTable(*table, path[i]);
+      if (!table) {
+        return false;
+      }
+    }
+    pollen::desktop::config::insertOverrideValue(*table, path.back(), value);
+    return true;
   }
 
   bool overridePresenceIsSemantic(const std::vector<std::string>& path) {
@@ -763,6 +779,76 @@ bool ConfigService::setOverrides(
   return mutateOverrides(overrides, {}, changed);
 }
 
+bool ConfigService::removeBarPlacement(
+    const std::vector<std::string>& path, std::vector<std::string> lane, const std::string& entry
+) {
+  using namespace pollen::desktop::config;
+  namespace ipc = pollen::desktop::ipc;
+  auto next = m_overridesTable;
+  if (m_overridesPath.empty() || !putOverride(next, path, std::move(lane))) {
+    m_lastMutationError = "Cannot write the bar layout.";
+    return false;
+  }
+  const auto files = mergeConfigWithIncludes(m_configDir, systemConfigDirs());
+  if (!files.firstError.empty()) {
+    m_lastMutationError = files.firstErrorOrigin.prefixedShort(m_configDir, files.firstError);
+    return false;
+  }
+
+  auto edited = configForOverrides(files.merged, next);
+  if (!edited) {
+    return commitOverrideTable(std::move(next), nullptr);
+  }
+  if (!overridePresenceIsSemantic(path) && !overridePathEffectiveInTable(path, next, files.merged, *edited)) {
+    eraseOverride(next, path);
+  }
+  const auto base = configForOverrides(files.merged, {});
+  if (!base) {
+    return commitOverrideTable(std::move(next), nullptr);
+  }
+
+  const auto retire = [&](const std::string& name) {
+    const auto type = next["widget"][name]["type"].value<std::string_view>();
+    if (!type
+        || name.contains('.')
+        || !ipc::barWidgetSuffix(name, *type)
+        || files.merged["widget"][name]
+        || barReferencesWidget(*base, name)
+        || barReferencesWidget(*edited, name)) {
+      return;
+    }
+    eraseOverride(next, {"widget", name});
+    for (const auto& bar : edited->bars) {
+      for (const auto& monitor : bar.monitorOverrides) {
+        if (monitor.widgets.contains(name)) {
+          eraseOverride(next, {"bar", bar.name, "monitor", monitor.name, ipc::kMonitorWidget, name});
+        }
+      }
+    }
+  };
+  if (isGroupToken(entry)) {
+    const auto bar = std::ranges::find(edited->bars, path[1], &BarConfig::name);
+    if (bar != edited->bars.end()) {
+      const auto members = retireBarGroup(next, *bar, findBarConfig(*base, path[1]), groupTokenId(entry));
+      for (const auto& member : members) {
+        retire(member);
+      }
+      if (!members.empty()) {
+        std::vector<std::vector<std::string>> paths{{"bar", path[1], ipc::group::groups}};
+        for (const auto& monitor : bar->monitorOverrides) {
+          if (monitor.groups) {
+            paths.push_back({"bar", path[1], "monitor", monitor.name, ipc::group::groups});
+          }
+        }
+        dropRedundantOverrides(next, paths);
+      }
+    }
+  } else {
+    retire(entry);
+  }
+  return commitOverrideTable(std::move(next), nullptr);
+}
+
 bool ConfigService::mutateOverrides(
     const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& overrides,
     const std::vector<std::vector<std::string>>& clearPaths, bool* changed
@@ -785,19 +871,9 @@ bool ConfigService::mutateOverrides(
   }
 
   for (const auto& [path, value] : overrides) {
-    if (path.empty()) {
+    if (!putOverride(next, path, value)) {
       return false;
     }
-
-    toml::table* table = &next;
-    for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-      table = pollen::desktop::config::ensureTable(*table, path[i]);
-      if (table == nullptr) {
-        return false;
-      }
-    }
-
-    pollen::desktop::config::insertOverrideValue(*table, path.back(), value);
   }
 
   if (!overrides.empty()) {

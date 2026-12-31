@@ -5,6 +5,9 @@
 #include "test_check.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -196,6 +199,100 @@ namespace {
     TEST_CHECK(config.configDumpJson().at("overrides") == expected);
     TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
   }
+
+  void checkBarEdits() {
+    using namespace pollen::desktop::bar;
+    using pollen::desktop::config::applyBarMonitorOverride;
+    using Lane = std::vector<std::string>;
+    ConfigService config;
+    TEST_CHECK(config.applyOverridesJson(
+        json{
+            {"bar.default.start", Lane{"launcher", "hidden", "group:time"}},
+            {"bar.default.center", Lane{"clock"}},
+            {"bar.default.end", Lane{}},
+            {"bar.default.group", json::array({{{"id", "time"}, {"members", Lane{"clock_2", "launcher"}}}})},
+            {"widget.clock_2.type", "clock"},
+            {"widget.hidden.type", "clock"},
+            {"widget.hidden.enabled", false},
+            {"bar.default.monitor.desk.padding", 8},
+            {"bar.default.monitor.other.end", Lane{"clock_3", "group:time"}}
+        },
+        nullptr, false
+    ));
+    const auto resolved = [&](std::string_view monitor) {
+      auto bar = config.config().bars.front();
+      const auto it = std::ranges::find(bar.monitorOverrides, monitor, &BarMonitorOverride::name);
+      TEST_CHECK(it != bar.monitorOverrides.end());
+      applyBarMonitorOverride(bar, *it);
+      return bar;
+    };
+
+    int reloads = 0;
+    config.addReloadCallback([&] { ++reloads; });
+    TEST_CHECK(addWidget(config, resolved("desk"), {3, 0}, "clock"));
+    TEST_CHECK(addWidget(config, resolved("desk"), {0, 4}, "clock"));
+    TEST_CHECK(removeWidget(config, resolved("desk"), {0, 3}));
+    TEST_CHECK(reloads == 0);
+    TEST_CHECK(addWidget(config, resolved("desk"), {0, 2}, "clock"));
+    TEST_CHECK(reloads == 1);
+    config.forceReload();
+    const auto& shared = config.config().bars.front();
+    TEST_CHECK(shared.startWidgets == Lane{"launcher", "hidden", "clock_4", "group:time"});
+    TEST_CHECK(config.config().widgets.at("clock_4").type == "clock");
+    TEST_CHECK(!config.hasOverride({"bar", "default", "monitor", "desk", "start"}));
+
+    TEST_CHECK(config.applyOverridesJson(
+        json{
+            {"bar.default.monitor.desk.center", Lane{}},
+            {"bar.default.monitor.desk.widget.clock_4.font.weight", 600},
+            {"bar.default.end", Lane{"clock_4"}}
+        },
+        nullptr, false
+    ));
+    TEST_CHECK(addWidget(config, resolved("desk"), {1, 0}, "clock"));
+    TEST_CHECK(resolved("desk").centerWidgets == Lane{"clock_5"});
+    TEST_CHECK(config.config().bars.front().centerWidgets == Lane{"clock"});
+    TEST_CHECK(removeWidget(config, resolved("desk"), {1, 0}));
+    TEST_CHECK(resolved("desk").centerWidgets.empty());
+    TEST_CHECK(!config.hasOverride({"widget", "clock_5"}));
+
+    TEST_CHECK(removeWidget(config, config.config().bars.front(), {0, 2}));
+    TEST_CHECK(config.hasOverride({"widget", "clock_4"}));
+    const auto before = reloads;
+    TEST_CHECK(removeWidget(config, config.config().bars.front(), {2, 0}));
+    TEST_CHECK(reloads == before + 1);
+    config.forceReload();
+    TEST_CHECK(!config.hasOverride({"widget", "clock_4"}));
+    TEST_CHECK(!config.hasOverride({"bar", "default", "monitor", "desk", "widget", "clock_4"}));
+
+    TEST_CHECK(removeWidget(config, config.config().bars.front(), {0, 2}));
+    TEST_CHECK(config.config().bars.front().startWidgets == Lane{"launcher", "hidden"});
+    TEST_CHECK(findBarGroup(resolved("other"), "time"));
+    TEST_CHECK(config.hasOverride({"widget", "clock_2"}));
+    TEST_CHECK(removeWidget(config, resolved("other"), {2, 1}));
+    config.forceReload();
+    TEST_CHECK(resolved("other").endWidgets == Lane{"clock_3"});
+    TEST_CHECK(!config.hasOverride({"bar", "default", "group"}));
+    TEST_CHECK(!config.hasOverride({"widget", "clock_2"}));
+    TEST_CHECK(config.hasOverride({"widget", "hidden"}));
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+
+    const auto file = std::filesystem::path(std::getenv("XDG_CONFIG_HOME")) / "pollen/01-placement.toml";
+    std::filesystem::create_directories(file.parent_path());
+    std::ofstream(file) << "[bar.default]\ncenter = ['clock_2', 'clock_3']\n[widget.clock_2]\ntype = 'clock'\n";
+    config.forceReload();
+    TEST_CHECK(config.applyOverridesJson(
+        json{{"widget.clock_2.timezone", "UTC"}, {"widget.clock_3.type", "clock"}}, nullptr, false
+    ));
+    TEST_CHECK(removeWidget(config, config.config().bars.front(), {1, 0}));
+    TEST_CHECK(removeWidget(config, config.config().bars.front(), {1, 0}));
+    TEST_CHECK(config.config().bars.front().centerWidgets.empty());
+    TEST_CHECK(config.hasOverride({"widget", "clock_2", "timezone"}));
+    TEST_CHECK(config.hasOverride({"widget", "clock_3", "type"}));
+    TEST_CHECK(std::filesystem::remove(file));
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+  }
+
   void checkMonitorWidgets(ConfigService& config) {
     using namespace pollen::desktop::config;
     const auto added = config.applyOverridesJson(
@@ -249,6 +346,7 @@ void checkBarConfig(ConfigService& config) {
   checkWidgetBackgrounds(config);
   checkMonitorWidgets(config);
   checkWidgetMoves();
+  checkBarEdits();
   const auto initial = config.configDumpJson();
   TEST_CHECK(!initial.at("base").contains("bar"));
   TEST_CHECK(initial.at("overrides").empty());

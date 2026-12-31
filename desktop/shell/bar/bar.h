@@ -20,6 +20,7 @@
 #include <vector>
 
 class ConfigService;
+class ContextMenuPopup;
 class WaylandConnection;
 class IdleInhibitor;
 class IpcService;
@@ -62,6 +63,7 @@ public:
   // Intended for reactive restyling (palette changes) where the scene graph has
   // already been mutated in place and only a repaint is needed.
   void requestRedraw();
+  bool onEditMenuPointerEvent(const PointerEvent& event);
   bool onPointerEvent(const PointerEvent& event);
   // Runs the right-click action for empty space on the bar nearest a point on the output. False without a bar.
   bool rightClickNearest(wl_output* output, float x, float y);
@@ -93,6 +95,9 @@ public:
   void setInstanceVisible(BarInstance& instance, bool visible);
 
 private:
+  void openEditMenu(BarInstance& instance, const PointerEvent& event);
+  void closeEditMenu();
+  void reportEditResult(bool saved);
   void syncInstances();
   void createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig);
   void reevaluateSmartAutoHide();
@@ -124,6 +129,7 @@ private:
   // Surface → BarInstance mapping for pointer event routing
   std::unordered_map<wl_surface*, BarInstance*> m_surfaceMap;
   BarInstance* m_hoveredInstance = nullptr;
+  std::unique_ptr<ContextMenuPopup> m_editMenu;
   pollen::desktop::bar::WidgetActionDispatcher m_actionDispatcher;
   std::optional<BarWorkspacePeek> m_workspacePeek;
   bool m_smartAutoHideReevalQueued = false;

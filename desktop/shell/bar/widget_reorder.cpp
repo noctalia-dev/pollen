@@ -1,6 +1,8 @@
 #include "shell/bar/widget_reorder.h"
 
 #include "config/config_service.h"
+#include "config/widget_config.h"
+#include "pollen-desktop-ipc/bar.h"
 
 #include <algorithm>
 #include <array>
@@ -17,7 +19,64 @@ namespace pollen::desktop::bar {
         Lane{"start", &BarConfig::startWidgets}, Lane{"center", &BarConfig::centerWidgets},
         Lane{"end", &BarConfig::endWidgets}
     };
+
+    std::vector<std::string> lanePath(const BarConfig& bar, std::size_t lane) {
+      const auto monitor = std::ranges::find(bar.monitorOverrides, bar.monitorName, &BarMonitorOverride::name);
+      if (monitor != bar.monitorOverrides.end()
+          && (monitor->startWidgets || monitor->centerWidgets || monitor->endWidgets)) {
+        return {"bar", bar.name, "monitor", bar.monitorName, kLanes[lane].key};
+      }
+      return {"bar", bar.name, kLanes[lane].key};
+    }
   } // namespace
+
+  std::string_view widgetEntry(const BarConfig& bar, shell::reorder::Position at) {
+    if (at.lane >= kLanes.size()) {
+      return {};
+    }
+    const auto& lane = bar.*kLanes[at.lane].widgets;
+    return at.index < lane.size() ? std::string_view(lane[at.index]) : std::string_view{};
+  }
+
+  bool addWidget(ConfigService& config, const BarConfig& bar, shell::reorder::Position at, std::string type) {
+    if (at.lane >= kLanes.size() || at.index > (bar.*kLanes[at.lane].widgets).size()) {
+      return true;
+    }
+    const auto& current = config.config();
+    auto name = ipc::nextBarWidgetName(type, [&](const std::string& candidate) {
+      return current.widgets.contains(candidate)
+          || config::barReferencesWidget(current, candidate)
+          || std::ranges::any_of(
+                 current.bars,
+                 [&](const auto& other) {
+                   return std::ranges::any_of(other.monitorOverrides, [&](const auto& monitor) {
+                     return monitor.widgets.contains(candidate);
+                   });
+                 }
+          )
+          || config.hasOverride({"widget", candidate});
+    });
+    auto lane = bar.*kLanes[at.lane].widgets;
+    lane.insert(lane.begin() + static_cast<std::ptrdiff_t>(at.index), name);
+    std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>> changes;
+    changes.reserve(2);
+    changes.emplace_back(lanePath(bar, at.lane), std::move(lane));
+    changes.emplace_back(std::vector<std::string>{"widget", name, "type"}, std::move(type));
+    return config.setOverrides(changes);
+  }
+
+  bool removeWidget(ConfigService& config, const BarConfig& bar, shell::reorder::Position at) {
+    if (widgetEntry(bar, at).empty()) {
+      return true;
+    }
+    const auto& original = bar.*kLanes[at.lane].widgets;
+    const auto item = original.begin() + static_cast<std::ptrdiff_t>(at.index);
+    Widgets lane;
+    lane.reserve(original.size() - 1);
+    lane.insert(lane.end(), original.begin(), item);
+    lane.insert(lane.end(), item + 1, original.end());
+    return config.removeBarPlacement(lanePath(bar, at.lane), std::move(lane), *item);
+  }
 
   bool canMoveWidget(const BarConfig& bar, shell::reorder::Move move) {
     const auto [from, to] = move;
@@ -43,20 +102,11 @@ namespace pollen::desktop::bar {
     }
     shell::reorder::moveItem(source, from.index, sameLane ? source : destination, to.index);
 
-    const auto monitor = std::ranges::find(bar.monitorOverrides, bar.monitorName, &BarMonitorOverride::name);
-    const bool local = monitor != bar.monitorOverrides.end()
-        && (monitor->startWidgets || monitor->centerWidgets || monitor->endWidgets);
-    const auto path = [&](std::size_t lane) -> std::vector<std::string> {
-      if (local) {
-        return {"bar", bar.name, "monitor", bar.monitorName, kLanes[lane].key};
-      }
-      return {"bar", bar.name, kLanes[lane].key};
-    };
     std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>> changes;
     changes.reserve(sameLane ? 1 : 2);
-    changes.emplace_back(path(from.lane), std::move(source));
+    changes.emplace_back(lanePath(bar, from.lane), std::move(source));
     if (!sameLane) {
-      changes.emplace_back(path(to.lane), std::move(destination));
+      changes.emplace_back(lanePath(bar, to.lane), std::move(destination));
     }
     return config.setOverrides(changes);
   }

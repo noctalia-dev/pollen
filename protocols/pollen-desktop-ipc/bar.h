@@ -1,8 +1,49 @@
 #pragma once
 
+#include <algorithm>
+#include <optional>
+#include <string>
 #include <string_view>
 
 namespace pollen::desktop::ipc {
+  inline std::string barWidgetBase(std::string_view type) {
+    // Plugin ids may contain dots, which separate keys in config paths.
+    std::string base(type);
+    std::ranges::replace(base, '.', '_');
+    return base;
+  }
+
+  template <class Taken> std::string nextBarWidgetName(std::string_view type, Taken taken) {
+    auto base = barWidgetBase(type);
+    if (!taken(base)) {
+      return base;
+    }
+    for (std::size_t i = 2;; ++i) {
+      auto name = base + "_" + std::to_string(i);
+      if (!taken(name)) {
+        return name;
+      }
+    }
+  }
+
+  inline std::optional<std::string_view> barWidgetSuffix(std::string_view name, std::string_view type) {
+    if (type.empty() || !name.starts_with(barWidgetBase(type))) {
+      return {};
+    }
+    name.remove_prefix(type.size());
+    if (name.empty()) {
+      return name;
+    }
+    if (!name.starts_with('_')) {
+      return {};
+    }
+    name.remove_prefix(1);
+    if (name.empty() || name.front() == '0' || name == "1" || name.find_first_not_of("0123456789") != name.npos) {
+      return {};
+    }
+    return name;
+  }
+
   inline constexpr std::string_view kGroupTokenPrefix = "group:";
   inline constexpr char kMonitorWidget[] = "widget";
   inline constexpr char kBarBaseline[] = "bar_baseline";

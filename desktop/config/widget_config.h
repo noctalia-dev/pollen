@@ -10,6 +10,10 @@
 
 namespace pollen::desktop::config {
 
+  bool barReferencesWidget(const Config& config, std::string_view name);
+  std::vector<std::string>
+  retireBarGroup(toml::table& next, BarConfig& edited, const BarConfig* base, const std::string& id);
+
   WidgetConfig readWidgetFields(const toml::table& entryTable);
   WidgetConfig resolveBarWidget(const Config& config, const std::string& name, const WidgetConfig* fields);
 

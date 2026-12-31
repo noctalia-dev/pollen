@@ -451,12 +451,6 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     }
   }
 
-  auto emptyFittedBar = [&] {
-    return cfg.fitContent && mainSize(*start.section) + mainSize(*center.section) + mainSize(*end.section) <= 0.F;
-  };
-  if (emptyFootprint > 0.F && emptyFittedBar()) {
-    packed = 0.F;
-  }
   const bool pack = cfg.fitContent && packed <= contentMainSpan;
   instance.body =
       cfg.fitContent ? fittedBarBody(available, isVertical, packed > 0.0F ? packed + 2.0F * padding : 0.0F) : available;
@@ -594,7 +588,9 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
       }
       place(center, contentMainStart + startSlotMain, 0.0F);
     }
-    if (emptyFittedBar()) {
+    if (cfg.fitContent
+        && !instance.reorder
+        && mainSize(*start.section) + mainSize(*center.section) + mainSize(*end.section) <= 0.F) {
       instance.body = {};
       body.setSize(0.0F, 0.0F);
       body.setVisible(false);

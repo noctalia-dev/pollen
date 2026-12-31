@@ -235,33 +235,6 @@ namespace pollen {
     return it != m_barWidgets.end() && !it->second.type.empty() ? it->second.type : std::string(name);
   }
 
-  namespace {
-    std::string barWidgetBase(std::string_view type) {
-      // Plugin ids may contain dots, which separate keys in config paths.
-      std::string base(type);
-      std::ranges::replace(base, '.', '_');
-      return base;
-    }
-  } // namespace
-
-  std::optional<std::string_view> barWidgetSuffix(std::string_view name, std::string_view type) {
-    if (type.empty() || !name.starts_with(barWidgetBase(type))) {
-      return {};
-    }
-    name.remove_prefix(type.size());
-    if (name.empty()) {
-      return name;
-    }
-    if (!name.starts_with('_')) {
-      return {};
-    }
-    name.remove_prefix(1);
-    if (name.empty() || name.front() == '0' || name == "1" || name.find_first_not_of("0123456789") != name.npos) {
-      return {};
-    }
-    return name;
-  }
-
   bool barReferencesWidget(const std::vector<SurfaceProfile>& bars, std::string_view name) {
     for (const auto& bar : bars) {
       for (const auto& [_, scope] : bar.groups) {
@@ -285,11 +258,9 @@ namespace pollen {
   }
 
   std::string Model::addWidget(std::string type, std::string choice) {
-    const auto base = barWidgetBase(type);
-    std::string name = base;
-    for (int i = 2; m_barWidgets.contains(name) || barReferencesWidget(m_bars, name); ++i) {
-      name = base + "_" + std::to_string(i);
-    }
+    auto name = desktop::ipc::nextBarWidgetName(type, [this](const std::string& candidate) {
+      return m_barWidgets.contains(candidate) || barReferencesWidget(m_bars, candidate);
+    });
     BarWidget widget{.type = std::move(type), .added = true};
     if (!choice.empty()) {
       const auto& id = std::ranges::find(widgetTypes, widget.type, &WidgetType::type)->detailId;

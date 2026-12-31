@@ -6,6 +6,7 @@
 #include "i18n/i18n.h"
 #include "model/model.h"
 #include "model/setting_options.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/network.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "pollen-desktop-ipc/widget_link.h"
@@ -951,10 +952,10 @@ int main() {
     TEST_CHECK(!widget.contains('.') && plugins.widgetType(widget) == "a.b/recorder:tile");
     TEST_CHECK(widget == "a_b/recorder:tile");
     TEST_CHECK(plugins.addWidget("a.b/recorder:tile") == widget + "_2");
-    TEST_CHECK(barWidgetSuffix(widget, "a.b/recorder:tile") == "");
-    TEST_CHECK(barWidgetSuffix("a_b/recorder:tile_10", "a.b/recorder:tile") == "10");
+    TEST_CHECK(desktop::ipc::barWidgetSuffix(widget, "a.b/recorder:tile") == "");
+    TEST_CHECK(desktop::ipc::barWidgetSuffix("a_b/recorder:tile_10", "a.b/recorder:tile") == "10");
     for (const auto* name : {"clock_1", "clock_02", "clock_2extra", "local_2"}) {
-      TEST_CHECK(!barWidgetSuffix(name, "clock"));
+      TEST_CHECK(!desktop::ipc::barWidgetSuffix(name, "clock"));
     }
   }
   TEST_CHECK(m.addBar("secondary"));

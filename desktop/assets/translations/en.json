@@ -214,7 +214,10 @@
     }
   },
   "bar-editor": {
-    "hint": "Drag widgets along a bar to move them. Changes are saved when you drop.",
+    "add": "Add widget",
+    "hint": "Drag widgets to move them. Right-click the bar to add or remove widgets. Changes save immediately.",
+    "remove": "Remove widget",
+    "remove-group": "Remove group",
     "save-failed": "Could not save the bar layout"
   },
   "calendar": {
