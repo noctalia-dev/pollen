@@ -282,7 +282,7 @@ std::unique_ptr<Flex> HomeTab::systemSummary() {
   auto metric = [&](std::string name, Label*& value) {
     Label* caption = nullptr;
     auto row = ui::row(
-        {.align = FlexAlign::Center, .gap = scaled(Style::spaceXs)},
+        {.align = FlexAlign::Center, .gap = scaled(control_center::kCompactTextGap)},
         ui::label(
             {.out = &caption,
              .text = std::move(name),
@@ -296,10 +296,9 @@ std::unique_ptr<Flex> HomeTab::systemSummary() {
     systemParts.push_back({value});
     return row;
   };
-  auto metrics = ui::row(
+  // Only the readings wrap. Keep both icons centered in the full hit area.
+  auto summary = ui::row(
       {.align = FlexAlign::Center,
-       .justify = FlexJustify::SpaceBetween,
-       .wrap = true,
        .gap = scaled(Style::spaceXs),
        // Centers the icon under those of the level bars.
        .paddingH = scaled(Style::spaceSm),
@@ -310,14 +309,21 @@ std::unique_ptr<Flex> HomeTab::systemSummary() {
            .glyphSize = scaled(control_center::kRowGlyphSize),
            .color = colorSpecFromRole(ColorRole::Primary)}
       ),
-      metric("CPU", m_view.usage[0]), metric("RAM", m_view.usage[1]), metric("GPU", m_view.usage[2]),
-      metric(i18n::tr("control-center.home.uptime"), m_view.uptime),
+      ui::row(
+          {.align = FlexAlign::Center,
+           .justify = FlexJustify::SpaceBetween,
+           .wrap = true,
+           .gap = scaled(Style::spaceXs),
+           .flexGrow = 1.0F},
+          metric("CPU", m_view.usage[0]), metric("RAM", m_view.usage[1]), metric("GPU", m_view.usage[2]),
+          metric(i18n::tr("control-center.home.uptime"), m_view.uptime)
+      ),
       ui::glyph({.out = &chevron, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
   );
   systemParts.push_back({activity, ColorRole::Primary});
   systemParts.push_back({chevron});
-  link(*metrics, "system", std::move(systemParts));
-  return metrics;
+  link(*summary, "system", std::move(systemParts));
+  return summary;
 }
 
 void HomeTab::syncUptime() {
