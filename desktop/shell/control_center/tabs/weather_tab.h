@@ -36,6 +36,7 @@ public:
 
   std::unique_ptr<Flex> create() override;
   bool hasConditions() const;
+  const ScrollView* sizingScroll() const noexcept override { return hasConditions() ? m_view.scroll : nullptr; }
   void setActive(bool active) override;
   void onClose() override;
   void onFrameTick(float deltaMs, Renderer& renderer) override;

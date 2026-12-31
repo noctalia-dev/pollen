@@ -84,8 +84,9 @@ LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
   case TabId::Calendar:
     return size(wide, 11.5F * row);
   case TabId::Weather:
+    // Allow room for the location and status lines. The tab fits the card to the taller column.
     return static_cast<const WeatherTab&>(*m_tabs[tabIndex(tab)]).hasConditions()
-        ? size(wide, 13 * row, Style::fontSizeHeader)
+        ? size(wide, 15 * row, Style::fontSizeHeader)
         : size(kBaseWidth, 9 * row);
   case TabId::System:
     return size(wide, 13 * row);

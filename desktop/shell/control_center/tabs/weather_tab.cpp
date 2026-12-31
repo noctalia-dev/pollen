@@ -503,8 +503,8 @@ void WeatherTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
   if (!m_view.root || m_forecastSlideAnimId != 0) {
     return;
   }
-  // Keep the two columns aligned, scrolling only when their text needs more than the available height.
-  m_view.scroll->content()->setMinHeight(bodyHeight);
+  // Measure the forecast at its natural height. Only the empty prompt fills the available space.
+  m_view.scroll->content()->setMinHeight(m_view.current->visible() ? 0.0F : bodyHeight);
   const bool measureColumns = m_view.scroll->width() != contentWidth || m_view.current->width() <= 0.0F;
   m_view.root->setSize(contentWidth, bodyHeight);
   if (m_view.current->visible()) {

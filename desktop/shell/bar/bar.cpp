@@ -13,9 +13,9 @@
 #include "shell/bar/menu_placement.h"
 #include "shell/bar/widget_reorder.h"
 #include "shell/controls/reorder.h"
-#include "shell/wayland/layer_shell.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
+#include "wayland/layer_shell.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -712,8 +712,9 @@ void Bar::openEditMenu(BarInstance& instance, const PointerEvent& event) {
     }
     if (row.id == 0) {
       reportEditResult(removeWidget(*m_config, bar->barConfig, *edit.item));
-    } else {
-      reportEditResult(addWidget(*m_config, bar->barConfig, edit.insertion, std::move(choices->at(row.id - 1))));
+    } else if (row.id > 0) {
+      const auto index = static_cast<std::size_t>(row.id - 1);
+      reportEditResult(addWidget(*m_config, bar->barConfig, edit.insertion, std::move(choices->at(index))));
     }
   });
   const auto& body = instance.body;
