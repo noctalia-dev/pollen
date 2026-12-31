@@ -72,7 +72,9 @@ Run `pollen-theme --help` to see how to generate palettes and render templates f
 
 ## `[theme.templates]`
 
-Most built-in templates write a separate theme file. Pollen always writes [Umbriel’s colors](borders.md), whichever templates you choose. The `luciole` template writes [`colors.toml`](luciole-colors.md) itself and replaces any changes you made there.
+Most built-in templates write a separate theme file. Pollen always writes [Umbriel’s colors](borders.md), whichever templates you choose.
+
+The `luciole` and `calculator` templates write separate palettes to `~/.config/luciole/colors.toml` and `~/.config/pollen-calc/colors.toml`. Calculator reads the same [`[colors]` table](luciole-colors.md#colors) as Luciole in automatic mode. Each template replaces edits to its own file. Turning it off stops updates and keeps the last palette. To restore the built-in colors, turn off the template and move its file aside.
 
 The `qt` template writes `$XDG_DATA_HOME/color-schemes/pollen-theme.colors`. Enabling it leaves the selected scheme unchanged. An empty `theme.qt_color_scheme` inherits the scheme from `kdeglobals` in the XDG configuration directories.
 

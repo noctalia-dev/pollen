@@ -1,5 +1,6 @@
 option('toolkit', type: 'boolean', value: false, description: 'Build the toolkit even without a UI program')
 option('toolkit_libdir', type: 'string', value: '', description: 'Link to the private toolkit built from this release')
+option('calculator', type: 'feature', value: 'auto', description: 'Build Pollen Calculator')
 option('settings', type: 'feature', value: 'auto', description: 'Build Pollen Settings')
 option('desktop', type: 'feature', value: 'auto', description: 'Build Pollen Desktop')
 option('luciole', type: 'feature', value: 'auto', description: 'Build Luciole, the file manager')

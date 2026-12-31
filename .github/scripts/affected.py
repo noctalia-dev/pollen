@@ -6,13 +6,13 @@ import subprocess
 
 SCHEMA_COMPONENTS = {"desktop", "settings"}
 UMBRIEL_CLIENTS = SCHEMA_COMPONENTS | {"pinentry"}
-CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter", "luciole"}
+CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter", "luciole", "calculator"}
 COMPONENTS = CPP_COMPONENTS | {"session"}
 APPS = COMPONENTS - {"toolkit"}
 BUILD_FILES = {"meson.build", "meson.options", "justfile", "VERSION", "third_party/meson.build"}
 NIX_FILES = {"flake.nix", "flake.lock", ".github/workflows/packaging.yml"}
 PACKAGE_NAMES = {name: f"pollen-{name}" for name in COMPONENTS}
-PACKAGE_NAMES.update(luciole="luciole", pinentry="pinentry-pollen")
+PACKAGE_NAMES.update(calculator="pollen-calc", luciole="luciole", pinentry="pinentry-pollen")
 NIX_RECIPES = {f"packaging/nix/{package}.nix": name for name, package in PACKAGE_NAMES.items()}
 LINT_FILES = {
     ".clang-format", ".clang-tidy", ".github/workflows/lint.yml",

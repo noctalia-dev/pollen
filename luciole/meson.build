@@ -409,6 +409,7 @@ _luciole_platform_dep = declare_dependency(
 )
 
 _luciole_ui_deps = [
+  toolkit_palette_file_dep,
   _luciole_model_dep,
   _luciole_config_dep,
   _luciole_browser_dep,
@@ -456,7 +457,7 @@ _luciole_ui_lib = static_library('luciole-ui',
     'src/ui/palette_file.cpp',
     'src/ui/text_edit_menu.cpp',
   ),
-  dependencies: _luciole_ui_deps + [_luciole_tomlplusplus],
+  dependencies: _luciole_ui_deps,
   kwargs: _luciole_module_args,
 )
 _luciole_ui_dep = declare_dependency(

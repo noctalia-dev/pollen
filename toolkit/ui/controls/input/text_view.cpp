@@ -166,8 +166,14 @@ void InputTextView::updateLabelText() {
 bool InputTextView::showsMask() const noexcept { return m_masked && !m_buffer.text().empty(); }
 
 void InputTextView::measureText(Renderer& renderer) {
-  if (!m_stopsDirty) {
+  // The font or text scale can change while the edit buffer stays put (input_bidi).
+  const auto generation = renderer.textMetricsGeneration();
+  if (!m_stopsDirty && generation == m_metricsGeneration) {
     return;
+  }
+  if (generation != m_metricsGeneration) {
+    m_metricsGeneration = generation;
+    m_scrollToCaretPending = true;
   }
   if (m_multiline) {
     m_stops.layOutWrapped(renderer, font(), width());
@@ -190,7 +196,7 @@ const CaretStops& InputTextView::stops() {
 
 void InputTextView::updateLeadSlack(Renderer& renderer) {
   m_leadSlack = 0.0F;
-  if (m_multiline || (m_textAlign != TextAlign::Center && !Style::rtl() && !m_stops.rightToLeftLine())) {
+  if (m_multiline || (m_textAlign == TextAlign::Start && !Style::rtl() && !m_stops.rightToLeftLine())) {
     return;
   }
 

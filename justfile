@@ -8,7 +8,7 @@ export POLLEN_COMPONENT := component
 build_prefix := if component == "" { "build-" } else { "build-" + component + "-" }
 
 # Component directories with C++ sources, for lint and format. Add each new component here.
-sources := "toolkit protocols settings/src settings/tests desktop greeter luciole pinentry"
+sources := "toolkit protocols settings/src settings/tests desktop greeter luciole pinentry calculator"
 
 default:
     @just --list
@@ -61,18 +61,20 @@ run *args:
     set -euo pipefail
     app={{quote(component)}}
     case {{quote(invocation_directory())}} in
+        "$PWD"/calculator|"$PWD"/calculator/*) app=calculator ;;
         "$PWD"/desktop|"$PWD"/desktop/*) app=desktop ;;
         "$PWD"/settings|"$PWD"/settings/*) app=settings ;;
         "$PWD"/luciole|"$PWD"/luciole/*) app=luciole ;;
     esac
     case "${1:-}" in
-        desktop|settings|luciole|theme|msg) app="$1"; shift ;;
+        desktop|settings|luciole|calculator|theme|msg) app="$1"; shift ;;
     esac
     case "$app" in
         desktop|theme|msg) executable="desktop/pollen-$app" ;;
+        calculator) executable=calculator/pollen-calc ;;
         settings) executable=settings/pollen-settings ;;
         luciole) executable=luciole/luciole ;;
-        *) echo "usage: just run <desktop|settings|luciole|theme|msg> [debug|release|asan] [args...]" >&2; exit 1 ;;
+        *) echo "usage: just run <desktop|settings|luciole|calculator|theme|msg> [debug|release|asan] [args...]" >&2; exit 1 ;;
     esac
     m={{quote(mode)}}
     case "${1:-}" in

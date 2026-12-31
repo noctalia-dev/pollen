@@ -2,6 +2,7 @@
 
 #include "config/schema/config_schema.h"
 #include "config/schema/engine.h"
+#include "pollen-desktop-ipc/config_keys.h"
 
 #include <algorithm>
 #include <array>
@@ -41,7 +42,7 @@ namespace pollen::desktop::config::schema {
         std::vector<SectionSpec> t;
 
         t.push_back(makeSection("storage", &Config::storage, storageSchema()));
-        t.push_back(makeSection("shell", &Config::shell, shellSchema()));
+        t.push_back(makeSection(ipc::configKey::shell, &Config::shell, shellSchema()));
         t.push_back(makeSection("accessibility", &Config::accessibility, accessibilitySchema()));
 
         // [wallpaper] also carries app-managed state (the selected wallpapers), which

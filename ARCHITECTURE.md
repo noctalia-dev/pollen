@@ -15,6 +15,7 @@ Every package is built from one source release at one version. Programs that are
 | `pollen-greeter` | Login and lock screen, optional `pollen-login` manager, PAM helper, `pollen-login-appearance`, polkit policy | `pollen-toolkit (= version)`, `umbriel`, PAM |
 | `pollen-settings` | Settings app, onboarding | `pollen-toolkit (= version)`, `pollen-desktop` |
 | `pollen-printers` | Printer management (CUPS front end) | `pollen-toolkit (= version)`, CUPS |
+| `pollen-calc` | Standalone calculator | `pollen-toolkit (= version)`, libqalculate |
 | `luciole` | File manager | `pollen-toolkit (= version)`, GVfs, UDisks2 |
 | `pinentry-pollen` | Wayland passphrase prompt for GnuPG | `pollen-toolkit (= version)`, libassuan, libgpg-error |
 | `pollen-session` | Session entry (`wayland-sessions/*.desktop`), start script, portal configuration, systemd and dinit units | `umbriel`, `pollen-desktop`, `xdg-desktop-portal-umbriel` |

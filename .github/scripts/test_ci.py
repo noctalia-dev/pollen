@@ -21,6 +21,7 @@ class ChangesTest(unittest.TestCase):
             ("third_party/luau/VM/src/lvmload.cpp", "desktop"),
             ("settings/src/ui/display_map.cpp", "settings"),
             ("greeter/src/main.cpp", "greeter"),
+            ("calculator/src/window.cpp", "calculator"),
             ("luciole/src/app/application.cpp", "luciole"),
             ("pinentry/dialog.cpp", "pinentry"),
             ("session/pollen-session.in", "session"),
@@ -79,6 +80,8 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(plan(["packaging/nix/luciole.nix"])["packages"], ["luciole"])
         self.assertEqual(plan(["packaging/nix/pinentry-pollen.nix"])["packages"], ["pinentry-pollen"])
         self.assertEqual(plan(["pinentry/main.cpp"])["native"][0]["package"], "pinentry-pollen")
+        self.assertEqual(plan(["packaging/nix/pollen-calc.nix"])["packages"], ["pollen-calc"])
+        self.assertEqual(plan(["calculator/src/main.cpp"])["native"][0]["package"], "pollen-calc")
         package = plan(["packaging/nix/pollen-desktop.nix"])
         self.assertTrue(package["packaging"])
         self.assertEqual(package["packages"], ["pollen-desktop"])
@@ -120,7 +123,7 @@ class QualityTest(unittest.TestCase):
     def test_component_tag_lint_scope(self):
         files = {
             "desktop/main.cpp", "settings/main.cpp", "greeter/main.cpp", "toolkit/ui/button.cpp",
-            "luciole/main.cpp", "pinentry/main.cpp", "session/README.md", "session/meson.build",
+            "calculator/main.cpp", "luciole/main.cpp", "pinentry/main.cpp", "session/README.md", "session/meson.build",
             "protocols/ipc/client.cpp", "protocols/umbriel-ipc/client.cpp",
         }
         for component in COMPONENTS:

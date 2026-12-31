@@ -40,8 +40,11 @@ jobs:
             libjxl-devel lcms2-devel json-devel stb_image_resize2-devel stb_image_write-devel
             google-noto-sans-fonts
           )
+          if [[ $COMPONENT == greeter || $COMPONENT == calculator ]]; then
+            packages+=(tomlplusplus-devel)
+          fi
           if [[ $COMPONENT == greeter ]]; then
-            packages+=(pam-devel tomlplusplus-devel)
+            packages+=(pam-devel)
           fi
           if [[ $COMPONENT == pinentry ]]; then
             packages+=('pkgconfig(libassuan)' 'pkgconfig(gpg-error)' python3)
@@ -58,11 +61,14 @@ jobs:
               libheif bubblewrap ffmpeg-free ffmpegthumbnailer poppler-utils 7zip bat
             )
           fi
+          if [[ $COMPONENT == calculator || $COMPONENT == desktop ]]; then
+            packages+=(libqalculate-devel)
+          fi
           if [[ $COMPONENT == desktop ]]; then
             packages+=(
               tomlplusplus-devel sdbus-cpp-devel polkit-devel libcurl-devel libical-devel
               libsecret-devel libsodium-devel pipewire-devel wireplumber-devel
-              libsndfile-devel libqalculate-devel libxml2-devel md4c-devel jemalloc-devel
+              libsndfile-devel libxml2-devel md4c-devel jemalloc-devel
             )
           fi
           dnf install -y --setopt=install_weak_deps=False "${packages[@]}"

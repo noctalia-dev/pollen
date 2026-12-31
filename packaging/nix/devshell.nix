@@ -3,6 +3,7 @@ let
   inherit (packages)
     luciole
     pinentry-pollen
+    pollen-calc
     pollen-toolkit
     pollen-settings
     pollen-desktop
@@ -55,11 +56,16 @@ in
   default = shell "" [
     luciole
     pinentry-pollen
+    pollen-calc
     pollen-toolkit
     pollen-settings
     pollen-desktop
     pollen-greeter
     pollen-session
+  ];
+  pollen-calc = shell "calculator" [
+    pollen-toolkit
+    pollen-calc
   ];
   luciole = shell "luciole" [
     pollen-toolkit

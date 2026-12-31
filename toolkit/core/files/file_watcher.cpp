@@ -13,6 +13,8 @@ namespace {
       return (mask & (IN_MODIFY | IN_CLOSE_WRITE | IN_CREATE | IN_MOVED_TO)) != 0;
     case FileWatcher::WatchTrigger::WriteCompleted:
       return (mask & (IN_CLOSE_WRITE | IN_MOVED_TO)) != 0;
+    case FileWatcher::WatchTrigger::PathChanged:
+      return (mask & (IN_CLOSE_WRITE | IN_CREATE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE)) != 0;
     }
     return false;
   }
@@ -33,7 +35,8 @@ FileWatcher::watch(const std::filesystem::path& filePath, Callback callback, Wat
     wd = it->second;
     m_dirWdRefCount[wd]++;
   } else {
-    auto maybe_wd = m_inotify.watch(dir.c_str(), IN_MODIFY | IN_CLOSE_WRITE | IN_CREATE | IN_MOVED_TO);
+    auto maybe_wd =
+        m_inotify.watch(dir.c_str(), IN_MODIFY | IN_CLOSE_WRITE | IN_CREATE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE);
     if (!maybe_wd.has_value()) {
       kLog.warn("failed to watch directory '{}'", dir);
       return 0;

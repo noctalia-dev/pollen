@@ -14,6 +14,7 @@ namespace pollen::desktop::ipc::appearance {
   inline constexpr auto timeFormat = "time_format";
   inline constexpr auto dateFormat = "date_format";
   inline constexpr auto cornerRadiusScale = "corner_radius_scale";
+  inline constexpr auto buttonBorders = "button_borders";
   inline constexpr auto passwordStyle = "password_style";
 
   inline constexpr auto defaultStyle = "default";

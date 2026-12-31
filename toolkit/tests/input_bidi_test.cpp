@@ -146,6 +146,33 @@ int main() {
     TEST_CHECK(pressKey(input, XKB_KEY_Right) == 5);
   }
 
+  // Explicit end alignment in a left-to-right field also moves the caret and hit targets.
+  {
+    Input input;
+    input.setTextAlign(TextAlign::End);
+    const Label& label = layOut(renderer, input, "1234");
+    TEST_NEAR(label.x() + label.width(), label.parent()->width(), 2.0F);
+    const float end = caretX(input);
+    TEST_CHECK(end > 350.0F);
+    TEST_CHECK(clickAt(input, end - label.width(), 12.0F) == 0);
+    TEST_CHECK(clickAt(input, end, 12.0F) == 4);
+  }
+
+  // Changing the desktop text size leaves the string and its local font unchanged.
+  {
+    struct LargerText : UiTestRenderer {
+      LargerText() : UiTestRenderer(1.6F) {}
+      std::uint64_t textMetricsGeneration() const noexcept override { return 1; }
+    } larger;
+    Input input;
+    input.setTextAlign(TextAlign::End);
+    const Label& label = layOut(renderer, input, "sin(30)");
+    const float original = label.width();
+    input.layout(larger);
+    TEST_CHECK(label.width() > original);
+    TEST_NEAR(label.x() + label.width(), label.parent()->width(), 2.0F);
+  }
+
   // Pango lays Arabic out as an RTL paragraph even in an LTR UI. The label sits flush with the
   // viewport's right edge instead of being pushed right by its own width.
   {

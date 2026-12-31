@@ -9,6 +9,7 @@
 #include "ui/palette.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -111,6 +112,7 @@ private:
   Renderer* m_renderer = nullptr;
   CaretStops m_stops;
   bool m_stopsDirty = true;
+  std::uint64_t m_metricsGeneration = 0;
 
   float m_labelY = 0.0F;
   // The label of a long single line holds only the part around the visible area.

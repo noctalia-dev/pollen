@@ -13,6 +13,7 @@
     {
       packages = eachSystem (pkgs: rec {
         pollen-toolkit = pkgs.callPackage ./packaging/nix/pollen-toolkit.nix { };
+        pollen-calc = pkgs.callPackage ./packaging/nix/pollen-calc.nix { inherit pollen-toolkit; };
         luciole = pkgs.callPackage ./packaging/nix/luciole.nix { inherit pollen-toolkit; };
         pinentry-pollen = pkgs.callPackage ./packaging/nix/pinentry-pollen.nix { inherit pollen-toolkit; };
         pollen-settings = pkgs.callPackage ./packaging/nix/pollen-settings.nix { inherit pollen-toolkit; };
