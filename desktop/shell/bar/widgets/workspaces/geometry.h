@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/animation/animation.h"
 #include "shell/bar/widgets/workspaces/options.h"
 
 #include <cstddef>
@@ -36,8 +37,8 @@ namespace shell::workspaces {
 
   // Where a pill is and where it is going. Widths run along the bar.
   struct Slot {
-    float fromWidth = 0.0F;
-    float fromOpacity = 0.0F;
+    SpringState widthState;
+    SpringState opacityState;
     float targetX = 0.0F;
     float targetWidth = 0.0F;
     float targetOpacity = 0.0F;
@@ -56,8 +57,13 @@ namespace shell::workspaces {
     void setGap(float gap) noexcept { m_gap = gap; }
 
     void clear() { m_slots.clear(); }
-    void add(float fromWidth, float fromOpacity) {
-      m_slots.push_back({.fromWidth = fromWidth, .fromOpacity = fromOpacity});
+    void add(SpringState width, SpringState opacity) {
+      m_slots.push_back(
+          {.widthState = width,
+           .opacityState = opacity,
+           .width = static_cast<float>(width.value),
+           .opacity = static_cast<float>(opacity.value)}
+      );
     }
     void erase(std::size_t index) { m_slots.erase(m_slots.begin() + static_cast<std::ptrdiff_t>(index)); }
 
@@ -75,8 +81,7 @@ namespace shell::workspaces {
         }
       }
     }
-    void startFromCurrent();
-    void advance(float progress);
+    bool advance(const SpringStep& step);
     void finish();
     bool moving() const;
     // Repositions the pills after one was erased.

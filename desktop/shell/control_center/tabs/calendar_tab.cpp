@@ -306,26 +306,26 @@ void CalendarTab::cancelMonthSlide() {
 }
 
 void CalendarTab::scrollToMonth(int offset) {
-  cancelMonthSlide();
   m_targetMonth = offset;
   const auto target = static_cast<float>(offset);
   auto* animations = m_gridViewport->animationManager();
+  if (animations && m_monthSlideAnimId && animations->retargetSpring(m_monthSlideAnimId, target)) {
+    return;
+  }
+  cancelMonthSlide();
   if (!animations || m_monthPosition == target) {
     m_monthPosition = target;
     PanelManager::instance().requestLayout();
     return;
   }
 
-  // Scroll from the visible position, even if an earlier click is still in flight.
-  const float distance = std::abs(target - m_monthPosition);
-  const float duration = Style::animFast * (1.0F + 0.5F * std::min(distance, 4.0F));
-  m_monthSlideAnimId = animations->animate(
-      0.0F, 1.0F, duration, Easing::EaseInOutQuad,
-      [this, from = m_monthPosition, target](float t) {
-        m_monthPosition = std::lerp(from, target, t);
+  m_monthSlideAnimId = animations->animateSpring(
+      {m_monthPosition}, target, kLayoutSpring,
+      [this](float position) {
+        m_monthPosition = position;
         PanelManager::instance().requestLayout();
       },
-      {}, m_gridViewport
+      [this] { m_monthSlideAnimId = 0; }, m_gridViewport
   );
   PanelManager::instance().requestFrameTick();
 }

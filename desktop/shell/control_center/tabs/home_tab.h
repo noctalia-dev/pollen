@@ -9,6 +9,7 @@
 #include "ui/signal.h"
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <unordered_set>
 #include <utility>
@@ -39,6 +40,7 @@ private:
     Node* controls = nullptr;
     bool revealed = false;
     std::function<void(float)> move; // motion alongside the crossfade, from 0 to 1
+    std::uint32_t revealAnimId = 0;
     void reveal(bool show);
   };
 

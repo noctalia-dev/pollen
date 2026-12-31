@@ -76,14 +76,15 @@ private:
     int origin = 0;
     int extent = 0;
     float target = 0.0F;
+    SpringState size;
     Align align = Align::Center;
     std::optional<float> anchor;
     panel_placement::Snap snap;
 
-    float offset(float size) const {
-      const float slack = std::max(0.0F, static_cast<float>(extent) - size);
+    float offset(float length) const {
+      const float slack = std::max(0.0F, static_cast<float>(extent) - length);
       if (anchor) {
-        return snap.apply(std::clamp(*anchor - static_cast<float>(origin) - size * 0.5F, 0.0F, slack), slack);
+        return snap.apply(std::clamp(*anchor - static_cast<float>(origin) - length * 0.5F, 0.0F, slack), slack);
       }
       return align == Align::Center ? snap.apply(slack * 0.5F, slack) : (align == Align::End ? slack : 0.0F);
     }

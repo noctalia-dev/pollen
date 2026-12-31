@@ -4,6 +4,7 @@
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
 #include "ui/item_state.h"
 
+#include <cstdint>
 #include <string>
 
 class Box;
@@ -66,6 +67,7 @@ private:
   WallpaperEntry m_entry;
   bool m_hasEntry = false;
   float m_targetScale = 1.0F;
+  std::uint32_t m_scaleAnimId = 0;
   std::string m_thumbPath;
   int m_thumbTargetPx = 0;
   ThumbnailService* m_thumbnails = nullptr;

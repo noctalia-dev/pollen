@@ -10,12 +10,10 @@
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/builders.h"
-#include "ui/style.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <utility>
 #include <vector>
@@ -23,8 +21,6 @@
 namespace {
 
   constexpr Logger kLog("notification");
-
-  constexpr auto kExitFallbackGrace = std::chrono::milliseconds(50);
 
 } // namespace
 
@@ -333,16 +329,6 @@ void NotificationToast::removePopup(uint32_t notificationId) {
   }
   auto& entry = *found;
   entry.exiting = true;
-  entry.exitFallbackTimer.start(
-      std::chrono::milliseconds(Style::animNormal) + kExitFallbackGrace, [this, notificationId] {
-        if (findEntry(notificationId) != nullptr) {
-          finishRemoval(notificationId);
-          for (const auto& surface : m_surfaces) {
-            surface->layer().renderNow();
-          }
-        }
-      }
-  );
 
   bool hadVisibleCard = false;
   for (const auto& surface : m_surfaces) {
@@ -355,6 +341,25 @@ void NotificationToast::removePopup(uint32_t notificationId) {
   }
   if (!hadVisibleCard) {
     finishRemoval(notificationId);
+    return;
+  }
+  entry.exitFallbackTimer.startRepeating(kExitStall, [this, notificationId] { checkExit(notificationId); });
+}
+
+void NotificationToast::checkExit(uint32_t notificationId) {
+  const auto* entry = findEntry(notificationId);
+  if (entry == nullptr || !entry->exiting) {
+    return;
+  }
+  const auto now = Animation::Clock::now();
+  for (const auto& surface : m_surfaces) {
+    if (!surface->exitStalled(notificationId, now)) {
+      return;
+    }
+  }
+  finishRemoval(notificationId);
+  for (const auto& surface : m_surfaces) {
+    surface->layer().renderNow();
   }
 }
 

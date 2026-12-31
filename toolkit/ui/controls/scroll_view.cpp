@@ -23,10 +23,7 @@ namespace {
   constexpr float kDefaultWidth = 260.0F;
   constexpr float kMinFlingVelocity = 0.12F;
   constexpr float kFlingDeceleration = 0.003F;
-  constexpr float kMinScrollAnimDurationMs = 50.0F;
-  constexpr float kMaxScrollAnimDurationMs = 900.0F;
-  constexpr float kScrollAnimMsPerPx = 0.45F;
-  constexpr float kFlingAnimMsPerPx = 0.55F;
+  constexpr SpringSpec kScrollSpring{kControlSpring.stiffness, 0.05};
 
   float primaryPosition(const InputArea::PointerData& data, ScrollOrientation orientation) {
     return orientation == ScrollOrientation::Horizontal ? data.localX : data.localY;
@@ -149,11 +146,11 @@ void ScrollView::setOrientation(ScrollOrientation orientation) {
   }
   stopScrollAnimation();
   m_orientation = orientation;
-  m_scrollOffset = 0.0F;
-  m_targetScrollOffset = 0.0F;
   if (m_scrollbar != nullptr) {
     m_scrollbar->setOrientation(orientation);
   }
+  applyScrollOffsetValue(0.0F);
+  m_targetScrollOffset = 0.0F;
   markLayoutDirty();
   updateTouchScrollAxis();
 }
@@ -176,41 +173,35 @@ void ScrollView::scrollBy(float delta) {
     return;
   }
   const float base = m_scrollAnimId != 0 ? m_targetScrollOffset : m_scrollOffset;
-  animateScrollTo(base + delta, m_wheelAnimationDuration);
+  animateScrollTo(base + delta);
 }
 
 void ScrollView::stopScrollAnimation() {
   if (m_scrollAnimId != 0 && animationManager() != nullptr) {
     animationManager()->cancel(m_scrollAnimId);
-    m_scrollAnimId = 0;
   }
+  m_scrollAnimId = 0;
   m_targetScrollOffset = m_scrollOffset;
 }
 
-void ScrollView::animateScrollTo(float target, float durationMs) {
-  const float clampedTarget = clampOffset(target);
-
-  if (animationManager() == nullptr) {
-    applyScrollOffsetValue(clampedTarget);
+void ScrollView::animateScrollTo(float target, double velocity) {
+  target = clampOffset(target);
+  auto* animations = animationManager();
+  if (m_scrollAnimId != 0 && animations != nullptr && animations->retargetSpring(m_scrollAnimId, target)) {
+    m_targetScrollOffset = target;
     return;
   }
 
   stopScrollAnimation();
-  m_targetScrollOffset = clampedTarget;
-
-  if (std::abs(clampedTarget - m_scrollOffset) < 0.5F) {
-    applyScrollOffsetValue(clampedTarget);
+  m_targetScrollOffset = target;
+  if (animations == nullptr || std::abs(target - m_scrollOffset) < 0.5F) {
+    applyScrollOffsetValue(target);
     return;
   }
 
-  const float distance = std::abs(clampedTarget - m_scrollOffset);
-  const float resolvedDuration = durationMs > 0.0F
-      ? durationMs
-      : std::clamp(distance * kScrollAnimMsPerPx, kMinScrollAnimDurationMs, static_cast<float>(Style::animNormal));
-
-  m_scrollAnimId = animationManager()->animate(
-      m_scrollOffset, clampedTarget, resolvedDuration, Easing::EaseOutCubic,
-      [this](float value) { applyScrollOffsetValue(value); }, [this] { m_scrollAnimId = 0; }, this
+  m_scrollAnimId = animations->animateSpring(
+      {m_scrollOffset, velocity}, target, kScrollSpring, [this](float value) { applyScrollOffsetValue(value); },
+      [this] { m_scrollAnimId = 0; }, this
   );
   markPaintDirty();
 }
@@ -231,20 +222,19 @@ void ScrollView::startFling() {
     return;
   }
 
-  const float duration =
-      std::clamp(std::abs(flingDistance) * kFlingAnimMsPerPx, kMinScrollAnimDurationMs, kMaxScrollAnimDurationMs);
-  animateScrollTo(target, duration);
+  const double limit = std::sqrt(kScrollSpring.stiffness) * std::abs(target - m_scrollOffset);
+  animateScrollTo(target, std::clamp(offsetVelocity * 1000.0, -limit, limit));
 }
 
 void ScrollView::applyScrollOffsetValue(float offset) {
   const float clamped = clampOffset(offset);
-  if (std::abs(clamped - m_scrollOffset) < 0.001F) {
+  if (m_boundState != nullptr) {
+    m_boundState->offset = clamped;
+  }
+  if (clamped == m_scrollOffset) {
     return;
   }
   m_scrollOffset = clamped;
-  if (m_boundState != nullptr) {
-    m_boundState->offset = m_scrollOffset;
-  }
   applyScrollOffset();
   markPaintDirty();
   if (m_onScrollChanged) {
@@ -580,39 +570,30 @@ void ScrollView::doLayout(Renderer& renderer) {
   if (m_measuring) {
     return;
   }
-  if (m_boundState != nullptr) {
-    m_scrollOffset = clampOffset(m_boundState->offset);
-    m_boundState->offset = m_scrollOffset;
-  } else {
-    m_scrollOffset = clampOffset(m_scrollOffset);
-  }
-  if (m_scrollAnimId != 0) {
-    m_targetScrollOffset = clampOffset(m_targetScrollOffset);
-  } else {
-    m_targetScrollOffset = m_scrollOffset;
-  }
-  // Pending jumps consume their flags even when the requested position is
-  // already current, so they cannot fire again on an unrelated layout pass.
-  const std::optional<float> requestedOffset = std::exchange(m_pendingScrollOffset, std::nullopt);
-  const bool jumpToBottom = std::exchange(m_pendingScrollToBottom, false);
-  std::optional<float> nextOffset;
-  if (requestedOffset.has_value()) {
-    nextOffset = clampOffset(*requestedOffset);
-  } else if ((jumpToBottom || (m_stickToBottom && wasAtBottom)) && m_scrollOffset < m_maxScrollOffset) {
-    nextOffset = m_maxScrollOffset;
-  }
-  if (nextOffset.has_value() && std::abs(*nextOffset - m_scrollOffset) >= 0.001F) {
-    m_scrollOffset = *nextOffset;
-    m_targetScrollOffset = *nextOffset;
-    if (m_boundState != nullptr) {
-      m_boundState->offset = *nextOffset;
+  // Consume jumps even when already at their destination.
+  const auto requested = std::exchange(m_pendingScrollOffset, std::nullopt);
+  const bool bottom = std::exchange(m_pendingScrollToBottom, false);
+  const float previous = m_scrollOffset;
+  if (requested) {
+    setScrollOffset(*requested);
+  } else if (bottom || (m_stickToBottom && wasAtBottom && m_scrollOffset < m_maxScrollOffset)) {
+    setScrollOffset(m_maxScrollOffset);
+  } else if (m_boundState != nullptr && m_boundState->offset != m_scrollOffset) {
+    setScrollOffset(m_boundState->offset);
+  } else if (m_scrollOffset != clampOffset(m_scrollOffset)) {
+    // Discard momentum beyond the new edge, but keep the pending destination.
+    const bool moving = m_scrollAnimId != 0;
+    const float destination = clampOffset(m_targetScrollOffset);
+    setScrollOffset(m_scrollOffset);
+    if (moving && destination != m_scrollOffset) {
+      animateScrollTo(destination);
     }
-    if (m_onScrollChanged) {
-      m_onScrollChanged(m_scrollOffset);
-    }
+  } else if (m_scrollAnimId != 0 && m_targetScrollOffset > m_maxScrollOffset) {
+    animateScrollTo(m_maxScrollOffset);
   }
-
-  applyScrollOffset();
+  if (previous == m_scrollOffset) {
+    applyScrollOffset();
+  }
 
   const Node* target = std::exchange(m_pendingScrollIntoView, nullptr);
   if (target != nullptr && subtreeContains(*m_content, target)) {

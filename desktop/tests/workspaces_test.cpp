@@ -82,20 +82,30 @@ namespace {
   void flow() {
     Flow flow;
     flow.setGap(4.0F);
-    flow.add(10.0F, 1.0F);
-    flow.add(20.0F, 1.0F);
-    flow.add(0.0F, 0.0F);
+    flow.add({10}, {1});
+    flow.add({20}, {1});
+    flow.add({}, {});
     const std::optional<float> targets[]{std::nullopt, 20.0F, 30.0F};
     flow.retarget([&](std::size_t index) { return targets[index]; });
-    flow.advance(0.0F);
-    TEST_CHECK(flow.moving() && flow[1].x == 14.0F && flow.extent() == 34.0F && flow.targetExtent() == 54.0F);
-    flow.advance(0.5F);
-    TEST_CHECK(flow[1].gapProgress == 0.5F && flow[1].x == 7.0F && flow[2].gapProgress == 0.5F);
-    flow.finish();
-    TEST_CHECK(!flow.moving() && flow[1].x == 0.0F && flow[2].x == 24.0F && flow.extent() == 54.0F);
-    flow.erase(0);
     flow.place();
-    TEST_CHECK(flow[0].x == 0.0F && flow[1].x == 24.0F);
+    TEST_CHECK(flow.moving() && flow[1].x == 14.0F && flow.extent() == 34.0F && flow.targetExtent() == 54.0F);
+    TEST_CHECK(!flow.advance(SpringStep(kLayoutSpring, 0.05)));
+    const float visibility = flow[0].opacity;
+    TEST_CHECK(visibility > 0 && visibility < 1);
+    TEST_CHECK(flow[1].gapProgress == visibility && flow[2].gapProgress == flow[2].opacity);
+    TEST_NEAR(flow[1].x, flow[0].width + 4 * visibility, 1e-5F);
+    TEST_NEAR(flow[2].x, flow[1].x + 20 + 4 * flow[2].opacity, 1e-5F);
+
+    const std::optional<float> reversed[]{10.0F, 20.0F, std::nullopt};
+    flow.retarget([&](std::size_t index) { return reversed[index]; });
+    TEST_CHECK(!flow.advance(SpringStep(kLayoutSpring, 0.001)));
+    TEST_CHECK(flow[0].opacity < visibility);
+    TEST_CHECK(flow.advance(SpringStep(kLayoutSpring, 1)));
+    TEST_CHECK(!flow.moving() && flow[2].width == 0 && flow[2].opacity == 0 && flow[2].gapProgress == 0);
+    TEST_CHECK(flow[0].x == 0 && flow[1].x == 14 && flow.extent() == 34);
+    flow.erase(2);
+    flow.place();
+    TEST_CHECK(flow.extent() == 34);
   }
 } // namespace
 

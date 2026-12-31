@@ -327,35 +327,22 @@ void Label::stopScrollAnimations() {
 
 void Label::startSnapToZero() {
   stopMarqueeAnimation();
-  if (m_scrollOffset <= 0.5F) {
+  if (m_snapAnimId != 0 && animationManager() != nullptr && animationManager()->retargetSpring(m_snapAnimId, 0.0F)) {
+    return;
+  }
+  stopSnapAnimation();
+  if (m_scrollOffset <= 0.5F || animationManager() == nullptr) {
     m_scrollOffset = 0.0F;
     applyScrollPosition();
     return;
   }
-  if (animationManager() == nullptr) {
-    m_scrollOffset = 0.0F;
-    applyScrollPosition();
-    return;
-  }
-  if (m_snapAnimId != 0) {
-    return;
-  }
-  const float from = m_scrollOffset;
-  const float rewindSpeed = m_scrollSpeedPxPerSec * 8.0F;
-  float durationMs = std::max(36.0F, (from / rewindSpeed) * 1000.0F);
-  durationMs = std::min(durationMs, 180.0F);
-  m_snapAnimId = animationManager()->animate(
-      from, 0.0F, durationMs, Easing::EaseOutCubic,
+  m_snapAnimId = animationManager()->animateSpring(
+      {m_scrollOffset}, 0.0F, {kControlSpring.stiffness, 0.05},
       [this](float v) {
         m_scrollOffset = v;
         applyScrollPosition();
       },
-      [this] {
-        m_snapAnimId = 0;
-        m_scrollOffset = 0.0F;
-        applyScrollPosition();
-      },
-      this
+      [this] { m_snapAnimId = 0; }, this
   );
   markPaintDirty();
 }

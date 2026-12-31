@@ -80,22 +80,32 @@ void BarHover::updateHighlight(Widget* target) {
 
 void BarHover::animateAccordion(BarWidgetRun& run, bool expanded) {
   run.accordionExpanded = expanded;
+  const float target = expanded ? 1.0F : 0.0F;
+  if (run.accordionDurationMs > 0 && run.accordionAnimId && m_animations.retargetSpring(run.accordionAnimId, target)) {
+    return;
+  }
   m_animations.cancelForOwner(run.shell);
-  m_animations.animate(
-      run.accordionProgress, expanded ? 1.0F : 0.0F, run.accordionDurationMs, Easing::EaseOutCubic,
-      [this, &run](float progress) {
-        run.accordionProgress = progress;
-        m_requestLayout();
-      },
-      [this, &run] {
-        if (run.accordionExpanded && m_pinnedRun == &run) {
-          // Start the peek delay only after the accordion has reached its final size.
-          m_pinnedRun = nullptr;
-          update(m_input.hoveredArea());
-        }
-      },
-      run.shell
-  );
+  const auto apply = [this, &run](float progress) {
+    run.accordionProgress = progress;
+    m_requestLayout();
+  };
+  const auto complete = [this, &run] {
+    run.accordionAnimId = 0;
+    if (run.accordionExpanded && m_pinnedRun == &run) {
+      // Start the peek delay only after the accordion has reached its final size.
+      m_pinnedRun = nullptr;
+      update(m_input.hoveredArea());
+    }
+  };
+  if (run.accordionDurationMs <= 0) {
+    apply(target);
+    complete();
+    return;
+  }
+  // A unit step settles in about 12.1 time constants.
+  const double frequency = 12100.0 / run.accordionDurationMs;
+  run.accordionAnimId =
+      m_animations.animateSpring({run.accordionProgress}, target, {frequency * frequency}, apply, complete, run.shell);
 }
 
 // Once triggered, keep the accordion open across gaps and padding, even during its delay.
@@ -156,7 +166,7 @@ void BarHover::update(InputArea* hoveredArea) {
       });
     }
   }
-  // animate() only queues; the first tick needs a frame requested here.
+  // Request the first frame before the spring starts advancing.
   if (changed) {
     m_requestLayout();
   }
@@ -168,16 +178,18 @@ void BarHover::update(InputArea* hoveredArea) {
 
 void BarHover::animatePeek(Widget& widget, bool expanded) {
   widget.setPeekExpanded(expanded);
-  m_animations.cancelForOwner(widget.peekAnimationOwner());
-  m_animations.animate(
-      widget.peekProgress(), expanded ? 1.0F : 0.0F, static_cast<float>(kBarRevealDurationMs), Easing::EaseOutCubic,
-      [this, &widget](float progress) {
-        widget.setPeekProgress(progress);
-        m_requestLayout();
-      },
-      {}, widget.peekAnimationOwner()
-  );
-  // animate() only queues; the first tick needs a frame requested here.
+  const float target = expanded ? 1.0F : 0.0F;
+  if (!widget.m_peekAnimId || !m_animations.retargetSpring(widget.m_peekAnimId, target)) {
+    m_animations.cancelForOwner(widget.peekAnimationOwner());
+    widget.m_peekAnimId = m_animations.animateSpring(
+        {widget.peekProgress()}, target, kControlSpring,
+        [this, &widget](float progress) {
+          widget.setPeekProgress(progress);
+          m_requestLayout();
+        },
+        [&widget] { widget.m_peekAnimId = 0; }, widget.peekAnimationOwner()
+    );
+  }
   m_requestLayout();
 }
 

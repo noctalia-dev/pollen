@@ -103,13 +103,13 @@ void PasswordMask::animateIn(GlyphNode& glyph) {
   glyph.setRotation(0.0F);
 
   auto* glyphPtr = &glyph;
-  // Driven linearly so each animated property carries its own curve. The owner is the glyph node, so a
-  // backspace that destroys it cancels this animation.
+  // Backspace destroys the glyph and cancels both animations.
+  animations->animateSpring(
+      {kStartScale}, 1.0F, kControlSpring, [glyphPtr](float scale) { glyphPtr->setScale(scale); }, {}, glyphPtr
+  );
   animations->animate(
       0.0F, 1.0F, static_cast<float>(Style::animNormal), Easing::Linear,
       [glyphPtr](float t) {
-        const float scaleEase = applyEasing(Easing::EaseOutCubic, t);
-        glyphPtr->setScale(kStartScale + (1.0F - kStartScale) * scaleEase);
         glyphPtr->setOpacity(applyEasing(Easing::EaseOutCubic, std::min(1.0F, t / kFadeInFraction)));
 
         // Rotation stays on even for the rotationally symmetric circle mask: a non-zero rotation is what makes
@@ -120,7 +120,6 @@ void PasswordMask::animateIn(GlyphNode& glyph) {
       },
       [glyphPtr] {
         glyphPtr->setOpacity(1.0F);
-        glyphPtr->setScale(1.0F);
         glyphPtr->setRotation(0.0F);
       },
       glyphPtr

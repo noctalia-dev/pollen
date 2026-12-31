@@ -1,5 +1,6 @@
 #include "core/files/resource_paths.h"
 #include "core/timer_manager.h"
+#include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
@@ -181,6 +182,66 @@ namespace {
     TEST_NEAR(grid.scrollView().scrollOffset(), Style::scrollWheelStep + 5, 0.1F);
   }
 
+  void animatedWheelStep(Renderer& renderer) {
+    AnimationManager animations;
+    Adapter adapter;
+    VirtualGridView grid;
+    grid.setAnimationManager(&animations);
+    grid.setAdapter(&adapter);
+    grid.setColumns(1);
+    grid.setSquareCells(false);
+    grid.setCellHeight(120);
+    grid.setRowGap(4);
+    layout(grid, renderer);
+    auto& scroll = grid.scrollView();
+    InputDispatcher dispatcher;
+    dispatcher.setSceneRoot(&grid);
+    const auto detent = [&](int direction) {
+      TEST_CHECK(dispatcher.pointerAxis(
+          50, 60, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, 15 * direction, direction,
+          120 * direction, static_cast<float>(direction)
+      ));
+    };
+    const auto settle = [&] {
+      animations.reduceMotion();
+      animations.tick(0);
+    };
+
+    detent(1);
+    detent(1);
+    TEST_CHECK(scroll.scrollOffset() == 0);
+    settle();
+    TEST_CHECK(scroll.scrollOffset() == 248);
+
+    detent(1);
+    detent(-1);
+    detent(-1);
+    TEST_CHECK(
+        dispatcher.pointerAxis(50, 60, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_FINGER, 2, 0, 0, 0.0F)
+    );
+    TEST_CHECK(scroll.scrollOffset() == 253);
+    settle();
+    TEST_CHECK(scroll.scrollOffset() == 253);
+
+    detent(1);
+    adapter.count = 4;
+    grid.notifyDataChanged();
+    layout(grid, renderer);
+    const float edge = scroll.maxScrollOffset();
+    TEST_CHECK(edge > 253 && edge < 377);
+    settle();
+    TEST_CHECK(scroll.scrollOffset() == edge);
+
+    detent(-1);
+    detent(-1);
+    adapter.count = 3;
+    grid.notifyDataChanged();
+    layout(grid, renderer);
+    TEST_CHECK(scroll.scrollOffset() <= scroll.maxScrollOffset());
+    settle();
+    TEST_CHECK(scroll.scrollOffset() == edge - 248);
+  }
+
   void targetAndHover(Renderer& renderer) {
     Adapter adapter;
     VirtualGridView grid;
@@ -343,6 +404,7 @@ int main() {
     UiTestRenderer renderer;
     resourceAndGeometry(renderer);
     wheelStep(renderer);
+    animatedWheelStep(renderer);
     targetAndHover(renderer);
     areaAndDrag(renderer);
     insideScrollbarNarrowsCells(renderer);

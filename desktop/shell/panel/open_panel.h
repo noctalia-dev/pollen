@@ -187,6 +187,8 @@ private:
   std::size_t m_attachedPopupCount = 0;
   bool m_pointerInside = false;
   bool m_animatedLayout = false;
+  AnimationManager::Id m_layoutAnimation = 0;
+  const Node* m_layoutOwner = nullptr;
   bool m_attachedOpenAnimationPending = false;
   bool m_clearedForCapture = false;
   bool m_left = false;

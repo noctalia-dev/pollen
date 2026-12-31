@@ -116,6 +116,7 @@ void DesktopGroupPanel::close() {
   m_surface.reset();
   m_scene.reset();
   m_tiles.clear();
+  m_slides.clear();
   m_owner.m_previews.releaseUnusedFrames();
   m_files.clear();
   m_selection = {};
@@ -242,6 +243,7 @@ void DesktopGroupPanel::layout() {
     addTile(m_press->index);
   }
   m_owner.m_previews.releaseUnusedFrames();
+  m_slides.assign(m_tiles.size(), Slide{});
   scene->setAnimationManager(&m_animations);
   scene->layout(renderer);
   const bool opening = !m_scene;
@@ -287,37 +289,60 @@ Vec2 DesktopGroupPanel::slotOrigin(int slot) const {
   };
 }
 
-void DesktopGroupPanel::slideTo(Box& box, Vec2 position) {
+void DesktopGroupPanel::slideTo(std::size_t index, Vec2 position) {
+  auto& box = *m_tiles[index].box;
   if (box.x() == position.x && box.y() == position.y) {
     return;
   }
 
   // Retarget from the current frame if the pointer reverses before a slide finishes.
   m_animations.cancelForOwner(&box);
-  const float dx = box.x() + box.translateX() - position.x;
-  const float dy = box.y() + box.translateY() - position.y;
+  auto& state = m_slides[index];
+  state.x.value = box.x() + box.translateX();
+  state.y.value = box.y() + box.translateY();
+  const float dx = static_cast<float>(state.x.value) - position.x;
+  const float dy = static_cast<float>(state.y.value) - position.y;
   box.setPosition(position.x, position.y);
+  box.setTranslate(dx, dy);
 
   // Wrap at the row edges instead of crossing over unrelated icons.
   const bool wrap = std::abs(dy) >= m_cellHeight * 0.75F && std::abs(dx) >= m_cellWidth * 0.75F;
-  const auto slide = [&box, dx, dy, wrap, opacity = box.opacity()](float t) {
-    if (wrap) {
+  if (wrap) {
+    state = {};
+    const auto slide = [&box, dx, dy, opacity = box.opacity()](float t) {
       const float edge = std::copysign(Style::spaceLg, dx);
       const bool leaving = t < 0.5F;
       box.setTranslate(leaving ? dx + edge * t * 2 : -edge * (1 - t) * 2, leaving ? dy : 0);
       box.setOpacity(leaving ? opacity * (1 - 2 * t) : 2 * t - 1);
-    } else {
-      box.setTranslate(dx * (1 - t), dy * (1 - t));
-      box.setOpacity(std::lerp(opacity, 1.0F, t));
-    }
-  };
-  slide(0);
-  m_animations.animate(0, 1, Style::animNormal, Easing::EaseOutQuad, slide, {}, &box);
+    };
+    m_animations.animateSpring({}, 1, kLayoutSpring, slide, {}, &box);
+    return;
+  }
+
+  m_animations.animateSprings(
+      {kLayoutSpring.stiffness, 0.05},
+      [this, index, opacity = SpringState{box.opacity()}](const SpringStep& step) mutable {
+        auto& target = *m_tiles[index].box;
+        auto& [x, y] = m_slides[index];
+        const bool settledX = step.advance(x, target.x());
+        const bool settledY = step.advance(y, target.y());
+        target.setTranslate(static_cast<float>(x.value - target.x()), static_cast<float>(y.value - target.y()));
+        if (opacity.value != 1) {
+          const auto fade = step.snapping() ? SpringStep::snap() : SpringStep(kLayoutSpring, step.seconds());
+          const bool opaque = fade.advance(opacity, 1);
+          target.setOpacity(static_cast<float>(opacity.value));
+          return settledX && settledY && opaque;
+        }
+        return settledX && settledY;
+      },
+      {}, &box
+  );
 }
 
 void DesktopGroupPanel::paint(bool animate) {
   const bool dragging = m_press && m_press->dragging && !locked();
-  for (const auto& tile : m_tiles) {
+  for (std::size_t i = 0; i < m_tiles.size(); ++i) {
+    const auto& tile = m_tiles[i];
     const int index = tile.cell.row * m_columns + tile.cell.column;
     const bool held = m_press && m_press->index == index;
     const bool moving = held && dragging;
@@ -340,10 +365,11 @@ void DesktopGroupPanel::paint(bool animate) {
       // Scrolling can move the source cell off screen. Keep the grab point under the pointer.
       position = {m_press->origin.x + m_press->dx, m_press->origin.y + m_press->dy};
     } else if (animate && visible) {
-      slideTo(*tile.box, position);
+      slideTo(i, position);
       continue;
     }
     m_animations.cancelForOwner(tile.box);
+    m_slides[i] = {};
     tile.box->setPosition(position.x, position.y);
     tile.box->setTranslate(0, 0);
     tile.box->setOpacity(visible ? 1.0F : 0.0F);

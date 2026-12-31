@@ -60,8 +60,8 @@ namespace shell::workspaces {
         .output = m_output,
         .label = m_label,
         .showLabel = m_showLabel,
-        .width = slot.width,
-        .opacity = slot.opacity,
+        .width = slot.widthState,
+        .opacity = slot.opacityState,
     };
   }
 

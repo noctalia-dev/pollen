@@ -3,6 +3,7 @@
 #include "config/config_types.h"
 #include "core/ui_phase.h"
 #include "ipc/ipc_invocation_context.h"
+#include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/node.h"
 #include "shell/bar/widget_action.h"
@@ -19,7 +20,6 @@
 #include <utility>
 #include <vector>
 
-class AnimationManager;
 class Box;
 class InputArea;
 class Label;
@@ -264,6 +264,7 @@ protected:
   Box* m_hoverBox = nullptr;
 
 private:
+  friend class BarHover;
   std::function<void(PopupKind, bool)> m_attachedPopupCallback;
   std::optional<PopupKind> m_attachedPopup;
   void installGestureHandlers();
@@ -304,4 +305,5 @@ private:
   float m_peekDelayMs = 0.0F;
   bool m_peekExpanded = false;
   float m_peekProgress = 0.0F;
+  AnimationManager::Id m_peekAnimId = 0;
 };

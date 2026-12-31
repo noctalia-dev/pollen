@@ -300,7 +300,6 @@ void WallpaperPanel::create() {
              grid.setFillWidth(true);
              grid.setCellHeight(scaled(kTileHeight));
              grid.setRowWheelStep(false);
-             grid.scrollView().setWheelAnimationDuration((Style::animFast + Style::animNormal) * 0.5F);
            }}
       )
   );

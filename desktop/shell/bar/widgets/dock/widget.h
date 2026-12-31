@@ -1,6 +1,7 @@
 #pragma once
 
 #include "icons/app_icon_state.h"
+#include "render/animation/animation_manager.h"
 #include "shell/bar/widget.h"
 #include "shell/bar/widgets/dock/actions.h"
 #include "shell/bar/widgets/dock/art.h"
@@ -28,7 +29,7 @@ public:
   int inwardOutset(const BarConfig& bar) const noexcept override;
   void appendOverflowInput(std::vector<InputRect>& rects) const override;
   void appendMinimizeTargets(MinimizeTargets& targets) const override;
-  bool needsFrameTick() const override { return m_moving; }
+  bool needsFrameTick() const override { return m_drag.dragging() && m_edgeSpeed != 0; }
   void onFrameTick(float deltaMs) override;
   void cycleAdjacent(int direction);
 
@@ -67,7 +68,8 @@ private:
   bool canMagnify() const;
   void point(std::size_t index, float localX, float localY);
   void moveDrag(float main);
-  void applyTransforms(float blend);
+  bool applyTransforms(const SpringStep& step);
+  void animateLens();
   void resetLens();
   std::string tooltip(std::size_t index) const;
   shell::dock::Metrics measureDock(float thickness, float fraction) const;
@@ -106,7 +108,7 @@ private:
   std::uint64_t m_textGeneration = 0;
   bool m_rebuild = true;
   bool m_reveal = true;
-  bool m_moving = false;
+  AnimationManager::Id m_lensAnimId = 0;
   std::optional<std::size_t> m_hover;
   float m_pointer = 0;
   float m_edgeSpeed = 0;

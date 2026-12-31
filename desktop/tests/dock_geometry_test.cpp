@@ -174,21 +174,32 @@ int main() {
   TEST_CHECK(name.main >= 0 && name.length > name.main + 48);
 
   std::array<LensItem, 3> run{{{30}, {90}, {150}}};
-  TEST_CHECK(animateRun(run, large, 90, 1.45F, .5F));
-  TEST_CHECK(!animateRun(run, large, 90, 1.45F, 1));
-  TEST_NEAR(run[1].zoom, 1.45F, .001F);
+  const SpringStep frame{kControlSpring, .02};
+  const SpringStep settle{kControlSpring, 1};
+  TEST_CHECK(animateRun(run, large, 90, 1.45F, frame));
+  const double partial = run[1].zoom.value;
+  TEST_CHECK(partial > 1 && partial < 1.45 && run[1].zoom.velocity > 0);
+  TEST_CHECK(animateRun(run, large, std::nullopt, 1.45F, SpringStep{kControlSpring, .001}));
+  TEST_CHECK(run[1].zoom.value > partial);
+  TEST_CHECK(animateRun(run, large, std::nullopt, 1.45F, frame));
+  TEST_CHECK(run[1].zoom.velocity < 0);
+  TEST_CHECK(!animateRun(run, large, 90, 1.45F, settle));
+  TEST_NEAR(run[1].zoom.value, 1.45F, .001F);
   TEST_NEAR(run[0].shift, -run[2].shift, .001F);
-  TEST_CHECK(run[0].shift < 0 && run[0].zoom < run[1].zoom);
-  TEST_CHECK(!animateRun(run, large, std::nullopt, 1.45F, 1));
-  TEST_CHECK(run[1].zoom == 1 && run[0].shift == 0);
+  TEST_CHECK(run[0].shift < 0 && run[0].zoom.value < run[1].zoom.value);
+  TEST_CHECK(animateRun(run, large, 30, 1.45F, frame));
+  TEST_CHECK(!animateRun(run, large, std::nullopt, 1.45F, SpringStep::snap()));
+  for (const auto& item : run) {
+    TEST_CHECK(item.zoom.value == 1 && item.zoom.velocity == 0 && item.shift == 0);
+  }
   // Wherever the pointer is, icons stay within pad of the run's ends.
   options.magnificationScale = 2;
   const auto strong = metrics(options, 56, 1.75F, .76F, {});
   std::array<LensItem, 2> pair{{{strong.pitch * .5F}, {strong.pitch * 1.5F}}};
   for (float at = 0; at <= 2 * strong.pitch; at += 4) {
-    animateRun(pair, strong, at, 2, 1);
+    TEST_CHECK(!animateRun(pair, strong, at, 2, settle));
     for (const auto& item : pair) {
-      const float extent = strong.icon * item.zoom * .5F;
+      const float extent = strong.icon * static_cast<float>(item.zoom.value) * .5F;
       TEST_CHECK(item.center + item.shift - extent >= -strong.pad - .01F);
       TEST_CHECK(item.center + item.shift + extent <= 2 * strong.pitch + strong.pad + .01F);
     }

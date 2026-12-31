@@ -111,11 +111,14 @@ private:
     float progressValueMinWidth = 0.0F;
     float rowBaseX = 0.0F;
     float rowBaseY = 0.0F;
-    AnimationManager::Id showAnimId = 0;
-    AnimationManager::Id hideAnimId = 0;
+    AnimationManager::Id revealAnimId = 0;
+    AnimationManager::Id hideTimerId = 0;
+    float reveal = 0.0F;
     bool showPending = false;
     bool visible = false;
     float appliedCornerRadiusScale = -1.0F;
+
+    bool active() const { return visible || showPending || revealAnimId != 0 || hideTimerId != 0; }
   };
 
   SurfaceMargins surfaceMarginsForPosition(
@@ -131,6 +134,7 @@ private:
   void updateInstanceContent(Instance& inst);
   void applyReveal(Instance& inst, float reveal);
   void animateInstance(Instance& inst);
+  void animateReveal(Instance& inst, bool show);
 
   WaylandConnection* m_wayland = nullptr;
   umbriel::DesktopState* m_platform = nullptr;

@@ -2,7 +2,6 @@
 
 #include "config/config_service.h"
 #include "i18n/i18n.h"
-#include "render/animation/animation_manager.h"
 #include "render/animation/motion_service.h"
 #include "render/scene/input_area.h"
 #include "shell/app_icon_colorization_settings.h"
@@ -93,7 +92,12 @@ DockWidget::DockWidget(
   };
 }
 
-DockWidget::~DockWidget() { m_actions.dismiss(); }
+DockWidget::~DockWidget() {
+  if (m_lensAnimId) {
+    m_animations->cancel(m_lensAnimId);
+  }
+  m_actions.dismiss();
+}
 
 void DockWidget::create() {
   setRoot(ui::node({}));
@@ -122,7 +126,6 @@ void DockWidget::doUpdate(Renderer&) {
     m_drag.cancel();
     m_actions.dismiss();
     m_hover.reset();
-    m_moving = false;
   }
   if (m_iconState.update(m_config.config().shell.appIconSource)) {
     m_rebuild = true;
@@ -267,8 +270,8 @@ void DockWidget::transition(std::vector<Item>& items, std::vector<WorkspaceGroup
   m_animations->cancelForOwner(this);
   m_fromExtent = m_vertical ? strip->height() : strip->width();
   m_progress = 0.F;
-  m_animations->animate(
-      0.F, 1.F, Style::animNormal, Easing::EaseInOutQuad,
+  m_animations->animateSpring(
+      {}, 1.F, kLayoutSpring,
       [this](float progress) {
         m_progress = progress;
         root()->markLayoutDirty();
@@ -283,8 +286,7 @@ void DockWidget::build(Renderer& renderer, bool animate) {
   m_previews.dismiss();
   m_drag.cancel();
   m_edgeSpeed = 0;
-  m_hover.reset();
-  m_moving = false;
+  resetLens();
   m_reveal = true;
   auto* strip = m_strip;
   auto previous = animate ? root()->removeChild(m_view) : nullptr;
@@ -470,10 +472,7 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
     hover();
     if (m_hover == index) {
       m_hover.reset();
-      if (m_size.magnified) {
-        m_moving = true;
-        requestFrameTick();
-      }
+      animateLens();
     }
   });
   area->setOnMotion([this, index, valid](const auto& data) {
@@ -743,7 +742,7 @@ void DockWidget::arrange(Renderer& renderer, float available) {
   } else {
     place(m_strip, 0, m_reverse ? extra : 0);
   }
-  if ((m_moving || m_hover) && (!barOverflowAllowed() || !MotionService::instance().enabled())) {
+  if ((m_lensAnimId || m_hover) && (!canMagnify() || barPointerSuppressed())) {
     resetLens();
   }
 }
@@ -832,8 +831,7 @@ void DockWidget::point(std::size_t index, float localX, float localY) {
   }
   if (canMagnify() && !m_actions.open()) {
     m_hover = index;
-    m_moving = true;
-    requestFrameTick();
+    animateLens();
   }
 }
 
@@ -847,54 +845,73 @@ void DockWidget::moveDrag(float main) {
     cancelTooltip();
   }
   resetLens();
+  m_edgeSpeed = 0;
   if (m_viewport.limit > 0) {
     const float local = main - m_offset;
     m_edgeSpeed = local < 12 && m_offset > 0                                                                    ? -.4F
         : local > m_viewport.width - 12 && m_offset < m_viewport.limit && m_drag.target + 1 < m_model.favorites ? .4F
                                                                                                                 : 0;
     if (m_edgeSpeed != 0) {
-      m_moving = true;
       requestFrameTick();
     }
   }
 }
 
+void DockWidget::animateLens() {
+  if (m_rebuild || m_lensAnimId) {
+    return;
+  }
+  if (!m_animations) {
+    applyTransforms(SpringStep::snap());
+    return;
+  }
+  m_lensAnimId = m_animations->animateSprings(
+      kControlSpring,
+      [this](const SpringStep& step) {
+        if (m_rebuild) {
+          return true;
+        }
+        if (step.snapping() || !canMagnify() || barPointerSuppressed()) {
+          m_hover.reset();
+          return applyTransforms(SpringStep::snap());
+        }
+        return applyTransforms(step);
+      },
+      [this] { m_lensAnimId = 0; }, m_strip
+  );
+  requestFrameTick();
+}
+
 void DockWidget::resetLens() {
+  if (m_lensAnimId) {
+    m_animations->cancel(m_lensAnimId);
+    m_lensAnimId = 0;
+  }
   m_hover.reset();
   if (!m_rebuild && m_strip) {
-    applyTransforms(1.F);
+    applyTransforms(SpringStep::snap());
   }
 }
 
 void DockWidget::onFrameTick(float deltaMs) {
-  if (m_rebuild) {
-    return;
-  }
-  if (m_drag.dragging() && m_edgeSpeed != 0) {
+  if (!m_rebuild && needsFrameTick()) {
     const float before = m_offset;
     scroll(m_offset + deltaMs * m_edgeSpeed);
     m_pointer += m_offset - before;
     moveDrag(m_pointer);
-    return;
   }
-  const auto& motion = MotionService::instance();
-  if (!motion.enabled() || !barOverflowAllowed() || barPointerSuppressed()) {
-    resetLens();
-    return;
-  }
-  applyTransforms(1.F - std::pow(.72F, std::clamp(deltaMs, 1.F, 50.F) * .06F * motion.speed()));
 }
 
-void DockWidget::applyTransforms(float blend) {
-  m_moving = false;
+bool DockWidget::applyTransforms(const SpringStep& step) {
+  bool moving = false;
   const auto run = [&](std::size_t start, std::size_t end) {
     if (start == end) {
       return;
     }
     const bool active = m_hover && *m_hover >= start && *m_hover < end;
-    m_moving |= shell::dock::animateRun(
+    moving |= shell::dock::animateRun(
         std::span(m_lens).subspan(start, end - start), m_size, active ? std::optional{m_pointer} : std::nullopt,
-        m_options.magnificationScale, blend
+        m_options.magnificationScale, step
     );
   };
   const auto pins = m_model.favorites;
@@ -920,13 +937,14 @@ void DockWidget::applyTransforms(float blend) {
     const float shift = i < pins ? m_drag.shift(i, std::span(m_lens).first(pins)) : 0;
     const float translation = lens.shift + shift;
     item.area->setTranslate(m_vertical ? 0.F : translation, m_vertical ? translation : 0.F);
-    item.area->setZIndex(m_drag.dragging() && i == m_drag.source ? 200 : static_cast<int>(lens.zoom * 50));
-    item.icon->setScale(lens.zoom);
+    item.area->setZIndex(m_drag.dragging() && i == m_drag.source ? 200 : static_cast<int>(lens.zoom.value * 50));
+    item.icon->setScale(static_cast<float>(lens.zoom.value));
   }
   if (m_hover) {
     TooltipManager::instance().syncAnchor(m_items[*m_hover].area);
   }
   requestRedraw();
+  return !moving;
 }
 
 void DockWidget::appendOverflowInput(std::vector<InputRect>& rects) const {

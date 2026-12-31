@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "render/animation/animation_manager.h"
 #include "render/scene/node.h"
 
 #include <cstdint>
@@ -12,7 +13,6 @@ namespace luciole {
   class PinService;
 } // namespace luciole
 
-class AnimationManager;
 class FileKeyboardController;
 class Flex;
 class Glyph;
@@ -74,6 +74,7 @@ private:
   bool m_freeSpaceAvailable = false;
   bool m_needed = false;
   float m_reveal = 0.0F;
+  AnimationManager::Id m_revealId = 0;
   Spinner* m_noticeSpinner = nullptr;
   Spinner* m_statusSpinner = nullptr;
   Glyph* m_noticeGlyph = nullptr;

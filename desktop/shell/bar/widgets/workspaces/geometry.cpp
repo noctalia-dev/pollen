@@ -38,34 +38,26 @@ namespace shell::workspaces {
     return {.inactive = std::max(minInactive, labelLength), .active = std::max(minActive, labelLength)};
   }
 
-  void Flow::startFromCurrent() {
+  bool Flow::advance(const SpringStep& step) {
+    bool settled = true;
     for (auto& slot : m_slots) {
-      slot.fromWidth = slot.width;
-      slot.fromOpacity = slot.opacity;
-    }
-  }
-
-  void Flow::advance(float progress) {
-    for (auto& slot : m_slots) {
-      slot.width = std::lerp(slot.fromWidth, slot.targetWidth, progress);
-      slot.opacity = std::lerp(slot.fromOpacity, slot.targetOpacity, progress);
+      settled &= step.advance(slot.widthState, slot.targetWidth);
+      settled &= step.advance(slot.opacityState, slot.targetOpacity);
+      slot.width = static_cast<float>(slot.widthState.value);
+      slot.opacity = static_cast<float>(slot.opacityState.value);
     }
     place();
+    return settled;
   }
 
-  void Flow::finish() {
-    for (auto& slot : m_slots) {
-      slot.fromWidth = slot.width = slot.targetWidth;
-      slot.fromOpacity = slot.opacity = slot.targetOpacity;
-    }
-    place();
-  }
+  void Flow::finish() { advance(SpringStep::snap()); }
 
   bool Flow::moving() const {
     return std::ranges::any_of(m_slots, [](const Slot& slot) {
-      return std::fabs(slot.targetX - slot.x) > 0.5F
-          || std::fabs(slot.targetWidth - slot.width) > 0.5F
-          || std::fabs(slot.targetOpacity - slot.opacity) > 0.01F;
+      return slot.widthState.value != slot.targetWidth
+          || slot.opacityState.value != slot.targetOpacity
+          || slot.widthState.velocity != 0
+          || slot.opacityState.velocity != 0;
     });
   }
 

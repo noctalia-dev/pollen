@@ -48,28 +48,36 @@ namespace panel_resize {
       const std::function<void()>& refresh
   ) {
     // Let the old text disappear in place. Start revealing the new view as soon as the card moves.
-    constexpr float resizeMs = Style::animNormal + Style::animFast;
-    constexpr float revealMs = Style::animNormal;
+    constexpr double reveal = Style::animNormal / 1000.0;
     const float opacity = views.outgoing.opacity();
-    const float fadeMs = Style::animFast * opacity;
+    const double fade = Style::animFast * opacity / 1000.0;
     views.phase = Panel::ViewTransition::Phase::Running;
-    return animations.animate(
-        0.0F, fadeMs + resizeMs, fadeMs + resizeMs, Easing::Linear,
-        [&views, opacity, fadeMs, resize = std::move(resize), refresh](float elapsed) {
-          if (elapsed < fadeMs) {
-            views.outgoing.setOpacity(opacity * (1.0F - applyEasing(Easing::EaseInQuad, elapsed / fadeMs)));
-            return;
+    return animations.animateSprings(
+        kLayoutSpring,
+        [&views, opacity, fade, resize = std::move(resize), refresh, elapsed = 0.0,
+         progress = SpringState{}](const SpringStep& step) mutable {
+          const bool fading = elapsed < fade;
+          elapsed += step.seconds();
+          if (!step.snapping() && elapsed < fade) {
+            views.outgoing.setOpacity(
+                opacity * (1.0F - applyEasing(Easing::EaseInQuad, static_cast<float>(elapsed / fade)))
+            );
+            return false;
           }
           views.outgoing.setOpacity(0.0F);
-          const float time = elapsed - fadeMs;
-          resize(applyEasing(Easing::CriticallyDampedSpring, time / resizeMs));
-          views.incoming.setOpacity(applyEasing(Easing::EaseOutQuad, time / revealMs));
+          const double time = step.snapping() ? reveal : elapsed - fade;
+          // On the crossing frame only the time after fade-out belongs to the spring.
+          const bool settled = fading && !step.snapping() ? SpringStep(kLayoutSpring, time).advance(progress, 1)
+                                                          : step.advance(progress, 1);
+          resize(static_cast<float>(progress.value));
+          views.incoming.setOpacity(applyEasing(Easing::EaseOutQuad, static_cast<float>(std::min(time / reveal, 1.0))));
           // A second click during fade-out must not activate a control hidden under the old view.
-          if (time > 0.0F && !views.incoming.hitTestVisible()) {
+          if (time > 0 && !views.incoming.hitTestVisible()) {
             views.incoming.setHitTestVisible(true);
             views.incoming.setExcludeSubtreeFromTabOrder(false);
             refresh();
           }
+          return settled && time >= reveal;
         },
         [&views, refresh] {
           views.phase = Panel::ViewTransition::Phase::Finished;

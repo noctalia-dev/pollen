@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/animation/animation.h"
 #include "render/core/mat3.h"
 #include "shell/bar/widgets/dock/options.h"
 
@@ -51,12 +52,14 @@ namespace shell::dock {
 
   struct LensItem {
     float center = 0;
-    float zoom = 1;
+    SpringState zoom{1};
     float shift = 0;
   };
 
   // Returns true until all icons have reached their target size.
-  bool animateRun(std::span<LensItem> run, const Metrics& size, std::optional<float> pointer, float peak, float blend);
+  bool animateRun(
+      std::span<LensItem> run, const Metrics& size, std::optional<float> pointer, float peak, const SpringStep& step
+  );
 
   struct SpanState {
     float start;

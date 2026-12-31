@@ -9,12 +9,10 @@
 #include "fs/gio_ptr.h"
 #include "i18n/i18n.h"
 #include "platform/desktop_integration.h"
-#include "render/animation/animation_manager.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
 
 #include <algorithm>
-#include <cmath>
 #include <string>
 #include <utility>
 
@@ -32,7 +30,6 @@ namespace {
     }
   }
 
-  constexpr float kRevealMs = 160.0F;
   // The hidden tab sits this far below its docked position; the page body clips it.
   constexpr float kRevealSlide = 6.0F;
   constexpr auto kMessageTimeout = std::chrono::seconds(5);
@@ -369,21 +366,26 @@ void StatusBarController::arrange(Renderer& renderer, float width, float height)
 }
 
 void StatusBarController::reveal() {
-  m_animations.cancelForOwner(this);
   if (m_needed) {
     m_pill->setVisible(true);
   }
-  const float from = m_reveal;
   const float target = m_needed ? 1.0F : 0.0F;
-  m_animations.animate(
-      0.0F, 1.0F, kRevealMs, Easing::EaseOutCubic,
-      [this, from, target](float progress) {
-        m_reveal = std::lerp(from, target, progress);
+  if (m_revealId) {
+    if (m_animations.retargetSpring(m_revealId, target)) {
+      return;
+    }
+    m_animations.cancel(m_revealId);
+  }
+  m_revealId = m_animations.animateSpring(
+      {m_reveal}, target, kLayoutSpring,
+      [this](float progress) {
+        m_reveal = progress;
         m_pill->setOpacity(m_reveal);
         m_pill->setTranslate(0.0F, (1.0F - m_reveal) * kRevealSlide);
         m_page.surface().requestRedraw();
       },
       [this] {
+        m_revealId = 0;
         m_pill->setVisible(m_needed);
         m_page.surface().requestLayout();
       },

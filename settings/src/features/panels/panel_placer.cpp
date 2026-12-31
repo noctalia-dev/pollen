@@ -7,7 +7,6 @@
 #include "ui/ui_parts.h"
 
 #include <algorithm>
-#include <cmath>
 #include <vector>
 
 namespace pollen {
@@ -166,7 +165,8 @@ namespace pollen {
       m_home.glyph->setGlyph(showClick ? "keyboard" : m_panel.icon);
       m_home.caption->setVisible(showClick);
       if (showClick && !m_click.box->visible()) {
-        m_click.area = m_home.area; // Slides out of the panel it belongs to.
+        m_click.target = m_home.area; // Slides out of the panel it belongs to.
+        m_click.advance(SpringStep::snap());
       }
       m_click.box->setVisible(showClick);
 
@@ -190,19 +190,18 @@ namespace pollen {
       if (animationManager()) {
         animationManager()->cancelForOwner(this);
       }
+      m_home.target = home.area;
+      m_click.target = click.area;
+      auto advance = [this](const SpringStep& step) {
+        const bool homeDone = m_home.advance(step);
+        const bool clickDone = m_click.advance(step);
+        return homeDone && clickDone;
+      };
       if (!animate || !animationManager()) {
-        m_home.moveTo(home.area);
-        m_click.moveTo(click.area);
+        advance(SpringStep::snap());
         return;
       }
-      animationManager()->animate(
-          0, 1, Style::animNormal, Easing::EaseOutCubic,
-          [this, homeFrom = m_home.area, homeTo = home.area, clickFrom = m_click.area, clickTo = click.area](float t) {
-            m_home.moveTo(mix(homeFrom, homeTo, t));
-            m_click.moveTo(mix(clickFrom, clickTo, t));
-          },
-          {}, this
-      );
+      animationManager()->animateSprings({kLayoutSpring.stiffness, 0.05}, advance, {}, this);
     }
 
   private:
@@ -219,7 +218,20 @@ namespace pollen {
       Box* box = nullptr;
       Glyph* glyph = nullptr;
       Label* caption = nullptr;
-      Area area;
+      Area area, target;
+      SpringState x, y, w, h;
+
+      bool advance(const SpringStep& step) {
+        bool done = step.advance(x, target.x);
+        done &= step.advance(y, target.y);
+        done &= step.advance(w, target.w);
+        done &= step.advance(h, target.h);
+        moveTo(
+            {static_cast<float>(x.value), static_cast<float>(y.value), static_cast<float>(w.value),
+             static_cast<float>(h.value)}
+        );
+        return done;
+      }
 
       void moveTo(const Area& to) {
         area = to;
@@ -231,10 +243,6 @@ namespace pollen {
       Area area;
       Radii radii;
     };
-
-    static Area mix(const Area& a, const Area& b, float t) {
-      return {std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t), std::lerp(a.w, b.w, t), std::lerp(a.h, b.h, t)};
-    }
 
     static void fit(Button& button, const Area& area) {
       button.setMaxWidth(area.w);

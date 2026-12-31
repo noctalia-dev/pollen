@@ -61,15 +61,17 @@ void Toggle::setChecked(bool checked) {
   }
   m_checked = checked;
 
-  if (animationManager() != nullptr) {
+  if (auto* animations = animationManager()) {
+    const float to = m_checked ? 1.0F : 0.0F;
     if (m_animId != 0) {
-      animationManager()->cancel(m_animId);
+      if (animations->retargetSpring(m_animId, to)) {
+        return;
+      }
+      animations->cancel(m_animId);
     }
-    float from = m_checked ? 0.0F : 1.0F;
-    float to = m_checked ? 1.0F : 0.0F;
-    m_animId = animationManager()->animate(
-        from, to, Style::animFast, Easing::EaseOutCubic, [this](float t) { applyAnimatedState(t); },
-        [this] { m_animId = 0; }, this
+    m_animId = animations->animateSpring(
+        {m_animationProgress}, to, kControlSpring, [this](float t) { applyAnimatedState(t); }, [this] { m_animId = 0; },
+        this
     );
     // Mark dirty so the surface's frame loop restarts and ticks the animation
     markPaintDirty();
@@ -79,7 +81,7 @@ void Toggle::setChecked(bool checked) {
 }
 
 void Toggle::setCheckedImmediate(bool checked) {
-  if (m_checked == checked) {
+  if (m_checked == checked && m_animId == 0) {
     return;
   }
   m_checked = checked;
@@ -175,7 +177,7 @@ void Toggle::applySize() {
   setStyleRadius((m_thumbSize + (m_inset * 2.0F)) * 0.5F);
 }
 
-void Toggle::applyState() { applyAnimatedState(m_checked ? 1.0F : 0.0F); }
+void Toggle::applyState() { applyAnimatedState(m_animId != 0 ? m_animationProgress : (m_checked ? 1.0F : 0.0F)); }
 
 void Toggle::applyAnimatedState(float t) {
   m_animationProgress = t;

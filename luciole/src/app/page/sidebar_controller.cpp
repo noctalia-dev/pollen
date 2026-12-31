@@ -77,7 +77,7 @@ void SidebarController::load(const luciole::BrowserSettings& settings) {
   m_sidebarWidth = settings.sidebarWidth;
   m_state.setPreferred(settings.showSidebar);
   (void)m_state.updateWidth(static_cast<float>(m_page.surface().width()));
-  m_reveal = visible() ? 1.0F : 0.0F;
+  m_reveal = {visible() ? 1.0 : 0.0};
   m_sidebarTree = settings.sidebarTree;
   m_showDrives = settings.showDrives;
   m_showNetwork = settings.showNetwork;
@@ -152,13 +152,13 @@ void SidebarController::setVisible(bool visible, bool persist) {
 }
 
 float SidebarController::width() const {
-  return !m_state.compact()
-      ? (static_cast<float>(std::min(m_sidebarWidth, maximumWidth())) + kWorkspaceInset) * m_reveal
-      : 0.0F;
+  return !m_state.compact() ? (static_cast<float>(std::min(m_sidebarWidth, maximumWidth())) + kWorkspaceInset)
+          * static_cast<float>(m_reveal.value)
+                            : 0.0F;
 }
 
 float SidebarController::controlWidth() const {
-  return visible() || m_reveal > 0
+  return visible() || m_reveal.value > 0
       ? static_cast<float>(std::min(m_sidebarWidth, maximumWidth())) + kWorkspaceInset - kGapInset
       : 0.0F;
 }
@@ -644,7 +644,7 @@ bool SidebarController::invalidate() {
 }
 
 void SidebarController::layout() {
-  const bool show = visible() || m_reveal > 0;
+  const bool show = visible() || m_reveal.value > 0;
   m_places->setVisible(show);
   m_places->setParticipatesInLayout(show);
   m_sidebarResize->setVisible(visible() && !m_state.compact());
@@ -732,21 +732,21 @@ void SidebarController::revealDrawer() {
   m_animations.cancelForOwner(this);
   const float target = visible() ? 1.0F : 0.0F;
   const float shade = drawerOpen() ? 0.5F : 0.0F;
-  const float from = m_reveal, fromShade = m_scrimOpacity;
-  m_animations.animate(
-      0.0F, 1.0F, 180.0F, Easing::EaseOutCubic,
-      [this, from, target, fromShade, shade](float progress) {
-        m_reveal = std::lerp(from, target, progress);
-        m_scrimOpacity = std::lerp(fromShade, shade, progress);
+  m_animations.animateSprings(
+      kLayoutSpring,
+      [this, target, shade](const SpringStep& step) {
+        const bool revealed = step.advance(m_reveal, target);
+        const bool shaded = step.advance(m_scrimOpacity, shade);
         if (m_sidebarPanel) {
-          m_sidebarPanel->setTranslate(-(1.0F - m_reveal) * m_sidebarPanel->width(), 0);
-          m_scrimFill->setOpacity(m_scrimOpacity);
+          m_sidebarPanel->setTranslate(-(1.0F - static_cast<float>(m_reveal.value)) * m_sidebarPanel->width(), 0);
+          m_scrimFill->setOpacity(static_cast<float>(m_scrimOpacity.value));
         }
         if (m_state.compact()) {
           m_page.surface().requestRedraw();
         } else {
           m_page.surface().requestLayout();
         }
+        return revealed && shaded;
       },
       [this] { m_page.surface().requestLayout(); }, this
   );
@@ -759,7 +759,6 @@ void SidebarController::prepareWidth(float width) {
   }
   m_page.dispatcher().cancelPointerCapture();
   m_drags.clearExternalDrop();
-  m_animations.cancelForOwner(this);
   m_focusDrawer = false;
   m_page.view().captureAnchor();
   if (m_places && !visible()) {
@@ -775,7 +774,7 @@ void SidebarController::prepareWidth(float width) {
 
 bool SidebarController::drawerContains(float x, float y) const {
   return m_state.compact()
-      && (visible() || m_reveal > 0)
+      && (visible() || m_reveal.value > 0)
       && m_sidebarBundle
       && m_sidebarBundle->visible()
       && m_sidebarBundle->containsScenePoint(x, y);
@@ -784,7 +783,7 @@ bool SidebarController::drawerContains(float x, float y) const {
 void SidebarController::arrange(Renderer& renderer, float top, float height) {
   layout();
   const bool compact = m_state.compact();
-  const bool show = visible() || m_reveal > 0;
+  const bool show = visible() || m_reveal.value > 0;
   m_sidebarBundle->setVisible(show);
   m_sidebarBundle->setZIndex(compact ? 60 : 30);
   const float controls = compact ? static_cast<float>(std::min(m_sidebarWidth, maximumWidth())) : controlWidth();
@@ -797,14 +796,14 @@ void SidebarController::arrange(Renderer& renderer, float top, float height) {
   m_drawerScrim->setVisible(compact && show);
   m_drawerScrim->arrange(renderer, {0, 0, m_sidebarBundle->width(), height});
   m_scrimFill->arrange(renderer, {0, 0, m_sidebarBundle->width(), height});
-  m_scrimFill->setOpacity(m_scrimOpacity);
+  m_scrimFill->setOpacity(static_cast<float>(m_scrimOpacity.value));
   if (compact) {
     m_sidebarPanel->setFill(colorSpecFromRole(ColorRole::SurfaceContainerLow));
   } else {
     m_sidebarPanel->clearFill();
   }
   m_sidebarPanel->arrange(renderer, {0, 0, std::max(0.0F, controls), height});
-  m_sidebarPanel->setTranslate(-(1.0F - m_reveal) * controls, 0);
+  m_sidebarPanel->setTranslate(-(1.0F - static_cast<float>(m_reveal.value)) * controls, 0);
 }
 
 void SidebarController::focusDrawer() {

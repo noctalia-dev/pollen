@@ -212,8 +212,8 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
   m_pills.reserve(entries.size());
   for (const auto& entry : entries) {
     m_flow.add(
-        entry.snapshot != nullptr ? entry.snapshot->width : 0.0F,
-        entry.snapshot != nullptr ? entry.snapshot->opacity : 0.0F
+        entry.snapshot != nullptr ? entry.snapshot->width : SpringState{},
+        entry.snapshot != nullptr ? entry.snapshot->opacity : SpringState{}
     );
     const auto& pill = m_pills.emplace_back(*m_container, context, entry);
     if (!pill.exiting()) {
@@ -233,7 +233,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
   if (m_rebuildSnapshot.empty()) {
     m_flow.finish();
   } else {
-    m_flow.advance(0.0F);
+    m_flow.place();
   }
   m_rebuildSnapshot.clear();
   colorPills();
@@ -336,7 +336,6 @@ void WorkspacesWidget::retarget(Renderer& renderer) {
   }
   colorPills();
 
-  m_flow.startFromCurrent();
   retargetFlow();
   if (isMinimal()) {
     m_flow.finish();
@@ -353,13 +352,14 @@ void WorkspacesWidget::startAnimation() {
   cancelAnimation();
   requestFrameTick();
   requestRedraw();
-  m_animId = m_animations->animate(
-      0.0F, 1.0F, static_cast<float>(Style::animNormal), Easing::EaseOutCubic,
-      [this](float t) {
-        m_flow.advance(t);
+  m_animId = m_animations->animateSprings(
+      kLayoutSpring,
+      [this](const SpringStep& step) {
+        const bool settled = m_flow.advance(step);
         layoutPills();
         updateContainerSize();
         root()->markPaintDirty();
+        return settled;
       },
       [this] { finishAnimation(); }, this
   );

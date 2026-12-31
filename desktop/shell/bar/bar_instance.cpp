@@ -332,22 +332,8 @@ void BarInstance::setIpcVisible(bool visible) {
       hide(true);
     }
   } else if (m_slideRoot != nullptr) {
-    stopSlide();
     m_slideRoot->setOpacity(1.0F);
-    animations.animate(
-        m_hideOpacity, visible ? 1.0F : 0.0F, Style::animNormal, visible ? Easing::EaseOutCubic : Easing::EaseInQuad,
-        [this](float v) { setHideOpacity(v); },
-        [this] {
-          syncSlide();
-          syncInputRegion();
-          syncChrome();
-          surface->requestRedraw();
-          finishAutoLayerTransition();
-        },
-        m_slideRoot
-    );
-    syncInputRegion();
-    surface->requestRedraw();
+    animateSlide(visible);
   }
   syncChrome();
 }
@@ -428,30 +414,7 @@ void BarInstance::reveal() {
     return;
   }
 
-  stopSlide();
-  const auto notifyAttachedPanel = [this, bar = output, barName = barConfig.name] {
-    syncInputRegion();
-    if (pointer.inside && attachedPopupCount == 0) {
-      inputDispatcher.syncPointerHover();
-    }
-    finishAutoLayerTransition();
-    PanelManager::instance().onAttachedBarRevealSettled(bar, barName);
-  };
-
-  if (m_hideOpacity >= kSettledThreshold) {
-    syncChrome();
-    surface->requestRedraw();
-    notifyAttachedPanel();
-    return;
-  }
-
-  animations.animate(
-      m_hideOpacity, 1.0F, Style::animNormal, Easing::EaseOutCubic, [this](float v) { setHideOpacity(v); },
-      notifyAttachedPanel, m_slideRoot
-  );
-  syncInputRegion();
-  syncChrome();
-  surface->requestRedraw();
+  animateSlide(true);
 }
 
 void BarInstance::scheduleHide(std::int32_t delayMs) {
@@ -478,17 +441,42 @@ void BarInstance::hide(bool immediate) {
       return;
     }
   }
-  stopSlide();
-  animations.animate(
-      m_hideOpacity, 0.0F, Style::animNormal, Easing::EaseInQuad, [this](float v) { setHideOpacity(v); },
-      [this] {
-        syncInputRegion();
-        syncChrome();
-        surface->requestRedraw();
-        finishAutoLayerTransition();
-      },
-      m_slideRoot
-  );
+  animateSlide(false);
+}
+
+void BarInstance::animateSlide(bool visible) {
+  m_autoHideDelayTimer.stop();
+  ++m_autoLayerTransitionGeneration;
+  m_panelLead.reset();
+  const float target = visible ? 1.0F : 0.0F;
+  if (!m_slideId || !animations.retargetSpring(m_slideId, target)) {
+    if (m_slideId) {
+      animations.cancel(m_slideId);
+    }
+    const auto complete = [this] {
+      m_slideId = 0;
+      syncSlide();
+      syncInputRegion();
+      syncChrome();
+      surface->requestRedraw();
+      finishAutoLayerTransition();
+      if (m_hideOpacity == 1.0F && barConfig.isAutoHideEnabled()) {
+        if (pointer.inside && attachedPopupCount == 0) {
+          inputDispatcher.syncPointerHover();
+        }
+        PanelManager::instance().onAttachedBarRevealSettled(output, barConfig.name);
+      }
+    };
+    if (visible && m_hideOpacity >= kSettledThreshold) {
+      m_hideOpacity = 1.0F;
+      complete();
+      return;
+    }
+    m_slideId = animations.animateSpring(
+        {m_hideOpacity}, target, kLayoutSpring, [this](float v) { setHideOpacity(v); }, complete, m_slideRoot
+    );
+  }
+  syncInputRegion();
   syncChrome();
   surface->requestRedraw();
 }
@@ -496,7 +484,10 @@ void BarInstance::hide(bool immediate) {
 void BarInstance::stopSlide() {
   m_autoHideDelayTimer.stop();
   ++m_autoLayerTransitionGeneration;
-  animations.cancelForOwner(m_slideRoot);
+  if (m_slideId) {
+    animations.cancel(m_slideId);
+    m_slideId = 0;
+  }
   m_panelLead.reset();
 }
 

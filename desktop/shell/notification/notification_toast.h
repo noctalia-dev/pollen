@@ -68,6 +68,7 @@ private:
   void addPopup(const Notification& n);
   void requestClose(uint32_t notificationId, CloseReason reason);
   void removePopup(uint32_t notificationId);
+  void checkExit(uint32_t notificationId);
   void finishRemoval(uint32_t notificationId);
   void finishExitingEntryIfOrphaned(uint32_t notificationId);
   void invokeAction(uint32_t notificationId, const std::string& actionKey, wl_surface* sourceSurface);

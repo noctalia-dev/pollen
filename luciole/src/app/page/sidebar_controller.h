@@ -6,6 +6,7 @@
 #include "fs/trash_availability.h"
 #include "model/adaptive_sidebar.h"
 #include "model/directory_options.h"
+#include "render/animation/animation.h"
 #include "render/scene/input_dispatcher.h"
 
 #include <cstddef>
@@ -143,8 +144,8 @@ private:
   bool m_placesDirty = true;
   int m_sidebarWidth = luciole::kDefaultSidebarWidth;
   luciole::AdaptiveSidebar m_state;
-  float m_reveal = 0;
-  float m_scrimOpacity = 0;
+  SpringState m_reveal;
+  SpringState m_scrimOpacity;
   bool m_focusDrawer = false;
   Flex* m_sidebarPanel = nullptr;
   InputArea* m_drawerScrim = nullptr;

@@ -59,6 +59,8 @@ PanelCard::Previous PanelCard::handOver(LayoutRect shown, std::unique_ptr<Node> 
 void PanelCard::morphFrom(Previous previous) {
   if (m_animation && !m_panel->viewTransition()) {
     m_animations.cancel(std::exchange(m_animation, 0));
+    m_x.size = {m_x.target};
+    m_y.size = {m_y.target};
     finishCollapse();
     resize(m_x.target, m_y.target);
   }
@@ -82,8 +84,8 @@ void PanelCard::morphFrom(Previous previous) {
     m_onMoved();
   };
   apply(0.0F);
-  m_animations.animate(
-      0.0F, 1.0F, Style::animNormal + Style::animFast, Easing::CriticallyDampedSpring, apply,
+  m_animations.animateSpring(
+      {0}, 1.0F, kLayoutSpring, apply,
       [this, old] {
         if (old) {
           m_content->parent()->removeChild(old);
@@ -170,16 +172,23 @@ void PanelCard::fitContent(Renderer& renderer, bool contentUpdated, std::unique_
     m_y.target = h;
     placeContent();
     if (!views || switching) {
-      m_animations.cancel(m_animation);
+      m_animations.cancel(std::exchange(m_animation, 0));
       finishCollapse();
-      const auto applySize = [this, fromW, fromH](float t) {
-        resize(std::lerp(fromW, m_x.target, t), std::lerp(fromH, m_y.target, t));
-        if (m_collapse) {
-          m_collapse->apply(t);
-        }
-      };
+      if (views || !animate || m_morph < 0.5F) {
+        m_x.size = {w};
+        m_y.size = {h};
+      }
       if (views) {
-        m_animation = panel_resize::animateViewChange(m_animations, *views, applySize, m_onContentChanged);
+        m_animation = panel_resize::animateViewChange(
+            m_animations, *views,
+            [this, fromW, fromH](float t) { resize(std::lerp(fromW, m_x.target, t), std::lerp(fromH, m_y.target, t)); },
+            [this, views] {
+              if (views->phase == Panel::ViewTransition::Phase::Finished) {
+                m_animation = 0;
+              }
+              m_onContentChanged();
+            }
+        );
       } else if (animate && m_morph < 0.5F) {
         // Content that arrives early redirects the morph from where it is. A second animation would pull against it.
         const auto shown = shownRect();
@@ -194,8 +203,23 @@ void PanelCard::fitContent(Renderer& renderer, bool contentUpdated, std::unique_
         if (previous && w == fromW && h < fromH) {
           m_collapse = panel_resize::Collapse::attach(*m_content, *m_panel->root(), std::move(previous));
         }
-        m_animation = m_animations.animate(
-            0, 1, Style::animNormal + Style::animFast, Easing::EaseInOutQuad, applySize, [this] { finishCollapse(); },
+        m_x.size.value = fromW;
+        m_y.size.value = fromH;
+        m_animation = m_animations.animateSprings(
+            {kLayoutSpring.stiffness, 0.05},
+            [this, fromH](const SpringStep& step) {
+              const bool widthDone = step.advance(m_x.size, m_x.target);
+              const bool heightDone = step.advance(m_y.size, m_y.target);
+              resize(static_cast<float>(m_x.size.value), static_cast<float>(m_y.size.value));
+              if (m_collapse) {
+                m_collapse->apply(std::clamp((fromH - m_rect.height) / (fromH - m_y.target), 0.0F, 1.0F));
+              }
+              return widthDone && heightDone;
+            },
+            [this] {
+              m_animation = 0;
+              finishCollapse();
+            },
             m_root
         );
       } else {

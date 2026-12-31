@@ -44,7 +44,7 @@ private:
   int hit(float x, float y) const;
   Vec2 slotOrigin(int slot) const;
   void paint(bool animate = true);
-  void slideTo(Box& box, Vec2 position);
+  void slideTo(std::size_t index, Vec2 position);
   void openMember(int index);
   void memberMenu(int index, PopupAnchorRect anchor, std::uint32_t serial);
   void editName();
@@ -61,6 +61,11 @@ private:
   std::unique_ptr<Node> m_scene;
   std::unique_ptr<LayerSurface> m_surface;
   std::vector<desktop_icon::Tile> m_tiles;
+  struct Slide {
+    SpringState x;
+    SpringState y;
+  };
+  std::vector<Slide> m_slides;
   Box* m_card = nullptr;
   Box* m_edit = nullptr;
   Label* m_title = nullptr;

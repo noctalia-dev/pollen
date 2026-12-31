@@ -186,8 +186,8 @@ namespace pollen::parts {
         };
         if (commit && drag.started && animationManager()) {
           arrange(from);
-          animationManager()->animate(
-              0, 1, Style::animFast, Easing::EaseOutCubic,
+          animationManager()->animateSpring(
+              {}, 1, kControlSpring,
               [this, from, to](float t) {
                 arrange({std::lerp(from.x, to.x, t), std::lerp(from.y, to.y, t), std::lerp(from.zoom, to.zoom, t)});
               },

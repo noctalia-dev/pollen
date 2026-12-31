@@ -554,7 +554,7 @@ void luciole::FileViewAdapter::reveal(Node& tile, EntryId id) {
     tile.setTranslate(0.0F, kRevealOffset * (1.0F - progress));
   };
   apply(0.0F); // The manager only calls the setter from the next tick.
-  tile.animationManager()->animate(0.0F, 1.0F, Style::animNormal, Easing::EaseOutCubic, apply, {}, &tile);
+  tile.animationManager()->animateSpring({}, 1.0F, kControlSpring, apply, {}, &tile);
 }
 void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, ItemState item) {
   const auto& model = m_browser.model();

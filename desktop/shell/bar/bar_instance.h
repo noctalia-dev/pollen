@@ -137,6 +137,7 @@ private:
   void syncInputRegion();
   void syncMinimizeTargets();
   void syncSlide();
+  void animateSlide(bool visible);
   // Before another movement: drops a pending hide, the running animation and the panel the bar follows.
   void stopSlide();
   // Whether the bar would hide at once if its panel were gone.
@@ -156,6 +157,7 @@ private:
   float m_slideHiddenDx = 0.0F;
   float m_slideHiddenDy = 0.0F;
   float m_hideOpacity = 1.0F;
+  AnimationManager::Id m_slideId = 0;
   // Where the bar and its panel were when the bar started to follow.
   struct PanelLead {
     float progress;

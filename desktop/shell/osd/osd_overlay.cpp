@@ -367,9 +367,7 @@ void OsdOverlay::show(const OsdContent& content) {
 }
 
 bool OsdOverlay::isVisible() const {
-  return std::ranges::any_of(m_instances, [](const auto& inst) {
-    return inst->visible || inst->showPending || inst->showAnimId != 0;
-  });
+  return std::ranges::any_of(m_instances, [](const auto& inst) { return inst->active(); });
 }
 
 OsdOverlay::SurfaceMargins OsdOverlay::surfaceMarginsForPosition(
@@ -453,7 +451,7 @@ void OsdOverlay::onOutputChange() {
   ensureSurfaces();
   if (wasVisible) {
     for (auto& inst : m_instances) {
-      if (inst->surface != nullptr && !inst->visible && !inst->showPending && inst->showAnimId == 0) {
+      if (inst->surface != nullptr && !inst->active()) {
         inst->showPending = true;
         inst->surface->requestUpdate();
       }
@@ -878,7 +876,7 @@ void OsdOverlay::updateInstanceContent(Instance& inst) {
   const float rowY = snapToBufferPixel((ch - inst.row->height()) * 0.5F, pixelScale);
   inst.rowBaseX = vertical ? rowX : cardPadding(s);
   inst.rowBaseY = rowY;
-  inst.row->setPosition(inst.rowBaseX, inst.rowBaseY);
+  applyReveal(inst, inst.reveal);
 }
 
 void OsdOverlay::applyReveal(Instance& inst, float reveal) {
@@ -893,6 +891,7 @@ void OsdOverlay::applyReveal(Instance& inst, float reveal) {
   const float baseX = cardBaseX(inst.sceneRoot->width(), cw, pixelScale);
   const float baseY = cardBaseYForPosition(m_lastPosition, inst.sceneRoot->height(), ch, pixelScale);
   const float r = std::clamp(reveal, 0.0F, 1.0F);
+  inst.reveal = r;
 
   if (inst.row != nullptr) {
     inst.row->setOpacity(osdContentOpacity(r));
@@ -944,54 +943,44 @@ void OsdOverlay::applyReveal(Instance& inst, float reveal) {
 }
 
 void OsdOverlay::animateInstance(Instance& inst) {
-  if (inst.sceneRoot == nullptr) {
-    return;
-  }
-
-  if (inst.hideAnimId != 0) {
-    inst.animations.cancel(inst.hideAnimId);
-    inst.hideAnimId = 0;
-  }
-
-  if (!inst.visible) {
-    // During fast updates (e.g. slider drag), don't restart the show animation
-    // every tick; keep the current show motion and only extend hide timing.
-    if (inst.showAnimId == 0) {
-      inst.sceneRoot->setOpacity(1.0F);
-      applyReveal(inst, 0.0F);
-      inst.showAnimId = inst.animations.animate(
-          0.0F, 1.0F, Style::animNormal, Easing::EaseOutCubic, [this, &inst](float v) { applyReveal(inst, v); },
-          [&inst] {
-            inst.showAnimId = 0;
-            inst.visible = true;
-          }
-      );
-    }
-  } else {
-    applyReveal(inst, 1.0F);
-  }
-
+  inst.animations.cancel(inst.hideTimerId);
+  animateReveal(inst, true);
   const float hideDelayMs =
       static_cast<float>(m_config != nullptr ? m_config->config().osd.hideDelayMs : OsdConfig{}.hideDelayMs);
-  inst.hideAnimId = inst.animations.animateTimer(
+  inst.hideTimerId = inst.animations.animateTimer(
       1.0F, 0.0F, hideDelayMs, Easing::Linear, [](float /*v*/) {},
       [this, &inst] {
-        inst.hideAnimId = inst.animations.animate(
-            1.0F, 0.0F, Style::animNormal, Easing::EaseInQuad, [this, &inst](float v) { applyReveal(inst, v); },
-            [this, &inst] {
-              inst.hideAnimId = 0;
-              inst.visible = false;
-              DeferredCall::callLater([this] {
-                const bool allIdle = std::ranges::all_of(m_instances, [](const auto& i) {
-                  return !i->visible && !i->showPending && i->showAnimId == 0 && i->hideAnimId == 0;
-                });
-                if (allIdle) {
-                  destroySurfaces();
-                  m_targetOutput = nullptr;
-                }
-              });
-            }
-        );
+        inst.hideTimerId = 0;
+        animateReveal(inst, false);
       }
+  );
+}
+
+void OsdOverlay::animateReveal(Instance& inst, bool show) {
+  const float target = show ? 1.0F : 0.0F;
+  if (inst.animations.retargetSpring(inst.revealAnimId, target)) {
+    return;
+  }
+  inst.animations.cancel(inst.revealAnimId);
+  if (show && inst.reveal == target) {
+    inst.revealAnimId = 0;
+    inst.visible = true;
+    return;
+  }
+  inst.revealAnimId = inst.animations.animateSpring(
+      {inst.reveal}, target, kLayoutSpring, [this, &inst](float v) { applyReveal(inst, v); },
+      [this, &inst] {
+        inst.revealAnimId = 0;
+        inst.visible = inst.reveal == 1.0F;
+        if (!inst.visible) {
+          DeferredCall::callLater([this] {
+            if (!isVisible()) {
+              destroySurfaces();
+              m_targetOutput = nullptr;
+            }
+          });
+        }
+      },
+      &inst
   );
 }

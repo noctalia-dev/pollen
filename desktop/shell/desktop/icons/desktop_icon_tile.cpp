@@ -39,7 +39,7 @@ namespace desktop_icon {
       }
     };
     enter(0);
-    animations.animate(0, 1, Style::animNormal, Easing::EaseOutBack, enter, {}, cover);
+    animations.animateSpring({}, 1, kLayoutSpring, enter, {}, cover);
   }
 
   void GroupMotion::play(AnimationManager& animations, const Tile& tile, const std::filesystem::path& path) const {
@@ -58,7 +58,7 @@ namespace desktop_icon {
         box->setScale(0.65F + 0.35F * t);
       };
       settle(0);
-      animations.animate(0, 1, Style::animNormal, Easing::EaseOutCubic, settle, {}, tile.box);
+      animations.animateSpring({}, 1, kLayoutSpring, settle, {}, tile.box);
     }
   }
 

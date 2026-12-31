@@ -184,9 +184,10 @@ void WallpaperTile::setEntry(const WallpaperEntry& entry, Renderer& renderer, bo
     return;
   }
 
-  if (auto* animations = animationManager(); animations && m_targetScale != m_thumb->scale()) {
-    animations->cancelForOwner(m_thumb);
+  if (auto* animations = animationManager(); animations && m_scaleAnimId) {
+    animations->cancel(m_scaleAnimId);
   }
+  m_scaleAnimId = 0;
   m_targetScale = 1.0F;
   m_thumb->setScale(1.0F);
   releaseThumbnail();
@@ -268,12 +269,18 @@ void WallpaperTile::setPhotoScale(float scale) {
   }
   m_targetScale = scale;
   if (auto* animations = animationManager()) {
-    animations->cancelForOwner(m_thumb);
-    animations->animate(
-        m_thumb->scale(), scale, Style::animNormal, Easing::EaseOutCubic,
-        [thumb = m_thumb](float value) { thumb->setScale(value); }, {}, m_thumb
+    if (m_scaleAnimId) {
+      if (animations->retargetSpring(m_scaleAnimId, scale)) {
+        return;
+      }
+      animations->cancel(m_scaleAnimId);
+    }
+    m_scaleAnimId = animations->animateSpring(
+        {m_thumb->scale()}, scale, kControlSpring, [thumb = m_thumb](float value) { thumb->setScale(value); },
+        [this] { m_scaleAnimId = 0; }, m_thumb
     );
   } else {
+    m_scaleAnimId = 0;
     m_thumb->setScale(scale);
   }
 }

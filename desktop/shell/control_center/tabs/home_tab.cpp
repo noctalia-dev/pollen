@@ -854,18 +854,24 @@ void HomeTab::Overlay::reveal(bool show) {
     return;
   }
   revealed = show;
+  const float target = show ? 1.0F : 0.0F;
+  auto* animations = controls->animationManager();
+  if (animations && revealAnimId && animations->retargetSpring(revealAnimId, target)) {
+    return;
+  }
   const auto fade = [label = content, actions = controls, move = move](float value) {
     label->setOpacity(1.0F - value);
     actions->setOpacity(value);
     move(value);
   };
-  if (auto* animations = controls->animationManager()) {
-    animations->cancelForOwner(content);
-    animations->animate(
-        controls->opacity(), show ? 1.0F : 0.0F, Style::animNormal, Easing::EaseInOutQuad, fade, {}, content
-    );
+  if (animations) {
+    if (revealAnimId) {
+      animations->cancel(revealAnimId);
+    }
+    revealAnimId = animations->animateSpring({controls->opacity()}, target, kControlSpring, fade, {}, content);
   } else {
-    fade(show ? 1.0F : 0.0F);
+    revealAnimId = 0;
+    fade(target);
   }
 }
 

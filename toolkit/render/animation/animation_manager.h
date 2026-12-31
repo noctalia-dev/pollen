@@ -29,6 +29,15 @@ public:
       float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
       std::function<void()> onComplete = {}, const void* owner = nullptr
   );
+  Id animateSpring(
+      SpringState from, float to, SpringSpec spec, std::function<void(float)> setter,
+      std::function<void()> onComplete = {}, const void* owner = nullptr
+  );
+  // Advance every channel and return true when all have settled. Start other runs from onComplete.
+  Id animateSprings(
+      SpringSpec spec, std::function<bool(const SpringStep&)> advance, std::function<void()> onComplete,
+      const void* owner
+  );
   // Keep the spring's velocity, timing and callbacks. Returns false if no live spring matches.
   [[nodiscard]] bool retargetSpring(Id id, float target);
   void cancel(Id id);
@@ -51,8 +60,5 @@ private:
   std::vector<Entry> m_animations;
   Id m_nextId = 1;
 
-  Id animateInternal(
-      float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
-      std::function<void()> onComplete, const void* owner, bool scaleDuration, bool respectMotionEnabled
-  );
+  Id start(Animation animation, const void* owner, bool respectMotion = true);
 };

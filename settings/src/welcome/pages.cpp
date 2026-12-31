@@ -107,14 +107,12 @@ namespace pollen {
       }
       auto* panel = place(*m_root, std::move(scroll), 0, headerHeight);
       if (m_transition) {
-        m_animations.animate(
-            0, 1, 240, Easing::EaseOutCubic,
-            [panel](float t) {
-              panel->setOpacity(t);
-              panel->setPosition(0, headerHeight + 12 * (1 - t));
-            },
-            {}, panel
-        );
+        auto arrive = [panel](float t) {
+          panel->setOpacity(t);
+          panel->setPosition(0, headerHeight + 12 * (1 - t));
+        };
+        arrive(0);
+        m_animations.animateSpring({}, 1, kLayoutSpring, arrive, {}, panel);
       }
       auto actions = row();
       actions->setSize(w - 56, 48);

@@ -468,7 +468,6 @@ void LauncherResultsView::animateTransition() {
     m_viewport->setPosition(m_transitionBaseX, m_viewport->y());
   }
   constexpr float startOpacity = 0.78F;
-  const auto duration = static_cast<float>(Style::animNormal);
   Flex* const viewport = m_viewport;
   const float visualDirection = transition == Transition::Forward ? 1.0F : -1.0F;
   const float direction = Style::rtl() ? -visualDirection : visualDirection;
@@ -478,8 +477,8 @@ void LauncherResultsView::animateTransition() {
   viewport->setOpacity(startOpacity);
   viewport->setScale(1.0F);
   viewport->setPosition(m_transitionBaseX + direction * travel, viewport->y());
-  animations->animate(
-      0.0F, 1.0F, duration, Easing::EaseOutCubic,
+  animations->animateSpring(
+      {}, 1.0F, kLayoutSpring,
       [this, viewport, direction, travel](float progress) {
         viewport->setOpacity(startOpacity + (1.0F - startOpacity) * progress);
         viewport->setPosition(m_transitionBaseX + direction * travel * (1.0F - progress), viewport->y());

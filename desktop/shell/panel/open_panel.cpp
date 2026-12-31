@@ -738,15 +738,23 @@ void OpenPanel::endAttachedPopup() {
 }
 
 void OpenPanel::animateLayout(Node& owner, float from, float to, std::function<void(float)> apply) {
-  m_animations.cancelForOwner(&owner);
-  m_animations.animate(
-      from, to, Style::animNormal, Easing::EaseOutCubic,
+  if (m_layoutAnimation && m_layoutOwner == &owner && m_animations.retargetSpring(m_layoutAnimation, to)) {
+    return;
+  }
+  m_animations.cancel(m_layoutAnimation);
+  m_layoutOwner = &owner;
+  m_layoutAnimation = m_animations.animateSpring(
+      {from}, to, {kLayoutSpring.stiffness, 0.05},
       [this, apply = std::move(apply)](float value) {
         apply(value);
         m_animatedLayout = true;
         m_surface->requestLayout();
       },
-      {}, &owner
+      [this] {
+        m_layoutAnimation = 0;
+        m_layoutOwner = nullptr;
+      },
+      &owner
   );
 }
 

@@ -152,17 +152,22 @@ void DropZone::clearZoneRadius(float dragRadius) {
 void DropZone::animateWidth(float target) {
   target = std::max(0.0F, target);
   AnimationManager* animations = animationManager();
+  if (animations != nullptr && m_widthAnimation != 0) {
+    if (animations->retargetSpring(m_widthAnimation, target)) {
+      return;
+    }
+    animations->cancel(m_widthAnimation);
+    m_widthAnimation = 0;
+  }
   if (animations == nullptr || m_animatedWidth <= 0.0F) {
     applyAnimatedWidth(target);
     return;
   }
-  if (m_widthAnimation != 0) {
-    animations->cancel(m_widthAnimation);
-  }
-  m_widthAnimation = animations->animate(
-      m_animatedWidth, target, static_cast<float>(Style::animNormal), Easing::EaseOutCubic,
-      [this](float value) { applyAnimatedWidth(value); }, [this] { m_widthAnimation = 0; }, this
+  m_widthAnimation = animations->animateSpring(
+      {m_animatedWidth}, target, {kLayoutSpring.stiffness, 0.05}, [this](float value) { applyAnimatedWidth(value); },
+      [this] { m_widthAnimation = 0; }, this
   );
+  markPaintDirty();
 }
 
 void DropZone::applyAnimatedWidth(float width) {
@@ -174,17 +179,22 @@ void DropZone::applyAnimatedWidth(float width) {
 void DropZone::animateHeight(float target) {
   target = std::max(0.0F, target);
   AnimationManager* animations = animationManager();
+  if (animations != nullptr && m_heightAnimation != 0) {
+    if (animations->retargetSpring(m_heightAnimation, target)) {
+      return;
+    }
+    animations->cancel(m_heightAnimation);
+    m_heightAnimation = 0;
+  }
   if (animations == nullptr || m_animatedHeight <= 0.0F) {
     applyAnimatedHeight(target);
     return;
   }
-  if (m_heightAnimation != 0) {
-    animations->cancel(m_heightAnimation);
-  }
-  m_heightAnimation = animations->animate(
-      m_animatedHeight, target, static_cast<float>(Style::animNormal), Easing::EaseOutCubic,
-      [this](float value) { applyAnimatedHeight(value); }, [this] { m_heightAnimation = 0; }, this
+  m_heightAnimation = animations->animateSpring(
+      {m_animatedHeight}, target, {kLayoutSpring.stiffness, 0.05}, [this](float value) { applyAnimatedHeight(value); },
+      [this] { m_heightAnimation = 0; }, this
   );
+  markPaintDirty();
 }
 
 void DropZone::applyAnimatedHeight(float height) {

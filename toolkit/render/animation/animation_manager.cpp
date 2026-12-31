@@ -6,18 +6,6 @@
 #include <chrono>
 #include <utility>
 
-namespace {
-  // Apply the target now, but keep the completion cancellable until the next tick.
-  void snapToEnd(Animation& animation) {
-    animation.startValue = animation.endValue;
-    animation.initialVelocity = 0.0F;
-    animation.durationMs = 0.0F;
-    if (animation.setter) {
-      animation.setter(animation.endValue);
-    }
-  }
-} // namespace
-
 AnimationManager::AnimationManager() { MotionService::instance().registerManager(this); }
 
 AnimationManager::~AnimationManager() { MotionService::instance().unregisterManager(this); }
@@ -26,37 +14,43 @@ AnimationManager::Id AnimationManager::animate(
     float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
     std::function<void()> onComplete, const void* owner
 ) {
-  return animateInternal(from, to, durationMs, easing, std::move(setter), std::move(onComplete), owner, true, true);
+  return start({Animation::Timed{from, to, durationMs, easing}, std::move(setter), std::move(onComplete)}, owner);
 }
 
 AnimationManager::Id AnimationManager::animateTimer(
     float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
     std::function<void()> onComplete, const void* owner
 ) {
-  return animateInternal(from, to, durationMs, easing, std::move(setter), std::move(onComplete), owner, false, false);
+  return start(
+      {Animation::Timed{from, to, durationMs, easing}, std::move(setter), std::move(onComplete)}, owner, false
+  );
 }
 
-AnimationManager::Id AnimationManager::animateInternal(
-    float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
-    std::function<void()> onComplete, const void* owner, bool scaleDuration, bool respectMotionEnabled
+AnimationManager::Id AnimationManager::animateSpring(
+    SpringState from, float to, SpringSpec spec, std::function<void(float)> setter, std::function<void()> onComplete,
+    const void* owner
 ) {
+  return start({Animation::Spring{from, to, spec}, std::move(setter), std::move(onComplete)}, owner);
+}
+
+AnimationManager::Id AnimationManager::animateSprings(
+    SpringSpec spec, std::function<bool(const SpringStep&)> advance, std::function<void()> onComplete, const void* owner
+) {
+  return start({Animation::Group{spec, std::move(advance)}, {}, std::move(onComplete)}, owner);
+}
+
+AnimationManager::Id AnimationManager::start(Animation animation, const void* owner, bool respectMotion) {
   const auto& motion = MotionService::instance();
-  Animation animation{
-      .startValue = from,
-      .endValue = to,
-      .durationMs = scaleDuration ? durationMs / motion.speed() : durationMs,
-      .startedAt = Animation::Clock::now(),
-      .easing = easing,
-      .setter = std::move(setter),
-      .onComplete = std::move(onComplete),
-  };
-  if (respectMotionEnabled && !motion.enabled()) {
-    snapToEnd(animation);
+  if (respectMotion) {
+    animation.speed = motion.speed();
+  }
+  if (respectMotion && !motion.enabled()) {
+    animation.snapToEnd();
     if (!animation.onComplete) {
       return 0;
     }
-  } else if (animation.durationMs <= 0.0F) {
-    snapToEnd(animation);
+  } else if (const auto* timed = std::get_if<Animation::Timed>(&animation.motion); timed && timed->durationMs <= 0) {
+    animation.snapToEnd();
     if (animation.onComplete) {
       animation.onComplete();
     }
@@ -64,19 +58,16 @@ AnimationManager::Id AnimationManager::animateInternal(
   }
 
   const Id id = m_nextId++;
-  m_animations.push_back({id, owner, respectMotionEnabled, std::move(animation)});
+  m_animations.push_back({id, owner, respectMotion, std::move(animation)});
   return id;
 }
 
 bool AnimationManager::retargetSpring(Id id, float target) {
-  auto it = std::ranges::find(m_animations, id, &Entry::id);
-  if (it == m_animations.end() || !it->animation.retargetSpring(target, Animation::Clock::now())) {
+  if (!id) {
     return false;
   }
-  if (it->respectMotionEnabled && !MotionService::instance().enabled()) {
-    snapToEnd(it->animation);
-  }
-  return true;
+  auto it = std::ranges::find(m_animations, id, &Entry::id);
+  return it != m_animations.end() && it->animation.retargetSpring(target, Animation::Clock::now());
 }
 
 void AnimationManager::cancel(Id id) {
@@ -87,11 +78,9 @@ void AnimationManager::cancelAll() { m_animations.clear(); }
 
 void AnimationManager::reduceMotion() {
   for (auto& entry : m_animations) {
-    if (!entry.respectMotionEnabled || entry.animation.finished) {
-      continue;
+    if (entry.respectMotionEnabled && entry.animation.phase == Animation::Phase::Running) {
+      entry.animation.snapToEnd();
     }
-
-    snapToEnd(entry.animation);
   }
 }
 
@@ -109,26 +98,15 @@ void AnimationManager::tick(float /*deltaMs*/) {
 
   for (auto& entry : m_animations) {
     auto& anim = entry.animation;
-    if (anim.finished) {
-      continue;
-    }
-
-    // Progress from wall time so a fixed duration stays correct when the compositor
-    // delivers sparse `wl_surface.frame` callbacks (common right after cold boot).
-    const float value = anim.advance(now);
-
-    if (anim.setter) {
-      anim.setter(value);
-    }
-
-    hasCompletions |= anim.finished && static_cast<bool>(anim.onComplete);
+    anim.advance(now);
+    hasCompletions |= anim.phase == Animation::Phase::Finished && static_cast<bool>(anim.onComplete);
   }
 
   // A completion can cancel another owner or append animations. Keep callbacks cancellable until invoked.
   if (hasCompletions) {
     for (;;) {
       auto it = std::ranges::find_if(m_animations, [](const Entry& entry) {
-        return entry.animation.finished && entry.animation.onComplete;
+        return entry.animation.phase == Animation::Phase::Finished && entry.animation.onComplete;
       });
       if (it == m_animations.end()) {
         break;
@@ -137,7 +115,7 @@ void AnimationManager::tick(float /*deltaMs*/) {
       callback();
     }
   }
-  std::erase_if(m_animations, [](const Entry& e) { return e.animation.finished; });
+  std::erase_if(m_animations, [](const Entry& e) { return e.animation.phase == Animation::Phase::Finished; });
 }
 
 bool AnimationManager::hasActive() const { return !m_animations.empty(); }

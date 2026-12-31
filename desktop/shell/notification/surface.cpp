@@ -119,25 +119,44 @@ void ToastSurface::revealCard(std::uint32_t id, float from, float y) {
   if (state == nullptr) {
     return;
   }
-  const ToastStyle current = style();
-  m_animations.cancel(std::exchange(state->entryAnimId, 0));
-  state->card.applyReveal(current, from, y);
+  state->reveal = from;
+  state->baseY = y;
+  state->card.applyReveal(style(), from, y);
   if (from >= 1.0F) {
     m_callbacks.cardRevealed(id);
     return;
   }
-  // Card removal can shift m_cards during an animation. Look the state up again by
-  // notification id in completion callbacks instead of capturing it.
-  state->entryAnimId = m_animations.animate(
-      from, 1.0F, Style::animNormal, Easing::EaseOutCubic,
-      [card = state->card, current, y](float v) { card.applyReveal(current, v, y); },
-      [this, id] {
-        if (auto* finished = find(id); finished != nullptr) {
-          finished->entryAnimId = 0;
+  animateReveal(*state, 1.0F);
+}
+
+void ToastSurface::animateReveal(CardState& state, float target) {
+  if (m_animations.retargetSpring(state.revealAnimId, target)) {
+    return;
+  }
+  m_animations.cancel(state.revealAnimId);
+  // Card removal can shift m_cards between samples.
+  state.revealAnimId = m_animations.animateSpring(
+      {state.reveal}, target, kLayoutSpring,
+      [this, id = state.id, current = style()](float v) {
+        if (auto* card = find(id)) {
+          card->reveal = v;
+          if (card->onDismissed) {
+            card->lastExitSample = Animation::Clock::now();
+          }
+          card->card.applyReveal(current, v, card->baseY);
         }
-        m_callbacks.cardRevealed(id);
       },
-      state->card.root
+      [this, id = state.id] {
+        if (auto* finished = find(id)) {
+          finished->revealAnimId = 0;
+          if (auto done = std::exchange(finished->onDismissed, {})) {
+            done();
+          } else {
+            m_callbacks.cardRevealed(id);
+          }
+        }
+      },
+      state.card.root
   );
 }
 
@@ -146,15 +165,22 @@ void ToastSurface::slideCard(std::uint32_t id, float y) {
   if (state == nullptr) {
     return;
   }
-  m_animations.cancel(std::exchange(state->slideAnimId, 0));
-  const ToastStyle current = style();
-  if (state->entryAnimId != 0) {
-    revealCard(id, state->card.revealed(current), y);
+  if (m_animations.retargetSpring(state->slideAnimId, y)) {
     return;
   }
-  state->slideAnimId = m_animations.animate(
-      state->card.root->y(), y, Style::animNormal, Easing::EaseInOutQuad,
-      [root = state->card.root, x = current.sidePadding](float v) { root->setPosition(x, v); },
+  m_animations.cancel(state->slideAnimId);
+  if (state->baseY == y) {
+    state->slideAnimId = 0;
+    return;
+  }
+  state->slideAnimId = m_animations.animateSpring(
+      {state->baseY}, y, {kLayoutSpring.stiffness, 0.05},
+      [this, id, current = style()](float v) {
+        if (auto* moving = find(id)) {
+          moving->baseY = v;
+          moving->card.applyReveal(current, moving->reveal, v);
+        }
+      },
       [this, id] {
         if (auto* finished = find(id); finished != nullptr) {
           finished->slideAnimId = 0;
@@ -179,23 +205,18 @@ void ToastSurface::dismissCard(std::uint32_t id, std::function<void()> onDone) {
   if (state == nullptr) {
     return;
   }
-  for (auto* animation : {&state->countdownAnimId, &state->entryAnimId, &state->slideAnimId, &state->exitAnimId}) {
-    m_animations.cancel(std::exchange(*animation, 0));
-  }
-  const ToastStyle current = style();
-  state->exitAnimId = m_animations.animate(
-      state->card.revealed(current), 0.0F, Style::animNormal, Easing::EaseInOutQuad,
-      [card = state->card, current, y = state->card.root->y()](float v) { card.applyReveal(current, v, y); },
-      [this, id, onDone = std::move(onDone)] {
-        if (auto* finished = find(id); finished != nullptr) {
-          finished->exitAnimId = 0;
-        }
-        onDone();
-      },
-      state->card.root
-  );
+  m_animations.cancel(std::exchange(state->countdownAnimId, 0));
+  m_animations.cancel(std::exchange(state->slideAnimId, 0));
+  state->onDismissed = std::move(onDone);
+  state->lastExitSample = Animation::Clock::now();
+  animateReveal(*state, 0.0F);
   updateInputRegion();
   m_surface->requestRedraw();
+}
+
+bool ToastSurface::exitStalled(std::uint32_t id, Animation::Clock::time_point now) const {
+  const auto it = std::ranges::find(m_cards, id, &CardState::id);
+  return it == m_cards.end() || !it->onDismissed || now - it->lastExitSample >= kExitStall;
 }
 
 void ToastSurface::removeCard(std::uint32_t id) {

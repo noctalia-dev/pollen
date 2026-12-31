@@ -50,8 +50,8 @@ void PanelReveal::animate(
     // A finished spring may still be waiting for its completion callback this frame.
     animations.cancel(m_animation);
   }
-  m_animation = animations.animate(
-      m_progress, target, Style::animNormal + Style::animFast, Easing::CriticallyDampedSpring,
+  m_animation = animations.animateSpring(
+      {m_progress}, target, kLayoutSpring,
       [this, onChange = std::move(onChange)](float value) {
         m_progress = std::clamp(value, 0.0F, 1.0F);
         onChange();

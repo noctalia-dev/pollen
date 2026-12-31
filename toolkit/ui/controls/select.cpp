@@ -394,12 +394,15 @@ void Select::applyVisualState() {
 
 void Select::animateCaret(bool open) {
   const float to = open ? 1.0F : 0.0F;
-  if (animationManager() != nullptr) {
+  if (auto* animations = animationManager()) {
     if (m_caretAnimId != 0) {
-      animationManager()->cancel(m_caretAnimId);
+      if (animations->retargetSpring(m_caretAnimId, to)) {
+        return;
+      }
+      animations->cancel(m_caretAnimId);
     }
-    m_caretAnimId = animationManager()->animate(
-        m_caretProgress, to, Style::animNormal, Easing::EaseOutCubic,
+    m_caretAnimId = animations->animateSpring(
+        {m_caretProgress}, to, kControlSpring,
         [this](float t) {
           m_caretProgress = t;
           applyVisualState();

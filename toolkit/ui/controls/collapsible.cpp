@@ -152,15 +152,17 @@ void Collapsible::setExpanded(bool expanded) {
   // Tab follows the requested state even while the body animates (collapsible_test).
   m_clipContainer->setExcludeSubtreeFromTabOrder(!expanded);
 
-  if (animationManager() != nullptr) {
+  if (auto* animations = animationManager()) {
+    const float to = m_expanded ? 1.0F : 0.0F;
     if (m_animId != 0) {
-      animationManager()->cancel(m_animId);
+      if (animations->retargetSpring(m_animId, to)) {
+        return;
+      }
+      animations->cancel(m_animId);
     }
-    float from = m_expandProgress;
-    float to = m_expanded ? 1.0F : 0.0F;
-    m_animId = animationManager()->animate(
-        from, to, Style::animNormal, Easing::EaseOutCubic, [this](float t) { applyExpandedProgress(t); },
-        [this] { m_animId = 0; }, this
+    m_animId = animations->animateSpring(
+        {m_expandProgress}, to, kLayoutSpring, [this](float t) { applyExpandedProgress(t); }, [this] { m_animId = 0; },
+        this
     );
     markPaintDirty();
   } else {
@@ -169,7 +171,7 @@ void Collapsible::setExpanded(bool expanded) {
 }
 
 void Collapsible::setExpandedImmediate(bool expanded) {
-  if (m_expanded == expanded) {
+  if (m_expanded == expanded && m_animId == 0) {
     return;
   }
   m_expanded = expanded;

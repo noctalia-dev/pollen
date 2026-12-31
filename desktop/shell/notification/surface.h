@@ -5,6 +5,7 @@
 #include "shell/notification/card.h"
 #include "shell/notification/style.h"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -20,6 +21,8 @@ struct LayerSurfaceConfig;
 struct PointerEvent;
 struct WaylandOutput;
 struct wl_output;
+
+inline constexpr auto kExitStall = std::chrono::milliseconds(250);
 
 // The toasts on one output: the layer surface, its scene, the cards with their animations, and input.
 // Cards are addressed by notification id; the owner decides which are shown and where.
@@ -67,6 +70,7 @@ public:
   void flashCard(std::uint32_t id);
   // Animates the card out and stops its countdown; it stays until removeCard().
   void dismissCard(std::uint32_t id, std::function<void()> onDone);
+  bool exitStalled(std::uint32_t id, Animation::Clock::time_point now) const;
   void removeCard(std::uint32_t id);
   // Updates the input region and hover after cards were added or rebuilt.
   void finishCards();
@@ -87,13 +91,17 @@ private:
     std::uint32_t id = 0;
     ToastCard card;
     AnimationManager::Id countdownAnimId = 0;
-    AnimationManager::Id entryAnimId = 0;
+    AnimationManager::Id revealAnimId = 0;
     AnimationManager::Id slideAnimId = 0;
-    AnimationManager::Id exitAnimId = 0;
+    float reveal = 0.0F;
+    float baseY = 0.0F;
+    std::function<void()> onDismissed;
+    Animation::Clock::time_point lastExitSample{};
     bool replyMode = false;
   };
 
   CardState* find(std::uint32_t id);
+  void animateReveal(CardState& state, float target);
   void buildCard(CardState& state, const ToastContent& content);
   void prepareFrame(bool needsLayout);
   void buildScene(std::uint32_t width, std::uint32_t height);

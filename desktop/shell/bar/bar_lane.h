@@ -31,6 +31,7 @@ struct BarWidgetRun {
   Node* accordionClip = nullptr;
   BarAccordionDirection accordionDirection = BarAccordionDirection::End;
   bool accordionExpanded = false;
+  AnimationManager::Id accordionAnimId = 0;
   float accordionProgress = 0.0F; // 0 = collapsed, 1 = fully expanded
 };
 

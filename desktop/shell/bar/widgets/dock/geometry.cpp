@@ -103,7 +103,9 @@ namespace shell::dock {
     return {thickness, std::max(0.F, std::min(inset, space - thickness))};
   }
 
-  bool animateRun(std::span<LensItem> run, const Metrics& size, std::optional<float> pointer, float peak, float blend) {
+  bool animateRun(
+      std::span<LensItem> run, const Metrics& size, std::optional<float> pointer, float peak, const SpringStep& step
+  ) {
     bool moving = false;
     float extra = 0;
     for (auto& item : run) {
@@ -115,13 +117,8 @@ namespace shell::dock {
           target += (peak - 1) * weight * weight;
         }
       }
-      item.zoom = std::lerp(item.zoom, target, blend);
-      if (std::abs(item.zoom - target) < .001F) {
-        item.zoom = target;
-      } else {
-        moving = true;
-      }
-      extra += size.icon * (item.zoom - 1);
+      moving |= !step.advance(item.zoom, target);
+      extra += size.icon * (static_cast<float>(item.zoom.value) - 1);
     }
     if (run.empty()) {
       return moving;
@@ -132,8 +129,9 @@ namespace shell::dock {
     const float high = run.back().center + reach;
     float shift = -extra * .5F;
     for (auto& item : run) {
-      const float half = size.icon * (item.zoom - 1) * .5F;
-      const float extent = size.icon * item.zoom * .5F;
+      const float zoom = static_cast<float>(item.zoom.value);
+      const float half = size.icon * (zoom - 1) * .5F;
+      const float extent = size.icon * zoom * .5F;
       shift += half;
       item.shift = std::max(low + extent, std::min(high - extent, item.center + shift)) - item.center;
       shift += half;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/animation/animation.h"
 #include "shell/bar/widgets/workspaces/options.h"
 #include "umbriel/workspace.h"
 
@@ -24,8 +25,8 @@ namespace shell::workspaces {
     wl_output* output = nullptr;
     std::string label;
     bool showLabel = false;
-    float width = 0.0F;
-    float opacity = 1.0F;
+    SpringState width;
+    SpringState opacity{1};
   };
 
   struct Entry {

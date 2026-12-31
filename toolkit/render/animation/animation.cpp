@@ -3,33 +3,25 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-  struct SpringSample {
-    float value;
-    float velocity;
-  };
+SpringStep::SpringStep(SpringSpec spec, double seconds)
+    : m_seconds(seconds), m_frequency(std::sqrt(spec.stiffness)), m_decay(std::exp(-m_frequency * seconds)),
+      m_stiffness(spec.stiffness), m_threshold(spec.stiffness * spec.epsilon * spec.epsilon) {}
 
-  SpringSample spring(float from, float to, float initialVelocity, float t) {
-    if (t >= 1.0F) {
-      return {to, 0.0F};
+bool SpringStep::advance(SpringState& state, double target) const {
+  if (!snapping()) {
+    const double x = state.value - target;
+    const double drift = (state.velocity + m_frequency * x) * m_seconds;
+    const double offset = (x + drift) * m_decay;
+    const double velocity = (state.velocity - m_frequency * drift) * m_decay;
+    // Remaining energy bounds future displacement, even when crossing the target at speed.
+    if (m_stiffness * offset * offset + velocity * velocity > m_threshold) {
+      state = {target + offset, velocity};
+      return false;
     }
-    // Closed-form critically damped response and its derivative in normalized time.
-    // After 12 time constants the remaining displacement from rest is below 0.01%.
-    constexpr double rate = 12.0;
-    const double x = rate * t;
-    const double decay = std::exp(-x);
-    const double distance = (to - from) / (1.0 - (1.0 + rate) * std::exp(-rate));
-    return {
-        static_cast<float>(from + distance * (1.0 - (1.0 + x) * decay) + initialVelocity * t * decay),
-        static_cast<float>((distance * rate * x + initialVelocity * (1.0 - x)) * decay),
-    };
   }
-
-  float progress(const Animation& animation, Animation::Clock::time_point now) {
-    const float elapsed = std::chrono::duration<float, std::milli>(now - animation.startedAt).count();
-    return animation.durationMs > 0.0F ? std::clamp(elapsed / animation.durationMs, 0.0F, 1.0F) : 1.0F;
-  }
-} // namespace
+  state = {target, 0};
+  return true;
+}
 
 float applyEasing(Easing easing, float t) {
   t = std::clamp(t, 0.0F, 1.0F);
@@ -63,40 +55,78 @@ float applyEasing(Easing easing, float t) {
     const float f = 2.0F * t - 2.0F;
     return 0.5F * f * f * f + 1.0F;
   }
-
-  case Easing::EaseOutBack: {
-    constexpr float c1 = 1.70158F;
-    constexpr float c3 = c1 + 1.0F;
-    const float f = t - 1.0F;
-    return 1.0F + c3 * f * f * f + c1 * f * f;
-  }
-
-  case Easing::CriticallyDampedSpring:
-    return spring(0.0F, 1.0F, 0.0F, t).value;
   }
 
   return t;
 }
 
-float Animation::advance(Clock::time_point now) {
-  const float t = progress(*this, now);
-  finished = t >= 1.0F;
-  if (easing == Easing::CriticallyDampedSpring) {
-    return spring(startValue, endValue, initialVelocity, t).value;
+SpringStep Animation::step(SpringSpec spec, Clock::time_point now) {
+  const auto previous = sampledAt;
+  sampledAt = std::max(previous, now);
+  return {spec, std::chrono::duration<double>(sampledAt - previous).count() * speed};
+}
+
+void Animation::advance(Clock::time_point now) {
+  if (phase != Phase::Running) {
+    phase = Phase::Finished;
+    return;
   }
-  return startValue + (endValue - startValue) * applyEasing(easing, t);
+  if (auto* group = std::get_if<Group>(&motion)) {
+    if (group->advance(step(group->spec, now))) {
+      phase = Phase::Finished;
+    }
+    return;
+  }
+
+  float value;
+  if (auto* spring = std::get_if<Spring>(&motion)) {
+    if (step(spring->spec, now).advance(spring->state, spring->target)) {
+      phase = Phase::Finished;
+    }
+    value = static_cast<float>(spring->state.value);
+  } else {
+    const auto& timed = std::get<Timed>(motion);
+    const double elapsed = std::chrono::duration<double, std::milli>(now - sampledAt).count() * speed;
+    if (elapsed >= timed.durationMs) {
+      value = timed.to;
+      phase = Phase::Finished;
+    } else {
+      value =
+          std::lerp(timed.from, timed.to, applyEasing(timed.easing, static_cast<float>(elapsed / timed.durationMs)));
+    }
+  }
+  if (setter) {
+    setter(value);
+  }
+}
+
+void Animation::snapToEnd() {
+  phase = Phase::Snapped;
+  if (auto* group = std::get_if<Group>(&motion)) {
+    group->advance(SpringStep::snap());
+  } else if (auto* spring = std::get_if<Spring>(&motion)) {
+    spring->state = {spring->target, 0};
+    if (setter) {
+      setter(spring->target);
+    }
+  } else if (setter) {
+    setter(std::get<Timed>(motion).to);
+  }
 }
 
 bool Animation::retargetSpring(float target, Clock::time_point now) {
-  if (finished || easing != Easing::CriticallyDampedSpring) {
+  auto* spring = std::get_if<Spring>(&motion);
+  if (!spring || phase == Phase::Finished) {
     return false;
   }
-  if (target != endValue) {
-    const auto current = spring(startValue, endValue, initialVelocity, progress(*this, now));
-    startValue = current.value;
-    initialVelocity = current.velocity;
-    endValue = target;
-    startedAt = now;
+  if (target != spring->target) {
+    if (phase == Phase::Snapped) {
+      spring->target = target;
+      snapToEnd();
+    } else {
+      step(spring->spec, now).advance(spring->state, spring->target);
+      spring->target = target;
+    }
   }
   return true;
 }
