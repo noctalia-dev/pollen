@@ -70,8 +70,6 @@ def plan(paths, *, full=False, tag=""):
                 tests.add("desktop")
             elif root == "brand":
                 tests.update({"settings", "greeter"})
-                if path == "brand/colors/pollen.json":
-                    tests.add("pinentry")
             elif root in APPS:
                 tests.add(root)
             if path.startswith(SCHEMA_INPUTS):

@@ -20,7 +20,6 @@ stdenv.mkDerivation {
       ../../protocols/wayland
       ../../protocols/umbriel-ipc
       ../../protocols/pollen-desktop-ipc
-      ../../brand/colors/pollen.json
       ../../pinentry
     ];
   };

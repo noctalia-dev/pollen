@@ -1,7 +1,6 @@
 #include "dialog.h"
 
 #include "agent.h"
-#include "core/files/resource_paths.h"
 #include "core/input/key_symbols.h"
 #include "core/timer_manager.h"
 #include "i18n/i18n.h"
@@ -17,7 +16,6 @@
 #include "wayland/wayland_connection.h"
 
 #include <cstdlib>
-#include <fstream>
 #include <optional>
 
 namespace pollen::pinentry {
@@ -36,23 +34,6 @@ namespace pollen::pinentry {
         .keyboard = LayerShellKeyboard::Exclusive,
     };
     const float kContentWidth = static_cast<float>(kPanel.width) - 2.F * kInset;
-
-    void loadAppearance() {
-      const auto socket = ipc::socketPath();
-      const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
-      const auto appearance = ipc::lockAppearance(socket, deadline);
-      Style::setCornerRadiusScale(appearance ? appearance->cornerRadiusScale : 1.F);
-      if (auto reply = ipc::themePalette(socket, deadline)) {
-        if (auto colors = ipc::parsePalette(*reply)) {
-          setResolvedThemeLight(reply->at(ipc::kPaletteLight).get<bool>());
-          setPalette(*colors);
-          return;
-        }
-      }
-      std::ifstream colors(paths::assetPath("pollen.json"));
-      setResolvedThemeLight(false);
-      setPalette(ipc::loadPalette(nlohmann::json::parse(colors), false));
-    }
 
     class Dialog final : public prompt::Panel {
     public:
@@ -419,7 +400,11 @@ namespace pollen::pinentry {
     }
     i18n::Service::instance().init();
     Style::setRtl(i18n::Service::instance().rtl());
-    loadAppearance();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+    if (!ipc::applyPromptAppearance(ipc::socketPath(), deadline)) {
+      setResolvedThemeLight(false);
+      setPalette(ui::defaultDarkPalette());
+    }
 
     bool expired = false;
     Timer timer;

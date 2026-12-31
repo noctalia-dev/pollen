@@ -46,7 +46,7 @@ namespace pollen::pinentry {
   }
 
   void Agent::checkQuality(std::string_view secret) {
-    // Keep the estimate on one Assuan line without splitting a UTF-8 character or copying the secret.
+    // Keep the estimate on one line without splitting UTF-8. pinentry-quality also checks the full reply.
     constexpr std::size_t maxBytes = 300;
     if (secret.size() > maxBytes) {
       const char* end = nullptr;
@@ -79,7 +79,7 @@ namespace pollen::pinentry {
   }
 
   void Agent::receive() {
-    // Partial lines must not block focus-loss, lock or timeout handling.
+    // Partial lines must leave focus-loss, lock and timeout handling responsive (pinentry-quality).
     const int flags = fcntl(STDIN_FILENO, F_GETFL);
     if (flags < 0 || fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK) < 0) {
       m_disconnected = true;

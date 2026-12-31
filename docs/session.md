@@ -66,6 +66,8 @@ pinentry-program /usr/bin/pinentry-pollen
 
 Run `gpgconf --reload gpg-agent` to apply the change.
 
+The prompt follows your desktop colors and uses Luciole’s default dark palette when Pollen Desktop is unavailable.
+
 Type your passphrase directly. You can’t paste or reveal it. Press **Esc** to cancel an unexpected request. If the prompt closes when you switch windows or lock the screen, try again in the app.
 
 **To switch back**, restore the previous line or remove the one you added. Run `gpgconf --reload gpg-agent` again.

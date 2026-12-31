@@ -17,7 +17,7 @@ namespace pollen::pinentry {
       std::size_t size;
     };
 
-    // EditBuffer counts placeholders, while the agent expects the original UTF-8 bytes.
+    // Convert mask positions to UTF-8 byte offsets before editing the passphrase (pinentry-secret).
     std::size_t byteOffset(std::string_view text, std::size_t characters) {
       std::size_t offset = 0;
       while (characters && offset < text.size()) {

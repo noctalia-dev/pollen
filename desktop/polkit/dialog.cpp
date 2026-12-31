@@ -32,14 +32,8 @@ namespace pollen::desktop::polkit {
       const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
       const auto themeName = ipc::iconTheme(socket, deadline);
       IconResolver::setThemeName(themeName ? themeName->get<std::string>() : std::string{});
-      const auto settings = ipc::lockAppearance(socket, deadline);
-      Style::setCornerRadiusScale(settings ? settings->cornerRadiusScale : 1.F);
-      if (auto reply = ipc::themePalette(socket, deadline)) {
-        if (auto colors = ipc::parsePalette(*reply)) {
-          setResolvedThemeLight(reply->at(ipc::kPaletteLight).get<bool>());
-          setPalette(*colors);
-          return;
-        }
+      if (ipc::applyPromptAppearance(socket, deadline)) {
+        return;
       }
       // A Desktop crash must not prevent authentication.
       if (const auto* colors = theme::findBuiltinPalette("Pollen")) {

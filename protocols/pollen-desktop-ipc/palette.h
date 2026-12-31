@@ -1,5 +1,6 @@
 #pragma once
 
+#include "client.h"
 #include "ui/palette.h"
 
 #include <nlohmann/json.hpp>
@@ -26,6 +27,20 @@ namespace pollen::desktop::ipc {
       }
     }
     return p;
+  }
+
+  // Prompts can still use the desktop's rounding when they need their own fallback colors.
+  inline bool applyPromptAppearance(std::string_view socket, Deadline deadline) {
+    const auto appearance = lockAppearance(socket, deadline);
+    Style::setCornerRadiusScale(appearance ? appearance->cornerRadiusScale : 1.F);
+    if (auto reply = themePalette(socket, deadline)) {
+      if (auto colors = parsePalette(*reply)) {
+        setResolvedThemeLight(reply->at(kPaletteLight).get<bool>());
+        setPalette(*colors);
+        return true;
+      }
+    }
+    return false;
   }
 
   // The bundled palette has base colors only. Derive the remaining roles without a running Desktop.
