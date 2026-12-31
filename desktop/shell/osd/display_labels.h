@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/timer_manager.h"
-#include "shell/wayland/layer_surface.h"
+#include "wayland/layer_surface.h"
 
 #include <memory>
 #include <vector>

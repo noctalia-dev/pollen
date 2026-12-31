@@ -16,8 +16,8 @@
 #include "screenshot/annotate/output_surface.h"
 #include "screenshot/annotate/view_transform.h"
 #include "shell/tooltip/tooltip_manager.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/controls/flex.h"
+#include "wayland/layer_surface.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 

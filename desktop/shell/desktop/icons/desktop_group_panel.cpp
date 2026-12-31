@@ -5,10 +5,10 @@
 #include "render/render_context.h"
 #include "render/render_target.h"
 #include "shell/desktop/desktop_output.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/builders.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
+#include "wayland/layer_surface.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 

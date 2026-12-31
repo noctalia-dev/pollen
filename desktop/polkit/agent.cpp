@@ -2,7 +2,7 @@
 #include "i18n/i18n.h"
 #include "polkit/dialog.h"
 #include "prompt/loop.h"
-#include "umbriel-ipc/event_connection.h"
+#include "umbriel-ipc/event_poll_source.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
@@ -294,8 +294,9 @@ namespace {
     if (!connection.connect()) {
       throw std::runtime_error("Cannot connect to Wayland");
     }
+    ipc::EventPollSource source(locks);
     bool dialogOpen = false;
-    pollen::desktop::prompt::run(
+    pollen::prompt::run(
         connection,
         [&] {
           requests.pending.remove_if([](const auto& request) { return request.finished(); });
@@ -311,7 +312,7 @@ namespace {
           }
           return true;
         },
-        &locks
+        &source
     );
     requests.pending.clear();
     return 0;

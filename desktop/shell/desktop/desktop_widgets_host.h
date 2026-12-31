@@ -8,7 +8,7 @@
 #include "shell/desktop/desktop_widget_factory.h"
 #include "shell/desktop/wallpaper_mask.h"
 #include "shell/render/wallpaper_mask_node.h"
-#include "shell/wayland/layer_surface.h"
+#include "wayland/layer_surface.h"
 
 #include <cstddef>
 #include <memory>

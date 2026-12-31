@@ -1,8 +1,8 @@
 #pragma once
 
 #include "render/animation/animation_manager.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/controls/box.h"
+#include "wayland/layer_surface.h"
 
 #include <chrono>
 #include <cstdint>

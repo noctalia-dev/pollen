@@ -10,10 +10,10 @@
 #include "shell/panel/panel.h"
 #include "shell/panel/panel_surface_style.h"
 #include "shell/tooltip/tooltip_manager.h"
-#include "shell/wayland/layer_shell.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "wayland/layer_shell.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>

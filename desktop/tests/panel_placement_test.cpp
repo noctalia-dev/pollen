@@ -1,6 +1,6 @@
 #include "shell/panel/panel_placement.h"
-#include "shell/wayland/layer_surface.h"
 #include "test_check.h"
+#include "wayland/layer_surface.h"
 
 #include <array>
 #include <initializer_list>

@@ -57,9 +57,7 @@ namespace {
     while (!retry) {
       try {
         Dialog dialog(connection, problem);
-        pollen::desktop::prompt::run(
-            connection, [&] { return !retry && dialog.choice() == Choice::Waiting; }, nullptr, &clipboard
-        );
+        pollen::prompt::run(connection, [&] { return !retry && dialog.choice() == Choice::Waiting; }, &clipboard);
         choice = dialog.choice();
       } catch (const std::exception& e) {
         std::println(stderr, "Cannot show Desktop recovery: {}", e.what());
@@ -76,7 +74,7 @@ namespace {
     }
     if (!retry && choice == Choice::Dismiss) {
       // Release the panel and GPU resources. Keep listening for a manual retry until logout.
-      pollen::desktop::prompt::run(connection, [&] { return !retry; }, nullptr, &clipboard);
+      pollen::prompt::run(connection, [&] { return !retry; }, &clipboard);
     }
     g_source_remove(source);
     if (retry || choice == Choice::Restart) {

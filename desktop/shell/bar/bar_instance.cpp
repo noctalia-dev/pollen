@@ -20,10 +20,11 @@
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/tooltip/tooltip_placement.h"
 #include "shell/wayland/foreign_toplevels.h"
-#include "shell/wayland/layer_shell.h"
+#include "shell/wayland/layer_config.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "wayland/layer_shell.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 

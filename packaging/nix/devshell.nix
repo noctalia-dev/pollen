@@ -15,6 +15,10 @@ let
     in
     pkgs.mkShell {
       inherit inputsFrom;
+      buildInputs = pkgs.lib.optionals (component == "") [
+        pkgs.libassuan
+        pkgs.libgpg-error
+      ];
       POLLEN_COMPONENT = component;
       # `just run` starts the build-tree binary without the installed GIO wrapper.
       shellHook =

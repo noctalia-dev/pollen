@@ -5,10 +5,10 @@
 #include "render/scene/input_dispatcher.h"
 #include "shell/desktop/desktop_widget_factory.h"
 #include "shell/dialogs/layer_popup_host.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select_dropdown_popup.h"
 #include "ui/signal.h"
+#include "wayland/layer_surface.h"
 
 #include <array>
 #include <functional>

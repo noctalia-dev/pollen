@@ -54,7 +54,7 @@ namespace pollen::desktop::recovery {
         if (!feedback.empty()) {
           viewer.status(feedback, error);
         }
-        prompt::run(connection, [&] { return !restart && viewer.m_action == Action::Reading; }, nullptr, &clipboard);
+        prompt::run(connection, [&] { return !restart && viewer.m_action == Action::Reading; }, &clipboard);
         if (restart || viewer.m_action != Action::Save) {
           return;
         }
@@ -69,7 +69,7 @@ namespace pollen::desktop::recovery {
       chooser.open({.title = i18n::tr("recovery.folder"), .directory = true}, [&](FileChooser::Result selection) {
         result = std::move(selection);
       });
-      prompt::run(connection, [&] { return !restart && !result; }, nullptr, &clipboard);
+      prompt::run(connection, [&] { return !restart && !result; }, &clipboard);
       if (restart || !result) {
         return;
       }

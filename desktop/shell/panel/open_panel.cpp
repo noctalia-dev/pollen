@@ -18,11 +18,11 @@
 #include "shell/panel/panel_resize.h"
 #include "shell/panel/panel_surface_style.h"
 #include "shell/tooltip/tooltip_manager.h"
-#include "shell/wayland/layer_shell.h"
 #include "ui/builders.h"
 #include "ui/controls/select_dropdown_popup.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "wayland/layer_shell.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 

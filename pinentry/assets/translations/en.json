@@ -1,0 +1,8 @@
+{
+  "pinentry": {
+    "title": "GnuPG",
+    "prompt": "Passphrase",
+    "confirm": "OK",
+    "cancel": "Cancel"
+  }
+}

@@ -8,8 +8,8 @@
 #include "shell/desktop/editor/desktop_widgets_editor.h"
 #include "shell/dialogs/color_picker_dialog.h"
 #include "shell/dialogs/glyph_picker_dialog.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/builders.h"
+#include "wayland/layer_surface.h"
 
 #include <algorithm>
 #include <linux/input-event-codes.h>

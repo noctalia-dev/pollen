@@ -4,9 +4,9 @@
 #include "config/config_types.h"
 #include "render/scene/node.h"
 #include "shell/panel/attached_panel_context.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "wayland/layer_surface.h"
 
 #include <algorithm>
 #include <cmath>

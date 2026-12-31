@@ -1,7 +1,10 @@
 #include "prompt/panel.h"
 
-#include "pollen-desktop-ipc/fonts.h"
+#include "core/input/key_symbols.h"
+#include "core/input/keybind_matcher.h"
 #include "render/text/font_family.h"
+#include "ui/controls/input.h"
+#include "ui/palette.h"
 #include "ui/style.h"
 #include "wayland/wayland_connection.h"
 
@@ -9,13 +12,17 @@
 #include <stdexcept>
 #include <utility>
 
-namespace pollen::desktop::prompt {
-  Panel::Panel(WaylandConnection& connection, LayerSurfaceConfig config)
+namespace pollen::prompt {
+  Panel::Panel(WaylandConnection& connection, LayerSurfaceConfig config, float textSize)
       : m_connection(connection), m_surface(connection, std::move(config)) {
+    KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
+      return !mods && KeySymbol::isEnterOrSpace(key);
+    });
+    Input::setValidateKeyMatcher([](auto key, auto mods) { return !mods && KeySymbol::isEnter(key); });
     m_shared.initialize(connection.display());
     m_render.initialize(m_shared);
     m_render.setTextBaseDirection(Style::rtl());
-    m_render.setTextScale(static_cast<float>(text::pixelsFromPoints(ipc::fonts::defaultSize)) / Style::fontSizeBody);
+    m_render.setTextScale(static_cast<float>(text::pixelsFromPoints(textSize)) / Style::fontSizeBody);
   }
 
   void Panel::show(std::unique_ptr<Flex> root, InputArea* focus, std::uint32_t fitWidth) {
@@ -33,7 +40,12 @@ namespace pollen::desktop::prompt {
     m_surface.setConfigureCallback([this](auto, auto) { m_surface.requestLayout(); });
     m_surface.setPrepareFrameCallback([this, fitWidth](bool, bool) {
       if (m_render.makeCurrent(m_surface.renderTarget())) {
-        auto material = shell::sharedMaterial({.outlineWidth = Style::borderWidth});
+        LayerMaterial material{};
+        material.tint = shell::materialColor(colorForRole(ColorRole::Surface));
+        material.border = shell::materialColor(colorForRole(ColorRole::OutlineVariant));
+        material.borderWidth = Style::borderWidth;
+        material.shadow = 1.F;
+        material.blur = true;
         material.detached = true;
         material.width = static_cast<float>(m_surface.width());
         material.height = static_cast<float>(m_surface.height());
@@ -70,6 +82,21 @@ namespace pollen::desktop::prompt {
     m_root.reset();
   }
 
+  void Panel::keyboard(const KeyboardEvent& event) {
+    if (!event.pressed || event.preedit) {
+      return;
+    }
+    if (KeySymbol::isEscape(event.sym)) {
+      if (!event.repeat) {
+        close();
+      }
+    } else if (KeySymbol::isTab(event.sym)) {
+      m_input.cycleTabFocus((event.modifiers & KeyMod::Shift) != 0 || event.sym == XKB_KEY_ISO_Left_Tab);
+    } else if (!event.repeat || !KeySymbol::isEnter(event.sym)) {
+      m_input.keyEvent(event.sym, event.utf32, event.modifiers, true);
+    }
+  }
+
   void Panel::pointer(const PointerEvent& event) {
     if (event.surface != m_surface.wlSurface()) {
       return;
@@ -97,4 +124,4 @@ namespace pollen::desktop::prompt {
     }
   }
 
-} // namespace pollen::desktop::prompt
+} // namespace pollen::prompt

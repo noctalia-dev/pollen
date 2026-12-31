@@ -4,8 +4,8 @@
 #include "render/gl_shared_context.h"
 #include "render/render_context.h"
 #include "render/scene/input_dispatcher.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/controls/flex.h"
+#include "wayland/layer_surface.h"
 
 #include <memory>
 
@@ -13,16 +13,16 @@ class WaylandConnection;
 struct PointerEvent;
 struct KeyboardEvent;
 
-namespace pollen::desktop::prompt {
+namespace pollen::prompt {
   // A standalone prompt must still work when the desktop process is unavailable.
   class Panel {
   public:
-    Panel(WaylandConnection& connection, LayerSurfaceConfig config);
+    Panel(WaylandConnection& connection, LayerSurfaceConfig config, float textSize);
     virtual ~Panel();
 
   protected:
     void show(std::unique_ptr<Flex> root, InputArea* focus, std::uint32_t fitWidth = 0);
-    virtual void keyboard(const KeyboardEvent& event) = 0;
+    virtual void keyboard(const KeyboardEvent& event);
     virtual void close() = 0;
 
     WaylandConnection& m_connection;
@@ -39,4 +39,4 @@ namespace pollen::desktop::prompt {
     std::unique_ptr<Flex> m_root;
     LayerSurface m_surface;
   };
-} // namespace pollen::desktop::prompt
+} // namespace pollen::prompt

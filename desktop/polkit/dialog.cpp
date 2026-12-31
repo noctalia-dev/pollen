@@ -1,10 +1,9 @@
 #include "polkit/dialog.h"
 
-#include "core/input/key_symbols.h"
-#include "core/input/keybind_matcher.h"
 #include "i18n/i18n.h"
 #include "icons/icon_resolver.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/palette.h"
 #include "render/codecs/codecs.h"
 #include "render/core/texture_manager.h"
@@ -69,12 +68,8 @@ namespace pollen::desktop::polkit {
   } // namespace
 
   Dialog::Dialog(WaylandConnection& connection, const Challenge& challenge, std::function<void(const char*)> respond)
-      : Panel(connection, kPanel), m_challenge(challenge), m_respond(std::move(respond)) {
+      : Panel(connection, kPanel, ipc::fonts::defaultSize), m_challenge(challenge), m_respond(std::move(respond)) {
     loadAppearance();
-    KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
-      return !mods && KeySymbol::isEnterOrSpace(key);
-    });
-    Input::setValidateKeyMatcher([](auto key, auto mods) { return !mods && KeySymbol::isEnter(key); });
 
     const auto secondary = colorSpecFromRole(ColorRole::OnSurfaceVariant);
     auto root = ui::column(
@@ -166,17 +161,8 @@ namespace pollen::desktop::polkit {
   }
 
   void Dialog::keyboard(const KeyboardEvent& event) {
-    if (!event.pressed || event.preedit || m_cancelled) {
-      return;
-    }
-    if (KeySymbol::isEscape(event.sym)) {
-      if (!event.repeat) {
-        close();
-      }
-    } else if (KeySymbol::isTab(event.sym)) {
-      m_input.cycleTabFocus((event.modifiers & KeyMod::Shift) != 0 || event.sym == XKB_KEY_ISO_Left_Tab);
-    } else if (!event.repeat || !KeySymbol::isEnter(event.sym)) {
-      m_input.keyEvent(event.sym, event.utf32, event.modifiers, true);
+    if (!m_cancelled) {
+      Panel::keyboard(event);
     }
   }
 } // namespace pollen::desktop::polkit

@@ -2,7 +2,7 @@
 
 #include "render/animation/animation_manager.h"
 #include "shell/osd/display_labels.h"
-#include "shell/wayland/layer_surface.h"
+#include "wayland/layer_surface.h"
 
 #include <cstdint>
 #include <memory>

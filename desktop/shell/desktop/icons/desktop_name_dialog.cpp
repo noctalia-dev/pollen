@@ -6,10 +6,10 @@
 #include "render/render_context.h"
 #include "render/render_target.h"
 #include "shell/dialog_popup_settings.h"
-#include "shell/wayland/layer_shell.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/builders.h"
 #include "ui/style.h"
+#include "wayland/layer_shell.h"
+#include "wayland/layer_surface.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>

@@ -2,9 +2,9 @@
 
 #include "config/config_service.h"
 #include "render/render_context.h"
-#include "shell/wayland/layer_shell.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/palette.h"
+#include "wayland/layer_shell.h"
+#include "wayland/layer_surface.h"
 #include "wayland/wayland_connection.h"
 
 #include <utility>

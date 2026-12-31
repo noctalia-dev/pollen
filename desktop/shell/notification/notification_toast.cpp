@@ -8,9 +8,9 @@
 #include "render/render_context.h"
 #include "render/render_target.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "shell/wayland/layer_surface.h"
 #include "ui/builders.h"
 #include "util/string_utils.h"
+#include "wayland/layer_surface.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
