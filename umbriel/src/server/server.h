@@ -1,0 +1,390 @@
+#pragma once
+#include "config/value_parse.h"
+#include "core/animation_clock.h"
+#include "core/seat_focus.h"
+#include "core/session_context.h"
+#include "core/session_state.h"
+#include "core/state_events.h"
+#include "focus/desktop.h"
+#include "focus/focus_manager.h"
+#include "focus/hit_test.h"
+#include "input/bindings.h"
+#include "input/cursor.h"
+#if UMBRIEL_HAS_XWAYLAND
+#include "input/eis.h"
+#endif
+#include "input/gestures.h"
+#include "input/global_shortcuts_controller.h"
+#include "input/input_activity.h"
+#include "input/input_capture.h"
+#include "input/key_router.h"
+#include "input/keyboards.h"
+#include "input/pointer_devices.h"
+#include "input/seat.h"
+#include "input/shortcuts_inhibitors.h"
+#include "input/switches.h"
+#include "input/tablet_devices.h"
+#include "input/text_input.h"
+#include "input/touch_devices.h"
+#include "layer/layer_surfaces.h"
+#include "output/output_topology.h"
+#include "output/render_device.h"
+#include "overview/overview.h"
+#include "scene/border_rect.h"
+#include "scene/close_snapshots.h"
+#include "scene/desktop_chrome.h"
+#include "scene/desktop_outputs.h"
+#include "scene/effect_registry.h"
+#include "scene/overlays.h"
+#include "scene/scene_context.h"
+#include "scene/scene_roots.h"
+#include "scene/screenshot_selection.h"
+#include "scene/surface_colors.h"
+#include "scene/surface_shadow.h"
+#include "server/action_dispatcher.h"
+#include "server/application_launcher.h"
+#include "server/client_policy.h"
+#include "server/config_reload.h"
+#include "server/late.h"
+#include "server/lock_controller.h"
+#include "server/permissions.h"
+#include "server/screenshot.h"
+#include "server/session_isolation.h"
+#include "server/session_runtime.h"
+#include "view/activation.h"
+#include "view/capture_protection.h"
+#include "view/capture_sessions.h"
+#include "view/client_frames.h"
+#include "view/effect_selections.h"
+#include "view/idle_inhibitors.h"
+#include "view/pointer_hold.h"
+#include "view/registry.h"
+#include "view/toplevel_icon_protocol.h"
+#include "view/view_services.h"
+#include "workspace/scratchpad.h"
+#include "workspace/workspace_displacement.h"
+#include "workspace/workspace_inventory.h"
+#include "workspace/workspace_protocol.h"
+
+#include <array>
+#include <cstdint>
+#include <expected>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <sys/types.h>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+#include <wayland-server-core.h>
+
+struct wlr_allocator;
+struct wlr_backend;
+struct wlr_compositor;
+struct wlr_content_type_manager_v1;
+struct wlr_ext_foreign_toplevel_list_v1;
+struct wlr_foreign_toplevel_manager_v1;
+struct wlr_input_device;
+struct wlr_output;
+struct wlr_renderer;
+struct wlr_scene;
+struct wlr_session;
+struct wlr_tearing_control_manager_v1;
+struct wlr_gamma_control_manager_v1;
+
+namespace umbriel {
+
+  class ActionTargets;
+  class Navigation;
+  class BackendManager;
+  class BufferProtocols;
+  class DrmLeaseManager;
+  class FocusManager;
+#if UMBRIEL_HAS_XWAYLAND
+  class Xwayland;
+#endif
+  class ConfigWatcher;
+  class ColorManager;
+  class DesktopFrame;
+  class BackgroundEffectManager;
+  class ShellMaterial;
+  class Output;
+  class Overview;
+  class View;
+  class ScratchpadManager;
+  struct PopupServices;
+  class Screenshots;
+  class Ipc;
+  class CaptureScaleProtocol;
+  class OutputRegionCaptureProtocol;
+  class PointerWarpProtocol;
+  class RendererRecovery;
+  class WindowProtocols;
+
+  class Server {
+  public:
+    Server();
+    ~Server();
+
+    Server(const Server&) = delete;
+    Server& operator=(const Server&) = delete;
+
+    bool start(const char* startupCmd = nullptr);
+    bool startGreeter(const char* executable);
+    void run();
+    void stop();
+    SessionRuntime& runtime() { return m_runtime; }
+    SessionState& sessionState() { return m_sessionState; }
+    const SessionState& sessionState() const { return m_sessionState; }
+    StateEvents& stateEvents() { return m_stateEvents; }
+    SeatFocus& seatFocus() { return m_seatFocus; }
+    const SeatFocus& seatFocus() const { return m_seatFocus; }
+
+    wl_display* display() const { return m_display; }
+    wlr_compositor* compositor() const { return m_compositor; }
+#if UMBRIEL_HAS_XWAYLAND
+    // Null when general.xwayland is off or the Xwayland server could not be created.
+    Xwayland* xwayland() const { return m_xwayland.get(); }
+    EisInput& eisInput() { return *m_eisInput; }
+#endif
+    InputCapture& inputCapture() { return *m_inputCapture; }
+    GlobalShortcuts& globalShortcuts() { return *m_globalShortcuts; }
+    wlr_backend* backend() const { return m_backend; }
+    wlr_session* session() const { return m_session; }
+    RenderDevice& renderDevice() { return m_renderDevice; }
+    wlr_renderer* renderer() const { return m_renderDevice.renderer(); }
+    wlr_allocator* allocator() const { return m_renderDevice.allocator(); }
+    wlr_scene* scene() const { return m_scene; }
+    const ClientPolicy& clientPolicy() const { return *m_clientPolicy; }
+    wlr_tearing_control_manager_v1* tearingControlManager() const { return m_tearingControlManager; }
+    ColorManager& colorManager() const { return *m_colorManager; }
+    SurfaceColors& surfaceColors() { return m_surfaceColors; }
+    BackgroundEffectManager* backgroundEffect() const { return m_backgroundEffect.get(); }
+    ShellMaterial& shellMaterial() const { return *m_shellMaterial; }
+    SceneRoots& sceneRoots() { return *m_sceneRoots; }
+    const SceneRoots& sceneRoots() const { return *m_sceneRoots; }
+    DesktopChrome& chrome() { return *m_chrome; }
+    ScratchpadManager* scratchpadManager() { return m_scratchpadManager.alive() ? &*m_scratchpadManager : nullptr; }
+    const ScratchpadManager* scratchpadManager() const {
+      return m_scratchpadManager.alive() ? &*m_scratchpadManager : nullptr;
+    }
+    Overview* overview() { return m_overview.alive() ? &*m_overview : nullptr; }
+    const Overview* overview() const { return m_overview.alive() ? &*m_overview : nullptr; }
+    Overlays& overlays() { return *m_overlays; }
+    PointerDevices& pointers() { return *m_pointers; }
+    Permissions& permissions() { return *m_permissions; }
+    Activation& activation() { return *m_activation; }
+    Keyboards& keyboards() { return *m_keyboards; }
+    Seat* seat() { return m_seat.alive() ? &*m_seat : nullptr; }
+    const Seat* seat() const { return m_seat.alive() ? &*m_seat : nullptr; }
+    Cursor* cursor() { return m_cursor.alive() ? &*m_cursor : nullptr; }
+    const Cursor* cursor() const { return m_cursor.alive() ? &*m_cursor : nullptr; }
+    EffectRegistry& effects() { return m_effects; }
+    const EffectRegistry& effects() const { return m_effects; }
+    EffectSelections& effectSelections() { return m_effectSelections; }
+    const EffectSelections& effectSelections() const { return m_effectSelections; }
+
+    AnimationClock& animations() { return m_animations; }
+    const AnimationClock& animations() const { return m_animations; }
+    CloseSnapshots& closeSnapshots() { return m_closeSnapshots; }
+    // No animation is running, no workspace has an arrange waiting for the next frame, and every mapped window has
+    // committed its latest configure.
+    bool settled() const;
+    Ipc* ipc() const { return m_ipc.get(); }
+    LockController& lock() { return *m_lock; }
+    const LockController& lock() const { return *m_lock; }
+    Bindings& bindings() { return *m_bindings; }
+    ActionDispatcher& actions() { return *m_actions; }
+    ShortcutsInhibitors& shortcutsInhibitors() { return *m_shortcutsInhibitors; }
+    wlr_foreign_toplevel_manager_v1* foreignToplevelManager() const { return m_foreignToplevelManager; }
+    wlr_ext_foreign_toplevel_list_v1* extForeignToplevelList() const { return m_extForeignToplevelList; }
+    wlr_gamma_control_manager_v1* gammaManager() const { return m_gammaManager; }
+    Gestures* gestures() { return m_gestures.alive() ? &*m_gestures : nullptr; }
+    bool nested() const { return m_nested; }
+    uint32_t modKey() const;
+
+    DesktopOutputs& desktopOutputs() { return m_desktopOutputs; }
+    const DesktopOutputs& desktopOutputs() const { return m_desktopOutputs; }
+    OutputTopology& outputs() { return *m_outputs; }
+    const OutputTopology& outputs() const { return *m_outputs; }
+    std::span<const std::unique_ptr<View>> views() const { return m_registry.all(); }
+    ViewRegistry& registry() { return m_registry; }
+    // Registers a view created for a new toplevel of either shell role.
+    View& adoptView(std::unique_ptr<View> view);
+
+    Screenshots& screenshots() const { return *m_screenshots; }
+    // The modal choice of an area, output or color, which input is handed to while it is up.
+    ScreenshotSelection& screenshotSelection() { return *m_screenshotSelection; }
+    ApplicationLauncher& launcher() { return *m_launcher; }
+    ConfigReload& configReload() const { return *m_configReload; }
+    ActionTargets& targets() const { return *m_targets; }
+    Navigation& navigation() const { return *m_navigation; }
+    const ViewServices& viewServices() const { return *m_viewServices; }
+    PopupServices popupServices();
+    IdleInhibitors& idleInhibitors() { return *m_idleInhibitors; }
+    FocusManager& focus() { return *m_focus; }
+    PointerHold& pointerHold() { return m_pointerHold; }
+    const PointerHold& pointerHold() const { return m_pointerHold; }
+    const HitTest& hitTest() const { return *m_hitTest; }
+    LayerSurfaces& layers() { return *m_layers; }
+    const LayerSurfaces& layers() const { return *m_layers; }
+    ClientFrames& clientFrames() { return *m_clientFrames; }
+    const CaptureSessions& captureSessions() const { return *m_captureSessions; }
+    WorkspaceInventory& workspaceInventory() { return *m_workspaceInventory; }
+    const WorkspaceInventory& workspaceInventory() const { return *m_workspaceInventory; }
+    WorkspaceDisplacement& workspaceDisplacement() { return *m_displacement; }
+    void removeView(View* view);
+    // Offers leasable connectors only while the session can show them.
+    // Takes over whether the native session is active, and what depends on it.
+    void syncSessionActive();
+    void updateDrmLeaseState();
+
+  private:
+    SessionContext sessionContext();
+    SceneContext sceneContext();
+    bool startBackend();
+#if UMBRIEL_HAS_XWAYLAND
+    void startXwayland();
+#endif
+    void createScreenshots();
+    OverviewHooks overviewHooks();
+    void createInput(const Desktop& desktop);
+    Cursor::Hooks cursorHooks();
+    KeyRouter::Hooks keyRouterHooks();
+    // Lets clients capture input and register shortcuts, once a session runs.
+    void startInputSharing();
+    void inputCaptureChanged(bool active, uint32_t capabilities);
+    void addInputDevice(wlr_input_device* device);
+    // Advertise keyboard and touch to clients when such devices exist.
+    void updateSeatCapabilities();
+    void destroyInput();
+    void createViewServices(const Desktop& desktop);
+    void refreshScreenCast(wlr_output* captured);
+    static void onSessionActive(wl_listener* listener, void* data);
+
+    static void onNewOutput(wl_listener* listener, void* data);
+    static void onNewInput(wl_listener* listener, void* data);
+    static void onSetGamma(wl_listener* listener, void* data);
+    static int onStartupRulesTimer(void* data);
+    static int onTerminateSignal(int signal, void* data);
+    static void onKeyboardFocusChange(wl_listener* listener, void* data);
+
+    ConfigReload::Hooks configReloadHooks();
+    OutputTopology::Hooks outputTopologyHooks();
+    std::unique_ptr<Output> createOutput(wlr_output* output);
+    void outputStateChanged(DesktopOutput& output);
+    void showConfigDiagnostics();
+
+    SessionState m_sessionState;
+    StateEvents m_stateEvents;
+    SeatFocus m_seatFocus;
+    // First, so that client resources destroyed with the display can still reach the capture protocol.
+    Late<ScreenshotSelection> m_screenshotSelection;
+    std::unique_ptr<Screenshots> m_screenshots;
+    wl_display* m_display = nullptr;
+    std::unique_ptr<BackendManager> m_backendManager;
+    std::unique_ptr<DrmLeaseManager> m_drmLeaseManager;
+    wlr_backend* m_backend = nullptr;
+    wlr_session* m_session = nullptr;
+    wl_listener m_sessionActive{};
+    RenderDevice m_renderDevice;
+    std::unique_ptr<RendererRecovery> m_rendererRecovery;
+    wlr_compositor* m_compositor = nullptr;
+    wlr_scene* m_scene = nullptr;
+    wlr_content_type_manager_v1* m_contentTypeManager = nullptr;
+    SurfaceColors m_surfaceColors;
+    std::unique_ptr<ColorManager> m_colorManager;
+    std::unique_ptr<CaptureScaleProtocol> m_captureScaleProtocol;
+    std::unique_ptr<OutputRegionCaptureProtocol> m_outputRegionCaptureProtocol;
+    std::unique_ptr<PointerWarpProtocol> m_pointerWarpProtocol;
+    Late<ToplevelIconProtocol> m_toplevelIconProtocol;
+    std::unique_ptr<BackgroundEffectManager> m_backgroundEffect;
+    std::unique_ptr<ShellMaterial> m_shellMaterial;
+    std::unique_ptr<BufferProtocols> m_bufferProtocols;
+    EffectRegistry m_effects;
+    EffectSelections m_effectSelections;
+    std::unique_ptr<WindowProtocols> m_windowProtocols;
+    wlr_foreign_toplevel_manager_v1* m_foreignToplevelManager = nullptr;
+    wlr_ext_foreign_toplevel_list_v1* m_extForeignToplevelList = nullptr;
+    wlr_tearing_control_manager_v1* m_tearingControlManager = nullptr;
+    AnimationClock m_animations;
+    CloseSnapshots m_closeSnapshots;
+    Late<ClientFrames> m_clientFrames;
+    Late<CaptureSessions> m_captureSessions;
+    Late<CaptureProtection> m_captureProtection;
+    DesktopOutputs m_desktopOutputs;
+    Late<WorkspaceProtocol> m_workspaceProtocol;
+    Late<WorkspaceInventory> m_workspaceInventory;
+    std::unique_ptr<DesktopFrame> m_desktopFrame;
+    Late<OutputTopology> m_outputs;
+    Late<IdleInhibitors> m_idleInhibitors;
+    Late<Activation> m_activation;
+    wlr_gamma_control_manager_v1* m_gammaManager = nullptr;
+    Late<SceneRoots> m_sceneRoots;
+    std::unique_ptr<ClientPolicy> m_clientPolicy;
+    Late<SessionIsolation> m_isolation;
+    Late<LockController> m_lock;
+
+    Late<ActionDispatcher> m_actions;
+    Late<InputActivity> m_inputActivity;
+    Late<InputCapture> m_inputCapture;
+    Late<ShortcutsInhibitors> m_shortcutsInhibitors;
+    Late<Bindings> m_bindings;
+    Late<GlobalShortcuts> m_globalShortcuts;
+    Late<Seat> m_seat;
+    Late<InputMethodRelay> m_inputMethodRelay;
+    Late<Cursor> m_cursor;
+    Late<Gestures> m_gestures;
+#if UMBRIEL_HAS_XWAYLAND
+    Late<EisInput> m_eisInput;
+#endif
+    Late<KeyRouter> m_keyRouter;
+    Late<Keyboards> m_keyboards;
+    Late<PointerDevices> m_pointers;
+    Late<TouchDevices> m_touchDevices;
+    Late<TabletDevices> m_tabletDevices;
+    Late<Switches> m_switches;
+    Late<Overview> m_overview;
+    Late<ScratchpadManager> m_scratchpadManager;
+    Late<WorkspaceDisplacement> m_displacement;
+    std::unique_ptr<ConfigWatcher> m_configWatcher;
+    std::unique_ptr<Ipc> m_ipc;
+    Late<Overlays> m_overlays;
+    Late<DesktopChrome> m_chrome;
+    Late<Permissions> m_permissions;
+
+    bool m_nested = false;
+    SessionRuntime m_runtime;
+    Late<ApplicationLauncher> m_launcher;
+    std::unique_ptr<ConfigReload> m_configReload;
+    std::unique_ptr<ActionTargets> m_targets;
+    std::unique_ptr<Navigation> m_navigation;
+
+#if UMBRIEL_HAS_XWAYLAND
+    std::unique_ptr<Xwayland> m_xwayland;
+#endif
+    // One-shot refresh when dynamic startup rules expire.
+    wl_event_source* m_startupRulesTimer = nullptr;
+    // SIGINT / SIGTERM, delivered on the event loop rather than in a signal
+    // handler, so shutdown runs ordinary code instead of async-signal-safe code.
+    wl_event_source* m_signalSources[2]{};
+
+    wl_listener m_newOutput{};
+    wl_listener m_newInput{};
+    wl_listener m_setGamma{};
+    // Keyboard focus drives the IPC layer listing.
+    wl_listener m_keyboardFocusChange{};
+
+    ViewRegistry m_registry;
+    Late<FocusManager> m_focus;
+    Late<HitTest> m_hitTest;
+    PointerHold m_pointerHold;
+    Late<LayerSurfaces> m_layers;
+    // What every window is built with.
+    Late<ViewServices> m_viewServices;
+  };
+
+} // namespace umbriel

@@ -10,6 +10,8 @@ Build once from the repository root and stage each package separately.
 ```sh
 meson setup build-release --prefix=/usr --buildtype=release -Dtests=disabled -Dgreeter=enabled
 meson compile -C build-release
+meson install -C build-release --no-rebuild --tags umbriel --destdir "$PWD/build-release/pkg/umbriel"
+meson install -C build-release --no-rebuild --tags xdg-desktop-portal-umbriel --destdir "$PWD/build-release/pkg/portal"
 meson install -C build-release --no-rebuild --tags pollen-toolkit --destdir "$PWD/build-release/pkg/toolkit"
 meson install -C build-release --no-rebuild --tags pollen-calc --destdir "$PWD/build-release/pkg/calculator"
 meson install -C build-release --no-rebuild --tags luciole --destdir "$PWD/build-release/pkg/luciole"
@@ -29,7 +31,7 @@ to prepare passwords for AccountsService. Recommend AccountsService at
 runtime for local account management.
 Include GLib’s `gio` command on the session `PATH` for launching applications
 selected in Startup & Session.
-On glibc, Desktop links jemalloc when it is found; builds with
+On glibc, Desktop and Umbriel link jemalloc when it is found; builds with
 `-Dauto_features=disabled` need `-Djemalloc=enabled` to keep it.
 
 Recommend `git` at runtime for `pollen-desktop` to browse, install and update
@@ -42,7 +44,28 @@ It controls the brightness of external displays and needs access to
 To build the toolkit separately, use `-Dauto_features=disabled -Dtoolkit=true`.
 With the matching toolkit installed, configure each app from the same
 source release using `-Dauto_features=disabled -Dtoolkit_libdir=/usr/lib/pollen`
-and one of `-Dcalculator=enabled`, `-Ddesktop=enabled`, `-Dsettings=enabled`, `-Dluciole=enabled`, `-Dgreeter=enabled` or `-Dpinentry=enabled`.
+and one of `-Dportal=enabled`, `-Dcalculator=enabled`, `-Ddesktop=enabled`, `-Dsettings=enabled`, `-Dluciole=enabled`, `-Dgreeter=enabled` or `-Dpinentry=enabled`.
+
+## Umbriel and its portal
+
+Build Umbriel alone with `-Dauto_features=disabled -Dumbriel=enabled`. Use Meson 1.3 or newer,
+wlroots 0.20.1 or later in the 0.20 series with session and libinput support,
+Wayland server 1.24 or newer and wayland-protocols 1.47 or newer.
+[Umbriel's build file](umbriel/meson.build) lists the other dependencies.
+For ICC profiles, pass `-Dumbriel_lcms2=enabled`. To omit X11 support, set
+`-Dumbriel_xwayland=disabled`. Keep `-Dumbriel_harness=disabled` in distribution builds.
+
+Require the matching `pollen-toolkit` at runtime for `umbriel-app-icon`.
+Ship `start-umbriel`, its `start-umbriel-desktop` symlink, `umbriel.desktop`,
+configuration and effects together. Use `-Dumbriel_init=systemd`, `dinit`, `all`
+(the default) or `none` to select standalone services. Leave them disabled at install time.
+
+Ship `xdg-desktop-portal-umbriel` with its activation files, `umbriel.portal`,
+`umbriel-portals.conf` and both helpers. Require the matching Umbriel and toolkit,
+xdg-desktop-portal and PipeWire. The backend needs sdbus-c++ 2.0 or newer.
+For a standalone backend with a custom chooser, `-Dportal_picker=false` omits
+both the share picker and the shortcuts editor and removes the toolkit dependency.
+Keep the helpers enabled for the Pollen session.
 
 ## Pinentry
 

@@ -13,6 +13,13 @@
     {
       packages = eachSystem (pkgs: rec {
         pollen-toolkit = pkgs.callPackage ./packaging/nix/pollen-toolkit.nix { };
+        umbriel = pkgs.callPackage ./packaging/nix/umbriel.nix {
+          inherit pollen-toolkit;
+          rev = self.shortRev or self.dirtyShortRev or "local";
+        };
+        xdg-desktop-portal-umbriel = pkgs.callPackage ./packaging/nix/xdg-desktop-portal-umbriel.nix {
+          inherit pollen-toolkit;
+        };
         pollen-calc = pkgs.callPackage ./packaging/nix/pollen-calc.nix { inherit pollen-toolkit; };
         luciole = pkgs.callPackage ./packaging/nix/luciole.nix { inherit pollen-toolkit; };
         pinentry-pollen = pkgs.callPackage ./packaging/nix/pinentry-pollen.nix { inherit pollen-toolkit; };

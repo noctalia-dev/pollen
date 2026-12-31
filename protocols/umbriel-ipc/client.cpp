@@ -148,6 +148,14 @@ namespace pollen::umbriel::ipc {
     return query(socket, {{"cmd", "actions"}}, deadline, json::value_t::array);
   }
 
+  Reply globalShortcuts(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", "global-shortcuts"}}, deadline, json::value_t::array);
+  }
+
+  Reply editGlobalShortcuts(std::string_view socket, const std::vector<std::string>& args, Deadline deadline) {
+    return query(socket, {{"cmd", "global-shortcuts-edit"}, {"args", args}}, deadline, json::value_t::boolean);
+  }
+
   Reply configGet(std::string_view socket, std::string_view key, Deadline deadline) {
     auto reply = query(socket, {{"cmd", "config-get"}, {"args", {key}}}, deadline);
     if (!reply) {

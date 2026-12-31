@@ -10,6 +10,15 @@ alone. Build the apps with `nix build .#pollen-settings`,
 or `nix build .#pinentry-pollen`. Each links against the toolkit. Build the login session with
 `nix build .#pollen-session`.
 
+Build the compositor with `nix build .#umbriel` and its portal backend with
+`nix build .#xdg-desktop-portal-umbriel`. The compositor wrapper puts Xwayland
+and the matching toolkit’s `umbriel-app-icon` on `PATH`. The share picker and
+shortcut editor link against that same toolkit.
+
+Both components are in the default `nix develop` shell. For a component-only
+build, use `nix develop .#umbriel` or `nix develop .#xdg-desktop-portal-umbriel`,
+then `just build` and `just test umbriel` or `just test portal`, respectively.
+
 A local flake only includes files Git knows about. Add new source files
 from the repository root so you include changes in sibling components.
 
@@ -72,8 +81,9 @@ Installing Settings leaves your desktop session and login manager unchanged.
 
 ## NixOS integration
 
-With matching Umbriel and portal packages configured through Umbriel’s
-NixOS module, add Pollen to your existing login manager:
+If you already import Umbriel’s NixOS module, keep that import. With the
+`pollen` flake input in scope, point both of the module’s package options
+at the same Pollen revision and add Pollen to your existing login manager:
 
 ```nix
 { pkgs, ... }:
@@ -82,6 +92,11 @@ let
   session = packages.pollen-session;
 in
 {
+  programs.umbriel = {
+    enable = true;
+    package = packages.umbriel;
+    portalPackage = packages.xdg-desktop-portal-umbriel;
+  };
   environment.systemPackages = [
     session
     packages.pollen-desktop

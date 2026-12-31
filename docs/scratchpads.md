@@ -5,7 +5,7 @@ icon: layers
 label: Keep a window handy
 references:
   Scratchpads: reference/workspaces.md#scratchpad
-  Window actions: reference/actions.md#scratchpads
+  Window actions: reference/actions.md#scratchpad
 ---
 
 # Keep a window handy across workspaces

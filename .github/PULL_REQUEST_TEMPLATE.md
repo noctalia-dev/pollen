@@ -13,6 +13,7 @@ Fixes #
 <!-- Check all that apply. You can delete unrelated lines. -->
 
 - [ ] Umbriel (compositor)
+- [ ] Portal (xdg-desktop-portal-umbriel)
 - [ ] Luciole (file manager)
 - [ ] Desktop (shell, panels and widgets)
 - [ ] Settings
@@ -24,6 +25,7 @@ Fixes #
 <!-- List the commands you ran, what you tried and the results. Mention anything you couldn't test.
      For manual checks, pick what matters for your change.
      Umbriel - try the affected layout, input or display setup.
+     Portal - try the affected request, including approval and cancellation when prompted.
      Luciole - try the affected file operation or navigation with temporary files.
      Desktop - check the affected panel or widget etc at different scales and bar positions.
      Settings - change the value, reopen Settings and check that reset works.

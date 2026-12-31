@@ -10,7 +10,7 @@ Every package is built from one source release at one version. Programs that are
 | --- | --- | --- |
 | `pollen-toolkit` | `libpollen-toolkit.so`, private, in `/usr/lib/pollen/`; `umbriel-app-icon` and the toolkit's icon font | none from Pollen |
 | `umbriel` | Compositor, default configuration | `pollen-toolkit (= version)`, wlroots 0.20; optional: Xwayland, libsystemd, dinit |
-| `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, picker | `umbriel`, xdg-desktop-portal, PipeWire; for the picker: `pollen-toolkit (= version)` |
+| `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, clipboard, inhibition, picker and shortcuts editor | `umbriel`, xdg-desktop-portal, PipeWire; for the picker: `pollen-toolkit (= version)` |
 | `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, `pollen-polkit`, `pollen-theme`, `pollen-msg`, private `pollen-desktop-recovery` helper and the launcher calculator's private `libpollen-calc.so` in `/usr/lib/pollen-desktop/` | `pollen-toolkit (= version)`, `umbriel` |
 | `pollen-greeter` | Login and lock screen, optional `pollen-login` manager, PAM helper, `pollen-login-appearance`, polkit policy | `pollen-toolkit (= version)`, `umbriel`, PAM |
 | `pollen-settings` | Settings app, onboarding | `pollen-toolkit (= version)`, `pollen-desktop` |
@@ -40,7 +40,7 @@ The project maintains Arch and Nix packages. Other distributions package Pollen 
 - `pollen-desktop` chooses which bar a panel joins and owns contents, placement and focus requests. Umbriel draws the requested backgrounds, borders and shadows through `umbriel-shell-material-v1`. Joining a panel to a bar does not merge their input surfaces.
 - `pollen-desktop` owns idle timers, including when to request a lock. Its services run independently of the views that control them.
 - Umbriel selects and captures screen content through `umbriel-screen-capture-v1`. Only the requester receives the result. While the desktop is running, it also receives the captures started by Umbriel's own screenshot actions, except those piped to a command. The desktop handles annotation and delivery.
-- `xdg-desktop-portal-umbriel` handles applications' portal requests for screen sharing, screenshots, global shortcuts and input capture. It owns the share picker and the PipeWire streams, and captures from Umbriel over Wayland. Umbriel owns approval and enforcement for global shortcuts and input capture.
+- `xdg-desktop-portal-umbriel` handles applications' portal requests for screen sharing, screenshots, global shortcuts, input capture and session inhibition. Clipboard sharing requires separate approval from a compositor that supports it. It owns the share picker and the PipeWire streams, and captures from Umbriel over Wayland. Umbriel owns approval and enforcement for global shortcuts and input capture.
 - The desktop edits the lock screen layout as data. The greeter renders it with built-in widgets only. User preferences cannot override the administrator's login settings.
 - The system bus activates `pollen-login-appearance` on demand. It owns the shared login appearance. Settings requests administrator approval through the service to choose one account or stop sharing. Desktop and Settings can publish updates from that account’s active local session.
 - Luciole owns drive monitoring, mounting and safe removal. It also works outside Pollen.

@@ -22,7 +22,7 @@ Anyone curious about a fresh, good-looking desktop that works out of the box: Li
 - Polkit agent
 - Pinentry: passphrase prompts for GnuPG, optional
 - Printer management (CUPS front end)
-- Desktop portal: screen sharing, screenshots, global shortcuts, input capture
+- Desktop portal: screen sharing, screenshots, global shortcuts, input capture, permission-gated clipboard sharing and session inhibition
 
 ### Desktop
 

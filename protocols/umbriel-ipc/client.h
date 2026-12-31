@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace pollen::umbriel::ipc {
   std::string socketPath();
@@ -35,6 +36,8 @@ namespace pollen::umbriel::ipc {
   Reply tearing(std::string_view socket, Deadline deadline);
   // Every action Umbriel can run: name, arguments, summary and group.
   Reply actions(std::string_view socket, Deadline deadline);
+  Reply globalShortcuts(std::string_view socket, Deadline deadline);
+  Reply editGlobalShortcuts(std::string_view socket, const std::vector<std::string>& args, Deadline deadline);
 
   // An absent config section is a successful query with a null value.
   Reply configGet(std::string_view socket, std::string_view key, Deadline deadline);

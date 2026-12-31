@@ -8,7 +8,7 @@ label: Find a setting
 
 # Pollen configuration
 
-Pollen, Umbriel and Luciole each read their own files. Select the file path at the top of a reference page to copy it.
+Pollen, Umbriel, the sharing portal and Luciole each read their own files. Select the file path at the top of a reference page to copy it.
 
 ## Which file do I edit?
 
@@ -16,6 +16,7 @@ Pollen, Umbriel and Luciole each read their own files. Select the file path at t
 | --- | --- |
 | [Desktop panels](panels.md), [bars](bars.md), [dock](bar-widgets.md#widget-dock), [notifications](activity.md) | `~/.config/pollen/config.toml` |
 | [Umbriel settings](configuration.md), [layouts](umbriel.md), [workspaces](workspaces.md), [displays](outputs.md), [input](input.md), [global shortcuts](shortcuts.md) | `~/.config/umbriel/config.toml` |
+| [Share picker, frame rate limit and screenshot commands](portal.md) | `~/.config/xdg-desktop-portal-umbriel/config.toml` |
 | [File views and shortcuts](luciole.md) | `~/.config/luciole/config.toml` |
 | [File manager palette](luciole-colors.md) | `~/.config/luciole/colors.toml` |
 

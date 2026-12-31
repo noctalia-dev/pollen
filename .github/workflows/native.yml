@@ -33,7 +33,7 @@ jobs:
           COMPONENT: ${{ inputs.component }}
         run: |
           packages=(
-            git meson ninja-build gcc-c++ just pkgconf-pkg-config ccache tar zstd
+            git meson ninja-build gcc-c++ just pkgconf-pkg-config ccache tar zstd python3 bash
             wayland-devel wayland-protocols-devel libEGL-devel mesa-libGLES-devel
             libxkbcommon-devel freetype-devel fontconfig-devel cairo-devel
             pango-devel harfbuzz-devel glib2-devel librsvg2-devel libwebp-devel
@@ -43,21 +43,41 @@ jobs:
           if [[ $COMPONENT == greeter || $COMPONENT == calculator ]]; then
             packages+=(tomlplusplus-devel)
           fi
-          if [[ $COMPONENT == greeter ]]; then
+          if [[ $COMPONENT == greeter || -z $POLLEN_COMPONENT ]]; then
             packages+=(pam-devel)
           fi
-          if [[ $COMPONENT == pinentry ]]; then
-            packages+=('pkgconfig(libassuan)' 'pkgconfig(gpg-error)' python3)
+          if [[ $COMPONENT == pinentry || -z $POLLEN_COMPONENT ]]; then
+            packages+=('pkgconfig(libassuan)' 'pkgconfig(gpg-error)')
           fi
           if [[ $COMPONENT == settings || -z $POLLEN_COMPONENT ]]; then
             packages+=(libxcrypt-devel libXcursor-devel pipewire-devel)
+          fi
+          if [[ $COMPONENT == portal || $COMPONENT == umbriel || $COMPONENT == settings || -z $POLLEN_COMPONENT ]]; then
+            packages+=(
+              'pkgconfig(libdrm)' 'pkgconfig(gbm)' 'pkgconfig(tomlplusplus)'
+              'pkgconfig(libei-1.0)' dbus-daemon
+            )
+          fi
+          if [[ $COMPONENT == portal || -z $POLLEN_COMPONENT ]]; then
+            packages+=('pkgconfig(sdbus-c++)' 'pkgconfig(libpipewire-0.3)')
+          fi
+          if [[ $COMPONENT == umbriel || $COMPONENT == settings || -z $POLLEN_COMPONENT ]]; then
+            packages+=(
+              'pkgconfig(wlroots-0.20)' 'pkgconfig(libdisplay-info)' 'pkgconfig(libinput)'
+              'pkgconfig(libeis-1.0)' 'pkgconfig(libudev)' 'pkgconfig(libsystemd)'
+              'pkgconfig(pixman-1)' 'pkgconfig(libpng)' 'pkgconfig(jemalloc)'
+              'pkgconfig(xcb)' 'pkgconfig(xcb-icccm)' 'pkgconfig(xcb-ewmh)'
+              'pkgconfig(xcb-shape)' 'pkgconfig(xcb-randr)' 'pkgconfig(xcb-xfixes)'
+              'pkgconfig(xcb-xinput)' 'pkgconfig(xcb-xtest)' 'pkgconfig(xcb-render)' 'pkgconfig(xcb-present)'
+              diffutils findutils gawk util-linux shadow-utils
+            )
           fi
           if [[ $COMPONENT == luciole || -z $POLLEN_COMPONENT ]]; then
             packages+=(
               'pkgconfig(libcurl)' 'pkgconfig(libxml-2.0)'
               'pkgconfig(tomlplusplus)' 'pkgconfig(libarchive)' 'pkgconfig(liblzma)'
               'pkgconfig(libacl)' 'pkgconfig(libpng)'
-              python3 dbus-daemon glib2 shared-mime-info glib-networking gvfs
+              dbus-daemon glib2 shared-mime-info glib-networking gvfs
               libheif bubblewrap ffmpeg-free ffmpegthumbnailer poppler-utils 7zip bat
             )
           fi
@@ -72,13 +92,6 @@ jobs:
             )
           fi
           dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
-          if [[ $COMPONENT == settings ]]; then
-            # settings-umbriel-schema compares the catalog with Umbriel and is skipped without it.
-            # The catalog follows Umbriel's main branch, which this build tracks.
-            dnf install -y dnf5-plugins
-            dnf copr enable -y lemmy/favorites
-            dnf install -y --setopt=install_weak_deps=False umbriel-git
-          fi
           echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -90,11 +103,25 @@ jobs:
           restore-keys: fedora44-${{ inputs.component }}-
       - name: Build
         if: inputs.suite != 'integration'
-        run: just build
+        shell: bash
+        run: |
+          case "$POLLEN_COMPONENT" in
+            settings) just configure -Dumbriel=enabled ;;
+            umbriel) just configure -Dumbriel_harness=enabled -Dumbriel_lcms2=enabled ;;
+          esac
+          just build
       - name: Test ${{ inputs.suite }}
+        shell: bash
         env:
           SUITE: ${{ inputs.suite }}
-        run: just test "$SUITE"
+        run: |
+          # Umbriel checks that unreadable configuration files are rejected, even in containers.
+          if [[ $POLLEN_COMPONENT == umbriel ]]; then
+            useradd --create-home --user-group ci
+            chown -R ci:ci "$GITHUB_WORKSPACE"
+            exec runuser -u ci -- just test "$SUITE"
+          fi
+          just test "$SUITE"
       - if: always()
         run: ccache -s
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

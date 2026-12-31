@@ -9,6 +9,7 @@ versions: []
 configFiles:
   pollen: ~/.config/pollen/config.toml
   umbriel: ~/.config/umbriel/config.toml
+  portal: ~/.config/xdg-desktop-portal-umbriel/config.toml
   luciole: ~/.config/luciole/config.toml
   luciole-colors: ~/.config/luciole/colors.toml
 sections: [Getting started, Apps and windows, Everyday tasks, Browse files, Manage files, Devices and power, Personalize]

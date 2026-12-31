@@ -67,6 +67,8 @@ Set `lid_close` and `lid_open` to commands that run when you close or open a lap
 
 ## `[screencast]`
 
+This setting controls [actions that change a running share](actions.md#screencasting). Set the preferred screen and frame rate in the [portal’s file](portal.md#screencast).
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `disable_dynamic_confirmation` | bool | `false` | Apply set and follow actions immediately without first confirming them. This can expose another window or output after an accidental key press. |
@@ -74,3 +76,15 @@ Set `lid_close` and `lid_open` to commands that run when you close or open a lap
 ## `[global_shortcuts."<app-id>"]`
 
 Application shortcuts are separate from [your global bindings](shortcuts.md). A binding you set in the default key map takes priority.
+
+Use the exact application and shortcut IDs from `umbriel global-shortcuts --json`. For example, to assign one shortcut and disable another:
+
+```toml
+[global_shortcuts."org.example.App"]
+"push-to-talk" = "Mod+Shift+M"
+"toggle-overlay" = ""
+```
+
+These entries override the graphical editor and the app’s preferred keys. Remove an entry to restore the remembered preference. New shortcut IDs still need [your approval](portal.md#global-shortcut-approval).
+
+Use a single keyboard chord, not a modifier alone, mouse button, wheel event or sequence. Only an explicit override can assign a printable key with no modifier or just Shift. **Ctrl+Alt+Esc** and virtual terminal switching shortcuts stay reserved. Otherwise the first app to register a chord gets it.

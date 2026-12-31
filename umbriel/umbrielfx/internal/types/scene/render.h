@@ -1,0 +1,75 @@
+#ifndef TYPES_SCENE_RENDER_H
+#define TYPES_SCENE_RENDER_H
+
+#include "render/fx_renderer/animation_history.h"
+#include "umbrielfx/render/effect.h"
+#include "umbrielfx/types/wlr_scene.h"
+
+struct scene_animation;
+
+struct render_data {
+  enum wl_output_transform transform;
+  float scale;
+  struct wlr_box logical;
+  int trans_width, trans_height;
+  // Physical translation into a capture, applied after output scaling/rotation.
+  int capture_x, capture_y;
+  bool full_capture;
+  float audio[FX_AUDIO_VALUES];
+
+  struct wlr_scene_output* output;
+  bool hdr;
+
+  struct wlr_render_pass* render_pass;
+  pixman_region32_t damage;
+  struct render_list_entry* entries;
+  int entry_count;
+  bool shadow_capture;
+  bool suppress_sample;
+  // Rendering an unfiltered effect capture: in-place slots do not run and
+  // capture composites use the capture role's history.
+  bool effect_capture;
+  bool include_capture_effects;
+  // An earlier composition this frame emitted output_sample.
+  bool sampled_earlier;
+  bool capture_exclusion;
+  // Replay native lower layers for blur without sampling or advancing feedback.
+  const void* backdrop_group;
+  const void* workspace_group;
+  bool workspace_second, workspace_same;
+  // The scene's effect state for this frame, NULL when it has none. Nothing may
+  // add or remove slots while entries render: output_sample listeners run then.
+  struct scene_effects* effects;
+  // A transient effect draws on this output this frame: any scene-wide one, or a bounded one in the render list.
+  bool transient_effects;
+  // A persistent effect draws on this output this frame: veto scanout and keep effect buffers.
+  bool persistent_visible;
+  bool has_optimized_blur_consumer;
+  // This frame tracks live blur levels kept from earlier frames (see live_blur_cache.h).
+  bool live_blur_cache;
+  // What kept blurs hide of the entries after `covered_marker`, in output buffer coordinates. NULL hides nothing.
+  const pixman_region32_t* covered;
+  const struct render_list_entry* covered_marker;
+};
+
+void transform_output_box(struct wlr_box* box, const struct render_data* data);
+
+void scale_output_box(struct wlr_box* box, const struct render_data* data);
+
+struct render_list_entry {
+  struct wlr_scene_node* node;
+  bool highlight_transparent_region;
+  int x, y;
+  // Separate capture visibility; NULL uses the display's cached region.
+  pixman_region32_t* capture_visible;
+};
+
+void logical_to_buffer_coords(pixman_region32_t* region, const struct render_data* data, bool round_up);
+
+void scene_entry_render(struct render_list_entry* entry, const struct render_data* data);
+
+struct wlr_texture* scene_buffer_get_texture(struct wlr_scene_buffer* scene_buffer, struct wlr_renderer* renderer);
+
+bool scene_node_invisible(struct wlr_scene_node* node);
+
+#endif

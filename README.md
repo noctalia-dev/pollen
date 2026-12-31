@@ -4,7 +4,7 @@ A lightweight desktop environment: the Umbriel compositor, the Luciole file mana
 
 Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 See [MAINTAINERS.md](MAINTAINERS.md) for trusted release signing keys.
-`toolkit/`, `settings/`, `desktop/`, `session/`, `greeter/`, `luciole/`, `calculator/` and `pinentry/` are under active development; the remaining components land one at a time.
+The default build includes [Umbriel](umbriel/), the [Umbriel portal](portal/) and [Luciole](luciole/).
 
 ## Install from source
 
@@ -25,8 +25,8 @@ With the libassuan and libgpg-error development files installed, Meson also buil
 
 ## Start Pollen
 
-1. [Install Umbriel](https://docs.noctalia.dev/umbriel/installation/) with `start-umbriel-desktop` and the matching `xdg-desktop-portal-umbriel` backend. Pollen follows the development version, `umbriel-git`.
-2. Install Pollen as above.
+1. Build the compositor and portal together with the desktop. See [Packaging](PACKAGING.md#umbriel-and-its-portal) for dependencies.
+2. Install Pollen as above. Avoid mixing standalone and Pollen builds of the same program.
 3. Log out and choose **Pollen** on the login screen, or run `pollen-session` from a TTY.
 
 The [Pollen session](session/README.md) starts Desktop and its authentication agent. Settings saves compositor changes for each account. You don’t need to edit a systemd unit.
@@ -39,6 +39,7 @@ The [Pollen session](session/README.md) starts Desktop and its authentication ag
 | --- | --- | --- |
 | `toolkit/` | `pollen-toolkit` | Shared graphics toolkit for Pollen's own programs |
 | `umbriel/` | `umbriel` | Umbriel, the Wayland compositor |
+| `portal/` | `xdg-desktop-portal-umbriel` | Screen sharing, screenshots, shortcuts, input capture and session inhibition |
 | `desktop/` | `pollen-desktop` | Panels, launcher, notifications and the rest of the desktop UI |
 | `greeter/` | `pollen-greeter` | Login and lock screen |
 | `calculator/` | `pollen-calc` | Calculator |
@@ -54,4 +55,6 @@ The [Pollen session](session/README.md) starts Desktop and its authentication ag
 | `brand/` | | Logo and colors |
 | `website/` | | pollendesktop.com: home page, blog, releases and docs |
 
-Packages listed in [ARCHITECTURE.md](ARCHITECTURE.md#packages) without a directory here get one when their code arrives.
+## License
+
+Pollen is licensed under the [MIT License](LICENSE). Third-party components and assets retain their own licenses and notices.

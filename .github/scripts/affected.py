@@ -5,14 +5,17 @@ import re
 import subprocess
 
 SCHEMA_COMPONENTS = {"desktop", "settings"}
-UMBRIEL_CLIENTS = SCHEMA_COMPONENTS | {"pinentry"}
-CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter", "luciole", "calculator"}
+UMBRIEL_CLIENTS = SCHEMA_COMPONENTS | {"pinentry", "portal"}
+CPP_COMPONENTS = UMBRIEL_CLIENTS | {"toolkit", "greeter", "luciole", "calculator", "umbriel"}
 COMPONENTS = CPP_COMPONENTS | {"session"}
 APPS = COMPONENTS - {"toolkit"}
 BUILD_FILES = {"meson.build", "meson.options", "justfile", "VERSION", "third_party/meson.build"}
 NIX_FILES = {"flake.nix", "flake.lock", ".github/workflows/packaging.yml"}
 PACKAGE_NAMES = {name: f"pollen-{name}" for name in COMPONENTS}
-PACKAGE_NAMES.update(calculator="pollen-calc", luciole="luciole", pinentry="pinentry-pollen")
+PACKAGE_NAMES.update(
+    calculator="pollen-calc", luciole="luciole", pinentry="pinentry-pollen",
+    portal="xdg-desktop-portal-umbriel", umbriel="umbriel",
+)
 NIX_RECIPES = {f"packaging/nix/{package}.nix": name for name, package in PACKAGE_NAMES.items()}
 LINT_FILES = {
     ".clang-format", ".clang-tidy", ".github/workflows/lint.yml",
@@ -55,6 +58,8 @@ def plan(paths, *, full=False, tag=""):
             root = path.partition("/")[0]
             if root in {"docs", "website", "brand"} or path == ".github/workflows/website.yml":
                 website = True
+            if path == "docs/reference/actions.md":
+                tests.add("umbriel")
             if path.endswith(".md"):
                 continue
             if path in NIX_FILES or path in NIX_RECIPES:
@@ -72,6 +77,8 @@ def plan(paths, *, full=False, tag=""):
                 tests.update({"settings", "greeter"})
             elif root in APPS:
                 tests.add(root)
+            if path.startswith("umbriel/src/"):
+                tests.add("settings")
             if path.startswith(SCHEMA_INPUTS):
                 integration = True
             if path in LINT_FILES:

@@ -136,8 +136,13 @@ if build_tests
       build_by_default: false,
     )
   endif
-  # umbriel-schema needs `umbriel` on PATH (or UMBRIEL=<binary>) and is skipped without it.
+  # A Settings-only build can still test against UMBRIEL or a local installation.
   foreach name, file : {'associations': 'associations', 'cursors': 'cursors', 'desktop': 'desktop_store', 'shortcuts': 'shortcuts', 'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
+    _settings_use_umbriel = name == 'umbriel-schema' and build_umbriel
+    _settings_test_env = toolkit_env + _settings_env
+    if _settings_use_umbriel
+      _settings_test_env += {'UMBRIEL': umbriel_exe.full_path()}
+    endif
     test('settings-' + name,
       executable('settings-' + name + '-test', 'tests/' + file + '_test.cpp',
         include_directories: include_directories('src', '../toolkit/tests'),
@@ -147,7 +152,8 @@ if build_tests
         build_by_default: false,
       ),
       suite: 'settings',
-      env: toolkit_env + _settings_env,
+      depends: _settings_use_umbriel ? [umbriel_exe] : [],
+      env: _settings_test_env,
     )
   endforeach
   _timedate_test = executable('settings-timedate-test', 'tests/timedate_test.cpp',

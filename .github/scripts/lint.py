@@ -105,6 +105,9 @@ def main():
         return 0
     apps = components - {"toolkit"}
     os.environ["POLLEN_COMPONENT"] = "" if len(apps) > 1 else next(iter(apps), "toolkit")
+    # Umbriel tags include the toolkit, but the compositor does not build it implicitly.
+    if components == {"umbriel", "toolkit"}:
+        subprocess.run(["just", "configure", "-Dtoolkit=true"], check=True)
     return lint_native(scoped, set(paths) if paths is not None else None)
 
 

@@ -17,6 +17,10 @@ Turn on **Offline mode** under **Settings → Power & Security → Privacy & Per
 
 To hide the place name while keeping the forecast, see [Weather and location](weather.md).
 
+## Review app permissions
+
+If you let an app share your keyboard or pointer, press **Ctrl+Alt+Esc** on a physical keyboard to regain control. You can [revoke remembered access](reference/portal.md#input-capture) or [review shortcuts requested by apps](reference/portal.md#global-shortcut-approval).
+
 ## Review other histories
 
 - [Clipboard history](clipboard.md) can contain both pictures and text. Check the pinned entries when clearing it.

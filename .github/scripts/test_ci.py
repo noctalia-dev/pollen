@@ -24,6 +24,8 @@ class ChangesTest(unittest.TestCase):
             ("calculator/src/window.cpp", "calculator"),
             ("luciole/src/app/application.cpp", "luciole"),
             ("pinentry/dialog.cpp", "pinentry"),
+            ("portal/src/dbus/input_capture.cpp", "portal"),
+            ("umbriel/tests/session_packaging.py", "umbriel"),
             ("session/pollen-session.in", "session"),
         ):
             with self.subTest(path=path):
@@ -37,7 +39,13 @@ class ChangesTest(unittest.TestCase):
         for path in ("toolkit/ui/style.cpp", "meson.options", "third_party/wuffs/wuffs-v0.4.c",
                      "protocols/pollen-desktop-ipc/client.cpp", "protocols/wayland/example.xml"):
             self.assertEqual(suites(plan([path])).keys(), COMPONENTS, path)
-        self.assertEqual(suites(plan(["protocols/umbriel-ipc/client.h"])).keys(), {"desktop", "settings", "pinentry"})
+        self.assertEqual(suites(plan(["protocols/umbriel-ipc/client.h"])).keys(),
+                         {"desktop", "settings", "pinentry", "portal"})
+
+    def test_umbriel_schema(self):
+        jobs = plan(["umbriel/src/config/store.cpp"])
+        self.assertEqual(suites(jobs), {"settings": "settings", "umbriel": "umbriel"})
+        self.assertFalse(any(job["combined"] for job in jobs["native"]))
 
     def test_schema_integration(self):
         pair = plan(["desktop/app/application.cpp", "settings/src/main.cpp"])
@@ -58,6 +66,9 @@ class ChangesTest(unittest.TestCase):
             jobs = plan([path])
             self.assertTrue(jobs["website"])
             self.assertFalse(jobs["native"] or jobs["lint"])
+        actions = plan(["docs/reference/actions.md"])
+        self.assertTrue(actions["website"])
+        self.assertEqual(suites(actions), {"umbriel": "umbriel"})
         brand = plan(["brand/logo/pollen-mark.svg"])
         self.assertTrue(brand["website"])
         self.assertEqual(suites(brand), {"settings": "settings", "greeter": "greeter"})
@@ -77,6 +88,13 @@ class ChangesTest(unittest.TestCase):
                     changed.assert_called_with(base)
 
     def test_packages(self):
+        for component, package in (("portal", "xdg-desktop-portal-umbriel"), ("umbriel", "umbriel")):
+            with self.subTest(component=component):
+                recipe = plan([f"packaging/nix/{package}.nix"])
+                self.assertEqual(recipe["packages"], [package])
+                self.assertFalse(recipe["native"])
+                tag = plan([], tag=f"{component}/v1.2.3")
+                self.assertEqual({job["package"] for job in tag["native"]}, {package, "pollen-toolkit"})
         self.assertEqual(plan(["packaging/nix/luciole.nix"])["packages"], ["luciole"])
         self.assertEqual(plan(["packaging/nix/pinentry-pollen.nix"])["packages"], ["pinentry-pollen"])
         self.assertEqual(plan(["pinentry/main.cpp"])["native"][0]["package"], "pinentry-pollen")
@@ -124,7 +142,7 @@ class QualityTest(unittest.TestCase):
         files = {
             "desktop/main.cpp", "settings/main.cpp", "greeter/main.cpp", "toolkit/ui/button.cpp",
             "calculator/main.cpp", "luciole/main.cpp", "pinentry/main.cpp", "session/README.md", "session/meson.build",
-            "protocols/ipc/client.cpp", "protocols/umbriel-ipc/client.cpp",
+            "portal/main.cpp", "umbriel/main.cpp", "protocols/ipc/client.cpp", "protocols/umbriel-ipc/client.cpp",
         }
         for component in COMPONENTS:
             with self.subTest(component=component):
@@ -136,7 +154,7 @@ class QualityTest(unittest.TestCase):
                 expected = {"toolkit/ui/button.cpp", "protocols/ipc/client.cpp"}
                 if component != "toolkit":
                     expected.add(f"{component}/main.cpp")
-                if component in {"desktop", "settings", "pinentry"}:
+                if component in {"desktop", "settings", "pinentry", "portal"}:
                     expected.add("protocols/umbriel-ipc/client.cpp")
                 self.assertEqual(components, {component, "toolkit"})
                 self.assertEqual(scoped, expected)

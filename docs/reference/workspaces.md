@@ -101,7 +101,7 @@ The [window switcher](../windows.md) runs in Umbriel. Configure it here instead 
 
 ## `[[scratchpad]]`
 
-Give each [scratchpad](../scratchpads.md) a unique name. Umbriel reserves `default` for the scratchpad it provides when you define none. Once you define a scratchpad, specify a name in each [scratchpad action](actions.md#scratchpads).
+Give each [scratchpad](../scratchpads.md) a unique name. Umbriel reserves `default` for the scratchpad it provides when you define none. Once you define a scratchpad, specify a name in each [scratchpad action](actions.md#scratchpad).
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

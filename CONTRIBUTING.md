@@ -20,6 +20,7 @@ Meson install options work with or without a mode. For example,
 `just install --destdir "$PWD/build-release/stage"` stages the files for inspection.
 
 On Nix, `nix develop` provides the full development shell. Use
+`nix develop .#umbriel`, `nix develop .#xdg-desktop-portal-umbriel`,
 `nix develop .#pollen-toolkit`, `nix develop .#pollen-desktop` or
 `nix develop .#pollen-settings` to work on one component and its dependencies.
 These shells use separate build directories such as `build-settings-debug/`.
@@ -55,11 +56,11 @@ Commits follow Conventional Commits: `type(scope): summary`.
 
 CI runs when a pull request opens, reopens or receives new commits. While the repository is private, CI also checks merged pull requests and skips direct pushes to `main`. In a public repository, the push to `main` covers the merge.
 
-CI builds and tests affected components in parallel on Fedora 44. Changes to the toolkit also test its consumers. Changes to the Desktop configuration schema or its Settings client run their integration test. The website and Nix packages have separate checks. Ordinary source changes skip Nix. A change to the development shell alone only evaluates the flake.
+CI builds and tests affected components in parallel on Fedora 44. Changes to the toolkit also test its consumers. Changes to the Desktop configuration schema or its Settings client run their integration test. Settings also checks the schema from the in-tree Umbriel binary. The website and Nix packages have separate checks. Ordinary source changes skip Nix. A change to the development shell alone only evaluates the flake.
 
 Nightly and manual branch runs cover the full repository and add an Arch Linux build. A component tag such as `desktop/v0.1.0` checks that component and the toolkit. A tag such as `v0.1.0` checks the whole project. Tag checks do not publish releases.
 
-Run `just test desktop` to test one suite. The other suites are `calculator`, `settings`, `toolkit`, `session`, `greeter`, `luciole`, `pinentry` and `integration`. The integration suite needs both apps enabled. You can combine suites and test names, as in `just test session settings-model`. Put a build mode first and Meson options last, as in `just test asan desktop -v`. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
+Run `just test desktop` to test one suite. The other suites are `umbriel`, `portal`, `calculator`, `settings`, `toolkit`, `session`, `greeter`, `luciole`, `pinentry` and `integration`. The integration suite needs both apps enabled. You can combine suites and test names, as in `just test session settings-model`. Put a build mode first and Meson options last, as in `just test asan desktop -v`. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
 
 ## Release signing
 

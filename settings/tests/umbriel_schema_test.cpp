@@ -6,25 +6,35 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <memory>
 #include <print>
 #include <string>
+#include <sys/wait.h>
 
 namespace {
   // Meson reports this exit code as a skipped test.
   constexpr int kSkip = 77;
 
-  std::string run(const std::string& command) {
-    std::string out;
-    const std::unique_ptr<FILE, int (*)(FILE*)> pipe(popen(command.c_str(), "r"), pclose);
+  int readSchema(std::string& out) {
+    // The path is one quoted argument, including when it contains shell metacharacters.
+    const char* command = std::getenv("UMBRIEL")
+        ? R"(exec "$UMBRIEL" config schema --json)"
+        : "command -v umbriel >/dev/null || exit 77; exec umbriel config schema --json";
+    FILE* pipe = popen(command, "r");
     if (!pipe) {
-      return out;
+      return EXIT_FAILURE;
     }
     char buffer[4096];
-    for (std::size_t n; (n = std::fread(buffer, 1, sizeof buffer, pipe.get())) > 0;) {
+    while (const auto n = std::fread(buffer, 1, sizeof buffer, pipe)) {
       out.append(buffer, n);
     }
-    return out;
+    const int status = pclose(pipe);
+    if (status == -1 || !WIFEXITED(status)) {
+      return EXIT_FAILURE;
+    }
+    if (WEXITSTATUS(status) == kSkip && !std::getenv("UMBRIEL")) {
+      return kSkip;
+    }
+    return WEXITSTATUS(status) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 } // namespace
 
@@ -33,12 +43,14 @@ int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
 
-  const char* binary = std::getenv("UMBRIEL");
-  const auto output = run(std::string(binary ? binary : "umbriel") + " config schema --json 2>/dev/null");
+  std::string output;
+  if (int status = readSchema(output); status != EXIT_SUCCESS) {
+    return status;
+  }
   const auto schema = nlohmann::json::parse(output, nullptr, false);
-  if (schema.is_discarded() || !schema.contains("options")) {
-    std::println("umbriel config schema --json unavailable; set UMBRIEL to an Umbriel binary");
-    return kSkip;
+  if (!schema.contains("options") || !schema.at("options").is_array()) {
+    std::println(stderr, "Invalid Umbriel configuration schema");
+    return EXIT_FAILURE;
   }
   const auto unknown = umbriel::applySchema(schema.at("options"));
   for (const auto& id : unknown) {

@@ -24,7 +24,16 @@ option('greeter_logger', type: 'string', value: '/usr/bin/logger', description: 
 option('greeter_openrc_run', type: 'string', value: '/sbin/openrc-run', description: 'OpenRC service interpreter')
 option('greeter_runit_sv', type: 'string', value: '/usr/bin/sv', description: 'runit prerequisite checker')
 option('pam_service', type: 'string', value: 'login', description: 'PAM service name for unlocking the session')
-option('jemalloc', type: 'feature', value: 'auto', description: 'Link Pollen Desktop with jemalloc (glibc only)')
+option('umbriel', type: 'feature', value: 'auto', description: 'Build the Umbriel Wayland compositor')
+option('umbriel_init', type: 'combo', choices: ['all', 'systemd', 'dinit', 'none'], value: 'all',
+  description: 'Install session services for standalone Umbriel')
+option('umbriel_harness', type: 'feature', value: 'auto', description: 'Enable Umbriel integration test commands (auto: debug builds)')
+option('umbriel_tracy', type: 'feature', value: 'disabled', description: 'Profile UmbrielFX CPU and GPU render zones with Tracy')
+option('umbriel_xwayland', type: 'feature', value: 'enabled', description: 'Run X11 applications with Xwayland')
+option('umbriel_lcms2', type: 'feature', value: 'auto', description: 'Enable ICC profiles in Umbriel with Little CMS')
+option('portal', type: 'feature', value: 'auto', description: 'Build xdg-desktop-portal-umbriel')
+option('portal_picker', type: 'boolean', value: true, description: 'Build the share picker and global shortcuts editor')
+option('jemalloc', type: 'feature', value: 'auto', description: 'Link Umbriel and Pollen Desktop with jemalloc (glibc only)')
 option('tests', type: 'feature', value: 'auto', description: 'Define the unit tests (auto: on); they build only for meson test')
 option(
   'system_libraries',

@@ -6,8 +6,17 @@ packages=(
     freetype2 fontconfig noto-fonts cairo pango harfbuzz glib2
     librsvg libwebp libjxl lcms2 nlohmann-json stb
 )
-if [[ $1 == calculator || $1 == desktop || $1 == greeter || $1 == luciole || $1 == all ]]; then
+if [[ $1 == calculator || $1 == desktop || $1 == greeter || $1 == luciole || $1 == portal || $1 == umbriel || $1 == all ]]; then
     packages+=(tomlplusplus)
+fi
+if [[ $1 == portal || $1 == umbriel || $1 == all ]]; then
+    packages+=(libdrm mesa libei dbus)
+fi
+if [[ $1 == portal || $1 == all ]]; then
+    packages+=(sdbus-cpp libpipewire)
+fi
+if [[ $1 == umbriel || $1 == all ]]; then
+    packages+=(wlroots0.20 libdisplay-info libinput libxcb xcb-util-wm pixman libpng jemalloc)
 fi
 if [[ $1 == greeter || $1 == all ]]; then
     packages+=(pam)

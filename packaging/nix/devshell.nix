@@ -9,11 +9,15 @@ let
     pollen-desktop
     pollen-greeter
     pollen-session
+    umbriel
+    xdg-desktop-portal-umbriel
     ;
   shell =
     component: inputsFrom:
     let
       withLuciole = pkgs.lib.elem luciole inputsFrom;
+      withUmbriel = pkgs.lib.elem umbriel inputsFrom;
+      withPortal = pkgs.lib.elem xdg-desktop-portal-umbriel inputsFrom;
     in
     pkgs.mkShell {
       inherit inputsFrom;
@@ -43,13 +47,22 @@ let
           gdb
         ]
         ++ lib.optional (lib.elem pollen-settings inputsFrom) nodejs
-        ++ lib.optionals withLuciole (
-          [
-            dbus
-            glib.bin
-          ]
-          ++ luciole.helpers
-        );
+        ++ lib.optional (withLuciole || withUmbriel || withPortal) dbus
+        ++ lib.optionals withLuciole ([ glib.bin ] ++ luciole.helpers)
+        ++ lib.optionals withUmbriel [
+          bashInteractive
+          dinit
+          grim
+          imagemagick
+          jq
+          pollen-toolkit
+          wl-clipboard
+          xwayland
+        ]
+        ++ lib.optionals withPortal [
+          libei
+          pipewire
+        ];
     };
 in
 {
@@ -62,6 +75,13 @@ in
     pollen-desktop
     pollen-greeter
     pollen-session
+    umbriel
+    xdg-desktop-portal-umbriel
+  ];
+  umbriel = shell "umbriel" [ umbriel ];
+  xdg-desktop-portal-umbriel = shell "portal" [
+    pollen-toolkit
+    xdg-desktop-portal-umbriel
   ];
   pollen-calc = shell "calculator" [
     pollen-toolkit
