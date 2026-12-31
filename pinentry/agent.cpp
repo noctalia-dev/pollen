@@ -46,11 +46,17 @@ namespace pollen::pinentry {
   }
 
   void Agent::checkQuality(std::string_view secret) {
-    // Limit only the estimate to a single Assuan line, as in the Pinentry protocol.
+    // Keep the estimate on one Assuan line without splitting a UTF-8 character or copying the secret.
+    constexpr std::size_t maxBytes = 300;
+    if (secret.size() > maxBytes) {
+      const char* end = nullptr;
+      g_utf8_validate(secret.data(), maxBytes, &end);
+      secret = secret.substr(0, static_cast<std::size_t>(end - secret.data()));
+    }
     std::array<char, ASSUAN_LINELENGTH> command{"QUALITY "};
     constexpr char hex[] = "0123456789ABCDEF";
     auto* out = command.data() + std::strlen(command.data());
-    for (char ch : secret.substr(0, 300)) {
+    for (char ch : secret) {
       const auto byte = static_cast<unsigned char>(ch);
       if (byte < ' ' || ch == '+' || ch == '%') {
         *out++ = '%';
