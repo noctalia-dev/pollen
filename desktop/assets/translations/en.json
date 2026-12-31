@@ -213,6 +213,10 @@
       }
     }
   },
+  "bar-editor": {
+    "hint": "Drag widgets along a bar to move them. Changes are saved when you drop.",
+    "save-failed": "Could not save the bar layout"
+  },
   "calendar": {
     "sync": {
       "connecting": "Syncing: connecting…",
@@ -666,7 +670,7 @@
     "trash-failed": "Could not move to Trash",
     "ungroup": "Ungroup",
     "wallpaper": "Change Wallpaper",
-    "widgets": "Edit Desktop Widgets"
+    "widgets": "Edit Mode"
   },
   "desktop-widgets": {
     "editor": {
@@ -674,7 +678,7 @@
         "add": "Add",
         "cancel": "Cancel",
         "clone": "Duplicate (Ctrl+C, Ctrl+V to copy/paste)",
-        "discard": "Discard",
+        "discard": "Discard desktop widget changes",
         "done": "Done",
         "flip-horizontal": "Flip Horizontal",
         "flip-vertical": "Flip Vertical",
@@ -1630,16 +1634,16 @@
             "label": "Set config value"
           },
           "desktop-widgets-edit-close": {
-            "description": "Close the desktop widgets editor",
-            "label": "Exit desktop widget editor"
+            "description": "Close the bar and desktop widget editor",
+            "label": "Exit edit mode"
           },
           "desktop-widgets-edit-open": {
-            "description": "Open the desktop widgets editor",
-            "label": "Edit desktop widgets"
+            "description": "Open the bar and desktop widget editor",
+            "label": "Enter edit mode"
           },
           "desktop-widgets-edit-toggle": {
-            "description": "Toggle the desktop widgets editor",
-            "label": "Toggle desktop widget editor"
+            "description": "Toggle the bar and desktop widget editor",
+            "label": "Toggle edit mode"
           },
           "desktop-widgets-hide": {
             "description": "Hide desktop widgets now (runtime only; does not change the saved setting)",

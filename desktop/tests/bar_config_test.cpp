@@ -1,6 +1,7 @@
 #include "config/config_compare.h"
 #include "config/config_service.h"
 #include "config/output_config_resolve.h"
+#include "shell/bar/widget_reorder.h"
 #include "test_check.h"
 
 #include <algorithm>
@@ -119,6 +120,82 @@ namespace {
     TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
   }
 
+  void checkWidgetMoves() {
+    using pollen::desktop::bar::canMoveWidget;
+    using pollen::desktop::bar::moveWidget;
+    using pollen::desktop::config::applyBarMonitorOverride;
+    using Lane = std::vector<std::string>;
+    ConfigService config;
+    const auto initial = config.applyOverridesJson(
+        json{
+            {"bar.default.start", json::array({"launcher", "hidden", "group:time", "volume"})},
+            {"bar.default.center", json::array()},
+            {"bar.default.end", json::array({"control-center"})},
+            {"bar.default.group",
+             json::array({{{"id", "time"}, {"members", json::array({"clock", "notifications"})}}})},
+            {"widget.hidden.type", "clock"},
+            {"widget.hidden.enabled", false},
+            {"bar.default.monitor.desk.match", "HEADLESS-1"},
+            {"bar.default.monitor.desk.padding", 9}
+        },
+        nullptr, false
+    );
+    TEST_CHECK(initial);
+    auto resolved = config.config().bars.front();
+    TEST_CHECK(resolved.monitorOverrides.size() == 1);
+    applyBarMonitorOverride(resolved, resolved.monitorOverrides.front());
+    const Lane start{"launcher", "hidden", "volume"};
+    const Lane center{"group:time"};
+    int reloads = 0;
+    config.addReloadCallback([&] {
+      if (++reloads == 1) {
+        TEST_CHECK(config.config().bars.front().startWidgets == start);
+        TEST_CHECK(config.config().bars.front().centerWidgets == center);
+      }
+    });
+    TEST_CHECK(moveWidget(config, resolved, {{0, 2}, {1, 0}}));
+    TEST_CHECK(reloads == 1);
+    config.forceReload();
+    auto expected = initial->at("overrides");
+    expected["bar"]["default"]["start"] = start;
+    expected["bar"]["default"]["center"] = center;
+    TEST_CHECK(config.configDumpJson().at("overrides") == expected);
+    TEST_CHECK(config.config().bars.front().startWidgets == start);
+    TEST_CHECK(config.config().bars.front().centerWidgets == center);
+    TEST_CHECK(moveWidget(config, config.config().bars.front(), {{0, 0}, {0, 3}}));
+    TEST_CHECK(config.config().bars.front().startWidgets == Lane({"hidden", "volume", "launcher"}));
+    TEST_CHECK(moveWidget(config, config.config().bars.front(), {{0, 2}, {0, 0}}));
+    TEST_CHECK(config.config().bars.front().startWidgets == start);
+    auto repeated = config.config().bars.front();
+    repeated.startWidgets = {"launcher", "launcher"};
+    repeated.endWidgets = {"launcher"};
+    const auto reject = [&](shell::reorder::Move move) {
+      TEST_CHECK(!canMoveWidget(repeated, move));
+      TEST_CHECK(moveWidget(config, repeated, move));
+    };
+    reject({{0, 0}, {0, 1}});
+    reject({{0, 0}, {0, 2}});
+    reject({{0, 1}, {2, 0}});
+    reject({{3, 0}, {0, 0}});
+    reject({{0, 0}, {3, 0}});
+    reject({{0, 2}, {1, 0}});
+    reject({{0, 0}, {1, 2}});
+    TEST_CHECK(config.configDumpJson().at("overrides") == expected);
+    const auto local =
+        config.applyOverridesJson(json{{"bar.default.monitor.desk.center", json::array()}}, nullptr, false);
+    TEST_CHECK(local);
+    resolved = config.config().bars.front();
+    applyBarMonitorOverride(resolved, resolved.monitorOverrides.front());
+    TEST_CHECK(resolved.centerWidgets.empty());
+    TEST_CHECK(moveWidget(config, resolved, {{0, 2}, {1, 0}}));
+    config.forceReload();
+    expected = local->at("overrides");
+    auto& desk = expected["bar"]["default"]["monitor"]["desk"];
+    desk["start"] = json::array({"launcher", "hidden"});
+    desk["center"] = json::array({"volume"});
+    TEST_CHECK(config.configDumpJson().at("overrides") == expected);
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+  }
   void checkMonitorWidgets(ConfigService& config) {
     using namespace pollen::desktop::config;
     const auto added = config.applyOverridesJson(
@@ -171,6 +248,7 @@ void checkBarConfig(ConfigService& config) {
   checkIdleSuspend(config);
   checkWidgetBackgrounds(config);
   checkMonitorWidgets(config);
+  checkWidgetMoves();
   const auto initial = config.configDumpJson();
   TEST_CHECK(!initial.at("base").contains("bar"));
   TEST_CHECK(initial.at("overrides").empty());

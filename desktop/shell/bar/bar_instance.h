@@ -8,6 +8,7 @@
 #include "shell/bar/bar_empty_space.h"
 #include "shell/bar/bar_hover.h"
 #include "shell/bar/bar_lane.h"
+#include "shell/bar/reorder_geometry.h"
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/panel/panel_bar_hooks.h"
 #include "shell/wayland/layer_surface.h"
@@ -125,6 +126,8 @@ struct BarInstance {
   // plain widgets so they neither affect layout nor get clipped at section boundaries.
   Node* hoverUnderlay = nullptr;
   std::array<BarLane, 3> lanes; // start, center, end
+  pollen::desktop::bar::ReorderGeometry reorderGeometry;
+  std::unique_ptr<shell::reorder::Overlay> reorder;
   BarHover hover{animations, inputDispatcher, pointer, lanes, [this] { surface->requestLayout(); }};
 
 private:

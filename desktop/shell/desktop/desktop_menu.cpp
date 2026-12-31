@@ -547,7 +547,6 @@ void DesktopMenu::openBackground(
           {.id = std::to_underlying(Action::Wallpaper), .label = i18n::tr("desktop-menu.wallpaper"), .glyph = "photo"},
           {.id = std::to_underlying(Action::Widgets),
            .label = i18n::tr("desktop-menu.widgets"),
-           .enabled = m_config.config().desktopWidgets.enabled,
            .glyph = "layout-dashboard"},
           {.id = std::to_underlying(Action::Icons),
            .label = i18n::tr("desktop-menu.icons"),

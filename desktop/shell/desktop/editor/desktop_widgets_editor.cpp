@@ -590,7 +590,7 @@ bool DesktopWidgetsEditor::onKeyboardEvent(const KeyboardEvent& event) {
     return true;
   }
 
-  if (focused != nullptr || m_drag.mode != DragMode::None) {
+  if (!m_original.enabled || focused != nullptr || m_drag.mode != DragMode::None) {
     return true;
   }
   if (KeySymbol::isBackspaceOrDelete(event.sym)) {

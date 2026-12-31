@@ -37,7 +37,7 @@ void DesktopWidgetsController::registerIpc(IpcService& ipc) {
   const auto edit = [this](bool open) -> IpcService::Result {
     if (open) {
       if (!enterEdit()) {
-        return std::unexpected("cannot open desktop widget editor: widgets disabled or no usable output");
+        return std::unexpected("cannot open edit mode: no usable output");
       }
     } else if (!exitEdit()) {
       return std::unexpected(m_config->lastMutationError());
@@ -213,7 +213,7 @@ bool DesktopWidgetsController::enterEdit() {
   if (isEditing()) {
     return true;
   }
-  if (m_config == nullptr || !m_config->config().desktopWidgets.enabled) {
+  if (m_config == nullptr) {
     return false;
   }
   if (m_onEnterEdit) {
@@ -233,7 +233,9 @@ bool DesktopWidgetsController::exitEdit(bool discard) {
     return true;
   }
   // Reload callbacks run synchronously. Keep the editor in charge until the commit succeeds.
-  if (!discard && !m_config->setDesktopWidgetsState(m_editor->original(), m_editor->snapshot())) {
+  if (!discard
+      && m_editor->original().enabled
+      && !m_config->setDesktopWidgetsState(m_editor->original(), m_editor->snapshot())) {
     m_editor->showSaveError(m_config->lastMutationError());
     return false;
   }

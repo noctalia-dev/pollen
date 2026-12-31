@@ -27,7 +27,7 @@ Right-click an empty part of the top bar to open [Control Center](controls.md). 
 
 ## Customize your desktop
 
-Right-click an empty part of the desktop to [change the wallpaper](wallpaper.md) or [edit desktop widgets](widgets.md). The same menu opens **Display Settings** for your monitors and **System Settings** for the full app.
+Right-click an empty part of the desktop to [change the wallpaper](wallpaper.md) or choose **Edit Mode** to arrange [desktop widgets](widgets.md) and [bar widgets](bar.md). The same menu opens **Display Settings** for your monitors and **System Settings** for the full app.
 
 Choose **Show Desktop Icons** in the same menu to see files and folders from your Desktop folder. Double-click an icon to open it. To change the icon size or choose a display, open **Settings → Desktop → Desktop icons**.
 

@@ -11,6 +11,7 @@
 #include "ui/palette.h"
 #include "wayland/surface.h"
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -152,6 +153,8 @@ public:
   }
   void setConfigName(std::string name) { m_configName = std::move(name); }
   std::string_view configName() const noexcept { return m_configName; }
+  void setLaneIndex(std::size_t index) noexcept { m_laneIndex = index; }
+  std::optional<std::size_t> laneIndex() const noexcept { return m_laneIndex; }
   void setAnchor(bool anchor) noexcept { m_anchor = anchor; }
   bool isAnchor() const noexcept { return m_anchor; }
   // Bar-owned gate: when false the bar never shows this widget's tooltips; widgets keep setting their content.
@@ -246,6 +249,7 @@ protected:
   std::string m_customLabelText; // shared `custom_label` from the common widget options
   bool m_showGlyph = true;       // shared `show_glyph` from the common widget options
   std::string m_configName;
+  std::optional<std::size_t> m_laneIndex;
   bool m_anchor = false;
   bool m_showTooltip = true;
   AnimationManager* m_animations = nullptr;

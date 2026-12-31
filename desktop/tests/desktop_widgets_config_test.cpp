@@ -5,6 +5,7 @@
 #include "config/schema/config_schema.h"
 #include "scripting/plugin_i18n.h"
 #include "scripting/plugin_manifest.h"
+#include "shell/bar/widget_reorder.h"
 #include "shell/desktop/desktop_widget_settings_registry.h"
 #include "test_check.h"
 
@@ -225,7 +226,34 @@ output = ""
     TEST_CHECK(!reopened.hasOverride({"desktop_widgets"}));
   }
 
+  void checkIndependentSaves(const std::filesystem::path& overrides, bool failFirst) {
+    ConfigService config;
+    using Lane = std::vector<std::string>;
+    const Lane moved{"workspaces", "launcher"};
+    TEST_CHECK(config.setOverride({"bar", "default", "start"}, Lane{"launcher", "workspaces"}));
+    const auto original = config.config().desktopWidgets;
+    auto draft = original;
+    draft.widgets()[1].offsetX += 42;
+    TEST_CHECK(pollen::desktop::bar::moveWidget(config, config.config().bars.front(), {{0, 0}, {0, 2}}));
+    if (failFirst) {
+      const auto blocker = overrides.string() + ".tmp";
+      std::filesystem::create_directory(blocker);
+      TEST_CHECK(!config.setDesktopWidgetsState(original, draft));
+      ConfigService failed;
+      TEST_CHECK(failed.config().bars.front().startWidgets == moved);
+      TEST_CHECK(failed.config().desktopWidgets == original);
+      std::filesystem::remove(blocker);
+    }
+    TEST_CHECK(config.setDesktopWidgetsState(original, draft));
+    ConfigService reopened;
+    TEST_CHECK(reopened.config().bars.front().startWidgets == moved);
+    TEST_CHECK(reopened.config().desktopWidgets == draft);
+    TEST_CHECK(reopened.setDesktopWidgetsState(draft, original));
+    TEST_CHECK(reopened.clearOverride({"bar", "default", "start"}));
+  }
   void checkSave(const std::filesystem::path& file, const std::filesystem::path& overrides) {
+    checkIndependentSaves(overrides, false);
+    checkIndependentSaves(overrides, true);
     ConfigService config;
     const auto original = config.config().desktopWidgets;
     auto edited = original;

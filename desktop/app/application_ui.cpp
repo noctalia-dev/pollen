@@ -4,6 +4,7 @@
 #include "config/config_types.h"
 #include "config/interface_settings.h"
 #include "core/deferred_call.h"
+#include "core/input/keybind_action.h"
 #include "core/log.h"
 #include "dbus/accounts/accounts_service.h"
 #include "dbus/idle/screensaver_service.h"
@@ -33,6 +34,7 @@
 #include "shell/clipboard/clipboard_panel.h"
 #include "shell/clipboard/clipboard_paste.h"
 #include "shell/control_center/control_center_panel.h"
+#include "shell/controls/reorder.h"
 #include "shell/dialog_popup_settings.h"
 #include "shell/dialogs/color_picker_dialog.h"
 #include "shell/dialogs/glyph_picker_dialog.h"
@@ -268,6 +270,19 @@ void Application::initInputDispatch() {
     }
     if (m_screenshotService.onKeyboardEvent(event)) {
       return;
+    }
+    if (m_desktopWidgetsController.isEditing()) {
+      for (const auto& bar : m_bar.instances()) {
+        if (bar->reorder && bar->reorder->active()) {
+          if (!event.pressed
+              || event.preedit
+              || !m_configService.matchesKeybind(KeybindAction::Cancel, event.sym, event.modifiers)) {
+            return;
+          }
+          bar->reorder->cancel();
+          bar->requestDirtyFrame();
+        }
+      }
     }
     if (m_desktopWidgetsController.onKeyboardEvent(event)) {
       return;

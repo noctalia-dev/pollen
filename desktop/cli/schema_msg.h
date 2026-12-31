@@ -347,13 +347,13 @@ namespace pollen::desktop::cli {
         pollen::desktop::ipc::cmd::configReload, "Reload the config file", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command desktopWidgetsEditOpen{
-        ipc::cmd::desktopWidgetsEditOpen, "Open the desktop widgets editor", {}, {}, {}, {}, {}, false
+        ipc::cmd::desktopWidgetsEditOpen, "Open the bar and desktop widget editor", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command desktopWidgetsEditClose{
-        "desktop-widgets-edit-close", "Close the desktop widgets editor", {}, {}, {}, {}, {}, false
+        "desktop-widgets-edit-close", "Close the bar and desktop widget editor", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command desktopWidgetsEditToggle{
-        "desktop-widgets-edit-toggle", "Toggle the desktop widgets editor", {}, {}, {}, {}, {}, false
+        "desktop-widgets-edit-toggle", "Toggle the bar and desktop widget editor", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command desktopWidgetsHide{
         "desktop-widgets-hide",

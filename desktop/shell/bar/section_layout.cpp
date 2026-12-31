@@ -270,6 +270,10 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
   Lane start = makeLane(instance.lanes[0]);
   Lane center = makeLane(instance.lanes[1]);
   Lane end = makeLane(instance.lanes[2]);
+  // The injected debug indicator has no editable slot. Leave End free for its drop hint.
+  if (!end.widgets.empty() && !end.widgets.front()->laneIndex()) {
+    end.widgets.front()->root()->setVisible(!instance.reorder);
+  }
   const auto lanes = {&start, &center, &end};
   start.section->setJustify(FlexJustify::Start);
   center.section->setJustify(FlexJustify::Center);
@@ -406,10 +410,18 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     }
   };
 
+  const float emptyFootprint = instance.reorder ? std::min(slotCross, contentMainSpan / 6.F) : 0.F;
   auto measure = [&](Lane& lane) {
     finalizeRuns(lane.runs);
     lane.section->layout(renderer);
     lane.natural = mainSize(*lane.section);
+    if (lane.natural < emptyFootprint
+        && std::ranges::none_of(
+            lane.section->children(),
+            [&](const auto& child) { return participates(child.get()) && mainSize(*child) > 0.F; }
+        )) {
+      lane.natural = emptyFootprint;
+    }
   };
   float packed = 0.0F;
   for (auto* lane : lanes) {
@@ -439,6 +451,12 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     }
   }
 
+  auto emptyFittedBar = [&] {
+    return cfg.fitContent && mainSize(*start.section) + mainSize(*center.section) + mainSize(*end.section) <= 0.F;
+  };
+  if (emptyFootprint > 0.F && emptyFittedBar()) {
+    packed = 0.F;
+  }
   const bool pack = cfg.fitContent && packed <= contentMainSpan;
   instance.body =
       cfg.fitContent ? fittedBarBody(available, isVertical, packed > 0.0F ? packed + 2.0F * padding : 0.0F) : available;
@@ -576,7 +594,7 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
       }
       place(center, contentMainStart + startSlotMain, 0.0F);
     }
-    if (cfg.fitContent && start.natural + center.natural + end.natural <= 0.0F) {
+    if (emptyFittedBar()) {
       instance.body = {};
       body.setSize(0.0F, 0.0F);
       body.setVisible(false);

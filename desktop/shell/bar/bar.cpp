@@ -4,9 +4,13 @@
 #include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
+#include "i18n/i18n.h"
 #include "idle/idle_inhibitor.h"
+#include "notification/notifications.h"
 #include "scripting/plugin_registry.h"
 #include "shell/bar/bar_reserved_zone.h"
+#include "shell/bar/widget_reorder.h"
+#include "shell/controls/reorder.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -265,7 +269,13 @@ void Bar::closeAllInstances() {
   m_instances.clear();
 }
 
-void Bar::onOutputChange() { syncInstances(); }
+void Bar::onOutputChange() {
+  if (m_hoveredInstance && m_hoveredInstance->reorder) {
+    m_hoveredInstance->reorder->cancel();
+    m_hoveredInstance->requestDirtyFrame();
+  }
+  syncInstances();
+}
 
 void Bar::onWorkspaceChanged() {
   if (!m_workspacePeek) {
@@ -618,6 +628,25 @@ bool Bar::wantsSecondTicks() const {
 
 bool Bar::onPointerEvent(const PointerEvent& event) {
   BarInstance* target = event.surface != nullptr ? instanceForSurface(event.surface) : m_hoveredInstance;
+  if (m_context && m_context->desktopEditing) {
+    if (!target) {
+      return false;
+    }
+    if (event.type == PointerEvent::Type::Enter) {
+      m_hoveredInstance = target;
+    } else if (event.type == PointerEvent::Type::Leave && m_hoveredInstance == target) {
+      m_hoveredInstance = nullptr;
+    }
+    if (target->reorder && !target->released()) {
+      const auto move = target->reorder->onPointerEvent(event);
+      target->requestDirtyFrame();
+      // Saving synchronously rebuilds the input scene. Dispatch must finish first.
+      if (move && !pollen::desktop::bar::moveWidget(*m_config, target->barConfig, *move)) {
+        notify::error("Pollen Desktop", i18n::tr("bar-editor.save-failed"), m_config->lastMutationError());
+      }
+    }
+    return true;
+  }
 
   if (target != nullptr) {
     if (!target->acceptsPointerInput()) {

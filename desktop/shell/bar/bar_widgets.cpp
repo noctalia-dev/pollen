@@ -55,7 +55,8 @@ namespace {
 void createBarWidgets(BarInstance& instance, const BarContext& context) {
   instance.emptySpace.resolve(instance.barConfig);
 
-  auto createWidget = [&](const std::string& name, const BarGroup* group, std::vector<std::unique_ptr<Widget>>& dest) {
+  auto createWidget = [&](const std::string& name, const BarGroup* group, std::size_t laneIndex,
+                          std::vector<std::unique_ptr<Widget>>& dest) {
     const auto config = pollen::desktop::config::resolveBarWidget(context.config.config(), instance.barConfig, name);
     const auto& widgetType = config.type.empty() ? name : config.type;
     const CommonWidgetOptions options =
@@ -70,6 +71,7 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
       return;
     }
     widget->setConfigName(name);
+    widget->setLaneIndex(laneIndex);
     widget->applyCommonOptions(options, std::format("widget.{}", name));
     widget->setActionContext(
         IpcInvocationContext{
@@ -98,7 +100,8 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
 
   // Expand group tokens into contiguous member widgets.
   auto populateLane = [&](const std::vector<std::string>& names, std::vector<std::unique_ptr<Widget>>& dest) {
-    for (const auto& name : names) {
+    for (std::size_t index = 0; index < names.size(); ++index) {
+      const auto& name = names[index];
       if (isGroupToken(name)) {
         const BarGroup* group = findBarGroup(instance.barConfig, groupTokenId(name));
         if (group == nullptr) {
@@ -109,11 +112,11 @@ void createBarWidgets(BarInstance& instance, const BarContext& context) {
           continue;
         }
         for (const auto& member : group->members) {
-          createWidget(member, group, dest);
+          createWidget(member, group, index, dest);
         }
         continue;
       }
-      createWidget(name, nullptr, dest);
+      createWidget(name, nullptr, index, dest);
     }
   };
 
@@ -308,6 +311,7 @@ void mountBarWidgets(BarInstance& instance, const BarContext& context) {
              && widgets[runEnd] != nullptr
              && widgets[runEnd]->root() != nullptr
              && !widgets[runEnd]->isAnchor()
+             && widgets[runEnd]->laneIndex() == widget->laneIndex()
              && widgets[runEnd]->barBackgroundSpec().group == spec.group) {
         ++runEnd;
       }

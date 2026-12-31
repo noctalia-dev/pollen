@@ -40,6 +40,27 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
       .styleRadius = Style::radiusXl,
       .border = colorSpecFromRole(ColorRole::OutlineVariant),
   });
+  if (!editor.m_original.enabled) {
+    auto& renderer = surface->renderTarget().renderer();
+    auto done = ui::button({
+        .text = i18n::tr("desktop-widgets.editor.actions.done"),
+        .controlHeight = kControl,
+        .variant = ButtonVariant::Secondary,
+        .onClick = [&editor] { editor.requestExit(); },
+    });
+    done->layout(renderer);
+    const float hintWidth = available - 2.0F * Style::spaceMd - Style::spaceXs - done->width();
+    if (hintWidth > 0.0F) {
+      panel->addChild(ui::label({.text = i18n::tr("bar-editor.hint"), .maxWidth = hintWidth, .maxLines = 4}));
+    }
+    panel->addChild(std::move(done));
+    panel->layout(renderer);
+    panel->setPosition(
+        std::round((available - panel->width()) * 0.5F), std::round((sceneRoot->height() - panel->height()) * 0.5F)
+    );
+    sceneRoot->addChild(std::move(panel));
+    return;
+  }
   InputArea* grip = nullptr;
   auto* handle = panel->addChild(
       ui::row(

@@ -152,6 +152,12 @@ void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor)
   wallpaper = static_cast<WallpaperNode*>(sceneRoot->addChild(std::make_unique<WallpaperNode>()));
   wallpaper->setSize(width, height);
   syncWallpaper(editor);
+  if (!editor.m_original.enabled) {
+    buildToolbar(editor);
+    surface->setSceneRoot(sceneRoot.get());
+    inputDispatcher.setSceneRoot(sceneRoot.get());
+    return;
+  }
   sceneRoot->addChild(
       ui::inputArea({
           .frameWidth = width,
@@ -241,7 +247,7 @@ void DesktopWidgetsEditor::prepareFrame(OverlaySurface& surface, bool needsUpdat
   const bool rebuild = std::exchange(surface.sceneRebuildRequested, false) || !surface.sceneRoot;
   if (rebuild) {
     surface.rebuild(*this);
-  } else if (needsUpdate || needsLayout) {
+  } else if (m_original.enabled && (needsUpdate || needsLayout)) {
     for (const auto& draft : m_snapshot.widgets()) {
       const auto it = surface.views.find(draft.id);
       if (it == surface.views.end()) {

@@ -1,10 +1,86 @@
 #include "core/ui_phase.h"
 #include "shell/bar/interaction.h"
+#include "shell/controls/reorder.h"
 #include "test_check.h"
+#include "wayland/wayland_seat.h"
 
 #include <array>
+#include <linux/input-event-codes.h>
 
 namespace {
+  void reorderOverlay() {
+    using namespace shell::reorder;
+    using Type = PointerEvent::Type;
+    Node root;
+    root.setSize(500, 500);
+    auto* first = root.addChild(std::make_unique<Node>());
+    auto* second = root.addChild(std::make_unique<Node>());
+    first->setSize(40, 40);
+    second->setSize(40, 40);
+    second->setPosition(40, 0);
+    const std::array items{Item{{0, 2}, {0, 0, 40, 40}, first}, Item{{0, 4}, {40, 0, 40, 40}, second}};
+    Overlay overlay(root, 1.F, {}, [](Move move) { return move.to != Position{0, 2}; });
+    auto pointer = [&](Type type, double x, double y, bool pressed = false) {
+      return overlay.onPointerEvent({.type = type, .sx = x, .sy = y, .button = BTN_LEFT, .pressed = pressed});
+    };
+    auto press = [&] {
+      TEST_CHECK(!pointer(Type::Enter, 10, 10));
+      TEST_CHECK(!pointer(Type::Button, 10, 10, true));
+      TEST_CHECK(overlay.active());
+    };
+    auto drop = [&](Target target, double x, double y) {
+      overlay.sync(items, std::span{&target, 1});
+      press();
+      TEST_CHECK(!pointer(Type::Motion, x, y));
+      overlay.sync(items, std::span{&target, 1});
+      const auto move = pointer(Type::Button, x, y);
+      TEST_CHECK(move && move->from == items.front().position && move->to == target.position);
+      TEST_CHECK(!overlay.active());
+      TEST_CHECK(!pointer(Type::Button, x, y));
+    };
+    drop({{0, 5}, {40, 0, 450, 40}, {80, 0, 2, 40}}, 420, 10);
+    drop({{1, 3}, {0, 40, 40, 200}, {0, 60, 40, 2}}, 10, 120);
+    drop({{0, 6}, {0, 40, 80, 40}, {0, 40, 80, 2}}, 70, 60);
+    const std::array targets{
+        Target{{0, 2}, {0, 0, 40, 40}, {0, 0, 2, 40}}, Target{{1, 0}, {40, 0, 40, 40}, {60, 0, 2, 40}}
+    };
+    const std::array clickTarget{Target{{1, 1}, {0, 0, 80, 40}, {40, 0, 2, 40}}};
+    overlay.sync(items, clickTarget);
+    press();
+    pointer(Type::Motion, 11, 10);
+    TEST_CHECK(!pointer(Type::Button, 11, 10));
+    overlay.sync(items, targets);
+    press();
+    pointer(Type::Motion, 60, 10);
+    TEST_CHECK(!pointer(Type::Button, 20, 10));
+    press();
+    pointer(Type::Motion, 60, 10);
+    TEST_CHECK(!pointer(Type::Button, 510, 10));
+    press();
+    pointer(Type::Motion, 60, 10);
+    pointer(Type::Leave, 60, 10);
+    TEST_CHECK(!overlay.active());
+    TEST_CHECK(!pointer(Type::Button, 60, 10));
+    press();
+    pointer(Type::Motion, 60, 10);
+    auto resized = items;
+    resized.front().hit.width = 20;
+    overlay.sync(resized, targets);
+    TEST_CHECK(!overlay.active());
+    TEST_CHECK(!pointer(Type::Button, 60, 10));
+    press();
+    pointer(Type::Motion, 60, 10);
+    overlay.sync({}, targets);
+    TEST_CHECK(!overlay.active());
+    TEST_CHECK(!pointer(Type::Button, 60, 10));
+
+    std::vector<std::string> from{"spacer", "spacer", "wifi"}, into{"spacer"};
+    TEST_CHECK(!moveItem(from, 0, from, 2));
+    TEST_CHECK(moveItem(from, 0, into, 1));
+    TEST_CHECK(from == std::vector<std::string>{"spacer", "wifi"});
+    TEST_CHECK(into == std::vector<std::string>{"spacer", "spacer"});
+  }
+
   void accordionHover(bool vertical, bool opensBefore) {
     using namespace bar_interaction;
     Node clock, caffeine;
@@ -57,6 +133,7 @@ namespace {
 int main() {
   using namespace bar_interaction;
   UiPhaseScope layout(UiPhase::Layout);
+  reorderOverlay();
   Box highlightBox;
   highlightIcon(highlightBox, 16.F, 0.F, 1.F);
   for (const float scale : {0.F, .5F, 2.F, 1.F}) {

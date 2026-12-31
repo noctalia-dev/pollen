@@ -4195,8 +4195,8 @@
       "trust": "Template updates apply automatically. Reloads are optional. If the reload instructions change, you’ll need to approve them again."
     },
     "widgets": {
-      "edit-desktop": "Edit desktop widgets",
-      "edit-desktop-error": "Couldn’t open the desktop widget editor.",
+      "edit-desktop": "Enter edit mode",
+      "edit-desktop-error": "Couldn’t open edit mode.",
       "accordion": "Accordion",
       "add": "Add widget",
       "add-bar": "Add bar",

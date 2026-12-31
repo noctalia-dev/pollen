@@ -10,7 +10,10 @@
 #include "shell/bar/bar_hit_test.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/bar_widgets.h"
+#include "shell/bar/reorder_geometry.h"
 #include "shell/bar/section_layout.h"
+#include "shell/bar/widget_reorder.h"
+#include "shell/controls/reorder.h"
 #include "shell/panel/attached_panel_context.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/smart_auto_hide.h"
@@ -116,6 +119,7 @@ bool BarInstance::createSurface(const WaylandOutput& onOutput) {
 }
 
 void BarInstance::rebuildContents(const BarConfig& newConfig) {
+  reorder.reset();
   const bool restartHideDelay = m_autoHideDelayTimer.active() && barConfig.autoHideDelayMs != newConfig.autoHideDelayMs;
   if (restartHideDelay) {
     m_autoHideDelayTimer.stop();
@@ -300,12 +304,18 @@ LayerShellLayer BarInstance::effectiveLayer() const {
 }
 
 void BarInstance::syncDesktopEditing() {
+  reorder.reset();
   if (m_context.desktopEditing) {
     clearPointerState();
-    hideIfIdle();
+    hover.collapse();
+    reveal();
     // A bar already on Overlay only moves above the editor on a layer change.
     surface->setLayer(LayerShellLayer::Top);
+  } else {
+    resyncPointer();
+    hideIfIdle();
   }
+  surface->requestLayout();
   syncInputRegion();
   surface->setLayer(effectiveLayer());
 }
@@ -322,6 +332,9 @@ void BarInstance::setLayerPolicy(std::string_view layer) {
 void BarInstance::setIpcVisible(bool visible) {
   m_released = !visible;
   if (!visible) {
+    if (reorder) {
+      reorder->cancel();
+    }
     clearPointerState();
   }
   syncInputRegion();
@@ -410,11 +423,9 @@ void BarInstance::toggleReserveSpace() {
 }
 
 void BarInstance::reveal() {
-  if (m_released || !barConfig.isAutoHideEnabled() || m_slideRoot == nullptr) {
-    return;
+  if (!m_released && barConfig.isAutoHideEnabled() && m_slideRoot) {
+    animateSlide(true);
   }
-
-  animateSlide(true);
 }
 
 void BarInstance::scheduleHide(std::int32_t delayMs) {
@@ -541,10 +552,14 @@ std::optional<BarSlide> BarInstance::panelSlide() const noexcept {
 }
 
 bool BarInstance::pointerHideAllowed() const noexcept {
-  return barConfig.isAutoHideEnabled() && !(barConfig.autoHide == BarAutoHide::Smart && m_smartPinnedVisible);
+  return !m_context.desktopEditing
+      && barConfig.isAutoHideEnabled()
+      && !(barConfig.autoHide == BarAutoHide::Smart && m_smartPinnedVisible);
 }
 
-bool BarInstance::autoHideSuppressed() const { return hoverPopupCount > 0 || m_context.autoHideSuppressed(*this); }
+bool BarInstance::autoHideSuppressed() const {
+  return m_context.desktopEditing || hoverPopupCount > 0 || m_context.autoHideSuppressed(*this);
+}
 
 void BarInstance::hideIfIdle() {
   if (pointerHideAllowed()
@@ -669,7 +684,13 @@ void BarInstance::syncChrome() {
 void BarInstance::syncInputRegion() {
   auto& next = m_nextInputRegion;
   next.clear();
-  if (acceptsPointerInput()) {
+  if (m_context.desktopEditing
+      && !m_released
+      && m_hideOpacity >= kSettledThreshold
+      && body.width > 0
+      && body.height > 0) {
+    next.push_back(body);
+  } else if (acceptsPointerInput()) {
     appendBarInputRegion(*this, next);
   }
   if (inputRegion != next) {
@@ -750,7 +771,9 @@ void BarInstance::buildScene(std::uint32_t width, std::uint32_t height) {
     createScene(w, h);
   }
 
-  // Update root size on reconfigure
+  if (sceneRoot->width() != w || sceneRoot->height() != h) {
+    reorder.reset();
+  }
   sceneRoot->setSize(w, h);
   m_slideRoot->setSize(w, h);
   hoverUnderlay->setSize(w, h);
@@ -847,8 +870,18 @@ void BarInstance::prepareFrame(bool needsUpdate, bool needsLayout) {
     }
   }
 
+  if (m_context.desktopEditing && !reorder) {
+    reorder = std::make_unique<shell::reorder::Overlay>(
+        *sceneRoot, barConfig.scale,
+        [this](auto serial, auto shape) { m_context.wayland.setCursorShape(serial, shape); },
+        [this](shell::reorder::Move move) { return pollen::desktop::bar::canMoveWidget(barConfig, move); }
+    );
+  }
   const auto previousBody = body;
   layoutBarSections(*this, renderer);
+  if (reorder) {
+    pollen::desktop::bar::syncWidgetReorder(*this);
+  }
   if (body != previousBody) {
     syncChrome();
   }

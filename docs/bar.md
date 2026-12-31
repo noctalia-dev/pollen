@@ -15,6 +15,12 @@ references:
 
 Each small item on the bar is a widget. You can move the clock, put battery and sound together or make space by hiding items you rarely use.
 
+## Move widgets directly on the bar
+
+Right-click the desktop and choose **Edit Mode**. Drag a widget or group along its bar. The line shows where it will land. You can move it between Start, Center and End, including an empty section. Drop outside the bar to cancel the move.
+
+Each drop saves immediately. It changes the shared layout unless this display already has its own widget list. Choose **Done** or press **Esc** to leave.
+
 ## Add or move a widget
 
 1. Open **Settings → Bars & Panels → Bars** and select a bar. The check mark shows which bar you’re editing. Look for **Dock** to find the bar that holds it.
