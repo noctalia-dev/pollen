@@ -358,6 +358,8 @@ namespace pollen {
               showOn("notification.", "alerts"),
               shownDisplays("notification.", "alerts"),
               range("notification.scale", "notifications", "alerts", Owner::Shell, 5, "%").desktopPercent(),
+              range("notification.background_opacity", "notifications", "alerts", Owner::Shell, 1, "%")
+                  .desktopPercent(),
               stepper("notification.max_visible", "notifications", "alerts", Owner::Shell, 1, ""),
               toggle("notification.show_app_name", "notifications", "alerts", Owner::Shell),
               toggle("notification.show_actions", "notifications", "alerts", Owner::Shell),
@@ -377,6 +379,7 @@ namespace pollen {
               showOn("osd.", "osd"),
               shownDisplays("osd.", "osd"),
               range("osd.scale", "notifications", "osd", Owner::Shell, 5, "%").desktopPercent(),
+              range("osd.background_opacity", "notifications", "osd", Owner::Shell, 1, "%").desktopPercent(),
               stepper("osd.hide_delay_ms", "notifications", "osd", Owner::Shell, 50, "ms"),
               indicator("volume"),
               indicator("brightness"),

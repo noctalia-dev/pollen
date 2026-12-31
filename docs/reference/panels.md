@@ -175,7 +175,7 @@ If you used `[[control_center.shortcuts]]`, add those tiles to the columns yours
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `background_opacity` | float | `0.97` | Popup background opacity. |
+| `background_opacity` | float | `0.85` | Popup background opacity. |
 | `border` | bool | `true` | Outline around popup cards. |
 | `border_color` | color | `"outline_variant"` | Outline color as a palette name or hex value. |
 | `border_width` | float | `1.0` | Outline width in logical pixels (`0` to `6`). |

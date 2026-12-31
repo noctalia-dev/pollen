@@ -434,7 +434,7 @@ struct OsdConfig {
   std::string orientation = "horizontal";
   std::int32_t hideDelayMs = 1400;
   float scale = 1.0F;
-  float backgroundOpacity = 0.97F;
+  float backgroundOpacity = 0.85F;
   bool border = true; // outline around OSD popup cards
   ColorSpec borderColor = colorSpecFromRole(ColorRole::OutlineVariant);
   float borderWidth = Style::borderWidth;
@@ -459,7 +459,7 @@ struct NotificationConfig {
   std::string position = "top_right";
   float scale = 1.0F;
   std::int32_t width = kDefaultWidth;
-  float backgroundOpacity = 0.97F; // toast card background alpha (0.0–1.0)
+  float backgroundOpacity = 0.85F; // toast card background alpha (0.0–1.0)
   bool border = true;              // outline around toast cards
   ColorSpec borderColor = colorSpecFromRole(ColorRole::OutlineVariant);
   float borderWidth = Style::borderWidth;

@@ -14,7 +14,7 @@ Look up settings for [pop-ups](../notifications.md), [screenshots](../screenshot
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `background_opacity` | float | `0.97` | Opacity of the pop-up background. |
+| `background_opacity` | float | `0.85` | Opacity of the pop-up background. |
 | `border` | bool | `true` | Draw an outline around the pop-up. |
 | `border_color` | color | `"outline_variant"` | Outline color as a palette name or hex value. |
 | `border_width` | float | `1.0` | Thickness of the outline. |

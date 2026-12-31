@@ -2928,6 +2928,10 @@
         }
       },
       "notification": {
+        "background-opacity": {
+          "description": "Adjust how much shows through notification banners.",
+          "label": "Background opacity"
+        },
         "filter": {
           "description": "Choose how to handle notifications from an app or about a topic.",
           "label": "Notification filters"
@@ -2978,6 +2982,10 @@
         }
       },
       "osd": {
+        "background-opacity": {
+          "description": "Adjust how much shows through volume, brightness and other indicators.",
+          "label": "Background opacity"
+        },
         "enabled": {
           "description": "Master switch for all OSD popups; when off no OSD is shown.",
           "label": "Enable OSD"
