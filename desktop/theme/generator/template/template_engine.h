@@ -40,8 +40,9 @@ namespace pollen::desktop::theme {
       std::string closestColor;
       std::string configDir;
       std::string configFile;
+      // Catalog ids of the built-in templates to render; empty renders every entry.
       std::unordered_set<std::string> enabledTemplates;
-      // Enabled built-in GTK templates. Entries extending any other one are skipped.
+      // GTK toolkits whose extensions render. Entries extending any other one are skipped.
       std::unordered_set<std::string> gtkExtensions;
       std::function<bool()> cancelRequested;
       std::string schemeType = "content";

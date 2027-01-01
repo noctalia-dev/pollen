@@ -1,5 +1,6 @@
 """Exercise the built-in color templates without accessing session preferences."""
 
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -28,31 +29,39 @@ class GtkTemplates(unittest.TestCase):
                 tool.chmod(0o700)
 
             def render(*args):
-                subprocess.run([binary, '--builtin', 'Pollen', *args], env=env, check=True,
-                               stdout=subprocess.DEVNULL, timeout=10)
+                return subprocess.run([binary, *args], env=env, check=True, stdout=subprocess.PIPE, timeout=10).stdout
 
-            for version in ('4', '3'):
-                template = 'gtk' + version
-                folder = root / 'CONFIG_HOME' / ('gtk-' + version + '.0')
+            # One catalog entry covers both toolkits and lists every file it touches.
+            catalog = {entry['id']: entry['outputs'] for entry in json.loads(render('--list-templates'))}
+            self.assertCountEqual(catalog['gtk'], [
+                f'$XDG_CONFIG_HOME/gtk-{version}.0/{name}'
+                for version in (3, 4) for name in ('pollen-theme.css', 'gtk.css')])
+            self.assertFalse({'gtk3', 'gtk4'} & catalog.keys())
+
+            folders = [root / 'CONFIG_HOME' / name for name in ('gtk-3.0', 'gtk-4.0')]
+            original = '/* user overrides */\nbutton { padding: 3px; }\n'
+            for folder in folders:
                 folder.mkdir()
-                css = folder / 'gtk.css'
-                original = '/* user overrides */\nbutton { padding: 3px; }\n'
-                css.write_text(original)
-                generated = folder / 'pollen-theme.css'
-                for mode in ('light', 'dark'):
-                    render('--apply-templates', '--builtin-id', template, '--default-mode', mode)
-                    self.assertEqual(css.read_text().count('@import url("pollen-theme.css");'), 1)
-                    self.assertTrue(css.read_text().startswith(original))
-                    self.assertIn('@define-color accent_bg_color', generated.read_text())
+                (folder / 'gtk.css').write_text(original)
+            light = {}
+            for mode in ('light', 'dark'):
+                render('--builtin', 'Pollen', '--apply-templates', '--builtin-id', 'gtk', '--default-mode', mode)
+                for folder in folders:
+                    css = (folder / 'gtk.css').read_text()
+                    generated = (folder / 'pollen-theme.css').read_text()
+                    self.assertEqual(css.count('@import url("pollen-theme.css");'), 1)
+                    self.assertTrue(css.startswith(original))
+                    self.assertIn('@define-color accent_bg_color', generated)
                     self.assertTrue((folder / 'pollen-extensions.css').exists())
+                    self.assertNotEqual(light.get(folder), generated)
                     if mode == 'light':
-                        light = generated.read_text()
-                    else:
-                        self.assertNotEqual(light, generated.read_text())
-                render('--undo-builtin', template)
-                self.assertEqual(css.read_text(), original)
-                self.assertFalse(generated.exists())
-                self.assertFalse((root / 'writes').exists())
+                        light[folder] = generated
+            self.assertFalse((root / 'DATA_HOME/color-schemes').exists())
+            render('--builtin', 'Pollen', '--undo-builtin', 'gtk')
+            for folder in folders:
+                self.assertEqual((folder / 'gtk.css').read_text(), original)
+                self.assertFalse((folder / 'pollen-theme.css').exists())
+            self.assertFalse((root / 'writes').exists())
 
 
 if __name__ == '__main__':

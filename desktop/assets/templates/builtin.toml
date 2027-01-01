@@ -1,18 +1,14 @@
+# A catalog entry is one template users can turn on. It applies the template of the same id, or every
+# template that names it in `catalog`.
 [config]
 
 [catalog.calculator]
 name = "Calculator"
 category = "system"
 
-[catalog.gtk3]
-name = "GTK 3"
+[catalog.gtk]
+name = "GTK"
 category = "system"
-edits = "$XDG_CONFIG_HOME/gtk-3.0/gtk.css"
-
-[catalog.gtk4]
-name = "GTK 4"
-category = "system"
-edits = "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
 
 [catalog.luciole]
 name = "Luciole"
@@ -27,14 +23,18 @@ input_path = "./colors.toml"
 output_path = "$XDG_CONFIG_HOME/pollen-calc/colors.toml"
 
 [templates.gtk3]
+catalog = "gtk"
 input_path = "./gtk/gtk3.css"
 output_path = "$XDG_CONFIG_HOME/gtk-3.0/pollen-theme.css"
+edits = "$XDG_CONFIG_HOME/gtk-3.0/gtk.css"
 post_hook = "bash '{{ config_dir }}/gtk/gtk.sh' apply gtk-3.0"
 undo_hook = "bash '{{ config_dir }}/gtk/gtk.sh' undo gtk-3.0"
 
 [templates.gtk4]
+catalog = "gtk"
 input_path = "./gtk/gtk4.css"
 output_path = "$XDG_CONFIG_HOME/gtk-4.0/pollen-theme.css"
+edits = "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
 post_hook = "bash '{{ config_dir }}/gtk/gtk.sh' apply gtk-4.0"
 undo_hook = "bash '{{ config_dir }}/gtk/gtk.sh' undo gtk-4.0"
 

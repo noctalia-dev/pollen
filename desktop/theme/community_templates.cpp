@@ -137,7 +137,7 @@ namespace pollen::desktop::theme {
       entry.id = id;
       if (table.contains(kGtkExtension)) {
         const auto toolkit = text(table, kGtkExtension);
-        if (!isGtkTemplate(toolkit) || !safeTemplateId(id) || !input.ends_with(".css")) {
+        if (!isGtkToolkit(toolkit) || !safeTemplateId(id) || !input.ends_with(".css")) {
           return false;
         }
         for (const auto* field : {"output_path", "requires_path", "reload"}) {
@@ -145,7 +145,7 @@ namespace pollen::desktop::theme {
             return false;
           }
         }
-        entry.builtinTemplate = toolkit;
+        entry.builtinTemplate = kGtkTemplate;
         entry.outputs.push_back(gtkExtensionPath(toolkit, app, id));
         return true;
       }

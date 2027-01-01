@@ -167,7 +167,7 @@ static void testCommunityTemplateReview() {
   TEST_CHECK(!root["templates"]["extra"]["reload"]);
   const auto gtk =
       reviewCommunityTemplate(app, base + "\n[templates.other]\ninput_path='dark.css'\ngtk_extension='gtk3'");
-  TEST_CHECK(gtk.state == State::Ready && gtk.entries.front().builtinTemplate == "gtk3");
+  TEST_CHECK(gtk.state == State::Ready && gtk.entries.front().builtinTemplate == "gtk");
   TEST_CHECK(gtk.entries.front().outputs.front() == "$XDG_CONFIG_HOME/gtk-3.0/pollen-extensions/my-app.other.css");
   for (const auto* invalid : {"gtk_extension='qt'", "gtk_extension='gtk3'\npost_hook='true'"}) {
     TEST_CHECK(reviewCommunityTemplate(app, head + "input_path='dark.css'\n" + invalid).state == State::Failed);

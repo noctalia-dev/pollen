@@ -48,29 +48,31 @@ namespace pollen::desktop::theme {
     const toml::table* templates = root["templates"].as_table();
     if (templates != nullptr) {
       for (auto& entry : out) {
-        const toml::table* tpl = templates->get_as<toml::table>(entry.id);
-        if (tpl == nullptr) {
-          continue;
-        }
-        if (const auto* opd = tpl->get_as<std::string>("output_path_dynamic")) {
-          entry.outputDynamic = true;
-          entry.outputPathDynamicCommand = opd->get();
-        }
-        const toml::node* op = tpl->get("output_path");
-        if (op != nullptr) {
-          if (const auto* str = op->as_string()) {
-            entry.outputPaths.push_back(str->get());
-          } else if (const auto* arr = op->as_array()) {
-            for (const auto& item : *arr) {
-              if (const auto* itemStr = item.as_string()) {
-                entry.outputPaths.push_back(itemStr->get());
+        for (const auto& [name, node] : *templates) {
+          const toml::table* tpl = node.as_table();
+          if (tpl == nullptr || builtinCatalogId(name.str(), *tpl) != entry.id) {
+            continue;
+          }
+          if (const auto* opd = tpl->get_as<std::string>("output_path_dynamic")) {
+            entry.outputDynamic = true;
+            entry.outputPathDynamicCommand = opd->get();
+          }
+          const toml::node* op = tpl->get("output_path");
+          if (op != nullptr) {
+            if (const auto* str = op->as_string()) {
+              entry.outputPaths.push_back(str->get());
+            } else if (const auto* arr = op->as_array()) {
+              for (const auto& item : *arr) {
+                if (const auto* itemStr = item.as_string()) {
+                  entry.outputPaths.push_back(itemStr->get());
+                }
               }
             }
           }
-        }
-        // A user file the template's hooks change besides its own output.
-        if (const auto* edits = (*catalog)[entry.id]["edits"].as_string()) {
-          entry.outputPaths.push_back(edits->get());
+          // A user file the template's hooks change besides its own output.
+          if (const auto* edits = tpl->get_as<std::string>("edits")) {
+            entry.outputPaths.push_back(edits->get());
+          }
         }
       }
     }

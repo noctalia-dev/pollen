@@ -569,10 +569,8 @@ namespace pollen::desktop::theme {
       args.resize(commonArgs);
     };
     render("built-in/user", request.force);
-    // GTK extensions load through the built-in GTK templates, so they follow the same switch.
-    const auto& builtinIds = request.templates.builtinIds;
-    std::set<std::string> gtkTemplates{builtinIds.begin(), builtinIds.end()};
-    std::erase_if(gtkTemplates, [](const auto& id) { return !isGtkTemplate(id); });
+    // GTK extensions load through the built-in GTK template, so they follow the same switch.
+    const bool gtkEnabled = std::ranges::contains(request.templates.builtinIds, kGtkTemplate);
     std::vector<toml::table> manifests;
     for (const auto& [id, path] : request.community) {
       if (requestSuperseded(request.generation)) {
@@ -602,21 +600,23 @@ namespace pollen::desktop::theme {
       }
       args.emplace_back("--base-dir");
       args.push_back(path.parent_path().native());
-      for (const auto& gtk : gtkTemplates) {
-        args.emplace_back("--gtk-extension");
-        args.push_back(gtk);
+      if (gtkEnabled) {
+        for (const auto gtk : kGtkToolkits) {
+          args.emplace_back("--gtk-extension");
+          args.emplace_back(gtk);
+        }
       }
       args.emplace_back("--config");
       args.push_back(configPath.native());
       render(id, false);
-      if (!request.selective && !gtkTemplates.empty()) {
+      if (!request.selective && gtkEnabled) {
         manifests.push_back(std::move(manifest));
       }
     }
-    if (request.selective || gtkTemplates.empty() || requestSuperseded(request.generation)) {
+    if (request.selective || !gtkEnabled || requestSuperseded(request.generation)) {
       return;
     }
-    for (const auto& gtk : gtkTemplates) {
+    for (const auto gtk : kGtkToolkits) {
       std::vector<std::filesystem::path> files;
       for (const auto& manifest : manifests) {
         std::ranges::copy(gtkExtensionFiles(manifest, gtk), std::back_inserter(files));

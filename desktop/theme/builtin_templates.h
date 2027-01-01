@@ -1,9 +1,11 @@
 #pragma once
 
+#include "config/toml.h" // IWYU pragma: keep
 #include "i18n/i18n.h"
 #include "util/file_utils.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace pollen::desktop::theme {
@@ -26,6 +28,11 @@ namespace pollen::desktop::theme {
     std::vector<std::string> outputPaths;
     bool outputDynamic = false;
   };
+
+  // The id that turns a built-in `[templates.<name>]` entry on. Entries sharing one apply together.
+  inline std::string_view builtinCatalogId(std::string_view name, const toml::table& entry) {
+    return entry["catalog"].value_or(name);
+  }
 
   // Loads the built-in template catalog from the shipped assets/templates/builtin.toml.
   // On parse failure, sets `err` (when non-null) and returns an empty list.

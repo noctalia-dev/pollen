@@ -3,6 +3,7 @@
 #include "config/toml.h" // IWYU pragma: keep
 #include "core/log.h"
 #include "system/process/process.h"
+#include "theme/builtin_templates.h"
 #include "theme/generator/color.h"
 #include "theme/generator/hook_runner.h"
 #include "theme/generator/material/dynamic_scheme.h"
@@ -480,18 +481,18 @@ namespace pollen::desktop::theme {
     std::vector<ParsedTemplateEntry> entries;
     entries.reserve(templates->size());
     for (const auto& [templateName, templateNode] : *templates) {
-      if (!m_options.enabledTemplates.empty()
-          && !m_options.enabledTemplates.contains(std::string(templateName.str()))) {
-        continue;
-      }
       const toml::table* tpl = templateNode.as_table();
       if (tpl == nullptr || !(*tpl)["enabled"].value_or(true)) {
+        continue;
+      }
+      if (!m_options.enabledTemplates.empty()
+          && !m_options.enabledTemplates.contains(std::string(builtinCatalogId(templateName.str(), *tpl)))) {
         continue;
       }
       if (auto entry = parseTemplateEntry(configPath, templateName.str(), *tpl, m_options.defaultMode)) {
         if (const auto gtk = (*tpl)[kGtkExtension].value<std::string>()) {
           const auto* catalog = root["catalog"].as_table();
-          if (!isGtkTemplate(*gtk) || !m_options.gtkExtensions.contains(*gtk) || !catalog || catalog->empty()) {
+          if (!isGtkToolkit(*gtk) || !m_options.gtkExtensions.contains(*gtk) || !catalog || catalog->empty()) {
             continue;
           }
           const auto path = gtkExtensionPath(*gtk, catalog->begin()->first.str(), templateName.str());

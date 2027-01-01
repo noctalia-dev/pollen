@@ -2,6 +2,7 @@
 
 #include "cli/schema.h"
 #include "theme/builtin_palette_names.h"
+#include "theme/gtk_extensions.h"
 #include "theme/scheme.h"
 
 #include <array>
@@ -10,7 +11,6 @@ namespace pollen::desktop::cli {
 
   inline constexpr std::array<std::string_view, 2> kThemeModes{"dark", "light"};
   inline constexpr std::array<std::string_view, 2> kTerminalModes{"palette", "standard"};
-  inline constexpr std::array<std::string_view, 2> kGtkTemplates{"gtk3", "gtk4"};
   inline constexpr std::array kThemeFlags{
       Flag{"--builtin", {}, "<name>", "Use a built-in palette", theme::kBuiltinPaletteNames},
       Flag{"--community", {}, "<name>", "Use a downloaded community palette"},
@@ -59,9 +59,9 @@ namespace pollen::desktop::cli {
       Flag{
           "--gtk-extension",
           {},
-          "<id>",
-          "Apply extensions of this GTK template from --config (repeatable)",
-          kGtkTemplates,
+          "<toolkit>",
+          "Apply extensions of this GTK toolkit from --config (repeatable)",
+          theme::kGtkToolkits,
           {},
           true
       },

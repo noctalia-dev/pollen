@@ -53,21 +53,19 @@ namespace {
       std::println(stderr, "pollen-theme: missing templates in '{}'", path.string());
       return 1;
     }
-    if (builtinId && !templates->contains(*builtinId)) {
-      std::println(stderr, "pollen-theme: cannot undo unknown built-in template '{}'", *builtinId);
-      return 0;
-    }
     struct Hook {
       std::string_view id;
       std::string_view command;
       std::int64_t index;
     };
     std::vector<Hook> hooks;
+    bool found = false;
     for (const auto& [key, node] : *templates) {
-      if (builtinId && *builtinId != key.str()) {
+      const auto* entry = node.as_table();
+      if (builtinId && (entry ? builtinCatalogId(key.str(), *entry) : key.str()) != *builtinId) {
         continue;
       }
-      const auto* entry = node.as_table();
+      found = true;
       if (!entry || (entry->contains("enabled") && !(*entry)["enabled"].is_boolean())) {
         std::println(stderr, "pollen-theme: invalid template '{}'", key.str());
         return 1;
@@ -83,6 +81,9 @@ namespace {
       if (!hook->get().empty()) {
         hooks.push_back({key.str(), hook->get(), (*entry)["index"].value_or(std::int64_t{0})});
       }
+    }
+    if (builtinId && !found) {
+      std::println(stderr, "pollen-theme: cannot undo unknown built-in template '{}'", *builtinId);
     }
     if (hooks.empty()) {
       return 0;

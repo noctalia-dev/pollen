@@ -128,7 +128,7 @@ namespace pollen {
       block.addChild(text(i18n::tr("settings.templates.empty"), Style::fontSizeBody, ColorRole::OnSurfaceVariant));
       return;
     }
-    const auto cols = static_cast<std::size_t>(std::clamp(width / (Style::fontSizeBody * 16), 1.F, 3.F));
+    const auto cols = static_cast<std::size_t>(std::clamp(width / (Style::fontSizeBody * 16), 1.F, 4.F));
     for (std::size_t start = 0; start < catalog.size(); start += cols) {
       auto band = row(Style::spaceSm);
       for (std::size_t i = start; i < start + cols; ++i) {

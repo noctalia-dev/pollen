@@ -323,7 +323,7 @@ class DesktopConfig(unittest.TestCase):
         self.overrides.parent.mkdir()
         self.overrides.write_text(
             '[theme]\nqt_widget_style = "Darkly"\nqt_color_scheme = "pollen-theme"\n'
-            'mode = "light"\nshell_mode = "dark"\n[theme.templates]\nbuiltin_ids = ["qt", "gtk3"]\n')
+            'mode = "light"\nshell_mode = "dark"\n[theme.templates]\nbuiltin_ids = ["qt", "gtk"]\n')
         defaults = ['QT_STYLE_OVERRIDE=Darkly', 'QT_QPA_PLATFORMTHEME=kde', 'KDE_SESSION_VERSION=6']
         self.assertCountEqual(self.cli('--session-appearance').stdout.splitlines(), defaults)
         self.assertIn('ColorScheme=pollen-theme', colors.read_text())
@@ -351,7 +351,7 @@ class DesktopConfig(unittest.TestCase):
         for selection, templates in (
                 ('', 'builtin_ids = ["qt"]'),
                 ('missing', 'builtin_ids = ["qt"]'),
-                ('pollen-theme', 'builtin_ids = ["gtk3"]'),
+                ('pollen-theme', 'builtin_ids = ["gtk"]'),
                 ('pollen-theme', 'builtin_ids = ["qt"]\nenable_builtin_templates = false')):
             with self.subTest(selection=selection, templates=templates):
                 self.overrides.write_text(

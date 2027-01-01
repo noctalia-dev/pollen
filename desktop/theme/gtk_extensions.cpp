@@ -16,8 +16,6 @@ namespace pollen::desktop::theme {
     }
   } // namespace
 
-  bool isGtkTemplate(std::string_view id) { return id == "gtk3" || id == "gtk4"; }
-
   std::string gtkExtensionPath(std::string_view gtk, std::string_view app, std::string_view entry) {
     return std::format("{}/pollen-extensions/{}.{}.css", gtkDir(gtk), app, entry);
   }
