@@ -41,7 +41,7 @@
       <div class="early-access">
         {#if pollenRepositoryUrl}
           <h2>Early access</h2>
-          <p>Pollen is under active development. Features may change and you may encounter bugs. We recommend trying it in a virtual machine before using it as your daily desktop.</p>
+          <p>Pollen has no release yet. You can already <a href="/docs/#install-pollen">install the development version</a> on Arch, NixOS or from source, but expect bugs and things that change. Try it in a virtual machine first.</p>
         {:else}
           <h2>Coming soon</h2>
           <p>You can’t download Pollen just yet. Until then, take the tour to see how it works, and follow along on <a href={discordUrl} target="_blank" rel="noreferrer">Discord</a> or <a href={redditUrl} target="_blank" rel="noreferrer">Reddit</a> to hear when it’s out.</p>
