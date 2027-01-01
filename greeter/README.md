@@ -65,6 +65,8 @@ The source install supplies no PAM policies. Use your distribution’s graphical
 | `pollen-login-greeter` | Check the greeter account and open its session without an interactive prompt. |
 | `pollen-login` | Authenticate the user, check the account and open the selected Wayland session. |
 
+To unlock the default keyring at sign-in, the `pollen-login` policy can list the optional `pam_gnome_keyring.so` or `pam_oo7.so` module. Sign-in without a password, such as a fingerprint alone, leaves the keyring locked.
+
 Check the account and both policies before switching display managers. These commands use the default names.
 
 ```sh
