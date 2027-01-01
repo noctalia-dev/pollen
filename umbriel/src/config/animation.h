@@ -65,7 +65,7 @@ namespace umbriel {
       std::string effect;
       bool enabled = true;
       int durationMs = 250;
-      AnimationCurve curve{.easing = Easing::Spring, .spring = {.damping = 1.0, .stiffness = 800.0}};
+      AnimationCurve curve{.easing = Easing::Spring, .spring = {.damping = 1.0, .stiffness = 550.0}};
       bool operator==(const Workspaces&) const = default;
     } workspaces;
 
