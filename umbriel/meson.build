@@ -1036,7 +1036,7 @@ _umbriel_pure_deps = [
 _umbriel_pure = static_library(
   'umbriel-pure',
   _umbriel_pure_sources,
-  include_directories: include_directories('src'),
+  include_directories: include_directories('src', '../protocols'),
   c_args: umbriel_c_args,
   cpp_args: umbriel_cpp_args,
   override_options: umbriel_options,
@@ -1499,7 +1499,7 @@ _umbriel_core = static_library(
     _umbriel_xdg_output_server_h,
     _umbriel_xdg_output_server_c,
   ],
-  include_directories: include_directories('src'),
+  include_directories: include_directories('src', '../protocols'),
   link_with: _umbriel_pure,
   c_args: umbriel_c_args,
   cpp_args: umbriel_cpp_args,
@@ -1546,6 +1546,11 @@ if build_tests
   alias_target('harness-clients', umbriel_harness_client_targets, _umbriel_app_icon)
 endif
 
+install_data(
+  '../brand/logo/umbriel.svg',
+  install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps',
+  install_tag: 'umbriel',
+)
 install_data(
   'data/umbriel.desktop',
   install_dir: get_option('datadir') / 'wayland-sessions',

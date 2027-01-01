@@ -44,7 +44,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `clipboard_image_action_command` | string | `""` | Command run by **Open image** in the clipboard panel. `{path}` is replaced with the image file. Without it, the image is sent to standard input. Empty opens the default image app. |
 | `clipboard_keep_from_closed_apps` | bool | `true` | Keep the last copy available after closing the source app. |
 | `corner_radius_scale` | float | `1.0` | Scales interface corners from square (0) to twice their base radius (2). Includes bars and media covers. Profile pictures stay circular. |
-| `date_format` | string | `"%A, %x"` | Date format for the calendar, Home tab and lock screen. |
+| `date_format` | string | `"%A, %x"` | Date format for the calendar and Home tab. |
 | `disable_mipmaps` | bool | `false` | Skip smaller image copies when scaling icons and wallpapers. |
 | `external_ip_enabled` | bool | `false` | Look up your public IP address and show it in Control Center and the network widget tooltip. |
 | `icon_theme` | string | `""` | Icon theme directory name, such as `Papirus`, for the desktop and the window switcher. Choose or preview a theme in **Settings → Look & Feel → Appearance**. Leave empty to use the first installed theme from GSettings (`org.gnome.desktop.interface icon-theme`), GTK 3 or GTK 4 (`gtk-icon-theme-name` in `settings.ini`), in that order. Missing icons come from inherited themes, then `hicolor` and `Adwaita`. |
@@ -62,7 +62,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `settings_window_controls` | bool | `true` | Show window buttons in Settings. Turn off to hide them and ask the compositor to omit its title bar. |
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
 | `show_location` | bool | `true` | When `false`, hide the weather location and coordinates on the desktop. |
-| `time_format` | string | `"%H:%M"` | Time format for the calendar, Home tab and lock screen. |
+| `time_format` | string | `"%H:%M"` | Time format for the calendar and Home tab. |
 | `umbriel_audio_provider_enabled` | bool | `false` | Share the audio spectrum with Umbriel effects, even without a visualizer widget. |
 | `umbriel_overview_type_to_launch_enabled` | bool | `true` | Start a launcher search by typing a letter or number in the workspace overview or Spread. Keybinds and window badges take priority. |
 

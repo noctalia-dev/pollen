@@ -12,6 +12,7 @@
 #include "input/pointer_warp_protocol.h"
 #include "input/seat.h"
 #include "input/toplevel_drag.h"
+#include "ipc/lock.h"
 #include "layer/layer_surface.h"
 #include "layer/material/shell_material.h"
 #include "lock/locked_hint.h"
@@ -700,8 +701,8 @@ namespace umbriel {
 
   bool Server::startGreeter(const char* executable) {
     m_sessionState.setLogin();
-    m_outputs->setGreeterLayout(readGreeterLayout(std::getenv("UMBRIEL_GREETER_OUTPUTS")));
-    unsetenv("UMBRIEL_GREETER_OUTPUTS");
+    m_outputs->setGreeterLayout(readGreeterLayout(std::getenv(pollen::lock::loginLayout)));
+    unsetenv(pollen::lock::loginLayout);
     m_clientPolicy->restrictToGreeter();
     if (!startBackend()) {
       return false;

@@ -108,7 +108,9 @@ If the sign-in prompt crashes, Umbriel keeps the background visible and restarts
 
 ## Sign in with Pollen
 
-Choose an account or select **Other User** and enter a username. Select **Pollen** for the full desktop, **Umbriel** for the compositor alone, or another installed Wayland session. You can [set a default session](#choose-a-default-session) for first sign-in.
+Click your name to change accounts, or select **Other user** to enter a username. The account list shows public profile pictures from AccountsService when available.
+
+Click the session name to choose **Pollen** for the full desktop, **Umbriel** for the compositor alone, or another installed Wayland session. You can [set a default session](#choose-a-default-session) for first sign-in.
 
 Every active display shows the same form at sign-in and unlock. Click the password field on another display to continue there. Only the focused display shows password feedback.
 
@@ -159,7 +161,7 @@ If a fingerprint may replace a password, administrators can install either of th
 
 | Service under `/etc/pam.d/` | When it runs |
 | --- | --- |
-| `pollen-login-fingerprint` | On account selection in `pollen-login`. For **Other User**, enter the username first. |
+| `pollen-login-fingerprint` | On account selection in `pollen-login`. For **Other user**, enter the username first. |
 | `pollen-unlock-fingerprint` | On the lock screen for the signed-in user. |
 
 Use the distribution’s fingerprint module and account checks. The login service must also support credential and session setup. The unlock service runs without elevated privileges. Use root-owned files with no group or other write access. The greeter needs to see these files and the unlock helper needs to read its policy.
@@ -178,8 +180,6 @@ theme_mode = "light"
 font_family = "DejaVu Sans"
 font_size = 12
 corner_radius_scale = 1.65
-time_format = "%I:%M %p"
-date_format = "%A, %B %e"
 password_style = "random"
 
 [appearance.wallpaper]
@@ -189,11 +189,13 @@ path = "/usr/local/share/backgrounds/login.webp"
 path = "color:#426369"
 ```
 
-All settings are optional. The defaults are the dark Pollen palette, the system font at 10 points, a corner radius scale of 1, a 24-hour clock (`%H:%M`), the local weekday and date (`%A, %x`) and filled dots for passwords. Choose `light` or `dark` for `theme_mode`, 8–18 points for `font_size` and 0–2 for `corner_radius_scale`. The clock and date use `strftime` formats. Set `password_style` to `random` for varied symbols or `default` for dots.
+All settings are optional. The defaults are the dark Pollen palette, the system font at 10 points, a corner radius scale of 1, and filled dots for passwords. Choose `light` or `dark` for `theme_mode`, 8–18 points for `font_size` and 0–2 for `corner_radius_scale`. Set `password_style` to `random` for varied symbols or `default` for dots.
 
 ### Match desktop appearance
 
 Turn on **Match desktop appearance** in [Settings → Power & Security → Login Screen](../docs/settings.md#match-the-login-screen-to-your-desktop). An administrator approves one account at a time. While that account is active locally, it can update the public login appearance without another prompt. Switching accounts or turning off sharing requires administrator approval.
+
+With matching enabled, **Preferred display** also selects the initial sign-in prompt. If the chosen display is unavailable or the setting is **Automatic**, the first active display gets keyboard focus.
 
 Shared values apply to fields the administrator leaves unset. Setting `theme_mode` selects the built-in palette unless you supply a custom one. Setting `wallpaper.path` overrides all shared wallpapers. Individual administrator connector settings still take precedence. Only system-wide fonts are available before login.
 
@@ -285,7 +287,7 @@ To keep history outside the home, for example when the home is read-only, build 
 
 ## Choose a default session
 
-Greeter selects the last session accepted for the listed local account. Otherwise it tries the administrator’s default, **Pollen**, **Umbriel**, then the first available session. **Other User** skips login history. You can always choose another session.
+Greeter selects the last session accepted for the listed local account. Otherwise it tries the administrator’s default, **Pollen**, **Umbriel**, then the first available session. **Other user** skips login history. You can always choose another session.
 
 To prefer Umbriel on first login, add this section to [`/etc/pollen-greeter/config.toml`](#configure-the-greeter-account). Use the session filename without `.desktop`.
 

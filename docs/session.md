@@ -20,7 +20,7 @@ Choose **Pollen** on the login screen to start the desktop and save compositor s
 
 You can start Pollen from your current display manager. To use Pollen’s sign-in screen at boot, install Pollen Greeter with `pollen-login` and a matching version of Umbriel.
 
-Pollen Greeter remembers the session you last signed in to for each listed account. To switch desktops, choose another session before signing in. **Other User** uses the computer’s default and doesn’t remember your choice.
+In Pollen Greeter, click your name or photo to switch accounts. Click the session name to switch desktops. Pollen remembers the last session you signed in to for each listed account. **Other user** uses the computer’s default and doesn’t remember your choice.
 
 On multiple displays, you can sign in or unlock from any screen. Click the password field on another screen to continue typing there. Only the active screen shows password feedback.
 
@@ -81,6 +81,8 @@ Type your passphrase directly. You can’t paste or reveal it. Press **Esc** to 
 If Pollen can’t confirm a required lock within five seconds, it cancels the suspend request. If locking fails, don’t leave the computer unattended. Check that Greeter and a matching version of Umbriel are installed.
 
 To lock the screen when you’ve been away for a while, open **Settings → Power & Security → Power & Idle**. Turn on **Lock automatically** and choose how long to wait. Turning the display off is a separate action.
+
+In **Settings → Power & Security → Login Screen**, choose a **Preferred display** for typing your password. Pollen uses the first active display if you choose **Automatic** or your preferred display is disconnected. Every screen shows the prompt. Click another one to type there instead. Turn on **Match desktop appearance** to use the same preference at sign-in.
 
 The lock screen clears unfinished answers after a minute of inactivity or when all displays turn off. When you return, move the pointer or press **Enter** if you see only the **Unlock** button.
 

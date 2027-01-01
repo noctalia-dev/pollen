@@ -1,11 +1,9 @@
 {
   "greeter": {
-    "account": "Account: {name}",
     "other-user": "Other user",
     "username": "Username",
     "choose-account": "Choose an account",
     "choose-session": "Choose a session",
-    "session": "Session: {name}",
     "back": "Back",
     "caps-lock": "Caps Lock is on",
     "password": "Password",

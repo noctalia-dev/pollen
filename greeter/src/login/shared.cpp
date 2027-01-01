@@ -31,9 +31,6 @@ namespace greeter {
       return lstat(path.c_str(), &s) == 0 && S_ISDIR(s.st_mode) && s.st_uid == owner && !(s.st_mode & 0022);
     }
 
-    bool valid(std::string_view text) {
-      return text.size() <= 256 && std::ranges::none_of(text, [](unsigned char ch) { return ch < 32 || ch == 127; });
-    }
   } // namespace
 
   std::optional<Shared> Shared::parse(GBytes* bytes) {
@@ -73,10 +70,10 @@ namespace greeter {
     );
     namespace fonts = pollen::desktop::ipc::fonts;
     if (!*account
-        || !valid(account)
-        || !valid(font)
-        || !valid(time)
-        || !valid(date)
+        || !files::validText(account)
+        || !files::validText(font)
+        || !files::validText(time)
+        || !files::validText(date)
         || !std::isfinite(style.fontSize)
         || style.fontSize < fonts::minSize
         || style.fontSize > fonts::maxSize
@@ -135,7 +132,7 @@ namespace greeter {
     const char *name, *value;
     bool fallback = false;
     while (g_variant_iter_next(&entries, "{&s&s}", &name, &value)) {
-      if (!valid(name) || !valid(value)) {
+      if (!files::validText(name) || !files::validText(value)) {
         return {};
       }
       Wallpaper wallpaper;
@@ -216,6 +213,19 @@ namespace greeter {
     }
   } // namespace
 
+  bool Shared::writeLockOutput(const std::filesystem::path& directory, uid_t owner, std::string_view output) {
+    if (!trustedDirectory(directory, owner) || !files::validText(output)) {
+      return false;
+    }
+    const auto path = directory / files::lockOutputFile;
+    if (output.empty()) {
+      return unlink(path.c_str()) == 0 || errno == ENOENT;
+    }
+    return g_file_set_contents_full(
+        path.c_str(), output.data(), static_cast<gssize>(output.size()), G_FILE_SET_CONTENTS_CONSISTENT, 0644, nullptr
+    );
+  }
+
   bool Shared::writePointer(const std::filesystem::path& directory, uid_t owner, GVariant* pointer) {
     if (!trustedDirectory(directory, owner)) {
       return false;
@@ -268,8 +278,8 @@ namespace greeter {
         &it, "(&s&sbiiiiidi)", &name, &monitor, &enabled, &x, &y, &width, &height, &refresh, &scale, &transform
     )) {
       if (!*name
-          || !valid(name)
-          || !valid(monitor)
+          || !files::validText(name)
+          || !files::validText(monitor)
           || !seen.insert(name).second
           || x < -65536
           || x > 65536
@@ -329,7 +339,7 @@ namespace greeter {
     const auto file = directory / filename;
     // Drop account-specific extras before a handover. Routine wallpaper updates leave them alone.
     if (!data || resetExtras) {
-      for (const auto* extra : {layoutFile, pointerFile}) {
+      for (const auto* extra : {layoutFile, pointerFile, files::lockOutputFile}) {
         if (unlink((directory / extra).c_str()) != 0 && errno != ENOENT) {
           return false;
         }

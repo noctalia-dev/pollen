@@ -36,6 +36,7 @@ stdenv.mkDerivation {
       ../../VERSION
       ../../meson.build
       ../../meson.options
+      ../../brand/logo
       ../../toolkit
       ../../protocols/ipc
       ../../protocols/wayland
@@ -88,6 +89,7 @@ stdenv.mkDerivation {
   '';
   postInstall = ''
     substituteInPlace "$out/share/wayland-sessions/umbriel.desktop" \
+      --replace-fail 'Icon=umbriel' "Icon=$out/share/icons/hicolor/scalable/apps/umbriel.svg" \
       --replace-fail 'Exec=start-umbriel' "Exec=$out/bin/start-umbriel"
     wrapProgram "$out/bin/umbriel" --prefix PATH : "${lib.makeBinPath [ xwayland ]}"
   '';

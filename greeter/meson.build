@@ -41,7 +41,7 @@ executable('pollen-login',
   'src/manager/terminal.cpp', 'src/manager/handoff.cpp',
   'src/manager/main.cpp', 'src/manager/authorization.cpp', 'src/manager/worker.cpp', 'src/manager/session.cpp',
   'src/login/config_file.cpp', 'src/login/sessions.cpp', 'src/auth/pam_conversation.cpp',
-  include_directories: [_greeter_inc, include_directories('../toolkit')],
+  include_directories: [_greeter_inc, include_directories('../toolkit', '../protocols')],
   dependencies: [greeter_pam_dep, dependency('glib-2.0'), _greeter_toml],
   cpp_args: pollen_cpp_args + _login_pam_args + [
     '-DPOLLEN_LOGIN_BINDIR="' + _greeter_bin + '"',

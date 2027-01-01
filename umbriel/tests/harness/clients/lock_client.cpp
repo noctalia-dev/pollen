@@ -2,7 +2,7 @@
 // "locked" once the compositor confirms the lock. In the default mode, any line
 // on stdin unlocks the session and prints "unlocked", which is what lets a check
 // compare focus before and after a real lock cycle. The deferred mode accepts
-// "commit-first", "commit" and "unlock" commands. "finished" means the compositor
+// "commit-first", "commit-last", "commit" and "unlock" commands. "finished" means the compositor
 // refused or dropped the lock.
 // LOG_LOCK_INPUT also logs keyboard input received by the real lock surfaces.
 
@@ -13,13 +13,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <poll.h>
 #include <print>
 #include <string>
 #include <string_view>
 #include <sys/mman.h>
 #include <unistd.h>
-#include <vector>
 #include <wayland-client.h>
 
 namespace {
@@ -28,6 +28,7 @@ namespace {
   struct LockOutput {
     State* state = nullptr;
     wl_output* output = nullptr;
+    std::string name;
     wl_surface* surface = nullptr;
     ext_session_lock_surface_v1* lockSurface = nullptr;
     int width = 0;
@@ -43,7 +44,7 @@ namespace {
     wl_keyboard* keyboard = nullptr;
     ext_session_lock_manager_v1* manager = nullptr;
     ext_session_lock_v1* lock = nullptr;
-    std::vector<LockOutput> outputs;
+    std::deque<LockOutput> outputs;
     bool deferCommit = false;
     bool paintBuffers = true;
     bool configuredAnnounced = false;
@@ -126,9 +127,25 @@ namespace {
   }
   constexpr ext_session_lock_v1_listener kLockListener = {.locked = lockLocked, .finished = lockFinished};
 
+  constexpr wl_output_listener kOutputListener = {
+      .geometry = [](void*, wl_output*, int32_t, int32_t, int32_t, int32_t, int32_t, const char*, const char*,
+                     int32_t) {},
+      .mode = [](void*, wl_output*, uint32_t, int32_t, int32_t, int32_t) {},
+      .done = [](void*, wl_output*) {},
+      .scale = [](void*, wl_output*, int32_t) {},
+      .name = [](void* data, wl_output*, const char* name) { static_cast<LockOutput*>(data)->name = name; },
+      .description = [](void*, wl_output*, const char*) {},
+  };
+
   constexpr wl_keyboard_listener kKeyboardListener = {
       .keymap = [](void*, wl_keyboard*, uint32_t, int32_t fd, uint32_t) { close(fd); },
-      .enter = [](void*, wl_keyboard*, uint32_t, wl_surface*, wl_array*) { std::println("keyboard-enter"); },
+      .enter =
+          [](void*, wl_keyboard*, uint32_t, wl_surface* surface, wl_array*) {
+            const auto* entry = static_cast<LockOutput*>(wl_surface_get_user_data(surface));
+            std::println("keyboard-enter");
+            std::println("keyboard-output {}", entry->name);
+            std::fflush(stdout);
+          },
       .leave = [](void*, wl_keyboard*, uint32_t, wl_surface*) { std::println("keyboard-leave"); },
       .key =
           [](void*, wl_keyboard*, uint32_t, uint32_t, uint32_t key, uint32_t pressed) {
@@ -165,21 +182,22 @@ namespace {
           wl_registry_bind(registry, name, &ext_session_lock_manager_v1_interface, 1)
       );
     } else if (std::strcmp(interface, wl_output_interface.name) == 0) {
-      LockOutput entry;
+      auto& entry = state.outputs.emplace_back();
       entry.state = &state;
       entry.output =
-          static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, std::min(version, 3U)));
-      state.outputs.push_back(entry);
+          static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, std::min(version, 4U)));
+      wl_output_add_listener(entry.output, &kOutputListener, &entry);
     }
   }
   void registryRemove(void*, wl_registry*, uint32_t) {}
   constexpr wl_registry_listener kRegistryListener = {.global = registryGlobal, .global_remove = registryRemove};
 
   void handleDeferredCommand(State& state, std::string_view command) {
-    if (command == "commit-first") {
-      commitBuffer(state.outputs.front());
+    if (command == "commit-first" || command == "commit-last") {
+      const bool first = command == "commit-first";
+      commitBuffer(first ? state.outputs.front() : state.outputs.back());
       if (wl_display_roundtrip(state.display) >= 0) {
-        std::println("committed-first");
+        std::println("committed-{}", first ? "first" : "last");
         std::fflush(stdout);
       }
     } else if (command == "commit") {
@@ -291,6 +309,7 @@ int main(int argc, char** argv) {
   ext_session_lock_v1_add_listener(state.lock, &kLockListener, &state);
   for (LockOutput& entry : state.outputs) {
     entry.surface = wl_compositor_create_surface(state.compositor);
+    wl_surface_set_user_data(entry.surface, &entry);
     entry.lockSurface = ext_session_lock_v1_get_lock_surface(state.lock, entry.surface, entry.output);
     ext_session_lock_surface_v1_add_listener(entry.lockSurface, &kLockSurfaceListener, &entry);
   }

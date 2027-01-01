@@ -1,5 +1,6 @@
 [Desktop Entry]
 Name=Umbriel
+Icon=umbriel
 Comment=Umbriel Wayland Compositor
 Exec=start-umbriel
 Type=Application

@@ -12,12 +12,10 @@ struct ext_session_lock_surface_v1;
 struct WaylandOutput;
 class Box;
 class Image;
-class Label;
 class ScrollView;
 class RenderFramebuffer;
 
 namespace greeter {
-  struct Clock;
   struct Pixels;
   struct Wallpaper;
 
@@ -29,7 +27,6 @@ namespace greeter {
     void updateOutput(
         const WaylandOutput& output, const Wallpaper& wallpaper, pollen::desktop::ipc::appearance::Panel panel
     );
-    void updateClock(const Clock& clock);
     void wake();
     void resumeIfStalled();
     ScrollView& card() const { return *m_card; }
@@ -54,7 +51,5 @@ namespace greeter {
     Image* m_backdrop = nullptr;
     bool m_backdropDirty = false;
     ScrollView* m_card = nullptr;
-    Label* m_time = nullptr;
-    Label* m_date = nullptr;
   };
 } // namespace greeter

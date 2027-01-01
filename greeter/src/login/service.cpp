@@ -15,7 +15,7 @@ namespace {
   constexpr auto busName = "org.freedesktop.DBus";
 
   bool automaticUpdate(std::string_view method) {
-    return method == update || method == updateDisplays || method == updatePointer;
+    return method == update || method == updateDisplays || method == updatePointer || method == updateLockOutput;
   }
 
   std::optional<uid_t> caller(GDBusConnection* bus, const char* sender) {
@@ -141,6 +141,11 @@ namespace {
         || caller(bus, sender) != uid) {
       return State::Denied;
     }
+    if (method == updateLockOutput) {
+      const char* output;
+      g_variant_get(args, "(&s)", &output);
+      return Shared::writeLockOutput(greeter::sharedDirectory, 0, output) ? State::Mine : State::Failed;
+    }
     if (method == updatePointer) {
       g_autoptr(GVariant) pointer = g_variant_get_child_value(args, 0);
       return Shared::writePointer(greeter::sharedDirectory, 0, pointer) ? State::Mine : State::Failed;
@@ -197,8 +202,10 @@ int main() {
       "<method name='{}'><arg type='h' direction='in'/><arg type='u' direction='out'/></method>"
       "<method name='{}'><arg type='{}' direction='in'/><arg type='u' direction='out'/></method>"
       "<method name='{}'><arg type='{}' direction='in'/><arg type='u' direction='out'/></method>"
+      "<method name='{}'><arg type='s' direction='in'/><arg type='u' direction='out'/></method>"
       "</interface></node>",
-      service, status, enable, disable, update, updateDisplays, displaySignature, updatePointer, pointerSignature
+      service, status, enable, disable, update, updateDisplays, displaySignature, updatePointer, pointerSignature,
+      updateLockOutput
   );
   g_autoptr(GDBusNodeInfo) api = g_dbus_node_info_new_for_xml(xml.c_str(), nullptr);
   g_autoptr(GDBusConnection) bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, nullptr);

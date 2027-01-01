@@ -4,6 +4,7 @@
 #include "core/application_identity.h"
 #include "core/files/resource_paths.h"
 #include "i18n/i18n.h"
+#include "ipc/lock.h"
 #include "model/model.h"
 #include "model/setting_options.h"
 #include "pollen-desktop-ipc/bar.h"
@@ -434,6 +435,17 @@ namespace {
     const auto displays = settingOptions(m, setting("desktop_icons.output"), {});
     TEST_CHECK(displays.values.at(displays.selected).empty());
     TEST_CHECK(displays.labels.at(displays.selected) == optionLabel("Automatic"));
+
+    const auto& preferred = setting(lock::outputSetting);
+    m.setMonitors({{.name = "DP-2"}, {.name = "DP-1"}});
+    auto options = settingOptions(m, preferred, {});
+    TEST_CHECK((options.values == StringList{"", "DP-2", "DP-1"}));
+    TEST_CHECK(options.labels.at(options.selected) == optionLabel("Automatic"));
+    TEST_CHECK(m.set(preferred, std::string("DP-1")));
+    m.setMonitors({{.name = "DP-2"}});
+    options = settingOptions(m, preferred, {});
+    TEST_CHECK(options.values.at(options.selected) == "DP-1");
+    TEST_CHECK(m.set(preferred, std::string{}));
 
     const desktop::ipc::RecordingInputs inputs{{"mic.usb", "Desk microphone"}};
     const auto& microphone = setting("shell.recording.microphone_device");

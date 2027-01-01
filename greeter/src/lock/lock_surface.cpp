@@ -32,29 +32,13 @@ namespace greeter {
     m_background->addChild(
         ui::scrollView({
             .out = &m_card,
-            .viewportPaddingH = 24,
-            .viewportPaddingV = 20,
+            .viewportPaddingH = Style::spaceLg,
+            .viewportPaddingV = Style::spaceLg,
             .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
             .styleRadius = Style::radiusXl,
         })
     );
-    auto* content = m_card->content();
-    content->setAlign(FlexAlign::Stretch);
-    content->setGap(Style::spaceLg);
-    content->addChild(
-        ui::column(
-            {.align = FlexAlign::Stretch, .gap = Style::spaceXs},
-            ui::label(
-                {.out = &m_time,
-                 .font = {.size = 54, .weight = FontWeight::SemiBold, .features = "tnum"},
-                 .maxLines = 1,
-                 .textAlign = TextAlign::Center}
-            ),
-            ui::label(
-                {.out = &m_date, .font = {.size = Style::fontSizeTitle}, .maxLines = 2, .textAlign = TextAlign::Center}
-            )
-        )
-    );
+    m_card->content()->setAlign(FlexAlign::Stretch);
     setSceneRoot(m_background.get());
     setHoldFirstFrameForPendingContent(false);
     setPrepareFrameCallback([this](bool, bool) { layout(); });
@@ -108,16 +92,6 @@ namespace greeter {
     wake();
   }
 
-  void LockSurface::updateClock(const Clock& clock) {
-    const bool timeChanged = m_time->setText(clock.time);
-    const bool dateChanged = m_date->setText(clock.date);
-    if (timeChanged || dateChanged) {
-      // A powered-off output can keep a callback armed until its next visible commit.
-      discardPendingFrameCallback();
-      requestLayout();
-    }
-  }
-
   void LockSurface::wake() {
     discardPendingFrameCallback();
     renderTarget().damageState().invalidateAll();
@@ -169,24 +143,12 @@ namespace greeter {
     }
     m_image->layout(renderer);
 
+    const float scale = std::max(1.F, renderContext()->textScale());
+    const float available = std::max(1.F, w - 2 * Style::spaceLg);
+    const float cardWidth = std::min(available, std::round(384.F * scale));
     LayoutConstraints bounds;
-    const float preferredWidth = 372.0F * std::max(1.0F, renderContext()->textScale());
-    const float cardWidth = std::clamp(w - Style::spaceLg, 1.0F, std::round(preferredWidth));
     bounds.setExactWidth(cardWidth);
-    bounds.setMaxHeight(std::max(1.0F, h - Style::spaceLg));
-    if (resized || m_time->layoutDirty()) {
-      const float innerWidth = cardWidth - 2 * m_card->viewportPaddingH();
-      float clockSize = h < 440 ? 32.0F : 54.0F;
-      // Hinted glyph widths can round up after scaling, especially with a long AM/PM format.
-      while (clockSize > 16.0F) {
-        const float width = renderer.measureText(m_time->text(), m_time->font().sized(clockSize)).width;
-        if (width <= innerWidth || width <= 0.0F) {
-          break;
-        }
-        clockSize = std::clamp(std::floor(clockSize * innerWidth / width), 16.0F, clockSize - 1.0F);
-      }
-      m_time->setFontSize(clockSize);
-    }
+    bounds.setMaxHeight(std::max(1.F, h - Style::spaceLg));
     const auto size = m_card->measure(renderer, bounds);
     m_card->arrange(
         renderer, {std::floor((w - size.width) / 2), std::floor((h - size.height) / 2), size.width, size.height}
@@ -223,7 +185,7 @@ namespace greeter {
         && m_backdrop->height() == height) {
       return;
     }
-    // Render just the card crop at half resolution. Typing and clock ticks reuse the result.
+    // Render just the card crop at half resolution. Typing reuses the result.
     auto& backend = renderContext()->backend();
     const auto w = static_cast<std::uint32_t>(std::ceil(width / 2));
     const auto h = static_cast<std::uint32_t>(std::ceil(height / 2));

@@ -98,6 +98,7 @@ namespace pollen {
     void refresh(bool desktopOnly);
 
     ServiceJob m_loginPointer;
+    ServiceJob m_loginOutput;
     ConfigSyncHost m_host;
     umbriel::Store m_umbriel;
     desktop::Store m_desktop;

@@ -17,6 +17,7 @@
 #include "features/time/time_section.h"
 #include "features/users/users_page.h"
 #include "features/widgets/widgets_editor.h"
+#include "ipc/lock.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "ui/action_overlay.h"
@@ -526,7 +527,7 @@ namespace pollen {
     }
     switch (p.extra) {
     case PageExtra::Login:
-      m_login.build(content, refreshed);
+      m_login.build(content, refreshed, m_host.controls.settingRow(setting(lock::outputSetting)));
       return;
     case PageExtra::DisplayMap: {
       if (m_page.model.monitors().empty()) {

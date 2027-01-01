@@ -49,6 +49,11 @@ foreach _session_name, _session_dir : {
     install_tag: 'pollen-session',
   )
 endforeach
+install_data('../brand/logo/pollen-mark.svg',
+  rename: 'pollen.svg',
+  install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps',
+  install_tag: 'pollen-session',
+)
 install_data('umbriel.toml', install_dir: _session_data, install_tag: 'pollen-session')
 install_data('pollen-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal',

@@ -152,7 +152,7 @@ namespace pollen {
   }
 
   UmbrielFields Page::umbrielFields() const {
-    bool compositor = view == PageView::Keybinds, other = false;
+    bool compositor = view == PageView::Keybinds, other = extra == PageExtra::Login;
     for (const auto& field : settings()) {
       if (field.page == id) {
         if (field.usesUmbriel()) {

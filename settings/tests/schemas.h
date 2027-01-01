@@ -42,6 +42,7 @@ namespace pollen {
       {"path": "animation.duration_ms", "default": 250, "min": 1, "max": 10000},
       {"path": "animation.enabled", "default": true},
       {"path": "appearance.title_bar.buttons", "default": ["minimize", "maximize", "close"]},
+      {"path": "general.lock_output", "default": ""},
       {"path": "input.cursor.size", "default": 24, "min": 1, "max": 512},
       {"path": "input.mouse.scroll_factor.vertical", "min": 0.1, "max": 10.0},
       {"path": "input.mouse.sensitivity", "default": 0.0, "min": -1.0, "max": 1.0},

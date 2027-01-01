@@ -17,6 +17,7 @@ namespace pollen::login {
   inline constexpr auto disable = "Disable";
   inline constexpr auto update = "Update";
   inline constexpr auto updateDisplays = "UpdateDisplays";
+  inline constexpr auto updateLockOutput = "UpdateLockOutput";
   inline constexpr auto updatePointer = "UpdatePointer";
   // Default, link and text cursors. Each carries dimensions, hotspot and premultiplied ARGB pixels.
   inline constexpr auto pointerSignature = "a(uuuuay)";

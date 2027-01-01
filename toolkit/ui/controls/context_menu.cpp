@@ -18,6 +18,7 @@ namespace {
 
   constexpr float kMenuPadding = 6.0F;
   constexpr float kItemHeight = Style::controlHeightSm;
+  constexpr float kVisualSize = 20.F;
   constexpr float kSeparatorHeight = 10.0F;
   constexpr float kItemGap = 0.0F;
   constexpr float kCompactMenuPadding = 4.0F;
@@ -64,9 +65,11 @@ namespace {
     return static_cast<float>(entry.indentLevel) * Style::spaceMd * scale;
   }
 
-  // Horizontal space the entry's leading indicator dot / swatch strip occupies, including its
-  // trailing gap. The strip's metrics are font-derived, so this is layout-independent.
+  // Include the gap between the leading visual and the label.
   float leadingVisualSlot(const ContextMenuControlEntry& entry, float scale, float fontSize) {
+    if (entry.leadingVisual) {
+      return (kVisualSize + Style::spaceSm) * scale;
+    }
     if (!entry.swatchPreview.empty()) {
       ColorSwatchPreviewStrip strip;
       strip.setMetricsFromFontSize(fontSize);
@@ -473,7 +476,15 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       }
 
       const float leadingSlot = leadingVisualSlot(entry, scale, fontSize);
-      if (!entry.swatchPreview.empty()) {
+      if (entry.leadingVisual) {
+        const float size = kVisualSize * scale;
+        if (auto visual = entry.leadingVisual(renderer, size)) {
+          visual->setPosition(
+              leadingIconStart(entry, scale, toggleSlot) + glyphSlotWidth, std::round((rowHeight - size) * 0.5F)
+          );
+          row->addChild(std::move(visual));
+        }
+      } else if (!entry.swatchPreview.empty()) {
         auto strip = std::make_unique<ColorSwatchPreviewStrip>();
         strip->setMetricsFromFontSize(fontSize);
         strip->setPreview(entry.swatchPreview);

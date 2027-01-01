@@ -167,6 +167,17 @@ namespace {
       g_variant_builder_add(&rows, "(ssbiiiiidi)", second, "", FALSE, 0, 0, 0, 0, 0, 1.0, 0);
       return g_variant_ref_sink(g_variant_builder_end(&rows));
     };
+    using greeter::files::readLockOutput;
+    TEST_CHECK(!Shared::writeLockOutput(dir, owner + 1, "DP-1"));
+    TEST_CHECK(Shared::writeLockOutput(dir, owner, "DP-2"));
+    TEST_CHECK(readLockOutput(dir, owner + 1).empty());
+    TEST_CHECK(readLockOutput(dir, owner) == "DP-2");
+    fs::permissions(dir / greeter::files::lockOutputFile, fs::perms::group_write, fs::perm_options::add);
+    TEST_CHECK(readLockOutput(dir, owner).empty());
+    TEST_CHECK(Shared::writeLockOutput(dir, owner, "") && readLockOutput(dir, owner).empty());
+    TEST_CHECK(Shared::writeLockOutput(dir, owner, "DP-1"));
+    TEST_CHECK(!Shared::writeLockOutput(dir, owner, "DP-1\nDP-2"));
+    TEST_CHECK(!Shared::writeLockOutput(dir, owner, std::string(257, 'x')));
     const auto layout = dir / "outputs.toml";
     g_autoptr(GVariant) saved = displays(true, 1.25);
     g_autoptr(GVariant) disabled = displays(false, 1.25);
@@ -183,7 +194,10 @@ namespace {
     TEST_CHECK(contents.contains("refresh_mhz = 59940") && contents.contains("scale = 1.25"));
     TEST_CHECK(contents.contains("HDMI-A-1") && contents.contains("enabled = false"));
     TEST_CHECK(Shared::readPointer(dir, owner).size() == 3);
+    TEST_CHECK(readLockOutput(dir, owner) == "DP-1");
     TEST_CHECK(Shared::replace(dir, owner, bytes, true) && !fs::exists(layout));
+    TEST_CHECK(readLockOutput(dir, owner).empty());
+    TEST_CHECK(Shared::writeLockOutput(dir, owner, "DP-1"));
     TEST_CHECK(!fs::exists(dir / "pointer"));
     TEST_CHECK(Shared::writePointer(dir, owner, pointer));
     TEST_CHECK(Shared::writeDisplays(dir, owner, saved));
@@ -230,6 +244,7 @@ namespace {
     TEST_CHECK(!Shared::replace(dir, owner, bytes));
     fs::permissions(dir, fs::perms::owner_all);
     TEST_CHECK(Shared::replace(dir, owner, nullptr));
+    TEST_CHECK(readLockOutput(dir, owner).empty());
     TEST_CHECK(!fs::exists(dir / "pointer"));
     TEST_CHECK(!fs::exists(dir / "appearance") && !fs::exists(layout) && load().fontFamily.empty());
   }
@@ -357,6 +372,7 @@ namespace {
     auto found = greeter::discovery::scan(dirs, ::getuid());
     TEST_CHECK(found.size() == 1);
     TEST_CHECK(found[0].id == "chosen" && found[0].name == "Window Manager");
+    TEST_CHECK(found[0].icon == "wm");
     TEST_CHECK(
         found[0].cmd
         == std::vector<std::string>{
@@ -372,6 +388,7 @@ namespace {
     add(dirs[1] / "same-name.desktop", usable);
     found = greeter::discovery::scan(dirs, ::getuid());
     TEST_CHECK(found.size() == 2 && found[1].id == "same-name");
+    TEST_CHECK(found[1].icon.empty());
     TEST_CHECK(found[1].env == std::vector<std::string>{"XDG_SESSION_TYPE=wayland", "XDG_SESSION_DESKTOP=same-name"});
   }
 

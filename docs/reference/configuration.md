@@ -42,6 +42,7 @@ For older X11 applications, look for the keys starting with `xwayland`. Changes 
 | `autostart` | string array | `[]` | Shell commands started in list order at sign-in. [Startup & Session](../settings.md#start-applications-at-sign-in) saves installed apps as `gio launch` commands. |
 | `focus_on_activate` | bool | `false` | Let application activation requests focus and reveal their target. |
 | `honor_restored_maximize` | bool | `false` | Honor maximize requests an application makes while its window opens, until it acknowledges its opening layout. |
+| `lock_output` | string | `""` | Display connector or monitor identity for initial keyboard focus when locking. An empty or unavailable choice uses the first active display. |
 | `mod_key` | enum |  | Modifier represented by `Mod` in keybinds. |
 | `nvidia_sync_workaround` | bool | `true` | Wait for GPU completion on composed NVIDIA outputs without explicit synchronization. Applies on reload. |
 | `show_cheatsheet` | bool | `true` | Show the keybind cheatsheet when Umbriel starts. |

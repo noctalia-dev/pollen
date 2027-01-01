@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -38,6 +39,8 @@ struct ContextMenuControlEntry {
   // Optional leading visual (dropdown-style rows): a small color dot, or a palette swatch strip.
   std::optional<ColorSpec> indicatorColor = std::nullopt;
   ColorSwatchPreview swatchPreview{};
+  // Custom leading visual in a square slot. The factory receives the slot size in logical pixels.
+  std::function<std::unique_ptr<Node>(Renderer&, float)> leadingVisual = nullptr;
   // Optional leading glyph name from the shared glyph font.
   std::string glyph{}; // NOLINT(readability-redundant-member-init): lets designated initializers omit it.
   TextEllipsize ellipsize = TextEllipsize::End;

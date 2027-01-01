@@ -80,6 +80,7 @@ namespace umbriel {
       return;
     }
 
+    kLog.debug("lock keyboard focus output={}", output() != nullptr ? output()->name : "(none)");
     m_seat.enter(surface);
     m_outputs.presentationChanged();
   }
@@ -133,7 +134,7 @@ namespace umbriel {
 
   void LockSurface::handleMap() {
     m_mapped = true;
-    m_owner.surfaceMapped(*this);
+    m_owner.surfaceMapped();
   }
 
   void LockSurface::handleUnmap() {
@@ -208,7 +209,8 @@ namespace umbriel {
 
   bool SessionLock::locked() const { return !m_unlocked && m_phase == Phase::Locked; }
 
-  void SessionLock::start() {
+  void SessionLock::start(std::string preferredOutput) {
+    m_preferredOutput = std::move(preferredOutput);
     if (surfacesReady()) {
       beginPresenting(false);
       return;
@@ -384,12 +386,11 @@ namespace umbriel {
     destroyed();
   }
 
-  void SessionLock::surfaceMapped(LockSurface& surface) {
-    if (m_phase == Phase::WaitingForSurfaces && surfacesReady()) {
+  void SessionLock::surfaceMapped() {
+    if (m_phase != Phase::WaitingForSurfaces) {
+      focusMappedSurface();
+    } else if (surfacesReady()) {
       beginPresenting(false);
-    }
-    if (!m_unlocked && m_phase != Phase::WaitingForSurfaces) {
-      surface.focus();
     }
     m_hooks.visibilityChanged();
   }
@@ -467,12 +468,30 @@ namespace umbriel {
     if (m_unlocked) {
       return;
     }
-    const auto surface = std::ranges::find_if(m_surfaces, [this](const std::unique_ptr<LockSurface>& entry) {
-      DesktopOutput* output = DesktopOutput::from(entry->output());
-      return entry->mapped() && output != nullptr && outputActive(*output);
-    });
-    if (surface != m_surfaces.end()) {
-      (*surface)->focus();
+    const auto* preferred = m_preferredOutput.empty() ? nullptr : m_scene.outputs.named(m_preferredOutput);
+    LockSurface* target = nullptr;
+    // Use display order for Automatic, independently of the client's creation and map order.
+    for (const auto* output : m_scene.outputs.all()) {
+      if (!outputActive(*output)) {
+        continue;
+      }
+      const auto it = std::ranges::find_if(m_surfaces, [output](const auto& entry) {
+        return entry->mapped() && entry->output() == output->wlr();
+      });
+      if (it == m_surfaces.end()) {
+        continue;
+      }
+      // A late map or output change must not take focus away from a prompt already in use.
+      if ((*it)->surface() == m_session.seat.surface()) {
+        target = it->get();
+        break;
+      }
+      if (!target || output == preferred) {
+        target = it->get();
+      }
+    }
+    if (target) {
+      target->focus();
     } else {
       m_session.seat.clear();
       m_scene.outputs.presentationChanged();
