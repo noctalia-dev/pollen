@@ -20,12 +20,17 @@ reference: [Pollen, Umbriel, Luciole]
 
 Take a quick tour of Pollen or go straight to the task you want to do. This preview uses the current desktop controls. Some names may change.
 
+## Use separately
+
+- [Umbriel](umbriel.md "Run the Wayland compositor with your own shell.")
+- [Luciole](luciole.md "Use the file manager on another desktop.")
+
 ## Find your way around
 
 - [Take a tour](tour.md "Find your apps, quick controls and settings.")
 - [Open an app](apps.md "Search by name or pin a favorite.")
 - [Find a missing window](windows.md "Look across screens and workspaces.")
-- [Make the desktop yours](wallpaper.md "Match your desktop colors to a photo.")
+- [Change the wallpaper](wallpaper.md "Match your desktop colors to a photo.")
 - [Connect to Wi-Fi](network.md "Join a network or retry a failed connection.")
 - [Take a screenshot or record your screen](screenshots.md "Mark up a picture or save a video with desktop audio.")
 - [Find a file](find-files.md "Search folders or revisit recent files.")

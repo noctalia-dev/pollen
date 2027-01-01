@@ -19,7 +19,11 @@ Write the key combination on the left and the action on the right. In a desktop 
 "Mod+O" = "overview-toggle"
 ```
 
-To run a desktop command such as opening the launcher, spawn `pollen-msg`. Run `pollen-msg --help` to list the commands.
+To start a program, use `spawn` followed by its command. For example, `"Mod+E" = "spawn luciole"` opens Luciole.
+
+### Pollen Desktop commands
+
+If you run Pollen Desktop, use `pollen-msg` for desktop actions such as opening the launcher. Run `pollen-msg --help` to list the commands.
 
 ```toml
 [keybinds]
@@ -40,6 +44,8 @@ pollen-msg config-set theme.mode "'light'"
 `config-set` saves a persistent override, just like Settings. Its value is TOML, so the inner quotes around `light` are part of the value.
 
 For scripts, `pollen-msg` prints strings as plain text and other results as JSON. Commands with no result print nothing. Errors go to standard error and return a nonzero exit status.
+
+### Umbriel actions
 
 To see individual windows across workspaces, choose **Toggle overview** in the shortcut editor and turn on **Use spread overview** (`overview-toggle spread`). The same switch is available for **Open overview** (`overview-open spread`).
 

@@ -14,6 +14,8 @@
     <ul>
       <li><a href="/docs/tour/">Take a tour</a></li>
       <li><a href="/docs/">Docs</a></li>
+      <li><a href="/docs/umbriel/">Umbriel</a></li>
+      <li><a href="/docs/luciole/">Luciole</a></li>
     </ul>
   </nav>
   <nav aria-labelledby="footer-project">

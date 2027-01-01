@@ -205,14 +205,17 @@
     .layout { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 11.5rem; }
   }
   @media (max-width: 69rem) {
-    .layout { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); gap: var(--gap); }
+    .layout {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+      grid-template-rows: max-content 1fr;
+      row-gap: 0;
+    }
     .rail { display: none; }
     .mobile { display: block; grid-row: 1; grid-column: 2; border-bottom: 1px solid var(--line); }
     .mobile .menu { display: none; }
     .mobile > details > summary { display: flex; gap: .55rem; align-items: center; margin-block: .375rem; padding: .625rem .5rem; font-size: .875rem; }
     .mobile > details[open] { padding-bottom: 1rem; }
     .sidebar { grid-row: 1 / 3; }
-    .layout { row-gap: 0; }
     main { padding-top: 1.25rem; }
   }
   @media (max-width: 54rem) {
