@@ -40,6 +40,9 @@ int main(int argc, char* argv[]) {
   mallopt(M_ARENA_MAX, 2);
 #endif
   std::setlocale(LC_ALL, "");
+  // Keep "." as the decimal separator process-wide: C number parsing and formatting, in Luau and other libraries,
+  // otherwise follows the user's locale.
+  std::setlocale(LC_NUMERIC, "C");
   configureSharedLibrary();
 
   if (argc > 1) {
