@@ -11,6 +11,9 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 class NotificationManager;
 class ConfigService;
@@ -38,8 +41,15 @@ private:
   void doUpdate(Renderer& renderer) override;
   std::optional<ColorSpec> iconTint() const;
   void clearAllNotifications();
+  void finishClearAll(bool refreshPanel);
   void removeNotificationEntry(uint32_t id);
   void removeGroupEntries(const std::string& key);
+  void requestItemRemoval(const NotificationDisplayItem& item);
+  void applyRemoval(const NotificationDisplayItem& item);
+  void commitRemovals(std::vector<NotificationDisplayItem> items, bool refreshPanel);
+  std::vector<NotificationDisplayItem> takePendingRemovals();
+  void finishPendingRemovals(bool refreshPanel);
+  void onRowExitFinished(std::uint64_t key);
   void toggleDoNotDisturb();
   void toggleNotificationExpanded(uint32_t id);
   void toggleGroupExpanded(const std::string& key);
@@ -67,4 +77,8 @@ private:
   Button* m_dndButton = nullptr;
   Segmented* m_filter = nullptr;
   AnimationManager::Id m_fade = 0;
+  AnimationManager::Id m_clearAllAnim = 0;
+  std::unordered_map<std::uint64_t, NotificationDisplayItem> m_pendingRemovals;
+  std::unordered_set<std::uint64_t> m_activeExits;
+  bool m_clearingAll = false;
 };

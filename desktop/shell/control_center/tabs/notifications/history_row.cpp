@@ -5,6 +5,7 @@
 #include "icons/icon_resolver.h"
 #include "notification/notification_display_name.h"
 #include "notification/notification_manager.h"
+#include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "shell/control_center/tab.h"
@@ -389,6 +390,63 @@ NotificationHistoryRow::NotificationHistoryRow(float scale, float fillOpacity)
           .color = colorSpecFromRole(ColorRole::OnTertiaryContainer),
       })
   ));
+}
+
+void NotificationHistoryRow::startExit(std::uint64_t key, std::function<void()> onFinished) {
+  resetExit();
+  auto* animations = animationManager();
+  if (animations == nullptr) {
+    if (onFinished) {
+      onFinished();
+    }
+    return;
+  }
+
+  m_exitActive = true;
+  m_exitKey = key;
+  m_exitFinished = std::move(onFinished);
+  setHitTestVisible(false);
+
+  const float distance = std::max(width(), 120.0F * m_scale);
+  m_exitAnimId = animations->animate(
+      0.0F, 1.0F, static_cast<float>(Style::animNormal), Easing::EaseInOutQuad,
+      [this, distance](float progress) {
+        setTranslate(distance * progress, 0.0F);
+        setOpacity(1.0F - progress);
+        PanelManager::instance().requestRedraw();
+      },
+      [this] {
+        m_exitAnimId = 0;
+        if (auto finished = std::move(m_exitFinished)) {
+          finished();
+        }
+      },
+      this
+  );
+  PanelManager::instance().requestFrameTick();
+}
+
+void NotificationHistoryRow::finishExit() {
+  auto finished = std::move(m_exitFinished);
+  resetExit();
+  if (finished) {
+    finished();
+  }
+}
+
+void NotificationHistoryRow::resetExit() {
+  if (m_exitAnimId != 0) {
+    if (auto* animations = animationManager(); animations != nullptr) {
+      animations->cancel(m_exitAnimId);
+    }
+    m_exitAnimId = 0;
+  }
+  m_exitActive = false;
+  m_exitKey = 0;
+  m_exitFinished = nullptr;
+  setTranslate(0.0F, 0.0F);
+  setOpacity(1.0F);
+  setHitTestVisible(true);
 }
 
 void NotificationHistoryRow::bind(

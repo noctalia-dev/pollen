@@ -31,6 +31,13 @@ public:
 
   void setFillOpacity(float fillOpacity) { m_fillOpacity = fillOpacity; }
 
+  [[nodiscard]] bool isExiting() const noexcept { return m_exitActive; }
+  [[nodiscard]] std::uint64_t exitKey() const noexcept { return m_exitKey; }
+  void startExit(std::uint64_t key, std::function<void()> onFinished);
+  // Cancels a live exit, restores the row, and reports completion.
+  void finishExit();
+  void resetExit();
+
   void bind(
       Renderer& renderer, const NotificationDisplayItem& item, const NotificationHistoryEntry& entry, float width,
       bool expanded, bool showHistoryActions, IconResolver& iconResolver, std::optional<ColorSpec> iconTint,
@@ -67,4 +74,8 @@ private:
   ImageKind m_imageKind = ImageKind::None;
   std::uint64_t m_rawImageKey = 0;
   Renderer* m_renderer = nullptr;
+  std::uint32_t m_exitAnimId = 0;
+  std::uint64_t m_exitKey = 0;
+  std::function<void()> m_exitFinished;
+  bool m_exitActive = false;
 };
