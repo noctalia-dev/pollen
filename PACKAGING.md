@@ -23,6 +23,8 @@ sudo dnf install git just meson gcc-c++ dbus-daemon \
   libqalculate-devel libarchive-devel xz-devel libacl-devel
 ```
 
+To run Pollen, also install `xdg-desktop-portal-gtk`. Without it, apps can't take screenshots through the portal.
+
 ## Meson
 
 Build once from the repository root and stage each package separately.
@@ -129,6 +131,10 @@ sharing. Include the Umbriel share picker and enable PipeWire for
 screen sharing. For file dialogs, Pollen prefers Luciole and falls
 back to `xdg-desktop-portal-gtk`. Include the portal definition and
 D-Bus service of the file picker you ship.
+
+Require `xdg-desktop-portal-gtk` even when you ship Luciole. It shows the
+permission dialog for the Screenshot portal, which is unavailable without it,
+and handles notifications, links and printing for sandboxed apps.
 
 ## Greeter
 

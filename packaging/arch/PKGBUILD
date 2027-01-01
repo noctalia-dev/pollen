@@ -23,7 +23,7 @@ depends=(
   'libwireplumber' 'libxcb' 'libxcrypt' 'libxcursor' 'libxkbcommon' 'libxml2' 'md4c' 'mesa'
   'pam' 'pango' 'pipewire' 'pixman' 'polkit' 'sdbus-cpp' 'shared-mime-info' 'systemd-libs'
   'tomlplusplus' 'ttf-font' 'udisks2' 'wayland' 'wireplumber' 'wlroots0.20' 'xcb-util-wm'
-  'xdg-desktop-portal' 'xorg-xwayland' 'xz'
+  'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'xorg-xwayland' 'xz'
 )
 makedepends=('git' 'meson' 'nlohmann-json' 'stb' 'wayland-protocols')
 optdepends=(
