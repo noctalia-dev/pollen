@@ -61,6 +61,8 @@ std::optional<LogLevel> parseLogLevel(std::string_view value);
 LogLevel currentLogLevel();
 void setLogLevel(LogLevel level);
 void initLogLevelFromEnvironment();
+// Where initLogFile() writes. Empty when neither XDG_CACHE_HOME nor HOME is usable.
+std::string logFilePath();
 void initLogFile();
 void initLogFile(std::string_view run);
 // Retrieve complete lines for one launch, including lines in the rotated file.

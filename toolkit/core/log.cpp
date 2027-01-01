@@ -43,17 +43,6 @@ namespace {
     std::string_view text() const noexcept { return capped ? std::string_view(storage) : original; }
   };
 
-  std::string logPath() {
-    const auto& name = applicationIdentity().name;
-    if (const char* cache = std::getenv("XDG_CACHE_HOME"); cache && *cache == '/') {
-      return std::string(cache) + "/" + name + "/" + name + ".log";
-    }
-    if (const char* home = std::getenv("HOME"); home && *home == '/') {
-      return std::string(home) + "/.cache/" + name + "/" + name + ".log";
-    }
-    return {};
-  }
-
   std::string runPrefix(std::string_view run) { return run.empty() ? std::string{} : std::format("[{}] ", run); }
 
   const char* levelTagAnsi(LogLevel level) {
@@ -313,10 +302,21 @@ std::optional<LogLevel> parseLogLevel(std::string_view value) {
   return std::nullopt;
 }
 
+std::string logFilePath() {
+  const auto& name = applicationIdentity().name;
+  if (const char* cache = std::getenv("XDG_CACHE_HOME"); cache && *cache == '/') {
+    return std::string(cache) + "/" + name + "/" + name + ".log";
+  }
+  if (const char* home = std::getenv("HOME"); home && *home == '/') {
+    return std::string(home) + "/.cache/" + name + "/" + name + ".log";
+  }
+  return {};
+}
+
 void initLogFile() { initLogFile({}); }
 
 void initLogFile(std::string_view run) {
-  const auto path = logPath();
+  const auto path = logFilePath();
   if (path.empty()) {
     return;
   }
@@ -350,7 +350,7 @@ void initLogFile(std::string_view run) {
 }
 
 std::string recentLogLines(std::string_view run, std::size_t maxBytes) {
-  const auto path = logPath();
+  const auto path = logFilePath();
   if (run.empty() || !maxBytes || path.empty()) {
     return {};
   }

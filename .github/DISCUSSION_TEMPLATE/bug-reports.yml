@@ -78,9 +78,10 @@ body:
     attributes:
       label: Logs
       description: |
-        Check logs for personal information before you paste them. Attach large ones as a file.
+        Check logs for personal information before you paste them. Attach large ones as a file. If you set `XDG_CACHE_HOME`, look there instead of `~/.cache`.
 
         - Desktop: `~/.cache/pollen-desktop/pollen-desktop.log`. After a crash or freeze, run `pollen-session --reports`.
+        - Settings: `~/.cache/pollen-settings/pollen-settings.log`
         - Umbriel: `~/.cache/umbriel/umbriel.log`
         - Luciole: `~/.cache/luciole/luciole.log`
         - Login screen: `sudo journalctl -b -u pollen-login.service`

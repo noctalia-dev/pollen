@@ -10,6 +10,10 @@
 #include <chrono>
 #include <glib.h>
 #include <semaphore>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <thread>
+#include <unistd.h>
 
 using namespace pollen;
 using namespace std::chrono_literals;
@@ -65,6 +69,7 @@ int main() {
   loadSchemas();
   serviceState();
   MockDesktopServer server;
+  TEST_CHECK(g_setenv("XDG_CACHE_HOME", "/custom/cache", true));
   // Never reach the user's own session.
   TEST_CHECK(g_setenv("POLLEN_DESKTOP_SOCKET", server.socketPath.c_str(), true));
   TEST_CHECK(g_setenv("UMBRIEL_SOCKET", (server.dir / "missing").c_str(), true));
@@ -97,6 +102,37 @@ int main() {
   server.rejectTemplates = true;
   sync.start();
   TEST_CHECK(sync.canEditDesktop() && sync.umbrielFailed() && model.builtinTemplates.empty());
+
+  // An Umbriel from before these commands needs an update, not a look at the log.
+  const auto umbrielProblem = [&] { return sync.problems().front(); };
+  TEST_CHECK(
+      umbrielProblem().message
+      == i18n::tr("settings.window.load-failed", "path", "/custom/cache/pollen-settings/pollen-settings.log")
+  );
+  {
+    const int listener = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    sockaddr_un address{.sun_family = AF_UNIX};
+    g_strlcpy(address.sun_path, (server.dir / "missing").c_str(), sizeof(address.sun_path));
+    TEST_CHECK(bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0 && listen(listener, 1) == 0);
+    std::jthread old([listener] {
+      const int client = accept(listener, nullptr, nullptr);
+      char request[256];
+      TEST_CHECK(read(client, request, sizeof(request)) > 0);
+      constexpr std::string_view reply = "{\"err\":\"unknown command: config-dump\"}\n";
+      TEST_CHECK(send(client, reply.data(), reply.size(), MSG_NOSIGNAL) == static_cast<ssize_t>(reply.size()));
+      close(client);
+    });
+    umbrielProblem().retry();
+    old.join();
+    close(listener);
+    unlink(address.sun_path);
+  }
+  TEST_CHECK(umbrielProblem().message == i18n::tr("settings.window.umbriel-outdated"));
+  umbrielProblem().retry();
+  TEST_CHECK(
+      umbrielProblem().message
+      == i18n::tr("settings.window.load-failed", "path", "/custom/cache/pollen-settings/pollen-settings.log")
+  );
 
   // A snapshot read before a save is older than the saved value.
   sync.refresh();

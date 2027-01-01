@@ -231,6 +231,9 @@ namespace pollen {
         logWarn("Umbriel saved the pointer settings but application synchronization failed: {}", synced.error());
       }
     }
+    if (!desktop) {
+      m_umbrielOutdated = !result && result.error().contains("unknown command: config-");
+    }
     const bool retry = failure.has_value();
     if (!result) {
       logError("{} settings: {}", desktop ? "Desktop" : "Umbriel", result.error());
@@ -274,7 +277,9 @@ namespace pollen {
       auto valid = SettingsState::validateScratchpads(m_host.model.keybinds, m_host.model.collections);
       add(Backend::Umbriel, Operation::Save, valid ? i18n::tr("settings.window.save-failed") : valid.error());
     } else if (m_umbrielFailure) {
-      add(Backend::Umbriel, Operation::Load, i18n::tr("settings.window.load-failed"));
+      add(Backend::Umbriel, Operation::Load,
+          m_umbrielOutdated ? i18n::tr("settings.window.umbriel-outdated")
+                            : i18n::tr("settings.window.load-failed", "path", logFilePath()));
     } else if (!m_umbriel.writable()) {
       // ${HOME} because shared systemd units expand it per user, but expand neither ~ nor ${VAR:-default}.
       result.push_back(

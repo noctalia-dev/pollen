@@ -103,6 +103,7 @@ namespace pollen {
     umbriel::Store m_umbriel;
     desktop::Store m_desktop;
     std::optional<Operation> m_desktopFailure, m_umbrielFailure;
+    bool m_umbrielOutdated = false; // The running Umbriel lacks the commands that describe its settings.
     desktop::ipc::Subscription m_events;
     desktop::ipc::RecordingInputs m_recordingInputs;
     desktop::ipc::gtk::Catalog m_gtkThemes;

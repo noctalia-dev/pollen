@@ -181,6 +181,8 @@ int main(int argc, char** argv) {
         )) {
       return 0;
     }
+    initLogFile();
+    initLogLevelFromEnvironment();
     i18n::Service::instance().init();
     setUiStrings({
         .keyName = keyNameLabel,
