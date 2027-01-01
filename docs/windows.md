@@ -4,8 +4,8 @@ order: 2
 icon: window
 label: Find and move windows
 references:
-  Window switcher: reference/workspaces.md#overview-switcher
-  Overview: reference/workspaces.md#overview
+  Window switcher: reference/umbriel/workspaces.md#overview-switcher
+  Overview: reference/umbriel/workspaces.md#overview
 ---
 
 # Find and move windows
@@ -37,3 +37,5 @@ You can [look across screens in the overview](overview.md), [group windows in ta
 Drag the title bar to move a window. If the title bar is off the screen, hold **Super** and drag inside the window instead. You can use the same gesture to bring a window across to another display.
 
 If neighboring windows move too, you may be using a tiled layout. [Compare window layouts](layouts.md) to see how they share the screen.
+
+To open an app in the same place every time, [set a window rule](window-rules.md).

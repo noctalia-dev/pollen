@@ -4,8 +4,8 @@ order: 4
 icon: chart
 label: Find large files
 references:
-  Scan limit: reference/luciole.md#browser.disk_usage_limit
-  Folder sizes: reference/luciole.md#browser.calculate_folder_sizes
+  Scan limit: reference/luciole/README.md#browser.disk_usage_limit
+  Folder sizes: reference/luciole/README.md#browser.calculate_folder_sizes
 ---
 
 # Find out what’s using disk space

@@ -1,12 +1,11 @@
 ---
-section: Pollen
+section: Pollen Desktop
 config: pollen
 order: 3
 icon: book
-label: Panels and launcher
 ---
 
-# Panels, launcher and clipboard
+# Panels and launcher
 
 The launcher, clipboard, Control Center, session menu, wallpaper picker and workspace layout panel share placement controls. For clipboard history, see the [shell table](shell.md#shell).
 
@@ -133,7 +132,7 @@ on_pick = "kitty ssh {item}"
 | `home_left` | string array | Below | Left column of Home, from top to bottom. |
 | `home_right` | string array | Below | Right column of Home, from top to bottom. |
 
-The default [Home layout](../controls.md#customize-home) is:
+The default [Home layout](../../controls.md#customize-home) is:
 
 ```toml
 [control_center]
@@ -181,6 +180,7 @@ In **Now Playing**, open the player menu in the top right to pin a specific app 
 | `border` | bool | `true` | Outline around popup cards. |
 | `border_color` | color | `"outline_variant"` | Outline color as a palette name or hex value. |
 | `border_width` | float | `1.0` | Outline width in logical pixels (`0` to `6`). |
+| `enabled` | bool | `true` | Turn on-screen indicators on or off. |
 | `follow_focused_output` | bool | `false` | Show each popup on the focused output and keep it there until it hides. Ignores `monitors`. |
 | `hide_delay_ms` | int | `1400` | Time after each show before the popup starts hiding (`250` to `10000`). |
 | `monitors` | string array | `[]` | Displays that show the OSD, by connector name or a whole word from the description, make, model or serial number. The OSD appears on every display if the list is empty or none are connected. |

@@ -4,9 +4,9 @@ order: 8
 icon: folder
 label: Open and save dialogs
 references:
-  Starting folder: reference/luciole.md#browser.chooser_start_folder
-  View: reference/luciole.md#browser.chooser_view_mode
-  Preview: reference/luciole.md#browser.chooser_show_preview
+  Starting folder: reference/luciole/README.md#browser.chooser_start_folder
+  View: reference/luciole/README.md#browser.chooser_view_mode
+  Preview: reference/luciole/README.md#browser.chooser_show_preview
 ---
 
 # Choose a file from another app

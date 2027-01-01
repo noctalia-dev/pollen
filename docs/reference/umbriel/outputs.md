@@ -3,12 +3,11 @@ section: Umbriel
 config: umbriel
 order: 4
 icon: monitor
-label: Displays
 ---
 
-# Displays and scaling
+# Displays
 
-Give each screen its own table. Use the connector or monitor name for `<name>`, for example `[output.DP-1]`. For brightness and Night Light, see [Pollen’s display controls](devices.md#brightness).
+Give each screen its own table. Use the connector or monitor name for `<name>`, for example `[output.DP-1]`. For brightness and Night Light, see [Pollen’s display controls](../pollen/devices.md#brightness).
 
 ## `[output.<name>]`
 
@@ -28,9 +27,10 @@ scale = 1.25
 | `direct_scanout` | bool | `true` | Allow eligible fullscreen buffers to bypass composition. |
 | `enabled` | bool | `true` | Turn the monitor on or off. |
 | `focus_at_startup` | bool | `false` | Move the mouse cursor to this monitor on startup. |
-| `hdr` | enum | `"off"` | HDR activation policy. |
+| `hdr` | enum | `"off"` | When to use HDR: `off`, `on`, `auto` for HDR content or `fullscreen` for fullscreen windows. |
 | `layout.mode` | enum |  | Use `stacking`, `scrolling`, `dwindle` or `master` on this display. |
 | `layout.scrolling.default_extent_fraction` | float |  | Initial scrolling-column extent on this output, 0.1 to 4.0. |
+| `layout.scrolling.underfull_strip_align` | enum |  | Align a strip narrower than this display `left`, `right`, `top`, `bottom` or `center`. |
 | `min_workspaces` | int | `1` | Minimum count for a dynamic output. |
 | `mode` | string |  | Resolution and optional refresh rate, such as `"2560x1440@165"`, or a mode keyword. |
 | `position` | int array |  | Top-left position in logical coordinates. |
@@ -41,10 +41,10 @@ scale = 1.25
 | `sdr_transfer` | enum | `"gamma22"` | Apply the `gamma22` or `srgb` curve to untagged SDR content on an HDR display. |
 | `sdr_white` | float | `203.0` | SDR reference white in cd/m² while HDR is active, from 80 to 1000. |
 | `tearing` | bool | `false` | Allow eligible fullscreen windows to use asynchronous page flips. |
-| `transform` | enum |  | Rotation or reflection. |
-| `vrr` | enum | `"disabled"` | Variable refresh rate. Choose `disabled`, `always` or `fullscreen`. |
-| `workspace_axis` | enum | `"vertical"` | Workspace arrangement axis. |
-| `workspaces` | int or string array | `"dynamic"` | A fixed count, a list of workspace names or `"dynamic"`. |
+| `transform` | enum |  | Rotate with `normal`, `90`, `180` or `270`, or mirror first with `flipped`, `flipped-90`, `flipped-180` or `flipped-270`. |
+| `vrr` | enum | `"disabled"` | Variable refresh rate. Choose `disabled`, `always`, `fullscreen` or `fullscreen_any` to also count fullscreen windows on hidden workspaces. |
+| `workspace_axis` | enum | `"vertical"` | Arrange workspaces along a `vertical` or `horizontal` axis. |
+| `workspaces` | int or string array | `"dynamic"` | A fixed count, a list of workspace names, `"dynamic"` or `"global"` to give every workspace a name shared across displays. |
 
 ## Arrange workspaces
 

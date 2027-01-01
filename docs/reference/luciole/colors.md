@@ -3,16 +3,16 @@ section: Luciole
 config: luciole-colors
 order: 3
 icon: palette
-label: File manager colors
+label: Colors
 ---
 
-# File manager colors
+# Luciole colors
 
-Luciole reads its palette from `colors.toml`. The `luciole` [desktop template](appearance.md#theme-templates) writes this same file and replaces your changes, so turn that template off to keep a palette of your own.
+Luciole reads its palette from `colors.toml`. The `luciole` [desktop template](../pollen/appearance.md#theme-templates) writes this same file and replaces your changes, so turn that template off to keep a palette of your own.
 
 ## Choose a palette
 
-Use **Settings → Appearance → Theme** in Luciole to choose a color scheme. To set the choice by hand, change `color_scheme` in [Luciole’s preferences](luciole.md#browser).
+Use **Settings → Appearance → Theme** in Luciole to choose a color scheme. To set the choice by hand, change `color_scheme` in [Luciole’s preferences](README.md#browser).
 
 | Color scheme | Table in `colors.toml` |
 | --- | --- |
@@ -53,4 +53,4 @@ Each table uses the same color names. Pair a background with its text color so y
 | `tertiary` | color |  | Tertiary accent. |
 | `tertiary_container` | color |  | Background for controls in the `tertiary` color family. |
 
-Use the same names under `[light]` and `[dark]` for the other color schemes. [Change the scheme in Luciole](../file-settings.md).
+Use the same names under `[light]` and `[dark]` for the other color schemes. [Change the scheme in Luciole](../../file-settings.md).

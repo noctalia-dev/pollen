@@ -4,9 +4,9 @@ order: 6
 icon: layers
 label: See all windows
 references:
-  Workspace overview: reference/workspaces.md#overview
-  Window overview: reference/workspaces.md#overview-spread
-  Touchpad gestures: reference/input.md#touchpad-gestures
+  Workspace overview: reference/umbriel/workspaces.md#overview
+  Window overview: reference/umbriel/workspaces.md#overview-spread
+  Touchpad gestures: reference/umbriel/input.md#touchpad-gestures
 ---
 
 # See all your windows at once

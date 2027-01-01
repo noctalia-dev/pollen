@@ -1,14 +1,13 @@
 ---
-section: Pollen
+section: Pollen Desktop
 config: pollen
 order: 10
 icon: book
-label: Idle and session menu
 ---
 
-# Idle actions and session menu
+# Idle, session menu and lock screen
 
-Pollen runs the idle timers. These settings apply to your session. To choose when to lock the screen and when to turn it off, see [Battery and sleep](../power.md).
+Pollen runs the idle timers. These settings apply to your session. To choose when to lock the screen and when to turn it off, see [Battery and sleep](../../power.md).
 
 ## `[idle]`
 

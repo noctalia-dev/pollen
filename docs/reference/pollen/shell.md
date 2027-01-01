@@ -1,14 +1,14 @@
 ---
-section: Pollen
+section: Pollen Desktop
 config: pollen
 order: 2
 icon: book
-label: Desktop and shortcuts
+label: General
 ---
 
-# Desktop, accessibility and shortcuts
+# General settings
 
-These settings apply across the desktop. For a larger interface, start with [text size and motion](../reading.md).
+These settings apply across the desktop. For a larger interface, start with [text size and motion](../../reading.md).
 
 ## `[include]`
 
@@ -77,7 +77,7 @@ Choosing an icon theme in **Appearance** also sets the account preference for co
 
 ## `[shell.font]`
 
-In **Settings → Look & Feel → Appearance**, select the interface or monospace font to search installed families and preview them. **Text size** sets the base size for both. Bar and widget overrides stay local.
+`size` sets the base size for both fonts. Bars and widgets can override it for themselves.
 
 With no family selected, Pollen uses the account's explicit `font-name` and `monospace-font-name` preferences in `org.gnome.desktop.interface`. For the interface font it also checks `gtk-font-name` in GTK 3 and then GTK 4 `settings.ini`. Otherwise it uses the fontconfig defaults. Pollen takes only the family from these preferences.
 
@@ -99,7 +99,7 @@ Pollen sends the current interface font, size and icon theme to Umbriel. With XS
 
 ## `[shell.material]`
 
-Open **Settings → Bars & Panels** and look under **Shared appearance** to adjust **Background opacity** and other appearance settings for all bars, the screen frame and attached panels. Floating panels have [separate controls](panels.md#shell-panel) under **Panels**. Widget colors and backgrounds stay separate.
+These keys style all bars, the screen frame and attached panels together. Floating panels have [their own keys](panels.md#shell-panel), and so do widget colors and backgrounds.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -169,7 +169,7 @@ thickness = 0
 
 ## `[keybinds]`
 
-These shortcuts work with [desktop icons](desktop.md#desktopicons), panels and the screenshot tool. Umbriel handles [global shortcuts and hot corners](shortcuts.md).
+These shortcuts work with [desktop icons](desktop.md#desktopicons), panels and the screenshot tool. Umbriel handles [global shortcuts and hot corners](../umbriel/shortcuts.md).
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

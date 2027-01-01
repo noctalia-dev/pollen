@@ -1,11 +1,11 @@
 ---
 section: Personalize
-order: 6
+order: 7
 icon: cloud
 label: Weather and location
 references:
-  Forecast: reference/devices.md#weather
-  Location: reference/devices.md#location
+  Forecast: reference/pollen/devices.md#weather
+  Location: reference/pollen/devices.md#location
 ---
 
 # Show local weather and set day and night times
@@ -15,7 +15,7 @@ Your location gives the forecast a city and tells Night Light and the automatic 
 ## See the forecast
 
 1. Open **Settings → System → Location & Weather**. Enter your city in **Address**, or turn on **Auto-locate (IP)** to estimate your location from your internet connection.
-2. Under **Weather**, turn on the forecast. Under **Units**, choose Celsius or Fahrenheit.
+2. Under **Weather**, turn on the forecast and choose a **Temperature unit**.
 3. Select the weather row on **Control Center → Home**. Switch between **Daily** for each day’s high (↑) and low (↓) and **Hourly** for the chance of precipitation.
 
 Select **Feels like**, **Wind**, **Humidity** or **UV index** to see the next few hours. Wind arrows point in the direction the air moves. Select the same reading again to return to the daylight arc and moon phase.
@@ -24,7 +24,7 @@ The daylight arc tracks the time between sunrise and sunset. The Moon display es
 
 To keep the temperature in view, [add Weather to the bar](bar.md).
 
-If you see the wrong city, switch off automatic location and enter the city and region yourself. To keep the forecast but hide the place name, turn off **Show location**.
+If you see the wrong city, switch off automatic location and enter the city and region yourself. To keep the forecast but hide the place name, set [`show_location`](reference/pollen/shell.md#shell.show_location) to `false` in your configuration file.
 
 ## Choose your own times
 

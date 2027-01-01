@@ -4,9 +4,9 @@ order: 7
 icon: settings
 label: Customize Luciole
 references:
-  Preferences: reference/luciole.md#browser
-  Shortcuts: reference/luciole-shortcuts.md#browser-keybinds
-  Colors: reference/luciole-colors.md#colors
+  Preferences: reference/luciole/README.md#browser
+  Shortcuts: reference/luciole/shortcuts.md#browser-keybinds
+  Colors: reference/luciole/colors.md#colors
 ---
 
 # Change file manager settings

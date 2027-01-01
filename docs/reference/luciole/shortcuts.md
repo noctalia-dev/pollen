@@ -3,12 +3,12 @@ section: Luciole
 config: luciole
 order: 2
 icon: keyboard
-label: File manager shortcuts
+label: Shortcuts
 ---
 
-# File manager shortcuts
+# Luciole shortcuts
 
-Press **F1** in Luciole to see the current shortcuts. To change one in the window, go to **Settings → Keybinds**. [Desktop shortcuts](shortcuts.md) apply across apps.
+Press **F1** in Luciole to see the current shortcuts. To change one in the window, go to **Settings → Keybinds**. [Desktop shortcuts](../umbriel/shortcuts.md) apply across apps.
 
 ## `[browser.keybinds]`
 

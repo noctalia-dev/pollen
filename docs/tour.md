@@ -4,7 +4,7 @@ order: 2
 icon: rocket
 label: Take a tour
 references:
-  Desktop settings: reference/README.md
+  Desktop settings: reference/pollen/README.md
 ---
 
 # Take a tour of the desktop
@@ -29,7 +29,7 @@ Right-click an empty part of the top bar to open [Control Center](controls.md). 
 
 Right-click an empty part of the desktop to [change the wallpaper](wallpaper.md) or choose **Edit Mode** to arrange [desktop widgets](widgets.md) and [bar widgets](bar.md). The same menu opens **Display Settings** for your monitors and **System Settings** for the full app.
 
-Choose **Show Desktop Icons** in the same menu to see files and folders from your Desktop folder. Double-click an icon to open it. To change the icon size or choose a display, open **Settings → Desktop → Icons & widgets**.
+Choose **Show Desktop Icons** in the same menu to see files and folders from your Desktop folder. Double-click an icon to open it. You can also [group icons and add shortcuts](desktop-icons.md).
 
 ## Change a setting
 

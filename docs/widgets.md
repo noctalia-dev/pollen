@@ -4,8 +4,8 @@ order: 5
 icon: layout
 label: Add desktop widgets
 references:
-  Desktop widgets: reference/desktop.md#desktopwidgets
-  Grid: reference/desktop.md#desktopwidgets-grid
+  Desktop widgets: reference/pollen/desktop.md#desktopwidgets
+  Grid: reference/pollen/desktop.md#desktopwidgets-grid
 ---
 
 # Put a clock or calendar on the desktop

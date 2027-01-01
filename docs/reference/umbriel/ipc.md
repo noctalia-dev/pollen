@@ -91,7 +91,7 @@ Programs run an [action](actions.md) with a typed request instead of the words p
 | `<anchor> <x> <y> [--window <window-id>]` | `anchor`: string; `x`, `y`: integers; optional `window`: string |
 | `<delta-x> <delta-y> [--window <window-id>]` | `dx`, `dy`: integers; optional `window`: string |
 
-`umbriel msg screenshot-output DP-1` sends `{"cmd":"action","action":"screenshot-output","output":"DP-1"}`. Adding `--pipe '<command>'` sets the optional `pipe` field. The reply acknowledges the request. Encoding and delivery run asynchronously. For `screenshot-region`, standalone Umbriel waits for confirmation by default. Pollen Desktop follows [its own settings](activity.md#shell-screenshot) unless you use `--pipe`. Enter uses the requested destinations. Space does the same unless it is the region modifier. Without `--pipe`, Ctrl+C copies the region to the clipboard only. Set `screenshot.confirm_region` in standalone Umbriel to `false` to capture on mouse release. While one image is encoding, Umbriel accepts one more capture. Further requests return an error while a selection is pending or open, or while an image is queued.
+`umbriel msg screenshot-output DP-1` sends `{"cmd":"action","action":"screenshot-output","output":"DP-1"}`. Adding `--pipe '<command>'` sets the optional `pipe` field. The reply acknowledges the request. Encoding and delivery run asynchronously. For `screenshot-region`, standalone Umbriel waits for confirmation by default. Pollen Desktop follows [its own settings](../pollen/activity.md#shell-screenshot) unless you use `--pipe`. Enter uses the requested destinations. Space does the same unless it is the region modifier. Without `--pipe`, Ctrl+C copies the region to the clipboard only. Set `screenshot.confirm_region` in standalone Umbriel to `false` to capture on mouse release. While one image is encoding, Umbriel accepts one more capture. Further requests return an error while a selection is pending or open, or while an image is queued.
 
 `workspace-move-to-output` requires a `destination` string (connector, monitor identity, or `current`). Optional `workspace` and `output` fields select the source as in `workspace-switch`, without `create` or `pull`; `output` requires a position `workspace`.
 
@@ -111,7 +111,7 @@ Programs run an [action](actions.md) with a typed request instead of the words p
 {"cmd":"action","action":"session-quit","skip_confirmation":true}
 ```
 
-Window entries include IDs, application identity, the `sandbox_engine` of the client's Wayland security context (empty outside one), process ID, geometry, output, workspace, and scratchpad membership. X11 windows report the process ID they publish as `_NET_WM_PID`, or `-1` when they publish none. A member of a [tab group](../window-tabs.md) reports `tabbed`, its place among the group's tabs as `tab_index` (from 0, `-1` outside a group), and `tab_hidden` while its group shows another tab; the plain listing marks it `tab` instead of `tile`.
+Window entries include IDs, application identity, the `sandbox_engine` of the client's Wayland security context (empty outside one), process ID, geometry, output, workspace, and scratchpad membership. X11 windows report the process ID they publish as `_NET_WM_PID`, or `-1` when they publish none. A member of a [tab group](../../window-tabs.md) reports `tabbed`, its place among the group's tabs as `tab_index` (from 0, `-1` outside a group), and `tab_hidden` while its group shows another tab; the plain listing marks it `tab` instead of `tile`.
 
 `{"cmd":"focused-window"}` answers with the focused window's listing entry: the window the window actions act on. The seat's focused window wins (for a modal dialog, the dialog itself; for a visible scratchpad window holding the keyboard, that window); while a layer surface or the overview holds the keyboard, the answer falls back to the pointer output's active workspace's remembered focus; and the reply is `{"err": "no focused window"}` while a scratchpad owns the seat with no window focused, or when nothing is focused. The entry is exactly a `windows` entry for that window; its `focused` member stays the workspace-local remembered focus and does not select which window the query answers about.
 
@@ -171,7 +171,7 @@ Inspection never picks, compiles, or binds an effect. Use `effects`, not `output
 
 `input-capture-permissions` lists remembered grants with `id`, `application`, `capabilities`, and `persist_mode`. Application identifiers can be empty and are not verified display names. The reply never contains restore credentials.
 
-`input-capture-revoke <id>` forgets a grant and stops its live capture sessions. `input-capture-revoke all` forgets every grant. Revoking an already forgotten valid ID succeeds. A state-write error is reported even though matching live capture sessions are stopped. See [Input capture](portal.md#input-capture) for approval lifetimes and the state file location.
+`input-capture-revoke <id>` forgets a grant and stops its live capture sessions. `input-capture-revoke all` forgets every grant. Revoking an already forgotten valid ID succeeds. A state-write error is reported even though matching live capture sessions are stopped. See [Input capture](../portal/README.md#input-capture) for approval lifetimes and the state file location.
 
 ## Global shortcuts
 
@@ -197,7 +197,7 @@ Multiple live sessions or remembered grants can contain the same shortcut ID. Se
 
 `global-shortcuts-edit <application> <id> <chord> [<id> <chord> ...]` requests review of changes to one application's previously approved shortcuts. An empty chord clears an assignment. The request only opens a confirmation; it does not change bindings before approval. A stale or cancelled review leaves bindings unchanged. Overrides configured in TOML cannot be edited through this command.
 
-See [Global shortcuts](configuration.md#globalshortcuts-app-id) for chord overrides and [Global shortcut approval](portal.md#global-shortcut-approval) for permission handling.
+See [Global shortcuts](README.md#globalshortcuts-app-id) for chord overrides and [Global shortcut approval](../portal/README.md#global-shortcut-approval) for permission handling.
 
 ## Event stream
 
@@ -251,7 +251,7 @@ The `screencast` event carries a monotonically increasing serial and one of six 
 {"event":"screencast","data":{"serial":17,"kind":"clear"}}
 ```
 
-Every command advances the serial, even when it selects the same source or mode again. The [share picker](portal.md#change-the-source) starts sharing the selected source immediately. Only shares that allow changes follow subsequent target actions.
+Every command advances the serial, even when it selects the same source or mode again. The [share picker](../portal/README.md#change-the-source) starts sharing the selected source immediately. Only shares that allow changes follow subsequent target actions.
 
 ### Theme payload
 
@@ -373,9 +373,9 @@ Declare matching uniforms in the screen shader. The compositor supplies only uni
 
 `umbriel config validate` checks a configuration and `umbriel config schema` lists the keys it accepts, both without a running compositor.
 
-`umbriel config-replace <path>` loads and watches a different configuration file in the running compositor. The path must be absolute. On success, the new file and its includes replace the previous watch set, and later reloads use the new file. A missing, unreadable, or invalid file returns an error and leaves the active configuration and watch set unchanged. Warnings do not reject a replacement. [Runtime overrides](configuration.md) stay applied over the new file.
+`umbriel config-replace <path>` loads and watches a different configuration file in the running compositor. The path must be absolute. On success, the new file and its includes replace the previous watch set, and later reloads use the new file. A missing, unreadable, or invalid file returns an error and leaves the active configuration and watch set unchanged. Warnings do not reject a replacement. [Runtime overrides](README.md) stay applied over the new file.
 
-`umbriel config set`, `config get`, and `config unset` manage [runtime overrides](configuration.md). Their requests are `{"cmd":"config-set","args":["<key>","<value>"]}`, `{"cmd":"config-get","args":["<key>"]}`, and `{"cmd":"config-unset","args":["<key>"]}` (or `["--all"]`).
+`umbriel config set`, `config get`, and `config unset` manage [runtime overrides](README.md). Their requests are `{"cmd":"config-set","args":["<key>","<value>"]}`, `{"cmd":"config-get","args":["<key>"]}`, and `{"cmd":"config-unset","args":["<key>"]}` (or `["--all"]`).
 
 `umbriel config dump` (`{"cmd":"config-dump"}`) returns `{"base": ..., "overrides": ..., "runtime_overrides": ..., "effective": ..., "overrides_path": ...}` so a client can inspect the resolved base configuration separately from persisted and runtime overrides. `base` and `effective` report every key, and each value in one form whatever spelling the file used: `new_exits_fullscreen = "all"` reports `["tiled", "floating", "pinned"]`. `overrides` and `runtime_overrides` hold the values as they were written.
 
@@ -416,7 +416,7 @@ Configured names (outputs, workspaces, scratchpads, submaps, effect presets and 
 
 ## Xwayland settings
 
-Use `umbriel xwayland-settings "Example Sans 11.25" "Example"` (`{"cmd":"xwayland-settings","args":["Example Sans 11.25","Example"]}`) to publish an interface font and icon theme to X11 applications through XSETTINGS. This requires [Xwayland and its XSETTINGS manager](configuration.md#general).
+Use `umbriel xwayland-settings "Example Sans 11.25" "Example"` (`{"cmd":"xwayland-settings","args":["Example Sans 11.25","Example"]}`) to publish an interface font and icon theme to X11 applications through XSETTINGS. This requires [Xwayland and its XSETTINGS manager](README.md#general).
 
 Each call replaces both names for the current compositor session. Use an empty string to remove either setting. The font is a Pango description with a size in points. Umbriel already accounts for output scale in the announced DPI. You can set these names before the first X11 application starts.
 

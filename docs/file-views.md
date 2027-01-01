@@ -4,8 +4,8 @@ order: 3
 icon: grid
 label: Change the folder view
 references:
-  Folder view: reference/luciole.md#browser.view_mode
-  Remember views: reference/luciole.md#browser.remember_folder_views
+  Folder view: reference/luciole/README.md#browser.view_mode
+  Remember views: reference/luciole/README.md#browser.remember_folder_views
 ---
 
 # Choose how a folder looks

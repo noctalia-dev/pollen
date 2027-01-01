@@ -4,11 +4,11 @@ order: 1
 icon: bar
 label: Arrange the bar
 references:
-  Bar placement: reference/bars.md#bar-name
-  Shared appearance: reference/shell.md#shell-material
-  Screen frame: reference/shell.md#shell.screen_frame.thickness
-  Widget options: reference/bar-widgets.md
-  Clocks: reference/bar-widgets.md#widget-clock
+  Bar placement: reference/pollen/bars.md#bar-name
+  Shared appearance: reference/pollen/shell.md#shell-material
+  Screen frame: reference/pollen/shell.md#shell.screen_frame.thickness
+  Widget options: reference/pollen/bar-widgets.md
+  Clocks: reference/pollen/bar-widgets.md#widget-clock
 ---
 
 # Arrange the bar

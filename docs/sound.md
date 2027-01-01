@@ -4,8 +4,8 @@ order: 3
 icon: volume
 label: Sound and microphone
 references:
-  Audio: reference/devices.md#audio
-  Volume widget: reference/bar-widgets.md#widget-volume
+  Audio: reference/pollen/devices.md#audio
+  Volume widget: reference/pollen/bar-widgets.md#widget-volume
 ---
 
 # Change the volume or microphone

@@ -3,10 +3,9 @@ section: Umbriel
 config: umbriel
 order: 5
 icon: keyboard
-label: Keyboard and touch
 ---
 
-# Keyboard, touchpad and touchscreens
+# Keyboard, touchpad and touch
 
 For global key combinations, see [shortcuts and hot corners](shortcuts.md). For mouse buttons and pointer speed, see [mouse and focus](pointer.md).
 
@@ -46,6 +45,19 @@ For global key combinations, see [shortcuts and hot corners](shortcuts.md). For 
 
 Use `[input.touchpad.gestures.three_finger]` and `[input.touchpad.gestures.four_finger]` to assign `up`, `down`, `left` and `right`. Choose `workspaces`, `overview`, `overview_spread` or `none` for each direction.
 
+| Direction | Three fingers | Four fingers |
+| --- | --- | --- |
+| `up` | `workspaces` | `overview` |
+| `down` | `workspaces` | `overview_spread` |
+| `left`, `right` | `workspaces` | `none` |
+
+Both tables also accept a pinch.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `pinch` | enum | `"none"` | Choose `zoom`, `overview`, `overview_spread` or `none`. |
+| `pinch_multiplier` | float | `1.0` | Zoom speed from 0 to 10. Values above 1 zoom faster and `0` holds the zoom still. |
+
 ## `[input.touch]`
 
 | Key | Type | Default | What it controls |
@@ -66,4 +78,18 @@ Use `[input.touchpad.gestures.three_finger]` and `[input.touchpad.gestures.four_
 
 ## `[[input.device]]`
 
-Use a separate entry for each device. Set `name` to the exact device name, including capital letters, shown by `libinput list-devices`.
+Use a separate entry for each device. Set `name` to the exact device name, including capital letters, shown by `libinput list-devices`. Anything you leave out follows the shared keyboard, touchpad or mouse settings.
+
+```toml
+[[input.device]]
+name = "Logitech MX Master 3"
+sensitivity = -0.3
+natural_scroll = true
+```
+
+| Devices | Keys |
+| --- | --- |
+| All | `name`, `enabled` |
+| Keyboards | `layout`, `variant`, `model`, `options`, `repeat_delay` (100 to 2000), `repeat_rate` (0 to 100) |
+| Pointers and touchpads | `accel_profile`, `sensitivity`, `left_handed`, `natural_scroll`, `scroll_method`, `scroll_button`, `scroll_button_lock` |
+| Touchpads | `tap`, `tap_and_drag`, `tap_button_map`, `drag_lock`, `click_method`, `disable_while_typing` |

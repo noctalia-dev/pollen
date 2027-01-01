@@ -3,12 +3,11 @@ section: Umbriel
 config: umbriel
 order: 2
 icon: layout
-label: Window layouts
 ---
 
 # Window layouts
 
-Choose the layout for new workspaces here. For exceptions, set the layout for a [display](outputs.md) or an [individual workspace](workspaces.md). [Compare layouts](../layouts.md) to see how each arranges windows.
+Choose the layout for new workspaces here. For exceptions, set the layout for a [display](outputs.md) or an [individual workspace](workspaces.md). [Compare layouts](../../layouts.md) to see how each arranges windows.
 
 A Pollen session starts with `mode = "stacking"`. If you have your own `umbriel/config.toml`, it replaces the session defaults and the values below apply.
 
@@ -20,7 +19,8 @@ A Pollen session starts with `mode = "stacking"`. If you have your own `umbriel/
 | `extent_presets` | float array | `[0.3333333, 0.5, 0.6666667]` | Sizes available when cycling through presets. Choose fractions from `0.1` to `4.0`. Only scrolling columns support values over `1.0`. |
 | `gap` | int | `8` | Gap between windows in logical pixels. |
 | `mode` | enum | `"scrolling"` | Default layout. Choose `stacking`, `scrolling`, `dwindle` or `master`. |
-| `new_exits_fullscreen` | enum or array | `[]` | Kinds of arriving window that make a fullscreen window on the workspace leave fullscreen. |
+| `new_exits_fullscreen` | enum or array | `[]` | Kinds of arriving window that make a fullscreen window on the workspace leave fullscreen: any of `tiled`, `floating` and `pinned`, or `all`. |
+| `new_floating_placement` | enum | `"center"` | Where a new floating window opens: `center`, at the `cursor`, at a `random` position or in the `remaining` free space. |
 
 ## `[layout.struts]`
 
@@ -41,6 +41,13 @@ A Pollen session starts with `mode = "stacking"`. If you have your own `umbriel/
 
 Choose what happens at each edge (`top`, `bottom`, `left`, `right`) and corner (`top_left`, `top_right`, `bottom_left`, `bottom_right`). For example, use `top = "maximize"` to fill the screen when dropping a window at the top.
 
+| Value | What it does |
+| --- | --- |
+| `region` | Fill the matching half or quarter. This is the default. |
+| `maximize` | Maximize within the layout’s gaps. |
+| `edges` | Maximize without gaps, struts or borders. |
+| `none` | Turn this zone off. |
+
 ## `[layout.scrolling]`
 
 | Key | Type | Default | What it controls |
@@ -50,6 +57,8 @@ Choose what happens at each edge (`top`, `bottom`, `left`, `right`) and corner (
 | `center_underfull_strip` | bool | `true` | Center a strip narrower than the viewport. |
 | `default_extent_fraction` | float |  | Initial column extent from 0.1 to 4.0 (above 1.0 spans several viewports). The packaged config uses `0.5`. |
 | `scroll_step` | int | `60` | Logical pixels the strip moves per `layout-scroll-*` action, 1 to 1000. Global only. Scrolling inside applications is unaffected. |
+| `title_bar_pan` | bool | `false` | Scroll the strip by dragging a title bar along it, instead of moving the window. Global only. |
+| `underfull_strip_align` | enum |  | Rest a strip narrower than the screen against the `left`, `right`, `top` or `bottom`, or in the `center`. Takes priority over `center_underfull_strip`. A side that does not lie along the strip centers it. |
 
 ## `[layout.dwindle]`
 

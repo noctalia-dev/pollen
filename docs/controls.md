@@ -4,7 +4,7 @@ order: 3
 icon: adjustments
 label: Control Center
 references:
-  Control Center: reference/panels.md#controlcenter
+  Control Center: reference/pollen/panels.md#controlcenter
 ---
 
 # Change a setting from Control Center
@@ -41,7 +41,7 @@ Click the battery percentage to open [Power](power.md). If your computer has no 
 
 Use the back arrow or your mouse’s **Back** and **Forward** buttons to revisit views. Right-click an empty part of the bar to return to **Home**. If you’re already on **Home**, right-clicking there closes Control Center. You can also press **Esc** or click outside the panel to close it.
 
-You can hide the tile labels, the session controls or the border around your picture under [`[control_center]`](reference/panels.md#controlcenter) in your configuration file.
+You can hide the tile labels, the session controls or the border around your picture under [`[control_center]`](reference/pollen/panels.md#controlcenter) in your configuration file.
 
 ## Find a tab quickly
 
@@ -49,4 +49,4 @@ Open the launcher, type **/pan** and start typing the tab name. For example, sea
 
 ## Check what the computer is doing
 
-On **Home**, **Up** shows how many hours and minutes your computer has been running. Click the row with CPU, RAM and GPU usage to open **System**. If the graphs are empty, check that `enabled` isn’t `false` under [`[system.monitor]`](reference/devices.md#system-monitor) in your configuration file.
+On **Home**, **Up** shows how many hours and minutes your computer has been running. Click the row with CPU, RAM and GPU usage to open **System**. If the graphs are empty, check that `enabled` isn’t `false` under [`[system.monitor]`](reference/pollen/devices.md#system-monitor) in your configuration file.

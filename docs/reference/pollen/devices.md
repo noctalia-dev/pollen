@@ -1,14 +1,13 @@
 ---
-section: Pollen
+section: Pollen Desktop
 config: pollen
 order: 9
 icon: book
-label: Devices and services
 ---
 
-# Devices, location and power
+# Devices and services
 
-Device options depend on what the computer and connected displays support. For quick changes, use [Control Center](../controls.md).
+Device options depend on what the computer and connected displays support. For quick changes, use [Control Center](../../controls.md).
 
 ## `[audio]`
 
@@ -43,7 +42,7 @@ Quote the device path, for example `[battery.device."/org/freedesktop/UPower/dev
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `preferred_adapter` | string | `""` | Bluetooth address of the [preferred adapter](../bluetooth.md#use-another-adapter), for example `20:21:22:23:24:25`. Empty selects the first available adapter. |
+| `preferred_adapter` | string | `""` | Bluetooth address of the [preferred adapter](../../bluetooth.md#use-another-adapter), for example `20:21:22:23:24:25`. Empty selects the first available adapter. |
 | `connect_when_enabled` | bool | `false` | Connect each paired, trusted device that is not connected when Bluetooth turns on, at startup, and after resume. |
 | `connection_notifications` | bool | `false` | Show a notification when a device connects or disconnects automatically. |
 

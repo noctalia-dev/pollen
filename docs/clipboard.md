@@ -4,8 +4,8 @@ order: 2
 icon: clipboard
 label: Paste an earlier copy
 references:
-  Clipboard history: reference/shell.md#shell.clipboard_enabled
-  Automatic paste: reference/shell.md#shell.clipboard_auto_paste
+  Clipboard history: reference/pollen/shell.md#shell.clipboard_enabled
+  Automatic paste: reference/pollen/shell.md#shell.clipboard_auto_paste
 ---
 
 # Paste something you copied earlier

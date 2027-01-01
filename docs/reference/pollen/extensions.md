@@ -1,14 +1,13 @@
 ---
-section: Pollen
+section: Pollen Desktop
 config: pollen
 order: 11
 icon: book
-label: Plugins and automation
 ---
 
-# Plugins and automation
+# Plugins and hooks
 
-To use a plugin, start with [Add a plugin](../plugins.md). This page covers plugin sources and commands that run when an event occurs.
+To use a plugin, start with [Add a plugin](../../plugins.md). This page covers plugin sources and commands that run when an event occurs.
 
 ## `[plugins]`
 
@@ -76,7 +75,7 @@ For bar widgets, the `text`, `icon` and `actions` capabilities default to `true`
 
 ## Control Center controls
 
-A plugin can offer several controls in the [Home layout editor](../controls.md#customize-home). Give each one a unique ID in `plugin.toml`. For example, this card adds a counter with a button:
+A plugin can offer several controls in the [Home layout editor](../../controls.md#customize-home). Give each one a unique ID in `plugin.toml`. For example, this card adds a counter with a button:
 
 ```toml
 [[control]]

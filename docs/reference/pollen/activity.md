@@ -1,14 +1,13 @@
 ---
-section: Pollen
+section: Pollen Desktop
 config: pollen
 order: 8
 icon: book
-label: Alerts and calendar
 ---
 
-# Notifications, screenshots, recordings and calendars
+# Notifications, capture and calendar
 
-Look up settings for [pop-ups](../notifications.md), [screenshots](../screenshots.md), [screen recordings](../screenshots.md#record-your-screen) and [events](../calendar.md).
+Look up settings for [pop-ups](../../notifications.md), [screenshots](../../screenshots.md), [screen recordings](../../screenshots.md#record-your-screen) and [events](../../calendar.md).
 
 ## `[notification]`
 
@@ -80,7 +79,7 @@ Look up settings for [pop-ups](../notifications.md), [screenshots](../screenshot
 
 ## `[shell.recording]`
 
-These settings apply when you [start a recording](../screenshots.md#record-your-screen). Umbriel’s share picker lets you choose the source each time.
+These settings apply when you [start a recording](../../screenshots.md#record-your-screen). Umbriel’s share picker lets you choose the source each time.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -97,7 +96,7 @@ These settings apply when you [start a recording](../screenshots.md#record-your-
 | `quality` | enum | `"very_high"` | Video quality preset. Choose `medium`, `high`, `very_high` or `ultra`. |
 | `record_desktop_audio` | bool | `true` | Capture the default audio output. |
 | `record_microphone` | bool | `false` | Capture the selected input. When desktop audio is on, both sources share a track. |
-| `replay_duration` | int | `30` | [Instant replay](../screenshots.md#save-an-instant-replay) length in seconds, from 5 to 3600. Longer clips use more RAM. |
+| `replay_duration` | int | `30` | [Instant replay](../../screenshots.md#save-an-instant-replay) length in seconds, from 5 to 3600. Longer clips use more RAM. |
 | `replay_filename_pattern` | string | `""` | Like `filename_pattern`, using the time each replay clip is saved. |
 | `show_cursor` | bool | `true` | Include the mouse pointer. |
 | `video_codec` | enum | `"h264"` | Choose `h264`, `hevc`, `av1`, `vp8` or `vp9`. VP8 requires MKV. With MP4, Pollen uses H.264 for a saved VP8 preference. GPU Screen Recorder may also use H.264 if the GPU lacks support for the selected codec. |
@@ -115,7 +114,7 @@ These settings apply when you [start a recording](../screenshots.md#record-your-
 
 ## `[calendar.account.<name>]`
 
-Use a unique ID with lowercase letters, digits and underscores for `<name>`. To [add an account](../calendar.md#connect-a-calendar) without editing a file, use **Settings → Accounts & Calendar**. Keep passwords out of this table. For CalDAV with a password file or client certificate, change the server and username in the file, not in Settings.
+Use a unique ID with lowercase letters, digits and underscores for `<name>`. To [add an account](../../calendar.md#connect-a-calendar) without editing a file, use **Settings → Accounts & Calendar**. Keep passwords out of this table. For CalDAV with a password file or client certificate, change the server and username in the file, not in Settings.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

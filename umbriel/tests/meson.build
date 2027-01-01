@@ -134,13 +134,13 @@ _umbriel_unit_tests = [
   ['completion', ['unit/completion.cpp'], [umbriel_core_dep]],
   ['ipc-commands', ['unit/ipc_commands.cpp'], [umbriel_core_dep]],
   ['config-resolve', ['unit/config_resolve.cpp'], []],
-  # Reads docs/reference/actions.md from the source tree: the doc's tables are generated from the same spec strings the CLI
-  # prints, so the compiled table and the page cannot drift apart unnoticed.
+  # Reads docs/reference/umbriel/actions.md from the source tree: the doc's tables are generated from the same spec
+  # strings the CLI prints, so the compiled table and the page cannot drift apart unnoticed.
   [
     'docs-actions',
     ['unit/docs_actions.cpp'],
     [],
-    ['-DUMBRIEL_DOCS_ACTIONS_MD="' + meson.project_source_root() / 'docs/reference/actions.md' + '"'],
+    ['-DUMBRIEL_DOCS_ACTIONS_MD="' + meson.project_source_root() / 'docs/reference/umbriel/actions.md' + '"'],
   ],
 ]
 

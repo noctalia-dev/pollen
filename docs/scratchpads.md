@@ -4,8 +4,8 @@ order: 9
 icon: layers
 label: Keep a window handy
 references:
-  Scratchpads: reference/workspaces.md#scratchpad
-  Window actions: reference/actions.md#scratchpad
+  Scratchpads: reference/umbriel/workspaces.md#scratchpad
+  Window actions: reference/umbriel/actions.md#scratchpad
 ---
 
 # Keep a window handy across workspaces
@@ -30,4 +30,4 @@ In **Settings → Windows & Workspaces → Scratchpads**, add a name for each ta
 
 Renaming a scratchpad updates its shortcuts and rules. If you remove one that’s still in use, Settings asks which remaining scratchpad should take them over. Removing the last one sends them back to the default scratchpad.
 
-See the [scratchpad reference](reference/workspaces.md#scratchpad) for the available options.
+See the [scratchpad reference](reference/umbriel/workspaces.md#scratchpad) for the available options.

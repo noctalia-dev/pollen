@@ -4,8 +4,8 @@ order: 1
 icon: screenshot
 label: Screenshots and recordings
 references:
-  Screenshots: reference/activity.md#shell-screenshot
-  Screen recording: reference/activity.md#shell-recording
+  Screenshots: reference/pollen/activity.md#shell-screenshot
+  Screen recording: reference/pollen/activity.md#shell-recording
 ---
 
 # Take a screenshot or record your screen
@@ -21,13 +21,13 @@ Capture just the part you want to share, a single display or the entire desktop.
 
 For a keyboard shortcut, choose an action under **Screenshots** in **Settings → Input & Shortcuts → Keyboard shortcuts**. The picture follows your settings in **Desktop → Screenshots**. Choose **Capture a region and annotate** or **Capture a display and annotate** to open the editor every time.
 
-With **Confirm region** on, press **Ctrl+C** to copy or **Ctrl+S** to save. **Enter** uses your usual destinations. **Space** does too unless you use it as the modifier. Enable **Skip editor on copy or save** to send the selection directly. These shortcuts leave any configured pipe command in place.
+With **Confirm region** on, press **Ctrl+C** to copy or **Ctrl+S** to save. **Enter** uses your usual destinations. **Space** does too unless you use it as the modifier. To send the selection directly, even with the editor on, set [`skip_annotate_on_copy_save`](reference/pollen/activity.md#shell.screenshot.skip_annotate_on_copy_save) in your configuration file. These shortcuts leave any configured pipe command in place.
 
 Under **Settings → Desktop → Screenshots → Capture area**, choose **Move and resize modifier** if you want to draw a new box even inside the previous one. Hold that key and left-drag to move the box. Right-drag with the key held in an outer third of the box to resize an edge or corner.
 
 These settings also apply to Umbriel’s own `screenshot-region`, `screenshot-output`, `screenshot-window` and `screenshot-all` actions while Pollen Desktop is running. Umbriel uses its own `[screenshot]` settings when it isn’t. An action with `--pipe` always goes straight to your command.
 
-Turn on `remember_last_region` in [Screenshots](reference/activity.md#shell-screenshot) to start with your last selection, even after pressing **Esc**. With no modifier configured, drag inside the box to move it or drag an edge to resize it.
+Turn on `remember_last_region` in [Screenshots](reference/pollen/activity.md#shell-screenshot) to start with your last selection, even after pressing **Esc**. With no modifier configured, drag inside the box to move it or drag an edge to resize it.
 
 Screen capture requires Umbriel with `umbriel-screen-capture-v1`. You can still open an existing image with `pollen-msg annotate <path>` without capture support.
 
@@ -62,7 +62,7 @@ Use the **Recorder** tile in Control Center or [add the Screen recorder widget](
 
 ![The share picker with tabs for screens, windows and a region. One screen is selected.](assets/portal-share-picker.webp)
 
-Apps that share your screen, such as video calls, open the same picker. You can [choose a preferred screen](reference/portal.md#screencast.default_monitor) without starting a share automatically. Press **Space** to select a card and **Enter** to share. If the app allows several sources, you can select cards across tabs.
+Apps that share your screen, such as video calls, open the same picker. You can [choose a preferred screen](reference/portal/README.md#screencast.default_monitor) without starting a share automatically. Press **Space** to select a card and **Enter** to share. If the app allows several sources, you can select cards across tabs.
 
 Click the saved recording notification or its **Open** button to play the video in your default player. Use **Show in folder** to find the file in your file manager. These actions also work for [instant replay clips](#save-an-instant-replay).
 
@@ -76,11 +76,11 @@ Turn on **Record microphone** to choose an input for screen recordings. **System
 
 If a selected microphone shows **Unavailable**, reconnect it, choose another input or turn off **Record microphone** before starting.
 
-Expand **Screen Recording** for [video and audio encoding settings](reference/activity.md#shell-recording). CPU encoding uses H.264. Switching back to GPU restores your selected video codec. Choose **Constant** for video editors that require a fixed frame rate.
+Expand **Screen Recording** for [video and audio encoding settings](reference/pollen/activity.md#shell-recording). CPU encoding uses H.264. Switching back to GPU restores your selected video codec. Choose **Constant** for video editors that require a fixed frame rate.
 
 Under **Saved videos**, turn on **Copy to clipboard** to paste each saved recording or replay clip as a file. **Recording filename** and **Replay filename** accept separate patterns such as `Talk %Y-%m-%d %H-%M-%S`. Leave out the folder and extension. Pollen adds a number if the name is taken. Leave either pattern blank to use the default.
 
-In **Settings → Input & Shortcuts → Keyboard shortcuts**, choose an action under **Screencasting**, such as **Start or stop screen recording** or **Pause or resume screen recording**. For [handwritten shortcuts](reference/shortcuts.md#keybinds), use `spawn pollen-msg recording-toggle` and `spawn pollen-msg recording-pause-toggle`.
+In **Settings → Input & Shortcuts → Keyboard shortcuts**, choose an action under **Screencasting**, such as **Start or stop screen recording** or **Pause or resume screen recording**. For [handwritten shortcuts](reference/umbriel/shortcuts.md#keybinds), use `spawn pollen-msg recording-toggle` and `spawn pollen-msg recording-pause-toggle`.
 
 To keep the bar clear when idle, turn on **Hide when inactive** in either widget’s settings. Start recording or replay from Control Center or a shortcut to bring that widget back.
 

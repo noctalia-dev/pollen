@@ -3,12 +3,11 @@ section: Umbriel
 config: umbriel
 order: 12
 icon: keyboard
-label: Actions
 ---
 
-# Actions for global shortcuts
+# Actions
 
-Use an action as the value of a [keyboard shortcut or hot corner](shortcuts.md). For example, `"Mod+Q" = "window-close"` under `[keybinds]` closes the active window. You can also run actions with `umbriel msg`. Use `umbriel msg --help` for the full list or see [IPC](umbriel-ipc.md#actions) to send actions from a program.
+Use an action as the value of a [keyboard shortcut or hot corner](shortcuts.md). For example, `"Mod+Q" = "window-close"` under `[keybinds]` closes the active window. You can also run actions with `umbriel msg`. Use `umbriel msg --help` for the full list or see [IPC](ipc.md#actions) to send actions from a program.
 
 ## Find the names to use
 
@@ -67,9 +66,9 @@ Named `set` and successful `cycle` create a runtime override and clear suppressi
 
 ## Screencasting
 
-In the [share picker](portal.md#change-the-source), select one screen or window and enable **Allow changing the source with Umbriel actions**. These actions change the source without interrupting the stream. Other shares stay fixed.
+In the [share picker](../portal/README.md#change-the-source), select one screen or window and enable **Allow changing the source with Umbriel actions**. These actions change the source without interrupting the stream. Other shares stay fixed.
 
-The first set or follow action during an active share opens an Umbriel confirmation panel. Enter, or repeat a target-changing action, to approve it. Any other key or pointer click dismisses the panel and cancels only that pending action. A later action asks again. Once approved, target changes are immediate until the share ends. Set [`screencast.disable_dynamic_confirmation`](configuration.md#screencast) to `true` to skip this protection.
+The first set or follow action during an active share opens an Umbriel confirmation panel. Enter, or repeat a target-changing action, to approve it. Any other key or pointer click dismisses the panel and cancels only that pending action. A later action asks again. Once approved, target changes are immediate until the share ends. Set [`screencast.disable_dynamic_confirmation`](README.md#screencast) to `true` to skip this protection.
 
 Changing a window stream to an output, or an output stream to a window, is supported. Follow mode lasts only for the active portal session. Be careful with window following because focusing a private window immediately shares it.
 
@@ -84,7 +83,7 @@ Changing a window stream to an output, or an output stream to a window, is suppo
 
 ## Screenshots
 
-While Pollen Desktop is running, these follow your [screenshot settings](../screenshots.md). `--pipe` sends the PNG to your command instead.
+While Pollen Desktop is running, these follow your [screenshot settings](../../screenshots.md). `--pipe` sends the PNG to your command instead.
 
 | Action | Meaning |
 | --- | --- |
@@ -111,7 +110,7 @@ Options apply to that screenshot only. Anything you leave out follows your setti
 | `--filename-pattern <pattern>`, `--append-mode-suffix` | Name the file | Error |
 | `--pipe-to-command`, `--pipe-command <command>` | Run the shell's screenshot command on the finished image | Error |
 
-The options marked **Error** need a desktop shell that supports them. Pollen Desktop uses version 1 of the screenshot interface, so it cannot receive version 2 options such as `--annotate`. For those options, use [Pollen’s screenshot controls](../screenshots.md) instead. Combine `--pipe` only with `--pick`, `--freeze-screen` or `--confirm-region`.
+The options marked **Error** need a desktop shell that supports them. Pollen Desktop uses version 1 of the screenshot interface, so it cannot receive version 2 options such as `--annotate`. For those options, use [Pollen’s screenshot controls](../../screenshots.md) instead. Combine `--pipe` only with `--pick`, `--freeze-screen` or `--confirm-region`.
 
 ## Focus
 
@@ -260,7 +259,7 @@ If there is no target in the requested direction, the plain directional actions 
 
 ## Scratchpad
 
-See [scratchpads](../scratchpads.md) to set up a named scratchpad and bring it to another display.
+See [scratchpads](../../scratchpads.md) to set up a named scratchpad and bring it to another display.
 
 | Action | Meaning |
 | --- | --- |

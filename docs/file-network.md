@@ -4,7 +4,7 @@ order: 5
 icon: monitor
 label: Connect to a server
 references:
-  Network in the sidebar: reference/luciole.md#browser.show_network
+  Network in the sidebar: reference/luciole/README.md#browser.show_network
 ---
 
 # Open a shared folder on the network

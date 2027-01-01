@@ -4,7 +4,7 @@ order: 2
 icon: bluetooth
 label: Pair a device
 references:
-  Bluetooth: reference/devices.md#bluetooth
+  Bluetooth: reference/pollen/devices.md#bluetooth
 ---
 
 # Connect a Bluetooth device

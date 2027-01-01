@@ -4,9 +4,9 @@ order: 6
 icon: book
 label: Solve common problems
 references:
-  Pollen files: reference/README.md#which-file-wins
-  Umbriel checks: reference/configuration.md#check-your-changes
-  Luciole files: reference/luciole.md#which-file-wins
+  Pollen files: reference/pollen/README.md#which-file-wins
+  Umbriel checks: reference/umbriel/README.md#check-your-changes
+  Luciole files: reference/luciole/README.md#which-file-wins
 ---
 
 # Solve common desktop problems
@@ -19,7 +19,11 @@ Look for the window in the [launcher](windows.md), then check [other workspaces]
 
 ## A shortcut works in one place but not another
 
-Click inside the window you want to control. A shortcut for a [desktop panel](shortcuts.md) may do something different in an app. In Luciole, press **F1** to see its active shortcuts. For shortcuts that work across the desktop, see [global shortcuts](reference/shortcuts.md).
+Click inside the window you want to control. A shortcut for a [desktop panel](shortcuts.md) may do something different in an app. In Luciole, press **F1** to see its active shortcuts. For shortcuts that work across the desktop, see [global shortcuts](reference/umbriel/shortcuts.md).
+
+## The bar or panels have stopped responding
+
+[Restart the desktop](recovery.md) without closing your apps.
 
 ## I’m missing a preview or a place in Luciole
 

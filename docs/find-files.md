@@ -4,8 +4,8 @@ order: 2
 icon: folder
 label: Find a file
 references:
-  Search as you type: reference/luciole.md#browser.typing_mode
-  Recent files: reference/luciole.md#browser.remember_recent
+  Search as you type: reference/luciole/README.md#browser.typing_mode
+  Recent files: reference/luciole/README.md#browser.remember_recent
 ---
 
 # Find a file by name or open it again

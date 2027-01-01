@@ -4,8 +4,8 @@ order: 5
 icon: columns
 label: Use tabs and split view
 references:
-  New tabs: reference/luciole.md#browser.switch_to_new_tab
-  Restore tabs: reference/luciole.md#browser.restore_last_window
+  New tabs: reference/luciole/README.md#browser.switch_to_new_tab
+  Restore tabs: reference/luciole/README.md#browser.restore_last_window
 ---
 
 # Open two folders side by side

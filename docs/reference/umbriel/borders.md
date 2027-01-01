@@ -3,12 +3,11 @@ section: Umbriel
 config: umbriel
 order: 8
 icon: palette
-label: Borders and colors
 ---
 
-# Window borders, colors and shadows
+# Borders, colors and shadows
 
-Pollen writes its [desktop colors](appearance.md#theme) to `pollen-theme.toml` in Umbriel’s configuration folder. The Pollen session loads them by default. If you have your own `config.toml`, include the file there. Colors you set in `config.toml` take priority.
+Pollen writes its [desktop colors](../pollen/appearance.md#theme) to `pollen-theme.toml` in Umbriel’s configuration folder. The Pollen session loads them by default. If you have your own `config.toml`, include the file there. Colors you set in `config.toml` take priority.
 
 ```toml
 [include.optional]
@@ -29,9 +28,9 @@ files = ["pollen-theme.toml"]
 
 ## `[appearance.blur]`
 
-In **Look & Feel → Motion & Effects**, turn on **Background blur** and choose **Show more**. Keep **Optimized blur** on to reuse a blurred wallpaper. To blur live windows behind just one app or panel, turn off **Optimize blur** in its [window or layer rule](rules.md) instead of turning it off everywhere.
+Keep `optimized` on to reuse a blurred copy of the wallpaper. To blur live windows behind just one app or panel, set `blur_optimized = false` in a [window or layer rule](rules.md).
 
-More passes spread the blur farther and cost more GPU time. Settings offers 1 to 4 passes. You can set 0 to 8 in `config.toml`. A pass count or radius of 0 disables blur.
+More passes spread the blur farther and cost more GPU time. A pass count or radius of 0 disables blur.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -39,6 +38,7 @@ More passes spread the blur farther and cost more GPU time. Settings offers 1 to
 | `client_requests` | bool | `true` | Default for honoring client blur requests. Window rules can override it. |
 | `contrast` | float | `0.9` | Contrast multiplier from 0.0 to 2.0. |
 | `enabled` | bool | `true` | Enable blur rendering. |
+| `include_title_bar` | bool | `false` | Blur the window and its translucent title bar together. Needs `optimized = false`. |
 | `noise` | float | `0.02` | Noise overlay from 0.0 to 1.0. |
 | `optimized` | bool | `true` | Share one cached background blur across surfaces on an output. |
 | `passes` | int | `2` | Blur passes from 0 to 8. |
@@ -47,7 +47,7 @@ More passes spread the blur farther and cost more GPU time. Settings offers 1 to
 
 ## `[appearance.shadow]`
 
-Windows, bars, floating panels and popups share one shadow style. In Settings, open Motion & Effects → Shadow to turn it on or off and set its softness. The color is `shadow` under `[colors]`. Individual desktop components can turn their shadows off, but cannot override the global off switch.
+Windows, bars, floating panels and popups share one shadow style. The color is `shadow` under `[colors]`. Individual desktop components can turn their shadows off, but cannot override the global off switch.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -85,4 +85,5 @@ Windows, bars, floating panels and popups share one shadow style. In Settings, o
 | --- | --- | --- | --- |
 | `background_tint` | color | `"#10101430"` | Tint over the desktop behind the overview. |
 | `badge` | color | `"#7aa3ffff"` | Shortcut badge color. |
+| `shadow` | color |  | Shadow around workspace previews. Follows `shadow` under `[colors]` when unset. |
 | `workspace_background` | color | `"#00000044"` | Background behind each workspace preview. |

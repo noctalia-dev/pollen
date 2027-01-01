@@ -1,11 +1,11 @@
 ---
 section: Personalize
-order: 7
+order: 8
 icon: puzzle
 label: Add a plugin
 references:
-  Plugins: reference/extensions.md#plugins
-  Sources: reference/extensions.md#plugins-source
+  Plugins: reference/pollen/extensions.md#plugins
+  Sources: reference/pollen/extensions.md#plugins-source
 ---
 
 # Add a plugin

@@ -58,7 +58,7 @@ def plan(paths, *, full=False, tag=""):
             root = path.partition("/")[0]
             if root in {"docs", "website", "brand"} or path == ".github/workflows/website.yml":
                 website = True
-            if path == "docs/reference/actions.md":
+            if path == "docs/reference/umbriel/actions.md":
                 tests.add("umbriel")
             if path.endswith(".md"):
                 continue

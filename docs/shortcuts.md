@@ -4,9 +4,9 @@ order: 5
 icon: keyboard
 label: Keyboard shortcuts
 references:
-  Desktop shortcuts: reference/shell.md#keybinds
-  Global shortcuts: reference/shortcuts.md#keybinds
-  File manager shortcuts: reference/luciole-shortcuts.md#browser-keybinds
+  Desktop shortcuts: reference/pollen/shell.md#keybinds
+  Global shortcuts: reference/umbriel/shortcuts.md#keybinds
+  File manager shortcuts: reference/luciole/shortcuts.md#browser-keybinds
 ---
 
 # Use the desktop from the keyboard
@@ -47,7 +47,7 @@ Click an icon or empty space on the display you want to use. The keyboard stays 
 | Paste onto the desktop | **Ctrl + V** |
 | Move the selection to Trash | **Delete** |
 
-Deleting a shortcut moves only the shortcut to Trash. See [Desktop icons](reference/desktop.md#desktopicons) for details.
+Deleting a shortcut moves only the shortcut to Trash. See [Desktop icons](desktop-icons.md) for details.
 
 ## Navigate a panel
 
@@ -61,3 +61,15 @@ Press **Tab** to move between controls. Use the arrow keys to move through a lis
 4. Press the new combination. To remove it, use the **×** beside it. Removing every combination for an action restores its default.
 
 Choose **Global** for shortcuts that work across apps, including those using **Super**. Each category shows up to three shortcuts. Choose **Show more** to see the rest, or filter by action, category or key to see all matches. A warning beside a category means some shortcuts share the same keys.
+
+If the keys you record are already in use in the same submap, Settings warns you and keeps your previous choice. You can use the same keys in another submap.
+
+To use a modifier tap, mouse button or scroll wheel, select the pencil button beside **Shortcut** and type it, for example `Mod+WheelUp`. Under **Advanced**, you can type commands instead of choosing actions, set a cooldown, choose a submap or allow the shortcut on the lock screen.
+
+To see individual windows across workspaces, choose **Toggle overview** and turn on **Use spread overview**. **Log out** asks for confirmation unless you turn off **Ask before logging out**.
+
+Select the reset arrow beside a shortcut to restore the original, or the one beside the page name to restore them all.
+
+## Use the corners of the screen
+
+Open **Settings → Input & Shortcuts → Gestures & Hot Corners** to choose what happens when you move the pointer into a corner, and how long to wait first.

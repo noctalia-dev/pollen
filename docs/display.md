@@ -4,8 +4,8 @@ order: 4
 icon: monitor
 label: Brightness and night light
 references:
-  Brightness: reference/devices.md#brightness
-  Night Light: reference/devices.md#nightlight
+  Brightness: reference/pollen/devices.md#brightness
+  Night Light: reference/pollen/devices.md#nightlight
 ---
 
 # Adjust brightness and night light
@@ -22,9 +22,9 @@ To turn a screen back on, click the gear in **Displays** to open **Settings → 
 
 ## Make the screen warmer at night
 
-1. Open **Settings → Location** and choose your city or [set your own schedule](weather.md#choose-your-own-times).
+1. Open **Settings → System → Location & Weather** and enter your city or [set your own schedule](weather.md#choose-your-own-times).
 2. In **Settings → Displays → Night Light & Color**, turn on **Night Light**. Lower **Night Temperature** for a warmer color.
-3. To see the effect during the day, turn on **Force Night Light**. Turn it off again to go back to the schedule.
+3. To see the effect during the day, turn on **Always use night temperature**. Turn it off again to go back to the schedule.
 
 The color normally changes gradually over the hour around sunrise and sunset. For accurate colors while editing a photo, switch Night Light off.
 

@@ -1,12 +1,11 @@
 ---
-section: Pollen
+section: Pollen Desktop
 config: pollen
 order: 5
 icon: book
-label: Bars
 ---
 
-# Bars and widget placement
+# Bars
 
 Give each bar its own name. Defining any bars in your files replaces the built-in layout. To keep both bars and change only the [dock](bar-widgets.md#widget-dock), set `[widget.dock]` without defining a bar.
 
@@ -44,7 +43,7 @@ For a single slim bar with the dock next to the workspace switcher, use this ins
 start = ["launcher", "wallpaper", "workspaces", "dock"]
 ```
 
-Use `pollen-msg bar-hide bottom`, `pollen-msg bar-show bottom` or `pollen-msg bar-toggle bottom` to change visibility for this session. For a lasting change, [edit the bar in Settings](../bar.md) or set `enabled` on a bar in your file.
+Use `pollen-msg bar-hide bottom`, `pollen-msg bar-show bottom` or `pollen-msg bar-toggle bottom` to change visibility for this session. For a lasting change, [edit the bar in Settings](../../bar.md) or set `enabled` on a bar in your file.
 
 ## `[bar]`
 

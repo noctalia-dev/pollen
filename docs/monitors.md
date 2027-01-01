@@ -4,8 +4,8 @@ order: 6
 icon: monitor
 label: Use a second screen
 references:
-  Displays: reference/outputs.md#output-name
-  Workspaces: reference/workspaces.md#workspace
+  Displays: reference/umbriel/outputs.md#output-name
+  Workspaces: reference/umbriel/workspaces.md#workspace
 ---
 
 # Work across two screens
@@ -30,7 +30,7 @@ The reset arrow beside **Displays** restores the layout from your Umbriel config
 
 Select a screen in **Settings → Displays** and look under **Display features**. **Direct scanout** lets compatible fullscreen apps send frames straight to the display, which can reduce GPU work.
 
-**Allow tearing** can reduce input lag, but you may see a horizontal split during motion. Turn it on for the display before requesting tearing in a [window rule](reference/rules.md#windowrule).
+**Allow tearing** can reduce input lag, but you may see a horizontal split during motion. Turn it on for the display before requesting tearing in a [window rule](reference/umbriel/rules.md#windowrule).
 
 ## Move a window
 

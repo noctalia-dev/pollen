@@ -1191,8 +1191,8 @@ UMBRIEL_TEST(usageNamesExactlyTheFlagsTheGrammarTakes) {
 }
 
 UMBRIEL_TEST(everySpecHasAOneLineSummary) {
-  // `umbriel msg --help` and docs/reference/actions.md print these verbatim in a table cell, so a missing, multi-line,
-  // or sentence-shaped summary shows up as broken output rather than a prose choice.
+  // `umbriel msg --help` and docs/reference/umbriel/actions.md print these verbatim in a table cell, so a missing,
+  // multi-line, or sentence-shaped summary shows up as broken output rather than a prose choice.
   for (const auto& spec : umbriel::actionSpecs()) {
     CHECK(!spec.summary.empty());
     CHECK(spec.summary.size() <= 60);

@@ -1,6 +1,6 @@
 ---
 section: Getting started
-order: 7
+order: 8
 label: Umbriel
 icon: layout
 ---
@@ -22,12 +22,12 @@ Edit `~/.config/umbriel/config.toml`. For example, to start new workspaces with 
 mode = "stacking"
 ```
 
-Run `umbriel config validate` to check the file. Umbriel applies most changes when you save. A standalone session ignores changes saved by Pollen Settings unless you explicitly [enable overrides](reference/configuration.md).
+Run `umbriel config validate` to check the file. Umbriel applies most changes when you save. A standalone session ignores changes saved by Pollen Settings unless you explicitly [enable overrides](reference/umbriel/README.md).
 
-- [Compare window layouts](reference/umbriel.md)
-- [Set keyboard shortcuts](reference/shortcuts.md#keybinds) and [look up actions](reference/actions.md)
-- [Start a shell or other apps at login](reference/configuration.md#general)
-- [Control Umbriel from a script](reference/umbriel-ipc.md)
+- [Compare window layouts](reference/umbriel/layouts.md)
+- [Set keyboard shortcuts](reference/umbriel/shortcuts.md#keybinds) and [look up actions](reference/umbriel/actions.md)
+- [Start a shell or other apps at login](reference/umbriel/README.md#general)
+- [Control Umbriel from a script](reference/umbriel/ipc.md)
 
 ## Older release
 

@@ -66,7 +66,7 @@ class ChangesTest(unittest.TestCase):
             jobs = plan([path])
             self.assertTrue(jobs["website"])
             self.assertFalse(jobs["native"] or jobs["lint"])
-        actions = plan(["docs/reference/actions.md"])
+        actions = plan(["docs/reference/umbriel/actions.md"])
         self.assertTrue(actions["website"])
         self.assertEqual(suites(actions), {"umbriel": "umbriel"})
         brand = plan(["brand/logo/pollen-mark.svg"])

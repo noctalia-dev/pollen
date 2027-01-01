@@ -4,8 +4,8 @@ order: 6
 icon: eye
 label: Preview and inspect files
 references:
-  Preview pane: reference/luciole.md#browser.show_preview
-  Thumbnails: reference/luciole.md#browser.thumbnail_policy
+  Preview pane: reference/luciole/README.md#browser.show_preview
+  Thumbnails: reference/luciole/README.md#browser.thumbnail_policy
 ---
 
 # Look inside a file before opening it

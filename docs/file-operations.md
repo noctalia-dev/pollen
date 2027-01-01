@@ -4,8 +4,8 @@ order: 1
 icon: clipboard
 label: Copy, move and rename
 references:
-  Drag and drop: reference/luciole.md#browser.drop_action
-  File operations button: reference/luciole.md#browser.operations_button
+  Drag and drop: reference/luciole/README.md#browser.drop_action
+  File operations button: reference/luciole/README.md#browser.operations_button
 ---
 
 # Copy, move and rename files

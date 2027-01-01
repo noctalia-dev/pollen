@@ -4,8 +4,8 @@ order: 3
 icon: palette
 label: Colors and dark mode
 references:
-  Theme: reference/appearance.md#theme
-  App templates: reference/appearance.md#theme-templates
+  Theme: reference/pollen/appearance.md#theme
+  App templates: reference/pollen/appearance.md#theme-templates
 ---
 
 # Change colors and switch to dark mode
@@ -28,13 +28,11 @@ For more choices, set **Palette source** to **Community** and pick one under **C
 
 ## Use your own palette
 
-Put your palette files in `~/.config/pollen/palettes`. Set **Palette source** to **Custom** and pick one under **Custom palette**.
+Put your [palette files](reference/pollen/appearance.md#theme) in `~/.config/pollen/palettes`. Set **Palette source** to **Custom** and pick one under **Custom palette**.
 
 ## Customize interaction colors
 
 Pollen uses the text color to highlight the item under the pointer. Selected items keep a tint of the primary color. A ring in the secondary color marks the keyboard target.
-
-Custom palettes use `"version": 3`. Pollen derives these highlights from `surface`, `on_surface` and `primary`. Files with `"version": 2` still load, and Pollen ignores their `hover` and `on_hover` values.
 
 ## Help apps match the desktop
 
@@ -42,15 +40,13 @@ Turn on **Sync app color scheme** to share your light or dark preference with ap
 
 Flatpak apps can read the preference through the [Settings portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html). Apps that listen for changes can switch immediately. Reopen other apps to pick up the change.
 
-The GTK portal reads the account’s high contrast preference independently of Pollen’s **High contrast** switch. Apps may use their own accent color.
+### GTK apps
 
 In **Settings → Look & Feel → App theming**, the **GTK theme** picker shows your account’s current theme until you choose one in Pollen. Light and dark themes appear separately. Changing the desktop color mode keeps your selection.
 
 This choice affects compatible apps on other desktops using the same account. Reset restores your previous preference unless another app changed it. The picker then follows your account again. Some apps need a restart. Libadwaita apps use their own style.
 
-If a GTK 3 Flatpak looks different, check whether its runtime has a [matching theme extension](https://docs.flatpak.org/en/latest/desktop-integration.html#theming). An app can receive the theme name and still fall back to its built-in style when the theme files are missing.
-
-If the picker is disabled, run `gsettings writable org.gnome.desktop.interface gtk-theme` in the same environment you use to launch Pollen Desktop. A missing schema means Desktop needs access to `gsettings-desktop-schemas`. A result of `false` means the preference is locked.
+### Qt apps
 
 Choose **Qt widget style** to change how Qt apps draw buttons, menus and other controls. Try **Fusion** or an installed style such as **Breeze** or **Darkly**. Apps that use their own style or lack the matching plugin may look different.
 
@@ -64,6 +60,8 @@ Reopen apps after changing the widget style. Sign out and back in to update the 
 
 Choose **System default** to restore your previous colors and fonts. Pollen keeps edits made by other apps. If another app changes your KDE colors, choose **System default** and select your scheme again to resume color updates.
 
+### Other apps
+
 Under **Built-in templates**, select the apps that should follow your palette. Hover over an app to see which files Pollen writes. Some apps need you to select the new theme in their own settings.
 
 **GTK 3** and **GTK 4** add one import line to your `gtk.css` and remove it when you turn them off. These templates leave the GTK theme selection alone. To see the palette in GTK 3 apps, choose a theme that reads these colors, such as `adw-gtk3`. Some community templates, such as Thunar, extend a GTK template and only apply while it’s on.
@@ -76,17 +74,7 @@ Automatic reload is optional. Pollen sends a signal or runs the command you appr
 
 Removing a template stops updates and leaves the generated files in place. Switch themes or remove the include in the app before deleting those files.
 
-### If Qt apps ignore your colors or widget style
-
-Manual overrides take priority over Pollen’s defaults. Check the current values in a new terminal.
-
-```sh
-env | grep -E '^(QT_QPA_PLATFORMTHEME|QT_STYLE_OVERRIDE|KDE_SESSION_VERSION)='
-```
-
-With a Qt color scheme selected, Pollen can set `QT_QPA_PLATFORMTHEME=kde` and `KDE_SESSION_VERSION=6`. Your chosen widget style can also appear in `QT_STYLE_OVERRIDE`.
-
-If you set any of these variables yourself (for example, `QT_QPA_PLATFORMTHEME=qt6ct`), remove the override where you defined it. Check your shell startup files, Fish universal variables and [Umbriel’s environment settings](reference/configuration.md#environment). Sign out, sign back into Pollen and reopen the app from the launcher.
+If an app still looks wrong, check the [GTK](reference/pollen/appearance.md#if-apps-ignore-the-gtk-theme) and [Qt](reference/pollen/appearance.md#if-qt-apps-ignore-your-colors-or-widget-style) notes.
 
 ## Use the desktop font and colors in Kitty
 
@@ -99,4 +87,4 @@ foreground {{ colors.on_surface.default.hex }}
 background {{ colors.surface.default.hex }}
 ```
 
-Add the [Kitty template entry](reference/appearance.md#theme-templates-user-name) to Pollen’s configuration. Add `include pollen.conf` at the end of `kitty.conf` and reload Kitty to use the generated file. Keep your own edits in `kitty.conf` so they survive the next update.
+Add the [Kitty template entry](reference/pollen/appearance.md#theme-templates-user-name) to Pollen’s configuration. Add `include pollen.conf` at the end of `kitty.conf` and reload Kitty to use the generated file. Keep your own edits in `kitty.conf` so they survive the next update.

@@ -3,16 +3,16 @@ section: Luciole
 config: luciole
 order: 1
 icon: folder
-label: File manager
+label: Configuration
 ---
 
-# File manager preferences
+# Luciole configuration
 
-Luciole stores folder views, file handling and its [shortcuts](luciole-shortcuts.md) together. The [file manager palette](luciole-colors.md) has its own file.
+Luciole stores folder views, file handling and its [shortcuts](shortcuts.md) together. The [file manager palette](colors.md) has its own file.
 
 ## Which file wins?
 
-Write your preferences in `~/.config/luciole/config.toml`. Luciole loads `~/.config/luciole/settings.toml` afterward. To restore a value from your file, reset the corresponding choice in [Luciole’s Settings](../file-settings.md).
+Write your preferences in `~/.config/luciole/config.toml`. Luciole loads `~/.config/luciole/settings.toml` afterward. To restore a value from your file, reset the corresponding choice in [Luciole’s Settings](../../file-settings.md).
 
 To check a file before using it, run `luciole config validate` followed by the path to the file.
 
@@ -54,7 +54,7 @@ directories_first = true
 | `chooser_sort_descending` | bool | `false` | Reverse the sort order in Open and Save dialogs. |
 | `chooser_start_folder` | enum | `"home"` | Start the file picker in `home` or the `last` folder used. A folder suggested by the app takes priority. |
 | `chooser_view_mode` | enum | `"list"` | `"list"`, `"grid"`, `"miller"`. Kept apart from `view_mode`. In Columns, a selected folder is what a folder picker returns and where a save goes. |
-| `color_scheme` | enum | `"auto"` | Choose `auto`, `light` or `dark`. See [file manager colors](luciole-colors.md). |
+| `color_scheme` | enum | `"auto"` | Choose `auto`, `light` or `dark`. See [file manager colors](colors.md). |
 | `color_space_column_width` | int | `112` | Width of the color space column. |
 | `column_order` | enum array | `["type", "size", "modified", "accessed", "created", "owner", "group", "permissions", "location", "items"]` | List of column names in display order. Include `type`, `size` and `modified`. Media columns are `dimensions`, `duration`, `bit_rate`, `audio_codec`, `video_codec`, `date_photographed`, `width`, `height`, `orientation`, `album`, `artist`, `genre`, `release_year`, `track`, `aspect_ratio`, `color_space`, `frame_rate`, `pixel_format`. |
 | `compact_menus` | bool | `true` | Use shorter context menu rows with caption-size text. Disabling adds padding and uses body-size text. |

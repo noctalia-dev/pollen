@@ -50,8 +50,8 @@ On a settings reference page, every table starting with `Key` has the columns `K
 
 ```yaml
 references:
-  Folder view: reference/luciole.md#browser.view_mode
-  File manager colors: reference/luciole-colors.md#colors
+  Folder view: reference/luciole/README.md#browser.view_mode
+  File manager colors: reference/luciole/colors.md#colors
 ```
 
 Label fenced code blocks with a language such as `toml`, `sh`, `json`, `ini`, `nix`, `scheme` or `glsl` for syntax highlighting. Use `text` for plain output. Prism highlights code at build time, including examples inside tabs.
@@ -71,7 +71,7 @@ Add the package repository first.
 
 Choosing a tab switches every tab with that label on the page, and the choice is remembered. Headings inside tabs are `####` or smaller, since the page outline cannot point into a hidden tab.
 
-`docs/README.md` lists the guide `sections` and the `reference` sections, each in sidebar order. Pages in `docs/reference/` use a reference section, all other pages a guide section; a new section is one entry there. The sidebar shows the reference below a "Configuration reference" divider and opens only the current section. The build fails on a page whose section is not listed. Icon names come from `src/lib/docs/icons.ts`; add an import there to use a new one. On any index page (`README.md`), a list of links with Markdown titles becomes a grid of guides.
+`docs/README.md` lists the guide `sections` and the `reference` sections, each in sidebar order. Pages in `docs/reference/` use a reference section, all other pages a guide section; a new section is one entry there. Each component has its own section and folder, such as `docs/reference/umbriel/`. Keep a page with the component whose file it documents; only the `docs/reference/README.md` overview covers several. The sidebar shows the reference below a "Configuration reference" divider and opens only the current section. The build fails on a page whose section is not listed. Icon names come from `src/lib/docs/icons.ts`; add an import there to use a new one. On any index page (`README.md`), a list of links with Markdown titles becomes a grid of guides.
 
 ### Versions
 

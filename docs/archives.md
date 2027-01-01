@@ -4,7 +4,7 @@ order: 3
 icon: folder
 label: Zip and extract files
 references:
-  Browse archives: reference/luciole.md#browser.browse_archives
+  Browse archives: reference/luciole/README.md#browser.browse_archives
 ---
 
 # Zip files together or open an archive

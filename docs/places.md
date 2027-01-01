@@ -4,8 +4,8 @@ order: 4
 icon: bar
 label: Pin a folder
 references:
-  Sidebar: reference/luciole.md#browser.show_sidebar
-  Folder tree: reference/luciole.md#browser.sidebar_tree
+  Sidebar: reference/luciole/README.md#browser.show_sidebar
+  Folder tree: reference/luciole/README.md#browser.sidebar_tree
 ---
 
 # Keep a folder in the sidebar

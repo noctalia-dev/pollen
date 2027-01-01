@@ -3,20 +3,15 @@ section: Umbriel
 config: umbriel
 order: 9
 icon: window
-label: Title bars and tabs
 ---
 
 # Title bars and tabs
 
-[Title bars](../organize.md) let you move windows and use window buttons. Tab bars let you switch between windows in the same space.
+[Title bars](../../organize.md) let you move windows and use window buttons. Tab bars let you switch between windows in the same space.
 
 ## `[appearance.title_bar]`
 
-Settings, Welcome and Luciole show their own buttons when Umbriel leaves the window undecorated. Minimize appears only when the window can be minimized.
-
-In Settings, open **Look & Feel → Window style → Show more** and turn off **Show window controls in Settings**.
-In Luciole, turn off **Show Window Controls** under **Settings → Appearance → Window**. The two preferences are independent.
-Both ask the compositor to omit its title bar. Umbriel still draws a title bar in `forced` mode.
+Settings, Welcome and Luciole show their own buttons when Umbriel leaves the window undecorated. Minimize appears only when the window can be minimized. You can [hide these buttons](../../organize.md#hide-the-window-buttons).
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -34,6 +29,18 @@ Both ask the compositor to omit its title bar. Umbriel still draws a title bar i
 | `height` | int | `28` | Bar height in logical pixels, 16 to 128. |
 | `mode` | enum | `"off"` | A Pollen session without your own `umbriel/config.toml` uses `negotiated`. Choose `off`, `negotiated`, `on` or `forced`. Use `forced` to show a title bar even if the app asks to draw its own. |
 | `title_align` | enum | `"left"` | `"left"`, `"center"`, or `"right"`. Centered titles move aside only as far as needed to clear the buttons. |
+
+## `[appearance.title_bar.actions]`
+
+Run an [action](actions.md) when you use the mouse on a title bar.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `double_click` | string | `"window-toggle-maximize"` | Action for a double click. |
+| `middle_click` | string |  | Action for a middle click. |
+| `right_click` | string |  | Action for a right click. |
+| `scroll_down` | string |  | Action for scrolling down. |
+| `scroll_up` | string |  | Action for scrolling up. |
 
 ## `[colors.title_bar]`
 
@@ -67,10 +74,9 @@ Both ask the compositor to omit its title bar. Umbriel still draws a title bar i
 | `overflow` | enum | `"scroll"` | What a bar does with more tabs than `max_tabs`. `"scroll"` keeps the slots at their size and shows a run of tabs that follows the active one, with a `‹` and a `›` button at the ends that select the previous and next tab. `"shrink"` narrows the slots until every tab fits. |
 | `padding` | int | `8` | Space a title keeps from either end of its slot. |
 | `position` | enum | `"top"` | Place the tab bar at the `top`, `bottom`, `left` or `right` of the group. |
-| `style` | enum | `"titles"` | `"titles"` shows each tab's title in its slot. `"indicator"` draws the slots alone. Pair it with a small `height` for a thin strip. |
 | `tab_gap` | int | `2` | Space between neighbouring slots. |
 | `title_align` | enum | `"center"` | `"left"`, `"center"`, or `"right"` within the slot. |
-| `title_format` | string | `"{title}"` | Slot label. `{title}`, `{app_id}`, and `{index}` (from 1) are replaced. A window without a title shows its app id. |
+| `title_format` | string | `"{title}"` | Slot label. `{title}`, `{app_id}`, and `{index}` (from 1) are replaced. A window without a title shows its app id. Set `""` to draw the slots without text, and pair it with a small `height` for a thin strip. |
 | `visible` | bool | `true` | Draw bars. `false` hides the bar of every group that has not shown its own with `column-show-tab-bar` or `column-toggle-tab-bar`. The tabs take its space and keep working from the keyboard. Those actions hide or show one group's bar whatever this says. |
 
 ## `[colors.tab_bar]`

@@ -4,9 +4,9 @@ order: 4
 icon: calendar
 label: See calendar events
 references:
-  Calendars: reference/activity.md#calendar
-  Accounts: reference/activity.md#calendar-account-name
-  Reminders: reference/activity.md#calendar-reminders
+  Calendars: reference/pollen/activity.md#calendar
+  Accounts: reference/pollen/activity.md#calendar-account-name
+  Reminders: reference/pollen/activity.md#calendar-reminders
 ---
 
 # See calendar events and reminders
@@ -33,7 +33,7 @@ After the first sync, choose **Edit** beside the account. Select the calendars y
 
 Check **Accounts & Calendar** for the last sync or a sign-in problem. Unlock your keyring before retrying, or reconnect a Google account to grant access again.
 
-Removing an account from Settings leaves its events on the server or disk. If you added it in a [configuration file](reference/activity.md#calendar-account-name), remove it there instead.
+Removing an account from Settings leaves its events on the server or disk. If you added it in a [configuration file](reference/pollen/activity.md#calendar-account-name), remove it there instead.
 
 ## Get a reminder
 

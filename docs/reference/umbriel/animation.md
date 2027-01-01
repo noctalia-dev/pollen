@@ -3,22 +3,45 @@ section: Umbriel
 config: umbriel
 order: 11
 icon: switcher
-label: Motion and effects
 ---
 
-# Motion and effects
+# Animations and effects
 
-Set the default timing once, then change individual events such as opening a window. For movement in panels, see [desktop animation](shell.md#shell-animation).
+Set the default timing once, then change individual events such as opening a window. For movement in panels, see [desktop animation](../pollen/shell.md#shell-animation).
 
 ## `[animation]`
 
-Settings lists the curves you define in `[animation.beziers]` and `[animation.springs]` alongside its presets. You can choose a named curve as the default or for a single event.
-
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `curve` | string |  | Default easing curve. |
+| `curve` | string |  | Default [curve](#curves). |
 | `duration_ms` | int | `250` | Default duration for non-spring curves. |
 | `enabled` | bool | `true` | Master switch for every transition. |
+
+## Curves
+
+Every `curve` key accepts one of these.
+
+| Form | Example |
+| --- | --- |
+| A built-in easing | `"linear"`, `"snappy"`, `"ease_out_cubic"`. Use `ease_in_`, `ease_out_` or `ease_in_out_` with `sine`, `quad`, `cubic`, `quart`, `quint`, `expo`, `circ`, `back`, `elastic` or `bounce`. |
+| A built-in spring | `"default_spring"`, `"bouncy"`, `"smooth"`, `"stiff"` |
+| Bézier control points | `"0.2, 0.0, 0.0, 1.0"` |
+| A spring’s damping and stiffness | `"spring:1.0,800"` |
+| A name you define | `"gentle"` |
+
+Define your own names under `[animation.beziers]` and `[animation.springs]`. Each spring needs both `damping` (0.01 to 5) and `stiffness` (1 to 10000).
+
+```toml
+[animation.beziers]
+gentle = [0.2, 0.0, 0.0, 1.0]
+
+[animation.springs.settle]
+damping = 0.9
+stiffness = 300.0
+
+[animation.windows_in]
+curve = "gentle"
+```
 
 ## Events
 
@@ -46,6 +69,7 @@ Some events have extra keys. For example, `scale` under `[animation.windows_in]`
 | Event option | Events | What it controls |
 | --- | --- | --- |
 | `blur` | `scratchpad` | Blur the output behind a visible scratchpad. |
+| `blur_strength` | `scratchpad` | Strength of that blur, 0 to 1. |
 | `dim` | `scratchpad`, `dialogs`, `dim_unfocused` | Opacity of the dark shade, 0 to 1. |
 | `effect` | All except `windows_minimize`, `windows_resize`, `windows_opacity`, `dialogs` and `windows_drag` | Name of an `animation` [effect preset](#effects-preset-name). |
 | `scale` | `windows_in`, `windows_out`, `windows_minimize` | Window size at the small end of the animation, 0.1 to 1. |
@@ -68,6 +92,7 @@ Some events have extra keys. For example, `scale` under `[animation.windows_in]`
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
+| `backdrop` | string | `""` | Backdrop preset drawn behind every window. Window rules can override it with `backdrop_effect`. |
 | `border` | string | `""` | Border preset or pool for the focused window, and for eligible unfocused windows allowed by `border_unfocused` or a window rule's `border_effect_unfocused`. |
 | `border_unfocused` | bool | `false` | Draw the border effect on decorated, non-urgent, non-fullscreen windows without focus. Window rules can override this with the boolean `border_effect_unfocused`. |
 | `cursor` | string | `""` | Cursor preset or pool, shared across outputs. |
@@ -89,9 +114,34 @@ Some events have extra keys. For example, `scale` under `[animation.windows_in]`
 | `overlay` | string |  | A window preset drawn on the window while the border effect applies. |
 | `padding` | int |  | Transparent space around the ring the effect may paint, 0 to 1024. |
 | `palette` | bool |  | Supply `[colors]` accent and status colors to the program. |
+| `passes` | array of tables |  | One to eight `{ shader = "file.glsl" }` tables, run in order. Use this instead of `shader` for `window` and `backdrop` presets. |
 | `radius` | int |  | Padding around the pointer (or retained motion path), 0 to 4096. `0` covers the output. |
 | `shader` | string |  | Path to the GLSL source, at most 256 KiB. Without it the preset is inert. |
 | `speed` | float |  | Multiplier on `umbriel_time`, 0 to 10. `0` holds `umbriel_time` at zero. |
+
+## `[effects.preset.<name>.backdrop_input]`
+
+What a `backdrop` preset gets to draw with.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `blur_passes` | int | `3` | Blur passes from 1 to 5. |
+| `blur_radius` | int | `0` | Blur radius from 0 to 16 logical pixels. `0` supplies no blurred copy. |
+| `include_title_bar` | bool | `false` | Shade the window and its translucent title bar as one surface. |
+| `padding` | int | `0` | How far outside the window the shader may sample, from 0 to 256 logical pixels. |
+
+## `[effects.preset.<name>.glass]`
+
+Lens settings passed to a `backdrop` shader, such as the bundled `liquid-glass` effect. Defining this table turns them on.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `bezel` | int | `24` | Width of the curved rim, from 1 to 256. |
+| `dispersion` | float | `0.1` | Color separation at the rim, from 0 to 1. |
+| `highlight` | float | `0.5` | Brightness of the highlight, from 0 to 1. |
+| `outline` | float | `0.5` | Strength of the outline, from 0 to 1. |
+| `refraction` | int | `24` | How far the rim bends the picture behind it, from -128 to 128. |
+| `tint` | color | `"#ffffff0f"` | Color laid over the glass. |
 
 ## `[effects.pool.<name>]`
 

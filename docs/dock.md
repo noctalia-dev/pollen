@@ -4,8 +4,8 @@ order: 4
 icon: dock
 label: Use the dock
 references:
-  Dock: reference/bar-widgets.md#widget-dock
-  Bar placement: reference/bars.md#bar-name
+  Dock: reference/pollen/bar-widgets.md#widget-dock
+  Bar placement: reference/pollen/bars.md#bar-name
 ---
 
 # Keep favorite apps in the dock
@@ -48,6 +48,6 @@ For numbered tags without group outlines, turn off **Workspace Background**, set
 
 [Add Dock to the top bar](bar.md#add-or-move-a-widget). Its icons stay small by default. Remove Dock from the bottom bar if you only want it at the top. The launcher is a separate widget.
 
-Compact docks keep a margin above and below even without a background. Raise the widget’s **Scale** for larger icons, which use up that margin when the background is off. With the background on, icons stay inside it: raise the bar’s [widget background thickness](reference/bars.md#bar-name-widgetbackground) to give them more room.
+Compact docks keep a margin above and below even without a background. Raise the widget’s **Scale** for larger icons, which use up that margin when the background is off. With the background on, icons stay inside it: raise the bar’s [widget background thickness](reference/pollen/bars.md#bar-name-widgetbackground) to give them more room.
 
-With **Icon style** set to **Auto**, the magnification and shadow controls appear only when the icons have room for magnification. Choose **Magnified** to use those effects on a slim bar.
+With **Appearance** set to **Auto**, the magnification and shadow controls appear only when the icons have room for magnification. Choose **Magnified** to use those effects on a slim bar.

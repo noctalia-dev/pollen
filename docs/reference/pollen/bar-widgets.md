@@ -1,12 +1,11 @@
 ---
-section: Pollen
+section: Pollen Desktop
 config: pollen
 order: 6
 icon: book
-label: Bar widget keys
 ---
 
-# Bar widget settings by type
+# Bar widgets
 
 A bar can refer to a built-in widget by its type. For two clocks, give each a name such as `[widget.local]` and `[widget.away]` and set `type = "clock"` in both. See [shared widget settings](bars.md#widget-name) for size, labels and click actions.
 
@@ -267,7 +266,7 @@ Scrolling steps through running items or, in grouped mode, workspaces, without w
 
 ## `[widget.instant_replay]`
 
-Add `"instant_replay"` to a bar section to [save recent clips](../screenshots.md#save-an-instant-replay). Click to start buffering, then click the save icon for each clip. The square button stops buffering. The widget reserves left-click for these two actions.
+Add `"instant_replay"` to a bar section to [save recent clips](../../screenshots.md#save-an-instant-replay). Click to start buffering, then click the save icon for each clip. The square button stops buffering. The widget reserves left-click for these two actions.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -275,7 +274,7 @@ Add `"instant_replay"` to a bar section to [save recent clips](../screenshots.md
 
 ## `[widget.screen_recorder]`
 
-Add `"screen_recorder"` to a bar section to [record your screen](../screenshots.md#record-your-screen). Left-click starts or stops recording (`recording-toggle`). Right-click pauses or resumes (`recording-pause-toggle`). The timer excludes paused time.
+Add `"screen_recorder"` to a bar section to [record your screen](../../screenshots.md#record-your-screen). Left-click starts or stops recording (`recording-toggle`). Right-click pauses or resumes (`recording-pause-toggle`). The timer excludes paused time.
 
 Middle-click to edit the recorder’s [widget settings](bars.md#widget-name). Choose the recording folder, microphone and codecs in [screen recording settings](activity.md#shell-recording).
 

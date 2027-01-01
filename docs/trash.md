@@ -4,7 +4,7 @@ order: 2
 icon: folder
 label: Restore deleted files
 references:
-  Permanent deletion: reference/luciole.md#browser.confirm_permanent_deletion
+  Permanent deletion: reference/luciole/README.md#browser.confirm_permanent_deletion
 ---
 
 # Move files to Trash or get them back

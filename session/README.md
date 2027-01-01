@@ -8,12 +8,12 @@ With systemd, check `systemctl --user status umbriel@pollen.service pollen-deskt
 
 Run `pollen-session --restart-desktop` to restart a running or paused Desktop with your configured plugins. A manual restart resets the failure count.
 
-If Desktop fails three times within a minute, the session pauses automatic restarts and shows a [recovery panel](../docs/session.md#restart-desktop). The same limit applies with and without a user manager. The Polkit agent has its own restart limit.
+If Desktop fails three times within a minute, the session pauses automatic restarts and shows a [recovery panel](../docs/recovery.md#restart-desktop). The same limit applies with and without a user manager. The Polkit agent has its own restart limit.
 
-Run `pollen-session --reports` to [review, copy or save a failure report](../docs/session.md#review-a-failure-report) without restarting Desktop.
+Run `pollen-session --reports` to [review, copy or save a failure report](../docs/recovery.md#review-a-failure-report) without restarting Desktop.
 
 If you previously started `pollen-desktop` from Umbriel's autostart list, remove that entry when switching to the Pollen session. Otherwise both launchers try to start Desktop.
 
 By default, windows stack freely, apps that ask for a title bar get one, Super opens the Pollen launcher, and the volume, media and brightness keys use Pollen. Your own `umbriel/config.toml` or a system configuration takes precedence over those defaults. If you copied the standalone shortcuts, change them in **Settings → Keyboard shortcuts**. Set Super to `pollen-msg panel-toggle launcher`.
 
-Settings saves changes in `$XDG_STATE_HOME/pollen/umbriel.toml`, normally `~/.local/state/pollen/umbriel.toml`. It leaves the base configuration alone. See [Configuration](../docs/reference/configuration.md).
+Settings saves changes in `$XDG_STATE_HOME/pollen/umbriel.toml`, normally `~/.local/state/pollen/umbriel.toml`. It leaves the base configuration alone. See [Configuration](../docs/reference/umbriel/README.md).

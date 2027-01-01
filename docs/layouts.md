@@ -4,8 +4,8 @@ order: 5
 icon: layout
 label: Compare layouts
 references:
-  Default layout: reference/umbriel.md#layout
-  Per-workspace layout: reference/workspaces.md#workspace
+  Default layout: reference/umbriel/layouts.md#layout
+  Per-workspace layout: reference/umbriel/workspaces.md#workspace
 ---
 
 # Choose how windows share the screen

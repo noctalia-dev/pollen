@@ -4,8 +4,8 @@ order: 1
 icon: folder
 label: Open the file manager
 references:
-  File manager: reference/luciole.md#browser
-  Shortcuts: reference/luciole-shortcuts.md#browser-keybinds
+  File manager: reference/luciole/README.md#browser
+  Shortcuts: reference/luciole/shortcuts.md#browser-keybinds
 ---
 
 # Find your way around Luciole
@@ -31,6 +31,8 @@ If you already have the address of a file or folder, press **Ctrl + L**, paste i
 ## Where to go next
 
 - [Find a document you worked on recently](find-files.md).
+- [Change how a folder looks](file-views.md).
+- [Zip or extract files](archives.md).
 - [Copy photos from a phone](file-operations.md#copy-photos-from-a-phone).
 - [Open two folders side by side](file-tabs.md#split-a-tab).
 - [Pick a file from another app](file-picker.md).

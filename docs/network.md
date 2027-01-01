@@ -4,7 +4,7 @@ order: 1
 icon: wifi
 label: Connect to Wi-Fi
 references:
-  Network widget: reference/bar-widgets.md#widget-network
+  Network widget: reference/pollen/bar-widgets.md#widget-network
 ---
 
 # Connect to Wi-Fi

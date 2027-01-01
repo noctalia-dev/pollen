@@ -4,8 +4,8 @@ order: 2
 icon: photo
 label: Choose a background
 references:
-  Wallpaper: reference/appearance.md#wallpaper
-  Rotation: reference/appearance.md#wallpaper-automation
+  Wallpaper: reference/pollen/appearance.md#wallpaper
+  Rotation: reference/pollen/appearance.md#wallpaper-automation
 ---
 
 # Choose a desktop background
@@ -28,7 +28,7 @@ If part of a picture is missing, change the fill mode in **Gallery options**. **
 
 ## Change pictures automatically
 
-Open **Settings → Desktop → Wallpaper → Automation**. Turn on **Automatic Rotation**, choose an interval and pick an order. Turn on **Pause in Fullscreen** if you want to keep the picture still while watching a film.
+Open **Settings → Desktop → Wallpaper** and turn on **Change automatically**. Choose an interval and pick an order. Turn on **Pause in fullscreen** if you want to keep the picture still while watching a film.
 
 ## Make the colors follow the picture
 

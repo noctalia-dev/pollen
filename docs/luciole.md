@@ -1,6 +1,6 @@
 ---
 section: Getting started
-order: 8
+order: 9
 label: Luciole
 icon: folder
 ---
@@ -21,7 +21,7 @@ Install the `luciole` package. Open **Luciole** from your application menu or ru
 
 Press **Ctrl + ,** in Luciole to [open Settings](file-settings.md). Press **F1** in the file browser to see your shortcuts.
 
-To configure Luciole by hand, edit `~/.config/luciole/config.toml`. See [file manager preferences](reference/luciole.md) and [keyboard shortcuts](reference/luciole-shortcuts.md).
+To configure Luciole by hand, edit `~/.config/luciole/config.toml`. See [file manager preferences](reference/luciole/README.md) and [keyboard shortcuts](reference/luciole/shortcuts.md).
 
 ## Older release
 

@@ -3,7 +3,6 @@ section: Umbriel
 config: umbriel
 order: 6
 icon: mouse
-label: Mouse and focus
 ---
 
 # Mouse, cursor and focus
@@ -34,15 +33,7 @@ The mouse and [touchpad](input.md#input-touchpad) have separate scrolling prefer
 
 ## `[input.cursor]`
 
-In **Settings → Look & Feel → Appearance**, choose a pointer theme and size. Umbriel applies changes immediately. Choose **System default** to follow the environment. The picker shows the inherited theme and its preview when available.
-
-Themes with the same display name appear once. The preview uses the exact folder selected in Umbriel. Choose **Custom** to enter a different folder name or an unlisted theme.
-
-If the theme provides several sizes for its default pointer, use **−** and **+** to move between them or type a size from 1 to 512. Settings disables the field when it finds only one size or none. Changing themes keeps your saved size.
-
-Changing the theme or size in Settings also updates that preference for compatible apps on this account, including on other desktops. Resetting a choice restores its previous value unless another app has changed it. Apps that draw their own pointers may need a restart.
-
-To hide the pointer while typing, expand **Input & Shortcuts → Mouse & Pointer**.
+Changing the theme or size [in Settings](../../reading.md#make-the-pointer-easier-to-see) also updates that preference for compatible apps on this account, including on other desktops. Resetting a choice restores its previous value unless another app has changed it. Apps that draw their own pointers may need a restart.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -60,9 +51,11 @@ To hide the pointer while typing, expand **Input & Shortcuts → Mouse & Pointer
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `client_window_drag` | bool | `true` | Allow apps to start a window drag. |
-| `mod_right_double_click` | enum | `"none"` | Action for a double right-click while holding the window modifier. |
+| `middle_click_paste` | bool | `true` | Paste the current text selection with the middle mouse button. |
+| `mod_right_double_click` | enum | `"none"` | Action for a double right-click while holding the window modifier: `none` or `maximize`. |
 | `tiled_edge_resize` | bool | `false` | Resize tiled windows by dragging a shared edge. |
-| `window_drag_toggle` | enum | `"none"` | Change the window state when dropping a window. |
+| `window_drag_toggle` | enum | `"none"` | What the other mouse button does to a window you are dragging: `none`, `floating` to float it or `pinned` to pin it. |
+| `x11_input_allow` | bool | `false` | Let any X11 app control the pointer and keyboard without asking. X11 apps report their own names, so this trusts all of them. |
 
 ## `[input.drag_edge_scroll]`
 
@@ -72,3 +65,14 @@ To hide the pointer while typing, expand **Input & Shortcuts → Mouse & Pointer
 | `enabled` | bool | `true` | Turn edge scrolling on or off. |
 | `max_speed` | float | `1500.0` | Peak speed in logical pixels per second, 1.0 to 100000.0. |
 | `trigger_zone` | int | `30` | Width of the zone at each end in logical pixels, 1 to 1000. |
+
+## `[input.dwell_click]`
+
+Click by holding the pointer still. Use the [dwell actions](actions.md#system) to choose which button it presses.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `color` | color | `"#7fc8ffa0"` | Color of the progress indicator. |
+| `dwell_ms` | int | `500` | How long to hold still before the click, from 1 to 10000 milliseconds. |
+| `enabled` | bool | `false` | Turn dwell clicking on. |
+| `motion_threshold` | float | `5.0` | How far the pointer may drift before the wait restarts, from 0 to 1000 logical pixels. |

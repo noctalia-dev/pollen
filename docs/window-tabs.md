@@ -4,8 +4,8 @@ order: 8
 icon: stack
 label: Group windows in tabs
 references:
-  Tab groups: reference/umbriel.md#layout-tabs
-  Tab bar: reference/decorations.md#appearance-tabbar
+  Tab groups: reference/umbriel/layouts.md#layout-tabs
+  Tab bar: reference/umbriel/decorations.md#appearance-tabbar
 ---
 
 # Switch between windows in the same space

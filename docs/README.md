@@ -13,7 +13,7 @@ configFiles:
   luciole: ~/.config/luciole/config.toml
   luciole-colors: ~/.config/luciole/colors.toml
 sections: [Getting started, Apps and windows, Everyday tasks, Browse files, Manage files, Devices and power, Personalize]
-reference: [Pollen, Umbriel, Luciole]
+reference: [Overview, Pollen Desktop, Umbriel, Portal, Luciole]
 ---
 
 # Pollen desktop guide
@@ -41,6 +41,7 @@ Take a quick tour of Pollen or go straight to the task you want to do. This prev
 - [How do I make the text bigger?](reading.md#make-text-larger)
 - [How do I undo a change in Settings?](settings.md#undo-your-changes)
 - [How do I keep my screen awake during a presentation?](power.md#keep-the-screen-awake)
+- [What if the bar or panels stop responding?](recovery.md)
 - [Why is sound still coming from the speakers?](sound.md#switch-to-headphones)
 - [Can I paste something I copied earlier?](clipboard.md)
 - [How do I stop pop-ups while I work?](notifications.md)

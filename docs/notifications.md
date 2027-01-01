@@ -4,8 +4,8 @@ order: 3
 icon: bell
 label: Manage notifications
 references:
-  Notifications: reference/activity.md#notification
-  Filters: reference/activity.md#notification-filter-name
+  Notifications: reference/pollen/activity.md#notification
+  Filters: reference/pollen/activity.md#notification-filter-name
 ---
 
 # Quiet notifications and read them later

@@ -1,7 +1,7 @@
-// docs/reference/actions.md is the action reference. Its tables match the strings `umbriel msg --help` prints, so a new
-// action, a renamed one, or a reworded summary that never reaches the doc is a failure here rather than a silently
-// stale page. The doc is also required to group actions exactly as the cheatsheet and the CLI do: one taxonomy, three
-// renderings.
+// docs/reference/umbriel/actions.md is the action reference. Its tables match the strings `umbriel msg --help` prints,
+// so a new action, a renamed one, or a reworded summary that never reaches the doc is a failure here rather than a
+// silently stale page. The doc is also required to group actions exactly as the cheatsheet and the CLI do: one
+// taxonomy, three renderings.
 
 #include "check.h"
 #include "config/action_specs.h"
@@ -14,7 +14,7 @@
 #include <vector>
 
 #ifndef UMBRIEL_DOCS_ACTIONS_MD
-#error "UMBRIEL_DOCS_ACTIONS_MD must point at docs/reference/actions.md"
+#error "UMBRIEL_DOCS_ACTIONS_MD must point at docs/reference/umbriel/actions.md"
 #endif
 
 using umbriel::ActionGroup;

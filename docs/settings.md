@@ -4,8 +4,8 @@ order: 4
 icon: settings
 label: Find and undo changes
 references:
-  Saved settings: reference/README.md#which-file-wins
-  Language: reference/shell.md#shell.lang
+  Saved settings: reference/pollen/README.md#which-file-wins
+  Language: reference/pollen/shell.md#shell.lang
 ---
 
 # Find a setting or undo a change
@@ -58,7 +58,7 @@ To switch accounts, turn on matching from the new account. To remove the shared 
 
 Open **Settings → System → Startup & Session**. Choose **Add application** to search installed apps or **Add command** to enter a shell command. Drag entries or use the arrows to change the order. Umbriel starts the entries in that order at your next sign-in, without waiting for each app to finish.
 
-Settings saves the whole list as an [Umbriel override](reference/configuration.md#general) for `general.autostart`. The reset arrow beside the page name restores the list from `config.toml` along with the other settings on this page.
+Settings saves the whole list as an [Umbriel override](reference/umbriel/README.md#general) for `general.autostart`. The reset arrow beside the page name restores the list from `config.toml` along with the other settings on this page.
 
 Apps can also install XDG autostart entries. These run independently of the list in Settings, so adding the same app there can start it twice. Restarting Desktop doesn’t run startup apps again.
 
@@ -68,7 +68,7 @@ To disable a system entry for your account, copy its `.desktop` file from `/etc/
 
 Open **Settings → System → Startup & Session** and choose **Add variable**. Sign out and back in to apply changes. The table shows values in plain text, so keep secrets out of it. Apps receive the text exactly as entered, including `$HOME` or `~`.
 
-Open **Edit variable** and choose **Remove variable** to delete a variable added in Settings. For a variable defined in [Umbriel’s configuration](reference/configuration.md#environment), **Reset variable** restores the original value. To remove it entirely, delete its entry from `[environment]` in that configuration.
+Open **Edit variable** and choose **Remove variable** to delete a variable added in Settings. For a variable defined in [Umbriel’s configuration](reference/umbriel/README.md#environment), **Reset variable** restores the original value. To remove it entirely, delete its entry from `[environment]` in that configuration.
 
 To check what Settings received at launch, choose **View inherited variables**. Search by name and use the eye button to reveal a value. Other apps may have different values.
 

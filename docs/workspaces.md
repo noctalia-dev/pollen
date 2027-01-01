@@ -4,9 +4,9 @@ order: 3
 icon: layers
 label: Use workspaces
 references:
-  Workspaces: reference/workspaces.md#workspaces
-  Workspace indicator: reference/bar-widgets.md#widget-workspaces
-  Workspace layout: reference/bar-widgets.md#widget-workspacelayout
+  Workspaces: reference/umbriel/workspaces.md#workspaces
+  Workspace indicator: reference/pollen/bar-widgets.md#widget-workspaces
+  Workspace layout: reference/pollen/bar-widgets.md#widget-workspacelayout
 ---
 
 # Keep different tasks on separate workspaces
@@ -33,7 +33,7 @@ Click a workspace on the bar. With Umbriel’s usual shortcuts, **Super + 2** sw
 
 The panel shows the focused window and the actions available for it. You can minimize a floating window when it’s unpinned and outside fullscreen. Choose a workspace to switch to it, or use the buttons beside its name to move the window or a scrolling column there.
 
-The panel attaches to the bar by default. Change its [position and style](reference/panels.md) under **Settings → Bars & Panels → Panels**. To keep the controls visible over a fullscreen window, set **Show over fullscreen apps** to **With panels** on the bar.
+The panel attaches to the bar by default. Change its [position and style](reference/pollen/panels.md) under **Settings → Bars & Panels → Panels**. To keep the controls visible over a fullscreen window, set **Show over fullscreen apps** to **With panels** on the bar.
 
 When a shortcut activates a submap, the widget shows a keyboard icon and, on horizontal bars, the submap name. To see a brief popup when you enter, switch or leave a submap, turn on **Submap** under **Settings → Desktop → On-screen display**. This works even without the widget.
 
