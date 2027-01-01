@@ -9,7 +9,7 @@ pkgname=pollen-git
 pkgver="$(<"$_repo/VERSION").r$(git -C "$_repo" rev-list --count HEAD).g$(git -C "$_repo" rev-parse --short=9 HEAD)"
 pkgver="${pkgver/-/}" # Arch versions can't contain hyphens: 2.0.0-beta.1 becomes 2.0.0beta.1.
 pkgrel=1
-pkgdesc='Lightweight Wayland desktop: Umbriel, Luciole, panels, settings and lock screen'
+pkgdesc='A Wayland desktop for Linux'
 arch=('x86_64' 'aarch64')
 url='https://github.com/noctalia-dev/pollen'
 license=('MIT')

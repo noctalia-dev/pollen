@@ -4,6 +4,7 @@
   import PluginPreview from '#lib/PluginPreview.svelte';
   import Icon from '#lib/Icon.svelte';
   import { discordUrl, githubUrl, pollenRepositoryUrl, redditUrl } from '#lib/links.js';
+  import { description, tagline } from '#lib/tagline.js';
 
   const modes = ['dark', 'light'] as const;
   const components = [
@@ -25,18 +26,18 @@
 </script>
 
 <svelte:head>
-  <title>Pollen | Desktop environment for Linux</title>
-  <meta name="description" content="Explore Pollen, a Wayland desktop for Linux in early development." />
-  <meta property="og:title" content="A Wayland desktop for Linux" />
-  <meta property="og:description" content="Take a tour of Pollen, a Wayland desktop for Linux, and explore the desktop guides." />
+  <title>Pollen | {tagline}</title>
+  <meta name="description" content={description} />
+  <meta property="og:title" content={tagline} />
+  <meta property="og:description" content={description} />
   <meta property="og:type" content="website" />
 </svelte:head>
 
 <main id="main">
   <section class="hero container" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <h1 id="hero-title">A Wayland desktop for Linux</h1>
-      <p class="hero-description">Pollen brings window management, panels, a file manager and settings together in one desktop environment.</p>
+      <h1 id="hero-title">{tagline}</h1>
+      <p class="hero-description">{description}</p>
       <div class="early-access">
         {#if pollenRepositoryUrl}
           <h2>Early access</h2>

@@ -10,3 +10,10 @@ The only copy of Pollen's brand assets. The website and the desktop read them fr
 `settings/assets/` links to the compact mark and palette for development builds. `meson install` copies the originals.
 
 Wallpapers live in the separate `pollen-wallpapers` repository, so this repository's history stays small.
+
+## Describing Pollen
+
+Use these words wherever Pollen is introduced: the website, READMEs, package descriptions and repository pages.
+
+- Tagline: A Wayland desktop for Linux
+- Description: Pollen brings window management, panels, a file manager and settings together in one desktop environment.

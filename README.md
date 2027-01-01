@@ -1,10 +1,41 @@
-# Pollen
+<p align="center">
+  <a href="https://pollendesktop.com"><img src="brand/logo/pollen-mark.svg" alt="Pollen" width="160" /></a>
+</p>
 
-A lightweight desktop environment: the Umbriel compositor, the Luciole file manager, the desktop UI and the greeter, built as one cohesive desktop.
+<h1 align="center">Pollen</h1>
 
-Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
-See [MAINTAINERS.md](MAINTAINERS.md) for trusted release signing keys.
-The default build includes [Umbriel](umbriel/), the [Umbriel portal](portal/) and [Luciole](luciole/).
+<p align="center">
+  <strong>A Wayland desktop for Linux</strong>
+</p>
+
+<p align="center">
+  Pollen brings window management, panels, a file manager and settings together in one desktop environment.
+</p>
+
+<p align="center">
+  <a href="https://pollendesktop.com">
+    <img src="https://img.shields.io/badge/website-FD9900?style=for-the-badge&labelColor=FD9900&logo=firefoxbrowser&logoColor=1B1B1B" alt="Website" />
+  </a>
+  <a href="https://pollendesktop.com/docs/">
+    <img src="https://img.shields.io/badge/docs-FD9900?style=for-the-badge&labelColor=FD9900&logo=gitbook&logoColor=1B1B1B" alt="Docs" />
+  </a>
+  <a href="https://discord.noctalia.dev/">
+    <img src="https://img.shields.io/badge/discord-FD9900?style=for-the-badge&labelColor=FD9900&logo=discord&logoColor=1B1B1B" alt="Discord" />
+  </a>
+  <a href="https://www.reddit.com/r/pollendesktop/">
+    <img src="https://img.shields.io/badge/reddit-FD9900?style=for-the-badge&labelColor=FD9900&logo=reddit&logoColor=1B1B1B" alt="Reddit" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/desktop-control-center.webp" alt="The Pollen desktop with Control Center open, showing the clock, weather, music, quick toggles and sliders." width="860" />
+</p>
+
+Pollen is made of the [Umbriel](umbriel/) compositor, the [Luciole](luciole/) file manager, the [desktop UI](desktop/) and the [login and lock screen](greeter/). Umbriel and Luciole also work on their own.
+
+- **Use it:** [install from source](#install-from-source), then [start Pollen](#start-pollen) and take the [tour](https://pollendesktop.com/docs/tour/).
+- **Work on it:** start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Verify a release:** see [MAINTAINERS.md](MAINTAINERS.md) for trusted signing keys.
 
 ## Install from source
 

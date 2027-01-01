@@ -17,7 +17,7 @@ export interface ReleaseProject {
 }
 
 export const RELEASE_PROJECTS: ReleaseProject[] = [
-  { id: 'pollen', name: 'Pollen', description: 'Desktop environment', repository: 'noctalia-dev/pollen' },
+  { id: 'pollen', name: 'Pollen', description: 'Wayland desktop', repository: 'noctalia-dev/pollen' },
   { id: 'umbriel', name: 'Umbriel', description: 'Wayland compositor', repository: 'noctalia-dev/umbriel' },
   { id: 'luciole', name: 'Luciole', description: 'File manager', repository: 'noctalia-dev/luciole' }
 ];

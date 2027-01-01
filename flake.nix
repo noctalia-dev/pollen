@@ -1,5 +1,5 @@
 {
-  description = "Pollen";
+  description = "Pollen, a Wayland desktop for Linux";
   inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
   outputs =
     { self, nixpkgs }:
