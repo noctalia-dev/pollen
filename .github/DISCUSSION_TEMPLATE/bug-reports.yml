@@ -1,0 +1,93 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Small or incomplete reports are welcome: fill in what you know and leave the rest blank.
+
+        Please search the existing reports first. If yours is already there, add your details to it.
+
+        Found a security problem? [Report it privately](https://github.com/noctalia-dev/pollen/security/advisories/new) instead.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Where does it happen?
+      description: Pick the closest match.
+      options:
+        - Desktop (bar, dock, launcher, control center, notifications, wallpaper)
+        - Umbriel (windows, workspaces, displays, input, effects)
+        - Luciole (files)
+        - Settings
+        - Login or lock screen
+        - Screen sharing, portal screenshots or global shortcuts
+        - Plugins
+        - Calculator
+        - Passphrase prompt (pinentry)
+        - Installation or packaging
+        - Documentation or website
+        - I am not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      placeholder: I expected ..., but instead ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include any relevant shortcut, command or configuration.
+      placeholder: |
+        1. Open ...
+        2. Press ...
+        3. See ...
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Paste the output of `pollen-desktop --version`, `umbriel --version` or `luciole --version`, whichever has the problem.
+      placeholder: "umbriel 2.0.0 (c8adc515af29)"
+
+  - type: input
+    id: regression
+    attributes:
+      label: Last working version
+      description: If this used to work, name the last version or commit where it did.
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: System details
+      description: Your distribution, how you installed Pollen, and the session you chose at login. Add the GPU, driver and monitors for display problems.
+      placeholder: |
+        Distribution: Arch
+        Installed from: AUR (pollen-git)
+        Session: Pollen
+        GPU and driver: AMD RX 7800 XT (amdgpu)
+        Monitors: DP-1 3840x2160@144, scale 1.5
+      render: text
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Check logs for personal information before you paste them. Attach large ones as a file.
+
+        - Desktop: `~/.cache/pollen-desktop/pollen-desktop.log`. After a crash or freeze, run `pollen-session --reports`.
+        - Umbriel: `~/.cache/umbriel/umbriel.log`
+        - Luciole: `~/.cache/luciole/luciole.log`
+        - Login screen: `sudo journalctl -b -u pollen-login.service`
+      render: text
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Anything else?
+      description: Screenshots, recordings and any other context.

@@ -1,0 +1,30 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [documentation](https://pollendesktop.com/docs/) covers setup and everyday use, and [common problems](https://pollendesktop.com/docs/help/) may already have your answer. You can also ask on [Discord](https://discord.noctalia.dev/).
+
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you need help with?
+      placeholder: I am trying to ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: attempts
+    attributes:
+      label: What have you tried?
+      description: Include any settings, configuration or commands, and what they did.
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: System details
+      description: Your distribution, how you installed Pollen, and its version, if they seem relevant.
+      placeholder: |
+        Distribution: Fedora 44
+        Installed from: source
+        Version: pollen-desktop 2.0.0 (c8adc515af29)
+      render: text

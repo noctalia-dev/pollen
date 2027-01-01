@@ -1,0 +1,64 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing an idea. You don't need a complete design: the problem you run into is the most useful place to start.
+
+        Please search the existing requests first, and check the [scope](https://github.com/noctalia-dev/pollen/blob/main/SCOPE.md) to see what Pollen is ready to take on. If you would like to build it yourself, wait until the team has agreed on the change and assigned you a task.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Which part of Pollen is it about?
+      description: Pick the closest match.
+      options:
+        - Desktop (bar, dock, launcher, control center, notifications, wallpaper)
+        - Umbriel (windows, workspaces, displays, input, effects)
+        - Luciole (files)
+        - Settings
+        - Login or lock screen
+        - Screen sharing, portal screenshots or global shortcuts
+        - Plugins
+        - Calculator
+        - Passphrase prompt (pinentry)
+        - Installation or packaging
+        - Documentation or website
+        - I am not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      placeholder: When I ..., Pollen ..., so I end up ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a better experience look like?
+      placeholder: It would help if I could ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Possible approach
+      description: Optional. Sketches, mockups, or how another desktop handles it.
+
+  - type: checkboxes
+    id: participation
+    attributes:
+      label: Would you like to help?
+      options:
+        - label: I can test it in my own session.
+        - label: I would like to build it once the team agrees on the change.
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Anything else?
+      description: Links, screenshots, or what you have already tried.
