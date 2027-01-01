@@ -237,7 +237,7 @@ namespace greeter {
           || !g_utf8_validate(entry->pw_name, -1, nullptr)) {
         continue;
       }
-      result.push_back({entry->pw_name, entry->pw_uid});
+      result.push_back({entry->pw_name, entry->pw_uid, {}});
     }
     // Keep the first local passwd record for a duplicate name (login_test).
     std::ranges::stable_sort(result, {}, &Account::name);
@@ -250,7 +250,7 @@ namespace greeter {
     if (name.empty() || name == "." || name == ".." || name.contains('/') || name.contains('\0')) {
       return {};
     }
-    const auto path = "/var/lib/AccountsService/icons/" + name;
+    auto path = "/var/lib/AccountsService/icons/" + name;
     struct stat status{};
     if (::lstat(path.c_str(), &status) != 0 || !S_ISREG(status.st_mode) || ::access(path.c_str(), R_OK) != 0) {
       return {};

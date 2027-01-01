@@ -13,7 +13,7 @@ namespace greeter {
   struct Account {
     std::string name;
     uid_t uid;
-    std::string avatar{};
+    std::string avatar;
   };
 
   std::string publicAvatar(const std::string& name);
