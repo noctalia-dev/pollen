@@ -6,7 +6,7 @@ body:
 
         Please search the existing reports first. If yours is already there, add your details to it.
 
-        Found a security problem? [Report it privately](https://github.com/noctalia-dev/pollen/security/advisories/new) instead.
+        Found a security problem? [Report it privately](https://github.com/noctalia-dev/pollen/blob/main/SECURITY.md) instead.
 
   - type: dropdown
     id: component
