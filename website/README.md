@@ -44,7 +44,7 @@ icon: folder
 
 On a settings reference page, add `config: umbriel` or another name from `configFiles` in `docs/README.md`. This adds a badge that copies the path to the file people edit by hand. Keep each page’s examples in that file and link to a separate page for other files.
 
-On a task page, use `references` to link to the corresponding settings below the instructions. Use the same relative paths as Markdown links. In a table starting with `Key` under a heading like `[browser]`, a fragment such as `#browser.view_mode` goes to the individual row.
+On a task page, use `references` to link to the corresponding settings below the instructions. Use the same relative paths as Markdown links. In a table starting with `Key` under a heading like `[browser]`, a fragment such as `#browser.view_mode` goes to the individual row. Rows in a table starting with `Command` or `Action` work the same way, such as `#command-volume-up`. Search lists each of these rows as its own result.
 
 On a settings reference page, every table starting with `Key` has the columns `Key | Type | Default | What it controls`; the build fails on one without them or with an empty Type. Type is one of `bool`, `int`, `float`, `string`, `color`, `enum`, `map`, `table`, or a compound such as `string array` or `int or string`, matching `umbriel config schema --json` with underscores written as spaces. Default is one TOML literal in backticks, such as `` `true` ``, `` `1.0` `` or `` `"top"` ``; leave it empty when the key has no fixed default.
 

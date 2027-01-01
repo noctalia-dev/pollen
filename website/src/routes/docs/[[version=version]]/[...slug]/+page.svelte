@@ -39,7 +39,7 @@
   // Client-side navigation can scroll to a setting without updating :target.
   $effect(() => {
     const hash = page.url.hash.slice(1);
-    if (!hash || !article.configFile) return;
+    if (!hash) return;
     const cell = document.getElementById(hash);
     if (!(cell instanceof HTMLTableCellElement)) return;
     cell.setAttribute('aria-current', 'location');

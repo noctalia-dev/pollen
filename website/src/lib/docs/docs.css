@@ -167,7 +167,7 @@
   .prose th, .prose td { text-align: left; vertical-align: top; padding: .7rem .95rem; }
   .prose th + th, .prose td + td { border-inline-start: 1px solid var(--line); }
   .prose td { border-top: 1px solid var(--line); }
-  .key-list tr:has(td:is(:target, [aria-current="location"])) { background: var(--selected); }
+  .table-scroll tr:has(td:is(:target, [aria-current="location"])) { background: var(--selected); }
   .prose th { background: var(--surface); color: var(--text); font-weight: 580; }
   .prose th:nth-child(n + 3):last-child { min-width: 22ch; }
   .key-list { container-type: inline-size; }

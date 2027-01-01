@@ -30,7 +30,9 @@ export interface SearchEntry {
   page: string;
   heading: string;
   text: string;
-  keys?: string[];
+  reference: boolean;
+  // A setting, command or action from a table under the heading.
+  item?: string;
 }
 
 export type Block =
@@ -63,6 +65,23 @@ const tabs: TokenizerExtension = {
     return token;
   }
 };
+
+// Tables whose rows are search results of their own, by the header of their first column.
+function listsItems(token: Token): token is Tokens.Table {
+  return token.type === 'table' && ['Key', 'Command', 'Action'].includes(token.header[0].text)
+    && (token as Tokens.Table).rows.every(([cell]) => cell.text.startsWith('`'));
+}
+
+// Markdown source as the plain text shown in search results.
+function plainText(source: string) {
+  return source
+    .replace(/^(?:```.*|:::.*|== .*|[|\s:-]+)$/gm, ' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/`|\*\*|^#+ |^[-*] /gm, '')
+    .replace(/\s*(?<!\\)\|\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 // docs/README.md lists the released versions the site links to, newest first. Older snapshots are pruned by removing them.
 function readVersions(source: string | undefined): string[] {
@@ -171,7 +190,9 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
   const keyIds = new WeakMap<Tokens.TableCell, string>();
   const blocks: Block[] = [];
   const section = link.reference ? `${link.section} reference` : link.section;
-  const search: SearchEntry[] = [{ href: link.href, section, page: link.label, heading: '', text: title }];
+  const { reference } = link;
+  let current: SearchEntry = { href: link.href, section, page: link.label, heading: '', text: title, reference };
+  const search = [current];
   const markdown = new Marked({
     renderer: {
       html: ({ text }) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
@@ -185,18 +206,22 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
           const untyped = token.rows.find(row => !row[1].text.trim());
           if (untyped) throw new Error(`${file}: give ${untyped[0].text} a type`);
         }
-        const entry = search.at(-1)!;
-        if (keyList && entry.heading.startsWith('[')) {
-          const table = entry.heading.replace(/^\[+|\]+$/g, '').toLowerCase();
-          for (const [cell] of token.rows) {
-            const key = cell.text.replaceAll('`', '').toLowerCase();
-            (entry.keys ??= []).push(key);
+        if (listsItems(token)) {
+          const table = current.heading.startsWith('[') ? current.heading.replace(/^\[+|\]+$/g, '').toLowerCase() : '';
+          for (const row of token.rows) {
+            const item = row[0].text.replaceAll('`', '');
             // A guide can point straight to a setting in a long table, e.g. #browser.view_mode.
-            const id = `${table}.${key}`;
-            if (page.configFile && /^[a-z0-9._-]+$/.test(id) && !ids.has(id)) {
+            // Commands and actions get a prefix so they never take a heading's anchor, e.g. #command-volume-up.
+            const id = keyList
+              ? table && page.configFile ? `${table}.${item.toLowerCase()}` : ''
+              : `${token.header[0].text} ${item.replace(/ [<[].*$/, '')}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            let { href } = current;
+            if (/^[a-z0-9._-]+$/.test(id) && !ids.has(id)) {
               ids.add(id);
-              keyIds.set(cell, id);
+              keyIds.set(row[0], id);
+              href = `${link.href}#${id}`;
             }
+            search.push({ ...current, href, item, text: plainText(row.at(-1)!.text) });
           }
         }
         let html: string = Renderer.prototype.table.call(this, token);
@@ -270,7 +295,7 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
   const description = intro?.text ?? title;
   const lead = intro ? markdown.parser([intro]) : '';
   const leadUnreleased = intro ? unreleased.has(intro) : false;
-  search[0].text += ' ' + description;
+  current.text += '. ' + plainText(description);
 
   for (const token of tokens) {
     if (token.type === 'heading') {
@@ -278,7 +303,8 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
       const heading = headings.at(-1)!;
       blocks.push({ type: 'heading', heading, html, unreleased: unreleased.has(token) });
       if (heading.depth <= 3) {
-        search.push({ href: `${link.href}#${heading.id}`, section, page: link.label, heading: heading.title, text: '' });
+        current = { href: `${link.href}#${heading.id}`, section, page: link.label, heading: heading.title, text: '', reference };
+        search.push(current);
         continue;
       }
     } else if (path.basename(file) === 'README.md' && token.type === 'list' && !token.ordered) {
@@ -289,7 +315,7 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
     } else {
       appendBlock(blocks, token, unreleased.has(token));
     }
-    search.at(-1)!.text += ' ' + token.raw.trim();
+    if (!listsItems(token)) current.text = `${current.text} ${plainText(token.raw)}`.trim();
   }
   return {
     title, description, file, configFile: page.configFile, references, link,

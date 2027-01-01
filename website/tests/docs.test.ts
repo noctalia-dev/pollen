@@ -99,6 +99,29 @@ test('table names keep underscores in the outline and search without changing ex
   }
 });
 
+test('search puts names before mentions and links to the setting or command', () => {
+  const key = (name: string, text: string) => `| Key | Type | Default | Meaning |\n| --- | --- | --- | --- |\n| \`${name}\` | string |  | ${text} |`;
+  const { search } = buildDocs({
+    'README.md': home.replace('sections:', 'configFiles:\n  files: ~/.config/x.toml\nsections:'),
+    'sound.md': '---\nsection: Basics\n---\n# Sound\n\nPick a device.\n\n## Devices\n\nChoose an output.\n\n## More\n\nAnother output.',
+    'wireless.md': '---\nsection: Basics\n---\n# Connect to Wi-Fi',
+    'reference/icons.md': `---\nsection: Options\nconfig: files\n---\n# Icons\n\n## \`[icons]\`\n\n${key('output', 'Preferred display.')}`,
+    'reference/screens.md': `---\nsection: Options\nconfig: files\n---\n# Screens\n\n## \`[output.<name>]\`\n\n${key('scale', 'Zoom.')}`,
+    'reference/commands.md': '---\nsection: Options\n---\n# Commands\n\n## Volume up\n\n| Command | Meaning |\n| --- | --- |\n| `mic-volume-up [step]` | Raise the microphone. |\n| `volume-up [step]` | Raise it. |'
+  });
+  const hrefs = (query: string) => searchDocs(search, query).map(hit => hit.href);
+  assert.deepEqual(hrefs('output').slice(0, 2), ['/reference/screens/#output-name', '/reference/icons/#icons.output']);
+  assert.deepEqual(hrefs('output').filter(href => href.startsWith('/sound/')), ['/sound/#devices']);
+  assert.equal(hrefs('outputs')[0], '/reference/screens/#output-name');
+  assert.equal(hrefs('icons.output')[0], '/reference/icons/#icons.output');
+  assert.deepEqual(hrefs('volume up').slice(0, 2), ['/reference/commands/#volume-up', '/reference/commands/#command-volume-up']);
+  assert.equal(hrefs('how to pick a device')[0], '/sound/');
+  assert.equal(hrefs('wifi')[0], '/wireless/');
+  assert.equal(hrefs('wi-fi')[0], '/wireless/');
+  const mention = searchDocs(search, 'another')[0];
+  assert.deepEqual(mention.excerpt.filter(part => part.marked).map(part => part.text), ['Another']);
+});
+
 test('blocks changed since the latest release are marked, new pages get a badge', () => {
   const unreleased = unreleasedLines([
     'diff --git a/docs/umbriel/input/keys.md b/docs/umbriel/input/keys.md',
