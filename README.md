@@ -8,7 +8,17 @@ The default build includes [Umbriel](umbriel/), the [Umbriel portal](portal/) an
 
 ## Install from source
 
-Run `just install` from the repository root to build and install the release version of the enabled components. Meson installs under `/usr/local` by default. See [Build](CONTRIBUTING.md#build) for other build modes and staging.
+On Arch Linux and its derivatives, build and install a package with every component and its dependencies:
+
+```sh
+git clone https://github.com/noctalia-dev/pollen.git
+cd pollen/packaging/arch
+makepkg -si
+```
+
+It replaces the separate `umbriel`, `luciole` and `xdg-desktop-portal-umbriel` packages. To update, run `git pull` and `makepkg -si` again. If you used `just install` before, first run `sudo ninja -C build-release uninstall` from the repository root. Programs left in `/usr/local` would run instead of the packaged ones.
+
+On other distributions, install the [build dependencies](PACKAGING.md#build-dependencies), then run `just install` from the repository root to build and install the release version of the enabled components. Meson installs under `/usr/local` by default. See [Build](CONTRIBUTING.md#build) for other build modes and staging.
 
 To skip Calculator, Pinentry or both, configure the release build first. Use one flag for each app you want to skip.
 

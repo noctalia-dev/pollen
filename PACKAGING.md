@@ -2,6 +2,26 @@
 
 Distribution packages built from this repository. See [ARCHITECTURE.md](ARCHITECTURE.md#packages).
 For Nix and NixOS, see [Nix packaging](packaging/nix/README.md).
+On Arch Linux, [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD) builds the clone it sits in as a single `pollen-git` package.
+
+## Build dependencies
+
+The `depends` and `makedepends` lists in the [PKGBUILD](packaging/arch/PKGBUILD) cover Arch Linux. On Fedora 44:
+
+```sh
+sudo dnf install git just meson gcc-c++ dbus-daemon \
+  stb_image_resize2-devel stb_image_write-devel json-devel tomlplusplus-devel jemalloc-devel \
+  wayland-devel wayland-protocols-devel libglvnd-devel mesa-libgbm-devel libxkbcommon-devel \
+  'pkgconfig(wlroots-0.20)' 'pkgconfig(libdisplay-info)' 'pkgconfig(libdrm)' 'pkgconfig(libinput)' \
+  'pkgconfig(libei-1.0)' 'pkgconfig(libeis-1.0)' 'pkgconfig(libudev)' 'pkgconfig(pixman-1)' \
+  'pkgconfig(xcb-icccm)' 'pkgconfig(xcb-ewmh)' 'pkgconfig(xcursor)' \
+  freetype-devel fontconfig-devel cairo-devel pango-devel harfbuzz-devel glib2-devel \
+  librsvg2-devel libwebp-devel libjxl-devel lcms2-devel libpng-devel \
+  sdbus-cpp-devel polkit-devel pam-devel libxcrypt-devel libassuan-devel libgpg-error-devel \
+  pipewire-devel wireplumber-devel libsndfile-devel \
+  libcurl-devel libxml2-devel libical-devel libsecret-devel libsodium-devel md4c-devel \
+  libqalculate-devel libarchive-devel xz-devel libacl-devel
+```
 
 ## Meson
 
