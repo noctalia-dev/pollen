@@ -56,6 +56,7 @@ namespace {
     applyWindowStyle(model, render, Effect::Theme | Effect::Font);
     TEST_NEAR(render.textScale(), scale(desktop::ipc::fonts::defaultSize), 0.001F);
     TEST_CHECK(Style::cornerRadiusScale() == 1.F);
+    TEST_CHECK(interfaceScale(model) == 1.F);
     TEST_CHECK(Style::buttonBordersEnabled() && styleEnabled(model, "shell.animation.enabled"));
 
     TEST_CHECK(model.state.load(size, 8.0, std::nullopt));
@@ -66,10 +67,14 @@ namespace {
     TEST_CHECK(Style::cornerRadiusScale() == 0.F && !Style::buttonBordersEnabled());
 
     TEST_CHECK(model.state.load(size, std::nullopt, 9.0));
+    TEST_CHECK(model.state.load("accessibility.ui_scale", std::nullopt, 1.25));
     TEST_CHECK(model.state.load("shell.corner_radius_scale", std::nullopt, 0.5));
     TEST_CHECK(model.state.load("shell.button_borders", std::nullopt, false));
     applyWindowStyle(model, render, Effect::Theme | Effect::Font);
     TEST_NEAR(render.textScale(), scale(9), 0.001F);
+    TEST_CHECK(interfaceScale(model) == 1.25F);
+    TEST_CHECK(model.state.set("accessibility.ui_scale", 75));
+    TEST_CHECK(interfaceScale(model) == 0.75F);
     TEST_CHECK(Style::cornerRadiusScale() == 0.5F && !Style::buttonBordersEnabled());
 
     TEST_CHECK(model.state.set("shell.corner_radius_scale", 0));

@@ -1784,7 +1784,7 @@
           "label": "Reduce motion"
         },
         "ui-scale": {
-          "description": "Make desktop controls and surfaces larger.",
+          "description": "Scale controls and text in Settings, desktop panels and menus.",
           "label": "Interface scale"
         }
       },

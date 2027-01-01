@@ -55,6 +55,7 @@ namespace pollen {
     }
     float x, y;
     Node::mapToScene(area, 0, 0, x, y);
+    Node::mapFromScene(&root, x, y, x, y);
     const float below = y + area->height() + gap;
     x += (area->width() - m_node->width()) / 2;
     y = below + m_node->height() + gap <= height ? below : y - m_node->height() - gap;

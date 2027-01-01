@@ -462,10 +462,11 @@ void Select::openPopupDropdown(std::optional<std::uint32_t> inputSerial) {
   const float triggerWidth = absRight - absLeft;
   const float triggerHeight = absBottom - absTop;
 
-  // At least the trigger width, growing to fit the widest option label up to a cap.
-  // fontSize is pre-scaled by callers, so deriving the cap from it tracks UI scale.
-  const float menuWidth = std::max(minWidth(), triggerWidth);
-  const float maxMenuWidth = std::max(menuWidth, Style::menuAutoMaxWidth * (m_fontSize / Style::fontSizeBody));
+  // The popup has its own surface, so it doesn't inherit the trigger's scene transform.
+  const float scale = width() > 0.F ? triggerWidth / width() : 1.F;
+  const float fontSize = m_fontSize * scale;
+  const float menuWidth = std::max(minWidth() * scale, triggerWidth);
+  const float maxMenuWidth = std::max(menuWidth, Style::menuAutoMaxWidth * (fontSize / Style::fontSizeBody));
 
   SelectPopupContext::DropdownRequest request{
       .anchorX = static_cast<std::int32_t>(std::round(absLeft)),
@@ -474,7 +475,7 @@ void Select::openPopupDropdown(std::optional<std::uint32_t> inputSerial) {
       .anchorHeight = static_cast<std::int32_t>(std::round(triggerHeight)),
       .menuWidth = menuWidth,
       .maxMenuWidth = maxMenuWidth,
-      .fontSize = m_fontSize,
+      .fontSize = fontSize,
       .options = m_options,
       .indicatorColors = m_indicatorColors,
       .optionSwatchPreviews = m_optionSwatchPreviews,

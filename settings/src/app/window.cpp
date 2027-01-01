@@ -9,6 +9,8 @@
 #include "wayland/toplevel_surface.h"
 #include "wayland/wayland_connection.h"
 
+#include <cmath>
+
 namespace pollen {
   namespace {
     // A GUI override can exist without a handwritten value (windowStyle test).
@@ -19,6 +21,15 @@ namespace pollen {
   } // namespace
 
   bool styleEnabled(const Model& model, std::string_view id) { return !loaded(model, id) || parts::enabled(model, id); }
+
+  float interfaceScale(const Model& model) {
+    constexpr std::string_view id = "accessibility.ui_scale";
+    return loaded(model, id) ? static_cast<float>(std::get<int>(model.get(id))) / 100.F : 1.F;
+  }
+
+  std::pair<std::uint32_t, std::uint32_t> settingsMinimumSize(float scale) {
+    return {static_cast<std::uint32_t>(std::lround(800 * scale)), static_cast<std::uint32_t>(std::lround(580 * scale))};
+  }
 
   void applyWindowStyle(const Model& model, RenderContext& render, std::uint16_t effects) {
     using namespace parts;

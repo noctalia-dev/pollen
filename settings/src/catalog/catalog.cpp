@@ -429,6 +429,7 @@ namespace pollen {
 
                 range("accessibility.ui_scale", "accessibility", "readability", Owner::Shell, 5, "%")
                     .desktopPercent()
+                    .effect(Effect::Chrome)
                     .asEssential(),
                 toggle("accessibility.high_contrast", "accessibility", "readability", Owner::Shell)
                     .effect(Effect::Theme)

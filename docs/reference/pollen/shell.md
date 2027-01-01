@@ -24,7 +24,7 @@ See [which file wins](README.md#which-file-wins) if a change seems to have no ef
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `high_contrast` | bool | `false` | Pure black backgrounds and high-visibility borders. |
-| `ui_scale` | float | `1.0` | Scale the controls and text in desktop panels and menus. |
+| `ui_scale` | float | `1.0` | Scale controls and text in Settings, desktop panels and menus. Bars have their own scale. |
 
 ## `[shell]`
 

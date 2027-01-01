@@ -9,6 +9,7 @@ namespace pollen {
   // The desktop settings these tests use. The values are examples and need not match the real defaults.
   inline nlohmann::json desktopSchema() {
     return nlohmann::json::parse(R"({
+      "accessibility.ui_scale": {"default": 1.0, "min": 0.5, "max": 2.5},
       "bar.center": {"default": ["clock"]},
       "bar.font.weight": {"default": 500, "min": 100, "max": 1000},
       "bar.margin_ends": {"default": 100, "min": 0, "max": 4096, "percent_max": 49},

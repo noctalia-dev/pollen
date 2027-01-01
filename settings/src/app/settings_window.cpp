@@ -410,12 +410,13 @@ namespace pollen {
 
   bool SettingsWindow::open(std::uint32_t width, std::uint32_t height, Location initial) {
     m_navigation.start(std::move(initial));
+    const auto [minWidth, minHeight] = settingsMinimumSize(interfaceScale(m_model));
     if (!m_surface.initialize(
             nullptr,
-            {.width = width,
-             .height = height,
-             .minWidth = 800,
-             .minHeight = 580,
+            {.width = std::max(width, minWidth),
+             .height = std::max(height, minHeight),
+             .minWidth = minWidth,
+             .minHeight = minHeight,
              .title = i18n::tr("settings.window.title"),
              .appId = kSettingsAppId}
         )) {
@@ -470,7 +471,7 @@ namespace pollen {
         m_root->layout(renderer);
       }
     }
-    m_header.sync(renderer, m_surface.effectiveBufferScale());
+    m_header.sync(renderer, m_surface.effectiveBufferScale() * m_root->scaleX());
     m_dialogs.sync(*m_root, renderer);
     m_pickerDialog.sync(*m_root, renderer);
     // A failed save can reopen an editor in this frame. Its body anchors the feedback above it.
@@ -677,7 +678,12 @@ namespace pollen {
     m_pages.forget();
     m_dialogs.detach();
     m_pickerDialog.detach();
-    const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
+    const float scale = interfaceScale(m_model);
+    if (m_root && m_root->scaleX() != scale) {
+      const auto [minWidth, minHeight] = settingsMinimumSize(scale);
+      m_surface.setMinSize(minWidth, minHeight);
+    }
+    const float w = static_cast<float>(m_width) / scale, h = static_cast<float>(m_height) / scale;
     const bool compact = w < 900;
     auto categories = categoryList(m_navigation, compact, [this](Location target) { navigate(std::move(target)); });
 
@@ -686,6 +692,8 @@ namespace pollen {
     const float navWidth = categories->content()->measure(renderer, LayoutConstraints{}).width + 2 * Style::spaceMd;
     const float rail = std::min(w * .30F, std::max(compact ? 192.F : 228.F, navWidth));
     m_root = box(ColorRole::SurfaceContainerLow, w, h);
+    m_root->setTransformOrigin(0, 0);
+    m_root->setScale(scale);
     m_widgetDrag.setOverlayRoot(m_root.get());
     m_root->setAnimationManager(&m_animations);
     m_root->setPopupContext(&m_dropdown);
@@ -863,7 +871,7 @@ namespace pollen {
     return apps::appIcon(
         app, size, m_surface.renderTarget().renderer(),
         {.theme = m_config.desktop().iconTheme(m_model),
-         .bufferScale = m_surface.effectiveBufferScale(),
+         .bufferScale = m_surface.effectiveBufferScale() * m_root->scaleX(),
          .loaded = [this] { m_surface.requestLayout(); }}
     );
   }
