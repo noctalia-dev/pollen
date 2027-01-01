@@ -43,6 +43,8 @@ A table is the heading in square brackets above a group of settings. Replace `<n
 | [Idle, session menu and lock screen](session.md) | Timers, locking and power actions |
 | [Plugins and hooks](extensions.md) | Plugin sources, event hooks and scripting |
 
+To control the running desktop from a script or shortcut, see [Commands](commands.md).
+
 ## Which file wins?
 
 You can split your desktop settings across TOML files in `~/.config/pollen/`. Pollen reads them in alphabetical order. If a key appears in several files, the last value wins.

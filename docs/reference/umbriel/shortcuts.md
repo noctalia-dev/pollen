@@ -55,27 +55,12 @@ A submap is a set of shortcuts that works only while it is active. Start the key
 
 ### Pollen Desktop commands
 
-If you run Pollen Desktop, use `pollen-msg` for desktop actions such as opening the launcher. Run `pollen-msg --help` to list the commands.
+If you run Pollen Desktop, use `spawn pollen-msg` for desktop actions such as opening the launcher. See the [list of commands](../pollen/commands.md).
 
 ```toml
 [keybinds]
 "Mod+Space" = "spawn pollen-msg panel-toggle launcher"
 ```
-
-In Bash, Zsh or Fish, press **Tab** to complete `pollen-msg` commands, options and values. Plugin suggestions need a running desktop.
-
-Use `pollen-msg <command> --help` for arguments and options. In a terminal, quote each argument that contains spaces. For example:
-
-```sh
-pollen-msg notification-show --urgency low "Backup finished" "Saved to My Drive"
-pollen-msg screenshot-region --directory "My screenshots"
-pollen-msg config-get theme.mode
-pollen-msg config-set theme.mode "'light'"
-```
-
-`config-set` saves a persistent override, just like Settings. Its value is TOML, so the inner quotes around `light` are part of the value.
-
-For scripts, `pollen-msg` prints strings as plain text and other results as JSON. Commands with no result print nothing. Errors go to standard error and return a nonzero exit status.
 
 ### Umbriel actions
 

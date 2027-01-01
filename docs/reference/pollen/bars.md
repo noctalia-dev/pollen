@@ -264,7 +264,7 @@ Omit a key to use the bar's value.
 
 ## `[widget.<name>.actions]`
 
-Use a desktop command without the `pollen-msg` prefix, or `none` to disable a gesture. Quote arguments containing spaces, for example `left = 'notification-show "Hello there"'`. Only `exec` runs a shell command.
+Use a [desktop command](commands.md) without the `pollen-msg` prefix, or `none` to disable a gesture. Quote arguments containing spaces, for example `left = 'notification-show "Hello there"'`. Only `exec` runs a shell command.
 
 A widget binding takes precedence over the bar’s binding, then the widget type’s defaults. Remove the binding to follow those defaults again. Middle-click normally opens the clicked widget’s settings. Clicks reserved for individual items, such as Dock icons, cannot be reassigned.
 
