@@ -202,7 +202,7 @@ namespace {
   void registeredFontCase(CairoTextRenderer& renderer) {
     const std::string family = "noctalia-tabler-icons";
     const TextFont font{.size = 40.0F, .family = family};
-    const std::string icon = "\uea01";
+    const std::string icon = "\uea02"; // "ad" in pollen-tabler.ttf
     TEST_CHECK(!std::ranges::contains(text::installedFontFamilies(), family));
     const auto fontBefore = renderer.measureFont({}, font);
     const auto textBefore = renderer.measure({}, icon, font);

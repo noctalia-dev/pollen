@@ -270,8 +270,10 @@ namespace umbriel {
         );
       }
     }
-    const std::optional<wlr_box> floatingRestore =
-        !fullscreen && !m_view.placement().tiled() ? m_view.floatingGeometry().fullscreenRestoreBox() : std::nullopt;
+    std::optional<wlr_box> floatingRestore;
+    if (!fullscreen && !m_view.placement().tiled()) {
+      floatingRestore = m_view.floatingGeometry().fullscreenRestoreBox();
+    }
     // Any leave-fullscreen invalidates a pending float-toggle restore: the
     // float path re-sets the flag right after it leaves fullscreen.
     if (!fullscreen) {

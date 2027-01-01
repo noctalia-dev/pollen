@@ -160,10 +160,6 @@ namespace pollen {
     static Condition equal(std::string key, Value value) {
       return {.key = std::move(key), .op = Op::Equal, .value = std::move(value)};
     }
-
-    static Condition notEqual(std::string key, Value value) {
-      return {.key = std::move(key), .op = Op::NotEqual, .value = std::move(value)};
-    }
   };
 
   struct WidgetCondition {
@@ -396,12 +392,12 @@ namespace pollen {
     }
 
     template <class Self> Self&& showWhen(this Self&& self, std::string key, Value value) {
-      self.visibleWhen.push_back(Condition::equal(std::move(key), std::move(value)));
+      self.visibleWhen.emplace_back(std::move(key), Condition::Op::Equal, std::move(value));
       return std::forward<Self>(self);
     }
 
     template <class Self> Self&& showUnless(this Self&& self, std::string key, Value value) {
-      self.visibleWhen.push_back(Condition::notEqual(std::move(key), std::move(value)));
+      self.visibleWhen.emplace_back(std::move(key), Condition::Op::NotEqual, std::move(value));
       return std::forward<Self>(self);
     }
 

@@ -2760,7 +2760,9 @@ static bool shadow_levels(
     for (int x = 0; ok && x < TEST_WIDTH; x++) {
       uint8_t pixel[4];
       ok = check(fixture_read_pixel(fixture, buffer, x, y, pixel), "shadow frame reads back");
-      levels[y][x] = pixel[1];
+      if (ok) {
+        levels[y][x] = pixel[1];
+      }
     }
   }
   if (buffer != NULL) {

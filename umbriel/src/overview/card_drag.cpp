@@ -486,7 +486,10 @@ namespace umbriel {
     card.release();
     View& view = card.view();
     const wlr_fbox released = card.presentedBox();
-    const std::optional<Gap> gap = drop ? m_gap : std::nullopt;
+    std::optional<Gap> gap;
+    if (drop) {
+      gap = m_gap;
+    }
     Workspace* target = drop ? m_drop.workspace : nullptr;
     DropTarget place = m_drop;
     const Source source = std::exchange(m_source, {});

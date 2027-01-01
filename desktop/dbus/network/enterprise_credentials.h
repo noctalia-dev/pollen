@@ -2,6 +2,7 @@
 
 #include "dbus/network/network_manager_security.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -110,15 +111,9 @@ namespace network_enterprise {
   // terminated by NUL; a blob without the scheme is read as inline DER/PEM data.
   inline std::vector<std::uint8_t> caCertUriBytes(std::string_view path) {
     constexpr std::string_view kScheme = "file://";
-    std::vector<std::uint8_t> bytes;
-    bytes.reserve(kScheme.size() + path.size() + 1U);
-    for (const char ch : kScheme) {
-      bytes.push_back(static_cast<std::uint8_t>(ch));
-    }
-    for (const char ch : path) {
-      bytes.push_back(static_cast<std::uint8_t>(ch));
-    }
-    bytes.push_back(0U);
+    std::vector<std::uint8_t> bytes(kScheme.size() + path.size() + 1U);
+    const auto start = std::ranges::copy(kScheme, bytes.begin()).out;
+    std::ranges::copy(path, start);
     return bytes;
   }
 

@@ -344,7 +344,7 @@ namespace {
     );
 
     luciole::TerminalLauncher terminal;
-    terminal.setCommand("/usr/bin/true");
+    terminal.setCommand("true");
     TEST_CHECK(terminal.available());
     std::optional<std::string> terminalError;
     terminal.open(target, [&](std::string message) { terminalError = std::move(message); });
@@ -649,7 +649,7 @@ namespace {
     }
     if (mode == "--terminal-stopped") {
       luciole::TerminalLauncher terminal;
-      terminal.setCommand("/usr/bin/true");
+      terminal.setCommand("true");
       TEST_CHECK(terminal.available());
       std::optional<std::string> error;
       terminal.open(target, [&](std::string message) { error = std::move(message); });

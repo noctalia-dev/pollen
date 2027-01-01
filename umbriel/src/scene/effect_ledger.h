@@ -22,12 +22,13 @@ namespace umbriel {
   class EffectLedger {
   public:
     void update(const void* owner, const EffectInstanceState& state) {
-      const auto entry = std::ranges::find(m_entries, owner, &Entry::owner);
-      if (entry == m_entries.end()) {
-        m_entries.push_back({owner, state});
-      } else {
-        entry->state = state;
+      for (Entry& entry : m_entries) {
+        if (entry.owner == owner) {
+          entry.state = state;
+          return;
+        }
       }
+      m_entries.push_back({owner, state});
     }
     void remove(const void* owner) {
       std::erase_if(m_entries, [owner](const Entry& entry) { return entry.owner == owner; });

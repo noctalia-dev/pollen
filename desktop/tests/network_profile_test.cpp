@@ -1,3 +1,4 @@
+#include "dbus/network/enterprise_credentials.h"
 #include "dbus/network/nm_portal.h"
 #include "dbus/network/nm_profile.h"
 #include "dbus/network/nm_saved_connections.h"
@@ -7,6 +8,7 @@
 
 #include <arpa/inet.h>
 #include <chrono>
+#include <cstring>
 #include <gio/gio.h>
 #include <thread>
 
@@ -214,6 +216,16 @@ namespace {
     TEST_CHECK(!nm_profile::read(settings, 1));
   }
 
+  void enterpriseCertificate() {
+    network_enterprise::EnterpriseCredentials credentials;
+    credentials.caCertPath = "/etc/café.pem";
+    const auto setting = network_enterprise::buildEapSetting(credentials);
+    constexpr char expected[] = "file:///etc/café.pem";
+    TEST_CHECK(!setting.systemCaCerts);
+    TEST_CHECK(setting.caCert.size() == sizeof(expected));
+    TEST_CHECK(std::memcmp(setting.caCert.data(), expected, sizeof(expected)) == 0);
+  }
+
   void portal() {
     VariantMap props;
     props["PrimaryConnection"] = sdbus::Variant{sdbus::ObjectPath{"/active/1"}};
@@ -250,5 +262,6 @@ int main(int argc, char** argv) {
   editProfile();
   rejectInvalidChanges();
   preserveUnsupported();
+  enterpriseCertificate();
   portal();
 }

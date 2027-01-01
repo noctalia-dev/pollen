@@ -1,8 +1,8 @@
 #include "config/widget_config.h"
 
 #include <algorithm>
+#include <iterator>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -53,7 +53,7 @@ namespace pollen::desktop::config {
         return table && (*table)[wire::id].value<std::string_view>() == id;
       });
       if (group != groups.end() && row != rows->end()) {
-        members.append_range(std::move(group->members) | std::views::as_rvalue);
+        std::ranges::move(group->members, std::back_inserter(members));
         groups.erase(group);
         rows->erase(row);
       }
@@ -177,7 +177,8 @@ namespace pollen::desktop::config {
     }
     if (fields) {
       for (const auto& [key, value] : fields->settings) {
-        result.settings.insert_or_assign(key, value);
+        // Avoid GCC 14's false -Wfree-nonheap-object in std::variant copy assignment at -O3.
+        result.settings.insert_or_assign(key, WidgetSettingValue{value});
       }
       for (const auto& [key, table] : fields->tables) {
         auto& target = result.tables[key];

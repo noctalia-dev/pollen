@@ -31,6 +31,10 @@ let
         + pkgs.lib.optionalString withLuciole ''
           export XDG_DATA_DIRS="''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:${luciole.dataDirs}"
           export GIO_EXTRA_MODULES="''${GIO_EXTRA_MODULES:+$GIO_EXTRA_MODULES:}${luciole.gioModules}"
+          # The build-tree toolkit loads libheif at runtime for AVIF thumbnails.
+          export LD_LIBRARY_PATH="${
+            pkgs.lib.makeLibraryPath [ pkgs.libheif ]
+          }''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
         '';
       # Meson's debug and sanitizer builds use -O0, which glibc fortify rejects.
       hardeningDisable = [
@@ -52,6 +56,7 @@ let
         ++ lib.optionals withUmbriel [
           bashInteractive
           dinit
+          foot
           grim
           imagemagick
           jq

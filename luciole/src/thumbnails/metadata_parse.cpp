@@ -238,11 +238,13 @@ luciole::MediaProbe luciole::parseMediaProbe(std::string_view data) {
       }
       const auto* width = member(stream, "width");
       const auto* height = member(stream, "height");
-      const auto parseWidth = width ? probeNumber(*width, 1'000'000U) : std::nullopt;
-      const auto parsedHeight = height ? probeNumber(*height, 1'000'000U) : std::nullopt;
-      if (parseWidth && *parseWidth > 0 && parsedHeight && *parsedHeight > 0) {
-        probe.facts.width = static_cast<std::uint32_t>(*parseWidth);
-        probe.facts.height = static_cast<std::uint32_t>(*parsedHeight);
+      if (width && height) {
+        const auto parsedWidth = probeNumber(*width, 1'000'000U).value_or(0);
+        const auto parsedHeight = probeNumber(*height, 1'000'000U).value_or(0);
+        if (parsedWidth > 0 && parsedHeight > 0) {
+          probe.facts.width = static_cast<std::uint32_t>(parsedWidth);
+          probe.facts.height = static_cast<std::uint32_t>(parsedHeight);
+        }
       }
       if (const auto* rate = member(stream, "avg_frame_rate")) {
         probe.facts.frameRateMilli = probeRatioMilli(*rate);

@@ -447,6 +447,7 @@ namespace {
         R"({"codec_type": "audio", "codec_name": "aac"}]})"
     );
     TEST_CHECK(parsed.durationMicros == 5'500'000U && parsed.bitsPerSecond == 128'000U);
+    TEST_CHECK(parsed.width == 320U && parsed.height == 240U);
     TEST_CHECK(parsed.artist == "Ada" && parsed.album == "Notes");
     TEST_CHECK(parsed.genre == "Test" && parsed.track == 3U && parsed.releaseYear == 2021U);
     TEST_CHECK(
@@ -472,9 +473,11 @@ namespace {
     TEST_CHECK(!rate("25/1x"));
     const auto malformed = luciole::parseMediaFacts(
         R"({"format":{"duration":"12x","bit_rate":-4294967295,"tags":{"track":"3x","artist":" "}},)"
-        R"("streams":[{"codec_type":"video","codec_name":"h264","display_aspect_ratio":"0:1","avg_frame_rate":"24x/1"}]})"
+        R"("streams":[{"codec_type":"video","codec_name":"h264","width":320,"height":"invalid",)"
+        R"("display_aspect_ratio":"0:1","avg_frame_rate":"24x/1"}]})"
     );
     TEST_CHECK(malformed.videoCodec == luciole::InternedText("h264"));
+    TEST_CHECK(!malformed.width && !malformed.height);
     TEST_CHECK(!malformed.durationMicros && !malformed.bitsPerSecond && !malformed.track);
     TEST_CHECK(
         !malformed.artist && !malformed.frameRateMilli && !malformed.aspectRatioPerMille && !malformed.aspectRatio
