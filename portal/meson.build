@@ -214,8 +214,7 @@ if build_tests
 
   _portal_buffer_params = executable('pipewire-buffer-params-test', 'tests/pipewire_buffer_params.cpp',
     dependencies: [_portal_pipewire, _portal_wayland_client, _portal_drm, _portal_gbm],
-    # The test includes pipewire.cpp, so GCC treats its anonymous-namespace types as header types.
-    cpp_args: ['-ffunction-sections', '-fdata-sections'] + cpp.get_supported_arguments('-Wno-subobject-linkage'),
+    cpp_args: ['-ffunction-sections', '-fdata-sections'],
     link_args: [
       '-Wl,--gc-sections',
       '-Wl,--wrap=gbm_device_get_format_modifier_plane_count',

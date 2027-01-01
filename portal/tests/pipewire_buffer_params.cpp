@@ -1,5 +1,9 @@
 // Exercise the production parameter builder with controlled GBM responses.
 // Function sections let this test link without the unused Wayland/DBus paths.
+#ifndef __clang__
+// GCC treats anonymous-namespace types from an included file as header types. Clang has no such warning.
+#pragma GCC diagnostic ignored "-Wsubobject-linkage"
+#endif
 #include "pipewire/pipewire.cpp"
 
 #include <cstdlib>
