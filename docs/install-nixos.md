@@ -88,6 +88,15 @@ Next, [log in to Pollen](first-login.md).
 
 Remove `packages.pollen-calc` if you don’t want Calculator. To skip Luciole, remove it from both lists. Pollen then uses GTK’s Open and Save dialogs.
 
+## Try one app first
+
+You can run some apps without installing the desktop:
+
+```sh
+nix run github:noctalia-dev/pollen#luciole
+nix run github:noctalia-dev/pollen#pollen-calc
+```
+
 ## Update Pollen
 
 ```sh
