@@ -7,7 +7,7 @@ label: Commands
 
 # Pollen Desktop commands
 
-Use `pollen-msg` to control the running desktop from a script, a terminal or a [global shortcut](../umbriel/shortcuts.md#keybinds). For windows and workspaces, see [Umbriel’s actions](../umbriel/actions.md).
+Use `pollen-msg` to control the running desktop from a script, a terminal or a [global shortcut](../umbriel/shortcuts.md#keybinds). To check or export your settings without a running desktop, use [`pollen-desktop`](#pollen-desktop). For windows and workspaces, see [Umbriel’s actions](../umbriel/actions.md).
 
 ## Run a command
 
@@ -343,3 +343,16 @@ The target of `plugin-dispatch` is `focused`, `all` or a [display](#displays). A
 | `plugin-source-list` | List plugin sources |
 | `plugin-source-remove <name>` | Remove a plugin source |
 | `plugin-source-update <name>` | Update the plugins from a source |
+
+## pollen-desktop
+
+`pollen-desktop` is the desktop itself. Without arguments, it starts the desktop. The commands below print their result and exit, whether or not the desktop is running.
+
+| Command | What it does |
+| --- | --- |
+| `pollen-desktop config export` | Print the effective desktop configuration as TOML |
+| `pollen-desktop config validate [file]` | Check the desktop configuration, including saved Settings changes, or only the given file |
+| `pollen-desktop --help` | List the commands. Also `-h` |
+| `pollen-desktop --version` | Show the installed version. Also `-v` or `-V` |
+
+See [Check and export your settings](README.md#check-and-export-your-settings) for warnings, errors and where to save an export.
