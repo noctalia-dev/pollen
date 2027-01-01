@@ -9,10 +9,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 
 class IconResolver;
 class NotificationHistoryModel;
 class NotificationManager;
+class NotificationHistoryRow;
+struct NotificationDisplayItem;
 
 // Shows the items of a NotificationHistoryModel as rows of a VirtualListView.
 class NotificationHistoryAdapter final : public VirtualListAdapter {
@@ -36,6 +39,11 @@ public:
   // Returns whether the tint changed.
   bool setIconTint(std::optional<ColorSpec> tint);
 
+  [[nodiscard]] static std::uint64_t itemKeyFor(const NotificationDisplayItem& item);
+  [[nodiscard]] NotificationHistoryRow* boundRow(std::uint64_t key) const;
+  void resetExit(std::uint64_t key);
+  void resetExits();
+
   std::size_t itemCount() const override;
   std::uint64_t itemKey(std::size_t index) const override;
   std::uint64_t itemRevision(std::size_t index) const override;
@@ -51,4 +59,5 @@ private:
   float m_scale;
   float m_fillOpacity;
   std::optional<ColorSpec> m_iconTint;
+  std::unordered_map<std::uint64_t, NotificationHistoryRow*> m_boundRows;
 };

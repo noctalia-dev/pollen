@@ -22,10 +22,7 @@ bool NotificationHistoryAdapter::setIconTint(std::optional<ColorSpec> tint) {
   return true;
 }
 
-std::size_t NotificationHistoryAdapter::itemCount() const { return m_model.items().size(); }
-
-std::uint64_t NotificationHistoryAdapter::itemKey(std::size_t index) const {
-  const auto& item = m_model.items()[index];
+std::uint64_t NotificationHistoryAdapter::itemKeyFor(const NotificationDisplayItem& item) {
   if (item.kind == NotificationDisplayItemKind::CollapsedGroup) {
     return static_cast<std::uint64_t>(item.notificationId) | (1ULL << 32);
   }
@@ -33,6 +30,42 @@ std::uint64_t NotificationHistoryAdapter::itemKey(std::size_t index) const {
     return std::hash<std::string>{}(item.groupKey) | (2ULL << 62);
   }
   return item.notificationId;
+}
+
+NotificationHistoryRow* NotificationHistoryAdapter::boundRow(std::uint64_t key) const {
+  const auto it = m_boundRows.find(key);
+  if (it == m_boundRows.end()) {
+    return nullptr;
+  }
+  NotificationHistoryRow* row = it->second;
+  const Node* parent = row->parent();
+  if (!row->visible() || parent == nullptr || !parent->visible()) {
+    return nullptr;
+  }
+  return row;
+}
+
+void NotificationHistoryAdapter::resetExit(std::uint64_t key) {
+  const auto it = m_boundRows.find(key);
+  if (it == m_boundRows.end()) {
+    return;
+  }
+  NotificationHistoryRow* row = it->second;
+  m_boundRows.erase(it);
+  row->resetExit();
+}
+
+void NotificationHistoryAdapter::resetExits() {
+  for (const auto& entry : m_boundRows) {
+    entry.second->resetExit();
+  }
+  m_boundRows.clear();
+}
+
+std::size_t NotificationHistoryAdapter::itemCount() const { return m_model.items().size(); }
+
+std::uint64_t NotificationHistoryAdapter::itemKey(std::size_t index) const {
+  return itemKeyFor(m_model.items()[index]);
 }
 
 std::uint64_t NotificationHistoryAdapter::itemRevision(std::size_t index) const {
@@ -72,9 +105,19 @@ void NotificationHistoryAdapter::bindItem(
     Renderer& renderer, Node& item, std::size_t index, float width, ItemState /*state*/
 ) {
   auto& row = static_cast<NotificationHistoryRow&>(item);
-  row.setFillOpacity(m_fillOpacity);
 
   const auto& displayItem = m_model.items()[index];
+  const std::uint64_t key = itemKeyFor(displayItem);
+  if (const auto exitKey = row.exitKey()) {
+    if (*exitKey == key) {
+      return;
+    }
+    row.finishExit();
+  }
+
+  std::erase_if(m_boundRows, [&row](const auto& entry) { return entry.second == &row; });
+
+  row.setFillOpacity(m_fillOpacity);
   const uint32_t id = displayItem.notificationId;
   const auto* entry = m_notifications.findHistoryEntry(id);
   if (entry == nullptr) {
@@ -95,4 +138,5 @@ void NotificationHistoryAdapter::bindItem(
       renderer, displayItem, *entry, width, m_model.isExpanded(id), m_notifications.hasPendingDBusClose(id),
       m_iconResolver, m_iconTint, std::move(onToggle), std::move(onRemove), m_callbacks.invokeAction
   );
+  m_boundRows[key] = &row;
 }

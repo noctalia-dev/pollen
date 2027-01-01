@@ -150,6 +150,8 @@ public:
   const NotificationHistoryEntry* findHistoryEntry(uint32_t id) const noexcept;
   std::uint64_t changeSerial() const noexcept;
   void removeHistoryEntry(uint32_t id, std::optional<CloseReason> dbusCloseReason = std::nullopt);
+  // Removes only the listed history entries and drops a persisted backlog on later load.
+  void removeHistoryEntries(const std::vector<uint32_t>& ids);
   void clearHistory();
   void setFilters(std::vector<NotificationFilterConfig> filters);
   const std::vector<NotificationFilterConfig>& filters() const noexcept;
