@@ -13,7 +13,7 @@
   <meta property="og:image" content="{pollenUrl}/images/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Pollen, a Wayland desktop for Linux" />
+  <meta property="og:image:alt" content="Pollen, a Linux desktop that's easy to learn and yours to shape" />
   <meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 

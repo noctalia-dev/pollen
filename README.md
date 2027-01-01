@@ -5,11 +5,11 @@
 <h1 align="center">Pollen</h1>
 
 <p align="center">
-  <strong>A Wayland desktop for Linux</strong>
+  <strong>A Linux desktop that's easy to learn and yours to shape</strong>
 </p>
 
 <p align="center">
-  Pollen brings window management, panels, a file manager and settings together in one desktop environment.
+  Pollen is a Wayland desktop that feels familiar from the first login. Start with a desktop that works out of the box, then make it your own with custom panels, themes, widgets and plugins.
 </p>
 
 <p align="center">

@@ -15,5 +15,5 @@ Wallpapers live in the separate `pollen-wallpapers` repository, so this reposito
 
 Use these words wherever Pollen is introduced: the website, READMEs, package descriptions and repository pages.
 
-- Tagline: A Wayland desktop for Linux
-- Description: Pollen brings window management, panels, a file manager and settings together in one desktop environment.
+- Tagline: A Linux desktop that's easy to learn and yours to shape
+- Description: Pollen is a Wayland desktop that feels familiar from the first login. Start with a desktop that works out of the box, then make it your own with custom panels, themes, widgets and plugins.
