@@ -2,6 +2,7 @@
 
 #include "cli/schema_msg.h"
 #include "config/config_service.h"
+#include "config/widget_settings_registry.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
@@ -38,6 +39,21 @@ namespace {
   constexpr Logger kLog("bar");
   constexpr float kAutoHideSlideExtraPx = 4.0F;
   constexpr float kSettledThreshold = 0.999F;
+
+  void addEditPlaceholders(std::array<BarLane, 3>& lanes) {
+    const auto types = settings::widgetTypes();
+    for (const auto& lane : lanes) {
+      for (const auto& widget : lane.widgets) {
+        const std::string_view type = widget->actionContext().widgetType;
+        // A spacer is blank on purpose, and the debug indicator has no lane entry to edit.
+        if (!widget->laneIndex() || type == "spacer") {
+          continue;
+        }
+        const auto info = std::ranges::find(types, type, &settings::WidgetTypeInfo::type);
+        widget->addEditPlaceholder(info != types.end() ? std::string_view(info->icon) : "apps");
+      }
+    }
+  }
 
   std::uint32_t positionToAnchor(const std::string& position) {
     if (position == "bottom") {
@@ -307,6 +323,11 @@ LayerShellLayer BarInstance::effectiveLayer() const {
 
 void BarInstance::syncDesktopEditing() {
   reorder.reset();
+  for (const auto& lane : lanes) {
+    for (const auto& widget : lane.widgets) {
+      widget->removeEditPlaceholder();
+    }
+  }
   if (m_context.desktopEditing()) {
     clearPointerState();
     hover.collapse();
@@ -878,6 +899,7 @@ void BarInstance::prepareFrame(bool needsUpdate, bool needsLayout) {
         [this](auto serial, auto shape) { m_context.wayland.setCursorShape(serial, shape); },
         [this](shell::reorder::Move move) { return pollen::desktop::bar::canMoveWidget(barConfig, move); }
     );
+    addEditPlaceholders(lanes);
   }
   const auto previousBody = body;
   layoutBarSections(*this, renderer);

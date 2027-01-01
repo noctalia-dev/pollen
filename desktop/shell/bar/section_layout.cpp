@@ -43,7 +43,7 @@ namespace {
   // As an accordion unfolds, only the revealed fraction of a non-anchor member contributes to the lane.
   template <class F> void forShrinkable(Lane& lane, bool vertical, F visit) {
     for (const auto& widget : lane.widgets) {
-      if (!widget->canShrinkInLane() || !participates(widget->outerNode())) {
+      if (!widget->canShrinkInLane() || widget->showsEditPlaceholder() || !participates(widget->outerNode())) {
         continue;
       }
       const Node* root = widget->root();

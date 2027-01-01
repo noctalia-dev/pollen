@@ -84,7 +84,44 @@ void Widget::bindItemHover(InputArea& area, Box& box) {
   area.setOnLeave([this, &box] { animateHover(&box, false); });
 }
 
-bool Widget::hasBarContent() const {
+bool Widget::hasBarContent() const { return showsEditPlaceholder() || hasOwnContent(); }
+
+void Widget::addEditPlaceholder(std::string_view icon) {
+  if (m_editPlaceholder != nullptr || outerNode() == nullptr) {
+    return;
+  }
+  outerNode()->addChild(
+      ui::glyph({
+          .out = &m_editPlaceholder,
+          .glyph = std::string(icon),
+          .glyphSize = Style::baseGlyphSize * m_contentScale,
+          .color = widgetIconColorOr(colorSpecFromRole(ColorRole::OnSurface)),
+      })
+  );
+  m_editPlaceholder->setOpacity(Style::disabledAlpha);
+  m_editPlaceholder->setVisible(false);
+}
+
+void Widget::removeEditPlaceholder() {
+  if (m_editPlaceholder == nullptr) {
+    return;
+  }
+  outerNode()->removeChild(m_editPlaceholder);
+  m_editPlaceholder = nullptr;
+  syncOuterFromRoot();
+}
+
+bool Widget::showsEditPlaceholder() const noexcept {
+  return m_editPlaceholder != nullptr && m_editPlaceholder->visible();
+}
+
+void Widget::measureEditPlaceholder(Renderer& renderer) {
+  if (m_editPlaceholder != nullptr) {
+    m_editPlaceholder->measure(renderer);
+  }
+}
+
+bool Widget::hasOwnContent() const {
   // The custom-label wrapper, when active, is the widget's visible footprint: with `show_glyph`
   // off an icon-only widget's root collapses to zero while its label still needs space.
   const Node* r = m_customLabelWrapper != nullptr ? m_customLabelWrapper : root();
@@ -194,6 +231,16 @@ void Widget::syncOuterFromRoot() noexcept {
   Node* source = m_customLabelWrapper != nullptr ? m_customLabelWrapper : m_innerRoot;
   if (outer == nullptr || source == nullptr) {
     return;
+  }
+  if (m_editPlaceholder != nullptr) {
+    const bool show = !source->participatesInLayout() || !hasOwnContent();
+    m_editPlaceholder->setVisible(show);
+    if (show) {
+      outer->setSize(m_editPlaceholder->width(), m_editPlaceholder->height());
+      outer->setVisible(true);
+      outer->setParticipatesInLayout(true);
+      return;
+    }
   }
   outer->setSize(source->width(), source->height());
   outer->setVisible(source->visible());

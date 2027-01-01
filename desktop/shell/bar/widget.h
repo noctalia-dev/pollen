@@ -22,6 +22,7 @@
 #include <vector>
 
 class Box;
+class Glyph;
 class InputArea;
 class Label;
 class MinimizeTargets;
@@ -54,6 +55,7 @@ public:
     UiPhaseScope layoutPhase(UiPhase::Layout);
     doLayout(renderer, containerWidth, containerHeight);
     layoutCustomLabel(renderer, containerWidth, containerHeight);
+    measureEditPlaceholder(renderer);
     applyCommonGlyphVisibility();
     syncOuterFromRoot();
   }
@@ -188,6 +190,10 @@ public:
   float resolvedBarBackgroundRadius(float width, float height) const noexcept;
 
   bool hasBarContent() const;
+  // While bars are edited, a dimmed icon stands in for content that is currently hidden or empty.
+  void addEditPlaceholder(std::string_view icon);
+  void removeEditPlaceholder();
+  bool showsEditPlaceholder() const noexcept;
 
   // Resolved primary label color: `[widget.*] color` when set, else `background.foreground` when the background is
   // enabled, else `fallback` (e.g. colorSpecFromRole(OnSurface)).
@@ -281,6 +287,8 @@ private:
   // custom-label wrapper when one is active, otherwise root(), which widgets size in
   // doLayout() and hide in doUpdate() (hide_when_no_media, hide_when_off, ...).
   void syncOuterFromRoot() noexcept;
+  bool hasOwnContent() const;
+  void measureEditPlaceholder(Renderer& renderer);
   void layoutCustomLabel(Renderer& renderer, float containerWidth, float containerHeight);
   // With the shared `show_glyph` option off, hides the widget's icon glyphs wherever they sit
   // in the subtree. Only Glyph-class nodes are affected; image content (tray, dock, media
@@ -289,12 +297,13 @@ private:
   void applyCommonGlyphVisibility();
   static void hideGlyphNodes(Node& node);
 
-  // m_outer owns m_innerRoot as its only child until releaseRoot() hands it to the bar.
+  // m_outer owns m_innerRoot until releaseRoot() hands it to the bar.
   std::unique_ptr<Node> m_outer;
   Node* m_outerPtr = nullptr;
   Node* m_innerRoot = nullptr;
   Node* m_customLabelWrapper = nullptr;
   Label* m_customLabel = nullptr;
+  Glyph* m_editPlaceholder = nullptr;
   bool m_customLabelHandled = false;
   InputArea* m_gestureArea = nullptr;
   // The widget's own root area and what it claimed before any binding was applied.

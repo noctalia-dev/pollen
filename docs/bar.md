@@ -22,6 +22,7 @@ Right-click the desktop, choose **Edit Mode**, then select **Bars** in the toolb
 - Right-click where you want a widget on the bar and choose it under **Add widget**. Click the first or second half of an existing widget to insert before or after it.
 - Right-click a widget and choose **Remove widget**. **Remove group** takes the whole group off the bar. To remove just one member, open the group in Settings.
 - Drag a widget or group between Start, Center and End, including an empty section. The line shows where it will land. Drop outside the bar to cancel the move.
+- A dimmed icon stands in for a widget that is currently hidden or empty, such as Media with nothing playing. You can move or remove it like any other. Widgets with **Enabled** turned off appear only in Settings.
 
 **Shared layout** affects displays that share this bar’s widget list. **This display** affects only the current display. Switching desktop layouts doesn’t change the bars.
 
