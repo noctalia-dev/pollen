@@ -9,6 +9,18 @@ Install [Umbriel](../README.md#start-pollen) first. Then install matching versio
 - For **screen locking**, keep your current display manager and [test the lock screen](#lock-an-existing-session). No login service is needed.
 - For **sign-in at boot**, you also need the experimental `pollen-login` manager and a service for your init system. If your package includes both, [prepare the target system](#prepare-the-target-system). Otherwise, enable them when building from source.
 
+### Arch Linux
+
+The [`pollen-git` package](../README.md#install-from-source) includes the lock screen, `pollen-login`, its account and both PAM policies. Your current login manager stays in place until you switch.
+
+```sh
+sudo systemctl disable display-manager.service
+sudo systemctl enable pollen-login.service
+sudo reboot
+```
+
+To switch back, press **Ctrl + Alt + F3** and log in. Disable `pollen-login.service`, enable your previous login manager, such as `sddm.service`, and reboot.
+
 ### Build from source
 
 Install Meson, Ninja, a C++23 compiler, pkg-config, Wayland Scanner, Wayland protocols, the [toolkit dependencies](../toolkit/meson.build) and the development files for Linux-PAM and toml++. From the repository root, configure a fresh build of Greeter and the matching toolkit.
