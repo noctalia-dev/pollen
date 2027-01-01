@@ -37,8 +37,6 @@ namespace umbriel {
     void adoptClientSize();
     // Keep the edges of `anchor` opposite `edges` still until the next request settles.
     void anchorResize(const wlr_box& anchor, uint32_t edges);
-    // Present the next answer the way a pointer resize does.
-    void settleAsPointer() { m_pointerSettling = m_configure.has_value(); }
     const FloatingSizeRequest& sizeRequest() const { return m_request; }
     // Whether an X11 configure may go out now. Pointer motion requests sizes faster than X clients redraw.
     bool takeConfigureDue();

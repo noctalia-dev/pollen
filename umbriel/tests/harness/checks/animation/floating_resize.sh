@@ -101,6 +101,33 @@ fi
 
 echo "floating resize animated the size with the keep-visible clamp"
 
+# Incremental steps animate too, and a step arriving mid-resize bends it instead of snapping. 256 -> 512 -> 640.
+"$UMBRIEL" msg window-move-to top_left 100 200 > /dev/null
+"$UMBRIEL" clock-advance 2500
+"$UMBRIEL" settle
+"$UMBRIEL" msg window-modify-primary-extent 0.2 > /dev/null
+"$UMBRIEL" clock-advance 1000
+read -r _ _ step_w _ < <(capture_box step-mid)
+"$UMBRIEL" msg window-modify-primary-extent 0.1 > /dev/null
+"$UMBRIEL" clock-advance 200
+read -r _ _ bent_w _ < <(capture_box step-bent)
+"$UMBRIEL" msg window-modify-secondary-extent 0.2 > /dev/null
+"$UMBRIEL" clock-advance 200
+read -r _ _ _ step_h < <(capture_box step-height)
+if ! ((step_w > 340 && step_w < 430 && bent_w > step_w && bent_w < 500 && step_h > 300 && step_h < 400)); then
+  echo "steps did not animate: width $step_w then $bent_w, height $step_h"
+  exit 1
+fi
+"$UMBRIEL" clock-advance 2500
+"$UMBRIEL" settle
+read -r _ _ after_w after_h < <(capture_box step-after)
+if ((after_w != 640 || after_h != 444)); then
+  echo "steps settled at ${after_w}x${after_h}, expected 640x444"
+  exit 1
+fi
+
+echo "floating resize steps animated, including one sent mid-resize"
+
 "$UMBRIEL" clock-resume
 
 # A pointer resize never shows a buffer at a size it was not drawn for: the frame of a slow client stays at its drawn

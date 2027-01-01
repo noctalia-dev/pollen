@@ -59,9 +59,7 @@ namespace umbriel {
     double fullFraction(bool width) const;
     // Resize a floating view by usable-area fractions. An omitted axis keeps
     // its current pending or committed size.
-    bool resizeFractions(
-        const std::optional<double>& widthFraction, const std::optional<double>& heightFraction, bool animate = true
-    );
+    bool resizeFractions(const std::optional<double>& widthFraction, const std::optional<double>& heightFraction);
     // Edge-anchored floating resize: `edges` names the moving edge and the
     // opposite one stays put, so a positive `delta` (a fraction of the usable
     // extent on that axis) grows the window until the usable extent or the

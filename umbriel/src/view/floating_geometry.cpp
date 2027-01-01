@@ -672,7 +672,7 @@ namespace umbriel {
   }
 
   bool FloatingGeometry::resizeFractions(
-      const std::optional<double>& widthFraction, const std::optional<double>& heightFraction, bool animate
+      const std::optional<double>& widthFraction, const std::optional<double>& heightFraction
   ) {
     if (!m_view.mapped()
         || m_view.placement().tiled()
@@ -699,12 +699,7 @@ namespace umbriel {
     m_view.region().forget();
     m_view.maximize().dropForResize();
     m_view.floatingSize().request(width, height);
-    if (animate) {
-      m_view.presentation().beginResizeAnimation(width, height);
-    } else {
-      m_view.presentation().cancelSizeAnimation();
-      m_view.floatingSize().settleAsPointer();
-    }
+    m_view.presentation().beginResizeAnimation(width, height);
     if (start.x != m_view.motion().targetX() || start.y != m_view.motion().targetY()) {
       m_view.motion().animateTo(start.x, start.y);
     }

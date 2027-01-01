@@ -32,11 +32,10 @@ namespace umbriel {
     // Resizes the focused floating window by usable-area fractions; an axis without a fraction keeps its current basis
     // size. False when no float is focused or the usable area is degenerate.
     bool resizeFloating(
-        Workspace& workspace, const std::optional<double>& widthFrac, const std::optional<double>& heightFrac,
-        bool animate = true
+        Workspace& workspace, const std::optional<double>& widthFrac, const std::optional<double>& heightFrac
     ) {
       View* view = workspace.focusedView();
-      return view != nullptr && view->floatingGeometry().resizeFractions(widthFrac, heightFrac, animate);
+      return view != nullptr && view->floatingGeometry().resizeFractions(widthFrac, heightFrac);
     }
 
     // Moves one edge of a tile `travel` layout pixels along its axis, as a pointer drag on it would.
@@ -187,7 +186,7 @@ namespace umbriel {
       const auto current = floatingFraction(workspace, true);
       const auto stepped =
           current ? stepFraction(*current, delta, focused->floatingGeometry().fullFraction(true)) : std::nullopt;
-      return stepped && resizeFloating(workspace, stepped, std::nullopt, false);
+      return stepped && resizeFloating(workspace, stepped, std::nullopt);
     }
     const int column = workspace.layout().columnOf(focused);
     if (column < 0) {
@@ -208,7 +207,7 @@ namespace umbriel {
       const auto current = floatingFraction(workspace, false);
       const auto stepped =
           current ? stepFraction(*current, delta, focused->floatingGeometry().fullFraction(false)) : std::nullopt;
-      return stepped && resizeFloating(workspace, std::nullopt, stepped, false);
+      return stepped && resizeFloating(workspace, std::nullopt, stepped);
     }
     // Clamp here, not in the layouts: DwindleLayout does not clamp the overall fraction.
     const auto stepped = stepFraction(workspace.layout().heightFraction(focused), delta, 1.0);
