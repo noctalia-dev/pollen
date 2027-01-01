@@ -9,8 +9,8 @@ services.py makes up the hardware, music and weather that the desktop shows.
 
 Every group runs in a headless Umbriel inside a sandbox with its own home, session bus and processes. Run
 `just build release` first; installed copies are never used, and a debug build shows an extra icon in the bar.
-Needs bwrap, dbus-run-session, dbus-daemon, grim, wtype, wlrctl, foot, PipeWire, WirePlumber, dbus-python, PyGObject and
-Pillow with WebP.
+Needs bwrap, dbus-run-session, dbus-daemon, grim, wtype, wlrctl, foot, PipeWire, WirePlumber, dbus-python, PyGObject,
+Pillow with WebP and the Breeze icon theme.
 """
 
 import argparse
@@ -41,6 +41,7 @@ def capture(args, group, out):
         "HOME": HOME,
         "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/nonexistent",
         "GVFS_DISABLE_FUSE": "1",
+        "GSETTINGS_BACKEND": "keyfile",
         "WLR_BACKENDS": "headless",
         "WLR_HEADLESS_OUTPUTS": "1",
         "WLR_LIBINPUT_NO_DEVICES": "1",
@@ -105,6 +106,8 @@ def main():
         parser.error(f"build these first: {', '.join(missing)}")
     if set(groups) != {"luciole"} and not args.wallpapers.is_dir():
         parser.error(f"clone pollen-wallpapers first, or pass --wallpapers: {args.wallpapers}")
+    if not Path("/usr/share/icons", scenes.ICON_THEME, "index.theme").is_file():
+        parser.error(f"install the {scenes.ICON_THEME} icon theme first")
     if missing := [tool for tool in TOOLS if not shutil.which(tool)]:
         parser.error(f"install these first: {', '.join(missing)}")
 

@@ -17,6 +17,8 @@ OUTPUT = "HEADLESS-1"
 CORNER = 12
 UMBRIEL = "umbriel/umbriel"
 PICKER = "portal/umbriel-share-picker"
+# Its folders take the palette's accent color; those of Adwaita, the fallback, are always blue.
+ICON_THEME = "breeze-dark"
 UMBRIEL_CONFIG = """
 [general]
 show_cheatsheet = false
@@ -40,7 +42,7 @@ TEXTS = {
     "notes.txt": "Weekend\n\n- Water the plants\n- Return the library books\n- Call Sam about the trip\n",
     "Documents/notes.txt": "Notes\n",
     "Documents/budget.csv": "month,total\nJanuary,1200\n",
-    "Documents/Notes/groceries.md": "# Groceries\n\n- Bread\n- Apples\n",
+    "Documents/Notes/groceries.txt": "Groceries\n\n- Bread\n- Apples\n",
     "Documents/Notes/meeting.txt": "Meeting on Tuesday\n",
     "Documents/Notes/packing.txt": "Passport\nCharger\n",
     "Projects/ideas.txt": "Ideas\n",
@@ -103,6 +105,9 @@ class Session:
         (self.config / "gtk-3.0").mkdir()
         bookmarks = "".join(f"file://{self.home}/{name} {name}\n" for name in ("Projects", "Reports"))
         (self.config / "gtk-3.0/bookmarks").write_text(bookmarks)
+        settings = self.config / "glib-2.0/settings/keyfile"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(f"[org/gnome/desktop/interface]\nicon-theme='{ICON_THEME}'\n")
 
     def write_theme(self):
         """Give every program Pollen's default palette, which Pollen Desktop only does once a user enables it."""
