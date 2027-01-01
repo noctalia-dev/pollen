@@ -75,14 +75,15 @@ Wayland server 1.24 or newer and wayland-protocols 1.47 or newer.
 For ICC profiles, pass `-Dumbriel_lcms2=enabled`. To omit X11 support, set
 `-Dumbriel_xwayland=disabled`. Keep `-Dumbriel_harness=disabled` in distribution builds.
 
-Require the matching `pollen-toolkit` for the private `umbriel-app-icon` helper in `libexecdir`.
+Require the matching `pollen-toolkit` for the private `umbriel-app-icon` helper in `libexecdir`,
+and `xdg-desktop-portal-umbriel` for screen sharing and global shortcuts.
 Ship `start-umbriel`, its `start-umbriel-desktop` symlink, `umbriel.desktop`,
 configuration and effects together. Use `-Dumbriel_init=systemd`, `dinit`, `all`
 (the default) or `none` to select standalone services. Leave them disabled at install time.
 
 Ship `xdg-desktop-portal-umbriel` with its activation files, `umbriel.portal`,
-`umbriel-portals.conf` and both helpers. Require the matching Umbriel and toolkit,
-xdg-desktop-portal and PipeWire. The backend needs sdbus-c++ 2.0 or newer.
+`umbriel-portals.conf` and both helpers. Require the matching toolkit,
+xdg-desktop-portal and PipeWire. Umbriel depends on this package, so don't depend on Umbriel in return. The backend needs sdbus-c++ 2.0 or newer.
 For a standalone backend with a custom chooser, `-Dportal_picker=false` omits
 both the share picker and the shortcuts editor and removes the toolkit dependency.
 Keep the helpers enabled for the Pollen session.

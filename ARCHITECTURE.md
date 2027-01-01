@@ -9,8 +9,8 @@ Every package is built from one source release at one version. Programs that are
 | Package | Contents | Depends on |
 | --- | --- | --- |
 | `pollen-toolkit` | `libpollen-toolkit.so`, private, in `/usr/lib/pollen/`; the toolkit's icon font | none from Pollen |
-| `umbriel` | Compositor, private `umbriel-app-icon` helper, default configuration | `pollen-toolkit (= version)`, wlroots 0.20; optional: Xwayland, libsystemd, dinit |
-| `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, clipboard, inhibition, picker and shortcuts editor | `umbriel`, xdg-desktop-portal, PipeWire; for the picker: `pollen-toolkit (= version)` |
+| `umbriel` | Compositor, private `umbriel-app-icon` helper, default configuration | `pollen-toolkit (= version)`, `xdg-desktop-portal-umbriel`, wlroots 0.20; optional: Xwayland, libsystemd, dinit |
+| `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, clipboard, inhibition, picker and shortcuts editor | xdg-desktop-portal, PipeWire; for the picker: `pollen-toolkit (= version)` |
 | `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, `pollen-polkit`, `pollen-theme`, `pollen-msg`, private `pollen-desktop-recovery` helper and the launcher calculator's private `libpollen-calc.so` in `/usr/lib/pollen-desktop/` | `pollen-toolkit (= version)`, `umbriel` |
 | `pollen-greeter` | Login and lock screen, optional `pollen-login` manager, PAM helper, `pollen-login-appearance`, polkit policy | `pollen-toolkit (= version)`, `umbriel`, PAM |
 | `pollen-settings` | Settings app, onboarding | `pollen-toolkit (= version)`, `pollen-desktop` |

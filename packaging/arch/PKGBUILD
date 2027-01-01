@@ -7,6 +7,7 @@ _repo="$startdir/../.."
 pkgname=pollen-git
 # Set here instead of in pkgver(), which would rewrite this tracked file on every build.
 pkgver="$(<"$_repo/VERSION").r$(git -C "$_repo" rev-list --count HEAD).g$(git -C "$_repo" rev-parse --short=9 HEAD)"
+pkgver="${pkgver/-/}" # Arch versions can't contain hyphens: 2.0.0-beta.1 becomes 2.0.0beta.1.
 pkgrel=1
 pkgdesc='Lightweight Wayland desktop: Umbriel, Luciole, panels, settings and lock screen'
 arch=('x86_64' 'aarch64')
