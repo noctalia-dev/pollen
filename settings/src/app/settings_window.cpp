@@ -545,7 +545,7 @@ namespace pollen {
 
   void SettingsWindow::applyEffects(std::uint16_t effects) {
     applyWindowStyle(m_model, m_render, effects);
-    m_surface.setWindowControlsEnabled(enabled(m_model, desktop::ipc::windowControls::id()));
+    m_surface.setWindowControlsEnabled(styleEnabled(m_model, desktop::ipc::windowControls::id()));
     if (effects & Effect::Theme) {
       m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
     }

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <nlohmann/json_fwd.hpp>
+#include <string_view>
 
 class InputDispatcher;
 class Node;
@@ -14,6 +15,8 @@ struct PointerEvent;
 namespace pollen {
   class Model;
   using ThemeCallback = std::function<void(bool light, const nlohmann::json& desktopPalette)>;
+  // A window style toggle. On, like its default, until Pollen Desktop reports the value.
+  bool styleEnabled(const Model& model, std::string_view id);
   void applyWindowStyle(const Model& model, RenderContext& render, std::uint16_t effects);
   // Add after decorative content and before controls so the controls receive presses first.
   void addWindowDragArea(Node& parent, ToplevelSurface& surface, float height);

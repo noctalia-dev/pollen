@@ -10,24 +10,34 @@
 #include "wayland/wayland_connection.h"
 
 namespace pollen {
+  namespace {
+    // Without Pollen Desktop, the model holds empty placeholders instead of its defaults.
+    bool loaded(const Model& model, std::string_view id) { return model.state.find(id)->inherited.has_value(); }
+  } // namespace
+
+  bool styleEnabled(const Model& model, std::string_view id) { return !loaded(model, id) || parts::enabled(model, id); }
+
   void applyWindowStyle(const Model& model, RenderContext& render, std::uint16_t effects) {
     using namespace parts;
-    MotionService::instance().setEnabled(enabled(model, "shell.animation.enabled"));
+    MotionService::instance().setEnabled(styleEnabled(model, "shell.animation.enabled"));
     if (effects & Effect::Theme) {
-      Style::setCornerRadiusScale(static_cast<float>(std::get<int>(model.get("shell.corner_radius_scale"))) / 100.F);
-      const auto flag = [&model](const char* id) { return std::get<bool>(model.get(id)); };
-      Style::setButtonBordersEnabled(flag("shell.button_borders"));
-      Style::setInputBordersEnabled(flag("shell.input_borders"));
-      Style::setPopupBordersEnabled(flag("shell.popup_borders"));
-      Style::setCardBordersEnabled(flag("shell.card_borders"));
-      Style::setPopupShadowsEnabled(flag("shell.popup_shadows"));
+      constexpr std::string_view radius = "shell.corner_radius_scale";
+      Style::setCornerRadiusScale(
+          loaded(model, radius) ? static_cast<float>(std::get<int>(model.get(radius))) / 100.F : 1.F
+      );
+      Style::setButtonBordersEnabled(styleEnabled(model, "shell.button_borders"));
+      Style::setInputBordersEnabled(styleEnabled(model, "shell.input_borders"));
+      Style::setPopupBordersEnabled(styleEnabled(model, "shell.popup_borders"));
+      Style::setCardBordersEnabled(styleEnabled(model, "shell.card_borders"));
+      Style::setPopupShadowsEnabled(styleEnabled(model, "shell.popup_shadows"));
     }
     if (effects & Effect::Font) {
       namespace fonts = desktop::ipc::fonts;
       render.setTextFontFamily(
           model.fontFamily(setting(fonts::id(fonts::family))), model.fontFamily(setting(fonts::id(fonts::monospace)))
       );
-      const double points = std::get<int>(model.get(fonts::id(fonts::size))) / 10.0;
+      const auto size = fonts::id(fonts::size);
+      const double points = loaded(model, size) ? std::get<int>(model.get(size)) / 10.0 : fonts::defaultSize;
       render.setTextScale(static_cast<float>(text::pixelsFromPoints(points)) / Style::fontSizeBody);
     }
   }

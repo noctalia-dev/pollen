@@ -1,4 +1,5 @@
 #include "app/navigation.h"
+#include "app/window.h"
 #include "backends/desktop/bars.h"
 #include "core/application_identity.h"
 #include "core/input/key_symbols.h"
@@ -9,7 +10,9 @@
 #include "features/widgets/widget_labels.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/bluetooth.h"
+#include "pollen-desktop-ipc/fonts.h"
 #include "pollen-desktop-ipc/network.h"
+#include "render/render_context.h"
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/text/font_family.h"
@@ -40,6 +43,29 @@ namespace {
   void submit(Input& input, std::string_view text) {
     input.setValue(text);
     input.inputArea()->dispatchFocusLoss();
+  }
+
+  // Settings also runs without Pollen Desktop, which supplies the defaults and the saved values.
+  void windowStyle() {
+    const auto size = desktop::ipc::fonts::id(desktop::ipc::fonts::size);
+    const auto scale = [](double points) {
+      return static_cast<float>(text::pixelsFromPoints(points)) / Style::fontSizeBody;
+    };
+    Model model;
+    RenderContext render;
+    applyWindowStyle(model, render, Effect::Theme | Effect::Font);
+    TEST_NEAR(render.textScale(), scale(desktop::ipc::fonts::defaultSize), 0.001F);
+    TEST_CHECK(Style::cornerRadiusScale() == 1.F);
+    TEST_CHECK(Style::buttonBordersEnabled() && styleEnabled(model, "shell.animation.enabled"));
+
+    TEST_CHECK(model.state.load(size, 8.0, std::nullopt));
+    TEST_CHECK(model.state.load("shell.corner_radius_scale", 0.0, std::nullopt));
+    TEST_CHECK(model.state.load("shell.button_borders", false, std::nullopt));
+    applyWindowStyle(model, render, Effect::Theme | Effect::Font);
+    TEST_NEAR(render.textScale(), scale(8), 0.001F);
+    TEST_CHECK(Style::cornerRadiusScale() == 0.F && !Style::buttonBordersEnabled());
+    Style::setCornerRadiusScale(1.F);
+    Style::setButtonBordersEnabled(true);
   }
 
   void displayExceptions() {
@@ -712,6 +738,7 @@ int main() {
   KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
     return !mods && KeySymbol::isEnterOrSpace(key);
   });
+  windowStyle();
   widgetNames();
   displayExceptions();
   categoryNavigation();

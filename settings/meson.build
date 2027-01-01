@@ -187,7 +187,7 @@ if build_tests
     env: toolkit_env + _settings_env,
   )
   test('settings-controls',
-    executable('settings-controls-test', 'tests/controls_test.cpp', _settings_controls,
+    executable('settings-controls-test', 'tests/controls_test.cpp', 'src/app/window.cpp', _settings_controls,
       include_directories: include_directories('src', '../toolkit/tests'),
       link_with: _settings_model,
       dependencies: [toolkit_dep, pollen_desktop_ipc_dep],
