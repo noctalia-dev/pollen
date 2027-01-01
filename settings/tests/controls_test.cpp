@@ -64,6 +64,17 @@ namespace {
     applyWindowStyle(model, render, Effect::Theme | Effect::Font);
     TEST_NEAR(render.textScale(), scale(8), 0.001F);
     TEST_CHECK(Style::cornerRadiusScale() == 0.F && !Style::buttonBordersEnabled());
+
+    TEST_CHECK(model.state.load(size, std::nullopt, 9.0));
+    TEST_CHECK(model.state.load("shell.corner_radius_scale", std::nullopt, 0.5));
+    TEST_CHECK(model.state.load("shell.button_borders", std::nullopt, false));
+    applyWindowStyle(model, render, Effect::Theme | Effect::Font);
+    TEST_NEAR(render.textScale(), scale(9), 0.001F);
+    TEST_CHECK(Style::cornerRadiusScale() == 0.5F && !Style::buttonBordersEnabled());
+
+    TEST_CHECK(model.state.set("shell.corner_radius_scale", 0));
+    applyWindowStyle(model, render, Effect::Theme);
+    TEST_CHECK(Style::cornerRadiusScale() == 0.F);
     Style::setCornerRadiusScale(1.F);
     Style::setButtonBordersEnabled(true);
   }

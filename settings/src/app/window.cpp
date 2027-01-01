@@ -11,8 +11,11 @@
 
 namespace pollen {
   namespace {
-    // Without Pollen Desktop, the model holds empty placeholders instead of its defaults.
-    bool loaded(const Model& model, std::string_view id) { return model.state.find(id)->inherited.has_value(); }
+    // A GUI override can exist without a handwritten value (windowStyle test).
+    bool loaded(const Model& model, std::string_view id) {
+      const auto* state = model.state.find(id);
+      return state->inherited || state->overrideValue;
+    }
   } // namespace
 
   bool styleEnabled(const Model& model, std::string_view id) { return !loaded(model, id) || parts::enabled(model, id); }
