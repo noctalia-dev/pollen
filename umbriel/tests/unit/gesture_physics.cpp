@@ -1,6 +1,7 @@
 #include "core/gesture_physics.h"
 
 #include "check.h"
+#include "core/swipe_motion.h"
 #include "core/swipe_tracker.h"
 
 using umbriel::GesturePhysics;
@@ -24,6 +25,41 @@ namespace {
   }
 
 } // namespace
+
+UMBRIEL_TEST(steadySwipeMovesEvenlyBetweenReports) {
+  for (double hz : {60.0, 165.0}) {
+    umbriel::SwipeMotion motion;
+    int next = 0;
+    double previous = 0.0;
+    const double interval = 1000.0 / hz;
+    for (double frame = 0; frame < 150; frame += interval) {
+      while (next <= frame) {
+        motion.push(next / 300.0, next);
+        next += 10;
+      }
+      const double position = motion.sample(frame);
+      if (frame > 30) {
+        CHECK_NEAR(position - previous, interval / 300.0, 1e-9);
+      }
+      previous = position;
+    }
+  }
+}
+
+UMBRIEL_TEST(swipeStopsAtTheLastReportAndReversesWithoutOvershooting) {
+  umbriel::SwipeMotion motion;
+  motion.push(0.1, 100);
+  motion.push(0.3, 110);
+  motion.push(0.2, 120);
+  CHECK_NEAR(motion.sample(125), 0.25, 1e-9);
+  CHECK_EQ(motion.sample(150), 0.2);
+  CHECK(!motion.pending());
+  motion.push(-0.1, 400);
+  CHECK_EQ(motion.sample(400), -0.1);
+  motion.reset();
+  motion.push(0.5, 405);
+  CHECK_EQ(motion.sample(405), 0.5);
+}
 
 UMBRIEL_TEST(overscrollIsContinuousAndBoundedAtBothEnds) {
   const double limit = GesturePhysics::kOverscrollLimit;

@@ -41,6 +41,7 @@ namespace umbriel {
 
     // Whole milliseconds, for timers and effect time. Follows the monotonic clock unless a test build froze it.
     uint64_t nowMsec() const;
+    double eventMsec(uint32_t timeMsec) const;
     // Fractional milliseconds at a CLOCK_MONOTONIC instant such as an output's latest vblank. Frames tick from it, so
     // motion steps keep sub-millisecond spacing.
     double frameMsec(double monotonicMsec) const;

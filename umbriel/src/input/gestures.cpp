@@ -184,7 +184,7 @@ namespace umbriel {
     return {
         .group = group,
         .target = target,
-        .offset = settle.position - delta,
+        .offset = group->slide().progress() - delta,
         .velocity = settle.velocity,
     };
   }
@@ -269,7 +269,7 @@ namespace umbriel {
     const double position = GesturePhysics::rubberBand(
         m_switchStart + m_switchTracker.pos() / kSwipeWorkspacePx, lo, hi, GesturePhysics::kOverscrollLimit
     );
-    m_switchGroup->slide().apply(position);
+    m_switchGroup->slide().follow(position, timeMsec);
   }
 
   GesturePhysics::StepRelease Gestures::switchSettle(uint32_t timeMsec) {

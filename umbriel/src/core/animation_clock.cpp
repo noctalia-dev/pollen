@@ -74,6 +74,13 @@ namespace umbriel {
     return static_cast<uint64_t>(frameMsec(static_cast<double>(monotonicClockMsec())));
   }
 
+  double AnimationClock::eventMsec(uint32_t timeMsec) const {
+    // Input timestamps wrap every 49 days. Recover the age before mapping onto the animation clock.
+    const uint64_t now = monotonicClockMsec();
+    const auto age = static_cast<int32_t>(static_cast<uint32_t>(now) - timeMsec);
+    return frameMsec(static_cast<double>(now) - std::max(0, age));
+  }
+
   double AnimationClock::frameMsec(double monotonicMsec) const {
 #ifdef UMBRIEL_HARNESS
     if (m_frozenMsec) {

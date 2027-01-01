@@ -118,6 +118,7 @@ namespace umbriel {
   void WorkspaceSlide::finish() {
     const SceneUpdateBatch batch(m_group.output()->viewRoot()->node);
     abandonReveal();
+    m_motion.reset();
     m_animation.snap(0.0);
     if (m_base != nullptr) {
       m_base->transition().end();
@@ -195,6 +196,15 @@ namespace umbriel {
     return true;
   }
 
+  void WorkspaceSlide::follow(double progress, uint32_t timeMsec) {
+    m_motion.push(progress, m_scene.clock.eventMsec(timeMsec));
+    if (!m_motion.pending()) {
+      apply(progress);
+      return;
+    }
+    wlr_output_schedule_frame(m_group.output()->wlr());
+  }
+
   void WorkspaceSlide::apply(double progress) {
     m_progress = progress;
     const double extent = m_extent;
@@ -221,6 +231,8 @@ namespace umbriel {
 
   void WorkspaceSlide::settle(int delta, std::optional<double> velocity) {
     const auto releaseMsec = velocity ? m_scene.clock.nowMsec() : 0;
+    // Start at the displayed position, not the newest input waiting for a frame.
+    m_motion.reset();
     Workspace* target = nullptr;
     if (delta < 0) {
       target = m_previous;
@@ -281,6 +293,13 @@ namespace umbriel {
   }
 
   bool WorkspaceSlide::tick(double nowMsec) {
+    if (m_motion.pending()) {
+      const double progress = m_motion.sample(nowMsec);
+      if (progress != m_progress) {
+        apply(progress);
+      }
+      return m_motion.pending();
+    }
     const bool ticked = m_animation.tick(nowMsec);
     DesktopOutput* output = m_group.output();
     if (ticked && m_animation.animating() && m_animation.curve().easing == Easing::Spring) {

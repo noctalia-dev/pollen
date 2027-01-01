@@ -3,6 +3,7 @@
 #include "config/effects.h"
 #include "core/animated_value.h"
 #include "core/animation_transition.h"
+#include "core/swipe_motion.h"
 
 #include <optional>
 
@@ -27,7 +28,7 @@ namespace umbriel {
     WorkspaceSlide& operator=(const WorkspaceSlide&) = delete;
 
     bool active() const { return m_base != nullptr; }
-    bool animating() const { return m_animation.animating(); }
+    bool animating() const { return m_motion.pending() || m_animation.animating(); }
     // Where it sits between its steps right now. A gesture that starts mid-settle picks the slide up here instead of
     // snapping it to an end first.
     double progress() const { return m_base != nullptr ? m_progress : 0.0; }
@@ -37,12 +38,13 @@ namespace umbriel {
     // Opens a gesture's slide around the active workspace. False when the output shows none.
     bool begin(bool includePrevious, bool includeNext, bool skipEmpty = false);
     void apply(double progress);
+    void follow(double progress, uint32_t timeMsec);
     // A gesture hands off its speed in steps per second, including zero for a paused drag.
     void settle(int delta, std::optional<double> velocity = std::nullopt);
     // Runs the whole passage from the active workspace to `target`. False when the output has no extent to cross.
     bool switchTo(Workspace& target);
     void finish();
-    // Advances the settle; true while it is still running.
+    // Advances the swipe or settle; true while another frame is needed.
     bool tick(double nowMsec);
 
     bool revealing() const { return m_reveal != nullptr; }
@@ -64,6 +66,7 @@ namespace umbriel {
     const SceneContext& m_scene;
     ScratchpadManager& m_scratchpads;
     AnimatedValue m_animation;
+    SwipeMotion m_motion;
     Workspace* m_base = nullptr;
     Workspace* m_previous = nullptr;
     Workspace* m_next = nullptr;
