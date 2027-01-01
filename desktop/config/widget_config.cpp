@@ -1,8 +1,8 @@
 #include "config/widget_config.h"
 
 #include <algorithm>
+#include <iterator>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -53,7 +53,11 @@ namespace pollen::desktop::config {
         return table && (*table)[wire::id].value<std::string_view>() == id;
       });
       if (group != groups.end() && row != rows->end()) {
-        members.append_range(std::move(group->members) | std::views::as_rvalue);
+        // GCC 14 has no std::vector::append_range.
+        members.insert(
+            members.end(), std::make_move_iterator(group->members.begin()),
+            std::make_move_iterator(group->members.end())
+        );
         groups.erase(group);
         rows->erase(row);
       }
