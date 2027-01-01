@@ -11,8 +11,7 @@ struct wlr_scene_node;
 
 namespace umbriel {
 
-  class DesktopOutputs;
-  class EffectRegistry;
+  struct SceneContext;
   class ScratchpadManager;
   class Workspace;
   class WorkspaceGroup;
@@ -21,10 +20,8 @@ namespace umbriel {
   // own animation.
   class WorkspaceSlide {
   public:
-    WorkspaceSlide(
-        WorkspaceGroup& group, const DesktopOutputs& outputs, EffectRegistry& effects, ScratchpadManager& scratchpads
-    )
-        : m_group(group), m_outputs(outputs), m_effects(effects), m_scratchpads(scratchpads) {}
+    WorkspaceSlide(WorkspaceGroup& group, const SceneContext& scene, ScratchpadManager& scratchpads)
+        : m_group(group), m_scene(scene), m_scratchpads(scratchpads) {}
 
     WorkspaceSlide(const WorkspaceSlide&) = delete;
     WorkspaceSlide& operator=(const WorkspaceSlide&) = delete;
@@ -40,9 +37,8 @@ namespace umbriel {
     // Opens a gesture's slide around the active workspace. False when the output shows none.
     bool begin(bool includePrevious, bool includeNext, bool skipEmpty = false);
     void apply(double progress);
-    // Settle onto `delta` steps from the base. `velocity` is what the gesture still had when it was released, in steps
-    // per second, and starts the settle from that speed instead of from rest; callers that are not a gesture pass 0.
-    void settle(int delta, double velocity = 0);
+    // A gesture hands off its speed in steps per second, including zero for a paused drag.
+    void settle(int delta, std::optional<double> velocity = std::nullopt);
     // Runs the whole passage from the active workspace to `target`. False when the output has no extent to cross.
     bool switchTo(Workspace& target);
     void finish();
@@ -65,8 +61,7 @@ namespace umbriel {
     double stepExtent() const;
 
     WorkspaceGroup& m_group;
-    const DesktopOutputs& m_outputs;
-    EffectRegistry& m_effects;
+    const SceneContext& m_scene;
     ScratchpadManager& m_scratchpads;
     AnimatedValue m_animation;
     Workspace* m_base = nullptr;

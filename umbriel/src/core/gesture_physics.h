@@ -63,6 +63,8 @@ namespace umbriel {
     // speed.
     static StepRelease
     release(const SwipeTracker& tracker, double unitsPerStep, double origin, double minimum, double maximum) {
+      // Carry the last few touchpad samples into the spring, but keep the full history for choosing the step.
+      constexpr int32_t kReleaseWindowMsec = 50;
       const double travelled = origin + tracker.pos() / unitsPerStep;
       const double position = rubberBand(travelled, minimum, maximum, kOverscrollLimit);
       const double projected =
@@ -72,8 +74,9 @@ namespace umbriel {
           .position = position,
           // Damped travel moves the content slower than the fingers do, so the release keeps the speed that was
           // visible.
-          .velocity =
-              tracker.velocity() / unitsPerStep * rubberBandDerivative(position, minimum, maximum, kOverscrollLimit),
+          .velocity = tracker.velocity(kReleaseWindowMsec)
+              / unitsPerStep
+              * rubberBandDerivative(travelled, minimum, maximum, kOverscrollLimit),
       };
     }
 

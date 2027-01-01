@@ -31,7 +31,7 @@ namespace umbriel {
     void reset();
 
     double pos() const { return m_pos; }
-    double velocity() const;
+    double velocity(int32_t windowMsec = kHistoryLimitMsec) const;
     double projectedEndPos() const;
 
   private:

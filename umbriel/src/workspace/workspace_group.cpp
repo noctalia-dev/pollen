@@ -47,7 +47,7 @@ namespace umbriel {
       const WorkspaceContext& context, const WorkspaceProtocol& protocol, DesktopOutput& output
   )
       : m_context(context), m_output(&output), m_handle(protocol.manager(), *this),
-        m_slide(*this, context.scene.outputs, context.scene.effects, context.desktop.scratchpads) {
+        m_slide(*this, context.scene, context.desktop.scratchpads) {
     m_context.scene.clock.add(this);
     m_handle.enter(m_output->wlr());
 

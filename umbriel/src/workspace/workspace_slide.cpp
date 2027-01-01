@@ -1,11 +1,13 @@
 #include "workspace/workspace_slide.h"
 
 #include "config/store.h"
+#include "core/animation_clock.h"
 #include "core/easing.h"
 #include "core/log.h"
 #include "scene/desktop_output.h"
 #include "scene/desktop_outputs.h"
 #include "scene/effect_registry.h"
+#include "scene/scene_context.h"
 #include "scene/update_batch.h"
 #include "wlr.h"
 #include "workspace/scratchpad.h"
@@ -30,10 +32,10 @@ namespace umbriel {
     if (config().animation.workspaces.style != WorkspaceAnimationStyle::Reveal) {
       return;
     }
-    if (auto* shader = m_effects.lifecycleEffect(AnimationEvent::Workspaces)) {
+    if (auto* shader = m_scene.effects.lifecycleEffect(AnimationEvent::Workspaces)) {
       m_reveal = fx_effect_shader_ref(shader);
       m_transition = beginAnimationTransition();
-      if (const auto* preset = m_effects.animationPreset(AnimationEvent::Workspaces)) {
+      if (const auto* preset = m_scene.effects.animationPreset(AnimationEvent::Workspaces)) {
         m_revealPreset = *preset;
       }
     }
@@ -75,7 +77,7 @@ namespace umbriel {
         parameters.transition_id = m_transition.id;
         std::ranges::copy(m_transition.seed, parameters.random_seed);
         if (m_revealPreset) {
-          m_effects.fillTimeUniforms(parameters, m_effects.clockSeconds(), *m_revealPreset, m_reveal);
+          m_scene.effects.fillTimeUniforms(parameters, m_scene.effects.clockSeconds(), *m_revealPreset, m_reveal);
         }
         if (auto* direction = fx_parameters_add_uniform(&parameters, "umbriel_workspace_axis", FX_UNIFORM_VEC2, 1)) {
           direction->floats[0] = m_group.workspaceAxis() == WorkspaceAxis::Horizontal ? axis : 0.0F;
@@ -139,7 +141,7 @@ namespace umbriel {
 
   double WorkspaceSlide::stepExtent() const {
     wlr_box box{};
-    wlr_output_layout_get_box(m_outputs.layout(), m_group.output()->wlr(), &box);
+    wlr_output_layout_get_box(m_scene.outputs.layout(), m_group.output()->wlr(), &box);
     return m_group.workspaceAxis() == WorkspaceAxis::Horizontal ? box.width : box.height;
   }
 
@@ -217,7 +219,8 @@ namespace umbriel {
     wlr_output_schedule_frame(m_group.output()->wlr());
   }
 
-  void WorkspaceSlide::settle(int delta, double velocity) {
+  void WorkspaceSlide::settle(int delta, std::optional<double> velocity) {
+    const auto releaseMsec = velocity ? m_scene.clock.nowMsec() : 0;
     Workspace* target = nullptr;
     if (delta < 0) {
       target = m_previous;
@@ -250,10 +253,12 @@ namespace umbriel {
     if (workspaces.curve.easing == Easing::Spring) {
       // A spring carries the release speed, so the slide keeps moving the way the fingers were instead of stopping
       // dead at the release and starting over from rest.
-      m_animation.settleSpring(static_cast<double>(delta), workspaces.curve.spring, velocity);
+      m_animation.settleSpring(static_cast<double>(delta), workspaces.curve.spring, velocity.value_or(0.0));
     } else {
       m_animation.retarget(static_cast<double>(delta), workspaces.durationMs, workspaces.curve);
     }
+    // Don't repeat the last drag position on the first animation frame.
+    m_animation.seedStartMsec(static_cast<double>(releaseMsec));
     wlr_output_schedule_frame(m_group.output()->wlr());
   }
 
@@ -284,7 +289,7 @@ namespace umbriel {
       static_cast<void>(m_animation.finishSpringTail(m_extent * output->wlr()->scale));
     }
     if (config().animation.workspaces.style == WorkspaceAnimationStyle::Slide) {
-      m_effects.bindAnimation(&output->viewRoot()->node, AnimationEvent::Workspaces, m_animation);
+      m_scene.effects.bindAnimation(&output->viewRoot()->node, AnimationEvent::Workspaces, m_animation);
     } else {
       wlr_scene_node_set_animation(&output->viewRoot()->node, FX_SLOT_WORKSPACES, nullptr, nullptr);
     }

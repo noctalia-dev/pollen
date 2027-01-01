@@ -25,13 +25,19 @@ namespace umbriel {
     m_pos = 0;
   }
 
-  double SwipeTracker::velocity() const {
+  double SwipeTracker::velocity(int32_t windowMsec) const {
     if (m_history.size() < 2) {
       return 0.0;
     }
 
-    const auto totalTimeMsec =
-        static_cast<double>(static_cast<int32_t>(m_history.back().timeMsec - m_history.front().timeMsec));
+    const uint32_t now = m_history.back().timeMsec;
+    auto recent = m_history | std::views::drop_while([=](const Event& event) {
+                    return static_cast<int32_t>(now - event.timeMsec) > windowMsec;
+                  });
+    if (recent.empty()) {
+      return 0.0;
+    }
+    const auto totalTimeMsec = static_cast<double>(now - recent.front().timeMsec);
     if (totalTimeMsec == 0.0) {
       return 0.0;
     }
@@ -39,7 +45,7 @@ namespace umbriel {
     // Each delta is the motion since the previous event, so the oldest one happened before the window starts and
     // would inflate the estimate: over two samples it doubles it.
     double totalDelta = 0.0;
-    for (const Event& event : m_history | std::views::drop(1)) {
+    for (const Event& event : recent | std::views::drop(1)) {
       totalDelta += event.delta;
     }
     // Seconds, matching a px/s velocity.

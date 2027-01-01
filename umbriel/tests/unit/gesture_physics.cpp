@@ -104,6 +104,32 @@ UMBRIEL_TEST(theReleaseKeepsTheSpeedTheGestureWasMovingAt) {
   CHECK(fast.velocity > slow.velocity);
 }
 
+UMBRIEL_TEST(slowingBeforeLiftChangesSpeedButNotTheProjectedLanding) {
+  SwipeTracker tracker;
+  for (uint32_t t = 0; t <= 100; t += 10) {
+    tracker.push(t <= 50 ? 15.0 : 1.0, t);
+  }
+  tracker.push(0.0, 110);
+  const auto release = GesturePhysics::release(tracker, kStep, 0.0, -1.0, 1.0);
+  CHECK_EQ(release.target, 1);
+  CHECK(release.velocity > 0.0);
+  CHECK(release.velocity <= 100.0 / kStep);
+}
+
+UMBRIEL_TEST(overscrollReleaseMatchesTheSlopeOfVisibleTravel) {
+  for (double direction : {-1.0, 1.0}) {
+    const auto tracker = gestures(direction * 30.0, 12);
+    const auto release = GesturePhysics::release(tracker, kStep, 0.0, -1.0, 1.0);
+    const auto free = GesturePhysics::release(tracker, kStep, 0.0, -2.0, 2.0);
+    const auto visible = [](double x) {
+      return GesturePhysics::rubberBand(x, -1.0, 1.0, GesturePhysics::kOverscrollLimit);
+    };
+    const double x = free.position;
+    const double slope = (visible(x + 1e-6) - visible(x - 1e-6)) / 2e-6;
+    CHECK_NEAR(release.velocity, free.velocity * slope, 1e-8);
+  }
+}
+
 UMBRIEL_TEST(travelPastTheLastStepIsDampedAndSoIsItsRelease) {
   // Three steps of travel into the end of a one-step range: the position stops just past the end, and the release
   // carries far less speed than the same gesture would with somewhere to go.
